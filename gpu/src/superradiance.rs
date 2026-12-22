@@ -1,5 +1,5 @@
 //! The Proca test field round a Kerr hole on the GPU (experimental, not validated): the grids and the tree of [`crate::gh`]
-//! with the right-hand side of `numerical_relativity::fields::superradiance` (kernel in `superradiance.cu`), equal to the processor's bit for bit.
+//! with the right-hand side of `numerical_relativity::fields::superradiance` (kernel in `superradiance.cu`), computationally equivalent to the processor's (identical to the last bit).
 
 use crate::gh::{GpuGhGrid, GpuGhTree, Source};
 use numerical_relativity::fields::superradiance::{ProcaKernel, NF};
@@ -35,7 +35,7 @@ mod tests {
     use numerical_relativity::spacetime::gh::data::KerrSchild;
     use numerical_relativity::spacetime::gh::{Excision, GhBoundary};
 
-    /// SR1: the field round an excised hole of spin 0.7 on a tree of three boxes, with every field excited: bit for bit.
+    /// SR1: the field round an excised hole of spin 0.7 on a tree of three boxes, with every field excited: computationally equivalent.
     #[test]
     fn sr1_tree_bit_for_bit() {
         if !gpu_available() {

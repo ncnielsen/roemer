@@ -70,7 +70,7 @@ with dissipation 0.1 on 256 points is
 
 Without dissipation the last column still grows slowly. In Kerr–Schild coordinates of a hole without spin the shift is 2M/r times the radial light
 speed, 1.33 at r = 1.5M and 2 at r = M. `scheme = "one_sided"` is refused with the shift term:
-the two have not been tested together, and one-sided differences grow in the 3D runs without it (above).
+the two have not been tested together, and one-sided differences grow in the 3D runs without it (see [Limits of excision](#limits-of-excision)).
 
 ## Run files
 
@@ -120,64 +120,27 @@ measured by the Z4c code's own measurements on the same spacetime (the GH state 
 ## GPU
 
 `[device] kind = "gpu"` runs every step on the card (kernels `gh.cu`): right-hand side with the excision stencils,
-the radiative band, RK4, the refill, the band of refined boxes and their restriction. The results equal the
-processor's bit for bit (tests GH1–GH4, checked without a card with `--features emulate`). A box move or a new
+the radiative band, RK4, the refill, the band of refined boxes and their restriction. The results are
+computationally equivalent (identical to the last bit) to the processor's (tests GH1–GH4, checked without a card with `--features emulate`). A box move or a new
 excision mask is made on the processor and uploaded.
 
-## What the tests show
+## Verification
 
-Tests in `solver/src/spacetime/gh/tests.rs` (run with `cargo test --release -p numerical-relativity gh::`):
+The equations are validated against the constraint-damping rates of Gundlach et al. 2005 (CQG 22, 3767) and against
+exact solutions; excision passes for holes at rest and fails for moving holes. Results:
+[Generalized harmonic and excision](https://numericalsolution.com/verification/harmonic-excision.html). The tests are in
+`solver/src/spacetime/gh/tests.rs` (`cargo test --release -p numerical-relativity gh::`).
 
-| Test | Result |
-|---|---|
-| The equations against exact solutions: Schwarzschild, Kerr (a = 0.6), boosted Schwarzschild in Kerr–Schild coordinates, the gauge wave, with constraint damping and the damped-wave gauge | ∂_t Q equals ∂_t² g of the solution to 10⁻⁷ |
-| Gauge wave, A = 0.1, ρ = 1, 2, 4, two crossing times | error 5.6·10⁻⁶, 3.5·10⁻⁷, 2.2·10⁻⁸: order 4.00, 4.00; the constraints stay at round-off (10⁻¹³), as Babiuc et al. 2008 (CQG 25, 125012, Fig. 5) report for harmonic codes |
-| Linear wave, ρ = 1, 2 | order 3.7 (at ρ = 4 the error, 10⁻¹⁴, is round-off) |
-| Robust stability, ρ = 1, 2, 20 crossing times | no growth (‖C‖ 6·10⁻⁹ → 1·10⁻⁹; with γ₀ = 1 → 6·10⁻¹⁴) |
-| **Paper reproduction**: constraint-damping rates of Gundlach et al. 2005 (CQG 22, 3767, Sec. III, matrix 19, Eqs. 20–21), ω = 2π, γ₀ = 20 | C_y: 2.22044 (paper 2.22044); C_x: 2.22069 (2.22044); C_t: 1.01252 (1.01259) |
-| Excised Schwarzschild (Kerr–Schild, r_ex = 1.5M, simple excision), h = 0.4M, 0.2M, t = 5M | error 8.5·10⁻⁵ → 9.6·10⁻⁶ (order 3.2), ‖C‖ 1.4·10⁻³ → 1.2·10⁻⁴ (3.5); at t = 35M ‖C‖ 1.38·10⁻³ / 1.13·10⁻⁴ (3.6) |
-| The same to t = 100M (h = 0.4M) | ‖C‖ 1.374·10⁻³ at 5M, 1.385·10⁻³ at 100M: no growth |
-| Boosted Schwarzschild, v = 0.1, moving excision, one-sided differences, t = 5M | error 2.0·10⁻⁴ → 1.1·10⁻⁵ (order 4.2), ‖C‖ order 4.2 |
-| A run file end to end (two levels, excision following the horizon) | horizon found, M_irr = 1 to 1% |
-| Another kernel (scalar wave) on the same grids | order 4 |
-| The shift term, h = 0.4M, 0.2M, 0.1M, dissipation 0.5, t = 5M | error 4.3·10⁻⁵ → 8.3·10⁻⁶ → 5.8·10⁻⁷ (order 2.4, 3.8), ‖C‖ 1.5·10⁻³ → 7.5·10⁻⁵ → 4.4·10⁻⁶ (4.3, 4.1) |
-| The same at rest on a cube of half-width 3.2M, h = 0.2M, 0.1M, 0.05M | error 1.2·10⁻⁵ → 9.7·10⁻⁷ → 6.4·10⁻⁸ (order 3.6, 3.9), ‖C‖ 1.6·10⁻⁴ → 9.1·10⁻⁶ → 5.1·10⁻⁷ (4.2, 4.1) |
-| The same for a hole moving with v = 0.1 (simple excision, shift term, dissipation 0.5) | error 8.8·10⁻³ → 1.6·10⁻³ → 2.6·10⁻⁴ (order 2.5, 2.6), ‖C‖ 3.9·10⁻² → 2.5·10⁻² → 6.9·10⁻³ (0.6, 1.8); on a smaller cube at h = 0.05M not finite at t = 4.25M |
-| GPU (GH1–GH4, `--features emulate`): channel, excised boosted Kerr (both excision schemes, damped-wave gauge), three-level tree with a box move | bit for bit |
+## Limits of excision
 
-**Long runs at fine spacing** (GPU run files, three levels of 65³ points with h on the finest, four of 97³ at 0.05M;
-γ₀ = 1/M; ‖C‖ is the RMS of C_a outside the horizon):
-
-| Hole | h | r_ex | shift term | dissipation | Result |
-|---|---|---|---|---|---|
-| Schwarzschild | 0.1M | 1.5M | no | 0.1 | not finite at t = 8M |
-| Schwarzschild | 0.1M | 1.5M | no | 0.5 | not finite at t = 14M |
-| Schwarzschild | 0.1M | 1.5M | yes | 0.1, 0.3, 0.5 | to 100M: ‖C‖ at most 1.6·10⁻⁵, 1.4·10⁻⁵ at the end; M_irr = 0.99997, 0.99997, 0.99996 |
-| Schwarzschild | 0.1M | 1.2M | yes | 0.5 | to 100M: ‖C‖ at most 1.5·10⁻⁵, 1.4·10⁻⁵ at the end; M_irr = 0.99996 |
-| Schwarzschild | 0.05M | 1.5M | yes | 0.5 | to 100M: ‖C‖ 3.2·10⁻⁶ at 10M, 3.3·10⁻⁶ at the end; M_irr = 0.999997 |
-| Kerr, a = 0.7M | 0.1M | 1.3M | yes | 0.5 | to 300M: ‖C‖ 1.8·10⁻⁵, 2.0·10⁻⁵, 2.3·10⁻⁵, 2.6·10⁻⁵ at 20M, 100M, 200M, 300M; M_irr = 0.92593 (0.92580 at the start) |
-
-The spinning hole is not stationary: its constraint drifts upwards about linearly in time, a little more slowly towards the
-end, and the Hamiltonian constraint grows from 5.7·10⁻⁵ at 20M to 2.7·10⁻⁴ at 300M. It is not the fast growth of the shortest waves.
-Its cause has not been found (the outer boundary, held fixed at 12.8M, is one candidate).
-
-**Moving black holes are open: excision is supported for holes at rest only.** A run file with an excised hole and a velocity runs with a warning. Simple excision copies time derivatives, which for a moving hole are wrong by
-O(h v ∂²g): the boosted hole then converges at first to second order only. It is also **unstable at fine spacing, with the shift term too**.
-Runs to 50M on the card (three levels, h on the finest, r_ex = 1.5M following the horizon, the term with dissipation 0.5):
-
-| v | h | shift term | Result |
-|---|---|---|---|
-| 0.1 | 0.4M | yes; no (dissipation 0.1) | both complete 50M |
-| 0.1 | 0.2M | yes; no (dissipation 0.1) | not finite at t = 39M; 13M |
-| 0.1 | 0.1M | yes; no (dissipation 0.5) | not finite at t = 15M; 4M |
-| 0.05 | 0.1M | yes | not finite at t = 33M |
-| 0.02 | 0.1M | yes | not finite at t = 49M |
-| 0 | 0.1M | yes | completes 50M |
-
-One-sided differences converge at
-fourth order but grow on Kerr–Schild slices after ~10M (above). A treatment for moving holes (extrapolation along the
-surface normal, or coordinates in which the shift makes every axis an outflow direction at the surface, as in the
-harmonic-type gauges East & Ripley use) is the next step.
+- **Holes at rest only.** A run file with an excised hole and a velocity runs with a warning. Simple excision copies
+  time derivatives, which for a moving hole are wrong by O(h v ∂²g): a moving hole converges at first to second order
+  only, and on fine grids (0.2M and finer) the run becomes non-finite, with the shift term too. One-sided differences
+  converge at fourth order but grow on Kerr–Schild slices after about 10M. A treatment for moving holes is open.
+- **At h = 0.1M and finer keep the shift term on** (the default with `scheme = "copy"`): without it a Schwarzschild
+  hole becomes non-finite within the first 15M.
+- **Spinning holes are tested up to a = 0.7M, to 300M.** Their constraint drifts upwards about linearly in time; the
+  cause has not been found (the outer boundary is one candidate). Watch the `constraints` observer in long runs.
 
 ## Other systems on these grids
 

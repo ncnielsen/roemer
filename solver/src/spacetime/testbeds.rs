@@ -4,8 +4,8 @@
 //!
 //! Common setup: a periodic channel x ∈ [0, 1) of 50ρ points (dx = 1/(50ρ)), ρ = 1, 2, 4,
 //! run to T = 1000 crossing times. The data vary along x only, so the channel is one point
-//! wide in y and z: this gives bit-for-bit the results of the specified 3 × 3 cross-section
-//! (tested in `z4c_grid`). Coordinates are x = i·dx rather than the paper's cell centres
+//! wide in y and z: this gives results computationally equivalent (identical to the last bit) to those of the specified
+//! 3 × 3 cross-section (tested in `z4c_grid`). Coordinates are x = i·dx rather than the paper's cell centres
 //! −0.5 + (i + ½)dx; on a periodic domain that is a translation, and the exact solutions are
 //! evaluated at the grid's own points.
 //!

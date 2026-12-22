@@ -58,7 +58,7 @@ codes are large frameworks developed by communities over many years and run most
 \begin{enumerate}
   \item \emph{Hardware anyone can buy or rent.} A complete simulation runs on one consumer or data-centre GPU, or on
         the processor. The standard R1 black-hole binary \citep{Bruegmann2008} runs through merger in about
-        \SI{1.9}{h} on an RTX~4090 (6728\,s for the coarsest of three resolutions)\src{studies/orbiting-binary/results/README.md}.
+        \SI{1.9}{h} on an RTX~4090 (6728\,s for the coarsest of three resolutions)\src{verification/orbiting-binary/results/README.md}.
   \item \emph{Verification to the last bit.} The processor code is the oracle for every GPU path; results are equal
         bit for bit, and a run resumed from a checkpoint equals an uninterrupted run bit for bit.
   \item \emph{One language, standard packaging.} Rust from the run file to the GPU kernel source; distributed as
@@ -108,11 +108,11 @@ Matter couples through its stress-energy tensor via a \code{Matter} trait, which
 matter on the processor and the GPU. Built in are Maxwell's equations, a scalar field and a relativistic perfect fluid
 in the Valencia formulation \citep{Banyuls1997} with shock capturing (WENO-Z reconstruction \citep{Borges2008}, HLLC
 fluxes \citep{Mignone2005}, a positivity limiter), an atmosphere treatment, and hydro-excision inside apparent
-horizons where the lapse falls below a threshold (default 0.2) \src{studies/unstable-star-collapse/results/README.md}.
+horizons where the lapse falls below a threshold (default 0.2) \src{verification/unstable-star-collapse/results/README.md}.
 Since release 0.9.2 every fluid run records a rest-mass budget: the change of the rest mass is split into the fluid's
 interventions (failed recoveries reset to the atmosphere, the atmosphere floor, $\tau\le0$ resets), outflow through
 the outer boundary, regridding and matter excised inside a horizon, and the budget closes to round-off
-\src{studies/neutron-star-merger/results/README.md}.
+\src{verification/neutron-star-merger/results/README.md}.
 
 \subsection{Initial data}
 Brill--Lindquist and Bowen--York punctures \citep{Bowen1980,Brandt1997} with momenta and spins, solved with
@@ -278,11 +278,11 @@ rentals.}
 \section{Studies}\label{sec:studies}
 %==============================================================================================================
 Four studies have been made with the code; their run files, analysis scripts and write-ups are in the repository
-(\code{studies/}) and on the website. Studies 2--4 are benchmarks against published work; Study~1 is the research
+(\code{verification/} and \code{research/}) and on the website. Studies 2--4 are benchmarks against published work; Study~1 is the research
 question the code was built for.
 
 \subsection{Study 2: collapse and migration of an unstable neutron star}
-\src{studies/unstable-star-collapse/README.md, results/README.md}
+\src{verification/unstable-star-collapse/README.md, results/README.md}
 A polytropic star ($K=100$, $\Gamma=2$) on the unstable branch (central density $7.993\times10^{-3}$, $M=1.4476$,
 rest mass 1.5354) either migrates to the stable star of the same rest mass ($\rho_c=1.347\times10^{-3}$, $M=1.4247$) or
 collapses \citep{Font2002,Baiotti2005}. The equilibrium sequence gives a maximum mass of 1.637. Left alone (perturbed by
@@ -297,13 +297,13 @@ stopped at $t=58.5$ before the excision fix. Comparison of collapse times and ho
 still to be made.}
 
 \subsection{Study 3: an orbiting black-hole binary}
-\src{studies/orbiting-binary/README.md, results/README.md}
+\src{verification/orbiting-binary/README.md, results/README.md}
 The R1 configuration of \citet{Bruegmann2008}: Bowen--York punctures $m=0.483$ at $\pm3.257$, momenta $\mp0.133$,
 $M_1=M_2=0.505$, $E_{\rm ADM}=0.996$, about 1.8 orbits; seven levels, outer boundary 80, one chain of boxes per black
 hole; finest spacing $M/32$, $M/38$, $M/48$. Table~\ref{tab:r1} gives the results.
 
 \begin{table}[h]\centering\small
-\caption{The R1 binary at three resolutions ($M=M_1+M_2=1.01$). \src{studies/orbiting-binary/results/README.md}}\label{tab:r1}
+\caption{The R1 binary at three resolutions ($M=M_1+M_2=1.01$). \src{verification/orbiting-binary/results/README.md}}\label{tab:r1}
 \begin{tabular}{lccccc}
 \toprule
 & $M/32$ & $M/38$ & $M/48$ & converged & reference\\
@@ -339,7 +339,7 @@ $1.7\times10^{-2}$ at all resolutions), because our records start with junk radi
 The comparison covers only the late inspiral, merger and ringdown.
 
 \subsection{Study 4: a binary neutron-star merger}
-\src{studies/neutron-star-merger/README.md, results/README.md}
+\src{verification/neutron-star-merger/README.md, results/README.md}
 The LORENE binary \code{G2\_I14vs14\_D4R33\_45km}: two irrotational $\Gamma=2$ polytropes ($K=123.6$), gravitational
 mass 1.515 each in isolation, \SI{45}{km} apart, $M_{\rm ADM}=2.998$, merging after about three orbits. Published
 evolutions: \citet{Cook2023} (GR-Athena++, and BAM) and \citet{Bernuzzi2014}. Three resolutions, finest spacing 554,
@@ -347,7 +347,7 @@ evolutions: \citet{Cook2023} (GR-Athena++, and BAM) and \citet{Bernuzzi2014}. Th
 ($\kappa_1=0.02$), WENO-Z, HLLC and the positivity limiter; run on an RTX~4090, a rented A100 and a rented H100.
 
 \begin{table}[h]\centering\small
-\caption{Inspiral and merger, extraction at $r=400$. \src{studies/neutron-star-merger/results/README.md}}\label{tab:bns}
+\caption{Inspiral and merger, extraction at $r=400$. \src{verification/neutron-star-merger/results/README.md}}\label{tab:bns}
 \begin{tabular}{lcccp{5cm}}
 \toprule
 & $N=64$ & $N=96$ & $N=128$ & published\\
@@ -380,7 +380,7 @@ only in the spacing) with the new option, once run; until then Study 4 is not co
 Check that 0.9.3 is released before citing it.}
 
 \begin{table}[h]\centering\small
-\caption{Rest-mass budget of the coarse run (fractions of the rest mass). \src{studies/neutron-star-merger/results/README.md}}\label{tab:budget}
+\caption{Rest-mass budget of the coarse run (fractions of the rest mass). \src{verification/neutron-star-merger/results/README.md}}\label{tab:budget}
 \begin{tabular}{lcc}
 \toprule
 & to the merger ($t=1600$) & to $t=3400$\\
@@ -423,8 +423,8 @@ Remainder & $2\times10^{-12}$ & $8\times10^{-13}$\\
 Source code: \url{https://github.com/ncnielsen/roemer}, licensed MIT OR Apache-2.0. Packages: crates.io (\code{roemer},
 \code{numerical-relativity}, \code{numerical-relativity-gpu}, \code{numerical-relativity-cluster}) and PyPI
 (\code{roemer}). Documentation: \url{https://numericalsolution.com/docs/}, API at
-\url{https://docs.rs/numerical-relativity}. Verification and studies: \url{https://numericalsolution.com/verification.html},
-\url{https://numericalsolution.com/studies.html}. Large data (initial data, the runs' HDF5 files) are kept outside the
+\url{https://docs.rs/numerical-relativity}. Verification and research: \url{https://numericalsolution.com/verification.html},
+\url{https://numericalsolution.com/research.html}. Large data (initial data, the runs' HDF5 files) are kept outside the
 repository; study data intended for citation go to Zenodo. \todo{Zenodo DOI of the release and of the Study 3/4 data
 (decisions D7, D22).} Requirements: stable Rust; for GPUs an NVIDIA card with CUDA (NVRTC) or an AMD card with HIP
 (hipRTC). \todo{Minimum driver/toolkit versions.}

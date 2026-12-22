@@ -1,6 +1,6 @@
 # Handover
 
-**0.12.0 published 21 Dec 2026, about 19:50** (six crates, PyPI both, tag v0.12.0 = 955035e, guide-release moved, website live: Independent Verification by physics area, Scalability and performance, Studies by name). Gate: GPU suite 113/113, golden 19/19, integration 17/17, release suite 740+136. CCE validated; memory, superradiance, hyperboloidal experimental; boson-star collision not run. 0.13 in progress on branches (D44); merge them now (D29).
+**0.12.0 published 21 Dec 2026, about 19:50** (six crates, PyPI both, tag v0.12.0 = 955035e, guide-release moved, website live: Verification by physics area, Scalability and performance, Studies by name). Gate: GPU suite 113/113, golden 19/19, integration 17/17, release suite 740+136. CCE validated; memory, superradiance, hyperboloidal experimental; boson-star collision not run. 0.13 in progress on branches (D44); merge them now (D29).
 
 **0.11.0 published 20 Dec 2026, 21:38** (six crates, PyPI both, tag v0.11.0 = 5384f1f, guide-release moved, website live with all 8 studies). Gate: GH, excision (holes at rest), sGB and cosmology D30/D33 met (cosmology by the new criterion, the old miss stated); processor 702 + 134, card 111/111 + golden 19/19 + GF34, integration 17/17. Next: 0.12 (CCE vs SXS, superradiance, hyperboloidal experimental, cosmology fields ec395da, boson-star head-on at M/23).
 

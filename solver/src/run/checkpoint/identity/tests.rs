@@ -104,7 +104,8 @@ fn every_kind_prints() {
     assert!(!ids[0].numerics.contains("[fluid]") && ids[2].numerics.contains("[fluid]"));
 }
 
-/// The header tables round-trip (also the inputs, with LORENE's Γ and K bit for bit).
+/// The header tables round-trip (also the inputs, with LORENE's Γ and K computationally equivalent, identical to the
+/// last bit).
 #[test]
 fn header_round_trip() {
     let mut i = id(STAR);

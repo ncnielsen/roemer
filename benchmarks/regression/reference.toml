@@ -13,8 +13,27 @@
 #   end_time      the last sample time of `series` (where the run stopped)
 #   peak_time     time of the maximum of |`column` + i `column_im`|: vertex of the parabola through the largest
 #                 sample and its two neighbours
+#   peak_value    the same parabola's value at its vertex (the peak amplitude)
+#   max_value     the largest finite value of `series`.`column`
 #   waves_extrapolated_energy / _jz   E_rad / J_z,rad extrapolated to infinity, exactly as
 #                 `roemer waves FILE --mass M --order K` computes them (numerical_relativity::analysis::waveforms::analyse)
+#   attribute     the number stored in the output's attribute `key`
+#   spectrum_peak / spectrum_peak_k   on a spectrum written per shell (`gw_spectrum`: omega_1 … and the shells' k in
+#                 `<series>_k`): the largest value of the last row over the shells with k < `k_max`, divided by
+#                 `scale`; or that shell's k divided by `k_unit`
+#   news_mismatch on an output of `roemer cce`: the mismatch of the (2,2) news with the stored reference
+#                 `reference_data`, both about their own peak, over `window` (default [-50, 80]) in units of `mass`,
+#                 time shift (±5) and phase optimised (benchmarks/tools/cce_gate_b.py, test G1)
+#   memory_growth_ratio   on an output of `roemer cce`: the growth of Re h20 from `early` ([-50, -40]) to `late`
+#                 ([70, 80]) about the peak of |h22|, over the same growth of `reference_data` (cce_gate_b.py, G4)
+# Optional keys of every quantity: `t_max` (only samples at t <= t_max count: a run that goes on longer than the
+# quantity's definition); `cce = "SERIES"` (measure on the output of `roemer cce RUN.h5 --series SERIES`, with
+# `cce_args = [...]` added; made once per series and arguments, in <outputs>/<case>/derived/).
+#
+# From comparison to test (decision D45): a quantity whose `reference` is a paper's number and whose `tolerance` is the
+# pass mark agreed before that comparison repeats the comparison itself; it is named `..._vs_<paper>` and says which
+# in `paper = "..."`, and recording never overwrites its reference. The other quantities pin the judged run's own
+# numbers, so that any change of the result shows, also one inside the pass mark.
 # `reference = "to be recorded"`: no current reference yet; `proposed` is the value of an older output, shown in
 # the table but not compared. After an intended change (or to fill these in), record on the GPU with
 # NR_REGRESSION_RECORD=1, check the new values, then run once more without recording: that second run measures
@@ -32,21 +51,29 @@
 #                  0.68759 / 0.68751, and 60x below the Bowen-York box error fixed on 13 Dec (6e-4 in chi));
 #   absolute 1e-6  for times read off the output samples (horizon first found, end of a run): a shift by one
 #                  output interval is a change of behaviour and must be looked at.
+# The comparisons with papers (`..._vs_<paper>`) keep the pass marks agreed before them, unchanged.
 # If the confirmation run after recording shows larger run-to-run differences, widen the tolerance here and say why.
 
 # ---------------------------------------------------------------------------------------------------------------
 # Case 1: the R1 binary (Bruegmann et al. 2008) at the coarse resolution M/32, through merger and ringdown on the
 # GPU: Bowen-York data, chains of boxes moving and merging, individual and common horizons with AKV spin, Psi4
-# modes at r = 30, 40, 50. About 2 h on an RTX 4090. Series: horizon_2 = the horizon around puncture 1 (observer 2),
-# horizon_3 = the common horizon (observer 3), waves (observer 4). M = M1 + M2 = 1.01.
-# References from studies/orbiting-binary/results/binary_r1.h5 (13 Dec 2026, after the Bowen-York fix; the values
-# of studies/orbiting-binary/results/README.md).
+# modes at r = 30, 40, 50, and two worldtubes for Cauchy-characteristic extraction (r = 30, 50). Series: horizon_2 =
+# the horizon around puncture 1 (observer 2), horizon_3 = the common horizon (observer 3), waves (observer 4),
+# cce_worldtube_6 (r = 30) and cce_worldtube_7 (r = 50). M = M1 + M2 = 1.01.
+# Since 21 Dec 2026 (D45) the case runs the CCE gate's run file binary_r1_cce_long.toml: binary_r1.toml with the two
+# worldtube observers and t_end = 320 instead of 250, so that one Cauchy run serves both the R1 quantities and the CCE
+# comparison (about 1.5 h on an RTX 4090 for the run, plus `roemer cce` at both worldtubes on the processor).
+# Observers only read the state, so up to t = 250 the run is the same as binary_r1.toml's; the R1 quantities count
+# only samples at t <= 250 (`t_max`), so their references stay those of binary_r1.toml. The first run after this
+# change must show them unchanged (expected: the same bits); if not, find out why before recording anything.
+# References from verification/orbiting-binary/results/binary_r1.h5 (13 Dec 2026, after the Bowen-York fix; the values
+# of verification/orbiting-binary/results/README.md).
 [[case]]
 name = "r1"
 # References re-recorded 14 Dec 2026 on the RTX 4090 after the merge-sizing fix (merged boxes now cover their boxes
 # at any orientation, so R1's merged boxes are larger): the six values moved by 1e-5 to 8e-5 relative, about a hundred
 # times less than R1's resolution error; common_horizon_from unchanged. Star and head-on were unchanged bit for bit.
-run_file = "studies/orbiting-binary/runs/binary_r1.toml"
+run_file = "verification/orbiting-binary/runs/binary_r1_cce_long.toml"
 gpu = true
 end = "completed"
 
@@ -56,6 +83,7 @@ measure = "mean_after"
 series = "horizon_3"
 column = "chi"
 t_min = 220.0
+t_max = 250.0
 reference = 0.6874133340811318
 tolerance = 1e-5
 
@@ -65,6 +93,7 @@ measure = "mean_after"
 series = "horizon_3"
 column = "M_H"
 t_min = 220.0
+t_max = 250.0
 reference = 0.9600769549741964
 tolerance = 1e-5
 
@@ -74,6 +103,7 @@ measure = "mean_after"
 series = "horizon_3"
 column = "J_akv"
 t_min = 220.0
+t_max = 250.0
 reference = 0.6336226303194444
 tolerance = 1e-5
 
@@ -83,6 +113,7 @@ measure = "peak_time"
 series = "waves"
 column = "r40_l2m2_re"
 column_im = "r40_l2m2_im"
+t_max = 250.0
 reference = 213.606560435966
 tolerance = 1e-5
 
@@ -91,6 +122,7 @@ name = "E_rad"
 measure = "waves_extrapolated_energy"
 mass = 1.01
 order = 1
+t_max = 250.0
 reference = 0.034142124654481264
 tolerance = 1e-5
 
@@ -99,6 +131,7 @@ name = "J_z_rad"
 measure = "waves_extrapolated_jz"
 mass = 1.01
 order = 1
+t_max = 250.0
 reference = 0.24592936249516212
 tolerance = 1e-5
 
@@ -107,23 +140,130 @@ name = "common_horizon_from"
 measure = "first_finite"
 series = "horizon_3"
 column = "M_irr"
+t_max = 250.0
 reference = 162.0
 tolerance = 1e-6
 tolerance_kind = "absolute"
 
+
+# CCE against SXS:BBH_ExtCCE:0001 (the 0.12 gate, passed 21 Dec 2026: verification/orbiting-binary/results/cce/stageA/, re-judged
+# with the current defaults in verification/orbiting-binary/results/memory/cce_gate_recheck2.json). `roemer cce` with its
+# defaults on each worldtube, as judged. The reference data are the excerpt of SXS:BBH_ExtCCE:0001 (Lev5, R0292, every
+# 0.5 M; source and licence in its header) that the memory test of the normal suite uses already. Units of M = 1.01.
+# The two `_vs_extcce0001` quantities per worldtube repeat the gate's tests G1 (news) and G4 (memory) with their pass
+# marks: mismatch <= 1.0e-2 (reference 0, absolute tolerance 1.0e-2) and the ratio in [0.8, 1.2] (reference 1,
+# absolute 0.2). Their values differ from the gate tool's in the last digits only: the reference here is every 0.5 M
+# (the tool used the full record), interpolated cubically (the tool: linearly): on the stage A outputs these measures
+# give 8.905e-5 / 1.393e-4 and 0.9282 / 0.9735 where the tool gave 8.876e-5 / 1.403e-4 and 0.9290 / 0.9743 (r = 30 / 50).
+# Judged with the current defaults: news mismatch 8.9e-5 / 1.4e-4 and memory ratio 0.988 / 0.983 (recheck2). Not repeated here: G3 (ringdown frequency and damping;
+# the news mismatch over [-50, 80] M contains the ringdown) and G2 (the worldtubes against each other).
+# The other quantities pin our own CCE output (peak of |N22|, its time, the memory's growth in h20): relative 1e-5 as
+# for the R1 quantities above (the worldtube record carries the Bowen-York solve's thread-dependent last digits;
+# `roemer cce` itself is deterministic: its parallel loops sum nothing across threads). To be recorded on the GPU.
+
+[[case.quantity]]
+name = "cce_r30_news_vs_extcce0001"
+measure = "news_mismatch"
+cce = "cce_worldtube_6"
+reference_data = "solver/tests/fixtures/sxs_extcce0001_memory_excerpt.csv"
+mass = 1.01
+paper = "SXS:BBH_ExtCCE:0001 (Lev5, R0292); CCE gate G1, plan_cce_gate.md section 14"
+reference = 0.0
+tolerance = 1.0e-2
+tolerance_kind = "absolute"
+
+[[case.quantity]]
+name = "cce_r30_memory_vs_extcce0001"
+measure = "memory_growth_ratio"
+cce = "cce_worldtube_6"
+reference_data = "solver/tests/fixtures/sxs_extcce0001_memory_excerpt.csv"
+mass = 1.01
+paper = "SXS:BBH_ExtCCE:0001 (Lev5, R0292); CCE gate G4, plan_cce_gate.md section 14"
+reference = 1.0
+tolerance = 0.2
+tolerance_kind = "absolute"
+
+[[case.quantity]]
+name = "cce_r50_news_vs_extcce0001"
+measure = "news_mismatch"
+cce = "cce_worldtube_7"
+reference_data = "solver/tests/fixtures/sxs_extcce0001_memory_excerpt.csv"
+mass = 1.01
+paper = "SXS:BBH_ExtCCE:0001 (Lev5, R0292); CCE gate G1, plan_cce_gate.md section 14"
+reference = 0.0
+tolerance = 1.0e-2
+tolerance_kind = "absolute"
+
+[[case.quantity]]
+name = "cce_r50_memory_vs_extcce0001"
+measure = "memory_growth_ratio"
+cce = "cce_worldtube_7"
+reference_data = "solver/tests/fixtures/sxs_extcce0001_memory_excerpt.csv"
+mass = 1.01
+paper = "SXS:BBH_ExtCCE:0001 (Lev5, R0292); CCE gate G4, plan_cce_gate.md section 14"
+reference = 1.0
+tolerance = 0.2
+tolerance_kind = "absolute"
+
+[[case.quantity]]
+name = "cce_r30_news22_peak"
+measure = "peak_value"
+cce = "cce_worldtube_6"
+series = "news"
+column = "l2m2_re"
+column_im = "l2m2_im"
+reference = "to be recorded"
+tolerance = 1e-5
+
+[[case.quantity]]
+name = "cce_r30_news22_peak_time"
+measure = "peak_time"
+cce = "cce_worldtube_6"
+series = "news"
+column = "l2m2_re"
+column_im = "l2m2_im"
+reference = "to be recorded"
+tolerance = 1e-5
+
+[[case.quantity]]
+name = "cce_r30_dh20"
+measure = "attribute"
+cce = "cce_worldtube_6"
+key = "memory.dh20"
+reference = "to be recorded"
+tolerance = 1e-5
+
+[[case.quantity]]
+name = "cce_r50_news22_peak"
+measure = "peak_value"
+cce = "cce_worldtube_7"
+series = "news"
+column = "l2m2_re"
+column_im = "l2m2_im"
+reference = "to be recorded"
+tolerance = 1e-5
+
+[[case.quantity]]
+name = "cce_r50_dh20"
+measure = "attribute"
+cce = "cce_worldtube_7"
+key = "memory.dh20"
+reference = "to be recorded"
+tolerance = 1e-5
+
 # ---------------------------------------------------------------------------------------------------------------
 # Case 2: collapse of the unstable neutron star (K = 100, Gamma = 2, rho_c = 7.993e-3) with an inward velocity kick
-# -0.01 r/R, spacing 0.25, half-width 12, on the GPU (study 2, studies/unstable-star-collapse): TOV data, the fluid
+# -0.01 r/R, spacing 0.25, half-width 12, on the GPU (the unstable-star reproduction, verification/unstable-star-collapse): TOV data, the fluid
 # coupled to Z4c, the horizon finder with the rest mass outside. About 15 min on an RTX 4090 (longer since the run
 # goes on to t = 80). Until 14 Dec 2026 the run stopped at t = 62 with a non-finite state inside the black hole;
 # since then the fluid is held at the atmosphere where alpha < 0.2 inside the apparent horizon (hydro-excision,
 # `[evolution] fluid_excision_lapse`), from the horizon's first output at t = 55, and the run completes. Proposed
-# values from studies/unstable-star-collapse/results/collapse_tests/collapse_vm001_h025_box12.h5 (13 Dec 2026,
+# values from verification/unstable-star-collapse/results/collapse_tests/collapse_vm001_h025_box12.h5 (13 Dec 2026,
 # 04:39, release 0.4.0 code). The values up to t = 55 come before the excision acts and are unchanged by it; those
 # after it (t = 61) are to be recorded again on the GPU with the excision.
 [[case]]
 name = "star"
-run_file = "studies/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml"
+run_file = "verification/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml"
 gpu = true
 
 [[case.quantity]]
@@ -237,4 +377,138 @@ column = "E_rad"
 t = 20.0
 reference = 0.00015941247821533528
 proposed = 0.00015941247821533528
+tolerance = 1e-6
+
+# ---------------------------------------------------------------------------------------------------------------
+# Case 4 (D45): scalar-Gauss-Bonnet gravity against East & Ripley 2021 (PRD 103, 044040, arXiv:2011.03547), Fig. 2: the
+# scalar's growth on a Schwarzschild hole, lambda = 0.07 M^2, (A~, A^) = (0.2, 0.4), h = 0.1M on the hole, to t = 100M,
+# on the GPU (the judged row "spin 0, h = 0.1M" of the comparison, plan_5k_sgb.md, 19 Dec 2026; guide chapter
+# "Scalar-Gauss-Bonnet gravity"). About 12 min on an RTX 4090: the judged run itself, no shorter version needed.
+# Series horizon: phi (the scalar averaged over the apparent horizon), mass; its last sample (run_ends_at) stands for
+# "at 100M", as in the comparison.
+# phi_vs_er2021 repeats the comparison with its pass mark: the paper's 0.1308 read off the figure, 2 % agreed before
+# the runs (approved by the Author, 19 Dec 2026). The judged value was 0.12985 (-0.7 %). Not repeated: the second
+# condition of the mark at spin 0 (above the decoupling limit 0.1283), which phi_t100 implies while it holds, and the
+# spin 0.7 row (h = 0.05M, too long for this test).
+# The pins: relative 1e-6 (the GPU kernel is bit for bit the processor's, the horizon finder runs serially, Kerr-Schild
+# data are analytic: no thread-dependent sum). Proposed: the judged run's values (plan_5k_sgb.md: peak 0.1373 to four
+# digits, phi 0.12985); the first recording should agree with them to those digits.
+[[case]]
+name = "sgb"
+run_file = "benchmarks/runs/sgb/er2021_fig2_a0_h010.toml"
+gpu = true
+
+[[case.quantity]]
+name = "phi_vs_er2021"
+measure = "last_finite"
+series = "horizon"
+column = "phi"
+paper = "East & Ripley 2021, Fig. 2: <phi>_AH at 100M, spin 0"
+reference = 0.1308
+tolerance = 0.02
+
+[[case.quantity]]
+name = "phi_t100"
+measure = "last_finite"
+series = "horizon"
+column = "phi"
+reference = "to be recorded"
+proposed = 0.12985
+tolerance = 1e-6
+
+[[case.quantity]]
+name = "phi_peak"
+measure = "max_value"
+series = "horizon"
+column = "phi"
+reference = "to be recorded"
+proposed = 0.1373
+tolerance = 1e-6
+
+[[case.quantity]]
+name = "mass_t100"
+measure = "last_finite"
+series = "horizon"
+column = "mass"
+reference = "to be recorded"
+tolerance = 1e-6
+
+[[case.quantity]]
+name = "run_ends_at"
+measure = "end_time"
+series = "horizon"
+reference = "to be recorded"
+tolerance = 1e-6
+tolerance_kind = "absolute"
+
+# ---------------------------------------------------------------------------------------------------------------
+# Case 5 (D45): scalar-induced gravitational waves in full GR against Ning, Zeng, Cai & Wang 2026 (arXiv:2612.13329,
+# Fig. S2 of its Supplemental Material): the judged run sigw_n256_a1e-3_seed2.toml (N = 256, A_zeta = 1e-3, seed 2,
+# BSSN with the radiation fluid on the GPU, to k_star tau = 40 pi; verification/scalar-induced-gw/README.md, criterion of
+# 20 Dec 2026). About 62 min and 15.7 GB on an RTX 4090. The judged run itself: the criterion is set at N = 256, and
+# the grid moves the peak by about the pass mark (the paper's curves by 7-10 % from N = 256 to 1024), so a coarser
+# version could not repeat it.
+# Of the two judged amplitudes this is the one with the non-linear suppression and the smaller margin (-4.6 % of 7.5 %).
+# Series gw_spectrum: Omega_GW per shell (omega_b at k = b, k_star = 20); the last row is at tau = 2 pi.
+# peak_shell_vs_ning2026 and peak_vs_ning2026 repeat the criterion: the dominant peak in the paper's shell k/k_star = 1.15
+# (shells below 3 k_star, as the comparison tool sigw_compare), its height Omega_GW/A_zeta^2 within 7.5 % of the paper's
+# N = 1024 curve (2.316). The judged value was 2.209 (-4.6 %). Not repeated: the amplitude 1e-6 (2.539 against 2.591,
+# passed) and the agreement shell by shell (not a pass mark).
+# The pins: relative 1e-6 (the random field and the spectra are FFTs parallel over lines, no thread-dependent sum; the
+# GPU evolution is bit for bit). Proposed: the judged run's peak (README, to four digits).
+[[case]]
+name = "sigw"
+run_file = "verification/scalar-induced-gw/runs/sigw_n256_a1e-3_seed2.toml"
+gpu = true
+
+[[case.quantity]]
+name = "peak_shell_vs_ning2026"
+measure = "spectrum_peak_k"
+k_max = 60.0
+k_unit = 20.0
+paper = "Ning et al. 2026, Fig. S2: the peak shell"
+reference = 1.15
+tolerance = 1e-6
+tolerance_kind = "absolute"
+
+[[case.quantity]]
+name = "peak_vs_ning2026"
+measure = "spectrum_peak"
+k_max = 60.0
+scale = 1e-6
+paper = "Ning et al. 2026, Fig. S2: peak of the N = 1024 curve, A_zeta = 1e-3"
+reference = 2.316
+tolerance = 0.075
+
+[[case.quantity]]
+name = "peak"
+measure = "spectrum_peak"
+k_max = 60.0
+scale = 1e-6
+reference = "to be recorded"
+proposed = 2.209
+tolerance = 1e-6
+
+[[case.quantity]]
+name = "omega_k10"
+measure = "last_finite"
+series = "gw_spectrum"
+column = "omega_10"
+reference = "to be recorded"
+tolerance = 1e-6
+
+[[case.quantity]]
+name = "omega_k40"
+measure = "last_finite"
+series = "gw_spectrum"
+column = "omega_40"
+reference = "to be recorded"
+tolerance = 1e-6
+
+[[case.quantity]]
+name = "a_V_end"
+measure = "last_finite"
+series = "flrw"
+column = "a_V"
+reference = "to be recorded"
 tolerance = 1e-6

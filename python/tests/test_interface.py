@@ -11,7 +11,7 @@ import pytest
 import numerical_relativity as nr
 
 REPO = Path(__file__).resolve().parents[2]
-BINARY = REPO / "studies" / "orbiting-binary" / "results" / "binary_r1m.h5"
+BINARY = REPO / "verification" / "orbiting-binary" / "results" / "binary_r1m.h5"
 
 BASE = """format = 3
 [grid]

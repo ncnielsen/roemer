@@ -31,8 +31,9 @@
 //!   the Hamiltonian and momentum constraints (methods of [`spacetime::z4c_grid::Z4cGrid`]); 3D output
 //!   ([`analysis::fields_output`]).
 //! - **Running:** a run file ([`run::runfile`], TOML) run by [`run::runner`] (resumable from checkpoints; on the GPU through
-//!   `numerical-relativity-gpu`, bit for bit the processor's results), or [`run::simulation::Simulation`]
-//!   advancing an [`run::simulation::Evolver`] with [`run::simulation::Observer`]s from your own code.
+//! `numerical-relativity-gpu`, results computationally equivalent (identical to the last bit) to the processor's), or
+//! [`run::simulation::Simulation`]   advancing an [`run::simulation::Evolver`] with [`run::simulation::Observer`]s from
+//! your own code.
 //!
 //! Units: G = c = 1 (Gaussian electromagnetic units).
 //!

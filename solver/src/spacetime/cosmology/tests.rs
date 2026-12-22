@@ -479,8 +479,9 @@ every = 0.1
 "#;
 
 /// A cosmological run file (format 3, the registry's pieces): read, checked, run through the one run loop; stopped
-/// and resumed from its checkpoint it gives the uninterrupted run's output bit for bit, and its state equals the
-/// evolver stepped by hand (the papers' Δτ schedule). Keys and settings outside the cosmological set are refused.
+/// and resumed from its checkpoint it gives output computationally equivalent (identical to the last bit) to the
+/// uninterrupted run's, and its state equals the evolver stepped by hand (the papers' Δτ schedule). Keys and settings
+/// outside the cosmological set are refused.
 #[test]
 fn cosmology_run_file_and_resume() {
     let rf = crate::run::runfile::parse(RUN_FILE).unwrap();
@@ -556,14 +557,14 @@ fn cosmology_run_file_and_resume() {
     assert!(crate::run::runfile::parse(&format!("{flat}[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.5\n")).is_err());
 }
 
-/// The study's production run files (studies/scalar-induced-gw/runs) read and describe themselves.
+/// The reproduction's production run files (verification/scalar-induced-gw/runs) read and describe themselves.
 #[test]
 fn study_run_files_parse() {
     for text in [
-        include_str!("../../../../studies/scalar-induced-gw/runs/sigw_n256_a1e-6.toml"),
-        include_str!("../../../../studies/scalar-induced-gw/runs/sigw_n256_a1e-3.toml"),
-        include_str!("../../../../studies/scalar-induced-gw/runs/sigw_n512_a1e-6.toml"),
-        include_str!("../../../../studies/scalar-induced-gw/runs/sigw_n256_a1e-3_film.toml"),
+        include_str!("../../../../verification/scalar-induced-gw/runs/sigw_n256_a1e-6.toml"),
+        include_str!("../../../../verification/scalar-induced-gw/runs/sigw_n256_a1e-3.toml"),
+        include_str!("../../../../verification/scalar-induced-gw/runs/sigw_n512_a1e-6.toml"),
+        include_str!("../../../../verification/scalar-induced-gw/runs/sigw_n256_a1e-3_film.toml"),
     ] {
         let rf = crate::run::runfile::parse(text).unwrap();
         println!("C9 {}", crate::run::runner::describe(&rf));

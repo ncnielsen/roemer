@@ -395,7 +395,7 @@ the record's.
 ## The second judgement (written before it is run; the marks M0, M1, M2, G4 of 568abf3 unchanged)
 
 **This is the second judgement of the memory claim.** The first (21 Dec 2026, feat/memory bddae49, l_max 16) failed:
-M1 17.3 % at r = 30, M2 0.9498 at r = 50 (studies/orbiting-binary/results/memory/README.md). What changed since:
+M1 17.3 % at r = 30, M2 0.9498 at r = 50 (verification/orbiting-binary/results/memory/README.md). What changed since:
 1. `roemer cce` evolves at l_max 24 by default (was 16; l_filter 22, so the whole record l ≤ 16 is used). Reason:
    steps 1 above. The even-l, m = 0 drift at r = 30 was the characteristic grid under-resolving the record (known
    answer: `deformed_worldtube_radiates_no_news`, fails at 16); the strain converges at 24 (0.2 % from 28).

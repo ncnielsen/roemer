@@ -3,7 +3,7 @@
 //! the opacities and emissivities, the face fluxes, the two substeps with the implicit sources (Newton's method with
 //! the 4 × 4 solve per species and cell), the outer boundary, the ghost cells' limits, the exchange with the fluid,
 //! the budget of the outer boundary and the radiation's stress-energy, every operation in the processor's order, so
-//! that the evolution equals the processor's bit for bit. The constants come from `M1::params` (an array on the
+//! that the evolution is computationally equivalent to the processor's (identical to the last bit). The constants come from `M1::params` (an array on the
 //! device), the rates from `leakage.cu`'s `lk_rates`, the composition from the table (`eos_tb_comp`).
 
 use crate::device::CudaSlice;
@@ -159,8 +159,8 @@ EOS_FN void m1_eval_one(const double* prm, const double* x, double* out) {
         format!("{:016x}", v.to_bits())
     }
 
-    /// GF24, on the processor: the M1 device functions compiled as C++ (-ffp-contract=off) give the Rust's values bit
-    /// for bit (closures, fluxes, metric terms, stress-energy, coefficients, the implicit update with its Newton
+    /// GF24, on the processor: the M1 device functions compiled as C++ (-ffp-contract=off) give values computationally
+    /// equivalent to the Rust's (closures, fluxes, metric terms, stress-energy, coefficients, the implicit update with its Newton
     /// solve, the exchange and its limit), Minerbo and Eddington.
     #[test]
     fn m1_cuda_source_matches_the_rust_on_the_processor() {

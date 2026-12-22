@@ -414,9 +414,9 @@ fn hot_sphere(levels: usize, leakage: Option<Leakage>) -> FluidTree {
 }
 
 /// Zero rates: with the leakage switched on but every process off, a hot sphere on two levels evolves exactly as
-/// without neutrinos (every value bit for bit: the leakage's machinery, ghost and restricted optical depths, sweeps,
-/// sources, leaves the fluid and its refluxing alone; ∫ D Y_e changes by the atmosphere's resets at the expanding
-/// surface, as without neutrinos).
+/// without neutrinos (every value computationally equivalent, identical to the last bit: the leakage's machinery, ghost
+/// and restricted optical depths, sweeps, sources, leaves the fluid and its refluxing alone; ∫ D Y_e changes by the
+/// atmosphere's resets at the expanding surface, as without neutrinos).
 #[test]
 fn zero_rates_give_the_run_without_neutrinos() {
     let off = Leakage { beta: false, pair: false, plasmon: false, bremsstrahlung: false, ..Default::default() };

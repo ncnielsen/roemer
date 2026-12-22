@@ -1,5 +1,5 @@
 //! The TOV oscillation run of `numerical-relativity`'s example `tov_oscillation` on the GPU: the same
-//! star, grid and output (t, ρ_c, α_c, rest mass), equal to the processor's bit for bit. Prints the
+//! star, grid and output (t, ρ_c, α_c, rest mass), computationally equivalent to the processor's (identical to the last bit). Prints the
 //! wall-clock time per step (after setup) to stderr.
 //!
 //!     cargo run --release -p numerical-relativity-gpu --example tov_oscillation_gpu -- \

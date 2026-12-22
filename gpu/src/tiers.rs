@@ -1,5 +1,5 @@
-//! Out-of-core refinement trees: the boxes of a [`crate::GpuFluidTree`] in two tiers, the card and pinned host memory, so that a tree larger than the card runs with the same results bit
-//! for bit (the same kernels in the same order; only where the values wait between uses changes).
+//! Out-of-core refinement trees: the boxes of a [`crate::GpuFluidTree`] in two tiers, the card and pinned host memory, so that a tree larger than the card runs with computationally equivalent
+//! results (identical to the last bit; the same kernels in the same order; only where the values wait between uses changes).
 //!
 //! **What stays on the card.** The plan (`numerical_relativity::run::residency::plan`) keeps the boxes that step most
 //! often on the card, the finest level first; the others live in host memory. Every buffer of a box belongs to a

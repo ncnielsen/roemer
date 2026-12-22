@@ -11,7 +11,7 @@ Work for 0.13 (decision D44).
 ### Breaking
 - **numerical-relativity-gpu: the crate's root shows only what users need** (the evolvers, `Gpu`, `GpuBackend`,
   `Storage`, `TierStats`, `GpuMatter` with `builtin_gpu_matter` and `verify_matter`, `gpu_available`, `gpu_options`,
-  the `evolvers` module and the subsystem modules). Nothing in the workspace, the studies, the tests, the benchmarks or
+  the `evolvers` module and the subsystem modules). Nothing in the workspace, the research projects, the reproductions, the tests, the benchmarks or
   the Python bindings used the items below, so they are now private to the crate; no `raw` module was needed.
   Results are unchanged. Old path → new:
   - `numerical_relativity_gpu::SCALAR_FIELD_CUDA` → private; the CUDA of `ScalarField` is
@@ -54,6 +54,9 @@ Work for 0.13 (decision D44).
     The modules `eos`, `leakage` and `m1` now hold documentation only.
 
 ### Added
+- **The `horizon` observer searches after two tracked boson stars have merged.** With star tracking (new in 0.13) such
+  a run had two tracked positions but no puncture mass, and the observer waited for a common horizon of punctures
+  that could never come: it never searched. It now searches from `r0` at the grid's centre, as before the tracking.
 - **Superradiance: the layout rule.** The superradiance programs refuse a layout whose finest box does not hold the
   ergoregion and four points beyond it (`numerical_relativity::fields::superradiance_layout`), and name the points
   per side that would. The field that grew by itself near the horizon at finest spacing 0.025M in 0.12 came from
@@ -74,10 +77,28 @@ Work for 0.13 (decision D44).
   |φ|² on the level below the chains, with every point counted for the nearest star. The boxes move and merge as for
   punctures, and the `track` observer writes the stars' positions. Initial data of an extension opt in with
   `InitialData::tracking_density`. Test: `run::systems::star_tracking::tests::the_finest_box_follows_a_moving_boson_star`.
-- **Films of matter and of scalar–Gauss–Bonnet runs.** The `fields` observer writes the complex field of boson and
+- **Visualisations of matter and of scalar–Gauss–Bonnet runs.** The `fields` observer writes the complex field of boson and
   Proca stars (`phi_re`, `phi_im`, `abs_phi`), and scalar–Gauss–Bonnet run files accept `fields` observers (`phi`,
   `alpha`; excised points NaN), with the same files and keys as every other `fields` observer. Run files and the
-  script for three films are in `benchmarks/runs/films` (`benchmarks/tools/render_film.py`).
+  script for three visualisations are in `benchmarks/runs/films` (`benchmarks/tools/render_film.py`).
+- **Every passed comparison with a paper now has an automated test (D45).** Three cases of the release integration test
+  (`benchmarks/regression/reference.toml`, run on the GPU before each release) repeat a comparison with its pass mark
+  agreed before it, and pin the judged run's own numbers:
+  - `sgb`: scalar–Gauss–Bonnet hair against East & Ripley 2021, Fig. 2: the judged run (spin 0, λ = 0.07M², h = 0.1M,
+    to 100M; new run file `benchmarks/runs/sgb/er2021_fig2_a0_h010.toml`), ⟨φ⟩ on the horizon within 2 % of 0.1308;
+  - `sigw`: scalar-induced gravitational waves against Ning et al. 2026, Fig. S2: the judged run
+    `sigw_n256_a1e-3_seed2.toml`, the peak in the shell k/k⋆ = 1.15 and Ω_GW/A_ζ² within 7.5 % of 2.316;
+  - CCE against SXS:BBH_ExtCCE:0001, in the case `r1`, which now runs the CCE gate's run file
+    `binary_r1_cce_long.toml` (the R1 binary with two worldtubes, to t = 320; the R1 quantities count samples up to
+    t = 250 only, so their references stay): `roemer cce` at both worldtubes, the (2,2) news mismatch with the stored
+    excerpt of the reference at most 1e-2 and the growth of h₂₀ across the merger 0.8–1.2 times the reference's.
+  New measures of the test: `peak_value`, `max_value`, `attribute`, `spectrum_peak`, `spectrum_peak_k`,
+  `news_mismatch`, `memory_growth_ratio`; the keys `t_max` (count samples up to a time), `cce` and `cce_args` (measure
+  on the output of `roemer cce`); run files of scalar–Gauss–Bonnet gravity and the generalized harmonic formulation
+  run too. On the CCE gate's stage A outputs the two comparison measures give the gate tool's numbers to within 1 %
+  (8.905e-5 against 8.876e-5). Tests on the processor: `measures_on_series_attributes_and_spectra`,
+  `cce_comparison_measures_on_the_reference_itself`, `plumbing_of_the_other_run_kinds`. The new references are
+  recorded on the GPU before 0.13.
 - Test `deformed_worldtube_radiates_no_news`: Schwarzschild seen from radially deformed, slowly changing coordinates
   (the l = 4 cubic harmonic and an l = 2, m = 0 part, ε up to 0.02), pure gauge, at the default resolution: news in
   l ≤ 8 below 1e-6 and h's (2,0), (4,0), (6,0) constant within 1e-6 to u = 70. Fails at l_max 16 (8.3e-6, h₆₀ 2.8e-5);
@@ -86,12 +107,40 @@ Work for 0.13 (decision D44).
   `deformed_gauge_diagnostic` and `record_content_diagnostic`.
 
 ### Changed
+- **Breaking (repository layout): the folder `studies/` is split into `research/` and `verification/`.** Research
+  projects are in `research/`, reproductions of published papers in `verification/`; the website's Studies page is
+  now [Research](https://numericalsolution.com/research.html) (`studies.html` redirects there), and the reproductions
+  are under Verification. Crate names, features and run files are unchanged; only paths move. Old → new:
+  - `studies/moving-excision/` → `research/moving-excision/`
+  - `studies/orbiting-binary/` → `verification/orbiting-binary/`
+  - `studies/unstable-star-collapse/` → `verification/unstable-star-collapse/`
+  - `studies/neutron-star-merger/` → `verification/neutron-star-merger/`
+  - `studies/frontier-bns/` → `verification/frontier-bns/`
+  - `studies/scalar-induced-gw/` → `verification/scalar-induced-gw/`
+  - `studies/README.md` → `research/README.md` and `verification/README.md`
+
+  Scripts and run files outside the repository that name `studies/…` need the new paths. The five binary
+  neutron-star run files (`verification/neutron-star-merger/runs/bns_g2_45km_{n64,n96,n128,n96s,n128s}.toml`) read
+  their LORENE data from `verification/neutron-star-merger/data/`; that path is part of their checkpoint identity, so
+  **checkpoints of these five run files written before 0.13 do not resume** (their identity records are updated;
+  only the path differs). The checkpoint identity
+  records (`solver/tests/golden/identity_v1.txt`, `identity_v2.txt`) are keyed by the new paths, with the same digests.
+- Documentation: "studies" are now "research projects" and
+  "reproductions" (the papers reproduced, under Verification), in the READMEs, the guide, the crate
+  documentation and the crate descriptions.
 - **Breaking: `roemer cce` evolves at l_max 24 by default (was 16)** (`cce::cli::DEFAULT_L_MAX`). At 16 the
   characteristic evolution under-resolved a record of l_max 16: nonlinear products of the gauge fields reach beyond the
   record's modes and grow at the filter's edge. On the R1 binary's record (stage 0, r = 30) this was the slow drift of
   the even-l, m = 0 strain (h₆₀ −0.167 by u ≈ 245; −0.029 at l_max 20, +0.003 at 24) and a memory too small: Δh₂₀ over
   [−50, +35] M about the news peak 0.0575 / 0.0585 / 0.0604 / 0.0603 at l_max 16 / 20 / 24 / 28 (plan_memory.md, 0.13).
   Outputs change; the time per hypersurface grows about threefold. With l_filter 22 the whole record (l ≤ 16) is used.
+- **Documentation: the guide is about operating the software; the evidence is on the website.** The chapter "What the
+  tests guarantee" is now "Running the tests" (the test suite, the GPU tests, the golden runs, the testbeds, the release
+  integration test, and the known limitations a user must know before running); the chapters' comparisons with papers
+  and their test tables are reduced to a status line and a link to the matching page of
+  [Verification](https://numericalsolution.com/verification.html). "Bit for bit" is called
+  "computationally equivalent" (identical to the last bit) in the guide, the crate documentation and the READMEs;
+  code identifiers, test names and file formats are unchanged.
 
 ### Known limitations
 - On strongly non-round worldtubes the growth at the filter's edge still comes, later (the deformed case with ε 0.02:

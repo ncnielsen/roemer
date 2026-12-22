@@ -40,7 +40,7 @@ fn all(_: &str) -> bool {
     true
 }
 
-/// Compare two checkpoints, NaN equal to NaN (bit for bit).
+/// Compare two checkpoints, NaN equal to NaN (computationally equivalent, identical to the last bit).
 fn same(a: &Checkpoint, b: &Checkpoint) -> bool {
     a.header == b.header
         && a.sections.len() == b.sections.len()

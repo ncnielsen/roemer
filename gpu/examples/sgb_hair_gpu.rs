@@ -1,5 +1,5 @@
 //! The solver's example `sgb_hair` (scalar hair on a Kerr black hole, East & Ripley 2021, Fig. 2) stepped on the GPU,
-//! with the same arguments, outputs and checkpoints; bit for bit the processor's run.
+//! with the same arguments, outputs and checkpoints; computationally equivalent (identical to the last bit) to the processor's run.
 #[path = "../../solver/examples/sgb_hair.rs"]
 mod sgb_hair;
 

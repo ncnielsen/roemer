@@ -1,14 +1,14 @@
-//! Extensions: how a crate adds to `roemer` without changing it: a study's experiment, new
+//! Extensions: how a crate adds to `roemer` without changing it: a research project's experiment, new
 //! physics, an importer of initial data, observers, private research code.
 //!
-//! The software reads format-3 run files itself. A study that needs more (its own run-file format, its own
+//! The software reads format-3 run files itself. A research project that needs more (its own run-file format, its own
 //! runner and measurements) implements [`Extension`] in its crate; a program is then built with the extensions
-//! it wants, so the general tool installs without any study:
+//! it wants, so the general tool installs without any research project:
 //!
 //! ```ignore
 //! // the whole main.rs of a program with one extension
 //! fn main() -> std::process::ExitCode {
-//!     roemer::cli::main_with(std::env::args().skip(1).collect(), &[&my_study::MyStudy])
+//!     roemer::cli::main_with(std::env::args().skip(1).collect(), &[&my_project::MyProject])
 //! }
 //! ```
 //!
@@ -18,7 +18,8 @@
 //!
 //! `roemer` itself ships each of the repository's extensions behind a cargo feature
 //! (`cargo install roemer --features NAME`). Extensions are compiled in, not loaded at run time: Rust has no
-//! stable binary interface, and compiled-in code keeps GPU support and bit-for-bit results.
+//! stable binary interface, and compiled-in code keeps GPU support and results that are computationally equivalent
+//! (identical to the last bit).
 use std::path::Path;
 
 /// An extension of `roemer`: pieces of format-2 run files ([`Self::register`]: initial data, tables, observers) and
@@ -61,7 +62,7 @@ pub trait Extension: Sync {
     /// The run's initial data, computed ahead (on another thread, while the previous run evolves): `None` if the
     /// extension prepares nothing or the run does not need it now (finished, or resuming from a checkpoint). The result
     /// is handed to [`run_prepared`](Self::run_prepared) when the file's turn comes; it must be exactly what
-    /// [`run`](Self::run) would compute itself, so results stay bit for bit the same. Default: `None`.
+    /// [`run`](Self::run) would compute itself, so results stay computationally equivalent. Default: `None`.
     fn prepare(&self, _name: &str, _text: &str, _out: &Path) -> Option<Result<Prepared, String>> {
         None
     }

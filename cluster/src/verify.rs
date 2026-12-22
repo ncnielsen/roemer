@@ -3,7 +3,7 @@
 //! dataset per column) and the CSV files (`*.csv`, `*.csv.partial`) anywhere in the two result folders, except in
 //! `checkpoints/` folders. Columns that hold wall-clock times (`seconds`, `*wall*`, `*elapsed*`) are skipped.
 //!
-//! The rule: on one platform the software's results are identical bit for bit, so any difference there is an
+//! The rule: on one platform the software's results are computationally equivalent (identical to the last bit), so any difference there is an
 //! error. Between platforms (Linux and Windows) the maths library can differ in the last bits of the initial
 //! data; such differences are reported as "round-off" (not an error of the run) while every difference stays
 //! below `tolerance` times the largest magnitude in its column.
@@ -93,7 +93,7 @@ pub struct Options {
     /// The second run was stopped early (a segment): compare the rows both have; missing files and series
     /// are not differences.
     pub segment: bool,
-    /// Both runs on the same platform: bit for bit expected.
+    /// Both runs on the same platform: computationally equivalent results expected.
     pub same_platform: bool,
     /// Between platforms: the largest difference allowed, relative to the largest magnitude in its column.
     pub tolerance: f64,
@@ -120,7 +120,7 @@ pub struct Finding {
     pub rows: usize,
     /// The first rows skipped (seeded)
     pub skipped: usize,
-    /// Values that differ (not bit for bit)
+    /// Values that differ (not computationally equivalent)
     pub differing: usize,
     /// The first difference: row (counted from 1, without a CSV header), column, the two values (and t, if
     /// the series has it)
@@ -136,7 +136,7 @@ pub struct Finding {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
-    /// Every compared value equal bit for bit.
+    /// Every compared value computationally equivalent.
     Identical,
     /// Between different platforms, every difference within the tolerance.
     RoundOff,

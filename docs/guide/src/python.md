@@ -2,7 +2,7 @@
 
 The software can be used from Python and from notebooks: check and run run files, read their results as NumPy
 arrays, and analyse gravitational waveforms. The simulations run in the same compiled code as with `roemer`, on
-the processor or on a GPU, and give the same results bit for bit. Setting up a simulation in Python itself (an
+the processor or on a GPU, and give results that are computationally equivalent (identical to the last bit). Setting up a simulation in Python itself (an
 evolver, its grid and observers as Python objects) is not available: a simulation is
 described by a [run file](run-files.md) (format 3; format 2 is read too).
 
@@ -139,7 +139,7 @@ For a run with a `waves` observer, for example the binary in the repository's be
 infinity is
 
 ```python
-res = nr.load("studies/orbiting-binary/results/binary_r1m.h5")
+res = nr.load("verification/orbiting-binary/results/binary_r1m.h5")
 w = nr.waves(res, mass=1.01, order=1)     # or the path itself
 print(w.e_rad, w.e_rad_inf)               # per radius, and extrapolated
 h22 = w.strain[(2, 2)]

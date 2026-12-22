@@ -32,7 +32,7 @@
 //! convention; note the opposite sign of the exponent to the boson stars of [`crate::initial_data::boson_star`]).
 //!
 //! On the GPU the field runs with the CUDA of `numerical_relativity_gpu::proca`, which equals this code operation for
-//! operation (bit for bit).
+//! operation (computationally equivalent, identical to the last bit).
 
 #![allow(clippy::needless_range_loop)] // index loops in the tensors' notation (and the CUDA's order)
 

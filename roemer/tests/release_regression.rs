@@ -1,7 +1,7 @@
 //! The release integration test (roadmap 6r, user decision 13 Dec 2026): a few real simulations end to end — run
 //! file, initial data, evolution on the GPU, refinement boxes moving and merging, horizon finder, wave extraction,
 //! analysis — and their results compared with the reference values in `benchmarks/regression/reference.toml`.
-//! It catches regressions that the unit tests cannot see. About 3 hours on an RTX 4090, so it is `#[ignore]`d:
+//! It catches regressions that the unit tests cannot see. About 4 hours on an RTX 4090 (five cases), so it is `#[ignore]`d:
 //!
 //! ```sh
 //! cargo test --release -p roemer --test release_regression -- --ignored --nocapture
@@ -13,9 +13,14 @@
 //! ```
 //!
 //! `benchmarks/regression/run.sh` runs it on the GPU machine and keeps the log. The quantities are computed from
-//! the HDF5 output with the code paths of the tools (`numerical_relativity::analysis::waveforms::analyse` is `roemer waves`). The test that is
-//! not ignored, `plumbing_on_a_tiny_cpu_run`, proves the running, measuring, comparing and recording on a run of
-//! a few steps on the processor.
+//! the HDF5 output with the code paths of the tools (`numerical_relativity::analysis::waveforms::analyse` is `roemer waves`,
+//! `numerical_relativity::cce::cli::run` is `roemer cce`). The test that is not ignored, `plumbing_on_a_tiny_cpu_run`,
+//! proves the running, measuring, comparing and recording on a run of a few steps on the processor; the other tests
+//! that are not ignored check the measures one by one.
+//!
+//! Every passed comparison with a paper keeps its essence here or in a short known-answer test (decision D45): some
+//! quantities compare with the paper's number within the pass mark agreed before the comparison (the reference is the
+//! paper's value, the tolerance the mark), others pin the judged run's own numbers.
 #![cfg(feature = "cli")]
 use numerical_relativity::run::output::RunOutput;
 use std::collections::BTreeMap;
@@ -92,6 +97,33 @@ fn parse_reference(text: &str) -> Result<Vec<Case>, String> {
     Ok(out)
 }
 
+/// A run file of one of the kinds `roemer run` reads (format 3 or 2, the generalized harmonic formulation, or
+/// scalar–Gauss–Bonnet gravity), parsed.
+enum RunKind {
+    Main(Box<numerical_relativity::run::runfile::RunFile>),
+    Gh(String),
+    Sgb(String),
+}
+
+impl RunKind {
+    fn of(text: &str) -> Result<RunKind, String> {
+        if numerical_relativity::spacetime::gh::runfile::is_gh(text) {
+            Ok(RunKind::Gh(numerical_relativity::spacetime::gh::runfile::parse(text)?.device))
+        } else if numerical_relativity::spacetime::sgb::runfile::is_sgb(text) {
+            Ok(RunKind::Sgb(numerical_relativity::spacetime::sgb::runfile::parse(text)?.device))
+        } else {
+            Ok(RunKind::Main(Box::new(numerical_relativity::run::runfile::parse(text).map_err(|e| e.to_string())?)))
+        }
+    }
+
+    fn device(&self) -> &str {
+        match self {
+            RunKind::Main(rf) => &rf.evolution.device,
+            RunKind::Gh(d) | RunKind::Sgb(d) => d,
+        }
+    }
+}
+
 /// The rows of `series` with column `column` as (t, value).
 fn column(o: &RunOutput, series: &str, column: &str) -> Result<Vec<(f64, f64)>, String> {
     let s = o.series(series).ok_or(format!("no series '{series}'"))?;
@@ -99,28 +131,232 @@ fn column(o: &RunOutput, series: &str, column: &str) -> Result<Vec<(f64, f64)>, 
     Ok(s.rows.iter().map(|r| (r[0], r[k])).collect())
 }
 
+/// The measures this test knows (see the reference file's header).
+const MEASURES: [&str; 15] = [
+    "mean_after",
+    "first_finite",
+    "last_finite",
+    "max_value",
+    "value_at",
+    "end_time",
+    "peak_time",
+    "peak_value",
+    "waves_extrapolated_energy",
+    "waves_extrapolated_jz",
+    "attribute",
+    "spectrum_peak",
+    "spectrum_peak_k",
+    "news_mismatch",
+    "memory_growth_ratio",
+];
+
+/// What a measure may need besides the run's output: the output file (for `roemer cce`), a folder for derived
+/// outputs, the repository (for stored reference data), and the outputs of `roemer cce` already made, by
+/// worldtube series and arguments.
+struct Cx<'a> {
+    h5: Option<&'a Path>,
+    work: &'a Path,
+    base: &'a Path,
+    cce: BTreeMap<String, Result<RunOutput, String>>,
+}
+
+impl<'a> Cx<'a> {
+    fn new(h5: Option<&'a Path>, work: &'a Path, base: &'a Path) -> Self {
+        Cx { h5, work, base, cce: BTreeMap::new() }
+    }
+}
+
+/// The output a quantity is measured on: the run's, or with `cce = "SERIES"` that of `roemer cce RUN.h5 --series
+/// SERIES [cce_args …]`, made once per series and arguments into the work folder.
+fn source<'o>(o: &'o RunOutput, q: &Quantity, cx: &'o mut Cx) -> Result<&'o RunOutput, String> {
+    let Some(series) = q.table.get("cce").and_then(|v| v.as_str()) else { return Ok(o) };
+    let extra: Vec<String> = match q.table.get("cce_args") {
+        Some(a) => a.as_array().ok_or(format!("{}: cce_args is not an array", q.name))?.iter().map(|v| v.as_str().map(String::from).ok_or(format!("{}: cce_args holds a non-string", q.name))).collect::<Result<_, _>>()?,
+        None => Vec::new(),
+    };
+    let key = format!("{series} {}", extra.join(" "));
+    if !cx.cce.contains_key(&key) {
+        let made: Result<RunOutput, String> = (|| {
+            let h5 = cx.h5.ok_or_else(|| "no output file to run roemer cce on".to_string())?;
+            std::fs::create_dir_all(cx.work).map_err(|e| format!("{}: {e}", cx.work.display()))?;
+            let out = cx.work.join(format!("cce_{series}_{}.h5", cx.cce.len()));
+            let mut args = vec![h5.display().to_string(), "--series".into(), series.to_string(), "--out".into(), out.display().to_string()];
+            args.extend(extra.iter().cloned());
+            numerical_relativity::cce::cli::run(&args).map_err(|e| format!("roemer cce {}: {e}", args.join(" ")))?;
+            RunOutput::read(&out).map_err(|e| e.to_string())
+        })();
+        cx.cce.insert(key.clone(), made);
+    }
+    cx.cce[&key].as_ref().map_err(|e| format!("{}: {e}", q.name))
+}
+
+/// The rows of `series` with column `column` as (t, value); with `t_max`, only those at t ≤ t_max.
+fn column_upto(o: &RunOutput, series: &str, column: &str, t_max: Option<f64>) -> Result<Vec<(f64, f64)>, String> {
+    let mut c = self::column(o, series, column)?;
+    if let Some(t) = t_max {
+        c.retain(|p| p.0 <= t + 1e-9);
+    }
+    Ok(c)
+}
+
+/// The time of the largest |x| and its value: the vertex of the parabola fitted by least squares to the samples
+/// within `half` of the largest sample (as the comparison tools do, `benchmarks/tools/cce_gate.py`).
+fn fitted_peak(t: &[f64], a: &[f64], half: f64) -> Option<(f64, f64)> {
+    let k = (0..a.len()).filter(|&k| a[k].is_finite()).max_by(|&x, &y| a[x].total_cmp(&a[y]))?;
+    let mut m = [[0.0; 3]; 3];
+    let mut r = [0.0; 3];
+    for j in 0..t.len() {
+        let x = t[j] - t[k];
+        if x.abs() <= half && a[j].is_finite() {
+            let p = [1.0, x, x * x];
+            for u in 0..3 {
+                r[u] += p[u] * a[j];
+                for v in 0..3 {
+                    m[u][v] += p[u] * p[v];
+                }
+            }
+        }
+    }
+    let c = solve3(m, r)?;
+    if c[2] >= 0.0 {
+        return None;
+    }
+    let dx = -c[1] / (2.0 * c[2]);
+    Some((t[k] + dx, c[0] + c[1] * dx + c[2] * dx * dx))
+}
+
+fn solve3(m: [[f64; 3]; 3], r: [f64; 3]) -> Option<[f64; 3]> {
+    let det = |m: [[f64; 3]; 3]| m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+    let d = det(m);
+    if d == 0.0 || !d.is_finite() {
+        return None;
+    }
+    let mut x = [0.0; 3];
+    for (i, xi) in x.iter_mut().enumerate() {
+        let mut mi = m;
+        for (row, ri) in mi.iter_mut().zip(r) {
+            row[i] = ri;
+        }
+        *xi = det(mi) / d;
+    }
+    Some(x)
+}
+
+/// x(tq) by cubic Lagrange interpolation through the four samples around tq (None outside the samples).
+fn interp(t: &[f64], x: &[(f64, f64)], tq: f64) -> Option<(f64, f64)> {
+    let n = t.len();
+    if n < 4 || tq < t[0] - 1e-9 || tq > t[n - 1] + 1e-9 {
+        return None;
+    }
+    let i = t.partition_point(|&s| s <= tq).clamp(2, n - 2) - 2;
+    let mut v = (0.0, 0.0);
+    for j in i..i + 4 {
+        let w: f64 = (i..i + 4).filter(|&k| k != j).map(|k| (tq - t[k]) / (t[j] - t[k])).product();
+        v.0 += w * x[j].0;
+        v.1 += w * x[j].1;
+    }
+    Some(v)
+}
+
+/// The mismatch 1 − |⟨a, b⟩| / (‖a‖ ‖b‖) of a(g) and b(g + s), minimised over the time shift s in [−5, 5] in steps of
+/// 0.025 and over a constant phase (in the overlap's modulus), as `benchmarks/tools/cce_gate.py` computes it. Both
+/// signals are given about their own peak; b must cover the window widened by the shifts.
+fn mismatch(g: &[f64], ta: &[f64], a: &[(f64, f64)], tb: &[f64], b: &[(f64, f64)]) -> Result<f64, String> {
+    let av: Vec<(f64, f64)> = g.iter().map(|&x| interp(ta, a, x).ok_or(format!("the signal does not cover t = {x} about its peak"))).collect::<Result<_, _>>()?;
+    let na: f64 = av.iter().map(|v| v.0 * v.0 + v.1 * v.1).sum::<f64>().sqrt();
+    let mut best = f64::INFINITY;
+    for i in 0..=400 {
+        let s = -5.0 + 0.025 * i as f64;
+        let (mut re, mut im, mut nb) = (0.0, 0.0, 0.0);
+        for (x, va) in g.iter().zip(&av) {
+            let vb = interp(tb, b, x + s).ok_or(format!("the reference does not cover t = {} about its peak", x + s))?;
+            re += va.0 * vb.0 + va.1 * vb.1;
+            im += va.1 * vb.0 - va.0 * vb.1;
+            nb += vb.0 * vb.0 + vb.1 * vb.1;
+        }
+        best = best.min(1.0 - re.hypot(im) / (na * nb.sqrt()));
+    }
+    Ok(best)
+}
+
+/// A sampled complex signal: the times and the (real, imaginary) values.
+type Signal = (Vec<f64>, Vec<(f64, f64)>);
+
+/// A complex mode `l{l}m{m}` of a `roemer cce` output's series as (u / mass, values).
+fn cce_mode(o: &RunOutput, series: &str, mode: &str, mass: f64) -> Result<Signal, String> {
+    let re = column(o, series, &format!("{mode}_re"))?;
+    let im = column(o, series, &format!("{mode}_im"))?;
+    Ok((re.iter().map(|p| p.0 / mass).collect(), re.iter().zip(&im).map(|(r, i)| (r.1, i.1)).collect()))
+}
+
+/// A stored reference waveform (CSV with a header row after `#` comments, first column u in units of its mass): the
+/// columns `{name}_re`, `{name}_im` as (u, values).
+fn reference_mode(path: &Path, name: &str) -> Result<Signal, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut lines = text.lines().filter(|l| !l.starts_with('#'));
+    let header: Vec<&str> = lines.next().ok_or(format!("{}: empty", path.display()))?.split(',').collect();
+    let col = |c: &str| header.iter().position(|h| *h == c).ok_or(format!("{}: no column {c}", path.display()));
+    let (kr, ki) = (col(&format!("{name}_re"))?, col(&format!("{name}_im"))?);
+    let (mut u, mut x) = (Vec::new(), Vec::new());
+    for l in lines {
+        let v: Vec<f64> = l.split(',').map(|s| s.trim().parse::<f64>().map_err(|e| format!("{}: {e}", path.display()))).collect::<Result<_, _>>()?;
+        u.push(v[0]);
+        x.push((v[kr], v[ki]));
+    }
+    Ok((u, x))
+}
+
+/// The growth of the real part of x between two windows about `peak`: the mean of the samples in `late` minus that in
+/// `early` (as `benchmarks/tools/cce_gate.py`, test G4).
+fn growth(t: &[f64], x: &[(f64, f64)], peak: f64, early: [f64; 2], late: [f64; 2]) -> Result<f64, String> {
+    let mean = |w: [f64; 2]| -> Result<f64, String> {
+        let v: Vec<f64> = t.iter().zip(x).filter(|(s, _)| **s - peak >= w[0] - 1e-9 && **s - peak <= w[1] + 1e-9).map(|p| p.1 .0).collect();
+        if v.is_empty() {
+            return Err(format!("no sample in [{}, {}] about the peak", w[0], w[1]));
+        }
+        Ok(v.iter().sum::<f64>() / v.len() as f64)
+    };
+    Ok(mean(late)? - mean(early)?)
+}
+
 /// Measure one quantity on a run's output.
-fn measure(o: &RunOutput, q: &Quantity) -> Result<f64, String> {
+fn measure(o: &RunOutput, q: &Quantity, cx: &mut Cx) -> Result<f64, String> {
+    let base = cx.base.to_path_buf();
+    let o = source(o, q, cx)?;
     let s = |k: &str| q.table.get(k).and_then(|v| v.as_str()).ok_or(format!("{}: needs {k}", q.name));
     let f = |k: &str| q.table.get(k).and_then(|v| v.as_float().or_else(|| v.as_integer().map(|i| i as f64))).ok_or(format!("{}: needs {k}", q.name));
+    let pair = |k: &str, d: [f64; 2]| -> Result<[f64; 2], String> {
+        match q.table.get(k) {
+            None => Ok(d),
+            Some(v) => {
+                let a: Vec<f64> = v.as_array().map(|a| a.iter().filter_map(|x| x.as_float().or_else(|| x.as_integer().map(|i| i as f64))).collect()).unwrap_or_default();
+                if a.len() == 2 { Ok([a[0], a[1]]) } else { Err(format!("{}: {k} must be two numbers", q.name)) }
+            }
+        }
+    };
+    // `t_max`: only the samples at t ≤ t_max count (a run that goes on longer than the quantity's definition)
+    let t_max = f("t_max").ok();
+    let col = |series: &str, c: &str| column_upto(o, series, c, t_max);
     match q.measure.as_str() {
         // the mean of the finite values at t ≥ t_min
         "mean_after" => {
             let t_min = f("t_min")?;
-            let v: Vec<f64> = column(o, s("series")?, s("column")?)?.into_iter().filter(|(t, v)| *t >= t_min - 1e-9 && v.is_finite()).map(|p| p.1).collect();
+            let v: Vec<f64> = col(s("series")?, s("column")?)?.into_iter().filter(|(t, v)| *t >= t_min - 1e-9 && v.is_finite()).map(|p| p.1).collect();
             if v.is_empty() {
                 return Err(format!("{}: no finite value at t ≥ {t_min}", q.name));
             }
             Ok(v.iter().sum::<f64>() / v.len() as f64)
         }
         // the first time the column is finite (e.g. a horizon found)
-        "first_finite" => column(o, s("series")?, s("column")?)?.into_iter().find(|p| p.1.is_finite()).map(|p| p.0).ok_or(format!("{}: never finite", q.name)),
+        "first_finite" => col(s("series")?, s("column")?)?.into_iter().find(|p| p.1.is_finite()).map(|p| p.0).ok_or(format!("{}: never finite", q.name)),
         // the last finite value
-        "last_finite" => column(o, s("series")?, s("column")?)?.into_iter().rev().find(|p| p.1.is_finite()).map(|p| p.1).ok_or(format!("{}: never finite", q.name)),
+        "last_finite" => col(s("series")?, s("column")?)?.into_iter().rev().find(|p| p.1.is_finite()).map(|p| p.1).ok_or(format!("{}: never finite", q.name)),
+        // the largest finite value
+        "max_value" => col(s("series")?, s("column")?)?.into_iter().map(|p| p.1).filter(|v| v.is_finite()).max_by(f64::total_cmp).ok_or(format!("{}: never finite", q.name)),
         // the value at the sample nearest t (within half a sample interval)
         "value_at" => {
             let t = f("t")?;
-            let c = column(o, s("series")?, s("column")?)?;
+            let c = col(s("series")?, s("column")?)?;
             let half = if c.len() > 1 { 0.5 * (c[1].0 - c[0].0).abs() } else { 0.0 };
             let p = c.iter().min_by(|a, b| (a.0 - t).abs().total_cmp(&(b.0 - t).abs())).ok_or(format!("{}: empty series", q.name))?;
             if (p.0 - t).abs() > half + 1e-9 {
@@ -129,27 +365,92 @@ fn measure(o: &RunOutput, q: &Quantity) -> Result<f64, String> {
             Ok(p.1)
         }
         // the last sample time of the series (where the run ended)
-        "end_time" => column(o, s("series")?, "t")?.last().map(|p| p.0).ok_or(format!("{}: empty series", q.name)),
-        // the time of the maximum of |column + i column_im| on the samples as written: the vertex of the parabola
-        // through the largest sample and its two neighbours
-        "peak_time" => {
-            let re = column(o, s("series")?, s("column")?)?;
-            let im = column(o, s("series")?, s("column_im")?)?;
+        "end_time" => {
+            let series = s("series")?;
+            let first = o.series(series).ok_or(format!("no series '{series}'"))?.columns.first().cloned().unwrap_or_default();
+            col(series, &first)?.last().map(|p| p.0).ok_or(format!("{}: empty series", q.name))
+        }
+        // the time of the maximum of |column + i column_im| on the samples as written, or its value: the vertex of the
+        // parabola through the largest sample and its two neighbours
+        "peak_time" | "peak_value" => {
+            let re = col(s("series")?, s("column")?)?;
+            let im = col(s("series")?, s("column_im")?)?;
             let a: Vec<(f64, f64)> = re.iter().zip(&im).map(|(r, i)| (r.0, r.1.hypot(i.1))).collect();
             let k = (0..a.len()).filter(|&k| a[k].1.is_finite()).max_by(|&x, &y| a[x].1.total_cmp(&a[y].1)).ok_or(format!("{}: no finite sample", q.name))?;
             if k == 0 || k + 1 == a.len() {
                 return Err(format!("{}: the maximum is at the end of the series (t = {})", q.name, a[k].0));
             }
-            Ok(parabola_vertex(a[k - 1], a[k], a[k + 1]))
+            let t = parabola_vertex(a[k - 1], a[k], a[k + 1]);
+            if q.measure == "peak_time" {
+                return Ok(t);
+            }
+            // the parabola's value at its vertex
+            let ((x1, y1), (x2, y2), (x3, y3)) = (a[k - 1], a[k], a[k + 1]);
+            let l = |x: f64, xa: f64, xb: f64, xc: f64| (x - xb) * (x - xc) / ((xa - xb) * (xa - xc));
+            Ok(y1 * l(t, x1, x2, x3) + y2 * l(t, x2, x1, x3) + y3 * l(t, x3, x1, x2))
         }
         // `roemer waves FILE --mass M --order K [--series S]`: E_rad or J_z,rad extrapolated to infinity
         "waves_extrapolated_energy" | "waves_extrapolated_jz" => {
             let series = q.table.get("series").and_then(|v| v.as_str()).unwrap_or("waves");
             let order = q.table.get("order").and_then(|v| v.as_integer()).unwrap_or(2) as usize;
-            let s = o.series(series).ok_or(format!("{}: no series '{series}'", q.name))?;
-            let a = numerical_relativity::analysis::waveforms::analyse(s, f("mass")?, order, None)?;
+            let mut sr = o.series(series).ok_or(format!("{}: no series '{series}'", q.name))?.clone();
+            if let Some(t) = t_max {
+                sr.rows.retain(|r| r[0] <= t + 1e-9);
+            }
+            let a = numerical_relativity::analysis::waveforms::analyse(&sr, f("mass")?, order, None)?;
             let x = a.extrapolated.ok_or(format!("{}: extrapolation of order {order} needs more radii", q.name))?;
             Ok(if q.measure == "waves_extrapolated_energy" { x.e_rad } else { x.j_z })
+        }
+        // a number stored as an attribute of the output (e.g. `memory.dh20` of `roemer cce`)
+        "attribute" => {
+            let k = s("key")?;
+            o.attr(k).ok_or(format!("{}: no attribute '{k}'", q.name))?.trim().parse::<f64>().map_err(|e| format!("{}: attribute '{k}': {e}", q.name))
+        }
+        // a spectrum Ω(k) written per shell (`gw_spectrum`: columns omega_1 … with the shells' k in `<series>_k`): the
+        // largest value of the last row over the shells with k < k_max, divided by `scale`, or (spectrum_peak_k) that
+        // shell's k divided by `k_unit`
+        "spectrum_peak" | "spectrum_peak_k" => {
+            let series = q.table.get("series").and_then(|v| v.as_str()).unwrap_or("gw_spectrum");
+            let sp = o.series(series).ok_or(format!("{}: no series '{series}'", q.name))?;
+            let ks = o.series(&format!("{series}_k")).and_then(|k| k.rows.first()).ok_or(format!("{}: no series '{series}_k'", q.name))?;
+            let row = sp.rows.iter().rev().find(|r| t_max.is_none_or(|t| r[0] <= t + 1e-9)).ok_or(format!("{}: empty series", q.name))?;
+            let first = sp.columns.iter().position(|c| c == "omega_1").ok_or(format!("{}: no column omega_1", q.name))?;
+            let k_max = f("k_max")?;
+            let (b, w) = ks.iter().zip(&row[first..]).enumerate().filter(|(_, (k, w))| **k < k_max - 1e-9 && w.is_finite()).max_by(|a, b| a.1 .1.total_cmp(b.1 .1)).map(|(b, (_, w))| (b, *w)).ok_or(format!("{}: no shell below k_max", q.name))?;
+            Ok(if q.measure == "spectrum_peak" { w / f("scale")? } else { ks[b] / f("k_unit")? })
+        }
+        // on a `roemer cce` output: the mismatch of the (2,2) news with a stored reference, both about their own peak
+        // (fitted within ±4), over `window` (default [−50, 80]) in steps of 0.1, time shift and phase optimised; times
+        // in units of `mass`
+        "news_mismatch" => {
+            let mass = f("mass")?;
+            let (u, n) = cce_mode(o, "news", "l2m2", mass)?;
+            let (ur, nr) = reference_mode(&base.join(s("reference_data")?), "N_l2m2")?;
+            let amp = |x: &[(f64, f64)]| -> Vec<f64> { x.iter().map(|v| v.0.hypot(v.1)).collect() };
+            let (p, _) = fitted_peak(&u, &amp(&n), 4.0).ok_or(format!("{}: no peak of the news", q.name))?;
+            let (pr, _) = fitted_peak(&ur, &amp(&nr), 4.0).ok_or(format!("{}: no peak of the reference's news", q.name))?;
+            let w = pair("window", [-50.0, 80.0])?;
+            let g: Vec<f64> = (0..).map(|i| w[0] + 0.1 * i as f64).take_while(|x| *x <= w[1] + 1e-9).collect();
+            let shift = |t: &[f64], p: f64| -> Vec<f64> { t.iter().map(|x| x - p).collect() };
+            mismatch(&g, &shift(&u, p), &n, &shift(&ur, pr), &nr).map_err(|e| format!("{}: {e}", q.name))
+        }
+        // on a `roemer cce` output: the growth of Re h20 between the windows `early` and `late` (default [−50, −40]
+        // and [70, 80]) about the peak of |h22|, divided by the same growth of a stored reference (its strain in units
+        // of its mass, ours divided by `mass`)
+        "memory_growth_ratio" => {
+            let mass = f("mass")?;
+            let (u, h22) = cce_mode(o, "strain", "l2m2", mass)?;
+            let (_, h20) = cce_mode(o, "strain", "l2m0", mass)?;
+            let (ur, h22r) = reference_mode(&base.join(s("reference_data")?), "h22")?;
+            let (_, h20r) = reference_mode(&base.join(s("reference_data")?), "h20")?;
+            let amp = |x: &[(f64, f64)]| -> Vec<f64> { x.iter().map(|v| v.0.hypot(v.1)).collect() };
+            let (p, _) = fitted_peak(&u, &amp(&h22), 4.0).ok_or(format!("{}: no peak of h22", q.name))?;
+            let (pr, _) = fitted_peak(&ur, &amp(&h22r), 4.0).ok_or(format!("{}: no peak of the reference's h22", q.name))?;
+            let (early, late) = (pair("early", [-50.0, -40.0])?, pair("late", [70.0, 80.0])?);
+            let ours: Vec<(f64, f64)> = h20.iter().map(|v| (v.0 / mass, v.1 / mass)).collect();
+            let d = growth(&u, &ours, p, early, late).map_err(|e| format!("{}: {e}", q.name))?;
+            let dr = growth(&ur, &h20r, pr, early, late).map_err(|e| format!("{}: reference: {e}", q.name))?;
+            Ok(d / dr)
         }
         m => Err(format!("{}: unknown measure '{m}'", q.name)),
     }
@@ -173,6 +474,8 @@ struct Row {
     value: Result<f64, String>,
     tolerance: f64,
     relative: bool,
+    /// The reference is a paper's number (key `paper`): kept when recording.
+    paper: bool,
 }
 
 impl Row {
@@ -254,11 +557,11 @@ fn evaluate(cases: &[Case], base: &Path, out_dir: &Path, outputs: &[PathBuf], lo
         let run_file = base.join(&c.run_file);
         let stem = run_file.file_stem().and_then(|s| s.to_str()).unwrap_or("run").to_string();
         let started = std::time::Instant::now();
-        let got: Result<RunOutput, String> = (|| {
+        let got: Result<(RunOutput, PathBuf), String> = (|| {
             let text = std::fs::read_to_string(&run_file).map_err(|e| format!("{}: {e}", run_file.display()))?;
-            let rf = numerical_relativity::run::runfile::parse(&text).map_err(|e| format!("{}: {e}", run_file.display()))?;
-            if c.gpu != (rf.evolution.device == "gpu") {
-                return Err(format!("the reference says gpu = {}, the run file device = \"{}\"", c.gpu, rf.evolution.device));
+            let kind = RunKind::of(&text).map_err(|e| format!("{}: {e}", run_file.display()))?;
+            if c.gpu != (kind.device() == "gpu") {
+                return Err(format!("the reference says gpu = {}, the run file device = \"{}\"", c.gpu, kind.device()));
             }
             let path = if outputs.is_empty() {
                 let dir = out_dir.join(&c.name);
@@ -266,10 +569,14 @@ fn evaluate(cases: &[Case], base: &Path, out_dir: &Path, outputs: &[PathBuf], lo
                     std::fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
                 }
                 log(&format!("== {}: running {} into {}", c.name, run_file.display(), dir.display()));
-                let r = roemer::cli::run_format_2(&rf, &text, &stem, &dir, |l| log(l));
+                let r = match &kind {
+                    RunKind::Main(rf) => roemer::cli::run_format_2(rf, &text, &stem, &dir, |l| log(l)).map_err(|e| e.message().to_string()),
+                    RunKind::Sgb(_) => roemer::cli::run_sgb(&text, &stem, &dir, |l| log(l)),
+                    RunKind::Gh(_) => roemer::cli::run_gh(&text, &stem, &dir, |l| log(l)),
+                };
                 match (r, c.end.as_str()) {
                     (Ok(()), "completed") => {}
-                    (Err(e), "non-finite") if e.message().starts_with("non-finite state") => log(&format!("== {}: ended as expected: {e}", c.name)),
+                    (Err(e), "non-finite") if e.starts_with("non-finite state") => log(&format!("== {}: ended as expected: {e}", c.name)),
                     (Ok(()), _) => return Err("the run completed, but the reference expects a non-finite end".into()),
                     (Err(e), _) => return Err(format!("the run failed: {e}")),
                 }
@@ -292,25 +599,35 @@ fn evaluate(cases: &[Case], base: &Path, out_dir: &Path, outputs: &[PathBuf], lo
             if !ended_ok {
                 return Err(format!("the output's result is '{result}', the reference expects end = \"{}\"", c.end));
             }
-            Ok(o)
+            Ok((o, path))
         })();
+        // derived outputs (roemer cce) go beside the case's run
+        let work = out_dir.join(&c.name).join("derived");
+        let mut cx = Cx::new(got.as_ref().ok().map(|g| g.1.as_path()), &work, base);
         for q in &c.quantities {
             let value = match &got {
-                Ok(o) => measure(o, q),
+                Ok((o, _)) => {
+                    let t = std::time::Instant::now();
+                    let v = measure(o, q, &mut cx);
+                    if t.elapsed().as_secs() >= 10 {
+                        log(&format!("== {}: {} measured in {:.0} s", c.name, q.name, t.elapsed().as_secs_f64()));
+                    }
+                    v
+                }
                 Err(e) => Err(e.clone()),
             };
-            rows.push(Row { case: c.name.clone(), quantity: q.name.clone(), reference: q.reference, proposed: q.proposed, value, tolerance: q.tolerance, relative: q.relative });
+            rows.push(Row { case: c.name.clone(), quantity: q.name.clone(), reference: q.reference, proposed: q.proposed, value, tolerance: q.tolerance, relative: q.relative, paper: q.table.contains_key("paper") });
         }
     }
     rows
 }
 
 /// The comparison's verdict: Ok, or the reasons it fails. With `record`, the reference file is rewritten with
-/// every measured value and only failed measurements fail.
+/// every measured value (except the papers' numbers, key `paper`, which stay) and only failed measurements fail.
 fn verdict(rows: &[Row], reference_path: &Path, record_values: bool) -> Result<(), String> {
     let errors: Vec<String> = rows.iter().filter_map(|r| r.value.as_ref().err().map(|e| format!("{}.{}: {e}", r.case, r.quantity))).collect();
     if record_values {
-        let values: BTreeMap<(String, String), f64> = rows.iter().filter_map(|r| r.value.as_ref().ok().map(|v| ((r.case.clone(), r.quantity.clone()), *v))).collect();
+        let values: BTreeMap<(String, String), f64> = rows.iter().filter(|r| !r.paper).filter_map(|r| r.value.as_ref().ok().map(|v| ((r.case.clone(), r.quantity.clone()), *v))).collect();
         let text = std::fs::read_to_string(reference_path).map_err(|e| e.to_string())?;
         std::fs::write(reference_path, record(&text, &values)?).map_err(|e| e.to_string())?;
         println!("recorded {} values into {}", values.len(), reference_path.display());
@@ -329,7 +646,7 @@ fn verdict(rows: &[Row], reference_path: &Path, record_values: bool) -> Result<(
 }
 
 #[test]
-#[ignore = "release integration test: about 3 hours on an RTX 4090; see benchmarks/regression/run.sh"]
+#[ignore = "release integration test: about 4 hours on an RTX 4090; see benchmarks/regression/run.sh"]
 fn release_regression() {
     let base = repo();
     let reference_path = base.join("benchmarks/regression/reference.toml");
@@ -467,14 +784,19 @@ fn peak_time_of_a_sampled_pulse() {
         tolerance: 1e-6,
         relative: true,
     };
-    assert!((measure(&o, &q).unwrap() - 5.3).abs() < 1e-12);
+    let here = std::env::temp_dir();
+    let mut cx = Cx::new(None, &here, &here);
+    assert!((measure(&o, &q, &mut cx).unwrap() - 5.3).abs() < 1e-12);
+    // peak_value: the parabola's value at the vertex, 10 (|ψ| at 5.3)
+    let qv = Quantity { measure: "peak_value".into(), ..q.clone() };
+    assert!((measure(&o, &qv, &mut cx).unwrap() - 10.0).abs() < 1e-12);
     // a maximum at the end of the series is refused
     let mut o2 = RunOutput::new();
     o2.declare("waves", &["t", "re", "im"]);
     for t in [0.0, 1.0, 2.0] {
         o2.push("waves", &[t, t, 0.0]);
     }
-    assert!(measure(&o2, &q).is_err());
+    assert!(measure(&o2, &q, &mut cx).is_err());
 }
 
 /// The repository's reference file parses, names existing run files, and every quantity has a measure this test
@@ -486,17 +808,166 @@ fn the_reference_file_is_well_formed() {
     assert!(cases.len() >= 3);
     for c in &cases {
         let text = std::fs::read_to_string(base.join(&c.run_file)).unwrap_or_else(|e| panic!("{}: {e}", c.run_file));
-        let rf = numerical_relativity::run::runfile::parse(&text).unwrap();
-        assert_eq!(c.gpu, rf.evolution.device == "gpu", "{}", c.name);
+        let kind = RunKind::of(&text).unwrap_or_else(|e| panic!("{}: {e}", c.run_file));
+        assert_eq!(c.gpu, kind.device() == "gpu", "{}", c.name);
         for q in &c.quantities {
             assert!(q.tolerance > 0.0, "{}.{}", c.name, q.name);
-            assert!(
-                ["mean_after", "first_finite", "last_finite", "value_at", "end_time", "peak_time", "waves_extrapolated_energy", "waves_extrapolated_jz"].contains(&q.measure.as_str()),
-                "{}.{}: measure {}",
-                c.name,
-                q.name,
-                q.measure
-            );
+            assert!(MEASURES.contains(&q.measure.as_str()), "{}.{}: measure {}", c.name, q.name, q.measure);
+            // a comparison with a paper names it and has the paper's number as its reference (D45)
+            if q.name.contains("_vs_") {
+                assert!(q.table.get("paper").and_then(|v| v.as_str()).is_some() && q.reference.is_some(), "{}.{}: a paper's comparison needs `paper` and a reference", c.name, q.name);
+            }
+            // stored reference data exist
+            if let Some(p) = q.table.get("reference_data").and_then(|v| v.as_str()) {
+                assert!(base.join(p).is_file(), "{}.{}: {p}", c.name, q.name);
+            }
         }
     }
+}
+
+/// A quantity of the given measure and keys (for the tests of the measures).
+fn quantity(measure: &str, keys: &str) -> Quantity {
+    Quantity { name: measure.into(), measure: measure.into(), table: keys.parse().unwrap(), reference: None, proposed: None, tolerance: 1e-6, relative: true }
+}
+
+/// max_value, attribute, `t_max`, and the spectrum measures on a written spectrum.
+#[test]
+fn measures_on_series_attributes_and_spectra() {
+    let here = std::env::temp_dir();
+    let mut cx = Cx::new(None, &here, &here);
+    let mut o = RunOutput::new();
+    o.declare("h", &["t", "phi"]);
+    for (t, v) in [(0.0, 0.0), (1.0, 0.3), (2.0, f64::NAN), (3.0, 0.2), (4.0, 0.5)] {
+        o.push("h", &[t, v]);
+    }
+    o.set_attr("memory.dh20", "0.0617");
+    let m = |o: &RunOutput, q: &Quantity, cx: &mut Cx| measure(o, q, cx).unwrap();
+    assert_eq!(m(&o, &quantity("max_value", "series = \"h\"\ncolumn = \"phi\""), &mut cx), 0.5);
+    assert_eq!(m(&o, &quantity("max_value", "series = \"h\"\ncolumn = \"phi\"\nt_max = 3.0"), &mut cx), 0.3);
+    assert_eq!(m(&o, &quantity("last_finite", "series = \"h\"\ncolumn = \"phi\"\nt_max = 2.5"), &mut cx), 0.3);
+    assert_eq!(m(&o, &quantity("end_time", "series = \"h\"\nt_max = 3.5"), &mut cx), 3.0);
+    assert!((m(&o, &quantity("mean_after", "series = \"h\"\ncolumn = \"phi\"\nt_min = 1.0\nt_max = 3.0"), &mut cx) - 0.25).abs() < 1e-15);
+    assert_eq!(m(&o, &quantity("attribute", "key = \"memory.dh20\""), &mut cx), 0.0617);
+    assert!(measure(&o, &quantity("attribute", "key = \"memory.dh22\""), &mut cx).is_err());
+    // a spectrum of 8 shells (k = 2, 4, …, 16): two rows, the peak of the last below k_max at shell 3 (k = 6)
+    let mut s = RunOutput::new();
+    let cols: Vec<String> = ["t", "a_V", "H_V"].iter().map(|c| c.to_string()).chain((1..=8).map(|b| format!("omega_{b}"))).collect();
+    s.declare("gw_spectrum", &cols.iter().map(String::as_str).collect::<Vec<_>>());
+    s.declare("gw_spectrum_k", &["k_1", "k_2", "k_3", "k_4", "k_5", "k_6", "k_7", "k_8"]);
+    s.push("gw_spectrum_k", &[2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0]);
+    s.push("gw_spectrum", &[0.5, 1.0, 1.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0]);
+    s.push("gw_spectrum", &[1.0, 1.0, 1.0, 1e-6, 2e-6, 4e-6, 3e-6, 1e-6, 1e-7, 5e-6, 1e-7]);
+    let q = |m: &str| quantity(m, "k_max = 14.0\nscale = 1e-6\nk_unit = 4.0");
+    assert!((m(&s, &q("spectrum_peak"), &mut cx) - 4.0).abs() < 1e-12);
+    assert_eq!(m(&s, &q("spectrum_peak_k"), &mut cx), 1.5);
+    // with k_max above shell 7 its value counts; with t_max the first row
+    assert!((m(&s, &quantity("spectrum_peak", "k_max = 20.0\nscale = 1e-6"), &mut cx) - 5.0).abs() < 1e-12);
+    assert_eq!(m(&s, &quantity("spectrum_peak", "k_max = 20.0\nscale = 1.0\nt_max = 0.7"), &mut cx), 9.0);
+}
+
+/// The CCE comparison's measures on the stored excerpt of SXS:BBH_ExtCCE:0001 against itself, dressed as an output of
+/// `roemer cce` (mass 1.01, another time origin, a phase, a constant in h20): mismatch zero and memory ratio one; and
+/// on a changed copy the change shows.
+#[test]
+fn cce_comparison_measures_on_the_reference_itself() {
+    let base = repo();
+    let data = "solver/tests/fixtures/sxs_extcce0001_memory_excerpt.csv";
+    let (u, n22) = reference_mode(&base.join(data), "N_l2m2").unwrap();
+    let (_, h22) = reference_mode(&base.join(data), "h22").unwrap();
+    let (_, h20) = reference_mode(&base.join(data), "h20").unwrap();
+    let mass = 1.01;
+    let output = |news_scale: &dyn Fn(f64) -> f64, h20_scale: f64| -> RunOutput {
+        let mut o = RunOutput::new();
+        let cols = ["u", "l2m0_re", "l2m0_im", "l2m2_re", "l2m2_im"];
+        o.declare("strain", &cols);
+        o.declare("news", &cols);
+        let (c, s) = (0.7f64.cos(), 0.7f64.sin());
+        for k in 0..u.len() {
+            let t = (u[k] + 200.0) * mass;
+            let rot = |v: (f64, f64)| (c * v.0 - s * v.1, s * v.0 + c * v.1);
+            let (a, b) = rot(h22[k]);
+            o.push("strain", &[t, mass * (h20_scale * h20[k].0 + 0.03), 0.0, mass * a, mass * b]);
+            let (a, b) = rot(n22[k]);
+            let f = news_scale(u[k]);
+            o.push("news", &[t, 0.0, 0.0, f * a, f * b]);
+        }
+        o
+    };
+    let here = std::env::temp_dir();
+    let mut cx = Cx::new(None, &here, &base);
+    let keys = format!("reference_data = \"{data}\"\nmass = {mass}");
+    let (qn, qm) = (quantity("news_mismatch", &keys), quantity("memory_growth_ratio", &keys));
+    let same = output(&|_| 1.0, 1.0);
+    let mn = measure(&same, &qn, &mut cx).unwrap();
+    let mm = measure(&same, &qm, &mut cx).unwrap();
+    println!("against itself: news mismatch {mn:.3e}, memory ratio {mm}");
+    assert!(mn.abs() < 1e-9, "{mn}");
+    assert!((mm - 1.0).abs() < 1e-9, "{mm}");
+    // a news whose amplitude rises by 30 % across the window: a mismatch of about 5e-4 (10 % gives 6e-5, of the order of
+    // the judged mismatches); h20 grown 0.9 times
+    let changed = output(&|t| 1.0 + 0.3 * (t + 50.0) / 130.0, 0.9);
+    let mn = measure(&changed, &qn, &mut cx).unwrap();
+    let mm = measure(&changed, &qm, &mut cx).unwrap();
+    println!("changed: news mismatch {mn:.3e}, memory ratio {mm}");
+    assert!(mn > 1e-4 && mn < 1e-2, "{mn}");
+    assert!((mm - 0.9).abs() < 1e-9, "{mm}");
+    // a window the reference does not cover is refused
+    let wide = quantity("news_mismatch", &format!("{keys}\nwindow = [-60.0, 80.0]"));
+    assert!(measure(&same, &wide, &mut cx).is_err());
+}
+
+/// The other kinds of run file through the test's running and measuring, on the processor: scalar–Gauss–Bonnet, a
+/// cosmological run with its spectrum, and `roemer cce` on a run's worldtube record (`cce = …`, made once).
+#[test]
+fn plumbing_of_the_other_run_kinds() {
+    let dir = std::env::temp_dir().join(format!("nr_release_regression_kinds_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let sgb = "format = 3\n[grid]\nspacing = 0.4\npoints = 33\nlevels = 2\n[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\n[evolution]\nformulation = \"sgb\"\nt_end = 1.0\n\
+        [evolution.sgb]\nlambda = 0.01\n[excision]\nradius = 1.1\nswitch_off = [1.4, 1.9]\n[[observe]]\nkind = \"horizon\"\nevery = 0.5\n";
+    let cosmo = "format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\n\
+        k_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.4\ndissipation = 0.0\nformulation = \"bssn\"\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n";
+    let wt = "format = 2\n[grid]\nspacing = 0.5\npoints = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [0.0, 0.0, 0.125]\n[gauge]\n\
+        initial_lapse = \"pre-collapsed\"\n[evolution]\nt_end = 2.0\n[[observe]]\nkind = \"cce_worldtube\"\nevery = 0.125\nradius = 6.0\nl_max = 4\n";
+    for (f, t) in [("sgb.toml", sgb), ("cosmo.toml", cosmo), ("wt.toml", wt)] {
+        std::fs::write(dir.join(f), t).unwrap();
+    }
+    let q = |name: &str, measure: &str, keys: &str| format!("[[case.quantity]]\nname = \"{name}\"\nmeasure = \"{measure}\"\n{keys}\nreference = \"to be recorded\"\ntolerance = 1e-12\n\n");
+    let cce = "cce = \"cce_worldtube\"\ncce_args = [\"--l-max\", \"6\", \"--radial\", \"6\", \"--dt\", \"0.125\"]";
+    let reference = format!(
+        "[[case]]\nname = \"sgb\"\nrun_file = \"sgb.toml\"\ngpu = false\n\n{}{}[[case]]\nname = \"cosmo\"\nrun_file = \"cosmo.toml\"\ngpu = false\n\n{}{}[[case]]\nname = \"wt\"\nrun_file = \"wt.toml\"\ngpu = false\n\n{}{}",
+        q("phi", "last_finite", "series = \"horizon\"\ncolumn = \"phi\""),
+        q("end", "end_time", "series = \"horizon\""),
+        q("peak", "spectrum_peak", "k_max = 3.0\nscale = 1e-6"),
+        q("peak_k", "spectrum_peak_k", "k_max = 3.0\nk_unit = 1.0"),
+        q("u_end", "end_time", &format!("{cce}\nseries = \"news\"")),
+        q("h22_last", "last_finite", &format!("{cce}\nseries = \"strain\"\ncolumn = \"l2m2_re\"")),
+    );
+    let cases = parse_reference(&reference).unwrap();
+    let rows = evaluate(&cases, &dir, &dir.join("out"), &[], &mut |l| println!("{l}"));
+    println!("{}", table(&rows));
+    for r in &rows {
+        assert!(r.value.as_ref().is_ok_and(|v| v.is_finite()), "{}.{}: {:?}", r.case, r.quantity, r.value);
+    }
+    let v = |c: &str, name: &str| rows.iter().find(|r| r.case == c && r.quantity == name).unwrap().value.clone().unwrap();
+    // the scalar grows on the horizon from zero, of the order of λ; the run ends at t_end
+    assert!(v("sgb", "phi") > 1e-4 && v("sgb", "phi") < 0.02 && (v("sgb", "end") - 1.0).abs() < 1e-9);
+    // the spectrum's shells are k = 1, 2, … (L = 2π): the peak below k_max = 3 is at shell 1 or 2
+    assert!(v("cosmo", "peak") > 0.0 && [1.0, 2.0].contains(&v("cosmo", "peak_k")));
+    // recording keeps a paper's number (key `paper`) and writes the others
+    let ref_path = dir.join("reference.toml");
+    let with_paper = format!("{reference}[[case.quantity]]\nname = \"u_end_vs_paper\"\nmeasure = \"end_time\"\n{cce}\nseries = \"news\"\npaper = \"a paper, Fig. 1\"\nreference = 2.5\ntolerance = 1.0\ntolerance_kind = \"absolute\"\n");
+    std::fs::write(&ref_path, &with_paper).unwrap();
+    let cases = parse_reference(&with_paper).unwrap();
+    let rows = evaluate(&cases[2..], &dir, &dir.join("out"), &[dir.join("out/wt")], &mut |l| println!("{l}"));
+    verdict(&rows, &ref_path, true).unwrap();
+    let recorded = parse_reference(&std::fs::read_to_string(&ref_path).unwrap()).unwrap();
+    let q = |name: &str| recorded[2].quantities.iter().find(|q| q.name == name).unwrap().reference;
+    assert_eq!(q("u_end_vs_paper"), Some(2.5));
+    assert_eq!(q("u_end"), Some(v("wt", "u_end")));
+    // roemer cce ran once for both quantities, into the case's folder
+    let made: Vec<_> = std::fs::read_dir(dir.join("out/wt/derived")).unwrap().filter_map(|e| e.ok()).collect();
+    assert_eq!(made.len(), 1, "{made:?}");
+    assert!(v("wt", "u_end") > 1.0);
+    std::fs::remove_dir_all(&dir).ok();
 }

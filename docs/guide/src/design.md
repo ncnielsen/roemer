@@ -62,7 +62,8 @@ roemer                         the program (and its library, main_with): run fil
 numerical-relativity-gpu       GPU backend, CUDA and HIP (kernels compiled at run time), out-of-core
 numerical-relativity-cluster   `roemer cluster`: many run files across machines (a coordinator and workers over SSH)
 numerical-relativity           grids, Z4c, matter, initial data, measurements, Simulation
-studies/<name>                 studies, each its own crate on top of the software (an Extension if it has its own run files)
+research/<name>                research projects, each its own crate on top of the software (an Extension if it has its own run files)
+verification/<name>            reproductions of published papers (run files, results, tools)
 ```
 
 Inside, the central idea is that a simulation is an **Evolver** (a system on a backend: CPU or GPU, in-core or out-of-core,
@@ -76,11 +77,11 @@ These are the rules the code is held to. They explain a lot of the choices you'l
 - **Language:** Rust and plain 64-bit arithmetic throughout.
 - **Hot loops:** no memory allocation per grid point. Flat arrays and per-thread scratch buffers,
   parallelised over all cores with Rayon.
-- **Every GPU path has a processor twin:** the GPU code must equal the CPU code bit for bit, and the tests compare
+- **Every GPU path has a processor twin:** the GPU code must be computationally equivalent (identical to the last bit) to the CPU code, and the tests compare
   them.
 - **Test first:** a feature is done when its test passes, including the measured convergence
   order.
 - **Precision at small amplitudes:** store deviations from flat space where possible.
-- **Studies never change the software:** changes to the software pass the full test suite and a
-  bit-for-bit regression check.
+- **Research and reproductions never change the software:** changes to the software pass the full test suite and a
+  regression check of computational equivalence.
 - **Openness:** dual-licensed MIT OR Apache-2.0, developed in the open.

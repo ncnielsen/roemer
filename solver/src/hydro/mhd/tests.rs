@@ -1,9 +1,9 @@
-//! Tests of the magnetic field (roadmap 0.10): the pointwise physics against the hydrodynamic one (bit for bit
-//! with B = 0) and against itself (the recovery inverts the conserved variables), then the staggered scheme of
-//! [`super::block`] on periodic test domains: the circularly polarized Alfvén wave of Del Zanna et al. 2007
-//! (convergence against their Table 1), the field-loop advection of Gardiner & Stone 2005 in the relativistic form
-//! of Beckwith & Stone 2011 (∇·B to round-off), and the relativistic Brio–Wu shock tube (Balsara 2001 test 1)
-//! against the exact solution of Giacomazzo & Rezzolla 2006 (their Table 7).
+//! Tests of the magnetic field (roadmap 0.10): the pointwise physics against the hydrodynamic one (with B = 0
+//! computationally equivalent, identical to the last bit) and against itself (the recovery inverts the conserved
+//! variables), then the staggered scheme of [`super::block`] on periodic test domains: the circularly polarized Alfvén
+//! wave of Del Zanna et al. 2007 (convergence against their Table 1), the field-loop advection of Gardiner & Stone 2005
+//! in the relativistic form of Beckwith & Stone 2011 (∇·B to round-off), and the relativistic Brio–Wu shock tube
+//! (Balsara 2001 test 1) against the exact solution of Giacomazzo & Rezzolla 2006 (their Table 7).
 
 use super::block::Block;
 use super::*;
@@ -37,8 +37,8 @@ fn eoses() -> Vec<Eos> {
     vec![Eos::GammaLaw(GammaLaw { gamma: 5.0 / 3.0 }), Eos::Hybrid(crate::hydro::eos::Hybrid { cold: sly, gamma_th: 1.75 })]
 }
 
-/// With B = 0 the magnetised conserved variables, fluxes, sources and stress-energy are the hydrodynamic ones bit
-/// for bit, in a curved metric.
+/// With B = 0 the magnetised conserved variables, fluxes, sources and stress-energy are computationally equivalent to
+/// the hydrodynamic ones, in a curved metric.
 #[test]
 fn zero_field_is_the_hydrodynamics_bit_for_bit() {
     let m = curved();
@@ -552,8 +552,8 @@ fn field_loop_energy_study() {
 /// a curved metric, each state carrying its Y_e and T (from p by the table's inversion): the conserved variables, the
 /// fluxes, the sources and the stress-energy agree to 10⁻¹² relative, and the table's magnetised recovery
 /// (P(ρ, ε, Y_e) through the T inversion, T from the root's ε) returns the Γ-law's primitives to 10⁻¹² and T to
-/// 10⁻¹². Round-off, not bit for bit: the table evaluates p and ε through ln, exp and the T inversion. The
-/// characteristic speeds are the exception: the table's sound speed comes from its interpolated χ and κ, which are
+/// 10⁻¹². Round-off, not computationally equivalent: the table evaluates p and ε through ln, exp and the T inversion.
+/// The characteristic speeds are the exception: the table's sound speed comes from its interpolated χ and κ, which are
 /// not linear in the table's variables (bounded as the hydrodynamic check bounds c_s²).
 #[test]
 fn the_magnetised_physics_with_an_ideal_gas_table_is_the_gamma_laws() {

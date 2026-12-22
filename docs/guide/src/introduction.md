@@ -5,8 +5,8 @@
 Welcome. This guide is for anyone who wants to simulate spacetime with **Roemer**, the numerical-relativity
 software whose crates are named `numerical-relativity`: black holes
 that orbit and merge, neutron stars that oscillate or collapse, and the gravitational waves they send out. The
-software is open source, written in Rust, and runs on the processor or on an ordinary graphics card, with the
-same results to the last bit.
+software is open source, written in Rust, and runs on the processor or on an ordinary graphics card, with
+computationally equivalent results (identical to the last bit).
 
 You don't need to know Rust to use it. A simulation is a short text file that says what to set up, how long to
 run and what to measure. One command runs it and writes everything into a single file that Python, or any tool
@@ -19,7 +19,7 @@ own kind of matter, run on a graphics card or on several machines), the later ch
 ones explain how it is built inside.
 
 **Elsewhere.** What the software can and can't do yet is on the
-[Software](https://numericalsolution.com/software.html) pages, how we check it on
+[Software](https://numericalsolution.com/software.html) pages, the evidence that it is right on
 [Verification](https://numericalsolution.com/verification.html), and what comes next on the
 [Roadmap](https://numericalsolution.com/roadmap.html). The API reference is on
 [docs.rs](https://docs.rs/numerical-relativity). Questions and ideas are welcome by email (the address is at the bottom of every page of

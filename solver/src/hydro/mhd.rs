@@ -1,7 +1,7 @@
 //! Ideal general-relativistic magnetohydrodynamics: the magnetic field of the cell-centred fluid,
 //! kept divergence-free by evolving the vector potential on a staggered grid in the generalized Lorenz gauge.
 //!
-//! **What and why.** The frontier study (`studies/frontier-bns`) sets out to reproduce Wen, Kalinani, Chabanov, Campanelli, Ciolfi & Zlochower
+//! **What and why.** The frontier reproduction (`verification/frontier-bns`) repeats the work of Wen, Kalinani, Chabanov, Campanelli, Ciolfi & Zlochower
 //! 2026 (arXiv:2605.30548, model 0000), who evolve the magnetised neutron stars with IllinoisGRMHD (IGM: Etienne,
 //! Paschalidis, Haas, Mösta & Shapiro 2015, Class. Quantum Grav. 32, 175009, arXiv:1501.07276): "IGM evolves the
 //! vector potential using the generalized Lorenz gauge [Etienne, Paschalidis, Liu & Shapiro 2012, Phys. Rev. D 85,
@@ -45,8 +45,9 @@
 //!   method. The equation of state enters only through P(ρ, ε) ([`Eos::pressure`]): a three-parameter
 //!   equation of state P(ρ, ε, Y_e) plugs in by adding its third argument (Palenzuela et al. evolve D Y_e and
 //!   read Y_e = DY_e/D before the solve). A cell with B = 0 takes the hydrodynamic recovery of
-//!   [`crate::hydro::fluid3d`] (the same equations; so that a run with B = 0 is the hydrodynamic run bit for bit); the
-//!   atmosphere, the floors and the fallbacks of the hydrodynamic recovery are kept.
+//! [`crate::hydro::fluid3d`] (the same equations; so that a run with B = 0 is computationally equivalent, identical to
+//! the last bit to the hydrodynamic run); the   atmosphere, the floors and the fallbacks of the hydrodynamic recovery
+//! are kept.
 //!
 //! **Units.** As in IGM (b^μ = B^μ_(u)/√(4π), eq. 7) the field is in Heaviside–Lorentz form, magnetic pressure b²/2;
 //! with G = c = M_sun = 1 a code unit of field is √(4π ρ_u) c = [`B_UNIT_GAUSS`] gauss (ρ_u =
@@ -86,8 +87,9 @@ pub type Field3 = [f64; 3];
 ///   −x, −y, −z); false: held at their initial values.
 ///
 /// The limits act on magnetised cells only (a cell with B = 0 takes the hydrodynamic recovery and its floors, so that
-/// a run with B = 0 stays the hydrodynamic one bit for bit); a cell whose primitives they changed gets its conserved
-/// variables recomputed from them at the end of the step (IllinoisGRMHD recomputes them after every substep).
+/// a run with B = 0 stays computationally equivalent to the hydrodynamic one); a cell whose primitives they changed
+/// gets its conserved variables recomputed from them at the end of the step (IllinoisGRMHD recomputes them after every
+/// substep).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MhdParams {
     pub xi: f64,
@@ -370,7 +372,7 @@ pub(crate) fn palenzuela(d: f64, tau: f64, s2: f64, b2: f64, bs: f64, eos_at: im
 
 impl Valencia<'_> {
     /// Conserved from primitive variables with the field `b` (B^i): Antón et al. 2006. With B = 0 the operations of
-    /// [`Valencia::to_cons`] (bit for bit).
+    /// [`Valencia::to_cons`] (computationally equivalent).
     pub(crate) fn to_cons_mhd(self, m: &Metric, q: &Prim5, b: &Field3) -> Cons5 {
         let (vl, bl, b2, bv, v2) = invariants(m, q, b);
         let w2 = 1.0 / (1.0 - v2);

@@ -235,7 +235,8 @@ count = 20
 
 /// A static TOV star (one level, the vertex-centred fluid): tracers placed by rest mass stay where they are, to
 /// the size of the star's numerical velocities; with the spacetime evolved too (Z4c, the gamma-driver shift
-/// growing from zero) they move a little more. Stopped and resumed, the histories are the same bit for bit.
+/// growing from zero) they move a little more. Stopped and resumed, the histories are computationally equivalent
+/// (identical to the last bit).
 #[test]
 fn tracers_in_a_static_star_stay_put() {
     let base = std::env::temp_dir().join(format!("nr_tracers_star_{}", std::process::id()));
@@ -292,8 +293,8 @@ fn tracers_in_a_static_star_stay_put() {
 }
 
 /// A boosted star on refined levels (the cell-centred fluid, coupled to Z4c, the boxes following it): the tracers'
-/// mean position moves with the star's centre of rest mass. Stopped and resumed, the histories are the same bit
-/// for bit.
+/// mean position moves with the star's centre of rest mass. Stopped and resumed, the histories are
+/// computationally equivalent.
 #[test]
 fn tracers_move_with_a_boosted_star() {
     let text = r#"
@@ -364,9 +365,9 @@ count = 40
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// ε follows the fluid's equation of state (roadmap 5e): the Γ-law's p/((Γ − 1)ρ) bit for bit, the hybrid's cold part
-/// plus the thermal one; and h_∞ = 1 for the hybrid too: the cold enthalpy 1 + ε_cold + p_cold/ρ tends to 1 as
-/// ρ → 0 (a_0 = 0), so the Bernoulli threshold −h u_t > 1 is the same for both.
+/// ε follows the fluid's equation of state (roadmap 5e): the Γ-law's p/((Γ − 1)ρ), computationally equivalent, the
+/// hybrid's cold part plus the thermal one; and h_∞ = 1 for the hybrid too: the cold enthalpy 1 + ε_cold + p_cold/ρ
+/// tends to 1 as ρ → 0 (a_0 = 0), so the Bernoulli threshold −h u_t > 1 is the same for both.
 #[test]
 fn specific_energy_follows_the_equation_of_state() {
     use crate::hydro::eos::{Eos, Hybrid, PiecewisePolytrope};
