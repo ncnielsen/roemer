@@ -220,6 +220,8 @@ Agent time is the assistant's own (writing, builds and emulated tests at three t
 | S5 | Run file, `--gpus`, `check`, errors; stop and resume | the golden vacuum cases with 2 emulated cards give the recorded digests; stop on 2 cards, resume on 3, 1 and the processor: same output file; each error message tested | 1–1.5 h |
 | S6 | Lean memory (work arrays once per card, patches instead of copies, `w` on level 0 only); leaner downloads | identical; bytes counted by the emulator within 2 % of `check`'s estimate; layout B at the merged stage ≤ 40 GB by that estimate | 1–1.5 h |
 | S7 | Overlap: border blocks first, second stream; static weights | identical, with copies delivered as late as the events allow, 20 random delivery orders | 1–1.5 h |
+| **S7b** | **Two computers over a cable** (D60), section 4k | N-a to N-i in emulation, then N-r1 to N-r4 on the real cards: identical; speed reported | 3–4 h + a night |
+| S7c | Aligned cuts, traffic between levels hidden, section 4l | C-a to C-d | 1.5–2 h |
 | S8a | **Real CUDA on one card, free:** two or three contexts on our own 4090 (`gpus = [0, 0]`, tests only) | S2–S5's tests identical, five times each; R1 to 20 M identical to one context | 0.5 h + 2–3 h card |
 | S8b | **Two real cards** (rented) | the same tests identical, five times; R1 at M/48, 5 M per layout: identical, and **≥ 1.6×** one card of the same machine after the merger (model 1.9×). Below 1.4×: stop, profile, no further rental | 1 h + 3–4 h rental |
 | S9 | Performance at 0.004 M, extrapolated (section 4a) | **the extrapolation first:** R1 at M/32 predicted from short segments within **10 %** of its known 3043 s of evolution; then the segments on each set-up; identical where one card can run it; **≥ 2.8×** on four cards at M/64 (model 3.4–3.7×) | 1.5 h + 1–1.5 h rental |
@@ -238,6 +240,7 @@ Nothing runs to the end, so the initial-data, stability and horizon questions of
 - **A segment** is three coarse steps of one layout, the first not counted. One coarse step contains every level at its full number of steps, so it is the whole cost of that phase. The time step is fixed and the work per point hardly depends on the data (only a shift of exactly zero skips the advection: the data must have a shift).
 - **A phase** is a layout: 0, 1, 2 … merged levels. Merged layouts are built from the start, `RefinedTree::new` taking boxes of any size; the sizes are those `merge` gives. Puncture data without a solve (Brill–Lindquist) with a small shift are enough.
 - **Measured per segment and card:** time per level, per point and stage; number and time of launches; bytes and time of copies; waiting; then downloads for observers separately.
+- *The first part runs on our own two machines (section 4n); what is recorded: section 4m.*
 - **Whole run** = sum over phases of (measured time per M) × (length of the phase). The lengths come from R1's log (13, 125, 20, 92 M). Levels finer than R1's have never been run: their merge times are an assumption, so the page gives the time per M of every phase, and the total for the stated schedule.
 - **The extrapolation is tested before it is used.** R1 at M/32 on our 4090, four layouts, 2 M each at most: predicted evolution within 10 % of 3043 s (release test 0.12.0). Second check, same mark: the M/48 BSSN run, 13 718 s. The mark was fixed on 22 December, before any segment was run. The model's 3021 s in section 1 is not such a test: its speed was fitted to that run.
   If the mark is missed, the page says so and no whole-run time is published until the cause is known.
@@ -511,6 +514,134 @@ The results are the same bit for bit, and S0 finds whole boxes in the block kern
 
 **Recommendation:** switch in three steps. (1) If `parts_of_a_step` confirms the band kernel, give the present tree the list of band points: a small change that may win most of the time (not the memory). (2) Once parts 3 and 4 of S0 show 0 differing values on the card, allow blocks on one card by a key, and run the release tests both ways. (3) Make it the default in the
 release after, keep the old tree for users' own matter, and remove it when blocks can do that too.
+
+### 4k. S7b: two computers over a network cable (D60). Design and marks, fixed before the code (22 December)
+
+The first version of domain decomposition joins two computers with one card each: an RTX 4090 (24 GB, CUDA) and an RX 9070 XT (16 GB, HIP) beside 8 processor cores and only **16 GB of processor memory**; both have 2.5 Gb/s Ethernet. Cards in one computer stay supported by the same code. The network copy is built for correctness and for grids larger than one card, whatever its speed; the speed is measured and published as it is.
+
+**What to expect** [model: 3 layers × n² × 22 fields each way and stage; 2.5 Gb/s = 312 MB/s; 13.7 ns per point on the RTX 4090; the RX 9070 XT 0.60 as fast, from 13.3 against 22.2 ns measured for the right-hand side]:
+
+| Box, cut once | Each way | On the cable | One RTX 4090 | Both cards' computing |
+|---|---|---|---|---|
+| 97³ | 5.0 MB | 16 ms | 12.5 ms | 7.8 ms |
+| 193³ | 20 MB | 63 ms | 98 ms | 62 ms |
+| 289³ | 44 MB | 141 ms | 331 ms | 207 ms |
+
+So the cable hides behind the computing from about 193³. Below that a cut box is slower than one card alone, and the planner should leave the level whole on one card. The traffic between levels comes on top.
+
+**Who does what**
+- **One process per computer.** The *first* has the run file, the disk, the observers, the checkpoints and the decision to stop. The *second* only computes: `roemer assist --listen ADDRESS:PORT --from ADDRESS`. The run names it: `[device] computers = ["ADDRESS:PORT"]` or `roemer run --computers`. Outside the checkpoint identity, like all of `[device]`.
+- **The second listens, the first connects.** It binds to the address given and takes one connection, from the address given with `--from`; `0.0.0.0`, `::` and names that resolve to several addresses are refused. The link is neither encrypted nor signed: the guide says to use a direct cable or a trusted network. Nothing received is executed or used as a path.
+- **The check at the start.** Both must have the same wire format, program version and kernel source (a hash; both builds compile the same text). The first sends the run file's text; the second reads it with its own code and both compare the hashes of the parsed file, of the numbers of the equations, and, whenever the boxes change, of the cuts. A difference is an error that names it.
+- **The recursion.** The first sends one command per call of the stepper (state, step, follow, download, end). Both then walk through the same levels, stages and cuts, each issuing only its own cards' work. Every message carries its running number, route, level, stage and length; the receiver knows what must come next, and anything else is an error. Both work out the same cuts because the planner uses only + − × ÷ and comparisons.
+- **Initial data** are solved once, on the first, and sent block by block, time histories too. So are the outer boundary's fall-off weights: they come from `powf`, which two mathematics libraries may round differently.
+- **Observers, checkpoints, merging and regridding** work on the first computer's tree as now; the second sends its blocks when asked. Boxes that only move do so on the cards, with the bricks and new layers that cross sent as messages.
+
+**What each keeps in processor memory.** Today every process would hold the whole tree (about 350 bytes per point with the time histories: 13 GB for 38 million points), which the second computer cannot.
+- *The first* keeps the tree as now. It gathers for observers and checkpoints, solves the initial data, merges and regrids. Its memory therefore still limits the grid.
+- *The second* keeps no fields at all: the boxes' sizes, places and parents, the lists of its own blocks, and page-locked buffers. States live on its card only. Whatever is sent to or from its blocks passes through buffers in slices of at most 64 MB, never a block or a level at once.
+- `RefinedTree` allocates the fields of every box, also where only the layout is wanted, so moves on the second need a layout without fields: the first sends the shifts it has planned, and the second applies them to its list of boxes.
+- With 64 MB slices, two each way, and the largest halo message (44 MB at 289³) twice each way, the buffers stay under 0.5 GB.
+
+**The copy between cards.** `Mail` keeps its interface; a message has one of three ends: both cards here (as now), sent, or received.
+- *Sending:* the packed slots go to page-locked memory on the copy stream; a writer thread waits for that and writes to the socket. *Receiving:* a reader thread fills page-locked memory all the time; the processor thread issues the inner pieces, then waits for the message, uploads it on the copy stream and issues the border. So S7's overlap hides the cable behind the inner pieces.
+- *Wire format:* a header of 32 bytes (format, kind, running number, route, length, CRC-32C) and the values' bits, all little-endian, independent of CUDA and HIP. Plain TCP from the standard library, no delay; the checksum from a small crate or a few lines of our own.
+- HIP has one stream here and its host copies block, so on the AMD card the upload waits for the inner pieces instead of running beside them. The values are the same; a second HIP stream is a later gain.
+
+**When a side dies or the cable is pulled.** Each side sends a sign of life every second from a thread of its own. **10 seconds** of silence, a closed connection, or 120 seconds without the message due within a step end the run on both sides with an error naming the other computer, the level and what was awaited. While waiting for a command (the first may be searching for horizons) only the sign of life counts. The last checkpoint stays, and the
+run resumes from it on one or on two computers. No reconnecting within a run.
+
+**Speeds and memory.** Each process times its cards (S7) and reports free memory; the link is timed with 8 MB both ways at the start and logged. The planner gets the link's measured bandwidth for pairs of cards in different computers, may leave a level on one card, and counts the traffic between levels. If a card's share does not fit its memory, its weight is lowered until it does; if nothing fits, the error names card and bytes.
+`roemer check --computers` prints the shares, the bytes per coarse step on the cable and the memory per card.
+
+**Marks in emulation, two processes on 127.0.0.1** (the test program starts itself as the second):
+
+| Mark | Test |
+|---|---|
+| N-a | the cases of GM1 to GM8 with 1 + 1, 2 + 1 and 1 + 2 cards, blocks in pieces and whole: 0 values differ from one card, over every box and time history |
+| N-b, must fail | the wait for the upload left out: values change. A flipped bit, a message left out, one sent twice: an error on the receiving side |
+| N-c | the seven golden vacuum cases on two processes: the recorded digests. One run stopped and resumed on 1, 2, 1 processes and on the processor: the recorded digest |
+| N-d | the second killed, the first killed, and a relay that stops passing bytes, each at the start, during the initial data, within a stage, between levels, in a move, in a download and in a checkpoint: the survivor ends with the error within **15 s** (silence limit 10 s), leaves no process, and the last checkpoint resumes to the recorded digest |
+| N-e | refused with a message: another version, kernel hash, run file or layout; a wildcard address; a connection from another address; a second connection; `--listen` without `--from` |
+| N-f | halo bytes on the wire per stage equal the model's (3 × n² × 22 × 8 each way for a box cut once) plus headers, to the byte |
+| N-g | memory on each card within 2 % of the estimate, cards limited to 24 and 16 GB (emulated): layout B merged gets shares that fit, or the error that names the card |
+| N-i | the second process's processor memory (its peak resident size, without the emulated card's share, which is counted): under **1 GB** for layout B merged, and no more than 10 % higher when the first's tree doubles; without a card, in emulation, on R1 at M/32 if B does not fit the laptop |
+| N-h | one process: values, golden runs and the short tests as before; the new short tests under 3 minutes with 4 threads |
+
+If one of these is missed, the work stops there.
+
+**Marks on the real cards** (scripts, started by hand; the AMD computer is at hand until about 5 January):
+
+| Mark | Test |
+|---|---|
+| N-r1 | each card alone first: the block path against the one-card tree, 0 values differ (S0 part 3 on the RTX 4090; the same on the RX 9070 XT) |
+| N-r2 | R1's boxes at M/32, 10 coarse steps with a move and a merge, NVIDIA + AMD in one run against the RTX 4090 alone: **0 values differ**, five times |
+| N-r3 | the cable pulled by hand once: both end within 15 s; the run resumes from its checkpoint on the RTX 4090 alone and equals the run that was not interrupted |
+| N-r4 | time per stage at 97³, 193³ and 289³ on one card and on both, the link's measured bandwidth and the time not hidden: reported, no mark. A grid that fits neither card alone (over 24 GB, under 40 GB) takes three coarse steps |
+
+**Order of work, about 3 to 4 hours of agent time, most of it builds and emulated tests:** wire format and link with their tests (N-b, N-d on bare messages); the three ends of a message and the second process (N-a); the run file, start and refusals (N-e); resume and failures in whole runs (N-c, N-d); planner and memory (N-f, N-g); scripts and the guide's page.
+
+**Risks.** The two cards must round alike: each was compared with the processor before, but on the RX 9070 XT the block kernels have never run (N-r1 comes first for that reason). The first computer holds the whole tree in processor memory, so that, not the two cards together, may limit the grid; observers that read from the cards level by level would lift it later. A home network that is also used for other things makes times worthless, not values. 
+
+**Where the code will depart from the public description** (levels cut one by one, blocks as large as possible, inner points while borders travel, static shares by speed): a level may stay whole on one card when the cable costs more than it saves, and a share may be smaller than the card's speed allows when its memory is too small. S7 itself agrees with the page. This section replaces the wish for 1.6 × in R3; S8b and S9 stay for performance only.
+
+### 4l. S7c: aligned cuts, and the traffic between levels hidden. Marks fixed before the code (22 December)
+
+After S7b's values are right, before its speed is published. Over a cable the traffic between levels matters: a merged box of n points sends, per step, (n−12)³/8 restricted points once in two steps and about 6 (n/2+2)² × 5 points of the parent three times in two steps. If parent and child were cut independently, half of it would cross.
+
+- **Aligned cuts.** Parent and child get their cut planes at the same place in space, so a restricted point usually stays on its card. For equal cards and boxes round one centre the present cuts (halves along x) are aligned already. For unequal cards they are not: pieces are equal, so shares come from the number of blocks. New: planes at any grid point,
+  placed by speed, one plane per level chosen with its parent's; the planner weighs balance against what crosses. A level may also stay whole on the faster card, together with the levels below it.
+- **Hiding it.** The parent's states before its step are sent while the parent steps; the state after it while the child computes its first inner points; the restricted points while the parent computes the inner points that do not read them. This needs mail of its own for traffic that is still under way when the halos travel.
+- **Less of it.** The parent's state before last is sent again every step though the child had it as "before" one step earlier: the two patches change places instead (not after a move). A third of the patch traffic goes.
+
+| Mark | Test |
+|---|---|
+| C-a | all cases of N-a, latest and 20 random orders: identical. Each new wait left out: values change |
+| C-b | of the points passed between levels, those that cross: two equal cards at most **2 %**; cards of speed 1 : 0.6 at most **15 %** (R1 at M/32, A and B, merged; counted by the code) |
+| C-c | no wait for a parent's state before the child's first inner points have been issued, none for restricted points before the parent's (order of the calls, checked in emulation) |
+| C-d | the model's speed for B merged at 2.5 Gb/s on 1 : 0.6: not worse than S7b's on any level, the choice "whole on the faster card" included |
+
+**The whole-run calculation, checked** (`benchmarks/tools/domain_decomposition_model.py`, against section 3's model and the code). Its structure is right: shares, steps, borders hidden, phases. Seven points, the first two large:
+1. *Time per point.* 22.5 ns is the present one-card tree. Several cards use the block path, for which S0 gives 83 µs per box and stage + 13.7 ns per interior point + 20.6 ns per band point. With these one RTX 4090 needs about 4.0 h for A instead of 5.8, and 30 h for B instead of 46 (B does not fit it when merged). Computing gets shorter, so the cable's share grows.
+2. *Traffic between levels, twice too much:* the crossing half goes both ways at once, so each direction carries a quarter of all, not half (`/ (g / 2)` should be `/ g`). Section 3's model has the same error.
+3. *Cuts taken as independent* (the factor 1 − 1/g). For equal cards and merged boxes the code's cuts are aligned; for 1 : 0.6 not.
+4. *Parent patches, too little:* the code sends three states per parent step, so 1.5 per child step, not 1; a band's patch is about 5 parent points thick. Section 3 has this too.
+5. *Memory* counts halos of 48³ blocks (1.42). Blocks are larger now; the figures should come from `roemer check --gpus`.
+6. *Small levels are always cut.* With a slow cable the planner leaves them on one card, which changes A most.
+7. *Delays* of messages between levels are left out (small).
+
+With 1 to 4 changed [model, whole runs; "waiting" = share not hidden]:
+
+| Run, cards | Cable | independent cuts | aligned cuts |
+|---|---|---|---|
+| A, 2 × RTX 4090 | 2.5 Gb/s | 6.2 h, 68 % | 4.5 h, 55 % (one card alone: 4.0 h) |
+| | 10 Gb/s | 2.5 h, 20 % | 2.0 h, 2 % |
+| B, 2 × RTX 4090 | 2.5 Gb/s | 28 h, 46 % | 19 h, 21 % |
+| | 10 Gb/s | 17 h, 14 % | 15 h, 1 % |
+| B, RTX 4090 + RX 9070 XT | 2.5 Gb/s | 29 h, 36 % | 22 h, 16 % |
+| | 10 Gb/s | 21 h, 11 % | 19 h, 3 % |
+
+(Aligned: 2 % crossing for equal cards, 12 % for 1 : 0.6, an estimate until C-b counts it. The RX 9070 XT's 0.6 comes from the plain right-hand side.) So on 2.5 Gb/s aligned cuts are worth more than any other step here for a grid like B, and A should stay on one card.
+
+### 4m. What the timing program records
+
+`decomposition_speed`, an example of the GPU crate built with S7b from `block_speed` and `parts_of_a_step`; one JSON line per layout, level and card, so that the page can show measured beside calculated:
+- *undisturbed:* seconds of each of three coarse steps, the first not counted;
+- *per level, from one further step in which every part is waited for:* computing (inner, border), packing and unpacking, sending (bytes, messages, seconds on the link), band filling, traffic between levels; and in the undisturbed steps the seconds the processor waited for messages that had not arrived, which is the time not hidden;
+- *memory:* bytes on each card, estimated and as the driver reports them; resident processor memory of each process, now and at its peak;
+- *set-up:* cards, speeds, cuts, the link's measured bandwidth and delay, version.
+
+The parts are measured in a step of their own because waiting for each part removes the overlap; their sum is never published as a run time.
+
+### 4n. S9, first part: our own two machines, before any rental
+
+| Night | Runs | Decides |
+|---|---|---|
+| 1, RTX 4090 alone | R1 at M/32, its four phases, one-card tree and blocks; A, its layouts with 0 to 6 merged levels; B with 0 to 2 merged levels if `check` says they fit | **the extrapolation: within 10 % of 3043 s** with the one-card tree. Blocks: reported. Then A's whole time is extrapolated from measurements |
+| 2, both machines over the cable | link speed; N-r1 to N-r4; R1 and A cut and as the planner chooses; B, all layouts, merged ones with both cards' memory | B's whole time on 4090 + 9070 XT, measured per phase, beside the calculation. How far the calculation is off per level goes on the page, whatever it is |
+
+By the block constants a coarse step takes 13 to 56 s for A and 46 to 208 s for B on one RTX 4090 [model], so night 1 needs about 15 minutes of stepping for A and 10 for B's separate layouts, night 2 about 1 to 1½ hours. A night's window is 00:00 to 05:45. If the 10 % mark is missed, no whole-run time is published until the cause is known; rentals (S8b, the rest of S9) are asked for only after night 2, and only for what our two
+cards cannot show: equal cards, faster links, H100s.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
