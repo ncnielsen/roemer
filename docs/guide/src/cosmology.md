@@ -141,6 +141,14 @@ periodic boundary) and needs 872 bytes per padded point: 256³ takes 15.7 GB (an
 512³ takes 121 GB, more than an H100's 80 GB; an H200 (141 GB) holds it. The papers' production runs take about
 2300 steps at 512³.
 
+**Several cards.** `gpus` under `[device]`, or `roemer run --gpus`, spreads the box over several cards of one computer: a number of
+cards, `"all"`, or a list such as `[0, 1]`. The box is cut into blocks, and each block exchanges three layers of points with its neighbours
+before every stage of a step, across the faces of the periodic box too. The results are computationally equivalent to one card's, and a
+checkpoint resumes on any number of cards or on the processor. `roemer check --gpus 8 FILE` prints the blocks and the memory on each card,
+also on a computer without those cards. For the papers' 512³ it gives 31.1 GB per card on four cards, 21.3 GB on six and 15.8 GB on eight.
+The spectra and averages are computed on the processor, which holds the whole box as well. So far this is tested with emulated cards only:
+its speed on real ones has not been measured. The FLRW exterior does not run on the GPU.
+
 ## What to check in your own run
 
 - **Resolution of the peak.** On small grids full GR lies above the second-order calculation (22 % in peak height at

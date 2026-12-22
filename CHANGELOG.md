@@ -4,6 +4,18 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased]
+
+### Breaking
+- **`run::runner::Backend::cosmology` takes the run file** as its second argument, as the trait's other functions do. Only programs with a GPU
+  backend of their own are affected.
+
+### Added
+- **A cosmological run on several cards of one computer** (`[device] gpus`, `roemer run --gpus`): the periodic box is cut into blocks. In tests that
+  emulate one to four cards, 0 values differ from one card and from the processor, and a run stopped on one number of cards resumes on another or on
+  the processor. `roemer check --gpus N` prints the blocks and the memory on each card. It has not run on real cards yet, so its speed is unknown.
+  In the library: `numerical_relativity_gpu::multi::BlockedPeriodic`.
+
 ## [0.13.0] — 2026-12-22
 
 The gravitational-wave memory passes its comparison with a published simulation at one worldtube, after the cause of the

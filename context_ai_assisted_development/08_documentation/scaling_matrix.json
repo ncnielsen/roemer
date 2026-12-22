@@ -463,7 +463,7 @@
     "status": "planned",
     "version": "1.0",
     "item": "C1",
-    "note": "A step needs no sum over the whole box, so the method carries over directly."
+    "note": "Works in tests that emulate several cards, on a development branch."
    },
    "multi_machine": {
     "status": "research",
