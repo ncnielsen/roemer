@@ -11,7 +11,8 @@ drift that failed it in 0.12 was found (`roemer cce` had too few angular modes);
 completed run can keep its last checkpoint and be continued; three comparisons with published papers are repeated
 automatically before every release; and the GPU crate shows only what users need.
 
-**Superradiance:** TO FILL (validated or experimental, decided by its second validation run).
+**Superradiance** round a spinning black hole is validated, narrowly and at one configuration: the growth rate is 4.7 % below the published
+one, pass mark 5 % (0.12 missed it with 7.3 %).
 
 Run files of 0.12 need no change, except those that name `studies/…`. Checkpoints of 0.12 resume, except those of the runs
 named under **Breaking**. The results of `roemer run` are unchanged, except for boson stars with `[grid.chains]`, whose boxes now
@@ -143,8 +144,10 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   By the plan one worldtube that passes every mark carries the claim. What is claimed: the growth of h₂₀ across merger and
   ringdown, the energy-flux balance law and the energy-flux memory. Not claimed: the memory's absolute value, the ordinary and
   the spin memory, and a fixed BMS frame. The comparison of the waveform itself still passes every test on the same outputs.
-- **Superradiance:** TO FILL (the two validation runs against Dolan 2018, Mω_I within 5 %: 101 points per box, −4.73 %; 121 points per
-  box, TO FILL; validated only if both are within the mark, else experimental with both numbers).
+- **Superradiance is validated at one configuration** (it was experimental): spin 0.99M, Mμ = 0.4, the m = 1 mode, finest spacing 0.05M.
+  Against Dolan 2018 (Table I) the growth rate Mω_I is 4.73 % low with 101 points per box and 4.65 % low with 121 (pass mark 5 %, for both,
+  fixed before the second run); the frequency agrees to 0.002 %. In 0.12, with 81 points and so a finest box smaller than the ergoregion, the
+  rate was 7.3 % low. Data, plan and fit script: `benchmarks/superradiance/`.
 - The superradiance programs refuse a layout whose finest box is too small (see Fixed) and name the points per side that would do;
   `SR_ANY_LAYOUT=1` runs it anyway, for diagnostics.
 - **Documentation: the guide is about operating the software; the evidence is on the website.** The chapter "What the tests guarantee"
@@ -160,9 +163,10 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   peak is 0.0575 / 0.0585 / 0.0604 / 0.0603 at l_max 16 / 20 / 24 / 28: converged at 24, the default. Test
   `deformed_worldtube_radiates_no_news` (a radially deformed, slowly changing worldtube round a Schwarzschild hole, pure gauge: news in
   l ≤ 8 and the changes of h₂₀, h₄₀ and h₆₀ below 1e-6 to u = 70), which fails at l_max 16.
-- **Superradiance: a field that grew by itself near the horizon.** 0.12 blamed the finer grid; the cause was a finest box too
-  small to hold the ergoregion (half-width 1.7M), whose faces cut the strong-field region outside the horizon. At the same spacing a
-  larger box does not show the growth. Test: `the_finest_box_must_hold_the_ergoregion`.
+- **Superradiance: a field that grew by itself near the horizon** in a 0.12 run at finest spacing 0.025M. 0.12 blamed the finer grid. That
+  run's finest box was too small to hold the ergoregion (half-width 1.7M), so its faces cut the strong-field region outside the horizon;
+  at 0.05M the same box grows as well (0.027 per M), one of 2.0M hardly (0.002 per M), and with 2.5M and 3.0M only the physical mode grows.
+  A run at 0.025M with a larger box has not been made. Test: `the_finest_box_must_hold_the_ergoregion`.
 
 ### Known limitations
 - **CCE is compared with one published simulation**, the R1 binary (finest spacing M/32, worldtubes at r = 30 and 50) against
@@ -174,7 +178,9 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   remaining drift of h₄₀ at r = 50 has the symmetry of the boxes (h₄₄/h₄₀ = 0.58): that sphere crosses the edge of the level-1 box.
 - On strongly non-round worldtubes the growth at the filter's edge still comes, later (the deformed worldtube of the test: news 4.5e-6 in
   l ≤ 8 by u = 110 at l_max 20).
-- **Superradiance:** TO FILL (its status and the two rates). It is a Proca test field on a fixed Kerr background, run by a program
+- **Superradiance is validated at one configuration only, and narrowly:** one spin, one mass, one mode, one grid spacing. The growth rate is
+  4.7 % low (mark 5 %) for a reason not known; over single stretches of 50M it is up to 6.2 % low; and no finer grid with a large enough
+  box has been run, so no order of convergence is known. It is a Proca test field on a fixed Kerr background, run by a program
   (`gpu/examples/superradiance.rs`), not from a run file.
 - **Hyperboloidal slices are experimental:** the spherically symmetric wave equation in flat spacetime, on the processor, without a run
   file, not coupled to Einstein's equations.

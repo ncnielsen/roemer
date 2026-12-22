@@ -139,8 +139,8 @@ pages.
   `l_max` (24) the even-l, m = 0 modes drift. A worldtube sphere that crosses the edge of a refinement box leaves a
   slow drift with the boxes' symmetry, and on strongly non-round worldtubes the modes at the filter's edge still grow,
   late in the run.
-- **Superradiance:** TO FILL (validated or experimental, from its second validation run). The finest box must hold the
-  ergoregion; the programs refuse other layouts. It runs from a program, not from a run file ([Proca stars](proca-stars.md)).
+- **Superradiance is validated at one configuration only** (spin 0.99M, Mμ = 0.4), narrowly and at one grid spacing. The
+  finest box must hold the ergoregion; the programs refuse other layouts. It runs from a program, not from a run file ([Proca stars](proca-stars.md)).
 - **Hyperboloidal slices are experimental:** the spherically symmetric wave equation in flat spacetime, on the
   processor, without a run file, not coupled to Einstein's equations ([Hyperboloidal slices](hyperboloidal.md)).
 - **Black-hole excision works for holes at rest only.** A moving excised hole becomes non-finite on fine grids;

@@ -2,12 +2,14 @@
 """The test record of a release (decision D54): benchmarks/release_records/<version>.json, built from the suites' logs.
 
   release_record.py add VERSION --name NAME --command COMMAND --log LOG [LOG ...] [--processor P --threads N] [--card C]
+  release_record.py not-recorded VERSION --name NAME --why WHY
   release_record.py released VERSION YYYY-MM-DD
   release_record.py show VERSION
   release_record.py check VERSION
 
 `add` reads one suite's log (the output of `cargo test`, of pytest, or a log of benchmarks/regression/run.sh) and puts
-the suite into the record; a suite of the same name is replaced. Several logs count as one suite. `check` fails unless
+the suite into the record; a suite of the same name is replaced. Several logs count as one suite. `not-recorded` says
+that no log of a suite was kept, and why; the record then stays partial. `check` fails unless
 every suite a release needs is there and passed, and the release date is set. The format is described in
 benchmarks/release_records/README.md. Only the release has a date: the logs' own dates are not read.
 """
@@ -129,7 +131,8 @@ def load(version):
 
 def save(rec):
     order = {n: i for i, n in enumerate(SUITES)}
-    rec["suites"].sort(key=lambda s: order.get(s["name"], len(SUITES)))
+    for part in (rec["suites"], rec.get("not_recorded", [])):
+        part.sort(key=lambda s: order.get(s["name"], len(SUITES)))
     p = path(rec["version"])
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(rec, indent=1, ensure_ascii=False) + "\n")
@@ -160,10 +163,29 @@ def add(a):
     commit = a.commit or r.pop("commit", None)
     r.pop("commit", None)
     suite = {"name": a.name, "command": a.command, "commit": commit, "hardware": hardware, **r}
+    if a.note:
+        suite["note"] = a.note
     rec = load(a.version)
+    forget(rec, a.name)
     rec["suites"] = [s for s in rec["suites"] if s["name"] != a.name] + [suite]
     save(rec)
     line(suite)
+
+
+def forget(rec, name):
+    """The suite is no longer listed as not recorded."""
+    left = [n for n in rec.pop("not_recorded", []) if n["name"] != name]
+    if left:
+        rec["not_recorded"] = left
+
+
+def not_recorded(a):
+    rec = load(a.version)
+    if any(s["name"] == a.name for s in rec["suites"]):
+        raise SystemExit(f"{a.version}: {a.name} is recorded")
+    forget(rec, a.name)
+    rec.setdefault("not_recorded", []).append({"name": a.name, "why": a.why})
+    save(rec)
 
 
 def released(a):
@@ -177,7 +199,7 @@ def line(s):
     hw = s["hardware"]
     on = ", ".join(str(x) for x in (hw.get("card"), hw.get("processor"), f"{hw['threads']} threads" if "threads" in hw else None) if x)
     print(f"{s['name']:<28} {s['verdict']:<7} {s['passed']:>5} passed {s['failed']:>3} failed {s['ignored']:>4} ignored {s['wall_time_s']:>9.0f} s  {on}")
-    for p in s.get("problems", []):
+    for p in [*s.get("problems", []), *([s["note"]] if "note" in s else [])]:
         print(f"    {p}")
 
 
@@ -188,12 +210,16 @@ def show(a):
         line(s)
         for q in s.get("quantities", []):
             print(f"    {q['case'] + '.' + q['name']:<34} {q['reference']!s:>24} {q['value']!s:>24} {q['tolerance']:g} {q['tolerance_kind']} {q['verdict']}")
+    for n in rec.get("not_recorded", []):
+        print(f"{n['name']:<28} not recorded: {n['why']}")
 
 
 def problems(rec):
+    why = {n["name"]: n["why"] for n in rec.get("not_recorded", [])}
     out = [] if rec["released"] else ["no release date (release_record.py released)"]
     have = {s["name"]: s for s in rec["suites"]}
-    out += [f"missing: {n}" for n in SUITES if n not in have]
+    out += [f"missing: {n}" for n in SUITES if n not in have and n not in why]
+    out += [f"not recorded: {n} ({w})" for n, w in why.items()]
     out += [f"not passed: {n}" for n, s in have.items() if s["verdict"] != "passed"]
     out += [f"no commit: {n}" for n, s in have.items() if not s["commit"]]
     return out
@@ -218,7 +244,13 @@ def main():
     p.add_argument("--card", help="default: the log's `# GPU:` line")
     p.add_argument("--commit", help="the tested commit; default: the log's `# git` line")
     p.add_argument("--reference", type=Path, default=REFERENCE, help="the integration test's reference file at the tested commit")
+    p.add_argument("--note", help="what a reader of the record must know about this suite, one sentence")
     p.set_defaults(run=add)
+    p = sub.add_parser("not-recorded", help="say that no log of a suite was kept")
+    p.add_argument("version")
+    p.add_argument("--name", required=True)
+    p.add_argument("--why", required=True, help="one sentence")
+    p.set_defaults(run=not_recorded)
     p = sub.add_parser("released", help="set the release date")
     p.add_argument("version")
     p.add_argument("date")

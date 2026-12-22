@@ -60,3 +60,23 @@ def test_a_record_holds_the_release_date_only(tmp_path, monkeypatch):
     assert len(rec["suites"]) == 1 and rec["released"] == "2026-12-21"
     assert re.findall(r"20\d\d-?\d\d-?\d\d", text) == ["2026-12-21"]
     assert "missing: GPU suite on the card" in rr.problems(rec)
+
+
+def test_a_partial_record_says_what_is_not_recorded(tmp_path, monkeypatch):
+    monkeypatch.setattr(rr, "RECORDS", tmp_path)
+
+    def run(*argv):
+        monkeypatch.setattr("sys.argv", ["x", *argv])
+        rr.main()
+        return json.loads((tmp_path / "0.12.0.json").read_text())
+
+    run("not-recorded", "0.12.0", "--name", "Python packages", "--why", "The log was not kept.")
+    rec = run("not-recorded", "0.12.0", "--name", "Release integration test", "--why", "Not found.")
+    assert [n["name"] for n in rec["not_recorded"]] == ["Release integration test", "Python packages"]
+    found = rr.problems(rec)
+    assert "not recorded: Python packages (The log was not kept.)" in found and "missing: Processor suite" in found
+    assert "missing: Python packages" not in found
+    add = ("add", "0.12.0", "--name", "Release integration test", "--command", "run.sh", "--log", str(LOG), "--note", "A note.")
+    rec = run(*add)
+    assert [n["name"] for n in rec["not_recorded"]] == ["Python packages"]
+    assert rec["suites"][0]["note"] == "A note."
