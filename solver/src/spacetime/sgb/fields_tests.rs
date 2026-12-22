@@ -1,4 +1,4 @@
-//! The films' planes of a scalar–Gauss–Bonnet run hold the state: at t = 0 the initial data's φ and lapse, point for
+//! The visualisations' planes of a scalar–Gauss–Bonnet run hold the state: at t = 0 the initial data's φ and lapse, point for
 //! point; later a scalar that has grown; and a run stopped and resumed writes the same files.
 
 use super::*;

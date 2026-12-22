@@ -56,7 +56,7 @@ pub struct SgbRunFile {
     pub switch_off: [f64; 2],
     pub device: String,
     pub observe: Vec<GhObserve>,
-    /// The `fields` observers (films): their keys, in the order of the file ([`super::fields`]).
+    /// The `fields` observers (visualisations): their keys, in the order of the file ([`super::fields`]).
     pub fields: Vec<crate::run::runfile::ObserveSpec>,
 }
 
@@ -135,7 +135,7 @@ pub fn parse(text_in: &str) -> Result<SgbRunFile, String> {
             let o = o.as_table().ok_or("[[observe]] must be an array of tables")?;
             let kind = text(o, "observe", "kind", "")?.to_string();
             if kind == "fields" {
-                // planes or volumes for films: the keys of every `fields` observer, checked by super::fields
+                // planes or volumes for visualisations: the keys of every `fields` observer, checked by super::fields
                 let every = num(o, "observe", "every", None)?;
                 let keys = o.iter().filter(|(k, _)| !["kind", "every"].contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
                 let spec = crate::run::runfile::ObserveSpec { kind, every, keys };

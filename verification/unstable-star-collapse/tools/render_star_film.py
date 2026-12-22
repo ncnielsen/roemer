@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Film of a single star's collapse or migration for the website (Study 2).
+"""Visualisation of a single star's collapse or migration for the website (Study 2).
 
     python3 verification/unstable-star-collapse/tools/render_star_film.py RUN_fields.xmf OUT [--extent 10]
         [--rho-min 1e-6] [--rho-max 2e-2] [--at T] [--pixels 900] [--fps 16] [--light]
@@ -9,7 +9,7 @@ runs/collapse_vm001_h025_box12_movie.toml. The run's own HDF5 file beside it (RU
 horizon, when the run had a horizon observer.
 
 Two square panels side by side, both showing the plane z = 0 out to --extent (M):
-  left:  the rest-mass density on a logarithmic scale, fixed for the whole film (--rho-min to --rho-max);
+  left:  the rest-mass density on a logarithmic scale, fixed for the whole visualisation (--rho-min to --rho-max);
   right: the lapse α from 0 to 1 (how fast proper time runs compared with far away).
 Once the apparent horizon has been found, its mean coordinate radius is drawn as a white circle on both panels.
 The values are interpolated with render_fields.py's bicubic sampling, which passes through the computed values.

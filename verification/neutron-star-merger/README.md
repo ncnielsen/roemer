@@ -103,7 +103,7 @@ code allocates (`roemer check`: about 2.8 kB per point); the merged box's size f
 2014; on the coarse levels, about 12–24 per cell at r = 400, enough for the inspiral, marginal for the ringing
 remnant at about 3 kHz), `horizon` (about the centre, from r0 = 2: the collapse at about 19 ms ≈ 3860), `tracers`
 (1000 by rest mass, for the ejecta, Bernoulli criterion), `fields` (ρ and α in the orbital plane every 24, for the
-films). The fluid: WENO-Z, HLLC and the positivity limiter, the combination the guide recommends for mergers;
+visualisations). The fluid: WENO-Z, HLLC and the positivity limiter, the combination the guide recommends for mergers;
 hydro-excision inside the horizon where α < 0.2. t_end = 5000 (24.6 ms) covers the collapse and a few ms after.
 Z4c with κ₁ = 0.02, κ₂ = 0 (as Cook et al.); 1+log lapse and the Gamma-driver shift ∂_t β^i = ¾ Γ̃^i − η β^i
 with η = 0.25 (see "Gauge" below).

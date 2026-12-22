@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the plane output of a `fields` observer as a film of one or more panels (D40: the films of the
+"""Render the plane output of a `fields` observer as a visualisation of one or more panels (D40: the visualisations of the
 Independent Verification pages: scalar hair on a spinning black hole, a Proca star, a boson star).
 
     python3 benchmarks/tools/render_film.py RUN_fields.xmf --panel FIELD[:EXTENT[:sym]] [--panel ...]
@@ -9,7 +9,7 @@ Independent Verification pages: scalar hair on a spinning black hole, a Proca st
 Each --panel shows one field written by the observer (phi_re, abs_phi, alpha, phi, ...) on a square of half-width
 EXTENT about the origin (default: the coarsest box), sampled as benchmarks/tools/render_fields.py samples (the
 same bicubic interpolant of every box through its own points, the finer level on top, no smoothing). The colour
-scale of a panel is fixed for the whole film, from every tenth frame: symmetric about zero with ":sym" (a field
+scale of a panel is fixed for the whole visualisation, from every tenth frame: symmetric about zero with ":sym" (a field
 that changes sign, e.g. the real part of a rotating field, in red and blue), otherwise from its least to its largest
 value. Points without a value (an excised black hole) are grey. The time label has one decimal.
 
