@@ -988,7 +988,7 @@ mod tests {
     /// cell of the finest level: 0.4 off passes, 0.6 is refused); the run equals `kind = "stars"` with the same two
     /// stars (whose set-up is the same superposition, without the round trip through LORENE's units) to round-off;
     /// the stars move by more than half a coarse cell, so the boxes move a cell with them; and a run stopped with a checkpoint
-    /// and resumed equals the run straight through, bit for bit.
+    /// and resumed is computationally equivalent (identical to the last bit) to the run straight through.
     #[test]
     fn boxes_follow_imported_stars() {
         use crate::hydro::fluid_tree::stars::MovingStar;

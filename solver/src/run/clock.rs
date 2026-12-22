@@ -1,7 +1,8 @@
 //! The run's time grid.
 
-/// Steps of a constant `dt` from `t0`: step `s` is at `t0 + s·dt`. Bit for bit the 0.9 loops' `s·dt` when `t0 = 0`
-/// (`0.0 + x == x` for x ≥ 0), and their `t0 + s·dt` for a branch with another time step.
+/// Steps of a constant `dt` from `t0`: step `s` is at `t0 + s·dt`. Computationally equivalent (identical to the last
+/// bit) to the 0.9 loops' `s·dt` when `t0 = 0` (`0.0 + x == x` for x ≥ 0), and their `t0 + s·dt` for a branch with
+/// another time step.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Clock {
     /// The time of step 0.

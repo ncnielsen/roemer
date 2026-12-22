@@ -113,6 +113,13 @@ fn main() {
     } else {
         tree.fill_with(|x, u| initial_data(&ks, 1.0, 1.0 / (mu * mu), [x[0], x[1], x[2]], u));
     }
+    // the finest box must hold the ergoregion (0.13); SR_ANY_LAYOUT=1 for the diagnostics of a layout that breaks the rule
+    if std::env::var("SR_ANY_LAYOUT").map_or(true, |v| v != "1") {
+        if let Err(e) = numerical_relativity::fields::superradiance_layout::check(&tree, &ks) {
+            eprintln!("{e} (SR_ANY_LAYOUT=1 runs it anyway)");
+            std::process::exit(1);
+        }
+    }
     tree.set_copy_reach(3).unwrap();
     tree.set_excision(Some(Excision::spheroid([0.0; 3], rex, spin))).unwrap();
     let field = ProcaField::new(mu, std::env::var("SR_KAPPA").map_or(1.0, |v| v.parse().unwrap()));

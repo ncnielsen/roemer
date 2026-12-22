@@ -7,7 +7,7 @@
 //! the kernels are shared: CUDA C without warp intrinsics, shared memory or atomics, which hipRTC
 //! compiles as it is.
 //!
-//! Bit-for-bit agreement with the CPU requires that the compiler does not fuse a·b + c into one
+//! Computational equivalence (identical to the last bit) with the CPU requires that the compiler does not fuse a·b + c into one
 //! rounding: NVRTC `fmad = false` (and `-ffp-contract=off` for hipRTC).
 
 #[cfg(not(any(feature = "hip", feature = "emulate")))]

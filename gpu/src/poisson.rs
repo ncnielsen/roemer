@@ -1,6 +1,6 @@
 //! The initial-data solve on the GPU: the conjugate-gradient iterations of the Poisson
-//! problems in the conformal transverse-traceless (CTT) solve run on the graphics card, equal to the
-//! processor's bit for bit (kernels in `poisson.cu`).
+//! problems in the conformal transverse-traceless (CTT) solve run on the graphics card, computationally equivalent to the
+//! processor's (identical to the last bit; kernels in `poisson.cu`).
 //!
 //! Where the time goes: a CTT solve ([`numerical_relativity::initial_data::einstein_maxwell::solve_with_momentum`]) is four
 //! linear Poisson solves for the momentum constraint and one per fixed-point step of the Hamiltonian
@@ -10,7 +10,7 @@
 //! 95% of the time, and only they move to the card. The set-up and the finishing step are the processor's
 //! own code ([`DirichletSystem`]), shared by both.
 //!
-//! Bit for bit:
+//! Computational equivalence:
 //! - the kernels do the processor's operations in its order, compiled without fused multiply-add;
 //! - the dot products are summed in the fixed order of [`numerical_relativity::initial_data::poisson::dot`]: every kernel
 //!   runs [`DOT_PARTIALS`] threads, thread k visits the points k, k + K, k + 2K, … and adds its products
@@ -131,7 +131,7 @@ impl GpuPoisson {
 
     /// Solve the system to relative residual `tol` (or `max_iter` iterations) by plain conjugate
     /// gradients: [`numerical_relativity::initial_data::poisson::solve_dirichlet`] with
-    /// [`numerical_relativity::initial_data::poisson::PoissonMethod::ConjugateGradient`], bit for bit.
+    /// [`numerical_relativity::initial_data::poisson::PoissonMethod::ConjugateGradient`], computationally equivalent.
     pub fn solve(&mut self, system: &DirichletSystem, tol: f64, max_iter: usize) -> Result<PoissonSolution, String> {
         assert_eq!((system.n, system.h), (self.n, self.h), "the system belongs to another grid");
         let s = self.gpu.stream.clone();
@@ -162,7 +162,7 @@ impl GpuPoisson {
     }
 }
 
-/// The CTT solve with its Poisson iterations on the GPU: equal bit for bit to
+/// The CTT solve with its Poisson iterations on the GPU: computationally equivalent to
 /// [`numerical_relativity::initial_data::einstein_maxwell::solve_with_momentum`] with
 /// [`numerical_relativity::initial_data::poisson::PoissonMethod::ConjugateGradient`].
 pub fn solve_with_momentum(n: usize, h: f64, em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]), tol: f64, max_iter: usize) -> Result<MomentumData, String> {
@@ -192,8 +192,8 @@ mod tests {
         a.iter().zip(b).fold((0, 0.0f64), |(c, m), (x, y)| if x.to_bits() == y.to_bits() { (c, m) } else { (c + 1, m.max((x - y).abs())) })
     }
 
-    /// GP15: a free-space Poisson solve by plain CG on the GPU equals the processor's
-    /// (`solve_free_space`, `PoissonMethod::ConjugateGradient`) bit for bit: every value of φ, the
+    /// GP15: a free-space Poisson solve by plain CG on the GPU is computationally equivalent to the processor's
+    /// (`solve_free_space`, `PoissonMethod::ConjugateGradient`): every value of φ, the
     /// iteration count and the residual. n = 65 (274 625 points), so the reduction order spans several
     /// rows of the 65 536 partial sums.
     #[test]
@@ -248,7 +248,7 @@ mod tests {
         assert_eq!((dpsi, da), (0, 0), "the GPU CTT data differ from the processor's");
     }
 
-    /// GP16: the CTT solve with its Poisson iterations on the GPU equals the processor's bit for bit:
+    /// GP16: the CTT solve with its Poisson iterations on the GPU is computationally equivalent to the processor's:
     /// every value of ψ and Ā_ij, the ADM mass and the iteration count (n = 65).
     #[test]
     fn gpu_ctt_matches_cpu() {

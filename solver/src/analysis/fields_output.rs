@@ -62,7 +62,7 @@ pub const FIELDS: [(&str, usize, bool); 36] = [
     ("B", 3, true),
     ("b2", 1, true),
     ("divB", 1, true),
-    // the first complex field of the matter the boxes carry (roadmap 0.13, films): the boson star's φ, the Proca
+    // the first complex field of the matter the boxes carry (roadmap 0.13, visualisations): the boson star's φ, the Proca
     // star's scalar potential Φ; NaN on boxes without matter
     ("phi_re", 1, false),
     ("phi_im", 1, false),
@@ -445,7 +445,8 @@ impl FieldsObserver {
 /// Ψ₄ (Re, Im) at grid point `p` of `g`, a point of [`Z4cGrid::weyl_range`] in each direction: the Weyl parts
 /// there ([`Z4cGrid::weyl_at`], equal to [`Z4cGrid::weyl_fields`]) contracted with the tetrad of the wave
 /// extraction ([`crate::analysis::psi4::psi4_from_eb`]), centred on the point `−rel` of the grid's own coordinates (`rel`: the
-/// grid's origin minus the extraction centre; zero for the box the `waves` observer uses, so the two agree bit for bit).
+/// grid's origin minus the extraction centre; zero for the box the `waves` observer uses, so the two are
+/// computationally equivalent, identical to the last bit).
 pub fn psi4_at(g: &Z4cGrid, p: [usize; 3], rel: [f64; 3]) -> [f64; 2] {
     let (e, b) = g.weyl_at(p[0], p[1], p[2]);
     crate::analysis::psi4::psi4_from_eb(&e, &b, std::array::from_fn(|a| rel[a] + g.coord(p[a])))
@@ -593,9 +594,9 @@ precision = "single"
 "#;
 
     /// The XDMF file parses as XML and describes every output and box; the HDF5 data it points to, read back with
-    /// the crate, equal the grid's values (bit for bit at t = 0, against the initial data built again), the geometry
-    /// puts every point where it is (χ against the Brill–Lindquist formula at the XDMF coordinates), and the
-    /// thinned, single-precision observer holds the chosen levels only.
+    /// the crate, equal the grid's values (computationally equivalent at t = 0, against the initial data built again),
+    /// the geometry puts every point where it is (χ against the Brill–Lindquist formula at the XDMF coordinates), and
+    /// the thinned, single-precision observer holds the chosen levels only.
     #[test]
     fn xdmf_and_hdf5_describe_the_grid() {
         let rf = crate::run::runfile::parse(BINARY).unwrap();
@@ -769,8 +770,8 @@ precision = "single"
 
     /// Output on the plane z = 0 of every level: each box the plane cuts is one layer of points (XDMF dimensions
     /// 1 × n × n, the layer's z in the geometry), the boxes it misses are left out, and the values read back equal
-    /// the grid's layer bit for bit at t = 0, Ψ₄ (`psi4_re`, `psi4_im`) included: against `weyl_fields` and the
-    /// extraction's tetrad, the `waves` observer's path, and NaN where its stencil would leave the box.
+    /// the grid's layer, computationally equivalent at t = 0, Ψ₄ (`psi4_re`, `psi4_im`) included: against `weyl_fields`
+    /// and the extraction's tetrad, the `waves` observer's path, and NaN where its stencil would leave the box.
     #[test]
     fn plane_output_reads_back() {
         let text = format!("{BINARY}[[observe]]\nkind = \"fields\"\nevery = 0.2\nfields = [\"alpha\", \"chi\", \"psi4_re\", \"psi4_im\"]\nplane = \"xy\"\n");

@@ -55,8 +55,7 @@ name, omega0, radius, E_ffi, J_ffi, E_caps_ffi, J_caps_ffi
 
 These two files let you tell, long afterwards, exactly what produced a result.
 
-- `<name>.toml` is the run file as read, with every value explicit (format 1). The study's result folders in
-  the repository hold `<name>.run` instead, the same in a `key = value` form.
+- `<name>.toml` is the run file as read, with every value explicit (format 1).
 - `<name>.provenance.txt` records the program version, the git commit it was built from
   (`-modified` if the source had uncommitted changes) and the run file.
   The HDF5 outputs of format-3 (and format-2) runs keep the same in their attributes `version` and `git_commit`. A program built
@@ -94,7 +93,7 @@ At the end the attribute `fluid_interventions` sums up the whole run (cells and 
 regrids, the zeroed fluxes and where the first one was), and the log has the same line. While the run goes on, the
 attribute `fluid_budget_pending` holds the counters of the last checkpoint, for a resume.
 
-## 3D output and films: the `fields` observer
+## 3D output and visualisations: the `fields` observer
 
 Numbers tell you what happened; pictures let you see it. A `fields` observer in a
 [format-3 run file](run-files.md#format-3) writes chosen fields on the grid, every refinement box, at regular
@@ -121,7 +120,7 @@ plane_at = 0.0                         # optional, with plane: where the plane l
 - `H` (the Hamiltonian constraint) and `M` (|M| = (γ^ij M_i M_j)^½, the momentum constraint);
 - `psi4_re`, `psi4_im` and `abs_psi4`: the Weyl scalar Ψ₄, computed at each point exactly as the `waves`
   observer computes it (the same Weyl parts and the same tetrad, centred on `[grid] centre`), so at a grid
-  point the field equals, to the last bit, what the wave extraction finds there. It is radiation only in the wave zone; near the black holes it is
+  point the field is computationally equivalent (identical to the last bit) to what the wave extraction finds there. It is radiation only in the wave zone; near the black holes it is
   just a curvature component;
 - in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector);
 - with the M1 neutrino transport, `nu_E` (the radiation's energy density E of ν_e, ν̄_e, ν_x, code units, three
@@ -142,7 +141,7 @@ state is copied back for every observer step anyway, so they work the same there
 
 **A plane instead of the volume.** With `plane`, only one layer of points is written from each box the plane
 cuts: the layer nearest the plane, whose true coordinate is recorded. That makes the files small enough to
-write often, which is what a film needs: for the R1 binary, the orbital plane of every box of all seven
+write often, which is what a visualisation needs: for the R1 binary, the orbital plane of every box of all seven
 levels is about 0.6 MB per output in single precision, against gigabytes for the volume.
 
 **Levels.** Every box of every chosen level is written as a block of its own, and nothing is resampled, so
@@ -174,7 +173,7 @@ origin x0/y0/z0, spacing dx, points nx/ny/nz).
 - *Python:* the HDF5 files open with h5py (`h5py.File("<name>_fields/000000.h5")["level1_box1/alpha"][...]`,
   indexed `[iz, iy, ix]`); the XDMF file is plain XML.
 
-**A film.** For plane output, the script `benchmarks/tools/render_fields.py` makes a looping film and a still:
+**A visualisation.** For plane output, the script `benchmarks/tools/render_fields.py` makes a looping visualisation and a still:
 
 ```text
 python3 benchmarks/tools/render_fields.py results/binary_r1_movie_fields.xmf --movie r1.mp4 --still r1.png --at 150
@@ -183,7 +182,7 @@ python3 benchmarks/tools/render_fields.py results/binary_r1_movie_fields.xmf --m
 By default it shows two panels: χ near the black holes, and r Re Ψ₄ over the whole plane (multiplied by the
 radius so the waves keep their brightness as they spread out), with the time in M. It writes MP4 when ffmpeg is
 installed, and otherwise an animated GIF or WebP. `--help` lists the choices (other fields, sizes, colour scale).
-It needs numpy, h5py and matplotlib. The run file `studies/orbiting-binary/runs/binary_r1_movie.toml` is the R1
+It needs numpy, h5py and matplotlib. The run file `verification/orbiting-binary/runs/binary_r1_movie.toml` is the R1
 binary with such an observer.
 
 **Disk space.** `roemer check` tells you the size of one output and of all of them (for the boxes as laid out
@@ -234,7 +233,7 @@ f = h5py.File("star.h5")
 t, x, unbound = (f["tracers_0007"][c][...] for c in ("t", "x", "unbound"))
 ```
 
-The tracers' state travels in the checkpoints, so a resumed run writes the same histories, bit for bit, as one
+The tracers' state travels in the checkpoints, so a resumed run writes histories computationally equivalent to one
 that ran straight through, and a GPU run the same as the processor's.
 
 ## When a run fails: the failure snapshot

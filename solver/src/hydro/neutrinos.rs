@@ -3,7 +3,7 @@
 //! one heavy-lepton species ν_x standing for each of ν_μ, ν̄_μ, ν_τ, ν̄_τ (the matter loses four times its energy).
 //! The M1 transport ([`crate::hydro::m1`]) takes its opacities and emission rates from this layer.
 //!
-//! **Which scheme, and why.** The frontier study's reference (Wen et al. 2026, arXiv:2605.30548, sec. II) evolves
+//! **Which scheme, and why.** The frontier reproduction's reference (Wen et al. 2026, arXiv:2605.30548, sec. II) evolves
 //! neutrinos with THC_M1 (Radice et al. 2022, arXiv:2111.14858) next to IllinoisGRMHD, its weak rates from THC's
 //! WeakRates library, which cites Galeazzi et al. 2013 (Phys. Rev. D 88, 064009, arXiv:1306.4953) and Radice et al.
 //! 2016 (MNRAS 460, 3255, arXiv:1601.02426). Both are gray leakage schemes that "follow very closely" Ruffert,
@@ -12,7 +12,7 @@
 //! 2023, Phys. Rev. D 107, 044037, arXiv:2208.14487, sec. II.B and III.B), implements the same Ruffert et al.
 //! rates, nucleon–nucleon bremsstrahlung after Burrows, Reddy & Thompson 2006 (as O'Connor & Ott's ZelmaniLeak),
 //! and the optical depths of Neilsen et al. 2014 (Phys. Rev. D 89, 104029, arXiv:1403.3680, sec. II.D): the code
-//! family of the study. We implement that scheme, equation for equation (below, with Ruffert et al.'s numbers).
+//! family of the reproduction. We implement that scheme, equation for equation (below, with Ruffert et al.'s numbers).
 //!
 //! **Rates** (cgs, T in MeV; η = μ/T; F_k the Fermi integrals, Takahashi, Eid & Hillebrandt 1978 approximations
 //! as NRPyLeakage). From the table at (ρ, T, Y_e): μ_e (with the rest mass), μ_p, μ_n and μ̂ = μ_n − μ_p, the free
@@ -86,7 +86,8 @@
 //!
 //! **The same arithmetic on the GPU.** Every exponential is [`crate::hydro::eos::exp`] (the GPU's `eos_exp`), the constants
 //! are passed to the kernels from [`Leakage::params`], and the GPU's `gpu/src/leakage.cu` repeats the operations of
-//! this file in the same order (no contraction), so the values are equal bit for bit.
+//! this file in the same order (no contraction), so the values are computationally equivalent (identical to the last
+//! bit).
 
 #![allow(clippy::needless_range_loop, clippy::neg_cmp_op_on_partial_ord)] // index loops over species and moments; !(a > b) keeps NaN on the safe side
 

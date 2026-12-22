@@ -515,8 +515,8 @@ fn coupling_conserves_energy_momentum_and_lepton_number() {
 
 /// Zero rates: with M1 switched on but every process off (no emission, no absorption; scattering on an empty
 /// radiation field does nothing), matter coupled to Z4c on two levels evolves exactly as without neutrinos, every
-/// value bit for bit (the radiation's machinery, ghosts, restriction, refluxing and stress-energy leave the fluid and
-/// the spacetime alone).
+/// value, computationally equivalent, identical to the last bit (the radiation's machinery, ghosts, restriction,
+/// refluxing and stress-energy leave the fluid and the spacetime alone).
 #[test]
 fn m1_with_zero_rates_gives_the_run_without_neutrinos() {
     let off = M1 { rates: crate::hydro::neutrinos::Leakage { beta: false, pair: false, plasmon: false, bremsstrahlung: false, ..Default::default() }, ..Default::default() };

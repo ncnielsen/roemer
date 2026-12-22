@@ -590,7 +590,8 @@ fn a_gh_run_file_runs() {
 }
 
 
-/// A run stopped half-way and started again from its checkpoint gives the uninterrupted run's output bit for bit.
+/// A run stopped half-way and started again from its checkpoint gives output computationally equivalent (identical to
+/// the last bit) to the uninterrupted run's.
 #[test]
 fn a_stopped_run_resumes_bit_for_bit() {
     let text = GH_RUN_FILE;

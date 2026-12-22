@@ -1,4 +1,4 @@
-//! The matter's complex field in the films' planes (`phi_re`, `phi_im`, `abs_phi`): at t = 0 the boson stars' φ point
+//! The matter's complex field in the visualisations' planes (`phi_re`, `phi_im`, `abs_phi`): at t = 0 the boson stars' φ point
 //! for point, NaN in a run without matter, and a run stopped and resumed writes the same files.
 
 const TEXT: &str = r#"

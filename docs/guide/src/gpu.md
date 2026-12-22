@@ -17,7 +17,7 @@ spheres are computed on the card every step.
 
 Each RK stage computes the right-hand side at a point and updates that point's stage state at
 once, in one pass through memory, with the same operations in the same order as the processor,
-so the results stay equal to the processor's bit for bit.
+so the results stay computationally equivalent (identical to the last bit) to the processor's.
 
 To give you a sense of scale, on an RTX 4090 (24 GB) that is up to about 38 million points (a 335³ grid) with the
 low-storage integrator.
@@ -31,7 +31,7 @@ in slabs of x-planes:
 - uploads, kernels and downloads run on separate CUDA streams, so copies overlap with
   computation.
 
-The results equal the in-core results bit for bit.
+The results are computationally equivalent to the in-core results.
 
 Out-of-core the limit is host memory, about 770 bytes per point: 128 GB of RAM allows roughly 150
 million points. The price is speed, which is set by the PCIe link. On PCIe Gen 3 the transfers reach about
@@ -52,7 +52,7 @@ It does two things. The first needs no host memory at all. In-core, every box ke
 the states before and after its step that its children read for their ghost cells, its flux registers and the
 cells' metric of its spacetime, for the whole run, although a box needs them only while it and its children step.
 With the key they come from one pool shared by all boxes, so they exist once per level instead of once per box. For
-the frontier study's coarse run (`studies/frontier-bns`: the field, the table and M1 neutrinos, eight levels, chains
+the frontier reproduction's coarse run (`verification/frontier-bns`: the field, the table and M1 neutrinos, eight levels, chains
 from level 7) the layout after the merger needs about 23.7 GB in-core by `roemer check`'s count (24.2 GB while the
 merged box is made), close to an RTX 4090's 24 GiB (25.8 GB), and the run did stop there, out of the card's memory.
 Pooled it needs about 21.1 GB (20.35 GB of buffers, the table and the driver's context), with every box on the card
@@ -70,8 +70,8 @@ copied onto the card:
 - for its primitives at the end of its step.
 
 Afterwards only what changed is copied back. The plan is made again whenever boxes move or merge. The kernels are
-the in-core ones in the same order; only where the values wait between uses has changed, so the results equal the
-in-core results, and the processor's, bit for bit. Checkpoints are the same files too: the key is not part of a
+the in-core ones in the same order; only where the values wait between uses has changed, so the results are
+computationally equivalent to the in-core results and the processor's. Checkpoints are the same files too: the key is not part of a
 run's identity, so you can resume a run with or without it.
 
 `roemer check` tells you what a run would do, at the start and after the chains' boxes merge (a cube of 2n − 1
@@ -144,7 +144,7 @@ tests then run on any machine:
 cargo test --release -p numerical-relativity-gpu --features emulate
 ```
 
-That checks the kernels' arithmetic and the order of the host's launches against the processor's Rust, bit for bit.
+That checks the kernels' arithmetic and the order of the host's launches against the processor's Rust, for computational equivalence.
 It also behaves like a card where the host can get it wrong: copies to and from pinned host memory are
 asynchronous (a download lands in host memory only when the stream is synchronized), and buffers handed out by the
 out-of-core pool are filled with NaN rather than zeros. It doesn't check the device compilers themselves, or races
@@ -154,7 +154,7 @@ the tests then fail at the first step.
 ## Initial data on the GPU
 
 You don't need to change anything in your run files, and the results don't change either: the GPU solve
-gives the same numbers as the processor's, bit for bit. The card does the iterations with the same
+gives numbers computationally equivalent to the processor's. The card does the iterations with the same
 operations in the same order, and the dot products are added up in one fixed order that both follow. The
 setting up around the iterations (sources, boundary values, the extrinsic curvature) stays on the processor.
 
@@ -183,7 +183,7 @@ roemer run --out results a.toml b.toml c.toml     # b's initial data are solved 
 The details:
 
 - One file ahead only: memory for one extra state (the next run's grid) on the host.
-- The results are the same as running the files one after another, bit for bit with one processor thread (with
+- The results are computationally equivalent to running the files one after another with one processor thread (with
   several, parallel sums can differ in the last digit from run to run anyway). The preparing thread uses as many
   threads as the run would.
 - Only beside a run on the GPU; runs on the processor keep the plain order. `--prepare-ahead always` overlaps also

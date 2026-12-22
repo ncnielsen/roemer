@@ -1,5 +1,5 @@
 //! The golden strings of checkpoint identity version 2 (recorded before cleanup B6, which replaced the gauge's five
-//! booleans with `Gauge { lapse, shift }`): for every format-2 run file under `benchmarks/runs` and `studies/*/runs`,
+//! booleans with `Gauge { lapse, shift }`): for every format-2 run file under `benchmarks/runs` and `research/*/runs` and `verification/*/runs`,
 //! the identity's state and numerics texts, as SHA-256 per file in `golden/identity_v2.txt`. The record also holds
 //! run files written here that use every gauge combination (lapse × shift, the formulations with damping, an `eta`
 //! given with a shift that has none, the shift-weighted dissipation, the pre-collapsed lapse); for those it also
@@ -35,8 +35,10 @@ fn run_files() -> Vec<PathBuf> {
     }
     let mut files = Vec::new();
     walk(&root().join("benchmarks/runs"), &mut files);
-    for s in std::fs::read_dir(root().join("studies")).unwrap().flatten() {
-        walk(&s.path().join("runs"), &mut files);
+    for top in ["research", "verification"] {
+        for s in std::fs::read_dir(root().join(top)).unwrap().flatten() {
+            walk(&s.path().join("runs"), &mut files);
+        }
     }
     // (generalized harmonic and scalar–Gauss–Bonnet run files have identities of their own, the run file's text)
     files.retain(|f| {
@@ -155,7 +157,7 @@ fn current() -> Vec<(String, String)> {
     for f in run_files() {
         let name = f.strip_prefix(root()).unwrap().display().to_string();
         // A run file whose external data (an EOS table, say) are not in the repository can't be parsed here:
-        // skip it with a note (the frontier study's table is 1.1 GB and lives outside the repository).
+        // skip it with a note (the frontier reproduction's table is 1.1 GB and lives outside the repository).
         let rf = match numerical_relativity::run::runfile::parse(&std::fs::read_to_string(&f).unwrap()) {
             Ok(rf) => rf,
             Err(e) if e.contains("No such file or directory") => {

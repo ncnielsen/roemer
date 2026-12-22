@@ -27,10 +27,8 @@ for _ in 0..2000 { w.step(1e-3); }       // to τ = 2, when the pulse crosses �
 println!("ψ at scri at τ = {}: {} (exact {})", w.tau, w.at_scri(), f(w.tau));
 ```
 
-**Tested** (`spacetime::hyperboloidal::tests`): every ψ = f(t − r) − f(t + r) solves the equation, and at 𝓘⁺
-ψ = f(τ). An ingoing Gaussian runs through the centre and out to 𝓘⁺. The largest error at 𝓘⁺ over τ in [0, 6] is
-1.15·10⁻⁴, 7.29·10⁻⁶ and 4.57·10⁻⁷ with 100, 200 and 400 intervals: orders 3.98 and 4.00. After the wave has left,
-nothing remains or grows, to τ = 60.
+**Verification** (`spacetime::hyperboloidal::tests`): against the exact outgoing wave, no paper; it converges at
+fourth order at 𝓘⁺ ([Waves and null infinity](https://numericalsolution.com/verification/waves.html)).
 
 **Not done:** l > 0, black-hole backgrounds, three dimensions, the GPU, and coupling to the Einstein equations, which
 need hyperboloidal slices with moving excision.

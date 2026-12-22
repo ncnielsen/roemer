@@ -29,7 +29,7 @@ The other keys and the observer's columns are in the [run-file reference](run-fi
 
 ## Which scheme, and why
 
-The frontier study (Wen et al. 2026, arXiv:2605.30548) evolves neutrinos with THC_M1 next to IllinoisGRMHD.
+The frontier reproduction (of Wen et al. 2026, arXiv:2605.30548) evolves neutrinos with THC_M1 next to IllinoisGRMHD.
 THC's weak rates cite Galeazzi et al. 2013 (Phys. Rev. D 88, 064009) and Radice et al. 2016 (MNRAS 460, 3255);
 both follow "very closely" the leakage of Ruffert, Janka & Schäfer 1996 (A&A 311, 532, appendices A and B).
 IllinoisGRMHD's own leakage, NRPyLeakage in GRHayL (Werneck et al. 2023, Phys. Rev. D 107, 044037, sec. II.B),
@@ -53,7 +53,7 @@ Radice et al. 2016 also name for THC. That is the scheme here, equation for equa
   until the depths stop changing; during the run each box sweeps once per step (Neilsen et al.: "no explicit
   iteration" was needed), its ghost cells taking the parent's depths and the parent the mean of its children.
   Only face neighbours: off the axes a path of least resistance on a cubic grid is a city-block path, so depths
-  there can come out up to √3 too large (the test below measures it).
+  there can come out up to √3 too large (a test measures it).
 
 The equations with their numbers, the constants and the choices where the paper leaves one are written out at the
 top of the source, `solver/src/hydro/neutrinos.rs`.
@@ -76,23 +76,16 @@ sees what the fluid keeps, at every Runge–Kutta stage.
 
 The `neutrinos` observer writes, per species, the energy L (erg/s) and the number N (1/s) the matter emits per
 coordinate time, summed over the composite grid, and the mean energy L/N (MeV); ν_x for the four heavy species
-together. L is the energy lost as Eulerian observers measure it, so ∫ L dt is exactly what τ loses (the budget
-test below checks it); the redshift to infinity is not applied.
+together. L is the energy lost as Eulerian observers measure it, so ∫ L dt is exactly what τ loses (a budget
+test checks it); the redshift to infinity is not applied.
 
-## What the software checks for you
+## Checks
 
-| Test | Result |
-|---|---|
-| Fermi integrals F₂ … F₅ (Takahashi et al. 1978, as NRPyLeakage) against quadrature, z from −30 to 60 | within 2.3 × 10⁻³, 1.3 × 10⁻³, 9.6 × 10⁻⁴, 5.2 × 10⁻⁴ |
-| Opacities, free and effective rates against Ruffert et al.'s appendices written out independently, 450 states (10⁸ … 8 × 10¹⁴ g/cm³, 0.3 … 40 MeV, Y_e 0.03 … 0.55, transparent to opaque) | equal to 4 × 10⁻¹⁴ |
-| Optical depth of a uniform sphere (κ constant, depth 195 at its centre) against κ(R − r) | next to the axes within 0.28 κh (one level) and 0.21 κh_coarse (two levels, a box across the surface), the surface lying between cell centres; elsewhere at most 1.44 times the straight-ray depth (city-block paths; bound √3) |
-| An optically thin gas (NRPyLeakage's test: T = 1 MeV, Y_e 0.5 and 0.005) against the one-zone equations integrated by RK4 | errors in the change of Y_e and ε of 1.2 × 10⁻² and 3.3 × 10⁻³ (Y_e 0.5) and 1.1 × 10⁻³, 2.6 × 10⁻³ (Y_e 0.005) with 100 steps, falling at first order (2.5 × 10⁻², 6.7 × 10⁻³ with 50) |
-| Zero rates (every process off): a hot sphere on two levels | bit for bit the run without neutrinos (326 144 values) |
-| The budget: energy and lepton number a hot sphere on two levels loses against ∫ L dt and m_u ∫ (N_ν̄e − N_νe) dt | within 3.3 % and 2.6 % (8 coarse steps: 5.7 %, 4.9 %; first order in the step) |
-| LS220 (`NR_EOS_TABLE=… cargo test … leakage_with_a_real_table -- --ignored`): the 1.5 M_☉ star of the cold slice heated to 10 MeV | opaque (τ_νe ≈ 2600 at the centre); L = 1.63 × 10⁵², 1.73 × 10⁵², 4.9 × 10⁵¹ erg/s (ν_e, ν̄_e, ν_x) on two levels, within 9 % of one level; mean energies 22–35 MeV (≈ 3T) |
-| A FUKA binary (synthetic, with a table) with M1, one chain of boxes per star, coupled to Z4c | accepted; the cells start at the table's cold Y_e and FUKA's T_beta, the radiation at zero; stopped and resumed equals straight through bit for bit (`fuka::tests::m1_with_fuka_data_and_a_table_stops_and_resumes_bit_for_bit`); on the GPU (emulated) with the field and the bounded atmosphere too, straight and resumed equal to the processor bit for bit (GR33) |
-| A run file with `[neutrinos]` on two levels | the keys checked; stopped with a checkpoint and resumed (the optical depths in it), equal to the run straight through bit for bit |
-| GPU (emulated, and on an RTX 4090 with a development build, git 7d0bdd9, 16 December 2026) | the device functions give the processor's values bit for bit, also compiled as C++ (GF22, 4500 values); a hot leaking star on one level (GF23) and on two levels (GR26), coupled and Cowling, every value equal after every step, the optical depths included; zero rates on the GPU equal the run without neutrinos |
+The leakage is checked against NRPyLeakage's tests, Ruffert et al.'s rates written out independently, and on
+LS220 (`NR_EOS_TABLE=… cargo test --release -p numerical-relativity leakage_with_a_real_table -- --ignored`); with every
+process off a run is computationally equivalent (identical to the last bit) to the run without neutrinos. Results:
+[Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html).
+
 
 ## Not yet (leakage)
 
@@ -113,7 +106,7 @@ every = 1.0
 radii = [50.0, 100.0]     # luminosities through these spheres
 ```
 
-The frontier study (Wen et al. 2026) evolves its neutrinos with THC_M1 (Radice, Bernuzzi, Perego & Haas
+The frontier reproduction (of Wen et al. 2026) evolves its neutrinos with THC_M1 (Radice, Bernuzzi, Perego & Haas
 2022, MNRAS 512, 1499, arXiv:2111.14858; "R22" below). The software implements that scheme; the equations, with
 R22's numbers, are written out at the top of `solver/src/hydro/m1.rs`.
 
@@ -161,36 +154,16 @@ a step (on the GPU too).
 
 ### How it is checked
 
-| Test (R22 sec. 4 unless stated) | Result |
-|---|---|
-| Closure limits | χ = 1/3 for isotropic radiation, 1 for a beam, 1/3 for radiation trapped in matter moving at 0.6 c (although its lab-frame flux factor is not 0), 1 for a beam seen from moving matter |
-| R22's source Jacobian (eqs. 33–48) against differences | equal to 4 × 10⁻¹⁰ (the formulas as printed are right) |
-| Equilibration in a homogeneous medium | at rest exactly the backward-Euler sequence E → B (10⁻¹⁵); in matter moving at 0.6 c to the trapped state E = (4W² − 1)B/3, F = (4/3)BW²v to 10⁻¹² |
-| Diffusion limit: a Gaussian in a scattering medium, κ_s = 10³, κ_sΔx = 40 and 20, to t = 10, against the diffusion equation | relative L1 errors 1.7 × 10⁻² and 9.4 × 10⁻³, order 0.88 (R22 report first order) |
-| Diffusion in a moving medium (v = 0.5, κ_sΔx = 20, R22 sec. 4.3) | the pulse's centre of energy moves 0.5001 in t = 1 (the fluid: 0.5): the trapped radiation is carried along, as R22 find with the full nonlinear sources |
-| A thin beam through a velocity jump (±0.87 c, relative Lorentz factor 7) | front at 0.496 (0.5), no over- or undershoot |
-| Shadow of an absorbing cylinder (κ_a = 1, Δx = 0.1) | behind its centre E = 0.157 against 0.136 for straight rays; beside the shadow within 1.4 % of 1 (the lateral spreading R22 also show) |
-| Homogeneous sphere (η = κ_a = 10, radius 1, Δx = 0.1; Smit et al. 1997) | E inside within 0.3 % of the exact solution of the transport equation at the centre, outside up to 12 % above it (M1 is not exact there; R22 show the same kind of deviation) |
-| Conservation: hot matter on two levels, flat space | matter + radiation + what left the grid constant to 2 × 10⁻¹³ (round-off of the sums) |
-| Refluxing: a pulse through a refined box's edge | radiation conserved to 3 × 10⁻¹⁴ (2 × 10⁻² without refluxing) |
-| Zero rates | coupled to Z4c on two levels, bit for bit the run without neutrinos |
-| Run file with `scheme = "m1"` | keys checked; stopped and resumed, bit for bit |
-| Matter at the table's edge of Y_e (Y_e = 0.01, the synthetic table's lowest; 10¹⁴ g/cm³, 5–10 MeV; two levels; ν_e's E and N halved and every species given F = 0.9 E) | after 4 coarse steps the flux is damped (|F|/E ≤ 0.002, 0.11, 0.05 for ν_e, ν̄_e, ν_x at κΔx ≥ 20, 2.3, 2.2) and ν_e's E within 2 % of equilibrium, Y_e in the table, totals conserved to 2 × 10⁻¹³; with one limiting factor for all of a cell's changes (before the fix) |F|/E stayed 1.00 and ν_e's E up to 64 % off |
-| LS220 (`NR_EOS_TABLE=… cargo test … m1_hot_star_with_a_real_table -- --ignored`): the leakage's hot star (1.5 M_☉, heated to 10 MeV), Cowling, radiation from equilibrium, to t = 60 (0.30 ms) | both runs reach t = 60 (two levels failed near t = 50 before the fix); through r = 10 (15 km) at t = 15: L = 0.54, 0.75, 1.36 × 10⁵² erg/s (one level), 0.73, 0.67, 1.34 × 10⁵² (two levels) for ν_e, ν̄_e, ν_x; the leakage's emission 1.63, 1.73, 0.49 × 10⁵²; mean energies 18–34 MeV (leakage 30, 35, 22) |
-| GPU (emulated, and on an RTX 4090 with a development build, git 74d86b6, 16 December 2026) | the device functions compiled as C++ give the processor's values bit for bit (GF24, 71 496 values at 216 states, Minerbo and Eddington); a hot star on one level (GF25) and on two levels (GR27), coupled and Cowling, every value equal after every step; zero rates on the GPU equal the run without neutrinos |
+The M1 transport is checked on the tests of Radice et al. 2022 (sec. 4), the homogeneous sphere of Smit et al. 1997,
+conservation and refluxing on refined grids, and on LS220 (`NR_EOS_TABLE=… cargo test --release -p numerical-relativity
+m1_hot_star_with_a_real_table -- --ignored`). Results: [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html).
 
-**The hot star against the leakage.** ν_e and ν̄_e come out 2–3 times below the leakage's emission, ν_x about 2.8
-times above it, with one and two levels within 35 % of each other at t = 15. The differences are expected from
-the schemes: the leakage's emission is the matter's, damped by an estimated diffusion time (D = 6, "to be
-calibrated") along city-block paths, at t = 0; M1 measures what actually crosses the sphere, after transport,
-absorption and re-emission, while the star (heated to 10 MeV everywhere above 10¹⁰ g/cm³, far from equilibrium and
-from hydrostatic balance) cools, expands and changes Y_e, and the heavy-lepton neutrinos of its hot,
-semi-transparent outer layers stream out freely (the leakage damps them by its optical depths; M1's ν_x absorption
-is only the small κ_a = η/B of the pair processes, so little of that emission is reabsorbed). A steady state is not
-reached; the numbers compare orders of magnitude, not a converged luminosity. Later (t = 45–60) the ν̄_e mean
-energy through r = 10 rises to 44–57 MeV: the star's outer layers sit at LS220's lowest Y_e, where the ν_e and ν̄_e
-number exchange is held while their energy exchange goes on, so there the radiation's number, and with it its mean
-energy, is not physical. A table reaching lower Y_e (R22's go to 0) avoids this.
+
+**M1 against the leakage.** The two give luminosities that agree in order of magnitude, not more: the leakage's
+emission is the matter's, damped by an estimated diffusion time along city-block paths, while M1 measures what
+actually crosses a sphere after transport, absorption and re-emission. Where matter sits at a table's lowest Y_e, the
+ν_e and ν̄_e number exchange is held while their energy exchange goes on, so the radiation's number and mean energy
+there are not physical; use a table that reaches lower Y_e.
 
 ### Where it differs from THC_M1, and what is not there yet
 

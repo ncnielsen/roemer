@@ -287,7 +287,8 @@ mod tests {
         assert!((j * q.omega / e - 1.0).abs() < 0.03, "dJ/dE = 1/Ω");
     }
 
-    /// The parallel batch deposit gives bitwise the same bins as the serial one.
+    /// The parallel batch deposit gives bins computationally equivalent (identical to the last bit) to the serial
+    /// one's.
     #[test]
     fn deposit_many_matches_deposit() {
         let mut a = RadiationIntegral::new(6, -3.0, 0.05, 300);

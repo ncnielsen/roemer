@@ -30,7 +30,7 @@
 //! - [`runfile`] and [`run`]: run files with `[evolution] formulation = "gh"` and an `[excision]` table.
 //!
 //! The GPU port (`numerical_relativity_gpu::gh`) repeats [`equations::rhs_point`] and the grid's stencils operation
-//! by operation, bit for bit.
+//! by operation: the results are computationally equivalent (identical to the last bit).
 
 pub mod data;
 pub mod equations;

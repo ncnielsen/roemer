@@ -1,7 +1,7 @@
 //! The stability of excision with a shift faster than light, in one dimension: the numbers of the guide's chapter on the
 //! generalized harmonic formulation. `cargo run --release -p numerical-relativity --example excision_1d`
 //!
-//! The moving-excision study's 1D model, psi_tt = -2w psi_xt + (1 - w^2) psi_xx, h = 1, RK4 at C = 0.25, both speeds w +- 1 < 0: outflow
+//! The moving-excision research project's 1D model, psi_tt = -2w psi_xt + (1 - w^2) psi_xx, h = 1, RK4 at C = 0.25, both speeds w +- 1 < 0: outflow
 //! at the left end, zero data beyond the right end. Simple excision: the first `reach` points copy the time derivatives of
 //! the first point with `reach` points on its left.
 fn rhs(u: &[f64], n: usize, w: f64, sig: f64, shift: bool, reach: usize, o: &mut [f64]) {

@@ -1,5 +1,5 @@
 """Tests of the Python interface (roadmap 7i). Run with pytest after `maturin develop` or installing the wheel;
-the waves test needs the repository (studies/orbiting-binary/results/binary_r1m.h5) and the `roemer` binary
+the waves test needs the repository (verification/orbiting-binary/results/binary_r1m.h5) and the `roemer` binary
 (target/release/roemer, or ROEMER=path) for the comparison."""
 
 import logging
@@ -113,7 +113,7 @@ def test_progress_exception_stops_the_run(tmp_path):
         nr.run(f, out=tmp_path, progress=stop)
 
 
-BINARY = REPO / "studies" / "orbiting-binary" / "results" / "binary_r1m.h5"
+BINARY = REPO / "verification" / "orbiting-binary" / "results" / "binary_r1m.h5"
 
 
 @pytest.mark.skipif(not BINARY.exists(), reason="needs the repository's Study 3 results")

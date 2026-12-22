@@ -1,7 +1,7 @@
 //! Compare a scalar-induced-GW run with the curves of Fig. S2 of arXiv:2612.13329 and with the realization-matched
 //! second-order reference (example `sigw_second_order`):
 //!
-//!     sigw_compare RUN.h5 A_ZETA second_order.csv studies/scalar-induced-gw/reference/fig_s2.csv
+//!     sigw_compare RUN.h5 A_ZETA second_order.csv verification/scalar-induced-gw/reference/fig_s2.csv
 //!
 //! The paper's realization is another one, so single shells differ by the sample variance, most at small k.
 use numerical_relativity::spacetime::cosmology::gw::{integrated, SpectrumBin};

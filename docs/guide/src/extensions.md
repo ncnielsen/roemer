@@ -1,6 +1,6 @@
 # Extending the software: extensions
 
-Sooner or later a study outgrows what a run file can say. When that happens, you shouldn't have to fork the
+Sooner or later a research project outgrows what a run file can say. When that happens, you shouldn't have to fork the
 software to carry on: it's built to be extended without changing it. Two extension points cover most needs:
 
 - **Your own matter** plugs into the evolution through the `Matter` trait, on the processor and the GPU
@@ -10,7 +10,7 @@ software to carry on: it's built to be extended without changing it. Two extensi
   observer) through the *registry*, and it can bring **whole run files** of its own (its own format, runner
   and measurements). This chapter describes both.
 
-An extension adds to Roemer without changing Roemer: a study's experiment, new physics, an importer of initial
+An extension adds to Roemer without changing Roemer: a research project's experiment, new physics, an importer of initial
 data, observers, or private research code. It lives in its own crate. The software never depends on it, and the
 general `roemer` installs without it; a program that needs it is built with it. Extensions are compiled in, not
 loaded at run time (see [Why compiled in](#why-compiled-in)).
@@ -60,7 +60,7 @@ Here's the skeleton of an extension. Most of the work is in your own parser and 
 connects them to `roemer`:
 
 ```rust
-# mod my_study {
+# mod my_project {
 #     pub struct Spec { pub points: usize, pub t_end: f64 }
 #     pub fn parse(_text: &str) -> Result<Spec, String> { todo!() }
 #     pub fn run(_spec: &Spec, _out: &std::path::Path, _name: &str, _log: impl FnMut(&str)) -> Result<(), String> { todo!() }
@@ -68,25 +68,25 @@ connects them to `roemer`:
 use numerical_relativity::run::extension::Extension;
 use std::path::Path;
 
-pub struct MyStudy;
+pub struct MyProject;
 
-impl Extension for MyStudy {
-    fn name(&self) -> &'static str { "my-study" }
-    fn about(&self) -> &'static str { "my study: its run files (format my-1)" }
+impl Extension for MyProject {
+    fn name(&self) -> &'static str { "my-project" }
+    fn about(&self) -> &'static str { "my project: its run files (format my-1)" }
     fn claims(&self, text: &str) -> bool { text.contains("format = \"my-1\"") }
     fn check(&self, _name: &str, text: &str) -> Result<String, String> {
-        let spec = my_study::parse(text)?;           // your parser
+        let spec = my_project::parse(text)?;           // your parser
         Ok(format!("{} points, to t = {}", spec.points, spec.t_end))
     }
     fn run(&self, name: &str, text: &str, out: &Path, log: &mut dyn FnMut(&str)) -> Result<(), String> {
-        let spec = my_study::parse(text)?;
-        my_study::run(&spec, out, name, |line| log(line)) // your runner, built on the library
+        let spec = my_project::parse(text)?;
+        my_project::run(&spec, out, name, |line| log(line)) // your runner, built on the library
     }
 }
 ```
 
 Your runner is built on the library like any other program: the evolvers, matter, observers, checkpoints and the
-GPU backend are all available, and the GPU results stay equal to the processor's bit for bit.
+GPU backend are all available, and the GPU results stay computationally equivalent (identical to the last bit) to the processor's.
 
 ## Building a program with extensions
 
@@ -94,10 +94,10 @@ To use your extension, you build your own copy of `roemer` with it. That's easie
 `roemer` is also a library, and a program with your extension is one function:
 
 ```rust,no_run
-# mod my_study {
-#     pub struct MyStudy;
-#     impl numerical_relativity::run::extension::Extension for MyStudy {
-#         fn name(&self) -> &'static str { "my-study" }
+# mod my_project {
+#     pub struct MyProject;
+#     impl numerical_relativity::run::extension::Extension for MyProject {
+#         fn name(&self) -> &'static str { "my-project" }
 #         fn about(&self) -> &'static str { "" }
 #         fn claims(&self, _text: &str) -> bool { false }
 #         fn check(&self, _name: &str, _text: &str) -> Result<String, String> { todo!() }
@@ -106,7 +106,7 @@ To use your extension, you build your own copy of `roemer` with it. That's easie
 # }
 // src/main.rs
 fn main() -> std::process::ExitCode {
-    roemer::cli::main_with(std::env::args().skip(1).collect(), &[&my_study::MyStudy])
+    roemer::cli::main_with(std::env::args().skip(1).collect(), &[&my_project::MyProject])
 }
 ```
 
@@ -125,7 +125,7 @@ You might wonder why extensions are compiled into the program rather than loaded
 time. The reason is that Rust has no stable binary interface, so a separately compiled extension would have to
 match the program's compiler and every dependency exactly, and loading it would need unsafe code. Compiled in, an
 extension is checked by the compiler against the version of the software it is built with, costs nothing at run
-time, and keeps the guarantees of the rest of the code: GPU support and results that are identical bit for bit.
+time, and keeps the guarantees of the rest of the code: GPU support and computationally equivalent results.
 
 ## Keeping extensions working
 
@@ -135,7 +135,7 @@ change in the software could break it unnoticed. Two tests prevent that for the 
 - `roemer`'s test `extension_features` builds `roemer` with every extension feature listed in its `Cargo.toml`
   (`[package.metadata.roemer] extensions`), and checks that each is registered.
 - Each extension's crate tests the extension through `roemer`'s library: which files it claims, that every run
-  file of the study checks, and that its runs work.
+  file of the project checks, and that its runs work.
 
 Both run with `cargo test --workspace`. If you're adding a new extension to the repository, it adds its feature to
 `roemer/Cargo.toml` (the feature, the `extensions` list) and one line in `builtin_extensions()`, and brings a test
@@ -143,7 +143,7 @@ of its own.
 
 ## Pieces of run files: the registry
 
-Often a study needs only one new piece in otherwise ordinary runs: its own initial data, matter on the boxes, or a
+Often a research project needs only one new piece in otherwise ordinary runs: its own initial data, matter on the boxes, or a
 measurement. An extension adds such pieces to format-3 run files, which then check, run, checkpoint,
 resume and branch like any other: there is one run loop, and the pieces plug into it.
 
@@ -283,7 +283,7 @@ its times:
 |---|---|
 | `has_every_step`, `every_step` | work at every step (before the observations), for example a flux accumulated in time |
 | `needs` | what a GPU run copies back on steps without observations, for that work (`Need::Level(l)`, or `Need::All`) |
-| `save`, `restore` | the observer's state (what it accumulated) in the checkpoint, so that a resumed run gives the same rows bit for bit |
+| `save`, `restore` | the observer's state (what it accumulated) in the checkpoint, so that a resumed run gives computationally equivalent rows |
 | `stop_request` | asked after the observations at every step: a reason ends the run cleanly, with `result` = "stopped at t = …: reason", the output written and the checkpoint removed |
 
 A stop condition (a lapse below zero outside every horizon, a constraint over its limit) is an observer whose

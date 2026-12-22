@@ -4,7 +4,8 @@
 //! each path (observers, refinement, horizons, excision, tracers, branching, failure snapshots, checkpoints).
 //!
 //! Shared by `solver/tests/golden_runs.rs` (processor) and `gpu/tests/golden_gpu.rs` (the emulated GPU twin,
-//! `--features emulate`), which assert the same digests: the GPU gives the processor's results bit for bit.
+//! `--features emulate`), which assert the same digests: the GPU's results are computationally equivalent (identical to
+//! the last bit) to the processor's.
 //!
 //! **Digest.** SHA-256 over the run's main output (`<name>.h5`): every attribute (sorted) except `timing`, `time`,
 //! `version`, `git_commit` and `resumed_by` (wall-clock time, program version), path-valued attributes
@@ -621,7 +622,7 @@ every = 1.0
 count = 6
 "#;
 
-/// The repository's `solver/tests` (found upward from the crate that includes this file: solver, gpu or a study).
+/// The repository's `solver/tests` (found upward from the crate that includes this file: solver, gpu or a research project).
 fn solver_tests() -> PathBuf {
     let mut d = Path::new(env!("CARGO_MANIFEST_DIR")).to_path_buf();
     loop {
@@ -848,10 +849,10 @@ pub fn resume_fixture(c: &Case, dir: &Path, base: &RunOptions, gpu: bool) -> Dig
 
 /// `[checkpoint] keep_last` for case `name` (its `[evolution] t_end` = `t_end`): a run to `t1` keeps the checkpoint
 /// of its last step (no `.prev`), and a branch from it with the case's own `t_end` (`roemer run --from`) equals the
-/// run straight to `t_end` bit for bit: the state and every observer's state in the checkpoint both keep at `t_end`,
-/// and the observers' rows from `t1` on (the series of time rows). The fluid's rest-mass budget (`fluid_interventions`, `fluid.budget`) is left out: a
-/// branch counts it from its own start, and so does a fields observer's file index. Without the key the checkpoints are
-/// removed. On the GPU through `base`'s steppers when `gpu`.
+/// run straight to `t_end`, computationally equivalent: the state and every observer's state in the checkpoint both
+/// keep at `t_end`, and the observers' rows from `t1` on (the series of time rows). The fluid's rest-mass budget
+/// (`fluid_interventions`, `fluid.budget`) is left out: a branch counts it from its own start, and so does a fields
+/// observer's file index. Without the key the checkpoints are removed. On the GPU through `base`'s steppers when `gpu`.
 pub fn keep_last_continues(name: &str, t_end: &str, t1: &str, base: &RunOptions, gpu: bool) {
     let c = cases().into_iter().find(|x| x.name == name).unwrap();
     let text = text_for(&c, gpu);

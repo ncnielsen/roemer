@@ -718,8 +718,9 @@ mod tests {
     }
 
     /// Boxes created during a run keep the run's matter (S1): the layout for punctures with Maxwell, boxes that
-    /// move and merge (the merged box keeps the old boxes' field values bit for bit where they covered it), a
-    /// regrid that creates new boxes, and a checkpoint layout with new boxes: every box carries E and B.
+    /// move and merge (the merged box keeps the old boxes' field values, computationally equivalent, identical to the
+    /// last bit, where they covered it), a regrid that creates new boxes, and a checkpoint layout with new boxes: every
+    /// box carries E and B.
     #[test]
     fn moved_merged_and_regridded_boxes_keep_the_electromagnetic_fields() {
         use crate::spacetime::matter::Maxwell;

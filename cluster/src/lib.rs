@@ -1,5 +1,5 @@
 //! Roemer's cluster, run as `roemer cluster …` (this crate,
-//! `numerical-relativity-cluster`, is its library, [`main_with`]): runs of numerical-relativity studies (or any
+//! `numerical-relativity-cluster`, is its library, [`main_with`]): runs of numerical-relativity research (or any
 //! batch of independent runs built from a git repository) on the machines one has, joined over SSH. A coordinator (this program, on the development machine)
 //! hands independent jobs to workers and brings the results back. **Push model:** the coordinator does everything
 //! over SSH (keys only, inside the WireGuard network); workers hold no keys and never connect back.
@@ -19,7 +19,7 @@
 //!   windows = false         # a Windows worker (PowerShell over SSH); then `affinity` instead of `cpus`:
 //!   affinity = "0xFF000000" # CPU mask; with `nice` set the job runs at Idle priority
 //!   platform = "linux"      # optional: default "windows" for a Windows worker, else "linux"; workers
-//!                           # on one platform must give identical results bit for bit
+//!                           # on one platform must give computationally equivalent results (identical to the last bit)
 //!   ```
 //! - `jobs/<name>/job.toml`, its `inputs/`, its `state.toml`, and after collection `result/`.
 //!
@@ -680,7 +680,7 @@ fn compare_pair(dir: &Path, workers: &[Worker], name: &str) -> Result<verify::Ve
         Verdict::Identical if opts.same_platform => "bit for bit, as on one platform they must be".to_string(),
         Verdict::Identical => "bit for bit, even between platforms".to_string(),
         Verdict::RoundOff => format!("the platforms differ ({pa}, {pb}) and every difference is within {tol:e} of its column's largest value: round-off from the maths library, not an error of the run"),
-        Verdict::Differs if opts.same_platform => "on one platform the results must be identical bit for bit".to_string(),
+        Verdict::Differs if opts.same_platform => "on one platform the results must be computationally equivalent (identical to the last bit)".to_string(),
         Verdict::Differs => format!("beyond the round-off allowed between platforms ({tol:e} of a column's largest value), or in structure"),
         Verdict::Inconclusive => "nothing compared (no output rows yet: a segment stopped before its first output?)".to_string(),
     };

@@ -7,11 +7,11 @@ set up, how to evolve it and what to measure. This chapter lists the keys it can
 > levels, black holes, neutron stars, observers, one HDF5 output file); see [Format 3](#format-3)
 > below. If you're starting something new, that's the one you want. Format-2 files are read too, and
 > `roemer upgrade` rewrites them in format 3 ([From format 2](#from-format-2)). Format 1 is **frozen**: it keeps working for reproducing the
-> study, but gets no new features; new runs use format 3. See [Format versions](#format-versions).
+> research project, but gets no new features; new runs use format 3. See [Format versions](#format-versions).
 
 A format 1 run file is TOML with `format = 1` and five sections. Units: G = c = 1, so lengths and
 times are in the same unit L (for example, L = 1 m). The defaults are the baseline protocol of
-the study, so a file only needs to say what differs from it.
+the research project, so a file only needs to say what differs from it.
 
 ## `[grid]`
 
@@ -59,9 +59,6 @@ All radii must lie at least 1 inside the box.
 | `checkpoint_minutes` | 15.0 | Interval between checkpoints |
 
 ## Run files without a `format` line
-
-The study's `key = value` files (no `format` line, usually `<name>.run`) are not read. Version 0.9.1 of the program
-converts them to format 1 without loss; install it in a folder of its own, beside the current one:
 
 ```sh
 roemer-0.9/bin/roemer convert old.run      # writes old.toml
@@ -133,7 +130,7 @@ kappa1 = 0.02
 kappa2 = 0.0
 
 [device]                 # where the run is computed; not part of the run's identity: a checkpoint resumes on either
-kind = "cpu"             # or "gpu": the same results bit for bit, through roemer
+kind = "cpu"             # or "gpu": computationally equivalent results, through roemer
 # out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
 # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
 
@@ -161,7 +158,7 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 | `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c (ρ and α at the grid centre; on refined levels from the finest box there, the rest mass summed over all levels) |
 | `tracers` | (star runs) one of `count` (tracers placed by rest mass, among cells with ρ > `rho_min`, default 100 ρ_atm), `points` with `box_min` and `box_max` (a lattice, optionally only where ρ > `rho_min`) or `positions` ([[x, y, z], …]); `integrate_every` (1: every coarse step), `unbound` ("bernoulli": −h u_t > 1, or "geodesic": −u_t > 1) | series `tracers`: t, moving, left, excised, unbound, unbound_mass (the count unbound times each tracer's rest mass, when placed by mass); and one series per tracer, `tracers_0001`, …: t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status (0 moving, 1 left the grid, 2 excised). [Neutron stars](fluids.md#tracer-particles) explains them |
 | `magnetic` | (star runs with `[fluid] mhd = true`) none | series `magnetic`: t, E_mag (½∫ W b² √γ d³x), divB_max and divB_L2 (the discrete ∇·B̃ over the composite grid), B_max (largest √(B_i B^i)). [Magnetic fields](magnetic-fields.md) |
-| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`; with `[fluid] mhd = true` the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells' ∇·B̃); boson and Proca stars `phi_re`, `phi_im`, `abs_phi`; scalar–Gauss–Bonnet runs `phi` and `alpha` only), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for films: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a film: [Output reference](outputs.md#3d-output-and-films-the-fields-observer); `roemer check` reports the disk space |
+| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`; with `[fluid] mhd = true` the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells' ∇·B̃); boson and Proca stars `phi_re`, `phi_im`, `abs_phi`; scalar–Gauss–Bonnet runs `phi` and `alpha` only), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for visualisations: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a visualisation: [Output reference](outputs.md#3d-output-and-visualisations-the-fields-observer); `roemer check` reports the disk space |
 | `noether` | — (boson-star and Proca-star runs) | boson stars: t, N (the boson number, the Noether charge of the complex scalar field, summed over all boxes), max_abs_phi (the largest \|φ\| on the finest level); Proca stars: t, Q (the Noether charge of the Proca field), max_abs_Phi (the largest \|Φ\|, the scalar potential, on the finest level) |
 
 **A neutron star** (`kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
@@ -223,7 +220,7 @@ explains them. With `[fluid] mhd = true` the default of `failed_recovery` is `"a
 mhd = true               # turn the field on (needs tov, stars, lorene or fuka; riemann = "hlle")
 b_max = 1e-4             # the initial field's largest |B| (code units, 8.35e19 G each); or a_b = 1e3 directly;
                          # or e_mag = 1.399e-5, the initial magnetic energy (code units of M_sun c² = 1.787e54 erg:
-                         # Wen et al. 2026's 2.5e49 erg); none of them: B = 0 (the hydrodynamic run, bit for bit)
+                         # Wen et al. 2026's 2.5e49 erg); none of them: B = 0 (computationally equivalent to the hydrodynamic run)
 n_s = 2                  # A_phi = A_b varpi^2 max(P - P_cut, 0)^n_s about each star (default 2)
 p_cut = 0.4              # P_cut as a fraction of the star's central pressure (default 0.04)
 xi = 6.0                 # the generalized Lorenz gauge's damping, 1/length (default 1.5/Δt of the coarsest level)
@@ -338,8 +335,8 @@ are `constraints`, `adm`, `fluid`, `horizon` (first about its `centre`, default 
 the atmosphere wherever the lapse is below `[fluid] excision_lapse` (default 0.2), and wherever its primitive
 variables can't be recovered. Without this, the fluid near
 the centre of the young black hole sooner or later produces a state faster than light and the run stops a few M
-after the horizon forms. Nothing outside the horizon is touched, and a run in which no horizon appears is the same
-bit for bit as without the excision. The log says when it first acts ("fluid held at the atmosphere where α < 0.2 inside the
+after the horizon forms. Nothing outside the horizon is touched, and a run in which no horizon appears is
+computationally equivalent (identical to the last bit) to one without the excision. The log says when it first acts ("fluid held at the atmosphere where α < 0.2 inside the
 apparent horizon (r < …; …), from t = …"), and the output keeps that line as the attribute `fluid_excision`. Without
 a `horizon` observer it never acts. On refined levels the `horizon` observer searches more often once a collapse is
 under way: with the lapse at its centre below `fast_below_lapse` (default 0.3; 0 turns this off) the next search
@@ -520,12 +517,12 @@ values where these cover them and are interpolated from their parent elsewhere; 
 changes nothing. With `[grid.chains]`, the chains are the initial layout and the levels from the chains' `from` on are
 rebuilt (`criterion = "none"` with `puncture_points` then gives the chains' boxes again, regridded instead of
 moved); without it, a binary gets boxes around both black holes from the χ criterion alone, merged when they meet.
-`[grid.adaptive]` excludes `follow`. Checkpoints store the layout, so a resumed run equals a straight one bit for bit.
+`[grid.adaptive]` excludes `follow`. Checkpoints store the layout, so a resumed run is computationally equivalent to a straight one.
 On the GPU the regrid goes through the processor (the state is copied to the processor at every regrid and back
-when the boxes changed); stepping stays on the GPU and the results equal the processor's bit for bit.
+when the boxes changed); stepping stays on the GPU and the results are computationally equivalent to the processor's.
 
 **GPU.** `[device] kind = "gpu"` runs flat, puncture, neutron-star, XCTS, boson-star, Proca-star, generalized harmonic, scalar–Gauss–Bonnet and cosmological runs on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
-Every observer, checkpoint and resume gives the processor's results to the last bit. An extension's initial-data
+Every observer, checkpoint and resume gives results computationally equivalent to the processor's. An extension's initial-data
 kinds run on the processor unless their entry declares GPU support. For stars on refinement trees, `out_of_core = "auto"` pools
 the work arrays and lets a tree that is larger than the card keep its coarse boxes in host memory, with the same
 results; `memory_budget_gb` sets the card's memory to plan the tree for (see
@@ -582,7 +579,7 @@ It is rewritten every five minutes and at the end.
 
 **Checkpoints:** a checkpoint is written every 15 minutes to `checkpoints/<name>.ckpt` in the output
 folder, with the previous one kept as `<name>.ckpt.prev`; a state that is not finite is never written. Running the
-same command again resumes from it, and the result equals an uninterrupted run bit for bit. A checkpoint written by
+same command again resumes from it, and the result is computationally equivalent to an uninterrupted run. A checkpoint written by
 a different run file is refused, and so is one whose input files changed (a LORENE or FUKA data set of other contents
 at the same path, say): the checkpoint records each input file's size and SHA-256. The output keeps the program that
 started the run in `version` and `git_commit`; each program that resumed it adds its version, commit, the time and
@@ -598,7 +595,7 @@ roemer run --out results bns.toml                          # t_end = 1000, [chec
 roemer run --out results_2000 --from results/checkpoints/bns.ckpt bns.toml   # the same file with t_end = 2000
 ```
 
-The continued run equals a run straight to the later `t_end` bit for bit (its state, and its rows from the first
+The continued run is computationally equivalent to a run straight to the later `t_end` (its state, and its rows from the first
 run's `t_end` on), on the processor and the GPU. Its output starts at the first run's `t_end`; the first output keeps
 the part before. Two things count from the continued run's own start, as in any branch: the rest-mass budget of
 fluids (`fluid_interventions`) and the numbering of a `fields` observer's files. Give it another `--out` folder or another file name: where the first run's output and kept checkpoint
@@ -653,7 +650,7 @@ processor and the GPU alike.
 - **Input files:** a branch needs the same input files (a LORENE or FUKA data set) as the original: the checkpoint records
   their sizes and SHA-256, and a file that changed is refused by name.
 - **With an unchanged time step,** steps are counted as in the original run. A branch with an identical run file
-  writes the original's rows from the checkpoint's time on, bit for bit.
+  writes rows computationally equivalent to the original's from the checkpoint's time on.
 - **With another Courant factor,** steps are counted from the checkpoint's time (kept in the checkpoint's clock, and
   shown in the output as `branch_t0`). The first
   step interpolates the refinement boundaries linearly in time, as after a regrid, because the parents' earlier

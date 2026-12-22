@@ -1,15 +1,15 @@
 # Binary neutron stars: importing FUKA data
 
 *On the processor and the GPU. The exporter, `tools/fuka-export`, builds against FUKA 3.0's
-exporter-only library and against FUKA 2.4.5. The frontier study's coarse
-run (`studies/frontier-bns`) starts from FUKA 3.0 data at resolution 11 with a nuclear table; that run missed two of
-its five criteria (see [The magnetised merger](validation.md#known-limitations-of-release-010)).*
+exporter-only library and against FUKA 2.4.5. The frontier reproduction's coarse
+run (`verification/frontier-bns`) starts from FUKA 3.0 data at resolution 11 with a nuclear table; that run missed two of
+its five criteria (see the [known limitations](validation.md#known-limitations-of-release-010)).*
 
 [FUKA](https://github.com/FUKA-ID/fuka) (Frankfurt University/KADATH; Papenfort, Tootle, Grandclément, Most and
 Rezzolla 2021, [arXiv:2103.09911](https://arxiv.org/abs/2103.09911)) computes initial data for binaries of neutron
 stars and black holes. It solves the extended conformal thin-sandwich equations with the KADATH spectral library.
 Unlike LORENE's published binaries, FUKA makes the data you ask for: any masses, spins, separation, and an
-equation of state from a polytrope up to a stellarcollapse.org table. The frontier study (Wen et al. 2026,
+equation of state from a polytrope up to a stellarcollapse.org table. The frontier reproduction (of Wen et al. 2026,
 model 0000: 1.35 + 1.35 M☉, 45 km, the APRLDP table at T = 0.01 MeV in β-equilibrium) starts from FUKA data.
 
 The import works exactly like [LORENE's](lorene.md), with FUKA's exporter in LORENE's place.
@@ -128,7 +128,7 @@ For tables, FUKA uses GRHayL from S. Tootle's fork, branch `additional_eos_tools
 (<https://github.com/samueltootle/GRHayL>), built first with HDF5 and installed where `GRHAYL_ROOT` points. The fork
 installs `include/grhayl/` and `libgrhayl.so`, while FUKA looks for `include/ghl.h`, includes `<ghl/ghl.h>` and links
 `libghl`: links `include/ghl -> grhayl`, `include/ghl.h -> ghl/ghl.h` and `lib/libghl.so -> libgrhayl.so`, and
-`-DGRHAYL_INCLUDE_DIR=$GRHAYL_ROOT/include`, satisfy all three (the frontier study's
+`-DGRHAYL_INCLUDE_DIR=$GRHAYL_ROOT/include`, satisfy all three (the frontier reproduction's
 `data_recipe/03_build_grhayl_fuka.sh` does this).
 
 Then build `fuka-export`:
@@ -179,7 +179,7 @@ rho_atm = 1e-11
 t_end = 5000.0
 ```
 
-With FUKA's `grhayl_eos_tabulated` data (the frontier study's), `[fluid]` names the table instead:
+With FUKA's `grhayl_eos_tabulated` data (the frontier reproduction's), `[fluid]` names the table instead:
 
 ```toml
 [fluid.eos]
@@ -215,32 +215,26 @@ centre of mass at the origin, see [The origin](#the-origin)).
 
 ## How well it works
 
-With synthetic data in `fuka-export`'s format (two TOV stars of SLy at x = ∓9, moving at ±0.3, boosted and
-superposed, written in FUKA's units), the reader gives every field back to round-off, the comparison with the
-evolution's SLy finds the data on its cold part, and a run with a chain of boxes per star on two levels, coupled to
-Z4c, to t = 1, matches `kind = "stars"` with the same equation of state and stars to round-off; stopped and resumed
-it is the same bit for bit, and a resume after the values file changed is refused
-(`fuka::tests::a_fuka_run_equals_superposed_stars`). Data 3 % off SLy's pressure are refused (and run with
-`eos_tolerance = 0.05`, starting on SLy's pressure), as are points written in LORENE's unit and values of the other
-exporter (`fuka::tests::reads_a_synthetic_fuka_binary`). A binary off the x axis (both stars at y = −0.7, FUKA 3.0's
-`comy` = 0.7, `com` = 0.4) is found at the run file's centres, its centres map onto Kadath's x axis and its origin
-onto Kadath's (−com, comy); the same header stated as 2.x is refused, and a 2.4.5-format file with 2.x's centres is
-read (`fuka::tests::fuka_origin_follows_the_exporter_version`). On the GPU (emulated without a card) the same binary with
-chains that follow the stars equals the processor bit for bit, straight and resumed (GR32). With a synthetic
-stellarcollapse table the comparison finds 10⁻¹⁴ in the pressure and nothing in ε
-and Y_e, a `T_beta` different from the cold slice is refused, and the run matches `kind = "stars"` with the table
-to 2 × 10⁻¹⁴.
+The reader is checked on synthetic data in `fuka-export`'s format (`fuka::tests`): every field comes back to
+round-off, and a run matches `kind = "stars"` with the same stars and equation of state, on the processor and the GPU,
+straight and resumed. Real FUKA data have been compared with LORENE's binary on the same grid:
+[Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html).
 
-The first real FUKA data (16 December 2026): our own FUKA Γ = 2 binary (the benchmark's, resolution 9), exported to
-the coarse benchmark grid's 7.8 M points and compared at t = 0 with LORENE's binary on the same grid: rest mass
-3.24840 against 3.24801, ρ_max 9.5512 × 10⁻⁴ against 9.5466 × 10⁻⁴, FUKA's EOS equal to the evolution's to
-4 × 10⁻¹⁶. The constraints at t = 0 were larger than LORENE's (H_rms 5.6 × 10⁻⁴ against 9.9 × 10⁻⁵ on the common
-level): FUKA's solution was at its starting resolution; a comparison of the constraints at resolution 11 is
-still to be made.
+What the reader refuses, so that you know what a message means:
+
+- data more than `eos_tolerance` off the evolution's equation of state (3 % off SLy is refused by default; with
+  `eos_tolerance = 0.05` it runs, starting on SLy's pressure); with a table, a `T_beta` different from the cold slice;
+- points written in LORENE's unit, and values of the other exporter;
+- a header stated as 2.x with FUKA 3.0's centres (a 2.4.5-format file with 2.x's centres is read; a binary off the x
+  axis is found at the run file's centres, mapped onto Kadath's (−com, comy));
+- a resume after the values file changed.
+
+Compare the constraints at t = 0 with the resolution of your FUKA solution: data at FUKA's starting resolution have
+larger constraints than LORENE's benchmark.
 
 ## What is not there yet
 
 - The data set of Wen et al. 2026 (model 0000) and its APRLDP table (SROEOS with the Timmes electrons): we make
-  both (the frontier study's `data_recipe`).
+  both (the frontier reproduction's `data_recipe`).
 - FUKA's `Cold_Table` (one-dimensional tables in LORENE's format) and the hybrid `grhayl_eos_hybrid`.
 - Black-hole–neutron-star and binary-black-hole data from FUKA.
