@@ -320,6 +320,11 @@ impl GpuRefinedTree {
         restrict_into(&self.f_restrict, &mut p.z, p.origin, &ch.z, ch.origin)
     }
 
+    /// Wait until the card has finished.
+    pub fn synchronize(&self) -> Result<(), String> {
+        self.levels[0][0].z.synchronize()
+    }
+
     /// One step of the coarsest level by dt, as `RefinedTree::step`.
     pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
         self.advance(0, 0, dt, params, eps_ko, 0.0, 0.0)?;

@@ -85,3 +85,18 @@ extern "C" __global__ void block_fill_band(double* __restrict__ u, const double*
                                                   base[ix] - qx, wt + (long)ix * 4, base[n + iy] - qy, wt + (long)(n + iy) * 4,
                                                   base[2 * n + iz] - qz, wt + (long)(2 * n + iz) * 4);
 }
+
+// rf_shift's new layers: the listed points of a box that has moved, from its parent's current state.
+extern "C" __global__ void block_new_layer(double* __restrict__ u, const double* __restrict__ parent,
+                                           const int* __restrict__ at, const int* __restrict__ base,
+                                           const double* __restrict__ wt, int m, int nf, int n,
+                                           int sx, int sy, int sz, int mx, int my, int mz,
+                                           int qx, int qy, int qz, int rx, int ry, int rz) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long)m * nf) return;
+    int f = t / m, p = at[t % m];
+    int iz = sz + p % mz, iy = sy + (p / mz) % my, ix = sx + p / (my * mz);
+    u[(long)f * mx * my * mz + p] = rf_interp(parent, (long)f * rx * ry * rz, ry, rz,
+                                              base[ix] - qx, wt + (long)ix * 4, base[n + iy] - qy, wt + (long)(n + iy) * 4,
+                                              base[2 * n + iz] - qz, wt + (long)(2 * n + iz) * 4);
+}
