@@ -37,3 +37,8 @@ number off by more than 1 % before t = 110. S4: a watchdog of 6 h. A stopped run
 value of the dissipation is tried without a new plan.
 
 **Where.** The RTX 4090, after 0.13's card tests; about 1.7 h (15.3 s per unit in the 0.1 run), about 22 GB at most.
+
+## Result of the check (22 December, 15:43): passed
+
+Boson number of the star at rest at t = 120: 1.04698 to 1.04647 with dissipation 0.5, −0.049 % (mark 1 %), steady at about
+0.0004 % per unit. With 0.1: −0.011 % at t = 100 (0.5: −0.041 % then). The central |φ| stays within 0.06 % of 0.17 in both. The head-on runs with 0.5.
