@@ -80,9 +80,9 @@ impl Layout {
             (RefinedTree::puncture_cubes(self.points, self.chain, self.h0, self.levels, COMMON, [0.0; 3], &holes), holes)
         };
         let (mut boxes, holes) = at((COMMON + merged).min(self.levels - 1));
-        for l in COMMON..COMMON + merged {
+        for (l, level) in boxes.iter_mut().enumerate().skip(COMMON).take(merged) {
             let pair = &at(l).0[l];
-            boxes[l] = vec![pair[0].merged(&pair[1], [0.0; 3], 2.0 * pair[0].h)];
+            *level = vec![pair[0].merged(&pair[1], [0.0; 3], 2.0 * pair[0].h)];
         }
         (boxes, holes)
     }
@@ -369,6 +369,9 @@ fn main() -> Res<()> {
             }
         }
     };
+    if !a.estimate && !device::available() {
+        return Err(format!("no card for {} here (--estimate needs none)", device::BACKEND));
+    }
     let cards = if a.estimate { Vec::new() } else { (0..a.cards).map(Gpu::open).collect::<Res<Vec<_>>>()? };
     let names: Vec<String> = cards.iter().map(|c| device::card_name(&c.ctx).1).collect();
     let dt = COURANT * a.layout.h0;

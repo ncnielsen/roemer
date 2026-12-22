@@ -53,6 +53,7 @@ if command -v nvidia-smi >/dev/null && [ -z "${QUICK:-}" ]; then
     trap 'exit 1' INT TERM
 fi
 
+touch "$out/times.jsonl"
 failed=0
 # phase LAYOUT MERGED PATHS EXPECTED_MINUTES LIMIT_MINUTES
 phase() {
