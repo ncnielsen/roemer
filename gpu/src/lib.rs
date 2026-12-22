@@ -28,7 +28,7 @@
 //!   [`evolvers::GpuLinearEvolver`], [`evolvers::OutOfCoreLinearEvolver`]); the steppers of run files,
 //!   [`GpuRefined`], [`GpuRefinedTree`], [`GpuFluid`], [`GpuFluidZ4c`] and [`GpuFluidTree`] (out-of-core trees:
 //!   [`tiers`], [`TierStats`]); the generalized harmonic grids and trees ([`gh`]), scalar–Gauss–Bonnet ([`sgb`]),
-//!   the Proca field round a Kerr hole ([`superradiance`], *experimental*), cosmology ([`cosmology`]); one grid on
+//!   the Proca field round a Kerr hole ([`superradiance`]), cosmology ([`cosmology`]); one grid on
 //!   the card, [`GpuZ4c`] (with its [`Storage`]), [`OutOfCoreZ4c`], [`GpuLinear`], [`OutOfCoreLinear`].
 //! - **Device and backend:** [`gpu_available`], [`Gpu`] (a device; [`Gpu::load`] compiles kernels for it),
 //!   [`device`] (the programming interface behind CUDA and HIP).

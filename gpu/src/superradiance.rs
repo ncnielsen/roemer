@@ -1,4 +1,4 @@
-//! The Proca test field round a Kerr hole on the GPU (experimental, not validated): the grids and the tree of [`crate::gh`]
+//! The Proca test field round a Kerr hole on the GPU: the grids and the tree of [`crate::gh`]
 //! with the right-hand side of `numerical_relativity::fields::superradiance` (kernel in `superradiance.cu`), computationally equivalent to the processor's (identical to the last bit).
 
 use crate::gh::{GpuGhGrid, GpuGhTree, Source};

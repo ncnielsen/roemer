@@ -65,7 +65,7 @@
 //! | [`spacetime`] | the Z4c formulation and gauge ([`spacetime::z4c`]), the grid ([`spacetime::z4c_grid`]), matter coupling ([`spacetime::matter`]), boundaries, linear partner, testbeds; the generalized harmonic formulation with excised black holes ([`spacetime::gh`]), scalar–Gauss–Bonnet gravity ([`spacetime::sgb`]), cosmology ([`spacetime::cosmology`]; its FLRW exterior, [`spacetime::cosmology::FlrwShell`], *experimental*), hyperboloidal slices ([`spacetime::hyperboloidal`], *experimental*) |
 //! | [`mesh`] | refinement boxes ([`mesh::refinement_tree`], adaptive regridding), fixed nested boxes ([`mesh::refinement`]) |
 //! | [`hydro`] | fluids on one level and on boxes, equations of state, MHD, neutrinos (leakage, M1), tracers, the rest-mass budget, failure snapshots |
-//! | [`fields`] | Maxwell on a curved slice, the complex scalar field, the Proca field and Proca stars; a Proca field round a Kerr hole ([`fields::superradiance`], *experimental*) |
+//! | [`fields`] | Maxwell on a curved slice, the complex scalar field, the Proca field and Proca stars; a Proca field round a Kerr hole ([`fields::superradiance`], validated at one configuration) |
 //! | [`initial_data`] | punctures, TwoPunctures, XCTS, boson stars, LORENE and FUKA imports, Einstein–Maxwell data, the Poisson and multigrid solvers |
 //! | [`analysis`] | horizons, Ψ₄, spheres, waveforms, fluxes, wave-zone radiation, 3D output |
 //! | [`cce`] | Cauchy-characteristic extraction to null infinity: the `cce_worldtube` observer ([`cce::observer`]), the characteristic evolution ([`cce::evolve`]), its test spacetimes ([`cce::analytic`]), `roemer cce` ([`cce::cli`]); the memory output ([`cce::memory`]) |
