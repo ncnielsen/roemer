@@ -12,7 +12,7 @@ pushed. Tokens are never written down here: `cargo` and `twine` read their own s
 
 ## 1. Finish the text
 
-- [ ] **Superradiance**, from its second validation run (121 points; `benchmarks/superradiance/plan_validation_0.13.md` on
+- [x] **Superradiance**, from its second validation run (121 points; `benchmarks/superradiance/plan_validation_0.13.md` on
       `feat/superradiance-0.13`: validated only if Mω_I is within 5 % by the energy fit, else experimental with both numbers).
       `CHANGELOG.md`: three places (intro, Changed, Known limitations); `docs/guide/src/validation.md` and `docs/guide/src/proca-stars.md`
       (heading and text). **If validated**, the word "experimental" also goes from: `docs/guide/src/library.md`, `solver/src/lib.rs`,

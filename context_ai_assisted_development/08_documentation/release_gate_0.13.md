@@ -19,7 +19,7 @@ coordination line it comes from. Open places are marked `TO FILL`.
 |---|---|---|---|---|
 | Memory (`cce::memory`, `roemer cce` at l_max 24) | `deformed_worldtube_radiates_no_news` (fails at l_max 16); the CCE and memory tests of 0.12 | second judgement, marks of 568abf3 unchanged: **r = 30 passes every mark**; r = 50 misses M2 (0.9497, mark 0.95) | processor only | **validated at r = 30 only** |
 | CCE | unchanged | G1–G4 judged again on the same outputs: pass (`cce_gate_recheck2.json`) | processor only | met |
-| Superradiance | `the_finest_box_must_hold_the_ergoregion` | run 1 (101 points): Mω_I −4.73 % (mark 5 %), Mω_R +0.0016 % (0.5 %): pass; run 2 (121 points): TO FILL | SR1 (emulated and on the card) | TO FILL (validated only if run 2 is within 5 % too) |
+| Superradiance | `the_finest_box_must_hold_the_ergoregion` | run 1 (101 points): Mω_I −4.73 % (mark 5 %), Mω_R +0.0016 % (0.5 %): pass; run 2 (121 points): Mω_I −4.65 %, Mω_R +0.0010 %: pass | SR1 (emulated and on the card) | VALIDATED at this configuration (both runs within 5 %; narrow, one spacing) |
 | Boson-star tracking | `the_finest_box_follows_a_moving_boson_star`; `a_horizon_is_searched_for_when_the_tracked_stars_are_no_punctures` | the M/11.5 step: not compared (below) | the step ran on the card | tracking met; the collision is a known limitation |
 | `[checkpoint] keep_last` | `keep_last_continues` on black holes, a star on one level, a star on refined levels: bit for bit | — | emulated GPU too | met |
 | Matter and sGB `fields` | `the_planes_hold_the_matter_field` (with stop and resume); sGB's own | output only | three visualisations ran on the card | met |

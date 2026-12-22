@@ -22,3 +22,9 @@ counts. S2: a non-finite value stops it. S3: a watchdog of 6 h (run 1) and 9 h (
 **Decision for 0.13 (the laptop session, 22 Dec 07:25, before run 2).** Superradiance is VALIDATED for 0.13 only if run
 2's Mω_I is also within 5 % of Dolan 2018 by the planned energy fit. If it is not, superradiance stays EXPERIMENTAL with
 both numbers stated, and the rate moving with the box is the finding. The modulus fit stays for information.
+
+**Result of run 2** (22 Dec 13:04). Mω_I 2.2593·10⁻⁴ (−4.65 %), Mω_R 0.359209 (+0.0010 %), S1 did not fire: by the decision
+above, VALIDATED for 0.13 at this configuration. The rate moves by 0.09 points from half-width 2.5M to 3.0M, against 2.6 points from 2.0M to
+2.5M. In both runs three of the eight 50M windows lie outside 5 % (down to −5.7 % and −6.2 %); the plan judges the fit
+over 400M. The run ran out of card memory at the end of the filter phase and was resumed from its checkpoint of twelve minutes
+before; no rate had been seen.

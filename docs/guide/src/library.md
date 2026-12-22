@@ -72,7 +72,7 @@ validated against their published references:
 | `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `boundary`, `linear`, `testbeds`, `gh` (generalized harmonic, excision), `sgb` (scalar–Gauss–Bonnet), `cosmology` (its FLRW exterior, `FlrwShell`, *experimental*), `hyperboloidal` (hyperboloidal slices, *experimental*) |
 | `mesh` | `refinement_tree` (boxes, moving boxes, `adaptive` regridding), `refinement` |
 | `hydro` | `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_options`, `fluid_scheme`, `eos`, `mhd`, `neutrinos`, `m1`, `tracers`, `fluid_budget`, `failure`, `fluid` |
-| `fields` | `maxwell`, `complex_scalar`, `proca`, `superradiance` (a Proca field round a Kerr hole, *experimental*) |
+| `fields` | `maxwell`, `complex_scalar`, `proca`, `superradiance` (a Proca field round a Kerr hole, validated at one configuration) |
 | `initial_data` | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `einstein_maxwell`, `poisson`, `multigrid` |
 | `analysis` | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` |
 | `cce` | Cauchy-characteristic extraction to null infinity: `observer` (the `cce_worldtube` observer), `worldtube`, `boundary`, `equations`, `radial`, `swsh`, `evolve`, `analytic` (test spacetimes), `cli` (`roemer cce`), `memory` (the memory output), `complex` |

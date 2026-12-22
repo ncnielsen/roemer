@@ -1,4 +1,4 @@
-//! A Proca test field round a Kerr hole (experimental): energy and angular momentum outside the horizon against time.
+//! A Proca test field round a Kerr hole: energy and angular momentum outside the horizon against time.
 //!
 //!     superradiance OUT.csv SPIN MU H_FINEST POINTS LEVELS T_END EXCISION_RADIUS DISSIPATION EVERY
 //!
