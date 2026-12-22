@@ -25,7 +25,7 @@ coordination line it comes from. Open places are marked `TO FILL`.
 | Matter and sGB `fields` | `the_planes_hold_the_matter_field` (with stop and resume); sGB's own | output only | three visualisations ran on the card | met |
 | GPU crate's root (D43) | the whole suite | no change of results | — | met; the old → new list checked against the code |
 | D45: sGB, cosmology, CCE | in the release integration test | the papers' numbers and marks | on the card: TO FILL | 16 references to be recorded |
-| Magnetised merger, G2 on a finer grid (B2) | — | TO FILL (`plan_finer_g2.md`, "How B2 is read") | — | TO FILL; the prediction is that B2 does not settle G2 |
+| Magnetised merger, G2 on a finer grid (B2, 295 m) | — | **G2 still fails, narrowly**: 18.03 ms, a fair range 17.8 to 18.05 ms (17.6 ± 0.5: inside), 6.65 orbits (below 6.5: missed); estimate at 177 m 16.9 to 17.3 ms (straddles the lower edge) | — | a known limitation; the late merger is mostly the coarse grid (`verification/frontier-bns/results/g2_stageB/README.md`) |
 | Test record (D54) | `benchmarks/tools/test_release_record.py` (5 tests, on 0.12.0's integration log) | — | — | tool ready; the record is complete when every suite has run |
 
 ## Memory: the second judgement
@@ -48,7 +48,8 @@ guide say "at r = 30 only". M1 and M2 themselves are not in the release integrat
 Coordination, 22 Dec 08:21–08:28 (iconia). The boxes followed the stars through both merges (t = 75 and 96). The stars collapsed; a horizon was found
 from the kept checkpoint at t = 136 (m_irr/M = 0.982). The run stopped with non-finite values at t = 194, growing from inside the horizon. E_rad was
 not measured, and nothing was compared with Helfer et al. 2021. The published resolution needs about 150 GB (merged boxes are cubes), not 64 GB.
-A test of the cause (dissipation) runs on the processor; it does not hold the release.
+The cause is known in part (coordination, 22 Dec 11:23): a grid-scale mode of the scalar field, which dissipation 0.1 does not hold; with 0.5 from
+t = 136 it decays (largest |φ| 0.0725 to 0.0099 by t = 156, against 0.1409). Not shown: that a run gets past t = 194.
 
 The horizon search that was skipped for tracked boson stars existed on main only, between releases: it is not in the changelog.
 
@@ -62,7 +63,7 @@ The horizon search that was skipped for tracked boson stars existed on main only
 | 4 | Golden runs on the card | checklist, section 2 | RTX 4090 | TO FILL |
 | 5 | Release integration test (37 quantities), first run, then recorded, then once more | `benchmarks/regression/run.sh` | RTX 4090 | TO FILL |
 | 6 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** passed |
-| 7 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** passed, 17 tests; again on the final commit |
+| 7 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** passed, 17 tests, again after the `hypot` change; build again on the final commit |
 | 8 | The test record complete | `release_record.py check 0.13.0` | — | TO FILL (now: the laptop's processor suite and the Python packages) |
 
 The kernels: no `gpu/src/*.cu` file has changed since v0.12.0.
@@ -74,16 +75,10 @@ The kernels: no `gpu/src/*.cu` file has changed since v0.12.0.
   4883 s of tests.
 - `cargo publish --dry-run` of the six crates together: all six packaged and verified, uploads aborted by the dry run (the only other warnings: golden
   and identity test files not in the packages, as intended).
-- Python: two wheels and two sdists, `twine check` passed, installed in a new environment, 17 tests passed, `version()` 0.13.0. **The wheel's tag is
-  `manylinux_2_35`** (0.12.0: `manylinux_2_34`); see Decisions.
+- Python: two wheels and two sdists, `twine check` passed, installed in a new environment, 17 tests passed, `version()` 0.13.0. The wheel asked
+  for glibc 2.35 through the one symbol `hypot` (`abs_phi` in the `fields` observer); without it the tag is `manylinux_2_34` again, as 0.12.0's, and no
+  symbol asks for more (`objdump -T`).
 
 ## Decisions
 
-1. **A checkpoint of 0.12 of a boson-star run with `[grid.chains]` makes `roemer run` panic** instead of giving a message: it holds no star
-   positions, and `star_tracking::centroids` then has no star to give a point to (`solver/src/run/systems/star_tracking.rs`, read from the code, not
-   run). The changelog says such checkpoints cannot be continued. A check of the number of positions in `TrackStars::restore` would give a plain
-   error. Not changed here (code).
-2. **The Python wheel needs glibc 2.35 (0.12.0: 2.34)**, so distributions with glibc 2.34 (e.g. Enterprise Linux 9) get the source distribution instead, which
-   needs Rust. The only symbol that asks for 2.35 is `hypot`. Building on an older system, or not calling `hypot`, brings 2.34 back. The changelog states
-   the new requirement; take the line out if this is changed.
-3. CITATION.cff's `date-released`, the changelog's date and the record's `released`: the release date.
+CITATION.cff's `date-released`, the changelog's date and the record's `released`: the release date.

@@ -62,3 +62,46 @@ precision = "single"
     let centre = fine[0][3] + fine[0][6] * (fine[0][7] - 1.0) / 2.0;
     assert!((centre - x0).abs() <= 0.5, "the finest box is centred at x = {centre}, the star at {x0}");
 }
+
+/// A checkpoint of a boson-star run with chains from before the stars were tracked (0.12) has an empty section
+/// `controller/tracking`. Resuming it is a plain error that says why and what to do, not a panic.
+#[test]
+fn a_checkpoint_without_the_stars_positions_is_refused() {
+    use crate::run::checkpoint::{read, save, Section};
+    let text = r#"
+format = 2
+[grid]
+spacing = 1.2
+points = 25
+levels = 3
+chains_from = 2
+chain_points = 13
+[initial_data]
+kind = "boson_star"
+potential = "mini"
+dr = 0.002
+superposition = "plain"
+[[initial_data.star]]
+central_amplitude = 0.05
+position = [-3.0, 0.0, 0.0]
+[[initial_data.star]]
+central_amplitude = 0.05
+position = [3.0, 0.0, 0.0]
+[evolution]
+t_end = 1.2
+"#;
+    let rf = crate::run::runfile::parse(text).unwrap();
+    let dir = std::env::temp_dir().join(format!("nr_star_checkpoint_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let opts = crate::run::runner::RunOptions::default();
+    crate::run::runner::run_with(&rf, "bs", &dir, &[], &opts.clone().stop_after_steps(Some(1)), |_| {}).unwrap();
+    let path = dir.join("checkpoints/bs.ckpt");
+    let mut ck = read(&path, &|_| true).unwrap();
+    let k = ck.sections.iter().position(|s| s.name == "controller/tracking").unwrap();
+    assert_eq!(ck.sections[k].as_f64().unwrap().len(), 6, "two stars");
+    ck.sections[k] = Section::f64("controller/tracking", 1, Vec::new());
+    save(&ck, &path).unwrap();
+    let e = crate::run::runner::run_with(&rf, "bs", &dir, &[], &opts, |_| {}).unwrap_err().to_string();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(e.contains("positions of 0 stars") && e.contains("the run file has 2") && e.contains("from the run file"), "{e}");
+}

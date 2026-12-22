@@ -164,10 +164,13 @@ pages.
 - **`[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files.**
 - <a id="known-limitations-of-release-010"></a>**Do not rely on the magnetic energy or the merger time of a
   magnetised merger.** The magnetic-field module passes its tests against exact solutions, but its comparison with
-  a published magnetised merger (Wen et al. 2026) failed on exactly these two quantities (the merger time on a finer
-  grid: TO FILL)
+  a published magnetised merger (Wen et al. 2026) failed on exactly these two quantities. The late
+  merger is mostly the coarse grid: at a finest spacing of 295 m instead of 369 m the time is inside its mark, but the number of
+  orbits still misses, narrowly
   ([Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html)).
 - **Collisions of boson stars are not validated.** With `[grid.chains]` the boxes follow each boson star (its
   centroid of |φ|²). A head-on collision at half the resolution of the published run forms a horizon, and the run then stops with
-  non-finite values that grow inside the horizon; its radiated energy has not been measured. The published resolution needs
+  non-finite values: a grid-scale mode of the scalar field grows inside the horizon, which the default dissipation (0.1) does
+  not hold. Give a boson-star run that forms a black hole more dissipation: with 0.5 the mode decays over the 20 time units
+  tested, but no run has yet been shown to get past the time of the stop. The collision's radiated energy has not been measured. The published resolution needs
   about 150 GB of memory, because the boxes of two merged stars become one cube that covers both ([Boson stars](boson-stars.md)).

@@ -20,14 +20,11 @@ pushed. Tokens are never written down here: `cargo` and `twine` read their own s
       `benchmarks/superradiance/README.md`. Merge `feat/superradiance-0.13` (plan, data, fit script). In
       `benchmarks/superradiance/README.md` the last paragraph still blames the excision's closure for the growth; the cause was the small
       finest box.
-- [ ] **The magnetised merger's B2** (`verification/frontier-bns/docs/plan_finer_g2.md`, "How B2 is read"): the finer grid's merger time, the
-      estimate at 177 m for an assumed order 2 to 3, whether G2 holds (only if both are within 17.6 ± 0.5 ms). `CHANGELOG.md` (Known
-      limitations), `docs/guide/src/validation.md`, `verification/frontier-bns/README.md`.
+- [x] The magnetised merger's B2 (G2 still fails, narrowly): filled in from `verification/frontier-bns/results/g2_stageB/README.md`.
 - [ ] **The card results** (section 2): `CHANGELOG.md` (Known limitations, "What ran on a real card") and `release_gate_0.13.md`.
 - [ ] `release_gate_0.13.md`: every `TO FILL`.
 - [ ] The release date: `CHANGELOG.md` (`## [0.13.0] — 2026-12-XX`), `date-released` in `CITATION.cff` (`2026-12-XX`), and
       `python3 benchmarks/tools/release_record.py released 0.13.0 YYYY-MM-DD`.
-- [ ] Decide on the wheel's glibc 2.35 and on the panic of 0.12's boson-star checkpoints (`release_gate_0.13.md`, "Decisions").
 - [ ] Merge what has come to `origin/main` since bd2c334, if it belongs in 0.13. Conflicts in `coordination.md`: keep both.
 - [ ] This prints nothing: `git grep -nE "TO FILL|2026-12-XX" -- . ':!context_ai_assisted_development'`
 
@@ -113,7 +110,7 @@ target/rel013/bin/python -m pytest python/tests
 ```
 
 Not `maturin build --sdist` (it leaves the two optional extension crates out of the source distribution). Check the wheel's glibc tag
-before uploading (0.12.0: `manylinux_2_34`; built on the laptop now: `manylinux_2_35`, see `release_gate_0.13.md`, "Decisions"). `--no-isolation`: `build` cannot make its own environment there (no ensurepip). It leaves
+before uploading (0.12.0: `manylinux_2_34`, and 0.13.0's as built on the laptop). `--no-isolation`: `build` cannot make its own environment there (no ensurepip). It leaves
 `*.egg-info` in `packaging/pypi-roemer`: remove it.
 
 ## 4. Publish (the main session, after sections 1–3)

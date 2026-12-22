@@ -37,7 +37,7 @@ follow them; the results of `roemer cce` change.
   `verification/neutron-star-merger/data/` (was `studies/neutron-star-merger/data/`), and that path is part of their checkpoint
   identity. Start these runs again from the run file, with the data moved to the new folder. All other identities are unchanged.
 - **Checkpoints of boson-star runs with `[grid.chains]` written by 0.12 cannot be continued:** they hold no positions of the
-  stars, which this release tracks. Start these runs again from the run file.
+  stars, which this release tracks, and are refused with a message. Start these runs again from the run file.
 - **numerical-relativity-gpu: the crate's root shows only what users need** (the evolvers, `Gpu`, `GpuBackend`, `Storage`,
   `TierStats`, `GpuMatter` with `builtin_gpu_matter` and `verify_matter`, `gpu_available`, `gpu_options`, the `evolvers` module and
   the subsystem modules). The items below are private to the crate. Results are unchanged. Old path → new:
@@ -79,7 +79,6 @@ follow them; the results of `roemer cce` change.
     - `numerical_relativity_gpu::fluid::SOURCE_FIELDS` → private (the number of matter-source fields of
       `numerical_relativity_gpu::fluid::SourceFields`, 11).
     The modules `eos`, `leakage` and `m1` now hold documentation only.
-- The Python wheel for Linux needs glibc 2.35 or later (was 2.34); on an older system `pip` builds from source, which needs Rust.
 - numerical-relativity, for programs that use the library:
   - new public fields, which a struct literal must name: `cce::evolve::CceParams::bondi_radius_derivatives` (`true`; not needed with
     `CceParams::new`), `run::CkSpec::keep_last`, `run::runfile::EvolutionSpec::keep_last_checkpoint`,
@@ -181,7 +180,10 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   file, not coupled to Einstein's equations.
 - **Collisions of boson stars are not validated.** A head-on collision at a finest spacing of M/11.5, half the published resolution
   of Helfer et al. 2021, collided and formed a horizon (irreducible mass 0.982 of the total mass at t = 136), but the run stopped with
-  non-finite values at t = 194: the scalar field grows inside the horizon, from the hole's centre, and why is not known. The radiated energy was not
+  non-finite values at t = 194. The cause is known in part: a grid-scale mode of the scalar field grows inside the horizon, and the default
+  dissipation (0.1) does not hold it. Continued from t = 136 with 0.5, the mode decays (largest |φ| from 0.0725 to 0.0099 by t = 156, against 0.1409
+  with 0.1) and the horizon's mass stays; that a run gets past t = 194 has not been shown. Give a boson-star run that forms a black hole more
+  dissipation than the default (`[evolution] dissipation`). The radiated energy was not
   measured, and the run is not compared with the paper. **Correction:** the published resolution (M/22.9) needs about 150 GB of memory, not
   the 64 GB that 0.12's changelog says, which counted only the separate boxes: when the stars' boxes merge, the merged box is a cube that covers
   both.
@@ -209,8 +211,10 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   (`roemer cce` for CCE); `nr.load` reads its output.
 - **The magnetised merger fails two of its five criteria against Wen et al. 2026.** On the coarse grid (369 m) the merger comes at 18.89 ms
   (G2: 17.6 ± 0.5 ms allowed), and the magnetic energy grows by ×3.3 in 3 ms (G4: ×4), to 5.6 × 10⁴⁹ erg at 4 ms, 20 % below the lower end of
-  0.7–6 × 10⁵⁰. A finer grid (295 m) moves the merger: TO FILL (its merger time, the estimate at the paper's 177 m, and whether G2 holds;
-  `verification/frontier-bns/docs/plan_finer_g2.md`). Do not rely on the magnetic energy or the merger time of a magnetised merger.
+  0.7–6 × 10⁵⁰. On a finer grid (295 m, without the magnetic field and the neutrinos) the merger comes about 1 ms earlier, at 18.03 ms (a fair
+  range is 17.8 to 18.05 ms), inside the mark, but after 6.65 orbits, where fewer than 6.5 are required: G2 still fails, narrowly. The estimate at the paper's 177 m, 16.9 to
+  17.3 ms for an assumed order 2 to 3, straddles the mark's lower edge. The late merger is mostly the coarse grid
+  (`verification/frontier-bns/results/g2_stageB/README.md`). Do not rely on the magnetic energy or the merger time of a magnetised merger.
 
 ## [0.12.0] — 2026-12-21
 
