@@ -15,7 +15,7 @@ field Z, then the azimuthal profiles).
 `i1_fine_h025` failed the rule written before it (exponential growth of rms Z near the horizon: no growth rate on
 these copies counts). 0.12 put that down to the excision surface's closure. The likelier cause is the layout: its finest
 box reached only 1.7M, inside the ergoregion, and at 0.05M the same layout grows as well (0.027 per M from 64M to 144M)
-while a half-width of 2.0M stays flat (`solver/examples/superradiance_box.rs`; plan and marks of the 0.13 runs:
+while with a half-width of 2.0M it grows at 0.002 per M (56M to 160M) (`solver/examples/superradiance_box.rs`; plan and marks of the 0.13 runs:
 `plan_validation_0.13.md`). A run at 0.025M with a box that holds the ergoregion has not been made.
 
 `growth_rate.py FILE.csv ...` gives the numbers of the table from the `.csv` files (a straight line through ln E and
