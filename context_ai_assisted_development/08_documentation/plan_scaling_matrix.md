@@ -220,6 +220,7 @@ C1 needs nothing of the F items; it may come first if a cosmology run is wanted.
 - *Stop.* If measured weights still leave more than 1.25, halve the block size once (32); if that fails, publish the lower speed-up.
 
 **R3. Do several machines pay?**
+- *Changed by D60 (22 December 2026):* the network copy is built in 0.15 whatever this measurement says, for two computers with one card each. The numbers below still tell when it saves time; the 1.6× mark no longer decides whether it is built.
 - *Model.* Two machines with four cards each, one merged box cut in the middle: 3 layers × n² × 22 fields each way at every stage. 22.5 and 5.2 ns per point; bandwidth only, latency extra.
 
 | Box | Stage on 8 × RTX 4090 | on 8 × H100 | Halo each way | 1 Gb/s | 10 Gb/s | 25 Gb/s | 100 Gb/s |
