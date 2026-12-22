@@ -1,0 +1,41 @@
+# Two equal Brill-Lindquist black holes from rest, coordinate separation 12.74 M (M = the sum of the bare masses = 1):
+# the configuration q = 1, d/M = 12.74, L/M = 16.76 of Sperhake et al. 2011 (arXiv:1105.5391, Table I), whose radiated
+# energy is 5.39e-4 M. Marks: ../plan_marks.md, check 1. Two resolutions (this one, and head_on_d1274_n77.toml with
+# every spacing 1.25 times larger). Three single levels (h = 2, 1, 0.5; half-widths 96, 48, 24), then one chain of
+# boxes per hole (0.25, 0.125, 0.0625 = M/16). Psi4 at r = 25 to 45, on the level h = 1 (17 points per wavelength of
+# the final hole's ringing). For the processor.
+format = 3
+[grid]
+spacing = 2.0
+points = 97
+levels = 6
+[grid.chains]
+from = 3
+points = 37
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.0, 0.0, 6.37]
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.0, 0.0, -6.37]
+[gauge]
+initial = "pre-collapsed"
+[evolution]
+t_end = 180.0
+[device]
+kind = "cpu"
+[[observe]]
+kind = "track"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 4.0
+level = 3
+r0 = 1.0
+[[observe]]
+kind = "waves"
+every = 0.5
+radii = [25.0, 30.0, 35.0, 40.0, 45.0]
+l_max = 4
