@@ -93,7 +93,7 @@ At the end the attribute `fluid_interventions` sums up the whole run (cells and 
 regrids, the zeroed fluxes and where the first one was), and the log has the same line. While the run goes on, the
 attribute `fluid_budget_pending` holds the counters of the last checkpoint, for a resume.
 
-## 3D output and films: the `fields` observer
+## 3D output and visualisations: the `fields` observer
 
 Numbers tell you what happened; pictures let you see it. A `fields` observer in a
 [format-3 run file](run-files.md#format-3) writes chosen fields on the grid, every refinement box, at regular
@@ -141,7 +141,7 @@ state is copied back for every observer step anyway, so they work the same there
 
 **A plane instead of the volume.** With `plane`, only one layer of points is written from each box the plane
 cuts: the layer nearest the plane, whose true coordinate is recorded. That makes the files small enough to
-write often, which is what a film needs: for the R1 binary, the orbital plane of every box of all seven
+write often, which is what a visualisation needs: for the R1 binary, the orbital plane of every box of all seven
 levels is about 0.6 MB per output in single precision, against gigabytes for the volume.
 
 **Levels.** Every box of every chosen level is written as a block of its own, and nothing is resampled, so
@@ -173,7 +173,7 @@ origin x0/y0/z0, spacing dx, points nx/ny/nz).
 - *Python:* the HDF5 files open with h5py (`h5py.File("<name>_fields/000000.h5")["level1_box1/alpha"][...]`,
   indexed `[iz, iy, ix]`); the XDMF file is plain XML.
 
-**A film.** For plane output, the script `benchmarks/tools/render_fields.py` makes a looping film and a still:
+**A visualisation.** For plane output, the script `benchmarks/tools/render_fields.py` makes a looping visualisation and a still:
 
 ```text
 python3 benchmarks/tools/render_fields.py results/binary_r1_movie_fields.xmf --movie r1.mp4 --still r1.png --at 150

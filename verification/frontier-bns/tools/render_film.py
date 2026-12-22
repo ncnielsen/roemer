@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Film of the magnetised neutron-star merger: density and magnetic field in two planes (Study 5).
+"""Visualisation of the magnetised neutron-star merger: density and magnetic field in two planes (Study 5).
 
     python3 verification/frontier-bns/tools/render_film.py OUT RUNDIR [RUNDIR ...] [--name bns_apr_0000_coarse]
         [--planes 9 10] [--merger 3828] [--extent 30] [--at 4848] [--stills T ...]
@@ -9,7 +9,7 @@ NAME_fields_10/NNNNNN.h5 (which plane each holds is read from the files, not fro
 for a run copied in pieces: an output number found in more than one is used once, from the last folder, and the
 times must then be evenly spaced and the same in both planes, or the script stops.
 
-Four panels on one fixed scale for the whole film:
+Four panels on one fixed scale for the whole visualisation:
   left:   the rest-mass density, g/cm³, logarithmic (inferno);
   right:  the strength of the magnetic field in the fluid's frame, b = √(b²), in gauss, logarithmic (viridis);
   top:    the orbital plane z = 0, seen from above;
@@ -20,7 +20,7 @@ Heaviside–Lorentz form, × 8.351966e19 G (mhd::B_UNIT_GAUSS, docs/guide/src/ma
 
 Sampling as benchmarks/tools/render_fields.py: bicubic through the computed values, finest refinement box on top. The
 interpolation is done on the values' logarithms, so that it cannot turn a steep edge negative. No picture is
-interpolated in time: each output is shown as it is, for --hold-* ticks of a 24-a-second film, longer between
+interpolated in time: each output is shown as it is, for --hold-* ticks of a 24-a-second visualisation, longer between
 --slow-from and --slow-to (ms after the merger). With an output every 0.24 ms the remnant turns by more than a
 quarter of a turn between two pictures, so its apparent sense and rate of rotation mean nothing.
 

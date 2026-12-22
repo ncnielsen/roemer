@@ -13,7 +13,7 @@ from the software. On the website: Independent Verification
 | Orbiting black-hole binary | [`orbiting-binary/`](orbiting-binary/) | Does the software reproduce an equal-mass binary's merger, remnant and waveform? | Under way |
 | Binary neutron-star merger | [`neutron-star-merger/`](neutron-star-merger/) | Does the software reproduce what established codes find for a standard equal-mass binary: merger time, waveform, the remnant's collapse? | Under way |
 | A magnetised merger with neutrinos | [`frontier-bns/`](frontier-bns/) | Does the software reproduce Wen et al. 2026 (model 0000: APRLDP table, FUKA data, GRMHD, M1 neutrinos): merger time, f₂, field amplification, neutrino luminosities, outflow? (0.10's release gate) | Coarse run judged 20 Dec 2026: two of five criteria failed (late merger; growth and size of the magnetic energy), see its README |
-| Scalar-induced gravitational waves | [`scalar-induced-gw/`](scalar-induced-gw/) | Does the software reproduce the gravitational waves that density waves make in the early universe? | Coarse results completed: one of two comparisons missed its first criterion, both new runs passed a new one; no film yet |
+| Scalar-induced gravitational waves | [`scalar-induced-gw/`](scalar-induced-gw/) | Does the software reproduce the gravitational waves that density waves make in the early universe? | Coarse results completed: one of two comparisons missed its first criterion, both new runs passed a new one; no visualisation yet |
 
 Original research is in [`../research/`](../research/).
 
@@ -33,7 +33,7 @@ verification/<name>/
 1. Create `verification/<name>/` with the layout above. Look up the paper's parameters in the paper itself.
 2. Put user-facing material on the website under Independent Verification, on the subpage of its area, from its
    start, whatever its status (D39).
-3. At least one film where it makes sense (D40); if none does, say why in the README.
+3. At least one visualisation where it makes sense (D40); if none does, say why in the README.
 4. A reproduction never changes the software's behaviour: software changes go through the software's tests
    and the regression gate of computational equivalence.
 

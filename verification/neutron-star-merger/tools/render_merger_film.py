@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Film of the binary neutron-star merger in the orbital plane, from the inspiral to the black hole (Study 4).
+"""Visualisation of the binary neutron-star merger in the orbital plane, from the inspiral to the black hole (Study 4).
 
     python3 verification/neutron-star-merger/tools/render_merger_film.py RUN.h5 OUT [--extent 26] [--end T]
         [--rho-min 1e-8] [--rho-max 3e-3] [--at 1632] [--pixels 960] [--fps 6] [--hold 2]
@@ -9,9 +9,9 @@ files lie in the folder RUN_fields/ beside it (NNNNNN.h5, one group levelL_boxB 
 "time"); no XDMF file is needed. The run's `horizon` series supplies the apparent horizon (mean coordinate radius);
 its centre is taken from a `horizon_centres` attribute of that series when there is one, else the origin.
 
-Two square panels side by side, both showing the plane z = 0 out to --extent (M), as Study 2's films
+Two square panels side by side, both showing the plane z = 0 out to --extent (M), as Study 2's visualisations
 (verification/unstable-star-collapse/tools/render_star_film.py):
-  left:  the rest-mass density on a logarithmic scale fixed for the whole film (--rho-min to --rho-max, inferno);
+  left:  the rest-mass density on a logarithmic scale fixed for the whole visualisation (--rho-min to --rho-max, inferno);
   right: the lapse α from 0 to 1 (viridis).
 Once the apparent horizon has been found, its mean coordinate radius is drawn as a white circle on both panels.
 Sampling as benchmarks/tools/render_fields.py (bicubic through the computed values, finest level on top). The

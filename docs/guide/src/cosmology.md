@@ -127,8 +127,8 @@ steps and the memory. The observers write:
 - `flrw`: `t`, `a_V`, `H_V`, `alpha_V`, `rho_V` (the volume average of ρ), and the reference's `a_ref`, `H_ref`,
   `rho_ref`.
 - `constraints`: `t`, `H_l2`, `M_l2`, the norms of SM Eq. S32 (‖M‖ with δ^ij).
-- `fields` (*since 0.12*): 3D data or a plane for films, with the keys and files of the
-  [`fields` observer](outputs.md#3d-output-and-films-the-fields-observer) and fields of its own: `delta`, the density
+- `fields` (*since 0.12*): 3D data or a plane for visualisations, with the keys and files of the
+  [`fields` observer](outputs.md#3d-output-and-visualisations-the-fields-observer) and fields of its own: `delta`, the density
   contrast ρ/⟨ρ⟩_V − 1; `hTT_xx`, `hTT_xy`, `hTT_xz`, `hTT_yy`, `hTT_yz`, `hTT_zz`, the transverse-traceless part of
   γ_ij/a_V² − δ_ij, projected as the spectrum's rate is (SM Eqs. S27 and S28); `rho`, `alpha`, `chi` and `K`. The default
   is `["delta", "hTT_xy"]`. The plane passes through the box's centre unless `plane_at` is given. The wave's projection

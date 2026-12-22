@@ -29,7 +29,7 @@ research/<name>/
 2. Put user-facing material on the website under Research (`research.html`), with its own tab strip: every
    research project has its own page and an entry in the list, from its start, whatever its kind or status
    (the Author, 20 Dec 2026, D39).
-3. At least one film per project where it makes sense (D40, the Author, 20 Dec 2026); if none does, say why in
+3. At least one visualisation per project where it makes sense (D40, the Author, 20 Dec 2026); if none does, say why in
    the project's README. Plan it before the first run: the runs include plane or 3D output for animations,
    rendered for the website with a caption that says what the viewer sees.
 4. A research project never changes the software's behaviour: software changes go through the software's tests

@@ -74,10 +74,10 @@ Work for 0.13 (decision D44).
   |φ|² on the level below the chains, with every point counted for the nearest star. The boxes move and merge as for
   punctures, and the `track` observer writes the stars' positions. Initial data of an extension opt in with
   `InitialData::tracking_density`. Test: `run::systems::star_tracking::tests::the_finest_box_follows_a_moving_boson_star`.
-- **Films of matter and of scalar–Gauss–Bonnet runs.** The `fields` observer writes the complex field of boson and
+- **Visualisations of matter and of scalar–Gauss–Bonnet runs.** The `fields` observer writes the complex field of boson and
   Proca stars (`phi_re`, `phi_im`, `abs_phi`), and scalar–Gauss–Bonnet run files accept `fields` observers (`phi`,
   `alpha`; excised points NaN), with the same files and keys as every other `fields` observer. Run files and the
-  script for three films are in `benchmarks/runs/films` (`benchmarks/tools/render_film.py`).
+  script for three visualisations are in `benchmarks/runs/films` (`benchmarks/tools/render_film.py`).
 - Test `deformed_worldtube_radiates_no_news`: Schwarzschild seen from radially deformed, slowly changing coordinates
   (the l = 4 cubic harmonic and an l = 2, m = 0 part, ε up to 0.02), pure gauge, at the default resolution: news in
   l ≤ 8 below 1e-6 and h's (2,0), (4,0), (6,0) constant within 1e-6 to u = 70. Fails at l_max 16 (8.3e-6, h₆₀ 2.8e-5);

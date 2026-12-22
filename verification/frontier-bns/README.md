@@ -223,7 +223,7 @@ to that by a factor not yet measured, guessed at 2–4; the first steps of the c
 **Observers** (every file): `track`, `fluid`, `magnetic` (E_mag, B_max) and `neutrinos` (luminosities through
 r = 100 and 501.1, 148 and 740 km) every coarse step; `waves` (l ≤ 4 at r = 100, 150, 200, 300) every coarse step;
 `constraints` on the common region; `horizon` about the centre every 96 (a collapse would fail G1); `tracers` (10 000
-by rest mass, Bernoulli); `fields` ρ and b² in the planes z = 0 and y = 0 every 48 (0.24 ms), for the films of the
+by rest mass, Bernoulli); `fields` ρ and b² in the planes z = 0 and y = 0 every 48 (0.24 ms), for the visualisations of the
 merger and of the polar outflow.
 
 ## Before the coarse run
@@ -415,7 +415,7 @@ The same with `[neutrinos] scheme = "m1"` added: E_mag, B_max, ρ_c and the rest
 t = 8 (1697 s, 1.40 times the time), so leaving M1 out does not change E_mag. For comparison, the binary's coarse run
 (`gate_snapshot.h5`) at t = 8: E_mag −1.10 %, B_max 6.258 × 10⁻⁴ → 5.998 × 10⁻⁴ (−4.2 %).
 
-## Film
+## Visualisation
 
 `tools/render_film.py` draws the two planes of the `fields` output, ρ and b = √(b²), on fixed logarithmic scales
 (density in g/cm³, field in gauss through `mhd::B_UNIT_GAUSS`): density left, field right, the orbital plane z = 0
@@ -435,7 +435,7 @@ evenly spaced.
 merger, 28 s, slowed down from −1.5 to +3 ms): the inspiral, the stars touching, spiral arms, and a dense core in a
 thick disc with an evacuated funnel along the axis; the field, at first a knot inside each star, is stretched along
 the shear layer and wound into rings. **This run failed G2 and G4** (`results/gate_t9800/README.md`): the merger is
-1.25 ms late and the magnetic energy far too low, so the film shows how the field is wound, not its true strength.
+1.25 ms late and the magnetic energy far too low, so the visualisation shows how the field is wound, not its true strength.
 
 Read it with care:
 - An output every 0.24 ms is too coarse for the remnant, whose bar repeats itself every 1/f₂ = 0.35 ms: its apparent
@@ -453,7 +453,7 @@ The video files are not in the repository; they are on the reproduction's page o
 |---|---|
 | `data_recipe/` | how the table and the FUKA data are made (scripts, inputs, checks, the FUKA comparisons) |
 | `runs/` | `bns_apr_0000_coarse.toml`, `bns_apr_0000_medium.toml`, `bns_apr_0000_fine.toml`; the magnetised-star test `emag_star_{coarse,medium,fine}.toml` and `emag_star_coarse_moving.toml` |
-| `tools/` | `gate_check.py` (the gate, G1–G5), `emag_convergence.py` (the magnetised-star test), `render_film.py` (the film) |
+| `tools/` | `gate_check.py` (the gate, G1–G5), `emag_convergence.py` (the magnetised-star test), `render_film.py` (the visualisation) |
 | `data/` | the table and the values `fuka-export-v3` writes for each run file (not in the repository) |
 
 
@@ -468,4 +468,4 @@ The coarse run on a rented L40S stops at its cost cap at t ≈ 6700 (about 15 ms
 is judged on that window: G1 (to the cap), G2 merger time, G3 f₂ over [0.5, 15] ms after the merger, G4 E_mag growth;
 G5 uses the luminosity peak; the 30 ms luminosity point is left for a later run.
 
-**Revised (2026-12-19 23:04, the Author):** the run moved to a rented H100 (secure, $4.39/h). The 0.10 gate is judged at the checkpoint at t ≈ 6700 (15 ms after the merger); the run then continues without stopping to t = 9800 (30 ms), and the reproduction, website and films are updated with the 30 ms numbers (G5's 30 ms luminosity point included).
+**Revised (2026-12-19 23:04, the Author):** the run moved to a rented H100 (secure, $4.39/h). The 0.10 gate is judged at the checkpoint at t ≈ 6700 (15 ms after the merger); the run then continues without stopping to t = 9800 (30 ms), and the reproduction, website and visualisations are updated with the 30 ms numbers (G5's 30 ms luminosity point included).

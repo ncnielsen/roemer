@@ -26,12 +26,12 @@ Two panels by default, for a black-hole binary:
   right (--outer, default psi4_re): out to --extent (default: the whole plane but its outer five points). A Psi4
         field is multiplied by the radius r, so that outgoing waves keep their amplitude as they spread; inside
         --mask (default 8) it is greyed out (the black holes and their near zone, where Psi4 is not radiation).
-        The colour scale is symmetric, fixed for the whole film (--vmax, or the 99.5th percentile of |r Psi4|
+        The colour scale is symmetric, fixed for the whole visualisation (--vmax, or the 99.5th percentile of |r Psi4|
         over every tenth frame). Values beyond it saturate.
 Either panel can be switched off with "none"; any field written by the observer can be chosen (alpha, chi, K, ...).
 
 The junk radiation of the initial data crosses the region shown and has left it by t = extent + 30 or so (R1,
-extent 70: t = 100); --start skips it, and the time label says where the film starts.
+extent 70: t = 100); --start skips it, and the time label says where the visualisation starts.
 
 --movie: MP4 through ffmpeg when it is installed, otherwise an animated GIF or WebP (by the file's extension)
 through Pillow. --still: one PNG at the time nearest --at (default: the last output). Without either option the
@@ -44,7 +44,7 @@ in the top right corner (radius --inner-extent, default 6), a 20 M scale bar and
 title (the page gives the caption). It writes OUT.mp4 (H.264, yuv420p, faststart, no audio), OUT.webm (VP9) when
 ffmpeg has libvpx-vp9, and a poster OUT_poster.png and OUT_poster.webp at --at (default 225). Defaults for --web:
 --start 120 (the late inspiral, after the junk radiation), --pixels 900, --smooth 0.8. The wave field fades
-to the background over the last half second, so that the film loops without a jump.
+to the background over the last half second, so that the visualisation loops without a jump.
 
 Needs numpy, h5py and matplotlib (ffmpeg for MP4 and WebM, Pillow for the WebP poster).
 """

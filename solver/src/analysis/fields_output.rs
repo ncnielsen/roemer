@@ -62,7 +62,7 @@ pub const FIELDS: [(&str, usize, bool); 36] = [
     ("B", 3, true),
     ("b2", 1, true),
     ("divB", 1, true),
-    // the first complex field of the matter the boxes carry (roadmap 0.13, films): the boson star's φ, the Proca
+    // the first complex field of the matter the boxes carry (roadmap 0.13, visualisations): the boson star's φ, the Proca
     // star's scalar potential Φ; NaN on boxes without matter
     ("phi_re", 1, false),
     ("phi_im", 1, false),

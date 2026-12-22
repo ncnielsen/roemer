@@ -21,10 +21,10 @@ integration does not converge.
 
 | Folder | What |
 |---|---|
-| `runs/` | `binary_r1.toml` (coarse), `binary_r1m.toml` (1.2×), `binary_r1f.toml` (1.5×); variants: `binary_r1_wide.toml` (wider boxes), `binary_r1_kappa0.toml` (no constraint damping), `binary_r1_spectral.toml` (spectral initial data), `binary_r1_movie.toml` (orbital-plane output for the films); `binary_p13808.toml` (an early run with wrong parameters, kept with a note) |
+| `runs/` | `binary_r1.toml` (coarse), `binary_r1m.toml` (1.2×), `binary_r1f.toml` (1.5×); variants: `binary_r1_wide.toml` (wider boxes), `binary_r1_kappa0.toml` (no constraint damping), `binary_r1_spectral.toml` (spectral initial data), `binary_r1_movie.toml` (orbital-plane output for the visualisations); `binary_p13808.toml` (an early run with wrong parameters, kept with a note) |
 | `results/` | the runs' HDF5 files and waveform CSVs; `README.md` with every table and finding; the comparison with SXS:BBH:1132 (`r1_vs_sxs1132*.png`, `.csv`) |
 
 Run one with `roemer run verification/orbiting-binary/runs/binary_r1.toml` (an RTX 4090 takes about an hour for the coarse
 run). The comparison with the catalogue: `benchmarks/tools/compare_catalogue.py` and `plot_r1_vs_catalogue.py`; the
-films: `benchmarks/tools/render_fields.py` and `render_surface.py`. The reproduction's pages are at
+visualisations: `benchmarks/tools/render_fields.py` and `render_surface.py`. The reproduction's pages are at
 https://numericalsolution.com/verification/orbiting-binary/index.html.
