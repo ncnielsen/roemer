@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The release integration test (roadmap 6r) on the GPU machine, with its log kept in benchmarks/regression/logs/.
 #
-#   benchmarks/regression/run.sh                   # all cases (about 3 h on an RTX 4090)
-#   NR_REGRESSION_CASES=star benchmarks/regression/run.sh
+#   benchmarks/regression/run.sh                   # all cases (about 4 h on an RTX 4090)
+#   NR_REGRESSION_CASES=star benchmarks/regression/run.sh   # cases: r1 (with CCE), star, headon, sgb, sigw
 #   NR_REGRESSION_RECORD=1 benchmarks/regression/run.sh   # write the measured values as the new references
 #
 # Extra arguments go to cargo (e.g. --features hip on AMD). The outputs stay in target/release-regression/<time>/.
