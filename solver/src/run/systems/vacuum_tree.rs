@@ -86,7 +86,11 @@ impl System for VacuumTree {
         // checkpoints; the steps are the same, so the output is the same bit for bit
         if let Some((b, rf)) = self.make_gpu.take() {
             env.log(&format!("{}: evolving on the GPU", self.name));
-            self.gpu = Some(b.tree(&self.r, &rf)?);
+            let stepper = b.tree(&self.r, &rf)?;
+            if let Some(d) = stepper.describe() {
+                env.log(&format!("{}: {d}", self.name));
+            }
+            self.gpu = Some(stepper);
         }
         Ok(())
     }

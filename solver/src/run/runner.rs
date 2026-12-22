@@ -483,6 +483,9 @@ pub fn validate(rf: &RunFile) -> crate::Result<()> {
 /// [`validate`] with the pieces of `reg` (an extension's observers, initial data and tables).
 pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
     let g = &rf.grid;
+    if let Some(e) = crate::run::cards::refusal(rf) {
+        return Err(e);
+    }
     if rf.evolution.gpu_memory.out_of_core && !refined_fluid_run(rf) {
         return Err("[device] out_of_core applies to stars on refinement trees on the GPU (initial_data kind = \"stars\", \"fuka\", or a star with [grid] levels > 1); vacuum trees and stars on one level evolve in the card's memory".into());
     }
@@ -1044,6 +1047,10 @@ pub trait RefinedStepper {
     fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> crate::Result<()>;
     /// Copy the shift β^i of every box into `r` (the other fields stay as they are).
     fn download_shift(&mut self, r: &mut RefinedTree) -> crate::Result<()>;
+    /// What the run's log says of the cards and the boxes on them; None: nothing beyond "on the GPU".
+    fn describe(&self) -> Option<String> {
+        None
+    }
     /// Replace the state by `r`'s (after moving or merging boxes on the processor).
     fn upload_from(&mut self, r: &RefinedTree) -> crate::Result<()>;
     /// Move the boxes of levels `from`.. toward `target` as `r.follow_to(from, target)` would, keeping `r`'s
@@ -1155,6 +1162,9 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         }
         None => rf,
     };
+    if let Some(e) = crate::run::cards::refusal(rf) {
+        return Err(crate::Error::run_file(e));
+    }
     if crate::spacetime::cosmology::run::is_cosmological(rf) {
         return Ok(crate::spacetime::cosmology::run::run(rf, name, out_dir, attrs, opts, &mut log)?);
     }

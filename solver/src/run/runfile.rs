@@ -53,6 +53,8 @@
 //! kind = "cpu"             # "gpu": evolve on the graphics card (through roemer), computationally equivalent
 //! # out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
 //! # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
+//! # gpus = 2               # vacuum runs: the first two cards; "all"; or a list, [0, 1]; default 1
+//! # block_points = 48      # ... in blocks of about this many points per side (default: chosen)
 //! [checkpoint]             # optional; not part of the checkpoint identity
 //! keep_last = false        # true: a completed run keeps a checkpoint at t_end, which a run file with a later
 //!                          # t_end continues (`roemer run --from`); false (default): the checkpoints are removed
@@ -807,6 +809,9 @@ pub struct EvolutionSpec {
     /// part of the checkpoint identity (nor of this type's `Debug`): the results are computationally equivalent
     /// (identical to the last bit) either way, so a run may resume with or without it.
     pub gpu_memory: crate::run::residency::GpuMemory,
+    /// The graphics cards of the run (`[device] gpus`, `block_points`; [`crate::run::cards`]). Not part of the
+    /// checkpoint identity (nor of this type's `Debug`): the results are computationally equivalent (identical to the last bit) on any of them.
+    pub cards: crate::run::cards::Cards,
     /// `[checkpoint] keep_last`: a completed run keeps a checkpoint of its last step (at `t_end`), which a run file
     /// with a later `t_end` continues (`roemer run --from`; [`crate::run::drive::CkSpec::keep_last`]). Default false:
     /// the checkpoints are removed at the end. Not part of the checkpoint identity (nor of this type's `Debug`): the
@@ -1791,7 +1796,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     let device = match root.get("device") {
         None => "cpu".to_string(),
         Some(toml::Value::Table(d)) => {
-            check_keys(d, "device", &["kind", "out_of_core", "memory_budget_gb"])?;
+            check_keys(d, "device", &["kind", "out_of_core", "memory_budget_gb", "gpus", "block_points"])?;
             match d.get("kind") {
                 None => "cpu".to_string(),
                 Some(v) => match v.as_str() {
@@ -1803,6 +1808,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         Some(_) => return Err("[device] must be a table (kind = \"cpu\" or \"gpu\")".into()),
     };
     let gpu_memory = gpu_memory(root.get("device").and_then(|d| d.as_table()), &device)?;
+    let cards = crate::run::cards::Cards::parse(root.get("device").and_then(|d| d.as_table()), &device)?;
     // [checkpoint]: what happens to the checkpoints, not what the run computes (outside the checkpoint identity)
     let keep_last_checkpoint = match root.get("checkpoint") {
         None => false,
@@ -1833,6 +1839,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         prolongation,
         prolongation_given,
         gpu_memory,
+        cards,
         keep_last_checkpoint,
     };
     // the Gamma driver's damping −η β^i is stiff: with the explicit Runge–Kutta schemes (third order for fluids on
@@ -1940,6 +1947,9 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         Some(_) => return Err("observe must be [[observe]] tables".into()),
     }
     let rf = RunFile { grid, initial_data, gauge, evolution, observe, sections };
+    if let Some(e) = crate::run::cards::refusal(&rf) {
+        return Err(e);
+    }
     reg.check_pieces(&rf)?;
     Ok(rf)
 }
@@ -2029,6 +2039,18 @@ radius = 10.0
         assert!(with("out_of_core = \"auto\"").unwrap_err().contains("needs kind = \"gpu\""));
         assert!(with("kind = \"gpu\"\nmemory_budget_gb = 2").unwrap_err().contains("needs out_of_core"));
         assert!(with("kind = \"gpu\"\nout_of_core = \"auto\"\nmemory_budget_gb = 0").unwrap_err().contains("positive"));
+    }
+
+    /// `[device] gpus` and `block_points` change neither the checkpoint identities (v1 and v2) nor `EvolutionSpec`'s `Debug`.
+    #[test]
+    fn cards_are_not_part_of_the_identity() {
+        let f3 = upgrade::upgrade_2_to_3(EXAMPLE).unwrap().text;
+        let with = |keys: &str| parse(&format!("{f3}\n[device]\nkind = \"gpu\"\n{keys}\n")).unwrap();
+        let (plain, two) = (with(""), with("gpus = 2\nblock_points = 16"));
+        assert!(plain.evolution.cards.first_card_only() && !two.evolution.cards.first_card_only());
+        assert_eq!(format!("{:?}", plain.evolution), format!("{:?}", two.evolution));
+        assert_eq!(crate::run::checkpoint::identity::Identity::without_inputs(&plain), crate::run::checkpoint::identity::Identity::without_inputs(&two));
+        assert_eq!(crate::run::checkpoint::identity_v1::forms(&plain), crate::run::checkpoint::identity_v1::forms(&two));
     }
 
     /// `[checkpoint] keep_last`: parsed (default false), checked, and left out of the checkpoint identities (v1 and

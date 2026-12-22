@@ -54,6 +54,8 @@ const DEVICE: &[KeySpec] = &[
     k("kind", Text, "\"cpu\" or \"gpu\""),
     k("out_of_core", Text, "\"auto\": stars on refinement trees on the GPU with the work arrays pooled and the coarse boxes in host memory when the tree does not fit the card"),
     k("memory_budget_gb", Number, "with out_of_core: the card's memory to plan the tree for instead of its free memory less 1 GB"),
+    k("gpus", Any, "vacuum runs: a number of cards, \"all\", or a list of card numbers; default 1"),
+    k("block_points", Integer, "vacuum runs: about how many points per side a block has; default: chosen"),
 ];
 const CHECKPOINT: &[KeySpec] = &[k("keep_last", Bool, "true: a completed run keeps a checkpoint at t_end, which a run file with a later t_end continues (roemer run --from)")];
 const FLUID: &[KeySpec] = &[

@@ -292,10 +292,13 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
     let device = match table(&root, "device")? {
         None => "cpu".to_string(),
         Some(d) => {
-            check_keys(d, "device", &["kind"])?;
+            check_keys(d, "device", &["kind", "gpus", "block_points"])?;
             let k = text(d, "device", "kind", "cpu")?;
             if k != "cpu" && k != "gpu" {
                 return Err(format!("[device] kind: '{k}' (cpu, gpu)"));
+            }
+            if let Some(e) = crate::run::cards::Cards::parse(Some(d), k)?.refused_for("generalized harmonic runs") {
+                return Err(e);
             }
             k.to_string()
         }

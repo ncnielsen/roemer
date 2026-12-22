@@ -19,6 +19,7 @@
 //! ([`checkpoint`]), the output file ([`output`]) and the library's own loop for your code
 //! ([`simulation::Simulation`] advancing an [`simulation::Evolver`]).
 
+pub mod cards;
 pub mod checkpoint;
 pub mod clock;
 pub mod controller;

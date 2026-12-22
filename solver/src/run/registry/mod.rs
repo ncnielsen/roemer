@@ -658,6 +658,10 @@ impl Registry {
     pub fn check_layout(&self, rf: &RunFile) -> crate::Result<()> {
         crate::run::runner::check_layout_in(rf, self).map_err(crate::Error::run_file)
     }
+    /// The boxes of a vacuum run, planned without making a grid ([`crate::run::cards::layouts`]).
+    pub fn box_layouts(&self, rf: &RunFile) -> crate::Result<Vec<(&'static str, Vec<Vec<crate::mesh::refinement_tree::Cube>>)>> {
+        crate::run::cards::layouts(rf, self).map_err(crate::Error::run_file)
+    }
     /// [`crate::run::runner::memory_estimate_gb`], with the matter's fields.
     pub fn memory_estimate_gb(&self, rf: &RunFile) -> f64 {
         crate::run::runner::memory_estimate_gb_in(rf, self)
