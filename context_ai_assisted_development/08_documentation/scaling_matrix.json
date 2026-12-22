@@ -35,7 +35,7 @@
   },
   {
    "key": "multi_machine",
-   "name": "Domain decomposition over several machines"
+   "name": "Domain decomposition over a network"
   }
  ],
  "rows": [
@@ -669,7 +669,7 @@
    "item": "V1",
    "version": "0.15",
    "title": "Domain decomposition: black holes",
-   "roadmap": "Cut one black-hole run into blocks spread over the cards of one machine, with the same results as on one card.",
+   "roadmap": "Cut one black-hole run into blocks spread over many GPUs, with the same results as on one card.",
    "agent_hours": [
     9,
     13
@@ -689,7 +689,7 @@
    "item": "F1-F3",
    "version": "1.0",
    "title": "Domain decomposition: neutron stars",
-   "roadmap": "Spread stars on refined grids over several cards, with mass conserved exactly as on one card.",
+   "roadmap": "Spread stars on refined grids over many GPUs, with mass conserved exactly as on one card.",
    "agent_hours": [
     3.5,
     5
@@ -729,7 +729,7 @@
    "item": "C1",
    "version": "1.0",
    "title": "Domain decomposition: cosmology",
-   "roadmap": "Spread a periodic universe over several cards, so that the papers' 512³ grid fits ordinary ones.",
+   "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones.",
    "agent_hours": [
     1,
     1.5
@@ -749,7 +749,7 @@
    "item": "G1",
    "version": "after 1.0",
    "title": "Domain decomposition: excised black holes",
-   "roadmap": "Bring generalized harmonic, scalar–Gauss–Bonnet and superradiance runs to several cards, once moving holes work.",
+   "roadmap": "Bring generalized harmonic, scalar–Gauss–Bonnet and superradiance runs to many GPUs, once moving holes work.",
    "agent_hours": [
     1.5,
     2
@@ -758,7 +758,7 @@
   {
    "item": "M1",
    "version": "after 1.0",
-   "title": "Domain decomposition over several machines",
+   "title": "Domain decomposition: over a network",
    "roadmap": "Test on a slowed-down link whether a fast network can keep up; build it only if two machines are at least 1.6 times as fast as one.",
    "agent_hours": [
     0.5,
