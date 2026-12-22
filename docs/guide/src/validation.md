@@ -161,12 +161,6 @@ pages.
   kernels have changed since; only the linear code's (`linear.cu`) are the same. Never run on an AMD card: stars on
   refined grids, piecewise-polytropic and tabulated equations of state, magnetic fields, neutrinos, BSSN, boson and Proca stars,
   generalized harmonic, scalar–Gauss–Bonnet, superradiance and cosmology. Run `gpu/test_on_amd.sh` on your card first.
-- **`[grid] boundary = "periodic"` works only for cosmology, and for a vacuum grid on the processor.** On the GPU a vacuum run with it
-  (for instance a black hole in a periodic box) gives wrong results without a message, and a star's run file ignores the key and uses the
-  radiative boundary, on the processor too. Cosmology runs are not affected. Use the radiative boundary for holes and stars.
-- **Your own matter with exactly six fields runs on the GPU with Maxwell's physics, without a message.** The GPU recognises
-  Maxwell by its number of fields. Run such a model on the processor, or give the evolver its `GpuMatter`
-  ([Your own matter](matter.md#on-the-gpu-gpumatter)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.
 - **`[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files.**

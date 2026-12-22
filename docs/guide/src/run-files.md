@@ -77,7 +77,7 @@ spacing = 0.5            # coarsest spacing
 points = 49              # per side; n ≡ 1 (mod 4) when levels > 1
 levels = 3               # nested boxes, spacing halved each
 centre = [0.0, 0.0, 0.0] # all levels are centred here
-boundary = "radiative"   # or "periodic": for cosmology, and for one vacuum grid on the processor
+boundary = "radiative"   # or "periodic": for cosmology, and for one grid without stars of fluid
 follow = 1               # optional: refined boxes follow puncture 1, or "mean" (the punctures' mean)
 follow_from = 1          # refined levels from this one on move (1 = every refined level; the coarsest never moves)
 # or, for several black holes: one chain of boxes per puncture (instead of follow)
@@ -549,6 +549,17 @@ whose horizon search cannot fit its level, or a puncture on a grid point. With t
 (`[gauge] initial = "one"`) it also refuses a puncture closer than half a cell (of the finest box holding it) to a grid
 point: the huge values next to it blow the gauge up in the first steps (a puncture of mass 1 at 0.30 or 0.45 cells
 from a point, h = 0.125, crashed by t = 0.375; from 0.5 cells on it ran); the pre-collapsed lapse has no such limit.
+
+**Keys that would change nothing** are refused by name when a format-3 file is read: `follow_from` without `follow`; `eta`
+without the Gamma driver; the gauge, `formulation`, `damping` and the dissipation with `cowling = true`; `[gauge] initial` for
+`tov`, `stars`, `boson_star` and `proca_star`, which bring their own lapse and shift; a grid `centre` other than the origin and
+`prolongation` for a star on one level; `lapse_at_puncture` with an `xcts` star, or without the solve's own lapse; `p_cut` and `n_s` without an initial magnetic
+field; `threshold` with `criterion = "none"`; an observer's `level` that the grid does not have; the `horizon` observer's
+`max_separation` and `retry_shrink` unless it searches for a common horizon, and its `centre`, `fast_below_lapse` and `fast_every`
+except in stars on refined levels; tracer keys of another placement; `track` with `kind = "flat"`; for `formulation = "gh"`, `follow` without a black hole
+on two or more levels, `exponent` without `mu_l`, `buffer` without `from_horizon`, and `from_horizon` without a `horizon` observer. A format-2 file with such a key
+is still read (the key is part of its checkpoints' identity), and `roemer check` prints a note. `boundary = "periodic"` is refused for
+stars of fluid in both formats.
 
 **Values that make no sense** are refused when the file is read: `t_end` and every observer's `every` must be
 positive, and `dissipation` lie between 0 and 1. (The Kreiss–Oliger term is ε/(64h) Σ h⁶∂⁶; 0.1 to 0.5 is usual,
