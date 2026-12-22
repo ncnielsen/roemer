@@ -8,3 +8,4 @@ Formal LaTeX documents, each with its compiled PDF next to it.
 - [api_design.md](api_design.md) — draft public API for release 0.1 (traits System/Matter/InitialData/Observer, Simulation builder with CPU/GPU/out-of-core backends, crate renames, TOML run files, tensor crate on stable); for review
 - [release_0.10_checklist.md](release_0.10_checklist.md) — release 0.10.0: what must hold before publishing, release tests, exact publish commands in order, website and guide steps, checks afterwards
 - [release_0.11_checklist.md](release_0.11_checklist.md) — release 0.11.0: the same for 0.11, with the two placeholders to fill (cosmology, card tests)
+- [release_0.12_checklist.md](release_0.12_checklist.md), [release_0.13_checklist.md](release_0.13_checklist.md) — the same for 0.12.0 and 0.13.0; the audits of their gates: [release_gate_0.12.md](release_gate_0.12.md), [release_gate_0.13.md](release_gate_0.13.md)

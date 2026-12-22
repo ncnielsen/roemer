@@ -1,0 +1,64 @@
+# The test records of the releases
+
+One file for each release, `<version>.json`: what was tested, on what hardware, how long it took and what came out. The
+website shows them, one page for each release. `benchmarks/tools/release_record.py` builds a record from the suites' logs. The only
+date in a record is the release's.
+
+## Making a record
+
+```sh
+R=benchmarks/tools/release_record.py
+python3 $R add 0.13.0 --name "Processor suite" --command "cargo test --workspace --release" \
+    --processor "PROCESSOR" --threads 32 --commit COMMIT --log suite_cpu.log
+python3 $R add 0.13.0 --name "Release integration test" --command "benchmarks/regression/run.sh" \
+    --log benchmarks/regression/logs/release_0.13.0.log       # card, driver and commit are in the log
+python3 $R released 0.13.0 YYYY-MM-DD
+python3 $R show 0.13.0
+python3 $R check 0.13.0                                       # complete, and every suite passed?
+```
+
+`add` puts one suite into the record and replaces a suite of the same name. It reads the output of `cargo test` and of pytest, and
+the logs of `benchmarks/regression/run.sh`. `--log` takes several files when a suite was run in parts. For a log without a `# git`
+or `# GPU:` line, give `--commit` and `--card`. `check` wants six suites, by these names: Processor suite; GPU suite, emulated; GPU
+suite on the card; Golden runs on the card; Release integration test; Python packages. Others may be added.
+
+A suite counts as failed when a test failed, when a test program started and gave no result (a crash or a cut log), when the log
+says so (a nonzero exit status, a tree with uncommitted changes), or when a quantity of the integration test did not pass.
+
+## The format
+
+| Key | Meaning |
+|---|---|
+| `format` | 1 |
+| `version` | the release, `X.Y.Z` |
+| `released` | the release date, `YYYY-MM-DD`; `null` before the release |
+| `suites` | the list of suites |
+
+Each suite:
+
+| Key | Meaning |
+|---|---|
+| `name`, `command` | what ran |
+| `commit` | the tested commit |
+| `hardware` | `processor` and `threads`, or `card` (and `driver`); what is not known is left out |
+| `passed`, `failed`, `ignored` | the numbers of tests |
+| `wall_time_s` | the test programs' running time in seconds, without compilation |
+| `verdict` | `passed` or `failed` |
+| `problems` | only if there are any: why it failed, beyond failed tests |
+| `cases` | integration test only: each simulation's `name` and `wall_time_s` |
+| `quantities` | integration test only: the list of measured quantities |
+
+Each quantity:
+
+| Key | Meaning |
+|---|---|
+| `case`, `name` | the simulation and the quantity, as in `benchmarks/regression/reference.toml` |
+| `reference`, `value` | numbers; `reference` is `null` if none is recorded, `value` is `null` if it could not be measured (`error` says why) |
+| `tolerance`, `tolerance_kind` | the largest difference allowed, `relative` or `absolute` |
+| `verdict` | `passed`, `failed` or `no reference` |
+| `paper` | only for a comparison with a paper: which number of which paper the reference is |
+
+The log's table rounds the tolerance to one digit; the exact one and `paper` come from `reference.toml` (`--reference`: the file at the
+tested commit, for a record of an earlier release).
+
+The tool's own tests: `python -m pytest benchmarks/tools/test_release_record.py`.

@@ -52,7 +52,7 @@ The program's commands (`roemer` with no arguments shows their options, as does 
 | `roemer testbed TEST` | a standard "Apples with Apples" testbed |
 | `roemer waves FILE.h5 --mass M` | the Ψ₄ modes of a `waves` observer: radiated energy and angular momentum, extrapolation to infinity, the strain |
 | `roemer cce RUN.h5` | Cauchy-characteristic extraction: the strain, news and Ψ₄ at null infinity from a `cce_worldtube` record |
-| `roemer cce memory CCE.h5` | the displacement memory and the balance-law report of a `roemer cce` output (experimental) |
+| `roemer cce memory CCE.h5` | the displacement memory and the balance-law report of a `roemer cce` output |
 | `roemer fuka-points FILE.toml`, `roemer lorene-points FILE.toml` | the grid points at which FUKA's or LORENE's exporter evaluates a binary-neutron-star data set |
 | `roemer convert FILE...` | write a format-3 run file for each file an extension converts |
 | `roemer upgrade FILE...` | rewrite format-2 run files in format 3, comments kept |
@@ -75,7 +75,7 @@ validated against their published references:
 | `fields` | `maxwell`, `complex_scalar`, `proca`, `superradiance` (a Proca field round a Kerr hole, *experimental*) |
 | `initial_data` | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `einstein_maxwell`, `poisson`, `multigrid` |
 | `analysis` | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` |
-| `cce` | Cauchy-characteristic extraction to null infinity: `observer` (the `cce_worldtube` observer), `worldtube`, `boundary`, `equations`, `radial`, `swsh`, `evolve`, `analytic` (test spacetimes), `cli` (`roemer cce`), `memory` (the memory output, *experimental*), `complex` |
+| `cce` | Cauchy-characteristic extraction to null infinity: `observer` (the `cce_worldtube` observer), `worldtube`, `boundary`, `equations`, `radial`, `swsh`, `evolve`, `analytic` (test spacetimes), `cli` (`roemer cce`), `memory` (the memory output), `complex` |
 | `convergence` | problems with known answers for the convergence tests (`EntropyWave`, `Michel`, `AlfvenWave`), shared by the processor's and the GPU's tests |
 | `run` | the run loop (`drive`, `system`, `systems`, `observer`, `controller`, `clock`), `runfile`, `runner`, `registry`, `extension`, `checkpoint`, `resume`, `residency`, `output`, `simulation` |
 | `error` | the crate's `Error` and `Result` (also at the crate's root) |

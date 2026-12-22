@@ -1,0 +1,77 @@
+# Release gate 0.13: audit, 22 Dec 2026
+
+Audit of what the 0.13 release gate asks for and what exists, on branch `release/0.13` (from `origin/main` bd2c334). Read-only for the
+physics: no number below was measured for this audit unless marked **(laptop)**; every other number is cited from the file, commit or
+coordination line it comes from. Open places are marked `TO FILL`.
+
+## The gate, from the decisions (distribution plan, decision log)
+
+- **D44**: 0.13 is small: D43 (the GPU crate's root), memory (judged again by plan_memory.md's marks), superradiance.
+- **D26/D30**: convergence or known-answer tests for the version's new modules.
+- **D33/D42**: comparisons by marks fixed beforehand; stopping rules fixed beforehand.
+- **D45**: every passed comparison leaves an automated test. **D53**: verification to 100 % (plan_verification_100.md).
+- **D54**: from 0.13 on every release has a test record (`benchmarks/release_records/`).
+- An element that fails its marks ships as experimental with its result stated (0.12's rule).
+
+## Summary table
+
+| Element | Known-answer test | D33 result | CPU = GPU | Status |
+|---|---|---|---|---|
+| Memory (`cce::memory`, `roemer cce` at l_max 24) | `deformed_worldtube_radiates_no_news` (fails at l_max 16); the CCE and memory tests of 0.12 | second judgement, marks of 568abf3 unchanged: **r = 30 passes every mark**; r = 50 misses M2 (0.9497, mark 0.95) | processor only | **validated at r = 30 only** |
+| CCE | unchanged | G1–G4 judged again on the same outputs: pass (`cce_gate_recheck2.json`) | processor only | met |
+| Superradiance | `the_finest_box_must_hold_the_ergoregion` | run 1 (101 points): Mω_I −4.73 % (mark 5 %), Mω_R +0.0016 % (0.5 %): pass; run 2 (121 points): TO FILL | SR1 (emulated and on the card) | TO FILL (validated only if run 2 is within 5 % too) |
+| Boson-star tracking | `the_finest_box_follows_a_moving_boson_star`; `a_horizon_is_searched_for_when_the_tracked_stars_are_no_punctures` | the M/11.5 step: not compared (below) | the step ran on the card | tracking met; the collision is a known limitation |
+| `[checkpoint] keep_last` | `keep_last_continues` on black holes, a star on one level, a star on refined levels: bit for bit | — | emulated GPU too | met |
+| Matter and sGB `fields` | `the_planes_hold_the_matter_field` (with stop and resume); sGB's own | output only | three visualisations ran on the card | met |
+| GPU crate's root (D43) | the whole suite | no change of results | — | met; the old → new list checked against the code |
+| D45: sGB, cosmology, CCE | in the release integration test | the papers' numbers and marks | on the card: TO FILL | 16 references to be recorded |
+| Magnetised merger, G2 on a finer grid (B2) | — | TO FILL (`plan_finer_g2.md`, "How B2 is read") | — | TO FILL; the prediction is that B2 does not settle G2 |
+| Test record (D54) | `benchmarks/tools/test_release_record.py` (5 tests, on 0.12.0's integration log) | — | — | tool ready; the record is complete when every suite has run |
+
+## Memory: the second judgement
+
+`verification/orbiting-binary/results/memory/README.md`, `memory_gate2.json`; stated in `plan_memory.md` before it was run; the only change since
+the first judgement is the default l_max 24.
+
+| Mark | r = 30 | r = 50 | Mark |
+|---|---|---|---|
+| M0 own strain against own news | pass | pass | ≤ 1 % |
+| M1 energy-flux balance law | 4.7 % pass | 3.1 % pass | ≤ 5 % |
+| M2 energy-flux memory against SXS | 0.994 pass | **0.9497 FAIL** | [0.95, 1.05] |
+| G4 memory growth against SXS | 0.988 pass | 0.983 pass | [0.8, 1.2] |
+
+One worldtube that passes every mark carries the claim (fixed before the first judgement), with the plan's reduced claim. The changelog and the
+guide say "at r = 30 only". M1 and M2 themselves are not in the release integration test (G1's news and G4 are).
+
+## Boson-star head-on at M/11.5 (half the published resolution)
+
+Coordination, 22 Dec 08:21–08:28 (iconia). The boxes followed the stars through both merges (t = 75 and 96). The stars collapsed; a horizon was found
+from the kept checkpoint at t = 136 (m_irr/M = 0.982). The run stopped with non-finite values at t = 194, growing from inside the horizon. E_rad was
+not measured, and nothing was compared with Helfer et al. 2021. The published resolution needs about 150 GB (merged boxes are cubes), not 64 GB.
+A test of the cause (dissipation) runs on the processor; it does not hold the release.
+
+The horizon search that was skipped for tracked boson stars existed on main only, between releases: it is not in the changelog.
+
+## Release tests
+
+| # | What | Command | Machine | Result |
+|---|---|---|---|---|
+| 1 | CPU suite and emulated GPU suite on the release commit | `~/runs/suite.sh release/0.13` | iconia (32 threads, GPU hidden) | TO FILL (branch fix/star-horizon-0.13 at dc7cee5: 754 and 139, 0 failed) |
+| 2 | Workspace build without warnings; `cargo test --workspace --release`; doc tests | checklist, section 2 | laptop, 4 threads | **(laptop)** not yet run |
+| 3 | GPU suite on the card with the ignored tests | checklist, section 2 | RTX 4090 | TO FILL |
+| 4 | Golden runs on the card | checklist, section 2 | RTX 4090 | TO FILL |
+| 5 | Release integration test (37 quantities), first run, then recorded, then once more | `benchmarks/regression/run.sh` | RTX 4090 | TO FILL |
+| 6 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** not yet run |
+| 7 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** not yet run |
+| 8 | The test record complete | `release_record.py check 0.13.0` | — | TO FILL (now: the Python packages only) |
+
+The kernels: no `gpu/src/*.cu` file has changed since v0.12.0.
+
+
+## Decisions
+
+1. **A checkpoint of 0.12 of a boson-star run with `[grid.chains]` makes `roemer run` panic** instead of giving a message: it holds no star
+   positions, and `star_tracking::centroids` then has no star to give a point to (`solver/src/run/systems/star_tracking.rs`, read from the code, not
+   run). The changelog says such checkpoints cannot be continued. A check of the number of positions in `TrackStars::restore` would give a plain
+   error. Not changed here (code).
+2. CITATION.cff's `date-released`, the changelog's date and the record's `released`: the release date.

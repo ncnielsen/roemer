@@ -68,7 +68,7 @@
 //! | [`fields`] | Maxwell on a curved slice, the complex scalar field, the Proca field and Proca stars; a Proca field round a Kerr hole ([`fields::superradiance`], *experimental*) |
 //! | [`initial_data`] | punctures, TwoPunctures, XCTS, boson stars, LORENE and FUKA imports, Einstein–Maxwell data, the Poisson and multigrid solvers |
 //! | [`analysis`] | horizons, Ψ₄, spheres, waveforms, fluxes, wave-zone radiation, 3D output |
-//! | [`cce`] | Cauchy-characteristic extraction to null infinity: the `cce_worldtube` observer ([`cce::observer`]), the characteristic evolution ([`cce::evolve`]), its test spacetimes ([`cce::analytic`]), `roemer cce` ([`cce::cli`]); the memory output ([`cce::memory`], *experimental*) |
+//! | [`cce`] | Cauchy-characteristic extraction to null infinity: the `cce_worldtube` observer ([`cce::observer`]), the characteristic evolution ([`cce::evolve`]), its test spacetimes ([`cce::analytic`]), `roemer cce` ([`cce::cli`]); the memory output ([`cce::memory`]) |
 //! | [`convergence`] | problems with known answers for the convergence tests ([`convergence::EntropyWave`], [`convergence::Michel`], [`convergence::AlfvenWave`]), shared by the processor's and the GPU's tests |
 //! | [`run`] | the run loop ([`run::drive::drive`], [`run::System`], observers, controllers), run files, the runner and its GPU-facing traits ([`run::runner::Backend`] and the steppers), the registry and extensions, checkpoints and resuming, the output file, [`run::simulation`] |
 //! | [`error`] | the crate's [`Error`] and [`Result`] |

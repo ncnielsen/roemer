@@ -117,8 +117,8 @@ inside the horizon, its surface points copying time derivatives along the ingoin
 `gpu/examples/superradiance.rs` runs it on the GPU and writes the field's energy and angular momentum outside the
 horizon against time; `SR_FILTER` makes cleaner start data by filtering an earlier run in time.
 
-It is **experimental and not validated**: against Dolan 2018 (arXiv:1806.01604) the frequency agrees but the growth
-rate misses its pass mark ([Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
+TO FILL (validated or experimental; this heading with it):
+against Dolan 2018 (arXiv:1806.01604) the frequency agrees; the growth rate TO FILL ([Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
 The programs refuse a layout whose finest box does not hold the ergoregion, √(4M² + a²) from the hole, and four points
 beyond it (`fields::superradiance_layout::check`; the message names the points per side that would; `SR_ANY_LAYOUT=1`
 runs such a layout anyway, for diagnostics): with the box's faces inside the ergoregion, a field grows by itself near
