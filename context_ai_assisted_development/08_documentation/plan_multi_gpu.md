@@ -270,6 +270,29 @@ For S3 and later:
 5. **Tests must be small.** The whole matrix takes 19 minutes of one processor thread, so it is an ignored test, run before a merge; the suite keeps nine short runs. S3's pass mark needs the same split.
 6. **Not yet known:** anything about a real card: speed, `cudarc`'s copies between contexts, launch cost. S0 and S8a.
 
+### 4c. S3 and S4: pass marks, fixed before the first run (22 December)
+
+"Identical" = 0 values differ in any bit, over every box and every time history, from the processor's `RefinedTree` and from `GpuRefinedTree` on one card, after **every** coarse step. The four emulated cards run as late as their events allow.
+
+**S3, fixed boxes.** Layout W: two chains as in GR4 but wider, so that the boxes are cut: 41 points, 2 × 25, 2 × 17, NewRad outside, the same asymmetric pulse.
+
+| Mark | Test |
+|---|---|
+| S3-a, in the suite | W, 2 coarse steps, 2 and 3 cards, blocks of about 8 points, scattered and in order; the same with Maxwell fields, 1 step. Identical. All tests of `multi` together (S1–S3) **under 2 minutes** with 4 threads |
+| S3-b, ignored test | W, 16 coarse steps, 1, 2, 3 and 4 cards, blocks of about 8 and 12, three assignments. Identical |
+| S3-c, must fail | each alone, on 2 cards: the halo exchange of one level left out; the parent patch of the step's end left out; the parent patches of the step's start and end exchanged; the restriction after the first half step instead of the second. Each must change values |
+| S2 again | GM1 and GM2 unchanged: a single grid is a tree of one level |
+
+**S4, boxes that move, merge and are regridded.**
+
+| Mark | Test |
+|---|---|
+| S4-a, in the suite | GR4's chains, the punctures of GR6 from just before the first merge, 6 steps with moves and one merge, 2 cards. Identical. `multi` together (S1–S4) **under 3 minutes** with 4 threads |
+| S4-b, ignored tests | GR5 (40 steps, moves in all directions, at least 10, **no** whole-state transfer), GR6 (48 steps, two merges, one download and upload for each follow that merges), GR7 (32 steps, 16 regrids, at least 5 that change the boxes), each on 2 and 3 cards. Identical |
+| S4-c, must fail | after a move: the new layer left out; the children's old time history kept. Each must change values |
+
+If a mark is missed, the work stops there.
+
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
 All recommendations were accepted.
