@@ -259,7 +259,7 @@ Nothing runs to the end, so the initial-data, stability and horizon questions of
 - **S1.** `gpu/src/emulate/queue.rs`: an emulated card's operations run only when something waits for them, so a missing event gives old values every time. A kernel given another card's buffer panics; so does freeing memory another card still copies from.
 - **S2.** `gpu/src/multi/`: cuts, owners and halo lists (`cuts.rs`), `BlockedZ4c` (`mod.rs`), three kernels (`block.cu`). z4c.cu's arithmetic is shared, not copied: only the place of a value in memory is a macro.
 - **Results.** GM1, the whole matrix of the pass mark (75 runs): 0 values differ from one card and from the processor. GM2: without one message, without the copies' event, or without the event that protects the mail from being overwritten, most values differ.
-- **Checks (emulated, no card):** the crate's suite 118 passed, 4 ignored (before: 112 and 3), golden runs 22 of 22. With fused multiply-adds GM1 fails, as it must.
+- **Checks (emulated, no card):** the crate's suite 120 passed, 4 ignored (before: 112 and 3), golden runs 22 of 22. With fused multiply-adds GM1 fails, as it must.
 - **One card is untouched:** old and new z4c.cu compile to the same machine code (g++, as the emulator does) for every kernel and function but the two of the outer band, where an integer sum is written differently.
 
 For S3 and later:
