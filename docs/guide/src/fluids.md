@@ -106,7 +106,7 @@ protons) per baryon. Nuclear physics provides them as tables. The software reads
 [stellarcollapse.org](https://stellarcollapse.org/equationofstate.html) (O'Connor & Ott 2010, Class. Quantum Grav.
 27, 114103): HDF5 files with log₁₀ ρ (g/cm³), log₁₀ T (MeV) and Y_e on uniform axes, and on the grid of all three
 log₁₀ p, log₁₀(ε + energy_shift), ∂p/∂ρ|_ε, ∂p/∂ε|_ρ and the chemical potentials μ_e, μ_p, μ_n (the layout and units
-as GRHayL's reader, the code family of the frontier study). The frontier study (Wen et al. 2026,
+as GRHayL's reader, the code family of the frontier reproduction). The frontier reproduction (of Wen et al. 2026,
 arXiv:2605.30548) uses the APR equation of state as a table made with SROEOS (Schneider et al. 2017, 2019), extended
 to low densities with the Timmes EOS; any table in this layout can be used.
 
@@ -331,7 +331,7 @@ temperature_power = 0.4                # with [fluid.eos] atm_temperature = 0.01
   τ and changes only the primitives. The comparison is under [Interventions](#interventions).
 
   `"keep_density"` is the default because of the merger benchmark's coarse run: with it the rest mass lost to the
-  merger is 275 times smaller (`studies/neutron-star-merger/results/README.md`). A run file without the key
+  merger is 275 times smaller (`verification/neutron-star-merger/results/README.md`). A run file without the key
   that resumes a checkpoint of 0.9 continues with
   `"atmosphere"`, the treatment it was started with, and says so in the log; `roemer run --from` (a branch) takes
   the run file's treatment. With the magnetic field (`[fluid] mhd = true`) the default is
@@ -367,11 +367,11 @@ The largest density at t = 10 is the same to five digits in every run of one sch
 ten in the floor: at 10⁻¹⁰ it is mostly the reset of the stars' thin outer layer below 100 ρ_atm, not a numerical
 loss. With MC–HLLE on this coarse grid the loss is the scheme's own, whatever the floor.
 
-**What it does on a large grid.** The coarse benchmark file of `studies/neutron-star-merger` (seven levels, finest
+**What it does on a large grid.** The coarse benchmark file of `verification/neutron-star-merger` (seven levels, finest
 spacing 0.375, outer boundary at 1056), on the processor to t = 12, at the default floor and at two lower ones, all
 with the fallbacks at the densities above. (These runs used η = 0.2 for the Gamma driver; with the default η = 2 that
 file stops in its second coarse step at any floor: η times the coarsest step must stay at or below 2, which run
-files are checked for. The study's README has the details and the choice η = 0.25.)
+files are checked for. The reproduction's README has the details and the choice η = 0.25.)
 
 | | ρ_atm = 10⁻¹⁰ | 10⁻¹⁶, `pressure_floor = 1e-22` | 10⁻¹³ with `profile = { r0 = 60, power = 3 }` |
 |---|---|---|---|
@@ -466,7 +466,7 @@ arXiv:2406.05126). The threshold
 arXiv:2409.10384). Thierfelder, Bernuzzi, Hilditch, Brügmann & Rezzolla (2011, Phys. Rev. D 83, 064022, arXiv:1012.3703; not the binary paper of Thierfelder, Bernuzzi & Brügmann cited elsewhere) collapsed this very star with and without
 setting the matter to the atmosphere well inside the horizon and saw no difference. The horizon is needed as
 well as the lapse because, in a collapse, the lapse at the centre falls below 0.2 long before any horizon exists
-(at t ≈ 37 against 55 in the collapse run of Study 2, `collapse_vm001_h025_box12`), and the star must not be touched then.
+(at t ≈ 37 against 55 in the collapse run of the unstable-star reproduction, `collapse_vm001_h025_box12`), and the star must not be touched then.
 
 The excision itself changes nothing outside the horizon. But the resets described below ("Just outside the
 horizon") also act outside it, and without any horizon: a run is computationally equivalent to one without them only where
@@ -474,7 +474,7 @@ neither the excision nor those resets act. The log and the output's attribute `f
 the horizon is removed from the grid, which is what happens anyway as the matter falls in.
 
 **Finding the horizon in time.** The excision can only act once the horizon has been found, and a fluid left alone
-near a young black hole fails within some ten M (Study 2: 7 to 13 M after the horizon formed, for a black hole of
+near a young black hole fails within some ten M (the unstable-star reproduction: 7 to 13 M after the horizon formed, for a black hole of
 1.45; twice that for a merger's remnant). A `horizon` observer that searches every 24 M can find it that much too
 late. So on refined grids it searches more often once a collapse is under way: when the lapse at its centre has
 fallen below `fast_below_lapse` (default 0.3), the next search comes after `fast_every` (default a quarter of
@@ -506,7 +506,7 @@ a finer level, so this is really an error"; Mösta et al. 2014). GR-Athena++ and
 at each place, so they have no such cells (Stone et al. 2020).
 
 This is what stopped the coarse merger benchmark at t = 4782, as the remnant collapsed: a NaN in box (1, 0), the
-level of spacing 12, at (−18, 6, −6), deep under the levels of spacing 6 to 0.375 (see the study's README).
+level of spacing 12, at (−18, 6, −6), deep under the levels of spacing 6 to 0.375 (see the reproduction's README).
 
 **Just outside the horizon.** The black hole grows as it swallows the remnant's matter, and the cells just outside
 its horizon are in the strong field: there the lapse is barely above the excision lapse and √γ is tens. The medium
@@ -607,7 +607,7 @@ output's attribute `fluid_interventions`. Checkpoints keep the counters (the out
 `fluid_budget_pending`), so a resumed run writes the rows of one run straight through.
 
 **Keeping the rest mass of failed surface recoveries.** A small CPU analogue of the merger
-benchmark (`studies/neutron-star-merger/runs/budget_analogue_cpu.toml`): two Γ = 2 stars on an orbit, the
+benchmark (`verification/neutron-star-merger/runs/budget_analogue_cpu.toml`): two Γ = 2 stars on an orbit, the
 benchmark's `[fluid]` settings, finest spacing 1, run to t = 300. Rest mass is given as a fraction of its initial
 value:
 
@@ -625,7 +625,7 @@ too-small τ, so some of them later meet τ ≤ 0 and are reset there. `keep_den
 which leaves almost nothing for those resets. The same cell is corrected again in many steps: at ε = 10⁻⁶ the Newton
 recovery of the corrected state is at its round-off. That is why there are more corrections than resets. `keep_density` is the default (above). The
 merger benchmark's coarse run with it lost 275 times less rest mass to the merger
-(`studies/neutron-star-merger/results/README.md`).
+(`verification/neutron-star-merger/results/README.md`).
 
 ## Stars on refined grids
 
@@ -825,7 +825,7 @@ card, `cargo test --release -p numerical-relativity-gpu --features emulate -- sc
 The fluid is a field: it tells you how much matter is where, but not where a given piece of matter came from or
 where it goes. Tracers answer that. They are massless markers carried along by the fluid, and each one keeps a
 history: its position, the density and specific internal energy ε of the matter around it (ε, from the run's equation
-of state, is the temperature proxy), its velocity, and whether that matter is unbound. That is what ejecta studies need (how
+of state, is the temperature proxy), its velocity, and whether that matter is unbound. That is what research on ejecta needs (how
 much matter leaves, how fast, how hot it was on the way out) and what shows mixing in a merger.
 
 A tracer moves with the fluid's coordinate velocity, dx^i/dt = α v^i − β^i, with v^i the Eulerian velocity of

@@ -5,7 +5,7 @@
         [--extent 60] [--mask 8] [--vmax 0.035] [--height 3.5] [--smooth 1.0] [--width 960] [--fps 18] [--spin 50]
 
 RUN_fields.xmf: the plane output (z = 0) of a `fields` observer, as written by
-studies/orbiting-binary/runs/binary_r1_movie.toml; RUN.h5: the same run's results (its 'track' series and its
+verification/orbiting-binary/runs/binary_r1_movie.toml; RUN.h5: the same run's results (its 'track' series and its
 'horizon' series). Writes OUT.mp4 (H.264, yuv420p, faststart), OUT.webm (VP9, when ffmpeg has libvpx-vp9) and a
 poster OUT_poster.webp (and .png) at --at.
 

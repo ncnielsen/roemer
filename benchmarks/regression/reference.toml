@@ -39,14 +39,14 @@
 # GPU: Bowen-York data, chains of boxes moving and merging, individual and common horizons with AKV spin, Psi4
 # modes at r = 30, 40, 50. About 2 h on an RTX 4090. Series: horizon_2 = the horizon around puncture 1 (observer 2),
 # horizon_3 = the common horizon (observer 3), waves (observer 4). M = M1 + M2 = 1.01.
-# References from studies/orbiting-binary/results/binary_r1.h5 (13 Dec 2026, after the Bowen-York fix; the values
-# of studies/orbiting-binary/results/README.md).
+# References from verification/orbiting-binary/results/binary_r1.h5 (13 Dec 2026, after the Bowen-York fix; the values
+# of verification/orbiting-binary/results/README.md).
 [[case]]
 name = "r1"
 # References re-recorded 14 Dec 2026 on the RTX 4090 after the merge-sizing fix (merged boxes now cover their boxes
 # at any orientation, so R1's merged boxes are larger): the six values moved by 1e-5 to 8e-5 relative, about a hundred
 # times less than R1's resolution error; common_horizon_from unchanged. Star and head-on were unchanged bit for bit.
-run_file = "studies/orbiting-binary/runs/binary_r1.toml"
+run_file = "verification/orbiting-binary/runs/binary_r1.toml"
 gpu = true
 end = "completed"
 
@@ -113,17 +113,17 @@ tolerance_kind = "absolute"
 
 # ---------------------------------------------------------------------------------------------------------------
 # Case 2: collapse of the unstable neutron star (K = 100, Gamma = 2, rho_c = 7.993e-3) with an inward velocity kick
-# -0.01 r/R, spacing 0.25, half-width 12, on the GPU (study 2, studies/unstable-star-collapse): TOV data, the fluid
+# -0.01 r/R, spacing 0.25, half-width 12, on the GPU (the unstable-star reproduction, verification/unstable-star-collapse): TOV data, the fluid
 # coupled to Z4c, the horizon finder with the rest mass outside. About 15 min on an RTX 4090 (longer since the run
 # goes on to t = 80). Until 14 Dec 2026 the run stopped at t = 62 with a non-finite state inside the black hole;
 # since then the fluid is held at the atmosphere where alpha < 0.2 inside the apparent horizon (hydro-excision,
 # `[evolution] fluid_excision_lapse`), from the horizon's first output at t = 55, and the run completes. Proposed
-# values from studies/unstable-star-collapse/results/collapse_tests/collapse_vm001_h025_box12.h5 (13 Dec 2026,
+# values from verification/unstable-star-collapse/results/collapse_tests/collapse_vm001_h025_box12.h5 (13 Dec 2026,
 # 04:39, release 0.4.0 code). The values up to t = 55 come before the excision acts and are unchanged by it; those
 # after it (t = 61) are to be recorded again on the GPU with the excision.
 [[case]]
 name = "star"
-run_file = "studies/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml"
+run_file = "verification/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml"
 gpu = true
 
 [[case.quantity]]

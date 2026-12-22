@@ -55,8 +55,7 @@ name, omega0, radius, E_ffi, J_ffi, E_caps_ffi, J_caps_ffi
 
 These two files let you tell, long afterwards, exactly what produced a result.
 
-- `<name>.toml` is the run file as read, with every value explicit (format 1). The study's result folders in
-  the repository hold `<name>.run` instead, the same in a `key = value` form.
+- `<name>.toml` is the run file as read, with every value explicit (format 1).
 - `<name>.provenance.txt` records the program version, the git commit it was built from
   (`-modified` if the source had uncommitted changes) and the run file.
   The HDF5 outputs of format-3 (and format-2) runs keep the same in their attributes `version` and `git_commit`. A program built
@@ -183,7 +182,7 @@ python3 benchmarks/tools/render_fields.py results/binary_r1_movie_fields.xmf --m
 By default it shows two panels: χ near the black holes, and r Re Ψ₄ over the whole plane (multiplied by the
 radius so the waves keep their brightness as they spread out), with the time in M. It writes MP4 when ffmpeg is
 installed, and otherwise an animated GIF or WebP. `--help` lists the choices (other fields, sizes, colour scale).
-It needs numpy, h5py and matplotlib. The run file `studies/orbiting-binary/runs/binary_r1_movie.toml` is the R1
+It needs numpy, h5py and matplotlib. The run file `verification/orbiting-binary/runs/binary_r1_movie.toml` is the R1
 binary with such an observer.
 
 **Disk space.** `roemer check` tells you the size of one output and of all of them (for the boxes as laid out

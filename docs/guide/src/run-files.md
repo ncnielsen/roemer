@@ -7,11 +7,11 @@ set up, how to evolve it and what to measure. This chapter lists the keys it can
 > levels, black holes, neutron stars, observers, one HDF5 output file); see [Format 3](#format-3)
 > below. If you're starting something new, that's the one you want. Format-2 files are read too, and
 > `roemer upgrade` rewrites them in format 3 ([From format 2](#from-format-2)). Format 1 is **frozen**: it keeps working for reproducing the
-> study, but gets no new features; new runs use format 3. See [Format versions](#format-versions).
+> research project, but gets no new features; new runs use format 3. See [Format versions](#format-versions).
 
 A format 1 run file is TOML with `format = 1` and five sections. Units: G = c = 1, so lengths and
 times are in the same unit L (for example, L = 1 m). The defaults are the baseline protocol of
-the study, so a file only needs to say what differs from it.
+the research project, so a file only needs to say what differs from it.
 
 ## `[grid]`
 
@@ -59,9 +59,6 @@ All radii must lie at least 1 inside the box.
 | `checkpoint_minutes` | 15.0 | Interval between checkpoints |
 
 ## Run files without a `format` line
-
-The study's `key = value` files (no `format` line, usually `<name>.run`) are not read. Version 0.9.1 of the program
-converts them to format 1 without loss; install it in a folder of its own, beside the current one:
 
 ```sh
 roemer-0.9/bin/roemer convert old.run      # writes old.toml

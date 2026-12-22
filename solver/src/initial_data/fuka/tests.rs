@@ -593,7 +593,7 @@ fn a_fuka_run_equals_superposed_table_stars() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-// ---- the frontier study's combination (0.10): M1 with FUKA data and a table, the atmosphere's bounds ----
+// ---- the frontier reproduction's combination (0.10): M1 with FUKA data and a table, the atmosphere's bounds ----
 
 /// A synthetic table with the neutrino rates' composition (as the M1 run-file test's), in a fresh directory.
 fn m1_table_dir(tag: &str) -> (std::path::PathBuf, std::path::PathBuf) {
@@ -617,7 +617,7 @@ fn m1_fluid(table: &Path, atm_temperature: f64) -> String {
     format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = {atm_temperature}\n", table.display())
 }
 
-/// `[neutrinos]` (M1, and leakage) with FUKA data and a table (the frontier study's combination, refused before):
+/// `[neutrinos]` (M1, and leakage) with FUKA data and a table (the frontier reproduction's combination, refused before):
 /// accepted and described; the cells start in the table's cold β-equilibrium at FUKA's T_beta (Y_e and T of the
 /// data, as the TOV stars' cells do), the radiation at zero (M1's default, `initial = "zero"`); a binary with one
 /// chain of boxes per star following it, coupled to Z4c, M1 on, runs, and stopped with a checkpoint and resumed

@@ -1,7 +1,7 @@
 //! Ideal general-relativistic magnetohydrodynamics: the magnetic field of the cell-centred fluid,
 //! kept divergence-free by evolving the vector potential on a staggered grid in the generalized Lorenz gauge.
 //!
-//! **What and why.** The frontier study (`studies/frontier-bns`) sets out to reproduce Wen, Kalinani, Chabanov, Campanelli, Ciolfi & Zlochower
+//! **What and why.** The frontier reproduction (`verification/frontier-bns`) repeats the work of Wen, Kalinani, Chabanov, Campanelli, Ciolfi & Zlochower
 //! 2026 (arXiv:2605.30548, model 0000), who evolve the magnetised neutron stars with IllinoisGRMHD (IGM: Etienne,
 //! Paschalidis, Haas, Mösta & Shapiro 2015, Class. Quantum Grav. 32, 175009, arXiv:1501.07276): "IGM evolves the
 //! vector potential using the generalized Lorenz gauge [Etienne, Paschalidis, Liu & Shapiro 2012, Phys. Rev. D 85,

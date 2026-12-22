@@ -1,5 +1,5 @@
 //! The golden strings of checkpoint identity version 1 (0.10 step 1, C1.2; design `design_0.10_step1.md`, section 7,
-//! test 4): for every format-2 run file under `benchmarks/runs` and `studies/*/runs`, the frozen printers of
+//! test 4): for every format-2 run file under `benchmarks/runs` and `research/*/runs` and `verification/*/runs`, the frozen printers of
 //! `checkpoint::identity_v1` give the strings 0.9 wrote into checkpoints, the run file's `Debug` form with the device
 //! "cpu" and with "gpu" (both accepted on resume). Recorded at 0.9.2 + keep_density (main dd3e5ca) as SHA-256 per file in
 //! `golden/identity_v1.txt`, from the types' `Debug` itself, so the record does not depend on the printers.
@@ -30,15 +30,17 @@ fn run_files() -> Vec<PathBuf> {
     }
     let mut files = Vec::new();
     walk(&root().join("benchmarks/runs"), &mut files);
-    for s in std::fs::read_dir(root().join("studies")).unwrap().flatten() {
-        walk(&s.path().join("runs"), &mut files);
+    for top in ["research", "verification"] {
+        for s in std::fs::read_dir(root().join(top)).unwrap().flatten() {
+            walk(&s.path().join("runs"), &mut files);
+        }
     }
     // (generalized harmonic and scalar–Gauss–Bonnet run files have identities of their own, the run file's text)
     files.retain(|f| {
         let t = std::fs::read_to_string(f).unwrap();
         numerical_relativity::run::runfile::is_run_file(&t) && !numerical_relativity::spacetime::gh::runfile::is_gh(&t) && !numerical_relativity::spacetime::sgb::runfile::is_sgb(&t)
     });
-    // a run file whose external data (the frontier study's table, outside the repository) are missing can't be
+    // a run file whose external data (the frontier reproduction's table, outside the repository) are missing can't be
     // parsed here, nor did it exist at 0.9: skipped with a note, as identity_v2_golden does
     files.retain(|f| match numerical_relativity::run::runfile::parse(&std::fs::read_to_string(f).unwrap()) {
         Err(e) if e.contains("No such file or directory") => {

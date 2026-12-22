@@ -1,0 +1,115 @@
+# The RERUN of bns_apr_0000_coarse.toml (the Author, 20 Dec 2026): p_cut = 0.04 instead of 0.4, release 0.10's code
+# (so the new default prolongation, mc, where the first run had minmod), to about 5 ms after the merger. Everything
+# else is the same. It tests G2 (merger at 17.6 ± 0.5 ms, 5-6 orbits) and G4 (E_mag at least x4 within 3 ms, 0.7-6e50
+# erg at 4 ms), marks unchanged. What follows is the first file's description.
+#
+# The frontier study, coarse resolution (0.10's release gate, decision D23): model 0000 of Wen, Kalinani, Chabanov,
+# Campanelli, Ciolfi & Zlochower 2026 (arXiv:2605.30548v2): two non-spinning stars of 1.35 M☉ (gravitational mass,
+# each in isolation), 45 km apart, the APRLDP table, a confined poloidal field (E_mag = 2.5e49 erg), gray M1
+# neutrinos. See ../README.md for the paper's setup, the numbers to compare with, and where this file deviates.
+#
+# Finest spacing 0.25 (369 m; the paper: 223 m low, 177 m standard resolution); 8 levels, spacing 32 … 0.25; outer
+# boundary at 1024 (1512 km; the paper: 51 500 km with reflection symmetry in z); level 7 the common region (105³,
+# half-width 26) that holds both chains and where they merge; level 8: one box of 69³ (half-width 8.5) per star,
+# following it. The stars' coordinate radius is about 7.1 (10.4 km), so each chain box has 1.4 (2 km) to spare.
+# After the merger the two finest boxes become one of 137³ (half-width 17, 25 km).
+#
+# Paths are relative to verification/frontier-bns/, where roemer runs (cd there first). data/ is not in the repository:
+#   data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5   the table (1.1 GB), from data_recipe/ step 2
+#   data/fuka_apr_0000_coarse.values                              fuka-export-v3 at this file's points
+# The commands are in ../README.md, "Running it".
+format = 3
+[grid]
+spacing = 32.0
+points = 65             # levels 1–6: half-width 32 × spacing (1024, 512, …, 32)
+levels = 8
+[grid.chains]
+from = 7         # level 8 (the finest) holds one box per star; level 7 is the common region
+common_points = 105     # half-width 26: the chains (centres ±15.24, half-width 8.5) and four parent cells
+points = 69       # half-width 8.5
+[initial_data]
+kind = "fuka"
+file = "data/fuka_apr_0000_coarse.values"
+eos_tolerance = 0.05   # as the first run had (381255d); at 0.01 the import check refuses the data (log, 20 Dec 2026)
+# the stars' centres: replace with what `fuka-export-v3 --centres` prints for the res-11 solution (FUKA 3.0 puts the
+# centre of mass at the origin; 22.5 km = 15.2374 is the value before eccentricity reduction)
+[[initial_data.star_centre]]
+position = [-15.237452, 0.0, 0.0]   # fuka-export-v3 --centres, FUKA 3.0 res 11 ECC_RED (18 Dec 2026)
+[[initial_data.star_centre]]
+position = [15.237452, 0.0, 0.0]
+[gauge]
+initial = "from-data"  # FUKA's lapse and shift
+eta = 0.2               # η·Δt = 1.6 on the coarsest level (Δt = 8; roemer check requires ≤ 2); the same in all three files
+[evolution]
+dissipation = 0.5       # Kreiss–Oliger as Study 4 (its coarse run failed with 0.1 after the merger)
+t_end = 4800.0          # 23.6 ms: about 4.8 ms after the merger if it comes at 18.85 ms as in the first run: G2, G4a, G4b
+[evolution.damping]
+kappa1 = 0.02           # Z4c's damping as Study 4 (Cook et al. 2023); the paper does not state its gauge parameters
+kappa2 = 0.0
+[device]
+kind = "gpu"
+[fluid]
+reconstruction = "ppm"  # IllinoisGRMHD's (sec. II.1)
+riemann = "hlle"        # HLL (sec. II.1); the field needs HLLE
+excision_lapse = 0.2    # only if the remnant collapses, which it does not in the paper (sec. IV: long-lived to 63 ms)
+mhd = true
+e_mag = 1.399e-5        # E_mag = 2.5e49 erg at t = 0 (sec. II.2, eq. 3), in M☉c² = 1.787e54 erg
+n_s = 2                 # A_phi = A_b R² max(P − P_cut, 0)² (eq. 2)
+p_cut = 0.04            # the text says 0.4 (sec. II.2), but the stated B_max = 3.6e16 G is met by 0.04 (results/emag_pcut004)
+[fluid.eos]
+kind = "tabulated"
+table = "data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5"
+cold_temperature = 0.01 # MeV: FUKA's T_beta, the paper's β-equilibrated slice at T = 0.01 MeV (sec. II.2)
+atm_temperature = 0.01  # MeV: the paper's T* (eq. 6); its fall-off: [fluid.atmosphere] temperature_power
+[fluid.atmosphere]
+rho_atm = 9.99e-14      # the paper's rho* = 6.17e4 g/cm³ (sec. II.3.1, eq. 4) in units of M☉/(G M☉/c²)³ = 6.176e17 g/cm³
+# The paper (sec. II.3.1): rho* within r* = 74 km (50.11), rho*(r*/r)^6 beyond, never below the table's lowest
+# density (eq. 4; our table, without the Timmes extension, ends at 114 g/cm³ = 1.852e-16, which the fall-off reaches at
+# 211 km); T* = 0.01 MeV within r*, T*(r*/r)^0.4 beyond, never below the table's lowest temperature (eq. 6).
+profile = { r0 = 50.11, power = 6.0 }
+rho_floor = "table"
+temperature_power = 0.4
+[neutrinos]
+scheme = "m1"           # THC_M1 (Radice et al. 2022): gray, nu_e, anti-nu_e, nu_x (sec. II.1)
+closure = "minerbo"
+[[observe]]
+kind = "track"
+every = 8.0
+[[observe]]
+kind = "fluid"          # rest mass, rho_max, rho and alpha at the centre
+every = 8.0
+[[observe]]
+kind = "magnetic"       # E_mag (eq. 3), B_max: Figs. 5, 6 and the B_max = 3.6e16 G of sec. II.2
+every = 8.0
+[[observe]]
+kind = "neutrinos"      # luminosities through r = 740 km (501.1), the paper's detector (Fig. 15), and 148 km
+every = 8.0
+radii = [100.0, 501.1]
+[[observe]]
+kind = "waves"          # Psi_4 up to l = 4; the paper extracts at 740 km (501.1), here closer (README, deviations)
+every = 8.0
+radii = [100.0, 150.0, 200.0, 300.0]
+l_max = 4
+[[observe]]
+kind = "constraints"
+every = 48.0
+level = 7               # the common region
+[[observe]]
+kind = "horizon"        # the paper's remnant does not collapse within 63 ms after the merger: a check
+every = 96.0
+r0 = 2.0
+[[observe]]
+kind = "tracers"        # ejecta by the Bernoulli criterion (eq. A2); the paper places 96 000 by density
+every = 24.0
+count = 10000
+unbound = "bernoulli"
+[[observe]]
+kind = "fields"         # the orbital plane, for films
+every = 48.0
+fields = ["rho", "b2"]
+plane = "xy"
+[[observe]]
+kind = "fields"         # the meridional plane: the polar outflow, for films (cf. Figs. 1, 11)
+every = 48.0
+fields = ["rho", "b2"]
+plane = "xz"

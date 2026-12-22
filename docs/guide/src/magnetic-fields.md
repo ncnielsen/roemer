@@ -10,7 +10,7 @@ the size of the magnetic energy did **not** agree with the paper. Do not rely on
 
 ## Why these methods
 
-The frontier study sets out to reproduce the magnetised binary neutron star of Wen, Kalinani, Chabanov, Campanelli,
+The frontier reproduction repeats the magnetised binary neutron star of Wen, Kalinani, Chabanov, Campanelli,
 Ciolfi & Zlochower 2026 ([arXiv:2605.30548](https://arxiv.org/abs/2605.30548), model 0000). They evolve the matter
 with IllinoisGRMHD (Etienne, Paschalidis, Haas, Mösta & Shapiro 2015, Class. Quantum Grav. 32, 175009,
 [arXiv:1501.07276](https://arxiv.org/abs/1501.07276)), and their section II names its methods: PPM reconstruction,

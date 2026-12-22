@@ -134,7 +134,7 @@ steps and the memory. The observers write:
   is `["delta", "hTT_xy"]`. The plane passes through the box's centre unless `plane_at` is given. The wave's projection
   takes six Fourier transforms of the whole box per output, also for a plane. At second order the tensor part depends
   on the slicing, so the picture shows the waves in the run's gauge. The run
-  file `studies/scalar-induced-gw/runs/sigw_n256_a1e-3_film.toml` writes 200 planes.
+  file `verification/scalar-induced-gw/runs/sigw_n256_a1e-3_film.toml` writes 200 planes.
 
 **Cost.** One RK4 step updates 26 values per point. On the GPU the box is padded with three ghost layers (the
 periodic boundary) and needs 872 bytes per padded point: 256³ takes 15.7 GB (an RTX 4090 holds it), the papers'
@@ -171,7 +171,7 @@ over the run; that has not yet been shown at a useful size.
 
 A boundary that lets the perturbation leave (a radiative condition about the expanding background, as a Sommerfeld
 condition is about flat space) or a matched exterior (an FLRW region joined to a refined interior) needs an outgoing
-condition for the fluid and for the spacetime about a time-dependent background; that waits for a study that needs
+condition for the fluid and for the spacetime about a time-dependent background; that waits for a research project that needs
 long runs of an isolated perturbation.
 
 ## Verification
@@ -180,7 +180,7 @@ Validated against Ning et al. 2026 (Fig. S2 of the Letter's Supplemental Materia
 A_ζ = 10⁻⁶ and 10⁻³), after a change of criterion that is on record; each module also converges on cheap problems
 with known answers (tests in `cosmology::convergence` and `cosmology::tests`). The FLRW exterior is measured, not
 validated. Results: [Cosmology](https://numericalsolution.com/verification/cosmology.html). The comparison's run files
-are `studies/scalar-induced-gw/runs/sigw_n256_*.toml` (about an hour each on an RTX 4090).
+are `verification/scalar-induced-gw/runs/sigw_n256_*.toml` (about an hour each on an RTX 4090).
 
 ## Not yet
 

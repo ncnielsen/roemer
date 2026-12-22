@@ -91,12 +91,12 @@ The tests, their options and the settings that matter are in [Standard benchmark
 Unit tests check the parts; before every release a few real simulations are also run end to end (run file,
 initial data, evolution on the GPU, refinement boxes moving and merging, horizon finder, wave extraction,
 analysis) and their results compared with stored reference values. This catches regressions that only show in a
-whole run. There is one case per study, at coarse resolution, about 3 hours on an RTX 4090 in total:
+whole run. There is one case per reproduction, at coarse resolution, about 3 hours on an RTX 4090 in total:
 
 | case | run file | quantities |
 |---|---|---|
-| `r1` | `studies/orbiting-binary/runs/binary_r1.toml` (orbiting binary, about 2 hours) | final χ, M_H and J_akv of the common horizon (mean over t ≥ 220), time of the peak of \|Ψ₄ (2,2)\| at r = 40, E_rad and J_z,rad extrapolated to infinity (as `roemer waves --mass 1.01 --order 1`), time the common horizon is first found |
-| `star` | `studies/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml` (collapsing neutron star, about 15 minutes) | horizon formation time, horizon mass and rest mass outside at t = 61, central density at t = 20, 40, 50, the time the run stops (inside the black hole, expected) |
+| `r1` | `verification/orbiting-binary/runs/binary_r1.toml` (orbiting binary, about 2 hours) | final χ, M_H and J_akv of the common horizon (mean over t ≥ 220), time of the peak of \|Ψ₄ (2,2)\| at r = 40, E_rad and J_z,rad extrapolated to infinity (as `roemer waves --mass 1.01 --order 1`), time the common horizon is first found |
+| `star` | `verification/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml` (collapsing neutron star, about 15 minutes) | horizon formation time, horizon mass and rest mass outside at t = 61, central density at t = 20, 40, 50, the time the run stops (inside the black hole, expected) |
 | `headon` | `benchmarks/runs/black_holes/head_on_gpu.toml` (head-on collision, 30 to 40 minutes) | time the common horizon is first found, final irreducible mass, radiated energy at r = 10 |
 
 The definitions, reference values and tolerances are in `benchmarks/regression/reference.toml`, each tolerance

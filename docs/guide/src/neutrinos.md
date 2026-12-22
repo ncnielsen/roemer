@@ -29,7 +29,7 @@ The other keys and the observer's columns are in the [run-file reference](run-fi
 
 ## Which scheme, and why
 
-The frontier study (Wen et al. 2026, arXiv:2605.30548) evolves neutrinos with THC_M1 next to IllinoisGRMHD.
+The frontier reproduction (of Wen et al. 2026, arXiv:2605.30548) evolves neutrinos with THC_M1 next to IllinoisGRMHD.
 THC's weak rates cite Galeazzi et al. 2013 (Phys. Rev. D 88, 064009) and Radice et al. 2016 (MNRAS 460, 3255);
 both follow "very closely" the leakage of Ruffert, Janka & Schäfer 1996 (A&A 311, 532, appendices A and B).
 IllinoisGRMHD's own leakage, NRPyLeakage in GRHayL (Werneck et al. 2023, Phys. Rev. D 107, 044037, sec. II.B),
@@ -106,7 +106,7 @@ every = 1.0
 radii = [50.0, 100.0]     # luminosities through these spheres
 ```
 
-The frontier study (Wen et al. 2026) evolves its neutrinos with THC_M1 (Radice, Bernuzzi, Perego & Haas
+The frontier reproduction (of Wen et al. 2026) evolves its neutrinos with THC_M1 (Radice, Bernuzzi, Perego & Haas
 2022, MNRAS 512, 1499, arXiv:2111.14858; "R22" below). The software implements that scheme; the equations, with
 R22's numbers, are written out at the top of `solver/src/hydro/m1.rs`.
 

@@ -1968,7 +1968,7 @@ fn check_evolution_s(e: &EvolutionSpec) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether `text` is a run file of this reader's formats, 3 or 2 (so callers can dispatch format 1 to a study's
+/// Whether `text` is a run file of this reader's formats, 3 or 2 (so callers can dispatch format 1 to a research project's
 /// reader).
 pub fn is_run_file(text_in: &str) -> bool {
     matches!(format_of(text_in), Some(2 | 3))
@@ -2571,7 +2571,7 @@ threshold = 10
     #[test]
     fn every_repository_run_file_parses() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let dirs = ["benchmarks/runs", "studies"];
+        let dirs = ["benchmarks/runs", "research", "verification"];
         if !dirs.iter().all(|d| root.join(d).is_dir()) {
             return;
         }
@@ -2610,7 +2610,7 @@ threshold = 10
                         bad.push(format!("{}: {e}", f.display()));
                     }
                 }
-                // (a file whose external data, e.g. a table under the study's data/, are not in the repository is
+                // (a file whose external data, e.g. a table under the reproduction's data/, are not in the repository is
                 // read only as far as them: as identity_v2_golden skips it)
                 else if let Err(e) = parse(&text)
                     && !e.contains("No such file or directory")
@@ -2636,9 +2636,9 @@ threshold = 10
             s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3))
         }
         let files = [
-            ("n64", include_str!("../../../studies/neutron-star-merger/runs/bns_g2_45km_n64.toml"), EXPECTED_N64),
-            ("n96", include_str!("../../../studies/neutron-star-merger/runs/bns_g2_45km_n96.toml"), EXPECTED_N96),
-            ("n128", include_str!("../../../studies/neutron-star-merger/runs/bns_g2_45km_n128.toml"), EXPECTED_N128),
+            ("n64", include_str!("../../../verification/neutron-star-merger/runs/bns_g2_45km_n64.toml"), EXPECTED_N64),
+            ("n96", include_str!("../../../verification/neutron-star-merger/runs/bns_g2_45km_n96.toml"), EXPECTED_N96),
+            ("n128", include_str!("../../../verification/neutron-star-merger/runs/bns_g2_45km_n128.toml"), EXPECTED_N128),
         ];
         let mut changed = Vec::new();
         for (name, text, expected) in files {
@@ -2655,7 +2655,11 @@ threshold = 10
     // intended change of the identity; checkpoints written before it continue with `roemer run --from`, which accepts
     // a changed `[fluid.atmosphere]`. Before: n64 [0x8c89d2e72333e050, 0x81bcbf798547921c], n96 [0x48ae403aa45fda64,
     // 0xe701689ec525f088], n128 [0xf20e62ac753cc97f, 0xdaa15892d39be99b].
-    const EXPECTED_N64: [u64; 2] = [0xdfd809b00a1b0eea, 0x6b0f2c29369b2a66];
-    const EXPECTED_N96: [u64; 2] = [0xd59f6a1e1e35baaa, 0x3be74133ed64b44e];
-    const EXPECTED_N128: [u64; 2] = [0x16b5a0cb592c8079, 0x7215c94ca8b15595];
+    // 0.13 (D52): the data path moved from studies/ to verification/neutron-star-merger/data/, an intended change of
+    // the identity (only the path differs); checkpoints written before it do not resume. Before: n64
+    // [0xdfd809b00a1b0eea, 0x6b0f2c29369b2a66], n96 [0xd59f6a1e1e35baaa, 0x3be74133ed64b44e], n128 [0x16b5a0cb592c8079,
+    // 0x7215c94ca8b15595].
+    const EXPECTED_N64: [u64; 2] = [0xbde041160c207518, 0xb81b5162a75acf54];
+    const EXPECTED_N96: [u64; 2] = [0xd603b97fc66ee358, 0x2caef6bc0acf8db4];
+    const EXPECTED_N128: [u64; 2] = [0xaaa0142a903e2f19, 0x8837277373eca535];
 }

@@ -1,4 +1,4 @@
-//! Where the magnetic energy of the isolated magnetised star goes (studies/frontier-bns/results/emag_diagnosis): the
+//! Where the magnetic energy of the isolated magnetised star goes (verification/frontier-bns/results/emag_diagnosis): the
 //! star of `runs/emag_star_coarse.toml` on one level on its fixed spacetime (Cowling), with the energy budget of the
 //! field measured in the run. On a static metric with zero shift the induction equation gives, with
 //! E_α = ½ ∫ α √γ B² d³x, J̃^i = ε^{ijk} ∂_j(α B_k) and E = −v × B,

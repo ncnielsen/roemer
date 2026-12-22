@@ -911,7 +911,7 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
     s
 }
 
-/// How [`run_with`] runs: checkpointing, the GPU backend a program supplies, a study's refinement tagger.
+/// How [`run_with`] runs: checkpointing, the GPU backend a program supplies, a research project's refinement tagger.
 /// Built from [`RunOptions::default`] with the setters (the struct is `#[non_exhaustive]`: fields may be added
 /// without breaking callers):
 ///
@@ -931,7 +931,7 @@ pub struct RunOptions {
     /// The GPU backend for `[device] kind = "gpu"` ([`Backend`]), supplied by a program that links the GPU
     /// crate (`roemer`: `numerical_relativity_gpu::GpuBackend`).
     pub backend: Option<std::sync::Arc<dyn Backend>>,
-    /// Tags for adaptive refinement (`[grid.adaptive]`) set by a study or a matter model,
+    /// Tags for adaptive refinement (`[grid.adaptive]`) set by a research project or a matter model,
     /// added to the criterion's and the punctures'.
     pub tagger: Option<SharedTagger>,
     /// Branch from this checkpoint of another run (`roemer run --from CHECKPOINT FILE`): the state at the
@@ -1319,7 +1319,7 @@ r0 = 0.5
 "#;
 
     /// A collapse continues past the formation of the black hole (14 Dec 2026): the unstable star with an inward
-    /// kick 0.05·r/R at h = 0.25 (study 2's collapse_vm005_h025 on the processor) used to stop at t = 54.3 with
+    /// kick 0.05·r/R at h = 0.25 (the unstable-star reproduction's collapse_vm005_h025 on the processor) used to stop at t = 54.3 with
     /// NaN fluxes next to the puncture. With the hydro-excision (default [fluid] excision_lapse = 0.2, inside the
     /// apparent horizon) it runs on; the horizon first found at t = 41 is the one from before (the excision acts
     /// only after it), and the black hole's mass settles. About 20 minutes with 6 threads.
