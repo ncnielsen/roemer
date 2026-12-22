@@ -164,6 +164,19 @@ Emulated first, then several contexts on our own card (free), then rented cards 
 | **A3** missing tests | GH and sGB run files on the card against the processor, with a following box, stopped on one and resumed on the other; an XCTS star; two thread counts for magnetic fields, M1, GH, sGB, cosmology; a leakage run out-of-core; `migrate` with a real run | identical | 1–1.5 h | – |
 | **A4** unknown matter refused by name | the check asks the model, not the number of fields; a tree can take a user's `GpuMatter` | a six-field model is refused; the scalar field on a tree identical | 0.5–1 h | – |
 
+### 3a. A4: what was already there, and the marks for the rest (fixed 23 December, before the code)
+
+Most of A4 was merged into main on 22 December (6560f6f): the model is asked what it is, `GpuRefinedTree::with_matter` takes a user's `GpuMatter`, and the tests
+`six_fields_are_not_taken_for_maxwell` and `a_users_matter_on_a_tree_equals_the_processors` exist. Two silent cases are left, found by reading `grid_source`:
+a given `GpuMatter` is compared by name and field names only, so the same model with **other parameters** (another damping rate or potential) is evolved without a message; and only the **root box** of a tree is asked for its model.
+
+| Mark | Test |
+|---|---|
+| A4-a | a six-field model that is not known is refused with its name by every type that takes a processor grid or tree: `GpuZ4c`, `GpuRefined`, `GpuRefinedTree`, `GpuPeriodic`, both evolvers |
+| A4-b | the scalar field on a tree of one box gives the values of the one-grid path that existed before (`GpuZ4c::with_matter`), and on a tree of three levels whose boxes move and merge those of the processor: 0 values differ, after every step |
+| A4-c | refused by name: a `GpuMatter` whose parameters differ from the grid's model; a tree in which one box has another model than the root |
+| A4-d | the present tests of boson stars, Proca stars, Maxwell and cleaning on trees pass unchanged; the 22 golden runs on the emulated GPU give the recorded digests |
+
 ### 0.15: vacuum on several cards
 
 | Item | Work | Test, pass mark | Agent time | Needs |
