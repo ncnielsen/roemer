@@ -1,7 +1,7 @@
 [package]
 name = "numerical-relativity-python"
 description = "Python interface (PyO3) to Roemer, the numerical-relativity software: run files, results as NumPy arrays, waveform analysis"
-version = "0.12.0"
+version = "0.13.0"
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
@@ -20,9 +20,9 @@ path = "src/lib.rs"
 # No `extension-module` feature (deprecated in PyO3 0.26+): maturin sets PYO3_BUILD_EXTENSION_MODULE, so the wheel
 # does not link libpython, while `cargo build`/`cargo test` link it (python3-dev) and the Rust tests run.
 [dependencies]
-numerical-relativity = { path = "../solver", version = "0.12.0" }
-numerical-relativity-gpu = { path = "../gpu", version = "0.12.0" }
-roemer = { path = "../roemer", version = "0.12.0" }
+numerical-relativity = { path = "../solver", version = "0.13.0" }
+numerical-relativity-gpu = { path = "../gpu", version = "0.13.0" }
+roemer = { path = "../roemer", version = "0.13.0" }
 pyo3 = { version = "0.30.1", features = ["abi3-py39"] }
 numpy = "0.30.0"
 toml = "0.8"

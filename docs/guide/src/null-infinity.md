@@ -59,7 +59,7 @@ column `u` (the asymptotically inertial retarded time) and `l{l}m{m}_re`, `l{l}m
 balance-law report as attributes `memory.*`. `roemer cce memory CCE.h5` computes the memory and the report from an
 existing output (with `--out`, it writes the output with the series `memory` added).
 
-CCE is post-processing on the processor: each null hypersurface holds a few hundred angular points times a dozen
+CCE is post-processing on the processor: each null hypersurface holds 1250 angular points at the default `--l-max` times a dozen
 radial ones, so a binary's worth of data takes minutes. No GPU is needed or used.
 
 ## Conventions
@@ -84,8 +84,11 @@ fixing).
 
 ## The memory and the balance law
 
-*Experimental, not validated:* the balance-law report misses its marks against SXS:BBH_ExtCCE:0001 (see
-[Waves and null infinity](https://numericalsolution.com/verification/waves.html)). Keep the default `l_max` (24): at
+The memory is validated against SXS:BBH_ExtCCE:0001 on one binary at the worldtube r = 30; at r = 50 the energy-flux
+memory misses its pass mark narrowly (see
+[Waves and null infinity](https://numericalsolution.com/verification/waves.html)). Validated are the growth of h₂₀
+across merger and ringdown, the energy-flux balance law and the energy-flux memory; not the absolute value, nor the
+ordinary and the spin memory. Keep the default `l_max` (24): at
 smaller values the even-l, m = 0 modes drift, and noise in the l ≥ 4 modes of the record enters J_E through |N|².
 
 The displacement memory is in h itself, and the news gives an independent prediction of it: the energy-flux term of
@@ -158,7 +161,7 @@ need the inertial coordinates at null infinity reconstructed afterwards.
 ## Verification
 
 Validated against the catalogue waveform SXS:BBH_ExtCCE:0001 (merger and ringdown of the R1 binary) and the
-known-answer tests of Barkett et al. 2019; the memory is not validated. Results and pass marks:
+known-answer tests of Barkett et al. 2019; the memory at the worldtube r = 30 only. Results and pass marks:
 [Waves and null infinity](https://numericalsolution.com/verification/waves.html). The tests are in
 `solver/src/cce/tests.rs` (`cargo test --release -p numerical-relativity cce::`).
 

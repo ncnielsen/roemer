@@ -77,7 +77,7 @@ spacing = 0.5            # coarsest spacing
 points = 49              # per side; n ≡ 1 (mod 4) when levels > 1
 levels = 3               # nested boxes, spacing halved each
 centre = [0.0, 0.0, 0.0] # all levels are centred here
-boundary = "radiative"   # or "periodic" (one level only)
+boundary = "radiative"   # or "periodic": for cosmology, and for one vacuum grid on the processor
 follow = 1               # optional: refined boxes follow puncture 1, or "mean" (the punctures' mean)
 follow_from = 1          # refined levels from this one on move (1 = every refined level; the coarsest never moves)
 # or, for several black holes: one chain of boxes per puncture (instead of follow)
@@ -521,7 +521,7 @@ moved); without it, a binary gets boxes around both black holes from the χ crit
 On the GPU the regrid goes through the processor (the state is copied to the processor at every regrid and back
 when the boxes changed); stepping stays on the GPU and the results are computationally equivalent to the processor's.
 
-**GPU.** `[device] kind = "gpu"` runs flat, puncture, neutron-star, XCTS, boson-star, Proca-star, generalized harmonic, scalar–Gauss–Bonnet and cosmological runs on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; XCTS runs have not yet been tried on a GPU).
+**GPU.** `[device] kind = "gpu"` runs flat, puncture, neutron-star, XCTS, boson-star, Proca-star, generalized harmonic, scalar–Gauss–Bonnet and cosmological runs on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; the golden runs on the card include XCTS black holes, an XCTS star has no test there).
 Every observer, checkpoint and resume gives results computationally equivalent to the processor's. An extension's initial-data
 kinds run on the processor unless their entry declares GPU support. For stars on refinement trees, `out_of_core = "auto"` pools
 the work arrays and lets a tree that is larger than the card keep its coarse boxes in host memory, with the same

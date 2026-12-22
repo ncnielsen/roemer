@@ -74,6 +74,13 @@ impl Controller<VacuumTree> for TrackStars {
     }
     fn restore(&mut self, ck: &Checkpoint, _sys: &mut VacuumTree, env: &mut Env, _mode: Restore) -> Result<(), String> {
         let v = ck.section("controller/tracking").and_then(|s| s.as_f64()).ok_or("checkpoint: no section controller/tracking")?;
+        let stars = self.data.positions().len();
+        if v.len() != 3 * stars {
+            return Err(format!(
+                "the checkpoint holds the positions of {} stars, the run file has {stars}: it was written by a version (0.12 or earlier) that did not track boson stars, and cannot be continued; start the run again from the run file, in another --out folder or with the checkpoint removed",
+                v.len() / 3
+            ));
+        }
         env.shared.tracked = v.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
         Ok(())
     }

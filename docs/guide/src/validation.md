@@ -91,13 +91,15 @@ The tests, their options and the settings that matter are in [Standard benchmark
 Unit tests check the parts; before every release a few real simulations are also run end to end (run file,
 initial data, evolution on the GPU, refinement boxes moving and merging, horizon finder, wave extraction,
 analysis) and their results compared with stored reference values. This catches regressions that only show in a
-whole run. There is one case per reproduction, at coarse resolution, about 3 hours on an RTX 4090 in total:
+whole run. Most cases are reproductions of papers, at coarse resolution; all of them take about 4 hours on an RTX 4090:
 
 | case | run file | quantities |
 |---|---|---|
-| `r1` | `verification/orbiting-binary/runs/binary_r1.toml` (orbiting binary, about 2 hours) | final χ, M_H and J_akv of the common horizon (mean over t ≥ 220), time of the peak of \|Ψ₄ (2,2)\| at r = 40, E_rad and J_z,rad extrapolated to infinity (as `roemer waves --mass 1.01 --order 1`), time the common horizon is first found |
+| `r1` | `verification/orbiting-binary/runs/binary_r1_cce_long.toml` (orbiting binary with two worldtubes, about 2 hours) | final χ, M_H and J_akv of the common horizon (mean over t ≥ 220), time of the peak of \|Ψ₄ (2,2)\| at r = 40, E_rad and J_z,rad extrapolated to infinity (as `roemer waves --mass 1.01 --order 1`), time the common horizon is first found; from `roemer cce` at r = 30 and 50: the (2,2) news against SXS:BBH_ExtCCE:0001 (mismatch at most 0.01), the growth of h₂₀ over the reference's (0.8 to 1.2), and our own peak of the news and growth of h₂₀ |
 | `star` | `verification/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml` (collapsing neutron star, about 15 minutes) | horizon formation time, horizon mass and rest mass outside at t = 61, central density at t = 20, 40, 50, the time the run stops (inside the black hole, expected) |
 | `headon` | `benchmarks/runs/black_holes/head_on_gpu.toml` (head-on collision, 30 to 40 minutes) | time the common horizon is first found, final irreducible mass, radiated energy at r = 10 |
+| `sgb` | `benchmarks/runs/sgb/er2021_fig2_a0_h010.toml` (scalar–Gauss–Bonnet hair on a black hole, about 12 minutes) | the scalar on the horizon at t = 100M against East & Ripley 2021 (within 2 %), its peak and its final value, the hole's mass, the end time |
+| `sigw` | `verification/scalar-induced-gw/runs/sigw_n256_a1e-3_seed2.toml` (scalar-induced gravitational waves, about an hour) | the spectrum's peak against Ning et al. 2026 (within 7.5 %) and its shell, the spectrum in two shells, the final scale factor |
 
 The definitions, reference values and tolerances are in `benchmarks/regression/reference.toml`, each tolerance
 with its reason: relative 10⁻⁶ where no thread-dependent sum enters (the GPU evolution is deterministic, the
@@ -114,9 +116,13 @@ cargo test --release -p roemer --test release_regression -- --ignored --nocaptur
 It prints a table (quantity, reference, value, difference, tolerance, ok) and fails on any deviation, on a
 quantity it cannot measure, and on a quantity without a reference. After an intended change of results, record
 the new values with `NR_REGRESSION_RECORD=1` (the file keeps its comments), check them, and run once more
-without recording: the second run shows the run-to-run variation the tolerances must cover. With
+without recording: the second run shows the run-to-run variation the tolerances must cover. A comparison with a paper keeps
+the paper's number and its pass mark; recording never overwrites them. With
 `NR_REGRESSION_OUTPUTS=dir1:dir2` the test measures existing outputs (`<run file name>.h5`) instead of running.
 The quantities are computed with the code of the tools (`numerical_relativity::analysis::waveforms::analyse` is `roemer waves`).
+
+The results of all these suites for a release (counts, times, hardware, and this test's quantities) are in its test record,
+`benchmarks/release_records/<version>.json`.
 
 <a id="known-limitations-of-release-011"></a>
 
@@ -126,14 +132,15 @@ What you need to know before you run: what does not work, and what is experiment
 fared against its papers is on the [Verification](https://numericalsolution.com/verification.html)
 pages.
 
-- **The gravitational-wave memory is experimental and not validated:** the series `memory`, the balance-law report
-  and `roemer cce memory` ([Waveforms at null infinity](null-infinity.md)).
+- **The gravitational-wave memory is validated at one worldtube (r = 30) of one binary only:** the series `memory`, the
+  balance-law report and `roemer cce memory`. Noise of the Cauchy evolution in the recorded modes with l ≥ 4 enters it (at
+  r = 50 it misses its pass mark narrowly), and its absolute value is not given ([Waveforms at null infinity](null-infinity.md)).
 - **CCE does not fix the BMS frame**, so the strain's late constant level is not determined. Below the default
   `l_max` (24) the even-l, m = 0 modes drift. A worldtube sphere that crosses the edge of a refinement box leaves a
   slow drift with the boxes' symmetry, and on strongly non-round worldtubes the modes at the filter's edge still grow,
   late in the run.
-- **Superradiance is experimental and not validated.** On fine grids the constraint grows near the excision surface.
-  It runs from a program, not from a run file ([Proca stars](proca-stars.md)).
+- **Superradiance is validated at one configuration only** (spin 0.99M, Mμ = 0.4), narrowly and at one grid spacing. The
+  finest box must hold the ergoregion; the programs refuse other layouts. It runs from a program, not from a run file ([Proca stars](proca-stars.md)).
 - **Hyperboloidal slices are experimental:** the spherically symmetric wave equation in flat spacetime, on the
   processor, without a run file, not coupled to Einstein's equations ([Hyperboloidal slices](hyperboloidal.md)).
 - **Black-hole excision works for holes at rest only.** A moving excised hole becomes non-finite on fine grids;
@@ -144,19 +151,34 @@ pages.
   Higher spins and longer runs are untested.
 - **Scalar–Gauss–Bonnet gravity needs a weak coupling and one hole at rest.** A run stops where the equations have
   no solution ([Scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md)).
-- **Cosmology has no refined grids, no dust and no branching from a checkpoint.** The FLRW exterior is
+- **Cosmology has no refined grids, no dust and no branching from a checkpoint** (nor continuing a completed run). The FLRW exterior is
   experimental, on the processor only, and not yet shown to isolate anything ([Cosmology](cosmology.md)).
 - **A fast, compact star crossing a box's edge can stop the run**, also with the last step of the `mc`
   prolongation's fall-back. What falls back is not counted in the log or the diagnostics. Two cases have no test:
   the parent's value kept with a table, and with a magnetic field. If a run ends with "con2prim did not converge"
   at a box's edge, try `[fluid] prolongation = "minmod"` ([Fluids](fluids.md)).
-- **AMD cards:** the kernels `gh.cu`, `sgb.cu`, `cosmology.cu` and `superradiance.cu`, and the last step of the
-  prolongation's fall-back, have not run on an AMD card.
+- <a id="amd-cards"></a>**AMD cards:** the GPU tests last ran on AMD cards with the code of 13 December 2026 (shortly after 0.5.0), and nearly all
+  kernels have changed since; only the linear code's (`linear.cu`) are the same. Never run on an AMD card: stars on
+  refined grids, piecewise-polytropic and tabulated equations of state, magnetic fields, neutrinos, BSSN, boson and Proca stars,
+  generalized harmonic, scalar–Gauss–Bonnet, superradiance and cosmology. Run `gpu/test_on_amd.sh` on your card first.
+- **`[grid] boundary = "periodic"` works only for cosmology, and for a vacuum grid on the processor.** On the GPU a vacuum run with it
+  (for instance a black hole in a periodic box) gives wrong results without a message, and a star's run file ignores the key and uses the
+  radiative boundary, on the processor too. Cosmology runs are not affected. Use the radiative boundary for holes and stars.
+- **Your own matter with exactly six fields runs on the GPU with Maxwell's physics, without a message.** The GPU recognises
+  Maxwell by its number of fields. Run such a model on the processor, or give the evolver its `GpuMatter`
+  ([Your own matter](matter.md#on-the-gpu-gpumatter)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.
+- **`[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files.**
 - <a id="known-limitations-of-release-010"></a>**Do not rely on the magnetic energy or the merger time of a
   magnetised merger.** The magnetic-field module passes its tests against exact solutions, but its comparison with
-  a published magnetised merger (Wen et al. 2026) failed on exactly these two quantities
+  a published magnetised merger (Wen et al. 2026) failed on exactly these two quantities. The late
+  merger is mostly the coarse grid: at a finest spacing of 295 m instead of 369 m the time is inside its mark, but the number of
+  orbits still misses, narrowly
   ([Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html)).
 - **Collisions of boson stars are not validated.** With `[grid.chains]` the boxes follow each boson star (its
-  centroid of |φ|²); a collision has not yet been compared with a published run ([Boson stars](boson-stars.md)).
+  centroid of |φ|²). A head-on collision at half the resolution of the published run forms a horizon, and the run then stops with
+  non-finite values: a grid-scale mode of the scalar field grows inside the horizon, which the default dissipation (0.1) does
+  not hold. Give a boson-star run that forms a black hole more dissipation: with 0.5 the mode decays over the 20 time units
+  tested, but no run has yet been shown to get past the time of the stop. The collision's radiated energy has not been measured. The published resolution needs
+  about 150 GB of memory, because the boxes of two merged stars become one cube that covers both ([Boson stars](boson-stars.md)).

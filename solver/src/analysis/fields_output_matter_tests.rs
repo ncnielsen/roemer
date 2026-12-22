@@ -57,7 +57,7 @@ fn the_planes_hold_the_matter_field() {
                     let q = iy * n + ix;
                     let (r, m) = (g.get(ix, iy, kz, Z4C_FIELDS), g.get(ix, iy, kz, Z4C_FIELDS + 1));
                     assert_eq!((re[q].to_bits(), im[q].to_bits()), (r.to_bits(), m.to_bits()), "level {l} box {i} at {ix} {iy}");
-                    assert_eq!(abs[q].to_bits(), r.hypot(m).to_bits());
+                    assert_eq!(abs[q].to_bits(), (r * r + m * m).sqrt().to_bits());
                     phase = phase.max(m.abs());
                     checked += 1;
                 }

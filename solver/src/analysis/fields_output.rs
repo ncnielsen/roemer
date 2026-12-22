@@ -367,7 +367,8 @@ impl FieldsObserver {
                     "divB" => v.push(mag(4)),
                     "phi_re" => v.push(matter(0)),
                     "phi_im" => v.push(matter(1)),
-                    "abs_phi" => v.push(matter(0).hypot(matter(1))),
+                    // (not `hypot`: its symbol would make the Python wheel need glibc 2.35)
+                    "abs_phi" => v.push((matter(0) * matter(0) + matter(1) * matter(1)).sqrt()),
                     other => {
                         let c = ["xx", "xy", "xz", "yy", "yz", "zz"].iter().position(|s| other.ends_with(s)).unwrap();
                         v.push(get(if other.starts_with("gt") { Z_GT } else { Z_AT } + c));

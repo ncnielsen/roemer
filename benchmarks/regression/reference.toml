@@ -212,7 +212,7 @@ cce = "cce_worldtube_6"
 series = "news"
 column = "l2m2_re"
 column_im = "l2m2_im"
-reference = "to be recorded"
+reference = 0.15979706376595892
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -222,7 +222,7 @@ cce = "cce_worldtube_6"
 series = "news"
 column = "l2m2_re"
 column_im = "l2m2_im"
-reference = "to be recorded"
+reference = 201.37681245472783
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -230,7 +230,7 @@ name = "cce_r30_dh20"
 measure = "attribute"
 cce = "cce_worldtube_6"
 key = "memory.dh20"
-reference = "to be recorded"
+reference = 0.05900868803238703
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -240,7 +240,7 @@ cce = "cce_worldtube_7"
 series = "news"
 column = "l2m2_re"
 column_im = "l2m2_im"
-reference = "to be recorded"
+reference = 0.15730616372538234
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -248,7 +248,7 @@ name = "cce_r50_dh20"
 measure = "attribute"
 cce = "cce_worldtube_7"
 key = "memory.dh20"
-reference = "to be recorded"
+reference = 0.0578054282612363
 tolerance = 1e-5
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -412,7 +412,7 @@ name = "phi_t100"
 measure = "last_finite"
 series = "horizon"
 column = "phi"
-reference = "to be recorded"
+reference = 0.12985582062121093
 proposed = 0.12985
 tolerance = 1e-6
 
@@ -421,7 +421,7 @@ name = "phi_peak"
 measure = "max_value"
 series = "horizon"
 column = "phi"
-reference = "to be recorded"
+reference = 0.13729885437335038
 proposed = 0.1373
 tolerance = 1e-6
 
@@ -430,14 +430,14 @@ name = "mass_t100"
 measure = "last_finite"
 series = "horizon"
 column = "mass"
-reference = "to be recorded"
+reference = 0.9927230098163222
 tolerance = 1e-6
 
 [[case.quantity]]
 name = "run_ends_at"
 measure = "end_time"
 series = "horizon"
-reference = "to be recorded"
+reference = 99.2
 tolerance = 1e-6
 tolerance_kind = "absolute"
 
@@ -485,7 +485,7 @@ name = "peak"
 measure = "spectrum_peak"
 k_max = 60.0
 scale = 1e-6
-reference = "to be recorded"
+reference = 2.209122630515648
 proposed = 2.209
 tolerance = 1e-6
 
@@ -494,7 +494,7 @@ name = "omega_k10"
 measure = "last_finite"
 series = "gw_spectrum"
 column = "omega_10"
-reference = "to be recorded"
+reference = 0.00000028474301410797555
 tolerance = 1e-6
 
 [[case.quantity]]
@@ -502,7 +502,7 @@ name = "omega_k40"
 measure = "last_finite"
 series = "gw_spectrum"
 column = "omega_40"
-reference = "to be recorded"
+reference = 0.0000000012157759855697677
 tolerance = 1e-6
 
 [[case.quantity]]
@@ -510,5 +510,5 @@ name = "a_V_end"
 measure = "last_finite"
 series = "flrw"
 column = "a_V"
-reference = "to be recorded"
+reference = 633.8227953435239
 tolerance = 1e-6
