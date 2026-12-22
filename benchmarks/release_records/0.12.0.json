@@ -1,0 +1,259 @@
+{
+ "format": 1,
+ "version": "0.12.0",
+ "released": "2026-12-21",
+ "suites": [
+  {
+   "name": "Processor suite",
+   "command": "cargo test --release --workspace --exclude numerical-relativity-python --no-fail-fast",
+   "commit": "9817f1166c4b89cd9969c8d34a3121bb197a0bdb",
+   "hardware": {
+    "processor": "AMD Ryzen 9 7950X3D",
+    "threads": 32
+   },
+   "passed": 740,
+   "failed": 0,
+   "ignored": 61,
+   "wall_time_s": 1744.75,
+   "verdict": "passed"
+  },
+  {
+   "name": "GPU suite, emulated",
+   "command": "cargo test --release -p numerical-relativity-gpu --features emulate --no-fail-fast",
+   "commit": "9817f1166c4b89cd9969c8d34a3121bb197a0bdb",
+   "hardware": {
+    "processor": "AMD Ryzen 9 7950X3D",
+    "threads": 32
+   },
+   "passed": 136,
+   "failed": 0,
+   "ignored": 3,
+   "wall_time_s": 725.28,
+   "verdict": "passed"
+  },
+  {
+   "name": "GPU suite on the card",
+   "command": "NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1",
+   "commit": "62452c17ad48df4059d0d84da9be3d1c7a4dae41",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 113,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 15016.45,
+   "verdict": "passed"
+  },
+  {
+   "name": "Golden runs on the card",
+   "command": "NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1",
+   "commit": "62452c17ad48df4059d0d84da9be3d1c7a4dae41",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 19,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 672.37,
+   "verdict": "passed"
+  },
+  {
+   "name": "Release integration test",
+   "command": "benchmarks/regression/run.sh",
+   "commit": "62452c17ad48df4059d0d84da9be3d1c7a4dae41",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090",
+    "driver": "580.196.07"
+   },
+   "passed": 1,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 3756.36,
+   "verdict": "passed",
+   "cases": [
+    {
+     "name": "r1",
+     "wall_time_s": 3449.0
+    },
+    {
+     "name": "star",
+     "wall_time_s": 191.0
+    },
+    {
+     "name": "headon",
+     "wall_time_s": 116.0
+    }
+   ],
+   "quantities": [
+    {
+     "case": "r1",
+     "name": "chi",
+     "reference": 0.6874133340811318,
+     "value": 0.6874133342242379,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "M_H",
+     "reference": 0.9600769549741964,
+     "value": 0.960076954877245,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "J_akv",
+     "reference": 0.6336226303194444,
+     "value": 0.6336226303238665,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "psi4_22_peak_r40",
+     "reference": 213.606560435966,
+     "value": 213.60656043462117,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "E_rad",
+     "reference": 0.034142124654481264,
+     "value": 0.03414212465806323,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "J_z_rad",
+     "reference": 0.24592936249516212,
+     "value": 0.24592936251674385,
+     "tolerance": 1e-05,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "r1",
+     "name": "common_horizon_from",
+     "reference": 162.0,
+     "value": 162.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "horizon_from",
+     "reference": 55.0,
+     "value": 55.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "M_irr_t61",
+     "reference": 1.4560538965574876,
+     "value": 1.4560538965574876,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rest_mass_outside_t61",
+     "reference": 0.001333944804500443,
+     "value": 0.001333944804500443,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rho_c_t20",
+     "reference": 0.008638785961983465,
+     "value": 0.008638785961983465,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rho_c_t40",
+     "reference": 0.011507236764566706,
+     "value": 0.011507236764566706,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "rho_c_t50",
+     "reference": 0.013923649247600124,
+     "value": 0.013923649247600124,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "star",
+     "name": "run_ends_at",
+     "reference": 80.0,
+     "value": 80.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "headon",
+     "name": "common_horizon_from",
+     "reference": 6.0,
+     "value": 6.0,
+     "tolerance": 1e-06,
+     "tolerance_kind": "absolute",
+     "verdict": "passed"
+    },
+    {
+     "case": "headon",
+     "name": "M_irr_final",
+     "reference": 0.9986623999035723,
+     "value": 0.9986623999035723,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    },
+    {
+     "case": "headon",
+     "name": "E_rad_r10",
+     "reference": 0.00015941247821533528,
+     "value": 0.00015941247821533528,
+     "tolerance": 1e-06,
+     "tolerance_kind": "relative",
+     "verdict": "passed"
+    }
+   ]
+  },
+  {
+   "name": "Python packages",
+   "command": "python -m pytest python/tests",
+   "commit": "955035e4237a50cb3b574391a500a45f8c544edc",
+   "hardware": {
+    "processor": "Intel Core i7-1185G7",
+    "threads": 8
+   },
+   "passed": 16,
+   "failed": 0,
+   "ignored": 1,
+   "wall_time_s": 1.55,
+   "verdict": "passed",
+   "note": "The ignored test compares with the program roemer, which was not installed beside the package."
+  }
+ ]
+}

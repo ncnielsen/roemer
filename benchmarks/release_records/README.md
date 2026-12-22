@@ -22,6 +22,15 @@ the logs of `benchmarks/regression/run.sh`. `--log` takes several files when a s
 or `# GPU:` line, give `--commit` and `--card`. `check` wants six suites, by these names: Processor suite; GPU suite, emulated; GPU
 suite on the card; Golden runs on the card; Release integration test; Python packages. Others may be added.
 
+For an earlier release whose logs were not all kept, say so for each missing suite:
+
+```sh
+python3 $R not-recorded 0.11.0 --name "GPU suite on the card" --why "The log was not kept."
+```
+
+Such a record is partial: `check` lists the suite as not recorded and fails, so a new release cannot pass this way. `add` for the same
+name removes the entry.
+
 A suite counts as failed when a test failed, when a test program started and gave no result (a crash or a cut log), when the log
 says so (a nonzero exit status, a tree with uncommitted changes), or when a quantity of the integration test did not pass.
 
@@ -33,18 +42,20 @@ says so (a nonzero exit status, a tree with uncommitted changes), or when a quan
 | `version` | the release, `X.Y.Z` |
 | `released` | the release date, `YYYY-MM-DD`; `null` before the release |
 | `suites` | the list of suites |
+| `not_recorded` | only in a partial record: the suites without a log, each with `name` and `why` |
 
 Each suite:
 
 | Key | Meaning |
 |---|---|
 | `name`, `command` | what ran |
-| `commit` | the tested commit |
+| `commit` | the tested commit; `null` if it is not known |
 | `hardware` | `processor` and `threads`, or `card` (and `driver`); what is not known is left out |
 | `passed`, `failed`, `ignored` | the numbers of tests |
 | `wall_time_s` | the test programs' running time in seconds, without compilation |
 | `verdict` | `passed` or `failed` |
 | `problems` | only if there are any: why it failed, beyond failed tests |
+| `note` | only if given (`--note`): what a reader must know, for example that the log does not name the commit |
 | `cases` | integration test only: each simulation's `name` and `wall_time_s` |
 | `quantities` | integration test only: the list of measured quantities |
 
