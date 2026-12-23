@@ -176,3 +176,5 @@ Runs: D18's system, κ = 1, ρ = 1 and 2, `ktheta` = 100 and 400 (damping rate �
 |---|---|---|---|
 | F5a | Θ = 0 after every step with K̂ kept (`theta=zero-khat`) | ends early, no later than 1 after the old ends (21, 25) | it goes on past 30 |
 | F5b | `ktheta` = 20 and 400 with K kept, as in CCZ4 (`kkeep=1`) | the floor's time, 36 to 39 | it ends within 1 of the old ends |
+
+**F5 results.** F5a **as predicted**: 17 and 23. F5b **as predicted**: 39 and 38 at ρ = 1, 39 and 39 at ρ = 2. All ends: `results/diagnosis/row7_theta.txt`; what follows from them: `DIAGNOSIS.md`, row 7. The runs took about 10 minutes together.

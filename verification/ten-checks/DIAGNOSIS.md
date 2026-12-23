@@ -116,13 +116,19 @@ So **this test has no smooth solution to compare with at T = 1000**, on any grid
 | ρ = 4, 1/4 and 1/8 | 16.4, 17.8 | 16.6, 18.0 |
 | ρ = 2, κ = 2, 0.5, 0.1 | 13.5, 16.4, 19.7 | 13.8, 16.6, 20.0 |
 | ρ = 1, 2, CCZ4 | 13.5, 14.9 | 13.8, 15.2 |
-| κ → κ/α, ρ = 1, 2, 4 (what ends these runs: open here, see `plan_repairs.md`, E1 and E2) | never | 38, 38, 39 (Z4c); 34, 31, 36 (CCZ4) (output every 1) |
+| κ → κ/α, ρ = 1, 2, 4 (what ends these runs: below) | never | 38, 38, 39 (Z4c); 34, 31, 36 (CCZ4) (output every 1) |
 
 The end follows Δt, κ and the grid as predicted, 0.2 to 0.4 after the limit. With κ/α nothing else is changed. The trace of Ã plays no part (G2 **refuted**: same ends with projection). With κ = 0 the runs end at 15, 20, 23 (Z4c) and 11, 13, 16 (CCZ4), whatever the time step: there the constraint violation grows by itself, so some damping is needed.
 
 **What ends the runs with κ/α** (`plan_repairs.md`, E1 and E2, both as predicted; `results/diagnosis/row7_chi_floor.txt`). For our Z4c it is a floor in the solver: the right-hand side takes χ no smaller than 10⁻⁶ (`CHI_FLOOR`, meant for punctures), and here det γ_ij passes 10¹⁸ at
 t of about 37. The same program built with a floor of 10⁻¹² goes on to the end of the run, t = 46, at ρ = 1 and 2 with κ = 1 and 2; its relative error is then near 1, so nothing is gained for the test. CCZ4 and D18's system end earlier (t = 21 to 35) and **do not move with the floor**;
-their relative error has passed 0.6 by then. What ends those is **open**. 
+their relative error has passed 0.6 by then.
+
+**What ends CCZ4 and D18's system earlier** (`plan_repairs.md`, F1 to F5; `results/diagnosis/row7_theta.txt`; κ/α with κ = 1, ρ = 1 and 2). It is what the equations of Θ and K do with the violation of the constraint. α|K| stays near 0.5 here, but Θ does not fall as K does: α|Θ| grows to 0.2 to 1.5 at the end. **Shown** by changing this alone:
+with Θ set to 0 after every step and K kept, all four runs go on to the floor's time (38 to 39 in place of 33, 30, 21 and 25; that it is the floor which ends them there is read from the time, not tested). So they do with Θ damped ten times as fast, if K is kept. In CCZ4 it is, by the form of its equations. In D18's system the damping of Θ keeps K̂ = K − 2Θ instead, and so changes K by twice what it takes from Θ:
+there ten times the damping gives 20 and 28, two hundred times gives 17 and 24, and the same dampings with K kept give 38 and 39. With Θ set to 0 and K̂ kept the ends are 17 and 23, so a large Θ is not needed: the violation may leave Θ, but it must not leave K. Two of the predictions on the way were wrong (F2 for D18's system at ρ = 1, and F4) and led to this.
+The time step has no part at D18's ends and at CCZ4's for ρ = 2. For CCZ4 at ρ = 1 half the step moves the end from 33 to 39, with a relative error of 0.7 and more after 33: that run is lost as a solution at the same time and only avoids the blow-up. **Open:** why our Z4c, which also keeps K̂, is not hit, and where the violation comes from that Θ then carries.
+Nothing in the solver is wrong here, and nothing is changed: these are properties of the two systems of equations with this gauge.
 
 The floor acted without a word: nothing in the log or the output said it. It now does (attribute `chi_floor`). It is not a matter of this test alone: in a universe χ = 1/a², and from a = 1000 on every point is below the floor. A homogeneous radiation universe has the right scale factor to
 3.5·10⁻⁴ until then, is off by 1 % at 1100 and by 68 % at 1500 (`results/diagnosis/chi_floor_universe.txt`). No run file of this repository goes that far. There is no other floor on α or χ in the solver or the kernels.
