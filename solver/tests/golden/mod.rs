@@ -18,11 +18,11 @@
 //! `tests/golden/digests/<case>.txt` (and the fixture checkpoints, `tests/fixtures/<case>.ckpt`). Record only on
 //! purpose (an intended change of results), check the summaries, commit them with the change that explains them.
 //!
-//! **Threads.** Cases whose initial data come from a solve with parallel sums (Bowen–York conjugate gradients, the
-//! spectral and XCTS solves; see benchmarks/regression/reference.toml) run in a one-thread pool, so that their
-//! digests do not depend on the machine, and so does the failure case (which of several cells failing in the same
-//! step is reported first depends on the threads); the others are independent of the thread count (checked with
-//! 1, 2 and 4 threads).
+//! **Threads.** Cases whose initial data come from a solve with parallel sums (Bowen–York conjugate gradients and the
+//! spectral solve; see benchmarks/regression/reference.toml) run in a one-thread pool, so that their digests do not
+//! depend on the machine (the XCTS solve sums in a fixed order since 0.14), and so does the failure case (which of
+//! several cells failing in the same step is reported first depends on the threads); the others are independent of the
+//! thread count (checked with 1, 2 and 4 threads).
 //!
 //! **failed_recovery.** The star cases set `[fluid.atmosphere] failed_recovery = "atmosphere"`, the treatment they
 //! were recorded with: since 0.10 the default is `"keep_density"` (Breaking), and the corpus records the numerics of
@@ -100,7 +100,7 @@ pub fn cases() -> Vec<Case> {
         // Bowen–York data solved spectrally
         case("spectral", SPECTRAL).serial(),
         // XCTS black holes on three levels
-        case("xcts_bh", XCTS_BH).serial(),
+        case("xcts_bh", XCTS_BH),
         // vacuum fixture (NRCKPT05: one box per puncture on level 2, the common-horizon search waiting after a failure)
         case("fx_vacuum", FX_VACUUM).fixture(3),
         // one-level TOV collapse: the horizon forms and the excision acts
