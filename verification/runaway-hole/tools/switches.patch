@@ -138,6 +138,19 @@ index 7dccd1f7..19e5fae7 100644
  pub mod z4c_grid;
 +
 +pub mod diag;
+diff --git a/solver/src/spacetime/z4c.rs b/solver/src/spacetime/z4c.rs
+index fdf575cd..9f1b41ca 100644
+--- a/solver/src/spacetime/z4c.rs
++++ b/solver/src/spacetime/z4c.rs
+@@ -575,7 +575,7 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
+     use std::f64::consts::PI;
+     // the floor matters only next to a black-hole puncture, where χ = ψ⁻⁴ → 0 (and a
+     // finite-difference undershoot could make it negative); above it nothing changes
+-    let chi = u[Z_CHI].max(CHI_FLOOR);
++    let chi = u[Z_CHI].max(crate::spacetime::diag::chi_floor());
+     let mut gt = [0.0; 6];
+     let mut at = [0.0; 6];
+     gt.copy_from_slice(&u[Z_GT..Z_GT + 6]);
 diff --git a/solver/src/spacetime/z4c_grid.rs b/solver/src/spacetime/z4c_grid.rs
 index cf30fe9f..7e081670 100644
 --- a/solver/src/spacetime/z4c_grid.rs
@@ -367,10 +380,10 @@ index cf30fe9f..7e081670 100644
                          }
 diff --git a/solver/src/spacetime/diag.rs b/solver/src/spacetime/diag.rs
 new file mode 100644
-index 00000000..a26b009c
+index 00000000..fa6ad502
 --- /dev/null
 +++ b/solver/src/spacetime/diag.rs
-@@ -0,0 +1,227 @@
+@@ -0,0 +1,246 @@
 +//! LOCAL, never committed as code: switches and measurements of the study verification/runaway-hole.
 +//! ROEMER_KO="f0-f1@h0-h1@r0-r1:eps;..." dissipation of fields f0..=f1 at spacings h0..=h1 and distances r0..r1 from the hole (last match wins;
 +//! the hole starts at ROEMER_HOLE="x,y,z", then the track);
@@ -420,6 +433,12 @@ index 00000000..a26b009c
 +        return 0.0;
 +    }
 +    (0..3).map(|a| (x[a] + f64::from_bits(ORIGIN[a].load(O)) - f64::from_bits(HOLE[a].load(O))).powi(2)).sum::<f64>().sqrt()
++}
++
++/// ROEMER_CHI_FLOOR: the smallest χ of the right-hand side (the program's 1e-6 when not given).
++pub fn chi_floor() -> f64 {
++    static V: LazyLock<f64> = LazyLock::new(|| std::env::var("ROEMER_CHI_FLOOR").map_or(crate::spacetime::z4c::CHI_FLOOR, |v| v.parse().unwrap()));
++    *V
 +}
 +
 +/// Terms left out of the next right-hand sides, for the budget: 1 the dissipation, 2 the lopsided part of the advection.
@@ -579,6 +598,19 @@ index 00000000..a26b009c
 +            let (d, tr) = ((det(&gt) - 1.0).abs(), trace(&gt, &u[Z_AT..Z_AT + 6]).abs());
 +            worst = [worst[0].max(d), worst[1].max(tr), if far { worst[2].max(d) } else { worst[2] }, if far { worst[3].max(tr) } else { worst[3] }];
 +        }
++        // beside the main file: t, the points of the finest box with χ below 1e-6, 1e-4, 1e-3, 1e-2, the smallest χ and its place about the hole
++        let (mut n, mut low, mut place) = ([0usize; 4], f64::MAX, [0.0; 3]);
++        for p in 0..g.n().pow(3) {
++            let chi = g.raw()[p * st + Z_CHI];
++            [1e-6, 1e-4, 1e-3, 1e-2].iter().zip(&mut n).for_each(|(v, n)| *n += (chi <= *v) as usize);
++            if chi < low {
++                low = chi;
++                let y = g.point(p / (g.n() * g.n()), p / g.n() % g.n(), p % g.n());
++                place = std::array::from_fn(|a| y[a] - c[a]);
++            }
++        }
++        let mut side = std::fs::OpenOptions::new().create(true).append(true).open(format!("{path}.chi")).unwrap();
++        writeln!(side, "{t} {} {} {} {} {low:.4e} {:.4} {:.4} {:.4}", n[0], n[1], n[2], n[3], place[0], place[1], place[2]).unwrap();
 +        let at = |f: usize| interpolate(g.raw(), g.n(), g.h(), st, f, c).unwrap_or(f64::NAN);
 +        let mut v = vec![t, x[0], x[1], x[2]];
 +        v.extend((0..3).map(|a| m[a] / w + o[a]));

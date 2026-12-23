@@ -102,3 +102,7 @@ at an unresolved puncture.
 orders of magnitude from point to point, by the place of the puncture in its cell and by its motion. That makes the momentum.
 Measured in **K0** (R0) and **K1** (ε = 0.1): the number of points with χ at or below 10⁻⁶, 10⁻⁴, 10⁻³, 10⁻². H3 says: K0 has points at the floor for most of t = 8 to 24, K1 has none or at most half as many. **KF**: R0 with the floor at 10⁻³: H3 says less than a third of R0's distance at t = 20 (0.328), that is, below 0.11.
 If KF is above 0.22, H3 is refuted.
+
+## Amendment 9 (17:11; before c2L, c15L)
+c3 (0.3) 0.128 at t = 20, rate 0.147; c2 (0.2) 0.041, rate 0.23; both still faster at t = 24. **Prediction 3 of amendment 1, a rate that rises with ε, is wrong**: a smaller dissipation starts the hole later and lower, not with a smaller rate. Whether 0.2 ends as a runaway or stops like 0.1 (D64, 0.030) is not to be seen at t = 24:
+**c2L** and **c15L** (0.15), 6.4 cells, to t = 60; no prediction. "Runs away" = more than 1 M at t = 60 or a speed above 0.02 there; "stops" = below 0.1 M with a falling speed.
