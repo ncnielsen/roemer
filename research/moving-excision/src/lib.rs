@@ -4,5 +4,6 @@
 //! fill F3' of uncovered points. Own code of the research project; not part of the solver.
 
 pub mod kerr;
+pub mod shell;
 pub mod sim;
 pub mod stencils;
