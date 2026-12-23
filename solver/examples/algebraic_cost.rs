@@ -17,12 +17,14 @@ fn compare(name: &str, points: usize, repeats: usize, mut step: impl FnMut(&Z4cP
     let off = Z4cParams::default();
     let on = off.with_impose_algebraic_constraints(true);
     let mut best = [f64::INFINITY; 2];
-    for _ in 0..repeats {
-        for (b, p) in best.iter_mut().zip([&off, &on]) {
-            let t = Instant::now();
-            step(p);
-            *b = b.min(t.elapsed().as_secs_f64());
-        }
+    // (the first step on refined levels is quicker: it has no earlier parent state to interpolate in time)
+    (0..2).for_each(|_| step(&off));
+    for k in 0..2 * repeats {
+        // (off, on, on, off, ...: neither always comes first)
+        let which = (k + k / 2) % 2;
+        let t = Instant::now();
+        step([&off, &on][which]);
+        best[which] = best[which].min(t.elapsed().as_secs_f64());
     }
     println!("{name}: {:.4} s a step without, {:.4} s with it: {:+.2} % ({:.1} ns more per point and step)", best[0], best[1], 100.0 * (best[1] / best[0] - 1.0), 1e9 * (best[1] - best[0]) / points as f64);
 }
