@@ -1553,8 +1553,8 @@ this release. Details: `studies/frontier-bns/README.md`.
   move, merge or are regridded. GPU: `numerical_relativity_gpu::complex_scalar` (CUDA of the field, the potential's
   parameters as exact bit patterns), chosen by `builtin_gpu_matter` (which now knows `MaxwellCleaning`,
   `ComplexScalarField` and `ProcaField`), so `device = "gpu"` runs boson stars. Validation:
-  Helfer et al. Table 1 and Evstafyeva et al. 2023 Table 1 (mini A_ctr = 0.0124: M = 0.39536, ω = 0.97072, r₉₉ =
-  22.312; solitonic σ₀ = 0.2, A_ctr = 0.17: M = 0.71306, ω = 0.43916, r₉₉ = 3.972, against 0.395/0.971/22.31 and
+  Helfer et al. Table 1 and Evstafyeva et al. 2023 Table 1 (mini A_ctr = 0.0124: M = 0.39502, ω = 0.97073, r₉₉ =
+  22.310 [corrected in 0.14: this entry gave 0.39536, 0.97072 and 22.312]; solitonic σ₀ = 0.2, A_ctr = 0.17: M = 0.71306, ω = 0.43916, r₉₉ = 3.972, against 0.395/0.971/22.31 and
   0.7134/0.4392/3.97), the mini maximum mass 0.633 (L&P) at √(4π)A_ctr ≈ 0.27; 3D data converge at fourth order in
   the constraints (at rest and boosted); the adjusted superposition lowers the Hamiltonian constraint inside the stars
   by more than 10× (Helfer et al. Fig. 3); a stable star stays in equilibrium on two levels (central |φ| within 3 %,
