@@ -1,6 +1,6 @@
 # golden digests of case cosmology (solver/tests/golden/mod.rs); summary lines are not compared
 output bca9ca5be6c298e1fc2e5e30ecc6f9a0409d32f1cc5b569f0367c1ca9d0cd596
-files 3d4053b3b45fe0f009bf0dbc303df1f95a7e0e04bf1e1b83699a5fc1c08bbb3b
+files bb32140ee85f9afb99e96a94c85e29a2365a517a240219e67b7979e53f8b6175
 result completed
 # attr result = completed to t = 0.26
 # series constraints: 3 rows x 3 columns; last row (first 6) 2.600000e-1 4.719505e-3 1.474080e-3

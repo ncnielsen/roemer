@@ -1,6 +1,6 @@
 # golden digests of case failure_snapshot (solver/tests/golden/mod.rs); summary lines are not compared
 output fd81e0f6ef445451d9a6341039d9ea14ffbf58e137782087a4f706dec2776ee9
-files 496a1b163bdfc9ca09e65243c27f91c2281dcd7a5ad4b8ca81c2552823e0c65c
+files 03e9c55f296204177488f3678414647835e7d406ae23c4e52aa6e44fed5002c3
 result error: t = 0: box (1, 0): con2prim at D = 1.0676939333121639e-4: con2prim did not converge: Cons { d: 0.00010676939333121639, s: 5.0747199318646664e-5, tau: 1.1337317455645249e-5 }, at (-3.750, -1.750, -0.750), lapse 0.7064
 # attr failure_snapshot = failure_failure_snapshot_t0.000.h5
 # attr fluid_interventions = outflow -4.286e-27, regrid +0.000e0
@@ -17,5 +17,5 @@ result error: t = 0: box (1, 0): con2prim at D = 1.0676939333121639e-4: con2prim
 # series tracers_0004: 1 rows x 13 columns; last row (first 6) 0.000000e0 5.672517e-2 -1.312409e-1 -3.350890e-1 6.825033e-3 6.878912e-1
 # series tracers_0005: 1 rows x 13 columns; last row (first 6) 0.000000e0 7.157279e-1 -1.868401e-1 1.227030e0 3.320345e-3 3.347911e-1
 # series tracers_0006: 1 rows x 13 columns; last row (first 6) 0.000000e0 1.693384e0 -5.100793e-1 -6.736936e-1 2.229258e-3 2.283705e-1
-# file failure_failure_snapshot_t0.000.h5 (2395644 bytes)
+# file failure_failure_snapshot_t0.000.h5 (2395694 bytes)
 # file failure_failure_snapshot_t0.000.xmf (16788 bytes)
