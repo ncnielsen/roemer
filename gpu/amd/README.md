@@ -10,6 +10,25 @@ UNTIL=05:45 gpu/amd/test_day.sh          # everything; stops by itself at 05:45.
 gpu/amd/test_day.sh summary              # what is done so far
 ```
 
+**Built elsewhere.** `gpu/amd/pack_tests.sh` builds the tests on another computer (no card and no ROCm needed) and packs them
+with the sources into one file of about 35 MB. The computer with the card then needs neither Rust nor git:
+
+```
+tar --zstd -xf roemer-amd-<commit>.tar.zst -C /var/tmp
+/var/tmp/roemer-amd-<commit>/gpu/amd/test_day.sh check
+```
+
+The folder must stay there: the programs hold its path. The programs need a C library of the version the script names at its
+end (2.39 when built on glibc 2.43; Ubuntu 26.04 has 2.43). The kernels are compiled on the computer with the card. Three tests
+compile a C++ program for the processor and need `g++` there.
+
+**Memory.** 16 GB in the computer and 16 GB on the card are enough. The largest test, `gpu_ram_expansion_throughput`, needs
+about 5.5 GB in the computer and, by its arrays, at most as much on the card; no other test measured in emulation (some of
+them for their first 45 to 90 seconds only) passed 1.7 GB for both together. Compiling the largest kernel program takes 0.4 GB,
+building the tests at most 1.4 GB per compiler process (the linker not counted), so the script builds with one process per 2 GB. Tests
+run one at a time. A test for which there is not enough memory is not run, one that leaves the computer less than 0.7 GB is
+stopped, and the summary names both with the reason.
+
 ## What to install
 
 Needed: the kernel's `amdgpu` driver, ROCm's HIP runtime with hipRTC, a C++ compiler and Rust. The rest of ROCm (its
@@ -18,7 +37,7 @@ mathematics and machine-learning libraries) is not used.
 | System | ROCm for a Radeon RX 9070 XT (gfx1201) |
 |---|---|
 | Ubuntu 26.04.1 (kernel 7.0), 24.04.5 (kernel 7.0 HWE) | supported by AMD with ROCm 10.2.0 [1] |
-| Ubuntu 26.04, its own archive | `libamdhip64-7` 7.1.0 [2]; no other source of packages needed |
+| Ubuntu 26.04, its own archive | `libamdhip64-7` and `libhiprtc7` 7.1.0 [2]; every kernel program compiles with them |
 | Debian 13 | AMD publishes ROCm 10.2.0 packages for it [3], but does not list this card under Debian [1] |
 
 gfx1201 is the RX 9070 XT's architecture in LLVM's list of processors [4]. Sources read on 23 December 2026.
@@ -43,7 +62,8 @@ sudo usermod -aG render,video $USER      # then log out and in
 
 `amdrocm-runtime10.2` brings the runtime, hipRTC and the compiler; AMD's page installs all of ROCm (`amdrocm10.2`). The
 libraries lie in `/opt/rocm/core-10.2/lib`, where Roemer looks by itself. **Or from Ubuntu 26.04's archive:**
-`sudo apt install rocm rocminfo`.
+`sudo apt install libamdhip64-7 libhiprtc7 rocminfo g++` (the first does not bring the second; the package `rocm` brings
+both, with all the libraries that are not used).
 
 **Driver:** AMD's page asks for its own `amdgpu` driver with Radeon cards [3]. The kernel's own driver is the simpler
 first try: `gpu/amd/test_day.sh check` says whether it offers the card for computing (`/dev/kfd`). Rust: <https://rustup.rs>.

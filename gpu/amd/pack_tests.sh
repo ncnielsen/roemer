@@ -6,12 +6,12 @@
 # It packs the current commit: the sources (the tests read files of the repository) and the built test programs, as
 # roemer-amd-<commit>.tar.zst. On the computer with the card:
 #
-#   sudo mkdir -p /var/tmp && tar --zstd -xf roemer-amd-<commit>.tar.zst -C /var/tmp
+#   tar --zstd -xf roemer-amd-<commit>.tar.zst -C /var/tmp
 #   /var/tmp/roemer-amd-<commit>/gpu/amd/test_day.sh check
 #
 # The place is fixed, since the programs hold the path of the repository they were built in. The other system's C library must not be
 # older than the version named at the end (symbols the programs use), and its processor must be x86-64.
-# JOBS sets the number of compilers at a time (default: one per 4 GB of memory). NR_AMD_TRIAL=1 packs the tests with
+# JOBS sets the number of compilers at a time (default: one per 2 GB of free memory). NR_AMD_TRIAL=1 packs the tests with
 # the kernels emulated, to try the package without a card.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -22,7 +22,7 @@ name=roemer-amd-$commit
 place=/var/tmp/$name
 feature=hip; [ -n "${NR_AMD_TRIAL:-}" ] && feature=emulate
 [ ! -e "$place" ] || { echo "$place exists already: remove it first."; exit 1; }
-mem=$(awk '/MemAvailable/{print int($2/1048576/4)}' /proc/meminfo)
+mem=$(awk '/MemAvailable/{print int($2/1048576/2)}' /proc/meminfo)
 jobs=${JOBS:-$((mem < 1 ? 1 : mem > $(nproc) ? $(nproc) : mem))}
 
 mkdir "$place"
