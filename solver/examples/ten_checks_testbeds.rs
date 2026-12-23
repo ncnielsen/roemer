@@ -2,12 +2,13 @@
 //! they measure them: once per crossing time the L∞ errors and the first two Fourier coefficients of one metric component.
 //! Used by `verification/ten-checks`. Changes nothing in the solver: it starts from `testbeds::initial_grid`, steps with the solver's
 //! `z4c_rhs` and stencils, and leaves out only the derivatives across the line, which vanish. At every output the right-hand side is
-//! compared with `Z4cGrid::rhs` (last column: largest difference over the largest value). `FULL=1` steps with `Z4cGrid::rhs` itself.
+//! compared with `Z4cGrid::rhs` (column rhs_diff: largest difference over the largest value). conformal_gyy = max |γ̃_yy − 1|. `FULL=1` steps with `Z4cGrid::rhs` itself.
+//! `PROJECT=1` (diagnosis only) sets det γ̃ = 1 and tr Ã = 0 at the start and after every step.
 //!
 //! `ten_checks_testbeds TEST RHO SCHEME KO KAPPA COURANT T_END GAUGE [EVERY]`, GAUGE = specified | puncture | puncture-ch | algebraic
 //! (algebraic: α = √g_xx at every stage, zero shift, for expanding Gowdy). CSV on standard output.
 use numerical_relativity::spacetime::testbeds::{initial_grid, measure, Testbed, TestbedGauge};
-use numerical_relativity::spacetime::z4c::{advect_upwind4, z4c_rhs, Formulation, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS as F, Z_ALPHA, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
+use numerical_relativity::spacetime::z4c::{advect_upwind4, z4c_rhs, Formulation, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS as F, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
 use numerical_relativity::spacetime::z4c_grid::Z4cGrid;
 use std::f64::consts::PI;
 
@@ -104,6 +105,21 @@ impl Stepper {
     }
 }
 
+/// det γ̃ = 1 and tr Ã = 0 at every point.
+fn project(g: &mut Z4cGrid) {
+    for u in g.raw_mut().chunks_mut(F) {
+        let m: [f64; 6] = std::array::from_fn(|c| u[Z_GT + c]);
+        let cof = [m[3] * m[5] - m[4] * m[4], m[2] * m[4] - m[1] * m[5], m[1] * m[4] - m[2] * m[3], m[0] * m[5] - m[2] * m[2], m[1] * m[2] - m[0] * m[4], m[0] * m[3] - m[1] * m[1]];
+        let det = m[0] * cof[0] + m[1] * cof[1] + m[2] * cof[2];
+        let w = [1.0, 2.0, 2.0, 1.0, 2.0, 1.0];
+        let tr: f64 = (0..6).map(|c| w[c] * cof[c] * u[Z_AT + c]).sum::<f64>() / det;
+        for c in 0..6 {
+            u[Z_AT + c] -= m[c] * tr / 3.0;
+            u[Z_GT + c] *= det.powf(-1.0 / 3.0);
+        }
+    }
+}
+
 /// F_k = (1/N) Σ v_n e^{−2πik x_n}, k = 0 (real) and 1.
 fn fourier(g: &Z4cGrid, v: &[f64]) -> (f64, f64, f64) {
     let n = v.len() as f64;
@@ -143,6 +159,7 @@ fn main() {
     let len = g.raw().len();
     assert_eq!(len, n * F);
     let mut stepper = Stepper { full: std::env::var("FULL").is_ok(), y0: vec![0.0; len], k: vec![0.0; len], acc: vec![0.0; len] };
+    let projected = std::env::var("PROJECT").is_ok();
     let dt = courant / n as f64;
     let per_out = (every / dt).round() as usize;
     // the component looked at: g_yy for the linear wave (g_xx does not change), g_xx for the others
@@ -151,12 +168,15 @@ fn main() {
         Testbed::GaugeWave { amplitude } | Testbed::ShiftedGaugeWave { amplitude } => (0, amplitude),
         _ => (0, 1.0),
     };
-    println!("T,phase,dF1,F0_over_A,linf_g,rel_g,linf_gtt,alpha_min,alpha_max,H_linf,H_l2,rhs_diff");
+    println!("T,phase,dF1,F0_over_A,linf_g,rel_g,linf_gtt,alpha_min,alpha_max,H_linf,H_l2,rhs_diff,conformal_gyy");
     let (mut last, mut turns) = (0.0f64, 0.0f64);
     for out in 0..=(t_end / every).round() as usize {
         let t = (out * per_out) as f64 * dt;
         if out > 0 {
             for k in 0..per_out {
+                if projected {
+                    project(&mut g);
+                }
                 stepper.step(&mut g, test, ((out - 1) * per_out + k) as f64 * dt, dt, &params, ko, slicing);
             }
         }
@@ -193,14 +213,15 @@ fn main() {
         let largest = full.iter().fold(0.0f64, |m, v| m.max(v.abs()));
         let diff = full.iter().zip(&stepper.k).fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
         println!(
-            "{t},{:e},{df1:e},{:e},{linf:e},{rel:e},{linf_tt:e},{:.12},{:.12},{:e},{:e},{:e}",
+            "{t},{:e},{df1:e},{:e},{linf:e},{rel:e},{linf_tt:e},{:.12},{:.12},{:e},{:e},{:e},{:e}",
             phase + 2.0 * PI * turns,
             f0.abs() / amplitude,
             m.alpha_min,
             m.alpha_max,
             m.hamiltonian_linf,
             m.hamiltonian_l2,
-            diff / largest
+            diff / largest,
+            (0..n).fold(0.0f64, |w, ix| w.max((g.get(ix, 0, 0, Z_GT + 3) - 1.0).abs()))
         );
     }
 }

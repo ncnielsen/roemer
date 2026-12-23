@@ -3,7 +3,101 @@
 Marks: [plan_marks.md](plan_marks.md), commit c13613f1 (23 December 2026), pushed before any result was opened. They are blind **on the judge's part only**: the
 numbers of the code had been published before. Marks were not changed afterwards; what missed them is recorded as failed.
 
-(Rows 1 to 8 are being computed; this file is completed group by group.)
+## Verdicts
+
+A row passes only if every deciding mark passes, for Z4c and CCZ4 (plan, "Rules").
+
+| | row | verdict | in one line |
+|---|---|---|---|
+| 1 | robust stability | **failed** | stable for every ρ and as small as the paper's, but the noise grows faster than the marks allow (undamped, to 1000 crossing times: ×11 from 500 to 1000, mark ×3) |
+| 2 | linear wave, 10⁻⁸ | pending | the deciding runs are still going |
+| 3 | gauge wave 0.01 | **failed** (Z4c, puncture gauge); all marks in harmonic slicing passed | phase 0.0435 rad, predicted 0.0454; in the puncture gauge the lapse wave is not suppressed |
+| 4 | gauge wave 0.1 | CCZ4 **passed** (within 5 % of the paper). Z4c: marks passed, better than the paper, not "to 1000" at ρ = 1. Puncture gauge: **failed in substance** | the lapse collapses to 0 at T ≈ 140; the plan's mark for it is met only by its letter |
+| 5 | shifted gauge wave 0.01 | **passed** | Z4c's survival has no published counterpart: no mark possible |
+| 6 | shifted gauge wave 0.1 | CCZ4 **passed**; Z4c order passed, life time no mark possible; puncture gauge **failed in substance** as in row 4 | |
+| 7 | Gowdy, expanding | **failed** | errors 1.4 to 30 times smaller than the paper's until t = 10, but our runs end at t = 14, 16, 17, the paper's at 26 to 28 (ρ = 2, 4) |
+| 8 | Gowdy, collapsing | **failed for Z4c** (errors 2.1 to 2.6 times the paper's, mark 2); CCZ4 **passed** | order 3.98 and 3.97 |
+| 9 | damping rates | **passed**, constant mode no mark possible | largest relative error 1.3·10⁻⁴ |
+| 10 | boson and Proca stars | **failed** | two of ten printed numbers missed by 3.4 and 1.75 units of the last digit; the papers' digits are at fault as far as a second solution can tell |
+
+## Rows 1 to 8: how they were measured
+
+`solver/examples/ten_checks_testbeds.rs` with the settings of D18 (σ, κ, Courant factor; list in `scripts/testbed_jobs.txt`), on the processor; `scripts/judge.py` applies the marks and
+its whole output is `results/judge.txt`. The program calls the solver's own pointwise right-hand side and leaves out only the derivatives across the line, which vanish; at every output it compares with `Z4cGrid::rhs` (relative difference < 10⁻⁹ for rows 3 to 8).
+Row 2 is judged on runs with `Z4cGrid::rhs` itself, because its errors are rounding errors. **Cross-check:** where the published results files have the same settings (`benchmarks/results/testbeds/paper_settings`, rows 3 to 8), H and the lapse at T = 100 and 1000 agree
+in all 26 pairs to 5·10⁻⁵, except H of the A = 0.01 waves at ρ = 4 (≤ 0.2 %; H is near its rounding level there).
+
+Differences of set-up from D18 (all rows): a line of points instead of a box; our shift starts without noise in row 1; Θ is damped at 2κ (D18 prints κ); D18 removes tr Ã after every Runge–Kutta substep, **our solver never imposes det γ̃ = 1 or tr Ã = 0**; D18 starts Γ̂ from the exact derivative.
+From CH12: fourth-order instead of second-order stencils, sixth-derivative dissipation, Courant factor 0.25 instead of 0.5 (rows 3 to 6).
+
+### Row 1
+
+| mark | Z4c | CCZ4 | |
+|---|---|---|---|
+| 1a L∞(g_xx − 1), T = 9.5–10, κ = 0; limits 19.8, 5.16, 1.33 ·10⁻¹⁰ | 13.6, 3.68, 0.85 (no mark) | 13.6, 3.68, 0.85 | pass |
+| 1a κ = 1; limits 22, 5.78, 1.47 ·10⁻¹⁰ | 14.5, 3.22, 0.67 (no mark) | 13.7, 3.04, 0.66 | pass |
+| 1b E(ρ)/E(2ρ), 2.5–7 | 3.7, 4.3; 4.5, 4.8 | 3.7, 4.3; 4.5, 4.6 | pass |
+| 1c E(10)/E(1), κ = 0, ≤ 1.5 | **1.63**, 1.33, 1.24 | **1.63**, 1.33, 1.25 | **FAIL at ρ = 1** |
+| 1c κ = 1, ≤ 2.6 | 2.44, 1.72, 1.40 | 2.12, 1.41, 1.26 | pass |
+| 1d puncture gauge to 1000, H(1000)/H(10) ≤ 1 | 0.0016, 0.0010, 0.0032 | – | pass |
+| 1d harmonic slicing, κ = 0: E(1000)/E(500) ≤ 3 | **10.7, 11.5, 10.6** | **10.9, 11.9, 10.8** | **FAIL** |
+
+The rule of B08 itself (a bound A e^{Kt} with K independent of ρ) is met: the growth is the same at every ρ. The error reaches 1.6·10⁻⁶ at ρ = 1 from noise of 10⁻¹⁰, about as T⁴ at the end.
+*Cause found after the verdict* (`PROJECT=1`, ρ = 1): with det γ̃ = 1 and tr Ã = 0 imposed after every step the ratio is 1.99 (the linear growth of the theory), the error at 1000 is 2.7·10⁻⁸, and E(10)/E(1) is 1.29.
+So the noise violates the algebraic constraints and nothing removes that violation (CH12 App. A: Z4c is then only weakly hyperbolic). The guide says this for BSSN only; it holds for Z4c and CCZ4 too.
+
+### Row 2
+
+Pending: the runs with the solver's full right-hand side.
+
+### Rows 3 to 6 (harmonic gauge, σ = 1, κ = 1)
+
+| | D18 or prediction | ours | limit | |
+|---|---|---|---|---|
+| 3b CCZ4 phase at T = 1000, ρ = 2 / 4 | 0.727 / 0.0454 (scaled by A²) | 0.695 / 0.0435 | 1.46 / 0.091 | pass; order 4.00 |
+| 3a survival, 3c order at T = 50 (Z4c) | – | all six runs to 1000; 4.00 | 3.5–4.5 | pass |
+| 4a CCZ4 phase at T = 200, ρ = 2 / 4 | 0.580 / 0.037 | 0.581 / 0.0364 | 1.16 / 0.074 | pass; order 4.00 |
+| 4a phase at T = 1000, ρ = 4 | 4.54 | 4.59 | 9.08 | pass |
+| 4a δF₁ at T = 300, ρ = 2 / 4 | 6.69·10⁻³ / 4.33·10⁻⁴ | 6.62·10⁻³ / 4.14·10⁻⁴ | twice | pass; order 4.00 |
+| 4a L∞ Δg_tt at T = 100, ρ = 2 / 4 | 7.33·10⁻³ / 4.60·10⁻⁴ | 7.37·10⁻³ / 4.61·10⁻⁴ | twice | pass |
+| 4b Z4c L∞ Δg_tt at T = 50, ρ = 2 / 4 | 1.54·10⁻² / 1.02·10⁻³ | 1.77·10⁻⁴ / 1.14·10⁻⁵ | twice | pass, ~90 times smaller than the paper's; order 3.96 |
+| 4b Z4c end, ρ = 1, 2, 4 | 161, 211, 333 | 947 (error above 1), none, none | ≥ 145, 190, 300 | pass, better than the paper |
+| 5a CCZ4 phase at T = 900, ρ = 2 / 4 | 0.062 / 0.0039 (scaled) | 0.0784 / 0.0049 | 0.125 / 0.0078 | pass |
+| 5a δF₁ at T = 900, ρ = 4 | 8.4·10⁻⁵ (scaled) | 7.74·10⁻⁵ | 1.7·10⁻⁴ | pass |
+| 6a CCZ4 phase, ρ = 2 at T = 300 / ρ = 4 at T = 900 | 0.265 / 0.134 | 0.339 / 0.512 | 0.53 / 0.77 | pass; at ρ = 4 four times the paper's value (the limit came from ρ = 2) |
+| 6a δF₁: ρ = 2, 4 at T = 300; ρ = 4 at T = 900 | 1.51·10⁻², 8.91·10⁻⁴, 8.1·10⁻³ | 1.54·10⁻², 9.57·10⁻⁴, 8.72·10⁻³ | twice | pass; order 4.01 |
+| 5b, 6b Z4c order at T = 10 | – | 4.00, 3.99 | 3.5–4.5 | pass |
+
+Survival is not accuracy: at ρ = 1, A = 0.1, L∞ of g_xx at T = 1000 is 2.2 (gauge wave) and 13 (shifted) for CCZ4, 1.6 and 25 for Z4c, against a wave of 0.1. Z4c in row 6 passes 1 at T = 439 for ρ = 1 and lives on at ρ = 2, 4 (error 0.39, 0.14), where the paper's Z4c crashes: nothing published confirms it.
+Our Z4c is so much better than the paper's that the two are not the same scheme in this test; D18's text and CH12's ("does not result in a code crash") disagree as well.
+
+*Puncture gauge, Z4c, σ = 0.02, κ = 0* (3d, 4c, 5c, 6c; CH12: runs to 1000, the wave is driven to flat space). No run ends early. A = 0.01: max α − min α at T = 1000 is 1.34, 1.17, 1.37 times its first value (mark ≤ 0.1): **FAIL**.
+A = 0.1: the lapse falls to zero **everywhere** at T ≈ 157, 140, 138 (shifted: 126, 131, 135) and stays there, so the difference max α − min α is 0 and 4c is met by its letter; an empty flat space with α = 0 is not what CH12 describe, and the mark was badly written. It is counted as failed. The time of the collapse is the same at ρ = 2 and 4, so it is not a
+truncation error; stronger dissipation, damping and projection (ρ = 1) delay it at most. *Not resolved:* in linear theory 1 + log slicing gives α and K̂ an undamped wave equation of speed √2, so a lapse wave cannot die out through η; our run at A = 0.01 does what the theory says and CH12's Fig. 8 (γ̃_yy flat at T = 14; ours is still 0.056 at A = 0.1) does not.
+The published puncture results in this repository use the driver coefficient ¾ and show the same: their A = 0.1 errors at T = 1000 are 8.7 to 11.7 (`benchmarks/results/testbeds/summary.md`).
+
+### Row 7
+
+| D18, algebraic slicing | Z4c-d | ours | CCZ4-d | ours |
+|---|---|---|---|---|
+| L∞ Δg_xx at t = 5, ρ = 2 / 4 | 9.2·10⁻³ / 5.7·10⁻⁴ | 2.2·10⁻³ / 1.4·10⁻⁴ | 6.3·10⁻³ / 3.9·10⁻⁴ | 4.5·10⁻³ / 2.9·10⁻⁴ |
+| at t = 10, ρ = 2 / 4 | 8.95 / 0.63 | 0.33 / 0.021 | 2.96 / 0.23 | 0.72 / 0.046 |
+| order at t = 5 | 4.02 | 3.98 | 4.03 | 3.97 |
+| end at t, ρ = 1, 2, 4 | 20, 26, 27 | **14, 16, 17** | ≥ 40, 26, 28 | **14, 16, 17** |
+
+7a, 7b pass, **7c fails**. The specified gauge of the testbed command (exact lapse) ends earlier still: t = 13, 14, 14 (Z4c), 13, 14, 10 (CCZ4), with an error at t = 10 and ρ = 4 of 80 and 2800 (limits 1.3 and 0.46). The published results write every 10 crossing times and therefore say "t = 20".
+*Cause, a hypothesis with a check:* the damping term −2κα Θ is stiff. RK4 needs 2κα Δt < 2.79, that is α < 279, 557, 1114, and α ≈ e^{t/2} reaches these at T ≈ 12.5, 13.9, 15.3; the runs end at T = 13, 15, 16. Without damping they end at other times (T = 14 and 19 for Z4c, 10 and 12 for CCZ4 at ρ = 1, 2), so a damping rate without the factor α (κ/α in the equations) is worth a try, but it is not the whole story.
+
+### Row 8
+
+| L∞ Δg_xx (ρ = 1, 2, 4) | D18 | ours | ratio (limit 2) | |
+|---|---|---|---|---|
+| Z4c, late maximum | 3.15·10⁻³, 1.96·10⁻⁴, 1.25·10⁻⁵ | 6.97·10⁻³, 4.72·10⁻⁴, 2.99·10⁻⁵ | **2.2, 2.4, 2.4** | **FAIL** |
+| Z4c, whole run | 0.111, 6.23·10⁻³, 3.64·10⁻⁴ | 0.220, 1.47·10⁻², 9.36·10⁻⁴ | 1.98, **2.4, 2.6** | **FAIL** |
+| CCZ4, late maximum | 4.97·10⁻³, 3.40·10⁻⁴, 2.19·10⁻⁵ | 6.85·10⁻³, 4.61·10⁻⁴, 2.93·10⁻⁵ | 1.4, 1.4, 1.3 | pass |
+| CCZ4, whole run | 0.115, 7.66·10⁻³, 4.91·10⁻⁴ | 0.151, 9.90·10⁻³, 6.28·10⁻⁴ | 1.3, 1.3, 1.3 | pass |
+
+All six runs reach 1000; order 3.98 and 3.97 (paper 3.97, 3.96). The convergence is right, the size of Z4c's error is larger than the mark allows. Neither projection of the algebraic constraints nor half the damping (D18's printed rate) brings the late maximum of Z4c inside at ρ = 1 (6.8·10⁻³ both). The cause is not known.
 
 ## Row 9: constraint damping, generalised harmonic formulation — passed, except one part that cannot be measured
 
