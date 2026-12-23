@@ -80,6 +80,15 @@ pub(crate) fn too_near(rf: &RunFile) -> Vec<String> {
 /// `constraints` without a grid point.
 pub(super) fn check(rf: &RunFile) -> Result<(), String> {
     let g = &rf.grid;
+    let periodic = g.periodic && !crate::spacetime::cosmology::run::is_cosmological(rf);
+    for (i, o) in rf.observe.iter().enumerate().filter(|_| periodic) {
+        if matches!(o.kind.as_str(), "adm" | "psi4" | "waves" | "horizon") {
+            return Err(format!("[[observe {}]] {}: a periodic box has no sphere to measure on: leave the observer out, or use boundary = \"radiative\"", i + 1, o.kind));
+        }
+        if let Some(k) = ["r_in", "r_out"].iter().find(|k| o.kind == "constraints" && o.keys.contains_key(**k)) {
+            return Err(format!("[[observe {}]] constraints: {k} does nothing in a periodic box, where the norms are over every point: leave it out", i + 1));
+        }
+    }
     for (i, rad, _) in spheres(rf) {
         // (one cell: the interpolation's)
         if !(rad > 0.0 && rad < limit(rf, 1.0)) {
@@ -100,29 +109,29 @@ pub(super) fn check(rf: &RunFile) -> Result<(), String> {
         if let Some(n) = o.integer("n_theta").filter(|&n| n < least) {
             return Err(format!("[[observe {}]] {}: n_theta = {n} is too few points: at least {least}, or {why}", i + 1, o.kind));
         }
-        if o.kind == "constraints" && !crate::spacetime::cosmology::run::is_cosmological(rf) {
+        if o.kind == "constraints" && !periodic && !crate::spacetime::cosmology::run::is_cosmological(rf) {
             shell(rf, o).map_err(|e| format!("[[observe {}]] constraints: {e}", i + 1))?;
         }
     }
     Ok(())
 }
 
-/// The `constraints` shells whose given `r_out` reaches beyond the level's points, one message each for the run's log: the norm
-/// is over the part inside, a cube where the shell is larger than the box.
+/// Whether the shell of `constraints` lies about the middle of the first box of its level, as in vacuum: in a run of two
+/// or more stars of fluid (the first box is star 1's where each has its own). One star keeps the grid's centre.
+pub(crate) fn about_a_star(rf: &RunFile) -> bool {
+    rf.initial_data.is_star() && rf.initial_data.star_positions().len() > 1
+}
+
+/// What the run's log says of the `constraints` shells: about which star one lies, where each star has its own box, and
+/// those whose given `r_out` reaches beyond the level's points (the norm is over the part inside, a cube where the
+/// shell is larger than the box).
 pub(crate) fn cut_shells(rf: &RunFile) -> Vec<String> {
     let g = &rf.grid;
     let mut found = Vec::new();
     for (i, o) in rf.observe.iter().enumerate().filter(|(_, o)| o.kind == "constraints") {
         let l = o.integer("level").unwrap_or(g.levels).clamp(1, g.levels) - 1;
-        // (stars: the shell is about the grid's centre, and on a level with a box per star none may lie there)
-        if g.chains_from.is_some_and(|c| l >= c) && super::refined_fluid_run(rf) {
-            let (r_out, half) = (key_f64(o, "r_out", 0.8 * half_of(rf, l)), half_of(rf, l) - 4.0 * g.spacing / (1u64 << l) as f64);
-            let near = |c: &[f64; 3]| c.iter().map(|x| (x.abs() - half).max(0.0).powi(2)).sum::<f64>().sqrt() <= r_out;
-            let stars = rf.initial_data.star_positions();
-            if !stars.is_empty() && !stars.iter().any(near) {
-                found.push(format!("[[observe {}]] constraints: the shell about the grid's centre holds no point of level {}, whose boxes are at the stars: H_rms and M_rms are not numbers (NaN) until a box reaches it; level = {} or less covers the centre", i + 1, l + 1, g.chains_from.unwrap_or(0)));
-                continue;
-            }
+        if g.chains_from.is_some_and(|c| l >= c) && about_a_star(rf) {
+            found.push(format!("[[observe {}]] constraints: level {} has a box per star; the shell lies about the middle of star 1's box and moves with it (once the boxes have merged, about the merged box)", i + 1, l + 1));
         }
         if let Some(r_out) = o.number("r_out")
             && g.adaptive.as_ref().is_none_or(|a| l < a.settings.from)
@@ -226,13 +235,34 @@ mod tests {
         // a shell cut by its box is said too
         let cut = |r: &str| super::cut_shells(&parse(&format!("{HOLE}kind = \"constraints\"\nlevel = 1\nr_out = {r}\n")).unwrap());
         assert!(cut("3.2").is_empty() && cut("3.3")[0].contains("which end at 3.2"), "{:?}", cut("3.3"));
-        // and one about the centre of two stars, on the level of their own boxes (it reported H = M = 0)
+        // and that the shell of two stars lies about the first, on the level of their own boxes
         let stars = |x: f64, level: usize| super::cut_shells(&parse(&format!("format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfrom = 1\npoints = 21\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-{x:?}, 0.0, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [{x:?}, 0.0, 0.0]\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"constraints\"\nlevel = {level}\n")).unwrap());
-        assert!(stars(10.0, 2)[0].contains("holds no point of level 2"), "{:?}", stars(10.0, 2));
+        assert!(stars(10.0, 2).len() == 1 && stars(10.0, 2)[0].contains("star 1's box"), "{:?}", stars(10.0, 2));
         assert!(stars(10.0, 1).is_empty());
         assert!(log.iter().any(|l| l.contains("warning: [[observe 1]] adm: the sphere of radius 3.5")), "{log:?}");
         std::fs::remove_dir_all(&dir).ok();
         assert!(validate(&parse(&two("4.5")).unwrap()).is_err());
+    }
+
+    /// A periodic box without cosmology: `constraints` is over every point (its shell held none, and H and M were 0);
+    /// spheres are refused.
+    #[test]
+    fn a_periodic_box_has_constraints_and_no_spheres() {
+        let text = |keys: &str| format!("format = 3\n[grid]\nspacing = 0.2\npoints = 17\nboundary = \"periodic\"\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [0.85, 0.85, 0.85]\n[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 0.1\n[[observe]]\nevery = 0.1\n{keys}\n");
+        let rf = parse(&text("kind = \"constraints\"")).unwrap();
+        let dir = std::env::temp_dir().join(format!("nr_periodic_{}", std::process::id()));
+        crate::run::runner::run(&rf, "box", &dir, &[], |_| {}).unwrap();
+        let out = crate::run::output::RunOutput::read(&dir.join("box.h5")).unwrap();
+        let rows = &out.series("constraints").unwrap().rows;
+        let c = build(&rf).unwrap().levels[0][0].grid.periodic_constraints();
+        println!("a puncture in a periodic box: {rows:?}");
+        assert_eq!(rows[0][1..], [c.hamiltonian_l2, c.momentum_l2]);
+        assert!(rows.iter().all(|r| r[1] > 0.0 && r[2].is_finite()));
+        std::fs::remove_dir_all(&dir).ok();
+        for keys in ["kind = \"adm\"", "kind = \"psi4\"", "kind = \"waves\"", "kind = \"horizon\"", "kind = \"constraints\"\nr_out = 1.0"] {
+            let e = parse(&text(keys)).and_then(|rf| validate(&rf)).unwrap_err();
+            assert!(e.contains("periodic box"), "{keys}: {e}");
+        }
     }
 
     /// The level of a sphere of Ψ₄: the finest one with six cells to its face (it was three, where Ψ₄ is zero).

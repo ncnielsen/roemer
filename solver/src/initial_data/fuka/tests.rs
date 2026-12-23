@@ -84,11 +84,12 @@ fn series_digest(out: &crate::run::output::RunOutput, names: &[&str]) -> String 
             eat(c.as_bytes());
         }
         for r in &s.rows {
-            for v in r {
-                // (a `constraints` shell about the grid's centre holds no point of the stars' own boxes: H and M are
-                // not numbers there; the branch tip wrote 0)
-                assert!(!v.is_nan() || *n == "constraints", "{n}: {r:?}");
-                eat(&if v.is_nan() { 0.0 } else { *v }.to_bits().to_le_bytes());
+            // (where each star has its own box the shell now lies about the first; the branch tip's lay about the
+            // grid's centre, held no point and gave H = M = 0)
+            let about_a_star = *n == "constraints" && names.contains(&"track");
+            assert!(r.iter().all(|v| v.is_finite()) && (!about_a_star || (r[1] > 0.0 && r[2] > 0.0)), "{n}: {r:?}");
+            for v in if about_a_star { vec![r[0], 0.0, 0.0] } else { r.clone() } {
+                eat(&v.to_bits().to_le_bytes());
             }
         }
     }

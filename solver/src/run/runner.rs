@@ -938,7 +938,8 @@ pub struct RunOptions {
     /// Minutes between checkpoints (written atomically to `<out>/checkpoints/<name>.ckpt`, the
     /// previous one kept as `.prev`); a run started again resumes from it.
     pub checkpoint_minutes: f64,
-    /// Stop (with a checkpoint) after this many coarse steps: for tests of stop and resume.
+    /// Stop (with a checkpoint) after this many coarse steps, counted from the start of the run also when it resumes:
+    /// for tests of stop and resume.
     pub stop_after_steps: Option<usize>,
     /// The GPU backend for `[device] kind = "gpu"` ([`Backend`]), supplied by a program that links the GPU
     /// crate (`roemer`: `numerical_relativity_gpu::GpuBackend`).

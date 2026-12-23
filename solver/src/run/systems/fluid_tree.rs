@@ -417,6 +417,9 @@ struct FluidTreeObserver {
     fields: Option<crate::analysis::fields_output::FieldsObserver>,
     /// The first `fluid` observer writes the budget's rows (its last row in [`crate::run::Shared::budget_rows`]).
     budget: bool,
+    /// The shell of `constraints` lies about the first box of its level ([`crate::run::runner::reach::about_a_star`]),
+    /// not about the grid's centre.
+    about_a_star: bool,
     dt: f64,
 }
 
@@ -427,8 +430,9 @@ impl Observer for FluidTreeObserver {
         Ok(Some(match o.kind.as_str() {
             "constraints" => {
                 let l = key_usize(o, "level", ft.tree.levels.len()).clamp(1, ft.tree.levels.len()) - 1;
-                let bi = box_at(&ft.tree, l, centre);
+                let bi = if self.about_a_star { 0 } else { box_at(&ft.tree, l, centre) };
                 let nd = &ft.tree.levels[l][bi];
+                let centre = if self.about_a_star { nd.origin } else { centre };
                 let src_pts = point_source(&ft.fluids[l][bi]);
                 let n = nd.grid.n();
                 let src = move |ix: usize, iy: usize, iz: usize, sg: f64| {
@@ -601,7 +605,7 @@ pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, n_tracked: usize, ft:
             let obs: Box<dyn Observer> = match (x.take(), tracers) {
                 (Some(b), _) => b.observer,
                 (None, Some(tb)) => Box::new(Tracers(tb)),
-                (None, None) => Box::new(FluidTreeObserver { spec: o.clone(), fields, budget: budget_obs == Some(i), dt }),
+                (None, None) => Box::new(FluidTreeObserver { spec: o.clone(), fields, budget: budget_obs == Some(i), about_a_star: crate::run::runner::reach::about_a_star(rf), dt }),
             };
             ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: 0.0, layout: SlotLayout::NextRadius, obs }
         })
