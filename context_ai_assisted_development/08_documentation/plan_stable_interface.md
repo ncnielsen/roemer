@@ -392,3 +392,17 @@ Items 5, 6, the rest of 7, 9, 10 and 12 get their marks before their code.
 - **I5: pass, for items 2 to 4.** `golden_runs` (22 tests), `identity_v1_golden`, `identity_v2_golden` and `fluid_options_golden` pass and none of them was changed. In the
   diff no line that computes a value changed. `cargo check --release` of the whole workspace with tests, examples and research crates passes, and of the GPU crate as it is and with `hip`
   and `emulate`. Nothing was run on a real card.
+
+### Second part: items 5, 6, the rest of 7, 9, 10 and 12
+
+Marks fixed on 23 December 2026, before the code.
+
+| Mark | Step | What must hold |
+|---|---|---|
+| I6 | Item 5 | `RunFile.device` is a `DeviceSpec` (kind, cards, memory); `EvolutionSpec` holds none of the three. The kind is an enum, so that a program cannot name a device that is silently taken as the processor. 0 lines of the recorded run-file list change through this step. The identity tests and the `Debug` text of a run file (part of old checkpoints) are unchanged |
+| I7 | Item 6 | No function, function type or trait method in the lists of the core, the GPU crate and `roemer` returns `Result<…, String>`. An error that an extension gives a kind keeps it up to the caller of the runner; one without a kind gets that of its place (initial data, numerics, run file). The messages stay as they are |
+| I8 | Rest of item 7 | For every command: an option it does not know is refused by name, exit code 2, and nothing runs; so is an unknown command, and an option that the command would ignore. Failures stand on stderr and none on stdout. Exit codes 0 (done), 1 (refused before anything ran), 2 (the command line is not understood), 3 (a run failed), each shown by a test of the program |
+| I9 | Item 9 | In Python only `path` and `results` can be given by position; `Results` and `Waves` cannot be assigned to; an extension that cannot be registered raises a class of its own |
+| I10 | Item 10 | Every HDF5 file the program writes says `output_format = 1` at its root. The reader refuses a later number and says why, and reads files without the attribute. Column names that the file cannot hold (a comma, a slash, two of one name) are refused before the first step. The second half of item 10, the names as a list as well, is left out: it repeats what the file says already, and is a feature, not a repair (D71) |
+| I11 | Item 12 | None of the old names is left in the code or in scripts that call it: `run_format_2*`, `NR_FARM_DIR`, `~/.nr-farm`, `NR_HIP_ARCH`, `NR_HORIZON_DEBUG` |
+| I12 | All | As I5, for this part; the lists are recorded last, after the merge of the option for the algebraic constraints |
