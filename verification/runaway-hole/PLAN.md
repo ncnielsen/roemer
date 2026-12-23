@@ -1,0 +1,44 @@
+# Why does a resting black hole run away with dissipation 0.5? Plan (23 December 2026)
+
+Written and committed before any run of this study.
+
+## The fault
+One puncture without momentum (mass parameter 0.8, spin (0.25, 0, 0.25), at (0.03, 0.03, 0.03); 5 levels, h from 2 to 1/8; Z4c, 1+log and Gamma driver with η = 2,
+pre-collapsed lapse, RK4, courant 0.25) moves 0.33 M by t = 20, 1.78 by 40, 3.75 by 60 and 14.15 by 150 with `dissipation = 0.5`, without a warning; 0.31 M in 150 with 0.1
+(`verification/orbiting-binary/short_waves/PLAN.md` of the branch diag/short-waves-0.14, "Withdrawn, 11:30").
+
+## Looked at before this plan (so not predictions)
+- The tracks of pA, pB60, pB, pG, pGL. At 0.5 the hole first swings by ±0.02 (t < 8) as at 0.1, then leaves along −(1.47, 1.83, 2.93)/3.75: against the offset (−, −, −), and most along z. At 0.1 the same swing
+  is damped by t = 10. **After t = 60 the runs with 0.5 and with 0.1 move alike** (5.90/5.89, 8.16/8.16, 10.51/10.51, 14.15/14.13), so in the later phase the dissipation neither pushes nor brakes: whatever
+  drives the hole acts between t = 5 and 50, or has saturated.
+- The source: ε/(64h) Σ_a (δ⁶ u)_a on all 22 fields at every substage; advection by the fourth-order upwind stencil, which has dissipation of its own; **det γ̃ = 1 and tr Ã = 0 are not imposed**
+  (an option for that is on feat/algebraic-constraints-0.15, off by default); the track is dx/dt = −β, once per coarse step, so the reported place could differ from the hole's.
+- Courant: every level steps with dt = 0.25 h. Checkerboard in three directions: rate 3ε/h, times dt: 0.75 ε = 0.375 at 0.5, RK4's limit is 2.785. So (d) is expected to be "inside".
+
+## Hypotheses
+- **M1, unresolved puncture.** The dissipation acts on the unresolved cusp of the fields at the puncture (h = 1/8 for M ≈ 0.9), so strongly that the resting trumpet is no longer a stable solution of the discrete
+  equations: a displacement or a velocity grows exponentially. It must shrink with h at fixed ε.
+- **M2, constraint violation.** The dissipation, acting on each field by itself, feeds the momentum constraint (or det γ̃, tr Ã) near the puncture; the hole gains real momentum.
+- **M3, gauge.** Dissipation on Γ̃ and β changes the Gamma driver near the puncture; the hole moves in the coordinates only: no momentum at large radii.
+- **M4, refinement edges.** The finest box (±2) feeds the motion.
+- **M5, time step.** ε dt/h outside the stable range.
+
+## Questions, predictions, rules
+Speed is measured from the track and from the centroid of (0.3 − α)² on the finest level; they must agree within h, else the track is itself a fault. "Runs" = more than 1.0 M at t = 40; "rests" = less than 0.1 M; between = partial.
+Growth rate: least squares of ln |velocity| where the distance is between 0.03 and 0.5 M.
+
+- **Check.** pB60 must be reproduced: 0.33 at t = 20, 1.78 at 40 (within 0.01); otherwise stop and say so.
+- **(a)** G: 0.5 on Γ̃, α, β and 0.1 on the rest; X: the reverse. M3 says G runs and X rests; M2 the reverse. If one runs, that group is halved until one kind of field is left. If both rest: the combination is needed.
+- **(b)** S0: no spin, 10⁻⁶ from the grid point (0, 0, 0), ε = 0.5: everything else is symmetric. M1 says growth from 10⁻⁶ at a rate that is the same as with spin; a steady push says nothing grows (the distance stays below 10⁻⁴).
+  S1: no spin, cell centre (1/16, 1/16, 1/16); S2: no spin, (0.03, 0.03, 0.03); P0 and P1: spin at grid point and cell centre. Exponential if ln v is straight over at least a factor 10; steady push if v grows linearly.
+- **(c)** ε = 0.2, 0.3, 0.4 at 1/8. h = 1/8, 1/12, 1/16 at 0.5: M1 says the rate falls faster than 1/h grows, that is, the hole rests from some h on. The run pBf (h = 3/32) belongs to the short-wave study and is read.
+- **(d)** Symbol of the dissipation alone and with the principal part (waves at √2 α√χ and the shift's speeds, advection), RK4, all levels. Q: courant 0.125 at 0.5. M5 is refuted if the largest amplification is ≤ 1 and Q runs as before (distance at t = 40 within 30 %).
+- **(e)** P_i on spheres r = 1, 1.4, 2.8, 6, 12, 18 about the hole, irreducible mass and spin, rms H and M_i in shells, ∫M_i. **Real** if P at r = 6 to 18 reaches at least half of M v; **gauge** if below a tenth.
+- **(f)** F: finest box with 65 instead of 33 points; L4: 0.5 on the finest level only; Lc: 0.5 on all others only. M4 is refuted if F's distance at t = 40 is within 30 % and L4 runs.
+- **(g)** Added: A: det γ̃ = 1 and tr Ã = 0 imposed after every step, ε = 0.5. If A rests, the unconstrained algebraic violation is a necessary part. Late: ε = 0.1 to t = 30, then 0.5: whether the start (lapse, first waves) is needed.
+
+## What counts as shown
+The mechanism, once named, must predict in numbers a run not yet made (written here as an amendment and committed before it), and that run must agree. Otherwise the result is "likely" or "open".
+
+## Stopping rules
+Processor only, 2 threads a run, at most 6 runs at once, each to t = 40 unless stated and at most 3 h. Each run is judged once; no mark moves. No default, golden record or solver code changes; the switches are `tools/switches.patch`.
