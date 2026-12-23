@@ -1,0 +1,24 @@
+# NEEDS THE CARD; not yet run. The coarser partner of migration_refined_h020.toml: spacing 0.25 on the same boxes. See there.
+format = 3
+[grid]
+spacing = 2.0
+points = 97
+levels = 4
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 7.993e-3
+[evolution]
+t_end = 900.0
+[device]
+kind = "gpu"
+[fluid.atmosphere]
+rho_atm = 1e-10
+[[observe]]
+kind = "fluid"
+every = 2.0
+[[observe]]
+kind = "constraints"
+every = 16.0
+r_out = 10.0
