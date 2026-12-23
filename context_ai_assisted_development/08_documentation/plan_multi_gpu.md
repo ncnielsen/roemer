@@ -690,7 +690,50 @@ With 1 to 4 changed [model, whole runs; "waiting" = share not hidden]:
 | B, RTX 4090 + RX 9070 XT | 2.5 Gb/s | 29 h, 36 % | 22 h, 16 % |
 | | 10 Gb/s | 21 h, 11 % | 19 h, 3 % |
 
-(Aligned: 2 % crossing for equal cards, 12 % for 1 : 0.6, an estimate until C-b counts it. The RX 9070 XT's 0.6 comes from the plain right-hand side.) So on 2.5 Gb/s aligned cuts are worth more than any other step here for a grid like B, and A should stay on one card.
+(Aligned: 2 % crossing for equal cards, 12 % for 1 : 0.6, an estimate made before the count; the counted values are in the results below, and this table has not been calculated again with them. The RX 9070 XT's 0.6 comes from the plain right-hand side.) So on 2.5 Gb/s aligned cuts are worth more than any other step here for a grid like B, and A should stay on one card.
+
+**Results of S7c (23 December, emulation only; nothing here was run on a real card).** `gpu/src/multi/align.rs` chooses the cuts, `between.rs` lists the points; tests in `gpu/src/multi/tests/between.rs`.
+
+*Counted: points between levels that go to the other card, all levels, one coarse step, two cards.* "Before" is 8551fb0. The state before last is no longer sent, so fewer points are passed at all: compare the MB, not only the shares.
+
+| All boxes merged | Cards | before | now, 15 GB/s | now, 2.5 Gb/s |
+|---|---|---|---|---|
+| R1, M/32 | 1 : 1 | 3.00 %, 92.0 MB | **1.32 %**, 30.7 MB | whole on one card, 0 |
+| A | 1 : 1 | 2.95 %, 759.1 MB | **1.30 %**, 253.0 MB | whole on one card, 0 |
+| B | 1 : 1 | 1.09 %, 763.9 MB | **0.44 %**, 254.6 MB | 0.44 %, 254.6 MB |
+| R1, M/32 | 1 : 0.6 | 13.18 %, 416.4 MB | **11.98 %**, 278.1 MB | whole on the faster, 0 |
+| A | 1 : 0.6 | 13.53 %, 3583.9 MB | **10.84 %**, 2116.4 MB | whole on the faster, 0 |
+| B | 1 : 0.6 | 1.36 %, 981.1 MB | **11.12 %**, 6452.8 MB | **0.44 %**, 259.7 MB |
+
+| No box merged, holes along x | Cards | before | now, 15 GB/s | now, 2.5 Gb/s |
+|---|---|---|---|---|
+| R1 | 1 : 1 | 1.02 %, 11.5 MB | 0.48 %, 3.8 MB | 5.65 %, 44.9 MB (coarse levels whole on one card) |
+| A | 1 : 1 | 0.14 %, 11.5 MB | 0.07 %, 3.8 MB | 0.77 %, 44.9 MB (the same) |
+| B | 1 : 1 | 0.08 %, 17.5 MB | 0.04 %, 5.8 MB | 0.04 %, 5.8 MB |
+| R1 | 1 : 0.6 | 9.12 %, 119.5 MB | 10.44 %, 86.1 MB | 5.65 %, 44.9 MB |
+| A | 1 : 0.6 | 7.48 %, 737.0 MB | 8.76 %, 529.9 MB | 0.77 %, 44.9 MB |
+| B | 1 : 0.6 | 2.02 %, 451.9 MB | 11.62 %, 1874.5 MB | 0.99 %, 159.1 MB |
+
+So the estimate of 2 % for equal cards was too high once merged (0.4 to 1.3 %), and 12 % for 1 : 0.6 is about right with a fast link (8.8 to 13.8 % over all phases), but far too high for B at 2.5 Gb/s (0.4 to 1.0 %), where the planner chooses other cuts. One number for all links does not describe it.
+
+| Mark | Result |
+|---|---|
+| C-a | one computer, 1 to 4 emulated cards: **met**, 0 values differ in the whole matrices of trees, moves and mergers, regridding (2 to 4 cards), and in the latest and 20 random orders. Two computers: only the short cases, 0 differ; **the three whole matrices of N-a were not run with S7c.** Each new wait or repair left out changes values (between 1 461 704 and 2 016 954 of 6 139 958) |
+| C-b | **met:** at most 1.32 % (mark 2 %) and 11.98 % (mark 15 %), merged. Before the merger, at 2.5 Gb/s with coarse levels whole on one card, up to 12.6 % cross for equal cards (R1, two levels merged); the mark did not cover that case |
+| C-c | met in emulation: all 7 waits for parents' states come after inner points; of 3 waits for restricted points one is behind inner points, the 2 others are the case named above that nothing can hide |
+| C-d | met: B merged, 1 : 0.6, 2.5 Gb/s: no level slower; the step 195.5 → 155.6 s [model] |
+| C-e | met for a whole coarse step: both boxes cut on every level 72.7 s, one box on each card 39.2 s, one of them cut 44.3 s, **chosen 38.6 s** (a mixture; per level never both cut); after the merger every level is cut. Per stage of one level of 89³: both cut 32.0 ms, one on each card 17.8 ms, one of them cut 17.5 ms, chosen 17.5 to 18.0 ms: up to 3 % behind the quickest for that level alone, because the choice counts the traffic between levels. So the test compares whole steps; **read per level, "takes the quickest" is missed.** (The table above has 26.8, 17.8 and 13.4 ms: it leaves out packing and the outer bands, which cannot hide the borders.) |
+| C-f | count = messages of an emulated run: met. **"In no case more bytes cross than before": missed in 19 of 92 cases**, and it stays missed. R1 and A, equal cards, 2.5 Gb/s, not all merged (11): coarse levels stay whole on one card, which saves far more border traffic than it adds between levels. B, 1 : 0.6, 15 GB/s (8): one plane by speed instead of eight equal pieces shared 5 : 3, which happened to be aligned; borders fall (merged 104.2 → 79.7 GB), so the sum falls and the step is predicted 3 % quicker |
+| C-g | met: 47.3 ms for 8 cards and 8.7 ms for 2 unequal ones, the best of 20, on a laptop busy with other work. Missed at first (70.5 and 100.7 ms); then cuts that cannot win any more were skipped, which gives the same cuts and counts in all cases of C-f. **The margin for 8 cards is small.** With the cards' memory to look at, counting the bytes takes 2 to 4 s more for B at the start of a run, and **49 s where the shares by speed do not fit** (B merged at most, equal speeds, 24 and 16 GB; same busy laptop). That is outside the mark but worth shortening |
+| C-h | met: 0.000 % off the estimate, W and R1 separate and merged, 1 to 4 cards |
+| C-i | met in every case |
+
+- *Predicted seconds of a coarse step* [model, before → now], merged, 1 : 0.6: 15 GB/s R1 4.52 → 4.32, A 38.0 → 36.3, B 135.5 → 131.6; 2.5 Gb/s R1 12.7 → 6.6, A 106.7 → 55.7, B 195.5 → 155.6. Equal cards: 15 GB/s unchanged; 2.5 Gb/s R1 9.0 → 6.6, A 74.5 → 55.7 (one card alone), B 145.4 unchanged.
+- *Cuts are not renewed while the holes go round.* After half a turn, against cutting again: 2.5 Gb/s B 24.93 against 24.13 s (equal) and 39.39 against 38.62 s (1 : 0.6), 3 and 2 %; all else at most 0.3 % [model].
+- *Two bugs on the way, both found by tests with moves or two computers:* after a move the full resend of the state before last wrote over mail not yet read; at the end of a coarse step restricted points meant only for halos stayed on the cable and were taken for the next order.
+- *A wait whose absence is hard to see.* Without the wait before a card's mail is used again (`MailInUse`) values changed in one of the first 11 random orders of a uniform grid, but in none of 6 on a refined tree. That it is needed between levels is therefore not shown by a test.
+- *The link's speed* comes from `Options::connection` (15 GB/s, 40 µs unless set). Between two computers it is not measured before S7b-M is joined: until then the planner cuts there as if the cable were fast.
+- *To change with these numbers:* `crossing = 0.02 if equal else 0.12` in `benchmarks/tools/domain_decomposition_model.py`, which also still counts three states per parent step; now it is two, and the older of them hardly crosses at aligned planes.
 
 ### 4m. What the timing program records
 
