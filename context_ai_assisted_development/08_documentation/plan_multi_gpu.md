@@ -614,6 +614,24 @@ After S7b's values are right, before its speed is published. Over a cable the tr
 | C-e | the case "B, holes apart, 1 : 0.6, 2.5 Gb/s" below: the planner compares all three ways with the link's measured bandwidth, takes the quickest, and never the first; after the merger it cuts |
 | C-d | the model's speed for B merged at 2.5 Gb/s on 1 : 0.6: not worse than S7b's on any level, the choice "whole on the faster card" included |
 
+**Added before the code (23 December): what is counted, and the design in detail.**
+
+| Mark | Test |
+|---|---|
+| C-f | **points between levels, counted by the code before (8551fb0) and after:** R1, A and B, every phase of `domain_decomposition_model.py` (0 to all levels merged), two cards, equal and 1 : 0.6, 15 GB/s and 2.5 Gb/s; separate boxes also with the holes turned by 45° and 90°. Given: points passed, points that cross, share, MB per coarse step. The count is exactly what the messages of a run in emulation carry. After: in no case more bytes cross than before |
+| C-g | choosing for all levels of B merged on 8 cards, and on 2 unequal ones: under **50 ms** on one laptop thread (R-e, now for all levels together) |
+| C-h | memory still within 2 % of the estimate; one card's memory and calls unchanged |
+| C-i | the model with the traffic between levels: a coarse step of no layout of C-f predicted slower than with the cuts of 8551fb0 |
+
+C-b's 2 % and 15 % are for the bytes of a coarse step, all levels together, both directions, whatever the planner chose; the choice "a level whole on one card" is reported beside "always cut".
+
+- *What crosses, three kinds.* The state **before** the parent's step is packed after its first exchange of halos: a parent block's halo then holds 3 points beyond the plane, so a patch at an aligned plane finds all its points on its own card. The state **after** the step has no filled halo yet: its patches cross in a layer of about 3 points. The state before last is not sent (the patches change places). **Restricted** points cross where the planes differ.
+- *Restricted points under way while the parent starts its next step.* Its first halos are sent at once, with the restricted points of other cards still missing in them; the sender of such a point also sends it to the halos that hold a copy, which are mended after the halos have come. Points whose stencils read a missing point form a piece of their own, computed after the wait.
+- *Where nothing can hide the restriction, said before the code:* after the parent's **second** half step its own restriction follows at once and reads these points, so the wait comes before that; the same at the end of a coarse step. C-c is meant for the other half. A state before last that the child does not have (first step, after a move) is waited for at once.
+- *Mail.* Halos, the two states and the restriction get mail of their own, but only on levels where something crosses.
+- *The planner* takes all levels together: from the finest to the coarsest it keeps the best chains of cuts, judged by stage times plus the traffic between neighbours in the chain. Candidates per level: the present ones; boxes strung along an axis and cut at the cards' shares, so at most one box per card boundary is cut; whole boxes on any cards; grids of unequal pieces; and all of these with their planes moved towards the finer level's.
+- *Not part of this step:* cutting again while the holes go round each other. Cuts stay with their boxes, as decided in section 2; what crosses after a quarter and half a turn is counted and reported.
+
 **Two boxes on two unequal cards.** The planner must also weigh whole boxes with unequal loads. B's levels with two boxes of 89³, RTX 4090 + RX 9070 XT at 2.5 Gb/s, per stage [model, block path]:
 
 | | Computing | Borders | Stage |
