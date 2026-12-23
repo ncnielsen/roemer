@@ -312,3 +312,34 @@ One mark is missed as it was set: C1-b (2). The others are met.
 | Time | the new tests in the suite under 3 minutes with 2 threads |
 
 **Doubts written down before the code.** F1-e (3): the pressure's first guess and the final pressure of a converged recovery may agree to the last bit in many cells, but without it the halo keeps the q of the start of the step, so values must differ. F1-e (6) needs a row with several cells whose D the recovery changes on both sides of the cut; the case is chosen for that.
+
+## 11. F2: design followed and pass marks, fixed before the code (23 December)
+
+**Scope.** `BlockedFluidTree` on any number of levels with any number of boxes, coupled to Z4c or on a fixed spacetime; in emulation, in the library. Boxes do not move while they are in blocks (F3). Refused by name as before: tables (F3), magnetic fields (F4), neutrinos (F5).
+
+**Design.**
+- All boxes of a level step together, as in `BlockedTree`; each level is spread over every card.
+- **A level's step** (box (l, i) of `advance`): the parent's state before its step to the children's patches (22 fields at the points of the band's stencils, u at the cells pc-1 .. pc+1 of the ghost cells); on a refined level the ghost cells at the start of the step; three stages, each followed by the exchange of the spacetime, then ghost cells, then the exchange of u; the end-of-step recovery; the state after the step to the patches; the finer level's two steps; restriction and refluxing; one exchange; the closing recovery.
+- **Order of the exchanges on a refined level:** the spacetime first, with the band filled, because the fall-back of the MC prolongation needs the metric in the block's own ghost cells; then u with its ghost cells. The fall-back's groups of eight children lie in one block (even cuts).
+- **Restriction and refluxing:** the child's block forms the mean of the eight children and the sum of the four fine faces; the parent's block stores the one and applies the other with its own coarse register. When a run is built, all parent cells written by any child are listed and must be different ones: this is the check that siblings are independent (section 3).
+- **The closing recovery** uses the cells' metric from the end of the box's own step.
+- **A failure:** every box's recovery launches have their own flags. The coarse step is finished, then the failure that one card meets first is reported: boxes are compared in the order of its depth-first step. The state after a failure is not one card's (section 8).
+- **Budget:** per box, added up in the order of its steps, then in (level, index) order.
+
+**A control of section 5 that cannot work, seen before the code.** "Refluxing before restriction" changes nothing: restriction writes the parent cells under the child's active cells, refluxing those outside its faces, and neither reads what the other writes. It is replaced by two others, F2-e (3) and (4).
+
+**Marks.** "Identical" as in section 10, now for every box, with the time histories.
+
+| Mark | Test |
+|---|---|
+| F2-0 | F1's tests pass unchanged; the one-card tests of `fluid_tree` pass unchanged |
+| F2-a | the TOV star of GF6 on three levels: coupled with minmod and with MC prolongation, and on its fixed spacetime; 3 steps; 2 cards, one cut per box: identical |
+| F2-b | the boosted star, WENO-Z, HLLC, positivity, MC prolongation, two boxes on the finest level; 1, 2 and 3 cards; blocks of about 8 and 12, whole, as chosen; the three assignments; 5 random orders of the emulated streams: identical |
+| F2-c | GF8's blob across a box edge, refluxing on and off: identical, and with refluxing the totals of D, S_x, S_y and τ drift as on one card |
+| F2-d | GF16's covered cell, GF17's strong-field cells and GF22's budget scenario (all nine paths act, zeroed faces above 0): identical, counts and budget included |
+| F2-e, must change values | on 2 cards, each alone: (1) the ghost cells of u not sent after they are filled; (2) the fall-back with the metric before the exchange of the points; (3) a message of the refluxing left out; (4) a message of the restricted fluid left out; (5) the closing recovery with the metric of the restricted spacetime; (6) the parent's states before and after its step taken for each other in the ghost cells; (7) an odd cut, forced: the fall-back or the refluxing must differ or stop |
+| F2-f, failure | cells that cannot be recovered in two sibling boxes, the first box's in its second half step, the second's in its first: the same error text as one card, which names the first box |
+| F2-g | an odd cut and overlapping corrections are refused when the run is built; every patch point and cell comes once, from its owner |
+| Time | the new tests in the suite under 3 minutes with 2 threads |
+
+**Doubts written down before the code.** F2-e (2) acts only where a ghost cell falls back, so the case must have such cells; its count is printed. F2-e (5) acts only where the closing recovery depends on the last digits of the metric; it should, since D/√γ enters every recovery. F2-e (7): a cut at an odd cell halves a group of eight children; the design has no code for that, so stopping is accepted.
