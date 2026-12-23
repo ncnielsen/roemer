@@ -46,7 +46,9 @@ NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --inc
 
 `NR_REQUIRE_GPU` makes a missing device an error instead of a quiet skip, so a run on a GPU machine cannot pass by
 skipping. `--test-threads 1` keeps the tests from competing for the card's memory. For an AMD card, build with
-`--features hip` (`gpu/test_on_amd.sh` runs the suite there).
+`--features hip`: `gpu/test_on_amd.sh` installs what is missing and runs the suite; `gpu/amd/test_day.sh` runs it test by test and goes on where
+it was stopped. AMD's compiler alone checks all kernels without a card
+(`cargo test -p numerical-relativity-gpu --features hip kernel_programs`; `gpu/amd/README.md` says how to get it without installing it).
 
 Without a card, the feature `emulate` runs the GPU code on the processor, with the kernels compiled as C++ by the
 system's `g++` (see [Checking kernels without a card](gpu.md#checking-kernels-without-a-card)):

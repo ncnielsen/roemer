@@ -7,7 +7,7 @@ use numerical_relativity::spacetime::gh::tree::GhTree;
 use numerical_relativity::spacetime::gh::GhGrid;
 
 /// The kernel source: gh.cu for 32 fields, the Proca field's functions with the structs they take, the right-hand side.
-fn source_text(k: &ProcaKernel) -> String {
+pub(crate) fn source_text(k: &ProcaKernel) -> String {
     const STRUCTS: &str = "
 struct Matter { double rho, s_i[3], s_ij[6], s; };
 struct MatterPoint { const double* f; double gamma[6]; double alpha; double beta[3]; double ktr; double x[3]; };

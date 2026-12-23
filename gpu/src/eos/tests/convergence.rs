@@ -8,15 +8,20 @@
 use super::*;
 use numerical_relativity::convergence::{self, EOS_MODEL};
 
+/// The kernel program of the test below.
+pub(crate) fn eval_y_program() -> String {
+    format!(
+        "{EOS_SRC}\n{EVAL_SRC}\nextern \"C\" __global__ void eos_eval_y(const double* in, double* out, const double* ye, int n) {{\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) eos_eval_one(ye[i], in + EVAL_IN * i, out + EVAL_OUT * i);\n}}\n"
+    )
+}
+
 #[test]
 fn gpu_tabulated_eos_converges_at_second_order() {
     if !gpu_available() {
         println!("GF16 convergence skipped: no GPU device");
         return;
     }
-    let src = format!(
-        "{EOS_SRC}\n{EVAL_SRC}\nextern \"C\" __global__ void eos_eval_y(const double* in, double* out, const double* ye, int n) {{\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) eos_eval_one(ye[i], in + EVAL_IN * i, out + EVAL_OUT * i);\n}}\n"
-    );
+    let src = eval_y_program();
     let pts = convergence::eos_table_points();
     let mut errs = Vec::new();
     for s in 0..3 {
