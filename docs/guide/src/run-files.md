@@ -131,7 +131,7 @@ kappa2 = 0.0
 
 [device]                 # where the run is computed; not part of the run's identity: a checkpoint resumes on either
 kind = "cpu"             # or "gpu": computationally equivalent results, through roemer
-# gpus = 2               # gpu, cosmological runs and black holes: the first two cards; "all"; or a list, [0, 1] (default 1)
+# gpus = 2               # gpu, cosmological runs, black holes, stars on refinement trees: the first two cards; "all"; or a list, [0, 1] (default 1)
 # out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
 # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
 

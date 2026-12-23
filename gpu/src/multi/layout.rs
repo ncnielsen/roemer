@@ -40,7 +40,7 @@ impl BoxAt {
 }
 
 /// One block: its box, its card, the points it owns and those it stores.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spot {
     pub bx: usize,
     pub card: usize,

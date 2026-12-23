@@ -6,8 +6,8 @@ use super::super::route::Major;
 use super::super::stage;
 use super::super::tree::{place, spoil};
 use super::super::{err, Card, LeftOut};
-use super::{row_values, At, Block, Kernels, Problem, Work, FLAGS, FLUID, READ, RECOVERIES, STATES, WRITE};
-use crate::device::{CudaSlice, PushKernelArg};
+use super::{row_values, At, Block, Fluxes, Kernels, Problem, Work, FLAGS, FLUID, READ, RECOVERIES, STATES, WRITE};
+use crate::device::PushKernelArg;
 use crate::fluid_tree::NF;
 use crate::refine_tree::band_weights;
 use crate::{blocks, BAND};
@@ -100,56 +100,60 @@ impl On<'_> {
         self.current_metric(b, READ[k])?;
         let (nc, h, o, p, f, card) = (self.nc(), self.bx.h, self.bx.origin, self.p, self.f, self.card);
         let (s, w) = (&card.gpu.stream, &mut *self.w);
-        let (ncells, ghost, tab) = (b.cells.points(), p.ghost as i32, 0);
-        for v in [&mut b.z[WRITE[k]], &mut b.u[WRITE[k]], &mut w.faces, &mut w.k, &mut w.cs] {
+        let (ncells, ghost, tab) = (b.cells.points(), p.ghost as i32, p.tab());
+        for v in [&mut b.z[WRITE[k]], &mut b.u[WRITE[k]], &mut b.dye[WRITE[k]], &mut w.faces, &mut w.k, &mut w.faces_ye, &mut w.k_ye, &mut w.cs] {
             // what a launch leaves out is NaN in emulation
             spoil(card, &mut v.as_view_mut());
         }
-        let [dye, ye, lt, faces_ye] = &mut w.none;
         let mut l = s.launch_builder(&f.to_prim);
         l.arg(&b.u[READ[k]]).arg(&mut b.q).arg(&b.met).arg(&nc);
         brick!(l, b.at_cells);
         let mut flags = w.flags.slice_mut(Self::flags(b.spot.bx, k));
         l.arg(&h).arg(&o[0]).arg(&o[1]).arg(&o[2]).arg(&w.fp).arg(&mut flags).arg(&b.cov);
-        l.arg(&*dye).arg(&mut *ye).arg(&mut *lt).arg(&tab);
+        l.arg(&b.dye[READ[k]]).arg(&mut b.ye).arg(&mut b.lt).arg(&tab);
         unsafe { l.launch(blocks(ncells)) }.map_err(err)?;
         let mut l = s.launch_builder(&f.faces);
         l.arg(&b.u[READ[k]]).arg(&b.q).arg(&b.met).arg(&mut w.faces).arg(&nc);
         brick!(l, b.at_cells);
         l.arg(&p.gamma).arg(&ghost).arg(&p.scheme.0).arg(&p.scheme.1).arg(&p.scheme.2).arg(&lambda).arg(&mut flags);
-        l.arg(&*ye).arg(&*lt).arg(&mut *faces_ye).arg(&tab);
+        l.arg(&b.ye).arg(&b.lt).arg(&mut w.faces_ye).arg(&tab);
         unsafe { l.launch(blocks(3 * ncells)) }.map_err(err)?;
         if let Some(outer) = &b.outer {
             let (all, faces) = (w.outer_at.len(), w.faces.slice(0..3 * FLUID * ncells));
             let to = &mut w.outer.slice_mut(all * k..all * (k + 1));
             outer.launch(&card.gpu, &card.pack, to, &faces, Major::Point.strides(faces.len(), FLUID), 1)?;
         }
-        let len = (3 * FLUID * ncells) as i64;
-        for register in [&mut b.own_flux, &mut b.up_flux].into_iter().flatten() {
-            let mut l = s.launch_builder(&f.acc);
-            l.arg(register).arg(&w.faces).arg(&weight).arg(&len);
-            unsafe { l.launch(blocks(len as usize)) }.map_err(err)?;
+        for Fluxes(registers) in [&mut b.own_flux, &mut b.up_flux].into_iter().flatten() {
+            for (register, faces, nv) in registers.iter_mut().zip([&w.faces, &w.faces_ye]).zip([FLUID, 1]).map(|((r, f), nv)| (r, f, nv)).take(1 + p.table as usize) {
+                let len = (3 * nv * ncells) as i64;
+                let mut l = s.launch_builder(&f.acc);
+                l.arg(register).arg(faces).arg(&weight).arg(&len);
+                unsafe { l.launch(blocks(len as usize)) }.map_err(err)?;
+            }
         }
         let mut l = s.launch_builder(&f.rhs);
         l.arg(&b.u[READ[k]]).arg(&b.q).arg(&b.met).arg(&w.faces).arg(&mut w.k).arg(&nc);
         brick!(l, b.at_cells);
-        l.arg(&h).arg(&p.gamma).arg(&ghost).arg(&*ye).arg(&*lt).arg(&*faces_ye).arg(&mut *dye).arg(&tab);
+        l.arg(&h).arg(&p.gamma).arg(&ghost).arg(&b.ye).arg(&b.lt).arg(&w.faces_ye).arg(&mut w.k_ye).arg(&tab);
         unsafe { l.launch(blocks(ncells)) }.map_err(err)?;
         if !p.fixed {
             let mut l = s.launch_builder(&f.stress_cells);
             l.arg(&b.q).arg(&b.met).arg(&mut w.cs).arg(&nc);
             brick!(l, b.at_cells);
-            l.arg(&p.gamma).arg(&*ye).arg(&*lt).arg(&tab);
+            l.arg(&p.gamma).arg(&b.ye).arg(&b.lt).arg(&tab);
             unsafe { l.launch(blocks(ncells)) }.map_err(err)?;
         }
         if !p.fixed {
             self.spacetime(b, k, c)?;
         }
-        let (start, x, out) = of_stage(&mut b.u, k);
-        let len = (FLUID * ncells) as i64;
-        let mut l = s.launch_builder(&f.lin);
-        l.arg(out).arg(start).arg(&c.0).arg(x).arg(&c.1).arg(&self.w.k).arg(&c.2).arg(&len);
-        unsafe { l.launch(blocks(FLUID * ncells)) }.map(|_| ()).map_err(err)
+        for (states, rate, nv) in [(&mut b.u, &self.w.k, FLUID), (&mut b.dye, &self.w.k_ye, 1)].into_iter().take(1 + p.table as usize) {
+            let (start, x, out) = of_stage(states, k);
+            let len = (nv * ncells) as i64;
+            let mut l = s.launch_builder(&f.lin);
+            l.arg(out).arg(start).arg(&c.0).arg(x).arg(&c.1).arg(rate).arg(&c.2).arg(&len);
+            unsafe { l.launch(blocks(nv * ncells)) }.map_err(err)?;
+        }
+        Ok(())
     }
 
     /// The spacetime's part of stage k, at the points of the block that the box does not take from its parent.
@@ -178,19 +182,19 @@ impl On<'_> {
         if !closing {
             b.z.swap(0, WRITE[2]);
             b.u.swap(0, WRITE[2]);
+            b.dye.swap(0, WRITE[2]);
             self.current_metric(b, 0)?;
         } else if left_out == LeftOut::KeptMetric && !self.p.fixed {
             self.metric(b, 0)?;
         }
         let (nc, h, o, f, w) = (self.nc(), self.bx.h, self.bx.origin, self.f, &mut *self.w);
-        let (s, ncells, tab) = (&self.card.gpu.stream, b.cells.points(), 0);
-        let [dye, ye, lt, _] = &mut w.none;
+        let (s, ncells, tab) = (&self.card.gpu.stream, b.cells.points(), self.p.tab());
         let mut l = s.launch_builder(&f.update);
         l.arg(&mut b.u[0]).arg(&mut b.q).arg(&b.met).arg(&nc);
         brick!(l, b.at_cells);
         let mut flags = w.flags.slice_mut(Self::flags(b.spot.bx, RECOVERIES - 1));
         l.arg(&h).arg(&o[0]).arg(&o[1]).arg(&o[2]).arg(&w.fp).arg(&mut flags).arg(&b.cov);
-        l.arg(&mut w.code).arg(&mut w.dm).arg(dye).arg(ye).arg(lt).arg(&tab);
+        l.arg(&mut w.code).arg(&mut w.dm).arg(&mut b.dye[0]).arg(&mut b.ye).arg(&mut b.lt).arg(&tab);
         unsafe { l.launch(blocks(ncells)) }.map_err(err)?;
         let len = row_values(&b.own);
         let mut rows = w.rows.slice_mut(b.rows..b.rows + len);
@@ -223,13 +227,13 @@ impl On<'_> {
         if self.p.prolongation != MC || left_out == LeftOut::FallBack {
             return Ok(());
         }
-        let (nc, h, o, ghost, tab) = (self.nc(), self.bx.h, self.bx.origin, self.p.ghost as i32, 0);
+        let (nc, h, o, ghost, tab) = (self.nc(), self.bx.h, self.bx.origin, self.p.ghost as i32, self.p.tab());
         for (bit, mode) in [(1, MINMOD), (2, PARENT), (4, MINMOD)] {
             let w = &mut *self.w;
             let mut l = self.card.gpu.stream.launch_builder(&self.f.ghost_check);
             l.arg(&b.u[k]).arg(&b.q).arg(&b.met).arg(&nc);
             brick!(l, b.at_cells);
-            l.arg(&h).arg(&o[0]).arg(&o[1]).arg(&o[2]).arg(&w.fp).arg(&ghost).arg(&w.none[0]).arg(&tab).arg(&mut w.code).arg(&bit);
+            l.arg(&h).arg(&o[0]).arg(&o[1]).arg(&o[2]).arg(&w.fp).arg(&ghost).arg(&b.dye[k]).arg(&tab).arg(&mut w.code).arg(&bit);
             unsafe { l.launch(blocks(b.cells.points())) }.map_err(err)?;
             self.prolong(b, k, at, mode, bit, left_out)?;
         }
@@ -240,48 +244,61 @@ impl On<'_> {
     fn prolong(&mut self, b: &mut Block, k: usize, at: f64, mode: i32, bit: i32, left_out: LeftOut) -> Result<(), String> {
         let Some(g) = &b.ghosts else { return Ok(()) };
         let (old, new) = if left_out == LeftOut::PatchesExchanged { (&g.new, &g.old) } else { (&g.old, &g.new) };
-        let (nc, w_old, w_new, ghost, nv, off) = (self.nc(), 1.0 - at, at, self.p.ghost as i32, FLUID as i32, g.off.map(|v| v as i32));
-        let mut l = self.card.gpu.stream.launch_builder(&self.f.ghosts);
-        l.arg(&mut b.u[k]).arg(&nc);
-        brick!(l, b.at_cells);
-        l.arg(old).arg(new);
-        let patch = place(&g.patch);
-        brick!(l, patch);
-        l.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv).arg(&mode).arg(&self.w.code).arg(&bit);
-        unsafe { l.launch(blocks(b.cells.points())) }.map(|_| ()).map_err(err)
+        let (nc, w_old, w_new, ghost, off) = (self.nc(), 1.0 - at, at, self.p.ghost as i32, g.off.map(|v| v as i32));
+        for (v, (to, nv)) in [(&mut b.u[k], FLUID as i32), (&mut b.dye[k], 1)].into_iter().enumerate().take(1 + self.p.table as usize) {
+            let mut l = self.card.gpu.stream.launch_builder(&self.f.ghosts);
+            l.arg(to).arg(&nc);
+            brick!(l, b.at_cells);
+            l.arg(&old[v]).arg(&new[v]);
+            let patch = place(&g.patch);
+            brick!(l, patch);
+            l.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv).arg(&mode).arg(&self.w.code).arg(&bit);
+            unsafe { l.launch(blocks(b.cells.points())) }.map_err(err)?;
+        }
+        Ok(())
     }
 
     /// What the block's cells and fluxes give to the parent: the means of eight children, the sums of four fine faces.
     pub fn gather(&self, b: &mut Block) -> Result<(), String> {
         let (s, ncells, [_, y, z]) = (&self.card.gpu.stream, b.cells.points() as i64, b.cells.size());
         let (x, y) = ((y * z) as i64, z as i64);
-        if let Some(means) = &mut b.means {
-            let m = means.count as i32;
-            let mut l = s.launch_builder(&self.f.means);
-            l.arg(&mut means.out).arg(&b.u[0]).arg(&means.at).arg(&x).arg(&y).arg(&m);
-            unsafe { l.launch(blocks(means.count)) }.map_err(err)?;
-        }
-        if let (Some(sums), Some(up)) = (&mut b.sums, &b.up_flux) {
-            let m = sums.count as i32;
-            let mut l = s.launch_builder(&self.f.face_sums);
-            l.arg(&mut sums.out).arg(up).arg(&sums.at).arg(&x).arg(&y).arg(&ncells).arg(&m);
-            unsafe { l.launch(blocks(sums.count)) }.map_err(err)?;
+        for (v, nv) in self.values() {
+            if let Some(means) = &mut b.means {
+                let m = means.count as i32;
+                let mut l = s.launch_builder(&self.f.means);
+                l.arg(&mut means.out[v]).arg(if v == 0 { &b.u[0] } else { &b.dye[0] }).arg(&means.at).arg(&x).arg(&y).arg(&m).arg(&nv);
+                unsafe { l.launch(blocks(means.count)) }.map_err(err)?;
+            }
+            if let (Some(sums), Some(Fluxes(up))) = (&mut b.sums, &b.up_flux) {
+                let m = sums.count as i32;
+                let mut l = s.launch_builder(&self.f.face_sums);
+                l.arg(&mut sums.out[v]).arg(&up[v]).arg(&sums.at).arg(&x).arg(&y).arg(&ncells).arg(&m).arg(&nv);
+                unsafe { l.launch(blocks(sums.count)) }.map_err(err)?;
+            }
         }
         Ok(())
     }
 
+    /// Which conserved quantities there are, and their values per cell: u, and D Y_e with a table.
+    fn values(&self) -> impl Iterator<Item = (usize, i32)> {
+        [(0, FLUID as i32), (1, 1)].into_iter().take(1 + self.p.table as usize)
+    }
+
     /// The refluxing of the block's cells beside its children's active regions, with the sums that came.
     pub fn reflux(&self, b: &mut Block) -> Result<(), String> {
-        let (Some(c), Some(own)) = (&b.corrected, &b.own_flux) else { return Ok(()) };
+        let (Some(c), Some(Fluxes(own))) = (&b.corrected, &b.own_flux) else { return Ok(()) };
         let (ncells, m, h) = (b.cells.points() as i64, c.count as i32, self.bx.h);
-        let mut l = self.card.gpu.stream.launch_builder(&self.f.reflux);
-        l.arg(&mut b.u[0]).arg(own).arg(&c.sums).arg(&c.cell).arg(&c.face).arg(&ncells).arg(&m).arg(&h);
-        unsafe { l.launch(blocks(c.count)) }.map(|_| ()).map_err(err)
+        for (v, nv) in self.values() {
+            let mut l = self.card.gpu.stream.launch_builder(&self.f.reflux);
+            l.arg(if v == 0 { &mut b.u[0] } else { &mut b.dye[0] }).arg(&own[v]).arg(&c.sums[v]).arg(&c.cell).arg(&c.face).arg(&ncells).arg(&m).arg(&h).arg(&nv);
+            unsafe { l.launch(blocks(c.count)) }.map_err(err)?;
+        }
+        Ok(())
     }
 
     /// The registers start from zero.
-    pub fn clear(&self, register: &mut Option<CudaSlice<f64>>) -> Result<(), String> {
-        register.iter_mut().try_for_each(|r| self.card.gpu.stream.memset_zeros(r).map_err(err))
+    pub fn clear(&self, register: &mut Option<Fluxes>) -> Result<(), String> {
+        register.iter_mut().flat_map(|Fluxes(r)| r).try_for_each(|r| self.card.gpu.stream.memset_zeros(r).map_err(err))
     }
 }
 

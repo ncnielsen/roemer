@@ -3,13 +3,14 @@
 
 use super::layout::{BoxAt, LevelPlan, Spot};
 use super::periodic::PeriodicPlan;
-use super::{memory, BlockedPeriodic, BlockedTree, Options};
+use super::{memory, star, BlockedFluidTree, BlockedPeriodic, BlockedTree, Options};
 use crate::{device, Gpu};
 use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
-use numerical_relativity::run::cards::{Cards, Which};
+use numerical_relativity::hydro::fluid_tree::FluidTree;
+use numerical_relativity::run::cards::{self, Cards, Which};
 use numerical_relativity::run::registry::Registry;
 use numerical_relativity::run::runfile::RunFile;
-use numerical_relativity::run::runner::RefinedStepper;
+use numerical_relativity::run::runner::{RefinedFluidStepper, RefinedStepper};
 use numerical_relativity::spacetime::cosmology::{run::is_cosmological, CosmoEvolver, CosmoStepper, COSMO_FIELDS};
 use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 
@@ -27,6 +28,15 @@ pub fn cosmo_stepper(ev: &CosmoEvolver, cards: &Cards) -> Result<Box<dyn CosmoSt
         return crate::cosmology::cosmo_stepper(ev);
     }
     Ok(Box::new(BlockedPeriodic::cosmology(ev, open(cards)?, Options { block_points: cards.block_points, ..Options::default() })?))
+}
+
+/// The stars `ft` on the cards of `rf`: [`crate::GpuFluidTree`] on the first card alone, else [`BlockedFluidTree`].
+pub fn fluid_stepper(ft: &FluidTree, rf: &RunFile) -> Result<Box<dyn RefinedFluidStepper>, String> {
+    let cards = &rf.evolution.cards;
+    if cards.first_card_only() {
+        return crate::fluid_tree::fluid_tree_stepper(ft, &rf.evolution.gpu_memory);
+    }
+    Ok(Box::new(BlockedFluidTree::new(ft, open(cards)?, Options { block_points: cards.block_points, ..Options::default() })?))
 }
 
 fn open(cards: &Cards) -> Result<Vec<Gpu>, String> {
@@ -50,16 +60,22 @@ pub(super) fn describe_blocks<'a>(levels: impl Iterator<Item = &'a [Spot]>, card
 
 /// The levels of `boxes` as [`BlockedTree`] would cut and spread them over `cards` cards.
 pub fn plan(boxes: &[Vec<Cube>], block_points: Option<usize>, cards: usize) -> Vec<LevelPlan> {
-    let mut plans: Vec<LevelPlan> = Vec::new();
+    let level = |(l, here)| LevelPlan::new(here, l > 0, &Options { block_points, ..Options::default() }, &vec![1.0; cards]);
+    placed(boxes).into_iter().enumerate().map(level).collect()
+}
+
+/// The boxes of each level, with the box of the level above that holds each.
+fn placed(boxes: &[Vec<Cube>]) -> Vec<Vec<BoxAt>> {
+    let mut levels: Vec<Vec<BoxAt>> = Vec::new();
     for level in boxes {
-        let parent = |c: &Cube| match plans.last() {
-            Some(up) => up.boxes.iter().position(|p| (0..3).all(|a| (c.origin[a] - p.origin[a]).abs() <= (p.n - 1) as f64 / 2.0 * p.h)).unwrap_or(0),
+        let parent = |c: &Cube| match levels.last() {
+            Some(up) => up.iter().position(|p| (0..3).all(|a| (c.origin[a] - p.origin[a]).abs() <= (p.n - 1) as f64 / 2.0 * p.h)).unwrap_or(0),
             None => 0,
         };
         let here = level.iter().map(|c| BoxAt { n: c.n, h: c.h, origin: c.origin, parent: parent(c) }).collect();
-        plans.push(LevelPlan::new(here, !plans.is_empty(), &Options { block_points, ..Options::default() }, &vec![1.0; cards]));
+        levels.push(here);
     }
-    plans
+    levels
 }
 
 /// The cards (number, name, whether it is this computer's) and the blocks on them, for the run's log.
@@ -93,6 +109,15 @@ pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
     if is_cosmological(rf) {
         let plan = PeriodicPlan::new(rf.grid.points, &Options { block_points: cards.block_points, ..Options::default() }, &vec![1.0; asked])?;
         line("", describe_blocks(std::iter::once(&plan.spots[..]), asked), &plan.bytes(COSMO_FIELDS, asked));
+        return Ok(with_warning(lines, cards, present));
+    }
+    if let Some(star) = cards::star_memory(rf) {
+        let options = Options { block_points: cards.block_points, ..Options::default() };
+        let run = star::Physics { ghost: star.ghost, table: star.table, fixed: star.fixed, reflux: true, newrad: true };
+        for (when, boxes) in registry.box_layouts(rf).map_err(|e| e.to_string())? {
+            let (blocks, bytes) = star::bytes(&placed(&boxes), run, &options, &vec![1.0; asked])?;
+            line(&format!(" {when}"), blocks, &bytes);
+        }
         return Ok(with_warning(lines, cards, present));
     }
     let nf = Z4C_FIELDS + registry.matter_of(rf).map_err(|e| e.to_string())?.map_or(0, |m| m.field_names().len());

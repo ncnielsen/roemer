@@ -1507,26 +1507,9 @@ fn gpu_ye_refluxing_matches_cpu() {
         println!("GR23 skipped: no GPU device");
         return;
     }
-    let t: &'static numerical_relativity::hydro::eos::tabulated::Table = Box::leak(Box::new(numerical_relativity::hydro::eos::tabulated::ideal_gas(5.0 / 3.0, 1e-2, [61, 41, 13])));
-    let eos = numerical_relativity::hydro::eos::Eos::Tabulated(numerical_relativity::hydro::eos::Tabulated::new(t, 1e-3, -1.0));
-    let b = blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]);
-    let prim = move |x: [f64; 3]| {
-        let q = b(x);
-        [1e-3 * q[0], q[1], q[2], q[3], 1e-4]
-    };
-    let ye = |x: [f64; 3]| {
-        let r: f64 = (0..3).map(|a| (x[a] - [-0.4, 0.0, 0.0][a]).powi(2)).sum::<f64>().sqrt();
-        0.1 + if r < 0.3 { 0.35 * (std::f64::consts::FRAC_PI_2 * r / 0.3).cos().powi(2) } else { 0.0 }
-    };
     // (the second with the MC prolongation: D Y_e's ghost cells through fc_ghosts' mode 1)
     for (scheme, how) in [(FluidScheme::default(), Prolongation::Minmod), (FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true }, Prolongation::Mc)] {
-        let n = if scheme.ghost() > 2 { 21 } else { 17 };
-        let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(n, 0.05, [0.2, 0.0, 0.0])]];
-        let make = || {
-            let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10).with_scheme(scheme).with_prolongation(how), &prim, Z4cParams::default(), 0.1, true).unwrap();
-            f.set_ye(ye).unwrap();
-            f
-        };
+        let make = || ye_blob(scheme, how);
         let (mut cpu, mut mirror) = (make(), make());
         let mut gpu = GpuFluidTree::new(&mirror).unwrap();
         let y0 = cpu.total_ye();
@@ -1541,6 +1524,26 @@ fn gpu_ye_refluxing_matches_cpu() {
         assert!(mirror.fluids[1][0].ye.iter().any(|y| *y > 0.3), "the blob's Ye has entered the box");
         assert!(drift < 1e-13, "{drift:e}");
     }
+}
+
+/// Its start.
+pub(crate) fn ye_blob(scheme: numerical_relativity::hydro::fluid_scheme::FluidScheme, how: Prolongation) -> FluidTree {
+    let t: &'static numerical_relativity::hydro::eos::tabulated::Table = Box::leak(Box::new(numerical_relativity::hydro::eos::tabulated::ideal_gas(5.0 / 3.0, 1e-2, [61, 41, 13])));
+    let eos = numerical_relativity::hydro::eos::Eos::Tabulated(numerical_relativity::hydro::eos::Tabulated::new(t, 1e-3, -1.0));
+    let b = blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]);
+    let prim = move |x: [f64; 3]| {
+        let q = b(x);
+        [1e-3 * q[0], q[1], q[2], q[3], 1e-4]
+    };
+    let ye = |x: [f64; 3]| {
+        let r: f64 = (0..3).map(|a| (x[a] - [-0.4, 0.0, 0.0][a]).powi(2)).sum::<f64>().sqrt();
+        0.1 + if r < 0.3 { 0.35 * (std::f64::consts::FRAC_PI_2 * r / 0.3).cos().powi(2) } else { 0.0 }
+    };
+    let n = if scheme.ghost() > 2 { 21 } else { 17 };
+    let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(n, 0.05, [0.2, 0.0, 0.0])]];
+    let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10).with_scheme(scheme).with_prolongation(how), &prim, Z4cParams::default(), 0.1, true).unwrap();
+    f.set_ye(ye).unwrap();
+    f
 }
 
 /// A hot star with neutrino leakage (roadmap 0.10): a TOV star of the leakage tests' synthetic table (the ideal
@@ -2211,13 +2214,20 @@ fn gpu_magnetised_recovery_resets_match_cpu() {
 /// EOS (D Y_e, Y_e, T), the M1 radiation and a magnetic field, coupled to Z4c, on a coarse box, a common region and
 /// two chain boxes of 13³ (h = 0.175) at x = ±2.1, which `chains_meet` moves toward each other until they merge.
 fn frontier_tree() -> FluidTree {
+    let mut f = hot_star(&[vec![(25, 0.7, [0.0; 3])], vec![(33, 0.35, [0.0; 3])], vec![(13, 0.175, [-2.1, 0.0, 0.0]), (13, 0.175, [2.1, 0.0, 0.0])]], Prolongation::default());
+    let pc = Tov::solve_eos(&crate::leakage::tests::leak_eos(), 0.0, 1.28e-3).at([0.0; 3]).1[4];
+    f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams::new(1.5 / 0.175), star_field(pc, 4.0)).unwrap();
+    f.enable_m1(numerical_relativity::hydro::m1::M1::default()).unwrap();
+    f
+}
+
+/// Its star alone, in these boxes.
+pub(crate) fn hot_star(boxes: &[Vec<(usize, f64, [f64; 3])>], prolongation: Prolongation) -> FluidTree {
     let eos = crate::leakage::tests::leak_eos();
     let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
-    let pc = tov.at([0.0; 3]).1[4];
-    let boxes = vec![vec![(25, 0.7, [0.0; 3])], vec![(33, 0.35, [0.0; 3])], vec![(13, 0.175, [-2.1, 0.0, 0.0]), (13, 0.175, [2.1, 0.0, 0.0])]];
     let mut f = FluidTree::new(
-        tree(&boxes, |x| tov.at(x).0),
-        FluidOptions::new(eos, 1e-10),
+        tree(boxes, |x| tov.at(x).0),
+        FluidOptions::new(eos, 1e-10).with_prolongation(prolongation),
         |x| {
             let mut q = tov.at(x).1;
             q[4] *= 1.1;
@@ -2229,8 +2239,6 @@ fn frontier_tree() -> FluidTree {
     )
     .unwrap();
     f.set_ye_with(|_, rho, lt| numerical_relativity::hydro::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
-    f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams::new(1.5 / 0.175), star_field(pc, 4.0)).unwrap();
-    f.enable_m1(numerical_relativity::hydro::m1::M1::default()).unwrap();
     f
 }
 

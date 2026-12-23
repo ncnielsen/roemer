@@ -1,5 +1,5 @@
-//! Runs on several cards from run files (`[device] gpus`), in emulation: the golden vacuum and cosmological cases give the digests
-//! recorded on the processor, a run continues on any other number of cards, and every error says what is wrong. Needs
+//! Runs on several cards from run files (`[device] gpus`), in emulation: the golden cases of vacuum, cosmology and stars on refinement
+//! trees give the digests recorded on the processor, a run continues on any other number of cards, and every error says what is wrong. Needs
 //! `--features emulate` (four emulated cards); on real cards the same cases run where the machine has enough of them.
 //!
 //! `cargo test --release -p numerical-relativity-gpu --features emulate --test golden_cards`
@@ -30,12 +30,18 @@ fn text_on(c: &Case, device: &str) -> String {
 /// Run case `name` in `out` with this `[device]` table (its boxes in blocks of about 8 points, so that these small ones are
 /// cut) until it ends or reaches step `stop`; the outcome and the log.
 fn run(name: &str, out: &Path, device: &str, stop: Option<usize>) -> (String, Vec<String>) {
+    run_from(name, out, device, stop, None)
+}
+
+/// The same, branched from this checkpoint.
+fn run_from(name: &str, out: &Path, device: &str, stop: Option<usize>, branch: Option<std::path::PathBuf>) -> (String, Vec<String>) {
     let c = the_case(name);
     let text = text_on(&c, device);
     let mut log = Vec::new();
     let result = in_pool(c.serial, || {
         let rf = parse(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let opts = numerical_relativity_gpu::gpu_options().checkpoint_minutes(1e9).stop_after_steps(stop);
+        let mut opts = numerical_relativity_gpu::gpu_options().checkpoint_minutes(1e9).stop_after_steps(stop);
+        opts.branch_from = branch;
         match run_with(&rf, name, out, &[], &opts, |l| log.push(l.to_string())) {
             Ok(()) => "completed".to_string(),
             Err(e) => format!("error: {e}"),
@@ -72,7 +78,8 @@ fn spread(name: &str, log: &[String], n: usize) {
 /// The run in `out` is the recorded one.
 fn is_the_recorded(name: &str, out: &Path, result: &str) {
     let d = digest_dir(out, name, result, &[]);
-    let (output, files, expected) = recorded(name);
+    // (the card words a failure in its own way)
+    let (output, files, expected) = recorded(&if the_case(name).gpu_own_digest { format!("{name}.gpu") } else { name.to_string() });
     let show = d.summary.join("\n  ");
     assert_eq!(d.result, expected, "{name}: the outcome\n  {show}");
     assert_eq!(d.output, output, "{name}: the output's digest\n  {show}");
@@ -94,7 +101,25 @@ fn on_two_cards(name: &str) {
 macro_rules! golden_on_two_cards {
     ($($name:ident),* $(,)?) => { $( #[test] fn $name() { on_two_cards(stringify!($name)); } )* };
 }
-golden_on_two_cards!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum, cosmology);
+golden_on_two_cards!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum, cosmology, refined_tov, refined_stars, refined_collapse, failure_snapshot);
+
+/// F3-a: a branch of a run on two cards, itself on two cards.
+#[test]
+fn branch_courant() {
+    if !present(2) {
+        return;
+    }
+    let (name, dir) = ("branch_courant", scratch("cards_branch_courant"));
+    let (parent, step) = the_case(name).branch.expect("a branch");
+    assert_eq!(run(parent, &dir.join("parent"), &cards(2), Some(step)).0, "completed");
+    let from = dir.join(format!("{parent}_step{step}.ckpt"));
+    std::fs::rename(dir.join(format!("parent/checkpoints/{parent}.ckpt")), &from).unwrap();
+    let out = dir.join("out");
+    let (result, log) = run_from(name, &out, &cards(2), None, Some(from));
+    spread(name, &log, 2);
+    is_the_recorded(name, &out, &result);
+    let _ = std::fs::remove_dir_all(&dir);
+}
 
 /// S5-b: one step of `fx_vacuum` on each device in turn, a checkpoint between them; the last goes to the end.
 fn in_legs(tag: &str, legs: &[&str]) {
@@ -138,6 +163,17 @@ fn a_universe_from_two_cards_to_three_one_and_the_processor() {
 #[test]
 fn a_universe_from_the_processor_to_two_cards() {
     in_legs_of("cosmology", 5, "universe_b", &["kind = \"cpu\"", &cards(2)]);
+}
+
+/// F3-b: a star that collapses, stopped on two cards before its horizon forms and after it, goes on on three, one and the processor.
+#[test]
+fn a_star_from_two_cards_to_three_one_and_the_processor() {
+    in_legs_of("refined_collapse", 34, "star_a", &[&cards(2), &cards(3), "kind = \"gpu\"", "kind = \"cpu\""]);
+}
+
+#[test]
+fn a_star_from_the_processor_to_two_cards() {
+    in_legs_of("refined_collapse", 104, "star_b", &["kind = \"cpu\"", &cards(2)]);
 }
 
 /// The fixture written on the processor continues on two cards.

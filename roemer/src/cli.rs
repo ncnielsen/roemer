@@ -10,7 +10,7 @@
 //!                                    from their checkpoint (DIR/checkpoints/); while an extension
 //!                                    run evolves on the GPU, the next file's initial data are
 //!                                    solved on the processor (auto; always: also beside CPU runs)
-//!                                    --gpus: the graphics cards of a vacuum or cosmological run, instead of the file's
+//!                                    --gpus: the graphics cards of a run of vacuum, cosmology or stars on refined grids, instead of the file's
 //!                                    `[device] gpus`: so many, all, or these by number
 //! roemer run [--out DIR] --from CHECKPOINT FILE.toml
 //!                                    branch: start FILE.toml from another run's checkpoint, at its
@@ -824,7 +824,7 @@ fn waves(args: &[String]) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    /// `--gpus` replaces the file's `[device] gpus` (not its `block_points`) for a vacuum or cosmological run on the GPU, and is refused by name
+    /// `--gpus` replaces the file's `[device] gpus` (not its `block_points`) for a run of vacuum, cosmology or stars on refined grids on the GPU, and is refused by name
     /// for every other kind.
     #[test]
     fn gpus_on_the_command_line() {

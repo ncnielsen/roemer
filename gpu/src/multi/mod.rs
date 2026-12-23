@@ -182,4 +182,9 @@ enum LeftOut {
     Means,
     /// The metric that a star's box keeps while its children step.
     KeptMetric,
+    /// The primitives of a star whose boxes have moved are not uploaded.
+    OldPrimitives,
+    /// The first message of D Y_e in the halo cells, and among the sums of the fine faces.
+    ElectronHalo,
+    ElectronFaces,
 }

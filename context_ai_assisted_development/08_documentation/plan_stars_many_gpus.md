@@ -313,6 +313,22 @@ One mark is missed as it was set: C1-b (2). The others are met.
 
 **Doubts written down before the code.** F1-e (3): the pressure's first guess and the final pressure of a converged recovery may agree to the last bit in many cells, but without it the halo keeps the q of the start of the step, so values must differ. F1-e (6) needs a row with several cells whose D the recovery changes on both sides of the cut; the case is chosen for that.
 
+### F1: results (23 December, in emulation on a laptop; no real card)
+
+One mark is missed: a part of F1-e (4).
+
+| Mark | Found |
+|---|---|
+| F1-0 | 31 tests pass, 0 values differ. One wall-clock test failed on the busy laptop; it passes on a quiet machine |
+| F1-a, F1-b | 0 values differ, the whole matrix too |
+| F1-c | 0 values differ, budgets, counts and flag identical |
+| F1-d | the same error text |
+| F1-e (1) to (3), (5) to (9) | each is noticed: values, counts or budget differ, or the run stops. (6) changes the budget's bits and no value of the state, as wanted |
+| **F1-e (4)** | **missed in one part:** without the 4th upper layer 167 278 values differ, but **no NaN appears**. A cell whose metric is NaN keeps its old primitives, so the NaN of the halo is not carried on |
+| F1-f | see F2-0: run once, on the code of F3 |
+| F1-g | as set |
+| Time | not measured alone; see F2 |
+
 ## 11. F2: design followed and pass marks, fixed before the code (23 December)
 
 **Scope.** `BlockedFluidTree` on any number of levels with any number of boxes, coupled to Z4c or on a fixed spacetime; in emulation, in the library. Boxes do not move while they are in blocks (F3). Refused by name as before: tables (F3), magnetic fields (F4), neutrinos (F5).
@@ -344,6 +360,20 @@ One mark is missed as it was set: C1-b (2). The others are met.
 
 **Doubts written down before the code.** F2-e (2) acts only where a ghost cell falls back, so the case must have such cells; its count is printed. F2-e (5) acts only where the closing recovery depends on the last digits of the metric; it should, since D/√γ enters every recovery. F2-e (7): a cut at an odd cell halves a group of eight children; the design has no code for that, so stopping is accepted.
 
+### F2: results (23 December, in emulation on a laptop; no real card)
+
+| Mark | Found |
+|---|---|
+| F2-0 | F1's tests pass, 0 values differ. The one-card tests: not finished at this commit |
+| F2-a, F2-b, F2-d | 0 values differ, budgets and counts identical. GF16's and GF17's cells are on smaller boxes (25 and 33 points, 2 steps) than in those tests |
+| F2-c | 0 values differ. The totals drift by at most 2.1e-14 with refluxing, by up to 1.8e-5 without |
+| F2-e | each is noticed: ghost cells not sent 1 338 153 values; fall-back with the early metric 3 411 813; kept metric 207 084; the parent's states exchanged 3 377 738; the messages of the refluxing and of the restriction, no fall-back, and the odd cut stop the run |
+| F2-f | the same error text, which names box (1, 0). Its failure in the second half step is made with one point of a wild extrinsic curvature: no star, jet or collision that was tried failed there by itself |
+| F2-g | as set |
+| Time | **missed as measured:** all short tests of F1 and F2 took 338 s with 2 threads, beside other programs (load 9 to 10 on 4 cores) |
+
+**Different from the design.** With MC reconstruction the halo has 3 cells below. Boxes without children take part in the exchange after the finer level too. With MC the exchange of ghost cells changes no value that is used. The number of ghost cells that fall back is not printed, though section 11 says so; that some do is shown by F2-e (2).
+
 ## 12. F3: design followed and pass marks, fixed before the code (23 December)
 
 **Scope.** Stars on refinement trees from run files on several cards of one computer, in emulation: moves and merges, excision, the failure ring, tabulated equations of state. Refused by name: `out_of_core` with several cards, one-level star runs, magnetic fields (F4), neutrinos (F5).
@@ -371,3 +401,18 @@ One mark is missed as it was set: C1-b (2). The others are met.
 | Time | the new library tests under 3 minutes, the golden cases under 10, with 2 threads |
 
 **Doubts written down before the code.** F3-e (1): a converged recovery may forget its first guess; F1-e (3) did not, so values should differ, but only in last digits. F3-e (3) needs matter that crosses the fine box's faces with a Y_e of its own.
+
+### F3: results (23 December, in emulation on a laptop; no real card)
+
+| Mark | Found |
+|---|---|
+| F3-0 | not finished at this commit |
+| F3-a | the recorded digests on 2 cards, for all five |
+| F3-b | both: the recorded output digest. `refined_collapse` is stopped after 34, 68 and 102 steps, the last after its horizon has formed; the other way after 104 |
+| F3-c | 0 values differ after each of 4 steps on 1, 2 and 3 cards; the boxes merge after the third |
+| F3-d | 0 values differ with minmod and with MC, and for a blob with a Y_e of its own across a box's edge |
+| F3-e | (1) 955 595 values differ, (2) 4 419 138, (3) 1 888 676 |
+| F3-f | the ring's states and the failed state identical to one card's; with a failing second sibling the same error and the same ring |
+| F3-g | equal to the estimate (0.000 %) on 1 to 3 cards, coupled, on a fixed spacetime, and with a table; the failure ring is not in the estimate, as on one card |
+| F3-h | as set |
+| Time | **missed as measured** for the library tests: more than 9 minutes with 2 threads beside other programs, before the table's cases were made shorter (2 and 8 steps instead of 3 and 12). The golden cases: 6.8 minutes, within the mark |

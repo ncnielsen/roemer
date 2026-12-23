@@ -3,16 +3,20 @@
 
 use super::super::tests::{assignments, in_order, open, ASSIGNMENTS};
 use super::*;
-use crate::fluid_tree::tests::{assert_equal, blob, differing, totals, tree, FLAT};
+use crate::fluid_tree::tests::{assert_equal, blob, differing, hot_star, totals, tree, ye_blob, FLAT};
 use crate::fluid_tree::GpuFluidTree;
 use crate::gpu_available;
 use numerical_relativity::hydro::eos::GammaLaw;
+use numerical_relativity::hydro::failure::BoxState;
 use numerical_relativity::hydro::fluid3d::{Atmosphere, FailedRecovery, Tov};
 use numerical_relativity::hydro::fluid_cells::Prolongation;
 use numerical_relativity::hydro::fluid_budget::{scenario, Path};
 use numerical_relativity::hydro::fluid_options::FluidOptions;
 use numerical_relativity::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
 use numerical_relativity::hydro::fluid_tree::stars::MovingStar;
+use numerical_relativity::mesh::refinement_tree::FollowTarget;
+use numerical_relativity::run::runner::RefinedFluidStepper;
+use numerical_relativity::spacetime::z4c::Z_KHAT;
 use numerical_relativity::spacetime::z4c::{Shift, Z4cParams};
 
 const EMULATED: bool = cfg!(all(feature = "emulate", not(feature = "hip")));
@@ -24,8 +28,12 @@ struct Case {
     name: String,
     start: Box<dyn Fn() -> FluidTree>,
     dt: f64,
+    /// The points that the boxes from a level on follow after each step.
+    follow: Option<Follow>,
     after: Vec<FluidTree>,
 }
+
+type Follow = (usize, fn(usize) -> [[f64; 3]; 2]);
 
 /// How a run in blocks compares with one card.
 #[derive(Debug, Default, PartialEq)]
@@ -41,18 +49,31 @@ struct Outcome {
 
 impl Case {
     fn new(name: &str, dt: f64, steps: usize, start: impl Fn() -> FluidTree + 'static) -> Self {
+        Self::following(name, dt, steps, None, start)
+    }
+
+    fn following(name: &str, dt: f64, steps: usize, follow: Option<Follow>, start: impl Fn() -> FluidTree + 'static) -> Self {
         let mut cpu = start();
         let mut one = GpuFluidTree::new(&cpu).unwrap();
+        let mut mirror = start();
         let after = (0..steps).map(|step| {
             cpu.step(dt).unwrap();
             one.step(dt).unwrap();
             let mut state = start();
+            if let Some((from, target)) = follow {
+                cpu.follow_to(from, FollowTarget::Punctures(&target(step))).unwrap();
+                one.follow(&mut mirror, from, FollowTarget::Punctures(&target(step))).unwrap();
+                // (the boxes where they are now)
+                for s in 0..=step {
+                    state.follow_to(from, FollowTarget::Punctures(&target(s))).unwrap();
+                }
+            }
             assert_equal(&format!("{name}, step {step}"), &cpu, &one, &mut state);
             assert_eq!(state.budget.to_text(), cpu.budget.to_text(), "{name}, step {step}: one card and the processor");
             assert!(cpu.fluids.iter().flatten().flat_map(|f| f.u.iter().flatten()).all(|v| v.is_finite()), "{name}: the reference blew up");
             state
         });
-        Self { name: name.into(), after: after.collect(), start: Box::new(start), dt }
+        Self { name: name.into(), after: after.collect(), start: Box::new(start), dt, follow }
     }
 
     /// The case in blocks on `k` cards; None without the cards.
@@ -65,10 +86,13 @@ impl Case {
                 found.stopped = Some(e.to_string());
                 break;
             }
+            if let Some((from, target)) = self.follow {
+                b.follow(&mut state, from, FollowTarget::Punctures(&target(step))).unwrap();
+            }
             b.download_into(&mut state).unwrap();
             found.values += differing(one, &state).0;
             let spacetime = state.tree.levels.iter().flatten().flat_map(|b| b.grid.raw());
-            let fluid = state.fluids.iter().flatten().flat_map(|f| f.u.iter().chain(&f.q).flatten());
+            let fluid = state.fluids.iter().flatten().flat_map(|f| f.u.iter().chain(&f.q).flatten().chain(&f.dye));
             found.nan += spacetime.chain(fluid).filter(|v| v.is_nan()).count();
             let reported = |f: &FluidTree| format!("{} {} {} {}", f.budget.to_text(), f.covered_resets(), f.strong_field_resets(), f.excised());
             if reported(one) != reported(&state) {
@@ -336,9 +360,10 @@ fn a_star_is_cut_along_x_and_y_at_even_points() {
 #[test]
 fn a_star_that_cannot_run_in_blocks_is_refused() {
     let Some(cards) = gpu_available().then(|| open(1)).flatten() else { return };
-    let table = scenario::table_tree(true, FailedRecovery::Atmosphere);
-    let e = BlockedFluidTree::new(&table, cards, Options::default()).err().unwrap();
-    assert!(e.contains("a tabulated equation of state"), "{e}");
+    let mut star = hot_star(&[vec![(N, 0.7, CENTRE)]], Prolongation::Minmod);
+    star.enable_m1(numerical_relativity::hydro::m1::M1::default()).unwrap();
+    let e = BlockedFluidTree::new(&star, cards, Options::default()).err().unwrap();
+    assert!(e.contains("neutrinos"), "{e}");
 }
 
 // ---- F2 (section 11): refinement trees ----
@@ -629,4 +654,175 @@ fn the_levels_of_a_star_exchange_every_cell_once() {
     }
     let odd = StarPlan::cut(vec![at(33, 1.0, 0.0)], 4, |_| [2, 1, 1], 1, &Options::default(), &[1.0; 2]);
     assert!(odd.check().unwrap_err().contains("odd point"));
+}
+
+// ---- F3 (section 12): boxes that move, tables, the failure ring ----
+
+/// Two stars on orbits, each in a box of its own; the boxes move toward each other by three cells a step and merge.
+fn boxes_that_merge() -> Case {
+    let text = "format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfrom = 1\npoints = 21\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.05, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.05, 0.0]\n[evolution]\nt_end = 1.0\n";
+    let rf = numerical_relativity::run::runfile::parse(text).unwrap();
+    let target = |step: usize| {
+        let x = (9.0 - 1.5 * (step + 1) as f64).max(4.5);
+        [[-x, 0.0, 0.0], [x, 0.0, 0.0]]
+    };
+    Case::following("two stars whose boxes merge", 0.25, 4, Some((1, target)), move || numerical_relativity::run::runner::build_fluid_tree(&rf).unwrap())
+}
+
+/// The frontier test's star with a table, on two levels.
+fn with_table(prolongation: Prolongation) -> Case {
+    Case::new(&format!("hot star with a table, {}", prolongation.name()), 0.175, 2, move || hot_star(&[vec![(N, 0.7, CENTRE)], vec![(33, 0.35, CENTRE)]], prolongation))
+}
+
+/// GR23's blob, whose Y_e is its own, across a box's edge.
+fn electrons_crossing() -> Case {
+    Case::new("blob of high Y_e across a box edge", 0.025, 8, || ye_blob(scheme(Reconstruction::WenoZ, Riemann::Hllc, true), Prolongation::Mc))
+}
+
+/// F3-c.
+#[test]
+fn boxes_that_move_and_merge_are_as_on_one_card() {
+    if !gpu_available() {
+        println!("F3 skipped: no GPU device");
+        return;
+    }
+    let c = boxes_that_merge();
+    let boxes: Vec<usize> = c.after.iter().map(|f| f.tree.levels[1].len()).collect();
+    println!("F3 boxes on the finest level after each step: {boxes:?}");
+    assert!(boxes[0] == 2 && boxes[3] == 1);
+    for (k, points, a) in [(1, Some(8), 0), (2, None, 0), (3, Some(8), 2)] {
+        c.matches(k, about(points, a), &format!("blocks of about {points:?}"));
+    }
+}
+
+/// F3-d.
+#[test]
+fn a_star_with_a_table_is_as_on_one_card() {
+    if !gpu_available() {
+        println!("F3 skipped: no GPU device");
+        return;
+    }
+    for c in [with_table(Prolongation::Minmod), with_table(Prolongation::Mc), electrons_crossing()] {
+        c.matches(2, about(None, 0), "one cut per box");
+        c.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+    }
+}
+
+/// F3-e: each mistake is noticed.
+#[test]
+fn mistakes_change_boxes_that_move_and_electrons() {
+    if !gpu_available() {
+        println!("F3 skipped: no GPU device");
+        return;
+    }
+    let mut unnoticed = Vec::new();
+    for (left_out, case) in [(LeftOut::OldPrimitives, boxes_that_merge()), (LeftOut::ElectronHalo, with_table(Prolongation::Mc)), (LeftOut::ElectronFaces, electrons_crossing())] {
+        let Some(found) = case.compared(2, about(Some(8), 2), left_out) else { continue };
+        println!("F3 {left_out:?}: {found:?}");
+        if found.values == 0 && found.stopped.is_none() {
+            unnoticed.push(left_out);
+        }
+    }
+    assert_eq!(unnoticed, [], "not noticed");
+}
+
+/// F3-f: the ring, and what a failure leaves behind.
+#[test]
+fn the_failure_ring_is_as_on_one_card() {
+    if !gpu_available() {
+        println!("F3 skipped: no GPU device");
+        return;
+    }
+    let same = |one: &[BoxState], many: &[BoxState]| {
+        assert_eq!(one.len(), many.len());
+        for (a, b) in one.iter().zip(many) {
+            assert_eq!((a.level, a.index, a.t.to_bits(), a.origin, a.n), (b.level, b.index, b.t.to_bits(), b.origin, b.n));
+            let bits = |s: &BoxState| s.z.iter().chain(s.u.iter().flatten()).map(|v| v.to_bits()).collect::<Vec<_>>();
+            assert_eq!(bits(a), bits(b), "box ({}, {}) at t = {}", a.level, a.index, a.t);
+        }
+    };
+    let c = two_boxes(3);
+    let mut one = GpuFluidTree::new(&(c.start)()).unwrap();
+    one.set_failure_ring(3);
+    (0..3).for_each(|_| one.step(c.dt).unwrap());
+    let ring = one.failure_ring().unwrap();
+    for (k, options) in [(2, about(None, 0)), (3, about(Some(8), 2))] {
+        let Some(cards) = open(k) else { continue };
+        let mut b = BlockedFluidTree::new(&(c.start)(), cards, options).unwrap();
+        b.set_failure_ring(3);
+        (0..3).for_each(|_| b.step(c.dt).unwrap());
+        same(&ring, &b.failure_ring().unwrap());
+        println!("F3 ring on {k} cards: times {:?}", ring.iter().map(|e| (e.index, e.t)).collect::<Vec<_>>());
+    }
+    // one box on the finest level, which fails in its second half step: the state too; two boxes, of which the second fails
+    let tov = Tov::solve(100.0, 2.0, STAR);
+    let failing = |second: bool| {
+        let mut finest = vec![(17, 0.5, [-6.0, 0.0, 0.0])];
+        finest.extend(second.then_some((17, 0.5, [4.0, 0.0, 0.0])));
+        let mut f = FluidTree::new(tree(&[vec![(33, 1.0, CENTRE)], finest], |x| tov.at(x).0), gamma2(), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+        if second {
+            let p = f.fluids[1][1].idx(9, 5, 8);
+            f.fluids[1][1].u[p] = [f64::NAN; 5];
+        } else {
+            f.tree.levels[1][0].grid.raw_mut()[((8 * 17 + 8) * 17 + 8) * Z4C_FIELDS + Z_KHAT] += 18.0;
+        }
+        f
+    };
+    for second in [false, true] {
+        let (mut one, mut state) = (GpuFluidTree::new(&failing(second)).unwrap(), failing(second));
+        one.set_failure_ring(3);
+        let error = one.step(0.25).unwrap_err().to_string();
+        one.download_into(&mut state).unwrap();
+        let ring = one.failure_ring().unwrap();
+        assert_eq!(ring.len(), 1 + second as usize);
+        for (k, options) in [(2, about(None, 0)), (3, about(Some(8), 2))] {
+            let Some(cards) = open(k) else { continue };
+            let mut b = BlockedFluidTree::new(&failing(second), cards, options).unwrap();
+            b.set_failure_ring(3);
+            assert_eq!(b.step(0.25).unwrap_err().to_string(), error);
+            same(&ring, &b.failure_ring().unwrap());
+            if !second {
+                let mut blocks = failing(second);
+                b.download_into(&mut blocks).unwrap();
+                assert_eq!(differing(&state, &blocks).0, 0, "the failed state");
+            }
+            println!("F3 failure (second box: {second}) on {k} cards: ring of {} and error equal{}", ring.len(), if second { "" } else { ", state too" });
+        }
+    }
+}
+
+/// F3-g: the bytes on each card against the estimate of `roemer check`.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn a_stars_memory_is_as_estimated() {
+    use crate::device::card_bytes;
+    let tov = Tov::solve(100.0, 2.0, STAR);
+    let boxes = [vec![(33, 1.0, CENTRE)], vec![(25, 0.5, [-6.0, 0.0, 0.0]), (17, 0.5, [6.0, 1.0, 0.0])]];
+    let wide = gamma2().with_scheme(scheme(Reconstruction::WenoZ, Riemann::Hllc, true));
+    let plain = |fixed: bool, options: FluidOptions| {
+        let mut t = tree(&boxes, |x| tov.at(x).0);
+        t.levels[0][0].grid.set_radpower(Some(1.0));
+        FluidTree::new(t, options, |x| tov.at(x).1, Z4cParams::default(), 0.1, fixed).unwrap()
+    };
+    let trees = [("coupled, WENO-Z", plain(false, wide)), ("fixed spacetime", plain(true, gamma2())), ("with a table", hot_star(&[vec![(N, 0.7, CENTRE)], vec![(33, 0.35, CENTRE)]], Prolongation::Mc))];
+    for (name, ft) in &trees {
+        let f = &ft.fluids[0][0];
+        let table = if let numerical_relativity::hydro::eos::Eos::Tabulated(t) = &f.eos { Some(t.table.data.len()) } else { None };
+        let run = Physics { ghost: f.ghost(), table, fixed: ft.cowling, reflux: true, newrad: ft.tree.levels[0][0].grid.radpower().is_some() };
+        let levels: Vec<Vec<BoxAt>> = ft.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
+        for points in [None, Some(8)] {
+            for k in 1..=3 {
+                let options = about(points, 0);
+                let estimate = bytes(&levels, run, &options, &vec![1.0; k]).unwrap().1;
+                assert!((0..k).all(|c| card_bytes(c).0 == 0), "something is left on the cards");
+                let mut b = BlockedFluidTree::new(ft, open(k).unwrap(), options).unwrap();
+                b.step(0.1).unwrap();
+                for (c, e) in estimate.iter().enumerate() {
+                    let off = card_bytes(c).0 as f64 / *e as f64 - 1.0;
+                    println!("F3-g {name}, blocks of about {points:?}, card {} of {k}: {:.2} MB estimated ({:+.3} %)", c + 1, *e as f64 / 1e6, 100.0 * off);
+                    assert!(off.abs() < 0.01);
+                }
+            }
+        }
+    }
 }

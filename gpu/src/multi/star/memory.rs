@@ -1,0 +1,131 @@
+//! What a star in blocks takes on each card, worked out from the blocks alone: every array [`super::BlockedFluidTree`] allocates but
+//! the failure ring's.
+
+use super::super::layout::{BoxAt, Interpolation, Options};
+use super::super::memory::Traffic;
+use super::super::route::Copy;
+use super::super::run::describe_blocks;
+use super::parts::Part;
+use super::plan::{cells, StarPlan};
+use super::{halo_above, outer_faces, row_values, Room, FLAGS, FLUID, RECOVERIES, STATES};
+use crate::fluid_tree::{MSZ, NF, VSZ};
+use crate::BAND;
+use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+
+/// What a star's memory depends on, beside its boxes.
+#[derive(Clone, Copy, Debug)]
+pub(in super::super) struct Physics {
+    /// Layers of ghost cells.
+    pub ghost: usize,
+    /// Values of the equation of state's table.
+    pub table: Option<usize>,
+    pub fixed: bool,
+    pub reflux: bool,
+    /// The outer boundary has fall-off weights.
+    pub newrad: bool,
+}
+
+/// The blocks of `levels` in words ([`describe_blocks`]), and the bytes on each of the cards, whose speeds these are.
+pub(in super::super) fn bytes(levels: &[Vec<BoxAt>], run: Physics, options: &Options, speeds: &[f64]) -> Result<(String, Vec<u64>), String> {
+    let cards = speeds.len();
+    let plans: Vec<StarPlan> = levels.iter().map(|boxes| StarPlan::new(boxes.clone(), halo_above(run.ghost), options, speeds)).collect();
+    let ye = |n: usize| if run.table.is_some() { n } else { 1 };
+    let unless_fixed = |n: usize| if run.fixed { 1 } else { n };
+    let fluid = |n: usize| FLUID * n + ye(n);
+    // per card: values, and integers
+    let (mut held, mut whole, mut lists) = (vec![0; cards], vec![0; cards], vec![0; cards]);
+    let (mut room, mut mail, mut outer) = (vec![Room { points: 1, cells: 1, rows: 1, boxes: 1 }; cards], vec![1; cards], vec![0; cards]);
+    for (l, plan) in plans.iter().enumerate() {
+        let has_children = |bx: usize| levels.get(l + 1).is_some_and(|f| f.iter().any(|b| b.parent == bx));
+        let mut rows = vec![0; cards];
+        for s in plan.spots() {
+            let (c, points, own) = (s.card, s.stored.points(), plan.own_cells(s));
+            let n = cells(&s.stored).points();
+            let registers = if run.reflux { has_children(s.bx) as usize + (l > 0) as usize } else { 0 };
+            held[c] += NF * points + 2 * unless_fixed(NF * points) + (3 * FLUID + FLUID + MSZ) * n + 5 * ye(n) + registers * (3 * FLUID * n + ye(3 * n));
+            held[c] += if l == 0 && run.newrad { s.own.points() } else { 1 };
+            whole[c] += 2 * n;
+            if l == 0 {
+                outer[c] += outer_faces(plan.points.boxes[s.bx].n - 1, run.ghost).filter(|f| own.contains(f.2)).count();
+            }
+            rows[c] += row_values(&own);
+            let r = &mut room[c];
+            *r = Room { points: r.points.max(points), cells: r.cells.max(n), rows: r.rows.max(rows[c]), boxes: r.boxes.max(levels[l].len()) };
+        }
+        let mut exchange = |routes: Vec<(Part, Vec<Copy>)>, from: &StarPlan, to: &StarPlan| {
+            let mut slots = vec![0; cards];
+            for (part, copies) in routes {
+                let mut traffic = Traffic::new(cards);
+                copies.iter().for_each(|x| traffic.0[from.spots()[x.from].card][to.spots()[x.to].card] += 1);
+                for c in 0..cards {
+                    slots[c] += traffic.slots(c) * part.values();
+                    lists[c] += traffic.lists(c);
+                }
+            }
+            mail.iter_mut().zip(slots).for_each(|(m, s)| *m = (*m).max(s));
+        };
+        // (what a table and an evolving spacetime add)
+        let kept = |mut routes: Vec<(Part, Vec<Copy>)>| {
+            routes.retain(|(p, _)| match p {
+                Part::Electrons | Part::ElectronFaces => run.table.is_some(),
+                Part::Fluid | Part::FluidFaces => true,
+                _ => !run.fixed,
+            });
+            routes
+        };
+        let (halo, near, fourth) = (plan.halo_cells(), plan.halo_points(false), plan.halo_points(true));
+        exchange(kept(vec![(Part::Fluid, halo.clone()), (Part::Electrons, halo), (Part::Spacetime, near), (Part::Metric, fourth.clone()), (Part::Lapse, fourth)]), plan, plan);
+        let Some(up) = l.checked_sub(1).map(|u| &plans[u]) else { continue };
+        let offs: Vec<[usize; 3]> = plan.points.boxes.iter().map(|b| offset(&up.points.boxes[b.parent], b)).collect();
+        let (mut of_cells, mut of_points) = (Vec::new(), Vec::new());
+        for (b, s) in plan.spots().iter().enumerate() {
+            let bx = &plan.points.boxes[s.bx];
+            if let Some(from) = plan.ghosts(s, offs[s.bx], run.ghost) {
+                of_cells.extend(from.needed.iter().map(|&i| up.copy_cell(bx.parent, i, b, from.patch.index(i))));
+                held[s.card] += 2 * fluid(from.patch.points());
+            }
+            if run.fixed || (0..3).all(|a| s.own.lo[a] >= BAND && s.own.hi[a] + BAND <= bx.n) {
+                continue;
+            }
+            let interior = bx.interior();
+            if let Some(ip) = Interpolation::new(&plan.points, &up.points, s, false, |i| !interior.contains(i))? {
+                of_points.extend(ip.copies(&up.points, bx.parent, b));
+                held[s.card] += ip.weights.len() + 3 * Z4C_FIELDS * ip.patch.points();
+                whole[s.card] += ip.at.len() + ip.base.len();
+            }
+        }
+        exchange(kept(vec![(Part::Fluid, of_cells.clone()), (Part::Electrons, of_cells), (Part::Spacetime, of_points)]), up, plan);
+        let found = plan.upward(up, &offs, run.ghost)?;
+        for ((s, children), fine) in plan.spots().iter().zip(&found.children).zip(&found.fine) {
+            for n in [children.len(), if run.reflux { fine.len() } else { 0 }].into_iter().filter(|n| *n > 0) {
+                held[s.card] += fluid(n);
+                whole[s.card] += n;
+            }
+        }
+        for (s, corrected) in up.spots().iter().zip(&found.cell).filter(|(_, c)| run.reflux && !c.is_empty()) {
+            held[s.card] += fluid(corrected.len());
+            whole[s.card] += 2 * corrected.len();
+        }
+        let mut routes = vec![(Part::Fluid, found.means.clone()), (Part::Electrons, found.means)];
+        if !run.fixed {
+            routes.push((Part::Spacetime, plan.points.restriction(&up.points)));
+        }
+        if run.reflux {
+            routes.extend([(Part::FluidFaces, found.sums.clone()), (Part::ElectronFaces, found.sums)]);
+        }
+        exchange(kept(routes), plan, up);
+    }
+    let total = |c: usize| {
+        let (r, n) = (&room[c], room[c].cells);
+        let shared = VSZ * r.points + (3 * FLUID + FLUID + NF - Z4C_FIELDS + 1) * n + ye(3 * n) + ye(n) + 17 + r.rows + (STATES * outer[c]).max(1);
+        let integers = whole[c] + 2 * outer[c] + n + FLAGS * RECOVERIES * r.boxes;
+        (8 * (held[c] + shared + mail[c] + run.table.unwrap_or(0)) + 4 * integers + lists[c]) as u64
+    };
+    Ok((describe_blocks(plans.iter().map(|p| p.spots()), cards), (0..cards).map(total).collect()))
+}
+
+/// [`numerical_relativity::hydro::fluid_tree::cell_offset`] of box `b` in its parent `p`.
+fn offset(p: &BoxAt, b: &BoxAt) -> [usize; 3] {
+    let low = |x: &BoxAt, a: usize| x.origin[a] - 0.5 * (x.n - 1) as f64 * x.h;
+    std::array::from_fn(|a| ((low(b, a) - low(p, a)) / p.h).round() as usize)
+}

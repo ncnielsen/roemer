@@ -664,7 +664,7 @@ fn fluid_physics(rf: &RunFile) -> crate::run::residency::FluidPhysics {
 }
 
 /// The tabulated equation of state of `rf`'s stars, if any (`[fluid.eos] kind = "tabulated"`, also with FUKA data).
-fn table_spec(rf: &RunFile) -> Option<crate::run::runfile::EosSpec> {
+pub(crate) fn table_spec(rf: &RunFile) -> Option<crate::run::runfile::EosSpec> {
     match &rf.initial_data {
         InitialDataSpec::Tov { eos: Some(e), .. } | InitialDataSpec::Stars { eos: Some(e), .. } if e.table.is_some() => Some(e.clone()),
         d => d.imported().and_then(|x| x.fuka).and_then(|f| f.eos).filter(|e| e.table.is_some()),
@@ -1097,6 +1097,10 @@ pub trait RefinedStepper {
 /// after every step when the stars are tracked (their centres of rest mass are summed on the processor, in its
 /// order), everything for observers and checkpoints; box moves go through the processor objects.
 pub trait RefinedFluidStepper {
+    /// A line for the run's log on the cards it uses, if there is something to say.
+    fn describe(&self) -> Option<String> {
+        None
+    }
     /// One coarse step (finer levels take 2^l steps), as `FluidTree::step`.
     fn step(&mut self, dt: f64) -> crate::Result<()>;
     /// Copy the whole state into `ft` (every box's spacetime, time history, conserved and primitive variables, the

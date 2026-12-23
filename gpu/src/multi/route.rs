@@ -370,11 +370,6 @@ impl Parcel {
         self
     }
 
-    /// How many routes.
-    pub fn count(&self) -> usize {
-        self.routes.len()
-    }
-
     /// Pack the points of these `routes` and send their messages; `sources(r)`: the buffers of route r's source blocks.
     pub fn send<'a, I: Iterator<Item = CudaView<'a, f64>>>(&self, cards: &Here<Card>, mail: &mut Mail, routes: Range<usize>, sources: impl Fn(usize) -> I, tag: Tag, left_out: LeftOut) -> Result<(), String> {
         mail.open(cards, left_out)?;
