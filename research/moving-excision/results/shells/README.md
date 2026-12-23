@@ -51,3 +51,46 @@ the finest pair, since T1's fell from 4.6 to 3.5. T2, T3 and T5a stable to 200M 
 
 **T4.** The edge at 2.2M does not fail on M/8; the edge at 3.0M does. R4 asks for one failure, so it is met; both stay on record. The test is
 therefore blind to an edge slightly too far out.
+
+## Results so far (23 Dec 2026, 09:55): V1 passes everything run; the finest grids are still to come
+
+**Not a pass yet.** Rule R5 needs M/12, M/16 and M/24 to 200M; M/16 and M/24 with V1 run on the 32-thread machine.
+Judge them with `python3 tools/shell_orders.py 12,16,24` and `python3 tools/shell_growth.py results/shells/runs/t*_v1_n24.csv`.
+
+Stable to 200M (ratio of the energy error's maxima, at most 2)? "–" means not run.
+
+| Test | V0 M/8 | V0 M/12 | V0 M/16 | V1 M/8 | V1 M/12 | V2 M/8 |
+|---|---|---|---|---|---|---|
+| T1 shell alone, at rest | yes, 1.00 | yes, 1.00 | yes, 1.00 | yes, 1.00 | yes, 1.00 | – |
+| T2 shell + Cartesian grid, at rest | **no, 65** | – | – | yes, 1.00 | yes, 0.99 | – |
+| T3 the same, moving at up to 0.3 | **no, 25** | – | – | yes, 1.00 | yes, 1.00 | **no, 23** |
+| T5 hole at rest, shell at 0.05 | **no, 6** | – | – | yes, 1.00 | yes, 1.00 | – |
+| T4 control, edge at 2.2M | yes, 1.00 | yes, 1.00 | – | yes, 1.00 | yes, 1.00 | – |
+| T4 control, edge at 3.0M | no, 107 | no, 43 | – | no, 50 | no, 38 | – |
+| T5 control, shell at 0.3 past a hole at rest | no, blew up at 5M | – | – | no, at 5M | no, at 5M | – |
+
+V1's errors (RMS over 100–200M) and its order between two grids only, which is not the mark:
+
+| Test | energy error M/8, M/12 | order | far error M/8, M/12 | order |
+|---|---|---|---|---|
+| T1 | 1.71×10⁻⁴, 2.03×10⁻⁵ | 5.3 | 3.17×10⁻⁶, 5.65×10⁻⁷ | 4.3 |
+| T2 | 2.35×10⁻⁴, 3.70×10⁻⁵ | 4.6 | 2.29×10⁻⁶, 3.24×10⁻⁷ | 4.8 |
+| T3 | 2.47×10⁻⁴, 4.15×10⁻⁵ | 4.4 | 2.29×10⁻⁶, 3.24×10⁻⁷ | 4.8 |
+| T5, 0.05 | 3.31×10⁻⁴, 6.05×10⁻⁵ | 4.2 | 2.89×10⁻⁶, 4.41×10⁻⁷ | 4.6 |
+| T4 control, 2.2M | 5.44×10⁻⁴, 2.65×10⁻⁴ | 1.8 | 6.96×10⁻⁶, 2.35×10⁻⁶ | 2.7 |
+
+T1 with V0, on three grids: energy order 3.5 (finest pair), 4.2 (least squares); far 6.5 and 5.1. T0 passed (order ≥ 3.5).
+
+**Diagnostic runs to 1000M on M/8** (`long/`, outside the marks). T1 and T2 with V1: the energy error at the printed times agrees to six digits or better from
+250M to 1000M; no growth is seen. T1 with V0 grows at 0.014 per M, passes twice its steady error near 475M and reaches 0.8 at 1000M. So the shell alone was
+unstable with V0, and its pass at 200M hid that. A *moving* V1 run to 1000M has not been done.
+
+**What cures it.** Three times the dissipation, and only that: V2's lower extrapolation order does not help. Why V0 grows was not analysed.
+
+**The predictions.** T1 passes: right, but only by the length of the run. T2 and T3 stable: wrong for V0, right so far for V1. T3 V1 on M/12
+(4.15×10⁻⁵ predicted (3.7–4.9)×10⁻⁵; order 4.4 predicted 4.0–4.7): right. T1 V0 failing near 460M: right. The control at 3.0M grows, the shell
+at 0.3 blows up: right. The section above calls T4 blind to an edge slightly too far out. That was too hasty: at 2.2M the run is stable but its order is 1.8 from M/8 to
+M/12, below the mark of 3, so the control does fail, by its order. The third grid decides.
+
+**Not tested:** anything but a scalar field on a fixed, prescribed background; a hole whose shape or spin direction changes; a boosted (contracted) hole; speeds
+above 0.3; two shells; a graphics card.

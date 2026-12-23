@@ -4,6 +4,15 @@ A numerical-methods research project (roadmap item 2n-b): develop and test a way
 grids that stays stable and accurate through a binary's merger, in generalized harmonic form (plain general relativity first,
 scalar–Gauss–Bonnet afterwards).
 
+**State, 23 Dec 2026: comoving spherical shells, stage S2, not yet judged.** A shell of six patches moves with the hole and overlaps
+the Cartesian grid. On the model problem (scalar field, spin 0.7, moving at up to 0.3) the design as first planned is unstable, slowly, even at rest. With
+three times the dissipation, a variant fixed beforehand, it is stable to 200M on M/8 and M/12, with orders above 4 between those two grids, and at rest to
+1000M on M/8. The pass needs M/16 and M/24, which are running. Literature:
+[`docs/literature_shells_2026-12-23.md`](docs/literature_shells_2026-12-23.md); plan, marks and stopping rules:
+[`docs/plan_shells.md`](docs/plan_shells.md); results: [`results/shells/README.md`](results/shells/README.md). The solver is unchanged.
+
+The route before it, a jagged cut in the Cartesian grid, is closed:
+
 **Status:** stages 0–2c done, 20 Dec 2026. **Gate 2c, the last round: the fallback (comoving spherical shells), by the
 Author's rule, now binding.** Every closure judged in stage 2c (E1c with a quartic fill of uncovered points; copies of the
 time derivatives along Kerr's ingoing null direction, in the grid's and in the hole's frame, with and without that fill)
