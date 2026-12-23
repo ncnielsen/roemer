@@ -94,3 +94,11 @@ C40 broke up at t = 6 (det γ̃ off by 0.7 at t = 5.5): open, as foreseen. In it
 D100 (10 cells) rested by the mark of amendment 4 (0.009 at t = 100); D80 (8 cells) did not (0.182, a constant 0.0026). U40 went 0.061 at t = 40 against Z40's 0.111: **the second half of H2, that the lopsided part of the advection is the driver without dissipation, is refuted**; Z40 did start by itself. U40 is stopped there.
 Does "10 cells" hold for more than one hole? Same mark (within 0.1 m at t = 100, speed over t = 90 to 100 below 10⁻³ and not larger than over 60 to 70): **T10a** at (0.05, 0.01, 0.09), **T10b** as D100 with the finite-difference initial data (pA's kind), **T12** with m = 1.5 (12 cells; finest boxes of 41 points,
 since the horizon outgrows 33). If one of them drifts, the rule of 10 falls. At most 4 runs at once from here on.
+
+## Amendment 8 (15:29; before K0, K1, KF)
+**The budget (B0) fails its prediction**: the dissipation's net force within r = 0.5 changes sign from one half M to the next (cosine with the motion −0.8 to 0.9), in terms of size 0.02 to 0.3 that nearly cancel against others, while the momentum at r = 1.4 grows by 0.002 to 0.01 per M. The net force inside is no usable quantity
+at an unresolved puncture.
+**H3, a cause that covers both cases:** χ ~ r² has its zero at the puncture, one cell or less from grid points. A sixth difference across it pushes χ below zero there, and so does the unresolved interior alone at 4 cells. The right-hand side then divides by the floor, 10⁻⁶ (`CHI_FLOOR`): terms such as (∂χ)²/χ jump by
+orders of magnitude from point to point, by the place of the puncture in its cell and by its motion. That makes the momentum.
+Measured in **K0** (R0) and **K1** (ε = 0.1): the number of points with χ at or below 10⁻⁶, 10⁻⁴, 10⁻³, 10⁻². H3 says: K0 has points at the floor for most of t = 8 to 24, K1 has none or at most half as many. **KF**: R0 with the floor at 10⁻³: H3 says less than a third of R0's distance at t = 20 (0.328), that is, below 0.11.
+If KF is above 0.22, H3 is refuted.
