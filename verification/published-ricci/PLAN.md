@@ -66,7 +66,7 @@ counts, and is reported with its margin. All quantities are reported, also those
 
 ### (a) A black-hole binary
 
-*Trial on a processor* (`runs/pair_evolved.toml`, `runs/pair_from_metric.toml`): two punctures of mass parameter 0.483 at x = ±1.5 with momentum ±0.2 along y. These data are chosen here, not taken from a paper: they merge soon. Finest spacing 1/16, to t = 60. Marks:
+*Trial on a processor* (`runs/pair_evolved.toml`, `runs/pair_from_metric.toml`): two punctures of mass parameter 0.483 at x = ±1.53125 with momentum ±0.2 along y. These data are chosen here, not taken from a paper: they merge soon. Finest spacing 1/16, to t = 60. Marks:
 
 | | what | mark |
 |---|---|---|

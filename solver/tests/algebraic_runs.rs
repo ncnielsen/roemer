@@ -118,8 +118,11 @@ fn with_the_metrics_gamma_in_the_ricci_tensor() {
             let e = run_with(&parse(then).unwrap(), equality::NAME, &dir, &[], &opts, |_| {}).unwrap_err().to_string();
             assert!(e.contains("ricci_gamma"), "{name}, {tag}: {e}");
         }
-        let from = equality::checkpoint_path(&dir.join("on_off"));
-        run(&off, &dir.join("branch"), RunOptions::default().branch_from(Some(from)), None);
+        // (cosmological runs do not branch)
+        if name != "cosmology" {
+            let from = equality::checkpoint_path(&dir.join("on_off"));
+            run(&off, &dir.join("branch"), RunOptions::default().branch_from(Some(from)), None);
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
