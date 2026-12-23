@@ -130,6 +130,97 @@ If the budget is too small even for streaming every box (it needs room for the s
 arrays of a step and two boxes at a time), the plan says so and every box streams; the run goes on. Vacuum trees
 (black holes) don't take the key yet.
 
+## Several cards and two computers
+
+A run with black holes, boson stars, Proca stars or light, with [stars of fluid on refined grids](fluids.md#refined-stars-on-the-gpu), or a [cosmological run](cosmology.md), can spread its boxes over several cards. The boxes are cut
+into blocks, each card computes its own blocks, and at every stage of a step the cards exchange the three layers of
+points along the cuts (stars of fluid also cells, and a fourth layer). The results are computationally equivalent (identical to the last bit) to one card's, whatever
+the number of cards, so a checkpoint continues on any other number of them, or on the processor.
+
+```toml
+[device]
+kind = "gpu"
+gpus = 2                             # the first two cards; "all"; or a list of card numbers, [0, 1]
+computers = ["192.168.1.2:4040"]     # and the cards of this other computer
+```
+
+`roemer run --gpus 2 --computers 192.168.1.2:4040 FILE` says the same on the command line. A second computer takes part in
+runs with black holes and Maxwell fields only. Every other kind of run (stars of fluid on one level, the generalized harmonic system) uses the
+first card, and a file that asks for more is refused. In a program of your own, `BlockedTree::with_matter` takes a matter model with its device functions.
+
+For two computers, start the helper on the second one first:
+
+```text
+roemer assist --listen 192.168.1.2:4040 --from 192.168.1.1
+```
+
+`--listen` is the second computer's own address on the cable between the two, `--from` the address of the one with the
+run. The second needs the same version of Roemer, but no run file and no disk: it keeps only its blocks on its card, and
+the first computer writes all output and checkpoints. The first computer calls before it computes the initial data, so
+a wrong address or another version shows at once. `roemer assist` serves one run; with `--again` it then waits
+for the next. The two cards may differ, in speed and in memory: both are taken into account when the blocks are shared.
+
+> **The connection is neither encrypted nor signed.** Use a direct cable or a network you trust. The helper listens
+> on the one address you give, takes one connection, and only from the address given with `--from`.
+
+If one computer stops, or the cable passes nothing for 10 seconds, the other ends its run with an error that says what it
+was waiting for. The last checkpoint stays; start the run again, on one computer or on two, and it continues from there.
+(While the first computes the initial data or searches for horizons it notices a lost partner only afterwards.)
+
+All this is tested in emulation only, not on two real cards.
+
+### What the program measures, and what limits a run
+
+At the start of a run on several cards, and again when it resumes, every computer times its cards and the copies between them, and the two time their cable
+(it allows itself about 3 seconds, plus compiling; this has not been timed on a real card):
+
+| Number | Key in `machine` |
+|---|---|
+| Free memory of each card, as the driver reports it | `free_memory_gb` |
+| Time a launch takes beyond that of its points | `launch_us` |
+| Time per point and Runge–Kutta stage | `point_ns` |
+| Time per border point, packed and unpacked | `halo_point_ns` |
+| Time per point of a box's outer band, filled from the coarser level | `band_point_ns` |
+| Time more per point where a group of 32 threads holds a point of the outer boundary | `outer_point_ns` |
+| Delay and speed of the copies between two cards, in one computer or over the cable | `delay_us`, `gb_per_s` |
+| Free processor memory, cores and threads | `free_memory_gb`, `cores`, `threads` |
+
+Everything is timed several times, and the smallest time counts, because other programs can only slow a card down. If the middle one of the timings
+takes more than 1.25 times the smallest, other work is probably using the card, and the log warns. For an RTX 4090 the program then uses its saved numbers
+(for 22 fields per point, that is without matter); for any other card it goes on with the smallest times. A card that is slowed evenly all the while is not noticed.
+
+Stars of fluid take only each card's share from these numbers: their boxes are cut into about as many blocks as there are cards, and every level is on every card.
+For every other run the program chooses the cuts and each card's share from them. It leaves a level whole on one card where sending would cost more than sharing saves, and
+gives a card less if its memory is too small. A card gets nothing at all only if every plan found with a part for it takes over 10 % longer; the log then says by how much. If nothing fits, the run stops before its first step with an error that says what is
+needed and what is free. The measurements change how long a run takes, never a value in it.
+
+**What limits a run.** The log lists every number with its source, the predicted time of a coarse step, and one line such as
+`limited by GPU speed`, `limited by GPU memory`, `limited by the copies between cards`, `limited by the network` or `limited by processor memory`.
+`roemer check` prints the same without starting the run. It times the cards for this, so run it when they are idle. The prediction has not
+yet been compared with measured steps on a card, and the log says so.
+
+**Setting numbers yourself.** Any number can be given in the run file; the rest is measured:
+
+```toml
+[device]
+kind = "gpu"
+gpus = 2
+[[device.machine.card]]        # card 0: leave some memory to other programs
+free_memory_gb = 16
+[[device.machine.card]]        # card 1: as measured
+[[device.machine.link]]
+between = "cards"              # any two cards of one computer; "computers": over the cable; or [0, 1]
+gb_per_s = 12
+```
+
+**Planning for cards you don't have.** `roemer check --measure ours.toml` writes the numbers of this computer's cards to a file, which
+`machine = "ours.toml"` under `[device]` reads instead. Copy a `[[card]]` table to add a card, or change its numbers, and `roemer check` plans for that machine.
+The file is measured with vacuum's 22 fields per point (`fields = 22`). For a run with matter the times per point are scaled by the number of fields, and the log says so;
+this is a guess, because matter's own equations take time too.
+Without such a file `roemer check` takes a card that is missing to be like the first one here, and assumes saved numbers for its
+connections. With no card at all every number is a saved one, from an RTX 4090. The other computer of `computers` is not asked: its card is taken to be like the first
+one here and the cable to be 2.5 Gb/s. Each line says where its numbers come from. `roemer run` stops if the computer has fewer cards than asked for.
+
 ## Choosing
 
 In practice, choosing is a matter of a key or two. In format 3 run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#format-3)).

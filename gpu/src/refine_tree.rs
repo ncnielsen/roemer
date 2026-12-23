@@ -28,12 +28,14 @@ use numerical_relativity::spacetime::z4c::Z4cParams;
 
 const BAND: usize = 3;
 
+pub(crate) mod parts;
+
 fn err(e: device::DriverError) -> String {
     format!("{e:?}")
 }
 
 /// The kernels are compiled once, for the root's matter: a box with another model is refused by name.
-fn one_matter(r: &RefinedTree, given: Option<&dyn GpuMatter>) -> Result<(), String> {
+pub(crate) fn one_matter(r: &RefinedTree, given: Option<&dyn GpuMatter>) -> Result<(), String> {
     let root = crate::grid_source(&r.levels[0][0].grid, given)?;
     let name = |g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid| g.matter().map_or("vacuum".to_string(), |m| format!("the matter '{}'", m.name()));
     for (l, boxes) in r.levels.iter().enumerate() {
@@ -346,6 +348,11 @@ impl GpuRefinedTree {
         restrict_into(&self.f_restrict, &mut p.z, p.origin, &ch.z, ch.origin)
     }
 
+    /// Wait until the card has finished.
+    pub fn synchronize(&self) -> Result<(), String> {
+        self.levels[0][0].z.synchronize()
+    }
+
     /// One step of the coarsest level by dt, as `RefinedTree::step`.
     pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
         self.advance(0, 0, dt, params, eps_ko, 0.0, 0.0)?;
@@ -355,11 +362,17 @@ impl GpuRefinedTree {
 }
 
 /// Box (n points, spacing h, centre `origin`)'s interpolation stencils in its parent (pn points, spacing ph,
-/// centre `porigin`), uploaded: per axis and index the base and weights of `sphere::axis_stencil` at the point's
-/// offset from the parent's centre, as `Refined::fill_band` and `RefinedTree::shift_box` compute them. Every band
-/// point must have one; with `all`, every point.
+/// centre `porigin`), uploaded ([`stencil_values`]).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn band_stencil(s: &std::sync::Arc<device::CudaStream>, n: usize, h: f64, origin: [f64; 3], pn: usize, ph: f64, porigin: [f64; 3], all: bool) -> Result<(CudaSlice<i32>, CudaSlice<f64>), String> {
+    let (base, wt) = stencil_values(n, h, origin, pn, ph, porigin, all)?;
+    Ok((s.clone_htod(&base).map_err(err)?, s.clone_htod(&wt).map_err(err)?))
+}
+
+/// The stencils of [`band_stencil`]: per axis and index the base and weights of `sphere::axis_stencil` at the point's
+/// offset from the parent's centre, as `Refined::fill_band` and `RefinedTree::shift_box` compute them. Every band
+/// point must have one; with `all`, every point.
+pub(crate) fn stencil_values(n: usize, h: f64, origin: [f64; 3], pn: usize, ph: f64, porigin: [f64; 3], all: bool) -> Result<(Vec<i32>, Vec<f64>), String> {
     let off: [f64; 3] = std::array::from_fn(|a| origin[a] - porigin[a]);
     let coord = |k: usize| (k as f64 - (n - 1) as f64 / 2.0) * h;
     let mut base = vec![0i32; 3 * n];
@@ -375,7 +388,13 @@ pub(crate) fn band_stencil(s: &std::sync::Arc<device::CudaStream>, n: usize, h: 
             }
         }
     }
-    Ok((s.clone_htod(&base).map_err(err)?, s.clone_htod(&wt).map_err(err)?))
+    Ok((base, wt))
+}
+
+/// The weights of the parent's states (older, before, after its step) at parent-step fraction s: quadratic in time
+/// with an older state, else linear.
+pub(crate) fn band_weights(has_older: bool, s: f64) -> (f64, f64, f64) {
+    if has_older { (0.5 * s * (s - 1.0), 1.0 - s * s, 0.5 * s * (s + 1.0)) } else { (0.0, 1.0 - s, s) }
 }
 
 /// `Refined::fill_band` (kernel `rf_fill_band`): the band of `child` from its parent's states before and after
@@ -384,7 +403,7 @@ pub(crate) fn band_stencil(s: &std::sync::Arc<device::CudaStream>, n: usize, h: 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn fill_band(f: &CudaFunction, child: &mut GpuZ4c, old: &CudaSlice<f64>, new: &CudaSlice<f64>, older: (&CudaSlice<f64>, bool), np: usize, stencil: &(CudaSlice<i32>, CudaSlice<f64>), s: f64) -> Result<(), String> {
     let (older, has) = older;
-    let (w_older, w_old, w_new) = if has { (0.5 * s * (s - 1.0), 1.0 - s * s, 0.5 * s * (s + 1.0)) } else { (0.0, 1.0 - s, s) };
+    let (w_older, w_old, w_new) = band_weights(has, s);
     let (nc, nf, band, np, has_i) = (child.n as i32, child.nf as i32, BAND as i32, np as i32, has as i32);
     let (base, wt) = stencil;
     let points = band_points([child.n; 3], BAND);
@@ -394,15 +413,23 @@ pub(crate) fn fill_band(f: &CudaFunction, child: &mut GpuZ4c, old: &CudaSlice<f6
     unsafe { k.launch(blocks(child.nf * points)) }.map(|_| ()).map_err(err)
 }
 
+/// The first child index restricted (even, as `Refined::restrict` has it).
+pub(crate) const RESTRICT_FROM: usize = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
+
+/// The parent index (np points, spacing `h`) that coincides with the child's index 0 (nc points), per axis.
+pub(crate) fn restrict_offset(np: usize, h: f64, porigin: [f64; 3], nc: usize, corigin: [f64; 3]) -> [i32; 3] {
+    std::array::from_fn(|a| {
+        let d = corigin[a] - porigin[a];
+        (((np - 1) / 2) as i64 + (d / h).round() as i64 - ((nc - 1) / 4) as i64) as i32
+    })
+}
+
 /// `Refined::restrict` (kernel `rf_restrict`): the child's values at the parent's points inside the child's
 /// interior copied into the parent (centres `porigin`, `corigin`).
 pub(crate) fn restrict_into(f: &CudaFunction, p: &mut GpuZ4c, porigin: [f64; 3], ch: &GpuZ4c, corigin: [f64; 3]) -> Result<(), String> {
     let (np, nc) = (p.n, ch.n);
-    let off: [i32; 3] = std::array::from_fn(|a| {
-        let d = corigin[a] - porigin[a];
-        (((np - 1) / 2) as i64 + (d / p.h).round() as i64 - ((nc - 1) / 4) as i64) as i32
-    });
-    let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
+    let off = restrict_offset(np, p.h, porigin, nc, corigin);
+    let lo = RESTRICT_FROM;
     // a box no wider than its margins has no interior to restrict (as on the processor)
     if nc <= 2 * lo {
         return Ok(());

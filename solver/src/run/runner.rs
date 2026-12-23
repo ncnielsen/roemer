@@ -483,6 +483,9 @@ pub fn validate(rf: &RunFile) -> crate::Result<()> {
 /// [`validate`] with the pieces of `reg` (an extension's observers, initial data and tables).
 pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
     let g = &rf.grid;
+    if let Some(e) = crate::run::cards::refusal(rf) {
+        return Err(e);
+    }
     if rf.evolution.gpu_memory.ram_expansion && !refined_fluid_run(rf) {
         return Err("[device] ram_expansion applies to stars on refinement trees on the GPU (initial_data kind = \"stars\", \"fuka\", or a star with [grid] levels > 1); vacuum trees and stars on one level evolve in the card's memory".into());
     }
@@ -661,7 +664,7 @@ fn fluid_physics(rf: &RunFile) -> crate::run::residency::FluidPhysics {
 }
 
 /// The tabulated equation of state of `rf`'s stars, if any (`[fluid.eos] kind = "tabulated"`, also with FUKA data).
-fn table_spec(rf: &RunFile) -> Option<crate::run::runfile::EosSpec> {
+pub(crate) fn table_spec(rf: &RunFile) -> Option<crate::run::runfile::EosSpec> {
     match &rf.initial_data {
         InitialDataSpec::Tov { eos: Some(e), .. } | InitialDataSpec::Stars { eos: Some(e), .. } if e.table.is_some() => Some(e.clone()),
         d => d.imported().and_then(|x| x.fuka).and_then(|f| f.eos).filter(|e| e.table.is_some()),
@@ -999,6 +1002,11 @@ impl RunOptions {
 /// (the state to start from) and the run file. A program that links a GPU crate passes one in
 /// [`RunOptions::backend`]; the results are computationally equivalent to the processor's.
 pub trait Backend: Send + Sync + std::fmt::Debug {
+    /// Called before the initial data are computed: a backend for this run alone, if it needs one (cards of another
+    /// computer, which must answer before hours are spent on the data); it is dropped when the run ends.
+    fn for_run(&self, _rf: &RunFile, _log: &mut dyn FnMut(&str)) -> crate::Result<Option<std::sync::Arc<dyn Backend>>> {
+        Ok(None)
+    }
     /// A star on one level: the fluid alone on the fixed spacetime (`[evolution] cowling`) or coupled to Z4c.
     fn star(&self, fz: &crate::hydro::fluid3d::FluidZ4c, rf: &RunFile) -> crate::Result<Box<dyn StarStepper>>;
     /// A vacuum tree (black holes, flat runs): one box per level or chains of boxes.
@@ -1006,7 +1014,7 @@ pub trait Backend: Send + Sync + std::fmt::Debug {
     /// Stars on refined levels.
     fn fluid_tree(&self, ft: &crate::hydro::fluid_tree::FluidTree, rf: &RunFile) -> crate::Result<Box<dyn RefinedFluidStepper>>;
     /// A radiation universe on a periodic box.
-    fn cosmology(&self, _ev: &crate::spacetime::cosmology::CosmoEvolver) -> crate::Result<Box<dyn crate::spacetime::cosmology::CosmoStepper>> {
+    fn cosmology(&self, _ev: &crate::spacetime::cosmology::CosmoEvolver, _rf: &RunFile) -> crate::Result<Box<dyn crate::spacetime::cosmology::CosmoStepper>> {
         Err(crate::Error::device("[device] kind = \"gpu\": this GPU backend has no cosmological stepper"))
     }
 }
@@ -1046,6 +1054,24 @@ pub trait RefinedStepper {
     fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> crate::Result<()>;
     /// Copy the shift β^i of every box into `r` (the other fields stay as they are).
     fn download_shift(&mut self, r: &mut RefinedTree) -> crate::Result<()>;
+    /// [`Self::download_into`] for observers, which do not read the time histories: they may be left stale until
+    /// [`Self::download_history`].
+    fn download_state(&mut self, r: &mut RefinedTree) -> crate::Result<()> {
+        self.download_into(r)
+    }
+    /// The time histories into `r`, if [`Self::download_state`] leaves them out.
+    fn download_history(&mut self, _r: &mut RefinedTree) -> crate::Result<()> {
+        Ok(())
+    }
+    /// Copy what [`RefinedTree::try_track`] reads of the shift for each of `points` into `r`; every other value of the shift in
+    /// `r` may be left without meaning.
+    fn download_shift_near(&mut self, r: &mut RefinedTree, _points: &[[f64; 3]]) -> crate::Result<()> {
+        self.download_shift(r)
+    }
+    /// What the run's log says of the cards and the boxes on them; None: nothing beyond "on the GPU".
+    fn describe(&self) -> Option<String> {
+        None
+    }
     /// Replace the state by `r`'s (after moving or merging boxes on the processor).
     fn upload_from(&mut self, r: &RefinedTree) -> crate::Result<()>;
     /// Move the boxes of levels `from`.. toward `target` as `r.follow_to(from, target)` would, keeping `r`'s
@@ -1078,6 +1104,10 @@ pub trait RefinedStepper {
 /// after every step when the stars are tracked (their centres of rest mass are summed on the processor, in its
 /// order), everything for observers and checkpoints; box moves go through the processor objects.
 pub trait RefinedFluidStepper {
+    /// A line for the run's log on the cards it uses, if there is something to say.
+    fn describe(&self) -> Option<String> {
+        None
+    }
     /// One coarse step (finer levels take 2^l steps), as `FluidTree::step`.
     fn step(&mut self, dt: f64) -> crate::Result<()>;
     /// Copy the whole state into `ft` (every box's spacetime, time history, conserved and primitive variables, the
@@ -1162,6 +1192,9 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         }
         None => rf,
     };
+    if let Some(e) = crate::run::cards::refusal(rf) {
+        return Err(crate::Error::run_file(e));
+    }
     if crate::spacetime::cosmology::run::is_cosmological(rf) {
         return Ok(crate::spacetime::cosmology::run::run(rf, name, out_dir, attrs, opts, &mut log)?);
     }
@@ -1172,6 +1205,9 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             return refined_fluid::run_refined_fluid(rf, name, out_dir, attrs, opts, log);
         }
         return crate::run::systems::point_star::run(rf, name, out_dir, attrs, opts, &mut log);
+    }
+    if rf.evolution.device == "gpu" && let Some(own) = opts.gpu()?.for_run(rf, &mut |l| log(&format!("{name}: {l}")))? {
+        return crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, &opts.clone().backend(own), &mut log);
     }
     crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, opts, &mut log)
 }

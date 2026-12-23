@@ -228,6 +228,9 @@ Without a card: `cargo test --release -p numerical-relativity-gpu --features emu
 The GF18–GF21 and GR24 runs use IllinoisGRMHD's limits and outer boundary (the defaults), so the GPU's versions of
 those are checked as well.
 
+Several cards share a magnetised star as they share any other (`[device] gpus`; see [Fluids](fluids.md#refined-stars-on-the-gpu), "Several cards"), also on
+one level. The cards exchange A and Φ̃ in every stage; each computes B from them, so ∇·B stays zero to round-off across the cuts.
+
 ## Checks
 
 The module passes its tests against exact solutions and published tests (Del Zanna et al. 2007's Alfvén wave, the

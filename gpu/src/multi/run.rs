@@ -1,0 +1,301 @@
+//! What a run file asks for (`[device] gpus`, `block_points`): the stepper on those cards, and in words how the boxes
+//! are cut and spread.
+
+use super::between::in_a_step;
+use super::layout::{BoxAt, LevelPlan, Spot};
+use super::machine::{Layer, Machine};
+use super::pair::Partner;
+use super::periodic::PeriodicPlan;
+use super::{memory, model, planner, star, BlockedFluidTree, BlockedPeriodic, BlockedTree, Options, Patience};
+use crate::{device, Gpu};
+use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
+use numerical_relativity::run::cards::{self, Cards, Which};
+use numerical_relativity::run::machine::Machine as Set;
+use numerical_relativity::run::registry::Registry;
+use numerical_relativity::run::runfile::RunFile;
+use numerical_relativity::hydro::{fluid3d::FluidZ4c, fluid_tree::FluidTree};
+use numerical_relativity::run::runner::{Backend, RefinedFluidStepper, RefinedStepper, StarStepper};
+use numerical_relativity::spacetime::cosmology::{run::is_cosmological, CosmoEvolver, CosmoStepper, COSMO_FIELDS};
+use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use std::sync::Mutex;
+
+/// The numbers of the cards asked for; an error if this machine has too few.
+pub(super) fn numbers(cards: &Cards) -> Result<Vec<usize>, String> {
+    cards.numbers(device::card_count()).map_err(|e| if cfg!(feature = "hip") { format!("{e} that it can use (one with HIP)") } else { e })
+}
+
+/// This computer's cards asked for.
+pub(super) fn open(cards: &Cards) -> Result<Vec<Gpu>, String> {
+    numbers(cards)?.into_iter().map(Gpu::open).collect()
+}
+
+/// The vacuum tree `r` on `cards`: [`crate::GpuRefinedTree`] on the first card alone, else [`BlockedTree`], with the cards of
+/// the other computer if `cards` names one.
+pub fn stepper(r: &RefinedTree, cards: &Cards) -> Result<Box<dyn RefinedStepper>, String> {
+    if !cards.computers.is_empty() {
+        return Ok(Box::new(Partner::call(cards, Patience::default(), &mut |_| ())?.tree(r)?));
+    }
+    // (also for one card: a machine without any says so)
+    numbers(cards)?;
+    if cards.first_card_only() {
+        return crate::refine_tree::tree_stepper(r);
+    }
+    Ok(Box::new(BlockedTree::on(r, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?, None)?))
+}
+
+/// The universe `ev` on `cards`: [`crate::cosmology::GpuPeriodic`] on the first card alone, else [`BlockedPeriodic`].
+pub fn cosmo_stepper(ev: &CosmoEvolver, cards: &Cards) -> Result<Box<dyn CosmoStepper>, String> {
+    // (also for one card: a machine without any says so)
+    numbers(cards)?;
+    if cards.first_card_only() {
+        return crate::cosmology::cosmo_stepper(ev);
+    }
+    Ok(Box::new(BlockedPeriodic::on_cards(ev, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?)?))
+}
+
+/// The stars `ft` on the cards of `rf`: [`crate::GpuFluidTree`] on the first card alone, else [`BlockedFluidTree`].
+pub fn fluid_stepper(ft: &FluidTree, rf: &RunFile) -> Result<Box<dyn RefinedFluidStepper>, String> {
+    let cards = &rf.evolution.cards;
+    // (also for one card: a machine without any says so)
+    numbers(cards)?;
+    if cards.first_card_only() {
+        return crate::fluid_tree::fluid_tree_stepper(ft, &rf.evolution.gpu_memory);
+    }
+    Ok(Box::new(BlockedFluidTree::on_cards(ft, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?)?))
+}
+
+/// The numbers `[device] machine` gives.
+pub(super) fn given(cards: &Cards) -> Result<Option<Layer>, String> {
+    cards.machine.as_ref().map(|g| g.read().map(|(source, set)| Layer::new(&source, set))).transpose()
+}
+
+/// `roemer check --measure`: the numbers of these cards of this computer, as `[device] machine` takes them, for vacuum's 22 fields; and
+/// what there is to say against them.
+pub fn measure(cards: &Cards) -> Result<(Set, Vec<String>), String> {
+    let set = super::measure::here(open(cards)?, Z4C_FIELDS, &crate::default_z4c_source())?;
+    let notes = super::measure::judged(set.clone(), Z4C_FIELDS).1;
+    Ok((set, notes))
+}
+
+/// [`crate::GpuBackend`] for one run on two computers: the other one has answered before the initial data are computed.
+#[derive(Debug)]
+pub(crate) struct WithPartner(Mutex<Option<Partner>>);
+
+impl WithPartner {
+    pub fn call(rf: &RunFile, log: &mut dyn FnMut(&str)) -> Result<Self, String> {
+        Ok(Self(Mutex::new(Some(Partner::call(&rf.evolution.cards, Patience::default(), log)?))))
+    }
+}
+
+impl Backend for WithPartner {
+    fn star(&self, fz: &FluidZ4c, rf: &RunFile) -> numerical_relativity::Result<Box<dyn StarStepper>> {
+        crate::GpuBackend.star(fz, rf)
+    }
+    fn fluid_tree(&self, ft: &FluidTree, rf: &RunFile) -> numerical_relativity::Result<Box<dyn RefinedFluidStepper>> {
+        crate::GpuBackend.fluid_tree(ft, rf)
+    }
+    fn tree(&self, r: &RefinedTree, rf: &RunFile) -> numerical_relativity::Result<Box<dyn RefinedStepper>> {
+        match self.0.lock().expect("the other computer").take() {
+            Some(p) => Ok(Box::new(p.tree(r).map_err(numerical_relativity::Error::device)?)),
+            None => crate::GpuBackend.tree(r, rf),
+        }
+    }
+}
+
+/// Bytes in words.
+pub(super) fn size(bytes: u64) -> String {
+    if bytes < 1_000_000_000 { format!("{:.1} MB", bytes as f64 / 1e6) } else { format!("{:.2} GB", bytes as f64 / 1e9) }
+}
+
+/// The blocks of each level and how many each card has.
+pub(super) fn describe_blocks<'a>(levels: impl Iterator<Item = &'a [Spot]>, cards: usize) -> String {
+    let level = |(l, spots): (usize, &[Spot])| {
+        let of = |card| spots.iter().filter(|s| s.card == card).count().to_string();
+        format!("level {} {} ({})", l + 1, spots.len(), (0..cards).map(of).collect::<Vec<_>>().join(" + "))
+    };
+    format!("blocks (on each card): {}", levels.enumerate().map(level).collect::<Vec<_>>().join(", "))
+}
+
+/// The levels of `boxes` as [`BlockedTree`] would cut and spread them over `cards` cards like that of the saved set, whether they
+/// fit or not.
+pub fn plan(boxes: &[Vec<Cube>], block_points: Option<usize>, cards: usize) -> Vec<LevelPlan> {
+    planner::quickest(&boxes_at(boxes), &Options { block_points, ..Options::default() }, &Machine::of_saved(Z4C_FIELDS, cards))
+}
+
+/// A run's coarse step as the planner sees it, on cards that need not be there.
+#[derive(Debug)]
+pub struct Forecast {
+    pub plans: Vec<LevelPlan>,
+    /// Whether every card holds its share; if not, the cuts are those for cards of any memory.
+    pub fits: bool,
+    /// Seconds of each level, the traffic with the level above included; and with the same cuts, but copies between cards that take
+    /// no time.
+    pub seconds: Vec<f64>,
+    pub computing: Vec<f64>,
+    /// Bytes each card holds, within 1 %.
+    pub memory: Vec<u64>,
+    /// Bytes that go from card to card, all of them together.
+    pub sent: usize,
+}
+
+/// A vacuum tree with these boxes on the machine `m`.
+pub fn forecast(boxes: &[Vec<Cube>], m: &Machine) -> Result<Forecast, String> {
+    let (boxes, options, cards) = (boxes_at(boxes), Options::default(), m.cards.len());
+    let (plans, fits) = planner::plan(&boxes, &options, m, true).map_or_else(|_| (planner::quickest(&boxes, &options, m), false), |p| (p.levels, true));
+    let seconds = |m: &Machine| planner::step(&plans, m).iter().map(|t| t.all()).collect();
+    let crossing = |p: &LevelPlan| model::halos(p, cards).iter().enumerate().flat_map(|(a, to)| to.iter().enumerate().filter(move |(b, _)| a != *b)).map(|x| x.1).sum::<usize>();
+    let points = plans.iter().enumerate().map(|(l, p)| (4 << l) * crossing(p)).sum::<usize>() + if cards == 1 { 0 } else { in_a_step(&plans)?.crossing };
+    Ok(Forecast { fits, seconds: seconds(m), computing: seconds(&m.with_instant_copies()), memory: memory::quick_bytes(&plans, m.fields, true, cards), sent: 8 * m.fields * points, plans })
+}
+
+/// Every box with its parent: the one of the level above that holds its centre.
+pub(super) fn boxes_at(boxes: &[Vec<Cube>]) -> Vec<Vec<BoxAt>> {
+    let mut all: Vec<Vec<BoxAt>> = Vec::new();
+    for level in boxes {
+        let parent = |c: &Cube| match all.last() {
+            Some(up) => up.iter().position(|p| (0..3).all(|a| (c.origin[a] - p.origin[a]).abs() <= (p.n - 1) as f64 / 2.0 * p.h)).unwrap_or(0),
+            None => 0,
+        };
+        let here = level.iter().map(|c| BoxAt { n: c.n, h: c.h, origin: c.origin, parent: parent(c) }).collect();
+        all.push(here);
+    }
+    all
+}
+
+/// The cards (number, name, whether it is this computer's) and the blocks on them, for the run's log.
+pub(super) fn describe<'a>(cards: impl Iterator<Item = (usize, &'a str, bool)>, levels: impl Iterator<Item = &'a [Spot]>) -> String {
+    let names: Vec<String> = cards.map(|(number, name, here)| format!("{number}: {name}{}", if here { "" } else { " (the other computer)" })).collect();
+    format!("{} card{} ({}); {}", names.len(), if names.len() == 1 { "" } else { "s" }, names.join(", "), describe_blocks(levels, names.len()))
+}
+
+impl BlockedTree {
+    /// The cards and the blocks on them, for the run's log; then the numbers they were planned with, and what limits the run.
+    pub fn describe(&self) -> String {
+        let cards = self.names.iter().enumerate().map(|(c, (number, name))| (*number, &name[..], self.cards.has(c)));
+        let blocks = describe(cards, self.levels.iter().map(|l| &l.plan.spots[..]));
+        std::iter::once(blocks).chain(self.describe_plan()).collect::<Vec<_>>().join("\n")
+    }
+}
+
+/// The numbers `roemer check` plans `asked` cards with: those given; the others measured on the cards that are here; for cards that
+/// are not here, those of the first one here; without any card, the saved set's. `own`: how many are in this computer, if the run
+/// names another one.
+fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, z4c: &str) -> Result<Machine, String> {
+    let given = given(cards)?;
+    let of = |set: Option<&Set>, c: usize| set.and_then(|s| s.cards.get(c)).map(|c| (c.computer, c.name.clone()));
+    let mut layers: Vec<Layer> = given.into_iter().collect();
+    let named = |layers: &[Layer]| -> Vec<(usize, String)> {
+        (0..asked).map(|c| {
+            let mut all = layers.iter().filter_map(|l| of(Some(&l.set), c));
+            let computer = if cards.computers.is_empty() { all.clone().map(|x| x.0).next().unwrap_or(0) } else { (c >= own) as usize };
+            (computer, all.find_map(|x| x.1).unwrap_or_else(|| "a card that is not here".into()))
+        }).collect()
+    };
+    if let Ok(m) = Machine::complete(nf, &named(&layers), &layers) {
+        return Ok(m);
+    }
+    let mut notes = Vec::new();
+    let present = device::card_count();
+    let here: Vec<usize> = cards.numbers(present).unwrap_or_else(|_| (0..present.min(asked)).collect());
+    if !here.is_empty() {
+        let found = super::measure::here(here.into_iter().map(Gpu::open).collect::<Result<_, _>>()?, nf, z4c)?;
+        let names: Vec<_> = found.cards.iter().map(|c| (0, c.name.clone().unwrap_or_default())).collect();
+        let (found, against) = super::measure::judged(found, nf);
+        let first = Set { cards: vec![Machine::complete(nf, &names, &found)?.as_set().cards[0].clone(); asked], fields: Some(nf), ..Set::default() };
+        layers.extend(found);
+        notes = against;
+        layers.push(Layer::new("as of the first card here", first));
+    }
+    let mut saved = Machine::saved();
+    saved.set.cards = vec![saved.set.cards[0].clone(); asked];
+    layers.push(saved);
+    Machine::complete(nf, &named(&layers), &layers).map(|m| m.noted(notes))
+}
+
+/// `roemer check`'s lines on the blocks of `rf`'s boxes, at the start and once they have merged (a cosmological run: of its
+/// one box), over the cards the file asks for, with the numbers they are planned with and what limits the run; a warning if this machine has fewer cards, or
+/// if they are too small.
+pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
+    let (cards, present) = (&rf.evolution.cards, device::card_count());
+    let given_cards = given(cards)?.map(|g| g.set.cards).unwrap_or_default();
+    let of = |computer: usize| given_cards.iter().filter(|c| c.computer == computer).count();
+    // (the cards of the other computer: those given, else one)
+    let others = if cards.computers.is_empty() { 0 } else { of(1).max(1) };
+    let own = match &cards.which {
+        Which::All if cards.computers.is_empty() && !given_cards.is_empty() => given_cards.len(),
+        Which::All => Some(of(0)).filter(|n| *n > 0).unwrap_or(present.max(1)),
+        Which::Count(n) => *n,
+        Which::List(l) => l.len(),
+    };
+    let asked = own + others;
+    if is_cosmological(rf) {
+        let m = numbers_for_check(cards, asked, own, COSMO_FIELDS, &crate::cosmology::block_source())?;
+        let plan = PeriodicPlan::new(rf.grid.points, &Options { block_points: cards.block_points, ..Options::default() }, &m)?;
+        let bytes = plan.bytes(COSMO_FIELDS, asked);
+        let each: Vec<String> = bytes.iter().map(|&b| size(b)).collect();
+        let mut lines = m.describe();
+        lines.push(format!("on {asked} card{}: {}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, describe_blocks(std::iter::once(&plan.spots[..]), asked), each.join(" + ")));
+        lines.extend(planner::check_cards(&bytes, &m).err().map(|e| format!("warning: {e}; roemer run stops there")));
+        return Ok(with_warning(lines, cards, present));
+    }
+    if let Some(star) = cards::star_memory(rf) {
+        let run = star::Physics { ghost: star.ghost, table: star.table, fixed: star.fixed, field: star.field, leakage: star.leakage, m1: star.m1, reflux: true, newrad: true };
+        let m = numbers_for_check(cards, asked, own, crate::fluid_tree::NF, &star::z4c_source())?;
+        let mut lines = m.describe();
+        let options = Options { block_points: cards.block_points, ..Options::default() };
+        for (when, boxes) in registry.box_layouts(rf).map_err(|e| e.to_string())? {
+            let (blocks, bytes) = star::bytes(&boxes_at(&boxes), run, &options, &m.speeds())?;
+            let each: Vec<String> = bytes.iter().map(|&b| size(b)).collect();
+            lines.push(format!("on {asked} card{} {when}: {blocks}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, each.join(" + ")));
+            lines.extend(planner::check_cards(&bytes, &m).err().map(|e| format!("warning: {when}: {e}; roemer run stops there")));
+        }
+        return Ok(with_warning(lines, cards, present));
+    }
+    let matter = registry.matter_of(rf).map_err(|e| e.to_string())?;
+    if !cards.computers.is_empty() && matter.as_deref().is_some_and(|m| crate::builtin_gpu_matter(m).is_some()) {
+        return Err(super::pair::ONE_COMPUTER.into());
+    }
+    let nf = Z4C_FIELDS + matter.as_ref().map_or(0, |m| m.field_names().len());
+    // (the kernel the run will use)
+    let z4c = match matter.as_deref().and_then(crate::builtin_gpu_matter) {
+        Some(m) => crate::z4c_source(&m.cuda_source(), m.field_names().len()),
+        None => crate::default_z4c_source(),
+    };
+    let mut lines = Vec::new();
+    if let [at] = &cards.computers[..] {
+        lines.push(format!("with the computer at {at}; it is not asked: what is not given of its {others} card{} and of the cable is assumed", if others == 1 { "" } else { "s" }));
+    }
+    let m = numbers_for_check(cards, asked, own, nf, &z4c)?;
+    lines.extend(m.describe());
+    let options = Options { block_points: cards.block_points, ..Options::default() };
+    // (the tree, the time histories and what else the processor holds)
+    let tree = (1e9 * registry.memory_estimate_gb(rf)) as u64;
+    for (when, boxes) in registry.box_layouts(rf).map_err(|e| e.to_string())? {
+        let boxes = boxes_at(&boxes);
+        let (plan, warning) = match planner::plan(&boxes, &options, &m, true) {
+            Ok(p) => (p, None),
+            Err(e) => {
+                let levels = planner::quickest(&boxes, &options, &m);
+                let bytes = memory::quick_bytes(&levels, nf, true, asked);
+                (planner::Plan { levels, bytes, too_small: None }, Some(e))
+            }
+        };
+        let each: Vec<String> = plan.bytes.iter().map(|&b| size(b)).collect();
+        lines.push(format!("on {asked} card{} {when}: {}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, describe_blocks(plan.levels.iter().map(|p| &p.spots[..]), asked), each.join(" + ")));
+        match warning {
+            Some(e) => lines.push(format!("warning: {when}: {e}; roemer run stops there")),
+            None => {
+                let need = planner::processor_bytes(&plan, &m, tree);
+                lines.extend(planner::describe(&plan, &m, &need));
+                lines.extend(planner::check_processors(&need, &m).err().map(|e| format!("warning: {e}")));
+            }
+        }
+    }
+    Ok(with_warning(lines, cards, present))
+}
+
+/// `lines`, and a warning if this machine has fewer cards than asked for.
+fn with_warning(mut lines: Vec<String>, cards: &Cards, present: usize) -> Vec<String> {
+    lines.extend(cards.numbers(present).err().map(|e| format!("warning: {e}; roemer run stops on this file here")));
+    lines
+}

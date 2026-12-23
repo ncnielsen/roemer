@@ -206,8 +206,10 @@ The kernels are compiled for the RX 9070 XT (gfx1201) with AMD's run-time compil
 - **A1-e met:** no kernel text changed; 11 emulated tests of the programs whose assembly moved pass, 0 values differ.
 - **A1-f met** with the emulator: stopped by a signal and by the clock, gone on, a second runner refused, a deliberately wrong test reported as failed and run again.
 - **A1-g met after a change:** `z4c_rhs_point` (Proca stars) and `lin_to_z4c_point` (linear code) were separate functions; the option `-amdgpu-function-calls=false` inlines all.
-- **The kernels for several cards** (feat/multi-gpu-all, 415250cb) compile too, the block kernels with six kinds of matter. That branch lacks the option: there
-  `z4c_rhs_point` is separate in the Proca field's block kernels until this work is merged. Its HIP side opens one card only.
+- **The kernels for several cards** (feat/multi-gpu-all, 415250cb) compile too, the block kernels with six kinds of matter. That branch lacked the option: there
+  `z4c_rhs_point` was separate in the Proca field's block kernels. Its HIP side opens one card only.
+  Joined on 23 December: the block kernels with five kinds of matter and those of the periodic box are in the test's list, and no function is left separate
+  (ROCm 10.2.0; largest stack 4544 bytes, Proca field). Still not run on a card.
 - **Ubuntu 26.04's own packages** (`libamdhip64-7`, `libhiprtc7` 7.1.0, `libamd-comgr3` 7.1.1; the test machine's system, 16 GB of memory, 16 GB card): all 24 programs
   compile, no separate function, rounding and denormals as wanted, largest stack 17.1 kB, every fused operation of the spacetime kernels explained as above; no fused
   operation in the intermediate code of the magnetised star's, superradiance and sGB programs. Memory, by emulation and from the arrays: 16 GB should be enough for every test (90 of 153 were measured for 15 seconds only);
@@ -218,7 +220,7 @@ The kernels are compiled for the RX 9070 XT (gfx1201) with AMD's run-time compil
 | Item | Work | Test, pass mark | Agent time | Needs |
 |---|---|---|---|---|
 | **V1** | S0, S3–S10 of `plan_multi_gpu.md`, unchanged, with its marks (≥ 1.6× on two, ≥ 2.8× on four cards) | there | 9–13 h | two rentals, asked for one by one |
-| **V2** | boson and Proca stars, Maxwell, user matter in blocks | GR28's boson-star and the Proca-star run file with 2 emulated cards: identical | 0.5 h | V1's S5, A4 |
+| **V2** (done in emulation, `plan_multi_gpu.md` 4q) | boson and Proca stars, Maxwell, user matter in blocks | GR28's boson-star and the Proca-star run file with 2 emulated cards: identical | 0.5 h | V1's S5, A4 |
 
 If V1 is ready with 0.14, both move there.
 

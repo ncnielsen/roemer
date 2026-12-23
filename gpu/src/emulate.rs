@@ -10,11 +10,22 @@
 //! order) is the code that runs on a card, so a GPU test passed with `--features emulate` checks the kernels'
 //! arithmetic and the host code's sequence against the processor's Rust, requiring computationally equivalent results (identical to the last bit). What it cannot check: the
 //! device compilers themselves (NVRTC, hipRTC), and races that only real parallel threads expose.
+//!
+//! **Several cards.** [`open_card`] opens one of `NR_EMULATE_DEVICES` emulated cards (default 4). Every buffer
+//! knows its card: a kernel or a copy to or from the host given another card's buffer panics; only
+//! `memcpy_dtod` crosses. The operations of such a card run as late as their stream allows (module `queue`), so a missing
+//! event shows as old values. Contexts made with [`CudaContext::new`] run every operation at once.
 
 use std::ffi::c_void;
 use std::marker::PhantomData;
 use std::ops::Range;
 use std::sync::Arc;
+
+mod queue;
+#[cfg(test)]
+pub(crate) mod work;
+use queue::Queue;
+pub use queue::run_ahead;
 
 /// The backend's name, for messages and the device table.
 pub const BACKEND: &str = "emulation (kernels as C++ on the processor)";
@@ -39,9 +50,34 @@ pub struct CudaContext {
     stream: Arc<CudaStream>,
 }
 
+/// How many cards the emulation has (`NR_EMULATE_DEVICES`, default 4).
+pub fn card_count() -> usize {
+    std::env::var("NR_EMULATE_DEVICES").ok().and_then(|v| v.parse().ok()).unwrap_or(4)
+}
+
+/// A card's number and name.
+pub fn card_name(ctx: &CudaContext) -> (usize, String) {
+    (ctx.stream.card, "emulated".into())
+}
+
+/// Card `ordinal` for a run on several cards, with a stream that runs its operations late (module `queue`).
+pub fn open_card(ordinal: usize) -> Result<Arc<CudaContext>, DriverError> {
+    let count = card_count();
+    if ordinal >= count {
+        return Err(DriverError(format!("no card {ordinal} ({count} emulated, NR_EMULATE_DEVICES)")));
+    }
+    Ok(Arc::new(CudaContext { stream: Arc::new(CudaStream { card: ordinal, queue: Some(Queue::new()) }) }))
+}
+
+/// A second stream of a card, for the copies to it.
+pub fn copy_stream(ctx: &Arc<CudaContext>) -> Result<Arc<CudaStream>, DriverError> {
+    let queue = ctx.stream.queue.as_ref().map(|_| Queue::new());
+    Ok(Arc::new(CudaStream { card: ctx.stream.card, queue }))
+}
+
 impl CudaContext {
-    pub fn new(_ordinal: usize) -> Result<Arc<Self>, DriverError> {
-        Ok(Arc::new(Self { stream: Arc::new(CudaStream) }))
+    pub fn new(ordinal: usize) -> Result<Arc<Self>, DriverError> {
+        Ok(Arc::new(Self { stream: Arc::new(CudaStream { card: ordinal, queue: None }) }))
     }
 
     pub fn default_stream(&self) -> Arc<CudaStream> {
@@ -55,8 +91,9 @@ impl CudaContext {
     /// The "card's" free and total memory: `NR_EMULATE_GPU_MEMORY_GB` (default 24, an RTX 4090's), all free.
     pub fn mem_get_info(&self) -> Result<(usize, usize), DriverError> {
         let gb = std::env::var("NR_EMULATE_GPU_MEMORY_GB").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(24.0);
-        let b = (gb * 1e9) as usize;
-        Ok((b, b))
+        let total = card_limit().unwrap_or((gb * 1e9) as u64);
+        let free = if self.stream.queue.is_some() { total.saturating_sub(card_bytes(self.stream.card).0) } else { total };
+        Ok((free as usize, total as usize))
     }
 
     /// Host memory (zeroed).
@@ -150,16 +187,38 @@ fn download(dst: *mut c_void, src: *const c_void, bytes: usize) {
 }
 
 thread_local! {
-    /// The "device" memory this thread holds and its peak, in bytes (for the tests of the memory estimate).
+    /// The "device" memory this thread holds and its peak, in bytes (for the tests of the memory estimate): on all
+    /// cards, and on each.
     static DEVICE_BYTES: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) };
+    static CARD_BYTES: std::cell::RefCell<Vec<(u64, u64)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The memory of each of several cards for this thread's tests, in bytes ([`set_card_limit`]).
+    static CARD_LIMIT: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
 }
 
-fn count_device(bytes: usize, alloc: bool) {
-    DEVICE_BYTES.with(|c| {
-        let (now, peak) = c.get();
+fn count_device(card: usize, bytes: usize, alloc: bool) {
+    let after = |(now, peak): (u64, u64)| {
         let now = if alloc { now + bytes as u64 } else { now.saturating_sub(bytes as u64) };
-        c.set((now, peak.max(now)));
+        (now, peak.max(now))
+    };
+    DEVICE_BYTES.with(|c| c.set(after(c.get())));
+    CARD_BYTES.with_borrow_mut(|c| {
+        c.resize(c.len().max(card + 1), (0, 0));
+        c[card] = after(c[card]);
     });
+}
+
+/// The memory this thread holds on `card` now and its peak since the last [`reset_device_peak`], in bytes.
+pub fn card_bytes(card: usize) -> (u64, u64) {
+    CARD_BYTES.with_borrow(|c| c.get(card).copied().unwrap_or((0, 0)))
+}
+
+/// Give each of several cards ([`open_card`]) this many bytes for what this thread allocates (None: no limit).
+pub fn set_card_limit(bytes: Option<u64>) {
+    CARD_LIMIT.set(bytes);
+}
+
+fn card_limit() -> Option<u64> {
+    CARD_LIMIT.get()
 }
 
 /// The "device" memory this thread holds now and its peak since the last [`reset_device_peak`], in bytes.
@@ -173,6 +232,7 @@ pub fn reset_device_peak() {
         let (now, _) = c.get();
         c.set((now, now));
     });
+    CARD_BYTES.with_borrow_mut(|c| c.iter_mut().for_each(|c| c.1 = c.0));
 }
 
 /// For the pool of RAM expansion: fill a buffer handed out with NaN, as a card would hold whatever its last user left
@@ -257,10 +317,11 @@ fn kernels(src: &str) -> Vec<(String, Vec<String>)> {
     out
 }
 
-/// The source with the prelude and a launcher `nr_launch_<kernel>(args, grid, block)` per kernel.
-fn translate(src: &str) -> String {
+/// The source with the prelude and a launcher `nr_launch_<kernel>(args, grid, block)` for each of the kernels
+/// `names` (others may be compiled out by the source's own `#ifdef`s).
+fn translate(src: &str, names: &[&str]) -> String {
     let mut s = format!("{PRELUDE}\n{src}\n");
-    for (name, params) in kernels(src) {
+    for (name, params) in kernels(src).into_iter().filter(|k| names.contains(&k.0.as_str())) {
         let args: Vec<String> = params.iter().enumerate().map(|(i, t)| format!("*({t}*)a[{i}]")).collect();
         s += &format!(
             r#"
@@ -290,7 +351,10 @@ type Launcher = unsafe extern "C" fn(*mut *mut c_void, u32, u32, u32, u32, u32, 
 /// temporary directory) and load the named kernels' launchers.
 pub fn compile(_ctx: &Arc<CudaContext>, src: &str, names: &[&str]) -> Result<Vec<CudaFunction>, String> {
     use std::hash::{Hash, Hasher};
-    let code = translate(src);
+    #[cfg(test)]
+    let code = if work::wanted() { work::translate(src, names) } else { translate(src, names) };
+    #[cfg(not(test))]
+    let code = translate(src, names);
     // extra compiler flags, for controls (e.g. `-march=native -ffp-contract=fast`, which fuses a·b + c and must
     // make the GPU tests fail)
     let extra: Vec<String> = std::env::var("NR_EMULATE_FLAGS").map(|v| v.split_whitespace().map(String::from).collect()).unwrap_or_default();
@@ -333,6 +397,8 @@ pub fn compile(_ctx: &Arc<CudaContext>, src: &str, names: &[&str]) -> Result<Vec
     let loaded = unsafe { libloading::Library::new(&copy) }.map_err(|e| format!("{}: {e}", copy.display()));
     let _ = std::fs::remove_file(&copy);
     let l: &'static libloading::Library = Box::leak(Box::new(loaded?));
+    #[cfg(test)]
+    work::connect(l);
     names
         .iter()
         .map(|n| {
@@ -348,16 +414,51 @@ pub struct CudaFunction {
     launch: Launcher,
 }
 
-/// The one "stream": every operation completes before it returns.
-pub struct CudaStream;
+/// The one "stream" of a card: every operation completes before it returns, or waits in the queue
+/// ([`open_card`]).
+pub struct CudaStream {
+    card: usize,
+    queue: Option<Arc<Queue>>,
+}
 
-/// A recorded point in a stream; nothing has to wait for it.
-pub struct CudaEvent;
+/// A recorded point in a stream: its queue and the operations issued so far (none: nothing has to wait for it).
+pub struct CudaEvent(Option<(Arc<Queue>, u64)>);
 
-/// "Device" memory of `len` values (host memory).
+impl CudaEvent {
+    /// Run what the event stands for (from any thread).
+    pub fn synchronize(&self) -> Result<(), DriverError> {
+        if let Some((q, n)) = &self.0 {
+            q.finish(*n);
+        }
+        Ok(())
+    }
+
+    pub fn is_complete(&self) -> bool {
+        self.0.as_ref().is_none_or(|(q, n)| q.finished(*n))
+    }
+}
+
+/// `n` values of `from` to the front of page-locked memory, in the order of `stream`.
+pub fn download_part(stream: &Arc<CudaStream>, from: &CudaView<f64>, to: &mut PinnedHostSlice<f64>, n: usize) -> Result<(), DriverError> {
+    stream.memcpy_dtoh(from, &mut to.as_mut_slice()?[..n])
+}
+
+/// The reverse.
+pub fn upload_part(stream: &Arc<CudaStream>, from: &mut PinnedHostSlice<f64>, n: usize, to: &mut CudaViewMut<f64>) -> Result<(), DriverError> {
+    stream.memcpy_htod(&from.as_slice()?[..n], to)
+}
+
+/// Page-locked memory that no copy uses any more (the caller has waited for its event).
+pub fn settled(p: &mut PinnedHostSlice<f64>) -> Result<&mut [f64], DriverError> {
+    p.as_mut_slice()
+}
+
+/// "Device" memory of `len` values (host memory) on `card`, allocated on the stream of `queue`.
 pub struct CudaSlice<T> {
     ptr: *mut c_void,
     len: usize,
+    card: usize,
+    queue: Option<Arc<Queue>>,
     _t: PhantomData<T>,
 }
 unsafe impl<T> Send for CudaSlice<T> {}
@@ -367,7 +468,14 @@ impl<T> Drop for CudaSlice<T> {
     fn drop(&mut self) {
         // freed in stream order (after the copies that wait)
         flush();
-        count_device(self.len * std::mem::size_of::<T>(), false);
+        if let Some(q) = &self.queue {
+            if std::thread::panicking() {
+                return; // operations may be left that use the memory: leave it
+            }
+            q.finish(q.issued());
+            assert!(!queue::in_flight(self.ptr as usize, self.len * std::mem::size_of::<T>()), "emulation: card {}'s memory freed while another card's operation on it is in flight (synchronize first)", self.card);
+        }
+        count_device(self.card, self.len * std::mem::size_of::<T>(), false);
         unsafe { libc_free(self.ptr) };
     }
 }
@@ -376,6 +484,7 @@ impl<T> Drop for CudaSlice<T> {
 pub struct CudaView<'a, T> {
     ptr: *mut c_void,
     len: usize,
+    card: usize,
     _t: PhantomData<&'a T>,
 }
 
@@ -383,6 +492,7 @@ pub struct CudaView<'a, T> {
 pub struct CudaViewMut<'a, T> {
     ptr: *mut c_void,
     len: usize,
+    card: usize,
     _t: PhantomData<&'a mut T>,
 }
 
@@ -399,17 +509,20 @@ impl<T> CudaSlice<T> {
         self.len == 0
     }
     pub fn slice(&self, r: Range<usize>) -> CudaView<'_, T> {
-        CudaView { ptr: at::<T>(self.ptr, &r, self.len), len: r.end - r.start, _t: PhantomData }
+        CudaView { ptr: at::<T>(self.ptr, &r, self.len), len: r.end - r.start, card: self.card, _t: PhantomData }
     }
     pub fn slice_mut(&mut self, r: Range<usize>) -> CudaViewMut<'_, T> {
-        CudaViewMut { ptr: at::<T>(self.ptr, &r, self.len), len: r.end - r.start, _t: PhantomData }
+        CudaViewMut { ptr: at::<T>(self.ptr, &r, self.len), len: r.end - r.start, card: self.card, _t: PhantomData }
+    }
+    pub fn as_view_mut(&mut self) -> CudaViewMut<'_, T> {
+        CudaViewMut { ptr: self.ptr, len: self.len, card: self.card, _t: PhantomData }
     }
     pub fn as_view(&self) -> CudaView<'_, T> {
         self.slice(0..self.len)
     }
     pub fn split_at_mut(&mut self, mid: usize) -> (CudaViewMut<'_, T>, CudaViewMut<'_, T>) {
-        let (p, n) = (self.ptr, self.len);
-        (CudaViewMut { ptr: at::<T>(p, &(0..mid), n), len: mid, _t: PhantomData }, CudaViewMut { ptr: at::<T>(p, &(mid..n), n), len: n - mid, _t: PhantomData })
+        let (p, n, card) = (self.ptr, self.len, self.card);
+        (CudaViewMut { ptr: at::<T>(p, &(0..mid), n), len: mid, card, _t: PhantomData }, CudaViewMut { ptr: at::<T>(p, &(mid..n), n), len: n - mid, card, _t: PhantomData })
     }
 }
 
@@ -421,7 +534,7 @@ impl<'a, T> CudaView<'a, T> {
         self.len == 0
     }
     pub fn slice(&self, r: Range<usize>) -> CudaView<'a, T> {
-        CudaView { ptr: at::<T>(self.ptr, &r, self.len), len: r.end - r.start, _t: PhantomData }
+        CudaView { ptr: at::<T>(self.ptr, &r, self.len), len: r.end - r.start, card: self.card, _t: PhantomData }
     }
 }
 
@@ -433,13 +546,13 @@ impl<'a, T> CudaViewMut<'a, T> {
         self.len == 0
     }
     pub fn slice_mut(&mut self, r: Range<usize>) -> CudaViewMut<'_, T> {
-        CudaViewMut { ptr: at::<T>(self.ptr, &r, self.len), len: r.end - r.start, _t: PhantomData }
+        CudaViewMut { ptr: at::<T>(self.ptr, &r, self.len), len: r.end - r.start, card: self.card, _t: PhantomData }
     }
     pub fn slice(&self, r: Range<usize>) -> CudaView<'_, T> {
-        CudaView { ptr: at::<T>(self.ptr, &r, self.len), len: r.end - r.start, _t: PhantomData }
+        CudaView { ptr: at::<T>(self.ptr, &r, self.len), len: r.end - r.start, card: self.card, _t: PhantomData }
     }
     pub fn as_view(&self) -> CudaView<'_, T> {
-        CudaView { ptr: self.ptr, len: self.len, _t: PhantomData }
+        CudaView { ptr: self.ptr, len: self.len, card: self.card, _t: PhantomData }
     }
 }
 
@@ -447,6 +560,12 @@ impl<'a, T> CudaViewMut<'a, T> {
 pub trait DeviceMem<T> {
     fn dptr(&self) -> *mut c_void;
     fn dlen(&self) -> usize;
+    /// The card that holds it.
+    fn card(&self) -> usize;
+    /// Its address and bytes.
+    fn range(&self) -> (usize, usize) {
+        (self.dptr() as usize, self.dlen() * std::mem::size_of::<T>())
+    }
 }
 impl<T> DeviceMem<T> for CudaSlice<T> {
     fn dptr(&self) -> *mut c_void {
@@ -454,6 +573,9 @@ impl<T> DeviceMem<T> for CudaSlice<T> {
     }
     fn dlen(&self) -> usize {
         self.len
+    }
+    fn card(&self) -> usize {
+        self.card
     }
 }
 impl<T> DeviceMem<T> for CudaView<'_, T> {
@@ -463,6 +585,9 @@ impl<T> DeviceMem<T> for CudaView<'_, T> {
     fn dlen(&self) -> usize {
         self.len
     }
+    fn card(&self) -> usize {
+        self.card
+    }
 }
 impl<T> DeviceMem<T> for CudaViewMut<'_, T> {
     fn dptr(&self) -> *mut c_void {
@@ -470,6 +595,9 @@ impl<T> DeviceMem<T> for CudaViewMut<'_, T> {
     }
     fn dlen(&self) -> usize {
         self.len
+    }
+    fn card(&self) -> usize {
+        self.card
     }
 }
 
@@ -503,6 +631,7 @@ impl<T> Drop for PinnedHostSlice<T> {
         // on a card, freeing page-locked memory that a copy still uses is undefined: the emulation refuses it
         let meets = |x: usize, b: usize| x < a + n && a < x + b;
         assert!(!p.uploads.iter().any(|&(_, s, b)| meets(s, b)) && !p.downloads.iter().any(|(d, v)| meets(*d, v.len())), "emulation: page-locked memory freed while a copy to or from it is in flight (synchronize first)");
+        assert!(std::thread::panicking() || !queue::in_flight(a, n), "emulation: page-locked memory freed while a card's copy to or from it is in flight (synchronize first)");
         p.pinned.retain(|&(s, _)| s != a);
         drop(p);
         unsafe { libc_free(self.ptr as *mut c_void) };
@@ -515,21 +644,54 @@ fn copy(dst: *mut c_void, src: *const c_void, bytes: usize) {
 }
 
 impl CudaStream {
+    /// An operation in stream order on the memory `uses`: at once, or in the queue.
+    fn order(&self, uses: Vec<(usize, usize)>, f: impl FnOnce() + Send + 'static) {
+        match &self.queue {
+            Some(q) => q.run(uses, f),
+            None => {
+                flush();
+                f();
+            }
+        }
+    }
+
+    /// `what` may use only this stream's card.
+    fn check_card(&self, card: usize, what: &str) {
+        assert!(card == self.card, "emulation: {what} on card {} was given memory of card {card}", self.card);
+    }
+
     pub fn synchronize(&self) -> Result<(), DriverError> {
-        sync_all();
+        match &self.queue {
+            Some(q) => q.finish(q.issued()),
+            None => sync_all(),
+        }
         Ok(())
     }
 
     pub fn alloc_zeros<T: Copy>(&self, len: usize) -> Result<CudaSlice<T>, DriverError> {
         flush();
-        count_device(len * std::mem::size_of::<T>(), true);
-        Ok(CudaSlice { ptr: zeroed(len * std::mem::size_of::<T>()), len, _t: PhantomData })
+        let bytes = len * std::mem::size_of::<T>();
+        if self.queue.is_some() && card_limit().is_some_and(|most| card_bytes(self.card).0 + bytes as u64 > most) {
+            return Err(DriverError("out of memory".into()));
+        }
+        count_device(self.card, bytes, true);
+        Ok(CudaSlice { ptr: zeroed(len * std::mem::size_of::<T>()), len, card: self.card, queue: self.queue.clone(), _t: PhantomData })
+    }
+
+    fn fill<T, D: DeviceMem<T> + ?Sized>(&self, dst: &mut D, byte: u8) {
+        self.check_card(dst.card(), "a fill");
+        let (d, n) = dst.range();
+        self.order(vec![(d, n)], move || unsafe { std::ptr::write_bytes(d as *mut u8, byte, n) });
     }
 
     pub fn memset_zeros<T, D: DeviceMem<T> + ?Sized>(&self, dst: &mut D) -> Result<(), DriverError> {
-        flush();
-        unsafe { std::ptr::write_bytes(dst.dptr() as *mut u8, 0, dst.dlen() * std::mem::size_of::<T>()) };
+        self.fill(dst, 0);
         Ok(())
+    }
+
+    /// [`poison`] in stream order.
+    pub fn poison<D: DeviceMem<f64> + ?Sized>(&self, dst: &mut D) {
+        self.fill(dst, 0xff);
     }
 
     pub fn clone_htod<T: Copy, S: AsRef<[T]> + ?Sized>(&self, src: &S) -> Result<CudaSlice<T>, DriverError> {
@@ -542,15 +704,33 @@ impl CudaStream {
     pub fn memcpy_htod<T: Copy, S: AsRef<[T]> + ?Sized, D: DeviceMem<T> + ?Sized>(&self, src: &S, dst: &mut D) -> Result<(), DriverError> {
         let src = src.as_ref();
         assert!(src.len() <= dst.dlen(), "upload of {} values into {}", src.len(), dst.dlen());
-        upload(dst.dptr(), src.as_ptr() as *const c_void, std::mem::size_of_val(src));
+        self.check_card(dst.card(), "an upload");
+        let (from, to, n) = (src.as_ptr() as usize, dst.range().0, std::mem::size_of_val(src));
+        if self.queue.is_none() {
+            upload(to as *mut c_void, from as *const c_void, n);
+        } else if is_pinned(&PENDING.lock().unwrap(), from, n) {
+            self.order(vec![(to, n), (from, n)], move || copy(to as *mut c_void, from as *const c_void, n));
+        } else {
+            // ordinary memory: the card returns when it has staged the bytes
+            let bytes = unsafe { std::slice::from_raw_parts(from as *const u8, n) }.to_vec();
+            self.order(vec![(to, n)], move || copy(to as *mut c_void, bytes.as_ptr() as *const c_void, n));
+        }
         Ok(())
     }
 
     pub fn memcpy_dtoh<T: Copy, S: DeviceMem<T> + ?Sized, D: AsMut<[T]> + ?Sized>(&self, src: &S, dst: &mut D) -> Result<(), DriverError> {
         let dst = dst.as_mut();
         assert!(dst.len() <= src.dlen(), "download of {} values from {}", dst.len(), src.dlen());
-        download(dst.as_mut_ptr() as *mut c_void, src.dptr(), std::mem::size_of_val(dst));
-        Ok(())
+        self.check_card(src.card(), "a download");
+        let (from, to, n) = (src.range().0, dst.as_mut_ptr() as usize, std::mem::size_of_val(dst));
+        if self.queue.is_none() {
+            download(to as *mut c_void, from as *const c_void, n);
+            return Ok(());
+        }
+        let pinned = is_pinned(&PENDING.lock().unwrap(), to, n);
+        self.order(vec![(from, n), (to, n)], move || copy(to as *mut c_void, from as *const c_void, n));
+        // ordinary memory: the card returns when the bytes are there
+        if pinned { Ok(()) } else { self.synchronize() }
     }
 
     pub fn clone_dtoh<T: Copy + Default, S: DeviceMem<T> + ?Sized>(&self, src: &S) -> Result<Vec<T>, DriverError> {
@@ -559,23 +739,28 @@ impl CudaStream {
         Ok(v)
     }
 
+    /// A copy to this stream's card, from it or from another one.
     pub fn memcpy_dtod<T, S: DeviceMem<T> + ?Sized, D: DeviceMem<T> + ?Sized>(&self, src: &S, dst: &mut D) -> Result<(), DriverError> {
         assert!(src.dlen() <= dst.dlen(), "device copy of {} values into {}", src.dlen(), dst.dlen());
-        flush();
-        copy(dst.dptr(), src.dptr(), src.dlen() * std::mem::size_of::<T>());
+        self.check_card(dst.card(), "a copy's target");
+        let ((from, n), to) = (src.range(), dst.range().0);
+        self.order(vec![(from, n), (to, n)], move || copy(to as *mut c_void, from as *const c_void, n));
         Ok(())
     }
 
     pub fn record_event(&self, _flags: Option<u32>) -> Result<CudaEvent, DriverError> {
-        Ok(CudaEvent)
+        Ok(CudaEvent(self.queue.as_ref().map(|q| (q.clone(), q.issued()))))
     }
 
-    pub fn wait(&self, _event: &CudaEvent) -> Result<(), DriverError> {
+    pub fn wait(&self, event: &CudaEvent) -> Result<(), DriverError> {
+        if let (Some(q), Some((other, n))) = (&self.queue, &event.0) {
+            q.after(other.clone(), *n);
+        }
         Ok(())
     }
 
     pub fn launch_builder<'a>(&'a self, f: &'a CudaFunction) -> LaunchArgs<'a> {
-        LaunchArgs { f, args: Vec::new() }
+        LaunchArgs { stream: self, f, args: Vec::new(), uses: Vec::new() }
     }
 }
 
@@ -590,13 +775,20 @@ pub struct LaunchConfig {
 /// The arguments of one kernel launch, each held as 8 bytes (scalars in the low bytes, little-endian, as the
 /// launcher reads them; memory as its address).
 pub struct LaunchArgs<'a> {
+    stream: &'a CudaStream,
     f: &'a CudaFunction,
     args: Vec<u64>,
+    /// The memory among the arguments.
+    uses: Vec<(usize, usize)>,
 }
 
 /// A value that can be passed to a kernel.
 pub trait KernelArg {
     fn bits(&self) -> u64;
+    /// For "device" memory: its card, and its address and bytes.
+    fn memory(&self) -> Option<(usize, (usize, usize))> {
+        None
+    }
 }
 macro_rules! scalar_arg {
     ($($t:ty),*) => {$(
@@ -615,15 +807,24 @@ impl<T> KernelArg for CudaSlice<T> {
     fn bits(&self) -> u64 {
         self.ptr as u64
     }
+    fn memory(&self) -> Option<(usize, (usize, usize))> {
+        Some((self.card, self.range()))
+    }
 }
 impl<T> KernelArg for CudaView<'_, T> {
     fn bits(&self) -> u64 {
         self.ptr as u64
     }
+    fn memory(&self) -> Option<(usize, (usize, usize))> {
+        Some((self.card, self.range()))
+    }
 }
 impl<T> KernelArg for CudaViewMut<'_, T> {
     fn bits(&self) -> u64 {
         self.ptr as u64
+    }
+    fn memory(&self) -> Option<(usize, (usize, usize))> {
+        Some((self.card, self.range()))
     }
 }
 
@@ -631,27 +832,37 @@ impl<T> KernelArg for CudaViewMut<'_, T> {
 pub trait PushKernelArg<A> {
     fn arg(&mut self, a: A) -> &mut Self;
 }
-impl<T: KernelArg + ?Sized> PushKernelArg<&T> for LaunchArgs<'_> {
-    fn arg(&mut self, a: &T) -> &mut Self {
-        self.args.push(a.bits());
+// (an argument stays borrowed until the launch, as with CUDA's builder)
+impl<'a, T: KernelArg + ?Sized> PushKernelArg<&'a T> for LaunchArgs<'a> {
+    fn arg(&mut self, a: &'a T) -> &mut Self {
+        self.push(a);
         self
     }
 }
-impl<T: KernelArg + ?Sized> PushKernelArg<&mut T> for LaunchArgs<'_> {
-    fn arg(&mut self, a: &mut T) -> &mut Self {
-        self.args.push(a.bits());
+impl<'a, T: KernelArg + ?Sized> PushKernelArg<&'a mut T> for LaunchArgs<'a> {
+    fn arg(&mut self, a: &'a mut T) -> &mut Self {
+        self.push(a);
         self
     }
 }
 
 impl LaunchArgs<'_> {
+    fn push(&mut self, a: &(impl KernelArg + ?Sized)) {
+        if let Some((card, range)) = a.memory() {
+            self.stream.check_card(card, "a kernel");
+            self.uses.push(range);
+        }
+        self.args.push(a.bits());
+    }
+
     /// # Safety
     /// As in CUDA: the arguments must match the kernel's parameters.
     pub unsafe fn launch(&mut self, cfg: LaunchConfig) -> Result<(), DriverError> {
-        flush();
-        let mut ptrs: Vec<*mut c_void> = self.args.iter_mut().map(|a| a as *mut u64 as *mut c_void).collect();
-        let (g, b) = (cfg.grid_dim, cfg.block_dim);
-        unsafe { (self.f.launch)(ptrs.as_mut_ptr(), g.0, g.1, g.2, b.0, b.1, b.2) };
+        let (launch, mut args, g, b) = (self.f.launch, std::mem::take(&mut self.args), cfg.grid_dim, cfg.block_dim);
+        self.stream.order(std::mem::take(&mut self.uses), move || {
+            let mut ptrs: Vec<*mut c_void> = args.iter_mut().map(|a| a as *mut u64 as *mut c_void).collect();
+            unsafe { launch(ptrs.as_mut_ptr(), g.0, g.1, g.2, b.0, b.1, b.2) };
+        });
         Ok(())
     }
 }
@@ -663,5 +874,65 @@ mod tests {
     fn kernel_signatures() {
         let k = super::kernels("extern \"C\" __global__ void f(const double* __restrict__ u, double* r, int n, long len) { if (n) {} }");
         assert_eq!(k, vec![("f".to_string(), vec!["const double*".to_string(), "double*".to_string(), "int".to_string(), "long".to_string()])]);
+    }
+
+    use super::*;
+
+    const ADD: &str = "extern \"C\" __global__ void add(double* a, const double* b, int n) { long i = (long)blockIdx.x * blockDim.x + threadIdx.x; if (i < n) a[i] += b[i]; }";
+
+    fn cards(k: usize) -> Vec<Arc<CudaContext>> {
+        (0..k).map(|i| open_card(i).unwrap()).collect()
+    }
+
+    /// `a += b` on `c`'s stream.
+    fn add(c: &Arc<CudaContext>, a: &mut CudaSlice<f64>, b: &CudaSlice<f64>) {
+        let f = compile(c, ADD, &["add"]).unwrap();
+        let (n, s) = (a.len() as i32, c.default_stream());
+        let mut k = s.launch_builder(&f[0]);
+        k.arg(a).arg(b).arg(&n);
+        unsafe { k.launch(LaunchConfig { grid_dim: (1, 1, 1), block_dim: (n as u32, 1, 1), shared_mem_bytes: 0 }) }.unwrap();
+    }
+
+    #[test]
+    #[should_panic(expected = "a kernel on card 0 was given memory of card 1")]
+    fn a_kernel_cannot_read_another_card() {
+        let c = cards(2);
+        let mut a = c[0].default_stream().clone_htod(&[1.0]).unwrap();
+        let b = c[1].default_stream().clone_htod(&[2.0]).unwrap();
+        add(&c[0], &mut a, &b);
+    }
+
+    /// Card 1 copies what card 0's kernel writes: with the event it gets the new value, without it the old one.
+    #[test]
+    fn a_copy_without_its_event_gives_old_values() {
+        for (ordered, expected) in [(true, 3.0), (false, 1.0)] {
+            let c = cards(2);
+            let (s0, s1) = (c[0].default_stream(), c[1].default_stream());
+            let mut a = s0.clone_htod(&[1.0]).unwrap();
+            let b = s0.clone_htod(&[2.0]).unwrap();
+            let mut d = s1.alloc_zeros::<f64>(1).unwrap();
+            s0.synchronize().unwrap();
+            add(&c[0], &mut a, &b);
+            if ordered {
+                s1.wait(&s0.record_event(None).unwrap()).unwrap();
+            }
+            s1.memcpy_dtod(&a, &mut d).unwrap();
+            assert_eq!(s1.clone_dtoh(&d).unwrap(), [expected], "with the event: {ordered}");
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "freed while another card's operation")]
+    fn memory_a_copy_still_reads_cannot_be_freed() {
+        let c = cards(2);
+        let a = c[0].default_stream().clone_htod(&[1.0]).unwrap();
+        let mut d = c[1].default_stream().alloc_zeros::<f64>(1).unwrap();
+        c[1].default_stream().memcpy_dtod(&a, &mut d).unwrap();
+        drop(a);
+    }
+
+    #[test]
+    fn a_card_that_is_not_there_is_an_error() {
+        assert!(open_card(card_count()).is_err());
     }
 }

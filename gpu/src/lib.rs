@@ -27,8 +27,9 @@
 //! - **Evolvers and steppers:** [`evolvers`] ([`evolvers::GpuZ4cEvolver`], [`evolvers::RamExpansionZ4cEvolver`],
 //!   [`evolvers::GpuLinearEvolver`], [`evolvers::RamExpansionLinearEvolver`]); the steppers of run files,
 //!   [`GpuRefined`], [`GpuRefinedTree`], [`GpuFluid`], [`GpuFluidZ4c`] and [`GpuFluidTree`] (trees with RAM expansion:
-//!   [`tiers`], [`TierStats`]); the generalized harmonic grids and trees ([`gh`]), scalar–Gauss–Bonnet ([`sgb`]),
-//!   the Proca field round a Kerr hole ([`superradiance`]), cosmology ([`cosmology`]); one grid on
+//!   [`tiers`], [`TierStats`]); a tree on several cards, in development ([`multi`]); the generalized harmonic grids
+//!   and trees ([`gh`]), scalar–Gauss–Bonnet ([`sgb`]), the Proca field round a Kerr hole ([`superradiance`]),
+//!   cosmology ([`cosmology`]); one grid on
 //!   the card, [`GpuZ4c`] (with its [`Storage`]), [`RamExpansionZ4c`], [`GpuLinear`], [`RamExpansionLinear`].
 //! - **Device and backend:** [`gpu_available`], [`Gpu`] (a device; [`Gpu::load`] compiles kernels for it),
 //!   [`device`] (the programming interface behind CUDA and HIP).
@@ -50,6 +51,7 @@ pub mod fluid_tree;
 pub mod gh;
 pub mod leakage;
 pub mod m1;
+pub mod multi;
 pub mod poisson;
 pub mod proca;
 pub mod refine;
@@ -72,23 +74,30 @@ pub use tiers::TierStats;
 
 /// The GPU backend of the run-file runner (`[device] kind = "gpu"`): pass it as
 /// `numerical_relativity::run::runner::RunOptions::backend` (`roemer` does). Stars on one level: [`GpuFluid`] (Cowling) or
-/// [`GpuFluidZ4c`]; vacuum trees (one box per level or chains of boxes): [`GpuRefinedTree`]; stars on refined levels:
-/// [`GpuFluidTree`]. Each is computationally equivalent to the processor.
+/// [`GpuFluidZ4c`]; vacuum trees (one box per level or chains of boxes): [`GpuRefinedTree`], on
+/// several cards [`multi::BlockedTree`]; stars on refined levels: [`GpuFluidTree`], on several cards
+/// [`multi::BlockedFluidTree`]. Each is computationally equivalent to the processor.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GpuBackend;
 
 impl numerical_relativity::run::runner::Backend for GpuBackend {
+    fn for_run(&self, rf: &numerical_relativity::run::runfile::RunFile, log: &mut dyn FnMut(&str)) -> numerical_relativity::Result<Option<Arc<dyn numerical_relativity::run::runner::Backend>>> {
+        if rf.evolution.cards.computers.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(Arc::new(multi::run::WithPartner::call(rf, log).map_err(numerical_relativity::Error::device)?)))
+    }
     fn star(&self, fz: &numerical_relativity::hydro::fluid3d::FluidZ4c, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::StarStepper>> {
         fluid::star_stepper(fz, rf.evolution.cowling).map_err(numerical_relativity::Error::device)
     }
-    fn tree(&self, r: &numerical_relativity::mesh::refinement_tree::RefinedTree, _rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedStepper>> {
-        refine_tree::tree_stepper(r).map_err(numerical_relativity::Error::device)
+    fn tree(&self, r: &numerical_relativity::mesh::refinement_tree::RefinedTree, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedStepper>> {
+        multi::run::stepper(r, &rf.evolution.cards).map_err(numerical_relativity::Error::device)
     }
     fn fluid_tree(&self, ft: &numerical_relativity::hydro::fluid_tree::FluidTree, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedFluidStepper>> {
-        fluid_tree::fluid_tree_stepper(ft, &rf.evolution.gpu_memory).map_err(numerical_relativity::Error::device)
+        multi::run::fluid_stepper(ft, rf).map_err(numerical_relativity::Error::device)
     }
-    fn cosmology(&self, ev: &numerical_relativity::spacetime::cosmology::CosmoEvolver) -> numerical_relativity::Result<Box<dyn numerical_relativity::spacetime::cosmology::CosmoStepper>> {
-        cosmology::cosmo_stepper(ev).map_err(numerical_relativity::Error::device)
+    fn cosmology(&self, ev: &numerical_relativity::spacetime::cosmology::CosmoEvolver, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::spacetime::cosmology::CosmoStepper>> {
+        multi::run::cosmo_stepper(ev, &rf.evolution.cards).map_err(numerical_relativity::Error::device)
     }
 }
 
@@ -181,7 +190,17 @@ pub struct Gpu {
 impl Gpu {
     /// Open device 0.
     pub fn new() -> Result<Self, String> {
-        let ctx = CudaContext::new(0).map_err(|e| format!("CUDA: {e:?}"))?;
+        let ctx = CudaContext::new(0).map_err(|e| match device::card_count() {
+            0 => format!("this machine has 0 cards that this program can use ({}): none is there, it is hidden, or the driver is missing ({e:?})", device::BACKEND),
+            _ => format!("{}: {e:?}", device::BACKEND),
+        })?;
+        let stream = ctx.default_stream();
+        Ok(Self { ctx, stream })
+    }
+
+    /// Open card `ordinal` for a run on several cards ([`multi`]).
+    pub fn open(ordinal: usize) -> Result<Self, String> {
+        let ctx = device::open_card(ordinal).map_err(|e| format!("card {ordinal}: {e:?}"))?;
         let stream = ctx.default_stream();
         Ok(Self { ctx, stream })
     }
@@ -2161,7 +2180,7 @@ mod z4c_tests {
     /// A curved, non-stationary vacuum-like state with lapse, shift and every
     /// field perturbed (constraints violated on purpose, so every term of
     /// the equations contributes).
-    fn test_grid(n: usize, h: f64) -> Z4cGrid {
+    pub(crate) fn test_grid(n: usize, h: f64) -> Z4cGrid {
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
         g.fill_from_adm(|x| {
             let f = (0.7 * x[0]).sin() * (0.4 * x[1]).cos() + 0.3 * (0.5 * x[2]).sin();
@@ -2414,7 +2433,7 @@ mod z4c_tests {
     }
 
     /// Einstein–Maxwell test state with the NewRad band (as GP6).
-    fn em_grid(n: usize, h: f64) -> Z4cGrid {
+    pub(crate) fn em_grid(n: usize, h: f64) -> Z4cGrid {
         let base = test_grid(n, h);
         let mut g = Z4cGrid::new_with_maxwell(n, h, Z4cBoundary::Sommerfeld);
         let st = Z4C_FIELDS + 6;

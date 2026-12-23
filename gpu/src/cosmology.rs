@@ -69,6 +69,13 @@ fn rad_common() -> &'static str {
     &s[a..b]
 }
 
+/// The kernel source of blocks (`multi::periodic`): the Z4c kernels with the radiation fluid, then `cosmology.cu`'s functions.
+pub(crate) fn block_source() -> String {
+    use numerical_relativity::spacetime::matter::Matter;
+    let (own, common) = (COSMOLOGY_SRC, rad_common());
+    format!("{}\n{}{}", crate::z4c_source(&Radiation.cuda_source(), Radiation.field_names().len()), offsets(), own.replacen(common, "", 1))
+}
+
 /// The radiation fluid's matter functions for the Z4c kernels: its stress-energy (`cosmology::fluid::stress_energy`)
 /// and a zero pointwise right-hand side.
 impl GpuMatter for Radiation {

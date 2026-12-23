@@ -138,6 +138,9 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
         }
         // a state that is not finite is never written: the last good checkpoint stays (the check below then stops
         // the run)
+        if ck_due {
+            sys.before_checkpoint(s)?;
+        }
         let ck_due = ck_due && {
             let mut bad = sys.non_finite();
             if bad.is_none() && policy.scan_observers {

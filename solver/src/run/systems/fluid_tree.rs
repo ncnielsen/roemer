@@ -170,7 +170,11 @@ impl System for FluidTreeSystem {
         // are the same, so the output is the same bit for bit
         if let Some((b, rf)) = self.make_gpu.take() {
             env.log(&format!("{}: evolving the stars on the GPU", self.name));
-            self.gpu = Some(b.fluid_tree(&self.ft, &rf)?);
+            let stepper = b.fluid_tree(&self.ft, &rf)?;
+            if let Some(d) = stepper.describe() {
+                env.log(&format!("{}: {d}", self.name));
+            }
+            self.gpu = Some(stepper);
             self.log_memory(env, None);
         }
         Ok(())

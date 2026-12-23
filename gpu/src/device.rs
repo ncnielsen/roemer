@@ -20,7 +20,7 @@ pub use crate::emulate::*;
 
 #[cfg(not(any(feature = "hip", feature = "emulate")))]
 mod cuda {
-    pub use cudarc::driver::{CudaContext, CudaFunction, CudaSlice, CudaStream, CudaView, DriverError, LaunchConfig, PinnedHostSlice, PushKernelArg};
+    pub use cudarc::driver::{CudaContext, CudaEvent, CudaFunction, CudaSlice, CudaStream, CudaView, CudaViewMut, DevicePtr, DevicePtrMut, DriverError, LaunchConfig, PinnedHostSlice, PushKernelArg};
     use cudarc::nvrtc::{compile_ptx_with_opts, CompileOptions};
     use std::sync::Arc;
 
@@ -30,6 +30,60 @@ mod cuda {
     /// True if a device can be opened (false without driver or device).
     pub fn available() -> bool {
         std::panic::catch_unwind(|| CudaContext::new(0).is_ok()).unwrap_or(false)
+    }
+
+    /// How many cards the machine has (0 without a driver).
+    pub fn card_count() -> usize {
+        // (without a driver the first use of the library panics, which here is only an answer)
+        static COUNT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        *COUNT.get_or_init(|| {
+            let hook = std::panic::take_hook();
+            std::panic::set_hook(Box::new(|_| {}));
+            let count = std::panic::catch_unwind(|| CudaContext::device_count().map_or(0, |n| n as usize)).unwrap_or(0);
+            std::panic::set_hook(hook);
+            count
+        })
+    }
+
+    /// A card's number and name.
+    pub fn card_name(ctx: &CudaContext) -> (usize, String) {
+        (ctx.ordinal(), ctx.name().unwrap_or_else(|_| "unknown card".into()))
+    }
+
+    /// Card `ordinal` for a run on several cards ([`crate::multi`]).
+    pub fn open_card(ordinal: usize) -> Result<Arc<CudaContext>, DriverError> {
+        CudaContext::new(ordinal)
+    }
+
+    /// A second stream for the copies to this card. With it `cudarc` would order every use of a buffer against every other,
+    /// also of parts that have nothing to do with each other (the mail: a kernel would wait for copies into other slots), so its
+    /// tracking is switched off, for buffers made from now on: the callers' events order the streams.
+    pub fn copy_stream(ctx: &Arc<CudaContext>) -> Result<Arc<CudaStream>, DriverError> {
+        // sound: `multi` waits for both streams before it frees or resizes what a copy uses, and `route::Mail` holds the events
+        unsafe { ctx.disable_event_tracking() };
+        ctx.new_stream()
+    }
+
+    /// `n` values of `from` to the front of page-locked memory, in the order of `stream`; an event recorded after it says when.
+    pub fn download_part(stream: &Arc<CudaStream>, from: &CudaView<f64>, to: &mut PinnedHostSlice<f64>, n: usize) -> Result<(), DriverError> {
+        assert!(n <= from.len());
+        stream.context().bind_to_thread()?;
+        let (from, _guard) = from.device_ptr(stream);
+        // sound: `multi::link` neither touches nor frees the buffer before the event
+        unsafe { cudarc::driver::result::memcpy_dtoh_async(&mut to.as_mut_slice()?[..n], from, stream.cu_stream()) }
+    }
+
+    /// The reverse.
+    pub fn upload_part(stream: &Arc<CudaStream>, from: &mut PinnedHostSlice<f64>, n: usize, to: &mut CudaViewMut<f64>) -> Result<(), DriverError> {
+        assert!(n <= to.len());
+        stream.context().bind_to_thread()?;
+        let (to, _guard) = to.device_ptr_mut(stream);
+        unsafe { cudarc::driver::result::memcpy_htod_async(to, &from.as_mut_slice()?[..n], stream.cu_stream()) }
+    }
+
+    /// Page-locked memory that no copy uses any more (the caller has waited for its event).
+    pub fn settled(p: &mut PinnedHostSlice<f64>) -> Result<&mut [f64], DriverError> {
+        p.as_mut_slice()
     }
 
     /// Architectures NVRTC versions know, newest first (the fallback for a card newer than NVRTC).
@@ -81,6 +135,45 @@ mod cuda {
 mod hip {
     pub use crate::hip::*;
     use std::sync::Arc;
+
+    /// The cards a run can use: this backend opens the first only.
+    pub fn card_count() -> usize {
+        available() as usize
+    }
+
+    /// A card's number and name.
+    pub fn card_name(_ctx: &CudaContext) -> (usize, String) {
+        (0, "AMD card".into())
+    }
+
+    /// Card `ordinal` for a run on several cards ([`crate::multi`]): the first only, since this backend's copies and
+    /// events know one card.
+    pub fn open_card(ordinal: usize) -> Result<Arc<CudaContext>, DriverError> {
+        if ordinal > 0 {
+            return Err(DriverError(format!("card {ordinal}: runs on several cards are not available with HIP")));
+        }
+        CudaContext::new(ordinal)
+    }
+
+    /// The stream for copies from other cards: of one card there are none, so its only stream.
+    pub fn copy_stream(ctx: &Arc<CudaContext>) -> Result<Arc<CudaStream>, DriverError> {
+        ctx.new_stream()
+    }
+
+    /// `n` values of `from` to the front of page-locked memory; done on return.
+    pub fn download_part(stream: &Arc<CudaStream>, from: &CudaView<f64>, to: &mut PinnedHostSlice<f64>, n: usize) -> Result<(), DriverError> {
+        stream.memcpy_dtoh(from, &mut to.settled()[..n])
+    }
+
+    /// The reverse; done on return.
+    pub fn upload_part(stream: &Arc<CudaStream>, from: &mut PinnedHostSlice<f64>, n: usize, to: &mut CudaViewMut<f64>) -> Result<(), DriverError> {
+        stream.memcpy_htod(&from.settled()[..n], to)
+    }
+
+    /// Page-locked memory that no copy uses (every copy here is done on return).
+    pub fn settled(p: &mut PinnedHostSlice<f64>) -> Result<&mut [f64], DriverError> {
+        Ok(p.settled())
+    }
 
     /// The options every kernel is compiled with: no fused multiply-add (`-ffp-contract=off`, as NVRTC's
     /// fmad = false), and every function inlined: a separate function with the arrays of a point on its stack gave wrong

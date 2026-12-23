@@ -6,6 +6,10 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+### Breaking
+- **`run::runner::Backend::cosmology` takes the run file** as its second argument, as the trait's other functions do. Only programs with a GPU
+  backend of their own are affected.
+
 ### Fixed
 - **Breaking: Ψ₄ is taken with angular vectors of unit length in the grid's metric.** They had unit length in the flat metric, so Ψ₄ on a sphere of radius r
   around mass M was too large by (1 + M/2r)⁴: 6.8 % at r = 30M, 4.1 % at 50M, 2.0 % at 100M, and the energy through one sphere by twice as much. θ̂ and φ̂ come
@@ -23,6 +27,33 @@ All notable changes are recorded here. The format follows
   polynomial of order 1 from r = 30, 40 and 50M is more than 4 % too high in energy.
 - **`roemer waves` and `nr.waves` note what makes their numbers less certain**: spheres that disagree, a polynomial over radii less than a factor of two apart, too few samples per period,
   a record that ends during the wave.
+- **A run on several cards measures what it is planned with** (tested in emulation only). At its start it times each card, the copies
+  between cards and the cable between two computers, and asks for the free memory of cards and processor. From these it chooses the cuts, each card's share, and the
+  levels left whole on one card. The log and `roemer check` list every number with its source and say what limits the run: GPU speed,
+  GPU memory, copies between cards, the network, or processor memory. Too little memory is an error before the first step. The choice never changes a result.
+  If the timings of a card scatter, the log warns that other work may be using it, and no card is left without a part unless that is quicker by more than 10 %.
+- **`[device] machine`** sets any of these numbers, in the run file or from a file; **`roemer check --measure FILE`** writes the
+  measured ones, so that runs can be planned for machines one does not have. Neither is part of a checkpoint's identity.
+- **Runs on several cards: the refinement levels are cut together** (tested in emulation only). A coarse block and the finer blocks over the
+  same place stay on the same card as far as that saves time, also for cards of unequal speed, and a level or a box stays whole on one
+  card where sending would cost more than sharing saves. What still travels between levels does so while the cards compute, and
+  one of the three states that a finer level needs from its parent is no longer sent at all. The choice never changes a result.
+- **Boson stars, Proca stars and light on several cards** (`[device] gpus`; tested in emulation only), as black holes already; `BlockedTree::with_matter`
+  takes a matter model of your own.
+- **A cosmological run on several cards of one computer** (`[device] gpus`, `roemer run --gpus`): the periodic box is cut into blocks. In tests that
+  emulate one to four cards, 0 values differ from one card and from the processor, and a run stopped on one number of cards resumes on another or on
+  the processor. The cards are measured as above, and `roemer check --gpus N` prints
+  their numbers, the blocks and the memory on each card. It has not run on real cards yet, so its speed is unknown.
+  In the library: `numerical_relativity_gpu::multi::BlockedPeriodic`.
+- **Stars on refinement trees on several cards of one computer** (`[device] gpus`, `roemer run --gpus`), with boxes that move and merge, magnetic fields,
+  neutrinos (leakage and M1), tabulated equations of state, excision and the failure ring. In tests that emulate one to three cards, 0 values differ from one card and from the
+  processor, and a run stopped on one number of cards resumes on another or on the processor. `roemer check --gpus N` prints the blocks and
+  the memory on each card, with the numbers of the cards, which are measured as above. RAM expansion, and stars on one level with neither a magnetic field nor a table, still run on one card only and are refused by name.
+  It has not run on real cards yet, so its speed is unknown. In the library: `numerical_relativity_gpu::multi::BlockedFluidTree`;
+  `run::runner::RefinedFluidStepper` has a new function `describe`, with a default.
+
+### Changed
+- `roemer check` on a run file for several cards times the cards for a few seconds.
 
 ## [0.14.0] — 2026-12-XX
 

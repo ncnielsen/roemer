@@ -112,6 +112,52 @@ fn fits(hc: f64, d: [f64; 3], hp_half: f64, hp: f64) -> bool {
     d.iter().all(|x| x.abs() + hc <= hp_half - 4.0 * hp + 1e-12)
 }
 
+/// A box's size and place: points per side, spacing, centre.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cube {
+    pub n: usize,
+    pub h: f64,
+    pub origin: [f64; 3],
+}
+
+impl Cube {
+    pub fn half_width(&self) -> f64 {
+        (self.n - 1) as f64 / 2.0 * self.h
+    }
+
+    fn of(n: &Node) -> Self {
+        Self { n: n.grid.n(), h: n.grid.h(), origin: n.origin }
+    }
+
+    /// Whether the two (closed) overlap.
+    pub fn overlaps(&self, other: &Cube) -> bool {
+        cubes_overlap(self.origin, self.half_width(), other.origin, other.half_width())
+    }
+
+    /// The cube that replaces `self` and `other` when they merge, on the grid of their parent (spacing `hp`, centre
+    /// `parent`).
+    pub fn merged(&self, other: &Cube, parent: [f64; 3], hp: f64) -> Cube {
+        let (na, nb, hc) = (self, other, self.h);
+        let (lo, hi): ([f64; 3], [f64; 3]) = (
+            std::array::from_fn(|k| (na.origin[k] - na.half_width()).min(nb.origin[k] - nb.half_width())),
+            std::array::from_fn(|k| (na.origin[k] + na.half_width()).max(nb.origin[k] + nb.half_width())),
+        );
+        // centre on the parent's grid, half-width a multiple of 2 hc (n ≡ 1 mod 4) covering both
+        let origin: [f64; 3] = std::array::from_fn(|k| parent[k] + ((0.5 * (lo[k] + hi[k]) - parent[k]) / hp).round() * hp);
+        // large enough for both boxes at any orientation about the new centre: the boxes merge while their
+        // black holes orbit, and a cube that only just covers them on a diagonal is too small a quarter orbit
+        // later, when the same separation lies along an axis (R1 with wide boxes, 14 Dec 2026)
+        let reach = |n: &Cube| {
+            let d = (0..3).map(|k| (n.origin[k] - origin[k]).powi(2)).sum::<f64>().sqrt();
+            d + n.half_width()
+        };
+        let cover = (0..3).map(|k| (hi[k] - origin[k]).max(origin[k] - lo[k])).fold(0.0f64, f64::max);
+        let need = cover.max(reach(na)).max(reach(nb));
+        let half = (need / (2.0 * hc) - 1e-9).ceil() * 2.0 * hc;
+        Cube { n: (2.0 * half / hc).round() as usize + 1, h: hc, origin }
+    }
+}
+
 /// Whether two boxes (closed cubes) overlap.
 fn overlap(a: &Node, b: &Node) -> bool {
     cubes_overlap(a.origin, a.half_width(), b.origin, b.half_width())
@@ -188,7 +234,13 @@ impl RefinedTree {
             Some(m) => Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, m.clone()),
             None => Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld),
         };
-        let mut out: Vec<Vec<(Z4cGrid, [f64; 3])>> = Vec::new();
+        let places = Self::puncture_cubes(n, n_chain, h0, n_levels, split, centre, punctures);
+        places.into_iter().map(|level| level.into_iter().map(|c| (grid(c.n, c.h), c.origin)).collect()).collect()
+    }
+
+    /// The sizes and places of [`RefinedTree::puncture_layout`]'s boxes, without the grids.
+    pub fn puncture_cubes(n: usize, n_chain: usize, h0: f64, n_levels: usize, split: usize, centre: [f64; 3], punctures: &[[f64; 3]]) -> Vec<Vec<Cube>> {
+        let mut out: Vec<Vec<Cube>> = Vec::new();
         let mut trunk = centre;
         for l in 0..n_levels {
             let h = h0 / (1u64 << l) as f64;
@@ -202,7 +254,7 @@ impl RefinedTree {
             };
             if l < split.max(1) {
                 trunk = snap(centre, trunk);
-                out.push(vec![(grid(n, h), trunk)]);
+                out.push(vec![Cube { n, h, origin: trunk }]);
             } else {
                 // each puncture's box snaps to the parent box it came from (its own chain, or the trunk)
                 let prev = &out[l - 1];
@@ -210,8 +262,8 @@ impl RefinedTree {
                     punctures
                         .iter()
                         .map(|p| {
-                            let base = prev.iter().find(|(g, o)| (0..3).all(|a| (p[a] - o[a]).abs() <= half_width(g))).map(|b| b.1).unwrap_or(trunk);
-                            (grid(n_chain, h), snap(*p, base))
+                            let base = prev.iter().find(|c| (0..3).all(|a| (p[a] - c.origin[a]).abs() <= c.half_width())).map_or(trunk, |c| c.origin);
+                            Cube { n: n_chain, h, origin: snap(*p, base) }
                         })
                         .collect(),
                 );
@@ -331,6 +383,15 @@ impl RefinedTree {
             }
         }
         None
+    }
+
+    /// The points [`RefinedTree::try_track`] reads for `x`: (level, box, first point of 4 on each axis).
+    pub fn stencil_at(&self, x: [f64; 3]) -> Option<(usize, usize, [usize; 3])> {
+        let boxes = self.levels.iter().enumerate().rev().flat_map(|(l, level)| level.iter().enumerate().map(move |(i, b)| (l, i, b)));
+        boxes.into_iter().find_map(|(l, i, b)| {
+            let axis = |a: usize| crate::analysis::sphere::axis_stencil(x[a] - b.origin[a], b.grid.n(), b.grid.h()).map(|s| s.0);
+            Some((l, i, [axis(0)?, axis(1)?, axis(2)?]))
+        })
     }
 
     /// The finest box containing `x`: (level, index).
@@ -575,23 +636,10 @@ impl RefinedTree {
         let p = na.parent;
         let (hc, st) = (na.grid.h(), na.grid.raw().len() / na.grid.n().pow(3));
         let (pnode, hp) = (&self.levels[l - 1][p], self.levels[l - 1][p].grid.h());
-        let (lo, hi): ([f64; 3], [f64; 3]) = (
-            std::array::from_fn(|k| (na.origin[k] - na.half_width()).min(nb.origin[k] - nb.half_width())),
-            std::array::from_fn(|k| (na.origin[k] + na.half_width()).max(nb.origin[k] + nb.half_width())),
-        );
-        // centre on the parent's grid, half-width a multiple of 2 hc (n ≡ 1 mod 4) covering both
-        let origin: [f64; 3] = std::array::from_fn(|k| pnode.origin[k] + ((0.5 * (lo[k] + hi[k]) - pnode.origin[k]) / hp).round() * hp);
-        // large enough for both boxes at any orientation about the new centre: the boxes merge while their
-        // black holes orbit, and a cube that only just covers them on a diagonal is too small a quarter orbit
-        // later, when the same separation lies along an axis (R1 with wide boxes, 14 Dec 2026)
-        let reach = |n: &Node| {
-            let d = (0..3).map(|k| (n.origin[k] - origin[k]).powi(2)).sum::<f64>().sqrt();
-            d + n.half_width()
-        };
-        let cover = (0..3).map(|k| (hi[k] - origin[k]).max(origin[k] - lo[k])).fold(0.0f64, f64::max);
-        let need = cover.max(reach(na)).max(reach(nb));
-        let half = (need / (2.0 * hc) - 1e-9).ceil() * 2.0 * hc;
-        let n = (2.0 * half / hc).round() as usize + 1;
+        let cube = Cube::of(na).merged(&Cube::of(nb), pnode.origin, hp);
+        let (n, origin) = (cube.n, cube.origin);
+        // (as `merged` computes it: a multiple of 2 hc)
+        let half = (n - 1) as f64 / 2.0 * hc;
         let d: [f64; 3] = std::array::from_fn(|k| origin[k] - pnode.origin[k]);
         if !fits(half, d, pnode.half_width(), hp) {
             return Err(format!("level {l}: merged box (half-width {half}) does not fit its parent: enlarge level {}", l - 1));

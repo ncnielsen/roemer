@@ -1,0 +1,42 @@
+A, blocks, 1 card(s)
+  0 merged levels,    13 M:    25.31 s per M, 16.50 ns per point and stage, 0.0 GB on the card
+  1 merged levels,   125 M:    26.58 s per M, 16.34 ns per point and stage, 0.0 GB on the card
+  2 merged levels,    20 M:    29.13 s per M, 16.06 ns per point and stage, 0.0 GB on the card
+  3 merged levels,     4 M:    34.28 s per M, 15.67 ns per point and stage, 0.0 GB on the card
+  4 merged levels,     0 M:    44.47 s per M, 15.15 ns per point and stage, 0.0 GB on the card
+  5 merged levels,     0 M:    64.86 s per M, 14.63 ns per point and stage, 0.0 GB on the card
+  6 merged levels,    88 M:   105.92 s per M, 14.27 ns per point and stage, 0.0 GB on the card
+  whole run of 250 M, evolution alone: 13691 s = 3.80 h
+A, one card, present tree
+  0 merged levels,    13 M:    39.88 s per M, 26.01 ns per point and stage, 4.4 GB on the card
+  1 merged levels,   125 M:    41.65 s per M, 25.60 ns per point and stage, 5.4 GB on the card
+  2 merged levels,    20 M:    45.03 s per M, 24.83 ns per point and stage, 6.3 GB on the card
+  3 merged levels,     4 M:    51.78 s per M, 23.67 ns per point and stage, 7.2 GB on the card
+  4 merged levels,     0 M:    65.38 s per M, 22.27 ns per point and stage, 8.1 GB on the card
+  5 merged levels,     0 M:    92.36 s per M, 20.84 ns per point and stage, 9.0 GB on the card
+  6 merged levels,    88 M:   145.41 s per M, 19.59 ns per point and stage, 9.7 GB on the card
+  whole run of 250 M, evolution alone: 19628 s = 5.45 h
+B, blocks, 1 card(s)
+  0 merged levels,    13 M:   175.29 s per M, 14.38 ns per point and stage, 12.0 GB on the card
+  1 merged levels,   125 M:   195.35 s per M, 14.29 ns per point and stage, 15.5 GB on the card
+  2 merged levels,    20 M:   235.47 s per M, 14.16 ns per point and stage, 18.0 GB on the card
+  3 merged levels,     4 M:   315.75 s per M, 14.00 ns per point and stage, 20.4 GB on the card
+  4 merged levels,     0 M:   476.73 s per M, 13.87 ns per point and stage, 22.9 GB on the card
+  5 merged levels,    88 M: refused: it needs 25.42 GB on card 0 and 24.49 GB are free there
+  whole run: unknown, phases [5] are missing
+R1, blocks, 1 card(s)
+  0 merged levels,    13 M:     3.67 s per M, 16.16 ns per point and stage, 0.0 GB on the card
+  1 merged levels,   125 M:     4.94 s per M, 15.40 ns per point and stage, 0.0 GB on the card
+  2 merged levels,    20 M:     7.48 s per M, 14.74 ns per point and stage, 0.0 GB on the card
+  3 merged levels,    92 M:    12.61 s per M, 14.31 ns per point and stage, 0.0 GB on the card
+  whole run of 250 M, evolution alone: 1975 s = 0.55 h
+  against the measured 3043 s: -35.1 % (a gain, not a test: that run was made on the present tree)
+  the run also read the shift after every coarse step, within its evolution time: here 36 s more, not in the sum
+R1, one card, present tree
+  0 merged levels,    13 M:     5.60 s per M, 24.68 ns per point and stage, 3.8 GB on the card
+  1 merged levels,   125 M:     7.29 s per M, 22.73 ns per point and stage, 4.7 GB on the card
+  2 merged levels,    20 M:    10.63 s per M, 20.95 ns per point and stage, 5.6 GB on the card
+  3 merged levels,    92 M:    17.26 s per M, 19.59 ns per point and stage, 6.3 GB on the card
+  whole run of 250 M, evolution alone: 2785 s = 0.77 h
+  against the measured 3043 s: -8.5 %, mark 10 %: met
+  the run also read the shift after every coarse step, within its evolution time: here 28 s more, not in the sum
