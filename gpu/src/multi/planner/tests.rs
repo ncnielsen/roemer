@@ -1,5 +1,6 @@
 //! P-a to P-h of `plan_multi_gpu.md` (4o), as far as they need no card, and one ignored test for the rest on real cards.
 
+use super::super::between::{restricted, Estimate};
 use super::super::machine::{Layer, Machine};
 use super::super::tests::{a_tree, open, trees_differ};
 use super::super::{measure, BlockedTree, LeftOut};
@@ -82,12 +83,14 @@ fn points_between_levels_are_as_listed() {
                     let Some(ip) = Interpolation::new(level, up, s, false, |i| !interior.contains(i)).unwrap() else { continue };
                     ip.copies(up, level.boxes[s.bx].parent, b).for_each(|c| exact[up.spots[c.from].card][s.card] += 1);
                 }
-                let [patches, restricted] = between(level, up, 2);
+                let Estimate { after: patches, .. } = Estimate::new(level, up, 2, true);
+                // (what is mended counts as restricted too, so the lists hold more than the points given back)
+                let restricted = level.spots.iter().map(|s| restricted(level, up, s).points()).sum::<usize>();
                 for (k, t) in [&patches, &exact].into_iter().enumerate() {
                     all[k] += t.iter().flatten().sum::<usize>() as f64;
                     crossing[k] += (t[0][1] + t[1][0]) as f64;
                 }
-                assert_eq!(restricted.iter().flatten().sum::<usize>(), level.restriction(up).len(), "level {}", l + 2);
+                assert_eq!(restricted, level.restriction(up).len(), "level {}", l + 2);
             }
             println!("R1 {when}, {name}: parent points estimated {:.0}, listed {:.0}; from the other card {:.0} and {:.0}", all[0], all[1], crossing[0], crossing[1]);
             assert!((all[0] / all[1] - 1.0).abs() < 0.02 && (crossing[0] - crossing[1]).abs() < 0.02 * all[1]);
@@ -481,7 +484,7 @@ fn the_real_number_of_fields_counts() {
             let mut m = Machine::of_saved(22, 2);
             m.fields = nf;
             let halves = LevelPlan::on_cards(vec![BoxAt { n: 97, h: 0.1, origin: [0.0; 3], parent: 0 }], vec![super::super::cuts::Cuts::in_pieces(97, [2, 1, 1])], |_| vec![0, 1]);
-            travel(&super::super::model::halos(&halves, 2), &m)[1]
+            super::super::model::travel(&super::super::model::halos(&halves, 2), &m)[1]
         };
         let expected = 40e-6 + (3 * 97 * 97 * 8 * nf) as f64 / 15e9;
         assert!((level(nf) / expected - 1.0).abs() < 1e-9, "{} {expected}", level(nf));

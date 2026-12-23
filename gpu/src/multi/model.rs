@@ -68,6 +68,16 @@ impl StageTime {
     pub fn all(&self) -> f64 {
         self.computing + self.bands + self.copying + self.waiting
     }
+
+    /// This and `times` times `o`, part by part.
+    pub fn plus(&self, times: f64, o: &Self) -> Self {
+        Self {
+            computing: self.computing + times * o.computing,
+            bands: self.bands + times * o.bands,
+            copying: self.copying + times * o.copying,
+            waiting: self.waiting + times * o.waiting,
+        }
+    }
 }
 
 /// A stage of `level` on its slowest card.
@@ -81,13 +91,13 @@ pub fn stage_time(level: &LevelPlan, refined: bool, m: &Machine) -> f64 {
     stage(level, refined, m).all()
 }
 
-fn stage_with(halos: &Traffic, travel: &[f64], level: &LevelPlan, refined: bool, m: &Machine) -> StageTime {
+pub(super) fn stage_with(halos: &Traffic, travel: &[f64], level: &LevelPlan, refined: bool, m: &Machine) -> StageTime {
     let cards = m.cards.len();
     let (mut inner, mut border, mut band) = (vec![0.0; cards], vec![0.0; cards], vec![0; cards]);
     for (b, s) in level.spots.iter().enumerate() {
         let launch = |b: &Brick| m.launch(s.card) + m.point(s.card) * b.points() as f64;
         let pieces = level.pieces(b, refined);
-        inner[s.card] += pieces.inner.iter().map(launch).sum::<f64>();
+        inner[s.card] += pieces.inner.iter().chain(&pieces.restricted).map(launch).sum::<f64>();
         border[s.card] += pieces.border.iter().map(launch).sum::<f64>();
         band[s.card] += s.own.points() - level.region(s, refined).points();
     }

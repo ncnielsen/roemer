@@ -167,11 +167,17 @@ fn too_little_memory_is_an_error() {
     reset_device_peak();
     assert_eq!(run("fx_vacuum", &dir, &given, None).0, "completed");
     let peak = card_bytes(0).1.max(card_bytes(1).1);
-    // too little for the coarsest level, for a finer one, and just too little for everything
-    for (most, level) in [(peak / 20, "level 1"), (peak / 2, "level 2"), (peak - 1000, "the exchange between blocks")] {
+    // too little for the coarsest level, for a finer one, and for the mail, which comes last
+    let with_only = |most| {
         set_card_limit(Some(most));
         let (result, _) = run("fx_vacuum", &dir, &given, None);
         set_card_limit(None);
+        result
+    };
+    // (the smallest limit, in steps of 1 %, that is enough for level 1)
+    let second = (40..60).map(|k| k * peak / 100).find(|&most| !with_only(most).contains("level 1")).expect("room for level 1");
+    for (most, level) in [(peak / 20, "level 1"), (second, "level 2"), (peak - 1000, "the exchange between blocks")] {
+        let result = with_only(most);
         println!("{result}");
         for part in ["card ", " MB for ", level, "could not be allocated", "are free"] {
             assert!(result.starts_with("error: ") && result.contains(part), "no '{part}' in: {result}");

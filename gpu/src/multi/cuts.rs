@@ -48,6 +48,12 @@ impl Brick {
         ((i[0] - self.lo[0]) * s[1] + i[1] - self.lo[1]) * s[2] + i[2] - self.lo[2]
     }
 
+    /// The global point at place `at` of this brick's storage.
+    pub fn point(&self, at: usize) -> [usize; 3] {
+        let s = self.size();
+        [self.lo[0] + at / (s[1] * s[2]), self.lo[1] + at / s[2] % s[1], self.lo[2] + at % s[2]]
+    }
+
     /// The points in storage order.
     pub fn iter(self) -> impl Iterator<Item = [usize; 3]> {
         let Brick { lo, hi } = self;

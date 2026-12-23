@@ -14,6 +14,10 @@ All notable changes are recorded here. The format follows
   If the timings of a card scatter, the log warns that other work may be using it, and no card is left without a part unless that is quicker by more than 10 %.
 - **`[device] machine`** sets any of these numbers, in the run file or from a file; **`roemer check --measure FILE`** writes the
   measured ones, so that runs can be planned for machines one does not have. Neither is part of a checkpoint's identity.
+- **Runs on several cards: the refinement levels are cut together** (tested in emulation only). A coarse block and the finer blocks over the
+  same place stay on the same card as far as that saves time, also for cards of unequal speed, and a level or a box stays whole on one
+  card where sending would cost more than sharing saves. What still travels between levels does so while the cards compute, and
+  one of the three states that a finer level needs from its parent is no longer sent at all. The choice never changes a result.
 
 ### Changed
 - `roemer check` on a run file for several cards times the cards for a few seconds.

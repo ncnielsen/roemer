@@ -3,7 +3,7 @@
 
 use super::cuts::Brick;
 use super::layout::{LevelPlan, Spot};
-use super::route::{Mail, Message};
+use super::route::{Mail, Message, Room};
 use super::here::Here;
 use super::link::Tag;
 use super::tree::{Block, Work};
@@ -114,22 +114,22 @@ impl Bricks {
         let all = || self.copies.iter().zip(&self.slots).skip((left_out == LeftOut::Brick) as usize);
         let place = |b: usize, at| Place::stored(&spots[b].stored, at);
         let mailed = |first: usize, c: &BrickCopy| first * nf..(first + c.points()) * nf;
-        mail.open(cards, left_out)?;
+        mail.open(cards, Room::Halos, left_out)?;
         for (c, slot) in all() {
             let Some(from) = block(c.from) else { continue };
             let on = from.spot.card;
             let (card, u, here) = (&cards[on], from.u.as_view(), place(c.from, c.at));
             match slot {
                 None => launch(card, &mut work[on].stage_mut(0, block(c.to).expect("a block of the same card"), nf), place(c.to, c.to_at), &u, here, c.size, nf)?,
-                Some((out, _)) => launch(card, &mut mail.buffers[on].slice_mut(mailed(*out, c)), Place::dense(c.size), &u, here, c.size, nf)?,
+                Some((out, _)) => launch(card, &mut mail.buffers_mut(Room::Halos)[on].slice_mut(mailed(*out, c)), Place::dense(c.size), &u, here, c.size, nf)?,
             }
         }
-        mail.send(cards, &self.messages, tag, left_out)?;
-        cards.numbers().try_for_each(|c| mail.arrive(cards, c, left_out))?;
+        mail.send(cards, Room::Halos, &self.messages, tag, left_out)?;
+        cards.numbers().try_for_each(|c| mail.arrive(cards, Room::Halos, c, left_out))?;
         for (c, slot) in all() {
             let (Some((_, in_)), Some(to)) = (slot, block(c.to)) else { continue };
             let on = to.spot.card;
-            launch(&cards[on], &mut work[on].stage_mut(0, to, nf), place(c.to, c.to_at), &mail.buffers[on].slice(mailed(*in_, c)), Place::dense(c.size), c.size, nf)?;
+            launch(&cards[on], &mut work[on].stage_mut(0, to, nf), place(c.to, c.to_at), &mail.buffers(Room::Halos)[on].slice(mailed(*in_, c)), Place::dense(c.size), c.size, nf)?;
         }
         Ok(())
     }

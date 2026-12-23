@@ -3,6 +3,8 @@
 //! identical, in every bit, to one card and to the processor. (In emulation: `--features emulate`; on a machine with fewer cards the tests skip what they
 //! cannot open.)
 
+mod between;
+
 use super::cuts::Cuts;
 use super::*;
 use crate::z4c_tests::{em_grid, test_grid};
@@ -164,6 +166,16 @@ fn what_is_left_out_of_an_exchange_is_noticed() {
         println!("GM2 without {l:?}: {d} of {} values differ, {nan} are NaN", bad.len());
         assert!(d > 0, "{l:?} was not noticed");
     }
+    // a copy into mail that is still being unpacked: only where a card's copies run ahead of its kernels
+    if emulated {
+        let noticed = (1..=20).find(|&seed| {
+            in_order(Some(seed));
+            differing(&good, &run(LeftOut::MailInUse).unwrap()) > 0
+        });
+        in_order(None);
+        println!("GM2 without MailInUse: noticed in random order {noticed:?}");
+        assert!(noticed.is_some());
+    }
 }
 
 /// Layout W of the plan: two chains as in GR4, wide enough to be cut (41 points, 2 × 25, 2 × 17), an asymmetric pulse,
@@ -305,10 +317,9 @@ fn what_is_wrong_between_levels_is_noticed() {
         good.step(0.2, &Z4cParams::default(), 0.1);
     }
     use LeftOut::*;
-    let events: &[LeftOut] = if cfg!(all(feature = "emulate", not(feature = "hip"))) { &[MailInUse] } else { &[] };
-    for &left_out in [Nothing, Halos(0), Halos(1), Halos(2), PatchAfter, PatchesExchanged, EarlyRestriction].iter().chain(events) {
+    for left_out in [Nothing, Halos(0), Halos(1), Halos(2), PatchAfter, PatchesExchanged, EarlyRestriction] {
         let mut out = two_chains(None);
-        let Some(mut b) = blocked_tree(&out, 2, Options { block_points: Some(8), ..Options::default() }) else { return };
+        let Some(mut b) = blocked_tree(&out, 2, about(8, 0)) else { return };
         b.left_out = left_out;
         for _ in 0..2 {
             b.step(0.2, &Z4cParams::default(), 0.1).unwrap();

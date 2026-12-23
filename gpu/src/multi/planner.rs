@@ -4,8 +4,8 @@
 
 use super::layout::{BoxAt, LevelPlan, Options};
 use super::machine::{computer, Machine};
-use super::model::{choose, stage, stage_time, travel, Among, StageTime, Traffic};
-use super::{link, memory, run::size};
+use super::model::{Among, StageTime};
+use super::{align, link, memory, run::size};
 
 /// Blocks are cut smaller, for cards with little memory, down to about this many points.
 const LEAST_BLOCK: usize = 16 * 16 * 16;
@@ -27,52 +27,9 @@ pub struct Plan {
 /// Seconds of a coarse step spent on one level: its stages, and what passes between it and its parent.
 pub type LevelTime = StageTime;
 
-/// Points of the parent that a level's bands read, and points it gives back, from card to card.
-fn between(level: &LevelPlan, up: &LevelPlan, cards: usize) -> [Traffic; 2] {
-    let mut all = [vec![vec![0; cards]; cards], vec![vec![0; cards]; cards]];
-    for s in &level.spots {
-        if let Some((read, rest)) = memory::read_by_band(level, up, s) {
-            for o in up.spots.iter().filter(|o| o.bx == level.boxes[s.bx].parent) {
-                all[0][o.card][s.card] += o.own.common(&read).points() - o.own.common(&rest).points();
-            }
-        }
-        for (o, n) in memory::restriction(level, up, s) {
-            all[1][s.card][o.card] += n;
-        }
-    }
-    all
-}
-
-/// Seconds that joining `level` to `up` takes in one step of `up`: the parent's states before its last step, before and after
-/// this one, and the restriction. (Nothing is computed meanwhile.)
-fn joining(level: &LevelPlan, up: &LevelPlan, m: &Machine) -> StageTime {
-    let cards = m.cards.len();
-    let mut all = StageTime::default();
-    for (points, times) in between(level, up, cards).iter().zip([3.0, 1.0]) {
-        let travel = travel(points, m);
-        // half of packing and unpacking at either end
-        let copied = |c: usize| 0.5 * m.halo(c) * (points[c].iter().sum::<usize>() + points.iter().map(|from| from[c]).sum::<usize>()) as f64;
-        let slowest = (0..cards).map(|c| (copied(c), travel[c])).fold((0.0, 0.0), |a, b| if b.0 + b.1 > a.0 + a.1 { b } else { a });
-        all.copying += times * slowest.0;
-        all.waiting += times * slowest.1;
-    }
-    all
-}
-
 /// The predicted seconds of one step of the coarsest level, level by level.
 pub fn step(levels: &[LevelPlan], m: &Machine) -> Vec<LevelTime> {
-    let level = |(l, plan): (usize, &LevelPlan)| {
-        let steps = (1u64 << l) as f64;
-        let s = stage(plan, l > 0, m);
-        let j = if l > 0 { joining(plan, &levels[l - 1], m) } else { StageTime::default() };
-        StageTime {
-            computing: 4.0 * steps * s.computing,
-            bands: 4.0 * steps * s.bands,
-            copying: 4.0 * steps * s.copying + 0.5 * steps * j.copying,
-            waiting: 4.0 * steps * s.waiting + 0.5 * steps * j.waiting,
-        }
-    };
-    levels.iter().enumerate().map(level).collect()
+    align::step(levels, m)
 }
 
 /// The predicted seconds of one step of the coarsest level.
@@ -103,32 +60,24 @@ fn candidates(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine) -> Vec<(f64,
         let levels: Vec<LevelPlan> = boxes.iter().enumerate().map(|(l, b)| LevelPlan::among(b.clone(), l > 0, options, &all)).collect();
         return vec![(step_time(&levels, m), levels)];
     }
-    // all cards, those of each computer, each alone
-    let some = |of: &dyn Fn(usize) -> bool| Among { weights: all.weights.iter().enumerate().map(|(c, w)| if of(c) { *w } else { 0.0 }).collect(), ..all.clone() };
-    let mut groups = vec![all.clone()];
+    // all levels together on all cards, on those of each computer, and on each card alone
+    let shares = |of: &dyn Fn(usize) -> bool| all.weights.iter().enumerate().map(|(c, w)| if of(c) { *w } else { 0.0 }).collect::<Vec<_>>();
+    let mut plans = vec![align::plan(boxes, options, m, &all.weights, false)];
     if m.has_two_computers() {
-        groups.extend((0..2).map(|i| some(&|c| m.cards[c].computer == i)).filter(|g| g.weights.iter().filter(|w| **w > 0.0).count() > 1));
+        let groups = (0..2).map(|i| shares(&|c| m.cards[c].computer == i)).filter(|w| w.iter().filter(|w| **w > 0.0).count() > 1);
+        plans.extend(groups.map(|w| align::plan(boxes, options, m, &w, false)));
     }
-    groups.extend((0..m.cards.len()).map(|k| some(&|c| c == k)));
-    // [level][group]
-    let each: Vec<Vec<LevelPlan>> = boxes.iter().enumerate().map(|(l, b)| groups.iter().map(|g| choose(b, l > 0, options, g)).collect()).collect();
-    let mut plans: Vec<Vec<LevelPlan>> = (0..groups.len()).map(|g| each.iter().map(|l| l[g].clone()).collect()).collect();
-    // and level by level from the coarsest, whichever is quickest below what has been chosen
-    let mut mixed: Vec<LevelPlan> = Vec::new();
-    for (l, choices) in each.iter().enumerate() {
-        let time = |p: &LevelPlan| 4.0 * stage_time(p, l > 0, m) + mixed.last().map_or(0.0, |up| 0.5 * joining(p, up, m).all());
-        let best = choices.iter().map(|p| (time(p), p)).min_by(|a, b| a.0.total_cmp(&b.0)).expect("a group").1.clone();
-        mixed.push(best);
-    }
-    if !uses_all(&mixed, m) {
-        // the same with one level shared by all, though it would be quicker on fewer
+    plans.extend((0..m.cards.len()).map(|k| align::plan(boxes, options, m, &shares(&|c| c == k), false)));
+    if !uses_all(&plans[0], m) {
+        // every level on all cards; and one of them on all, though it would be quicker on fewer
+        let some = plans[0].clone();
+        plans.push(align::plan(boxes, options, m, &all.weights, true));
         plans.extend(boxes.iter().enumerate().filter_map(|(l, b)| {
-            let mut p = mixed.clone();
+            let mut p = some.clone();
             p[l] = super::model::quickest(b, l > 0, options, &all, true)?;
             Some(p)
         }));
     }
-    plans.push(mixed);
     ordered(plans.into_iter().map(|p| (step_time(&p, m), p)).collect(), |p| uses_all(p, m))
 }
 
@@ -178,6 +127,21 @@ pub fn plan(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine, newrad: bool) 
     let mut found = 0;
     // (level by level, where that helps most)
     let shared = |l: usize, weights: &[f64]| LevelPlan::among(boxes[l].clone(), l > 0, options, &Among { weights: weights.to_vec(), ..Among::all(m) });
+    // (all levels together)
+    let mut shares = m.speeds();
+    for k in 0..if cards > 1 && options.block_points.is_none() { 24 } else { 0 } {
+        let levels = align::plan(boxes, options, m, &shares, k % 2 == 1);
+        let (held, c) = holds(&levels);
+        let Some(c) = c else {
+            fit.push((step_time(&levels, m), Plan { levels, bytes: held, too_small }));
+            found += 1;
+            break;
+        };
+        lacks(&held, c);
+        if k % 2 == 1 {
+            shares[c] *= (room(c) / held[c] as f64).min(0.97);
+        }
+    }
     let rooms: Vec<u64> = (0..cards).map(|c| room(c) as u64).collect();
     if cards > 1 && let Some(levels) = memory::fitting(boxes.len(), shared, &m.speeds(), &rooms, m.fields, newrad) {
         let bytes = holds(&levels).0;
