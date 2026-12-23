@@ -47,10 +47,11 @@
 //! roemer fuka-points FILE.toml [--out POINTS]
 //!                                    the same for `[initial_data] kind = "fuka"`: the points at
 //!                                    which fuka-export evaluates the FUKA data set (km with the IAU's G M_sun)
-//! roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]
+//! roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--method polynomial|formula] [--out FILE.csv]
 //!                                    Ψ₄ modes of a `waves` observer: radiated energy and J_z per radius,
-//!                                    extrapolation to infinity, the strain; CSV of u, Re/Im of R ψ_lm
-//!                                    and R h_lm at infinity
+//!                                    at infinity from each sphere (published formula) and by a
+//!                                    polynomial in 1/R, the strain; CSV of u, Re/Im of R ψ_lm and R h_lm
+//!                                    at infinity by the chosen method
 //! roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T]
 //!            [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N]
 //!                                    Cauchy-characteristic extraction of a `cce_worldtube` record: the
@@ -62,7 +63,7 @@
 //!                                    robust-stability, linear-wave, gauge-wave-A or
 //!                                    shifted-gauge-wave-A (A = 0.01, 0.1, ...),
 //!                                    gowdy-expanding or gowdy-collapsing; options --rho 1,2,4 --t-end 1000
-//!                                    --every 10 --ko 0 --kappa1 0
+//!                                    --every 10 --ko 0 --kappa1 0 [--divide-by-lapse true]
 //!                                    --gauge specified|puncture|puncture-ch [--scheme z4c|ccz4|z4cc|bssn] --out DIR
 //! roemer cluster COMMAND ...         runs on several machines (feature `cluster`, on by default):
 //!                                    add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME |
@@ -95,7 +96,7 @@ use std::process::ExitCode;
 
 const NO_FILE: &str = "give a run file";
 
-const USAGE: &str = "usage: roemer run [--out DIR] [--rerun] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--measure NUMBERS.toml] FILE... | roemer assist --listen ADDRESS:PORT --from ADDRESS [--gpus N|all|0,1] [--again] | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (validated at r = 30 of one binary only) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ... | roemer --help | roemer --version";
+const USAGE: &str = "usage: roemer run [--out DIR] [--rerun] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--measure NUMBERS.toml] FILE... | roemer assist --listen ADDRESS:PORT --from ADDRESS [--gpus N|all|0,1] [--again] | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--method polynomial|formula] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (validated at r = 30 of one binary only) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ... | roemer --help | roemer --version";
 
 /// What `--help` says of the command `cmd` (of an unknown one: everything).
 fn usage_of(cmd: &str) -> String {
@@ -658,6 +659,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             for (f, text, rf) in &specs2 {
                 let name = name_of(f);
                 println!("{name}: format {}: {}", numerical_relativity::run::runfile::format_of(text).unwrap_or(3), registry.describe(rf));
+                rf.warnings().iter().for_each(|w| println!("{name}: {w}"));
                 // the layout is allocated (not filled) to be checked, the initial data only with --data: a file meant
                 // for a larger machine can be checked here
                 let need = registry.memory_estimate_gb(rf);
@@ -873,11 +875,14 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), Failed> {
 /// DIR/<test>_rho<ρ>.csv (atomically, at the end; `.partial` while running) and a
 /// `.provenance.txt` with the settings.
 fn testbed(args: &[String]) -> ExitCode {
-    use numerical_relativity::spacetime::testbeds::{run, Testbed, TestbedGauge, TestbedRow, TestbedRun};
+    use numerical_relativity::spacetime::chi_floor::{FloorRecord, CHI_FLOOR_ATTR};
+    use numerical_relativity::spacetime::testbeds::{run_with, Testbed, TestbedGauge, TestbedRow, TestbedRun};
     use std::io::Write;
     let (mut rhos, mut t_end, mut every, mut eps_ko, mut kappa1, mut out) = (vec![1usize, 2, 4], 1000.0, 10.0, 0.0, 0.0, PathBuf::from("results"));
+    let mut divide_by_lapse = false;
     let mut gauge = TestbedGauge::Specified;
     let mut formulation = numerical_relativity::spacetime::z4c::Formulation::Z4c;
+    let mut impose = false;
     let test = arguments(args, "testbed", |a, val| {
         match a {
             "--rho" => rhos = val()?.split(',').map(|r| number(a, r.to_string())).collect::<Result<_, _>>()?,
@@ -885,6 +890,8 @@ fn testbed(args: &[String]) -> ExitCode {
             "--every" => every = number(a, val()?)?,
             "--ko" => eps_ko = number(a, val()?)?,
             "--kappa1" => kappa1 = number(a, val()?)?,
+            "--divide-by-lapse" => divide_by_lapse = number(a, val()?)?,
+            "--impose-algebraic-constraints" => impose = number(a, val()?)?,
             "--gauge" => gauge = val().and_then(|v| TestbedGauge::parse(&v).ok_or(format!("--gauge {v}: specified, puncture or puncture-ch")))?,
             "--scheme" => formulation = val().and_then(|v| numerical_relativity::spacetime::z4c::Formulation::parse(&v).ok_or(format!("--scheme {v}: z4c, ccz4, z4cc or bssn")))?,
             "--out" => out = PathBuf::from(val()?),
@@ -913,8 +920,9 @@ fn testbed(args: &[String]) -> ExitCode {
     for rho in rhos {
         // the formulation appears in the name only when it is not the default, so Z4c names are unchanged
         let sname = if formulation == numerical_relativity::spacetime::z4c::Formulation::Z4c { String::new() } else { format!("_{}", formulation.name()) };
-        let name = format!("{}_{}{sname}_rho{rho}", test.name(), gauge.name());
-        let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, gauge, formulation };
+        let iname = if impose { "_imposed" } else { "" };
+        let name = format!("{}_{}{sname}{iname}_rho{rho}", test.name(), gauge.name());
+        let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, divide_by_lapse, gauge, formulation };
         let partial = out.join(format!("{name}.csv.partial"));
         let mut f = match std::fs::File::create(&partial) {
             Ok(f) => std::io::BufWriter::new(f),
@@ -926,7 +934,17 @@ fn testbed(args: &[String]) -> ExitCode {
         // the first failure to write, reported at the end: the rows are on the screen, but not in the file
         let mut written = writeln!(f, "{}", TestbedRow::HEADER);
         let start = std::time::Instant::now();
-        let res = run(&r, |row| {
+        let mut warned = false;
+        let mut floor: Option<FloorRecord> = None;
+        let res = run_with(&r, |p| p.with_impose_algebraic_constraints(impose), |row| {
+            if !warned && let Some(w) = r.damping_load(row.alpha_max).and_then(|l| l.warning()) {
+                println!("{name}: t = {}: {w}", row.t);
+                warned = true;
+            }
+            if floor.is_none() && let Some(w) = row.chi_floor.warning() {
+                println!("{name}: t = {}: {w}", row.t);
+            }
+            floor = FloorRecord::with(floor, row.t, &row.chi_floor);
             if written.is_ok() {
                 written = writeln!(f, "{}", row.csv()).and_then(|_| f.flush());
             }
@@ -935,9 +953,9 @@ fn testbed(args: &[String]) -> ExitCode {
         drop(f);
         let end = match &res {
             Ok(()) => format!("completed to t = {t_end}"),
-            Err(t) => {
+            Err(e) => {
                 status = a_run_failed();
-                format!("crashed (non-finite state) at t = {t}")
+                format!("ended at {e}")
             }
         };
         let secs = start.elapsed().as_secs_f64();
@@ -948,8 +966,9 @@ fn testbed(args: &[String]) -> ExitCode {
         }
         let written = written.and_then(|_| std::fs::rename(&partial, out.join(format!("{name}.csv"))));
         let prov = format!(
-            "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}, gauge {}, scheme {formulation:?}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
-            env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), gauge.name()
+            "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}{}, gauge {}, scheme {formulation:?}{}\nt_end {t_end}, output every {every}\n{}result: {end}, {secs:.0} s\n",
+            env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), if divide_by_lapse { " / lapse" } else { "" }, gauge.name(), if impose { ", algebraic constraints imposed after every step" } else { "" },
+            floor.map_or(String::new(), |f| format!("{CHI_FLOOR_ATTR}: {}\n", f.text()))
         );
         if let Err(e) = written.and_then(|_| std::fs::write(out.join(format!("{name}.provenance.txt")), prov)) {
             eprintln!("== {name}: its files in {} could not be written: {e}", out.display());
@@ -962,8 +981,16 @@ fn testbed(args: &[String]) -> ExitCode {
 /// `roemer waves`: post-process the Ψ₄ modes of a `waves` observer (see `numerical_relativity::analysis::waveforms::analyse`).
 fn waves(args: &[String]) -> Result<(), Failed> {
     let (mut mass, mut series, mut order, mut omega0, mut out) = (None, "waves".to_string(), 2usize, None, None);
+    let mut formula = false;
     let file = arguments(args, "run's output", |a, val| {
         match a {
+            "--method" => {
+                formula = match val()?.as_str() {
+                    "formula" => true,
+                    "polynomial" => false,
+                    m => return Err(format!("--method {m}: polynomial or formula")),
+                }
+            }
             "--mass" => mass = Some(number(a, val()?)?),
             "--series" => series = val()?,
             "--order" => order = number(a, val()?)?,
@@ -977,7 +1004,8 @@ fn waves(args: &[String]) -> Result<(), Failed> {
     let mass: f64 = mass.ok_or(Failed::Arguments("--mass M (the total mass, for the areal radius and the retarded time) is required".into()))?;
     let o = numerical_relativity::run::output::RunOutput::read(Path::new(&file))?;
     let s = o.series(&series).ok_or(format!("{file}: no series '{series}'"))?;
-    let w = numerical_relativity::analysis::waveforms::analyse(s, mass, order, omega0)?;
+    let vectors = numerical_relativity::analysis::psi4::Psi4Vectors::of(&o).map_err(|e| format!("{file}: {e}"))?;
+    let w = numerical_relativity::analysis::waveforms::analyse(s, vectors, mass, order, omega0)?;
     if w.resampled {
         println!("{file}: uneven sample times, resampled to an even grid (4-point Lagrange)");
     }
@@ -989,32 +1017,44 @@ fn waves(args: &[String]) -> Result<(), Failed> {
         w.dt,
         w.omega0
     );
+    println!(
+        "  angular vectors of Ψ₄: {vectors}{}",
+        if vectors == numerical_relativity::analysis::psi4::Psi4Vectors::Orthonormal { "" } else { " (Ψ₄ taken with flat vectors is divided by (1 + M/2r)⁴ here)" }
+    );
     for (k, rad) in w.radii.iter().enumerate() {
         println!("  r = {rad}: E_rad = {:.6e}, J_z,rad = {:.6e}", w.e_rad[k], w.j_z[k]);
+    }
+    let one = &w.one_sphere;
+    for (k, rad) in w.radii.iter().enumerate() {
+        println!(
+            "  at infinity from r = {rad} (formula, order 1 | 2): E_rad = {:.6e} | {:.6e}, J_z,rad = {:.6e} | {:.6e}",
+            one.e_rad[0][k], one.e_rad[1][k], one.j_z[0][k], one.j_z[1][k]
+        );
+    }
+    match &w.extrapolated {
+        Some(x) => println!("  extrapolated (order {order}): E_rad = {:.6e}, J_z,rad = {:.6e}", x.e_rad, x.j_z),
+        None if w.radii.len() <= order => println!("  (extrapolation needs more than {order} radii)"),
+        // (a note says why)
+        None => {}
     }
     for n in &w.notes {
         println!("  note: {n}");
     }
-    let Some(x) = &w.extrapolated else {
-        if w.radii.len() <= order {
-            println!("  (extrapolation needs more than {order} radii)");
-        }
-        if let Some(path) = out {
-            return Err(format!("{path} is not written: it holds the extrapolated waves").into());
-        }
-        return Ok(());
-    };
-    println!("  extrapolated (order {order}): E_rad = {:.6e}, J_z,rad = {:.6e}", x.e_rad, x.j_z);
     if let Some(path) = out {
+        let (u, psi4, strain) = match &w.extrapolated {
+            _ if formula => (&one.u, &one.psi4, &one.strain),
+            Some(x) => (&x.u, &x.psi4, &x.strain),
+            None => return Err(format!("{path} is not written: it holds the waves extrapolated by a polynomial of order {order}, which needs more than {order} radii with retarded times in common; --method formula needs one radius").into()),
+        };
         let mut text = String::from("u");
         for (l, m) in &w.modes {
             text += &format!(",rpsi4_l{l}m{m}_re,rpsi4_l{l}m{m}_im,rh_l{l}m{m}_re,rh_l{l}m{m}_im");
         }
         text.push('\n');
-        for t in 0..x.u.len() {
-            text += &format!("{}", x.u[t]);
+        for t in 0..u.len() {
+            text += &format!("{}", u[t]);
             for km in 0..w.modes.len() {
-                let (p, h) = (x.psi4[km][t], x.strain[km][t]);
+                let (p, h) = (psi4[km][t], strain[km][t]);
                 text += &format!(",{:e},{:e},{:e},{:e}", p[0], p[1], h[0], h[1]);
             }
             text.push('\n');

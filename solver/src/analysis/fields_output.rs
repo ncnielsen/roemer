@@ -451,7 +451,7 @@ impl FieldsObserver {
 /// computationally equivalent, identical to the last bit).
 pub fn psi4_at(g: &Z4cGrid, p: [usize; 3], rel: [f64; 3]) -> [f64; 2] {
     let (e, b) = g.weyl_at(p[0], p[1], p[2]);
-    crate::analysis::psi4::psi4_from_eb(&e, &b, std::array::from_fn(|a| rel[a] + g.coord(p[a])))
+    crate::analysis::psi4::psi4_from_eb(&e, &b, &g.physical_metric_at(p[0], p[1], p[2]), std::array::from_fn(|a| rel[a] + g.coord(p[a])))
 }
 
 /// The group of a block: `level<L>_box<B>`, counted from 1.
@@ -675,7 +675,7 @@ precision = "single"
                                             let e: [f64; 6] = std::array::from_fn(|c| weyl[12 * p + c]);
                                             let bw: [f64; 6] = std::array::from_fn(|c| weyl[12 * p + 6 + c]);
                                             let xl = [node.origin[0] + node.grid.coord(ix), node.origin[1] + node.grid.coord(iy), node.origin[2] + node.grid.coord(iz)];
-                                            let q = crate::analysis::psi4::psi4_from_eb(&e, &bw, xl);
+                                            let q = crate::analysis::psi4::psi4_from_eb(&e, &bw, &node.grid.physical_metric_at(ix, iy, iz), xl);
                                             (q[0] * q[0] + q[1] * q[1]).sqrt()
                                         } else {
                                             f64::NAN
@@ -827,7 +827,7 @@ precision = "single"
                                 let bw: [f64; 6] = std::array::from_fn(|c| weyl[12 * p + 6 + c]);
                                 let x = [node.origin[0] + g.coord(ix), node.origin[1] + g.coord(iy), node.origin[2] + g.coord(kz)];
                                 finite_psi4 += 1;
-                                crate::analysis::psi4::psi4_from_eb(&e, &bw, x)[if f == "psi4_re" { 0 } else { 1 }]
+                                crate::analysis::psi4::psi4_from_eb(&e, &bw, &g.physical_metric_at(ix, iy, kz), x)[if f == "psi4_re" { 0 } else { 1 }]
                             }
                             _ => f64::NAN,
                         };

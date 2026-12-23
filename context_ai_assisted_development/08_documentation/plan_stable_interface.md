@@ -661,3 +661,16 @@ checkpoint written with the box in the old place must not go on in the new one: 
 | V9 | Met, a test each. `Tov::solve` and its like return a star and not a result, and stay so: they panic with the reason. 17 stored outputs with waves gave no note about coarse samples. A wave faster than about 1.5 times what the samples can tell apart looks like a slow one and is not noticed |
 
 **Found on the way:** `[grid] centre` in a cosmological run did nothing and nothing was said: its box goes from 0 on. It is refused now (format 3), as other keys without effect; no run file of the repository gives it.
+
+## 13. Joining the waves branch: the golden case `bl_single`
+
+Both sides changed this case. Here its run file was changed (the constraint shell on level 2, `adm` at r = 3.0, `psi4` at 2.4, `waves` at 2.0 and 2.4); on the waves branch Ψ₄ got angular vectors
+of unit length in the grid's metric, at the old radii. **Written before the joined run:**
+
+- The digest itself cannot be predicted: Ψ₄ with the new vectors at the new radii was computed on neither side, and a digest says nothing about how near two numbers are.
+- `adm`, `constraints`, `horizon` and `track` keep their last rows of `feat/stable-interface-0.15`, and the digest of the other files stays.
+- `psi4` and `waves` are the values of `feat/stable-interface-0.15` times (1 + M/2r)⁻⁴ with M = 1: 0.470 at r = 2.4 for the amplitudes of `psi4`, 0.410 at r = 2.0 for the first columns of `waves`; the energy in `psi4` 0.221.
+  The formula met the waves branch's own change within 0.1 % at r = 3.5 (energy: 0.2 %); nearer to the hole and after 0.4 M of evolution 2 % is allowed (energy: 4 %). Columns that are zero but for rounding are left out.
+- The output has the new attribute `psi4_vectors = orthonormal`.
+- With the flat vectors put back in place of the new ones, and without that attribute, the digest is that of `feat/stable-interface-0.15`, to the last bit: nothing else of the join touches this run.
+- No other digest changes: every other digest was changed on one side at most.

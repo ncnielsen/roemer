@@ -16,6 +16,7 @@
 //! padded point (a vacuum grid: 4 × 22 + 1 = 89). 256³ (262³ padded) takes 15.7 GB, which a 24 GB card holds;
 //! 512³ (518³ padded) 121 GB, which needs a card of more than 128 GB (H200).
 
+use crate::algebraic::Region;
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::{blocks, Gpu, GpuMatter, GpuZ4c, Storage};
 use numerical_relativity::spacetime::cosmology::fluid::Radiation;
@@ -304,7 +305,11 @@ impl GpuPeriodic {
         self.axpy_to(false, dt)?;
         self.rhs(tau + dt)?;
         self.acc_add(1.0)?;
-        self.axpy_to(true, dt / 6.0)
+        self.axpy_to(true, dt / 6.0)?;
+        // (the ghost layers are filled before they are read)
+        let np = self.n + 2 * GHOST;
+        let own = Region { first: (GHOST * np + GHOST) * np + GHOST, across: [np; 2], points: np.pow(3), size: [self.n; 3] };
+        self.z.end_step_in(&self.params, own)
     }
 
     /// The state, point-major on the n³ box (as `Z4cGrid::raw`).

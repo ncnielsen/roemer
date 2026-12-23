@@ -1,0 +1,160 @@
+gauge-wave-0.01_1_z4c_0.02_0_0.25_1000_log-zero_every=10
+  T     0 alpha 0.994997 1.004978  minus exact  9.92e-06 -9.82e-06  gtyy -0.0033 0.0033 K -1.5e-18 Theta 0.0e+00 Z 1.1e-08
+  T   100 alpha 0.994432 1.005497  minus exact -2.09e-05 -1.35e-05  gtyy -0.0011 0.0011 K -2.5e-05 Theta 7.1e-07 Z 4.9e-07
+  T   200 alpha 0.993392 1.006444  minus exact -8.83e-05 -4.66e-05  gtyy -0.0032 0.0033 K 1.1e-05 Theta 4.2e-07 Z 6.0e-07
+  T   300 alpha 0.992791 1.006891  minus exact -1.53e-04 -1.51e-04  gtyy -0.0028 0.0029 K -2.9e-05 Theta 7.9e-07 Z 9.5e-07
+  T   400 alpha 0.993106 1.006322  minus exact -9.33e-05 -4.58e-04  gtyy -0.0022 0.0023 K 3.7e-05 Theta 8.1e-07 Z 1.1e-06
+  T   500 alpha 0.994120 1.004991  minus exact  2.57e-05 -8.77e-04  gtyy -0.0033 0.0034 K -8.7e-07 Theta 6.6e-07 Z 1.3e-06
+  T   600 alpha 0.994340 1.004386  minus exact -5.79e-04 -6.68e-04  gtyy -0.0004 0.0004 K -8.2e-06 Theta 1.3e-06 Z 1.7e-06
+  T   700 alpha 0.992875 1.005388  minus exact -1.90e-03  1.90e-04  gtyy -0.0032 0.0033 K 8.5e-06 Theta 9.6e-07 Z 1.7e-06
+  T   800 alpha 0.991911 1.005865  minus exact -1.92e-03 -2.66e-04  gtyy -0.0029 0.0030 K -2.5e-05 Theta 1.1e-06 Z 2.3e-06
+  T   900 alpha 0.992817 1.004349  minus exact -2.50e-04 -2.57e-03  gtyy -0.0015 0.0016 K 3.2e-05 Theta 1.1e-06 Z 2.2e-06
+  T  1000 alpha 0.993115 1.003331  minus exact  8.61e-05 -3.63e-03  gtyy -0.0032 0.0034 K 1.5e-06 Theta 1.5e-06 Z 2.2e-06
+gauge-wave-0.01_1_z4c_0.02_0_0.25_1000_puncture-ch_every=10
+  T     0 alpha 0.994997 1.004978  minus exact  9.92e-06 -9.82e-06  gtyy -0.0033 0.0033 K -1.5e-18 Theta 0.0e+00 Z 1.1e-08
+  T   100 alpha 0.994340 1.005520  minus exact -1.13e-04  1.00e-05  gtyy -0.0043 0.0043 K 1.5e-05 Theta 1.9e-06 Z 9.1e-07
+  T   200 alpha 0.992921 1.006653  minus exact -5.59e-04  1.63e-04  gtyy -0.0054 0.0051 K 3.9e-06 Theta 2.9e-06 Z 1.7e-06
+  T   300 alpha 0.993331 1.005715  minus exact  3.87e-04 -1.33e-03  gtyy -0.0062 0.0054 K 6.4e-05 Theta 4.3e-06 Z 2.4e-06
+  T   400 alpha 0.993014 1.005286  minus exact -1.85e-04 -1.49e-03  gtyy -0.0052 0.0039 K -2.4e-06 Theta 5.7e-06 Z 3.5e-06
+  T   500 alpha 0.993718 1.003634  minus exact -3.77e-04 -2.23e-03  gtyy -0.0056 0.0033 K 3.9e-05 Theta 7.0e-06 Z 4.0e-06
+  T   600 alpha 0.992993 1.003149  minus exact -1.93e-03 -1.90e-03  gtyy -0.0059 0.0026 K 2.4e-05 Theta 9.1e-06 Z 4.8e-06
+  T   700 alpha 0.990392 1.004346  minus exact -4.38e-03 -8.52e-04  gtyy -0.0080 0.0035 K 1.1e-05 Theta 1.0e-05 Z 5.6e-06
+  T   800 alpha 0.989872 1.003134  minus exact -3.96e-03 -3.00e-03  gtyy -0.0080 0.0021 K -1.1e-05 Theta 1.2e-05 Z 6.5e-06
+  T   900 alpha 0.989317 1.001856  minus exact -3.75e-03 -5.06e-03  gtyy -0.0097 0.0020 K 4.8e-05 Theta 1.3e-05 Z 7.4e-06
+  T  1000 alpha 0.987803 1.001171  minus exact -5.23e-03 -5.79e-03  gtyy -0.0107 0.0012 K 3.1e-05 Theta 1.5e-05 Z 8.3e-06
+gauge-wave-0.01_1_z4c_0.02_0_0.25_1000_puncture-ch_every=10_eta=8
+  T     0 alpha 0.994997 1.004978  minus exact  9.92e-06 -9.82e-06  gtyy -0.0033 0.0033 K -1.5e-18 Theta 0.0e+00 Z 1.1e-08
+  T   100 alpha 0.994421 1.005495  minus exact -3.17e-05 -1.55e-05  gtyy -0.0023 0.0023 K 1.8e-05 Theta 7.7e-07 Z 2.5e-07
+  T   200 alpha 0.993334 1.006455  minus exact -1.46e-04 -3.51e-05  gtyy -0.0026 0.0026 K 7.8e-06 Theta 5.4e-07 Z 3.5e-07
+  T   300 alpha 0.992733 1.006841  minus exact -2.10e-04 -2.01e-04  gtyy -0.0031 0.0031 K 1.9e-05 Theta 9.7e-07 Z 5.0e-07
+  T   400 alpha 0.993278 1.005948  minus exact  7.84e-05 -8.31e-04  gtyy -0.0033 0.0032 K 4.2e-05 Theta 1.1e-06 Z 4.4e-07
+  T   500 alpha 0.994384 1.004419  minus exact  2.90e-04 -1.45e-03  gtyy -0.0028 0.0026 K 4.2e-05 Theta 1.1e-06 Z 5.5e-07
+  T   600 alpha 0.993171 1.005078  minus exact -1.75e-03  2.40e-05  gtyy -0.0025 0.0022 K 1.2e-05 Theta 1.6e-06 Z 9.9e-07
+  T   700 alpha 0.991896 1.005756  minus exact -2.87e-03  5.57e-04  gtyy -0.0034 0.0030 K 2.6e-05 Theta 1.7e-06 Z 7.8e-07
+  T   800 alpha 0.993494 1.003404  minus exact -3.38e-04 -2.73e-03  gtyy -0.0029 0.0024 K 4.0e-05 Theta 2.3e-06 Z 9.2e-07
+  T   900 alpha 0.991091 1.004935  minus exact -1.98e-03 -1.98e-03  gtyy -0.0032 0.0026 K 1.2e-05 Theta 2.1e-06 Z 8.7e-07
+  T  1000 alpha 0.992615 1.002438  minus exact -4.14e-04 -4.52e-03  gtyy -0.0030 0.0021 K 3.5e-05 Theta 2.8e-06 Z 1.1e-06
+gauge-wave-0.01_2_z4c_0.02_0_0.25_1000_puncture-ch_every=10
+  T     0 alpha 0.994987 1.004988  minus exact  7.00e-12  1.20e-11  gtyy -0.0033 0.0034 K -1.4e-18 Theta 0.0e+00 Z 7.0e-10
+  T   100 alpha 0.994443 1.005513  minus exact -1.00e-05  2.96e-06  gtyy -0.0042 0.0043 K 1.8e-05 Theta 1.2e-07 Z 5.9e-08
+  T   200 alpha 0.993434 1.006510  minus exact -4.56e-05  1.96e-05  gtyy -0.0049 0.0049 K 3.1e-06 Theta 1.8e-07 Z 1.1e-07
+  T   300 alpha 0.992897 1.007031  minus exact -4.64e-05 -1.03e-05  gtyy -0.0057 0.0057 K 2.2e-05 Theta 2.9e-07 Z 1.6e-07
+  T   400 alpha 0.993327 1.006539  minus exact  1.27e-04 -2.41e-04  gtyy -0.0060 0.0059 K 6.0e-05 Theta 3.7e-07 Z 2.2e-07
+  T   500 alpha 0.994481 1.005317  minus exact  3.86e-04 -5.51e-04  gtyy -0.0052 0.0052 K 7.2e-05 Theta 4.6e-07 Z 2.7e-07
+  T   600 alpha 0.994730 1.004997  minus exact -1.90e-04 -5.74e-05  gtyy -0.0043 0.0041 K 3.5e-05 Theta 5.9e-07 Z 3.3e-07
+  T   700 alpha 0.993314 1.006318  minus exact -1.46e-03  1.12e-03  gtyy -0.0049 0.0047 K 2.4e-06 Theta 6.7e-07 Z 3.8e-07
+  T   800 alpha 0.992815 1.006724  minus exact -1.02e-03  5.93e-04  gtyy -0.0061 0.0057 K 4.0e-05 Theta 7.9e-07 Z 4.4e-07
+  T   900 alpha 0.994358 1.005042  minus exact  1.29e-03 -1.88e-03  gtyy -0.0053 0.0049 K 7.1e-05 Theta 9.2e-07 Z 5.2e-07
+  T  1000 alpha 0.993773 1.005464  minus exact  7.45e-04 -1.49e-03  gtyy -0.0046 0.0040 K 9.9e-06 Theta 1.0e-06 Z 5.7e-07
+gauge-wave-0.01_4_z4c_0.02_0_0.25_1000_puncture-ch_every=10
+  T     0 alpha 0.994987 1.004988  minus exact  7.00e-12  1.20e-11  gtyy -0.0033 0.0034 K 8.7e-19 Theta 0.0e+00 Z 4.4e-11
+  T   100 alpha 0.994449 1.005513  minus exact -3.81e-06  2.75e-06  gtyy -0.0042 0.0043 K 1.8e-05 Theta 7.5e-09 Z 3.7e-09
+  T   200 alpha 0.993472 1.006496  minus exact -8.07e-06  5.89e-06  gtyy -0.0048 0.0049 K 3.2e-06 Theta 1.1e-08 Z 6.9e-09
+  T   300 alpha 0.992934 1.007049  minus exact -9.76e-06  7.58e-06  gtyy -0.0056 0.0057 K 2.0e-05 Theta 1.8e-08 Z 1.0e-08
+  T   400 alpha 0.993202 1.006769  minus exact  3.09e-06 -1.01e-05  gtyy -0.0059 0.0060 K 5.3e-05 Theta 2.3e-08 Z 1.4e-08
+  T   500 alpha 0.994110 1.005841  minus exact  1.51e-05 -2.69e-05  gtyy -0.0055 0.0056 K 7.4e-05 Theta 2.9e-08 Z 1.7e-08
+  T   600 alpha 0.994921 1.005037  minus exact  1.29e-06 -1.65e-05  gtyy -0.0047 0.0047 K 6.2e-05 Theta 3.7e-08 Z 2.1e-08
+  T   700 alpha 0.994681 1.005263  minus exact -8.88e-05  6.46e-05  gtyy -0.0042 0.0042 K 2.8e-05 Theta 4.2e-08 Z 2.5e-08
+  T   800 alpha 0.993680 1.006255  minus exact -1.51e-04  1.24e-04  gtyy -0.0046 0.0046 K 4.3e-06 Theta 5.2e-08 Z 2.9e-08
+  T   900 alpha 0.992962 1.006987  minus exact -1.05e-04  6.98e-05  gtyy -0.0055 0.0055 K 1.3e-05 Theta 5.8e-08 Z 3.3e-08
+  T  1000 alpha 0.993105 1.006831  minus exact  7.66e-05 -1.27e-04  gtyy -0.0059 0.0059 K 4.8e-05 Theta 6.7e-08 Z 3.8e-08
+gauge-wave-0.1_1_z4c_0.02_0_0.25_200_puncture-ch_every=2
+  T     0 alpha 0.948787 1.048715  minus exact  1.04e-04 -9.41e-05  gtyy -0.0312 0.0357 K 2.6e-18 Theta 0.0e+00 Z 1.5e-06
+  T    20 alpha 0.929195 1.069198  minus exact -1.20e-05  1.26e-04  gtyy -0.0507 0.0565 K 1.1e-03 Theta 1.4e-04 Z 8.6e-05
+  T    40 alpha 0.948930 1.049049  minus exact  5.45e-03 -4.22e-03  gtyy -0.0457 0.0440 K 6.1e-03 Theta 5.4e-04 Z 2.8e-04
+  T    60 alpha 0.948098 1.047761  minus exact  1.33e-02 -1.30e-02  gtyy -0.0548 0.0350 K 5.6e-03 Theta 1.3e-03 Z 6.2e-04
+  T    80 alpha 0.922846 1.053102  minus exact -1.18e-02 -1.01e-02  gtyy -0.0723 0.0151 K -2.5e-03 Theta 2.7e-03 Z 1.4e-03
+  T   100 alpha 0.891287 1.000725  minus exact -5.23e-02 -5.09e-02  gtyy -0.1312 -0.0396 K -5.1e-03 Theta 6.5e-03 Z 7.1e-03
+  T   120 alpha 0.578367 0.647669  minus exact -3.51e-01 -4.22e-01  gtyy -0.2157 -0.1886 K -5.2e-02 Theta 4.5e-02 Z 4.1e-02
+gauge-wave-0.1_2_ccz4_0.02_1_0.25_200_puncture-ch_every=2_project=step
+  T     0 alpha 0.948683 1.048809  minus exact -4.90e-11 -3.00e-11  gtyy -0.0313 0.0357 K -3.0e-18 Theta 0.0e+00 Z 9.3e-08
+  T    20 alpha 0.929210 1.069075  minus exact  3.19e-06  3.23e-06  gtyy -0.0500 0.0565 K 1.0e-03 Theta 9.5e-06 Z 8.1e-06
+  T    40 alpha 0.943950 1.052980  minus exact  4.73e-04 -2.92e-04  gtyy -0.0489 0.0526 K 7.5e-03 Theta 7.0e-05 Z 6.6e-05
+  T    60 alpha 0.933101 1.064611  minus exact -1.65e-03  3.80e-03  gtyy -0.0424 0.0460 K 4.7e-04 Theta 2.2e-04 Z 2.1e-04
+  T    80 alpha 0.951420 1.051451  minus exact  1.67e-02 -1.18e-02  gtyy -0.0502 0.0347 K 6.5e-03 Theta 4.8e-04 Z 5.6e-04
+  T   100 alpha 0.936215 1.075520  minus exact -7.35e-03  2.39e-02  gtyy -0.0760 0.0138 K 3.9e-04 Theta 6.7e-04 Z 5.5e-04
+  T   120 alpha 0.953911 1.059956  minus exact  2.46e-02 -9.84e-03  gtyy -0.1220 -0.0605 K 3.5e-03 Theta 9.0e-04 Z 7.3e-04
+gauge-wave-0.1_2_z4c_0.02_0_0.25_200_log-zero_every=2
+  T     0 alpha 0.948683 1.048809  minus exact -4.90e-11 -3.00e-11  gtyy -0.0313 0.0357 K -3.0e-18 Theta 0.0e+00 Z 9.3e-08
+  T    20 alpha 0.929240 1.069040  minus exact  3.28e-05 -3.26e-05  gtyy -0.0259 0.0260 K -3.4e-03 Theta 9.9e-06 Z 6.8e-06
+  T    40 alpha 0.943458 1.053237  minus exact -1.95e-05 -3.61e-05  gtyy -0.0154 0.0143 K 2.9e-03 Theta 7.6e-05 Z 5.3e-05
+  T    60 alpha 0.934771 1.060525  minus exact  1.83e-05 -2.86e-04  gtyy -0.0303 0.0337 K 2.6e-04 Theta 2.3e-04 Z 1.5e-04
+  T    80 alpha 0.933139 1.062950  minus exact -1.54e-03 -2.82e-04  gtyy -0.0315 0.0364 K -1.6e-03 Theta 4.7e-04 Z 3.5e-04
+  T   100 alpha 0.942334 1.045269  minus exact -1.24e-03 -6.40e-03  gtyy -0.0081 0.0088 K 1.2e-03 Theta 1.0e-03 Z 7.8e-04
+  T   120 alpha 0.916889 1.046268  minus exact -1.25e-02 -2.35e-02  gtyy -0.0248 0.0375 K 1.4e-03 Theta 2.1e-03 Z 1.6e-03
+    # crash: non-finite at T = 166
+gauge-wave-0.1_2_z4c_0.02_0_0.25_200_puncture-ch_every=2
+  T     0 alpha 0.948683 1.048809  minus exact -4.90e-11 -3.00e-11  gtyy -0.0313 0.0357 K -3.0e-18 Theta 0.0e+00 Z 9.3e-08
+  T    20 alpha 0.929194 1.069061  minus exact -1.36e-05 -1.08e-05  gtyy -0.0500 0.0565 K 1.0e-03 Theta 1.2e-05 Z 7.8e-06
+  T    40 alpha 0.943933 1.052807  minus exact  4.56e-04 -4.65e-04  gtyy -0.0487 0.0527 K 7.4e-03 Theta 9.2e-05 Z 6.1e-05
+  T    60 alpha 0.932161 1.064593  minus exact -2.59e-03  3.78e-03  gtyy -0.0423 0.0472 K 2.7e-04 Theta 3.1e-04 Z 2.2e-04
+  T    80 alpha 0.947940 1.048830  minus exact  1.33e-02 -1.44e-02  gtyy -0.0456 0.0350 K 5.0e-03 Theta 9.9e-04 Z 6.0e-04
+  T   100 alpha 0.931835 1.052853  minus exact -1.17e-02  1.19e-03  gtyy -0.0733 0.0295 K 2.8e-03 Theta 2.7e-03 Z 1.6e-03
+  T   120 alpha 0.897087 1.009664  minus exact -3.23e-02 -6.01e-02  gtyy -0.1325 -0.0209 K -5.7e-03 Theta 9.2e-03 Z 1.3e-02
+gauge-wave-0.1_2_z4c_0.02_0_0.25_200_puncture-ch_every=2_eta=0
+  T     0 alpha 0.948683 1.048809  minus exact -4.90e-11 -3.00e-11  gtyy -0.0313 0.0357 K -3.0e-18 Theta 0.0e+00 Z 9.3e-08
+    # crash: non-finite at T = 16
+gauge-wave-0.1_2_z4c_0.02_0_0.25_200_puncture-ch_every=2_project=step
+  T     0 alpha 0.948683 1.048809  minus exact -4.90e-11 -3.00e-11  gtyy -0.0313 0.0357 K -3.0e-18 Theta 0.0e+00 Z 9.3e-08
+  T    20 alpha 0.929192 1.069061  minus exact -1.55e-05 -1.15e-05  gtyy -0.0500 0.0565 K 1.0e-03 Theta 1.2e-05 Z 7.8e-06
+  T    40 alpha 0.943943 1.052784  minus exact  4.66e-04 -4.89e-04  gtyy -0.0487 0.0527 K 7.4e-03 Theta 9.2e-05 Z 6.1e-05
+  T    60 alpha 0.932063 1.064659  minus exact -2.69e-03  3.85e-03  gtyy -0.0425 0.0472 K 2.6e-04 Theta 3.1e-04 Z 2.2e-04
+  T    80 alpha 0.947672 1.048812  minus exact  1.30e-02 -1.44e-02  gtyy -0.0450 0.0349 K 4.9e-03 Theta 9.9e-04 Z 5.9e-04
+  T   100 alpha 0.933468 1.050214  minus exact -1.01e-02 -1.45e-03  gtyy -0.0723 0.0299 K 3.4e-03 Theta 2.7e-03 Z 1.7e-03
+  T   120 alpha 0.902724 0.998785  minus exact -2.66e-02 -7.10e-02  gtyy -0.1388 -0.0178 K -4.0e-03 Theta 9.6e-03 Z 1.5e-02
+gauge-wave-0.1_2_z4c_0.02_1_0.25_200_puncture-ch_every=2
+  T     0 alpha 0.948683 1.048809  minus exact -4.90e-11 -3.00e-11  gtyy -0.0313 0.0357 K -3.0e-18 Theta 0.0e+00 Z 9.3e-08
+  T    20 alpha 0.929214 1.069071  minus exact  6.62e-06 -1.14e-06  gtyy -0.0499 0.0565 K 1.0e-03 Theta 9.6e-06 Z 8.0e-06
+  T    40 alpha 0.943832 1.053227  minus exact  3.55e-04 -4.54e-05  gtyy -0.0489 0.0529 K 7.5e-03 Theta 7.0e-05 Z 6.8e-05
+  T    60 alpha 0.934881 1.063697  minus exact  1.28e-04  2.89e-03  gtyy -0.0405 0.0454 K 6.1e-04 Theta 2.3e-04 Z 2.1e-04
+  T    80 alpha 0.948440 1.060483  minus exact  1.38e-02 -2.75e-03  gtyy -0.0541 0.0455 K 7.0e-03 Theta 4.8e-04 Z 4.8e-04
+  T   100 alpha 0.954617 1.079461  minus exact  1.10e-02  2.78e-02  gtyy -0.0697 0.0300 K 4.9e-03 Theta 7.4e-04 Z 4.4e-04
+  T   120 alpha 0.980736 1.098713  minus exact  5.14e-02  2.89e-02  gtyy -0.1058 -0.0153 K 4.4e-03 Theta 2.9e-03 Z 1.1e-03
+gauge-wave-0.1_2_z4c_0.02_1_0.25_200_puncture-ch_every=2_project=step
+  T     0 alpha 0.948683 1.048809  minus exact -4.90e-11 -3.00e-11  gtyy -0.0313 0.0357 K -3.0e-18 Theta 0.0e+00 Z 9.3e-08
+  T    20 alpha 0.929213 1.069071  minus exact  5.37e-06 -1.63e-06  gtyy -0.0499 0.0565 K 1.0e-03 Theta 9.4e-06 Z 8.0e-06
+  T    40 alpha 0.943839 1.053210  minus exact  3.62e-04 -6.24e-05  gtyy -0.0489 0.0529 K 7.5e-03 Theta 7.0e-05 Z 6.7e-05
+  T    60 alpha 0.934814 1.063745  minus exact  6.12e-05  2.93e-03  gtyy -0.0406 0.0454 K 6.0e-04 Theta 2.2e-04 Z 2.1e-04
+  T    80 alpha 0.948716 1.060086  minus exact  1.40e-02 -3.15e-03  gtyy -0.0537 0.0455 K 7.0e-03 Theta 4.7e-04 Z 4.9e-04
+  T   100 alpha 0.955905 1.077449  minus exact  1.23e-02  2.58e-02  gtyy -0.0686 0.0305 K 5.4e-03 Theta 7.5e-04 Z 4.8e-04
+  T   120 alpha 0.986086 1.093138  minus exact  5.67e-02  2.33e-02  gtyy -0.1015 -0.0141 K 5.3e-03 Theta 2.7e-03 Z 1.1e-03
+gauge-wave-0.1_2_z4c_1_0_0.25_200_puncture-ch_every=2
+  T     0 alpha 0.948683 1.048809  minus exact -4.90e-11 -3.00e-11  gtyy -0.0313 0.0357 K -3.0e-18 Theta 0.0e+00 Z 9.3e-08
+  T    20 alpha 0.929190 1.069062  minus exact -1.69e-05 -1.02e-05  gtyy -0.0500 0.0565 K 1.0e-03 Theta 1.1e-05 Z 6.4e-06
+  T    40 alpha 0.943905 1.052793  minus exact  4.28e-04 -4.80e-04  gtyy -0.0487 0.0527 K 7.4e-03 Theta 7.5e-05 Z 3.7e-05
+  T    60 alpha 0.932043 1.064256  minus exact -2.71e-03  3.45e-03  gtyy -0.0419 0.0472 K 3.3e-04 Theta 2.2e-04 Z 1.2e-04
+  T    80 alpha 0.948299 1.048886  minus exact  1.36e-02 -1.43e-02  gtyy -0.0474 0.0406 K 6.3e-03 Theta 6.6e-04 Z 2.4e-04
+  T   100 alpha 0.935584 1.056006  minus exact -7.99e-03  4.34e-03  gtyy -0.0479 0.0258 K 6.8e-04 Theta 1.4e-03 Z 4.4e-04
+  T   120 alpha 0.932048 1.042707  minus exact  2.70e-03 -2.71e-02  gtyy -0.0812 -0.0034 K 5.2e-04 Theta 2.9e-03 Z 1.1e-03
+gauge-wave-0.1_2_z4c_1_1_0.25_200_puncture-ch_every=2_project=step
+  T     0 alpha 0.948683 1.048809  minus exact -4.90e-11 -3.00e-11  gtyy -0.0313 0.0357 K -3.0e-18 Theta 0.0e+00 Z 9.3e-08
+  T    20 alpha 0.929209 1.069071  minus exact  1.79e-06 -1.22e-06  gtyy -0.0499 0.0565 K 1.0e-03 Theta 8.9e-06 Z 6.3e-06
+  T    40 alpha 0.943810 1.053182  minus exact  3.34e-04 -9.08e-05  gtyy -0.0489 0.0529 K 7.5e-03 Theta 5.3e-05 Z 4.1e-05
+  T    60 alpha 0.934406 1.063399  minus exact -3.47e-04  2.59e-03  gtyy -0.0403 0.0456 K 6.3e-04 Theta 1.4e-04 Z 1.1e-04
+  T    80 alpha 0.945550 1.059743  minus exact  1.09e-02 -3.49e-03  gtyy -0.0532 0.0478 K 6.9e-03 Theta 3.0e-04 Z 2.1e-04
+  T   100 alpha 0.941746 1.082111  minus exact -1.82e-03  3.04e-02  gtyy -0.0625 0.0386 K 2.1e-03 Theta 3.6e-04 Z 2.5e-04
+  T   120 alpha 0.975982 1.079064  minus exact  4.66e-02  9.26e-03  gtyy -0.0723 0.0075 K 5.7e-03 Theta 7.9e-04 Z 6.0e-04
+gauge-wave-0.1_4_z4c_0.02_0_0.25_200_puncture-ch_every=2
+  T     0 alpha 0.948683 1.048809  minus exact -4.90e-11 -3.00e-11  gtyy -0.0313 0.0357 K -2.3e-17 Theta 0.0e+00 Z 5.8e-09
+  T    20 alpha 0.929205 1.069067  minus exact -2.14e-06 -4.70e-06  gtyy -0.0499 0.0565 K 1.0e-03 Theta 7.7e-07 Z 4.7e-07
+  T    40 alpha 0.943501 1.053238  minus exact  2.40e-05 -3.44e-05  gtyy -0.0489 0.0532 K 7.5e-03 Theta 9.3e-06 Z 6.2e-06
+  T    60 alpha 0.934539 1.061056  minus exact -2.14e-04  2.45e-04  gtyy -0.0385 0.0454 K 8.6e-04 Theta 6.8e-05 Z 6.1e-05
+  T    80 alpha 0.936599 1.061293  minus exact  1.92e-03 -1.94e-03  gtyy -0.0521 0.0538 K 5.8e-03 Theta 3.9e-04 Z 2.9e-04
+  T   100 alpha 0.928787 1.068044  minus exact -1.48e-02  1.64e-02  gtyy -0.0495 0.0424 K -7.7e-04 Theta 1.6e-03 Z 1.1e-03
+  T   120 alpha 0.923637 1.041835  minus exact -5.71e-03 -2.80e-02  gtyy -0.0870 0.0125 K -2.0e-03 Theta 6.6e-03 Z 5.4e-03
+gauge-wave-0.1_4_z4c_1_1_0.25_200_puncture-ch_every=2_project=step
+  T     0 alpha 0.948683 1.048809  minus exact -4.90e-11 -3.00e-11  gtyy -0.0313 0.0357 K -2.3e-17 Theta 0.0e+00 Z 5.8e-09
+  T    20 alpha 0.929206 1.069068  minus exact -1.07e-06 -4.20e-06  gtyy -0.0499 0.0565 K 1.0e-03 Theta 6.2e-07 Z 4.8e-07
+  T    40 alpha 0.943495 1.053263  minus exact  1.76e-05 -9.40e-06  gtyy -0.0489 0.0532 K 7.5e-03 Theta 7.0e-06 Z 5.5e-06
+  T    60 alpha 0.934714 1.060989  minus exact -3.82e-05  1.78e-04  gtyy -0.0384 0.0453 K 9.0e-04 Theta 4.5e-05 Z 4.0e-05
+  T    80 alpha 0.935921 1.063099  minus exact  1.24e-03 -1.32e-04  gtyy -0.0521 0.0542 K 5.6e-03 Theta 1.9e-04 Z 1.4e-04
+  T   100 alpha 0.941904 1.060793  minus exact -1.67e-03  9.13e-03  gtyy -0.0371 0.0347 K 2.4e-03 Theta 5.2e-04 Z 4.2e-04
+  T   120 alpha 0.963922 1.066883  minus exact  3.46e-02 -2.92e-03  gtyy -0.0567 0.0231 K 5.7e-03 Theta 7.2e-04 Z 4.3e-04
+gauge-wave-0.1_8_z4c_0.02_0_0.25_160_puncture-ch_every=2
+  T     0 alpha 0.948683 1.048809  minus exact -4.90e-11 -3.00e-11  gtyy -0.0313 0.0357 K -6.7e-18 Theta 0.0e+00 Z 3.6e-10
+  T    20 alpha 0.929206 1.069073  minus exact -1.18e-06  5.22e-07  gtyy -0.0499 0.0565 K 1.0e-03 Theta 4.8e-08 Z 2.8e-08
+  T    40 alpha 0.943478 1.053270  minus exact  1.39e-06 -2.35e-06  gtyy -0.0489 0.0532 K 7.5e-03 Theta 6.2e-07 Z 3.9e-07
+  T    60 alpha 0.934738 1.060824  minus exact -1.47e-05  1.33e-05  gtyy -0.0383 0.0453 K 9.2e-04 Theta 8.3e-06 Z 7.5e-06
+  T    80 alpha 0.934793 1.063072  minus exact  1.12e-04 -1.59e-04  gtyy -0.0517 0.0549 K 5.4e-03 Theta 1.2e-04 Z 1.0e-04
+  T   100 alpha 0.940712 1.053851  minus exact -2.86e-03  2.19e-03  gtyy -0.0353 0.0357 K 3.0e-03 Theta 1.1e-03 Z 1.0e-03
+  T   120 alpha 0.920832 1.054391  minus exact -8.52e-03 -1.54e-02  gtyy -0.0741 0.0230 K -5.7e-03 Theta 8.0e-03 Z 7.9e-03

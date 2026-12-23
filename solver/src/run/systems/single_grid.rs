@@ -10,6 +10,8 @@ use crate::run::observer::{ObserveCx, Observer};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
 use crate::run::simulation::{sphere_key, Error, Evolver, View};
+use crate::spacetime::chi_floor::FloorCount;
+use crate::spacetime::damping::DampingLoad;
 use crate::analysis::sphere::SphereQuadrature;
 
 /// What Simulation's observers see: the evolver after `before_observe`, the Ψ₄ samples of the step.
@@ -76,6 +78,15 @@ impl System for SingleGrid<'_> {
     }
     fn quick_finite(&self) -> bool {
         true
+    }
+    fn damping_load(&self, dt: f64) -> Option<DampingLoad> {
+        // (the host's view is up to date on sample steps only)
+        let (damping, limit) = self.evolver.damping().filter(|_| self.sample_step)?;
+        DampingLoad::of(damping, dt, limit, || self.evolver.host().largest_lapse())
+    }
+    fn chi_floor(&self) -> Option<FloorCount> {
+        // (the host's view is up to date on sample steps only)
+        self.sample_step.then(|| self.evolver.host().chi_floor())
     }
     fn non_finite(&self) -> Option<String> {
         // (the evolved state is downloaded and checked when it is saved)

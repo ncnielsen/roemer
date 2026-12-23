@@ -158,7 +158,9 @@ struct Matter { double rho, s_i[3], s_ij[6], s; };
 // ---- CCZ4 / Z4cc right-hand side (solver::z4c::z4_sc_rhs_with), line by line; Rust `.sum()` starts
 // at -0.0, an explicit `let mut x = 0.0` at +0.0, as in the rest of this file. With matter.
 __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, const Matter& m, double s, double c,
-                          double k1, double k2, double eta, int evolve_lapse, int harmonic, int evolve_shift, double* r) {
+                          double kappa1, double k2, double eta, int evolve_lapse, int harmonic, int evolve_shift, int divide_by_lapse, double* r) {
+    // κ₁/α (solver::damping::Damping::split): k1 inside the brackets that α multiplies, k_out in the terms of its own
+    double k1 = divide_by_lapse ? 0.0 : kappa1, k_out = divide_by_lapse ? kappa1 : 0.0;
     double chi = fmax(u[CHI], CHI_FLOOR);
     double gt[6], at[6];
     for (int q = 0; q < 6; q++) { gt[q] = u[GT + q]; at[q] = u[AT + q]; }
@@ -285,6 +287,10 @@ __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, c
                          + s * aa + 2.0 * (1.0 - s) * c * zt_dchi)
               + lap
               + 4.0 * PI_D * alpha * (m.s + m.rho - 4.0 * (1.0 - s) * m.rho);
+    if (divide_by_lapse) {
+        dtheta -= k_out * (2.0 + k2) * theta;
+        dk += (s == 0.0 ? -3.0 * k_out * (1.0 + k2) : k_out * (1.0 - k2)) * theta;
+    }
     r[THETA] = dtheta;
     r[KHAT] = dk - 2.0 * (1.0 - s) * dtheta;
     double x[3][3];
@@ -326,6 +332,7 @@ __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, c
             v -= ghat_c[j] * d.dbeta[j][i];
         }
         v -= 2.0 * alpha * c * (2.0 / 3.0 * kd + 4.0 / 3.0 * s * theta + k1) * zt[i];
+        if (divide_by_lapse) v -= 2.0 * c * k_out * zt[i];
         {
             double t = -0.0;
             for (int j = 0; j < 3; j++) t += 16.0 * PI_D * alpha * GI(i, j) * m.s_i[j];
@@ -365,11 +372,12 @@ __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, c
 __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, const Matter& m,
                         double kappa1, double kappa2, double eta, int evolve_lapse, int harmonic,
                         int evolve_shift, double* r) {
-    // the flag word `harmonic` carries the scheme as harmonic + 2 × scheme (0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN)
-    int scheme = harmonic >> 1;
+    // the flag word `harmonic` is harmonic + 2 × scheme (0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN) + 8 × (κ₁ divided by the lapse)
+    int divide_by_lapse = harmonic >> 3;
+    int scheme = (harmonic >> 1) & 3;
     harmonic &= 1;
-    if (scheme == 1) { z4_sc_rhs(u, d, adv, m, 0.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, r); return; }
-    if (scheme == 2) { z4_sc_rhs(u, d, adv, m, 1.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, r); return; }
+    if (scheme == 1) { z4_sc_rhs(u, d, adv, m, 0.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, divide_by_lapse, r); return; }
+    if (scheme == 2) { z4_sc_rhs(u, d, adv, m, 1.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, divide_by_lapse, r); return; }
     // BSSN (Scheme::Bssn): Θ = 0, κ₁ = 0 and Γ̃_d in the Ricci tensor; Z4c takes the stored values, unchanged
     bool bssn = scheme == 3;
     double chi = fmax(u[CHI], CHI_FLOOR);  // = numerical_relativity::z4c::CHI_FLOOR
@@ -377,6 +385,8 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
     for (int c = 0; c < 6; c++) { gt[c] = u[GT + c]; at[c] = u[AT + c]; }
     double khat = u[KHAT], theta = bssn ? 0.0 : u[THETA], alpha = u[ALPHA];
     if (bssn) kappa1 = 0.0;
+    // κ₁/α (solver::damping::Damping::split)
+    double k_in = divide_by_lapse ? 0.0 : kappa1, k_alpha = divide_by_lapse ? 1.0 : alpha, k_out = divide_by_lapse ? kappa1 : 0.0;
     double dtheta[3];
     for (int k = 0; k < 3; k++) dtheta[k] = bssn ? 0.0 : d.dtheta[k];
     double gam[3] = {u[GAM], u[GAM + 1], u[GAM + 2]};
@@ -493,9 +503,10 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
         r[AT + c] = chi * (x[c] - G(i, j) * x_tr / 3.0) + alpha * (ktr * A(i, j) - 2.0 * aak) + lie_a
                   - 2.0 / 3.0 * A(i, j) * div_beta;
     }
-    r[KHAT] = -lap_alpha + alpha * (aa + ktr * ktr / 3.0) + kappa1 * (1.0 - kappa2) * alpha * theta
+    r[KHAT] = -lap_alpha + alpha * (aa + ktr * ktr / 3.0) + kappa1 * (1.0 - kappa2) * k_alpha * theta
             + 4.0 * PI_D * alpha * (m.s + m.rho);
-    if (!bssn) r[THETA] = 0.5 * alpha * (rscalar - aa + 2.0 / 3.0 * ktr * ktr - 2.0 * kappa1 * (2.0 + kappa2) * theta - 16.0 * PI_D * m.rho);
+    if (!bssn) r[THETA] = 0.5 * alpha * (rscalar - aa + 2.0 / 3.0 * ktr * ktr - 2.0 * k_in * (2.0 + kappa2) * theta - 16.0 * PI_D * m.rho);
+    if (!bssn && divide_by_lapse) r[THETA] -= k_out * (2.0 + kappa2) * theta;
     for (int i = 0; i < 3; i++) {
         double v = 0.0;
         for (int j = 0; j < 3; j++) {
@@ -511,7 +522,7 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
         double s = -0.0;
         for (int k = 0; k < 3; k++) s += gam_d[k] * d.dbeta[k][i];
         v -= s;
-        v -= 2.0 * alpha * kappa1 * (gam[i] - gam_d[i]);
+        v -= 2.0 * k_alpha * kappa1 * (gam[i] - gam_d[i]);
         r[GAM + i] = v;
     }
     if (evolve_lapse) r[ALPHA] = harmonic ? -alpha * alpha * khat : -2.0 * alpha * khat;
@@ -1046,6 +1057,31 @@ extern "C" __global__ void sample_nodes(const double* __restrict__ w, const int*
             long row = ((long)(bx + a) * n + by + b) * n + bz;
             double sz = 0.0;
             for (int c = 0; c < 4; c++) sz += wz[c] * w[(row + c) * 12 + comp];
+            sy += wy[b] * sz;
+        }
+        sum += wx[a] * sy;
+    }
+    out[t] = sum;
+}
+
+// chi and gt (fields 0 to 6 of the field-major state u) interpolated to the nodes, as sample_nodes.
+extern "C" __global__ void sample_metric(const double* __restrict__ u, const int* __restrict__ base,
+                                         const double* __restrict__ wts, double* __restrict__ out, int n, int nodes) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long)nodes * 7) return;
+    int q = t / 7, comp = t % 7;
+    int bx = base[3 * q], by = base[3 * q + 1], bz = base[3 * q + 2];
+    const double* f = u + (long)comp * n * n * n;
+    const double* wx = wts + 12 * q;
+    const double* wy = wx + 4;
+    const double* wz = wx + 8;
+    double sum = 0.0;
+    for (int a = 0; a < 4; a++) {
+        double sy = 0.0;
+        for (int b = 0; b < 4; b++) {
+            long row = ((long)(bx + a) * n + by + b) * n + bz;
+            double sz = 0.0;
+            for (int c = 0; c < 4; c++) sz += wz[c] * f[row + c];
             sy += wy[b] * sz;
         }
         sum += wx[a] * sy;

@@ -911,6 +911,7 @@ impl FluidZ4c {
         let (kz, kf) = self.rates()?;
         comb(1.0 / 3.0, &z0, 2.0 / 3.0, &z2, 2.0 / 3.0 * dt, &kz, self.grid.raw_mut());
         self.fluid.u = combf(1.0 / 3.0, &u0, 2.0 / 3.0, &u2, 2.0 / 3.0 * dt, &kf);
+        self.grid.end_step(&self.params);
         self.fluid.refresh_metric(&self.grid);
         self.fluid.update_primitives()
     }

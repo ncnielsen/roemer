@@ -9,8 +9,8 @@ Blocks marked *(rehearsed)* were run on 23 December in copies of both repositori
 
 | | Condition | Where to look |
 |---|---|---|
-| a | processor suite and emulated GPU suite of 882b7e78: 0 failed | the 32-thread machine |
-| b | the four card tests of 882b7e78: 0 failed, 37 of 37 quantities `ok` | `~/runs/card014.log` there |
+| a | processor suite and emulated GPU suite of 882b7e78: 0 failed | **met**, 23 December, 11:27: 810 and 157 passed |
+| b | the four card tests of 882b7e78: 0 failed, 37 of 37 quantities `ok` | golden 22 of 22 and run files 6 of 6: **met**. Open: the integration test and the GPU suite, `~/runs/card014.log` on the GPU machine |
 | c | no code has changed since: `git diff --stat 882b7e78 release/0.14 -- '*.rs' '*.cu' '*.toml'` prints nothing | here |
 | d | the AMD tests: **passed** (all) or **not run**; after Thursday 24 December, afternoon, "not run". If only a part has passed, neither wording fits: write which tests passed and which failed | `~/roemer-amd/` of that computer |
 
@@ -24,7 +24,7 @@ export MAIN=/home/ncn/git/tensor GUIDE=/home/ncn/git/tensor-guide WWW=/home/ncn/
 export DOC=context_ai_assisted_development/08_documentation R="python3 benchmarks/tools/release_record.py"
 export TESTED=882b7e782d609c8d64171d810fde022e25b76f43
 export DAY=24                       # the day of the release in December 2026, two digits
-export THREADS=                     # the threads of the two processor suites, as they were run
+export THREADS=12                   # the threads of the two processor suites, as they were run
 export AMD=no                       # yes only if ALL tests passed on the RX 9070 XT
 export AMD_TESTS=0 ROCM=0           # with AMD=yes: the number of tests and ROCm's version, from the summary
 export LOGS=$REL/target/release-logs; mkdir -p $LOGS
@@ -41,17 +41,17 @@ git diff --stat $TESTED HEAD -- '*.rs' '*.cu' '*.toml' '*.sh'    # nothing
 
 ## 2. The logs
 
-The names on the other machine are not known here: look first, then copy each suite's log under the name used below. If one file holds several suites, cut it: one suite, one file.
-
 ```sh
-ssh gpu 'ls -la ~/runs/*014* ~/runs/suite_release* ~/git/*/benchmarks/regression/logs 2>/dev/null | tail -40'
-scp gpu:FILE $LOGS/cpu.log             # processor suite
-scp gpu:FILE $LOGS/emulated.log        # emulated GPU suite
-scp gpu:FILE $LOGS/gpu.log             # GPU suite on the card, with the ignored tests
-scp gpu:FILE $LOGS/golden.log          # golden runs on the card
-scp gpu:FILE $LOGS/both.log            # run files on both devices
-scp gpu:FILE $REL/benchmarks/regression/logs/release_0.14.0.log   # integration test
+scp gpu:runs/suite_release_0.14_cpu.log $LOGS/cpu.log            # processor suite
+scp gpu:runs/suite_release_0.14_gpu.log $LOGS/emulated.log       # emulated GPU suite ("gpu" in its name, but no card)
+scp gpu:runs/card014_gpu.log $LOGS/gpu.log                       # GPU suite on the card, with the ignored tests
+scp gpu:runs/card014_golden.log $LOGS/golden.log                 # golden runs on the card
+scp gpu:runs/card014_runfiles.log $LOGS/both.log                 # run files on both devices
+scp gpu:runs/card014_integration.log $REL/benchmarks/regression/logs/release_0.14.0.log   # integration test
+head -6 $REL/benchmarks/regression/logs/release_0.14.0.log       # must show "# git 882b7e78…" and "# GPU: …"
 ```
+
+If the last line shows no such head, the file is only the screen's output: take the log that `benchmarks/regression/run.sh` wrote itself (its last line, `log: …`, names it).
 
 With `AMD=yes` also the folder `~/roemer-amd/<commit>_<card>_<rocm>/` of the AMD computer, to `$LOGS/amd/`.
 
@@ -172,9 +172,14 @@ git diff --stat | tail -3
 
 Look at `index.html`, `verification/neutron-stars.html`, `scalability.html` and `docs/validation.html` in a browser. Do not commit yet: step 12 builds the pages again.
 
-## 9. STOP: the Author's yes
+## 9. STOP: may it be published?
 
-**Nothing below is done without it.** To show: `$R show 0.14.0`, the changelog's first page, the pages of step 8, and which AMD wording was taken. A published version can't be replaced, only yanked: a mistake after this point means 0.14.1.
+D69 (`distribution_plan.md`, 23 December): 0.14.0 is published on Thursday 24 December without asking again, **if every test on the processor and on the RTX 4090 has passed**; AMD is waited for until that afternoon.
+
+- [ ] It is that day, and `$R check 0.14.0` says "complete, and every suite passed".
+- [ ] Step 8 ended with "0 problems" and nothing waits for a value.
+
+If one of them does not hold, or only a part of the AMD tests has passed, **nothing below is done, and the Author is asked.** A published version can't be replaced, only yanked: a mistake after this point means 0.14.1.
 
 ## 10. The tag
 

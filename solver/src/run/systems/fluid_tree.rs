@@ -24,6 +24,7 @@
 use super::point_star::Tracers;
 use super::star_tracking::Lost;
 use super::tree;
+use super::vacuum_tree::{chi_floor, largest_lapse};
 use crate::run::checkpoint::{Checkpoint, Section};
 use crate::hydro::fluid_budget::FluidBudget;
 use crate::hydro::fluid_cells::CellFluid;
@@ -38,6 +39,8 @@ use crate::run::Env;
 use crate::run::runfile::{ObserveSpec, RunFile};
 use crate::run::runner::refined_fluid::{first_non_finite_at, follow_targets, horizon_cadence, non_finite_anywhere, parse_pending, point_source, resumed_excision_radius, BUDGET_PENDING, EXCISION_RADIUS, FLUID_INTERVENTIONS, HORIZON_CENTRES};
 use crate::run::runner::{box_at, key_f64, key_usize, waves_columns, waves_row, Backend, RefinedFluidStepper};
+use crate::spacetime::chi_floor::FloorCount;
+use crate::spacetime::damping::{DampingLimit, DampingLoad};
 use std::path::{Path, PathBuf};
 
 /// The checkpoint section that says until when a run was on several cards, whose ghost cells that fell back are not
@@ -203,6 +206,13 @@ impl System for FluidTreeSystem {
     }
     fn quick_finite(&self) -> bool {
         self.ft.tree.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite())) && self.ft.fluids.iter().flatten().all(|f| f.u.iter().flatten().all(|v| v.is_finite()))
+    }
+    fn damping_load(&self, dt: f64) -> Option<DampingLoad> {
+        let damping = if self.ft.cowling { return None } else { self.ft.params.damping };
+        DampingLoad::of(damping, dt, DampingLimit::Rk3, || largest_lapse(&self.ft.tree))
+    }
+    fn chi_floor(&self) -> Option<FloorCount> {
+        Some(chi_floor(&self.ft.tree))
     }
     fn non_finite(&self) -> Option<String> {
         // the whole state (every box's spacetime, its parent's earlier state, the fluid's conserved and primitive
@@ -978,6 +988,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     for (k, v) in attrs {
         out.set_attr(k, v);
     }
+    crate::analysis::psi4::note_vectors(rf, &mut out);
     for (table, note) in &notes {
         out.set_attr(table, note);
     }
@@ -1049,6 +1060,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
                 t0 = op.clock.t0.unwrap_or(0.0);
                 env.out = op.output()?;
                 crate::run::note_resume(&mut env.out, attrs, t0 + first as f64 * dt);
+                crate::analysis::psi4::note_vectors_resumed(rf, &mut env.out, t0 + first as f64 * dt);
                 env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
                 lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
             }

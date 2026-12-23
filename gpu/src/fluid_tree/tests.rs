@@ -2517,11 +2517,11 @@ fn band_speed_stars() {
         };
         let minmod = time(&mut |g| {
             g.prolong_mode = 0;
-            g.fill(1, 0, 0.5, false).unwrap();
+            g.fill(1, 0, 0.5, false, false).unwrap();
         });
         let mc = time(&mut |g| {
             g.prolong_mode = 1;
-            g.fill(1, 0, 0.5, false).unwrap();
+            g.fill(1, 0, 0.5, false, false).unwrap();
         });
         let rad = if m1 { time(&mut |g| g.fill_rad(1, 0, false, 0.5, 0.0, 1.0).unwrap()) } else { 0.0 };
         println!("band speed, star, {name}, {n0} and {n1} points: a coarse step {step:.2} ms; one fill of level 1: minmod {minmod:.3} ms, MC with its fall-back {mc:.3} ms, radiation {rad:.3} ms; digest {digest:016x}");

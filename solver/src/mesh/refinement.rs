@@ -176,6 +176,7 @@ impl Refined {
         let k4 = g.rhs(params, eps_ko);
         g.raw_mut().iter_mut().enumerate().for_each(|(i, v)| *v = y0[i] + dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
         fill(g, 1.0);
+        g.end_step(params);
     }
 
     /// Advance level `l` (and all finer levels) by `dt`, the parent state being interpolated

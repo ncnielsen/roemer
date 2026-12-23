@@ -20,6 +20,8 @@ use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
 use crate::run::runfile::{ObserveSpec, RunFile};
+use crate::spacetime::chi_floor::FloorCount;
+use crate::spacetime::damping::{DampingLimit, DampingLoad};
 use crate::run::runner::{box_at, half_width, key_f64, key_usize, waves_columns, waves_row, Backend, RefinedStepper, SharedTagger};
 use std::time::Instant;
 
@@ -72,6 +74,16 @@ impl VacuumTree {
     }
 }
 
+/// The largest lapse on the boxes of `r`.
+pub(crate) fn largest_lapse(r: &RefinedTree) -> f64 {
+    r.levels.iter().flatten().fold(f64::NEG_INFINITY, |m, b| m.max(b.grid.largest_lapse()))
+}
+
+/// The points of the boxes of `r` at which the floor of χ acts.
+pub(crate) fn chi_floor(r: &RefinedTree) -> FloorCount {
+    r.levels.iter().flatten().fold(FloorCount::NONE, |c, b| c.and(b.grid.chi_floor()))
+}
+
 impl System for VacuumTree {
     fn kind(&self) -> SystemKind {
         SystemKind::VacuumTree
@@ -121,6 +133,12 @@ impl System for VacuumTree {
     }
     fn quick_finite(&self) -> bool {
         self.r.levels.iter().flatten().all(|n| n.grid.raw().iter().all(|v| v.is_finite()))
+    }
+    fn damping_load(&self, dt: f64) -> Option<DampingLoad> {
+        DampingLoad::of(self.params.damping, dt, DampingLimit::Rk4, || largest_lapse(&self.r))
+    }
+    fn chi_floor(&self) -> Option<FloorCount> {
+        Some(chi_floor(&self.r))
     }
     fn non_finite(&self) -> Option<String> {
         let older_ok = (0..self.r.levels.len()).all(|l| (0..self.r.levels[l].len()).all(|i| self.r.older(l, i).is_none_or(|o| o.iter().all(|v| v.is_finite()))));
@@ -380,7 +398,7 @@ impl Observer for VacObserver {
         let v = tree_of(cx);
         if let (Some((sphere, flux)), Some((_, e))) = (self.flux.as_mut(), self.st.flux.as_mut()) {
             let c = &v.r.levels[0][0].grid;
-            let psi4 = crate::analysis::psi4::sample_psi4(&c.weyl_fields(), c.n(), c.h(), sphere);
+            let psi4 = crate::analysis::psi4::sample_psi4(&c.weyl_fields(), c.metric_fields(), c.n(), c.h(), sphere);
             let (de, _) = flux.add(&psi4, cx.dt);
             *e += de * cx.dt;
         }
@@ -428,7 +446,7 @@ impl Observer for VacObserver {
             "psi4" => {
                 let (sphere, _) = self.flux.as_ref().expect("a psi4 observer");
                 let c = &r.levels[0][0].grid;
-                let psi4 = crate::analysis::psi4::sample_psi4(&c.weyl_fields(), c.n(), c.h(), sphere);
+                let psi4 = crate::analysis::psi4::sample_psi4(&c.weyl_fields(), c.metric_fields(), c.n(), c.h(), sphere);
                 let m = |l: i64, mm: i64| {
                     let v = crate::analysis::psi4::psi4_mode(sphere, &psi4, l, mm);
                     (v[0] * v[0] + v[1] * v[1]).sqrt()
@@ -662,6 +680,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     for (k, v) in attrs {
         out.set_attr(k, v);
     }
+    crate::analysis::psi4::note_vectors(rf, &mut out);
     // the extensions' tables set up their physics on the filled boxes (a checkpoint, if any, is restored later)
     for (table, p) in reg.physics_of(rf)? {
         if let Some(note) = p.setup_tree(&mut r, rf).map_err(|e| e.or_kind(crate::Error::initial_data).map_message(|m| format!("[{table}] {m}")))? {
@@ -716,6 +735,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
                 env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
                 env.out = op.output()?;
                 crate::run::note_resume(&mut env.out, attrs, t0 + first as f64 * dt);
+                crate::analysis::psi4::note_vectors_resumed(rf, &mut env.out, t0 + first as f64 * dt);
                 env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
                 lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
             }

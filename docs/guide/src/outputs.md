@@ -43,7 +43,8 @@ name, n, h, amplitude, M_ctt, radius, E_rad, J_rad, E_caps, J_caps, seconds
 ```
 
 - `M_ctt`: the ADM mass of the initial data.
-- `E_rad`, `J_rad`: radiated energy and angular momentum (time-domain integration of Ψ₄).
+- `E_rad`, `J_rad`: radiated energy and angular momentum (time-domain integration of Ψ₄ at
+  [finite radius](validation.md#psi4-finite-radius)).
 - `E_caps`, `J_caps`: the same over the polar caps only.
 - `seconds`: wall time.
 
@@ -99,6 +100,17 @@ At the end the attribute `fluid_interventions` sums up the whole run (cells and 
 regrids, the zeroed fluxes and where the first one was), and the log has the same line. While the run goes on, the
 attribute `fluid_budget_pending` holds the counters of the last checkpoint, for a resume.
 
+## Where the floor of χ acts: the `chi_floor` attribute
+
+The evolution uses χ = 10⁻⁶ wherever χ is smaller. This is meant for the few points next to a black hole's puncture, where χ = ψ⁻⁴
+goes to 0. When it happens the log says so once, and the output has the attribute `chi_floor`: when it was first seen, at how many of
+the grid points at most (all boxes, their ghost points included) and when, and the smallest χ and when. A run without the
+attribute never met the floor when it was looked at: at the start, at the end and whenever an observer is due.
+
+A few points at a puncture are normal. Many points, or any in a spacetime without a black hole, mean that the run no longer solves the
+equations from the first time given: see [cosmology](cosmology.md) for a universe that grows a thousandfold. `roemer testbed` writes the
+same line to its provenance file.
+
 ## 3D output and visualisations: the `fields` observer
 
 Numbers tell you what happened; pictures let you see it. A `fields` observer in a
@@ -125,9 +137,9 @@ plane_at = 0.0                         # optional, with plane: where the plane l
   curvature);
 - `H` (the Hamiltonian constraint) and `M` (|M| = (γ^ij M_i M_j)^½, the momentum constraint);
 - `psi4_re`, `psi4_im` and `abs_psi4`: the Weyl scalar Ψ₄, computed at each point exactly as the `waves`
-  observer computes it (the same Weyl parts and the same tetrad, centred on `[grid] centre`), so at a grid
+  observer computes it (the same Weyl parts and the same tetrad, with angular vectors orthonormal in the grid's metric, centred on `[grid] centre`), so at a grid
   point the field is computationally equivalent (identical to the last bit) to what the wave extraction finds there. It is radiation only in the wave zone; near the black holes it is
-  just a curvature component;
+  just a curvature component. On a sphere it differs from its [value at infinity](validation.md#psi4-finite-radius);
 - in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector);
 - with the M1 neutrino transport, `nu_E` (the radiation's energy density E of ν_e, ν̄_e, ν_x, code units, three
   components) and `nu_flux_factor` (|F|/E of each: 0 for trapped radiation at rest, 1 for free streaming).

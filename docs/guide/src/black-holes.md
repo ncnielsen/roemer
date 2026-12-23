@@ -117,12 +117,12 @@ with such a paper it can help to run its own formulation. So BSSN is there as an
 BSSN with the conformal factor χ = ψ⁻⁴ of Brügmann et al. 2008 (Phys. Rev. D 77, 024027, Sec. II.B–C):
 - Θ is not evolved. It stays zero in the state, so K̂ is K, and initial data, output, checkpoints and the GPU work
   as with Z4c.
-- There's no constraint damping, so a BSSN run file can't set `kappa1` or `kappa2`.
+- There's no constraint damping, so a BSSN run file can't set `kappa1`, `kappa2` or `divide_by_lapse`.
 - As in their code, where Γ̃ⁱ appears undifferentiated, the one computed from γ̃ is used. In our equations that
   touches a single term of the Ricci tensor; the Γ̃ⁱ equation already takes the computed Γ̃ⁱ in its shift terms.
 
 The gauge is the same moving-puncture gauge as above. Brügmann et al. imposed det γ̃ = 1 and a trace-free Ã at
-every step; we don't, in BSSN as in Z4c.
+every step; we do so only on request, in BSSN as in Z4c (`[evolution] impose_algebraic_constraints`, see [Run files](run-files.md)).
 
 What should you expect? A single black hole (m = 1, five levels, finest spacing M/10) settles to the trumpet as
 with Z4c, with M_irr = 1.0017 at t = 60 (Z4c: 0.9954). The constraints in a shell just outside the horizon are
@@ -247,8 +247,8 @@ cargo run --release -p numerical-relativity --example head_on -- 65 0.5 4 2.0 60
 
 Here's what `head_on` gives with separation 2, n = 65, 4 levels, to t = 60. The common horizon appears at
 t ≈ 6 and settles to an irreducible mass of 0.9987 by t ≈ 15. Ψ₄₂₀ peaks about 10M after the start at the
-extraction radius 10, and the radiated energy is 9.1 × 10⁻⁴ M at that radius; but R = 10 is too close to the
-holes. Extrapolated to infinity from several radii the energy is 5.6–5.9 × 10⁻⁴ M
+extraction radius 10, and the radiated energy is 9.1 × 10⁻⁴ M at that radius in the stored output, whose Ψ₄ has flat angular vectors (about 6.2 × 10⁻⁴ M
+[with that taken off](validation.md#psi4-finite-radius)); but R = 10 is too close to the holes. Extrapolated to infinity from several radii the energy is 5.6–5.9 × 10⁻⁴ M
 (`benchmarks/results/black_holes/head_on_waves.md`), so 1 − E_rad = 0.9994 against the horizon's 0.9987. The
 published 5.56 × 10⁻⁴ M (Sperhake et al. 2011) is close, but the runs start differently (a close start carries
 spurious initial radiation and less infall), so that comparison is a plausibility check, not a validation. One thing to be aware of: after

@@ -21,6 +21,8 @@ use crate::run::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::run::runner::{key_f64, key_usize, Backend, StarStepper};
 use crate::initial_data::punctures::InitialLapse;
 use crate::spacetime::z4c_grid::Z4cGrid;
+use crate::spacetime::chi_floor::FloorCount;
+use crate::spacetime::damping::{DampingLimit, DampingLoad};
 use std::path::Path;
 
 /// The system.
@@ -84,6 +86,13 @@ impl System for PointStar {
     }
     fn quick_finite(&self) -> bool {
         self.fz.grid.raw().iter().all(|v| v.is_finite()) && self.fz.fluid.u.iter().flatten().all(|v| v.is_finite())
+    }
+    fn damping_load(&self, dt: f64) -> Option<DampingLoad> {
+        let damping = if self.cowling { return None } else { self.fz.params.damping };
+        DampingLoad::of(damping, dt, DampingLimit::Rk3, || self.fz.grid.largest_lapse())
+    }
+    fn chi_floor(&self) -> Option<FloorCount> {
+        Some(self.fz.grid.chi_floor())
     }
     fn non_finite(&self) -> Option<String> {
         let ok = self.fz.grid.raw().iter().all(|v| v.is_finite()) && self.fz.fluid.u.iter().chain(&self.fz.fluid.q).flatten().all(|v| v.is_finite());
@@ -461,6 +470,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     for (k, v) in attrs {
         out.set_attr(k, v);
     }
+    crate::analysis::psi4::note_vectors(rf, &mut out);
     out.set_attr("star", &star);
     let ext = reg.ext_observers(rf, SystemKind::PointStar, name, out_dir, None).or_kind(crate::Error::run_file)?;
     let mut slots = observers(rf, name, out_dir, &mut out, ext)?;
@@ -489,6 +499,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
                 let (first, t0) = (op.clock.step, op.clock.t0.unwrap_or(0.0));
                 env.out = op.output()?;
                 crate::run::note_resume(&mut env.out, attrs, t0 + first as f64 * dt);
+                crate::analysis::psi4::note_vectors_resumed(rf, &mut env.out, t0 + first as f64 * dt);
                 env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
                 env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
                 lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);

@@ -66,7 +66,8 @@ refused as the first argument.
 - `memory_gb`: the processor memory the run needs, and `available_gb`, what this machine has;
 - `device`, `observers` (their kinds in order), `sections` (tables such as `neutrinos`);
 - `warnings`: problems that do not stop the check (more memory than the machine has, then the boxes are not laid
-  out; a GPU file on a machine without a GPU, which `nr.run` then runs on the processor); `notes`: what the
+  out; a GPU file on a machine without a GPU, which `nr.run` then runs on the processor; a constraint damping too strong
+  for the time step); `notes`: what the
   reader says about the file (that it is format 2, for example);
 - `description`: what `roemer check` prints; `str(c)` is `"format 3: "` (or `"format 2: "`) and the description. `c.as_dict()` gives every field as a `dict`.
 
@@ -105,6 +106,8 @@ from its last checkpoint when started again.
   (NumPy arrays);
 - `e_rad_inf`, `j_z_inf`: the same from the modes extrapolated to null infinity (polynomial `order` in 1/R; needs
   more radii than `order`, otherwise these and the following are `None`);
+- `e_rad_formula`, `j_z_formula`: the same at null infinity from each sphere alone, by the published formula at order 2;
+- `notes`: what makes these numbers less certain; `vectors`: the angular vectors of the record's Ψ₄;
 - `u`: the retarded time; `psi4[(l, m)]` and `strain[(l, m)]`: complex NumPy arrays of R ψ₄,lm and R h_lm
   (h = h₊ − i h×) at infinity at the times `u`;
 - `omega0`, `dt`, `l_max`, `modes`: the fixed-frequency cut-off, the sample spacing and the modes;

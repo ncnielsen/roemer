@@ -49,6 +49,17 @@ pub enum Integrator {
     LowStorageRk4,
 }
 
+impl Integrator {
+    /// What it can damp in one step.
+    pub fn damping_limit(self) -> crate::spacetime::damping::DampingLimit {
+        use crate::spacetime::damping::DampingLimit;
+        match self {
+            Integrator::Rk4 => DampingLimit::Rk4,
+            Integrator::LowStorageRk4 => DampingLimit::LowStorageRk4,
+        }
+    }
+}
+
 /// Carpenter & Kennedy (1994), 5-stage 4th-order 2N-storage RK: du = A_i du + dt f(u); u += B_i du.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const LSRK_A: [f64; 5] = [
@@ -82,6 +93,11 @@ pub trait Evolver {
     fn before_observe(&mut self, step: usize, sample_step: bool) -> Result<()>;
     /// Ψ₄ at the nodes of a registered sphere, after [`Self::before_observe`].
     fn psi4(&mut self, sphere: &SphereQuadrature) -> Result<Vec<[f64; 2]>>;
+    /// The constraint damping it evolves with and its integrator's limit, for the warning of a damping too strong for the
+    /// time step; `None` (default): not compared.
+    fn damping(&self) -> Option<(crate::spacetime::damping::Damping, crate::spacetime::damping::DampingLimit)> {
+        None
+    }
     /// Advance by dt from time t.
     fn step(&mut self, t: f64, dt: f64) -> Result<()>;
     /// The evolved state for a checkpoint (downloaded from the GPU if needed).
@@ -211,7 +227,10 @@ impl Evolver for CpuZ4c {
         Ok(())
     }
     fn psi4(&mut self, sphere: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
-        Ok(sample_psi4(&self.weyl, self.grid.n(), self.grid.h(), sphere))
+        Ok(sample_psi4(&self.weyl, self.grid.metric_fields(), self.grid.n(), self.grid.h(), sphere))
+    }
+    fn damping(&self) -> Option<(crate::spacetime::damping::Damping, crate::spacetime::damping::DampingLimit)> {
+        Some((self.params.damping, self.integrator.damping_limit()))
     }
     fn step(&mut self, _t: f64, dt: f64) -> Result<()> {
         match self.integrator {
@@ -229,6 +248,7 @@ impl Evolver for CpuZ4c {
                         *u = *u + b * d;
                     }
                 }
+                self.grid.end_step(&self.params);
             }
         }
         Ok(())
@@ -281,7 +301,7 @@ impl Evolver for CpuLinear {
         Ok(())
     }
     fn psi4(&mut self, sphere: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
-        Ok(sample_psi4(&self.weyl, self.image.n(), self.image.h(), sphere))
+        Ok(sample_psi4(&self.weyl, self.image.metric_fields(), self.image.n(), self.image.h(), sphere))
     }
     fn step(&mut self, t: f64, dt: f64) -> Result<()> {
         let cfg = LinearConfig { source: GravitySource::Electromagnetic, current: None, eps_ko: self.eps_ko };

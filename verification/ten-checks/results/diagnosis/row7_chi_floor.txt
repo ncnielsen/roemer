@@ -1,0 +1,8 @@
+gowdy-expanding_1_ccz4_0.05_1_0.25_45_algebraic_kscale=none.csv | floor 1e-12: # crash: non-finite at T = 33 | floor 1e-6: # crash: non-finite at T = 33
+gowdy-expanding_1_d18_0.05_1_0.25_45_algebraic_kscale=none.csv | floor 1e-12: # crash: non-finite at T = 21 | floor 1e-6: # crash: non-finite at T = 21
+gowdy-expanding_1_z4c_0.05_1_0.25_45_algebraic_kscale=none.csv | floor 1e-12: 45,5.589856310621498e18,9.9999488808 | floor 1e-6: # crash: non-finite at T = 37
+gowdy-expanding_1_z4c_0.05_2_0.25_45_algebraic_kscale=none.csv | floor 1e-12: 45,5.589851592208807e18,9.9999404398 | floor 1e-6: # crash: non-finite at T = 38
+gowdy-expanding_2_ccz4_0.05_1_0.25_45_algebraic_kscale=none.csv | floor 1e-12: # crash: non-finite at T = 30 | floor 1e-6: # crash: non-finite at T = 30
+gowdy-expanding_2_d18_0.05_1_0.25_45_algebraic_kscale=none.csv | floor 1e-12: # crash: non-finite at T = 25 | floor 1e-6: # crash: non-finite at T = 25
+gowdy-expanding_2_z4c_0.05_1_0.25_45_algebraic_kscale=none.csv | floor 1e-12: 45,5.588373715227377e18,9.9973041418 | floor 1e-6: # crash: non-finite at T = 37
+gowdy-expanding_2_z4c_0.05_2_0.25_45_algebraic_kscale=none.csv | floor 1e-12: 45,5.587207854211141e18,9.9952135162 | floor 1e-6: # crash: non-finite at T = 38

@@ -50,7 +50,7 @@ The program's commands (`roemer --help` shows their options, as does the documen
 | `roemer run FILE...` | run each run file; resumable (finished runs are skipped, interrupted ones continue from their checkpoint); `--from CHECKPOINT` branches from another run |
 | `roemer check [--data] FILE...` | read each file and report the grid, the boxes and the memory, without running it; it says where the run ends when `t_end` is not a whole number of steps |
 | `roemer testbed TEST` | a standard "Apples with Apples" testbed |
-| `roemer waves FILE.h5 --mass M` | the Ψ₄ modes of a `waves` observer: radiated energy and angular momentum, extrapolation to infinity, the strain |
+| `roemer waves FILE.h5 --mass M` | the Ψ₄ modes of a `waves` observer: radiated energy and angular momentum through each sphere, at infinity from each sphere and by extrapolation, the strain |
 | `roemer cce RUN.h5` | Cauchy-characteristic extraction: the strain, news and Ψ₄ at null infinity from a `cce_worldtube` record |
 | `roemer cce memory CCE.h5` | the displacement memory and the balance-law report of a `roemer cce` output |
 | `roemer fuka-points FILE.toml`, `roemer lorene-points FILE.toml` | the grid points at which FUKA's or LORENE's exporter evaluates a binary-neutron-star data set |
@@ -108,8 +108,9 @@ let grid = Z4cGrid::new(17, 0.5, Z4cBoundary::Sommerfeld);
 ## Parameters of the Einstein evolution
 
 `z4c::Z4cParams` holds what the right-hand side needs besides the state: the **formulation** (`Formulation::Z4c`,
-the default, `Ccz4`, `Z4cc` or `Bssn`), the constraint **damping** (`Damping { kappa1, kappa2 }`, default 0.02 and
-0; BSSN has none), the **gauge** (`Gauge { lapse, shift }`), and the shift weight of the dissipation. The lapse is
+the default, `Ccz4`, `Z4cc` or `Bssn`), the constraint **damping** (`Damping { kappa1, kappa2, divide_by_lapse }`, default 0.02,
+0 and false; BSSN has none), the **gauge** (`Gauge { lapse, shift }`), the shift weight of the dissipation, and
+`impose_algebraic_constraints` (off by default: det γ̃ = 1 and tr Ã = 0 after every step). The lapse is
 `Lapse::OnePlusLog` (the default), `Harmonic` or `Frozen`; the shift is `Shift::GammaDriver { eta, coefficient }`
 (the default: η = 2 and the coefficient ¾, `Shift::gamma_driver(eta)`; `DriverCoefficient::One` gives
 ∂ₜβⁱ = Γ̃ⁱ − ηβⁱ), `Harmonic` or `Frozen`. The `with_*` methods change one part:
@@ -125,7 +126,7 @@ let slow_driver = Z4cParams::default().with_shift(Shift::gamma_driver(0.5));
 ```
 
 In a run file these are `[gauge] lapse`, `shift`, `eta`, `[evolution] formulation` and `[evolution.damping] kappa1`,
-`kappa2`.
+`kappa2`, `divide_by_lapse`.
 
 ## Fluids
 
@@ -300,7 +301,7 @@ When you write an observer, you'll often want these ready-made measurements. The
 | `constraints(r)` | Hamiltonian and momentum constraints, and the Komar residual |
 | `weyl_fields()` | The Weyl fields E_ij, B_ij |
 
-`psi4::sample_psi4` gives Ψ₄ on a sphere; `psi4::Psi4Flux` and `psi4::ffi_flux` give the
+`psi4::sample_psi4` gives Ψ₄ on a sphere from `weyl_fields()` and `metric_fields()`; `psi4::Psi4Flux` and `psi4::ffi_flux` give the
 radiated energy and angular momentum. The full API is on
 [docs.rs](https://docs.rs/numerical-relativity).
 

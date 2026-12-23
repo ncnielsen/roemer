@@ -7,7 +7,7 @@ use super::layout::{BoxAt, Interpolation, LevelPlan, Options, Spot};
 use super::link::{Link, Patience, Tag, What};
 use super::pair::Order;
 use super::route::{Mail, Post, Room, ROOMS};
-use super::stage::{Equations, Launch, Numbers};
+use super::stage::{end_step, Equations, Launch, Numbers};
 use super::machine::{Layer, Machine};
 use super::{bricks, err, measure, pair, planner, Card, LeftOut};
 use crate::device::{CudaSlice, CudaView, CudaViewMut, PushKernelArg};
@@ -612,7 +612,7 @@ impl BlockedTree {
                 self.fill_bands(l, k, s0 + frac * ds)?;
             }
         }
-        self.end_step(l)?;
+        self.end_step(l, &equations)?;
         if has_finer {
             if self.left_out != LeftOut::PatchAfter {
                 self.gather(l + 1, Patch::New)?;
@@ -637,15 +637,16 @@ impl BlockedTree {
         }
     }
 
-    /// The boxes without children end their step in the second stage array: back to their state.
-    pub(super) fn end_step(&mut self, l: usize) -> Result<(), String> {
+    /// The boxes without children end their step in the second stage array: back to their state. Then what the equations ask for at the
+    /// end of a step ([`end_step`]), before anything is sent from the new states.
+    pub(super) fn end_step(&mut self, l: usize, equations: &Equations) -> Result<(), String> {
         let Level { blocks, has_children, .. } = &mut self.levels[l];
         for b in blocks.iter_mut().filter(|b| !has_children[b.spot.bx]) {
             let c = b.spot.card;
             let last = self.work[c].stage(1, b, self.nf);
             self.cards[c].gpu.stream.memcpy_dtod(&last, &mut b.u).map_err(err)?;
         }
-        Ok(())
+        blocks.iter_mut().try_for_each(|b| end_step(&self.cards[b.spot.card], equations, &mut b.u.as_view_mut(), &b.spot))
     }
 
     /// Send the halos of the states that stage k of level l reads, and fill those that come from the same card.

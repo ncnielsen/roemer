@@ -100,7 +100,7 @@ pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, t: f64) -> Vec<f64> {
         let c = &r.levels[l][0].grid;
         let w = weyl[l].get_or_insert_with(|| c.weyl_fields());
         let sphere = crate::analysis::sphere::SphereQuadrature::new(rad, nt);
-        let psi4 = crate::analysis::psi4::sample_psi4(w, c.n(), c.h(), &sphere);
+        let psi4 = crate::analysis::psi4::sample_psi4(w, c.metric_fields(), c.n(), c.h(), &sphere);
         for v in crate::analysis::waveforms::modes(&sphere, &psi4, l_max as i64) {
             row.extend(v);
         }
@@ -849,6 +849,9 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
             "; magnetic field (ideal GRMHD, vector potential on staggered edges, generalized Lorenz gauge xi = {xi:.4}, HLLE): A_phi = A_b varpi^2 max(P - P_cut, 0)^{} about each star, P_cut = {} of the central pressure, {amp}",
             f.n_s, f.p_cut
         );
+    }
+    if rf.gauge.params.impose_algebraic_constraints {
+        s += "; det(conformal metric) = 1 and trace(conformal A) = 0 imposed after every step";
     }
     let dt = rf.evolution.courant * g.spacing;
     let end = crate::run::clock::end_beside(rf.evolution.t_end, 0.0, dt).map_or(String::new(), |e| format!("; the run ends at t = {e}"));

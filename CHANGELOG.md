@@ -60,8 +60,23 @@ All notable changes are recorded here. The format follows
 - **Too few points on a sphere are refused:** `n_theta` below `l_max` + 1 for `waves` and below 3 for `psi4`, where the modes would mix.
 - **Library:** `solve_time_symmetric` and `solve_with_momentum` of `initial_data::einstein_maxwell` return a `Result`. `analysis::waveforms::WaveAnalysis` has the new field `notes`, and is
   `#[non_exhaustive]`: `analyse` makes it.
+- **`Damping` and `TestbedRun` have a new field, `divide_by_lapse`** (false for the earlier behaviour): code that builds either with every field
+  named must add it. `Damping` is defined in `spacetime::damping` and re-exported from `spacetime::z4c`.
+- **`spacetime::testbeds::run` returns `Ended`** (the time and the reason) instead of the time alone when a testbed does not reach its end.
+- **`testbeds::TestbedRow` has a new field, `chi_floor`** (not a column of its CSV line).
+- **`Z4cParams` has a new public field, `impose_algebraic_constraints`** (`false` for the earlier behaviour): code that builds it with every field written
+  out adds it or `..Default::default()`.
 
 ### Fixed
+- **Breaking: Ψ₄ is taken with angular vectors of unit length in the grid's metric.** They had unit length in the flat metric, so Ψ₄ on a sphere of radius r
+  around mass M was too large by (1 + M/2r)⁴: 6.8 % at r = 30M, 4.1 % at 50M, 2.0 % at 100M, and the energy through one sphere by twice as much. θ̂ and φ̂ come
+  from Gram–Schmidt with the grid's metric (Brügmann et al. 2008), in one function for the processor and the GPU. Against an exact wave on a Schwarzschild hole the factor is gone
+  to 2 · 10⁻⁴. Outputs with Ψ₄ carry the attribute `psi4_vectors`; `roemer waves` and `nr.waves` correct a record without it and say so. The characteristic extraction does not use Ψ₄
+  of the grid and is unchanged. In the library `psi4_from_eb`, `electric_part`, `sample_psi4` and `waveforms::analyse` take one more argument.
+  A run resumed from an older checkpoint says from when its Ψ₄ has the new vectors (`psi4_vectors = "orthonormal from t = …"`).
+  - Golden values recorded anew (old → new; from the formula). `bl_single`: waves at r = 3 −3.4878e-5 → −1.8823e-5 (−1.8826e-5); ψ₄ (2,2) at r = 3.5 1.05013e-5 → 6.1516e-6
+    (6.156e-6); E_rad 3.0265e-11 → 1.0377e-11 (1.040e-11). The values from the formula were computed after the new ones were known.
+  - Regression references are not recorded yet. Predicted for 0.15: `r1` E_rad 0.034142 → 0.034341, J_z_rad 0.24593 → 0.24590; `headon` E_rad_r10 1.5941e-4 → 1.0790e-4.
 - **`roemer waves` lost energy where the (2,2) mode does not radiate**, as in a head-on collision along z: its default cut-off ω₀ came from that mode's noise and was too high. On a model wave
   sampled every 0.25 to 1.0 it was 4 to 17 times too high, and 36 to 95 % of the energy was missing. It now comes from the strongest mode when (2,2) stays below a tenth of it. Waves with a (2,2) mode give the
   same numbers as before. A run too short for its radii gave E = J_z = 0 at infinity; it now gives none. The command and Python (`Waves.notes`) also say when a wave has not come and gone within the run, when ω₀ lies
@@ -81,6 +96,26 @@ All notable changes are recorded here. The format follows
   parts of a source outside the bins of `RadiationIntegral` (`outside_bins`). `roemer check` prints what the run's log says before the first step.
 
 ### Added
+- **`roemer waves` gives the waves at infinity from each single sphere** by the published correction for finite radius (Nakano et al. 2015), at orders 1 and 2, beside the
+  polynomial in 1/R; `--method formula` writes them with `--out`. On a wave with a known answer that has an equal-mass binary's modes it is within 0.5 % in energy and angular momentum from r = 30M (up to 3 % if l = 3 and 4 are strong at low frequency), where the
+  polynomial of order 1 from r = 30, 40 and 50M is more than 4 % too high in energy.
+- **`roemer waves` and `nr.waves` note what makes their numbers less certain**: spheres that disagree, a polynomial over radii less than a factor of two apart, too few samples per period,
+  a record that ends during the wave.
+- **Constraint damping divided by the lapse:** `[evolution.damping] divide_by_lapse = true` puts κ₁/α in the place of κ₁ (Alic et al. 2013,
+  arXiv:1307.7391), so the constraints are damped at the same rate inside a black hole and where the lapse is large. Off by default; without it results
+  and checkpoints are unchanged. For Z4c, CCZ4 and Z4cc in every kind of run, on the processor, on a card and on several (the cards in emulation only); refused by
+  name with BSSN, and with `kappa1 = 0`. `roemer testbed --divide-by-lapse true`; in code `Z4cParams::with_damping_divided_by_lapse`.
+- **A warning when the constraint damping is too strong for the time step**, from `roemer check` and, once, in the log of the run if its lapse grows that large.
+  When the damping passes the limit of the time integrator the run stops and says so; such runs ended with values that are not finite and gave no reason.
+- **A run says where the floor of χ acts.** The evolution uses χ = 10⁻⁶ where χ is smaller. This is meant for the points next to a puncture, but it also changed, without a word, any
+  spacetime that expands far enough: a universe is wrong from a scale factor of 1000 on (at 1500 the scale factor by 68 %). The log now says it once and the output's attribute `chi_floor`
+  counts it (`spacetime::chi_floor`); `roemer testbed` prints it and writes it to the provenance file; `roemer check` warns of a universe that grows past 1000. The floor's value and
+  all results are unchanged.
+- **`[evolution] impose_algebraic_constraints = true`** imposes det γ̃ = 1 and tr Ã = 0, the algebraic constraints of the conformal variables, after every
+  step (off by default; without it every result is identical to the last bit). For Z4c, CCZ4, Z4cc and BSSN on one grid and refined levels, in vacuum and with matter, on the
+  processor and the GPU, several cards and RAM expansion included. γ̃ is rescaled and the trace taken out of Ã; χ and K̂ are not changed. In code
+  `Z4cParams::with_impose_algebraic_constraints`; for the testbeds `roemer testbed ... --impose-algebraic-constraints true` and `testbeds::run_with`. Refused by name with
+  `cowling = true` and with `formulation = "gh"` and `"sgb"`. Tested on cards in emulation only.
 - **HDF5 outputs say their format:** the root attribute `output_format = 1` in a run's output, in the files of a `fields` observer and in failure snapshots.
   A file of a later format is refused with the reason; files without the attribute are read as before.
 - **Names of columns that an output cannot give back** (with a comma or a slash, empty, or there twice) are refused before a run's first step. Until now such a file was
@@ -268,6 +303,12 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   `[gauge] initial`; four messages on `[grid.chains]` named it `chains_from`; the usage text called `roemer cce memory` experimental, which is validated at one worldtube of one binary.
 
 ### Known limitations
+- **Ψ₄ on a sphere at finite radius is too large**, by the factor (1 + M/2r)⁴: 7 % at r = 30M, 4 % at 50M, 2 % at 100M, and the strain with it; energies by twice as much. The angular vectors have
+  unit length in flat space, not in the grid's metric. Black-hole and matter runs, processor and GPU, `waves`, `psi4` and the Ψ₄ fields are all affected; `roemer cce` is not. Times are unchanged, and frequencies
+  practically so. Values that `roemer waves` extrapolates to infinity change by about 1 % or less for spheres at 30 to 50M; their larger errors have other causes. Until this is mended (planned for 0.15), divide
+  Ψ₄ and strain at one radius by (1 + M/2r)⁴ and energies by its square, or use `roemer cce`. Do not divide extrapolated values. The division does not give the value at infinity: the ordinary
+  difference between a finite radius and infinity remains (its part 1/(1 − 2M/R), with the areal radius R, is again 7 % at r = 30M). Shown with an exact linear wave on a
+  Schwarzschild hole. No verdict changes.
 - **Four of the eight comparisons judged again fail** (`verification/soft-checks/README.md`; the marks were committed before the judgement, with the older results known):
   - *A star in equilibrium, coupled to Einstein's equations* (Font et al. 2002, Fig. 3). In a box of half-width 12 all three marks are missed: the central density changes by
     1.82 % by t = 20 (0.41 % allowed) and by 9.5 % in 4.9 ms (3.0 %), its mean by 2.1 % (0.77 %). In a box twice as wide the first is 0.13 %, inside; the other two are 4.3 % and
@@ -305,13 +346,13 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   affected at any level we quote: with the published cut-off, to t = 9800, the field near the outer boundary (at 1024 solar masses) held at most about 10⁻⁷ of the magnetic energy, estimated from two planes, and with the cut-off 0.04, to t = 4800, far less. So the fault does
   not explain the merger's failed magnetic energy. *Open:* a longer run, or one with more matter at the boundary. A repair is planned for 0.15.
 - **Short waves are trapped in refined boxes.** *Shown:* the short waves seen at high l in the extraction (see Added) are too short for the box's coarser neighbour and cannot leave the box; on flat space such trapped waves can
-  grow slowly by themselves. *Likely:* the same growth on a binary. More dissipation lowers them; the cost to the physical waves is an estimate only
-  (dissipation 0.5: about 4.5 % of the (2,2) wave at r = 50). *Open:* that cost, measured on a binary.
+  grow slowly by themselves. *Likely:* the same growth on a binary. On flat space more dissipation lowers them. We do not recommend that for black
+  holes: in one coarse test with dissipation 0.5 a hole at rest drifted 14M in 150M (0.31M with 0.1); the cause is not known. The cost to the physical waves is an estimate only (about 4.5 % of the (2,2) wave at r = 50).
 - **CCE is compared with one published simulation**, the R1 binary (M/32, worldtubes at r = 30 and 50), and the memory is validated at r = 30 only. The strain's late constant level is
   not fixed (no BMS frame). Trust its modes to l = 4 (see Added).
 - **Superradiance is validated at one configuration only, and narrowly** (growth rate 4.7 % low, 5 % allowed). It runs from a program, not from a run file.
 - **Collisions of boson stars are not validated:** one coarse run (M/11.5), not the published resolution (M/22.9), which needs about 150 GB. Use `[evolution] dissipation = 0.5` when a
-  black hole forms.
+  black hole forms, and watch where the hole goes: with 0.5 a hole at rest drifted in one coarse test (above).
 - **The magnetised merger fails two of its five criteria against Wen et al. 2026**, the merger time and the growth of the magnetic energy; do not rely on either.
 - **Black-hole excision works for holes at rest only;** spins above 0.7M are untested. Scalar–Gauss–Bonnet gravity needs a weak coupling and one hole at rest.
 - **Hyperboloidal slices and the FLRW exterior of cosmology are experimental.** Cosmology has no refined grids, no dust and no branching from a checkpoint.
