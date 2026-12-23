@@ -204,6 +204,8 @@ use std::path::Path;
 pub const FORMAT: i64 = 3;
 
 pub(crate) mod checks;
+#[cfg(test)]
+mod every_key;
 mod no_effect;
 pub mod upgrade;
 

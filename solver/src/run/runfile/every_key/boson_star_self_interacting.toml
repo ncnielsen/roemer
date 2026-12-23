@@ -1,0 +1,12 @@
+format = 3
+[grid]
+spacing = 1.0
+points = 33
+[initial_data]
+kind = "boson_star"
+potential = "self-interacting"
+lambda = 10.0
+[[initial_data.star]]
+central_amplitude = 0.05
+[evolution]
+t_end = 1.0
