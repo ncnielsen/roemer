@@ -46,6 +46,10 @@ All notable changes are recorded here. The format follows
   a periodic grid, which they evolved with the radiative boundary, and a matter model without device functions (see Fixed).
 
 ### Added
+- **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
+  which the `adm` observer did not know. Such runs get a fourth column, `M_ADM_f`: the same integral with that constant, taken from the initial
+  data (`Z4cGrid::adm_mass_far`, `InitialData::far_metric`). For the head-on at M/11.5 it is 2.3 % larger. `M_ADM` stays as it was, and
+  every other run's output is unchanged. A run resumed from an older checkpoint goes on without the new column.
 - **Boson stars: a head-on collision that runs through the merger** (`benchmarks/runs/boson_stars/head_on_soli_adjusted_m11.toml`, half the
   resolution of the published run, dissipation 0.5; plan and result beside it). The horizon appears at t = 112 and holds 0.98 of the
   total mass; the radiated energy is 5 to 10 % below the published value. A step, not a validation: one coarse resolution. With the default
