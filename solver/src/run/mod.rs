@@ -22,6 +22,7 @@
 pub mod cards;
 pub mod checkpoint;
 pub mod clock;
+pub mod coarse_holes;
 pub mod controller;
 pub mod drive;
 pub mod extension;

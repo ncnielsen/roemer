@@ -116,7 +116,7 @@ default dissipation, spinning holes at rest with 8 cells drifted by 0.18 in t = 
 The dissipation of χ and γ̃ᵢⱼ inside the hole drives this. `[evolution] dissipation_weight = "sqrt-chi"` takes most of it away there ([Run files](run-files.md)): in the same tests the
 hole with 8 cells then moved by 0.004 in t = 100, the one with 10 cells and dissipation 0.5 by 0.014, and one with 6.4 cells and 0.5, which had moved by 1.8 at t = 40, by 0.006. It weakens the
 drive and does not remove the instability: with 4 cells the hole still starts (0.07 at t = 40). So the advice of at least 10 cells stays, with the key too. What the key does to the waves, to the noise at the edges of the boxes and
-to a binary is not measured yet, so it is off by default.
+to a binary is not measured yet, so it is off by default. `roemer check`, and the log of a run at its start, warn of a hole with fewer than 10 cells per mass, and of a dissipation above 0.1 without the key.
 
 ## BSSN
 

@@ -521,13 +521,7 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
         // the finest level whose box holds the puncture (levels of chains: one box on each puncture); adaptive
         // levels are laid out at run time and not checked here
         let fixed = g.adaptive.as_ref().map_or(g.levels, |a| a.settings.from.max(1).min(g.levels));
-        let finest = (0..fixed).rev().find_map(|l| {
-            let h = g.spacing / (1u64 << l) as f64;
-            let chain = g.chains_from.is_some_and(|c| l >= c);
-            let half = (if chain { g.chain_points } else { g.points_of_level(l) } - 1) as f64 / 2.0 * h;
-            (chain || off(g.centre) < half).then_some((l, half))
-        });
-        if let Some((l, half)) = finest
+        if let Some((l, half)) = crate::run::coarse_holes::finest_box(g, *p, fixed)
             && r_h > half
         {
             return Err(format!(
@@ -1201,6 +1195,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(crate::Error::run_file(e));
     }
+    crate::run::coarse_holes::warnings(rf).iter().for_each(|w| log(&format!("{name}: {w}")));
     if crate::spacetime::cosmology::run::is_cosmological(rf) {
         return Ok(crate::spacetime::cosmology::run::run(rf, name, out_dir, attrs, opts, &mut log)?);
     }

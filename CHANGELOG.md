@@ -22,6 +22,8 @@ All notable changes are recorded here. The format follows
   t = 40 instead of 1.8. With 4 cells the hole still starts, and **the advice of at least 10 cells per mass stays**. Its effect on the waves, on the noise at the edges of refinement boxes and on a binary is not measured yet.
   Off by default; without it results and checkpoints are unchanged. It also weights the shift-weighted dissipation and the dissipation of electromagnetic, scalar and Proca fields. On the processor, the GPU, several cards and
   with RAM expansion (cards in emulation only); refused by name with `cowling = true`, without a dissipation, and with `formulation = "gh"` and `"sgb"`. `roemer testbed --dissipation-weight sqrt-chi`; in code `Z4cParams::with_dissipation_weight`.
+- **Warnings for black holes that may start to move by themselves**, from `roemer check` and in the log at the start of a run: a puncture (`punctures`, `xcts`) with fewer than 10 cells of the finest spacing around it per mass, and
+  a dissipation above 0.1 without `dissipation_weight = "sqrt-chi"`. Nothing is refused.
 - **Constraint damping divided by the lapse:** `[evolution.damping] divide_by_lapse = true` puts κ₁/α in the place of κ₁ (Alic et al. 2013,
   arXiv:1307.7391), so the constraints are damped at the same rate inside a black hole and where the lapse is large. Off by default; without it results
   and checkpoints are unchanged. For Z4c, CCZ4 and Z4cc in every kind of run, on the processor, on a card and on several (the cards in emulation only); refused by
