@@ -86,3 +86,6 @@ which is h⁴|β|∂⁵/12 with a dissipation equal to ε = (8/3)|β| (about 0.5
 break up on grid noise, which would leave it open). If C40 runs as Z40 does, the lopsided part is not what drives the case without dissipation, and the centred differences across the puncture are left. **Z64** (6.4 cells, ε = 0): no prediction from H2 beyond "not faster than R0".
 **B0**: R0 with a budget every 0.5: in shells to r = 1.4 the net force (1/8π)∫√γ ∂_t M_i of the dissipation, of the lopsided part and of the whole right-hand side. H2 says: between t = 10 and 24 the dissipation's net force within r = 0.5 points along the motion (angle below 45°) and is at
 least a third of the growth of the momentum at r = 1.4 in size. Otherwise H2 is wrong about how the term acts.
+
+## Amendment 6 (14:51; before H40)
+C40 broke up at t = 6 (det γ̃ off by 0.7 at t = 5.5): open, as foreseen. In its place **H40**: the lopsided part of the advection of χ and γ̃ halved. H2 predicts less than half of Z40's distance at t = 40.

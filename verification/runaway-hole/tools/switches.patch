@@ -117,14 +117,14 @@ index 591ff4ad..b0526bc7 100644
  
      /// Advance box (l, i) and its subtree by `dt`.
 diff --git a/solver/src/run/systems/vacuum_tree.rs b/solver/src/run/systems/vacuum_tree.rs
-index 2983348d..eda38db8 100644
+index 2983348d..aef9b5d9 100644
 --- a/solver/src/run/systems/vacuum_tree.rs
 +++ b/solver/src/run/systems/vacuum_tree.rs
 @@ -533,6 +533,7 @@ impl Controller<VacuumTree> for TrackPunctures {
                  }
              }
          }
-+        crate::spacetime::diag::write(&sys.r, &env.shared.tracked, env.clock.t(s + 1));
++        crate::spacetime::diag::write(&sys.r, &env.shared.tracked, env.clock.t(s + 1), (&sys.params, sys.eps_ko));
          env.times.add("tracking and moving boxes", t0);
          Ok(())
      }
@@ -139,7 +139,7 @@ index 7dccd1f7..19e5fae7 100644
 +
 +pub mod diag;
 diff --git a/solver/src/spacetime/z4c_grid.rs b/solver/src/spacetime/z4c_grid.rs
-index cf30fe9f..8ce7820b 100644
+index cf30fe9f..7e081670 100644
 --- a/solver/src/spacetime/z4c_grid.rs
 +++ b/solver/src/spacetime/z4c_grid.rs
 @@ -253,6 +253,23 @@ impl Z4cGrid {
@@ -166,7 +166,7 @@ index cf30fe9f..8ce7820b 100644
      /// The indices along each axis where [`Self::weyl_fields`] computes E_ij and B_ij (zero elsewhere).
      pub fn weyl_range(&self) -> std::ops::Range<usize> {
          let inner = self.interior();
-@@ -701,6 +718,84 @@ impl Z4cGrid {
+@@ -701,6 +718,90 @@ impl Z4cGrid {
          }
      }
  
@@ -212,6 +212,12 @@ index cf30fe9f..8ce7820b 100644
 +                for f in 0..F {
 +                    adv[f] += beta[k] * (sign * ((-3.0 * m1[f] - 10.0 * c[f] + 18.0 * p1[f] - 6.0 * p2[f] + p3[f]) / (12.0 * h)));
 +                }
++                if let Some(w) = crate::spacetime::diag::upwind_weights() {
++                    for f in 0..F {
++                        let lop = sign * ((-3.0 * m1[f] - 10.0 * c[f] + 18.0 * p1[f] - 6.0 * p2[f] + p3[f]) / (12.0 * h));
++                        adv[f] += beta[k] * (w[f] - 1.0) * (lop - d1[k][f]);
++                    }
++                }
 +            }
 +        }
 +        let mut d = Z4cDerivs::default();
@@ -251,7 +257,7 @@ index cf30fe9f..8ce7820b 100644
      /// The right-hand side of the evolution (point-major, like the data);
      /// public as the reference for the GPU port.
      pub fn rhs(&self, params: &Z4cParams, eps_ko: f64) -> Vec<f64> {
-@@ -718,45 +813,50 @@ impl Z4cGrid {
+@@ -718,45 +819,50 @@ impl Z4cGrid {
                      let b = self.base(ix, iy, iz);
                      let mut u = [0.0; F];
                      u.copy_from_slice(&self.data[b..b + F]);
@@ -335,7 +341,7 @@ index cf30fe9f..8ce7820b 100644
                      let row = &mut slab[(iy * nz + iz) * st..(iy * nz + iz + 1) * st];
                      let mut matter = Z4cMatter::default();
                      if let Some(m) = self.matter.as_deref() {
-@@ -815,12 +915,19 @@ impl Z4cGrid {
+@@ -815,12 +921,19 @@ impl Z4cGrid {
                          }
                      } else if eps_ko != 0.0 {
                          // σ h⁵ (D₊D₋)³ / 64 = σ/(64 h) × stencil sum.
@@ -361,10 +367,10 @@ index cf30fe9f..8ce7820b 100644
                          }
 diff --git a/solver/src/spacetime/diag.rs b/solver/src/spacetime/diag.rs
 new file mode 100644
-index 00000000..af532267
+index 00000000..a26b009c
 --- /dev/null
 +++ b/solver/src/spacetime/diag.rs
-@@ -0,0 +1,165 @@
+@@ -0,0 +1,227 @@
 +//! LOCAL, never committed as code: switches and measurements of the study verification/runaway-hole.
 +//! ROEMER_KO="f0-f1@h0-h1@r0-r1:eps;..." dissipation of fields f0..=f1 at spacings h0..=h1 and distances r0..r1 from the hole (last match wins;
 +//! the hole starts at ROEMER_HOLE="x,y,z", then the track);
@@ -416,7 +422,28 @@ index 00000000..af532267
 +    (0..3).map(|a| (x[a] + f64::from_bits(ORIGIN[a].load(O)) - f64::from_bits(HOLE[a].load(O))).powi(2)).sum::<f64>().sqrt()
 +}
 +
++/// Terms left out of the next right-hand sides, for the budget: 1 the dissipation, 2 the lopsided part of the advection.
++static WITHOUT: AtomicU64 = AtomicU64::new(0);
++/// ROEMER_UPWIND="f0-f1:w;...": the advection of these fields is centred + w (lopsided − centred); 1 is the program's, 0 centred.
++static UPWIND: LazyLock<Option<[f64; Z4C_FIELDS]>> = LazyLock::new(|| {
++    let v = std::env::var("ROEMER_UPWIND").ok()?;
++    let mut w = [1.0; Z4C_FIELDS];
++    for p in v.split(';') {
++        let (f, e) = p.split_once(':').unwrap();
++        let (a, b) = f.split_once('-').unwrap_or((f, f));
++        w[a.parse::<usize>().unwrap()..=b.parse::<usize>().unwrap()].fill(e.parse().unwrap());
++    }
++    Some(w)
++});
++
++pub fn upwind_weights() -> Option<[f64; Z4C_FIELDS]> {
++    if WITHOUT.load(O) & 2 != 0 { Some([0.0; Z4C_FIELDS]) } else { *UPWIND }
++}
++
 +pub fn eps(f: usize, h: f64, d: f64) -> Option<f64> {
++    if WITHOUT.load(O) & 1 != 0 {
++        return Some(0.0);
++    }
 +    KO.iter().rev().find(|r| f >= r.0 && f <= r.1 && h >= r.2 * 0.999 && h <= r.3 * 1.001 && d >= r.4 && d < r.5).map(|r| r.6)
 +}
 +
@@ -483,8 +510,46 @@ index 00000000..af532267
 +    [f64::NAN; 6]
 +}
 +
++/// Shells about the hole for [`budget`].
++const SHELLS: [(f64, f64); 5] = [(0.0, 0.25), (0.25, 0.5), (0.5, 0.75), (0.75, 1.0), (1.0, 1.4)];
++
++/// Per shell: (1/8π)∫√γ M_i as it is, then its rate of change by the dissipation, by the lopsided part of the advection and by the
++/// whole right-hand side (all linearised: central difference of the constraint in the direction of the term). 5 × 12 numbers.
++fn budget(r: &RefinedTree, l: usize, i: usize, c: [f64; 3], (params, eps_ko): (&crate::spacetime::z4c::Z4cParams, f64)) -> Vec<f64> {
++    let g = &r.levels[l][i].grid;
++    set_origin(r.levels[l][i].origin);
++    // with ε = 0 the rules are not asked; a tiny ε keeps them in force
++    let e = if eps_ko == 0.0 { 1e-300 } else { eps_ko };
++    let all = g.rhs(params, e);
++    let term = |mask: u64| -> Vec<f64> {
++        WITHOUT.store(mask, O);
++        let q = g.rhs(params, e);
++        WITHOUT.store(0, O);
++        all.iter().zip(&q).map(|(a, b)| a - b).collect()
++    };
++    let (ko, up) = (term(1), term(2));
++    let mut out = vec![[0.0; 12]; SHELLS.len()];
++    for (s, (a, b)) in SHELLS.iter().enumerate() {
++        out[s][..3].copy_from_slice(&g.diag_shell(c, *a, *b)[2..]);
++    }
++    for (k, d) in [&ko, &up, &all].into_iter().enumerate() {
++        let step = 1e-5;
++        let moved = |q: f64| {
++            let mut m = g.clone();
++            m.raw_mut().iter_mut().zip(d).for_each(|(v, d)| *v += q * d);
++            m
++        };
++        let (p, m) = (moved(step), moved(-step));
++        for (s, (a, b)) in SHELLS.iter().enumerate() {
++            let (x, y) = (p.diag_shell(c, *a, *b), m.diag_shell(c, *a, *b));
++            (0..3).for_each(|j| out[s][3 + 3 * k + j] = (x[2 + j] - y[2 + j]) / (2.0 * step));
++        }
++    }
++    out.concat()
++}
++
 +/// One line per puncture: see `diag.py` for the columns.
-+pub fn write(r: &RefinedTree, tracked: &[[f64; 3]], t: f64) {
++pub fn write(r: &RefinedTree, tracked: &[[f64; 3]], t: f64, params: (&crate::spacetime::z4c::Z4cParams, f64)) {
 +    static FILE: LazyLock<Option<(String, f64)>> = LazyLock::new(|| {
 +        Some((std::env::var("ROEMER_DIAG").ok()?, std::env::var("ROEMER_DIAG_EVERY").map_or(1.0, |v| v.parse().unwrap())))
 +    });
@@ -526,6 +591,9 @@ index 00000000..af532267
 +        v.extend(g.diag_shell(c, 1.0, 1.4));
 +        for q in [1.0, 1.4, 2.8, 6.0, 12.0, 18.0] {
 +            v.extend(momentum(r, *x, q));
++        }
++        if std::env::var_os("ROEMER_BUDGET").is_some() {
++            v.extend(budget(r, l, i, c, params));
 +        }
 +        writeln!(out, "{}", v.iter().map(|a| format!("{a:.9e}")).collect::<Vec<_>>().join(" ")).unwrap();
 +    }
