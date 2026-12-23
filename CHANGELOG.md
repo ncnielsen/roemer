@@ -68,6 +68,10 @@ All notable changes are recorded here. The format follows
   the processor. The cards are measured as above, and `roemer check --gpus N` prints
   their numbers, the blocks and the memory on each card. It has not run on real cards yet, so its speed is unknown.
   In the library: `numerical_relativity_gpu::multi::BlockedPeriodic`.
+- **AMD cards, prepared without one:** a test compiles every kernel for the Radeon RX 9070 XT's architecture (gfx1201) with AMD's run-time compiler, on any
+  computer that has it, and checks the compiled code: rounding, denormals, stack, no function left separate (`cargo test -p numerical-relativity-gpu
+  --features hip kernel_programs`). `gpu/amd/test_day.sh` runs the GPU suite on an AMD card test by test, goes on where it was stopped, and writes
+  a summary per session; `gpu/amd/README.md` says what to install. Not yet run on a card: AMD cards were last tested with the code of 13 December 2026.
 - **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
   which the `adm` observer did not know. Such runs get a fourth column, `M_ADM_f`: the same integral with that constant, taken from the initial
   data (`Z4cGrid::adm_mass_far`, `InitialData::far_metric`). For the head-on at M/11.5 it is 2.3 % larger. `M_ADM` stays as it was, and
@@ -85,6 +89,9 @@ All notable changes are recorded here. The format follows
 - `roemer check` on a run file for several cards times the cards for a few seconds.
 
 ### Fixed
+- **AMD cards:** ROCm 10, which installs into `/opt/rocm/core-<version>`, is found without setting a path, and `$ROCM_PATH` is used. All functions of a kernel
+  are inlined: AMD's compiler had left one separate in the kernels of Proca stars and one in those of the linear code, as it had in December in a kernel
+  that then gave wrong values on an RX 9070 XT without an error. NVIDIA cards are not affected.
 - **Checkpoints of stars on refined levels held outdated centres when written on the GPU** by a run without `track` and without boxes that follow: the
   initial ones. The run itself was right; a branch (`roemer run --from`) that began to track started from the wrong places. Both devices
   now find the stars in the state when the checkpoint is written. On the processor such runs no longer take the centres after every step.

@@ -21,6 +21,11 @@ use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 
 const _: () = assert!(GHOST == HALO);
 
+/// The kernels of a periodic box in blocks, for [`super::blocks_source`].
+pub(crate) fn kernels_source() -> String {
+    format!("{}\n{}", block_source(), include_str!("periodic.cu"))
+}
+
 /// Values of the primitive state (the fluid's density and velocity).
 const PRIMITIVES: usize = 4;
 
@@ -242,7 +247,7 @@ impl BlockedPeriodic {
         }
         let Problem { n, h, nf, params, eps_ko, gauge } = p;
         let wrong = if left_out == LeftOut::LapseFirst { "#define LAPSE_FIRST\n" } else { "" };
-        let source = format!("{wrong}{}\n{}", block_source(), include_str!("periodic.cu"));
+        let source = format!("{wrong}{}", kernels_source());
         let (mut all, mut kernels) = (Vec::new(), Vec::new());
         for gpu in cards {
             let (card, k) = Card::with(gpu, &source, &["cosmo_block_stage", "cosmo_block_prim"])?;

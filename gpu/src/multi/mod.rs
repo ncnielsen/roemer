@@ -56,6 +56,11 @@ fn err(e: device::DriverError) -> String {
 /// The block kernels, beside `z4c.cu` and `refine.cu`.
 const BLOCK_SRC: &str = include_str!("block.cu");
 
+/// The kernel program of a run in blocks, whose Z4c kernels with their matter are `z4c`.
+pub(crate) fn blocks_source(z4c: &str) -> String {
+    format!("#define Z4C_BLOCKS\n{z4c}\n{}\n{BLOCK_SRC}", crate::refine::REFINE_SRC)
+}
+
 /// One card and its kernels.
 struct Card {
     gpu: Gpu,
@@ -81,7 +86,7 @@ impl Card {
 
     /// The same with `more` kernels, which `z4c` holds too.
     fn with(gpu: Gpu, z4c: &str, more: &[&str]) -> Result<(Self, NamedKernels), String> {
-        let src = format!("#define Z4C_BLOCKS\n{z4c}\n{}\n{}", crate::refine::REFINE_SRC, BLOCK_SRC);
+        let src = blocks_source(z4c);
         let own = ["z4c_rk4_block", "z4c_rk4_block_inner", "block_fill_band", "block_new_layer", "block_pack", "block_unpack", "block_brick"];
         let k = gpu.load_named(&src, &[&own, more].concat())?;
         let (number, name) = device::card_name(&gpu.ctx);

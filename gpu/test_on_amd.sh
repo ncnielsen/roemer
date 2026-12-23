@@ -7,6 +7,7 @@
 #
 # It installs what is missing (ROCm from the Ubuntu archive, build tools, Rust via rustup), asks for
 # the sudo password once, and writes everything to gpu/amd_test_<time>.log; send that file back.
+# (gpu/amd/test_day.sh runs the same tests one by one, on a computer that already has ROCm, and goes on after a stop.)
 # Run it again after a fix: installed parts are skipped. Nothing outside this folder, the package
 # system and ~/.cargo is touched.
 #
@@ -28,9 +29,9 @@ lspci | grep -i -E "vga|display|3d" || echo "lspci: no display controller listed
 SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
 
 step "ROCm (HIP runtime and hipRTC)"
-# rented Instinct machines usually come with ROCm in /opt/rocm, outside the linker's cache
-for r in /opt/rocm/lib /opt/rocm/lib64; do [ -d "$r" ] && export LD_LIBRARY_PATH="$r:${LD_LIBRARY_PATH:-}" && export PATH="/opt/rocm/bin:$PATH"; done
-have() { ldconfig -p | grep -q "$1" || ls /opt/rocm/lib*/"$1"* >/dev/null 2>&1; }
+# rented Instinct machines usually come with ROCm in /opt/rocm, outside the linker's cache; ROCm 10 in /opt/rocm/core-<version>
+for r in $(ls -d /opt/rocm/core-*/lib 2>/dev/null | sort -V) /opt/rocm/lib /opt/rocm/lib64; do [ -d "$r" ] && export LD_LIBRARY_PATH="$r:${LD_LIBRARY_PATH:-}" && export PATH="${r%/*}/bin:$PATH"; done
+have() { ldconfig -p | grep -q "$1" || ls /opt/rocm/lib*/"$1"* /opt/rocm/core-*/lib/"$1"* 2>/dev/null | grep -q . >/dev/null 2>&1; }
 if ! have libamdhip64 || ! have libhiprtc; then
     $SUDO apt-get update
     # the ROCm meta package of the Ubuntu archive (26.04 and later); rocminfo for the checks below

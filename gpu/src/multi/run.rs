@@ -121,7 +121,7 @@ pub struct Forecast {
     /// no time.
     pub seconds: Vec<f64>,
     pub computing: Vec<f64>,
-    /// Bytes each card holds.
+    /// Bytes each card holds, within 1 %.
     pub memory: Vec<u64>,
     /// Bytes that go from card to card, all of them together.
     pub sent: usize,
@@ -134,7 +134,7 @@ pub fn forecast(boxes: &[Vec<Cube>], m: &Machine) -> Result<Forecast, String> {
     let seconds = |m: &Machine| planner::step(&plans, m).iter().map(|t| t.all()).collect();
     let crossing = |p: &LevelPlan| model::halos(p, cards).iter().enumerate().flat_map(|(a, to)| to.iter().enumerate().filter(move |(b, _)| a != *b)).map(|x| x.1).sum::<usize>();
     let points = plans.iter().enumerate().map(|(l, p)| (4 << l) * crossing(p)).sum::<usize>() + if cards == 1 { 0 } else { in_a_step(&plans)?.crossing };
-    Ok(Forecast { fits, seconds: seconds(m), computing: seconds(&m.with_instant_copies()), memory: memory::bytes(&plans, m.fields, true, cards)?, sent: 8 * m.fields * points, plans })
+    Ok(Forecast { fits, seconds: seconds(m), computing: seconds(&m.with_instant_copies()), memory: memory::quick_bytes(&plans, m.fields, true, cards), sent: 8 * m.fields * points, plans })
 }
 
 /// Every box with its parent.

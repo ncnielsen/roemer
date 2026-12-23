@@ -1024,6 +1024,20 @@ Whole runs of 250 M in hours, and what an infinitely fast link would save:
 - More than two computers are not built; the rows for four H100 on a network are only calculated.
 - What cannot fit is refused at once now: if all boxes whole on one card need more than all cards have, no smaller shares are tried (before, such a case took minutes).
 
+**Written again with the joined planner (23 December; 4l, 4o).** `planned_times` now takes the saved set of the RTX 4090 and divides its times by a card's speed; two computers share one cable; more than two, which are not built, are taken as cards with a network connection each. The boxes come from `gpu/examples/shared/layouts.rs`, which the timing program uses too. Bytes on the cards are counted from bricks (within 1 %).
+
+- T-a: met, A +3.2 to +5.5 %, B +4.7 to +5.2 %. T-b and T-c: met. All times are 0.3 to 0.6 % longer, since copies that stay on a card are counted in full.
+- Four of the 72 whole runs change by more than 5 %. The table above keeps the first numbers; the file has the new ones.
+
+| Run | Before | Now |
+|---|---|---|
+| B, RTX 4090 + RX 9070 XT, 1 Gbit/s | 42.8 h | 29.3 h (-31 %) |
+| B, 2 × RTX 4090, 1 Gbit/s | 39.3 h | 30.6 h (-22 %) |
+| C, 2 × H100, 2.5 Gbit/s | 2.29 h | 2.57 h (+12 %) |
+| C, 4 × H100, 2.5 Gbit/s | 2.29 h | 2.73 h (+19 %) |
+
+- All four are phases in which the quickest plan does not fit a card, so that shares are cut down until one does. The search finds better ones for B and worse ones for C. **Known limit:** with too little memory and a slow cable the plan can be up to a fifth slower than one the earlier search found; it is not the quickest that fits. Trying every share both with levels on fewer cards and with every level on all cards changed none of the 902 plans, so that was left out.
+
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
 All recommendations were accepted.

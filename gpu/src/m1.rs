@@ -257,6 +257,16 @@ int main() {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// The kernel program of the test below.
+    pub(crate) fn eval_program() -> String {
+        format!(
+            "{}\n{}\n{}\n{M1_SRC}\n{EVAL_SRC}\nextern \"C\" __global__ void m1_eval(const double* prm, const double* in, double* out, int n) {{\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) m1_eval_one(prm, in + MEVAL_IN * i, out + MEVAL_OUT * i);\n}}\n",
+            crate::fluid::kernel_source(),
+            crate::fluid_tree::FLUID_CELLS_SRC,
+            crate::leakage::LEAKAGE_SRC
+        )
+    }
+
     /// GF24 on the device: the same values from a kernel (on a card, or emulated).
     #[test]
     fn gpu_m1_functions_match_cpu() {
@@ -264,12 +274,7 @@ int main() {
             println!("GF24 skipped: no GPU device");
             return;
         }
-        let src = format!(
-            "{}\n{}\n{}\n{M1_SRC}\n{EVAL_SRC}\nextern \"C\" __global__ void m1_eval(const double* prm, const double* in, double* out, int n) {{\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) m1_eval_one(prm, in + MEVAL_IN * i, out + MEVAL_OUT * i);\n}}\n",
-            crate::fluid::kernel_source(),
-            crate::fluid_tree::FLUID_CELLS_SRC,
-            crate::leakage::LEAKAGE_SRC
-        );
+        let src = eval_program();
         let gpu = Gpu::new().unwrap();
         let k = gpu.load(&src, &["eos_set", "eos_set_table", "m1_eval"]).unwrap();
         let e = leak_eos();

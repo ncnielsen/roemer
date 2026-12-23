@@ -55,6 +55,12 @@ use std::sync::Arc;
 pub(crate) const FLUID_CELLS_SRC: &str = include_str!("fluid_cells.cu");
 /// The kernel source of the magnetic field (compiled after `fluid_cells.cu`, only for magnetised runs).
 pub(crate) const MHD_SRC: &str = include_str!("mhd.cu");
+
+/// The kernel program of a fluid tree, with the magnetic field's kernels if it has one.
+pub(crate) fn tree_source(magnetised: bool) -> String {
+    let s = format!("{}\n{FLUID_CELLS_SRC}\n{}\n{}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC);
+    if magnetised { format!("{s}\n{MHD_SRC}") } else { s }
+}
 /// mhd.cu's VMSZ (the vertex metric per point) and FDSZ (the face data after the flux).
 const VMSZ: usize = 11;
 const FDSZ: usize = 8;
@@ -608,11 +614,9 @@ impl GpuFluidTree {
             (Gpu { ctx: z.gpu.ctx.clone(), stream: z.gpu.stream.clone() }, Some(z))
         };
         let magnetised = f0.mhd.is_some();
-        let (src, all_names): (String, Vec<&str>) = if magnetised {
-            (format!("{}\n{FLUID_CELLS_SRC}\n{}\n{}\n{MHD_SRC}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC), Kernels::NAMES.iter().chain(MhdKernels::NAMES).copied().collect())
-        } else {
-            (format!("{}\n{FLUID_CELLS_SRC}\n{}\n{}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC), Kernels::NAMES.to_vec())
-        };
+        let src = tree_source(magnetised);
+        let mhd_names: &[&str] = if magnetised { MhdKernels::NAMES } else { &[] };
+        let all_names: Vec<&str> = Kernels::NAMES.iter().chain(mhd_names).copied().collect();
         // each kernel by its name in the one list of `kernel_set!` (try/grmhd-m1's merge had collided two
         // hand-numbered slots)
         let f = gpu.load_named(&src, &all_names)?;

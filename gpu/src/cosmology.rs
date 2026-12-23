@@ -56,6 +56,11 @@ fn offsets() -> String {
     format!("#define F_CHI {Z_CHI}\n#define F_GT {Z_GT}\n#define F_KHAT {Z_KHAT}\n#define F_AT {Z_AT}\n#define F_THETA {Z_THETA}\n#define F_ALPHA {Z_ALPHA}\n#define F_BETA {Z_BETA}\n#define NZ4C_F {Z4C_FIELDS}\n")
 }
 
+/// The program of the periodic grids' and the radiation fluid's kernels.
+pub(crate) fn cosmology_source() -> String {
+    format!("{}{RAD_HELPERS}\n#define NZ4C NZ4C_F\n{COSMOLOGY_SRC}", offsets())
+}
+
 /// The part of `cosmology.cu` the Z4c kernels also take (the recovery, the metric).
 fn rad_common() -> &'static str {
     let s = COSMOLOGY_SRC;
@@ -201,8 +206,7 @@ impl GpuPeriodic {
 
     fn finish(z: GpuZ4c, n: usize, h: f64, nf: usize, params: Z4cParams, eps_ko: f64, gauge: Option<CosmoGauge>) -> Result<Self, String> {
         let gpu = Gpu { ctx: z.gpu.ctx.clone(), stream: z.gpu.stream.clone() };
-        let src = format!("{}{RAD_HELPERS}\n#define NZ4C NZ4C_F\n{COSMOLOGY_SRC}", offsets());
-        let k = gpu.load(&src, &["cosmo_periodic_fill", "cosmo_prim", "cosmo_rhs", "cosmo_copy"])?;
+        let k = gpu.load(&cosmology_source(), &["cosmo_periodic_fill", "cosmo_prim", "cosmo_rhs", "cosmo_copy"])?;
         let np = n + 2 * GHOST;
         let len = nf * np * np * np;
         let s = &gpu.stream;
