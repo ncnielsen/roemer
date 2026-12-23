@@ -77,7 +77,7 @@ index c83f2ac2..c370cdb0 100644
  
      /// Copy the child's values to the coincident parent points inside the child's interior.
 diff --git a/solver/src/mesh/refinement_tree.rs b/solver/src/mesh/refinement_tree.rs
-index 591ff4ad..d3e0df6c 100644
+index 591ff4ad..b0526bc7 100644
 --- a/solver/src/mesh/refinement_tree.rs
 +++ b/solver/src/mesh/refinement_tree.rs
 @@ -30,6 +30,7 @@ use crate::mesh::refinement::Refined;
@@ -88,7 +88,15 @@ index 591ff4ad..d3e0df6c 100644
  use std::sync::Arc;
  
  /// One box of the tree.
-@@ -310,7 +311,7 @@ impl RefinedTree {
+@@ -302,6 +303,7 @@ impl RefinedTree {
+     /// One RK4 step of box (l, i), its band refilled from the parent at every stage (as [`Refined`]).
+     fn rk4_box(&mut self, l: usize, i: usize, dt: f64, params: &Z4cParams, eps_ko: f64, parent: Option<ParentData>) {
+         let offset = if l > 0 { self.offset(l, i) } else { [0.0; 3] };
++        crate::spacetime::diag::set_origin(self.levels[l][i].origin);
+         let g = &mut self.levels[l][i].grid;
+         let y0 = g.raw().to_vec();
+         let fill = |g: &mut Z4cGrid, frac: f64| {
+@@ -310,7 +312,7 @@ impl RefinedTree {
              }
          };
          let k1 = g.rhs(params, eps_ko);
@@ -97,7 +105,7 @@ index 591ff4ad..d3e0df6c 100644
          set(g, &k1, 0.5 * dt);
          fill(g, 0.5);
          let k2 = g.rhs(params, eps_ko);
-@@ -320,8 +321,9 @@ impl RefinedTree {
+@@ -320,8 +322,9 @@ impl RefinedTree {
          set(g, &k3, dt);
          fill(g, 1.0);
          let k4 = g.rhs(params, eps_ko);
@@ -131,7 +139,7 @@ index 7dccd1f7..19e5fae7 100644
 +
 +pub mod diag;
 diff --git a/solver/src/spacetime/z4c_grid.rs b/solver/src/spacetime/z4c_grid.rs
-index cf30fe9f..bd910aff 100644
+index cf30fe9f..8ce7820b 100644
 --- a/solver/src/spacetime/z4c_grid.rs
 +++ b/solver/src/spacetime/z4c_grid.rs
 @@ -253,6 +253,23 @@ impl Z4cGrid {
@@ -158,26 +166,208 @@ index cf30fe9f..bd910aff 100644
      /// The indices along each axis where [`Self::weyl_fields`] computes E_ij and B_ij (zero elsewhere).
      pub fn weyl_range(&self) -> std::ops::Range<usize> {
          let inner = self.interior();
-@@ -815,9 +832,10 @@ impl Z4cGrid {
+@@ -701,6 +718,84 @@ impl Z4cGrid {
+         }
+     }
+ 
++    /// LOCAL: the derivatives and the advection of all fields at once, with the operations of `d1`, `d2`, `advect_upwind4` in
++    /// their order (the same bits), for grids of the 22 fields alone.
++    #[inline]
++    fn fast_derivatives(&self, b: usize, beta: &[f64; 3], adv: &mut [f64; F]) -> Z4cDerivs {
++        let st: [isize; 3] = std::array::from_fn(|a| self.axis_stride(a) as isize);
++        let u = |o: isize| -> &[f64; F] { self.data[(b as isize + o) as usize..][..F].try_into().unwrap() };
++        let (h, h2) = (self.h, self.h * self.h);
++        let mut d1 = [[0.0; F]; 3];
++        let mut d2 = [[0.0; F]; 9];
++        for k in 0..3 {
++            let s = st[k];
++            let (p2, p1, c, m1, m2) = (u(2 * s), u(s), u(0), u(-s), u(-2 * s));
++            for f in 0..F {
++                d1[k][f] = (-p2[f] + 8.0 * p1[f] - 8.0 * m1[f] + m2[f]) / (12.0 * h);
++                d2[4 * k][f] = (-p2[f] + 16.0 * p1[f] - 30.0 * c[f] + 16.0 * m1[f] - m2[f]) / (12.0 * h2);
++            }
++            for l in k + 1..3 {
++                let mut acc = [0.0; F];
++                let w = [(-2isize, 1.0), (-1, -8.0), (1, 8.0), (2, -1.0)];
++                for (oa, wa) in w {
++                    for (ob, wb) in w {
++                        let (v, q) = (u(oa * s + ob * st[l]), wa * wb);
++                        for f in 0..F {
++                            acc[f] += q * v[f];
++                        }
++                    }
++                }
++                for f in 0..F {
++                    acc[f] /= 144.0 * h2;
++                }
++                d2[3 * k + l] = acc;
++                d2[3 * l + k] = acc;
++            }
++        }
++        if beta.iter().any(|v| *v != 0.0) {
++            for k in 0..3 {
++                let s = if beta[k] >= 0.0 { st[k] } else { -st[k] };
++                let (m1, c, p1, p2, p3) = (u(-s), u(0), u(s), u(2 * s), u(3 * s));
++                let sign = if beta[k] >= 0.0 { 1.0 } else { -1.0 };
++                for f in 0..F {
++                    adv[f] += beta[k] * (sign * ((-3.0 * m1[f] - 10.0 * c[f] + 18.0 * p1[f] - 6.0 * p2[f] + p3[f]) / (12.0 * h)));
++                }
++            }
++        }
++        let mut d = Z4cDerivs::default();
++        for k in 0..3 {
++            d.dchi[k] = d1[k][Z_CHI];
++            d.dkhat[k] = d1[k][Z_KHAT];
++            d.dtheta[k] = d1[k][Z_THETA];
++            d.dalpha[k] = d1[k][Z_ALPHA];
++            d.dgt[k].copy_from_slice(&d1[k][Z_GT..Z_GT + 6]);
++            d.dgam[k].copy_from_slice(&d1[k][Z_GAM..Z_GAM + 3]);
++            d.dbeta[k].copy_from_slice(&d1[k][Z_BETA..Z_BETA + 3]);
++        }
++        for k in 0..9 {
++            d.ddchi[k] = d2[k][Z_CHI];
++            d.ddalpha[k] = d2[k][Z_ALPHA];
++            d.ddgt[k].copy_from_slice(&d2[k][Z_GT..Z_GT + 6]);
++            d.ddbeta[k].copy_from_slice(&d2[k][Z_BETA..Z_BETA + 3]);
++        }
++        d
++    }
++
++    /// LOCAL: the sum over the axes of the sixth differences of all fields, in the order of the loop it replaces.
++    #[inline]
++    fn fast_ko(&self, b: usize) -> [f64; F] {
++        let mut out = [0.0; F];
++        for a in 0..3 {
++            let s = self.axis_stride(a) as isize;
++            let u = |k: isize| -> &[f64; F] { self.data[(b as isize + k * s) as usize..][..F].try_into().unwrap() };
++            let (p3, p2, p1, c, m1, m2, m3) = (u(3), u(2), u(1), u(0), u(-1), u(-2), u(-3));
++            for f in 0..F {
++                out[f] += p3[f] - 6.0 * p2[f] + 15.0 * p1[f] - 20.0 * c[f] + 15.0 * m1[f] - 6.0 * m2[f] + m3[f];
++            }
++        }
++        out
++    }
++
+     /// The right-hand side of the evolution (point-major, like the data);
+     /// public as the reference for the GPU port.
+     pub fn rhs(&self, params: &Z4cParams, eps_ko: f64) -> Vec<f64> {
+@@ -718,45 +813,50 @@ impl Z4cGrid {
+                     let b = self.base(ix, iy, iz);
+                     let mut u = [0.0; F];
+                     u.copy_from_slice(&self.data[b..b + F]);
+-                    let mut d = Z4cDerivs::default();
+-                    for k in 0..3 {
+-                        d.dchi[k] = self.d1(ix, iy, iz, k, Z_CHI);
+-                        d.dkhat[k] = self.d1(ix, iy, iz, k, Z_KHAT);
+-                        d.dtheta[k] = self.d1(ix, iy, iz, k, Z_THETA);
+-                        d.dalpha[k] = self.d1(ix, iy, iz, k, Z_ALPHA);
+-                        for c in 0..6 {
+-                            d.dgt[k][c] = self.d1(ix, iy, iz, k, Z_GT + c);
+-                        }
+-                        for i in 0..3 {
+-                            d.dgam[k][i] = self.d1(ix, iy, iz, k, Z_GAM + i);
+-                            d.dbeta[k][i] = self.d1(ix, iy, iz, k, Z_BETA + i);
+-                        }
+-                        for l in k..3 {
+-                            let set = |arr: &mut [f64; 9], v: f64| {
+-                                arr[k * 3 + l] = v;
+-                                arr[l * 3 + k] = v;
+-                            };
+-                            set(&mut d.ddchi, self.d2(ix, iy, iz, k, l, Z_CHI));
+-                            set(&mut d.ddalpha, self.d2(ix, iy, iz, k, l, Z_ALPHA));
++                    let mut adv = [0.0; F];
++                    let beta = [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]];
++                    let d = if self.boundary == Z4cBoundary::Sommerfeld && st == F {
++                        self.fast_derivatives(b, &beta, &mut adv)
++                    } else {
++                        let mut d = Z4cDerivs::default();
++                        for k in 0..3 {
++                            d.dchi[k] = self.d1(ix, iy, iz, k, Z_CHI);
++                            d.dkhat[k] = self.d1(ix, iy, iz, k, Z_KHAT);
++                            d.dtheta[k] = self.d1(ix, iy, iz, k, Z_THETA);
++                            d.dalpha[k] = self.d1(ix, iy, iz, k, Z_ALPHA);
+                             for c in 0..6 {
+-                                let v = self.d2(ix, iy, iz, k, l, Z_GT + c);
+-                                d.ddgt[k * 3 + l][c] = v;
+-                                d.ddgt[l * 3 + k][c] = v;
++                                d.dgt[k][c] = self.d1(ix, iy, iz, k, Z_GT + c);
+                             }
+                             for i in 0..3 {
+-                                let v = self.d2(ix, iy, iz, k, l, Z_BETA + i);
+-                                d.ddbeta[k * 3 + l][i] = v;
+-                                d.ddbeta[l * 3 + k][i] = v;
++                                d.dgam[k][i] = self.d1(ix, iy, iz, k, Z_GAM + i);
++                                d.dbeta[k][i] = self.d1(ix, iy, iz, k, Z_BETA + i);
++                            }
++                            for l in k..3 {
++                                let set = |arr: &mut [f64; 9], v: f64| {
++                                    arr[k * 3 + l] = v;
++                                    arr[l * 3 + k] = v;
++                                };
++                                set(&mut d.ddchi, self.d2(ix, iy, iz, k, l, Z_CHI));
++                                set(&mut d.ddalpha, self.d2(ix, iy, iz, k, l, Z_ALPHA));
++                                for c in 0..6 {
++                                    let v = self.d2(ix, iy, iz, k, l, Z_GT + c);
++                                    d.ddgt[k * 3 + l][c] = v;
++                                    d.ddgt[l * 3 + k][c] = v;
++                                }
++                                for i in 0..3 {
++                                    let v = self.d2(ix, iy, iz, k, l, Z_BETA + i);
++                                    d.ddbeta[k * 3 + l][i] = v;
++                                    d.ddbeta[l * 3 + k][i] = v;
++                                }
+                             }
+                         }
+-                    }
+-                    let beta = [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]];
+-                    let mut adv = [0.0; F];
+-                    if beta.iter().any(|v| *v != 0.0) {
+-                        for (f, a) in adv.iter_mut().enumerate() {
+-                            *a = (0..3).map(|k| advect_upwind4(|s| self.at(ix, iy, iz, k, s, f), beta[k], self.h)).sum();
++                        if beta.iter().any(|v| *v != 0.0) {
++                            for (f, a) in adv.iter_mut().enumerate() {
++                                *a = (0..3).map(|k| advect_upwind4(|s| self.at(ix, iy, iz, k, s, f), beta[k], self.h)).sum();
++                            }
+                         }
+-                    }
++                        d
++                    };
+                     let row = &mut slab[(iy * nz + iz) * st..(iy * nz + iz + 1) * st];
+                     let mut matter = Z4cMatter::default();
+                     if let Some(m) = self.matter.as_deref() {
+@@ -815,12 +915,19 @@ impl Z4cGrid {
                          }
                      } else if eps_ko != 0.0 {
                          // σ h⁵ (D₊D₋)³ / 64 = σ/(64 h) × stencil sum.
 -                        let scale = eps_ko / (64.0 * self.h);
++                        let dist = crate::spacetime::diag::distance([self.coord(ix), self.coord(iy), self.coord(iz)]);
 +                        let scale0 = eps_ko / (64.0 * self.h);
++                        let ko = if self.boundary == Z4cBoundary::Sommerfeld && st == F { Some(self.fast_ko(b)) } else { None };
                          for (f, rv) in row.iter_mut().enumerate() {
                              let mut s = 0.0;
-+                            let scale = crate::spacetime::diag::eps(f, self.h).map_or(scale0, |e| e / (64.0 * self.h));
-                             for a in 0..3 {
-                                 let v = |k| self.at(ix, iy, iz, a, k, f);
-                                 s += v(3) - 6.0 * v(2) + 15.0 * v(1) - 20.0 * v(0) + 15.0 * v(-1) - 6.0 * v(-2) + v(-3);
+-                            for a in 0..3 {
+-                                let v = |k| self.at(ix, iy, iz, a, k, f);
+-                                s += v(3) - 6.0 * v(2) + 15.0 * v(1) - 20.0 * v(0) + 15.0 * v(-1) - 6.0 * v(-2) + v(-3);
++                            let scale = crate::spacetime::diag::eps(f, self.h, dist).map_or(scale0, |e| e / (64.0 * self.h));
++                            if let Some(ko) = &ko {
++                                s = ko[f];
++                            } else {
++                                for a in 0..3 {
++                                    let v = |k| self.at(ix, iy, iz, a, k, f);
++                                    s += v(3) - 6.0 * v(2) + 15.0 * v(1) - 20.0 * v(0) + 15.0 * v(-1) - 6.0 * v(-2) + v(-3);
++                                }
+                             }
+                             *rv += scale * s;
+                         }
 diff --git a/solver/src/spacetime/diag.rs b/solver/src/spacetime/diag.rs
 new file mode 100644
-index 00000000..3653e15d
+index 00000000..af532267
 --- /dev/null
 +++ b/solver/src/spacetime/diag.rs
-@@ -0,0 +1,136 @@
+@@ -0,0 +1,165 @@
 +//! LOCAL, never committed as code: switches and measurements of the study verification/runaway-hole.
-+//! ROEMER_KO="f0-f1@h0-h1:eps;..." dissipation of fields f0..=f1 at spacings h0..=h1 (last match wins);
++//! ROEMER_KO="f0-f1@h0-h1@r0-r1:eps;..." dissipation of fields f0..=f1 at spacings h0..=h1 and distances r0..r1 from the hole (last match wins;
++//! the hole starts at ROEMER_HOLE="x,y,z", then the track);
 +//! ROEMER_IMPOSE="det,trace" algebraic constraints after every step of every box; ROEMER_DIAG=file (ROEMER_DIAG_EVERY time).
 +use crate::analysis::sphere::{interpolate, SphereQuadrature};
 +use crate::mesh::refinement_tree::RefinedTree;
@@ -185,17 +375,20 @@ index 00000000..3653e15d
 +use crate::spacetime::z4c_grid::Z4cGrid;
 +use rayon::prelude::*;
 +use std::io::Write;
++use std::sync::atomic::{AtomicU64, Ordering};
 +use std::sync::LazyLock;
 +
-+type Rule = (usize, usize, f64, f64, f64);
++type Rule = (usize, usize, f64, f64, f64, f64, f64);
 +static KO: LazyLock<Vec<Rule>> = LazyLock::new(|| {
 +    let v = std::env::var("ROEMER_KO").unwrap_or_default();
 +    v.split(';').filter(|p| !p.is_empty()).map(|p| {
 +        let (l, e) = p.split_once(':').unwrap();
-+        let (f, h) = l.split_once('@').unwrap_or((l, "0-1e9"));
++        let mut parts = l.split('@');
++        let (f, h, r) = (parts.next().unwrap(), parts.next().unwrap_or("0-1e9"), parts.next().unwrap_or("0-1e9"));
++        let (p, q) = r.split_once('-').unwrap();
 +        let (a, b) = f.split_once('-').unwrap_or((f, f));
 +        let (c, d) = h.split_once('-').unwrap();
-+        (a.parse().unwrap(), b.parse().unwrap(), c.parse().unwrap(), d.parse().unwrap(), e.parse().unwrap())
++        (a.parse().unwrap(), b.parse().unwrap(), c.parse().unwrap(), d.parse().unwrap(), p.parse().unwrap(), q.parse().unwrap(), e.parse().unwrap())
 +    }).collect()
 +});
 +static IMPOSE: LazyLock<(bool, bool)> = LazyLock::new(|| {
@@ -203,8 +396,28 @@ index 00000000..3653e15d
 +    (v.contains("det"), v.contains("trace"))
 +});
 +
-+pub fn eps(f: usize, h: f64) -> Option<f64> {
-+    KO.iter().rev().find(|r| f >= r.0 && f <= r.1 && h >= r.2 * 0.999 && h <= r.3 * 1.001).map(|r| r.4)
++static ORIGIN: [AtomicU64; 3] = [const { AtomicU64::new(0) }; 3];
++static HOLE: LazyLock<[AtomicU64; 3]> = LazyLock::new(|| {
++    let v: Vec<f64> = std::env::var("ROEMER_HOLE").unwrap_or("0,0,0".into()).split(',').map(|x| x.parse().unwrap()).collect();
++    std::array::from_fn(|a| AtomicU64::new(v[a].to_bits()))
++});
++const O: Ordering = Ordering::Relaxed;
++
++/// The centre of the box whose right-hand side comes next (boxes are stepped one after another).
++pub fn set_origin(o: [f64; 3]) {
++    (0..3).for_each(|a| ORIGIN[a].store(o[a].to_bits(), O));
++}
++
++/// Distance from the hole of a point given in the current box's coordinates (0 without rules).
++pub fn distance(x: [f64; 3]) -> f64 {
++    if KO.is_empty() {
++        return 0.0;
++    }
++    (0..3).map(|a| (x[a] + f64::from_bits(ORIGIN[a].load(O)) - f64::from_bits(HOLE[a].load(O))).powi(2)).sum::<f64>().sqrt()
++}
++
++pub fn eps(f: usize, h: f64, d: f64) -> Option<f64> {
++    KO.iter().rev().find(|r| f >= r.0 && f <= r.1 && h >= r.2 * 0.999 && h <= r.3 * 1.001 && d >= r.4 && d < r.5).map(|r| r.6)
 +}
 +
 +fn trace(g: &[f64; 6], a: &[f64]) -> f64 {
@@ -236,7 +449,7 @@ index 00000000..3653e15d
 +    });
 +}
 +
-+/// (1/8π)∮(K_ij − K γ_ij) n^j dS on a coordinate sphere about `x`, and the same for J_i with the rotation vectors about `x`,
++/// (1/8π)∮√γ(K_i^k − K δ_i^k) n_k dS (flat n, dS) on a coordinate sphere about `x`, and the same for J_i with the rotation vectors about `x`,
 +/// on the finest box that holds the sphere.
 +fn momentum(r: &RefinedTree, x: [f64; 3], radius: f64) -> [f64; 6] {
 +    let s = SphereQuadrature::new(radius, 16);
@@ -252,10 +465,12 @@ index 00000000..3653e15d
 +            let p: [f64; 3] = std::array::from_fn(|a| x[a] - o[a] + q.x[a]);
 +            let u: [f64; Z4C_FIELDS] = std::array::from_fn(|f| interpolate(g.raw(), g.n(), g.h(), st, f, p).unwrap());
 +            let (chi, k) = (u[Z_CHI], u[Z_KHAT] + 2.0 * u[Z_THETA]);
-+            let v: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| {
-+                let c = sym6(i, j);
-+                (u[Z_AT + c] / chi - 2.0 / 3.0 * k * u[Z_GT + c] / chi) * q.x[j] / radius
-+            }).sum());
++            // √γ K_i^k = χ^(−3/2) (γ̃^kj Ã_ij + δ K/3), det γ̃ = 1
++            let gi = inverse(&u[Z_GT..Z_GT + 6].try_into().unwrap());
++            let v: [f64; 3] = std::array::from_fn(|i| (0..3).map(|m| {
++                let a: f64 = (0..3).map(|j| gi[sym6(m, j)] * u[Z_AT + sym6(i, j)]).sum();
++                (a - if i == m { 2.0 / 3.0 * k } else { 0.0 }) * q.x[m] / radius
++            }).sum::<f64>() * chi.powf(-1.5));
 +            let w = q.weight * radius * radius / (8.0 * std::f64::consts::PI);
 +            for i in 0..3 {
 +                let (j, l) = ((i + 1) % 3, (i + 2) % 3);
@@ -273,6 +488,9 @@ index 00000000..3653e15d
 +    static FILE: LazyLock<Option<(String, f64)>> = LazyLock::new(|| {
 +        Some((std::env::var("ROEMER_DIAG").ok()?, std::env::var("ROEMER_DIAG_EVERY").map_or(1.0, |v| v.parse().unwrap())))
 +    });
++    if let Some(x) = tracked.first() {
++        (0..3).for_each(|a| HOLE[a].store(x[a].to_bits(), O));
++    }
 +    let Some((path, every)) = &*FILE else { return };
 +    if ((t / every).round() * every - t).abs() > 1e-9 {
 +        return;

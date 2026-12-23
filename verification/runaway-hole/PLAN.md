@@ -42,3 +42,19 @@ The mechanism, once named, must predict in numbers a run not yet made (written h
 
 ## Stopping rules
 Processor only, 2 threads a run, at most 6 runs at once, each to t = 40 unless stated and at most 3 h. Each run is judged once; no mark moves. No default, golden record or solver code changes; the switches are `tools/switches.patch`.
+
+## Amendment 1 (13:05; after the first runs, before those it predicts)
+**Seen so far** (all at h = 1/8). R0 repeats pB60 to the last bit. X (0.5 on the fields 0 to 14, metric and curvature) runs as R0; G (0.5 on Γ̃, α, β) rests, 0.004 M at t = 30; XM (0.5 on χ and γ̃ only) starts as X. A (det γ̃ = 1, tr Ã = 0 imposed) moves
+0.285 against 0.300 at t = 19.5: it does not help; stopped there, as was R1 (its track is pA's). In R0 the momentum about the hole grows from t = 8 on at r = 1.4 and **arrives at r = 6, 12 and 18 one after another**, at about t = 18, 26 and 33: before that front there is none outside, so
+the momentum constraint is violated in the front. S0 and S0b (10⁻⁵ from a grid point) stop at t = 5.5 and 6 with "the shift has blown up", at 0.5 and at 0.1 alike: a puncture on a grid point does not run in this scheme, so they say nothing about the dissipation. S1 (cell centre, no spin) stays within 10⁻⁴.
+pBf (h = 3/32, the short-wave study's) is 0.05 M away at t = 19, the other way, against 0.29 for R0.
+
+**Mechanism proposed (H).** The dissipation of the metric, −ε h⁵/64 Σ_a(−∂_a²)³ (χ, γ̃), acts at the hole not on grid noise but on the resolved field: M/h is only 7. It is a term that the Einstein equations do not have; for a hole that moves with v
+it feeds the momentum constraint in proportion to v, so a velocity grows as v' = σ v until the hole is fast, and the violation leaves at the speed of light. So the strength is set by **ε (h/M)⁵**, not by ε.
+
+**Predictions of H.**
+1. S1 grows exponentially from its rounding-sized start, at a rate near R0's (0.07 to 0.15 per M). If it stays below 10⁻⁴ with no growing velocity to t = 40, H is refuted in this form.
+2. **E: h = 3/32 with ε = 0.5 (4/3)⁵ = 2.1** (through the switch; the run-file reader stops at 1, the time step's limit is 3.7) runs away as R0 does although the finer grid with 0.5 rests: distance at t = 20 between 0.15 and 0.6 M, rate 0.07 to 0.14.
+   A rate set by ε/h (damping of grid noise) would be 5.6 times R0's; no dependence on the dissipation's size as a resolved term would leave it like pBf.
+3. ε = 0.2, 0.3, 0.4 at h = 1/8: the rate rises steadily with ε. The threshold is where the fitted rate is 0.
+4. Inside or outside (Rin, Rout, divided at r = 0.5, the horizon being at 0.85): no prediction; it says where the term acts.
