@@ -572,7 +572,9 @@ extern "C" __global__ void mh_ghost_check(const double* __restrict__ u, const do
     long ncells = (long)nc * nc * nc;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
-    if (!fc_try_ghost(p, nc, ghost, code, bit)) return;
+    int c[3] = FC_COORDS(p, nc);
+    const long st[3] = FC_STRIDES(nc);
+    if (!fc_try_ghost(p, c, st, nc, ghost, code, bit)) return;
     const double *up = u + p * 5, *b = bc + p * 3, *m = met + p * MSZ;
     double gamma = tab ? eos_clamp_ye(up[0] > 0.0 ? dye[p] / up[0] : 0.0) : fp[FP_GAMMA];
     double rho_atm = fc_atm_rho(p, nc, h, ox, oy, oz, fp);

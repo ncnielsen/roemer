@@ -169,4 +169,17 @@ enum LeftOut {
     HalosCounted,
     /// A star's blocks are cut along z too, across the rows of the budget's sums.
     CutAlongZ,
+    /// A star's blocks are cut at odd points.
+    OddCut,
+    /// The ghost cells of a star's refined boxes travel before they are filled, not after.
+    GhostsLate,
+    /// The fall-back of the ghost cells (then the test knows that some fall back).
+    FallBack,
+    /// It takes the metric before the halo points have come.
+    MetricEarly,
+    /// The first message of the sums of the fine faces, and of the means of the children.
+    FaceSums,
+    Means,
+    /// The metric that a star's box keeps while its children step.
+    KeptMetric,
 }

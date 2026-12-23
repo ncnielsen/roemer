@@ -345,9 +345,9 @@ impl Post {
 /// and its own messages.
 pub(super) struct Parcel {
     routes: Vec<Post>,
-    /// Per route, its first value in each card's mail.
+    /// Per route, its first value in each card's mail, and its messages.
     first: Vec<Vec<usize>>,
-    messages: Vec<Message>,
+    messages: Vec<Vec<Message>>,
     /// Values it needs in each card's mail.
     pub slots: Vec<usize>,
 }
@@ -357,11 +357,17 @@ impl Parcel {
         let (mut slots, mut first, mut messages) = (vec![0; routes[0].slots.len()], Vec::new(), Vec::new());
         for r in &routes {
             let value = |c: usize, slot: usize| slots[c] + slot * r.nf;
-            messages.extend(r.messages.iter().map(|m| Message { from_slot: value(m.from, m.from_slot), to_slot: value(m.to, m.to_slot), points: m.points * r.nf, ..*m }));
+            messages.push(r.messages.iter().map(|m| Message { from_slot: value(m.from, m.from_slot), to_slot: value(m.to, m.to_slot), points: m.points * r.nf, ..*m }).collect());
             first.push(slots.clone());
             slots.iter_mut().zip(&r.slots).for_each(|(s, n)| *s += n * r.nf);
         }
         Self { routes, first, messages, slots }
+    }
+
+    /// (A mistake of the tests.)
+    pub fn without_a_message(mut self, route: usize) -> Self {
+        self.messages[route].remove(0);
+        self
     }
 
     /// How many routes.
@@ -369,13 +375,13 @@ impl Parcel {
         self.routes.len()
     }
 
-    /// Pack every route's points and send the messages; `sources(r)`: the buffers of route r's source blocks.
-    pub fn send<'a, I: Iterator<Item = CudaView<'a, f64>>>(&self, cards: &Here<Card>, mail: &mut Mail, sources: impl Fn(usize) -> I, tag: Tag, left_out: LeftOut) -> Result<(), String> {
+    /// Pack the points of these `routes` and send their messages; `sources(r)`: the buffers of route r's source blocks.
+    pub fn send<'a, I: Iterator<Item = CudaView<'a, f64>>>(&self, cards: &Here<Card>, mail: &mut Mail, routes: Range<usize>, sources: impl Fn(usize) -> I, tag: Tag, left_out: LeftOut) -> Result<(), String> {
         mail.open(cards, left_out)?;
-        for (r, (route, first)) in self.routes.iter().zip(&self.first).enumerate() {
-            route.pack(cards, mail, first, sources(r))?;
+        for r in routes.clone() {
+            self.routes[r].pack(cards, mail, &self.first[r], sources(r))?;
         }
-        mail.send(cards, &self.messages, tag, left_out)
+        mail.send(cards, &self.messages[routes].concat(), tag, left_out)
     }
 
     /// Unpack the points of route r for block b (of this computer's target blocks) into its buffer, once they are there.

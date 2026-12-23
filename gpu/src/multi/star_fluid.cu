@@ -1,0 +1,45 @@
+// The fluid's corrections of a coarse box by its children when both are in blocks (multi/star.rs): fluid_cells.cu's fc_restrict and
+// fc_reflux in two parts each, the first where the child's cells are, the second where the parent's are (that of the restriction
+// is block_unpack). u and the registers are the blocks' own; x*, y*: from a cell to the next along x and along y; ncells: the
+// cells a block stores.
+
+// out[t]: the mean of the eight children of one parent cell, the first of them at place at[t] of u
+extern "C" __global__ void star_means(double* __restrict__ out, const double* __restrict__ u, const int* __restrict__ at, long x, long y, int m) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= m) return;
+    double s[5];
+    for (int v = 0; v < 5; v++) s[v] = 0.0;
+    for (int d = 0; d < 8; d++) {
+        long q = at[t] + (d >> 2) * x + ((d >> 1) & 1) * y + (d & 1);
+        for (int v = 0; v < 5; v++) s[v] += u[q * 5 + v];
+    }
+    for (int v = 0; v < 5; v++) out[t * 5 + v] = 0.125 * s[v];
+}
+
+// out[t]: the sum of the four fine faces of one coarse face, the first of them entry at[t] of the register (axis * ncells + the cell
+// above the face)
+extern "C" __global__ void star_face_sums(double* __restrict__ out, const double* __restrict__ fine, const int* __restrict__ at, long x, long y, long ncells, int m) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= m) return;
+    const long st[3] = {x, y, 1};
+    int a = at[t] / ncells, b = (a + 1) % 3, d = (a + 2) % 3;
+    double s[5];
+    for (int v = 0; v < 5; v++) s[v] = 0.0;
+    for (int e = 0; e < 4; e++) {
+        const double* f = fine + (at[t] + (e >> 1) * st[b] + (e & 1) * st[d]) * 5;
+        for (int v = 0; v < 5; v++) s[v] += f[v];
+    }
+    for (int v = 0; v < 5; v++) out[t * 5 + v] = s[v];
+}
+
+// The parent cell at place cell[t] of u corrected at its face, entry face[t] of the coarse register, by the sums that came. The
+// face is the cell's own low one (on the child's high side) or that of the next cell.
+extern "C" __global__ void star_reflux(double* __restrict__ u, const double* __restrict__ coarse, const double* __restrict__ sums,
+                                       const int* __restrict__ cell, const int* __restrict__ face, long ncells, int m, double hp) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= m) return;
+    const double* phi_c = coarse + (long)face[t] * 5;
+    const double* s = sums + t * 5;
+    double sign = face[t] % ncells == cell[t] ? -1.0 : 1.0;
+    for (int v = 0; v < 5; v++) u[(long)cell[t] * 5 + v] += sign * (phi_c[v] - 0.25 * s[v]) / hp;
+}

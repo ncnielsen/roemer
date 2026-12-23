@@ -3,11 +3,12 @@
 
 use super::super::tests::{assignments, in_order, open, ASSIGNMENTS};
 use super::*;
-use crate::fluid_tree::tests::{assert_equal, differing, tree};
+use crate::fluid_tree::tests::{assert_equal, blob, differing, totals, tree, FLAT};
 use crate::fluid_tree::GpuFluidTree;
 use crate::gpu_available;
 use numerical_relativity::hydro::eos::GammaLaw;
-use numerical_relativity::hydro::fluid3d::{Atmosphere, Tov};
+use numerical_relativity::hydro::fluid3d::{Atmosphere, FailedRecovery, Tov};
+use numerical_relativity::hydro::fluid_cells::Prolongation;
 use numerical_relativity::hydro::fluid_budget::{scenario, Path};
 use numerical_relativity::hydro::fluid_options::FluidOptions;
 use numerical_relativity::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
@@ -48,7 +49,7 @@ impl Case {
             let mut state = start();
             assert_equal(&format!("{name}, step {step}"), &cpu, &one, &mut state);
             assert_eq!(state.budget.to_text(), cpu.budget.to_text(), "{name}, step {step}: one card and the processor");
-            assert!(cpu.fluids[0][0].u.iter().flatten().chain(cpu.tree.levels[0][0].grid.raw()).all(|v| v.is_finite()), "{name}: the reference blew up");
+            assert!(cpu.fluids.iter().flatten().flat_map(|f| f.u.iter().flatten()).all(|v| v.is_finite()), "{name}: the reference blew up");
             state
         });
         Self { name: name.into(), after: after.collect(), start: Box::new(start), dt }
@@ -66,8 +67,9 @@ impl Case {
             }
             b.download_into(&mut state).unwrap();
             found.values += differing(one, &state).0;
-            let f = &state.fluids[0][0];
-            found.nan += state.tree.levels[0][0].grid.raw().iter().chain(f.u.iter().chain(&f.q).flatten()).filter(|v| v.is_nan()).count();
+            let spacetime = state.tree.levels.iter().flatten().flat_map(|b| b.grid.raw());
+            let fluid = state.fluids.iter().flatten().flat_map(|f| f.u.iter().chain(&f.q).flatten());
+            found.nan += spacetime.chain(fluid).filter(|v| v.is_nan()).count();
             let reported = |f: &FluidTree| format!("{} {} {} {}", f.budget.to_text(), f.covered_resets(), f.strong_field_resets(), f.excised());
             if reported(one) != reported(&state) {
                 found.counts.get_or_insert(format!("step {step}: {} / {}", one.budget.summary(), state.budget.summary()));
@@ -78,7 +80,7 @@ impl Case {
 
     fn matches(&self, k: usize, options: Options, how: &str) {
         if let Some(found) = self.compared(k, options, LeftOut::Nothing) {
-            println!("F1 {}: {k} cards, {how}: {} values differ over {} steps, budget and counts {}", self.name, found.values, self.after.len(), if found.counts.is_none() { "identical" } else { "DIFFER" });
+            println!("{}: {k} cards, {how}: {} values differ over {} steps, budget and counts {}", self.name, found.values, self.after.len(), if found.counts.is_none() { "identical" } else { "DIFFER" });
             assert_eq!(found, Outcome::default());
         }
     }
@@ -94,10 +96,12 @@ fn scheme(reconstruction: Reconstruction, riemann: Riemann, positivity: bool) ->
 
 /// GF6's star on one level.
 fn still(steps: usize) -> Case {
+    Case::new("TOV star, MC", 0.25, steps, still_tree)
+}
+
+fn still_tree() -> FluidTree {
     let tov = Tov::solve(100.0, 2.0, 1.28e-3);
-    Case::new("TOV star, MC", 0.25, steps, move || {
-        FluidTree::new(tree(&[vec![(N, 1.0, CENTRE)]], |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap()
-    })
+    FluidTree::new(tree(&[vec![(N, 1.0, CENTRE)]], |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap()
 }
 
 /// A star that moves, with an atmosphere profile; `fall_off`: NewRad at the outer boundary.
@@ -292,22 +296,27 @@ fn mistakes_change_a_star() {
     assert_eq!(unnoticed, [], "not noticed");
 }
 
+fn one_box(n: usize) -> BoxAt {
+    BoxAt { n, h: 1.0, origin: CENTRE, parent: 0 }
+}
+
 /// F1-g: the plan of the blocks, point by point.
 #[test]
 fn a_star_is_cut_along_x_and_y_at_even_points() {
     for (n, above) in [(25, 3), (25, 4), (33, 4), (97, 4), (98, 3), (17, 4)] {
         for (cards, block_points) in [(1, None), (2, None), (3, None), (4, None), (6, None), (8, None), (2, Some(8)), (3, Some(12)), (2, Some(200))] {
-            let p = StarPlan::new(n, above, &about(block_points, 0), &vec![1.0; cards]);
-            let owned: usize = p.spots.iter().map(|s| s.own.points()).sum();
+            let p = StarPlan::new(vec![one_box(n)], above, &about(block_points, 0), &vec![1.0; cards]);
+            p.check().unwrap();
+            let owned: usize = p.spots().iter().map(|s| s.own.points()).sum();
             assert_eq!(owned, n.pow(3));
-            for s in &p.spots {
+            for s in p.spots() {
                 assert!(s.own.lo.iter().all(|v| v % 2 == 0) && s.own.size().iter().all(|v| *v >= super::super::cuts::MIN_POINTS), "{s:?}");
                 assert_eq!((s.own.lo[2], s.own.hi[2]), (0, n));
             }
             let of = |copies: Vec<Copy>, stored: &dyn Fn(&Spot) -> Brick, side: usize| {
-                let mut seen: Vec<Vec<bool>> = p.spots.iter().map(|s| stored(s).iter().map(|i| s.own.contains(i)).collect()).collect();
+                let mut seen: Vec<Vec<bool>> = p.spots().iter().map(|s| stored(s).iter().map(|i| s.own.contains(i)).collect()).collect();
                 for c in copies {
-                    let (from, to) = (&p.spots[c.from], &p.spots[c.to]);
+                    let (from, to) = (&p.spots()[c.from], &p.spots()[c.to]);
                     let i = stored(to).at(c.to_at);
                     assert_eq!((stored(from).at(c.at), from.own.contains(i)), (i, true));
                     assert!(i.iter().all(|v| *v < side));
@@ -315,11 +324,11 @@ fn a_star_is_cut_along_x_and_y_at_even_points() {
                 }
                 assert!(seen.iter().flatten().all(|v| *v), "a value does not come");
             };
-            of([p.points(false), p.points(true)].concat(), &|s| s.stored, n);
-            of(p.cells(), &|s| cells(&s.stored), n - 1);
+            of([p.halo_points(false), p.halo_points(true)].concat(), &|s| s.stored, n);
+            of(p.halo_cells(), &|s| cells(&s.stored), n - 1);
         }
     }
-    let blocks = |cards| StarPlan::new(193, 4, &Options::default(), &vec![1.0; cards]).spots.len();
+    let blocks = |cards| StarPlan::new(vec![one_box(193)], 4, &Options::default(), &vec![1.0; cards]).spots().len();
     assert_eq!([1, 2, 3, 4, 6, 7, 8].map(blocks), [1, 2, 3, 4, 6, 7, 8]);
 }
 
@@ -327,7 +336,297 @@ fn a_star_is_cut_along_x_and_y_at_even_points() {
 #[test]
 fn a_star_that_cannot_run_in_blocks_is_refused() {
     let Some(cards) = gpu_available().then(|| open(1)).flatten() else { return };
-    let two_levels = scenario::tree(false);
-    let e = BlockedFluidTree::new(&two_levels, cards, Options::default()).err().unwrap();
-    assert!(e.contains("more than one level"), "{e}");
+    let table = scenario::table_tree(true, FailedRecovery::Atmosphere);
+    let e = BlockedFluidTree::new(&table, cards, Options::default()).err().unwrap();
+    assert!(e.contains("a tabulated equation of state"), "{e}");
+}
+
+// ---- F2 (section 11): refinement trees ----
+
+const STAR: f64 = 1.28e-3;
+
+fn gamma2() -> FluidOptions {
+    FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10)
+}
+
+/// GF6's star on three levels.
+fn refined(prolongation: Prolongation, cowling: bool, steps: usize) -> Case {
+    let tov = Tov::solve(100.0, 2.0, STAR);
+    let name = format!("TOV star on 3 levels, {}, {}", if cowling { "fixed spacetime" } else { "coupled" }, prolongation.name());
+    Case::new(&name, 0.25, steps, move || {
+        let boxes = [vec![(N, 1.0, CENTRE)], vec![(N, 0.5, CENTRE)], vec![(N, 0.25, CENTRE)]];
+        FluidTree::new(tree(&boxes, |x| tov.at(x).0), gamma2().with_prolongation(prolongation), |x| tov.at(x).1, Z4cParams::default(), 0.1, cowling).unwrap()
+    })
+}
+
+/// A moving star with two boxes on the finest level, and the best scheme.
+fn two_boxes(steps: usize) -> Case {
+    let star = MovingStar { tov: Tov::solve(100.0, 2.0, STAR), position: [0.3, -0.2, 0.0], velocity: [0.2, 0.1, 0.0] };
+    Case::new("boosted star, two boxes on the finest of 3 levels, WENO-Z", 0.25, steps, move || {
+        let boxes = [vec![(N, 1.0, CENTRE)], vec![(33, 0.5, CENTRE)], vec![(17, 0.25, [-3.5, 0.0, 0.0]), (17, 0.25, [3.5, 1.0, -0.5])]];
+        let mut t = tree(&boxes, |x| star.at(x).0);
+        t.levels[0][0].grid.set_radpower(Some(2.0));
+        assert_eq!(t.levels[2].len(), 2, "the boxes have merged");
+        let options = gamma2().with_scheme(scheme(Reconstruction::WenoZ, Riemann::Hllc, true)).with_prolongation(Prolongation::Mc);
+        FluidTree::new(t, options, |x| star.at(x).1, Z4cParams::default().with_shift(Shift::gamma_driver(0.25)), 0.1, false).unwrap()
+    })
+}
+
+/// GF8's blob that crosses the edge of a box.
+fn crossing(reflux: bool) -> Case {
+    Case::new(&format!("blob across a box edge, refluxing {reflux}"), 0.025, 16, move || {
+        let boxes = [vec![(33, 0.1, CENTRE)], vec![(17, 0.05, [0.2, 0.0, 0.0])]];
+        let options = FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10);
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), options, blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+        f.reflux = reflux;
+        f
+    })
+}
+
+/// GF22's cells: every path of the budget acts, the covered one too.
+fn every_path(cowling: bool) -> Case {
+    Case::new(&format!("every path of the budget, cowling {cowling}"), 0.25, scenario::steps(cowling), move || {
+        let mut f = scenario::tree_with(cowling, FailedRecovery::Atmosphere);
+        scenario::force(&mut f);
+        f
+    })
+}
+
+/// A star like GF34's, whose surface moves across the edge of a box: ghost cells fall back.
+fn falling_back() -> Case {
+    let star = MovingStar { tov: Tov::solve(100.0, 2.0, 7.993e-3), position: CENTRE, velocity: [-0.45, 0.0, 0.0] };
+    Case::new("moving star, MC prolongation with its fall-back", 0.25, 3, move || {
+        let boxes = [vec![(N, 1.0, CENTRE)], vec![(N, 0.5, CENTRE)], vec![(N, 0.25, CENTRE)]];
+        FluidTree::new(tree(&boxes, |x| star.at(x).0), gamma2().with_prolongation(Prolongation::Mc), |x| star.at(x).1, Z4cParams::default(), 0.1, false).unwrap()
+    })
+}
+
+/// GF16's and GF17's cells, on smaller boxes.
+fn resetting(name: &str, cell: [usize; 3], value: [f64; 5], how: FluidScheme, excision: Option<(f64, Option<f64>)>) -> Case {
+    let tov = Tov::solve(100.0, 2.0, 7.993e-3);
+    Case::new(name, 0.25, 2, move || {
+        let boxes = [vec![(N, 1.0, CENTRE)], vec![(33, 0.5, CENTRE)]];
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), gamma2().with_scheme(how), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+        if let Some((radius, strong)) = excision {
+            f.set_excision(0.2, radius, [-9.75, 0.5, 0.5]);
+            f.fluids.iter_mut().flatten().for_each(|b| b.strong_sqrt_gamma = strong.unwrap_or(b.strong_sqrt_gamma));
+        }
+        let p = f.fluids[0][0].idx(cell[0], cell[1], cell[2]);
+        f.fluids[0][0].u[p] = value;
+        f
+    })
+}
+
+/// F2-a, and parts of F2-b and F2-c.
+#[test]
+fn a_refined_star_in_blocks_matches_one_card() {
+    if !gpu_available() {
+        println!("F2 skipped: no GPU device");
+        return;
+    }
+    for (prolongation, cowling) in [(Prolongation::Minmod, false), (Prolongation::Mc, false), (Prolongation::Minmod, true)] {
+        refined(prolongation, cowling, 3).matches(2, about(None, 0), "one cut per box");
+    }
+    let c = two_boxes(2);
+    c.matches(1, about(Some(8), 0), "blocks of about 8");
+    c.matches(2, about(None, 0), "the chosen cuts");
+    c.matches(3, about(Some(12), 1), "blocks of about 12, reversed");
+    for seed in 1..=5 {
+        in_order(Some(seed));
+        c.matches(3, about(Some(8), 2), &format!("blocks of about 8, scattered, random order {seed}"));
+    }
+    in_order(None);
+    falling_back().matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+}
+
+/// F2-b, the whole matrix.
+#[test]
+#[ignore = "some minutes in emulation; run it before a merge"]
+fn a_refined_star_in_blocks_matches_one_card_whole_matrix() {
+    for case in [two_boxes(2), refined(Prolongation::Mc, false, 2), refined(Prolongation::Mc, true, 2), falling_back(), every_path(false)] {
+        for block_points in [Some(8), Some(12), Some(65), None] {
+            for k in 1..=3 {
+                for (a, (order, _)) in assignments(k).iter().enumerate() {
+                    case.matches(k, about(block_points, a), &format!("blocks of about {block_points:?}, {order}"));
+                }
+            }
+        }
+    }
+}
+
+/// F2-c: mass, momentum and energy across a box's edge.
+#[test]
+fn a_blob_crosses_a_box_edge_as_on_one_card() {
+    if !gpu_available() {
+        println!("F2 skipped: no GPU device");
+        return;
+    }
+    for reflux in [true, false] {
+        let c = crossing(reflux);
+        let (first, last) = (totals(&(c.start)()), totals(c.after.last().unwrap()));
+        let drift: [f64; 5] = std::array::from_fn(|v| ((last[v] - first[v]) / first[v].abs().max(1e-3 * first[0].abs())).abs());
+        println!("F2 {}: relative change of (D, S, tau) {}", c.name, drift.map(|d| format!("{d:.2e}")).join(", "));
+        assert_eq!([0, 1, 2, 4].iter().all(|&v| drift[v] < 1e-13), reflux);
+        c.matches(2, about(None, 0), "one cut per box");
+        c.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+    }
+}
+
+/// F2-d.
+#[test]
+fn resets_and_the_budget_on_a_tree_are_as_on_one_card() {
+    if !gpu_available() {
+        println!("F2 skipped: no GPU device");
+        return;
+    }
+    for cowling in [true, false] {
+        let c = every_path(cowling);
+        let last = c.after.last().unwrap();
+        assert!(last.budget.cells.iter().all(|n| *n > 0) && last.budget.zero_fluxes > 0);
+        println!("F2 {}: {}", c.name, last.budget.summary());
+        c.matches(2, about(None, 0), "one cut per box");
+        c.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+    }
+    let plain = scheme(Reconstruction::Mc, Riemann::Hlle, false);
+    let stuck = [1e-3, 10.0, 0.0, 0.0, 1e-3];
+    let c = resetting("covered cell", [12, 11, 13], [f64::NAN; 5], scheme(Reconstruction::WenoZ, Riemann::Hllc, true), None);
+    assert!(c.after.last().unwrap().covered_resets() > 0);
+    c.matches(3, about(Some(12), 2), "blocks of about 12, scattered");
+    for (name, radius, strong) in [("near the horizon", 1.1, None), ("strong field", 0.0, Some(0.5))] {
+        let c = resetting(name, [3, 12, 12], stuck, plain, Some((radius, strong)));
+        assert!(c.after.last().unwrap().strong_field_resets() > 0);
+        c.matches(3, about(Some(12), 2), "blocks of about 12, scattered");
+    }
+}
+
+/// F2-e: each mistake is noticed.
+#[test]
+fn mistakes_change_a_refined_star() {
+    if !gpu_available() {
+        println!("F2 skipped: no GPU device");
+        return;
+    }
+    // (no point that evolves and no active face reads a ghost cell across a cut with MC, whose ghost layers are 2: the stress-energy
+    // beside the box's band does with WENO-Z, whose ghost layers are 4)
+    let (case, wide) = (falling_back(), two_boxes(1));
+    let mut unnoticed = Vec::new();
+    for left_out in [LeftOut::GhostsLate, LeftOut::FallBack, LeftOut::MetricEarly, LeftOut::FaceSums, LeftOut::Means, LeftOut::KeptMetric, LeftOut::PatchesExchanged, LeftOut::OddCut] {
+        let case = if left_out == LeftOut::GhostsLate { &wide } else { &case };
+        let Some(found) = case.compared(2, about(Some(8), 2), left_out) else { continue };
+        println!("F2 {left_out:?}: {found:?}");
+        if found.values == 0 && found.stopped.is_none() {
+            unnoticed.push(left_out);
+        }
+    }
+    assert_eq!(unnoticed, [], "not noticed");
+}
+
+/// F2-f: of cells that fail in two sibling boxes, the first box's in its second half step and the second's in its first, the one is
+/// named that one card meets first: the first box's.
+#[test]
+fn a_failure_in_the_first_box_is_named_before_an_earlier_one_in_its_sibling() {
+    if !gpu_available() {
+        println!("F2 skipped: no GPU device");
+        return;
+    }
+    let tov = Tov::solve(100.0, 2.0, STAR);
+    // in the first box one point with a wild extrinsic curvature, which one step can still take and the next cannot; in the second a cell no step can
+    let start = |wild: f64, second: bool| {
+        let boxes = [vec![(33, 1.0, CENTRE)], vec![(17, 0.5, [-6.0, 0.0, 0.0]), (17, 0.5, [4.0, 0.0, 0.0])]];
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), gamma2(), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+        f.tree.levels[1][0].grid.raw_mut()[((8 * 17 + 8) * 17 + 8) * Z4C_FIELDS + Z_KHAT] += wild;
+        if second {
+            let p = f.fluids[1][1].idx(9, 5, 8);
+            f.fluids[1][1].u[p] = [f64::NAN; 5];
+        }
+        f
+    };
+    // (blocks tell when a failure comes: [1, box, half step, 0])
+    let when = |f: &FluidTree| {
+        let mut b = BlockedFluidTree::new(f, open(1)?, about(Some(8), 0)).unwrap();
+        b.advance(0, 0.25, 0.0, 0.0, &mut Vec::new()).unwrap();
+        b.failure.take().map(|f| f.when)
+    };
+    assert_eq!(when(&start(18.0, false)), Some(vec![1, 0, 1, 0]));
+    assert_eq!(when(&start(0.0, true)), Some(vec![1, 1, 0, 0]));
+    let expected = GpuFluidTree::new(&start(18.0, true)).unwrap().step(0.25).unwrap_err().to_string();
+    assert!(expected.contains("in box (1, 0)"), "{expected}");
+    println!("F2 failure in the second half step: {expected}");
+    for (k, options) in [(2, about(None, 0)), (2, about(None, 1)), (3, about(Some(8), 2))] {
+        let Some(cards) = open(k) else { continue };
+        let e = BlockedFluidTree::new(&start(18.0, true), cards, options).unwrap().step(0.25).unwrap_err().to_string();
+        assert_eq!(e, expected, "{k} cards");
+    }
+}
+
+/// F2-g: what goes between two levels, cell by cell; an odd cut and corrections that overlap are refused.
+#[test]
+fn the_levels_of_a_star_exchange_every_cell_once() {
+    let at = |n, h, x: f64| BoxAt { n, h, origin: [x, 0.0, 0.0], parent: 0 };
+    let off = |b: &BoxAt, p: &BoxAt| -> [usize; 3] { std::array::from_fn(|a| (((b.origin[a] - (b.n - 1) as f64 / 2.0 * b.h) - (p.origin[a] - (p.n - 1) as f64 / 2.0 * p.h)) / p.h).round() as usize) };
+    for ghost in [2, 4] {
+        for (cards, block_points) in [(1, None), (2, None), (3, Some(8)), (4, Some(12))] {
+            let plan = |boxes: Vec<BoxAt>| StarPlan::new(boxes, 4, &about(block_points, 2), &vec![1.0; cards]);
+            let up = plan(vec![at(49, 1.0, 0.0)]);
+            let level = plan(vec![at(33, 0.5, -10.0), at(25, 0.5, 9.0)]);
+            let boxes = &level.points.boxes;
+            let offs: Vec<[usize; 3]> = boxes.iter().map(|b| off(b, &up.points.boxes[0])).collect();
+            // the cell that a place of a block stands for
+            let cell = |p: &StarPlan, b: usize, place: usize| cells(&p.spots()[b].stored).at(place);
+            // every ghost cell finds its parent and the 26 cells round it on its patch, each once and from its owner
+            for (b, s) in level.spots().iter().enumerate() {
+                let nc = boxes[s.bx].n - 1;
+                let is_ghost = |c: [usize; 3]| c.iter().any(|&v| v < ghost || v >= nc - ghost);
+                let mine: Vec<[usize; 3]> = level.own_cells(s).iter().filter(|&c| is_ghost(c)).collect();
+                let Some(from) = level.ghosts(s, offs[s.bx], ghost) else {
+                    assert!(mine.is_empty());
+                    continue;
+                };
+                let mut come = vec![0; from.patch.points()];
+                for &i in &from.needed {
+                    let c = up.copy_cell(0, i, b, from.patch.index(i));
+                    assert_eq!((cell(&up, c.from, c.at), up.spots()[c.from].own.contains(i)), (i, true));
+                    come[c.to_at] += 1;
+                }
+                assert!(come.iter().all(|&n| n <= 1));
+                for c in mine {
+                    let parent: [usize; 3] = std::array::from_fn(|a| offs[s.bx][a] + c[a] / 2);
+                    (Brick { lo: parent.map(|v| v - 1), hi: parent.map(|v| v + 2) }).iter().for_each(|i| assert_eq!(come[from.patch.index(i)], 1));
+                }
+            }
+            // the restriction and the refluxing
+            let found = level.upward(&up, &offs, ghost).unwrap();
+            for c in &found.means {
+                let (child, s) = (cell(&level, c.from, found.children[c.from][c.at] as usize), &level.spots()[c.from]);
+                assert!(s.own.contains(child) && s.own.contains(child.map(|v| v + 1)) && child.iter().all(|v| v % 2 == 0));
+                let parent: [usize; 3] = std::array::from_fn(|a| offs[s.bx][a] + child[a] / 2);
+                assert_eq!((cell(&up, c.to, c.to_at), up.spots()[c.to].own.contains(parent)), (parent, true));
+            }
+            let sides: Vec<usize> = boxes.iter().map(|b| (b.n - 1) / 2 - ghost).collect();
+            assert_eq!(found.means.len(), sides.iter().map(|m| m.pow(3)).sum::<usize>());
+            for c in &found.sums {
+                let s = &level.spots()[c.from];
+                let split = |p: &StarPlan, b: usize, face: i32| {
+                    let n = cells(&p.spots()[b].stored).points();
+                    (face as usize / n, cell(p, b, face as usize % n))
+                };
+                let (axis, fine) = split(&level, c.from, found.fine[c.from][c.at]);
+                let (same, coarse) = split(&up, c.to, found.face[c.to][c.to_at]);
+                assert_eq!((axis, coarse), (same, std::array::from_fn(|a| offs[s.bx][a] + fine[a] / 2)));
+                let mut last = fine.map(|v| v + 1);
+                last[axis] = fine[axis];
+                assert!(s.own.contains(fine) && s.own.contains(last));
+                let mut outside = coarse;
+                outside[axis] -= (fine[axis] == ghost) as usize;
+                assert_eq!((cell(&up, c.to, found.cell[c.to][c.to_at] as usize), up.spots()[c.to].own.contains(outside)), (outside, true));
+            }
+            assert_eq!(found.sums.len(), sides.iter().map(|m| 6 * m * m).sum::<usize>());
+            // two boxes whose corrections meet
+            let close = plan(vec![at(33, 0.5, -10.0), at(33, 0.5, 2.0)]);
+            let offs: Vec<[usize; 3]> = close.points.boxes.iter().map(|b| off(b, &up.points.boxes[0])).collect();
+            assert!(close.upward(&up, &offs, ghost).is_err());
+        }
+    }
+    let odd = StarPlan::cut(vec![at(33, 1.0, 0.0)], 4, |_| [2, 1, 1], 1, &Options::default(), &[1.0; 2]);
+    assert!(odd.check().unwrap_err().contains("odd point"));
 }
