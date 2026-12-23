@@ -1148,7 +1148,7 @@ Met: P-c's time (at most 2.99 s), P-d (every number within 0.5 %), P-h twice, O-
 | Mark | Result |
 |---|---|
 | Q-b | met: 0.0 of 180 in the timed blocks (30³, 45³, 65³ and 70³ points stored). Flat space gives 114 without a shift and 144 with this one |
-| Q-d | `multi::`, `cosmology::` and refusal tests: 81 passed, 0 values differ. The golden runs were still running when this was written |
+| Q-d | `multi::`, `cosmology::` and refusal tests: 81 passed, 0 values differ. Golden runs on several cards 21, on two computers 10 passed. The same `multi::` tests with one emulated card: 67 passed, 3 failed for want of a second card; these three exist in the emulator's build only |
 | | The uniform boxes of the test, inner points: 97³ 146.4 at the start, then 9.1, 8.2 and 7.9 after one, two and three steps; 193³ 139.7, then 10.1 after one. The test does not time the first step, so from then on they divide nearly as a run does |
 
 **Expected of the third run, written down before it is made.** Two times of 22 December say what a point costs where no field is constant, neither of them one of the four numbers above: a uniform 97³ box at a spacing of 0.1, the pulse filling it, whole in the block kernel, 13.17 ns, its boundary included (4g), and the merged binary's stages, 13.2 ns (`parts_of_a_step`; of the same boxes as "R1 merged", so that case is no independent test of this number).
@@ -1170,6 +1170,20 @@ Met: P-c's time (at most 2.99 s), P-d (every number within 0.5 %), P-h twice, O-
 - With the second run's numbers the same count of launches and points gives that run's four predictions within 0.5 %.
 - **193³ may miss the mark on the quick side.** Solved for a time per point and a time at the boundary, the two uniform boxes ask for 16.2 and 17.8 ns, not 13. The 9 or 10 slow divisions per point explain about 0.3 ns of that. Why a large uniform box should take longer per point is not known.
 - If `point_ns` comes out above 15, the explanation by the zeros is wrong or not the whole of it.
+
+**The same flat block on an AMD card did not mislead the planner.** Measured on an RX 9070 XT alone, idle computer, 23 December, 40be1a0d (it has the timed block of the second run: flat space with a shift). `decomposition_speed --layout R1 --phases all`, blocks on one card, seconds per coarse step; blocks and the one-card tree ended with equal digests in all four phases:
+
+| Merged levels | Predicted | Measured | Off |
+|---|---|---|---|
+| 0 | 2.984 | 3.045 | -2.0 % |
+| 1 | 4.056 | 4.087 | -0.8 % |
+| 2 | 6.328 | 6.174 | +2.5 % |
+| 3 | 10.657 | 10.422 | +2.3 % |
+
+This agrees with the explanation. Read from the code that AMD's run-time compiler makes for this architecture (gfx1201, ROCm 10.2, no card needed): each of the 278 divisions of the block kernel is the same fixed sequence of instructions, with no comparison and no call of a routine, so a zero takes the path of any other number. The slow path is in NVIDIA's code only.
+It also speaks against causes that would hold for any card, such as an error in the count of points. It does not prove that the slow path costs what is missing on the RTX 4090; the third run there has to show that.
+
+**Expected on the AMD card with the new timed block, written down before anybody runs it.** The time per point, per launch and at the outer boundary each within 3 % of the flat block's on the same card, border and band as before, so the four predictions move by at most 3 % and stay within 6 % of the measured steps. If the time per point moves by more than 5 %, something else in the data matters too, and the explanation is not the whole of it.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
