@@ -47,6 +47,21 @@ number is cited from the file, commit or coordination line it comes from. Open i
 | 9 | The test record complete | `release_record.py check 0.14.0` | — | TO FILL |
 | 10 | AMD suite | `gpu/test_on_amd.sh` | RX 9070 XT | TO FILL (0.14 waits for it for now) |
 
+## Counting the fluid fall-back (D55): design and marks, fixed before the code
+
+What is counted: every time a refined box's ghost cells (or the cells it gains when it moves) are filled with the `mc` prolongation, the child cells that `hydro::prolong_fallback` gave the minmod slopes, a lower order, and of those the ones
+that hold the parent's value at the end, first order. Both devices already know these cells; nothing about them changes. The counts go into the budget's counters (`FluidBudget`), so checkpoints keep them, and into the **log only**: a new column or
+attribute would change the output of every star run and the golden digests. A line every tenth coarse step, with the run's progress, when something fell back or a failed recovery was reset in the interval; a line with the totals at the end.
+On the card: one new kernel of its own in a new file, reading the trial codes after the three passes. No existing kernel changes, so the branches for several GPUs are not touched; their stepper does not count, and the log then says so.
+
+| Mark | Required |
+|---|---|
+| C1 | The golden digests of both devices are unchanged: `golden_runs`, and `golden_gpu` on the emulated card, nothing recorded anew |
+| C2 | On the processor the counts equal an independent count from the values themselves (which children differ from their MC value, which equal the parent's) |
+| C3 | On the emulated card the counts equal the processor's in every case of GF34 (a table, a magnetic field, RAM expansion among them) and in GF22 with a box that moves, and at least one case has each count above zero |
+| C4 | The log's intervals add up to its total, and a run stopped and resumed ends with the straight run's total; a checkpoint without the counts still loads |
+| C5 | Cost: at most 1 % of the evolution's time in the new kernel on the emulated card, in GF34's star. The step time on a real card is measured with the release tests |
+
 ## Public API against 0.13.0
 
 `cargo-semver-checks` is not installed on the laptop; the list is from `git diff v0.13.0` of the public items, read by hand.
