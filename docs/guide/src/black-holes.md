@@ -122,7 +122,7 @@ BSSN with the conformal factor χ = ψ⁻⁴ of Brügmann et al. 2008 (Phys. Rev
   touches a single term of the Ricci tensor; the Γ̃ⁱ equation already takes the computed Γ̃ⁱ in its shift terms.
 
 The gauge is the same moving-puncture gauge as above. Brügmann et al. imposed det γ̃ = 1 and a trace-free Ã at
-every step; we don't, in BSSN as in Z4c.
+every step; we do so only on request, in BSSN as in Z4c (`[evolution] impose_algebraic_constraints`, see [Run files](run-files.md)).
 
 What should you expect? A single black hole (m = 1, five levels, finest spacing M/10) settles to the trumpet as
 with Z4c, with M_irr = 1.0017 at t = 60 (Z4c: 0.9954). The constraints in a shell just outside the horizon are

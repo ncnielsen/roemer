@@ -49,7 +49,15 @@ All notable changes are recorded here. The format follows
 - **`run::runner::Backend::cosmology` takes the run file** as its second argument, as the trait's other functions do. Only programs with a GPU
   backend of their own are affected.
 
+- **`Z4cParams` has a new public field, `impose_algebraic_constraints`** (`false` for the earlier behaviour): code that builds it with every field written
+  out adds it or `..Default::default()`.
+
 ### Added
+- **`[evolution] impose_algebraic_constraints = true`** imposes det γ̃ = 1 and tr Ã = 0, the algebraic constraints of the conformal variables, after every
+  step (off by default; without it every result is identical to the last bit). For Z4c, CCZ4, Z4cc and BSSN on one grid and refined levels, in vacuum and with matter, on the
+  processor and the GPU, several cards and RAM expansion included. γ̃ is rescaled and the trace taken out of Ã; χ and K̂ are not changed. In code
+  `Z4cParams::with_impose_algebraic_constraints`; for the testbeds `roemer testbed ... --impose-algebraic-constraints true` and `testbeds::run_with`. Refused by name with
+  `cowling = true` and with `formulation = "gh"` and `"sgb"`. Tested on cards in emulation only.
 - **A run on several cards measures what it is planned with** (tested in emulation only). At its start it times each card, the copies
   between cards and the cable between two computers, and asks for the free memory of cards and processor. From these it chooses the cuts, each card's share, and the
   levels left whole on one card. The log and `roemer check` list every number with its source and say what limits the run: GPU speed,

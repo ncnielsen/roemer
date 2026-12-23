@@ -124,6 +124,7 @@ courant = 0.25           # dt = courant × spacing (coarsest level)
 dissipation = 0.1
 # dissipation_shift_weight = "8/3"   # optional: dissipation σ₀ + c_p|βⁱ| along xⁱ (below); off when not given
 formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc" or "bssn"
+# impose_algebraic_constraints = true   # optional: det γ̃ = 1 and tr Ã = 0 after every step (below); false when not given
 
 [evolution.damping]      # the Z4 formulations' constraint damping (none with bssn)
 kappa1 = 0.02
@@ -554,7 +555,7 @@ point: the huge values next to it blow the gauge up in the first steps (a punctu
 from a point, h = 0.125, crashed by t = 0.375; from 0.5 cells on it ran); the pre-collapsed lapse has no such limit.
 
 **Keys that would change nothing** are refused by name when a format-3 file is read: `follow_from` without `follow`; `eta`
-without the Gamma driver; the gauge, `formulation`, `damping` and the dissipation with `cowling = true`; `[gauge] initial` for
+without the Gamma driver; the gauge, `formulation`, `damping`, the dissipation and `impose_algebraic_constraints` with `cowling = true`; `[gauge] initial` for
 `tov`, `stars`, `boson_star` and `proca_star`, which bring their own lapse and shift; a grid `centre` other than the origin and
 `prolongation` for a star on one level; `lapse_at_puncture` with an `xcts` star, or without the solve's own lapse; `p_cut` and `n_s` without an initial magnetic
 field; `threshold` with `criterion = "none"`; an observer's `level` that the grid does not have; the `horizon` observer's
@@ -582,6 +583,21 @@ stencil carries; the paper's runs with the weight used centred (compact) advecti
 weight did not lower the constraints near the horizon: H_rms in the shell 1 ≤ r ≤ 1.8 stayed within 4 % up to t = 5
 and was 2–18 % higher at t = 6–8. The key is part of the numerics, so a branch
 may switch it on or off.
+
+**The algebraic constraints** (`[evolution] impose_algebraic_constraints`, `false` by default): the conformal metric has det γ̃ = 1 and
+the conformal extrinsic curvature is trace-free by definition, but the discretised equations keep that only up to truncation error, and
+nothing takes a violation away again. With `true` both are imposed after every step: γ̃ᵢⱼ is multiplied by (det γ̃)^(−1/3), then
+⅓ γ̃ᵢⱼ γ̃ᵏˡÃₖₗ is subtracted from Ãᵢⱼ. χ, K̂ and all other variables stay as they are, so the volume element and the trace of the extrinsic
+curvature are those of the plain step; the physical metric γ̃ᵢⱼ/χ changes by the violation that is removed. What to know:
+- It works with all four formulations, on one grid and on refined levels, with every kind of matter, on the processor and the
+  GPU (also on several cards and with RAM expansion). `formulation = "gh"` and `"sgb"` have no such variables and refuse the key, and so
+  does `cowling = true`.
+- It is done once per step of each box, after its boundary band is filled and before finer boxes, the parent or the fluid read the box.
+  Some codes do it after every Runge–Kutta substep instead (Hilditch et al. 2013, arXiv:1212.2901, name one of each kind). For the fluids' integrator that
+  would lower the order in time from 3 to 2.
+- Points that a box takes from its parent when it moves are interpolated; they satisfy the two constraints again after the box's next step.
+- When it helps: noise that violates them grows without limit otherwise ([benchmarks](benchmarks.md#with-the-algebraic-constraints-imposed)).
+- The key is part of the numerics: a checkpoint of a run without it does not resume with it, but a branch may switch it on or off.
 
 **Output:** one HDF5 file, `<name>.h5`:
 - root attributes: format, version, git commit, the run file, the result;
@@ -642,7 +658,7 @@ The branch starts from the checkpoint's state at its time and evolves with the n
 available for every kind of run: black holes (vacuum runs), stars on one level and stars on refined levels, on the
 processor and the GPU alike.
 
-- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `courant` and `t_end`, and `[device]`; the
+- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `impose_algebraic_constraints`, `courant` and `t_end`, and `[device]`; the
   `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
   `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`). Observers
   may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on

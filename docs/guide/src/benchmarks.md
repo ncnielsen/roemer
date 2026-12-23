@@ -28,6 +28,8 @@ You can vary the setup with these options:
 - `--ko` sets the Kreiss–Oliger dissipation σ, normalised as σ/(64 dx) times the 7-point stencil
   (sixth difference), the normalisation of Daverio et al.; stable for 0 ≤ σ ≤ 2/C with Courant factor C.
 - `--kappa1` sets the constraint damping κ₁.
+- `--impose-algebraic-constraints true` imposes det γ̃ = 1 and tr Ã = 0 after every step ([below](#with-the-algebraic-constraints-imposed));
+  the output's name then has `_imposed`.
 
 ## Settings that matter
 
@@ -79,6 +81,19 @@ That's a shortcut, but a safe one: it gives results computationally equivalent (
 test in the repository proves it).
 
 To run them from the library instead, use `numerical_relativity::spacetime::testbeds::{Testbed, TestbedRun, run}`.
+
+## With the algebraic constraints imposed
+
+An option, off by default, imposes det γ̃ = 1 and tr Ã = 0 after every step (`--impose-algebraic-constraints true`; run files: `[evolution]
+impose_algebraic_constraints = true`, explained in [Run files](run-files.md); in code, `Z4cParams::with_impose_algebraic_constraints(true)`). It matters most for
+data that violate the two on purpose, as the robust-stability test's noise does:
+
+```sh
+roemer testbed robust-stability --rho 1,2,4 --impose-algebraic-constraints true --out results
+```
+
+The short runs converge at fourth order with the option as they do without it, for all four formulations (`solver/tests/convergence_algebraic.rs`).
+What it changes in the long runs is in `verification/algebraic-constraints`.
 
 ## Results
 
