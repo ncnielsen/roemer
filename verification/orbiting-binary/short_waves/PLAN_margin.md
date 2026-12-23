@@ -83,3 +83,33 @@ on the same run (1.5 h) with the same marks. 5(b) fails: dropped, whatever (a) s
 
 ## 6. Recommendation
 **0.15: a run-file key, `[grid] injection_margin` = 6 (default) or 4, unchanged results without it**, and tests 0 to 5. **0.16: 4 as the default for Z4c**, only if 5(a), 5(b) and 6 pass; the generalized harmonic tree follows its own test 7. Dissipation 0.5 is not recommended as a way round: a coarse resting hole drifted with it, and by estimate it costs the (2,2) wave at r = 50 more than the truncation error. Whether 0.2 or 0.3 helps enough, test 1 will tell.
+
+## 7. Results of tests 0 to 2 (23 December 2026, 14:30)
+Built from this branch with the margin read from the environment (a local change, not committed). Processor; the Teukolsky wave on the emulator.
+
+**Test 0.** Margins 2 and 4 agree in every digit written. The output has seven digits, so the mark of 10⁻¹² was not reached by the measurement: equal as far as written.
+
+**Test 1, small box** (rates per M, t = 200 to 400, over the four fields):
+
+| margin 4 | margin 6 | margin 10 | margin 6, ε = 0.2 | margin 6, ε = 0.3 |
+|---|---|---|---|---|
+| −0.0134 to −0.0143 | +0.0050 to +0.0053 | +0.0145 to +0.0149 | −0.0016 to −0.0040 | −0.0072 to −0.0094 |
+
+Margin 4 meets the mark (below −0.003), and margin 10 grows faster than 6, as predicted. The box of ±40/±20 is still running.
+
+**Test 2: NOT PASSED.** Every order is above its assert, but the second mark (no error more than 10 % above margin 6 on the finest grid) is missed twice:
+
+| error on the finest grid | margin 6 | margin 4 | change |
+|---|---|---|---|
+| feature crossing, three grids, inside: coarse | 5.347e-5 | 4.622e-5 | −14 % |
+| the same: fine | 6.196e-4 | 7.166e-4 | **+16 %** |
+| the same, after leaving: coarse | 5.513e-4 | 5.012e-4 | −9 % |
+| the same: fine | 9.206e-4 | 8.465e-4 | −8 % |
+| moving box against a uniform grid | 1.13e-5 | 1.30e-5 | **+15 %** |
+| lapse pulse against a uniform grid | 6.52e-6 | 5.97e-6 | −8 % |
+| moving feature, fixed boxes | 2.424e-4 | 2.466e-4 | +2 % |
+| moving feature, adaptive boxes | 2.550e-4 | 2.548e-4 | 0 % |
+
+Lowest order on the finest pair of the three-grid test: 3.38 with margin 6, 3.30 with 4. Two boxes and the Teukolsky wave with margin 4 are still running; they cannot change this verdict.
+
+**By the stopping rule margin 4 is dropped**: no key, no tests 3 to 7. The mark is not moved.
