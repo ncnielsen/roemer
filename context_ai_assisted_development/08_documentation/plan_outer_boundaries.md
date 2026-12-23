@@ -1,6 +1,7 @@
 # Outer boundaries that absorb and preserve the constraints (roadmap 7c)
 
-Plan of 23 December 2026, branch `plan/outer-boundaries`. Nothing in the solver has been changed. Promised for 1.0: "absorbing
+Plan of 23 December 2026, branch `plan/outer-boundaries`. Nothing in the solver has been changed.
+**Outcome: the recommended condition C failed its model, twice (section 10). Do not start step 3; the promise goes back to the Author.** Promised for 1.0: "absorbing
 constraint-preserving outer boundaries" for the Z4c/CCZ4 trees, on the processor and the GPU with identical results.
 The model problem that decides whether the recommendation stands is in [`research/outer-boundaries/`](../../research/outer-boundaries/);
 its marks are section 8 here, committed before its code.
@@ -266,3 +267,55 @@ If BL passes everything but K2's order, it is an improvement to offer as "absorb
 **Correction before the cube's accuracy runs, after a first look at the sphere.** The model's "today" had by mistake the SBP operators in its band; the solver has
 biased 4th-order ones (section 1). With them today's condition reflects a hundred times less of the violating pulse on the sphere (0.0027 instead of 0.31 at h = 0.1), and less than every other condition tried.
 The judged baseline is the correct one. BL is run with the solver's own stencils ("no new stencils") and, for information, with SBP. No mark changes. The predictions above were made before this was known.
+
+## 10. Outcome (23 December 2026)
+
+**C is not recommended: it is unstable on a cube, in every form tried.** By the stopping rule of section 7, option A (more coarse levels) is the practice, and the promise for 1.0
+goes back to the Author. No solver step has been started. Data: [`research/outer-boundaries/`](../../research/outer-boundaries/).
+
+### The marks
+
+| | C1 (first round) | C3e5 (second) | BL (second) | Today's, for comparison |
+|---|---|---|---|---|
+| S1, violating pulse on the sphere, h ≈ 0.1 | **missed**: 0.103 with SBP, 0.0062 with biased stencils | not judged | not judged | 0.0027 |
+| S2, order ≥ 3 | **missed** with SBP (1.3); met with biased stencils (3.1) | not judged | not judged | 3.1 |
+| K1, noise to 100 L | **missed**: blows up within 11 L | **missed**: stopped at 32 L (N = 12), 18 L (N = 16) | **missed**: 2 L, 1 L | passes: 39 → 55 (N = 12), 47 → 70 (N = 16) |
+| K2, constraints of a clean wave | not run | at N = 24, 36: 0.00425, 0.00180, that is 2.0 and 1.4 times **worse** than today's, order 2.1 | 0.0225 at N = 24, stopped at t = 13; N = 36 stopped at t = 10.4 | 0.00216, 0.00124 (N = 24, 36) |
+| K3, radiation coming back | not run | 0.00719, 0.00319: **missed**, 2.7 and 3.1 times today's | **missed**: 0.108 at N = 24, blowing up | 0.00262, 0.00105 |
+| K4, violating pulse | not run | 0.00712, 0.00386: **missed**, 1.7 and 1.1 times today's | **missed**: 0.064 at N = 24; N = 36 stopped before t = 12 | 0.00422, 0.00343 |
+
+**Left out, since K1 had already decided**: every run at N = 48 (so K2's mark, set at N = 48 and between 36 and 48, is not measured for anything, today's condition included)
+and K1 at N = 24. C1 never reached a frozen choice.
+
+### The predictions that were wrong
+
+- C1 stable: wrong. Its own argument (section 3) covers normal incidence only. **It grows on a single flat face already**, for waves along the face of about 3 to 6 cells. Edges are not the only cause.
+- C1 three times better than today's on the sphere's violating pulse: wrong, two times worse at best at h ≈ 0.1. The first comparison said "three times better" only because the
+  model's "today" had the wrong stencils (section 9).
+- BL stable: wrong. Uniform damping is neutral in empty space (`plane_wave.py`), so the growth needs the boundary. Leaving the damping out **on the boundary points** removes the fast
+  blow-up (`stability_scans.txt`), but the violating pulse then leaves a remainder: today's condition with such a layer has K4 = 0.054, 13 times worse than without, for K2 = 0.00161, a quarter better (N = 24). Not a way out.
+- Today's order below 1 on the clean wave: 1.3 between N = 24 and 36; between 36 and 48 not measured.
+
+### What the model shows besides (no marks)
+
+1. **In one dimension a constraint-preserving condition does what it promises.** A pulse in the lapse, which has no violation, hits the sphere's boundary; the largest violation
+   it makes is 0.069, 0.068, 0.068 with today's condition (h ≈ 0.2, 0.1, 0.05: it does not converge away) and 0.047, 0.0068, 0.00067 with C1 (biased stencils in both): a hundred times less at the finest spacing. The
+   obstacle is the cube, not the idea. The lapse that comes back is larger with C1 (5·10⁻⁴ against 9·10⁻⁵).
+2. **C3 is stable on one flat face** at every wave number tried (`face_scan.txt`), with Ψ₀ = 0 for the transverse parts; its growing mode sits on the edges (`where.py`). Five edge
+   rules, a chamfer normal (C4) and up to 20 times the dissipation did not cure that.
+3. **Today's condition is better than its reputation, in this model.** B, the choice of GR-Athena++, is mixed: on the clean wave its violation is
+   0.00207, 0.00088 at N = 24, 36 (today 0.00216, 0.00124), but on the lapse pulse it is three times larger (0.216 against 0.068), and with the solver's biased stencils its noise keeps growing
+   over 100 L (33 → 222 at N = 12, 31 → 608 at N = 16), which misses K1. Not worth taking as it is.
+4. K̂'s speed √2 in today's band changes little: violation 0.069 instead of 0.068, returned lapse 5.1·10⁻⁵ instead of 8.9·10⁻⁵ at the finest spacing. No case for a breaking change by itself.
+5. **Constraint damping must not act on boundary points that follow the bulk equations.** Today's band does not use it there, so the solver is safe.
+
+### What the Author has to decide
+
+| | Choice | Consequence |
+|---|---|---|
+| **1 (recommended)** | 1.0 documents option A: Sommerfeld with the boundary moved out by coarse levels, and a measured rule for how far. "Constraint-preserving" is taken out of the 1.0 promise | No solver change. A star at half-width 24 already meets mark 5a (0.13 %). V4 with one more coarse level instead of a new condition would be the check |
+| 2 | Option E: a spherical boundary, where the conditions are published and tested | A new grid type on both processors and across cards; not estimated, much larger than section 7 |
+| 3 | The generalized harmonic form first, after Seiler et al., published for the cube | 6 hours by section 7, unverified; does nothing for the Z4c trees or stars |
+| 4 | More research on edges for C3: energy estimates or penalty terms instead of replaced equations | Open-ended; nothing here says that it will succeed |
+
+The model says nothing of curved backgrounds, matter, refinement, long runs with a mass, or the GPU; nothing was run on a card.

@@ -151,9 +151,11 @@ def build(n, length, bc, family="sbp", edge="e1", grid=None, extra=None, layer=N
                 _one_normal(c, out, bulk, diss, A, C, w, N, 1.0)
             else:
                 _face_normals(c, out, bulk, diss, A, C, tilde, w, count, bc, edge)
-    if layer:                                 # (strength, width): constraint damping kappa_1 that rises towards the boundary
+    if layer:                                 # (strength, width[, gap]): constraint damping kappa_1 that rises towards the boundary
         depth = np.clip((np.max(c.x, axis=0) - (c.ln.x[-1] - layer[1])) / layer[1], 0, 1)
         kappa = layer[0] * depth**2 * (3 - 2 * depth)
+        if len(layer) > 2:                    # third number: none within that many points of the edge
+            kappa = kappa * (np.max(c.x, axis=0) < c.ln.x[-1] - (layer[2] - 0.5) * c.h)
         out["K"] = out["K"] + f("T").at(kappa)
         out["T"] = out["T"] - 2 * f("T").at(kappa)
         for i in R:
