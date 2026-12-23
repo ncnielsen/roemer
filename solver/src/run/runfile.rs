@@ -780,7 +780,7 @@ impl RunFile {
             let limit = if self.initial_data.is_star() { DampingLimit::Rk3 } else { DampingLimit::Rk4 };
             DampingLoad::of(self.gauge.params.damping, e.courant * self.grid.spacing, limit, || 1.0)
         };
-        load.and_then(|l| l.warning()).into_iter().chain(crate::spacetime::cosmology::run::expected_background_error(self).map(|(w, _)| w)).chain(crate::spacetime::cosmology::run::expected_chi_floor(self)).collect()
+        load.and_then(|l| l.warning()).into_iter().chain(crate::spacetime::cosmology::run::expected_background_error(self).map(|(w, _)| w)).collect()
     }
 }
 

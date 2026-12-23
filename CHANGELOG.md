@@ -16,6 +16,8 @@ All notable changes are recorded here. The format follows
 - **`Z4cParams` has a new public field, `impose_algebraic_constraints`** (`false` for the earlier behaviour): code that builds it with every field written
   out adds it or `..Default::default()`.
 
+- **`cosmology::fluid::fluid_rhs` takes the smallest χ** as its last argument.
+
 ### Added
 - **Constraint damping divided by the lapse:** `[evolution.damping] divide_by_lapse = true` puts κ₁/α in the place of κ₁ (Alic et al. 2013,
   arXiv:1307.7391), so the constraints are damped at the same rate inside a black hole and where the lapse is large. Off by default; without it results
@@ -23,10 +25,12 @@ All notable changes are recorded here. The format follows
   name with BSSN, and with `kappa1 = 0`. `roemer testbed --divide-by-lapse true`; in code `Z4cParams::with_damping_divided_by_lapse`.
 - **A warning when the constraint damping is too strong for the time step**, from `roemer check` and, once, in the log of the run if its lapse grows that large.
   When the damping passes the limit of the time integrator the run stops and says so; such runs ended with values that are not finite and gave no reason.
-- **A run says where the floor of χ acts.** The evolution uses χ = 10⁻⁶ where χ is smaller. This is meant for the points next to a puncture, but it also changed, without a word, any
-  spacetime that expands far enough: a universe is wrong from a scale factor of 1000 on (at 1500 the scale factor by 68 %). The log now says it once and the output's attribute `chi_floor`
-  counts it (`spacetime::chi_floor`); `roemer testbed` prints it and writes it to the provenance file; `roemer check` warns of a universe that grows past 1000. The floor's value and
-  all results are unchanged.
+- **A run says where the floor of χ acts.** The evolution uses χ = 10⁻⁶ where χ is smaller. This is meant for the points next to a puncture, but it also changes, without a word, any
+  spacetime in which χ falls everywhere. The log now says it once and the output's attribute `chi_floor`
+  counts it (`spacetime::chi_floor`); `roemer testbed` prints it and writes it to the provenance file.
+- **A universe can grow by more than a factor of 1000.** χ = 1/a² fell below the floor of 10⁻⁶ there, and the scale factor was 1 % wrong at 1100 and 68 % at 1500, without a word. In
+  cosmological runs the floor is now 10⁻⁶/a_ref² and follows the expansion, and the radiation fluid, which had none, takes the same one (`CosmoGauge::chi_floor`). A homogeneous
+  universe is right to @F1@ at a = 10⁴. Results below a = 1000 are unchanged, except at a point where χ itself is below 10⁻⁶. All other runs keep their floor. On cards tested in emulation only.
 - **A cosmological run says when its time step does not follow the expansion.** With `[cosmology] hubble_courant = 0.1` the scale factor was 3 % wrong at 100 and 54 % at 600,
   without a word. `roemer check`, and the run at its start, now step one point of a homogeneous universe with the run's own time steps and compare it with the exact solution
   (milliseconds). Above 10⁻³ in the scale factor or the Hubble rate they warn, with a `hubble_courant` that is good, and the output has the attribute `background_error`. Results are unchanged;

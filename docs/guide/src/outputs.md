@@ -96,12 +96,13 @@ attribute `fluid_budget_pending` holds the counters of the last checkpoint, for 
 ## Where the floor of χ acts: the `chi_floor` attribute
 
 The evolution uses χ = 10⁻⁶ wherever χ is smaller. This is meant for the few points next to a black hole's puncture, where χ = ψ⁻⁴
-goes to 0. When it happens the log says so once, and the output has the attribute `chi_floor`: when it was first seen, at how many of
+goes to 0. In a [cosmological run](cosmology.md) the floor is 10⁻⁶/a_ref² and follows the expansion.
+When a point is below the floor the log says so once, and the output has the attribute `chi_floor`: the floor, when it was first seen to act, at how many of
 the grid points at most (all boxes, their ghost points included) and when, and the smallest χ and when. A run without the
 attribute never met the floor when it was looked at: at the start, at the end and whenever an observer is due.
 
 A few points at a puncture are normal. Many points, or any in a spacetime without a black hole, mean that the run no longer solves the
-equations from the first time given: see [cosmology](cosmology.md) for a universe that grows a thousandfold. `roemer testbed` writes the
+equations from the first time given. `roemer testbed` writes the
 same line to its provenance file.
 
 ## The time step of a universe: the `background_error` attribute

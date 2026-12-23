@@ -46,9 +46,9 @@ Hubble rate is off by more than 10⁻³ at any time, they warn and name a `hubbl
 In a perturbed universe (A_ζ = 10⁻²) the proper-volume scale factor changed with the time step as this estimate says, to 1 %. It does not see the error of the grid
 spacing, nor that of waves and sound, which `courant` limits.
 
-**The largest scale factor is 1000.** χ = 1/a_ref², and the evolution uses no χ below 10⁻⁶. In a homogeneous test universe the scale
-factor is right to 3.5·10⁻⁴ at a_ref = 1000, too large by 1 % at 1100 and by 68 % at 1500. `roemer check` warns of a run whose a_ref passes 1000 before `t_end`, and
-the run says when it happens ([outputs](outputs.md)).
+**No largest scale factor.** The homogeneous χ is 1/a_ref². The smallest χ the evolution uses, for the spacetime and for the fluid, follows it: 10⁻⁶/a_ref², a millionth of
+the background's ([outputs](outputs.md)). A homogeneous test universe grows to a_ref = 10⁴ with the scale factor right to @F1@ (`hubble_courant` = 0.003). What limits a long run is
+the time step: with 0.01 its error passes 10⁻³ at a_ref of about 1700, and the warning above says so.
 
 ## Initial data
 

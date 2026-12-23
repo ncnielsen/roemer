@@ -167,3 +167,12 @@ Judged by `scripts/diagnosis/judge_rho8.py OUT REFERENCES shifted`. The program 
 
 *A second look, before its runs (F4).* If in D18's system Θ is only held up by the violation H of the constraint, of size about αH over its damping, ten times the damping need not be enough where H grows faster than in CCZ4, but more should be.
 Runs: D18's system, κ = 1, ρ = 1 and 2, `ktheta` = 100 and 400 (damping rate × time step at most 1.6, the limit is 2.785). *Prediction:* the end moves later with each step, and reaches the floor's time at 400. *Refuted* if 400 ends no more than 1 after the old ends.
+
+**F4 is refuted:** the ends are 19 (`ktheta` 100) and 17 (400) at ρ = 1, 26 and 24 at ρ = 2. A stronger damping of Θ alone ends D18's runs earlier, though Θ taken away saves them. The two are not the same operation. `theta=zero` keeps K = K̂ + 2Θ. The extra damping keeps what is stored, K̂, and so in D18's system changes K by twice what it takes from Θ; in CCZ4 the program compensates and K stays.
+
+*Last look (F5), before its runs.* D18's system, κ = 1, ρ = 1 and 2. *Hypothesis:* what matters is whether K keeps the violation that is taken out of Θ.
+
+| | run | prediction | refuted if |
+|---|---|---|---|
+| F5a | Θ = 0 after every step with K̂ kept (`theta=zero-khat`) | ends early, no later than 1 after the old ends (21, 25) | it goes on past 30 |
+| F5b | `ktheta` = 20 and 400 with K kept, as in CCZ4 (`kkeep=1`) | the floor's time, 36 to 39 | it ends within 1 of the old ends |

@@ -577,15 +577,22 @@ pub struct Z4cDerivs {
 /// `bssn_differs_from_z4c_only_in_theta_damping_and_ricci` test checks exactly that. Γ̃^i_d is γ̃^jk Γ̃^i_jk,
 /// which is −∂_j γ̃^ij when det γ̃ = 1.
 pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams) -> [f64; Z4C_FIELDS] {
+    z4c_rhs_with_floor(u, d, adv, m, p, CHI_FLOOR)
+}
+
+/// [`z4c_rhs`] with χ taken no smaller than `chi_floor` in place of [`CHI_FLOOR`] (a cosmological run's follows the expansion,
+/// [`crate::spacetime::cosmology::CosmoGauge::chi_floor`]).
+pub fn z4c_rhs_with_floor(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams, chi_floor: f64) -> [f64; Z4C_FIELDS] {
     if p.formulation == Formulation::Ccz4 || p.formulation == Formulation::Z4cc {
-        return z4_sc_rhs(u, d, adv, m, p);
+        let s = if p.formulation == Formulation::Ccz4 { 0.0 } else { 1.0 };
+        return z4_sc_rhs_with(u, d, adv, m, p, s, 1.0, chi_floor);
     }
     // BSSN: Θ = 0, κ₁ = 0 and Γ̃_d in the Ricci tensor; for Z4c these are the stored values, so Z4c is unchanged
     let bssn = p.formulation == Formulation::Bssn;
     use std::f64::consts::PI;
     // the floor matters only next to a black-hole puncture, where χ = ψ⁻⁴ → 0 (and a
     // finite-difference undershoot could make it negative); above it nothing changes
-    let chi = u[Z_CHI].max(CHI_FLOOR);
+    let chi = u[Z_CHI].max(chi_floor);
     let mut gt = [0.0; 6];
     let mut at = [0.0; 6];
     gt.copy_from_slice(&u[Z_GT..Z_GT + 6]);
@@ -749,13 +756,13 @@ pub fn z4_sc_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], 
         Formulation::Z4c => (1.0, 0.0),
         Formulation::Bssn => panic!("z4_sc_rhs: BSSN is z4c_rhs"),
     };
-    z4_sc_rhs_with(u, d, adv, m, p, s, c)
+    z4_sc_rhs_with(u, d, adv, m, p, s, c, CHI_FLOOR)
 }
 
-#[allow(clippy::needless_range_loop)]
-fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams, s: f64, c: f64) -> [f64; Z4C_FIELDS] {
+#[allow(clippy::needless_range_loop, clippy::too_many_arguments)]
+fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams, s: f64, c: f64, chi_floor: f64) -> [f64; Z4C_FIELDS] {
     use std::f64::consts::PI;
-    let chi = u[Z_CHI].max(CHI_FLOOR);
+    let chi = u[Z_CHI].max(chi_floor);
     let mut gt = [0.0; 6];
     let mut at = [0.0; 6];
     gt.copy_from_slice(&u[Z_GT..Z_GT + 6]);
@@ -1107,7 +1114,7 @@ mod tests {
                 println!("{name} vs Z4c where the Z4 constraints hold (ρ = {}): max |Δ| = {diff:.2e} (scale {scale:.2e})", m.rho);
                 assert!(diff < 1e-6 * scale, "{name}: {diff:e} (scale {scale:e}); field-wise {:?}", r.iter().zip(&reference).map(|(a, b)| a - b).collect::<Vec<_>>());
             }
-            let r = z4_sc_rhs_with(&u, &d, &adv, &m, &base, 1.0, 0.0);
+            let r = z4_sc_rhs_with(&u, &d, &adv, &m, &base, 1.0, 0.0, CHI_FLOOR);
             let diff = r.iter().zip(&reference).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
             assert!(diff < 1e-6 * scale, "(s, c) = (1, 0): {diff:e}");
             // away from the constraints the schemes must differ (the constraint terms are active)

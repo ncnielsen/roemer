@@ -66,3 +66,10 @@ The error of the time step grows as a²: with `hubble_courant = 0.01` it is 3.5�
 | F3a | 20³ points, the same modes | the deviation at 2000 at least 5 times smaller | less than 2 times |
 | F3b | 10³, `hubble_courant` 0.003 | within 0.3 % of −1.95 % | it falls below half: then it is the time step |
 | F3c | 10³, A = 10⁻⁴ | about 10 times smaller, as it is quadratic at least in the root of A; the homogeneous part, 0.14 %, is left | unchanged |
+
+*Results.* a_V/a_ref − 1 at a = 2000: F3a −0.063 % (31 times smaller: **as predicted**); F3b −1.81 % (**as predicted**); F3c −0.32 %, of which −0.14 % is the homogeneous part, so the rest is 10 times smaller (**as predicted**).
+The miss is the error of the coarse grid, which grows as a² whatever the floor. The mark was set for a grid that cannot hold it, and stays missed; the automated test asks instead that the growth as a² goes on unchanged past a = 1000.
+This error is one the new warning does not see: a long run needs a grid that is fine enough as well as a small step.
+The program with the old floor and the new one agree on this universe to a = 900 in every bit of every output (0 values differ).
+
+*Changed in F1's runs, before they had given a number:* Z4c and CCZ4 run with κ₁/α (`divide_by_lapse = true`). With the default κ₁ α the lapse of 10⁴ takes the damping to 23 times the limit of the integrator, which `roemer check` says.

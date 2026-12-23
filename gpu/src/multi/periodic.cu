@@ -5,12 +5,12 @@
 // The primitive states, stored as the state is.
 extern "C" __global__ void cosmo_block_prim(const double* __restrict__ u, double* __restrict__ q,
                                             int sx, int sy, int sz, int mx, int my, int mz,
-                                            int ox, int oy, int oz, int px, int py, int pz) {
+                                            int ox, int oy, int oz, int px, int py, int pz, double chi_floor) {
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= (long)px * py * pz) return;
     int iz = oz + t % pz, iy = oy + (t / pz) % py, ix = ox + t / ((long)py * pz);
     const Stored b = {sx, sy, sz, mx, my, mz};
-    rad_primitives(u, q, STORED_POINTS(b, 0), STORED_INDEX(ix, iy, iz, b, 0));
+    rad_primitives(u, q, STORED_POINTS(b, 0), STORED_INDEX(ix, iy, iz, b, 0), chi_floor);
 }
 
 // One fused RK4 stage (rk4_update) of the full right-hand side, as GpuPeriodic's launches one after another: the Z4c rates with
@@ -24,7 +24,7 @@ extern "C" __global__ void cosmo_block_stage(const double* __restrict__ x, const
                                              int n, int nf, double h, double eps_ko, double ko_shift,
                                              double kappa1, double kappa2, double eta,
                                              int evolve_lapse, int harmonic, int evolve_shift,
-                                             int fluid, int lapse, double hc, double mua, double kref,
+                                             int fluid, int lapse, double hc, double mua, double kref, double chi_floor,
                                              int stage, double c_out, double c_acc) {
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= (long)px * py * pz) return;
@@ -33,14 +33,14 @@ extern "C" __global__ void cosmo_block_stage(const double* __restrict__ x, const
     const long S[3] = STORED_STRIDES(b, n);
     long npts = STORED_POINTS(b, n), p = STORED_INDEX(ix, iy, iz, b, n);
     double rv[NF_MAX];
-    z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
-    if (fluid) rad_rates(x, q, npts, p, S, h, rv + NZ4C);
+    z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv, chi_floor);
+    if (fluid) rad_rates(x, q, npts, p, S, h, chi_floor, rv + NZ4C);
 #ifndef LAPSE_FIRST
     if (lapse) rv[ALPHA] = rv[ALPHA] + lapse_rate(x, npts, p, hc, mua, kref);
 #else  // a test's mistake: the same term before the dissipation
     if (lapse) {
         double bare[NF_MAX];
-        z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, 0.0, 0.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, bare);
+        z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, 0.0, 0.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, bare, chi_floor);
         const double* a = x + (long)ALPHA * npts + p;
         double s = 0.0;
         for (int k = 0; k < 3; k++)

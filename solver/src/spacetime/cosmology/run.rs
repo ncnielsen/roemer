@@ -316,16 +316,6 @@ pub fn expected_background_error(rf: &RunFile) -> Option<(String, String)> {
     Some((format!("warning: the time step is too long for the expansion: {text}; {cure}"), text))
 }
 
-/// What `roemer check` says of a universe that grows until χ = 1/a_ref² is below the floor of the right-hand side.
-pub fn expected_chi_floor(rf: &RunFile) -> Option<String> {
-    if !is_cosmological(rf) {
-        return None;
-    }
-    let a = CosmologySpec::of(rf).ok()?.gauge.a_ref(rf.evolution.t_end);
-    let (floor, largest) = (crate::spacetime::z4c::CHI_FLOOR, crate::spacetime::z4c::CHI_FLOOR.powf(-0.5));
-    (a.powi(-2) < floor).then(|| format!("warning: the universe grows by a factor {a:.4}, and above {largest:.0} chi = 1/a^2 is below {floor:e}, the smallest value the evolution uses: from there the run no longer solves the equations; end it before (a smaller t_end)"))
-}
-
 /// `roemer check`'s line for a cosmological run: the box, the physics, the steps, the memory.
 pub fn describe(rf: &RunFile) -> String {
     let spec = match CosmologySpec::of(rf) {
@@ -476,7 +466,7 @@ impl System for CosmoSystem {
         DampingLoad::of(self.ev.params.damping, step, DampingLimit::Rk4, || self.ev.grid.largest_lapse())
     }
     fn chi_floor(&self) -> Option<FloorCount> {
-        Some(self.ev.grid.chi_floor())
+        Some(self.ev.grid.chi_floor_of(self.ev.gauge.chi_floor(self.ev.tau)))
     }
     fn non_finite(&self) -> Option<String> {
         (!self.quick_finite()).then(String::new)

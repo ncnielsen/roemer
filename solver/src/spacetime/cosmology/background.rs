@@ -7,7 +7,7 @@
 
 use super::fluid::{con2prim, metric, source, stress_energy};
 use super::{lapse_rhs, CosmoGauge, COSMO_FIELDS};
-use crate::spacetime::z4c::{z4c_rhs, Z4cDerivs, Z4cMatter, Z4cParams, CHI_FLOOR, Z4C_FIELDS, Z_ALPHA, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
+use crate::spacetime::z4c::{z4c_rhs_with_floor, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
 
 /// The largest relative error of the scale factor and of the Hubble rate without a warning. The density (∝ a⁻⁴) is then off
 /// by at most about 0.4 %.
@@ -46,7 +46,7 @@ impl Background {
         let (g, gi, sqrtg) = metric(z[Z_CHI], z[Z_GT..Z_GT + 6].try_into().expect("6 components"));
         let m = stress_energy(fluid, &g, &gi, sqrtg);
         let mut out = [0.0; COSMO_FIELDS];
-        out[..Z4C_FIELDS].copy_from_slice(&z4c_rhs(z, &Z4cDerivs::default(), &[0.0; Z4C_FIELDS], &Z4cMatter { rho: m.rho, s_i: m.s_i, s_ij: m.s_ij, s: m.s }, &self.params));
+        out[..Z4C_FIELDS].copy_from_slice(&z4c_rhs_with_floor(z, &Z4cDerivs::default(), &[0.0; Z4C_FIELDS], &Z4cMatter { rho: m.rho, s_i: m.s_i, s_ij: m.s_ij, s: m.s }, &self.params, self.gauge.chi_floor(tau)));
         out[Z4C_FIELDS..].copy_from_slice(&source(z, &[[0.0; Z4C_FIELDS]; 3], fluid, &con2prim(fluid, &gi, sqrtg)));
         out[Z_ALPHA] += lapse_rhs(z[Z_ALPHA], z[Z_KHAT] + 2.0 * z[Z_THETA], &self.gauge.lapse_coefficients(tau));
         out
@@ -85,16 +85,12 @@ pub struct BackgroundError {
 }
 
 impl BackgroundError {
-    /// Of the steps `dts` from τ_ini on. The comparison ends where the floor of χ begins to act (a_ref = 1000), which has its
-    /// own warning ([`super::run::expected_chi_floor`]).
+    /// Of the steps `dts` from τ_ini on.
     pub fn of(params: Z4cParams, gauge: CosmoGauge, dts: &[f64]) -> Self {
         let mut b = Background::new(params, gauge);
         let mut r = Self { largest: 0.0, at: b.tau, passed: None, end: [0.0; 2], end_at: b.tau };
         for dt in dts {
             b.step(*dt);
-            if gauge.a_ref(b.tau).powi(-2) < CHI_FLOOR {
-                break;
-            }
             let e = b.errors();
             (r.end, r.end_at) = (e, b.tau);
             let worst = e[0].abs().max(e[1].abs());

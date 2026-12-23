@@ -33,6 +33,7 @@
 
 use crate::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
 use crate::spacetime::z4c::{det, inverse, sym6, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
+use crate::spacetime::z4c_grid::at_least;
 
 /// Sound speed squared of radiation, c_s² = ω = 1/3.
 pub const CS2: f64 = 1.0 / 3.0;
@@ -301,9 +302,9 @@ impl PeriodicLayout {
 /// The fluid's right-hand side on a periodic box: `geom` holds the 22 Z4c fields of every point (`gs` values per
 /// point, the Z4c fields first), `fluid` the densitized fluid fields (`fs` values per point from offset `fo`). Writes
 /// −Σ_a (F̂_{a,i+½} − F̂_{a,i−½})/Δx + Q into `out` (`os` values per point from offset `oo`), overwriting what is
-/// there. Returns the primitive states (ρ, v^i) of every point.
+/// there. χ is taken no smaller than `chi_floor`, at the points and on the faces. Returns the primitive states (ρ, v^i) of every point.
 #[allow(clippy::too_many_arguments)]
-pub fn fluid_rhs(lay: &PeriodicLayout, geom: &[f64], gs: usize, fluid: &[f64], fs: usize, fo: usize, out: &mut [f64], os: usize, oo: usize) -> Vec<RadPrim> {
+pub fn fluid_rhs(lay: &PeriodicLayout, geom: &[f64], gs: usize, fluid: &[f64], fs: usize, fo: usize, out: &mut [f64], os: usize, oo: usize, chi_floor: f64) -> Vec<RadPrim> {
     use rayon::prelude::*;
     let npts = lay.points();
     let h = lay.h;
@@ -314,7 +315,7 @@ pub fn fluid_rhs(lay: &PeriodicLayout, geom: &[f64], gs: usize, fluid: &[f64], f
             let z = &geom[p * gs..p * gs + 22];
             let mut gt = [0.0; 6];
             gt.copy_from_slice(&z[Z_GT..Z_GT + 6]);
-            let (_, gi, sqrtg) = metric(z[Z_CHI], &gt);
+            let (_, gi, sqrtg) = metric(at_least(z[Z_CHI], chi_floor), &gt);
             con2prim(&fluid[p * fs + fo..p * fs + fo + 4], &gi, sqrtg)
         })
         .collect();
@@ -328,7 +329,8 @@ pub fn fluid_rhs(lay: &PeriodicLayout, geom: &[f64], gs: usize, fluid: &[f64], f
                     let i = lay.coords(p);
                     let s: [RadPrim; 6] = std::array::from_fn(|k| prims[lay.shifted(i, a, k as isize - 2)]);
                     let nb: [usize; 4] = std::array::from_fn(|k| lay.shifted(i, a, k as isize - 1));
-                    let fg: [f64; FACE_GEOM] = std::array::from_fn(|c| midpoint4(std::array::from_fn(|k| geom[nb[k] * gs + GEOM_FIELDS[c]])));
+                    let mut fg: [f64; FACE_GEOM] = std::array::from_fn(|c| midpoint4(std::array::from_fn(|k| geom[nb[k] * gs + GEOM_FIELDS[c]])));
+                    fg[0] = at_least(fg[0], chi_floor);
                     face_flux(&s, a, &fg)
                 })
                 .collect()
@@ -338,7 +340,8 @@ pub fn fluid_rhs(lay: &PeriodicLayout, geom: &[f64], gs: usize, fluid: &[f64], f
         .into_par_iter()
         .map(|p| {
             let i = lay.coords(p);
-            let z = &geom[p * gs..p * gs + 22];
+            let mut z: [f64; 22] = geom[p * gs..p * gs + 22].try_into().expect("22 fields");
+            z[Z_CHI] = at_least(z[Z_CHI], chi_floor);
             let mut dz = [[0.0; 22]; 3];
             for k in 0..3 {
                 let at = |s: isize, f: usize| geom[lay.shifted(i, k, s) * gs + f];
@@ -347,7 +350,7 @@ pub fn fluid_rhs(lay: &PeriodicLayout, geom: &[f64], gs: usize, fluid: &[f64], f
                 }
             }
             let u = &fluid[p * fs + fo..p * fs + fo + 4];
-            let q = source(z, &dz, u, &prims[p]);
+            let q = source(&z, &dz, u, &prims[p]);
             let mut r = [0.0; 4];
             for c in 0..4 {
                 let mut div = 0.0;

@@ -9,7 +9,7 @@
 //! - project=none | step (det γ̃ = 1, tr Ã = 0 after a step) | trace (tr Ã = 0 after every substep) | both (det and trace after every substep)
 //! - ktheta=2 (Θ damped at ktheta·κα); kgam=1 (factor on the damping of Γ̂); kscale=alpha | none (κ/α in place of κ, by dividing here) | option (the same with the solver's own
 //!   `divide_by_lapse`)
-//! - theta=kept | zero (Θ = 0 after every step, K unchanged)
+//! - theta=kept | zero (Θ = 0 after every step, K = K̂ + 2Θ unchanged) | zero-khat (the same with K̂ unchanged); kkeep=1 (d18: `ktheta` leaves K unchanged, as for ccz4)
 //! - gdiv=1 (d18 only: Γ̃ from differences of the inverse metric in place of the contracted Christoffel symbols)
 //! - gam=grid | exact | zero (Γ̂ at the start: differences, exact derivative, 0); every=1; dump=T,T,... (profiles, lines starting with "P")
 use numerical_relativity::spacetime::testbeds::{initial_grid, measure, Testbed, TestbedGauge};
@@ -35,8 +35,10 @@ struct Setup {
     order: usize,
     diss: usize,
     project: Project,
-    /// Θ = 0 after every step, K kept.
-    zero_theta: bool,
+    /// Θ = 0 after every step, with this share of 2Θ added to K̂ (1: K kept, 0: K̂ kept).
+    zero_theta: Option<f64>,
+    /// The extra damping of Θ keeps K in D18's system too.
+    keep_k: bool,
     ktheta: f64,
     kgam: f64,
     kscale_alpha: bool,
@@ -118,7 +120,7 @@ impl Setup {
             // damping of Θ at ktheta·κα; K̂ = K − 2Θ, so for CCZ4 (whose K keeps its own damping) K̂ takes −2 of the change
             let dt = (2.0 - self.ktheta) * ak * u[Z_THETA];
             r[Z_THETA] += dt;
-            if ccz4 {
+            if ccz4 || self.keep_k {
                 r[Z_KHAT] -= 2.0 * dt;
             }
             // damping of Γ̂ times kgam: the solver has −2ακ(Γ̂ − Γ̃) for Z4c, −ακ(Γ̂ − Γ̃) for CCZ4, none for d18
@@ -174,9 +176,9 @@ impl Setup {
             Project::Both | Project::Step => project(g, true),
             Project::None => {}
         }
-        if self.zero_theta {
+        if let Some(share) = self.zero_theta {
             for u in g.raw_mut().chunks_mut(F) {
-                u[Z_KHAT] += 2.0 * u[Z_THETA];
+                u[Z_KHAT] += share * 2.0 * u[Z_THETA];
                 u[Z_THETA] = 0.0;
             }
         }
@@ -215,7 +217,7 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     assert!(a.len() >= 8, "usage: TEST RHO SCHEME KO KAPPA COURANT T_END GAUGE [KEY=VALUE ...]");
     let num = |i: usize| a[i].parse::<f64>().unwrap();
-    let known = ["eta", "order", "diss", "project", "ktheta", "kgam", "kscale", "gam", "every", "dump", "gdiv", "theta"];
+    let known = ["eta", "order", "diss", "project", "ktheta", "kgam", "kscale", "gam", "every", "dump", "gdiv", "theta", "kkeep"];
     for s in &a[8..] {
         assert!(s.split_once('=').is_some_and(|(k, _)| known.contains(&k)), "unknown switch {s}");
     }
@@ -248,10 +250,12 @@ fn main() {
         order: keyf("order", "4") as usize,
         diss: keyf("diss", "6") as usize,
         zero_theta: match key("theta", "kept").as_str() {
-            "kept" => false,
-            "zero" => true,
+            "kept" => None,
+            "zero" => Some(1.0),
+            "zero-khat" => Some(0.0),
             s => panic!("unknown theta={s}"),
         },
+        keep_k: key("kkeep", "0") == "1",
         project: match key("project", "none").as_str() {
             "none" => Project::None,
             "step" => Project::Step,
