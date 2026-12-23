@@ -322,7 +322,7 @@ and the automatic tests use the current stable compiler, so no test builds with 
 |---|---|---|---|
 | **G1 Snapshot** | The inventory's lists are kept in the repository. A test makes them again and fails on any difference: removed or changed lines are named "breaking". A changed list is committed with its changelog line | S | seconds for the four text lists; the Rust list 14 s here once the dependencies are built (two threads), some minutes the first time; with one fixed compiler |
 | **G2 Own files** | Every run file of the repository is read by the present reader (`every_repository_run_file_parses`, exists). From 1.0 also the files of each 1.x release, once per content, with their canonical text recorded, so that a changed default is found, not only a refusal | S, from 1.0 | under a second |
-| **G3 Every key** | One small file per kind, together using every key in `runfiles.txt`; the test fails when a listed key is in no file | M | parse only |
+| **G3 Every key** | Done for format 3 on `fix/run-file-refusals-0.14` (`run::runfile::every_key`): 26 small files use every key of the three readers together (326 names, asked of the program itself). A key in no file fails, and so does a table that does not refuse an unknown key by name. In 0.16 the files are converted like the others | S for format 4 | 0.4 s |
 | **G4 Checkpoints** | One small checkpoint per system from every release since 0.16 resumes, with the recorded digest where the numbers are unchanged. Precedent: `solver/tests/fixtures` (15.6 MB) | S per release | short runs |
 | **G5 Extension** | An extension crate outside the workspace, written against 1.0, never edited, must compile and run | S | one build |
 | **G6 Oldest compiler** | `cargo check` with 1.88 | S | one build, before each release |
@@ -338,14 +338,14 @@ and the automatic tests use the current stable compiler, so no test builds with 
   changelog, and `run::systems::vacuum_tree::observers`, whose changed arguments the changelog does not mention. It is internal, which is the case for item 2.
 - G1 did **not** see the keys that 0.14 refuses in combination with others. Only G2 and G3 can.
 
-G1 can start now, in 0.15, before anything is promised: the snapshot then shows each planned break. G3 comes with format 4 and is then the main guard of
+G1 can start now, in 0.15, before anything is promised: the snapshot then shows each planned break. G3 exists and is the main guard of
 run files, since there is no corpus of old ones; G4 and G5 come with 0.16.
 
 ## 6. Order
 
 0. **0.14:** the faults (1, 8, 11, part of 7), on `fix/run-file-refusals-0.14`.
 1. **0.15:** G1; then 2, 3, 4, 5, 6; the rest of 7, and 9, 10, 12 together. Merge after the several-GPU branches: 3 and 5 touch `runfile.rs`, `system.rs` and `cli.rs`, as they do.
-2. **0.16:** 14 and 13 with stars and cosmology in blocks (the new interface is tested by the thing that needs it); then 15, 18, 16 with 16b, 20, 17, 19; G3 to G5; the two extensions moved. 15 comes before 16, so that only one reader learns format 4.
+2. **0.16:** 14 and 13 with stars and cosmology in blocks (the new interface is tested by the thing that needs it); then 15, 18, 16 with 16b, 20, 17, 19; G4 and G5; the two extensions moved. 15 comes before 16, so that only one reader learns format 4.
 3. **1.0:** only the promise in the guide, G6, and the files of 1.0 recorded for G2. The readers of old checkpoints go with those of old run files, in 0.16.
 
 If 0.16 becomes too large, format 4 (16, 18, 20) is the part that can be cut out and tested alone; the extension interface is not, because blocks change it.
