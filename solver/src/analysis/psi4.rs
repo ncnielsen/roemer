@@ -589,3 +589,151 @@ pub fn sample_psi4(w: &[f64], n: usize, h: f64, sphere: &crate::analysis::sphere
         })
         .collect()
 }
+
+/// Ψ₄ of an exact linear wave on Schwarzschild (l = 2, m = 0, odd parity, Regge–Wheeler gauge), read by the code on
+/// spheres at finite radius, against the same wave's value at null infinity.
+#[cfg(test)]
+mod wave_on_schwarzschild {
+    use super::*;
+    use crate::cce::complex::C64;
+    use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+
+    fn c(re: f64, im: f64) -> C64 {
+        C64::new(re, im)
+    }
+
+    /// Σ a_k R^−k with a₀ = 1 and a_{k+1} = (p(k) a_k − 2M q(k) a_{k−1}) / (2iω(k+1)): an asymptotic series, cut at its
+    /// smallest term. Returns the sum and its R derivative.
+    fn series(w: f64, m: f64, r: f64, p: impl Fn(f64) -> f64, q: impl Fn(f64) -> f64) -> (C64, C64) {
+        let (mut prev, mut a) = (c(0.0, 0.0), c(1.0, 0.0));
+        let (mut s, mut ds, mut last) = (a, c(0.0, 0.0), f64::MAX);
+        for k in 0..40 {
+            let kf = k as f64;
+            let next = (a * p(kf) - prev * (2.0 * m * q(kf))) * c(0.0, -1.0) * (1.0 / (2.0 * w * (kf + 1.0)));
+            let t = next * r.powi(-(k + 1));
+            let size = t.re.hypot(t.im);
+            if k > 4 && (size > last || size < 1e-16) {
+                break;
+            }
+            last = size;
+            s = s + t;
+            ds = ds - t * ((kf + 1.0) / r);
+            (prev, a) = (a, next);
+        }
+        (s, ds)
+    }
+
+    /// r ψ₄ (Kinnersley's tetrad) of an outgoing l mode at areal radius `r` over its value at infinity (Teukolsky's
+    /// equation, s = −2, time e^{−iωt} at fixed t − r*).
+    fn finite_radius(l: f64, w: f64, m: f64, r: f64) -> C64 {
+        let lam = (l - 1.0) * (l + 2.0);
+        series(w, m, r, |k| k * k - 3.0 * k - lam, |k| (k - 2.0) * (k - 4.0)).0
+    }
+
+    /// The code's Ψ₄ (E_ij, B_ij from the grid's metric and curvature, then `psi4_from_eb`) times the areal radius, as
+    /// a complex amplitude at fixed retarded time, at isotropic radius `rb`.
+    fn code_r_psi4(w: f64, m: f64, rb: f64) -> (C64, f64) {
+        let areal = |rb: f64| rb * (1.0 + m / (2.0 * rb)).powi(2);
+        let r0 = areal(rb);
+        let star = |r: f64| if m == 0.0 { r } else { r + 2.0 * m * (r / (2.0 * m) - 1.0).ln() };
+        // the wave's metric at a point: (h_ij, β_i) for the phase angle `ph` = ωt − ωr*(r0)
+        let wave = |x: [f64; 3], ph: f64| -> ([f64; 6], [f64; 3]) {
+            let rb = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+            let r = areal(rb);
+            let f = 1.0 - 2.0 * m / r;
+            let (g, dg) = series(w, m, r, |k| k * (k + 1.0) - 6.0, |k| k * k - 4.0);
+            let arg = w * (star(r) - star(r0)) - ph;
+            let e = c(arg.cos(), arg.sin());
+            let q = g * e;
+            let dq = (dg + g * c(0.0, w / f)) * e;
+            // h₁ = R Q / f, ∂_t h₀ = f ∂_R (R Q)
+            let h1 = q.re * r / f;
+            let h0 = ((q + dq * r) * c(0.0, 1.0) * (f / w)).re;
+            let s: [f64; 3] = [-x[1], x[0], 0.0].map(|v| -3.0 * x[2] * v / rb.powi(3));
+            let dr = 1.0 - m * m / (4.0 * rb * rb);
+            let n = x.map(|v| v / rb * dr);
+            let h = std::array::from_fn(|c| {
+                let (i, j) = crate::spacetime::z4c::SYM6[c];
+                h1 * (n[i] * s[j] + n[j] * s[i])
+            });
+            (h, s.map(|v| v * h0))
+        };
+        let dir = [0.6, 0.48, 0.64];
+        let x0 = dir.map(|v| v * rb);
+        let (n, h, eps) = (17, 0.2, 1e-5);
+        let read = |ph: f64, eps: f64| -> [f64; 2] {
+            let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            z.fill_from_adm(|y: [f64; 3]| {
+                let x: [f64; 3] = std::array::from_fn(|a| y[a] + x0[a]);
+                let rb = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
+                let psi = 1.0 + m / (2.0 * rb);
+                let alpha = (1.0 - m / (2.0 * rb)) / psi;
+                let (hij, beta) = wave(x, ph);
+                // 6th-order differences (step 0.05) for ∂_iβ_j, a step in the phase for ∂_t h_ij
+                let d = 0.05;
+                let six = |g: &dyn Fn(f64) -> f64| (45.0 * (g(d) - g(-d)) - 9.0 * (g(2.0 * d) - g(-2.0 * d)) + g(3.0 * d) - g(-3.0 * d)) / (60.0 * d);
+                let db: [[f64; 3]; 3] = std::array::from_fn(|i| {
+                    std::array::from_fn(|j| {
+                        six(&|e| {
+                            let mut y = x;
+                            y[i] += e;
+                            wave(y, ph).1[j]
+                        })
+                    })
+                });
+                let ht: [f64; 6] = std::array::from_fn(|c| w * six(&|e| wave(x, ph + e).0[c]));
+                // Γ^k_ij of ψ⁴δ: δ^k_i v_j + δ^k_j v_i − δ_ij v_k, v = 2 ∂ln ψ
+                let v = x.map(|a| -m * a / (rb.powi(3) * psi));
+                let vb: f64 = (0..3).map(|k| v[k] * beta[k]).sum();
+                let mut g = [0.0; 6];
+                let mut kij = [0.0; 6];
+                for (c, &(i, j)) in crate::spacetime::z4c::SYM6.iter().enumerate() {
+                    let delta = if i == j { 1.0 } else { 0.0 };
+                    g[c] = psi.powi(4) * delta + eps * hij[c];
+                    let sym = db[i][j] + db[j][i] - 2.0 * (v[j] * beta[i] + v[i] * beta[j] - delta * vb);
+                    kij[c] = eps * (sym - ht[c]) / (2.0 * alpha);
+                }
+                (g, kij, alpha, [0.0; 3])
+            });
+            let mid = n / 2;
+            let mid = [mid; 3].map(|i| (i, z.coord(i)));
+            let (e, b) = z.weyl_at(mid[0].0, mid[1].0, mid[2].0);
+            psi4_from_eb(&e, &b, std::array::from_fn(|a| x0[a] + mid[a].1))
+        };
+        // the wave's part (±ε); the odd m = 0 wave is imaginary; the phases 0 and π/2 give its complex amplitude
+        let part = |ph: f64| (read(ph, eps)[1] - read(ph, -eps)[1]) / (2.0 * eps);
+        (c(part(0.0), part(std::f64::consts::FRAC_PI_2)) * r0, r0)
+    }
+
+    /// On flat space the code's r Ψ₄ is the exact wave. On Schwarzschild it is larger by (1 + M/2r)⁴ / (1 − 2M/R): the
+    /// tetrad's angular vectors have unit length in the flat metric, not in the grid's, and the normal observer's
+    /// tetrad is not Kinnersley's.
+    #[test]
+    fn psi4_at_finite_radius_against_infinity() {
+        let abs = |z: C64| z.re.hypot(z.im);
+        for w in [0.2, 0.55] {
+            let at = |m: f64, rb: f64| {
+                let (z, r) = code_r_psi4(w, m, rb);
+                let f = finite_radius(2.0, w, m, r);
+                (z, f, r)
+            };
+            let (z, f, _) = at(0.0, 50.0);
+            let norm = abs(z) / abs(f); // the amplitude at infinity
+            for rb in [30.0, 100.0] {
+                let (z, f, _) = at(0.0, rb);
+                assert!((abs(z) / abs(f) / norm - 1.0).abs() < 1e-4, "flat space, r = {rb}: {}", abs(z) / abs(f) / norm);
+            }
+            for rb in [30.0, 50.0, 100.0] {
+                let (z, f, r) = at(1.0, rb);
+                let (coordinate, tetrad) = ((1.0 + 0.5 / rb).powi(4), 1.0 / (1.0 - 2.0 / r));
+                let measured = abs(z) / norm;
+                let formula = coordinate * tetrad * abs(f);
+                println!(
+                    "ω = {w}, r = {rb}: r Ψ₄ over its value at infinity {measured:.5}; formula {formula:.5} = vectors {coordinate:.5} × tetrad {tetrad:.5} × near zone {:.5}",
+                    abs(f)
+                );
+                assert!((measured / formula - 1.0).abs() < 2e-4, "ω = {w}, r = {rb}: {measured} against {formula}");
+            }
+        }
+    }
+}
