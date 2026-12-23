@@ -26,14 +26,15 @@ __device__ __forceinline__ double rf_interp(const double* __restrict__ s, long f
 // Refined::fill_band: every band point of the child (within `band` of its faces), every field, from the
 // parent at the time weights (w_older, w_old, w_new). Per axis a and child index i the stencil base
 // base[a·nc + i] and weights wt[(a·nc + i)·4 ..] come from the host (sphere::axis_stencil itself). One thread per
-// value of the band, which has `points` points (band_point, band.cu).
-extern "C" __global__ void rf_fill_band(double* __restrict__ child, int nc, int nf, int band, long points,
+// value of the band (band.cu).
+extern "C" __global__ void rf_fill_band(double* __restrict__ child, int nc, int nf, int band,
                                         const double* __restrict__ old, const double* __restrict__ nw,
                                         const double* __restrict__ older, int has_older, int np,
                                         double w_older, double w_old, double w_new,
                                         const int* __restrict__ base, const double* __restrict__ wt) {
     long npc = (long)nc * nc * nc;
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long points = band_count(nc, nc, nc, band);
     if (t >= points * nf) return;
     int f = t / points;
     int c[3];

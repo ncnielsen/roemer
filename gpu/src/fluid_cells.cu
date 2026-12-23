@@ -457,25 +457,29 @@ __device__ __forceinline__ bool fc_group_has(const int* code, const int* c, int 
     return false;
 }
 
-// Whether cell p is to be tried for `bit` (1: every ghost cell, the others' code cleared; 2: the ghost cells of the
-// parent cells that fell back to minmod; 4: those that took the parent's value)
-__device__ __forceinline__ bool fc_try_ghost(long p, int nc, int ghost, int* code, int bit) {
-    int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
-    if (bit == 1) code[p] = 0;
-    bool active = true;
-    for (int a = 0; a < 3; a++) active = active && c[a] >= ghost && c[a] < nc - ghost;
-    return !active && (bit == 1 || fc_group_has(code, c, nc, bit >> 1));
+// The ghost cell c of this thread (one thread per ghost cell of the box, band.cu) and its index; −1 without one
+__device__ __forceinline__ long fc_ghost_cell(int nc, int ghost, int* c) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= band_count(nc, nc, nc, ghost)) return -1;
+    band_point(t, nc, nc, nc, ghost, c);
+    return ((long)c[0] * nc + c[1]) * nc + c[2];
+}
+
+// Whether ghost cell c is to be tried for `bit` (1: every ghost cell; 2: the ghost cells of the parent cells that fell
+// back to minmod; 4: those that took the parent's value)
+__device__ __forceinline__ bool fc_try_ghost(const int* c, int nc, const int* code, int bit) {
+    return bit == 1 || fc_group_has(code, c, nc, bit >> 1);
 }
 
 // solver::prolong_fallback, first half: sets `bit` in code[p] for a ghost cell that has no primitives without a repair
-// (CellFluid::val_for, Valencia::recovers; the pressure's first guess the cell's)
+// (CellFluid::val_for, Valencia::recovers; the pressure's first guess the cell's); `code` is zero before bit 1
 extern "C" __global__ void fc_ghost_check(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, int nc,
                                           double h, double ox, double oy, double oz, const double* __restrict__ fp, int ghost,
                                           const double* __restrict__ dye, int tab, int* code, int bit) {
-    long ncells = (long)nc * nc * nc;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= ncells) return;
-    if (!fc_try_ghost(p, nc, ghost, code, bit)) return;
+    int c[3];
+    long p = fc_ghost_cell(nc, ghost, c);
+    if (p < 0) return;
+    if (!fc_try_ghost(c, nc, code, bit)) return;
     const double* up = u + p * 5;
     double gamma = tab ? eos_clamp_ye(up[0] > 0.0 ? dye[p] / up[0] : 0.0) : fp[FP_GAMMA];
     if (!fl_recovers(gamma, fc_atm_rho(p, nc, h, ox, oy, oz, fp), fp + FP_ATM, met + p * MSZ, up, q[p * 5 + 4])) code[p] |= bit;
@@ -493,13 +497,9 @@ extern "C" __global__ void fc_ghost_check(const double* __restrict__ u, const do
 // whose children has `bit` in `code` (fc_ghost_check, mh_ghost_check); mode 2 gives the parent's value.
 extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const double* __restrict__ u_old, const double* __restrict__ u_new,
                                      int pnc, int offx, int offy, int offz, double w_old, double w_new, int ghost, int nv, int mode, const int* __restrict__ code, int bit) {
-    long ncells = (long)nc * nc * nc;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= ncells) return;
-    int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
-    bool active = true;
-    for (int a = 0; a < 3; a++) active = active && c[a] >= ghost && c[a] < nc - ghost;
-    if (active) return;
+    int c[3];
+    long p = fc_ghost_cell(nc, ghost, c);
+    if (p < 0) return;
     if (bit != 0 && !fc_group_has(code, c, nc, bit)) return;
     int off[3] = {offx, offy, offz};
     int pc[3];

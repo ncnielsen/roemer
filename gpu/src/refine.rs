@@ -25,7 +25,7 @@ pub(crate) const REFINE_SRC: &str = concat!(include_str!("band.cu"), include_str
 /// Width of a level's boundary band (the Z4c stencils' reach).
 const BAND: usize = 3;
 
-/// The number of points of an nx·ny·nz box within `w` of a face (what `band_point` of `band.cu` counts through).
+/// The number of points of an nx·ny·nz box within `w` of a face (`band_count` of `band.cu`).
 pub(crate) fn band_points(n: [usize; 3], w: usize) -> usize {
     let inside: usize = n.iter().map(|m| m.saturating_sub(2 * w)).product();
     n.iter().product::<usize>() - inside
@@ -153,11 +153,11 @@ impl GpuRefined {
         let (nc, nf, band, np, has_i) = (c.n as i32, c.nf as i32, BAND as i32, p.n as i32, has as i32);
         let (base, wt) = self.stencils[l].as_ref().unwrap();
         let older = self.older[l].as_ref().unwrap();
-        let points = band_points([c.n; 3], BAND) as i64;
+        let points = band_points([c.n; 3], BAND);
         let mut b = c.gpu.stream.launch_builder(&self.f_fill);
-        b.arg(&mut c.u).arg(&nc).arg(&nf).arg(&band).arg(&points).arg(&self.old[l - 1]).arg(&self.new[l - 1]).arg(older).arg(&has_i).arg(&np);
+        b.arg(&mut c.u).arg(&nc).arg(&nf).arg(&band).arg(&self.old[l - 1]).arg(&self.new[l - 1]).arg(older).arg(&has_i).arg(&np);
         b.arg(&w_older).arg(&w_old).arg(&w_new).arg(base).arg(wt);
-        unsafe { b.launch(blocks(c.nf * points as usize)) }.map(|_| ()).map_err(err)
+        unsafe { b.launch(blocks(c.nf * points)) }.map(|_| ()).map_err(err)
     }
 
     /// Refined::rk4_level: one RK4 step of level l, its band refilled at every stage when l > 0
@@ -301,7 +301,7 @@ mod tests {
         ([1.0 + 0.01 * (-r2s).exp(), 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0 + 0.05 * (-r2).exp(), [0.02 * (-r2).exp(), 0.0, 0.0])
     }
 
-    /// `band_point` against a scan of the box: every point of the band once, in the order of memory (cubes as the
+    /// `band_count` and `band_point` against a scan of the box: every point of the band once, in the order of memory (cubes as the
     /// trees use them, the unequal sides of the magnetic state, boxes no wider than their two bands).
     #[test]
     fn band_point_counts_through_the_band() {
@@ -313,9 +313,9 @@ mod tests {
         let src = format!(
             "{}\n{}",
             include_str!("band.cu"),
-            r#"extern "C" __global__ void band_list(int* out, long points, int nx, int ny, int nz, int w) {
+            r#"extern "C" __global__ void band_list(int* out, int nx, int ny, int nz, int w) {
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= points) return;
+    if (t >= band_count(nx, ny, nz, w)) return;
     band_point(t, nx, ny, nz, w, out + 3 * t);
 }"#
         );
@@ -333,10 +333,12 @@ mod tests {
             }
             let points = band_points(n, w);
             assert_eq!(3 * points, expected.len(), "{n:?}, width {w}: the count");
-            let mut out = gpu.stream.alloc_zeros::<i32>(3 * points).unwrap();
-            let ([nx, ny, nz], wi, count) = (n.map(|m| m as i32), w as i32, points as i64);
+            // (room for the whole last block of threads: zeros after the band's points)
+            expected.resize(3 * (points + 256), 0);
+            let mut out = gpu.stream.alloc_zeros::<i32>(expected.len()).unwrap();
+            let ([nx, ny, nz], wi) = (n.map(|m| m as i32), w as i32);
             let mut k = gpu.stream.launch_builder(&f[0]);
-            k.arg(&mut out).arg(&count).arg(&nx).arg(&ny).arg(&nz).arg(&wi);
+            k.arg(&mut out).arg(&nx).arg(&ny).arg(&nz).arg(&wi);
             unsafe { k.launch(blocks(points)) }.unwrap();
             assert!(gpu.stream.clone_dtoh(&out).unwrap() == expected, "{n:?}, width {w}: the points");
         }

@@ -1,6 +1,13 @@
-// The band of a box: its points within w of a face, in the order of memory (z runs fastest). Point k of the band of a
-// box of nx·ny·nz points, k below band::points: a kernel for the band starts one thread per point of it, so that no
-// thread of a group waits for the others outside the band.
+// The band of a box of nx·ny·nz points: its points within w of a face (the ghost cells of a box of cells). A kernel for
+// the band starts one thread per point of it, so that a group has no idle threads.
+
+// The number of points of the band (refine::band_points).
+__device__ __forceinline__ long band_count(int nx, int ny, int nz, int w) {
+    long inside = nx > 2 * w && ny > 2 * w && nz > 2 * w ? (long)(nx - 2 * w) * (ny - 2 * w) * (nz - 2 * w) : 0;
+    return (long)nx * ny * nz - inside;
+}
+
+// Point c of the band for k = 0 .. band_count − 1, in the order of memory (z runs fastest).
 __device__ __forceinline__ void band_point(long k, int nx, int ny, int nz, int w, int* c) {
     long plane = (long)ny * nz;
     if (nx > 2 * w && ny > 2 * w && nz > 2 * w) {

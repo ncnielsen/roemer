@@ -840,13 +840,9 @@ extern "C" __global__ void m1_outflow(double* __restrict__ rad, int nc, int ghos
 
 // m1::limit_cell on every ghost cell (after fc_ghosts' prolongation of the radiation)
 extern "C" __global__ void m1_limit_ghosts(double* __restrict__ rad, const double* __restrict__ met, int nc, int ghost) {
-    long ncells = (long)nc * nc * nc;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= ncells) return;
-    int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
-    bool active = true;
-    for (int a = 0; a < 3; a++) active = active && c[a] >= ghost && c[a] < nc - ghost;
-    if (active) return;
+    int c[3];
+    long p = fc_ghost_cell(nc, ghost, c);
+    if (p < 0) return;
     m1_limit_cell(rad + p * M1_NR, met + p * MSZ + MGI);
 }
 

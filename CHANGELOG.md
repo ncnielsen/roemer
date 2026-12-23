@@ -59,6 +59,11 @@ All notable changes are recorded here. The format follows
 - `GpuRefinedTree::with_matter` (a refinement tree with a matter model of your own, given as its `GpuMatter`), `GpuZ4c::for_grid_with`,
   `cosmology::GpuPeriodic::of_grid`, `Z4cGrid::boundary`.
 
+### Changed
+- **Refined boxes on the GPU: the band and the ghost cells taken from the parent are computed without idle threads.** One thread starts per point of the
+  band; before, one started per point of the whole box, and most of them waited. This holds for vacuum, boson and Proca stars, matter of your own and
+  stars of fluid with magnetic fields and neutrinos. The results are computationally equivalent (identical to the last bit), and no more memory is used.
+
 ### Fixed
 - **The last bits of XCTS initial data depended on the number of threads** (`kind = "xcts"`, `initial_data::xcts::solve`): the dot products of its
   linear solver were plain parallel sums. They are now summed in the fixed order of the Poisson solver (`poisson::dot`), so a solve gives the same
