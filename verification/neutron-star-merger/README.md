@@ -86,7 +86,7 @@ finest boxes cover a star (coordinate radius about 9.2, 13.5 km) with a margin o
 | chain box per star | 57³, half-width 10.5 | 81³, half-width 10 | 109³, half-width 10.1 |
 | points at the start | 4.43 M | 4.15 M | 9.87 M |
 | GPU memory at the start (`roemer check`) | 12.7 GB | 12.4 GB | 29.1 GB |
-| after the chains merge (estimate: one box of 113³, 161³, 217³) | about 16.1 GB | about 22.6 GB | about 55 GB |
+| after the chains merge (estimate for one box of 113³, 161³, 217³; the runs made 137³, 193³, 257³, so too small: `miss/README.md`) | about 16.1 GB | about 22.6 GB | about 55 GB |
 | finest-level steps to t = 5000 | 53 333 | 80 000 | 106 667 |
 | GPU time (estimate, see below) | about 2 h | about 6 h | about 20 h (on a card with the memory) |
 
@@ -295,6 +295,10 @@ lorene-export -j 6 resu.d verification/neutron-star-merger/data/bns_g2_45km_n64.
 roemer check verification/neutron-star-merger/runs/bns_g2_45km_n64.toml
 roemer run verification/neutron-star-merger/runs/bns_g2_45km_n64.toml
 ```
+
+The archive (fetched again on 23 December 2026) has 15 449 616 bytes; SHA-256 of the archive `acfd817bf0d7d93f52818de6bfe15c9b797c3b9a75df20692e29f160a33358d0`,
+of `resu.d` `b430a55853e29e2b08af884e33e79d92a0977f1e2877d58b44c3ef411144ad61`. Its own listing (`calcul.d`) gives Ω = 1850.63 rad/s and baryon masses of 1.62501, as
+the exported values of the N = 64 run do.
 
 The coarse file has 7.8 million points and cell centres to evaluate, about 8 minutes with six processes; the
 medium 7.2 million, the fine 17.2 million.

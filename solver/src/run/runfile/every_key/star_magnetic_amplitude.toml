@@ -1,0 +1,39 @@
+# the magnetic field by its amplitude
+format = 3
+[grid]
+spacing = 1.0
+points = 33
+levels = 2
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 1.28e-3
+pressure_factor = 1.0
+radial_velocity = 0.0
+[fluid]
+eos = "polytrope"
+reconstruction = "mc"
+riemann = "hlle"
+prolongation = "mc"
+positivity = false
+excision_lapse = 0.2
+mhd = true
+a_b = 1.0
+p_cut = 0.04
+n_s = 2.0
+xi = 6.0
+w_max = 10.0
+p_limits = true
+a_outer = "extrapolate"
+[fluid.atmosphere]
+rho_atm = 1e-10
+threshold = 100.0
+reset_below = 1e-6
+cold_below = 1e-4
+pressure_floor = 1e-22
+failed_recovery = "atmosphere"
+profile = { r0 = 12.0, power = 3.0 }
+[evolution]
+t_end = 1.0
+cowling = true

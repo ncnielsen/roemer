@@ -59,7 +59,9 @@ You don't need a graphics card, but if you want to use one, here's what it takes
 
 - **NVIDIA:** a GPU with double precision, the NVIDIA driver, and the **NVRTC** library (part
   of the CUDA toolkit, or the `cuda-nvrtc` package).
-- **AMD:** Linux with ROCm (the HIP runtime and **hipRTC**) and a card on ROCm's support list.
+- **AMD:** Linux with ROCm (the HIP runtime and **hipRTC**) and a card on ROCm's support list. ROCm is found in the
+  loader's path, in `$ROCM_PATH/lib` and under `/opt/rocm`. What to install, and a script for the tests:
+  [`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd).
 - No CUDA is needed to *build*. The kernels are compiled at run time for the GPU found, and
   the CUDA driver is loaded at run time.
 - **Memory:**

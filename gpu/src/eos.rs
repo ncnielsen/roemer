@@ -229,6 +229,13 @@ int main() {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// The kernel program of the test below.
+    pub(crate) fn eval_program() -> String {
+        format!(
+            "{EOS_SRC}\n{EVAL_SRC}\nextern \"C\" __global__ void eos_eval(const double* in, double* out, double gamma, int n) {{\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) eos_eval_one(gamma, in + EVAL_IN * i, out + EVAL_OUT * i);\n}}\n"
+        )
+    }
+
     /// GF13 (values): the EOS device functions on the GPU give values computationally equivalent to the processor's (SLy with a thermal
     /// part, and the Γ-law); GF16: also for a tabulated EOS (a synthetic table: interpolation, the temperature
     /// inversions, the atmosphere and the Palenzuela et al. recovery with Brent's method, Y_e passed as `gamma`).
@@ -238,9 +245,7 @@ int main() {
             println!("GF13 (values) skipped: no GPU device");
             return;
         }
-        let src = format!(
-            "{EOS_SRC}\n{EVAL_SRC}\nextern \"C\" __global__ void eos_eval(const double* in, double* out, double gamma, int n) {{\n    int i = blockIdx.x * blockDim.x + threadIdx.x;\n    if (i < n) eos_eval_one(gamma, in + EVAL_IN * i, out + EVAL_OUT * i);\n}}\n"
-        );
+        let src = eval_program();
         for (name, e, gamma) in eoses() {
             let gpu = Gpu::new().unwrap();
             let k = gpu.load(&src, &["eos_set", "eos_eval", "eos_set_table"]).unwrap();
@@ -320,5 +325,5 @@ int main() {
     }
 
     /// The tabulated EOS at three table spacings.
-    mod convergence;
+    pub(crate) mod convergence;
 }

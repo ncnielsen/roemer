@@ -74,6 +74,9 @@ kind = "constraint"
 every = 1.6
 ```
 
+Values that make no sense are refused when the file is read; `courant` and `dissipation` have the limits of the
+[generalized harmonic](generalized-harmonic.md) files.
+
 The scalar starts at zero, which solves the constraints of this theory for Kerr data (East & Ripley, Sec. III D), and grows
 to its static profile in about 25M to 50M. The observer `horizon` writes the scalar averaged over the area of the apparent
 horizon, the area, the irreducible mass, the angular momentum and the mass (the area may shrink in this theory);

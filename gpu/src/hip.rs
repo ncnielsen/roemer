@@ -68,21 +68,36 @@ struct Lib {
     rtc_destroy: unsafe extern "C" fn(*mut *mut c_void) -> Err,
 }
 
-fn open_any(names: &[&str]) -> Result<libloading::Library, DriverError> {
-    let mut last = String::new();
-    for n in names {
-        match unsafe { libloading::Library::new(n) } {
+/// Folders of a ROCm that is not in the loader's path: `$ROCM_PATH/lib`, `/opt/rocm/lib` (to ROCm 7) and
+/// `/opt/rocm/core-<version>/lib` (ROCm 10), the newest version first.
+fn rocm_folders() -> Vec<std::path::PathBuf> {
+    let version = |p: &std::path::Path| -> Option<Vec<u32>> { p.file_name()?.to_str()?.strip_prefix("core-")?.split('.').map(|v| v.parse().ok()).collect() };
+    let mut cores: Vec<_> = std::fs::read_dir("/opt/rocm").into_iter().flatten().flatten().filter_map(|e| Some((version(&e.path())?, e.path()))).collect();
+    cores.sort();
+    let named = std::env::var_os("ROCM_PATH").map(std::path::PathBuf::from);
+    named.into_iter().chain([std::path::PathBuf::from("/opt/rocm")]).chain(cores.into_iter().rev().map(|c| c.1)).map(|p| p.join("lib")).collect()
+}
+
+/// `<name>.so` or one of the versions this backend is written for, from the loader's path or ROCm's own folders.
+fn open_any(name: &str) -> Result<libloading::Library, DriverError> {
+    let files = [format!("{name}.so"), format!("{name}.so.7"), format!("{name}.so.6")];
+    let paths = files.iter().map(std::path::PathBuf::from).chain(rocm_folders().into_iter().flat_map(|d| files.each_ref().map(|f| d.join(f))));
+    let mut first = None;
+    for p in paths {
+        match unsafe { libloading::Library::new(&p) } {
             Ok(l) => return Ok(l),
-            Err(e) => last = format!("{n}: {e}"),
+            Err(e) => {
+                first.get_or_insert(format!("{}: {e}", p.display()));
+            }
         }
     }
-    Err(DriverError(format!("cannot load {} ({last})", names[0])))
+    Err(DriverError(format!("cannot load {name}.so ({})", first.unwrap_or_default())))
 }
 
 impl Lib {
     fn load() -> Result<Self, DriverError> {
-        let rt = open_any(&["libamdhip64.so", "libamdhip64.so.7", "libamdhip64.so.6", "/opt/rocm/lib/libamdhip64.so"])?;
-        let rtc = open_any(&["libhiprtc.so", "libhiprtc.so.7", "libhiprtc.so.6", "/opt/rocm/lib/libhiprtc.so"])?;
+        let rt = open_any("libamdhip64")?;
+        let rtc = open_any("libhiprtc")?;
         macro_rules! sym {
             ($lib:expr, $name:literal) => {
                 *unsafe { $lib.get(concat!($name, "\0").as_bytes()) }.map_err(|e| DriverError(format!("{}: {e}", $name)))?
@@ -193,26 +208,8 @@ impl CudaContext {
     /// Compile HIP/CUDA C source with hipRTC for this device and load the named kernels.
     pub fn compile(&self, src: &str, names: &[&str], options: &[String]) -> Result<Vec<CudaFunction>, DriverError> {
         let lib = self.lib;
-        let csrc = CString::new(src).map_err(|e| DriverError(e.to_string()))?;
-        let opts: Vec<CString> = options.iter().map(|o| CString::new(o.as_str()).unwrap()).collect();
-        let optp: Vec<*const c_char> = opts.iter().map(|o| o.as_ptr()).collect();
+        let code = build(src, options)?;
         unsafe {
-            let mut prog: *mut c_void = std::ptr::null_mut();
-            lib.check("hiprtcCreateProgram", (lib.rtc_create)(&mut prog, csrc.as_ptr(), c"kernels.hip".as_ptr(), 0, std::ptr::null(), std::ptr::null()))?;
-            let rc = (lib.rtc_compile)(prog, optp.len() as c_int, optp.as_ptr());
-            if rc != 0 {
-                let mut n = 0usize;
-                (lib.rtc_log_size)(prog, &mut n);
-                let mut log = vec![0u8; n.max(1)];
-                (lib.rtc_log)(prog, log.as_mut_ptr() as *mut c_char);
-                (lib.rtc_destroy)(&mut prog);
-                return Err(DriverError(format!("hipRTC compile failed ({rc}):\n{}", String::from_utf8_lossy(&log))));
-            }
-            let mut n = 0usize;
-            lib.check("hiprtcGetCodeSize", (lib.rtc_code_size)(prog, &mut n))?;
-            let mut code = vec![0u8; n];
-            lib.check("hiprtcGetCode", (lib.rtc_code)(prog, code.as_mut_ptr() as *mut c_char))?;
-            (lib.rtc_destroy)(&mut prog);
             let mut module: *mut c_void = std::ptr::null_mut();
             lib.check("hipModuleLoadData", (lib.module_load_data)(&mut module, code.as_ptr() as *const c_void))?;
             names
@@ -225,6 +222,39 @@ impl CudaContext {
                 })
                 .collect()
         }
+    }
+}
+
+/// True if the HIP runtime and hipRTC can be loaded (a card is not needed to compile for a named architecture).
+#[cfg(test)]
+pub fn compiler_available() -> Result<(), DriverError> {
+    lib().map(|_| ())
+}
+
+/// The code hipRTC makes of `src`: for the current device, or without one for the `--offload-arch` among `options`.
+pub fn build(src: &str, options: &[String]) -> Result<Vec<u8>, DriverError> {
+    let lib = lib()?;
+    let csrc = CString::new(src).map_err(|e| DriverError(e.to_string()))?;
+    let opts: Vec<CString> = options.iter().map(|o| CString::new(o.as_str()).unwrap()).collect();
+    let optp: Vec<*const c_char> = opts.iter().map(|o| o.as_ptr()).collect();
+    unsafe {
+        let mut prog: *mut c_void = std::ptr::null_mut();
+        lib.check("hiprtcCreateProgram", (lib.rtc_create)(&mut prog, csrc.as_ptr(), c"kernels.hip".as_ptr(), 0, std::ptr::null(), std::ptr::null()))?;
+        let rc = (lib.rtc_compile)(prog, optp.len() as c_int, optp.as_ptr());
+        if rc != 0 {
+            let mut n = 0usize;
+            (lib.rtc_log_size)(prog, &mut n);
+            let mut log = vec![0u8; n.max(1)];
+            (lib.rtc_log)(prog, log.as_mut_ptr() as *mut c_char);
+            (lib.rtc_destroy)(&mut prog);
+            return Err(DriverError(format!("hipRTC compile failed ({rc}):\n{}", String::from_utf8_lossy(&log))));
+        }
+        let mut n = 0usize;
+        lib.check("hiprtcGetCodeSize", (lib.rtc_code_size)(prog, &mut n))?;
+        let mut code = vec![0u8; n];
+        lib.check("hiprtcGetCode", (lib.rtc_code)(prog, code.as_mut_ptr() as *mut c_char))?;
+        (lib.rtc_destroy)(&mut prog);
+        Ok(code)
     }
 }
 

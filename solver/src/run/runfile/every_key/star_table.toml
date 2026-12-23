@@ -1,0 +1,36 @@
+# a tabulated equation of state and neutrinos: read as far as the table's file, which is not there
+format = 3
+[grid]
+spacing = 1.0
+points = 33
+levels = 2
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[fluid.eos]
+kind = "tabulated"
+table = "no-such-file.h5"
+cold_temperature = 0.01
+atm_temperature = 0.01
+atm_ye = 0.4
+[fluid.atmosphere]
+rho_floor = "table"
+temperature_power = 0.4
+profile = { r0 = 12.0, power = 3.0 }
+[neutrinos]
+scheme = "m1"
+processes = ["beta", "pair"]
+closure = "minerbo"
+opacity_correction = true
+correction_max = 100.0
+tolerance = 1e-10
+iterations = 30
+initial = "zero"
+weak_equilibrium = true
+[evolution]
+t_end = 1.0
+[[observe]]
+kind = "neutrinos"
+every = 0.5
+radii = [12.0]
+n_theta = 12

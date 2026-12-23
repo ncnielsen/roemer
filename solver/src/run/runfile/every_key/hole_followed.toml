@@ -1,0 +1,15 @@
+# a black hole on boxes that follow it
+format = 3
+[grid]
+spacing = 0.5
+points = 33
+levels = 3
+follow = 1
+follow_from = 1
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.0625, 0.0625, 0.0625]
+[evolution]
+t_end = 1.0

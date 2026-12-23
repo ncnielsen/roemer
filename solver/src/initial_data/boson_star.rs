@@ -696,6 +696,7 @@ impl BosonStarSpec {
             }
             stars.push(st);
         }
+        crate::run::runfile::checks::bodies(list, "star")?;
         let superposition = match text(id, sec, "superposition", if stars.len() == 2 { "adjusted" } else { "plain" }).map_err(no_prefix)? {
             "plain" => Superposition::Plain,
             "adjusted" if stars.len() == 2 => Superposition::Adjusted,

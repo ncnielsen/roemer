@@ -634,13 +634,13 @@ pub(crate) fn memory_estimate_gb_in(rf: &RunFile, reg: &Registry) -> f64 {
 
 /// The boxes of `rf` as laid out at the start (per level: points per side and parent index), from the grid section:
 /// single boxes up to the common region, then one chain box per star or puncture; with `merged` the chains' boxes of
-/// each level merged into one, as when the stars meet: a cube of 2n − 1 points (`RefinedTree`'s merge of two boxes
-/// of n points side by side).
+/// each level merged into one, as when the stars meet: the largest cube the tree makes of two boxes
+/// ([`crate::mesh::refinement_tree::merged_points_at_most`]).
 fn grid_layout(rf: &RunFile, n_obj: usize, merged: bool) -> crate::run::residency::Layout {
     let g = &rf.grid;
     (0..g.levels)
         .map(|l| match g.chains_from {
-            Some(c) if l >= c && merged => vec![(2 * g.chain_points - 1, 0)],
+            Some(c) if l >= c && merged => vec![(crate::mesh::refinement_tree::merged_points_at_most(g.chain_points), 0)],
             Some(c) if l >= c => (0..n_obj).map(|k| (g.chain_points, if l == c { 0 } else { k })).collect(),
             _ => vec![(g.points_of_level(l), 0)],
         })
@@ -669,7 +669,7 @@ fn table_spec(rf: &RunFile) -> Option<crate::run::runfile::EosSpec> {
 }
 
 /// `roemer check`'s line on the card's memory of a refined fluid run on the GPU ([`crate::run::residency`]): every buffer
-/// the GPU allocates, at the start and after the chains' boxes merge (the stars meeting: one box of 2n − 1 points per
+/// the GPU allocates, at the start and after the chains' boxes merge (the stars meeting: one box per
 /// chain level, and the shared work arrays sized for it), the table, the driver's context; the failure ring once a
 /// horizon exists; with `[device] ram_expansion = "auto"` the plan for both layouts.
 fn gpu_memory_line(rf: &RunFile, _reg: &Registry, n_punct: usize) -> String {
@@ -706,7 +706,7 @@ fn gpu_memory_line(rf: &RunFile, _reg: &Registry, n_punct: usize) -> String {
         s += &format!(
             ", {:.2} GB after the stars' finest boxes merge into one of {}³ (about {:.2} GB at the merger itself, while the old boxes still exist)",
             gb(m + extra),
-            2 * g.chain_points - 1,
+            crate::mesh::refinement_tree::merged_points_at_most(g.chain_points),
             gb(peak + extra)
         );
     }
@@ -838,7 +838,9 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
             f.n_s, f.p_cut
         );
     }
-    s += &format!("; t_end {}, dt {}; observers: {}", rf.evolution.t_end, rf.evolution.courant * g.spacing, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
+    let dt = rf.evolution.courant * g.spacing;
+    let end = crate::run::clock::end_beside(rf.evolution.t_end, 0.0, dt).map_or(String::new(), |e| format!("; the run ends at t = {e}"));
+    s += &format!("; t_end {}, dt {dt}{end}; observers: {}", rf.evolution.t_end, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
     // the disk space of 3D output (boxes as laid out at the start)
     let boxes: Vec<(usize, usize)> = (0..g.levels)
         .flat_map(|l| match g.chains_from {
