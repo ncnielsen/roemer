@@ -43,20 +43,21 @@ The software is six crates. Most programs need only the core, or `roemer`, which
 | `numerical-relativity-cluster` | `roemer cluster`: independent runs on several machines over SSH | `main_with` | [docs.rs](https://docs.rs/numerical-relativity-cluster) |
 | `roemer` | the program `roemer`; as a library it re-exports the core unchanged (`roemer::run` is `numerical_relativity::run`) | `cli::main_with`, `cli::builtin_extensions` | [docs.rs](https://docs.rs/roemer) |
 
-The program's commands (`roemer` with no arguments shows their options, as does the documentation of `roemer::cli`):
+The program's commands (`roemer --help` shows their options, as does the documentation of `roemer::cli`):
 
 | Command | What it does |
 |---|---|
 | `roemer run FILE...` | run each run file; resumable (finished runs are skipped, interrupted ones continue from their checkpoint); `--from CHECKPOINT` branches from another run |
-| `roemer check [--data] FILE...` | read each file and report the grid, the boxes and the memory, without running it |
+| `roemer check [--data] FILE...` | read each file and report the grid, the boxes and the memory, without running it; it says where the run ends when `t_end` is not a whole number of steps |
 | `roemer testbed TEST` | a standard "Apples with Apples" testbed |
-| `roemer waves FILE.h5 --mass M` | the Ψ₄ modes of a `waves` observer: radiated energy and angular momentum, extrapolation to infinity, the strain |
+| `roemer waves FILE.h5 --mass M` | the Ψ₄ modes of a `waves` observer: radiated energy and angular momentum, extrapolation to infinity, the strain; values at one radius are [too large by (1 + M/2r)⁴](validation.md#psi4-finite-radius) |
 | `roemer cce RUN.h5` | Cauchy-characteristic extraction: the strain, news and Ψ₄ at null infinity from a `cce_worldtube` record |
 | `roemer cce memory CCE.h5` | the displacement memory and the balance-law report of a `roemer cce` output |
 | `roemer fuka-points FILE.toml`, `roemer lorene-points FILE.toml` | the grid points at which FUKA's or LORENE's exporter evaluates a binary-neutron-star data set |
 | `roemer convert FILE...` | write a format-3 run file for each file an extension converts |
 | `roemer upgrade FILE...` | rewrite format-2 run files in format 3, comments kept |
 | `roemer extensions` | list the extensions built in and the run-file pieces they add |
+| `roemer --version` | the version and the git commit it was built from |
 | `roemer cluster COMMAND` | runs on several machines ([Running on several machines](cluster.md)) |
 
 From Python, the same compiled code runs run files and reads their results: see [Python](python.md).

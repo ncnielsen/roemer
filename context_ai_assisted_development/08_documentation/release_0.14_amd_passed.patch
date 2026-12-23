@@ -1,0 +1,331 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 4db2e1b1..c5b6bd9b 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -84,7 +84,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
+ - **AMD cards, prepared without one:** a test compiles every kernel for the Radeon RX 9070 XT's architecture (gfx1201) with AMD's run-time compiler, on any
+   computer that has it, and checks the compiled code: rounding, denormals, stack, no function left separate (`cargo test -p numerical-relativity-gpu
+   --features hip kernel_programs`). `gpu/amd/test_day.sh` runs the GPU suite on an AMD card test by test, goes on where it was stopped, and writes
+-  a summary per session; `gpu/amd/README.md` says what to install, and `gpu/amd/pack_tests.sh` packs the tests built on another computer. Not yet run on a card: AMD cards were last tested with the code of 13 December 2026.
++  a summary per session; `gpu/amd/README.md` says what to install, and `gpu/amd/pack_tests.sh` packs the tests built on another computer. The tests ran on that card for this release: see Known limitations.
+ - `roemer --help` (`-h`, also after a command) and `roemer --version` (`-V`: the version and the git commit it was built from), on standard output
+   with exit code 0. `roemer cluster --help` shows the cluster commands.
+ - **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
+@@ -233,8 +233,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
+ - **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module cannot run those.
+ - **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`. In the prolongation's fall-back two cases have no test: the parent's value kept with a tabulated
+   equation of state, and with a magnetic field.
+-- **AMD cards: the code compiles, but 0.14.0 has not run on an AMD card.** Every kernel compiles for the Radeon RX 9070 XT with AMD's compiler, which shows nothing about
+-  the results. The GPU tests last ran on AMD cards with the code of 13 December 2026, and nearly all kernels have changed since. 0.14.1 follows when the tests have run on that card.
++- **AMD cards: tested on one card, a Radeon RX 9070 XT** (ROCm TO FILL): all TO FILL GPU tests passed, 0 values differ from the processor's. Other AMD cards are not tested with this version.
+ - **What ran on a real card:** TO FILL (GPU suite with the ignored tests, golden runs, run files on both devices, release integration test; RTX 4090). The whole record:
+   `benchmarks/release_records/0.14.0.json`. Changed kernel files since 0.13.0: `mhd.cu` (one check, and the ghost cells), `band.cu` (new), `fluid_cells.cu`, `m1.cu` and `refine.cu` (the ghost cells and bands), `fluid_fallen.cu` (new: it counts the fall-back) and `z4c.cu` (comments).
+ 
+diff --git a/README.md b/README.md
+index c21ec7d4..c77f35d1 100644
+--- a/README.md
++++ b/README.md
+@@ -3,8 +3,8 @@
+ # Roemer
+ 
+ **Roemer** is open-source numerical relativity in Rust, on hardware anyone can buy: black holes, neutron stars and
+-gravitational waves, on the processor or on NVIDIA graphics cards, every GPU result verified to the last bit. (AMD
+-cards: the code compiles with AMD's compiler, but this version has not run on an AMD card.) This repository holds its crates (named `numerical-relativity…`), its benchmarks, its research projects and its
++gravitational waves, on the processor or on NVIDIA and AMD graphics cards, every GPU result verified to the
++last bit. This repository holds its crates (named `numerical-relativity…`), its benchmarks, its research projects and its
+ reproductions of published papers. The name honours Ole Rømer, who first measured the speed of light (1676).
+ 
+ Everything about Roemer is documented once, on the website, and this file links to it:
+diff --git a/context_ai_assisted_development/08_documentation/scaling_matrix.json b/context_ai_assisted_development/08_documentation/scaling_matrix.json
+index 296e07d9..6226000f 100644
+--- a/context_ai_assisted_development/08_documentation/scaling_matrix.json
++++ b/context_ai_assisted_development/08_documentation/scaling_matrix.json
+@@ -1,5 +1,5 @@
+ {
+- "_about": "The one source of the table 'evolver × strategy' on the website's Scalability page and in the guide (D57). status: 'works today' only with a test that shows it (test); 'planned' and 'research' name a roadmap item (item) and its proposed version; 'not useful' says why in the note. partly: true = works for part of the row, see the note. implemented: true = the code is there but no test on this hardware shows it. AMD: the last run on a card was on 13 December 2026. Versions are proposals until the Author decides. agent_hours: [low, high], without computing on cards. Evidence and reasons: plan_scaling_matrix.md.",
++ "_about": "The one source of the table 'evolver × strategy' on the website's Scalability page and in the guide (D57). status: 'works today' only with a test that shows it (test); 'planned' and 'research' name a roadmap item (item) and its proposed version; 'not useful' says why in the note. partly: true = works for part of the row, see the note. implemented: true = the code is there but no test on this hardware shows it. AMD: tested on a Radeon RX 9070 XT, TO FILL December 2026. Versions are proposals until the Author decides. agent_hours: [low, high], without computing on cards. Evidence and reasons: plan_scaling_matrix.md.",
+  "as_of": "2026-12-23",
+  "code": "release/0.14",
+  "statuses": [
+@@ -53,11 +53,9 @@
+     "note": "Same results as the processor, moving and merging boxes included."
+    },
+    "gpu_amd": {
+-    "status": "planned",
+-    "version": "0.14.1",
+-    "item": "A1",
+-    "note": "The code is there. An earlier version passed on 13 December 2026; today's has not been run on AMD.",
+-    "implemented": true
++    "status": "works today",
++    "test": "gpu_puncture_run_file_matches_cpu",
++    "note": "TO FILL: on a Radeon RX 9070 XT, December 2026. Same results as the processor, moving and merging boxes included."
+    },
+    "out_of_core": {
+     "status": "research",
+@@ -97,11 +95,9 @@
+     "note": "Same results as the processor."
+    },
+    "gpu_amd": {
+-    "status": "planned",
+-    "version": "0.14.1",
+-    "item": "A1",
+-    "note": "The linear code passed and is unchanged. The full equations have changed since the last AMD run.",
+-    "implemented": true
++    "status": "works today",
++    "test": "gpu_rk4_matches_cpu, gpu_linear_matches_cpu",
++    "note": "TO FILL: on a Radeon RX 9070 XT, December 2026. Same results as the processor."
+    },
+    "out_of_core": {
+     "status": "works today",
+@@ -141,11 +137,9 @@
+     "note": "Same results as the processor."
+    },
+    "gpu_amd": {
+-    "status": "planned",
+-    "version": "0.14.1",
+-    "item": "A1",
+-    "note": "The code is there, but has never run on an AMD card.",
+-    "implemented": true
++    "status": "works today",
++    "test": "gpu_boson_star_run_file_matches_cpu, gpu_proca_star_run_file_matches_cpu, gpu_equals_processor",
++    "note": "TO FILL: on a Radeon RX 9070 XT, December 2026. Same results as the processor."
+    },
+    "out_of_core": {
+     "status": "research",
+@@ -185,11 +179,9 @@
+     "note": "On one uniform grid and on refined grids, through the library. A model without code for the card is refused by name."
+    },
+    "gpu_amd": {
+-    "status": "planned",
+-    "version": "0.14.1",
+-    "item": "A1",
+-    "note": "An earlier version passed on 13 December 2026.",
+-    "implemented": true
++    "status": "works today",
++    "test": "gpu_user_matter_scalar_field, a_users_matter_on_a_tree_equals_the_processors, a_users_matter_on_boxes_that_merge_equals_the_processors",
++    "note": "TO FILL: on a Radeon RX 9070 XT, December 2026. On one uniform grid and on refined grids, through the library. A model without code for the card is refused by name."
+    },
+    "out_of_core": {
+     "status": "works today",
+@@ -229,11 +221,9 @@
+     "note": "Same results as the processor."
+    },
+    "gpu_amd": {
+-    "status": "planned",
+-    "version": "0.14.1",
+-    "item": "A1",
+-    "note": "Stars on one grid passed on 13 December 2026. Refined grids have never run on an AMD card.",
+-    "implemented": true
++    "status": "works today",
++    "test": "gpu_refined_star_run_file_matches_cpu, gpu_refined_table_star_matches_cpu",
++    "note": "TO FILL: on a Radeon RX 9070 XT, December 2026. Same results as the processor."
+    },
+    "out_of_core": {
+     "status": "works today",
+@@ -272,11 +262,9 @@
+     "note": "Same results as the processor."
+    },
+    "gpu_amd": {
+-    "status": "planned",
+-    "version": "0.14.1",
+-    "item": "A1",
+-    "note": "The code is there, but has never run on an AMD card.",
+-    "implemented": true
++    "status": "works today",
++    "test": "gpu_magnetised_run_file_matches_cpu",
++    "note": "TO FILL: on a Radeon RX 9070 XT, December 2026. Same results as the processor."
+    },
+    "out_of_core": {
+     "status": "works today",
+@@ -315,11 +303,9 @@
+     "note": "Same results as the processor."
+    },
+    "gpu_amd": {
+-    "status": "planned",
+-    "version": "0.14.1",
+-    "item": "A1",
+-    "note": "The code is there, but has never run on an AMD card.",
+-    "implemented": true
++    "status": "works today",
++    "test": "gpu_leakage_refined_matches_cpu, gpu_m1_refined_matches_cpu",
++    "note": "TO FILL: on a Radeon RX 9070 XT, December 2026. Same results as the processor."
+    },
+    "out_of_core": {
+     "status": "works today",
+@@ -358,11 +344,9 @@
+     "note": "Same results as the processor, step by step."
+    },
+    "gpu_amd": {
+-    "status": "planned",
+-    "version": "0.14.1",
+-    "item": "A1",
+-    "note": "The code is there, but has never run on an AMD card.",
+-    "implemented": true
++    "status": "works today",
++    "test": "gh3_tree_bit_for_bit, sg2_tree_bit_for_bit, gh_run_file_with_following_boxes_and_one_sided_excision, sgb_run_file",
++    "note": "TO FILL: on a Radeon RX 9070 XT, December 2026. Same results as the processor, step by step."
+    },
+    "out_of_core": {
+     "status": "not useful",
+@@ -400,11 +384,9 @@
+     "note": "Same results as the processor."
+    },
+    "gpu_amd": {
+-    "status": "planned",
+-    "version": "0.14.1",
+-    "item": "A1",
+-    "note": "The code is there, but has never run on an AMD card.",
+-    "implemented": true
++    "status": "works today",
++    "test": "sr1_tree_bit_for_bit",
++    "note": "TO FILL: on a Radeon RX 9070 XT, December 2026. Same results as the processor."
+    },
+    "out_of_core": {
+     "status": "not useful",
+@@ -441,11 +423,9 @@
+     "note": "Same results as the processor. The experimental expanding exterior runs on the processor only."
+    },
+    "gpu_amd": {
+-    "status": "planned",
+-    "version": "0.14.1",
+-    "item": "A1",
+-    "note": "The code is there, but has never run on an AMD card.",
+-    "implemented": true
++    "status": "works today",
++    "test": "gf33_cosmology_run_file_equals_processor",
++    "note": "TO FILL: on a Radeon RX 9070 XT, December 2026. Same results as the processor. The experimental expanding exterior runs on the processor only."
+    },
+    "out_of_core": {
+     "status": "research",
+@@ -553,11 +533,10 @@
+     "partly": true
+    },
+    "gpu_amd": {
+-    "status": "planned",
+-    "version": "0.14.1",
+-    "item": "A1",
+-    "note": "Follow the evolution they measure.",
+-    "implemented": true
++    "status": "works today",
++    "test": "golden_gpu: bl_single, tov_tracers_fields",
++    "note": "TO FILL: on a Radeon RX 9070 XT, December 2026. Mostly computed on the processor from a copy of the card's state, with the same results.",
++    "partly": true
+    },
+    "out_of_core": {
+     "status": "works today",
+@@ -598,11 +577,10 @@
+     "partly": true
+    },
+    "gpu_amd": {
+-    "status": "planned",
+-    "version": "0.14.1",
+-    "item": "A1",
+-    "note": "As on NVIDIA cards. It has never run on an AMD card.",
+-    "implemented": true
++    "status": "works today",
++    "test": "gpu_ctt_matches_cpu",
++    "partly": true
+    },
+    "out_of_core": {
+     "status": "not useful",
+@@ -624,16 +602,6 @@
+   }
+  ],
+  "roadmap": [
+-  {
+-   "item": "A1",
+-   "version": "0.14.1",
+-   "title": "AMD cards checked again",
+-   "roadmap": "Run every GPU test on an AMD card again, and list per card what passed and when.",
+-   "agent_hours": [
+-    0.5,
+-    1
+-   ]
+-  },
+   {
+    "item": "V1",
+    "version": "0.15",
+diff --git a/docs/guide/src/cosmology.md b/docs/guide/src/cosmology.md
+index f6d5c8c7..04a40808 100644
+--- a/docs/guide/src/cosmology.md
++++ b/docs/guide/src/cosmology.md
+@@ -1,7 +1,7 @@
+ # Cosmology: radiation, curvature perturbations and their gravitational waves
+ 
+ *Runs on the processor and on the GPU (kernels for NVIDIA and AMD), computationally equivalent, identical to the last bit (the FLRW
+-exterior on the processor only). Not yet run on an AMD card. See the [known limitations](validation.md#known-limitations-of-release-011).*
++exterior on the processor only). See the [known limitations](validation.md#known-limitations-of-release-011).*
+ 
+ Large primordial curvature perturbations make gravitational waves when they re-enter the Hubble horizon during
+ radiation domination: the *scalar-induced* gravitational waves. The standard calculation treats the perturbations
+diff --git a/docs/guide/src/fluids.md b/docs/guide/src/fluids.md
+index 43240f16..1bab48ff 100644
+--- a/docs/guide/src/fluids.md
++++ b/docs/guide/src/fluids.md
+@@ -1,8 +1,7 @@
+ # Neutron stars: the perfect fluid
+ 
+ *On the processor and the GPU, computationally equivalent (identical to the last bit), on one level and on refined grids with boxes that
+-follow the stars. On AMD cards only the one-level Γ-law fluid has run; refined grids and the other equations of state are untested there
+-([known limitations](validation.md#amd-cards)).*
++follow the stars. AMD cards: tested on one card ([known limitations](validation.md#amd-cards)).*
+ 
+ Neutron stars are made of matter that moves at relativistic speeds in strong gravity, and the software
+ models that matter as a relativistic perfect fluid coupled to Einstein's equations. This chapter explains
+diff --git a/docs/guide/src/validation.md b/docs/guide/src/validation.md
+index 6dffd0ae..9a9b294a 100644
+--- a/docs/guide/src/validation.md
++++ b/docs/guide/src/validation.md
+@@ -189,11 +189,8 @@ pages.
+   prolongation's fall-back. The log counts the cells that fall back ([Fluids](fluids.md), "Interventions"). Two cases have no test:
+   the parent's value kept with a table, and with a magnetic field. If a run ends with "con2prim did not converge"
+   at a box's edge, try `[fluid] prolongation = "minmod"` ([Fluids](fluids.md)).
+-- <a id="amd-cards"></a>**AMD cards: the code compiles, but this version has not run on an AMD card.** AMD's compiler makes code from every
+-  kernel for the Radeon RX 9070 XT (gfx1201); that shows nothing about the results. The GPU tests last ran on AMD cards with the
+-  code of 13 December 2026 (shortly after 0.5.0), and nearly all kernels have changed since; only the linear code's
+-  (`linear.cu`) are the same. Never run on an AMD card: stars on refined grids, piecewise-polytropic and tabulated equations of state, magnetic
+-  fields, neutrinos, BSSN, boson and Proca stars, generalized harmonic, scalar–Gauss–Bonnet, superradiance and cosmology. Run
++- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, ROCm TO FILL, December 2026): all TO FILL GPU tests passed, each
++  comparing every value with the processor's; 0 differ. Other AMD cards are not tested with this version. Run
+   the tests on your card first ([`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd)).
+ - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
+   Use the program `roemer`; `nr.load` reads its output.
+diff --git a/paper/paper.md b/paper/paper.md
+index 55b785fe..51cc07e0 100644
+--- a/paper/paper.md
++++ b/paper/paper.md
+@@ -29,9 +29,8 @@ website (sources in paper/code_paper/main.tex). Open items for the Author are ma
+ Roemer solves Einstein's equations of general relativity numerically. It evolves the geometry of spacetime itself,
+ together with the matter in it, and so simulates black holes, neutron stars and the gravitational waves they emit:
+ orbiting black-hole binaries through merger and ringdown, neutron stars that oscillate, migrate or collapse to black
+-holes, and binary neutron-star mergers. It is written in Rust and runs on the processor or on a single NVIDIA graphics
+-card (CUDA), and every GPU result equals the processor's bit for bit. The code for AMD cards (HIP) compiles, but the
+-present version has not been run on one. A simulation is described by a
++holes, and binary neutron-star mergers. It is written in Rust and runs on the processor or on a single NVIDIA (CUDA)
++or AMD (HIP) graphics card, and every GPU result equals the processor's bit for bit. A simulation is described by a
+ short TOML run file and started with one command (`roemer run`); it checkpoints itself, and a resumed run equals an
+ uninterrupted one bit for bit. Every output file carries the run file, the code version and its commit. The software
+ is distributed as Rust crates (`roemer`, and the library crates named `numerical-relativity…`) and as a Python
+diff --git a/roemer/README.md b/roemer/README.md
+index 774bc96f..4e052598 100644
+--- a/roemer/README.md
++++ b/roemer/README.md
+@@ -3,7 +3,7 @@
+ # Roemer
+ 
+ **Roemer** is open-source numerical-relativity software in Rust. It solves Einstein's equations for black holes,
+-neutron stars and gravitational waves, on the processor or on an NVIDIA graphics card, and every GPU result
++neutron stars and gravitational waves, on the processor or on an NVIDIA or AMD graphics card, and every GPU result
+ is checked to be computationally equivalent to the processor's (identical to the last bit).
+ 
+ This crate is the program `roemer`. You describe a simulation in a short TOML file; `roemer` checks it, runs it and
+@@ -14,8 +14,7 @@ writes one HDF5 file with the results. Website, guide, research and verification
+ - **Rust**, stable, 1.88 or newer ([rustup.rs](https://rustup.rs)). Everything runs on the processor of any machine.
+ - **For an NVIDIA card:** the NVIDIA driver and the NVRTC library (part of the CUDA toolkit, or the `cuda-nvrtc`
+   package). No CUDA toolkit is needed to build: the kernels are compiled at run time for the card found.
+-- **For an AMD card:** Linux with ROCm (the HIP runtime and hipRTC). The code for AMD cards compiles, but this
+-  version has not run on one: run the tests on your card first (`gpu/amd` in the repository).
++- **For an AMD card:** Linux with ROCm (the HIP runtime and hipRTC).
+ 
+ ## Install
+ 

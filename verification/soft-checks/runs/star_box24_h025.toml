@@ -1,0 +1,21 @@
+# NEEDS THE CARD; not yet run. The star in equilibrium (rho_c = 1.28e-3) in a box twice as large as that of the judged runs
+# (half-width 24 instead of 12), spacing 0.25: for a second judgement by the unchanged marks 5a of ../plan_marks.md. At spacing 0.5
+# the larger box lowered the largest change of the central density to t = 20 from 3.2 % to 0.28 % (../README.md).
+format = 3
+[grid]
+spacing = 0.25
+points = 193
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 1.28e-3
+[evolution]
+t_end = 25.0
+[device]
+kind = "gpu"
+[fluid.atmosphere]
+rho_atm = 1e-10
+[[observe]]
+kind = "fluid"
+every = 0.5

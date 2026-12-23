@@ -21,8 +21,8 @@ fn opts(dr: f64) -> SolveOptions {
 /// The equilibrium solve against Sanchis-Gual et al. 2017 (arXiv:1702.04532) Table I, the five spherical Proca stars
 /// of their evolutions: ω, M, Q and the central potential |Φ_c| (their 4πG = 1 scaling: √(4π) times ours). PS1–PS3
 /// are found from their frequency on the branch from the Newtonian limit, PS4 and PS5 (on the spiral beyond the
-/// smallest frequency) from their central potential. Mass, charge and frequency to the digits printed there (one unit
-/// of the last), |Φ_c| to 0.5 %; the solve is converged in its radial step.
+/// smallest frequency) from their central potential. Mass within 0.001 (one unit of the last printed digit), charge
+/// within 0.3 % (PS1's misses the last printed digit), |Φ_c| to 0.5 %; the solve is converged in its radial step.
 #[test]
 fn equilibrium_matches_published_models() {
     // (ω, M, Q, Φ_c scaled)

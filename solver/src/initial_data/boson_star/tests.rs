@@ -13,8 +13,8 @@ fn rel(a: f64, b: f64) -> f64 {
 
 /// The equilibrium solve against published models: Helfer et al. 2021 Table 1 (mini A_ctr = 0.0124; solitonic σ₀ =
 /// 0.2, A_ctr = 0.17) and Evstafyeva et al. 2023 Table 1 (solitonic σ₀ = 0.2, A_ctr = 0.16, 0.147, 0.1): mass, frequency,
-/// r₉₉ and compactness to the digits printed there (one unit of the last digit), and the same results with half the
-/// radial step.
+/// r₉₉ and compactness within the tolerances asserted below (0.1 % for mass and frequency, which is wider than the last
+/// printed digit), and the same results with half the radial step.
 #[test]
 fn equilibrium_matches_published_models() {
     let soli = Potential::Solitonic { sigma0: 0.2 };

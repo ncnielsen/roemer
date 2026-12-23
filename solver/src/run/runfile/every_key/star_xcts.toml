@@ -1,0 +1,13 @@
+# a star from the extended conformal thin-sandwich equations, on one level
+format = 3
+[grid]
+spacing = 1.0
+points = 33
+[initial_data]
+kind = "xcts"
+[initial_data.star]
+k = 100.0
+gamma = 2.0
+rho_c = 1.28e-3
+[evolution]
+t_end = 1.0

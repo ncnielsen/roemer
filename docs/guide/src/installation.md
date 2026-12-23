@@ -31,8 +31,8 @@ To use the software from your own program, add it to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-numerical-relativity = "0.13"
-numerical-relativity-gpu = "0.13"     # optional: GPU backend (CUDA and HIP)
+numerical-relativity = "0.14"
+numerical-relativity-gpu = "0.14"     # optional: GPU backend (CUDA and HIP)
 ```
 
 The core crate is also available under the software's name, **Roemer**: the crate `roemer` (the program's
@@ -41,7 +41,7 @@ feature `cli` it is the bare library, without the program and the GPU crate:
 
 ```toml
 [dependencies]
-roemer = { version = "0.13", default-features = false }
+roemer = { version = "0.14", default-features = false }
 ```
 
 With the feature (the default), `roemer::cli::main_with` is the whole program, for building your own copy with
@@ -50,7 +50,7 @@ itself, let Cargo rename it:
 
 ```toml
 [dependencies]
-roemer = { package = "numerical-relativity", version = "0.13" }
+roemer = { package = "numerical-relativity", version = "0.14" }
 ```
 
 ## GPU requirements
@@ -59,7 +59,9 @@ You don't need a graphics card, but if you want to use one, here's what it takes
 
 - **NVIDIA:** a GPU with double precision, the NVIDIA driver, and the **NVRTC** library (part
   of the CUDA toolkit, or the `cuda-nvrtc` package).
-- **AMD:** Linux with ROCm (the HIP runtime and **hipRTC**) and a card on ROCm's support list.
+- **AMD:** Linux with ROCm (the HIP runtime and **hipRTC**) and a card on ROCm's support list. ROCm is found in the
+  loader's path, in `$ROCM_PATH/lib` and under `/opt/rocm`. What to install, and a script for the tests:
+  [`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd).
 - No CUDA is needed to *build*. The kernels are compiled at run time for the GPU found, and
   the CUDA driver is loaded at run time.
 - **Memory:**

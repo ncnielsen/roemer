@@ -54,8 +54,9 @@ al. tabulate it (their value is √(4π) times ours, from their scaling 4πG = 1
 options)` finds the star of a given frequency on the branch that starts at the Newtonian limit (ω falls along it
 from 1 to its minimum, past the maximum mass).
 
-The masses, charges and frequencies agree with Sanchis-Gual et al. 2017 and Brito et al. 2016 (tests `proca::tests`;
-the comparison: [Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
+The masses, charges and frequencies agree with Sanchis-Gual et al. 2017 and Brito et al. 2016 within 0.2 %, which is not always
+the last digit printed there: for ω = 0.95 the charge is 0.8622 against 0.864. A second program, written from the papers' equations,
+gives this code's values to 2·10⁻⁶ (tests `proca::tests`; the comparison: [Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
 
 ## Run files
 
@@ -81,7 +82,9 @@ overlap). `[device] kind = "gpu"` runs them on the graphics card with computatio
 
 ## Verification
 
-Validated against Sanchis-Gual et al. 2017 (the masses of equilibrium Proca stars) and by convergence tests in 3D; results:
+Compared with Sanchis-Gual et al. 2017: the masses of equilibrium Proca stars agree within 0.1 %, the charges within
+0.2 %. The mark, half a unit of the last printed digit, is missed by one charge (ω = 0.95: 0.8622 against 0.864), so this
+comparison counts as failed. In 3D the stars are tested by convergence; results:
 [Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html). The longer test of a stable
 star coupled to Z4c, `stable_star_converges`, is ignored by default (about 20 minutes on two threads).
 

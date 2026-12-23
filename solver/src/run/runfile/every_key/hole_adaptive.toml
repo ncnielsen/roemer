@@ -1,0 +1,24 @@
+# a black hole on boxes rebuilt around it
+format = 3
+[grid]
+spacing = 0.5
+points = 33
+levels = 3
+[grid.adaptive]
+every = 4
+criterion = "chi_gradient"
+threshold = 0.02
+from = 2
+buffer = 2
+min_box = 9
+max_box = 0
+max_boxes = 8
+efficiency = 0.7
+puncture_points = 17
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.0625, 0.0625, 0.0625]
+[evolution]
+t_end = 1.0

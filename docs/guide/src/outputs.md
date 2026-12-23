@@ -37,7 +37,8 @@ name, n, h, amplitude, M_ctt, radius, E_rad, J_rad, E_caps, J_caps, seconds
 ```
 
 - `M_ctt`: the ADM mass of the initial data.
-- `E_rad`, `J_rad`: radiated energy and angular momentum (time-domain integration of Ψ₄).
+- `E_rad`, `J_rad`: radiated energy and angular momentum (time-domain integration of Ψ₄; at one radius
+  [too large](validation.md#psi4-finite-radius)).
 - `E_caps`, `J_caps`: the same over the polar caps only.
 - `seconds`: wall time.
 
@@ -68,7 +69,7 @@ never leaves you a truncated file.
 ## `checkpoints/<name>.ckpt` after the end
 
 A run that completes removes its checkpoints. With `[checkpoint] keep_last = true` in the run file it keeps one,
-`checkpoints/<name>.ckpt`, of its last step (at `t_end`), and its log names it; `roemer run --from` that file with a
+`checkpoints/<name>.ckpt`, of its last step (at `t_end`, or the whole step nearest to it), and its log names it; `roemer run --from` that file with a
 later `t_end` continues the run ([Run files](run-files.md), "Checkpoints").
 
 ## The rest-mass budget: the `fluid_interventions` series
@@ -121,7 +122,7 @@ plane_at = 0.0                         # optional, with plane: where the plane l
 - `psi4_re`, `psi4_im` and `abs_psi4`: the Weyl scalar Ψ₄, computed at each point exactly as the `waves`
   observer computes it (the same Weyl parts and the same tetrad, centred on `[grid] centre`), so at a grid
   point the field is computationally equivalent (identical to the last bit) to what the wave extraction finds there. It is radiation only in the wave zone; near the black holes it is
-  just a curvature component;
+  just a curvature component. At finite radius it is [too large by (1 + M/2r)⁴](validation.md#psi4-finite-radius), 7 % at r = 30M;
 - in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector);
 - with the M1 neutrino transport, `nu_E` (the radiation's energy density E of ν_e, ν̄_e, ν_x, code units, three
   components) and `nu_flux_factor` (|F|/E of each: 0 for trapped radiation at rest, 1 for free streaming).

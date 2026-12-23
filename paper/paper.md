@@ -93,7 +93,7 @@ The test suite (307 tests at release 0.9.2) checks exact solutions at the scheme
 identities (resume against straight run, GPU against processor, counting differing values), and robustness (damaged
 or mismatched checkpoints are refused). Continuous integration runs the CPU suite, clippy and the user guide build.
 The community "Apples with Apples" testbeds [@Alcubierre2004] are run with Z4c and CCZ4 under the settings of
-@Daverio2018; results, including the expanding Gowdy test that fails as for every published scheme, are on the
+@Daverio2018; results, including the expanding Gowdy test, which ends earlier than in that paper, are on the
 Verification page. Before each release an integration test on an RTX 4090 runs three complete simulations (the R1
 binary, an unstable star's collapse, a head-on collision) and compares 17 quantities with recorded references; its
 log is kept in the repository. Published comparisons include the R1 binary [@Bruegmann2008] (final mass 0.9515

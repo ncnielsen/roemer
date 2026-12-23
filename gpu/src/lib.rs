@@ -59,6 +59,8 @@ pub mod sgb;
 #[cfg(test)]
 mod convergence_tests;
 #[cfg(test)]
+mod kernel_programs_tests;
+#[cfg(test)]
 mod refusal_tests;
 pub mod superradiance;
 pub mod tiers;
@@ -1669,7 +1671,7 @@ impl RamExpansionLinear {
         let smax = (slab + 3).min(n);
         let nn = n * n;
         let gpu = Gpu::new()?;
-        let src = format!("{}\n{LINEAR_SRC}", default_z4c_source());
+        let src = linear_source();
         let f = gpu.load(&src, &["lin_lsrk_stage_slab", "lsrk_update_slab", "lin_to_z4c_slab", "gamma_tilde_slab", "kphys_slab", "weyl_slab"])?;
         let e = |e: device::DriverError| format!("{e:?}");
         let planes = smax + 2 * LIN_IMAGE_HALO;
@@ -3006,6 +3008,11 @@ mod z4c_tests {
 /// CUDA source of the linear code (compiled together with [`Z4C_SRC`]).
 pub(crate) const LINEAR_SRC: &str = include_str!("linear.cu");
 
+/// The kernel program of the linear code.
+pub(crate) fn linear_source() -> String {
+    format!("{}\n{LINEAR_SRC}", default_z4c_source())
+}
+
 /// Fields per point of `numerical_relativity::spacetime::linear::LinearGrid`.
 pub(crate) const LIN_NF: usize = 26;
 
@@ -3048,7 +3055,7 @@ impl GpuLinear {
         assert_eq!(point_major.len(), n * n * n * LIN_NF);
         let zs = if low_storage { Storage::StateOnly } else { Storage::Rk4 };
         let z = GpuZ4c::with_storage(n, h, numerical_relativity::spacetime::z4c::Z4C_FIELDS, &vec![0.0; n * n * n * numerical_relativity::spacetime::z4c::Z4C_FIELDS], zs)?;
-        let src = format!("{}\n{LINEAR_SRC}", default_z4c_source());
+        let src = linear_source();
         let f = z.gpu.load(&src, &["lin_rhs_interior", "lin_rhs_band", "lin_to_z4c", "gamma_tilde_direct", "lin_lsrk_stage"])?;
         let e = |e: device::DriverError| format!("{e:?}");
         let u = z.gpu.stream.clone_htod(&to_field_major(point_major, LIN_NF)).map_err(e)?;

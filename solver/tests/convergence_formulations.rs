@@ -6,7 +6,7 @@
 //!   gauge wave A = 0.1, linear wave, to T = 1 at ρ = 1, 2;
 //! - the polarised Gowdy spacetime, expanding and collapsing, to T = 1 at ρ = 1, 2;
 //! - the Teukolsky (1982) ℓ = 2 linearised wave on a Sommerfeld box, n = 30, 60;
-//! - robust stability: noise on flat space does not grow (no order; the 2004 specification's test).
+//! - robust stability: noise on flat space grows by less than 5× from t = 1 to 10 (no order; the 2004 specification's test).
 //!
 //! CCZ4 and Z4cc differ from Z4c only where Θ ≠ 0 or Γ̂ ≠ Γ̃: on these exact solutions both vanish, so the extra
 //! terms act on the truncation error, which is what a convergence test sees.

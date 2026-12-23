@@ -4,7 +4,8 @@ The `waves` observer measures Ψ₄ on spheres at finite radius and extrapolates
 dominant modes, but it assumes things about the gauge far out, and it loses the slowly growing parts of the strain
 (the memory). Cauchy-characteristic extraction (CCE) avoids both: it takes the metric on one sphere, the
 *worldtube*, and solves Einstein's equations again on outgoing null cones from that sphere out to future null
-infinity, where the waveform is defined without ambiguity (up to the BMS freedom). Roemer does this in two steps.
+infinity, where the waveform is defined without ambiguity (up to the BMS freedom). It is also free of the
+[error of Ψ₄ at finite radius](validation.md#psi4-finite-radius) that the `waves` observer has. Roemer does this in two steps.
 
 1. During the run, the observer `cce_worldtube` records the metric and its radial derivatives on the worldtube.
 2. Afterwards, `roemer cce RUN.h5` runs the characteristic evolution and writes the strain h, the news N and Ψ₄
@@ -82,6 +83,27 @@ of the first hypersurface (the angular coordinates are those of the Cauchy evolu
 another code's waveform therefore needs the usual time and phase alignment (and, for precise work, a BMS frame
 fixing).
 
+## Which modes to trust
+
+**Sum over l = 2 to 4 unless you have checked the higher modes.** The extraction is exact for solutions of Einstein's equations, at l = 8 as at l = 2 (tests with
+known answers). But a Cauchy grid also carries short waves that it doesn't resolve, with ω times the spacing at the worldtube about 1.1 (measured at r = 30), after the initial burst and for the rest of
+the run. They solve no equation, they are about equally strong in every l, and on the way to null infinity the news
+multiplies them by about l². For the equal-mass binary R1 at M/32 they put a quarter as much energy into l = 5 to 8 as the waves have in l = 2 to 4,
+where a real binary of this kind has almost none; in the sum over l = 2 to 4 the noise is about 1 %. No option of `roemer cce` removes that; a finer Cauchy grid lowers it.
+
+These short waves are trapped in the refined boxes: a box carries waves that are too short for its coarser neighbour, and they cannot leave it. On flat space such trapped waves can grow slowly by
+themselves; on a binary that is likely, but not shown. On flat space more dissipation (`[evolution] dissipation`) lowers them. We do not recommend that for black holes:
+in one coarse test (6.4 cells per mass) with dissipation 0.5 a hole at rest drifted 14 length units by t = 150, 0.31 with 0.1 ([too coarsely resolved holes drift](validation.md#cells-per-mass)). It also costs physical waves, by an estimate about 4.5 % of the (2,2) wave at r = 50.
+
+`roemer cce` prints the radiated energy of each l (attributes `energy.l2`, `energy.l3`, …) and a note when l > 4 hold more than 2 % of the energy of l ≤ 4.
+Two checks tell noise from waves: noise goes on after the ringdown, and it changes with the worldtube's radius. If your binary radiates in high modes (unequal masses, eccentric or
+fast orbits), make these checks before you believe either answer.
+
+Mode l also needs a record up to l + 2 (`l_max` of the observer), because the metric is recorded in Cartesian components, and `--l-max` of at
+least l + 3. The defaults (16 and 24) carry the output's l ≤ 8 with room to spare; otherwise the command prints a note.
+
+The numbers: [the energy in l = 5 to 8](https://github.com/ncnielsen/roemer/blob/main/verification/orbiting-binary/results/cce/high_modes.md).
+
 ## The memory and the balance law
 
 The memory is validated against SXS:BBH_ExtCCE:0001 on one binary at the worldtube r = 30; at r = 50 the energy-flux
@@ -108,7 +130,7 @@ the peak of |N₂₂| (each the mean over [+70, +80] M minus the mean over [−5
 |---|---|
 | `memory.dh20` | Δh₂₀, the memory in the strain |
 | `memory.d_int_news20` | Δ∫N₂₀ du: equal to Δh₂₀ if strain and news are consistent (N = ∂_u h mode by mode) |
-| `memory.d_je20` | ΔJ_E,₂₀, the balance law's prediction from the news of every mode |
+| `memory.d_je20` | ΔJ_E,₂₀, the balance law's prediction from the news of every mode written (`--l-out`); on R1 the noise in l > 4 lowers it by 2 to 4 % |
 | `memory.strain_against_news` | (Δh₂₀ − Δ∫N₂₀ du)/Δh₂₀ |
 | `memory.balance_residual` | (Δh₂₀ − ΔJ_E,₂₀)/ΔJ_E,₂₀ |
 | `memory.news_peak`, `memory.mass` | the window's origin and unit |

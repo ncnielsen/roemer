@@ -106,8 +106,8 @@ solver = "finite-difference"       # Bowen–York only: or "spectral" (one or tw
 # n_b = 40
 # n_phi = 16
 [[initial_data.puncture]]
-mass = 0.5
-position = [0.0625, 0.0625, 1.0]   # not on a grid point of any level
+mass = 1.25             # 10 cells of the finest spacing (0.125): see dissipation below
+position = [0.0625, 0.0625, 0.0625]   # the middle of the grid, but not on a grid point of any level
 momentum = [0.0, 0.0, 0.0]         # non-zero momentum or spin: Bowen–York data
 spin = [0.0, 0.0, 0.0]
 
@@ -121,7 +121,7 @@ initial = "pre-collapsed"    # or "one" (the default here); "from-data": the dat
 [evolution]
 t_end = 40.0
 courant = 0.25           # dt = courant × spacing (coarsest level)
-dissipation = 0.1
+dissipation = 0.1        # a black hole needs at least 10 cells per mass, or it can start to move by itself (below)
 # dissipation_shift_weight = "8/3"   # optional: dissipation σ₀ + c_p|βⁱ| along xⁱ (below); off when not given
 formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc" or "bssn"
 
@@ -141,20 +141,23 @@ keep_last = false        # true: a completed run keeps a checkpoint at t_end, to
 kind = "horizon"
 every = 1.0
 puncture = 1             # search around puncture 1 (tracked); or omit for the grid centre
-r0 = 0.55                # start radius / 1.3
+r0 = 1.1                 # start radius / 1.3
 ```
+
+The example shows the format on a coarse, small grid; it is not a precise run. The horizon's irreducible mass falls by 1.1 %
+to t = 40, and the hole creeps by 0.007 towards the grid's centre.
 
 Observers are how you say what to measure. Each `[[observe]]` block picks a `kind` and how often to record
 it (`every`); the table lists each kind's own keys with their defaults, and the columns it writes.
 
 | Observer | Keys (defaults) | Columns |
 |---|---|---|
-| `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms |
-| `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z; for two boson stars in the adjusted superposition also M_ADM_f, the mass with respect to the constant (not δ) to which their metric tends far away. Both carry a finite-radius error O(M/R) |
+| `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms; [exactly 0 means that the shell held no point](validation.md#constraints-exactly-zero), as the default shell does with two stars |
+| `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z; for two boson stars in the adjusted superposition also M_ADM_f, the mass with respect to the constant (not δ) to which their metric tends far away. Both carry a finite-radius error O(M/R). Keep the sphere [at least 4 cells from the face](validation.md#spheres-near-a-face) |
 | `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6); for a common horizon also `max_separation` (3 total masses), `retry_shrink` (off); for stars on refined levels `fast_below_lapse` (0.3) and `fast_every` (`every`/4, at least one coarse step): the cadence once the lapse at the centre is below the first | t, M_irr, mean_radius, residual, J_x, J_y, J_z (quasi-local angular momentum with the coordinate rotation vectors), M_H (Christodoulou mass), chi (dimensionless spin), J_akv (angular momentum with the approximate Killing vector, valid also for distorted horizons and coordinates), lambda_akv (the AKV's eigenvalue times R²: 0 for an exact Killing vector, 4 for the first non-Killing mode of a round sphere), M_2, M_3, M_4, J_2, J_3, J_4 (the horizon's mass and spin multipoles, Ashtekar et al. 2004; for Kerr these are the horizon's, not the field multipoles M(ia)ⁿ); in a star run instead t, M_irr, mean_radius, residual, rest_mass_outside |
 | `track` | — | t, x, y, z of each puncture (moved along −β); in a run of stars on refined levels, of each star (its centre of rest mass) |
-| `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad |
-| `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it |
+| `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad; Ψ₄ is [too large by (1 + M/2r)⁴](validation.md#psi4-finite-radius), E_rad by the square of that. Keep the sphere [at least 6 cells from the face](validation.md#spheres-near-a-face) |
+| `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it; they are [too large by (1 + M/2r)⁴](validation.md#psi4-finite-radius). Keep each sphere [at least 6 cells inside its box](validation.md#spheres-near-a-face) |
 | `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c (ρ and α at the grid centre; on refined levels from the finest box there, the rest mass summed over all levels) |
 | `tracers` | (star runs) one of `count` (tracers placed by rest mass, among cells with ρ > `rho_min`, default 100 ρ_atm), `points` with `box_min` and `box_max` (a lattice, optionally only where ρ > `rho_min`) or `positions` ([[x, y, z], …]); `integrate_every` (1: every coarse step), `unbound` ("bernoulli": −h u_t > 1, or "geodesic": −u_t > 1) | series `tracers`: t, moving, left, excised, unbound, unbound_mass (the count unbound times each tracer's rest mass, when placed by mass); and one series per tracer, `tracers_0001`, …: t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status (0 moving, 1 left the grid, 2 excised). [Neutron stars](fluids.md#tracer-particles) explains them |
 | `magnetic` | (star runs with `[fluid] mhd = true`) none | series `magnetic`: t, E_mag (½∫ W b² √γ d³x), divB_max and divB_L2 (the discrete ∇·B̃ over the composite grid), B_max (largest √(B_i B^i)). [Magnetic fields](magnetic-fields.md) |
@@ -226,7 +229,8 @@ p_cut = 0.4              # P_cut as a fraction of the star's central pressure (d
 xi = 6.0                 # the generalized Lorenz gauge's damping, 1/length (default 1.5/Δt of the coarsest level)
 w_max = 10.0             # IllinoisGRMHD's Lorentz factor cap after the recovery (default 10; 0: none)
 p_limits = true          # IllinoisGRMHD's 0.9 P_cold <= p (and p <= 100 P_cold at low density; default true)
-a_outer = "extrapolate"  # level 0's ghost A_i, Φ̃: "extrapolate" linearly (default, as IllinoisGRMHD) or "fixed"
+a_outer = "extrapolate"  # level 0's ghost A_i, Φ̃: "extrapolate" linearly (default, as IllinoisGRMHD) or "fixed";
+                         # both leave a spurious field there: keep the matter far from the boundary (Magnetic fields)
 ```
 
 `[fluid] mhd = true` adds a magnetic field kept divergence-free to round-off: the vector potential on
@@ -355,7 +359,7 @@ omega = [0.0, 0.0, 0.0]  # angular velocity of the frame: the shift → Ω × r 
 lapse_at_puncture = 0.0  # α at the punctures, 0 to 1 (0: α vanishes there)
 tolerance = 1e-10        # Newton: largest update
 [[initial_data.puncture]]            # the black holes, as for kind = "punctures"; works with follow and [grid.chains]
-mass = 0.5
+mass = 0.5               # finest [grid] spacing at most 0.05: 10 cells per mass
 position = [3.0, 0.03, 0.03]
 momentum = [0.0, 0.1, 0.0]
 spin = [0.0, 0.0, 0.0]
@@ -542,7 +546,7 @@ the radiated energy and angular momentum at each radius, the modes extrapolated 
 time (a fit in 1/R of the given order across the radii; use radii spread over a factor of two or more), and with
 `--out` a CSV of R ψ_lm and the strain R h_lm at infinity. The cut-off ω₀ of the fixed-frequency integration should
 be below the signal's lowest frequency (default: a quarter of the (2,2) mode's mean frequency; for a head-on
-collision, where only m = 0 radiates, give it).
+collision, where only m = 0 radiates, give it: the default then loses [much of the energy](validation.md#head-on-cut-off)).
 
 **Counting levels.** `levels` and `observe.level` count from 1 (the coarsest). `roemer check` refuses a file
 whose horizon search cannot fit its level, or a puncture on a grid point. With the initial lapse 1
@@ -562,10 +566,18 @@ is still read (the key is part of its checkpoints' identity), and `roemer check`
 stars of fluid in both formats.
 
 **Values that make no sense** are refused when the file is read: `t_end` and every observer's `every` must be
-positive, and `dissipation` lie between 0 and 1. (The Kreiss–Oliger term is ε/(64h) Σ h⁶∂⁶; 0.1 to 0.5 is usual,
-negative ε amplifies the shortest waves, and above about 0.93/courant the time step itself is unstable for them.) A
+positive, and `dissipation` lie between 0 and 1. (The Kreiss–Oliger term is ε/(64h) Σ h⁶∂⁶; 0.1 to 0.5 is usual for stars; for black holes keep 0.1
+and give each hole at least 10 cells of the finest spacing per mass: [too coarsely resolved holes drift](validation.md#cells-per-mass), without a warning, and less
+dissipation is no cure;
+negative ε amplifies the shortest waves, and above about 0.93/courant the time step itself is unstable for them.) With two
+or more punctures or stars each needs a `position`, and no two may be the same; one body without a position is at the origin. A
 puncture's horizon (radius about m/2 for bare mass m) must lie inside the domain and be no larger than the finest box
 around it.
+
+**The end of a run:** a run takes the whole number of time steps (`courant` × `spacing`) nearest to `t_end`. When `t_end`
+is not a whole number of steps, the run ends up to half a step before or after it; `roemer check`, the log and the
+output's attribute `result` give the time reached, e.g. `completed to t = 0.25 (t_end = 0.3 is not a whole number of steps of
+0.125)`. Cosmological runs shorten their last step and end at `t_end` exactly.
 
 **Shift-weighted dissipation** (`[evolution] dissipation_shift_weight`, off by default): the
 Kreiss–Oliger strength along each axis xⁱ becomes σᵢ = σ₀ + c_p |βⁱ| at every point and Runge–Kutta stage, with σ₀
@@ -627,7 +639,7 @@ such a run continues with the treatment it was started with (`"atmosphere"`, `"m
 
 ### Branching from a checkpoint
 
-To try other numerics on a run that has already got somewhere (say, more dissipation from just before the merger),
+To try other numerics on a run that has already got somewhere (say, a smaller `courant` from just before the merger),
 you don't have to start again from t = 0. Start a new run file from the old run's checkpoint:
 
 ```sh

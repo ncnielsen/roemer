@@ -27,6 +27,10 @@ for energies; kept as a warning.
 - **The energy falls with the radius**, and the amplitude R ψ₂₀ with it (peak 0.026 at r = 10, 0.022 at
   r = 18). First suspected numerical loss; the two runs below show it is the finite-radius effect instead.
 
+- **The values at r = 18 are too small** (found on 23 December 2026). That sphere lay 4 points inside level 2's box, and Ψ₄ is zero nearer than 5 points to a box's face, so zeros entered
+  the interpolation. The run with radii 10 to 30 below does not have the fault: at r = 18 its values, a line in 1/R between 15 and 20, give 0.81·10⁻³, 10 % more (8.14 against 7.43·10⁻⁴). The two extrapolated
+  values, which use r = 18, are touched as well; the comparison below, with the other run, is not.
+
 Outputs: `head_on_waves.h5`, `head_on_waves_big.h5`; `head_on_waves_big_o1.csv` / `_o2.csv` (u, R ψ_lm and
 R h_lm at infinity, every mode).
 

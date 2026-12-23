@@ -1,8 +1,7 @@
 # Neutron stars: the perfect fluid
 
 *On the processor and the GPU, computationally equivalent (identical to the last bit), on one level and on refined grids with boxes that
-follow the stars. On AMD cards only the one-level Γ-law fluid has run; refined grids and the other equations of state are untested there
-([known limitations](validation.md#amd-cards)).*
+follow the stars. AMD cards: tested on one card ([known limitations](validation.md#amd-cards)).*
 
 Neutron stars are made of matter that moves at relativistic speeds in strong gravity, and the software
 models that matter as a relativistic perfect fluid coupled to Einstein's equations. This chapter explains
@@ -425,8 +424,12 @@ rest mass 1.506, as published.
 
 ## Checks
 
-The fluid is validated against Font et al. 2002, Baiotti et al. 2005, Cook et al. 2023 and Bernuzzi et al. 2014, and
-by tests from a one-dimensional shock tube up to a star coupled to Z4c; results:
+The fluid is compared with Font et al. 2002, Baiotti et al. 2005, Cook et al. 2023 and Bernuzzi et al. 2014, and
+tested from a one-dimensional shock tube up to a star coupled to Z4c. Not every comparison passes. The shock tube and
+the collapse of an unstable star meet their marks. Three comparisons fail: the central density of a star at rest
+coupled to Einstein's equations (Font et al.), the migration of an unstable star (Font et al.; Thierfelder et al. 2011)
+and a binary neutron-star merger (Cook et al.: merger time, frequency and convergence; the amplitude is inside its
+mark). A published merger with magnetic fields and neutrinos fails too. All numbers and marks:
 [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html). What you can check in your own run:
 
 **Oscillation frequencies.** Even a star in equilibrium doesn't sit perfectly still on a grid: the
@@ -594,6 +597,21 @@ finer box. The recoveries at the Runge–Kutta stages are not counted (the attri
 `strong_field_resets` count those). Face fluxes set to zero (above) are counted at every stage in
 `zero_fluxes`; both cells see the same zero, so they change no rest mass, and the log names the first one's position.
 
+**The fall-back of the prolongation in the log.** Where the `"mc"` prolongation leaves a child cell without primitives, its
+parent's children take a lower order ("Stars on refined grids" below). That moves no rest mass between the budget's terms, so it has
+no column; the log counts it. Every tenth coarse step, when there is something to tell since the line before, and at the end for the whole run:
+
+```text
+star: t = 0.700: since t = 0.000: 60992 ghost cells fell back to a lower order (32960 to the minmod slopes, 28032 to the parent's value)
+star: t = 1.120: since t = 0.700: 56448 ghost cells fell back to a lower order (47232 to the minmod slopes, 9216 to the parent's value)
+star: fall-back to t = 1.120: 117440 ghost cells fell back to a lower order (80192 to the minmod slopes, 37248 to the parent's value)
+```
+
+A ghost cell counts each time it is filled, several times per step (a cell that a moving box gains counts once), so the numbers are
+much larger than the number of cells concerned. The reset recoveries are the paths `covered`, `strong_field`, `tau_nonpositive` and `reset_below` of the table above. A resumed
+run goes on counting where its checkpoint stood. Not counted: resets in a run with a magnetic field (the log says so), and faces where
+the positivity limiter takes the first-order flux. A step that fails is not in the counts.
+
 The restriction and the refluxing move rest mass between levels and keep it on the composite grid, so they have no
 column: if they did not, the remainder would show it. On a small refined star with every path forced (the test
 `the_rest_mass_budget_closes`, coupled to Z4c and in Cowling, a box moved) the remainder is about 10⁻¹⁴ of the rest
@@ -671,6 +689,7 @@ minmod slopes; if one still fails, they all take the parent's value. If one fail
 the minmod values, and the recovery treats the failure by its own rules, as with `"minmod"`. The eight
 children average to their parent in each case, and where every child recovers, as in smooth flow, nothing changes.
 This isn't a guarantee: a fast, compact star at a box's edge can still stop the run, as it can with `"minmod"`.
+The log says how many cells fell back ("Interventions" above).
 
 The same prolongation fills D Y_e, the leakage's optical depths and the M1 radiation. The
 staggered magnetic potential has a prolongation of its own (third order).

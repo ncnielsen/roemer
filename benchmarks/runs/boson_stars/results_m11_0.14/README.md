@@ -10,11 +10,15 @@ This is a step, **not** the published test: the paper's coarsest resolution is M
 | Horizon at the merger | first found at t = 112, at every output (1.0) from then to 400 | must be found: met |
 | m_irr | 1.362 at t = 112, 1.4152 at 131 to 151, 1.4148 at 400 | reported: 0.982 of the ADM mass at t = 0 (1.4409), 0.987 of 2γM_BS = 1.434; the paper 0.99 |
 | Boson number to t = 110 | 2.09397 to 2.09154, −0.12 % | within 1 %: met |
-| E_rad / M at r = 60, 90, 120 | 5.97, 5.97, 5.66 · 10⁻⁴ | reported beside the paper's 6.280 · 10⁻⁴: 5 %, 5 % and 10 % lower |
+| E_rad / M at r = 60, 90, 120 | 5.97, 5.97, 5.66 · 10⁻⁴; those at 60 and 120 are too small, see below | reported beside the paper's 6.280 · 10⁻⁴: 5 %, 5 % and 10 % lower |
 
 **The dissipation is what the earlier run lacked.** With 0.1 the same set-up stopped at t = 194, a point-to-point oscillation of the field
 growing inside the hole to |φ| = 0.28. With 0.5 the largest |φ| after the collapse falls to 0.0034 at t = 200 and is
 0.0044 at 400.
+
+**The values of E_rad at r = 60 and 120 are too small** (found on 23 December 2026, not yet computed again). Both spheres lay 4 points inside their box's face (levels 3 and 2), and Ψ₄ is zero
+nearer than 5 points to a face, so zeros entered the interpolation. On an exact wave this makes the (2,0) amplitude 3 to 9 % too small, and an energy goes with its square. The sphere at 90 is not touched.
+This is a likely reason why the three radii do not follow f0 + f1/r. The run has to be repeated with the program that takes such spheres on the next coarser box.
 
 **Limits.**
 - E_rad has no error bar from this one run. The three radii do not follow f0 + f1/r (the fit misses them by up to 0.13 · 10⁻⁴), so, as the

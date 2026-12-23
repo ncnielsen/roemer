@@ -39,7 +39,7 @@
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::fluid::{failed_point, kernel_source, SourceFields, SOURCE_FIELDS};
-use crate::refine::REFINE_SRC;
+use crate::refine::{band_points, REFINE_SRC};
 use crate::refine_tree::{band_stencil, fill_band, restrict_into};
 use crate::tiers::{self, Access, Kind, Slot, TierStats, Tiers};
 use crate::{blocks, to_field_major, to_point_major, Gpu, GpuZ4c, Storage};
@@ -52,9 +52,17 @@ use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 use std::sync::Arc;
 
 /// The kernel source of the cells (compiled after `fluid.cu`).
-pub(crate) const FLUID_CELLS_SRC: &str = include_str!("fluid_cells.cu");
+pub(crate) const FLUID_CELLS_SRC: &str = concat!(include_str!("band.cu"), include_str!("fluid_cells.cu"));
+/// The kernel that counts the prolongation's fall-back (compiled after `fluid_cells.cu`).
+const FALLEN_SRC: &str = include_str!("fluid_fallen.cu");
 /// The kernel source of the magnetic field (compiled after `fluid_cells.cu`, only for magnetised runs).
 pub(crate) const MHD_SRC: &str = include_str!("mhd.cu");
+
+/// The kernel program of a fluid tree, with the magnetic field's kernels if it has one.
+pub(crate) fn tree_source(magnetised: bool) -> String {
+    let s = format!("{}\n{FLUID_CELLS_SRC}\n{FALLEN_SRC}\n{}\n{}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC);
+    if magnetised { format!("{s}\n{MHD_SRC}") } else { s }
+}
 /// mhd.cu's VMSZ (the vertex metric per point) and FDSZ (the face data after the flux).
 const VMSZ: usize = 11;
 const FDSZ: usize = 8;
@@ -283,6 +291,10 @@ impl FBox {
     fn points(&self) -> usize {
         self.n * self.n * self.n
     }
+    /// The number of ghost cells: the threads of the kernels that fill or check them (`fc_ghost_cell`).
+    fn ghosts(&self) -> usize {
+        band_points([self.nc; 3], self.ghost)
+    }
 }
 
 /// A set of compiled kernels from one list: each field with the name of its kernel. Gives the struct, `NAMES` (the
@@ -319,6 +331,7 @@ kernel_set! {
         stress_points = "fc_stress_points",
         ghosts = "fc_ghosts",
         ghost_check = "fc_ghost_check",
+        count_fallen = "fc_count_fallen",
         restrict = "fc_restrict",
         reflux = "fc_reflux",
         density = "fc_density",
@@ -464,6 +477,9 @@ pub struct GpuFluidTree {
     note: Option<String>,
     /// The rest-mass budget since the start of the run, as `FluidTree::budget`.
     budget: FluidBudget,
+    /// The cells of the current coarse step that fell back in the prolongation, and those of them with the parent's value
+    /// (`FluidBudget::fell_back`, `parents_value`).
+    fallen: CudaSlice<i32>,
     /// Tests: make every copy into the ring fail, as a device out of memory would.
     #[cfg(test)]
     fail_ring_copies: bool,
@@ -608,11 +624,9 @@ impl GpuFluidTree {
             (Gpu { ctx: z.gpu.ctx.clone(), stream: z.gpu.stream.clone() }, Some(z))
         };
         let magnetised = f0.mhd.is_some();
-        let (src, all_names): (String, Vec<&str>) = if magnetised {
-            (format!("{}\n{FLUID_CELLS_SRC}\n{}\n{}\n{MHD_SRC}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC), Kernels::NAMES.iter().chain(MhdKernels::NAMES).copied().collect())
-        } else {
-            (format!("{}\n{FLUID_CELLS_SRC}\n{}\n{}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC), Kernels::NAMES.to_vec())
-        };
+        let src = tree_source(magnetised);
+        let mhd_names: &[&str] = if magnetised { MhdKernels::NAMES } else { &[] };
+        let all_names: Vec<&str> = Kernels::NAMES.iter().chain(mhd_names).copied().collect();
         // each kernel by its name in the one list of `kernel_set!` (try/grmhd-m1's merge had collided two
         // hand-numbered slots)
         let f = gpu.load_named(&src, &all_names)?;
@@ -699,6 +713,7 @@ impl GpuFluidTree {
             ring_steps: Vec::new(),
             note: None,
             budget: FluidBudget::default(),
+            fallen: s.alloc_zeros::<i32>(2).map_err(err)?,
             #[cfg(test)]
             fail_ring_copies: false,
             tab: f0.eos.is_tabulated(),
@@ -1513,6 +1528,14 @@ impl GpuFluidTree {
             });
             self.budget.add(&acc);
         }
+        if self.prolong_mode == 1 {
+            let n = self.stream().clone_dtoh(&self.fallen).map_err(err)?;
+            if n[0] != 0 {
+                self.budget.fell_back += n[0] as u32 as u64;
+                self.budget.parents_value += n[1] as u32 as u64;
+                self.stream().memset_zeros(&mut self.fallen).map_err(err)?;
+            }
+        }
         self.t += dt;
         Ok(())
     }
@@ -1696,25 +1719,26 @@ impl GpuFluidTree {
         let (w_old, w_new) = (1.0 - sp, sp);
         let (nc, pnc, ghost) = (c.nc as i32, p.nc as i32, c.ghost as i32);
         let off = c.off.map(|v| v as i32);
-        let cells = c.cells();
+        let ghosts = c.ghosts();
         let nv5 = 5i32;
         let mut kb = s.launch_builder(&self.k.ghosts);
         kb.arg(&mut c.u).arg(&nc).arg(p.u_old.as_ref().unwrap()).arg(p.u_new.as_ref().unwrap()).arg(&pnc);
         kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv5).arg(&self.prolong_mode).arg(&self.w.code).arg(&0i32);
-        unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
-        let pts = c.points();
+        unsafe { kb.launch(blocks(ghosts)) }.map_err(err)?;
         if let (Some(mk), Some(cm), Some(pm)) = (self.k.mhd.as_ref(), c.mag.as_mut(), p.mag.as_ref()) {
+            // (the inactive entries of the three A_a on the edges, and of Φ̃ on the vertices)
+            let entries = 3 * band_points([c.nc, c.n, c.n], c.ghost) + band_points([c.n; 3], c.ghost);
             let mut kb = s.launch_builder(&mk.ghosts);
             kb.arg(&mut cm.mag).arg(&nc).arg(pm.m_old.as_ref().unwrap()).arg(pm.m_new.as_ref().unwrap()).arg(&pnc);
             kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost);
-            unsafe { kb.launch(blocks(4 * pts)) }.map_err(err)?;
+            unsafe { kb.launch(blocks(entries)) }.map_err(err)?;
         }
         if self.tab {
             let nv1 = 1i32;
             let mut kb = s.launch_builder(&self.k.ghosts);
             kb.arg(&mut c.dye).arg(&nc).arg(p.y_old.as_ref().unwrap()).arg(p.y_new.as_ref().unwrap()).arg(&pnc);
             kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv1).arg(&self.prolong_mode).arg(&self.w.code).arg(&0i32);
-            unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+            unsafe { kb.launch(blocks(ghosts)) }.map_err(err)?;
         }
         if self.prolong_mode == 1 {
             // where a child has no primitives, its parent's children fall back to the minmod slopes (mode 0), then to
@@ -1732,27 +1756,31 @@ impl GpuFluidTree {
             if let (Some(mk), Some(mw)) = (self.k.mhd.as_ref(), self.w.mhd.as_mut()) {
                 fields(&s, mk, c, &mut mw.bt, &mut mw.bc)?;
             }
+            s.memset_zeros(&mut self.w.code).map_err(err)?;
             for (bit, mode) in [(1i32, 0i32), (2, 2), (4, 0)] {
                 if let (Some(mk), Some(mw)) = (self.k.mhd.as_ref(), self.w.mhd.as_ref()) {
                     let mut kb = s.launch_builder(&mk.ghost_check);
                     kb.arg(&c.u).arg(&c.q).arg(&c.met).arg(&mw.bc).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(&ghost).arg(&c.dye).arg(&tab).arg(&mut self.w.code).arg(&bit);
-                    unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+                    unsafe { kb.launch(blocks(ghosts)) }.map_err(err)?;
                 } else {
                     let mut kb = s.launch_builder(&self.k.ghost_check);
                     kb.arg(&c.u).arg(&c.q).arg(&c.met).arg(&nc).arg(&h).arg(&ox).arg(&oy).arg(&oz).arg(&self.w.fp).arg(&ghost).arg(&c.dye).arg(&tab).arg(&mut self.w.code).arg(&bit);
-                    unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+                    unsafe { kb.launch(blocks(ghosts)) }.map_err(err)?;
                 }
                 let mut kb = s.launch_builder(&self.k.ghosts);
                 kb.arg(&mut c.u).arg(&nc).arg(p.u_old.as_ref().unwrap()).arg(p.u_new.as_ref().unwrap()).arg(&pnc);
                 kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv5).arg(&mode).arg(&self.w.code).arg(&bit);
-                unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+                unsafe { kb.launch(blocks(ghosts)) }.map_err(err)?;
                 if self.tab {
                     let mut kb = s.launch_builder(&self.k.ghosts);
                     kb.arg(&mut c.dye).arg(&nc).arg(p.y_old.as_ref().unwrap()).arg(p.y_new.as_ref().unwrap()).arg(&pnc);
                     kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&1i32).arg(&mode).arg(&self.w.code).arg(&bit);
-                    unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+                    unsafe { kb.launch(blocks(ghosts)) }.map_err(err)?;
                 }
             }
+            let mut kb = s.launch_builder(&self.k.count_fallen);
+            kb.arg(&self.w.code).arg(&nc).arg(&ghost).arg(&mut self.fallen);
+            unsafe { kb.launch(blocks(c.cells() / 8)) }.map_err(err)?;
         }
         Ok(())
     }
@@ -1938,11 +1966,11 @@ impl GpuFluidTree {
             let (nc, pnc, ghost) = (c.nc as i32, p.nc as i32, c.ghost as i32);
             let off = c.off.map(|v| v as i32);
             let (w_old, w_new, nv6) = (1.0f64, 0.0f64, 6i32);
-            let cells = c.cells();
+            let ghosts = c.ghosts();
             let mut kb = s.launch_builder(&self.k.ghosts);
             kb.arg(&mut c.tau).arg(&nc).arg(&p.tau).arg(&p.tau).arg(&pnc);
             kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv6).arg(&self.prolong_mode).arg(&self.w.code).arg(&0i32);
-            unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+            unsafe { kb.launch(blocks(ghosts)) }.map_err(err)?;
         }
         let b = &mut self.boxes[l][i];
         if let Some(sp) = &b.space {
@@ -1983,7 +2011,7 @@ impl GpuFluidTree {
         let s = self.stream();
         let (lo, hi) = self.boxes.split_at_mut(l);
         let c = &mut hi[0][i];
-        let (nc, ghost, cells, parent) = (c.nc as i32, c.ghost as i32, c.cells(), c.parent);
+        let (nc, ghost, cells, ghosts, parent) = (c.nc as i32, c.ghost as i32, c.cells(), c.ghosts(), c.parent);
         let off = c.off.map(|v| v as i32);
         let buf = if star { &mut self.w.star } else { &mut c.rad };
         if l == 0 {
@@ -1999,10 +2027,10 @@ impl GpuFluidTree {
         let mut kb = s.launch_builder(&self.k.ghosts);
         kb.arg(&mut *buf).arg(&nc).arg(p.rad_old.as_ref().unwrap()).arg(p.rad_new.as_ref().unwrap()).arg(&pnc);
         kb.arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost).arg(&nv).arg(&self.prolong_mode).arg(&self.w.code).arg(&0i32);
-        unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
+        unsafe { kb.launch(blocks(ghosts)) }.map_err(err)?;
         let mut kb = s.launch_builder(&self.k.m1_limit_ghosts);
         kb.arg(buf).arg(&c.met).arg(&nc).arg(&ghost);
-        unsafe { kb.launch(blocks(cells)) }.map(|_| ()).map_err(err)
+        unsafe { kb.launch(blocks(ghosts)) }.map(|_| ()).map_err(err)
     }
 
     /// The radiation's step of box (l, i) over `dt` and the exchange with its fluid, as `FluidTree`'s `m1_box` and
@@ -2355,6 +2383,9 @@ impl RefinedFluidStepper for GpuFluidTree {
     }
     fn budget(&self) -> FluidBudget {
         self.budget.clone()
+    }
+    fn counts_fall_back(&self) -> bool {
+        true
     }
     fn take_note(&mut self) -> Option<String> {
         self.note.take()

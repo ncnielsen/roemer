@@ -630,7 +630,9 @@ impl FluidTree {
             let bc = fluid.mhd.is_some().then(|| fluid.cell_fields_now());
             let py = |q: usize| -> f64 { w_old * p.dye_old[q] + w_new * p.dye_new[q] };
             let cells = ParentCells { u: &pu, dye: (!p.dye_old.is_empty()).then_some(&py), nc: p.pnc, off: p.off };
-            fluid.fall_back(&filled, &cells, bc.as_deref(), |f, q| f.q[q][4]);
+            let (fell, parent) = fluid.fall_back(&filled, &cells, bc.as_deref(), |f, q| f.q[q][4]);
+            fluid.budget.fell_back += fell as u64;
+            fluid.budget.parents_value += parent as u64;
         }
         Ok(())
     }
@@ -1516,7 +1518,9 @@ impl FluidTree {
                 let bc = f.mhd.is_some().then(|| f.bc.clone());
                 let py = |q: usize| pf.dye[q];
                 let cells = ParentCells { u: &pu, dye: (!f.dye.is_empty()).then_some(&py), nc: pf.nc, off };
-                f.fall_back(&gained, &cells, bc.as_deref(), |_, q| guess(q)[4]);
+                let (fell, parent) = f.fall_back(&gained, &cells, bc.as_deref(), |_, q| guess(q)[4]);
+                self.budget.fell_back += fell as u64;
+                self.budget.parents_value += parent as u64;
                 for q in gained {
                     f.recover_cell(q, guess(q))?;
                 }

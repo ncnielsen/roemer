@@ -84,7 +84,7 @@ omega = [0.0, 0.0, 0.0]  # angular velocity of the frame: the shift → Ω × r 
 lapse_at_puncture = 0.0  # α at the punctures, 0 to 1
 tolerance = 1e-10        # Newton: largest update
 [[initial_data.puncture]]          # a black hole
-mass = 0.5
+mass = 0.5               # finest [grid] spacing at most 0.05: 10 cells per mass
 position = [3.0, 0.03, 0.03]       # not on a grid point of any level
 momentum = [0.0, 0.1, 0.0]
 spin = [0.0, 0.0, 0.0]
@@ -116,7 +116,7 @@ use numerical_relativity::initial_data::punctures::{staggered, BowenYork};
 use numerical_relativity::initial_data::xcts::{solve, XctsGrid, XctsOptions, XctsProblem};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
-let (n, h) = (97, 1.0 / 6.0);
+let (n, h) = (97, 1.0 / 10.0); // 10 cells per mass
 let bh = BowenYork { mass: 1.0, position: staggered([0.0; 3], h), momentum: [0.0; 3], spin: [0.0, 0.0, 0.2] };
 let problem = XctsProblem { black_holes: vec![bh], ..Default::default() };
 let sol = solve(&problem, &XctsGrid::new(n, h, [0.0; 3]), &XctsOptions::default())?;

@@ -18,7 +18,7 @@
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::cosmology::GpuPeriodic;
-use crate::refine::REFINE_SRC;
+use crate::refine::{band_points, REFINE_SRC};
 use crate::{blocks, to_field_major, to_point_major, GpuMatter, GpuZ4c, Storage};
 use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
 use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree, BoxMove};
@@ -387,10 +387,11 @@ pub(crate) fn fill_band(f: &CudaFunction, child: &mut GpuZ4c, old: &CudaSlice<f6
     let (w_older, w_old, w_new) = if has { (0.5 * s * (s - 1.0), 1.0 - s * s, 0.5 * s * (s + 1.0)) } else { (0.0, 1.0 - s, s) };
     let (nc, nf, band, np, has_i) = (child.n as i32, child.nf as i32, BAND as i32, np as i32, has as i32);
     let (base, wt) = stencil;
+    let points = band_points([child.n; 3], BAND);
     let mut k = child.gpu.stream.launch_builder(f);
     k.arg(&mut child.u).arg(&nc).arg(&nf).arg(&band).arg(old).arg(new).arg(older).arg(&has_i).arg(&np);
     k.arg(&w_older).arg(&w_old).arg(&w_new).arg(base).arg(wt);
-    unsafe { k.launch(blocks(child.nf * child.n * child.n * child.n)) }.map(|_| ()).map_err(err)
+    unsafe { k.launch(blocks(child.nf * points)) }.map(|_| ()).map_err(err)
 }
 
 /// `Refined::restrict` (kernel `rf_restrict`): the child's values at the parent's points inside the child's
@@ -902,5 +903,48 @@ mod tests {
         let (changed, total) = differing(&cpu, &plain);
         println!("GR11: 0 values differ over 16 steps; the weight changed {changed} of {total} values");
         assert!(changed > total / 4, "the weight changed only {changed} of {total} values");
+    }
+
+    /// The time of the bands' fills and of a coarse step (`plan_band_kernel.md`, marks B6, B7 and B9): R1 merged at
+    /// M/32, 4 boxes of 81 points and 3 of 97 (small boxes when emulated, where only the digest means anything).
+    /// The digest is of every value after 3 coarse steps.
+    #[test]
+    #[ignore = "a measurement: run it alone on an idle card"]
+    fn band_speed_vacuum() {
+        if !gpu_available() {
+            println!("band speed, vacuum: skipped, no GPU device");
+            return;
+        }
+        let (common, fine) = if cfg!(feature = "emulate") { (25, 33) } else { (81, 97) };
+        let h = |l: usize| 160.0 / (common - 1) as f64 / (1 << l) as f64;
+        let layout = (0..7).map(|l| vec![(Z4cGrid::new(if l < 4 { common } else { fine }, h(l), Z4cBoundary::Sommerfeld), [0.0; 3])]).collect();
+        let mut t = RefinedTree::new(layout).unwrap();
+        t.levels[0][0].grid.set_radpower(Some(1.0));
+        t.fill_from_adm(pulse);
+        let mut gpu = GpuRefinedTree::new(&t).unwrap();
+        let (params, dt) = (Z4cParams::default(), 0.25 * h(0));
+        let s = gpu.levels[0][0].z.gpu.stream.clone();
+        gpu.step(dt, &params, 0.1).unwrap(); // (the time history of every box; the card at speed)
+        s.synchronize().unwrap();
+        let clock = std::time::Instant::now();
+        for _ in 0..2 {
+            gpu.step(dt, &params, 0.1).unwrap();
+        }
+        s.synchronize().unwrap();
+        let step = clock.elapsed().as_secs_f64() * 1e3 / 2.0;
+        gpu.download_into(&mut t).unwrap();
+        let digest = t.levels.iter().flatten().flat_map(|b| b.grid.raw()).fold(0xcbf29ce484222325u64, |d, x| (d ^ x.to_bits()).wrapping_mul(0x100000001b3));
+        // the fills of one coarse step: 4 stages of 2^l steps on level l
+        let clock = std::time::Instant::now();
+        let mut fills = 0;
+        for l in 1..7 {
+            for _ in 0..4 << l {
+                gpu.fill(l, 0, 0.5).unwrap();
+                fills += 1;
+            }
+        }
+        s.synchronize().unwrap();
+        let fill = clock.elapsed().as_secs_f64() * 1e3;
+        println!("band speed, vacuum, 4 boxes of {common} and 3 of {fine} points: a coarse step {step:.1} ms, its {fills} fills {fill:.1} ms; digest {digest:016x}");
     }
 }

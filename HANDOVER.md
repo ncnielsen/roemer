@@ -1,5 +1,7 @@
 # Handover
 
+**Verification, state of 23 Dec 2026 (for 0.14.0): 65 checks, 47 passed, 16 failed, 2 not tested.** The failures listed under each release below are those known at that release. Failed checks and known faults come before new features (D70, D71; decisions in `context_ai_assisted_development/08_documentation/distribution_plan.md`).
+
 **0.13.0 published 22 Dec 2026, 21:47** (six crates, PyPI both, tag v0.13.0 = ebc8f5e, guide-release moved, website live with a test record for every release). Gate: processor 758, emulated GPU 139, card 113/113, golden 22/22, integration 37/37 (2 h 58 min), Python 17. Memory validated at r = 30 only; superradiance validated narrowly (−4.73 % against 5 %); the magnetised merger still fails G2 and G4; the boson-star head-on not compared. The card needs about 5.5 h for one round of tests plus 3 h if new references are recorded. Next: 0.14 (verification, AMD, silent refusals: fix/silent-refusals-0.14) and 0.15 (one run on several GPUs: feat/multi-gpu, S1 to S6 done in emulation).
 
 **0.12.0 published 21 Dec 2026, about 19:50** (six crates, PyPI both, tag v0.12.0 = 955035e, guide-release moved, website live: Verification by physics area, Scalability and performance, Studies by name). Gate: GPU suite 113/113, golden 19/19, integration 17/17, release suite 740+136. CCE validated; memory, superradiance, hyperboloidal experimental; boson-star collision not run. 0.13 in progress on branches (D44); merge them now (D29).

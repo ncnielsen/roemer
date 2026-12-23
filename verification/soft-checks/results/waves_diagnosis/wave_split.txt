@@ -1,0 +1,29 @@
+binary_r1
+   linear o1: all 0.03382, from u=20 0.03314
+   linear o2: all 0.06659, from u=20 0.06548
+   cubic o1: all 0.03415, from u=20 0.03346
+   cubic o2: all 0.04156, from u=20 0.04058
+   Fourier o1: all 0.03417, from u=20 0.03348
+   Fourier o2: all 0.04101, from u=20 0.04001
+binary_r1m
+   linear o1: all 0.03459, from u=20 0.03388
+   linear o2: all 0.06668, from u=20 0.06562
+   cubic o1: all 0.03493, from u=20 0.03421
+   cubic o2: all 0.03952, from u=20 0.03865
+   Fourier o1: all 0.03495, from u=20 0.03423
+   Fourier o2: all 0.03858, from u=20 0.03772
+binary_r1f
+   linear o1: all 0.03588, from u=20 0.03518
+   linear o2: all 0.06503, from u=20 0.06423
+   cubic o1: all 0.03625, from u=20 0.03554
+   cubic o2: all 0.03706, from u=20 0.03645
+   Fourier o1: all 0.03627, from u=20 0.03556
+   Fourier o2: all 0.03605, from u=20 0.03543
+=== M/48: E and J, and the (2,2) energy about the peak
+SXS (2,+-2) -165..-100, -100..-20, -20..25: [0.00148, 0.00724, 0.02474]
+cubic 1 whole (0.03625, 0.2554) | from 10: (0.03581, 0.2567) | from 20: (0.03554, 0.2516) | from 40: (0.03506, 0.2413) | (2,2): [0.00174, 0.00832, 0.02515]
+cubic 2 whole (0.03706, 0.2367) | from 10: (0.03666, 0.2398) | from 20: (0.03645, 0.2362) | from 40: (0.03606, 0.2289) | (2,2): [0.00126, 0.00707, 0.02671]
+Fourier 1 whole (0.03627, 0.2555) | from 10: (0.03583, 0.2568) | from 20: (0.03556, 0.2517) | from 40: (0.03508, 0.2414) | (2,2): [0.00174, 0.00832, 0.02517]
+Fourier 2 whole (0.03605, 0.2322) | from 10: (0.03566, 0.2353) | from 20: (0.03543, 0.2316) | from 40: (0.03504, 0.2243) | (2,2): [0.00126, 0.00701, 0.02591]
+CCE M/32 w6 J over -165..30: 0.2317 E 0.03444
+CCE M/32 w7 J over -165..30: 0.2281 E 0.03383

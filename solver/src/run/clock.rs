@@ -33,6 +33,20 @@ impl Clock {
     }
 }
 
+/// Where a run from `t0` in steps of `dt` ends when `t_end` is not a whole number of steps: the nearest step's time, with
+/// the reason, e.g. "0.25 (t_end = 0.3 is not a whole number of steps of 0.125)". `None`: it ends at `t_end`.
+pub fn end_beside(t_end: f64, t0: f64, dt: f64) -> Option<String> {
+    let r = (t_end - t0) / dt;
+    let steps = r.round().max(0.0);
+    if (r - steps).abs() <= 1e-6 {
+        return None;
+    }
+    // (nine digits: 15 steps of 0.1 are 1.5, not 1.5000000000000002)
+    let short = |x: f64| format!("{x:.9e}").parse().unwrap_or(x);
+    let from = if t0 == 0.0 { String::new() } else { format!(" from t = {}", short(t0)) };
+    Some(format!("{} (t_end = {t_end} is not a whole number of steps of {}{from})", short(t0 + steps * dt), short(dt)))
+}
+
 fn hex(x: f64) -> toml::Value {
     toml::Value::String(format!("{:016x}", x.to_bits()))
 }

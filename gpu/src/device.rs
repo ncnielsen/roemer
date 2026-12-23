@@ -82,14 +82,20 @@ mod hip {
     pub use crate::hip::*;
     use std::sync::Arc;
 
-    /// Compile kernel source with hipRTC for the device of `ctx`, without fused multiply-add
-    /// (`-ffp-contract=off`, as NVRTC's fmad = false), and load the named functions. The target
-    /// is the current device's; `NR_HIP_ARCH` (e.g. gfx1201) sets it explicitly.
+    /// The options every kernel is compiled with: no fused multiply-add (`-ffp-contract=off`, as NVRTC's
+    /// fmad = false), and every function inlined: a separate function with the arrays of a point on its stack gave wrong
+    /// values without an error on an RX 9070 XT (12 December 2026), and the compiler decides anew with every change of
+    /// a kernel which functions it leaves separate.
+    pub fn options(arch: Option<&str>) -> Vec<String> {
+        let mut opts: Vec<String> = ["-O3", "-ffp-contract=off", "-mllvm", "-amdgpu-function-calls=false"].map(String::from).to_vec();
+        opts.extend(arch.map(|a| format!("--offload-arch={a}")));
+        opts
+    }
+
+    /// Compile kernel source with hipRTC for the device of `ctx`, without fused multiply-add ([`options`]), and
+    /// load the named functions. The target is the current device's; `NR_HIP_ARCH` (e.g. gfx1201) sets it explicitly.
     pub fn compile(ctx: &Arc<CudaContext>, src: &str, names: &[&str]) -> Result<Vec<CudaFunction>, String> {
-        let mut opts = vec!["-O3".to_string(), "-ffp-contract=off".to_string()];
-        if let Ok(arch) = std::env::var("NR_HIP_ARCH") {
-            opts.push(format!("--offload-arch={arch}"));
-        }
-        ctx.compile(src, names, &opts).map_err(|e| format!("{e:?}"))
+        let arch = std::env::var("NR_HIP_ARCH").ok();
+        ctx.compile(src, names, &options(arch.as_deref())).map_err(|e| format!("{e:?}"))
     }
 }
