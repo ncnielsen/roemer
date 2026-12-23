@@ -194,6 +194,21 @@ The kernels are compiled for the RX 9070 XT (gfx1201) with AMD's run-time compil
 | A1-g | (added 23 December, before its code) no kernel calls a separate function: AMD's compiler left `z4c_rhs_point` one in the Proca star's kernels, the pattern that gave wrong values without a message on the card on 12 December (fd5a4067), although the compiled code states a stack of known size |
 | A1-f | the test day's script, tried without a card: stopped in the middle and started again, it goes on where it stopped; a failed test is reported as failed |
 
+**Results (23 December; no card was used).** Compilers: ROCm 10.2.0 and 7.2.4 from AMD, HIP 6.4.3 with comgr 7.0.2 from Debian.
+
+- **A1-a met:** 24 programs compile with all three, every kernel is in the code. The test is `kernel_programs_compile_for_amd`.
+- **A1-b met:** in every kernel rounding to nearest, denormals kept, a stack of known size (largest: 17.6 kB, `sgb_rhs`). Contraction: the test's control differs. In the
+  machine code of ROCm 10.2 every fused operation of the spacetime kernels belongs to a division (5 each) or a square root (7 each); the fluid kernels have more, from the
+  conversion of doubles to 64-bit integers: the magnetised star's program has no fused operation and no fast-arithmetic flag in the compiler's intermediate code (Debian's compiler).
+- **A1-c met as read from the code:** division is the div_scale, div_fmas, div_fixup sequence, the square root a reciprocal root with fused corrections. Only `lin_to_z4c` and
+  `lin_to_z4c_slab` call a library function (`pow`); their test allows round-off on every card. The values themselves are for the card to show.
+- **A1-d missed as worded:** `cargo check` clean and `clippy` without an error, but with style warnings, the same as in the default build and none in the HIP code.
+- **A1-e met:** no kernel text changed; 11 emulated tests of the programs whose assembly moved pass, 0 values differ.
+- **A1-f met** with the emulator: stopped by a signal and by the clock, gone on, a second runner refused, a deliberately wrong test reported as failed and run again.
+- **A1-g met after a change:** `z4c_rhs_point` (Proca stars) and `lin_to_z4c_point` (linear code) were separate functions; the option `-amdgpu-function-calls=false` inlines all.
+- **The kernels for several cards** (feat/multi-gpu-all, 415250cb) compile too, the block kernels with six kinds of matter. That branch lacks the option: there
+  `z4c_rhs_point` is separate in the Proca field's block kernels until this work is merged. Its HIP side opens one card only.
+
 ### 0.15: vacuum on several cards
 
 | Item | Work | Test, pass mark | Agent time | Needs |
