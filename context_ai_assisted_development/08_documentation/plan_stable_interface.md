@@ -1,0 +1,337 @@
+# Plan: a stable interface at 1.0
+
+Written 23 December 2026 on `plan/stable-interface`, from main at a707933 (0.13.0 plus the unreleased 0.14 work). A review and a plan: no code of the
+software was changed. **[run]** marks what was tried with a program built from that commit, on the processor, two threads; everything else is read
+from the code at the lines given. The several-GPU work is read on `feat/multi-gpu-all`, `-stars` and `-matter`. Nothing here was tried on a real card.
+
+## In short
+
+- **The library is far too large to promise.** The core crate shows 1419 public functions and 275 structs; 219 of the structs have only public fields and
+  can get no new field without a break, and 49 of 51 enums can get no new variant. Promise a short list, and call the rest internal (2.1, decision 1).
+- **Generalized harmonic and scalar–Gauss–Bonnet files have readers of their own, and those let wrong files through.** A Courant factor of −0.25 or
+  `t_end = -0.2` passes `roemer check`, takes no step and is reported "completed" **[run]**. This is a fault, not a matter of taste: fix it in 0.15.
+- **The extension interface assumes that one computer's memory holds the whole tree.** Blocks on two computers end that. It must change before it is promised.
+- **One last run-file format, 4, in 0.16,** gathers every renaming. Files of format 2 and 3 keep working, as format 2 does today.
+- Two versions are enough: 0.15 (refusals, closing the library, the program) and 0.16 (format 4, extensions, blocks). 1.0 then changes nothing.
+- **The guard finds real changes.** The inventory of 0.13.0 against main shows the renaming to RAM expansion key by key, and one changed function that
+  the changelog does not name (section 5).
+
+## 1. The inventory
+
+`tools/stable-interface/inventory.py` writes sorted lists, one item per line, so that two versions compare with `diff`:
+
+```sh
+python3 tools/stable-interface/inventory.py                                  # from the source text, no build
+python3 tools/stable-interface/inventory.py --rust --jobs 2                  # and the public Rust items
+python3 tools/stable-interface/inventory.py --root OLD --out OUT_OLD --rust  # another version, unpacked with git archive
+```
+
+| List | Lines | What is in it |
+|---|---|---|
+| `runfiles.txt` | 533 | kinds, tables and keys of the three readers (146 main, 37 generalized harmonic, 28 sGB, `kind` and table names included), every default, the registry's types |
+| `program.txt` | 69 | commands and options of `roemer`, `roemer cce` and `roemer cluster`; environment variables; exit codes |
+| `formats.txt` | 169 | checkpoint container 1, identity 2 and its keys, section names and versions, output attributes |
+| `python.txt` | 63 | functions with signatures, classes, fields, exceptions |
+| `rust.txt` | 5648 | public items of the six published crates with signatures; `open` marks what cannot grow; `foreign` lists types of other crates |
+| `differences.txt` | 1 | where parser and registry disagree: `[fluid] prolongation` is read but not listed |
+
+| Crate | Functions | of them with `Result<_, String>` | Structs | Structs that cannot grow | Enums that cannot grow |
+|---|---|---|---|---|---|
+| numerical-relativity | 1419 | 137 | 275 | 219 | 49 of 51 |
+| numerical-relativity-gpu | 126 | 95 | 23 | 2 | 1 of 1 |
+| roemer (besides the core it re-exports) | 9 | 2 | 0 | 0 | 0 |
+
+**What a user can depend on besides the lists:**
+- Exit codes: 0 good, 1 a bad file or a failed run, 2 wrong use. `roemer waves`, `cce` and `cluster` without arguments give 1 **[run]**.
+- Log lines (`== NAME: completed …`), the folder layout `OUT/NAME.h5`, `OUT/checkpoints/NAME.ckpt` and `.prev`.
+- Foreign types in public signatures: `toml::Table` and `toml::Value`, `num_complex::Complex64`; in the GPU crate four types of `cudarc`.
+
+**Limits.** The first four lists are read from the source text: a key read in a new way is missed. Refusals that depend on several keys are not listed.
+`rust.txt` uses an unstable output of the compiler, so compare lists made with one compiler. `roemer`'s re-export of the core is one line.
+
+## 2. What must change before 1.0
+
+Ranked by importance within each version. **B** = breaking for some user. Cost is agent time for writing: S up to 5 minutes, M 5 to 15, L 15 to 40.
+Each group also needs a build and one full suite; building the program once took 4.5 minutes here on two threads.
+
+### 2.1 Version 0.15: refusals, and closing the library
+
+| # | What | Where | Why | B | Cost |
+|---|---|---|---|---|---|
+| 1 | GH and sGB files: check every number as the main reader does | `spacetime/gh/runfile.rs:207-208, 313, 342`; `spacetime/sgb/runfile.rs:139, 153, 162-163`; the model is `run/runfile.rs:997, 1929, 1970` and `run/registry/mod.rs:490` | **[run]** in GH files `points = 15.7`, `levels = 1.9`, `every = 0`, `every = -1`, `courant = -0.25`, `courant = 5`, `dissipation = -3`, `spacing = -0.4` and `t_end = -0.2` all pass `roemer check`. Those run (15.7; `every = 0`; `courant = -0.25`; `t_end = -0.2`) end as "completed", exit 0. 15.7 becomes 15 by `as usize` | B, only for wrong files | S |
+| 2 | Decide what is public. Keep `prelude`, `error`, `run::{runfile, registry, extension, output}`, `run::runner::{run, run_with, RunOptions}`, `run::simulation`, `spacetime::matter`, the grid and the initial data the guide uses. Put the rest behind a cargo feature `internals`, with no promise | `solver/src/lib.rs:79-90`; `gpu/src/lib.rs:40-64` | Every solver kernel is public today, e.g. `hydro::m1` with 111 lines, and test problems (`convergence`). Any improvement would be a break | B | L |
+| 3 | `#[non_exhaustive]`, and constructors in place of struct literals, for what stays public | `run/system.rs:8, 39, 100, 128, 144`; `run/registry/mod.rs:116, 246, 263, 279, 294, 310`; `run/runfile.rs:213, 644, 751, 770, 868, 876`; `run/observer.rs:19`; `spacetime/matter.rs:24, 41` | Several GPUs, stars and cosmology all add variants to `SystemKind` and `SystemView` and fields to `EvolutionSpec`. An extension writes `InitialDataEntry { … }` in full, so one new field breaks every extension | B | M |
+| 4 | The GPU crate shows `GpuBackend`, `gpu_options`, `GpuMatter`, `verify_matter` and the `evolvers`; nothing of `cudarc` | public fields `Gpu.ctx`, `Gpu.stream`, `GpuZ4c.u`, `GpuZ4c.r`, `GpuLinear.u` (`rust.txt`, "foreign") | A new version of `cudarc` would break our users. Also needed so that the second maker's backend is no special case | B | M |
+| 5 | `[device]` into a type of its own, `DeviceSpec` (kind, cards, memory), out of `EvolutionSpec` | `run/runfile.rs:770-815`; `evolution.cards` in `feat/multi-gpu-all` | Do it while the several-GPU keys are new. The run-file keys `gpus`, `computers`, `block_points` and `machine` stay as they are on the branch | B (library) | S |
+| 6 | One error type: `numerical_relativity::Error` everywhere that stays public, extensions included; `run::checkpoint::Error` becomes a source | 137 + 95 functions; `run/extension.rs:45-70`; `run/observer.rs:42, 50`; `run/checkpoint/mod.rs:50`; `verify_matter` | With `String` a program cannot tell a bad file from a full card. After item 2 far fewer functions are left | B | M |
+| 7 | The program: `--help` and `--version`; an unknown option is refused by name; failures on stderr; exit code 3 for a run that failed, 1 for a bad file | `roemer/src/cli.rs:77, 311, 372-404, 552, 572` | **[run]** `roemer --version` prints the usage and gives 2; `roemer check --outt x f.toml` says "--outt: No such file". A script cannot tell a bad file from a crashed evolution | B for scripts | S |
+| 8 | Two run files of one name in one call are refused | `roemer/src/cli.rs:545-575` | **[run]** `roemer run a/x.toml b/x.toml --out o` runs both and keeps only the second result, without a word | B | S |
+| 9 | Python: `out`, `device`, `progress`, `name` and the arguments of `waves` after `results` by keyword only; `Results` and `Waves` frozen; a class for the kind "extensions" | `python/python/numerical_relativity/__init__.py:290, 332, 390, 416` | Positional arguments fix the order for ever | B | S |
+| 10 | Outputs: a root attribute `output_format = 1`; column names as a list beside the joined string | `run/output.rs:84`; `roemer/src/cli.rs:131, 146, 157` | The attribute `format` is the run file's. A reader has nothing to test when the output changes | no | S |
+| 11 | "completed to t" gives the time reached; `check` prints the last step's time | `run/drive.rs:260`; `run/systems/vacuum_tree.rs:673` | **[run]** `t_end = 0.3` with a step of 0.125 is rounded to 2 steps, that is 0.25, and the result says "completed to t = 0.3" | no | S |
+| 12 | Old names out: `run_format_2*`, `NR_FARM_DIR` and `~/.nr-farm`; `NR_HIP_ARCH` → `ROEMER_HIP_ARCH`, `NR_HORIZON_DEBUG` → `ROEMER_…` | `roemer/src/cli.rs:110-122`; `cluster/src/lib.rs:186-203`; `gpu/src/device.rs:87`; `analysis/horizon.rs:1103` | Two prefixes, and a name from before the program had one | B | S |
+
+### 2.2 Version 0.16: format 4, extensions, blocks
+
+| # | What | Where | Why | B | Cost |
+|---|---|---|---|---|---|
+| 13 | Extensions fill and measure point by point, never a whole tree (section 3) | `run/registry/mod.rs:156-184, 201, 387, 431`; `run/system.rs:144` | `fill_tree(&mut RefinedTree)` and `SystemView::Tree` need the whole state in one memory. With blocks on two computers there is no such place | B | L |
+| 14 | `Backend` and the steppers are internal (or sealed), not promised | `run/runner.rs:999-1130` | The branches already change them: `for_run`, `download_state`, `download_shift_near`, and `cosmology` takes the run file. Only our own GPU crate implements them | B | S |
+| 15 | GH and sGB become systems of the one reader and the registry | `roemer/src/cli.rs:426-440`; `run/registry/mod.rs:574`; `spacetime/{gh,sgb}/runfile.rs` | **[run]** today: `roemer check` prints one line without grid or memory; a completed run is computed again every time, with or without `--rerun`; `--from` and `[checkpoint]` are refused. Python can neither check nor run them (the guide says so); extensions do not reach them | B (library) | L |
+| 16 | **Run-file format 4**, with the step 3 → 4 in memory and in `roemer upgrade` (table below) | `run/runfile/upgrade.rs`; precedent: format 2 → 3 | One word for one thing, before the names are fixed for years | no: old files keep working | L |
+| 17 | Checkpoints compare an input file by content, not by path | `run/checkpoint/identity.rs:160-169` | A run whose data folder moved is refused, though the SHA-256 is equal. The path is only reported | no | S |
+| 18 | The registry is the one list of keys: the parser reads its keys from it | `run/runfile.rs:907, 1046`; `run/registry/builtin.rs:59, 161` | Two lists differ already: `[fluid] prolongation`. Only the registry's checks say "did you mean" | no | M |
+| 19 | One library loop: `Simulation` for a user's own code, the runner for run files; `run::drive`, `System`, `Controller` internal | `run/simulation.rs`; `run/mod.rs`; C1 of the review of 16 December | Two loops with two `Observer` traits are both public. Keep `Simulation` as it is, promise its few types | B | S after item 2 |
+| 20 | Defaults (decision 2) | GH `gamma0 = 0` (`gh/runfile.rs:249`), while the file's own example has 1.0; dissipation 0.1 in the main and GH readers, 0.5 in sGB; `eta = 2` whatever the mass | No constraint damping unless asked for. The boson-star head-on stopped after the merger with 0.1 and ran on with 0.5 (changelog, Unreleased) | in format 4 only | S, plus test runs |
+
+**Format 4 in full.** Format 2 and 3 files get today's meaning, defaults included.
+
+| Today | Format 4 | Reason |
+|---|---|---|
+| `spin` of `kerr_schild` is the length a (one number); `spin` of a puncture is the angular momentum S (three) | `kerr_a` for the first; `spin` stays S | **[run]** `spin = [0, 0, 0.5]` is refused in one and needed in the other. The same word for two quantities with different units |
+| `[fluid] mhd, a_b, b_max, e_mag, p_cut, n_s, xi, w_max, p_limits, a_outer` | table `[fluid.magnetic]` | Ten flat keys, while `eos` and `atmosphere` have tables of their own |
+| `[grid] boundary = "radiative"` | table `[boundary]`, `kind = …` | The new outer boundaries (`plan_outer_boundaries.md` on `plan/outer-boundaries`) and extraction to null infinity need settings of their own |
+| `[excision] radius` (GH: one sphere) | `[[excision]]`, one per hole, with `object = 1` or `centre` | Moving excision and binaries have two. `[fluid] excision_lapse` stays: it is another thing |
+| values with hyphens and with underscores: `"from-data"`, `"gamma-driver"`, `"finite-difference"`; `"keep_density"`, `"chi_gradient"` | underscores everywhere | One rule |
+| `[grid] follow`: a number or `"mean"`; true or false in GH | a number or `"mean"` everywhere | Same key, two types |
+| sGB `kappa = -1` (negative damps); elsewhere damping is positive | positive | A sign error is silent in no other place |
+| observer `constraint` (sGB), `constraints` (elsewhere) | `constraints` | |
+| `[[observe]] every` is 1.0 if left out (main reader), required in GH and sGB | required | **[run]** Left out, it is taken as 1.0 without a word, whatever the mass scale |
+| puncture without `position` is at the origin | required | **[run]** Two punctures without a position pass `roemer check --data`: both at the same point |
+| a second observer of a kind renames the first: `waves` → `waves_1` | `name` key; without it the first keeps its name, the next is `waves_2` | Adding a measurement breaks the script that read the old one |
+| no key for the time between checkpoints; GH always 30 minutes (`cli.rs:148`) | `[checkpoint] minutes` | |
+
+**Looked at and kept:** kinds and keys of stars and tables; `[grid.chains]` and `[grid.adaptive]`; times in units of the run's mass; cgs only inside
+tables, km only in the points files of LORENE and FUKA (documented); `memory_budget_gb` in 10⁹ bytes; the checkpoint container, whose optional
+sections already allow growth; `Error`, `KeyType` and `RunOptions`, which are `#[non_exhaustive]`.
+
+**What would have blocked later work:** several GPUs: 3, 5, 13, 14. Stars and cosmology in blocks: 3, 13, 14. Moving excision: `[[excision]]`, 15. New
+boundaries: `[boundary]`.
+
+## 3. Extensions in run files
+
+**What exists** (`run/registry/mod.rs`, guide chapter "Extending"): an extension registers an initial-data kind, a table that puts matter on the boxes and
+an observer. Keys are typed and checked with suggestions, observers' state goes into checkpoints, and `roemer::cli::main_with` builds the program. Two
+extensions of the repository use it, and `roemer/tests/registry_extension.rs` tests it from outside.
+
+**What is missing:**
+1. *Stars.* Extensions' data and tables are refused for anything but black-hole trees (`registry/mod.rs:387, 431`).
+2. *The GPU.* The entry says `gpu: true`, but a run file reaches only the three built-in models of `builtin_gpu_matter` (`gpu/src/lib.rs:685`). A user's
+   own model runs on the card from Rust (`GpuRefinedTree::with_matter`), not from a run file. The flag is a promise nobody checks when the file is read.
+3. *Blocks:* item 13.
+4. *Input files* that an extension reads are not in the checkpoint's identity (`identity.rs:215-237` knows LORENE, FUKA and tables only).
+5. *Keys inside nested tables* are the builder's to check; an unknown one can pass in silence.
+6. *One matter only* per run, at most 32 fields (`spacetime/matter.rs:20`).
+7. *Python* cannot add extensions: they are compiled in (D21). Stays so for 1.0; say it in the guide.
+
+**The rule for all three pieces.** The program owns the grid, the cuts and the order of sums; the extension is asked about points. So a result cannot
+depend on the number of cards or cuts. Arguments and results are numbers and slices of numbers, so the same functions can later be offered to other
+languages through a C interface (D21). An entry is made by a constructor and can grow:
+
+```rust
+r.initial_data(InitialDataEntry::new("ring_wave", ring_wave).keys(KEYS).doc("a ring of scalar field"))?;
+```
+
+### 3.1 Initial data
+
+```rust
+pub trait InitialData: Send + Sync {
+    fn describe(&self) -> String;
+    /// Files that are read: their SHA-256 goes into the checkpoint's identity.
+    fn inputs(&self) -> Vec<PathBuf> { Vec::new() }
+    /// Once on every computer, before any point: solve, or read the files.
+    fn prepare(&mut self, _run: &RunInfo) -> Result<()> { Ok(()) }
+    /// The state at one point. Called for the points of every block in any order, from many threads.
+    fn at(&self, x: [f64; 3], out: &mut PointState) -> Result<()>;
+}
+```
+
+`PointState` has the metric, extrinsic curvature, lapse and shift (flat space to begin with), the matter's fields as a slice, and density, pressure and
+velocity for stars. `x` is always computed from the whole box's indices, never from a block's, so that it is the same to the last bit for every cut.
+`positions`, `tracking_density` and `far_metric` stay as today.
+
+*Example: a ring of scalar field, φ = A exp(−((ϱ − R)² + z²)/w²).*
+
+```rust
+struct Ring { a: f64, r: f64, w: f64 }
+impl InitialData for Ring {
+    fn describe(&self) -> String { format!("a ring of scalar field, radius {}", self.r) }
+    fn at(&self, x: [f64; 3], out: &mut PointState) -> Result<()> {
+        let d = x[0].hypot(x[1]) - self.r;
+        out.matter[0] = self.a * (-(d * d + x[2] * x[2]) / (self.w * self.w)).exp();
+        Ok(())      // metric flat, momentum zero
+    }
+}
+```
+
+```toml
+[initial_data]
+kind = "ring_wave"
+amplitude = 1e-3
+radius = 5.0
+width = 1.0
+```
+
+### 3.2 A matter source
+
+`Matter` keeps its functions of one point. `GpuMatter` disappears into it: `device_source` returns the device's functions, and the entry's `gpu` flag goes.
+
+```rust
+pub trait Matter: Send + Sync {
+    // name, field_names, stress_energy, rhs, radiative: as today
+    /// The same functions for the GPU; None: processor only, and a file with kind = "gpu" is refused.
+    fn device_source(&self) -> Option<String> { None }
+}
+```
+
+The GPU backend compiles that text into its kernels as it does for the built-in models; blocks need nothing else, since a model sees one point and first
+derivatives. `verify_matter` stays the user's test that both forms agree, and the guide asks for it.
+
+*Example: a scalar field with a mass, ∂ₜφ = −αΠ + βⁱ∂ᵢφ, whose device form is one string.*
+
+```rust
+struct MassiveScalar { m: f64 }
+impl Matter for MassiveScalar {
+    fn name(&self) -> &str { "massive_scalar" }
+    fn field_names(&self) -> &[&'static str] { &["phi", "pi"] }
+    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy { /* ρ, S_i, S_ij from phi, pi, dphi */ }
+    fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) { /* … */ }
+    fn device_source(&self) -> Option<String> { Some(SOURCE.replace("MASS", &format!("{:e}", self.m))) }
+}
+r.section(SectionEntry::matter("massive_scalar", |t| Ok(Box::new(MassiveScalar { m: number(t, "mass")? }))).keys(&[KeySpec::new("mass", Number)]))?;
+```
+
+```toml
+[massive_scalar]
+mass = 0.4
+```
+
+**A gap to close with this:** today's `stress_energy` receives no derivatives (`spacetime/matter.rs:59`), and a field with a gradient energy needs them.
+The complex scalar field gets round it with fields of its own for the gradient. Give `stress_energy` the derivatives too: breaking, so before 1.0; the kernels
+must follow, so measure what it costs built-in models. A source that is not a field (a fluid of one's own) is not promised at 1.0.
+
+### 3.3 An observer
+
+```rust
+pub trait Observer: Send {
+    /// The fields read; only these are fetched from the cards.
+    fn fields(&self) -> Fields;
+    /// One row, or None. `view` samples and sums over all blocks.
+    fn observe(&mut self, t: f64, view: &View) -> Result<Option<Vec<f64>>>;
+    fn save(&self) -> Vec<f64> { Vec::new() }
+    fn restore(&mut self, _state: &[f64]) -> Result<()> { Ok(()) }
+}
+```
+
+`View` offers `sample(field, x)` (interpolated on the finest box there), `sphere(field, r, n)`, `sum(level, |p| …)` and `max(level, |p| …)`, and `tracked()`
+(positions of the objects). Sums are taken in the whole box's order, so their last bit does not depend on the cuts. A level that is refined is summed
+without the part that finer boxes cover, on request.
+
+*Example: the scalar field's largest value, and its value on the axis.*
+
+```rust
+struct Peak { z: f64 }
+impl Observer for Peak {
+    fn fields(&self) -> Fields { Fields::matter(&["phi"]) }
+    fn observe(&mut self, t: f64, v: &View) -> Result<Option<Vec<f64>>> {
+        let largest = v.max(v.finest(), |p| p.matter[0].abs());
+        Ok(Some(vec![t, largest, v.sample("phi", [0.0, 0.0, self.z])?]))
+    }
+}
+r.observer(ObserverEntry::new("peak", |a| Ok((vec!["t", "max", "axis"], Box::new(Peak { z: a.number("z")? })))).keys(&[KeySpec::new("z", Number)]))?;
+```
+
+```toml
+[[observe]]
+kind = "peak"
+every = 0.5
+z = 3.0
+```
+
+**Marks, to be fixed before the code:** each example runs from a run file on the processor and on the emulated card, whole and in 1, 2 and 4 blocks, and 0
+values differ; a resume in the middle too; an unknown key at any depth is refused by name; the repository's two extensions move to the interface and
+their results do not change by a bit.
+
+## 4. The promise, as the guide could say it
+
+The text below is a draft for 1.0. It is **not** in the guide: today it would be untrue.
+
+> ### What stays the same
+>
+> From version 1.0, a new version 1.x keeps what you built on 1.0 working:
+> - **Your run files.** A file that runs today runs in every later 1.x, with the same meaning and the same defaults. When the format gets a new number, older files are
+>   translated as they are read, and `roemer upgrade` rewrites them for you.
+> - **The program.** Commands, options and exit codes stay. New ones may come.
+> - **Your results.** Names of series, columns and attributes in the output file stay, and the file says which output format it has.
+> - **Python.** Functions, argument names and exceptions stay.
+> - **Your extensions and programs in Rust.** What the library's front page lists as stable stays, extensions included. You may have to compile again.
+> - **Your checkpoints.** A run stopped with version 1.x resumes in any later 1.x. It does not resume in an older one.
+>
+> ### What may change
+>
+> - Anything marked *experimental*, in any version: hyperboloidal slices, generalized harmonic and scalar–Gauss–Bonnet runs, and what is behind the cargo feature `internals`.
+> - The wording of messages and log lines. Do not let a script depend on them: use exit codes and the output's attributes.
+> - The numbers themselves, when we find an error or improve a method. The changelog then says which runs are affected and by how much. We do not
+>   change a default method within 1.x.
+> - A wrong file that was accepted by mistake may be refused later, by name.
+>
+> ### How we tell you
+>
+> The changelog lists every change under Added, Changed, Deprecated or Fixed. Something that will go is first marked deprecated: it works for at least one
+> more 1.x version and tells you what to use instead. It is removed only in 2.0.
+>
+> ### Rust
+>
+> The minimum version is written in `Cargo.toml` (1.88 today). It may rise in a new 1.x, never in a correction 1.x.y, and always to a version that is
+> at least six months old.
+>
+> ### The same numbers everywhere
+>
+> One version of Roemer gives **computationally equivalent** results: identical to the last bit, on one processor thread or many, on the processor or a
+> graphics card, on one card or several, stopped and resumed or not. Two different versions need not agree to the last bit; the changelog says when they do not.
+
+**Before this may be printed:** format 4, items 1 to 20, and the tests of section 5 green for one release. "On one card or several" needs the test with real
+cards, and for one card it is shown only for the cards the guide lists as tested. The present minimum of 1.88 is only declared: `rust-toolchain.toml`
+and the automatic tests use the current stable compiler, so no test builds with 1.88 today.
+
+## 5. The tests that guard it
+
+| Test | What it does | Cost to build | Cost to run |
+|---|---|---|---|
+| **G1 Snapshot** | The inventory's lists are kept in the repository. A test makes them again and fails on any difference: removed or changed lines are named "breaking". A changed list is committed with its changelog line | S | seconds for the four text lists; the Rust list 14 s here once the dependencies are built (two threads), some minutes the first time; with one fixed compiler |
+| **G2 Corpus** | Every run file of every release, once per content, is read by the present reader; from 0.16 also its canonical text must be the recorded one, so that a changed default is found, not only a refusal | S | 0.9 s for 159 files (parse only) |
+| **G3 Every key** | One small file per kind, together using every key in `runfiles.txt`; the test fails when a listed key is in no file | M | parse only |
+| **G4 Checkpoints** | One small checkpoint per system from every release since 0.16 resumes, with the recorded digest where the numbers are unchanged. Precedent: `solver/tests/fixtures` (15.6 MB) | S per release | short runs |
+| **G5 Extension** | An extension crate outside the workspace, written against 1.0, never edited, must compile and run | S | one build |
+| **G6 Oldest compiler** | `cargo check` with 1.88 | S | one build, before each release |
+
+**Tried [run]:**
+- **Corpus.** The release tags and main hold 159 different run files of format 2 and 3 (57 and 102; the first in 0.5.0). The present reader accepts 133. The other 26 stop at an
+  equation-of-state table that is not in the repository: the reader opens it while parsing. So G2 needs a reader that checks a file without its data, which users
+  need too (checking on a laptop, running elsewhere). No file was refused for its keys. (GH and sGB files went through `roemer check`, the others through the reader alone,
+  so a refusal that only comes from the layout is not covered.)
+- **Why G3.** Those files use 65 of the 109 keys of the main reader's tables and 16 of its 34 observer keys, and **no file in any release is a generalized harmonic run** (0 of 27 keys).
+  sGB: two files, 17 of 18 keys. A corpus of the repository's own files alone would guard barely half of the interface.
+- **G1 on real changes, 0.13.0 against main:** 29 Rust lines removed, 39 added; run files 2 and 2; program, formats and Python none. The removed ones are the RAM-expansion names of the
+  changelog, and `run::systems::vacuum_tree::observers`, whose changed arguments the changelog does not mention. It is internal, which is the case for item 2.
+- G1 did **not** see the keys that 0.14 refuses in combination with others. Only G2 and G3 can.
+
+G1 and G2 can start now, in 0.15, before anything is promised: the snapshot then shows each planned break. G3 comes with format 4, G4 and G5 with 0.16.
+
+## 6. Order
+
+1. **0.15:** item 1 first (a fault); G1, G2; then 2, 3, 4, 5, 6; 7 to 12 together. Merge after the several-GPU branches: 3 and 5 touch `runfile.rs`, `system.rs` and `cli.rs`, as they do.
+2. **0.16:** 14 and 13 with stars and cosmology in blocks (the new interface is tested by the thing that needs it); then 15, 18, 16, 17, 19; G3 to G5; the two extensions moved.
+3. **1.0:** only the promise in the guide, readers of old checkpoints removed (decision 3), G6.
+
+If 0.16 becomes too large, format 4 (16, 18, 20) is the part that can be cut out and tested alone; the extension interface is not, because blocks change it.
+
+## 7. Decisions for the Author
+
+1. **How much of the Rust library is promised?** Recommended: the short list of item 2, everything else behind the feature `internals` without a promise. The alternative, promising all,
+   would freeze 1419 functions.
+2. **Format 4 in 0.16, with better defaults there only?** Recommended: yes. Old files keep their meaning. Defaults to change: constraint damping on for generalized harmonic runs, `every`
+   and a puncture's `position` required. Dissipation and `eta` stay as they are until runs show better values; 0.5 is so far supported by one boson-star run.
+3. **Which old checkpoints does 1.0 read?** Recommended: those of 0.16 and later. The readers for 0.9 and before, and identity version 1, go. Whoever has such a run finishes it with 0.16.
+4. **Are generalized harmonic and scalar–Gauss–Bonnet runs promised at 1.0?** Recommended: no, marked experimental, though read by the one reader. Moving excision will still change them.
+5. **The minimum Rust version:** recommended as in section 4 (rises only in 1.x, to a version at least six months old).
