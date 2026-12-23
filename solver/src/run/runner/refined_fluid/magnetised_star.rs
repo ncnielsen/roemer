@@ -251,13 +251,11 @@ fn frozen_step(f: &mut CellFluid, dt: f64) {
         for i in 0..m0.len() {
             f.mag[i] = a * m0[i] + b * (f.mag[i] + dt * k[i]);
         }
-        extrapolate(&mut f.mag, nc, g);
+        if f.mhd.is_some_and(|m| m.outer_extrapolate) {
+            crate::hydro::fluid_tree::extrapolate_mag(&mut f.mag, nc, g);
+        }
     }
     f.refresh_fields();
-}
-
-fn extrapolate(mag: &mut [f64], nc: usize, g: usize) {
-    crate::hydro::fluid_tree::extrapolate_mag(mag, nc, g);
 }
 
 /// The arrays of the state, for checkpoints.
@@ -281,7 +279,7 @@ fn state(ft: &mut FluidTree, cowling: bool) -> Vec<&mut [f64]> {
 /// EMS_EVERY: end and output interval; EMS_B: the field's factor (1: E_mag = 6.995e-6); EMS_FIELD: `cut` (A_φ ∝
 /// max(P − P_cut, 0)², EMS_PCUT = 0.4) or `balanced` (EMS_RC its radius); EMS_FROZEN = 1: the fluid held at rest;
 /// EMS_LIVE = 1: four levels coupled to Z4c instead of one on the fixed spacetime; EMS_CKPT: a checkpoint file,
-/// written every EMS_CKPT_EVERY and read if it exists; EMS_REC: the reconstruction.
+/// written every EMS_CKPT_EVERY and read if it exists; EMS_REC: the reconstruction; EMS_OUTER: `a_outer`.
 ///
 ///   EMS_TABLE=….h5 EMS_H=0.25 EMS_T=512 cargo test --release -p numerical-relativity magnetised_star::experiment -- --ignored --nocapture
 #[test]
@@ -305,9 +303,10 @@ fn experiment() {
     };
     let amplitude = if field == "cut" { format!("e_mag = {e_mag:e}\nn_s = 2\np_cut = {}\n", env("EMS_PCUT", 0.4)) } else { String::new() };
     let text = format!(
-        "{head}[fluid]\nreconstruction = \"{rec}\"\nriemann = \"hlle\"\nmhd = true\nxi = 0.1875\n{amplitude}\
+        "{head}[fluid]\nreconstruction = \"{rec}\"\nriemann = \"hlle\"\nmhd = true\nxi = 0.1875\na_outer = \"{}\"\n{amplitude}\
          [fluid.eos]\nkind = \"tabulated\"\ntable = \"{table}\"\ncold_temperature = 0.01\natm_temperature = 0.01\n\
-         [fluid.atmosphere]\nrho_atm = 9.99e-14\nprofile = {{ r0 = 50.11, power = 6.0 }}\nrho_floor = \"table\"\ntemperature_power = 0.4\n"
+         [fluid.atmosphere]\nrho_atm = 9.99e-14\nprofile = {{ r0 = 50.11, power = 6.0 }}\nrho_floor = \"table\"\ntemperature_power = 0.4\n",
+        env_s("EMS_OUTER", "extrapolate")
     );
     let rf = crate::run::runfile::parse(&text).unwrap();
     let mut ft = build_fluid_tree_with(&rf, None).unwrap();

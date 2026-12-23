@@ -79,3 +79,11 @@ only to 7.0, inside the star (isotropic radius 7.05). From t ≈ 370 (A) and 200
   cause, and the growth is a finding to be isolated first.
 - The two h = 0.35 runs under way (B at t = 58, A at the start) were stopped and are run again. Nothing else changes: marks, predictions and decision as above.
 - What had been seen when this was written: the h = 0.5 runs, and B at h = 0.35 to t = 58 (loss 9.2 %).
+
+## Amendment 2 (01:35): the growth at the edge
+
+Amendment 1's prediction failed: with the edge outside the star, B at h = 0.5 still stops (t = 306, in the outermost active cell) and A's energy outside the star starts to
+grow at t ≈ 480. The growth is later, not gone. Hypothesis: it is made by the outer boundary of level 0, where A_i and Φ̃ are extrapolated linearly
+(`a_outer = "extrapolate"`): the curl of an extrapolated pure gauge potential is not zero, so waves of the gauge make a field in the ghost layers.
+Test: run X, B at h = 0.5 with `a_outer = "fixed"` and nothing else changed. Prediction: no growth to t = 560 (energy outside below 10⁻⁴ of E_α). If it grows all the same, the hypothesis is wrong.
+The runs at h = 0.35 and 0.25 go on; they count up to the time when their energy outside the star passes 10⁻⁴ of E_α, no further.
