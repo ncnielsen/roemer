@@ -55,7 +55,7 @@ All radii must lie at least 1 inside the box.
 | `codes` | `["nonlinear"]` | `"nonlinear"` and/or `"linear"` |
 | `gpu` | false | Evolve on the GPU |
 | `integrator` | `"rk4"` | `"rk4"` or `"lsrk"` (low-storage, GPU only) |
-| `out_of_core` | off | `"auto"` or a number of x-planes per slab (GPU + lsrk) |
+| `out_of_core` | off | RAM expansion: `"auto"` or a number of x-planes per slab (GPU + lsrk) |
 | `checkpoint_minutes` | 15.0 | Interval between checkpoints |
 
 ## Run files without a `format` line
@@ -77,7 +77,7 @@ spacing = 0.5            # coarsest spacing
 points = 49              # per side; n ≡ 1 (mod 4) when levels > 1
 levels = 3               # nested boxes, spacing halved each
 centre = [0.0, 0.0, 0.0] # all levels are centred here
-boundary = "radiative"   # or "periodic": for cosmology, and for one vacuum grid on the processor
+boundary = "radiative"   # or "periodic": for cosmology, and for one grid without stars of fluid
 follow = 1               # optional: refined boxes follow puncture 1, or "mean" (the punctures' mean)
 follow_from = 1          # refined levels from this one on move (1 = every refined level; the coarsest never moves)
 # or, for several black holes: one chain of boxes per puncture (instead of follow)
@@ -131,11 +131,11 @@ kappa2 = 0.0
 
 [device]                 # where the run is computed; not part of the run's identity: a checkpoint resumes on either
 kind = "cpu"             # or "gpu": computationally equivalent results, through roemer
-# out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
+# ram_expansion = "auto"   # RAM expansion (gpu, stars on refinement trees): work arrays pooled, coarse boxes in host memory if needed
 # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
-# gpus = 2               # vacuum runs: the first two cards; "all"; or a list, [0, 1]; default 1
+# gpus = 2               # black holes, boson and Proca stars, light: the first two cards; "all"; or a list, [0, 1]; default 1
 # computers = ["192.168.1.2:4040"] # ... and the cards of another computer, where `roemer assist` listens
-# machine = "ours.toml"  # ... numbers of the cards given instead of measured (see GPU and out-of-core)
+# machine = "ours.toml"  # ... numbers of the cards given instead of measured (see GPU and RAM expansion)
 
 [checkpoint]             # optional; not part of the run's identity either
 keep_last = false        # true: a completed run keeps a checkpoint at t_end, to continue it later (below)
@@ -153,7 +153,7 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 | Observer | Keys (defaults) | Columns |
 |---|---|---|
 | `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms |
-| `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z |
+| `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z; for two boson stars in the adjusted superposition also M_ADM_f, the mass with respect to the constant (not δ) to which their metric tends far away. Both carry a finite-radius error O(M/R) |
 | `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6); for a common horizon also `max_separation` (3 total masses), `retry_shrink` (off); for stars on refined levels `fast_below_lapse` (0.3) and `fast_every` (`every`/4, at least one coarse step): the cadence once the lapse at the centre is below the first | t, M_irr, mean_radius, residual, J_x, J_y, J_z (quasi-local angular momentum with the coordinate rotation vectors), M_H (Christodoulou mass), chi (dimensionless spin), J_akv (angular momentum with the approximate Killing vector, valid also for distorted horizons and coordinates), lambda_akv (the AKV's eigenvalue times R²: 0 for an exact Killing vector, 4 for the first non-Killing mode of a round sphere), M_2, M_3, M_4, J_2, J_3, J_4 (the horizon's mass and spin multipoles, Ashtekar et al. 2004; for Kerr these are the horizon's, not the field multipoles M(ia)ⁿ); in a star run instead t, M_irr, mean_radius, residual, rest_mass_outside |
 | `track` | — | t, x, y, z of each puncture (moved along −β); in a run of stars on refined levels, of each star (its centre of rest mass) |
 | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad |
@@ -526,10 +526,10 @@ when the boxes changed); stepping stays on the GPU and the results are computati
 
 **GPU.** `[device] kind = "gpu"` runs flat, puncture, neutron-star, XCTS, boson-star, Proca-star, generalized harmonic, scalar–Gauss–Bonnet and cosmological runs on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; the golden runs on the card include XCTS black holes, an XCTS star has no test there).
 Every observer, checkpoint and resume gives results computationally equivalent to the processor's. An extension's initial-data
-kinds run on the processor unless their entry declares GPU support. For stars on refinement trees, `out_of_core = "auto"` pools
+kinds run on the processor unless their entry declares GPU support. For stars on refinement trees, RAM expansion (`ram_expansion = "auto"`) pools
 the work arrays and lets a tree that is larger than the card keep its coarse boxes in host memory, with the same
 results; `memory_budget_gb` sets the card's memory to plan the tree for (see
-[GPU and out-of-core](gpu.md#refinement-trees-larger-than-the-card)).
+[GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)).
 
 **Pieces from extensions.** A program built with extensions reads more than the tables, kinds and
 observers listed here: an extension can register an `[initial_data] kind`, a top-level table of its own (for
@@ -552,6 +552,17 @@ whose horizon search cannot fit its level, or a puncture on a grid point. With t
 (`[gauge] initial = "one"`) it also refuses a puncture closer than half a cell (of the finest box holding it) to a grid
 point: the huge values next to it blow the gauge up in the first steps (a puncture of mass 1 at 0.30 or 0.45 cells
 from a point, h = 0.125, crashed by t = 0.375; from 0.5 cells on it ran); the pre-collapsed lapse has no such limit.
+
+**Keys that would change nothing** are refused by name when a format-3 file is read: `follow_from` without `follow`; `eta`
+without the Gamma driver; the gauge, `formulation`, `damping` and the dissipation with `cowling = true`; `[gauge] initial` for
+`tov`, `stars`, `boson_star` and `proca_star`, which bring their own lapse and shift; a grid `centre` other than the origin and
+`prolongation` for a star on one level; `lapse_at_puncture` with an `xcts` star, or without the solve's own lapse; `p_cut` and `n_s` without an initial magnetic
+field; `threshold` with `criterion = "none"`; an observer's `level` that the grid does not have; the `horizon` observer's
+`max_separation` and `retry_shrink` unless it searches for a common horizon, and its `centre`, `fast_below_lapse` and `fast_every`
+except in stars on refined levels; tracer keys of another placement; `track` with `kind = "flat"`; for `formulation = "gh"`, `follow` without a black hole
+on two or more levels, `exponent` without `mu_l`, `buffer` without `from_horizon`, and `from_horizon` without a `horizon` observer. A format-2 file with such a key
+is still read (the key is part of its checkpoints' identity), and `roemer check` prints a note. `boundary = "periodic"` is refused for
+stars of fluid in both formats.
 
 **Values that make no sense** are refused when the file is read: `t_end` and every observer's `every` must be
 positive, and `dissipation` lie between 0 and 1. (The Kreiss–Oliger term is ε/(64h) Σ h⁶∂⁶; 0.1 to 0.5 is usual,
@@ -694,6 +705,7 @@ policy for changes:
 - **Files of a general format keep working.** When a new format N appears, the release ships an upgrade step from N − 1
   to N, applied in memory when a file is read ([format 2 → 3](#from-format-2)).
 - **`roemer upgrade`** rewrites a file in the newest format, so it can be edited there.
+  In a format-3 file it rewrites the keys that have been renamed; the reader refuses such a key and names the new one.
   `roemer convert` is for extensions that convert files of their own.
 - **The repository moves first.** A release that introduces format N converts the repository's own run files,
   and a test checks that every run file in the repository is in the current format and parses with the current

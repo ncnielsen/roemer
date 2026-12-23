@@ -316,13 +316,30 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
             observe.push(GhObserve { kind, every: num(o, "observe", "every", None)? });
         }
     }
+    // keys that would change nothing in the run
+    let follow = boolean(grid, "grid", "follow", false)?;
+    let given = |t: Option<&Table>, k: &str| t.is_some_and(|t| t.contains_key(k));
+    if follow && (levels < 2 || data.black_hole().is_none()) {
+        return Err("[grid] follow has no effect here: the boxes of levels ≥ 2 follow a black hole (levels ≥ 2 and kind = \"kerr_schild\")".into());
+    }
+    if given(table(ev, "gh")?, "exponent") && params.mu_l == 0.0 {
+        return Err("[evolution.gh] exponent has no effect without mu_l (it is the power of det γ in μ_L's term): give mu_l, or leave it out".into());
+    }
+    if let Some(e) = &excision {
+        if given(table(&root, "excision")?, "buffer") && !e.from_horizon {
+            return Err("[excision] buffer has no effect without from_horizon = true: give it, or leave buffer out".into());
+        }
+        if e.from_horizon && !observe.iter().any(|o| o.kind == "horizon") {
+            return Err("[excision] from_horizon has no effect without an [[observe]] of kind = \"horizon\" (the radius is set from the horizons it finds)".into());
+        }
+    }
     Ok(GhRunFile {
         spacing: num(grid, "grid", "spacing", None)?,
         points,
         levels,
         centre: vec3(grid, "grid", "centre")?,
         boundary,
-        follow: boolean(grid, "grid", "follow", false)?,
+        follow,
         data,
         t_end: num(ev, "evolution", "t_end", None)?,
         courant: num(ev, "evolution", "courant", Some(0.25))?,

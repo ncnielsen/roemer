@@ -162,14 +162,30 @@ Emulated first, then several contexts on our own card (free), then rented cards 
 | **A1** AMD again | the whole GPU suite and golden runs with HIP; fix what fails; device table and guide corrected, tests and date per card | all identical; else the part is listed as not working on AMD | 0.5–1 h + 5–8 h of the card [model: 4.2 h × 22.2/13.3] | our RX 9070 XT at the second site, $0; or a rented card, price asked first |
 | **A2** XCTS in a fixed order | `poisson::dot` in `xcts.rs` | 1, 2 and 7 threads identical; the golden case recorded anew once (last bits change: changelog) | 0.5 h | – |
 | **A3** missing tests | GH and sGB run files on the card against the processor, with a following box, stopped on one and resumed on the other; an XCTS star; two thread counts for magnetic fields, M1, GH, sGB, cosmology; a leakage run out-of-core; `migrate` with a real run | identical | 1–1.5 h | – |
-| **A4** unknown matter refused by name | the check asks the model, not the number of fields; a tree can take a user's `GpuMatter` | a six-field model is refused; the scalar field on a tree identical | 0.5–1 h | – |
+| **A4** unknown matter refused by name (done, 3a) | the check asks the model, not the number of fields; a tree can take a user's `GpuMatter` | a six-field model is refused; the scalar field on a tree identical | 0.5–1 h | – |
+
+### 3a. A4: what was already there, and the marks for the rest (fixed 23 December, before the code)
+
+Most of A4 was merged into main on 22 December (6560f6f): the model is asked what it is, `GpuRefinedTree::with_matter` takes a user's `GpuMatter`, and the tests
+`six_fields_are_not_taken_for_maxwell` and `a_users_matter_on_a_tree_equals_the_processors` exist. Two silent cases are left, found by reading `grid_source`:
+a given `GpuMatter` is compared by name and field names only, so the same model with **other parameters** (another damping rate or potential) is evolved without a message; and only the **root box** of a tree is asked for its model.
+
+| Mark | Test |
+|---|---|
+| A4-a | a six-field model that is not known is refused with its name by every type that takes a processor grid or tree: `GpuZ4c`, `GpuRefined`, `GpuRefinedTree`, `GpuPeriodic`, both evolvers |
+| A4-b | the scalar field on a tree of one box gives the values of the one-grid path that existed before (`GpuZ4c::with_matter`), and on a tree of three levels whose boxes move and merge those of the processor: 0 values differ, after every step |
+| A4-c | refused by name: a `GpuMatter` whose parameters differ from the grid's model; a tree in which one box has another model than the root |
+| A4-d | the present tests of boson stars, Proca stars, Maxwell and cleaning on trees pass unchanged; the 22 golden runs on the emulated GPU give the recorded digests |
+
+**Results (23 December, in emulation; no real card).** All four marks met: A4-a `six_fields_are_not_taken_for_maxwell`; A4-b `a_users_matter_on_boxes_that_merge_equals_the_processors` and `a_users_matter_on_a_tree_equals_the_processors`, 0 values differ;
+A4-c `other_parameters_and_mixed_trees_are_refused`; A4-d 26 tests of matter and trees and the 22 golden runs pass, digests unchanged. The parameters of a model that is not built in cannot be compared, only its name and fields: the guide says so.
 
 ### 0.15: vacuum on several cards
 
 | Item | Work | Test, pass mark | Agent time | Needs |
 |---|---|---|---|---|
 | **V1** | S0, S3–S10 of `plan_multi_gpu.md`, unchanged, with its marks (≥ 1.6× on two, ≥ 2.8× on four cards) | there | 9–13 h | two rentals, asked for one by one |
-| **V2** | boson and Proca stars, Maxwell, user matter in blocks | GR28's boson-star and the Proca-star run file with 2 emulated cards: identical | 0.5 h | V1's S5, A4 |
+| **V2** (done in emulation, `plan_multi_gpu.md` 4q) | boson and Proca stars, Maxwell, user matter in blocks | GR28's boson-star and the Proca-star run file with 2 emulated cards: identical | 0.5 h | V1's S5, A4 |
 
 If V1 is ready with 0.14, both move there.
 
@@ -220,6 +236,7 @@ C1 needs nothing of the F items; it may come first if a cosmology run is wanted.
 - *Stop.* If measured weights still leave more than 1.25, halve the block size once (32); if that fails, publish the lower speed-up.
 
 **R3. Do several machines pay?**
+- *Changed by D60 (22 December 2026):* the network copy is built in 0.15 whatever this measurement says, for two computers with one card each. The numbers below still tell when it saves time; the 1.6× mark no longer decides whether it is built.
 - *Model.* Two machines with four cards each, one merged box cut in the middle: 3 layers × n² × 22 fields each way at every stage. 22.5 and 5.2 ns per point; bandwidth only, latency extra.
 
 | Box | Stage on 8 × RTX 4090 | on 8 × H100 | Halo each way | 1 Gb/s | 10 Gb/s | 25 Gb/s | 100 Gb/s |

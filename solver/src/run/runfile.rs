@@ -51,9 +51,9 @@
 //! kappa2 = 0.0
 //! [device]                 # where the run is computed: not part of the checkpoint identity
 //! kind = "cpu"             # "gpu": evolve on the graphics card (through roemer), computationally equivalent
-//! # out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
+//! # ram_expansion = "auto"   # RAM expansion (gpu, stars on refinement trees): work arrays pooled, coarse boxes in host memory if needed
 //! # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
-//! # gpus = 2               # vacuum runs: the first two cards; "all"; or a list, [0, 1]; default 1
+//! # gpus = 2               # black holes, boson and Proca stars, light: the first two cards; "all"; or a list, [0, 1]; default 1
 //! # computers = ["192.168.1.2:4040"] # ... and the cards of another computer, where `roemer assist` listens
 //! # block_points = 48      # ... in blocks of about this many points per side (default: chosen)
 //! # machine = "ours.toml"  # ... numbers of the cards given instead of measured ([`crate::run::machine`])
@@ -207,6 +207,7 @@ use std::path::Path;
 /// The format this reader writes and reads as it is (format 2 is upgraded to it as it is read: [`upgrade`]).
 pub const FORMAT: i64 = 3;
 
+mod no_effect;
 pub mod upgrade;
 
 /// The `[grid]` section. Its `Debug` form is part of a run's checkpoint identity, so it is written by hand:
@@ -410,14 +411,14 @@ impl InitialDataSpec {
     }
 }
 
-/// `[device] out_of_core` and `memory_budget_gb` ([`crate::run::residency::GpuMemory`]): `"auto"` (or false, the default)
+/// `[device] ram_expansion` and `memory_budget_gb` ([`crate::run::residency::GpuMemory`]): `"auto"` (or false, the default)
 /// and a positive number of GB, only with `kind = "gpu"`.
 fn gpu_memory(d: Option<&toml::Table>, device: &str) -> Result<crate::run::residency::GpuMemory, String> {
     let Some(d) = d else { return Ok(Default::default()) };
-    let out_of_core = match d.get("out_of_core") {
+    let ram_expansion = match d.get("ram_expansion") {
         None | Some(toml::Value::Boolean(false)) => false,
         Some(toml::Value::String(v)) if v == "auto" => true,
-        Some(_) => return Err("[device] out_of_core: \"auto\" (the work arrays pooled, and the coarse boxes of a refinement tree in host memory when the tree does not fit the card) or false".into()),
+        Some(_) => return Err("[device] ram_expansion: \"auto\" (the work arrays pooled, and the coarse boxes of a refinement tree in host memory when the tree does not fit the card) or false".into()),
     };
     let budget = match d.get("memory_budget_gb") {
         None => None,
@@ -426,16 +427,16 @@ fn gpu_memory(d: Option<&toml::Table>, device: &str) -> Result<crate::run::resid
             if gb.is_nan() || gb <= 0.0 {
                 return Err(format!("[device] memory_budget_gb = {gb}: use a positive number of GB"));
             }
-            if !out_of_core {
-                return Err("[device] memory_budget_gb needs out_of_core = \"auto\"".into());
+            if !ram_expansion {
+                return Err("[device] memory_budget_gb needs ram_expansion = \"auto\"".into());
             }
             Some((gb * 1e9) as u64)
         }
     };
-    if out_of_core && device != "gpu" {
-        return Err("[device] out_of_core needs kind = \"gpu\"".into());
+    if ram_expansion && device != "gpu" {
+        return Err("[device] ram_expansion needs kind = \"gpu\"".into());
     }
-    Ok(crate::run::residency::GpuMemory { out_of_core, budget })
+    Ok(crate::run::residency::GpuMemory { ram_expansion, budget })
 }
 
 /// `[fluid] eos` and `gamma_th`: the stars' equation of state (None: the polytrope of `k`, `gamma` in
@@ -806,7 +807,7 @@ pub struct EvolutionSpec {
     /// continues with "minmod" ([`crate::run::resume::as_started`]). The checkpoint identity of version 1 and this
     /// type's `Debug` read the file as roemer 0.9 does (without the key: minmod).
     pub prolongation_given: bool,
-    /// GPU runs of stars on refinement trees (`[device] out_of_core = "auto"`, `memory_budget_gb`): the work arrays
+    /// GPU runs of stars on refinement trees (`[device] ram_expansion = "auto"`, `memory_budget_gb`): the work arrays
     /// pooled and the coarse boxes in host memory when the tree does not fit the card ([`crate::run::residency`]). Not
     /// part of the checkpoint identity (nor of this type's `Debug`): the results are computationally equivalent
     /// (identical to the last bit) either way, so a run may resume with or without it.
@@ -1236,6 +1237,12 @@ pub fn notes(text_in: &str) -> Vec<String> {
     n.push("format 2 is read as its upgrade to format 3 (the same run, the same checkpoint identity); `roemer upgrade FILE` rewrites the file in format 3, with its comments".into());
     if let Ok(up) = upgrade::upgrade_2_to_3(text_in) {
         n.extend(up.notes);
+        // keys that a format-3 file is refused for (a file with an extension's pieces is not read here)
+        if let Ok(root) = up.text.parse::<toml::Table>()
+            && let Ok(rf) = parse_table(&root, crate::run::registry::Registry::builtin(), &up.compat)
+        {
+            n.extend(no_effect::find(&root, &rf).into_iter().map(|m| format!("{m} (format 3 refuses it)")));
+        }
     }
     n
 }
@@ -1325,7 +1332,12 @@ pub fn parse_with(text_in: &str, reg: &crate::run::registry::Registry) -> crate:
 fn parse_with_s(text_in: &str, reg: &crate::run::registry::Registry) -> Result<RunFile, String> {
     let root: toml::Table = text_in.parse().map_err(|e| format!("TOML: {e}"))?;
     match root.get("format") {
-        Some(toml::Value::Integer(3)) => parse_table(&root, reg, &upgrade::Compat::default()),
+        Some(toml::Value::Integer(3)) => {
+            upgrade::former_name(&root)?;
+            let rf = parse_table(&root, reg, &upgrade::Compat::default())?;
+            no_effect::refuse(&root, &rf)?;
+            Ok(rf)
+        }
         Some(toml::Value::Integer(2)) => {
             let up = upgrade::upgrade_2_to_3(text_in)?;
             let root: toml::Table = up.text.parse().map_err(|e| format!("TOML (format 2 upgraded to 3): {e}"))?;
@@ -1798,7 +1810,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     let device = match root.get("device") {
         None => "cpu".to_string(),
         Some(toml::Value::Table(d)) => {
-            check_keys(d, "device", &["kind", "out_of_core", "memory_budget_gb", "gpus", "block_points", "computers", "machine"])?;
+            check_keys(d, "device", &["kind", "ram_expansion", "memory_budget_gb", "gpus", "block_points", "computers", "machine"])?;
             match d.get("kind") {
                 None => "cpu".to_string(),
                 Some(v) => match v.as_str() {
@@ -2023,24 +2035,29 @@ kind = "psi4"
 radius = 10.0
 "#;
 
-    /// `[device] out_of_core = "auto"` and `memory_budget_gb` (roadmap 0.10): parsed, checked, and left out of the
+    /// `[device] ram_expansion = "auto"` and `memory_budget_gb` (roadmap 0.10): parsed, checked, and left out of the
     /// checkpoint identity and of `EvolutionSpec`'s `Debug` (the results are the same either way, so a run may resume
     /// with or without them).
     #[test]
-    fn out_of_core_keys() {
+    fn ram_expansion_keys() {
         let f3 = upgrade::upgrade_2_to_3(EXAMPLE).unwrap().text;
         let with = |keys: &str| parse(&format!("{f3}\n[device]\n{keys}\n"));
-        let r = with("kind = \"gpu\"\nout_of_core = \"auto\"\nmemory_budget_gb = 1.5").unwrap();
-        assert_eq!(r.evolution.gpu_memory, crate::run::residency::GpuMemory { out_of_core: true, budget: Some(1_500_000_000) });
+        let r = with("kind = \"gpu\"\nram_expansion = \"auto\"\nmemory_budget_gb = 1.5").unwrap();
+        assert_eq!(r.evolution.gpu_memory, crate::run::residency::GpuMemory { ram_expansion: true, budget: Some(1_500_000_000) });
         let plain = with("kind = \"gpu\"").unwrap();
         assert_eq!(plain.evolution.gpu_memory, Default::default());
         assert_eq!(format!("{:?}", r.evolution), format!("{:?}", plain.evolution));
         assert_eq!(crate::run::checkpoint::identity::Identity::without_inputs(&r), crate::run::checkpoint::identity::Identity::without_inputs(&plain));
-        assert_eq!(with("kind = \"gpu\"\nout_of_core = false").unwrap().evolution.gpu_memory, Default::default());
-        assert!(with("kind = \"gpu\"\nout_of_core = true").unwrap_err().contains("out_of_core: \"auto\""));
-        assert!(with("out_of_core = \"auto\"").unwrap_err().contains("needs kind = \"gpu\""));
-        assert!(with("kind = \"gpu\"\nmemory_budget_gb = 2").unwrap_err().contains("needs out_of_core"));
-        assert!(with("kind = \"gpu\"\nout_of_core = \"auto\"\nmemory_budget_gb = 0").unwrap_err().contains("positive"));
+        assert_eq!(with("kind = \"gpu\"\nram_expansion = false").unwrap().evolution.gpu_memory, Default::default());
+        assert!(with("kind = \"gpu\"\nram_expansion = true").unwrap_err().contains("ram_expansion: \"auto\""));
+        assert!(with("ram_expansion = \"auto\"").unwrap_err().contains("needs kind = \"gpu\""));
+        assert!(with("kind = \"gpu\"\nmemory_budget_gb = 2").unwrap_err().contains("needs ram_expansion"));
+        assert!(with("kind = \"gpu\"\nram_expansion = \"auto\"\nmemory_budget_gb = 0").unwrap_err().contains("positive"));
+        // the key's former name is refused with the new one
+        for old in ["kind = \"gpu\"\nout_of_core = \"auto\"", "out_of_core = false"] {
+            let e = with(old).unwrap_err().to_string();
+            assert!(e.contains("[device] out_of_core is now called ram_expansion"), "{e}");
+        }
     }
 
     /// `[device] gpus` and `block_points` change neither the checkpoint identities (v1 and v2) nor `EvolutionSpec`'s `Debug`.

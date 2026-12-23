@@ -170,6 +170,11 @@ pub trait InitialData: Send + Sync {
     fn tracking_density(&self, _matter: &[f64]) -> Option<f64> {
         None
     }
+    /// The constant the spatial metric tends to far away (xx, xy, xz, yy, yz, zz), when it is not δ: the `adm` observer then writes the
+    /// mass with respect to it too (`M_ADM_f`, [`crate::spacetime::z4c_grid::Z4cGrid::adm_mass_far`]).
+    fn far_metric(&self) -> Option<[f64; 6]> {
+        None
+    }
     /// Set the spacetime (and the matter's fields) on every box of `r` (global coordinates: a box's point `x` is at
     /// `x + node.origin`).
     fn fill_tree(&self, r: &mut RefinedTree, cx: &FillCx) -> Result<(), String>;
@@ -604,6 +609,10 @@ impl Registry {
         let system = Self::system_of(rf);
         if system == SystemKind::Cosmology {
             crate::spacetime::cosmology::run::check(rf)?;
+        }
+        // (a star's grids have the radiative boundary only; the key was ignored)
+        if rf.grid.periodic && rf.initial_data.is_star() {
+            return Err(format!("[grid] boundary = \"periodic\" is not available for stars (kind = \"{}\"): use \"radiative\", or leave it out", d_kind(rf)));
         }
         if let InitialDataSpec::Other { kind, .. } = &rf.initial_data {
             let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;

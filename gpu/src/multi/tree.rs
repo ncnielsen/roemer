@@ -1,4 +1,4 @@
-//! [`BlockedTree`]: a vacuum refinement tree (or one grid) in blocks on several cards.
+//! [`BlockedTree`]: a refinement tree (or one grid) of vacuum or with a matter field, in blocks on several cards.
 
 use super::between::Between;
 use super::cuts::Brick;
@@ -11,8 +11,8 @@ use super::stage::{Equations, Launch, Numbers};
 use super::machine::{Layer, Machine};
 use super::{bricks, err, measure, pair, planner, Card, LeftOut};
 use crate::device::{CudaSlice, CudaView, CudaViewMut, PushKernelArg};
-use crate::refine_tree::band_weights;
-use crate::{blocks, builtin_gpu_matter, default_z4c_source, newrad_weights, z4c_source, Gpu, RkStage};
+use crate::refine_tree::{band_weights, one_matter};
+use crate::{blocks, grid_source, newrad_weights, Gpu, GpuMatter, RkStage};
 use numerical_relativity::mesh::refinement_tree::{Node, RefinedTree};
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_BETA};
 use numerical_relativity::spacetime::z4c_grid::Z4cBoundary;
@@ -222,6 +222,17 @@ pub(super) fn spoil(card: &Card, v: &mut CudaViewMut<f64>) {
     card.gpu.stream.poison(v);
 }
 
+/// For [`LeftOut::MatterHalos`]: `fill` a state of `npts` points per field, then put its matter fields back as they were.
+fn metric_only(card: &Card, npts: usize, u: &mut CudaViewMut<f64>, fill: impl FnOnce(&mut CudaViewMut<f64>) -> Result<(), String>) -> Result<(), String> {
+    let matter = Z4C_FIELDS * npts..u.len();
+    let mut kept = card.zeros(matter.len(), "a test")?;
+    card.gpu.stream.memcpy_dtod(&u.slice(matter.clone()), &mut kept).map_err(err)?;
+    fill(u)?;
+    card.gpu.stream.memcpy_dtod(&kept, &mut u.slice_mut(matter)).map_err(err)?;
+    // (`kept` goes)
+    card.synchronize()
+}
+
 /// Components of the shift.
 const SHIFT: usize = 3;
 /// A 4³ stencil (`RefinedTree::stencil_at`): level, box, and its first point.
@@ -264,24 +275,27 @@ pub struct BlockedTree {
     pub(super) left_out: LeftOut,
 }
 
-/// The number of fields and the kernel source of the run `r`.
-fn kernels_of(r: &RefinedTree) -> Result<(usize, String), String> {
+/// The number of fields and the kernel source of the run `r`, whose matter is built in or `given`.
+fn kernels_of(r: &RefinedTree, given: Option<&dyn GpuMatter>) -> Result<(usize, String), String> {
     let g0 = &r.levels[0][0].grid;
     let nf = g0.raw().len() / g0.n().pow(3);
     if g0.boundary() == Z4cBoundary::Periodic {
         return Err("several cards evolve a radiative grid; this one is periodic".into());
     }
-    match g0.matter().and_then(builtin_gpu_matter) {
-        Some(m) => Ok((nf, z4c_source(&m.cuda_source(), m.field_names().len()))),
-        None if nf == Z4C_FIELDS || g0.has_maxwell() => Ok((nf, default_z4c_source())),
-        None => Err("several cards evolve vacuum and the built-in fields; this run's matter is another".into()),
-    }
+    one_matter(r, given)?;
+    Ok((nf, grid_source(g0, given)?))
 }
 
 impl BlockedTree {
-    /// The tree `r` (fields, time, layout, time history) on `cards`.
+    /// The tree `r` (fields, time, layout, time history) on `cards`: vacuum, or a built-in matter model on its boxes (another is
+    /// refused by its name).
     pub fn new(r: &RefinedTree, cards: Vec<Gpu>, options: Options) -> Result<Self, String> {
         Self::on(r, cards, options, None, None)
+    }
+
+    /// As [`BlockedTree::new`] for boxes with a matter model of your own, given with its device functions.
+    pub fn with_matter(r: &RefinedTree, cards: Vec<Gpu>, options: Options, matter: &dyn GpuMatter) -> Result<Self, String> {
+        Self::of(r, Some(matter), cards, options, None, None)
     }
 
     /// The same with the cards of a second computer too, which runs [`pair::assist`] at the other end of `socket`.
@@ -295,7 +309,12 @@ impl BlockedTree {
     /// The same with some numbers of the machine `given` (the others are measured), and with the cards of another computer behind
     /// `link` (numbered after these).
     pub(super) fn on(r: &RefinedTree, cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>) -> Result<Self, String> {
-        let (nf, z4c) = kernels_of(r)?;
+        Self::of(r, None, cards, options, given, link)
+    }
+
+    /// [`BlockedTree::on`] with a `matter` model of the caller's.
+    pub(super) fn of(r: &RefinedTree, matter: Option<&dyn GpuMatter>, cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>) -> Result<Self, String> {
+        let (nf, z4c) = kernels_of(r, matter)?;
         let newrad = r.levels[0][0].grid.radpower().is_some();
         let cards = Self::ready(cards, &z4c, 0)?;
         let mut names: Vec<_> = cards.iter().map(|c| (c.number, c.name.clone())).collect();
@@ -643,7 +662,9 @@ impl BlockedTree {
         halos.send(&self.cards, &mut self.mail, Room::Halos, read, Tag::new(What::Halos, l, k), self.left_out)?;
         for (i, b) in blocks.iter_mut().enumerate() {
             let state = flow(has_children[b.spot.bx], k).0;
-            halos.deliver_near(&self.cards, &self.mail, Room::Halos, i, &mut b.halo_of(state, work, nf))?;
+            let (card, npts) = (&self.cards[b.spot.card], b.spot.stored.points());
+            let fill = |u: &mut CudaViewMut<f64>| halos.deliver_near(&self.cards, &self.mail, Room::Halos, i, u);
+            if self.left_out == LeftOut::MatterHalos(l) { metric_only(card, npts, &mut b.halo_of(state, work, nf), fill)? } else { fill(&mut b.halo_of(state, work, nf))? }
         }
         Ok(())
     }
@@ -656,7 +677,9 @@ impl BlockedTree {
         let (Level { blocks, halos, has_children, .. }, work, nf) = (&mut self.levels[l], &mut self.work, self.nf);
         for (i, b) in blocks.iter_mut().enumerate() {
             let state = flow(has_children[b.spot.bx], k).0;
-            halos.deliver_far(&self.cards, &mut self.mail, Room::Halos, i, &mut b.halo_of(state, work, nf), self.left_out)?;
+            let (card, npts) = (&self.cards[b.spot.card], b.spot.stored.points());
+            let mut fill = |u: &mut CudaViewMut<f64>| halos.deliver_far(&self.cards, &mut self.mail, Room::Halos, i, u, self.left_out);
+            if self.left_out == LeftOut::MatterHalos(l) { metric_only(card, npts, &mut b.halo_of(state, work, nf), fill)? } else { fill(&mut b.halo_of(state, work, nf))? }
         }
         Ok(())
     }

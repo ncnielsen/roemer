@@ -280,3 +280,46 @@ fn boosted_binary_in_a_corotating_frame() {
     assert!(oh > 3.0 && om > 3.0, "orders {oh:.2}, {om:.2}");
     let _ = InitialLapse::One;
 }
+
+/// The solution does not depend on the number of threads: pools of 1, 2 and 7 threads give the same bits (every sum
+/// of the solver has a fixed order, [`crate::initial_data::poisson::dot`]). Three solves, as the run files make
+/// them: a binary with far-field boundary values, a finer box round one hole with its boundary values and first
+/// guess from the binary's solution, and a TOV star (matter, more Newton iterations).
+#[test]
+fn the_solution_is_the_same_on_any_number_of_threads() {
+    let tov = crate::hydro::fluid3d::Tov::solve(100.0, 2.0, 1.28e-3);
+    let solves = || {
+        let bhs = vec![
+            BowenYork { mass: 0.5, position: [2.55, 0.05, 0.05], momentum: [0.0, 0.1, 0.0], spin: [0.0, 0.0, 0.05] },
+            BowenYork { mass: 0.5, position: [-2.45, 0.05, 0.05], momentum: [0.0, -0.1, 0.0], spin: [0.0; 3] },
+        ];
+        let binary = XctsProblem { black_holes: bhs, omega: [0.0, 0.0, 0.05], ..Default::default() };
+        let opts = XctsOptions::default();
+        let coarse = solve(&binary, &XctsGrid::new(33, 0.5, [0.0; 3]), &opts).unwrap();
+        let from_parent = |x: [f64; 3]| coarse.regular_at(x);
+        let box_grid = XctsGrid { n: 25, h: 0.25, origin: [2.5, 0.0, 0.0], boundary: Some(&from_parent), fixed: None, initial: Some(&from_parent) };
+        let fine = solve(&binary, &box_grid, &opts).unwrap();
+        let matter = TovMatter(&tov);
+        let star = solve(&XctsProblem { matter: Some(&matter), ..Default::default() }, &XctsGrid::new(33, 0.625, [0.0; 3]), &opts).unwrap();
+        [("binary", coarse), ("finer box", fine), ("star", star)]
+    };
+    let on = |threads: usize| rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap().install(solves);
+    let one = on(1);
+    let mut differing = Vec::new();
+    for threads in [2, 7] {
+        for ((name, a), (_, b)) in one.iter().zip(&on(threads)) {
+            // the unknowns, the shift's Ā^ij, and the residual reported
+            let values = |s: &XctsSolution| -> Vec<f64> { s.fields.iter().chain(&s.a_shift).copied().chain([s.residual]).collect() };
+            let (va, vb) = (values(a), values(b));
+            assert_eq!(va.len(), vb.len());
+            let count = va.iter().zip(&vb).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
+            let largest = a.fields.iter().zip(&b.fields).map(|(x, y)| (x - y).abs()).fold(0.0, f64::max);
+            let iterations = [(a.newton_iterations, a.linear_iterations), (b.newton_iterations, b.linear_iterations)];
+            println!("{name}, 1 and {threads} threads: {count} of {} values differ, the unknowns by at most {largest:.1e}; (Newton, linear) iterations {iterations:?}", va.len());
+            if count > 0 || iterations[0] != iterations[1] {
+                differing.push(format!("{name} on {threads} threads"));
+            }
+        }
+    }
+    assert!(differing.is_empty(), "not the bits of one thread: {}", differing.join(", "));
+}

@@ -1,6 +1,6 @@
 [package]
 name = "numerical-relativity-gpu"
-description = "GPU backend (CUDA and HIP) for Roemer, the numerical-relativity software: Z4c, mesh refinement and fluids on NVIDIA and AMD cards, also out-of-core, computationally equivalent to the CPU code (identical to the last bit)"
+description = "GPU backend (CUDA and HIP) for Roemer, the numerical-relativity software: Z4c, mesh refinement and fluids on NVIDIA and AMD cards, with RAM expansion for grids larger than the card's memory, computationally equivalent to the CPU code (identical to the last bit)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,8 +11,8 @@ readme = "../README.md"
 rust-version.workspace = true
 keywords.workspace = true
 categories.workspace = true
-# the golden runs need the core crate's golden corpus, which stays in the repository
-exclude = ["tests/golden_gpu.rs"]
+# these tests read files of the core crate's tests, which are not beside it when published
+exclude = ["tests/golden_gpu.rs", "tests/golden_cards.rs", "tests/golden_computers.rs", "tests/run_files_on_both_devices.rs"]
 
 [dependencies]
 rayon = "1"

@@ -511,7 +511,7 @@ The results are the same bit for bit, and S0 finds whole boxes in the block kern
 |---|---|
 | Gain | evolution of R1 at M/32: 2.81 to 1.85 s per coarse step apart, 8.66 to 6.32 s merged. Memory for the same grid merged: 2.4 GB against about 6 GB (counted from the code), so grids about 2.5 times as large fit a card. Time histories are downloaded only when needed, and the shift only near the punctures |
 | Cost | a move takes 16 to 44 ms instead of about 1 ms (under 1 % of a step) |
-| Missing | matter defined by a user's own kernel, which blocks refuse; a run on an AMD card (compiles, never run); the rest of S0 (values on the real card, parts 3 and 4); the release tests' runs on the block path; the guide's memory figures. A periodic grid stays where it is |
+| Missing | a run on an AMD card (compiles, never run); the rest of S0 (values on the real card, parts 3 and 4); the release tests' runs on the block path; the guide's memory figures. A periodic grid stays where it is |
 | Not affected | uniform grids: there the one-card kernel is 7 % quicker, and they do not use the tree |
 | Risk | every vacuum run would change path at once. The bits are checked in emulation on the golden vacuum cases, on the card so far not at all; checkpoints are the same either way |
 
@@ -525,7 +525,7 @@ The results are the same bit for bit, and S0 finds whole boxes in the block kern
 Merged, the bands filled from the parent take 3748 ms in the present tree and 1436 ms with whole boxes in the block kernels; the stages take the same (4827 and 4843). The bands take 2.6 times as long in the present tree, and that is 99 % of the whole difference: 4g's test (at least 1.8 times, over 70 %) is met. So the band kernel is the cause, and whole boxes stay the choice on one card.
 
 **Recommendation:** switch in three steps. (1) If `parts_of_a_step` confirms the band kernel, give the present tree the list of band points: a small change that may win most of the time (not the memory). (2) Once parts 3 and 4 of S0 show 0 differing values on the card, allow blocks on one card by a key, and run the release tests both ways. (3) Make it the default in the
-release after, keep the old tree for users' own matter, and remove it when blocks can do that too.
+release after, and remove the old tree (blocks take users' own matter too, 4q).
 
 ### 4k. S7b: two computers over a network cable (D60). Design and marks, fixed before the code (22 December)
 
@@ -906,6 +906,65 @@ After S7c and compression little would be left to gain from it at 193³ and abov
 | Z-b | on both real processors, with the threads the run leaves free: packing and unpacking each at least as fast as the cable delivers, so that a stage is never slower than without |
 | Z-c | borders of R1 at M/32, separate and merged: at least **1.7** times smaller; if a border does not shrink by 1.2, it is sent as it is |
 | Z-d | the planner (4o) measures the factor and the speed, and counts with them |
+
+### 4q. V2: matter in blocks. Design and marks, fixed before the code (23 December)
+
+**What is there already.** `BlockedTree` takes the number of fields from the grid and the kernels from `builtin_gpu_matter`, so the complex scalar field, the Proca field and Maxwell with cleaning should work in blocks as they are. Only plain Maxwell has been tested (GM1, GM3).
+**What is missing.** Tests of the others; a user's own `GpuMatter`; refusals that name the model (from A4); a tree whose boxes have different models is not noticed.
+
+**Design.** Matter needs nothing of its own: the field's first derivatives and the dissipation read the same 3 points, and halos, patches, restriction, new layers and bricks carry all fields of a point. New is only `BlockedTree::with_matter`, and the check of the model that one card uses. A run on two computers still refuses matter whose parameters or kernels the other computer does not have (4k).
+
+"Identical" = 0 values differ in any bit from the processor and from one card, over every box and time history. Emulated cards, no real one.
+
+| Mark | Test |
+|---|---|
+| V2-a, trees | layout W with a boosted boson star (solitonic potential), a boosted Proca star (κ = 1), Maxwell with cleaning, and a real scalar field given as a user's `GpuMatter`: 2 and 3 cards, blocks of about 8, about 12 and as chosen: identical after every step. An ignored matrix: also the mini and self-interacting potentials, 1 to 4 cards, every assignment, pieces and whole, random orders |
+| V2-b, moves | small chains with the boson star's field and with the user's scalar field: moves on the cards and one merge, 2 and 3 cards: identical |
+| V2-c, run files | the boson-star file of GR28 and the Proca-star file of GR31 on 2 cards, blocks of about 8, about 11 and as chosen: the digest of the output (every value of every series) equals the processor's and one card's |
+| V2-d, resume | both files: stopped on 2 cards, resumed on 1, on 3 and on the processor; and stopped on the processor, resumed on 2: the same digest |
+| V2-e, following | a boson star whose chain boxes follow it (`track`), on 2 cards: the processor's digest, with at least one move |
+| V2-f, memory | the emulator's count on each card against `memory::bytes` within **2 %**, with 27, 30, 32 and 44 fields, 1 to 3 cards; peak in a move at most 5 % above; the estimate that `roemer check` prints for GR28's file equals `memory::bytes` of the tree the run builds |
+| V2-g, must fail | the halos of the matter fields alone left out, on level 0, 1 and 2, for the boson star and the user's field: each must change values. The metric's halos still travel |
+| V2-h, refused by name | a six-field model that is not known; a `GpuMatter` of another model or with other parameters; a tree with two models; on two computers any matter but plain Maxwell |
+| V2-i, unchanged | the short tests of `multi` and the golden runs on several cards pass as before; the new short tests take under 3 minutes with 2 threads |
+
+If a mark is missed, the work stops there.
+
+**Results (23 December, in emulation; no real card).** Every mark on values is met; the time mark is missed.
+
+| Mark | Found |
+|---|---|
+| V2-a | boson star, Proca star, Maxwell with cleaning, a user's scalar field: 0 values differ in every short run (15 to 25 million compared in each). After the first step the state also moves to another number of cards. Ignored matrix, 6 models × 10 ways, 3 steps each: 60 runs, 0 values differ (35 minutes) |
+| V2-b | two moves and one merge, boson star on 2 cards, user's field on 3: 0 differ |
+| V2-c, V2-d | both files, three ways of cutting, four pairs of stop and resume: the processor's digest every time. A star shifted by 10⁻¹⁶ gives another digest |
+| V2-e | 24 steps, 2 moves, the processor's digest; so too when stopped on 2 cards and resumed on 3 |
+| V2-f | trees: 0.000 % from the estimate, peak in a move at most 0.9 % above. GR28's file: the run holds 17 143 588 and 18 506 972 bytes, 8 more than estimated on each card |
+| V2-g | boson star: 4 519 904, 1 214 336 and 556 192 of 8 930 848 values differ without the field's halo on level 0, 1, 2; the user's field: likewise on each |
+| V2-h | each refused, with the model's name |
+| V2-i | the 18 golden runs and tests on several cards pass. Of 41 short tests of `multi` and the refusals 39 pass; the two others time the processor (a move under 0.2 s, a search under 50 ms) and failed on the laptop at load 13 to 15; alone, at load 12, the first passed 3 of 3 times and the second 1 of 3 (48.5 ms). **Missed: the new short tests take 333 s with 2 threads, not 180 s**, at load 13 (712 s of processor time) |
+
+**The short tests made shorter: marks, fixed before the change (23 December).** The miss above stays as it is.
+
+| Mark | Test |
+|---|---|
+| V2-j, time | the 10 short tests of `multi::tests::matter` take under **180 s** together, 2 threads, on the same laptop, with the load written down |
+| V2-k, nothing dropped | whatever leaves a short test is in the ignored matrix, which keeps its 60 runs; every short test keeps its models, and V2-g its three levels for both |
+| V2-l, main merged | `golden_cards`, `golden_computers`, `run_files_on_both_devices`, the matter tests and the short tests of `multi` pass with `main` (08bad42) merged in |
+
+Results (23 December, in emulation; no real card):
+
+| Mark | Found |
+|---|---|
+| V2-j | met: **136 s**, 2 threads, load 6 to 9 (398 s of processor time; 712 s before). The short tests use a tree of 33, 2 × 21 and 2 × 17 points a side instead of layout W, still cut on every level; one run takes two ways of cutting, one per step, and the chosen cuts one step |
+| V2-k | the matrix stays on layout W, keeps its 60 runs and gains the three ways of cutting of the former short test: 78 runs of 3 steps. The 60 passed before the change; **the matrix with the 18 added has not been run** |
+| V2-l | met: `multi` with the matter tests and the refusals 46 of 46 (515 s), `golden_cards` 18 of 18, `golden_computers` 10 of 10, `run_files_on_both_devices` 5 of 5; the ignored ones not run |
+
+What to know:
+1. The code needed was small: the blocks already carried every field. New are `BlockedTree::with_matter` and the shared check of the model.
+2. **The planner still counts 22 fields** (`model.rs`: times and halo bytes). A boson star has 32 and a Proca star 44, so cuts may not be the quickest there. Values are not touched. It belongs to S7b-M.
+   *Settled when joined with 4o: the planner counts and times the run's own number of fields.*
+3. A user's own matter reaches several cards from a program, not from a run file, as on one card.
+4. *Joined with 4o and 4l (23 December).* The cards are measured now, so in emulation beside other programs two equal cards may get unequal shares: the tests that compare bytes, or need a part on every card, are given equal numbers. Two failed first for that reason, `memory_with_matter_is_as_estimated` and `check_counts_the_stars_field`; no value differed.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 

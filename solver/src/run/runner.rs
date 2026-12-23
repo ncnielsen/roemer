@@ -486,8 +486,8 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(e);
     }
-    if rf.evolution.gpu_memory.out_of_core && !refined_fluid_run(rf) {
-        return Err("[device] out_of_core applies to stars on refinement trees on the GPU (initial_data kind = \"stars\", \"fuka\", or a star with [grid] levels > 1); vacuum trees and stars on one level evolve in the card's memory".into());
+    if rf.evolution.gpu_memory.ram_expansion && !refined_fluid_run(rf) {
+        return Err("[device] ram_expansion applies to stars on refinement trees on the GPU (initial_data kind = \"stars\", \"fuka\", or a star with [grid] levels > 1); vacuum trees and stars on one level evolve in the card's memory".into());
     }
     // the observers' keys and their types (as when read; again here for run files built in code)
     reg.check_pieces(rf)?;
@@ -674,9 +674,9 @@ fn table_spec(rf: &RunFile) -> Option<crate::run::runfile::EosSpec> {
 /// `roemer check`'s line on the card's memory of a refined fluid run on the GPU ([`crate::run::residency`]): every buffer
 /// the GPU allocates, at the start and after the chains' boxes merge (the stars meeting: one box of 2n − 1 points per
 /// chain level, and the shared work arrays sized for it), the table, the driver's context; the failure ring once a
-/// horizon exists; with `[device] out_of_core = "auto"` the plan for both layouts.
+/// horizon exists; with `[device] ram_expansion = "auto"` the plan for both layouts.
 fn gpu_memory_line(rf: &RunFile, _reg: &Registry, n_punct: usize) -> String {
-    use crate::run::residency::{fluid_bytes, in_core_bytes, plan, CONTEXT_BYTES};
+    use crate::run::residency::{bytes_without_expansion, fluid_bytes, plan, CONTEXT_BYTES};
     let g = &rf.grid;
     let ph = fluid_physics(rf);
     let gb = |b: u64| b as f64 / 1e9;
@@ -689,20 +689,20 @@ fn gpu_memory_line(rf: &RunFile, _reg: &Registry, n_punct: usize) -> String {
         _ => vec![grid_layout(rf, n_punct.max(1), false)],
     };
     let bytes: Vec<_> = layouts.iter().map(|l| fluid_bytes(l, &ph)).collect();
-    let in_core: Vec<u64> = bytes.iter().map(|(b, sh)| in_core_bytes(b, *sh)).collect();
+    let without_expansion: Vec<u64> = bytes.iter().map(|(b, sh)| bytes_without_expansion(b, *sh)).collect();
     let extra = table + CONTEXT_BYTES;
     let mut s = format!(
         "; on the GPU about {:.2} GB of its memory at the start ({:.2} GB of buffers{}, {:.2} GB the driver's context)",
-        gb(in_core[0] + extra),
-        gb(in_core[0]),
+        gb(without_expansion[0] + extra),
+        gb(without_expansion[0]),
         if table > 0 { format!(", {:.2} GB the table", gb(table)) } else { String::new() },
         gb(CONTEXT_BYTES)
     );
-    if let Some(&m) = in_core.get(1) {
-        // in-core the merged boxes are made while the old ones still exist (with the old work arrays), then each work
+    if let Some(&m) = without_expansion.get(1) {
+        // without RAM expansion the merged boxes are made while the old ones still exist (with the old work arrays), then each work
         // array grows for the merged box while its old one still exists
         let c = g.chains_from.unwrap();
-        let old: u64 = bytes[0].0[c..].iter().flatten().map(|b| b.in_core).sum();
+        let old: u64 = bytes[0].0[c..].iter().flatten().map(|b| b.without_expansion).sum();
         let new_boxes = m - bytes[1].1;
         let largest_old = layouts[0].iter().flatten().map(|b| b.0).max().unwrap_or(2);
         let peak = (new_boxes + old + bytes[0].1).max(m + crate::run::residency::largest_shared_buffer(largest_old, &ph));
@@ -721,14 +721,14 @@ fn gpu_memory_line(rf: &RunFile, _reg: &Registry, n_punct: usize) -> String {
     let ring = (refined_fluid::gpu_ring_doubles(rf.evolution.cowling, fine_n, fine_boxes) * 8.0) as u64;
     s += &format!("; {:.2} GB more with the failure ring kept once a horizon exists (switched off, with a line in the log, if the card lacks it)", gb(ring));
     let mem = &rf.evolution.gpu_memory;
-    if mem.out_of_core {
+    if mem.ram_expansion {
         let (budget, whose) = match mem.budget {
             Some(b) => (b, "the run file's memory_budget_gb".to_string()),
             None => (mem.budget_for(CARD_BYTES - extra), "a 24 GB card (24 GiB) less its context, the table and 1 GB; at run time its free memory decides".to_string()),
         };
         let names = ["at the start", "after the merger"];
         for (k, (b, sh)) in bytes.iter().enumerate() {
-            s += &format!("; {} {} (planned for {whose})", names[k], plan(b, *sh, budget).describe());
+            s += &format!("; {} with {} (planned for {whose})", names[k], plan(b, *sh, budget).describe());
         }
     }
     s
@@ -1143,8 +1143,8 @@ pub trait RefinedFluidStepper {
     fn take_note(&mut self) -> Option<String> {
         None
     }
-    /// Out of core (`[device] out_of_core = "auto"`, [`crate::run::residency`]): which boxes stay on the card, and with
-    /// `traffic` what was streamed so far, for the run's log; None in-core.
+    /// With RAM expansion (`[device] ram_expansion = "auto"`, [`crate::run::residency`]): which boxes stay on the card, and with
+    /// `traffic` what was streamed so far, for the run's log; None without RAM expansion.
     fn memory_report(&self, _traffic: bool) -> Option<String> {
         None
     }

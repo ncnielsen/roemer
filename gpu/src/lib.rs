@@ -2,7 +2,7 @@
 //!
 //! The GPU backend of Roemer (`numerical-relativity`), for NVIDIA cards through CUDA and for AMD cards through HIP
 //! (ROCm, `--features hip`): the Z4c (+ matter) and linear evolutions, mesh refinement and fluids on one GPU,
-//! in-core or **out-of-core** (state in pinned host memory, streamed through the card in slabs), every path
+//! on the card or with **RAM expansion** (state in pinned host memory, streamed through the card in slabs), every path
 //! computationally equivalent to the CPU code (identical to the last bit).
 //!
 //! - Run files with `[device] kind = "gpu"`: [`GpuBackend`], the `numerical_relativity::run::runner::Backend` that
@@ -24,13 +24,13 @@
 //!
 //! - **Entry points:** run files through [`GpuBackend`] (or [`gpu_options`], the run options with it); a
 //!   `Simulation` through the [`evolvers`]; the initial-data solve through [`poisson`].
-//! - **Evolvers and steppers:** [`evolvers`] ([`evolvers::GpuZ4cEvolver`], [`evolvers::OutOfCoreZ4cEvolver`],
-//!   [`evolvers::GpuLinearEvolver`], [`evolvers::OutOfCoreLinearEvolver`]); the steppers of run files,
-//!   [`GpuRefined`], [`GpuRefinedTree`], [`GpuFluid`], [`GpuFluidZ4c`] and [`GpuFluidTree`] (out-of-core trees:
+//! - **Evolvers and steppers:** [`evolvers`] ([`evolvers::GpuZ4cEvolver`], [`evolvers::RamExpansionZ4cEvolver`],
+//!   [`evolvers::GpuLinearEvolver`], [`evolvers::RamExpansionLinearEvolver`]); the steppers of run files,
+//!   [`GpuRefined`], [`GpuRefinedTree`], [`GpuFluid`], [`GpuFluidZ4c`] and [`GpuFluidTree`] (trees with RAM expansion:
 //!   [`tiers`], [`TierStats`]); a tree on several cards, in development ([`multi`]); the generalized harmonic grids
 //!   and trees ([`gh`]), scalar–Gauss–Bonnet ([`sgb`]), the Proca field round a Kerr hole ([`superradiance`]),
 //!   cosmology ([`cosmology`]); one grid on
-//!   the card, [`GpuZ4c`] (with its [`Storage`]), [`OutOfCoreZ4c`], [`GpuLinear`], [`OutOfCoreLinear`].
+//!   the card, [`GpuZ4c`] (with its [`Storage`]), [`RamExpansionZ4c`], [`GpuLinear`], [`RamExpansionLinear`].
 //! - **Device and backend:** [`gpu_available`], [`Gpu`] (a device; [`Gpu::load`] compiles kernels for it),
 //!   [`device`] (the programming interface behind CUDA and HIP).
 //! - **Matter on the card:** [`GpuMatter`] (the built-in models implement it; their CUDA through
@@ -60,6 +60,8 @@ pub mod sgb;
 /// Convergence on the GPU on problems with known answers.
 #[cfg(test)]
 mod convergence_tests;
+#[cfg(test)]
+mod refusal_tests;
 pub mod superradiance;
 pub mod tiers;
 pub use refine::GpuRefined;
@@ -709,6 +711,40 @@ pub fn builtin_gpu_matter(m: &dyn numerical_relativity::spacetime::matter::Matte
     any.downcast_ref::<numerical_relativity::fields::complex_scalar::ComplexScalarField>().map(|c| Box::new(*c) as Box<dyn GpuMatter>)
 }
 
+/// The kernel source for the matter of `g`: `given` (which must be the grid's model), or the built-in model it is. The
+/// model is asked what it is; the number of its fields says nothing about its equations.
+/// (Of a model that is not built in only the name and the fields can be compared; its parameters are the caller's care.)
+pub(crate) fn grid_source(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, given: Option<&dyn GpuMatter>) -> Result<String, String> {
+    let of = |m: &dyn GpuMatter| z4c_source(&m.cuda_source(), m.field_names().len());
+    match (g.matter(), given) {
+        (None, None) => Ok(default_z4c_source()),
+        (None, Some(d)) => Err(format!("the GpuMatter of '{}' was given for a grid without matter", d.name())),
+        (Some(m), Some(d)) if m.name() == d.name() && m.field_names() == d.field_names() => {
+            // a built-in model carries its parameters in its device functions: they must be the grid's
+            if builtin_gpu_matter(m).is_some_and(|own| own.cuda_source() != d.cuda_source()) {
+                return Err(format!("the GpuMatter given for the matter '{}' has other device functions than the grid's own model: other parameters?", m.name()));
+            }
+            Ok(of(d))
+        }
+        (Some(m), Some(d)) => Err(format!("the GpuMatter of '{}' was given for a grid with the matter '{}'", d.name(), m.name())),
+        (Some(m), None) => match builtin_gpu_matter(m) {
+            Some(d) => Ok(of(&*d)),
+            None if m.as_any().is_some_and(|a| a.is::<numerical_relativity::spacetime::matter::Maxwell>()) => Ok(default_z4c_source()),
+            None => Err(format!("the matter model '{}' has no device functions here: give its GpuMatter, or run on the processor", m.name())),
+        },
+    }
+}
+
+/// Refuse a periodic grid where the kernels would treat its faces as radiative.
+pub(crate) fn radiative_only(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid) -> Result<(), String> {
+    match g.boundary() {
+        numerical_relativity::spacetime::z4c_grid::Z4cBoundary::Periodic => {
+            Err("this GPU evolver has the radiative boundary only, and the grid is periodic ([grid] boundary = \"periodic\"): use cosmology::GpuPeriodic::of_grid, or run on the processor".into())
+        }
+        _ => Ok(()),
+    }
+}
+
 impl GpuMatter for numerical_relativity::spacetime::matter::Maxwell {
     fn cuda_source(&self) -> String {
         MAXWELL_CUDA.to_string()
@@ -883,13 +919,17 @@ impl GpuZ4c {
         Self::with_source(n, h, nf, point_major, storage, default_z4c_source())
     }
 
-    /// The GPU grid of a processor grid, with the kernels of its matter: vacuum and Maxwell built in, and the
-    /// built-in matter models found by [`builtin_gpu_matter`] (the complex scalar field of boson stars, the Proca field of Proca stars).
+    /// The GPU grid of a processor grid with the radiative boundary, with the kernels of its matter: vacuum, Maxwell and
+    /// the other built-in models ([`builtin_gpu_matter`]: divergence cleaning, the complex scalar field of boson stars, the
+    /// Proca field of Proca stars). Another model is refused by its name: see [`Self::for_grid_with`].
     pub fn for_grid(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, storage: Storage) -> Result<Self, String> {
-        match g.matter().and_then(builtin_gpu_matter) {
-            Some(m) => Self::with_matter(g.n(), g.h(), g.raw(), storage, &*m),
-            None => Self::with_storage(g.n(), g.h(), g.raw().len() / g.n().pow(3), g.raw(), storage),
-        }
+        Self::for_grid_with(g, storage, None)
+    }
+
+    /// As [`Self::for_grid`], with the device functions of the grid's own matter model.
+    pub fn for_grid_with(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, storage: Storage, matter: Option<&dyn GpuMatter>) -> Result<Self, String> {
+        radiative_only(g)?;
+        Self::with_source(g.n(), g.h(), g.raw().len() / g.n().pow(3), g.raw(), storage, grid_source(g, matter)?)
     }
 
     /// Z4c coupled to a user matter model: its CUDA functions are compiled into the kernels.
@@ -1225,7 +1265,7 @@ impl GpuZ4c {
 }
 
 // ---------------------------------------------------------------------------
-// Out-of-core evolution: the state lives in host RAM and is streamed through the
+// Evolution with RAM expansion: the state lives in host RAM and is streamed through the
 // GPU in slabs of x-planes (planned 9 Dec as "option 2", built 10 Dec)
 // ---------------------------------------------------------------------------
 
@@ -1240,7 +1280,7 @@ pub(crate) const SLAB_HALO: usize = 3;
 /// stage du = a·du + dt·rhs(u) and the update u + b·du into a separate buffer,
 /// download both. A slab's new u is written back to the host only after the next
 /// slab has uploaded its halo, so every stencil sees the old u. The kernels are
-/// the in-core ones with an x-offset, so a step is computationally equivalent to [`GpuZ4c::step_lsrk`].
+/// those of a grid on the card with an x-offset, so a step is computationally equivalent to [`GpuZ4c::step_lsrk`].
 /// Page-locked host memory (plain, not write-combined: the host also reads it),
 /// for fast and asynchronous copies to and from the GPU.
 struct Pinned(Option<device::PinnedHostSlice<f64>>);
@@ -1283,7 +1323,7 @@ fn transpose_to_point_major(src: &[f64], nf: usize, out: &mut [f64]) {
     });
 }
 
-pub struct OutOfCoreZ4c {
+pub struct RamExpansionZ4c {
     gpu: Gpu,
     n: usize,
     h: f64,
@@ -1334,7 +1374,7 @@ fn download_planes_on(stream: &Arc<CudaStream>, src: &CudaSlice<f64>, dst: &mut 
     Ok(())
 }
 
-impl OutOfCoreZ4c {
+impl RamExpansionZ4c {
     /// From point-major data (as `Z4cGrid::raw`), with slabs of `slab` x-planes
     /// (at least 4, so the faces' NewRad stencils stay within one slab and its halo).
     pub fn new(n: usize, h: f64, nf: usize, point_major: &[f64], slab: usize) -> Result<Self, String> {
@@ -1604,11 +1644,11 @@ fn newrad_weights(n: usize, h: f64, pw: f64) -> Vec<f64> {
 /// and K read the linear fields at ±2 more.
 pub(crate) const LIN_IMAGE_HALO: usize = 4;
 
-/// The linear code (26 fields) out-of-core, as [`OutOfCoreZ4c`]: low-storage RK
+/// The linear code (26 fields) with RAM expansion, as [`RamExpansionZ4c`]: low-storage RK
 /// steps slab by slab, and an image pass that builds the Z4c image (22 fields),
 /// its Γ̃ and the Weyl fields slab by slab (halo 4). Bitwise as [`GpuLinear`]
 /// in low-storage mode.
-pub struct OutOfCoreLinear {
+pub struct RamExpansionLinear {
     gpu: Gpu,
     n: usize,
     h: f64,
@@ -1638,7 +1678,7 @@ pub struct OutOfCoreLinear {
     wybuf: CudaSlice<f64>,
 }
 
-impl OutOfCoreLinear {
+impl RamExpansionLinear {
     pub fn new(n: usize, h: f64, point_major: &[f64], slab: usize) -> Result<Self, String> {
         let nf = LIN_NF;
         assert_eq!(point_major.len(), n * n * n * nf);
@@ -1713,7 +1753,7 @@ impl OutOfCoreLinear {
     }
 
     /// One low-storage RK step, as [`GpuLinear::step_lsrk`]; pipelined as
-    /// [`OutOfCoreZ4c::step_lsrk`].
+    /// [`RamExpansionZ4c::step_lsrk`].
     pub fn step_lsrk(&mut self, dt: f64, eps_ko: f64) -> Result<(), String> {
         let e = |e: device::DriverError| format!("{e:?}");
         let (n, nf, nn) = (self.n, LIN_NF, self.n * self.n);
@@ -1773,7 +1813,7 @@ impl OutOfCoreLinear {
         for (sa, sb) in self.slabs() {
             let (lo, hi) = (sa.saturating_sub(LIN_IMAGE_HALO), (sb + LIN_IMAGE_HALO).min(n));
             let unx = hi - lo;
-            OutOfCoreZ4c::upload_planes(&self.gpu, self.u.as_ref(), &mut self.ubuf[0], n, LIN_NF, lo, hi)?;
+            RamExpansionZ4c::upload_planes(&self.gpu, self.u.as_ref(), &mut self.ubuf[0], n, LIN_NF, lo, hi)?;
             let (x0, nxl) = (lo as i32, unx as i32);
             let mut l = self.gpu.stream.launch_builder(&self.image_fn);
             l.arg(&self.ubuf[0]).arg(&mut self.zbuf).arg(&x0).arg(&nxl).arg(&ni).arg(&self.h);
@@ -1834,7 +1874,7 @@ impl OutOfCoreLinear {
 
 pub mod evolvers {
     //! GPU evolvers for [`Simulation`](numerical_relativity::run::simulation::Simulation):
-    //! Z4c (+ matter) and the linear code, in-core or out-of-core. The state stays on the
+    //! Z4c (+ matter) and the linear code, on the card or with RAM expansion. The state stays on the
     //! GPU (or streams through it); the host view is updated only on sample steps, and the
     //! Weyl fields are sampled on the registered spheres every step, as in the runner.
     use super::*;
@@ -1878,14 +1918,8 @@ pub mod evolvers {
         /// From the host grid (initial data, matter, NewRad power). Maxwell or vacuum use the
         /// built-in kernels; other matter needs `matter` with its CUDA source.
         pub fn new(host: Z4cGrid, params: Z4cParams, integrator: Integrator, eps_ko: f64, matter: Option<&dyn GpuMatter>) -> Result<Self> {
-            let (n, h) = (host.n(), host.h());
-            let nf = host.raw().len() / (n * n * n);
             let storage = if integrator == Integrator::LowStorageRk4 { Storage::LowStorage } else { Storage::Rk4 };
-            let mut z = match matter {
-                Some(m) => GpuZ4c::with_matter(n, h, host.raw(), storage, m),
-                None => GpuZ4c::with_storage(n, h, nf, host.raw(), storage),
-            }
-            .map_err(be)?;
+            let mut z = GpuZ4c::for_grid_with(&host, storage, matter).map_err(be)?;
             z.set_radpower(host.radpower()).map_err(be)?;
             Ok(Self { z, host, params, integrator, eps_ko, spheres: Vec::new() })
         }
@@ -1935,33 +1969,30 @@ pub mod evolvers {
         }
     }
 
-    /// Z4c (+ matter) out-of-core: the state in host memory, streamed through the GPU.
-    pub struct OutOfCoreZ4cEvolver {
-        z: OutOfCoreZ4c,
+    /// Z4c (+ matter) with RAM expansion: the state in host memory, streamed through the GPU.
+    pub struct RamExpansionZ4cEvolver {
+        z: RamExpansionZ4c,
         host: Z4cGrid,
         params: Z4cParams,
         eps_ko: f64,
     }
 
-    impl OutOfCoreZ4cEvolver {
+    impl RamExpansionZ4cEvolver {
         /// `slab`: x-planes per slab (0: largest that fits an 18 GB budget). Low-storage RK only.
         pub fn new(host: Z4cGrid, params: Z4cParams, eps_ko: f64, slab: usize, matter: Option<&dyn GpuMatter>) -> Result<Self> {
             let (n, h) = (host.n(), host.h());
             let nf = host.raw().len() / (n * n * n);
-            let slab = if slab > 0 { slab } else { (4..=n).take_while(|&s| OutOfCoreZ4c::gpu_bytes(n, nf, s) <= 18_000_000_000).last().unwrap_or(4) };
-            let mut z = match matter {
-                Some(m) => OutOfCoreZ4c::with_matter(n, h, host.raw(), slab, m),
-                None => OutOfCoreZ4c::new(n, h, nf, host.raw(), slab),
-            }
-            .map_err(be)?;
+            let slab = if slab > 0 { slab } else { (4..=n).take_while(|&s| RamExpansionZ4c::gpu_bytes(n, nf, s) <= 18_000_000_000).last().unwrap_or(4) };
+            radiative_only(&host).map_err(be)?;
+            let mut z = RamExpansionZ4c::with_source(n, h, nf, host.raw(), slab, Some(grid_source(&host, matter).map_err(be)?)).map_err(be)?;
             z.set_radpower(host.radpower()).map_err(be)?;
             Ok(Self { z, host, params, eps_ko })
         }
     }
 
-    impl Evolver for OutOfCoreZ4cEvolver {
+    impl Evolver for RamExpansionZ4cEvolver {
         fn describe(&self) -> String {
-            "Z4c out-of-core on the GPU (low-storage RK)".into()
+            "Z4c with RAM expansion on the GPU (low-storage RK)".into()
         }
         fn host(&self) -> &Z4cGrid {
             &self.host
@@ -1995,7 +2026,7 @@ pub mod evolvers {
         }
     }
 
-    /// The linear code on the GPU (in-core), observed through its Z4c image.
+    /// The linear code on the GPU, observed through its Z4c image.
     pub struct GpuLinearEvolver {
         gl: GpuLinear,
         lin: LinearGrid,
@@ -2058,28 +2089,28 @@ pub mod evolvers {
         }
     }
 
-    /// The linear code out-of-core, observed through its Z4c image.
-    pub struct OutOfCoreLinearEvolver {
-        o: OutOfCoreLinear,
+    /// The linear code with RAM expansion, observed through its Z4c image.
+    pub struct RamExpansionLinearEvolver {
+        o: RamExpansionLinear,
         lin: LinearGrid,
         image: Z4cGrid,
         eps_ko: f64,
     }
 
-    impl OutOfCoreLinearEvolver {
+    impl RamExpansionLinearEvolver {
         pub fn new(lin: LinearGrid, eps_ko: f64, radpower: Option<f64>, slab: usize) -> Result<Self> {
             let (n, h) = (lin.n(), lin.h());
-            let slab = if slab > 0 { slab } else { (4..=n).take_while(|&s| OutOfCoreLinear::gpu_bytes(n, s) <= 18_000_000_000).last().unwrap_or(4) };
-            let mut o = OutOfCoreLinear::new(n, h, lin.raw(), slab).map_err(be)?;
+            let slab = if slab > 0 { slab } else { (4..=n).take_while(|&s| RamExpansionLinear::gpu_bytes(n, s) <= 18_000_000_000).last().unwrap_or(4) };
+            let mut o = RamExpansionLinear::new(n, h, lin.raw(), slab).map_err(be)?;
             o.set_radpower(radpower).map_err(be)?;
             let image = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
             Ok(Self { o, lin, image, eps_ko })
         }
     }
 
-    impl Evolver for OutOfCoreLinearEvolver {
+    impl Evolver for RamExpansionLinearEvolver {
         fn describe(&self) -> String {
-            "linear Maxwell + gravity out-of-core on the GPU (low-storage RK)".into()
+            "linear Maxwell + gravity with RAM expansion on the GPU (low-storage RK)".into()
         }
         fn host(&self) -> &Z4cGrid {
             &self.image
@@ -2443,12 +2474,12 @@ mod z4c_tests {
         gz.step_lsrk(dt, &p, eps_ko).unwrap();
     }
 
-    /// GP10: the out-of-core evolution (state in host RAM, slabs through the GPU)
-    /// is computationally equivalent to the in-core low-storage RK: Einstein–Maxwell, NewRad band,
+    /// GP10: the evolution with RAM expansion (state in host RAM, slabs through the GPU)
+    /// is computationally equivalent to the low-storage RK without it: Einstein–Maxwell, NewRad band,
     /// several steps, slabs of 4, 5, 7 planes and one slab holding the whole grid;
-    /// and its Weyl fields are computationally equivalent to the in-core ones.
+    /// and its Weyl fields are computationally equivalent to those without it.
     #[test]
-    fn gpu_out_of_core_equals_in_core() {
+    fn gpu_ram_expansion_matches_without() {
         if !gpu_available() {
             println!("GP10 skipped: no GPU device");
             return;
@@ -2469,7 +2500,7 @@ mod z4c_tests {
         rk.weyl().unwrap();
         let wy_want = rk.download_weyl().unwrap();
         for slab in [4, 5, 7, n] {
-            let mut oc = OutOfCoreZ4c::new(n, h, st, g0.raw(), slab).unwrap();
+            let mut oc = RamExpansionZ4c::new(n, h, st, g0.raw(), slab).unwrap();
             oc.set_radpower(Some(4.0)).unwrap();
             for _ in 0..steps {
                 oc.step_lsrk(dt, &p, eps_ko).unwrap();
@@ -2480,17 +2511,17 @@ mod z4c_tests {
             let (d, sc) = max_diff(&want, &got);
             oc.weyl().unwrap();
             let wdiff = wy_want.iter().zip(oc.weyl_fields()).filter(|(a, b)| a != b).count();
-            println!("GP10 out-of-core, slab {slab} ({} slabs), {steps} steps: {ndiff} of {} values differ (max |Δ| {d:.1e}, scale {sc:.1e}); Weyl: {wdiff} differ", oc.slabs().len(), want.len());
-            assert_eq!(ndiff, 0, "out-of-core state differs (slab {slab})");
-            assert_eq!(wdiff, 0, "out-of-core Weyl differs (slab {slab})");
+            println!("GP10 with RAM expansion, slab {slab} ({} slabs), {steps} steps: {ndiff} of {} values differ (max |Δ| {d:.1e}, scale {sc:.1e}); Weyl: {wdiff} differ", oc.slabs().len(), want.len());
+            assert_eq!(ndiff, 0, "the state with RAM expansion differs (slab {slab})");
+            assert_eq!(wdiff, 0, "the Weyl fields with RAM expansion differ (slab {slab})");
         }
     }
 
-    /// GP12 (run with --ignored): out-of-core throughput against in-core, n = 201,
+    /// GP12 (run with --ignored): throughput with RAM expansion against without, n = 201,
     /// Einstein–Maxwell (28 fields), for several slab thicknesses.
     #[test]
     #[ignore]
-    fn gpu_out_of_core_throughput() {
+    fn gpu_ram_expansion_throughput() {
         if !gpu_available() {
             return;
         }
@@ -2520,10 +2551,10 @@ mod z4c_tests {
         }
         gz.synchronize().unwrap();
         let t_in = t.elapsed().as_secs_f64() / steps as f64;
-        println!("GP12 in-core LSRK, n = {n} ({:.1} M points, 28 fields): {t_in:.3} s per step", npts as f64 / 1e6);
+        println!("GP12 LSRK without RAM expansion, n = {n} ({:.1} M points, 28 fields): {t_in:.3} s per step", npts as f64 / 1e6);
         drop(gz);
         for slab in [16, 40] {
-            let mut oc = OutOfCoreZ4c::new(n, h, st, &data, slab).unwrap();
+            let mut oc = RamExpansionZ4c::new(n, h, st, &data, slab).unwrap();
             let t = std::time::Instant::now();
             for _ in 0..steps {
                 oc.step_lsrk(dt, &p, 0.1).unwrap();
@@ -2533,7 +2564,7 @@ mod z4c_tests {
             oc.weyl().unwrap();
             let t_w = t.elapsed().as_secs_f64();
             let gb = 8.0 * (st * npts) as f64 * 20.0 / 1e9;
-            println!("GP12 out-of-core, slab {slab}: {t_oc:.3} s per step ({:.1}× in-core; ~{gb:.0} GB moved, {:.1} GB/s), Weyl pass {t_w:.3} s", t_oc / t_in, gb / t_oc);
+            println!("GP12 with RAM expansion, slab {slab}: {t_oc:.3} s per step ({:.1}× the time without; ~{gb:.0} GB moved, {:.1} GB/s), Weyl pass {t_w:.3} s", t_oc / t_in, gb / t_oc);
         }
     }
 
@@ -2542,7 +2573,7 @@ mod z4c_tests {
 
     /// GP13: user-defined matter on the GPU. A scalar field written as user code (Rust +
     /// CUDA) on a curved, gauge-dynamic test state: (a) verify_matter shows CPU and GPU
-    /// right-hand sides agree to round-off; (b) GPU in-core and out-of-core evolutions
+    /// right-hand sides agree to round-off; (b) GPU evolutions without and with RAM expansion
     /// are computationally equivalent; (c) the GPU evolution follows the CPU one to round-off.
     #[test]
     fn gpu_user_matter_scalar_field() {
@@ -2590,7 +2621,7 @@ mod z4c_tests {
         }
         let mut a = vec![0.0; g.raw().len()];
         gz.download_state(&mut a).unwrap();
-        let mut oc = OutOfCoreZ4c::with_matter(n, h, g.raw(), 6, &numerical_relativity::spacetime::matter::ScalarField).unwrap();
+        let mut oc = RamExpansionZ4c::with_matter(n, h, g.raw(), 6, &numerical_relativity::spacetime::matter::ScalarField).unwrap();
         oc.set_radpower(Some(4.0)).unwrap();
         for _ in 0..steps {
             oc.step_lsrk(dt, &p, eps_ko).unwrap();
@@ -2598,7 +2629,7 @@ mod z4c_tests {
         let mut b = vec![0.0; a.len()];
         oc.download_state(&mut b).unwrap();
         let nd = a.iter().zip(&b).filter(|(x, y)| x != y).count();
-        println!("GP13b user matter, GPU in-core vs out-of-core, {steps} LSRK steps: {nd} of {} values differ", a.len());
+        println!("GP13b user matter, GPU without vs with RAM expansion, {steps} LSRK steps: {nd} of {} values differ", a.len());
         assert_eq!(nd, 0);
         // CPU LSRK reference of the same scheme
         let mut c = g.clone();
@@ -2754,7 +2785,7 @@ mod z4c_tests {
     /// GP19 (roadmap 2g-b): BSSN (`Formulation::Bssn`) on the GPU is computationally equivalent to the processor: (a) the whole
     /// right-hand side, interior and band, every value, for the moving-puncture gauge (Sommerfeld and NewRad),
     /// harmonic lapse and shift, the driver with coefficient 1, a frozen lapse, χ below the floor at some points,
-    /// and Einstein–Maxwell; (b) four fused RK4 steps; (c) four LSRK steps in-core and out-of-core, against each
+    /// and Einstein–Maxwell; (b) four fused RK4 steps; (c) four LSRK steps without and with RAM expansion, against each
     /// other and the processor's 2N update. The test state has Θ ≠ 0 and κ₁ ≠ 0 in the parameters, which BSSN must
     /// ignore on both sides alike. NaNs (only in the blown-up χ-floor state) compare equal whatever their bits.
     #[test]
@@ -2817,10 +2848,10 @@ mod z4c_tests {
                 }
                 assert_eq!(nd, 0, "{name}: RK4 step {step}");
             }
-            // (c) LSRK in-core, out-of-core and on the processor
+            // (c) LSRK without and with RAM expansion, and on the processor
             let mut lz = GpuZ4c::with_storage(n, h, nf, g.raw(), Storage::LowStorage).unwrap();
             lz.set_radpower(rp).unwrap();
-            let mut oc = OutOfCoreZ4c::new(n, h, nf, g.raw(), 6).unwrap();
+            let mut oc = RamExpansionZ4c::new(n, h, nf, g.raw(), 6).unwrap();
             oc.set_radpower(rp).unwrap();
             let mut c = g.clone();
             let mut du = vec![0.0; c.raw().len()];
@@ -2841,14 +2872,14 @@ mod z4c_tests {
             lz.download_state(&mut x).unwrap();
             oc.download_state(&mut y).unwrap();
             let (n_io, n_cpu) = (count(&x, &y), count(&x, c.raw()));
-            println!("GP19c BSSN, {name}, {steps} LSRK steps: in-core vs out-of-core {n_io}, vs processor {n_cpu} of {} values differ", x.len());
+            println!("GP19c BSSN, {name}, {steps} LSRK steps: without vs with RAM expansion {n_io}, vs processor {n_cpu} of {} values differ", x.len());
             assert!(n_io == 0 && n_cpu == 0, "{name}: LSRK");
         }
     }
 
     /// GP20: the shift-weighted dissipation σ_a = σ₀ + c_p |β^a| (`Z4cParams::ko_shift_weight`, arXiv:2612.25040)
     /// on the GPU is computationally equivalent to the processor: (a) the whole right-hand side, interior and band, (b) four
-    /// fused RK4 steps, (c) four LSRK steps in-core and out-of-core against the processor's 2N update; for Z4c
+    /// fused RK4 steps, (c) four LSRK steps without and with RAM expansion against the processor's 2N update; for Z4c
     /// (Sommerfeld and NewRad), CCZ4, BSSN, Einstein–Maxwell and σ₀ = 0. The weight changes the right-hand side
     /// (the test state has β ≠ 0), so the comparison is not of the plain dissipation.
     #[test]
@@ -2895,10 +2926,10 @@ mod z4c_tests {
                 println!("GP20b {name}, RK4 step {step}: {nd} of {} values differ", a.len());
                 assert_eq!(nd, 0, "{name}: RK4 step {step}");
             }
-            // (c) LSRK in-core, out-of-core and on the processor
+            // (c) LSRK without and with RAM expansion, and on the processor
             let mut lz = GpuZ4c::with_storage(n, h, nf, g.raw(), Storage::LowStorage).unwrap();
             lz.set_radpower(rp).unwrap();
-            let mut oc = OutOfCoreZ4c::new(n, h, nf, g.raw(), 6).unwrap();
+            let mut oc = RamExpansionZ4c::new(n, h, nf, g.raw(), 6).unwrap();
             oc.set_radpower(rp).unwrap();
             let mut c = g.clone();
             let mut du = vec![0.0; c.raw().len()];
@@ -2919,7 +2950,7 @@ mod z4c_tests {
             lz.download_state(&mut x).unwrap();
             oc.download_state(&mut y).unwrap();
             let (n_io, n_cpu) = (count(&x, &y), count(&x, c.raw()));
-            println!("GP20c {name}, {steps} LSRK steps: in-core vs out-of-core {n_io}, vs processor {n_cpu} of {} values differ", x.len());
+            println!("GP20c {name}, {steps} LSRK steps: without vs with RAM expansion {n_io}, vs processor {n_cpu} of {} values differ", x.len());
             assert!(n_io == 0 && n_cpu == 0, "{name}: LSRK");
         }
     }
@@ -3284,11 +3315,11 @@ mod linear_tests {
     /// to a CPU reference of the same scheme on `linear_rhs` (plain and
     /// NewRad band); in low-storage mode the Z4c image, Weyl fields and sphere
     /// samples are computationally equivalent to RK4 mode's.
-    /// GP11: the out-of-core linear code is computationally equivalent to the
-    /// in-core GPU linear code (low-storage RK): state after several steps (NewRad band),
+    /// GP11: the linear code with RAM expansion is computationally equivalent to the
+    /// GPU linear code without it (low-storage RK): state after several steps (NewRad band),
     /// the Z4c image and its Weyl fields, for slabs of 4, 5, 7 planes and one slab.
     #[test]
-    fn gpu_linear_out_of_core_equals_in_core() {
+    fn gpu_linear_ram_expansion_matches_without() {
         if !gpu_available() {
             println!("GP11 skipped: no GPU device");
             return;
@@ -3310,7 +3341,7 @@ mod linear_tests {
         gl.weyl().unwrap();
         let wy_want = gl.download_weyl().unwrap();
         for slab in [4, 5, 7, n] {
-            let mut oc = OutOfCoreLinear::new(n, h, g.raw(), slab).unwrap();
+            let mut oc = RamExpansionLinear::new(n, h, g.raw(), slab).unwrap();
             oc.set_radpower(Some(4.0)).unwrap();
             for _ in 0..steps {
                 oc.step_lsrk(dt, eps_ko).unwrap();
@@ -3326,7 +3357,7 @@ mod linear_tests {
                 wy_want.iter().zip(oc.weyl_fields()).filter(|(a, b)| a != b).count(),
             );
             let nz = wy_want.iter().filter(|v| **v != 0.0).count();
-            println!("GP11 linear out-of-core, slab {slab} ({} slabs), {steps} steps: state {sd} of {} differ, image {id} of {} differ, Weyl {wd} of {} differ ({nz} non-zero)", oc.slabs().len(), want.len(), img.len(), wy_want.len());
+            println!("GP11 linear code with RAM expansion, slab {slab} ({} slabs), {steps} steps: state {sd} of {} differ, image {id} of {} differ, Weyl {wd} of {} differ ({nz} non-zero)", oc.slabs().len(), want.len(), img.len(), wy_want.len());
             assert!(sd == 0 && id == 0 && wd == 0 && nz > 1000, "slab {slab}");
         }
     }

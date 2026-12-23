@@ -1297,6 +1297,9 @@ pub fn floored_chi(chi: f64) -> f64 {
     }
 }
 
+#[path = "adm_far.rs"]
+mod adm_far;
+
 #[cfg(test)]
 mod tests {
     use super::*;

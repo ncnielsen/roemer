@@ -2,7 +2,7 @@
 //! a run's identity: the results are computationally equivalent (identical to the last bit) on any number of cards, so a
 //! checkpoint resumes on any other number.
 //!
-//! Vacuum runs (black holes, with the built-in fields) can use several cards; every other kind of run is refused by
+//! Black holes, boson stars, Proca stars and light can use several cards; every other kind of run is refused by
 //! name ([`refusal`]), never run quietly on one card.
 
 use crate::mesh::refinement_tree::{Cube, RefinedTree};
@@ -146,7 +146,7 @@ impl Cards {
     /// asked for.
     pub fn refused_for(&self, what: &str) -> Option<String> {
         (!self.first_card_only()).then(|| {
-            format!("[device] gpus, block_points, computers: {what} run on the first card only (gpus = 1); several cards, another card, another computer or blocks are for vacuum runs (black holes, with the built-in fields) on a radiative grid")
+            format!("[device] gpus, block_points, computers: {what} run on the first card only (gpus = 1); several cards, another card or blocks are for black holes, boson stars, Proca stars and light on a radiative grid, another computer for black holes and Maxwell fields")
         })
     }
 }

@@ -1,5 +1,5 @@
 # golden digests of case xcts_bh (solver/tests/golden/mod.rs); summary lines are not compared
-output 2f840910c5826b02b702308f17cd019a2911d664b3ae0526300168059ef6f8bb
+output 3a4ee9e590e5b5e0d492478bc2bec09b528950a7d815700a65130c93211e5e44
 files e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 result completed
 # attr result = completed to t = 0.4
