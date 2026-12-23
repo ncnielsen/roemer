@@ -217,6 +217,7 @@ pub mod upgrade;
 /// The `[grid]` section. Its `Debug` form is part of a run's checkpoint identity, so it is written by hand:
 /// without `adaptive` it prints as before 3d.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct GridSpec {
     pub spacing: f64,
     pub points: usize,
@@ -274,6 +275,7 @@ impl std::fmt::Debug for GridSpec {
 /// `[grid.adaptive]`: every `every` coarse steps the boxes of levels `settings.from`.. are
 /// rebuilt ([`crate::mesh::refinement_tree::RefinedTree::regrid`]).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct AdaptiveSpec {
     pub regrid_every: usize,
     pub settings: crate::mesh::refinement_tree::RegridSettings,
@@ -283,6 +285,7 @@ pub struct AdaptiveSpec {
 
 /// What moving refinement boxes follow.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Follow {
     /// Puncture number k (1-based), as tracked along −β.
     Puncture(usize),
@@ -292,6 +295,7 @@ pub enum Follow {
 
 /// One puncture of `kind = "punctures"`.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct PunctureSpec {
     pub mass: f64,
     pub position: [f64; 3],
@@ -301,6 +305,7 @@ pub struct PunctureSpec {
 
 /// How Bowen–York puncture data (any momentum or spin) are solved; Brill–Lindquist data need no solve.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum PunctureSolver {
     /// 4th-order finite differences on every box of every level ([`crate::initial_data::punctures::BowenYorkData`]).
     #[default]
@@ -314,6 +319,7 @@ pub enum PunctureSolver {
 /// Its `Debug` form is part of a run's checkpoint identity, so it is written by hand: without `eos` it prints
 /// as the polytrope alone.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct XctsStarSpec {
     pub k: f64,
     pub gamma: f64,
@@ -342,6 +348,7 @@ impl std::fmt::Debug for XctsStarSpec {
 /// A tabulated nuclear EOS is given in its own section, `[fluid.eos]` with `kind = "tabulated"`
 /// ([`TableSpec`]); it is then this spec with the name "tabulated".
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct EosSpec {
     /// A built-in name, or empty for explicit pieces, or "tabulated" (then `table` is set).
     pub name: String,
@@ -354,6 +361,7 @@ pub struct EosSpec {
 
 /// `[fluid.eos]` with `kind = "tabulated"`: a stellarcollapse.org table ([`crate::hydro::eos::tabulated`]).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct TableSpec {
     /// The HDF5 file (relative to where nr-run runs).
     pub path: String,
@@ -565,6 +573,7 @@ fn no_polytrope_keys(t: &toml::Table, sec: &str, keys: &[&str], eos: &Option<Eos
 /// a flat conformal metric, K = 0, ∂_tK = 0, ∂_tγ̄_ij = 0, for black holes (punctures with Bowen–York momenta
 /// and spins) or a star.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct XctsSpec {
     pub black_holes: Vec<PunctureSpec>,
     pub star: Option<XctsStarSpec>,
@@ -582,6 +591,7 @@ pub struct XctsSpec {
 /// One star of `kind = "stars"`: a polytrope p = K ρ^Γ (Γ shared by all stars) with central density `rho_c`, at
 /// `position`, moving with `velocity` (a Lorentz-boosted TOV star, [`crate::hydro::fluid_tree::stars`]).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct StarSpec {
     pub k: f64,
     pub rho_c: f64,
@@ -593,6 +603,7 @@ pub struct StarSpec {
 /// `kind = "fuka"` ([`crate::initial_data::fuka`]: the same three steps with FUKA's exporter, `fuka` set), which the run file keeps
 /// as the registry's [`InitialDataSpec::Other`] and [`InitialDataSpec::imported`] reads.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct LoreneSpec {
     /// The values file of `lorene-export` (or `fuka-export`).
     pub file: String,
@@ -639,6 +650,7 @@ impl std::fmt::Debug for LoreneSpec {
 /// gives the evolution's: a piecewise polytrope (`[fluid] eos`, `gamma_th`), or a single polytrope evolved as the
 /// Γ-law gas of `[initial_data] gamma` (with the tabulated EOS, ported separately: `[fluid.eos] kind = "tabulated"`).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct FukaSpec {
     /// The evolution's EOS from `[fluid]`; None: the Γ-law of `gamma`.
     pub eos: Option<EosSpec>,
@@ -652,6 +664,7 @@ pub struct FukaSpec {
 /// (`format!("{rf:?}")` in [`crate::run::runner`]), so it is written by hand: the default solver prints
 /// as before 2l (`Punctures([..])`) and checkpoints of existing runs stay valid.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub enum InitialDataSpec {
     Flat,
     /// The punctures and, for Bowen–York data, how the puncture equation is solved.
@@ -766,6 +779,7 @@ impl std::fmt::Debug for InitialDataSpec {
 
 /// The `[gauge]` section.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct GaugeSpec {
     /// Formulation, damping, gauge (and the shift weight of `[evolution] dissipation_shift_weight`).
     pub params: crate::spacetime::z4c::Z4cParams,
@@ -787,6 +801,7 @@ impl GaugeSpec {
 /// The `[evolution]` section. Its `Debug` form is part of a run's checkpoint identity, so it is written by
 /// hand: `fluid_excision_lapse` prints only when given, and checkpoints of earlier runs stay valid.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct EvolutionSpec {
     pub t_end: f64,
     pub courant: f64,
@@ -893,6 +908,7 @@ impl std::fmt::Debug for EvolutionSpec {
 
 /// One `[[observe]]` entry: its kind, output interval and kind-specific keys.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct ObserveSpec {
     pub kind: String,
     pub every: f64,
@@ -901,6 +917,7 @@ pub struct ObserveSpec {
 
 /// A parsed run file (format 3, or format 2 read through its upgrade).
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct RunFile {
     pub grid: GridSpec,
     pub initial_data: InitialDataSpec,

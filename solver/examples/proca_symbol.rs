@@ -55,8 +55,10 @@ fn main() {
     let f = ProcaField::new(0.4, std::env::var("PROCA_KAPPA").map_or(1.0, |v| v.parse().unwrap()));
     let rhs = |u: &[f64; N], du: &[[f64; 3]; N]| {
         let mut o = vec![0.0; N];
-        let p = MatterPoint { fields: u, gamma: b.gamma, alpha: b.alpha, beta: b.beta, ktr: b.ktr, x };
-        f.rhs(&p, &MatterDerivs { dgamma: b.dgamma, dalpha: b.dalpha, dbeta: b.dbeta, dfields: du }, &mut o);
+        let (mut p, mut d) = (MatterPoint::flat(u), MatterDerivs::flat(du));
+        (p.gamma, p.alpha, p.beta, p.ktr, p.x) = (b.gamma, b.alpha, b.beta, b.ktr, x);
+        (d.dgamma, d.dalpha, d.dbeta) = (b.dgamma, b.dalpha, b.dbeta);
+        f.rhs(&p, &d, &mut o);
         o
     };
     let r = x.iter().map(|v| v * v).sum::<f64>().sqrt();

@@ -18,6 +18,7 @@ use std::path::Path;
 
 /// One time series: column names and rows.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Series {
     pub columns: Vec<String>,
     pub rows: Vec<Vec<f64>>,

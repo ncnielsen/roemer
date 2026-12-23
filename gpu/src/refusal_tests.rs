@@ -289,7 +289,7 @@ fn other_parameters_and_mixed_trees_are_refused() {
         return;
     }
     let grid = |n, h, m: Arc<dyn Matter>| Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, m);
-    let clean = |kappa| MaxwellCleaning { kappa };
+    let clean = |kappa| MaxwellCleaning::new(kappa);
     let g = grid(17, 0.4, Arc::new(clean(1.0)));
     GpuZ4c::for_grid_with(&g, Storage::Rk4, Some(&clean(1.0))).unwrap();
     let e = GpuZ4c::for_grid_with(&g, Storage::Rk4, Some(&clean(0.5))).map(|_| ()).expect_err("another κ");

@@ -14,6 +14,7 @@ use crate::analysis::sphere::SphereQuadrature;
 
 /// What Simulation's observers see: the evolver after `before_observe`, the Ψ₄ samples of the step.
 #[derive(Clone, Copy)]
+#[non_exhaustive]
 pub struct GridView<'a> {
     pub evolver: &'a dyn Evolver,
     pub samples: &'a [(u64, Vec<[f64; 2]>)],

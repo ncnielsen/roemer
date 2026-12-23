@@ -5,6 +5,7 @@ use crate::run::checkpoint::{Checkpoint, Section};
 
 /// The kinds of system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SystemKind {
     /// Vacuum spacetime on refinement boxes (black holes): `RefinedTree`.
     VacuumTree,
@@ -36,6 +37,7 @@ impl SystemKind {
 
 /// What an observer or a controller needs copied back from the GPU (nothing on the processor).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Need {
     Nothing,
     All,
@@ -97,6 +99,7 @@ impl From<crate::Error> for StepFailure {
 
 /// How a checkpoint's state is taken over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Restore {
     /// The same run continues.
     Resume,
@@ -141,6 +144,7 @@ pub struct Policy {
 
 /// What observers see.
 #[derive(Clone, Copy)]
+#[non_exhaustive]
 pub enum SystemView<'a> {
     Tree(&'a super::systems::vacuum_tree::VacuumTree),
     Star(&'a super::systems::point_star::PointStar),

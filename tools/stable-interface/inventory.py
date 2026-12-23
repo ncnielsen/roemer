@@ -103,7 +103,7 @@ def run_files(root):
             listed[f"{rel}:{m[1]}"] = {k for k, _ in ks}
             for k, ty in ks:
                 lines.add(f"registry {Path(rel).stem if Path(rel).stem != 'piece' else Path(rel).parent.name}.{m[1]} {k}: {ty}")
-        for m in re.finditer(r"\b(InitialData|Observer|Section)Entry \{\s*(?:kind|table): (?:" + STR + r"|([\w:]+))\s*,", text):
+        for m in re.finditer(r"\b(InitialData|Observer|Section)Entry(?: \{\s*(?:kind|table): |::new\(\s*)(?:" + STR + r"|([\w:]+))\s*,", text):
             n = m[2] or shared.get((m[3] or "").split("::")[-1])
             if n:
                 lines.add("piece    " + {"InitialData": "[initial_data] kind = {}", "Observer": "[[observe]] {}", "Section": "[{}]"}[m[1]].format(n))

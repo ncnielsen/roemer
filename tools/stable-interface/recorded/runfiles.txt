@@ -369,17 +369,20 @@ key      sgb  [run file] observe
 piece    [[observe]] adm
 piece    [[observe]] cce_worldtube
 piece    [[observe]] constraints
+piece    [[observe]] em_constraints
 piece    [[observe]] fields
 piece    [[observe]] flrw
 piece    [[observe]] fluid
 piece    [[observe]] gw_spectrum
 piece    [[observe]] horizon
 piece    [[observe]] magnetic
+piece    [[observe]] negative_lapse
 piece    [[observe]] neutrinos
 piece    [[observe]] noether
 piece    [[observe]] psi4
 piece    [[observe]] tracers
 piece    [[observe]] track
+piece    [[observe]] trapped
 piece    [[observe]] waves
 piece    [checkpoint]
 piece    [cosmology]

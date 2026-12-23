@@ -1996,6 +1996,7 @@ pub mod evolvers {
             match self.integrator {
                 Integrator::LowStorageRk4 => self.z.step_lsrk(dt, &self.params, self.eps_ko),
                 Integrator::Rk4 => self.z.step_rk4(dt, &self.params, self.eps_ko),
+                other => return Err(Error::Unsupported { message: format!("the integrator {other:?} does not run on the GPU") }),
             }
             .map_err(be)
         }
@@ -2703,7 +2704,7 @@ mod z4c_tests {
         let (n, h, eps_ko) = (25, 0.3, 0.05);
         let p = Z4cParams::default();
         let kappa = 0.7300000000000001; // not a short decimal: the literal must round-trip
-        let m = numerical_relativity::spacetime::matter::MaxwellCleaning { kappa };
+        let m = numerical_relativity::spacetime::matter::MaxwellCleaning::new(kappa);
         assert!(m.cuda_source().contains(&format!("{:e}", kappa)));
         assert_eq!(format!("{:e}", kappa).parse::<f64>().unwrap().to_bits(), kappa.to_bits());
         let base = test_grid(n, h);

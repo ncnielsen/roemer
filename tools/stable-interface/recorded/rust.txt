@@ -24,15 +24,15 @@ numerical-relativity: enum   numerical_relativity::hydro::fluid_scheme::Riemann
 numerical-relativity: enum   numerical_relativity::initial_data::boson_star::Superposition
 numerical-relativity: enum   numerical_relativity::initial_data::punctures::InitialLapse
 numerical-relativity: enum   numerical_relativity::mesh::refinement_tree::FollowTarget
-numerical-relativity: enum   numerical_relativity::run::Need
-numerical-relativity: enum   numerical_relativity::run::Restore
-numerical-relativity: enum   numerical_relativity::run::SystemView
+numerical-relativity: enum   numerical_relativity::run::Need #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::Restore #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::SystemView #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::run::registry::KeyType #[non_exhaustive]
-numerical-relativity: enum   numerical_relativity::run::registry::SystemKind
-numerical-relativity: enum   numerical_relativity::run::runfile::Follow
-numerical-relativity: enum   numerical_relativity::run::runfile::InitialDataSpec
-numerical-relativity: enum   numerical_relativity::run::runfile::PunctureSolver
-numerical-relativity: enum   numerical_relativity::run::simulation::Integrator
+numerical-relativity: enum   numerical_relativity::run::registry::SystemKind #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::runfile::Follow #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::runfile::InitialDataSpec #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::runfile::PunctureSolver #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::simulation::Integrator #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::DriverCoefficient
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::Lapse
@@ -646,6 +646,7 @@ numerical-relativity: fn     numerical_relativity::run::output::RunOutput::serie
 numerical-relativity: fn     numerical_relativity::run::output::RunOutput::set_attr(self: &mut Self, key: &str, value: &str)
 numerical-relativity: fn     numerical_relativity::run::output::RunOutput::to_bytes(self: &Self) -> Result<Vec<u8>, String>
 numerical-relativity: fn     numerical_relativity::run::output::RunOutput::write(self: &Self, path: &Path) -> Result<()>
+numerical-relativity: fn     numerical_relativity::run::registry::BuiltObserver::new(columns: impl IntoIterator<Item = C>, observer: impl Observer) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::InitialData::as_any(self: &Self) -> Option<&dyn Any> {default}
 numerical-relativity: fn     numerical_relativity::run::registry::InitialData::describe(self: &Self) -> String {required}
 numerical-relativity: fn     numerical_relativity::run::registry::InitialData::far_metric(self: &Self) -> Option<[f64; 6]> {default}
@@ -653,9 +654,20 @@ numerical-relativity: fn     numerical_relativity::run::registry::InitialData::f
 numerical-relativity: fn     numerical_relativity::run::registry::InitialData::matter(self: &Self) -> Option<Arc<dyn Matter>> {default}
 numerical-relativity: fn     numerical_relativity::run::registry::InitialData::positions(self: &Self) -> Vec<[f64; 3]> {default}
 numerical-relativity: fn     numerical_relativity::run::registry::InitialData::tracking_density(self: &Self, _matter: &[f64]) -> Option<f64> {default}
+numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::doc(self: Self, doc: &str) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::gpu(self: Self, gpu: bool) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::keys(self: Self, keys: &[KeySpec]) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::new(kind: &str, build: InitialDataBuild) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::systems(self: Self, systems: &[SystemKind]) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::doc(self: Self, doc: &str) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::new(name: &str, ty: KeyType) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::KeyType::admits(self: Self, v: &Value) -> bool
 numerical-relativity: fn     numerical_relativity::run::registry::KeyType::describe(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::run::registry::ObserverEntry::doc(self: Self, doc: &str) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::ObserverEntry::keys(self: Self, keys: &[KeySpec]) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::ObserverEntry::new(kind: &str, build: ObserverBuild) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::ObserverEntry::requires(self: Self, requires: &[&str]) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::ObserverEntry::systems(self: Self, systems: &[SystemKind]) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::Physics::as_any(self: &Self) -> Option<&dyn Any> {default}
 numerical-relativity: fn     numerical_relativity::run::registry::Physics::check(self: &Self, _rf: &RunFile) -> Result<(), String> {default}
 numerical-relativity: fn     numerical_relativity::run::registry::Physics::describe(self: &Self) -> String {required}
@@ -675,6 +687,11 @@ numerical-relativity: fn     numerical_relativity::run::registry::Registry::sect
 numerical-relativity: fn     numerical_relativity::run::registry::Registry::section_tables(self: &Self) -> Vec<&str>
 numerical-relativity: fn     numerical_relativity::run::registry::Registry::validate(self: &Self, rf: &RunFile) -> Result<()>
 numerical-relativity: fn     numerical_relativity::run::registry::Registry::with(exts: &[&dyn Extension]) -> Result<Registry>
+numerical-relativity: fn     numerical_relativity::run::registry::SectionEntry::doc(self: Self, doc: &str) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::SectionEntry::gpu(self: Self, gpu: bool) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::SectionEntry::keys(self: Self, keys: &[KeySpec]) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::SectionEntry::new(table: &str, build: SectionBuild) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::SectionEntry::systems(self: Self, systems: &[SystemKind]) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::SystemKind::name(self: &Self) -> String
 numerical-relativity: fn     numerical_relativity::run::runfile::EosSpec::build(self: &Self) -> Result<Eos>
 numerical-relativity: fn     numerical_relativity::run::runfile::GridSpec::points_of_level(self: &Self, l: usize) -> usize
@@ -695,6 +712,8 @@ numerical-relativity: fn     numerical_relativity::run::runner::check_layout(rf:
 numerical-relativity: fn     numerical_relativity::run::runner::run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log: impl FnMut(&str)) -> Result<()>
 numerical-relativity: fn     numerical_relativity::run::runner::run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, log: impl FnMut(&str)) -> Result<()>
 numerical-relativity: fn     numerical_relativity::run::runner::validate(rf: &RunFile) -> Result<()>
+numerical-relativity: fn     numerical_relativity::run::simulation::CheckpointConfig::meta(self: Self, meta: Vec<f64>) -> Self
+numerical-relativity: fn     numerical_relativity::run::simulation::CheckpointConfig::new(path: impl Into<PathBuf>, minutes: f64, config: impl Into<String>) -> Self
 numerical-relativity: fn     numerical_relativity::run::simulation::ConstraintNorms::new(radius: f64) -> Self
 numerical-relativity: fn     numerical_relativity::run::simulation::CpuZ4c::from_params(grid: Z4cGrid, params: Z4cParams, integrator: Integrator, eps_ko: f64) -> Self
 numerical-relativity: fn     numerical_relativity::run::simulation::CpuZ4c::new(grid: Z4cGrid, gauge: Gauge, integrator: Integrator, eps_ko: f64) -> Self
@@ -736,6 +755,9 @@ numerical-relativity: fn     numerical_relativity::spacetime::matter::Matter::na
 numerical-relativity: fn     numerical_relativity::spacetime::matter::Matter::radiative(self: &Self, _f: usize) -> (f64, f64) {default}
 numerical-relativity: fn     numerical_relativity::spacetime::matter::Matter::rhs(self: &Self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {required}
 numerical-relativity: fn     numerical_relativity::spacetime::matter::Matter::stress_energy(self: &Self, p: &MatterPoint) -> StressEnergy {required}
+numerical-relativity: fn     numerical_relativity::spacetime::matter::MatterDerivs::flat(dfields: &[[f64; 3]]) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::matter::MatterPoint::flat(fields: &[f64]) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::matter::MaxwellCleaning::new(kappa: f64) -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Formulation::has_damping(self: Self) -> bool
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Formulation::name(self: Self) -> &str
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Formulation::parse(s: &str) -> Option<Self>
@@ -1195,14 +1217,6 @@ numerical-relativity: open   enum numerical_relativity::hydro::fluid_scheme::Rie
 numerical-relativity: open   enum numerical_relativity::initial_data::boson_star::Superposition
 numerical-relativity: open   enum numerical_relativity::initial_data::punctures::InitialLapse
 numerical-relativity: open   enum numerical_relativity::mesh::refinement_tree::FollowTarget
-numerical-relativity: open   enum numerical_relativity::run::Need
-numerical-relativity: open   enum numerical_relativity::run::Restore
-numerical-relativity: open   enum numerical_relativity::run::SystemView
-numerical-relativity: open   enum numerical_relativity::run::registry::SystemKind
-numerical-relativity: open   enum numerical_relativity::run::runfile::Follow
-numerical-relativity: open   enum numerical_relativity::run::runfile::InitialDataSpec
-numerical-relativity: open   enum numerical_relativity::run::runfile::PunctureSolver
-numerical-relativity: open   enum numerical_relativity::run::simulation::Integrator
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::DriverCoefficient
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Lapse
@@ -1240,37 +1254,8 @@ numerical-relativity: open   struct numerical_relativity::initial_data::xcts::Xc
 numerical-relativity: open   struct numerical_relativity::initial_data::xcts::XctsProblem (8 fields)
 numerical-relativity: open   struct numerical_relativity::mesh::refinement_tree::Cube (3 fields)
 numerical-relativity: open   struct numerical_relativity::mesh::refinement_tree::RefinedTree (2 fields)
-numerical-relativity: open   struct numerical_relativity::run::GridView (5 fields)
-numerical-relativity: open   struct numerical_relativity::run::ObserveCx (8 fields)
-numerical-relativity: open   struct numerical_relativity::run::Shared (4 fields)
-numerical-relativity: open   struct numerical_relativity::run::output::Series (2 fields)
-numerical-relativity: open   struct numerical_relativity::run::registry::BuiltObserver (2 fields)
-numerical-relativity: open   struct numerical_relativity::run::registry::FillCx (2 fields)
-numerical-relativity: open   struct numerical_relativity::run::registry::InitialDataEntry (6 fields)
-numerical-relativity: open   struct numerical_relativity::run::registry::KeySpec (3 fields)
-numerical-relativity: open   struct numerical_relativity::run::registry::ObserverArgs (7 fields)
-numerical-relativity: open   struct numerical_relativity::run::registry::ObserverEntry (6 fields)
-numerical-relativity: open   struct numerical_relativity::run::registry::SectionEntry (6 fields)
-numerical-relativity: open   struct numerical_relativity::run::runfile::AdaptiveSpec (3 fields)
-numerical-relativity: open   struct numerical_relativity::run::runfile::EosSpec (6 fields)
-numerical-relativity: open   struct numerical_relativity::run::runfile::FukaSpec (3 fields)
-numerical-relativity: open   struct numerical_relativity::run::runfile::GridSpec (11 fields)
-numerical-relativity: open   struct numerical_relativity::run::runfile::LoreneSpec (5 fields)
-numerical-relativity: open   struct numerical_relativity::run::runfile::ObserveSpec (3 fields)
-numerical-relativity: open   struct numerical_relativity::run::runfile::PunctureSpec (4 fields)
-numerical-relativity: open   struct numerical_relativity::run::runfile::RunFile (6 fields)
-numerical-relativity: open   struct numerical_relativity::run::runfile::StarSpec (4 fields)
-numerical-relativity: open   struct numerical_relativity::run::runfile::TableSpec (4 fields)
-numerical-relativity: open   struct numerical_relativity::run::runfile::XctsSpec (6 fields)
-numerical-relativity: open   struct numerical_relativity::run::runfile::XctsStarSpec (5 fields)
 numerical-relativity: open   struct numerical_relativity::run::runner::SharedTagger (1 fields)
-numerical-relativity: open   struct numerical_relativity::run::simulation::CheckpointConfig (4 fields)
-numerical-relativity: open   struct numerical_relativity::run::simulation::ConstraintNorms (2 fields)
-numerical-relativity: open   struct numerical_relativity::run::simulation::View (7 fields)
 numerical-relativity: open   struct numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave (4 fields)
-numerical-relativity: open   struct numerical_relativity::spacetime::matter::MatterDerivs (4 fields)
-numerical-relativity: open   struct numerical_relativity::spacetime::matter::MatterPoint (6 fields)
-numerical-relativity: open   struct numerical_relativity::spacetime::matter::MaxwellCleaning (1 fields)
 numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Damping (2 fields)
 numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Gauge (2 fields)
 numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Z4cMatter (4 fields)
@@ -1322,47 +1307,47 @@ numerical-relativity: struct numerical_relativity::mesh::refinement_tree::Cube
 numerical-relativity: struct numerical_relativity::mesh::refinement_tree::Node
 numerical-relativity: struct numerical_relativity::mesh::refinement_tree::RefinedTree
 numerical-relativity: struct numerical_relativity::run::FluidTreeSystem
-numerical-relativity: struct numerical_relativity::run::GridView
-numerical-relativity: struct numerical_relativity::run::ObserveCx
+numerical-relativity: struct numerical_relativity::run::GridView #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::ObserveCx #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::PointStar
-numerical-relativity: struct numerical_relativity::run::Shared
+numerical-relativity: struct numerical_relativity::run::Shared #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::VacuumTree
 numerical-relativity: struct numerical_relativity::run::output::RunOutput
-numerical-relativity: struct numerical_relativity::run::output::Series
-numerical-relativity: struct numerical_relativity::run::registry::BuiltObserver
-numerical-relativity: struct numerical_relativity::run::registry::FillCx
-numerical-relativity: struct numerical_relativity::run::registry::InitialDataEntry
-numerical-relativity: struct numerical_relativity::run::registry::KeySpec
-numerical-relativity: struct numerical_relativity::run::registry::ObserverArgs
-numerical-relativity: struct numerical_relativity::run::registry::ObserverEntry
+numerical-relativity: struct numerical_relativity::run::output::Series #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::registry::BuiltObserver #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::registry::FillCx #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::registry::InitialDataEntry #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::registry::KeySpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::registry::ObserverArgs #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::registry::ObserverEntry #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::registry::Registry
-numerical-relativity: struct numerical_relativity::run::registry::SectionEntry
-numerical-relativity: struct numerical_relativity::run::runfile::AdaptiveSpec
-numerical-relativity: struct numerical_relativity::run::runfile::EosSpec
-numerical-relativity: struct numerical_relativity::run::runfile::EvolutionSpec
-numerical-relativity: struct numerical_relativity::run::runfile::FukaSpec
-numerical-relativity: struct numerical_relativity::run::runfile::GaugeSpec
-numerical-relativity: struct numerical_relativity::run::runfile::GridSpec
-numerical-relativity: struct numerical_relativity::run::runfile::LoreneSpec
-numerical-relativity: struct numerical_relativity::run::runfile::ObserveSpec
-numerical-relativity: struct numerical_relativity::run::runfile::PunctureSpec
-numerical-relativity: struct numerical_relativity::run::runfile::RunFile
-numerical-relativity: struct numerical_relativity::run::runfile::StarSpec
-numerical-relativity: struct numerical_relativity::run::runfile::TableSpec
-numerical-relativity: struct numerical_relativity::run::runfile::XctsSpec
-numerical-relativity: struct numerical_relativity::run::runfile::XctsStarSpec
+numerical-relativity: struct numerical_relativity::run::registry::SectionEntry #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::AdaptiveSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::EosSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::EvolutionSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::FukaSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::GaugeSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::GridSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::LoreneSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::ObserveSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::PunctureSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::RunFile #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::StarSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::TableSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::XctsSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::XctsStarSpec #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::runner::RunOptions #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::runner::SharedTagger
-numerical-relativity: struct numerical_relativity::run::simulation::CheckpointConfig
-numerical-relativity: struct numerical_relativity::run::simulation::ConstraintNorms
+numerical-relativity: struct numerical_relativity::run::simulation::CheckpointConfig #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::simulation::ConstraintNorms #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::simulation::CpuZ4c
 numerical-relativity: struct numerical_relativity::run::simulation::Simulation
-numerical-relativity: struct numerical_relativity::run::simulation::View
+numerical-relativity: struct numerical_relativity::run::simulation::View #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave
-numerical-relativity: struct numerical_relativity::spacetime::matter::MatterDerivs
-numerical-relativity: struct numerical_relativity::spacetime::matter::MatterPoint
+numerical-relativity: struct numerical_relativity::spacetime::matter::MatterDerivs #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::spacetime::matter::MatterPoint #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::spacetime::matter::Maxwell
-numerical-relativity: struct numerical_relativity::spacetime::matter::MaxwellCleaning
+numerical-relativity: struct numerical_relativity::spacetime::matter::MaxwellCleaning #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::spacetime::matter::ScalarField
 numerical-relativity: struct numerical_relativity::spacetime::z4c::Damping
 numerical-relativity: struct numerical_relativity::spacetime::z4c::Gauge
@@ -1439,6 +1424,7 @@ numerical-relativity: use    numerical_relativity::run::SystemKind = system::Sys
 numerical-relativity: use    numerical_relativity::run::SystemView = system::SystemView
 numerical-relativity: use    numerical_relativity::run::VacuumTree = systems::vacuum_tree::VacuumTree
 numerical-relativity: use    numerical_relativity::run::registry::SystemKind = crate::run::SystemKind
+numerical-relativity: use    numerical_relativity::run::registry::toml = toml
 numerical-relativity: use    numerical_relativity::run::runfile::KeyType = crate::run::registry::KeyType
 numerical-relativity: use    numerical_relativity::run::simulation::Error = crate::error::Error
 numerical-relativity: use    numerical_relativity::run::simulation::Gauge = crate::spacetime::z4c::Gauge

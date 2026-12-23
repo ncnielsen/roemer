@@ -220,12 +220,8 @@ stopped:
 ```rust
 # fn resume(mut sim: numerical_relativity::run::simulation::Simulation, my_config_text: String) -> numerical_relativity::Result<()> {
 use numerical_relativity::run::simulation::CheckpointConfig;
-sim.checkpoint(CheckpointConfig {
-    path: "run.ckpt".into(),
-    minutes: 15.0,
-    config: my_config_text,   // a resume under a different configuration is refused
-    meta: vec![],
-}, &mut |l| println!("{l}"))?;
+// every 15 minutes; a resume under a different configuration is refused
+sim.checkpoint(CheckpointConfig::new("run.ckpt", 15.0, my_config_text), &mut |l| println!("{l}"))?;
 sim.run(|l| println!("{l}"))?;
 // write your results, then:
 numerical_relativity::run::simulation::remove_checkpoint(std::path::Path::new("run.ckpt"));

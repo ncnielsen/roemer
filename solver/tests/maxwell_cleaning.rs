@@ -57,7 +57,7 @@ fn plane_wave_keeps_divergences_at_round_off() {
     };
     let ks = k * 2f64.sqrt();
     let (dt, steps) = (0.25 * H, 32);
-    for (name, matter) in [("Maxwell", Arc::new(Maxwell) as Arc<dyn Matter>), ("Maxwell + cleaning κ = 1", Arc::new(MaxwellCleaning { kappa: 1.0 }))] {
+    for (name, matter) in [("Maxwell", Arc::new(Maxwell) as Arc<dyn Matter>), ("Maxwell + cleaning κ = 1", Arc::new(MaxwellCleaning::new(1.0)))] {
         let nm = matter.field_names().len();
         let mut g = grid(matter, |x| {
             let mut v = wave(x).to_vec();
@@ -111,7 +111,7 @@ fn divergent_field_is_damped_at_the_expected_rate() {
         s / c
     };
     for kappa in [0.0, 0.5, 1.0] {
-        let mut g = grid(Arc::new(MaxwellCleaning { kappa }), |x| {
+        let mut g = grid(Arc::new(MaxwellCleaning::new(kappa)), |x| {
             let c = A * (k * x[0]).cos();
             vec![c, 0.0, 0.0, 0.5 * c, 0.0, 0.0, 0.0, 0.0]
         });

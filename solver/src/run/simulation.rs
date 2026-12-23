@@ -41,6 +41,7 @@ pub use crate::spacetime::z4c::{Gauge, Lapse, Shift};
 
 /// Time integrator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Integrator {
     /// Classical 4th-order Runge–Kutta.
     Rk4,
@@ -123,6 +124,7 @@ pub trait Observer {
 }
 
 /// What an observer sees at one step.
+#[non_exhaustive]
 pub struct View<'a> {
     pub grid: &'a Z4cGrid,
     pub em: &'a dyn Fn(usize, usize, usize) -> ([f64; 3], [f64; 3]),
@@ -136,6 +138,7 @@ pub struct View<'a> {
 
 /// Records the Hamiltonian and momentum constraints inside a sphere on sample steps
 /// (see [`Z4cGrid::constraints`]): (t, H_rms, |M|_rms, (1/8π)∫√γ φ·M).
+#[non_exhaustive]
 pub struct ConstraintNorms {
     pub radius: f64,
     pub samples: Vec<[f64; 4]>,
@@ -299,6 +302,7 @@ impl Evolver for CpuLinear {
 
 /// Where and how often to save checkpoints.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct CheckpointConfig {
     pub path: PathBuf,
     pub minutes: f64,
@@ -307,6 +311,19 @@ pub struct CheckpointConfig {
     pub config: String,
     /// Extra numbers to keep with the checkpoint (e.g. results of the initial-data solve).
     pub meta: Vec<f64>,
+}
+
+impl CheckpointConfig {
+    /// Save to `path` every `minutes`; `config` identifies the run. No extra numbers.
+    pub fn new(path: impl Into<PathBuf>, minutes: f64, config: impl Into<String>) -> Self {
+        Self { path: path.into(), minutes, config: config.into(), meta: Vec::new() }
+    }
+
+    /// With extra numbers to keep in the checkpoint.
+    pub fn meta(mut self, meta: Vec<f64>) -> Self {
+        self.meta = meta;
+        self
+    }
 }
 
 /// An evolver, observers, the time grid and checkpoints.

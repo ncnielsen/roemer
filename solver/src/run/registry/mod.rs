@@ -32,6 +32,8 @@ use crate::initial_data::punctures::InitialLapse;
 use crate::mesh::refinement_tree::RefinedTree;
 use crate::run::Observer;
 pub use crate::run::SystemKind;
+/// The TOML crate whose tables the entries are built from, so that an extension uses the same version.
+pub use toml;
 use crate::run::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use std::sync::{Arc, OnceLock};
 
@@ -114,6 +116,7 @@ impl KeyType {
 
 /// One key of a piece: its name, type and a line of documentation (`roemer extensions`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct KeySpec {
     pub name: &'static str,
     pub ty: KeyType,
@@ -124,6 +127,12 @@ impl KeySpec {
     /// A key without documentation.
     pub const fn new(name: &'static str, ty: KeyType) -> Self {
         Self { name, ty, doc: "" }
+    }
+
+    /// With its line of documentation.
+    pub const fn doc(mut self, doc: &'static str) -> Self {
+        self.doc = doc;
+        self
     }
 }
 
@@ -147,6 +156,7 @@ pub fn check_keys(t: &toml::Table, sec: &str, what: &str, keys: &[KeySpec], skip
 }
 
 /// The run-file values an extension's initial data are filled with ([`InitialData::fill_tree`]).
+#[non_exhaustive]
 pub struct FillCx<'a> {
     pub rf: &'a RunFile,
     /// `[gauge] initial`: one, or pre-collapsed (ψ⁻²) where the data have a conformal factor.
@@ -251,6 +261,7 @@ pub type ObserverBuild = fn(&ObserverArgs) -> Result<BuiltObserver, String>;
 
 /// A `[initial_data] kind`.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct InitialDataEntry {
     pub kind: &'static str,
     /// The keys of `[initial_data]` besides `kind` (checked before [`Self::build`] is called; nested tables are
@@ -266,8 +277,40 @@ pub struct InitialDataEntry {
     pub build: Option<InitialDataBuild>,
 }
 
+impl InitialDataEntry {
+    /// A kind built by `build`: without keys, for vacuum spacetime on refinement boxes, on the processor.
+    pub const fn new(kind: &'static str, build: InitialDataBuild) -> Self {
+        Self { kind, keys: &[], systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: Some(build) }
+    }
+
+    /// Its keys (default: none).
+    pub const fn keys(mut self, keys: &'static [KeySpec]) -> Self {
+        self.keys = keys;
+        self
+    }
+
+    /// The systems it applies to (default: [`SystemKind::VacuumTree`]).
+    pub const fn systems(mut self, systems: &'static [SystemKind]) -> Self {
+        self.systems = systems;
+        self
+    }
+
+    /// Whether the GPU backend can evolve it (default: no).
+    pub const fn gpu(mut self, gpu: bool) -> Self {
+        self.gpu = gpu;
+        self
+    }
+
+    /// Its line of documentation (`roemer extensions`).
+    pub const fn doc(mut self, doc: &'static str) -> Self {
+        self.doc = doc;
+        self
+    }
+}
+
 /// An `[[observe]] kind`.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct ObserverEntry {
     pub kind: &'static str,
     /// Its keys besides `kind` and `every`.
@@ -282,8 +325,40 @@ pub struct ObserverEntry {
     pub build: Option<ObserverBuild>,
 }
 
+impl ObserverEntry {
+    /// A kind built by `build`: without keys, for vacuum spacetime on refinement boxes, with any initial data.
+    pub const fn new(kind: &'static str, build: ObserverBuild) -> Self {
+        Self { kind, keys: &[], systems: &[SystemKind::VacuumTree], requires: &[], doc: "", build: Some(build) }
+    }
+
+    /// Its keys (default: none).
+    pub const fn keys(mut self, keys: &'static [KeySpec]) -> Self {
+        self.keys = keys;
+        self
+    }
+
+    /// The systems it applies to (default: [`SystemKind::VacuumTree`]).
+    pub const fn systems(mut self, systems: &'static [SystemKind]) -> Self {
+        self.systems = systems;
+        self
+    }
+
+    /// The `[initial_data]` kinds or tables it needs (default: any).
+    pub const fn requires(mut self, requires: &'static [&'static str]) -> Self {
+        self.requires = requires;
+        self
+    }
+
+    /// Its line of documentation (`roemer extensions`).
+    pub const fn doc(mut self, doc: &'static str) -> Self {
+        self.doc = doc;
+        self
+    }
+}
+
 /// A top-level table of a run file.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct SectionEntry {
     pub table: &'static str,
     /// Its keys (checked before [`Self::build`] is called).
@@ -298,7 +373,39 @@ pub struct SectionEntry {
     pub build: Option<SectionBuild>,
 }
 
+impl SectionEntry {
+    /// A table built by `build`: without keys, for vacuum spacetime on refinement boxes, on the processor.
+    pub const fn new(table: &'static str, build: SectionBuild) -> Self {
+        Self { table, keys: &[], systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: Some(build) }
+    }
+
+    /// Its keys (default: none).
+    pub const fn keys(mut self, keys: &'static [KeySpec]) -> Self {
+        self.keys = keys;
+        self
+    }
+
+    /// The systems it applies to (default: [`SystemKind::VacuumTree`]).
+    pub const fn systems(mut self, systems: &'static [SystemKind]) -> Self {
+        self.systems = systems;
+        self
+    }
+
+    /// Whether the GPU backend can evolve it (default: no).
+    pub const fn gpu(mut self, gpu: bool) -> Self {
+        self.gpu = gpu;
+        self
+    }
+
+    /// Its line of documentation (`roemer extensions`).
+    pub const fn doc(mut self, doc: &'static str) -> Self {
+        self.doc = doc;
+        self
+    }
+}
+
 /// What an extension's observer is built with.
+#[non_exhaustive]
 pub struct ObserverArgs<'a> {
     pub spec: &'a ObserveSpec,
     pub rf: &'a RunFile,
@@ -315,9 +422,17 @@ pub struct ObserverArgs<'a> {
 
 /// An extension's observer for one run: the columns of its series and the observer. Its rows are pushed by the loop
 /// ([`Observer::observe`] returning `Some(row)`); its state goes into the checkpoint through [`Observer::save`].
+#[non_exhaustive]
 pub struct BuiltObserver {
     pub columns: Vec<String>,
     pub observer: Box<dyn Observer>,
+}
+
+impl BuiltObserver {
+    /// An observer and the names of its columns.
+    pub fn new<C: Into<String>>(columns: impl IntoIterator<Item = C>, observer: impl Observer + 'static) -> Self {
+        Self { columns: columns.into_iter().map(Into::into).collect(), observer: Box::new(observer) }
+    }
 }
 
 /// Who registered an entry: `roemer` (built in) or an extension's name.

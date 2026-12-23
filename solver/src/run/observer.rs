@@ -6,6 +6,7 @@ use crate::run::output::RunOutput;
 /// What observers share with each other and with the controllers: the tracked punctures or stars, and the
 /// horizons the observers found (per observer index: radius 0 for none, and the centre).
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct Shared {
     pub tracked: Vec<[f64; 3]>,
     pub horizon_r: Vec<f64>,
@@ -16,6 +17,7 @@ pub struct Shared {
 }
 
 /// What an observer sees at one step.
+#[non_exhaustive]
 pub struct ObserveCx<'a> {
     pub view: SystemView<'a>,
     pub t: f64,

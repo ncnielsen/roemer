@@ -164,6 +164,11 @@ Three kinds of entry:
 | `SectionEntry` | a top-level table `[…]` | `Physics` | supplies the boxes' matter (`matter`), adjusts the tree after the initial data (`setup_tree`, its note stored in the output); checks the whole file (`check`), adds to the memory estimate (`memory_doubles_per_point`); for stars on refinement boxes switches its physics on in the fluid tree (`setup_fluid`) and keeps its state in named checkpoint sections (`save_fluid`, `restore_fluid`, `note_fluid`, `fields`) |
 | `ObserverEntry` | `[[observe]] kind = "…"` | `BuiltObserver` | the columns of its series and an `Observer` of the run loop; its state goes into checkpoints (`save`, `restore`) |
 
+An entry is made with `new` (its name and its build function) and what differs from the defaults: `keys`, `doc`, `gpu` (default: not on the GPU),
+`systems` (default: vacuum spacetime on refinement boxes) and, for observers, `requires`. Entries can therefore gain settings without breaking an extension. The
+methods for stars (`setup_fluid`, `save_fluid`, `restore_fluid`, `note_fluid`, `fields`) and `memory_doubles_per_point` need the feature `internals` and
+[carry no promise](library.md#what-you-can-rely-on).
+
 Every entry lists its keys with their types (`KeySpec`, `KeyType`), so a misspelt or mistyped key is refused when
 the file is read, with the nearest name suggested. The entry's build function then checks the values; it runs when
 the file is read, so it must only check, not solve: solving belongs in `fill_tree`. An observer entry names the
@@ -212,38 +217,26 @@ impl Observer for DivE {
     }
 }
 
-const VACUUM: &[SystemKind] = &[SystemKind::VacuumTree];
+const PULSE_KEYS: &[KeySpec] = &[KeySpec::new("amplitude", KeyType::Number).doc("A")];
+fn pulse(t: &toml::Table) -> Result<Box<dyn InitialData>, String> {
+    let amplitude = t.get("amplitude").and_then(|v| v.as_float()).unwrap_or(1e-3);
+    if amplitude < 0.0 { return Err(format!("amplitude = {amplitude}: use A ≥ 0")); }
+    Ok(Box::new(Pulse { amplitude }))
+}
+
+const DIV_E_KEYS: &[KeySpec] = &[KeySpec::new("radius", KeyType::Number).doc("the ball")];
+fn div_e(a: &ObserverArgs) -> Result<BuiltObserver, String> {
+    Ok(BuiltObserver::new(["t", "div_e_rms", "div_e_max"], DivE { radius: a.spec.number("radius").unwrap_or(4.0) }))
+}
 
 pub struct MyLight;
 impl Extension for MyLight {
     fn name(&self) -> &'static str { "my-light" }
     fn about(&self) -> &'static str { "light on the boxes of format-3 runs" }
     fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
-        r.section(SectionEntry { table: "light", keys: &[], systems: VACUUM, gpu: true, doc: "Maxwell on every box",
-                                 build: Some(|_t| Ok(Box::new(Light))) })?;
-        r.initial_data(InitialDataEntry {
-            kind: "toroidal_pulse",
-            keys: &[KeySpec { name: "amplitude", ty: KeyType::Number, doc: "A" }],
-            systems: VACUUM,
-            gpu: false,
-            doc: "a toroidal electric field",
-            build: Some(|t| {
-                let amplitude = t.get("amplitude").and_then(|v| v.as_float()).unwrap_or(1e-3);
-                if amplitude < 0.0 { return Err(format!("amplitude = {amplitude}: use A ≥ 0")); }
-                Ok(Box::new(Pulse { amplitude }))
-            }),
-        })?;
-        r.observer(ObserverEntry {
-            kind: "div_e",
-            keys: &[KeySpec { name: "radius", ty: KeyType::Number, doc: "the ball" }],
-            systems: VACUUM,
-            requires: &[],
-            doc: "div E inside a ball",
-            build: Some(|a| Ok(BuiltObserver {
-                columns: vec!["t".into(), "div_e_rms".into(), "div_e_max".into()],
-                observer: Box::new(DivE { radius: a.spec.number("radius").unwrap_or(4.0) }),
-            })),
-        })
+        r.section(SectionEntry::new("light", |_t| Ok(Box::new(Light))).gpu(true).doc("Maxwell on every box"))?;
+        r.initial_data(InitialDataEntry::new("toroidal_pulse", pulse).keys(PULSE_KEYS).doc("a toroidal electric field"))?;
+        r.observer(ObserverEntry::new("div_e", div_e).keys(DIV_E_KEYS).doc("div E inside a ball"))
     }
 }
 

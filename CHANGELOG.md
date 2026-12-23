@@ -14,6 +14,11 @@ All notable changes are recorded here. The format follows
   and the boxes, matter, stars, and the initial data and measurements of the guide. The other modules need the cargo feature **`internals`** and carry no promise; items without a promise
   inside open modules are left out of the documentation. Run files, the program and Python are not affected.
 - **The GPU crate shows no type of `cudarc`:** the fields `u` and `r` of `GpuZ4c` and `u` of `GpuLinear` are private; `Gpu` and the module `device` need the feature `internals`.
+- **What `run` and `spacetime::matter` hand out can grow:** their public structs and enums are `#[non_exhaustive]`. Match the enums (`SystemKind`, `SystemView`, `InitialDataSpec`,
+  `Integrator`, …) with a `_` arm, and make the structs with their constructors: `InitialDataEntry::new(kind, build)`, `ObserverEntry::new(kind, build)` and `SectionEntry::new(table, build)`
+  with `.keys(…)`, `.systems(…)`, `.requires(…)`, `.gpu(…)` and `.doc(…)`; `KeySpec::new(name, ty).doc(…)`; `BuiltObserver::new(columns, observer)`;
+  `CheckpointConfig::new(path, minutes, config).meta(…)`; `MaxwellCleaning::new(kappa)`; `MatterPoint::flat(fields)` and `MatterDerivs::flat(dfields)`, whose other fields are set after.
+  `run::registry` also gives the `toml` crate it is built with.
 
 ### Added
 - **A run on several cards measures what it is planned with** (tested in emulation only). At its start it times each card, the copies

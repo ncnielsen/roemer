@@ -10,7 +10,7 @@ use numerical_relativity::spacetime::matter::{MatterDerivs, MatterPoint, Maxwell
 use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 
 const SOLITONIC: Potential = Potential::Solitonic { sigma0: 0.2 };
-const CLEANING: MaxwellCleaning = MaxwellCleaning { kappa: 1.0 };
+const CLEANING: MaxwellCleaning = MaxwellCleaning::new(1.0);
 
 /// A model with its data on a tree.
 struct Kind {
@@ -377,7 +377,7 @@ fn unknown_matter_is_refused_by_name() {
     refused(same(Arc::new(SixDecayingFields)), None, &["six-decaying-fields", "GpuMatter"]);
     refused(same(Arc::new(ScalarField)), None, &[ScalarField.name(), "GpuMatter"]);
     refused(same(Arc::new(ScalarField)), Some(&Maxwell), &[ScalarField.name(), Maxwell.name()]);
-    refused(same(Arc::new(CLEANING)), Some(&MaxwellCleaning { kappa: 0.5 }), &[CLEANING.name(), "parameters"]);
+    refused(same(Arc::new(CLEANING)), Some(&MaxwellCleaning::new(0.5)), &[CLEANING.name(), "parameters"]);
     refused(tree(Arc::new(Maxwell), Arc::new(SixDecayingFields)), None, &["level 1 box 0", "six-decaying-fields", Maxwell.name()]);
 }
 

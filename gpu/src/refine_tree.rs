@@ -801,7 +801,7 @@ mod tests {
             println!("GR11 (cleaning) skipped: no GPU device");
             return;
         }
-        tree_with_light_matches_cpu(std::sync::Arc::new(numerical_relativity::spacetime::matter::MaxwellCleaning { kappa: 1.0 }));
+        tree_with_light_matches_cpu(std::sync::Arc::new(numerical_relativity::spacetime::matter::MaxwellCleaning::new(1.0)));
     }
 
     fn tree_with_light_matches_cpu(m: std::sync::Arc<dyn numerical_relativity::spacetime::matter::Matter>) {
