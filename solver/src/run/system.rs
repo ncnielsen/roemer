@@ -60,8 +60,8 @@ impl Need {
     }
 }
 
-/// A step or a controller that failed. `result`, when given, is written as the output's `result` attribute (and
-/// the output written) before the loop returns `error`; without it the error is returned as it is.
+/// A step or a controller that failed. The loop writes the output with the `result` attribute "failed at t = …: <the
+/// error>", or `result` where it is given, and returns `error`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StepFailure {
     pub error: crate::Error,
@@ -72,13 +72,13 @@ pub struct StepFailure {
 }
 
 impl StepFailure {
-    /// An error returned as it is (no `result` attribute, the output not written).
+    /// An error, with the loop's text as `result`.
     pub fn raw(error: impl Into<crate::Error>) -> Self {
         let error = error.into();
         Self { offending_box: error.offending_box(), error, result: None }
     }
 
-    /// An error recorded in the output's `result` attribute.
+    /// An error with a text of its own for the output's `result` attribute.
     pub fn recorded(error: impl Into<crate::Error>, result: impl Into<String>) -> Self {
         let error = error.into();
         Self { offending_box: error.offending_box(), error, result: Some(result.into()) }

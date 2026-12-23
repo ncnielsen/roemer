@@ -11,10 +11,14 @@
 //!    ([`Observer::stop_request`]), the run ends cleanly: the end below with `result` = "stopped at t = …: <reason>";
 //! 6. [`Controller::after_observe`] for the controllers in order;
 //! 7. the progress line at the policy's cadence;
-//! 8. on a synced step [`System::quick_finite`]; a failure records `result`, writes and fails;
+//! 8. on a synced step [`System::quick_finite`];
 //! 9. the output written every 300 s;
-//! 10. [`System::step`] (not after the last step); a failure ends the run;
+//! 10. [`System::step`] (not after the last step);
 //! 11. [`Controller::after_step`] for the controllers in order.
+//!
+//! An error anywhere in these ends the run: `result` = "failed at t = …: <the error>", the output written with the rows
+//! observed until then, the last checkpoint kept (a resumed run does not have this `result`: a checkpoint is written
+//! before).
 //!
 //! At the end (runners): `timing`, [`System::finish`], `result`, the output written, the checkpoints removed. A run
 //! an observer ended goes through the same end ([`Ending::EndedByObserver`]). With [`CkSpec::keep_last`] a run that
@@ -24,7 +28,7 @@
 use crate::error::ResultExt;
 use super::controller::Controller;
 use super::observer::{ObserveCx, ObserverSlot};
-use super::system::{NanAtCheckpoint, Need, Progress, StepFailure, System};
+use super::system::{NanAtCheckpoint, Need, Policy, Progress, StepFailure, System};
 use super::Env;
 use crate::run::checkpoint::{self, Checkpoint, Section};
 use std::path::PathBuf;
@@ -72,10 +76,15 @@ fn write_output(env: &Env, spec: &DriveSpec) -> crate::Result<()> {
     }
 }
 
-/// End on a failure: record it if it asks to, and return its error.
+/// End on a failure: record it in the output, if the run writes one, and return its error.
 fn fail(f: StepFailure, env: &mut Env, spec: &DriveSpec) -> crate::Error {
-    if let Some(r) = &f.result {
-        env.out.set_attr("result", r);
+    if spec.output.is_some() || f.result.is_some() {
+        let result = f.result.unwrap_or_else(|| {
+            let m = f.error.message();
+            // (some errors begin with the time themselves)
+            if m.starts_with("t = ") { format!("failed at {m}") } else { format!("failed at t = {}: {m}", env.t) }
+        });
+        env.out.set_attr("result", &result);
         if let Err(e) = write_output(env, spec) {
             return and_unwritten(f.error, &e);
         }
@@ -125,14 +134,22 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
     let (first, steps) = (clock.first, clock.steps);
     let step_need = slots.iter().filter(|sl| sl.obs.has_every_step()).fold(Need::Nothing, |n, sl| n.or(sl.obs.needs()));
     let any_every_step = slots.iter().any(|sl| sl.obs.has_every_step());
-    let (mut last_write, mut last_ck) = (Instant::now(), Instant::now());
-    let mut last_kept = false;
     // a run that would end before it starts (resumed or branched with an earlier t_end) would do nothing and say that
     // it completed
     let t_first = sys.time_at(first).unwrap_or_else(|| clock.t(first));
     if first > steps || t_first > spec.t_end + 0.5 * clock.dt {
         return Err(crate::Error::config(format!("t_end = {} lies before the time t = {t_first} this run continues from: nothing to compute", spec.t_end)));
     }
+    run_steps(sys, slots, ctrls, env, spec, policy, step_need, any_every_step).map_err(|f| fail(f, env, spec))
+}
+
+/// The steps of [`drive`] and the end of the run; what fails is recorded there.
+#[allow(clippy::too_many_arguments)]
+fn run_steps<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls: &mut [Box<dyn Controller<S> + '_>], env: &mut Env, spec: &DriveSpec, policy: Policy, step_need: Need, any_every_step: bool) -> Result<Ending, StepFailure> {
+    let clock = env.clock;
+    let (first, steps) = (clock.first, clock.steps);
+    let (mut last_write, mut last_ck) = (Instant::now(), Instant::now());
+    let mut last_kept = false;
     for s in first..=steps {
         let t = sys.time_at(s).unwrap_or_else(|| clock.t(s));
         env.t = t;
@@ -169,7 +186,7 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
                 }
                 (Some(_), NanAtCheckpoint::Error) => {
                     let p = spec.checkpoint.as_ref().map(|c| c.path.display().to_string()).unwrap_or_default();
-                    return Err(crate::Error::checkpoint(format!("checkpoint: state not finite before step {s}: checkpoint refused, {p} and its .prev kept")));
+                    return Err(crate::Error::checkpoint(format!("checkpoint: state not finite before step {s}: checkpoint refused, {p} and its .prev kept")).into());
                 }
             }
         };
@@ -224,9 +241,7 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
             return Ok(Ending::EndedByObserver);
         }
         for c in ctrls.iter_mut() {
-            if let Err(f) = c.after_observe(sys, env) {
-                return Err(fail(f, env, spec));
-            }
+            c.after_observe(sys, env)?;
         }
         match policy.progress {
             Progress::Runner(k) if s % k == 0 => {
@@ -248,12 +263,7 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
             _ => {}
         }
         if fresh && !sys.quick_finite() {
-            let e = sys.on_non_finite(env);
-            env.out.set_attr("result", e.message());
-            return Err(match write_output(env, spec) {
-                Ok(()) => e,
-                Err(w) => and_unwritten(e, &w),
-            });
+            return Err(sys.on_non_finite(env).into());
         }
         if spec.output.is_some() && last_write.elapsed().as_secs() > 300 {
             let t0 = Instant::now();
@@ -263,14 +273,10 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
         }
         if s < steps {
             let t0 = Instant::now();
-            if let Err(f) = sys.step(env) {
-                return Err(fail(f, env, spec));
-            }
+            sys.step(env)?;
             env.times.add("evolution", t0);
             for c in ctrls.iter_mut() {
-                if let Err(f) = c.after_step(sys, env) {
-                    return Err(fail(f, env, spec));
-                }
+                c.after_step(sys, env)?;
             }
         }
     }
@@ -347,6 +353,109 @@ mod tests {
         assert!(matches!(e, crate::Error::Numerics { .. }), "{e:?}");
         assert!(e.message().starts_with("the shift has blown up; and the output could not be written: "), "{e}");
         std::fs::remove_file(&file).unwrap();
+    }
+
+    /// A system, an observer and a controller that fail at step 3, each in the place `at`.
+    #[derive(Clone, Copy)]
+    struct Fails {
+        at: &'static str,
+        s: usize,
+    }
+    impl Fails {
+        fn here(&self, at: &str, s: usize) -> crate::Result<()> {
+            if self.at == at && s == 3 { Err(crate::Error::device("broken")) } else { Ok(()) }
+        }
+    }
+    impl System for Fails {
+        fn kind(&self) -> crate::run::SystemKind {
+            crate::run::SystemKind::VacuumTree
+        }
+        fn policy(&self) -> Policy {
+            Policy { nan_at_checkpoint: NanAtCheckpoint::Skip, progress: Progress::Runner(1000), timing: false, scan_observers: false, finish: true, closing_lines: false }
+        }
+        fn sync(&mut self, s: usize, _fresh: bool, _need: Need) -> Result<(), String> {
+            self.s = s;
+            self.here("sync", s).map_err(|e| e.to_string())
+        }
+        fn quick_finite(&self) -> bool {
+            self.here("not finite", self.s).is_ok()
+        }
+        fn non_finite(&self) -> Option<String> {
+            None
+        }
+        fn save(&mut self) -> Result<Vec<Section>, String> {
+            self.here("save", self.s).map_err(|e| e.to_string())?;
+            Ok(Vec::new())
+        }
+        fn restore(&mut self, _ck: &Checkpoint, _mode: crate::run::Restore) -> crate::Result<()> {
+            Ok(())
+        }
+        fn view(&self) -> crate::run::SystemView<'_> {
+            crate::run::SystemView::Ext(&())
+        }
+        fn step(&mut self, env: &mut Env) -> Result<(), StepFailure> {
+            Ok(self.here("step", env.s)?)
+        }
+    }
+    impl crate::run::Observer for Fails {
+        fn has_every_step(&self) -> bool {
+            true
+        }
+        fn every_step(&mut self, cx: &mut ObserveCx) -> crate::Result<()> {
+            self.here("every_step", cx.s)
+        }
+        fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
+            self.here("observe", cx.s)?;
+            Ok(Some(vec![cx.t]))
+        }
+    }
+    impl Controller<Fails> for Fails {
+        fn name(&self) -> &'static str {
+            "fails"
+        }
+        fn after_observe(&mut self, _sys: &mut Fails, env: &mut Env) -> Result<(), StepFailure> {
+            Ok(self.here("after_observe", env.s)?)
+        }
+        fn after_step(&mut self, _sys: &mut Fails, env: &mut Env) -> Result<(), StepFailure> {
+            Ok(self.here("after_step", env.s)?)
+        }
+    }
+
+    /// Whatever ends a run, the output on disk says that it failed, when and why, and holds the rows observed until
+    /// then; the error keeps its kind; the last checkpoint stays and does not have the `result`.
+    #[test]
+    fn every_failure_is_in_the_output() {
+        let dir = std::env::temp_dir().join(format!("nr_fails_{}", std::process::id()));
+        for (at, rows) in [("sync", 3), ("save", 3), ("every_step", 3), ("observe", 3), ("after_observe", 4), ("not finite", 4), ("step", 4), ("after_step", 4), ("nowhere", 6)] {
+            let mut log = |_: &str| {};
+            let mut env = Env::new("x", None, Clock { t0: 0.0, dt: 0.5, first: 0, steps: 5 }, &mut log);
+            env.out.declare("rows", &["t"]);
+            let (out, ck) = (dir.join(format!("{at}.h5")), dir.join(format!("{at}.ckpt")));
+            let spec = DriveSpec { checkpoint: Some(CkSpec { path: ck.clone(), minutes: 0.0, header: toml::Table::new(), keep_last: false }), stop_after: None, output: Some(out.clone()), t_end: 2.5 };
+            let f = Fails { at, s: 0 };
+            let mut slots = [ObserverSlot { kind: "rows".into(), series: "rows".into(), every: 0.5, next: 0.0, layout: crate::run::SlotLayout::Next, obs: Box::new(f) }];
+            let r = drive(&mut f.clone(), &mut slots, &mut [Box::new(f)], &mut env, &spec);
+            let o = crate::run::output::RunOutput::read(&out).unwrap();
+            assert_eq!(o.series("rows").unwrap().rows.len(), rows, "{at}");
+            let result = o.attr("result").unwrap();
+            if at == "nowhere" {
+                assert_eq!((r.unwrap(), result), (Ending::Completed, "completed to t = 2.5"));
+                continue;
+            }
+            let e = r.unwrap_err();
+            assert_eq!(result, format!("failed at t = 1.5: {}", e.message()), "{at}");
+            assert!(e.message().contains(if at == "not finite" { "non-finite state" } else { "broken" }), "{at}: {e}");
+            match at {
+                "sync" => assert!(matches!(e, crate::Error::Other(_)), "{e:?}"),
+                "save" => assert!(matches!(e, crate::Error::Checkpoint { .. }), "{e:?}"),
+                "not finite" => assert!(matches!(e, crate::Error::Numerics { .. }), "{e:?}"),
+                _ => assert!(matches!(e, crate::Error::Device { .. }), "{at}: {e:?}"),
+            }
+            let kept = checkpoint::read(&ck, &|_| true).unwrap();
+            let held = kept.section("output").and_then(|s| s.as_bytes()).unwrap();
+            assert!(!held.windows(7).any(|w| w == b"failed "), "{at}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// A branch whose `t_end` lies before its checkpoint: refused (it computed nothing and said "completed").
