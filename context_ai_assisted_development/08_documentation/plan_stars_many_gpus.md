@@ -283,3 +283,32 @@ One mark is missed as it was set: C1-b (2). The others are met.
 **The papers' 512³** by `check`'s estimate: 120.2 GB on one card, 31.1 GB per card on four, 21.3 on six, 15.8 on eight. The processor's memory is the next limit: `check` asks for 251 GB, since the whole state, its observers and the start lie there. Spreading the cards does not change that.
 
 **Not tested:** everything under "Left for real cards"; cards of different speeds; the AMD build compiles in Rust, its kernels have not been compiled by hipRTC. The one-card kernel `cosmo_rhs` now calls shared functions: same values in emulation, its speed on a card not measured again.
+
+## 10. F1: design followed and pass marks, fixed before the code (23 December)
+
+**Scope.** A star of the cell-centred fluid (`FluidTree`) with one level, one box, coupled to Z4c, in blocks on several cards of one computer; in emulation only. In the library, not in run files: a run file with a star on one level is evolved by another code (`GpuFluidZ4c`), and stars on refinement trees come with F2 and F3, so `gpus` stays refused for both, by name. Also refused by name in `BlockedFluidTree`: more than one level (F2), a fixed spacetime (F2), tables (F3), magnetic fields (F4), neutrinos (F5).
+
+**Design.**
+- **First sub-step:** `block_pack` and `block_unpack` take two strides, so the values of a point may lie one after another (the fluid) or one field after another (the spacetime); `Post::pack` apart from `Mail::send`; several quantities share one opening of the mail (`Parcel`: each has its own range of it). Vacuum and cosmology call the same functions with the strides they had.
+- **Second:** `multi/star.rs`: `BlockedFluidTree`. Cuts along x and y at even indices; a block owns points [lo, hi) and the cells with the same indices. Halos: 3 points and 2 cells (MC), or 3 points below, 4 above, and 3 cells (WENO-Z, MP5, PPM); of the 4th layer of points only χ, γ̃ and α.
+- **Kernels:** `fluid_cells.cu` stays one text. Where a kernel turns a cell's index into a place, macros do it, switched by `FLUID_BLOCKS`, as `Z4C_BLOCKS` does in `z4c.cu`; without the switch the preprocessed one-card kernels are what they were, but for the names of functions' arguments. The Z4c stage is new (`multi/star.cu`): the rates of `z4c.cu`, then `fluid_lin`'s sum.
+- **A stage:** every block: metric, recovery (own cells and halo), faces, rates, stress-energy, Z4c stage, the fluid's sum; then one exchange of u and the spacetime. Nothing is computed while the borders travel (F6).
+- **Memory per block:** three states of the spacetime and of the fluid, which change places instead of being copied; q; the cells' metric. Work arrays once per card, for its largest block.
+- **Sums:** the budget's rows are whole in one block (no cut along z); planes and the box are summed on the processor, in the one-card order. The outflow's faces are gathered on the processor, which sums them with the processor's own functions.
+- **A failure:** each recovery launch of a step has its own flags on every card; the lowest cell of the first launch that failed on any card is named, as on one card.
+
+**Marks.** "Identical" = 0 values differ in any bit, from `GpuFluidTree` on one card and from the processor, after every step: the spacetime, u, q; and the budget with the outflow (as text of its bits), the counts of resets, the excision's flag. Halos and unused derivatives are NaN in emulation until they are filled; copies run as late as the events allow.
+
+| Mark | Test |
+|---|---|
+| F1-0 | the strides alone: the short tests GM1 to GM9, GM10 and GM11 as before, 0 values differ |
+| F1-a | a TOV star, MC, coupled to Z4c, 25 points: 2 cards, two blocks cut along x: identical after 1 step and after 20 |
+| F1-b | the same with WENO-Z, HLLC, the positivity limiter and an atmosphere profile, a boosted star; NewRad and plain radiative outer boundary; 1, 2 and 3 cards; blocks of about 8 and 12 cells, whole, and as chosen; in order, reversed, scattered: identical. MP5 and PPM once each on 2 cards. 5 random orders of the emulated streams |
+| F1-c, interventions | a star on one level with cells that make the paths act (τ < 0, failures below `reset_below` and `cold_below`, a capped momentum, excision, a strong-field reset, a zeroed face, inflow), several of them beside a cut: identical, each of these counts above 0 |
+| F1-d, failure | cells that cannot be recovered in two blocks, and in different stages: the same error text as one card, whatever the assignment |
+| F1-e, must change values | each alone on 2 cards: (1) a message of u left out; (2) the third layer of points left out; (3) the recovery not repeated in the halo; (4) the 4th upper layer left out with WENO-Z: NaN must appear; (5) halo cells counted too: the counters must differ; (6) a cut along z: the budget must differ in bits, in a case where the state does not; (7) no wait for the packing, (8) no wait for the mail, (9) no wait for the last copy |
+| F1-f | one card as before: the tests of `gpu/src/fluid_tree/tests.rs` that run in the suite pass unchanged |
+| F1-g | point by point: every halo cell and point has its owner's value, once; the starts are even, no block is thinner than 8 points; no cut along z |
+| Time | the new tests in the suite under 3 minutes with 2 threads |
+
+**Doubts written down before the code.** F1-e (3): the pressure's first guess and the final pressure of a converged recovery may agree to the last bit in many cells, but without it the halo keeps the q of the start of the step, so values must differ. F1-e (6) needs a row with several cells whose D the recovery changes on both sides of the cut; the case is chosen for that.
