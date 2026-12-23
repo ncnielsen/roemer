@@ -152,16 +152,16 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 
 | Observer | Keys (defaults) | Columns |
 |---|---|---|
-| `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms |
-| `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z; for two boson stars in the adjusted superposition also M_ADM_f, the mass with respect to the constant (not δ) to which their metric tends far away. Both carry a finite-radius error O(M/R) |
+| `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms over the points of that one level with r_in < r ≤ r_out, four points or more from its faces: an `r_out` beyond them covers only the part inside, and the log says so. A shell without a point is refused. The shell is about the first box of the level; in a run of stars on refined levels about the centre of the grid: on a level with a box per star it may hold no point, and the values are then NaN until a box reaches it |
+| `adm` | `radius` (0.8 × the coarsest half-width; at most, and by default no more than, 4 cells from its face), `n_theta` (16) | t, M_ADM, J_z; for two boson stars in the adjusted superposition also M_ADM_f, the mass with respect to the constant (not δ) to which their metric tends far away. Both carry a finite-radius error O(M/R) |
 | `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6); for a common horizon also `max_separation` (3 total masses), `retry_shrink` (off); for stars on refined levels `fast_below_lapse` (0.3) and `fast_every` (`every`/4, at least one coarse step): the cadence once the lapse at the centre is below the first | t, M_irr, mean_radius, residual, J_x, J_y, J_z (quasi-local angular momentum with the coordinate rotation vectors), M_H (Christodoulou mass), chi (dimensionless spin), J_akv (angular momentum with the approximate Killing vector, valid also for distorted horizons and coordinates), lambda_akv (the AKV's eigenvalue times R²: 0 for an exact Killing vector, 4 for the first non-Killing mode of a round sphere), M_2, M_3, M_4, J_2, J_3, J_4 (the horizon's mass and spin multipoles, Ashtekar et al. 2004; for Kerr these are the horizon's, not the field multipoles M(ia)ⁿ); in a star run instead t, M_irr, mean_radius, residual, rest_mass_outside |
 | `track` | — | t, x, y, z of each puncture (moved along −β); in a run of stars on refined levels, of each star (its centre of rest mass) |
-| `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad |
-| `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it |
+| `psi4` | `radius` (0.8 × the coarsest half-width; at most, and by default no more than, 6 cells from its face), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad |
+| `waves` | `radii` (one, as `psi4`), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it with 6 cells to spare (nearer to a box's face there is no Ψ₄) |
 | `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c (ρ and α at the grid centre; on refined levels from the finest box there, the rest mass summed over all levels) |
 | `tracers` | (star runs) one of `count` (tracers placed by rest mass, among cells with ρ > `rho_min`, default 100 ρ_atm), `points` with `box_min` and `box_max` (a lattice, optionally only where ρ > `rho_min`) or `positions` ([[x, y, z], …]); `integrate_every` (1: every coarse step), `unbound` ("bernoulli": −h u_t > 1, or "geodesic": −u_t > 1) | series `tracers`: t, moving, left, excised, unbound, unbound_mass (the count unbound times each tracer's rest mass, when placed by mass); and one series per tracer, `tracers_0001`, …: t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status (0 moving, 1 left the grid, 2 excised). [Neutron stars](fluids.md#tracer-particles) explains them |
 | `magnetic` | (star runs with `[fluid] mhd = true`) none | series `magnetic`: t, E_mag (½∫ W b² √γ d³x), divB_max and divB_L2 (the discrete ∇·B̃ over the composite grid), B_max (largest √(B_i B^i)). [Magnetic fields](magnetic-fields.md) |
-| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`; with `[fluid] mhd = true` the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells' ∇·B̃); boson and Proca stars `phi_re`, `phi_im`, `abs_phi`; scalar–Gauss–Bonnet runs `phi` and `alpha` only), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for visualisations: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a visualisation: [Output reference](outputs.md#3d-output-and-visualisations-the-fields-observer); `roemer check` reports the disk space |
+| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`; with `[fluid] mhd = true` the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells' ∇·B̃); boson and Proca stars `phi_re`, `phi_im`, `abs_phi`; scalar–Gauss–Bonnet runs `phi` and `alpha` only), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre; it must meet one of the levels) | 3D data for ParaView and VisIt, or a plane for visualisations: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a visualisation: [Output reference](outputs.md#3d-output-and-visualisations-the-fields-observer); `roemer check` reports the disk space |
 | `noether` | — (boson-star and Proca-star runs) | boson stars: t, N (the boson number, the Noether charge of the complex scalar field, summed over all boxes), max_abs_phi (the largest \|φ\| on the finest level); Proca stars: t, Q (the Noether charge of the Proca field), max_abs_Phi (the largest \|Φ\|, the scalar potential, on the finest level) |
 
 **A neutron star** (`kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
@@ -300,8 +300,8 @@ weak_equilibrium = true  # where equilibration is faster than the step, the blac
 [[observe]]
 kind = "neutrinos"       # t, then per radius r: r<r>_L_nue, _L_anue, _L_nux (erg/s), _N_… (1/s), _E_… (MeV); m1_fallbacks, m1_failures
 every = 1.0
-radii = [50.0, 100.0]    # default: 0.8 of the coarsest half-width
-n_theta = 16             # rings of the sphere's quadrature (default 16)
+radii = [50.0, 100.0]    # inside the coarsest level (default: 0.8 of its half-width); not with the leakage
+n_theta = 16             # rings of the sphere's quadrature (default 16); not with the leakage
 ```
 
 With M1 the `fields` observer can also write `nu_E` and `nu_flux_factor`. `roemer check` describes the scheme and
@@ -605,7 +605,8 @@ a different run file is refused, and so is one whose input files changed (a LORE
 at the same path, say): the checkpoint records each input file's size and SHA-256. The output keeps the program that
 started the run in `version` and `git_commit`; each program that resumed it adds its version, commit, the time and
 the run's time to `resumed_by`. Once a run has completed, running the same command again skips it (its output says
-`completed` and holds the same run file); `roemer run --rerun` computes it again.
+`completed` and holds the same run file); `roemer run --rerun` computes it again. The line names the version that computed it, if that is another one. A completed output of
+another run file, or one that cannot be read, is replaced, and `roemer run` says so.
 
 A completed run removes its checkpoints, unless the run file says `[checkpoint] keep_last = true`: then it keeps one
 checkpoint, of its last step (at `t_end`), as `checkpoints/<name>.ckpt`, and removes the earlier ones. Continue it to a

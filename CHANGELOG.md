@@ -38,6 +38,21 @@ All notable changes are recorded here. The format follows
 - **Old names are gone.** `roemer::cli::run_format_2`, `_from` and `_with` are `run_file(rf, text, name, out, log)` and `run_file_with(rf, text, name, out, from, registry, log)`.
   `roemer cluster` no longer reads `$NR_FARM_DIR` and `~/.nr-farm`: rename the folder to `~/.roemer-cluster`. The variables `NR_HIP_ARCH` and `NR_HORIZON_DEBUG` are
   `ROEMER_HIP_ARCH` and `ROEMER_HORIZON_DEBUG`.
+- **Spheres and shells that a grid cannot give are refused** (format 3; a format-2 file and `Simulation` still run, and the log says it). The spheres of `waves` and `psi4` must lie at least 6 cells
+  inside the coarsest level, that of `adm` 4 cells; see *Fixed*. The default radii keep these distances too. A `constraints` shell without a grid point is refused; it reported H = M = 0.
+  In a run of two stars the shell is about the centre of the grid; on a level with a box per star it holds no point until a box reaches it, and the values are now NaN there, which the log says.
+- **Also refused, by name,** because they were dropped or did nothing: `radii` and `n_theta` of the `neutrinos` observer with the leakage; its radii outside the grid; `correction_max` with
+  `opacity_correction = false`; a `fields` plane beside the grid; entries of `[excision] switch_off` that are not numbers; unknown keys in the job and
+  worker files of `roemer cluster`; a `k_star` whose waves the grid does not hold; and a run continued with a
+  `t_end` before the time it continues from, which computed nothing and said `completed`.
+
+### Fixed
+- **Ψ₄ on spheres close to a box's face was too small.** Ψ₄ is computed up to 5 points from a box's face and is zero beyond, and `waves` took each sphere on the finest box with 3 cells to
+  spare, so that the interpolation mixed in zeros. On an exact wave the (2,0) mode was 3 to 9 % too small at 4 cells and up to 27 % at 3, with a false (4,0) mode; from 6 cells on it is within 0.3 %. Each sphere now lies on
+  the finest box with 6 cells to spare. Outputs with a radius less than 6 cells inside a box's face should be computed again. The ADM mass on a sphere less than 4 cells from the face had the same fault.
+- **A solve that did not converge is an error** for Bowen–York data and for the initial data of the two extensions. It was used as if it had.
+- **What was silent is said:** the reason of a failure when the output cannot be written either; a failure ring that cannot be fetched from the card; an output that `roemer run` replaces; run
+  files that `roemer convert` has nothing to do for; the files that `roemer testbed` cannot write; jobs that `roemer cluster` cannot read.
 
 ### Added
 - **HDF5 outputs say their format:** the root attribute `output_format = 1` in a run's output, in the files of a `fields` observer and in failure snapshots.

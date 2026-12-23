@@ -465,3 +465,46 @@ and up to 0.20 of it appeared in (4,0), which the wave does not have (0.026 to 0
 | S2 | B: the radius of `adm` is refused beyond 4h from the face. At the largest radius allowed the mass equals that of the same data on a larger grid to 10⁻¹² |
 | S3 | C to L: each has a test that fails on the old code, and each message names the key or the file |
 | S4 | A run whose radii were good gives the same bits. Digests of the golden corpus change only for run files in the zones of A and B, and each is named with its reason |
+
+**Added while mending** (after the marks were fixed):
+
+| No. | Where | Fault | Class |
+|---|---|---|---|
+| M | `spacetime/gh/grid.rs` 625, `spacetime/sgb/run.rs` 167 | as C, for generalized harmonic and scalar–Gauss–Bonnet runs: no point gives a constraint of 0. Now not a number | wrong |
+| M2 | `systems/fluid_tree.rs` 412 | as C, with the *default* shell: in a run of two stars it is about the grid's centre, and on the finest level, the default, no star's box is there. H = M = 0 for the whole inspiral. Found by the golden case `refined_stars`. Now NaN, with a line in the log. Whether the shell should be about the star's box, as in vacuum, is a question for the Author | wrong |
+| N | `runner/reach.rs`, `cut_shells` | an `r_out` beyond the level's points: the norm covers the part inside only. Still computed, as the shell inside a cube is a fair choice; the log says it | misleading |
+| O | `cluster/src/lib.rs` 311 | a job whose files cannot be read is left out of the list; unknown keys in job and worker files are passed over. Now said, and refused | misleading |
+
+**Found and not mended**, for a decision or for others' branches:
+
+| Where | What | Class |
+|---|---|---|
+| `spacetime/z4c_grid.rs`, format 2 and `Simulation` | spheres in the zones of A and B are only warned of, not refused: a stored output of 0.9 lies there. Can be refused in 0.16 | wrong, but said |
+| `initial_data/einstein_maxwell.rs` 47, 138; `gpu/src/poisson.rs` 171; `pulse.rs` 245 | the inner linear solves inside the outer iteration are used without a look at their residual; only the outer change is checked. `solve_time_symmetric` says its residual, and no caller looks | possibly wrong |
+| `systems/fluid_tree.rs` 893, `vacuum_tree.rs` 588 and 625, `star_tracking.rs` 66, `gh/run.rs` 201 and 331, `sgb/run.rs` 125 | a failure there does not write the output nor its `result`: the file on disk is the last one written (up to 5 minutes older) and does not say that the run failed. The screen does. The same for an observer's error in `drive` | misleading |
+| `runner/refined_fluid.rs` 349 | a kept excision radius that cannot be read is left out without a line; the radius then comes from the last horizons alone | misleading |
+| `systems/fluid_tree.rs` 814 | a star in which no matter is found keeps its last centre without a line | misleading |
+| `systems/fluid_tree.rs` 97 | ghost cells that fell back count as none when a run goes from several cards to one | misleading |
+| `gpu/src/multi/run.rs` 254 | the error loses its kind | misleading |
+| `gh/run.rs`, `horizon` | a horizon that is not found is a row of zeros with found = 0, without a line; elsewhere NaN | harmless |
+| `roemer/src/cli.rs` 217 | `gpu_usable` does not give the driver's reason | misleading |
+| `run/output.rs` 144 | attributes that are not text are left out when an output is read | harmless |
+| `run/resume.rs` 259 | a checkpoint that cannot be looked into gives no identity, as one without | misleading |
+| `spacetime/cosmology/run.rs` 281 | the schedule ends at 10⁸ steps, whatever `t_end` is | wrong, out of reach in practice |
+| `[[observe]] every` below the time step | a row at every step, without a line | harmless |
+| `cce/cli.rs` 223 and 323 | a radius in the file that is not a number is taken as missing | harmless |
+| `--rerun` for GH, sGB and extension files | no effect: these always run again | harmless |
+
+*Not read in detail:* the single-card files of the GPU crate beyond their fall-backs, the FUKA and LORENE readers, the limits of the TOV and Proca solvers, the waves' post-processing.
+
+**The marks, as they came out** (processor only; nothing was run on a real card):
+
+| Mark | Result |
+|---|---|
+| S1 | **Partly missed.** Run files of format 3: met, with the exact wave as fixed. `Simulation` and format 2 only warn in the log: a stored 0.9 output has spheres in the zone, and a refusal would have broken them |
+| S2 | Met for format 3; format 2 warns |
+| S3 | **Partly missed.** C, D, E, F, H, I, J, K and L have tests. G has none: it needs a card that fails while its memory is read. P has none of its own (the test of D covers the function it calls). Not every test was run against the old code to see it fail |
+| S4 | **Missed as written.** It allowed new digests for the zones of A and B only; two changed, both because of C. `bl_single`: its run file, whose shell was empty, now has other radii and another level. `refined_stars`: only H = M = 0, which are now NaN; with the old line put back the old digest came out to the last bit. The other 15 cases are unchanged |
+
+**Results that used a sphere in the zone:** `benchmarks/results/black_holes/head_on_waves.md` (r = 18) and `benchmarks/runs/boson_stars/results_m11_0.14/README.md` (r = 60 and 120), both marked there and
+to be computed again; `verification/neutron-star-merger/miss` runs e2 and e5 (r = 300). The fine FUKA run (r = 100 and 200) lies at 5.96h, where the measured error is below 1 %.
