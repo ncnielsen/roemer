@@ -16,12 +16,16 @@
 //! | `[initial_data] velocity` (tov) | `[initial_data] radial_velocity` |
 //! | `[[initial_data.black_hole]]` (xcts) | `[[initial_data.puncture]]`, as for `kind = "punctures"` |
 //! | `[evolution] device` | `[device] kind` (not part of the checkpoint identity) |
+//! | `[device] out_of_core` | `[device] ram_expansion` (not part of the checkpoint identity) |
 //! | `[evolution] fluid_excision_lapse` (the name of 0.7 and 0.8) | `[fluid] excision_lapse` |
 //!
 //! Two combinations of format 2 have no format-3 spelling, because they mean nothing: `[gauge] initial_lapse =
 //! "pre-collapsed"` with the lapse and shift taken from the data (xcts, lorene, fuka), and `[grid] chain_points` without
 //! `chains_from`. Both were part of the checkpoint identity, so a format-2 file is still read with them ([`Compat`],
 //! the identity unchanged), and the upgraded text leaves them out with a note.
+//!
+//! A format-3 file with a key under its former name ([`RENAMED`]) is refused with the new name; [`rename_in_3`]
+//! rewrites it.
 
 use toml_edit::{DocumentMut, Item, Key, Table, TableLike};
 
@@ -62,8 +66,42 @@ pub const MOVES: &[KeyMove] = &[
     mv("grid", "chain_points", "grid.chains", "points"),
     mv("grid", "common_points", "grid.chains", "common_points"),
     mv("evolution", "device", "device", "kind"),
+    mv("device", "out_of_core", "device", "ram_expansion"),
     mv("evolution", "fluid_excision_lapse", "fluid", "excision_lapse"),
 ];
+
+/// Keys renamed within format 3: a file with the former name is refused with the new one, and
+/// `roemer upgrade` rewrites it ([`rename_in_3`]).
+pub const RENAMED: &[KeyMove] = &[mv("device", "out_of_core", "device", "ram_expansion")];
+
+/// The error for a format-3 file that has a key under its former name ([`RENAMED`]).
+pub(crate) fn former_name(root: &toml::Table) -> Result<(), String> {
+    for m in RENAMED {
+        if root.get(m.from.0).and_then(|t| t.as_table()).is_some_and(|t| t.contains_key(m.from.1)) {
+            return Err(format!("[{}] {} is now called {} (`roemer upgrade FILE` rewrites the file)", m.from.0, m.from.1, m.to.1));
+        }
+    }
+    Ok(())
+}
+
+/// The text of a format-3 run file with its keys under their present names ([`RENAMED`]), its comments kept; None when
+/// there is nothing to rename. The run is the same, and so are its checkpoint identities.
+pub fn rename_in_3(text: &str) -> Result<Option<String>, String> {
+    let mut doc: DocumentMut = text.parse().map_err(|e| format!("TOML: {e}"))?;
+    let root = doc.as_table_mut();
+    let mut renamed = false;
+    for m in RENAMED {
+        let has = |root: &Table, k: &str| table(root, &[m.from.0]).is_some_and(|t| t.contains_key(k));
+        if has(root, m.from.1) {
+            if has(root, m.to.1) {
+                return Err(format!("[{}] has both {} and {}, its present name: take the first out", m.from.0, m.from.1, m.to.1));
+            }
+            rename(root, &[m.from.0], m.from.1, m.to.1);
+            renamed = true;
+        }
+    }
+    Ok(renamed.then(|| doc.to_string()))
+}
 
 /// For a key that format 3 does not know in `section`: where format 3 has it, as a clause for the error message
 /// (empty when the key was not moved).
@@ -141,6 +179,9 @@ pub fn upgrade_2_to_3(text: &str) -> Result<Upgraded, String> {
             put(root, &["fluid"], "excision_lapse", e, At::Front, top);
         }
     }
+
+    // [device] out_of_core → ram_expansion
+    rename(root, &["device"], "out_of_core", "ram_expansion");
 
     // one initial-gauge key: [gauge] initial
     let lapse = table(root, &["gauge"]).and_then(|g| g.get("initial_lapse")).and_then(Item::as_str).map(str::to_string);

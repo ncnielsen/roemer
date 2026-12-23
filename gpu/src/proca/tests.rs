@@ -48,7 +48,7 @@ fn gpu_proca_rhs_matches_cpu() {
     }
 }
 
-/// GF30: a Proca star evolved with RK4 on the GPU (in-core) is computationally equivalent to the processor's evolution, every value
+/// GF30: a Proca star evolved with RK4 on the GPU is computationally equivalent to the processor's evolution, every value
 /// after six steps; the grid's kernels are chosen from its matter (`GpuZ4c::for_grid`).
 #[test]
 fn gpu_proca_evolution_matches_cpu() {

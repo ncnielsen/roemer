@@ -1,13 +1,13 @@
-# GPU and out-of-core
+# GPU and RAM expansion
 
 A graphics card can run a simulation many times faster than the processor, with the same results to the
 last bit. The question is mostly one of memory: does your grid fit on the card? This chapter explains the
-two ways the software uses a GPU, in-core when the grid fits and out-of-core when it doesn't, and how to
+two ways the software uses a GPU, the whole grid on the card when it fits and RAM expansion when it doesn't, and how to
 choose between them.
 
-## In-core
+## The whole grid on the card
 
-In-core is the simple case: the whole state lives in GPU memory, and it is copied back only for the
+This is the simple case: the whole state lives in GPU memory, and it is copied back only for the
 measurements that need it. In format 3 run files the measurements, Ψ₄ included, are made on the processor from that copy.
 
 
@@ -24,9 +24,12 @@ so the results stay computationally equivalent (identical to the last bit) to th
 To give you a sense of scale, on an RTX 4090 (24 GB) that is up to about 38 million points (a 335³ grid) with the
 low-storage integrator.
 
-## Out-of-core
+## RAM expansion
 
-When one uniform grid is too large for the card, out-of-core takes over, in the library (`OutOfCoreZ4cEvolver`) and in format 1 run files.
+With RAM expansion, one run on one graphics card can have a grid larger than the card's own memory: the computer's main
+memory (RAM) holds the whole grid, and parts of it move to the card in turn. The usual technical term is *out-of-core*.
+
+One uniform grid can use it in the library (`RamExpansionZ4cEvolver`) and in format 1 run files.
 Format 3 has it for stars on refinement trees ([below](#refinement-trees-larger-than-the-card)) and refuses the key for other runs.
 The state stays in pinned host memory and streams through the GPU in slabs of x-planes:
 - each slab carries a halo of 3 planes for the stencils;
@@ -34,29 +37,29 @@ The state stays in pinned host memory and streams through the GPU in slabs of x-
 - on NVIDIA cards uploads, kernels and downloads run on separate streams, so copies overlap with
   computation; on AMD cards they run one after another.
 
-The results are computationally equivalent to the in-core results.
+The results are computationally equivalent to those without it.
 
-Out-of-core the limit is host memory, about 770 bytes per point: 128 GB of RAM allows roughly 150
+The limit is host memory, about 770 bytes per point: 128 GB of RAM allows roughly 150
 million points. The price is speed, which is set by the PCIe link. On PCIe Gen 3 the transfers reach about
-18.5 GB/s, and a step takes about 2.7 times the in-core time (measured at n = 201).
+18.5 GB/s, and a step takes about 2.7 times as long as without RAM expansion (measured at n = 201).
 
 ### Refinement trees larger than the card
 
-Stars on refinement trees (two neutron stars with their chains of boxes, a star on refined grids) can go out-of-core
+Stars on refinement trees (two neutron stars with their chains of boxes, a star on refined grids) can use RAM expansion
 too. Add one key to `[device]`:
 
 ```toml
 [device]
 kind = "gpu"
-out_of_core = "auto"
+ram_expansion = "auto"
 ```
 
-It does two things. The first needs no host memory at all. In-core, every box keeps its own Runge–Kutta work arrays,
+It does two things. The first needs no host memory at all. Without the key, every box keeps its own Runge–Kutta work arrays,
 the states before and after its step that its children read for their ghost cells, its flux registers and the
 cells' metric of its spacetime, for the whole run, although a box needs them only while it and its children step.
 With the key they come from one pool shared by all boxes, so they exist once per level instead of once per box. For
 the frontier reproduction's coarse run (`verification/frontier-bns`: the field, the table and M1 neutrinos, eight levels, chains
-from level 7) the layout after the merger needs about 23.7 GB in-core by `roemer check`'s count (24.2 GB while the
+from level 7) the layout after the merger needs about 23.7 GB without the key by `roemer check`'s count (24.2 GB while the
 merged box is made), close to an RTX 4090's 24 GiB (25.8 GB), and the run did stop there, out of the card's memory.
 Pooled it needs about 21.1 GB (20.35 GB of buffers, the table and the driver's context), with every box on the card
 and nothing copied to or from host memory.
@@ -73,8 +76,8 @@ copied onto the card:
 - for its primitives at the end of its step.
 
 Afterwards only what changed is copied back. The plan is made again whenever boxes move or merge. The kernels are
-the in-core ones in the same order; only where the values wait between uses has changed, so the results are
-computationally equivalent to the in-core results and the processor's. Checkpoints are the same files too: the key is not part of a
+those used without it, in the same order; only where the values wait between uses has changed, so the results are
+computationally equivalent to those without it and the processor's. Checkpoints are the same files too: the key is not part of a
 run's identity, so you can resume a run with or without it.
 
 `roemer check` tells you what a run would do, at the start and after the chains' boxes merge (a cube of 2n − 1
@@ -83,10 +86,10 @@ points per chain level). For the frontier coarse file with the key:
 ```text
 on the GPU about 16.43 GB of its memory at the start (15.70 GB of buffers, 0.33 GB the table, 0.40 GB the driver's
 context), 23.74 GB after the stars' finest boxes merge into one of 137³ (about 24.17 GB at the merger itself, while
-the old boxes still exist); 0.79 GB more with the failure ring kept once a horizon exists (...); at the start
-out-of-core: every box on the card, the work arrays pooled: about 13.19 GB of a budget of 24.04 GB (in-core
-15.70 GB), nothing streamed (...); after the merger out-of-core: every box on the card, the work arrays pooled:
-about 20.35 GB of a budget of 24.04 GB (in-core 23.01 GB), nothing streamed (...)
+the old boxes still exist); 0.79 GB more with the failure ring kept once a horizon exists (...); at the start with
+RAM expansion: every box on the card, the work arrays pooled: about 13.19 GB of a budget of 24.04 GB (without RAM
+expansion 15.70 GB), nothing streamed (...); after the merger with RAM expansion: every box on the card, the work
+arrays pooled: about 20.35 GB of a budget of 24.04 GB (without RAM expansion 23.01 GB), nothing streamed (...)
 ```
 
 Without `memory_budget_gb` it plans for a 24 GiB card; at run time the card's own free memory decides, and the
@@ -95,7 +98,7 @@ smaller card, to leave room for something else on it, or to test the streaming o
 the budget for the tree yourself:
 
 ```toml
-out_of_core = "auto"
+ram_expansion = "auto"
 memory_budget_gb = 16
 ```
 
@@ -188,7 +191,7 @@ cargo test --release -p numerical-relativity-gpu --features emulate
 That checks the kernels' arithmetic and the order of the host's launches against the processor's Rust, for computational equivalence.
 It also behaves like a card where the host can get it wrong: copies to and from pinned host memory are
 asynchronous (a download lands in host memory only when the stream is synchronized), and buffers handed out by the
-out-of-core pool are filled with NaN rather than zeros. It doesn't check the device compilers themselves, or races
+pool of RAM expansion are filled with NaN rather than zeros. It doesn't check the device compilers themselves, or races
 that only real parallel threads show, so the tests on a card still decide. As a control, `NR_EMULATE_FLAGS="-march=native -ffp-contract=fast"` lets the compiler fuse, and
 the tests then fail at the first step.
 

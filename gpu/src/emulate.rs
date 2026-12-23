@@ -233,7 +233,7 @@ pub fn reset_device_peak() {
     CARD_BYTES.with_borrow_mut(|c| c.iter_mut().for_each(|c| c.1 = c.0));
 }
 
-/// For the out-of-core pool: fill a buffer handed out with NaN, as a card would hold whatever its last user left
+/// For the pool of RAM expansion: fill a buffer handed out with NaN, as a card would hold whatever its last user left
 /// (never zeros to rely on), so that a read of undefined values shows in the emulated tests.
 pub fn poison(buf: &mut CudaSlice<f64>) {
     flush();

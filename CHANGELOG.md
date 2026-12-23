@@ -26,20 +26,50 @@ All notable changes are recorded here. The format follows
     with `kind = "flat"` (†).
   - generalized harmonic files (†): `[grid] follow` without a black hole on two or more levels, `[evolution.gh] exponent` without `mu_l`, `[excision]
     buffer` without `from_horizon`, and `from_horizon` without a `horizon` observer.
+- **The setting for grids larger than the card's memory is called RAM expansion.** The results are unchanged.
+  - Run files of format 3: `[device] ram_expansion = "auto"` replaces `out_of_core = "auto"`, with the same meaning and the same default (off).
+    The former key is refused with a message that names the new one; `roemer upgrade FILE` rewrites it, and the run's checkpoints resume. A format-2
+    file keeps the former key; its upgrade has the new one.
+  - The lines of `roemer check` and of a run's log say "RAM expansion" and "without RAM expansion" (were "out-of-core" and "in-core"), for scripts
+    that read them.
+  - numerical-relativity-gpu, old → new:
+    - `evolvers::OutOfCoreZ4cEvolver` → `evolvers::RamExpansionZ4cEvolver`
+    - `evolvers::OutOfCoreLinearEvolver` → `evolvers::RamExpansionLinearEvolver`
+    - `OutOfCoreZ4c` → `RamExpansionZ4c`
+    - `OutOfCoreLinear` → `RamExpansionLinear`
+  - numerical-relativity, in `run::residency`, old → new:
+    - `GpuMemory::out_of_core` → `GpuMemory::ram_expansion`
+    - `BoxBytes::in_core` → `BoxBytes::without_expansion`
+    - `Plan::in_core_bytes` → `Plan::bytes_without_expansion`
+    - `in_core_bytes()` → `bytes_without_expansion()`
 - **The GPU evolvers refuse a grid they would treat wrongly:** `GpuZ4c::for_grid`, `GpuRefined::new`, `GpuRefinedTree::new` and the `evolvers` refuse
   a periodic grid, which they evolved with the radiative boundary, and a matter model without device functions (see Fixed).
   Also refused by name: the `GpuMatter` of a built-in model given with other parameters than the grid's (it was evolved with the given ones), and a
   refinement tree in which a box has another matter model than the root (it was evolved with the root's).
 
 ### Added
+- **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
+  which the `adm` observer did not know. Such runs get a fourth column, `M_ADM_f`: the same integral with that constant, taken from the initial
+  data (`Z4cGrid::adm_mass_far`, `InitialData::far_metric`). For the head-on at M/11.5 it is 2.3 % larger. `M_ADM` stays as it was, and
+  every other run's output is unchanged. A run resumed from an older checkpoint goes on without the new column.
 - **Boson stars: a head-on collision that runs through the merger** (`benchmarks/runs/boson_stars/head_on_soli_adjusted_m11.toml`, half the
   resolution of the published run, dissipation 0.5; plan and result beside it). The horizon appears at t = 112 and holds 0.98 of the
   total mass; the radiated energy is 5 to 10 % below the published value. A step, not a validation: one coarse resolution. With the default
   dissipation (0.1) the run stopped after the merger.
+- `run::runfile::upgrade::rename_in_3` and `RENAMED`: the keys renamed within format 3, and a file's text with them under their present names;
+  `roemer upgrade` uses it.
 - `GpuRefinedTree::with_matter` (a refinement tree with a matter model of your own, given as its `GpuMatter`), `GpuZ4c::for_grid_with`,
   `cosmology::GpuPeriodic::of_grid`, `Z4cGrid::boundary`.
 
 ### Fixed
+- **The last bits of XCTS initial data depended on the number of threads** (`kind = "xcts"`, `initial_data::xcts::solve`): the dot products of its
+  linear solver were plain parallel sums. They are now summed in the fixed order of the Poisson solver (`poisson::dot`), so a solve gives the same
+  bits on any number of threads. The results of XCTS runs, black holes and stars, therefore change in their last bits: in the golden case the
+  unknowns by at most 1.3e-16 and the output by at most 7e-16 relative; the solver's tolerance is 1e-10. No other kind of run changes.
+  Checkpoints of XCTS runs are not affected: a checkpoint holds the evolved fields, so it resumes to the same bits as before.
+- **A generalized harmonic or scalar–Gauss–Bonnet run stopped on one device did not resume on the other:** it was refused as "a checkpoint of another run
+  file", as `[device]` counted as part of the run, against the guide. The device no longer counts, nor do comments and spacing;
+  checkpoints written before resume too.
 - **A periodic grid outside cosmology on the GPU gave wrong results without a message** (`[grid] boundary = "periodic"`, for instance a black hole in a
   periodic box): it was evolved with the radiative boundary. It is now periodic, computationally equivalent to the processor, for
   vacuum and for the fields of boson and Proca stars. Runs on the processor and cosmological runs were right.

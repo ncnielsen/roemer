@@ -36,6 +36,8 @@ pub struct VacuumTree {
     /// `[grid] centre`, the punctures' total mass (for the observers).
     pub grid_centre: [f64; 3],
     pub total_mass: f64,
+    /// The constant the metric tends to far away, when it is not δ (for the `adm` observer).
+    pub far_metric: Option<[f64; 6]>,
     name: String,
 }
 
@@ -52,6 +54,7 @@ impl VacuumTree {
             first: 0,
             grid_centre: rf.grid.centre,
             total_mass: rf.initial_data.puncture_mass(),
+            far_metric: None,
             name: name.to_string(),
         }
     }
@@ -396,7 +399,12 @@ impl Observer for VacObserver {
             }
             "adm" => {
                 let (rad, nt) = (key_f64(o, "radius", 0.8 * half_width(r, 0)), key_usize(o, "n_theta", 16));
-                vec![t, r.levels[0][0].grid.adm_mass(rad, nt), r.levels[0][0].grid.adm_angular_momentum_z(rad, nt)]
+                let mut row = vec![t, r.levels[0][0].grid.adm_mass(rad, nt), r.levels[0][0].grid.adm_angular_momentum_z(rad, nt)];
+                // (a run resumed from a checkpoint written before this column existed goes on without it)
+                if let Some(far) = v.far_metric.filter(|_| cx.out.series(cx.series).is_some_and(|s| s.columns.len() == 4)) {
+                    row.push(r.levels[0][0].grid.adm_mass_far(rad, nt, &far));
+                }
+                row
             }
             "horizon" => self.horizon(v, cx),
             "track" => std::iter::once(t).chain(cx.shared.tracked.iter().flat_map(|p| *p)).collect(),
@@ -445,7 +453,7 @@ impl Observer for VacObserver {
 
 /// The observers of a vacuum run, with their series declared in `out` (the 3D output's last); `ext`: the extensions'
 /// observers ([`crate::run::registry::Registry::ext_observers`]; none: only built-in kinds).
-pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path::Path, out: &mut crate::run::output::RunOutput, ext: Vec<Option<crate::run::registry::BuiltObserver>>, n_tracked: usize) -> Result<Vec<ObserverSlot<'static>>, String> {
+pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path::Path, out: &mut crate::run::output::RunOutput, ext: Vec<Option<crate::run::registry::BuiltObserver>>, n_tracked: usize, far_metric: bool) -> Result<Vec<ObserverSlot<'static>>, String> {
     let names = crate::run::observer::series_names(&rf.observe);
     let mut ext = if ext.is_empty() { rf.observe.iter().map(|_| None).collect() } else { ext };
     // 3D output (`fields`): one HDF5 file per output and an XDMF file, described by two series in `out`
@@ -462,6 +470,7 @@ pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path:
         let cols: Vec<String> = match o.kind.as_str() {
             _ if x.is_some() => x.as_ref().map(|b| b.columns.clone()).unwrap_or_default(),
             "constraints" => vec!["t".into(), "H_rms".into(), "M_rms".into()],
+            "adm" if far_metric => vec!["t".into(), "M_ADM".into(), "J_z".into(), "M_ADM_f".into()],
             "adm" => vec!["t".into(), "M_ADM".into(), "J_z".into()],
             "horizon" => ["t", "M_irr", "mean_radius", "residual", "J_x", "J_y", "J_z", "M_H", "chi", "J_akv", "lambda_akv", "M_2", "M_3", "M_4", "J_2", "J_3", "J_4"].map(String::from).to_vec(),
             "track" => std::iter::once("t".to_string()).chain((1..=n_tracked).flat_map(|i| [format!("x{i}"), format!("y{i}"), format!("z{i}")])).collect(),
@@ -660,8 +669,10 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
         _ => None,
     };
     let tracked = stars.as_ref().map_or_else(|| rf.initial_data.puncture_positions(), |s| s.1.clone());
-    let mut slots = observers(rf, &r, name, out_dir, &mut out, ext, tracked.len())?;
+    let far_metric = if rf.observe.iter().any(|o| o.kind == "adm") { idata.as_ref().and_then(|d| d.far_metric()) } else { None };
+    let mut slots = observers(rf, &r, name, out_dir, &mut out, ext, tracked.len(), far_metric.is_some())?;
     let mut sys = VacuumTree::new(rf, r, None, name);
+    sys.far_metric = far_metric;
     let track: Box<dyn Controller<VacuumTree>> = match (stars, reg.initial_data_of(rf)?) {
         (Some((level, _)), Some(data)) => Box::new(super::star_tracking::TrackStars { level, data }),
         _ => Box::new(TrackPunctures),

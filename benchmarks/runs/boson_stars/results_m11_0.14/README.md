@@ -33,20 +33,24 @@ at 140 and 0.5 · 10⁻⁷ at 400, on shells out to r = 250. Nothing of note lef
 
 **The total mass itself is not known to 1.8 %.** The adjusted superposition leaves the metric far away at a constant below δ
 ([Boson stars](../../../../docs/guide/src/boson-stars.md)). In this run χ along the axes gives ψ = χ^(−1/4) → about 0.988, so
-γ → 0.955 δ, while the `adm` observer assumes δ. Four readings of the mass at t = 0:
+γ → 0.955 δ (the initial data give diag(0.9540, 0.9549, 0.9549)), while the `adm` observer assumes δ. Five readings of the mass at t = 0:
 
 | | M | m_irr / M |
 |---|---|---|
 | `adm` observer, sphere at 200 | 1.441 | 0.982 |
-| the same in coordinates in which γ → δ (estimate from χ alone) | 1.458 | 0.970 |
+| the same integral with the metric's true value far away (`M_ADM_f`), sphere at 200 | 1.475 | 0.960 |
+| that, extrapolated in 1/R from the spheres at 100 and 200 | 1.467 | 0.965 |
 | the two stars' masses with their speed, 2γM_BS | 1.434 | 0.987 |
 | that with the Newtonian attraction at this distance, −m²/d | 1.418 | 0.998 |
 
-They differ by 2.8 %, more than the gap to be explained. Superposed data also do not satisfy the constraints, and what
+They differ by 4.0 %, more than the gap to be explained. Superposed data also do not satisfy the constraints, and what
 the evolution makes of that part has not been separated here. So the gap is no evidence of a loss, and none is excluded either
-below about 3 %. The comparison of m_irr/M with the paper's 0.99 is no sharper than this.
+below about 4 %. The comparison of m_irr/M with the paper's 0.99 is no sharper than this.
 
 **It touches E_rad as well, by little.** Radius and time in the formula are coordinates. Far away the areal radius is √0.955 of r, and proper time
 runs 1.023 times faster than t (the lapse at r = 200 is 1.0159 throughout the run, which extrapolates to 1.023). E goes with the square of the first and
-the cube of the second: together +2.3 %, and −1.2 % if the mass of the table's second row divides it. So about +1 %, an
+the cube of the second: together +2.3 %, and −1.8 % if the table's third mass divides it. So about +0.5 %, an
 estimate, not applied to the numbers above. Whether the paper's value contains such a correction is not known to us.
+
+*(Corrected 23 December, 01:30: the first version of this section had an estimate of the second mass from χ alone, 1.458; the integral with the
+far metric known from the initial data, `M_ADM_f` of 0.14, replaces it.)*

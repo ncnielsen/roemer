@@ -7,8 +7,8 @@
 # 1228.8 (1814 km); level 8 the common region (169³, half-width 25.2) that holds both chains and where they merge;
 # level 9: one box of 117³ (half-width 8.7) per star, following it. After the merger the two finest boxes become one
 # of 233³ (half-width 17.4, 26 km). Memory: 37–42 GB at the start, 72–85 GB after the merger, the merged box alone
-# about 47 GB (README, "The grids"): not the RTX 4090, even with out-of-core refinement trees for the coarse boxes
-# (branch feat/out-of-core-trees, not yet merged: [evolution] out_of_core = "auto"); a card with 80–96 GB.
+# about 47 GB (README, "The grids"): not the RTX 4090, even with RAM expansion for the coarse boxes
+# ([device] ram_expansion = "auto"); a card with 80–96 GB.
 #
 # Paths are relative to verification/frontier-bns/, where roemer runs (cd there first). data/ is not in the repository:
 #   data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5   the table (1.1 GB), from data_recipe/ step 2

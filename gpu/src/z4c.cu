@@ -1010,7 +1010,7 @@ extern "C" __global__ void kphys_slab(const double* __restrict__ u, double* __re
 }
 
 // Weyl fields of the slab planes [dx0, dx0 + dnx) into wout (point-major, slab-local,
-// zero outside lo..hi−1 as the in-core kernel leaves it); u, kp hold planes from ux0.
+// zero outside lo..hi−1 as the kernel of a whole grid leaves it); u, kp hold planes from ux0.
 extern "C" __global__ void weyl_slab(const double* __restrict__ u, const double* __restrict__ kp, int ux0, int unx,
                                      double* __restrict__ wout, int dx0, int dnx, int n, int lo, int hi, double h) {
     long nn = (long)n * n;
@@ -1235,7 +1235,7 @@ extern "C" __global__ void z4c_rk4_band(const double* __restrict__ x, const doub
     for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, (long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
 }
 
-// ---- out-of-core (slab) versions ----
+// ---- slab versions, for RAM expansion ----
 // u: x-planes [ux0, ux0 + unx) with halo; du: the slab's own planes [dx0, dx0 + dnx).
 extern "C" __global__ void z4c_lsrk_stage_slab(const double* __restrict__ u, int ux0, int unx,
                                                double* __restrict__ du, int dx0, int dnx,
@@ -1258,7 +1258,7 @@ extern "C" __global__ void z4c_lsrk_stage_slab(const double* __restrict__ u, int
 }
 
 // out (slab planes [dx0, dx0 + dnx)) = u (planes from ux0) + c·du, the update of
-// axpy_inplace with the same operation, so out-of-core steps equal in-core ones bitwise.
+// axpy_inplace with the same operation, so steps with RAM expansion equal those without it bitwise.
 extern "C" __global__ void lsrk_update_slab(const double* __restrict__ u, int ux0, int unx,
                                             const double* __restrict__ du, double* __restrict__ out,
                                             int dx0, int dnx, int n, int nf, double c) {

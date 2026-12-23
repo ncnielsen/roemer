@@ -17,6 +17,9 @@ child are cut at the same places, so little passes between levels on different c
 an estimate); that is planned, not built. For every level the quickest is taken of: cut by speed, one whole box per card,
 everything on the fastest card. Left out: observers and files.
 
+Checked on 23 December 2026 on one RTX 4090: every phase of A and five of six of B, measured, take 3 to 5 % less than
+calculated here.
+
 Corrected on 23 December 2026: the first version used the one-card program's 22.5 ns throughout, counted the traffic
 between levels twice, took the cuts of the levels as independent, and always cut every level.
 """
@@ -82,10 +85,10 @@ def points(boxes):
 
 
 def card_memory(run):
-    """GB on all cards together in the largest phase, halos of 48³ blocks counted (an upper estimate)."""
+    """GB on all cards together in the largest phase: fitted to the block program's own estimates (within 2 %), which its
+    measured use confirms."""
     bx = run.boxes(len(run.phases()) - 1)
-    p, fin, big = points(bx), bx[-1][1] ** 3 * bx[-1][2], max(n ** 3 * m for _, n, m in bx)
-    return ((p * 1.42 + (p - fin) * 2) + big * 3 * 1.42) * BYTES / 1e9
+    return (2.42 * points(bx) + 1.9 * max(n ** 3 * m for _, n, m in bx)) * BYTES / 1e9
 
 
 def box_time(n, refined):

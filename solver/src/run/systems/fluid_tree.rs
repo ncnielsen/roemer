@@ -51,7 +51,7 @@ pub struct FluidTreeSystem {
     /// The budget's paths already named in the log, the first zero flux logged.
     path_logged: Vec<bool>,
     zero_logged: bool,
-    /// Out of core on the GPU: the plan last named in the log (it changes when boxes merge).
+    /// With RAM expansion on the GPU: the plan last named in the log (it changes when boxes merge).
     memory_logged: Option<String>,
     t_end: f64,
     name: String,
@@ -62,7 +62,7 @@ pub struct FluidTreeSystem {
 }
 
 impl FluidTreeSystem {
-    /// Out of core on the GPU (`[device] out_of_core`): the plan in the log at the start and whenever it changes
+    /// With RAM expansion on the GPU (`[device] ram_expansion`): the plan in the log at the start and whenever it changes
     /// (boxes merged), at time `t`.
     fn log_memory(&mut self, env: &mut Env, t: Option<f64>) {
         let Some(m) = self.gpu.as_ref().and_then(|g| g.memory_report(false)) else { return };

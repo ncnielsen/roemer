@@ -796,9 +796,9 @@ fixed. On a 24 GB card that's around 8 million points coupled, for example two s
 three levels below a 129³ root.
 The magnetic field, a table's Y_e and temperature, and M1 neutrinos add their own buffers (M1 alone about 1.2 kB
 per cell with its registers and work arrays); `roemer check` counts each of them, the table and the driver's
-context, at the start and after the chains' boxes merge. `[device] out_of_core = "auto"` shares the work arrays
+context, at the start and after the chains' boxes merge. RAM expansion (`[device] ram_expansion = "auto"`) shares the work arrays
 between the boxes and, if that is not enough, keeps the coarse boxes in host memory (see
-[GPU and out-of-core](gpu.md#refinement-trees-larger-than-the-card)).
+[GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)).
 
 These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing every value with the processor:
 
@@ -815,7 +815,7 @@ These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing
 | GF16 | a NaN in a covered cell (two levels, coupled, WENO-Z, HLLC and the limiter): the same resets, counted the same |
 | GR15 | imported LORENE data (a synthetic data set) on two levels from a run file, with tracers, straight and stopped and resumed |
 | GF18–GF20, GR24 | the magnetic field: see [Magnetic fields](magnetic-fields.md#on-the-gpu) |
-| GR34–GR36 | out-of-core (see [GPU and out-of-core](gpu.md#refinement-trees-larger-than-the-card)): the frontier physics (table, M1, the field, coupled) on three levels whose chain boxes move and merge, in-core and with every box on the card, a mixed plan and every box in host memory; the memory estimate against what the card allocates; the frontier combination from a run file with the key, straight and resumed |
+| GR34–GR36 | RAM expansion (see [GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)): the frontier physics (table, M1, the field, coupled) on three levels whose chain boxes move and merge, without RAM expansion and with every box on the card, a mixed plan and every box in host memory; the memory estimate against what the card allocates; the frontier combination from a run file with the key, straight and resumed |
 
 On one level, GF11 (in the `fluid` tests) does the same for all 16 combinations with the spacetime fixed, one per
 reconstruction coupled to Z4c, and a slab running into the atmosphere where the positivity limiter acts. Without a

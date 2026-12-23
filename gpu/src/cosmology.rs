@@ -13,8 +13,8 @@
 //!
 //! Memory: the state and the right-hand side (`GpuZ4c`'s u and r), the step's start and the RK4 sum, the fluid's
 //! primitive states and one field of NewRad weights `GpuZ4c` keeps: 4 × 26 + 4 + 1 = 109 values, 872 bytes per
-//! padded point (a vacuum grid: 4 × 22 + 1 = 89). 256³ (262³ padded) takes 15.7 GB, in core on a 24 GB card;
-//! 512³ (518³ padded) 121 GB, in core only on a card of more than 128 GB (H200).
+//! padded point (a vacuum grid: 4 × 22 + 1 = 89). 256³ (262³ padded) takes 15.7 GB, which a 24 GB card holds;
+//! 512³ (518³ padded) 121 GB, which needs a card of more than 128 GB (H200).
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::{blocks, Gpu, GpuMatter, GpuZ4c, Storage};

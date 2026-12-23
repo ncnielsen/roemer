@@ -80,7 +80,7 @@ __device__ void matter_radiative(int f, double* asym, double* speed);
 - `MatterDerivs` has `dgamma[3][6]`, `dalpha[3]`, `dbeta[3][3]`, and `df[field][3]`.
 - `Matter` (the output) has `rho`, `s_i[3]`, `s_ij[6]` and `s`.
 
-The same struct is used in-core and out-of-core.
+The same struct is used without and with RAM expansion.
 
 ```rust,no_run
 # use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
