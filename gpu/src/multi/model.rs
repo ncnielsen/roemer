@@ -1,76 +1,128 @@
 //! What a stage of one level takes on the slowest card, predicted from its cuts: with it the planner chooses how to cut
-//! ([`choose`]). It decides speed only; the result of a run is the same for every choice.
-//!
-//! The constants are fitted to an RTX 4090's times of uniform grids and of a binary's boxes in blocks (`plan_multi_gpu.md`,
-//! S0), with 22 fields. The two for copies between cards are assumed.
+//! ([`choose`]). It decides speed only; the result of a run is the same for every choice. Every number of a card or a
+//! connection comes from [`Machine`].
 
 use super::cuts::{Brick, Cuts};
 use super::layout::{BoxAt, LevelPlan, Options};
-use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use super::machine::Machine;
 
-/// Seconds: for every launch of a stage, whatever its size; per point it computes; per halo point copied; per band point
-/// filled from the parent, with all else that joins two levels.
-const LAUNCH: f64 = 83e-6;
-const POINT: f64 = 13.7e-9;
-const HALO: f64 = 2.2e-9;
-const BAND_POINT: f64 = 20.6e-9;
-/// Seconds before the first byte from another card arrives, and bytes per second each way.
-const MESSAGE: f64 = 40e-6;
-const BETWEEN: f64 = 15e9;
 /// At most this many blocks per card and level.
 const MOST_BLOCKS: usize = 8;
 
-/// Halo points each card copies from its own blocks, receives and sends.
-struct Halos {
-    near: Vec<usize>,
-    far: Vec<usize>,
-    sent: Vec<usize>,
-}
+/// Points that travel, from each card to each card.
+pub(super) type Traffic = Vec<Vec<usize>>;
 
-fn halos(level: &LevelPlan, cards: usize) -> Halos {
-    let (mut near, mut far, mut sent) = (vec![0; cards], vec![0; cards], vec![0; cards]);
+pub(super) fn halos(level: &LevelPlan, cards: usize) -> Traffic {
+    let mut points = vec![vec![0; cards]; cards];
     for s in &level.spots {
         for o in level.spots.iter().filter(|o| o.bx == s.bx && s.stored.meets(&o.own) && o.own != s.own) {
-            let halo = s.stored.common(&o.own).points();
-            if o.card == s.card {
-                near[s.card] += halo;
-            } else {
-                far[s.card] += halo;
-                sent[o.card] += halo;
-            }
+            points[o.card][s.card] += s.stored.common(&o.own).points();
         }
     }
-    Halos { near, far, sent }
+    points
 }
 
-/// Seconds for one stage of `level` on its slowest card; `speeds`: of the cards, the fastest 1.
-pub fn stage_time(level: &LevelPlan, refined: bool, speeds: &[f64]) -> f64 {
-    time_with(&halos(level, speeds.len()), level, refined, speeds)
+/// Seconds until everything has arrived, for each card. Within a computer a card's messages follow each other; what goes
+/// between two computers shares one cable.
+pub(super) fn travel(points: &Traffic, m: &Machine) -> Vec<f64> {
+    let cards = points.len();
+    let bytes = |a: usize, b: usize| (8 * m.fields * points[a][b]) as f64;
+    let apart = |a: usize, b: usize| m.cards[a].computer != m.cards[b].computer;
+    let mut time = vec![0.0; cards];
+    // the cable: seconds each way, and its delay
+    let (mut way, mut cable_delay) = ([0.0; 2], 0.0f64);
+    for a in 0..cards {
+        for b in (0..cards).filter(|&b| apart(a, b) && points[a][b] > 0) {
+            let (delay, bandwidth) = m.between(a, b);
+            way[m.cards[a].computer.min(1)] += bytes(a, b) / bandwidth;
+            cable_delay = cable_delay.max(delay);
+        }
+    }
+    for (c, time) in time.iter_mut().enumerate() {
+        let (mut into, mut out, mut first, mut far) = (0.0, 0.0, 0.0f64, false);
+        for o in (0..cards).filter(|&o| o != c && points[o][c] + points[c][o] > 0) {
+            if apart(c, o) {
+                far = true;
+                continue;
+            }
+            let (delay, bandwidth) = m.between(c, o);
+            (into, out, first) = (into + bytes(o, c) / bandwidth, out + bytes(c, o) / bandwidth, first.max(delay));
+        }
+        *time = first + f64::max(into, out) + if far { cable_delay + way[0].max(way[1]) } else { 0.0 };
+    }
+    time
 }
 
-fn time_with(Halos { near, far, sent }: &Halos, level: &LevelPlan, refined: bool, speeds: &[f64]) -> f64 {
-    let cards = speeds.len();
+/// Seconds of a stage on one card.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct StageTime {
+    /// Points computed, bands filled from the parent, borders packed and unpacked.
+    pub computing: f64,
+    pub bands: f64,
+    pub copying: f64,
+    /// For other cards' borders, once the inner points are done.
+    pub waiting: f64,
+}
+
+impl StageTime {
+    pub fn all(&self) -> f64 {
+        self.computing + self.bands + self.copying + self.waiting
+    }
+}
+
+/// A stage of `level` on its slowest card.
+pub fn stage(level: &LevelPlan, refined: bool, m: &Machine) -> StageTime {
+    let points = halos(level, m.cards.len());
+    stage_with(&points, &travel(&points, m), level, refined, m)
+}
+
+/// Seconds for one stage of `level` on its slowest card.
+pub fn stage_time(level: &LevelPlan, refined: bool, m: &Machine) -> f64 {
+    stage(level, refined, m).all()
+}
+
+fn stage_with(halos: &Traffic, travel: &[f64], level: &LevelPlan, refined: bool, m: &Machine) -> StageTime {
+    let cards = m.cards.len();
     let (mut inner, mut border, mut band) = (vec![0.0; cards], vec![0.0; cards], vec![0; cards]);
-    let launch = |b: &Brick| LAUNCH + POINT * b.points() as f64;
     for (b, s) in level.spots.iter().enumerate() {
+        let launch = |b: &Brick| m.launch(s.card) + m.point(s.card) * b.points() as f64;
         let pieces = level.pieces(b, refined);
         inner[s.card] += pieces.inner.iter().map(launch).sum::<f64>();
         border[s.card] += pieces.border.iter().map(launch).sum::<f64>();
         band[s.card] += s.own.points() - level.region(s, refined).points();
     }
-    let time = |c: usize| {
-        let travel = if far[c] + sent[c] > 0 { MESSAGE + (8 * Z4C_FIELDS * far[c].max(sent[c])) as f64 / BETWEEN } else { 0.0 };
-        let here = |seconds: f64| seconds / speeds[c];
-        here(HALO * near[c] as f64) + here(inner[c]).max(travel) + here(HALO * far[c] as f64 + border[c] + BAND_POINT * band[c] as f64)
+    let time = |c: usize| StageTime {
+        computing: inner[c] + border[c],
+        bands: m.band(c) * band[c] as f64,
+        copying: m.halo(c) * halos.iter().map(|from| from[c]).sum::<usize>() as f64,
+        waiting: (travel[c] - inner[c]).max(0.0),
     };
-    (0..cards).map(time).fold(0.0, f64::max)
+    (0..cards).map(time).fold(StageTime::default(), |a, b| if b.all() > a.all() { b } else { a })
+}
+
+/// What [`choose`] may use.
+#[derive(Clone, Debug)]
+pub struct Among<'a> {
+    pub machine: &'a Machine,
+    /// The share of every card in proportion to these; 0: none.
+    pub weights: Vec<f64>,
+    /// Points of a block at most (a card's memory may be too small for more).
+    pub largest: usize,
+}
+
+impl<'a> Among<'a> {
+    /// All cards, by their speed.
+    pub fn all(machine: &'a Machine) -> Self {
+        Self { machine, weights: machine.speeds(), largest: usize::MAX }
+    }
 }
 
 /// The quickest plan of a level: for block sizes from the whole box down, every box in as few blocks as keep them below that
 /// size, computed whole or in pieces ([`LevelPlan::pieces`]).
-pub fn choose(boxes: &[BoxAt], refined: bool, options: &Options, speeds: &[f64]) -> LevelPlan {
-    let cards = speeds.len();
-    let most = if cards == 1 { boxes.len() } else { boxes.len().max(MOST_BLOCKS * cards) };
+pub fn choose(boxes: &[BoxAt], refined: bool, options: &Options, among: &Among) -> LevelPlan {
+    let m = among.machine;
+    let used: Vec<usize> = (0..m.cards.len()).filter(|&c| among.weights[c] > 0.0).collect();
+    let most = if used.len() == 1 && among.largest == usize::MAX { boxes.len() } else { boxes.len().max(MOST_BLOCKS * used.len()) };
     // the cuts of a box of n points, fewest blocks and then least surface first, with the points of the largest block
     let cuts_of = |n: usize| {
         let k_most = Cuts::most(n).min(most);
@@ -89,28 +141,37 @@ pub fn choose(boxes: &[BoxAt], refined: bool, options: &Options, speeds: &[f64])
     let mut sizes: Vec<usize> = each.iter().flatten().map(|c| c.1).collect();
     sizes.sort_unstable_by(|a, b| b.cmp(a));
     sizes.dedup();
+    // (blocks as small as allowed, if none is small enough)
+    let least = each.iter().map(|all| all.iter().map(|c| c.1).min().expect("a whole box")).max().expect("a box");
+    sizes.retain(|&s| s <= among.largest.max(least));
     let mut best: Option<(f64, LevelPlan)> = None;
-    let work = |b: &BoxAt| {
-        let (all, inner) = (b.n.pow(3), if refined { b.interior().points() } else { b.n.pow(3) });
-        POINT * inner as f64 + BAND_POINT * (all - inner) as f64
+    // if a card did everything, without the launches
+    let alone = |c: usize| {
+        let work = |b: &BoxAt| {
+            let (all, inner) = (b.n.pow(3), if refined { b.interior().points() } else { b.n.pow(3) });
+            m.point(c) * inner as f64 + m.band(c) * (all - inner) as f64
+        };
+        boxes.iter().map(work).sum::<f64>()
     };
-    let shared: f64 = boxes.iter().map(work).sum();
+    let alone: Vec<f64> = used.iter().map(|&c| alone(c)).collect();
     for size in sizes {
         let cuts: Option<Vec<Cuts>> = boxes.iter().zip(&each).map(|(b, all)| all.iter().find(|c| c.1 <= size).map(|c| Cuts::in_pieces(b.n, c.0))).collect();
         let Some(cuts) = cuts else { break };
         let blocks = cuts.iter().map(Cuts::count).sum::<usize>();
-        if blocks > most {
+        if blocks > most && best.is_some() {
             break;
         }
         // the slowest card takes at least what each would if all shared perfectly and nothing travelled
-        if best.as_ref().is_some_and(|b| (LAUNCH * blocks as f64 + shared) / speeds.iter().sum::<f64>() >= b.0) {
+        let shared = || 1.0 / used.iter().zip(&alone).map(|(&c, t)| 1.0 / (t + m.launch(c) * blocks as f64)).sum::<f64>();
+        if best.as_ref().is_some_and(|b| shared() >= b.0) {
             continue;
         }
-        let mut plan = LevelPlan::cut(boxes.to_vec(), cuts, options.assign, speeds);
-        let halos = halos(&plan, cards);
+        let mut plan = LevelPlan::cut(boxes.to_vec(), cuts, options.assign, &among.weights);
+        let halos = halos(&plan, m.cards.len());
+        let travel = travel(&halos, m);
         for pieces in [false, true].into_iter().filter(|p| options.pieces.unwrap_or(*p) == *p) {
             plan.in_pieces = pieces;
-            let time = time_with(&halos, &plan, refined, speeds);
+            let time = stage_with(&halos, &travel, &plan, refined, m).all();
             if best.as_ref().is_none_or(|b| time < b.0) {
                 best = Some((time, plan.clone()));
             }
@@ -140,8 +201,8 @@ mod tests {
 
     /// Seconds of a coarse step.
     fn step(boxes: &Boxes, options: &Options, cards: usize) -> f64 {
-        let speeds = vec![1.0; cards];
-        boxes.iter().enumerate().map(|(l, n)| (4 << l) as f64 * stage_time(&LevelPlan::new(level(n), l > 0, options, &speeds), l > 0, &speeds)).sum()
+        let m = Machine::of_saved(22, cards);
+        boxes.iter().enumerate().map(|(l, n)| (4 << l) as f64 * stage_time(&LevelPlan::new(level(n), l > 0, options, &m), l > 0, &m)).sum()
     }
 
     /// R-a: a coarse step of R1's boxes on the RTX 4090 (S0). The constants were fitted to the uniform grids and the boxes apart; the
@@ -163,7 +224,7 @@ mod tests {
     fn one_card_keeps_whole_boxes() {
         for n in [vec![24], vec![97], vec![149], vec![45, 45], vec![193]] {
             for refined in [false, true] {
-                assert_eq!(LevelPlan::new(level(&n), refined, &Options::default(), &[1.0]).spots.len(), n.len());
+                assert_eq!(LevelPlan::new(level(&n), refined, &Options::default(), &Machine::of_saved(22, 1)).spots.len(), n.len());
             }
         }
     }
@@ -183,9 +244,9 @@ mod tests {
             for (when, b) in [("apart", apart), ("merged", merged)] {
                 let mut line = format!("{name} {when}: speed-up");
                 for cards in 1..=8 {
-                    let speeds = vec![1.0; cards];
+                    let m = Machine::of_saved(22, cards);
                     for (l, n) in b.iter().enumerate() {
-                        let time = |o: &Options| stage_time(&LevelPlan::new(level(n), l > 0, o, &speeds), l > 0, &speeds);
+                        let time = |o: &Options| stage_time(&LevelPlan::new(level(n), l > 0, o, &m), l > 0, &m);
                         let chosen = time(&Options::default());
                         for target in [24, 32, 48, 64, 97, 1000] {
                             assert!(chosen <= time(&about(target)), "{name} {when}, {cards} cards, level {l}: blocks of about {target} are quicker");
@@ -197,10 +258,11 @@ mod tests {
             }
         }
         // (the best of three: other programs may be running)
+        let m = Machine::of_saved(22, 8);
         let all_levels = || {
             let t = std::time::Instant::now();
             for (l, n) in runs[4].2.iter().enumerate() {
-                LevelPlan::new(level(n), l > 0, &Options::default(), &[1.0; 8]);
+                LevelPlan::new(level(n), l > 0, &Options::default(), &m);
             }
             1e3 * t.elapsed().as_secs_f64()
         };

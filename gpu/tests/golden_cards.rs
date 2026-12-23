@@ -42,6 +42,13 @@ fn cards(n: usize) -> String {
     format!("kind = \"gpu\"\ngpus = {n}\nblock_points = 8")
 }
 
+/// The same with the numbers of two equal cards given, not measured (as measured beside other programs, one card may be so slow that it
+/// gets no part of a small level).
+fn two_alike() -> String {
+    let card = "[[device.machine.card]]\nfree_memory_gb = 24\nlaunch_us = 83\npoint_ns = 13.7\nhalo_point_ns = 2.2\nband_point_ns = 20.6\n";
+    format!("{}\n{card}{card}[[device.machine.link]]\nbetween = \"cards\"\ndelay_us = 40\ngb_per_s = 15\n", cards(2))
+}
+
 /// Whether the machine has `n` cards.
 fn present(n: usize) -> bool {
     let has = numerical_relativity_gpu::device::card_count();
@@ -79,7 +86,7 @@ fn on_two_cards(name: &str) {
         return;
     }
     let dir = scratch(&format!("cards_{name}"));
-    let (result, log) = run(name, &dir, &cards(2), None);
+    let (result, log) = run(name, &dir, &two_alike(), None);
     spread(name, &log, 2);
     is_the_recorded(name, &dir, &result);
     let _ = std::fs::remove_dir_all(&dir);
@@ -90,7 +97,7 @@ macro_rules! golden_on_two_cards {
 }
 golden_on_two_cards!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum);
 
-/// S5-b: one step on each device in turn, a checkpoint between them; the last goes to the end.
+/// S5-b (and measured numbers: those of `two_alike` are not given here): one step on each device in turn, a checkpoint between them; the last goes to the end.
 fn in_legs(tag: &str, legs: &[&str]) {
     if !present(3) {
         return;
@@ -127,7 +134,7 @@ fn a_processors_checkpoint_on_two_cards() {
     let (name, dir) = ("fx_vacuum", scratch("cards_fixture"));
     std::fs::create_dir_all(dir.join("checkpoints")).unwrap();
     std::fs::copy(fixture_path(name), dir.join(format!("checkpoints/{name}.ckpt"))).unwrap();
-    let (result, log) = run(name, &dir, &cards(2), None);
+    let (result, log) = run(name, &dir, &two_alike(), None);
     spread(name, &log, 2);
     assert!(log.iter().any(|l| l.contains("resuming")), "{log:?}");
     let d = digest_dir(&dir, name, &result, &RESUME_ONLY_ATTRS);
@@ -148,25 +155,33 @@ fn too_few_cards_is_an_error() {
     }
 }
 
-/// S5-d: too little memory: the error names the card, the level and the bytes.
+/// S5-d: memory that is gone although it was free when the run was planned (here: the numbers given say so): the error names the
+/// card, the level and the bytes. P-f: what is measured as free is refused before anything is allocated.
 #[cfg(feature = "emulate")]
 #[test]
 fn too_little_memory_is_an_error() {
     use numerical_relativity_gpu::device::{card_bytes, reset_device_peak, set_card_limit};
     let dir = scratch("cards_memory");
+    let given = two_alike();
     reset_device_peak();
-    assert_eq!(run("fx_vacuum", &dir, &cards(2), None).0, "completed");
+    assert_eq!(run("fx_vacuum", &dir, &given, None).0, "completed");
     let peak = card_bytes(0).1.max(card_bytes(1).1);
     // too little for the coarsest level, for a finer one, and just too little for everything
     for (most, level) in [(peak / 20, "level 1"), (peak / 2, "level 2"), (peak - 1000, "the exchange between blocks")] {
         set_card_limit(Some(most));
-        let (result, _) = run("fx_vacuum", &dir, &cards(2), None);
+        let (result, _) = run("fx_vacuum", &dir, &given, None);
         set_card_limit(None);
         println!("{result}");
         for part in ["card ", " MB for ", level, "could not be allocated", "are free"] {
             assert!(result.starts_with("error: ") && result.contains(part), "no '{part}' in: {result}");
         }
     }
+    set_card_limit(Some(9 * peak / 10));
+    let (result, log) = run("fx_vacuum", &dir, &cards(2), None);
+    set_card_limit(None);
+    println!("{result}");
+    assert!(result.starts_with("error: ") && result.contains("not enough GPU memory on the computer with the run: card ") && result.contains("free (measured)"), "{result}");
+    assert!(!log.iter().any(|l| l.contains("t = ")), "it ran: {log:?}");
     // (nothing of the failed runs stays on the cards)
     assert_eq!((card_bytes(0).0, card_bytes(1).0), (0, 0));
 }

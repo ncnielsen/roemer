@@ -66,7 +66,7 @@ fn blocked_step(b: &mut BlockedTree, clock: &mut Clock, l: usize, dt: f64, p: &Z
     Ok(())
 }
 
-fn pulse(x: [f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {
+pub(super) fn pulse(x: [f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {
     let a = (-(x[0] * x[0] + x[1] * x[1] + 0.5 * x[2] * x[2]) / 9.0).exp();
     ([1.0 + 0.01 * a, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0 - 0.05 * a, [0.01 + 0.02 * a, -0.01, 0.005])
 }

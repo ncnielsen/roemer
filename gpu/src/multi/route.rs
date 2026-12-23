@@ -101,14 +101,14 @@ impl Route {
 }
 
 /// [`Slots`] on a card.
-struct List {
+pub(super) struct List {
     at: CudaSlice<i32>,
     slot: CudaSlice<i32>,
     points: usize,
 }
 
 impl List {
-    fn new(card: &Card, s: &Slots, what: &str) -> Result<Option<Self>, String> {
+    pub fn new(card: &Card, s: &Slots, what: &str) -> Result<Option<Self>, String> {
         if s.at.is_empty() {
             return Ok(None);
         }
@@ -116,7 +116,7 @@ impl List {
     }
 
     /// Launch `f` (`block_pack` or `block_unpack`): these points of `from` into `to`; the block's buffer holds `len` values.
-    fn launch(&self, gpu: &Gpu, f: &CudaFunction, to: &mut CudaViewMut<f64>, from: &CudaView<f64>, len: usize, nf: usize) -> Result<(), String> {
+    pub fn launch(&self, gpu: &Gpu, f: &CudaFunction, to: &mut CudaViewMut<f64>, from: &CudaView<f64>, len: usize, nf: usize) -> Result<(), String> {
         let (npts, m, nfi) = ((len / nf) as i64, self.points as i32, nf as i32);
         let mut k = gpu.stream.launch_builder(f);
         k.arg(to).arg(from).arg(&self.at).arg(&self.slot).arg(&npts).arg(&m).arg(&nfi);

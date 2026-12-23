@@ -26,6 +26,12 @@ pub(super) const SLICE: usize = 1 << 19;
 const WINDOW: usize = 16;
 /// Page-locked buffers made before one that a card still reads is waited for.
 const BUFFERS: usize = 64;
+
+/// Bytes of page-locked memory for slices that wait.
+pub(super) fn most_buffered() -> u64 {
+    (BUFFERS * SLICE * 8) as u64
+}
+
 const HEADER: usize = 32;
 const MAGIC: [u8; 4] = *b"RMER";
 /// Longest message without values.
@@ -86,6 +92,8 @@ pub(super) enum What {
     History,
     Weights,
     Shift,
+    /// The timing of the cable.
+    Timing,
 }
 
 impl Tag {
@@ -114,6 +122,7 @@ impl fmt::Display for Tag {
             What::History => write!(f, "the time history of level {level}"),
             What::Weights => write!(f, "the outer boundary's weights"),
             What::Shift => write!(f, "the shift near the punctures"),
+            What::Timing => write!(f, "the timing of the cable"),
         }
     }
 }

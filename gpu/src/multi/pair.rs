@@ -159,11 +159,10 @@ impl Order {
     }
 }
 
-/// A card of the other computer; `seconds`: of a timed stage, if the run's cards have different names.
+/// A card of the other computer.
 pub(super) struct Theirs {
     pub number: usize,
     pub name: String,
-    pub seconds: f64,
 }
 
 /// The kernels a run on two computers can use; the second takes the ones with the first's hash.
@@ -188,7 +187,7 @@ pub(super) fn invite(link: &Link, names: &[(usize, String)], nf: usize, newrad: 
     w.list(names, |w, n| _ = w.int(n.0).text(&n.1));
     link.say(Kind::Command, w.0)?;
     let answer = link.hear(Kind::Answer, false)?;
-    let theirs = Reader(&answer).list(|r| Ok(Theirs { number: r.int()?, name: r.text()?, seconds: r.real()? }))?;
+    let theirs = Reader(&answer).list(|r| Ok(Theirs { number: r.int()?, name: r.text()? }))?;
     // the second numbers the cards as here
     Ok(theirs)
 }
@@ -228,23 +227,19 @@ fn join(link: Link, cards: Vec<Gpu>) -> Result<BlockedTree, (Link, String)> {
         let first = names.len();
         let cards = BlockedTree::ready(cards, &z4c, first)?;
         names.extend(cards.iter().map(|c| (c.number, c.name.clone())));
-        let equal = names.iter().all(|n| n.1 == names[0].1);
-        let times = cards.iter().map(|c| if equal { Ok(1.0) } else { super::stage::timed(c, nf) }).collect::<Result<Vec<_>, _>>()?;
-        Ok((cards, names, nf, newrad, times))
+        Ok((cards, names, nf, newrad))
     };
-    let (cards, names, nf, newrad, times) = match prepare(&link) {
+    let (cards, names, nf, newrad) = match prepare(&link) {
         Ok(v) => v,
         Err(e) => return Err((link, e)),
     };
     let mut w = Writer::default();
-    let own: Vec<_> = names[cards.numbers().start..].iter().zip(times).collect();
-    w.list(&own, |w, ((number, name), seconds)| _ = w.int(*number).text(name).real(*seconds));
-    if let Err(e) = link.say(Kind::Answer, w.0) {
+    w.list(&names[cards.numbers().start..], |w, (number, name)| _ = w.int(*number).text(name));
+    if let Err(e) = link.say(Kind::Answer, w.0).and_then(|_| super::measure::answer(&link, &cards, nf)) {
         return Err((link, e));
     }
-    // the first alone cuts and shares, so its options and the speeds are of no use here
-    let speeds = vec![1.0; names.len()];
-    let mut tree = match BlockedTree::empty(cards, names, nf, newrad, Options::default(), speeds, None) {
+    // (the first alone cuts and shares)
+    let mut tree = match BlockedTree::empty(cards, names, nf, newrad, Options::default(), None, None) {
         Ok(t) => t,
         Err(e) => return Err((link, e)),
     };

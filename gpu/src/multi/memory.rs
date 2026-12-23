@@ -24,8 +24,69 @@ impl Traffic {
     }
 }
 
+/// The parent points that the bands of block `s` read, as bricks: those in the first and not in the second; None without a band.
+pub(super) fn read_by_band(plan: &LevelPlan, up: &LevelPlan, s: &Spot) -> Option<(Brick, Brick)> {
+    let b = &plan.boxes[s.bx];
+    let p = &up.boxes[b.parent];
+    let off = restrict_offset(p.n, p.h, p.origin, b.n, b.origin);
+    // the first point of the 4³ stencils of the box's first point `i` along axis a, and one past the last of its last
+    let first = |i: usize, a: usize| (off[a] + i as i32 / 2 - 1).clamp(0, p.n as i32 - 4) as usize;
+    let read = |own: &Brick| Brick { lo: std::array::from_fn(|a| first(own.lo[a], a)), hi: std::array::from_fn(|a| first(own.hi[a] - 1, a) + 4) };
+    // slab by slab, for each side of the box
+    let interior = b.interior();
+    let mut slabs: Vec<(usize, bool, Brick)> = Vec::new();
+    for a in 0..3 {
+        for high in [false, true] {
+            let mut slab = s.own;
+            if high {
+                slab.lo[a] = slab.lo[a].max(interior.hi[a]);
+            } else {
+                slab.hi[a] = slab.hi[a].min(interior.lo[a]);
+            }
+            if slab.lo[a] < slab.hi[a] {
+                slabs.push((a, high, read(&slab)));
+            }
+        }
+    }
+    let all = slabs.iter().map(|x| x.2).reduce(|x, y| Brick { lo: std::array::from_fn(|a| x.lo[a].min(y.lo[a])), hi: std::array::from_fn(|a| x.hi[a].max(y.hi[a])) })?;
+    let mut rest = all;
+    for (a, high, slab) in slabs {
+        if high { rest.hi[a] = rest.hi[a].min(slab.lo[a]) } else { rest.lo[a] = rest.lo[a].max(slab.hi[a]) }
+    }
+    for a in 0..3 {
+        rest.hi[a] = rest.hi[a].max(rest.lo[a]);
+    }
+    Some((all, rest))
+}
+
+/// [`bytes`] in a small part of the time, from the bricks alone: within 1 % of it.
+pub(super) fn quick_bytes(levels: &[LevelPlan], nf: usize, newrad: bool, cards: usize) -> Vec<u64> {
+    with_bands(levels, nf, newrad, cards, |plan, up, s| {
+        let Some((all, rest)) = read_by_band(plan, up, s) else { return Ok(None) };
+        let b = &plan.boxes[s.bx];
+        let from = up.spots.iter().filter(|o| o.bx == b.parent).map(|o| (o.card, o.own.common(&all).points() - o.own.common(&rest).points())).collect();
+        Ok(Some(Read { bytes: 4 * (s.own.points() - plan.region(s, true).points() + 3 * b.n) + 8 * 12 * b.n, patch: all.points(), from }))
+    }).expect("no stencils are made")
+}
+
+/// What a block's band takes: bytes of its lists, points of its patch, and how many of them come from each card.
+struct Read {
+    bytes: usize,
+    patch: usize,
+    from: Vec<(usize, usize)>,
+}
+
 /// Bytes on each of `cards` cards for a run on `levels` with `nf` fields; `newrad`: the outer boundary has fall-off weights.
 pub fn bytes(levels: &[LevelPlan], nf: usize, newrad: bool, cards: usize) -> Result<Vec<u64>, String> {
+    with_bands(levels, nf, newrad, cards, |plan, up, s| {
+        let (bx, interior) = (&plan.boxes[s.bx], plan.boxes[s.bx].interior());
+        let Some(ip) = Interpolation::new(plan, up, s, false, |i| !interior.contains(i))? else { return Ok(None) };
+        let from = ip.copies(up, bx.parent, 0).map(|c| (up.spots[c.from].card, 1)).collect();
+        Ok(Some(Read { bytes: 4 * (ip.at.len() + ip.base.len()) + 8 * ip.weights.len(), patch: ip.patch.points(), from }))
+    })
+}
+
+fn with_bands(levels: &[LevelPlan], nf: usize, newrad: bool, cards: usize, band: impl Fn(&LevelPlan, &LevelPlan, &Spot) -> Result<Option<Read>, String>) -> Result<Vec<u64>, String> {
     let mut held = vec![0usize; cards];
     // the most that any level needs, per card: the two stage arrays, the sums, the mail (in values)
     let mut most = vec![[0usize; 4]; cards];
@@ -34,7 +95,7 @@ pub fn bytes(levels: &[LevelPlan], nf: usize, newrad: bool, cards: usize) -> Res
         let mut here = vec![[0usize; 4]; cards];
         let (mut halos, mut patches, mut restricted) = (Traffic::new(cards), Traffic::new(cards), Traffic::new(cards));
         for s in &plan.spots {
-            let (bx, stored) = (&plan.boxes[s.bx], s.stored.points());
+            let stored = s.stored.points();
             let old = if has_children[s.bx] { nf * stored } else { 1 };
             let weights = if l == 0 && newrad { s.own.points() } else { 1 };
             held[s.card] += 8 * (nf * stored + old + weights);
@@ -52,11 +113,10 @@ pub fn bytes(levels: &[LevelPlan], nf: usize, newrad: bool, cards: usize) -> Res
             if region == s.own {
                 continue;
             }
-            let interior = bx.interior();
-            if let Some(ip) = Interpolation::new(plan, up, s, false, |i| !interior.contains(i))? {
-                held[s.card] += 4 * (ip.at.len() + ip.base.len()) + 8 * (ip.weights.len() + 3 * nf * ip.patch.points());
-                for c in ip.copies(up, bx.parent, 0) {
-                    patches.0[up.spots[c.from].card][s.card] += 1;
+            if let Some(read) = band(plan, up, s)? {
+                held[s.card] += read.bytes + 8 * 3 * nf * read.patch;
+                for (card, points) in read.from {
+                    patches.0[card][s.card] += points;
                 }
             }
         }
@@ -74,7 +134,7 @@ pub fn bytes(levels: &[LevelPlan], nf: usize, newrad: bool, cards: usize) -> Res
 }
 
 /// How many points of block `s` are restricted into each block of its box's parent.
-fn restriction<'a>(plan: &LevelPlan, up: &'a LevelPlan, s: &Spot) -> Vec<(&'a Spot, usize)> {
+pub(super) fn restriction<'a>(plan: &LevelPlan, up: &'a LevelPlan, s: &Spot) -> Vec<(&'a Spot, usize)> {
     let b = &plan.boxes[s.bx];
     let p = &up.boxes[b.parent];
     let off = restrict_offset(p.n, p.h, p.origin, b.n, b.origin);

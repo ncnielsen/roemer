@@ -2,7 +2,8 @@
 //! it says which value goes where, as `RefinedTree` does on whole boxes.
 
 use super::cuts::{along_curve, Assign, Brick, Cuts, HALO};
-use super::model;
+use super::machine::Machine;
+use super::model::{self, Among};
 use super::route::Copy;
 use crate::refine_tree::{restrict_offset, stencil_values, RESTRICT_FROM};
 use crate::BAND;
@@ -75,13 +76,18 @@ impl Pieces {
 }
 
 impl LevelPlan {
-    /// `boxes` cut and spread over cards of these `speeds` (the fastest 1) as `options` say; `refined`: not the coarsest level.
-    pub fn new(boxes: Vec<BoxAt>, refined: bool, options: &Options, speeds: &[f64]) -> Self {
-        let Some(target) = options.block_points else { return model::choose(&boxes, refined, options, speeds) };
+    /// `boxes` cut and spread over the cards of `m` as `options` say; `refined`: not the coarsest level.
+    pub fn new(boxes: Vec<BoxAt>, refined: bool, options: &Options, m: &Machine) -> Self {
+        Self::among(boxes, refined, options, &Among::all(m))
+    }
+
+    /// The same, the cards sharing as `among` says.
+    pub fn among(boxes: Vec<BoxAt>, refined: bool, options: &Options, among: &Among) -> Self {
+        let Some(target) = options.block_points else { return model::choose(&boxes, refined, options, among) };
         let cuts = boxes.iter().map(|b| Cuts::new(b.n, target)).collect();
-        let mut plan = Self::cut(boxes, cuts, options.assign, speeds);
+        let mut plan = Self::cut(boxes, cuts, options.assign, &among.weights);
         plan.in_pieces = options.pieces.unwrap_or_else(|| {
-            let time = |in_pieces| model::stage_time(&Self { in_pieces, ..plan.clone() }, refined, speeds);
+            let time = |in_pieces| model::stage_time(&Self { in_pieces, ..plan.clone() }, refined, among.machine);
             time(true) < time(false)
         });
         plan

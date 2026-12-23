@@ -1,14 +1,13 @@
-//! One launch of a fused RK4 stage on a brick of a block, and the cards' speeds timed with it.
+//! One launch of a fused RK4 stage on a brick of a block, and a block to time it with.
 
 use super::cuts::{Brick, HALO};
 use super::layout::BoxAt;
 use super::tree::place;
 use super::{err, Card};
-use crate::device::{CudaView, CudaViewMut, LaunchConfig, PushKernelArg};
+use crate::device::{CudaSlice, CudaView, CudaViewMut, LaunchConfig, PushKernelArg};
 use crate::{gauge_flags, kernel_numbers, RkStage, BAND};
 use numerical_relativity::spacetime::z4c::Z4cParams;
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
-use std::time::Instant;
 
 /// The equations' parameters as the kernels take them.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -65,41 +64,56 @@ impl Launch<'_> {
     }
 }
 
-/// Seconds per stage of a block of `side` points per side in flat space, over `repeats` stages after one that is not counted.
-pub(super) fn time_block(card: &Card, nf: usize, side: usize, threads: u32, repeats: usize) -> Result<f64, String> {
-    let n = side + 2 * HALO;
-    let (stored, points) = (Brick { lo: [0; 3], hi: [n; 3] }, Brick { lo: [HALO; 3], hi: [n - HALO; 3] });
-    let bx = BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 };
-    let flat = Z4cGrid::new(n, bx.h, Z4cBoundary::Sommerfeld);
-    let (fields, npts) = (flat.raw().len() / n.pow(3), n.pow(3));
-    let mut state = vec![0.0; nf * npts];
-    for (i, v) in flat.raw().iter().enumerate() {
-        state[i % fields * npts + i / fields] = *v;
+/// One block of `side` points per side in flat space, to time its stage.
+pub(super) struct Flat {
+    points: Brick,
+    stored: Brick,
+    bx: BoxAt,
+    nf: usize,
+    x: CudaSlice<f64>,
+    out: CudaSlice<f64>,
+    acc: CudaSlice<f64>,
+    w: CudaSlice<f64>,
+}
+
+impl Flat {
+    /// Bytes on the card.
+    pub fn bytes(nf: usize, side: usize) -> usize {
+        8 * nf * (2 * (side + 2 * HALO).pow(3) + side.pow(3)) + 8
     }
-    let what = "the timing of the cards";
-    let (x, mut out) = (card.numbers(&state, what)?, card.zeros(nf * npts, what)?);
-    let (mut acc, w) = (card.zeros(nf * points.points(), what)?, card.zeros(1, what)?);
-    let numbers = Numbers { equations: Equations::new(&Z4cParams::default(), 0.1), stage: RkStage::Middle, c_out: 1e-9, c_acc: 0.0 };
-    let launch = Launch { stored: &stored, points: &points, bx: &bx, nf, newrad: false, threads };
-    let mut start = Instant::now();
-    for k in 0..=repeats {
-        launch.run(card, &numbers, &x.as_view(), &x.as_view(), &mut out.as_view_mut(), &mut acc.as_view_mut(), &w.as_view())?;
-        if k == 0 {
-            card.synchronize()?;
-            start = Instant::now();
+
+    pub fn new(card: &Card, nf: usize, side: usize) -> Result<Self, String> {
+        let n = side + 2 * HALO;
+        let (stored, points) = (Brick { lo: [0; 3], hi: [n; 3] }, Brick { lo: [HALO; 3], hi: [n - HALO; 3] });
+        let bx = BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 };
+        // (every point of flat space is the same)
+        let flat = Z4cGrid::new(2 * HALO + 1, bx.h, Z4cBoundary::Sommerfeld);
+        let (fields, npts) = (flat.raw().len() / flat.n().pow(3), n.pow(3));
+        let mut state = vec![0.0; nf * npts];
+        for (f, v) in flat.raw()[..fields].iter().enumerate() {
+            state[f * npts..(f + 1) * npts].fill(*v);
         }
+        let what = "the timing of the cards";
+        Ok(Self { points, stored, bx, nf, x: card.numbers(&state, what)?, out: card.zeros(nf * npts, what)?, acc: card.zeros(nf * points.points(), what)?, w: card.zeros(1, what)? })
     }
+
+    /// One stage, in groups of `threads`.
+    pub fn launch(&mut self, card: &Card, threads: u32) -> Result<(), String> {
+        let numbers = Numbers { equations: Equations::new(&Z4cParams::default(), 0.1), stage: RkStage::Middle, c_out: 1e-9, c_acc: 0.0 };
+        let launch = Launch { stored: &self.stored, points: &self.points, bx: &self.bx, nf: self.nf, newrad: false, threads };
+        let x = self.x.as_view();
+        launch.run(card, &numbers, &x, &x, &mut self.out.as_view_mut(), &mut self.acc.as_view_mut(), &self.w.as_view())
+    }
+}
+
+/// Seconds per stage of a block of `side` points per side in flat space, over `repeats` stages after one that is not counted.
+#[cfg(test)]
+pub(super) fn time_block(card: &Card, nf: usize, side: usize, threads: u32, repeats: usize) -> Result<f64, String> {
+    let mut flat = Flat::new(card, nf, side)?;
+    flat.launch(card, threads)?;
+    card.synchronize()?;
+    let start = std::time::Instant::now();
+    (0..repeats).try_for_each(|_| flat.launch(card, threads))?;
     card.synchronize()?;
     Ok(start.elapsed().as_secs_f64() / repeats as f64)
-}
-
-/// Seconds per stage of one block, by which the cards' speeds are compared.
-pub(super) fn timed(card: &Card, nf: usize) -> Result<f64, String> {
-    time_block(card, nf, 64, 128, 20)
-}
-
-/// The cards' speeds, the fastest 1, from their seconds.
-pub(super) fn speeds(times: &[f64]) -> Vec<f64> {
-    let fastest = times.iter().copied().fold(f64::INFINITY, f64::min);
-    times.iter().map(|t| fastest / t).collect()
 }

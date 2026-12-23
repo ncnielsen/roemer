@@ -38,7 +38,17 @@ fn blocked_tree(r: &RefinedTree, k: usize, options: Options) -> Option<BlockedTr
     let (here, link) = pair::tests::share(k);
     let cards = open(here)?;
     let link = link.map(|socket| link::Link::new(socket, cards[0].ctx.clone(), link::Patience::default()).unwrap());
-    Some(BlockedTree::on(r, cards, options, None, link).unwrap())
+    Some(BlockedTree::on(r, cards, options, Some(saved(k)), link).unwrap())
+}
+
+/// The saved set for k cards, whatever computer they are in: tests of values need no measurement.
+pub(super) fn saved(k: usize) -> machine::Layer {
+    use numerical_relativity::run::machine::Between;
+    let mut set = machine::Machine::of_saved(22, k).as_set();
+    set.links.push((Between::Computers, [Some(100.0), Some(0.3)]));
+    set.links.retain(|l| !matches!(l.0, Between::Two(..)));
+    set.links.push((Between::Cards, [Some(40.0), Some(15.0)]));
+    machine::Layer::new("a saved set", set)
 }
 
 /// The blocks along the curve; the same with the cards in reverse; and scattered (a fixed pseudo-random sequence).
@@ -181,8 +191,13 @@ fn two_chains(matter: Option<Arc<dyn Matter>>) -> RefinedTree {
     t
 }
 
+/// For the planner's tests.
+pub(super) fn a_tree() -> RefinedTree {
+    two_chains(None)
+}
+
 /// The values of two trees of the same layout that differ, over every box and time history, and their number.
-fn trees_differ(a: &RefinedTree, b: &RefinedTree) -> (usize, usize) {
+pub(super) fn trees_differ(a: &RefinedTree, b: &RefinedTree) -> (usize, usize) {
     let (mut d, mut total) = (0, 0);
     assert_eq!(a.levels.len(), b.levels.len());
     for l in 0..a.levels.len() {
@@ -575,7 +590,7 @@ fn unequal_cards_match_one_card() {
     good.step(0.2, &Z4cParams::default(), 0.1);
     let Some(cards) = open(3) else { return };
     let mut out = two_chains(None);
-    let mut b = BlockedTree::on(&out, cards, about(8, 0), Some(vec![0.5, 1.0, 0.5]), None).unwrap();
+    let mut b = BlockedTree::on(&out, cards, about(8, 0), Some(machine::Layer::new("a test", machine::Machine::of_speeds(&[0.5, 1.0, 0.5]).as_set())), None).unwrap();
     println!("{}", b.describe());
     let points = |c| b.levels[0].plan.spots.iter().filter(|s| s.card == c).map(|s| s.own.points()).sum::<usize>();
     assert!(points(1) > 3 * points(0) / 2 && points(1) > 3 * points(2) / 2);
@@ -592,7 +607,7 @@ fn inner_pieces_need_no_other_card() {
     for (n, count, block_points, cards, a) in [(97, 1, None, 2, 0), (97, 1, None, 4, 0), (45, 2, None, 4, 0), (33, 1, Some(8), 3, 2), (41, 2, Some(12), 4, 2), (25, 1, Some(8), 2, 1)] {
         for refined in [false, true] {
             let options = Options { block_points, assign: ASSIGNMENTS[a].1, pieces: Some(true) };
-            let plan = LevelPlan::new(boxes(n, count), refined, &options, &vec![1.0; cards]);
+            let plan = LevelPlan::new(boxes(n, count), refined, &options, &machine::Machine::of_saved(22, cards));
             let (mut inner, mut all) = (0, 0);
             for (b, s) in plan.spots.iter().enumerate() {
                 let pieces = plan.pieces(b, refined);
@@ -635,7 +650,7 @@ fn inner_pieces_need_no_other_card() {
 fn kept_points_are_bricks() {
     use super::{bricks::{kept, Bricks}, layout::*};
     for (n, target, cells) in [(97, 48, [1, 0, 0]), (97, 32, [-1, 1, 1]), (45, 8, [3, -2, 0]), (17, 8, [9, 0, 0])] {
-        let plan = LevelPlan::new(vec![BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 }], false, &Options { block_points: Some(target), ..SMALL }, &[1.0; 3]);
+        let plan = LevelPlan::new(vec![BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 }], false, &Options { block_points: Some(target), ..SMALL }, &machine::Machine::of_saved(22, 3));
         let (mut points, mut crossing, mut all) = (0, 0, Vec::new());
         for (b, s) in plan.spots.iter().enumerate() {
             let bricks = kept(&plan, b, cells);
@@ -681,7 +696,8 @@ fn r1(merged: bool) -> RefinedTree {
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 fn plans(t: &RefinedTree, block_points: Option<usize>, cards: usize) -> Vec<layout::LevelPlan> {
     let level = |l: &Vec<numerical_relativity::mesh::refinement_tree::Node>| l.iter().map(|b| layout::BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
-    t.levels.iter().enumerate().map(|(k, l)| layout::LevelPlan::new(level(l), k > 0, &Options { block_points, ..Options::default() }, &vec![1.0; cards])).collect()
+    let boxes: Vec<Vec<layout::BoxAt>> = t.levels.iter().map(level).collect();
+    planner::plan(&boxes, &Options { block_points, ..Options::default() }, &machine::Machine::of_saved(22, cards), t.levels[0][0].grid.radpower().is_some()).unwrap().levels
 }
 
 /// S6-a and S6-b: moves of R1's boxes, and the bytes on each card against the estimate.
@@ -701,7 +717,7 @@ fn memory_is_as_estimated_and_moves_are_quick() {
             let estimate = memory::bytes(&plans(&start, block_points, k), 22, true, k).unwrap();
             let before: Vec<u64> = (0..k).map(|c| card_bytes(c).0 as u64).collect();
             assert!(before.iter().all(|&b| b == 0), "something is left on the cards: {before:?}");
-            let mut b = BlockedTree::new(&start, open(k).unwrap(), Options { block_points, ..Options::default() }).unwrap();
+            let mut b = BlockedTree::on(&start, open(k).unwrap(), Options { block_points, ..Options::default() }, Some(saved(k)), None).unwrap();
             within(name, k, &(0..k).map(|c| card_bytes(c).0 as u64).collect::<Vec<_>>(), &estimate);
             if name == "layout W" {
                 continue;

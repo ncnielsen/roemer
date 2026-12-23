@@ -7,11 +7,12 @@ use super::link::{Link, Patience, Tag, What};
 use super::pair::Order;
 use super::route::{Copy, Mail, Post};
 use super::stage::{Equations, Launch, Numbers};
-use super::{bricks, err, pair, Card, LeftOut};
+use super::machine::{Layer, Machine};
+use super::{bricks, err, measure, pair, planner, Card, LeftOut};
 use crate::device::{CudaSlice, CudaView, CudaViewMut, PushKernelArg};
 use crate::refine_tree::band_weights;
 use crate::{blocks, builtin_gpu_matter, default_z4c_source, newrad_weights, z4c_source, Gpu, RkStage};
-use numerical_relativity::mesh::refinement_tree::RefinedTree;
+use numerical_relativity::mesh::refinement_tree::{Node, RefinedTree};
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_BETA};
 use numerical_relativity::spacetime::z4c_grid::Z4cBoundary;
 use std::cell::Cell;
@@ -185,8 +186,11 @@ pub struct BlockedTree {
     pub(super) nf: usize,
     newrad: bool,
     options: Options,
-    /// Of the cards, the fastest 1.
-    speeds: Vec<f64>,
+    /// The numbers the blocks are planned with (none on the second computer, which gets the plan).
+    pub(super) machine: Option<Machine>,
+    /// Of the first plan: what the processors still needed.
+    need: Vec<u64>,
+    planned: Option<planner::Plan>,
     /// This computer's cards.
     pub(super) cards: Here<Card>,
     /// The number and name of every card of the run.
@@ -227,26 +231,23 @@ impl BlockedTree {
         Self::on(r, cards, options, None, Some(Link::new(socket, ctx, patience)?))
     }
 
-    /// The same with the cards' `speeds` given (else: equal for cards of the same name, or timed), and with the cards of another
-    /// computer behind `link` (numbered after these).
-    pub(super) fn on(r: &RefinedTree, cards: Vec<Gpu>, options: Options, speeds: Option<Vec<f64>>, link: Option<Link>) -> Result<Self, String> {
+    /// The same with some numbers of the machine `given` (the others are measured), and with the cards of another computer behind
+    /// `link` (numbered after these).
+    pub(super) fn on(r: &RefinedTree, cards: Vec<Gpu>, options: Options, given: Option<Layer>, link: Option<Link>) -> Result<Self, String> {
         let (nf, z4c) = kernels_of(r)?;
         let newrad = r.levels[0][0].grid.radpower().is_some();
         let cards = Self::ready(cards, &z4c, 0)?;
         let mut names: Vec<_> = cards.iter().map(|c| (c.number, c.name.clone())).collect();
         let theirs = link.as_ref().map(|l| pair::invite(l, &names, nf, newrad, &z4c)).transpose()?.unwrap_or_default();
         names.extend(theirs.iter().map(|c| (c.number, c.name.clone())));
-        let speeds = match speeds {
-            Some(s) => s,
-            None if names.iter().all(|c| c.1 == names[0].1) => vec![1.0; names.len()],
-            None => {
-                let mut times = cards.iter().map(|c| super::stage::timed(c, nf)).collect::<Result<Vec<_>, _>>()?;
-                times.extend(theirs.iter().map(|c| c.seconds));
-                super::stage::speeds(&times)
-            }
-        };
-        let mut me = Self::empty(cards, names, nf, newrad, options, speeds, link)?;
-        me.upload_from(r)?;
+        let machine = measure::machine(&cards, &names, nf, given, link.as_ref())?;
+        let mut me = Self::empty(cards, names, nf, newrad, options, Some(machine), link)?;
+        // the processors before anything is sent
+        let plan = me.plan(r)?;
+        let m = me.machine.as_ref().expect("measured");
+        me.need = planner::processor_bytes(&plan, m, more_for(r, &plan, nf));
+        planner::check_processors(&me.need, m)?;
+        me.build_planned(r, plan)?;
         Ok(me)
     }
 
@@ -259,10 +260,10 @@ impl BlockedTree {
     }
 
     /// Without boxes yet.
-    pub(super) fn empty(cards: Here<Card>, names: Vec<(usize, String)>, nf: usize, newrad: bool, options: Options, speeds: Vec<f64>, link: Option<Link>) -> Result<Self, String> {
+    pub(super) fn empty(cards: Here<Card>, names: Vec<(usize, String)>, nf: usize, newrad: bool, options: Options, machine: Option<Machine>, link: Option<Link>) -> Result<Self, String> {
         let mail = Mail::new(&cards, nf, link)?;
         let work = Here::new(cards.numbers().start, Vec::new());
-        Ok(Self { t: 0.0, nf, newrad, options, speeds, cards, names, levels: Vec::new(), work, mail, waited: Cell::new(0.0), transfers: (0, 0), left_out: LeftOut::Nothing })
+        Ok(Self { t: 0.0, nf, newrad, options, machine, need: Vec::new(), planned: None, cards, names, levels: Vec::new(), work, mail, waited: Cell::new(0.0), transfers: (0, 0), left_out: LeftOut::Nothing })
     }
 
     /// Tell the other computer, if there is one, to do its part of `order`, then do this one's. If that fails, the other learns why.
@@ -279,14 +280,33 @@ impl BlockedTree {
 
     /// Replace everything by `r`'s state and layout.
     pub fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String> {
-        let mut plans: Vec<LevelPlan> = Vec::new();
-        for level in &r.levels {
-            let boxes: Vec<BoxAt> = level.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
-            plans.push(LevelPlan::new(boxes, !plans.is_empty(), &self.options, &self.speeds));
-        }
+        let plan = self.plan(r)?;
+        self.build_planned(r, plan)
+    }
+
+    /// How `r`'s boxes are cut and shared.
+    fn plan(&self, r: &RefinedTree) -> Result<planner::Plan, String> {
+        let level = |level: &Vec<_>| level.iter().map(|b: &Node| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
+        planner::plan(&r.levels.iter().map(level).collect::<Vec<_>>(), &self.options, self.machine.as_ref().expect("the computer with the run plans"), self.newrad)
+    }
+
+    fn build_planned(&mut self, r: &RefinedTree, plan: planner::Plan) -> Result<(), String> {
         let has_older = r.levels.iter().enumerate().map(|(l, level)| (0..level.len()).map(|i| r.older(l, i).is_some()).collect()).collect();
-        let shape = Shape { t: r.t, plans, has_older };
+        let shape = Shape { t: r.t, plans: plan.levels.clone(), has_older };
+        self.planned = Some(plan);
         self.both(|| Order::Build(shape.clone()), |me| me.build(&shape, Values::Tree(r)))
+    }
+
+    /// The numbers of the cards and connections, what the first plan is predicted to take, and what limits it.
+    pub(super) fn describe_plan(&self) -> Vec<String> {
+        let (Some(m), Some(plan)) = (&self.machine, &self.planned) else { return Vec::new() };
+        m.describe().into_iter().chain(planner::describe(plan, m, &self.need)).collect()
+    }
+
+    /// The predicted seconds of a step of the coarsest level (0 on the second computer).
+    pub fn predicted_step(&self) -> f64 {
+        let (Some(m), Some(plan)) = (&self.machine, &self.planned) else { return 0.0 };
+        planner::step_time(&plan.levels, m)
     }
 
     /// Replace everything by the boxes of `shape`, with these values.
@@ -597,18 +617,7 @@ impl BlockedTree {
                 _ => b.u.as_view_mut(),
             };
             let (old, new) = if self.left_out == LeftOut::PatchesExchanged { (&band.new, &band.old) } else { (&band.old, &band.new) };
-            let has = has_older[b.spot.bx];
-            let (w_older, w_old, w_new) = band_weights(has, s);
-            let (has, m, nf, n) = (has as i32, band.from.points as i32, self.nf as i32, plan.boxes[b.spot.bx].n as i32);
-            let card = &self.cards[c];
-            let place = [place(&b.spot.stored), place(&band.from.patch)];
-            let mut k = card.gpu.stream.launch_builder(&card.fill_band);
-            k.arg(&mut u).arg(old).arg(new).arg(&band.older).arg(&band.from.at).arg(&band.from.base).arg(&band.from.weights);
-            k.arg(&has).arg(&w_older).arg(&w_old).arg(&w_new).arg(&m).arg(&nf).arg(&n);
-            for v in place.iter().flatten() {
-                k.arg(v);
-            }
-            unsafe { k.launch(blocks(band.from.points * self.nf)) }.map_err(err)?;
+            launch_band(&self.cards[c], &mut u, [old, new, &band.older], &band.from, has_older[b.spot.bx], s, self.nf, plan.boxes[b.spot.bx].n, &b.spot.stored)?;
         }
         Ok(())
     }
@@ -800,6 +809,29 @@ impl Drop for BlockedTree {
             let _ = link.say(super::link::Kind::Command, Order::End.encode());
         }
     }
+}
+
+/// Fill the points `from.at` of a block (stored brick `stored` of a box of `n` points per side) at fraction `s` of the parent's
+/// step from its states `[old, new, older]` on the patch; `has`: `older` means something.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn launch_band(card: &Card, u: &mut CudaViewMut<f64>, [old, new, older]: [&CudaSlice<f64>; 3], from: &FromParent, has: bool, s: f64, nf: usize, n: usize, stored: &Brick) -> Result<(), String> {
+    let (w_older, w_old, w_new) = band_weights(has, s);
+    let (has, m, fields, n) = (has as i32, from.points as i32, nf as i32, n as i32);
+    let place = [place(stored), place(&from.patch)];
+    let mut k = card.gpu.stream.launch_builder(&card.fill_band);
+    k.arg(u).arg(old).arg(new).arg(older).arg(&from.at).arg(&from.base).arg(&from.weights);
+    k.arg(&has).arg(&w_older).arg(&w_old).arg(&w_new).arg(&m).arg(&fields).arg(&n);
+    for v in place.iter().flatten() {
+        k.arg(v);
+    }
+    unsafe { k.launch(blocks(from.points * nf)) }.map(|_| ()).map_err(err)
+}
+
+/// Bytes the processor needs for `r` beside what it holds: the time histories that do not exist yet, and a block on its way.
+fn more_for(r: &RefinedTree, plan: &planner::Plan, nf: usize) -> u64 {
+    let none = |(l, i, parent): (usize, usize, usize)| if r.older(l, i).is_some() { 0 } else { r.levels[l - 1][parent].grid.n().pow(3) };
+    let histories: usize = (1..r.levels.len()).flat_map(|l| r.levels[l].iter().enumerate().map(move |(i, b)| (l, i, b.parent))).map(none).sum();
+    (8 * nf * (histories + 2 * planner::largest_block(&plan.levels))) as u64
 }
 
 /// A brick as the kernels take it: its first point and its size.

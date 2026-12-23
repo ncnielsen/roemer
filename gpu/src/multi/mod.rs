@@ -4,7 +4,8 @@
 //! once, by its owner, with the one-card arithmetic on the same inputs (`block.cu`); everything else is copies.
 //!
 //! - [`cuts`]: a box in blocks, and which card each block lives on;
-//! - [`model`]: what a stage takes with given cuts, and the quickest cuts;
+//! - [`machine`]: the numbers of cards, connections and computers, `measure`d at the start or given;
+//! - [`model`]: what a stage takes with given cuts, and the quickest cuts; [`planner`]: the plan of all levels, and what limits it;
 //! - [`layout`]: which points travel: halos, parent patches, restriction; which are computed while they travel;
 //! - [`route`]: how they travel: mail between blocks and cards; [`bricks`]: whole bricks (boxes that move);
 //! - `link`, `pair`: the cable to a second computer, and what the two say to each other;
@@ -18,10 +19,13 @@ pub mod cuts;
 mod here;
 pub mod layout;
 mod link;
+pub mod machine;
+mod measure;
 pub mod memory;
 pub mod model;
 mod moves;
 pub mod pair;
+pub mod planner;
 #[cfg(test)]
 pub(crate) mod parts;
 pub mod route;

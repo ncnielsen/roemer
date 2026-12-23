@@ -123,7 +123,7 @@ impl Cuts {
 pub type Assign = fn(&[Brick], &[f64]) -> Vec<usize>;
 
 /// Neighbours together: the blocks along a space-filling curve (Morton order, box after box, as `blocks` lists the
-/// boxes), cut into one part per card so that the card with most points for its speed has as few as possible.
+/// boxes), cut into one part per card so that the card with most points for its speed has as few as possible (speed 0: none).
 pub fn along_curve(blocks: &[Brick], speeds: &[f64]) -> Vec<usize> {
     let key = |b: &Brick| (0..21).fold(0u64, |k, bit| (0..3).fold(k, |k, a| k | ((b.lo[a] / MIN_POINTS) as u64 >> bit & 1) << (3 * bit + 2 - a)));
     // a box ends where the next block starts at the origin again
@@ -150,7 +150,7 @@ pub fn along_curve(blocks: &[Brick], speeds: &[f64]) -> Vec<usize> {
         Some(card_of)
     };
     let all = blocks.iter().map(Brick::points).sum::<usize>() as f64;
-    let slowest = speeds.iter().copied().fold(f64::INFINITY, f64::min);
+    let slowest = speeds.iter().copied().filter(|&s| s > 0.0).fold(f64::INFINITY, f64::min);
     let (mut low, mut high) = (0.0, 1.01 * all / slowest);
     let mut best = fill(high).expect("one card holds everything");
     for _ in 0..50 {

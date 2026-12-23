@@ -99,6 +99,17 @@ fn two_computers_match_one_card() {
     on_two(2, Some(5), || cases::a_tree_short(3));
 }
 
+/// S7b-M: the second computer measures its card and the cable, the first plans with one set of numbers; 0 values differ, also when
+/// another set makes other cuts (P-e), and too little memory over there is refused by name (P-f).
+#[test]
+fn two_computers_are_measured_and_planned() {
+    if !crate::gpu_available() || cases::open(2).is_none() {
+        println!("S7b-M skipped: no two cards");
+        return;
+    }
+    on_two(1, None, super::super::planner::tests::on_two_computers);
+}
+
 /// N-a, whole: every case of GM1, GM3, GM6, GM7 and GM9 with one card on the second process, then with two; the second's cards run
 /// as late as their events allow, or at random.
 #[test]

@@ -1,0 +1,18 @@
+# The saved set "rtx-4090": for the planner's tests, and for `roemer check` where the cards asked for are not there. A run
+# never uses it.
+#
+# launch, point, halo and band: fitted to an RTX 4090's times of uniform grids and of a binary's boxes in blocks, 22 fields
+# (plan_multi_gpu.md, S0). The link between two cards is assumed. Memory: the card's nominal 24 GB.
+
+[[card]]
+name = "RTX 4090 (saved set)"
+free_memory_gb = 24.0
+launch_us = 83.0
+point_ns = 13.7
+halo_point_ns = 2.2
+band_point_ns = 20.6
+
+[[link]]
+between = "cards"
+delay_us = 40.0
+gb_per_s = 15.0
