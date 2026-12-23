@@ -1091,6 +1091,17 @@ P-a's and P-c's misses stay on record as they are.
 - Free memory: if a card has too little even for the first launches, the plan is refused with what it needs, as before.
 - The outer boundary is always timed with NewRad, the run files' default; with plain Sommerfeld it costs less than counted. The kernels of a cosmological run have a stack of their own that is not set aside before free memory is read.
 
+**Expected on the card, written down before the run (23 December).** From the times recorded so far; the card's own new timings will differ, and P-a's 15 % decides.
+
+| Case | Expected, predicted against measured | What it is worth |
+|---|---|---|
+| R1 apart | +5 % | a real prediction |
+| 193³ | -4 % | a real prediction |
+| R1 merged | +9 % | fitted in part: the time per band point was taken from this case. On the card that number is measured by itself |
+| 97³ | 0 % | fitted: `outer_point_ns` was taken from this case. On the card it comes from a box of 65³, so there this case is a prediction too |
+
+The form of the model was chosen after seeing the times of both uniform boxes, so even the 193³ case tests its numbers more than its form.
+
 **On the card again:** the same command as in 4o, about 7 minutes, nothing else on the card. It prints P-a, P-c (time), P-d, P-h, O-d and O-e, and the stack per thread that the driver reports for both kernels: if the 478 MB are the stack, the larger one is about 2432 bytes and the memory missing after one measurement stays the same after five.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
