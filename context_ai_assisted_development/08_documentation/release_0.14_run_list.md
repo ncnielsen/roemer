@@ -10,8 +10,8 @@ Blocks marked *(rehearsed)* were run on 23 December in copies of both repositori
 | | Condition | Where to look |
 |---|---|---|
 | a | processor suite and emulated GPU suite of 882b7e78: 0 failed | **met**, 23 December, 11:27: 810 and 157 passed |
-| b | the four card tests of 882b7e78: 0 failed, 37 of 37 quantities `ok` | golden 22 of 22 and run files 6 of 6: **met**. Open: the integration test and the GPU suite, `~/runs/card014.log` on the GPU machine |
-| c | no code has changed since: `git diff --stat 882b7e78 release/0.14 -- '*.rs' '*.cu' '*.toml'` prints nothing | here |
+| b | the four card tests of 882b7e78: 0 failed, 37 of 37 quantities `ok` | golden 22 of 22, run files 6 of 6, integration 37 of 37: **met**, and in the record. Open: the GPU suite, `~/runs/card014_gpu.log` on the GPU machine |
+| c | no code has changed since; only doc comments (`//!`) at the head of `solver/src/run/runfile.rs` may differ: the check at the end of step 1 prints nothing | here |
 | d | the AMD tests: **passed** (all) or **not run**; after Thursday 24 December, afternoon, "not run". If only a part has passed, neither wording fits: write which tests passed and which failed | `~/roemer-amd/` of that computer |
 
 If a fault was mended, a to c start again on the new commit, and `TESTED` below is that commit.
@@ -36,22 +36,18 @@ export LOGS=$REL/target/release-logs; mkdir -p $LOGS
 cd $REL && git fetch origin && git status --short               # nothing
 git log --oneline HEAD..origin/main                              # what is new on main; texts only
 git merge --no-ff origin/main -m "Merge main into release/0.14"  # only if the line above showed something
-git diff --stat $TESTED HEAD -- '*.rs' '*.cu' '*.toml' '*.sh'    # nothing
+git diff $TESTED HEAD -- '*.rs' '*.cu' '*.toml' '*.py' '*.sh' Cargo.lock | grep '^[-+]' | grep -v '^---\|^+++\|^[-+]//!'    # nothing
 ```
 
 ## 2. The logs
 
+Five suites are in the record already (23 December), and the integration log is committed. Left is the GPU suite on the card:
+
 ```sh
-scp gpu:runs/suite_release_0.14_cpu.log $LOGS/cpu.log            # processor suite
-scp gpu:runs/suite_release_0.14_gpu.log $LOGS/emulated.log       # emulated GPU suite ("gpu" in its name, but no card)
-scp gpu:runs/card014_gpu.log $LOGS/gpu.log                       # GPU suite on the card, with the ignored tests
-scp gpu:runs/card014_golden.log $LOGS/golden.log                 # golden runs on the card
-scp gpu:runs/card014_runfiles.log $LOGS/both.log                 # run files on both devices
-scp gpu:runs/card014_integration.log $REL/benchmarks/regression/logs/release_0.14.0.log   # integration test
-head -6 $REL/benchmarks/regression/logs/release_0.14.0.log       # must show "# git 882b7e78…" and "# GPU: …"
+scp gpu:runs/card014_gpu.log $LOGS/gpu.log && grep "^test result" $LOGS/gpu.log        # 0 failed
 ```
 
-If the last line shows no such head, the file is only the screen's output: take the log that `benchmarks/regression/run.sh` wrote itself (its last line, `log: …`, names it).
+The other logs are in `/home/ncn/release014logs` (copies under step 4's names in `$LOGS`).
 
 With `AMD=yes` also the folder `~/roemer-amd/<commit>_<card>_<rocm>/` of the AMD computer, to `$LOGS/amd/`.
 
@@ -74,6 +70,7 @@ With `AMD=no` nothing: the texts as they stand say that the code compiles and ha
 
 ```sh
 cd $REL
+# the lines that are done may be run again: each replaces its own entry
 CPU='AMD Ryzen 9 7950X3D'; CARD='NVIDIA GeForce RTX 4090'; G="cargo test --release -p numerical-relativity-gpu"
 $R add 0.14.0 --name "Processor suite" --command "cargo test --release --workspace --exclude numerical-relativity-python" --processor "$CPU" --threads $THREADS --commit $TESTED --log $LOGS/cpu.log
 $R add 0.14.0 --name "GPU suite, emulated" --command "$G --features emulate" --processor "$CPU" --threads $THREADS --commit $TESTED --log $LOGS/emulated.log
@@ -104,7 +101,7 @@ import os
 e = os.environ; p = "CHANGELOG.md"; t = open(p, encoding="utf-8").read()
 a = "TO FILL (GPU suite with the ignored tests, golden runs, run files on both devices, release integration test; RTX 4090)."
 b = ("on an RTX 4090, at git {T}: the GPU suite with its ignored tests ({GPU_OK} of {GPU_ALL} passed), the golden runs ({GOLDEN_OK} of {GOLDEN_ALL}), whole run files on both devices ({BOTH_OK} of {BOTH_ALL})\n"
-     "  and the release integration test ({INT_OK} of {INT_ALL} quantities within tolerance; log `benchmarks/regression/logs/release_0.14.0.log`). Only texts have changed since.").format(T=e["TESTED"][:8], **e)
+     "  and the release integration test ({INT_OK} of {INT_ALL} quantities within tolerance; log `benchmarks/regression/logs/release_0.14.0.log`). Only texts and comments have changed since.").format(T=e["TESTED"][:8], **e)
 assert t.count(a) == 1; open(p, "w", encoding="utf-8").write(t.replace(a, b))
 P
 sed -i "s/^## \[0.14.0\] — 2026-12-XX/## [0.14.0] — 2026-12-$DAY/" CHANGELOG.md
