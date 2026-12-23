@@ -17,12 +17,15 @@
 //!                                    time, with FILE's numerics (dissipation, courant, t_end, device,
 //!                                    [fluid] numerics, gauge parameters, observers); grid and initial
 //!                                    data must match (stars on refined levels)
-//! roemer check [--data] [--gpus N] FILE...
+//! roemer check [--data] [--gpus N] [--measure NUMBERS.toml] FILE...
 //!                                    parse every file and report grid, train and box, the memory
 //!                                    (warns when it exceeds this machine's) and the boxes' layout,
 //!                                    without setting up the initial data (--data: those too); warns
 //!                                    when device = "gpu" finds no usable card here;
-//!                                    exits non-zero on any problem
+//!                                    exits non-zero on any problem. For several cards it times them and prints the numbers
+//!                                    the run is planned with, the plan and what limits it; --measure: also write
+//!                                    the numbers of this computer's cards (--gpus; default all) to a file for
+//!                                    `[device] machine`; then FILE may be left out
 //! roemer upgrade [--stdout] FILE...  rewrite each format-2 run file in format 3, its comments kept (--stdout:
 //!                                    print the format-3 text instead); the upgraded file is checked to read as
 //!                                    the same run (the same checkpoint identities) before it is written
@@ -78,7 +81,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: roemer run [--out DIR] [--rerun] [--gpus N|all|0,1] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] [--gpus N|all|0,1] FILE... | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (experimental) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
+    eprintln!("usage: roemer run [--out DIR] [--rerun] [--gpus N|all|0,1] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] [--gpus N|all|0,1] [--measure NUMBERS.toml] FILE... | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (experimental) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
     ExitCode::from(2)
 }
 
@@ -196,6 +199,15 @@ fn with_cards(mut rf: numerical_relativity::run::runfile::RunFile, gpus: &Option
         Some(e) => Err(e),
         None => Ok(rf),
     }
+}
+
+/// `--measure`: time these cards of this computer and write their numbers to `to`, for `[device] machine`.
+fn write_numbers(to: &Path, cards: Cards) -> Result<(), String> {
+    let set = numerical_relativity_gpu::multi::run::measure(&cards)?;
+    let head = "# measured by roemer check --measure; for [device] machine = \"…\" in a run file. Any number may be changed.\n\n";
+    std::fs::write(to, format!("{head}{}", set.to_text())).map_err(|e| format!("{}: {e}", to.display()))?;
+    println!("measured {} card{}: {}", set.cards.len(), if set.cards.len() == 1 { "" } else { "s" }, to.display());
+    Ok(())
 }
 
 /// The memory this machine has available, in GB (Linux: `MemAvailable` of /proc/meminfo; None elsewhere).
@@ -375,6 +387,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     let mut ahead = Ahead::Auto;
     let mut from: Option<PathBuf> = None;
     let mut gpus: Option<Cards> = None;
+    let mut measure: Option<PathBuf> = None;
     let (mut rerun, mut data) = (false, false);
     let mut it = args[1..].iter();
     while let Some(a) = it.next() {
@@ -387,6 +400,11 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             if let Err(e) = gpus.insert(Cards::default()).set_from_argument(v) {
                 eprintln!("{e}");
                 return ExitCode::FAILURE;
+            }
+        } else if a == "--measure" && cmd == "check" {
+            match it.next() {
+                Some(f) => measure = Some(PathBuf::from(f)),
+                None => return usage(),
             }
         } else if a == "--from" && cmd == "run" {
             match it.next() {
@@ -407,6 +425,15 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             };
         } else {
             files.push(PathBuf::from(a));
+        }
+    }
+    if let Some(to) = &measure {
+        if let Err(e) = write_numbers(to, gpus.clone().unwrap_or(Cards { which: numerical_relativity::run::cards::Which::All, ..Cards::default() })) {
+            eprintln!("--measure: {e}");
+            return ExitCode::FAILURE;
+        }
+        if files.is_empty() {
+            return ExitCode::SUCCESS;
         }
     }
     if files.is_empty() {
@@ -443,7 +470,11 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             }
         } else if numerical_relativity::run::runfile::is_run_file(&text) {
             match numerical_relativity::run::runfile::parse_with(&text, &registry).map_err(|e| e.to_string()).and_then(|rf| with_cards(rf, &gpus)) {
-                Ok(rf) => {
+                Ok(mut rf) => {
+                    // (what has just been measured, unless the file gives numbers of its own)
+                    if let Some(to) = &measure {
+                        rf.evolution.cards.machine.get_or_insert(numerical_relativity::run::machine::Given::File(to.display().to_string()));
+                    }
                     for n in numerical_relativity::run::runfile::notes(&text) {
                         eprintln!("{}: note: {n}", f.display());
                     }
@@ -837,7 +868,7 @@ mod tests {
         let hole = "format = 3\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.25, 0.25, 0.25]\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\ngpus = 2\nblock_points = 16\n";
         let cards = |given| with_cards(parse(hole).unwrap(), &given).unwrap().evolution.cards;
         assert_eq!(cards(None).which, Which::Count(2));
-        assert_eq!(cards(gpus("all")), Cards { which: Which::All, block_points: Some(16) });
+        assert_eq!(cards(gpus("all")), Cards { which: Which::All, block_points: Some(16), ..Cards::default() });
         let cpu = parse(&hole.replace("kind = \"gpu\"\ngpus = 2\nblock_points = 16\n", "kind = \"cpu\"\n")).unwrap();
         assert!(with_cards(cpu, &gpus("2")).unwrap_err().contains("--gpus needs [device] kind = \"gpu\""));
         let star = parse("format = 3\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\n").unwrap();
