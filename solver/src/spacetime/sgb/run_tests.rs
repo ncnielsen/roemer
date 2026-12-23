@@ -53,6 +53,8 @@ fn bad_files_are_refused_with_a_reason() {
     for (a, b, why) in [
         ("switch_off = [1.4, 1.9]", "switch_off = [1.4, 2.1]", "the horizon"),
         ("switch_off = [1.4, 1.9]\n", "", "two radii"),
+        ("switch_off = [1.4, 1.9]", "switch_off = [1.4, \"wide\", 1.9]", "two radii and nothing else"),
+        ("switch_off = [1.4, 1.9]", "switch_off = [1.4, \"1.9\"]", "two numbers"),
         ("radius = 1.1", "radius = 2.5", "the horizon"),
         ("mass = 1.0", "mass = 1.0\nspin = 1.0", "|spin| < mass"),
         ("lambda = 0.01", "lambda = 0.01\nkappa = 1.0", "kappa ≤ 0"),

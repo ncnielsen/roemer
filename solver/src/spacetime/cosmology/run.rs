@@ -244,6 +244,14 @@ pub fn check(rf: &RunFile) -> Result<(), String> {
     if rf.evolution.t_end <= spec.gauge.tau_ini() {
         return Err(format!("[evolution] t_end = {}: the final conformal time must be after τ_ini = 1/h0 = {}", rf.evolution.t_end, spec.gauge.tau_ini()));
     }
+    // the spectrum's peak must be among the grid's waves: from one per box side to one per two points (without it the box
+    // would start without the perturbation it asks for)
+    if let Some(c) = spec.curvature.filter(|c| c.spectrum.amplitude > 0.0) {
+        let (waves, most) = (c.spectrum.k_star * spec.length / (2.0 * std::f64::consts::PI), (g.points - 1) / 2);
+        if !(waves > 1.0 - 1e-6 && waves < most as f64 + 1e-6) {
+            return Err(format!("[initial_data] k_star = {}: that is {waves:.3} waves per box side, and this grid holds 1 to {most}: change k_star, points or spacing", c.spectrum.k_star));
+        }
+    }
     for (i, o) in rf.observe.iter().enumerate() {
         if !OBSERVERS.contains(&o.kind.as_str()) {
             return Err(format!("[[observe {}]] {}: a cosmological run is observed by {}", i + 1, o.kind, OBSERVERS.join(", ")));
@@ -252,7 +260,12 @@ pub fn check(rf: &RunFile) -> Result<(), String> {
             return Err(format!("[[observe {}]] constraints: a cosmological run's constraints take no keys (the whole periodic box)", i + 1));
         }
         if o.kind == "fields" {
-            super::fields::parse(o).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
+            let f = super::fields::parse(o).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
+            if let Some((_, Some(at))) = f.plane
+                && !(at >= -0.5 * g.spacing && at < (g.points as f64 - 0.5) * g.spacing)
+            {
+                return Err(format!("[[observe {}]] fields observer: plane_at = {at} lies outside the box (0 to {}): no point would be written", i + 1, spec.length));
+            }
         }
     }
     Ok(())

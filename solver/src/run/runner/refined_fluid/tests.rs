@@ -600,6 +600,8 @@ every = 0.4
         (text.replace("sweeps = 1", "processes = [\"urca\"]"), "'\"urca\"'"),
         (text.replace("sweeps = 1", "foo = 1"), "unknown key 'foo'"),
         (text.replace("[neutrinos]\nscheme = \"leakage\"\nsweeps = 1\n", ""), "neutrinos: needs [neutrinos]"),
+        (text.replace("kind = \"neutrinos\"", "kind = \"neutrinos\"\nradii = [6.0]"), "radii has no effect with [neutrinos] scheme = \"leakage\""),
+        (text.replace("kind = \"neutrinos\"", "kind = \"neutrinos\"\nn_theta = 8"), "n_theta has no effect"),
     ] {
         let e = crate::run::runfile::parse(&bad).unwrap_err();
         assert!(e.contains(want), "{e}");
@@ -697,6 +699,8 @@ levels = [2]
         (text.replace("initial = \"equilibrium\"", "closure = \"levermore\""), "\"minerbo\" or \"eddington\""),
         (text.replace("initial = \"equilibrium\"", "tolerance = 0.5"), "tolerance must lie"),
         (text.replace("initial = \"equilibrium\"", "opacity_correction = 1"), "true or false"),
+        (text.replace("initial = \"equilibrium\"", "opacity_correction = false\ncorrection_max = 10.0"), "correction_max has no effect"),
+        (text.replace("radii = [6.0, 9.0]", "radii = [6.0, 12.5]"), "the sphere of radius 12.5 does not lie inside"),
     ] {
         let e = crate::run::runfile::parse(&bad).unwrap_err();
         assert!(e.contains(want), "{e}");

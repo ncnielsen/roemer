@@ -115,13 +115,14 @@ pub fn parse(text_in: &str) -> Result<SgbRunFile, String> {
     let e = table(&root, "excision")?.ok_or("[excision] is missing (the singularity is on the grid)")?;
     check_keys(e, "excision", &["radius", "switch_off"])?;
     let excision_radius = num(e, "excision", "radius", None)?;
-    let off: Vec<f64> = e.get("switch_off").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_float().or(x.as_integer().map(|i| i as f64))).collect()).unwrap_or_default();
+    // (an entry that is not a number counts, so that the list is refused and the entry not dropped)
+    let off: Vec<f64> = e.get("switch_off").and_then(|v| v.as_array()).map(|a| a.iter().map(|x| x.as_float().or(x.as_integer().map(|i| i as f64)).unwrap_or(f64::NAN)).collect()).unwrap_or_default();
     let horizon = hole.mass + (hole.mass * hole.mass - hole.spin * hole.spin).sqrt();
     let &[inner, outer] = off.as_slice() else {
-        return Err("[excision] switch_off must hold two radii, e.g. [1.5, 1.9]".into());
+        return Err("[excision] switch_off must hold two radii and nothing else, e.g. [1.5, 1.9]".into());
     };
     if !(0.0 < inner && inner < outer && outer < horizon) {
-        return Err(format!("[excision] switch_off needs 0 < inner < outer < the horizon's radius {horizon:.4}: outside it the coupling must be complete"));
+        return Err(format!("[excision] switch_off = [{inner}, {outer}]: two numbers with 0 < inner < outer < the horizon's radius {horizon:.4}: outside it the coupling must be complete"));
     }
     if !(hole.spin.abs() < excision_radius && excision_radius < horizon) {
         return Err(format!("[excision] radius = {excision_radius}: it must lie between the ring singularity ({}) and the horizon ({horizon:.4})", hole.spin.abs()));

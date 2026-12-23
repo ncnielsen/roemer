@@ -164,6 +164,9 @@ pub fn parse(n: &toml::Table) -> Result<Option<NeutrinoSpec>, String> {
         initial,
         weak_equilibrium: flag("weak_equilibrium", dm.weak_equilibrium)?,
     };
+    if !m.opacity_correction && n.contains_key("correction_max") {
+        return Err("[neutrinos] correction_max has no effect with opacity_correction = false: leave one of the two out".into());
+    }
     if m.correction_max.is_nan() || m.correction_max < 1.0 {
         return Err("[neutrinos] correction_max must be at least 1".into());
     }
@@ -240,6 +243,17 @@ impl Physics for Neutrinos {
                 NeutrinoSpec::M1(_) => "m1",
             };
             return Err(format!("[neutrinos] {scheme} needs a tabulated equation of state: [fluid.eos] kind = \"tabulated\" (with initial_data kind = \"tov\", \"stars\" or \"fuka\")").into());
+        }
+        // the observer's keys: spheres are M1's, and must lie in the grid (its points outside would add nothing)
+        let half = (rf.grid.points - 1) as f64 / 2.0 * rf.grid.spacing;
+        for (i, o) in rf.observe.iter().enumerate().filter(|(_, o)| o.kind == "neutrinos") {
+            if let (NeutrinoSpec::Leakage(_), Some(k)) = (spec, ["radii", "n_theta"].into_iter().find(|k| o.keys.contains_key(*k))) {
+                return Err(format!("[[observe {}]] neutrinos: {k} has no effect with [neutrinos] scheme = \"leakage\" (it reports what the matter emits, not what crosses a sphere): leave it out", i + 1).into());
+            }
+            let radii = o.keys.get("radii").and_then(|v| v.as_array()).map(|a| a.iter().map(|v| v.as_float().or(v.as_integer().map(|x| x as f64)).unwrap_or(f64::NAN)).collect::<Vec<_>>());
+            if let Some(r) = radii.unwrap_or_default().iter().find(|r| !(**r > 0.0 && **r <= half)) {
+                return Err(format!("[[observe {}]] neutrinos: the sphere of radius {r} does not lie inside the coarsest level (half-width {half})", i + 1).into());
+            }
         }
         Ok(())
     }

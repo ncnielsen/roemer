@@ -857,6 +857,8 @@ precision = "single"
         assert!(err("plane = \"z\"").contains("plane must be"));
         assert!(err("plane_at = 1.0").contains("plane_at needs plane"));
         assert!(validate(&crate::run::runfile::parse(&BINARY.replace("stride = 2", "stride = 2\nplane = \"xz\"\nplane_at = 0.5")).unwrap()).is_ok());
+        // a plane beside the grid: outputs without a point
+        assert!(err("plane = \"xz\"\nplane_at = 1000.0").contains("plane_at = 1000 lies outside the levels to write"));
         let rf = crate::run::runfile::parse(&BINARY.replace("levels = [1, 3]", "levels = \"all\"")).unwrap();
         assert!(validate(&rf).is_ok());
     }
