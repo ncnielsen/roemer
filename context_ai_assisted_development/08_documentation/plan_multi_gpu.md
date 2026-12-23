@@ -598,7 +598,14 @@ The two computers now greet each other *before* the initial data are computed, s
 *N-g:* met, with shares that follow the memory: where a card would hold more than it has free (less 3 %), its share is lowered level by level, where that helps most; if nothing fits, the card that runs out says so with its number, the level and the bytes. R1 merged on cards in the ratio 24 : 16: equal shares would be 1.262 + 1.292 GB, too much for the second's 1.175 GB; planned and held 1.697 + 1.110 GB
 (equal to the shown digits). Layout B on 24 + 16 GB, by the estimate: 5.9 + 5.9 GB apart; merged as in the plan (193³) 12.7 + 12.9 GB; the largest boxes the merger can give 18.9 + 15.3 GB after lowering, 16.6 + 16.7 before.
 
-N-c, N-d in whole runs, N-h and N-i: open.
+*N-c:* met. The seven golden vacuum cases on two processes give the recorded digests; so does `fx_vacuum` with one step each on one card, two computers, one card, two computers, and on two computers, the processor, two computers, the processor (`gpu/tests/golden_computers.rs`).
+
+*N-d:* met. Nine moments × (second killed, first killed, cable stopped), 27 cases: the greeting, the initial data on their way, an order, within a stage, both directions between levels, the new layer of a moving box, a download and a checkpoint. After a kill the other ended within 0.4 s; after a stopped cable both ended after 10.2 to 10.3 s (mark 15), each error naming the other computer and what was awaited.
+Every time the last checkpoint resumed on one card to the digest of the run that was not interrupted. Moves are not in the golden cases, so there the comparison is a run of its own on one card. The first version of the test took receipts for values, so its "download" and "checkpoint" fell into the initial data; corrected and run again. The 27 cases have a wall-clock limit and are marked ignored (5 minutes); one kill within a stage, without a limit, is in the normal suite.
+
+*N-i:* met in emulation. Beside its emulated card's bytes the second process held at most 0.278 GB for R1 apart (2.67 million points) and 0.293 GB merged (4.86 million): 5 % more for a tree 1.8 times as large. Layout B does not fit the laptop.
+
+*N-h:* open: the whole suite and the short tests' time on an idle machine. The two wall-clock tests run "alone" are open too: beside other helpers' work (load 15 on 8 threads) they fail, 81 ms against 50 for the cuts; the last undisturbed results are 0.12 to 0.14 s for a move (22 December) and 42 to 48 ms for the cuts.
 
 If one of these is missed, the work stops there.
 

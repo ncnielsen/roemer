@@ -133,6 +133,8 @@ kappa2 = 0.0
 kind = "cpu"             # or "gpu": computationally equivalent results, through roemer
 # out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
 # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
+# gpus = 2               # vacuum runs: the first two cards; "all"; or a list, [0, 1]; default 1
+# computers = ["192.168.1.2:4040"] # ... and the cards of another computer, where `roemer assist` listens
 
 [checkpoint]             # optional; not part of the run's identity either
 keep_last = false        # true: a completed run keeps a checkpoint at t_end, to continue it later (below)

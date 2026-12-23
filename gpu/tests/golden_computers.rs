@@ -21,9 +21,21 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// A golden case, or `moving`: `fx_vacuum` with each hole a hair from where its box moves by one cell of its parent.
+fn the_case(name: &str) -> Case {
+    let golden = if name == "moving" { "fx_vacuum" } else { name };
+    let mut c = cases().into_iter().find(|c| c.name == golden).unwrap_or_else(|| panic!("no case {name}"));
+    if name == "moving" {
+        let text = c.text.replace("[-2.35, 0.05, 0.05]", "[-2.79999999, 0.05, 0.05]").replace("[2.35, 0.05, 0.05]", "[2.80000001, 0.05, 0.05]");
+        assert_ne!(c.text, text);
+        c.text = text;
+    }
+    c
+}
+
 /// Run case `name` in `out` until it ends or reaches step `stop`; the outcome and the log. `minutes`: between checkpoints.
 fn run(name: &str, out: &Path, device: &str, stop: Option<usize>, minutes: f64) -> (String, Vec<String>) {
-    let c = cases().into_iter().find(|c| c.name == name).unwrap_or_else(|| panic!("no case {name}"));
+    let c = the_case(name);
     let text = format!("{}\n[device]\n{device}\n", upgrade_2_to_3(&c.text).unwrap().text);
     let mut log = Vec::new();
     let result = in_pool(c.serial, || {
@@ -134,8 +146,8 @@ fn on_two_computers(name: &str) {
     let (result, log) = run(name, &dir, &with_the_other(&second.address), None, 1e9);
     took_part(name, &log);
     is_the_recorded(name, &dir, &result);
-    let end = second.lines.recv_timeout(Duration::from_secs(20)).and_then(|_| second.lines.recv_timeout(Duration::from_secs(20))).unwrap();
-    assert_eq!(end, "ended: Ok(())");
+    let end = std::iter::from_fn(|| second.lines.recv_timeout(Duration::from_secs(20)).ok()).find(|l| l.starts_with("ended: "));
+    assert_eq!(end.as_deref(), Some("ended: Ok(())"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -224,9 +236,10 @@ fn pass(mut from: TcpStream, mut to: TcpStream, is_first: bool, moment: Option<M
         if from.read_exact(&mut load).is_err() {
             break;
         }
-        // (signs of life have the kind 0)
-        if header[6] != 0 {
-            let what = WHAT[header[16] as usize];
+        // (orders, answers and values have the kinds 1 to 3; the others are signs of life and receipts)
+        if (1..=3).contains(&header[6]) {
+            // (a box's time history, on its way to a checkpoint, is a state of stage 1)
+            let what = if WHAT[header[16] as usize] == "state" && header[18] == 1 { "history" } else { WHAT[header[16] as usize] };
             all.lock().unwrap().push((is_first, what));
             if moment.as_ref().is_some_and(|m| m.what == what) {
                 count += 1;
@@ -275,7 +288,7 @@ enum Fails {
 
 /// N-d: one step on one card, then on two processes until `moment`, when `who` fails: whoever is left ends with an error
 /// within 15 seconds, and the last checkpoint resumes on one card to the recorded digest.
-fn a_failure(case: &str, who: Fails, moment: &Moment) {
+fn a_failure(case: &str, who: Fails, moment: &Moment, limit: Duration, whole: &Digest) {
     let tag = format!("{case}_{who:?}_{}_{}", moment.what, moment.from_the_first);
     let dir = scratch(&format!("computers_failure_{tag}"));
     assert_eq!(run(case, &dir, ONE, Some(1), 1e9).0, "completed");
@@ -295,9 +308,9 @@ fn a_failure(case: &str, who: Fails, moment: &Moment) {
     }
     let ends = |child: &mut Child, name: &str| {
         while child.try_wait().unwrap().is_none() {
-            if when.elapsed() > Duration::from_secs(15) {
+            if when.elapsed() > limit {
                 let _ = child.kill();
-                panic!("{tag}: {name} has not ended after 15 seconds");
+                panic!("{tag}: {name} has not ended after {limit:?}");
             }
             std::thread::sleep(Duration::from_millis(20));
         }
@@ -315,15 +328,70 @@ fn a_failure(case: &str, who: Fails, moment: &Moment) {
     }
     let (result, log) = run(case, &dir, ONE, None, 1e9);
     assert!(log.iter().any(|l| l.contains("resuming at step ")), "{tag}: {log:?}");
-    is_the_recorded(case, &dir, &result);
+    let d = digest_dir(&dir, case, &result, &[]);
+    assert_eq!((&d.result, &d.output, &d.files), (&whole.result, &whole.output, &whole.files), "{tag}: {}", d.summary.join("\n  "));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The run that is not interrupted: the recorded one, or `moving` on one card.
+fn whole(case: &str) -> Digest {
+    if case != "moving" {
+        let (output, files, result) = recorded(case);
+        return Digest { output, files, result, summary: Vec::new() };
+    }
+    let dir = scratch("computers_moving_whole");
+    let result = run(case, &dir, ONE, None, 1e9).0;
+    let d = digest_dir(&dir, case, &result, &[]);
+    let _ = std::fs::remove_dir_all(&dir);
+    d
+}
+
+fn at(from_the_first: bool, what: &'static str, count: usize) -> Moment {
+    Moment { from_the_first, what, count }
+}
+
+/// N-d, short and without the limit: the second dies within a stage.
+#[test]
+fn the_second_computer_dies() {
+    if !no_card() {
+        a_failure("fx_vacuum", Fails::Second, &at(false, "halos", 6), Duration::from_secs(300), &whole("fx_vacuum"));
+    }
+}
+
+/// N-d: at the greeting, in the initial data, within a stage, between levels both ways, in a move, in a download and in a
+/// checkpoint.
+#[test]
+#[ignore = "a wall-clock limit, about 10 minutes: run it alone on an idle machine"]
+fn whoever_is_left_ends_within_15_seconds() {
+    if no_card() {
+        return;
+    }
+    let moments = [
+        ("fx_vacuum", at(true, "talk", 1)),
+        ("fx_vacuum", at(true, "state", 2)),
+        ("fx_vacuum", at(false, "halos", 6)),
+        ("fx_vacuum", at(false, "patches", 3)),
+        ("chains_common", at(false, "restriction", 3)),
+        ("moving", at(true, "talk", 5)),
+        ("moving", at(false, "layers", 1)),
+        ("fx_vacuum", at(false, "state", 2)),
+        ("fx_vacuum", at(false, "history", 1)),
+    ];
+    let only = std::env::var("ROEMER_TEST_MOMENT").ok();
+    for (case, moment) in moments.iter().filter(|m| only.as_deref().is_none_or(|o| o == m.1.what)) {
+        let whole = whole(case);
+        for who in [Fails::Second, Fails::First, Fails::Cable] {
+            a_failure(case, who, moment, Duration::from_secs(15), &whole);
+        }
+    }
 }
 
 /// What travels in each golden case (to choose the moments below).
 #[test]
 #[ignore = "prints, checks nothing"]
 fn what_travels() {
-    for case in ["bl_single", "chains_common", "adaptive", "bssn", "spectral", "xcts_bh", "fx_vacuum"] {
+    let only = std::env::var("ROEMER_TEST_CASE").ok();
+    for case in ["bl_single", "chains_common", "adaptive", "bssn", "spectral", "xcts_bh", "fx_vacuum", "moving"].into_iter().filter(|c| only.as_deref().is_none_or(|o| o == *c)) {
         let (dir, second) = (scratch(&format!("computers_travel_{case}")), Second::start(false));
         let relay = Relay::new(&second.address, None, false);
         let start = Instant::now();
