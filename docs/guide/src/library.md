@@ -70,17 +70,30 @@ validated against their published references:
 
 | Module | What is in it |
 |---|---|
-| `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `boundary`, `linear`, `testbeds`, `gh` (generalized harmonic, excision), `sgb` (scalar–Gauss–Bonnet), `cosmology` (its FLRW exterior, `FlrwShell`, *experimental*), `hyperboloidal` (hyperboloidal slices, *experimental*) |
-| `mesh` | `refinement_tree` (boxes, moving boxes, `adaptive` regridding), `refinement` |
-| `hydro` | `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_options`, `fluid_scheme`, `eos`, `mhd`, `neutrinos`, `m1`, `tracers`, `fluid_budget`, `failure`, `fluid` |
-| `fields` | `maxwell`, `complex_scalar`, `proca`, `superradiance` (a Proca field round a Kerr hole, validated at one configuration) |
-| `initial_data` | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `einstein_maxwell`, `poisson`, `multigrid` |
-| `analysis` | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` |
-| `cce` | Cauchy-characteristic extraction to null infinity: `observer` (the `cce_worldtube` observer), `worldtube`, `boundary`, `equations`, `radial`, `swsh`, `evolve`, `analytic` (test spacetimes), `cli` (`roemer cce`), `memory` (the memory output), `complex` |
-| `convergence` | problems with known answers for the convergence tests (`EntropyWave`, `Michel`, `AlfvenWave`), shared by the processor's and the GPU's tests |
-| `run` | the run loop (`drive`, `system`, `systems`, `observer`, `controller`, `clock`), `runfile`, `runner`, `registry`, `extension`, `checkpoint`, `resume`, `residency`, `output`, `simulation` |
-| `error` | the crate's `Error` and `Result` (also at the crate's root) |
 | `prelude` | the common types in one import |
+| `error` | the crate's `Error` and `Result` (also at the crate's root) |
+| `run` | `runfile`, `runner` (`run`, `run_with`, `RunOptions`, `validate`, `check_layout`), `registry` and `extension`, `output`, `simulation`; at its root the observers of run files (`Observer`, `ObserveCx`) and what they see (`SystemView`) |
+| `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `hyperboloidal` (hyperboloidal slices, *experimental*) |
+| `mesh` | `refinement_tree` (boxes, moving boxes, adaptive regridding), `refinement` |
+| `hydro` | `fluid3d` (stars on one grid), `fluid_tree` (on refined boxes), `fluid_options`, `fluid_scheme`, `eos` |
+| `fields` | `maxwell`, `complex_scalar`, `proca` |
+| `initial_data` | `punctures`, `two_punctures`, `xcts`, `boson_star` |
+| `analysis` | `horizon`, `psi4`, `sphere`, `waveforms` |
+
+### What you can rely on
+
+What [docs.rs](https://docs.rs/numerical-relativity) shows is what programs are meant to build on; the table above lists its modules. Until 1.0 it can still
+change between versions, and the changelog marks each such change as breaking. Everything else is internal: the kernels, the run loop, checkpoints, the imports of
+LORENE and FUKA (reached through run files), generalized harmonic and scalar–Gauss–Bonnet evolution, cosmology, neutrinos, extraction to null infinity and the testbeds. It
+changes without notice, and only the cargo feature `internals` opens it:
+
+```toml
+[dependencies]
+numerical-relativity = { version = "0.15", features = ["internals"] }
+```
+
+The GPU crate and the program `roemer` switch this feature on for themselves. Cargo builds the core once for a whole program, so a program that uses them can reach
+internal modules too: go by the documentation, not by what compiles.
 
 The common types come in one import, the prelude:
 
@@ -112,7 +125,7 @@ let slow_driver = Z4cParams::default().with_shift(Shift::gamma_driver(0.5));
 ```
 
 In a run file these are `[gauge] lapse`, `shift`, `eta`, `[evolution] formulation` and `[evolution.damping] kappa1`,
-`kappa2`. `z4c::Scheme` is deprecated: use `Formulation`.
+`kappa2`.
 
 ## Fluids
 
@@ -253,7 +266,7 @@ with a variant for each kind of problem:
 | Variant | When |
 |---|---|
 | `RunFile` | a run file that cannot be read or fails its checks (`runfile::parse`, `runner::validate`, `check_layout`, the registry's checks) |
-| `InitialData` | initial data that cannot be set up (`runner::build`, `registry.build`, the solvers `punctures`, `two_punctures`, `xcts`, boson and Proca stars, LORENE and FUKA data) |
+| `InitialData` | initial data that cannot be set up (building the boxes, the solvers `punctures`, `two_punctures`, `xcts`, boson and Proca stars, LORENE and FUKA data) |
 | `Eos` | an equation of state that cannot be built or read (a table, piecewise-polytropic parameters) |
 | `Checkpoint` | a checkpoint that cannot be read, resumed, branched from or written |
 | `Device` | a GPU that cannot be used (none, the driver, memory, the backend's steppers) |

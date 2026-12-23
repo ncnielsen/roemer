@@ -451,6 +451,7 @@ pub struct PlacedStar {
 /// ADM data and field at a point: γ_ij, K_ij, α, β^i and the 22 Proca fields (in the order of
 /// [`super::FIELD_NAMES`]).
 #[derive(Debug, Clone, Copy)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct PointData {
     pub gamma: [f64; 6],
     pub k: [f64; 6],
@@ -469,6 +470,7 @@ fn inv3(g: &[f64; 6]) -> [f64; 6] {
 
 impl PlacedStar {
     /// The star's data at the point `x` of the slice t̃ = 0 (global coordinates).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn at(&self, x: [f64; 3]) -> PointData {
         let xt = [x[0] - self.position[0], x[1] - self.position[1], x[2] - self.position[2]];
         let u = self.velocity;
@@ -627,6 +629,7 @@ impl ProcaStarData {
     }
 
     /// The data at a point (global coordinates).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn at(&self, x: [f64; 3]) -> PointData {
         if self.stars.len() == 1 {
             return self.stars[0].at(x);
@@ -699,6 +702,7 @@ impl ProcaStarData {
 
 /// How a star of a run file is chosen.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub enum StarChoice {
     /// By its central scalar potential |Φ_c| (physical units).
     CentralPotential(f64),
@@ -708,6 +712,7 @@ pub enum StarChoice {
 
 /// One `[[initial_data.star]]` of a Proca-star run.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct StarSpec {
     pub choice: StarChoice,
     pub position: [f64; 3],
@@ -717,6 +722,7 @@ pub struct StarSpec {
 
 /// The `[initial_data] kind = "proca_star"` section of a run file.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct ProcaStarSpec {
     pub stars: Vec<StarSpec>,
     /// Gauss-constraint damping κ of the evolution.

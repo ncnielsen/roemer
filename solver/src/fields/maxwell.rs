@@ -34,6 +34,7 @@ fn lower(gamma: &[f64; 6], v: &[f64; 3]) -> [f64; 3] {
 /// `dalpha[k]` = ∂_k α, `dbeta[j][i]` = ∂_j β^i, `de[j][i]` = ∂_j E^i,
 /// `db[j][i]` = ∂_j B^i.
 #[derive(Debug, Clone, Copy, Default)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct MaxwellDerivs {
     pub dgamma: [[f64; 6]; 3],
     pub dalpha: [f64; 3],
@@ -61,6 +62,7 @@ fn curl_alpha(gamma: &[f64; 6], alpha: f64, v: &[f64; 3], dv: &[[f64; 3]; 3], d:
 /// Right-hand side (∂_t E^i, ∂_t B^i) at one point. `ktr` = K (trace of the
 /// extrinsic curvature), `current` = J^i.
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn maxwell_rhs(
     e: &[f64; 3],
     b: &[f64; 3],
@@ -103,6 +105,7 @@ pub fn maxwell_rhs(
 /// Returns the terms added to (∂_t E^i, ∂_t B^i) and the right-hand sides (∂_tΨ, ∂_tφ). `dpsi[k]` = ∂_kΨ,
 /// `dphi[k]` = ∂_kφ. Every sum starts at 0.0 and runs in index order (the GPU code does the same).
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn cleaning_terms(
     e: &[f64; 3],
     b: &[f64; 3],
@@ -189,6 +192,7 @@ pub fn em_constraints(grid: &crate::spacetime::z4c_grid::Z4cGrid, centre: [f64; 
 
 /// [`em_constraints`] over the points of the ball for which `keep(x)` holds (`x` in the grid's own coordinates):
 /// on a hierarchy of boxes, each point measured once, on the finest box that holds its stencil.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn em_constraints_where(grid: &crate::spacetime::z4c_grid::Z4cGrid, centre: [f64; 3], radius: f64, keep: &(dyn Fn([f64; 3]) -> bool + Sync)) -> EmConstraints {
     use crate::spacetime::z4c::{Z_CHI, Z_GT};
     use crate::spacetime::z4c_grid::{Z_B, Z_E};
@@ -276,6 +280,7 @@ pub fn em_constraints_where(grid: &crate::spacetime::z4c_grid::Z4cGrid, centre: 
 /// indices; same conventions as `AdmMatter` (legacy feature)):
 /// ρ = (E² + B²)/8π, S_i = ε_ijk E^j B^k/4π (ε_ijk = √γ `[ijk]`),
 /// S_ij = [−E_iE_j − B_iB_j + ½ γ_ij (E² + B²)]/4π, S = γ^ij S_ij = ρ.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn em_matter(e: &[f64; 3], b: &[f64; 3], gamma: &[f64; 6]) -> (f64, [f64; 3], [f64; 6], f64) {
     let el = lower(gamma, e);
     let bl = lower(gamma, b);

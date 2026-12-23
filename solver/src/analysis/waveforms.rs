@@ -17,22 +17,26 @@ use crate::analysis::psi4::{ffi_integrals, psi4_mode};
 use crate::analysis::sphere::SphereQuadrature;
 
 /// The modes (l, m), 2 ≤ l ≤ `l_max`, −l ≤ m ≤ l, in that order.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn mode_list(l_max: i64) -> Vec<(i64, i64)> {
     (2..=l_max).flat_map(|l| (-l..=l).map(move |m| (l, m))).collect()
 }
 
 /// Every mode of [`mode_list`] of Ψ₄ sampled at the nodes of `sphere`.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn modes(sphere: &SphereQuadrature, psi4: &[[f64; 2]], l_max: i64) -> Vec<[f64; 2]> {
     mode_list(l_max).into_iter().map(|(l, m)| psi4_mode(sphere, psi4, l, m)).collect()
 }
 
 /// Areal radius of an isotropic coordinate radius `r` around mass `m`: R = r (1 + m/2r)².
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn areal_radius(r: f64, m: f64) -> f64 {
     let q = 1.0 + m / (2.0 * r);
     r * q * q
 }
 
 /// Tortoise coordinate r* = R + 2m ln(R/2m − 1) of an areal radius R > 2m.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn tortoise(areal: f64, m: f64) -> f64 {
     if m == 0.0 {
         areal
@@ -66,6 +70,7 @@ fn sample(times: &[f64], v: &[[f64; 2]], t: f64) -> Option<[f64; 2]> {
 /// observers sample at the first step at or after each output time, so when the time step does not divide the
 /// output interval the times are uneven; the fixed-frequency integration ([`radiated`], [`strain`]) needs even
 /// samples. Rows that are already even are returned unchanged.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn resample_even(rows: &[Vec<f64>]) -> Vec<Vec<f64>> {
     let n = rows.len();
     if n < 4 {
@@ -103,6 +108,7 @@ pub fn resample_even(rows: &[Vec<f64>]) -> Vec<Vec<f64>> {
 /// the mode's values at radius k at `times` (the same for every radius), `mass` the total mass (for R and
 /// r*), `order` the polynomial order in 1/R (1 or 2 usually; at most radii − 1). Returns the retarded times
 /// u (every sample of the outermost radius whose u every radius covers) and R ψ at infinity there.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn extrapolate(radii: &[f64], times: &[f64], series: &[Vec<[f64; 2]>], mass: f64, order: usize) -> (Vec<f64>, Vec<[f64; 2]>) {
     assert!(radii.len() == series.len() && order < radii.len(), "need more radii than the order");
     let areal: Vec<f64> = radii.iter().map(|&r| areal_radius(r, mass)).collect();
@@ -160,6 +166,7 @@ fn solve(a: &[f64], b: &[f64], n: usize) -> Vec<f64> {
 /// The strain h = h₊ − i h× of a Ψ₄ mode sampled every `dt` (twice integrated by fixed-frequency
 /// integration with cut-off `omega0`; a quarter of the mode's initial frequency is the usual choice, e.g.
 /// m Ω_orbit / 4).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn strain(psi4: &[[f64; 2]], dt: f64, omega0: f64) -> Vec<[f64; 2]> {
     ffi_integrals(psi4, dt, omega0).1
 }
@@ -168,6 +175,7 @@ pub fn strain(psi4: &[[f64; 2]], dt: f64, omega0: f64) -> Vec<[f64; 2]> {
 /// radius or extrapolated) sampled every `dt`, the time integrals by fixed-frequency integration (cut-off
 /// `omega0`): dE/dt = (1/16π) Σ |∫ψ_lm|², dJ_z/dt = (1/16π) Σ m Im(conj(∫ψ_lm) ∬ψ_lm), the sign convention
 /// of [`crate::analysis::psi4::Psi4Flux`]. Returns (E, J_z).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn radiated(modes: &[Vec<[f64; 2]>], l_max: i64, dt: f64, omega0: f64) -> (f64, f64) {
     let list = mode_list(l_max);
     let (mut e, mut j) = (0.0, 0.0);

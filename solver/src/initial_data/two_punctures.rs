@@ -453,6 +453,7 @@ pub struct TwoPunctures {
     frame: Frame,
     pub resolution: SpectralResolution,
     /// u at the collocation points, index (i_A n_B + i_B) n_φ + i_φ
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub u_nodes: Vec<f64>,
     /// Chebyshev × Chebyshev × Fourier coefficients of U = u/(A − 1)
     coef: Vec<f64>,
@@ -654,6 +655,7 @@ impl TwoPunctures {
     }
 
     /// The regular part u of the conformal factor at a point (any point but infinity).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn u(&self, x: [f64; 3]) -> f64 {
         let (a, one_minus_a, b, phi) = self.frame.spectral(x);
         -one_minus_a * self.big_u(2.0 * a - 1.0, b, phi)
@@ -665,18 +667,21 @@ impl TwoPunctures {
     }
 
     /// The spectral coordinates (A, B, φ) of a point (A ∈ [0, 1], B ∈ [−1, 1]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn spectral_coordinates(&self, x: [f64; 3]) -> (f64, f64, f64) {
         let (a, _, b, phi) = self.frame.spectral(x);
         (a, b, phi)
     }
 
     /// The point with spectral coordinates (A, B, φ).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn point(&self, a: f64, b: f64, phi: f64) -> [f64; 3] {
         self.frame.point(a, b, phi)
     }
 
     /// ADM mass M = Σ m_i − 2b ⟨U(A = 1)⟩ (u → (M − Σm)/(2r), 1 − A → b/r), U averaged over directions
     /// at infinity; also the spread of U(1, B, φ) over those directions (zero up to truncation).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn adm_mass_and_spread(&self) -> (f64, f64) {
         let mut vals = Vec::new();
         for j in 0..=8 {
@@ -696,6 +701,7 @@ impl TwoPunctures {
     }
 
     /// u at each puncture.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn u_at_punctures(&self) -> Vec<f64> {
         // puncture 1 is (A, B) = (0, −1), puncture 2 (0, +1): s = −1, u = −U
         let b_of = [-1.0, 1.0];

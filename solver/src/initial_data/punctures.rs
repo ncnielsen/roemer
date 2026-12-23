@@ -73,6 +73,7 @@ pub struct BowenYork {
 /// Â_ij = 3/(2r²) [P_i n_j + P_j n_i − (δ_ij − n_i n_j) P·n] + 3/r³ [ε_kil S^l n^k n_j + ε_kjl S^l n^k n_i].
 /// It is traceless and divergence-free in flat space, so K_ij = ψ⁻² Â_ij satisfies the
 /// momentum constraint for any conformal factor ψ.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn bowen_york_curvature(punctures: &[BowenYork], x: [f64; 3]) -> [f64; 6] {
     let mut a = [0.0; 6];
     let pairs = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)];

@@ -19,35 +19,40 @@
 //! ([`checkpoint`]), the output file ([`output`]) and the library's own loop for your code
 //! ([`simulation::Simulation`] advancing an [`simulation::Evolver`]).
 
-pub mod cards;
-pub mod checkpoint;
-pub mod clock;
-pub mod controller;
-pub mod drive;
 pub mod extension;
-pub mod machine;
-pub mod observer;
 pub mod output;
 pub mod registry;
-pub mod residency;
-pub mod resume;
 pub mod runfile;
 pub mod runner;
 pub mod simulation;
-pub mod system;
-pub mod systems;
+internals! {
+    mod cards;
+    mod checkpoint;
+    mod clock;
+    mod controller;
+    mod drive;
+    mod machine;
+    mod observer;
+    mod residency;
+    mod resume;
+    mod system;
+    mod systems;
+}
 
-pub use clock::Clock;
-pub use controller::Controller;
-pub use drive::{drive, CkSpec, DriveSpec, Ending};
-pub use observer::{ObserveCx, Observer, ObserverSlot, Shared, SlotLayout};
-pub use system::{Need, Policy, Restore, StepFailure, System, SystemKind, SystemView};
+pub use observer::{ObserveCx, Observer, Shared};
+pub use system::{Need, Restore, SystemKind, SystemView};
+pub use systems::{fluid_tree::FluidTreeSystem, point_star::PointStar, single_grid::GridView, vacuum_tree::VacuumTree};
+#[cfg(not(feature = "internals"))]
+pub(crate) use {drive::{drive, CkSpec, DriveSpec, Ending}, clock::Clock, controller::Controller, observer::{ObserverSlot, SlotLayout}, system::{Policy, StepFailure, System}};
+#[cfg(feature = "internals")]
+pub use {drive::{drive, CkSpec, DriveSpec, Ending}, clock::Clock, controller::Controller, observer::{ObserverSlot, SlotLayout}, system::{Policy, StepFailure, System}};
 
 use crate::run::output::RunOutput;
 use std::path::PathBuf;
 use std::time::Instant;
 
 /// What the loop, the system, the observers and the controllers share during a run.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct Env<'a> {
     /// The run's name (log lines, file names).
     pub name: String,
@@ -87,6 +92,7 @@ impl<'a> Env<'a> {
 /// optimised. On the GPU the steps are asynchronous: their time is counted where the processor waits for them (a
 /// download or the next launch), mostly under "evolution" and "download".
 #[derive(Default)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct PhaseTimes(Vec<(String, f64)>);
 
 impl PhaseTimes {
@@ -111,6 +117,7 @@ impl PhaseTimes {
 
 /// The output attribute that lists the programs that resumed a run: the output (and its `version` and
 /// `git_commit`) comes from the checkpoint, i.e. from the program that started the run.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const RESUMED_BY: &str = "resumed_by";
 
 fn attr<'v>(attrs: &[(&str, &'v str)], k: &str) -> &'v str {
@@ -124,6 +131,7 @@ fn resume_entry(attrs: &[(&str, &str)], t: f64) -> String {
 
 /// On a resume: append the resuming program's `version` and `git_commit` (from `attrs`, as `roemer` passes them),
 /// the time (UTC) and the run's time `t` to the output's [`RESUMED_BY`] ("; " between resumes).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn note_resume(out: &mut RunOutput, attrs: &[(&str, &str)], t: f64) {
     let entry = resume_entry(attrs, t);
     let all = match out.attr(RESUMED_BY) {
@@ -134,6 +142,7 @@ pub fn note_resume(out: &mut RunOutput, attrs: &[(&str, &str)], t: f64) {
 }
 
 /// The time now as "YYYY-MM-DD hh:mm:ss UTC" (civil date from the days since 1970, H. Hinnant's algorithm).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn utc_now() -> String {
     let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
     let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));

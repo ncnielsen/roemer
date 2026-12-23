@@ -1,3 +1,5 @@
+// (as in the core crate)
+#![cfg_attr(not(feature = "internals"), allow(dead_code, unused_imports, rustdoc::private_intra_doc_links))]
 //! # numerical-relativity-gpu
 //!
 //! The GPU backend of Roemer (`numerical-relativity`), for NVIDIA cards through CUDA and for AMD cards through HIP
@@ -20,6 +22,12 @@
 //! Layout: structure of arrays, field-major (`field * n³ + point`, point index `(ix·n + iy)·n + iz`), so
 //! neighbouring threads read neighbouring memory. States go in and out point-major, as `Z4cGrid::raw` holds them.
 //!
+//! ## What is promised
+//!
+//! What this documentation shows without the feature `internals` is what programs are meant to build on: [`GpuBackend`] and [`gpu_options`], [`GpuMatter`]
+//! and [`verify_matter`], [`gpu_available`], the [`evolvers`], and the steppers [`GpuZ4c`], [`GpuRefined`], [`GpuRefinedTree`], [`GpuFluid`],
+//! [`GpuFluidZ4c`] and [`GpuFluidTree`]. The feature opens the modules named below besides these; they change without notice.
+//!
 //! ## Where things are
 //!
 //! - **Entry points:** run files through [`GpuBackend`] (or [`gpu_options`], the run options with it); a
@@ -38,25 +46,39 @@
 //!   ([`complex_scalar`]), the Proca field ([`proca`]), and the modules that describe the device functions of the
 //!   equation of state ([`eos`]) and of neutrinos ([`leakage`], [`m1`]).
 
-pub mod complex_scalar;
-pub mod cosmology;
-pub mod device;
-pub mod eos;
 #[cfg(feature = "hip")]
 mod hip;
 #[cfg(feature = "emulate")]
 mod emulate;
-pub mod fluid;
-pub mod fluid_tree;
-pub mod gh;
-pub mod leakage;
-pub mod m1;
-pub mod multi;
-pub mod poisson;
+/// Modules without a promise: public with the feature `internals`, else for this crate alone.
+macro_rules! internals {
+    ($(mod $m:ident;)*) => { $(
+        #[cfg(feature = "internals")]
+        pub mod $m;
+        #[cfg(not(feature = "internals"))]
+        pub(crate) mod $m;
+    )* };
+}
+
 pub mod proca;
-pub mod refine;
-pub mod refine_tree;
-pub mod sgb;
+internals! {
+    mod complex_scalar;
+    mod cosmology;
+    mod device;
+    mod eos;
+    mod fluid;
+    mod fluid_tree;
+    mod gh;
+    mod leakage;
+    mod m1;
+    mod multi;
+    mod poisson;
+    mod refine;
+    mod refine_tree;
+    mod sgb;
+    mod superradiance;
+    mod tiers;
+}
 /// Convergence on the GPU on problems with known answers.
 #[cfg(test)]
 mod convergence_tests;
@@ -64,12 +86,11 @@ mod convergence_tests;
 mod kernel_programs_tests;
 #[cfg(test)]
 mod refusal_tests;
-pub mod superradiance;
-pub mod tiers;
 pub use refine::GpuRefined;
 pub use refine_tree::GpuRefinedTree;
 pub use fluid::{GpuFluid, GpuFluidZ4c};
 pub use fluid_tree::GpuFluidTree;
+#[cfg(feature = "internals")]
 pub use tiers::TierStats;
 
 /// The GPU backend of the run-file runner (`[device] kind = "gpu"`): pass it as
@@ -182,9 +203,17 @@ extern "C" __global__ void rk_stage(const double* __restrict__ y0, const double*
 "#;
 
 /// The CUDA context, a stream and a compiled module.
+#[cfg(feature = "internals")]
 pub struct Gpu {
     pub ctx: Arc<CudaContext>,
     pub stream: Arc<CudaStream>,
+}
+
+/// The CUDA context, a stream and a compiled module.
+#[cfg(not(feature = "internals"))]
+pub(crate) struct Gpu {
+    pub(crate) ctx: Arc<CudaContext>,
+    pub(crate) stream: Arc<CudaStream>,
 }
 
 impl Gpu {
@@ -703,6 +732,7 @@ pub fn verify_matter(matter: &dyn GpuMatter, grid: &numerical_relativity::spacet
 /// `Matter::as_any`: Maxwell with divergence cleaning, the complex scalar field of boson stars and the Proca field of
 /// Proca stars. `None` for vacuum, Maxwell and matter this crate does not know; built-in models with kernels of their
 /// own are added here.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn builtin_gpu_matter(m: &dyn numerical_relativity::spacetime::matter::Matter) -> Option<Box<dyn GpuMatter>> {
     let any = m.as_any()?;
     if let Some(c) = any.downcast_ref::<numerical_relativity::spacetime::matter::MaxwellCleaning>() {
@@ -799,9 +829,9 @@ pub struct GpuZ4c {
     w: CudaSlice<f64>,
     axpy_to: CudaFunction,
     axpy_inplace: CudaFunction,
-    pub u: CudaSlice<f64>,
+    pub(crate) u: CudaSlice<f64>,
     /// The right-hand side of `rhs`; in an RK4 step the buffer the fused stages write (then swapped with `u`).
-    pub r: CudaSlice<f64>,
+    pub(crate) r: CudaSlice<f64>,
     /// RK4 work arrays (allocated on the first step): the state at the start of the step, the sum
     /// k1 + 2k2 + 2k3 + k4, and the interior right-hand side on the faces of the interior cube (NewRad band).
     y0: Option<CudaSlice<f64>>,
@@ -1047,6 +1077,7 @@ impl GpuZ4c {
     }
 
     /// r = rhs(u) at interior points (band points are left as they are).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn rhs_interior(&mut self, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let flags = gauge_flags(p);
@@ -1165,6 +1196,7 @@ impl GpuZ4c {
     }
 
     /// The Weyl fields of the current state into an external scratch buffer (≥ 18 × npts).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn weyl_with(&self, buf: &mut CudaSlice<f64>) -> Result<(), String> {
         weyl_into(&self.gpu, &self.kphys_fn, &self.weyl_fn, &self.u, self.n, self.h, buf)
     }
@@ -1183,6 +1215,7 @@ impl GpuZ4c {
     }
 
     /// [`Self::download_weyl`] from an external scratch buffer.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn download_weyl_from(&self, buf: &CudaSlice<f64>) -> Result<Vec<f64>, String> {
         let npts = self.n * self.n * self.n;
         self.gpu.stream.clone_dtoh(&buf.slice(6 * npts..18 * npts)).map_err(|e| format!("{e:?}"))
@@ -1223,6 +1256,7 @@ impl GpuZ4c {
     }
 
     /// [`Self::sample_sphere`] from an external Weyl scratch buffer.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn sample_sphere_with(&mut self, id: usize, buf: &CudaSlice<f64>) -> Result<Vec<[f64; 12]>, String> {
         let npts = self.n * self.n * self.n;
         sample_into(&self.gpu, &self.sample_fn, self.n, &buf.slice(6 * npts..18 * npts), &mut self.spheres[id])
@@ -1262,6 +1296,7 @@ impl GpuZ4c {
         Ok(to_point_major(&v, self.nf))
     }
 
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn synchronize(&self) -> Result<(), String> {
         self.gpu.stream.synchronize().map_err(|e| format!("{e:?}"))
     }
@@ -1326,6 +1361,7 @@ fn transpose_to_point_major(src: &[f64], nf: usize, out: &mut [f64]) {
     });
 }
 
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct RamExpansionZ4c {
     gpu: Gpu,
     n: usize,
@@ -1651,6 +1687,7 @@ pub(crate) const LIN_IMAGE_HALO: usize = 4;
 /// steps slab by slab, and an image pass that builds the Z4c image (22 fields),
 /// its Γ̃ and the Weyl fields slab by slab (halo 4). Bitwise as [`GpuLinear`]
 /// in low-storage mode.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct RamExpansionLinear {
     gpu: Gpu,
     n: usize,
@@ -3041,6 +3078,7 @@ pub(crate) const LIN_NF: usize = 26;
 /// and sphere kernels then give Ψ₄. The evolution is bitwise equal to the CPU;
 /// the Z4c image differs only through `pow` in χ = det(γ)^(−1/3) (CUDA's and
 /// the CPU's libm), at round-off.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct GpuLinear {
     /// The Z4c image of the linear metric (22 fields): Weyl fields and spheres.
     pub z: GpuZ4c,
@@ -3052,7 +3090,7 @@ pub struct GpuLinear {
     n: usize,
     h: f64,
     newrad: bool,
-    pub u: CudaSlice<f64>,
+    pub(crate) u: CudaSlice<f64>,
     r: CudaSlice<f64>,
     stage: Option<CudaSlice<f64>>,
     acc: Option<CudaSlice<f64>>,

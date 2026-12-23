@@ -24,9 +24,11 @@
 //! stable; see [`advect_upwind4`].
 
 /// Index pairs of the 6 stored components of a symmetric 3×3 tensor.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const SYM6: [(usize, usize); 6] = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)];
 
 /// Position of (i, j) in the 6-component storage.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const fn sym6(i: usize, j: usize) -> usize {
     let (a, b) = if i <= j { (i, j) } else { (j, i) };
     match (a, b) {
@@ -40,6 +42,7 @@ pub const fn sym6(i: usize, j: usize) -> usize {
 }
 
 /// Expand 6 components to a full row-major 3×3 matrix.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn full(s: &[f64; 6]) -> [f64; 9] {
     let mut m = [0.0; 9];
     for i in 0..3 {
@@ -51,6 +54,7 @@ pub fn full(s: &[f64; 6]) -> [f64; 9] {
 }
 
 /// Pack the symmetric part of a row-major 3×3 matrix into 6 components.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn pack(m: &[f64; 9]) -> [f64; 6] {
     let mut s = [0.0; 6];
     for (k, &(i, j)) in SYM6.iter().enumerate() {
@@ -60,12 +64,14 @@ pub fn pack(m: &[f64; 9]) -> [f64; 6] {
 }
 
 /// Determinant of a symmetric 3×3 tensor (6 components).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn det(s: &[f64; 6]) -> f64 {
     let (xx, xy, xz, yy, yz, zz) = (s[0], s[1], s[2], s[3], s[4], s[5]);
     xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz)
 }
 
 /// Inverse of a symmetric 3×3 tensor (6 components), via the adjugate.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn inverse(s: &[f64; 6]) -> [f64; 6] {
     let (xx, xy, xz, yy, yz, zz) = (s[0], s[1], s[2], s[3], s[4], s[5]);
     let d = det(s);
@@ -82,6 +88,7 @@ pub fn inverse(s: &[f64; 6]) -> [f64; 6] {
 /// The pointwise Z4c variables (everything except Γ̃^i, which needs
 /// derivatives, and the gauge, which is unchanged).
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct Z4cPoint {
     pub chi: f64,
     pub gamma_t: [f64; 6],
@@ -92,6 +99,7 @@ pub struct Z4cPoint {
 
 /// ADM (γ_ij, K_ij) → Z4c, with Θ = 0 (initial data satisfying the Z4
 /// constraint Θ = 0).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn from_adm(gamma: &[f64; 6], k: &[f64; 6]) -> Z4cPoint {
     let chi = det(gamma).powf(-1.0 / 3.0);
     let ginv = inverse(gamma);
@@ -106,6 +114,7 @@ pub fn from_adm(gamma: &[f64; 6], k: &[f64; 6]) -> Z4cPoint {
 }
 
 /// Z4c → ADM (γ_ij, K_ij).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn to_adm(z: &Z4cPoint) -> ([f64; 6], [f64; 6]) {
     let ktr = z.k_hat + 2.0 * z.theta;
     let mut gamma = [0.0; 6];
@@ -120,6 +129,7 @@ pub fn to_adm(z: &Z4cPoint) -> ([f64; 6], [f64; 6]) {
 /// Γ̃^i = −∂_j γ̃^ij on an n³ grid of conformal metrics (6 components per
 /// point, `gamma_t[p]`), with 4th-order central differences; zero on the two
 /// outermost layers where the stencil does not fit.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn conformal_connection(gamma_t: &[[f64; 6]], n: usize, h: f64) -> Vec<[f64; 3]> {
     assert_eq!(gamma_t.len(), n * n * n);
     let inv: Vec<[f64; 6]> = gamma_t.iter().map(inverse).collect();
@@ -155,6 +165,7 @@ pub fn conformal_connection(gamma_t: &[[f64; 6]], n: usize, h: f64) -> Vec<[f64;
 /// `u(k)` returns the field k points away along the axis. For β > 0 the
 /// stencil (−3u₋₁ − 10u₀ + 18u₁ − 6u₂ + u₃)/12h leans in the +direction;
 /// for β < 0 it is mirrored. Exact for polynomials of degree ≤ 4; reach 3.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn advect_upwind4(u: impl Fn(isize) -> f64, beta: f64, h: f64) -> f64 {
     let d = if beta >= 0.0 {
         (-3.0 * u(-1) - 10.0 * u(0) + 18.0 * u(1) - 6.0 * u(2) + u(3)) / (12.0 * h)
@@ -179,6 +190,7 @@ pub fn advect_upwind4(u: impl Fn(isize) -> f64, beta: f64, h: f64) -> f64 {
 /// Arguments: `dchi[k]` = ∂_kχ, `ddchi[k*3+l]` = ∂_k∂_lχ, `dgt[k]` = ∂_k γ̃
 /// (6 components), `ddgt[k*3+l]` = ∂_k∂_l γ̃, `dgam[j][i]` = ∂_j Γ̃^i.
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn ricci_conformal(
     chi: f64,
     dchi: &[f64; 3],
@@ -260,6 +272,7 @@ pub fn ricci_conformal(
 /// Number of evolved Z4c fields per point.
 /// Smallest χ the right-hand side uses ([`z4c_rhs`]): χ = ψ⁻⁴ vanishes at a black-hole
 /// puncture. Above it the right-hand side is unchanged; the GPU kernel uses the same value.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const CHI_FLOOR: f64 = 1e-6;
 
 pub const Z4C_FIELDS: usize = 22;
@@ -320,6 +333,7 @@ impl Formulation {
 
 /// Use [`Formulation`].
 #[deprecated(since = "0.10.0", note = "use `Formulation`")]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub type Scheme = Formulation;
 
 /// Constraint damping of the Z4 formulations (Gundlach et al. 2005; run-file keys `[evolution.damping] kappa1`, `kappa2`):
@@ -382,6 +396,7 @@ pub enum DriverCoefficient {
 }
 
 /// The default Gamma-driver damping η.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const DEFAULT_ETA: f64 = 2.0;
 
 /// The shift condition (run-file keys `[gauge] shift`, `eta`).
@@ -524,6 +539,7 @@ pub struct Z4cMatter {
 /// Conventions: `d*[k]` = ∂_k, `dd*[k*3+l]` = ∂_k∂_l, `dgam[j][i]` = ∂_j Γ̃^i,
 /// `dbeta[j][i]` = ∂_j β^i, `ddbeta[j*3+k][i]` = ∂_j∂_k β^i.
 #[derive(Debug, Clone, Copy, Default)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct Z4cDerivs {
     pub dchi: [f64; 3],
     pub ddchi: [f64; 9],
@@ -566,6 +582,7 @@ pub struct Z4cDerivs {
 /// ∂_jΘ in the Γ̃^i equation, (b) no damping terms, (c) Γ̃^k_d for Γ̃^k in R_ij, which enters ∂_t Ã_ij; the
 /// `bssn_differs_from_z4c_only_in_theta_damping_and_ricci` test checks exactly that. Γ̃^i_d is γ̃^jk Γ̃^i_jk,
 /// which is −∂_j γ̃^ij when det γ̃ = 1.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams) -> [f64; Z4C_FIELDS] {
     if p.formulation == Formulation::Ccz4 || p.formulation == Formulation::Z4cc {
         return z4_sc_rhs(u, d, adv, m, p);
@@ -727,6 +744,7 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
 ///
 /// With Θ = 0 and Γ̂ = Γ̃ (the Z4 constraints) it equals [`z4c_rhs`] for every scheme; the unit test
 /// `schemes_agree_where_the_z4_constraints_hold` checks that at a generic point.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn z4_sc_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams) -> [f64; Z4C_FIELDS] {
     let (s, c) = match p.formulation {
         Formulation::Ccz4 => (0.0, 1.0),

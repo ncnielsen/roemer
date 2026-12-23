@@ -350,6 +350,7 @@ pub struct PlacedStar {
 /// ADM data and field of one star or a superposition at a point: γ_ij, K_ij, α, β^i, and the 10 matter fields
 /// (φ_R, φ_I, Π_R, Π_I, Ψ_R, Ψ_I).
 #[derive(Debug, Clone, Copy)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct PointData {
     pub gamma: [f64; 6],
     pub k: [f64; 6],
@@ -374,6 +375,7 @@ fn det3(g: &[f64; 6]) -> f64 {
 
 impl PlacedStar {
     /// The star's data at the point `x` of the slice t̃ = 0 (global coordinates).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn at(&self, x: [f64; 3]) -> PointData {
         let xt = [x[0] - self.position[0], x[1] - self.position[1], x[2] - self.position[2]];
         let u = self.velocity;
@@ -535,12 +537,14 @@ impl BosonStarData {
     }
 
     /// The constant the metric tends to far away: Σ δ less the constant subtracted (δ for one star and for the plain superposition).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn far_metric(&self) -> [f64; 6] {
         let n = self.stars.len() as f64;
         std::array::from_fn(|c| if [0, 3, 5].contains(&c) { n - self.background[c] } else { -self.background[c] })
     }
 
     /// The data at a point (global coordinates).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn at(&self, x: [f64; 3]) -> PointData {
         if self.stars.len() == 1 {
             return self.stars[0].at(x);
@@ -614,6 +618,7 @@ impl BosonStarData {
 
 /// The `[initial_data] kind = "boson_star"` section of a run file.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct BosonStarSpec {
     pub potential: Potential,
     pub superposition: Superposition,
@@ -624,6 +629,7 @@ pub struct BosonStarSpec {
 
 /// One `[[initial_data.star]]` of a boson-star run.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct StarSpec {
     pub central_amplitude: f64,
     pub position: [f64; 3],

@@ -402,9 +402,61 @@ def changes(old, new):
     return sorted(breaking, key=lambda x: x[2:]), ["+ " + x for x in sorted(more) if x not in asks]
 
 
+def guide_paths(root):
+    """The library paths in the guide's Rust examples: {path: chapter}."""
+    out = {}
+
+    def each(prefix, tree):
+        """The paths of a `use` tree: a::{b, c::d}."""
+        m = re.match(r"(.*?)\{(.*)\}$", tree, re.S)
+        if not m:
+            yield prefix + tree.split(" as ")[0].strip()
+            return
+        depth, start = 0, 0
+        for i, c in enumerate(m[2] + ","):
+            depth += {"{": 1, "}": -1}.get(c, 0)
+            if c == "," and depth == 0:
+                if m[2][start:i].strip():
+                    yield from each(prefix + m[1].strip(), m[2][start:i].strip())
+                start = i + 1
+
+    for chapter in sorted((root / "docs/guide/src").glob("*.md")):
+        for block in re.findall(r"^```rust.*?\n(.*?)^```", chapter.read_text(), re.S | re.M):
+            block = re.sub(r"^# ", "", block, flags=re.M)
+            block = re.sub(r"//.*", "", block)
+            uses = re.findall(r"^\s*use ([\w:]+(?:\{.*?\})?(?:\*)?);", block, re.S | re.M)
+            for u in uses + re.findall(r"\b((?:numerical_relativity|numerical_relativity_gpu|roemer)::[\w:]+)", block):
+                for path in each("", u):
+                    if path.split("::")[0] in ("numerical_relativity", "numerical_relativity_gpu", "roemer"):
+                        out.setdefault(path, chapter.name)
+    return out
+
+
+def not_promised(root, rust):
+    """The guide's paths that the list of public Rust items does not hold."""
+    items = set()
+    for x in rust:
+        word, _, rest = x.split(": ", 1)[1].partition(" ")
+        rest = rest.strip()
+        if word == "use" and " = " in rest:
+            items.add(rest.split(" = ")[0])
+        elif word not in ("impl", "open", "foreign"):
+            items.add(re.match(r"\w+(?:::\w+)*", rest)[0])
+
+    def known(path):
+        path = re.sub(r"::(\*|self)?$", "", path)
+        return path in items or path.startswith("roemer::") and "numerical_relativity::" + path[8:] in items
+
+    return {p: c for p, c in guide_paths(root).items() if not known(p)}
+
+
 def check(root, lists):
     """Compare with the recorded lists; the number of differences."""
     total = 0
+    recorded = lists.get("rust") or (root / RECORDED / "rust.txt").read_text().splitlines()
+    for path, chapter in not_promised(root, recorded).items():
+        total += 1
+        print(f"guide: {chapter} uses {path}, which the list of public Rust items does not hold")
     for k, new in lists.items():
         kept = root / RECORDED / f"{k}.txt"
         breaking, more = changes(kept.read_text().splitlines(), new)

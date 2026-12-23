@@ -301,6 +301,7 @@ version = "0.14.0"
 dependencies = [
  "hdf5-pure",
  "mimalloc",
+ "numerical-relativity",
  "rayon",
  "rustfft",
  "toml",
@@ -323,6 +324,7 @@ dependencies = [
  "cudarc",
  "libloading 0.8.9",
  "numerical-relativity",
+ "numerical-relativity-gpu",
  "rayon",
 ]
 

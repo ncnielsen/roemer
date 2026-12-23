@@ -7,11 +7,13 @@
 //! (TOV stars are set up by [`crate::hydro::fluid3d`].)
 
 pub mod boson_star;
-pub mod einstein_maxwell;
-pub mod fuka;
-pub mod lorene;
-pub mod multigrid;
-pub mod poisson;
 pub mod punctures;
 pub mod two_punctures;
 pub mod xcts;
+internals! {
+    mod einstein_maxwell;
+    mod fuka;
+    mod lorene;
+    mod multigrid;
+    mod poisson;
+}

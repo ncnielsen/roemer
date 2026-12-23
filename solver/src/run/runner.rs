@@ -46,6 +46,7 @@ pub(crate) fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
 ///
 /// Written by the frozen printers of [`crate::run::checkpoint::identity_v1`]: the strings of roemer 0.9's run-file
 /// `Debug` form, independent of the types' `Debug` now.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn checkpoint_identities(rf: &RunFile) -> [String; 2] {
     crate::run::checkpoint::identity_v1::forms(rf)
 }
@@ -114,6 +115,7 @@ pub(crate) fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
 /// a magnetised star (`[fluid] mhd = true`: the field lives on the cell-centred fluid's boxes, one
 /// level included), or a star with a tabulated EOS (D Y_e is evolved by the cell-centred fluid only, so
 /// a table runs there on one level too).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn refined_fluid_run(rf: &RunFile) -> bool {
     // (FUKA data with a table too: their Y_e is evolved by the cell-centred fluid)
     let fuka_table = rf.initial_data.imported().and_then(|l| l.fuka).and_then(|f| f.eos).is_some_and(|e| e.table.is_some());
@@ -128,6 +130,7 @@ pub(crate) fn check_refined_stars(rf: &RunFile) -> Result<(), String> {
 }
 
 /// The boxes of a refined fluid run (`refined_fluid_run`) with the stars' spacetime and fluid on every box.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn build_fluid_tree(rf: &RunFile) -> crate::Result<crate::hydro::fluid_tree::FluidTree> {
     build_fluid_tree_s(rf).map_err(crate::Error::initial_data)
 }
@@ -144,6 +147,7 @@ fn build_fluid_tree_s(rf: &RunFile) -> Result<crate::hydro::fluid_tree::FluidTre
 
 /// The levels of `rf` with their initial data: one box per level centred on `[grid] centre`, or with
 /// `chains_from`, single boxes down to that level and one box per puncture below.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn build(rf: &RunFile) -> crate::Result<RefinedTree> {
     build_with(rf, None)
 }
@@ -156,6 +160,7 @@ fn builtin() -> &'static Registry {
 /// [`build`], with the tags of `tagger` (users, matter models) for an adaptive run: the boxes are
 /// regridded on the initial data (up to four passes, until the layout settles) and the data are then set up
 /// again on the final boxes.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn build_with(rf: &RunFile, tagger: Option<&dyn RefinementTagger>) -> crate::Result<RefinedTree> {
     build_in(rf, tagger, builtin()).map_err(crate::Error::initial_data)
 }
@@ -375,6 +380,7 @@ pub(crate) fn fill_lorene(grid: &mut Z4cGrid, origin: [f64; 3], data: &crate::in
 /// moved from the point at the origin along (3, 2, 1): at 0.30 cells (an offset of (0.03, 0.02, 0.01)) and 0.45 cells
 /// the shift blew up by t = 0.375; at 0.5, 0.55, 0.6, 0.75 and 0.87 cells (half a cell along each axis) the run went
 /// to t = 10. So the limit is the smallest distance that ran. The pre-collapsed lapse α = ψ⁻² has no such limit.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const NEAR_POINT_CELLS: f64 = 0.5;
 
 /// No puncture on a grid point of any box (the data would not be finite there); with `lapse` =
@@ -617,6 +623,7 @@ fn total_points(rf: &RunFile, reg: &Registry) -> usize {
 /// The processor memory a run of `rf` needs, in GB, as [`describe`] reports it: the spacetime (about nine copies
 /// of its 22 fields per point) and, for stars on refined levels, the fluid on every cell. (Runs on the GPU keep the
 /// state on the processor too.)
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn memory_estimate_gb(rf: &RunFile) -> f64 {
     memory_estimate_gb_in(rf, builtin())
 }
@@ -765,6 +772,7 @@ pub(crate) fn punctures_placed(rf: &RunFile, r: &RefinedTree) -> Result<(), Stri
 }
 
 /// What `roemer check` reports: levels, points, memory, observers.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn describe(rf: &RunFile) -> String {
     describe_in(rf, builtin())
 }
@@ -988,6 +996,7 @@ impl RunOptions {
     }
 
     /// The registry the run uses: [`Self::registry`], else the built-in one.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn pieces(&self) -> &Registry {
         self.registry.as_deref().unwrap_or_else(|| Registry::builtin())
     }
@@ -1004,16 +1013,21 @@ impl RunOptions {
 pub trait Backend: Send + Sync + std::fmt::Debug {
     /// Called before the initial data are computed: a backend for this run alone, if it needs one (cards of another
     /// computer, which must answer before hours are spent on the data); it is dropped when the run ends.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     fn for_run(&self, _rf: &RunFile, _log: &mut dyn FnMut(&str)) -> crate::Result<Option<std::sync::Arc<dyn Backend>>> {
         Ok(None)
     }
     /// A star on one level: the fluid alone on the fixed spacetime (`[evolution] cowling`) or coupled to Z4c.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     fn star(&self, fz: &crate::hydro::fluid3d::FluidZ4c, rf: &RunFile) -> crate::Result<Box<dyn StarStepper>>;
     /// A vacuum tree (black holes, flat runs): one box per level or chains of boxes.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     fn tree(&self, r: &RefinedTree, rf: &RunFile) -> crate::Result<Box<dyn RefinedStepper>>;
     /// Stars on refined levels.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     fn fluid_tree(&self, ft: &crate::hydro::fluid_tree::FluidTree, rf: &RunFile) -> crate::Result<Box<dyn RefinedFluidStepper>>;
     /// A radiation universe on a periodic box.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     fn cosmology(&self, _ev: &crate::spacetime::cosmology::CosmoEvolver, _rf: &RunFile) -> crate::Result<Box<dyn crate::spacetime::cosmology::CosmoStepper>> {
         Err(crate::Error::device("[device] kind = \"gpu\": this GPU backend has no cosmological stepper"))
     }
@@ -1030,6 +1044,7 @@ impl std::fmt::Debug for SharedTagger {
 }
 
 /// A star evolved elsewhere than in the processor objects (on the GPU), computationally equivalent to them.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub trait StarStepper {
     /// One TVD RK3 step (coupled, or the fluid alone for a Cowling run).
     fn step(&mut self, dt: f64) -> crate::Result<()>;
@@ -1045,6 +1060,7 @@ pub trait StarStepper {
 /// A refined hierarchy evolved elsewhere than in the processor objects (on the GPU), computationally equivalent
 /// to them. The runner copies back only what it needs: the shift for puncture tracking at every step,
 /// level 0 at every step when a Ψ₄ flux is accumulated, everything for observers and checkpoints.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub trait RefinedStepper {
     /// One coarse step (finer levels take 2^l steps), as `RefinedTree::step`.
     fn step(&mut self, dt: f64, params: &crate::spacetime::z4c::Z4cParams, eps_ko: f64) -> crate::Result<()>;
@@ -1103,6 +1119,7 @@ pub trait RefinedStepper {
 /// objects (on the GPU), computationally equivalent to them. The runner copies back what it needs: every cell's D and ρ
 /// after every step when the stars are tracked (their centres of rest mass are summed on the processor, in its
 /// order), everything for observers and checkpoints; box moves go through the processor objects.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub trait RefinedFluidStepper {
     /// A line for the run's log on the cards it uses, if there is something to say.
     fn describe(&self) -> Option<String> {

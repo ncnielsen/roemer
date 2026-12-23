@@ -112,7 +112,7 @@ stars and binaries with an adjusted superposition are not done yet.
 
 ## Superradiance round a spinning black hole (validated at one configuration)
 
-`numerical_relativity::fields::superradiance` evolves the Proca field as a test field on a fixed Kerr background in
+`numerical_relativity::fields::superradiance`, an [internal module](library.md#what-you-can-rely-on), evolves the Proca field as a test field on a fixed Kerr background in
 Cartesian Kerr–Schild coordinates, on the boxes and the excision of the generalized harmonic module (a spheroid
 inside the horizon, its surface points copying time derivatives along the ingoing null direction). The program
 `gpu/examples/superradiance.rs` runs it on the GPU and writes the field's energy and angular momentum outside the

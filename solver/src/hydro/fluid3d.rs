@@ -37,6 +37,7 @@ pub(crate) const SYM: [[usize; 3]; 3] = [[0, 1, 2], [1, 3, 4], [2, 4, 5]];
 /// Below this lapse a failed primitive recovery is replaced by the cold recovery instead of stopping the run:
 /// only the interior of a black hole formed by collapse gets there (at an apparent horizon the lapse of
 /// 1+log slicing is about 0.3).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const COLLAPSED_LAPSE: f64 = 0.2;
 
 /// The largest Lorentz factor the cold recovery gives (the fallback of a failed primitive recovery in a surface
@@ -45,6 +46,7 @@ pub const COLLAPSED_LAPSE: f64 = 0.2;
 /// its param.ccl; Etienne et al. 2015, Class. Quantum Grav. 32, 175009). Before, the recovered velocity was
 /// S^i/(τ + D + p) whatever the speed: with |S| near τ + D and the Γ-law's p = (Γ − 1) D 10⁻⁶, W ≈ 740, and a
 /// stress-energy D h W some 700 times the cell's energy.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const COLD_RECOVERY_MAX_LORENTZ: f64 = 10.0;
 
 /// How the atmosphere is held (run-file keys `threshold`, `reset_below`, `cold_below`, `profile`, `pressure_floor` in
@@ -136,6 +138,7 @@ impl FailedRecovery {
 
 /// The fixed-point iterations of the keep-density correction for h(ρ = D/W) (the cold enthalpy at a star's surface
 /// differs from 1 by about 10⁻⁴, so the iteration converges by that factor per step; a fixed count, as on the GPU).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const KEEP_DENSITY_ITERATIONS: usize = 3;
 
 impl Default for Atmosphere {
@@ -166,12 +169,14 @@ impl std::fmt::Debug for Atmosphere {
 
 impl Atmosphere {
     /// Whether this is the default ([`Atmosphere::default`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn is_default(&self) -> bool {
         *self == Self::default()
     }
 
     /// The floor density at the point `x`, for the floor `rho_atm` (the GPU's `fl_atm_rho`, the same operations):
     /// beyond the profile's r₀ the fall-off, bounded below by `rho_floor` when given.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn rho_at(&self, rho_atm: f64, x: [f64; 3]) -> f64 {
         match self.profile {
             None => rho_atm,
@@ -193,6 +198,7 @@ impl Atmosphere {
     /// y = ln T (MeV) of the atmosphere at the point `x` for the equation of state `eos` (the GPU's `fc_atm_lt`, the
     /// same operations): the EOS's ([`Eos::atm_lt`]) without `temperature_power`; with it, beyond the profile's r₀,
     /// ln T_atm + n_T ln(r₀/r), at least the table's lowest ln T.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn lt_at(&self, eos: &Eos, x: [f64; 3]) -> f64 {
         let y = eos.atm_lt();
         match (self.temperature_power, self.profile, eos) {
@@ -208,6 +214,7 @@ impl Atmosphere {
     /// (−1: not given), the profile's r₀ (0: none) and power, the pressure floor (−1: not given), the failed
     /// recovery's treatment (0: atmosphere, 1: keep density), the profile's lower bound `rho_floor` and the
     /// temperature's power `temperature_power` (−1: not given).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn gpu_params(&self) -> [f64; 9] {
         let (r0, power) = self.profile.unwrap_or((0.0, 0.0));
         let keep = if self.failed_recovery == FailedRecovery::KeepDensity { 1.0 } else { 0.0 };
@@ -314,6 +321,7 @@ impl Fluid3d {
 
     /// As [`Fluid3d::new`] with the default scheme; use [`Fluid3d::new`] with [`FluidOptions`] instead.
     #[deprecated(since = "0.10.0", note = "use Fluid3d::new(grid, FluidOptions::new(eos, rho_atm).with_atmosphere(atm), prim)")]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn with_atmosphere(eos: impl Into<Eos>, grid: &Z4cGrid, rho_atm: f64, atm: Atmosphere, prim: impl Fn([f64; 3]) -> Prim5) -> Self {
         Self::new(grid, FluidOptions::new(eos, rho_atm).with_atmosphere(atm), prim)
     }
@@ -344,6 +352,7 @@ impl Fluid3d {
     }
 
     /// Take the metric from `grid` (its current state): for a spacetime that evolves with the fluid.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn refresh_metric(&mut self, grid: &Z4cGrid) {
         assert_eq!(grid.n(), self.n);
         self.metric = Self::metric_from(grid);
@@ -351,6 +360,7 @@ impl Fluid3d {
 
     /// The fluid's stress-energy as seen by the Eulerian observer, at every point, from the current
     /// primitives: ρ = ρ₀hW² − p, S_i = ρ₀hW² v_i, S_ij = ρ₀hW² v_i v_j + p γ_ij, S = γ^ij S_ij.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn stress_energy(&self) -> Vec<crate::spacetime::z4c::Z4cMatter> {
         self.q
             .iter()
@@ -905,10 +915,13 @@ pub struct Tov {
     pub k: f64,
     pub gamma: f64,
     /// The cold piecewise polytrope, if the star has one ([`Tov::solve_cold`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub cold: Option<crate::hydro::eos::PiecewisePolytrope>,
     /// The tabulated EOS, if the star is its β-equilibrated cold slice ([`Tov::solve_table`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub table: Option<&'static crate::hydro::eos::tabulated::Table>,
     /// The isentropic slice of a table, if the star is hot ([`Tov::solve_isentrope`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub isentrope: Option<std::sync::Arc<crate::hydro::eos::isentrope::Isentrope>>,
     /// Areal radius, mass, potential ν (α = e^ν), pressure; on a fine radial grid to the surface.
     r: Vec<f64>,
@@ -935,6 +948,7 @@ impl Tov {
     }
 
     /// The star of a cold piecewise polytrope with central density `rho_c` (G = c = M_sun = 1).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn solve_cold(cold: &crate::hydro::eos::PiecewisePolytrope, rho_c: f64) -> Self {
         let p_c = cold.pressure(rho_c);
         Self::integrate(cold.k[0], cold.gamma[0], Some(*cold), rho_c, p_c, |p| cold.energy_density_of_p(p), |p| cold.rho_of_p(p))
@@ -952,6 +966,7 @@ impl Tov {
 
     /// The star of a tabulated EOS's cold slice in β-equilibrium (temperature T_cold, Y_e^β(ρ): see
     /// [`crate::hydro::eos::tabulated`]) with central density `rho_c`.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn solve_table(table: &'static crate::hydro::eos::tabulated::Table, rho_c: f64) -> Self {
         let p_c = table.cold_pressure(rho_c);
         let mut s = Self::integrate(0.0, 0.0, None, rho_c, p_c, |p| {
@@ -967,6 +982,7 @@ impl Tov {
     /// pressure there; below the slice's lowest density: its lowest density). A hot slice's pressure does not vanish
     /// within a table, so the surface is a choice. Radial step `dr` (the cold solvers' is 10⁻⁴; hot stars are hundreds
     /// of kilometres across).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn solve_isentrope(ise: std::sync::Arc<crate::hydro::eos::isentrope::Isentrope>, rho_c: f64, rho_surface: f64, dr: f64) -> Self {
         let p_c = ise.pressure(rho_c);
         let p_stop = ise.pressure(rho_surface.max(ise.rho_range().0));
@@ -977,6 +993,7 @@ impl Tov {
 
     /// The total energy density ρ(1 + ε) at rest-mass density ρ and pressure p of the star (the matter of an XCTS
     /// solve).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn energy_density(&self, rho0: f64, p: f64) -> f64 {
         if let Some(ise) = &self.isentrope {
             return ise.energy_density(rho0);
@@ -991,6 +1008,7 @@ impl Tov {
     }
 
     /// The equation of state in words.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn describe_eos(&self) -> String {
         if let Some(ise) = &self.isentrope {
             return format!("tabulated {} (isentropic slice s = {} kB/baryon, Ye = {})", ise.source, ise.s, ise.ye);

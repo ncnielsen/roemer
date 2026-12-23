@@ -156,7 +156,7 @@ for _ in 0..320 {
 
 How well does it work? A pulse crossing a refinement interface agrees with a uniform fine grid, converging
 at 4th order. Refinement also runs on the GPU (`[device] kind = "gpu"` in run files, or
-`numerical_relativity_gpu::refine::GpuRefined` in code), computationally equivalent (identical to the last bit) to the processor and 40–50 times
+`numerical_relativity_gpu::GpuRefined` in code), computationally equivalent (identical to the last bit) to the processor and 40–50 times
 faster than eight processor threads on an RTX 4090.
 
 For several black holes, you'll want boxes around each one, and that's what

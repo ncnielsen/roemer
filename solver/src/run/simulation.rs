@@ -31,6 +31,7 @@ pub(crate) fn checkpoint_error(m: impl std::fmt::Display) -> Error {
 }
 
 /// A backend error (the GPU driver, memory, kernel compilation): `backend: <m>`.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn backend_error(m: impl std::fmt::Display) -> Error {
     Error::device(format!("backend: {m}"))
 }
@@ -48,6 +49,7 @@ pub enum Integrator {
 }
 
 /// Carpenter & Kennedy (1994), 5-stage 4th-order 2N-storage RK: du = A_i du + dt f(u); u += B_i du.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const LSRK_A: [f64; 5] = [
     0.0,
     -567301805773.0 / 1357537059087.0,
@@ -55,6 +57,7 @@ pub const LSRK_A: [f64; 5] = [
     -3550918686646.0 / 2091501179385.0,
     -1275806237668.0 / 842570457699.0,
 ];
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const LSRK_B: [f64; 5] = [
     1432997174477.0 / 9575080441755.0,
     5161836677717.0 / 13612068292357.0,
@@ -88,6 +91,7 @@ pub trait Evolver {
 
 /// Identifies a sphere by its nodes (count and coordinates), so observers may register
 /// copies of the spheres they sample.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn sphere_key(s: &SphereQuadrature) -> u64 {
     let mut k = s.nodes.len() as u64;
     for q in &s.nodes {
@@ -239,6 +243,7 @@ impl Evolver for CpuZ4c {
 }
 
 /// Maxwell plus linearised gravity (Lorenz gauge) on the CPU, observed through its Z4c image.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct CpuLinear {
     lin: LinearGrid,
     eps_ko: f64,

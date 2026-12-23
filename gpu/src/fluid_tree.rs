@@ -613,6 +613,7 @@ impl GpuFluidTree {
 
     /// The state of `ft` on the GPU, with RAM expansion when `mem` asks for it ([`crate::tiers`]): the work arrays pooled, and
     /// the coarse boxes in pinned host memory when the tree does not fit the budget.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn with_memory(ft: &FluidTree, mem: GpuMemory) -> Result<Self, String> {
         let f0 = &ft.fluids[0][0];
         let g0 = &ft.tree.levels[0][0].grid;
@@ -740,16 +741,19 @@ impl GpuFluidTree {
     }
 
     /// What the tiers did so far (None without RAM expansion).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn tier_stats(&self) -> Option<TierStats> {
         self.tiers.as_ref().map(|t| t.stats)
     }
 
     /// The plan of RAM expansion for the current layout (None without RAM expansion).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn plan(&self) -> Option<&residency::Plan> {
         self.tiers.as_ref().map(|t| &t.plan)
     }
 
     /// For the run's log: the plan, and with `traffic` what was streamed so far (None without RAM expansion).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn memory_report(&self, traffic: bool) -> Option<String> {
         let t = self.tiers.as_ref()?;
         let gb = |b: u64| b as f64 / 1e9;
@@ -1416,6 +1420,7 @@ impl GpuFluidTree {
     }
 
     /// Whole-state transfers so far: (downloads, uploads; the first upload in `new`).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn full_transfers(&self) -> (usize, usize) {
         self.transfers.get()
     }
@@ -1485,6 +1490,7 @@ impl GpuFluidTree {
     }
 
     /// The ring's states, downloaded (oldest first; the spacetime without the source fields, no primitives).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn failure_ring(&self) -> Result<Vec<numerical_relativity::hydro::failure::BoxState>, String> {
         let s = self.stream();
         let mut v = Vec::new();
@@ -1510,6 +1516,7 @@ impl GpuFluidTree {
     }
 
     /// The rest-mass budget since the start of the run, as `FluidTree::budget`.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn budget(&self) -> FluidBudget {
         self.budget.clone()
     }

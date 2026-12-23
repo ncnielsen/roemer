@@ -27,10 +27,15 @@ rustfft = "6"
 
 [dev-dependencies]
 mimalloc = "0.1"
+# the crate's own tests and examples use its internals
+numerical-relativity = { path = ".", features = ["internals"] }
 
 [[example]]
 name = "tov_oscillation"
+
 [features]
+# opens the modules and items that carry no promise (the documentation shows what does)
+internals = []
 # work in progress for release 0.3, not part of 0.2: the relativistic perfect fluid (modules fluid, fluid3d)
 # Former gate of the fluid code (until 0.3); kept so that old build commands still work.
 unstable-fluids = []

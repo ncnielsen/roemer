@@ -9,6 +9,11 @@ All notable changes are recorded here. The format follows
 ### Breaking
 - **`run::runner::Backend::cosmology` takes the run file** as its second argument, as the trait's other functions do. Only programs with a GPU
   backend of their own are affected.
+- **The library shows what programs are meant to build on, and no more.** The core crate's public list falls from 5037 lines to 1543 and the GPU crate's from 695 to 110
+  (`tools/stable-interface`). Open without a feature: `prelude`, `error`, run files and their runner, the registry and extensions, `Simulation`, the output, the grid
+  and the boxes, matter, stars, and the initial data and measurements of the guide. The other modules need the cargo feature **`internals`** and carry no promise; items without a promise
+  inside open modules are left out of the documentation. Run files, the program and Python are not affected.
+- **The GPU crate shows no type of `cudarc`:** the fields `u` and `r` of `GpuZ4c` and `u` of `GpuLinear` are private; `Gpu` and the module `device` need the feature `internals`.
 
 ### Added
 - **A run on several cards measures what it is planned with** (tested in emulation only). At its start it times each card, the copies

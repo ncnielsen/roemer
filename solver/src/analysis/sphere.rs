@@ -35,6 +35,7 @@ const STENCIL: usize = 4;
 /// Error returned when a point is too close to the grid edge for the
 /// 4-point stencil.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct OutsideGrid {
     pub point: [f64; 3],
 }
@@ -56,6 +57,7 @@ fn lagrange4(t: f64) -> [f64; 4] {
 /// Returns `None` if the stencil would leave the grid.
 /// (Public as the reference for the GPU port.)
 #[inline]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn axis_stencil(x: f64, n: usize, h: f64) -> Option<(usize, [f64; 4])> {
     // Continuous index: x = (s − (n−1)/2)·h  ⇒  s = x/h + (n−1)/2.
     let s = x / h + 0.5 * (n as f64 - 1.0);
@@ -71,6 +73,7 @@ pub fn axis_stencil(x: f64, n: usize, h: f64) -> Option<(usize, [f64; 4])> {
 /// the point `p` with 4th-order tensor-product Lagrange interpolation.
 ///
 /// Exact for polynomials of degree ≤ 3 in each coordinate.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn interpolate(
     state: &[f64],
     n: usize,
@@ -116,6 +119,7 @@ pub fn max_sphere_radius(n: usize, h: f64) -> f64 {
 ///
 /// Exact for polynomials of degree ≤ 2n − 1. Nodes are found by Newton
 /// iteration on P_n from the Chebyshev initial guess.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn gauss_legendre(n: usize) -> (Vec<f64>, Vec<f64>) {
     assert!(n >= 1);
     let mut x = vec![0.0; n];
@@ -201,6 +205,7 @@ impl SphereQuadrature {
     /// Ring structure (n_φ nodes per ring, ring-major order) is preserved, so
     /// ring-wise operations still work. Weights are unchanged, so integrals
     /// over the subset are integrals over the caps.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn polar_caps(&self, cos_min: f64) -> Self {
         let nodes: Vec<SphereNode> = self.nodes.iter().copied().filter(|q| q.theta.cos().abs() >= cos_min).collect();
         let n_theta = nodes.len() / self.n_phi;
@@ -208,6 +213,7 @@ impl SphereQuadrature {
     }
 
     /// Highest spherical-harmonic degree integrated exactly.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn max_exact_degree(&self) -> usize {
         2 * self.n_theta - 1
     }
@@ -218,6 +224,7 @@ impl SphereQuadrature {
     }
 
     /// Interpolate one grid field to every node, in node order.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn sample_field(
         &self,
         state: &[f64],
@@ -233,6 +240,7 @@ impl SphereQuadrature {
     }
 
     /// ∮ u dΩ for a grid field `u`, interpolated to the sphere.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn integrate_field(
         &self,
         state: &[f64],

@@ -105,7 +105,7 @@ the code crashes". The data vary along x only, so the channel is one point wide 
 That's a shortcut, but a safe one: it gives results computationally equivalent (identical to the last bit) to those of the specified 3 × 3 cross-section (a
 test in the repository proves it).
 
-To run them from the library instead, use `numerical_relativity::spacetime::testbeds::{Testbed, TestbedRun, run}`.
+To run them from the library instead, use `spacetime::testbeds::{Testbed, TestbedRun, run}`, an [internal module](library.md#what-you-can-rely-on).
 
 ## Results
 

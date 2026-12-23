@@ -198,6 +198,7 @@ impl GpuRefinedTree {
 
     /// Whole-state transfers between processor and GPU so far: (downloads with
     /// [`GpuRefinedTree::download_into`], uploads with [`GpuRefinedTree::upload_from`], the first in `new`).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn full_transfers(&self) -> (usize, usize) {
         self.transfers.get()
     }
@@ -349,6 +350,7 @@ impl GpuRefinedTree {
     }
 
     /// Wait until the card has finished.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn synchronize(&self) -> Result<(), String> {
         self.levels[0][0].z.synchronize()
     }

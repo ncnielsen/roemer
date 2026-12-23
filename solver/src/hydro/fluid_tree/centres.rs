@@ -19,6 +19,7 @@ impl FluidTree {
     /// from their centres): from there the centre of rest mass within the radius is taken again until it stays. The nearest pairs of
     /// a star's initial position and a body belong together; stars that have changed places since the start thus change names. When fewer bodies are
     /// left than stars (after a merger), the remaining stars take the body nearest to them; without any body a star keeps its initial position.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn find_stars(&self, stars: &[TrackedStar], rho_atm: f64) -> Vec<[f64; 3]> {
         let radius = stars.iter().map(|s| s.radius).fold(0.0, f64::max);
         let rho_min = stars.iter().map(|s| (1e-3 * s.rho_c).max(100.0 * rho_atm)).fold(f64::INFINITY, f64::min);

@@ -375,6 +375,7 @@ impl RefinedTree {
 
     /// The points of level l − 1 that need level l over them (lattice of level l − 1): the indicator above the
     /// threshold, or a tagger's tag. Exposed for tests and diagnostics.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn tags(&self, l: usize, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Vec<[i64; 3]> {
         use rayon::prelude::*;
         let c0 = self.levels[0][0].origin;
@@ -425,6 +426,7 @@ impl RefinedTree {
 
     /// The boxes [`RefinedTree::regrid`] would make (per level from `s.from` on: cube in the parent's lattice and
     /// the parent's index), and how many were clipped. Reads the fields (for the indicator) but changes nothing.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn plan_regrid(&self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Result<RegridPlan, String> {
         let n_levels = self.levels.len();
         if s.from < 1 || s.from >= n_levels {

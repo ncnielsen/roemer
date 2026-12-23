@@ -15,13 +15,15 @@
 //!   perturbations (the FLRW exterior, [`cosmology::FlrwShell`], is *experimental*).
 //! - [`hyperboloidal`]: the wave equation on slices that reach null infinity (*experimental*).
 
-pub mod boundary;
-pub mod cosmology;
-pub mod gh;
 pub mod hyperboloidal;
-pub mod linear;
 pub mod matter;
-pub mod sgb;
-pub mod testbeds;
 pub mod z4c;
 pub mod z4c_grid;
+internals! {
+    mod testbeds;
+    mod boundary;
+    mod cosmology;
+    mod gh;
+    mod linear;
+    mod sgb;
+}

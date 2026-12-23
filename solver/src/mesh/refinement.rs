@@ -18,6 +18,7 @@ use crate::spacetime::z4c::Z4cParams;
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 /// Points of a fine level's interior next to the interface that are not restricted to the parent.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const RESTRICT_MARGIN: usize = 6;
 
 /// A hierarchy of nested levels; level 0 is the coarsest.
@@ -54,6 +55,7 @@ impl Refined {
     }
 
     /// As [`Refined::new`], with every level centred on `centre` (global coordinates).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn new_centred(levels: Vec<Z4cGrid>, centre: [f64; 3]) -> Self {
         let mut r = Self::new(levels);
         r.origins = vec![centre; r.levels.len()];
@@ -62,12 +64,14 @@ impl Refined {
 
     /// Everything besides the grids' fields that a checkpoint must keep: the time, the levels'
     /// origins and each level's parent history (for time interpolation).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn checkpoint_state(&self) -> (f64, Vec<[f64; 3]>, Vec<Option<Vec<f64>>>) {
         (self.t, self.origins.clone(), self.older.clone())
     }
 
     /// Restore what [`Refined::checkpoint_state`] returned (the grids' fields are restored
     /// separately through `levels[l].raw_mut()`).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn restore_state(&mut self, t: f64, origins: Vec<[f64; 3]>, older: Vec<Option<Vec<f64>>>) {
         assert_eq!(origins.len(), self.levels.len());
         assert_eq!(older.len(), self.levels.len());
@@ -214,6 +218,7 @@ impl Refined {
     /// grid). Call between steps. Points still covered keep their values; the newly covered region
     /// is filled from the parent. The time history of the level's own child is reset (its next
     /// step interpolates linearly in time). Finer levels are not moved: use [`Refined::follow`].
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn shift_level(&mut self, l: usize, cells: [i64; 3]) {
         assert!(l >= 1, "the coarsest level does not move");
         let hp = self.levels[l - 1].h();

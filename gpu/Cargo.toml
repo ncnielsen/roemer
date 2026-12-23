@@ -16,11 +16,16 @@ exclude = ["tests/golden_gpu.rs", "tests/golden_cards.rs", "tests/golden_compute
 
 [dependencies]
 rayon = "1"
-numerical-relativity = { path = "../solver", version = "0.14.0" }
+numerical-relativity = { path = "../solver", version = "0.14.0", features = ["internals"] }
 cudarc = { version = "0.19", default-features = false, features = ["std", "cuda-12040", "driver", "nvrtc", "dynamic-loading"] }
 libloading = { version = "0.8", optional = true }
 
+[dev-dependencies]
+numerical-relativity-gpu = { path = ".", features = ["internals"] }
+
 [features]
+# as the core crate's: the modules and items that carry no promise
+internals = []
 # AMD GPUs through HIP (ROCm) instead of CUDA: `--features hip` (roadmap 3x)
 hip = ["dep:libloading"]
 # the kernels compiled as C++ and run on the processor, to check them without a GPU (development only)

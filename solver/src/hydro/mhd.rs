@@ -158,6 +158,7 @@ impl Eos {
     /// Γ-law's 10⁻⁶, the cold curve's ε for the piecewise polytrope; for a table ε(ρ, T_atm, Y_e) at the
     /// β-equilibrium Y_e of its cold slice ([`Eos::cold_recovery_eps_y`] takes the cell's).
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn cold_recovery_eps(&self, rho: f64) -> f64 {
         let ye = match self {
             Eos::Tabulated(t) => t.table.cold_ye(rho),
@@ -169,12 +170,14 @@ impl Eos {
     /// [`Eos::cold_recovery_eps`] at (ρ, Y_e): for a table ε at the atmosphere's temperature, the companion of
     /// [`Eos::cold_recovery_pressure_y`].
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn cold_recovery_eps_y(&self, rho: f64, ye: f64) -> f64 {
         self.cold_recovery_eps_lt(rho, ye, self.atm_lt())
     }
 
     /// [`Eos::cold_recovery_eps_y`] at the atmosphere's y = ln T `lt` (a table's local T_atm(x)).
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn cold_recovery_eps_lt(&self, rho: f64, ye: f64, lt: f64) -> f64 {
         match self {
             Eos::GammaLaw(_) => 1e-6,
@@ -198,6 +201,7 @@ impl Eos {
     /// ([`crate::hydro::eos::tabulated::Table::pressure_of_eps`], the hydrodynamic table recovery's); Y_e unused by the
     /// others.
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn pressure_y(&self, rho: f64, eps: f64, ye: f64) -> f64 {
         match self {
             Eos::GammaLaw(g) => (g.gamma - 1.0) * rho * eps,

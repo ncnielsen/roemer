@@ -381,3 +381,7 @@ Items 5, 6, the rest of 7, 9, 10 and 12 get their marks before their code.
 - **I1: pass.** Tried on a copy of the merged code: `[checkpoint] keep_last` taken out, `--stdout` renamed, `leakage.tau` at version 2, `out` of Python's `run` renamed and an
   argument more for `Tov::surface_tags`: 5 of 5 fail and are called breaking. A new key `[checkpoint] minutes` is called new. Unchanged: 0 differences. The Rust list is
   compared in the automatic checks, not by `cargo test`, because it needs one fixed compiler (1.92.0) and a build of the documentation.
+- **I2: pass.** The core crate's list has 1543 lines (5037 on the merged code), the GPU crate's 110 (695). The check also looks up every library path of the guide's Rust
+  examples in the list: 100 paths, all found.
+- **I4: pass.** No type of `cudarc` in the GPU crate's list. Types of the core's internal modules still appear in it (`LinearGrid`, `BoxState`, `FluidBudget`,
+  `CosmoEvolver`): they are named in signatures and carry no promise.

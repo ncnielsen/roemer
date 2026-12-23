@@ -26,6 +26,7 @@ pub struct PeriodicConstraints {
 }
 
 /// A matter source from outside the grid for the constraints: `(ix, iy, iz, √γ) → (E, S_i)`.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub type ExternalSource<'a> = dyn Fn(usize, usize, usize, f64) -> (f64, [f64; 3]) + Sync + 'a;
 
 /// Constraint violation inside a sphere ([`Z4cGrid::constraints`]).
@@ -89,6 +90,7 @@ impl Z4cGrid {
     /// along fewer than three axes, such as the standard "Apples with Apples" tests (a channel
     /// of 50ρ × 3 × 3 points). Evolution, initial data and [`Self::periodic_constraints`] work
     /// on such boxes; the measurements on spheres need a cube and refuse them.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn new_box(dims: [usize; 3], h: f64) -> Self {
         assert!(dims.iter().all(|&d| d >= 1));
         let npts = dims[0] * dims[1] * dims[2];
@@ -123,6 +125,7 @@ impl Z4cGrid {
 
     /// An empty grid of the same size, boundary condition, NewRad power and prescribed band, coupled to `matter`
     /// (none: vacuum); the fields are zero.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn empty_like_with(&self, matter: Option<std::sync::Arc<dyn crate::spacetime::matter::Matter>>) -> Self {
         let mut g = match matter {
             Some(m) => Self::new_with_matter(self.n, self.h, self.boundary, m),
@@ -135,6 +138,7 @@ impl Z4cGrid {
 
     /// A new empty box of `n` points per side and spacing `h` (Sommerfeld boundary) with this grid's matter, for
     /// refinement boxes created during a run (moved, merged or regridded boxes keep the run's matter).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn empty_box(&self, n: usize, h: f64) -> Self {
         match &self.matter {
             Some(m) => Self::new_with_matter(n, h, Z4cBoundary::Sommerfeld, m.clone()),
@@ -180,6 +184,7 @@ impl Z4cGrid {
 
     /// [`Self::constraints_in_shell`] with the matter source given from outside the grid (e.g. a fluid
     /// evolved next to it): `source(ix, iy, iz, √γ)` returns the energy density E and momentum density S_i.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn constraints_in_shell_with(&self, centre: [f64; 3], r_in: f64, r_out: f64, source: Option<&ExternalSource<'_>>) -> ConstraintReport {
         let n = self.cube();
         let (mut h2, mut m2, mut count) = (0.0, 0.0, 0usize);
@@ -217,6 +222,7 @@ impl Z4cGrid {
     /// H and the covariant M_i at every point of a periodic grid, in point order (with the grid's matter, as
     /// [`Self::periodic_constraints`]): for constraint-solved initial data and the cosmological constraint norms
     /// ([`crate::spacetime::cosmology`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn periodic_constraint_vectors(&self) -> Vec<(f64, [f64; 3])> {
         assert_eq!(self.boundary, Z4cBoundary::Periodic, "periodic_constraint_vectors needs a periodic grid");
         let [nx, ny, nz] = self.dims;
@@ -229,6 +235,7 @@ impl Z4cGrid {
     /// points), with the matter source from outside the grid if given (as [`Self::constraints_in_shell_with`]).
     /// NaN within 4 points of a face of a radiative grid, where the stencils would leave the grid; a periodic
     /// grid has values everywhere. For 3D output (`fields` observer).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn constraint_fields(&self, source: Option<&ExternalSource<'_>>) -> (Vec<f64>, Vec<f64>) {
         let [nx, ny, nz] = self.dims;
         let ranges = match self.boundary {
@@ -254,6 +261,7 @@ impl Z4cGrid {
     }
 
     /// The indices along each axis where [`Self::weyl_fields`] computes E_ij and B_ij (zero elsewhere).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn weyl_range(&self) -> std::ops::Range<usize> {
         let inner = self.interior();
         inner.start + 2..inner.end - 2
@@ -487,12 +495,14 @@ impl Z4cGrid {
     /// Leave the boundary band of a Sommerfeld grid to be set from outside (its right-hand
     /// side becomes zero), as for a refined level whose band is filled from its parent
     /// ([`crate::mesh::refinement`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn set_prescribed_boundary(&mut self, on: bool) {
         assert_eq!(self.boundary, Z4cBoundary::Sommerfeld, "only a Sommerfeld grid has a band to prescribe");
         self.prescribed = on;
     }
 
     /// The NewRad power of the outer boundary (None: plain Sommerfeld).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn radpower(&self) -> Option<f64> {
         self.radpower
     }
@@ -703,6 +713,7 @@ impl Z4cGrid {
 
     /// The right-hand side of the evolution (point-major, like the data);
     /// public as the reference for the GPU port.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn rhs(&self, params: &Z4cParams, eps_ko: f64) -> Vec<f64> {
         let n = self.n;
         let [_, ny, nz] = self.dims;
@@ -879,6 +890,7 @@ impl Z4cGrid {
     /// E_ij and B_ij at one point of [`Self::weyl_range`] (in each direction), the same values, computationally
     /// equivalent (identical to the last bit), as [`Self::weyl_fields`] there, without computing the whole box: for
     /// output on a plane or a thinned grid.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn weyl_at(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6]) {
         self.weyl_point(ix, iy, iz, |x, y, z| self.k_physical(self.base(x, y, z)))
     }
@@ -1029,6 +1041,7 @@ impl Z4cGrid {
     /// Physical γ_ij, γ^ij, K_ij (lower), K and √γ at one point.
     /// Lapse, its gradient, shift and its gradient (`dbeta[j][i]` = ∂_j β^i) at an interior grid
     /// point, by 4th-order differences (e.g. for the source terms of a fluid).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn gauge_with_derivatives(&self, ix: usize, iy: usize, iz: usize) -> (f64, [f64; 3], [f64; 3], [[f64; 3]; 3]) {
         let alpha = self.get(ix, iy, iz, Z_ALPHA);
         let beta = [self.get(ix, iy, iz, Z_BETA), self.get(ix, iy, iz, Z_BETA + 1), self.get(ix, iy, iz, Z_BETA + 2)];
@@ -1040,6 +1053,7 @@ impl Z4cGrid {
     /// Physical γ_ij, K_ij, lapse and shift at any grid point (no derivatives, so also on the outer layers):
     /// for the cell-centred fluid of refined runs, whose metric is averaged from the cell's corners.
     /// χ is taken no smaller than [`crate::spacetime::z4c::CHI_FLOOR`] ([`floored_chi`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn adm_gauge_at(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {
         let (g, _, k, _, _) = self.adm_point_with(ix, iy, iz, floored_chi);
         let beta = [self.get(ix, iy, iz, Z_BETA), self.get(ix, iy, iz, Z_BETA + 1), self.get(ix, iy, iz, Z_BETA + 2)];
@@ -1048,6 +1062,7 @@ impl Z4cGrid {
 
     /// Set (or clear) the stress-energy added from outside, one value per point (see the field
     /// `source`).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn set_source(&mut self, source: Option<std::sync::Arc<Vec<Z4cMatter>>>) {
         if let Some(s) = &source {
             assert_eq!(s.len(), self.dims.iter().product::<usize>(), "one source value per point");
@@ -1058,6 +1073,7 @@ impl Z4cGrid {
     /// Physical γ_ij, K_ij and ∂_k γ_ij (4th-order differences of γ = γ̃/χ) at an interior
     /// grid point of a cubic grid, e.g. for horizon finding ([`crate::analysis::horizon`]).
     /// χ is taken no smaller than [`crate::spacetime::z4c::CHI_FLOOR`] ([`floored_chi`]), as in the right-hand side.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn adm_with_derivatives(&self, ix: usize, iy: usize, iz: usize) -> ([f64; 6], [f64; 6], [[f64; 6]; 3]) {
         let (g, _, k, _, _) = self.adm_point_with(ix, iy, iz, floored_chi);
         let chi = floored_chi(self.get(ix, iy, iz, Z_CHI));
@@ -1074,6 +1090,7 @@ impl Z4cGrid {
     /// Second derivatives ∂_a∂_b γ_ij of the physical metric γ = γ̃/χ (4th-order differences of γ̃ and χ,
     /// combined by the product rule) at an interior grid point of a cubic grid, indexed [a][b][ij]; for the
     /// 3-Ricci tensor on horizons ([`crate::analysis::horizon::horizon_akv`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn adm_second_derivatives(&self, ix: usize, iy: usize, iz: usize) -> [[[f64; 6]; 3]; 3] {
         let chi = self.get(ix, iy, iz, Z_CHI);
         let dchi: [f64; 3] = std::array::from_fn(|a| self.d1(ix, iy, iz, a, Z_CHI));
@@ -1224,11 +1241,13 @@ impl Z4cGrid {
     /// The right-hand side of every field (no dissipation), e.g. to read
     /// off constraint residuals of initial data: with Θ = 0, ∂_tΘ is ½α times
     /// the Hamiltonian-constraint residual.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn rhs_at_t0(&self, params: &Z4cParams) -> Vec<f64> {
         self.rhs(params, 0.0)
     }
 
     /// Storage index of point (ix, iy, iz); add a field offset.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn index(&self, ix: usize, iy: usize, iz: usize) -> usize {
         self.base(ix, iy, iz)
     }
@@ -1236,6 +1255,7 @@ impl Z4cGrid {
     /// RMS over |x| ≤ `radius` of the covariant divergence D_iV^i of a vector
     /// field stored at `off` (e.g. [`Z_E`] or [`Z_B`]):
     /// D_iV^i = (1/√γ) ∂_i(√γ V^i) with √γ = χ^{−3/2} (det γ̃ = 1).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn divergence_in_ball(&self, off: usize, radius: f64) -> f64 {
         let n = self.cube();
         let range = self.deriv_range(0);
@@ -1289,6 +1309,7 @@ impl Z4cGrid {
 /// occur", against "divisions by zero or discontinuities arising out of unphysically negative values of χ" at a
 /// puncture. Without it a corner with χ ≤ 0 next to a collapse's puncture gives the cell an indefinite mean metric
 /// (√γ NaN); above the floor nothing changes. A NaN stays NaN (z4c.cu, fluid.cu and fluid_cells.cu alike).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn floored_chi(chi: f64) -> f64 {
     if chi < crate::spacetime::z4c::CHI_FLOOR {
         crate::spacetime::z4c::CHI_FLOOR

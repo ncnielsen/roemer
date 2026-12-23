@@ -211,6 +211,7 @@ pub(crate) mod checks;
 #[cfg(test)]
 mod every_key;
 mod no_effect;
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod upgrade;
 
 /// The `[grid]` section. Its `Debug` form is part of a run's checkpoint identity, so it is written by hand:
@@ -396,6 +397,7 @@ impl EosSpec {
 
 /// The fluid's equation of state: the Γ-law of `gamma` without `eos`, else the piecewise polytrope with its thermal
 /// part (validated when the run file was read).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn star_eos(gamma: f64, eos: &Option<EosSpec>) -> crate::hydro::eos::Eos {
     match eos {
         None => crate::hydro::eos::Eos::GammaLaw(crate::hydro::eos::GammaLaw { gamma }),
@@ -405,6 +407,7 @@ pub fn star_eos(gamma: f64, eos: &Option<EosSpec>) -> crate::hydro::eos::Eos {
 
 impl InitialDataSpec {
     /// The fluid's equation of state of a star (`tov`, `stars`, `xcts` with a star); None for other kinds.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn fluid_eos(&self) -> Option<crate::hydro::eos::Eos> {
         match self {
             Self::Tov { gamma, eos, .. } | Self::Stars { gamma, eos, .. } => Some(star_eos(*gamma, eos)),
@@ -607,11 +610,13 @@ pub struct LoreneSpec {
 
 impl LoreneSpec {
     /// The run file's kind: "lorene" or "fuka".
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn kind(&self) -> &'static str {
         if self.fuka.is_some() { crate::initial_data::fuka::KIND } else { "lorene" }
     }
 
     /// The command that prints the stars' centres, for messages.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn centres_command(&self) -> &'static str {
         if self.fuka.is_some() { "fuka-export --centres ID.info" } else { "lorene-export --centres RESU.d" }
     }
@@ -667,6 +672,7 @@ pub enum InitialDataSpec {
 
 impl InitialDataSpec {
     /// The positions of the punctures (black holes of `punctures` or `xcts`), in order; none for other kinds.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn puncture_positions(&self) -> Vec<[f64; 3]> {
         match self {
             Self::Punctures(ps, _) => ps.iter().map(|p| p.position).collect(),
@@ -676,6 +682,7 @@ impl InitialDataSpec {
     }
 
     /// The sum of the punctures' (bare) masses; zero for other kinds.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn puncture_mass(&self) -> f64 {
         match self {
             Self::Punctures(ps, _) => ps.iter().map(|p| p.mass).sum(),
@@ -685,17 +692,20 @@ impl InitialDataSpec {
     }
 
     /// A star whose fluid is evolved (`tov`, `stars`, `lorene`, `fuka`, or `xcts` with a star).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn is_star(&self) -> bool {
         matches!(self, Self::Tov { .. } | Self::Stars { .. } | Self::Lorene(_)) || matches!(self, Self::Xcts(x) if x.star.is_some()) || self.is_fuka()
     }
 
     /// `kind = "fuka"` (kept as the registry's [`Self::Other`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn is_fuka(&self) -> bool {
         matches!(self, Self::Other { kind, .. } if kind == crate::initial_data::fuka::KIND)
     }
 
     /// Imported binary-neutron-star data: `kind = "lorene"`, or `kind = "fuka"` read from its table (checked when
     /// the run file was read) with the `fuka` part set; None for other kinds.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn imported(&self) -> Option<LoreneSpec> {
         match self {
             Self::Lorene(l) => Some(l.clone()),
@@ -706,6 +716,7 @@ impl InitialDataSpec {
 
     /// The stars' initial positions (`tov`: the origin; `stars`: each star's; `lorene`: the centres given in the
     /// run file), none for other kinds.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn star_positions(&self) -> Vec<[f64; 3]> {
         match self {
             Self::Tov { .. } => vec![[0.0; 3]],
@@ -717,6 +728,7 @@ impl InitialDataSpec {
     }
 
     /// What refinement boxes follow (`[grid] follow`, `chains_from`): the punctures, else the stars.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn follow_positions(&self) -> Vec<[f64; 3]> {
         let p = self.puncture_positions();
         if p.is_empty() { self.star_positions() } else { p }
@@ -760,11 +772,13 @@ pub struct GaugeSpec {
     pub pre_collapsed_lapse: bool,
     /// `eta` given with a shift that has none (harmonic, frozen): not used by the evolution, kept only because the
     /// checkpoint identities (v1 and v2) print η for every shift, so that those of such runs stay as they were.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub unused_eta: Option<f64>,
 }
 
 impl GaugeSpec {
     /// The η the checkpoint identities print: the Gamma driver's, else the `eta` given, else the default.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn identity_eta(&self) -> f64 {
         self.params.gauge.shift.eta().or(self.unused_eta).unwrap_or(crate::spacetime::z4c::DEFAULT_ETA)
     }
@@ -798,6 +812,7 @@ pub struct EvolutionSpec {
     /// `"atmosphere"` (one of roemer 0.9, or one whose identity names `"atmosphere"`) continues with the treatment it
     /// was started with ([`crate::run::resume::as_started`]). The checkpoint identity of version 1 and this type's
     /// `Debug` read the file as roemer 0.9 does ([`EvolutionSpec::atmosphere_0_9`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub failed_recovery_given: bool,
     /// Fluids only: the magnetic field (`[fluid] mhd = true` and its keys; [`crate::hydro::mhd`]). None: hydrodynamics.
     pub mhd: Option<crate::hydro::mhd::MhdSpec>,
@@ -809,6 +824,7 @@ pub struct EvolutionSpec {
     /// resume of a checkpoint started with "minmod" (one of roemer 0.9, or one whose identity has no `prolongation`)
     /// continues with "minmod" ([`crate::run::resume::as_started`]). The checkpoint identity of version 1 and this
     /// type's `Debug` read the file as roemer 0.9 does (without the key: minmod).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub prolongation_given: bool,
     /// GPU runs of stars on refinement trees (`[device] ram_expansion = "auto"`, `memory_budget_gb`): the work arrays
     /// pooled and the coarse boxes in host memory when the tree does not fit the card ([`crate::run::residency`]). Not
@@ -828,12 +844,14 @@ pub struct EvolutionSpec {
 impl EvolutionSpec {
     /// The fluid's options of this run: the equation of state `eos` and the atmosphere's density `rho_atm` (of
     /// `[initial_data]` and `[fluid]`), the atmosphere's treatment of `[fluid.atmosphere]` and the scheme of `[fluid]`.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn fluid_options(&self, eos: impl Into<crate::hydro::eos::Eos>, rho_atm: f64) -> crate::hydro::fluid_options::FluidOptions {
         crate::hydro::fluid_options::FluidOptions::new(eos, rho_atm).with_atmosphere(self.atmosphere).with_scheme(self.fluid_scheme).with_prolongation(self.prolongation)
     }
 
     /// The prolongation as roemer 0.9 reads the run file: minmod unless the file names "mc" (what the checkpoint
     /// identity of version 1 and this type's `Debug` print).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn prolongation_0_9(&self) -> crate::hydro::fluid_cells::Prolongation {
         if self.prolongation_given { self.prolongation } else { crate::hydro::fluid_cells::Prolongation::Minmod }
     }
@@ -841,6 +859,7 @@ impl EvolutionSpec {
     /// The atmosphere's treatment as roemer 0.9 reads the run file: without `failed_recovery`, `"atmosphere"`. What
     /// the checkpoint identity of version 1 and this type's `Debug` print, so that every run file's identity string
     /// is that of roemer 0.9.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn atmosphere_0_9(&self) -> crate::hydro::fluid3d::Atmosphere {
         if self.failed_recovery_given { self.atmosphere } else { crate::hydro::fluid3d::Atmosphere { failed_recovery: crate::hydro::fluid3d::FailedRecovery::Atmosphere, ..self.atmosphere } }
     }
@@ -906,6 +925,7 @@ impl std::fmt::Debug for RunFile {
     }
 }
 
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const OBSERVER_KINDS: [&str; 10] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic"];
 
 /// The type of a run-file key ([`crate::run::registry::KeyType`], re-exported here).
@@ -913,6 +933,7 @@ pub use crate::run::registry::KeyType;
 
 /// The keys each observer kind takes besides `kind` and `every`, with their types (the same order as
 /// [`OBSERVER_KINDS`]). A key not listed, or of another type, is refused when the run file is read.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 10] = {
     use KeyType::*;
     [
@@ -944,6 +965,7 @@ pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 10] = {
 
 /// Check an observer's keys against the built-in registry's entries ([`OBSERVER_KEYS`]; see
 /// [`crate::run::registry::Registry::check_observer`] for a program's registry): `sec` names it in errors (e.g. "observe 2").
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn check_observer(o: &ObserveSpec, sec: &str) -> crate::Result<()> {
     crate::run::registry::Registry::builtin().check_observer(o, sec)
 }
@@ -1976,6 +1998,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
 /// choices are 0.1 to 0.5, and at ε = 1 the shortest wave on the grid is already damped at a rate of 3/h. (Above
 /// about 0.93/courant the fourth-order Runge–Kutta step itself is unstable for that wave, 0.84/courant with the
 /// third-order one of refined fluids.)
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn check_evolution(e: &EvolutionSpec) -> crate::Result<()> {
     check_evolution_s(e).map_err(crate::Error::run_file)
 }
@@ -2001,6 +2024,7 @@ pub fn is_run_file(text_in: &str) -> bool {
 
 /// Use [`is_run_file`] (which also accepts format 3).
 #[deprecated(since = "0.10.0", note = "use is_run_file: format 3 and format 2")]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn is_format_2(text_in: &str) -> bool {
     is_run_file(text_in)
 }
