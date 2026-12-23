@@ -8,9 +8,10 @@ def integral(x, dt, w0):
     n = 4 * len(x); w = 2 * np.pi * np.fft.fftfreq(n, dt); f = np.fft.fft(x, n)
     return np.fft.ifft(f / (1j * np.where(np.abs(w) < w0, np.where(w < 0, -w0, w0), w)))[: len(x)].real
 
-def energy(path, w0=0.1, u0=20.0, taper=10.0, M=1.0):
+def energy(path, w0=0.1, u0=20.0, taper=10.0, M=1.0, r_max=40.0):
     f = h5py.File(path, "r"); s = f["waves"]; t = s["t"][:]
     radii = sorted({float(re.match(r"r([\d.]+)_l", k).group(1)) for k in s if re.match(r"r([\d.]+)_l", k)})
+    radii = [r for r in radii if r <= r_max]  # amendment of 23 December, 17:25: r = 45 lies too near a face of its box
     name = lambda r, l: next(k for k in s if re.match(rf"r{r:g}(\.0)?_l{l}m0_re$", k))
     R = np.array([r * (1 + M / (2 * r)) ** 2 for r in radii]); rs = R + 2 * M * np.log(R / (2 * M) - 1)
     dt = t[1] - t[0]; u = np.arange(u0, t[-1] - rs[-1], dt)
@@ -27,4 +28,4 @@ def energy(path, w0=0.1, u0=20.0, taper=10.0, M=1.0):
         k = np.isfinite(h["M_irr"][:]); out["horizon_from"] = float(h["t"][:][k][0]) if k.any() else None; out["M_irr_last"] = float(h["M_irr"][:][k][-1]) if k.any() else None
     return out
 if __name__ == "__main__":
-    import sys; print(energy(sys.argv[1]))
+    import sys; print(energy(sys.argv[1])); print("all spheres, reported only:", energy(sys.argv[1], r_max=1e9))

@@ -229,3 +229,11 @@ program and file; the time limits of the day (12:45) no longer apply, to it and 
 The Ψ₄ this program records on a sphere is too large by about (1 + M/2r)⁴, because its angular vectors have unit length in the flat metric (shown with an exact wave on Schwarzschild, branch diag/waves-to-infinity-0.15).
 **Method, radii and mark of check 1 stay as they are.** The straight line in 1/R takes most of the factor: for a constant signal at r = 25 to 45 the value at infinity comes out 0.34 % too small,
 so the energy about 0.7 to 1 % too small. This shift is stated beside the verdict, and if the result lies within 1 % of an edge of the mark, that is said. The energy from the recorded modes divided by the factor is reported, not judged.
+
+## Amendment to check 1, 23 December 2026, 17:25, before either run has ended and before any of their waves was read
+
+**The sphere at r = 45 is left out, in both runs.** Ψ₄ is computed only up to 5 points from a box's face, and the program (up to 0.14) takes a sphere on the finest box with 3 cells to spare; the interpolation then mixes in zeros
+(found on feat/stable-interface-0.15, bccb4886: on an exact wave the (2,0) mode is up to 27 % too small at 3 cells, 3 to 9 % at 4, within 0.3 % from 6 on). In `head_on_d1274_n97` r = 45 lies 3.0 cells from the face of the box of half-width 48; its other spheres have 8 or more. In `head_on_d1274_n77`
+all five have 6 or more, but both runs must be judged alike. So the straight line in 1/R goes through r = 25, 30, 35, 40. Mark, tolerance, tapers and cut-off stay. The value with all five spheres is reported, not judged.
+The shorter line leaves more of the extrapolation's error: this is said beside the verdict. The factor of the note above changes little (constant signal: 0.4 % too small instead of 0.34 %).
+**Also said beside the verdict:** the resolution of the holes, 8 cells (n97) and 6.4 cells (n77) per mass; holes of that resolution drifted in another test (diag/runaway-hole-0.15). Their centre and the merger times of the two runs are looked at first.
