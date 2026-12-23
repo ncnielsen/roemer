@@ -151,6 +151,14 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   `[gauge] initial`; four messages on `[grid.chains]` named it `chains_from`; the usage text called `roemer cce memory` experimental, which is validated at one worldtube of one binary.
 
 ### Known limitations
+- **A black hole that is resolved too coarsely can start to move by itself, without a warning.** In our tests with the default dissipation (0.1), a spinning hole at rest with 10 cells of the finest spacing
+  per mass parameter stays within 0.01 of its place to t = 100; with 8 cells it drifts by 0.18, at a constant slow speed; with 5 or fewer it runs away. **Use at least 10 cells per mass** (mass ÷ finest spacing; for a binary,
+  each hole's own mass), and look at the track of a hole that should be at rest (observer `track`). This rests on one hole and one grid. **The cure is more cells, not less dissipation:** a hole with 4 cells starts to move also
+  without any dissipation, dissipation only starts it earlier. More of it makes things worse (6.4 cells with 0.5: 14 length units by t = 150). The cause is open. The head-on collisions run so far have 8 cells per mass
+  and no spin: in the short one (separation 2) the pair's centre stays within 3 × 10⁻⁵ to t = 20, but a hole of this resolution drifts in the test above. The guide's
+  examples now have at least 10 cells (its main example had 4).
+- **A hole off the grid's centre moves towards the centre.** Seen with a hole at rest at z = 1 in a grid that ends at 12, from about t = 12 on: by 0.02 at t = 30 and 0.064 at t = 40, alike with 4, 8 and 10 cells per mass, with and
+  without spin. It begins when light has reached the outer boundary, so the boundary is the likely cause; that is not shown. Put a single hole at the middle of the grid, or the boundary farther away than light travels during the run.
 - **Ψ₄ on a sphere at finite radius is too large**, by the factor (1 + M/2r)⁴: 7 % at r = 30M, 4 % at 50M, 2 % at 100M, and the strain with it; energies by twice as much. The angular vectors have
   unit length in flat space, not in the grid's metric. Black-hole and matter runs, processor and GPU, `waves`, `psi4` and the Ψ₄ fields are all affected; `roemer cce` is not. Times are unchanged, and frequencies
   practically so. Values that `roemer waves` extrapolates to infinity change by about 1 % or less for spheres at 30 to 50M; their larger errors have other causes. Until this is mended (planned for 0.15), divide
@@ -195,12 +203,12 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   not explain the merger's failed magnetic energy. *Open:* a longer run, or one with more matter at the boundary. A repair is planned for 0.15.
 - **Short waves are trapped in refined boxes.** *Shown:* the short waves seen at high l in the extraction (see Added) are too short for the box's coarser neighbour and cannot leave the box; on flat space such trapped waves can
   grow slowly by themselves. *Likely:* the same growth on a binary. On flat space more dissipation lowers them. We do not recommend that for black
-  holes: in one coarse test with dissipation 0.5 a hole at rest drifted 14M in 150M (0.31M with 0.1); the cause is not known. The cost to the physical waves is an estimate only (about 4.5 % of the (2,2) wave at r = 50).
+  holes: in one coarse test (6.4 cells per mass) with dissipation 0.5 a hole at rest drifted 14 length units by t = 150 (0.31 with 0.1; see the first limitation). The cost to the physical waves is an estimate only (about 4.5 % of the (2,2) wave at r = 50).
 - **CCE is compared with one published simulation**, the R1 binary (M/32, worldtubes at r = 30 and 50), and the memory is validated at r = 30 only. The strain's late constant level is
   not fixed (no BMS frame). Trust its modes to l = 4 (see Added).
 - **Superradiance is validated at one configuration only, and narrowly** (growth rate 4.7 % low, 5 % allowed). It runs from a program, not from a run file.
 - **Collisions of boson stars are not validated:** one coarse run (M/11.5), not the published resolution (M/22.9), which needs about 150 GB. Use `[evolution] dissipation = 0.5` when a
-  black hole forms, and watch where the hole goes: with 0.5 a hole at rest drifted in one coarse test (above).
+  black hole forms, and watch where the hole goes: with 0.5 a hole at rest with 6.4 cells per mass drifted (first limitation).
 - **The magnetised merger fails two of its five criteria against Wen et al. 2026**, the merger time and the growth of the magnetic energy; do not rely on either.
 - **Black-hole excision works for holes at rest only;** spins above 0.7M are untested. Scalar–Gauss–Bonnet gravity needs a weak coupling and one hole at rest.
 - **Hyperboloidal slices and the FLRW exterior of cosmology are experimental.** Cosmology has no refined grids, no dust and no branching from a checkpoint.

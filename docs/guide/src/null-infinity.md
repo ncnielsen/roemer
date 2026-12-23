@@ -93,7 +93,7 @@ where a real binary of this kind has almost none; in the sum over l = 2 to 4 the
 
 These short waves are trapped in the refined boxes: a box carries waves that are too short for its coarser neighbour, and they cannot leave it. On flat space such trapped waves can grow slowly by
 themselves; on a binary that is likely, but not shown. On flat space more dissipation (`[evolution] dissipation`) lowers them. We do not recommend that for black holes:
-in one coarse test with dissipation 0.5 a hole at rest drifted 14M in 150M (0.31M with 0.1), and the cause is not known. It also costs physical waves, by an estimate about 4.5 % of the (2,2) wave at r = 50.
+in one coarse test (6.4 cells per mass) with dissipation 0.5 a hole at rest drifted 14 length units by t = 150, 0.31 with 0.1 ([too coarsely resolved holes drift](validation.md#cells-per-mass)). It also costs physical waves, by an estimate about 4.5 % of the (2,2) wave at r = 50.
 
 `roemer cce` prints the radiated energy of each l (attributes `energy.l2`, `energy.l3`, …) and a note when l > 4 hold more than 2 % of the energy of l ≤ 4.
 Two checks tell noise from waves: noise goes on after the ringdown, and it changes with the worldtube's radius. If your binary radiates in high modes (unequal masses, eccentric or
