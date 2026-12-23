@@ -741,6 +741,29 @@ After S7c and compression little would be left to gain from it at 193³ and abov
 | Z-c | borders of R1 at M/32, separate and merged: at least **1.7** times smaller; if a border does not shrink by 1.2, it is sent as it is |
 | Z-d | the planner (4o) measures the factor and the speed, and counts with them |
 
+### 4q. V2: matter in blocks. Design and marks, fixed before the code (23 December)
+
+**What is there already.** `BlockedTree` takes the number of fields from the grid and the kernels from `builtin_gpu_matter`, so the complex scalar field, the Proca field and Maxwell with cleaning should work in blocks as they are. Only plain Maxwell has been tested (GM1, GM3).
+**What is missing.** Tests of the others; a user's own `GpuMatter`; refusals that name the model (from A4); a tree whose boxes have different models is not noticed.
+
+**Design.** Matter needs nothing of its own: the field's first derivatives and the dissipation read the same 3 points, and halos, patches, restriction, new layers and bricks carry all fields of a point. New is only `BlockedTree::with_matter`, and the check of the model that one card uses. A run on two computers still refuses matter whose parameters or kernels the other computer does not have (4k).
+
+"Identical" = 0 values differ in any bit from the processor and from one card, over every box and time history. Emulated cards, no real one.
+
+| Mark | Test |
+|---|---|
+| V2-a, trees | layout W with a boosted boson star (solitonic potential), a boosted Proca star (κ = 1), Maxwell with cleaning, and a real scalar field given as a user's `GpuMatter`: 2 and 3 cards, blocks of about 8, about 12 and as chosen: identical after every step. An ignored matrix: also the mini and self-interacting potentials, 1 to 4 cards, every assignment, pieces and whole, random orders |
+| V2-b, moves | small chains with the boson star's field and with the user's scalar field: moves on the cards and one merge, 2 and 3 cards: identical |
+| V2-c, run files | the boson-star file of GR28 and the Proca-star file of GR31 on 2 cards, blocks of about 8, about 11 and as chosen: the digest of the output (every value of every series) equals the processor's and one card's |
+| V2-d, resume | both files: stopped on 2 cards, resumed on 1, on 3 and on the processor; and stopped on the processor, resumed on 2: the same digest |
+| V2-e, following | a boson star whose chain boxes follow it (`track`), on 2 cards: the processor's digest, with at least one move |
+| V2-f, memory | the emulator's count on each card against `memory::bytes` within **2 %**, with 27, 30, 32 and 44 fields, 1 to 3 cards; peak in a move at most 5 % above; the estimate that `roemer check` prints for GR28's file equals `memory::bytes` of the tree the run builds |
+| V2-g, must fail | the halos of the matter fields alone left out, on level 0, 1 and 2, for the boson star and the user's field: each must change values. The metric's halos still travel |
+| V2-h, refused by name | a six-field model that is not known; a `GpuMatter` of another model or with other parameters; a tree with two models; on two computers any matter but plain Maxwell |
+| V2-i, unchanged | the short tests of `multi` and the golden runs on several cards pass as before; the new short tests take under 3 minutes with 2 threads |
+
+If a mark is missed, the work stops there.
+
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
 All recommendations were accepted.
