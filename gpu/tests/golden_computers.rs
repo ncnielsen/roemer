@@ -57,7 +57,7 @@ fn with_the_other(address: &str) -> String {
 /// The same with the numbers of two equal cards and a quick cable given, so that what travels does not depend on what else this machine
 /// does. (The runs in legs measure theirs.)
 fn with_an_equal(address: &str) -> String {
-    let card = "[[device.machine.card]]\nfree_memory_gb = 24\nlaunch_us = 83\npoint_ns = 13.7\nhalo_point_ns = 2.2\nband_point_ns = 20.6\n";
+    let card = "[[device.machine.card]]\nfree_memory_gb = 24\nlaunch_us = 83\npoint_ns = 13.7\nhalo_point_ns = 2.2\nband_point_ns = 20.6\nouter_point_ns = 25.8\n";
     format!("{}\n{card}{card}[[device.machine.link]]\nbetween = \"computers\"\ndelay_us = 1\ngb_per_s = 100\n", with_the_other(address))
 }
 

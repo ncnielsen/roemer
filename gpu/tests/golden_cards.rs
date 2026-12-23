@@ -57,7 +57,7 @@ fn cards(n: usize) -> String {
 /// The same with the numbers of two equal cards given, not measured (as measured beside other programs, one card may be so slow that it
 /// gets no part of a small level).
 fn two_alike() -> String {
-    let card = "[[device.machine.card]]\nfree_memory_gb = 24\nlaunch_us = 83\npoint_ns = 13.7\nhalo_point_ns = 2.2\nband_point_ns = 20.6\n";
+    let card = "[[device.machine.card]]\nfree_memory_gb = 24\nlaunch_us = 83\npoint_ns = 13.7\nhalo_point_ns = 2.2\nband_point_ns = 20.6\nouter_point_ns = 25.8\n";
     format!("{}\n{card}{card}[[device.machine.link]]\nbetween = \"cards\"\ndelay_us = 40\ngb_per_s = 15\n", cards(2))
 }
 

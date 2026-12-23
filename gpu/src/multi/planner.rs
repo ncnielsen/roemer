@@ -63,16 +63,16 @@ fn candidates(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine) -> Vec<(f64,
     }
     // all levels together on all cards, on those of each computer, and on each card alone
     let shares = |of: &dyn Fn(usize) -> bool| all.weights.iter().enumerate().map(|(c, w)| if of(c) { *w } else { 0.0 }).collect::<Vec<_>>();
-    let mut plans = vec![align::plan(boxes, options, m, &all.weights, false)];
+    // (the search for the first drops chains early and may miss the second, every level on all cards)
+    let mut plans = vec![align::plan(boxes, options, m, &all.weights, false), align::plan(boxes, options, m, &all.weights, true)];
     if m.has_two_computers() {
         let groups = (0..2).map(|i| shares(&|c| m.cards[c].computer == i)).filter(|w| w.iter().filter(|w| **w > 0.0).count() > 1);
         plans.extend(groups.map(|w| align::plan(boxes, options, m, &w, false)));
     }
     plans.extend((0..m.cards.len()).map(|k| align::plan(boxes, options, m, &shares(&|c| c == k), false)));
     if !uses_all(&plans[0], m) {
-        // every level on all cards; and one of them on all, though it would be quicker on fewer
+        // one level on all cards, though it would be quicker on fewer
         let some = plans[0].clone();
-        plans.push(align::plan(boxes, options, m, &all.weights, true));
         plans.extend(boxes.iter().enumerate().filter_map(|(l, b)| {
             let mut p = some.clone();
             p[l] = super::model::quickest(b, l > 0, options, &all, true)?;
