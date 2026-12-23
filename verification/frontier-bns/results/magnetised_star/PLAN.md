@@ -87,3 +87,18 @@ grow at t ≈ 480. The growth is later, not gone. Hypothesis: it is made by the 
 (`a_outer = "extrapolate"`): the curl of an extrapolated pure gauge potential is not zero, so waves of the gauge make a field in the ghost layers.
 Test: run X, B at h = 0.5 with `a_outer = "fixed"` and nothing else changed. Prediction: no growth to t = 560 (energy outside below 10⁻⁴ of E_α). If it grows all the same, the hypothesis is wrong.
 The runs at h = 0.35 and 0.25 go on; they count up to the time when their energy outside the star passes 10⁻⁴ of E_α, no further.
+
+## Amendment 3 (02:05): two runs on the graphics card, if one becomes free (requested, not granted; nothing run)
+
+**What they decide that the processor's pair cannot.** The rest of A converging between h = 0.35 and 0.25, on one level and a fixed spacetime, does not show that it
+converges between the check's own grids (0.25, 0.15), with refinement and a live spacetime. The check's own two files with the field 100 times weaker show it directly:
+the work, ∝ B², is 10⁴ times smaller as a fraction, the diffusion is linear in B and stays the same fraction. So the assumption of the check (no continuum loss) holds here, with everything
+else as in the check.
+
+- Run files: `runs/emag_star_coarse_weak.toml`, `runs/emag_star_medium_weak.toml` (e_mag 6.995 × 10⁻¹⁰, t_end 560 and 566.4; otherwise the check's).
+- Energy budget without processor code: loss(1 B) − loss(B/100) at the same h and t is what the strength of the field adds, that is the work and its after-effects. The `magnetic` observer is all that is needed.
+- Predictions at t = 507 (means over ± 0.25 ms, as `emag_convergence.py`), a guess from the earlier extrapolation to t = 211: coarse loss 0.09 ± 0.03, medium 0.02 ± 0.01, order 2–3.5;
+  difference to the 1 B runs 0.15 ± 0.03 (coarse) and 0.195 ± 0.02 (medium).
+- Rule: order ≥ 1.5 → the scheme's loss converges on the check's own grids: H2 and H4 rejected for the check. Order < 1.5 → suspect the code (H2 or H4), whatever A–D say.
+- These runs do not turn the failed check into a passed one: they are another test.
+- Stopping rule: both end at their t_end; a run that stops with an error is reported and not repeated with other settings.
