@@ -167,7 +167,7 @@ pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&Imported>) -> 
         w_max: if spec.w_max > 0.0 { spec.w_max } else { f64::INFINITY },
         p_limits: spec.p_limits,
         k_cold,
-        outer_extrapolate: spec.outer_extrapolate,
+        outer: spec.outer,
     };
     let field = spec.field;
     let magnetise = |ft: &mut FluidTree, a_b: f64| -> Result<(), String> {

@@ -1883,7 +1883,8 @@ fn gpu_magnetised_blob_matches_cpu() {
 
 /// GF19: a magnetised TOV star (the field of IllinoisGRMHD's test, max b²/2p ≈ 10⁻³) on two levels coupled to Z4c,
 /// with the paper's PPM reconstruction (Wen et al. 2026): after every coarse step every value (spacetime, time
-/// history, fluid, magnetic state) is computationally equivalent to the processor's.
+/// history, fluid, magnetic state) is computationally equivalent to the processor's; with both extrapolating outer
+/// boundaries of the vector potential.
 #[test]
 fn gpu_magnetised_tov_matches_cpu() {
     if !gpu_available() {
@@ -1895,21 +1896,23 @@ fn gpu_magnetised_tov_matches_cpu() {
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)]];
     let scheme = numerical_relativity::hydro::fluid_scheme::FluidScheme { reconstruction: numerical_relativity::hydro::fluid_scheme::Reconstruction::Ppm, ..Default::default() };
-    let make = || {
+    let make = |outer| {
         let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
-        f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams::new(1.5 / 0.25), star_field(pc, 4.0)).unwrap();
+        f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams { outer, ..numerical_relativity::hydro::mhd::MhdParams::new(1.5 / 0.25) }, star_field(pc, 4.0)).unwrap();
         f
     };
-    let (mut cpu, mut mirror) = (make(), make());
-    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
-    let mut total = 0;
-    for step in 0..3 {
-        cpu.step(0.25).unwrap();
-        gpu.step(0.25).unwrap();
-        total = assert_equal_mhd(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+    for outer in [numerical_relativity::hydro::mhd::OuterPotential::Extrapolate, numerical_relativity::hydro::mhd::OuterPotential::Gradient] {
+        let (mut cpu, mut mirror) = (make(outer), make(outer));
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..3 {
+            cpu.step(0.25).unwrap();
+            gpu.step(0.25).unwrap();
+            total = assert_equal_mhd(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+        }
+        let (e, d, _, bmax) = cpu.magnetic_diagnostics();
+        println!("GF19 magnetised TOV on 2 levels, coupled to Z4c, PPM, outer boundary {}, 3 coarse steps: 0 of {total} values differ; ρ_c {:.6e}, E_mag {e:.4e}, max|div B| {d:.1e}, max|B| {bmax:.3e}", outer.name(), cpu.density_at(o));
     }
-    let (e, d, _, bmax) = cpu.magnetic_diagnostics();
-    println!("GF19 magnetised TOV on 2 levels, coupled to Z4c, PPM, 3 coarse steps: 0 of {total} values differ; ρ_c {:.6e}, E_mag {e:.4e}, max|div B| {d:.1e}, max|B| {bmax:.3e}", cpu.density_at(o));
 }
 
 /// GF20: the recovery and the faces in strong fields with the other options: a SLy star (piecewise polytrope with a

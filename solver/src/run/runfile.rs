@@ -1212,12 +1212,13 @@ fn fluid_mhd(t: &toml::Table) -> Result<Option<crate::hydro::mhd::MhdSpec>, Stri
         None => true,
         Some(v) => v.as_bool().ok_or("[fluid] p_limits: true or false")?,
     };
-    let outer_extrapolate = match t.get("a_outer").map(|v| v.as_str()) {
-        None | Some(Some("extrapolate")) => true,
-        Some(Some("fixed")) => false,
-        _ => return Err("[fluid] a_outer: \"extrapolate\" (linear, as IllinoisGRMHD) or \"fixed\" (the initial values)".into()),
+    let outer = match t.get("a_outer").map(|v| v.as_str()) {
+        None | Some(Some("extrapolate")) => crate::hydro::mhd::OuterPotential::Extrapolate,
+        Some(Some("gradient")) => crate::hydro::mhd::OuterPotential::Gradient,
+        Some(Some("fixed")) => crate::hydro::mhd::OuterPotential::Fixed,
+        _ => return Err("[fluid] a_outer: \"extrapolate\" (linear, as IllinoisGRMHD), \"gradient\" (the same, the normal component constant) or \"fixed\" (the initial values)".into()),
     };
-    Ok(Some(crate::hydro::mhd::MhdSpec { field: crate::hydro::mhd::InitialField { a_b, b_max, e_mag, p_cut, n_s }, xi: opt("xi")?, w_max, p_limits, outer_extrapolate }))
+    Ok(Some(crate::hydro::mhd::MhdSpec { field: crate::hydro::mhd::InitialField { a_b, b_max, e_mag, p_cut, n_s }, xi: opt("xi")?, w_max, p_limits, outer }))
 }
 
 /// Notes on a run file that parses (each a line for the user): a format-2 file is read as its upgrade to format 3,

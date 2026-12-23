@@ -82,9 +82,9 @@ pub type Field3 = [f64; 3];
 ///   ρ0 < 100 ρ_atm or deep inside black hole horizons, a ceiling on P of 100 P_cold is enforced"). P_cold is the
 ///   cold curve: the piecewise polytrope's, for the Γ-law K ρ^Γ with `k_cold` = K (0: none, the limits off); a
 ///   tabulated EOS has no such limits here (its cold slice is not a lower bound of a hot table's pressure);
-/// - `outer_extrapolate`: on level 0 the ghost layers of A_i and Φ̃ are extrapolated linearly from the active
+/// - `outer`: on level 0 the ghost layers of A_i and Φ̃ are extrapolated linearly from the active
 ///   region after every stage (their eqs. 39–40: E_{i+1} = 2E_i − E_{i−1}, layer by layer outward, +x, +y, +z, then
-///   −x, −y, −z); false: held at their initial values.
+///   −x, −y, −z), held at their initial values, or continued as a gradient ([`OuterPotential`]).
 ///
 /// The limits act on magnetised cells only (a cell with B = 0 takes the hydrodynamic recovery and its floors, so that
 /// a run with B = 0 stays computationally equivalent to the hydrodynamic one); a cell whose primitives they changed
@@ -96,19 +96,46 @@ pub struct MhdParams {
     pub w_max: f64,
     pub p_limits: bool,
     pub k_cold: f64,
-    pub outer_extrapolate: bool,
+    pub outer: OuterPotential,
+}
+
+/// The ghost layers of A_i and Φ̃ on level 0 (`[fluid] a_outer`).
+///
+/// The generalized Lorenz gauge sends waves of A_i = ∂_i φ outward, which carry no field. `Extrapolate` and `Fixed`
+/// both turn them into a field in the ghost layers (the extension of a gradient is not a gradient), which then
+/// diffuses or is carried inward; next to matter that field can grow. `Gradient` does not: with φ continued linearly, its tangential
+/// differences are continued linearly and its normal difference is constant (test
+/// `a_gauge_wave_leaves_no_field_at_the_outer_boundary`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OuterPotential {
+    /// `"extrapolate"`: every component linear along the normal, as IllinoisGRMHD (the default).
+    Extrapolate,
+    /// `"gradient"`: as `Extrapolate`, but A's component along the normal constant.
+    Gradient,
+    /// `"fixed"`: the initial values.
+    Fixed,
+}
+
+impl OuterPotential {
+    pub fn name(self) -> &'static str {
+        match self {
+            OuterPotential::Extrapolate => "extrapolate",
+            OuterPotential::Gradient => "gradient",
+            OuterPotential::Fixed => "fixed",
+        }
+    }
 }
 
 impl MhdParams {
     /// ξ with IllinoisGRMHD's limits and outer boundary: W ≤ 10, the pressure limits (with `k_cold` = 0: for a Γ-law
     /// only once K is set), A_i and Φ̃ extrapolated linearly on level 0.
     pub fn new(xi: f64) -> Self {
-        Self { xi, w_max: 10.0, p_limits: true, k_cold: 0.0, outer_extrapolate: true }
+        Self { xi, w_max: 10.0, p_limits: true, k_cold: 0.0, outer: OuterPotential::Extrapolate }
     }
 
     /// ξ without the limits and with the outer ghosts held at their initial values.
     pub fn plain(xi: f64) -> Self {
-        Self { xi, w_max: f64::INFINITY, p_limits: false, k_cold: 0.0, outer_extrapolate: false }
+        Self { xi, w_max: f64::INFINITY, p_limits: false, k_cold: 0.0, outer: OuterPotential::Fixed }
     }
 }
 
@@ -140,7 +167,7 @@ pub struct MhdSpec {
     /// true), `a_outer` = "extrapolate" (default) or "fixed".
     pub w_max: f64,
     pub p_limits: bool,
-    pub outer_extrapolate: bool,
+    pub outer: OuterPotential,
 }
 
 /// The vertex quantities the staggered field needs (at the points of the box's grid): the 3-metric, √γ, lapse and

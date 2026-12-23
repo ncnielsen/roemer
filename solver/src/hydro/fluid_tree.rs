@@ -61,6 +61,7 @@ use crate::hydro::fluid_options::FluidOptions;
 use crate::hydro::prolong_fallback::ParentCells;
 use crate::hydro::fluid_cells::{prolong, prolong_scalar, CellFluid, Faces, FacesYe, Prolongation};
 use crate::hydro::fluid_scheme::FluidScheme;
+use crate::hydro::mhd::OuterPotential;
 use crate::mesh::refinement::Refined;
 use crate::mesh::refinement_tree::{FollowTarget, RefinedTree};
 use crate::spacetime::z4c::Z4cParams;
@@ -236,8 +237,9 @@ fn prolong_mag(pm: &[f64], pn: usize, off: [usize; 3], c: [usize; 3], k: usize) 
 /// box: every component's ghost layers extrapolated linearly from inside, E_{i+1} = 2E_i − E_{i−1}, the innermost
 /// ghost layer first in +x, +y, +z, then −x, −y, −z, then the next layer outward, each over the whole face of the
 /// lattice (so that edges and corners take the values just set). Along A_k's own axis the entries are the edge
-/// centres (`nc` of them), along the others the vertices (`nc + 1`).
-pub(crate) fn extrapolate_mag(mag: &mut [f64], nc: usize, g: usize) {
+/// centres (`nc` of them), along the others the vertices (`nc + 1`). With `gradient` A's component along the normal is
+/// constant instead ([`OuterPotential::Gradient`]).
+pub(crate) fn extrapolate_mag(mag: &mut [f64], nc: usize, g: usize, gradient: bool) {
     let n = nc + 1;
     let nv = n * n * n;
     for m in 1..=g {
@@ -262,7 +264,7 @@ pub(crate) fn extrapolate_mag(mag: &mut [f64], nc: usize, g: usize) {
                                 x[c] = jc;
                                 k * nv + (x[0] * n + x[1]) * n + x[2]
                             };
-                            mag[at(dst)] = 2.0 * mag[at(i1)] - mag[at(i2)];
+                            mag[at(dst)] = if gradient && k == a { mag[at(i1)] } else { 2.0 * mag[at(i1)] - mag[at(i2)] };
                         }
                     }
                 }
@@ -653,10 +655,10 @@ impl FluidTree {
                 }
                 ft.metric_for_fill(l, i);
                 Self::fill_ghosts(&mut ft.fluids[l][i], p, s)?;
-            } else if ft.fluids[l][i].mhd.is_some_and(|m| m.outer_extrapolate) {
+            } else if let Some(outer) = ft.fluids[l][i].mhd.map(|m| m.outer).filter(|&o| o != OuterPotential::Fixed) {
                 let f = &mut ft.fluids[l][i];
                 let (nc, g) = (f.nc, f.ghost());
-                extrapolate_mag(&mut f.mag, nc, g);
+                extrapolate_mag(&mut f.mag, nc, g, outer == OuterPotential::Gradient);
             }
             Ok(())
         };
@@ -1538,3 +1540,5 @@ mod tests;
 
 #[cfg(test)]
 mod mhd_tests;
+#[cfg(test)]
+mod outer_boundary_tests;

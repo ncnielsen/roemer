@@ -131,8 +131,15 @@ held and prolong the rest from the new parent.
 
 On level 0 the ghost layers of A_i and Φ̃ are extrapolated linearly from the active region after every stage, as
 IllinoisGRMHD does (Etienne et al. 2015, sec. 3.5, eqs. 39–40: E_{i+1} = 2E_i − E_{i−1}, the innermost ghost layer
-first, in +x, +y, +z, then −x, −y, −z, then the next layer outward). `a_outer = "fixed"` holds them at their initial
+first, in +x, +y, +z, then −x, −y, −z, then the next layer outward). `a_outer = "gradient"` does the same but keeps
+the component of A along the normal constant, and `a_outer = "fixed"` holds them at their initial
 values instead (the fluid's ghost cells on level 0 are held at the atmosphere either way).
+
+**When the outer boundary is near, use `a_outer = "gradient"`.** The gauge sends waves of A outward at the speed of light which
+carry no field. `extrapolate` and `fixed` turn them into a field where they reach the boundary, because the extension of
+a gradient (A_i = ∂_i φ) is not a gradient; next to matter that field can grow until the recovery fails. With `gradient` it is one, and no field is made (test
+`a_gauge_wave_leaves_no_field_at_the_outer_boundary`). The default stays IllinoisGRMHD's. A run whose boundary is farther
+away than light travels during the run is not affected.
 
 ## In a run file
 
@@ -146,7 +153,7 @@ p_cut = 0.4         # P_cut as a fraction of each star's central pressure (Wen e
 # e_mag = 1.399e-5  # instead of b_max: the initial magnetic energy, code units of M_sun c² = 1.787e54 erg
 # w_max = 10.0      # IllinoisGRMHD's limits (the defaults): Lorentz factor cap (0: none), pressure limits,
 # p_limits = true   #   and the level-0 ghosts of A, Φ̃ extrapolated linearly ("fixed": held)
-# a_outer = "extrapolate"
+# a_outer = "extrapolate"  # or "gradient", for boxes whose outer boundary the gauge's waves reach
 
 [[observe]]
 kind = "magnetic"   # t, E_mag, divB_max, divB_L2, B_max

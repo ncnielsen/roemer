@@ -251,8 +251,8 @@ fn frozen_step(f: &mut CellFluid, dt: f64) {
         for i in 0..m0.len() {
             f.mag[i] = a * m0[i] + b * (f.mag[i] + dt * k[i]);
         }
-        if f.mhd.is_some_and(|m| m.outer_extrapolate) {
-            crate::hydro::fluid_tree::extrapolate_mag(&mut f.mag, nc, g);
+        if let Some(o) = f.mhd.map(|m| m.outer).filter(|&o| o != crate::hydro::mhd::OuterPotential::Fixed) {
+            crate::hydro::fluid_tree::extrapolate_mag(&mut f.mag, nc, g, o == crate::hydro::mhd::OuterPotential::Gradient);
         }
     }
     f.refresh_fields();
