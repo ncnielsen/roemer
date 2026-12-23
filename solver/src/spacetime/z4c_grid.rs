@@ -95,6 +95,11 @@ impl Z4cGrid {
         Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None }
     }
 
+    /// Fields per point: the 22 of Z4c and the matter's.
+    pub fn fields_per_point(&self) -> usize {
+        self.stride
+    }
+
     /// Points along x, y and z.
     pub fn dims(&self) -> [usize; 3] {
         self.dims
@@ -524,6 +529,16 @@ impl Z4cGrid {
     pub fn n(&self) -> usize { self.n }
     pub fn h(&self) -> f64 { self.h }
     pub fn raw(&self) -> &[f64] { &self.data }
+    /// The largest lapse on the grid (values that are not finite do not count).
+    pub fn largest_lapse(&self) -> f64 {
+        let fields = self.data.len() / self.dims().iter().product::<usize>();
+        self.data.iter().skip(Z_ALPHA).step_by(fields).filter(|a| a.is_finite()).fold(f64::NEG_INFINITY, |m, a| m.max(*a))
+    }
+    /// The points at which the floor of χ acts ([`crate::spacetime::chi_floor`]).
+    pub fn chi_floor(&self) -> crate::spacetime::chi_floor::FloorCount {
+        let fields = self.data.len() / self.dims().iter().product::<usize>();
+        crate::spacetime::chi_floor::FloorCount::of(self.data.iter().skip(Z_CHI).step_by(fields).copied())
+    }
     pub fn raw_mut(&mut self) -> &mut [f64] { &mut self.data }
 
     /// Coordinate of index i: x = i·h (periodic, period n·h) or grid-centred.
@@ -1280,6 +1295,7 @@ impl Z4cGrid {
         let k4 = stage.rhs(params, eps_ko);
         acc.iter_mut().zip(&k4).for_each(|(a, k)| *a += k);
         self.data.iter_mut().zip(&acc).for_each(|(v, a)| *v += dt / 6.0 * a);
+        self.end_step(params);
     }
 }
 

@@ -1,0 +1,19 @@
+# Homogeneous radiation universe a = 10 tau on 10^3 points, hubble_courant 0.01, BSSN, to a = 1500: solver/tests/chi_floor.rs as first written (h0 = 10, t_end = 150)
+tau = 0.1000: a = 1.0000, relative error 0.000e0
+tau = 10.1185: a = 101.1853, relative error -3.544e-6
+tau = 20.2318: a = 202.3181, relative error -1.418e-5
+tau = 30.1278: a = 301.2783, relative error -3.144e-5
+tau = 40.1809: a = 401.8093, relative error -5.592e-5
+tau = 50.2340: a = 502.3402, relative error -8.740e-5
+tau = 60.1300: a = 601.3004, relative error -1.252e-4
+tau = 70.1831: a = 701.8314, relative error -1.706e-4
+tau = 80.2362: a = 802.3623, relative error -2.229e-4
+tau = 90.1323: a = 901.3225, relative error -2.813e-4
+tau = 100.1853: a = 1001.8535, relative error -3.453e-4
+tau = 110.2384: a = 1102.3844, relative error 1.052e-2
+tau = 120.1345: a = 1201.3446, relative error 4.607e-2
+tau = 130.1876: a = 1301.8756, relative error 1.217e-1
+tau = 140.2407: a = 1402.4065, relative error 2.796e-1
+tau = 150.0000: a = 1500.0000, relative error 6.841e-1
+["universe: t = 100.18534765840377: warning: chi is below 1e-6 at 1000 of 1000 grid points (smallest 9.970e-7), and the evolution uses 1e-6 there; this is meant for the points next to a black hole's puncture, elsewhere the run no longer solves the equations; counted in the output's attribute chi_floor"]
+FloorRecord { first: 100.18534765840377, most: 1000, of: 1000, most_at: 100.18534765840377, smallest: 1.5670108965757333e-7, smallest_at: 150.0 }

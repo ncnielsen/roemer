@@ -1,0 +1,12 @@
+gauge-wave-0.07 1 z4c 0.02 0 0.25 120 puncture-ch every=2
+gauge-wave-0.07 2 z4c 0.02 0 0.25 120 puncture-ch every=2
+gauge-wave-0.07 4 z4c 0.02 0 0.25 120 puncture-ch every=2
+shifted-gauge-wave-0.07 1 z4c 0.02 0 0.25 120 puncture-ch every=2
+shifted-gauge-wave-0.07 2 z4c 0.02 0 0.25 120 puncture-ch every=2
+shifted-gauge-wave-0.07 4 z4c 0.02 0 0.25 120 puncture-ch every=2
+gauge-wave-0.02 1 z4c 0.02 0 0.25 1000 puncture-ch every=10
+gauge-wave-0.02 2 z4c 0.02 0 0.25 1000 puncture-ch every=10
+gauge-wave-0.02 4 z4c 0.02 0 0.25 1000 puncture-ch every=10
+shifted-gauge-wave-0.02 1 z4c 0.02 0 0.25 1000 puncture-ch every=10
+shifted-gauge-wave-0.02 2 z4c 0.02 0 0.25 1000 puncture-ch every=10
+shifted-gauge-wave-0.02 4 z4c 0.02 0 0.25 1000 puncture-ch every=10

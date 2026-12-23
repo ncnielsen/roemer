@@ -174,7 +174,8 @@ impl GpuRefined {
         self.levels[l].rk4_stage(Middle, dt, 2.0, with_band, params, eps_ko)?;
         fill(self, 1.0)?;
         self.levels[l].rk4_stage(Last, dt / 6.0, 1.0, with_band, params, eps_ko)?;
-        fill(self, 1.0)
+        fill(self, 1.0)?;
+        self.levels[l].end_step(params)
     }
 
     /// Refined::advance: level l and all finer levels by dt.

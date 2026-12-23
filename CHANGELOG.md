@@ -9,8 +9,29 @@ All notable changes are recorded here. The format follows
 ### Breaking
 - **`run::runner::Backend::cosmology` takes the run file** as its second argument, as the trait's other functions do. Only programs with a GPU
   backend of their own are affected.
+- **`Damping` and `TestbedRun` have a new field, `divide_by_lapse`** (false for the earlier behaviour): code that builds either with every field
+  named must add it. `Damping` is defined in `spacetime::damping` and re-exported from `spacetime::z4c`.
+- **`spacetime::testbeds::run` returns `Ended`** (the time and the reason) instead of the time alone when a testbed does not reach its end.
+- **`testbeds::TestbedRow` has a new field, `chi_floor`** (not a column of its CSV line).
+- **`Z4cParams` has a new public field, `impose_algebraic_constraints`** (`false` for the earlier behaviour): code that builds it with every field written
+  out adds it or `..Default::default()`.
 
 ### Added
+- **Constraint damping divided by the lapse:** `[evolution.damping] divide_by_lapse = true` puts κ₁/α in the place of κ₁ (Alic et al. 2013,
+  arXiv:1307.7391), so the constraints are damped at the same rate inside a black hole and where the lapse is large. Off by default; without it results
+  and checkpoints are unchanged. For Z4c, CCZ4 and Z4cc in every kind of run, on the processor, on a card and on several (the cards in emulation only); refused by
+  name with BSSN, and with `kappa1 = 0`. `roemer testbed --divide-by-lapse true`; in code `Z4cParams::with_damping_divided_by_lapse`.
+- **A warning when the constraint damping is too strong for the time step**, from `roemer check` and, once, in the log of the run if its lapse grows that large.
+  When the damping passes the limit of the time integrator the run stops and says so; such runs ended with values that are not finite and gave no reason.
+- **A run says where the floor of χ acts.** The evolution uses χ = 10⁻⁶ where χ is smaller. This is meant for the points next to a puncture, but it also changed, without a word, any
+  spacetime that expands far enough: a universe is wrong from a scale factor of 1000 on (at 1500 the scale factor by 68 %). The log now says it once and the output's attribute `chi_floor`
+  counts it (`spacetime::chi_floor`); `roemer testbed` prints it and writes it to the provenance file; `roemer check` warns of a universe that grows past 1000. The floor's value and
+  all results are unchanged.
+- **`[evolution] impose_algebraic_constraints = true`** imposes det γ̃ = 1 and tr Ã = 0, the algebraic constraints of the conformal variables, after every
+  step (off by default; without it every result is identical to the last bit). For Z4c, CCZ4, Z4cc and BSSN on one grid and refined levels, in vacuum and with matter, on the
+  processor and the GPU, several cards and RAM expansion included. γ̃ is rescaled and the trace taken out of Ã; χ and K̂ are not changed. In code
+  `Z4cParams::with_impose_algebraic_constraints`; for the testbeds `roemer testbed ... --impose-algebraic-constraints true` and `testbeds::run_with`. Refused by name with
+  `cowling = true` and with `formulation = "gh"` and `"sgb"`. Tested on cards in emulation only.
 - **A run on several cards measures what it is planned with** (tested in emulation only). At its start it times each card, the copies
   between cards and the cable between two computers, and asks for the free memory of cards and processor. From these it chooses the cuts, each card's share, and the
   levels left whole on one card. The log and `roemer check` list every number with its source and say what limits the run: GPU speed,

@@ -1,0 +1,8 @@
+mini M = 0.395020 omega = 0.970734 (tail 7.7e-11 at r = 93.7)
+S-170 M = 0.713056 omega = 0.439161 (tail 3.7e-10 at r = 20.6)
+S-160 M = 0.536569 omega = 0.537495 (tail 6.0e-11 at r = 24.2)
+S-147 M = 0.360833 omega = 0.678010 (tail 8.7e-11 at r = 27.0)
+S-100 M = 0.269924 omega = 0.850586 (tail 3.4e-11 at r = 39.1)
+PS1 omega = 0.9500000 M = 0.849225 Q = 0.862250 (v0 = 0.006033, sqrt(4 pi) v0 = 0.0214, matched at r = 86.6)
+PS2 omega = 0.9000000 M = 1.035375 Q = 1.062473 (v0 = 0.021971, sqrt(4 pi) v0 = 0.0779, matched at r = 66.2)
+PS3 omega = 0.8500000 M = 1.038579 Q = 1.065213 (v0 = 0.059836, sqrt(4 pi) v0 = 0.2121, matched at r = 56.8)

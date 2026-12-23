@@ -332,6 +332,7 @@ impl GpuFluidZ4c {
         let g = &self.core.gpu;
         lin(g, &fl, &mut self.z.u, &self.z0, 1.0 / 3.0, &self.z1, 2.0 / 3.0, &self.z.r, 2.0 / 3.0 * dt, zlen)?;
         lin(g, &fl, &mut self.core.u, &self.core.u0, 1.0 / 3.0, &self.core.u1, 2.0 / 3.0, &self.core.k, 2.0 / 3.0 * dt, flen)?;
+        self.z.end_step(&self.params)?;
         self.core.metric(&self.z.u)?;
         self.core.update_primitives()
     }
@@ -448,23 +449,26 @@ mod tests {
             println!("GF2 skipped: no GPU device");
             return;
         }
-        let (n, h, steps) = (25, 0.8, 4);
-        let (g, f) = star(n, h);
-        let mut fz = FluidZ4c { grid: g, fluid: f, params: Z4cParams::default(), eps_ko: 0.1 };
-        let mut gz = GpuFluidZ4c::new(&fz).unwrap();
-        let dt = 0.25 * h;
-        for _ in 0..steps {
-            fz.step(dt).unwrap();
-            gz.step(dt).unwrap();
+        // (and with the constraint damping κ₁/α)
+        for params in [Z4cParams::default(), Z4cParams::default().with_damping_divided_by_lapse(true)] {
+            let (n, h, steps) = (25, 0.8, 4);
+            let (g, f) = star(n, h);
+            let mut fz = FluidZ4c { grid: g, fluid: f, params, eps_ko: 0.1 };
+            let mut gz = GpuFluidZ4c::new(&fz).unwrap();
+            let dt = 0.25 * h;
+            for _ in 0..steps {
+                fz.step(dt).unwrap();
+                gz.step(dt).unwrap();
+            }
+            let (u, q) = gz.download_fluid().unwrap();
+            let (du, mu) = count_diff(&fz.fluid.u, &u);
+            let (dq, mq) = count_diff(&fz.fluid.q, &q);
+            let z = gz.download_z4c().unwrap();
+            let dz = fz.grid.raw().iter().zip(&z).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+            let mz = fz.grid.raw().iter().zip(&z).fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
+            println!("GF2 fluid + Z4c, n = {n}, {steps} steps: fluid u {du} differ (max {mu:.1e}), q {dq} (max {mq:.1e}); Z4c {dz} of {} differ (max {mz:.1e})", z.len());
+            assert_eq!((du, dq, dz), (0, 0, 0));
         }
-        let (u, q) = gz.download_fluid().unwrap();
-        let (du, mu) = count_diff(&fz.fluid.u, &u);
-        let (dq, mq) = count_diff(&fz.fluid.q, &q);
-        let z = gz.download_z4c().unwrap();
-        let dz = fz.grid.raw().iter().zip(&z).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
-        let mz = fz.grid.raw().iter().zip(&z).fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
-        println!("GF2 fluid + Z4c, n = {n}, {steps} steps: fluid u {du} differ (max {mu:.1e}), q {dq} (max {mq:.1e}); Z4c {dz} of {} differ (max {mz:.1e})", z.len());
-        assert_eq!((du, dq, dz), (0, 0, 0));
     }
     /// GF4: hydro-excision (the fluid held at the atmosphere where the lapse is low inside a radius), GPU against
     /// the processor, computationally equivalent, coupled to Z4c and on a fixed spacetime: the unstable star (central lapse 0.27)
