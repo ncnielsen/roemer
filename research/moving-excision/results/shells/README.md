@@ -52,7 +52,7 @@ the finest pair, since T1's fell from 4.6 to 3.5. T2, T3 and T5a stable to 200M 
 **T4.** The edge at 2.2M does not fail on M/8; the edge at 3.0M does. R4 asks for one failure, so it is met; both stay on record. The test is
 therefore blind to an edge slightly too far out.
 
-## Results so far (23 Dec 2026, 09:55): V1 passes everything run; the finest grids are still to come
+## Results so far (23 Dec 2026, 09:51): V1 passes everything run; the finest grids are still to come
 
 **Not a pass yet.** Rule R5 needs M/12, M/16 and M/24 to 200M; M/16 and M/24 with V1 run on the 32-thread machine.
 Judge them with `python3 tools/shell_orders.py 12,16,24` and `python3 tools/shell_growth.py results/shells/runs/t*_v1_n24.csv`.
@@ -82,7 +82,7 @@ V1's errors (RMS over 100–200M) and its order between two grids only, which is
 T1 with V0, on three grids: energy order 3.5 (finest pair), 4.2 (least squares); far 6.5 and 5.1. T0 passed (order ≥ 3.5).
 
 **Diagnostic runs to 1000M on M/8** (`long/`, outside the marks). T1 and T2 with V1: the energy error at the printed times agrees to six digits or better from
-250M to 1000M; no growth is seen. T1 with V0 grows at 0.014 per M, passes twice its steady error near 475M and reaches 0.8 at 1000M. So the shell alone was
+250M to 1000M; no growth is seen. T1 with V0 grows at 0.014 per M, passes twice its steady error at 461M and reaches 0.8 at 1000M. So the shell alone was
 unstable with V0, and its pass at 200M hid that. A *moving* V1 run to 1000M has not been done.
 
 **What cures it.** Three times the dissipation, and only that: V2's lower extrapolation order does not help. Why V0 grows was not analysed.
