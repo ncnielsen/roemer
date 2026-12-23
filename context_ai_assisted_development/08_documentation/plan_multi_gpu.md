@@ -806,6 +806,14 @@ If a mark is missed, the work stops there.
 | V2-h | each refused, with the model's name |
 | V2-i | the 18 golden runs and tests on several cards pass. Of 41 short tests of `multi` and the refusals 39 pass; the two others time the processor (a move under 0.2 s, a search under 50 ms) and failed on the laptop at load 13 to 15; alone, at load 12, the first passed 3 of 3 times and the second 1 of 3 (48.5 ms). **Missed: the new short tests take 333 s with 2 threads, not 180 s**, at load 13 (712 s of processor time) |
 
+**The short tests made shorter: marks, fixed before the change (23 December).** The miss above stays as it is.
+
+| Mark | Test |
+|---|---|
+| V2-j, time | the 10 short tests of `multi::tests::matter` take under **180 s** together, 2 threads, on the same laptop, with the load written down |
+| V2-k, nothing dropped | whatever leaves a short test is in the ignored matrix, which keeps its 60 runs; every short test keeps its models, and V2-g its three levels for both |
+| V2-l, main merged | `golden_cards`, `golden_computers`, `run_files_on_both_devices`, the matter tests and the short tests of `multi` pass with `main` (08bad42) merged in |
+
 What to know:
 1. The code needed was small: the blocks already carried every field. New are `BlockedTree::with_matter` and the shared check of the model.
 2. **The planner still counts 22 fields** (`model.rs`: times and halo bytes). A boson star has 32 and a Proca star 44, so cuts may not be the quickest there. Values are not touched. It belongs to S7b-M.
