@@ -170,7 +170,7 @@ export NR_REQUIRE_GPU=1; [ $feature = hip ] && export NR_REQUIRE_HIPRTC=1
 export TMPDIR="$out/tmp"; mkdir -p "$TMPDIR"
 set -m
 if [ -z "$built" ]; then
-    jobs=${CARGO_BUILD_JOBS:-$(awk '/MemTotal/{n=int($2/1048576/BUILD_GB); print n<1?1:n}' BUILD_GB=4 /proc/meminfo)}
+    jobs=${CARGO_BUILD_JOBS:-$(awk '/MemTotal/{n=int($2/1048576/BUILD_GB); print n<1?1:n}' BUILD_GB=2 /proc/meminfo)}
     [ "$jobs" -gt "$(nproc)" ] && jobs=$(nproc)
     echo; echo "== Build (the first time some minutes; $jobs at a time)"
     ( exec 9>&-; cargo test -j "$jobs" --release -p numerical-relativity-gpu --features $feature --no-run > "$out/logs/build.log" 2>&1 ) & child=$!
@@ -188,11 +188,12 @@ done < <(binaries)
 mv "$out/tests.new" "$out/tests.txt"
 [ -s "$out/tests.txt" ] || { echo "no tests found"; exit 1; }
 
-# What the largest tests need, in MB: the computer's memory, the card's (measured in emulation, gpu/amd/README.md).
-# Tests that are not listed need less than 2000 of either.
+# What the largest tests need, in MB: the computer's memory, the card's (estimates, gpu/amd/README.md). A
+# test that is not listed is taken to need 2000 of either; what it really used is in the summary.
 needs() {
     case ${1##*::} in
-        none) echo 0 0 ;;
+        gpu_ram_expansion_throughput) echo 6000 6000 ;;
+        gpu_z4c_rhs_throughput) echo 2000 3000 ;;
         *) echo 2000 2000 ;;
     esac
 }
