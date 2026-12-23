@@ -50,8 +50,8 @@ def main():
     ap.add_argument("--times", type=float, nargs="*", default=[48, 96, 211, 300, 400, 507])
     ap.add_argument("--plot", action="store_true")
     a = ap.parse_args()
-    runs = {(r, h): read(r, h) for r in "ABCD" for h in HS}
-    for r in "ABCD":
+    runs = {(r, h): read(r, h) for r in "AB" for h in HS}
+    for r in "AB":
         for k in ("loss", "loss_a", "work", "rest", "kin", "outside"):
             print(f"{r} {k}: t | " + " | ".join(f"h={h}" for h in HS) + " | order 0.5/0.35, 0.35/0.25")
             for t in a.times:
@@ -83,9 +83,15 @@ def plot(runs):
             ax[0].plot(o["t"], o["loss_a"], color=col[h], label=f"loss, h = {h}")
             ax[0].plot(o["t"], o["work"], "--", color=col[h], label=f"work on the matter, h = {h}")
             ax[1].plot(o["t"], o["rest"], color=col[h], label=f"loss − work, h = {h}")
-        o = runs["C", h]
-        if o is not None:
-            ax[1].plot(o["t"], o["loss_a"], ":", color=col[h], label=f"fluid held at rest, h = {h}")
+        name = {0.25: "coarse"}.get(h)
+        if name:
+            import h5py
+            with h5py.File(os.path.join(HERE, "..", "card", f"emag_star_{name}_weak.h5")) as f:
+                e = f["magnetic/E_mag"][:]
+                ax[1].plot(f["magnetic/t"][:], 1 - e / e[0], "k:", lw=2, label="full run with B/100, h = 0.25: loss")
+            with h5py.File(os.path.join(HERE, "..", "card", "emag_star_medium_weak.h5")) as f:
+                e = f["magnetic/E_mag"][:]
+                ax[1].plot(f["magnetic/t"][:], 1 - e / e[0], "k-.", label="full run with B/100, h = 0.15: loss")
         o = runs["B", h]
         if o is not None:
             ax[2].plot(o["t"], o["loss_a"], color=col[h], label=f"loss, h = {h}")
