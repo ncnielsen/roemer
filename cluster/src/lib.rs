@@ -821,8 +821,14 @@ fn status(dir: &Path) {
     }
 }
 
+const USAGE: &str = "usage: roemer cluster add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME | retry NAME | migrate NAME | verify NAME [MINUTES] [--from-checkpoint] | compare NAME | compare DIR DIR  (state in $ROEMER_CLUSTER_DIR, default ~/.roemer-cluster)";
+
 /// The whole of `roemer cluster`: `args` are the words after `cluster` (e.g. `["run", "120"]`).
 pub fn main_with(args: Vec<String>) -> ExitCode {
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
     let dir = cluster_dir();
     let workers = || -> Result<Vec<Worker>, String> { Ok(read_toml::<Workers>(&dir.join("workers.toml"))?.worker) };
     let r = match args.first().map(String::as_str) {
@@ -879,7 +885,7 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
                 std::thread::sleep(std::time::Duration::from_secs(every));
             }
         }),
-        _ => Err("usage: roemer cluster add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME | retry NAME | migrate NAME | verify NAME [MINUTES] [--from-checkpoint] | compare NAME | compare DIR DIR  (state in $ROEMER_CLUSTER_DIR, default ~/.roemer-cluster)".into()),
+        _ => Err(USAGE.into()),
     };
     match r {
         Ok(()) => ExitCode::SUCCESS,
