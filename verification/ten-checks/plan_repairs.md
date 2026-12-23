@@ -39,3 +39,60 @@ warning is given above 0.8 of the limit: the dissipation takes a part of the sam
 diagnosis α grew exponentially, so 0.8 comes before the end. `roemer check` uses α = 1 for isolated bodies and the
 lapse of the homogeneous universe for cosmological runs; the run uses the largest α it finds where it has the values on
 the processor (every step there; on a card, at the steps with observers or checkpoints).
+
+**Added after the review of the diagnosis (23 December; written together with its code, before any run of it).** The warning belongs in the run too, and a run whose
+damping passes the limit itself stops with that reason. Mark **1l**: the stop comes before the values stop being finite, its reason is in
+the message and in the output's `result`, and no golden run stops.
+
+## Part 2. Gauge waves in the puncture gauge against an independent solution (new rows 3′, 4′, 6′)
+
+Written on 23 December, before any run of these amplitudes. The old rows 3, 4 and 6 stay failed.
+
+**What is compared.** The smallest and the largest lapse of the slice, solver against `scripts/diagnosis/slicing.py`'s equations (flat space,
+1+log slicing, zero shift, Fourier derivatives; no code of the solver). The slicing does not depend on the shift, so the
+comparison holds with the driver switched on. The reference takes its extremes over the same points as the solver.
+
+**Runs.** Amplitudes 0.02 and 0.07, never run before; the plain and the shifted wave; ρ = 1, 2, 4; Z4c, `puncture-ch`, η = 2, σ = 0.02, κ₁ = 0,
+Courant factor 0.25. Output every 10 crossing times (0.02) and every 2 (0.07).
+
+**Until when.** The independent wave at A = 0.1 most likely becomes singular at a finite time, about T = 105 to 110 (`DIAGNOSIS.md`). If that
+time goes as 1/A², it is about 2600 for A = 0.02 and about 215 for A = 0.07. The end times are well before: T = 1000 for 0.02 and T = 120 for 0.07
+(60 at A = 0.1, scaled by 1/A²). The reference is computed with N and 2N points; it counts only as long as the two agree to 10⁻³ of the wave. If that ends earlier, the check ends there.
+
+"The wave" is half the range of the lapse at T = 0 (about A/2), for every output of a run.
+
+| | what | mark |
+|---|---|---|
+| 2a | the reference | N and 2N points agree to 10⁻³ of the wave at every output used; its conserved integral keeps its value to 10⁻⁶ |
+| 2b | A = 0.02 to T = 1000, ρ = 4 | difference at most 5 % of the wave at every output; plain and shifted |
+| 2c | A = 0.07 to T = 120, ρ = 4 | difference at most 2 % of the wave at every output; plain and shifted |
+| 2d | order | largest difference over the outputs, ρ = 2 against ρ = 4: order 3.5 to 4.5, all four cases |
+
+*Reported, no mark:* ρ = 1; the size of γ̃_yy − 1. *How far this is blind:* the marks were chosen from the runs at 0.01 and 0.1; the shifted wave was never compared before.
+
+## Part 3. The Z4c of this solver and the "Z4c" of D18
+
+The two are different systems (`DIAGNOSIS.md`, row 8). The old rows 4b, 6b, 7 and 8 stay as they were judged.
+For our Z4c the verdict is **not comparable with the paper's Z4c**; it is not turned into "passed" by running another system. Two new rows stand beside it:
+
+- **our Z4c by itself**: its own order against the exact solution. This is the check of what a user gets.
+- **D18's system** (`z4_sc_rhs`, s = 1, c = 0) against D18's curves. A check of the code, not of what a user gets.
+
+| | what | mark | known before? |
+|---|---|---|---|
+| 3a | our Z4c, collapsing Gowdy, κ₁ = 1, late and whole-run maximum of the error of g_xx, ρ = 2 → 4 | order 3.5 to 4.5 | yes, 3.98: not blind |
+| 3b | D18's system, collapsing Gowdy, both maxima, ρ = 1, 2, 4, Θ damped at 2κα | at most 2 times D18's Z4c-d | ρ = 1, 2 known; ρ = 4 blind |
+| 3c | the same, order ρ = 2 → 4 | 3.5 to 4.5 | blind |
+| 3d | the same with Θ damped at κα, as D18 print it | reported beside 3b for every ρ; no mark, because a second try must not rescue a first one | ρ = 1 known (1.40 / 1.62) |
+| 3e | D18's system, gauge wave 0.1 (row 4b), error of g_xx at T = 50 (ρ = 2, 4) and T = 100 (ρ = 4) | at most 2 times D18's g_tt; ends not before 145, 190, 300 | ρ = 1, 2 known; ρ = 4 blind |
+| 3f | our Z4c, gauge wave 0.1 and shifted wave 0.1 | order (marks 4b, 6b) | yes, already judged |
+| 3g | expanding Gowdy with the solver's κ₁/α: our Z4c and CCZ4, order at t = 5, ρ = 2 → 4 | 3.5 to 4.5 | not looked at |
+| 3h | the same runs: ends | reach the ends asked in row 7: 18, 23, 24 (Z4c) and 36, 23, 25 (CCZ4) | yes; known to miss at CCZ4, ρ = 1 (last finite output 33) |
+| 3i | D18's system and our CCZ4 with κ₁/α, expanding Gowdy, error at t = 5 and 10, ρ = 2, 4 | at most 2 times D18's curves | mostly known (about 1.5) |
+
+The error of g_xx stands for that of g_tt in 3e: in this gauge both are the same function in the exact solution, and only g_xx is in the program's output.
+
+**Hypotheses about the ends of the expanding runs with κ₁/α (t = 31 to 39), open so far.** Seen in the old outputs: with κ₁ = 2, 3 and 5 all runs end at 37 to 39,
+whatever κ₁, scheme or grid; there det γ passes 10¹⁸, so χ = (det γ)^(−1/3) passes 10⁻⁶, which is the floor the right-hand side puts under χ (`CHI_FLOOR`, meant for punctures).
+- E1. The floor ends these runs. *Prediction:* the same program built with a floor of 10⁻¹² takes them on to t = 45 (Z4c, κ₁ = 1 and 2, ρ = 1, 2). *Refuted* if they end at the same time.
+- E2. The earlier ends (D18's system at 21, 25, 30, CCZ4 with κ₁ = 1 at 30 to 35) are not the floor: there the relative error is already near 1. *Prediction:* they do not move with the floor.
