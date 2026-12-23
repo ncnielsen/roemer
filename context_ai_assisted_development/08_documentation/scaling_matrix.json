@@ -248,13 +248,13 @@
    },
    "multi_gpu": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "F1-F3",
     "note": "The first step after black holes."
    },
    "multi_machine": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "F1-F3",
     "note": "Same results; how much time a network costs is measured."
    }
@@ -291,13 +291,13 @@
    },
    "multi_gpu": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "F4",
     "note": "After neutron stars."
    },
    "multi_machine": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "F4",
     "note": "Same results; how much time a network costs is measured."
    }
@@ -324,8 +324,8 @@
    },
    "out_of_core": {
     "status": "works today",
-    "test": "gpu_ram_expansion_frontier_physics_matches_cpu",
-    "note": "Tested with transport; leakage takes the same path."
+    "test": "gpu_ram_expansion_frontier_physics_matches_cpu, leakage_with_ram_expansion",
+    "note": "Tested with transport and with leakage."
    },
    "cluster": {
     "status": "works today",
@@ -334,13 +334,13 @@
    },
    "multi_gpu": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "F5",
     "note": "The implicit step stays inside each cell, so nothing has to be solved across cards."
    },
    "multi_machine": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "F5",
     "note": "Same results; how much time a network costs is measured."
    }
@@ -355,7 +355,7 @@
    },
    "gpu_nvidia": {
     "status": "works today",
-    "test": "gh3_tree_bit_for_bit, sg2_tree_bit_for_bit",
+    "test": "gh3_tree_bit_for_bit, sg2_tree_bit_for_bit, gh_run_file_with_following_boxes_and_one_sided_excision, sgb_run_file",
     "note": "Same results as the processor, step by step."
    },
    "gpu_amd": {
@@ -461,13 +461,13 @@
    },
    "multi_gpu": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "C1",
     "note": "Works in tests that emulate several cards, on a development branch."
    },
    "multi_machine": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "C1",
     "note": "Same results; how much time a network costs is measured."
    }
@@ -588,8 +588,8 @@
    "group": "Before the run",
    "threads": {
     "status": "works today",
-    "test": "multigrid_matches_cg_on_gaussian, r1_converges_exponentially, xcts_black_holes_on_every_level",
-    "note": "The last digit of the general solver (XCTS) depends on the number of threads; 0.14 fixes that.",
+    "test": "multigrid_matches_cg_on_gaussian, r1_converges_exponentially, the_solution_is_the_same_on_any_number_of_threads",
+    "note": "Since 0.14 the general solver (XCTS) also gives the same bits on any number of threads.",
     "partly": true
    },
    "gpu_nvidia": {
@@ -697,7 +697,7 @@
   },
   {
    "item": "F1-F3",
-   "version": "1.0",
+   "version": "0.16",
    "title": "Domain decomposition: neutron stars",
    "roadmap": "Spread stars on refined grids over many GPUs, with mass conserved exactly as on one card.",
    "agent_hours": [
@@ -707,7 +707,7 @@
   },
   {
    "item": "F4",
-   "version": "1.0",
+   "version": "0.16",
    "title": "Domain decomposition: magnetic fields",
    "roadmap": "Carry the magnetic field across the blocks without creating magnetic charge.",
    "agent_hours": [
@@ -717,7 +717,7 @@
   },
   {
    "item": "F5",
-   "version": "1.0",
+   "version": "0.16",
    "title": "Domain decomposition: neutrinos",
    "roadmap": "Carry neutrino cooling and transport across the blocks.",
    "agent_hours": [
@@ -727,7 +727,7 @@
   },
   {
    "item": "F6",
-   "version": "1.0",
+   "version": "0.16",
    "title": "Balanced work for stars",
    "roadmap": "Measure how uneven the work inside stars is, and share it out evenly among the cards.",
    "agent_hours": [
@@ -737,7 +737,7 @@
   },
   {
    "item": "C1",
-   "version": "1.0",
+   "version": "0.16",
    "title": "Domain decomposition: cosmology",
    "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones.",
    "agent_hours": [

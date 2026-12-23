@@ -766,8 +766,8 @@ impl Controller<FluidTreeSystem> for Resets {
 }
 
 /// The stars' centres of rest mass (the matter above 10⁻³ of each star's central density within its radius of the
-/// last centre); on the GPU only when they are needed (D and ρ are downloaded for them). Section
-/// `controller/tracking`: x y z per star.
+/// last centre), after every step when they are needed; otherwise only when a checkpoint is written, found in its state alone
+/// ([`FluidTree::find_stars`]), so that both devices write the same and a branch can begin to track. Section `controller/tracking`: x y z per star.
 pub struct TrackStars {
     pub followed: Vec<TrackedStar>,
     pub rho_atm: f64,
@@ -780,10 +780,10 @@ impl Controller<FluidTreeSystem> for TrackStars {
         "tracking"
     }
     fn after_step(&mut self, sys: &mut FluidTreeSystem, env: &mut Env) -> Result<(), StepFailure> {
-        if sys.gpu.is_some() && self.tracking {
-            sys.sync(env.s + 1, false, Need::Density)?;
-        }
-        if sys.gpu.is_none() || self.tracking {
+        if self.tracking {
+            if sys.gpu.is_some() {
+                sys.sync(env.s + 1, false, Need::Density)?;
+            }
             for (p, st) in env.shared.tracked.iter_mut().zip(&self.followed) {
                 let rho_min = (1e-3 * st.rho_c).max(100.0 * self.rho_atm);
                 if let Some(c) = sys.ft.centre_of_mass(*p, st.radius, rho_min) {
@@ -795,6 +795,12 @@ impl Controller<FluidTreeSystem> for TrackStars {
     }
     fn save(&self, env: &Env) -> Vec<Section> {
         vec![Section::f64("controller/tracking", 1, env.shared.tracked.iter().flatten().copied().collect())]
+    }
+    fn save_with(&self, sys: &FluidTreeSystem, env: &Env) -> Vec<Section> {
+        if self.tracking {
+            return self.save(env);
+        }
+        vec![Section::f64("controller/tracking", 1, sys.ft.find_stars(&self.followed, self.rho_atm).into_iter().flatten().collect())]
     }
     fn restore(&mut self, ck: &Checkpoint, _sys: &mut FluidTreeSystem, env: &mut Env, _mode: Restore) -> Result<(), String> {
         let v = ck.section("controller/tracking").and_then(|s| s.as_f64()).ok_or("checkpoint: no section controller/tracking")?;

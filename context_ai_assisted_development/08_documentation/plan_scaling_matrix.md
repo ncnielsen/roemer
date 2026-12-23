@@ -48,7 +48,7 @@ Numbers are marked **[measured]** (the repository's records), **[model]** (compu
 | *Beside the evolution* | | | | | | |
 | Bowen–York (multigrid) | yes RF | processor | processor | – | with the run | – |
 | Spectral punctures | yes RF | processor | processor | – | with the run | – |
-| XCTS | **part**: last bits depend on the threads | processor | processor | – | with the run | – |
+| XCTS | yes RF (since A2) | processor | processor | – | with the run | – |
 | CTT | yes RF | yes RF, plain conjugate gradients | code | no | with the run | no |
 | Horizon finder | yes RF | processor, from a copied state: yes | code | as the run | – | no |
 | Ψ₄, waves | yes RF | on the card for one grid (lib, format 1); processor for trees | one grid 13 Dec | as the run | – | no |
@@ -57,7 +57,7 @@ Numbers are marked **[measured]** (the repository's records), **[model]** (compu
 ### Evidence
 
 Threads: shared-memory loops; the golden runs (`solver/tests/golden_runs.rs`, 14 cases) compare digests recorded once with runs at any thread count, for vacuum and stars.
-**No test compares two thread counts** for magnetic fields, neutrinos, GH, sGB or cosmology; there the evidence is that multi-threaded processor runs equal the card bit for bit.
+Magnetic fields, M1, leakage, GH (both ways of excision), sGB and cosmology: `solver/tests/thread_counts.rs` compares 1 and 7 threads (A3, 23 Dec). Without such a test: the FLRW exterior, boson and Proca stars, a magnetised star with a table, M1 with a magnetic field.
 
 | Part | Implementation | Test |
 |---|---|---|
@@ -70,7 +70,7 @@ Threads: shared-memory loops; the golden runs (`solver/tests/golden_runs.rs`, 14
 | Maxwell on trees | `lib.rs:694`, `:683` | `gpu_tree_maxwell_matches_cpu`, `gpu_tree_maxwell_cleaning_matches_cpu` (`refine_tree.rs:686, 697`), `gpu_equals_processor` |
 | User matter | `trait GpuMatter` `lib.rs:661` | `gpu_user_matter_scalar_field` (`:2530`; in-core and out-of-core) |
 | Boson, Proca stars | `gpu/src/complex_scalar.rs`, `proca.rs` | `gpu_boson_star_run_file_matches_cpu`, `gpu_proca_star_run_file_matches_cpu` |
-| GH | `gpu/src/gh.rs:249, 313`; run files `:535` | `gh1`–`gh4_…_bit_for_bit` (`:559–647`): steppers. **No test compares a GH run file on the card with the processor**, nor the following box and excision |
+| GH | `gpu/src/gh.rs:249, 313`; run files `:535` | `gh1`–`gh4_…_bit_for_bit` (`:559–647`): steppers; run files with following boxes and both ways of excision, also resumed on the other device: `gh_run_file_with_following_boxes_…` (`gpu/tests/run_files_on_both_devices.rs`, emulated; A3) |
 | sGB | `gpu/src/sgb.rs` | `sg1_excised_hole_bit_for_bit`, `sg2_tree_bit_for_bit`; case `sgb` of the release integration test |
 | Superradiance | `gpu/src/superradiance.rs`; `gpu/examples/superradiance.rs` | `sr1_tree_bit_for_bit` |
 | Cosmology | `gpu/src/cosmology.rs:137`; exterior refused `:298` and `cosmology/run.rs:237` | `gf31`–`gf33`, `gf36`; case of the release integration test |
@@ -82,9 +82,9 @@ Threads: shared-memory loops; the golden runs (`solver/tests/golden_runs.rs`, 14
 | Tracers | `solver/src/hydro/tracers.rs` (no parallel loop) | golden case `tov_tracers_fields`, on both |
 | CCE | `solver/src/cce/evolve.rs:114, 262, 696` | `roemer_cce_command_end_to_end` (`cce/tests.rs:322`) |
 | Hyperboloidal | `solver/src/spacetime/hyperboloidal.rs` | `the_wave_at_scri_converges_at_fourth_order` |
-| XCTS | `initial_data/xcts.rs`; **`dot` at `:812` is a plain parallel sum**, so its last bits vary | `xcts_black_holes_on_every_level`; its golden case is run on one thread for this reason |
+| XCTS | `initial_data/xcts.rs`, its sums in `poisson::dot`'s fixed order (A2, 23 Dec) | `the_solution_is_the_same_on_any_number_of_threads` (1, 2, 7), `xcts_black_holes_on_every_level`; an XCTS star on both devices: `xcts_star_run_file` |
 | Other solvers | fixed-order `dot`, `initial_data/poisson.rs:100` | `dot_has_the_documented_order`, `multigrid_matches_cg_on_gaussian`; `gpu_ctt_matches_cpu` (`gpu/src/poisson.rs:254`) |
-| Cluster | `cluster/src/lib.rs`, `migrate` `:772` | `duplicates_are_identical_…`, `a_duplicate_from_the_checkpoint_checks_the_rest` (a black-hole run file); `a_job_migrates_and_resumes` **uses a counting script, not a run** |
+| Cluster | `cluster/src/lib.rs`, `migrate` `:772` | `duplicates_are_identical_…`, `a_duplicate_from_the_checkpoint_checks_the_rest` (a black-hole run file); `a_job_migrates_and_resumes` (a counting script), `a_real_run_migrates_and_equals_the_straight_one` (A3) |
 | Moving by checkpoint | `run/checkpoint/`, device outside the identity | `stop_and_resume_equals_a_straight_run`, `a_refined_star_stops_…`, `m1_from_a_run_file_stops_…`, `a_stopped_run_resumes_bit_for_bit` (GH and sGB), `cosmology_run_file_and_resume`; between devices: the golden fixtures |
 | Several GPUs | `feat/multi-gpu`: `gpu/src/multi/` | GM1, GM2 (emulated) |
 
@@ -94,7 +94,7 @@ Changed later: `z4c.cu` (fused Runge–Kutta, BSSN 14 Dec; dissipation weight 17
 
 ### Claims in the guide that are wrong or too wide
 
-1. `run-files.md:549`: "XCTS runs have not yet been tried on a GPU". The golden case `xcts_bh` runs on the card and passed on the RTX 4090 for 0.12.0 (19 of 19). An XCTS *star* on the card is untested.
+1. `run-files.md:549`: "XCTS runs have not yet been tried on a GPU". The golden case `xcts_bh` runs on the card and passed on the RTX 4090 for 0.12.0 (19 of 19). An XCTS *star* passes with the emulator since A3 (`xcts_star_run_file`).
 2. `fluids.md:3`: "On the processor and the GPU (NVIDIA and AMD) … on one level and on refined grids". Refined stars have no record on an AMD card, nor have piecewise and tabulated equations of state.
 3. `validation.md:160`: the AMD limitation names four kernels and the fall-back's last step. Missing: everything in the list above.
 4. `matter.md:115`: "A GPU evolver refuses it when the simulation is built". The check counts fields (`gpu/src/lib.rs:859`), so an unknown model with **six** fields is taken for Maxwell and gets Maxwell's physics, silently (`for_grid`, `:870`, too).
@@ -160,8 +160,8 @@ Emulated first, then several contexts on our own card (free), then rented cards 
 | Item | Work | Test, pass mark | Agent time | Needs |
 |---|---|---|---|---|
 | **A1** AMD again | the whole GPU suite and golden runs with HIP; fix what fails; device table and guide corrected, tests and date per card | all identical; else the part is listed as not working on AMD | 0.5–1 h + 5–8 h of the card [model: 4.2 h × 22.2/13.3] | our RX 9070 XT at the second site, $0; or a rented card, price asked first |
-| **A2** XCTS in a fixed order | `poisson::dot` in `xcts.rs` | 1, 2 and 7 threads identical; the golden case recorded anew once (last bits change: changelog) | 0.5 h | – |
-| **A3** missing tests | GH and sGB run files on the card against the processor, with a following box, stopped on one and resumed on the other; an XCTS star; two thread counts for magnetic fields, M1, GH, sGB, cosmology; a leakage run out-of-core; `migrate` with a real run | identical | 1–1.5 h | – |
+| **A2** XCTS in a fixed order — **done 23 Dec** (dcb3a5ea) | `poisson::dot` in `xcts.rs` | 1, 2 and 7 threads identical; the golden case recorded anew once (last bits change: changelog) | 0.5 h | – |
+| **A3** missing tests — **done 23 Dec with the emulator** (81ada24b); found and fixed: GH and sGB runs refused on the other device, stars' centres in the GPU's checkpoints; passed on the RTX 4090 the same day (5 tests) | GH and sGB run files on the card against the processor, with a following box, stopped on one and resumed on the other; an XCTS star; two thread counts for magnetic fields, M1, GH, sGB, cosmology; a leakage run out-of-core; `migrate` with a real run | identical | 1–1.5 h | – |
 | **A4** unknown matter refused by name (done, 3a) | the check asks the model, not the number of fields; a tree can take a user's `GpuMatter` | a six-field model is refused; the scalar field on a tree identical | 0.5–1 h | – |
 
 ### 3a. A4: what was already there, and the marks for the rest (fixed 23 December, before the code)
@@ -189,7 +189,7 @@ A4-c `other_parameters_and_mixed_trees_are_refused`; A4-d 26 tests of matter and
 
 If V1 is ready with 0.14, both move there.
 
-### 1.0: neutron stars, then cosmology
+### 0.16: neutron stars and cosmology (moved from 1.0, D63; O1 stays in 1.0)
 
 | Item | Work | Test, pass mark | Agent time | Needs |
 |---|---|---|---|---|
