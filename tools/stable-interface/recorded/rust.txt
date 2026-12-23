@@ -84,6 +84,7 @@ numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnal
 numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.j_z: Vec<f64>
 numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.l_max: i64
 numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.modes: Vec<(i64, i64)>
+numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.notes: Vec<String>
 numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.omega0: f64
 numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.radii: Vec<f64>
 numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.resampled: bool
@@ -1245,7 +1246,6 @@ numerical-relativity: open   struct numerical_relativity::analysis::psi4::FfiFlu
 numerical-relativity: open   struct numerical_relativity::analysis::sphere::SphereNode (4 fields)
 numerical-relativity: open   struct numerical_relativity::analysis::sphere::SphereQuadrature (4 fields)
 numerical-relativity: open   struct numerical_relativity::analysis::waveforms::Extrapolated (6 fields)
-numerical-relativity: open   struct numerical_relativity::analysis::waveforms::WaveAnalysis (10 fields)
 numerical-relativity: open   struct numerical_relativity::fields::complex_scalar::ComplexScalarField (1 fields)
 numerical-relativity: open   struct numerical_relativity::fields::maxwell::EmConstraints (9 fields)
 numerical-relativity: open   struct numerical_relativity::fields::proca::ProcaField (2 fields)
@@ -1286,7 +1286,7 @@ numerical-relativity: struct numerical_relativity::analysis::psi4::Psi4Flux
 numerical-relativity: struct numerical_relativity::analysis::sphere::SphereNode
 numerical-relativity: struct numerical_relativity::analysis::sphere::SphereQuadrature
 numerical-relativity: struct numerical_relativity::analysis::waveforms::Extrapolated
-numerical-relativity: struct numerical_relativity::analysis::waveforms::WaveAnalysis
+numerical-relativity: struct numerical_relativity::analysis::waveforms::WaveAnalysis #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::fields::complex_scalar::ComplexScalarField
 numerical-relativity: struct numerical_relativity::fields::maxwell::EmConstraints
 numerical-relativity: struct numerical_relativity::fields::proca::ProcaField

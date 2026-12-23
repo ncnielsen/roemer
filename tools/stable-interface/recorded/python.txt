@@ -55,6 +55,7 @@ field Waves.j_z: np.ndarray
 field Waves.j_z_inf: Optional[float] (has a default)
 field Waves.l_max: int
 field Waves.modes: list
+field Waves.notes: List[str] (has a default)
 field Waves.omega0: float
 field Waves.order: int
 field Waves.psi4: Optional[Dict[Tuple[int, int], np.ndarray]] (has a default)
