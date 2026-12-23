@@ -42,10 +42,12 @@ be zero. On a machine with a card:
 
 ```sh
 NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1
+NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1
 ```
 
 `NR_REQUIRE_GPU` makes a missing device an error instead of a quiet skip, so a run on a GPU machine cannot pass by
-skipping. `--test-threads 1` keeps the tests from competing for the card's memory. For an AMD card, build with
+skipping. `--test-threads 1` keeps the tests from competing for the card's memory. The second command runs whole run files on both
+devices, stopped on one and resumed on the other. For an AMD card, build with
 `--features hip` (`gpu/test_on_amd.sh` runs the suite there).
 
 Without a card, the feature `emulate` runs the GPU code on the processor, with the kernels compiled as C++ by the
@@ -139,6 +141,14 @@ pages.
   `l_max` (24) the even-l, m = 0 modes drift. A worldtube sphere that crosses the edge of a refinement box leaves a
   slow drift with the boxes' symmetry, and on strongly non-round worldtubes the modes at the filter's edge still grow,
   late in the run.
+- **A star in equilibrium drifts.** Coupled to Einstein's equations at spacing 0.375, the central density of the star with ρ_c = 1.28 × 10⁻³ changes by up to 4.3 % in
+  4.9 ms, falling steadily, where 3 % is allowed by its pass mark; the cause is not known. Give the star a wide box: with the outer boundary at 1.5 stellar radii the density also oscillates, by up to 9.5 %.
+- **An unstable star that expands (migrates) bounces too weakly:** its density maxima are a quarter to a third below the published ones, and the intervals
+  between the later ones about 12 % too short. The collapse to a black hole meets its marks.
+- **Binary neutron stars: the merger time and frequency miss their pass marks.** The benchmark binary merges at 7.92 ms (published limit: 7.80) with a frequency of 1309 Hz at the coarsest
+  resolution (published: 1340), and the times at three resolutions (8.01, 8.08, 7.92 ms) do not converge. The cause is not known.
+- **`roemer waves` from spheres at r ≤ 50M:** expect an error of about 5 % in the radiated energy and 10 % in the angular momentum extrapolated to infinity. Use spheres farther
+  out, or the characteristic extraction ([Waveforms at null infinity](null-infinity.md)).
 - **Superradiance is validated at one configuration only** (spin 0.99M, Mμ = 0.4), narrowly and at one grid spacing. The
   finest box must hold the ergoregion; the programs refuse other layouts. It runs from a program, not from a run file ([Proca stars](proca-stars.md)).
 - **Hyperboloidal slices are experimental:** the spherically symmetric wave equation in flat spacetime, on the

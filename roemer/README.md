@@ -68,15 +68,15 @@ roemer extensions                        # the extensions built in
 ```
 
 Run files cover black holes (punctures, binaries, horizons), neutron stars (TOV stars, LORENE and FUKA binaries,
-piecewise polytropes and nuclear tables, magnetic fields, neutrinos), boson and Proca stars, mesh refinement that follows them, and observers for constraints, waves, horizons, fluids, tracers
-and fields; excised black holes at rest in general relativity and in scalar–Gauss–Bonnet gravity; and a
+piecewise polytropes and nuclear tables, magnetic fields, neutrinos), boson and Proca stars, mesh refinement (boxes follow black
+holes, neutron stars and boson stars), and observers for constraints, waves, horizons, fluids, tracers and fields; excised black holes at rest in general relativity and in scalar–Gauss–Bonnet gravity; and a
 radiation-filled expanding universe. Every key: [Run files](https://numericalsolution.com/docs/run-files.html).
 
 ## As a library
 
 ```toml
 [dependencies]
-roemer = { version = "0.13", default-features = false }   # the library only, without the program
+roemer = { version = "0.14", default-features = false }   # the library only, without the program
 ```
 
 This crate re-exports the core crate [`numerical-relativity`](https://crates.io/crates/numerical-relativity)

@@ -4,7 +4,17 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
-## [Unreleased]
+## [0.14.0] — 2026-12-XX
+
+Verification and repairs. Eight comparisons with papers had been judged without a pass mark fixed beforehand; they now have marks from the papers
+themselves, committed before the new judgement: **three pass, four fail** (a star in equilibrium, the migration of an unstable star, the binary
+neutron-star merger, the waves extrapolated to infinity) and TO FILL (one, the head-on collision). Keys of a run file that changed nothing, and grids and matter that the GPU
+would have evolved wrongly, are refused by name; results that no test had compared between processor and GPU, or between numbers of threads, are compared; and
+grids larger than the card's memory have one name everywhere, RAM expansion.
+
+**Run files of 0.13 need no change, except** those with `[device] out_of_core` (`roemer upgrade FILE` rewrites the key), with a key that had no effect, or with a
+periodic boundary round a star of fluid. Checkpoints of 0.13 resume, except those written with such a key or boundary. **Results are unchanged, except** the last bits
+of runs from `kind = "xcts"` data, and the runs named under Fixed that were wrong.
 
 ### Breaking
 - **A run file whose `[grid] boundary = "periodic"` was ignored is refused:** stars of fluid (`tov`, `stars`, `lorene`, `fuka`, `xcts` with a star) have
@@ -12,7 +22,8 @@ All notable changes are recorded here. The format follows
   checkpoints do not resume.
 - **Keys that would change nothing are refused by name when a format-3 file is read.** Each was found by running small files of every kind with and
   without the key and comparing the outputs bit for bit, or read from the code (marked †). Take the key out; the results are the same. A checkpoint
-  written with such a file resumes only with the release that wrote it. A format-2 file is read as before, and `roemer check` prints a note.
+  written with such a file resumes only with the release that wrote it. A format-2 file is read as before, and `roemer check` prints a note;
+  `roemer upgrade` does not write such a file in format 3 until the key is taken out.
   - `[grid] follow_from` without `follow`; `centre` other than the origin for a star on one level (its grid is centred on the star).
   - `[gauge] eta` with the harmonic or frozen shift; `[gauge] initial` with `tov`, `stars`, `boson_star` and `proca_star` (†), which bring their own
     lapse and shift.
@@ -46,6 +57,7 @@ All notable changes are recorded here. The format follows
   a periodic grid, which they evolved with the radiative boundary, and a matter model without device functions (see Fixed).
   Also refused by name: the `GpuMatter` of a built-in model given with other parameters than the grid's (it was evolved with the given ones), and a
   refinement tree in which a box has another matter model than the root (it was evolved with the root's).
+- numerical-relativity: `run::systems::vacuum_tree::observers` takes as its last argument whether the `adm` observer writes `M_ADM_f`.
 
 ### Added
 - **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
@@ -59,7 +71,14 @@ All notable changes are recorded here. The format follows
 - `run::runfile::upgrade::rename_in_3` and `RENAMED`: the keys renamed within format 3, and a file's text with them under their present names;
   `roemer upgrade` uses it.
 - `GpuRefinedTree::with_matter` (a refinement tree with a matter model of your own, given as its `GpuMatter`), `GpuZ4c::for_grid_with`,
-  `cosmology::GpuPeriodic::of_grid`, `Z4cGrid::boundary`.
+  `cosmology::GpuPeriodic::of_grid`, `Z4cGrid::boundary`; `run::controller::Controller::save_with` (a controller sees the system when a checkpoint is
+  written), `FluidTree::find_stars`.
+- **Tests of equality where there were none:** generalized harmonic and scalar–Gauss–Bonnet run files, a star of XCTS data and a leaking star with RAM expansion on
+  the GPU against the processor, each also stopped on one device and resumed on the other (`gpu/tests/run_files_on_both_devices.rs`); magnetic fields,
+  neutrinos, generalized harmonic, scalar–Gauss–Bonnet and cosmology on one thread against seven (`solver/tests/thread_counts.rs`); a run moved between machines by
+  `roemer cluster` (`roemer/tests/cluster_migrate_run.rs`).
+- **Marks for eight comparisons with papers, and their judgement** (`verification/soft-checks`): each mark with its place in the paper, the tools that judge, and the
+  results. The shock tube's marks are a test (`solver/tests/shock_tube_marks.rs`).
 
 ### Fixed
 - **Checkpoints of stars on refined levels held outdated centres when written on the GPU** by a run without `track` and without boxes that follow: the
@@ -81,6 +100,39 @@ All notable changes are recorded here. The format follows
   vacuum and for the fields of boson and Proca stars. Runs on the processor and cosmological runs were right.
 - **A matter model of your own with exactly six fields was evolved with Maxwell's equations on the GPU, without a message.** The GPU now asks the model
   what it is, and refuses one without device functions by its name.
+
+### Known limitations
+- **Four of the eight comparisons judged again fail** (`verification/soft-checks/README.md`; the marks were committed before the judgement, with the older results known):
+  - *A star in equilibrium, coupled to Einstein's equations* (Font et al. 2002, Fig. 3). In a box of half-width 12 all three marks are missed: the central density changes by
+    1.82 % by t = 20 (0.41 % allowed) and by 9.5 % in 4.9 ms (3.0 %), its mean by 2.1 % (0.77 %). In a box twice as wide the first is 0.13 %, inside; the other two are 4.3 % and
+    3.1 %, outside. The near boundary caused the early part. The slow drift that remains has no known cause: TO FILL (the drift's cause, if found).
+  - *The migration of an unstable star* (Font et al. 2002; Thierfelder et al. 2011): six of seven marks missed. The star bounces too weakly (density maxima of 0.32, 0.20, 0.17 and 0.16 of the
+    initial value, where 0.42, 0.31, 0.26 and 0.23 ± 0.03 are allowed) and the later intervals are about 12 % too short. 11 % of its mass leaves through the boundary; whether that is the cause
+    is not known. TO FILL (second judgement on nested grids). The collapse to a black hole meets both of its marks.
+  - *The binary neutron-star merger* (Cook et al. 2023): the merger comes at 7.92 ms (7.80 ± 0.09 allowed), the frequency is 1309 Hz at N = 64 (1340 ± 20), and the times at three resolutions (8.01, 8.08,
+    7.92 ms) do not converge; the amplitude is inside. The cause is not known; the three runs differ in more than their spacing. A consistent series is planned
+    (`verification/neutron-star-merger/plan_series.md`).
+  - *Waves extrapolated to infinity from Ψ₄* (Brügmann et al. 2008): of energy and angular momentum at orders 1 and 2 only the angular momentum at order 2 is inside. The cause is the analysis: spheres too close
+    (r = 30 to 50M), records too sparse, the initial burst counted. **From spheres at r ≤ 50M expect an error of about 5 % in the energy of `roemer waves` and 10 % in the angular momentum**; the characteristic
+    extraction (`roemer cce`) of the same binary at M/32 agrees with the catalogue's energy.
+- TO FILL (the head-on collision against Sperhake et al. 2011, the eighth comparison: result, or still running).
+- **The marks of ten further comparisons were not committed beforehand** (gauge waves and Gowdy, the constraint-damping rates, boson and Proca stars at rest); they are called passed because they agree
+  with the published behaviour or digits.
+- **The field of a magnetised star at rest decays too fast, and the loss does not shrink with resolution as required** (order 0.22, at least 1.5 required). TO FILL (the diagnosis: cause, or still open).
+- **CCE is compared with one published simulation**, the R1 binary (M/32, worldtubes at r = 30 and 50), and the memory is validated at r = 30 only. The strain's late constant level is
+  not fixed (no BMS frame). Modes with l = 5 to 8 of that run hold noise of the Cauchy grid, worth a quarter of the wave's energy: sum over l = 2 to 4.
+- **Superradiance is validated at one configuration only, and narrowly** (growth rate 4.7 % low, 5 % allowed). It runs from a program, not from a run file.
+- **Collisions of boson stars are not validated:** one coarse run (M/11.5), not the published resolution (M/22.9), which needs about 150 GB. Use `[evolution] dissipation = 0.5` when a
+  black hole forms.
+- **The magnetised merger fails two of its five criteria against Wen et al. 2026**, the merger time and the growth of the magnetic energy; do not rely on either.
+- **Black-hole excision works for holes at rest only;** spins above 0.7M are untested. Scalar–Gauss–Bonnet gravity needs a weak coupling and one hole at rest.
+- **Hyperboloidal slices and the FLRW exterior of cosmology are experimental.** Cosmology has no refined grids, no dust and no branching from a checkpoint.
+- **RAM expansion** in run files is for stars on refined grids only; black holes and cosmology must fit the card. One run uses one card.
+- **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module cannot run those.
+- **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`.
+- **AMD cards:** TO FILL (the suite on an RX 9070 XT). If it has not run: the GPU tests last ran on AMD cards with the code of 13 December 2026, and nearly all kernels have changed since.
+- **What ran on a real card:** TO FILL (GPU suite with the ignored tests, golden runs, run files on both devices, release integration test; RTX 4090). The whole record:
+  `benchmarks/release_records/0.14.0.json`. Changed kernel files since 0.13.0: `mhd.cu` (one check) and `z4c.cu` (comments) TO FILL (and the refined boxes' bands, if merged).
 
 ## [0.13.0] — 2026-12-22
 
