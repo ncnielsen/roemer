@@ -65,3 +65,17 @@ H3: the field outside the star stays below 10⁻⁴ of E_α, and no reset or col
 - A run with a failed recovery inside the field, or with NaN, is stopped and looked at.
 - A field in B that is unstable shows as growing kinetic energy with work of the sign of A's: reported as such, the order then judged before the growth and marked so.
 - If B at h = 0.5 and 0.35 loses more than A, B's set-up is examined before h = 0.25 is spent on it.
+
+## Amendment 1 (23 December, 01:05): wider boxes; the runs of the first set-up are void
+
+The first runs at h = 0.5 stopped with a failed recovery (A at t = 504, B at t = 284), as the stopping rule provides for. Cause, as far as seen:
+a set-up error of this plan. Four layers at a box's edge are ghosts, so half-width 8.5 at h = 0.5 is active only to 6.5 and 8.4 at h = 0.35
+only to 7.0, inside the star (isotropic radius 7.05). From t ≈ 370 (A) and 200 (B) the field's energy near that edge grew exponentially
+(e-folding about 7 in t) to several times the star's.
+
+- Every evolved box is now active to at least 7.5, as the check's finest box: half-widths 9.5 (h = 0.5), 9.1 (0.35), 8.5 (0.25). C: active to at least 5.5
+  (7.5, 7.0, 6.5).
+- Prediction: with the edge outside the star the growth at h = 0.5 is gone (energy outside the star below 10⁻⁴ of E_α to t = 560). If it is not, the edge was not its
+  cause, and the growth is a finding to be isolated first.
+- The two h = 0.35 runs under way (B at t = 58, A at the start) were stopped and are run again. Nothing else changes: marks, predictions and decision as above.
+- What had been seen when this was written: the h = 0.5 runs, and B at h = 0.35 to t = 58 (loss 9.2 %).
