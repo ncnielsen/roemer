@@ -223,3 +223,9 @@ at 24 lies farther out than Font et al.'s for check 5: the second judgement test
 
 The three star and migration runs up to `migration_refined_h025` ran in the order above. `migration_refined_h020` was taken out of the queue for other work on the card and is run later with the same
 program and file; the time limits of the day (12:45) no longer apply, to it and to the head-on runs of check 1. No mark and nothing that decides a verdict changes. Until it has run, check 6 has no second judgement.
+
+## Note on check 1, 23 December 2026, 11:40, before either of its runs has ended or been judged
+
+The Ψ₄ this program records on a sphere is too large by about (1 + M/2r)⁴, because its angular vectors have unit length in the flat metric (shown with an exact wave on Schwarzschild, branch diag/waves-to-infinity-0.15).
+**Method, radii and mark of check 1 stay as they are.** The straight line in 1/R takes most of the factor: for a constant signal at r = 25 to 45 the value at infinity comes out 0.34 % too small,
+so the energy about 0.7 to 1 % too small. This shift is stated beside the verdict, and if the result lies within 1 % of an edge of the mark, that is said. The energy from the recorded modes divided by the factor is reported, not judged.
