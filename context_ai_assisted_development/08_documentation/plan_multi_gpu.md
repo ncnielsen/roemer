@@ -618,7 +618,22 @@ If one of these is missed, the work stops there.
 | N-r3 | the cable pulled by hand once: both end within 15 s; the run resumes from its checkpoint on the RTX 4090 alone and equals the run that was not interrupted |
 | N-r4 | time per stage at 97³, 193³ and 289³ on one card and on both, the link's measured bandwidth and the time not hidden: reported, no mark. A grid that fits neither card alone (over 24 GB, under 40 GB) takes three coarse steps |
 
-**N-r2: met (23 December):** five runs on both computers, 0 values differ from the RTX 4090 alone.
+**N-r2: met (23 December, 40be1a0d):** R1's boxes at M/32, holes at ±2.89, 10 coarse steps: five runs on both computers, each final checkpoint equal to the RTX 4090's alone but for the header's time and the checksum (0 differing bytes in 1.18 GB of values). Whole runs took 49 to 57 s, alone 56 s; the cable carried 0.244 GB/s.
+- *The merge* came at t = 0.5, by the log. *Did a box also move?* Yes, at least one. Boxes that overlap at the start are merged when the tree is made, and a box's size changes only by a merge, so boxes can come to overlap later only if a centre has moved (`RefinedTree::follow_with`: move, then merge).
+- *What this does not show:* a follow that ends in a merge goes over the first computer's processor (whole state down, moved and merged there, cut and sent anew). The cards' own way of moving boxes (`Order::Move`, new layers sent over the cable) is taken only by a follow without a merge. Whether one of the ten steps had such a follow the code does not decide, and the log does not say. In emulation it is tested (N-a).
+
+**N-r4: reported (23 December, 40be1a0d, so with the timed block of the second run in 4t).** 40 steps of one grid, seconds of evolution; "alone" is the one-card path of `roemer run` on the RTX 4090. The first computer's processor was fully loaded with other work, so the times are rough.
+
+| Points | Alone | On both | A step on both, from the evolution time | Predicted | Off |
+|---|---|---|---|---|---|
+| 97³ | 2.8 s | 3.5 s | 0.088 s | 0.065 s | -26 % |
+| 193³ | 27.1 s | 15.2 s | 0.380 s | 0.365 s | -4 % |
+| 289³ | out of memory | 46.4 s | 1.16 s | 1.130 s | -3 % |
+
+- The cable carried 0.28 to 0.33 GB/s. 97³ is slower on both than alone.
+- *The gain at 193³ is about 1.5, not 1.8:* alone in blocks a step took 0.562 s in 4t (idle computer), here alone 0.68 s; 0.562 / 0.380 = 1.48.
+- *Not done:* the time per stage and the time not hidden, and a grid that fits neither card alone (289³ does not fit the one-card path of the RTX 4090; whether it fits in blocks was not tried).
+- Two gaps showed; see 4u.
 
 **Order of work, about 3 to 4 hours of agent time, most of it builds and emulated tests:** wire format and link with their tests (N-b, N-d on bare messages); the three ends of a message and the second process (N-a); the run file, start and refusals (N-e); resume and failures in whole runs (N-c, N-d); planner and memory (N-f, N-g); scripts and the guide's page.
 
@@ -1223,6 +1238,30 @@ With nothing but the timed blocks' values changed, the time per point fell from 
 As expected: moved by less than 3 %, within 6 % of the measured steps. The single numbers were not compared.
 
 **Open, not to be looked for now:** why large uniform boxes take 10 to 13 % longer than predicted on the RTX 4090. It does not change a choice there: P-h is met. **Not checked:** predictions for several cards together (P-b), and with matter.
+
+### 4u. Too little memory must be said before the initial data. Causes and marks, fixed before the code (23 December)
+
+**What happened.** A binary of 62.3 M points (7 levels, 233³, chains of 145³ from level 3) on both computers ended after 10 minutes of initial data: "not enough processor memory on the other computer: the run needs 15.01 GB more and 12.97 GB are free". On one card the same file and a grid of 289³ computed their initial data and then ran out of the card's memory. `roemer check` had said nothing of either.
+
+**Causes, read from the code.**
+1. `planner::processor_bytes` begins with the first computer's need *for every computer* and adds the cable's buffers. The 15.01 GB are the first one's: time histories that do not exist yet and a block on its way. The second keeps no fields; it needs the buffers only. The run was refused wrongly. (The small trees of the tests hide this: their first need is small beside the buffers.)
+2. The plan, and with it every question of memory, comes after the initial data.
+3. `roemer check` plans only for several cards, and of the second computer's processor it says nothing.
+4. The one-card path estimates nothing, neither in `roemer check` nor in `roemer run`.
+5. For the first computer `roemer check` names what a run *on the processor* needs, nine states per point (99.07 GB here). A run on cards holds the tree, the time histories and a block on its way there.
+
+**Change.** Before the initial data `roemer run` works out what the run needs from the file's boxes and asks what is free, on the other computer too (its answer to the greeting now says it). The rule: **stop only if the run cannot fit; if it may not fit, warn and go on.** It cannot fit if the one-card path needs more than is free, if the boxes whole take more than all cards together have, or if a processor lacks room for what it must hold. It may not fit if no plan is found with the saved speeds, if the boxes no longer fit once they have merged, or if the boxes are adaptive. The plan with measured speeds is made after the initial data as before. `roemer check` says the same, for one card too.
+
+| Mark | Test |
+|---|---|
+| V-a | the second computer's need for the 62.3 M file: the buffers alone, under 0.5 GB, whatever the first one needs; a run on two processes whose second has that much and less than the first's need is not refused |
+| V-b | on two computers: too little on the other's cards or processor ends the run **before** the initial data, with the bytes needed and free; the other computer ends too, with the reason |
+| V-c | the one-card estimate against the bytes the emulated card holds after two steps, **within 2 %**, for a tree (apart and merged), a periodic grid, a universe, and a star on one level (coupled and Cowling); refined stars use the estimate they have |
+| V-d | one card: with less than the estimate free the run ends before the initial data, bytes needed and free in the error; with 2 % more than the estimate it runs to the recorded digest. No run that fitted before is refused |
+| V-e | `roemer check` on the 62.3 M file and on 289³, for one card and for two computers: the bytes needed at the start and after merging, those free (or that they are not known), and a warning where they do not suffice; for two computers what each processor needs |
+| V-f | 0 values differ: short `multi::` and refusal tests, golden runs on several cards and on two computers |
+
+Not covered: runs of the generalized harmonic system and with scalar–Gauss–Bonnet gravity, which have run files and steppers of their own.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
