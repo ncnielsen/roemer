@@ -101,6 +101,9 @@ impl ModalWorldtube {
         let mut times = Vec::new();
         let mut rows = Vec::new();
         for r in &series.rows {
+            if r.iter().any(|v| !v.is_finite()) {
+                return Err(format!("the sample at t = {} holds a value that is not a number", r[0]));
+            }
             // keep strictly increasing times (a resumed run may repeat a sample)
             if times.last().is_some_and(|&t: &f64| r[0] <= t) {
                 continue;
