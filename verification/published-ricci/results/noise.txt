@@ -1,0 +1,140 @@
+== algebraic constraints not imposed
+1a   z4c kappa 0 rho 1 L_inf at T 9.5-10 (no mark)              1.36e-09
+     from the metric                                            1.36e-09
+1c   z4c kappa 0 rho 1 E(10)/E(1)                               1.63         <= 1.5                 FAIL
+     from the metric                                            1.63         <= 1.5                 FAIL
+1a   z4c kappa 0 rho 2 L_inf at T 9.5-10 (no mark)              3.68e-10
+     from the metric                                            3.68e-10
+1c   z4c kappa 0 rho 2 E(10)/E(1)                               1.33         <= 1.5                 pass
+     from the metric                                            1.33         <= 1.5                 pass
+1a   z4c kappa 0 rho 4 L_inf at T 9.5-10 (no mark)              8.51e-11
+     from the metric                                            8.5e-11
+1c   z4c kappa 0 rho 4 E(10)/E(1)                               1.24         <= 1.5                 pass
+     from the metric                                            1.24         <= 1.5                 pass
+1b   z4c kappa 0 E(rho 1)/E(rho 2)                              3.7          2.5 to 7               pass
+     from the metric                                            3.7          2.5 to 7               pass
+1b   z4c kappa 0 E(rho 2)/E(rho 4)                              4.33         2.5 to 7               pass
+     from the metric                                            4.33         2.5 to 7               pass
+1a   z4c kappa 1 rho 1 L_inf at T 9.5-10 (no mark)              1.45e-09
+     from the metric                                            1.45e-09
+1c   z4c kappa 1 rho 1 E(10)/E(1)                               2.44         <= 2.6                 pass
+     from the metric                                            2.44         <= 2.6                 pass
+1a   z4c kappa 1 rho 2 L_inf at T 9.5-10 (no mark)              3.22e-10
+     from the metric                                            3.22e-10
+1c   z4c kappa 1 rho 2 E(10)/E(1)                               1.72         <= 2.6                 pass
+     from the metric                                            1.72         <= 2.6                 pass
+1a   z4c kappa 1 rho 4 L_inf at T 9.5-10 (no mark)              6.7e-11
+     from the metric                                            6.71e-11
+1c   z4c kappa 1 rho 4 E(10)/E(1)                               1.4          <= 2.6                 pass
+     from the metric                                            1.4          <= 2.6                 pass
+1b   z4c kappa 1 E(rho 1)/E(rho 2)                              4.49         2.5 to 7               pass
+     from the metric                                            4.49         2.5 to 7               pass
+1b   z4c kappa 1 E(rho 2)/E(rho 4)                              4.81         2.5 to 7               pass
+     from the metric                                            4.8          2.5 to 7               pass
+1d   z4c undamped rho 1                                         to 1000      lives to 1000          pass
+     from the metric                                            to 1000      lives to 1000          pass
+1d   z4c undamped rho 1 E(1000)/E(500)                          10.7         <= 3                   FAIL
+     from the metric                                            10.3         <= 3                   FAIL
+1d   z4c undamped rho 2                                         to 1000      lives to 1000          pass
+     from the metric                                            to 1000      lives to 1000          pass
+1d   z4c undamped rho 2 E(1000)/E(500)                          11.5         <= 3                   FAIL
+     from the metric                                            10.8         <= 3                   FAIL
+1d   z4c undamped rho 4                                         to 1000      lives to 1000          pass
+     from the metric                                            to 1000      lives to 1000          pass
+1d   z4c undamped rho 4 E(1000)/E(500)                          10.6         <= 3                   FAIL
+     from the metric                                            9.44         <= 3                   FAIL
+1d   z4c puncture rho 1                                         to 1000      lives to 1000          pass
+     from the metric                                            to 1000      lives to 1000          pass
+1d   z4c puncture rho 1 H2(1000)/H2(10)                         0.00157      <= 1                   pass
+     from the metric                                            0.00154      <= 1                   pass
+1d   z4c puncture rho 2                                         to 1000      lives to 1000          pass
+     from the metric                                            to 1000      lives to 1000          pass
+1d   z4c puncture rho 2 H2(1000)/H2(10)                         0.000952     <= 1                   pass
+     from the metric                                            0.00101      <= 1                   pass
+1d   z4c puncture rho 4                                         to 1000      lives to 1000          pass
+     from the metric                                            to 1000      lives to 1000          pass
+1d   z4c puncture rho 4 H2(1000)/H2(10)                         0.00319      <= 1                   pass
+     from the metric                                            0.0028       <= 1                   pass
+     robust-stability_1_z4c_0.02_0.02_0.5_1000_puncture-ch.csv: largest relative difference of the error 7.80e-04
+     robust-stability_1_z4c_0_0_0.1_10_specified_0.02.csv: largest relative difference of the error 3.38e-05
+     robust-stability_1_z4c_0_0_0.5_1000_specified.csv: largest relative difference of the error 1.23e-01
+     robust-stability_1_z4c_0_1_0.1_10_specified_0.02.csv: largest relative difference of the error 9.51e-05
+     robust-stability_2_z4c_0.02_0.02_0.5_1000_puncture-ch.csv: largest relative difference of the error 1.04e-02
+     robust-stability_2_z4c_0_0_0.1_10_specified_0.02.csv: largest relative difference of the error 2.11e-04
+     robust-stability_2_z4c_0_0_0.5_1000_specified.csv: largest relative difference of the error 2.38e-01
+     robust-stability_2_z4c_0_1_0.1_10_specified_0.02.csv: largest relative difference of the error 3.44e-04
+     robust-stability_4_z4c_0.02_0.02_0.5_1000_puncture-ch.csv: largest relative difference of the error 4.52e-02
+     robust-stability_4_z4c_0_0_0.1_10_specified_0.02.csv: largest relative difference of the error 1.95e-03
+     robust-stability_4_z4c_0_0_0.5_1000_specified.csv: largest relative difference of the error 3.17e-01
+     robust-stability_4_z4c_0_1_0.1_10_specified_0.02.csv: largest relative difference of the error 2.31e-03
+     prediction (the forms agree to 1 %): MISSED
+== algebraic constraints imposed
+1a   z4c kappa 0 rho 1 L_inf at T 9.5-10 (no mark)              1.05e-09
+     from the metric                                            1.05e-09
+1c   z4c kappa 0 rho 1 E(10)/E(1)                               1.33         <= 1.5                 pass
+     from the metric                                            1.33         <= 1.5                 pass
+1a   z4c kappa 0 rho 2 L_inf at T 9.5-10 (no mark)              2.99e-10
+     from the metric                                            2.99e-10
+1c   z4c kappa 0 rho 2 E(10)/E(1)                               1.16         <= 1.5                 pass
+     from the metric                                            1.16         <= 1.5                 pass
+1a   z4c kappa 0 rho 4 L_inf at T 9.5-10 (no mark)              7.18e-11
+     from the metric                                            7.2e-11
+1c   z4c kappa 0 rho 4 E(10)/E(1)                               1.05         <= 1.5                 pass
+     from the metric                                            1.05         <= 1.5                 pass
+1b   z4c kappa 0 E(rho 1)/E(rho 2)                              3.52         2.5 to 7               pass
+     from the metric                                            3.52         2.5 to 7               pass
+1b   z4c kappa 0 E(rho 2)/E(rho 4)                              4.16         2.5 to 7               pass
+     from the metric                                            4.15         2.5 to 7               pass
+1a   z4c kappa 1 rho 1 L_inf at T 9.5-10 (no mark)              5.6e-10
+     from the metric                                            5.6e-10
+1c   z4c kappa 1 rho 1 E(10)/E(1)                               1.01         <= 2.6                 pass
+     from the metric                                            1.01         <= 2.6                 pass
+1a   z4c kappa 1 rho 2 L_inf at T 9.5-10 (no mark)              1.72e-10
+     from the metric                                            1.72e-10
+1c   z4c kappa 1 rho 2 E(10)/E(1)                               0.929        <= 2.6                 pass
+     from the metric                                            0.929        <= 2.6                 pass
+1a   z4c kappa 1 rho 4 L_inf at T 9.5-10 (no mark)              3.47e-11
+     from the metric                                            3.48e-11
+1c   z4c kappa 1 rho 4 E(10)/E(1)                               0.74         <= 2.6                 pass
+     from the metric                                            0.742        <= 2.6                 pass
+1b   z4c kappa 1 E(rho 1)/E(rho 2)                              3.25         2.5 to 7               pass
+     from the metric                                            3.25         2.5 to 7               pass
+1b   z4c kappa 1 E(rho 2)/E(rho 4)                              4.95         2.5 to 7               pass
+     from the metric                                            4.94         2.5 to 7               pass
+1d   z4c undamped rho 1                                         to 1000      lives to 1000          pass
+     from the metric                                            to 1000      lives to 1000          pass
+1d   z4c undamped rho 1 E(1000)/E(500)                          1.99         <= 3                   pass
+     from the metric                                            1.99         <= 3                   pass
+1d   z4c undamped rho 2                                         to 1000      lives to 1000          pass
+     from the metric                                            to 1000      lives to 1000          pass
+1d   z4c undamped rho 2 E(1000)/E(500)                          1.95         <= 3                   pass
+     from the metric                                            1.97         <= 3                   pass
+1d   z4c undamped rho 4                                         to 1000      lives to 1000          pass
+     from the metric                                            to 1000      lives to 1000          pass
+1d   z4c undamped rho 4 E(1000)/E(500)                          0.775        <= 3                   pass
+     from the metric                                            1.72         <= 3                   pass
+1d   z4c puncture rho 1                                         to 1000      lives to 1000          pass
+     from the metric                                            to 1000      lives to 1000          pass
+1d   z4c puncture rho 1 H2(1000)/H2(10)                         0.000816     <= 1                   pass
+     from the metric                                            0.000809     <= 1                   pass
+1d   z4c puncture rho 2                                         to 1000      lives to 1000          pass
+     from the metric                                            to 1000      lives to 1000          pass
+1d   z4c puncture rho 2 H2(1000)/H2(10)                         0.00103      <= 1                   pass
+     from the metric                                            0.00111      <= 1                   pass
+1d   z4c puncture rho 4                                         to 1000      lives to 1000          pass
+     from the metric                                            to 1000      lives to 1000          pass
+1d   z4c puncture rho 4 H2(1000)/H2(10)                         0.00349      <= 1                   pass
+     from the metric                                            0.00387      <= 1                   pass
+     robust-stability_1_z4c_0.02_0.02_0.5_1000_puncture-ch.csv: largest relative difference of the error 3.60e-03
+     robust-stability_1_z4c_0_0_0.1_10_specified_0.02.csv: largest relative difference of the error 5.29e-05
+     robust-stability_1_z4c_0_0_0.5_1000_specified.csv: largest relative difference of the error 1.90e-03
+     robust-stability_1_z4c_0_1_0.1_10_specified_0.02.csv: largest relative difference of the error 1.30e-04
+     robust-stability_2_z4c_0.02_0.02_0.5_1000_puncture-ch.csv: largest relative difference of the error 2.89e-02
+     robust-stability_2_z4c_0_0_0.1_10_specified_0.02.csv: largest relative difference of the error 2.94e-04
+     robust-stability_2_z4c_0_0_0.5_1000_specified.csv: largest relative difference of the error 4.76e-02
+     robust-stability_2_z4c_0_1_0.1_10_specified_0.02.csv: largest relative difference of the error 6.35e-04
+     robust-stability_4_z4c_0.02_0.02_0.5_1000_puncture-ch.csv: largest relative difference of the error 3.21e+00
+     robust-stability_4_z4c_0_0_0.1_10_specified_0.02.csv: largest relative difference of the error 3.67e-03
+     robust-stability_4_z4c_0_0_0.5_1000_specified.csv: largest relative difference of the error 9.21e-01
+     robust-stability_4_z4c_0_1_0.1_10_specified_0.02.csv: largest relative difference of the error 4.75e-03
+     prediction (the forms agree to 1 %): MISSED

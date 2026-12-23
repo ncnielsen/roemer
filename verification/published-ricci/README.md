@@ -37,3 +37,11 @@ mean as T², and the mean grows as T⁴. The argument of the plan compared the e
 *Test:* the same run (ρ = 1, T = 1000) with the noise ten times smaller (`NOISE=0.1`), both forms. *Prediction:* the mean of γ_xx − 1 at T = 1000 falls by a factor of 80 to 120 and the relative difference between the forms *in the mean* stays between 8 and 15 %.
 *Refuted* if the mean falls by a factor near 10.
 
+*Result: the hypothesis holds.* With a tenth of the noise the mean of γ_xx − 1 at T = 1000 is 1.83e-8 instead of 1.54e-6 (a factor of 84; from the metric 82), and the forms differ in the mean by 9.1 % (11.5 % with the full noise). `results/noise_tenth/`.
+The argument that the exchanged term is negligible here was mine and was wrong for the mean. A side result for check 1: the growth that fails mark 1d without the constraints imposed (E(1000)/E(500) = 10.7) is a quadratic effect of the
+linearly growing short waves; with a tenth of the noise the ratio is 4.0.
+
+*A second question, written before its runs.* At ρ = 4 with the constraints imposed the forms differ by up to a factor of 1.9 (specified gauge) and 4.2 (puncture gauge) in the error, although nothing grows there. The noise is 6e-12 at ρ = 4, near what the rounding of 200 000 steps may add.
+*Hypothesis:* this is the scatter from rounding, not the term. *Test:* the evolved form once more with the initial values changed in their last digit only (`NOISE=1`, which adds and subtracts the flat values). *Supported* if two runs of the same form differ by a similar factor (more than half of the difference
+between the forms); *refuted* if they agree to a tenth of it.
+
