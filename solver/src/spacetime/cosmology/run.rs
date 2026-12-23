@@ -343,7 +343,8 @@ pub fn initial_state(rf: &RunFile, spec: &CosmologySpec) -> CosmoEvolver {
     let p = rf.gauge.params;
     let params = super::cosmo_params(p.formulation, p.damping.kappa1, p.damping.kappa2)
         .with_damping_divided_by_lapse(p.damping.divide_by_lapse)
-        .with_impose_algebraic_constraints(p.impose_algebraic_constraints);
+        .with_impose_algebraic_constraints(p.impose_algebraic_constraints)
+        .with_ricci_gamma(p.ricci_gamma);
     let mut ev = match &spec.bump {
         Some(b) => super::initial::bump(rf.grid.points, spec.length, b, params, rf.evolution.dissipation, spec.gauge),
         None => build(rf.grid.points, spec.length, spec.curvature.as_ref(), params, rf.evolution.dissipation, spec.gauge),

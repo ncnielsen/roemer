@@ -87,7 +87,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: roemer run [--out DIR] [--rerun] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--measure NUMBERS.toml] FILE... | roemer assist --listen ADDRESS:PORT --from ADDRESS [--gpus N|all|0,1] [--again] | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (validated at r = 30 of one binary only) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--divide-by-lapse false] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--impose-algebraic-constraints false] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ... | roemer --help | roemer --version";
+const USAGE: &str = "usage: roemer run [--out DIR] [--rerun] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--measure NUMBERS.toml] FILE... | roemer assist --listen ADDRESS:PORT --from ADDRESS [--gpus N|all|0,1] [--again] | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (validated at r = 30 of one binary only) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--divide-by-lapse false] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--impose-algebraic-constraints false] [--ricci-gamma evolved|from-metric] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ... | roemer --help | roemer --version";
 
 fn usage() -> ExitCode {
     eprintln!("{USAGE}");
@@ -822,6 +822,7 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), String> {
 fn testbed(args: &[String]) -> ExitCode {
     use numerical_relativity::spacetime::chi_floor::{FloorRecord, CHI_FLOOR_ATTR};
     use numerical_relativity::spacetime::testbeds::{run_with, Testbed, TestbedGauge, TestbedRow, TestbedRun};
+    use numerical_relativity::spacetime::z4c::RicciGamma;
     use std::io::Write;
     let Some(test) = args.first().and_then(|a| Testbed::parse(a)) else {
         eprintln!("unknown testbed; use robust-stability, linear-wave, gauge-wave-A, shifted-gauge-wave-A (e.g. 0.01), gowdy-expanding or gowdy-collapsing");
@@ -832,6 +833,7 @@ fn testbed(args: &[String]) -> ExitCode {
     let mut gauge = TestbedGauge::Specified;
     let mut formulation = numerical_relativity::spacetime::z4c::Formulation::Z4c;
     let mut impose = false;
+    let mut ricci = RicciGamma::Evolved;
     let mut it = args[1..].iter();
     while let Some(a) = it.next() {
         let Some(v) = it.next() else { return usage() };
@@ -845,6 +847,7 @@ fn testbed(args: &[String]) -> ExitCode {
             "--gauge" => TestbedGauge::parse(v).map(|g| gauge = g).is_some(),
             "--scheme" => numerical_relativity::spacetime::z4c::Formulation::parse(v).map(|f| formulation = f).is_some(),
             "--impose-algebraic-constraints" => v.parse().map(|x| impose = x).is_ok(),
+            "--ricci-gamma" => RicciGamma::parse(v).map(|x| ricci = x).is_some(),
             "--out" => {
                 out = PathBuf::from(v);
                 true
@@ -855,6 +858,10 @@ fn testbed(args: &[String]) -> ExitCode {
             return usage();
         }
     }
+    if ricci == RicciGamma::FromMetric && let Some(why) = RicciGamma::refused_with(formulation) {
+        eprintln!("--ricci-gamma is a choice of --scheme z4c only: {why}");
+        return ExitCode::FAILURE;
+    }
     if let Err(e) = std::fs::create_dir_all(&out) {
         eprintln!("{}: {e}", out.display());
         return ExitCode::FAILURE;
@@ -863,7 +870,7 @@ fn testbed(args: &[String]) -> ExitCode {
     for rho in rhos {
         // the formulation appears in the name only when it is not the default, so Z4c names are unchanged
         let sname = if formulation == numerical_relativity::spacetime::z4c::Formulation::Z4c { String::new() } else { format!("_{}", formulation.name()) };
-        let iname = if impose { "_imposed" } else { "" };
+        let iname = format!("{}{}", if impose { "_imposed" } else { "" }, if ricci == RicciGamma::FromMetric { "_ricci-from-metric" } else { "" });
         let name = format!("{}_{}{sname}{iname}_rho{rho}", test.name(), gauge.name());
         let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, divide_by_lapse, gauge, formulation };
         let partial = out.join(format!("{name}.csv.partial"));
@@ -878,7 +885,7 @@ fn testbed(args: &[String]) -> ExitCode {
         let start = std::time::Instant::now();
         let mut warned = false;
         let mut floor: Option<FloorRecord> = None;
-        let res = run_with(&r, |p| p.with_impose_algebraic_constraints(impose), |row| {
+        let res = run_with(&r, |p| p.with_impose_algebraic_constraints(impose).with_ricci_gamma(ricci), |row| {
             if !warned && let Some(w) = r.damping_load(row.alpha_max).and_then(|l| l.warning()) {
                 println!("{name}: t = {}: {w}", row.t);
                 warned = true;
@@ -904,7 +911,7 @@ fn testbed(args: &[String]) -> ExitCode {
         let _ = std::fs::rename(&partial, out.join(format!("{name}.csv")));
         let prov = format!(
             "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}{}, gauge {}, scheme {formulation:?}{}\nt_end {t_end}, output every {every}\n{}result: {end}, {secs:.0} s\n",
-            env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), if divide_by_lapse { " / lapse" } else { "" }, gauge.name(), if impose { ", algebraic constraints imposed after every step" } else { "" },
+            env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), if divide_by_lapse { " / lapse" } else { "" }, gauge.name(), format!("{}{}", if impose { ", algebraic constraints imposed after every step" } else { "" }, if ricci == RicciGamma::FromMetric { ", Gamma of the metric in the Ricci tensor" } else { "" }),
             floor.map_or(String::new(), |f| format!("{CHI_FLOOR_ATTR}: {}\n", f.text()))
         );
         let _ = std::fs::write(out.join(format!("{name}.provenance.txt")), prov);

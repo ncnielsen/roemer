@@ -228,6 +228,9 @@ pub fn z4c_params_form(p: &Z4cParams, eta: f64) -> String {
     if p.impose_algebraic_constraints {
         s = s.field("impose_algebraic_constraints", b(true));
     }
+    if p.ricci_gamma != crate::spacetime::z4c::RicciGamma::Evolved {
+        s = s.field("ricci_gamma", format!("{:?}", p.ricci_gamma));
+    }
     s.finish()
 }
 

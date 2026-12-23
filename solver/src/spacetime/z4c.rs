@@ -173,8 +173,8 @@ pub fn advect_upwind4(u: impl Fn(isize) -> f64, beta: f64, h: f64) -> f64 {
 /// ```
 /// where Γ̃_kij = γ̃_kl Γ̃^l_ij and D̃ is the covariant derivative of γ̃.
 /// The second form follows from the conformal-transformation identity with
-/// ψ⁴ = 1/χ. `gam` is the evolved Γ̃^i, used in the 2nd and 3rd terms; when
-/// the constraint Γ̃^i = γ̃^jk Γ̃^i_jk holds the result is the Ricci tensor of γ.
+/// ψ⁴ = 1/χ. `dgam` are derivatives of the evolved Γ̃^i; `gam`, in the 3rd term, is the evolved
+/// Γ̃^i or the one computed from γ̃ ([`RicciGamma`]); when the constraint Γ̃^i = γ̃^jk Γ̃^i_jk holds the result is the Ricci tensor of γ.
 ///
 /// Arguments: `dchi[k]` = ∂_kχ, `ddchi[k*3+l]` = ∂_k∂_lχ, `dgt[k]` = ∂_k γ̃
 /// (6 components), `ddgt[k*3+l]` = ∂_k∂_l γ̃, `dgam[j][i]` = ∂_j Γ̃^i.
@@ -363,6 +363,43 @@ pub enum DriverCoefficient {
     One,
 }
 
+/// Which Γ^k stands in the term Γ^k Γ̃_(ij)k of the conformal Ricci tensor of Z4c ([`ricci_conformal`]), the only place
+/// where Γ^k appears without a derivative there (run-file key `[evolution] ricci_gamma`). Both agree where the constraint
+/// Γ̃^k = γ̃^lm Γ̃^k_lm holds. BSSN always takes the metric's, CCZ4 and Z4cc the evolved one, as they are published.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RicciGamma {
+    /// The evolved Γ̃^k. The default.
+    #[default]
+    Evolved,
+    /// γ̃^lm Γ̃^k_lm, computed from the conformal metric: Z4c as published (Bernuzzi & Hilditch 2010, arXiv:0912.2920;
+    /// Cao & Hilditch 2012, arXiv:1111.2177; Hilditch et al. 2013, arXiv:1212.2901).
+    FromMetric,
+}
+
+impl RicciGamma {
+    /// The run-file name: "evolved", "from-metric".
+    pub fn name(self) -> &'static str {
+        match self {
+            RicciGamma::Evolved => "evolved",
+            RicciGamma::FromMetric => "from-metric",
+        }
+    }
+
+    /// The choice of a run-file name ([`Self::name`]).
+    pub fn parse(s: &str) -> Option<Self> {
+        [RicciGamma::Evolved, RicciGamma::FromMetric].into_iter().find(|g| g.name() == s)
+    }
+
+    /// Why `formulation` has no such choice; `None` for Z4c.
+    pub fn refused_with(formulation: Formulation) -> Option<&'static str> {
+        match formulation {
+            Formulation::Z4c => None,
+            Formulation::Bssn => Some("BSSN always takes the one computed from the metric"),
+            Formulation::Ccz4 | Formulation::Z4cc => Some("CCZ4 and Z4cc take the evolved one, which is their published form"),
+        }
+    }
+}
+
 /// The default Gamma-driver damping η.
 pub const DEFAULT_ETA: f64 = 2.0;
 
@@ -457,17 +494,23 @@ pub struct Z4cParams {
     /// Impose det γ̃ = 1 and tr Ã = 0 after each step of each box (run-file key `[evolution]
     /// impose_algebraic_constraints`; [`crate::spacetime::algebraic`]). `false` (default): neither is imposed.
     pub impose_algebraic_constraints: bool,
+    /// Γ^k in the undifferentiated term of Z4c's conformal Ricci tensor (run-file key `[evolution] ricci_gamma`): the evolved
+    /// one (default) or the metric's. The other formulations ignore it ([`RicciGamma::refused_with`]).
+    pub ricci_gamma: RicciGamma,
 }
 
-/// As derived, with `impose_algebraic_constraints` only when it is on: texts and records of runs without it are those of
+/// As derived, with `impose_algebraic_constraints` and `ricci_gamma` only when they are not the default: texts and records of runs without it are those of
 /// earlier releases.
 impl std::fmt::Debug for Z4cParams {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let Self { formulation, damping, gauge, ko_shift_weight, impose_algebraic_constraints } = self;
+        let Self { formulation, damping, gauge, ko_shift_weight, impose_algebraic_constraints, ricci_gamma } = self;
         let mut s = f.debug_struct("Z4cParams");
         s.field("formulation", formulation).field("damping", damping).field("gauge", gauge).field("ko_shift_weight", ko_shift_weight);
         if *impose_algebraic_constraints {
             s.field("impose_algebraic_constraints", impose_algebraic_constraints);
+        }
+        if *ricci_gamma != RicciGamma::Evolved {
+            s.field("ricci_gamma", ricci_gamma);
         }
         s.finish()
     }
@@ -512,6 +555,16 @@ impl Z4cParams {
     /// With det γ̃ = 1 and tr Ã = 0 imposed after every step, or not.
     pub fn with_impose_algebraic_constraints(self, impose_algebraic_constraints: bool) -> Self {
         Self { impose_algebraic_constraints, ..self }
+    }
+
+    /// With this Γ^k in the undifferentiated term of Z4c's conformal Ricci tensor.
+    pub fn with_ricci_gamma(self, ricci_gamma: RicciGamma) -> Self {
+        Self { ricci_gamma, ..self }
+    }
+
+    /// Whether that term takes the Γ^k computed from the metric: BSSN, and Z4c with [`RicciGamma::FromMetric`].
+    pub fn ricci_gamma_from_metric(&self) -> bool {
+        self.formulation == Formulation::Bssn || (self.formulation == Formulation::Z4c && self.ricci_gamma == RicciGamma::FromMetric)
     }
 
     /// The Gamma driver's η, or [`DEFAULT_ETA`] for a shift that has none (the kernels take a number either way and
@@ -565,7 +618,7 @@ pub struct Z4cDerivs {
 ///             + ⅔Γ̃^i_d ∂_kβ^k − Γ̃^k_d ∂_kβ^i − 2ακ₁(Γ̃^i − Γ̃^i_d)
 /// ```
 /// plus advection on every field. Γ̃^i_d = γ̃^jk Γ̃^i_jk; R_ij from
-/// [`ricci_conformal`] with the evolved Γ̃^i; R = χ γ̃^ij R_ij.
+/// [`ricci_conformal`] with the evolved Γ̃^i (in the undifferentiated term: [`Z4cParams::ricci_gamma`]); R = χ γ̃^ij R_ij.
 ///
 /// With `formulation = Formulation::Bssn` the same function gives BSSN in the χ form of Brügmann et al. 2008 (Phys. Rev. D
 /// 77, 024027, Eqs. 14–20 and 24, "BAMχ"): Θ is taken as 0 and not evolved (∂_t Θ = 0, so K̂ = K), κ₁ = κ₂ = 0,
@@ -654,7 +707,7 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
     }
     let aa: f64 = (0..3).map(|i| (0..3).map(|j| a(i, j) * a_up[i][j]).sum::<f64>()).sum();
     // Ricci
-    let ric = ricci_conformal(chi, &dchi, &d.ddchi, &gt, &d.dgt, &d.ddgt, if bssn { &gam_d } else { &gam }, &d.dgam);
+    let ric = ricci_conformal(chi, &dchi, &d.ddchi, &gt, &d.dgt, &d.ddgt, if p.ricci_gamma_from_metric() { &gam_d } else { &gam }, &d.dgam);
     let rscalar: f64 = chi * (0..3).map(|i| (0..3).map(|j| ginv(i, j) * ric[sym6(i, j)]).sum::<f64>()).sum::<f64>();
     let div_beta = d.dbeta[0][0] + d.dbeta[1][1] + d.dbeta[2][2];
 
@@ -1622,7 +1675,7 @@ mod tests {
         for f in 0..Z4C_FIELDS {
             adv[f] = (0..3).map(|k| u[Z_BETA + k] * du[k][f]).sum();
         }
-        let params = Z4cParams { formulation: Formulation::Z4c, damping: Damping::NONE, gauge: Gauge::frozen(), ko_shift_weight: 0.0, impose_algebraic_constraints: false };
+        let params = Z4cParams { formulation: Formulation::Z4c, damping: Damping::NONE, gauge: Gauge::frozen(), ko_shift_weight: 0.0, impose_algebraic_constraints: false, ricci_gamma: RicciGamma::Evolved };
         let rz = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params);
         let rb = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params.with_formulation(Formulation::Bssn));
 

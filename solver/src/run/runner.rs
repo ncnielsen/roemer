@@ -844,6 +844,9 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
     if rf.gauge.params.impose_algebraic_constraints {
         s += "; det(conformal metric) = 1 and trace(conformal A) = 0 imposed after every step";
     }
+    if rf.gauge.params.ricci_gamma == crate::spacetime::z4c::RicciGamma::FromMetric {
+        s += "; conformal Ricci tensor with the Gamma computed from the metric (ricci_gamma = \"from-metric\")";
+    }
     let dt = rf.evolution.courant * g.spacing;
     let end = crate::run::clock::end_beside(rf.evolution.t_end, 0.0, dt).map_or(String::new(), |e| format!("; the run ends at t = {e}"));
     s += &format!("; t_end {}, dt {dt}{end}; observers: {}", rf.evolution.t_end, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));

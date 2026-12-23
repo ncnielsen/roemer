@@ -1751,8 +1751,8 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     // gauge, and the formulation of [evolution]
     check_keys(ga, "gauge", &["lapse", "shift", "eta", "initial"])?;
     let ev = table(root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints"])?;
-    use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, Shift, Z4cParams, DEFAULT_ETA};
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints", "ricci_gamma"])?;
+    use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, RicciGamma, Shift, Z4cParams, DEFAULT_ETA};
     let lapse = text(ga, "gauge", "lapse", "1+log")?;
     let lapse = Lapse::parse(lapse).ok_or_else(|| format!("[gauge] lapse: '{lapse}' (1+log, harmonic, frozen)"))?;
     let shift = match text(ga, "gauge", "shift", "gamma-driver")? {
@@ -1790,7 +1790,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         other => (other, ga.contains_key("eta").then_some(eta)),
     };
     let mut gauge = GaugeSpec {
-        params: Z4cParams { formulation, damping, gauge: Gauge { lapse, shift }, ko_shift_weight: 0.0, impose_algebraic_constraints: false },
+        params: Z4cParams { formulation, damping, gauge: Gauge { lapse, shift }, ..Z4cParams::default() },
         pre_collapsed_lapse: pre,
         unused_eta,
     };
@@ -1803,6 +1803,13 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         None => false,
         Some(v) => v.as_bool().ok_or("[evolution] impose_algebraic_constraints: true or false")?,
     };
+    // Γ^k in the undifferentiated term of Z4c's Ricci tensor; the other formulations have no such choice
+    if let Some(v) = ev.get("ricci_gamma") {
+        if let Some(why) = RicciGamma::refused_with(formulation) {
+            return Err(format!("[evolution] ricci_gamma is a choice of formulation = \"z4c\" only ({why}): leave it out"));
+        }
+        gauge.params.ricci_gamma = v.as_str().and_then(RicciGamma::parse).ok_or("[evolution] ricci_gamma: \"evolved\" or \"from-metric\"")?;
+    }
     let fluid_scheme = {
         use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
         let reconstruction = match fl.get("reconstruction") {
@@ -2209,6 +2216,44 @@ radius = 10.0
         assert!(with("bssn", "divide_by_lapse = true").unwrap_err().contains("[evolution.damping] divide_by_lapse: BSSN"));
         assert!(with("z4c", "kappa1 = 0.0\ndivide_by_lapse = true").unwrap_err().contains("divide_by_lapse has no effect with kappa1 = 0"));
         assert!(with("z4c", "divide_by_lapse = 1").unwrap_err().contains("divide_by_lapse: true or false"));
+    }
+
+    /// `[evolution] ricci_gamma`: the evolved one when not given; a file without it, or with the default, keeps its checkpoint
+    /// identities; "from-metric" has others; refused by name with every formulation but Z4c.
+    #[test]
+    fn the_gamma_of_the_ricci_tensor_is_read() {
+        use crate::run::checkpoint::{identity, identity_v1};
+        use crate::spacetime::z4c::RicciGamma;
+        let v3 = upgrade::upgrade_2_to_3(EXAMPLE).unwrap().text;
+        let with = |formulation: &str, value: Option<toml::Value>| {
+            let mut t: toml::Table = v3.parse().unwrap();
+            let ev = t["evolution"].as_table_mut().unwrap();
+            ev.insert("formulation".into(), formulation.into());
+            value.map(|v| ev.insert("ricci_gamma".into(), v));
+            parse(&t.to_string())
+        };
+        let base = with("z4c", None).unwrap();
+        assert!(base.gauge.params.ricci_gamma == RicciGamma::Evolved && !format!("{base:?}").contains("ricci_gamma"));
+        assert_eq!(with("z4c", Some("evolved".into())).unwrap(), base);
+        let on = with("z4c", Some("from-metric".into())).unwrap();
+        assert_eq!(on.gauge.params.ricci_gamma, RicciGamma::FromMetric);
+        assert!(!identity::numerics(&base).contains("ricci_gamma") && !identity_v1::run_file(&base).contains("ricci_gamma"));
+        assert_eq!(identity::numerics(&on).replace("ricci_gamma = \"from-metric\"\n", ""), identity::numerics(&base));
+        assert_ne!(identity_v1::run_file(&on), identity_v1::run_file(&base));
+        let (on, off) = (identity::Identity::without_inputs(&on), identity::Identity::without_inputs(&base));
+        for e in [on.may_resume(&off).unwrap_err(), off.may_resume(&on).unwrap_err()] {
+            assert!(e.contains("the numerics differ (") && e.contains("ricci_gamma"), "{e}");
+        }
+        on.may_branch(&off).unwrap();
+        for f in ["bssn", "ccz4", "z4cc"] {
+            for v in ["evolved", "from-metric"] {
+                let e = with(f, Some(v.into())).unwrap_err();
+                assert!(e.contains("[evolution] ricci_gamma is a choice of formulation = \"z4c\" only"), "{f}: {e}");
+            }
+        }
+        for v in [toml::Value::from("metric"), true.into()] {
+            assert!(with("z4c", Some(v)).unwrap_err().contains("ricci_gamma: \"evolved\" or \"from-metric\""));
+        }
     }
 
     #[test]
