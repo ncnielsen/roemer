@@ -831,6 +831,20 @@ After S7c and compression little would be left to gain from it at 193³ and abov
 | Z-c | borders of R1 at M/32, separate and merged: at least **1.7** times smaller; if a border does not shrink by 1.2, it is sent as it is |
 | Z-d | the planner (4o) measures the factor and the speed, and counts with them |
 
+### 4q. The public times come from the program's own planner. Mark fixed before the code (23 December)
+
+`domain_decomposition_model.py` calculates whole runs by a rough copy of the planner. Instead, an example of the GPU crate, `planned_times`, asks the planner itself: no card needed, the cuts exactly those a run would get for these numbers. It writes `benchmarks/results/multi_gpu/planned_times.json`; the Python file then only reads it and adds up phases.
+
+- *Runs:* layouts A, B and C of that file, every phase; the boxes made by the program's own merging, as in the timing program.
+- *Cards:* speeds relative to the RTX 4090, whose fitted constants the planner has: RX 9070 XT 0.6, H100 22.5 / 5.2 (assumed); 24, 16 and 80 GB. Links as nominal, 0.1 ms per message on a network, 0.04 ms in one computer (assumed), the same between any two cards.
+- *Per phase:* seconds per coarse step and per M; with the same cuts and a link that takes no time (computing alone), and the difference (waiting); the best plan for such a link; bytes sent by all cards together; memory per card and on each computer; whether it fits; how each level is shared.
+
+| Mark | Test |
+|---|---|
+| T-a | the times for one RTX 4090 against those measured in the first night (A 25.31 to 105.92 s per M, B 175.29 to 476.73): **within 10 % in every one of the 12 measured phases**. The planner's constants are not changed for it |
+| T-b | a faster link never makes a phase slower than 0.5 % more |
+| T-c | bytes on the link: those of `Between` and the halo lists, which the tests hold against the messages of a run |
+
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
 All recommendations were accepted.
