@@ -713,7 +713,8 @@ pub struct Digest {
     pub summary: Vec<String>,
 }
 
-const SKIPPED_ATTRS: [&str; 5] = ["timing", "time", "version", "git_commit", "resumed_by"];
+/// (`chi_floor`, a count of 0.15, is not in the digests recorded before: `tests/chi_floor.rs` compares it.)
+const SKIPPED_ATTRS: [&str; 6] = ["timing", "time", "version", "git_commit", "resumed_by", "chi_floor"];
 const PATH_ATTRS: [&str; 2] = ["branch_from", "failure_snapshot"];
 const CANONICAL_NAN: u64 = 0x7ff8_0000_0000_0000;
 

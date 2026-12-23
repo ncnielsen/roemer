@@ -820,6 +820,7 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), String> {
 /// DIR/<test>_rho<ρ>.csv (atomically, at the end; `.partial` while running) and a
 /// `.provenance.txt` with the settings.
 fn testbed(args: &[String]) -> ExitCode {
+    use numerical_relativity::spacetime::chi_floor::{FloorRecord, CHI_FLOOR_ATTR};
     use numerical_relativity::spacetime::testbeds::{run_with, Testbed, TestbedGauge, TestbedRow, TestbedRun};
     use std::io::Write;
     let Some(test) = args.first().and_then(|a| Testbed::parse(a)) else {
@@ -876,11 +877,16 @@ fn testbed(args: &[String]) -> ExitCode {
         let _ = writeln!(f, "{}", TestbedRow::HEADER);
         let start = std::time::Instant::now();
         let mut warned = false;
+        let mut floor: Option<FloorRecord> = None;
         let res = run_with(&r, |p| p.with_impose_algebraic_constraints(impose), |row| {
             if !warned && let Some(w) = r.damping_load(row.alpha_max).and_then(|l| l.warning()) {
                 println!("{name}: t = {}: {w}", row.t);
                 warned = true;
             }
+            if floor.is_none() && let Some(w) = row.chi_floor.warning() {
+                println!("{name}: t = {}: {w}", row.t);
+            }
+            floor = FloorRecord::with(floor, row.t, &row.chi_floor);
             let _ = writeln!(f, "{}", row.csv());
             let _ = f.flush();
             println!("{name}: t = {:>7.1}  H∞ {:.3e}  H2 {:.3e}  error {:.3e}  α ∈ [{:.6}, {:.6}]", row.t, row.hamiltonian_linf, row.hamiltonian_l2, row.error, row.alpha_min, row.alpha_max);
@@ -897,8 +903,9 @@ fn testbed(args: &[String]) -> ExitCode {
         println!("== {name}: {end} in {secs:.0} s");
         let _ = std::fs::rename(&partial, out.join(format!("{name}.csv")));
         let prov = format!(
-            "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}{}, gauge {}, scheme {formulation:?}{}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
-            env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), if divide_by_lapse { " / lapse" } else { "" }, gauge.name(), if impose { ", algebraic constraints imposed after every step" } else { "" }
+            "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}{}, gauge {}, scheme {formulation:?}{}\nt_end {t_end}, output every {every}\n{}result: {end}, {secs:.0} s\n",
+            env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), if divide_by_lapse { " / lapse" } else { "" }, gauge.name(), if impose { ", algebraic constraints imposed after every step" } else { "" },
+            floor.map_or(String::new(), |f| format!("{CHI_FLOOR_ATTR}: {}\n", f.text()))
         );
         let _ = std::fs::write(out.join(format!("{name}.provenance.txt")), prov);
     }

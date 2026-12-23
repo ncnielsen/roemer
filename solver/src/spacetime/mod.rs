@@ -20,6 +20,7 @@
 pub mod algebraic;
 pub mod boundary;
 pub mod cosmology;
+pub mod chi_floor;
 pub mod damping;
 pub mod gh;
 pub mod hyperboloidal;

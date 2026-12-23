@@ -20,6 +20,7 @@ use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
 use crate::run::runfile::{ObserveSpec, RunFile};
+use crate::spacetime::chi_floor::FloorCount;
 use crate::spacetime::damping::{DampingLimit, DampingLoad};
 use crate::run::runner::{box_at, half_width, key_f64, key_usize, waves_columns, waves_row, Backend, RefinedStepper, SharedTagger};
 use std::time::Instant;
@@ -78,6 +79,11 @@ pub(crate) fn largest_lapse(r: &RefinedTree) -> f64 {
     r.levels.iter().flatten().fold(f64::NEG_INFINITY, |m, b| m.max(b.grid.largest_lapse()))
 }
 
+/// The points of the boxes of `r` at which the floor of χ acts.
+pub(crate) fn chi_floor(r: &RefinedTree) -> FloorCount {
+    r.levels.iter().flatten().fold(FloorCount::NONE, |c, b| c.and(b.grid.chi_floor()))
+}
+
 impl System for VacuumTree {
     fn kind(&self) -> SystemKind {
         SystemKind::VacuumTree
@@ -130,6 +136,9 @@ impl System for VacuumTree {
     }
     fn damping_load(&self, dt: f64) -> Option<DampingLoad> {
         DampingLoad::of(self.params.damping, dt, DampingLimit::Rk4, || largest_lapse(&self.r))
+    }
+    fn chi_floor(&self) -> Option<FloorCount> {
+        Some(chi_floor(&self.r))
     }
     fn non_finite(&self) -> Option<String> {
         let older_ok = (0..self.r.levels.len()).all(|l| (0..self.r.levels[l].len()).all(|i| self.r.older(l, i).is_none_or(|o| o.iter().all(|v| v.is_finite()))));

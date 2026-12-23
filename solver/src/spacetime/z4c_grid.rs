@@ -534,6 +534,11 @@ impl Z4cGrid {
         let fields = self.data.len() / self.dims().iter().product::<usize>();
         self.data.iter().skip(Z_ALPHA).step_by(fields).filter(|a| a.is_finite()).fold(f64::NEG_INFINITY, |m, a| m.max(*a))
     }
+    /// The points at which the floor of χ acts ([`crate::spacetime::chi_floor`]).
+    pub fn chi_floor(&self) -> crate::spacetime::chi_floor::FloorCount {
+        let fields = self.data.len() / self.dims().iter().product::<usize>();
+        crate::spacetime::chi_floor::FloorCount::of(self.data.iter().skip(Z_CHI).step_by(fields).copied())
+    }
     pub fn raw_mut(&mut self) -> &mut [f64] { &mut self.data }
 
     /// Coordinate of index i: x = i·h (periodic, period n·h) or grid-centred.

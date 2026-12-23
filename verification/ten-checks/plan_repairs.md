@@ -118,3 +118,14 @@ The value of the floor is not changed here. Marks:
 - **5d** `roemer testbed` on the expanding Gowdy spacetime with κ₁/α says it, at t of 36 to 38 for Z4c (from the runs above; not blind).
 - **5e** A homogeneous universe taken past a = 1000: the count goes from none to every point at the first look with a > 1000. Prediction: the scale factor agrees with the exact one before that, and departs from it after.
 - **5f** `roemer check` says it beforehand for a universe whose a_ref at the end passes 1000, and for no run file of the repository.
+
+**Results** (the marks as they stand above)
+
+| mark | result |
+|---|---|
+| 5a | passed: one line, the attribute, the same text on the processor, on an emulated card and after a resume (`solver/tests/chi_floor.rs`, `gpu/tests/chi_floor_on_the_card.rs`). Not run on a real card, nor on several cards |
+| 5b | passed |
+| 5c | passed: all 22 golden runs and the checkpoint identities as recorded, the attribute left out of the digest |
+| 5d | **missed as written**: `roemer testbed` prescribes the exact lapse, and with it the run ends at t = 15 with κ₁/α (t = 12 with κ₁), before χ is small enough. The ends at 37 and 38 belong to the algebraic slicing, which only the example program has. That the testbed counts the floor is tested on the exact data at a late time instead |
+| 5e | passed: from none to all 1000 points at the first look with a > 1000. The scale factor is right to 3.5·10⁻⁴ there, too large by 1 % at 1100 and by 68 % at 1500 (`results/diagnosis/chi_floor_universe.txt`). A first run with ten times larger steps in Hubble times (`hubble_courant` 0.1) was wrong long before, from truncation error, and was replaced |
+| 5f | passed: warned at a_ref = 1100, not at 900, and for none of the 107 run files read here |

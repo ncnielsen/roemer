@@ -122,7 +122,13 @@ The end follows Δt, κ and the grid as predicted, 0.2 to 0.4 after the limit. W
 
 **What ends the runs with κ/α** (`plan_repairs.md`, E1 and E2, both as predicted; `results/diagnosis/row7_chi_floor.txt`). For our Z4c it is a floor in the solver: the right-hand side takes χ no smaller than 10⁻⁶ (`CHI_FLOOR`, meant for punctures), and here det γ_ij passes 10¹⁸ at
 t of about 37. The same program built with a floor of 10⁻¹² goes on to the end of the run, t = 46, at ρ = 1 and 2 with κ = 1 and 2; its relative error is then near 1, so nothing is gained for the test. CCZ4 and D18's system end earlier (t = 21 to 35) and **do not move with the floor**;
-their relative error has passed 0.6 by then. What ends those is **open**. No change of the solver is proposed: a hole needs the floor, and no other test here comes near it.
+their relative error has passed 0.6 by then. What ends those is **open**. 
+
+The floor acted without a word: nothing in the log or the output said it. It now does (attribute `chi_floor`). It is not a matter of this test alone: in a universe χ = 1/a², and from a = 1000 on every point is below the floor. A homogeneous radiation universe has the right scale factor to
+3.5·10⁻⁴ until then, is off by 1 % at 1100 and by 68 % at 1500 (`results/diagnosis/chi_floor_universe.txt`). No run file of this repository goes that far. There is no other floor on α or χ in the solver or the kernels.
+
+*Proposal, not done:* in a cosmological run the floor should be 10⁻⁶ × 1/a_ref(τ)², so that it acts at the same depth relative to the homogeneous universe at every time, and as now at a = 1. The cosmological fluid does not use the floor when it divides by χ, which the geometry
+beside it does; it should use the same one. For the testbeds, which have no puncture, a floor that only keeps χ positive is enough.
 
 **What the paper did.** Its Courant factor is 0.25 and κ = 1/L = 1, printed as −κα Θ. With these our program ends at t of about 14 at ρ = 1; the paper's curves run to 20 and 40. The numbers differ. And its "-u" and "-d" panels for the expanding wave are **the same curves**: CCZ4-u and CCZ4-d agree at every point of the vector figure, for the metric and for H; Z4c-u and Z4c-d to 4·10⁻⁴ of a decade (in the collapsing case they
 differ clearly). Our marks for row 7 were set on the "-d" curves.

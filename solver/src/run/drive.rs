@@ -7,6 +7,8 @@
 //!    When everything is up to date, the constraint damping is compared with what the time step allows
 //!    ([`System::damping_load`]): one warning in the log, at most once, near the integrator's limit; above the limit the run stops with
 //!    that reason, after the observers, as at 8;
+//!    When an observer is due, at the start and at the end the points where the floor of χ acts are counted ([`System::chi_floor`]):
+//!    one line in the log and the attribute [`CHI_FLOOR_ATTR`] of the output, if any;
 //! 3. a due checkpoint: if [`System::non_finite`], log and skip (or fail: [`Policy`]); else write it and the output,
 //!    and return at a stop;
 //! 4. [`Observer::every_step`] for every observer;
@@ -24,6 +26,7 @@
 //! completes writes a checkpoint at its last step (at the start of that step, as every checkpoint) and keeps it,
 //! so that a branch with a later `t_end` (`roemer run --from`) continues it.
 
+use crate::spacetime::chi_floor::{FloorRecord, CHI_FLOOR_ATTR};
 use super::controller::Controller;
 use super::observer::{ObserveCx, ObserverSlot};
 use super::system::{NanAtCheckpoint, Need, Progress, StepFailure, System};
@@ -123,6 +126,8 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
     let (mut last_write, mut last_ck) = (Instant::now(), Instant::now());
     let mut last_kept = false;
     let mut damping_warned = false;
+    // (a resumed run goes on with the record of its checkpoint's output)
+    let mut floor = env.out.attr(CHI_FLOOR_ATTR).and_then(FloorRecord::parse);
     for s in first..=steps {
         let t = sys.time_at(s).unwrap_or_else(|| clock.t(s));
         env.t = t;
@@ -134,7 +139,8 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
         if stop_now && spec.checkpoint.is_none() {
             return Ok(Ending::Stopped);
         }
-        let fresh = !sys.on_device() || s == first || ck_due || slots.iter().any(|sl| sl.obs.is_due(sl.next, t, s)) || s == steps;
+        let observed = slots.iter().any(|sl| sl.obs.is_due(sl.next, t, s)) || s == 0 || s == steps;
+        let fresh = !sys.on_device() || s == first || ck_due || observed;
         let t0 = Instant::now();
         sys.sync(s, fresh, step_need)?;
         if sys.on_device() {
@@ -144,6 +150,16 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
         if !damping_warned && let Some(w) = load.and_then(|l| l.warning()) {
             env.log(&format!("{}: t = {t}: {w}", env.name));
             damping_warned = true;
+        }
+        // the floor of χ, looked at with the observers only: never at a time that depends on the computer's speed
+        if observed && let Some(c) = sys.chi_floor() {
+            if floor.is_none() && let Some(w) = c.warning() {
+                env.log(&format!("{}: t = {t}: {w}; counted in the output's attribute {CHI_FLOOR_ATTR}", env.name));
+            }
+            floor = FloorRecord::with(floor, t, &c);
+            if let Some(r) = &floor {
+                env.out.set_attr(CHI_FLOOR_ATTR, &r.text());
+            }
         }
         // a state that is not finite is never written: the last good checkpoint stays (the check below then stops
         // the run)

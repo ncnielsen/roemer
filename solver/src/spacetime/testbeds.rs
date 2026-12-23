@@ -13,6 +13,7 @@
 //! shift) and the polarized Gowdy waves (the expanding direction with its exact lapse prescribed),
 //! see [`Testbed`].
 
+use crate::spacetime::chi_floor::FloorCount;
 use crate::spacetime::damping::{DampingLimit, DampingLoad};
 use crate::spacetime::z4c::{DriverCoefficient, Formulation, Gauge, Lapse, Shift, Z4cParams, DEFAULT_ETA, Z4C_FIELDS, Z_ALPHA, Z_BETA, Z_CHI, Z_GT};
 use crate::spacetime::z4c_grid::Z4cGrid;
@@ -275,6 +276,8 @@ pub struct TestbedRow {
     pub error: f64,
     pub alpha_min: f64,
     pub alpha_max: f64,
+    /// Where the floor of χ acts (not a column of [`Self::csv`]).
+    pub chi_floor: FloorCount,
 }
 
 impl TestbedRow {
@@ -382,6 +385,7 @@ pub fn measure(test: Testbed, g: &Z4cGrid, t: f64) -> TestbedRow {
         error,
         alpha_min: amin,
         alpha_max: amax,
+        chi_floor: g.chi_floor(),
     }
 }
 
@@ -487,6 +491,20 @@ mod tests {
             assert!(m.error < 1e-15, "{test:?}: error {}", m.error);
             assert!(m.hamiltonian_linf < 1e-10, "{test:?}: H {}", m.hamiltonian_linf);
         }
+    }
+
+    /// The rows say where the floor of χ acts: in the expanding Gowdy spacetime nowhere at t = 21, everywhere at t = 51.
+    #[test]
+    fn the_rows_count_the_floor_of_chi() {
+        let test = Testbed::GowdyExpanding;
+        let at = |t: f64| {
+            let mut g = initial_grid(test, 1);
+            g.fill_from_adm(|x| test.exact(x[0], t));
+            measure(test, &g, t).chi_floor
+        };
+        let (early, late) = (at(20.0), at(50.0));
+        assert!(early.points == 0 && early.warning().is_none(), "{early:?}");
+        assert!(late.points == late.of && late.warning().is_some(), "{late:?}");
     }
 
     /// Short runs: the gauge wave converges to the exact solution at 4th order; the linear
