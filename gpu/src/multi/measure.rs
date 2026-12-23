@@ -26,8 +26,56 @@ const LARGE: usize = if EMULATED { 1 << 14 } else { 1 << 20 };
 const ROUNDS: [usize; 2] = [20, 5];
 const WHAT: &str = "the timing of the cards";
 
-/// Seconds of one `f`: the quickest of at least three batches, for about `budget` seconds.
-fn quickest(card: &Card, budget: f64, mut f: impl FnMut() -> Result<(), String>) -> Result<f64, String> {
+/// Everything on a card is timed in so many passes over all of it: what disturbs a moment does not meet every timing of a thing.
+const PASSES: usize = 3;
+/// The middle timing may take so many times the smallest; else the card is taken to be shared with other work.
+pub(super) const TRUSTED: f64 = 1.25;
+
+/// Several timings of one thing, in seconds.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Timings(pub Vec<f64>);
+
+impl Timings {
+    /// What counts: other work only adds time.
+    pub fn smallest(&self) -> f64 {
+        self.0.iter().copied().fold(f64::INFINITY, f64::min)
+    }
+
+    /// The middle one over the smallest. Near 1 at least half of them are like the smallest, so that it is no lucky one.
+    pub fn scatter(&self) -> f64 {
+        let mut all = self.0.clone();
+        all.sort_by(f64::total_cmp);
+        all.get(all.len() / 2).map_or(f64::INFINITY, |middle| middle / all[0])
+    }
+}
+
+/// The timings of a card: stages of blocks of so many points, a border's and a band's seconds per point.
+#[derive(Clone, Debug, Default)]
+pub(super) struct CardTimings {
+    pub stages: [(f64, Timings); 3],
+    pub border: Timings,
+    pub band: Timings,
+}
+
+impl CardTimings {
+    pub fn scatter(&self) -> f64 {
+        self.stages.iter().map(|s| &s.1).chain([&self.border, &self.band]).map(Timings::scatter).fold(1.0, f64::max)
+    }
+
+    /// Microseconds per launch, nanoseconds per point and stage, per border point, per band point.
+    pub fn numbers(&self) -> Result<[f64; 4], String> {
+        let times = self.stages.each_ref().map(|(points, t)| (*points, t.smallest()));
+        let (launch, point) = match line(&times) {
+            // (of timings that are not trusted anyway, the largest block's)
+            Err(_) if self.scatter() > TRUSTED => (0.0, times[0].1 / times[0].0),
+            fit => fit?,
+        };
+        Ok([1e6 * launch, 1e9 * point, 1e9 * self.border.smallest(), 1e9 * self.band.smallest()])
+    }
+}
+
+/// Add the seconds of one `f` to `all`: of at least three batches, for about `budget` seconds.
+fn time(card: &Card, budget: f64, all: &mut Timings, mut f: impl FnMut() -> Result<(), String>) -> Result<(), String> {
     let mut batch = |calls: usize| -> Result<f64, String> {
         let start = Instant::now();
         (0..calls).try_for_each(|_| f())?;
@@ -38,13 +86,12 @@ fn quickest(card: &Card, budget: f64, mut f: impl FnMut() -> Result<(), String>)
     card.synchronize()?;
     let start = Instant::now();
     let calls = (0.002f64.min(budget / 5.0) / batch(1)?.max(1e-7)).ceil().clamp(1.0, 500.0) as usize;
-    let mut best = f64::INFINITY;
     let mut done = 0;
     while done < 3 || start.elapsed().as_secs_f64() < budget {
-        best = best.min(batch(calls)?);
+        all.0.push(batch(calls)?);
         done += 1;
     }
-    Ok(best)
+    Ok(())
 }
 
 /// Seconds per launch and per point of a line through (points, seconds), each time as important in proportion.
@@ -66,26 +113,37 @@ fn largest_side(nf: usize) -> usize {
     (SIDES[0]..=SIDES[2]).rev().step_by(4).find(|&s| Flat::bytes(nf, s) <= MOST_BYTES).unwrap_or(SIDES[0])
 }
 
-/// Microseconds per launch, nanoseconds per point and stage, per halo point, per band point.
-fn speed(card: &Card, nf: usize, budget: f64) -> Result<[f64; 4], String> {
-    let mut times = Vec::new();
-    // the largest first: an idle card needs a moment to reach its clock
-    for side in [largest_side(nf), SIDES[1], SIDES[0]] {
-        let mut flat = Flat::new(card, nf, side)?;
-        if times.is_empty() {
-            quickest(card, 0.2 * budget, || flat.launch(card, 128))?;
+/// Time `card` with `nf` fields per point.
+fn speed(card: &Card, nf: usize, budget: f64) -> Result<CardTimings, String> {
+    let sides = [largest_side(nf), SIDES[1], SIDES[0]];
+    let mut found = CardTimings { stages: sides.map(|s| (s.pow(3) as f64, Timings::default())), ..CardTimings::default() };
+    let share = budget / PASSES as f64;
+    for pass in 0..PASSES {
+        // the largest first: an idle card needs a moment to reach its clock
+        for (k, side) in sides.into_iter().enumerate() {
+            let mut flat = Flat::new(card, nf, side)?;
+            if pass + k == 0 {
+                time(card, 0.2 * budget, &mut Timings::default(), || flat.launch(card, 128))?;
+            }
+            time(card, 0.15 * share, &mut found.stages[k].1, || flat.launch(card, 128))?;
+            card.synchronize()?;
         }
-        times.push((side.pow(3) as f64, quickest(card, 0.15 * budget, || flat.launch(card, 128))?));
-        card.synchronize()?;
+        layer(card, nf, 0.1 * share, &mut found.border)?;
+        band(card, nf, 0.15 * share, &mut found.band)?;
     }
-    let (launch, point) = line(&times)?;
-    let halo = layer(card, nf, 0.1 * budget)?;
-    let band = band(card, nf, 0.15 * budget)?;
-    Ok([1e6 * launch, 1e9 * point, 1e9 * halo, 1e9 * band])
+    Ok(found)
+}
+
+/// Add timings of one thing with `points` points, in seconds per point.
+fn per_point(all: &mut Timings, points: usize, f: impl FnOnce(&mut Timings) -> Result<(), String>) -> Result<(), String> {
+    let mut these = Timings::default();
+    f(&mut these)?;
+    all.0.extend(these.0.iter().map(|t| t / points as f64));
+    Ok(())
 }
 
 /// Seconds per point to pack and unpack a layer of 3 × 64² points.
-fn layer(card: &Card, nf: usize, budget: f64) -> Result<f64, String> {
+fn layer(card: &Card, nf: usize, budget: f64, all: &mut Timings) -> Result<(), String> {
     let side = SIDES[2];
     let stored = Brick { lo: [0; 3], hi: [9, side, side] };
     let layer = Brick { lo: [3, 0, 0], hi: [6, side, side] };
@@ -93,16 +151,15 @@ fn layer(card: &Card, nf: usize, budget: f64) -> Result<f64, String> {
     let list = List::new(card, &slots, WHAT)?.ok_or("an empty layer")?;
     let len = nf * stored.points();
     let (mut block, mut mail) = (card.zeros(len, WHAT)?, card.zeros(nf * layer.points(), WHAT)?);
-    let seconds = quickest(card, budget, || {
+    per_point(all, layer.points(), |all| time(card, budget, all, || {
         list.launch(&card.gpu, &card.pack, &mut mail.as_view_mut(), &block.as_view(), len, nf)?;
         list.launch(&card.gpu, &card.unpack, &mut block.as_view_mut(), &mail.as_view(), len, nf)
-    })?;
-    card.synchronize()?;
-    Ok(seconds / layer.points() as f64)
+    }))?;
+    card.synchronize()
 }
 
 /// Seconds per point to fill the band of a block of 65³ points, a whole box, from its parent.
-fn band(card: &Card, nf: usize, budget: f64) -> Result<f64, String> {
+fn band(card: &Card, nf: usize, budget: f64, all: &mut Timings) -> Result<(), String> {
     let n = SIDES[2] + 1;
     let whole = |n: usize, h: f64| {
         let bx = BoxAt { n, h, origin: [0.0; 3], parent: 0 };
@@ -115,41 +172,41 @@ fn band(card: &Card, nf: usize, budget: f64) -> Result<f64, String> {
     let patch = || card.zeros(nf * ip.patch.points(), WHAT);
     let (old, new, older) = (patch()?, patch()?, patch()?);
     let mut u = card.zeros(nf * spot.stored.points(), WHAT)?;
-    let seconds = quickest(card, budget, || launch_band(card, &mut u.as_view_mut(), [&old, &new, &older], &from, true, 0.5, nf, n, &spot.stored))?;
-    card.synchronize()?;
-    Ok(seconds / from.points as f64)
+    per_point(all, from.points, |all| time(card, budget, all, || launch_band(card, &mut u.as_view_mut(), [&old, &new, &older], &from, true, 0.5, nf, n, &spot.stored)))?;
+    card.synchronize()
 }
 
 /// Microseconds of delay and GB/s each way between two cards of this computer, as [`super::route::Mail`] copies.
-fn copies(a: &Card, b: &Card) -> Result<[f64; 2], String> {
+fn copies(a: &Card, b: &Card) -> Result<([f64; 2], f64), String> {
     let made = |c: &Card| Ok::<_, String>((c.zeros(LARGE, WHAT)?, c.zeros(LARGE, WHAT)?));
     let ((out_a, mut in_a), (out_b, mut in_b)) = (made(a)?, made(b)?);
     a.synchronize()?;
     b.synchronize()?;
-    let mut best = [f64::INFINITY; 2];
-    for ((best, values), rounds) in best.iter_mut().zip([1, LARGE]).zip(ROUNDS) {
+    let mut all: [Timings; 2] = Default::default();
+    for ((all, values), rounds) in all.iter_mut().zip([1, LARGE]).zip(ROUNDS) {
         for _ in 0..=rounds {
             let start = Instant::now();
             b.copies.memcpy_dtod(&out_a.slice(0..values), &mut in_b.slice_mut(0..values)).map_err(err)?;
             a.copies.memcpy_dtod(&out_b.slice(0..values), &mut in_a.slice_mut(0..values)).map_err(err)?;
             a.synchronize()?;
             b.synchronize()?;
-            *best = best.min(start.elapsed().as_secs_f64());
+            all.0.push(start.elapsed().as_secs_f64());
         }
     }
-    Ok(numbers_of(best))
+    Ok(numbers_of(&all))
 }
 
-/// Delay and bandwidth from the seconds of one value and of [`LARGE`] both ways at once.
-fn numbers_of([small, large]: [f64; 2]) -> [f64; 2] {
-    [1e6 * small, 8e-9 * LARGE as f64 / (large - small).max(1e-9)]
+/// Delay and bandwidth from the seconds of one value and of [`LARGE`] both ways at once, and the scatter of the latter.
+fn numbers_of(all: &[Timings; 2]) -> ([f64; 2], f64) {
+    let [small, large] = all.each_ref().map(Timings::smallest);
+    ([1e6 * small, 8e-9 * LARGE as f64 / (large - small).max(1e-9)], all[1].scatter())
 }
 
 /// The same between the first card of this computer and the other's; both computers call this at the same time.
-fn cable(link: &Link, card: &Card) -> Result<[f64; 2], String> {
+fn cable(link: &Link, card: &Card) -> Result<([f64; 2], f64), String> {
     let (out, mut into) = (card.zeros(LARGE, WHAT)?, card.zeros(LARGE, WHAT)?);
     card.synchronize()?;
-    let mut best = [f64::INFINITY; 2];
+    let mut all: [Timings; 2] = Default::default();
     for (k, values) in [1, LARGE].into_iter().enumerate() {
         // (in the first round either may still wait for the other)
         for round in 0..=ROUNDS[k] {
@@ -159,11 +216,11 @@ fn cable(link: &Link, card: &Card) -> Result<[f64; 2], String> {
             link.receive(tag, &card.copies, &mut into.slice_mut(0..values))?;
             card.copies.synchronize().map_err(err)?;
             if round > 0 {
-                best[k] = best[k].min(start.elapsed().as_secs_f64());
+                all[k].0.push(start.elapsed().as_secs_f64());
             }
         }
     }
-    Ok(numbers_of(best))
+    Ok(numbers_of(&all))
 }
 
 /// The memory a processor has free, in GB (Linux: `MemAvailable`; None elsewhere).
@@ -184,21 +241,25 @@ fn cores() -> Option<f64> {
 /// What this computer has: free memory, cores, threads; with `timed` also the speed of its cards and of the copies between them,
 /// for `nf` fields.
 fn this_computer(cards: &Here<Card>, nf: usize, timed: bool) -> Result<Set, String> {
-    let mut found = Set { computers: vec![[free_processor_memory_gb(), cores(), Some(rayon::current_num_threads() as f64)]], ..Set::default() };
+    let mut found = Set { computers: vec![[free_processor_memory_gb(), cores(), Some(rayon::current_num_threads() as f64)]], fields: Some(nf), ..Set::default() };
     let all: Vec<&Card> = cards.iter().collect();
     for card in &all {
         let free = card.gpu.ctx.mem_get_info().map_err(err)?.0 as f64 / 1e9;
-        found.cards.push(set::Card { computer: 0, name: Some(card.name.clone()), values: [Some(free), None, None, None, None] });
+        found.cards.push(set::Card { computer: 0, name: Some(card.name.clone()), values: [Some(free), None, None, None, None], scatter: None });
     }
     if timed {
         for (card, found) in all.iter().zip(&mut found.cards) {
-            for (v, s) in found.values[1..].iter_mut().zip(speed(card, nf, BUDGET / all.len() as f64)?) {
+            let timings = speed(card, nf, BUDGET / all.len() as f64)?;
+            for (v, s) in found.values[1..].iter_mut().zip(timings.numbers()?) {
                 *v = Some(s);
             }
+            found.scatter = Some(timings.scatter());
         }
         for (a, one) in all.iter().enumerate() {
             for (b, other) in all.iter().enumerate().skip(a + 1) {
-                found.links.push((Between::Two(a, b), copies(one, other)?.map(Some)));
+                let (numbers, scatter) = copies(one, other)?;
+                found.links.push((Between::Two(a, b), numbers.map(Some)));
+                found.link_scatter.push((Between::Two(a, b), scatter));
             }
         }
     }
@@ -206,11 +267,42 @@ fn this_computer(cards: &Here<Card>, nf: usize, timed: bool) -> Result<Set, Stri
 }
 
 /// Put what the other computer found behind what this one did.
-fn join(own: &mut Set, theirs: Set) {
+pub(super) fn join(own: &mut Set, theirs: Set) {
     let first = own.cards.len();
     own.computers.extend(theirs.computers);
     own.cards.extend(theirs.cards.into_iter().map(|c| set::Card { computer: 1, ..c }));
-    own.links.extend(theirs.links.into_iter().map(|(b, v)| (if let Between::Two(a, b) = b { Between::Two(a + first, b + first) } else { b }, v)));
+    let behind = |b: Between| if let Between::Two(a, b) = b { Between::Two(a + first, b + first) } else { b };
+    own.links.extend(theirs.links.into_iter().map(|(b, v)| (behind(b), v)));
+    own.link_scatter.extend(theirs.link_scatter.into_iter().map(|(b, v)| (behind(b), v)));
+}
+
+/// What was measured, as the planner may use it, and what there is to say against it. The speeds of a card whose timings scatter by more
+/// than [`TRUSTED`] are those saved for its model, if there are any, else its smallest timings all the same.
+pub(super) fn judged(found: Set, nf: usize) -> (Vec<Layer>, Vec<String>) {
+    let mut notes = Vec::new();
+    let without = |set: &Set| Set { cards: vec![set::Card::default(); set.cards.len()], fields: set.fields, ..Set::default() };
+    let (mut trusted, mut scattered, mut saved) = (found.clone(), without(&found), without(&found));
+    for (c, card) in found.cards.iter().enumerate() {
+        let Some(scatter) = card.scatter.filter(|s| *s > TRUSTED) else { continue };
+        let name = card.name.as_deref().unwrap_or("");
+        trusted.cards[c].values[1..].fill(None);
+        scattered.cards[c].values[1..].copy_from_slice(&card.values[1..]);
+        let model = Machine::saved_model(name, nf);
+        let used = if model.is_some() { "the numbers saved for this model are used" } else { "its smallest timings are used, and its share may not suit it" };
+        notes.push(format!("warning: the timings of card {c} ({name}) scatter: the middle one took {scatter:.2} times the smallest, so other work may be using this card; {used}"));
+        if let Some(model) = model {
+            saved.cards[c] = model;
+        }
+    }
+    for (between, scatter) in found.link_scatter.iter().filter(|l| l.1 > TRUSTED) {
+        let what = match between {
+            Between::Two(a, b) => format!("the copies between cards {a} and {b}"),
+            Between::Cards => "the copies between cards".into(),
+            Between::Computers => "the copies over the cable".into(),
+        };
+        notes.push(format!("warning: the timings of {what} scatter: the middle one took {scatter:.2} times the smallest, which is used"));
+    }
+    (vec![Layer::new("measured", trusted), Layer::new("saved for this model", saved), Layer::new("smallest of scattered timings", scattered)], notes)
 }
 
 /// The run's numbers on the computer with the run: what is `given`, and the rest measured here and, over `link`, by the other
@@ -218,10 +310,10 @@ fn join(own: &mut Set, theirs: Set) {
 pub(super) fn machine(cards: &Here<Card>, names: &[(usize, String)], nf: usize, given: Option<Layer>, link: Option<&Link>) -> Result<Machine, String> {
     let own = cards.numbers().len();
     let names: Vec<(usize, String)> = names.iter().enumerate().map(|(c, n)| ((c >= own) as usize, n.1.clone())).collect();
-    let layers = |found: Set| given.iter().cloned().chain([Layer::new("measured", found)]).collect::<Vec<_>>();
+    let layers = |found: Vec<Layer>| given.iter().cloned().chain(found).collect::<Vec<_>>();
     // would the memory alone do?
     let memory = Set { cards: vec![set::Card { values: [Some(1.0), None, None, None, None], ..Default::default() }; names.len()], ..Set::default() };
-    let timed = Machine::complete(nf, &names, &layers(memory)).is_err();
+    let timed = Machine::complete(nf, &names, &layers(vec![Layer::new("", memory)])).is_err();
     if let Some(link) = link {
         link.say(Kind::Command, vec![timed as u8])?;
     }
@@ -230,10 +322,13 @@ pub(super) fn machine(cards: &Here<Card>, names: &[(usize, String)], nf: usize, 
         let theirs = String::from_utf8_lossy(&link.hear(Kind::Answer, false)?).into_owned();
         join(&mut found, Set::from_text(&theirs, "the other computer's numbers")?);
         if timed {
-            found.links.push((Between::Computers, cable(link, cards.iter().next().ok_or("no card")?)?.map(Some)));
+            let (numbers, scatter) = cable(link, cards.iter().next().ok_or("no card")?)?;
+            found.links.push((Between::Computers, numbers.map(Some)));
+            found.link_scatter.push((Between::Computers, scatter));
         }
     }
-    Machine::complete(nf, &names, &layers(found))
+    let (found, notes) = judged(found, nf);
+    Machine::complete(nf, &names, &layers(found)).map(|m| m.noted(notes))
 }
 
 /// The second computer's side of [`machine`].
@@ -246,8 +341,8 @@ pub(super) fn answer(link: &Link, cards: &Here<Card>, nf: usize) -> Result<(), S
     Ok(())
 }
 
-/// The numbers of these cards of this computer, for `roemer check`.
-pub(super) fn here(cards: Vec<crate::Gpu>, nf: usize) -> Result<Set, String> {
-    let cards = super::BlockedTree::ready(cards, &crate::default_z4c_source(), 0)?;
+/// The numbers of these cards of this computer with the kernel `z4c` of `nf` fields, for `roemer check`.
+pub(super) fn here(cards: Vec<crate::Gpu>, nf: usize, z4c: &str) -> Result<Set, String> {
+    let cards = super::BlockedTree::ready(cards, z4c, 0)?;
     this_computer(&cards, nf, true)
 }

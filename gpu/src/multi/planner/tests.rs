@@ -99,7 +99,7 @@ fn points_between_levels_are_as_listed() {
 }
 
 /// The plan follows the numbers: a slow cable leaves a small run on the faster card and a large one shared; and it is never
-/// slower, by the model, than one card alone or the same cuts on every level.
+/// slower, by the model, than one card alone, or by at most [`MARGIN`] if that gives every card a part.
 #[test]
 fn plans_follow_the_numbers() {
     let [apart, merged] = r1();
@@ -113,7 +113,7 @@ fn plans_follow_the_numbers() {
             let alone = step_time(&quickest(boxes, &o, &with(1, "")), &with(1, ""));
             let time = step_time(&levels, &m);
             println!("{name}, {:.3} GB/s between the cards: cards {:?}, {time:.2} s ({alone:.2} s on the first alone), planned in {ms:.0} ms", m.between(0, 1).1 / 1e9, cards_used(&levels));
-            assert!(time <= alone * 1.0001);
+            assert!(time <= alone * if uses_all(&levels, &m) { 1.0 + MARGIN } else { 1.0001 });
             if m.between(0, 1).1 < 1e7 {
                 assert_eq!(cards_used(&levels), [0], "{name}");
             }
@@ -250,7 +250,8 @@ pub(in crate::multi) fn on_two_computers() {
         println!("{name}: {}", b.describe());
         let m = b.machine.as_ref().unwrap();
         assert!(m.cards[1].computer == 1 && m.computers.len() == 2 && m.free_ram(1).is_some() == m.free_ram(0).is_some());
-        assert_eq!(&*m.cards[1].values[2].source, if given.is_empty() { "measured" } else { "from a test" });
+        let source = &*m.cards[1].values[2].source;
+        assert!(if given.is_empty() { ["measured", "smallest of scattered timings"].contains(&source) } else { source == "from a test" }, "{source}");
         seen.push(cards_used(&b.levels.iter().map(|l| l.plan.clone()).collect::<Vec<_>>()));
         (0..2).for_each(|_| b.step(0.2, &p, 0.1).unwrap());
         b.download_into(&mut out).unwrap();
@@ -307,7 +308,7 @@ fn a_machine_is_measured() {
     println!("{}", b.describe());
     // (a launch may seem to cost nothing beside other programs)
     let cards = &b.machine.as_ref().unwrap().cards;
-    assert!(cards.iter().flat_map(|c| &c.values).all(|v| &*v.source == "measured"));
+    assert!(cards.iter().flat_map(|c| &c.values).all(|v| ["measured", "smallest of scattered timings"].contains(&&*v.source)));
     assert!(cards.iter().all(|c| c.values.iter().enumerate().all(|(k, v)| v.value > 0.0 || k == 1 && v.value == 0.0)));
     let mut good = a_tree();
     good.step(0.2, &Z4cParams::default(), 0.1);
@@ -315,11 +316,232 @@ fn a_machine_is_measured() {
     b.step(0.2, &Z4cParams::default(), 0.1).unwrap();
     b.download_into(&mut out).unwrap();
     assert_eq!(trees_differ(&good, &out).0, 0);
-    for nf in [22, 24, 28, 30] {
+    for nf in [22, 24, 28, 32, 44] {
         let side = (16..=64).rev().step_by(4).find(|&s| Flat::bytes(nf, s) <= 190_000_000).unwrap();
         println!("{nf} fields: up to {side}³ points, {} MB", Flat::bytes(nf, side) / 1_000_000);
         assert!(Flat::bytes(nf, side) < 200_000_000);
     }
+}
+
+/// A fixed random sequence in [0, 1).
+fn random(seed: u64) -> impl FnMut() -> f64 {
+    let mut x = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
+    move || {
+        (x ^= x << 13, x ^= x >> 7, x ^= x << 17);
+        (x >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+
+/// P-i: timings of a known card, with noise, some of them lengthened by other work: a set that is trusted predicts the stages.
+#[test]
+fn disturbed_timings_are_right_or_distrusted() {
+    use measure::{CardTimings, Timings, TRUSTED};
+    let (launch, point, border, band) = (83e-6, 13.7e-9, 2.2e-9, 20.6e-9);
+    for count in [33, 9] {
+        for chance in [0.0, 0.1, 0.3, 0.5, 0.7, 0.9] {
+            let (mut distrusted, mut wrong, mut worst) = (0, 0, 0.0f64);
+            for seed in 0..1000 {
+                let mut next = random(1 + seed + (1000.0 * chance) as u64 * 10_000 + count as u64 * 100_000_000);
+                let mut timings = |t: f64| Timings((0..count).map(|_| t * (1.0 + 0.03 * next()) * if next() < chance { 1.0 + 29.0 * next() } else { 1.0 }).collect());
+                let stages = [64.0f64, 32.0, 16.0].map(|n| (n.powi(3), timings(launch + point * n.powi(3))));
+                let card = CardTimings { stages, border: timings(border), band: timings(band) };
+                if card.scatter() > TRUSTED {
+                    distrusted += 1;
+                    continue;
+                }
+                let [l, p, h, b] = card.numbers().unwrap();
+                let stage = [24.0f64, 48.0, 97.0].map(|n| (1e-6 * l + 1e-9 * p * n.powi(3)) / (launch + point * n.powi(3)));
+                let off = stage.into_iter().chain([1e-9 * h / border, 1e-9 * b / band]).map(|v| (v - 1.0).abs()).fold(0.0, f64::max);
+                worst = worst.max(off);
+                wrong += (off > 0.1) as usize;
+            }
+            println!("P-i, {count} timings, {:.0} % disturbed: {distrusted} of 1000 sets distrusted, {wrong} trusted ones wrong, at most {:.1} % off", 100.0 * chance, 100.0 * worst);
+            assert_eq!(wrong, 0);
+            assert!(count == 9 || chance > 0.3 || distrusted <= 50);
+        }
+    }
+}
+
+/// P-j: whose numbers a card with scattered timings gets, here or in the other computer.
+#[test]
+fn a_distrusted_card_gets_saved_numbers_or_its_smallest() {
+    let card = |name: &str, scatter: f64| Set::from_text(&format!("fields = 22\n[[computer]]\n[[card]]\nname = \"{name}\"\nscatter = {scatter}\nfree_memory_gb = 7\nlaunch_us = 1000\npoint_ns = 500\nhalo_point_ns = 90\nband_point_ns = 800\n"), "x").unwrap();
+    let known = "NVIDIA GeForce RTX 4090";
+    for (name, scatter, source, point) in [(known, 1.2, "measured", 500.0), (known, 3.0, "saved for this model", 13.7), ("NVIDIA GeForce RTX 4090 Laptop GPU", 3.0, "smallest of scattered timings", 500.0)] {
+        // the second card is the other computer's: its numbers come as text
+        let mut found = card("another", 1.0);
+        measure::join(&mut found, Set::from_text(&card(name, scatter).to_text(), "y").unwrap());
+        found.links.push((numerical_relativity::run::machine::Between::Computers, [Some(100.0), Some(0.3)]));
+        found.link_scatter.push((numerical_relativity::run::machine::Between::Computers, 1.5));
+        let (layers, notes) = measure::judged(found, 22);
+        let m = Machine::complete(22, &[(0, "another".into()), (1, name.into())], &layers).unwrap().noted(notes);
+        println!("{}", m.describe().join("\n"));
+        assert_eq!((&*m.cards[1].values[2].source, m.cards[1].values[2].value), (source, point));
+        assert_eq!((&*m.cards[1].values[0].source, m.free(1)), ("measured", 7e9));
+        assert_eq!(&*m.cards[0].values[2].source, "measured");
+        let said = m.describe().iter().filter(|l| l.starts_with("warning: the timings of card 1") && l.contains("3.00 times")).count();
+        assert_eq!(said, (scatter > 1.25) as usize);
+        assert!(m.describe().iter().any(|l| l.contains("the copies over the cable scatter")));
+        // P-l: planned with these, the values are the same
+        if source == "saved for this model" && gpu_available() && let Some(cards) = open(2) {
+            let mut set = m.as_set();
+            set.cards[1].computer = 0;
+            set.cards.iter_mut().for_each(|c| c.values[0] = Some(24.0));
+            let (mut good, mut out, p) = (a_tree(), a_tree(), Z4cParams::default());
+            let mut b = BlockedTree::on(&out, cards, Options::default(), Some(Layer::new("judged", set)), None).unwrap();
+            good.step(0.2, &p, 0.1);
+            b.step(0.2, &p, 0.1).unwrap();
+            b.download_into(&mut out).unwrap();
+            assert_eq!(trees_differ(&good, &out).0, 0);
+        }
+    }
+    // other fields than those saved: its own
+    assert!(Machine::saved_model(known, 32).is_none() && Machine::saved_model(known, 22).is_some_and(|c| c.values[0].is_none()));
+}
+
+/// P-k: a card has no part only if a part would cost more than [`MARGIN`], and a part never costs more.
+#[test]
+fn no_card_is_idle_without_cause() {
+    let [apart, merged] = r1();
+    let large = boxes((4, 161), (5, &[193]), 1.0);
+    let (o, mut idle, mut kept) = (Options::default(), 0, 0);
+    for (name, boxes) in [("R1 apart", &apart.1), ("R1 merged", &merged.1), ("B merged", &large)] {
+        for speed in [1.0, 0.6, 0.3, 0.1, 0.05, 0.02] {
+            for gb in [15.0, 1.25, 0.3, 0.03, 0.003] {
+                let s = |v: f64| v / speed;
+                let m = with(2, &format!("[[card]]\nfree_memory_gb = 48\n[[card]]\nfree_memory_gb = 48\nlaunch_us = {}\npoint_ns = {}\nhalo_point_ns = {}\nband_point_ns = {}\n[[link]]\nbetween = \"cards\"\ngb_per_s = {gb}\n", s(83.0), s(13.7), s(2.2), s(20.6)));
+                let all = candidates(boxes, &o, &m);
+                let quickest = all.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
+                let with_all = all.iter().filter(|p| uses_all(&p.1, &m)).map(|p| p.0).fold(f64::INFINITY, f64::min);
+                let p = plan(boxes, &o, &m, true).unwrap();
+                let time = step_time(&p.levels, &m);
+                assert!(time <= 1.1 * quickest * 1.0001, "{name}, {speed}, {gb}");
+                if uses_all(&p.levels, &m) {
+                    kept += (time > quickest * 1.0001) as usize;
+                } else {
+                    idle += 1;
+                    assert!(with_all.is_finite(), "{name}, {speed}, {gb}: no plan with both found");
+                    assert!(with_all > 1.1 * quickest, "{name}, {speed}, {gb}: {with_all} {quickest}");
+                    let said = describe(&p, &m, &[0]).into_iter().find(|l| l.contains("no part for card 1")).expect("why");
+                    assert!(said.contains("% longer"), "{said}");
+                    if speed == 0.6 {
+                        println!("{name}, 1 : {speed}, {gb} GB/s: {said}");
+                    }
+                }
+            }
+        }
+    }
+    println!("P-k: of 90 cases the second card has no part in {idle}, and a part although one card were up to 10 % quicker in {kept}");
+}
+
+/// P-k and P-l: two equal emulated cards, measured again and again beside whatever else runs here.
+#[test]
+fn equal_cards_measured_many_times_both_work() {
+    if !gpu_available() || open(2).is_none() {
+        println!("skipped: no two cards");
+        return;
+    }
+    let cards = BlockedTree::ready(open(2).unwrap(), &crate::default_z4c_source(), 0).unwrap();
+    let names: Vec<_> = cards.iter().map(|c| (c.number, c.name.clone())).collect();
+    let boxes = [vec![(41, 0.8, 0.0, 0)], vec![(25, 0.4, -5.6, 0), (25, 0.4, 5.6, 0)], vec![(17, 0.2, -5.6, 0), (17, 0.2, 5.6, 1)]].map(|l| l.into_iter().map(|(n, h, x, parent)| BoxAt { n, h, origin: [x, 0.0, 0.0], parent }).collect::<Vec<_>>());
+    let (mut idle, mut warned, mut longest) = (0, 0, 0.0f64);
+    for _ in 0..20 {
+        let t = Instant::now();
+        let m = measure::machine(&cards, &names, 22, None, None).unwrap();
+        longest = longest.max(t.elapsed().as_secs_f64());
+        let p = plan(&boxes, &Options::default(), &m, true).unwrap();
+        warned += m.notes.iter().any(|n| n.contains("of card")) as usize;
+        if !uses_all(&p.levels, &m) {
+            idle += 1;
+            let said = describe(&p, &m, &[0]).into_iter().find(|l| l.contains("no part for")).expect("why");
+            println!("{said}\n    {}", m.describe().join("\n    "));
+            assert!(said.contains("% longer"), "{said}");
+        }
+    }
+    println!("P-k: 20 measurements, a card without a part in {idle}, a warning in {warned}; P-l: at most {longest:.2} s for two cards");
+    // (P-l's 2 s per card are for this machine at rest as much as for a loaded one, but a test must not depend on that)
+}
+
+/// P-m: matter's fields count in memory and borders, and a set measured with others is scaled and says so.
+#[test]
+fn the_real_number_of_fields_counts() {
+    use numerical_relativity::fields::{complex_scalar::{ComplexScalarField, Potential}, proca::ProcaField};
+    use numerical_relativity::spacetime::matter::{Matter, Maxwell};
+    use std::sync::Arc;
+    let set = Set::from_text("[[card]]\npoint_ns = 10\nlaunch_us = 50\n", "x").unwrap();
+    let m = Machine::complete(44, &[(0, "a".into())], &[Layer::new("given", set), Machine::saved()]).unwrap();
+    println!("{}", m.describe().join("\n"));
+    assert!((m.point(0) / 20e-9 - 1.0).abs() < 1e-12 && m.launch(0) == 50.0 * 1e-6 && m.free(0) == 24e9);
+    assert_eq!(&*m.cards[0].values[2].source, "given, scaled from 22 to 44 fields");
+    let scalar = ComplexScalarField { potential: Potential::Mini };
+    let matters: [(usize, Option<Arc<dyn Matter>>); 4] = [(22, None), (28, Some(Arc::new(Maxwell))), (32, Some(Arc::new(scalar))), (44, Some(Arc::new(ProcaField::new(1.0, 1.0))))];
+    for (nf, matter) in matters {
+        // border bytes: twice the fields at the same bandwidth take twice the time
+        let level = |nf| {
+            let mut m = Machine::of_saved(22, 2);
+            m.fields = nf;
+            let halves = LevelPlan::on_cards(vec![BoxAt { n: 97, h: 0.1, origin: [0.0; 3], parent: 0 }], vec![super::super::cuts::Cuts::in_pieces(97, [2, 1, 1])], |_| vec![0, 1]);
+            travel(&super::super::model::halos(&halves, 2), &m)[1]
+        };
+        let expected = 40e-6 + (3 * 97 * 97 * 8 * nf) as f64 / 15e9;
+        assert!((level(nf) / expected - 1.0).abs() < 1e-9, "{} {expected}", level(nf));
+        let Some(cards) = open(2).filter(|_| gpu_available()) else { continue };
+        let make = || {
+            let mut t = super::super::tests::two_chains(matter.clone());
+            // (small waves in the matter's fields)
+            for (k, node) in t.levels.iter_mut().flatten().enumerate().filter(|_| nf > 28) {
+                for (i, v) in node.grid.raw_mut().iter_mut().enumerate().filter(|(i, _)| i % nf >= 22) {
+                    *v = 1e-3 * ((i / nf + 7 * (i % nf) + k) as f64 * 0.01).sin();
+                }
+            }
+            t
+        };
+        #[cfg(all(feature = "emulate", not(feature = "hip")))]
+        let before = [0, 1].map(|c| crate::device::card_bytes(c).0);
+        let (p, mut good) = (Z4cParams::default(), make());
+        let options = || Options { block_points: Some(12), ..Options::default() };
+        let mut b = BlockedTree::on(&good, cards, options(), Some(super::super::tests::saved(2)), None).unwrap();
+        assert_eq!(b.machine.as_ref().unwrap().fields, nf);
+        #[cfg(all(feature = "emulate", not(feature = "hip")))]
+        for c in 0..2 {
+            let (held, planned) = ((crate::device::card_bytes(c).0 - before[c]) as f64, b.planned.as_ref().unwrap().bytes[c] as f64);
+            println!("P-m, {nf} fields, card {c}: {:.2} MB held, {:.2} MB planned", held / 1e6, planned / 1e6);
+            assert!((held / planned - 1.0).abs() < 0.02);
+        }
+        let mut other = BlockedTree::on(&good, open(2).unwrap(), Options::default(), Some(super::super::tests::saved(2)), None).unwrap();
+        b.step(0.05, &p, 0.1).unwrap();
+        other.step(0.05, &p, 0.1).unwrap();
+        let (mut one, mut two) = (make(), make());
+        b.download_into(&mut one).unwrap();
+        other.download_into(&mut two).unwrap();
+        good.step(0.05, &p, 0.1);
+        let (d, n) = trees_differ(&one, &two);
+        println!("P-m, {nf} fields: {d} of {n} values differ between two sets of cuts, {} from the processor", trees_differ(&good, &one).0);
+        assert_eq!((d, trees_differ(&good, &one).0), (0, 0));
+    }
+}
+
+/// P-m: `roemer check` plans the memory of the run file's fields.
+#[test]
+fn check_counts_the_fields_of_the_run_file() {
+    use super::super::run;
+    use numerical_relativity::run::{registry::Registry, runfile::parse};
+    let text = "format = 3\n[grid]\nspacing = 1.2\npoints = 25\nlevels = 3\n[grid.chains]\nfrom = 2\npoints = 13\n[initial_data]\nkind = \"boson_star\"\npotential = \"mini\"\ndr = 0.002\nsuperposition = \"plain\"\n[[initial_data.star]]\ncentral_amplitude = 0.05\nposition = [-3.0, 0.0, 0.0]\n[[initial_data.star]]\ncentral_amplitude = 0.05\nposition = [3.0, 0.0, 0.0]\n[evolution]\nt_end = 1.2\n[device]\nkind = \"gpu\"\ngpus = 2\n";
+    let given = Machine::of_saved(22, 2).as_set().to_text().replace("fields = 22\n", "").replace("[[", "[[device.machine.");
+    let rf = match parse(&format!("{text}{given}")) {
+        Ok(rf) => rf,
+        // (a kind of run that uses one card so far is refused before)
+        Err(e) => panic!("{e}"),
+    };
+    let lines = run::check(&rf, &Registry::builtin()).unwrap();
+    println!("{}", lines.join("\n"));
+    let set = Layer::new("from the run file", Machine::of_saved(22, 2).as_set());
+    let m = Machine::complete(32, &[(0, "a".into()), (0, "b".into())], &[set]).unwrap();
+    let at = Registry::builtin().box_layouts(&rf).unwrap().swap_remove(0).1;
+    let bytes = plan(&run::boxes_at(&at), &Options::default(), &m, true).unwrap().bytes;
+    let memory = format!("memory (on each card): {} + {}", size(bytes[0]), size(bytes[1]));
+    assert!(lines.iter().any(|l| l.contains("at the start") && l.ends_with(&memory)), "{memory}");
+    assert!(lines[0].contains("scaled from 22 to 32 fields"), "{}", lines[0]);
 }
 
 /// A connection to the other computer, which may need a moment after a run before it listens again (`roemer assist --again`).

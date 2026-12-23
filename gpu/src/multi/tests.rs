@@ -168,7 +168,7 @@ fn what_is_left_out_of_an_exchange_is_noticed() {
 
 /// Layout W of the plan: two chains as in GR4, wide enough to be cut (41 points, 2 × 25, 2 × 17), an asymmetric pulse,
 /// NewRad outside; with `matter`, a field too.
-fn two_chains(matter: Option<Arc<dyn Matter>>) -> RefinedTree {
+pub(super) fn two_chains(matter: Option<Arc<dyn Matter>>) -> RefinedTree {
     let p = [[-5.6, 0.0, 0.0], [5.6, 0.0, 0.0]];
     let mut layout = RefinedTree::puncture_layout_with(41, 25, 0.8, 3, 1, [0.0; 3], &p, matter.clone());
     for (g, _) in layout[2].iter_mut() {
@@ -184,7 +184,7 @@ fn two_chains(matter: Option<Arc<dyn Matter>>) -> RefinedTree {
         let (a, b) = ((-r2(-5.6, 1.0)).exp(), (-r2(5.6, 0.5)).exp());
         ([1.0 + 0.01 * a, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0 + 0.05 * a + 0.03 * b, [0.02 * b, 0.01 * a, 0.0])
     });
-    if matter.is_some() {
+    if matter.as_ref().is_some_and(|m| m.field_names().len() == 6) {
         t.fill_em(|x| {
             let g = 1e-2 * (-((x[0] - 4.6).powi(2) + x[1] * x[1] + x[2] * x[2]) / 8.0).exp();
             ([-x[1] * g, x[0] * g, 0.3 * g], [0.2 * x[2] * g, 0.1 * g, -0.5 * x[0] * g])

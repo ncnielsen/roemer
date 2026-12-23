@@ -12,6 +12,9 @@ const LEAST_BLOCK: usize = 16 * 16 * 16;
 /// Of a card's free memory: the driver rounds every array up and takes some itself.
 const USABLE: f64 = 0.97;
 
+/// A card gets no part of a run only if every plan found that gives all cards a part takes more than this share longer.
+const MARGIN: f64 = 0.1;
+
 /// The levels of a run in blocks, and what each card holds.
 #[derive(Clone, Debug)]
 pub struct Plan {
@@ -77,11 +80,28 @@ pub fn step_time(levels: &[LevelPlan], m: &Machine) -> f64 {
     step(levels, m).iter().map(StageTime::all).sum()
 }
 
-/// Plans of these boxes, the quickest first, whether they fit or not. With `block_points` there is one: that size, on all cards.
-fn candidates(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine) -> Vec<Vec<LevelPlan>> {
+/// Whether every card has a block on some level.
+fn uses_all(levels: &[LevelPlan], m: &Machine) -> bool {
+    (0..m.cards.len()).all(|c| levels.iter().flat_map(|l| &l.spots).any(|s| s.card == c))
+}
+
+/// Plans with their times, the one to take first: the quickest, or the quickest with a part for every card if it is within [`MARGIN`].
+/// The others follow by their time.
+fn ordered<T>(mut plans: Vec<(f64, T)>, uses_all: impl Fn(&T) -> bool) -> Vec<(f64, T)> {
+    plans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    if let Some(i) = plans.iter().position(|p| uses_all(&p.1)).filter(|&i| plans[i].0 <= (1.0 + MARGIN) * plans[0].0) {
+        plans[..=i].rotate_right(1);
+    }
+    plans
+}
+
+/// Plans of these boxes and their times, in the order of [`ordered`], whether they fit or not. With `block_points` there is one: that
+/// size, on all cards.
+fn candidates(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine) -> Vec<(f64, Vec<LevelPlan>)> {
     let all = Among::all(m);
     if options.block_points.is_some() || m.cards.len() == 1 {
-        return vec![boxes.iter().enumerate().map(|(l, b)| LevelPlan::among(b.clone(), l > 0, options, &all)).collect()];
+        let levels: Vec<LevelPlan> = boxes.iter().enumerate().map(|(l, b)| LevelPlan::among(b.clone(), l > 0, options, &all)).collect();
+        return vec![(step_time(&levels, m), levels)];
     }
     // all cards, those of each computer, each alone
     let some = |of: &dyn Fn(usize) -> bool| Among { weights: all.weights.iter().enumerate().map(|(c, w)| if of(c) { *w } else { 0.0 }).collect(), ..all.clone() };
@@ -100,15 +120,21 @@ fn candidates(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine) -> Vec<Vec<L
         let best = choices.iter().map(|p| (time(p), p)).min_by(|a, b| a.0.total_cmp(&b.0)).expect("a group").1.clone();
         mixed.push(best);
     }
+    if !uses_all(&mixed, m) {
+        // the same with one level shared by all, though it would be quicker on fewer
+        plans.extend(boxes.iter().enumerate().filter_map(|(l, b)| {
+            let mut p = mixed.clone();
+            p[l] = super::model::quickest(b, l > 0, options, &all, true)?;
+            Some(p)
+        }));
+    }
     plans.push(mixed);
-    let mut timed: Vec<_> = plans.into_iter().map(|p| (step_time(&p, m), p)).collect();
-    timed.sort_by(|a, b| a.0.total_cmp(&b.0));
-    timed.into_iter().map(|p| p.1).collect()
+    ordered(plans.into_iter().map(|p| (step_time(&p, m), p)).collect(), |p| uses_all(p, m))
 }
 
-/// The quickest plan of these boxes, whether it fits or not.
+/// The plan to take for these boxes, whether it fits or not.
 pub fn quickest(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine) -> Vec<LevelPlan> {
-    candidates(boxes, options, m).swap_remove(0)
+    candidates(boxes, options, m).swap_remove(0).1
 }
 
 /// The quickest plan that fits every card; `newrad`: the outer boundary has fall-off weights. An error says which card is too
@@ -133,19 +159,19 @@ pub fn plan(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine, newrad: bool) 
             nearest = Some((ratio, c, held[c], held.iter().sum()));
         }
     };
-    // the quickest plan that fits, and its time
-    let mut best: Option<(f64, Plan)> = None;
-    for levels in candidates(boxes, options, m) {
+    // plans that fit, and their times
+    let mut fit: Vec<(f64, Plan)> = Vec::new();
+    for (time, levels) in candidates(boxes, options, m) {
         let (held, c) = holds(&levels);
         let Some(c) = c else {
-            best = Some((step_time(&levels, m), Plan { levels, bytes: held, too_small }));
+            fit.push((time, Plan { levels, bytes: held, too_small }));
             break;
         };
         too_small.get_or_insert(c);
         lacks(&held, c);
     }
     if too_small.is_none() {
-        return Ok(best.expect("the quickest plan fits").1);
+        return Ok(fit.swap_remove(0).1);
     }
     // smaller shares for the cards that are too small, in ever smaller blocks, until that has worked twice
     let mut largest = boxes.iter().flatten().map(|b| b.n.pow(3)).max().unwrap_or(1);
@@ -154,10 +180,8 @@ pub fn plan(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine, newrad: bool) 
     let shared = |l: usize, weights: &[f64]| LevelPlan::among(boxes[l].clone(), l > 0, options, &Among { weights: weights.to_vec(), ..Among::all(m) });
     let rooms: Vec<u64> = (0..cards).map(|c| room(c) as u64).collect();
     if cards > 1 && let Some(levels) = memory::fitting(boxes.len(), shared, &m.speeds(), &rooms, m.fields, newrad) {
-        let (time, bytes) = (step_time(&levels, m), holds(&levels).0);
-        if best.as_ref().is_none_or(|b| time < b.0) {
-            best = Some((time, Plan { levels, bytes, too_small }));
-        }
+        let bytes = holds(&levels).0;
+        fit.push((step_time(&levels, m), Plan { levels, bytes, too_small }));
         found += 1;
     }
     while cards > 1 && found < 2 {
@@ -166,10 +190,7 @@ pub fn plan(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine, newrad: bool) 
             let levels: Vec<LevelPlan> = boxes.iter().enumerate().map(|(l, b)| LevelPlan::among(b.clone(), l > 0, options, &among)).collect();
             let (held, c) = holds(&levels);
             let Some(c) = c else {
-                let time = step_time(&levels, m);
-                if best.as_ref().is_none_or(|b| time < b.0) {
-                    best = Some((time, Plan { levels, bytes: held, too_small }));
-                }
+                fit.push((step_time(&levels, m), Plan { levels, bytes: held, too_small }));
                 found += 1;
                 break;
             };
@@ -183,8 +204,8 @@ pub fn plan(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine, newrad: bool) 
         }
         largest /= 2;
     }
-    if let Some((_, plan)) = best {
-        return Ok(plan);
+    if !fit.is_empty() {
+        return Ok(ordered(fit, |p| uses_all(&p.levels, m)).swap_remove(0).1);
     }
     let (_, c, held, sum) = nearest.expect("a plan");
     let all: f64 = (0..cards).map(|c| m.free(c)).sum();
@@ -256,8 +277,19 @@ pub fn limit(plan: &Plan, m: &Machine, need: &[u64]) -> Limit {
 fn copies_cost(plan: &Plan, m: &Machine) -> f64 {
     let at_once = m.with_instant_copies();
     let boxes: Vec<Vec<BoxAt>> = plan.levels.iter().map(|l| l.boxes.clone()).collect();
-    let best = step_time(&quickest(&boxes, &Options::default(), &at_once), &at_once).min(step_time(&plan.levels, &at_once));
+    let best = candidates(&boxes, &Options::default(), &at_once).iter().map(|p| p.0).fold(step_time(&plan.levels, &at_once), f64::min);
     1.0 - best / step_time(&plan.levels, m)
+}
+
+/// What a plan with a part for every card would cost, in words.
+fn without(plan: &Plan, m: &Machine) -> String {
+    let boxes: Vec<Vec<BoxAt>> = plan.levels.iter().map(|l| l.boxes.clone()).collect();
+    let time = step_time(&plan.levels, m);
+    match candidates(&boxes, &Options::default(), m).into_iter().filter(|p| uses_all(&p.1, m)).map(|p| p.0).reduce(f64::min) {
+        Some(t) if t > time => format!("with one for every card a step would take {:.0} % longer", 100.0 * (t / time - 1.0)),
+        Some(_) => "its memory leaves none".into(),
+        None => "the boxes have too few blocks".into(),
+    }
 }
 
 /// The plan in words: the time predicted, what limits each level and the run, and which memory is nearest its end.
@@ -278,7 +310,7 @@ pub fn describe(plan: &Plan, m: &Machine, need: &[u64]) -> Vec<String> {
     ];
     let busy = |c: usize| plan.levels.iter().flat_map(|l| &l.spots).any(|s| s.card == c);
     let idle: Vec<String> = (0..m.cards.len()).filter(|&c| !busy(c)).map(|c| m.name(c)).collect();
-    let why = if idle.is_empty() { String::new() } else { format!("; {} would make the run slower and gets no part", idle.join(", ")) };
+    let why = if idle.is_empty() { String::new() } else { format!("; no part for {}: {}", idle.join(", "), without(plan, m)) };
     lines.push(match limit(plan, m, need) {
         Limit::GpuMemory(c) => format!("limited by GPU memory: {} is too small for its part of the quickest plan{why}", m.name(c)),
         Limit::ProcessorMemory(i) => format!("limited by processor memory: {} needs {} of {} free{why}", computer(i), size(need[i]), size(m.free_ram(i).unwrap_or(0.0) as u64)),

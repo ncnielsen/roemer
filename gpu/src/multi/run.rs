@@ -45,9 +45,12 @@ pub(super) fn given(cards: &Cards) -> Result<Option<Layer>, String> {
     cards.machine.as_ref().map(|g| g.read().map(|(source, set)| Layer::new(&source, set))).transpose()
 }
 
-/// `roemer check --measure`: the numbers of these cards of this computer, as `[device] machine` takes them.
-pub fn measure(cards: &Cards) -> Result<Set, String> {
-    super::measure::here(open(cards)?, Z4C_FIELDS)
+/// `roemer check --measure`: the numbers of these cards of this computer, as `[device] machine` takes them, for vacuum's 22 fields; and
+/// what there is to say against them.
+pub fn measure(cards: &Cards) -> Result<(Set, Vec<String>), String> {
+    let set = super::measure::here(open(cards)?, Z4C_FIELDS, &crate::default_z4c_source())?;
+    let notes = super::measure::judged(set.clone(), Z4C_FIELDS).1;
+    Ok((set, notes))
 }
 
 /// [`crate::GpuBackend`] for one run on two computers: the other one has answered before the initial data are computed.
@@ -121,7 +124,7 @@ impl BlockedTree {
 /// The numbers `roemer check` plans `asked` cards with: those given; the others measured on the cards that are here; for cards that
 /// are not here, those of the first one here; without any card, the saved set's. `own`: how many are in this computer, if the run
 /// names another one.
-fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize) -> Result<Machine, String> {
+fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, z4c: &str) -> Result<Machine, String> {
     let given = given(cards)?;
     let of = |set: Option<&Set>, c: usize| set.and_then(|s| s.cards.get(c)).map(|c| (c.computer, c.name.clone()));
     let mut layers: Vec<Layer> = given.into_iter().collect();
@@ -135,18 +138,22 @@ fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize) -> Resu
     if let Ok(m) = Machine::complete(nf, &named(&layers), &layers) {
         return Ok(m);
     }
+    let mut notes = Vec::new();
     let present = device::card_count();
     let here: Vec<usize> = cards.numbers(present).unwrap_or_else(|_| (0..present.min(asked)).collect());
     if !here.is_empty() {
-        let found = super::measure::here(here.into_iter().map(Gpu::open).collect::<Result<_, _>>()?, nf)?;
-        let first = Set { cards: vec![found.cards[0].clone(); asked], ..Set::default() };
-        layers.push(Layer::new("measured", found));
+        let found = super::measure::here(here.into_iter().map(Gpu::open).collect::<Result<_, _>>()?, nf, z4c)?;
+        let names: Vec<_> = found.cards.iter().map(|c| (0, c.name.clone().unwrap_or_default())).collect();
+        let (found, against) = super::measure::judged(found, nf);
+        let first = Set { cards: vec![Machine::complete(nf, &names, &found)?.as_set().cards[0].clone(); asked], fields: Some(nf), ..Set::default() };
+        layers.extend(found);
+        notes = against;
         layers.push(Layer::new("as of the first card here", first));
     }
     let mut saved = Machine::saved();
     saved.set.cards = vec![saved.set.cards[0].clone(); asked];
     layers.push(saved);
-    Machine::complete(nf, &named(&layers), &layers)
+    Machine::complete(nf, &named(&layers), &layers).map(|m| m.noted(notes))
 }
 
 /// `roemer check`'s lines on the blocks of `rf`'s boxes, at the start and once they have merged, over the cards the file
@@ -169,12 +176,17 @@ pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
     if !cards.computers.is_empty() && matter.as_deref().is_some_and(|m| crate::builtin_gpu_matter(m).is_some()) {
         return Err(super::pair::ONE_COMPUTER.into());
     }
-    let nf = Z4C_FIELDS + matter.map_or(0, |m| m.field_names().len());
+    let nf = Z4C_FIELDS + matter.as_ref().map_or(0, |m| m.field_names().len());
+    // (the kernel the run will use)
+    let z4c = match matter.as_deref().and_then(crate::builtin_gpu_matter) {
+        Some(m) => crate::z4c_source(&m.cuda_source(), m.field_names().len()),
+        None => crate::default_z4c_source(),
+    };
     let mut lines = Vec::new();
     if let [at] = &cards.computers[..] {
         lines.push(format!("with the computer at {at}; it is not asked: what is not given of its {others} card{} and of the cable is assumed", if others == 1 { "" } else { "s" }));
     }
-    let m = numbers_for_check(cards, asked, own, nf)?;
+    let m = numbers_for_check(cards, asked, own, nf, &z4c)?;
     lines.extend(m.describe());
     let options = Options { block_points: cards.block_points, ..Options::default() };
     // (the tree, the time histories and what else the processor holds)

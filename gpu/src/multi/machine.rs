@@ -3,6 +3,7 @@
 //! ([`numerical_relativity::run::machine`]); nothing known about one card is taken for another.
 
 use numerical_relativity::run::machine::{self as set, Between, Machine as Set};
+use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 use std::sync::Arc;
 
 /// A number and where it comes from ("measured", "from the run file", …).
@@ -32,6 +33,8 @@ pub struct Machine {
     pub cards: Vec<CardNumbers>,
     /// Between every two cards, as [`set::LINK`]; one entry per pair [a][b], a < b.
     links: Vec<Vec<Option<[Known; 2]>>>,
+    /// What there is to say against the numbers.
+    pub(super) notes: Vec<String>,
 }
 
 /// Some numbers and their source.
@@ -48,6 +51,16 @@ impl Layer {
 
     fn known(&self, v: Option<f64>) -> Option<Known> {
         v.map(|value| Known { value, source: self.source.clone() })
+    }
+
+    /// Value `k` of card `c` for `fields` fields per point: a time per point is scaled if it was measured for others.
+    fn card(&self, c: usize, k: usize, fields: usize) -> Option<Known> {
+        let known = self.known(self.set.cards.get(c)?.values[k])?;
+        let measured = self.set.fields.unwrap_or(Z4C_FIELDS);
+        if fields == measured || !set::CARD[k].contains("point") {
+            return Some(known);
+        }
+        Some(Known { value: known.value * fields as f64 / measured as f64, source: format!("{}, scaled from {measured} to {fields} fields", known.source).into() })
     }
 
     /// Of the link between cards `a` and `b`: for these two, or for any two like them.
@@ -71,7 +84,7 @@ impl Machine {
         for (c, (computer, name)) in cards.iter().enumerate() {
             let mut values = Vec::new();
             for (k, key) in set::CARD.iter().enumerate() {
-                values.push(first(layers, |l| l.known(l.set.cards.get(c)?.values[k])).ok_or_else(|| missing(format!("card {c} ({name})"), key))?);
+                values.push(first(layers, |l| l.card(c, k, fields)).ok_or_else(|| missing(format!("card {c} ({name})"), key))?);
             }
             all.push(CardNumbers { computer: *computer, name: name.clone(), values: values.try_into().expect("five numbers") });
         }
@@ -85,13 +98,26 @@ impl Machine {
         }
         let computers = cards.iter().map(|c| c.0 + 1).max().unwrap_or(1);
         let computers = (0..computers).map(|i| std::array::from_fn(|k| first(layers, |l| l.known(l.set.computers.get(i)?[k])))).collect();
-        Ok(Self { fields, computers, cards: all, links })
+        Ok(Self { fields, computers, cards: all, links, notes: Vec::new() })
+    }
+
+    /// The same with `notes` to say.
+    pub(super) fn noted(self, notes: Vec<String>) -> Self {
+        Self { notes, ..self }
     }
 
     /// The set saved with the program for its own tests and for plans without cards; see its text.
     pub fn saved() -> Layer {
         let text = include_str!("machine/rtx-4090.toml");
         Layer::new("assumed: the saved set rtx-4090", Set::from_text(text, "the saved set rtx-4090").expect("the program's own set"))
+    }
+
+    /// The speeds the program has saved for exactly the card model `name` (as the driver gives it) and `fields` fields; no free memory.
+    pub fn saved_model(name: &str, fields: usize) -> Option<set::Card> {
+        let saved = Self::saved().set;
+        let mut card = saved.cards.into_iter().find(|c| c.name.as_deref() == Some(name) && saved.fields.unwrap_or(Z4C_FIELDS) == fields)?;
+        card.values[0] = None;
+        Some(card)
     }
 
     /// `cards` cards of that kind.
@@ -107,8 +133,9 @@ impl Machine {
         let plain = |k: &Known| Some(k.value);
         let mut set = Set {
             computers: self.computers.iter().map(|c| c.each_ref().map(|k| k.as_ref().map(|k| k.value))).collect(),
-            cards: self.cards.iter().map(|c| set::Card { computer: c.computer, name: Some(c.name.clone()), values: c.values.each_ref().map(plain) }).collect(),
-            links: Vec::new(),
+            cards: self.cards.iter().map(|c| set::Card { computer: c.computer, name: Some(c.name.clone()), values: c.values.each_ref().map(plain), scatter: None }).collect(),
+            fields: Some(self.fields),
+            ..Set::default()
         };
         for (a, row) in self.links.iter().enumerate() {
             set.links.extend(row.iter().enumerate().filter_map(|(b, l)| Some((Between::Two(a, b), l.as_ref()?.each_ref().map(plain)))));
@@ -195,13 +222,14 @@ impl Machine {
         for (i, c) in self.computers.iter().enumerate().filter(|(_, c)| c.iter().any(Option::is_some)) {
             lines.push(format!("{}: {}", computer(i), in_words(&c.each_ref().map(Option::as_ref), &["GB of processor memory free", "cores", "threads"])));
         }
+        lines.extend(self.notes.iter().cloned());
         lines
     }
 
     /// These cards `1 / speeds` times slower than an RTX 4090.
     #[cfg(test)]
     pub fn of_speeds(speeds: &[f64]) -> Self {
-        let mut m = Self::of_saved(numerical_relativity::spacetime::z4c::Z4C_FIELDS, speeds.len());
+        let mut m = Self::of_saved(Z4C_FIELDS, speeds.len());
         for (c, s) in m.cards.iter_mut().zip(speeds) {
             c.values[1..].iter_mut().for_each(|v| v.value /= s);
         }

@@ -120,6 +120,23 @@ impl<'a> Among<'a> {
 /// The quickest plan of a level: for block sizes from the whole box down, every box in as few blocks as keep them below that
 /// size, computed whole or in pieces ([`LevelPlan::pieces`]).
 pub fn choose(boxes: &[BoxAt], refined: bool, options: &Options, among: &Among) -> LevelPlan {
+    quickest(boxes, refined, options, among, false).expect("whole boxes are among the choices")
+}
+
+/// Give each of the `used` cards without a block the smallest one of a card that has several; whether each has one then.
+fn give_each(plan: &mut LevelPlan, used: &[usize]) -> bool {
+    for &c in used {
+        let count = |card: usize| plan.spots.iter().filter(|s| s.card == card).count();
+        if count(c) == 0 {
+            let Some(i) = (0..plan.spots.len()).filter(|&i| count(plan.spots[i].card) > 1).min_by_key(|&i| plan.spots[i].own.points()) else { return false };
+            plan.spots[i].card = c;
+        }
+    }
+    true
+}
+
+/// The same; with `every` only plans that give each card with a share at least one block, `None` if there are none.
+pub fn quickest(boxes: &[BoxAt], refined: bool, options: &Options, among: &Among, every: bool) -> Option<LevelPlan> {
     let m = among.machine;
     let used: Vec<usize> = (0..m.cards.len()).filter(|&c| among.weights[c] > 0.0).collect();
     let most = if used.len() == 1 && among.largest == usize::MAX { boxes.len() } else { boxes.len().max(MOST_BLOCKS * used.len()) };
@@ -167,6 +184,9 @@ pub fn choose(boxes: &[BoxAt], refined: bool, options: &Options, among: &Among) 
             continue;
         }
         let mut plan = LevelPlan::cut(boxes.to_vec(), cuts, options.assign, &among.weights);
+        if every && !give_each(&mut plan, &used) {
+            continue;
+        }
         let halos = halos(&plan, m.cards.len());
         let travel = travel(&halos, m);
         for pieces in [false, true].into_iter().filter(|p| options.pieces.unwrap_or(*p) == *p) {
@@ -177,7 +197,7 @@ pub fn choose(boxes: &[BoxAt], refined: bool, options: &Options, among: &Among) 
             }
         }
     }
-    best.expect("whole boxes are among the choices").1
+    best.map(|b| b.1)
 }
 
 #[cfg(test)]

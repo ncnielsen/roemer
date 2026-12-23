@@ -174,8 +174,12 @@ At the start of a run on several cards, and again when it resumes, every compute
 | Delay and speed of the copies between two cards, in one computer or over the cable | `delay_us`, `gb_per_s` |
 | Free processor memory, cores and threads | `free_memory_gb`, `cores`, `threads` |
 
+Everything is timed several times, and the smallest time counts, because other programs can only slow a card down. If the middle one of the timings
+takes more than 1.25 times the smallest, other work is probably using the card, and the log warns. For an RTX 4090 the program then uses its saved numbers
+(for 22 fields per point, that is without matter); for any other card it goes on with the smallest times. A card that is slowed evenly all the while is not noticed.
+
 From these it chooses the cuts and each card's share. It leaves a level whole on one card where sending would cost more than sharing saves, and
-gives a card less if its memory is too small. If nothing fits, the run stops before its first step with an error that says what is
+gives a card less if its memory is too small. A card gets nothing at all only if every plan found with a part for it takes over 10 % longer; the log then says by how much. If nothing fits, the run stops before its first step with an error that says what is
 needed and what is free. The measurements change how long a run takes, never a value in it.
 
 **What limits a run.** The log lists every number with its source, the predicted time of a coarse step, and one line such as
@@ -199,6 +203,8 @@ gb_per_s = 12
 
 **Planning for cards you don't have.** `roemer check --measure ours.toml` writes the numbers of this computer's cards to a file, which
 `machine = "ours.toml"` under `[device]` reads instead. Copy a `[[card]]` table to add a card, or change its numbers, and `roemer check` plans for that machine.
+The file is measured with vacuum's 22 fields per point (`fields = 22`). For a run with matter the times per point are scaled by the number of fields, and the log says so;
+this is a guess, because matter's own equations take time too.
 Without such a file `roemer check` takes a card that is missing to be like the first one here, and assumes saved numbers for its
 connections. With no card at all every number is a saved one, from an RTX 4090. The other computer of `computers` is not asked: its card is taken to be like the first
 one here and the cable to be 2.5 Gb/s. Each line says where its numbers come from. `roemer run` stops if the computer has fewer cards than asked for.

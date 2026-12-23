@@ -19,10 +19,13 @@
 //! free_memory_gb = 24.0       # of the processor
 //! cores = 8                   # reported only, as is
 //! threads = 16
+//! [device.machine]
+//! fields = 22                 # per point, for which the times were measured (22: vacuum); scaled for a run with others
 //! ```
 //! `machine = "FILE"` reads the same tables from a file (`[[card]]`, …), such as `roemer check --measure FILE` writes.
 
 use crate::run::runfile::check_keys;
+use crate::spacetime::z4c::Z4C_FIELDS;
 use std::fmt::Write;
 
 /// The numbers of a computer, a card and a link, as their keys; the values below are in this order.
@@ -40,6 +43,8 @@ pub struct Card {
     pub computer: usize,
     pub name: Option<String>,
     pub values: Values<5>,
+    /// If the speeds were measured: how far the timings scattered, the middle one over the smallest.
+    pub scatter: Option<f64>,
 }
 
 /// Which cards a link joins.
@@ -58,33 +63,39 @@ pub struct Machine {
     pub computers: Vec<Values<3>>,
     pub cards: Vec<Card>,
     pub links: Vec<(Between, Values<2>)>,
+    /// How far the timings of large copies scattered, as [`Card::scatter`].
+    pub link_scatter: Vec<(Between, f64)>,
+    /// Fields per point for which the cards' times were measured, if not [`Z4C_FIELDS`].
+    pub fields: Option<usize>,
 }
 
 impl Machine {
     /// From its tables; `section`: where they stand, for errors.
     pub fn parse(t: &toml::Table, section: &str) -> Result<Self, String> {
-        check_keys(t, section, &["computer", "card", "link"])?;
+        check_keys(t, section, &["computer", "card", "link", "fields"])?;
         let tables = |key: &str| -> Result<Vec<&toml::Table>, String> {
             let Some(v) = t.get(key) else { return Ok(Vec::new()) };
             let all = v.as_array().and_then(|a| a.iter().map(|v| v.as_table()).collect::<Option<Vec<_>>>());
             all.ok_or_else(|| format!("[{section}] {key}: tables, [[{section}.{key}]]"))
         };
-        let mut m = Self::default();
+        let fields = |v: &toml::Value| v.as_integer().filter(|n| *n >= Z4C_FIELDS as i64).map(|n| n as usize).ok_or_else(|| format!("[{section}] fields: a whole number from {Z4C_FIELDS}"));
+        let mut m = Self { fields: t.get("fields").map(fields).transpose()?, ..Self::default() };
         for t in tables("computer")? {
             check_keys(t, &format!("{section}.computer"), &COMPUTER)?;
             m.computers.push(values(t, &COMPUTER, section)?);
         }
         for t in tables("card")? {
-            check_keys(t, &format!("{section}.card"), &[&["computer", "name"][..], &CARD].concat())?;
+            check_keys(t, &format!("{section}.card"), &[&["computer", "name", "scatter"][..], &CARD].concat())?;
             let computer = t.get("computer").map_or(Some(0), |v| v.as_integer().filter(|v| (0..=1).contains(v)));
             m.cards.push(Card {
                 computer: computer.ok_or_else(|| format!("[{section}] card: computer = 0 (with the run) or 1 (the other one)"))? as usize,
                 name: t.get("name").map(|v| v.as_str().map(str::to_string).ok_or_else(|| format!("[{section}] card: name is a text"))).transpose()?,
                 values: values(t, &CARD, section)?,
+                scatter: values(t, &["scatter"], section)?[0],
             });
         }
         for t in tables("link")? {
-            check_keys(t, &format!("{section}.link"), &[&["between"][..], &LINK].concat())?;
+            check_keys(t, &format!("{section}.link"), &[&["between", "scatter"][..], &LINK].concat())?;
             let two = |a: &Vec<toml::Value>| match a.iter().map(|v| v.as_integer().and_then(|v| usize::try_from(v).ok())).collect::<Vec<_>>()[..] {
                 [Some(a), Some(b)] if a != b => Some(Between::Two(a, b)),
                 _ => None,
@@ -95,7 +106,9 @@ impl Machine {
                 Some(toml::Value::Array(a)) => two(a),
                 _ => None,
             };
-            m.links.push((between.ok_or_else(|| format!("[{section}] link: between = \"cards\", \"computers\" or two different card numbers such as [0, 1]"))?, values(t, &LINK, section)?));
+            let between = between.ok_or_else(|| format!("[{section}] link: between = \"cards\", \"computers\" or two different card numbers such as [0, 1]"))?;
+            m.links.push((between, values(t, &LINK, section)?));
+            m.link_scatter.extend(values(t, &["scatter"], section)?[0].map(|v| (between, v)));
         }
         Ok(m)
     }
@@ -107,7 +120,7 @@ impl Machine {
 
     /// As [`Machine::from_text`] reads it, with every bit of the values.
     pub fn to_text(&self) -> String {
-        let mut s = String::new();
+        let mut s = self.fields.map_or(String::new(), |n| format!("fields = {n}\n\n"));
         let numbers = |s: &mut String, keys: &[&str], v: &[Option<f64>]| {
             for (k, v) in keys.iter().zip(v) {
                 _ = v.map(|v| writeln!(s, "{k} = {v:?}"));
@@ -121,15 +134,18 @@ impl Machine {
         for c in &self.cards {
             _ = writeln!(s, "[[card]]\ncomputer = {}", c.computer);
             _ = c.name.as_ref().map(|n| writeln!(s, "name = {}", toml::Value::String(n.clone())));
+            _ = c.scatter.map(|v| writeln!(s, "scatter = {v:?}"));
             numbers(&mut s, &CARD, &c.values);
         }
         for (between, v) in &self.links {
+            let scatter = self.link_scatter.iter().find(|x| x.0 == *between);
             let between = match between {
                 Between::Two(a, b) => format!("[{a}, {b}]"),
                 Between::Cards => "\"cards\"".into(),
                 Between::Computers => "\"computers\"".into(),
             };
             _ = writeln!(s, "[[link]]\nbetween = {between}");
+            _ = scatter.map(|v| writeln!(s, "scatter = {:?}", v.1));
             numbers(&mut s, &LINK, v);
         }
         s
@@ -183,8 +199,10 @@ mod tests {
     fn a_set_is_read_as_it_was_written() {
         let m = Machine {
             computers: vec![[Some(20.1), Some(8.0), None], [None, None, Some(16.0)]],
-            cards: vec![Card { computer: 0, name: Some("A \"card\"".into()), values: [Some(0.1 + 0.2), Some(0.0), Some(1.0 / 3.0), None, Some(20.6)] }, Card { computer: 1, ..Card::default() }],
+            cards: vec![Card { computer: 0, name: Some("A \"card\"".into()), values: [Some(0.1 + 0.2), Some(0.0), Some(1.0 / 3.0), None, Some(20.6)], scatter: Some(1.0 + 1.0 / 3.0) }, Card { computer: 1, ..Card::default() }],
             links: vec![(Between::Two(0, 1), [Some(1.5e-3), Some(15.0)]), (Between::Cards, [None, Some(3.0)]), (Between::Computers, [Some(120.0), None])],
+            link_scatter: vec![(Between::Cards, 1.1)],
+            fields: Some(44),
         };
         assert_eq!(Machine::from_text(&m.to_text(), "a file").unwrap(), m);
     }
@@ -196,6 +214,7 @@ mod tests {
             ("[[card]]\npoint_ns = 0", "point_ns: a positive number"),
             ("[[card]]\nspeed = 2", "unknown key 'speed'"),
             ("[[card]]\ncomputer = 2", "computer = 0"),
+            ("fields = 3", "fields: a whole number from 22"),
             ("[[link]]\ndelay_us = 1", "between"),
             ("[[link]]\nbetween = [1, 1]", "between"),
             ("card = 3", "[[machine.card]]"),

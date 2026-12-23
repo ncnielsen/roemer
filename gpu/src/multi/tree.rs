@@ -190,7 +190,7 @@ pub struct BlockedTree {
     pub(super) machine: Option<Machine>,
     /// Of the first plan: what the processors still needed.
     need: Vec<u64>,
-    planned: Option<planner::Plan>,
+    pub(super) planned: Option<planner::Plan>,
     /// This computer's cards.
     pub(super) cards: Here<Card>,
     /// The number and name of every card of the run.

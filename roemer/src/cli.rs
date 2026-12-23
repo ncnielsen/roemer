@@ -216,10 +216,11 @@ fn with_cards(mut rf: numerical_relativity::run::runfile::RunFile, gpus: &Option
 
 /// `--measure`: time these cards of this computer and write their numbers to `to`, for `[device] machine`.
 fn write_numbers(to: &Path, cards: Cards) -> Result<(), String> {
-    let set = numerical_relativity_gpu::multi::run::measure(&cards)?;
+    let (set, notes) = numerical_relativity_gpu::multi::run::measure(&cards)?;
     let head = "# measured by roemer check --measure; for [device] machine = \"…\" in a run file. Any number may be changed.\n\n";
     std::fs::write(to, format!("{head}{}", set.to_text())).map_err(|e| format!("{}: {e}", to.display()))?;
     println!("measured {} card{}: {}", set.cards.len(), if set.cards.len() == 1 { "" } else { "s" }, to.display());
+    notes.iter().for_each(|n| eprintln!("{n}"));
     Ok(())
 }
 

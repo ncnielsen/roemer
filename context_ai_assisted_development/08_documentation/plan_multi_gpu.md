@@ -782,6 +782,19 @@ Found with S7b-M: beside other programs a constant came out up to 25 times its m
 | P-l | P-c still holds: at most 200 MB by count, and in emulation at most 2 s per card (the time on a real card is P-c's); 0 values differ with saved speeds after a distrusted measurement |
 | P-m | trees with 22, 28, 32 (boson star) and 44 fields (Proca star) on two emulated cards: the bytes held on each card within 2 % of the plan's, border bytes in the plan 8 × fields per point, the kernel timed is the run's own; `check` on a run file with these fields plans the same bytes; a 22-field set used for 44 fields gives twice the times per point and says so; 0 values differ between two sets of cuts |
 
+**Results (23 December, in emulation on the busy laptop; not on a real card)**
+
+| Mark | Result |
+|---|---|
+| P-i | met: of 12 000 sets no trusted one was wrong (largest error 2.1 %). With 33 timings 0, 0 and 3.1 % of the sets are distrusted at a chance of 0, 10 and 30 %, 97 % at 50 %. With only 9 timings 39 % are distrusted at 30 % |
+| P-j | met |
+| P-k | met: in 90 cases the second card has no part in 23, each time because one would cost more than 10 %. 20 measurements of two equal cards on the busy laptop: both had a part every time (a warning in 4 to 16 of the 20). Layout B needs more than the 24 GB of one card, so the test gives both cards 48 GB; with less, what fits decides |
+| P-l | met: at most 1.2 s for two emulated cards; memory by count as P-c (one block at a time, below 190 MB with 22 to 44 fields); **0 of 6 139 958 values differ** with saved speeds after a distrusted measurement |
+| P-m | met: bytes held against planned at most 0.3 % off with 22, 28, 32 and 44 fields; **0 values differ** between two sets of cuts, and none from the processor. `check` on a run file is tested with 32 fields (boson stars) only |
+
+- **An older assertion no longer holds, because of the 10 % rule.** The planner's test asserted that a plan is never slower, by the model, than the first card alone. R1's merged boxes with 0.3 GB/s between the cards now take 6.73 s on both against 6.65 s on one (1.2 % longer). The test now allows 10 % if every card has a part. P-h's 5 % is unchanged and could be missed for the same reason; the cards decide.
+- `roemer check --measure` measures with vacuum's 22 fields. The file says so.
+
 ### 4p. Must every border be sent at every stage? Three ways to send less (23 December)
 
 **Decided by the Author (D62, 23 December):** borders stay 3 layers per stage; the border of 12 points (way 2) is dropped for good; nothing inexact (way 3). Compression (way 1, S7b-Z) is approved, but built only if N-r1 and N-r2 show that the link limits real runs.
