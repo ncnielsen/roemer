@@ -207,6 +207,8 @@ pub struct BlockedTree {
     pub(super) mail: Mail,
     /// Seconds spent waiting for the cards.
     pub(super) waited: Cell<f64>,
+    /// Bytes each card of the run had free at the start, less a reserve; none: not looked at.
+    room: Vec<u64>,
     /// Whole-state transfers so far: (downloads, uploads).
     pub(super) transfers: (usize, usize),
     pub(super) left_out: LeftOut,
@@ -238,7 +240,9 @@ impl BlockedTree {
     /// The same with the cards of a second computer too, which runs [`pair::assist`] at the other end of `socket`.
     pub fn on_two_computers(r: &RefinedTree, cards: Vec<Gpu>, options: Options, socket: TcpStream, patience: Patience) -> Result<Self, String> {
         let ctx = cards.first().ok_or("no card given")?.ctx.clone();
-        Self::on(r, cards, options, None, Some(Link::new(socket, ctx, patience)?))
+        let link = Link::new(socket, ctx, patience)?;
+        pair::greet(&link)?;
+        Self::on(r, cards, options, None, Some(link))
     }
 
     /// The same with the cards' `speeds` given (else: equal for cards of the same name, or timed), and with the cards of another
@@ -263,7 +267,10 @@ impl BlockedTree {
                 super::stage::speeds(&times)
             }
         };
+        let mut room = cards.iter().map(room).collect::<Result<Vec<_>, _>>()?;
+        room.extend(theirs.iter().map(|c| c.room));
         let mut me = Self::empty(cards, names, nf, newrad, options, speeds, link)?;
+        me.room = room;
         me.upload_from(r)?;
         Ok(me)
     }
@@ -280,7 +287,7 @@ impl BlockedTree {
     pub(super) fn empty(cards: Here<Card>, names: Vec<(usize, String)>, nf: usize, newrad: bool, options: Options, speeds: Vec<f64>, link: Option<Link>) -> Result<Self, String> {
         let mail = Mail::new(&cards, nf, link)?;
         let work = Here::new(cards.numbers().start, Vec::new());
-        Ok(Self { t: 0.0, nf, newrad, options, speeds, cards, names, levels: Vec::new(), work, mail, waited: Cell::new(0.0), transfers: (0, 0), left_out: LeftOut::Nothing })
+        Ok(Self { t: 0.0, nf, newrad, options, speeds, room: Vec::new(), cards, names, levels: Vec::new(), work, mail, waited: Cell::new(0.0), transfers: (0, 0), left_out: LeftOut::Nothing })
     }
 
     /// Tell the other computer, if there is one, to do its part of `order`, then do this one's. If that fails, the other learns why.
@@ -297,11 +304,11 @@ impl BlockedTree {
 
     /// Replace everything by `r`'s state and layout.
     pub fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String> {
-        let mut plans: Vec<LevelPlan> = Vec::new();
-        for level in &r.levels {
-            let boxes: Vec<BoxAt> = level.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
-            plans.push(LevelPlan::new(boxes, !plans.is_empty(), &self.options, &self.speeds));
-        }
+        let boxes: Vec<Vec<BoxAt>> = r.levels.iter().map(|l| l.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
+        let plan = |l: usize, speeds: &[f64]| LevelPlan::new(boxes[l].clone(), l > 0, &self.options, speeds);
+        // (if nothing fits, the card that runs out says so with its number, the level and the bytes)
+        let fitting = if self.speeds.len() > 1 { super::memory::fitting(boxes.len(), plan, &self.speeds, &self.room, self.nf, self.newrad)? } else { None };
+        let plans = fitting.unwrap_or_else(|| (0..boxes.len()).map(|l| plan(l, &self.speeds)).collect());
         let has_older = r.levels.iter().enumerate().map(|(l, level)| (0..level.len()).map(|i| r.older(l, i).is_some()).collect()).collect();
         let shape = Shape { t: r.t, plans, has_older };
         self.both(|| Order::Build(shape.clone()), |me| me.build(&shape, Values::Tree(r)))
@@ -822,6 +829,11 @@ impl Drop for BlockedTree {
             let _ = link.say(super::link::Kind::Command, Order::End.encode());
         }
     }
+}
+
+/// The bytes a run may plan for on `card`: what is free now, less 3 % for what the driver itself takes.
+pub(super) fn room(card: &Card) -> Result<u64, String> {
+    card.gpu.ctx.mem_get_info().map(|(free, _)| (free as f64 * 0.97) as u64).map_err(super::err)
 }
 
 /// A brick as the kernels take it: its first point and its size.

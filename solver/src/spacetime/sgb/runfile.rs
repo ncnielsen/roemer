@@ -122,7 +122,7 @@ pub fn parse(text_in: &str) -> Result<SgbRunFile, String> {
     let device = match table(&root, "device")? {
         None => "cpu".to_string(),
         Some(d) => {
-            check_keys(d, "device", &["kind", "gpus", "block_points"])?;
+            check_keys(d, "device", &["kind", "gpus", "block_points", "computers"])?;
             let kind = text(d, "device", "kind", "cpu")?;
             if let Some(e) = crate::run::cards::Cards::parse(Some(d), kind)?.refused_for("scalar–Gauss–Bonnet runs") {
                 return Err(e);

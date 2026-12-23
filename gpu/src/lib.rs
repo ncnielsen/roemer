@@ -78,6 +78,12 @@ pub use tiers::TierStats;
 pub struct GpuBackend;
 
 impl numerical_relativity::run::runner::Backend for GpuBackend {
+    fn for_run(&self, rf: &numerical_relativity::run::runfile::RunFile, log: &mut dyn FnMut(&str)) -> numerical_relativity::Result<Option<Arc<dyn numerical_relativity::run::runner::Backend>>> {
+        if rf.evolution.cards.computers.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(Arc::new(multi::run::WithPartner::call(rf, log).map_err(numerical_relativity::Error::device)?)))
+    }
     fn star(&self, fz: &numerical_relativity::hydro::fluid3d::FluidZ4c, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::StarStepper>> {
         fluid::star_stepper(fz, rf.evolution.cowling).map_err(numerical_relativity::Error::device)
     }
@@ -181,7 +187,10 @@ pub struct Gpu {
 impl Gpu {
     /// Open device 0.
     pub fn new() -> Result<Self, String> {
-        let ctx = CudaContext::new(0).map_err(|e| format!("CUDA: {e:?}"))?;
+        let ctx = CudaContext::new(0).map_err(|e| match device::card_count() {
+            0 => format!("this machine has 0 cards that this program can use ({}): none is there, it is hidden, or the driver is missing ({e:?})", device::BACKEND),
+            _ => format!("{}: {e:?}", device::BACKEND),
+        })?;
         let stream = ctx.default_stream();
         Ok(Self { ctx, stream })
     }

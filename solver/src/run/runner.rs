@@ -1000,6 +1000,11 @@ impl RunOptions {
 /// (the state to start from) and the run file. A program that links a GPU crate passes one in
 /// [`RunOptions::backend`]; the results are computationally equivalent to the processor's.
 pub trait Backend: Send + Sync + std::fmt::Debug {
+    /// Called before the initial data are computed: a backend for this run alone, if it needs one (cards of another
+    /// computer, which must answer before hours are spent on the data); it is dropped when the run ends.
+    fn for_run(&self, _rf: &RunFile, _log: &mut dyn FnMut(&str)) -> crate::Result<Option<std::sync::Arc<dyn Backend>>> {
+        Ok(None)
+    }
     /// A star on one level: the fluid alone on the fixed spacetime (`[evolution] cowling`) or coupled to Z4c.
     fn star(&self, fz: &crate::hydro::fluid3d::FluidZ4c, rf: &RunFile) -> crate::Result<Box<dyn StarStepper>>;
     /// A vacuum tree (black holes, flat runs): one box per level or chains of boxes.
@@ -1189,6 +1194,9 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             return refined_fluid::run_refined_fluid(rf, name, out_dir, attrs, opts, log);
         }
         return crate::run::systems::point_star::run(rf, name, out_dir, attrs, opts, &mut log);
+    }
+    if rf.evolution.device == "gpu" && let Some(own) = opts.gpu()?.for_run(rf, &mut |l| log(&format!("{name}: {l}")))? {
+        return crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, &opts.clone().backend(own), &mut log);
     }
     crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, opts, &mut log)
 }

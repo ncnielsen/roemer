@@ -34,7 +34,15 @@ mod cuda {
 
     /// How many cards the machine has (0 without a driver).
     pub fn card_count() -> usize {
-        std::panic::catch_unwind(|| CudaContext::device_count().map_or(0, |n| n as usize)).unwrap_or(0)
+        // (without a driver the first use of the library panics, which here is only an answer)
+        static COUNT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        *COUNT.get_or_init(|| {
+            let hook = std::panic::take_hook();
+            std::panic::set_hook(Box::new(|_| {}));
+            let count = std::panic::catch_unwind(|| CudaContext::device_count().map_or(0, |n| n as usize)).unwrap_or(0);
+            std::panic::set_hook(hook);
+            count
+        })
     }
 
     /// A card's number and name.

@@ -37,7 +37,11 @@ pub(super) fn open(k: usize) -> Option<Vec<Gpu>> {
 fn blocked_tree(r: &RefinedTree, k: usize, options: Options) -> Option<BlockedTree> {
     let (here, link) = pair::tests::share(k);
     let cards = open(here)?;
-    let link = link.map(|socket| link::Link::new(socket, cards[0].ctx.clone(), link::Patience::default()).unwrap());
+    let link = link.map(|socket| {
+        let link = link::Link::new(socket, cards[0].ctx.clone(), link::Patience::default()).unwrap();
+        pair::greet(&link).unwrap();
+        link
+    });
     Some(BlockedTree::on(r, cards, options, None, link).unwrap())
 }
 
@@ -666,7 +670,7 @@ fn kept_points_are_bricks() {
 /// R1's grid at M/32 (`plan_multi_gpu.md`): 4 common boxes of 81 points, then 3 levels of 45 points per puncture, or of one
 /// merged box each.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
-fn r1(merged: bool) -> RefinedTree {
+pub(super) fn r1(merged: bool) -> RefinedTree {
     let level = |l: usize| 2.0 / (1 << l) as f64;
     let mut layout: Vec<Vec<(Z4cGrid, [f64; 3])>> = (0..4).map(|l| vec![(Z4cGrid::new(81, level(l), Z4cBoundary::Sommerfeld), [0.0; 3])]).collect();
     for l in 4..7 {
@@ -684,10 +688,25 @@ fn plans(t: &RefinedTree, block_points: Option<usize>, cards: usize) -> Vec<layo
     t.levels.iter().enumerate().map(|(k, l)| layout::LevelPlan::new(level(l), k > 0, &Options { block_points, ..Options::default() }, &vec![1.0; cards])).collect()
 }
 
-/// S6-a and S6-b: moves of R1's boxes, and the bytes on each card against the estimate.
+/// S6-b: the bytes on each card against the estimate, also while R1's boxes move.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
-fn memory_is_as_estimated_and_moves_are_quick() {
+fn memory_is_as_estimated() {
+    memory_and_moves(|_| ());
+}
+
+/// S6-a: the processor's part of a move of R1's boxes.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+#[ignore = "a wall-clock limit: run it alone on an idle machine"]
+fn a_move_takes_the_processor_less_than_200_ms() {
+    // (2 % of a coarse step on the 4090; a debug build is no measure)
+    memory_and_moves(|seconds| assert!(cfg!(debug_assertions) || seconds < 0.2));
+}
+
+/// `took`: is given the seconds of the processor in each move.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+fn memory_and_moves(took: impl Fn(f64)) {
     use crate::device::{card_bytes, reset_device_peak};
     let within = |name: &str, k: usize, held: &[u64], estimate: &[u64]| {
         for c in 0..k {
@@ -717,8 +736,7 @@ fn memory_is_as_estimated_and_moves_are_quick() {
             let peak: Vec<f64> = (0..k).map(|c| card_bytes(c).1 as f64 / estimate[c] as f64).collect();
             println!("{name}, {k} cards: a move took the processor {:.3} s ({all:.3} s with the emulated cards), peaks {peak:.3?} of the estimate", all - waited);
             assert!(peak.iter().all(|&p| p < 1.05));
-            // (2 % of a coarse step on the 4090; a debug build or a busy machine is no measure)
-            assert!(cfg!(debug_assertions) || all - waited < 0.2);
+            took(all - waited);
         }
     }
 }
