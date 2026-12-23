@@ -46,6 +46,8 @@ All notable changes are recorded here. The format follows
   a periodic grid, which they evolved with the radiative boundary, and a matter model without device functions (see Fixed).
   Also refused by name: the `GpuMatter` of a built-in model given with other parameters than the grid's (it was evolved with the given ones), and a
   refinement tree in which a box has another matter model than the root (it was evolved with the root's).
+- **`run::runner::Backend::cosmology` takes the run file** as its second argument, as the trait's other functions do. Only programs with a GPU
+  backend of their own are affected.
 
 ### Added
 - **A run on several cards measures what it is planned with** (tested in emulation only). At its start it times each card, the copies
@@ -61,6 +63,11 @@ All notable changes are recorded here. The format follows
   one of the three states that a finer level needs from its parent is no longer sent at all. The choice never changes a result.
 - **Boson stars, Proca stars and light on several cards** (`[device] gpus`; tested in emulation only), as black holes already; `BlockedTree::with_matter`
   takes a matter model of your own.
+- **A cosmological run on several cards of one computer** (`[device] gpus`, `roemer run --gpus`): the periodic box is cut into blocks. In tests that
+  emulate one to four cards, 0 values differ from one card and from the processor, and a run stopped on one number of cards resumes on another or on
+  the processor. The cards are measured as above, and `roemer check --gpus N` prints
+  their numbers, the blocks and the memory on each card. It has not run on real cards yet, so its speed is unknown.
+  In the library: `numerical_relativity_gpu::multi::BlockedPeriodic`.
 - **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
   which the `adm` observer did not know. Such runs get a fourth column, `M_ADM_f`: the same integral with that constant, taken from the initial
   data (`Z4cGrid::adm_mass_far`, `InitialData::far_metric`). For the head-on at M/11.5 it is 2.3 % larger. `M_ADM` stays as it was, and

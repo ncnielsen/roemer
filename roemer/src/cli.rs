@@ -10,7 +10,7 @@
 //!                                    from their checkpoint (DIR/checkpoints/); while an extension
 //!                                    run evolves on the GPU, the next file's initial data are
 //!                                    solved on the processor (auto; always: also beside CPU runs)
-//!                                    --gpus: the graphics cards of a vacuum run, instead of the file's
+//!                                    --gpus: the graphics cards of a vacuum or cosmological run, instead of the file's
 //!                                    `[device] gpus`: so many, all, or these by number
 //!                                    --computers: another computer whose cards take part, where `roemer assist`
 //!                                    listens, instead of the file's `[device] computers`
@@ -948,7 +948,7 @@ mod tests {
         }
     }
 
-    /// `--gpus` replaces the file's `[device] gpus` (not its `block_points`) for a vacuum run on the GPU, and is refused by name
+    /// `--gpus` replaces the file's `[device] gpus` (not its `block_points`) for a run on the GPU that can use them, and is refused by name
     /// for every other kind.
     #[test]
     fn gpus_on_the_command_line() {
@@ -962,6 +962,8 @@ mod tests {
         let cards = |given| with_cards(parse(hole).unwrap(), &given, &None).unwrap().evolution.cards;
         assert_eq!(cards(None).which, Which::Count(2));
         assert_eq!(cards(gpus("all")), Cards { which: Which::All, block_points: Some(16), ..Cards::default() });
+        let universe = "format = 3\n[grid]\npoints = 32\nspacing = 0.2\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n[device]\nkind = \"gpu\"\n";
+        assert_eq!(with_cards(parse(universe).unwrap(), &gpus("2"), &None).unwrap().evolution.cards.which, Which::Count(2));
         let cpu = parse(&hole.replace("kind = \"gpu\"\ngpus = 2\nblock_points = 16\n", "kind = \"cpu\"\n")).unwrap();
         assert!(with_cards(cpu.clone(), &gpus("2"), &None).unwrap_err().contains("--gpus needs [device] kind = \"gpu\""));
         let star = parse("format = 3\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\n").unwrap();

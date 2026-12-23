@@ -1,4 +1,4 @@
-//! Runs on several cards from run files (`[device] gpus`), in emulation: the golden vacuum cases give the digests
+//! Runs on several cards from run files (`[device] gpus`), in emulation: the golden vacuum and cosmological cases give the digests
 //! recorded on the processor, a run continues on any other number of cards, and every error says what is wrong. Needs
 //! `--features emulate` (four emulated cards); on real cards the same cases run where the machine has enough of them.
 //!
@@ -21,11 +21,17 @@ fn the_case(name: &str) -> Case {
     cases().into_iter().find(|c| c.name == name).unwrap_or_else(|| panic!("no case {name}"))
 }
 
+/// Case `c` with this `[device]` table.
+fn text_on(c: &Case, device: &str) -> String {
+    let text = if c.text.starts_with("format = 3\n") { c.text.clone() } else { upgrade_2_to_3(&c.text).unwrap().text };
+    format!("{text}\n[device]\n{device}\n")
+}
+
 /// Run case `name` in `out` with this `[device]` table (its boxes in blocks of about 8 points, so that these small ones are
 /// cut) until it ends or reaches step `stop`; the outcome and the log.
 fn run(name: &str, out: &Path, device: &str, stop: Option<usize>) -> (String, Vec<String>) {
     let c = the_case(name);
-    let text = format!("{}\n[device]\n{device}\n", upgrade_2_to_3(&c.text).unwrap().text);
+    let text = text_on(&c, device);
     let mut log = Vec::new();
     let result = in_pool(c.serial, || {
         let rf = parse(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -95,10 +101,15 @@ fn on_two_cards(name: &str) {
 macro_rules! golden_on_two_cards {
     ($($name:ident),* $(,)?) => { $( #[test] fn $name() { on_two_cards(stringify!($name)); } )* };
 }
-golden_on_two_cards!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum);
+golden_on_two_cards!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum, cosmology);
 
-/// S5-b (and measured numbers: those of `two_alike` are not given here): one step on each device in turn, a checkpoint between them; the last goes to the end.
+/// S5-b (and measured numbers: those of `two_alike` are not given here): one step of `fx_vacuum` on each device in turn, a checkpoint between them; the last goes to the end.
 fn in_legs(tag: &str, legs: &[&str]) {
+    in_legs_of("fx_vacuum", 1, tag, legs);
+}
+
+/// `steps` steps of case `name` on each device in turn.
+fn in_legs_of(name: &str, steps: usize, tag: &str, legs: &[&str]) {
     if !present(3) {
         return;
     }
@@ -106,12 +117,12 @@ fn in_legs(tag: &str, legs: &[&str]) {
     let mut result = String::new();
     for (k, device) in legs.iter().enumerate() {
         let last = k + 1 == legs.len();
-        let (r, log) = run("fx_vacuum", &dir, device, (!last).then_some(k + 1));
-        assert!(k == 0 || log.iter().any(|l| l.contains(&format!("resuming at step {k} "))), "leg {k} did not resume: {log:?}");
+        let (r, log) = run(name, &dir, device, (!last).then_some(steps * (k + 1)));
+        assert!(k == 0 || log.iter().any(|l| l.contains(&format!("resuming at step {} ", steps * k))), "leg {k} did not resume: {log:?}");
         assert_eq!(r, "completed", "leg {k}");
         result = r;
     }
-    is_the_recorded("fx_vacuum", &dir, &result);
+    is_the_recorded(name, &dir, &result);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -123,6 +134,17 @@ fn from_the_processor_to_two_three_and_one_card() {
 #[test]
 fn from_three_cards_to_the_processor_two_and_one() {
     in_legs("b", &[&cards(3), "kind = \"cpu\"", &cards(2), &cards(1)]);
+}
+
+/// C1-d: a cosmological run stopped on two cards goes on on three, one and the processor.
+#[test]
+fn a_universe_from_two_cards_to_three_one_and_the_processor() {
+    in_legs_of("cosmology", 5, "universe_a", &[&cards(2), &cards(3), "kind = \"gpu\"", "kind = \"cpu\""]);
+}
+
+#[test]
+fn a_universe_from_the_processor_to_two_cards() {
+    in_legs_of("cosmology", 5, "universe_b", &["kind = \"cpu\"", &cards(2)]);
 }
 
 /// The fixture written on the processor continues on two cards.
@@ -148,11 +170,12 @@ fn too_few_cards_is_an_error() {
     let has = numerical_relativity_gpu::device::card_count();
     let dir = scratch("cards_too_few");
     // (on a machine without a card, the first one is already one that is not there)
-    for gpus in [format!("{}", has + 1), if has == 0 { "[0]".into() } else { format!("[0, {has}]") }] {
-        let (result, log) = run("fx_vacuum", &dir, &format!("kind = \"gpu\"\ngpus = {gpus}"), None);
+    let missing = [format!("{}", has + 1), if has == 0 { "[0]".into() } else { format!("[0, {has}]") }];
+    for (name, gpus) in ["fx_vacuum", "cosmology"].iter().flat_map(|n| missing.iter().map(move |g| (n, g))) {
+        let (result, log) = run(name, &dir, &format!("kind = \"gpu\"\ngpus = {gpus}"), None);
         assert!(result.starts_with("error: ") && result.contains(&format!("gpus = {gpus}: this machine has {has} card")), "{result}");
         assert!(!log.iter().any(|l| l.contains("t = ")), "it ran: {log:?}");
-        assert!(!dir.join("fx_vacuum.h5").exists());
+        assert!(!dir.join(format!("{name}.h5")).exists());
     }
 }
 
@@ -257,7 +280,7 @@ fn time_histories_only_for_checkpoints() {
         return;
     }
     let (name, dir, seen) = ("fx_vacuum", scratch("cards_watched"), Watched::default());
-    let text = format!("{}\n[device]\n{}\n", upgrade_2_to_3(&the_case(name).text).unwrap().text, cards(2));
+    let text = text_on(&the_case(name), &cards(2));
     for (stop, histories) in [(Some(2), 1), (None, 0)] {
         let opts = numerical_relativity::run::runner::RunOptions::default().backend(Arc::new(seen.clone())).checkpoint_minutes(1e9).stop_after_steps(stop);
         run_with(&parse(&text).unwrap(), name, &dir, &[], &opts, |_| ()).unwrap();

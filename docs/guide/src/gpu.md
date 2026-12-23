@@ -126,7 +126,7 @@ arrays of a step and two boxes at a time), the plan says so and every box stream
 
 ## Several cards and two computers
 
-A run with black holes, boson stars, Proca stars or light can spread its boxes over several cards. The boxes are cut
+A run with black holes, boson stars, Proca stars or light, or a [cosmological run](cosmology.md), can spread its boxes over several cards. The boxes are cut
 into blocks, each card computes its own blocks, and at every stage of a step the cards exchange the three layers of
 points along the cuts. The results are computationally equivalent (identical to the last bit) to one card's, whatever
 the number of cards, so a checkpoint continues on any other number of them, or on the processor.
@@ -139,7 +139,7 @@ computers = ["192.168.1.2:4040"]     # and the cards of this other computer
 ```
 
 `roemer run --gpus 2 --computers 192.168.1.2:4040 FILE` says the same on the command line. A second computer takes part in
-runs with black holes and Maxwell fields only. Every other kind of run (stars of fluid, cosmology, the generalized harmonic system) uses the
+runs with black holes and Maxwell fields only. Every other kind of run (stars of fluid, the generalized harmonic system) uses the
 first card, and a file that asks for more is refused. In a program of your own, `BlockedTree::with_matter` takes a matter model with its device functions.
 
 For two computers, start the helper on the second one first:

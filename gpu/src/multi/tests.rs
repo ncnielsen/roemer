@@ -21,7 +21,7 @@ const H: f64 = 0.3;
 const DT: f64 = 0.25 * H;
 const EPS: f64 = 0.05;
 
-fn differing(a: &[f64], b: &[f64]) -> usize {
+pub(super) fn differing(a: &[f64], b: &[f64]) -> usize {
     assert_eq!(a.len(), b.len());
     a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count()
 }
@@ -56,7 +56,7 @@ pub(super) fn saved(k: usize) -> machine::Layer {
 }
 
 /// The blocks along the curve; the same with the cards in reverse; and scattered (a fixed pseudo-random sequence).
-const ASSIGNMENTS: [(&str, cuts::Assign); 3] = [("in order", cuts::along_curve), ("reversed", reversed), ("scattered", scattered)];
+pub(super) const ASSIGNMENTS: [(&str, cuts::Assign); 3] = [("in order", cuts::along_curve), ("reversed", reversed), ("scattered", scattered)];
 
 fn reversed(blocks: &[cuts::Brick], speeds: &[f64]) -> Vec<usize> {
     cuts::along_curve(blocks, speeds).into_iter().map(|c| speeds.len() - 1 - c).collect()
@@ -72,7 +72,7 @@ fn scattered(blocks: &[cuts::Brick], speeds: &[f64]) -> Vec<usize> {
 }
 
 /// The assignments that differ on `cards` cards.
-fn assignments(cards: usize) -> &'static [(&'static str, cuts::Assign)] {
+pub(super) fn assignments(cards: usize) -> &'static [(&'static str, cuts::Assign)] {
     &ASSIGNMENTS[..if cards == 1 { 1 } else { 3 }]
 }
 

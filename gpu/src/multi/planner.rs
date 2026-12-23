@@ -172,12 +172,27 @@ pub fn plan(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine, newrad: bool) 
         return Ok(ordered(fit, |p| uses_all(&p.levels, m)).swap_remove(0).1);
     }
     let (_, c, held, sum) = nearest.expect("a plan");
+    Err(too_little(m, c, held, sum))
+}
+
+/// The error of a plan in which card `c` would hold `held` bytes, more than it has, and all cards `sum`.
+fn too_little(m: &Machine, c: usize, held: u64, sum: u64) -> String {
+    let cards = m.cards.len();
     let all: f64 = (0..cards).map(|c| m.free(c)).sum();
-    Err(format!(
+    format!(
         "not enough GPU memory on {}: {} would hold {} and has {} free ({}){}",
         computer(m.cards[c].computer), m.name(c), size(held), size(m.free(c) as u64), m.cards[c].values[0].source,
         if cards > 1 { format!("; all cards together would hold {} and have {} free", size(sum), size(all as u64)) } else { String::new() }
-    ))
+    )
+}
+
+/// An error if a card has too little free memory for the bytes it would hold.
+pub(super) fn check_cards(held: &[u64], m: &Machine) -> Result<(), String> {
+    let over = |c: usize| held[c] as f64 / (USABLE * m.free(c));
+    match (0..held.len()).max_by(|&a, &b| over(a).total_cmp(&over(b))) {
+        Some(c) if over(c) > 1.0 => Err(too_little(m, c, held[c], held.iter().sum())),
+        _ => Ok(()),
+    }
 }
 
 /// Bytes each computer's processor still needs once its cards are planned: `first`: what the one with the run adds to the tree it

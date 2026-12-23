@@ -354,7 +354,7 @@ pub struct CosmoSystem {
     pub taus: Vec<f64>,
     pub dts: Vec<f64>,
     gpu: Option<Box<dyn CosmoStepper>>,
-    make_gpu: Option<std::sync::Arc<dyn crate::run::runner::Backend>>,
+    make_gpu: Option<(std::sync::Arc<dyn crate::run::runner::Backend>, RunFile)>,
 }
 
 impl CosmoSystem {
@@ -393,9 +393,13 @@ impl System for CosmoSystem {
         self.gpu.is_some()
     }
     fn start(&mut self, env: &mut Env) -> Result<(), String> {
-        if let Some(b) = self.make_gpu.take() {
+        if let Some((b, rf)) = self.make_gpu.take() {
             env.log(&format!("{}: evolving on the GPU", env.name));
-            self.gpu = Some(b.cosmology(&self.ev)?);
+            let stepper = b.cosmology(&self.ev, &rf)?;
+            if let Some(d) = stepper.describe() {
+                env.log(&format!("{}: {d}", env.name));
+            }
+            self.gpu = Some(stepper);
         }
         Ok(())
     }
@@ -627,7 +631,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     }
     if rf.evolution.device == "gpu" {
         opts.gpu()?;
-        sys.make_gpu = opts.backend.clone();
+        sys.make_gpu = opts.backend.clone().map(|b| (b, rf.clone()));
     }
     let spec = DriveSpec {
         checkpoint: Some(CkSpec { path: ck_path, minutes: opts.checkpoint_minutes, header: resume::run_file_header(SystemKind::Cosmology, &identity, None, lineage, attrs), keep_last: rf.evolution.keep_last_checkpoint }),

@@ -2,7 +2,7 @@
 //! a run's identity: the results are computationally equivalent (identical to the last bit) on any number of cards, so a
 //! checkpoint resumes on any other number.
 //!
-//! Black holes, boson stars, Proca stars and light can use several cards; every other kind of run is refused by
+//! Black holes, boson stars, Proca stars, light and cosmological runs can use several cards; every other kind of run is refused by
 //! name ([`refusal`]), never run quietly on one card.
 
 use crate::mesh::refinement_tree::{Cube, RefinedTree};
@@ -146,7 +146,7 @@ impl Cards {
     /// asked for.
     pub fn refused_for(&self, what: &str) -> Option<String> {
         (!self.first_card_only()).then(|| {
-            format!("[device] gpus, block_points, computers: {what} run on the first card only (gpus = 1); several cards, another card or blocks are for black holes, boson stars, Proca stars and light on a radiative grid, another computer for black holes and Maxwell fields")
+            format!("[device] gpus, block_points, computers: {what} run on the first card only (gpus = 1); several cards, another card or blocks are for black holes, boson stars, Proca stars and light on a radiative grid and for cosmological runs, another computer for black holes and Maxwell fields")
         })
     }
 }
@@ -164,7 +164,8 @@ impl std::fmt::Display for Which {
 /// Why `rf` cannot use the cards it asks for, if it cannot: its kind of run is evolved on the first card only.
 pub fn refusal(rf: &RunFile) -> Option<String> {
     let what = if crate::spacetime::cosmology::run::is_cosmological(rf) {
-        "cosmological runs"
+        let other = !rf.evolution.cards.computers.is_empty();
+        return other.then(|| "[device] computers: cosmological runs use the cards of one computer; another computer is for black holes and Maxwell fields".to_string());
     } else if crate::run::runner::refined_fluid_run(rf) {
         "stars on refinement trees"
     } else if rf.initial_data.is_star() {
@@ -294,8 +295,8 @@ mod tests {
         assert!(!Cards { which: Which::Count(1), block_points: Some(8), ..Cards::default() }.first_card_only());
     }
 
-    /// Every kind of run without support is refused by name, unless it asks for the first card only; vacuum runs are
-    /// not.
+    /// Every kind of run without support is refused by name, unless it asks for the first card only; vacuum runs
+    /// and cosmological ones are not.
     #[test]
     fn refused_by_name() {
         let gpu = |body: &str, keys: &str| crate::run::runfile::parse(&format!("format = 3\n{body}\n[device]\nkind = \"gpu\"\n{keys}\n"));
@@ -306,7 +307,6 @@ mod tests {
             (star.clone(), "stars on one level"),
             (star.replace("points = 41\n", "points = 41\nlevels = 2\n"), "stars on refinement trees"),
             (format!("{}[initial_data]\nkind = \"flat\"\n{end}", grid.replace("points = 41\n", "points = 41\nboundary = \"periodic\"\n")), "runs on a periodic grid"),
-            ("[grid]\npoints = 32\nspacing = 0.2\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n".into(), "cosmological runs"),
         ];
         for (body, name) in &cases {
             for keys in ["gpus = 2", "gpus = \"all\"", "gpus = [1]", "computers = [\"10.0.0.2:4040\"]"] {
@@ -316,7 +316,16 @@ mod tests {
             gpu(body, "gpus = 1").unwrap_or_else(|e| panic!("{name}: {e}"));
         }
         let hole = format!("{grid}[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.25, 0.25, 0.25]\n{end}");
-        assert_eq!(gpu(&hole, "gpus = 2").unwrap().evolution.cards.which, Which::Count(2));
+        let universe = "[grid]\npoints = 32\nspacing = 0.2\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n";
+        for body in [&hole, universe] {
+            assert_eq!(gpu(body, "gpus = 2").unwrap().evolution.cards.which, Which::Count(2));
+            assert_eq!(gpu(body, "gpus = \"all\"").unwrap().evolution.cards.which, Which::All);
+            assert_eq!(gpu(body, "gpus = [1]").unwrap().evolution.cards.which, Which::List(vec![1]));
+        }
+        let e = gpu(universe, "computers = [\"10.0.0.2:4040\"]").map(|_| ()).unwrap_err();
+        assert!(e.contains("cosmological runs use the cards of one computer"), "{e}");
+        let e = gpu(&universe.replace("[evolution]", "[cosmology]\nexterior = \"flrw\"\n[evolution]"), "gpus = 2").map(|_| ()).unwrap_err();
+        assert!(e.contains("exterior"), "{e}");
     }
 
     /// The generalized harmonic and scalar–Gauss–Bonnet run files, which are read on their own.

@@ -1012,7 +1012,7 @@ pub trait Backend: Send + Sync + std::fmt::Debug {
     /// Stars on refined levels.
     fn fluid_tree(&self, ft: &crate::hydro::fluid_tree::FluidTree, rf: &RunFile) -> crate::Result<Box<dyn RefinedFluidStepper>>;
     /// A radiation universe on a periodic box.
-    fn cosmology(&self, _ev: &crate::spacetime::cosmology::CosmoEvolver) -> crate::Result<Box<dyn crate::spacetime::cosmology::CosmoStepper>> {
+    fn cosmology(&self, _ev: &crate::spacetime::cosmology::CosmoEvolver, _rf: &RunFile) -> crate::Result<Box<dyn crate::spacetime::cosmology::CosmoStepper>> {
         Err(crate::Error::device("[device] kind = \"gpu\": this GPU backend has no cosmological stepper"))
     }
 }

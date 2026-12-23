@@ -1,10 +1,11 @@
 //! What a run file asks for (`[device] gpus`, `block_points`): the stepper on those cards, and in words how the boxes
 //! are cut and spread.
 
-use super::layout::{BoxAt, LevelPlan};
+use super::layout::{BoxAt, LevelPlan, Spot};
 use super::machine::{Layer, Machine};
 use super::pair::Partner;
-use super::{memory, planner, BlockedTree, Options, Patience};
+use super::periodic::PeriodicPlan;
+use super::{memory, planner, BlockedPeriodic, BlockedTree, Options, Patience};
 use crate::{device, Gpu};
 use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
 use numerical_relativity::run::cards::{Cards, Which};
@@ -13,6 +14,7 @@ use numerical_relativity::run::registry::Registry;
 use numerical_relativity::run::runfile::RunFile;
 use numerical_relativity::hydro::{fluid3d::FluidZ4c, fluid_tree::FluidTree};
 use numerical_relativity::run::runner::{Backend, RefinedFluidStepper, RefinedStepper, StarStepper};
+use numerical_relativity::spacetime::cosmology::{run::is_cosmological, CosmoEvolver, CosmoStepper, COSMO_FIELDS};
 use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 use std::sync::Mutex;
 
@@ -38,6 +40,16 @@ pub fn stepper(r: &RefinedTree, cards: &Cards) -> Result<Box<dyn RefinedStepper>
         return crate::refine_tree::tree_stepper(r);
     }
     Ok(Box::new(BlockedTree::on(r, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?, None)?))
+}
+
+/// The universe `ev` on `cards`: [`crate::cosmology::GpuPeriodic`] on the first card alone, else [`BlockedPeriodic`].
+pub fn cosmo_stepper(ev: &CosmoEvolver, cards: &Cards) -> Result<Box<dyn CosmoStepper>, String> {
+    // (also for one card: a machine without any says so)
+    numbers(cards)?;
+    if cards.first_card_only() {
+        return crate::cosmology::cosmo_stepper(ev);
+    }
+    Ok(Box::new(BlockedPeriodic::on_cards(ev, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?)?))
 }
 
 /// The numbers `[device] machine` gives.
@@ -84,12 +96,12 @@ pub(super) fn size(bytes: u64) -> String {
 }
 
 /// The blocks of each level and how many each card has.
-pub(super) fn describe_blocks<'a>(plans: impl Iterator<Item = &'a LevelPlan>, cards: usize) -> String {
-    let level = |(l, p): (usize, &LevelPlan)| {
-        let of = |card| p.spots.iter().filter(|s| s.card == card).count().to_string();
-        format!("level {} {} ({})", l + 1, p.spots.len(), (0..cards).map(of).collect::<Vec<_>>().join(" + "))
+pub(super) fn describe_blocks<'a>(levels: impl Iterator<Item = &'a [Spot]>, cards: usize) -> String {
+    let level = |(l, spots): (usize, &[Spot])| {
+        let of = |card| spots.iter().filter(|s| s.card == card).count().to_string();
+        format!("level {} {} ({})", l + 1, spots.len(), (0..cards).map(of).collect::<Vec<_>>().join(" + "))
     };
-    format!("blocks (on each card): {}", plans.enumerate().map(level).collect::<Vec<_>>().join(", "))
+    format!("blocks (on each card): {}", levels.enumerate().map(level).collect::<Vec<_>>().join(", "))
 }
 
 /// The levels of `boxes` as [`BlockedTree`] would cut and spread them over `cards` cards like that of the saved set, whether they
@@ -112,11 +124,17 @@ pub(super) fn boxes_at(boxes: &[Vec<Cube>]) -> Vec<Vec<BoxAt>> {
     all
 }
 
+/// The cards (number, name, whether it is this computer's) and the blocks on them, for the run's log.
+pub(super) fn describe<'a>(cards: impl Iterator<Item = (usize, &'a str, bool)>, levels: impl Iterator<Item = &'a [Spot]>) -> String {
+    let names: Vec<String> = cards.map(|(number, name, here)| format!("{number}: {name}{}", if here { "" } else { " (the other computer)" })).collect();
+    format!("{} card{} ({}); {}", names.len(), if names.len() == 1 { "" } else { "s" }, names.join(", "), describe_blocks(levels, names.len()))
+}
+
 impl BlockedTree {
     /// The cards and the blocks on them, for the run's log; then the numbers they were planned with, and what limits the run.
     pub fn describe(&self) -> String {
-        let cards: Vec<String> = self.names.iter().enumerate().map(|(c, (number, name))| format!("{number}: {name}{}", if self.cards.has(c) { "" } else { " (the other computer)" })).collect();
-        let blocks = format!("{} card{} ({}); {}", cards.len(), if cards.len() == 1 { "" } else { "s" }, cards.join(", "), describe_blocks(self.levels.iter().map(|l| &l.plan), cards.len()));
+        let cards = self.names.iter().enumerate().map(|(c, (number, name))| (*number, &name[..], self.cards.has(c)));
+        let blocks = describe(cards, self.levels.iter().map(|l| &l.plan.spots[..]));
         std::iter::once(blocks).chain(self.describe_plan()).collect::<Vec<_>>().join("\n")
     }
 }
@@ -156,8 +174,8 @@ fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, z4c: &s
     Machine::complete(nf, &named(&layers), &layers).map(|m| m.noted(notes))
 }
 
-/// `roemer check`'s lines on the blocks of `rf`'s boxes, at the start and once they have merged, over the cards the file
-/// asks for, with the numbers they are planned with and what limits the run; a warning if this machine has fewer cards, or
+/// `roemer check`'s lines on the blocks of `rf`'s boxes, at the start and once they have merged (a cosmological run: of its
+/// one box), over the cards the file asks for, with the numbers they are planned with and what limits the run; a warning if this machine has fewer cards, or
 /// if they are too small.
 pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
     let (cards, present) = (&rf.evolution.cards, device::card_count());
@@ -172,6 +190,16 @@ pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
         Which::List(l) => l.len(),
     };
     let asked = own + others;
+    if is_cosmological(rf) {
+        let m = numbers_for_check(cards, asked, own, COSMO_FIELDS, &crate::cosmology::block_source())?;
+        let plan = PeriodicPlan::new(rf.grid.points, &Options { block_points: cards.block_points, ..Options::default() }, &m)?;
+        let bytes = plan.bytes(COSMO_FIELDS, asked);
+        let each: Vec<String> = bytes.iter().map(|&b| size(b)).collect();
+        let mut lines = m.describe();
+        lines.push(format!("on {asked} card{}: {}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, describe_blocks(std::iter::once(&plan.spots[..]), asked), each.join(" + ")));
+        lines.extend(planner::check_cards(&bytes, &m).err().map(|e| format!("warning: {e}; roemer run stops there")));
+        return Ok(with_warning(lines, cards, present));
+    }
     let matter = registry.matter_of(rf).map_err(|e| e.to_string())?;
     if !cards.computers.is_empty() && matter.as_deref().is_some_and(|m| crate::builtin_gpu_matter(m).is_some()) {
         return Err(super::pair::ONE_COMPUTER.into());
@@ -202,7 +230,7 @@ pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
             }
         };
         let each: Vec<String> = plan.bytes.iter().map(|&b| size(b)).collect();
-        lines.push(format!("on {asked} card{} {when}: {}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, describe_blocks(plan.levels.iter(), asked), each.join(" + ")));
+        lines.push(format!("on {asked} card{} {when}: {}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, describe_blocks(plan.levels.iter().map(|p| &p.spots[..]), asked), each.join(" + ")));
         match warning {
             Some(e) => lines.push(format!("warning: {when}: {e}; roemer run stops there")),
             None => {
@@ -212,8 +240,11 @@ pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
             }
         }
     }
-    if let Err(e) = cards.numbers(present) {
-        lines.push(format!("warning: {e}; roemer run stops on this file here"));
-    }
-    Ok(lines)
+    Ok(with_warning(lines, cards, present))
+}
+
+/// `lines`, and a warning if this machine has fewer cards than asked for.
+fn with_warning(mut lines: Vec<String>, cards: &Cards, present: usize) -> Vec<String> {
+    lines.extend(cards.numbers(present).err().map(|e| format!("warning: {e}; roemer run stops on this file here")));
+    lines
 }
