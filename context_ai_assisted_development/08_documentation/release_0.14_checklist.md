@@ -22,7 +22,7 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
 - [x] `integration/0.14-c` (8371c149): `fix/cce-high-modes-0.14`, `verify/soft-checks-0.14`, `plan/merger-build-0.14`, the diagnosis of the merger's missed mark, `verify/amd-ready-0.14` up to 2c8ee73b and
       `fix/run-file-refusals-0.14`. Conflicts in `INDEX.md`, `validation.md`, `fluid_tree.rs`, `cli.rs`, resolved. Its suite: **TO FILL: laptop.**
 - [x] `verify/amd-ready-0.14` (finished, 2d11e3bd) and `main` at 32e10b9f. Again before the release, if they moved.
-- [ ] After the refusals: `roemer check` on every run file and every complete block of the guide again: see the gate.
+- [x] After the refusals: `roemer check` on every run file and every complete block of the guide again: see the gate.
 - [x] The band kernel (`perf/band-kernel`, 2246c26d): its marks B6 to B9 are met on the RTX 4090 (`plan_band_kernel.md`), so it is in the release.
 - [x] `fix/ten-checks-texts-0.14` (0831a82f): what the ten checks found, in the guide, the changelog and three test comments.
 - [x] Identity lists (`solver/tests/golden/identity_v1.txt`, `identity_v2.txt`): the four run files of `research/outer-boundaries` added; no recorded string changed; both tests pass.

@@ -86,14 +86,17 @@ On the card: one new kernel of its own in a new file, reading the trial codes af
 
 ## What was checked on the laptop, 23 December
 
-- **Run files:** `roemer check` on all 202 run files with a `format` line in the repository. All are read: 188 in this worktree and the 14 of `verification/frontier-bns/runs` beside
+- **Run files again, after the refusals**: 246 run files. 230 are read; the 14 of `verification/frontier-bns/runs` need the APRLDP table, which is not in the repository
+  (not repeated beside the table); two of the reader's own test files name a table that is missing on purpose. Of the 15 blocks in the guide and READMEs 14 are read, and the other shows an extension's own kind. No file is newly refused.
+- **The AMD package of 882b7e78** (`roemer-amd-882b7e782d.tar.zst`, SHA-256 d678f0c6…): unpacks in `/var/tmp`, its three test programs start and list their tests; no test in it has run.
+- **Run files, before the merges:** `roemer check` on all 202 run files with a `format` line in the repository. All are read: 188 in this worktree and the 14 of `verification/frontier-bns/runs` beside
   the APRLDP table, which is not in the repository.
 - **The guide's and the READMEs' complete run files** (15 blocks): 14 are read; the other shows an extension's own kind, as intended. Every key in the 39 fragments exists in the reader.
 - **Links and names in the guide and READMEs:** every relative link and anchor, every file path and every test or example named exists (`mdbook build` too: no warnings, no broken link or anchor in the HTML).
 - **Bowen–York data and threads:** a small spinning binary from `kind = "punctures"` on 1, 2 and 7 threads: all rows identical. The guide's sentence that the release test's tolerance of 10⁻⁵ comes from parallel sums in
   this solve was outdated and is corrected, and so are the comments of `benchmarks/regression/reference.toml` and `solver/tests/golden/mod.rs` (no value changed). The spectral solve was read, not run: its parallel loops sum nothing across threads.
 - **After the merges, the band kernel and the refusals** (code of 882b7e78, GPU hidden, 2 threads): AMD compile test 2 of 2; emulated card 16 of 16 (fall-back counts, rest mass, refusals, magnetised recovery, band) and golden runs 22 of 22;
-  processor 51 of 51 (run files, clock, fall-back log, refusals, boson and Proca stars); both identity tests.
+  processor 51 of 51 (run files, clock, fall-back log, refusals, boson and Proca stars); both identity tests; the 24 tests of `roemer`; the workspace builds without warnings.
 - **Messages:** six named a format-2 key or an outdated status; corrected (changelog, Fixed). `gpu/test_on_amd.sh` said `cd tensor`, where the clone is called `roemer`: corrected.
 - **Tests of what this branch changed** (messages only): 47 of the core crate (run files, upgrade, identities, refusals, chains), both identity tests, the 2 unit tests of `roemer`, and the 7 refusal tests on the emulated card: all passed. The
   suites have not run on this branch.
