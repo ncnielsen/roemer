@@ -23,8 +23,8 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
       `fix/run-file-refusals-0.14`. Conflicts in `INDEX.md`, `validation.md`, `fluid_tree.rs`, `cli.rs`, resolved. Its suite: **TO FILL: laptop.**
 - [x] `verify/amd-ready-0.14` (finished, 2d11e3bd) and `main` at 32e10b9f. Again before the release, if they moved.
 - [ ] After the refusals: `roemer check` on every run file and every complete block of the guide again: see the gate.
-- [x] The band kernel (`perf/band-kernel`, 2246c26d) is merged on this branch, `release/0.14-band`. It is the release's branch only if the marks B6 to B9 are met on the RTX 4090 (`plan_band_kernel.md`); otherwise go on from
-      `release/0.14`. What is changed on that branch later is merged here too. **TO FILL: laptop, B6 to B9.**
+- [x] The band kernel (`perf/band-kernel`, 2246c26d): its marks B6 to B9 are met on the RTX 4090 (`plan_band_kernel.md`), so it is in the release.
+- [x] `fix/ten-checks-texts-0.14` (0831a82f): what the ten checks found, in the guide, the changelog and three test comments.
 - [ ] `origin/diag/magnetised-star-0.14`, when the iconia session posts READY: no conflict. It adds `a_outer = "gradient"` for the vector potential's outer boundary (code, a kernel, guide) but
       **no changelog entry: write one** under Added for `a_outer = "gradient"` when it is merged. **TO FILL: iconia, in or not.**
 - [ ] Identity lists (`solver/tests/golden/identity_v1.txt`, `identity_v2.txt`): `main`, the cce branch and the soft checks each add lines for new run files. No conflict one by one; after all merges run
@@ -40,7 +40,6 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
 | changelog; gate; guide if the cause is known | the magnetised star's diagnosis: the two weak-field runs and the rule of amendment 3 | iconia |
 | changelog; guide (`validation.md#amd-cards`); gate; `scaling_matrix.json` (column `gpu_amd`, item A1) | the AMD suite on the RX 9070 XT, `gpu/test_on_amd.sh`; every part that fails is named as not working on AMD | laptop, with the Author (the card is there to about 5 January) |
 | changelog, "What ran on a real card"; gate; record | the RTX 4090 tests of section 2 | iconia |
-| changelog; gate | the band kernel's speed, if merged | laptop |
 
 - [ ] The release date: `CHANGELOG.md` (`## [0.14.0] — 2026-12-XX`), `date-released` in `CITATION.cff`, and
       `python3 benchmarks/tools/release_record.py released 0.14.0 YYYY-MM-DD`.
@@ -186,7 +185,7 @@ In `/home/ncn/git/NumericalSolutionWWW` (never edit inside `<!-- gen:… -->`; t
 - [ ] **Computational equivalence** (`verification/computational-equivalence.html`): the new equality tests (GH, sGB, XCTS star, leakage with RAM expansion; thread counts), and the two silent errors that they and the refusals removed.
 - [ ] **Test record** (`verification/releases/0.14.0.html`, `release-test.html`): made by the build from `benchmarks/release_records/0.14.0.json`; check that the extra suite shows.
 - [ ] **Scalability** (`scalability.html`, `scalability/gpus.html`, `data/scaling_levels.json`, `data/measurements.json`): the AMD cells and "new test in 0.14" (**TO FILL: the AMD suite's result; if it has not run, "0.14" becomes the version where it will**);
-      "works today" for what A2 and A3 now show (from `scaling_matrix.json`, on main after the merge); the band kernel's new step time if merged.
+      "works today" for what A2 and A3 now show (from `scaling_matrix.json`, on main after the merge); the band kernel's new step time (`plan_band_kernel.md`).
 - [ ] **Features and Comparison** (`data/capabilities.json`; `features.html` quotes "0.14" for the magnetised star and the boson stars): RAM expansion by name, periodic grids for one grid of vacuum or boson and Proca stars, user matter on refined
       grids on the GPU, the boson-star step, failures named.
 - [ ] **Roadmap** (`data/roadmap.json`): "Verification to 100 %" (0.14's part done, what failed goes on: the merger series, M/48 extraction, the drift), A1 to A4, 0.15.

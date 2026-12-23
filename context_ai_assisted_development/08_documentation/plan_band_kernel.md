@@ -86,7 +86,26 @@ On the emulated card (kernels run on the processor), 23 December 2026:
 | B3 | passed: `golden_gpu` 22 of 22, no recorded file touched |
 | B4 | passed: the diff changes how a thread finds its point, and takes out `mh_entry` and the clearing of `code` in the check, both no longer needed |
 | B5 | passed: no allocation in the diff |
-| B6–B8 | open: need the RTX 4090 |
-| B9 | the digests are the same on small boxes: stars before and after step 2, vacuum before and after step 1; on the RTX 4090 open |
+| B6–B8 | on the RTX 4090, below |
+| B9 | the digests are the same on small boxes: stars before and after step 2, vacuum before and after step 1; on the RTX 4090 below |
 
-The code compiles for CUDA and HIP on the Rust side (`cargo check`); the kernels have not yet been compiled by either vendor's compiler.
+**On the RTX 4090, 23 December 2026, 08:03 to 08:31: B6 to B9 are met.** Commits a559170 ("speed tests", before) and 2246c26 (after), two rounds each, in
+turn. Times in ms, the two rounds with a comma between them; the ratio is after divided by before, round by round:
+
+| | before | after | ratio | mark | |
+|---|---|---|---|---|---|
+| B6: R1 merged, the 504 fills of a coarse step | 3751.8, 3762.2 | 1444.8, 1451.1 | 0.385, 0.386 | at most 0.45 (0.38 expected) | met |
+| B7: R1 merged, a coarse step | 8739.3, 8734.1 | 6419.2, 6419.2 | 1.36 times quicker | at least 1.25 times (1.37 expected) | met |
+| B8: magnetised star, a fill, minmod | 1.079, 0.995 | 0.462, 0.464 | 0.43, 0.47 | at most 0.6 | met |
+| B8: hot star with M1, a fill, minmod | 0.294, 0.272 | 0.060, 0.066 | 0.20, 0.24 | at most 0.6 | met |
+| B8: hot star with M1, a fill of the radiation | 2.456, 2.460 | 0.603, 0.607 | 0.25, 0.25 | at most 0.6 | met |
+| B8: magnetised star, a fill, MC with its fall-back | 5.882, 5.665 | 4.758, 4.759 | 0.81, 0.84 | no longer than before | met |
+| B8: hot star with M1, a fill, MC with its fall-back | 4.740, 4.552 | 3.717, 3.866 | 0.78, 0.85 | no longer than before | met |
+| B8: magnetised star, a coarse step | 334.32, 333.84 | 283.86, 284.17 | 0.85, 0.85 | no longer than before | met |
+| B8: hot star with M1, a coarse step | 686.79, 686.66 | 639.01, 639.49 | 0.93, 0.93 | no longer than before | met |
+| B9: digests | vacuum 399314d3a0b49c4f, magnetised star d16cecc946575ea8, hot star 3b58a02dec02bb4d, both rounds | the same three, both rounds | | the same | met |
+
+**Limit of these numbers:** the card ran nothing else, but the processor was busy with other work throughout (load 55 to 75), so this was not the idle computer
+the plan asks for. Speeds are measured on this card only; none on AMD.
+
+NVIDIA's compiler has compiled the kernels (these runs); on AMD's compiler see the release's gate.
