@@ -134,6 +134,8 @@ fn what_a_command_does_not_know_is_refused_by_name() {
         (&["waves", "x.h5"], "--mass M"),
         (&["waves", "x.h5", "y.h5", "--mass", "1"], "'y.h5'"),
         (&["cce", "x.h5", "--l-max", "2.5"], "--l-max 2.5"),
+        (&["run", "--prepare-ahead", "always", "a/x.toml"], "none is given"),
+        (&["--version", "--long"], "'--long'"),
         (&["run-all", "a/x.toml"], "unknown command 'run-all'"),
         (&["--rerun"], "unknown option '--rerun'"),
         (&["cluster"], "no command"),

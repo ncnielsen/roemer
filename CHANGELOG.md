@@ -23,7 +23,7 @@ All notable changes are recorded here. The format follows
   `evolution.device` (a text), `evolution.cards` and `evolution.gpu_memory`. The keys of run files are the same.
 - **Every promised function returns the library's `Error`, none a `String`:** also `fill_tree`, `setup_tree`, `setup_fluid`, `restore_fluid`, `check`, the functions of
   `Observer` and `Extension`, the build functions of the registry, the initial data, stars and boxes, and the GPU crate. In an extension, change the return types to
-  `numerical_relativity::Result<…>`; `Err("text".into())` and `?` on a `Result<_, String>` stay as they are. The kind that an extension names (`Error::device("…")`) now arrives with
+  `numerical_relativity::Result<…>`; `Err("text".into())` and `?` on a `Result<_, String>` stay as they are, and `Err(format!(…))` needs `.into()`. The kind that an extension names (`Error::device("…")`) now arrives with
   the caller of the run and as the exception in Python; an error without one gets the kind of the place that called the function. The messages are the same.
 - **Python: only the file is a positional argument.** Give the rest by name: `nr.run("star.toml", out="results")`, `nr.waves(res, mass=1.0)`. `Results` and `Waves`
   cannot be reassigned, as `Check` already.

@@ -222,7 +222,7 @@ impl Observer for DivE {
 const PULSE_KEYS: &[KeySpec] = &[KeySpec::new("amplitude", KeyType::Number).doc("A")];
 fn pulse(t: &toml::Table) -> numerical_relativity::Result<Box<dyn InitialData>> {
     let amplitude = t.get("amplitude").and_then(|v| v.as_float()).unwrap_or(1e-3);
-    if amplitude < 0.0 { return Err(format!("amplitude = {amplitude}: use A ≥ 0")); }
+    if amplitude < 0.0 { return Err(format!("amplitude = {amplitude}: use A ≥ 0").into()); }
     Ok(Box::new(Pulse { amplitude }))
 }
 

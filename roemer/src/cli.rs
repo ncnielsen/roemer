@@ -427,6 +427,9 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         return ExitCode::from(2);
     };
     if cmd == "--version" || cmd == "-V" {
+        if let Some(a) = args.get(1).filter(|a| *a != "--help" && *a != "-h") {
+            return misuse(cmd, &format!("unexpected argument '{a}'"));
+        }
         println!("roemer {} (git commit {GIT_COMMIT})", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
@@ -490,7 +493,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     }
     let mut out = PathBuf::from("results");
     let mut files = Vec::new();
-    let mut ahead = Ahead::Auto;
+    let mut ahead = None;
     let mut from: Option<PathBuf> = None;
     let (mut gpus, mut computers): (Option<Cards>, Option<Cards>) = (None, None);
     let mut measure: Option<PathBuf> = None;
@@ -508,12 +511,12 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 ("--from", "run") => from = Some(PathBuf::from(value()?)),
                 ("--out", "run") => out = PathBuf::from(value()?),
                 ("--prepare-ahead", "run") => {
-                    ahead = match value()?.as_str() {
+                    ahead = Some(match value()?.as_str() {
                         "auto" => Ahead::Auto,
                         "always" => Ahead::Always,
                         "never" => Ahead::Never,
                         v => return Err(format!("--prepare-ahead {v}: auto, always or never")),
-                    }
+                    })
                 }
                 _ if a.starts_with('-') => return Err(format!("unknown option '{a}'")),
                 _ => files.push(PathBuf::from(a)),
@@ -704,6 +707,10 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 eprintln!("nothing run: fix the files above first");
                 return ExitCode::FAILURE;
             }
+            if ahead.is_some() && specs.is_empty() {
+                return misuse(cmd, "--prepare-ahead is for run files that an extension reads, and none is given");
+            }
+            let ahead = ahead.unwrap_or(Ahead::Auto);
             if from.is_some() && specs2.is_empty() {
                 eprintln!("roemer run --from: branching needs a run file of format 3 or 2");
                 return ExitCode::FAILURE;
