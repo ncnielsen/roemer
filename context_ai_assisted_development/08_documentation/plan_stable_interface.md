@@ -508,3 +508,38 @@ and up to 0.20 of it appeared in (4,0), which the wave does not have (0.026 to 0
 
 **Results that used a sphere in the zone:** `benchmarks/results/black_holes/head_on_waves.md` (r = 18) and `benchmarks/runs/boson_stars/results_m11_0.14/README.md` (r = 60 and 120), both marked there and
 to be computed again; `verification/neutron-star-merger/miss` runs e2 and e5 (r = 300). The fine FUKA run (r = 100 and 200) lies at 5.96h, where the measured error is below 1 %.
+
+## 10. Silent faults, second part
+
+Read on 23 December 2026: failures that the output does not state, linear solves whose residual nobody looks at, the single places left over from section 9, and the files not read there:
+the waves' post-processing, the FUKA and LORENE readers, the characteristic evolution's reader.
+
+| No. | Where | Fault | Class |
+|---|---|---|---|
+| A | `run/drive.rs`, `run/system.rs` | an error of an observer, of a synchronisation, of a checkpoint, and every `StepFailure::raw` (moving boxes, tracking, regridding, generalized harmonic, scalar–Gauss–Bonnet) ends the run without `result` and without writing the output: the file is up to 5 minutes older and does not say that the run failed | misleading |
+| B | `initial_data/einstein_maxwell.rs` 47, 138; `gpu/src/poisson.rs` 171; `spacetime/linear.rs` 596 | the inner linear solves are used whatever their residual is | wrong |
+| C | `runner/refined_fluid.rs` 349 | a kept excision radius that is not a number is left out without a word | misleading |
+| D | `systems/fluid_tree.rs` 814, `systems/star_tracking.rs` | a star in which no matter is found keeps its last centre without a word, and its boxes stand still | misleading |
+| E | `systems/fluid_tree.rs` 97 | a run that goes from several cards to one says a total of ghost cells that fell back as if it were the whole run's | wrong |
+| F | `run/resume.rs` 259 | a checkpoint that cannot be looked into gives no identity | to be checked |
+| G | `roemer/src/cli.rs` 217 | "no usable graphics card" without the driver's reason | misleading |
+| H | `gpu/src/multi/run.rs` 247, 254, 280 | the error loses its kind | misleading |
+| I | `analysis/waveforms.rs`, ω₀ | the default cut-off is a quarter of the (2,2) mode's mean frequency, also where that mode is only noise (a head-on collision along z). Measured on a model signal of ω = 0.37 with noise of 10⁻¹² in (2,2): ω₀ comes out 4 to 17 times too high (sampled every 1 to 0.25), and the energy is 36 to 95 % too low | wrong |
+| J | `analysis/waveforms.rs`, extrapolation | a run shorter than the delay between the radii has no or only a few retarded times in common: E = J_z = 0, or that of a scrap of the wave, stated as the value at infinity | wrong |
+| K | `analysis/waveforms.rs` | a negative or non-finite mass, ω₀ ≤ 0, times that do not increase and values that are not numbers go through | wrong |
+| L | `analysis/waveforms.rs` | a series that does not end near zero (the integration takes it as periodic), and gaps in the samples, are not mentioned | misleading |
+| M | `initial_data/lorene.rs`, `fuka.rs` | imported values may have no points, a negative density, a lapse or determinant ≤ 0, or a speed ≥ 1 | wrong |
+| N | `initial_data/lorene.rs` `stars_at` | values files without centres: two entries may be the same star, though the comment says they may not | wrong |
+| O | `initial_data/fuka.rs` `mismatch`, `adopt_eos` | a comparison with the equation of state that gives no number counts as agreement; ε and Y_e beyond the tolerance are stated without a warning | misleading |
+| P | `hydro/neutrinos/piece.rs` 271 | optical depths that did not converge at the start are stated with their change, but not as such | misleading |
+
+**Marks**, fixed before the code:
+
+| Mark | What must hold |
+|---|---|
+| T1 | A: whatever ends a run after its first step has begun leaves an output on disk whose `result` starts with "failed at t = ", with the rows observed until then; the error returned keeps its kind and text; the checkpoint stays, and a resumed run that completes says "completed". A test for each: an observer's error, a step's, a controller's, a checkpoint's |
+| T2 | B: a solve stopped at its largest number of iterations is an error that states the residual, on the processor and on the (emulated) card. Solves that converge give the same bits |
+| T3 | C to H: a test each that fails on the old code, or a sentence why there is none |
+| T4 | I: with (2,2) below a tenth of the strongest mode, ω₀ is within 25 % of a quarter of the wave's frequency, and the energy of the model signal within 2 % of that with the right ω₀. With (2,2) at a tenth or more ω₀ keeps its bits: every stored output of the orbiting binary gives the numbers it gave. A default ω₀ more than 1.5 times a quarter of the mode's spectral mean frequency is mentioned |
+| T5 | J to P: a test each that fails on the old code |
+| T6 | No digest of the golden corpus changes |
