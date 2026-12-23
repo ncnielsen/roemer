@@ -28,7 +28,7 @@ Here's a single spinning black hole, solved and loaded onto a grid:
 use numerical_relativity::initial_data::punctures::{BowenYork, BowenYorkData, InitialLapse, staggered};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
-let (n, h) = (97, 1.0 / 6.0);
+let (n, h) = (97, 1.0 / 10.0); // 10 cells per mass
 let p = vec![BowenYork { mass: 1.0, position: staggered([0.0; 3], h), momentum: [0.0; 3], spin: [0.0, 0.0, 0.2] }];
 let data = BowenYorkData::solve(p, n, h, 1e-12)?;
 let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
@@ -102,6 +102,11 @@ moving-puncture gauge:
 The conformal factor χ = ψ⁻⁴ vanishes at a puncture, so the right-hand side uses
 max(χ, `CHI_FLOOR` = 10⁻⁶), which leaves everything above that unchanged.
 
+**Resolution.** Give each hole at least 10 cells of the finest spacing per mass (mass ÷ spacing; for a binary, each hole's own mass). A hole with fewer can start to move by itself,
+without a warning: in our tests spinning holes at rest with 12 cells drift by 0.0006 to t = 100, with 10 by 0.01 to 0.02, with 8 by 0.18,
+and with 5.7 or fewer they run away. Take more for long runs. The cure is more cells, not less dissipation; more dissipation makes it worse. Look at the `track` of a hole that should be at rest
+([Validation](validation.md#cells-per-mass)). Put a single hole at the middle of the grid: one off the centre [moves towards it](validation.md#off-centre-hole).
+
 **Dissipation.** Every evolved variable gets sixth-order Kreiss–Oliger dissipation of strength σ₀ (`[evolution]
 dissipation`, 0.1 by default). As an option, `[evolution] dissipation_shift_weight = "8/3"` weights it by the
 shift, σᵢ = σ₀ + c_p |βⁱ| along each axis xⁱ (arXiv:2612.25040, Eq. 45, per direction as its Sec. V.5.3 says for
@@ -147,10 +152,10 @@ Nested boxes let the grid be fine near the black holes and coarse far away.
 use numerical_relativity::mesh::refinement::{nested_cubes, Refined};
 use numerical_relativity::initial_data::punctures::{brill_lindquist, InitialLapse, Puncture};
 
-let mut r = Refined::new(nested_cubes(49, 0.5, 3)); // h = 0.5, 0.25, 0.125
-r.fill_from_adm(brill_lindquist(vec![Puncture { mass: 1.0, position: [0.0625; 3] }], InitialLapse::PreCollapsed));
-for _ in 0..320 {
-    r.step(0.125, &Default::default(), 0.1); // coarse dt; finer levels take 2^l steps
+let mut r = Refined::new(nested_cubes(61, 0.4, 3)); // h = 0.4, 0.2, 0.1: 10 cells per mass
+r.fill_from_adm(brill_lindquist(vec![Puncture { mass: 1.0, position: [0.05; 3] }], InitialLapse::PreCollapsed));
+for _ in 0..400 {
+    r.step(0.1, &Default::default(), 0.1); // coarse dt; finer levels take 2^l steps
 }
 ```
 
@@ -235,7 +240,7 @@ found from t = 6.0 (M_irr 0.956) at every output to t = 20, settling at 0.9987.
 Two examples put all of this together:
 
 ```sh
-cargo run --release -p numerical-relativity --example schwarzschild_refined -- 49 0.5 3 40 2
+cargo run --release -p numerical-relativity --example schwarzschild_refined -- 61 0.4 3 40 2
 cargo run --release -p numerical-relativity --example head_on -- 65 0.5 4 2.0 60 1 10
 ```
 
@@ -245,7 +250,7 @@ cargo run --release -p numerical-relativity --example head_on -- 65 0.5 4 2.0 60
   individual and common horizons (each on the finest level that holds it), and extracts Ψ₄ and the
   radiated energy.
 
-Here's what `head_on` gives with separation 2, n = 65, 4 levels, to t = 60. The common horizon appears at
+Here's what `head_on` gives with separation 2, n = 65, 4 levels, to t = 60 (8 cells per mass of each hole, fewer than the 10 we advise; the pair's centre stays within 3 × 10⁻⁵ to t = 20). The common horizon appears at
 t ≈ 6 and settles to an irreducible mass of 0.9987 by t ≈ 15. Ψ₄₂₀ peaks about 10M after the start at the
 extraction radius 10, and the radiated energy is 9.1 × 10⁻⁴ M at that radius in the stored output, whose Ψ₄ has flat angular vectors (about 6.2 × 10⁻⁴ M
 [with that taken off](validation.md#psi4-finite-radius)); but R = 10 is too close to the holes. Extrapolated to infinity from several radii the energy is 5.6–5.9 × 10⁻⁴ M

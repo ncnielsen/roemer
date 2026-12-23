@@ -9,9 +9,9 @@ from the software. On the website: Verification
 
 | Reproduction | Folder | Question | Status |
 |---|---|---|---|
-| Unstable neutron star | [`unstable-star-collapse/`](unstable-star-collapse/) | How does an unstable star migrate or collapse to a black hole? | Under way |
-| Orbiting black-hole binary | [`orbiting-binary/`](orbiting-binary/) | Does the software reproduce an equal-mass binary's merger, remnant and waveform? | Under way |
-| Binary neutron-star merger | [`neutron-star-merger/`](neutron-star-merger/) | Does the software reproduce what established codes find for a standard equal-mass binary: merger time, waveform, the remnant's collapse? | Under way |
+| Unstable neutron star | [`unstable-star-collapse/`](unstable-star-collapse/) | How does an unstable star migrate or collapse to a black hole? | Judged 23 Dec 2026: the collapse meets both marks, the migration misses six of seven ([`soft-checks/`](soft-checks/), check 6): failed |
+| Orbiting black-hole binary | [`orbiting-binary/`](orbiting-binary/) | Does the software reproduce an equal-mass binary's merger, remnant and waveform? | Judged 23 Dec 2026: mass, spin, waveform and merger time passed (checks 2 and 3); the energy and angular momentum extrapolated to infinity failed (check 8) |
+| Binary neutron-star merger | [`neutron-star-merger/`](neutron-star-merger/) | Does the software reproduce what established codes find for a standard equal-mass binary: merger time, waveform, the remnant's collapse? | Judged 23 Dec 2026: merger time, frequency and convergence failed, the amplitude passed (check 7) |
 | A magnetised merger with neutrinos | [`frontier-bns/`](frontier-bns/) | Does the software reproduce Wen et al. 2026 (model 0000: APRLDP table, FUKA data, GRMHD, M1 neutrinos): merger time, f₂, field amplification, neutrino luminosities, outflow? (0.10's release gate) | Coarse run judged 20 Dec 2026: two of five criteria failed (late merger; growth and size of the magnetic energy), see its README |
 | Scalar-induced gravitational waves | [`scalar-induced-gw/`](scalar-induced-gw/) | Does the software reproduce the gravitational waves that density waves make in the early universe? | Coarse results completed: one of two comparisons missed its first criterion, both new runs passed a new one; no visualisation yet |
 

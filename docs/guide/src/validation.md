@@ -136,6 +136,8 @@ What you need to know before you run: what does not work, and what is experiment
 fared against its papers is on the [Verification](https://numericalsolution.com/verification.html)
 pages.
 
+- **A universe that grows by more than a factor of 1000 is computed wrongly.** The evolution uses χ = 10⁻⁶ wherever χ is smaller, and in a universe χ = 1/a². In a homogeneous test the scale factor
+  is right to 0.035 % at a = 1000, 1 % too large at 1100 and 68 % at 1500. Stop such runs before a = 1000. `roemer check` warns of a run that grows further, the log says when the floor of χ acts, and the output's attribute `chi_floor` counts where.
 - **The gravitational-wave memory is validated at one worldtube (r = 30) of one binary only:** the series `memory`, the
   balance-law report and `roemer cce memory`. Noise of the Cauchy evolution in the recorded modes with l ≥ 4 enters it (at
   r = 50 it misses its pass mark narrowly), and its absolute value is not given ([Waveforms at null infinity](null-infinity.md#which-modes-to-trust)).
@@ -174,15 +176,19 @@ pages.
   prolongation's fall-back. The log counts the cells that fall back ([Fluids](fluids.md), "Interventions"). Two cases have no test:
   the parent's value kept with a table, and with a magnetic field. If a run ends with "con2prim did not converge"
   at a box's edge, try `[fluid] prolongation = "minmod"` ([Fluids](fluids.md)).
-- <a id="amd-cards"></a>**AMD cards: the code compiles, but this version has not run on an AMD card.** AMD's compiler makes code from every
-  kernel for the Radeon RX 9070 XT (gfx1201); that shows nothing about the results. The GPU tests last ran on AMD cards with the
-  code of 13 December 2026 (shortly after 0.5.0), and nearly all kernels have changed since; only the linear code's
-  (`linear.cu`) are the same. Never run on an AMD card: stars on refined grids, piecewise-polytropic and tabulated equations of state, magnetic
-  fields, neutrinos, BSSN, boson and Proca stars, generalized harmonic, scalar–Gauss–Bonnet, superradiance and cosmology. Run
+- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP 7.1.52801, December 2026): all 156 GPU tests passed. They
+  compare every value with the processor's; 0 differ. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
   the tests on your card first ([`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.
 - **`[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files.**
+- <a id="cells-per-mass"></a>**A black hole that is resolved too coarsely can start to move by itself, without a warning.** In our tests with the default dissipation (0.1), one spinning hole at rest with 12 cells of the finest
+  spacing per mass parameter drifts by 0.0006 to t = 100; three with 10 cells by 0.009, 0.012 and 0.016, the last still slowly speeding up; with 8 cells one drifts by 0.18; with 5.7 or fewer they run away. **Use at least 10 cells per mass, better 12, and more for long runs** (mass ÷ finest spacing; for a binary,
+  each hole's own mass), and look at the track of a hole that should be at rest ([observer](run-files.md) `track`). Ten is not a border below which everything moves and above which nothing does; this rests on a few holes and one grid, and nothing is known beyond t = 100. **The cure is more cells, not less dissipation:** a hole with 4 cells starts to move also
+  without any dissipation, dissipation only starts it earlier. More of it makes things worse (6.4 cells with 0.5: 14 length units by t = 150; 10 cells with 0.5: 0.22 by t = 100), so stay at 0.1 with a black hole. The cause is open. The head-on collisions run so far have 8 cells per mass
+  and no spin: in the short one (separation 2) the pair's centre stays within 3 × 10⁻⁵ to t = 20, but a hole of this resolution drifts in the test above.
+- <a id="off-centre-hole"></a>**A hole off the grid's centre moves towards the centre.** Seen with a hole at rest at z = 1 in a grid that ends at 12, from about t = 12 on: by 0.02 at t = 30 and 0.064 at t = 40, alike with 4, 8 and 10 cells per mass, with and
+  without spin. The outer boundary causes it: with the boundary at 24 the same hole has moved 0.0005 instead of 0.019 at t = 30, and starts only when light has come back from there. A farther boundary delays it and does not remove it. The drift is proportional to the distance from the centre: 6 % of it by t = 40, also for a hole only 0.11 off the centre. Put a single hole at the middle of the grid, or the boundary farther away than light travels during the run.
 - <a id="psi4-finite-radius"></a>**Ψ₄ on a sphere at finite radius is not its value at infinity.** In every code whose tetrad belongs to the grid's observers it is larger by 1/(1 − 2M/R), with R the areal radius: 7 % at r = 30M,
   4 % at 50M, 2 % at 100M; the near zone changes it further. `roemer waves` prints the values at infinity ([Waveforms](run-files.md)); [`roemer cce`](null-infinity.md) computes them.
   **Records from before 0.15 have a further error:** their angular vectors have unit length in flat space, not in the grid's metric, which makes Ψ₄ and strain at one radius too large by (1 + M/2r)⁴ (again 7, 4 and 2 %) and energies by the
@@ -205,8 +211,8 @@ pages.
 - **Collisions of boson stars are not validated.** With `[grid.chains]` the boxes follow each boson star (its
   centroid of |φ|²). A head-on collision at half the resolution of the published run merges, forms a horizon
   and runs to its end with `[evolution] dissipation = 0.5`: the horizon's mass is 0.98 of the total (published: 0.99) and the radiated energy 5
-  to 10 % below the published value, depending on the radius. That is one coarse run, not a validation. With the default dissipation (0.1) the same run stops: a grid-scale mode of the
+  to 10 % below the published value, depending on the radius; the readings at r = 60 and 120 are too small, because their spheres lay 4 cells inside a box's face, where Ψ₄ is not complete (they need [6 cells](run-files.md)), and only the one at 90 (5 % below) is free of this. That is one coarse run, not a validation. With the default dissipation (0.1) the same run stops: a grid-scale mode of the
   scalar field grows inside the horizon. Use 0.5 for a boson-star run that forms a black hole; it costs a star at rest 0.05 % of its boson number in
-  120 time units. Watch where the hole goes: with 0.5 a black hole at rest drifted 14M in 150M in one coarse test, and the cause is not known.
+  120 time units. Watch where the hole goes: with 0.5 a black hole at rest with 6.4 cells per mass drifted 14 length units by t = 150 ([too coarsely resolved holes drift](#cells-per-mass)).
   The energies of the stored runs are read at finite radius [with the older angular vectors](#psi4-finite-radius). The published resolution needs
   about 150 GB of memory, because the boxes of two merged stars become one cube that covers both ([Boson stars](boson-stars.md)).

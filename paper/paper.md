@@ -29,9 +29,8 @@ website (sources in paper/code_paper/main.tex). Open items for the Author are ma
 Roemer solves Einstein's equations of general relativity numerically. It evolves the geometry of spacetime itself,
 together with the matter in it, and so simulates black holes, neutron stars and the gravitational waves they emit:
 orbiting black-hole binaries through merger and ringdown, neutron stars that oscillate, migrate or collapse to black
-holes, and binary neutron-star mergers. It is written in Rust and runs on the processor or on a single NVIDIA graphics
-card (CUDA), and every GPU result equals the processor's bit for bit. The code for AMD cards (HIP) compiles, but the
-present version has not been run on one. A simulation is described by a
+holes, and binary neutron-star mergers. It is written in Rust and runs on the processor or on a single NVIDIA (CUDA)
+or AMD (HIP) graphics card, and every GPU result equals the processor's bit for bit. A simulation is described by a
 short TOML run file and started with one command (`roemer run`); it checkpoints itself, and a resumed run equals an
 uninterrupted one bit for bit. Every output file carries the run file, the code version and its commit. The software
 is distributed as Rust crates (`roemer`, and the library crates named `numerical-relativity…`) and as a Python

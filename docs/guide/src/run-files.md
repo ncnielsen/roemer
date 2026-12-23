@@ -107,8 +107,8 @@ solver = "finite-difference"       # Bowen–York only: or "spectral" (one or tw
 # n_b = 40
 # n_phi = 16
 [[initial_data.puncture]]
-mass = 0.5
-position = [0.0625, 0.0625, 1.0]   # not on a grid point of any level
+mass = 1.25             # 10 cells of the finest spacing (0.125): see dissipation below
+position = [0.0625, 0.0625, 0.0625]   # the middle of the grid, but not on a grid point of any level
 momentum = [0.0, 0.0, 0.0]         # non-zero momentum or spin: Bowen–York data
 spin = [0.0, 0.0, 0.0]
 
@@ -122,7 +122,7 @@ initial = "pre-collapsed"    # or "one" (the default here); "from-data": the dat
 [evolution]
 t_end = 40.0
 courant = 0.25           # dt = courant × spacing (coarsest level)
-dissipation = 0.1
+dissipation = 0.1        # a black hole needs at least 10 cells per mass, or it can start to move by itself (below)
 # dissipation_shift_weight = "8/3"   # optional: dissipation σ₀ + c_p|βⁱ| along xⁱ (below); off when not given
 formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc" or "bssn"
 # impose_algebraic_constraints = true   # optional: det γ̃ = 1 and tr Ã = 0 after every step (below); false when not given
@@ -147,8 +147,11 @@ keep_last = false        # true: a completed run keeps a checkpoint at t_end, to
 kind = "horizon"
 every = 1.0
 puncture = 1             # search around puncture 1 (tracked); or omit for the grid centre
-r0 = 0.55                # start radius / 1.3
+r0 = 1.1                 # start radius / 1.3
 ```
+
+The example shows the format on a coarse, small grid; it is not a precise run. The horizon's irreducible mass falls by 1.1 %
+to t = 40, and the hole creeps by 0.007 towards the grid's centre.
 
 Observers are how you say what to measure. Each `[[observe]]` block picks a `kind` and how often to record
 it (`every`); the table lists each kind's own keys with their defaults, and the columns it writes.
@@ -362,7 +365,7 @@ omega = [0.0, 0.0, 0.0]  # angular velocity of the frame: the shift → Ω × r 
 lapse_at_puncture = 0.0  # α at the punctures, 0 to 1 (0: α vanishes there)
 tolerance = 1e-10        # Newton: largest update
 [[initial_data.puncture]]            # the black holes, as for kind = "punctures"; works with follow and [grid.chains]
-mass = 0.5
+mass = 0.5               # finest [grid] spacing at most 0.05: 10 cells per mass
 position = [3.0, 0.03, 0.03]
 momentum = [0.0, 0.1, 0.0]
 spin = [0.0, 0.0, 0.0]
@@ -583,7 +586,9 @@ is still read (the key is part of its checkpoints' identity), and `roemer check`
 stars of fluid in both formats.
 
 **Values that make no sense** are refused when the file is read: `t_end` and every observer's `every` must be
-positive, and `dissipation` lie between 0 and 1. (The Kreiss–Oliger term is ε/(64h) Σ h⁶∂⁶; 0.1 to 0.5 is usual,
+positive, and `dissipation` lie between 0 and 1. (The Kreiss–Oliger term is ε/(64h) Σ h⁶∂⁶; 0.1 to 0.5 is usual for stars; for black holes keep 0.1
+and give each hole at least 10 cells of the finest spacing per mass: [too coarsely resolved holes drift](validation.md#cells-per-mass), without a warning, and less
+dissipation is no cure;
 negative ε amplifies the shortest waves, and above about 0.93/courant the time step itself is unstable for them.) With two
 or more punctures or stars each needs a `position`, and no two may be the same; one body without a position is at the origin. A
 puncture's horizon (radius about m/2 for bare mass m) must lie inside the domain and be no larger than the finest box
@@ -684,7 +689,7 @@ such a run continues with the treatment it was started with (`"atmosphere"`, `"m
 
 ### Branching from a checkpoint
 
-To try other numerics on a run that has already got somewhere (say, more dissipation from just before the merger),
+To try other numerics on a run that has already got somewhere (say, a smaller `courant` from just before the merger),
 you don't have to start again from t = 0. Start a new run file from the old run's checkpoint:
 
 ```sh

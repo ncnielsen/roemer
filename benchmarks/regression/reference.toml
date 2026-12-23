@@ -58,7 +58,9 @@
 #                  0.68759 / 0.68751, and 60x below the Bowen-York box error fixed on 13 Dec (6e-4 in chi));
 #   absolute 1e-6  for times read off the output samples (horizon first found, end of a run): a shift by one
 #                  output interval is a change of behaviour and must be looked at.
-# The comparisons with papers (`..._vs_<paper>`) keep the pass marks agreed before them, unchanged.
+# The comparisons with papers (`..._vs_<paper>`) keep the pass marks agreed before the runs they judge. For the cosmology
+#   comparison the reference was changed after a first miss (from the paper's N = 256 curve to its N = 1024 curve, the
+#   tolerances kept, new runs with another seed): verification/scalar-induced-gw/README.md, "The new criterion".
 # If the confirmation run after recording shows larger run-to-run differences, widen the tolerance here and say why.
 
 # ---------------------------------------------------------------------------------------------------------------

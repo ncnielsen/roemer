@@ -1,7 +1,7 @@
 # Cosmology: radiation, curvature perturbations and their gravitational waves
 
 *Runs on the processor and on the GPU (kernels for NVIDIA and AMD), computationally equivalent, identical to the last bit (the FLRW
-exterior on the processor only). Not yet run on an AMD card. See the [known limitations](validation.md#known-limitations-of-release-011).*
+exterior on the processor only). See the [known limitations](validation.md#known-limitations-of-release-011).*
 
 Large primordial curvature perturbations make gravitational waves when they re-enter the Hubble horizon during
 radiation domination: the *scalar-induced* gravitational waves. The standard calculation treats the perturbations

@@ -156,7 +156,7 @@ All notable changes are recorded here. The format follows
 - **A star run on several cards does not count the ghost cells that fall back to a lower order** in the `"mc"` prolongation; its log says so at the end. On one card and on the
   processor they are counted. A run that was on several cards for a part of its time and ends on one counts from then on, and says from when. The results are the same.
 
-## [0.14.0] — 2026-12-XX
+## [0.14.0] — 2026-12-23
 
 Verification and repairs. Eight comparisons with papers had been judged without a pass mark fixed beforehand; they now have marks from the papers
 themselves, committed before the new judgement: **three pass, four fail** (a star in equilibrium, the migration of an unstable star, the binary
@@ -236,7 +236,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
 - **AMD cards, prepared without one:** a test compiles every kernel for the Radeon RX 9070 XT's architecture (gfx1201) with AMD's run-time compiler, on any
   computer that has it, and checks the compiled code: rounding, denormals, stack, no function left separate (`cargo test -p numerical-relativity-gpu
   --features hip kernel_programs`). `gpu/amd/test_day.sh` runs the GPU suite on an AMD card test by test, goes on where it was stopped, and writes
-  a summary per session; `gpu/amd/README.md` says what to install, and `gpu/amd/pack_tests.sh` packs the tests built on another computer. Not yet run on a card: AMD cards were last tested with the code of 13 December 2026.
+  a summary per session; `gpu/amd/README.md` says what to install, and `gpu/amd/pack_tests.sh` packs the tests built on another computer. The tests ran on that card for this release: see Known limitations.
 - `roemer --help` (`-h`, also after a command) and `roemer --version` (`-V`: the version and the git commit it was built from), on standard output
   with exit code 0. `roemer cluster --help` shows the cluster commands.
 - **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
@@ -245,7 +245,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   every other run's output is unchanged. A run resumed from an older checkpoint goes on without the new column.
 - **Boson stars: a head-on collision that runs through the merger** (`benchmarks/runs/boson_stars/head_on_soli_adjusted_m11.toml`, half the
   resolution of the published run, dissipation 0.5; plan and result beside it). The horizon appears at t = 112 and holds 0.98 of the
-  total mass; the radiated energy is 5 to 10 % below the published value. A step, not a validation: one coarse resolution. With the default
+  total mass; the radiated energy is 5 to 10 % below the published value, but two of its three readings (r = 60 and 120) are too small, because their spheres lay 4 cells inside a box's face (first known limitation). A step, not a validation: one coarse resolution. With the default
   dissipation (0.1) the run stopped after the merger.
 - **The log of a star run on refined levels counts what fell back.** Where the default prolongation (`mc`) leaves a ghost cell without primitives, its
   neighbours in the same parent cell take a lower order; until now nothing said how often. Every tenth coarse step the log now gives the number of
@@ -303,6 +303,36 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   `[gauge] initial`; four messages on `[grid.chains]` named it `chains_from`; the usage text called `roemer cce memory` experimental, which is validated at one worldtube of one binary.
 
 ### Known limitations
+- **A sphere too close to the face of its box gives waves that are too small, without a warning.** Ψ₄ is computed only up to 5 points from a box's face and is zero beyond, and the interpolation
+  reaches into those zeros. Measured on an exact wave: the (2,0) mode is right to 1 % from 5 cells on and exact to 0.2 % from 6; at 4 cells from the face it is 3 to 9 % too small, at 3 cells 7 to 27 %, and a false (4,0) mode of up to 20 %
+  appears. The energy goes with the square. The observers `waves` and `psi4` are affected, in all runs on refined or single boxes; `roemer cce` is not. **Put every sphere at least 6 cells inside the box that holds it:**
+  - *Which box that is.* `roemer check FILE` prints the spacing and the half-width of the coarsest and the finest level; from one level to the next both halve (unless `[grid.chains]` gives the levels other numbers of points).
+    `psi4` always uses the coarsest level. `waves` takes, for each radius, the finest level that is centred on the grid and whose half-width is more than 3 of its cells larger than the radius. So no radius may
+    lie between *half-width − 6 cells* and *half-width − 3 cells* of any such level, nor beyond *half-width − 6 cells* of the coarsest. Example: a level of half-width 20 and spacing 0.5 must not get a radius between 17 and 18.5; 16 is good, and 19 is taken on the next coarser level.
+  - *The default radius* (0.8 of the coarsest half-width) is too close when the grid has fewer than 61 points per side: give a radius.
+  - The observer `adm` has the same fault with 4 cells instead of 6: its sphere lies on the coarsest level, and its default radius (also 0.8) needs at least 41 points per side.
+- **A constraint norm of exactly 0 is not a good result: the shell held no grid point.** The observer `constraints` then writes H_rms = M_rms = 0 without a message. **The default shell does this in a run of two stars:** it lies about the grid's centre on the
+  finest level, and there each star has its own box, which as a rule does not reach the shell. Set `level` to one whose single box holds the centre (with `[grid.chains]`, the last level before the chains: `level` equal to `from`), and give `r_in` and `r_out` so that points lie between them
+  (`r_out` − `r_in` of several cells, `r_out` at least 4 cells inside the box). The constraint of generalized harmonic and scalar–Gauss–Bonnet runs is 0 in the same way if no point is left.
+  A run in a periodic box without cosmology always gives 0 with the default shell: the box begins at `[grid] centre` and does not lie about it, so the shell holds no point. The spheres of `adm`, `psi4`, `waves` and `horizon` are misplaced there in the same way: do not use these observers in such a box.
+- **`roemer waves` finds too little energy for a head-on collision unless you give `--omega0`.** The default cut-off comes from the (2,2) mode. Where that mode does not radiate, as in a collision along z, it holds only noise, and the cut-off comes out
+  too high: on a model wave 4 to 17 times, with 36 to 95 % of the energy missing, without a warning. Give a value below the signal's lowest frequency (we use 0.1/M for our head-on collisions; the black-hole energies we quote were found with that). `nr.waves` in Python: `omega0`. Binaries in orbit are not affected.
+- **Initial data whose linear solve did not converge are used without a word.** Neither the log nor the output holds the residual.
+  - *Run files:* holes with momentum or spin and the default solver (finite differences on every box). The outer iteration is checked and stops the run; the linear solve inside it may end at its largest number of iterations (20 000) unnoticed. We have not seen it happen.
+    Use `solver = "spectral"` (guide, black holes), which stops with an error if it does not converge, or compare H_rms at t = 0 with that of a finer grid.
+  - *Library:* `solve_time_symmetric` and `solve_with_momentum` (`initial_data::einstein_maxwell`) return after `max_iter` iterations, converged or not. Check that `iterations` is below `max_iter`; the first also returns `last_change`.
+- **A universe that grows by more than a factor of 1000 is computed wrongly, without a word.** The evolution uses χ = 10⁻⁶ wherever χ is smaller, and in a universe χ = 1/a². In a homogeneous test the scale factor
+  is right to 0.035 % at a = 1000, 1 % too large at 1100 and 68 % at 1500. Stop such runs before a = 1000. No run file of the repository gets that far.
+- **Four smaller things that are passed over in silence.** (1) Keys that do nothing: `radii` and `n_theta` of the observer `neutrinos` with `scheme = "leakage"`, and `correction_max` with `opacity_correction = false`. (2) `roemer testbed` with `--t-end` shorter than `--every` computes nothing, or runs on to `--every`, and says "completed to" your time: keep `--every` below `--t-end`.
+  (3) A run continued from a checkpoint (`--from`) with a `t_end` before the checkpoint's time computes nothing and says "completed to t = t_end": compare with the time in the line "branched from". (4) `roemer cce --l-max 2.5` computes with 2: give whole numbers.
+- **A black hole that is resolved too coarsely can start to move by itself, without a warning.** In our tests with the default dissipation (0.1), one spinning hole at rest with 12 cells of the finest
+  spacing per mass parameter drifts by 0.0006 to t = 100; three with 10 cells by 0.009, 0.012 and 0.016, the last still slowly speeding up; with 8 cells one drifts by 0.18; with 5.7 or fewer they run away. **Use at least 10 cells per mass, better 12, and more for long runs** (mass ÷ finest spacing; for a binary,
+  each hole's own mass), and look at the track of a hole that should be at rest (observer `track`). Ten is not a border below which everything moves and above which nothing does; this rests on a few holes and one grid, and nothing is known beyond t = 100. **The cure is more cells, not less dissipation:** a hole with 4 cells starts to move also
+  without any dissipation, dissipation only starts it earlier. More of it makes things worse (6.4 cells with 0.5: 14 length units by t = 150; 10 cells with 0.5: 0.22 by t = 100), so stay at 0.1 with a black hole. The cause is open. The head-on collisions run so far have 8 cells per mass
+  and no spin: in the short one (separation 2) the pair's centre stays within 3 × 10⁻⁵ to t = 20, but a hole of this resolution drifts in the test above. The guide's
+  examples now have at least 10 cells (its main example had 4).
+- **A hole off the grid's centre moves towards the centre.** Seen with a hole at rest at z = 1 in a grid that ends at 12, from about t = 12 on: by 0.02 at t = 30 and 0.064 at t = 40, alike with 4, 8 and 10 cells per mass, with and
+  without spin. The outer boundary causes it: with the boundary at 24 the same hole has moved 0.0005 instead of 0.019 at t = 30, and starts only when light has come back from there. A farther boundary delays it and does not remove it. The drift is proportional to the distance from the centre: 6 % of it by t = 40, also for a hole only 0.11 off the centre. Put a single hole at the middle of the grid, or the boundary farther away than light travels during the run.
 - **Ψ₄ on a sphere at finite radius is too large**, by the factor (1 + M/2r)⁴: 7 % at r = 30M, 4 % at 50M, 2 % at 100M, and the strain with it; energies by twice as much. The angular vectors have
   unit length in flat space, not in the grid's metric. Black-hole and matter runs, processor and GPU, `waves`, `psi4` and the Ψ₄ fields are all affected; `roemer cce` is not. Times are unchanged, and frequencies
   practically so. Values that `roemer waves` extrapolates to infinity change by about 1 % or less for spheres at 30 to 50M; their larger errors have other causes. Until this is mended (planned for 0.15), divide
@@ -347,12 +377,12 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   not explain the merger's failed magnetic energy. *Open:* a longer run, or one with more matter at the boundary. A repair is planned for 0.15.
 - **Short waves are trapped in refined boxes.** *Shown:* the short waves seen at high l in the extraction (see Added) are too short for the box's coarser neighbour and cannot leave the box; on flat space such trapped waves can
   grow slowly by themselves. *Likely:* the same growth on a binary. On flat space more dissipation lowers them. We do not recommend that for black
-  holes: in one coarse test with dissipation 0.5 a hole at rest drifted 14M in 150M (0.31M with 0.1); the cause is not known. The cost to the physical waves is an estimate only (about 4.5 % of the (2,2) wave at r = 50).
+  holes: in one coarse test (6.4 cells per mass) with dissipation 0.5 a hole at rest drifted 14 length units by t = 150 (0.31 with 0.1; see the first limitation). The cost to the physical waves is an estimate only (about 4.5 % of the (2,2) wave at r = 50).
 - **CCE is compared with one published simulation**, the R1 binary (M/32, worldtubes at r = 30 and 50), and the memory is validated at r = 30 only. The strain's late constant level is
   not fixed (no BMS frame). Trust its modes to l = 4 (see Added).
 - **Superradiance is validated at one configuration only, and narrowly** (growth rate 4.7 % low, 5 % allowed). It runs from a program, not from a run file.
 - **Collisions of boson stars are not validated:** one coarse run (M/11.5), not the published resolution (M/22.9), which needs about 150 GB. Use `[evolution] dissipation = 0.5` when a
-  black hole forms, and watch where the hole goes: with 0.5 a hole at rest drifted in one coarse test (above).
+  black hole forms, and watch where the hole goes: with 0.5 a hole at rest with 6.4 cells per mass drifted (first limitation).
 - **The magnetised merger fails two of its five criteria against Wen et al. 2026**, the merger time and the growth of the magnetic energy; do not rely on either.
 - **Black-hole excision works for holes at rest only;** spins above 0.7M are untested. Scalar–Gauss–Bonnet gravity needs a weak coupling and one hole at rest.
 - **Hyperboloidal slices and the FLRW exterior of cosmology are experimental.** Cosmology has no refined grids, no dust and no branching from a checkpoint.
@@ -360,9 +390,10 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
 - **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module cannot run those.
 - **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`. In the prolongation's fall-back two cases have no test: the parent's value kept with a tabulated
   equation of state, and with a magnetic field.
-- **AMD cards: the code compiles, but 0.14.0 has not run on an AMD card.** Every kernel compiles for the Radeon RX 9070 XT with AMD's compiler, which shows nothing about
-  the results. The GPU tests last ran on AMD cards with the code of 13 December 2026, and nearly all kernels have changed since. 0.14.1 follows when the tests have run on that card.
-- **What ran on a real card:** TO FILL (GPU suite with the ignored tests, golden runs, run files on both devices, release integration test; RTX 4090). The whole record:
+- **AMD cards: tested on one card, a Radeon RX 9070 XT** (HIP 7.1.52801): all 156 GPU tests passed, 0 values differ from the processor's. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version.
+- **What ran on a real card:** on an RTX 4090, at git 882b7e78: the GPU suite with its ignored tests (127 of 127 passed), the golden runs (22 of 22), whole run files on both devices (6 of 6)
+  and the release integration test (37 of 37 quantities within tolerance: 7 against papers' numbers, 30 against our own earlier results; log `benchmarks/regression/logs/release_0.14.0.log`). On a Radeon RX 9070 XT, at the same commit: all 156 GPU tests
+  (the GPU suite, the golden runs, whole run files on both devices and the kernel test). Only texts and comments have changed since. The whole record:
   `benchmarks/release_records/0.14.0.json`. Changed kernel files since 0.13.0: `mhd.cu` (one check, and the ghost cells), `band.cu` (new), `fluid_cells.cu`, `m1.cu` and `refine.cu` (the ghost cells and bands), `fluid_fallen.cu` (new: it counts the fall-back) and `z4c.cu` (comments).
 
 ## [0.13.0] — 2026-12-22

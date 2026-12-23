@@ -32,8 +32,8 @@
 //! solver = "finite-difference"   # punctures with momenta/spins: "finite-difference" (default) or "spectral"
 //! # n_a = 40, n_b = 40, n_phi = 16   # spectral only: collocation points (two_punctures)
 //! [[initial_data.puncture]]
-//! mass = 0.5
-//! position = [0.0, 0.0, 1.0]
+//! mass = 1.25             # 10 cells of the finest spacing; a hole needs at least 10 per mass, or it can start to move by itself
+//! position = [0.0625, 0.0625, 0.0625]   # the middle of the grid, but not on a grid point of any level
 //! momentum = [0.0, 0.0, 0.0]
 //! spin = [0.0, 0.0, 0.0]
 //! [gauge]
@@ -131,8 +131,8 @@
 //! lapse_at_puncture = 0.0  # α at the punctures, 0 to 1
 //! tolerance = 1e-10        # Newton: largest update
 //! [[initial_data.puncture]]    # the black holes ([gauge] initial = "from-data", the default: α and β from the solve)
-//! mass = 0.5
-//! position = [3.0, 0.0, 0.0]
+//! mass = 0.5               # finest [grid] spacing at most 0.05: 10 cells per mass
+//! position = [3.0, 0.03, 0.03]   # not on a grid point of any level
 //! momentum = [0.0, 0.1, 0.0]
 //! spin = [0.0, 0.0, 0.0]
 //! # or, instead of black holes, a TOV star as the matter source (one level):

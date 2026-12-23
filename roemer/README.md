@@ -3,7 +3,7 @@
 # Roemer
 
 **Roemer** is open-source numerical-relativity software in Rust. It solves Einstein's equations for black holes,
-neutron stars and gravitational waves, on the processor or on an NVIDIA graphics card, and every GPU result
+neutron stars and gravitational waves, on the processor or on an NVIDIA or AMD graphics card, and every GPU result
 is checked to be computationally equivalent to the processor's (identical to the last bit).
 
 This crate is the program `roemer`. You describe a simulation in a short TOML file; `roemer` checks it, runs it and
@@ -14,8 +14,7 @@ writes one HDF5 file with the results. Website, guide, research and verification
 - **Rust**, stable, 1.88 or newer ([rustup.rs](https://rustup.rs)). Everything runs on the processor of any machine.
 - **For an NVIDIA card:** the NVIDIA driver and the NVRTC library (part of the CUDA toolkit, or the `cuda-nvrtc`
   package). No CUDA toolkit is needed to build: the kernels are compiled at run time for the card found.
-- **For an AMD card:** Linux with ROCm (the HIP runtime and hipRTC). The code for AMD cards compiles, but this
-  version has not run on one: run the tests on your card first (`gpu/amd` in the repository).
+- **For an AMD card:** Linux with ROCm (the HIP runtime and hipRTC).
 
 ## Install
 

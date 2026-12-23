@@ -16,36 +16,36 @@ number is cited from the file, commit or coordination line it comes from. Open i
 
 | Element | Test | Result | CPU = GPU | Status |
 |---|---|---|---|---|
-| RAM expansion, the renamed setting | `ram_expansion_keys`; `upgrade::tests`; the pooled and streamed trees (GR34–GR36) | no change of results | emulated; card TO FILL (iconia) | merged |
+| RAM expansion, the renamed setting | `ram_expansion_keys`; `upgrade::tests`; the pooled and streamed trees (GR34–GR36) | no change of results | emulated; card: passed (GPU suite of 882b7e78, 23 Dec) | merged |
 | XCTS in a fixed order (A2) | same bits on 1, 2 and 7 threads (`xcts/tests.rs`) | golden case `xcts_bh` recorded anew: output changes by at most 7e-16 relative | the solve is on the processor | merged |
-| Missing equality tests (A3) | `gpu/tests/run_files_on_both_devices.rs` (5), `solver/tests/thread_counts.rs`, `roemer/tests/cluster_migrate_run.rs` | GH and sGB runs now resume on the other device | passed on the RTX 4090 (23 Dec, 01:57, 320 s), before the last merges; again on the release commit TO FILL (iconia) | merged |
-| Stars' centres in checkpoints | `a_branch_that_begins_to_track_a_star`, `centres_tests.rs` | both devices write the same | emulated; card TO FILL (iconia) | merged |
-| Unknown and user matter, periodic grids (A4) | `refusal_tests.rs`, `fluid_tree/tests.rs`, user matter on boxes that move and merge | wrong combinations refused by name | emulated; card TO FILL (iconia) | merged |
-| Magnetised runs: a metric that is not finite inside the excised sphere | test on both devices (2bac60f) | the GPU stops as the processor does | emulated; card TO FILL (iconia) | merged; `mhd.cu` changed |
+| Missing equality tests (A3) | `gpu/tests/run_files_on_both_devices.rs` (5), `solver/tests/thread_counts.rs`, `roemer/tests/cluster_migrate_run.rs` | GH and sGB runs now resume on the other device | passed on the RTX 4090 (23 Dec, 01:57, 320 s), before the last merges; again on 882b7e78 (23 Dec, 10:33): 6 of 6 | merged |
+| Stars' centres in checkpoints | `a_branch_that_begins_to_track_a_star`, `centres_tests.rs` | both devices write the same | emulated; card: passed (GPU suite of 882b7e78, 23 Dec) | merged |
+| Unknown and user matter, periodic grids (A4) | `refusal_tests.rs`, `fluid_tree/tests.rs`, user matter on boxes that move and merge | wrong combinations refused by name | emulated; card: passed (GPU suite of 882b7e78, 23 Dec) | merged |
+| Magnetised runs: a metric that is not finite inside the excised sphere | test on both devices (2bac60f) | the GPU stops as the processor does | emulated; card: passed (GPU suite of 882b7e78, 23 Dec) | merged; `mhd.cu` changed |
 | Keys without effect refused | `keys_without_effect_are_refused_by_name` | 30 keys and combinations | — | merged |
-| ADM mass with a far metric | `adm_far_tests.rs`, `far_metric_tests.rs` | `M_ADM_f` 2.3 % above `M_ADM` in the head-on | emulated; card TO FILL (iconia) | merged |
+| ADM mass with a far metric | `adm_far_tests.rs`, `far_metric_tests.rs` | `M_ADM_f` 2.3 % above `M_ADM` in the head-on | emulated; card: passed (GPU suite of 882b7e78, 23 Dec) | merged |
 | Boson-star head-on at M/11.5, dissipation 0.5 | plan and stop rules before the run | through the merger; horizon at t = 112; E_rad 5 to 10 % below the paper's | ran on the card | a step, not a validation (`results_m11_0.14/README.md`) |
 | The eight soft checks | `verification/soft-checks` on `origin/verify/soft-checks-0.14` (marks 4280f23, before the judgement) | 2, 3, 4 **passed**; 5, 6, 7, 8 **failed**; 1 still running, open; 6: the second judgement open; 5: two likely causes | — | merged |
 | `roemer cce`, which modes to trust | `high_mode_tests.rs` on `origin/fix/cce-high-modes-0.14` | the extraction is exact to l = 8; the noise is in the record: short waves trapped in the refined boxes (shown) | processor only | merged |
 | The magnetised star at rest | `origin/diag/magnetised-star-0.14`, plan with five amendments in the open | the scheme's own loss converges at order 3.7 (shown); the rest is likely the field's work; the check stays failed. Found on the way: a spurious field at the outer boundary (a fault, known limitation) | the two weak-field runs on the card | code (`a_outer`) in 0.15 |
 | Quicker band fill | `plan_band_kernel.md`: B1, B3, B4, B5 passed, B2 as far as run, on the emulated card | B6 to B9 **met** on the RTX 4090: fills 0.39 of the time, a coarse step 1.36 times quicker, digests the same (processor busy with other work) | emulated; RTX 4090 at 2246c26, not at the release commit | merged |
-| AMD (A1) | `gpu/amd/test_day.sh` on an RX 9070 XT | every kernel program compiles for gfx1201 with ROCm 10.2's compiler, also with the band and counting kernels; on the card TO FILL (laptop, with the Author) | — | not run |
-| Counting the fluid fall-back in the log (D55) | `the_log_counts_the_fall_back`, `gpu_prolongation_fall_back_matches_cpu` (GF34), `gpu_counts_the_fall_back_through_a_move_of_the_boxes` | marks C1 to C5 below met; results and output files unchanged | emulated; card TO FILL (iconia), with the step time | built |
+| AMD (A1) | `gpu/amd/test_day.sh` on an RX 9070 XT | every kernel program compiles for gfx1201 with ROCm 10.2's compiler, also with the band and counting kernels; on the card: 156 of 156 passed (23 Dec, 21:02) | — | passed |
+| Counting the fluid fall-back in the log (D55) | `the_log_counts_the_fall_back`, `gpu_prolongation_fall_back_matches_cpu` (GF34), `gpu_counts_the_fall_back_through_a_move_of_the_boxes` | marks C1 to C5 below met; results and output files unchanged | emulated; card: passed (GPU suite of 882b7e78, 23 Dec), with the step time | built |
 
 ## Release tests
 
 | # | What | Command | Machine | Result |
 |---|---|---|---|---|
 | 1 | CPU suite and emulated GPU suite on the release commit | `~/runs/suite.sh release/0.14` | iconia | **882b7e78: 810 processor and 157 emulated GPU tests passed, 0 failed (23 Dec, 11:27), 12 threads.** Before: integration/0.14-a 786 and 150, 0 failed (23 Dec, 03:19); integration/0.14-b 791 and 154, 0 failed (23 Dec, 05:10) |
-| 2 | Workspace build without warnings; `cargo test --workspace --release`; doc tests | checklist, section 2 | laptop | TO FILL |
-| 3 | GPU suite on the card with the ignored tests | checklist, section 2 | RTX 4090 | TO FILL |
+| 2 | Workspace build without warnings; `cargo test --workspace --release`; doc tests | checklist, section 2 | laptop | **(laptop)** d95bf188, the code of 882b7e78 (23 Dec): all targets built without warnings; doc tests 26 passed, 0 failed, 1 ignored; the processor suite is row 1. Doc tests again on the release commit |
+| 3 | GPU suite on the card with the ignored tests | checklist, section 2 | RTX 4090 | **882b7e78: 127 passed, 0 failed, 0 ignored** (23 Dec, 20:40; 21 617 s) |
 | 4 | Golden runs on the card | checklist, section 2 | RTX 4090 | **882b7e78: 22 of 22 (23 Dec, 10:21; 2584 s)** |
 | 5 | Run files on both devices, on the card | checklist, section 2 | RTX 4090 | **882b7e78: 6 of 6 (23 Dec, 10:33; 732 s)** |
-| 6 | Release integration test (37 quantities, all with a reference) | `benchmarks/regression/run.sh` | RTX 4090 | TO FILL |
-| 7 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** passed at 630ef0c (23 Dec): all six packaged and verified against each other, uploads aborted; the only other warnings: test files left out of the packages, as intended. Again on the release commit |
-| 8 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** passed at 82fb560a (23 Dec): 2 wheels, 2 sdists, 17 tests, `version()` 0.14.0, tag `manylinux_2_34`. Again on the release commit |
-| 9 | The test record complete | `release_record.py check 0.14.0` | — | TO FILL |
-| 10 | AMD suite | `gpu/amd/test_day.sh`, from the package of 882b7e78 | RX 9070 XT | TO FILL; 0.14 waits until Thursday 24 December, afternoon, and no longer |
+| 6 | Release integration test (37 quantities, all with a reference) | `benchmarks/regression/run.sh` | RTX 4090 | **882b7e78: all 37 quantities within tolerance (23 Dec, 14:40; 14 695 s); log `benchmarks/regression/logs/release_0.14.0.log`** |
+| 7 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** passed at 630ef0c (23 Dec): all six packaged and verified against each other, uploads aborted, and again at d95bf188 (23 Dec); the only other warnings: test files left out of the packages, as intended. Again on the release commit |
+| 8 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** passed at 82fb560a (23 Dec): 2 wheels, 2 sdists, 17 tests, `version()` 0.14.0, tag `manylinux_2_34`; the same at d95bf188 (23 Dec). Again on the release commit |
+| 9 | The test record complete | `release_record.py check 0.14.0` | — | complete, every suite passed (23 Dec) |
+| 10 | AMD suite | `gpu/amd/test_day.sh`, from the package of 882b7e78 | RX 9070 XT | **882b7e78: 156 passed, 0 failed, none left out for lack of memory** (23 Dec, 16:21 to 21:02; HIP 7.1.52801, Ubuntu 26.04.1) |
 
 ## Counting the fluid fall-back (D55): design and marks, fixed before the code
 
