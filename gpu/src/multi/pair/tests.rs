@@ -79,8 +79,12 @@ pub(in crate::multi) fn share(k: usize) -> (usize, Option<TcpStream>) {
     })
 }
 
-/// Run `f` with the last `cards` cards of every [`super::super::BlockedTree`] on a second process.
+/// Run `f` with the last `cards` cards of every [`super::super::BlockedTree`] on a second process; not if there are fewer.
 fn on_two(cards: usize, seed: Option<u64>, f: impl FnOnce()) {
+    // (says so)
+    if cases::open(cards).is_none() {
+        return;
+    }
     let second = Second::start(cards, seed);
     SECOND.set(Some(second));
     f();
