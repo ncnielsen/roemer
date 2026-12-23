@@ -22,9 +22,9 @@ The folder must stay there: the programs hold its path. The programs need a C li
 end (2.39 when built on glibc 2.43; Ubuntu 26.04 has 2.43). The kernels are compiled on the computer with the card. Three tests
 compile a C++ program for the processor and need `g++` there.
 
-**Memory.** 16 GB in the computer and 16 GB on the card are enough. The largest test, `gpu_ram_expansion_throughput`, needs
-about 5.5 GB in the computer and, by its arrays, at most as much on the card; no other test measured in emulation (some of
-them for their first 45 to 90 seconds only) passed 1.7 GB for both together. Compiling the largest kernel program takes 0.4 GB,
+**Memory.** 16 GB in the computer and 16 GB on the card should be enough. The largest test, `gpu_ram_expansion_throughput`, needs
+about 5.5 GB in the computer and, by its arrays, at most as much on the card; every other test, measured in emulation,
+stayed below 1.7 GB for both together (90 of the 153 were stopped after 15 seconds, so what they use later was not seen). Compiling the largest kernel program takes 0.4 GB,
 building the tests at most 1.4 GB per compiler process (the linker not counted), so the script builds with one process per 2 GB. Tests
 run one at a time. A test for which there is not enough memory is not run, one that leaves the computer less than 0.7 GB is
 stopped, and the summary names both with the reason.

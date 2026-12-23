@@ -21,7 +21,7 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
 - [x] `integration/0.14-b`: 791 processor and 154 emulated GPU tests passed, 0 failed (23 December, 05:10); it is in `main`.
 - [x] `integration/0.14-c` (8371c149): `fix/cce-high-modes-0.14`, `verify/soft-checks-0.14`, `plan/merger-build-0.14`, the diagnosis of the merger's missed mark, `verify/amd-ready-0.14` up to 2c8ee73b and
       `fix/run-file-refusals-0.14`. Conflicts in `INDEX.md`, `validation.md`, `fluid_tree.rs`, `cli.rs`, resolved. Its suite: **TO FILL: laptop.**
-- [x] `verify/amd-ready-0.14` to 3f01720a and `main` at 32e10b9f. Again before the release, if they moved.
+- [x] `verify/amd-ready-0.14` (finished, 2d11e3bd) and `main` at 32e10b9f. Again before the release, if they moved.
 - [ ] After the refusals: `roemer check` on every run file and every complete block of the guide again: see the gate.
 - [ ] The band kernel, only if its marks B6 to B9 are met on the RTX 4090 (`plan_band_kernel.md`): merged and tested on the branch **`release/0.14-band`**, which is this one with `perf/band-kernel`. If they are met, go on
       from that branch; if not, from this one. The kernel list below then grows by `band.cu`, `fluid_cells.cu`, `m1.cu`, `mhd.cu`, `refine.cu`. **TO FILL: laptop, in or not.**
