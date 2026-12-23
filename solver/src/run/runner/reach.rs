@@ -104,6 +104,16 @@ pub(crate) fn cut_shells(rf: &RunFile) -> Vec<String> {
     let mut found = Vec::new();
     for (i, o) in rf.observe.iter().enumerate().filter(|(_, o)| o.kind == "constraints") {
         let l = o.integer("level").unwrap_or(g.levels).clamp(1, g.levels) - 1;
+        // (stars: the shell is about the grid's centre, and on a level with a box per star none may lie there)
+        if g.chains_from.is_some_and(|c| l >= c) && super::refined_fluid_run(rf) {
+            let (r_out, half) = (key_f64(o, "r_out", 0.8 * half_of(rf, l)), half_of(rf, l) - 4.0 * g.spacing / (1u64 << l) as f64);
+            let near = |c: &[f64; 3]| c.iter().map(|x| (x.abs() - half).max(0.0).powi(2)).sum::<f64>().sqrt() <= r_out;
+            let stars = rf.initial_data.star_positions();
+            if !stars.is_empty() && !stars.iter().any(near) {
+                found.push(format!("[[observe {}]] constraints: the shell about the grid's centre holds no point of level {}, whose boxes are at the stars: H_rms and M_rms are not numbers (NaN) until a box reaches it; level = {} or less covers the centre", i + 1, l + 1, g.chains_from.unwrap_or(0)));
+                continue;
+            }
+        }
         if let Some(r_out) = o.number("r_out")
             && g.adaptive.as_ref().is_none_or(|a| l < a.settings.from)
         {
@@ -202,6 +212,10 @@ mod tests {
         // a shell cut by its box is said too
         let cut = |r: &str| super::cut_shells(&parse(&format!("{HOLE}kind = \"constraints\"\nlevel = 1\nr_out = {r}\n")).unwrap());
         assert!(cut("3.2").is_empty() && cut("3.3")[0].contains("which end at 3.2"), "{:?}", cut("3.3"));
+        // and one about the centre of two stars, on the level of their own boxes (it reported H = M = 0)
+        let stars = |x: f64, level: usize| super::cut_shells(&parse(&format!("format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfrom = 1\npoints = 21\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-{x:?}, 0.0, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [{x:?}, 0.0, 0.0]\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"constraints\"\nlevel = {level}\n")).unwrap());
+        assert!(stars(10.0, 2)[0].contains("holds no point of level 2"), "{:?}", stars(10.0, 2));
+        assert!(stars(10.0, 1).is_empty());
         assert!(log.iter().any(|l| l.contains("warning: [[observe 1]] adm: the sphere of radius 3.5")), "{log:?}");
         std::fs::remove_dir_all(&dir).ok();
         assert!(validate(&parse(&two("4.5")).unwrap()).is_err());
