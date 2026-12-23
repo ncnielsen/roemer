@@ -5,6 +5,7 @@ pub mod complex;
 pub mod swsh;
 pub mod analytic;
 pub mod boundary;
+pub mod energy;
 pub mod equations;
 pub mod evolve;
 pub mod memory;
@@ -13,5 +14,7 @@ pub mod worldtube;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod high_mode_tests;
 pub mod cli;
 pub mod observer;

@@ -612,12 +612,12 @@ extern "C" __global__ void mh_to_prim_cells(const double* __restrict__ u, double
 extern "C" __global__ void mh_ghost_check(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, BRICK int nc,
                                           double h, double ox, double oy, double oz, const double* __restrict__ fp, int ghost,
                                           const double* __restrict__ dye, int tab, int* code, int bit) {
-    long ncells = FC_STORED(nc);
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= ncells || !FC_OWNED(p)) return;
-    int c[3] = FC_COORDS(p, nc);
+    FC_NEW_CODE(code, bit)
+    int c[3];
+    long p = fc_ghost_cell(FC_BOX(nc), ghost, c);
+    if (p < 0) return;
     const long st[3] = FC_STRIDES(nc);
-    if (!fc_try_ghost(p, c, st, nc, ghost, code, bit)) return;
+    if (!fc_try_ghost(code, p, c, st, bit)) return;
     const double *up = u + p * 5, *b = bc + p * 3, *m = met + p * MSZ;
     double gamma = tab ? eos_clamp_ye(up[0] > 0.0 ? dye[p] / up[0] : 0.0) : fp[FP_GAMMA];
     double rho_atm = fc_atm_rho(FC_IN_BOX(p, nc), nc, h, ox, oy, oz, fp);
@@ -1025,22 +1025,6 @@ extern "C" __global__ void mh_stress_cells(const double* __restrict__ q, const d
     mh_stress_energy(gamma, met + p * MSZ, qq, bc + p * 3, cs + p * 11);
 }
 
-// fluid_tree's mag_entry: whether entry c holds component k (0–2: A_k, 3: Φ̃) and whether it is active
-__device__ __forceinline__ void mh_entry(int nc, int g, const int* c, int k, bool* exists, bool* active) {
-    bool ex = true, ac = true;
-    for (int a = 0; a < 3; a++) {
-        if (a == k) {
-            ex = ex && c[a] < nc;
-            ac = ac && c[a] >= g && c[a] < nc - g;
-        } else {
-            ex = ex && c[a] <= nc;
-            ac = ac && c[a] >= g && c[a] <= nc - g;
-        }
-    }
-    *exists = ex;
-    *active = ac;
-}
-
 // fluid_tree::mag_weights: along A_k's axis the line-averaged third-order weights, on vertices injection or the cubic
 // Lagrange weights (linear where the four points would leave the parent); returns their number
 __device__ __forceinline__ int mh_weights(int ci, int base, int staggered, int n, int* wi, double* ww) {
@@ -1067,20 +1051,46 @@ __device__ __forceinline__ int mh_weights(int ci, int base, int staggered, int n
     return 2;
 }
 
-// FluidTree::fill_ghosts for the magnetic state: thread t = k·nv + p, every existing, inactive entry of a refined
-// box from its parent's state at the time weights (fluid_tree::prolong_mag)
+// The entry of this thread: component k (0–2: A_k, 3: Φ̃), point c and its place; −1 without one. Component k has nc entries
+// along axis k and nc + 1 along the others (fluid_tree's mag_entry); wanted are the inactive ones. The whole box: one thread for each
+#ifndef FLUID_BLOCKS
+__device__ __forceinline__ long mh_ghost_entry(int nc, int ghost, int* k, int* c) {
+    int n = nc + 1;
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long edges = band_count(nc, n, n, ghost); // the inactive entries of each A_a; the rest of the threads are Φ̃'s
+    if (t >= 3 * edges + band_count(n, n, n, ghost)) return -1;
+    *k = t < 3 * edges ? (int)(t / edges) : 3;
+    band_point(t - *k * edges, *k == 0 ? nc : n, *k == 1 ? nc : n, *k == 2 ? nc : n, ghost, c);
+    return ((long)c[0] * n + c[1]) * n + c[2];
+}
+#else // a block: one thread per stored point and component
+__device__ __forceinline__ long mh_ghost_entry(BRICK int nc, int ghost, int* k, int* c) {
+    int n = nc + 1;
+    long nv = MH_STORED(n), t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= 4 * nv) return -1;
+    *k = t / nv;
+    long p = t % nv;
+    const int at[3] = MH_COORDS(p, n);
+    bool exists = true, active = true;
+    for (int a = 0; a < 3; a++) {
+        c[a] = at[a];
+        int last = a == *k ? nc - 1 : nc;
+        exists = exists && at[a] <= last;
+        active = active && at[a] >= ghost && at[a] <= last - ghost;
+    }
+    return !exists || active || !MH_OWNED(c) ? -1 : p;
+}
+#endif
+
+// FluidTree::fill_ghosts for the magnetic state: every existing, inactive entry (k·nv + p) of a refined box from its
+// parent's state at the time weights (fluid_tree::prolong_mag)
 extern "C" __global__ void mh_ghosts(double* __restrict__ mag, BRICK int nc, const double* __restrict__ m_old, const double* __restrict__ m_new, PATCH_IN int pnc, int offx, int offy, int offz,
                                      double w_old, double w_new, int ghost) {
     int n = nc + 1, pn = pnc + 1;
     long nv = MH_STORED(n), pnv = MH_PARENTS(pn);
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= 4 * nv) return;
-    int k = t / nv;
-    long p = t % nv;
-    int c[3] = MH_COORDS(p, n);
-    bool exists, active;
-    mh_entry(nc, ghost, c, k, &exists, &active);
-    if (!exists || active || !MH_OWNED(c)) return;
+    int k, c[3];
+    long p = mh_ghost_entry(FC_BOX(nc), ghost, &k, c);
+    if (p < 0) return;
     int off[3] = {offx, offy, offz};
     int wi[3][4];
     double ww[3][4];
@@ -1094,7 +1104,7 @@ extern "C" __global__ void mh_ghosts(double* __restrict__ mag, BRICK int nc, con
                 double pm = w_old * m_old[k * pnv + q] + w_new * m_new[k * pnv + q];
                 s += ww[0][x] * ww[1][y] * ww[2][z] * pm;
             }
-    mag[t] = s;
+    mag[k * nv + p] = s;
 }
 
 // FluidTree::restrict for the magnetic state: thread t over the (m + 1)³ parent vertices the child covers (index

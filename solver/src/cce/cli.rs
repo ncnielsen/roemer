@@ -300,6 +300,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
         params.t_start,
         params.t_end
     );
+    // a tensor mode l has Cartesian components up to l + 2 (what the record holds), and moves the angular coordinates' Cartesian
+    // components up to l + 1 (what the evolution filters): cut there, it makes news that is not radiation
+    let sound = (wt.l_max.min(l_record.unwrap_or(params.l_filter)).saturating_sub(2)).min(params.l_filter.saturating_sub(1));
+    if l_out.min(l_max) > sound {
+        println!("  note: the modes l > {sound} of the output are not reliable: mode l needs a record to l + 2 and --l-max of at least l + 3");
+    }
     let clock = std::time::Instant::now();
     let mut cce = Cce::new(params, &wt)?;
     let samples = cce.run()?;
@@ -309,11 +315,16 @@ pub fn run(args: &[String]) -> Result<(), String> {
     output.set_attr("source", &file);
     output.set_attr("worldtube_radius", &format!("{radius}"));
     output.set_attr("cce", &format!("l_max = {l_max}, radial points = {n_radial}, du = {dt}"));
+    let energy = super::energy::energy_by_l(&modes);
+    for (i, e) in energy.iter().enumerate() {
+        output.set_attr(&format!("energy.l{}", i + 2), &format!("{e:.6e}"));
+    }
     let report = add_memory(&mut output, &modes, mass);
     output.write(&path)?;
     let k22 = mode_list(modes.l_max).iter().position(|&(l, m)| (l, m) == (2, 2)).unwrap();
     let peak = modes.strain.iter().map(|v| v[k22].abs()).fold(0.0, f64::max);
     println!("  {} hypersurfaces in {:.1} s; max |h22| = {peak:.4e}; wrote {}", samples.len(), clock.elapsed().as_secs_f64(), path.display());
+    println!("{}", super::energy::report(&energy));
     print_report(report, &modes, mass);
     Ok(())
 }

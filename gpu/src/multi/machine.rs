@@ -20,7 +20,7 @@ pub struct CardNumbers {
     pub computer: usize,
     pub name: String,
     /// As [`set::CARD`].
-    pub values: [Known; 5],
+    pub values: [Known; 6],
 }
 
 /// Every number of the run's machine, complete.
@@ -86,7 +86,7 @@ impl Machine {
             for (k, key) in set::CARD.iter().enumerate() {
                 values.push(first(layers, |l| l.card(c, k, fields)).ok_or_else(|| missing(format!("card {c} ({name})"), key))?);
             }
-            all.push(CardNumbers { computer: *computer, name: name.clone(), values: values.try_into().expect("five numbers") });
+            all.push(CardNumbers { computer: *computer, name: name.clone(), values: values.try_into().expect("every number") });
         }
         let mut links = vec![vec![None; cards.len()]; cards.len()];
         for a in 0..cards.len() {
@@ -148,7 +148,7 @@ impl Machine {
         self.cards[c].values[0].value * 1e9
     }
 
-    /// Seconds for every launch of a stage, whatever its size.
+    /// Seconds for every launch of a stage, beyond the time of its points: a card with too few threads for all its processors idles.
     pub fn launch(&self, c: usize) -> f64 {
         self.cards[c].values[1].value * 1e-6
     }
@@ -166,6 +166,18 @@ impl Machine {
     /// Seconds per point of a band filled from the parent.
     pub fn band(&self, c: usize) -> f64 {
         self.cards[c].values[4].value * 1e-9
+    }
+
+    /// At the outer boundary, more seconds per point of the groups of threads that hold a boundary point ([`super::outer`]).
+    pub fn outer(&self, c: usize) -> f64 {
+        self.cards[c].values[5].value * 1e-9
+    }
+
+    /// The same machine for a box without an outer boundary (a periodic one).
+    pub(super) fn without_boundary(&self) -> Self {
+        let mut m = self.clone();
+        m.cards.iter_mut().for_each(|c| c.values[5].value = 0.0);
+        m
     }
 
     /// Bytes free in the memory of computer `i`'s processor, if known.
@@ -212,7 +224,7 @@ impl Machine {
 
     /// Every number with its source, a line for each card, link and computer.
     pub fn describe(&self) -> Vec<String> {
-        let mut lines: Vec<String> = (0..self.cards.len()).map(|c| format!("{}: {}", self.name(c), in_words(&self.cards[c].values.each_ref().map(Some), &["GB free", "µs per launch", "ns per point and stage", "ns per border point copied", "ns per band point"]))).collect();
+        let mut lines: Vec<String> = (0..self.cards.len()).map(|c| format!("{}: {}", self.name(c), in_words(&self.cards[c].values.each_ref().map(Some), &["GB free", "µs per launch", "ns per point and stage", "ns per border point copied", "ns per band point", "ns more per point at the outer boundary"]))).collect();
         for (a, row) in self.links.iter().enumerate() {
             for (b, l) in row.iter().enumerate().filter_map(|(b, l)| Some((b, l.as_ref()?))) {
                 let how = if self.cards[a].computer == self.cards[b].computer { "" } else { ", over the cable" };

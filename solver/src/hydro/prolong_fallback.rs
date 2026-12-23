@@ -15,7 +15,8 @@
 //!
 //! The metric and the magnetic field are those of the state just filled, so what is tried here is what the next recovery
 //! does; the pressure's first guess is the child's last one. The GPU's kernels
-//! `fc_ghost_check` and `mh_ghost_check` (the trials) and `fc_ghosts` with `bit` (the steps) do the same operations.
+//! `fc_ghost_check` and `mh_ghost_check` (the trials) and `fc_ghosts` with `bit` (the steps) do the same operations, and
+//! `fc_count_fallen` counts the same cells.
 
 use crate::hydro::eos::Eos;
 use crate::hydro::fluid::Cons;
@@ -75,7 +76,8 @@ pub(crate) struct ParentCells<'a> {
 impl CellFluid {
     /// Try the children `cells` (just prolonged with MC from `p`; `bc` the cells' field of a magnetised fluid,
     /// `guess` a cell's first guess of the pressure) and fall back by whole parent cells (module text). Returns how
-    /// many children fell back at all, and how many of those hold the parent's value at the end.
+    /// many children fell back at all, and how many of those hold the parent's value at the end
+    /// ([`crate::hydro::fluid_budget::FluidBudget::fell_back`], `parents_value`).
     pub(crate) fn fall_back(&mut self, cells: &[usize], p: &ParentCells, bc: Option<&[Field3]>, guess: impl Fn(&Self, usize) -> f64 + Sync) -> (usize, usize) {
         if self.prolongation != Prolongation::Mc {
             return (0, 0);
@@ -177,6 +179,12 @@ mod tests {
         let (fell, constant) = f.fall_back(&all, &ParentCells { u: &pu, dye: None, nc: parent.nc, off }, None, |f, q| f.q[q][4]);
         println!("{} of {} children had no primitives; {fell} took minmod slopes, {constant} of them the parent's value", before.len(), all.len());
         assert!(fell >= before.len() && fell < all.len() / 2 && fell % 8 == 0 && constant % 8 == 0);
+        // the counts against the values: a group fell back where one of its children had no primitives, and holds the
+        // parent's value where all eight are equal to it (and MC's were not)
+        let groups: std::collections::HashSet<[usize; 3]> = before.iter().map(|&q| pc(q)).collect();
+        let at = |c: [usize; 3]| pu((c[0] * parent.nc + c[1]) * parent.nc + c[2]);
+        let held = groups.iter().filter(|g| (0..f.u.len()).filter(|&q| pc(q) == **g).all(|q| f.u[q] == at(**g))).count();
+        assert_eq!((fell, constant), (8 * groups.len(), 8 * held));
         assert!(fails(&f).is_empty(), "children without primitives after the fall-back");
         let touched: std::collections::HashSet<[usize; 3]> = before.iter().map(|&q| pc(q)).collect();
         let mut sum = std::collections::HashMap::<[usize; 3], Cons5>::new();
@@ -291,5 +299,60 @@ every = 0.25
             assert!(rows.len() >= 3 && rows.iter().flatten().all(|v| v.is_finite()));
             let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+
+    /// The run's log says every tenth coarse step how many ghost cells fell back since the line before, and at the end how many
+    /// in all: the intervals add up, and a run stopped between two lines and resumed logs the same lines. The output has nothing of it.
+    #[test]
+    fn the_log_counts_the_fall_back() {
+        use crate::run::runner::{run_with, RunOptions};
+        let text = r#"
+format = 2
+[grid]
+spacing = 0.7
+points = 17
+levels = 3
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 7.993e-3
+rho_atm = 1e-10
+velocity = -0.45
+[evolution]
+courant = 0.1
+t_end = 1.1
+[[observe]]
+kind = "fluid"
+every = 0.5
+"#;
+        let rf = crate::run::runfile::parse(text).unwrap();
+        let base = std::env::temp_dir().join(format!("nr_fall_back_log_{}", std::process::id()));
+        let run = |dir: &str, stop: Option<usize>, log: &mut Vec<String>| {
+            run_with(&rf, "star", &base.join(dir), &[], &RunOptions { stop_after_steps: stop, checkpoint_minutes: 1e9, ..Default::default() }, |l| {
+                if l.contains(": since t = ") || l.contains(": fall-back to t = ") {
+                    log.push(l.to_string());
+                }
+            })
+            .unwrap();
+        };
+        let (mut straight, mut resumed) = (Vec::new(), Vec::new());
+        run("a", None, &mut straight);
+        run("b", Some(12), &mut resumed);
+        run("b", None, &mut resumed);
+        println!("{}", straight.join("\n"));
+        assert_eq!(straight, resumed);
+        // (16 steps: a line at step 10, the rest, the total)
+        let counts = |l: &str| -> [u64; 2] {
+            let before = |what: &str| l.split(what).next().unwrap().rsplit([' ', '(']).next().unwrap().parse().unwrap();
+            [before(" ghost cells fell back"), before(" to the parent's value")]
+        };
+        assert!(straight.len() == 3 && straight[2].contains(": fall-back to t = 1.1"));
+        let n: Vec<[u64; 2]> = straight.iter().map(|l| counts(l)).collect();
+        assert_eq!([n[0][0] + n[1][0], n[0][1] + n[1][1]], n[2]);
+        assert!(n[0][0] > 0 && n[1][0] > 0 && n[2][0] >= n[2][1], "{n:?}");
+        let o = crate::run::output::RunOutput::read(&base.join("a/star.h5")).unwrap();
+        assert!(o.attrs().all(|(_, v)| !v.contains("fell back")) && o.series("fluid_interventions").unwrap().columns == crate::hydro::fluid_budget::columns());
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

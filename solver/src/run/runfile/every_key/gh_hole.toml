@@ -1,0 +1,43 @@
+# generalized harmonic: a black hole, excised
+format = 3
+[grid]
+spacing = 0.4
+points = 33
+levels = 2
+centre = [0.0, 0.0, 0.0]
+boundary = "fixed"
+follow = true
+[initial_data]
+kind = "kerr_schild"
+mass = 1.0
+spin = 0.1
+position = [0.0, 0.0, 0.0]
+velocity = [0.0, 0.0, 0.0]
+[evolution]
+formulation = "gh"
+t_end = 1.0
+courant = 0.25
+dissipation = 0.1
+[evolution.gh]
+gamma0 = 1.0
+gauge_source = "initial"
+mu_l = 0.1
+mu_s = 0.0
+exponent = 0.5
+shift_term = true
+[excision]
+radius = 1.4
+from_horizon = true
+buffer = 0.7
+scheme = "copy"
+[device]
+kind = "gpu"
+gpus = 1
+computers = []
+machine = "machine.toml"
+[[observe]]
+kind = "constraints"
+every = 0.5
+[[observe]]
+kind = "horizon"
+every = 0.5

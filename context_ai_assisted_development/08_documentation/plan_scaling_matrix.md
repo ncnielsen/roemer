@@ -210,6 +210,10 @@ The kernels are compiled for the RX 9070 XT (gfx1201) with AMD's run-time compil
   `z4c_rhs_point` was separate in the Proca field's block kernels. Its HIP side opens one card only.
   Joined on 23 December: the block kernels with five kinds of matter and those of the periodic box are in the test's list, and no function is left separate
   (ROCm 10.2.0; largest stack 4544 bytes, Proca field). Still not run on a card.
+- **Ubuntu 26.04's own packages** (`libamdhip64-7`, `libhiprtc7` 7.1.0, `libamd-comgr3` 7.1.1; the test machine's system, 16 GB of memory, 16 GB card): all 24 programs
+  compile, no separate function, rounding and denormals as wanted, largest stack 17.1 kB, every fused operation of the spacetime kernels explained as above; no fused
+  operation in the intermediate code of the magnetised star's, superradiance and sGB programs. Memory, by emulation and from the arrays: 16 GB should be enough for every test (90 of 153 were measured for 15 seconds only);
+  the script skips or stops a test that lacks memory and says so. Tests built elsewhere are packed by `gpu/amd/pack_tests.sh`. No marks were fixed beforehand for this part.
 
 ### 0.15: vacuum on several cards
 

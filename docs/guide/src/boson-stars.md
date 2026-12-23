@@ -48,12 +48,13 @@ system in polar-areal coordinates (Helfer et al. eqs. 21–29, L&P eqs. 34–36)
 (no node), continues the field by its exponential tail beyond the radius where the shooting solutions separate,
 and gives the ADM mass M, the boson number N, the frequency ω (lapse → 1 at infinity), the areal radius r₉₉ holding
 99 % of the mass, the compactness max m(r)/r, and the profile in isotropic coordinates (Helfer et al. eqs. 31–34).
-The masses and frequencies agree with the published stars of Helfer et al. and Evstafyeva et al. 2023 (tests
-`boson_star::tests`; the comparison: [Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
+The masses and frequencies agree with the published stars of Helfer et al. and Evstafyeva et al. 2023 within 0.1 %, which is not
+always the last digit printed there: for σ₀ = 0.2, A_ctr = 0.17 the mass is 0.71306 against 0.7134. A second program, written from
+the papers' equations, gives this code's values to 2·10⁻⁶ (tests `boson_star::tests`; the comparison: [Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
 
 One remark on the sources: in the polar-areal system the radial-pressure term of Φ′ carries the factor X² = (1 − 2m/r)⁻¹ (as in L&P eq. 35 and
 the Tolman–Oppenheimer–Volkoff form Φ′ = (m + 4πr³p)/(r(r − 2m))). Read without it, Helfer et al.'s eq. 25
-gives other stars (the solitonic model σ₀ = 0.2, A_ctr = 0.17 with M = 1.05 instead of 0.713); with it, their Table 1 comes out.
+gives other stars (the solitonic model σ₀ = 0.2, A_ctr = 0.17 with M = 1.05 instead of 0.713); with it, their Table 1 comes out within 0.1 %.
 
 The stable branch lies at amplitudes below the maximum mass, the unstable branch above it.
 

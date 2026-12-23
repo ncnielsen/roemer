@@ -1,0 +1,44 @@
+# scalar–Gauss–Bonnet: a black hole, excised
+format = 3
+[grid]
+spacing = 0.4
+points = 33
+levels = 2
+[initial_data]
+kind = "kerr_schild"
+mass = 1.0
+spin = 0.1
+[evolution]
+formulation = "sgb"
+t_end = 1.0
+courant = 0.25
+dissipation = 0.5
+[evolution.sgb]
+lambda = 0.01
+a_tilde = 0.2
+a_hat = 0.4
+kappa = -1.0
+shift_term = true
+[excision]
+radius = 1.1
+switch_off = [1.4, 1.9]
+[device]
+kind = "gpu"
+gpus = 1
+computers = []
+machine = "machine.toml"
+[[observe]]
+kind = "horizon"
+every = 0.5
+[[observe]]
+kind = "constraint"
+every = 0.5
+[[observe]]
+kind = "fields"
+every = 0.5
+fields = ["phi"]
+levels = "all"
+stride = 1
+precision = "double"
+plane = "xy"
+plane_at = 0.0

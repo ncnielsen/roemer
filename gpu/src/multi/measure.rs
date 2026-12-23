@@ -7,6 +7,7 @@ use super::here::Here;
 use super::layout::{BoxAt, Interpolation, LevelPlan};
 use super::link::{Kind, Link, Tag, What};
 use super::machine::{Layer, Machine};
+use super::outer::groups;
 use super::route::{List, Major, Slots};
 use super::stage::Flat;
 use super::tree::{launch_band, FromParent};
@@ -17,8 +18,11 @@ use std::time::Instant;
 const EMULATED: bool = cfg!(all(feature = "emulate", not(feature = "hip")));
 /// Seconds for all cards of a computer together, compiling not counted.
 const BUDGET: f64 = if EMULATED { 0.1 } else { 3.0 };
-/// Points per side of the blocks whose stage is timed, the largest if [`MOST_BYTES`] allow.
-const SIDES: [usize; 3] = if EMULATED { [8, 12, 16] } else { [16, 32, 64] };
+/// Points per side of the block whose stage gives the time per point, if [`MOST_BYTES`] allow: all of a card's processors are busy.
+const LARGE_SIDE: usize = if EMULATED { 16 } else { 64 };
+/// Those of small ones, one round of all of them: the cost of a launch, which jumps with the size where another turn of the card's
+/// processors is needed, is what they take longer on average.
+const SMALL_SIDES: &[usize] = if EMULATED { &[6, 8, 10, 12] } else { &[24, 27, 30, 33, 36, 39] };
 /// Of a card's memory, at most, freed again.
 const MOST_BYTES: usize = 190_000_000;
 /// Values in a message whose bandwidth is measured (8 MB), and rounds of a small one and of a large one.
@@ -49,28 +53,35 @@ impl Timings {
     }
 }
 
-/// The timings of a card: stages of blocks of so many points, a border's and a band's seconds per point.
+/// The timings of a card: a stage of a large block and its points; a round of small ones, their number and points; a stage of a whole
+/// box and the points of its groups of threads ([`groups`]); a border's and a band's seconds per point.
 #[derive(Clone, Debug, Default)]
 pub(super) struct CardTimings {
-    pub stages: [(f64, Timings); 3],
+    pub large: (f64, Timings),
+    pub small: ([f64; 2], Timings),
+    pub whole: ([f64; 2], Timings),
     pub border: Timings,
     pub band: Timings,
 }
 
 impl CardTimings {
     pub fn scatter(&self) -> f64 {
-        self.stages.iter().map(|s| &s.1).chain([&self.border, &self.band]).map(Timings::scatter).fold(1.0, f64::max)
+        [&self.large.1, &self.small.1, &self.whole.1, &self.border, &self.band].map(Timings::scatter).into_iter().fold(1.0, f64::max)
     }
 
-    /// Microseconds per launch, nanoseconds per point and stage, per border point, per band point.
-    pub fn numbers(&self) -> Result<[f64; 4], String> {
-        let times = self.stages.each_ref().map(|(points, t)| (*points, t.smallest()));
-        let (launch, point) = match line(&times) {
-            // (of timings that are not trusted anyway, the largest block's)
-            Err(_) if self.scatter() > TRUSTED => (0.0, times[0].1 / times[0].0),
-            fit => fit?,
-        };
-        Ok([1e6 * launch, 1e9 * point, 1e9 * self.border.smallest(), 1e9 * self.band.smallest()])
+    /// Microseconds per launch; nanoseconds per point and stage, per border point, per band point, and more per point at the outer
+    /// boundary.
+    pub fn numbers(&self) -> Result<[f64; 5], String> {
+        let point = self.large.1.smallest() / self.large.0;
+        if !(point > 0.0 && point.is_finite()) {
+            return Err(format!("the timing of a card makes no sense: {self:?}"));
+        }
+        let [launches, points] = self.small.0;
+        // (not measurable: nothing)
+        let launch = ((self.small.1.smallest() - point * points) / launches).max(0.0);
+        let [inner, outer] = self.whole.0;
+        let more = ((self.whole.1.smallest() - launch - point * inner) / outer).max(0.0);
+        Ok([1e6 * launch, 1e9 * point, 1e9 * self.border.smallest(), 1e9 * self.band.smallest(), 1e9 * more])
     }
 }
 
@@ -94,44 +105,48 @@ fn time(card: &Card, budget: f64, all: &mut Timings, mut f: impl FnMut() -> Resu
     Ok(())
 }
 
-/// Seconds per launch and per point of a line through (points, seconds), each time as important in proportion.
-pub(super) fn line(times: &[(f64, f64)]) -> Result<(f64, f64), String> {
-    let (mut w, mut wx, mut wxx, mut wt, mut wxt) = (0.0, 0.0, 0.0, 0.0, 0.0);
-    for &(x, t) in times {
-        let k = 1.0 / (t * t);
-        (w, wx, wxx, wt, wxt) = (w + k, wx + k * x, wxx + k * x * x, wt + k * t, wxt + k * x * t);
-    }
-    let point = (w * wxt - wx * wt) / (w * wxx - wx * wx);
-    let launch = (wt - point * wx) / w;
-    // (a launch costs nothing measurable: the line through 0)
-    let (launch, point) = if launch < 0.0 { (0.0, wxt / wxx) } else { (launch, point) };
-    if point > 0.0 && point.is_finite() { Ok((launch, point)) } else { Err(format!("the timing of a card makes no sense: {times:?} (points, seconds)")) }
-}
-
-/// Points per side of the largest timed block with `nf` fields.
-fn largest_side(nf: usize) -> usize {
-    (SIDES[0]..=SIDES[2]).rev().step_by(4).find(|&s| Flat::bytes(nf, s) <= MOST_BYTES).unwrap_or(SIDES[0])
+/// The largest side from `most` down with at most [`MOST_BYTES`].
+fn largest(most: usize, bytes: impl Fn(usize) -> usize) -> usize {
+    (SMALL_SIDES[SMALL_SIDES.len() - 1]..=most).rev().step_by(4).find(|&s| bytes(s) <= MOST_BYTES).unwrap_or(SMALL_SIDES[SMALL_SIDES.len() - 1])
 }
 
 /// Time `card` with `nf` fields per point.
 fn speed(card: &Card, nf: usize, budget: f64) -> Result<CardTimings, String> {
-    let sides = [largest_side(nf), SIDES[1], SIDES[0]];
-    let mut found = CardTimings { stages: sides.map(|s| (s.pow(3) as f64, Timings::default())), ..CardTimings::default() };
+    let (side, n) = (largest(LARGE_SIDE, |s| Flat::bytes(nf, s)), largest(LARGE_SIDE + 1, |n| Flat::bytes_of_box(nf, n)));
+    let cube = |s: usize| s.pow(3) as f64;
+    let mut found = CardTimings::default();
+    found.large.0 = cube(side);
+    found.small.0 = [SMALL_SIDES.len() as f64, SMALL_SIDES.iter().map(|s| cube(*s)).sum()];
+    found.whole.0 = groups(&Brick { lo: [0; 3], hi: [n; 3] }, n);
     let share = budget / PASSES as f64;
     for pass in 0..PASSES {
         // the largest first: an idle card needs a moment to reach its clock
-        for (k, side) in sides.into_iter().enumerate() {
-            let mut flat = Flat::new(card, nf, side)?;
-            if pass + k == 0 {
-                time(card, 0.2 * budget, &mut Timings::default(), || flat.launch(card, 128))?;
-            }
-            time(card, 0.15 * share, &mut found.stages[k].1, || flat.launch(card, 128))?;
-            card.synchronize()?;
+        let mut flat = Flat::new(card, nf, side)?;
+        if pass == 0 {
+            time(card, 0.2 * budget, &mut Timings::default(), || flat.launch(card, 128))?;
         }
+        time(card, 0.15 * share, &mut found.large.1, || flat.launch(card, 128))?;
+        time(card, 0.15 * share, &mut found.small.1, || SMALL_SIDES.iter().try_for_each(|s| flat.launch_part(card, 128, *s)))?;
+        drop(flat);
+        card.synchronize()?;
+        let mut whole = Flat::of_box(card, nf, n)?;
+        time(card, 0.15 * share, &mut found.whole.1, || whole.launch(card, 128))?;
+        drop(whole);
+        card.synchronize()?;
         layer(card, nf, 0.1 * share, &mut found.border)?;
         band(card, nf, 0.15 * share, &mut found.band)?;
+        // (the driver gives back what is freed when it is waited for)
+        card.synchronize()?;
     }
     Ok(found)
+}
+
+/// Run both kernels of a stage once. The driver sets their stack aside at their first launch and keeps it: after this the card's free
+/// memory is what a run can have.
+fn first_launches(card: &Card, nf: usize) -> Result<(), String> {
+    Flat::new(card, nf, SMALL_SIDES[0])?.launch(card, 128)?;
+    Flat::of_box(card, nf, SMALL_SIDES[0])?.launch(card, 128)?;
+    card.synchronize()
 }
 
 /// Add timings of one thing with `points` points, in seconds per point.
@@ -144,7 +159,7 @@ fn per_point(all: &mut Timings, points: usize, f: impl FnOnce(&mut Timings) -> R
 
 /// Seconds per point to pack and unpack a layer of 3 × 64² points.
 fn layer(card: &Card, nf: usize, budget: f64, all: &mut Timings) -> Result<(), String> {
-    let side = SIDES[2];
+    let side = LARGE_SIDE;
     let stored = Brick { lo: [0; 3], hi: [9, side, side] };
     let layer = Brick { lo: [3, 0, 0], hi: [6, side, side] };
     let slots = Slots { at: layer.iter().map(|i| stored.index(i) as i32).collect(), slot: (0..layer.points() as i32).collect() };
@@ -160,12 +175,12 @@ fn layer(card: &Card, nf: usize, budget: f64, all: &mut Timings) -> Result<(), S
 
 /// Seconds per point to fill the band of a block of 65³ points, a whole box, from its parent.
 fn band(card: &Card, nf: usize, budget: f64, all: &mut Timings) -> Result<(), String> {
-    let n = SIDES[2] + 1;
+    let n = LARGE_SIDE + 1;
     let whole = |n: usize, h: f64| {
         let bx = BoxAt { n, h, origin: [0.0; 3], parent: 0 };
         LevelPlan::on_cards(vec![bx], vec![Cuts::in_pieces(n, [1; 3])], |b| vec![0; b.len()])
     };
-    let (up, level) = (whole(SIDES[2] / 2 + 17, 0.5), whole(n, 0.25));
+    let (up, level) = (whole(LARGE_SIDE / 2 + 17, 0.5), whole(n, 0.25));
     let (interior, spot) = (level.boxes[0].interior(), level.spots[0]);
     let ip = Interpolation::new(&level, &up, &spot, false, |i| !interior.contains(i))?.ok_or("a box without a band")?;
     let from = FromParent::new(card, &ip, WHAT)?;
@@ -244,8 +259,10 @@ fn this_computer(cards: &Here<Card>, nf: usize, timed: bool) -> Result<Set, Stri
     let mut found = Set { computers: vec![[free_processor_memory_gb(), cores(), Some(rayon::current_num_threads() as f64)]], fields: Some(nf), ..Set::default() };
     let all: Vec<&Card> = cards.iter().collect();
     for card in &all {
+        // (without memory even for that the plan is refused, and says what it needs)
+        _ = first_launches(card, nf);
         let free = card.gpu.ctx.mem_get_info().map_err(err)?.0 as f64 / 1e9;
-        found.cards.push(set::Card { computer: 0, name: Some(card.name.clone()), values: [Some(free), None, None, None, None], scatter: None });
+        found.cards.push(set::Card { computer: 0, name: Some(card.name.clone()), values: [Some(free), None, None, None, None, None], scatter: None });
     }
     if timed {
         for (card, found) in all.iter().zip(&mut found.cards) {
@@ -312,7 +329,7 @@ pub(super) fn machine(cards: &Here<Card>, names: &[(usize, String)], nf: usize, 
     let names: Vec<(usize, String)> = names.iter().enumerate().map(|(c, n)| ((c >= own) as usize, n.1.clone())).collect();
     let layers = |found: Vec<Layer>| given.iter().cloned().chain(found).collect::<Vec<_>>();
     // would the memory alone do?
-    let memory = Set { cards: vec![set::Card { values: [Some(1.0), None, None, None, None], ..Default::default() }; names.len()], ..Set::default() };
+    let memory = Set { cards: vec![set::Card { values: [Some(1.0), None, None, None, None, None], ..Default::default() }; names.len()], ..Set::default() };
     let timed = Machine::complete(nf, &names, &layers(vec![Layer::new("", memory)])).is_err();
     if let Some(link) = link {
         link.say(Kind::Command, vec![timed as u8])?;

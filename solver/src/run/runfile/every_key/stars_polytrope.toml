@@ -1,0 +1,14 @@
+# a star of kind "stars" with its own polytrope
+format = 3
+[grid]
+spacing = 2.0
+points = 33
+levels = 2
+[initial_data]
+kind = "stars"
+gamma = 2.0
+[[initial_data.star]]
+k = 100.0
+rho_c = 1.28e-3
+[evolution]
+t_end = 1.0

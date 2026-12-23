@@ -1,0 +1,15 @@
+# stars from LORENE, with a table: read as far as the table's file, which is not there
+format = 3
+[grid]
+spacing = 2.0
+points = 65
+levels = 2
+[initial_data]
+kind = "lorene"
+file = "no-such-file.values"
+[[initial_data.star_centre]]
+position = [-15.0, 0.0, 0.0]
+[[initial_data.star_centre]]
+position = [15.0, 0.0, 0.0]
+[evolution]
+t_end = 1.0

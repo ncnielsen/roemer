@@ -24,6 +24,12 @@ so the results stay computationally equivalent (identical to the last bit) to th
 To give you a sense of scale, on an RTX 4090 (24 GB) that is up to about 38 million points (a 335³ grid) with the
 low-storage integrator.
 
+## Refined boxes on the card
+
+A refined box takes the points near its faces, a band three points wide in vacuum, from the box around it. The card starts one
+thread for each point of that band and none for the points inside. For a binary black hole on seven boxes (four of
+81³ and three of 97³ points) an RTX 4090 needs 6.4 s for a coarse step, 1.4 s of it for these fills.
+
 ## RAM expansion
 
 With RAM expansion, one run on one graphics card can have a grid larger than the card's own memory: the computer's main
@@ -80,16 +86,16 @@ those used without it, in the same order; only where the values wait between use
 computationally equivalent to those without it and the processor's. Checkpoints are the same files too: the key is not part of a
 run's identity, so you can resume a run with or without it.
 
-`roemer check` tells you what a run would do, at the start and after the chains' boxes merge (a cube of 2n − 1
-points per chain level). For the frontier coarse file with the key:
+`roemer check` tells you what a run would do, at the start and after the chains' boxes merge (a cube with
+room for both boxes at any orientation: at most 1 + √2 times a chain box's width, when they meet on a diagonal). For the frontier coarse file with the key:
 
 ```text
 on the GPU about 16.43 GB of its memory at the start (15.70 GB of buffers, 0.33 GB the table, 0.40 GB the driver's
-context), 23.74 GB after the stars' finest boxes merge into one of 137³ (about 24.17 GB at the merger itself, while
+context), 33.90 GB after the stars' finest boxes merge into one of 169³ (about 34.32 GB at the merger itself, while
 the old boxes still exist); 0.79 GB more with the failure ring kept once a horizon exists (...); at the start with
 RAM expansion: every box on the card, the work arrays pooled: about 13.19 GB of a budget of 24.04 GB (without RAM
-expansion 15.70 GB), nothing streamed (...); after the merger with RAM expansion: every box on the card, the work
-arrays pooled: about 20.35 GB of a budget of 24.04 GB (without RAM expansion 23.01 GB), nothing streamed (...)
+expansion 15.70 GB), nothing streamed (...); after the merger with RAM expansion: levels 1–8 in host memory; the card
+about 25.49 GB of a budget of 24.04 GB (more than the budget: even with every box streamed the tree does not fit it) (...)
 ```
 
 Without `memory_budget_gb` it plans for a 24 GiB card; at run time the card's own free memory decides, and the
@@ -104,7 +110,8 @@ memory_budget_gb = 16
 
 What does streaming cost? It depends on how many levels go to the host, because each level down steps twice as
 often. `roemer check` estimates the bytes per coarse step (on the high side: every buffer a box brings for an
-operation counts in full). For the frontier run after the merger:
+operation counts in full). For the frontier run with a merged box of 137³ (what `check` assumed before 0.14; stars that meet on a
+diagonal give up to 169³, and more is streamed):
 
 | Budget for the tree | On the host | Streamed per coarse step (to the card, back) | Copy time per coarse step (PCIe 4, PCIe 3) |
 |---|---|---|---|
@@ -117,8 +124,7 @@ operation counts in full). For the frontier run after the merger:
 the run's own seconds per coarse step: the first two rows cost a few per cent; streaming the finest level, which
 steps 128 times per coarse step, costs as much as the computing.
 
-These are estimates, not yet measured on a card. On the RTX 4090 with nothing else on it the run doesn't stream at
-all.
+These are estimates, not yet measured on a card.
 
 If the budget is too small even for streaming every box (it needs room for the shared work arrays, the largest work
 arrays of a step and two boxes at a time), the plan says so and every box streams; the run goes on. Vacuum trees
@@ -171,10 +177,11 @@ At the start of a run on several cards, and again when it resumes, every compute
 | Number | Key in `machine` |
 |---|---|
 | Free memory of each card, as the driver reports it | `free_memory_gb` |
-| Time of a launch, whatever its size | `launch_us` |
+| Time a launch takes beyond that of its points | `launch_us` |
 | Time per point and Runge–Kutta stage | `point_ns` |
 | Time per border point, packed and unpacked | `halo_point_ns` |
 | Time per point of a box's outer band, filled from the coarser level | `band_point_ns` |
+| Time more per point where a group of 32 threads holds a point of the outer boundary | `outer_point_ns` |
 | Delay and speed of the copies between two cards, in one computer or over the cable | `delay_us`, `gb_per_s` |
 | Free processor memory, cores and threads | `free_memory_gb`, `cores`, `threads` |
 

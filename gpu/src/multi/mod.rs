@@ -30,6 +30,7 @@ mod measure;
 pub mod memory;
 pub mod model;
 mod moves;
+mod outer;
 pub mod pair;
 #[doc(hidden)]
 pub mod parts;

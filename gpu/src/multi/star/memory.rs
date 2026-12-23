@@ -31,7 +31,8 @@ pub(in super::super) struct Physics {
     pub newrad: bool,
 }
 
-/// The blocks of `levels` in words ([`describe_blocks`]), and the bytes on each of the cards, whose speeds these are.
+/// The blocks of `levels` in words ([`describe_blocks`]), and the bytes on each of the cards, whose speeds these are, with even shares.
+/// A run needs no more: shares that follow the matter are taken only where they fit.
 pub(in super::super) fn bytes(levels: &[Vec<BoxAt>], run: Physics, options: &Options, speeds: &[f64]) -> Result<(String, Vec<u64>), String> {
     let plans: Vec<StarPlan> = levels.iter().map(|boxes| StarPlan::new(boxes.clone(), halo_above(run.ghost), options, speeds)).collect();
     bytes_of(&plans, levels, run, speeds.len())

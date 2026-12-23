@@ -629,3 +629,83 @@ fn keys_without_effect_are_refused_by_name() {
     refused(&GH_RUN_FILE.replace("kind = \"horizon\"", "kind = \"constraints\""), "[excision] from_horizon");
     super::runfile::parse(&GH_RUN_FILE.replace("gamma0 = 1.0", "gamma0 = 1.0\nmu_l = 0.3\nexponent = 0.4")).unwrap();
 }
+
+/// Every number of a GH file with a value that makes no sense is refused; the message names the key and the value.
+#[test]
+fn impossible_numbers_are_refused_by_name() {
+    let wave = GH_RUN_FILE
+        .replace("kind = \"kerr_schild\"\nmass = 1.0", "kind = \"gauge_wave\"\namplitude = 0.01")
+        .replace("[excision]\nradius = 1.4\nfrom_horizon = true\nbuffer = 0.7\n", "")
+        .replace("follow = true\n", "");
+    super::runfile::parse(&wave).unwrap();
+    let mut bad = Vec::new();
+    // (the file, a line of it, its replacement, the key and the value the message must name)
+    let mut refused = |text: &str, a: &str, b: &str, key: &str, value: &str| {
+        assert!(text.contains(a), "{a}");
+        match super::runfile::parse(&text.replacen(a, b, 1)) {
+            Ok(_) => bad.push(format!("{b}: accepted")),
+            Err(e) if !(e.contains(key) && e.contains(value)) => bad.push(format!("{b}: does not name {key} and {value}: {e}")),
+            Err(_) => {}
+        }
+    };
+    let hole = GH_RUN_FILE;
+    for (line, key, values) in [
+        ("spacing = 0.4", "spacing", &["0", "-0.4", "nan", "inf"][..]),
+        ("points = 33", "points", &["15.7", "nan", "-33", "9", "1e30"]),
+        ("levels = 2", "levels", &["1.9", "0", "-1", "nan", "1e30"]),
+        ("mass = 1.0", "mass", &["0", "-1", "nan", "inf"]),
+        ("t_end = 1.0", "t_end", &["0", "-0.2", "nan", "inf"]),
+        ("courant = 0.25", "courant", &["0", "-0.25", "5", "0.8", "nan"]),
+        ("dissipation = 0.1", "dissipation", &["-3", "3.8", "nan"]),
+        ("gamma0 = 1.0", "gamma0", &["-1", "nan", "inf"]),
+        ("radius = 1.4", "radius", &["0", "-1", "nan", "inf"]),
+        ("buffer = 0.7", "buffer", &["0", "1", "nan"]),
+        ("every = 0.5", "every", &["0", "-1", "nan", "inf"]),
+    ] {
+        for v in values {
+            let shown = match *v { "nan" => "NaN".to_string(), "1e30" => "1".into(), v => v.parse::<f64>().unwrap().to_string() };
+            refused(hole, line, &format!("{key} = {v}"), key, &shown);
+        }
+    }
+    for (b, key, value) in [
+        ("mass = 1.0\nspin = 1.0", "spin", "1"),
+        ("mass = 1.0\nspin = nan", "spin", "NaN"),
+        ("mass = 1.0\nposition = [0.0, nan, 0.0]", "position", "NaN"),
+        ("mass = 1.0\nvelocity = [0.0, nan, 0.0]", "velocity", "NaN"),
+        ("mass = 1.0\nvelocity = [0.0, 1.0, 0.0]", "velocity", "1"),
+    ] {
+        refused(hole, "mass = 1.0", b, key, value);
+    }
+    refused(hole, "levels = 2", "levels = 2\ncentre = [inf, 0.0, 0.0]", "centre", "inf");
+    for k in ["mu_l", "mu_s"] {
+        refused(hole, "gamma0 = 1.0", &format!("{k} = nan"), k, "NaN");
+    }
+    refused(hole, "gamma0 = 1.0", "mu_l = 0.3\nexponent = nan", "exponent", "NaN");
+    for v in ["1.0", "-1.5", "nan"] {
+        let shown = if v == "nan" { "NaN".into() } else { v.parse::<f64>().unwrap().to_string() };
+        refused(&wave, "amplitude = 0.01", &format!("amplitude = {v}"), "amplitude", &shown);
+        refused(&wave.replace("gauge_wave", "linear_wave"), "amplitude = 0.01", &format!("amplitude = {v}"), "amplitude", &shown);
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    // whole numbers written as 17.0, and the largest courant that ran, stay accepted
+    let rf = super::runfile::parse(&hole.replace("points = 33", "points = 33.0").replace("levels = 2", "levels = 2.0").replace("courant = 0.25", "courant = 0.75")).unwrap();
+    assert_eq!((rf.points, rf.levels, rf.courant), (33, 2, 0.75));
+}
+
+/// `t_end` that is not a whole number of steps: the output states the time reached.
+#[test]
+fn the_time_reached_is_reported() {
+    let wave = "format = 3\n[grid]\nspacing = 0.5\npoints = 13\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 0.3\n[[observe]]\nkind = \"constraints\"\nevery = 0.125\n";
+    let dir = std::env::temp_dir().join(format!("gh_end_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut log = Vec::new();
+    super::run::run(wave, "short", &dir, &[], None, 1e9, &mut |l| log.push(l.to_string())).unwrap();
+    super::run::run(&wave.replace("t_end = 0.3", "t_end = 0.25"), "whole", &dir, &[], None, 1e9, &mut |_| {}).unwrap();
+    let read = |n: &str| crate::run::output::RunOutput::read(&dir.join(format!("{n}.h5"))).unwrap();
+    let (a, b) = (read("short"), read("whole"));
+    assert_eq!(b.attr("result"), Some("completed to t = 0.25"));
+    assert_eq!(a.series("constraints").unwrap().rows, b.series("constraints").unwrap().rows, "the steps are the same");
+    assert_eq!(a.attr("result"), Some("completed to t = 0.25 (t_end = 0.3 is not a whole number of steps of 0.125)"));
+    assert!(log.iter().any(|l| l.contains("t = 0.25 (t_end = 0.3 is not")), "{log:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

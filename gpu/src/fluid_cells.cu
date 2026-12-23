@@ -505,13 +505,36 @@ __device__ __forceinline__ bool fc_group_has(const int* code, long p, const int*
     return false;
 }
 
-// Whether cell p is to be tried for `bit` (1: every ghost cell, the others' code cleared; 2: the ghost cells of the
-// parent cells that fell back to minmod; 4: those that took the parent's value)
-__device__ __forceinline__ bool fc_try_ghost(long p, const int* c, const long* st, int nc, int ghost, int* code, int bit) {
-    if (bit == 1) code[p] = 0;
+// The ghost cell c of this thread and its place; −1 without one. The whole box: one thread per ghost cell (band.cu)
+#ifndef FLUID_BLOCKS
+#define FC_BOX(n) n                                      // the box as the argument of a function
+#define FC_NEW_CODE(code, bit)                           // `code` is zero before bit 1
+__device__ __forceinline__ long fc_ghost_cell(int nc, int ghost, int* c) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= band_count(nc, nc, nc, ghost)) return -1;
+    band_point(t, nc, nc, nc, ghost, c);
+    return ((long)c[0] * nc + c[1]) * nc + c[2];
+}
+#else // a block: one thread per stored cell
+#define FC_BOX(n) n, sx, sy, sz, mx, my, mz, lx, ly, lz, px, py, pz
+#define FC_NEW_CODE(code, bit) { long t = (long)blockIdx.x * blockDim.x + threadIdx.x; if (bit == 1 && t < FC_STORED(nc)) code[t] = 0; }
+__device__ __forceinline__ long fc_ghost_cell(BRICK int nc, int ghost, int* c) {
+    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (p >= FC_STORED(nc) || !FC_OWNED(p)) return -1;
+    const int at[3] = FC_COORDS(p, nc);
     bool active = true;
-    for (int a = 0; a < 3; a++) active = active && c[a] >= ghost && c[a] < nc - ghost;
-    return !active && (bit == 1 || fc_group_has(code, p, c, st, bit >> 1));
+    for (int a = 0; a < 3; a++) {
+        c[a] = at[a];
+        active = active && at[a] >= ghost && at[a] < nc - ghost;
+    }
+    return active ? -1 : p;
+}
+#endif
+
+// Whether ghost cell c, at place p, is to be tried for `bit` (1: every ghost cell; 2: the ghost cells of the parent cells
+// that fell back to minmod; 4: those that took the parent's value)
+__device__ __forceinline__ bool fc_try_ghost(const int* code, long p, const int* c, const long* st, int bit) {
+    return bit == 1 || fc_group_has(code, p, c, st, bit >> 1);
 }
 
 // solver::prolong_fallback, first half: sets `bit` in code[p] for a ghost cell that has no primitives without a repair
@@ -519,12 +542,12 @@ __device__ __forceinline__ bool fc_try_ghost(long p, const int* c, const long* s
 extern "C" __global__ void fc_ghost_check(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, BRICK int nc,
                                           double h, double ox, double oy, double oz, const double* __restrict__ fp, int ghost,
                                           const double* __restrict__ dye, int tab, int* code, int bit) {
-    long ncells = FC_STORED(nc);
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= ncells || !FC_OWNED(p)) return;
-    int c[3] = FC_COORDS(p, nc);
+    FC_NEW_CODE(code, bit)
+    int c[3];
+    long p = fc_ghost_cell(FC_BOX(nc), ghost, c);
+    if (p < 0) return;
     const long st[3] = FC_STRIDES(nc);
-    if (!fc_try_ghost(p, c, st, nc, ghost, code, bit)) return;
+    if (!fc_try_ghost(code, p, c, st, bit)) return;
     const double* up = u + p * 5;
     double gamma = tab ? eos_clamp_ye(up[0] > 0.0 ? dye[p] / up[0] : 0.0) : fp[FP_GAMMA];
     if (!fl_recovers(gamma, fc_atm_rho(FC_IN_BOX(p, nc), nc, h, ox, oy, oz, fp), fp + FP_ATM, met + p * MSZ, up, q[p * 5 + 4])) code[p] |= bit;
@@ -542,14 +565,10 @@ extern "C" __global__ void fc_ghost_check(const double* __restrict__ u, const do
 // whose children has `bit` in `code` (fc_ghost_check, mh_ghost_check); mode 2 gives the parent's value.
 extern "C" __global__ void fc_ghosts(double* __restrict__ u, BRICK int nc, const double* __restrict__ u_old, const double* __restrict__ u_new,
                                      PATCH int pnc, int offx, int offy, int offz, double w_old, double w_new, int ghost, int nv, int mode, const int* __restrict__ code, int bit) {
-    long ncells = FC_STORED(nc);
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= ncells || !FC_OWNED(p)) return;
-    int c[3] = FC_COORDS(p, nc);
+    int c[3];
+    long p = fc_ghost_cell(FC_BOX(nc), ghost, c);
+    if (p < 0) return;
     const long st[3] = FC_STRIDES(nc);
-    bool active = true;
-    for (int a = 0; a < 3; a++) active = active && c[a] >= ghost && c[a] < nc - ghost;
-    if (active) return;
     if (bit != 0 && !fc_group_has(code, p, c, st, bit)) return;
     int off[3] = {offx, offy, offz};
     int pc[3];

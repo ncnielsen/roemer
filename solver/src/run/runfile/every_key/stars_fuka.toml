@@ -1,0 +1,20 @@
+format = 3
+[grid]
+spacing = 2.0
+points = 65
+levels = 2
+[initial_data]
+kind = "fuka"
+file = "no-such-file.values"
+gamma = 2.0
+eos_tolerance = 0.01
+[[initial_data.star_centre]]
+position = [-15.0, 0.0, 0.0]
+[[initial_data.star_centre]]
+position = [15.0, 0.0, 0.0]
+[evolution]
+t_end = 1.0
+[device]
+kind = "gpu"
+ram_expansion = "auto"
+memory_budget_gb = 16.0

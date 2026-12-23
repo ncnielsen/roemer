@@ -38,7 +38,7 @@ fn with(cards: usize, text: &str) -> Machine {
 
 /// Two cards in two computers, 1 : 0.6, with a cable of `gb` GB/s.
 fn two_computers(gb: f64) -> Machine {
-    with(2, &format!("[[card]]\n[[card]]\ncomputer = 1\nlaunch_us = 138\npoint_ns = 22.8\nhalo_point_ns = 3.7\nband_point_ns = 34.3\n[[link]]\nbetween = \"computers\"\ndelay_us = 100\ngb_per_s = {gb}\n"))
+    with(2, &format!("[[card]]\n[[card]]\ncomputer = 1\nlaunch_us = 138\npoint_ns = 22.8\nhalo_point_ns = 3.7\nband_point_ns = 34.3\nouter_point_ns = 43\n[[link]]\nbetween = \"computers\"\ndelay_us = 100\ngb_per_s = {gb}\n"))
 }
 
 fn cards_used(levels: &[LevelPlan]) -> Vec<usize> {
@@ -48,22 +48,63 @@ fn cards_used(levels: &[LevelPlan]) -> Vec<usize> {
     all
 }
 
-/// Before any card is asked (not P-a itself): numbers as the program would measure them, from what the RTX 4090 gave for single
-/// blocks (S0), and the whole steps measured on it later (`parts_of_a_step`, 4j). The time per band point is taken from the merged
-/// boxes, so there only the stages and copies are predicted; the separate boxes are predicted altogether.
+/// O-c: numbers as the program measures them, from what the RTX 4090 gave for single blocks (4j) and for one uniform box of 97³ (4s),
+/// and the steps measured on it. The time per band point is taken from the merged boxes, so there only the stages and copies are
+/// predicted; the separate boxes and the box of 193³ are predicted altogether.
 #[test]
 fn recorded_steps_are_predicted_from_single_blocks() {
-    let single = [(24, 19.9), (32, 16.3), (97, 13.2)].map(|(n, ns): (usize, f64)| (n.pow(3) as f64, 1e-9 * ns * n.pow(3) as f64));
-    let (launch, point) = measure::line(&single).unwrap();
+    let single = [(24, 18.13), (27, 24.26), (30, 17.90), (33, 20.35), (36, 15.92), (39, 16.46)].map(|(n, ns): (usize, f64)| (n.pow(3) as f64, 1e-9 * ns * n.pow(3) as f64));
+    let one = |s: f64| measure::Timings(vec![s]);
+    let large = 64f64.powi(3);
+    let card = |whole: f64| {
+        let small = ([6.0, single.iter().map(|s| s.0).sum()], one(single.iter().map(|s| s.1).sum()));
+        let groups = super::super::outer::groups(&super::super::cuts::Brick { lo: [0; 3], hi: [97; 3] }, 97);
+        measure::CardTimings { large: (large, one(14.61e-9 * large)), small, whole: (groups, one(whole)), border: one(2.2e-9), band: one(1e-9) }.numbers().unwrap()
+    };
+    let [launch, point, border, _, outer] = card(0.0822 / 4.0);
     let [apart, merged] = r1();
-    let m = |band: f64| with(1, &format!("[[card]]\nlaunch_us = {}\npoint_ns = {}\nband_point_ns = {band}", 1e6 * launch, 1e9 * point));
+    let m = |band: f64| with(1, &format!("[[card]]\nlaunch_us = {launch}\npoint_ns = {point}\nhalo_point_ns = {border}\nband_point_ns = {band}\nouter_point_ns = {outer}"));
     let levels = quickest(&merged.1, &Options::default(), &m(1.0));
     let band = 1436e-3 / step(&levels, &m(1.0)).iter().map(|t| t.bands).sum::<f64>();
-    println!("{:.1} µs per launch, {:.2} ns per point, {band:.2} ns per band point", 1e6 * launch, 1e9 * point);
-    for (when, boxes, measured) in [("apart", &apart.1, 1.842), ("merged", &merged.1, 6.307)] {
+    println!("{launch:.1} µs per launch, {point:.2} ns per point, {band:.2} ns per band point, {outer:.1} ns more at the outer boundary");
+    let uniform = |n: usize| boxes((1, n), (0, &[]), 1.0);
+    for (when, boxes, measured) in [("R1 apart", &apart.1, 1.8467), ("R1 merged", &merged.1, 6.3068), ("97³", &uniform(97), 0.0822), ("193³", &uniform(193), 0.5602)] {
         let predicted = step_time(&quickest(boxes, &Options::default(), &m(band)), &m(band));
-        println!("R1 {when}: predicted {predicted:.3} s, measured {measured:.3} s ({:+.1} %)", 100.0 * (predicted / measured - 1.0));
+        println!("{when}: predicted {predicted:.4} s, measured {measured:.4} s ({:+.1} %)", 100.0 * (predicted / measured - 1.0));
         assert!((predicted / measured - 1.0f64).abs() < 0.15);
+    }
+}
+
+/// O-f: the plan with every level on all cards is among those compared, and leaves no card out though one alone would be quicker.
+#[test]
+fn every_level_on_all_cards_is_tried() {
+    let run = boxes((4, 161), (5, &[193]), 2.0);
+    for cards in [2, 4] {
+        for gb in [15.0, 0.3, 0.03] {
+            let m = |memory: f64| with(cards, &format!("{}[[link]]\nbetween = \"cards\"\ngb_per_s = {gb}\n", format!("[[card]]\nfree_memory_gb = {memory}\n").repeat(cards)));
+            let spread = align::plan(&run, &Options::default(), &m(80.0), &m(80.0).speeds(), true);
+            assert!(spread.iter().all(|l| (0..cards).all(|c| l.cards().contains(&c))), "{cards} cards, {gb} GB/s: a level leaves a card out");
+            // with little more memory than that plan needs, one card alone does not fit
+            let need = *memory::quick_bytes(&spread, 22, true, cards).iter().max().unwrap() as f64 / 1e9;
+            for memory in [80.0, 1.1 * need] {
+                let chosen = step_time(&plan(&run, &Options::default(), &m(memory), true).unwrap().levels, &m(memory));
+                let spread = step_time(&spread, &m(memory));
+                println!("{cards} cards of {memory:.1} GB, {gb} GB/s: {chosen:.3} s, every level on all cards {spread:.3} s");
+                assert!(chosen <= 1.1001 * spread);
+            }
+        }
+    }
+}
+
+/// O-d: measuring gives every byte back.
+#[test]
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+fn measuring_frees_what_it_takes() {
+    let cards = BlockedTree::ready(open(1).unwrap(), &crate::default_z4c_source(), 0).unwrap();
+    let before = crate::device::card_bytes(0).0;
+    for _ in 0..2 {
+        measure::machine(&cards, &[(0, "x".into())], 22, None, None).unwrap();
+        assert_eq!(crate::device::card_bytes(0).0, before);
     }
 }
 
@@ -183,7 +224,7 @@ fn other_numbers_other_cuts_same_values() {
     let p = Z4cParams::default();
     let mut good = a_tree();
     (0..2).for_each(|_| good.step(0.2, &p, 0.1));
-    let slow = "[[card]]\nlaunch_us = 830\npoint_ns = 137\nhalo_point_ns = 22\nband_point_ns = 206\n";
+    let slow = "[[card]]\nlaunch_us = 830\npoint_ns = 137\nhalo_point_ns = 22\nband_point_ns = 206\nouter_point_ns = 258\n";
     let sets = [("as saved", String::new()), ("the first card ten times slower", slow.to_string()), ("copies a hundred times slower", "[[link]]\nbetween = \"cards\"\ndelay_us = 4000\ngb_per_s = 0.15\n".into())];
     let mut seen: Vec<Vec<Vec<(super::super::cuts::Brick, usize)>>> = Vec::new();
     for (name, text) in sets {
@@ -245,7 +286,7 @@ pub(in crate::multi) fn on_two_computers() {
         BlockedTree::on(t, cards, Options::default(), given, Some(link))
     };
     // the second card ten times slower, the cable quick; and a cable so slow that the first card does everything
-    let slow = "[[card]]\nlaunch_us = 83\npoint_ns = 13.7\nhalo_point_ns = 2.2\nband_point_ns = 20.6\n[[card]]\ncomputer = 1\nlaunch_us = 166\npoint_ns = 27.4\nhalo_point_ns = 4.4\nband_point_ns = 41.2\n[[link]]\nbetween = \"computers\"\ndelay_us = 1\ngb_per_s = 100\n";
+    let slow = "[[card]]\nlaunch_us = 83\npoint_ns = 13.7\nhalo_point_ns = 2.2\nband_point_ns = 20.6\nouter_point_ns = 25.8\n[[card]]\ncomputer = 1\nlaunch_us = 166\npoint_ns = 27.4\nhalo_point_ns = 4.4\nband_point_ns = 41.2\nouter_point_ns = 51.6\n[[link]]\nbetween = \"computers\"\ndelay_us = 1\ngb_per_s = 100\n";
     let mut seen = Vec::new();
     for (name, given) in [("measured", String::new()), ("a quick cable", slow.to_string()), ("a slow cable", slow.replace("gb_per_s = 100", "gb_per_s = 1e-4"))] {
         let mut out = a_tree();
@@ -275,7 +316,7 @@ pub(in crate::multi) fn on_two_computers() {
 /// conversions in `machine.rs`.
 #[test]
 fn no_constant_of_a_card_in_the_sources() {
-    let sources = [("model.rs", include_str!("../model.rs")), ("planner.rs", include_str!("../planner.rs")), ("layout.rs", include_str!("../layout.rs")), ("cuts.rs", include_str!("../cuts.rs")), ("tree.rs", include_str!("../tree.rs")), ("run.rs", include_str!("../run.rs")), ("pair.rs", include_str!("../pair.rs")), ("stage.rs", include_str!("../stage.rs"))];
+    let sources = [("model.rs", include_str!("../model.rs")), ("planner.rs", include_str!("../planner.rs")), ("layout.rs", include_str!("../layout.rs")), ("cuts.rs", include_str!("../cuts.rs")), ("tree.rs", include_str!("../tree.rs")), ("run.rs", include_str!("../run.rs")), ("pair.rs", include_str!("../pair.rs")), ("stage.rs", include_str!("../stage.rs")), ("outer.rs", include_str!("../outer.rs"))];
     for (name, text) in sources {
         let code = text.split("#[cfg(test)]\nmod tests").next().unwrap();
         for (i, line) in code.lines().enumerate().filter(|(_, l)| !l.trim_start().starts_with("//")) {
@@ -289,13 +330,20 @@ fn no_constant_of_a_card_in_the_sources() {
     }
 }
 
-/// The line through the times of three blocks, and times that make no sense.
+/// Numbers from timings of a known card, and timings that make no sense.
 #[test]
-fn a_line_through_times() {
-    let (launch, point) = measure::line(&[16.0f64, 32.0, 64.0].map(|n| (n.powi(3), 5e-5 + 2e-8 * n.powi(3)))).unwrap();
-    assert!((launch / 5e-5 - 1.0).abs() < 1e-9 && (point / 2e-8 - 1.0).abs() < 1e-9);
-    assert_eq!(measure::line(&[(1.0, 1e-3), (10.0, 2e-2)]).unwrap().0, 0.0);
-    assert!(measure::line(&[(1.0, 2.0), (10.0, 1.0)]).unwrap_err().contains("makes no sense"));
+fn numbers_from_timings() {
+    let (launch, point, more) = (5e-5, 2e-8, 3e-8);
+    let one = |s: f64| measure::Timings(vec![s]);
+    let card = |large: f64| measure::CardTimings { large: (1e5, one(large)), small: ([3.0, 6e3], one(3.0 * launch + 6e3 * point)), whole: ([5e4, 4e4], one(launch + 5e4 * point + 4e4 * more)), border: one(1e-9), band: one(2e-9) };
+    let found = card(1e5 * point).numbers().unwrap();
+    for (a, b) in found.into_iter().zip([50.0, 20.0, 1.0, 2.0, 30.0]) {
+        assert!((a / b - 1.0).abs() < 1e-9, "{found:?}");
+    }
+    // a launch and a boundary too cheap to measure cost nothing
+    let slow = card(1e5 * 1e-6).numbers().unwrap();
+    assert_eq!((slow[0], slow[4]), (0.0, 0.0));
+    assert!(card(0.0).numbers().unwrap_err().contains("makes no sense"));
 }
 
 /// Everything measured in emulation: complete, from the driver and the system, and P-c's memory (at the sizes of a real card).
@@ -339,22 +387,24 @@ fn random(seed: u64) -> impl FnMut() -> f64 {
 #[test]
 fn disturbed_timings_are_right_or_distrusted() {
     use measure::{CardTimings, Timings, TRUSTED};
-    let (launch, point, border, band) = (83e-6, 13.7e-9, 2.2e-9, 20.6e-9);
+    let (launch, point, border, band, more) = (83e-6, 13.7e-9, 2.2e-9, 20.6e-9, 25.8e-9);
+    let (few, groups) = ([6.0, 200e3], [230e3, 180e3]);
     for count in [33, 9] {
         for chance in [0.0, 0.1, 0.3, 0.5, 0.7, 0.9] {
             let (mut distrusted, mut wrong, mut worst) = (0, 0, 0.0f64);
             for seed in 0..1000 {
                 let mut next = random(1 + seed + (1000.0 * chance) as u64 * 10_000 + count as u64 * 100_000_000);
                 let mut timings = |t: f64| Timings((0..count).map(|_| t * (1.0 + 0.03 * next()) * if next() < chance { 1.0 + 29.0 * next() } else { 1.0 }).collect());
-                let stages = [64.0f64, 32.0, 16.0].map(|n| (n.powi(3), timings(launch + point * n.powi(3))));
-                let card = CardTimings { stages, border: timings(border), band: timings(band) };
+                let (large, small) = ((64f64.powi(3), timings(launch + point * 64f64.powi(3))), (few, timings(few[0] * launch + few[1] * point)));
+                let whole = (groups, timings(launch + groups[0] * point + groups[1] * more));
+                let card = CardTimings { large, small, whole, border: timings(border), band: timings(band) };
                 if card.scatter() > TRUSTED {
                     distrusted += 1;
                     continue;
                 }
-                let [l, p, h, b] = card.numbers().unwrap();
+                let [l, p, h, b, o] = card.numbers().unwrap();
                 let stage = [24.0f64, 48.0, 97.0].map(|n| (1e-6 * l + 1e-9 * p * n.powi(3)) / (launch + point * n.powi(3)));
-                let off = stage.into_iter().chain([1e-9 * h / border, 1e-9 * b / band]).map(|v| (v - 1.0).abs()).fold(0.0, f64::max);
+                let off = stage.into_iter().chain([1e-9 * h / border, 1e-9 * b / band, 1e-9 * (p * groups[0] + o * groups[1]) / (point * groups[0] + more * groups[1])]).map(|v| (v - 1.0).abs()).fold(0.0, f64::max);
                 worst = worst.max(off);
                 wrong += (off > 0.1) as usize;
             }
@@ -368,7 +418,7 @@ fn disturbed_timings_are_right_or_distrusted() {
 /// P-j: whose numbers a card with scattered timings gets, here or in the other computer.
 #[test]
 fn a_distrusted_card_gets_saved_numbers_or_its_smallest() {
-    let card = |name: &str, scatter: f64| Set::from_text(&format!("fields = 22\n[[computer]]\n[[card]]\nname = \"{name}\"\nscatter = {scatter}\nfree_memory_gb = 7\nlaunch_us = 1000\npoint_ns = 500\nhalo_point_ns = 90\nband_point_ns = 800\n"), "x").unwrap();
+    let card = |name: &str, scatter: f64| Set::from_text(&format!("fields = 22\n[[computer]]\n[[card]]\nname = \"{name}\"\nscatter = {scatter}\nfree_memory_gb = 7\nlaunch_us = 1000\npoint_ns = 500\nhalo_point_ns = 90\nband_point_ns = 800\nouter_point_ns = 900\n"), "x").unwrap();
     let known = "NVIDIA GeForce RTX 4090";
     for (name, scatter, source, point) in [(known, 1.2, "measured", 500.0), (known, 3.0, "saved for this model", 13.7), ("NVIDIA GeForce RTX 4090 Laptop GPU", 3.0, "smallest of scattered timings", 500.0)] {
         // the second card is the other computer's: its numbers come as text
@@ -412,7 +462,7 @@ fn no_card_is_idle_without_cause() {
         for speed in [1.0, 0.6, 0.3, 0.1, 0.05, 0.02] {
             for gb in [15.0, 1.25, 0.3, 0.03, 0.003] {
                 let s = |v: f64| v / speed;
-                let m = with(2, &format!("[[card]]\nfree_memory_gb = 48\n[[card]]\nfree_memory_gb = 48\nlaunch_us = {}\npoint_ns = {}\nhalo_point_ns = {}\nband_point_ns = {}\n[[link]]\nbetween = \"cards\"\ngb_per_s = {gb}\n", s(83.0), s(13.7), s(2.2), s(20.6)));
+                let m = with(2, &format!("[[card]]\nfree_memory_gb = 48\n[[card]]\nfree_memory_gb = 48\nlaunch_us = {}\npoint_ns = {}\nhalo_point_ns = {}\nband_point_ns = {}\nouter_point_ns = {}\n[[link]]\nbetween = \"cards\"\ngb_per_s = {gb}\n", s(83.0), s(13.7), s(2.2), s(20.6), s(25.8)));
                 let all = candidates(boxes, &o, &m);
                 let quickest = all.iter().map(|p| p.0).fold(f64::INFINITY, f64::min);
                 let with_all = all.iter().filter(|p| uses_all(&p.1, &m)).map(|p| p.0).fold(f64::INFINITY, f64::min);
@@ -559,7 +609,18 @@ fn call(address: &str) -> std::net::TcpStream {
     }
 }
 
-/// P-a, P-c, P-d and P-h on real cards. Alone on each card of this computer; with `NR_OTHER_COMPUTER=ADDRESS:PORT`, where the other one
+/// Bytes of stack per thread of the two stage kernels, as the driver says; an RTX 4090 holds 196 608 threads.
+#[cfg(not(any(feature = "hip", feature = "emulate")))]
+fn stack(card: &super::super::Card) -> String {
+    format!("{:?} and {:?} bytes per thread", card.stage.local_size_bytes(), card.stage_inner.local_size_bytes())
+}
+
+#[cfg(any(feature = "hip", feature = "emulate"))]
+fn stack(_: &super::super::Card) -> String {
+    "unknown here".into()
+}
+
+/// P-a, P-c, P-d, P-h, O-d and O-e on real cards. Alone on each card of this computer; with `NR_OTHER_COMPUTER=ADDRESS:PORT`, where the other one
 /// waits for runs, also P-b and P-h on both together. It prints a verdict for every mark and fails at the end if one is missed.
 #[test]
 #[ignore = "a measurement on idle cards, about 10 minutes; nothing else may run on them"]
@@ -617,15 +678,21 @@ fn the_planners_marks_on_real_cards() {
             let made = BlockedTree::ready(vec![crate::Gpu::open(c).unwrap()], &crate::default_z4c_source(), 0).unwrap();
             let names = [(c, "x".to_string())];
             let free = || made.iter().next().unwrap().gpu.ctx.mem_get_info().unwrap().0 as f64;
-            let before = free();
+            let (before, mut after) = (free(), Vec::new());
             let mut all = Vec::new();
             for _ in 0..5 {
                 let t = Instant::now();
                 all.push(measure::machine(&made, &names, 22, None, None).unwrap());
                 let s = t.elapsed().as_secs_f64();
                 mark("P-c", s <= 5.0, format!("{who} measured in {s:.2} s"));
+                made.iter().next().unwrap().synchronize().unwrap();
+                after.push(free());
             }
-            mark("P-c", before - free() < 2e7, format!("{who}: {:.1} MB not freed", (before - free()) / 1e6));
+            // (what the driver keeps from the first launches on, the kernels' stack, is no leak: a run needs it too)
+            println!("{who}: {:.1} MB less free after one measurement than before it; stack of the kernels: {}", (before - after[0]) / 1e6, stack(made.iter().next().unwrap()));
+            mark("O-d", after[0] - after[4] < 2e7, format!("{who}: {:.1} MB less free after five measurements than after one", (after[0] - after[4]) / 1e6));
+            let counted = 1e9 * all[0].cards[0].values[0].value;
+            mark("O-e", counted < after[4] + 2e7, format!("{who}: the plan counts on {:.1} MB, {:.1} MB are free after measuring", counted / 1e6, after[4] / 1e6));
             for (k, key) in numerical_relativity::run::machine::CARD.iter().enumerate().skip(1) {
                 let mut v: Vec<f64> = all.iter().map(|m| m.cards[0].values[k].value).collect();
                 v.sort_by(f64::total_cmp);

@@ -1,0 +1,26 @@
+format = 3
+[grid]
+points = 32
+spacing = 0.19634954084936207
+boundary = "periodic"
+[initial_data]
+kind = "curvature_perturbation"
+a_zeta = 1e-3
+sigma = 0.05
+k_star = 3.0
+h0 = 100.0
+seed = 1
+[cosmology]
+mu_l = 4.0
+hubble_courant = 0.01
+exterior = "periodic"
+[evolution]
+t_end = 0.1
+dissipation = 0.0
+formulation = "bssn"
+[[observe]]
+kind = "gw_spectrum"
+every = 0.05
+[[observe]]
+kind = "flrw"
+every = 0.05

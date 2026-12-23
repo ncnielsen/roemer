@@ -97,6 +97,15 @@ fn half_width(g: &Z4cGrid) -> f64 {
     (g.n() - 1) as f64 / 2.0 * g.h()
 }
 
+/// Points per side of the box two equal boxes of `n` points per side merge into when they meet on a diagonal of their
+/// orbital plane, the largest that [`RefinedTree`]'s merge makes for a pair in one plane: it leaves room for both at any
+/// orientation, so its half-width is (1 + √2) times theirs, rounded up to a whole parent cell. For estimates (`check`'s memory).
+pub fn merged_points_at_most(n: usize) -> usize {
+    let half_cells = (n - 1) as f64 / 2.0;
+    let parent_cells = (half_cells * (1.0 + std::f64::consts::SQRT_2) / 2.0 - 1e-9).ceil() as usize;
+    4 * parent_cells + 1
+}
+
 /// Whether a box of half-width `hc` centred `d` from its parent's centre lies inside the parent (half-width
 /// `hp_half`, spacing `hp`) with the stencils' margin (as [`Refined`]).
 fn fits(hc: f64, d: [f64; 3], hp_half: f64, hp: f64) -> bool {

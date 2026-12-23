@@ -17,13 +17,18 @@
 # each test's output in logs/, and one summary_<time>.md per session. Nothing is installed or changed on the computer;
 # gpu/amd/README.md says what must be there. TEST_LIMIT (default 5400) is the longest one test may take, in seconds.
 #
+# Memory: a test that needs more than the computer or the card has is not started, and one that leaves the computer
+# less than 0.7 GB is stopped; both are named in the summary with the reason, and tried again next time.
+#
+# With the tests built elsewhere (gpu/amd/pack_tests.sh) the script runs them without Rust, a compiler or git.
+#
 # NR_AMD_TRIAL=1 tries the script without a card (the kernels emulated on the processor); FILTER=<text> takes only the
 # tests whose name contains the text.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 root=$PWD
 what=${1:-all}
-case $what in check|short|all|summary) ;; *) sed -n '2,24p' "$0"; exit 2 ;; esac
+case $what in check|short|all|summary) ;; *) sed -n '2,29p' "$0"; exit 2 ;; esac
 feature=hip; [ -n "${NR_AMD_TRIAL:-}" ] && feature=emulate
 command -v cargo >/dev/null || { [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"; }
 
@@ -59,8 +64,14 @@ for d in ${ROCM_PATH:+"$ROCM_PATH/lib"} /opt/rocm/lib $(ls -d /opt/rocm/core-*/l
 done
 if [ -n "$rocm_dir" ]; then export LD_LIBRARY_PATH="$rocm_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
 
-commit=$(git rev-parse --short=10 HEAD)
-[ -n "$(git status --porcelain --untracked-files=no)" ] && commit=${commit}-changed
+built=
+if [ -s gpu/amd/built/COMMIT ]; then
+    built=$root/gpu/amd/built; commit=$(cat "$built/COMMIT")
+    [ -d gpu/amd/built/emulate ] && feature=emulate
+else
+    commit=$(git rev-parse --short=10 HEAD)
+    [ -n "$(git status --porcelain --untracked-files=no)" ] && commit=${commit}-changed
+fi
 [ $feature = emulate ] && card=emulated
 base=${NR_AMD_RESULTS:-$HOME/roemer-amd}
 out=$base/${commit}_${card}_${rocm}
@@ -82,12 +93,18 @@ check() {
         if [ -n "$rocm_dir" ] && ls "$rocm_dir"/libhiprtc.so* >/dev/null 2>&1; then ok "hipRTC in $rocm_dir"; else no "libhiprtc not found (gpu/amd/README.md)"; fi
     fi
     local gb; gb=$(df -Pk "$root" | awk 'NR==2{print int($4/1048576)}')
-    if [ "$gb" -ge 15 ]; then ok "$gb GB free for the build"; else no "only $gb GB free for the build, 15 needed"; fi
+    local want=15; [ -n "$built" ] && want=2
+    if [ "$gb" -ge $want ]; then ok "$gb GB of disk free"; else no "only $gb GB of disk free, $want needed"; fi
+    if [ -n "$built" ]; then
+        if [ "$root" = "$(cat "$built/PLACE")" ]; then ok "tests built elsewhere ($(cat "$built/SYSTEM"))"; else no "these tests must lie in $(cat "$built/PLACE") (gpu/amd/pack_tests.sh)"; fi
+        if ldd "$built"/bin/* 2>&1 | grep -q "not found"; then no "this system lacks what the built tests need: $(ldd "$built"/bin/* 2>&1 | grep -m2 "not found" | tr -s '\t\n' ' ')"; else ok "the built tests can start here"; fi
+    fi
     ok "results in $out$([ -d "$out" ] && echo " (from an earlier session)")"
     gb=$(awk '/MemTotal/{print int($2/1048576)}' /proc/meminfo)
     if [ "$gb" -ge 12 ]; then ok "$gb GB of memory"; else no "only $gb GB of memory, 12 needed"; fi
-    if command -v cargo >/dev/null; then ok "$(cargo --version)"; else no "cargo (Rust): https://rustup.rs"; fi
-    if command -v cc >/dev/null && command -v g++ >/dev/null; then ok "$(cc --version | head -1)"; else no "a C and C++ compiler (sudo apt install build-essential)"; fi
+    if [ -n "$built" ]; then :; elif command -v cargo >/dev/null; then ok "$(cargo --version)"; else no "cargo (Rust): https://rustup.rs"; fi
+    if [ -n "$built" ] && ! command -v g++ >/dev/null; then echo "note    no g++: the three tests that compile C++ for the processor will fail (they do not use the card)"
+    elif command -v cc >/dev/null && command -v g++ >/dev/null; then ok "$(cc --version | head -1)"; else no "a C and C++ compiler (sudo apt install build-essential)"; fi
     ok "commit $commit"
 }
 
@@ -95,20 +112,24 @@ count() { awk -F'\t' -v s="$1" '$1==s' "$results" | wc -l; }
 
 summary() {
     local names=$out/tests.txt todo=unknown
-    [ -s "$names" ] && todo=$(($(wc -l < "$names") - $(wc -l < "$results")))
+    [ -s "$names" ] && todo=$(($(wc -l < "$names") - $(count passed) - $(count failed) - $(count skipped)))
     {
         echo "# GPU tests on $card, session of $(date -d "@$began" '+%d %B %Y %H:%M') to $(date +%H:%M)"
         echo
-        echo "$(count passed) passed, $(count failed) failed, $todo without a result yet."
+        echo "$(count passed) passed, $(count failed) failed, $(count skipped) not run for lack of memory, $todo without a result yet."
         [ $feature = emulate ] && echo && echo "**A trial of the script: the kernels ran emulated on the processor, not on a card.**"
         echo; echo "## Failed"; echo
         awk -F'\t' '$1=="failed"{print "- " $3 " (" $2 " s, " $4 "): logs/" $5; n++} END{if(!n) print "none"}' "$results"
+        echo; echo "## Not run for lack of memory"; echo
+        awk -F'\t' '$1=="skipped"{print "- " $3 ": " $4; n++} END{if(!n) print "none"}' "$results"
+        echo; echo "## Most memory used (the computer's, the card's, in MB)"; echo
+        sort -t"$(printf '\t')" -k7,7nr "$results" | awk -F'\t' 'NR<=5 && $7{print "- " $7 ", " $8 ": " $3}'
         echo; echo "## The computer"; echo; echo '```'; echo "$checked"; echo '```'
         echo; echo "## Speed"; echo; echo '```'
         cat "$out"/logs/*throughput*.log 2>/dev/null | grep -E "^GP|ns" | head -20
         echo '```'
         echo; echo "## Tests of this session"; echo
-        awk -F'\t' -v t="$began" '$6>=t{print "- " $1 ", " $2 " s: " $3}' "$results"
+        awk -F'\t' -v t="$began" '$6>=t && $1!="skipped"{print "- " $1 ", " $2 " s: " $3}' "$results"
     } > "$sfile"
     echo; sed -n '3p' "$sfile"; echo "Summary: $sfile"
 }
@@ -145,26 +166,45 @@ export AMD_COMGR_CACHE=1 AMD_COMGR_CACHE_DIR="$out/compiled"
 export NR_REQUIRE_GPU=1; [ $feature = hip ] && export NR_REQUIRE_HIPRTC=1
 [ $feature = hip ] && export NR_HIP_ARCHS="$card" NR_HIP_ARCH="$card"
 
-echo; echo "== Build (the first time some minutes)"
+# (/tmp may lie in memory: the tests' files, checkpoints among them, go to the disk)
+export TMPDIR="$out/tmp"; mkdir -p "$TMPDIR"
 set -m
-( exec 9>&-; cargo test --release -p numerical-relativity-gpu --features $feature --no-run > "$out/logs/build.log" 2>&1 ) & child=$!
-wait $child; status=$?; child=
-if [ $status -ne 0 ]; then tail -40 "$out/logs/build.log"; echo "The build failed: $out/logs/build.log"; exit 1; fi
+if [ -z "$built" ]; then
+    jobs=${CARGO_BUILD_JOBS:-$(awk '/MemTotal/{n=int($2/1048576/BUILD_GB); print n<1?1:n}' BUILD_GB=2 /proc/meminfo)}
+    [ "$jobs" -gt "$(nproc)" ] && jobs=$(nproc)
+    echo; echo "== Build (the first time some minutes; $jobs at a time)"
+    ( exec 9>&-; cargo test -j "$jobs" --release -p numerical-relativity-gpu --features $feature --no-run > "$out/logs/build.log" 2>&1 ) & child=$!
+    wait $child; status=$?; child=
+    if [ $status -ne 0 ]; then tail -40 "$out/logs/build.log"; echo "The build failed: $out/logs/build.log"; exit 1; fi
+fi
+binaries() { if [ -n "$built" ]; then ls "$built"/bin/*; else sed -n 's/^ *Executable .*(\(.*\))$/\1/p' "$out/logs/build.log"; fi; }
 
 # every test: "<binary> <name>"
 : > "$out/tests.new"
 while read -r bin; do
     case $bin in /*) ;; *) bin=$root/$bin ;; esac
     (cd gpu && "$bin" --list --format terse 2>/dev/null) | sed -n "s|: test\$||p" | sed "s|^|$bin |" >> "$out/tests.new"
-done < <(sed -n 's/^ *Executable .*(\(.*\))$/\1/p' "$out/logs/build.log")
+done < <(binaries)
 mv "$out/tests.new" "$out/tests.txt"
 [ -s "$out/tests.txt" ] || { echo "no tests found"; exit 1; }
 
+# What the largest tests need, in MB: the computer's memory, the card's (estimates, gpu/amd/README.md). A
+# test that is not listed is taken to need 2000 of either; what it really used is in the summary.
+needs() {
+    case ${1##*::} in
+        gpu_ram_expansion_throughput) echo 6000 6000 ;;
+        gpu_z4c_rhs_throughput) echo 2000 3000 ;;
+        *) echo 2000 2000 ;;
+    esac
+}
+available() { awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo; }
+vram_used() { cat /sys/class/drm/card*/device/mem_info_vram_used 2>/dev/null | sort -n | tail -1 | awk '{print int($1/1048576)}'; }
+
 run_one() { # binary, test
-    local bin=$1 name=$2 key log t0 t status verdict limit why
+    local bin=$1 name=$2 key log t0 t status verdict limit why host vram peak=0 card_peak=0 m n=0
     key="$(basename "$bin" | sed 's/-[0-9a-f]*$//')::$name"
     local old; old=$(awk -F'\t' -v k="$key" '$3==k{print $1}' "$results")
-    if [ -n "$old" ]; then
+    if [ -n "$old" ] && [ "$old" != skipped ]; then
         { [ "$old" = failed ] && [ -n "${RETRY:-}" ] && ! grep -qxF "$key" "$out/retried_$session"; } || return 0
         echo "$key" >> "$out/retried_$session"
     fi
@@ -176,24 +216,43 @@ run_one() { # binary, test
         [ $((deadline - t0)) -lt $limit ] && { limit=$((deadline - t0)); why=deadline; }
     fi
     printf '%s  %s ... ' "$(date +%H:%M)" "$key"
+    read -r host vram < <(needs "$key")
+    why_not=
+    if [ $feature = hip ] && [ $((vram + 500)) -gt "$card_mb" ]; then why_not="needs $vram MB on the card, which has $card_mb"
+    elif [ $((host + 700)) -gt "$(available)" ]; then why_not="needs $host MB, $(available) are free on the computer"; fi
+    if [ -n "$why_not" ]; then
+        record skipped 0 "$key" "$why_not" - 0 0
+        echo "not run: $why_not"; return 0
+    fi
     ( exec 9>&-; cd gpu && exec "$bin" --exact "$name" --include-ignored --nocapture --test-threads=1 > "$out/logs/$log" 2>&1 ) & child=$!
-    ( exec 9>&-; sleep "$limit"; kill -TERM -- "-$child" ) 2>/dev/null & local guard=$!
+    local stopped=
+    while [ -d "/proc/$child" ]; do
+        m=$(awk '/VmHWM/{print int($2/1024)}' "/proc/$child/status" 2>/dev/null); [ "${m:-0}" -gt $peak ] && peak=$m
+        m=$(vram_used); [ "${m:-0}" -gt $card_peak ] && card_peak=$m
+        if [ "$(available)" -lt 700 ]; then stopped=memory; kill -TERM -- "-$child"; break; fi
+        if [ $(($(date +%s) - t0)) -ge "$limit" ]; then stopped=time; kill -TERM -- "-$child"; break; fi
+        n=$((n + 1)); [ $n -gt 50 ] && sleep 1 || sleep 0.1
+    done
     wait "$child"; status=$?; child=
     t=$(($(date +%s) - t0))
-    kill -- "-$guard" 2>/dev/null; wait "$guard" 2>/dev/null
     if [ $status -eq 0 ] && grep -q '^test result: ok. 1 passed' "$out/logs/$log"; then verdict=passed; why="ok"
-    elif [ $status -eq 143 ] && [ "$why" = deadline ]; then echo "not finished"; stop "the time $UNTIL"
+    elif [ "$stopped" = memory ]; then verdict=skipped; why="stopped after $t s: less than 700 MB of the computer's memory was left (the test had $peak)"
+    elif [ "$stopped" = time ] && [ "$why" = deadline ]; then echo "not finished"; stop "the time $UNTIL"
     else
-        verdict=failed; why="exit status $status"; [ $status -eq 143 ] && why="stopped after $limit s"
+        verdict=failed; why="exit status $status"; [ "$stopped" = time ] && why="stopped after $limit s"
         # what the kernel's driver said, if we may read it: a hanging card shows there and nowhere else
         { echo; echo "== kernel messages about the card"; dmesg 2>&1 | grep -iE "amdgpu|kfd|not permitted" | tail -20; } >> "$out/logs/$log"
     fi
-    awk -F'\t' -v k="$key" '$3!=k' "$results" > "$results.new"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$verdict" "$t" "$key" "$why" "$log" "$(date +%s)" >> "$results.new"
-    sync "$results.new"; mv "$results.new" "$results"
-    echo "$verdict, $t s"
+    record $verdict $t "$key" "$why" "$log" $peak $card_peak
+    rm -rf "${TMPDIR:?}"/*
+    echo "$verdict, $t s, $peak MB$([ $card_peak -gt 0 ] && echo ", card $card_peak MB")"
     [ $verdict = failed ] && grep -m3 -A3 "panicked at" "$out/logs/$log" | cut -c1-300
     return 0
+}
+record() { # verdict, seconds, test, reason, log, peak memory of the computer and of the card in MB
+    awk -F'\t' -v k="$3" '$3!=k' "$results" > "$results.new"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" "$(date +%s)" "$6" "$7" >> "$results.new"
+    sync "$results.new"; mv "$results.new" "$results"
 }
 : > "$out/retried_$session"
 

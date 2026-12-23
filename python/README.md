@@ -68,8 +68,8 @@ print(res.series["fluid"]["rho_c"])           # the central density over time, a
 `check` and `run` also take the run file's text: `nr.check(text=...)`. A wrong file raises `nr.RunFileError` with
 the reader's message; every error of the software is an `nr.RoemerError`.
 
-Run files cover black holes, neutron stars, boson and Proca stars, mesh refinement that follows them, and observers
-for constraints, waves, horizons, fluids and fields: [Run files](https://numericalsolution.com/docs/run-files.html).
+Run files cover black holes, neutron stars, boson and Proca stars, mesh refinement (boxes follow black holes, neutron
+stars and boson stars), and observers for constraints, waves, horizons, fluids and fields: [Run files](https://numericalsolution.com/docs/run-files.html).
 The whole Python interface: [Python](https://numericalsolution.com/docs/python.html).
 
 ## More

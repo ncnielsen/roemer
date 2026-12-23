@@ -10,7 +10,7 @@ use numerical_relativity::hydro::eos::GammaLaw;
 use numerical_relativity::hydro::failure::BoxState;
 use numerical_relativity::hydro::fluid3d::{Atmosphere, FailedRecovery, Tov};
 use numerical_relativity::hydro::fluid_cells::Prolongation;
-use numerical_relativity::hydro::fluid_budget::{scenario, Path};
+use numerical_relativity::hydro::fluid_budget::{scenario, FluidBudget, Path};
 use numerical_relativity::hydro::fluid_options::FluidOptions;
 use numerical_relativity::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
 use numerical_relativity::hydro::fluid_tree::stars::MovingStar;
@@ -48,6 +48,12 @@ struct Outcome {
     counts: Option<String>,
     /// The error that stopped it.
     stopped: Option<String>,
+}
+
+/// The budget without the ghost cells that fell back in the prolongation: a run on several cards does not count them
+/// (`RefinedFluidStepper::counts_fall_back`), and its log says so.
+fn without_fall_back(budget: &FluidBudget) -> FluidBudget {
+    FluidBudget { fell_back: 0, parents_value: 0, ..budget.clone() }
 }
 
 impl Case {
@@ -100,7 +106,7 @@ impl Case {
             let spacetime = state.tree.levels.iter().flatten().flat_map(|b| b.grid.raw());
             let fluid = state.fluids.iter().flatten().flat_map(|f| f.u.iter().chain(&f.q).flatten().chain(&f.dye).chain(&f.mag));
             found.nan += spacetime.chain(fluid).filter(|v| v.is_nan()).count();
-            let reported = |f: &FluidTree| format!("{} {} {} {}", f.budget.to_text(), f.covered_resets(), f.strong_field_resets(), f.excised());
+            let reported = |f: &FluidTree| format!("{} {} {} {}", without_fall_back(&f.budget).to_text(), f.covered_resets(), f.strong_field_resets(), f.excised());
             if reported(one) != reported(&state) {
                 found.counts.get_or_insert(format!("step {step}: {} / {}", one.budget.summary(), state.budget.summary()));
             }
@@ -1152,3 +1158,4 @@ fn run_file_with_neutrinos(scheme: &str, keys: &str, fluid: &str, t_end: f64, se
 mod work;
 
 mod before_a_merge;
+mod cost;

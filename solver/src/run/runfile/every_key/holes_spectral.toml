@@ -1,0 +1,123 @@
+# black holes from the spectral solver, on fixed boxes and one chain of boxes for each
+format = 3
+[grid]
+spacing = 1.0
+points = 49
+levels = 4
+centre = [0.0, 0.0, 0.0]
+boundary = "radiative"
+[grid.chains]
+from = 3
+points = 21
+common_points = 57
+[initial_data]
+kind = "punctures"
+solver = "spectral"
+n_a = 12
+n_b = 12
+n_phi = 8
+[[initial_data.puncture]]
+mass = 0.5
+position = [3.0625, 0.0625, 0.0625]
+momentum = [0.0, 0.1, 0.0]
+spin = [0.0, 0.0, 0.05]
+[[initial_data.puncture]]
+mass = 0.5
+position = [-3.0625, 0.0625, 0.0625]
+momentum = [0.0, -0.1, 0.0]
+spin = [0.0, 0.0, 0.05]
+[gauge]
+lapse = "1+log"
+shift = "gamma-driver"
+eta = 2.0
+initial = "pre-collapsed"
+[evolution]
+t_end = 1.0
+courant = 0.25
+dissipation = 0.2
+dissipation_shift_weight = 0.5
+impose_algebraic_constraints = true
+formulation = "z4c"
+[evolution.damping]
+kappa1 = 0.02
+kappa2 = 0.0
+[device]
+kind = "gpu"
+gpus = 2
+block_points = 48
+computers = ["10.0.0.2:4040"]
+[device.machine]
+fields = 22
+[[device.machine.card]]
+computer = 0
+name = "a card"
+free_memory_gb = 20.0
+launch_us = 83.0
+point_ns = 13.7
+halo_point_ns = 2.2
+band_point_ns = 20.6
+outer_point_ns = 25.8
+scatter = 0.1
+[[device.machine.link]]
+between = [0, 1]
+delay_us = 40.0
+gb_per_s = 15.0
+scatter = 0.1
+[[device.machine.computer]]
+free_memory_gb = 24.0
+cores = 8
+threads = 16
+[checkpoint]
+keep_last = true
+[[observe]]
+kind = "constraints"
+every = 0.5
+level = 2
+r_in = 1.0
+r_out = 6.0
+[[observe]]
+kind = "adm"
+every = 0.5
+radius = 12.0
+n_theta = 12
+[[observe]]
+kind = "horizon"
+every = 0.5
+level = 4
+puncture = 1
+r0 = 0.25
+l_max = 6
+[[observe]]
+kind = "horizon"
+every = 0.5
+max_separation = 2.0
+retry_shrink = 0.5
+[[observe]]
+kind = "track"
+every = 0.5
+[[observe]]
+kind = "psi4"
+every = 0.5
+radius = 8.0
+n_theta = 12
+[[observe]]
+kind = "waves"
+every = 0.5
+radii = [8.0, 10.0]
+l_max = 2
+n_theta = 12
+[[observe]]
+kind = "cce_worldtube"
+every = 0.5
+radius = 8.0
+l_max = 4
+centre = [0.0, 0.0, 0.0]
+[[observe]]
+kind = "fields"
+every = 0.5
+fields = ["alpha", "chi"]
+levels = [1, 2]
+stride = 2
+precision = "single"
+plane = "xy"
+plane_at = 0.0

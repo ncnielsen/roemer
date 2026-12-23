@@ -42,10 +42,12 @@ be zero. On a machine with a card:
 
 ```sh
 NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1
+NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1
 ```
 
 `NR_REQUIRE_GPU` makes a missing device an error instead of a quiet skip, so a run on a GPU machine cannot pass by
-skipping. `--test-threads 1` keeps the tests from competing for the card's memory. For an AMD card, build with
+skipping. `--test-threads 1` keeps the tests from competing for the card's memory. The second command runs whole run files on both
+devices, stopped on one and resumed on the other. For an AMD card, build with
 `--features hip`: `gpu/test_on_amd.sh` installs what is missing and runs the suite; `gpu/amd/test_day.sh` runs it test by test and goes on where
 it was stopped. AMD's compiler alone checks all kernels without a card
 (`cargo test -p numerical-relativity-gpu --features hip kernel_programs`; `gpu/amd/README.md` says how to get it without installing it).
@@ -105,8 +107,8 @@ whole run. Most cases are reproductions of papers, at coarse resolution; all of 
 
 The definitions, reference values and tolerances are in `benchmarks/regression/reference.toml`, each tolerance
 with its reason: relative 10⁻⁶ where no thread-dependent sum enters (the GPU evolution is deterministic, the
-analysis serial), 10⁻⁵ for the binary, whose Bowen–York data come from a conjugate-gradient solve with parallel
-sums, and the exact output sample for times read off the series. The test is `#[ignore]`d, so `cargo test`
+analysis serial), 10⁻⁵ for the binary, where a difference in the last digits (another card or compiler) grows through a long
+evolution and a merger, and the exact output sample for times read off the series. The test is `#[ignore]`d, so `cargo test`
 skips it:
 
 ```sh
@@ -136,11 +138,22 @@ pages.
 
 - **The gravitational-wave memory is validated at one worldtube (r = 30) of one binary only:** the series `memory`, the
   balance-law report and `roemer cce memory`. Noise of the Cauchy evolution in the recorded modes with l ≥ 4 enters it (at
-  r = 50 it misses its pass mark narrowly), and its absolute value is not given ([Waveforms at null infinity](null-infinity.md)).
+  r = 50 it misses its pass mark narrowly), and its absolute value is not given ([Waveforms at null infinity](null-infinity.md#which-modes-to-trust)).
 - **CCE does not fix the BMS frame**, so the strain's late constant level is not determined. Below the default
   `l_max` (24) the even-l, m = 0 modes drift. A worldtube sphere that crosses the edge of a refinement box leaves a
   slow drift with the boxes' symmetry, and on strongly non-round worldtubes the modes at the filter's edge still grow,
   late in the run.
+- **A star in equilibrium drifts.** Coupled to Einstein's equations at spacing 0.375, the central density of the star with ρ_c = 1.28 × 10⁻³ changes by up to 4.3 % in
+  4.9 ms, falling steadily, where 3 % is allowed by its pass mark. Give the star a wide box: with the outer boundary at 1.5 stellar radii the density also oscillates, by up to 9.5 %.
+  Two causes are likely; the runs that point to them are at spacing 0.5 and not repeated at 0.375. First, the outer boundary condition does not hold the lapse's value at infinity: in a box of three stellar radii the
+  lapse at the edge rises by 3.5 % in 2.4 ms. That is mostly a change of the unit of time, not of the star, and a larger box lessens it roughly in proportion to its size. Second, the default fluid scheme (MC, HLLE)
+  makes an entropy error inside the star: its areal radius grows by 3 % and its central density falls. With both removed the density does not drift on after 1.9 ms (0.7 %).
+- **An unstable star that expands (migrates) bounces too weakly:** its density maxima are a quarter to a third below the published ones, and the intervals
+  between the later ones about 12 % too short. The cause is open. The collapse to a black hole meets its marks.
+- **Binary neutron stars: the merger time and frequency miss their pass marks.** The benchmark binary merges at 7.92 ms (published limit: 7.80) with a frequency of 1309 Hz at the coarsest
+  resolution (published: 1340), and the times at three resolutions (8.01, 8.08, 7.92 ms) do not converge. The cause is not known.
+- **`roemer waves` from spheres at r ≤ 50M:** expect an error of about 5 % in the radiated energy and 10 % in the angular momentum extrapolated to infinity. Use spheres farther
+  out, or the characteristic extraction ([Waveforms at null infinity](null-infinity.md)).
 - **Superradiance is validated at one configuration only** (spin 0.99M, Mμ = 0.4), narrowly and at one grid spacing. The
   finest box must hold the ergoregion; the programs refuse other layouts. It runs from a program, not from a run file ([Proca stars](proca-stars.md)).
 - **Hyperboloidal slices are experimental:** the spherically symmetric wave equation in flat spacetime, on the
@@ -156,16 +169,26 @@ pages.
 - **Cosmology has no refined grids, no dust and no branching from a checkpoint** (nor continuing a completed run). The FLRW exterior is
   experimental, on the processor only, and not yet shown to isolate anything ([Cosmology](cosmology.md)).
 - **A fast, compact star crossing a box's edge can stop the run**, also with the last step of the `mc`
-  prolongation's fall-back. What falls back is not counted in the log or the diagnostics. Two cases have no test:
+  prolongation's fall-back. The log counts the cells that fall back ([Fluids](fluids.md), "Interventions"). Two cases have no test:
   the parent's value kept with a table, and with a magnetic field. If a run ends with "con2prim did not converge"
   at a box's edge, try `[fluid] prolongation = "minmod"` ([Fluids](fluids.md)).
-- <a id="amd-cards"></a>**AMD cards:** the GPU tests last ran on AMD cards with the code of 13 December 2026 (shortly after 0.5.0), and nearly all
-  kernels have changed since; only the linear code's (`linear.cu`) are the same. Never run on an AMD card: stars on
-  refined grids, piecewise-polytropic and tabulated equations of state, magnetic fields, neutrinos, BSSN, boson and Proca stars,
-  generalized harmonic, scalar–Gauss–Bonnet, superradiance and cosmology. Run `gpu/test_on_amd.sh` on your card first.
+- <a id="amd-cards"></a>**AMD cards: the code compiles, but this version has not run on an AMD card.** AMD's compiler makes code from every
+  kernel for the Radeon RX 9070 XT (gfx1201); that shows nothing about the results. The GPU tests last ran on AMD cards with the
+  code of 13 December 2026 (shortly after 0.5.0), and nearly all kernels have changed since; only the linear code's
+  (`linear.cu`) are the same. Never run on an AMD card: stars on refined grids, piecewise-polytropic and tabulated equations of state, magnetic
+  fields, neutrinos, BSSN, boson and Proca stars, generalized harmonic, scalar–Gauss–Bonnet, superradiance and cosmology. Run
+  the tests on your card first ([`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.
 - **`[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files.**
+- <a id="magnetic-outer-boundary"></a>**The outer boundary makes a spurious magnetic field in magnetised runs.** This is a fault, with both settings of `[fluid] a_outer`. Runs that go on long enough for light
+  to travel from the star to the outer boundary are affected, above all when matter is near it: with the default, `"extrapolate"`, the field there can grow until the run stops. Keep the matter
+  and its field well inside the box ([Magnetic fields](magnetic-fields.md#keep-the-outer-boundary-far-away)). In the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes; a longer run, or one
+  with more matter at the boundary, has not been examined.
+- **A magnetised star at rest loses magnetic energy**, 24.2 % at 369 m and 21.5 % at 221 m in 2.5 ms, and fails its check, which asks for a loss that shrinks on a finer grid. The scheme's own part of the loss does
+  shrink; the rest is likely work that the field does on the star ([Magnetic fields](magnetic-fields.md#does-a-star-at-rest-keep-its-field)).
+- **Short waves are trapped in refined boxes.** A box carries waves that are too short for its coarser neighbour, and they cannot leave it. They show at high l in the extracted waves
+  ([Which modes to trust](null-infinity.md#which-modes-to-trust)). On flat space they can grow slowly by themselves; that they do so on a binary is likely, not shown.
 - <a id="known-limitations-of-release-010"></a>**Do not rely on the magnetic energy or the merger time of a
   magnetised merger.** The magnetic-field module passes its tests against exact solutions, but its comparison with
   a published magnetised merger (Wen et al. 2026) failed on exactly these two quantities. The late
