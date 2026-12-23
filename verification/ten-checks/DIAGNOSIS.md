@@ -36,3 +36,12 @@ Papers as in `plan_marks.md` (CH12, D18), read again from the arXiv sources.
 **C (collapsing Gowdy, row 8), Z4c.** One change at a time: C1 D18's system (3. above); C2 damping of Θ at κ; C3 no damping of Γ̂; C4 tr Ã removed at each substep; C5 Γ̂ from the exact derivative; C6 κ = 0 against D18's undamped curves, which leaves out
 every question about damping. *Prediction:* C1 with C2 (all of D18) brings Z4c to within 20 % of the paper; for CCZ4 C2, C4 and C5 are left. The cause is the change without which the factor returns.
 *Refuted* if all of D18's settings together still leave a factor 2.
+
+### Second plan, after the first group of runs (same day)
+
+Seen so far: G1 holds and G2 is refuted; P2's prediction (the independent lapse collapses too) is **refuted**; C1 brings Z4c inside the factor 2.
+- P5. In the independent solution at A = 0.1 the lapse wave stays but steepens; the solver's Θ and Z grow until the lapse collapses. *Runs:* A = 0.1, ρ = 2, 4, 8 against the independent lapse; the same with κ = 1, projection, CCZ4, more dissipation; A = 0.05.
+  *Prediction:* agreement at fourth order while the wave is resolved; collapse only after that; A = 0.05 later than A = 0.1. *Refuted* if ρ = 4 and 8 leave the independent solution at the same time and by the same amount before the wave has steepened.
+- P6. A = 0.01 to T = 1000, ρ = 1, 2, 4, against the independent solution. *Prediction:* order 4, the lapse wave stays. *Refuted* if the lapse decays with finer grids.
+- P7. The metric (what CH12 plot): the driver is a damped oscillator pushed by the lapse wave, so γ̃_yy − 1 must stay of the order of the lapse wave too. *Prediction* (linear): a computed amplitude, met by the solver at A = 0.01. *Refuted* if the solver differs from it by more than its truncation error.
+- C7. The factor of about 1.5 that is left in both Gowdy rows: dissipation (0, 0.5), time step (C = 0.05), κ/α in the collapsing run. *Decides* which of them carries it; if none, it stays open.
