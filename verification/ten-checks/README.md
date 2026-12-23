@@ -10,7 +10,7 @@ A row passes only if every deciding mark passes, for Z4c and CCZ4 (plan, "Rules"
 | | row | verdict | in one line |
 |---|---|---|---|
 | 1 | robust stability | **failed** | stable for every ρ and as small as the paper's, but the noise grows faster than the marks allow (undamped, to 1000 crossing times: ×11 from 500 to 1000, mark ×3) |
-| 2 | linear wave, 10⁻⁸ | pending | the deciding runs are still going |
+| 2 | linear wave, 10⁻⁸ | **passed** | phase and amplitude as the theory of the scheme says; at ρ = 4 the marks only bound the rounding error |
 | 3 | gauge wave 0.01 | **failed** (Z4c, puncture gauge); all marks in harmonic slicing passed | phase 0.0435 rad, predicted 0.0454; in the puncture gauge the lapse wave is not suppressed |
 | 4 | gauge wave 0.1 | CCZ4 **passed** (within 5 % of the paper). Z4c: marks passed, better than the paper, not "to 1000" at ρ = 1. Puncture gauge: **failed in substance** | the lapse collapses to 0 at T ≈ 140; the plan's mark for it is met only by its letter |
 | 5 | shifted gauge wave 0.01 | **passed** | Z4c's survival has no published counterpart: no mark possible |
@@ -19,6 +19,8 @@ A row passes only if every deciding mark passes, for Z4c and CCZ4 (plan, "Rules"
 | 8 | Gowdy, collapsing | **failed for Z4c** (errors 2.1 to 2.6 times the paper's, mark 2); CCZ4 **passed** | order 3.98 and 3.97 |
 | 9 | damping rates | **passed**, constant mode no mark possible | largest relative error 1.3·10⁻⁴ |
 | 10 | boson and Proca stars | **failed** | two of ten printed numbers missed by 3.4 and 1.75 units of the last digit; the papers' digits are at fault as far as a second solution can tell |
+
+Marks of rows 1 to 8 as `scripts/judge.py` counts them: 140 passed, 22 failed (1c: 2, 1d: 6, 3d: 3, 7c: 6, 8b: 5). The three passes of 4c are the ones overruled below.
 
 ## Rows 1 to 8: how they were measured
 
@@ -48,7 +50,13 @@ So the noise violates the algebraic constraints and nothing removes that violati
 
 ### Row 2
 
-Pending: the runs with the solver's full right-hand side.
+| T = 1000, g_yy (ρ = 1, 2, 4) | theory | D18 | Z4c | CCZ4 | largest difference from theory (limit) |
+|---|---|---|---|---|---|
+| 2a phase, 10⁻⁴ rad | −87.56, −5.472, −0.342 | −87.4, −5.3, −0.3 | −87.42, −5.406, −0.577 | −87.42, −5.419, −0.618 | 0.135 (4.88), 0.067 (0.774), 0.276 (0.517) |
+| 2b loss of amplitude, 10⁻⁵ | 245.0, 7.69, 0.24 | 245, 11, 0.5 | 244.9, 8.12, 2.90 | 245.0, 8.21, 2.76 | 0.04 (17.2), 0.52 (5.38), 2.66 (5.01) |
+| 2c offset/A | – | ≤ 0.10 (Z4c), 0.19 (CCZ4) | 0.0030, 0.0029, 0.044 | 0.0045, 0.0012, 0.039 | (1.0 and 1.9) |
+
+All 18 marks pass. At ρ = 4 the deviation is rounding error, about half the allowance; it is not a confirmation of the order there. Without the vanishing cross derivatives ("line rhs" in `results/judge.txt`) the rounding errors are smaller.
 
 ### Rows 3 to 6 (harmonic gauge, σ = 1, κ = 1)
 

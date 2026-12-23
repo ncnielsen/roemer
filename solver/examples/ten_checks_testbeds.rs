@@ -81,6 +81,7 @@ struct Stepper {
 
 impl Stepper {
     /// One step of the classical Runge–Kutta method, as `Z4cGrid::step_rk4`.
+    #[allow(clippy::too_many_arguments)]
     fn step(&mut self, g: &mut Z4cGrid, test: Testbed, t: f64, dt: f64, p: &Z4cParams, ko: f64, s: Slicing) {
         if self.full && s == Slicing::Evolved {
             g.step_rk4(dt, p, ko);

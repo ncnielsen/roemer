@@ -50,15 +50,27 @@
 1d   z4c puncture rho 4                                         to 1000      lives to 1000          pass
 1d   z4c puncture rho 4 H2(1000)/H2(10)                         0.00319      <= 1                   pass
 == 2 linear wave
----- missing z4c 1 _full
----- missing z4c 2 _full
----- missing z4c 4 _full
+2a   z4c rho 1 (solver rhs) |phase - theory|                    1.33e-05     <= 0.000488 (phase -0.008742, theory -0.008756) pass
+2b   z4c rho 1 (solver rhs) |loss - theory|                     4.35e-07     <= 0.000172 (loss 0.002449, theory 0.00245) pass
+2c   z4c rho 1 (solver rhs) offset/A                            0.00303      <= 1                   pass
+2a   z4c rho 2 (solver rhs) |phase - theory|                    6.66e-06     <= 7.74e-05 (phase -0.0005406, theory -0.0005472) pass
+2b   z4c rho 2 (solver rhs) |loss - theory|                     4.29e-06     <= 5.38e-05 (loss 8.117e-05, theory 7.687e-05) pass
+2c   z4c rho 2 (solver rhs) offset/A                            0.00291      <= 1                   pass
+2a   z4c rho 4 (solver rhs) |phase - theory|                    2.35e-05     <= 5.17e-05 (phase -5.772e-05, theory -3.42e-05) pass
+2b   z4c rho 4 (solver rhs) |loss - theory|                     2.66e-05     <= 5.01e-05 (loss 2.896e-05, theory 2.404e-06) pass
+2c   z4c rho 4 (solver rhs) offset/A                            0.0435       <= 1                   pass
 2    z4c rho 1 (line rhs) phase, loss, offset                   -0.008742 0.002449 0.00137
 2    z4c rho 2 (line rhs) phase, loss, offset                   -0.0005413 7.658e-05 3.96e-05
 2    z4c rho 4 (line rhs) phase, loss, offset                   -5.76e-05 5.204e-06 0.00217
----- missing ccz4 1 _full
----- missing ccz4 2 _full
----- missing ccz4 4 _full
+2a   ccz4 rho 1 (solver rhs) |phase - theory|                   1.35e-05     <= 0.000488 (phase -0.008742, theory -0.008756) pass
+2b   ccz4 rho 1 (solver rhs) |loss - theory|                    2.22e-07     <= 0.000172 (loss 0.00245, theory 0.00245) pass
+2c   ccz4 rho 1 (solver rhs) offset/A                           0.0045       <= 1.9                 pass
+2a   ccz4 rho 2 (solver rhs) |phase - theory|                   5.33e-06     <= 7.74e-05 (phase -0.0005419, theory -0.0005472) pass
+2b   ccz4 rho 2 (solver rhs) |loss - theory|                    5.21e-06     <= 5.38e-05 (loss 8.208e-05, theory 7.687e-05) pass
+2c   ccz4 rho 2 (solver rhs) offset/A                           0.00123      <= 1.9                 pass
+2a   ccz4 rho 4 (solver rhs) |phase - theory|                   2.76e-05     <= 5.17e-05 (phase -6.176e-05, theory -3.42e-05) pass
+2b   ccz4 rho 4 (solver rhs) |loss - theory|                    2.52e-05     <= 5.01e-05 (loss 2.757e-05, theory 2.404e-06) pass
+2c   ccz4 rho 4 (solver rhs) offset/A                           0.0386       <= 1.9                 pass
 2    ccz4 rho 1 (line rhs) phase, loss, offset                  -0.008743 0.00245 0.000407
 2    ccz4 rho 2 (line rhs) phase, loss, offset                  -0.0005412 7.683e-05 0.000694
 2    ccz4 rho 4 (line rhs) phase, loss, offset                  -5.248e-05 3.301e-06 0.008
@@ -229,4 +241,4 @@
 8b   ccz4 rho 4 maximum of L_inf g_xx                           0.000628     <= 0.000982            pass
 8    ccz4 rho 4 late maximum of H_inf (no mark)                 9.31e-05
 8c   ccz4 order late maximum                                    3.97         3.5 to 4.5             pass
-marks: 122 pass, 22 fail
+marks: 140 pass, 22 fail
