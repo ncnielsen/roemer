@@ -47,3 +47,25 @@ between the forms); *refuted* if they agree to a tenth of it.
 
 *The test as written was void:* with `NOISE=1` the subtraction and addition are exact, the initial values do not change, and the runs repeat the first ones in every digit. It is repeated with `NOISE=1.00001` (a relative change of 1e-5 in the noise, in the last digits of the values near 1), with the same criterion.
 
+*Result.* Largest factor between two errors at the same time, ρ = 4, constraints imposed (`results/rounding/`):
+
+| gauge | two runs of the evolved form | the two forms | |
+|---|---|---|---|
+| specified (harmonic) | 1.93 | 1.92 | supported: rounding |
+| puncture | 1.48 | 4.21 | **undecided**: more than a tenth, less than half |
+
+**Verdicts by the marks of check 1** (`results/noise.txt`). Both forms pass and fail the same marks in all four sets:
+
+| E(1000)/E(500), mark ≤ 3 | ρ = 1 | ρ = 2 | ρ = 4 |
+|---|---|---|---|
+| evolved | 10.7 | 11.5 | 10.6 |
+| from the metric | 10.3 | 10.8 | 9.4 |
+| evolved, constraints imposed | 1.99 | 1.95 | 0.78 |
+| from the metric, constraints imposed | 1.99 | 1.97 | 1.72 |
+
+Beside it both miss 1c at ρ = 1 without the constraints imposed (1.63, mark 1.5) and pass every other mark. **The noise favours neither form.** Without the constraints imposed the error at T = 1000 is 11 % (ρ = 1) to 24 % (ρ = 4) smaller from the metric, less than the factor of 1.5 that counts.
+
+### (a) and (b)
+
+Not run yet.
+
