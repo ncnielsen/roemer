@@ -80,16 +80,16 @@ those used without it, in the same order; only where the values wait between use
 computationally equivalent to those without it and the processor's. Checkpoints are the same files too: the key is not part of a
 run's identity, so you can resume a run with or without it.
 
-`roemer check` tells you what a run would do, at the start and after the chains' boxes merge (a cube of 2n − 1
-points per chain level). For the frontier coarse file with the key:
+`roemer check` tells you what a run would do, at the start and after the chains' boxes merge (a cube with
+room for both boxes at any orientation: at most 1 + √2 times a chain box's width, when they meet on a diagonal). For the frontier coarse file with the key:
 
 ```text
 on the GPU about 16.43 GB of its memory at the start (15.70 GB of buffers, 0.33 GB the table, 0.40 GB the driver's
-context), 23.74 GB after the stars' finest boxes merge into one of 137³ (about 24.17 GB at the merger itself, while
+context), 33.90 GB after the stars' finest boxes merge into one of 169³ (about 34.32 GB at the merger itself, while
 the old boxes still exist); 0.79 GB more with the failure ring kept once a horizon exists (...); at the start with
 RAM expansion: every box on the card, the work arrays pooled: about 13.19 GB of a budget of 24.04 GB (without RAM
-expansion 15.70 GB), nothing streamed (...); after the merger with RAM expansion: every box on the card, the work
-arrays pooled: about 20.35 GB of a budget of 24.04 GB (without RAM expansion 23.01 GB), nothing streamed (...)
+expansion 15.70 GB), nothing streamed (...); after the merger with RAM expansion: levels 1–8 in host memory; the card
+about 25.49 GB of a budget of 24.04 GB (more than the budget: even with every box streamed the tree does not fit it) (...)
 ```
 
 Without `memory_budget_gb` it plans for a 24 GiB card; at run time the card's own free memory decides, and the
@@ -104,7 +104,8 @@ memory_budget_gb = 16
 
 What does streaming cost? It depends on how many levels go to the host, because each level down steps twice as
 often. `roemer check` estimates the bytes per coarse step (on the high side: every buffer a box brings for an
-operation counts in full). For the frontier run after the merger:
+operation counts in full). For the frontier run with a merged box of 137³ (what `check` assumed before 0.14; stars that meet on a
+diagonal give up to 169³, and more is streamed):
 
 | Budget for the tree | On the host | Streamed per coarse step (to the card, back) | Copy time per coarse step (PCIe 4, PCIe 3) |
 |---|---|---|---|
@@ -117,8 +118,7 @@ operation counts in full). For the frontier run after the merger:
 the run's own seconds per coarse step: the first two rows cost a few per cent; streaming the finest level, which
 steps 128 times per coarse step, costs as much as the computing.
 
-These are estimates, not yet measured on a card. On the RTX 4090 with nothing else on it the run doesn't stream at
-all.
+These are estimates, not yet measured on a card.
 
 If the budget is too small even for streaming every box (it needs room for the shared work arrays, the largest work
 arrays of a step and two boxes at a time), the plan says so and every box streams; the run goes on. Vacuum trees
