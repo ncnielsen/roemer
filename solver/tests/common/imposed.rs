@@ -59,6 +59,27 @@ pub fn assert_holds(f: &File, e: &Ended) {
     assert!(v[0] < 1e-13 && v[1] < 1e-13 * scale_of_a(e.state(f.state), f.fields), "{}: {v:?}", f.name);
 }
 
+/// Assert that a box of the run `f` has moved: its place at the end is not the one the run file gives it.
+pub fn assert_moved(f: &File, e: &Ended) {
+    let layout = e.sections.iter().find(|s| s.name == "tree.layout").and_then(|s| s.as_bytes()).expect("a tree's layout");
+    let start = numerical_relativity::run::runner::build(&parse(&f.text).unwrap()).unwrap();
+    // (levels, then per level its boxes, each points per side, centre, parent: eight bytes a number)
+    let mut numbers = layout.chunks_exact(8).map(|b| b.try_into().unwrap()).map(u64::from_le_bytes);
+    let mut next = || numbers.next().unwrap();
+    let mut moved = Vec::new();
+    for l in 0..next() as usize {
+        for i in 0..next() as usize {
+            let box_now: [u64; 5] = std::array::from_fn(|_| next());
+            let now: [f64; 3] = std::array::from_fn(|a| f64::from_bits(box_now[1 + a]));
+            if now != start.levels[l][i].origin {
+                moved.push((l + 1, start.levels[l][i].origin, now));
+            }
+        }
+    }
+    println!("{}: boxes that moved (level, from, to): {moved:?}", f.name);
+    assert!(!moved.is_empty(), "{}: no box moved", f.name);
+}
+
 /// The size of the terms that cancel in the trace: at a puncture Ã is not small.
 fn scale_of_a(values: &[f64], fields: usize) -> f64 {
     values.chunks_exact(fields).flat_map(|u| &u[Z_AT..Z_AT + 6]).fold(1.0f64, |m, v| m.max(v.abs()))
@@ -72,7 +93,7 @@ levels = 2
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
-velocity = -0.05
+radial_velocity = -0.05
 [fluid]
 prolongation = "PROLONGATION"
 MORE[evolution]
@@ -94,7 +115,7 @@ fn star(name: &'static str, prolongation: &str, more: &str) -> File {
 
 pub fn files() -> Vec<File> {
     vec![
-        // a boosted hole whose boxes follow it: they move by cells of 0.4 and 0.2 while it runs
+        // a hole a hair from where the box of level 3 moves by one cell of level 2, 0.2 (`assert_moved`)
         file(
             "hole",
             r#"
@@ -107,7 +128,7 @@ follow = 1
 kind = "punctures"
 [[initial_data.puncture]]
 mass = 1.0
-position = [0.05, 0.05, 0.05]
+position = [0.09999999, 0.05, 0.05]
 momentum = [0.6, 0.0, 0.0]
 [gauge]
 initial = "pre-collapsed"

@@ -11,31 +11,45 @@ mod equality;
 mod imposed;
 
 use equality::{assert_same, scratch, state_differences, Compared, Ended};
-use imposed::{assert_holds, files, run, violation};
+use imposed::{assert_holds, assert_moved, files, run, violation};
 use numerical_relativity::run::runfile::parse;
 use numerical_relativity::run::runner::{run_with, RunOptions};
 
-#[test]
-fn both_constraints_hold_and_a_resumed_run_equals_a_straight_one() {
-    for f in files() {
-        let dir = scratch(&format!("imposed_{}", f.name));
-        let [straight, resumed, off] = ["straight", "resumed", "off"].map(|d| dir.join(d));
-        run(&f.text, &straight, RunOptions::default(), None);
-        let a = Ended::read(&straight);
-        assert_holds(&f, &a);
-        run(&f.text, &resumed, RunOptions::default(), Some(2));
-        let log = run(&f.text, &resumed, RunOptions::default(), None);
-        assert!(log.iter().any(|l| l.contains("resuming at step 2 ")), "{}: {log:?}", f.name);
-        let c = assert_same(&format!("{}: straight against resumed", f.name), &a, &Ended::read(&resumed));
-        run(&f.without_the_key(), &off, RunOptions::default(), None);
-        let b = Ended::read(&off);
-        let v = violation(b.state(f.state), f.fields);
-        println!("{}: {} values of the state equal after a resume; without the key |det - 1| ≤ {:.1e}, |tr A| ≤ {:.1e}", f.name, c.values, v[0], v[1]);
-        assert!(v[0] > 1e-12, "{}: without the key the constraint holds too: {v:?}", f.name);
-        assert!(!state_differences(&a.sections, &b.sections, &mut Compared::default()).is_empty(), "{}: the key changes nothing", f.name);
-        let _ = std::fs::remove_dir_all(&dir);
+fn both_constraints_hold_and_a_resumed_run_equals_a_straight_one(name: &str) {
+    let f = files().into_iter().find(|f| f.name == name).unwrap();
+    let dir = scratch(&format!("imposed_{name}"));
+    let [straight, resumed, off] = ["straight", "resumed", "off"].map(|d| dir.join(d));
+    run(&f.text, &straight, RunOptions::default(), None);
+    let a = Ended::read(&straight);
+    assert_holds(&f, &a);
+    if name == "hole" {
+        assert_moved(&f, &a);
     }
+    run(&f.text, &resumed, RunOptions::default(), Some(2));
+    let log = run(&f.text, &resumed, RunOptions::default(), None);
+    assert!(log.iter().any(|l| l.contains("resuming at step 2 ")), "{name}: {log:?}");
+    let c = assert_same(&format!("{name}: straight against resumed"), &a, &Ended::read(&resumed));
+    run(&f.without_the_key(), &off, RunOptions::default(), None);
+    let b = Ended::read(&off);
+    let v = violation(b.state(f.state), f.fields);
+    println!("{name}: {} values of the state equal after a resume; without the key |det - 1| ≤ {:.1e}, |tr A| ≤ {:.1e}", c.values, v[0], v[1]);
+    assert!(v[0] > 1e-12, "{name}: without the key the constraint holds too: {v:?}");
+    assert!(!state_differences(&a.sections, &b.sections, &mut Compared::default()).is_empty(), "{name}: the key changes nothing");
+    let _ = std::fs::remove_dir_all(&dir);
 }
+
+macro_rules! runs {
+    ($($name:ident),* $(,)?) => {
+        $( #[test] fn $name() { both_constraints_hold_and_a_resumed_run_equals_a_straight_one(stringify!($name)); } )*
+        /// Every file is read and has its test.
+        #[test]
+        fn every_file_is_run() {
+            files().iter().for_each(|f| drop(parse(&f.text).unwrap_or_else(|e| panic!("{}: {e}", f.name))));
+            assert_eq!(files().iter().map(|f| f.name).collect::<Vec<_>>(), [$(stringify!($name)),*]);
+        }
+    };
+}
+runs!(hole, chains, adaptive, boson_star, star_on_one_level, star_mc, star_minmod, star_magnetised, cosmology);
 
 /// The key is part of the numerics: a resume with another value is refused, a branch is not.
 #[test]
