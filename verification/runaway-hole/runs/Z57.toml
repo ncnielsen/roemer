@@ -1,0 +1,32 @@
+format = 3
+[grid]
+spacing = 2.0
+points = 49
+levels = 5
+[grid.chains]
+from = 2
+points = 33
+[initial_data]
+kind = "punctures"
+solver = "spectral"
+[[initial_data.puncture]]
+mass = 0.7125
+position = [0.03,0.03,0.03]
+momentum = [0.0,0.0,0.0]
+spin = [0.1983,0.0,0.1983]
+[gauge]
+initial = "pre-collapsed"
+[evolution]
+t_end = 60
+dissipation = 0.0
+courant = 0.25
+[checkpoint]
+keep_last = false
+[[observe]]
+kind = "track"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 4.0
+puncture = 1
+r0 = 0.6
