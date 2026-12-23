@@ -64,7 +64,7 @@ Order: 1. vacuum (with it boson, Proca, users' matter and the stars' spacetime);
 | B5 | no more memory on the card | no new allocation in the diff |
 | B6 | RTX 4090, R1 merged at M/32: the fills take at most 0.45 of the time before (0.38 expected) | below |
 | B7 | the same: a coarse step at least 1.25 times quicker (1.37 expected) | below |
-| B8 | RTX 4090, stars on 65³ and 97³ points, one magnetised (MC prolongation), one hot with M1: the fills of the fluid, field and radiation without the spacetime's band take at most 0.6 of the time before, and a coarse step no longer than before | below |
+| B8 | RTX 4090, stars on 65³ and 97³ points, one magnetised, one hot with M1: a fill of the fluid (with the field) by the minmod slopes and a fill of the radiation take at most 0.6 of the time before; a fill by the MC slopes with its fall-back (which also takes the metric and the field of every cell, unchanged here) and a coarse step take no longer than before | below |
 | B9 | the digests printed by the speed tests are the same before and after | below |
 
 If B1–B5 fail the change is not merged. If B6 or B7 is missed, the cause given above is wrong or incomplete, and the work stops there. If B8 is missed, step 2

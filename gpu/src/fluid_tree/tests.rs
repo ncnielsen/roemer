@@ -2361,3 +2361,71 @@ fn fluid_memory_is_the_allocations() {
     assert!(peak <= plan.device_bytes + table + state, "with RAM expansion: peak {peak} bytes over the plan's {} (one box's state {state})", plan.device_bytes);
     assert_eq!(gpu.tier_stats().unwrap().over, 0);
 }
+
+/// The time of the ghost cells' fills and of a coarse step of stars on two levels (`plan_band_kernel.md`, marks B8
+/// and B9): 65 and 97 points (small boxes when emulated, where only the digests mean anything), a magnetised star
+/// (PPM, MC prolongation) and a hot star with M1. The fills are without the spacetime's band: with the minmod slopes
+/// (the fill alone), with the MC slopes and their fall-back (which also takes the metric of every cell), and of the radiation.
+#[test]
+#[ignore = "a measurement: run it alone on an idle card"]
+fn band_speed_stars() {
+    if !gpu_available() {
+        println!("band speed, stars: skipped, no GPU device");
+        return;
+    }
+    use numerical_relativity::hydro::fluid_scheme::{FluidScheme, Reconstruction};
+    use numerical_relativity::hydro::m1::{Initial, M1};
+    let (n0, n1) = if cfg!(feature = "emulate") { (25, 25) } else { (65, 97) };
+    let o = [0.0; 3];
+    let h = 24.0 / (n0 - 1) as f64;
+    let boxes = vec![vec![(n0, h, o)], vec![(n1, 0.5 * h, o)]];
+    let magnetised = || {
+        let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+        let pc = tov.at(o).1[4];
+        let scheme = FluidScheme { reconstruction: Reconstruction::Ppm, ..Default::default() };
+        let options = FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme).with_prolongation(Prolongation::Mc);
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), options, |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+        f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams::new(1.5 / (0.25 * h)), star_field(pc, 4.0)).unwrap();
+        f
+    };
+    let hot = || hot_m1_star(&boxes, false, M1 { initial: Initial::Equilibrium, ..Default::default() });
+    for (name, mut f, m1) in [("magnetised", magnetised(), false), ("hot with M1", hot(), true)] {
+        let mut gpu = GpuFluidTree::new(&f).unwrap();
+        let s = gpu.stream();
+        let dt = 0.25 * h;
+        gpu.step(dt).unwrap();
+        s.synchronize().unwrap();
+        let clock = std::time::Instant::now();
+        for _ in 0..4 {
+            gpu.step(dt).unwrap();
+        }
+        s.synchronize().unwrap();
+        let step = clock.elapsed().as_secs_f64() * 1e3 / 4.0;
+        gpu.download_into(&mut f).unwrap();
+        let mut digest = 0xcbf29ce484222325u64;
+        let mut add = |v: &[f64]| v.iter().for_each(|x| digest = (digest ^ x.to_bits()).wrapping_mul(0x100000001b3));
+        for (b, c) in f.tree.levels.iter().flatten().zip(f.fluids.iter().flatten()) {
+            add(b.grid.raw());
+            add(&flat(&c.u));
+            c.rad.iter().for_each(|r| add(r));
+        }
+        let mut time = |what: &mut dyn FnMut(&mut GpuFluidTree)| {
+            let clock = std::time::Instant::now();
+            for _ in 0..50 {
+                what(&mut gpu);
+            }
+            s.synchronize().unwrap();
+            clock.elapsed().as_secs_f64() * 1e3 / 50.0
+        };
+        let minmod = time(&mut |g| {
+            g.prolong_mode = 0;
+            g.fill(1, 0, 0.5, false).unwrap();
+        });
+        let mc = time(&mut |g| {
+            g.prolong_mode = 1;
+            g.fill(1, 0, 0.5, false).unwrap();
+        });
+        let rad = if m1 { time(&mut |g| g.fill_rad(1, 0, false, 0.5, 0.0, 1.0).unwrap()) } else { 0.0 };
+        println!("band speed, star, {name}, {n0} and {n1} points: a coarse step {step:.2} ms; one fill of level 1: minmod {minmod:.3} ms, MC with its fall-back {mc:.3} ms, radiation {rad:.3} ms; digest {digest:016x}");
+    }
+}
