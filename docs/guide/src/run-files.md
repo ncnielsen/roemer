@@ -546,7 +546,7 @@ the radiated energy and angular momentum at each radius, the modes extrapolated 
 time (a fit in 1/R of the given order across the radii; use radii spread over a factor of two or more), and with
 `--out` a CSV of R ψ_lm and the strain R h_lm at infinity. The cut-off ω₀ of the fixed-frequency integration should
 be below the signal's lowest frequency (default: a quarter of the (2,2) mode's mean frequency; for a head-on
-collision, where only m = 0 radiates, give it).
+collision, where only m = 0 radiates, give it: the default then loses [much of the energy](validation.md#head-on-cut-off)).
 
 **Counting levels.** `levels` and `observe.level` count from 1 (the coarsest). `roemer check` refuses a file
 whose horizon search cannot fit its level, or a puncture on a grid point. With the initial lapse 1
