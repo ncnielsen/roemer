@@ -91,3 +91,21 @@ the unit of time, not of the star. *(B) ρ_c: entropy made by the fluid scheme a
 
 `matter` is ended here: a star whose stresses are held fixed cannot adjust its pressure to its metric and is no equilibrium problem; it moves by −2.4 % in the lapse by t = 149, away from the baseline, and says nothing about the drift.
 Then at spacing 0.375: the software's setting (against the card), and the setting that stage 2 finds; only these carry condition (c).
+
+## Amendment 2 (stage 3), 23 December 2026, 15:40
+
+*Seen when written:* stage 1 to t = 1000; `ee` to 910, `p2` to 707, `exact-wenoz` to 600. At spacing 0.5, t = 900: edge lapse +8.3 % in the baseline, −0.02 % with `exact`; areal radius +5.9 % in the baseline, +5.3 % with `exact`, −0.5 % with `entropy`;
+both removed (t = 700) D_α +0.15 %, D_ρ −0.8 %. As there are two causes, each is judged by what it does itself: **A by the lapse at the edge, B by the areal radius where ρ = 0.1 ρ_c(0)**; the 80 % of the rule applies to that quantity,
+and D_α and D_ρ must both lose 80 % when the two are removed together (a constant offset in D_ρ from the first oscillation, present from t = 150 on, is reported and not subtracted). This changes the rule after data at 0.5 were seen; the runs at 0.375 are blind.
+
+*A new observation:* `exact-wenoz` does not swell but loses rest mass steadily (−0.56 % at t = 500) and ρ_c falls by 1.7 %. **Hypothesis C:** the mass goes at the surface, where WENO-Z or HLLC meets the atmosphere.
+
+| Run | Set-up | Prediction |
+|---|---|---|
+| base375 | spacing 0.375, the software's setting, to t = 500 | the card's ρ_c and α_c to 0.05 % of their value at every output up to t = 100, D_α and D_ρ within 15 % after that |
+| p3-375 | power 3 | edge lapse within ± 0.05 %; the areal radius grows by 0.4–0.8 of the growth at 0.5 (error falling between first and third order) |
+| p3ent375 | power 3 and p = Kρ² restored | \|D_α\| < 0.3 %, \|D_ρ\| < 1 %, areal radius within ± 0.3 % |
+| exact-wenoz-hlle (0.5, t = 500) | WENO-Z with HLLE | tells which of the two loses the mass; no prediction |
+| exact-atm (0.5, t = 500) | as amendment 1 | the entropy is an interior error, so nothing changes: areal radius within 20 % of `exact` |
+
+All windows at 0.375: means over t = 400 ± 100. Verdict "shown" for A or B if its prediction in the row p3-375 or p3ent375 holds and base375 agrees with the card.
