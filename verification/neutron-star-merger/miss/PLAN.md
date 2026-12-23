@@ -62,3 +62,32 @@ What happens at N = 32 need not hold at 128; so a shift found there is reported 
 ## The initial data (part B of the task)
 LORENE built from its public source without root, `lorene-export` against it, then the N = 64 points evaluated and compared with the values used by all earlier runs. **Agreement** means: relative difference of each field below 1e-10 of the field's largest value
 (two builds of the same spectral sums). Above that, say how far and in which fields, and do not export N = 96 and 128 before it is understood. If they agree: export for `series_014_n96` and `_n128`, and `roemer check` for both.
+
+# Amendment 1 (23 December 2026, after parts A to C were first looked at, before any new run)
+
+**What the old runs showed, and why part D changes.** (Numbers in `README.md`.)
+- The three definitions and the extraction move the time by at most 0.02 ms; dissipation 0.1 against 0.5 moves it by 0.03 ms. Both are out as causes of the time.
+- The orbits of the three runs agree to 0.0007 rad and 0.003 in separation until t = 200, then part steadily: the orbital r²ω of N = 64 and N = 96 falls more slowly than that of N = 128, by 0.4 to 0.6 % of itself at t = 800. No kink at
+  t = 96, 426 or 432. The radiated angular momentum differs ten times less. So the difference is an artificial torque, steady through the inspiral.
+- **The three old grids are not a disordered set.** N = 96 against N = 128 is a uniform refinement of *every* level by 4/3 (8 levels each; boxes equal within 4 %). N = 64 has N = 128's *outer* spacings (24, 12, 6, 3, 1.5, 0.75) and lacks its finest level. So the three differ in two numbers,
+  the outer spacing h_o (24, 32, 24) and the finest h_i (0.375, 0.25, 0.1875).
+
+**New hypothesis E: the merger time has two errors,** T = T₀ + a h_oᵖ + b h_iᵖ. Three runs, three unknowns, so the fit itself proves nothing; what it says (times 8.008, 8.065, 7.918 of the fixed method, a and b in ms at N = 128's spacings):
+
+| order p | a (outer levels) | b (finest) | T₀ | predicted clean N = 96 | predicted clean N = 128 |
+|---|---|---|---|---|---|
+| 2 | 0.159 | 0.030 | 7.729 | 7.853 | 7.799 |
+| 3 | 0.094 | 0.013 | 7.811 | 7.870 | 7.836 |
+| 4 | 0.062 | 0.006 | 7.850 | 7.881 | 7.860 |
+
+If E holds, the outer levels carry most of the error, the old N = 96 was late because its outer grid was the coarsest, and the planned series, which refines everything, passes 7a and 7d. If E is wrong the series may well not.
+
+**Test of E on the processor**, cheap because the finest spacing is 0.75: runs that differ in the outer spacing only, or in the finest only.
+- E1: 6 levels, h_o = 24, h_i = 0.75: 65³ per level (half-widths 768, 384, 192, 96, 48), stars' boxes of 37³ (half-width 13.5) that merge as in the series. N = 64's levels without its finest, a little smaller to save time.
+- E2: 7 levels, h_o = 48, h_i = 0.75: 33³ per level at the same half-widths, so each region down to r = 48 has twice E1's spacing; then 49³ of spacing 1.5 (half-width 36) and the same stars' boxes.
+  The coarsest step is 12, so η must be at most 0.166: E1 and E2 are both run with η = 0.15.
+- E3: E1 with η = 0.25, against the old N = 64: the finest level alone. E3 against E1: η alone. E4: E1 with η = 0.5: η again, the direction of GR-Athena++'s choice.
+*Predictions of E:* E2 later than E1 by 0.48 ms (p = 2), 0.66 (3), 0.93 (4); E3 later than N = 64 by 0.36 (p = 2) or more. **E is refuted** if E2 − E1 is below 0.15 ms or negative.
+If the runs are too slow to reach the merger, the difference of r²ω at t = 600 is judged instead: E demands that E2 lies above E1 by more than N = 64 lies above N = 128 (0.4 %).
+*Prediction for η* (from the published trend): E4 earlier than E3, by 0.1 to 0.3 ms.
+D0 to D4 are replaced by these; D3 (one static box) and D4 (half the step) follow on E1's grid if time allows. The stopping rules stand.
