@@ -93,7 +93,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   every other run's output is unchanged. A run resumed from an older checkpoint goes on without the new column.
 - **Boson stars: a head-on collision that runs through the merger** (`benchmarks/runs/boson_stars/head_on_soli_adjusted_m11.toml`, half the
   resolution of the published run, dissipation 0.5; plan and result beside it). The horizon appears at t = 112 and holds 0.98 of the
-  total mass; the radiated energy is 5 to 10 % below the published value. A step, not a validation: one coarse resolution. With the default
+  total mass; the radiated energy is 5 to 10 % below the published value, but two of its three readings (r = 60 and 120) are too small, because their spheres lay 4 cells inside a box's face (first known limitation). A step, not a validation: one coarse resolution. With the default
   dissipation (0.1) the run stopped after the merger.
 - **The log of a star run on refined levels counts what fell back.** Where the default prolongation (`mc`) leaves a ghost cell without primitives, its
   neighbours in the same parent cell take a lower order; until now nothing said how often. Every tenth coarse step the log now gives the number of
@@ -151,6 +151,23 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   `[gauge] initial`; four messages on `[grid.chains]` named it `chains_from`; the usage text called `roemer cce memory` experimental, which is validated at one worldtube of one binary.
 
 ### Known limitations
+- **A sphere too close to the face of its box gives waves that are too small, without a warning.** Ψ₄ is computed only up to 5 points from a box's face and is zero beyond, and the interpolation
+  reaches into those zeros. Measured on an exact wave: the (2,0) mode is right to 1 % from 5 cells on and exact to 0.2 % from 6; at 4 cells from the face it is 3 to 9 % too small, at 3 cells 7 to 27 %, and a false (4,0) mode of up to 20 %
+  appears. The energy goes with the square. The observers `waves` and `psi4` are affected, in all runs on refined or single boxes; `roemer cce` is not. **Put every sphere at least 6 cells inside the box that holds it:**
+  - *Which box that is.* `roemer check FILE` prints the spacing and the half-width of the coarsest and the finest level; from one level to the next both halve (unless `[grid.chains]` gives the levels other numbers of points).
+    `psi4` always uses the coarsest level. `waves` takes, for each radius, the finest level that is centred on the grid and whose half-width is more than 3 of its cells larger than the radius. So no radius may
+    lie between *half-width − 6 cells* and *half-width − 3 cells* of any such level, nor beyond *half-width − 6 cells* of the coarsest. Example: a level of half-width 20 and spacing 0.5 must not get a radius between 17 and 18.5; 16 is good, and 19 is taken on the next coarser level.
+  - *The default radius* (0.8 of the coarsest half-width) is too close when the grid has fewer than 61 points per side: give a radius.
+  - The observer `adm` has the same fault with 4 cells instead of 6: its sphere lies on the coarsest level, and its default radius (also 0.8) needs at least 41 points per side.
+- **A constraint norm of exactly 0 is not a good result: the shell held no grid point.** The observer `constraints` then writes H_rms = M_rms = 0 without a message. **The default shell does this in a run of two stars:** it lies about the grid's centre on the
+  finest level, and there each star has its own box, which as a rule does not reach the shell. Set `level` to one whose single box holds the centre (with `[grid.chains]`, the last level before the chains: `level` equal to `from`), and give `r_in` and `r_out` so that points lie between them
+  (`r_out` − `r_in` of several cells, `r_out` at least 4 cells inside the box). The constraint of generalized harmonic and scalar–Gauss–Bonnet runs is 0 in the same way if no point is left.
+- **Initial data whose linear solve did not converge are used without a word.** Neither the log nor the output holds the residual.
+  - *Run files:* holes with momentum or spin and the default solver (finite differences on every box). The outer iteration is checked and stops the run; the linear solve inside it may end at its largest number of iterations (20 000) unnoticed. We have not seen it happen.
+    Use `solver = "spectral"` (guide, black holes), which stops with an error if it does not converge, or compare H_rms at t = 0 with that of a finer grid.
+  - *Library:* `solve_time_symmetric` and `solve_with_momentum` (`initial_data::einstein_maxwell`) return after `max_iter` iterations, converged or not. Check that `iterations` is below `max_iter`; the first also returns `last_change`.
+- **Four smaller things that are passed over in silence.** (1) Keys that do nothing: `radii` and `n_theta` of the observer `neutrinos` with `scheme = "leakage"`, and `correction_max` with `opacity_correction = false`. (2) `roemer testbed` with `--t-end` shorter than `--every` computes nothing, or runs on to `--every`, and says "completed to" your time: keep `--every` below `--t-end`.
+  (3) A run continued from a checkpoint (`--from`) with a `t_end` before the checkpoint's time computes nothing and says "completed to t = t_end": compare with the time in the line "branched from". (4) `roemer cce --l-max 2.5` computes with 2: give whole numbers.
 - **A black hole that is resolved too coarsely can start to move by itself, without a warning.** In our tests with the default dissipation (0.1), two spinning holes at rest with 10 cells of the finest
   spacing per mass parameter drift by 0.01 and 0.02 to t = 100, the second still slowly speeding up; with 8 cells one drifts by 0.18; with 5.7 or fewer they run away. **Use at least 10 cells per mass, and more for long runs** (mass ÷ finest spacing; for a binary,
   each hole's own mass), and look at the track of a hole that should be at rest (observer `track`). Ten is not a border below which everything moves and above which nothing does; this rests on two holes and one grid, and nothing is known beyond t = 100. **The cure is more cells, not less dissipation:** a hole with 4 cells starts to move also
