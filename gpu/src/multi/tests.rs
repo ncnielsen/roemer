@@ -172,7 +172,7 @@ fn two_chains(matter: Option<Arc<dyn Matter>>) -> RefinedTree {
         let (a, b) = ((-r2(-5.6, 1.0)).exp(), (-r2(5.6, 0.5)).exp());
         ([1.0 + 0.01 * a, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0 + 0.05 * a + 0.03 * b, [0.02 * b, 0.01 * a, 0.0])
     });
-    if matter.is_some() {
+    if t.levels[0][0].grid.has_maxwell() {
         t.fill_em(|x| {
             let g = 1e-2 * (-((x[0] - 4.6).powi(2) + x[1] * x[1] + x[2] * x[2]) / 8.0).exp();
             ([-x[1] * g, x[0] * g, 0.3 * g], [0.2 * x[2] * g, 0.1 * g, -0.5 * x[0] * g])
@@ -722,3 +722,5 @@ fn memory_is_as_estimated_and_moves_are_quick() {
         }
     }
 }
+
+mod matter;

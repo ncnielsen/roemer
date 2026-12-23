@@ -36,7 +36,7 @@ fn err(e: device::DriverError) -> String {
 }
 
 /// The kernels are compiled once, for the root's matter: a box with another model is refused by name.
-fn one_matter(r: &RefinedTree, given: Option<&dyn GpuMatter>) -> Result<(), String> {
+pub(crate) fn one_matter(r: &RefinedTree, given: Option<&dyn GpuMatter>) -> Result<(), String> {
     let root = crate::grid_source(&r.levels[0][0].grid, given)?;
     let name = |g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid| g.matter().map_or("vacuum".to_string(), |m| format!("the matter '{}'", m.name()));
     for (l, boxes) in r.levels.iter().enumerate() {

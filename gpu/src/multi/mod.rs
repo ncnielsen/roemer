@@ -128,6 +128,8 @@ enum LeftOut {
     BorderEarly,
     /// The halos of one level.
     Halos(usize),
+    /// The matter fields in the halos of one level; the metric's travel.
+    MatterHalos(usize),
     /// The parent patches of the state after its step.
     PatchAfter,
     /// The parent's states before and after its step taken for each other.

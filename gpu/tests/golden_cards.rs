@@ -274,3 +274,188 @@ fn layout_b_fits_in_40_gb() {
         println!("  boxes: {:?}", boxes.iter().map(|l| l.iter().map(|b| b.n).collect::<Vec<_>>()).collect::<Vec<_>>());
     }
 }
+
+/// GR28's boson-star file and GR31's Proca-star file (two levels of 21 points), and a boosted boson star whose chain boxes
+/// follow it.
+const BOSON: &str = r#"
+format = 3
+[grid]
+spacing = 0.8
+points = 21
+levels = 2
+[initial_data]
+kind = "boson_star"
+potential = "mini"
+dr = 0.002
+[[initial_data.star]]
+central_amplitude = 0.07
+position = [0.2, 0.0, 0.0]
+velocity = [0.1, 0.0, 0.0]
+[evolution]
+t_end = 1.2
+[[observe]]
+kind = "noether"
+every = 0.4
+[[observe]]
+kind = "constraints"
+every = 0.4
+[[observe]]
+kind = "adm"
+every = 0.4
+radius = 6.0
+"#;
+
+const PROCA: &str = r#"
+format = 3
+[grid]
+spacing = 0.8
+points = 21
+levels = 2
+[initial_data]
+kind = "proca_star"
+dr = 0.002
+[[initial_data.star]]
+central_potential = 0.03
+position = [0.2, 0.0, 0.0]
+velocity = [0.1, 0.0, 0.0]
+[evolution]
+t_end = 1.2
+[[observe]]
+kind = "noether"
+every = 0.4
+[[observe]]
+kind = "constraints"
+every = 0.4
+"#;
+
+const FOLLOWED: &str = r#"
+format = 3
+[grid]
+spacing = 1.0
+points = 33
+levels = 3
+[grid.chains]
+from = 2
+points = 17
+common_points = 33
+[initial_data]
+kind = "boson_star"
+potential = "solitonic"
+sigma0 = 0.2
+[[initial_data.star]]
+central_amplitude = 0.17
+position = [-2.0, 0.0, 0.0]
+velocity = [0.6, 0.0, 0.0]
+[evolution]
+t_end = 6.0
+[[observe]]
+kind = "noether"
+every = 1.0
+[[observe]]
+kind = "track"
+every = 1.0
+[[observe]]
+kind = "fields"
+every = 3.0
+fields = ["alpha", "phi_re"]
+plane = "xy"
+"#;
+
+/// Run `text` in `out` with this `[device]` table until it ends or reaches step `stop`; the log.
+fn run_text(text: &str, out: &Path, device: &str, stop: Option<usize>) -> Vec<String> {
+    let mut log = Vec::new();
+    let opts = numerical_relativity_gpu::gpu_options().checkpoint_minutes(1e9).stop_after_steps(stop);
+    run_with(&parse(&format!("{text}\n[device]\n{device}\n")).unwrap(), "star", out, &[], &opts, |l| log.push(l.to_string())).unwrap();
+    log
+}
+
+/// The digests of `text`'s output (every value of every series) when it runs through these legs: a device, and after how many
+/// steps it stops there.
+fn through(tag: &str, text: &str, legs: &[(&str, Option<usize>)]) -> (String, Vec<String>) {
+    let dir = scratch(&format!("cards_star_{tag}"));
+    let mut logs = Vec::new();
+    for (k, (device, stop)) in legs.iter().enumerate() {
+        let log = run_text(text, &dir, device, *stop);
+        assert!(k == 0 || log.iter().any(|l| l.contains("resuming at step")), "leg {k} did not resume: {log:?}");
+        logs.extend(log);
+    }
+    let d = digest_dir(&dir, "star", "completed", &RESUME_ONLY_ATTRS);
+    let _ = std::fs::remove_dir_all(&dir);
+    (d.output, logs)
+}
+
+fn in_blocks(cards: usize, points: Option<usize>) -> String {
+    format!("kind = \"gpu\"\ngpus = {cards}\n{}", points.map_or(String::new(), |p| format!("block_points = {p}")))
+}
+
+const PROCESSOR: &str = "kind = \"cpu\"";
+const ONE_CARD: &str = "kind = \"gpu\"";
+
+/// V2-c and V2-d: `text` on two cards with three ways of cutting, then stopped and resumed on other numbers of cards and the
+/// processor: the processor's output every time.
+fn star_on_cards(tag: &str, text: &str) {
+    if !present(3) {
+        return;
+    }
+    let (expected, _) = through(tag, text, &[(PROCESSOR, None)]);
+    assert_eq!(through(tag, text, &[(ONE_CARD, None)]).0, expected, "{tag}: one card");
+    for points in [Some(8), Some(11), None] {
+        let (output, log) = through(tag, text, &[(&in_blocks(2, points), None)]);
+        assert_eq!(output, expected, "{tag}: 2 cards, blocks of about {points:?}");
+        let line = log.iter().find(|l| l.contains("blocks (on each card)")).unwrap();
+        println!("{tag}: {line}: the processor's digest {output}");
+        assert!(line.contains(": 2 card"), "{line}");
+    }
+    let (two, three) = (in_blocks(2, Some(8)), in_blocks(3, Some(8)));
+    for (from, to) in [(two.as_str(), ONE_CARD), (&two, &three), (&two, PROCESSOR), (PROCESSOR, &two)] {
+        assert_eq!(through(tag, text, &[(from, Some(3)), (to, None)]).0, expected, "{tag}: from {from:?} to {to:?}");
+    }
+    // the comparison notices one value
+    let other = text.replace("[0.2, 0.0, 0.0]", "[0.2000000000000001, 0.0, 0.0]");
+    assert_ne!(through(tag, &other, &[(PROCESSOR, None)]).0, expected);
+}
+
+#[test]
+fn a_boson_star_on_two_cards() {
+    star_on_cards("boson", BOSON);
+}
+
+#[test]
+fn a_proca_star_on_two_cards() {
+    star_on_cards("proca", PROCA);
+}
+
+/// V2-e: the chain boxes follow a boson star on two cards as on the processor, also across a stop.
+#[test]
+fn boxes_follow_a_boson_star_on_two_cards() {
+    if !present(3) {
+        return;
+    }
+    let (expected, _) = through("followed", FOLLOWED, &[(PROCESSOR, None)]);
+    let seen = Watched::default();
+    let dir = scratch("cards_star_watched");
+    let rf = parse(&format!("{FOLLOWED}\n[device]\n{}\n", in_blocks(2, Some(8)))).unwrap();
+    let opts = numerical_relativity::run::runner::RunOptions::default().backend(Arc::new(seen.clone())).checkpoint_minutes(1e9);
+    run_with(&rf, "star", &dir, &[], &opts, |_| ()).unwrap();
+    assert_eq!(digest_dir(&dir, "star", "completed", &RESUME_ONLY_ATTRS).output, expected, "2 cards");
+    let _ = std::fs::remove_dir_all(&dir);
+    let asked = seen.0.lock().unwrap().clone();
+    let count = |what| asked.iter().filter(|a| **a == what).count();
+    println!("{} steps, {} follows, {} levels fetched", count("step"), count("follow"), count("level"));
+    assert!(count("follow") >= 1, "no box moved: {asked:?}");
+    assert_eq!(through("followed", FOLLOWED, &[(&in_blocks(2, None), Some(10)), (&in_blocks(3, Some(8)), None)]).0, expected, "2, then 3 cards");
+}
+
+/// V2-f: what `roemer check` prints for the boson star is the estimate for the boxes that the run builds, with the field's
+/// values in it.
+#[test]
+fn check_counts_the_stars_field() {
+    use numerical_relativity::run::registry::Registry;
+    use numerical_relativity_gpu::multi::{memory, run::{check, plan}};
+    let rf = parse(&format!("{BOSON}\n[device]\n{}\n", in_blocks(2, Some(8)))).unwrap();
+    let lines = check(&rf, Registry::builtin()).unwrap();
+    let boxes = Registry::builtin().box_layouts(&rf).unwrap().remove(0).1;
+    let with = |nf| memory::bytes(&plan(&boxes, Some(8), 2), nf, true, 2).unwrap().iter().map(|&b| format!("{:.1} MB", b as f64 / 1e6)).collect::<Vec<_>>().join(" + ");
+    println!("{}", lines[0]);
+    assert!(lines[0].contains(&with(32)) && with(32) != with(22), "{} against {}", lines[0], with(32));
+}
