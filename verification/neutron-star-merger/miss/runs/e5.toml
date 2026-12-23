@@ -23,12 +23,12 @@ eta = 0.05
 dissipation = 0.5       # Kreiss–Oliger strength as Cook et al. 2023 (sec. 3.5) and Daszuta et al. 2021: with the default 0.1
                         # the remnant's lapse jitter grew about ×2 per 300 M after the merger and the coarse run failed at
                         # t = 3540 (15 Dec 2026); a branch with 0.5 from t = 1722 kept it flat to t = 2700 (see ../README.md)
-t_end = 648
+t_end = 2496
 [evolution.damping]
 kappa1 = 0.02           # Z4c's constraint damping as Cook et al. 2023 (κ1 = 0.02, κ2 = 0)
 kappa2 = 0.0
 [device]
-kind = "cpu"
+kind = "gpu"
 [checkpoint]
 keep_last = true
 [fluid]

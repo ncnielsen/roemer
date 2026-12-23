@@ -102,3 +102,10 @@ D0 to D4 are replaced by these; D3 (one static box) and D4 (half the step) follo
 The processor is shared: E1 and E2 advance by about 1 unit of time a minute, so 1900 would take days. All five runs therefore end at **t = 648** with their last checkpoint kept (they can be continued to the merger), and the rule for that case applies: r²ω at t = 600 is judged,
 E2 above E1 by more than N = 64 lies above N = 128 (0.3 to 0.4 %): **E holds**; above by less: **not shown**; E2 not above E1: **E is refuted**. The comparison is `tools/judge_low.py`, written before the first result. (E1 and E2 had run for 16 minutes, to t = 18 and 24, and were
 started again from the beginning with the new end; nothing was judged from them.)
+
+# Amendment 4 (23 December 2026, 06:25, by the lead session; E1 and E2 had run 5 minutes on the processor and no result had been seen)
+- E1 to E5 move to the RTX 4090, one after the other, and go to **t = 2496**, past the merger, as amendment 1 first wanted: about an hour each at most. Nothing else in the files changes, and the program is the same (075aa64f). The processor runs are stopped and not used.
+- **Judged first is the merger time** (amendment 1): E2 later than E1 by 0.48 ms (p = 2) or more is what E predicts; below 0.15 ms or negative, **E is refuted**; between 0.15 and 0.48 ms, **not shown**. The rule for r²ω at t = 600 is reported beside it; if the two rules disagree the answer is "not shown".
+- The time: peak of |h₂₂| at r = 300 with the ramp of `tools/merger_marks.py` over the last 150 of the record, the record ended at the same t for all five; the range over ends 100 and 200 earlier is given. No mark of check 7 is judged from these runs.
+- No N = 48 run: at that spacing the boxes of the series cannot be reproduced (points must be 1 more than a multiple of 4), so it would not be the same series.
+- Order on the card: E1, E2, then other work, then E4, E5, E3.
