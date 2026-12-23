@@ -168,8 +168,14 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
     (r = 30 to 50M), records too sparse, the initial burst counted. **From spheres at r ≤ 50M expect an error of about 5 % in the energy of `roemer waves` and 10 % in the angular momentum**; the characteristic
     extraction (`roemer cce`) of the same binary at M/32 agrees with the catalogue's energy.
 - **The head-on collision of two black holes against Sperhake et al. 2011**, the eighth comparison, is still running and not judged: open.
-- **The marks of ten further comparisons were not committed beforehand** (gauge waves and Gowdy, the constraint-damping rates, boson and Proca stars at rest); they are called passed because they agree
-  with the published behaviour or digits. Each is judged again in 0.15, with a mark committed first.
+- **Ten further comparisons, called passed so far without a mark committed beforehand, are judged again: three pass, seven fail.** Marks from the papers, committed before the judgement (our older numbers were known).
+  *Pass:* the linear wave, the shifted gauge wave of amplitude 0.01, the constraint-damping rates. *Fail:*
+  - robust stability: every run is stable, but undamped noise grows 11-fold from t = 500 to 1000 (3-fold allowed);
+  - the gauge waves of amplitude 0.01 and 0.1 and the shifted one of 0.1: they meet their marks in harmonic slicing and fail in the puncture gauge;
+  - the expanding Gowdy wave ends at t = 14, 16 and 17, the paper's at 26 to 28 on the two finer grids; the collapsing one has up to 2.6 times the paper's error with Z4c (2 allowed; CCZ4 passes);
+  - boson and Proca stars at rest: two of ten printed numbers are missed, by 0.05 % and 0.20 %. A second, independent solution agrees with ours to 2 × 10⁻⁶.
+
+  What this means for a run: the guide, [Standard benchmarks](docs/guide/src/benchmarks.md), "What to expect, and what fails".
 - **The magnetised star at rest fails its check** (order 0.22 between two grids, at least 1.5 required), and the check stays failed.
   - *Shown:* the scheme's own loss of magnetic energy converges. With the field 100 times weaker the same two runs lose 11.3 % (369 m) and 1.7 % (221 m) by 2.5 ms, order 3.7. At full strength they lost 24.2 % and 21.5 %.
     The check had assumed that a star at rest keeps its field; this field is not in balance with the star and does work on it (measured directly to 1 ms at 369 m: work 4.6 % of the energy, scheme 7.6 %).
@@ -178,9 +184,12 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
 - **A fault, not repaired in 0.14: the outer boundary makes a spurious magnetic field.** *Shown:* with either setting of `[fluid] a_outer`, waves of the vector potential's gauge that reach the outer boundary of level 0 leave a
   magnetic field there that should not exist. With the default, `"extrapolate"`, and matter near the boundary it grew until the run stopped (one star, t = 306). **Affected:** runs with `[fluid] mhd = true` that go on long
   enough for light to travel from the star to the outer boundary, above all with matter close to it. **What to do:** keep the matter and its field well inside the box, with the boundary farther away than light travels during the run if you can.
-  The failed check above is not touched (its boundary is too far away). *Open:* whether long runs of magnetised binaries are. A repair is planned for 0.15.
+  The failed check above is not touched (its boundary is too far away). The two magnetised binaries run here are not
+  affected at any level we quote: with the published cut-off, to t = 9800, the field near the outer boundary (at 1024 solar masses) held at most about 10⁻⁷ of the magnetic energy, estimated from two planes, and with the cut-off 0.04, to t = 4800, far less. So the fault does
+  not explain the merger's failed magnetic energy. *Open:* a longer run, or one with more matter at the boundary. A repair is planned for 0.15.
 - **Short waves are trapped in refined boxes.** *Shown:* the short waves seen at high l in the extraction (see Added) are too short for the box's coarser neighbour and cannot leave the box; on flat space such trapped waves can
-  grow slowly by themselves. *Likely:* the same growth on a binary. More dissipation lowers them. *Open:* what that costs the physical waves; it has not been measured on a binary.
+  grow slowly by themselves. *Likely:* the same growth on a binary. More dissipation lowers them; the cost to the physical waves is an estimate only
+  (dissipation 0.5: about 4.5 % of the (2,2) wave at r = 50). *Open:* that cost, measured on a binary.
 - **CCE is compared with one published simulation**, the R1 binary (M/32, worldtubes at r = 30 and 50), and the memory is validated at r = 30 only. The strain's late constant level is
   not fixed (no BMS frame). Trust its modes to l = 4 (see Added).
 - **Superradiance is validated at one configuration only, and narrowly** (growth rate 4.7 % low, 5 % allowed). It runs from a program, not from a run file.

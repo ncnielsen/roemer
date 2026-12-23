@@ -183,7 +183,8 @@ pages.
 - **`[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files.**
 - <a id="magnetic-outer-boundary"></a>**The outer boundary makes a spurious magnetic field in magnetised runs.** This is a fault, with both settings of `[fluid] a_outer`. Runs that go on long enough for light
   to travel from the star to the outer boundary are affected, above all when matter is near it: with the default, `"extrapolate"`, the field there can grow until the run stops. Keep the matter
-  and its field well inside the box ([Magnetic fields](magnetic-fields.md#keep-the-outer-boundary-far-away)). Whether long runs of magnetised binaries are affected is open.
+  and its field well inside the box ([Magnetic fields](magnetic-fields.md#keep-the-outer-boundary-far-away)). In the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes; a longer run, or one
+  with more matter at the boundary, has not been examined.
 - **A magnetised star at rest loses magnetic energy**, 24.2 % at 369 m and 21.5 % at 221 m in 2.5 ms, and fails its check, which asks for a loss that shrinks on a finer grid. The scheme's own part of the loss does
   shrink; the rest is likely work that the field does on the star ([Magnetic fields](magnetic-fields.md#does-a-star-at-rest-keep-its-field)).
 - **Short waves are trapped in refined boxes.** A box carries waves that are too short for its coarser neighbour, and they cannot leave it. They show at high l in the extracted waves

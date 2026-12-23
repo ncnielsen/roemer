@@ -88,7 +88,8 @@ Seven rows of the website carry the verdict "Tested, no mark" or "Plausibility c
 - **Star in equilibrium:** "its drift falls as the grid is refined" leaves out that over 5 ms the star changes several times as much as the published one (4–10 % against 3–4 %, drift 2–3 % against about 1 %).
 - **Shock tube:** quote the shell velocity 0.71394, not the peak.
 - `docs/guide/src/validation.md`, `verification/README.md` and the reproductions' READMEs where they repeat these; `plan_verification_100.md` (the soft checks' section); the release integration test's comments.
-- The eight gauge-wave and Gowdy rows, the constraint-damping rates and the boson and Proca stars are called passed without a mark or tolerance committed beforehand, too.
+- The eight gauge-wave and Gowdy rows, the constraint-damping rates and the boson and Proca stars were called passed without a mark committed beforehand, too. They
+  have been judged again since, with marks committed first: three pass, seven fail ([Spacetime benchmarks](https://numericalsolution.com/verification/spacetime-benchmarks.html)).
 
 ## Reproduce
 

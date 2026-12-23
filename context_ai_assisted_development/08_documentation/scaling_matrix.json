@@ -1,7 +1,7 @@
 {
  "_about": "The one source of the table 'evolver × strategy' on the website's Scalability page and in the guide (D57). status: 'works today' only with a test that shows it (test); 'planned' and 'research' name a roadmap item (item) and its proposed version; 'not useful' says why in the note. partly: true = works for part of the row, see the note. implemented: true = the code is there but no test on this hardware shows it. AMD: the last run on a card was on 13 December 2026. Versions are proposals until the Author decides. agent_hours: [low, high], without computing on cards. Evidence and reasons: plan_scaling_matrix.md.",
- "as_of": "2026-12-22",
- "code": "release/0.13 (4cb666d)",
+ "as_of": "2026-12-23",
+ "code": "release/0.14",
  "statuses": [
   "works today",
   "planned",
@@ -181,9 +181,8 @@
    },
    "gpu_nvidia": {
     "status": "works today",
-    "test": "gpu_user_matter_scalar_field",
-    "note": "On one uniform grid. Refined grids are planned for 0.14.",
-    "partly": true
+    "test": "gpu_user_matter_scalar_field, a_users_matter_on_a_tree_equals_the_processors, a_users_matter_on_boxes_that_merge_equals_the_processors",
+    "note": "On one uniform grid and on refined grids, through the library. A model without code for the card is refused by name."
    },
    "gpu_amd": {
     "status": "planned",
@@ -207,7 +206,7 @@
     "status": "planned",
     "version": "0.15",
     "item": "V2",
-    "note": "Needs refined grids on one card first."
+    "note": "The same method as for black holes, with the matter model's own fields."
    },
    "multi_machine": {
     "status": "planned",
@@ -630,36 +629,6 @@
    "version": "0.14.1",
    "title": "AMD cards checked again",
    "roadmap": "Run every GPU test on an AMD card again, and list per card what passed and when.",
-   "agent_hours": [
-    0.5,
-    1
-   ]
-  },
-  {
-   "item": "A2",
-   "version": "0.14",
-   "title": "Initial data in a fixed order",
-   "roadmap": "Make the general black-hole and star solver give the same last digit on any number of threads.",
-   "agent_hours": [
-    0.5,
-    0.5
-   ]
-  },
-  {
-   "item": "A3",
-   "version": "0.14",
-   "title": "Missing equality tests",
-   "roadmap": "Compare the remaining run files between processor and card, and between one and many threads.",
-   "agent_hours": [
-    1,
-    1.5
-   ]
-  },
-  {
-   "item": "A4",
-   "version": "0.14",
-   "title": "Your own matter on refined grids on the card",
-   "roadmap": "Let a matter model you wrote run on refined grids on the card, and refuse an unknown one by name.",
    "agent_hours": [
     0.5,
     1

@@ -39,7 +39,7 @@ The head-on collision and the migration's second judgement are named as open; th
 
 - [ ] The release date: `CHANGELOG.md` (`## [0.14.0] — 2026-12-XX`), `date-released` in `CITATION.cff`, and
       `python3 benchmarks/tools/release_record.py released 0.14.0 YYYY-MM-DD`.
-- [ ] `scaling_matrix.json`: `as_of` and `code` (now "release/0.13").
+- [x] `scaling_matrix.json`: brought up to 0.14 (your own matter on refined grids works today; A2, A3 and A4 off the roadmap; `as_of`, `code`).
 - [ ] This prints nothing: `git grep -nE "TO FILL|20[0-9]{2}-[0-9]{2}-XX" -- . ':!context_ai_assisted_development'`
 
 **If a result is late:** 0.14 does not wait for it (coordination, 23 December 03:26). Any late result is published as open or failed with what is planned.
@@ -189,7 +189,7 @@ In `/home/ncn/git/NumericalSolutionWWW` (never edit inside `<!-- gen:… -->`; t
     −4.7 % and −3.1 %); no verdict changes. A line on which modes to trust.
   - *Fundamental fields*: "Two boson stars head-on" → the step at M/11.5 with dissipation 0.5: horizon at t = 112, E_rad 5 to 10 % below the published value, one coarse run, still not the published test. Film if there is one (D40).
   - The counts and "every check passed" on every area page and on the overview; the reproductions' own pages (`verification/unstable-star-collapse`, `neutron-star-merger`, `orbiting-binary`).
-  - The ten rows without a mark committed beforehand (D64): each gets a mark and a new judgement in 0.15. Until then their rows say that the mark was not committed before the result.
+  - The ten further rows (D64) are judged: three pass, seven fail. On the site since `fix/ten-checks` (merged into its `main` and `site/release-0.14`).
 - [ ] **Computational equivalence** (`verification/computational-equivalence.html`): the new equality tests (GH, sGB, XCTS star, leakage with RAM expansion; thread counts), and the two silent errors that they and the refusals removed.
 - [ ] **Test record** (`verification/releases/0.14.0.html`, `release-test.html`): made by the build from `benchmarks/release_records/0.14.0.json`; check that the extra suite shows.
 - [ ] **Scalability** (`scalability.html`, `scalability/gpus.html`, `data/scaling_levels.json`, `data/measurements.json`): the AMD cells and "new test in 0.14" in one of two wordings. **Passed:** "Tested on a Radeon RX 9070 XT with Roemer 0.14: all TO FILL GPU tests passed, 0 values differ from the processor's." **Not run:** "The code compiles for AMD cards, but Roemer 0.14 has not run on one. Planned: 0.14.1."

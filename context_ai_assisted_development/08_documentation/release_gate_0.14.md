@@ -104,5 +104,5 @@ On the card: one new kernel of its own in a new file, reading the trial codes af
 ## Decisions
 
 - Decided: 0.14 waits for the AMD suite until Thursday 24 December, afternoon. Without it, 0.14 says that the AMD code compiles and has not run on the present card, and 0.14.1 follows. It does not wait for the head-on collision.
-- Decided (D64): the ten further rows judged without a mark committed beforehand get marks and new judgements in 0.15; 0.14 does not wait.
+- D64 is done, before the release: the ten further rows are judged with marks committed first (`origin/verify/ten-more-checks-0.15`): three pass, seven fail. The texts are in 0.14, the code of the judgement in 0.15.
 - CITATION.cff's `date-released`, the changelog's date and the record's `released`: the release date.

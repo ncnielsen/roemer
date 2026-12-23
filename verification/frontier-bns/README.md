@@ -48,7 +48,9 @@ that build still used the `minmod` prolongation on refined grids.
   Two further runs (23 December 2026) with the field 100 times weaker and nothing else changed but the end time lose 11.3 % and 1.7 %, order 3.7: **shown**, the scheme's own loss converges on the check's own grids.
   **Likely**, the remaining 12.9 % and 19.8 % are the field's work on the star (measured directly to 1 ms only). **Open:** that measurement at 2.5 ms. The check stays failed, and G4 stays failed and unexplained.
 - **A fault at the outer boundary, found on the way.** With either setting of `a_outer`, waves of the gauge that reach the boundary of level 0 leave a spurious magnetic field there. The star's check is not touched (light needs longer than
-  the run to get there and back). Whether the magnetised binaries of this study are is **not examined**; they ran long enough for the waves to reach it.
+  the run to get there and back). In the magnetised binaries of this study the spurious field is seen, but the energies are not affected at any
+  level quoted here: in `bns_apr_0000_coarse`, to t = 9800, everything beyond |x| = 800 holds at most 1.4 × 10⁻⁷ of the magnetic energy (estimated from two planes), and in the run with the cut-off 0.04, to t = 4800, far less. So the fault does not
+  explain G4. A longer run, or one with more matter at the boundary, has not been examined.
 - **Our initial field is not the paper's.** With the cut-off in the paper's text (0.4 of the largest pressure) and its
   stated energy, our field peaks at 5.2 × 10¹⁶ G; the paper states 3.6 × 10¹⁶ G. In our set-up a cut-off of 0.04
   gives 3.6 × 10¹⁶ G. It has **not** been shown that this cut-off makes G4 pass: that run was

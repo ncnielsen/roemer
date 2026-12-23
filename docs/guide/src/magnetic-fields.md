@@ -186,7 +186,8 @@ leave a spurious field there, with `a_outer = "extrapolate"` and with `"fixed"`.
   4 × 10⁻³ of the magnetic energy and did not keep growing.
 - **What to do:** keep the matter and its field well inside the box. A boundary farther from the star than light travels during the run is safe. If the boundary must be near, use `a_outer = "fixed"`. The energy
   far outside the star shows whether a field has appeared.
-- **Open:** how large the effect is in long runs with a distant boundary, magnetised binaries among them.
+- **With a distant boundary:** in the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes.
+- **Open:** a longer run, or one with more matter at the boundary, has not been examined.
 
 ## Does a star at rest keep its field?
 
