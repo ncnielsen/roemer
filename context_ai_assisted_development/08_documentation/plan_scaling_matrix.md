@@ -208,6 +208,10 @@ The kernels are compiled for the RX 9070 XT (gfx1201) with AMD's run-time compil
 - **A1-g met after a change:** `z4c_rhs_point` (Proca stars) and `lin_to_z4c_point` (linear code) were separate functions; the option `-amdgpu-function-calls=false` inlines all.
 - **The kernels for several cards** (feat/multi-gpu-all, 415250cb) compile too, the block kernels with six kinds of matter. That branch lacks the option: there
   `z4c_rhs_point` is separate in the Proca field's block kernels until this work is merged. Its HIP side opens one card only.
+- **Ubuntu 26.04's own packages** (`libamdhip64-7`, `libhiprtc7` 7.1.0, `libamd-comgr3` 7.1.1; the test machine's system, 16 GB of memory, 16 GB card): all 24 programs
+  compile, no separate function, rounding and denormals as wanted, largest stack 17.1 kB, every fused operation of the spacetime kernels explained as above; no fused
+  operation in the intermediate code of the magnetised star's, superradiance and sGB programs. Memory, by emulation and from the arrays: 16 GB should be enough for every test (90 of 153 were measured for 15 seconds only);
+  the script skips or stops a test that lacks memory and says so. Tests built elsewhere are packed by `gpu/amd/pack_tests.sh`. No marks were fixed beforehand for this part.
 
 ### 0.15: vacuum on several cards
 

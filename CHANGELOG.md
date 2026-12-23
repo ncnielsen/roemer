@@ -51,7 +51,7 @@ All notable changes are recorded here. The format follows
 - **AMD cards, prepared without one:** a test compiles every kernel for the Radeon RX 9070 XT's architecture (gfx1201) with AMD's run-time compiler, on any
   computer that has it, and checks the compiled code: rounding, denormals, stack, no function left separate (`cargo test -p numerical-relativity-gpu
   --features hip kernel_programs`). `gpu/amd/test_day.sh` runs the GPU suite on an AMD card test by test, goes on where it was stopped, and writes
-  a summary per session; `gpu/amd/README.md` says what to install. Not yet run on a card: AMD cards were last tested with the code of 13 December 2026.
+  a summary per session; `gpu/amd/README.md` says what to install, and `gpu/amd/pack_tests.sh` packs the tests built on another computer. Not yet run on a card: AMD cards were last tested with the code of 13 December 2026.
 - **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
   which the `adm` observer did not know. Such runs get a fourth column, `M_ADM_f`: the same integral with that constant, taken from the initial
   data (`Z4cGrid::adm_mass_far`, `InitialData::far_metric`). For the head-on at M/11.5 it is 2.3 % larger. `M_ADM` stays as it was, and
