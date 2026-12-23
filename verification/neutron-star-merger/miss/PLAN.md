@@ -97,3 +97,8 @@ D0 to D4 are replaced by these; D3 (one static box) and D4 (half the step) follo
 - **E5 is E2 with η = 0.05.** Reason: in E2 η Δt = 1.8 on the coarsest level, where the third-order step no longer damps the shift smoothly (its factor is −0.15 instead of 0.17); the old N = 96 stood at 2.0, the two others at 1.5. E5 against E4
   shows the outer spacing with η Δt small (0.6 and 0.3). If E2 − E1 is large and E5 − E4 is not, the cause is the damping's step on the coarsest level and not the spacing as such.
 - Order: E1 and E2 together, then E4 and E5, then E3.
+
+# Amendment 3 (23 December 2026, before any result of E1 to E5)
+The processor is shared: E1 and E2 advance by about 1 unit of time a minute, so 1900 would take days. All five runs therefore end at **t = 648** with their last checkpoint kept (they can be continued to the merger), and the rule for that case applies: r²ω at t = 600 is judged,
+E2 above E1 by more than N = 64 lies above N = 128 (0.3 to 0.4 %): **E holds**; above by less: **not shown**; E2 not above E1: **E is refuted**. The comparison is `tools/judge_low.py`, written before the first result. (E1 and E2 had run for 16 minutes, to t = 18 and 24, and were
+started again from the beginning with the new end; nothing was judged from them.)
