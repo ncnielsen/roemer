@@ -203,8 +203,12 @@ fn all_levels_are_chosen_in_50_ms() {
             align::plan(&merged, &Options::default(), &speeds);
             1e3 * t.elapsed().as_secs_f64()
         };
-        let ms = (0..5).map(|_| once()).fold(f64::INFINITY, f64::min);
-        println!("B merged, speeds {speeds:?}: chosen in {ms:.1} ms");
+        // (time of this thread on a processor, which other programs disturb less: first number of the kernel's schedstat, in ns)
+        let on_processor = || std::fs::read_to_string("/proc/thread-self/schedstat").ok()?.split(' ').next()?.parse::<f64>().ok();
+        let start = on_processor();
+        let ms = (0..20).map(|_| once()).fold(f64::INFINITY, f64::min);
+        let own = start.zip(on_processor()).map(|(a, b)| (b - a) / 20e6);
+        println!("B merged, speeds {speeds:?}: chosen in {ms:.1} ms at best, on average {own:.1?} ms of processor time");
         assert!(cfg!(debug_assertions) || ms < 50.0);
     }
 }
