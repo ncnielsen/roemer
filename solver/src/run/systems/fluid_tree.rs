@@ -1026,7 +1026,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     }
     let steps = ((rf.evolution.t_end - t0) / dt).round() as usize;
     env.clock = Clock { t0, dt, first, steps };
-    if rf.evolution.device == "gpu" {
+    if rf.device.is_gpu() {
         opts.backend.as_ref().ok_or("[device] kind = \"gpu\": this program has no GPU stepper for stars on refined levels (use roemer)")?;
         sys.make_gpu = opts.backend.clone().map(|b| (b, rf.clone()));
     }

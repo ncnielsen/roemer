@@ -492,7 +492,7 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(e);
     }
-    if rf.evolution.gpu_memory.ram_expansion && !refined_fluid_run(rf) {
+    if rf.device.memory.ram_expansion && !refined_fluid_run(rf) {
         return Err("[device] ram_expansion applies to stars on refinement trees on the GPU (initial_data kind = \"stars\", \"fuka\", or a star with [grid] levels > 1); vacuum trees and stars on one level evolve in the card's memory".into());
     }
     // the observers' keys and their types (as when read; again here for run files built in code)
@@ -727,7 +727,7 @@ fn gpu_memory_line(rf: &RunFile, _reg: &Registry, n_punct: usize) -> String {
     };
     let ring = (refined_fluid::gpu_ring_doubles(rf.evolution.cowling, fine_n, fine_boxes) * 8.0) as u64;
     s += &format!("; {:.2} GB more with the failure ring kept once a horizon exists (switched off, with a line in the log, if the card lacks it)", gb(ring));
-    let mem = &rf.evolution.gpu_memory;
+    let mem = &rf.device.memory;
     if mem.ram_expansion {
         let (budget, whose) = match mem.budget {
             Some(b) => (b, "the run file's memory_budget_gb".to_string()),
@@ -816,7 +816,7 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
         if rf.evolution.mhd.is_some() {
             s += &format!("; magnetic field about {:.2} GB more", pts as f64 * refined_fluid::MHD_DOUBLES_PER_POINT * 8.0 / 1e9);
         }
-        if rf.evolution.device == "gpu" {
+        if rf.device.is_gpu() {
             s += &gpu_memory_line(rf, reg, n_punct);
         }
     }
@@ -1223,7 +1223,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         }
         return crate::run::systems::point_star::run(rf, name, out_dir, attrs, opts, &mut log);
     }
-    if rf.evolution.device == "gpu" && let Some(own) = opts.gpu()?.for_run(rf, &mut |l| log(&format!("{name}: {l}")))? {
+    if rf.device.is_gpu() && let Some(own) = opts.gpu()?.for_run(rf, &mut |l| log(&format!("{name}: {l}")))? {
         return crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, &opts.clone().backend(own), &mut log);
     }
     crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, opts, &mut log)

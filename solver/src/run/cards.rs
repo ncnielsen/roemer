@@ -163,11 +163,11 @@ impl std::fmt::Display for Which {
 
 /// Why `rf` cannot use the cards it asks for, if it cannot: its kind of run is evolved on the first card only.
 pub fn refusal(rf: &RunFile) -> Option<String> {
-    let one_computer = |what: &str| (!rf.evolution.cards.computers.is_empty()).then(|| format!("[device] computers: {what} use the cards of one computer; another computer is for black holes and Maxwell fields"));
+    let one_computer = |what: &str| (!rf.device.cards.computers.is_empty()).then(|| format!("[device] computers: {what} use the cards of one computer; another computer is for black holes and Maxwell fields"));
     let what = if crate::spacetime::cosmology::run::is_cosmological(rf) {
         return one_computer("cosmological runs");
     } else if crate::run::runner::refined_fluid_run(rf) {
-        if !rf.evolution.gpu_memory.ram_expansion {
+        if !rf.device.memory.ram_expansion {
             return one_computer("stars");
         }
         "stars with ram_expansion"
@@ -178,7 +178,7 @@ pub fn refusal(rf: &RunFile) -> Option<String> {
     } else {
         return None;
     };
-    rf.evolution.cards.refused_for(what)
+    rf.device.cards.refused_for(what)
 }
 
 /// What the memory of stars on refinement trees depends on, beside their boxes.
@@ -357,9 +357,9 @@ mod tests {
         let (magnetised, one_level) = (format!("{refined}{field}"), format!("{star}{field}"));
         let [leaking, radiating] = ["leakage", "m1"].map(|scheme| format!("{hot}[neutrinos]\nscheme = \"{scheme}\"\n"));
         for body in [&hole, universe, &refined, &hot, &magnetised, &one_level, &leaking, &radiating] {
-            assert_eq!(gpu(body, "gpus = 2").unwrap().evolution.cards.which, Which::Count(2));
-            assert_eq!(gpu(body, "gpus = \"all\"").unwrap().evolution.cards.which, Which::All);
-            assert_eq!(gpu(body, "gpus = [1]").unwrap().evolution.cards.which, Which::List(vec![1]));
+            assert_eq!(gpu(body, "gpus = 2").unwrap().device.cards.which, Which::Count(2));
+            assert_eq!(gpu(body, "gpus = \"all\"").unwrap().device.cards.which, Which::All);
+            assert_eq!(gpu(body, "gpus = [1]").unwrap().device.cards.which, Which::List(vec![1]));
         }
         for (body, name) in [(universe, "cosmological runs"), (&refined[..], "stars"), (&radiating, "stars")] {
             let e = gpu(body, "computers = [\"10.0.0.2:4040\"]").map(|_| ()).unwrap_err();

@@ -177,7 +177,7 @@ fn common_file(tag: &str, cpu: &str, gpu: &[(&str, String)], stop: usize, serial
     // name, the text it starts with and stops, the text it ends with
     let mut runs: Vec<(String, Option<&str>, &str)> = vec![("processor".into(), None, cpu)];
     for (name, text) in gpu {
-        assert_eq!(parse(text).unwrap().evolution.device, "gpu");
+        assert!(parse(text).unwrap().device.is_gpu());
         runs.push((name.to_string(), None, text));
     }
     let (name, text) = gpu.last().unwrap();

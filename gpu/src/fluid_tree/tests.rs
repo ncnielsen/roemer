@@ -888,7 +888,7 @@ r_out = 4.0
                 Some(b) => format!("ram_expansion = \"auto\"\nmemory_budget_gb = {:?}", b as f64 / 1e9),
             };
             let rf = numerical_relativity::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\n{keys}"))).unwrap();
-            assert!(rf.evolution.gpu_memory.ram_expansion);
+            assert!(rf.device.memory.ram_expansion);
             let opts = crate::gpu_options();
             let (dg, dr) = (base.join(format!("gpu{k}")), base.join(format!("resumed{k}")));
             let mut lines = Vec::new();
@@ -1074,7 +1074,7 @@ r_out = 4.0
             let gb = least_budget(&bytes, shared) as f64 / 1e9;
             let f3 = numerical_relativity::run::runfile::upgrade::upgrade_2_to_3(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap().text;
             let rf = numerical_relativity::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\nram_expansion = \"auto\"\nmemory_budget_gb = {gb:?}"))).unwrap();
-            assert!(rf.evolution.gpu_memory.ram_expansion);
+            assert!(rf.device.memory.ram_expansion);
             let mut log = Vec::new();
             run_with(&rf, "star", &dir.join("host"), &[], &crate::gpu_options(), |l| log.push(l.to_string())).unwrap();
             assert!(log.iter().any(|l| l.contains("RAM expansion:")), "{name}: nothing was streamed");

@@ -15,7 +15,7 @@
 use crate::hydro::fluid3d::{Atmosphere, FailedRecovery};
 use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
 use crate::mesh::refinement_tree::{RefineCriterion, RegridSettings};
-use crate::run::runfile::{AdaptiveSpec, EosSpec, EvolutionSpec, Follow, GaugeSpec, GridSpec, InitialDataSpec, LoreneSpec, ObserveSpec, PunctureSolver, PunctureSpec, RunFile, StarSpec, XctsSpec, XctsStarSpec};
+use crate::run::runfile::{AdaptiveSpec, DeviceKind, EosSpec, EvolutionSpec, Follow, GaugeSpec, GridSpec, InitialDataSpec, LoreneSpec, ObserveSpec, PunctureSolver, PunctureSpec, RunFile, StarSpec, XctsSpec, XctsStarSpec};
 use crate::spacetime::z4c::{DriverCoefficient, Formulation, Gauge, Lapse, Shift, Z4cParams};
 
 /// A run's version-1 identities: the run file's form with `[evolution] device = "cpu"` (written, and accepted on
@@ -24,9 +24,9 @@ use crate::spacetime::z4c::{DriverCoefficient, Formulation, Gauge, Lapse, Shift,
 /// `runner::checkpoint_identities` returns.
 pub fn forms(rf: &RunFile) -> [String; 2] {
     let mut r = rf.clone();
-    r.evolution.device = "cpu".into();
+    r.device.kind = DeviceKind::Cpu;
     let cpu = run_file(&r);
-    r.evolution.device = "gpu".into();
+    r.device.kind = DeviceKind::Gpu;
     [cpu, run_file(&r)]
 }
 
@@ -41,7 +41,7 @@ pub fn run_file(rf: &RunFile) -> String {
         .field("grid", grid(&rf.grid))
         .field("initial_data", initial_data(&rf.initial_data))
         .field("gauge", gauge(&rf.gauge))
-        .field("evolution", evolution(&rf.evolution))
+        .field("evolution", evolution(&rf.evolution, rf.device.kind))
         .field("observe", list(rf.observe.iter().map(observe)))
         .finish()
 }
@@ -267,8 +267,8 @@ fn atmosphere(a: &Atmosphere) -> String {
     s.finish()
 }
 
-fn evolution(e: &EvolutionSpec) -> String {
-    let mut s = Struct::new("EvolutionSpec").field("t_end", f(e.t_end)).field("courant", f(e.courant)).field("dissipation", f(e.dissipation)).field("cowling", b(e.cowling)).field("device", string(&e.device));
+fn evolution(e: &EvolutionSpec, device: DeviceKind) -> String {
+    let mut s = Struct::new("EvolutionSpec").field("t_end", f(e.t_end)).field("courant", f(e.courant)).field("dissipation", f(e.dissipation)).field("cowling", b(e.cowling)).field("device", string(device.name()));
     if let Some(a) = e.fluid_excision_lapse {
         s = s.field("fluid_excision_lapse", f(a));
     }

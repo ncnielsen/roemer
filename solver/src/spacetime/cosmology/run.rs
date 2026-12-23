@@ -234,7 +234,7 @@ pub fn check(rf: &RunFile) -> Result<(), String> {
         return Err("[evolution] dissipation_shift_weight: the shift of a cosmological run is zero".into());
     }
     if spec.exterior.is_some() {
-        if rf.evolution.device == "gpu" {
+        if rf.device.is_gpu() {
             return Err("[cosmology] exterior = \"flrw\" runs on the processor (the GPU's kernels have no FLRW exterior yet): [device] kind = \"cpu\"".into());
         }
         if g.points < 16 {
@@ -629,7 +629,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         env.clock.first = first;
         lineage = resume::resumed(&op, attrs, t);
     }
-    if rf.evolution.device == "gpu" {
+    if rf.device.is_gpu() {
         opts.gpu()?;
         sys.make_gpu = opts.backend.clone().map(|b| (b, rf.clone()));
     }

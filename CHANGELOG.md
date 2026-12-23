@@ -19,6 +19,8 @@ All notable changes are recorded here. The format follows
   with `.keys(…)`, `.systems(…)`, `.requires(…)`, `.gpu(…)` and `.doc(…)`; `KeySpec::new(name, ty).doc(…)`; `BuiltObserver::new(columns, observer)`;
   `CheckpointConfig::new(path, minutes, config).meta(…)`; `MaxwellCleaning::new(kappa)`; `MatterPoint::flat(fields)` and `MatterDerivs::flat(dfields)`, whose other fields are set after.
   `run::registry` also gives the `toml` crate it is built with.
+- **`[device]` has a type of its own in the library:** `RunFile.device` is a `DeviceSpec` with `kind` (`DeviceKind::Cpu` or `Gpu`), `cards` and `memory`, which were
+  `evolution.device` (a text), `evolution.cards` and `evolution.gpu_memory`. The keys of run files are the same.
 
 ### Added
 - **A run on several cards measures what it is planned with** (tested in emulation only). At its start it times each card, the copies

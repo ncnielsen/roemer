@@ -14,7 +14,7 @@
 use numerical_relativity::Error;
 use numerical_relativity::run::output::RunOutput;
 use numerical_relativity::run::registry::Registry;
-use numerical_relativity::run::runfile::{RunFile, is_run_file, notes, parse_with};
+use numerical_relativity::run::runfile::{DeviceKind, RunFile, is_run_file, notes, parse_with};
 use numerical_relativity::analysis::waveforms::analyse;
 use numpy::{Complex64, PyArray1};
 use pyo3::create_exception;
@@ -131,7 +131,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
         if let (false, Some(a)) = (fits, available) {
             warnings.push(format!("the run needs about {need:.1} GB, this machine has {a:.1} GB available: checked without laying out its boxes{}", if data { " (and without its initial data)" } else { "" }));
         }
-        if rf.evolution.device == "gpu" && !gpu_present() {
+        if rf.device.is_gpu() && !gpu_present() {
             warnings.push("[device] kind = \"gpu\": no usable graphics card here; nr.run runs it on the processor (same results, slower), roemer run stops".to_string());
         }
         match (fits, data) {
@@ -160,7 +160,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
             }),
             memory_gb: Some(need),
             available_gb: available,
-            device: Some(rf.evolution.device.clone()),
+            device: Some(rf.device.kind.to_string()),
             observers: rf.observe.iter().map(|o| o.kind.clone()).collect(),
             sections: rf.sections.keys().cloned().collect(),
             warnings,
@@ -329,11 +329,11 @@ pub fn run_file_of(text: &str, name: &str) -> Result<(RunFile, Arc<Registry>), F
 #[pyo3(signature = (text, name, out, device, progress))]
 fn run(py: Python<'_>, text: String, name: String, out: PathBuf, device: Option<String>, progress: Py<PyAny>) -> PyResult<PathBuf> {
     let (mut rf, reg) = run_file_of(&text, &name).map_err(core_err)?;
-    let used = resolve_device(&rf.evolution.device, device.as_deref(), gpu_present).map_err(|e| core_err(("device", e)))?;
+    let used = resolve_device(rf.device.kind.name(), device.as_deref(), gpu_present).map_err(|e| core_err(("device", e)))?;
     let mut first: Vec<String> = notes(&text).into_iter().map(|n| format!("{name}: note: {n}")).collect();
-    first.extend(device_note(&name, &rf.evolution.device, &used));
+    first.extend(device_note(&name, rf.device.kind.name(), &used));
     // the checkpoint identity holds no device (runner::checkpoint_identities), so a run resumes on whichever it gets
-    rf.evolution.device = used;
+    rf.device.kind = if used == "gpu" { DeviceKind::Gpu } else { DeviceKind::Cpu };
     let mut failure: Option<PyErr> = None;
     let mut log = |line: &str| {
         let r = Python::attach(|py| py.check_signals().and_then(|_| progress.call1(py, (line,)).map(|_| ())));

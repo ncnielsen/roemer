@@ -748,7 +748,7 @@ impl Registry {
         }
         if let InitialDataSpec::Other { kind, .. } = &rf.initial_data {
             let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
-            if rf.evolution.device == "gpu" && !e.gpu {
+            if rf.device.is_gpu() && !e.gpu {
                 return Err(format!("[device] kind = \"gpu\": initial data kind \"{kind}\" run on the processor only (its entry does not declare GPU support)"));
             }
         }
@@ -757,7 +757,7 @@ impl Registry {
         }
         for name in rf.sections.keys() {
             let e = self.section_entry(name).ok_or_else(|| self.unknown_section(name))?;
-            if rf.evolution.device == "gpu" && !e.gpu {
+            if rf.device.is_gpu() && !e.gpu {
                 return Err(format!("[device] kind = \"gpu\": [{name}] runs on the processor only (its entry does not declare GPU support)"));
             }
             if !e.systems.contains(&system) {

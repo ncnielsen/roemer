@@ -137,7 +137,7 @@ pub fn run_format_2_from(rf: &numerical_relativity::run::runfile::RunFile, text:
 /// [`run_format_2_from`] with the pieces of a program's extensions (`registry`: the registry the file was parsed
 /// with, [`numerical_relativity::run::runfile::parse_with`]; `None`: the built-in pieces).
 pub fn run_format_2_with(rf: &numerical_relativity::run::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<std::sync::Arc<Registry>>, mut log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
-    if rf.evolution.device == "gpu" && !gpu_usable() {
+    if rf.device.is_gpu() && !gpu_usable() {
         return Err(numerical_relativity::Error::device(NO_GPU));
     }
     if GIT_COMMIT == "unknown" {
@@ -201,16 +201,16 @@ fn one_card(given: &[&Option<Cards>], what: &str) -> Result<(), String> {
 /// `rf` on the cards of `--gpus` and `--computers`, if given, instead of its own.
 fn with_cards(mut rf: numerical_relativity::run::runfile::RunFile, gpus: &Option<Cards>, computers: &Option<Cards>) -> Result<numerical_relativity::run::runfile::RunFile, String> {
     if let Some(c) = gpus {
-        if rf.evolution.device != "gpu" {
+        if !rf.device.is_gpu() {
             return Err("--gpus needs [device] kind = \"gpu\" in the run file".into());
         }
-        rf.evolution.cards.which = c.which.clone();
+        rf.device.cards.which = c.which.clone();
     }
     if let Some(c) = computers {
-        if rf.evolution.device != "gpu" {
+        if !rf.device.is_gpu() {
             return Err("--computers needs [device] kind = \"gpu\" in the run file".into());
         }
-        rf.evolution.cards.computers = c.computers.clone();
+        rf.device.cards.computers = c.computers.clone();
     }
     match numerical_relativity::run::cards::refusal(&rf) {
         Some(e) => Err(e),
@@ -572,7 +572,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 Ok(mut rf) => {
                     // (what has just been measured, unless the file gives numbers of its own)
                     if let Some(to) = &measure {
-                        rf.evolution.cards.machine.get_or_insert(numerical_relativity::run::machine::Given::File(to.display().to_string()));
+                        rf.device.cards.machine.get_or_insert(numerical_relativity::run::machine::Given::File(to.display().to_string()));
                     }
                     for n in numerical_relativity::run::runfile::notes(&text) {
                         eprintln!("{}: note: {n}", f.display());
@@ -612,7 +612,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     match cmd.as_str() {
         "check" => {
             let available = available_memory_gb();
-            let gpu_here = if specs2.iter().any(|(_, _, rf)| rf.evolution.device == "gpu") { Some(gpu_usable()) } else { None };
+            let gpu_here = if specs2.iter().any(|(_, _, rf)| rf.device.is_gpu()) { Some(gpu_usable()) } else { None };
             for (f, text, rf) in &specs2 {
                 let name = name_of(f);
                 println!("{name}: format {}: {}", numerical_relativity::run::runfile::format_of(text).unwrap_or(3), registry.describe(rf));
@@ -623,10 +623,10 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 if let (false, Some(a)) = (fits, available) {
                     println!("{name}: warning: the run needs about {need:.1} GB, this machine has {a:.1} GB available: checked without laying out its boxes{}", if data { " (and without its initial data)" } else { "" });
                 }
-                if rf.evolution.device == "gpu" && gpu_here == Some(false) {
+                if rf.device.is_gpu() && gpu_here == Some(false) {
                     println!("{name}: warning: {NO_GPU}; roemer run stops on this file here");
                 }
-                if !rf.evolution.cards.first_card_only() {
+                if !rf.device.cards.first_card_only() {
                     match numerical_relativity_gpu::multi::run::check(rf, &registry) {
                         Ok(lines) => lines.iter().for_each(|l| println!("{name}: {l}")),
                         Err(e) => {
@@ -982,11 +982,11 @@ mod tests {
             Some(c)
         };
         let hole = "format = 3\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.25, 0.25, 0.25]\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\ngpus = 2\nblock_points = 16\n";
-        let cards = |given| with_cards(parse(hole).unwrap(), &given, &None).unwrap().evolution.cards;
+        let cards = |given| with_cards(parse(hole).unwrap(), &given, &None).unwrap().device.cards;
         assert_eq!(cards(None).which, Which::Count(2));
         assert_eq!(cards(gpus("all")), Cards { which: Which::All, block_points: Some(16), ..Cards::default() });
         let universe = "format = 3\n[grid]\npoints = 32\nspacing = 0.2\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n[device]\nkind = \"gpu\"\n";
-        assert_eq!(with_cards(parse(universe).unwrap(), &gpus("2"), &None).unwrap().evolution.cards.which, Which::Count(2));
+        assert_eq!(with_cards(parse(universe).unwrap(), &gpus("2"), &None).unwrap().device.cards.which, Which::Count(2));
         let cpu = parse(&hole.replace("kind = \"gpu\"\ngpus = 2\nblock_points = 16\n", "kind = \"cpu\"\n")).unwrap();
         assert!(with_cards(cpu.clone(), &gpus("2"), &None).unwrap_err().contains("--gpus needs [device] kind = \"gpu\""));
         let star = parse("format = 3\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\n").unwrap();
@@ -1003,7 +1003,7 @@ mod tests {
         let mut other = Cards::default();
         other.set_computers_from_argument("10.0.0.2:4040").unwrap();
         let other = Some(other);
-        assert_eq!(with_cards(parse(hole).unwrap(), &None, &other).unwrap().evolution.cards.computers, ["10.0.0.2:4040"]);
+        assert_eq!(with_cards(parse(hole).unwrap(), &None, &other).unwrap().device.cards.computers, ["10.0.0.2:4040"]);
         assert!(with_cards(cpu, &None, &other).unwrap_err().contains("--computers needs [device] kind = \"gpu\""));
         assert!(with_cards(star, &None, &other).unwrap_err().contains("stars on one level run on the first card only"));
         assert!(one_card(&[&None, &other], "run files of extensions").is_err());

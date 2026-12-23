@@ -130,7 +130,7 @@ fn ram_expansion_replaces_its_former_name() {
     let v2 = file(2, device);
     assert_eq!(upgrade_2_to_3(&v2).unwrap().text, want);
     let new = crate::run::runfile::parse(&want).unwrap();
-    assert!(new.evolution.gpu_memory.ram_expansion && new.evolution.gpu_memory.budget == Some(16_000_000_000));
+    assert!(new.device.memory.ram_expansion && new.device.memory.budget == Some(16_000_000_000));
     assert_eq!(crate::run::runfile::parse(&v2).unwrap(), new);
     // format 3 refuses it, and is rewritten
     let old = file(3, device);

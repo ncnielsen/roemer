@@ -798,6 +798,53 @@ impl GaugeSpec {
     }
 }
 
+/// Where a run is computed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum DeviceKind {
+    /// The processor.
+    #[default]
+    Cpu,
+    /// Graphics cards, through a program that supplies the GPU steppers (`roemer`; see [`crate::run::runner::RunOptions`]).
+    Gpu,
+}
+
+impl DeviceKind {
+    /// The name in run files: "cpu" or "gpu".
+    pub fn name(self) -> &'static str {
+        match self {
+            DeviceKind::Cpu => "cpu",
+            DeviceKind::Gpu => "gpu",
+        }
+    }
+}
+
+impl std::fmt::Display for DeviceKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// The `[device]` section: where the run is computed, not what it computes. No part of the checkpoint identity: the results are
+/// computationally equivalent (identical to the last bit) on every device, so a run may resume on another one.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeviceSpec {
+    pub kind: DeviceKind,
+    /// The graphics cards of the run (`gpus`, `block_points`, `computers`, `machine`; [`crate::run::cards`]).
+    pub cards: crate::run::cards::Cards,
+    /// GPU runs of stars on refinement trees (`ram_expansion = "auto"`, `memory_budget_gb`): the work arrays pooled and the coarse
+    /// boxes in host memory when the tree does not fit the card ([`crate::run::residency`]).
+    pub memory: crate::run::residency::GpuMemory,
+}
+
+impl DeviceSpec {
+    /// Whether the run is computed on graphics cards.
+    pub fn is_gpu(&self) -> bool {
+        self.kind == DeviceKind::Gpu
+    }
+}
+
 /// The `[evolution]` section. Its `Debug` form is part of a run's checkpoint identity, so it is written by
 /// hand: `fluid_excision_lapse` prints only when given, and checkpoints of earlier runs stay valid.
 #[derive(Clone, PartialEq)]
@@ -808,9 +855,6 @@ pub struct EvolutionSpec {
     pub dissipation: f64,
     /// Fluids only: keep the spacetime fixed (Cowling approximation).
     pub cowling: bool,
-    /// "cpu" (default) or "gpu", through a program that supplies the GPU steppers (`roemer`; see
-    /// [`crate::run::runner::RunOptions`]).
-    pub device: String,
     /// Fluids only (`[fluid] excision_lapse`, or its older name `[evolution] fluid_excision_lapse`): where the lapse
     /// is below this, the fluid is held at the atmosphere (inside a black hole formed by collapse;
     /// [`crate::hydro::fluid3d::Fluid3d::excision_lapse`]). `None`: not given, i.e.
@@ -841,14 +885,6 @@ pub struct EvolutionSpec {
     /// type's `Debug` read the file as roemer 0.9 does (without the key: minmod).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub prolongation_given: bool,
-    /// GPU runs of stars on refinement trees (`[device] ram_expansion = "auto"`, `memory_budget_gb`): the work arrays
-    /// pooled and the coarse boxes in host memory when the tree does not fit the card ([`crate::run::residency`]). Not
-    /// part of the checkpoint identity (nor of this type's `Debug`): the results are computationally equivalent
-    /// (identical to the last bit) either way, so a run may resume with or without it.
-    pub gpu_memory: crate::run::residency::GpuMemory,
-    /// The graphics cards of the run (`[device] gpus`, `block_points`; [`crate::run::cards`]). Not part of the
-    /// checkpoint identity (nor of this type's `Debug`): the results are computationally equivalent (identical to the last bit) on any of them.
-    pub cards: crate::run::cards::Cards,
     /// `[checkpoint] keep_last`: a completed run keeps a checkpoint of its last step (at `t_end`), which a run file
     /// with a later `t_end` continues (`roemer run --from`; [`crate::run::drive::CkSpec::keep_last`]). Default false:
     /// the checkpoints are removed at the end. Not part of the checkpoint identity (nor of this type's `Debug`): the
@@ -882,8 +918,27 @@ impl EvolutionSpec {
 
 impl std::fmt::Debug for EvolutionSpec {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.debug(None, f)
+    }
+}
+
+/// `[evolution]` as a run file's `Debug` form prints it: with the device's kind among its fields, as before `[device]` had a type of
+/// its own.
+struct EvolutionAndDevice<'a>(&'a EvolutionSpec, DeviceKind);
+
+impl std::fmt::Debug for EvolutionAndDevice<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.debug(Some(self.1), f)
+    }
+}
+
+impl EvolutionSpec {
+    fn debug(&self, device: Option<DeviceKind>, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut d = f.debug_struct("EvolutionSpec");
-        d.field("t_end", &self.t_end).field("courant", &self.courant).field("dissipation", &self.dissipation).field("cowling", &self.cowling).field("device", &self.device);
+        d.field("t_end", &self.t_end).field("courant", &self.courant).field("dissipation", &self.dissipation).field("cowling", &self.cowling);
+        if let Some(k) = device {
+            d.field("device", &k.name());
+        }
         if let Some(a) = self.fluid_excision_lapse {
             d.field("fluid_excision_lapse", &a);
         }
@@ -923,6 +978,7 @@ pub struct RunFile {
     pub initial_data: InitialDataSpec,
     pub gauge: GaugeSpec,
     pub evolution: EvolutionSpec,
+    pub device: DeviceSpec,
     pub observe: Vec<ObserveSpec>,
     /// The extensions' top-level tables ([`crate::run::registry::SectionEntry`]), by name, unparsed (checked when the
     /// file was read; built by [`crate::run::registry::Registry::physics_of`]). Empty without extensions.
@@ -934,7 +990,7 @@ pub struct RunFile {
 impl std::fmt::Debug for RunFile {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut d = f.debug_struct("RunFile");
-        d.field("grid", &self.grid).field("initial_data", &self.initial_data).field("gauge", &self.gauge).field("evolution", &self.evolution).field("observe", &self.observe);
+        d.field("grid", &self.grid).field("initial_data", &self.initial_data).field("gauge", &self.gauge).field("evolution", &EvolutionAndDevice(&self.evolution, self.device.kind)).field("observe", &self.observe);
         if !self.sections.is_empty() {
             d.field("sections", &self.sections);
         }
@@ -1852,21 +1908,22 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     // [device]: where the run is computed, not what it computes (outside the checkpoint identity: a checkpoint resumes
     // on either device)
     let device = match root.get("device") {
-        None => "cpu".to_string(),
+        None => DeviceKind::Cpu,
         Some(toml::Value::Table(d)) => {
             check_keys(d, "device", &["kind", "ram_expansion", "memory_budget_gb", "gpus", "block_points", "computers", "machine"])?;
             match d.get("kind") {
-                None => "cpu".to_string(),
+                None => DeviceKind::Cpu,
                 Some(v) => match v.as_str() {
-                    Some(d @ ("cpu" | "gpu")) => d.to_string(),
+                    Some("cpu") => DeviceKind::Cpu,
+                    Some("gpu") => DeviceKind::Gpu,
                     _ => return Err("[device] kind: \"cpu\" or \"gpu\"".into()),
                 },
             }
         }
         Some(_) => return Err("[device] must be a table (kind = \"cpu\" or \"gpu\")".into()),
     };
-    let gpu_memory = gpu_memory(root.get("device").and_then(|d| d.as_table()), &device)?;
-    let cards = crate::run::cards::Cards::parse(root.get("device").and_then(|d| d.as_table()), &device)?;
+    let memory = gpu_memory(root.get("device").and_then(|d| d.as_table()), device.name())?;
+    let cards = crate::run::cards::Cards::parse(root.get("device").and_then(|d| d.as_table()), device.name())?;
     // [checkpoint]: what happens to the checkpoints, not what the run computes (outside the checkpoint identity)
     let keep_last_checkpoint = match root.get("checkpoint") {
         None => false,
@@ -1888,7 +1945,6 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         courant: num(ev, "evolution", "courant", Some(0.25))?,
         dissipation: num(ev, "evolution", "dissipation", Some(0.1))?,
         cowling,
-        device,
         fluid_excision_lapse: excision_lapse,
         fluid_scheme,
         atmosphere,
@@ -1896,8 +1952,6 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         mhd,
         prolongation,
         prolongation_given,
-        gpu_memory,
-        cards,
         keep_last_checkpoint,
     };
     // the Gamma driver's damping −η β^i is stiff: with the explicit Runge–Kutta schemes (third order for fluids on
@@ -2002,7 +2056,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
         Some(_) => return Err("observe must be [[observe]] tables".into()),
     }
-    let rf = RunFile { grid, initial_data, gauge, evolution, observe, sections };
+    let rf = RunFile { grid, initial_data, gauge, evolution, device: DeviceSpec { kind: device, cards, memory }, observe, sections };
     if let Some(e) = crate::run::cards::refusal(&rf) {
         return Err(e);
     }
@@ -2085,12 +2139,12 @@ radius = 10.0
         let f3 = upgrade::upgrade_2_to_3(EXAMPLE).unwrap().text;
         let with = |keys: &str| parse(&format!("{f3}\n[device]\n{keys}\n"));
         let r = with("kind = \"gpu\"\nram_expansion = \"auto\"\nmemory_budget_gb = 1.5").unwrap();
-        assert_eq!(r.evolution.gpu_memory, crate::run::residency::GpuMemory { ram_expansion: true, budget: Some(1_500_000_000) });
+        assert_eq!(r.device.memory, crate::run::residency::GpuMemory { ram_expansion: true, budget: Some(1_500_000_000) });
         let plain = with("kind = \"gpu\"").unwrap();
-        assert_eq!(plain.evolution.gpu_memory, Default::default());
+        assert_eq!(plain.device.memory, Default::default());
         assert_eq!(format!("{:?}", r.evolution), format!("{:?}", plain.evolution));
         assert_eq!(crate::run::checkpoint::identity::Identity::without_inputs(&r), crate::run::checkpoint::identity::Identity::without_inputs(&plain));
-        assert_eq!(with("kind = \"gpu\"\nram_expansion = false").unwrap().evolution.gpu_memory, Default::default());
+        assert_eq!(with("kind = \"gpu\"\nram_expansion = false").unwrap().device.memory, Default::default());
         assert!(with("kind = \"gpu\"\nram_expansion = true").unwrap_err().contains("ram_expansion: \"auto\""));
         assert!(with("ram_expansion = \"auto\"").unwrap_err().contains("needs kind = \"gpu\""));
         assert!(with("kind = \"gpu\"\nmemory_budget_gb = 2").unwrap_err().contains("needs ram_expansion"));
@@ -2108,7 +2162,7 @@ radius = 10.0
         let f3 = upgrade::upgrade_2_to_3(EXAMPLE).unwrap().text;
         let with = |keys: &str| parse(&format!("{f3}\n[device]\nkind = \"gpu\"\n{keys}\n")).unwrap();
         let (plain, two) = (with(""), with("gpus = 2\nblock_points = 16\nmachine = \"a.toml\""));
-        assert!(plain.evolution.cards.first_card_only() && !two.evolution.cards.first_card_only());
+        assert!(plain.device.cards.first_card_only() && !two.device.cards.first_card_only());
         assert_eq!(format!("{:?}", plain.evolution), format!("{:?}", two.evolution));
         assert_eq!(crate::run::checkpoint::identity::Identity::without_inputs(&plain), crate::run::checkpoint::identity::Identity::without_inputs(&two));
         assert_eq!(crate::run::checkpoint::identity_v1::forms(&plain), crate::run::checkpoint::identity_v1::forms(&two));
@@ -2230,7 +2284,7 @@ radius = 10.0
         let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
         let r = parse(star).unwrap();
         assert_eq!(r.evolution.fluid_excision_lapse, None);
-        assert_eq!(format!("{:?}", r.evolution), "EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: \"cpu\" }");
+        assert_eq!(format!("{:?}", r.evolution), "EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false }");
         // a format-2 file has the note that it is read as its upgrade; format 3 none
         assert_eq!(notes(star).len(), 1);
         assert!(notes(star)[0].contains("roemer upgrade"));

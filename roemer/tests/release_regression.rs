@@ -118,7 +118,7 @@ impl RunKind {
 
     fn device(&self) -> &str {
         match self {
-            RunKind::Main(rf) => &rf.evolution.device,
+            RunKind::Main(rf) => rf.device.kind.name(),
             RunKind::Gh(d) | RunKind::Sgb(d) => d,
         }
     }

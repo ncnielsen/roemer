@@ -55,11 +55,11 @@ pub fn cosmo_stepper(ev: &CosmoEvolver, cards: &Cards) -> Result<Box<dyn CosmoSt
 
 /// The stars `ft` on the cards of `rf`: [`crate::GpuFluidTree`] on the first card alone, else [`BlockedFluidTree`].
 pub fn fluid_stepper(ft: &FluidTree, rf: &RunFile) -> Result<Box<dyn RefinedFluidStepper>, String> {
-    let cards = &rf.evolution.cards;
+    let cards = &rf.device.cards;
     // (also for one card: a machine without any says so)
     numbers(cards)?;
     if cards.first_card_only() {
-        return crate::fluid_tree::fluid_tree_stepper(ft, &rf.evolution.gpu_memory);
+        return crate::fluid_tree::fluid_tree_stepper(ft, &rf.device.memory);
     }
     Ok(Box::new(BlockedFluidTree::on_cards(ft, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?)?))
 }
@@ -83,7 +83,7 @@ pub(crate) struct WithPartner(Mutex<Option<Partner>>);
 
 impl WithPartner {
     pub fn call(rf: &RunFile, log: &mut dyn FnMut(&str)) -> Result<Self, String> {
-        Ok(Self(Mutex::new(Some(Partner::call(&rf.evolution.cards, Patience::default(), log)?))))
+        Ok(Self(Mutex::new(Some(Partner::call(&rf.device.cards, Patience::default(), log)?))))
     }
 }
 
@@ -216,7 +216,7 @@ fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, z4c: &s
 /// one box), over the cards the file asks for, with the numbers they are planned with and what limits the run; a warning if this machine has fewer cards, or
 /// if they are too small.
 pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
-    let (cards, present) = (&rf.evolution.cards, device::card_count());
+    let (cards, present) = (&rf.device.cards, device::card_count());
     let given_cards = given(cards)?.map(|g| g.set.cards).unwrap_or_default();
     let of = |computer: usize| given_cards.iter().filter(|c| c.computer == computer).count();
     // (the cards of the other computer: those given, else one)

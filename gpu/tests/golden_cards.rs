@@ -268,7 +268,7 @@ impl Backend for Watched {
         unreachable!()
     }
     fn tree(&self, r: &RefinedTree, rf: &RunFile) -> Res<Box<dyn RefinedStepper>> {
-        Ok(Box::new(WatchedTree(numerical_relativity_gpu::multi::run::stepper(r, &rf.evolution.cards)?, self.clone())))
+        Ok(Box::new(WatchedTree(numerical_relativity_gpu::multi::run::stepper(r, &rf.device.cards)?, self.clone())))
     }
 }
 

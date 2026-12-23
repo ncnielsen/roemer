@@ -103,7 +103,7 @@ pub struct GpuBackend;
 
 impl numerical_relativity::run::runner::Backend for GpuBackend {
     fn for_run(&self, rf: &numerical_relativity::run::runfile::RunFile, log: &mut dyn FnMut(&str)) -> numerical_relativity::Result<Option<Arc<dyn numerical_relativity::run::runner::Backend>>> {
-        if rf.evolution.cards.computers.is_empty() {
+        if rf.device.cards.computers.is_empty() {
             return Ok(None);
         }
         Ok(Some(Arc::new(multi::run::WithPartner::call(rf, log).map_err(numerical_relativity::Error::device)?)))
@@ -112,13 +112,13 @@ impl numerical_relativity::run::runner::Backend for GpuBackend {
         fluid::star_stepper(fz, rf.evolution.cowling).map_err(numerical_relativity::Error::device)
     }
     fn tree(&self, r: &numerical_relativity::mesh::refinement_tree::RefinedTree, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedStepper>> {
-        multi::run::stepper(r, &rf.evolution.cards).map_err(numerical_relativity::Error::device)
+        multi::run::stepper(r, &rf.device.cards).map_err(numerical_relativity::Error::device)
     }
     fn fluid_tree(&self, ft: &numerical_relativity::hydro::fluid_tree::FluidTree, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::RefinedFluidStepper>> {
         multi::run::fluid_stepper(ft, rf).map_err(numerical_relativity::Error::device)
     }
     fn cosmology(&self, ev: &numerical_relativity::spacetime::cosmology::CosmoEvolver, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::spacetime::cosmology::CosmoStepper>> {
-        multi::run::cosmo_stepper(ev, &rf.evolution.cards).map_err(numerical_relativity::Error::device)
+        multi::run::cosmo_stepper(ev, &rf.device.cards).map_err(numerical_relativity::Error::device)
     }
 }
 
