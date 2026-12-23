@@ -60,6 +60,9 @@ All notable changes are recorded here. The format follows
   `cosmology::GpuPeriodic::of_grid`, `Z4cGrid::boundary`.
 
 ### Fixed
+- **Magnetised runs on the GPU stop when the spacetime is not finite inside an excised sphere**, as on the processor. On a fixed spacetime
+  the GPU reset the cells there and went on without an error; with an evolved spacetime it stopped too, but only after resetting cells. Runs
+  with a finite spacetime are unchanged.
 - **The last bits of XCTS initial data depended on the number of threads** (`kind = "xcts"`, `initial_data::xcts::solve`): the dot products of its
   linear solver were plain parallel sums. They are now summed in the fixed order of the Poisson solver (`poisson::dot`), so a solve gives the same
   bits on any number of threads. The results of XCTS runs, black holes and stars, therefore change in their last bits: in the golden case the

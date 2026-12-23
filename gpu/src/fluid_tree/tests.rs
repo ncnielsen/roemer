@@ -8,7 +8,7 @@ use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use numerical_relativity::hydro::fluid_options::{FluidOptions, Prolongation};
 
 type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
-const FLAT: Adm = ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]);
+pub(crate) const FLAT: Adm = ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]);
 
 /// A tree of boxes (per level: points, spacing, centre), its spacetime from `adm` (as the processor's tests).
 fn tree(boxes: &[Vec<(usize, f64, [f64; 3])>], adm: impl Fn([f64; 3]) -> Adm + Sync) -> RefinedTree {
@@ -70,7 +70,7 @@ fn assert_equal(what: &str, cpu: &FluidTree, gpu: &GpuFluidTree, mirror: &mut Fl
     total
 }
 
-fn totals(f: &FluidTree) -> [f64; 5] {
+pub(crate) fn totals(f: &FluidTree) -> [f64; 5] {
     std::array::from_fn(|v| f.total(v))
 }
 
@@ -242,7 +242,7 @@ fn gpu_refined_star_follows_and_matches_cpu() {
 }
 
 /// A blob of matter (radius 0.3) on a uniform background, everything moving with `v` (the processor's refluxing test).
-fn blob(centre: [f64; 3], v: [f64; 3]) -> impl Fn([f64; 3]) -> Prim5 + Sync {
+pub(crate) fn blob(centre: [f64; 3], v: [f64; 3]) -> impl Fn([f64; 3]) -> Prim5 + Sync {
     move |x: [f64; 3]| {
         let r: f64 = (0..3).map(|a| (x[a] - centre[a]).powi(2)).sum::<f64>().sqrt();
         let bump = if r < 0.3 { 2.0 * (std::f64::consts::FRAC_PI_2 * r / 0.3).cos().powi(2) } else { 0.0 };
@@ -2360,4 +2360,28 @@ fn fluid_memory_is_the_allocations() {
     let state = GpuFluidTree::layout(&mirror).iter().flatten().map(|b| NF * b.0.pow(3)).max().unwrap() as u64 * 8;
     assert!(peak <= plan.device_bytes + table + state, "with RAM expansion: peak {peak} bytes over the plan's {} (one box's state {state})", plan.device_bytes);
     assert_eq!(gpu.tier_stats().unwrap().over, 0);
+}
+
+/// A magnetised star on a fixed spacetime whose lapse is NaN at a point inside the excised sphere: the processor and the card
+/// both stop (`mh_recover` asks whether the cell's metric is finite, as `CellFluid::recover_path` and `fc_recover` do).
+#[test]
+fn gpu_magnetised_recovery_stops_at_a_metric_that_is_not_finite() {
+    use numerical_relativity::spacetime::z4c::Z_ALPHA;
+    if !gpu_available() {
+        return;
+    }
+    let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+    let make = || {
+        let mut f = FluidTree::new(tree(&[vec![(25, 1.0, [0.0; 3])]], |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+        f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams::new(1.5), star_field(tov.at([0.0; 3]).1[4], 4.0)).unwrap();
+        f.set_excision(0.2, 3.0, [0.0; 3]);
+        let n = f.tree.levels[0][0].grid.n();
+        f.tree.levels[0][0].grid.raw_mut()[((n / 2 * n + n / 2) * n + n / 2) * Z4C_FIELDS + Z_ALPHA] = f64::NAN;
+        f.fluids[0][0].refresh_metric(&f.tree.levels[0][0].grid);
+        f
+    };
+    let (mut cpu, mut gpu) = (make(), GpuFluidTree::new(&make()).unwrap());
+    let e = cpu.step(0.25).unwrap_err().to_string();
+    assert!(e.contains("the spacetime is not finite"), "{e}");
+    assert!(gpu.step(0.25).is_err(), "the processor stops ({e}), the card goes on");
 }
