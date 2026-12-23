@@ -21,9 +21,15 @@ use numerical_relativity::analysis::sphere::axis_stencil;
 use numerical_relativity::spacetime::z4c::Z4cParams;
 
 /// The kernel source.
-pub(crate) const REFINE_SRC: &str = include_str!("refine.cu");
+pub(crate) const REFINE_SRC: &str = concat!(include_str!("band.cu"), include_str!("refine.cu"));
 /// Width of a level's boundary band (the Z4c stencils' reach).
 const BAND: usize = 3;
+
+/// The number of points of an nx·ny·nz box within `w` of a face (what `band_point` of `band.cu` counts through).
+pub(crate) fn band_points(n: [usize; 3], w: usize) -> usize {
+    let inside: usize = n.iter().map(|m| m.saturating_sub(2 * w)).product();
+    n.iter().product::<usize>() - inside
+}
 
 fn err(e: device::DriverError) -> String {
     format!("{e:?}")
@@ -147,10 +153,11 @@ impl GpuRefined {
         let (nc, nf, band, np, has_i) = (c.n as i32, c.nf as i32, BAND as i32, p.n as i32, has as i32);
         let (base, wt) = self.stencils[l].as_ref().unwrap();
         let older = self.older[l].as_ref().unwrap();
+        let points = band_points([c.n; 3], BAND) as i64;
         let mut b = c.gpu.stream.launch_builder(&self.f_fill);
-        b.arg(&mut c.u).arg(&nc).arg(&nf).arg(&band).arg(&self.old[l - 1]).arg(&self.new[l - 1]).arg(older).arg(&has_i).arg(&np);
+        b.arg(&mut c.u).arg(&nc).arg(&nf).arg(&band).arg(&points).arg(&self.old[l - 1]).arg(&self.new[l - 1]).arg(older).arg(&has_i).arg(&np);
         b.arg(&w_older).arg(&w_old).arg(&w_new).arg(base).arg(wt);
-        unsafe { b.launch(blocks(c.nf * c.n * c.n * c.n)) }.map(|_| ()).map_err(err)
+        unsafe { b.launch(blocks(c.nf * points as usize)) }.map(|_| ()).map_err(err)
     }
 
     /// Refined::rk4_level: one RK4 step of level l, its band refilled at every stage when l > 0
@@ -292,6 +299,47 @@ mod tests {
         let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
         let r2s = (x[0] - 0.4) * (x[0] - 0.4) + x[1] * x[1] + x[2] * x[2];
         ([1.0 + 0.01 * (-r2s).exp(), 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0 + 0.05 * (-r2).exp(), [0.02 * (-r2).exp(), 0.0, 0.0])
+    }
+
+    /// `band_point` against a scan of the box: every point of the band once, in the order of memory (cubes as the
+    /// trees use them, the unequal sides of the magnetic state, boxes no wider than their two bands).
+    #[test]
+    fn band_point_counts_through_the_band() {
+        if !gpu_available() {
+            println!("band_point skipped: no GPU device");
+            return;
+        }
+        let gpu = crate::Gpu::new().unwrap();
+        let src = format!(
+            "{}\n{}",
+            include_str!("band.cu"),
+            r#"extern "C" __global__ void band_list(int* out, long points, int nx, int ny, int nz, int w) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= points) return;
+    band_point(t, nx, ny, nz, w, out + 3 * t);
+}"#
+        );
+        let f = gpu.load(&src, &["band_list"]).unwrap();
+        for (n, w) in [([45, 45, 45], 3), ([24, 24, 24], 2), ([24, 24, 24], 4), ([16, 17, 17], 2), ([17, 16, 17], 4), ([17, 17, 16], 4), ([9, 11, 7], 3), ([7, 7, 7], 3), ([6, 6, 6], 3), ([5, 9, 9], 3), ([9, 4, 9], 2), ([9, 9, 5], 4)] {
+            let mut expected = Vec::new();
+            for x in 0..n[0] {
+                for y in 0..n[1] {
+                    for z in 0..n[2] {
+                        if [x, y, z].iter().zip(&n).any(|(&c, &m)| c < w || c + w >= m) {
+                            expected.extend([x as i32, y as i32, z as i32]);
+                        }
+                    }
+                }
+            }
+            let points = band_points(n, w);
+            assert_eq!(3 * points, expected.len(), "{n:?}, width {w}: the count");
+            let mut out = gpu.stream.alloc_zeros::<i32>(3 * points).unwrap();
+            let ([nx, ny, nz], wi, count) = (n.map(|m| m as i32), w as i32, points as i64);
+            let mut k = gpu.stream.launch_builder(&f[0]);
+            k.arg(&mut out).arg(&count).arg(&nx).arg(&ny).arg(&nz).arg(&wi);
+            unsafe { k.launch(blocks(points)) }.unwrap();
+            assert!(gpu.stream.clone_dtoh(&out).unwrap() == expected, "{n:?}, width {w}: the points");
+        }
     }
 
     fn count(r: &Refined, g: &Refined) -> (usize, f64) {

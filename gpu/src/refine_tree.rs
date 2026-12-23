@@ -18,7 +18,7 @@
 
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::cosmology::GpuPeriodic;
-use crate::refine::REFINE_SRC;
+use crate::refine::{band_points, REFINE_SRC};
 use crate::{blocks, to_field_major, to_point_major, GpuMatter, GpuZ4c, Storage};
 use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
 use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree, BoxMove};
@@ -372,10 +372,11 @@ pub(crate) fn fill_band(f: &CudaFunction, child: &mut GpuZ4c, old: &CudaSlice<f6
     let (w_older, w_old, w_new) = if has { (0.5 * s * (s - 1.0), 1.0 - s * s, 0.5 * s * (s + 1.0)) } else { (0.0, 1.0 - s, s) };
     let (nc, nf, band, np, has_i) = (child.n as i32, child.nf as i32, BAND as i32, np as i32, has as i32);
     let (base, wt) = stencil;
+    let points = band_points([child.n; 3], BAND) as i64;
     let mut k = child.gpu.stream.launch_builder(f);
-    k.arg(&mut child.u).arg(&nc).arg(&nf).arg(&band).arg(old).arg(new).arg(older).arg(&has_i).arg(&np);
+    k.arg(&mut child.u).arg(&nc).arg(&nf).arg(&band).arg(&points).arg(old).arg(new).arg(older).arg(&has_i).arg(&np);
     k.arg(&w_older).arg(&w_old).arg(&w_new).arg(base).arg(wt);
-    unsafe { k.launch(blocks(child.nf * child.n * child.n * child.n)) }.map(|_| ()).map_err(err)
+    unsafe { k.launch(blocks(child.nf * points as usize)) }.map(|_| ()).map_err(err)
 }
 
 /// `Refined::restrict` (kernel `rf_restrict`): the child's values at the parent's points inside the child's

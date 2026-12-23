@@ -25,20 +25,21 @@ __device__ __forceinline__ double rf_interp(const double* __restrict__ s, long f
 
 // Refined::fill_band: every band point of the child (within `band` of its faces), every field, from the
 // parent at the time weights (w_older, w_old, w_new). Per axis a and child index i the stencil base
-// base[a·nc + i] and weights wt[(a·nc + i)·4 ..] come from the host (sphere::axis_stencil itself).
-extern "C" __global__ void rf_fill_band(double* __restrict__ child, int nc, int nf, int band,
+// base[a·nc + i] and weights wt[(a·nc + i)·4 ..] come from the host (sphere::axis_stencil itself). One thread per
+// value of the band, which has `points` points (band_point, band.cu).
+extern "C" __global__ void rf_fill_band(double* __restrict__ child, int nc, int nf, int band, long points,
                                         const double* __restrict__ old, const double* __restrict__ nw,
                                         const double* __restrict__ older, int has_older, int np,
                                         double w_older, double w_old, double w_new,
                                         const int* __restrict__ base, const double* __restrict__ wt) {
     long npc = (long)nc * nc * nc;
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= npc * nf) return;
-    int f = t / npc;
-    long p = t % npc;
-    int iz = p % nc, iy = (p / nc) % nc, ix = p / ((long)nc * nc);
-    bool edge = ix < band || iy < band || iz < band || ix >= nc - band || iy >= nc - band || iz >= nc - band;
-    if (!edge) return;
+    if (t >= points * nf) return;
+    int f = t / points;
+    int c[3];
+    band_point(t % points, nc, nc, nc, band, c);
+    int ix = c[0], iy = c[1], iz = c[2];
+    long p = ((long)ix * nc + iy) * nc + iz;
     long npp = (long)np * np * np;
     long fo = (long)f * npp;
     int bx = base[ix], by = base[nc + iy], bz = base[2 * nc + iz];
