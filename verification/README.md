@@ -17,6 +17,8 @@ from the software. On the website: Verification
 
 Original research is in [`../research/`](../research/).
 
+Where our numbers differ from a paper's: errata and other papers' values are collected in [`paper_numbers.md`](paper_numbers.md).
+
 ## Layout of a reproduction
 
 ```
