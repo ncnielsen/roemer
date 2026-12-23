@@ -92,8 +92,22 @@ In f3 and C the outer boundary stays but the h = 2 level goes, so they test the 
 ## Amendment 4 (09:30, the processor is needed for a release suite)
 Set 3 is halted after g1, g2, g3, g9 (finished) and g5, g6 (running, allowed to finish); g4, g7, g8, g10 wait. The rates of g1, g2, g3, g9 were read before this amendment.
 
-## Note, 11:30: the hole drifted in the runs with ε = 0.5
-Found when pGL stopped at t = 166.5 (a box would have left its parent). In B60, B, G and pGL (ε = 0.5 from t = 0) the puncture, which has no momentum, moved 5 by t = 60 and 14 by t = 150, and the boxes followed; in A it moved 0.37, in C 0.05. So:
-- the factors of B against A, and G as the test of H2, are **not valid**: H2 is open on a hole. f2 (flat space) stands for ε = 0.5.
-- "nothing moves" holds for set 1 and set 3 only.
-- why the hole drifts, and whether it does at a finer spacing, is not known.
+## Withdrawn, 11:30: the hole drifted in the runs with ε = 0.5
+Found when pGL stopped at t = 166.5 (a box would have left its parent). The puncture has no momentum. Its distance from its starting place, in M (`track.py`):
+
+| run | t = 20 | 40 | 60 | 80 | 100 | 120 | 140 | 150 |
+|---|---|---|---|---|---|---|---|---|
+| A, ε = 0.1 | 0.01 | 0.01 | 0.06 | 0.11 | 0.17 | 0.22 | 0.28 | 0.31 |
+| C, ε = 0.1, h = 1 to the boundary | 0.01 | 0.02 | 0.01 | 0.01 | 0.01 | 0.02 | 0.04 | 0.04 |
+| B60, then B, ε = 0.5 | 0.33 | 1.78 | 3.75 | 5.90 | 8.16 | 10.51 | 12.93 | 14.15 |
+| B60, then G and pGL, ε = 0.1 from t = 60 | 0.33 | 1.78 | 3.75 | 5.89 | 8.16 | 10.51 | 12.91 | 14.13 |
+
+The old text stands above; these statements, which were reported from it on 23 December at 09:30, are **withdrawn**:
+1. "ε = 0.5 lowers the band 16 times (γ_xx) and 28 times (α) on the hole at r = 18, t = 120 to 150." The hole was then 10 to 14 M off the centre of that sphere. What stands for ε = 0.5 is f2, on flat space: 15 to 20 times.
+2. "A steady source (H2) is refuted by G." G and pGL start from the drifting hole of t = 60. **H2 is open on a hole.** What stands: flat space grows with no source.
+3. "Nothing moves in the runs with a hole" (Amendment 1, set 2). In B60, B, G and pGL the boxes followed the hole; in A the finest boxes may have moved by single cells. Only the flat runs are free of motion, so H3 is decided by nothing but them.
+
+From here on the track is looked at before any number of a run with a hole is judged.
+
+**One run on the drift (Bf), prediction written before it.** B60 with all spacings × 0.75 (finest 3/32 instead of 1/8), box sizes kept within 5 %, same position and spin, ε = 0.5, to t = 40; about 1.5 h on 2 threads. If the drift is truncation error of order 2 to 4,
+the distance at t = 40 falls from 1.78 to between 0.56 and 0.32 of it: **0.6 to 1.0**. At or above 1.5 it does not shrink with h in this range. Between: not decided. The cause is not looked for.
