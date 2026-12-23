@@ -61,7 +61,8 @@ Judged against marks taken from the published runs, not every test passes. Know 
   with the algebraic slicing of Daverio et al., whose own runs reach t = 26 to 28 at ρ = 2 and 4. Until t = 10 the errors with that slicing are smaller than theirs. With `--every 10` the last line written is
   much earlier than the end; use `--every 1` to see it. The cause is the constraint damping: its rate is 2κ₁α, α grows as e^(t/2),
   and the run ends where rate × time step passes the limit of RK4, 2.785. `roemer testbed` stops there and says so. With
-  `--divide-by-lapse true` the rate no longer grows, and with the algebraic slicing the runs go on to t = 31 to 39.
+  `--divide-by-lapse true` the rate no longer grows, and with the algebraic slicing the runs go on to t = 31 to 39. They are
+  not accurate that long: at ρ = 2 the relative error of Z4c is 2 % at t = 23 and 90 % at t = 37.
 - **Gauge waves in the puncture gauge.** `--gauge puncture-ch` does not drive the wave to flat space, which is what Cao & Hilditch report of theirs. The results
   differ, and we do not know why. An independent program (flat space, 1+log slicing only) agrees with ours: the wave in the lapse
   survives. It also steepens, the faster the larger it is: at A = 0.1 it is smooth to t ≈ 95 and most likely becomes singular about
