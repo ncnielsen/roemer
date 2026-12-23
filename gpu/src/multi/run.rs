@@ -1,7 +1,9 @@
 //! What a run file asks for (`[device] gpus`, `block_points`): the stepper on those cards, and in words how the boxes
 //! are cut and spread.
 
+use super::between::in_a_step;
 use super::layout::{BoxAt, LevelPlan};
+use super::model::{self, Connection};
 use super::pair::Partner;
 use super::{align, memory, BlockedTree, Options, Patience};
 use crate::{device, Gpu};
@@ -85,6 +87,41 @@ pub fn plan(boxes: &[Vec<Cube>], block_points: Option<usize>, cards: usize) -> V
 /// The same on cards of these `speeds`.
 pub(super) fn plan_for(boxes: &[Vec<Cube>], block_points: Option<usize>, speeds: &[f64]) -> Vec<LevelPlan> {
     align::plan(&nested(boxes), &Options { block_points, ..Options::default() }, speeds)
+}
+
+/// A run's coarse step as the planner sees it, on cards that need not be there.
+#[derive(Debug)]
+pub struct Forecast {
+    pub plans: Vec<LevelPlan>,
+    /// Whether every card holds its share; if not, the cuts are those for cards of any memory.
+    pub fits: bool,
+    /// Seconds of each level, the traffic with the level above included; and with the same cuts, but a link that takes no time.
+    pub seconds: Vec<f64>,
+    pub computing: Vec<f64>,
+    /// Bytes each card holds.
+    pub memory: Vec<u64>,
+    /// Bytes that go from card to card, all of them together.
+    pub sent: usize,
+}
+
+/// A vacuum tree with these boxes on cards of these `speeds` (an RTX 4090: 1), each with `room` bytes, joined by `connection`.
+pub fn forecast(boxes: &[Vec<Cube>], speeds: &[f64], connection: Connection, room: &[u64]) -> Result<Forecast, String> {
+    let (boxes, options, cards) = (nested(boxes), Options { connection, ..Options::default() }, speeds.len());
+    let found = align::plan_that_fits(&boxes, &options, speeds, room, Z4C_FIELDS, true)?;
+    let fits = found.is_some();
+    let plans = found.unwrap_or_else(|| align::plan(&boxes, &options, speeds));
+    let at_once = Options { connection: Connection { delay: 0.0, rate: f64::INFINITY }, ..options };
+    let halos = |(l, p): (usize, &LevelPlan)| (4 << l) * model::halos(p, cards).far.iter().sum::<usize>();
+    let between = if cards == 1 { 0 } else { in_a_step(&plans)?.crossing };
+    let points = plans.iter().enumerate().map(halos).sum::<usize>() + between;
+    Ok(Forecast {
+        fits,
+        seconds: align::level_times(&plans, &options, speeds),
+        computing: align::level_times(&plans, &at_once, speeds),
+        memory: memory::bytes(&plans, Z4C_FIELDS, true, cards)?,
+        sent: 8 * Z4C_FIELDS * points,
+        plans,
+    })
 }
 
 /// `boxes` with their parents.

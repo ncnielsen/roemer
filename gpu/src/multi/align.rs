@@ -165,7 +165,6 @@ fn steps(l: usize) -> f64 {
 }
 
 /// Seconds of each level in a coarse step by the model, the traffic with the level above included.
-#[cfg(test)]
 pub fn level_times(plans: &[LevelPlan], options: &Options, speeds: &[f64]) -> Vec<f64> {
     let judge = Judge { options, speeds, shares: speeds };
     let level = |(l, p): (usize, &LevelPlan)| {
@@ -469,6 +468,13 @@ pub(super) fn plan_that_fits(boxes: &[Vec<BoxAt>], options: &Options, speeds: &[
                 held = memory::bytes(&plans, nf, newrad, room.len())?.into_iter().map(|b| b as f64).collect();
                 if fits(&held) {
                     return Ok(Some(plans));
+                }
+                // whole boxes on one card take the least bytes in all: more than all cards have cannot be shared so that it fits
+                if each.is_none() {
+                    let least = memory::bytes(&boxes.iter().map(|b| whole(b, vec![0; b.len()])).collect::<Vec<_>>(), nf, newrad, 1)?;
+                    if least[0] > room.iter().sum() {
+                        return Ok(None);
+                    }
                 }
                 let mean = held.iter().sum::<f64>() / stored.iter().sum::<f64>();
                 each = Some(held.iter().zip(&stored).map(|(h, p)| if *p > 0.0 { h / p } else { mean }).collect());
