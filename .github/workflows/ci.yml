@@ -14,6 +14,8 @@
 #   by name would break whenever a new Rust release adds a lint. So clippy runs with its default levels: real
 #   errors (the deny-by-default `clippy::correctness` group, and compile errors) fail the job, warnings are
 #   listed in the log and counted in the job summary, so a rise is visible in review.
+# - Interface: the lists of what users can depend on (tools/stable-interface/recorded), made again and compared, with the
+#   public Rust items, which need one fixed compiler. The other lists are also compared by a test of the core crate.
 # - Guide: `mdbook build` of docs/guide (the version used to build the website).
 name: CI
 
@@ -99,6 +101,20 @@ jobs:
           cargo clippy --workspace --exclude numerical-relativity-python --all-targets --message-format=short 2>&1 | tee clippy.log
           n=$(grep -c ': warning: ' clippy.log || true)
           echo "clippy: $n warnings (report-only; errors fail this job)" >> "$GITHUB_STEP_SUMMARY"
+
+  interface:
+    name: What users depend on (the recorded lists)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: The recorded compiler
+        run: rustup toolchain install "$(cat tools/stable-interface/recorded/compiler.txt)" --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: interface
+      - name: Compare
+        run: python3 tools/stable-interface/inventory.py --check --rust
 
   guide:
     name: User guide (mdbook)

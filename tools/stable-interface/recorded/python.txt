@@ -1,0 +1,63 @@
+class Check()
+class CheckpointError(RoemerError, RuntimeError)
+class DeviceError(RoemerError, ValueError)
+class Grid()
+class InitialDataError(RoemerError, RuntimeError)
+class OutputError(RoemerError, ValueError)
+class Results()
+class RoemerError(Exception)
+class RunError(RoemerError, RuntimeError)
+class RunFileError(RoemerError, ValueError)
+class WaveformError(RoemerError, ValueError)
+class Waves()
+def   Check.__str__(self) -> str
+def   Check.as_dict(self) -> dict
+def   Results.__getitem__(self, name: str) -> Dict[str, np.ndarray]
+def   Results.__repr__(self) -> str
+def   check(path: Optional[PathLike]=None, *, text: Optional[str]=None, name: Optional[str]=None, data: bool=False) -> Check
+def   extensions() -> list
+def   gpu_available() -> bool
+def   load(path: PathLike) -> Results
+def   run(path: Optional[PathLike]=None, out: PathLike='results', device: Optional[str]=None, progress: Optional[Callable[[str], None]]=None, name: Optional[str]=None, *, text: Optional[str]=None) -> Path
+def   version() -> str
+def   waves(results: Union[Results, PathLike, None]=None, mass: Optional[float]=None, order: int=2, series: str='waves', omega0: Optional[float]=None) -> Waves
+field Check.available_gb: Optional[float]
+field Check.data_checked: bool (has a default)
+field Check.description: str
+field Check.device: Optional[str]
+field Check.format: str
+field Check.grid: Optional[Grid]
+field Check.kind: Optional[str]
+field Check.layout_checked: bool (has a default)
+field Check.memory_gb: Optional[float]
+field Check.name: str
+field Check.notes: List[str] (has a default)
+field Check.observers: List[str] (has a default)
+field Check.sections: List[str] (has a default)
+field Check.warnings: List[str] (has a default)
+field Grid.adaptive: bool
+field Grid.centre: Tuple[float, float, float]
+field Grid.chains_from: Optional[int]
+field Grid.finest_spacing: float
+field Grid.follow: bool
+field Grid.levels: int
+field Grid.periodic: bool
+field Grid.points: int
+field Grid.spacing: float
+field Results.attrs: Dict[str, str]
+field Results.path: Path
+field Results.series: Dict[str, Dict[str, np.ndarray]]
+field Waves.dt: float
+field Waves.e_rad: np.ndarray
+field Waves.e_rad_inf: Optional[float] (has a default)
+field Waves.j_z: np.ndarray
+field Waves.j_z_inf: Optional[float] (has a default)
+field Waves.l_max: int
+field Waves.modes: list
+field Waves.omega0: float
+field Waves.order: int
+field Waves.psi4: Optional[Dict[Tuple[int, int], np.ndarray]] (has a default)
+field Waves.radii: np.ndarray
+field Waves.resampled: bool
+field Waves.strain: Optional[Dict[Tuple[int, int], np.ndarray]] (has a default)
+field Waves.u: Optional[np.ndarray] (has a default)

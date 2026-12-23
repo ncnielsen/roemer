@@ -376,3 +376,8 @@ Fixed on 23 December 2026, before the code, on `feat/stable-interface-0.15` (the
 | I5 | All | The golden and the identity tests pass unchanged. No line that computes a value changes (read from the diff). The builds for CUDA, HIP and the emulator compile, and so do all tests, examples and research crates |
 
 Items 5, 6, the rest of 7, 9, 10 and 12 get their marks before their code.
+
+**Results.**
+- **I1: pass.** Tried on a copy of the merged code: `[checkpoint] keep_last` taken out, `--stdout` renamed, `leakage.tau` at version 2, `out` of Python's `run` renamed and an
+  argument more for `Tov::surface_tags`: 5 of 5 fail and are called breaking. A new key `[checkpoint] minutes` is called new. Unchanged: 0 differences. The Rust list is
+  compared in the automatic checks, not by `cargo test`, because it needs one fixed compiler (1.92.0) and a build of the documentation.

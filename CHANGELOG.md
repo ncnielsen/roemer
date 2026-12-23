@@ -36,6 +36,9 @@ All notable changes are recorded here. The format follows
   It has not run on real cards yet, so its speed is unknown. In the library: `numerical_relativity_gpu::multi::BlockedFluidTree`;
   `run::runner::RefinedFluidStepper` has a new function `describe`, with a default.
 
+- **What users depend on is recorded and compared:** the keys and defaults of run files, the program's commands and options, checkpoint and output formats, the
+  Python package and the public Rust items are kept as lists in `tools/stable-interface/recorded`. A test fails on any difference and names what would break a user.
+
 ### Changed
 - `roemer check` on a run file for several cards times the cards for a few seconds.
 
