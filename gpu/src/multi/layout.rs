@@ -53,7 +53,7 @@ pub struct Spot {
 pub struct LevelPlan {
     pub boxes: Vec<BoxAt>,
     pub spots: Vec<Spot>,
-    cuts: Vec<Cuts>,
+    pub(super) cuts: Vec<Cuts>,
     /// The first block of each box.
     first: Vec<usize>,
     /// Whether [`LevelPlan::pieces`] divides blocks.

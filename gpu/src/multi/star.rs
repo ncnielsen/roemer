@@ -29,13 +29,13 @@ use crate::m1::M1_SRC;
 use crate::{newrad_weights, z4c_source, Gpu, GpuMatter};
 use launch::{at, On, Stage, MC};
 use numerical_relativity::hydro::fluid_budget::{face_centre, stage_outflow, FluidBudget, PATHS};
-use numerical_relativity::hydro::fluid_cells::Prolongation;
+use numerical_relativity::hydro::fluid_cells::{CellFluid, Prolongation};
 use numerical_relativity::hydro::fluid_tree::{cell_offset, FluidTree};
 use numerical_relativity::hydro::m1::ClosureKind;
 use numerical_relativity::hydro::mhd::MhdParams;
 use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 use parts::{part, part_mut, Exchange, Part};
-use plan::{cells, StarPlan, Upward};
+use plan::{cells, Matter, StarPlan, Upward};
 use ring::Ring;
 
 mod launch;
@@ -411,6 +411,8 @@ pub struct BlockedFluidTree {
     options: Options,
     /// How fast each card is, for the shares of the blocks.
     speeds: Vec<f64>,
+    /// As [`MATTER`].
+    matter: f64,
     cards: Here<Card>,
     kernels: Vec<Kernels>,
     /// The equation of state's table on each card, which the kernels read.
@@ -429,6 +431,10 @@ pub struct BlockedFluidTree {
     ring: Ring,
     left_out: LeftOut,
 }
+
+/// The work of a cell with matter beyond that of a point, in points, by which the cards' shares are cut. 0: not measured on a real card
+/// yet, so every card gets the same number of points.
+const MATTER: f64 = 0.0;
 
 /// The place of cell or point `i` in a box of `n` per side.
 fn whole(i: [usize; 3], n: usize) -> usize {
@@ -460,6 +466,10 @@ impl BlockedFluidTree {
     }
 
     fn on(ft: &FluidTree, cards: Vec<Gpu>, options: Options, left_out: LeftOut) -> Result<Self, String> {
+        Self::with_shares(ft, cards, options, left_out, MATTER)
+    }
+
+    fn with_shares(ft: &FluidTree, cards: Vec<Gpu>, options: Options, left_out: LeftOut, matter: f64) -> Result<Self, String> {
         if cards.is_empty() {
             return Err("no card given".into());
         }
@@ -504,6 +514,7 @@ impl BlockedFluidTree {
             problem,
             options,
             speeds,
+            matter,
             cards,
             kernels,
             _tables: tables,
@@ -534,13 +545,13 @@ impl BlockedFluidTree {
             return Err(format!("a box of {} points per side is too large: its faces are numbered with 32 bits", f.nc + 1));
         }
         let mut plans = Vec::new();
-        for level in &ft.tree.levels {
+        for (l, level) in ft.tree.levels.iter().enumerate() {
             let boxes = level.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
             let (above, options, speeds) = (self.above(), &self.options, &self.speeds[..]);
             let plan = match self.left_out {
                 LeftOut::CutAlongZ => StarPlan::cut(boxes, above, |_| [1, 1, speeds.len()], 0, options, speeds),
                 LeftOut::OddCut => StarPlan::cut(boxes, above, |_| [2, 1, 1], 1, options, speeds),
-                _ => StarPlan::new(boxes, above, options, speeds),
+                _ => StarPlan::following(boxes, above, options, speeds, &matter_of(ft, l, self.matter)),
             };
             if self.left_out != LeftOut::OddCut {
                 plan.check()?;
@@ -1418,6 +1429,12 @@ fn history(ft: &FluidTree, l: usize, i: usize) -> Result<Option<&[f64]>, String>
         true => Err(format!("level {}: children of box {i} with different time histories", l + 1)),
         false => Ok(first),
     }
+}
+
+/// The cells of level l where the density is above the atmosphere's; none are looked for if they are no `extra` work.
+fn matter_of(ft: &FluidTree, l: usize, extra: f64) -> Matter {
+    let cells = |f: &CellFluid| f.q.iter().map(|q| q[0] > f.rho_atm).collect();
+    Matter { extra, cells: if extra > 0.0 { ft.fluids[l].iter().map(cells).collect() } else { Vec::new() } }
 }
 
 /// Layers of points a block stores above its own, for `ghost` layers of ghost cells: the higher-order reconstructions read a fourth.

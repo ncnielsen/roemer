@@ -1,7 +1,7 @@
 //! A star's level in blocks: who owns which cell, and which values travel. Index arithmetic only, on top of [`LevelPlan`], which
 //! does the points.
 
-use super::super::cuts::{Brick, Cuts, HALO};
+use super::super::cuts::{by_work, Brick, Cuts, HALO, MIN_POINTS};
 use super::super::layout::{BoxAt, LevelPlan, Options, Spot};
 use super::super::route::Copy;
 use super::FIELD;
@@ -38,7 +38,81 @@ pub(super) fn cells(b: &Brick) -> Brick {
     Brick { lo: b.lo, hi: b.hi.map(|v| v - 1) }
 }
 
+/// The cells with matter of a level's boxes, each as much work as so many points more.
+pub(super) struct Matter {
+    pub extra: f64,
+    /// Per box, in the order of its cells.
+    pub cells: Vec<Vec<bool>>,
+}
+
+impl Matter {
+    /// The work of these points of box `bx`, which has `nc` cells per side.
+    pub fn work(&self, bx: usize, nc: usize, own: &Brick) -> f64 {
+        let cells = own.common(&Brick { lo: [0; 3], hi: [nc; 3] });
+        own.points() as f64 + self.extra * cells.iter().filter(|c| self.cells[bx][(c[0] * nc + c[1]) * nc + c[2]]).count() as f64
+    }
+}
+
+/// The first points of `k` pieces of an axis, at even points, so that the piece with most of the `work` of the planes has as little as
+/// possible.
+fn evenly(work: &[f64], k: usize) -> Vec<usize> {
+    let n = work.len();
+    let mut before = vec![0.0; n + 1];
+    (0..n).for_each(|i| before[i + 1] = before[i] + work[i]);
+    // best[i]: the most work of a piece if so many pieces end at point i, and where the last of them starts
+    let mut best = vec![(f64::INFINITY, 0); n + 1];
+    best[0].0 = 0.0;
+    let mut starts = Vec::new();
+    for _ in 0..k {
+        let next: Vec<(f64, usize)> = (0..=n)
+            .map(|end| {
+                let from = (0..(end + 1).saturating_sub(MIN_POINTS)).step_by(2).map(|s| (best[s].0.max(before[end] - before[s]), s));
+                from.fold((f64::INFINITY, 0), |a, b| if b.0 < a.0 { b } else { a })
+            })
+            .collect();
+        starts.push(next.iter().map(|b| b.1).collect::<Vec<usize>>());
+        best = next;
+    }
+    let mut at = vec![n];
+    for from in starts.iter().rev() {
+        at.push(from[*at.last().expect("an end")]);
+    }
+    at.reverse();
+    at
+}
+
 impl StarPlan {
+    /// [`StarPlan::new`] with shares that follow the matter: every axis cut so that no piece has much more work than another, and the
+    /// blocks shared by their work; the even shares where these are no better for the busiest card.
+    pub fn following(boxes: Vec<BoxAt>, above: usize, options: &Options, speeds: &[f64], matter: &Matter) -> Self {
+        let plan = Self::new(boxes, above, options, speeds);
+        if matter.extra <= 0.0 {
+            return plan;
+        }
+        let boxes = plan.points.boxes.clone();
+        let cuts: Vec<Cuts> = boxes.iter().enumerate().map(|(bx, b)| {
+            let starts = plan.points.cuts[bx].starts();
+            let along = |a: usize| {
+                let plane = |i: usize| {
+                    let mut p = Brick { lo: [0; 3], hi: [b.n; 3] };
+                    (p.lo[a], p.hi[a]) = (i, i + 1);
+                    matter.work(bx, b.n - 1, &p)
+                };
+                evenly(&(0..b.n).map(plane).collect::<Vec<f64>>(), starts[a].len() - 1)
+            };
+            Cuts::at([along(0), along(1), starts[2].clone()])
+        }).collect();
+        let of: Vec<usize> = cuts.iter().enumerate().flat_map(|(bx, c)| vec![bx; c.count()]).collect();
+        let share = |own: &[Brick]| by_work(own, &own.iter().zip(&of).map(|(o, &bx)| matter.work(bx, boxes[bx].n - 1, o)).collect::<Vec<f64>>(), speeds);
+        let followed = Self::with_halo(LevelPlan::on_cards(boxes.clone(), cuts, share), above);
+        let busiest = |p: &Self| {
+            let mut work = vec![0.0; speeds.len()];
+            p.spots().iter().for_each(|s| work[s.card] += matter.work(s.bx, boxes[s.bx].n - 1, &s.own));
+            work.iter().zip(speeds).map(|(w, s)| w / s).fold(0.0, f64::max)
+        };
+        if busiest(&followed) < busiest(&plan) { followed } else { plan }
+    }
+
     /// `boxes` with `above` layers of halo points above a block, cut into about `options.block_points` per side or, without them,
     /// into one block per card with the least surface.
     pub fn new(boxes: Vec<BoxAt>, above: usize, options: &Options, speeds: &[f64]) -> Self {
@@ -61,7 +135,10 @@ impl StarPlan {
             _ => 2 * (i * n / (2 * k)) + shift,
         };
         let cuts = boxes.iter().map(|b| Cuts::at(pieces(b.n).map(|k| (0..=k).map(|i| even(b.n, k, i)).collect()))).collect();
-        let mut points = LevelPlan::cut(boxes, cuts, options.assign, speeds);
+        Self::with_halo(LevelPlan::cut(boxes, cuts, options.assign, speeds), above)
+    }
+
+    fn with_halo(mut points: LevelPlan, above: usize) -> Self {
         for s in &mut points.spots {
             s.stored = Brick { lo: s.own.lo.map(|v| v.saturating_sub(HALO)), hi: s.own.hi.map(|v| (v + above).min(points.boxes[s.bx].n)) };
         }

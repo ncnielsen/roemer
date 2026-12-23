@@ -33,8 +33,12 @@ pub(in super::super) struct Physics {
 
 /// The blocks of `levels` in words ([`describe_blocks`]), and the bytes on each of the cards, whose speeds these are.
 pub(in super::super) fn bytes(levels: &[Vec<BoxAt>], run: Physics, options: &Options, speeds: &[f64]) -> Result<(String, Vec<u64>), String> {
-    let cards = speeds.len();
     let plans: Vec<StarPlan> = levels.iter().map(|boxes| StarPlan::new(boxes.clone(), halo_above(run.ghost), options, speeds)).collect();
+    bytes_of(&plans, levels, run, speeds.len())
+}
+
+/// The same for these plans of the levels.
+pub(super) fn bytes_of(plans: &[StarPlan], levels: &[Vec<BoxAt>], run: Physics, cards: usize) -> Result<(String, Vec<u64>), String> {
     let ye = |n: usize| if run.table.is_some() { n } else { 1 };
     let field = |n: usize| if run.field { n } else { 1 };
     let depths = |n: usize| if run.leakage { DEPTHS * n } else { 1 };

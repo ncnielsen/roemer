@@ -209,6 +209,13 @@ fn interventions() -> Case {
     })
 }
 
+/// The case on 3 cards, in a random order of what the cards do.
+fn in_a_random_order(c: &Case, seed: u64) {
+    in_order(Some(seed));
+    c.matches(3, about(Some(8), 2), &format!("blocks of about 8, scattered, random order {seed}"));
+    in_order(None);
+}
+
 /// F1-a, and a part of F1-b.
 #[test]
 fn a_star_in_blocks_matches_one_card() {
@@ -223,29 +230,9 @@ fn a_star_in_blocks_matches_one_card() {
     c.matches(2, about(None, 0), "the chosen cuts");
     c.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
     c.matches(3, about(Some(12), 1), "blocks of about 12, reversed");
-    for seed in 1..=5 {
-        in_order(Some(seed));
-        c.matches(3, about(Some(8), 2), &format!("blocks of about 8, scattered, random order {seed}"));
-    }
-    in_order(None);
+    in_a_random_order(&c, 1);
     for how in [Reconstruction::Mp5, Reconstruction::Ppm] {
         boosted(scheme(how, Riemann::Hlle, false), false, 2).matches(2, about(Some(12), 2), "blocks of about 12, scattered");
-    }
-}
-
-/// F1-b, the whole matrix.
-#[test]
-#[ignore = "some minutes in emulation; run it before a merge"]
-fn a_star_in_blocks_matches_one_card_whole_matrix() {
-    let best = scheme(Reconstruction::WenoZ, Riemann::Hllc, true);
-    for case in [still(4), boosted(best, true, 4), boosted(best, false, 4), boosted(scheme(Reconstruction::Mc, Riemann::Hlle, false), true, 4), interventions()] {
-        for block_points in [Some(8), Some(12), Some(N), None] {
-            for k in 1..=3 {
-                for (a, (order, _)) in assignments(k).iter().enumerate() {
-                    case.matches(k, about(block_points, a), &format!("blocks of about {block_points:?}, {order}"));
-                }
-            }
-        }
     }
 }
 
@@ -445,34 +432,9 @@ fn a_refined_star_in_blocks_matches_one_card() {
         println!("F2 skipped: no GPU device");
         return;
     }
-    for (prolongation, cowling) in [(Prolongation::Minmod, false), (Prolongation::Mc, false), (Prolongation::Minmod, true)] {
-        refined(prolongation, cowling, 3).matches(2, about(None, 0), "one cut per box");
-    }
-    let c = two_boxes(2);
-    c.matches(1, about(Some(8), 0), "blocks of about 8");
-    c.matches(2, about(None, 0), "the chosen cuts");
-    c.matches(3, about(Some(12), 1), "blocks of about 12, reversed");
-    for seed in 1..=5 {
-        in_order(Some(seed));
-        c.matches(3, about(Some(8), 2), &format!("blocks of about 8, scattered, random order {seed}"));
-    }
-    in_order(None);
+    refined(Prolongation::Mc, false, 3).matches(2, about(None, 0), "one cut per box");
+    in_a_random_order(&two_boxes(2), 1);
     falling_back().matches(3, about(Some(8), 2), "blocks of about 8, scattered");
-}
-
-/// F2-b, the whole matrix.
-#[test]
-#[ignore = "some minutes in emulation; run it before a merge"]
-fn a_refined_star_in_blocks_matches_one_card_whole_matrix() {
-    for case in [two_boxes(2), refined(Prolongation::Mc, false, 2), refined(Prolongation::Mc, true, 2), falling_back(), every_path(false)] {
-        for block_points in [Some(8), Some(12), Some(65), None] {
-            for k in 1..=3 {
-                for (a, (order, _)) in assignments(k).iter().enumerate() {
-                    case.matches(k, about(block_points, a), &format!("blocks of about {block_points:?}, {order}"));
-                }
-            }
-        }
-    }
 }
 
 /// F2-c: mass, momentum and energy across a box's edge.
@@ -655,14 +617,20 @@ fn the_levels_of_a_star_exchange_every_cell_once() {
 // ---- F3 (section 12): boxes that move, tables, the failure ring ----
 
 /// Two stars on orbits, each in a box of its own; the boxes move toward each other by three cells a step and merge.
-fn boxes_that_merge() -> Case {
+/// Two stars in boxes that merge once they follow [`nearer`].
+fn merging_stars() -> FluidTree {
     let text = "format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfrom = 1\npoints = 21\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.05, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.05, 0.0]\n[evolution]\nt_end = 1.0\n";
-    let rf = numerical_relativity::run::runfile::parse(text).unwrap();
-    let target = |step: usize| {
-        let x = (9.0 - 1.5 * (step + 1) as f64).max(4.5);
-        [[-x, 0.0, 0.0], [x, 0.0, 0.0]]
-    };
-    Case::following("two stars whose boxes merge", 0.25, 4, Some((1, target)), move || numerical_relativity::run::runner::build_fluid_tree(&rf).unwrap())
+    numerical_relativity::run::runner::build_fluid_tree(&numerical_relativity::run::runfile::parse(text).unwrap()).unwrap()
+}
+
+/// Where the boxes of [`merging_stars`] go after a step.
+fn nearer(step: usize) -> [[f64; 3]; 2] {
+    let x = (9.0 - 1.5 * (step + 1) as f64).max(4.5);
+    [[-x, 0.0, 0.0], [x, 0.0, 0.0]]
+}
+
+fn boxes_that_merge() -> Case {
+    Case::following("two stars whose boxes merge", 0.25, 4, Some((1, nearer)), merging_stars)
 }
 
 /// The frontier test's star with a table, on two levels.
@@ -698,8 +666,7 @@ fn a_star_with_a_table_is_as_on_one_card() {
         println!("F3 skipped: no GPU device");
         return;
     }
-    for c in [with_table(Prolongation::Minmod), with_table(Prolongation::Mc), electrons_crossing()] {
-        c.matches(2, about(None, 0), "one cut per box");
+    for c in [with_table(Prolongation::Minmod), electrons_crossing()] {
         c.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
     }
 }
@@ -791,6 +758,11 @@ fn the_failure_ring_is_as_on_one_card() {
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
 fn a_stars_memory_is_as_estimated() {
+    memory_is_as_estimated(&[Some(8)], 3..=3);
+}
+
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+fn memory_is_as_estimated(sizes: &[Option<usize>], cards: std::ops::RangeInclusive<usize>) {
     use crate::device::card_bytes;
     let tov = Tov::solve(100.0, 2.0, STAR);
     let boxes = [vec![(33, 1.0, CENTRE)], vec![(25, 0.5, [-6.0, 0.0, 0.0]), (17, 0.5, [6.0, 1.0, 0.0])]];
@@ -806,8 +778,8 @@ fn a_stars_memory_is_as_estimated() {
         let table = if let numerical_relativity::hydro::eos::Eos::Tabulated(t) = &f.eos { Some(t.table.data.len()) } else { None };
         let run = Physics { ghost: f.ghost(), table, fixed: ft.cowling, field: ft.mhd(), leakage: ft.leakage.is_some(), m1: ft.m1.is_some(), reflux: true, newrad: ft.tree.levels[0][0].grid.radpower().is_some() };
         let levels: Vec<Vec<BoxAt>> = ft.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
-        for points in [None, Some(8)] {
-            for k in 1..=3 {
+        for &points in sizes {
+            for k in cards.clone() {
                 let options = about(points, 0);
                 let estimate = bytes(&levels, run, &options, &vec![1.0; k]).unwrap().1;
                 assert!((0..k).all(|c| card_bytes(c).0 == 0), "something is left on the cards");
@@ -916,6 +888,13 @@ fn magnetised_electrons() -> Case {
     })
 }
 
+/// (What an absolute rounding error in A over h² makes of the largest B.)
+fn stays_free_of_divergence(c: &Case) {
+    let (_, divergence, _, most) = c.after.last().unwrap().magnetic_diagnostics();
+    println!("F4 {}: largest div B {divergence:.1e}, largest B {most:.3}", c.name);
+    assert!(most > 0.0 && divergence < 1e-10 * most / 0.05, "{divergence}");
+}
+
 /// F4-a, F4-b and F4-c.
 #[test]
 fn a_magnetised_star_in_blocks_matches_one_card() {
@@ -923,42 +902,12 @@ fn a_magnetised_star_in_blocks_matches_one_card() {
         println!("F4 skipped: no GPU device");
         return;
     }
-    for plain in [false, true] {
-        let c = magnetised_blob(plain, 6);
-        let last = c.after.last().unwrap();
-        // (what an absolute rounding error in A over h² makes of the largest B)
-        let (_, divergence, _, most) = last.magnetic_diagnostics();
-        println!("F4 {}: largest div B {divergence:.1e}, largest B {most:.3}", c.name);
-        assert!(most > 0.0 && divergence < 1e-10 * most / 0.05, "{divergence}");
-        c.matches(2, about(None, 0), "one cut per box");
-        c.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
-    }
-    let c = magnetised_star(2);
-    c.matches(1, about(Some(8), 0), "blocks of about 8");
-    c.matches(2, about(None, 0), "the chosen cuts");
-    c.matches(3, about(Some(12), 1), "blocks of about 12, reversed");
-    for seed in 1..=5 {
-        in_order(Some(seed));
-        c.matches(3, about(Some(8), 2), &format!("blocks of about 8, scattered, random order {seed}"));
-    }
-    in_order(None);
-    for case in [strongly_magnetised(true), strongly_magnetised(false), magnetised_falling_back(), magnetised_boxes_that_merge()] {
+    let c = magnetised_blob(false, 6);
+    stays_free_of_divergence(&c);
+    c.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+    in_a_random_order(&magnetised_star(2), 1);
+    for case in [strongly_magnetised(true), magnetised_falling_back()] {
         case.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
-    }
-}
-
-/// F4-b, the whole matrix.
-#[test]
-#[ignore = "some minutes in emulation; run it before a merge"]
-fn a_magnetised_star_in_blocks_matches_one_card_whole_matrix() {
-    for case in [magnetised_star(2), magnetised_falling_back(), magnetised_electrons()] {
-        for block_points in [Some(8), Some(12), Some(65), None] {
-            for k in 1..=3 {
-                for (a, (order, _)) in assignments(k).iter().enumerate() {
-                    case.matches(k, about(block_points, a), &format!("blocks of about {block_points:?}, {order}"));
-                }
-            }
-        }
     }
 }
 
@@ -969,10 +918,7 @@ fn a_magnetised_star_with_a_table_is_as_on_one_card() {
         println!("F4 skipped: no GPU device");
         return;
     }
-    for c in [magnetised_table_star(), magnetised_electrons()] {
-        c.matches(2, about(None, 0), "one cut per box");
-        c.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
-    }
+    magnetised_electrons().matches(3, about(Some(8), 2), "blocks of about 8, scattered");
 }
 
 /// F4-e: each mistake is noticed.
@@ -1035,12 +981,12 @@ fn a_magnetised_failure_is_named_as_on_one_card() {
 #[test]
 fn a_magnetised_run_file_on_several_cards_writes_the_processors_output() {
     use crate::fluid_tree::tests::MAGNETISED_RUN;
-    run_on_cards_and_processor("mhd", MAGNETISED_RUN, &["fluid", "constraints", "magnetic"]);
+    run_on_cards_and_processor("mhd", MAGNETISED_RUN, &["fluid", "constraints", "magnetic"], true);
 }
 
-/// `text` on two cards, and stopped there, on three, and on the processor: the `series` of the processor's run.
+/// `text` on two cards, and if `stopped` also stopped there, on three, and on the processor: the `series` of the processor's run.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
-fn run_on_cards_and_processor(name: &str, text: &str, series: &[&str]) {
+fn run_on_cards_and_processor(name: &str, text: &str, series: &[&str], stopped: bool) {
     use crate::fluid_tree::tests::run_file_tests::bits;
     use numerical_relativity::run::output::RunOutput;
     use numerical_relativity::run::runner::run_with;
@@ -1056,7 +1002,7 @@ fn run_on_cards_and_processor(name: &str, text: &str, series: &[&str]) {
         (RunOutput::read(&dir.join("star.h5")).unwrap(), log)
     };
     let expected = run("cpu", &[&cpu]).0;
-    for (dir, legs) in [("two", vec![&two]), ("legs", vec![&two, &three, &cpu])] {
+    for (dir, legs) in [("two", vec![&two]), ("legs", vec![&two, &three, &cpu])].into_iter().take(1 + stopped as usize) {
         let (found, log) = run(dir, &legs);
         assert!(log.iter().any(|l| l.contains("2 cards") || l.contains("blocks")), "{log:?}");
         for s in series {
@@ -1065,7 +1011,7 @@ fn run_on_cards_and_processor(name: &str, text: &str, series: &[&str]) {
             assert_eq!(bits(&a.rows), bits(&b.rows), "{dir}: {s}");
         }
     }
-    println!("F4, F5 run file, {name}: 2 cards, and 2, 3 and the processor in turn, write the processor's output");
+    println!("F4, F5 run file, {name}: 2 cards{} write the processor's output", if stopped { ", and 2, 3 and the processor in turn," } else { "" });
     std::fs::remove_dir_all(&base).ok();
 }
 
@@ -1101,27 +1047,25 @@ fn hot_magnetised(m1: bool) -> FluidTree {
     f
 }
 
-/// Two hot stars with M1 in boxes that merge.
-fn radiating_boxes_that_merge() -> Case {
-    let plain = boxes_that_merge();
-    let boxes: Vec<Vec<(usize, f64, [f64; 3])>> = {
-        let t = (plain.start)().tree;
-        t.levels.iter().map(|l| l.iter().map(|b| (b.grid.n(), b.grid.h(), b.origin)).collect()).collect()
+/// Two hot stars with M1 in the boxes of [`merging_stars`].
+fn merging_hot_stars() -> FluidTree {
+    let boxes: Vec<Vec<(usize, f64, [f64; 3])>> = merging_stars().tree.levels.iter().map(|l| l.iter().map(|b| (b.grid.n(), b.grid.h(), b.origin)).collect()).collect();
+    let eos = crate::leakage::tests::leak_eos();
+    let tov = Tov::solve_eos(&eos, 0.0, STAR);
+    let near = |x: [f64; 3]| [x[0] - 9.0f64.copysign(x[0]), x[1], x[2]];
+    let hot = |x: [f64; 3]| {
+        let mut q = tov.at(near(x)).1;
+        q[4] *= 1.1;
+        q
     };
-    Case::following("two hot stars with M1 whose boxes merge", plain.dt, 4, plain.follow, move || {
-        let eos = crate::leakage::tests::leak_eos();
-        let tov = Tov::solve_eos(&eos, 0.0, STAR);
-        let near = |x: [f64; 3]| [x[0] - 9.0f64.copysign(x[0]), x[1], x[2]];
-        let hot = |x: [f64; 3]| {
-            let mut q = tov.at(near(x)).1;
-            q[4] *= 1.1;
-            q
-        };
-        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10), hot, Z4cParams::default(), 0.1, true).unwrap();
-        f.set_ye_with(|_, rho, lt| numerical_relativity::hydro::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
-        f.enable_m1(M1 { initial: Initial::Equilibrium, ..Default::default() }).unwrap();
-        f
-    })
+    let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10), hot, Z4cParams::default(), 0.1, true).unwrap();
+    f.set_ye_with(|_, rho, lt| numerical_relativity::hydro::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
+    f.enable_m1(M1 { initial: Initial::Equilibrium, ..Default::default() }).unwrap();
+    f
+}
+
+fn radiating_boxes_that_merge() -> Case {
+    Case::following("two hot stars with M1 whose boxes merge", 0.25, 4, Some((1, nearer)), merging_hot_stars)
 }
 
 /// F5-c: leakage and M1 on two levels, each with a magnetic field: every kernel and every message.
@@ -1132,44 +1076,7 @@ fn a_star_with_neutrinos_in_blocks_matches_one_card() {
         return;
     }
     for (name, m1) in [("magnetised hot star with leakage", false), ("magnetised hot star with M1", true)] {
-        let c = Case::new(name, 0.175, 2, move || hot_magnetised(m1));
-        c.matches(2, about(None, 0), "the chosen cuts");
-        in_order(Some(1));
-        c.matches(3, about(Some(8), 2), "blocks of about 8, scattered, random order 1");
-        in_order(None);
-    }
-}
-
-/// F5-a to F5-d, all cases.
-#[test]
-#[ignore = "some minutes in emulation; run it before a merge"]
-fn a_star_with_neutrinos_in_blocks_matches_one_card_every_case() {
-    let (one, two) = (|| vec![vec![(N, 0.7, CENTRE)]], two_hot_boxes);
-    let warm = M1 { initial: Initial::Equilibrium, ..Default::default() };
-    let eddington = M1 { closure: ClosureKind::Eddington, ..Default::default() };
-    let cases: [&dyn Fn() -> Case; 8] = [
-        &|| leaking(one(), false, 2, 2),
-        &|| leaking(two(), false, 1, 2),
-        &|| leaking(two(), true, 2, 2),
-        &|| radiating(one(), false, warm, 2),
-        &|| radiating(one(), true, eddington, 2),
-        &|| radiating(two(), false, M1::default(), 2),
-        &|| radiating(two(), true, warm, 2),
-        &|| radiating_boxes_that_merge(),
-    ];
-    for case in cases {
-        let c = case();
-        c.matches(2, about(None, 0), "the chosen cuts");
-        c.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
-    }
-    for (name, m1) in [("magnetised hot star with M1", true), ("magnetised hot star with leakage", false)] {
-        let c = Case::new(name, 0.175, 2, move || hot_magnetised(m1));
-        c.matches(2, about(None, 0), "the chosen cuts");
-        for seed in 1..=3 {
-            in_order(Some(seed));
-            c.matches(3, about(Some(8), 2), &format!("blocks of about 8, scattered, random order {seed}"));
-        }
-        in_order(None);
+        in_a_random_order(&Case::new(name, 0.175, 2, move || hot_magnetised(m1)), 1);
     }
 }
 
@@ -1219,18 +1126,29 @@ fn boxes_that_read_each_others_depths_are_refused() {
     assert!(level.check_outflow(8).unwrap_err().contains("neutrinos need larger blocks"));
 }
 
-/// F5-f: run files with leakage, and with M1 and a field, on two cards, and stopped there, on three, and on the processor.
+/// F5-f: leakage; and M1 in two steps without a field.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
 fn a_run_file_with_neutrinos_on_several_cards_writes_the_processors_output() {
-    let dir = std::env::temp_dir().join(format!("nr_cards_neutrinos_{}", std::process::id()));
+    let series = ["fluid", "neutrinos"];
+    run_file_with_neutrinos("leakage", "initial_sweeps = 30\n", "", 1.25, &series, true);
+    run_file_with_neutrinos("m1", "", "", 0.5, &series, false);
+}
+
+/// The run file of a hot star up to `t_end`, with these `keys` of the neutrinos and more of the fluid.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+fn run_file_with_neutrinos(scheme: &str, keys: &str, fluid: &str, t_end: f64, series: &[&str], stopped: bool) {
+    let dir = std::env::temp_dir().join(format!("nr_cards_neutrinos_{scheme}_{t_end}_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let table = dir.join("table.h5");
     crate::leakage::tests::leak_table().write_stellarcollapse(&table, 0.0).unwrap();
-    for (scheme, keys, extra, series) in [("leakage", "initial_sweeps = 30\n", "", &["fluid", "neutrinos"][..]), ("m1", "", "mhd = true\na_b = 4.0\n", &["fluid", "neutrinos", "magnetic"][..])] {
-        let observe = series.iter().map(|k| format!("[[observe]]\nkind = \"{k}\"\nevery = 0.25\n")).collect::<String>();
-        let text = format!("format = 2\n[grid]\nspacing = 1.0\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\npressure_factor = 1.1\n[evolution]\nt_end = 1.25\n[fluid]\n{extra}[fluid.atmosphere]\nrho_atm = 1e-10\n[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.001\n[neutrinos]\nscheme = \"{scheme}\"\n{keys}{observe}", table.display());
-        run_on_cards_and_processor(scheme, &text, series);
-    }
+    let observe = series.iter().map(|k| format!("[[observe]]\nkind = \"{k}\"\nevery = 0.25\n")).collect::<String>();
+    let text = format!("format = 2\n[grid]\nspacing = 1.0\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\npressure_factor = 1.1\n[evolution]\nt_end = {t_end:?}\n[fluid]\n{fluid}[fluid.atmosphere]\nrho_atm = 1e-10\n[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.001\n[neutrinos]\nscheme = \"{scheme}\"\n{keys}{observe}", table.display());
+    run_on_cards_and_processor(&format!("{scheme}_{t_end}"), &text, series, stopped);
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+mod work;
+
+mod before_a_merge;

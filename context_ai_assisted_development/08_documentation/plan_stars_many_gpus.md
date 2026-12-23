@@ -457,7 +457,7 @@ One mark is missed: a part of F1-e (4).
 | F4-b | 0 values differ on 1, 2 and 3 cards and in 5 random orders; the strong field: 0 values differ (WENO-Z with positivity on two levels, MP5 on one). The ignored matrix runs on another machine |
 | F4-c | 0 values differ after every step, with MC prolongation and its fall-back, and for two boxes that merge |
 | F4-d | 0 values differ for the star with a table and for the blob with a Y_e of its own |
-| F4-e | all six are noticed. (1), (3) and (5) stop the run with a failed recovery; (2) changes 417 491 values, (4) 171 755, (6) 140 814 |
+| F4-e | all six are noticed. (1), (3) and (5) stop the run with a failed recovery; (2) changes 417 491 values, (4) 171 755, (6) 140 814; with the cells' field compared too (since F4-f): 468 272, 218 989 and 181 383 |
 | F4-f | **found a fault first:** the state copied back had not the cells' field, which the `magnetic` observer reads; the comparisons of states did not look at it and now do. With that mended the output on 2 cards, and on 2, 3 and the processor in turn, is the processor's |
 | F4-g | both texts are one card's, for three assignments |
 | F4-h | equal to the estimate (0.000 %) on 1 to 3 cards |
@@ -497,7 +497,7 @@ One mark is missed: a part of F1-e (4).
 
 | Mark | Found |
 |---|---|
-| F5-0 | the short tests of F1 to F4 on this code: not finished at this commit; the preprocessed one-card kernels differ only in terms that are always true, in brackets and in where a cell's coordinates or place are computed. The one-card tests run with the full suite on another machine |
+| F5-0 | the 25 short tests of F1 to F5 on this code pass (2427 s with 2 threads, at a load of 8 to 16); the preprocessed one-card kernels differ only in terms that are always true, in brackets and in where a cell's coordinates or place are computed. The one-card tests run with the full suite on another machine |
 | F5-a | 0 values differ on 2 and 3 cards: one level coupled with 2 sweeps, two levels coupled with 1, two levels on a fixed spacetime with MC and 2 sweeps. The depths start from 30 sweeps, not converged, so that they go on changing |
 | F5-b | 0 values differ on 2 and 3 cards: one level (Minerbo from equilibrium, coupled; Eddington from no radiation, fixed), two levels (Minerbo from no radiation, coupled; from equilibrium, fixed with MC) |
 | F5-c | 0 values differ on 2 cards and in one random order on 3, for leakage and for M1; the other two orders belong to the ignored test |
@@ -507,6 +507,18 @@ One mark is missed: a part of F1-e (4).
 | F5-g | equal to the estimate (0.000 %) on 1 to 3 cards, for leakage and for M1 with a field |
 | F5-h | as set; blocks have at least 8 points per side, so the check of the outer boundary fails only with more ghost layers than there are |
 | Time | **missed as measured**: the whole set stopped after 23 minutes with 2 threads, at a load of 8 to 10, before its last case. Now one test holds the magnetised star with leakage and with M1, and the rest is the ignored `a_star_with_neutrinos_in_blocks_matches_one_card_every_case` |
+
+### The short tests and the long ones (23 December)
+
+The short tests of F1 to F5 took 2427 s with 2 threads at a load of 8 to 16. The long comparisons now lie in one module and are ignored by default. The short set keeps every one of the 33 deliberate mistakes, every refusal and every failure text; every kernel and message still has a short comparison.
+
+**The long ones run before every merge that touches `gpu/src/multi` or a star's kernels (`fluid.cu`, `fluid_cells.cu`, `mhd.cu`, `leakage.cu`, `m1.cu`, `eos.cu`, `star.cu`, `star_fluid.cu`), and before every release:**
+
+`cargo test --release -p numerical-relativity-gpu --features emulate --lib star::tests::before_a_merge -- --ignored`
+
+Without them these mistakes would not show: one that needs M1 with a field from a run file; one in blocks on one card, or with the chosen cuts, of magnetised, table or neutrino stars; one in MP5 with a strong field, or in a merge with a magnetic field; a missing wait that shows only in another random order. M1 without a field from a run file keeps a short case of two steps.
+
+The short set then took 1433 s with 2 threads at a load of 7 to 10, F6's tests included. The missed time marks of F2 to F5 stay as recorded.
 
 ## 15. F6: how uneven the work inside a star is, and shares that follow it: design and pass marks, fixed before the code (23 December)
 
@@ -533,3 +545,50 @@ One mark is missed: a part of F1-e (4).
 | F6-f, if built | r = 0 gives today's cuts and cards, block for block |
 | Time | the new short tests under 2 minutes with 2 threads; the machine's load is recorded with the number |
 | **Waits for real cards** | r itself, for each set of equations; whether shares by work make a step quicker |
+
+### F6: results (23 December, in emulation on a laptop; no real card)
+
+**Different from the design:** the kernels do not name the places that are counted. The emulator puts the counters into the text where a test asks for them, so no kernel changed at all. Shares by work are kept only where they are better for the busiest card than the even ones.
+
+**How uneven the cells are** (one step; rounds of each loop per point, and in brackets as a card meets them, with every group of 32 threads waiting for its slowest)
+
+| Star | Box | Cells with matter | Recovery | Closure | M1's solve |
+|---|---|---|---|---|---|
+| no neutrinos | 65³ | 6.6 % | 0.52 (2.08) | | |
+| boosted, WENO-Z, 3 levels | 25³, coarsest | 16.8 % | 2.40 (6.30) | | |
+| | 33³ | 56.8 % | 28.2 (144) | | |
+| | 17³, each of two | 83.4 % | 66.7 (72.9) | | |
+| two hot stars, M1, apart | 41³ | 7.6 % | 1.88 (6.83) | 5.52 (19.2) | 0.40 (1.40) |
+| | 21³, each of two | 86.4 % | 36.4 (38.8) | 146 (194) | 8.8 (13.4) |
+| the same, merged | 41³ | 8.1 % | 1.91 (6.92) | 5.52 (19.2) | 0.40 (1.40) |
+| | 37³ | 42.4 % | 16.9 (29.7) | 109 (207) | 7.4 (14.9) |
+| hot star, M1 and a field | 25³, coarsest | 44.0 % | 9.2 (15.4) | 40 (61) | 4.6 (7.3) |
+| | 25³ | 88.5 % | 30.7 (34.3) | 170 (210) | 13.6 (18.3) |
+
+**How uneven the cards are:** excess of the busiest card's work over the mean, by points and by work, in per cent. On 2 and 4 cards the chosen cuts by points are within 6 % at r = 1 and 4: a cut through a star's middle halves it. The numbers were counted before the choice of the better shares was added, which can only lower them. On 3 cards:
+
+| Star | Cuts | r = 1: by points, by work | r = 4: by points, by work |
+|---|---|---|---|
+| no neutrinos | chosen | 11, 2 | 34, 1 |
+| no neutrinos | about 8 | 1, 1 | 9, 1 |
+| boosted, WENO-Z | chosen | 33, 21 | 44, 29 |
+| boosted, WENO-Z | about 8 | 6, 6 | 9, 9 |
+| two hot stars, M1, apart | chosen | 29, 26 | 36, 34 |
+| two hot stars, M1, apart | about 8 | 9, 9 | 12, 9 |
+| the same, merged | chosen | 12, 6 | 18, 5 |
+| the same, merged | about 8 | 8, 8 | 15, 3 |
+| magnetised, M1 | chosen | 6, 6 | 8, 8 |
+| magnetised, M1 | about 8 | 5, 5 | 4, 4 |
+
+| Mark | Found |
+|---|---|
+| F6-0 | no kernel changed |
+| F6-a | counting changes 0 values; the counted cells are those with matter |
+| F6-b | above; the rule's 10 % is passed on 3 cards, so the shares are built |
+| F6-c | met, but for the layouts with too few blocks, which are: the magnetised star on 4 cards with blocks of about 8 (9 blocks on a level; 27 % at r = 1 either way), and the chosen cuts on 3 cards for the boosted star and for the two stars apart (finest boxes of 17 and 21 points per side, at most two pieces per axis) |
+| F6-d | 0 values differ for r = 1 and 10, also when the boxes move and merge; r = 0 is what every other test runs |
+| F6-e | equal to the estimate (0.000 %) |
+| F6-f | the same blocks on the same cards |
+| Time | 105 s for the three short tests with 2 threads at a load of 8, after the counts with M1 went to the long tests; all three with them took 256 s at a load of 8 |
+
+**Off until a real card has given r** (`MATTER` in `star.rs` is 0). With M1 a point of a star's box evaluates the closure more than a hundred times per step, so r may be far above 4 there; that is a guess until it is timed. To time: one block full of atmosphere and one full of matter, the same size, for each set of equations. `roemer check` works out the memory with even shares, so it has to know the matter before r may differ from 0.

@@ -131,6 +131,12 @@ pub type Assign = fn(&[Brick], &[f64]) -> Vec<usize>;
 /// Neighbours together: the blocks along a space-filling curve (Morton order, box after box, as `blocks` lists the
 /// boxes), cut into one part per card so that the card with most points for its speed has as few as possible.
 pub fn along_curve(blocks: &[Brick], speeds: &[f64]) -> Vec<usize> {
+    let points: Vec<f64> = blocks.iter().map(|b| b.points() as f64).collect();
+    by_work(blocks, &points, speeds)
+}
+
+/// The same for the `work` of each block instead of its points.
+pub fn by_work(blocks: &[Brick], work: &[f64], speeds: &[f64]) -> Vec<usize> {
     let key = |b: &Brick| (0..21).fold(0u64, |k, bit| (0..3).fold(k, |k, a| k | ((b.lo[a] / MIN_POINTS) as u64 >> bit & 1) << (3 * bit + 2 - a)));
     // a box ends where the next block starts at the origin again
     let mut order: Vec<(usize, u64, usize)> = Vec::new();
@@ -141,21 +147,20 @@ pub fn along_curve(blocks: &[Brick], speeds: &[f64]) -> Vec<usize> {
     order.sort();
     // cards filled one after another, up to `most` points each for a speed of 1
     let fill = |most: f64| {
-        let (mut card, mut points, mut card_of) = (0, 0, vec![0; blocks.len()]);
+        let (mut card, mut done, mut card_of) = (0, 0.0, vec![0; blocks.len()]);
         for &(_, _, i) in &order {
-            let p = blocks[i].points();
-            while (points + p) as f64 > most * speeds[card] {
-                (card, points) = (card + 1, 0);
+            while done + work[i] > most * speeds[card] {
+                (card, done) = (card + 1, 0.0);
                 if card == speeds.len() {
                     return None;
                 }
             }
-            points += p;
+            done += work[i];
             card_of[i] = card;
         }
         Some(card_of)
     };
-    let all = blocks.iter().map(Brick::points).sum::<usize>() as f64;
+    let all = work.iter().sum::<f64>();
     let slowest = speeds.iter().copied().fold(f64::INFINITY, f64::min);
     let (mut low, mut high) = (0.0, 1.01 * all / slowest);
     let mut best = fill(high).expect("one card holds everything");
