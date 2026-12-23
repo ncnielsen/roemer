@@ -109,3 +109,11 @@ started again from the beginning with the new end; nothing was judged from them.
 - The time: peak of |h₂₂| at r = 300 with the ramp of `tools/merger_marks.py` over the last 150 of the record, the record ended at the same t for all five; the range over ends 100 and 200 earlier is given. No mark of check 7 is judged from these runs.
 - No N = 48 run: at that spacing the boxes of the series cannot be reproduced (points must be 1 more than a multiple of 4), so it would not be the same series.
 - Order on the card: E1, E2, then other work, then E4, E5, E3.
+
+# Amendment 5 (23 December 2026, 17:30, before E2 has started; E1 has ended, its waves have not been read)
+- **The merger time is taken at r = 200, not r = 300, in all five runs.** Ψ₄ exists only up to 5 points from a box's face, and the program (075aa64f) takes a sphere on the finest box with 3 cells to spare; the interpolation then mixes in zeros (found on
+  feat/stable-interface-0.15, bccb4886; harmless from 6 cells on). In E2 and E5 r = 300 lies 3.5 cells of 24 from the face at 384; r = 200 has 7.7 cells there and 15.3 in E1, E3, E4. The run files stay as they are.
+- r = 100 (7.7 and 15.3 cells) is given beside it; r = 300 is reported for E1, E3, E4 only. If r = 100 and r = 200 differ in E2 − E1 by more than 0.15 ms the answer is "not shown".
+- The sphere at 200 lies on spacing 12 in E1 and 24 in E2. The waves are resolved worse in E2, which can move the time measured by itself; the difference between the two radii is the only check of that here, and it is said beside the answer.
+- Everything else of amendment 4 stays: 0.48 and 0.15 ms, the ramp, the ends. Tool: `tools/judge_time.py`, committed with this.
+- The merger at N = 64 (`series_014_n64`) and the older series are not touched: all their spheres have 10 cells or more.
