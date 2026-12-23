@@ -33,3 +33,21 @@ Order between M/12 and M/20, root mean square of ∂_tQ (the largest value of al
 | W2 | 3.96 (3.68) | 3.88 (3.63) | 4.00 (2.94) | 4.02 (2.92) |
 
 The largest value on the box falls unevenly, down to order 0.1 between M/16 and M/20: it probably sits at the cut, whose steps differ from grid to grid. That was not checked.
+
+## E2, shell alone, spin 0: M/12 stable; finer grids running
+
+W1 on M/12: from 40M to 100M both errors agree to six digits or better (metric 2.915×10⁻⁵, constraint 2.397×10⁻⁴); ratios 1.000. No signal enters at the inner edge (least inward speed 0.212 of the speed of light).
+
+### W0, the illustration without a cure: also steady on M/12, against E0
+
+W0 on M/12 settles too, with errors 2.2 and 1.4 times W1's (6.334×10⁻⁵, 3.320×10⁻⁴). E0's first table had it growing by up to 2.3 per step. That table uses constant speeds on 64 or more points. On the shell the shift beats light only between
+1.3M and 2M, 8 spacings at M/12. The same model along the shell's radius, with the true speeds (added after the run; `growth_profile` in `tools/shell_s3_1d.py`), gives per step:
+
+| | M/12 | M/16 | M/20 | M/24 | M/32 | M/48 |
+|---|---|---|---|---|---|---|
+| W0, dissipation 0.3 | 0.99999 | 1.011 | 1.020 | 1.026 | 1.034 | 1.044 |
+| W1, dissipation 0.3 | 1.00000 | 1.00000 | 1.00000 | 1.00000 | 1.00000 | 1.00000 |
+| W2, dissipation 0.3 | 0.99864 | 0.99898 | 0.99919 | 0.99932 | 0.99949 | 0.99966 |
+
+So M/12 alone does not show that the cure is needed or that it works; M/16 and finer do. **Prediction, before any such run:** W0 blows up on M/16, at a rate of about 0.7 per M or somewhat less, within 15 to 40M. It is not in the plan, which has one run
+of W0, and would decide nothing.
