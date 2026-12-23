@@ -446,8 +446,9 @@ impl Fluid3d {
         (ix * self.n + iy) * self.n + iz
     }
 
-    /// d u/dt for the state `u` (interior points from 3 to n − 3; the rest stays fixed).
-    fn rhs(&mut self, u: &[Cons5]) -> Result<Vec<Cons5>, String> {
+    /// d u/dt for the state `u` (interior points from 3 to n − 3; the rest stays fixed). Public for steppers outside this
+    /// module (`examples/star_drift.rs`).
+    pub fn rhs(&mut self, u: &[Cons5]) -> Result<Vec<Cons5>, String> {
         let n = self.n;
         let total = n * n * n;
         let mut q = self.q.clone();
@@ -521,7 +522,7 @@ impl Fluid3d {
     }
 
     /// Primitives from the conserved variables; atmosphere cells made consistent.
-    fn update_primitives(&mut self) -> Result<(), String> {
+    pub fn update_primitives(&mut self) -> Result<(), String> {
         for p in 0..self.u.len() {
             let u = self.u[p];
             let why;
