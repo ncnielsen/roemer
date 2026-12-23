@@ -90,6 +90,16 @@ pub(super) fn check(rf: &RunFile) -> Result<(), String> {
         if o.kind == "waves" && o.keys.get("radii").and_then(|v| v.as_array()).is_some_and(|a| a.is_empty()) {
             return Err(format!("[[observe {}]] waves: radii is empty: give at least one radius", i + 1));
         }
+        // (with n points in cos θ and 2n in φ the products of two modes up to l_max are integrated exactly from
+        // n = l_max + 1 on; with fewer the modes mix)
+        let (least, why) = match o.kind.as_str() {
+            "waves" => (super::key_usize(o, "l_max", 4) + 1, "the modes up to l_max would mix"),
+            "psi4" => (3, "the modes l = 2 would mix"),
+            _ => (1, "there would be no point"),
+        };
+        if let Some(n) = o.integer("n_theta").filter(|&n| n < least) {
+            return Err(format!("[[observe {}]] {}: n_theta = {n} is too few points: at least {least}, or {why}", i + 1, o.kind));
+        }
         if o.kind == "constraints" && !crate::spacetime::cosmology::run::is_cosmological(rf) {
             shell(rf, o).map_err(|e| format!("[[observe {}]] constraints: {e}", i + 1))?;
         }
@@ -175,6 +185,7 @@ mod tests {
         for keys in [
             "kind = \"waves\"\nradii = [1.0, 2.4]",
             "kind = \"waves\"",
+            "kind = \"waves\"\nl_max = 4\nn_theta = 5",
             "kind = \"psi4\"\nradius = 2.4",
             "kind = \"psi4\"",
             "kind = \"adm\"\nradius = 3.2",
@@ -193,6 +204,9 @@ mod tests {
             ("kind = \"psi4\"\nradius = 0", "psi4: the sphere of radius 0"),
             ("kind = \"adm\"\nradius = 3.3", "adm: the sphere of radius 3.3"),
             ("kind = \"adm\"\nradius = 40.0", "adm: the sphere of radius 40"),
+            ("kind = \"waves\"\nl_max = 4\nn_theta = 4", "waves: n_theta = 4 is too few points: at least 5"),
+            ("kind = \"psi4\"\nn_theta = 2", "psi4: n_theta = 2"),
+            ("kind = \"adm\"\nn_theta = 0", "adm: n_theta = 0"),
             ("kind = \"constraints\"\nr_in = 2.0\nr_out = 1.0", "no point lies in this shell"),
             ("kind = \"constraints\"\nr_in = 1.5\nr_out = 2.2", "lies outside level 3"),
             ("kind = \"constraints\"\nr_in = 1.0", "give r_out"),
