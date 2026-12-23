@@ -534,6 +534,12 @@ impl BosonStarData {
         Ok(Self { stars, superposition, background })
     }
 
+    /// The constant the metric tends to far away: Σ δ less the constant subtracted (δ for one star and for the plain superposition).
+    pub fn far_metric(&self) -> [f64; 6] {
+        let n = self.stars.len() as f64;
+        std::array::from_fn(|c| if [0, 3, 5].contains(&c) { n - self.background[c] } else { -self.background[c] })
+    }
+
     /// The data at a point (global coordinates).
     pub fn at(&self, x: [f64; 3]) -> PointData {
         if self.stars.len() == 1 {
@@ -724,6 +730,13 @@ impl crate::run::registry::InitialData for BosonStarSpec {
     /// |φ|²: the stars are tracked by its centroid.
     fn tracking_density(&self, matter: &[f64]) -> Option<f64> {
         Some(matter[0] * matter[0] + matter[1] * matter[1])
+    }
+    /// Not δ for the adjusted superposition of two stars.
+    fn far_metric(&self) -> Option<[f64; 6]> {
+        if self.stars.len() < 2 || self.superposition != Superposition::Adjusted {
+            return None;
+        }
+        self.data().ok().map(|d| d.far_metric())
     }
     fn fill_tree(&self, r: &mut RefinedTree, _cx: &crate::run::registry::FillCx) -> Result<(), String> {
         self.data()?.fill_tree(r);

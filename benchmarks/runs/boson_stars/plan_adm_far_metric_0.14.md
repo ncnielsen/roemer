@@ -22,3 +22,12 @@ in time; the number is meant for as long as the metric on the sphere is not reac
    data (its own spacing 4, sphere at 200) is reported, without a mark: superposed data have no known mass.
 4. *Nothing else changes.* No golden record changes; a run with f = δ writes the same file as before. Processor and GPU (emulated) agree in every bit
    for an adjusted binary with the new column, also after stop and resume.
+
+## Result (23 December): all four marks met
+
+1. Errors at R = 25, 50, 100: scaled 0.0627, 0.0310, 0.0154; sheared 0.0611, 0.0302, 0.0150. Extrapolated 0.99984 and 0.99985; the present
+   formula gives 0.977 for the scaled coordinates. (`solver/src/spacetime/adm_far_tests.rs`)
+2. Equal to 1e-12 for f = δ.
+3. The far metric agrees with the data at 10⁷. The head-on's data: M_ADM 1.44093 and M_ADM_f 1.47479 on the sphere at 200, 1.44880 and 1.48285 at 100;
+   M_ADM_f extrapolated 1.4667.
+4. Emulated GPU equal to the processor, straight and resumed (`gpu/src/complex_scalar/far_metric_tests.rs`); golden runs unchanged.
