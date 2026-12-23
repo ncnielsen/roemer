@@ -86,7 +86,7 @@ finest boxes cover a star (coordinate radius about 9.2, 13.5 km) with a margin o
 | chain box per star | 57³, half-width 10.5 | 81³, half-width 10 | 109³, half-width 10.1 |
 | points at the start | 4.43 M | 4.15 M | 9.87 M |
 | GPU memory at the start (`roemer check`) | 12.7 GB | 12.4 GB | 29.1 GB |
-| after the chains merge (estimate: one box of 113³, 161³, 217³) | about 16.1 GB | about 22.6 GB | about 55 GB |
+| after the chains merge (estimate for one box of 113³, 161³, 217³; the runs made 137³, 193³, 257³, so too small: `miss/README.md`) | about 16.1 GB | about 22.6 GB | about 55 GB |
 | finest-level steps to t = 5000 | 53 333 | 80 000 | 106 667 |
 | GPU time (estimate, see below) | about 2 h | about 6 h | about 20 h (on a card with the memory) |
 
