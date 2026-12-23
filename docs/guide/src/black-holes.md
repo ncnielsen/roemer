@@ -247,8 +247,8 @@ cargo run --release -p numerical-relativity --example head_on -- 65 0.5 4 2.0 60
 
 Here's what `head_on` gives with separation 2, n = 65, 4 levels, to t = 60. The common horizon appears at
 t ≈ 6 and settles to an irreducible mass of 0.9987 by t ≈ 15. Ψ₄₂₀ peaks about 10M after the start at the
-extraction radius 10, and the radiated energy is 9.1 × 10⁻⁴ M at that radius; but R = 10 is too close to the
-holes. Extrapolated to infinity from several radii the energy is 5.6–5.9 × 10⁻⁴ M
+extraction radius 10, and the radiated energy is 9.1 × 10⁻⁴ M at that radius in the stored output, whose Ψ₄ has flat angular vectors (about 6.2 × 10⁻⁴ M
+[with that taken off](validation.md#psi4-finite-radius)); but R = 10 is too close to the holes. Extrapolated to infinity from several radii the energy is 5.6–5.9 × 10⁻⁴ M
 (`benchmarks/results/black_holes/head_on_waves.md`), so 1 − E_rad = 0.9994 against the horizon's 0.9987. The
 published 5.56 × 10⁻⁴ M (Sperhake et al. 2011) is close, but the runs start differently (a close start carries
 spurious initial radiation and less infall), so that comparison is a plausibility check, not a validation. One thing to be aware of: after

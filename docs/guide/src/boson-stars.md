@@ -49,7 +49,7 @@ system in polar-areal coordinates (Helfer et al. eqs. 21–29, L&P eqs. 34–36)
 and gives the ADM mass M, the boson number N, the frequency ω (lapse → 1 at infinity), the areal radius r₉₉ holding
 99 % of the mass, the compactness max m(r)/r, and the profile in isotropic coordinates (Helfer et al. eqs. 31–34).
 The masses and frequencies agree with the published stars of Helfer et al. and Evstafyeva et al. 2023 within 0.1 %, which is not
-always the last digit printed there: for σ₀ = 0.2, A_ctr = 0.17 the mass is 0.71306 against 0.7134. A second program, written from
+always the last digit printed there: for σ₀ = 0.2, A_ctr = 0.17 the mass is 0.71306, where Helfer et al. print 0.713 and Evstafyeva et al. 0.7134. A second program, written from
 the papers' equations, gives this code's values to 2·10⁻⁶ (tests `boson_star::tests`; the comparison: [Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
 
 One remark on the sources: in the polar-areal system the radial-pressure term of Φ′ carries the factor X² = (1 − 2m/r)⁻¹ (as in L&P eq. 35 and

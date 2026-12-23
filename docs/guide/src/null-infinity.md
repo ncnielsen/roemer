@@ -4,7 +4,8 @@ The `waves` observer measures Ψ₄ on spheres at finite radius and extrapolates
 dominant modes, but it assumes things about the gauge far out, and it loses the slowly growing parts of the strain
 (the memory). Cauchy-characteristic extraction (CCE) avoids both: it takes the metric on one sphere, the
 *worldtube*, and solves Einstein's equations again on outgoing null cones from that sphere out to future null
-infinity, where the waveform is defined without ambiguity (up to the BMS freedom). Roemer does this in two steps.
+infinity, where the waveform is defined without ambiguity (up to the BMS freedom). It is also free of the
+[difference between a finite radius and infinity](validation.md#psi4-finite-radius) that Ψ₄ of the `waves` observer has. Roemer does this in two steps.
 
 1. During the run, the observer `cce_worldtube` records the metric and its radial derivatives on the worldtube.
 2. Afterwards, `roemer cce RUN.h5` runs the characteristic evolution and writes the strain h, the news N and Ψ₄
@@ -91,8 +92,8 @@ multiplies them by about l². For the equal-mass binary R1 at M/32 they put a qu
 where a real binary of this kind has almost none; in the sum over l = 2 to 4 the noise is about 1 %. No option of `roemer cce` removes that; a finer Cauchy grid lowers it.
 
 These short waves are trapped in the refined boxes: a box carries waves that are too short for its coarser neighbour, and they cannot leave it. On flat space such trapped waves can grow slowly by
-themselves; on a binary that is likely, but not shown. More dissipation (`[evolution] dissipation`) lowers them; what that costs the physical waves is estimated only (about 4.5 %
-of the (2,2) wave at r = 50 with dissipation 0.5) and not measured on a binary.
+themselves; on a binary that is likely, but not shown. On flat space more dissipation (`[evolution] dissipation`) lowers them. We do not recommend that for black holes:
+in one coarse test with dissipation 0.5 a hole at rest drifted 14M in 150M (0.31M with 0.1), and the cause is not known. It also costs physical waves, by an estimate about 4.5 % of the (2,2) wave at r = 50.
 
 `roemer cce` prints the radiated energy of each l (attributes `energy.l2`, `energy.l3`, …) and a note when l > 4 hold more than 2 % of the energy of l ≤ 4.
 Two checks tell noise from waves: noise goes on after the ringdown, and it changes with the worldtube's radius. If your binary radiates in high modes (unequal masses, eccentric or

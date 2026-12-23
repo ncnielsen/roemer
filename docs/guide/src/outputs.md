@@ -37,7 +37,8 @@ name, n, h, amplitude, M_ctt, radius, E_rad, J_rad, E_caps, J_caps, seconds
 ```
 
 - `M_ctt`: the ADM mass of the initial data.
-- `E_rad`, `J_rad`: radiated energy and angular momentum (time-domain integration of Ψ₄).
+- `E_rad`, `J_rad`: radiated energy and angular momentum (time-domain integration of Ψ₄ at
+  [finite radius](validation.md#psi4-finite-radius)).
 - `E_caps`, `J_caps`: the same over the polar caps only.
 - `seconds`: wall time.
 
@@ -121,7 +122,7 @@ plane_at = 0.0                         # optional, with plane: where the plane l
 - `psi4_re`, `psi4_im` and `abs_psi4`: the Weyl scalar Ψ₄, computed at each point exactly as the `waves`
   observer computes it (the same Weyl parts and the same tetrad, with angular vectors orthonormal in the grid's metric, centred on `[grid] centre`), so at a grid
   point the field is computationally equivalent (identical to the last bit) to what the wave extraction finds there. It is radiation only in the wave zone; near the black holes it is
-  just a curvature component;
+  just a curvature component. On a sphere it differs from its [value at infinity](validation.md#psi4-finite-radius);
 - in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector);
 - with the M1 neutrino transport, `nu_E` (the radiation's energy density E of ν_e, ν̄_e, ν_x, code units, three
   components) and `nu_flux_factor` (|F|/E of each: 0 for trapped radiation at rest, 1 for free streaming).

@@ -202,6 +202,12 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   `[gauge] initial`; four messages on `[grid.chains]` named it `chains_from`; the usage text called `roemer cce memory` experimental, which is validated at one worldtube of one binary.
 
 ### Known limitations
+- **Ψ₄ on a sphere at finite radius is too large**, by the factor (1 + M/2r)⁴: 7 % at r = 30M, 4 % at 50M, 2 % at 100M, and the strain with it; energies by twice as much. The angular vectors have
+  unit length in flat space, not in the grid's metric. Black-hole and matter runs, processor and GPU, `waves`, `psi4` and the Ψ₄ fields are all affected; `roemer cce` is not. Times are unchanged, and frequencies
+  practically so. Values that `roemer waves` extrapolates to infinity change by about 1 % or less for spheres at 30 to 50M; their larger errors have other causes. Until this is mended (planned for 0.15), divide
+  Ψ₄ and strain at one radius by (1 + M/2r)⁴ and energies by its square, or use `roemer cce`. Do not divide extrapolated values. The division does not give the value at infinity: the ordinary
+  difference between a finite radius and infinity remains (its part 1/(1 − 2M/R), with the areal radius R, is again 7 % at r = 30M). Shown with an exact linear wave on a
+  Schwarzschild hole. No verdict changes.
 - **Four of the eight comparisons judged again fail** (`verification/soft-checks/README.md`; the marks were committed before the judgement, with the older results known):
   - *A star in equilibrium, coupled to Einstein's equations* (Font et al. 2002, Fig. 3). In a box of half-width 12 all three marks are missed: the central density changes by
     1.82 % by t = 20 (0.41 % allowed) and by 9.5 % in 4.9 ms (3.0 %), its mean by 2.1 % (0.77 %). In a box twice as wide the first is 0.13 %, inside; the other two are 4.3 % and
@@ -239,13 +245,13 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   affected at any level we quote: with the published cut-off, to t = 9800, the field near the outer boundary (at 1024 solar masses) held at most about 10⁻⁷ of the magnetic energy, estimated from two planes, and with the cut-off 0.04, to t = 4800, far less. So the fault does
   not explain the merger's failed magnetic energy. *Open:* a longer run, or one with more matter at the boundary. A repair is planned for 0.15.
 - **Short waves are trapped in refined boxes.** *Shown:* the short waves seen at high l in the extraction (see Added) are too short for the box's coarser neighbour and cannot leave the box; on flat space such trapped waves can
-  grow slowly by themselves. *Likely:* the same growth on a binary. More dissipation lowers them; the cost to the physical waves is an estimate only
-  (dissipation 0.5: about 4.5 % of the (2,2) wave at r = 50). *Open:* that cost, measured on a binary.
+  grow slowly by themselves. *Likely:* the same growth on a binary. On flat space more dissipation lowers them. We do not recommend that for black
+  holes: in one coarse test with dissipation 0.5 a hole at rest drifted 14M in 150M (0.31M with 0.1); the cause is not known. The cost to the physical waves is an estimate only (about 4.5 % of the (2,2) wave at r = 50).
 - **CCE is compared with one published simulation**, the R1 binary (M/32, worldtubes at r = 30 and 50), and the memory is validated at r = 30 only. The strain's late constant level is
   not fixed (no BMS frame). Trust its modes to l = 4 (see Added).
 - **Superradiance is validated at one configuration only, and narrowly** (growth rate 4.7 % low, 5 % allowed). It runs from a program, not from a run file.
 - **Collisions of boson stars are not validated:** one coarse run (M/11.5), not the published resolution (M/22.9), which needs about 150 GB. Use `[evolution] dissipation = 0.5` when a
-  black hole forms.
+  black hole forms, and watch where the hole goes: with 0.5 a hole at rest drifted in one coarse test (above).
 - **The magnetised merger fails two of its five criteria against Wen et al. 2026**, the merger time and the growth of the magnetic energy; do not rely on either.
 - **Black-hole excision works for holes at rest only;** spins above 0.7M are untested. Scalar–Gauss–Bonnet gravity needs a weak coupling and one hole at rest.
 - **Hyperboloidal slices and the FLRW exterior of cosmology are experimental.** Cosmology has no refined grids, no dust and no branching from a checkpoint.
