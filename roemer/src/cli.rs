@@ -165,8 +165,8 @@ pub fn run_file(rf: &numerical_relativity::run::runfile::RunFile, text: &str, na
 /// has no checkpoint of its own, else it resumes from that), with the pieces of a program's extensions (`registry`: the
 /// registry the file was parsed with, [`numerical_relativity::run::runfile::parse_with`]; `None`: the built-in pieces).
 pub fn run_file_with(rf: &numerical_relativity::run::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<std::sync::Arc<Registry>>, mut log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
-    if rf.device.is_gpu() && !gpu_usable() {
-        return Err(numerical_relativity::Error::device(NO_GPU));
+    if rf.device.is_gpu() {
+        card_here()?;
     }
     if GIT_COMMIT == "unknown" {
         log(UNKNOWN_COMMIT);
@@ -185,8 +185,8 @@ pub fn run_file_with(rf: &numerical_relativity::run::runfile::RunFile, text: &st
 /// provenance attributes, resumable from `out/checkpoints/`, on the GPU when the file says so.
 pub fn run_gh(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
     let gpu = numerical_relativity::spacetime::gh::runfile::parse(text).map_err(Error::run_file)?.device == "gpu";
-    if gpu && !gpu_usable() {
-        return Err(Error::device(NO_GPU));
+    if gpu {
+        card_here()?;
     }
     let attrs = [("format", "3"), ("version", env!("CARGO_PKG_VERSION")), ("git_commit", GIT_COMMIT), ("run_file", text)];
     let device: std::sync::Arc<dyn numerical_relativity::spacetime::gh::run::GhDevice> = std::sync::Arc::new(numerical_relativity_gpu::gh::GhGpu);
@@ -196,8 +196,8 @@ pub fn run_gh(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> 
 /// Run a scalar–Gauss–Bonnet run file (`[evolution] formulation = "sgb"`) as [`run_gh`] does.
 pub fn run_sgb(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
     let gpu = numerical_relativity::spacetime::sgb::runfile::parse(text).map_err(Error::run_file)?.device == "gpu";
-    if gpu && !gpu_usable() {
-        return Err(Error::device(NO_GPU));
+    if gpu {
+        card_here()?;
     }
     let attrs = [("format", "3"), ("version", env!("CARGO_PKG_VERSION")), ("git_commit", GIT_COMMIT), ("run_file", text)];
     let device: std::sync::Arc<dyn numerical_relativity::spacetime::sgb::run::SgbDevice> = std::sync::Arc::new(numerical_relativity_gpu::sgb::SgbGpu);
@@ -208,17 +208,24 @@ pub fn run_sgb(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) ->
 /// without `ROEMER_GIT_COMMIT`): its output would not say which program made it.
 pub const UNKNOWN_COMMIT: &str = "warning: this roemer does not know the git commit it was built from (git_commit = \"unknown\" in the output, so the results cannot say which program made them); for a research or reproduction run, build it with ROEMER_GIT_COMMIT=<commit> set (e.g. ROEMER_GIT_COMMIT=$(git rev-parse --short=12 HEAD) where the repository is)";
 
-/// What `roemer` says when a run file asks for the GPU and none can be used.
-const NO_GPU: &str = "[device] kind = \"gpu\": no usable graphics card found on this machine (no CUDA driver, or no card it can open); set [device] kind = \"cpu\" to run on the processor";
+/// What `roemer` says when a run file asks for the GPU and none can be used: with the driver's reason.
+fn no_gpu(why: &str) -> String {
+    format!("[device] kind = \"gpu\": no usable graphics card found on this machine ({why}); set [device] kind = \"cpu\" to run on the processor")
+}
 
-/// Whether a GPU can be opened here, without the backend's panic message (the list of driver libraries it
-/// tried) on the terminal.
+/// An error, with the driver's reason, when no GPU can be opened here.
+fn card_here() -> numerical_relativity::Result<()> {
+    why_no_gpu().map_or(Ok(()), |why| Err(Error::device(no_gpu(&why))))
+}
+
+/// Whether a GPU can be opened here.
 pub fn gpu_usable() -> bool {
-    let hook = std::panic::take_hook();
-    std::panic::set_hook(Box::new(|_| {}));
-    let ok = std::panic::catch_unwind(numerical_relativity_gpu::gpu_available).unwrap_or(false);
-    std::panic::set_hook(hook);
-    ok
+    why_no_gpu().is_none()
+}
+
+/// Why no GPU can be opened here, in the driver's words; None when one can.
+pub fn why_no_gpu() -> Option<String> {
+    numerical_relativity_gpu::why_no_gpu()
 }
 
 /// `--gpus` and `--computers` for a kind of run evolved on the first card only.
@@ -646,7 +653,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         "check" => {
             let without_data = if data { " (--data does not set up the initial data of this kind of run file)" } else { "" };
             let available = available_memory_gb();
-            let gpu_here = if specs2.iter().any(|(_, _, rf)| rf.device.is_gpu()) { Some(gpu_usable()) } else { None };
+            let no_card = if specs2.iter().any(|(_, _, rf)| rf.device.is_gpu()) { why_no_gpu() } else { None };
             for (f, text, rf) in &specs2 {
                 let name = name_of(f);
                 println!("{name}: format {}: {}", numerical_relativity::run::runfile::format_of(text).unwrap_or(3), registry.describe(rf));
@@ -657,8 +664,8 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 if let (false, Some(a)) = (fits, available) {
                     println!("{name}: warning: the run needs about {need:.1} GB, this machine has {a:.1} GB available: checked without laying out its boxes{}", if data { " (and without its initial data)" } else { "" });
                 }
-                if rf.device.is_gpu() && gpu_here == Some(false) {
-                    println!("{name}: warning: {NO_GPU}; roemer run stops on this file here");
+                if let (true, Some(why)) = (rf.device.is_gpu(), &no_card) {
+                    println!("{name}: warning: {}; roemer run stops on this file here", no_gpu(why));
                 }
                 if !rf.device.cards.first_card_only() {
                     match numerical_relativity_gpu::multi::run::check(rf, &registry) {
@@ -980,8 +987,13 @@ fn waves(args: &[String]) -> Result<(), Failed> {
     for (k, rad) in w.radii.iter().enumerate() {
         println!("  r = {rad}: E_rad = {:.6e}, J_z,rad = {:.6e}", w.e_rad[k], w.j_z[k]);
     }
+    for n in &w.notes {
+        println!("  note: {n}");
+    }
     let Some(x) = &w.extrapolated else {
-        println!("  (extrapolation needs more than {order} radii)");
+        if w.radii.len() <= order {
+            println!("  (extrapolation needs more than {order} radii)");
+        }
         if let Some(path) = out {
             return Err(format!("{path} is not written: it holds the extrapolated waves").into());
         }

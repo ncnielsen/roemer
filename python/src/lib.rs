@@ -119,9 +119,9 @@ fn initial_data_kind(text: &str) -> Option<String> {
 }
 
 /// What `roemer check` reports for one run file's text, as a structure: parsed with [`registry`], described, the
-/// layout checked (when the memory fits `available`) and, with `data`, the initial data set up. `gpu_present` is
+/// layout checked (when the memory fits `available`) and, with `data`, the initial data set up. `why_no_gpu` is
 /// asked only for a file that says `device = "gpu"`.
-pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gpu_present: impl FnOnce() -> bool) -> Result<CheckInfo, Failure> {
+pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, why_no_gpu: impl FnOnce() -> Option<String>) -> Result<CheckInfo, Failure> {
     let reg = registry().map_err(with_kind)?;
     if is_run_file(text) {
         let rf = parse_with(text, &reg).map_err(with_kind)?;
@@ -131,8 +131,8 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
         if let (false, Some(a)) = (fits, available) {
             warnings.push(format!("the run needs about {need:.1} GB, this machine has {a:.1} GB available: checked without laying out its boxes{}", if data { " (and without its initial data)" } else { "" }));
         }
-        if rf.device.is_gpu() && !gpu_present() {
-            warnings.push("[device] kind = \"gpu\": no usable graphics card here; nr.run runs it on the processor (same results, slower), roemer run stops".to_string());
+        if let Some(why) = rf.device.is_gpu().then(why_no_gpu).flatten() {
+            warnings.push(format!("[device] kind = \"gpu\": no usable graphics card here ({why}); nr.run runs it on the processor (same results, slower), roemer run stops"));
         }
         match (fits, data) {
             (false, _) => reg.validate(&rf).map_err(with_kind)?,
@@ -195,7 +195,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
 
 /// The text `roemer check` prints for the file: "format 3: …" (or "format 2: …") or "EXTENSION: …".
 pub fn check_text(text: &str, name: &str) -> Result<String, String> {
-    check_info(text, name, false, available_memory_gb(), gpu_present).map(|c| format!("{}: {}", c.format, c.description)).map_err(|(_, e)| e)
+    check_info(text, name, false, available_memory_gb(), roemer::cli::why_no_gpu).map(|c| format!("{}: {}", c.format, c.description)).map_err(|(_, e)| e)
 }
 
 fn not_format_2(text: &str, no_extensions: bool) -> String {
@@ -270,7 +270,7 @@ fn gpu_present() -> bool {
 #[pyfunction]
 #[pyo3(signature = (text, name, data))]
 fn check<'py>(py: Python<'py>, text: String, name: String, data: bool) -> PyResult<Bound<'py, PyDict>> {
-    let c = py.detach(|| check_info(&text, &name, data, available_memory_gb(), gpu_present)).map_err(core_err)?;
+    let c = py.detach(|| check_info(&text, &name, data, available_memory_gb(), roemer::cli::why_no_gpu)).map_err(core_err)?;
     let d = PyDict::new(py);
     d.set_item("format", &c.format)?;
     d.set_item("kind", &c.kind)?;
@@ -406,6 +406,7 @@ fn waves<'py>(py: Python<'py>, path: PathBuf, mass: f64, order: usize, series: S
     d.set_item("omega0", w.omega0)?;
     d.set_item("dt", w.dt)?;
     d.set_item("resampled", w.resampled)?;
+    d.set_item("notes", &w.notes)?;
     d.set_item("e_rad", PyArray1::from_slice(py, &w.e_rad))?;
     d.set_item("j_z", PyArray1::from_slice(py, &w.j_z))?;
     if let Some(x) = &w.extrapolated {
@@ -459,16 +460,17 @@ mod tests {
     /// file without a GPU too.
     #[test]
     fn check_info_fields() {
-        let c = check_info(STAR, "star", false, Some(1e6), || false).unwrap();
+        let c = check_info(STAR, "star", false, Some(1e6), || None).unwrap();
         assert_eq!((c.format.as_str(), c.kind.as_deref(), c.device.as_deref()), ("format 2", Some("tov"), Some("cpu")));
         let g = c.grid.unwrap();
         assert_eq!((g.levels, g.points, g.spacing, g.finest_spacing), (1, 21, 1.0, 1.0));
         assert_eq!(c.observers, ["fluid"]);
         assert!(c.memory_gb.unwrap() > 0.0 && c.warnings.is_empty() && c.layout_checked && !c.data_checked);
-        let c = check_info(&STAR.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\""), "star", false, Some(1e-9), || false).unwrap();
+        let c = check_info(&STAR.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\""), "star", false, Some(1e-9), || Some("no driver".into())).unwrap();
         assert_eq!(c.warnings.len(), 2, "{:?}", c.warnings);
+        assert!(c.warnings.iter().any(|w| w.contains("no usable graphics card here (no driver)")), "{:?}", c.warnings);
         assert!(!c.layout_checked);
-        assert_eq!(check_info("hello", "x", false, None, || false).unwrap_err().0, "run_file");
+        assert_eq!(check_info("hello", "x", false, None, || None).unwrap_err().0, "run_file");
     }
 
     /// The kinds of the core's errors: one per variant, whatever the message says.

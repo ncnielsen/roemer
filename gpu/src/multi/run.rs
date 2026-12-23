@@ -8,6 +8,7 @@ use super::pair::Partner;
 use super::periodic::PeriodicPlan;
 use super::{memory, model, planner, star, BlockedFluidTree, BlockedPeriodic, BlockedTree, Options, Patience};
 use crate::{device, Gpu};
+use numerical_relativity::error::ResultExt;
 use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
 use numerical_relativity::run::cards::{self, Cards, Which};
 use numerical_relativity::run::machine::Machine as Set;
@@ -215,7 +216,12 @@ fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, z4c: &s
 /// `roemer check`'s lines on the blocks of `rf`'s boxes, at the start and once they have merged (a cosmological run: of its
 /// one box), over the cards the file asks for, with the numbers they are planned with and what limits the run; a warning if this machine has fewer cards, or
 /// if they are too small.
-pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
+/// An error of the file or of an extension keeps its kind; one of the cards is a [`numerical_relativity::Error::Device`].
+pub fn check(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<Vec<String>> {
+    check_in(rf, registry).or_kind(numerical_relativity::Error::device)
+}
+
+fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<Vec<String>> {
     let (cards, present) = (&rf.device.cards, device::card_count());
     let given_cards = given(cards)?.map(|g| g.set.cards).unwrap_or_default();
     let of = |computer: usize| given_cards.iter().filter(|c| c.computer == computer).count();
@@ -243,7 +249,7 @@ pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
         let m = numbers_for_check(cards, asked, own, crate::fluid_tree::NF, &star::z4c_source())?;
         let mut lines = m.describe();
         let options = Options { block_points: cards.block_points, ..Options::default() };
-        for (when, boxes) in registry.box_layouts(rf).map_err(|e| e.to_string())? {
+        for (when, boxes) in registry.box_layouts(rf)? {
             let (blocks, bytes) = star::bytes(&boxes_at(&boxes), run, &options, &m.speeds())?;
             let each: Vec<String> = bytes.iter().map(|&b| size(b)).collect();
             lines.push(format!("on {asked} card{} {when}: {blocks}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, each.join(" + ")));
@@ -251,7 +257,7 @@ pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
         }
         return Ok(with_warning(lines, cards, present));
     }
-    let matter = registry.matter_of(rf).map_err(|e| e.to_string())?;
+    let matter = registry.matter_of(rf)?;
     if !cards.computers.is_empty() && matter.as_deref().is_some_and(|m| crate::builtin_gpu_matter(m).is_some()) {
         return Err(super::pair::ONE_COMPUTER.into());
     }
@@ -270,7 +276,7 @@ pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
     let options = Options { block_points: cards.block_points, ..Options::default() };
     // (the tree, the time histories and what else the processor holds)
     let tree = (1e9 * registry.memory_estimate_gb(rf)) as u64;
-    for (when, boxes) in registry.box_layouts(rf).map_err(|e| e.to_string())? {
+    for (when, boxes) in registry.box_layouts(rf)? {
         let boxes = boxes_at(&boxes);
         let (plan, warning) = match planner::plan(&boxes, &options, &m, true) {
             Ok(p) => (p, None),

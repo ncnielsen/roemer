@@ -397,8 +397,9 @@ class Waves:
 
     Per extraction radius: ``radii``, ``e_rad`` and ``j_z`` (radiated energy and z-angular momentum, NumPy
     arrays in the order of ``radii``). Extrapolated to null infinity (``None`` when there are not more radii than
-    ``order``): ``e_rad_inf``, ``j_z_inf``, the retarded time ``u`` and ``psi4`` / ``strain``: ``dict``
-    ``(l, m)`` → complex NumPy array of R ψ₄,lm and R h_lm (h = h₊ − i h×) at the times ``u``.
+    ``order``, or when they have too few retarded times in common): ``e_rad_inf``, ``j_z_inf``, the retarded time ``u`` and ``psi4`` / ``strain``: ``dict``
+    ``(l, m)`` → complex NumPy array of R ψ₄,lm and R h_lm (h = h₊ − i h×) at the times ``u``. ``notes`` says in
+    words what makes the numbers doubtful, such as a run that ends in the middle of the wave.
     """
 
     radii: np.ndarray
@@ -415,6 +416,7 @@ class Waves:
     u: Optional[np.ndarray] = field(default=None, repr=False)
     psi4: Optional[Dict[Tuple[int, int], np.ndarray]] = field(default=None, repr=False)
     strain: Optional[Dict[Tuple[int, int], np.ndarray]] = field(default=None, repr=False)
+    notes: List[str] = field(default_factory=list)
 
 
 def waves(
@@ -439,7 +441,7 @@ def waves(
         The series to read (``"waves"``; ``"waves_3"`` etc. when a run file has several ``waves`` observers).
     omega0:
         The cut-off frequency of the fixed-frequency integration; default a quarter of the (2,2) mode's mean
-        frequency at the outermost radius.
+        frequency at the outermost radius (of the strongest mode's, when the (2,2) mode is below a tenth of it).
 
     The analysis reads the series from the file (``results.path`` for a :class:`Results`). Raises
     :class:`FileNotFoundError` when there is no such file, :class:`OutputError` when it cannot be read or has no

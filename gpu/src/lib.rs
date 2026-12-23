@@ -138,10 +138,25 @@ use std::sync::Arc;
 pub fn gpu_available() -> bool {
     let ok = device::available();
     if !ok && std::env::var_os("NR_REQUIRE_GPU").is_some() {
-        let why = device::CudaContext::new(0).err().map(|e| format!("{e:?}")).unwrap_or_else(|| "opening the device panicked".into());
+        let why = why_no_gpu().unwrap_or_default();
         panic!("NR_REQUIRE_GPU is set, but no {} device can be opened: {why}", device::BACKEND);
     }
     ok
+}
+
+/// Why no GPU can be opened, in the driver's words; None when one can. (Without a driver the backend panics with the
+/// list of the libraries that it tried: caught here, and not printed.)
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn why_no_gpu() -> Option<String> {
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let opened = std::panic::catch_unwind(|| device::CudaContext::new(0).map(|_| ()).map_err(|e| format!("{e:?}")));
+    std::panic::set_hook(hook);
+    match opened {
+        Ok(Ok(())) => None,
+        Ok(Err(e)) => Some(format!("the {} driver says: {e}", device::BACKEND)),
+        Err(_) => Some(format!("no {} driver library can be loaded", device::BACKEND)),
+    }
 }
 
 #[cfg(test)]

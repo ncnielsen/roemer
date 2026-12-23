@@ -323,3 +323,34 @@ fn radiative_evolvers_refuse_a_periodic_grid() {
     refused("GpuZ4cEvolver::new", GpuZ4cEvolver::new(grid(), p, Integrator::Rk4, 0.1, None).map(|_| ()).map_err(|e| e.to_string()));
     refused("RamExpansionZ4cEvolver::new", RamExpansionZ4cEvolver::new(grid(), p, 0.1, 6, None).map(|_| ()).map_err(|e| e.to_string()));
 }
+
+/// `roemer check` of a run on several cards: an extension's error keeps its kind (it arrived as a text, and counted as
+/// the device's). Needs no card.
+#[test]
+fn a_check_of_several_cards_keeps_the_kind_of_an_error() {
+    use numerical_relativity::run::registry::{InitialData, InitialDataEntry, Registry};
+    use numerical_relativity::Error;
+    use numerical_relativity::run::registry::{toml::Table, FillCx};
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    // (as a table on disk that is damaged after the file was read)
+    static DAMAGED: AtomicBool = AtomicBool::new(false);
+    struct Data;
+    impl InitialData for Data {
+        fn describe(&self) -> String {
+            "data".into()
+        }
+        fn fill_tree(&self, _: &mut numerical_relativity::mesh::refinement_tree::RefinedTree, _: &FillCx) -> numerical_relativity::Result<()> {
+            Ok(())
+        }
+    }
+    fn broken(_: &Table) -> numerical_relativity::Result<Box<dyn InitialData>> {
+        if DAMAGED.load(Relaxed) { Err(Error::eos("the table is broken")) } else { Ok(Box::new(Data)) }
+    }
+    let mut r = Registry::builtin().clone();
+    r.as_owner("ext", |r| r.initial_data(InitialDataEntry::new("broken", broken).gpu(true))).unwrap();
+    let text = "format = 3\n[grid]\nspacing = 0.5\npoints = 33\n[initial_data]\nkind = \"broken\"\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\ngpus = 2\n";
+    let rf = numerical_relativity::run::runfile::parse_with(text, &r).unwrap();
+    DAMAGED.store(true, Relaxed);
+    let e = crate::multi::run::check(&rf, &r).unwrap_err();
+    assert!(matches!(e, Error::Eos { .. }), "{e:?}");
+}
