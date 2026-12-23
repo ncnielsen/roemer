@@ -134,3 +134,31 @@ The value of the floor is not changed here. Marks:
 | 5d | **missed as written**: `roemer testbed` prescribes the exact lapse, and with it the run ends at t = 15 with κ₁/α (t = 12 with κ₁), before χ is small enough. The ends at 37 and 38 belong to the algebraic slicing, which only the example program has. That the testbed counts the floor is tested on the exact data at a late time instead |
 | 5e | passed: from none to all 1000 points at the first look with a > 1000. The scale factor is right to 3.5·10⁻⁴ there, too large by 1 % at 1100 and by 68 % at 1500 (`results/diagnosis/chi_floor_universe.txt`). A first run with ten times larger steps in Hubble times (`hubble_courant` 0.1) was wrong long before, from truncation error, and was replaced |
 | 5f | passed: warned at a_ref = 1100, not at 900, and for none of the 107 run files read here |
+
+## What ends the expanding Gowdy runs of CCZ4 and D18's system with κ₁/α (plan, before the runs named here)
+
+*Read from the old outputs, so not blind.* α grows as about e^(t/2), and the exact |K| falls as 1/α: α|K| stays near 0.5. Θ does not fall: it settles at a level set by the truncation error and the damping. So α|Θ|, the size of Θ beside the expansion itself, grows.
+In all runs that end before the floor of χ (D18's system with κ = 1, 2, 5; CCZ4 with κ = 1) the largest α|Θ| at the last output is 0.19 to 23; in all that go on to the floor (Z4c; CCZ4 with κ = 2 and 5) it is 0.15 or less. H/K² passes 1 some time before.
+
+*Hypothesis F.* These runs end because the violation of the constraint, held in Θ, becomes as large as the expansion K and drives it (Θ stands beside K in the equations of χ, K and Θ), not because of the time step, the floor or the trace of Ã.
+
+| | run (κ/α, κ = 1, ρ = 1 and 2, Courant factor 1/4) | prediction | refuted if |
+|---|---|---|---|
+| F1 | Θ set to 0 after every step (`theta=zero`), CCZ4 and D18's system | the runs go on to the floor, t of 36 to 39 | they end within 1 of their old ends (33, 30; 21, 25) |
+| F2 | only Θ damped 10 times as fast (`ktheta=20`), nothing removed | Θ is smaller and the end comes at least 2 later, or at the floor | no later than 1 after the old ends |
+| F3 | half the time step, unchanged otherwise | the ends stay within 1 | they move by more than 1: then the time step has a part |
+
+The ends are those of outputs every 1. If F1 holds and F2 does not, Θ is what carries the growth, but not through its size alone, and the cause stays partly open.
+
+## A new check of the weak wave: the shifted wave of 0.02 at ρ = 8 (decision D76, marks before the run)
+
+A new check, not a repair of 2b and 2d, which stay failed at ρ = 4. The shifted wave has not been run at ρ = 8. Not fully blind: the plain wave gave 2.12 % and an order of 3.95 there, and the two waves differ little at ρ = 4 (32.7 % and 33.4 %).
+
+Run: as in part 2 (Z4c, `puncture-ch`, η = 2, σ = 0.02, κ₁ = 0, Courant factor 0.25, output every 10), A = 0.02, shifted, ρ = 8, to T = 1000. Reference: `lapse_reference.py` with 400 points, which agreed with 200 points to 2.1·10⁻⁵ of the wave.
+
+| | what | mark |
+|---|---|---|
+| 4a | largest difference of the smallest and largest lapse, to T = 1000 | at most 5 % of the wave |
+| 4b | order of that difference, ρ = 4 → 8 | 3.5 to 4.5 |
+
+Judged by `scripts/diagnosis/judge_rho8.py OUT REFERENCES shifted`. The program takes its extremes over 400 points and the reference over 200, a difference of about 10⁻⁶ at a smooth extremum.
