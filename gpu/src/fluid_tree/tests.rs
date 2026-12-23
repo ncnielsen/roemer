@@ -2366,11 +2366,9 @@ fn fluid_memory_is_the_allocations() {
     assert_eq!(gpu.tier_stats().unwrap().over, 0);
 }
 
-/// A fault, kept as a test until it is mended: `mh_recover` does not ask whether the cell's metric is finite, as
-/// `CellFluid::recover_path` and `fc_recover` do. A magnetised star on a fixed spacetime whose lapse is NaN at a point inside the
-/// excised sphere: the processor stops, the card resets the cells there and goes on.
+/// A magnetised star on a fixed spacetime whose lapse is NaN at a point inside the excised sphere: the processor and the card
+/// both stop (`mh_recover` asks whether the cell's metric is finite, as `CellFluid::recover_path` and `fc_recover` do).
 #[test]
-#[ignore = "fails: a magnetised run on the card does not notice a spacetime that is not finite inside the excised sphere"]
 fn gpu_magnetised_recovery_stops_at_a_metric_that_is_not_finite() {
     use numerical_relativity::spacetime::z4c::Z_ALPHA;
     if !gpu_available() {

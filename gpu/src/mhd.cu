@@ -518,6 +518,8 @@ __device__ __forceinline__ int mh_recover(long p, int nc, double h, double ox, d
         double rn = NEAR_HORIZON * radius;
         near = d < rn * rn;
     }
+    // a metric that is not finite is an error, never reset (CellFluid::recover_path, fc_recover)
+    if (!(m[MSQ] - m[MSQ] == 0.0 && m[MAL] - m[MAL] == 0.0)) return 1;
     if (m[MAL] < fp[FP_EX_LAPSE] && inside) { fl_atm_t(gamma, rho_atm, atm_lt, q); *ye_out = atm_ye; *lt_out = atm_lt; return 2; }
     double lt;
     int ch;

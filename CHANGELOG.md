@@ -22,6 +22,11 @@ All notable changes are recorded here. The format follows
   It has not run on real cards yet, so its speed is unknown. In the library: `numerical_relativity_gpu::multi::BlockedFluidTree`;
   `run::runner::RefinedFluidStepper` has a new function `describe`, with a default.
 
+### Fixed
+- **Magnetised runs on the GPU stop when the spacetime is not finite inside an excised sphere**, as on the processor. On a fixed spacetime
+  the GPU reset the cells there and went on without an error; with an evolved spacetime it stopped too, but only after resetting cells. Runs
+  with a finite spacetime are unchanged.
+
 ## [0.13.0] — 2026-12-22
 
 The gravitational-wave memory passes its comparison with a published simulation at one worldtube, after the cause of the
