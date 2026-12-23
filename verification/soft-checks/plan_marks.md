@@ -218,3 +218,8 @@ at 24 lies farther out than Font et al.'s for check 5: the second judgement test
   (card, power, time limit) allows one resumption from the checkpoint with the same file.
 - The run files are used as committed. No third judgement follows from these runs: another change of the set-up needs another amendment first.
 - Every result is reported, also if only some of the runs finish.
+
+## Note on the runs, 23 December 2026, 05:00
+
+The three star and migration runs up to `migration_refined_h025` ran in the order above. `migration_refined_h020` was taken out of the queue for other work on the card and is run later with the same
+program and file; the time limits of the day (12:45) no longer apply, to it and to the head-on runs of check 1. No mark and nothing that decides a verdict changes. Until it has run, check 6 has no second judgement.

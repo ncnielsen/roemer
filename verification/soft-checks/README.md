@@ -9,11 +9,11 @@ nobody had computed. The numbers: `results/judgement.json`, made by `tools/judge
 
 | # | Check | Source, place in the paper | Mark | Our number | Verdict | Caveat |
 |---|---|---|---|---|---|---|
-| 1 | Head-on collision, from the published separation 12.74 M (replaces the run from 2 M) | Sperhake et al. 2011, arXiv:1105.5391, Table I (q = 1, d/M = 12.74), Sec. III | E_rad = 5.39·10⁻⁴ M ± 3 % | under way | **not judged yet** | The old comparison (start at 2 M) is a plausibility check and does not count as passed |
+| 1 | Head-on collision, from the published separation 12.74 M (replaces the run from 2 M) | Sperhake et al. 2011, arXiv:1105.5391, Table I (q = 1, d/M = 12.74), Sec. III | E_rad = 5.39·10⁻⁴ M ± 3 % | two processor runs under way | **not judged yet** | The old comparison (start at 2 M) is a plausibility check and does not count as passed |
 | 2 | R1 binary against the catalogue | SXS:BBH:1132 v3.0 (metadata, Ψ₄ from the strain); tolerances from Brügmann et al. 2008, Sec. VI.B, and Hannam et al. 2009, Sec. IV | mass 0.95161 ± 0.0007; spin 0.68643 ± 1 %; mismatch ≤ 10⁻³ | 0.95128; 0.68751; 8.5·10⁻⁴ | **passed** | The mismatch mark was made for strains weighted by detector noise; ours is Ψ₄ with flat noise. It is close to our value |
 | 3 | R1 binary against the paper | Brügmann et al. 2008, Fig. 7 (bottom), Sec. VI.B | peak of Ψ₄ at r = 30: 201.06 ± 0.42 M (the paper's own error at our spacing); J = 0.634 ± 1 % | 200.71 M (−0.35); 0.6347 | **passed**, the time narrowly | Outside the paper's error bar for its extrapolated time (± 0.2 M). Our three resolutions (200.72, 200.33, 200.71) show no trend |
 | 4 | Shock tube, 400 zones | Martí & Müller, arXiv:astro-ph/9906333, Sec. 6.2.1, Table 7 | velocity and pressure of the constant state within 0.1 %; shell density within 5 %; contact ≤ 14 zones | −0.007 % and +0.05 %; +0.7 %; 7 zones | **passed** | The 0.719 quoted before is an overshoot at the front (+0.7 %), not the shell's velocity (0.71394) |
-| 5 | Star in equilibrium, coupled | Font et al. 2002, Fig. 3 | largest change of ρ_c: ≤ 0.41 % to t = 20 (h = 0.25); ≤ 3.0 % to 4.9 ms and drift ≤ 0.77 % (h = 0.375) | 1.82 %; 9.5 %; 2.1 % | **failed**, all three | See below: the star's oscillation grows |
+| 5 | Star in equilibrium, coupled | Font et al. 2002, Fig. 3 | largest change of ρ_c: ≤ 0.41 % to t = 20 (h = 0.25); ≤ 3.0 % to 4.9 ms and drift ≤ 0.77 % (h = 0.375) | 1.82 %; 9.5 %; 2.1 % | **failed**, all three; second judgement in a larger box: **failed** (0.13 % inside; 4.3 % and 3.1 % outside) | See below |
 | 6 | Unstable star | migration: Font et al. 2002, Fig. 9, and Thierfelder et al. 2011, Fig. 5; collapse: Thierfelder et al., Fig. 8 and Sec. V.B, Font et al., Fig. 12 | intervals of the first four maxima 0.84, 0.76, 0.75 ± 0.035 ms; heights 0.42, 0.31, 0.26, 0.23 ± 0.03; horizon mass within 1.7 % of the star's; rest mass kept to 0.05 % | 0.82, 0.66, 0.66 ms; 0.32, 0.20, 0.17, 0.16; +0.6 %; 0.001 % | **failed**: the migration misses 6 of 7 marks; the collapse meets both | The collapse mark is loose (the coarser published run). One resolution |
 | 7 | Neutron-star merger | Cook et al. 2023, Sec. 6.1, Fig. 19 | merger time 7.80 ± 0.09 ms (N = 128); frequency 1340 ± 20 Hz (N = 64); amplitude 0.221–0.236; the time converges | 7.92 ms; 1309 Hz; 0.230–0.233; 8.01, 8.08, 7.92 ms | **failed**: time, frequency and convergence; the amplitude is inside | At N = 128 the frequency is 1338 Hz. Not rerun |
 | 8 | Waveforms extrapolated to infinity (R1; replaces the head-on energy) | Brügmann et al. 2008, Sec. VI.B | radiated energy 0.03506 ± 2 %; radiated angular momentum 0.232 ± 0.0063; at orders 1 and 2 | 0.0362 and 0.0371; 0.2554 and 0.2367 | **failed**: only the angular momentum at order 2 is inside | The final hole's mass and spin (check 2) give the right balance, so the extrapolated waves are too strong, not the hole; the cause is in the analysis, see below |
@@ -24,13 +24,23 @@ nobody had computed. The numbers: `results/judgement.json`, made by `tools/judge
 large, run after the judgement (23 December 2026, `results/star_box/`): the largest change of ρ_c to t = 20 is 3.2 % and **0.28 %**. Up to
 t = 15 the two agree to 0.015 % of ρ_c; the small box's star is then disturbed, when a signal from the boundary can have reached the centre. So 5a's failure comes from the outer boundary. Whether 5b and 5c have the same cause is not known:
 in the small box the oscillation grows (from about 4 % in the first half millisecond to 9.5 % at 4.5 ms at spacing 0.375, where Font et al.'s decays), and the larger box was run only to t = 25.
-The verdict stays failed. A second judgement by the same marks needs `runs/star_box24_h025.toml` and `_h0375.toml`, **on the card**: 7.2 and 2.1 million points
-(11.4 and 3.4 GB on the processor by `roemer check`), about 10 minutes and 1.3 hours, scaled from the 23432 s of the migration run on the RTX 4090.
+The first judgement stays: failed.
+
+**Second judgement of check 5** (23 December 2026, the same marks, half-width 24, on the RTX 4090; what decides and the predictions were committed before the runs, 6a726282; `tools/judge_second.py`, `results/second_judgement/`): **failed again, 5a now inside.**
+
+| | Mark | First (half-width 12) | Second (half-width 24) | Predicted |
+|---|---|---|---|---|
+| 5a largest change of ρ_c to t = 20, spacing 0.25 | ≤ 0.41 % | 1.82 %, outside | **0.13 %, inside** | about 0.1 %, inside |
+| 5b the same to 4.9 ms, spacing 0.375 | ≤ 3.0 % | 9.5 %, outside | **4.3 %, outside** | 1–2 %, inside: wrong |
+| 5c mean change over 3.5–4.9 ms, spacing 0.375 | ≤ 0.77 % | 2.1 %, outside | **3.1 %, outside** | 0.5–1 %: wrong |
+
+The boundary caused the early disturbance and most of the growing oscillation: in the larger box its half range stays at about 1.0–1.3 %. What remains is a steady drift: from 2 ms on ρ_c sinks faster and faster (mean −0.6 % at 2 ms, −1.6 % at 3 ms,
+−3.5 % at 4.5 ms) while the central lapse rises (+3 %, +6 %, +9 %); the rest mass changes by 0.04 % only. Font et al.'s star at spacing 0.43 drifts by 1.1 %, upwards. The cause of the drift is not known; gauge, constraint damping, dissipation and resolution have not been varied.
 
 **The migration (6).** Our star left alone expands to the published minimum (0.039 of the initial density; Font 0.038, Thierfelder 0.041) but bounces too weakly, and from
 the second maximum on its intervals between maxima are about 12 % too short. It loses 11 % of its rest mass through the boundary (Thierfelder et al.: 1–2 %).
-Whether the grid is the cause is not known; `runs/migration_refined_h025.toml` and `_h020.toml` (four nested levels, boundary at 96) would tell. **They need the card:**
-10.0 and 19.0 GB (`roemer check`); about 0.5 and 1.1 hours on an RTX 4090, an estimate from the point count and 68 ns per point and step, without the observers.
+Whether the grid is the cause is not known. **There is no second judgement yet**: by the amendment the run at spacing 0.2 (`runs/migration_refined_h020.toml`) decides, and it has not been made. Its partner at 0.25
+is not judged. With both outputs: `judge_second.py --migration H020.h5 H025.h5`, which also applies the rule that a difference between the two larger than a mark's tolerance means "not resolved".
 
 **The waves at infinity (8): the analysis of the waves, not the evolution.** Looked into after the judgement, on existing data (`tools/waves_diagnosis/`, `results/waves_diagnosis/`); the verdict is unchanged.
 
@@ -58,8 +68,8 @@ extrapolation from these radii is not reliable whatever M/48 gives. A judgement 
 
 | Failure | Cause |
 |---|---|
-| 5 star in equilibrium | **the set-up** for 5a (box too small); 5b, 5c: second judgement under way |
-| 6 migration | second judgement under way |
+| 5 star in equilibrium | **the set-up** for 5a (box too small: inside the mark in the second judgement); **not known** for 5b and 5c, which fail in the larger box too |
+| 6 migration | **not known**; the run that decides the second judgement (spacing 0.2) has not been made |
 | 7 neutron-star merger | **not known.** The set-up is suspect: the three run files differ in more than the spacing (levels, coarsest spacing, boundary) and were made by different builds; nothing has been tested here |
 | 8 waves at infinity | **the analysis** (part of the software, `roemer waves`, and of the set-up: spheres too close, records too sparse), **not the evolution**, which CCE clears at M/32 |
 
@@ -72,7 +82,7 @@ Seven rows of the website carry the verdict "Tested, no mark" or "Plausibility c
 - **Verification overview and the area pages:** the verdicts and counts of the eight; "Perfect fluid and neutron stars" and "Black holes" lose their "every check passed"; the Ψ₄ row of the waves area.
 - **Head-on collision, Black holes and Waves pages:** the value 5.56·10⁻⁴ M is Sperhake et al. 2011 (arXiv:1105.5391), Table I, not Anninos et al. 1995.
 - **Unstable star:** Baiotti et al. 2005 collapse rotating stars of another sequence; the comparison for this star is Font et al. 2002 and Thierfelder et al. 2011. "Both outcomes, as published" holds for the outcome only.
-- **Star in equilibrium:** "its drift falls as the grid is refined" leaves out that the oscillation grows and is several times the published one.
+- **Star in equilibrium:** "its drift falls as the grid is refined" leaves out that over 5 ms the star changes several times as much as the published one (4–10 % against 3–4 %, drift 2–3 % against about 1 %).
 - **Shock tube:** quote the shell velocity 0.71394, not the peak.
 - `docs/guide/src/validation.md`, `verification/README.md` and the reproductions' READMEs where they repeat these; `plan_verification_100.md` (the soft checks' section); the release integration test's comments.
 - The eight gauge-wave and Gowdy rows, the constraint-damping rates and the boson and Proca stars are called passed without a mark or tolerance committed beforehand, too.
