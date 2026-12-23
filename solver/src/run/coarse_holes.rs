@@ -27,6 +27,7 @@ fn spacing(g: &GridSpec, level: usize) -> f64 {
 }
 
 /// One line for all punctures with too few cells, one for the dissipation.
+/// (No "t = " in them: that marks the lines of a run's progress in its log.)
 pub(crate) fn warnings(rf: &RunFile) -> Vec<String> {
     let masses: Vec<f64> = match &rf.initial_data {
         InitialDataSpec::Punctures(ps, _) => ps.iter().map(|p| p.mass).collect(),
@@ -50,14 +51,14 @@ pub(crate) fn warnings(rf: &RunFile) -> Vec<String> {
     let mut found = Vec::new();
     if !coarse.is_empty() {
         found.push(format!(
-            "warning: too few cells per mass: {}; use at least {CELLS_PER_MASS}. A black hole this coarse can start to move by itself: in our tests spinning holes at rest with 8 cells drifted by 0.18 in t = 100, with 5.7 or fewer they ran away. Give it a finer grid, and look at its track",
+            "warning: too few cells per mass: {}; use at least {CELLS_PER_MASS}. A black hole this coarse can start to move by itself: in our tests spinning holes at rest with 8 cells drifted by 0.18 within a time of 100, with 5.7 or fewer they ran away. Give it a finer grid, and look at its track",
             coarse.join(", ")
         ));
     }
     let sigma = rf.evolution.dissipation;
     if sigma > DISSIPATION && rf.gauge.params.dissipation_weight == DissipationWeight::One {
         found.push(format!(
-            "warning: [evolution] dissipation = {sigma} with a black hole: more than {DISSIPATION} can make it move by itself. In our tests a spinning hole at rest with 10 cells per mass drifted by 0.22 in t = 100 with 0.5. Leave it at {DISSIPATION}, and look at its track"
+            "warning: [evolution] dissipation = {sigma} with a black hole: more than {DISSIPATION} can make it move by itself. In our tests a spinning hole at rest with 10 cells per mass drifted by 0.22 within a time of 100 with 0.5. Leave it at {DISSIPATION}, and look at its track"
         ));
     }
     found
