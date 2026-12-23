@@ -25,10 +25,8 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
 - [ ] After the refusals: `roemer check` on every run file and every complete block of the guide again: see the gate.
 - [x] The band kernel (`perf/band-kernel`, 2246c26d): its marks B6 to B9 are met on the RTX 4090 (`plan_band_kernel.md`), so it is in the release.
 - [x] `fix/ten-checks-texts-0.14` (0831a82f): what the ten checks found, in the guide, the changelog and three test comments.
-- [ ] `origin/diag/magnetised-star-0.14`, when the iconia session posts READY: no conflict. It adds `a_outer = "gradient"` for the vector potential's outer boundary (code, a kernel, guide) but
-      **no changelog entry: write one** under Added for `a_outer = "gradient"` when it is merged. **TO FILL: iconia, in or not.**
-- [ ] Identity lists (`solver/tests/golden/identity_v1.txt`, `identity_v2.txt`): `main`, the cce branch and the soft checks each add lines for new run files. No conflict one by one; after all merges run
-      `cargo test --release -p numerical-relativity --test identity_v1_golden --test identity_v2_golden`.
+- [x] Identity lists (`solver/tests/golden/identity_v1.txt`, `identity_v2.txt`): the four run files of `research/outer-boundaries` added; no recorded string changed; both tests pass.
+- [x] **The code is frozen at 882b7e78** (23 December, 09:29). After it only texts, or the mending of a fault a test finds. `a_outer = "gradient"` (`origin/diag/magnetised-star-0.14`) goes to 0.15; its finding comes into 0.14 as text.
 
 ### 1b. The open results
 
@@ -38,7 +36,7 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
 | changelog; guide (`validation.md`, "A star in equilibrium drifts") | the cause of the drift, if found | iconia |
 | changelog; guide | the migration's second judgement (h = 0.20, about 4 h of card; may come after the release) | iconia |
 | changelog; gate; guide if the cause is known | the magnetised star's diagnosis: the two weak-field runs and the rule of amendment 3 | iconia |
-| changelog; guide (`validation.md#amd-cards`); gate; `scaling_matrix.json` (column `gpu_amd`, item A1) | the AMD suite on the RX 9070 XT, `gpu/test_on_amd.sh`; every part that fails is named as not working on AMD | laptop, with the Author (the card is there to about 5 January) |
+| changelog; guide (`validation.md#amd-cards`); gate; `scaling_matrix.json` (column `gpu_amd`, item A1) | the AMD suite on the RX 9070 XT, `gpu/amd/test_day.sh`; the two wordings: below; every part that fails is named as not working on AMD | laptop, with the Author (the card is there to about 5 January) |
 | changelog, "What ran on a real card"; gate; record | the RTX 4090 tests of section 2 | iconia |
 
 - [ ] The release date: `CHANGELOG.md` (`## [0.14.0] — 2026-12-XX`), `date-released` in `CITATION.cff`, and
@@ -46,8 +44,17 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
 - [ ] `scaling_matrix.json`: `as_of` and `code` (now "release/0.13").
 - [ ] This prints nothing: `git grep -nE "TO FILL|20[0-9]{2}-[0-9]{2}-XX" -- . ':!context_ai_assisted_development'`
 
-**If a result is late:** 0.14 does not wait for it (coordination, 23 December 03:26), with one exception: the AMD suite. The computer is expected on 23 December, so 0.14 waits for that suite for now. Any other late result is published
-as open or failed with what is planned.
+**If a result is late:** 0.14 does not wait for it (coordination, 23 December 03:26). Any late result is published as open or failed with what is planned.
+
+**The AMD suite: 0.14 waits until Thursday 24 December, afternoon, and no longer.** The tests are packed from the frozen commit (`gpu/amd/pack_tests.sh`).
+
+| By then | What to do |
+|---|---|
+| all tests have passed | `git apply context_ai_assisted_development/08_documentation/release_0.14_amd_passed.patch`, then fill in its `TO FILL` (ROCm's version, the number of tests, the date in `scaling_matrix.json`); add the run to the test record |
+| a small fault has shown | mend it; the code then has changed, so the full suites run again on the new commit; then as above |
+| anything else (not run, not finished, a fault that takes longer) | nothing in the repository: **the texts as they stand say that the code compiles and has not run on an AMD card.** If part of the tests ran, say which passed and which failed instead. 0.14.1 follows |
+
+The patch changes `README.md`, `roemer/README.md`, `CHANGELOG.md`, `docs/guide/src/` (`validation.md`, `cosmology.md`, `fluids.md`) and `scaling_matrix.json`. The website's two wordings are in section 5, under Scalability.
 
 ### 1c. Version numbers (done on this branch)
 
@@ -75,7 +82,7 @@ On the RTX 4090, with nothing else on the card (no run beside a production run):
   the Author; nothing is recorded anew without a decision.
 - [ ] Copy that log to `benchmarks/regression/logs/release_0.14.0.log` and commit it.
 
-On the RX 9070 XT (the computer is expected on 23 December; 0.14 waits for it for now): `gpu/test_on_amd.sh`; send back `gpu/amd_test_<time>.log`.
+On the RX 9070 XT (until Thursday 24 December, afternoon): unpack the package in `/var/tmp`, then `gpu/amd/test_day.sh check`, `short` and without an argument (`gpu/amd/README.md`); send back the folder `~/roemer-amd/<commit>_<card>_<rocm>/`.
 
 On the laptop (GPU hidden; results in `release_gate_0.14.md`):
 
@@ -184,7 +191,8 @@ In `/home/ncn/git/NumericalSolutionWWW` (never edit inside `<!-- gen:… -->`; t
   - The ten rows without a mark committed beforehand (D64): each gets a mark and a new judgement in 0.15. Until then their rows say that the mark was not committed before the result.
 - [ ] **Computational equivalence** (`verification/computational-equivalence.html`): the new equality tests (GH, sGB, XCTS star, leakage with RAM expansion; thread counts), and the two silent errors that they and the refusals removed.
 - [ ] **Test record** (`verification/releases/0.14.0.html`, `release-test.html`): made by the build from `benchmarks/release_records/0.14.0.json`; check that the extra suite shows.
-- [ ] **Scalability** (`scalability.html`, `scalability/gpus.html`, `data/scaling_levels.json`, `data/measurements.json`): the AMD cells and "new test in 0.14" (**TO FILL: the AMD suite's result; if it has not run, "0.14" becomes the version where it will**);
+- [ ] **Scalability** (`scalability.html`, `scalability/gpus.html`, `data/scaling_levels.json`, `data/measurements.json`): the AMD cells and "new test in 0.14" in one of two wordings. **Passed:** "Tested on a Radeon RX 9070 XT with Roemer 0.14: all TO FILL GPU tests passed, 0 values differ from the processor's." **Not run:** "The code compiles for AMD cards, but Roemer 0.14 has not run on one. Planned: 0.14.1."
+      The same choice wherever the site names AMD (Features, Comparison, Get started, the roadmap's A1: done, or 0.14.1);
       "works today" for what A2 and A3 now show (from `scaling_matrix.json`, on main after the merge); the band kernel's new step time (`plan_band_kernel.md`).
 - [ ] **Features and Comparison** (`data/capabilities.json`; `features.html` quotes "0.14" for the magnetised star and the boson stars): RAM expansion by name, periodic grids for one grid of vacuum or boson and Proca stars, user matter on refined
       grids on the GPU, the boson-star step, failures named.

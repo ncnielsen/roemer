@@ -54,7 +54,7 @@
    },
    "gpu_amd": {
     "status": "planned",
-    "version": "0.14",
+    "version": "0.14.1",
     "item": "A1",
     "note": "The code is there. An earlier version passed on 13 December 2026; today's has not been run on AMD.",
     "implemented": true
@@ -98,7 +98,7 @@
    },
    "gpu_amd": {
     "status": "planned",
-    "version": "0.14",
+    "version": "0.14.1",
     "item": "A1",
     "note": "The linear code passed and is unchanged. The full equations have changed since the last AMD run.",
     "implemented": true
@@ -142,7 +142,7 @@
    },
    "gpu_amd": {
     "status": "planned",
-    "version": "0.14",
+    "version": "0.14.1",
     "item": "A1",
     "note": "The code is there, but has never run on an AMD card.",
     "implemented": true
@@ -187,7 +187,7 @@
    },
    "gpu_amd": {
     "status": "planned",
-    "version": "0.14",
+    "version": "0.14.1",
     "item": "A1",
     "note": "An earlier version passed on 13 December 2026.",
     "implemented": true
@@ -231,7 +231,7 @@
    },
    "gpu_amd": {
     "status": "planned",
-    "version": "0.14",
+    "version": "0.14.1",
     "item": "A1",
     "note": "Stars on one grid passed on 13 December 2026. Refined grids have never run on an AMD card.",
     "implemented": true
@@ -274,7 +274,7 @@
    },
    "gpu_amd": {
     "status": "planned",
-    "version": "0.14",
+    "version": "0.14.1",
     "item": "A1",
     "note": "The code is there, but has never run on an AMD card.",
     "implemented": true
@@ -317,7 +317,7 @@
    },
    "gpu_amd": {
     "status": "planned",
-    "version": "0.14",
+    "version": "0.14.1",
     "item": "A1",
     "note": "The code is there, but has never run on an AMD card.",
     "implemented": true
@@ -360,7 +360,7 @@
    },
    "gpu_amd": {
     "status": "planned",
-    "version": "0.14",
+    "version": "0.14.1",
     "item": "A1",
     "note": "The code is there, but has never run on an AMD card.",
     "implemented": true
@@ -402,7 +402,7 @@
    },
    "gpu_amd": {
     "status": "planned",
-    "version": "0.14",
+    "version": "0.14.1",
     "item": "A1",
     "note": "The code is there, but has never run on an AMD card.",
     "implemented": true
@@ -443,7 +443,7 @@
    },
    "gpu_amd": {
     "status": "planned",
-    "version": "0.14",
+    "version": "0.14.1",
     "item": "A1",
     "note": "The code is there, but has never run on an AMD card.",
     "implemented": true
@@ -555,7 +555,7 @@
    },
    "gpu_amd": {
     "status": "planned",
-    "version": "0.14",
+    "version": "0.14.1",
     "item": "A1",
     "note": "Follow the evolution they measure.",
     "implemented": true
@@ -600,7 +600,7 @@
    },
    "gpu_amd": {
     "status": "planned",
-    "version": "0.14",
+    "version": "0.14.1",
     "item": "A1",
     "note": "As on NVIDIA cards. It has never run on an AMD card.",
     "implemented": true
@@ -627,7 +627,7 @@
  "roadmap": [
   {
    "item": "A1",
-   "version": "0.14",
+   "version": "0.14.1",
    "title": "AMD cards checked again",
    "roadmap": "Run every GPU test on an AMD card again, and list per card what passed and when.",
    "agent_hours": [

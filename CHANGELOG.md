@@ -180,7 +180,8 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
 - **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module cannot run those.
 - **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`. In the prolongation's fall-back two cases have no test: the parent's value kept with a tabulated
   equation of state, and with a magnetic field.
-- **AMD cards:** TO FILL (the suite on an RX 9070 XT). If it has not run: the GPU tests last ran on AMD cards with the code of 13 December 2026, and nearly all kernels have changed since.
+- **AMD cards: the code compiles, but 0.14.0 has not run on an AMD card.** Every kernel compiles for the Radeon RX 9070 XT with AMD's compiler, which shows nothing about
+  the results. The GPU tests last ran on AMD cards with the code of 13 December 2026, and nearly all kernels have changed since. 0.14.1 follows when the tests have run on that card.
 - **What ran on a real card:** TO FILL (GPU suite with the ignored tests, golden runs, run files on both devices, release integration test; RTX 4090). The whole record:
   `benchmarks/release_records/0.14.0.json`. Changed kernel files since 0.13.0: `mhd.cu` (one check, and the ghost cells), `band.cu` (new), `fluid_cells.cu`, `m1.cu` and `refine.cu` (the ghost cells and bands), `fluid_fallen.cu` (new: it counts the fall-back) and `z4c.cu` (comments).
 
