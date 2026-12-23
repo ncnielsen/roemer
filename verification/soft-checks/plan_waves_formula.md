@@ -80,9 +80,9 @@ the same, and says which it read.
 | V3 | met, 2000 random metrics |
 | V4 | met on the emulator, 0 values differ: the card with both integrators, RAM expansion, and the linear code with both. **Not run on a real card** |
 | V5 | met |
-| V6 | changed: `bl_single`; the other cases of the processor's corpus are unchanged. Not recorded |
+| V6 | changed: `bl_single`; the other cases of the processor's corpus are unchanged. Recorded after the coordinator's decision (23 December 2026) |
 
-The values that change (old → new; predicted):
+The values that change (old → new; from the formula). For the golden cases the column "Predicted" was computed after the new values were seen; for the regression quantities before any run:
 
 | Value | Old | New | Predicted |
 |---|---|---|---|
@@ -94,5 +94,8 @@ The values that change (old → new; predicted):
 | regression `r1` psi4_22_peak_r40 | 213.606560 | not run | unchanged but for the last digits |
 | regression `headon` E_rad_r10 | 1.594125e-4 | not run | 1.0790e-4 (× (1 + 1/20)⁻⁸) |
 
-A run resumed from a checkpoint with flat vectors keeps its old rows; the attribute then reads "orthonormal after t = …" and `roemer waves` corrects the old rows only. Energy already summed inside such
-a checkpoint (the `psi4` observer's E_rad) is not corrected.
+A run resumed from a checkpoint with flat vectors keeps its old rows; the attribute then reads "orthonormal from t = …" and `roemer waves` corrects the old rows only. Energy already summed inside such
+a checkpoint (the `psi4` observer's E_rad) is not corrected. A black-hole run resumed from a checkpoint of 0.14 (`psi4_flat_vectors.ckpt`)
+is marked "orthonormal from t = 0.4", its rows from there on equal the straight run's to the last bit, and its earlier rows are corrected by `roemer waves`.
+
+The regression references stay the old ones. The predictions and their tolerances stand beside them in `benchmarks/regression/reference.toml` (`expected_0_15`): the first run of 0.15 on the RTX 4090 decides.

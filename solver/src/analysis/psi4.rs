@@ -166,8 +166,9 @@ pub enum Psi4Vectors {
     Flat,
     /// Orthonormal in the grid's metric.
     Orthonormal,
-    /// Flat up to and including this time, orthonormal after it: a run resumed from a checkpoint with flat vectors.
-    OrthonormalAfter(f64),
+    /// Flat before this time, orthonormal from it on: a run resumed there from a checkpoint with flat vectors (a checkpoint
+    /// is written before the observations of its time, so the row at that time is written after the resume).
+    OrthonormalFrom(f64),
 }
 
 impl Psi4Vectors {
@@ -176,7 +177,7 @@ impl Psi4Vectors {
         match o.attr(PSI4_VECTORS) {
             None => Ok(Self::Flat),
             Some("orthonormal") => Ok(Self::Orthonormal),
-            Some(a) => a.strip_prefix("orthonormal after t = ").and_then(|t| t.parse().ok()).map(Self::OrthonormalAfter).ok_or(format!("attribute {PSI4_VECTORS} = \"{a}\": not known")),
+            Some(a) => a.strip_prefix("orthonormal from t = ").and_then(|t| t.parse().ok()).map(Self::OrthonormalFrom).ok_or(format!("attribute {PSI4_VECTORS} = \"{a}\": not known")),
         }
     }
 
@@ -185,7 +186,7 @@ impl Psi4Vectors {
     pub fn correction(&self, t: f64, r: f64, m: f64) -> f64 {
         match self {
             Self::Orthonormal => 1.0,
-            Self::OrthonormalAfter(t0) if t > t0 + 1e-9 => 1.0,
+            Self::OrthonormalFrom(t0) if t >= t0 - 1e-9 => 1.0,
             _ => (1.0 + m / (2.0 * r)).powi(-4),
         }
     }
@@ -196,7 +197,7 @@ impl std::fmt::Display for Psi4Vectors {
         match self {
             Self::Flat => write!(f, "flat"),
             Self::Orthonormal => write!(f, "orthonormal"),
-            Self::OrthonormalAfter(t) => write!(f, "orthonormal after t = {t:?}"),
+            Self::OrthonormalFrom(t) => write!(f, "orthonormal from t = {t:?}"),
         }
     }
 }
@@ -214,7 +215,7 @@ pub(crate) fn note_vectors_resumed(rf: &crate::run::runfile::RunFile, out: &mut 
     if out.attr(PSI4_VECTORS).is_none() {
         note_vectors(rf, out);
         if out.attr(PSI4_VECTORS).is_some() {
-            out.set_attr(PSI4_VECTORS, &Psi4Vectors::OrthonormalAfter(t).to_string());
+            out.set_attr(PSI4_VECTORS, &Psi4Vectors::OrthonormalFrom(t).to_string());
         }
     }
 }

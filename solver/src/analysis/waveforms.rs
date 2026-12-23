@@ -670,9 +670,9 @@ mod tests {
         let (s, _, _) = synthetic(&[30.0, 50.0], 1.0, 1.0, 320.0);
         let want = analyse(&s, Psi4Vectors::Orthonormal, 1.0, 1, Some(OMEGA0)).unwrap();
         let width = (s.columns.len() - 1) / 2;
-        for (vectors, until) in [(Psi4Vectors::Flat, f64::MAX), (Psi4Vectors::OrthonormalAfter(150.0), 150.0)] {
+        for (vectors, until) in [(Psi4Vectors::Flat, f64::MAX), (Psi4Vectors::OrthonormalFrom(150.0), 150.0)] {
             let mut old = s.clone();
-            for row in old.rows.iter_mut().filter(|r| r[0] <= until) {
+            for row in old.rows.iter_mut().filter(|r| r[0] < until) {
                 for c in 0..2 * width {
                     row[1 + c] *= (1.0 + 0.5 / [30.0f64, 50.0][c / width]).powi(4);
                 }

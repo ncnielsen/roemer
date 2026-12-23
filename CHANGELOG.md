@@ -12,6 +12,10 @@ All notable changes are recorded here. The format follows
   from Gram–Schmidt with the grid's metric (Brügmann et al. 2008), in one function for the processor and the GPU. Against an exact wave on a Schwarzschild hole the factor is gone
   to 2 · 10⁻⁴. Outputs with Ψ₄ carry the attribute `psi4_vectors`; `roemer waves` and `nr.waves` correct a record without it and say so. The characteristic extraction does not use Ψ₄
   of the grid and is unchanged. In the library `psi4_from_eb`, `electric_part`, `sample_psi4` and `waveforms::analyse` take one more argument.
+  A run resumed from an older checkpoint says from when its Ψ₄ has the new vectors (`psi4_vectors = "orthonormal from t = …"`).
+  - Golden values recorded anew (old → new; from the formula). `bl_single`: waves at r = 3 −3.4878e-5 → −1.8823e-5 (−1.8826e-5); ψ₄ (2,2) at r = 3.5 1.05013e-5 → 6.1516e-6
+    (6.156e-6); E_rad 3.0265e-11 → 1.0377e-11 (1.040e-11). The values from the formula were computed after the new ones were known.
+  - Regression references are not recorded yet. Predicted for 0.15: `r1` E_rad 0.034142 → 0.034341, J_z_rad 0.24593 → 0.24590; `headon` E_rad_r10 1.5941e-4 → 1.0790e-4.
 
 ### Added
 - **`roemer waves` gives the waves at infinity from each single sphere** by the published correction for finite radius (Nakano et al. 2015), at orders 1 and 2, beside the

@@ -645,6 +645,42 @@ fn verdict(rows: &[Row], reference_path: &Path, record_values: bool) -> Result<(
     if why.is_empty() { Ok(()) } else { Err(why.join("\n")) }
 }
 
+/// The quantities that 0.15 changes on purpose (keys `expected_0_15` and `expected_0_15_tolerance`, relative) against their
+/// predictions: a line for each, and the names of those measured outside.
+fn predictions(cases: &[Case], rows: &[Row]) -> (Vec<String>, Vec<String>) {
+    let (mut lines, mut outside) = (Vec::new(), Vec::new());
+    for (c, q) in cases.iter().flat_map(|c| c.quantities.iter().map(move |q| (c, q))) {
+        let num = |k: &str| q.table.get(k).and_then(|v| v.as_float());
+        let Some(want) = num("expected_0_15") else { continue };
+        let tolerance = num("expected_0_15_tolerance").unwrap_or_else(|| panic!("{}.{}: expected_0_15 without its tolerance", c.name, q.name));
+        let Some(Ok(v)) = rows.iter().find(|r| r.case == c.name && r.quantity == q.name).map(|r| &r.value) else { continue };
+        let inside = (v / want - 1.0).abs() <= tolerance;
+        lines.push(format!("{}.{}: {v:e}, predicted for 0.15 {want:e} ± {} %: {}", c.name, q.name, 100.0 * tolerance, if inside { "inside" } else { "OUTSIDE" }));
+        if !inside {
+            outside.push(format!("{}.{}", c.name, q.name));
+        }
+    }
+    (lines, outside)
+}
+
+/// The predictions in the reference file are read, and a value beside its prediction is named.
+#[test]
+fn predictions_name_what_lies_outside() {
+    let cases = parse_reference(&std::fs::read_to_string(repo().join("benchmarks/regression/reference.toml")).unwrap()).unwrap();
+    let rows = |factor: f64| -> Vec<Row> {
+        let mut out = Vec::new();
+        for (c, q) in cases.iter().flat_map(|c| c.quantities.iter().map(move |q| (c, q))) {
+            let Some(want) = q.table.get("expected_0_15").and_then(|v| v.as_float()) else { continue };
+            out.push(Row { case: c.name.clone(), quantity: q.name.clone(), reference: q.reference, proposed: q.proposed, value: Ok(want * factor), tolerance: q.tolerance, relative: q.relative, paper: false });
+        }
+        out
+    };
+    let n = rows(1.0).len();
+    let (lines, outside) = predictions(&cases, &rows(1.0));
+    assert!(lines.len() == n && outside.is_empty());
+    assert_eq!(predictions(&cases, &rows(1.05)).1.len(), n);
+}
+
 #[test]
 #[ignore = "release integration test: about 4 hours on an RTX 4090; see benchmarks/regression/run.sh"]
 fn release_regression() {
@@ -673,6 +709,9 @@ fn release_regression() {
     println!("release integration test: cases {}; {}", cases.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join(", "), if outputs.is_empty() { format!("outputs into {}", out_dir.display()) } else { "measuring existing outputs".into() });
     let rows = evaluate(&cases, &base, &out_dir, &outputs, &mut |l| println!("{l}"));
     println!("\n{}", table(&rows));
+    let (lines, outside) = predictions(&cases, &rows);
+    lines.iter().for_each(|l| println!("{l}"));
+    assert!(!record_values || outside.is_empty(), "nothing recorded: outside their predictions for 0.15, for the Author to decide: {}", outside.join(", "));
     if let Err(e) = verdict(&rows, &reference_path, record_values) {
         panic!("release integration test failed:\n{e}");
     }
