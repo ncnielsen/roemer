@@ -73,10 +73,14 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 
 use std::process::ExitCode;
 
+const USAGE: &str = "usage: roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] FILE... | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (experimental) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ... | roemer --help | roemer --version";
+
 fn usage() -> ExitCode {
-    eprintln!("usage: roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] FILE... | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (experimental) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
+    eprintln!("{USAGE}");
     ExitCode::from(2)
 }
+
+mod outputs;
 
 fn name_of(path: &Path) -> String {
     path.file_stem().and_then(|s| s.to_str()).unwrap_or("run").to_string()
@@ -305,6 +309,14 @@ pub fn extensions_listing(extensions: &[&dyn Extension], registry: &Registry) ->
 /// The whole program: `args` without the program name, and the extensions it reads other run files with.
 pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     let Some(cmd) = args.first() else { return usage() };
+    if cmd == "--version" || cmd == "-V" {
+        println!("roemer {} (git commit {GIT_COMMIT})", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
+    if cmd != "cluster" && args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("{USAGE}");
+        return ExitCode::SUCCESS;
+    }
     if cmd == "cluster" {
         #[cfg(feature = "cluster")]
         return numerical_relativity_cluster::main_with(args[1..].to_vec());
@@ -403,6 +415,12 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         eprintln!("roemer run --from CHECKPOINT: give exactly one run file (the branch)");
         return ExitCode::FAILURE;
     }
+    if cmd == "run"
+        && let Err(e) = outputs::distinct(&files, &out)
+    {
+        eprintln!("{e}");
+        return ExitCode::FAILURE;
+    }
     // parse everything first: a bad file is found before hours of computing (review C5)
     let mut specs: Vec<(PathBuf, String, &dyn Extension)> = Vec::new();
     let mut specs2: Vec<(PathBuf, String, numerical_relativity::run::runfile::RunFile)> = Vec::new();
@@ -496,9 +514,14 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             for (f, text) in &specs_gh {
                 let kind = if numerical_relativity::spacetime::sgb::runfile::is_sgb(text) { "scalar–Gauss–Bonnet" } else { "generalized harmonic" };
                 println!("{}: format 3: {kind} run file", name_of(f));
+                let mut end = None;
                 if let Ok(rf) = numerical_relativity::spacetime::gh::runfile::parse(text) {
                     rf.warnings().iter().for_each(|w| println!("{}: {w}", name_of(f)));
+                    end = rf.ends_beside();
+                } else if let Ok(rf) = numerical_relativity::spacetime::sgb::runfile::parse(text) {
+                    end = rf.ends_beside();
                 }
+                end.iter().for_each(|e| println!("{}: the run ends at t = {e}", name_of(f)));
             }
             for (f, text, p) in &specs {
                 // checked while reading; print the extension's description

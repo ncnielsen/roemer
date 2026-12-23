@@ -203,6 +203,9 @@ use std::path::Path;
 /// The format this reader writes and reads as it is (format 2 is upgraded to it as it is read: [`upgrade`]).
 pub const FORMAT: i64 = 3;
 
+pub(crate) mod checks;
+#[cfg(test)]
+mod every_key;
 mod no_effect;
 pub mod upgrade;
 
@@ -1037,6 +1040,7 @@ fn puncture_list(list: &[toml::Value], name: &str) -> Result<Vec<PunctureSpec>, 
         }
         ps.push(PunctureSpec { mass: m, position: vec3(t, &sec, "position")?, momentum: vec3(t, &sec, "momentum")?, spin: vec3(t, &sec, "spin")? });
     }
+    checks::bodies(list, name)?;
     Ok(ps)
 }
 
@@ -1645,6 +1649,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                 }
                 stars.push(st);
             }
+            checks::bodies(list, "star")?;
             if !(gamma > 1.0 && rho_atm > 0.0) {
                 return Err(format!("[initial_data] stars: need gamma > 1 and [fluid.atmosphere] rho_atm > 0 (got gamma = {gamma}, rho_atm = {rho_atm})"));
             }
@@ -1925,9 +1930,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             return Err("[grid.adaptive]: adaptive refinement is not available with fluids; use fixed or moving boxes (follow, chains_from)".into());
         }
     }
-    if !(evolution.courant > 0.0 && evolution.courant <= 0.5) {
-        return Err(format!("[evolution] courant = {}: use 0 < courant ≤ 0.5", evolution.courant));
-    }
+    checks::courant(evolution.courant, 0.5)?;
     check_evolution(&evolution)?;
     // observers
     let mut observe = Vec::new();
@@ -1966,14 +1969,12 @@ pub fn check_evolution(e: &EvolutionSpec) -> crate::Result<()> {
 }
 
 fn check_evolution_s(e: &EvolutionSpec) -> Result<(), String> {
-    if !(e.t_end > 0.0 && e.t_end.is_finite()) {
-        return Err(format!("[evolution] t_end = {}: the run must end at a positive time", e.t_end));
-    }
+    checks::t_end(e.t_end)?;
     if !(0.0..=1.0).contains(&e.dissipation) {
         return Err(format!(
             "[evolution] dissipation = {}: use 0 ≤ dissipation ≤ 1 (the Kreiss–Oliger factor; 0.1 to 0.5 is usual: below 0 it amplifies the shortest waves, above 1 it damps resolved ones strongly, and above about {:.2} with courant = {} the time step itself is unstable)",
             e.dissipation,
-            0.93 / e.courant,
+            checks::unstable_dissipation(e.courant),
             e.courant
         ));
     }

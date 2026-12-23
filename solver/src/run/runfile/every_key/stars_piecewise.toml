@@ -1,0 +1,25 @@
+# two stars with a piecewise polytrope
+format = 3
+[grid]
+spacing = 2.0
+points = 33
+levels = 2
+[initial_data]
+kind = "stars"
+[[initial_data.star]]
+rho_c = 1.28e-3
+position = [-12.0, 0.0, 0.0]
+velocity = [0.0, 0.1, 0.0]
+[[initial_data.star]]
+rho_c = 1.28e-3
+position = [12.0, 0.0, 0.0]
+velocity = [0.0, -0.1, 0.0]
+[fluid]
+gamma_th = 1.75
+[fluid.eos]
+kind = "piecewise"
+k0 = 100.0
+gammas = [2.0, 2.2]
+densities = [5e-4]
+[evolution]
+t_end = 1.0

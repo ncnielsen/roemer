@@ -1,0 +1,10 @@
+format = 3
+[grid]
+spacing = 0.1
+points = 13
+[initial_data]
+kind = "gauge_wave"
+amplitude = 0.01
+[evolution]
+formulation = "gh"
+t_end = 0.1

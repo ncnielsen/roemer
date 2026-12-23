@@ -1,0 +1,19 @@
+format = 3
+[grid]
+spacing = 1.0
+points = 33
+levels = 2
+[initial_data]
+kind = "proca_star"
+kappa = 1.0
+dr = 1e-3
+[[initial_data.star]]
+frequency = 0.9
+position = [-12.0, 0.0, 0.0]
+velocity = [0.1, 0.0, 0.0]
+phase = 0.0
+[[initial_data.star]]
+central_potential = 0.05
+position = [12.0, 0.0, 0.0]
+[evolution]
+t_end = 1.0

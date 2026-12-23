@@ -1,0 +1,18 @@
+format = 3
+[grid]
+points = 32
+spacing = 0.19634954084936207
+boundary = "periodic"
+[initial_data]
+kind = "curvature_bump"
+amplitude = 0.01
+width = 1.0
+h0 = 100.0
+[cosmology]
+mu_l = 4.0
+hubble_courant = 0.01
+exterior = "flrw"
+[evolution]
+t_end = 0.1
+dissipation = 0.0
+formulation = "bssn"
