@@ -100,3 +100,6 @@ impl GpuMatter for ComplexScalarField {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod far_metric_tests;

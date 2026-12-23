@@ -176,9 +176,9 @@ The constructors `with_scheme` and `with_atmosphere` of the fluids and `fluid::G
 | `simulation::CpuZ4c` | core | Z4c + the grid's matter, CPU, RK4 or low-storage RK |
 | `simulation::CpuLinear` | core | Linear Maxwell + gravity, CPU |
 | `evolvers::GpuZ4cEvolver` | gpu | Z4c + matter on the GPU, RK4 or low-storage |
-| `evolvers::OutOfCoreZ4cEvolver` | gpu | Z4c + matter out-of-core (low-storage) |
+| `evolvers::RamExpansionZ4cEvolver` | gpu | Z4c + matter with RAM expansion (low-storage) |
 | `evolvers::GpuLinearEvolver` | gpu | Linear code on the GPU |
-| `evolvers::OutOfCoreLinearEvolver` | gpu | Linear code out-of-core |
+| `evolvers::RamExpansionLinearEvolver` | gpu | Linear code with RAM expansion |
 
 Whichever evolver you pick, observers always see the geometry as a `Z4cGrid` view; for the linear code
 that is its Z4c image.
@@ -190,8 +190,8 @@ An observer is how you measure something during a run. To write your own, implem
 
 - **`observe`** is called every step with a `View`: the grid, the electromagnetic field,
   t, dt, and whether the full state is current (`sample_step`). It also gets a function
-  that returns Ψ₄ on any sphere listed by `spheres()`. The in-core GPU evolvers sample Ψ₄ on the card, the
-  out-of-core ones on the processor.
+  that returns Ψ₄ on any sphere listed by `spheres()`. The GPU evolvers sample Ψ₄ on the card, those
+  with RAM expansion on the processor.
 - **`checkpoint_state`** and **`restore`** make your observer resumable.
 
 Two are built in:

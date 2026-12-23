@@ -1,10 +1,10 @@
-//! The card's memory of a refined fluid run on the GPU, and out-of-core refinement trees: which boxes
+//! The card's memory of a refined fluid run on the GPU, and refinement trees with RAM expansion: which boxes
 //! of the tree stay on the card and which live in the host's memory when the tree does not fit the card.
 //!
 //! This module is plain arithmetic, so that `roemer check` can estimate the memory and report a plan without a card,
 //! and the GPU crate (its module `tiers`) follows the same plan. It counts every buffer `GpuFluidTree` allocates
 //! (the fluid, its spacetime, and with them the magnetic field, the table's Y_e and temperature, the leakage's
-//! optical depths and the M1 radiation), so that the in-core estimate is the card's memory the run allocates; the
+//! optical depths and the M1 radiation), so that the estimate without RAM expansion is the card's memory the run allocates; the
 //! emulated tests check it against the bytes the emulation hands out. A box's buffers are counted by how long their
 //! values live:
 //! - **persistent**: from one of the box's steps to the next (the state, the parent's earlier state for the band's
@@ -17,7 +17,7 @@
 //! - **fixed**: small buffers that stay on the card whatever the tier (the masks of covered cells, interpolation
 //!   stencils, NewRad weights).
 //!
-//! In-core every buffer of every box is allocated for the whole run. Out of core (`[device] out_of_core = "auto"`)
+//! Without it every buffer of every box is allocated for the whole run. With RAM expansion (`[device] ram_expansion = "auto"`)
 //! the scratch and the windows come from one pool, so they exist once per level instead of once per box, and the
 //! planner keeps the boxes that step most often on the card: the finest level first (level l steps 2^(L−l) times
 //! per coarse step), then the next coarser, as long as the estimate fits the budget. The others live in pinned host
@@ -31,8 +31,8 @@ pub struct BoxBytes {
     pub window: u64,
     pub scratch: u64,
     pub fixed: u64,
-    /// What the box takes on the card in-core (every buffer allocated for the whole run).
-    pub in_core: u64,
+    /// What the box takes on the card without RAM expansion (every buffer allocated for the whole run).
+    pub without_expansion: u64,
     /// Its children (for the streaming estimate, [`Plan::to_card`]) and its parent's earlier state (part of
     /// `persistent`), set by [`fluid_bytes`].
     pub children: u64,
@@ -99,7 +99,7 @@ pub fn fluid_box(n: usize, parent_n: Option<usize>, has_kids: bool, ph: &FluidPh
     // NewRad weights (n³), the covered and composite masks (two 4-byte integers per cell), the band's stencils
     let fixed = (sp * p + c) * F64 + if refined && space { stencil_bytes(n) } else { 0 };
     let (persistent, window, scratch) = (persistent * F64, window * F64, scratch * F64);
-    BoxBytes { persistent, window, scratch, fixed, in_core: persistent + window + scratch + fixed, children: 0, older: older * F64 }
+    BoxBytes { persistent, window, scratch, fixed, without_expansion: persistent + window + scratch + fixed, children: 0, older: older * F64 }
 }
 
 /// The work arrays a refined fluid run shares between its boxes, sized for the largest box (n points per side): the
@@ -146,9 +146,9 @@ pub fn fluid_bytes(layout: &Layout, ph: &FluidPhysics) -> (Vec<Vec<BoxBytes>>, u
     (boxes, fluid_shared(largest, ph))
 }
 
-/// The card's memory in-core: every box's buffers and the shared work arrays.
-pub fn in_core_bytes(boxes: &[Vec<BoxBytes>], shared: u64) -> u64 {
-    shared + boxes.iter().flatten().map(|b| b.in_core).sum::<u64>()
+/// The card's memory without RAM expansion: every box's buffers and the shared work arrays.
+pub fn bytes_without_expansion(boxes: &[Vec<BoxBytes>], shared: u64) -> u64 {
+    shared + boxes.iter().flatten().map(|b| b.without_expansion).sum::<u64>()
 }
 
 /// The driver's context and the compiled modules on the card, which no allocation of the program shows: about
@@ -165,8 +165,8 @@ pub struct Plan {
     pub device_bytes: u64,
     /// Pinned host memory of the boxes that live there (their persistent and window buffers).
     pub host_bytes: u64,
-    /// The card's memory the tree takes in-core.
-    pub in_core_bytes: u64,
+    /// The card's memory the tree takes without RAM expansion.
+    pub bytes_without_expansion: u64,
     /// The budget the plan was made for.
     pub budget: u64,
     /// An estimate of the bytes streamed per coarse step, to the card and back ([`streamed`]).
@@ -185,10 +185,10 @@ impl Plan {
         let gb = |b: u64| b as f64 / 1e9;
         if self.all_resident() {
             return format!(
-                "out-of-core: every box on the card, the work arrays pooled: about {:.2} GB of a budget of {:.2} GB (in-core {:.2} GB), nothing streamed",
+                "RAM expansion: every box on the card, the work arrays pooled: about {:.2} GB of a budget of {:.2} GB (without RAM expansion {:.2} GB), nothing streamed",
                 gb(self.device_bytes),
                 gb(self.budget),
-                gb(self.in_core_bytes)
+                gb(self.bytes_without_expansion)
             );
         }
         // per level: on the card, in host memory, or split; runs of levels alike are named together
@@ -210,11 +210,11 @@ impl Plan {
         }
         let over = if self.device_bytes > self.budget { " (more than the budget: even with every box streamed the tree does not fit it)" } else { "" };
         format!(
-            "out-of-core: {}; the card about {:.2} GB of a budget of {:.2} GB{over} (in-core {:.2} GB), pinned host memory {:.2} GB, streaming about {:.1} GB to the card and {:.1} GB back per coarse step",
+            "RAM expansion: {}; the card about {:.2} GB of a budget of {:.2} GB{over} (without RAM expansion {:.2} GB), pinned host memory {:.2} GB, streaming about {:.1} GB to the card and {:.1} GB back per coarse step",
             parts.join(", "),
             gb(self.device_bytes),
             gb(self.budget),
-            gb(self.in_core_bytes),
+            gb(self.bytes_without_expansion),
             gb(self.host_bytes),
             gb(self.to_card),
             gb(self.to_host)
@@ -289,15 +289,15 @@ pub fn plan(boxes: &[Vec<BoxBytes>], shared: u64, budget: u64) -> Plan {
     }
     let host_bytes = boxes.iter().zip(&resident).flat_map(|(lv, r)| lv.iter().zip(r)).filter(|&(_, &r)| !r).map(|(b, _)| b.persistent + b.window).sum();
     let (to_card, to_host) = streamed(boxes, &resident);
-    Plan { device_bytes: need(boxes, &resident, shared), host_bytes, in_core_bytes: in_core_bytes(boxes, shared), budget, resident, to_card, to_host }
+    Plan { device_bytes: need(boxes, &resident, shared), host_bytes, bytes_without_expansion: bytes_without_expansion(boxes, shared), budget, resident, to_card, to_host }
 }
 
-/// How a run uses the card's memory (`[device] out_of_core`, `memory_budget_gb`).
+/// How a run uses the card's memory (`[device] ram_expansion`, `memory_budget_gb`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct GpuMemory {
-    /// `out_of_core = "auto"`: the work arrays pooled, and a refinement tree larger than the budget keeps some boxes
+    /// `ram_expansion = "auto"`: the work arrays pooled, and a refinement tree larger than the budget keeps some boxes
     /// in host memory.
-    pub out_of_core: bool,
+    pub ram_expansion: bool,
     /// `memory_budget_gb`: the budget in bytes instead of the card's free memory less a margin (for tests, or to
     /// leave room for something else on the card).
     pub budget: Option<u64>,
@@ -312,11 +312,11 @@ impl GpuMemory {
         self.budget.unwrap_or(free.saturating_sub(MARGIN_BYTES))
     }
 
-    /// The plan on a card with `free` bytes free, None when out-of-core is off (the run stays in-core as before).
+    /// The plan on a card with `free` bytes free, None when RAM expansion is off.
     /// With it on the work arrays are always pooled (a layout that fits now may not after boxes merge), and boxes go
     /// to the host only when the budget needs it.
     pub fn decide(&self, boxes: &[Vec<BoxBytes>], shared: u64, free: u64) -> Option<Plan> {
-        self.out_of_core.then(|| plan(boxes, shared, self.budget_for(free)))
+        self.ram_expansion.then(|| plan(boxes, shared, self.budget_for(free)))
     }
 }
 
@@ -343,9 +343,9 @@ mod tests {
         let (boxes, shared) = fluid_bytes(&frontier(true), &FRONTIER);
         let gb = |b: u64| b as f64 / 1e9;
         // the allocations at the start (16.03 GB with the table's 0.33 GB) and after the merger
-        assert!((gb(in_core_bytes(&start, s0)) - 15.70).abs() < 0.01, "{}", gb(in_core_bytes(&start, s0)));
-        let in_core = in_core_bytes(&boxes, shared);
-        assert!((gb(in_core) - 23.00).abs() < 0.01, "{}", gb(in_core));
+        assert!((gb(bytes_without_expansion(&start, s0)) - 15.70).abs() < 0.01, "{}", gb(bytes_without_expansion(&start, s0)));
+        let without_expansion = bytes_without_expansion(&boxes, shared);
+        assert!((gb(without_expansion) - 23.00).abs() < 0.01, "{}", gb(without_expansion));
         // pooled, every box on the card: about 20.3 GB, within a 24 GB card's budget (its free memory less 1 GB)
         let all = plan(&boxes, shared, 23_000_000_000);
         assert!(all.all_resident() && gb(all.device_bytes) < 20.5, "{}", all.describe());
@@ -365,7 +365,7 @@ mod tests {
         let tiny = plan(&boxes, shared, 2_000_000_000);
         assert!(on(&tiny) == 0 && tiny.device_bytes > tiny.budget && tiny.describe().contains("more than the budget"));
         // with the key always a plan (pooled); without it none
-        let m = GpuMemory { out_of_core: true, budget: None };
+        let m = GpuMemory { ram_expansion: true, budget: None };
         assert!(m.decide(&boxes, shared, 40_000_000_000).is_some_and(|p| p.all_resident()));
         assert!(GpuMemory::default().decide(&boxes, shared, 1).is_none());
         println!("{}\n{}\n{}", all.describe(), p.describe(), small.describe());

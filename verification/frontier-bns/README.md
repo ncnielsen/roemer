@@ -208,11 +208,11 @@ half-width).
 
 **The RTX 4090.** The coarse file fits with about 4–6 GB to spare after the merger (the failure ring of 0.8 GB is
 only kept once a horizon exists, and is dropped if the card lacks it). The medium and fine files do not: the merged
-finest box alone needs about 47 GB (medium) and 91 GB (fine). Out-of-core refinement trees
-(branch `feat/out-of-core-trees`, not merged; `[evolution] out_of_core = "auto"`) move the coarse boxes to host
+finest box alone needs about 47 GB (medium) and 91 GB (fine). RAM expansion
+(`[device] ram_expansion = "auto"`) moves the coarse boxes to host
 memory, which does not help when the finest box is the large one; whether streaming the finest boxes too
-(the branch can put every box on the host, GR19) is fast enough has not been measured. So, after the gate: medium on a
-card with 80–96 GB (or out-of-core on the 4090 with 128 GB of RAM, if a measured test step shows it is usable), fine
+(every box can live on the host, GR34) is fast enough has not been measured. So, after the gate: medium on a
+card with 80–96 GB (or RAM expansion on the 4090 with 128 GB of RAM, if a measured test step shows it is usable), fine
 on a card with 141 GB or more; each rental with a price and cost cap approved by the Author (D23).
 
 **Time estimate.** As in the binary neutron-star reproduction: the 4090 runs Z4c with the fluid at about 68 ns per point per step; counting every

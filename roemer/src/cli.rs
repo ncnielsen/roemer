@@ -199,7 +199,11 @@ fn already_completed(out: &Path, name: &str, text: &str, registry: &Registry) ->
     let result = o.attr("result")?;
     let same = |old: &str| {
         old == text || {
-            let parse = |t: &str| numerical_relativity::run::runfile::parse_with(t, registry).ok();
+            // the run file kept in the output may have keys under their former names
+            let parse = |t: &str| {
+                let renamed = numerical_relativity::run::runfile::upgrade::rename_in_3(t).ok().flatten();
+                numerical_relativity::run::runfile::parse_with(renamed.as_deref().unwrap_or(t), registry).ok()
+            };
             parse(old).is_some_and(|a| parse(text).is_some_and(|b| a == b))
         }
     };
@@ -221,7 +225,8 @@ fn completed(out: &Path, name: &str) -> bool {
 
 /// `roemer upgrade`: each format-2 file's text in format 3 ([`numerical_relativity::run::runfile::upgrade`]), checked to read
 /// as the same run as the original (the same parsed file, so the same checkpoint identities) unless the upgrade left
-/// something out (its notes say what); written in place, or printed with `stdout`. Format-3 files are left as they are.
+/// something out (its notes say what); written in place, or printed with `stdout`. In a format-3 file only the keys under
+/// a former name are rewritten; without any it is left as it is.
 fn upgrade(files: &[PathBuf], stdout: bool, registry: &Registry) -> ExitCode {
     use numerical_relativity::run::runfile;
     let mut failed = false;
@@ -229,7 +234,16 @@ fn upgrade(files: &[PathBuf], stdout: bool, registry: &Registry) -> ExitCode {
         let r = (|| -> Result<String, String> {
             let text = std::fs::read_to_string(f).map_err(|e| e.to_string())?;
             match runfile::format_of(&text) {
-                Some(3) => return Ok("already format 3".into()),
+                Some(3) => {
+                    let Some(new) = runfile::upgrade::rename_in_3(&text)? else { return Ok("already format 3".into()) };
+                    runfile::parse_with(&new, registry).map_err(|e| format!("with its keys under their present names the file does not read: {e}; it is left as it was"))?;
+                    if stdout {
+                        print!("{new}");
+                    } else {
+                        std::fs::write(f, &new).map_err(|e| e.to_string())?;
+                    }
+                    return Ok("format 3, keys renamed (the same run)".into());
+                }
                 Some(2) => {}
                 Some(n) => return Err(format!("format {n}: roemer upgrade reads format 2")),
                 None => return Err("not a run file with `format = 2`".into()),
@@ -832,6 +846,18 @@ mod tests {
         o.write(&dir.join("a.h5")).unwrap();
         assert!(skip_reason(&dir, "a", &v3, false, false, reg).is_some());
         assert!(skip_reason(&dir, "a", &v3.replace("kappa1 = 0.1", "kappa1 = 0.2"), false, false, reg).is_none());
+        // so are a format-3 file with a key under its former name and that file rewritten by `roemer upgrade`
+        let old = v3.clone() + "[device]\nkind = \"cpu\"\nout_of_core = false   # one card\n";
+        o.set_attr("run_file", &old);
+        o.write(&dir.join("a.h5")).unwrap();
+        let file = dir.join("old.toml");
+        std::fs::write(&file, &old).unwrap();
+        for _ in 0..2 {
+            assert_eq!(upgrade(std::slice::from_ref(&file), false, reg), ExitCode::SUCCESS);
+            let new = std::fs::read_to_string(&file).unwrap();
+            assert_eq!(new, old.replace("out_of_core", "ram_expansion"));
+            assert!(skip_reason(&dir, "a", &new, false, false, reg).is_some());
+        }
         o.set_attr("result", "failed at t = 0.5: x");
         o.write(&dir.join("a.h5")).unwrap();
         assert!(skip_reason(&dir, "a", &v3, false, false, reg).is_none());

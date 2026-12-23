@@ -342,8 +342,8 @@ impl Controller<GhSystem> for Follow {
 }
 
 /// Run the GH run file `text` (already checked with [`super::runfile::parse`]) as `name` in `out_dir`: output
-/// `<name>.h5`, checkpoint `checkpoints/<name>.ckpt` (resumed when it exists and was written for the same run-file
-/// text). `device`: the GPU, when `[device] kind = "gpu"`.
+/// `<name>.h5`, checkpoint `checkpoints/<name>.ckpt` (resumed when it exists and was written for the same run
+/// file, on either device). `device`: the GPU, when `[device] kind = "gpu"`.
 pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn GhDevice>>, checkpoint_minutes: f64, log: &mut dyn FnMut(&str)) -> Result<(), String> {
     run_until(text, name, out_dir, attrs, device, checkpoint_minutes, None, log)
 }
@@ -354,9 +354,22 @@ pub(crate) fn identity(text: &str) -> toml::Table {
     id.to_header().0
 }
 
+/// Whether a checkpoint was written by the run of the file `text`: the same file, whatever its `[device]` says (the device
+/// is not part of a run's identity: both compute the same).
+pub(crate) fn same_run(ck: &Checkpoint, text: &str) -> bool {
+    let Some(saved) = ck.header.get("identity").and_then(|i| i.get("state")).and_then(|v| v.as_str()) else { return false };
+    let without_device = |t: &str| {
+        let mut t = t.parse::<toml::Table>().ok()?;
+        t.remove("device");
+        Some(t)
+    };
+    saved == text || without_device(saved).is_some_and(|s| Some(s) == without_device(text))
+}
+
 /// [`run`], stopped with a checkpoint before step `stop_after` when given (for the tests of the resume).
+#[doc(hidden)]
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn GhDevice>>, checkpoint_minutes: f64, stop_after: Option<usize>, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+pub fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn GhDevice>>, checkpoint_minutes: f64, stop_after: Option<usize>, log: &mut dyn FnMut(&str)) -> Result<(), String> {
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
     let rf = super::runfile::parse(text)?;
@@ -403,8 +416,7 @@ pub(crate) fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs
     let mut lineage = resume::started(attrs);
     if let Some(op) = resume::open(&ck_path, None, false, env.logger())? {
         op.check_system(KIND)?;
-        let same = op.ck.header.get("identity").and_then(|i| i.get("state")).and_then(|v| v.as_str()) == Some(text);
-        if !same {
+        if !same_run(&op.ck, text) {
             return Err(format!("{}: a checkpoint of another run file (remove it to start again)", ck_path.display()));
         }
         resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;

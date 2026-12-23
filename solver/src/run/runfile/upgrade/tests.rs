@@ -117,3 +117,30 @@ fn wrong_keys_stay_for_the_error() {
     let e = crate::run::runfile::parse(&x.replace("format = 2", "format = 3")).unwrap_err();
     assert!(e.contains("[grid.adaptive] every"), "{e}");
 }
+
+/// `[device] out_of_core` becomes `ram_expansion`, in a format-2 file (which keeps the former name) and in a format-3 file
+/// written with it: in its place, with its comment. The run and its checkpoint identities are those of the file without
+/// the key, so the checkpoints of the original file resume with the upgraded one.
+#[test]
+fn ram_expansion_replaces_its_former_name() {
+    let device = "[device]\n# the big run\nkind = \"gpu\"\nout_of_core = \"auto\"   # coarse boxes in host memory\nmemory_budget_gb = 16\n";
+    let file = |format: u32, device: &str| format!("format = {format}\n[grid]\nspacing = 0.5\npoints = 33\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n{device}[fluid.atmosphere]\nrho_atm = 1e-11\n");
+    let want = file(3, &device.replace("out_of_core", "ram_expansion"));
+    // format 2 reads its own name
+    let v2 = file(2, device);
+    assert_eq!(upgrade_2_to_3(&v2).unwrap().text, want);
+    let new = crate::run::runfile::parse(&want).unwrap();
+    assert!(new.evolution.gpu_memory.ram_expansion && new.evolution.gpu_memory.budget == Some(16_000_000_000));
+    assert_eq!(crate::run::runfile::parse(&v2).unwrap(), new);
+    // format 3 refuses it, and is rewritten
+    let old = file(3, device);
+    assert!(crate::run::runfile::parse(&old).unwrap_err().contains("[device] out_of_core is now called ram_expansion"));
+    assert_eq!(rename_in_3(&old).unwrap().as_deref(), Some(want.as_str()));
+    assert_eq!(rename_in_3(&want).unwrap(), None);
+    assert!(rename_in_3(&old.replace("memory_budget_gb = 16", "ram_expansion = false")).unwrap_err().contains("both"));
+    // neither name is in the checkpoint identities (versions 1 and 2)
+    let plain = crate::run::runfile::parse(&file(3, "[device]\nkind = \"gpu\"\n")).unwrap();
+    use crate::run::checkpoint::identity::Identity;
+    assert_eq!(Identity::without_inputs(&new), Identity::without_inputs(&plain));
+    assert_eq!(format!("{new:?}"), format!("{plain:?}"));
+}

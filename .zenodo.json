@@ -1,12 +1,12 @@
 {
   "title": "numerical-relativity: numerical relativity in Rust with GPU support",
   "upload_type": "software",
-  "description": "Open-source numerical relativity in Rust: the Einstein equations in the Z4c formulation (1+log lapse, Gamma-driver shift) coupled to matter through its stress-energy, with Maxwell built in and user-defined matter on CPU and GPU; one-GPU and out-of-core CUDA backends equal to the CPU code bit for bit; constraint-satisfying initial data, radiative boundaries, Ψ₄ and radiated energy and angular momentum, ADM and Komar integrals, constraint monitors; TOML run files and the roemer program.",
+  "description": "Open-source numerical relativity in Rust: the Einstein equations in the Z4c formulation (1+log lapse, Gamma-driver shift) coupled to matter through its stress-energy, with Maxwell built in and user-defined matter on CPU and GPU; a GPU backend (CUDA and HIP), with RAM expansion for grids larger than the card's memory, computationally equivalent to the CPU code (identical to the last bit); constraint-satisfying initial data, radiative boundaries, Ψ₄ and radiated energy and angular momentum, ADM and Komar integrals, constraint monitors; TOML run files and the roemer program.",
   "creators": [
     { "name": "Nielsen, Niels Christian" }
   ],
   "license": "MIT",
-  "keywords": ["numerical relativity", "general relativity", "Einstein–Maxwell", "Z4c", "GPU", "CUDA", "Rust"],
+  "keywords": ["numerical relativity", "general relativity", "Einstein–Maxwell", "Z4c", "GPU", "CUDA", "RAM expansion", "Rust"],
   "related_identifiers": [
     { "identifier": "https://numericalsolution.com", "relation": "isDocumentedBy", "resource_type": "other" },
     { "identifier": "https://crates.io/crates/numerical-relativity", "relation": "isIdenticalTo", "resource_type": "software" }

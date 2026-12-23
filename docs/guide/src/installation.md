@@ -63,9 +63,9 @@ You don't need a graphics card, but if you want to use one, here's what it takes
 - No CUDA is needed to *build*. The kernels are compiled at run time for the GPU found, and
   the CUDA driver is loaded at run time.
 - **Memory:**
-  - in-core, about 1 kB per grid point with classical RK4, half that with the low-storage
+  - with the whole grid on the card, about 1 kB per grid point with classical RK4, half that with the low-storage
     integrator;
-  - out-of-core, about 770 bytes per point of *host* memory (pinned), with the GPU holding
+  - with RAM expansion, about 770 bytes per point of *host* memory (pinned), with the GPU holding
     only slabs.
 
 ## From source

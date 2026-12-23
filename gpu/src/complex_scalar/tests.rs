@@ -39,7 +39,7 @@ fn gpu_complex_scalar_rhs_matches_cpu() {
     }
 }
 
-/// GF27: a boson star evolved with RK4 on the GPU (in-core) is computationally equivalent to the processor's evolution, every value
+/// GF27: a boson star evolved with RK4 on the GPU is computationally equivalent to the processor's evolution, every value
 /// after every step's worth of stages, for each potential; the grid's kernels are chosen from its matter
 /// (`GpuZ4c::for_grid`).
 #[test]
