@@ -44,23 +44,25 @@ fn blocked_step(b: &mut BlockedTree, clock: &mut Clock, l: usize, dt: f64, p: &Z
     if finer {
         clock.time("parent patches", b, |b| b.gather(l + 1, Patch::Older), done)?;
         b.keep_old(l);
-        clock.time("parent patches", b, |b| b.gather(l + 1, Patch::Old), done)?;
     }
     for (k, (stage, c_out, c_acc, frac)) in [(RkStage::First, 0.5 * dt, 0.0, 0.5), (RkStage::Middle, 0.5 * dt, 2.0, 0.5), (RkStage::Middle, dt, 2.0, 1.0), (RkStage::Last, dt / 6.0, 1.0, 1.0)].into_iter().enumerate() {
         let numbers = Numbers { equations: Equations::new(p, 0.1), stage, c_out, c_acc };
         clock.time("halos", b, |b| b.send_halos(l, k).and_then(|_| b.receive_halos(l, k)), done)?;
-        clock.time("stages", b, |b| b.stage(l, k, false, &numbers).and_then(|_| b.stage(l, k, true, &numbers)), done)?;
+        if finer && k == 0 {
+            clock.time("parent patches", b, |b| b.gather(l + 1, Patch::Old).and_then(|_| b.fetch_patches(l + 1)), done)?;
+        }
+        clock.time("stages", b, |b| b.stage(l, k, false, false, &numbers).and_then(|_| b.stage(l, k, true, false, &numbers)), done)?;
         if l > 0 {
             clock.time("band from the parent", b, |b| b.fill_bands(l, k, s0 + frac * ds), done)?;
         }
     }
     clock.time("copies of whole states", b, |b| b.end_step(l), done)?;
     if finer {
-        clock.time("parent patches", b, |b| b.gather(l + 1, Patch::New), done)?;
+        clock.time("parent patches", b, |b| b.gather(l + 1, Patch::New).and_then(|_| b.fetch_patches(l + 1)), done)?;
         for half in 0..2 {
             blocked_step(b, clock, l + 1, 0.5 * dt, p, 0.5 * half as f64, 0.5)?;
         }
-        clock.time("restriction", b, |b| b.restrict(l + 1), done)?;
+        clock.time("restriction", b, |b| b.restrict(l + 1).and_then(|_| b.fetch_restricted(false)), done)?;
         b.levels[l + 1].has_older.fill(true);
     }
     Ok(())

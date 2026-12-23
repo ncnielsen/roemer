@@ -5,6 +5,7 @@
 //!
 //! - [`cuts`]: a box in blocks, and which card each block lives on;
 //! - [`model`]: what a stage takes with given cuts, and the quickest cuts;
+//! - `align`: the cuts of all levels together, so that little travels between levels;
 //! - [`layout`]: which points travel: halos, parent patches, restriction; which are computed while they travel;
 //! - [`between`]: the points that travel between two levels;
 //! - [`route`]: how they travel: mail between blocks and cards; [`bricks`]: whole bricks (boxes that move);
@@ -14,6 +15,7 @@
 //! - [`tree`]: [`BlockedTree`], which steps as [`crate::GpuRefinedTree`]; `moves`: its boxes follow the punctures, merge and
 //!   are regridded.
 
+mod align;
 pub mod between;
 pub mod bricks;
 pub mod cuts;
@@ -126,8 +128,16 @@ enum LeftOut {
     MailInUse,
     /// The wait for the copies before the mail is unpacked.
     Arrival,
+    /// The same in one room of the mail.
+    ArrivalIn(route::Room),
     /// What needs the mail is computed with the inner points.
     BorderEarly,
+    /// What reads restricted points of another card is computed before they are there.
+    RestrictedEarly,
+    /// The halos that were sent before those points had come are not mended.
+    Mending,
+    /// The patches of the parents' states before and before last do not change places.
+    PatchesStay,
     /// The halos of one level.
     Halos(usize),
     /// The parent patches of the state after its step.

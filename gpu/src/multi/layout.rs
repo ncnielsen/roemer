@@ -1,8 +1,9 @@
 //! A refinement level in blocks, and the points that travel within it and between levels. Index arithmetic only:
 //! it says which value goes where, as `RefinedTree` does on whole boxes.
 
+use super::between::restricted;
 use super::cuts::{along_curve, Assign, Brick, Cuts, HALO};
-use super::model;
+use super::model::{self, Connection};
 use super::route::Copy;
 use crate::refine_tree::{restrict_offset, stencil_values, RESTRICT_FROM};
 use crate::BAND;
@@ -10,16 +11,19 @@ use crate::BAND;
 /// How boxes are cut and spread.
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
-    /// About this many points per side of a block; None: the quickest cuts by the model ([`model::choose`]).
+    /// About this many points per side of a block; None: the quickest cuts by the model, for one level [`model::choose`], for a run
+    /// `align::plan`.
     pub block_points: Option<usize>,
     pub assign: Assign,
     /// Blocks next to another card's are computed in pieces ([`LevelPlan::pieces`]); None: where the model finds it quicker.
     pub pieces: Option<bool>,
+    /// What the planner takes copies between cards to cost.
+    pub connection: Connection,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { block_points: None, assign: along_curve, pieces: None }
+        Self { block_points: None, assign: along_curve, pieces: None, connection: Connection::default() }
     }
 }
 
@@ -58,19 +62,23 @@ pub struct LevelPlan {
     first: Vec<usize>,
     /// Whether [`LevelPlan::pieces`] divides blocks.
     pub in_pieces: bool,
+    /// Points restricted from a finer block of another card ([`LevelPlan::expect`]): their owners, and where.
+    missing: Vec<(usize, Brick)>,
 }
 
-/// The points a stage of one block computes: first those that need nothing from another card, while the mail travels, then
+/// The points a stage of one block computes: first those that need nothing from another card, while the mail travels; those
+/// that read what the finer level's blocks on other cards restrict, which may still be under way at the start of a step; then
 /// the others.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Pieces {
     pub inner: Option<Brick>,
+    pub restricted: Option<Brick>,
     pub border: Vec<Brick>,
 }
 
 impl Pieces {
     pub fn iter(&self) -> impl Iterator<Item = &Brick> {
-        self.inner.iter().chain(&self.border)
+        self.inner.iter().chain(&self.restricted).chain(&self.border)
     }
 }
 
@@ -81,7 +89,7 @@ impl LevelPlan {
         let cuts = boxes.iter().map(|b| Cuts::new(b.n, target)).collect();
         let mut plan = Self::cut(boxes, cuts, options.assign, speeds);
         plan.in_pieces = options.pieces.unwrap_or_else(|| {
-            let time = |in_pieces| model::stage_time(&Self { in_pieces, ..plan.clone() }, refined, speeds);
+            let time = |in_pieces| model::stage_time_over(&Self { in_pieces, ..plan.clone() }, refined, speeds, &options.connection);
             time(true) < time(false)
         });
         plan
@@ -102,12 +110,46 @@ impl LevelPlan {
         }
         let card = card(&own);
         let spots = own.iter().zip(&of).zip(&card).map(|((own, &bx), &card)| Spot { bx, card, own: *own, stored: cuts[bx].stored(own) }).collect();
-        Self { boxes, spots, cuts, first, in_pieces: false }
+        Self { boxes, spots, cuts, first, in_pieces: false, missing: Vec::new() }
     }
 
     /// The points a stage computes in block `s`: its own, without the box's band on a refined level.
     pub fn region(&self, s: &Spot, refined: bool) -> Brick {
         if refined { s.own.common(&self.boxes[s.bx].interior()) } else { s.own }
+    }
+
+    /// Take note of what the blocks of the next finer level restrict into blocks of other cards.
+    pub fn expect(&mut self, finer: &LevelPlan) {
+        self.missing.clear();
+        for s in &finer.spots {
+            let to = restricted(finer, self, s);
+            let parent = finer.boxes[s.bx].parent;
+            let others = self.spots.iter().enumerate().filter(|(_, o)| o.bx == parent && o.card != s.card);
+            self.missing.extend(others.map(|(b, o)| (b, o.own.common(&to))).filter(|m| m.1.points() > 0));
+        }
+    }
+
+    /// The points of `region` of block `s` whose stencils read a missing point that its own card's blocks own, in one brick.
+    fn reads_missing(&self, s: &Spot, region: &Brick) -> Option<Brick> {
+        let near = self.missing.iter().filter(|(b, _)| self.spots[*b].bx == s.bx && self.spots[*b].card == s.card);
+        let read = near.map(|(_, m)| Brick { lo: m.lo.map(|v| v.saturating_sub(HALO)), hi: m.hi.map(|v| v + HALO) }.common(region)).filter(|r| r.points() > 0);
+        read.reduce(|a, b| Brick { lo: std::array::from_fn(|k| a.lo[k].min(b.lo[k])), hi: std::array::from_fn(|k| a.hi[k].max(b.hi[k])) })
+    }
+
+    /// `whole`, which needs no halo from another card, as the points that read nothing missing, on one side of the others, and the
+    /// rest.
+    fn without_missing(&self, s: &Spot, whole: Brick) -> (Option<Brick>, Option<Brick>) {
+        let Some(read) = self.reads_missing(s, &whole) else { return (Some(whole), None) };
+        let sides = (0..3).flat_map(|a| {
+            let (mut low, mut high) = ((whole, whole), (whole, whole));
+            (low.0.hi[a], low.1.lo[a]) = (read.lo[a], read.lo[a]);
+            (high.0.lo[a], high.1.hi[a]) = (read.hi[a], read.hi[a]);
+            [low, high]
+        });
+        match sides.max_by_key(|x| x.0.points()) {
+            Some((free, rest)) if self.in_pieces && free.points() > 0 => (Some(free), Some(rest)),
+            _ => (None, Some(whole)),
+        }
     }
 
     /// [`LevelPlan::region`] of block `b` in pieces. The border: slabs as thick as the halo along the sides where another card's
@@ -130,7 +172,8 @@ impl LevelPlan {
             }
         }
         if cut == [[false; 2]; 3] {
-            return Pieces { inner: Some(region), border: Vec::new() };
+            let (inner, restricted) = self.without_missing(s, region);
+            return Pieces { inner, restricted, border: Vec::new() };
         }
         let (mut rest, mut border) = (region, Vec::new());
         for (a, [low, high]) in cut.into_iter().enumerate() {
@@ -149,10 +192,11 @@ impl LevelPlan {
         }
         // (a block is at least 8 points thick, so slabs on both sides leave something; a band may not)
         if !self.in_pieces || (0..3).any(|a| rest.lo[a] >= rest.hi[a]) {
-            return Pieces { inner: None, border: vec![region] };
+            return Pieces { border: vec![region], ..Pieces::default() };
         }
         border.retain(|b| b.points() > 0);
-        Pieces { inner: Some(rest), border }
+        let (inner, restricted) = self.without_missing(s, rest);
+        Pieces { inner, restricted, border }
     }
 
     pub fn cuts(&self) -> &[Cuts] {

@@ -290,8 +290,14 @@ fn what_is_wrong_between_levels_is_noticed() {
         good.step(0.2, &Z4cParams::default(), 0.1);
     }
     use LeftOut::*;
-    let events: &[LeftOut] = if cfg!(all(feature = "emulate", not(feature = "hip"))) { &[MailInUse] } else { &[] };
-    for &left_out in [Nothing, Halos(0), Halos(1), Halos(2), PatchAfter, PatchesExchanged, EarlyRestriction].iter().chain(events) {
+    let mut cases = [Nothing, Halos(0), Halos(1), Halos(2), PatchAfter, PatchesExchanged, EarlyRestriction].map(|l| (l, None)).to_vec();
+    if cfg!(all(feature = "emulate", not(feature = "hip"))) {
+        // (a copy that comes too early shows only if a card runs ahead)
+        cases.extend((1..=6).map(|seed| (MailInUse, Some(seed))));
+    }
+    let mut early = 0;
+    for (left_out, seed) in cases {
+        in_order(seed);
         let mut out = two_chains(None);
         let Some(mut b) = blocked_tree(&out, 2, Options { block_points: Some(8), ..Options::default() }) else { return };
         b.left_out = left_out;
@@ -302,8 +308,14 @@ fn what_is_wrong_between_levels_is_noticed() {
         let (d, total) = trees_differ(&good, &out);
         let nan = out.levels.iter().flatten().flat_map(|n| n.grid.raw()).filter(|v| v.is_nan()).count();
         println!("GM4 {left_out:?}: {d} of {total} values differ, {nan} are NaN");
-        assert_eq!(d > 0, left_out != Nothing, "{left_out:?}");
+        if left_out == MailInUse {
+            early += d;
+        } else {
+            assert_eq!(d > 0, left_out != Nothing, "{left_out:?}");
+        }
     }
+    in_order(None);
+    assert!(early > 0 || cfg!(not(all(feature = "emulate", not(feature = "hip")))), "MailInUse");
 }
 
 fn small_pulse(x: [f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) {
@@ -325,7 +337,7 @@ fn small_chains(x: f64) -> RefinedTree {
     t
 }
 
-const SMALL: Options = Options { block_points: Some(8), assign: scattered, pieces: None };
+const SMALL: Options = Options { block_points: Some(8), assign: scattered, pieces: None, connection: model::Connection { delay: 40e-6, rate: 15e9 } };
 
 /// Cards, and whether blocks are computed in pieces, for the whole matrices.
 const PIECES: [(usize, Option<bool>); 4] = [(2, Some(true)), (3, Some(true)), (3, Some(false)), (4, None)];
@@ -593,7 +605,7 @@ fn inner_pieces_need_no_other_card() {
     let boxes = |n: usize, count: usize| (0..count).map(|_| BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 }).collect::<Vec<_>>();
     for (n, count, block_points, cards, a) in [(97, 1, None, 2, 0), (97, 1, None, 4, 0), (45, 2, None, 4, 0), (33, 1, Some(8), 3, 2), (41, 2, Some(12), 4, 2), (25, 1, Some(8), 2, 1)] {
         for refined in [false, true] {
-            let options = Options { block_points, assign: ASSIGNMENTS[a].1, pieces: Some(true) };
+            let options = Options { block_points, assign: ASSIGNMENTS[a].1, pieces: Some(true), ..Options::default() };
             let plan = LevelPlan::new(boxes(n, count), refined, &options, &vec![1.0; cards]);
             let (mut inner, mut all) = (0, 0);
             for (b, s) in plan.spots.iter().enumerate() {
@@ -683,7 +695,7 @@ fn r1(merged: bool) -> RefinedTree {
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 fn plans(t: &RefinedTree, block_points: Option<usize>, cards: usize) -> Vec<layout::LevelPlan> {
     let level = |l: &Vec<numerical_relativity::mesh::refinement_tree::Node>| l.iter().map(|b| layout::BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
-    t.levels.iter().enumerate().map(|(k, l)| layout::LevelPlan::new(level(l), k > 0, &Options { block_points, ..Options::default() }, &vec![1.0; cards])).collect()
+    align::plan(&t.levels.iter().map(level).collect::<Vec<_>>(), &Options { block_points, ..Options::default() }, &vec![1.0; cards], &[])
 }
 
 /// S6-a and S6-b: moves of R1's boxes, and the bytes on each card against the estimate.

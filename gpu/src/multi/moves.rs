@@ -7,7 +7,7 @@ use super::layout::Interpolation;
 use super::bricks::{kept, Bricks};
 use super::link::{Tag, What};
 use super::pair::Order;
-use super::route::{Copy, Post};
+use super::route::{Copy, Post, Room};
 use super::tree::{place, spoil, BlockedTree, FromParent};
 use super::{err, LeftOut};
 use crate::blocks;
@@ -59,6 +59,9 @@ impl BlockedTree {
                 let joined = self.join_parent(&mut level, &self.levels[l - 1].plan, &format!("level {}", l + 1));
                 self.levels.insert(l, level);
                 joined?;
+                // other points of the parents may now come from another card
+                let (above, below) = self.levels.split_at_mut(l);
+                above[l - 1].expect(&below[0].plan, l > 1);
             }
         }
         self.synchronize()?;
@@ -103,17 +106,17 @@ impl BlockedTree {
         // (every exchange since the last step has been waited for, or the mail is large enough)
         if self.mail.too_small(&slots, self.nf) {
             self.cards.iter().try_for_each(|c| c.synchronize())?;
-            self.mail.fit(&self.cards, &slots)?;
+            self.mail.fit(&self.cards, Room::Halos, &slots)?;
         }
         // the moved state is built in the first stage array
         for b in here.blocks.iter().filter(|b| shift(b.spot.bx).is_some()) {
             spoil(&self.cards[b.spot.card], &mut self.work[b.spot.card].stage_mut(0, b, self.nf));
         }
         stay.carry(&self.cards, &plan.spots, |b| here.block(b), &mut self.work, &mut self.mail, self.nf, Tag::new(What::Kept, l, 0), self.left_out)?;
-        parents.send(&self.cards, &mut self.mail, up.blocks.iter().map(|b| b.u.as_view()), Tag::new(What::Layers, l, 0), self.left_out)?;
+        parents.send(&self.cards, &mut self.mail, Room::Halos, up.blocks.iter().map(|b| b.u.as_view()), Tag::new(What::Layers, l, 0), self.left_out)?;
         for (b, layer) in layers.iter_mut().enumerate() {
             if let Some((_, patch)) = layer {
-                parents.deliver(&self.cards, &mut self.mail, b, &mut patch.as_view_mut(), self.left_out)?;
+                parents.deliver(&self.cards, &mut self.mail, Room::Halos, b, &mut patch.as_view_mut(), self.left_out)?;
             }
         }
         for (b, layer) in here.blocks.iter().zip(&layers) {

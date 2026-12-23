@@ -10,24 +10,42 @@ use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 
 /// Seconds: for every launch of a stage, whatever its size; per point it computes; per halo point copied; per band point
 /// filled from the parent, with all else that joins two levels.
-const LAUNCH: f64 = 83e-6;
-const POINT: f64 = 13.7e-9;
+pub(super) const LAUNCH: f64 = 83e-6;
+pub(super) const POINT: f64 = 13.7e-9;
 const HALO: f64 = 2.2e-9;
-const BAND_POINT: f64 = 20.6e-9;
+pub(super) const BAND_POINT: f64 = 20.6e-9;
 /// Seconds before the first byte from another card arrives, and bytes per second each way.
 const MESSAGE: f64 = 40e-6;
 const BETWEEN: f64 = 15e9;
+
+/// Copies between two cards.
+#[derive(Clone, Copy, Debug)]
+pub struct Connection {
+    /// Seconds before the first byte arrives.
+    pub delay: f64,
+    /// Bytes per second each way.
+    pub rate: f64,
+}
+
+impl Default for Connection {
+    /// Two cards in one computer (assumed).
+    fn default() -> Self {
+        Self { delay: MESSAGE, rate: BETWEEN }
+    }
+}
+
 /// At most this many blocks per card and level.
 const MOST_BLOCKS: usize = 8;
 
 /// Halo points each card copies from its own blocks, receives and sends.
-struct Halos {
-    near: Vec<usize>,
-    far: Vec<usize>,
-    sent: Vec<usize>,
+#[derive(Clone)]
+pub(super) struct Halos {
+    pub near: Vec<usize>,
+    pub far: Vec<usize>,
+    pub sent: Vec<usize>,
 }
 
-fn halos(level: &LevelPlan, cards: usize) -> Halos {
+pub(super) fn halos(level: &LevelPlan, cards: usize) -> Halos {
     let (mut near, mut far, mut sent) = (vec![0; cards], vec![0; cards], vec![0; cards]);
     for s in &level.spots {
         for o in level.spots.iter().filter(|o| o.bx == s.bx && s.stored.meets(&o.own) && o.own != s.own) {
@@ -45,21 +63,26 @@ fn halos(level: &LevelPlan, cards: usize) -> Halos {
 
 /// Seconds for one stage of `level` on its slowest card; `speeds`: of the cards, the fastest 1.
 pub fn stage_time(level: &LevelPlan, refined: bool, speeds: &[f64]) -> f64 {
-    time_with(&halos(level, speeds.len()), level, refined, speeds)
+    stage_time_over(level, refined, speeds, &Connection::default())
 }
 
-fn time_with(Halos { near, far, sent }: &Halos, level: &LevelPlan, refined: bool, speeds: &[f64]) -> f64 {
+/// The same with this connection between the cards.
+pub fn stage_time_over(level: &LevelPlan, refined: bool, speeds: &[f64], link: &Connection) -> f64 {
+    time_with(&halos(level, speeds.len()), level, refined, speeds, link)
+}
+
+pub(super) fn time_with(Halos { near, far, sent }: &Halos, level: &LevelPlan, refined: bool, speeds: &[f64], link: &Connection) -> f64 {
     let cards = speeds.len();
     let (mut inner, mut border, mut band) = (vec![0.0; cards], vec![0.0; cards], vec![0; cards]);
     let launch = |b: &Brick| LAUNCH + POINT * b.points() as f64;
     for (b, s) in level.spots.iter().enumerate() {
         let pieces = level.pieces(b, refined);
-        inner[s.card] += pieces.inner.iter().map(launch).sum::<f64>();
+        inner[s.card] += pieces.inner.iter().chain(&pieces.restricted).map(launch).sum::<f64>();
         border[s.card] += pieces.border.iter().map(launch).sum::<f64>();
         band[s.card] += s.own.points() - level.region(s, refined).points();
     }
     let time = |c: usize| {
-        let travel = if far[c] + sent[c] > 0 { MESSAGE + (8 * Z4C_FIELDS * far[c].max(sent[c])) as f64 / BETWEEN } else { 0.0 };
+        let travel = if far[c] + sent[c] > 0 { link.delay + (8 * Z4C_FIELDS * far[c].max(sent[c])) as f64 / link.rate } else { 0.0 };
         let here = |seconds: f64| seconds / speeds[c];
         here(HALO * near[c] as f64) + here(inner[c]).max(travel) + here(HALO * far[c] as f64 + border[c] + BAND_POINT * band[c] as f64)
     };
@@ -110,7 +133,7 @@ pub fn choose(boxes: &[BoxAt], refined: bool, options: &Options, speeds: &[f64])
         let halos = halos(&plan, cards);
         for pieces in [false, true].into_iter().filter(|p| options.pieces.unwrap_or(*p) == *p) {
             plan.in_pieces = pieces;
-            let time = time_with(&halos, &plan, refined, speeds);
+            let time = time_with(&halos, &plan, refined, speeds, &options.connection);
             if best.as_ref().is_none_or(|b| time < b.0) {
                 best = Some((time, plan.clone()));
             }

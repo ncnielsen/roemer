@@ -2,7 +2,7 @@
 //! are cut and spread.
 
 use super::layout::{BoxAt, LevelPlan};
-use super::{memory, BlockedTree, Options};
+use super::{align, memory, BlockedTree, Options};
 use crate::{device, Gpu};
 use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
 use numerical_relativity::run::cards::{Cards, Which};
@@ -37,16 +37,16 @@ pub(super) fn describe_blocks<'a>(plans: impl Iterator<Item = &'a LevelPlan>, ca
 
 /// The levels of `boxes` as [`BlockedTree`] would cut and spread them over `cards` cards.
 pub fn plan(boxes: &[Vec<Cube>], block_points: Option<usize>, cards: usize) -> Vec<LevelPlan> {
-    let mut plans: Vec<LevelPlan> = Vec::new();
+    let mut all: Vec<Vec<BoxAt>> = Vec::new();
     for level in boxes {
-        let parent = |c: &Cube| match plans.last() {
-            Some(up) => up.boxes.iter().position(|p| (0..3).all(|a| (c.origin[a] - p.origin[a]).abs() <= (p.n - 1) as f64 / 2.0 * p.h)).unwrap_or(0),
+        let parent = |c: &Cube| match all.last() {
+            Some(up) => up.iter().position(|p| (0..3).all(|a| (c.origin[a] - p.origin[a]).abs() <= (p.n - 1) as f64 / 2.0 * p.h)).unwrap_or(0),
             None => 0,
         };
         let here = level.iter().map(|c| BoxAt { n: c.n, h: c.h, origin: c.origin, parent: parent(c) }).collect();
-        plans.push(LevelPlan::new(here, !plans.is_empty(), &Options { block_points, ..Options::default() }, &vec![1.0; cards]));
+        all.push(here);
     }
-    plans
+    align::plan(&all, &Options { block_points, ..Options::default() }, &vec![1.0; cards], &[])
 }
 
 impl BlockedTree {

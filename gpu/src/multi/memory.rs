@@ -1,8 +1,8 @@
 //! What a run takes on each card, worked out from the blocks alone: every array [`super::BlockedTree`] allocates.
 
-use super::layout::{Interpolation, LevelPlan, Spot};
-use super::cuts::Brick;
-use crate::refine_tree::{restrict_offset, RESTRICT_FROM};
+use super::between::Between;
+use super::layout::{Interpolation, LevelPlan};
+use super::route::{Copy, Room, ROOMS};
 
 /// Points that travel, from each card to each card.
 struct Traffic(Vec<Vec<usize>>);
@@ -10,6 +10,17 @@ struct Traffic(Vec<Vec<usize>>);
 impl Traffic {
     fn new(cards: usize) -> Self {
         Self(vec![vec![0; cards]; cards])
+    }
+
+    fn of(copies: &[Copy], source: &[usize], target: &[usize], cards: usize) -> Self {
+        let mut t = Self::new(cards);
+        copies.iter().for_each(|c| t.0[source[c.from]][target[c.to]] += 1);
+        t
+    }
+
+    /// The room of the mail it uses (`route::Post::room`).
+    fn room(&self, own: Room) -> Room {
+        if (0..self.0.len()).all(|a| (0..self.0.len()).all(|b| a == b || self.0[a][b] == 0)) { Room::Halos } else { own }
     }
 
     /// Slots of card c's mail (`route::Route`): what it sends to others, then what it receives.
@@ -27,12 +38,12 @@ impl Traffic {
 /// Bytes on each of `cards` cards for a run on `levels` with `nf` fields; `newrad`: the outer boundary has fall-off weights.
 pub fn bytes(levels: &[LevelPlan], nf: usize, newrad: bool, cards: usize) -> Result<Vec<u64>, String> {
     let mut held = vec![0usize; cards];
-    // the most that any level needs, per card: the two stage arrays, the sums, the mail (in values)
-    let mut most = vec![[0usize; 4]; cards];
+    // the most that any level needs, per card: the two stage arrays, the sums, the mail's rooms (in values)
+    let mut most = vec![[0usize; 3 + ROOMS.len()]; cards];
     for (l, plan) in levels.iter().enumerate() {
         let has_children: Vec<bool> = (0..plan.boxes.len()).map(|i| levels.get(l + 1).is_some_and(|f| f.boxes.iter().any(|b| b.parent == i))).collect();
-        let mut here = vec![[0usize; 4]; cards];
-        let (mut halos, mut patches, mut restricted) = (Traffic::new(cards), Traffic::new(cards), Traffic::new(cards));
+        let mut here = vec![[0usize; 3 + ROOMS.len()]; cards];
+        let mut halos = Traffic::new(cards);
         for s in &plan.spots {
             let (bx, stored) = (&plan.boxes[s.bx], s.stored.points());
             let old = if has_children[s.bx] { nf * stored } else { 1 };
@@ -46,24 +57,31 @@ pub fn bytes(levels: &[LevelPlan], nf: usize, newrad: bool, cards: usize) -> Res
                 halos.0[o.card][s.card] += s.stored.common(&o.own).points();
             }
             let Some(up) = l.checked_sub(1).map(|u| &levels[u]) else { continue };
-            for (o, n) in restriction(plan, up, s) {
-                restricted.0[s.card][o.card] += n;
-            }
             if region == s.own {
                 continue;
             }
             let interior = bx.interior();
             if let Some(ip) = Interpolation::new(plan, up, s, false, |i| !interior.contains(i))? {
                 held[s.card] += 4 * (ip.at.len() + ip.base.len()) + 8 * (ip.weights.len() + 3 * nf * ip.patch.points());
-                for c in ip.copies(up, bx.parent, 0) {
-                    patches.0[up.spots[c.from].card][s.card] += 1;
-                }
             }
         }
+        // the exchanges: their lists, and the room they need in the mail
+        let (mut posts, mut held_twice) = (vec![(halos, Room::Halos)], Vec::new());
+        if let Some(up) = l.checked_sub(1).map(|u| &levels[u]) {
+            let (between, own, above) = (Between::new(plan, up)?, plan.cards(), up.cards());
+            posts.push((Traffic::of(&between.patches, &above, &own, cards), Room::After));
+            match &between.from_halos {
+                Some(copies) => posts.push((Traffic::of(copies, &above, &own, cards), Room::Before)),
+                // the same lists, a room of its own
+                None => held_twice.push((Traffic::of(&between.patches, &above, &own, cards), Room::Before)),
+            }
+            posts.push((Traffic::of(&between.restriction, &own, &Between::targets(up), cards), Room::Restricted));
+        }
         for c in 0..cards {
-            for t in [&halos, &patches, &restricted] {
-                held[c] += t.lists(c);
-                here[c][3] = here[c][3].max(nf * t.slots(c));
+            for (lists, (t, own)) in posts.iter().map(|p| (true, p)).chain(held_twice.iter().map(|p| (false, p))) {
+                held[c] += if lists { t.lists(c) } else { 0 };
+                let room = 3 + t.room(*own) as usize;
+                here[c][room] = here[c][room].max(nf * t.slots(c));
             }
             for (m, h) in most[c].iter_mut().zip(here[c]) {
                 *m = (*m).max(h);
@@ -71,17 +89,4 @@ pub fn bytes(levels: &[LevelPlan], nf: usize, newrad: bool, cards: usize) -> Res
         }
     }
     Ok(held.iter().zip(&most).map(|(h, m)| (h + 8 * m.iter().map(|v| v.max(&1)).sum::<usize>()) as u64).collect())
-}
-
-/// How many points of block `s` are restricted into each block of its box's parent.
-fn restriction<'a>(plan: &LevelPlan, up: &'a LevelPlan, s: &Spot) -> Vec<(&'a Spot, usize)> {
-    let b = &plan.boxes[s.bx];
-    let p = &up.boxes[b.parent];
-    let off = restrict_offset(p.n, p.h, p.origin, b.n, b.origin);
-    // the parent's points: every second one of the block's that is restricted
-    let end = |a: usize| (b.n - RESTRICT_FROM.min(b.n)).min(s.own.hi[a]);
-    let lo: [usize; 3] = std::array::from_fn(|a| (off[a] + RESTRICT_FROM.max(s.own.lo[a]).div_ceil(2) as i32) as usize);
-    let hi = std::array::from_fn(|a| ((off[a] + end(a).div_ceil(2) as i32) as usize).max(lo[a]));
-    let to = Brick { lo, hi };
-    up.spots.iter().filter(|o| o.bx == b.parent).map(|o| (o, o.own.common(&to).points())).filter(|x| x.1 > 0).collect()
 }
