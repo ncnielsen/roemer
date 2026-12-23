@@ -6,7 +6,7 @@ use super::super::route::Major;
 use super::super::stage;
 use super::super::tree::{place, spoil};
 use super::super::{err, Card, LeftOut};
-use super::{row_values, At, Block, Fluxes, Kernels, Problem, Work, FLAGS, FLUID, READ, RECOVERIES, STATES, WRITE};
+use super::{row_values, At, Block, Fluxes, Kernels, Problem, Work, FIELD, FLAGS, FLUID, READ, RECOVERIES, STATES, WRITE};
 use crate::device::PushKernelArg;
 use crate::fluid_tree::NF;
 use crate::refine_tree::band_weights;
@@ -35,6 +35,8 @@ pub(super) struct On<'a> {
     pub p: &'a Problem,
     pub bx: &'a BoxAt,
     pub refined: bool,
+    /// Points per side of its box's parent.
+    pub parent: usize,
     pub w: &'a mut Work,
 }
 
@@ -76,6 +78,29 @@ impl On<'_> {
         let mut l = s.launch_builder(&self.f.metric);
         l.arg(&self.w.vert).arg(&mut b.met).arg(&nc);
         brick!(l, b.at_cells);
+        unsafe { l.launch(blocks(b.cells.points())) }.map_err(err)?;
+        let Some(f) = &self.f.field else { return Ok(()) };
+        spoil(self.card, &mut b.vm.as_view_mut());
+        let mut l = s.launch_builder(&f.vmetric);
+        l.arg(&self.w.vert).arg(&mut b.vm).arg(&n);
+        brick!(l, b.at_points);
+        unsafe { l.launch(blocks(b.points())) }.map(|_| ()).map_err(err)
+    }
+
+    /// With a magnetic field: the field at the faces and in the cells from state `k`, as `CellFluid::refresh_fields`.
+    fn fields(&mut self, b: &Block, k: usize) -> Result<(), String> {
+        let (Some(f), Some(w)) = (&self.f.field, &mut self.w.field) else { return Ok(()) };
+        let (nc, h, s) = (self.bx.n as i32 - 1, self.bx.h, &self.card.gpu.stream);
+        spoil(self.card, &mut w.bt.as_view_mut());
+        spoil(self.card, &mut w.bc.as_view_mut());
+        let mut l = s.launch_builder(&f.face_fields);
+        l.arg(&b.mag[k]).arg(&mut w.bt).arg(&nc);
+        brick!(l, b.at_cells);
+        l.arg(&h);
+        unsafe { l.launch(blocks(b.points())) }.map_err(err)?;
+        let mut l = s.launch_builder(&f.cell_fields);
+        l.arg(&w.bt).arg(&b.met).arg(&mut w.bc).arg(&nc);
+        brick!(l, b.at_cells);
         unsafe { l.launch(blocks(b.cells.points())) }.map(|_| ()).map_err(err)
     }
 
@@ -98,6 +123,7 @@ impl On<'_> {
     pub fn stage(&mut self, b: &mut Block, stage: Stage) -> Result<(), String> {
         let Stage { k, sum: c, weight, lambda } = stage;
         self.current_metric(b, READ[k])?;
+        self.fields(b, READ[k])?;
         let (nc, h, o, p, f, card) = (self.nc(), self.bx.h, self.bx.origin, self.p, self.f, self.card);
         let (s, w) = (&card.gpu.stream, &mut *self.w);
         let (ncells, ghost, tab) = (b.cells.points(), p.ghost as i32, p.tab());
@@ -105,19 +131,38 @@ impl On<'_> {
             // what a launch leaves out is NaN in emulation
             spoil(card, &mut v.as_view_mut());
         }
-        let mut l = s.launch_builder(&f.to_prim);
-        l.arg(&b.u[READ[k]]).arg(&mut b.q).arg(&b.met).arg(&nc);
-        brick!(l, b.at_cells);
         let mut flags = w.flags.slice_mut(Self::flags(b.spot.bx, k));
-        l.arg(&h).arg(&o[0]).arg(&o[1]).arg(&o[2]).arg(&w.fp).arg(&mut flags).arg(&b.cov);
-        l.arg(&b.dye[READ[k]]).arg(&mut b.ye).arg(&mut b.lt).arg(&tab);
-        unsafe { l.launch(blocks(ncells)) }.map_err(err)?;
-        let mut l = s.launch_builder(&f.faces);
-        l.arg(&b.u[READ[k]]).arg(&b.q).arg(&b.met).arg(&mut w.faces).arg(&nc);
-        brick!(l, b.at_cells);
-        l.arg(&p.gamma).arg(&ghost).arg(&p.scheme.0).arg(&p.scheme.1).arg(&p.scheme.2).arg(&lambda).arg(&mut flags);
-        l.arg(&b.ye).arg(&b.lt).arg(&mut w.faces_ye).arg(&tab);
-        unsafe { l.launch(blocks(3 * ncells)) }.map_err(err)?;
+        let field = f.field.as_ref().zip(w.field.as_mut());
+        if let Some((f, m)) = field {
+            for v in [&mut b.mag[WRITE[k]], &mut m.fd, &mut m.g, &mut m.k] {
+                spoil(card, &mut v.as_view_mut());
+            }
+            let mut l = s.launch_builder(&f.to_prim);
+            l.arg(&b.u[READ[k]]).arg(&mut b.q).arg(&b.met).arg(&m.bc).arg(&nc);
+            brick!(l, b.at_cells);
+            l.arg(&h).arg(&o[0]).arg(&o[1]).arg(&o[2]).arg(&w.fp).arg(&mut flags);
+            l.arg(&b.dye[READ[k]]).arg(&mut b.ye).arg(&mut b.lt).arg(&tab).arg(&m.lim).arg(&b.cov);
+            unsafe { l.launch(blocks(ncells)) }.map_err(err)?;
+            let mut l = s.launch_builder(&f.faces);
+            l.arg(&b.u[READ[k]]).arg(&b.q).arg(&b.met).arg(&m.bc).arg(&m.bt).arg(&mut w.faces).arg(&mut m.fd).arg(&nc);
+            brick!(l, b.at_cells);
+            l.arg(&p.gamma).arg(&ghost).arg(&p.scheme.0).arg(&p.scheme.2).arg(&lambda);
+            l.arg(&b.ye).arg(&b.lt).arg(&mut w.faces_ye).arg(&tab);
+            unsafe { l.launch(blocks(3 * ncells)) }.map_err(err)?;
+        } else {
+            let mut l = s.launch_builder(&f.to_prim);
+            l.arg(&b.u[READ[k]]).arg(&mut b.q).arg(&b.met).arg(&nc);
+            brick!(l, b.at_cells);
+            l.arg(&h).arg(&o[0]).arg(&o[1]).arg(&o[2]).arg(&w.fp).arg(&mut flags).arg(&b.cov);
+            l.arg(&b.dye[READ[k]]).arg(&mut b.ye).arg(&mut b.lt).arg(&tab);
+            unsafe { l.launch(blocks(ncells)) }.map_err(err)?;
+            let mut l = s.launch_builder(&f.faces);
+            l.arg(&b.u[READ[k]]).arg(&b.q).arg(&b.met).arg(&mut w.faces).arg(&nc);
+            brick!(l, b.at_cells);
+            l.arg(&p.gamma).arg(&ghost).arg(&p.scheme.0).arg(&p.scheme.1).arg(&p.scheme.2).arg(&lambda).arg(&mut flags);
+            l.arg(&b.ye).arg(&b.lt).arg(&mut w.faces_ye).arg(&tab);
+            unsafe { l.launch(blocks(3 * ncells)) }.map_err(err)?;
+        }
         if let Some(outer) = &b.outer {
             let (all, faces) = (w.outer_at.len(), w.faces.slice(0..3 * FLUID * ncells));
             let to = &mut w.outer.slice_mut(all * k..all * (k + 1));
@@ -131,14 +176,24 @@ impl On<'_> {
                 unsafe { l.launch(blocks(len as usize)) }.map_err(err)?;
             }
         }
-        let mut l = s.launch_builder(&f.rhs);
-        l.arg(&b.u[READ[k]]).arg(&b.q).arg(&b.met).arg(&w.faces).arg(&mut w.k).arg(&nc);
+        let mut l = s.launch_builder(f.field.as_ref().map_or(&f.rhs, |f| &f.rhs));
+        l.arg(&b.u[READ[k]]).arg(&b.q).arg(&b.met);
+        if let Some(m) = &w.field {
+            l.arg(&m.bc);
+        }
+        l.arg(&w.faces).arg(&mut w.k).arg(&nc);
         brick!(l, b.at_cells);
         l.arg(&h).arg(&p.gamma).arg(&ghost).arg(&b.ye).arg(&b.lt).arg(&w.faces_ye).arg(&mut w.k_ye).arg(&tab);
         unsafe { l.launch(blocks(ncells)) }.map_err(err)?;
+        self.field_rates(b, READ[k])?;
+        let (s, w) = (&card.gpu.stream, &mut *self.w);
         if !p.fixed {
-            let mut l = s.launch_builder(&f.stress_cells);
-            l.arg(&b.q).arg(&b.met).arg(&mut w.cs).arg(&nc);
+            let mut l = s.launch_builder(f.field.as_ref().map_or(&f.stress_cells, |f| &f.stress_cells));
+            l.arg(&b.q).arg(&b.met);
+            if let Some(m) = &w.field {
+                l.arg(&m.bc);
+            }
+            l.arg(&mut w.cs).arg(&nc);
             brick!(l, b.at_cells);
             l.arg(&p.gamma).arg(&b.ye).arg(&b.lt).arg(&tab);
             unsafe { l.launch(blocks(ncells)) }.map_err(err)?;
@@ -153,7 +208,66 @@ impl On<'_> {
             l.arg(out).arg(start).arg(&c.0).arg(x).arg(&c.1).arg(rate).arg(&c.2).arg(&len);
             unsafe { l.launch(blocks(nv * ncells)) }.map_err(err)?;
         }
+        let Some(m) = &self.w.field else { return Ok(()) };
+        let len = b.mag[0].len() as i64;
+        let (start, x, out) = of_stage(&mut b.mag, k);
+        let mut l = s.launch_builder(&f.lin);
+        l.arg(out).arg(start).arg(&c.0).arg(x).arg(&c.1).arg(&m.k).arg(&c.2).arg(&len);
+        unsafe { l.launch(blocks(len as usize)) }.map_err(err)?;
+        self.extrapolate(b, WRITE[k])
+    }
+
+    /// With a magnetic field: the rates of A (the electric fields at the edges and the gradient of the gauge's scalar) and of Φ̃, on
+    /// state `k`, after its faces.
+    fn field_rates(&mut self, b: &Block, k: usize) -> Result<(), String> {
+        let (Some(f), Some(w), Some(params)) = (&self.f.field, &mut self.w.field, &self.p.field) else { return Ok(()) };
+        let (nc, h, ghost, s, points) = (self.bx.n as i32 - 1, self.bx.h, self.p.ghost as i32, &self.card.gpu.stream, b.points());
+        let mut l = s.launch_builder(&f.gauge);
+        l.arg(&b.mag[k]).arg(&b.vm).arg(&mut w.g).arg(&nc);
+        brick!(l, b.at_cells);
+        l.arg(&ghost);
+        unsafe { l.launch(blocks(points)) }.map_err(err)?;
+        let mut l = s.launch_builder(&f.emf);
+        l.arg(&w.fd).arg(&w.bt).arg(&b.vm).arg(&w.g).arg(&mut w.k).arg(&nc);
+        brick!(l, b.at_cells);
+        l.arg(&h).arg(&ghost).arg(&self.p.scheme.0);
+        unsafe { l.launch(blocks(3 * points)) }.map_err(err)?;
+        let mut l = s.launch_builder(&f.phi);
+        l.arg(&b.mag[k]).arg(&b.vm).arg(&mut w.k).arg(&nc);
+        brick!(l, b.at_cells);
+        l.arg(&h).arg(&ghost).arg(&params.xi);
+        unsafe { l.launch(blocks(points)) }.map(|_| ()).map_err(err)
+    }
+
+    /// The magnetic field in the outer layers of level 0, as `fluid_tree::extrapolate_mag`, in the block's own entries.
+    fn extrapolate(&self, b: &mut Block, k: usize) -> Result<(), String> {
+        let Some(f) = self.f.field.as_ref().filter(|_| !self.refined && self.p.field.is_some_and(|m| m.outer_extrapolate)) else { return Ok(()) };
+        let (nc, ghost, size) = (self.nc(), self.p.ghost as i32, b.spot.stored.size());
+        for (m, side, axis) in (1..=ghost).flat_map(|m| (0..2i32).flat_map(move |side| (0..3i32).map(move |axis| (m, side, axis)))) {
+            let mut l = self.card.gpu.stream.launch_builder(&f.extrapolate);
+            l.arg(&mut b.mag[k]).arg(&nc);
+            brick!(l, b.at_cells);
+            l.arg(&ghost).arg(&m).arg(&side).arg(&axis);
+            let across = b.points() / size[axis as usize];
+            unsafe { l.launch(blocks(FIELD * across)) }.map_err(err)?;
+        }
         Ok(())
+    }
+
+    /// The block's inactive entries of the magnetic field in state `k` from the parent at the fraction `at` of its step, as
+    /// `FluidTree::fill_ghosts`.
+    pub fn field_ghosts(&self, b: &mut Block, k: usize, at: f64, left_out: LeftOut) -> Result<(), String> {
+        let (Some(f), Some(g)) = (&self.f.field, &b.field_ghosts) else { return Ok(()) };
+        let (old, new) = if left_out == LeftOut::FieldPatches { (&g.new, &g.old) } else { (&g.old, &g.new) };
+        let (nc, w_old, w_new, ghost, off, pnc) = (self.nc(), 1.0 - at, at, self.p.ghost as i32, g.off.map(|v| v as i32), self.parent as i32 - 1);
+        let mut l = self.card.gpu.stream.launch_builder(&f.ghosts);
+        l.arg(&mut b.mag[k]).arg(&nc);
+        brick!(l, b.at_cells);
+        l.arg(old).arg(new);
+        let patch = place(&g.patch);
+        brick!(l, patch);
+        l.arg(&pnc).arg(&off[0]).arg(&off[1]).arg(&off[2]).arg(&w_old).arg(&w_new).arg(&ghost);
+        unsafe { l.launch(blocks(FIELD * b.spot.stored.points())) }.map(|_| ()).map_err(err)
     }
 
     /// The spacetime's part of stage k, at the points of the block that the box does not take from its parent.
@@ -183,16 +297,26 @@ impl On<'_> {
             b.z.swap(0, WRITE[2]);
             b.u.swap(0, WRITE[2]);
             b.dye.swap(0, WRITE[2]);
+            b.mag.swap(0, WRITE[2]);
             self.current_metric(b, 0)?;
         } else if left_out == LeftOut::KeptMetric && !self.p.fixed {
             self.metric(b, 0)?;
         }
+        self.fields(b, 0)?;
         let (nc, h, o, f, w) = (self.nc(), self.bx.h, self.bx.origin, self.f, &mut *self.w);
         let (s, ncells, tab) = (&self.card.gpu.stream, b.cells.points(), self.p.tab());
+        let mut flags = w.flags.slice_mut(Self::flags(b.spot.bx, RECOVERIES - 1));
+        if let (Some(f), Some(m)) = (&f.field, &w.field) {
+            let mut l = s.launch_builder(&f.update);
+            l.arg(&mut b.u[0]).arg(&mut b.q).arg(&b.met).arg(&m.bc).arg(&nc);
+            brick!(l, b.at_cells);
+            l.arg(&h).arg(&o[0]).arg(&o[1]).arg(&o[2]).arg(&w.fp).arg(&mut flags);
+            l.arg(&mut b.dye[0]).arg(&mut b.ye).arg(&mut b.lt).arg(&tab).arg(&m.lim).arg(&b.cov);
+            return unsafe { l.launch(blocks(ncells)) }.map(|_| ()).map_err(err);
+        }
         let mut l = s.launch_builder(&f.update);
         l.arg(&mut b.u[0]).arg(&mut b.q).arg(&b.met).arg(&nc);
         brick!(l, b.at_cells);
-        let mut flags = w.flags.slice_mut(Self::flags(b.spot.bx, RECOVERIES - 1));
         l.arg(&h).arg(&o[0]).arg(&o[1]).arg(&o[2]).arg(&w.fp).arg(&mut flags).arg(&b.cov);
         l.arg(&mut w.code).arg(&mut w.dm).arg(&mut b.dye[0]).arg(&mut b.ye).arg(&mut b.lt).arg(&tab);
         unsafe { l.launch(blocks(ncells)) }.map_err(err)?;
@@ -227,11 +351,16 @@ impl On<'_> {
         if self.p.prolongation != MC || left_out == LeftOut::FallBack {
             return Ok(());
         }
+        self.fields(b, k)?;
         let (nc, h, o, ghost, tab) = (self.nc(), self.bx.h, self.bx.origin, self.p.ghost as i32, self.p.tab());
         for (bit, mode) in [(1, MINMOD), (2, PARENT), (4, MINMOD)] {
             let w = &mut *self.w;
-            let mut l = self.card.gpu.stream.launch_builder(&self.f.ghost_check);
-            l.arg(&b.u[k]).arg(&b.q).arg(&b.met).arg(&nc);
+            let mut l = self.card.gpu.stream.launch_builder(self.f.field.as_ref().map_or(&self.f.ghost_check, |f| &f.ghost_check));
+            l.arg(&b.u[k]).arg(&b.q).arg(&b.met);
+            if let Some(m) = &w.field {
+                l.arg(&m.bc);
+            }
+            l.arg(&nc);
             brick!(l, b.at_cells);
             l.arg(&h).arg(&o[0]).arg(&o[1]).arg(&o[2]).arg(&w.fp).arg(&ghost).arg(&b.dye[k]).arg(&tab).arg(&mut w.code).arg(&bit);
             unsafe { l.launch(blocks(b.cells.points())) }.map_err(err)?;
@@ -262,6 +391,16 @@ impl On<'_> {
     pub fn gather(&self, b: &mut Block) -> Result<(), String> {
         let (s, ncells, [_, y, z]) = (&self.card.gpu.stream, b.cells.points() as i64, b.cells.size());
         let (x, y) = ((y * z) as i64, z as i64);
+        let size = b.spot.stored.size();
+        let up = [(size[1] * size[2]) as i64, size[2] as i64, 1, 0];
+        let points = b.spot.stored.points();
+        for (k, means) in b.field_means.iter_mut().enumerate() {
+            let (Some(means), Some(f)) = (means, &self.f.field) else { continue };
+            let m = means.count as i32;
+            let mut l = s.launch_builder(&f.means);
+            l.arg(&mut means.out).arg(&b.mag[0].slice(k * points..(k + 1) * points)).arg(&means.at).arg(&up[k]).arg(&m);
+            unsafe { l.launch(blocks(means.count)) }.map_err(err)?;
+        }
         for (v, nv) in self.values() {
             if let Some(means) = &mut b.means {
                 let m = means.count as i32;

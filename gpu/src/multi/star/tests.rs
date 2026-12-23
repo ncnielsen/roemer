@@ -3,7 +3,7 @@
 
 use super::super::tests::{assignments, in_order, open, ASSIGNMENTS};
 use super::*;
-use crate::fluid_tree::tests::{assert_equal, blob, differing, hot_star, totals, tree, ye_blob, FLAT};
+use crate::fluid_tree::tests::{assert_equal_mhd, blob, differing_mhd as differing, hot_star, star_field, totals, tree, twisted, ye_blob, FLAT};
 use crate::fluid_tree::GpuFluidTree;
 use crate::gpu_available;
 use numerical_relativity::hydro::eos::GammaLaw;
@@ -16,7 +16,8 @@ use numerical_relativity::hydro::fluid_scheme::{FluidScheme, Reconstruction, Rie
 use numerical_relativity::hydro::fluid_tree::stars::MovingStar;
 use numerical_relativity::mesh::refinement_tree::FollowTarget;
 use numerical_relativity::run::runner::RefinedFluidStepper;
-use numerical_relativity::spacetime::z4c::Z_KHAT;
+use numerical_relativity::hydro::mhd::MhdParams;
+use numerical_relativity::spacetime::z4c::{Z_ALPHA, Z_KHAT};
 use numerical_relativity::spacetime::z4c::{Shift, Z4cParams};
 
 const EMULATED: bool = cfg!(all(feature = "emulate", not(feature = "hip")));
@@ -68,7 +69,7 @@ impl Case {
                     state.follow_to(from, FollowTarget::Punctures(&target(s))).unwrap();
                 }
             }
-            assert_equal(&format!("{name}, step {step}"), &cpu, &one, &mut state);
+            assert_equal_mhd(&format!("{name}, step {step}"), &cpu, &one, &mut state);
             assert_eq!(state.budget.to_text(), cpu.budget.to_text(), "{name}, step {step}: one card and the processor");
             assert!(cpu.fluids.iter().flatten().flat_map(|f| f.u.iter().flatten()).all(|v| v.is_finite()), "{name}: the reference blew up");
             state
@@ -92,7 +93,7 @@ impl Case {
             b.download_into(&mut state).unwrap();
             found.values += differing(one, &state).0;
             let spacetime = state.tree.levels.iter().flatten().flat_map(|b| b.grid.raw());
-            let fluid = state.fluids.iter().flatten().flat_map(|f| f.u.iter().chain(&f.q).flatten().chain(&f.dye));
+            let fluid = state.fluids.iter().flatten().flat_map(|f| f.u.iter().chain(&f.q).flatten().chain(&f.dye).chain(&f.mag));
             found.nan += spacetime.chain(fluid).filter(|v| v.is_nan()).count();
             let reported = |f: &FluidTree| format!("{} {} {} {}", f.budget.to_text(), f.covered_resets(), f.strong_field_resets(), f.excised());
             if reported(one) != reported(&state) {
@@ -791,7 +792,7 @@ fn the_failure_ring_is_as_on_one_card() {
     }
 }
 
-/// F3-g: the bytes on each card against the estimate of `roemer check`.
+/// F3-g and F4-h: the bytes on each card against the estimate of `roemer check`.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
 fn a_stars_memory_is_as_estimated() {
@@ -804,11 +805,11 @@ fn a_stars_memory_is_as_estimated() {
         t.levels[0][0].grid.set_radpower(Some(1.0));
         FluidTree::new(t, options, |x| tov.at(x).1, Z4cParams::default(), 0.1, fixed).unwrap()
     };
-    let trees = [("coupled, WENO-Z", plain(false, wide)), ("fixed spacetime", plain(true, gamma2())), ("with a table", hot_star(&[vec![(N, 0.7, CENTRE)], vec![(33, 0.35, CENTRE)]], Prolongation::Mc))];
+    let trees = [("coupled, WENO-Z", plain(false, wide)), ("fixed spacetime", plain(true, gamma2())), ("with a table", hot_star(&[vec![(N, 0.7, CENTRE)], vec![(33, 0.35, CENTRE)]], Prolongation::Mc)), ("magnetised", (magnetised_star(0).start)())];
     for (name, ft) in &trees {
         let f = &ft.fluids[0][0];
         let table = if let numerical_relativity::hydro::eos::Eos::Tabulated(t) = &f.eos { Some(t.table.data.len()) } else { None };
-        let run = Physics { ghost: f.ghost(), table, fixed: ft.cowling, reflux: true, newrad: ft.tree.levels[0][0].grid.radpower().is_some() };
+        let run = Physics { ghost: f.ghost(), table, fixed: ft.cowling, field: ft.mhd(), reflux: true, newrad: ft.tree.levels[0][0].grid.radpower().is_some() };
         let levels: Vec<Vec<BoxAt>> = ft.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
         for points in [None, Some(8)] {
             for k in 1..=3 {
@@ -825,4 +826,243 @@ fn a_stars_memory_is_as_estimated() {
             }
         }
     }
+}
+
+// ---- F4 (section 13): the magnetic field ----
+
+const BLOB_AT: [f64; 3] = [-0.4, 0.0, 0.0];
+
+/// GF18's blob, with the limits and the extrapolation at the outer boundary or without.
+fn magnetised_blob(plain: bool, steps: usize) -> Case {
+    Case::new(&format!("magnetised blob across a box edge, limits and extrapolation {}", !plain), 0.025, steps, move || {
+        let boxes = [vec![(33, 0.1, CENTRE)], vec![(17, 0.05, [0.2, 0.0, 0.0])]];
+        let options = FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10);
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), options, blob(BLOB_AT, [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+        let params = if plain { MhdParams::plain(1.5 / 0.025) } else { MhdParams::new(1.5 / 0.025) };
+        f.enable_mhd(params, twisted(BLOB_AT, 0.15)).unwrap();
+        f
+    })
+}
+
+/// GF19's star.
+fn magnetised_star(steps: usize) -> Case {
+    let tov = Tov::solve(100.0, 2.0, STAR);
+    Case::new("magnetised star on 2 levels, coupled, PPM", 0.25, steps, move || {
+        let options = gamma2().with_scheme(scheme(Reconstruction::Ppm, Riemann::Hlle, false));
+        let mut f = FluidTree::new(tree(&[vec![(N, 1.0, CENTRE)], vec![(N, 0.5, CENTRE)]], |x| tov.at(x).0), options, |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+        f.enable_mhd(MhdParams::new(1.5 / 0.25), star_field(tov.at(CENTRE).1[4], 4.0)).unwrap();
+        f
+    })
+}
+
+/// GF20's stars, whose magnetic pressure reaches the gas pressure.
+fn strongly_magnetised(on_two: bool) -> Case {
+    use numerical_relativity::hydro::eos::{Eos, Hybrid, PiecewisePolytrope};
+    let eos = Eos::Hybrid(Hybrid { cold: PiecewisePolytrope::builtin("sly").unwrap(), gamma_th: 1.75 });
+    let tov = Tov::solve_eos(&eos, 0.0, 1.45e-3);
+    let (boxes, how) = match on_two {
+        true => (vec![vec![(N, 1.0, CENTRE)], vec![(N, 0.5, CENTRE)]], scheme(Reconstruction::WenoZ, Riemann::Hlle, true)),
+        false => (vec![vec![(33, 0.5, CENTRE)]], scheme(Reconstruction::Mp5, Riemann::Hlle, false)),
+    };
+    let make = move |a_b: f64| {
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(eos, 1e-10).with_scheme(how), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+        f.enable_mhd(MhdParams::new(3.0), star_field(tov.at(CENTRE).1[4], a_b)).unwrap();
+        f
+    };
+    // the amplitude for a largest b²/2p of about 1, as there
+    let trial = make(1.0);
+    let ratio = |(q, b): (&[f64; 5], &[f64; 3])| if q[0] > 1e-6 { 0.5 * b.iter().map(|v| v * v).sum::<f64>() / q[4] } else { 0.0 };
+    let most = trial.fluids.iter().flatten().flat_map(|f| f.q.iter().zip(&f.bc).map(ratio)).fold(0.0, f64::max);
+    Case::new(&format!("strongly magnetised SLy star, {how:?}"), 0.125, 2, move || make((1.0 / most).sqrt()))
+}
+
+/// The moving star whose ghost cells fall back, with a field.
+fn magnetised_falling_back() -> Case {
+    let star = MovingStar { tov: Tov::solve(100.0, 2.0, 7.993e-3), position: CENTRE, velocity: [-0.45, 0.0, 0.0] };
+    Case::new("moving magnetised star, MC prolongation with its fall-back", 0.25, 2, move || {
+        let boxes = [vec![(N, 1.0, CENTRE)], vec![(N, 0.5, CENTRE)], vec![(N, 0.25, CENTRE)]];
+        let mut f = FluidTree::new(tree(&boxes, |x| star.at(x).0), gamma2().with_prolongation(Prolongation::Mc), |x| star.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+        f.enable_mhd(MhdParams::new(1.5), star_field(star.at(CENTRE).1[4], 4.0)).unwrap();
+        f
+    })
+}
+
+/// The two stars whose boxes merge, with a field in each.
+fn magnetised_boxes_that_merge() -> Case {
+    let plain = boxes_that_merge();
+    Case::following("two magnetised stars whose boxes merge", plain.dt, 4, plain.follow, move || {
+        let mut f = (plain.start)();
+        let centre = |x: [f64; 3]| [9.0f64.copysign(x[0]), 0.0, 0.0];
+        let most = f.fluids.iter().flatten().flat_map(|b| b.q.iter().map(|q| q[4])).fold(0.0, f64::max);
+        let potential = |x: [f64; 3], p: f64| numerical_relativity::hydro::mhd::star_potential(x, centre(x), p, 0.04 * most, 1.0, 4.0);
+        f.enable_mhd(MhdParams::new(1.5), |x, p| [potential(x, p).0, potential(x, p).1, 0.0]).unwrap();
+        f
+    })
+}
+
+/// GF21's star with a table.
+fn magnetised_table_star() -> Case {
+    let eos = crate::eos::tests::table_eos();
+    let tov = Tov::solve_eos(&eos, 0.0, STAR);
+    Case::new("magnetised star with a table, PPM", 0.175, 2, move || {
+        let options = FluidOptions::new(eos, 1e-10).with_scheme(scheme(Reconstruction::Ppm, Riemann::Hlle, false));
+        let mut f = FluidTree::new(tree(&[vec![(N, 0.7, CENTRE)], vec![(N, 0.35, CENTRE)]], |x| tov.at(x).0), options, |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+        f.enable_mhd(MhdParams::new(1.5 / 0.175), star_field(tov.at(CENTRE).1[4], 4.0)).unwrap();
+        f
+    })
+}
+
+/// And its blob with a Y_e of its own.
+fn magnetised_electrons() -> Case {
+    Case::new("magnetised blob of high Y_e across a box edge", 0.025, 6, || {
+        let mut f = ye_blob(scheme(Reconstruction::WenoZ, Riemann::Hlle, true), Prolongation::Minmod);
+        f.enable_mhd(MhdParams::new(1.5 / 0.025), twisted(BLOB_AT, 1.5e-3)).unwrap();
+        f
+    })
+}
+
+/// F4-a, F4-b and F4-c.
+#[test]
+fn a_magnetised_star_in_blocks_matches_one_card() {
+    if !gpu_available() {
+        println!("F4 skipped: no GPU device");
+        return;
+    }
+    for plain in [false, true] {
+        let c = magnetised_blob(plain, 6);
+        let last = c.after.last().unwrap();
+        // (what an absolute rounding error in A over h² makes of the largest B)
+        let (_, divergence, _, most) = last.magnetic_diagnostics();
+        println!("F4 {}: largest div B {divergence:.1e}, largest B {most:.3}", c.name);
+        assert!(most > 0.0 && divergence < 1e-10 * most / 0.05, "{divergence}");
+        c.matches(2, about(None, 0), "one cut per box");
+        c.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+    }
+    let c = magnetised_star(2);
+    c.matches(1, about(Some(8), 0), "blocks of about 8");
+    c.matches(2, about(None, 0), "the chosen cuts");
+    c.matches(3, about(Some(12), 1), "blocks of about 12, reversed");
+    for seed in 1..=5 {
+        in_order(Some(seed));
+        c.matches(3, about(Some(8), 2), &format!("blocks of about 8, scattered, random order {seed}"));
+    }
+    in_order(None);
+    for case in [strongly_magnetised(true), strongly_magnetised(false), magnetised_falling_back(), magnetised_boxes_that_merge()] {
+        case.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+    }
+}
+
+/// F4-b, the whole matrix.
+#[test]
+#[ignore = "some minutes in emulation; run it before a merge"]
+fn a_magnetised_star_in_blocks_matches_one_card_whole_matrix() {
+    for case in [magnetised_star(2), magnetised_falling_back(), magnetised_electrons()] {
+        for block_points in [Some(8), Some(12), Some(65), None] {
+            for k in 1..=3 {
+                for (a, (order, _)) in assignments(k).iter().enumerate() {
+                    case.matches(k, about(block_points, a), &format!("blocks of about {block_points:?}, {order}"));
+                }
+            }
+        }
+    }
+}
+
+/// F4-d.
+#[test]
+fn a_magnetised_star_with_a_table_is_as_on_one_card() {
+    if !gpu_available() {
+        println!("F4 skipped: no GPU device");
+        return;
+    }
+    for c in [magnetised_table_star(), magnetised_electrons()] {
+        c.matches(2, about(None, 0), "one cut per box");
+        c.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+    }
+}
+
+/// F4-e: each mistake is noticed.
+#[test]
+fn mistakes_change_a_magnetised_star() {
+    if !gpu_available() {
+        println!("F4 skipped: no GPU device");
+        return;
+    }
+    let (blob, star, falling) = (magnetised_blob(false, 3), magnetised_star(1), magnetised_falling_back());
+    let mut unnoticed = Vec::new();
+    // (the fall-back is no mark: it shows that ghost cells fall back)
+    let wrong = [(LeftOut::FieldHalo, &blob), (LeftOut::FieldFourthLayer, &star), (LeftOut::FieldEdges, &blob), (LeftOut::FieldPatches, &blob), (LeftOut::FieldMeans, &blob), (LeftOut::FieldAtStart, &blob), (LeftOut::FallBack, &falling)];
+    for (left_out, case) in wrong {
+        let Some(found) = case.compared(2, about(Some(8), 2), left_out) else { continue };
+        println!("F4 {left_out:?}: {found:?}");
+        if found.values == 0 && found.stopped.is_none() {
+            unnoticed.push(left_out);
+        }
+    }
+    assert_eq!(unnoticed, [], "not noticed");
+}
+
+/// F4-g: a cell without primitives, and a metric that is not finite inside the excised sphere.
+#[test]
+fn a_magnetised_failure_is_named_as_on_one_card() {
+    if !gpu_available() {
+        println!("F4 skipped: no GPU device");
+        return;
+    }
+    let tov = Tov::solve(100.0, 2.0, STAR);
+    let start = |metric: bool| {
+        let mut f = FluidTree::new(tree(&[vec![(N, 1.0, CENTRE)]], |x| tov.at(x).0), gamma2(), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+        f.enable_mhd(MhdParams::new(1.5), star_field(tov.at(CENTRE).1[4], 4.0)).unwrap();
+        if metric {
+            f.set_excision(0.2, 3.0, CENTRE);
+            f.tree.levels[0][0].grid.raw_mut()[((12 * N + 12) * N + 12) * Z4C_FIELDS + Z_ALPHA] = f64::NAN;
+            f.fluids[0][0].refresh_metric(&f.tree.levels[0][0].grid);
+        } else {
+            for c in [[12, 5, 7], [12, 17, 3], [11, 20, 20]] {
+                let p = f.fluids[0][0].idx(c[0], c[1], c[2]);
+                f.fluids[0][0].u[p] = [f64::NAN; 5];
+            }
+        }
+        f
+    };
+    for metric in [false, true] {
+        let expected = GpuFluidTree::new(&start(metric)).unwrap().step(0.25).unwrap_err().to_string();
+        println!("F4 failure: {expected}");
+        for (k, options) in [(2, about(None, 0)), (2, about(None, 1)), (3, about(Some(8), 2))] {
+            let Some(cards) = open(k) else { continue };
+            let e = BlockedFluidTree::new(&start(metric), cards, options).unwrap().step(0.25).unwrap_err().to_string();
+            assert_eq!(e, expected, "{k} cards");
+        }
+    }
+}
+
+/// F4-f: GR24's run on two cards, and stopped there, on three, and on the processor.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn a_magnetised_run_file_on_several_cards_writes_the_processors_output() {
+    use crate::fluid_tree::tests::{run_file_tests::bits, MAGNETISED_RUN};
+    use numerical_relativity::run::output::RunOutput;
+    use numerical_relativity::run::runner::run_with;
+    let base = std::env::temp_dir().join(format!("nr_cards_mhd_star_{}", std::process::id()));
+    let on = |device: &str| numerical_relativity::run::runfile::parse(&format!("{}\n[device]\n{device}\n", MAGNETISED_RUN.replace("format = 2", "format = 3").replace("follow = 1\n", "follow = 1\n"))).unwrap();
+    let (cpu, two, three) = (on("kind = \"cpu\""), on("kind = \"gpu\"\ngpus = 2\nblock_points = 8"), on("kind = \"gpu\"\ngpus = 3\nblock_points = 12"));
+    let run = |dir: &str, legs: &[&numerical_relativity::run::runfile::RunFile]| {
+        let (dir, mut log) = (base.join(dir), Vec::new());
+        for (k, rf) in legs.iter().enumerate() {
+            let stop = (k + 1 < legs.len()).then_some(2);
+            run_with(rf, "star", &dir, &[], &crate::gpu_options().checkpoint_minutes(1e9).stop_after_steps(stop), |line| log.push(line.to_string())).unwrap();
+        }
+        (RunOutput::read(&dir.join("star.h5")).unwrap(), log)
+    };
+    let expected = run("cpu", &[&cpu]).0;
+    for (dir, legs) in [("two", vec![&two]), ("legs", vec![&two, &three, &cpu])] {
+        let (found, log) = run(dir, &legs);
+        assert!(log.iter().any(|l| l.contains("2 cards") || l.contains("blocks")), "{log:?}");
+        for s in ["fluid", "constraints", "magnetic"] {
+            let (a, b) = (expected.series(s).unwrap(), found.series(s).unwrap());
+            assert!(!a.rows.is_empty());
+            assert_eq!(bits(&a.rows), bits(&b.rows), "{dir}: {s}");
+        }
+    }
+    println!("F4 magnetised run file: 2 cards, and 2, 3 and the processor in turn, write the processor's output");
+    std::fs::remove_dir_all(&base).ok();
 }

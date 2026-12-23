@@ -113,7 +113,7 @@ pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
     }
     if let Some(star) = cards::star_memory(rf) {
         let options = Options { block_points: cards.block_points, ..Options::default() };
-        let run = star::Physics { ghost: star.ghost, table: star.table, fixed: star.fixed, reflux: true, newrad: true };
+        let run = star::Physics { ghost: star.ghost, table: star.table, fixed: star.fixed, field: star.field, reflux: true, newrad: true };
         for (when, boxes) in registry.box_layouts(rf).map_err(|e| e.to_string())? {
             let (blocks, bytes) = star::bytes(&placed(&boxes), run, &options, &vec![1.0; asked])?;
             line(&format!(" {when}"), blocks, &bytes);

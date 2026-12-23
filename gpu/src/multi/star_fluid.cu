@@ -16,6 +16,14 @@ extern "C" __global__ void star_means(double* __restrict__ out, const double* __
     for (int v = 0; v < nv; v++) out[t * nv + v] = 0.125 * s[v];
 }
 
+// out[t]: what one parent entry of a component x of the magnetic state (mhd.cu's mh_restrict) gets: of the vector potential the
+// mean of the two child edges at place at[t] and `up` further, of the gauge's scalar (up = 0) the child's value
+extern "C" __global__ void star_edge_means(double* __restrict__ out, const double* __restrict__ x, const int* __restrict__ at, long up, int m) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= m) return;
+    out[t] = up == 0 ? x[at[t]] : 0.5 * (x[at[t]] + x[at[t] + up]);
+}
+
 // out[t]: the sum of the four fine faces of one coarse face, the first of them entry at[t] of the register (axis * ncells + the cell
 // above the face)
 extern "C" __global__ void star_face_sums(double* __restrict__ out, const double* __restrict__ fine, const int* __restrict__ at, long x, long y, long ncells, int m, int nv) {

@@ -187,4 +187,14 @@ enum LeftOut {
     /// The first message of D Y_e in the halo cells, and among the sums of the fine faces.
     ElectronHalo,
     ElectronFaces,
+    /// Of a star's magnetic field in the halo points: the first message, the 4th layer above, what lies outside a block along two axes,
+    /// the exchange after the ghost entries at the start of a step.
+    FieldHalo,
+    FieldFourthLayer,
+    FieldEdges,
+    FieldAtStart,
+    /// The parent's magnetic field before and after its step taken for each other.
+    FieldPatches,
+    /// The first message of the restricted magnetic field.
+    FieldMeans,
 }

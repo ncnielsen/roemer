@@ -4,6 +4,7 @@
 use super::super::cuts::{Brick, Cuts, HALO};
 use super::super::layout::{BoxAt, LevelPlan, Options, Spot};
 use super::super::route::Copy;
+use super::FIELD;
 
 /// The blocks of a level's boxes, cut along x and y at even points.
 #[derive(Clone, Debug)]
@@ -127,6 +128,51 @@ impl StarPlan {
             (Brick { lo: c.map(|v| v - 1), hi: c.map(|v| v + 2) }).iter().for_each(|i| read[patch.index(i)] = true);
         }
         Some(FromCells { patch, needed: patch.iter().filter(|&i| read[patch.index(i)]).collect() })
+    }
+
+    /// Where the inactive entries of the magnetic field on the points of block `s` come from (`fluid_tree::prolong_mag`): the parent's
+    /// points. Arguments as in [`StarPlan::ghosts`]; `pn`: the parent's points per side.
+    pub fn field_ghosts(&self, s: &Spot, off: [usize; 3], ghost: usize, pn: usize) -> Option<FromCells> {
+        let nc = self.points.boxes[s.bx].n - 1;
+        let parents = Brick { lo: s.own.lo.map(|v| v / 2), hi: s.own.hi.map(|v| v.div_ceil(2)) };
+        let reach = |a: usize, v: usize| ((off[a] + v).saturating_sub(1), (off[a] + v + 3).min(pn));
+        let read: Vec<Brick> = parents
+            .iter()
+            .filter(|p| p.iter().any(|&v| 2 * v < ghost || 2 * v >= nc - ghost))
+            .map(|p| Brick { lo: std::array::from_fn(|a| reach(a, p[a]).0), hi: std::array::from_fn(|a| reach(a, p[a]).1) })
+            .collect();
+        if read.is_empty() {
+            return None;
+        }
+        let patch = Brick {
+            lo: std::array::from_fn(|a| read.iter().map(|b| b.lo[a]).min().expect("a brick")),
+            hi: std::array::from_fn(|a| read.iter().map(|b| b.hi[a]).max().expect("a brick")),
+        };
+        let mut needed = vec![false; patch.points()];
+        read.iter().flat_map(|b| b.iter()).for_each(|i| needed[patch.index(i)] = true);
+        Some(FromCells { patch, needed: patch.iter().filter(|&i| needed[patch.index(i)]).collect() })
+    }
+
+    /// `FluidTree::restrict` of the magnetic field: for every component the places of the children's entries in each block, and their
+    /// copies into the parents.
+    pub fn field_upward(&self, up: &Self, off: &[[usize; 3]], ghost: usize) -> [(Vec<Vec<i32>>, Vec<Copy>); FIELD] {
+        std::array::from_fn(|k| {
+            let (mut places, mut copies) = (vec![Vec::new(); self.spots().len()], Vec::new());
+            for (b, s) in self.spots().iter().enumerate() {
+                let bx = &self.points.boxes[s.bx];
+                let mut active = Brick { lo: [ghost; 3], hi: [bx.n - ghost; 3] };
+                if k < 3 {
+                    // (an edge ends at the next point)
+                    active.hi[k] -= 1;
+                }
+                for c in s.own.common(&active).iter().filter(|c| c.iter().all(|v| v % 2 == 0)) {
+                    let parent = std::array::from_fn(|a| off[s.bx][a] + c[a] / 2);
+                    copies.push(up.points.copy(bx.parent, parent, b, 0).reversed(places[b].len()));
+                    places[b].push(s.stored.index(c) as i32);
+                }
+            }
+            (places, copies)
+        })
     }
 
     /// `FluidTree::restrict` and `FluidTree::reflux_into_parent` of this level's boxes into the level above. `off` and `ghost` as in

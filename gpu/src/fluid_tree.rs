@@ -56,8 +56,8 @@ pub(crate) const FLUID_CELLS_SRC: &str = include_str!("fluid_cells.cu");
 /// The kernel source of the magnetic field (compiled after `fluid_cells.cu`, only for magnetised runs).
 pub(crate) const MHD_SRC: &str = include_str!("mhd.cu");
 /// mhd.cu's VMSZ (the vertex metric per point) and FDSZ (the face data after the flux).
-const VMSZ: usize = 11;
-const FDSZ: usize = 8;
+pub(crate) const VMSZ: usize = 11;
+pub(crate) const FDSZ: usize = 8;
 /// Metric values per cell (fluid.cu's MSZ) and vertex quantities per point (fluid_cells.cu's VSZ).
 pub(crate) const MSZ: usize = 53;
 pub(crate) const VSZ: usize = 46;

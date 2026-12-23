@@ -323,20 +323,20 @@ fn gpu_refined_excision_matches_cpu() {
     println!("GF9 excision on 2 levels, coupled: 0 of {total} values differ over 5 coarse steps; {held} cells at the atmosphere");
 }
 
-mod run_file_tests {
+pub(crate) mod run_file_tests {
     use crate::gpu_available;
     use numerical_relativity::run::output::RunOutput;
     use numerical_relativity::run::runner::{run_with, RunOptions};
     use std::path::Path;
 
-    fn bits(x: &[Vec<f64>]) -> Vec<u64> {
+    pub(crate) fn bits(x: &[Vec<f64>]) -> Vec<u64> {
         x.iter().flatten().map(|v| v.to_bits()).collect()
     }
 
     /// Run `text` on the processor and on the GPU into `base`/cpu and `base`/gpu, and (with `stop`) on the GPU
     /// stopped after `stop` steps and resumed into `base`/resumed; assert that every series of `series` and every
     /// file of `files` is computationally equivalent.
-    pub(super) fn compare_runs(text: &str, base: &Path, series: &[&str], files: &[&str], stop: Option<usize>) -> RunOutput {
+    pub(crate) fn compare_runs(text: &str, base: &Path, series: &[&str], files: &[&str], stop: Option<usize>) -> RunOutput {
         let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
         let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap();
         let opts = crate::gpu_options();
@@ -1808,7 +1808,7 @@ fn the_kernel_lists_name_each_kernel_once() {
 }
 
 /// Roadmap 0.10, the magnetic field on the GPU: `differing` with every box's magnetic state.
-fn differing_mhd(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
+pub(crate) fn differing_mhd(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
     let (mut diff, mut total, mut max) = differing(a, b);
     for l in 0..a.fluids.len() {
         for i in 0..a.fluids[l].len() {
@@ -1826,7 +1826,7 @@ fn differing_mhd(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
     (diff, total, max)
 }
 
-fn assert_equal_mhd(what: &str, cpu: &FluidTree, gpu: &GpuFluidTree, mirror: &mut FluidTree) -> usize {
+pub(crate) fn assert_equal_mhd(what: &str, cpu: &FluidTree, gpu: &GpuFluidTree, mirror: &mut FluidTree) -> usize {
     gpu.download_into(mirror).unwrap();
     let (diff, total, max) = differing_mhd(cpu, mirror);
     assert_eq!(diff, 0, "{what}: {diff} of {total} values differ (max |Δ| {max:.1e})");
@@ -1834,7 +1834,7 @@ fn assert_equal_mhd(what: &str, cpu: &FluidTree, gpu: &GpuFluidTree, mirror: &mu
 }
 
 /// A compact twisted vector potential about `centre` (all three components; radius 0.35), as the processor's test.
-fn twisted(centre: [f64; 3], a0: f64) -> impl Fn([f64; 3], f64) -> [f64; 3] + Sync {
+pub(crate) fn twisted(centre: [f64; 3], a0: f64) -> impl Fn([f64; 3], f64) -> [f64; 3] + Sync {
     move |x: [f64; 3], _p: f64| {
         let d: [f64; 3] = std::array::from_fn(|a| x[a] - centre[a]);
         let r = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
@@ -1844,7 +1844,7 @@ fn twisted(centre: [f64; 3], a0: f64) -> impl Fn([f64; 3], f64) -> [f64; 3] + Sy
 }
 
 /// The poloidal field of a star at the origin (IllinoisGRMHD's, n_s = 1, P_cut 4% of `pc`), amplitude `a_b`.
-fn star_field(pc: f64, a_b: f64) -> impl Fn([f64; 3], f64) -> [f64; 3] + Sync {
+pub(crate) fn star_field(pc: f64, a_b: f64) -> impl Fn([f64; 3], f64) -> [f64; 3] + Sync {
     move |x: [f64; 3], p: f64| {
         let (ax, ay) = numerical_relativity::hydro::mhd::star_potential(x, [0.0; 3], p, 0.04 * pc, 1.0, a_b);
         [ax, ay, 0.0]
@@ -1964,18 +1964,8 @@ fn gpu_strongly_magnetised_sly_star_matches_cpu() {
     }
 }
 
-/// GR24: a magnetised refined run from a run file with `device = "gpu"` (roadmap 0.10): a TOV star on two levels
-/// coupled to Z4c, the finer box following it (the magnetic state carried through the boxes' moves, which run on
-/// the processor between download and upload), `[fluid] mhd = true` with `b_max`, the `magnetic` observer: the GPU
-/// run and the GPU run stopped with a checkpoint and resumed write output computationally equivalent to the processor's.
-#[test]
-fn gpu_magnetised_run_file_matches_cpu() {
-    if !gpu_available() {
-        println!("GR24 skipped: no GPU device");
-        return;
-    }
-    let base = std::env::temp_dir().join(format!("nr_gpu_mhd_star_{}", std::process::id()));
-    let text = r#"
+/// GR24's run file.
+pub(crate) const MAGNETISED_RUN: &str = r#"
 format = 2
 [grid]
 spacing = 1.0
@@ -2002,6 +1992,19 @@ r_out = 4.0
 kind = "magnetic"
 every = 0.25
 "#;
+
+/// GR24: a magnetised refined run from a run file with `device = "gpu"` (roadmap 0.10): a TOV star on two levels
+/// coupled to Z4c, the finer box following it (the magnetic state carried through the boxes' moves, which run on
+/// the processor between download and upload), `[fluid] mhd = true` with `b_max`, the `magnetic` observer: the GPU
+/// run and the GPU run stopped with a checkpoint and resumed write output computationally equivalent to the processor's.
+#[test]
+fn gpu_magnetised_run_file_matches_cpu() {
+    if !gpu_available() {
+        println!("GR24 skipped: no GPU device");
+        return;
+    }
+    let base = std::env::temp_dir().join(format!("nr_gpu_mhd_star_{}", std::process::id()));
+    let text = MAGNETISED_RUN;
     let o = run_file_tests::compare_runs(text, &base, &["fluid", "constraints", "magnetic"], &[], Some(3));
     let m = &o.series("magnetic").unwrap().rows;
     println!(

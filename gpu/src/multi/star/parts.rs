@@ -4,7 +4,7 @@ use super::super::here::Here;
 use super::super::link::Tag;
 use super::super::route::{Mail, Parcel, Post};
 use super::super::{Card, LeftOut};
-use super::{Block, FLUID};
+use super::{Block, FIELD, FLUID};
 use crate::device::{CudaView, CudaViewMut};
 use numerical_relativity::spacetime::z4c::{Z4C_FIELDS, Z_ALPHA, Z_KHAT};
 
@@ -18,6 +18,10 @@ pub(super) enum Part {
     Spacetime,
     Metric,
     Lapse,
+    /// A_x, A_y, A_z and Φ̃; the vector potential alone; one of the four: of points.
+    Field,
+    Potential,
+    Entry(usize),
     /// The sums of four fine faces.
     FluidFaces,
     ElectronFaces,
@@ -28,7 +32,9 @@ impl Part {
     pub fn values(self) -> usize {
         match self {
             Part::Fluid | Part::FluidFaces => FLUID,
-            Part::Electrons | Part::ElectronFaces | Part::Lapse => 1,
+            Part::Electrons | Part::ElectronFaces | Part::Lapse | Part::Entry(_) => 1,
+            Part::Field => FIELD,
+            Part::Potential => FIELD - 1,
             Part::Spacetime => Z4C_FIELDS,
             Part::Metric => Z_KHAT,
         }
@@ -38,16 +44,22 @@ impl Part {
         matches!(self, Part::Fluid | Part::Electrons)
     }
 
+    /// The magnetic field.
+    pub fn of_field(self) -> bool {
+        matches!(self, Part::Field | Part::Potential | Part::Entry(_))
+    }
+
     pub fn of_faces(self) -> bool {
         matches!(self, Part::FluidFaces | Part::ElectronFaces)
     }
 
-    /// The values of a spacetime of so many points that it carries.
+    /// The values of a spacetime (a magnetic field) of so many points that it carries.
     fn fields(self, points: usize) -> std::ops::Range<usize> {
         match self {
             Part::Metric => 0..Z_KHAT * points,
             Part::Lapse => Z_ALPHA * points..(Z_ALPHA + 1) * points,
-            _ => 0..Z4C_FIELDS * points,
+            Part::Entry(k) => k * points..(k + 1) * points,
+            _ => 0..self.values() * points,
         }
     }
 }
@@ -57,6 +69,7 @@ pub(super) fn part(p: Part, b: &Block, k: usize) -> CudaView<'_, f64> {
     match p {
         Part::Fluid | Part::FluidFaces => b.u[k].as_view(),
         Part::Electrons | Part::ElectronFaces => b.dye[k].as_view(),
+        p if p.of_field() => b.mag[k].slice(p.fields(b.points())),
         _ => b.z[k].slice(p.fields(b.points())),
     }
 }
@@ -66,6 +79,7 @@ pub(super) fn part_mut(p: Part, b: &mut Block, k: usize) -> CudaViewMut<'_, f64>
     match p {
         Part::Fluid | Part::FluidFaces => b.u[k].as_view_mut(),
         Part::Electrons | Part::ElectronFaces => b.dye[k].as_view_mut(),
+        p if p.of_field() => b.mag[k].slice_mut(p.fields(points)),
         _ => b.z[k].slice_mut(p.fields(points)),
     }
 }
