@@ -38,6 +38,7 @@
 //!   ([`complex_scalar`]), the Proca field ([`proca`]), and the modules that describe the device functions of the
 //!   equation of state ([`eos`]) and of neutrinos ([`leakage`], [`m1`]).
 
+mod algebraic;
 pub mod complex_scalar;
 pub mod cosmology;
 pub mod device;
@@ -661,7 +662,7 @@ impl GpuMatter for numerical_relativity::spacetime::matter::MaxwellCleaning {
 /// The Z4c kernel source for a matter model with `nm` fields and the given CUDA
 /// device functions (`matter_stress_energy`, `matter_rhs`, `matter_radiative`).
 pub(crate) fn z4c_source(matter_cuda: &str, nm: usize) -> String {
-    format!("#define MATTER_NF {nm}\n{Z4C_SRC}\n{matter_cuda}\n")
+    format!("#define MATTER_NF {nm}\n{Z4C_SRC}\n{}\n{matter_cuda}\n", algebraic::ALGEBRAIC_SRC)
 }
 
 /// The default kernel source: Maxwell matter (6 fields); also serves vacuum runs (nf = 22).
@@ -813,6 +814,7 @@ pub struct GpuZ4c {
     weyl_fn: CudaFunction,
     sample_fn: CudaFunction,
     lsrk_fn: CudaFunction,
+    impose_fn: CudaFunction,
     /// Memory layout (see [`Storage`]).
     storage: Storage,
     /// Weyl scratch in RK4 mode: physical K_ij (6 × npts) then the Weyl
@@ -943,7 +945,7 @@ impl GpuZ4c {
 
     fn with_source(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage, src: String) -> Result<Self, String> {
         let gpu = Gpu::new()?;
-        let f = gpu.load(&src, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes", "z4c_lsrk_stage", "z4c_rk4_interior", "z4c_rk4_band"])?;
+        let f = gpu.load(&src, &["z4c_rhs_interior", "z4c_rhs_band", "axpy_to", "axpy_inplace", "kphys_kernel", "weyl_kernel", "sample_nodes", "z4c_lsrk_stage", "z4c_rk4_interior", "z4c_rk4_band", algebraic::KERNEL])?;
         Self::build(gpu, f, n, h, nf, point_major, storage)
     }
 
@@ -961,6 +963,7 @@ impl GpuZ4c {
             self.lsrk_fn.clone(),
             self.rk4_interior_fn.clone(),
             self.rk4_band_fn.clone(),
+            self.impose_fn.clone(),
         ];
         Self::build(Gpu { ctx: self.gpu.ctx.clone(), stream: self.gpu.stream.clone() }, f, n, h, self.nf, point_major, storage)
     }
@@ -998,6 +1001,7 @@ impl GpuZ4c {
             weyl_fn: f[5].clone(),
             sample_fn: f[6].clone(),
             lsrk_fn: f[7].clone(),
+            impose_fn: f[10].clone(),
             storage,
             scratch: None,
             du,
@@ -1069,7 +1073,8 @@ impl GpuZ4c {
         self.rk4_stage(First, 0.5 * dt, 0.0, true, p, eps_ko)?;
         self.rk4_stage(Middle, 0.5 * dt, 2.0, true, p, eps_ko)?;
         self.rk4_stage(Middle, dt, 2.0, true, p, eps_ko)?;
-        self.rk4_stage(Last, dt / 6.0, 1.0, true, p, eps_ko)
+        self.rk4_stage(Last, dt / 6.0, 1.0, true, p, eps_ko)?;
+        self.end_step(p)
     }
 
     /// One fused RK4 stage (kernels `z4c_rk4_interior` and `z4c_rk4_band`, roadmap 3v-d): with k = rhs(u)
@@ -1253,7 +1258,7 @@ impl GpuZ4c {
             k.arg(&mut self.u).arg(&*du).arg(b).arg(&l);
             unsafe { k.launch(blocks(self.nf * npts)) }.map_err(e)?;
         }
-        Ok(())
+        self.end_step(p)
     }
 
     /// The right-hand side, point-major.
@@ -1336,6 +1341,7 @@ pub struct RamExpansionZ4c {
     update_fn: CudaFunction,
     kphys_fn: CudaFunction,
     weyl_fn: CudaFunction,
+    impose_fn: CudaFunction,
     radpower: Option<f64>,
     /// NewRad weights over the whole grid (n³ on the GPU).
     w: CudaSlice<f64>,
@@ -1402,7 +1408,7 @@ impl RamExpansionZ4c {
             Some(s) => s.clone(),
             None => default_z4c_source(),
         };
-        let f = gpu.load(&src, &["z4c_lsrk_stage_slab", "lsrk_update_slab", "kphys_slab", "weyl_slab"])?;
+        let f = gpu.load(&src, &["z4c_lsrk_stage_slab", "lsrk_update_slab", "kphys_slab", "weyl_slab", algebraic::KERNEL])?;
         let e = |e: device::DriverError| format!("{e:?}");
         let planes = smax + 2 * SLAB_HALO;
         let ubuf = [gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?, gpu.stream.alloc_zeros::<f64>(nf * planes * nn).map_err(e)?];
@@ -1429,6 +1435,7 @@ impl RamExpansionZ4c {
             update_fn: f[1].clone(),
             kphys_fn: f[2].clone(),
             weyl_fn: f[3].clone(),
+            impose_fn: f[4].clone(),
             gpu,
             n,
             h,
@@ -1525,7 +1532,7 @@ impl RamExpansionZ4c {
         let newrad = self.radpower.is_some() as i32;
         let slabs = self.slabs();
         let (up, down, comp) = (self.up.clone(), self.down.clone(), self.gpu.stream.clone());
-        for (a, b) in LSRK_A.iter().zip(LSRK_B.iter()) {
+        for (stage, (a, b)) in LSRK_A.iter().zip(LSRK_B.iter()).enumerate() {
             let mut pending: Option<(usize, usize, usize)> = None;
             for (k, &(sa, sb)) in slabs.iter().enumerate() {
                 let kb = k % 2;
@@ -1551,6 +1558,10 @@ impl RamExpansionZ4c {
                 let mut l = comp.launch_builder(&self.update_fn);
                 l.arg(&self.ubuf[kb]).arg(&ux0).arg(&unx).arg(&self.dubuf[kb]).arg(&mut self.outbuf[kb]).arg(&dx0).arg(&dnx).arg(&ni).arg(&nfi).arg(b);
                 unsafe { l.launch(blocks(npd * nf)) }.map_err(e)?;
+                if p.impose_algebraic_constraints && stage + 1 == LSRK_A.len() {
+                    // the end of the step, slab by slab: no stencil reads the new state in this pass
+                    algebraic::impose(&comp, &self.impose_fn, &mut self.outbuf[kb].as_view_mut(), algebraic::Region::planes(sb - sa, n))?;
+                }
                 download_planes_on(&down, &self.dubuf[kb], self.du.as_mut(), n, nf, sa, sb)?;
                 pending = Some((sa, sb, kb));
             }

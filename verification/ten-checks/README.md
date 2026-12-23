@@ -20,7 +20,7 @@ A row passes only if every deciding mark passes, for Z4c and CCZ4 (plan, "Rules"
 | 7 | Gowdy, expanding | **failed** | errors 1.4 to 30 times smaller than the paper's until t = 10, but our runs end at t = 14, 16, 17, the paper's at 26 to 28 (ρ = 2, 4) |
 | 8 | Gowdy, collapsing | **failed for Z4c** (errors 2.1 to 2.6 times the paper's, mark 2); CCZ4 **passed** | order 3.98 and 3.97 |
 | 9 | damping rates | **passed**, constant mode no mark possible | largest relative error 1.3·10⁻⁴ |
-| 10 | boson and Proca stars | **failed** | two of ten printed numbers missed by 3.4 and 1.75 units of the last digit; the papers' digits are at fault as far as a second solution can tell |
+| 10 | boson and Proca stars | **failed** | two of ten printed numbers missed by 3.4 and 1.75 units of the last digit; a second, independent solution agrees with ours |
 
 Marks of rows 1 to 8 as `scripts/judge.py` counts them: 140 passed, 22 failed (1c: 2, 1d: 6, 3d: 3, 7c: 6, 8b: 5). The three passes of 4c are the ones overruled below.
 

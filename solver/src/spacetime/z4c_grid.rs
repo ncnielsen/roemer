@@ -95,6 +95,11 @@ impl Z4cGrid {
         Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None }
     }
 
+    /// Fields per point: the 22 of Z4c and the matter's.
+    pub fn fields_per_point(&self) -> usize {
+        self.stride
+    }
+
     /// Points along x, y and z.
     pub fn dims(&self) -> [usize; 3] {
         self.dims
@@ -1285,6 +1290,7 @@ impl Z4cGrid {
         let k4 = stage.rhs(params, eps_ko);
         acc.iter_mut().zip(&k4).for_each(|(a, k)| *a += k);
         self.data.iter_mut().zip(&acc).for_each(|(v, a)| *v += dt / 6.0 * a);
+        self.end_step(params);
     }
 }
 

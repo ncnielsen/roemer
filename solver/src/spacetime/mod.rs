@@ -6,6 +6,7 @@
 //! - [`damping`]: the constraint damping of the Z4 formulations and the time step it allows.
 //! - [`z4c_grid`]: [`z4c_grid::Z4cGrid`], Z4c on one grid (fourth-order finite differences, Kreiss–Oliger
 //!   dissipation, Sommerfeld/NewRad boundaries), with the constraints and the ADM quantities.
+//! - [`algebraic`]: the constraints det γ̃ = 1 and tr Ã = 0, imposed after every step as an option.
 //! - [`matter`]: the [`matter::Matter`] trait through which gravity sees any matter, with the built-in Maxwell field
 //!   and massless scalar field.
 //! - [`boundary`]: outer boundary conditions; [`linear`]: Maxwell plus linearised gravity on flat space;
@@ -16,6 +17,7 @@
 //!   perturbations (the FLRW exterior, [`cosmology::FlrwShell`], is *experimental*).
 //! - [`hyperboloidal`]: the wave equation on slices that reach null infinity (*experimental*).
 
+pub mod algebraic;
 pub mod boundary;
 pub mod cosmology;
 pub mod damping;

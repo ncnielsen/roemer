@@ -21,14 +21,20 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// A golden case, or `moving`: `fx_vacuum` with each hole a hair from where its box moves by one cell of its parent.
+/// A golden case, or `moving`: `fx_vacuum` with each hole a hair from where its box moves by one cell of its parent. With `_imposed` behind the
+/// name: with the algebraic constraints imposed after every step.
 fn the_case(name: &str) -> Case {
+    let imposed = name.strip_suffix("_imposed");
+    let name = imposed.unwrap_or(name);
     let golden = if name == "moving" { "fx_vacuum" } else { name };
     let mut c = cases().into_iter().find(|c| c.name == golden).unwrap_or_else(|| panic!("no case {name}"));
     if name == "moving" {
         let text = c.text.replace("[-2.35, 0.05, 0.05]", "[-2.79999999, 0.05, 0.05]").replace("[2.35, 0.05, 0.05]", "[2.80000001, 0.05, 0.05]");
         assert_ne!(c.text, text);
         c.text = text;
+    }
+    if imposed.is_some() {
+        c.text = c.text.replace("[evolution]\n", "[evolution]\nimpose_algebraic_constraints = true\n");
     }
     c
 }
@@ -162,6 +168,26 @@ macro_rules! golden_on_two_computers {
     ($($name:ident),* $(,)?) => { $( #[test] fn $name() { on_two_computers(stringify!($name)); } )* };
 }
 golden_on_two_computers!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum);
+
+/// The order for a step tells the other computer to impose the algebraic constraints: boxes that move, on two processes and on the processor.
+#[test]
+fn the_algebraic_constraints_are_imposed_on_both() {
+    if no_card() {
+        return;
+    }
+    let (name, dir, second) = ("moving_imposed", scratch("computers_imposed"), Second::start(false));
+    let on = |device: &str, name: &str| {
+        let out = dir.join(format!("{name}_{}", device.contains("computers")));
+        let (result, log) = run(name, &out, device, None, 1e9);
+        (digest_dir(&out, name, &result, &[]), log)
+    };
+    let (both, log) = on(&with_an_equal(&second.address), name);
+    took_part(name, &log);
+    let (processor, plain) = (on("kind = \"cpu\"", name).0, on("kind = \"cpu\"", "moving").0);
+    assert_eq!(both, processor, "two computers and the processor");
+    assert_ne!(processor.output, plain.output, "the key changes nothing");
+    let _ = std::fs::remove_dir_all(&dir);
+}
 
 /// N-c: one step on each in turn, a checkpoint between them; the last goes to the end.
 fn in_legs(tag: &str, legs: &[&str]) {

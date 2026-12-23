@@ -123,7 +123,7 @@ impl Order {
                 w.list(&s.has_older, |w, l| _ = w.list(l, |w, v| _ = w.int(*v as usize)));
             }
             Order::Step { dt, equations: e } => {
-                w.int(1).real(*dt).real(e.eps_ko);
+                w.int(1).real(*dt).real(e.eps_ko).int(e.impose as usize);
                 e.flags.iter().for_each(|v| _ = w.int(*v as usize));
                 e.numbers.iter().for_each(|v| _ = w.real(*v));
             }
@@ -151,8 +151,8 @@ impl Order {
         let order = match r.int()? {
             0 => Order::Build(Shape { t: r.real()?, plans: r.list(read_plan)?, has_older: r.list(|r| r.list(|r| Ok(r.int()? != 0)))? }),
             1 => {
-                let (dt, eps_ko, flags) = (r.real()?, r.real()?, r.three(|r| Ok(r.int()? as i32))?);
-                Order::Step { dt, equations: Equations { flags, numbers: [r.real()?, r.real()?, r.real()?, r.real()?], eps_ko } }
+                let (dt, eps_ko, impose, flags) = (r.real()?, r.real()?, r.int()? != 0, r.three(|r| Ok(r.int()? as i32))?);
+                Order::Step { dt, equations: Equations { flags, numbers: [r.real()?, r.real()?, r.real()?, r.real()?], eps_ko, impose } }
             }
             2 => Order::Move { shifts: r.list(|r| Ok(BoxMove { level: r.int()?, index: r.int()?, cells: r.three(|r| Ok(r.int()? as i64))? }))?, origins: r.list(|r| r.list(|r| r.three(|r| r.real())))? },
             3 => Order::Give { level: r.int()?, bx: r.int()?, old: r.int()? != 0, fields: r.int()?..r.int()? },

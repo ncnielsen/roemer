@@ -39,7 +39,7 @@ pub(super) fn find(root: &toml::Table, rf: &RunFile) -> Vec<String> {
     }
     if rf.evolution.cowling {
         let gauge = ["lapse", "shift", "eta"].map(|k| ("gauge", k));
-        let evolution = ["formulation", "damping", "dissipation", "dissipation_shift_weight"].map(|k| ("evolution", k));
+        let evolution = ["formulation", "damping", "dissipation", "dissipation_shift_weight", "impose_algebraic_constraints"].map(|k| ("evolution", k));
         for (t, k) in gauge.into_iter().chain(evolution) {
             if given(t, k) {
                 found.push(format!("[{t}] {k} has no effect with [evolution] cowling = true (the spacetime is not evolved): leave it out"));
@@ -171,6 +171,8 @@ mod tests {
             (&cowling, "evolution", "damping = { kappa1 = 0.1 }", "[evolution] damping"),
             (&cowling, "evolution", "dissipation = 0.2", "[evolution] dissipation"),
             (&cowling, "evolution", "dissipation_shift_weight = 0.3", "[evolution] dissipation_shift_weight"),
+            (&cowling, "evolution", "impose_algebraic_constraints = true", "[evolution] impose_algebraic_constraints"),
+            (&cowling, "evolution", "impose_algebraic_constraints = false", "[evolution] impose_algebraic_constraints"),
             (STAR, "fluid", "prolongation = \"mc\"", "[fluid] prolongation"),
             (&mhd, "fluid", "p_cut = 0.1", "[fluid] p_cut"),
             (&mhd, "fluid", "n_s = 1", "[fluid] n_s"),
@@ -200,6 +202,8 @@ mod tests {
             (STAR, "grid", "centre = [0.0, 0.0, 0.0]"),
             (HOLE, "gauge", "eta = 1.0"),
             (&refined, "evolution", "dissipation = 0.2"),
+            (&refined, "evolution", "impose_algebraic_constraints = true"),
+            (HOLE, "evolution", "impose_algebraic_constraints = false"),
             (&refined, "fluid", "prolongation = \"mc\""),
             (&refined, "observe", "centre = [0.5, 0.0, 0.0]\nfast_below_lapse = 0.5\nfast_every = 0.5"),
             (&two, "observe", "max_separation = 3.0\nretry_shrink = 0.9\nlevel = 2"),

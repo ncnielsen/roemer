@@ -1751,7 +1751,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     // gauge, and the formulation of [evolution]
     check_keys(ga, "gauge", &["lapse", "shift", "eta", "initial"])?;
     let ev = table(root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints"])?;
     use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, Shift, Z4cParams, DEFAULT_ETA};
     let lapse = text(ga, "gauge", "lapse", "1+log")?;
     let lapse = Lapse::parse(lapse).ok_or_else(|| format!("[gauge] lapse: '{lapse}' (1+log, harmonic, frozen)"))?;
@@ -1790,7 +1790,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         other => (other, ga.contains_key("eta").then_some(eta)),
     };
     let mut gauge = GaugeSpec {
-        params: Z4cParams { formulation, damping, gauge: Gauge { lapse, shift }, ko_shift_weight: 0.0 },
+        params: Z4cParams { formulation, damping, gauge: Gauge { lapse, shift }, ko_shift_weight: 0.0, impose_algebraic_constraints: false },
         pre_collapsed_lapse: pre,
         unused_eta,
     };
@@ -1798,6 +1798,11 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     // the shift-weighted dissipation σ_a = σ₀ + c_p |β^a| (arXiv:2612.25040); it lives in the gauge parameters, which
     // every right-hand side receives, so the steppers need no new argument
     gauge.params.ko_shift_weight = dissipation_shift_weight(ev)?;
+    // det γ̃ = 1 and tr Ã = 0 after every step (spacetime::algebraic), beside it for the same reason
+    gauge.params.impose_algebraic_constraints = match ev.get("impose_algebraic_constraints") {
+        None => false,
+        Some(v) => v.as_bool().ok_or("[evolution] impose_algebraic_constraints: true or false")?,
+    };
     let fluid_scheme = {
         use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
         let reconstruction = match fl.get("reconstruction") {

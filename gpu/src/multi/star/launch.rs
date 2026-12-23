@@ -283,7 +283,7 @@ impl On<'_> {
         unsafe { l.launch(blocks(points)) }.map_err(err)?;
         let (start, x, out) = of_stage(&mut b.z, k);
         let (n, band, nf, newrad) = (self.bx.n as i32, BAND as i32, NF as i32, (p.newrad && !self.refined) as i32);
-        let stage::Equations { flags: gauge, numbers, eps_ko } = &p.equations;
+        let stage::Equations { flags: gauge, numbers, eps_ko, .. } = &p.equations;
         let mut l = s.launch_builder(&f.stage);
         l.arg(x).arg(start).arg(x).arg(out).arg(&b.w);
         brick!(l, b.at_region);
@@ -342,6 +342,15 @@ impl On<'_> {
         let places = [place(&b.spot.stored), place(&band.from.patch)].concat();
         brick!(l, places);
         unsafe { l.launch(blocks(band.from.points * Z4C_FIELDS)) }.map(|_| ()).map_err(err)
+    }
+
+    /// The end of a step for state `k` of the spacetime, at the block's own points: before the exchange of the points and before the
+    /// cells' metric is taken, which reads the halo too.
+    pub fn end_step(&mut self, b: &mut Block, k: usize) -> Result<(), String> {
+        if self.p.fixed {
+            return Ok(());
+        }
+        stage::end_step(self.card, &self.p.equations, &mut b.z[k].as_view_mut(), &b.spot)
     }
 
     /// The block's ghost cells in state `k` of the fluid from the parent at the fraction `at` of its step, as

@@ -647,18 +647,27 @@ impl FluidTree {
             [0.0; 3]
         };
         let cowling = self.cowling;
-        let fill = |ft: &mut Self, frac: f64| -> Result<(), String> {
+        // `ends`: the box's step ends here (its spacetime then: Z4cGrid::end_step, before the matter takes the metric)
+        let fill = |ft: &mut Self, frac: f64, ends: bool| -> Result<(), String> {
             if let Some(p) = parent {
                 let s = p.s0 + frac * p.ds;
                 if !cowling {
                     Refined::fill_band(&mut ft.tree.levels[l][i].grid, p.pn, p.ph, offset, p.z_old, p.z_new, p.z_older, s);
+                    if ends {
+                        ft.tree.levels[l][i].grid.end_step(&ft.params);
+                    }
                 }
                 ft.metric_for_fill(l, i);
                 Self::fill_ghosts(&mut ft.fluids[l][i], p, s)?;
-            } else if ft.fluids[l][i].mhd.is_some_and(|m| m.outer_extrapolate) {
-                let f = &mut ft.fluids[l][i];
-                let (nc, g) = (f.nc, f.ghost());
-                extrapolate_mag(&mut f.mag, nc, g);
+            } else {
+                if ends && !cowling {
+                    ft.tree.levels[l][i].grid.end_step(&ft.params);
+                }
+                if ft.fluids[l][i].mhd.is_some_and(|m| m.outer_extrapolate) {
+                    let f = &mut ft.fluids[l][i];
+                    let (nc, g) = (f.nc, f.ghost());
+                    extrapolate_mag(&mut f.mag, nc, g);
+                }
             }
             Ok(())
         };
@@ -715,7 +724,7 @@ impl FluidTree {
                     if tab {
                         comb(1.0, &y0, 0.0, &y0, dt, &ky, &mut f.dye);
                     }
-                    fill(self, 1.0)?;
+                    fill(self, 1.0, false)?;
                     u1 = self.fluids[l][i].u.clone();
                     m1 = self.fluids[l][i].mag.clone();
                     y1 = self.fluids[l][i].dye.clone();
@@ -734,7 +743,7 @@ impl FluidTree {
                     if tab {
                         comb(0.75, &y0, 0.25, &y1, 0.25 * dt, &ky, &mut f.dye);
                     }
-                    fill(self, 0.5)?;
+                    fill(self, 0.5, false)?;
                     u2 = self.fluids[l][i].u.clone();
                     m2 = self.fluids[l][i].mag.clone();
                     y2 = self.fluids[l][i].dye.clone();
@@ -753,7 +762,7 @@ impl FluidTree {
                     if tab {
                         comb(1.0 / 3.0, &y0, 2.0 / 3.0, &y2, 2.0 / 3.0 * dt, &ky, &mut f.dye);
                     }
-                    fill(self, 1.0)?;
+                    fill(self, 1.0, true)?;
                 }
             }
         }

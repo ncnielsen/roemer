@@ -306,7 +306,8 @@ impl GpuRefinedTree {
         stage(self, Middle, dt, 2.0)?;
         fill(self, 1.0)?;
         stage(self, Last, dt / 6.0, 1.0)?;
-        fill(self, 1.0)
+        fill(self, 1.0)?;
+        self.levels[l][i].z.end_step(params)
     }
 
     /// `RefinedTree::advance`: box (l, i) and its subtree by dt.

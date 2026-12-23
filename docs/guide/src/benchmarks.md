@@ -29,6 +29,8 @@ You can vary the setup with these options:
   (sixth difference), the normalisation of Daverio et al.; stable for 0 ≤ σ ≤ 2/C with Courant factor C.
 - `--kappa1` sets the constraint damping κ₁; `--divide-by-lapse true` puts κ₁/α in its place
   ([constraint damping](run-files.md)). A damping too strong for the time step gives a warning, once.
+- `--impose-algebraic-constraints true` imposes det γ̃ = 1 and tr Ã = 0 after every step ([below](#with-the-algebraic-constraints-imposed));
+  the output's name then has `_imposed`.
 
 ## Settings that matter
 
@@ -72,8 +74,8 @@ A run that lives to t = 1000 is not yet accurate: at ρ = 1 and A = 0.1 the erro
 
 ## Which Z4c
 
-Papers use the name Z4c for more than one system. This solver has the one of Cao & Hilditch (2012), without their steps
-that impose the algebraic constraints. The "Z4c" of Daverio, Dirian & Mitsou (their equations with s = 1, c = 0) treats the constraints differently:
+Papers use the name Z4c for more than one system. This solver has the one of Cao & Hilditch (2012); their step that imposes
+the algebraic constraints is [an option](#with-the-algebraic-constraints-imposed). The "Z4c" of Daverio, Dirian & Mitsou (their equations with s = 1, c = 0) treats the constraints differently:
 
 | equation | this solver, as Cao & Hilditch | Daverio et al., s = 1, c = 0 |
 |---|---|---|
@@ -115,8 +117,8 @@ makes det γ̃ drift linearly). Data that satisfy the two algebraic constraints 
 
 ## The algebraic constraints
 
-Brügmann et al. impose det γ̃ = 1 and tr Ã = 0 at every step, and so do many codes; Roemer imposes them in none of its
-formulations. With BSSN a violation shows in the Hamiltonian constraint. With Z4c and CCZ4 that constraint stays small, but the metric
+Brügmann et al. impose det γ̃ = 1 and tr Ã = 0 at every step, and so do many codes; Roemer does so only on
+request ([below](#with-the-algebraic-constraints-imposed)). With BSSN a violation shows in the Hamiltonian constraint. With Z4c and CCZ4 that constraint stays small, but the metric
 error of the robust-stability test grows all the same. In a trial run at ρ = 1 that imposed both after every step, the error at
 t = 1000 was 2.7·10⁻⁸ instead of 1.6·10⁻⁶ and grew linearly. The test's noise breaks these constraints on purpose.
 
@@ -128,6 +130,21 @@ That's a shortcut, but a safe one: it gives results computationally equivalent (
 test in the repository proves it).
 
 To run them from the library instead, use `numerical_relativity::spacetime::testbeds::{Testbed, TestbedRun, run}`.
+
+## With the algebraic constraints imposed
+
+An option, off by default, imposes det γ̃ = 1 and tr Ã = 0 after every step (`--impose-algebraic-constraints true`; run files: `[evolution]
+impose_algebraic_constraints = true`, explained in [Run files](run-files.md); in code, `Z4cParams::with_impose_algebraic_constraints(true)`). It matters most for
+data that violate the two on purpose, as the robust-stability test's noise does:
+
+```sh
+roemer testbed robust-stability --rho 1,2,4 --impose-algebraic-constraints true --out results
+```
+
+The short runs converge at fourth order with the option as they do without it, for all four formulations (`solver/tests/convergence_algebraic.rs`).
+In the long run the noise then grows only linearly or less: without damping and dissipation the error of γ_xx at t = 1000 is 2.7·10⁻⁸ instead of 1.6·10⁻⁶ (Z4c, ρ = 1), and between
+t = 500 and 1000 it grows at most two-fold instead of eleven-fold, at ρ = 1, 2 and 4, with Z4c and CCZ4. The other failures named above stay as they are with the option: expanding
+Gowdy ends at the same times, the gauge waves in the puncture gauge behave the same, and the errors of collapsing Gowdy change by 3 % at most (`verification/algebraic-constraints/README.md`).
 
 ## Results
 

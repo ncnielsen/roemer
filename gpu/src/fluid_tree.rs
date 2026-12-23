@@ -1705,7 +1705,7 @@ impl GpuFluidTree {
 
     /// Box (l, i)'s band (unless Cowling) and ghost cells from its parent at parent-step fraction `sp` (its
     /// ghost cells only with `band` false), as `FluidTree`'s `fill` and `fill_ghosts`.
-    fn fill(&mut self, l: usize, i: usize, sp: f64, band: bool) -> Result<(), String> {
+    fn fill(&mut self, l: usize, i: usize, sp: f64, band: bool, ends: bool) -> Result<(), String> {
         let s = self.stream();
         let (lo, hi) = self.boxes.split_at_mut(l);
         let c = &mut hi[0][i];
@@ -1713,6 +1713,9 @@ impl GpuFluidTree {
         if let (true, Some(cs), Some(ps), Some((f_fill, _))) = (band, c.space.as_mut(), p.space.as_ref(), self.k.band.as_ref()) {
             let older = (cs.older.as_ref().unwrap(), cs.has_older);
             fill_band(f_fill, &mut cs.z, ps.old.as_ref().unwrap(), ps.new.as_ref().unwrap(), older, p.n, cs.stencil.as_ref().unwrap(), sp)?;
+            if ends {
+                cs.z.end_step(&self.params)?;
+            }
         }
         let (w_old, w_new) = (1.0 - sp, sp);
         let (nc, pnc, ghost) = (c.nc as i32, p.nc as i32, c.ghost as i32);
@@ -1790,7 +1793,7 @@ impl GpuFluidTree {
         let s = self.stream();
         // the ghosts at the start of the step (the parent may have been corrected since the last fill)
         if l > 0 {
-            self.fill(l, i, s0, false)?;
+            self.fill(l, i, s0, false, false)?;
         }
         {
             let b = &mut self.boxes[l][i];
@@ -1861,8 +1864,11 @@ impl GpuFluidTree {
                 lin(&s, &k.lin, &mut b.dye, &b.y0, a, yy, bw, &w.kye, c, cells)?;
             }
             if l > 0 {
-                self.fill(l, i, s0 + frac * ds, true)?;
-            } else if let (Some(mk), Some(mw)) = (self.k.mhd.as_ref(), self.w.mhd.as_ref()) {
+                self.fill(l, i, s0 + frac * ds, true, stage == 2)?;
+            } else if let Some(sp) = self.boxes[l][i].space.as_mut().filter(|_| stage == 2) {
+                sp.z.end_step(&self.params)?;
+            }
+            if let (true, Some(mk), Some(mw)) = (l == 0, self.k.mhd.as_ref(), self.w.mhd.as_ref()) {
                 // IllinoisGRMHD's outer boundary for A_i and Φ̃ (fluid_tree::extrapolate_mag): layer by layer, +x, +y,
                 // +z, then −x, −y, −z, one launch each (in stream order)
                 if mw.outer_extrapolate {

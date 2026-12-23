@@ -411,6 +411,7 @@ fn step_prescribed_lapse(g: &mut Z4cGrid, test: Testbed, t: f64, dt: f64, params
     let k4 = g.rhs(params, eps_ko);
     g.raw_mut().iter_mut().enumerate().for_each(|(i, v)| *v = y0[i] + dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
     set_lapse(g, t + dt);
+    g.end_step(params);
 }
 
 /// A testbed run that did not reach its end.
@@ -430,7 +431,13 @@ impl std::fmt::Display for Ended {
 /// Run a testbed; `row` is called at t = 0 and every `every` crossing times. Stops early if the state stops being finite
 /// (the paper's "or until the code crashes"; looked at with the output), or before a step that the constraint damping makes
 /// unstable ([`TestbedRun::damping_load`]).
-pub fn run(r: &TestbedRun, mut row: impl FnMut(&TestbedRow)) -> Result<(), Ended> {
+pub fn run(r: &TestbedRun, row: impl FnMut(&TestbedRow)) -> Result<(), Ended> {
+    run_with(r, |params| params, row)
+}
+
+/// [`run`] with the parameters of its evolution changed by `change`: for settings that [`TestbedRun`] does not have, such as
+/// [`Z4cParams::with_impose_algebraic_constraints`].
+pub fn run_with(r: &TestbedRun, change: impl FnOnce(Z4cParams) -> Z4cParams, mut row: impl FnMut(&TestbedRow)) -> Result<(), Ended> {
     let mut g = initial_grid(r.test, r.rho);
     if r.formulation == Formulation::Bssn {
         // BSSN has no Θ: the robust-stability noise on it would sit unevolved in K = K̂ + 2Θ of the monitor
@@ -438,7 +445,7 @@ pub fn run(r: &TestbedRun, mut row: impl FnMut(&TestbedRow)) -> Result<(), Ended
             *v = 0.0;
         }
     }
-    let params = r.params();
+    let params = change(r.params());
     let dx = 1.0 / (50 * r.rho) as f64;
     let dt = r.test.courant() * dx;
     let steps_per_out = (r.every / dt).round() as usize;
