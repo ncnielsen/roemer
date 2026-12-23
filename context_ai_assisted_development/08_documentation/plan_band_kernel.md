@@ -77,4 +77,16 @@ at the branch's head:
 
 ## Results
 
-To be filled in.
+On the emulated card (kernels run on the processor), 23 December 2026:
+
+| | result |
+|---|---|
+| B1 | passed: 12 boxes (cubes, unequal sides, boxes no wider than two bands) |
+| B2 | 0 values differ in the tests run: GR1, GR2, GR3, GR7, GR8 (with step 1); GR1, GR26, GR27, GF6, GF17, GF19, GF21 and the magnetised blob, and four of GF34's seven cases (with step 2). Stopped unfinished to save time: GR4, GR5, the rest of GF34. The whole suite is still to run |
+| B3 | passed: `golden_gpu` 22 of 22, no recorded file touched |
+| B4 | passed: the diff changes how a thread finds its point, and takes out `mh_entry` and the clearing of `code` in the check, both no longer needed |
+| B5 | passed: no allocation in the diff |
+| B6–B8 | open: need the RTX 4090 |
+| B9 | the digests are the same on small boxes: stars before and after step 2, vacuum before and after step 1; on the RTX 4090 open |
+
+The code compiles for CUDA and HIP on the Rust side (`cargo check`); the kernels have not yet been compiled by either vendor's compiler.
