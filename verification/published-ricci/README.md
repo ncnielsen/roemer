@@ -45,3 +45,5 @@ linearly growing short waves; with a tenth of the noise the ratio is 4.0.
 *Hypothesis:* this is the scatter from rounding, not the term. *Test:* the evolved form once more with the initial values changed in their last digit only (`NOISE=1`, which adds and subtracts the flat values). *Supported* if two runs of the same form differ by a similar factor (more than half of the difference
 between the forms); *refuted* if they agree to a tenth of it.
 
+*The test as written was void:* with `NOISE=1` the subtraction and addition are exact, the initial values do not change, and the runs repeat the first ones in every digit. It is repeated with `NOISE=1.00001` (a relative change of 1e-5 in the noise, in the last digits of the values near 1), with the same criterion.
+
