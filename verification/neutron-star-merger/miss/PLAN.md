@@ -91,3 +91,9 @@ If E holds, the outer levels carry most of the error, the old N = 96 was late be
 If the runs are too slow to reach the merger, the difference of r²ω at t = 600 is judged instead: E demands that E2 lies above E1 by more than N = 64 lies above N = 128 (0.4 %).
 *Prediction for η* (from the published trend): E4 earlier than E3, by 0.1 to 0.3 ms.
 D0 to D4 are replaced by these; D3 (one static box) and D4 (half the step) follow on E1's grid if time allows. The stopping rules stand.
+
+# Amendment 2 (23 December 2026, before any of the runs E1 to E5)
+- E4 cannot have η = 0.5: with a coarsest step of 6 the damping would be unstable (η Δt = 3; the program refuses more than 2). **E4 is E1 with η = 0.05**, so that E4, E1, E3 have η = 0.05, 0.15, 0.25. *Prediction:* later with smaller η, by 0.05 to 0.2 ms over this range.
+- **E5 is E2 with η = 0.05.** Reason: in E2 η Δt = 1.8 on the coarsest level, where the third-order step no longer damps the shift smoothly (its factor is −0.15 instead of 0.17); the old N = 96 stood at 2.0, the two others at 1.5. E5 against E4
+  shows the outer spacing with η Δt small (0.6 and 0.3). If E2 − E1 is large and E5 − E4 is not, the cause is the damping's step on the coarsest level and not the spacing as such.
+- Order: E1 and E2 together, then E4 and E5, then E3.
