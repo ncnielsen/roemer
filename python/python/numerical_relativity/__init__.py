@@ -55,6 +55,7 @@ __all__ = [
     "RunError",
     "OutputError",
     "WaveformError",
+    "ExtensionError",
 ]
 
 __version__ = _core.version()
@@ -100,9 +101,13 @@ class WaveformError(RoemerError, ValueError):
     """A ``waves`` series that cannot be analysed."""
 
 
+class ExtensionError(RoemerError, RuntimeError):
+    """An extension built into the module that cannot be registered (two of them claim one kind or table)."""
+
+
 # The compiled core raises one exception, _core.CoreError(kind, message); the kind is that of the core's error
 # (numerical_relativity::Error, one per variant: RunFile and Eos "run_file", InitialData, Checkpoint, Device, Output,
-# Waveform, Extension "extensions"; Numerics and the rest "run"). Kinds without a class here raise RoemerError.
+# Waveform, Extension "extensions"; Numerics and the rest "run").
 _ERRORS = {
     "run_file": RunFileError,
     "device": DeviceError,
@@ -111,6 +116,7 @@ _ERRORS = {
     "run": RunError,
     "output": OutputError,
     "waveform": WaveformError,
+    "extensions": ExtensionError,
 }
 
 
@@ -287,11 +293,11 @@ def check(
 
 def run(
     path: Optional[PathLike] = None,
+    *,
     out: PathLike = "results",
     device: Optional[str] = None,
     progress: Optional[Callable[[str], None]] = None,
     name: Optional[str] = None,
-    *,
     text: Optional[str] = None,
 ) -> Path:
     """Run a run file (format 3, or format 2), as ``roemer run`` does, and return the path of its HDF5 output.
@@ -327,7 +333,7 @@ def run(
         return Path(_core.run(t, n, str(out), device, progress))
 
 
-@dataclass
+@dataclass(frozen=True)
 class Results:
     """The output of one run (one HDF5 file), as returned by :func:`load`.
 
@@ -385,7 +391,7 @@ def load(path: PathLike) -> Results:
     return Results(p, series, attrs)
 
 
-@dataclass
+@dataclass(frozen=True)
 class Waves:
     """The waveform analysis of a ``waves`` observer, as returned by :func:`waves`.
 
@@ -413,6 +419,7 @@ class Waves:
 
 def waves(
     results: Union[Results, PathLike, None] = None,
+    *,
     mass: Optional[float] = None,
     order: int = 2,
     series: str = "waves",

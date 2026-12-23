@@ -25,6 +25,8 @@ All notable changes are recorded here. The format follows
   `Observer` and `Extension`, the build functions of the registry, the initial data, stars and boxes, and the GPU crate. In an extension, change the return types to
   `numerical_relativity::Result<…>`; `Err("text".into())` and `?` on a `Result<_, String>` stay as they are. The kind that an extension names (`Error::device("…")`) now arrives with
   the caller of the run and as the exception in Python; an error without one gets the kind of the place that called the function. The messages are the same.
+- **Python: only the file is a positional argument.** Give the rest by name: `nr.run("star.toml", out="results")`, `nr.waves(res, mass=1.0)`. `Results` and `Waves`
+  cannot be reassigned, as `Check` already.
 - **`roemer` refuses what it does not know,** in every command and in `roemer cluster`: an option, a command, a second file or a value it cannot read is named, with exit
   code 2, and nothing runs. Until now an unknown option of `run` and `check` was taken for a file, `check --out` and `run --rerun --from` passed over an option, and
   `roemer cce --l-max 2.5` computed with 2.
@@ -35,6 +37,7 @@ All notable changes are recorded here. The format follows
 - **`roemer waves --out` that cannot write its file** (too few radii to extrapolate) is an error; it ended with exit code 0 and no file.
 
 ### Added
+- **Python: `ExtensionError`**, for extensions built into the module that cannot be registered together; until now a plain `RoemerError`, which still catches it.
 - **A run on several cards measures what it is planned with** (tested in emulation only). At its start it times each card, the copies
   between cards and the cable between two computers, and asks for the free memory of cards and processor. From these it chooses the cuts, each card's share, and the
   levels left whole on one card. The log and `roemer check` list every number with its source and say what limits the run: GPU speed,

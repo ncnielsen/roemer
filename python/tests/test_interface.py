@@ -31,16 +31,51 @@ every = 0.5
 
 
 def test_exceptions_hierarchy():
-    for e in (nr.RunFileError, nr.DeviceError, nr.InitialDataError, nr.CheckpointError, nr.RunError, nr.OutputError, nr.WaveformError):
+    for e in (nr.RunFileError, nr.DeviceError, nr.InitialDataError, nr.CheckpointError, nr.RunError, nr.OutputError, nr.WaveformError, nr.ExtensionError):
         assert issubclass(e, nr.RoemerError)
     # the classes of 0.9 still catch them
     for e in (nr.RunFileError, nr.DeviceError, nr.OutputError, nr.WaveformError):
         assert issubclass(e, ValueError)
-    for e in (nr.InitialDataError, nr.CheckpointError, nr.RunError):
+    for e in (nr.InitialDataError, nr.CheckpointError, nr.RunError, nr.ExtensionError):
         assert issubclass(e, RuntimeError)
     import roemer
 
     assert roemer.RunFileError is nr.RunFileError and roemer.Check is nr.Check
+
+
+def test_only_the_file_is_positional():
+    """Every other argument is given by its name, so that one can be added or moved later."""
+    import inspect
+
+    for f, first in ((nr.check, "path"), (nr.run, "path"), (nr.load, "path"), (nr.waves, "results")):
+        p = inspect.signature(f).parameters
+        assert [k for k, v in p.items() if v.kind is not v.KEYWORD_ONLY] == [first], f.__name__
+    with pytest.raises(TypeError):
+        nr.run("star.toml", "results")
+    with pytest.raises(TypeError):
+        nr.waves(BINARY, 1.01)
+
+
+def test_what_is_returned_cannot_be_reassigned():
+    import dataclasses
+
+    c = nr.check(text=STAR)
+    r = nr.load(BINARY)
+    w = nr.waves(r, mass=1.01, order=1)
+    for x, field in ((c, "name"), (c.grid, "points"), (r, "series"), (w, "e_rad")):
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            setattr(x, field, None)
+
+
+def test_every_kind_of_the_core_has_a_class():
+    """The kinds that python/src/lib.rs gives (`kind_of`) are those of the classes, each class once."""
+    import re
+
+    rust = (REPO / "python" / "src" / "lib.rs").read_text()
+    body = rust[rust.index("pub fn kind_of") :]
+    body = body[: body.index("\n}\n")]
+    kinds = set(re.findall(r'=> "(\w+)"', body))
+    assert kinds == set(nr._ERRORS) and len(set(nr._ERRORS.values())) == len(kinds)
 
 
 def test_check_structured(tmp_path):

@@ -60,9 +60,9 @@ print(res.series["fluid"]["rho_c"])           # the central density over time, a
 | | |
 |---|---|
 | `nr.check(path)` | check a run file and describe it: kind, grid, memory, warnings (a `Check`) |
-| `nr.run(path, out="results", device=None)` | run it; started again, it continues from its checkpoint |
+| `nr.run(path, *, out="results", device=None)` | run it; started again, it continues from its checkpoint |
 | `nr.load(path)` | read a run's output: `.series` (NumPy arrays) and `.attrs` |
-| `nr.waves(res, mass)` | gravitational waveforms of a loaded output: radiated energy and angular momentum, extrapolated modes and strain |
+| `nr.waves(res, mass=M)` | gravitational waveforms of a loaded output: radiated energy and angular momentum, extrapolated modes and strain |
 | `nr.version()`, `nr.gpu_available()` | the version, and whether a graphics card can be used |
 
 `check` and `run` also take the run file's text: `nr.check(text=...)`. A wrong file raises `nr.RunFileError` with

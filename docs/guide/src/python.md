@@ -45,9 +45,9 @@ import roemer as nr
 | Function | What it does |
 |---|---|
 | `nr.check(path)`, `nr.check(text=...)` | Parses and checks a run file as `roemer check` does, without running it, and returns a `Check` (below). `data=True` also sets up the initial data, as `roemer check --data`. |
-| `nr.run(path, out="results", device=None, progress=None, name=None)`, `nr.run(text=..., name=...)` | Runs a run file (format 3, or 2) as `roemer run` does and returns the path of its output, `out/<name>.h5`. Resumable: started again, a run continues from its checkpoint in `out/checkpoints/`. |
+| `nr.run(path, *, out="results", device=None, progress=None, name=None)`, `nr.run(text=..., name=...)` | Runs a run file (format 3, or 2) as `roemer run` does and returns the path of its output, `out/<name>.h5`. Resumable: started again, a run continues from its checkpoint in `out/checkpoints/`. |
 | `nr.load(path)` | Reads a run's output into a `Results`: `.series` (series name → column name → NumPy array), `.attrs` (version, git commit, the run file's text, the result). |
-| `nr.waves(results, mass, order=2, series="waves", omega0=None)` | The waveform analysis of `roemer waves`, with the same numbers, of a `Results` or an output's path: radiated energy and J_z per radius and extrapolated to infinity, and the extrapolated modes and strain. |
+| `nr.waves(results, *, mass, order=2, series="waves", omega0=None)` | The waveform analysis of `roemer waves`, with the same numbers, of a `Results` or an output's path: radiated energy and J_z per radius and extrapolated to infinity, and the extrapolated modes and strain. |
 | `nr.version()`, `nr.extensions()`, `nr.gpu_available()` | The software's version, the extensions built in, whether a GPU can be opened. |
 
 **Run files.** A run file is given as a path (a `str` or a `pathlib.Path`) or as its text with `text=`; the run's
@@ -82,11 +82,12 @@ software are subclasses of `RoemerError`:
 | `RunError` | the run failed while evolving | `RuntimeError` |
 | `OutputError` | an output file that cannot be read, or a series it does not have | `ValueError` |
 | `WaveformError` | a `waves` series that cannot be analysed | `ValueError` |
+| `ExtensionError` | an extension built into the module cannot be registered (two claim one kind or table) | `RuntimeError` |
 
 A missing file is `FileNotFoundError`. The class is the kind of the core's error (`numerical_relativity::Error`, see
 [Using the library](library.md#errors)), not read from its message: `RunFile` (and `Eos`) is `RunFileError`,
 `InitialData` `InitialDataError`, `Checkpoint` `CheckpointError`, `Device` `DeviceError`, `Output` `OutputError`,
-`Waveform` `WaveformError`; a failure while evolving (`Numerics`) and anything else is a `RunError`.
+`Waveform` `WaveformError`, `Extension` `ExtensionError`; a failure while evolving (`Numerics`) and anything else is a `RunError`.
 
 **Devices.** With `device=None` a run uses the run file's `[device] kind`. A run file that asks for the GPU
 runs on the processor when no GPU is present (a progress line says so; the results are the same, only slower).
