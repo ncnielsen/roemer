@@ -237,3 +237,10 @@ so the energy about 0.7 to 1 % too small. This shift is stated beside the verdic
 all five have 6 or more, but both runs must be judged alike. So the straight line in 1/R goes through r = 25, 30, 35, 40. Mark, tolerance, tapers and cut-off stay. The value with all five spheres is reported, not judged.
 The shorter line leaves more of the extrapolation's error: this is said beside the verdict. The factor of the note above changes little (constant signal: 0.4 % too small instead of 0.34 %).
 **Also said beside the verdict:** the resolution of the holes, 8 cells (n97) and 6.4 cells (n77) per mass; holes of that resolution drifted in another test (diag/runaway-hole-0.15). Their centre and the merger times of the two runs are looked at first.
+
+## The amendment of 17:25 is withdrawn, 17:35, still before any wave of the two runs was read
+
+**Its reason was wrong.** The program takes a box only if the radius is *smaller* than half-width − 3 cells (`waves_row` in `solver/src/run/runner.rs`, read at 23920f156230, the commit of the run). For n97 that is 45 < 45, which is false: r = 45 is taken
+on the coarsest level (spacing 2), 25 cells inside its face, and does not have the fault. The laptop session saw this; my list had counted "3 or more". In n77 r = 45 is on the coarsest level too (spacing 2.5, 20 cells inside).
+**So the plan as first written holds: all five spheres, r = 25 to 45, in both runs**, and `tools/headon_energy.py` is again the file from before. Said beside the verdict: r = 45 lies on twice the spacing of the other four (in both runs alike), and the energy
+from r = 25 to 40 alone, reported, not judged. What the amendment says about the holes' resolution, their centre and the merger times stays.
