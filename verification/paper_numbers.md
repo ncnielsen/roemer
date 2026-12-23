@@ -325,6 +325,27 @@ Cell-centred points, fourth order, RK4, Courant factor 0.25 (noise: 0.5, as ours
 - *Changed after the first try of G7* (all four expanding runs stopped at t = 1.8 to 3, earlier with a smaller step or more points; at ρ = 2 the error was 2·10⁻⁶ until just before): the lapse √g_xx answers only to waves along x, but this program has four points in y and z too, where rounding can grow. I suspect the set-up, not the scheme.
   A fifth switch, in a second copy, repeats one line of points across y and z after every substep, so that the run is one-dimensional as ours. The predictions stay as they are. If the runs still stop before t = 4, the suspicion is wrong.
 
+### Results of step 2
+
+**These Gowdy runs are of the switched copy, not of the published GR-Athena++.** With all switches off the copy repeats the published program digit for digit (gauge wave, two crossing times).
+
+**G7, expanding Gowdy, held.** Θ and Γ̂ damped at 2κα, K̂ gains +καΘ, κ = 1; output every 0.05. The first runs, with points in y and z free, stopped at t = 1.8 to 3; with one line copied across they do not, so the suspicion about the set-up was right.
+
+| | 2κα Δt = 2.785 passed at t | last finite output: GR-Athena++, switched | ours |
+|---|---|---|---|
+| ρ = 1, Courant factor 0.25 | 13.5 | 13.8 | 13.8 |
+| ρ = 1, 0.125 | 14.95 | 15.15 | 15.15 |
+| ρ = 2, 0.25 | 14.95 | 15.15 | 15.15 |
+| ρ = 1, κ/α | never | runs to the planned end, t = 40 | 37 |
+| ρ = 2, κ/α | never | runs to the planned end, t = 40 | 37 |
+
+| error of g_xx | t = 5 | t = 10 | t = 12 |
+|---|---|---|---|
+| ρ = 1: GR-Athena++, switched; ours | 0.0321; 0.0311 | 5.19; 4.78 | 35; 30 |
+| ρ = 2: GR-Athena++, switched; ours | 0.00188; 0.00216 | 0.230; 0.331 | 1.07; 2.08 |
+
+With κ/α the relative error of g_xx passes a half at t = 27 (ρ = 1) and 32 (ρ = 2), so the last part of those runs is wrong, though finite.
+
 ## Left for the next steps of D72
 
 - Correct the statements listed under "What this says about our own statements" (not done here).
