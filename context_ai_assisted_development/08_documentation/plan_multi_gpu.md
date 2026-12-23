@@ -1038,6 +1038,12 @@ Whole runs of 250 M in hours, and what an infinitely fast link would save:
 
 - All four are phases in which the quickest plan does not fit a card, so that shares are cut down until one does. The search finds better ones for B and worse ones for C. **Known limit:** with too little memory and a slow cable the plan can be up to a fifth slower than one the earlier search found; it is not the quickest that fits. Trying every share both with levels on fewer cards and with every level on all cards changed none of the 902 plans, so that was left out.
 
+**Written a third time, with the corrected planner of 4s (23 December).** T-a: met, A +3.4 to +5.6 %, B +4.8 to +5.5 %. T-b and T-c: met. The limit above is gone for the C runs: 2.29 h on two and on four H100 at 2.5 Gbit/s, as the earlier search found. The cause was not the shares: see 4s, results, (e). The B runs at 1 Gbit/s take 29.4 and 30.6 h.
+
+- Of the 902 phases none is more than 1 % slower than in the second file, three are 5 to 16 % quicker.
+- Against the first file 61 phases are 1 to 7 % slower, 66 more than 1 % quicker; of the whole runs one is more than 1 % slower (B on four H100 at 2.5 Gbit/s, +1.9 %). The phases looked at have two causes. The 10 % rule (P-k): a card keeps a part though the run would be up to 10 % quicker without it, as in layout B with two merged levels on two H100 at 1 Gbit/s, 15.23 s per step on both against 14.24 s on one. And the delay of each message, which now also counts on an infinitely fast link.
+
+
 ### 4s. The planner on a real card: what it missed, and why. Marks fixed before the code (23 December)
 
 **Measured on the RTX 4090** (377ae51f, 07:57 to 08:03, the processor busy with other work at a load of about 55, the card idle otherwise):
@@ -1083,6 +1089,8 @@ P-a's and P-c's misses stay on record as they are.
 | O-a, O-d's time and memory on the card, O-e on the card | **not run** (needs the card) |
 | O-b | **missed as worded:** within 2.5 % for blocks at least 16 points thick, but up to 7.6 % for blocks of 8 to 12 points (the first formula was 3.7 % off for a whole box of 24³ too) |
 | O-c | met: 193³ -3.7 %, R1 apart +4.9 %, merged +8.6 %, with 117 µs per launch, 14.61 ns per point and 20.9 ns more at the outer boundary. The time per band point is fitted to the merged boxes, as before |
+| O-f | met: C at 2.5 Gbit/s 2.294 h on two H100 and 2.291 h on four (earlier search 2.29 h both); none of the 902 phases more than 0.7 % slower than without the change |
+| O-g | met in emulation, 0 values differ: `multi::`, `cosmology::` and refusal tests 80 passed, golden runs on several cards 21, on two computers 10 (17 and 4 tests ignored, for cards or a quiet machine, not run) |
 | O-d in emulation | met: every byte is given back after each of two measurements |
 | C-d (4l) | **no longer met on level 1** of B merged, 1 : 0.6, 2.5 Gbit/s: 0.283 s against 0.236 s for that level cut for itself, now that its boundary counts. The cuts are the same as before; with the other ones the whole step would take 156.25 s, not 156.17 s. The test now asks for that |
 
