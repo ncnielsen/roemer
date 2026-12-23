@@ -6,7 +6,7 @@ use super::super::route::Major;
 use super::super::stage;
 use super::super::tree::{place, spoil};
 use super::super::{err, Card, LeftOut};
-use super::{row_values, At, Block, Fluxes, Kernels, Problem, Work, FIELD, FLAGS, FLUID, READ, RECOVERIES, STATES, WRITE};
+use super::{row_values, At, Block, Fluxes, Kernels, Problem, Work, FIELD, FLAGS, FLUID, READ, DEPTHS, FLOWING, RADIATION, RECOVERIES, SPECIES, STATES, WRITE};
 use crate::device::PushKernelArg;
 use crate::fluid_tree::NF;
 use crate::refine_tree::band_weights;
@@ -88,7 +88,7 @@ impl On<'_> {
     }
 
     /// With a magnetic field: the field at the faces and in the cells from state `k`, as `CellFluid::refresh_fields`.
-    fn fields(&mut self, b: &Block, k: usize) -> Result<(), String> {
+    pub fn fields(&mut self, b: &Block, k: usize) -> Result<(), String> {
         let (Some(f), Some(w)) = (&self.f.field, &mut self.w.field) else { return Ok(()) };
         let (nc, h, s) = (self.bx.n as i32 - 1, self.bx.h, &self.card.gpu.stream);
         spoil(self.card, &mut w.bt.as_view_mut());
@@ -199,6 +199,7 @@ impl On<'_> {
             unsafe { l.launch(blocks(ncells)) }.map_err(err)?;
         }
         if !p.fixed {
+            self.radiation_stress(b)?;
             self.spacetime(b, k, c)?;
         }
         for (states, rate, nv) in [(&mut b.u, &self.w.k, FLUID), (&mut b.dye, &self.w.k_ye, 1)].into_iter().take(1 + p.table as usize) {
@@ -405,10 +406,10 @@ impl On<'_> {
             if let Some(means) = &mut b.means {
                 let m = means.count as i32;
                 let mut l = s.launch_builder(&self.f.means);
-                l.arg(&mut means.out[v]).arg(if v == 0 { &b.u[0] } else { &b.dye[0] }).arg(&means.at).arg(&x).arg(&y).arg(&m).arg(&nv);
+                l.arg(&mut means.out[v]).arg([&b.u[0], &b.dye[0], &b.neutrinos.rad[0], &b.neutrinos.tau[0], &b.neutrinos.chi][v]).arg(&means.at).arg(&x).arg(&y).arg(&m).arg(&nv);
                 unsafe { l.launch(blocks(means.count)) }.map_err(err)?;
             }
-            if let (Some(sums), Some(Fluxes(up))) = (&mut b.sums, &b.up_flux) {
+            if let (Some(sums), Some(Fluxes(up)), true) = (&mut b.sums, &b.up_flux, v < FLOWING) {
                 let m = sums.count as i32;
                 let mut l = s.launch_builder(&self.f.face_sums);
                 l.arg(&mut sums.out[v]).arg(&up[v]).arg(&sums.at).arg(&x).arg(&y).arg(&ncells).arg(&m).arg(&nv);
@@ -418,18 +419,20 @@ impl On<'_> {
         Ok(())
     }
 
-    /// Which conserved quantities there are, and their values per cell: u, and D Y_e with a table.
+    /// Which of the [`super::QUANTITIES`] there are, and their values per cell.
     fn values(&self) -> impl Iterator<Item = (usize, i32)> {
-        [(0, FLUID as i32), (1, 1)].into_iter().take(1 + self.p.table as usize)
+        let (table, m1, leakage) = (self.p.table, self.p.m1.is_some(), self.p.leakage.is_some());
+        let there = [true, table, m1, leakage, m1];
+        [FLUID, 1, RADIATION, DEPTHS, SPECIES].map(|nv| nv as i32).into_iter().enumerate().filter(move |(v, _)| there[*v])
     }
 
     /// The refluxing of the block's cells beside its children's active regions, with the sums that came.
     pub fn reflux(&self, b: &mut Block) -> Result<(), String> {
         let (Some(c), Some(Fluxes(own))) = (&b.corrected, &b.own_flux) else { return Ok(()) };
         let (ncells, m, h) = (b.cells.points() as i64, c.count as i32, self.bx.h);
-        for (v, nv) in self.values() {
+        for (v, nv) in self.values().filter(|(v, _)| *v < FLOWING) {
             let mut l = self.card.gpu.stream.launch_builder(&self.f.reflux);
-            l.arg(if v == 0 { &mut b.u[0] } else { &mut b.dye[0] }).arg(&own[v]).arg(&c.sums[v]).arg(&c.cell).arg(&c.face).arg(&ncells).arg(&m).arg(&h).arg(&nv);
+            l.arg([&mut b.u[0], &mut b.dye[0], &mut b.neutrinos.rad[0]].into_iter().nth(v).expect("a quantity with fluxes")).arg(&own[v]).arg(&c.sums[v]).arg(&c.cell).arg(&c.face).arg(&ncells).arg(&m).arg(&h).arg(&nv);
             unsafe { l.launch(blocks(c.count)) }.map_err(err)?;
         }
         Ok(())
@@ -440,6 +443,8 @@ impl On<'_> {
         register.iter_mut().flat_map(|Fluxes(r)| r).try_for_each(|r| self.card.gpu.stream.memset_zeros(r).map_err(err))
     }
 }
+
+pub(super) use brick;
 
 /// A brick of a box as `fluid_cells.cu` takes it with `FLUID_BLOCKS`: what is stored, then what is owned.
 pub(super) fn at(stored: &super::Brick, own: &super::Brick) -> At {

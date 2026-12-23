@@ -2,8 +2,7 @@
 //! a run's identity: the results are computationally equivalent (identical to the last bit) on any number of cards, so a
 //! checkpoint resumes on any other number.
 //!
-//! Vacuum runs (black holes, with the built-in fields), cosmological runs and stars on refinement trees (without
-//! neutrinos) can use several cards; every other kind of run is refused by name ([`refusal`]), never run quietly on one card.
+//! Vacuum runs (black holes, with the built-in fields), cosmological runs and stars on refinement trees can use several cards; every other kind of run is refused by name ([`refusal`]), never run quietly on one card.
 
 use crate::mesh::refinement_tree::{Cube, RefinedTree};
 use crate::run::registry::Registry;
@@ -115,7 +114,7 @@ impl Cards {
     /// asked for.
     pub fn refused_for(&self, what: &str) -> Option<String> {
         (!self.first_card_only()).then(|| {
-            format!("[device] gpus, block_points: {what} run on the first card only (gpus = 1); several cards, another card or blocks are for vacuum runs (black holes, with the built-in fields) on a radiative grid, for cosmological runs, and for stars on refinement trees ([grid] levels > 1) or with a magnetic field, without neutrinos")
+            format!("[device] gpus, block_points: {what} run on the first card only (gpus = 1); several cards, another card or blocks are for vacuum runs (black holes, with the built-in fields) on a radiative grid, for cosmological runs, and for stars on refinement trees ([grid] levels > 1), with a magnetic field or with a table")
         })
     }
 }
@@ -137,8 +136,6 @@ pub fn refusal(rf: &RunFile) -> Option<String> {
     } else if crate::run::runner::refined_fluid_run(rf) {
         if rf.evolution.gpu_memory.out_of_core {
             "stars with out_of_core"
-        } else if rf.sections.contains_key("neutrinos") {
-            "stars with neutrinos"
         } else {
             return None;
         }
@@ -163,12 +160,16 @@ pub struct StarMemory {
     pub fixed: bool,
     /// There is a magnetic field.
     pub field: bool,
+    /// There are neutrinos: with leakage, with the M1 transport.
+    pub leakage: bool,
+    pub m1: bool,
 }
 
 /// [`StarMemory`] of `rf`, a run of stars on refinement trees; None for other runs.
 pub fn star_memory(rf: &RunFile) -> Option<StarMemory> {
     let table = || crate::run::runner::table_spec(rf).and_then(|e| e.build().ok()).and_then(|e| if let crate::hydro::eos::Eos::Tabulated(t) = e { Some(t.table.data.len()) } else { None });
-    crate::run::runner::refined_fluid_run(rf).then(|| StarMemory { ghost: rf.evolution.fluid_scheme.ghost(), table: table(), fixed: rf.evolution.cowling, field: rf.evolution.mhd.is_some() })
+    let scheme = rf.sections.get("neutrinos").and_then(|t| t.get("scheme")).and_then(|v| v.as_str());
+    crate::run::runner::refined_fluid_run(rf).then(|| StarMemory { leakage: scheme == Some("leakage"), m1: scheme == Some("m1"), ghost: rf.evolution.fluid_scheme.ghost(), table: table(), fixed: rf.evolution.cowling, field: rf.evolution.mhd.is_some() })
 }
 
 /// What a layout is, and its boxes per level.
@@ -300,7 +301,6 @@ mod tests {
         let hot = format!("{}{eos}", refined.replace("k = 100.0\ngamma = 2.0\n", ""));
         let cases = [
             (star.clone(), "stars on one level"),
-            (format!("{hot}[neutrinos]\nscheme = \"leakage\"\n"), "stars with neutrinos"),
             (format!("{}[initial_data]\nkind = \"flat\"\n{end}", grid.replace("points = 41\n", "points = 41\nboundary = \"periodic\"\n")), "runs on a periodic grid"),
         ];
         for (body, name) in &cases {
@@ -316,7 +316,8 @@ mod tests {
         assert!(e.contains("stars with out_of_core run on the first card only"), "{e}");
         let field = "[fluid]\nmhd = true\na_b = 1.0\n";
         let (magnetised, one_level) = (format!("{refined}{field}"), format!("{star}{field}"));
-        for body in [&hole, universe, &refined, &hot, &magnetised, &one_level] {
+        let [leaking, radiating] = ["leakage", "m1"].map(|scheme| format!("{hot}[neutrinos]\nscheme = \"{scheme}\"\n"));
+        for body in [&hole, universe, &refined, &hot, &magnetised, &one_level, &leaking, &radiating] {
             assert_eq!(gpu(body, "gpus = 2").unwrap().evolution.cards.which, Which::Count(2));
             assert_eq!(gpu(body, "gpus = \"all\"").unwrap().evolution.cards.which, Which::All);
             assert_eq!(gpu(body, "gpus = [1]").unwrap().evolution.cards.which, Which::List(vec![1]));

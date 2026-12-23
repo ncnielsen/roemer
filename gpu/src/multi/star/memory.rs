@@ -7,9 +7,11 @@ use super::super::route::Copy;
 use super::super::run::describe_blocks;
 use super::parts::Part;
 use super::plan::{cells, StarPlan};
+use super::{COEFFICIENTS, DEPTHS, MOMENTS, RADIATION, SPECIES};
 use super::{halo_above, outer_faces, row_values, Room, FIELD, FLAGS, FLUID, RECOVERIES, STATES};
 use crate::fluid_tree::{FDSZ, MSZ, NF, VMSZ, VSZ};
 use crate::BAND;
+use numerical_relativity::hydro::{m1::NMP, neutrinos::NP};
 use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 
 /// What a star's memory depends on, beside its boxes.
@@ -20,8 +22,10 @@ pub(in super::super) struct Physics {
     /// Values of the equation of state's table.
     pub table: Option<usize>,
     pub fixed: bool,
-    /// There is a magnetic field.
+    /// There is a magnetic field; there are neutrinos with leakage, with the M1 transport.
     pub field: bool,
+    pub leakage: bool,
+    pub m1: bool,
     pub reflux: bool,
     /// The outer boundary has fall-off weights.
     pub newrad: bool,
@@ -33,8 +37,13 @@ pub(in super::super) fn bytes(levels: &[Vec<BoxAt>], run: Physics, options: &Opt
     let plans: Vec<StarPlan> = levels.iter().map(|boxes| StarPlan::new(boxes.clone(), halo_above(run.ghost), options, speeds)).collect();
     let ye = |n: usize| if run.table.is_some() { n } else { 1 };
     let field = |n: usize| if run.field { n } else { 1 };
+    let depths = |n: usize| if run.leakage { DEPTHS * n } else { 1 };
+    let radiation = |values: usize, n: usize| if run.m1 { values * n } else { 1 };
     let unless_fixed = |n: usize| if run.fixed { 1 } else { n };
     let fluid = |n: usize| FLUID * n + ye(n);
+    // (the quantities that a child gives its parent: in cells, and through faces)
+    let flowing = |n: usize| fluid(n) + radiation(RADIATION, n);
+    let given = |n: usize| flowing(n) + depths(n) + radiation(SPECIES, n);
     // per card: values, and integers
     let (mut held, mut whole, mut lists) = (vec![0; cards], vec![0; cards], vec![0; cards]);
     let (mut room, mut mail, mut outer) = (vec![Room { points: 1, cells: 1, rows: 1, boxes: 1 }; cards], vec![1; cards], vec![0; cards]);
@@ -45,7 +54,8 @@ pub(in super::super) fn bytes(levels: &[Vec<BoxAt>], run: Physics, options: &Opt
             let (c, points, own) = (s.card, s.stored.points(), plan.own_cells(s));
             let n = cells(&s.stored).points();
             let registers = if run.reflux { has_children(s.bx) as usize + (l > 0) as usize } else { 0 };
-            held[c] += NF * points + 2 * unless_fixed(NF * points) + (3 * FLUID + FLUID + MSZ) * n + 5 * ye(n) + registers * (3 * FLUID * n + ye(3 * n));
+            held[c] += NF * points + 2 * unless_fixed(NF * points) + (3 * FLUID + FLUID + MSZ) * n + 5 * ye(n) + registers * (3 * FLUID * n + ye(3 * n) + radiation(RADIATION, 3 * n));
+            held[c] += 2 * depths(n) + 2 * radiation(RADIATION, n) + radiation(SPECIES, n) + radiation(COEFFICIENTS, n);
             held[c] += 3 * field(FIELD * points) + field(VMSZ * points);
             held[c] += if l == 0 && run.newrad { s.own.points() } else { 1 };
             whole[c] += 2 * n;
@@ -73,13 +83,15 @@ pub(in super::super) fn bytes(levels: &[Vec<BoxAt>], run: Physics, options: &Opt
             routes.retain(|(p, _)| match p {
                 Part::Electrons | Part::ElectronFaces => run.table.is_some(),
                 Part::Fluid | Part::FluidFaces => true,
+                Part::Depths => run.leakage,
+                Part::Radiation | Part::RadiationFaces | Part::Chi => run.m1,
                 p if p.of_field() => run.field,
                 _ => !run.fixed,
             });
             routes
         };
         let (halo, near, fourth) = (plan.halo_cells(), plan.halo_points(false), plan.halo_points(true));
-        exchange(kept(vec![(Part::Fluid, halo.clone()), (Part::Electrons, halo), (Part::Spacetime, near), (Part::Metric, fourth.clone()), (Part::Lapse, fourth.clone()), (Part::Field, plan.halo_points(false)), (Part::Potential, fourth)]), plan, plan);
+        exchange(kept(vec![(Part::Fluid, halo.clone()), (Part::Electrons, halo), (Part::Spacetime, near), (Part::Metric, fourth.clone()), (Part::Lapse, fourth.clone()), (Part::Field, plan.halo_points(false)), (Part::Potential, fourth), (Part::Depths, plan.halo_cells_within(1)), (Part::Radiation, plan.halo_cells_within(2))]), plan, plan);
         let Some(up) = l.checked_sub(1).map(|u| &plans[u]) else { continue };
         let offs: Vec<[usize; 3]> = plan.points.boxes.iter().map(|b| offset(&up.points.boxes[b.parent], b)).collect();
         let (mut of_cells, mut of_points, mut of_field) = (Vec::new(), Vec::new(), Vec::new());
@@ -87,7 +99,7 @@ pub(in super::super) fn bytes(levels: &[Vec<BoxAt>], run: Physics, options: &Opt
             let bx = &plan.points.boxes[s.bx];
             if let Some(from) = plan.ghosts(s, offs[s.bx], run.ghost) {
                 of_cells.extend(from.needed.iter().map(|&i| up.copy_cell(bx.parent, i, b, from.patch.index(i))));
-                held[s.card] += 2 * fluid(from.patch.points());
+                held[s.card] += 2 * fluid(from.patch.points()) + 2 * radiation(RADIATION, from.patch.points()) + depths(from.patch.points());
             }
             if let Some(from) = plan.field_ghosts(s, offs[s.bx], run.ghost, up.points.boxes[bx.parent].n).filter(|_| run.field) {
                 of_field.extend(from.needed.iter().map(|&i| up.points.copy(bx.parent, i, b, from.patch.index(i))));
@@ -103,19 +115,20 @@ pub(in super::super) fn bytes(levels: &[Vec<BoxAt>], run: Physics, options: &Opt
                 whole[s.card] += ip.at.len() + ip.base.len();
             }
         }
-        exchange(kept(vec![(Part::Fluid, of_cells.clone()), (Part::Electrons, of_cells), (Part::Spacetime, of_points), (Part::Field, of_field)]), up, plan);
+        exchange(kept(vec![(Part::Fluid, of_cells.clone()), (Part::Electrons, of_cells.clone()), (Part::Spacetime, of_points), (Part::Field, of_field), (Part::Radiation, of_cells.clone()), (Part::Depths, of_cells)]), up, plan);
         let found = plan.upward(up, &offs, run.ghost)?;
         for ((s, children), fine) in plan.spots().iter().zip(&found.children).zip(&found.fine) {
-            for n in [children.len(), if run.reflux { fine.len() } else { 0 }].into_iter().filter(|n| *n > 0) {
-                held[s.card] += fluid(n);
+            let fine = if run.reflux { fine.len() } else { 0 };
+            for (n, values) in [(children.len(), given(children.len())), (fine, flowing(fine))].into_iter().filter(|(n, _)| *n > 0) {
+                held[s.card] += values;
                 whole[s.card] += n;
             }
         }
         for (s, corrected) in up.spots().iter().zip(&found.cell).filter(|(_, c)| run.reflux && !c.is_empty()) {
-            held[s.card] += fluid(corrected.len());
+            held[s.card] += flowing(corrected.len());
             whole[s.card] += 2 * corrected.len();
         }
-        let mut routes = vec![(Part::Fluid, found.means.clone()), (Part::Electrons, found.means)];
+        let mut routes = vec![(Part::Fluid, found.means.clone()), (Part::Electrons, found.means.clone()), (Part::Radiation, found.means.clone()), (Part::Chi, found.means.clone()), (Part::Depths, found.means)];
         if !run.fixed {
             routes.push((Part::Spacetime, plan.points.restriction(&up.points)));
         }
@@ -127,14 +140,15 @@ pub(in super::super) fn bytes(levels: &[Vec<BoxAt>], run: Physics, options: &Opt
             routes.push((Part::Entry(k), copies));
         }
         if run.reflux {
-            routes.extend([(Part::FluidFaces, found.sums.clone()), (Part::ElectronFaces, found.sums)]);
+            routes.extend([(Part::FluidFaces, found.sums.clone()), (Part::ElectronFaces, found.sums.clone()), (Part::RadiationFaces, found.sums)]);
         }
         exchange(kept(routes), plan, up);
     }
     let total = |c: usize| {
         let (r, n) = (&room[c], room[c].cells);
         let of_field = if run.field { (3 + 1 + FIELD) * r.points + (3 + 3 * FDSZ) * n + 3 } else { 0 };
-        let shared = of_field + VSZ * r.points + (3 * FLUID + FLUID + NF - Z4C_FIELDS + 1) * n + ye(3 * n) + ye(n) + 17 + r.rows + (STATES * outer[c]).max(1);
+        let of_neutrinos = if run.leakage || run.m1 { depths(n) + radiation(MOMENTS, n) + radiation(3 * RADIATION, n) + radiation(RADIATION, n) + radiation(RADIATION, outer[c]).max(1) + if run.m1 { NMP } else { NP } + 1 } else { 0 };
+        let shared = of_neutrinos + of_field + VSZ * r.points + (3 * FLUID + FLUID + NF - Z4C_FIELDS + 1) * n + ye(3 * n) + ye(n) + 17 + r.rows + (STATES * outer[c]).max(1);
         let integers = whole[c] + 2 * outer[c] + n + FLAGS * RECOVERIES * r.boxes;
         (8 * (held[c] + shared + mail[c] + run.table.unwrap_or(0)) + 4 * integers + lists[c]) as u64
     };

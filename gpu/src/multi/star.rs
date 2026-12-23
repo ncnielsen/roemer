@@ -24,11 +24,14 @@ use super::{err, run, stage, Card, LeftOut};
 use crate::device::{CudaFunction, CudaSlice};
 use crate::fluid::{failed_point, kernel_source, SourceFields};
 use crate::fluid_tree::{kernel_set, FDSZ, FLUID_CELLS_SRC, MHD_SRC, MSZ, NF, VMSZ, VSZ};
+use crate::leakage::LEAKAGE_SRC;
+use crate::m1::M1_SRC;
 use crate::{newrad_weights, z4c_source, Gpu, GpuMatter};
 use launch::{at, On, Stage, MC};
 use numerical_relativity::hydro::fluid_budget::{face_centre, stage_outflow, FluidBudget, PATHS};
 use numerical_relativity::hydro::fluid_cells::Prolongation;
 use numerical_relativity::hydro::fluid_tree::{cell_offset, FluidTree};
+use numerical_relativity::hydro::m1::ClosureKind;
 use numerical_relativity::hydro::mhd::MhdParams;
 use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 use parts::{part, part_mut, Exchange, Part};
@@ -37,6 +40,7 @@ use ring::Ring;
 
 mod launch;
 mod memory;
+mod neutrinos;
 mod parts;
 mod plan;
 mod ring;
@@ -48,6 +52,16 @@ pub(super) use memory::{bytes, Physics};
 const FLUID: usize = 5;
 /// Values per point of the magnetic field: A_x, A_y, A_z, Φ̃.
 const FIELD: usize = 4;
+/// Values per cell of the neutrinos: the optical depths of the leakage; the radiation of the M1 transport, its χ (one per species), and
+/// what m1.cu's closures and coefficients take.
+const DEPTHS: usize = 6;
+const RADIATION: usize = 15;
+const SPECIES: usize = 3;
+const MOMENTS: usize = 42;
+const COEFFICIENTS: usize = 15;
+/// The quantities in cells that a child gives its parent: u, D Y_e, the radiation, the optical depths, χ; the first three with fluxes.
+const QUANTITIES: usize = 5;
+const FLOWING: usize = 3;
 /// The states of a block: a step's start, and two between its stages; the last stage ends in the second. Between steps the first
 /// is the state and the second the one before the step.
 const STATES: usize = 3;
@@ -85,6 +99,7 @@ struct Block {
     /// With a magnetic field: A and Φ̃ in the three states, and the metric at the points (mhd.cu's VMetric; else one value each).
     mag: [CudaSlice<f64>; STATES],
     vm: CudaSlice<f64>,
+    neutrinos: Neutrinos,
     /// `FluidTree::covered_mask` and `FluidTree::composite_mask`.
     cov: CudaSlice<i32>,
     comp: CudaSlice<i32>,
@@ -124,6 +139,18 @@ struct Ghosts {
     off: [usize; 3],
     old: [CudaSlice<f64>; 2],
     new: [CudaSlice<f64>; 2],
+    /// The parent's radiation then, and its optical depths after its leakage (one value each without them).
+    rad: [CudaSlice<f64>; 2],
+    tau: CudaSlice<f64>,
+}
+
+/// Of a block with neutrinos (one value each without): the optical depths and the second buffer of the sweeps; the radiation, its state
+/// at the half step, its χ and the step's coefficients.
+struct Neutrinos {
+    tau: [CudaSlice<f64>; 2],
+    rad: [CudaSlice<f64>; 2],
+    chi: CudaSlice<f64>,
+    co: CudaSlice<f64>,
 }
 
 /// The same for the block's inactive entries of the magnetic field: the parent's points.
@@ -141,14 +168,14 @@ struct FieldMeans {
     out: CudaSlice<f64>,
 }
 
-/// The fluxes of every stored face of a block, summed over a step: of u and of D Y_e.
-struct Fluxes([CudaSlice<f64>; 2]);
+/// The fluxes of every stored face of a block, summed over a step: of u, of D Y_e and of the radiation.
+struct Fluxes([CudaSlice<f64>; FLOWING]);
 
-/// `count` sums of a block (of u, of D Y_e), which start at these places.
+/// `count` sums of a block (per quantity; one value of those there are not), which start at these places.
 struct Sums {
     at: CudaSlice<i32>,
     count: usize,
-    out: [CudaSlice<f64>; 2],
+    out: Vec<CudaSlice<f64>>,
 }
 
 /// The cells a block corrects at a face beside its children, those faces, and the children's sums.
@@ -156,7 +183,7 @@ struct Corrected {
     cell: CudaSlice<i32>,
     face: CudaSlice<i32>,
     count: usize,
-    sums: [CudaSlice<f64>; 2],
+    sums: Vec<CudaSlice<f64>>,
 }
 
 impl Block {
@@ -185,6 +212,7 @@ struct Work {
     outer_at: Vec<usize>,
     /// With a magnetic field.
     field: Option<FieldWork>,
+    neutrinos: Option<NeutrinoWork>,
     /// [`FLAGS`] integers for each of the [`RECOVERIES`] of each box.
     flags: CudaSlice<i32>,
 }
@@ -197,6 +225,18 @@ struct FieldWork {
     g: CudaSlice<f64>,
     k: CudaSlice<f64>,
     lim: CudaSlice<f64>,
+}
+
+/// The work arrays of `leakage.cu` and `m1.cu` (one value each for the scheme that is not used), and the constants of their rates.
+struct NeutrinoWork {
+    kap: CudaSlice<f64>,
+    mo: CudaSlice<f64>,
+    faces: CudaSlice<f64>,
+    new: CudaSlice<f64>,
+    constants: CudaSlice<f64>,
+    /// The radiation's fluxes through the outer faces ([`Work::outer_at`]), and the fall-backs and failures of a step.
+    left: CudaSlice<f64>,
+    counts: CudaSlice<i32>,
 }
 
 /// How large they must be.
@@ -234,7 +274,25 @@ kernel_set! {
     extra {
         stage: CudaFunction,
         field: Option<FieldKernels>,
+        neutrinos: Option<NeutrinoKernels>,
     }
+}
+
+kernel_set! {
+    /// Those of the neutrinos.
+    struct NeutrinoKernels {
+        kappa = "lk_kappa",
+        sweep = "lk_sweep",
+        source = "lk_source",
+        closures = "m1_closures",
+        coefficients = "m1_coef",
+        faces = "m1_faces",
+        update = "m1_update",
+        outflow = "m1_outflow",
+        limit_ghosts = "m1_limit_ghosts",
+        stress_add = "m1_stress_add",
+    }
+    extra {}
 }
 
 kernel_set! {
@@ -271,6 +329,10 @@ struct Problem {
     prolongation: i32,
     /// The magnetic field's treatment, if there is a field.
     field: Option<MhdParams>,
+    /// The leakage's sweeps per step; whether the M1 transport has Eddington's closure; the constants of either.
+    leakage: Option<usize>,
+    m1: Option<bool>,
+    constants: Vec<f64>,
     equations: stage::Equations,
     newrad: bool,
     /// The spacetime does not evolve (Cowling).
@@ -290,6 +352,24 @@ impl Problem {
     /// Values of an array of D Y_e, Y_e or ln T that would have `cells`.
     fn ye(&self, cells: usize) -> usize {
         if self.table { cells } else { 1 }
+    }
+
+    fn neutrinos(&self) -> bool {
+        self.leakage.is_some() || self.m1.is_some()
+    }
+
+    /// Values of the leakage's and of M1's arrays that would have `len`.
+    fn with_depths(&self, len: usize) -> usize {
+        if self.leakage.is_some() { len } else { 1 }
+    }
+
+    fn with_radiation(&self, len: usize) -> usize {
+        if self.m1.is_some() { len } else { 1 }
+    }
+
+    /// Values of each of the quantities ([`QUANTITIES`]) in `count` cells or faces.
+    fn quantities(&self, count: usize) -> [usize; QUANTITIES] {
+        [FLUID * count, self.ye(count), self.with_radiation(RADIATION * count), self.with_depths(DEPTHS * count), self.with_radiation(SPECIES * count)]
     }
 
     /// Values of an array of the magnetic field that would have `len`.
@@ -341,15 +421,13 @@ pub struct BlockedFluidTree {
     excised: bool,
     resets: [u64; 2],
     budget: FluidBudget,
+    /// `FluidTree::m1_left`, `m1_fallbacks` and `m1_failures`.
+    left: [f64; 5],
+    fallbacks: [usize; 2],
     /// The first in the one-card order that this step has met.
     failure: Option<Failure>,
     ring: Ring,
     left_out: LeftOut,
-}
-
-/// Why a star cannot run on several cards.
-fn refused(ft: &FluidTree) -> Option<&'static str> {
-    (ft.leakage.is_some() || ft.m1.is_some()).then_some("neutrinos")
 }
 
 /// The place of cell or point `i` in a box of `n` per side.
@@ -382,21 +460,19 @@ impl BlockedFluidTree {
     }
 
     fn on(ft: &FluidTree, cards: Vec<Gpu>, options: Options, left_out: LeftOut) -> Result<Self, String> {
-        if let Some(what) = refused(ft) {
-            return Err(format!("{what} does not run on several cards yet"));
-        }
         if cards.is_empty() {
             return Err("no card given".into());
         }
         let (f, grid) = (&ft.fluids[0][0], &ft.tree.levels[0][0].grid);
         let z4c = format!("{}\n{}", z4c_source(&SourceFields.cuda_source(), NF - Z4C_FIELDS), include_str!("star.cu"));
         let (mut all, mut kernels, mut tables) = (Vec::new(), Vec::new(), Vec::new());
-        let names = [Kernels::NAMES, if f.mhd.is_some() { FieldKernels::NAMES } else { &[] }].concat();
+        let neutrinos = ft.leakage.is_some() || ft.m1.is_some();
+        let names = [Kernels::NAMES, if f.mhd.is_some() { FieldKernels::NAMES } else { &[] }, if neutrinos { NeutrinoKernels::NAMES } else { &[] }].concat();
         for gpu in cards {
             let (card, stage) = Card::with(gpu, &z4c, &["star_block_stage"])?;
-            let of_fluid = card.gpu.load_named(&fluid_source(left_out, f.mhd.is_some()), &names)?;
+            let of_fluid = card.gpu.load_named(&fluid_source(left_out, f.mhd.is_some(), neutrinos), &names)?;
             let field = f.mhd.map(|_| FieldKernels::load(&of_fluid)).transpose()?;
-            let k = Kernels::load(&of_fluid, stage.get("star_block_stage")?, field)?;
+            let k = Kernels::load(&of_fluid, stage.get("star_block_stage")?, field, neutrinos.then(|| NeutrinoKernels::load(&of_fluid)).transpose()?)?;
             crate::eos::set_eos(&card.gpu, &k.eos_set, &f.eos)?;
             tables.push(crate::eos::set_table(&card.gpu, &k.eos_set_table, &f.eos)?);
             all.push(card);
@@ -411,6 +487,9 @@ impl BlockedFluidTree {
             scheme: (f.scheme.reconstruction.code(), f.scheme.riemann.code(), f.scheme.positivity as i32),
             prolongation: (f.prolongation == Prolongation::Mc) as i32,
             field: f.mhd,
+            leakage: ft.leakage.as_ref().map(|(leakage, _)| leakage.sweeps),
+            m1: ft.m1.as_ref().map(|(m1, _)| m1.closure == ClosureKind::Eddington),
+            constants: ft.m1.as_ref().map(|(_, constants)| constants.clone()).or(ft.leakage.as_ref().map(|(_, constants)| constants.to_vec())).unwrap_or_default(),
             equations: stage::Equations::new(&ft.params, ft.eps_ko),
             newrad: grid.radpower().is_some(),
             fixed: ft.cowling,
@@ -434,6 +513,8 @@ impl BlockedFluidTree {
             excised: false,
             resets: [0; 2],
             budget: FluidBudget::default(),
+            left: [0.0; 5],
+            fallbacks: [0; 2],
             failure: None,
             ring: Ring::default(),
             left_out,
@@ -464,6 +545,9 @@ impl BlockedFluidTree {
             if self.left_out != LeftOut::OddCut {
                 plan.check()?;
             }
+            if self.problem.neutrinos() && plans.is_empty() {
+                plan.check_outflow(self.problem.ghost)?;
+            }
             plans.push(plan);
         }
         // the old blocks go first: both are never on the cards. Their mail must have been copied
@@ -480,6 +564,7 @@ impl BlockedFluidTree {
         self.excised |= ft.excised();
         self.resets = [ft.covered_resets(), ft.strong_field_resets()];
         self.budget = ft.budget.clone();
+        (self.left, self.fallbacks) = (ft.m1_left, [ft.m1_fallbacks, ft.m1_failures]);
         self.problem.strong_sqrt_gamma = f.strong_sqrt_gamma;
         self.set_excision(f.excision_lapse, f.excision_radius, f.excision_centre)
     }
@@ -523,6 +608,7 @@ impl BlockedFluidTree {
         let share = |c: usize| {
             let (card, r, outer_at) = (&self.cards[c], room[c], std::mem::take(&mut outer_at[c]));
             let zeros = |len: usize| card.zeros(len.max(1), WHAT);
+            let outer_faces = outer_at.len();
             Ok(Work {
                 vert: zeros(VSZ * r.points)?,
                 faces: zeros(3 * FLUID * r.cells)?,
@@ -545,6 +631,18 @@ impl BlockedFluidTree {
                         g: zeros(r.points)?,
                         k: zeros(FIELD * r.points)?,
                         lim: card.numbers(&vec![m.w_max, m.p_limits as i32 as f64, m.k_cold], WHAT)?,
+                    }),
+                },
+                neutrinos: match self.problem.neutrinos() {
+                    false => None,
+                    true => Some(NeutrinoWork {
+                        kap: zeros(self.problem.with_depths(DEPTHS * r.cells))?,
+                        mo: zeros(self.problem.with_radiation(MOMENTS * r.cells))?,
+                        faces: zeros(self.problem.with_radiation(3 * RADIATION * r.cells))?,
+                        new: zeros(self.problem.with_radiation(RADIATION * r.cells))?,
+                        constants: card.numbers(&self.problem.constants, WHAT)?,
+                        left: zeros(self.problem.with_radiation(RADIATION * outer_faces))?,
+                        counts: card.indices(&vec![0; 2], WHAT)?,
                     }),
                 },
                 flags: card.indices(&vec![0; FLAGS * RECOVERIES * r.boxes], WHAT)?,
@@ -571,6 +669,9 @@ impl BlockedFluidTree {
         let (f, node) = (&ft.fluids[l][spot.bx], &ft.tree.levels[l][spot.bx]);
         let (n, nc, points, ncells) = (node.grid.n(), f.nc, spot.stored.points(), stored.points());
         let of_cells = |v: &[[f64; FLUID]]| stored.iter().flat_map(|i| v[whole(i, nc)]).collect::<Vec<f64>>();
+        fn on_cells<const N: usize>(v: &[[f64; N]], nc: usize, cells: &Brick) -> Vec<f64> {
+            cells.iter().flat_map(|i| v[whole(i, nc)]).collect()
+        }
         let mask = |m: &[bool]| stored.iter().map(|i| (!m.is_empty() && m[whole(i, nc)]) as i32).collect::<Vec<i32>>();
         let mut list = Slots::default();
         for (face, axis, i) in outer_faces(nc, p.ghost).filter(|x| l == 0 && own.contains(x.2)) {
@@ -586,7 +687,7 @@ impl BlockedFluidTree {
             None => later(NF * points)?,
         };
         let weights = node.grid.radpower().filter(|_| l == 0).map(|power| newrad_weights(n, node.grid.h(), power));
-        let register = |on: bool| (on && p.reflux).then(|| Ok::<_, String>(Fluxes([card.zeros(3 * FLUID * ncells, WHAT)?, card.zeros(p.ye(3 * ncells), WHAT)?]))).transpose();
+        let register = |on: bool| (on && p.reflux).then(|| Ok::<_, String>(Fluxes([card.zeros(3 * FLUID * ncells, WHAT)?, card.zeros(p.ye(3 * ncells), WHAT)?, card.zeros(p.with_radiation(3 * RADIATION * ncells), WHAT)?]))).transpose();
         let region = plan.points.region(spot, l > 0);
         Ok(Block {
             spot: *spot,
@@ -613,6 +714,12 @@ impl BlockedFluidTree {
             own_flux: register(has_children)?,
             up_flux: register(l > 0)?,
             band: None,
+            neutrinos: Neutrinos {
+                tau: [card.numbers(&if p.leakage.is_some() { on_cells(&f.tau, nc, &stored) } else { vec![0.0] }, WHAT)?, card.zeros(p.with_depths(DEPTHS * ncells), WHAT)?],
+                rad: [card.numbers(&if p.m1.is_some() { on_cells(&f.rad, nc, &stored) } else { vec![0.0] }, WHAT)?, card.zeros(p.with_radiation(RADIATION * ncells), WHAT)?],
+                chi: card.numbers(&if p.m1.is_some() { on_cells(&f.chi, nc, &stored) } else { vec![0.0] }, WHAT)?,
+                co: card.zeros(p.with_radiation(COEFFICIENTS * ncells), WHAT)?,
+            },
             ghosts: None,
             field_ghosts: None,
             means: None,
@@ -668,6 +775,13 @@ impl BlockedFluidTree {
                 routes.push(post(&fourth, Part::Potential)?);
             }
         }
+        // (the sweeps read the next cell, the radiation's faces two)
+        if self.problem.leakage.is_some() {
+            routes.push(post(&plan.halo_cells_within(1), Part::Depths)?);
+        }
+        if self.problem.m1.is_some() {
+            routes.push(post(&plan.halo_cells_within(2), Part::Radiation)?);
+        }
         let left_out = match self.left_out {
             LeftOut::ElectronHalo => Some(Part::Electrons),
             LeftOut::FieldHalo => Some(Part::Field),
@@ -689,7 +803,9 @@ impl BlockedFluidTree {
             if let Some(from) = plan.ghosts(&spot, offs[spot.bx], p.ghost) {
                 of_cells.extend(from.needed.iter().map(|&i| up.plan.copy_cell(bx.parent, i, b, from.patch.index(i))));
                 let patch = || Ok::<_, String>([card.zeros(FLUID * from.patch.points(), WHAT)?, card.zeros(p.ye(from.patch.points()), WHAT)?]);
-                block.ghosts = Some(Ghosts { patch: from.patch, off: offs[spot.bx], old: patch()?, new: patch()? });
+                let cells = from.patch.points();
+                let rad = || card.zeros(p.with_radiation(RADIATION * cells), WHAT);
+                block.ghosts = Some(Ghosts { patch: from.patch, off: offs[spot.bx], old: patch()?, new: patch()?, rad: [rad()?, rad()?], tau: card.zeros(p.with_depths(DEPTHS * cells), WHAT)? });
             }
             let pn = up.plan.points.boxes[bx.parent].n;
             if let Some(from) = plan.field_ghosts(&spot, offs[spot.bx], p.ghost, pn).filter(|_| p.field.is_some()) {
@@ -713,22 +829,25 @@ impl BlockedFluidTree {
                 block.band = Some(Band { from: FromParent::new(card, &ip, WHAT)?, older: patch()?, old, new: patch()? });
             }
         }
+        if p.leakage.is_some() {
+            plan.check_depths(&offs, p.ghost)?;
+        }
         let Upward { children, fine, cell, face, means, sums } = plan.upward(&up.plan, &offs, p.ghost)?;
         let on = |spot: &Spot| &self.cards[spot.card];
-        let room = |spot: &Spot, count: usize| Ok::<_, String>([on(spot).zeros(FLUID * count, WHAT)?, on(spot).zeros(p.ye(count), WHAT)?]);
-        let sums_of = |spot: &Spot, places: Vec<i32>| -> Result<Option<Sums>, String> {
+        let room = |spot: &Spot, count: usize, quantities: usize| p.quantities(count).into_iter().take(quantities).map(|len| on(spot).zeros(len, WHAT)).collect::<Result<Vec<_>, String>>();
+        let sums_of = |spot: &Spot, places: Vec<i32>, quantities: usize| -> Result<Option<Sums>, String> {
             let count = places.len();
-            (count > 0).then(|| Ok(Sums { at: on(spot).indices(&places, WHAT)?, count, out: room(spot, count)? })).transpose()
+            (count > 0).then(|| Ok(Sums { at: on(spot).indices(&places, WHAT)?, count, out: room(spot, count, quantities)? })).transpose()
         };
         for ((block, children), fine) in level.blocks.iter_mut().zip(children).zip(fine) {
-            block.means = sums_of(&block.spot, children)?;
+            block.means = sums_of(&block.spot, children, QUANTITIES)?;
             if p.reflux {
-                block.sums = sums_of(&block.spot, fine)?;
+                block.sums = sums_of(&block.spot, fine, FLOWING)?;
             }
         }
         for ((block, cell), face) in up.blocks.iter_mut().zip(cell).zip(face).filter(|((_, cell), _)| p.reflux && !cell.is_empty()) {
             let (card, count) = (on(&block.spot), cell.len());
-            block.corrected = Some(Corrected { cell: card.indices(&cell, WHAT)?, face: card.indices(&face, WHAT)?, count, sums: room(&block.spot, count)? });
+            block.corrected = Some(Corrected { cell: card.indices(&cell, WHAT)?, face: card.indices(&face, WHAT)?, count, sums: room(&block.spot, count, FLOWING)? });
         }
         let mut of_entries = Vec::new();
         if p.field.is_some() {
@@ -759,10 +878,22 @@ impl BlockedFluidTree {
         for (k, copies) in of_entries.iter().enumerate() {
             upward.push(back(copies, Part::Entry(k))?);
         }
+        // (before the parent's M1 step only these two travel, after its step all but the depths)
+        if self.problem.m1.is_some() {
+            patches.push(below(&of_cells, Part::Radiation)?);
+            upward.extend([back(&means, Part::Radiation)?, back(&means, Part::Chi)?]);
+        }
+        if self.problem.leakage.is_some() {
+            patches.push(below(&of_cells, Part::Depths)?);
+            upward.push(back(&means, Part::Depths)?);
+        }
         if self.problem.reflux {
             upward.push(back(&sums, Part::FluidFaces)?);
             if table {
                 upward.push(back(&sums, Part::ElectronFaces)?);
+            }
+            if self.problem.m1.is_some() {
+                upward.push(back(&sums, Part::RadiationFaces)?);
             }
         }
         let left_out = match self.left_out {
@@ -770,6 +901,8 @@ impl BlockedFluidTree {
             LeftOut::FaceSums => Some(Part::FluidFaces),
             LeftOut::ElectronFaces => Some(Part::ElectronFaces),
             LeftOut::FieldMeans => Some(Part::Entry(2)),
+            LeftOut::RadiationMeans => Some(Part::Radiation),
+            LeftOut::RadiationFaces => Some(Part::RadiationFaces),
             _ => None,
         };
         (self.levels[l].patches, self.levels[l].upward) = (Some(Exchange::new(patches, None)), Some(Exchange::new(upward, left_out)));
@@ -816,6 +949,7 @@ impl BlockedFluidTree {
         self.failure = None;
         self.ring.next_step();
         self.advance(0, dt, 0.0, 0.0, &mut Vec::new())?;
+        self.collect_fallbacks()?;
         if let Some(failure) = self.failure.take() {
             self.ring.stopped(&failure.when);
             return Err(failure.error);
@@ -842,8 +976,13 @@ impl BlockedFluidTree {
     fn advance(&mut self, l: usize, dt: f64, s0: f64, ds: f64, halves: &mut Vec<usize>) -> Result<(), String> {
         let has_finer = l + 1 < self.levels.len();
         if has_finer {
-            self.take_from_parents(l + 1, false)?;
             self.each(l, |on, b| on.clear(&mut b.own_flux))?;
+        }
+        if self.problem.neutrinos() {
+            self.neutrinos(l, dt, s0, ds)?;
+        }
+        if has_finer {
+            self.take_from_parents(l + 1, false, |p| !p.of_neutrinos())?;
         }
         if l > 0 {
             // the parent may have been corrected since the ghost cells were last filled
@@ -856,11 +995,14 @@ impl BlockedFluidTree {
             if l > 0 {
                 self.fill(l, Some(k), s0 + frac * ds)?;
             } else {
-                self.exchange(l, |_| true, WRITE[k])?;
+                self.exchange(l, |p| !p.of_neutrinos(), WRITE[k])?;
             }
         }
         let left_out = self.left_out;
         self.each(l, |on, b| on.recover(b, false, left_out))?;
+        if l == 0 {
+            self.collect_left(dt)?;
+        }
         self.collect(l, dt, false, halves)?;
         if self.over() {
             return Ok(());
@@ -869,7 +1011,7 @@ impl BlockedFluidTree {
             self.keep_in_ring(l, dt, halves);
         }
         if has_finer {
-            self.take_from_parents(l + 1, true)?;
+            self.take_from_parents(l + 1, true, |p| p != Part::Depths)?;
             self.each(l + 1, |on, b| on.clear(&mut b.up_flux))?;
             for half in 0..2 {
                 halves.push(half);
@@ -880,7 +1022,7 @@ impl BlockedFluidTree {
                 }
             }
             self.give_to_parents(l + 1)?;
-            self.exchange(l, |_| true, 0)?;
+            self.exchange(l, |p| !p.of_neutrinos(), 0)?;
             let has_children = self.levels[l].has_children.clone();
             self.each(l, |on, b| if has_children[b.spot.bx] { on.recover(b, true, left_out) } else { Ok(()) })?;
             self.collect(l, dt, true, halves)?;
@@ -888,23 +1030,26 @@ impl BlockedFluidTree {
         Ok(())
     }
 
-    /// The states before a step of level l − 1, or `after` it, into the patches of level l.
-    fn take_from_parents(&mut self, l: usize, after: bool) -> Result<(), String> {
+    /// The states before a step of level l − 1, or `after` it, into the patches of level l: the parts that are `wanted`, which lie side
+    /// by side.
+    fn take_from_parents(&mut self, l: usize, after: bool, wanted: impl Fn(Part) -> bool) -> Result<(), String> {
         let (above, below) = self.levels.split_at_mut(l);
         let Level { blocks, patches, .. } = &mut below[0];
         let patches = patches.as_ref().expect("a refined level");
-        if !after {
+        if !after && wanted(Part::Spacetime) {
             blocks.iter_mut().filter_map(|b| b.band.as_mut()).for_each(|band| std::mem::swap(&mut band.older, &mut band.old));
         }
         let sources = |p: Part| above[l - 1].blocks.iter().map(move |b| part(p, b, 0));
-        patches.send(&self.cards, &mut self.mail, |_| true, sources, Tag::new(What::Patches, l, after as usize), self.left_out)?;
+        patches.send(&self.cards, &mut self.mail, &wanted, sources, Tag::new(What::Patches, l, after as usize), self.left_out)?;
         for (i, b) in blocks.iter_mut().enumerate() {
             let card = &self.cards[b.spot.card];
-            for (r, p) in patches.routes(|_| true) {
+            for (r, p) in patches.routes(&wanted) {
                 let of_ghosts = b.ghosts.as_mut().map(|g| if after { &mut g.new } else { &mut g.old });
                 let patch = match p {
                     Part::Fluid => of_ghosts.map(|[u, _]| u),
                     Part::Electrons => of_ghosts.map(|[_, ye]| ye),
+                    Part::Radiation => b.ghosts.as_mut().map(|g| &mut g.rad[after as usize]),
+                    Part::Depths => b.ghosts.as_mut().map(|g| &mut g.tau),
                     Part::Field => b.field_ghosts.as_mut().map(|g| if after { &mut g.new } else { &mut g.old }),
                     _ => b.band.as_mut().map(|b| if after { &mut b.new } else { &mut b.old }),
                 };
@@ -935,7 +1080,7 @@ impl BlockedFluidTree {
             self.each(l, |on, b| on.field_ghosts(b, state, s, left_out))?;
         }
         // (the parts that do not change stay where they are)
-        self.exchange(l, |p| if p.of_field() { field } else { band && !p.of_cells() }, state)?;
+        self.exchange(l, |p| if p.of_field() { field } else { band && !p.of_cells() && !p.of_neutrinos() }, state)?;
         if left_out == LeftOut::GhostsLate {
             self.exchange(l, Part::of_cells, state)?;
         }
@@ -965,11 +1110,10 @@ impl BlockedFluidTree {
         let sources = |p: Part| {
             blocks.iter().map(move |b| {
                 let sums = if p.of_faces() { &b.sums } else { &b.means };
-                match (p, sums) {
+                match (p, p.quantity().zip(sums.as_ref())) {
                     (Part::Entry(k), _) => b.field_means[k].as_ref().map_or_else(|| part(p, b, 0), |m| m.out.as_view()),
-                    (Part::Spacetime, _) | (_, None) => part(p, b, 0),
-                    (Part::Fluid | Part::FluidFaces, Some(s)) => s.out[0].as_view(),
-                    (_, Some(s)) => s.out[1].as_view(),
+                    (_, Some((v, sums))) => sums.out[v].as_view(),
+                    (_, None) => part(p, b, 0),
                 }
             })
         };
@@ -978,7 +1122,7 @@ impl BlockedFluidTree {
             for (r, p) in upward.routes(|_| true) {
                 let mut to = match (p.of_faces(), &mut b.corrected) {
                     (false, _) => part_mut(p, b, 0),
-                    (true, Some(c)) => c.sums[(p == Part::ElectronFaces) as usize].as_view_mut(),
+                    (true, Some(c)) => c.sums[p.quantity().expect("of faces")].as_view_mut(),
                     (true, None) => continue,
                 };
                 upward.parcel.deliver(&self.cards, &mut self.mail, r, i, &mut to, self.left_out)?;
@@ -1179,25 +1323,37 @@ impl BlockedFluidTree {
                         (f.dye[p], f.ye[p], f.temp[p]) = (dye[at], ye[at], lt[at]);
                     }
                 }
+                let neutrinos = &b.neutrinos;
+                if self.problem.leakage.is_some() {
+                    own_values(b, &read(&neutrinos.tau[0])?, &mut f.tau);
+                }
+                if self.problem.m1.is_some() {
+                    own_values(b, &read(&neutrinos.rad[0])?, &mut f.rad);
+                    own_values(b, &read(&neutrinos.chi)?, &mut f.chi);
+                }
                 for i in b.own.iter() {
                     let (p, at) = (whole(i, f.nc), FLUID * b.cells.index(i));
                     f.u[p].copy_from_slice(&u[at..at + FLUID]);
                     f.q[p].copy_from_slice(&q[at..at + FLUID]);
                 }
             }
-            if self.problem.field.is_some() {
-                // (the observer of the magnetic field reads the cells' metric and field of this state)
+            if self.problem.neutrinos() || self.problem.field.is_some() {
+                // (the observers of the neutrinos and of the magnetic field read the cells' metric and field of this state)
                 for (f, node) in ft.fluids[l].iter_mut().zip(&ft.tree.levels[l]) {
                     if !self.problem.fixed {
                         f.refresh_metric(&node.grid);
                     }
-                    f.refresh_fields();
+                    if self.problem.field.is_some() {
+                        f.refresh_fields();
+                    }
                 }
             }
         }
         ft.tree.t = self.t;
         [ft.resets_covered, ft.resets_strong] = self.resets;
         ft.budget = self.budget.clone();
+        ft.m1_left = self.left;
+        [ft.m1_fallbacks, ft.m1_failures] = self.fallbacks;
         Ok(())
     }
 
@@ -1225,9 +1381,9 @@ impl Drop for BlockedFluidTree {
 }
 
 /// `fluid_cells.cu` for blocks: where a kernel takes a brick, its numbers follow the box's size.
-fn fluid_source(left_out: LeftOut, field: bool) -> String {
+fn fluid_source(left_out: LeftOut, field: bool, neutrinos: bool) -> String {
     let brick = "sx sy sz mx my mz lx ly lz px py pz".replace(' ', ", int ");
-    let cells = if field { format!("{FLUID_CELLS_SRC}\n{MHD_SRC}") } else { FLUID_CELLS_SRC.into() };
+    let cells = [FLUID_CELLS_SRC, if neutrinos { LEAKAGE_SRC } else { "" }, if neutrinos { M1_SRC } else { "" }, if field { MHD_SRC } else { "" }].join("\n");
     let cells = cells.replace("BRICK int nc", &format!("int nc, int {brick}")).replace("BRICK int n,", &format!("int n, int {brick},"));
     let cells = cells.replace("BRICK int n)", &format!("int n, int {brick})"));
     let patch = "int qx, int qy, int qz, int rx, int ry, int rz";
@@ -1239,6 +1395,19 @@ fn fluid_source(left_out: LeftOut, field: bool) -> String {
         _ => cells,
     };
     format!("#define FLUID_BLOCKS\n{}\n{cells}\n{}", kernel_source(), include_str!("star_fluid.cu"))
+}
+
+/// The own cells of a block's array (N values per cell) into its box's.
+fn own_values<const N: usize>(b: &Block, from: &[f64], to: &mut [[f64; N]]) {
+    let nc = b_side(to.len());
+    for i in b.own.iter() {
+        to[whole(i, nc)].copy_from_slice(&from[N * b.cells.index(i)..][..N]);
+    }
+}
+
+/// Cells per side of a box of so many.
+fn b_side(cells: usize) -> usize {
+    (cells as f64).cbrt().round() as usize
 }
 
 /// The state of box (l, i) before its last step, which its children keep as their time history; None if they have none.

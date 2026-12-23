@@ -1551,7 +1551,7 @@ pub(crate) fn ye_blob(scheme: numerical_relativity::hydro::fluid_scheme::FluidSc
 /// its pressure 10 % (T from the pressure), Y_e in the composition's β-equilibrium at each cell's ρ and T, the
 /// optical depths swept to convergence; `boxes`
 /// as in the other tests.
-fn hot_leaking_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, leakage: numerical_relativity::hydro::neutrinos::Leakage) -> FluidTree {
+pub(crate) fn hot_leaking_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, leakage: numerical_relativity::hydro::neutrinos::Leakage) -> FluidTree {
     let eos = crate::leakage::tests::leak_eos();
     let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
     // (Cowling with the MC prolongation: the optical depths' ghost cells through fc_ghosts' mode 1)
@@ -1671,7 +1671,7 @@ fn gpu_leakage_refined_matches_cpu() {
 }
 
 /// The hot star of `hot_leaking_star` with the M1 transport instead of leakage (radiation `initial`).
-fn hot_m1_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, m1: numerical_relativity::hydro::m1::M1) -> FluidTree {
+pub(crate) fn hot_m1_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, m1: numerical_relativity::hydro::m1::M1) -> FluidTree {
     let eos = crate::leakage::tests::leak_eos();
     let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
     // (Cowling with the MC prolongation: the radiation's ghost cells through fc_ghosts' mode 1)

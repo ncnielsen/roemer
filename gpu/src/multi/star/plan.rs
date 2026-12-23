@@ -80,6 +80,34 @@ impl StarPlan {
         }
     }
 
+    /// With neutrinos: `m1_outflow` copies the active cell nearest to a ghost cell of level 0, which must lie in the same block.
+    pub fn check_outflow(&self, ghost: usize) -> Result<(), String> {
+        let within = |s: &Spot| {
+            let (own, nc) = (self.own_cells(s), self.points.boxes[s.bx].n - 1);
+            (0..3).all(|a| own.lo[a] < nc - ghost && own.hi[a] > ghost)
+        };
+        match self.spots().iter().find(|s| !within(s)) {
+            Some(s) => Err(format!("a block with nothing but ghost cells ({:?}): neutrinos need larger blocks", s.own)),
+            None => Ok(()),
+        }
+    }
+
+    /// With leakage: one card fills the ghost cells' optical depths from the parent's after the siblings before have restricted theirs
+    /// into them. So no box may read what another changes. Arguments as in [`StarPlan::upward`].
+    pub fn check_depths(&self, off: &[[usize; 3]], ghost: usize) -> Result<(), String> {
+        let half = |i: usize| (self.points.boxes[i].n - 1) / 2;
+        for (i, b) in self.points.boxes.iter().enumerate() {
+            let read = Brick { lo: off[i].map(|v| v.saturating_sub(1)), hi: off[i].map(|v| v + half(i) + 1) };
+            for j in (0..off.len()).filter(|&j| j != i && self.points.boxes[j].parent == b.parent) {
+                let changed = Brick { lo: off[j].map(|v| v + ghost / 2), hi: off[j].map(|v| v + half(j) - ghost / 2) };
+                if read.common(&changed).points() > 0 {
+                    return Err(format!("the box at {:?} reads optical depths that its sibling at {:?} changes", b.origin, self.points.boxes[j].origin));
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Every halo point from its owner: those within [`HALO`] of the block (`fourth`: the others).
     pub fn halo_points(&self, fourth: bool) -> Vec<Copy> {
         let wanted = |s: &Spot, i: [usize; 3]| (0..3).any(|a| i[a] >= s.own.hi[a] + HALO) == fourth;
@@ -92,9 +120,15 @@ impl StarPlan {
 
     /// Every halo cell from its owner.
     pub fn halo_cells(&self) -> Vec<Copy> {
+        self.halo_cells_within(usize::MAX)
+    }
+
+    /// Those at most so many `layers` from the block.
+    pub fn halo_cells_within(&self, layers: usize) -> Vec<Copy> {
         let halo = |(b, s): (usize, &Spot)| {
             let (s, stored) = (*s, cells(&s.stored));
-            stored.iter().filter(move |&i| !s.own.contains(i)).map(move |i| self.copy_cell(s.bx, i, b, stored.index(i)))
+            let near = move |i: [usize; 3]| (0..3).all(|a| i[a].saturating_add(layers) >= s.own.lo[a] && i[a] < s.own.hi[a].saturating_add(layers));
+            stored.iter().filter(move |&i| !s.own.contains(i) && near(i)).map(move |i| self.copy_cell(s.bx, i, b, stored.index(i)))
         };
         self.spots().iter().enumerate().flat_map(halo).collect()
     }

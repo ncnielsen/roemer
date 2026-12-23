@@ -3,7 +3,7 @@
 
 use super::super::tests::{assignments, in_order, open, ASSIGNMENTS};
 use super::*;
-use crate::fluid_tree::tests::{assert_equal_mhd, blob, differing_mhd as differing, hot_star, star_field, totals, tree, twisted, ye_blob, FLAT};
+use crate::fluid_tree::tests::{assert_equal_mhd, blob, differing_mhd as differing, hot_star, hot_leaking_star, hot_m1_star, star_field, totals, tree, twisted, ye_blob, FLAT};
 use crate::fluid_tree::GpuFluidTree;
 use crate::gpu_available;
 use numerical_relativity::hydro::eos::GammaLaw;
@@ -16,7 +16,9 @@ use numerical_relativity::hydro::fluid_scheme::{FluidScheme, Reconstruction, Rie
 use numerical_relativity::hydro::fluid_tree::stars::MovingStar;
 use numerical_relativity::mesh::refinement_tree::FollowTarget;
 use numerical_relativity::run::runner::RefinedFluidStepper;
+use numerical_relativity::hydro::m1::{ClosureKind, Initial, M1};
 use numerical_relativity::hydro::mhd::MhdParams;
+use numerical_relativity::hydro::neutrinos::Leakage;
 use numerical_relativity::spacetime::z4c::{Z_ALPHA, Z_KHAT};
 use numerical_relativity::spacetime::z4c::{Shift, Z4cParams};
 
@@ -358,16 +360,6 @@ fn a_star_is_cut_along_x_and_y_at_even_points() {
     }
     let blocks = |cards| StarPlan::new(vec![one_box(193)], 4, &Options::default(), &vec![1.0; cards]).spots().len();
     assert_eq!([1, 2, 3, 4, 6, 7, 8].map(blocks), [1, 2, 3, 4, 6, 7, 8]);
-}
-
-/// What does not run in blocks yet is refused by name.
-#[test]
-fn a_star_that_cannot_run_in_blocks_is_refused() {
-    let Some(cards) = gpu_available().then(|| open(1)).flatten() else { return };
-    let mut star = hot_star(&[vec![(N, 0.7, CENTRE)]], Prolongation::Minmod);
-    star.enable_m1(numerical_relativity::hydro::m1::M1::default()).unwrap();
-    let e = BlockedFluidTree::new(&star, cards, Options::default()).err().unwrap();
-    assert!(e.contains("neutrinos"), "{e}");
 }
 
 // ---- F2 (section 11): refinement trees ----
@@ -795,7 +787,7 @@ fn the_failure_ring_is_as_on_one_card() {
     }
 }
 
-/// F3-g and F4-h: the bytes on each card against the estimate of `roemer check`.
+/// F3-g, F4-h and F5-g: the bytes on each card against the estimate of `roemer check`.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
 fn a_stars_memory_is_as_estimated() {
@@ -808,11 +800,11 @@ fn a_stars_memory_is_as_estimated() {
         t.levels[0][0].grid.set_radpower(Some(1.0));
         FluidTree::new(t, options, |x| tov.at(x).1, Z4cParams::default(), 0.1, fixed).unwrap()
     };
-    let trees = [("coupled, WENO-Z", plain(false, wide)), ("fixed spacetime", plain(true, gamma2())), ("with a table", hot_star(&[vec![(N, 0.7, CENTRE)], vec![(33, 0.35, CENTRE)]], Prolongation::Mc)), ("magnetised", (magnetised_star(0).start)())];
+    let trees = [("coupled, WENO-Z", plain(false, wide)), ("fixed spacetime", plain(true, gamma2())), ("with a table", hot_star(&[vec![(N, 0.7, CENTRE)], vec![(33, 0.35, CENTRE)]], Prolongation::Mc)), ("magnetised", (magnetised_star(0).start)()), ("leakage", hot_leaking_star(&two_hot_boxes(), false, few_sweeps())), ("magnetised, M1", hot_magnetised(true))];
     for (name, ft) in &trees {
         let f = &ft.fluids[0][0];
         let table = if let numerical_relativity::hydro::eos::Eos::Tabulated(t) = &f.eos { Some(t.table.data.len()) } else { None };
-        let run = Physics { ghost: f.ghost(), table, fixed: ft.cowling, field: ft.mhd(), reflux: true, newrad: ft.tree.levels[0][0].grid.radpower().is_some() };
+        let run = Physics { ghost: f.ghost(), table, fixed: ft.cowling, field: ft.mhd(), leakage: ft.leakage.is_some(), m1: ft.m1.is_some(), reflux: true, newrad: ft.tree.levels[0][0].grid.radpower().is_some() };
         let levels: Vec<Vec<BoxAt>> = ft.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
         for points in [None, Some(8)] {
             for k in 1..=3 {
@@ -1042,11 +1034,18 @@ fn a_magnetised_failure_is_named_as_on_one_card() {
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
 fn a_magnetised_run_file_on_several_cards_writes_the_processors_output() {
-    use crate::fluid_tree::tests::{run_file_tests::bits, MAGNETISED_RUN};
+    use crate::fluid_tree::tests::MAGNETISED_RUN;
+    run_on_cards_and_processor("mhd", MAGNETISED_RUN, &["fluid", "constraints", "magnetic"]);
+}
+
+/// `text` on two cards, and stopped there, on three, and on the processor: the `series` of the processor's run.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+fn run_on_cards_and_processor(name: &str, text: &str, series: &[&str]) {
+    use crate::fluid_tree::tests::run_file_tests::bits;
     use numerical_relativity::run::output::RunOutput;
     use numerical_relativity::run::runner::run_with;
-    let base = std::env::temp_dir().join(format!("nr_cards_mhd_star_{}", std::process::id()));
-    let on = |device: &str| numerical_relativity::run::runfile::parse(&format!("{}\n[device]\n{device}\n", MAGNETISED_RUN.replace("format = 2", "format = 3").replace("follow = 1\n", "follow = 1\n"))).unwrap();
+    let base = std::env::temp_dir().join(format!("nr_cards_{name}_star_{}", std::process::id()));
+    let on = |device: &str| numerical_relativity::run::runfile::parse(&format!("{}\n[device]\n{device}\n", text.replace("format = 2", "format = 3"))).unwrap();
     let (cpu, two, three) = (on("kind = \"cpu\""), on("kind = \"gpu\"\ngpus = 2\nblock_points = 8"), on("kind = \"gpu\"\ngpus = 3\nblock_points = 12"));
     let run = |dir: &str, legs: &[&numerical_relativity::run::runfile::RunFile]| {
         let (dir, mut log) = (base.join(dir), Vec::new());
@@ -1060,12 +1059,178 @@ fn a_magnetised_run_file_on_several_cards_writes_the_processors_output() {
     for (dir, legs) in [("two", vec![&two]), ("legs", vec![&two, &three, &cpu])] {
         let (found, log) = run(dir, &legs);
         assert!(log.iter().any(|l| l.contains("2 cards") || l.contains("blocks")), "{log:?}");
-        for s in ["fluid", "constraints", "magnetic"] {
+        for s in series {
             let (a, b) = (expected.series(s).unwrap(), found.series(s).unwrap());
             assert!(!a.rows.is_empty());
             assert_eq!(bits(&a.rows), bits(&b.rows), "{dir}: {s}");
         }
     }
-    println!("F4 magnetised run file: 2 cards, and 2, 3 and the processor in turn, write the processor's output");
+    println!("F4, F5 run file, {name}: 2 cards, and 2, 3 and the processor in turn, write the processor's output");
     std::fs::remove_dir_all(&base).ok();
+}
+
+// ---- F5 (section 14): neutrinos ----
+
+fn two_hot_boxes() -> Vec<Vec<(usize, f64, [f64; 3])>> {
+    vec![vec![(N, 0.7, CENTRE)], vec![(N, 0.35, CENTRE)]]
+}
+
+/// (Converged depths at the start take most of a test's time; these go on changing in every step.)
+fn few_sweeps() -> Leakage {
+    Leakage { initial_sweeps: 30, ..Default::default() }
+}
+
+/// GF23's and GR26's star.
+fn leaking(boxes: Vec<Vec<(usize, f64, [f64; 3])>>, fixed: bool, sweeps: usize, steps: usize) -> Case {
+    let name = format!("hot star with leakage, {} levels, {}, {sweeps} sweeps", boxes.len(), if fixed { "fixed spacetime and MC" } else { "coupled" });
+    Case::new(&name, 0.175, steps, move || hot_leaking_star(&boxes, fixed, Leakage { sweeps, ..few_sweeps() }))
+}
+
+/// GF25's and GR27's star.
+fn radiating(boxes: Vec<Vec<(usize, f64, [f64; 3])>>, fixed: bool, m1: M1, steps: usize) -> Case {
+    let name = format!("hot star with M1, {} levels, {}, {:?}, {:?} radiation", boxes.len(), if fixed { "fixed spacetime and MC" } else { "coupled" }, m1.closure, m1.initial);
+    Case::new(&name, 0.175, steps, move || hot_m1_star(&boxes, fixed, m1))
+}
+
+/// The hot star with a magnetic field, and M1 or leakage.
+fn hot_magnetised(m1: bool) -> FluidTree {
+    let boxes = two_hot_boxes();
+    let mut f = if m1 { hot_m1_star(&boxes, false, M1 { initial: Initial::Equilibrium, ..Default::default() }) } else { hot_leaking_star(&boxes, false, few_sweeps()) };
+    let most = f.fluids.iter().flatten().flat_map(|b| b.q.iter().map(|q| q[4])).fold(0.0, f64::max);
+    f.enable_mhd(MhdParams::new(1.5 / 0.175), star_field(most, 4.0)).unwrap();
+    f
+}
+
+/// Two hot stars with M1 in boxes that merge.
+fn radiating_boxes_that_merge() -> Case {
+    let plain = boxes_that_merge();
+    let boxes: Vec<Vec<(usize, f64, [f64; 3])>> = {
+        let t = (plain.start)().tree;
+        t.levels.iter().map(|l| l.iter().map(|b| (b.grid.n(), b.grid.h(), b.origin)).collect()).collect()
+    };
+    Case::following("two hot stars with M1 whose boxes merge", plain.dt, 4, plain.follow, move || {
+        let eos = crate::leakage::tests::leak_eos();
+        let tov = Tov::solve_eos(&eos, 0.0, STAR);
+        let near = |x: [f64; 3]| [x[0] - 9.0f64.copysign(x[0]), x[1], x[2]];
+        let hot = |x: [f64; 3]| {
+            let mut q = tov.at(near(x)).1;
+            q[4] *= 1.1;
+            q
+        };
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10), hot, Z4cParams::default(), 0.1, true).unwrap();
+        f.set_ye_with(|_, rho, lt| numerical_relativity::hydro::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
+        f.enable_m1(M1 { initial: Initial::Equilibrium, ..Default::default() }).unwrap();
+        f
+    })
+}
+
+/// F5-c: leakage and M1 on two levels, each with a magnetic field: every kernel and every message.
+#[test]
+fn a_star_with_neutrinos_in_blocks_matches_one_card() {
+    if !gpu_available() {
+        println!("F5 skipped: no GPU device");
+        return;
+    }
+    for (name, m1) in [("magnetised hot star with leakage", false), ("magnetised hot star with M1", true)] {
+        let c = Case::new(name, 0.175, 2, move || hot_magnetised(m1));
+        c.matches(2, about(None, 0), "the chosen cuts");
+        in_order(Some(1));
+        c.matches(3, about(Some(8), 2), "blocks of about 8, scattered, random order 1");
+        in_order(None);
+    }
+}
+
+/// F5-a to F5-d, all cases.
+#[test]
+#[ignore = "some minutes in emulation; run it before a merge"]
+fn a_star_with_neutrinos_in_blocks_matches_one_card_every_case() {
+    let (one, two) = (|| vec![vec![(N, 0.7, CENTRE)]], two_hot_boxes);
+    let warm = M1 { initial: Initial::Equilibrium, ..Default::default() };
+    let eddington = M1 { closure: ClosureKind::Eddington, ..Default::default() };
+    let cases: [&dyn Fn() -> Case; 8] = [
+        &|| leaking(one(), false, 2, 2),
+        &|| leaking(two(), false, 1, 2),
+        &|| leaking(two(), true, 2, 2),
+        &|| radiating(one(), false, warm, 2),
+        &|| radiating(one(), true, eddington, 2),
+        &|| radiating(two(), false, M1::default(), 2),
+        &|| radiating(two(), true, warm, 2),
+        &|| radiating_boxes_that_merge(),
+    ];
+    for case in cases {
+        let c = case();
+        c.matches(2, about(None, 0), "the chosen cuts");
+        c.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+    }
+    for (name, m1) in [("magnetised hot star with M1", true), ("magnetised hot star with leakage", false)] {
+        let c = Case::new(name, 0.175, 2, move || hot_magnetised(m1));
+        c.matches(2, about(None, 0), "the chosen cuts");
+        for seed in 1..=3 {
+            in_order(Some(seed));
+            c.matches(3, about(Some(8), 2), &format!("blocks of about 8, scattered, random order {seed}"));
+        }
+        in_order(None);
+    }
+}
+
+/// F5-e: each mistake is noticed.
+#[test]
+fn mistakes_change_a_star_with_neutrinos() {
+    if !gpu_available() {
+        println!("F5 skipped: no GPU device");
+        return;
+    }
+    let (leaks, radiates) = (leaking(two_hot_boxes(), false, 2, 1), radiating(two_hot_boxes(), true, M1 { initial: Initial::Equilibrium, ..Default::default() }, 3));
+    let mut unnoticed = Vec::new();
+    let wrong = [
+        (LeftOut::DepthsBetweenSweeps, &leaks),
+        (LeftOut::HalfStepRadiation, &radiates),
+        (LeftOut::AfterSources, &leaks),
+        (LeftOut::RadiationMeans, &radiates),
+        (LeftOut::RadiationFaces, &radiates),
+        (LeftOut::RadiationPatches, &radiates),
+        (LeftOut::LeftPerBlock, &radiates),
+    ];
+    for (left_out, case) in wrong {
+        let Some(found) = case.compared(2, about(Some(8), 2), left_out) else { continue };
+        println!("F5 {left_out:?}: {found:?}");
+        if found.values == 0 && found.stopped.is_none() {
+            unnoticed.push(left_out);
+        }
+    }
+    assert_eq!(unnoticed, [], "not noticed");
+}
+
+/// F5-h: a box must not read optical depths that its sibling changes, and a block of level 0 must hold active cells.
+#[test]
+fn boxes_that_read_each_others_depths_are_refused() {
+    let at = |x: f64| BoxAt { n: 17, h: 0.5, origin: [x, 0.0, 0.0], parent: 0 };
+    let plan = |boxes: Vec<BoxAt>| StarPlan::new(boxes, 3, &about(None, 0), &[1.0; 2]);
+    let (apart, over) = (plan(vec![at(-6.0), at(6.0)]), plan(vec![at(-2.0), at(1.0)]));
+    let offs = |x: [usize; 2]| x.map(|i| [i, 8, 8]);
+    // (a parent of 49 points: the first cell of a box 8 cells wide round x is 24 + x - 4)
+    apart.check_depths(&offs([14, 26]), 4).unwrap();
+    // side by side, sharing a face
+    plan(vec![at(-4.0), at(4.0)]).check_depths(&offs([16, 24]), 4).unwrap();
+    assert!(over.check_depths(&offs([18, 21]), 4).unwrap_err().contains("reads optical depths that its sibling"));
+    // (a block has at least MIN_POINTS points per side, so only more ghost layers than there are can fail)
+    let level = StarPlan::new(vec![BoxAt { n: 25, h: 1.0, origin: CENTRE, parent: 0 }], 3, &about(Some(8), 0), &[1.0; 2]);
+    level.check_outflow(4).unwrap();
+    assert!(level.check_outflow(8).unwrap_err().contains("neutrinos need larger blocks"));
+}
+
+/// F5-f: run files with leakage, and with M1 and a field, on two cards, and stopped there, on three, and on the processor.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn a_run_file_with_neutrinos_on_several_cards_writes_the_processors_output() {
+    let dir = std::env::temp_dir().join(format!("nr_cards_neutrinos_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let table = dir.join("table.h5");
+    crate::leakage::tests::leak_table().write_stellarcollapse(&table, 0.0).unwrap();
+    for (scheme, keys, extra, series) in [("leakage", "initial_sweeps = 30\n", "", &["fluid", "neutrinos"][..]), ("m1", "", "mhd = true\na_b = 4.0\n", &["fluid", "neutrinos", "magnetic"][..])] {
+        let observe = series.iter().map(|k| format!("[[observe]]\nkind = \"{k}\"\nevery = 0.25\n")).collect::<String>();
+        let text = format!("format = 2\n[grid]\nspacing = 1.0\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\npressure_factor = 1.1\n[evolution]\nt_end = 1.25\n[fluid]\n{extra}[fluid.atmosphere]\nrho_atm = 1e-10\n[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.001\n[neutrinos]\nscheme = \"{scheme}\"\n{keys}{observe}", table.display());
+        run_on_cards_and_processor(scheme, &text, series);
+    }
+    std::fs::remove_dir_all(&dir).ok();
 }

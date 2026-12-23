@@ -16,9 +16,9 @@ All notable changes are recorded here. The format follows
   the processor. `roemer check --gpus N` prints the blocks and the memory on each card. It has not run on real cards yet, so its speed is unknown.
   In the library: `numerical_relativity_gpu::multi::BlockedPeriodic`.
 - **Stars on refinement trees on several cards of one computer** (`[device] gpus`, `roemer run --gpus`), with boxes that move and merge, magnetic fields,
-  tabulated equations of state, excision and the failure ring. In tests that emulate one to three cards, 0 values differ from one card and from the
+  neutrinos (leakage and M1), tabulated equations of state, excision and the failure ring. In tests that emulate one to three cards, 0 values differ from one card and from the
   processor, and a run stopped on one number of cards resumes on another or on the processor. `roemer check --gpus N` prints the blocks and
-  the memory on each card. Neutrinos, `out_of_core` and unmagnetised stars on one level still run on one card only and are refused by name.
+  the memory on each card. `out_of_core`, and stars on one level with neither a magnetic field nor a table, still run on one card only and are refused by name.
   It has not run on real cards yet, so its speed is unknown. In the library: `numerical_relativity_gpu::multi::BlockedFluidTree`;
   `run::runner::RefinedFluidStepper` has a new function `describe`, with a default.
 

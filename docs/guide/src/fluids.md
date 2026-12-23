@@ -804,11 +804,11 @@ between the boxes and, if that is not enough, keeps the coarse boxes in host mem
 computer: a number of cards, `"all"`, or a list such as `[0, 1]`. Every box is cut into blocks along x and y, and blocks exchange
 two to four layers of cells and points with their neighbours in every stage of a step. When boxes move or merge, the state goes
 through the processor, as on one card. The results are computationally equivalent to one card's, with moving boxes, tables, a
-magnetic field, excision and the rest-mass budget, and a checkpoint resumes on any number of cards or on the processor.
+magnetic field, neutrinos, excision and the rest-mass budget, and a checkpoint resumes on any number of cards or on the processor.
 `roemer check --gpus 4 FILE` prints the blocks and the memory on each card. Three limits:
 
-- Neutrinos and `out_of_core` run on one card only, and so do stars on one level (`levels = 1`) with neither a magnetic
-  field nor a table, which another code evolves. `roemer` says so by name.
+- `out_of_core` runs on one card only, and so do stars on one level (`levels = 1`) with neither a magnetic field nor a
+  table, which another code evolves. `roemer` says so by name.
 - A failed recovery is reported in the same cell as on one card. The failure snapshot is the same too unless the box that fails has a
   sibling that one card would have stepped before it: then the snapshot shows a somewhat later state.
 - So far this is tested with emulated cards only; its speed on real ones has not been measured.

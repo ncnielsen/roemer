@@ -197,4 +197,15 @@ enum LeftOut {
     FieldPatches,
     /// The first message of the restricted magnetic field.
     FieldMeans,
+    /// The optical depths between two sweeps; the radiation of the half step; u and D Y_e after the neutrinos' sources on level 0.
+    DepthsBetweenSweeps,
+    HalfStepRadiation,
+    AfterSources,
+    /// The first message of the restricted radiation, and of the sums of its fluxes.
+    RadiationMeans,
+    RadiationFaces,
+    /// The parent's radiation before and after its step taken for each other.
+    RadiationPatches,
+    /// What leaves through the outer boundary is added block by block, not face by face in the order of one card.
+    LeftPerBlock,
 }

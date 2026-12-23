@@ -4,7 +4,7 @@ use super::super::here::Here;
 use super::super::link::Tag;
 use super::super::route::{Mail, Parcel, Post};
 use super::super::{Card, LeftOut};
-use super::{Block, FIELD, FLUID};
+use super::{Block, DEPTHS, FIELD, FLUID, RADIATION, SPECIES};
 use crate::device::{CudaView, CudaViewMut};
 use numerical_relativity::spacetime::z4c::{Z4C_FIELDS, Z_ALPHA, Z_KHAT};
 
@@ -25,6 +25,11 @@ pub(super) enum Part {
     /// The sums of four fine faces.
     FluidFaces,
     ElectronFaces,
+    /// Of the neutrinos: the optical depths, the radiation, its χ, of cells; the sums of its fluxes.
+    Depths,
+    Radiation,
+    Chi,
+    RadiationFaces,
 }
 
 impl Part {
@@ -37,11 +42,32 @@ impl Part {
             Part::Potential => FIELD - 1,
             Part::Spacetime => Z4C_FIELDS,
             Part::Metric => Z_KHAT,
+            Part::Depths => DEPTHS,
+            Part::Radiation | Part::RadiationFaces => RADIATION,
+            Part::Chi => SPECIES,
         }
     }
 
+    /// The fluid's conserved quantities in cells.
     pub fn of_cells(self) -> bool {
         matches!(self, Part::Fluid | Part::Electrons)
+    }
+
+    /// The neutrinos' values in cells.
+    pub fn of_neutrinos(self) -> bool {
+        matches!(self, Part::Depths | Part::Radiation | Part::Chi)
+    }
+
+    /// Of the quantities in cells and at faces: which entry of [`super::Fluxes`], [`super::Sums`] and [`super::Corrected`] it is.
+    pub fn quantity(self) -> Option<usize> {
+        match self {
+            Part::Fluid | Part::FluidFaces => Some(0),
+            Part::Electrons | Part::ElectronFaces => Some(1),
+            Part::Radiation | Part::RadiationFaces => Some(2),
+            Part::Depths => Some(3),
+            Part::Chi => Some(4),
+            _ => None,
+        }
     }
 
     /// The magnetic field.
@@ -50,7 +76,7 @@ impl Part {
     }
 
     pub fn of_faces(self) -> bool {
-        matches!(self, Part::FluidFaces | Part::ElectronFaces)
+        matches!(self, Part::FluidFaces | Part::ElectronFaces | Part::RadiationFaces)
     }
 
     /// The values of a spacetime (a magnetic field) of so many points that it carries.
@@ -69,6 +95,9 @@ pub(super) fn part(p: Part, b: &Block, k: usize) -> CudaView<'_, f64> {
     match p {
         Part::Fluid | Part::FluidFaces => b.u[k].as_view(),
         Part::Electrons | Part::ElectronFaces => b.dye[k].as_view(),
+        Part::Depths => b.neutrinos.tau[k].as_view(),
+        Part::Radiation | Part::RadiationFaces => b.neutrinos.rad[k].as_view(),
+        Part::Chi => b.neutrinos.chi.as_view(),
         p if p.of_field() => b.mag[k].slice(p.fields(b.points())),
         _ => b.z[k].slice(p.fields(b.points())),
     }
@@ -79,6 +108,9 @@ pub(super) fn part_mut(p: Part, b: &mut Block, k: usize) -> CudaViewMut<'_, f64>
     match p {
         Part::Fluid | Part::FluidFaces => b.u[k].as_view_mut(),
         Part::Electrons | Part::ElectronFaces => b.dye[k].as_view_mut(),
+        Part::Depths => b.neutrinos.tau[k].as_view_mut(),
+        Part::Radiation | Part::RadiationFaces => b.neutrinos.rad[k].as_view_mut(),
+        Part::Chi => b.neutrinos.chi.as_view_mut(),
         p if p.of_field() => b.mag[k].slice_mut(p.fields(points)),
         _ => b.z[k].slice_mut(p.fields(points)),
     }
@@ -94,7 +126,7 @@ impl Exchange {
     /// `left_out`: the part whose first message is lost (a mistake of the tests).
     pub fn new(routes: Vec<(Part, Post)>, left_out: Option<Part>) -> Self {
         let parts: Vec<Part> = routes.iter().map(|r| r.0).collect();
-        let posts = routes.into_iter().map(|(p, post)| if p.values() == FLUID { post.of_points() } else { post }).collect();
+        let posts = routes.into_iter().map(|(p, post)| if p.quantity().is_some() { post.of_points() } else { post }).collect();
         let parcel = Parcel::new(posts);
         let parcel = match left_out.and_then(|p| parts.iter().position(|q| *q == p)) {
             Some(r) => parcel.without_a_message(r),

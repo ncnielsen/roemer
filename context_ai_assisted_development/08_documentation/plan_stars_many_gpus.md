@@ -364,7 +364,7 @@ One mark is missed: a part of F1-e (4).
 
 | Mark | Found |
 |---|---|
-| F2-0 | F1's tests pass, 0 values differ. The one-card tests: not finished at this commit |
+| F2-0 | F1's tests pass, 0 values differ. The one-card tests of `fluid_tree`: 8 had passed and none failed when they were stopped, because F3 changed the same kernels; they run with the full suite |
 | F2-a, F2-b, F2-d | 0 values differ, budgets and counts identical. GF16's and GF17's cells are on smaller boxes (25 and 33 points, 2 steps) than in those tests |
 | F2-c | 0 values differ. The totals drift by at most 2.1e-14 with refluxing, by up to 1.8e-5 without |
 | F2-e | each is noticed: ghost cells not sent 1 338 153 values; fall-back with the early metric 3 411 813; kept metric 207 084; the parent's states exchanged 3 377 738; the messages of the refluxing and of the restriction, no fall-back, and the odd cut stop the run |
@@ -406,7 +406,7 @@ One mark is missed: a part of F1-e (4).
 
 | Mark | Found |
 |---|---|
-| F3-0 | not finished at this commit |
+| F3-0 | the 17 short tests of F1 to F3 pass; `golden_gpu`'s star cases (7) pass. The one-card tests and the ignored matrix run with the full suite on another machine |
 | F3-a | the recorded digests on 2 cards, for all five |
 | F3-b | both: the recorded output digest. `refined_collapse` is stopped after 34, 68 and 102 steps, the last after its horizon has formed; the other way after 104 |
 | F3-c | 0 values differ after each of 4 steps on 1, 2 and 3 cards; the boxes merge after the third |
@@ -415,7 +415,7 @@ One mark is missed: a part of F1-e (4).
 | F3-f | the ring's states and the failed state identical to one card's; with a failing second sibling the same error and the same ring |
 | F3-g | equal to the estimate (0.000 %) on 1 to 3 cards, coupled, on a fixed spacetime, and with a table; the failure ring is not in the estimate, as on one card |
 | F3-h | as set |
-| Time | **missed as measured** for the library tests: more than 9 minutes with 2 threads beside other programs, before the table's cases were made shorter (2 and 8 steps instead of 3 and 12). The golden cases: 6.8 minutes, within the mark |
+| Time | **missed as measured** for the library tests: more than 9 minutes with 2 threads beside other programs, before the table's cases were made shorter (2 and 8 steps instead of 3 and 12); after that 7.6 minutes, at a load of 3. The golden cases: 6.8 minutes, within the mark |
 
 ## 13. F4: design followed and pass marks, fixed before the code (23 December)
 
@@ -448,6 +448,22 @@ One mark is missed: a part of F1-e (4).
 
 **Doubts written down before the code.** F4-e (6): the ghost entries of A at the start of a step are filled from the same patches as at the end of the step before, unless the parent was corrected in between or its next step has begun. So the case must take more than one step. F4-e (4) needs a field that changes at the box's edge during a step: the blob, not the star at rest.
 
+### F4: results (23 December, in emulation on a laptop; no real card)
+
+| Mark | Found |
+|---|---|
+| F4-0 | the preprocessed one-card kernels differ only in terms that are always true, in brackets and in where a stride is computed. The one-card tests run with the full suite on another machine |
+| F4-a | 0 values differ, with the limits and the extrapolation and without; the largest div B is 8.2e-16 beside a largest B of 0.25, the same bits as on one card |
+| F4-b | 0 values differ on 1, 2 and 3 cards and in 5 random orders; the strong field: 0 values differ (WENO-Z with positivity on two levels, MP5 on one). The ignored matrix runs on another machine |
+| F4-c | 0 values differ after every step, with MC prolongation and its fall-back, and for two boxes that merge |
+| F4-d | 0 values differ for the star with a table and for the blob with a Y_e of its own |
+| F4-e | all six are noticed. (1), (3) and (5) stop the run with a failed recovery; (2) changes 417 491 values, (4) 171 755, (6) 140 814 |
+| F4-f | **found a fault first:** the state copied back had not the cells' field, which the `magnetic` observer reads; the comparisons of states did not look at it and now do. With that mended the output on 2 cards, and on 2, 3 and the processor in turn, is the processor's |
+| F4-g | both texts are one card's, for three assignments |
+| F4-h | equal to the estimate (0.000 %) on 1 to 3 cards |
+| F4-i | as set |
+| Time | **missed as measured**: 4.9 minutes for the six new and changed tests with 2 threads, at a load of about 4 (in two parts, 175 s and 122 s) |
+
 ## 14. F5: design and pass marks for neutrinos, fixed before the code (23 December)
 
 **Scope.** The leakage (`FluidTree::enable_leakage`) and the M1 transport (`FluidTree::enable_m1`) on refinement trees and on one level, on several cards of one computer, in emulation: in the library and from run files, with and without a magnetic field, with moves, excision and the failure ring. After this no star on a refinement tree is refused but with `out_of_core`.
@@ -476,3 +492,18 @@ One mark is missed: a part of F1-e (4).
 | Time | the new library tests under 4 minutes with 2 threads; the machine's load is recorded with the number |
 
 **Doubts written down before the code.** F5-e (7) changes only the order of a sum: it may give the same bits by chance on one case, so it is judged after several steps. F5-e (5) needs radiation that streams through the fine box's boundary within the steps taken. In F5-d the merging boxes may hold little radiation at the start; equilibrium at the start makes it large enough.
+
+### F5: results (23 December, in emulation on a laptop; no real card)
+
+| Mark | Found |
+|---|---|
+| F5-0 | the short tests of F1 to F4 on this code: not finished at this commit; the preprocessed one-card kernels differ only in terms that are always true, in brackets and in where a cell's coordinates or place are computed. The one-card tests run with the full suite on another machine |
+| F5-a | 0 values differ on 2 and 3 cards: one level coupled with 2 sweeps, two levels coupled with 1, two levels on a fixed spacetime with MC and 2 sweeps. The depths start from 30 sweeps, not converged, so that they go on changing |
+| F5-b | 0 values differ on 2 and 3 cards: one level (Minerbo from equilibrium, coupled; Eddington from no radiation, fixed), two levels (Minerbo from no radiation, coupled; from equilibrium, fixed with MC) |
+| F5-c | 0 values differ on 2 cards and in one random order on 3, for leakage and for M1; the other two orders belong to the ignored test |
+| F5-d | 0 values differ after each of 4 steps, through the merge |
+| F5-e | all seven are noticed: (1) 499 156 values, (2) 1 977 213, (3) 695 331, (4) 1 047 133, (5) 1 078 178, (6) 1 581 868, (7) 15 (the five sums after each of three steps) |
+| F5-f | leakage, and M1 with a field: on 2 cards, and on 2, 3 and the processor in turn, the processor's output |
+| F5-g | equal to the estimate (0.000 %) on 1 to 3 cards, for leakage and for M1 with a field |
+| F5-h | as set; blocks have at least 8 points per side, so the check of the outer boundary fails only with more ghost layers than there are |
+| Time | **missed as measured**: the whole set stopped after 23 minutes with 2 threads, at a load of 8 to 10, before its last case. Now one test holds the magnetised star with leakage and with M1, and the rest is the ignored `a_star_with_neutrinos_in_blocks_matches_one_card_every_case` |

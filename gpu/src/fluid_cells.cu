@@ -44,6 +44,7 @@
 #define FC_RECOVERED(p) true                             // whether a recovery launch computes cell p
 #define FC_OWN_FACE(c, ax) true                          // whether a rate of an owned cell needs the low face of cell c
 #define FC_REACH(c, d) true                              // whether what lies d away along each axis is stored
+#define FC_NEAR(c, d) true                               // whether cell c is owned or at most d cells from such a one
 #define PATCH
 #define FC_IN_PARENT(x, n) (((long)(x)[0] * n + (x)[1]) * n + (x)[2]) // the place of the parent's cell x
 #else
@@ -57,6 +58,7 @@
 #define FC_RECOVERED(p) true
 #define FC_OWN_FACE(c, ax) fc_within(c[0], c[1], c[2], 0, lx, ly, lz, px + (ax == 0), py + (ax == 1), pz + (ax == 2))
 #define FC_REACH(c, d) fc_within(c[0], c[1], c[2], d, sx, sy, sz, mx, my, mz)
+#define FC_NEAR(c, d) fc_within(c[0], c[1], c[2], -(d), lx, ly, lz, px, py, pz)
 #define FC_IN_PARENT(x, n) (((long)((x)[0] - qx) * ry + (x)[1] - qy) * rz + (x)[2] - qz)
 // Whether (x, y, z) is in the brick from l of size p, at least d from its faces
 __device__ __forceinline__ bool fc_within(long x, long y, long z, int d, int lx, int ly, int lz, int px, int py, int pz) {
