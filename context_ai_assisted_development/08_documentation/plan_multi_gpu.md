@@ -1128,7 +1128,7 @@ Met: P-c's time (at most 2.99 s), P-d (every number within 0.5 %), P-h twice, O-
 **The common factor is the time per point:** 17.5 ns, where the first run's 64³ block took 14.6 and the binary's own stages take about 13.2 (`parts_of_a_step`, merged, 117 µs per launch taken off).
 - *Not the shift by itself,* though that is what changed between the runs: the test's boxes have a shift at every point too.
 - *It is the flat space of the timed block.* Read from the machine code (NVIDIA's run-time compiler for the card's architecture, no card needed): a division in double precision is done in line only if its numerator is larger than about 2e-292, else a separate routine is called, and the group of 32 threads waits for it. All 310 divisions of the block kernel have this test. In flat space nearly every derivative is exactly 0:
-  114 divisions per point for derivatives, and 66 more for the advection once there is a shift. The change of 4s, meant to make the block more like a run, made it less so. A run's fields are nowhere exactly constant.
+  114 divisions per point for derivatives, and 30 more (of 66) for the advection once there is a shift. The change of 4s, meant to make the block more like a run, made it less so. A run's fields are nowhere exactly constant.
 - The kernels for borders and bands contain no division, and their numbers were the same in both runs.
 - What is read is that the routine is called; that it costs the missing time is concluded, not measured. It needs the card.
 
@@ -1143,7 +1143,33 @@ Met: P-c's time (at most 2.99 s), P-d (every number within 0.5 %), P-h twice, O-
 | Q-c | P-c's time (5 s) and P-d (10 %) again **on the card**; in emulation every byte is given back |
 | Q-d | 0 values differ: short `multi::` tests, golden runs on several cards and two computers |
 
-The prediction for the third run follows from the counts, written down before it is made.
+**Results without a card (23 December)**
+
+| Mark | Result |
+|---|---|
+| Q-b | met: 0.0 of 180 in the timed blocks (30³, 45³, 65³ and 70³ points stored). Flat space gives 114 without a shift and 144 with this one |
+| Q-d | `multi::`, `cosmology::` and refusal tests: 81 passed, 0 values differ. The golden runs were still running when this was written |
+| | The uniform boxes of the test, inner points: 97³ 146.4 at the start, then 9.1, 8.2 and 7.9 after one, two and three steps; 193³ 139.7, then 10.1 after one. The test does not time the first step, so from then on they divide nearly as a run does |
+
+**Expected of the third run, written down before it is made.** Two times of 22 December say what a point costs where no field is constant, neither of them one of the four numbers above: a uniform 97³ box at a spacing of 0.1, the pulse filling it, whole in the block kernel, 13.17 ns, its boundary included (4g), and the merged binary's stages, 13.2 ns (`parts_of_a_step`; of the same boxes as "R1 merged", so that case is no independent test of this number).
+
+| Number | Second run | Expected | From |
+|---|---|---|---|
+| `point_ns` | 17.5 | **12.8 to 13.6** | the two times above |
+| `launch_us` | 142 | 100 to 110 | 117 in flat space without a shift, less in proportion to the time per point |
+| `outer_point_ns` | 24.6 | 18.5 to 24.5 | the least known: in proportion to the time per point, or unchanged |
+| `halo_point_ns`, `band_point_ns` | 0.768, 18.7 | the same | no divisions in these kernels |
+
+| Case | Expected, predicted against measured | Middle |
+|---|---|---|
+| R1 apart | -4 to 0 % | -2 % |
+| R1 merged | -2 to +2 % | 0 % |
+| 97³ | -12 to +4 % | -4 % |
+| 193³ | **-15 to -4 %** | -10 % |
+
+- With the second run's numbers the same count of launches and points gives that run's four predictions within 0.5 %.
+- **193³ may miss the mark on the quick side.** Solved for a time per point and a time at the boundary, the two uniform boxes ask for 16.2 and 17.8 ns, not 13. The 9 or 10 slow divisions per point explain about 0.3 ns of that. Why a large uniform box should take longer per point is not known.
+- If `point_ns` comes out above 15, the explanation by the zeros is wrong or not the whole of it.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 

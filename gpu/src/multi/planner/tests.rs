@@ -349,7 +349,7 @@ fn numbers_from_timings() {
 /// Everything measured in emulation: complete, from the driver and the system, and P-c's memory (at the sizes of a real card).
 #[test]
 fn a_machine_is_measured() {
-    use super::super::stage::Flat;
+    use super::super::stage::Sample;
     if !gpu_available() || open(2).is_none() {
         println!("skipped: no two cards");
         return;
@@ -368,9 +368,9 @@ fn a_machine_is_measured() {
     b.download_into(&mut out).unwrap();
     assert_eq!(trees_differ(&good, &out).0, 0);
     for nf in [22, 24, 28, 32, 44] {
-        let side = (16..=64).rev().step_by(4).find(|&s| Flat::bytes(nf, s) <= 190_000_000).unwrap();
-        println!("{nf} fields: up to {side}³ points, {} MB", Flat::bytes(nf, side) / 1_000_000);
-        assert!(Flat::bytes(nf, side) < 200_000_000);
+        let side = (16..=64).rev().step_by(4).find(|&s| Sample::bytes(nf, s) <= 190_000_000).unwrap();
+        println!("{nf} fields: up to {side}³ points, {} MB", Sample::bytes(nf, side) / 1_000_000);
+        assert!(Sample::bytes(nf, side) < 200_000_000);
     }
 }
 
@@ -620,6 +620,25 @@ fn stack(_: &super::super::Card) -> String {
     "unknown here".into()
 }
 
+fn layout(common: usize, coarse: usize, n: usize, levels: usize, holes: &[[f64; 3]]) -> RefinedTree {
+    let mut t = RefinedTree::new(RefinedTree::puncture_layout(common, n, 2.0, levels, coarse, [0.0; 3], holes)).unwrap();
+    t.levels[0][0].grid.set_radpower(Some(1.0));
+    t.fill_from_adm(super::super::parts::tests::pulse);
+    t
+}
+
+fn one_box(n: usize) -> RefinedTree {
+    layout(n, 1, n, 1, &[[0.0; 3]])
+}
+
+/// The boxes of P-a, or `small` ones.
+pub(in crate::multi) fn card_boxes(small: bool) -> Vec<(&'static str, RefinedTree)> {
+    if small {
+        return vec![("two chains", a_tree()), ("one box of 33³", one_box(33))];
+    }
+    vec![("R1 apart", layout(81, 4, 45, 7, &[[-3.25, 0.0, 0.0], [3.25, 0.0, 0.0]])), ("R1 merged", layout(81, 4, 97, 7, &[[0.0; 3]])), ("one box of 97³", one_box(97)), ("one box of 193³", one_box(193))]
+}
+
 /// P-a, P-c, P-d, P-h, O-d and O-e on real cards. Alone on each card of this computer; with `NR_OTHER_COMPUTER=ADDRESS:PORT`, where the other one
 /// waits for runs, also P-b and P-h on both together. It prints a verdict for every mark and fails at the end if one is missed.
 #[test]
@@ -637,20 +656,8 @@ fn the_planners_marks_on_real_cards() {
             missed.push(format!("{name}: {what}"));
         }
     };
-    let layout = |common: usize, coarse: usize, n: usize, levels: usize, holes: &[[f64; 3]]| {
-        let mut t = RefinedTree::new(RefinedTree::puncture_layout(common, n, 2.0, levels, coarse, [0.0; 3], holes)).unwrap();
-        t.levels[0][0].grid.set_radpower(Some(1.0));
-        t.fill_from_adm(super::super::parts::tests::pulse);
-        t
-    };
-    let one_box = |n: usize| layout(n, 1, n, 1, &[[0.0; 3]]);
     let small = EMULATED;
-    let trees = || -> Vec<(&str, RefinedTree)> {
-        if small {
-            return vec![("two chains", a_tree()), ("one box of 33³", one_box(33))];
-        }
-        vec![("R1 apart", layout(81, 4, 45, 7, &[[-3.25, 0.0, 0.0], [3.25, 0.0, 0.0]])), ("R1 merged", layout(81, 4, 97, 7, &[[0.0; 3]])), ("one box of 97³", one_box(97)), ("one box of 193³", one_box(193))]
-    };
+    let trees = || card_boxes(small);
     let step_of = |b: &mut BlockedTree| {
         let one = |b: &mut BlockedTree| {
             let t = Instant::now();
