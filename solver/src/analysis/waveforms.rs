@@ -252,6 +252,21 @@ fn spectral_mean_frequency(v: &[[f64; 2]], dt: f64) -> f64 {
     above / below
 }
 
+/// The share of a mode's power at frequencies with fewer than four samples a period (the upper half of what the
+/// samples can tell apart). 0 for a mode that is zero.
+fn fast_share(v: &[[f64; 2]]) -> f64 {
+    let n = v.len();
+    let (mut above, mut all) = (0.0, 0.0);
+    for (k, c) in crate::analysis::psi4::dft(v).iter().enumerate() {
+        let p = c[0] * c[0] + c[1] * c[1];
+        all += p;
+        if 4 * k.min(n - k) > n {
+            above += p;
+        }
+    }
+    if all > 0.0 { above / all } else { 0.0 }
+}
+
 /// Analyse a `waves` observer's series (columns `t`, then `r<R>_l<l>m<m>_re/_im`): radiated energy and J_z per
 /// radius, the modes extrapolated to infinity at polynomial order `order`, their strain and radiated energy and
 /// J_z. `mass` is the total mass (areal radius, retarded time); `omega0` the fixed-frequency cut-off (None: a
@@ -328,6 +343,10 @@ fn analyse_s(s: &crate::run::output::Series, mass: f64, order: usize, omega0: Op
         if share > 0.05 {
             notes.push(format!("the ({l},{m}) mode at r = {} {what} at {:.0} % of its largest value: the time integrals take the series as periodic, which puts an error into the energy and the strain", radii[outer], 100.0 * share));
         }
+    }
+    let fast = fast_share(&v);
+    if fast > 0.01 {
+        notes.push(format!("the samples (every {dt:.4}) are too coarse for the wave: {:.0} % of the ({l},{m}) mode's power at r = {} lies at fewer than four samples a period, and what is faster than two is taken for a slower wave; record `waves` more often (every)", 100.0 * fast, radii[outer]));
     }
     // (without a wave in (2,2), as in a head-on collision along z, its phase is that of the noise, which gave a
     // cut-off far above the wave's frequency and too little energy)
@@ -465,6 +484,19 @@ mod tests {
             assert!((a.e_rad[0] / right.e_rad[0] - 1.0).abs() < 0.02, "E = {} against {}", a.e_rad[0], right.e_rad[0]);
             assert!(a.notes.len() == 1 && a.notes[0].contains("whose frequency gives ω₀"), "{:?}", a.notes);
             assert!(right.notes.is_empty(), "{:?}", right.notes);
+        }
+    }
+
+    /// Samples too coarse for the wave are said: of a wave of frequency 0.37 (a period of 17), those up to every 3
+    /// are not, those every 5 and more are: fewer than four a period.
+    #[test]
+    fn samples_too_coarse_for_the_wave_are_said() {
+        let pulse = |u: f64| { let a = 1e-2 * (-((u - 150.0) / 40.0).powi(2)).exp(); [a * (0.37 * u).cos(), a * (0.37 * u).sin()] };
+        for (dt, coarse) in [(0.5, false), (3.0, false), (5.0, true), (6.0, true), (8.0, true)] {
+            let times: Vec<f64> = (0..(360.0 / dt) as usize).map(|k| k as f64 * dt).collect();
+            let a = analyse(&waves_series(&[30.0], &times, 1.0, |m, u| if m == 2 { pulse(u) } else { [0.0; 2] }), 1.0, 1, None).unwrap();
+            println!("dt = {dt}: {:?}", a.notes);
+            assert_eq!(a.notes.iter().any(|n| n.contains("too coarse")), coarse, "dt = {dt}");
         }
     }
 

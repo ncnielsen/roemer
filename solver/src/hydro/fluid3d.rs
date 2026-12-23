@@ -946,11 +946,15 @@ pub struct Tov {
 impl Tov {
     /// Integrate the TOV equations from the centre with density `rho_c` (RK4 in areal radius),
     /// then the isotropic radius r̄: d ln r̄ / dr = 1/(r √(1 − 2m/r)), matched to Schwarzschild outside.
+    ///
+    /// Panics unless K, Γ − 1 and `rho_c` are positive: there is no such star (its mass was not a number).
     pub fn solve(k: f64, gamma: f64, rho_c: f64) -> Self {
         fn eos_e(p: f64, k: f64, gamma: f64) -> f64 {
             let rho = (p / k).powf(1.0 / gamma);
             rho + p / (gamma - 1.0) // total energy density e = ρ(1 + ε)
         }
+        assert!(k > 0.0 && k.is_finite() && gamma > 1.0 && gamma.is_finite(), "a TOV star needs K > 0 and Gamma > 1 (K = {k}, Gamma = {gamma})");
+        Self::central_density(rho_c, None);
         let p_c = k * rho_c.powf(gamma);
         Self::integrate(k, gamma, None, rho_c, p_c, |p| eos_e(p, k, gamma), |p| (p / k).powf(1.0 / gamma))
     }
@@ -958,12 +962,14 @@ impl Tov {
     /// The star of a cold piecewise polytrope with central density `rho_c` (G = c = M_sun = 1).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn solve_cold(cold: &crate::hydro::eos::PiecewisePolytrope, rho_c: f64) -> Self {
+        Self::central_density(rho_c, None);
         let p_c = cold.pressure(rho_c);
         Self::integrate(cold.k[0], cold.gamma[0], Some(*cold), rho_c, p_c, |p| cold.energy_density_of_p(p), |p| cold.rho_of_p(p))
     }
 
     /// The star of the equation of state `eos` (its cold part for a [`crate::hydro::eos::Eos::Hybrid`], the polytrope
-    /// p = K ρ^Γ with the given `k` for the Γ-law) with central density `rho_c`.
+    /// p = K ρ^Γ with the given `k` for the Γ-law) with central density `rho_c`. Panics unless `rho_c` is positive and, for
+    /// a table, inside it: beyond its ends the table gives the pressure of its last density, another star's.
     pub fn solve_eos(eos: &crate::hydro::eos::Eos, k: f64, rho_c: f64) -> Self {
         match eos {
             crate::hydro::eos::Eos::GammaLaw(g) => Self::solve(k, g.gamma, rho_c),
@@ -976,6 +982,7 @@ impl Tov {
     /// [`crate::hydro::eos::tabulated`]) with central density `rho_c`.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn solve_table(table: &'static crate::hydro::eos::tabulated::Table, rho_c: f64) -> Self {
+        Self::central_density(rho_c, Some((table.ranges()[0], &table.source)));
         let p_c = table.cold_pressure(rho_c);
         let mut s = Self::integrate(0.0, 0.0, None, rho_c, p_c, |p| {
             let rho = table.cold_rho_of_p(p);
@@ -992,11 +999,21 @@ impl Tov {
     /// of kilometres across).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn solve_isentrope(ise: std::sync::Arc<crate::hydro::eos::isentrope::Isentrope>, rho_c: f64, rho_surface: f64, dr: f64) -> Self {
+        Self::central_density(rho_c, Some((ise.rho_range(), &ise.source)));
         let p_c = ise.pressure(rho_c);
         let p_stop = ise.pressure(rho_surface.max(ise.rho_range().0));
         let mut s = Self::integrate_to(0.0, 0.0, None, rho_c, p_c, |p| ise.energy_density_of_p(p), |p| ise.rho_of_p(p), dr, p_stop);
         s.isentrope = Some(ise);
         s
+    }
+
+    /// Refuse a central density that no star has, or that lies outside the table `within` (its range and name).
+    fn central_density(rho_c: f64, within: Option<((f64, f64), &str)>) {
+        assert!(rho_c > 0.0 && rho_c.is_finite(), "a TOV star needs a positive central density (rho_c = {rho_c})");
+        if let Some(((lo, hi), name)) = within {
+            // (a hair more, for densities converted from other units)
+            assert!(rho_c >= lo * (1.0 - 1e-12) && rho_c <= hi * (1.0 + 1e-12), "the central density {rho_c:e} lies outside the table {name} ({lo:e} to {hi:e})");
+        }
     }
 
     /// The total energy density ρ(1 + ε) at rest-mass density ρ and pressure p of the star (the matter of an XCTS
@@ -1126,6 +1143,21 @@ mod tests {
     use super::*;
     use crate::hydro::eos::GammaLaw;
     use crate::spacetime::z4c_grid::Z4cBoundary;
+
+    /// A central density that no star has, or that a table does not hold, is refused: the star's mass was not a number, or
+    /// it was the star of the table's last density.
+    #[test]
+    fn a_central_density_that_no_star_has_is_refused() {
+        use crate::hydro::eos::tabulated::{model::IdealModel, synthetic, Table};
+        let said = |f: &(dyn Fn() + std::panic::RefUnwindSafe)| *std::panic::catch_unwind(f).unwrap_err().downcast::<String>().unwrap();
+        for rho_c in [0.0, -1e-3, f64::NAN, f64::INFINITY] {
+            assert!(said(&|| drop(Tov::solve(100.0, 2.0, rho_c))).contains("positive central density"), "{rho_c}");
+        }
+        assert!(said(&|| drop(Tov::solve(-1.0, 2.0, 1e-3))).contains("K > 0") && said(&|| drop(Tov::solve(100.0, 1.0, 1e-3))).contains("Gamma > 1"));
+        let t: &'static Table = Box::leak(Box::new(synthetic(IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 }, [61, 5, 7], 1e-3)));
+        assert!(said(&|| drop(Tov::solve_table(t, 0.02))).contains("outside the table"));
+        assert!(Tov::solve_table(t, 1.28e-3).mass > 1.0);
+    }
 
     /// The classic test star (K = 100, Γ = 2, ρ_c = 1.28e-3): gravitational mass ≈ 1.400 and areal
     /// radius ≈ 9.59 (in units G = c = M_sun = 1).

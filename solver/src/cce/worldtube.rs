@@ -117,6 +117,15 @@ impl ModalWorldtube {
         Ok(Self { radius, l_max, times, rows, order: 8 })
     }
 
+    /// The widest gap between samples where it is more than 2.5 times the middle one, in words: the characteristic evolution
+    /// takes the metric on the worldtube from an interpolation across it.
+    pub fn gap(&self) -> Option<String> {
+        let mut steps: Vec<(f64, f64)> = self.times.windows(2).map(|w| (w[1] - w[0], w[0])).collect();
+        steps.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let (middle, (widest, after)) = (steps[steps.len() / 2].0, *steps.last()?);
+        (widest > 2.5 * middle).then(|| format!("there is a gap of {widest:.4} in the worldtube samples after t = {after:.4}, against {middle:.4} in the middle: the metric is interpolated across it"))
+    }
+
     /// Zero the recorded modes above `l` (all twenty functions, every sample).
     pub fn truncate(&mut self, l: usize) {
         let nv = values_per_function(self.l_max);
@@ -268,5 +277,26 @@ impl WorldtubeSource for AnalyticWorldtube {
             wt.dt_shift.push(std::array::from_fn(|i| dt[7 + i]));
         }
         wt
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A gap in the samples is found, even or uneven sampling is none; a mass that is not positive is refused.
+    #[test]
+    fn a_gap_in_the_samples_is_said() {
+        let tube = |times: Vec<f64>| ModalWorldtube { radius: 20.0, l_max: 2, rows: vec![Vec::new(); times.len()], times, order: 8 };
+        assert_eq!(tube((0..20).map(|k| 0.5 * k as f64).collect()).gap(), None);
+        assert_eq!(tube((0..20).map(|k| 0.5 * k as f64 + if k % 3 == 1 { 0.2 } else { 0.0 }).collect()).gap(), None);
+        let said = tube((0..20).filter(|k| !(8..12).contains(k)).map(|k| 0.5 * k as f64).collect()).gap().unwrap();
+        assert!(said.contains("gap of 2.5000") && said.contains("after t = 3.5000"), "{said}");
+        for m in ["0", "-1", "NaN"] {
+            for args in [vec!["--mass", m, "x.h5"], vec!["memory", "--mass", m, "x.h5"]] {
+                let e = crate::cce::cli::run(&args.iter().map(|a| a.to_string()).collect::<Vec<_>>()).unwrap_err().to_string();
+                assert!(e.contains("must be positive"), "{e}");
+            }
+        }
     }
 }

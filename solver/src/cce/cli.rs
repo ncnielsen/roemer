@@ -166,6 +166,12 @@ pub fn add_memory(out: &mut RunOutput, m: &ScriModes, mass: f64) -> Option<Balan
     Some(r)
 }
 
+/// The mass of `--mass`, the unit of the memory report's windows: with one that is not positive there are none, or they are
+/// the wrong way round.
+fn positive_mass(m: f64) -> Result<f64, String> {
+    if m > 0.0 && m.is_finite() { Ok(m) } else { Err(format!("--mass {m}: the total mass must be positive")) }
+}
+
 /// The report as `roemer cce` prints it.
 fn print_report(r: Option<BalanceReport>, m: &ScriModes, mass: f64) {
     match r {
@@ -196,7 +202,7 @@ pub fn run_memory(args: &[String]) -> Result<(), Failed> {
     let (mut mass, mut out) = (1.0f64, None);
     let file = arguments(args, "output of roemer cce", |a, val| {
         match a {
-            "--mass" => mass = number(a, val()?)?,
+            "--mass" => mass = positive_mass(number(a, val()?)?)?,
             "--out" => out = Some(PathBuf::from(val()?)),
             _ => return Ok(false),
         }
@@ -308,7 +314,7 @@ pub fn run(args: &[String]) -> Result<(), Failed> {
             "--n-phi" => n_phi = Some(number(a, val()?)?),
             "--l-record" => l_record = Some(number(a, val()?)?),
             "--l-filter" => l_filter = Some(number(a, val()?)?),
-            "--mass" => mass = number(a, val()?)?,
+            "--mass" => mass = positive_mass(number(a, val()?)?)?,
             "--out" => out = Some(PathBuf::from(val()?)),
             _ => return Ok(false),
         }
@@ -323,6 +329,10 @@ pub fn run(args: &[String]) -> Result<(), Failed> {
         None => o.attr(&format!("{series}.radius")).and_then(|v| v.parse().ok()).ok_or("the worldtube radius is not in the file: give --radius")?,
     };
     let mut wt = ModalWorldtube::from_series(s, radius)?;
+    let gap = wt.gap();
+    if let Some(g) = &gap {
+        eprintln!("{file}: warning: {g}");
+    }
 
     let (t0, t1) = (wt.times[0], *wt.times.last().unwrap());
     let start = start_time(&wt.times, t_start)?;
@@ -362,6 +372,9 @@ pub fn run(args: &[String]) -> Result<(), Failed> {
     let path = out.unwrap_or_else(|| default_output(&file, &series));
     let mut output = modes_output(&modes);
     output.set_attr("source", &file);
+    if let Some(g) = &gap {
+        output.set_attr("warning", g);
+    }
     output.set_attr("worldtube_radius", &format!("{radius}"));
     output.set_attr("cce", &format!("l_max = {l_max}, radial points = {n_radial}, du = {dt}"));
     let energy = super::energy::energy_by_l(&modes);
