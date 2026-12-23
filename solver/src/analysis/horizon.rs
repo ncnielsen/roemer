@@ -1103,7 +1103,7 @@ fn solve_dense(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
 /// start `coef` is near the horizon (a sphere about its size is enough there).
 fn newton_horizon(sampler: &mut GridSampler, centre: [f64; 3], mut coef: Vec<f64>, s: &HorizonSettings, nodes: &[Node]) -> Option<(Vec<f64>, f64, usize)> {
     let norm = |p: &[f64]| p.iter().map(|v| v * v).sum::<f64>().sqrt() / (4.0 * std::f64::consts::PI).sqrt();
-    let debug = std::env::var_os("NR_HORIZON_DEBUG").is_some();
+    let debug = std::env::var_os("ROEMER_HORIZON_DEBUG").is_some();
     let (mut p, mut max) = projections(sampler, centre, &coef, s.l_max, nodes)?;
     let first = norm(&p);
     for it in 1..=40 {
@@ -1266,13 +1266,13 @@ fn find_horizon_flow(sampler: &mut GridSampler, centre: [f64; 3], r0: f64, s: &H
     coef[0] = r0 * (4.0 * std::f64::consts::PI).sqrt(); // Y_00 = 1/√(4π)
     for it in 1..=s.max_iter {
         let Some((projs, max_theta)) = projections(sampler, centre, &coef, s.l_max, nodes) else {
-            if std::env::var_os("NR_HORIZON_DEBUG").is_some() { eprintln!("horizon it {it}: surface left the grid"); }
+            if std::env::var_os("ROEMER_HORIZON_DEBUG").is_some() { eprintln!("horizon it {it}: surface left the grid"); }
             return None;
         };
         let rbar = coef[0] / (4.0 * std::f64::consts::PI).sqrt();
         // the part of Θ the surface can represent: its projection on the harmonics up to l_max
         let resolved = projs.iter().map(|p| p * p).sum::<f64>().sqrt() / (4.0 * std::f64::consts::PI).sqrt();
-        if std::env::var_os("NR_HORIZON_DEBUG").is_some() && (it < 10 || it % 100 == 0) {
+        if std::env::var_os("ROEMER_HORIZON_DEBUG").is_some() && (it < 10 || it % 100 == 0) {
             eprintln!("horizon it {it}: mean r {rbar:.6}, resolved Θ {resolved:.3e}, max |Θ| {max_theta:.3e}");
         }
         if resolved < s.tol {

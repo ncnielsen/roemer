@@ -347,7 +347,7 @@ fn run(py: Python<'_>, text: String, name: String, out: PathBuf, device: Option<
             for l in &first {
                 log(l);
             }
-            roemer::cli::run_format_2_with(&rf, &text, &name, &out, None, Some(reg), &mut log)
+            roemer::cli::run_file_with(&rf, &text, &name, &out, None, Some(reg), &mut log)
         }))
     });
     match result {

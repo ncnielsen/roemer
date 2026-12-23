@@ -42,14 +42,14 @@ hdf5-pure = "=0.48.0"
 extensions = []
 
 [features]
-# The `roemer` program and its library (`roemer::cli`: main_with, builtin_extensions, run_format_2), with the GPU
+# The `roemer` program and its library (`roemer::cli`: main_with, builtin_extensions, run_file), with the GPU
 # backend. On by default, so `cargo install roemer` gives the program; `default-features = false` gives the bare
 # library facade (`pub use numerical_relativity::*`) without the GPU crate and the cluster.
 default = ["cli", "cluster"]
 # as the core crate's (on with `cli`: the program uses them)
 internals = ["numerical-relativity/internals"]
 cli = ["internals", "dep:numerical-relativity-gpu", "dep:rayon"]
-# `roemer cluster …`: runs on several machines (crate `numerical-relativity-cluster`; until 0.9 the program nr-farm). On by
+# `roemer cluster …`: runs on several machines (crate `numerical-relativity-cluster`). On by
 # default.
 cluster = ["cli", "dep:numerical-relativity-cluster"]
 # Former gate of the fluid code (until 0.3); kept so that old build commands still work.

@@ -606,7 +606,8 @@ star: fall-back to t = 1.120: 117440 ghost cells fell back to a lower order (801
 
 A ghost cell counts each time it is filled, several times per step (a cell that a moving box gains counts once), so the numbers are
 much larger than the number of cells concerned. The reset recoveries are the paths `covered`, `strong_field`, `tau_nonpositive` and `reset_below` of the table above. A resumed
-run goes on counting where its checkpoint stood. Not counted: resets in a run with a magnetic field (the log says so), and faces where
+run goes on counting where its checkpoint stood. Not counted: ghost cells while a run is on several cards and
+resets in a run with a magnetic field (the log says both), and faces where
 the positivity limiter takes the first-order flux. A step that fails is not in the counts.
 
 The restriction and the refluxing move rest mass between levels and keep it on the composite grid, so they have no

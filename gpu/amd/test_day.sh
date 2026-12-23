@@ -164,7 +164,7 @@ fi
 # the runtime compiler's own cache: a program compiled in one test is not compiled again in the next
 export AMD_COMGR_CACHE=1 AMD_COMGR_CACHE_DIR="$out/compiled"
 export NR_REQUIRE_GPU=1; [ $feature = hip ] && export NR_REQUIRE_HIPRTC=1
-[ $feature = hip ] && export NR_HIP_ARCHS="$card" NR_HIP_ARCH="$card"
+[ $feature = hip ] && export NR_HIP_ARCHS="$card" ROEMER_HIP_ARCH="$card"
 
 # (/tmp may lie in memory: the tests' files, checkpoints among them, go to the disk)
 export TMPDIR="$out/tmp"; mkdir -p "$TMPDIR"

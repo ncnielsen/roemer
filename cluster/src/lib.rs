@@ -183,26 +183,9 @@ fn win_path(p: &str) -> String {
     p.replace('/', "\\")
 }
 
-/// The state folder: `$ROEMER_CLUSTER_DIR`, else `~/.roemer-cluster`. The old names (`$NR_FARM_DIR`, `~/.nr-farm`)
-/// are read, with a one-line notice, when the current ones are not there.
+/// The state folder: `$ROEMER_CLUSTER_DIR`, else `~/.roemer-cluster`.
 fn cluster_dir() -> PathBuf {
-    static NOTICE: std::sync::Once = std::sync::Once::new();
-    let old = |what: &str, p: PathBuf| {
-        NOTICE.call_once(|| eprintln!("roemer cluster: using {what}, an old name that is still read; rename it to {}", if what.starts_with('$') { "$ROEMER_CLUSTER_DIR" } else { "~/.roemer-cluster" }));
-        p
-    };
-    if let Some(d) = std::env::var_os("ROEMER_CLUSTER_DIR") {
-        return PathBuf::from(d);
-    }
-    if let Some(d) = std::env::var_os("NR_FARM_DIR") {
-        return old("$NR_FARM_DIR", PathBuf::from(d));
-    }
-    let home = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()));
-    let (new, before) = (home.join(".roemer-cluster"), home.join(".nr-farm"));
-    if !new.exists() && before.is_dir() {
-        return old("~/.nr-farm", before);
-    }
-    new
+    std::env::var_os("ROEMER_CLUSTER_DIR").map_or_else(|| PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join(".roemer-cluster"), PathBuf::from)
 }
 
 fn now() -> String {

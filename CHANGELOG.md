@@ -35,6 +35,9 @@ All notable changes are recorded here. The format follows
 - **`roemer testbed` refuses a `--t-end` that is not a whole number of `--every`:** it ended at another time than it said, and with `--t-end` below half of `--every` it computed
   nothing and said `completed`.
 - **`roemer waves --out` that cannot write its file** (too few radii to extrapolate) is an error; it ended with exit code 0 and no file.
+- **Old names are gone.** `roemer::cli::run_format_2`, `_from` and `_with` are `run_file(rf, text, name, out, log)` and `run_file_with(rf, text, name, out, from, registry, log)`.
+  `roemer cluster` no longer reads `$NR_FARM_DIR` and `~/.nr-farm`: rename the folder to `~/.roemer-cluster`. The variables `NR_HIP_ARCH` and `NR_HORIZON_DEBUG` are
+  `ROEMER_HIP_ARCH` and `ROEMER_HORIZON_DEBUG`.
 
 ### Added
 - **HDF5 outputs say their format:** the root attribute `output_format = 1` in a run's output, in the files of a `fields` observer and in failure snapshots.
@@ -72,6 +75,10 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 - `roemer check` on a run file for several cards times the cards for a few seconds.
+
+### Known limitations
+- **A star run on several cards does not count the ghost cells that fall back to a lower order** in the `"mc"` prolongation; its log says so at the end. On one card and on the
+  processor they are counted. A run that was on several cards for a part of its time and ends on one counts that part as none. The results are the same.
 
 ## [0.14.0] — 2026-12-XX
 

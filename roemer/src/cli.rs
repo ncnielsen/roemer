@@ -153,23 +153,18 @@ fn prepare_ahead(p: &dyn Extension, name: &str, text: &str, out: &Path, threads:
     pool.install(|| p.prepare(name, text, out))
 }
 
-/// Run one parsed format-2 run file as `roemer run` does: `out/<name>.h5` with the provenance attributes (format,
+/// Run one parsed run file as `roemer run` does: `out/<name>.h5` with the provenance attributes (format,
 /// version, git commit, the run file's text), the GPU steppers supplied (used when the file says `device = "gpu"`),
 /// resumable from `out/checkpoints/`. Progress lines go to `log`. The error says its kind
 /// ([`numerical_relativity::Error`]); its text is what `roemer run` prints.
-pub fn run_format_2(rf: &numerical_relativity::run::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
-    run_format_2_from(rf, text, name, out, None, log)
+pub fn run_file(rf: &numerical_relativity::run::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
+    run_file_with(rf, text, name, out, None, None, log)
 }
 
-/// [`run_format_2`], branched from another run's checkpoint `from` when given (`roemer run --from`; used only when
-/// the run has no checkpoint of its own, else it resumes from that).
-pub fn run_format_2_from(rf: &numerical_relativity::run::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
-    run_format_2_with(rf, text, name, out, from, None, log)
-}
-
-/// [`run_format_2_from`] with the pieces of a program's extensions (`registry`: the registry the file was parsed
-/// with, [`numerical_relativity::run::runfile::parse_with`]; `None`: the built-in pieces).
-pub fn run_format_2_with(rf: &numerical_relativity::run::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<std::sync::Arc<Registry>>, mut log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
+/// [`run_file`], branched from another run's checkpoint `from` when given (`roemer run --from`; used only when the run
+/// has no checkpoint of its own, else it resumes from that), with the pieces of a program's extensions (`registry`: the
+/// registry the file was parsed with, [`numerical_relativity::run::runfile::parse_with`]; `None`: the built-in pieces).
+pub fn run_file_with(rf: &numerical_relativity::run::runfile::RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<std::sync::Arc<Registry>>, mut log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
     if rf.device.is_gpu() && !gpu_usable() {
         return Err(numerical_relativity::Error::device(NO_GPU));
     }
@@ -738,7 +733,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                     failed.push(name);
                     continue;
                 }
-                if let Err(e) = run_format_2_with(rf, text, &name, &out, from.as_deref(), Some(registry.clone()), |l| println!("{l}")) {
+                if let Err(e) = run_file_with(rf, text, &name, &out, from.as_deref(), Some(registry.clone()), |l| println!("{l}")) {
                     eprintln!("== {name} failed: {e}");
                     failed.push(name);
                 }

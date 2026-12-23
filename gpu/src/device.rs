@@ -186,9 +186,9 @@ mod hip {
     }
 
     /// Compile kernel source with hipRTC for the device of `ctx`, without fused multiply-add ([`options`]), and
-    /// load the named functions. The target is the current device's; `NR_HIP_ARCH` (e.g. gfx1201) sets it explicitly.
+    /// load the named functions. The target is the current device's; `ROEMER_HIP_ARCH` (e.g. gfx1201) sets it explicitly.
     pub fn compile(ctx: &Arc<CudaContext>, src: &str, names: &[&str]) -> Result<Vec<CudaFunction>, String> {
-        let arch = std::env::var("NR_HIP_ARCH").ok();
+        let arch = std::env::var("ROEMER_HIP_ARCH").ok();
         ctx.compile(src, names, &options(arch.as_deref())).map_err(|e| format!("{e:?}"))
     }
 }
