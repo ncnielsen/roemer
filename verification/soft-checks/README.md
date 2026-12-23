@@ -16,7 +16,7 @@ nobody had computed. The numbers: `results/judgement.json`, made by `tools/judge
 | 5 | Star in equilibrium, coupled | Font et al. 2002, Fig. 3 | largest change of ρ_c: ≤ 0.41 % to t = 20 (h = 0.25); ≤ 3.0 % to 4.9 ms and drift ≤ 0.77 % (h = 0.375) | 1.82 %; 9.5 %; 2.1 % | **failed**, all three | See below: the star's oscillation grows |
 | 6 | Unstable star | migration: Font et al. 2002, Fig. 9, and Thierfelder et al. 2011, Fig. 5; collapse: Thierfelder et al., Fig. 8 and Sec. V.B, Font et al., Fig. 12 | intervals of the first four maxima 0.84, 0.76, 0.75 ± 0.035 ms; heights 0.42, 0.31, 0.26, 0.23 ± 0.03; horizon mass within 1.7 % of the star's; rest mass kept to 0.05 % | 0.82, 0.66, 0.66 ms; 0.32, 0.20, 0.17, 0.16; +0.6 %; 0.001 % | **failed**: the migration misses 6 of 7 marks; the collapse meets both | The collapse mark is loose (the coarser published run). One resolution |
 | 7 | Neutron-star merger | Cook et al. 2023, Sec. 6.1, Fig. 19 | merger time 7.80 ± 0.09 ms (N = 128); frequency 1340 ± 20 Hz (N = 64); amplitude 0.221–0.236; the time converges | 7.92 ms; 1309 Hz; 0.230–0.233; 8.01, 8.08, 7.92 ms | **failed**: time, frequency and convergence; the amplitude is inside | At N = 128 the frequency is 1338 Hz. Not rerun |
-| 8 | Waveforms extrapolated to infinity (R1; replaces the head-on energy) | Brügmann et al. 2008, Sec. VI.B | radiated energy 0.03506 ± 2 %; radiated angular momentum 0.232 ± 0.0063; at orders 1 and 2 | 0.0362 and 0.0371; 0.2554 and 0.2367 | **failed**: only the angular momentum at order 2 is inside | The final hole's mass and spin (check 2) give the right balance, so the waves are too strong, not the hole |
+| 8 | Waveforms extrapolated to infinity (R1; replaces the head-on energy) | Brügmann et al. 2008, Sec. VI.B | radiated energy 0.03506 ± 2 %; radiated angular momentum 0.232 ± 0.0063; at orders 1 and 2 | 0.0362 and 0.0371; 0.2554 and 0.2367 | **failed**: only the angular momentum at order 2 is inside | The final hole's mass and spin (check 2) give the right balance, so the extrapolated waves are too strong, not the hole; the cause is in the analysis, see below |
 
 ## What the failures say
 
@@ -32,8 +32,36 @@ the second maximum on its intervals between maxima are about 12 % too short. It 
 Whether the grid is the cause is not known; `runs/migration_refined_h025.toml` and `_h020.toml` (four nested levels, boundary at 96) would tell. **They need the card:**
 10.0 and 19.0 GB (`roemer check`); about 0.5 and 1.1 hours on an RTX 4090, an estimate from the point count and 68 ns per point and step, without the observers.
 
-**The waves at infinity (8).** Over the same window about the peak (−165 to +25 M) our (2,2) mode carries 0.0348 M, the catalogue's 0.0333 M: 5 % more, and
-13 % more between −100 and −20 M, although the peak amplitudes agree to 0.5 %. At r = 40 our energy is 0.0411. The cause is not known. The mismatch of check 2 cannot see it, because it does not depend on the amplitude.
+**The waves at infinity (8): the analysis of the waves, not the evolution.** Looked into after the judgement, on existing data (`tools/waves_diagnosis/`, `results/waves_diagnosis/`); the verdict is unchanged.
+
+*The evolution's waves are right, at M/32.* The characteristic evolution (CCE) carries the same run's metric to null infinity without extrapolating in radius. Energy of the (2,±2) modes from 135 before to 30 after the peak
+(code units): CCE 0.0331 and 0.0327 (worldtubes at 30 and 50), the catalogue 0.0331; Ψ₄ at r = 30, 40, 50: 0.0415, 0.0388, 0.0373. There is no CCE record at M/48.
+
+*What goes wrong in the extrapolation* (M/48; the mass balance E_ADM − M_H is 0.0352, the angular-momentum balance 0.231):
+
+| | E, order 1 | E, order 2 | J, order 1 | J, order 2 |
+|---|---|---|---|---|
+| `roemer waves`, as judged | 0.0363 | 0.0371 | 0.255 | 0.237 |
+| the shift to equal retarded time by Fourier instead of 4-point interpolation | 0.0363 | 0.0361 | 0.256 | 0.232 |
+| and the integral from u = 20, after the initial burst | 0.0356 | 0.0354 | 0.252 | 0.232 |
+
+1. **The spheres are close** (r = 30–50 M): Ψ₄ there is 13–25 % too strong in energy. Part of it is the known factor 1 − 2M/R between our tetrad and Kinnersley's and near-zone terms (Nakano et al. 2015, arXiv:1503.00718, eq.
+   for ψ₄ at infinity); with that formula the r = 50 sphere gives 0.0349 instead of 0.0373. Order 1 leaves the 1/R² terms: its (2,2) energy is 15 % too large between 100 and 20 before the peak, right where the waves are long, and 2 % too large at the merger.
+2. **Order 2 amplifies the error of the time interpolation**: the waves are recorded once per M, about 11 samples per period at the ringdown, and the shift between the radii uses 4 points. That is 0.0010 of 0.0371.
+3. **The initial burst is counted**: 0.0006–0.0007, about 2 %.
+4. ω₀ matters less: from 0.066 to 0.1 the energy falls by 1–2 %.
+
+With 2 and 3 removed both orders would lie inside 8a, and order 1 still outside 8b. This is **not** a second judgement: the changes were found with the answer known, and at M/32 the same steps leave the two orders 0.0335 and 0.0400, so the
+extrapolation from these radii is not reliable whatever M/48 gives. A judgement needs a method fixed first, for example CCE, or waves recorded four times as often on spheres beyond r = 100. Until then an energy from `roemer waves` at r ≤ 50 carries an error of about 5 %, an angular momentum 10 %.
+
+## Solver, set-up or not known
+
+| Failure | Cause |
+|---|---|
+| 5 star in equilibrium | **the set-up** for 5a (box too small); 5b, 5c: second judgement under way |
+| 6 migration | second judgement under way |
+| 7 neutron-star merger | **not known.** The set-up is suspect: the three run files differ in more than the spacing (levels, coarsest spacing, boundary) and were made by different builds; nothing has been tested here |
+| 8 waves at infinity | **the analysis** (part of the software, `roemer waves`, and of the set-up: spheres too close, records too sparse), **not the evolution**, which CCE clears at M/32 |
 
 ## The list of eight
 
