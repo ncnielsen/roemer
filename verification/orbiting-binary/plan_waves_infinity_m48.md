@@ -54,3 +54,8 @@ the two worldtubes differ by 2 % (the news at r = 30 holds a burst of 0.0006 whe
 - The noise in l = 5 to 8 has been looked into (`results/cce/high_modes.md`): it is short waves of the Cauchy grid at ω ≈ 1.1/h, not made by the extraction, and was known in part since 21 December (`plan_memory.md`); this plan called it a new finding,
   which was wrong. It also puts about 1 % into the judged l = 2 to 4 at M/32. No change of the method or the marks.
 - *Prediction for the noise at M/48:* the energy in l = 5 to 8 falls from 0.0097 (r = 30) and 0.0080 (r = 50) to below 0.004.
+
+## Amendment 2 (23 December 2026, before the run): the waves observer only
+- The run records Ψ₄ every 1/3 instead of 1 (its time step) and at r = 30, 35, 40, 50, 60, 70 instead of 30, 40, 50, for the work on `roemer waves` (branch diag/waves-to-infinity-0.15). Run file: `runs/binary_r1f_cce_waves.toml`,
+  a new file, so that the identity record of the old one stays; on the card it stands under the old name, so the output is still `binary_r1f_cce.h5`. Evolution, both worldtubes, the extraction and all marks above are unchanged.
+- Known now: the recorded Ψ₄ is contracted with vectors of unit length in the flat metric, not in γ, and so is too large by about (1 + M/2r)⁴. The marks here are judged from the worldtubes, which do not use it.
