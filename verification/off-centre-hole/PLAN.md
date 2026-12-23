@@ -16,3 +16,12 @@ Both met: the boundary is the cause. Distance at t = 30 above 0.014: it is not. 
 Whether the motion is real (momentum at large radius) or of the coordinates is another question, not answered by this run.
 
 **Stopping rule.** One run; no mark is moved.
+
+## Result (17:05)
+| distance from the start | t = 20 | t = 22 | t = 24 | t = 28 | t = 30 |
+|---|---|---|---|---|---|
+| boundary at 12 | 0.0028 | 0.0041 | 0.0060 | 0.0132 | 0.0187 |
+| boundary at 24 | 0.00001 | 0.00002 | 0.00006 | 0.0003 | 0.0005 |
+
+Both predictions met: **the outer boundary is the cause**, for this hole (mass 1.25, no spin). With the boundary at 24 the motion begins as well, at t of about 23: the farther boundary delays it.
+In the box of 12 the drift grows with the distance from the centre: 6 % of an offset of 0.108 and of 1.0 alike by t = 40. Not looked at: whether the hole gains momentum or only its coordinates move, and why the boundary pushes it.
