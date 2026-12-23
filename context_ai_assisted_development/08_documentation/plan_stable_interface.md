@@ -535,6 +535,7 @@ the waves' post-processing, the FUKA and LORENE readers, the characteristic evol
 | Q | `initial_data/two_punctures.rs`, `xcts.rs` | the largest residual is found with a maximum that passes over what is not a number: a solve all of whose residuals are NaN counts as converged. Read after the first rows were written | wrong |
 | R | `run/runner.rs`, `waves` and `psi4` | an `n_theta` too small for `l_max` gives modes that mix (the quadrature is exact up to degree 2 n_theta − 1, the products of the modes need 2 l_max). Read after the first rows were written | wrong |
 | S | `cce/worldtube.rs`, `cce/evolve.rs` | recorded values that are not numbers go into the strain at infinity, and a `--dt` that is not positive is not refused | wrong |
+| T | `runner.rs` 250, `vacuum_tree.rs` 394 | `[grid] boundary = "periodic"` without cosmology: the box goes from `centre` to `centre` + points × spacing, not about `centre` as the guide says, and the shell of `constraints` about its corner holds no point: H = M = 0 in every such run (not a number since section 9). The spheres of `adm`, `psi4`, `waves` and `horizon` are placed about the box's middle, the initial data about its corner. Found by the test `a_periodic_run_file_equals_the_processors`, which section 9 left failing | wrong |
 
 **Marks**, fixed before the code:
 
@@ -545,4 +546,5 @@ the waves' post-processing, the FUKA and LORENE readers, the characteristic evol
 | T3 | C to H: a test each that fails on the old code, or a sentence why there is none |
 | T4 | I: with (2,2) below a tenth of the strongest mode, ω₀ is within 25 % of a quarter of the wave's frequency, and the energy of the model signal within 2 % of that with the right ω₀. With (2,2) at a tenth or more ω₀ keeps its bits: every stored output of the orbiting binary gives the numbers it gave. A default ω₀ more than 1.5 times a quarter of the mode's spectral mean frequency is mentioned |
 | T5 | J to P: a test each that fails on the old code. Added with Q to S, before the code of Q and R: the same for these |
+| T7 | T, before the code: `constraints` on a periodic box is the norm over every point with derivatives across the faces, equal to `periodic_constraints`, not 0 for a perturbed state; `r_in` and `r_out`, and the observers on spheres, are refused by name there. The box's place is stated in the guide, not changed |
 | T6 | No digest of the golden corpus changes |
