@@ -92,6 +92,9 @@ impl Case {
             }
             b.download_into(&mut state).unwrap();
             found.values += differing(one, &state).0;
+            // (what the observer of a magnetic field reads)
+            let of_cells = |f: &FluidTree| f.fluids.iter().flatten().flat_map(|f| f.bc.iter().flatten().map(|v| v.to_bits()).collect::<Vec<u64>>()).collect::<Vec<u64>>();
+            found.values += of_cells(one).iter().zip(&of_cells(&state)).filter(|(a, b)| a != b).count();
             let spacetime = state.tree.levels.iter().flatten().flat_map(|b| b.grid.raw());
             let fluid = state.fluids.iter().flatten().flat_map(|f| f.u.iter().chain(&f.q).flatten().chain(&f.dye).chain(&f.mag));
             found.nan += spacetime.chain(fluid).filter(|v| v.is_nan()).count();

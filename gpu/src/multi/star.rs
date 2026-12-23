@@ -1185,6 +1185,15 @@ impl BlockedFluidTree {
                     f.q[p].copy_from_slice(&q[at..at + FLUID]);
                 }
             }
+            if self.problem.field.is_some() {
+                // (the observer of the magnetic field reads the cells' metric and field of this state)
+                for (f, node) in ft.fluids[l].iter_mut().zip(&ft.tree.levels[l]) {
+                    if !self.problem.fixed {
+                        f.refresh_metric(&node.grid);
+                    }
+                    f.refresh_fields();
+                }
+            }
         }
         ft.tree.t = self.t;
         [ft.resets_covered, ft.resets_strong] = self.resets;
