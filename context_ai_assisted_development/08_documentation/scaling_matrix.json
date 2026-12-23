@@ -324,8 +324,8 @@
    },
    "out_of_core": {
     "status": "works today",
-    "test": "gpu_ram_expansion_frontier_physics_matches_cpu",
-    "note": "Tested with transport; leakage takes the same path."
+    "test": "gpu_ram_expansion_frontier_physics_matches_cpu, leakage_with_ram_expansion",
+    "note": "Tested with transport and with leakage."
    },
    "cluster": {
     "status": "works today",
@@ -355,7 +355,7 @@
    },
    "gpu_nvidia": {
     "status": "works today",
-    "test": "gh3_tree_bit_for_bit, sg2_tree_bit_for_bit",
+    "test": "gh3_tree_bit_for_bit, sg2_tree_bit_for_bit, gh_run_file_with_following_boxes_and_one_sided_excision, sgb_run_file",
     "note": "Same results as the processor, step by step."
    },
    "gpu_amd": {
@@ -588,8 +588,8 @@
    "group": "Before the run",
    "threads": {
     "status": "works today",
-    "test": "multigrid_matches_cg_on_gaussian, r1_converges_exponentially, xcts_black_holes_on_every_level",
-    "note": "The last digit of the general solver (XCTS) depends on the number of threads; 0.14 fixes that.",
+    "test": "multigrid_matches_cg_on_gaussian, r1_converges_exponentially, the_solution_is_the_same_on_any_number_of_threads",
+    "note": "Since 0.14 the general solver (XCTS) also gives the same bits on any number of threads.",
     "partly": true
    },
    "gpu_nvidia": {

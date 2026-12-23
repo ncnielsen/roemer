@@ -102,7 +102,7 @@ fn save_checkpoint_s<S: System + ?Sized>(sys: &mut S, slots: &[ObserverSlot], ct
         sections.push(Section::f64(sl.section_name(i), 1, sl.encode(&env.shared, i)));
     }
     for c in ctrls {
-        sections.extend(c.save(env));
+        sections.extend(c.save_with(sys, env));
     }
     if with_output {
         sections.push(Section::bytes("output", 1, env.out.to_bytes()?));
