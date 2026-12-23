@@ -51,3 +51,24 @@ W0 on M/12 settles too, with errors 2.2 and 1.4 times W1's (6.334×10⁻⁵, 3.3
 
 So M/12 alone does not show that the cure is needed or that it works; M/16 and finer do. **Prediction, before any such run:** W0 blows up on M/16, at a rate of about 0.7 per M or somewhat less, within 15 to 40M. It is not in the plan, which has one run
 of W0, and would decide nothing.
+
+### Verdict on E2 (24 Dec 2026, 00:42): passed with W1, all marks met. Odd grid: M/16, in the constraint
+
+Shell alone, spin 0, 100M, on M/12, 16, 20, 24. Judged by `tools/shell_s3_judge.py`.
+
+| | mark | metric error | constraint |
+|---|---|---|---|
+| ratio 80–100M to 30–50M, every grid | at most 2 | 1.000 | 1.000 |
+| errors on M/12, 16, 20, 24 | | 2.91×10⁻⁵, 6.38×10⁻⁶, 1.98×10⁻⁶, 1.21×10⁻⁶ | 2.40×10⁻⁴, 2.87×10⁻⁵, 1.53×10⁻⁵, 7.38×10⁻⁶ |
+| order, least squares | at least 3 | 4.71 | 4.90 |
+| order, coarsest to finest | at least 3 | 4.59 | 5.02 |
+| order of neighbouring grids (reported only) | – | 5.28, 5.24, **2.72** | 7.38, **2.80**, 4.01 |
+| factor from the fitted line | named beyond 1.25 or below 0.8 | 1.10, 0.93, 0.83, 1.19 | 1.30, **0.64**, 1.02, 1.19 |
+
+- **M/16 is the odd grid in the constraint**, by being too accurate; M/12 also lies beyond the limit (1.30). Without M/16 the order is 5.10. In the metric error no grid is beyond the limits; M/20 lies furthest off.
+- The error does not fall evenly, as in S2, and orders above 4 are not to be trusted as the scheme's own: its differences are of fourth order. Metric, M/20 to M/24: 2.72. On finer grids the order may be lower than the fit says.
+- On every grid the errors no longer change after 40M (six digits). No signal enters at the inner edge.
+
+**W0 without a cure, M/16 (outside the plan): blew up, as predicted.** Not finite at 17M (predicted 15 to 40M). From 10M to 16M its error grows at 0.76 per M; the 1D model with the true speeds gives 0.70. So the shift term is needed from M/16 on, and it works to M/24.
+
+**Predictions.** W1 stable in E2 (50 %): right. That M/12 alone does not tell the cure from no cure was not foreseen.
