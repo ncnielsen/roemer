@@ -138,3 +138,18 @@ waves were measured there. Not tested either: constraints, a hole that changes s
 dissipation, and evolved a black hole for 900 to 1870 of its masses. Lehner et al., Diener et al. and Pazos et al. use penalty terms on touching blocks with one-sided
 differences at the edges: neither interpolation nor extrapolation, with a proof of stability for linear first-order systems, but they need a first-order system.
 As the cause of the uneven order is not known, it cannot be said that their way would cure it.
+
+## T1 on M/20: what each outcome would mean, written before the run (23 Dec 2026, 18:31)
+
+T1 with V1, one more grid, to 60M (the earlier ones were steady to four digits or better by then). The miss on M/8–16 stays a miss whatever this shows.
+
+With the errors at hand, two grids could be the odd one. The energy errors on M/8, 16, 24 lie on a smooth line (orders 4.15 and 3.96), and then M/12 is *too small*
+(2.0×10⁻⁵ against 3.2×10⁻⁵). Or M/12 and M/24 are taken as right (order 3.4), and then M/16 is *too large* (9.7×10⁻⁶ against 7.7×10⁻⁶).
+
+| Energy error on M/20 | Meaning |
+|---|---|
+| 3.3 to 3.8×10⁻⁶ (the line M/12–24 gives 3.6) | M/16 is the odd grid |
+| 3.8 to 4.3×10⁻⁶ (the line M/16–24 gives 4.0) | M/16 is not odd; M/12 is, by being too accurate. The 2.58 then comes from a lucky M/12 |
+| above 4.3×10⁻⁶ or below 3.3×10⁻⁶ | the error scatters from grid to grid; no single odd grid, and an order from two neighbouring grids is not worth much |
+
+The two lines differ by only 11 % at M/20, so a value near 3.8 would decide little. My guess: the middle row (50 %), the last (30 %), the first (20 %).
