@@ -252,3 +252,46 @@ fn matter_that_is_no_work_changes_no_share() {
     assert!(sides[0][0] < 16 && sides[0][1] < 16 && sides.iter().all(|s| s[0] >= 8 && s[1] >= 8), "{sides:?}");
     plan.check().unwrap();
 }
+
+/// F7: what shares cut for a wrong r cost, on stars of 9.6 round their centres in boxes of 97 and 129 points per side.
+#[test]
+fn a_wrong_cost_of_matter_costs_little() {
+    let level = |n: usize, half: f64, centres: &[[f64; 3]]| {
+        let h = 2.0 * half / (n - 1) as f64;
+        let at = |i: usize| (i as f64 + 0.5) * h - half;
+        let cells = Brick { lo: [0; 3], hi: [n - 1; 3] };
+        let inside = |c: [usize; 3]| centres.iter().any(|s| (0..3).map(|a| (at(c[a]) - s[a]).powi(2)).sum::<f64>() < 9.6 * 9.6);
+        (vec![BoxAt { n, h, origin: CENTRE, parent: 0 }], cells.iter().map(inside).collect::<Vec<bool>>())
+    };
+    let layouts = [
+        ("one star, half-width 12", level(97, 12.0, &[CENTRE])),
+        ("one star, half-width 20", level(129, 20.0, &[CENTRE])),
+        ("one star off centre", level(97, 20.0, &[[4.0, 3.0, 0.0]])),
+        ("two stars, half-width 24", level(129, 24.0, &[[-12.0, 0.0, 0.0], [12.0, 0.0, 0.0]])),
+    ];
+    const FACTORS: [f64; 9] = [0.0, 0.5, 0.7, 0.8, 0.9, 1.1, 1.25, 1.5, 2.0];
+    for r in [0.5, 1.0, 4.0, 16.0, 64.0] {
+        let mut worst = [0.0f64; FACTORS.len()];
+        for (name, (boxes, mask)) in &layouts {
+            for k in 2..=4 {
+                for points in [None, Some(24)] {
+                    let matter = |extra: f64| Matter { extra, cells: vec![mask.clone()] };
+                    // the busiest card's true work over the mean, with shares cut for `extra`
+                    let busiest = |extra: f64| {
+                        let plan = StarPlan::following(boxes.clone(), 3, &about(points, 0), &vec![1.0; k], &matter(extra));
+                        let mut cards = vec![0.0; k];
+                        plan.spots().iter().for_each(|s| cards[s.card] += matter(r).work(0, boxes[0].n - 1, &s.own));
+                        cards.iter().copied().fold(0.0, f64::max) * k as f64 / cards.iter().sum::<f64>()
+                    };
+                    let right = busiest(r);
+                    let lost: Vec<f64> = FACTORS.iter().map(|f| 100.0 * (busiest(f * r) / right - 1.0)).collect();
+                    lost.iter().zip(&mut worst).for_each(|(l, w)| *w = w.max(*l));
+                    println!("F7 {name}, {k} cards, blocks of {points:?}, r = {r}: excess {:.1} %; lost in % with r times {FACTORS:?}: {}", 100.0 * (right - 1.0), lost.iter().map(|l| format!("{l:.1}")).collect::<Vec<_>>().join(", "));
+                }
+            }
+        }
+        // (a fifth more or less, F7 in the plan)
+        assert!(worst[3].max(worst[6]) <= 10.0, "r = {r}: {worst:?}");
+        println!("F7 worst of all, r = {r}: {}", FACTORS.iter().zip(worst).map(|(f, w)| format!("x{f}: {w:.1} %")).collect::<Vec<_>>().join(", "));
+    }
+}

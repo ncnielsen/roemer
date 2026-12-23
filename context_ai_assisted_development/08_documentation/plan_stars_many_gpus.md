@@ -606,3 +606,33 @@ Branch `feat/multi-gpu-stars-joined`, from `feat/multi-gpu-all` at 04fe255f.
 - **A second computer** is refused by name for stars. RAM expansion (`ram_expansion`, once `out_of_core`) on several cards too.
 - **The tests of values and bytes** are given equal cards: cards that are timed beside other programs get uneven shares, and the first run of the short set showed it (the memory test compared measured shares with even ones and failed; no value differed).
 - **The build for NVIDIA cards had never been checked, and failed:** five kernel launches in `star/launch.rs` and `star/stepper.rs` kept an argument borrowed too long or not long enough, which only CUDA's launch builder refused. They are mended, and the launch builders of the emulator and of HIP now keep their arguments borrowed as CUDA's does, so either check finds such a mistake. All three builds compile (`cargo check` without a feature, with `hip`, with `emulate`; none needs a card or a toolkit).
+
+## 17. F7: the cost of matter on a card; design and pass marks, fixed before the measuring program (23 December)
+
+**Question.** How much work is a cell with matter, in units of a point's work (r in section 15)? With r known, `MATTER` in `gpu/src/multi/star.rs` can differ from 0 and the shares follow the matter.
+
+**How well r must be known** (worked out before the marks; test `a_wrong_cost_of_matter_costs_little`, no card needed). Stars of radius 9.6 in boxes of 97³ and 129³ (one star, one off centre, two stars), 2 to 4 cards, chosen cuts and blocks of 24. The shares are cut for a wrong r, the work is counted with the right one. Longer step of the busiest card than with the right r, worst of the 24 layouts:
+
+| right r | shares follow nothing (as now) | r × 0.5 | r × 0.8 | r × 1.25 | r × 2 |
+|---|---|---|---|---|---|
+| 0.5 | 6.5 % | 2.9 % | 1.4 % | 0.6 % | 3.2 % |
+| 1 | 13.8 % | 6.9 % | 3.4 % | 3.9 % | 7.7 % |
+| 4 | 32.1 % | 10.3 % | 7.5 % | 9.9 % | 22.0 % |
+| 16 | 74.4 % | 12.7 % | 8.9 % | 2.5 % | 11.0 % |
+| 64 | 128.5 % | 7.9 % | 2.4 % | 3.7 % | 3.7 % |
+
+So r to a fifth is enough: it costs at most 10 %. More accuracy gains little, since cuts lie at whole points and blocks are whole (r × 0.9 still costs 7.8 % at r = 4).
+
+**Design.** One card, one box in one block, so nothing travels; 65³ and 97³ points. For each of (a) a Γ-law fluid, (b) a fluid with a table, (c) a magnetic field, (d) leakage, (e) M1, three boxes: far from the star (atmosphere only), inside the star (matter in every cell), round the whole star. Every pass uploads the same state, does one step that is not counted and five that are, with the time step of a real run, so all passes do the same work. Five passes, the three boxes in turn. As in `measure.rs`, the smallest time counts and the middle one over the smallest is the scatter. r = (time in the star / time in the atmosphere − 1) / share of cells with matter. The table is the synthetic one of the tests: a large real table may cost more, which this does not show.
+
+**Marks**
+
+| Mark | What must hold |
+|---|---|
+| F7-a | the program runs in emulation with small boxes (its times there mean nothing) |
+| F7-b | on the card, for each set: scatter of every state at most 1.25, and r with the middle time in place of the smallest, on either side, within 20 % (of r, or of 0.25 if r is smaller) |
+| F7-c | r at 65³ within 20 % of r at 97³: the card is the limit, not the launches |
+| F7-d | r and the share of matter give the time of the box round the whole star within 15 % |
+| F7-e | at most 15 minutes in all |
+
+A set that misses F7-b, F7-c or F7-d keeps r = 0. So does one with r below 0.25, where following the matter saves less than about 6 %.
