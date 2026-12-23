@@ -1038,6 +1038,44 @@ Whole runs of 250 M in hours, and what an infinitely fast link would save:
 
 - All four are phases in which the quickest plan does not fit a card, so that shares are cut down until one does. The search finds better ones for B and worse ones for C. **Known limit:** with too little memory and a slow cable the plan can be up to a fifth slower than one the earlier search found; it is not the quickest that fits. Trying every share both with levels on fewer cards and with every level on all cards changed none of the 902 plans, so that was left out.
 
+### 4s. The planner on a real card: what it missed, and why. Marks fixed before the code (23 December)
+
+**Measured on the RTX 4090** (377ae51f, 07:57 to 08:03, the processor busy with other work at a load of about 55, the card idle otherwise):
+
+| Mark | Result |
+|---|---|
+| P-a | **missed for a single uniform box:** 97³ 0.0822 s against 0.0438 s predicted (-46.7 %), 193³ 0.5602 against 0.3394 (-39.4 %). Met for the binary: R1 apart -4.7 %, merged -7.5 % |
+| P-c | **missed: 478.2 MB not freed.** The time is met: at most 2.95 s |
+| P-d | met: every number within 0.2 % of its median, the plans within 0.0 % |
+| P-h | met: at 97³ and 193³ one whole box is the quickest and is chosen |
+
+**Why a uniform box takes longer than predicted.** Read from the code and the recorded times:
+
+1. *The outer boundary is not counted.* A block at the outer boundary runs another kernel (`z4c_rk4_block`) than the one that is timed (`z4c_rk4_block_inner`). With fall-off weights (NewRad) it computes the right-hand side twice at each of the outer 3 layers: at the point and at its inner neighbour.
+   Threads run in groups of 32 along z, and one outer point makes the whole group wait for both, so at 97³ 17 % of the points are outer ones, but half of the groups hold one. In a tree only the coarsest level has this, 1 of 127 stages.
+2. *The straight line through the times of 16³, 32³ and 64³ is bent by the smallest.* 16³ points are 32 groups of 128 threads on a card with 128 processors: three quarters of it idle. If that stage takes 250 µs, the line through it and the recorded times of 32³ and 64³ (4g) gives 183 µs and 11.80 ns: both numbers the card gave.
+   Large blocks really take 14.5 to 14.6 ns. In the binary the launches, counted too high, and the points, counted too low, partly cancelled.
+3. *The timed block has a shift of zero,* and the kernel then skips the advection terms. No run does. What it costs is not known.
+
+How sure: with (time per point) × (points in groups with an inner point) + (time) × (points in groups with an outer point) + (time per launch), the six times of whole boxes, halves and quarters at 97³ and 193³ are reproduced within 6 %; counting points instead of groups leaves up to 17 %. Three numbers fitted to six times: it shows the form, the numbers have to be measured.
+
+**The 478.2 MB.** They are 228 pages of 2 MiB, exactly 2432 bytes for each of the 196 608 threads the card holds at once: most likely the stack of the block kernels, which the driver sets aside at the first launch of a kernel and keeps. Not proved: the driver's pool for freed arrays also gives memory back late. The planner read the free memory *before* that launch and so counted 0.48 GB too much.
+
+**Changes.** (a) A number more for every card, `outer_point_ns`: the time per point of a group with outer points, from a whole box of 65³ timed with the run's own boundary. The model counts these groups at blocks that touch the outer boundary. (b) The time per point from the largest block alone, the time per launch as the mean excess over it of several small sizes. (c) The timed blocks have a shift. (d) Free memory is read after the kernels have run once.
+(e) The plan with every level on all cards is always among the candidates (the two C runs of 4r).
+
+| Mark | Test |
+|---|---|
+| O-a | P-a again, unchanged: within 15 % for R1 apart, R1 merged, 97³ and 193³, **on the card** |
+| O-b | the count of groups by formula within 3 % of counting every thread, for whole boxes, halves, quarters and slabs of 24 to 193 points |
+| O-c | without a card: with the time per point and per launch of 22 December (4g) and `outer_point_ns` from the 97³ box alone, the 193³ box within 15 %, and R1's steps too. The numbers were seen before this mark was written, so it guards against mistakes and proves nothing |
+| O-d | P-c's time again: at most 5 s; 190 MB by count. Memory: after five measurements at most 20 MB less is free than after the first (**on the card**); in emulation every byte is given back |
+| O-e | the plan never counts on memory that the driver keeps for the kernels: free memory is read after a launch of both |
+| O-f | none of the 902 plans more than 1 % slower than without (e), C on two and four H100 at 2.5 Gbit/s as quick as with the earlier search (within 1 %), and choosing all levels stays below 50 ms (4l's test, best of three, before and after in turn) |
+| O-g | 0 values differ: short `multi::` tests, golden runs |
+
+P-a's and P-c's misses stay on record as they are.
+
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
 All recommendations were accepted.
