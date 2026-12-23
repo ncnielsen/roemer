@@ -194,11 +194,8 @@ pages.
   prolongation's fall-back. The log counts the cells that fall back ([Fluids](fluids.md), "Interventions"). Two cases have no test:
   the parent's value kept with a table, and with a magnetic field. If a run ends with "con2prim did not converge"
   at a box's edge, try `[fluid] prolongation = "minmod"` ([Fluids](fluids.md)).
-- <a id="amd-cards"></a>**AMD cards: the code compiles, but this version has not run on an AMD card.** AMD's compiler makes code from every
-  kernel for the Radeon RX 9070 XT (gfx1201); that shows nothing about the results. The GPU tests last ran on AMD cards with the
-  code of 13 December 2026 (shortly after 0.5.0), and nearly all kernels have changed since; only the linear code's
-  (`linear.cu`) are the same. Never run on an AMD card: stars on refined grids, piecewise-polytropic and tabulated equations of state, magnetic
-  fields, neutrinos, BSSN, boson and Proca stars, generalized harmonic, scalar–Gauss–Bonnet, superradiance and cosmology. Run
+- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP 7.1.52801, December 2026): all 156 GPU tests passed. They
+  compare every value with the processor's; 0 differ. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
   the tests on your card first ([`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.

@@ -4,7 +4,7 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
-## [0.14.0] — 2026-12-XX
+## [0.14.0] — 2026-12-24
 
 Verification and repairs. Eight comparisons with papers had been judged without a pass mark fixed beforehand; they now have marks from the papers
 themselves, committed before the new judgement: **three pass, four fail** (a star in equilibrium, the migration of an unstable star, the binary
@@ -84,7 +84,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
 - **AMD cards, prepared without one:** a test compiles every kernel for the Radeon RX 9070 XT's architecture (gfx1201) with AMD's run-time compiler, on any
   computer that has it, and checks the compiled code: rounding, denormals, stack, no function left separate (`cargo test -p numerical-relativity-gpu
   --features hip kernel_programs`). `gpu/amd/test_day.sh` runs the GPU suite on an AMD card test by test, goes on where it was stopped, and writes
-  a summary per session; `gpu/amd/README.md` says what to install, and `gpu/amd/pack_tests.sh` packs the tests built on another computer. Not yet run on a card: AMD cards were last tested with the code of 13 December 2026.
+  a summary per session; `gpu/amd/README.md` says what to install, and `gpu/amd/pack_tests.sh` packs the tests built on another computer. The tests ran on that card for this release: see Known limitations.
 - `roemer --help` (`-h`, also after a command) and `roemer --version` (`-V`: the version and the git commit it was built from), on standard output
   with exit code 0. `roemer cluster --help` shows the cluster commands.
 - **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
@@ -238,9 +238,10 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
 - **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module cannot run those.
 - **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`. In the prolongation's fall-back two cases have no test: the parent's value kept with a tabulated
   equation of state, and with a magnetic field.
-- **AMD cards: the code compiles, but 0.14.0 has not run on an AMD card.** Every kernel compiles for the Radeon RX 9070 XT with AMD's compiler, which shows nothing about
-  the results. The GPU tests last ran on AMD cards with the code of 13 December 2026, and nearly all kernels have changed since. 0.14.1 follows when the tests have run on that card.
-- **What ran on a real card:** TO FILL (GPU suite with the ignored tests, golden runs, run files on both devices, release integration test; RTX 4090). The whole record:
+- **AMD cards: tested on one card, a Radeon RX 9070 XT** (HIP 7.1.52801): all 156 GPU tests passed, 0 values differ from the processor's. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version.
+- **What ran on a real card:** on an RTX 4090, at git 882b7e78: the GPU suite with its ignored tests (127 of 127 passed), the golden runs (22 of 22), whole run files on both devices (6 of 6)
+  and the release integration test (37 of 37 quantities within tolerance: 7 against papers' numbers, 30 against our own earlier results; log `benchmarks/regression/logs/release_0.14.0.log`). On a Radeon RX 9070 XT, at the same commit: all 156 GPU tests
+  (the GPU suite, the golden runs, whole run files on both devices and the kernel test). Only texts and comments have changed since. The whole record:
   `benchmarks/release_records/0.14.0.json`. Changed kernel files since 0.13.0: `mhd.cu` (one check, and the ghost cells), `band.cu` (new), `fluid_cells.cu`, `m1.cu` and `refine.cu` (the ghost cells and bands), `fluid_fallen.cu` (new: it counts the fall-back) and `z4c.cu` (comments).
 
 ## [0.13.0] — 2026-12-22

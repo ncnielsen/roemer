@@ -1,7 +1,7 @@
 {
  "format": 1,
  "version": "0.14.0",
- "released": null,
+ "released": "2026-12-24",
  "suites": [
   {
    "name": "Processor suite",
@@ -29,6 +29,19 @@
    "failed": 0,
    "ignored": 5,
    "wall_time_s": 2072.22,
+   "verdict": "passed"
+  },
+  {
+   "name": "GPU suite on the card",
+   "command": "cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1",
+   "commit": "882b7e782d609c8d64171d810fde022e25b76f43",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 127,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 21616.57,
    "verdict": "passed"
   },
   {
@@ -433,6 +446,19 @@
    "failed": 0,
    "ignored": 0,
    "wall_time_s": 731.95,
+   "verdict": "passed"
+  },
+  {
+   "name": "GPU suite on an AMD card",
+   "command": "gpu/amd/test_day.sh",
+   "commit": "882b7e782d609c8d64171d810fde022e25b76f43",
+   "hardware": {
+    "card": "AMD Radeon RX 9070 XT"
+   },
+   "passed": 156,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 4893.66,
    "verdict": "passed"
   }
  ]
