@@ -18,9 +18,11 @@ const BAND: usize = 3;
 /// Cells between a box's face and a sphere on which Ψ₄ is taken: the constraint band, two more points for ∂K, and one for the
 /// four points of the interpolation. Nearer to the face the interpolation takes in points where
 /// [`Z4cGrid::weyl_fields`] is zero.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const PSI4_MARGIN: f64 = 6.0;
 
 /// The same for the ADM mass ([`Z4cGrid::adm_mass`]): the band, and one point for the interpolation.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const ADM_MARGIN: f64 = 4.0;
 
 const F: usize = Z4C_FIELDS;
