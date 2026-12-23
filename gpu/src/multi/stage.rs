@@ -6,7 +6,7 @@ use super::tree::place;
 use super::{err, Card};
 use crate::device::{CudaView, CudaViewMut, LaunchConfig, PushKernelArg};
 use crate::{gauge_flags, kernel_numbers, RkStage, BAND};
-use numerical_relativity::spacetime::z4c::Z4cParams;
+use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::time::Instant;
 
@@ -102,4 +102,12 @@ pub(super) fn timed(card: &Card, nf: usize) -> Result<f64, String> {
 pub(super) fn speeds(times: &[f64]) -> Vec<f64> {
     let fastest = times.iter().copied().fold(f64::INFINITY, f64::min);
     times.iter().map(|t| fastest / t).collect()
+}
+
+/// The speeds of these cards of one computer: timed unless they are the same.
+pub(super) fn measured(cards: &[Card]) -> Result<Vec<f64>, String> {
+    if cards.iter().all(|c| c.name == cards[0].name) {
+        return Ok(vec![1.0; cards.len()]);
+    }
+    Ok(speeds(&cards.iter().map(|c| timed(c, Z4C_FIELDS)).collect::<Result<Vec<_>, _>>()?))
 }

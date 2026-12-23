@@ -11,7 +11,7 @@ type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
 const FLAT: Adm = ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]);
 
 /// A tree of boxes (per level: points, spacing, centre), its spacetime from `adm` (as the processor's tests).
-fn tree(boxes: &[Vec<(usize, f64, [f64; 3])>], adm: impl Fn([f64; 3]) -> Adm + Sync) -> RefinedTree {
+pub(crate) fn tree(boxes: &[Vec<(usize, f64, [f64; 3])>], adm: impl Fn([f64; 3]) -> Adm + Sync) -> RefinedTree {
     let mut t = RefinedTree::new(boxes.iter().map(|lv| lv.iter().map(|&(n, h, o)| (Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), o)).collect()).collect()).unwrap();
     t.fill_from_adm(adm);
     t
@@ -19,7 +19,7 @@ fn tree(boxes: &[Vec<(usize, f64, [f64; 3])>], adm: impl Fn([f64; 3]) -> Adm + S
 
 /// The number of values of `a` and `b` whose bits differ (every box's spacetime, time history, conserved and
 /// primitive variables), the number compared and the largest difference; panics when the layouts or times differ.
-fn differing(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
+pub(crate) fn differing(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
     assert_eq!(a.tree.t.to_bits(), b.tree.t.to_bits(), "times differ");
     let (mut diff, mut total, mut max) = (0usize, 0usize, 0.0f64);
     let mut count = |u: &[f64], v: &[f64]| {
@@ -63,7 +63,7 @@ fn differing(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
 }
 
 /// Download the GPU state into `mirror` and assert that every value equals the processor's.
-fn assert_equal(what: &str, cpu: &FluidTree, gpu: &GpuFluidTree, mirror: &mut FluidTree) -> usize {
+pub(crate) fn assert_equal(what: &str, cpu: &FluidTree, gpu: &GpuFluidTree, mirror: &mut FluidTree) -> usize {
     gpu.download_into(mirror).unwrap();
     let (diff, total, max) = differing(cpu, mirror);
     assert_eq!(diff, 0, "{what}: {diff} of {total} values differ (max |Δ| {max:.1e})");

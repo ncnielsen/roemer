@@ -238,11 +238,7 @@ impl BlockedPeriodic {
             all.push(card);
             kernels.push(Kernels { stage: k.get("cosmo_block_stage")?, primitives: k.get("cosmo_block_prim")? });
         }
-        let speeds = if all.iter().all(|c| c.name == all[0].name) {
-            vec![1.0; all.len()]
-        } else {
-            stage::speeds(&all.iter().map(|c| stage::timed(c, Z4C_FIELDS)).collect::<Result<Vec<_>, _>>()?)
-        };
+        let speeds = stage::measured(&all)?;
         let cards = Here::new(0, all);
         let plan = PeriodicPlan::new(n, &options, &speeds)?;
         let what = "the periodic box";

@@ -11,6 +11,7 @@
 //! - [`memory`]: what all of it takes on each card;
 //! - [`run`]: what a run file asks for, and what a run would take;
 //! - [`periodic`]: a cosmological run's periodic box in blocks ([`BlockedPeriodic`]);
+//! - [`star`]: a star on one level in blocks ([`BlockedFluidTree`]);
 //! - [`tree`]: [`BlockedTree`], which steps as [`crate::GpuRefinedTree`]; `moves`: its boxes follow the punctures, merge and
 //!   are regridded.
 
@@ -29,12 +30,14 @@ pub(crate) mod parts;
 pub mod route;
 pub mod run;
 mod stage;
+pub mod star;
 #[cfg(test)]
 mod tests;
 pub mod tree;
 pub use layout::Options;
 pub use link::Patience;
 pub use periodic::BlockedPeriodic;
+pub use star::BlockedFluidTree;
 pub use tree::BlockedTree;
 
 use crate::device::{self, CudaFunction, CudaSlice, CudaStream};
@@ -156,4 +159,14 @@ enum LeftOut {
     LapseFirst,
     /// The primitives in the halos from other cards.
     FarPrimitives,
+    /// The third layer of a star's halo points.
+    ThirdLayer,
+    /// The fourth layer above, of the metric and the lapse.
+    FourthLayer,
+    /// The recovery in a star's halo cells.
+    HaloRecovery,
+    /// A star's halo cells are counted with the owned ones.
+    HalosCounted,
+    /// A star's blocks are cut along z too, across the rows of the budget's sums.
+    CutAlongZ,
 }
