@@ -50,7 +50,7 @@ The program's commands (`roemer --help` shows their options, as does the documen
 | `roemer run FILE...` | run each run file; resumable (finished runs are skipped, interrupted ones continue from their checkpoint); `--from CHECKPOINT` branches from another run |
 | `roemer check [--data] FILE...` | read each file and report the grid, the boxes and the memory, without running it; it says where the run ends when `t_end` is not a whole number of steps |
 | `roemer testbed TEST` | a standard "Apples with Apples" testbed |
-| `roemer waves FILE.h5 --mass M` | the Ψ₄ modes of a `waves` observer: radiated energy and angular momentum, extrapolation to infinity, the strain |
+| `roemer waves FILE.h5 --mass M` | the Ψ₄ modes of a `waves` observer: radiated energy and angular momentum, extrapolation to infinity, the strain; values at one radius are [too large by (1 + M/2r)⁴](validation.md#psi4-finite-radius) |
 | `roemer cce RUN.h5` | Cauchy-characteristic extraction: the strain, news and Ψ₄ at null infinity from a `cce_worldtube` record |
 | `roemer cce memory CCE.h5` | the displacement memory and the balance-law report of a `roemer cce` output |
 | `roemer fuka-points FILE.toml`, `roemer lorene-points FILE.toml` | the grid points at which FUKA's or LORENE's exporter evaluates a binary-neutron-star data set |

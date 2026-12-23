@@ -181,6 +181,12 @@ pages.
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.
 - **`[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files.**
+- <a id="psi4-finite-radius"></a>**Ψ₄ on a sphere at finite radius is too large**, by the factor (1 + M/2r)⁴: 7 % at r = 30M, 4 % at 50M, 2 % at 100M, and the strain with it; energies by twice as much. The angular vectors have
+  unit length in flat space, not in the grid's metric. Black-hole and matter runs, processor and GPU, `waves`, `psi4` and the Ψ₄ fields are all affected; [`roemer cce`](null-infinity.md) is not. Times are unchanged, and frequencies
+  practically so. Values that `roemer waves` extrapolates to infinity change by about 1 % or less for spheres at 30 to 50M; their larger errors have other causes. Until this is mended (planned for 0.15), divide
+  Ψ₄ and strain at one radius by (1 + M/2r)⁴ and energies by its square, or use [`roemer cce`](null-infinity.md). Do not divide extrapolated values. The division does not give the value at infinity: the ordinary
+  difference between a finite radius and infinity remains (its part 1/(1 − 2M/R), with the areal radius R, is again 7 % at r = 30M). Shown with an exact linear wave on a
+  Schwarzschild hole.
 - <a id="magnetic-outer-boundary"></a>**The outer boundary makes a spurious magnetic field in magnetised runs.** This is a fault, with both settings of `[fluid] a_outer`. Runs that go on long enough for light
   to travel from the star to the outer boundary are affected, above all when matter is near it: with the default, `"extrapolate"`, the field there can grow until the run stops. Keep the matter
   and its field well inside the box ([Magnetic fields](magnetic-fields.md#keep-the-outer-boundary-far-away)). In the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes; a longer run, or one

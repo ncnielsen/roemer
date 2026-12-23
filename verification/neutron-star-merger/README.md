@@ -53,7 +53,8 @@ changed (the review of 16 Dec 2026, finding 1.1).
 
 **The inspiral and the merger, compared with the published runs** (`results/README.md`, 16 Dec 2026): the merger
 time lies within 0.1–0.2 ms of GR-Athena++ and BAM (ours 8.01 / 8.08 / 7.92 ms at N = 64 / 96 / 128), the frequency
-at the merger within 0.1–2 % of the published 1.34 kHz, the peak amplitude inside the published range, 2.9 orbits.
+at the merger within 0.1–2 % of the published 1.34 kHz, the peak amplitude inside the published range (also after
+about 1.5 % is taken off for the length of the angular vectors of Ψ₄ at r = 400), 2.9 orbits.
 But merger time, frequency and phase **do not converge** with resolution (the three run files differ in more than the
 spacing, and were run by different builds), and about 10⁻³ of the rest mass is lost by the merger, about 10⁴ times
 GR-Athena++'s. A clean series of resolutions is the first task of 0.9.1. The comparison of the collapse and the
