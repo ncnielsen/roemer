@@ -3,6 +3,8 @@
 Marks: [plan_marks.md](plan_marks.md), commit c13613f1 (23 December 2026), pushed before any result was opened. They are blind **on the judge's part only**: the
 numbers of the code had been published before. Marks were not changed afterwards; what missed them is recorded as failed.
 
+Why rows 3, 4, 6, 7 and 8 failed was studied afterwards: [DIAGNOSIS.md](DIAGNOSIS.md). The verdicts below are not changed by it.
+
 ## Verdicts
 
 A row passes only if every deciding mark passes, for Z4c and CCZ4 (plan, "Rules").

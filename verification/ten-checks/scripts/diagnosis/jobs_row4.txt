@@ -1,0 +1,4 @@
+gauge-wave-0.1 1 d18 1 1 0.25 400 specified
+gauge-wave-0.1 2 d18 1 1 0.25 400 specified
+gauge-wave-0.1 1 z4c 1 1 0.25 400 specified kgam=0
+gauge-wave-0.1 2 z4c 1 1 0.25 400 specified kgam=0

@@ -4,10 +4,11 @@
 //!
 //! `ten_checks_diagnosis TEST RHO SCHEME KO KAPPA COURANT T_END GAUGE [KEY=VALUE ...]`
 //! - SCHEME: z4c | ccz4 | d18 (the system of Daverio, Dirian & Mitsou 2018 with (s, c) = (1, 0), which they call Z4c)
-//! - GAUGE: specified | puncture-ch | log-zero (1+log slicing, zero shift) | algebraic
+//! - GAUGE: specified | puncture-ch | log-zero (1+log slicing, zero shift) | harmonic (slicing and shift) | algebraic
 //! - eta=2 (puncture-ch); order=4 or 2 (all stencils); diss=6 (σ/64) or 4 (Cao & Hilditch 2012: −σ dx³ (D₊D₋)², no 1/16)
 //! - project=none | step (det γ̃ = 1, tr Ã = 0 after a step) | trace (tr Ã = 0 after every substep) | both (det and trace after every substep)
 //! - ktheta=2 (Θ damped at ktheta·κα); kgam=1 (factor on the damping of Γ̂); kscale=alpha | none (κ/α in place of κ)
+//! - gdiv=1 (d18 only: Γ̃ from differences of the inverse metric in place of the contracted Christoffel symbols)
 //! - gam=grid | exact | zero (Γ̂ at the start: differences, exact derivative, 0); every=1; dump=T,T,... (profiles, lines starting with "P")
 use numerical_relativity::spacetime::testbeds::{initial_grid, measure, Testbed, TestbedGauge};
 use numerical_relativity::spacetime::z4c::{
@@ -37,6 +38,7 @@ struct Setup {
     kscale_alpha: bool,
     algebraic: bool,
     exact_lapse: bool,
+    gdiv: bool,
 }
 
 impl Setup {
@@ -119,6 +121,21 @@ impl Setup {
             if self.kgam != 1.0 && !self.d18 {
                 r[Z_GAM] += (1.0 - self.kgam) * ak * if ccz4 { 1.0 } else { 2.0 } * (u[Z_GAM] - gamma_d(&u, &d));
             }
+            if self.gdiv && self.d18 {
+                // Γ̃^x = −∂_x γ̃^xx by differences of the inverse metric, wherever D18's system with c = 0 has Γ̃ (diagonal metric, x only)
+                let inv = |k: isize| 1.0 / at(k, Z_GT);
+                let div = -(-inv(2) + 8.0 * inv(1) - 8.0 * inv(-1) + inv(-2)) / (12.0 * h);
+                let e = div - gamma_d(&u, &d);
+                let (chi, al, dchi, dal) = (u[Z_CHI], u[Z_ALPHA], d.dchi[0], d.dalpha[0]);
+                let diag = [0, 3, 5];
+                let ric = diag.map(|c| e * (0.5 * chi * d.dgt[0][c] - 0.5 * u[Z_GT + c] * dchi));
+                let tr: f64 = (0..3).map(|i| ric[i] / u[Z_GT + diag[i]]).sum();
+                r[Z_THETA] += 0.5 * al * tr - 0.5 * e * (al * dchi - chi * dal);
+                r[Z_KHAT] += chi * e * dal;
+                for i in 0..3 {
+                    r[Z_AT + diag[i]] += al * (ric[i] - u[Z_GT + diag[i]] * tr / 3.0);
+                }
+            }
             for f in 0..F {
                 let diss = if self.diss == 6 {
                     self.ko / (64.0 * h) * (at(3, f) - 6.0 * at(2, f) + 15.0 * at(1, f) - 20.0 * at(0, f) + 15.0 * at(-1, f) - 6.0 * at(-2, f) + at(-3, f))
@@ -188,7 +205,7 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     assert!(a.len() >= 8, "usage: TEST RHO SCHEME KO KAPPA COURANT T_END GAUGE [KEY=VALUE ...]");
     let num = |i: usize| a[i].parse::<f64>().unwrap();
-    let known = ["eta", "order", "diss", "project", "ktheta", "kgam", "kscale", "gam", "every", "dump"];
+    let known = ["eta", "order", "diss", "project", "ktheta", "kgam", "kscale", "gam", "every", "dump", "gdiv"];
     for s in &a[8..] {
         assert!(s.split_once('=').is_some_and(|(k, _)| known.contains(&k)), "unknown switch {s}");
     }
@@ -206,6 +223,7 @@ fn main() {
     let gauge = match a[7].as_str() {
         "specified" | "algebraic" => TestbedGauge::Specified.gauge(test),
         "puncture-ch" => one_log(Shift::GammaDriver { eta: keyf("eta", "2"), coefficient: DriverCoefficient::One }),
+        "harmonic" => Gauge::harmonic(),
         "log-zero" => one_log(Shift::Frozen),
         s => panic!("unknown gauge {s}"),
     };
@@ -227,6 +245,7 @@ fn main() {
         kgam: keyf("kgam", "1"),
         kscale_alpha: key("kscale", "alpha") == "alpha",
         algebraic: a[7] == "algebraic",
+        gdiv: key("gdiv", "0") == "1",
         exact_lapse: a[7] == "specified" && test == Testbed::GowdyExpanding,
     };
     let (courant, t_end, every) = (num(5), num(6), keyf("every", "1"));
