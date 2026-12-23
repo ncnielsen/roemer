@@ -120,7 +120,9 @@ roemer testbed robust-stability --rho 1,2,4 --impose-algebraic-constraints true 
 ```
 
 The short runs converge at fourth order with the option as they do without it, for all four formulations (`solver/tests/convergence_algebraic.rs`).
-What it changes in the long runs is in `verification/algebraic-constraints`.
+In the long run the noise then grows only linearly or less: without damping and dissipation the error of γ_xx at t = 1000 is 2.7·10⁻⁸ instead of 1.6·10⁻⁶ (Z4c, ρ = 1), and between
+t = 500 and 1000 it grows at most two-fold instead of eleven-fold, at ρ = 1, 2 and 4, with Z4c and CCZ4. The other failures named above stay as they are with the option: expanding
+Gowdy ends at the same times, the gauge waves in the puncture gauge behave the same, and the errors of collapsing Gowdy change by 3 % at most (`verification/algebraic-constraints/README.md`).
 
 ## Results
 
