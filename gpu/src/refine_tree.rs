@@ -32,6 +32,20 @@ fn err(e: device::DriverError) -> String {
     format!("{e:?}")
 }
 
+/// The kernels are compiled once, for the root's matter: a box with another model is refused by name.
+fn one_matter(r: &RefinedTree, given: Option<&dyn GpuMatter>) -> Result<(), String> {
+    let root = crate::grid_source(&r.levels[0][0].grid, given)?;
+    let name = |g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid| g.matter().map_or("vacuum".to_string(), |m| format!("the matter '{}'", m.name()));
+    for (l, boxes) in r.levels.iter().enumerate() {
+        for (i, b) in boxes.iter().enumerate() {
+            if crate::grid_source(&b.grid, given).ok().as_ref() != Some(&root) || b.grid.matter().is_some() != r.levels[0][0].grid.matter().is_some() {
+                return Err(format!("level {l} box {i} has {}, the root {}, or other parameters of it: one tree has one matter model", name(&b.grid), name(&r.levels[0][0].grid)));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// One box on the GPU with its work buffers (those of the RK4 step are the box's own, `GpuZ4c::rk4_stage`).
 struct GBox {
     z: GpuZ4c,
@@ -72,6 +86,7 @@ impl GpuRefinedTree {
 
     fn with(r: &RefinedTree, matter: Option<&dyn GpuMatter>) -> Result<Self, String> {
         let g0 = &r.levels[0][0].grid;
+        one_matter(r, matter)?;
         let mut z0 = GpuZ4c::for_grid_with(g0, Storage::Rk4, matter)?;
         z0.set_radpower(g0.radpower())?;
         let k = z0.gpu.load(REFINE_SRC, &["rf_fill_band", "rf_restrict", "rf_shift"])?;

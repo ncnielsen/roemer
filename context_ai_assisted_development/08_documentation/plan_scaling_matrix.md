@@ -162,7 +162,7 @@ Emulated first, then several contexts on our own card (free), then rented cards 
 | **A1** AMD again | the whole GPU suite and golden runs with HIP; fix what fails; device table and guide corrected, tests and date per card | all identical; else the part is listed as not working on AMD | 0.5–1 h + 5–8 h of the card [model: 4.2 h × 22.2/13.3] | our RX 9070 XT at the second site, $0; or a rented card, price asked first |
 | **A2** XCTS in a fixed order | `poisson::dot` in `xcts.rs` | 1, 2 and 7 threads identical; the golden case recorded anew once (last bits change: changelog) | 0.5 h | – |
 | **A3** missing tests | GH and sGB run files on the card against the processor, with a following box, stopped on one and resumed on the other; an XCTS star; two thread counts for magnetic fields, M1, GH, sGB, cosmology; a leakage run out-of-core; `migrate` with a real run | identical | 1–1.5 h | – |
-| **A4** unknown matter refused by name | the check asks the model, not the number of fields; a tree can take a user's `GpuMatter` | a six-field model is refused; the scalar field on a tree identical | 0.5–1 h | – |
+| **A4** unknown matter refused by name (done, 3a) | the check asks the model, not the number of fields; a tree can take a user's `GpuMatter` | a six-field model is refused; the scalar field on a tree identical | 0.5–1 h | – |
 
 ### 3a. A4: what was already there, and the marks for the rest (fixed 23 December, before the code)
 
@@ -176,6 +176,9 @@ a given `GpuMatter` is compared by name and field names only, so the same model 
 | A4-b | the scalar field on a tree of one box gives the values of the one-grid path that existed before (`GpuZ4c::with_matter`), and on a tree of three levels whose boxes move and merge those of the processor: 0 values differ, after every step |
 | A4-c | refused by name: a `GpuMatter` whose parameters differ from the grid's model; a tree in which one box has another model than the root |
 | A4-d | the present tests of boson stars, Proca stars, Maxwell and cleaning on trees pass unchanged; the 22 golden runs on the emulated GPU give the recorded digests |
+
+**Results (23 December, in emulation; no real card).** All four marks met: A4-a `six_fields_are_not_taken_for_maxwell`; A4-b `a_users_matter_on_boxes_that_merge_equals_the_processors` and `a_users_matter_on_a_tree_equals_the_processors`, 0 values differ;
+A4-c `other_parameters_and_mixed_trees_are_refused`; A4-d 26 tests of matter and trees and the 22 golden runs pass, digests unchanged. The parameters of a model that is not built in cannot be compared, only its name and fields: the guide says so.
 
 ### 0.15: vacuum on several cards
 

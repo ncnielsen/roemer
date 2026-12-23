@@ -28,6 +28,8 @@ All notable changes are recorded here. The format follows
     buffer` without `from_horizon`, and `from_horizon` without a `horizon` observer.
 - **The GPU evolvers refuse a grid they would treat wrongly:** `GpuZ4c::for_grid`, `GpuRefined::new`, `GpuRefinedTree::new` and the `evolvers` refuse
   a periodic grid, which they evolved with the radiative boundary, and a matter model without device functions (see Fixed).
+  Also refused by name: the `GpuMatter` of a built-in model given with other parameters than the grid's (it was evolved with the given ones), and a
+  refinement tree in which a box has another matter model than the root (it was evolved with the root's).
 
 ### Added
 - **Boson stars: a head-on collision that runs through the merger** (`benchmarks/runs/boson_stars/head_on_soli_adjusted_m11.toml`, half the
