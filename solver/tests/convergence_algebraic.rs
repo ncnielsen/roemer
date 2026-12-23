@@ -129,36 +129,66 @@ fn teukolsky_wave_converges() {
     }
 }
 
-/// The order in time of the stars' TVD RK3 with the option (`FluidZ4c::step`, an atmosphere almost without weight): the state at t = 0.4 on one
-/// grid with steps of 0.2, 0.1, 0.05 and 0.025. Differences of successive runs fall as Δt³; a projection after every substep that enters the
-/// later sums would give Δt².
-#[test]
-fn the_stars_integrator_keeps_its_order_in_time() {
-    use numerical_relativity::hydro::eos::GammaLaw;
-    use numerical_relativity::hydro::fluid3d::{Fluid3d, FluidZ4c};
-    use numerical_relativity::hydro::fluid_options::FluidOptions;
-    let (n, h) = (25, 0.5);
-    let data = |x: [f64; 3]| {
+/// Flat space in distorted coordinates with a lapse and a shift, on 25³ points: every field varies.
+fn distorted_grid() -> Z4cGrid {
+    let mut grid = Z4cGrid::new(25, 0.5, Z4cBoundary::Sommerfeld);
+    grid.fill_from_adm(|x| {
         let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
         let f = 0.1 * (-r2 / 4.0).exp();
         let d = [-0.5 * x[0] * f, -0.5 * x[1] * f, -0.5 * x[2] * f];
         let g = [1.0 + 2.0 * d[0] + d[0] * d[0], d[1] + d[0] * d[1], d[2] + d[0] * d[2], 1.0 + d[1] * d[1], d[1] * d[2], 1.0 + d[2] * d[2]];
         (g, [0.5 * f, 0.2 * f, 0.0, -0.3 * f, 0.1 * f, 0.1 * f], 1.0 - f, [f, -0.5 * f, 0.2 * f])
-    };
-    let run = |steps: usize| {
-        let mut grid = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
-        grid.fill_from_adm(data);
+    });
+    grid
+}
+
+/// The largest differences (times 10⁶) between the states at t = 0.4 with 2, 4, 8 and 16 steps, and the orders in time they show.
+fn orders_in_time(run: impl Fn(usize) -> Vec<f64>) -> (Vec<f64>, [f64; 2]) {
+    let r: Vec<_> = [2, 4, 8, 16].into_iter().map(run).collect();
+    let d: Vec<f64> = r.windows(2).map(|w| w[0].iter().zip(&w[1]).fold(0.0f64, |m, (x, y)| m.max((x - y).abs()))).collect();
+    let o = [(d[0] / d[1]).log2(), (d[1] / d[2]).log2()];
+    (d.iter().map(|d| d * 1e6).collect(), o)
+}
+
+/// The order in time of the stars' TVD RK3 with the option (`FluidZ4c::step`, an atmosphere almost without weight).
+#[test]
+fn the_stars_integrator_keeps_its_order_in_time() {
+    use numerical_relativity::hydro::eos::GammaLaw;
+    use numerical_relativity::hydro::fluid3d::{Fluid3d, FluidZ4c};
+    use numerical_relativity::hydro::fluid_options::FluidOptions;
+    let (d, o) = orders_in_time(|steps| {
+        let grid = distorted_grid();
         let fluid = Fluid3d::new(&grid, FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-14), |_| [1e-14, 0.0, 0.0, 0.0, 1e-20]);
         let mut both = FluidZ4c { grid, fluid, params: Z4cParams::default().with_impose_algebraic_constraints(true), eps_ko: 0.1 };
-        for _ in 0..steps {
-            both.step(0.4 / steps as f64).unwrap();
-        }
+        (0..steps).for_each(|_| both.step(0.4 / steps as f64).unwrap());
         both.grid.raw().to_vec()
-    };
-    let r: Vec<_> = [2, 4, 8, 16].into_iter().map(run).collect();
-    let apart = |a: &[f64], b: &[f64]| a.iter().zip(b).fold(0.0f64, |m, (x, y)| m.max((x - y).abs()));
-    let d: Vec<f64> = r.windows(2).map(|w| apart(&w[0], &w[1])).collect();
-    let o = [(d[0] / d[1]).log2(), (d[1] / d[2]).log2()];
-    println!("TVD RK3 with the constraints imposed after every step: differences {d:.3?}, orders in time {o:.2?} (expected 3)");
+    });
+    println!("stars' TVD RK3, imposed after every step: differences {d:.3?}e-6, orders in time {o:.2?} (expected 3)");
     assert!(o[1] > 2.7, "{o:?}");
+}
+
+/// Why after a step and not after a substep: the same TVD RK3 in vacuum with the operation after every substep, whose result enters the later
+/// sums, beside the one after the step.
+#[test]
+fn imposed_after_every_substep_the_stars_integrator_would_lose_an_order() {
+    let run = |every: bool| {
+        orders_in_time(move |steps| {
+            let (mut g, params, dt) = (distorted_grid(), Z4cParams::default(), 0.4 / steps as f64);
+            for _ in 0..steps {
+                let start = g.raw().to_vec();
+                for (k, (a, b, c)) in [(1.0, 0.0, 1.0), (0.75, 0.25, 0.25), (1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0)].into_iter().enumerate() {
+                    let rate = g.rhs(&params, 0.1);
+                    g.raw_mut().iter_mut().zip(&start).zip(&rate).for_each(|((u, s), r)| *u = a * s + b * *u + c * dt * r);
+                    if every || k == 2 {
+                        g.impose_algebraic_constraints();
+                    }
+                }
+            }
+            g.raw().to_vec()
+        })
+    };
+    let (step, substep) = (run(false), run(true));
+    println!("TVD RK3 in vacuum, imposed after every step: {:.3?}e-6, orders {:.2?}; after every substep: {:.3?}e-6, orders {:.2?}", step.0, step.1, substep.0, substep.1);
+    assert!(step.1[1] > 2.7, "{:?}", step.1);
+    assert!(substep.1[1] < 2.5, "the reason given for the design does not hold: {:?}", substep.1);
 }

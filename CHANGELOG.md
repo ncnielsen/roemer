@@ -48,7 +48,6 @@ All notable changes are recorded here. The format follows
   refinement tree in which a box has another matter model than the root (it was evolved with the root's).
 - **`run::runner::Backend::cosmology` takes the run file** as its second argument, as the trait's other functions do. Only programs with a GPU
   backend of their own are affected.
-
 - **`Z4cParams` has a new public field, `impose_algebraic_constraints`** (`false` for the earlier behaviour): code that builds it with every field written
   out adds it or `..Default::default()`.
 
