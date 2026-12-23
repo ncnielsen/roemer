@@ -823,11 +823,44 @@ fn status(dir: &Path) {
 
 const USAGE: &str = "usage: roemer cluster add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME | retry NAME | migrate NAME | verify NAME [MINUTES] [--from-checkpoint] | compare NAME | compare DIR DIR  (state in $ROEMER_CLUSTER_DIR, default ~/.roemer-cluster)";
 
+/// Whether a command line is one of [`USAGE`]'s; else what is wrong with it, by name.
+fn understood(args: &[String]) -> Result<(), String> {
+    let Some(cmd) = args.first().map(String::as_str) else { return Err("no command".into()) };
+    let (least, most) = match cmd {
+        "status" | "dispatch" | "collect" => (0, 0),
+        "add" | "cancel" | "retry" | "migrate" => (1, 1),
+        "verify" | "compare" => (1, 2),
+        "run" => (0, 1),
+        _ => return Err(format!("unknown command '{cmd}'")),
+    };
+    if let Some(a) = args[1..].iter().find(|a| a.starts_with('-') && !(cmd == "verify" && *a == "--from-checkpoint")) {
+        return Err(format!("{cmd}: unknown option '{a}'"));
+    }
+    let given: Vec<&String> = args[1..].iter().filter(|a| !a.starts_with('-')).collect();
+    if given.len() < least {
+        return Err(format!("{cmd} needs {}", if cmd == "add" { "a job's file" } else { "a job's name" }));
+    }
+    if let Some(a) = given.get(most) {
+        return Err(format!("{cmd}: unexpected argument '{a}'"));
+    }
+    if let ("run", Some(s)) = (cmd, given.first()) {
+        s.parse::<u64>().map_err(|e| format!("run {s}: the seconds between rounds: {e}"))?;
+    }
+    if let ("verify", Some(m)) = (cmd, given.get(1)) {
+        m.parse::<f64>().map_err(|e| format!("verify {} {m}: the minutes: {e}", given[0]))?;
+    }
+    Ok(())
+}
+
 /// The whole of `roemer cluster`: `args` are the words after `cluster` (e.g. `["run", "120"]`).
 pub fn main_with(args: Vec<String>) -> ExitCode {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!("{USAGE}");
         return ExitCode::SUCCESS;
+    }
+    if let Err(e) = understood(&args) {
+        eprintln!("roemer cluster: {e}\n{USAGE}");
+        return ExitCode::from(2);
     }
     let dir = cluster_dir();
     let workers = || -> Result<Vec<Worker>, String> { Ok(read_toml::<Workers>(&dir.join("workers.toml"))?.worker) };
@@ -857,7 +890,7 @@ pub fn main_with(args: Vec<String>) -> ExitCode {
             Ok(())
         }
         Some("run") => workers().and_then(|w| {
-            let every = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(60u64);
+            let every = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(60u64); // (a number, if given: `understood`)
             loop {
                 dispatch(&dir, &w)?;
                 collect(&dir, &w)?;

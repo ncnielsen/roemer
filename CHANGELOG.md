@@ -25,6 +25,14 @@ All notable changes are recorded here. The format follows
   `Observer` and `Extension`, the build functions of the registry, the initial data, stars and boxes, and the GPU crate. In an extension, change the return types to
   `numerical_relativity::Result<…>`; `Err("text".into())` and `?` on a `Result<_, String>` stay as they are. The kind that an extension names (`Error::device("…")`) now arrives with
   the caller of the run and as the exception in Python; an error without one gets the kind of the place that called the function. The messages are the same.
+- **`roemer` refuses what it does not know,** in every command and in `roemer cluster`: an option, a command, a second file or a value it cannot read is named, with exit
+  code 2, and nothing runs. Until now an unknown option of `run` and `check` was taken for a file, `check --out` and `run --rerun --from` passed over an option, and
+  `roemer cce --l-max 2.5` computed with 2.
+- **Exit codes:** 0 done, 1 refused before anything ran (or a command other than `run` and `testbed` failed), 2 the command line is not understood, 3 a run failed. A failed
+  run was 1. The lines `== … failed` are on stderr, which was stdout.
+- **`roemer testbed` refuses a `--t-end` that is not a whole number of `--every`:** it ended at another time than it said, and with `--t-end` below half of `--every` it computed
+  nothing and said `completed`.
+- **`roemer waves --out` that cannot write its file** (too few radii to extrapolate) is an error; it ended with exit code 0 and no file.
 
 ### Added
 - **A run on several cards measures what it is planned with** (tested in emulation only). At its start it times each card, the copies

@@ -81,3 +81,103 @@ fn the_end_that_is_reached_is_said() {
     assert!(text(&o.stdout).contains("ended at t = 0.25 (t_end = 0.3 is not a whole number"), "{}", text(&o.stdout));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// An option that a command does not know, or that would have no effect, is refused by name before anything is read,
+/// made or run; so is a command that does not exist. `cluster` says it of its own commands too.
+#[test]
+fn what_a_command_does_not_know_is_refused_by_name() {
+    let d = folder("unknown");
+    std::fs::write(d.join("a/x.toml"), FLAT).unwrap();
+    let state = d.join("cluster");
+    let refused = |args: &[&str], says: &str| {
+        let o = Command::new(env!("CARGO_BIN_EXE_roemer")).args(args).current_dir(&d).env("ROEMER_CLUSTER_DIR", &state).env("CUDA_VISIBLE_DEVICES", "").env("HIP_VISIBLE_DEVICES", "").output().unwrap();
+        let e = text(&o.stderr);
+        assert_eq!((o.status.code(), text(&o.stdout).as_str()), (Some(2), ""), "{args:?}: {e}");
+        assert!(e.contains(says) && e.contains("usage: roemer "), "{args:?}: {e}");
+        let left = std::fs::read_dir(&d).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).filter(|f| f != "a" && f != "b").collect::<Vec<_>>();
+        assert!(left.is_empty(), "{args:?} made {left:?}");
+    };
+    for cmd in [
+        &["run", "a/x.toml"][..], &["check", "a/x.toml"], &["convert", "a/x.toml"], &["upgrade", "a/x.toml"], &["extensions"], &["lorene-points", "a/x.toml"], &["fuka-points", "a/x.toml"],
+        &["waves", "x.h5", "--mass", "1"], &["cce", "x.h5"], &["cce", "memory", "x.h5"], &["testbed", "linear-wave"], &["assist", "--listen", "127.0.0.1:0", "--from", "127.0.0.1"],
+        &["cluster", "add", "j.toml"], &["cluster", "status"], &["cluster", "dispatch"], &["cluster", "collect"], &["cluster", "run"], &["cluster", "cancel", "j"], &["cluster", "retry", "j"],
+        &["cluster", "migrate", "j"], &["cluster", "verify", "j"], &["cluster", "compare", "j"],
+    ] {
+        for option in ["--frobnicate", "-x"] {
+            let at = if cmd[0] == "cluster" || cmd[..2.min(cmd.len())] == ["cce", "memory"] { 2 } else { 1 };
+            for args in [[cmd, &[option]].concat(), [&cmd[..at], &[option], &cmd[at..]].concat()] {
+                refused(&args, &format!("unknown option '{option}'"));
+            }
+        }
+    }
+    // an option of another command, one without effect, a missing or wrong value, a second file
+    for (args, says) in [
+        (&["check", "--out", "out", "a/x.toml"][..], "roemer check: unknown option '--out'"),
+        (&["check", "--rerun", "a/x.toml"], "'--rerun'"),
+        (&["check", "--prepare-ahead", "never", "a/x.toml"], "'--prepare-ahead'"),
+        (&["convert", "--gpus", "2", "a/x.toml"], "'--gpus'"),
+        (&["run", "--data", "a/x.toml"], "'--data'"),
+        (&["run", "--rerun", "--from", "c.ckpt", "a/x.toml"], "--rerun has no effect with --from"),
+        (&["run", "--from", "c.ckpt", "a/x.toml", "a/x.toml"], "exactly one run file"),
+        (&["check", "--data", "--measure", "m.toml"], "need a run file"),
+        (&["run", "a/x.toml", "--out"], "--out needs a value"),
+        (&["run", "--gpus", "many", "a/x.toml"], "--gpus: all, a number"),
+        (&["run", "--prepare-ahead", "often", "a/x.toml"], "--prepare-ahead often"),
+        (&["run"], "give a run file"),
+        (&["upgrade", "--stdout"], "give a run file"),
+        (&["extensions", "all"], "'all'"),
+        (&["testbed", "linear-waves"], "unknown testbed 'linear-waves'"),
+        (&["testbed", "linear-wave", "--t-end", "soon"], "--t-end soon"),
+        (&["testbed", "linear-wave", "--t-end", "2"], "--t-end 2 must be a whole number of --every 10"),
+        (&["testbed", "linear-wave", "--rho", "0"], "--rho at least 1"),
+        (&["testbed", "linear-wave", "--gauge", "none"], "--gauge none"),
+        (&["waves", "x.h5"], "--mass M"),
+        (&["waves", "x.h5", "y.h5", "--mass", "1"], "'y.h5'"),
+        (&["cce", "x.h5", "--l-max", "2.5"], "--l-max 2.5"),
+        (&["run-all", "a/x.toml"], "unknown command 'run-all'"),
+        (&["--rerun"], "unknown option '--rerun'"),
+        (&["cluster"], "no command"),
+        (&["cluster", "stop"], "unknown command 'stop'"),
+        (&["cluster", "add"], "add needs a job's file"),
+        (&["cluster", "status", "now"], "'now'"),
+        (&["cluster", "run", "5m"], "run 5m"),
+        (&["cluster", "verify", "j", "long"], "the minutes"),
+    ] {
+        refused(args, says);
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// The exit codes: 0 done, 1 refused before anything ran (or a command's own work failed), 3 a run failed (the others
+/// were run). What went wrong is on stderr and none of it on stdout. (2: `what_a_command_does_not_know_is_refused_by_name`.)
+#[test]
+fn exit_codes_and_where_failures_are_said() {
+    let d = folder("codes");
+    std::fs::write(d.join("a/good.toml"), FLAT).unwrap();
+    std::fs::write(d.join("a/bad.toml"), FLAT.replace("points = 13", "point = 13")).unwrap();
+    let code = |args: &[&str], code: i32, says: &str| {
+        let o = roemer(&d, args);
+        let (out, err) = (text(&o.stdout), text(&o.stderr));
+        assert_eq!(o.status.code(), Some(code), "{args:?}: {out}{err}");
+        assert!(err.contains(says), "{args:?}: {err}");
+        assert!(!out.contains("failed") && !out.contains("crashed"), "{args:?}: {out}");
+    };
+    code(&["check", "a/good.toml"], 0, "");
+    code(&["check", "a/good.toml", "a/bad.toml"], 1, "a/bad.toml: ");
+    code(&["run", "--out", "out", "a/good.toml", "a/bad.toml"], 1, "nothing run: ");
+    assert!(!d.join("out").exists(), "something ran");
+    code(&["waves", "none.h5", "--mass", "1"], 1, "roemer waves: none.h5");
+    code(&["cce", "none.h5"], 1, "roemer cce: none.h5");
+    code(&["lorene-points", "a/good.toml"], 1, "kind is not \"lorene\"");
+    code(&["upgrade", "a/bad.toml", "none.toml"], 1, "none.toml: ");
+    // a run that fails: its checkpoint cannot be written where a file stands
+    std::fs::create_dir_all(d.join("out")).unwrap();
+    std::fs::write(d.join("out/checkpoints"), "").unwrap();
+    code(&["run", "--out", "out", "a/good.toml"], 3, "== good failed: ");
+    std::fs::remove_file(d.join("out/checkpoints")).unwrap();
+    code(&["run", "--out", "out", "--from", "none.ckpt", "a/good.toml"], 3, "== failed: good");
+    code(&["run", "--out", "out", "a/good.toml"], 0, "");
+    // (a dissipation far over its limit: not finite within a few steps)
+    code(&["testbed", "linear-wave", "--rho", "1", "--t-end", "2", "--every", "1", "--ko", "1e6", "--out", "out"], 3, "crashed (non-finite state)");
+    let _ = std::fs::remove_dir_all(&d);
+}

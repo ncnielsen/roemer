@@ -10,9 +10,64 @@ use super::worldtube::ModalWorldtube;
 use crate::run::output::RunOutput;
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "usage: roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] \
-[--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N]\n       \
-roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]";
+/// Why a command of the `roemer` program ended without its result.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Failed {
+    /// Its arguments are not understood (`roemer`: exit code 2, with the command's usage).
+    Arguments(String),
+    /// Something in its work (exit code 1).
+    Work(String),
+}
+
+impl std::fmt::Display for Failed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (Failed::Arguments(m) | Failed::Work(m)) = self;
+        f.write_str(m)
+    }
+}
+
+impl From<String> for Failed {
+    fn from(m: String) -> Self {
+        Failed::Work(m)
+    }
+}
+
+impl From<&str> for Failed {
+    fn from(m: &str) -> Self {
+        Failed::Work(m.into())
+    }
+}
+
+impl From<crate::Error> for Failed {
+    fn from(e: crate::Error) -> Self {
+        Failed::Work(e.into())
+    }
+}
+
+/// A command's arguments: `option` takes an option and what gives its value (`Ok(false)`: not one of the command's).
+/// Returns the only other argument, `what`, if it is given; a second one, an unknown option and a value that is
+/// missing or wrong are refused by name.
+pub fn arguments(args: &[String], what: &str, mut option: impl FnMut(&str, &mut dyn FnMut() -> Result<String, String>) -> Result<bool, String>) -> Result<Option<String>, Failed> {
+    let mut file = None;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        if a.starts_with('-') {
+            if !option(a, &mut || it.next().cloned().ok_or(format!("{a} needs a value"))).map_err(Failed::Arguments)? {
+                return Err(Failed::Arguments(format!("unknown option '{a}'")));
+            }
+        } else if file.is_none() {
+            file = Some(a.clone());
+        } else {
+            return Err(Failed::Arguments(format!("one {what} at a time: '{a}' is a second")));
+        }
+    }
+    Ok(file)
+}
+
+/// The value `v` of the option `a` as a number.
+pub fn number<T: std::str::FromStr<Err: std::fmt::Display>>(a: &str, v: String) -> Result<T, String> {
+    v.trim().parse().map_err(|e| format!("{a} {v}: {e}"))
+}
 
 /// The default angular resolution of `roemer cce`. With 16 (before 0.13) the evolution under-resolved the R1 binary's
 /// record (l ≤ 16): the even-l, m = 0 strain drifted (h60 by −0.17 over 250 M at r = 30) and an analytic worldtube with
@@ -137,19 +192,17 @@ fn print_report(r: Option<BalanceReport>, m: &ScriModes, mass: f64) {
 
 /// `roemer cce memory CCE.h5 [--mass M] [--out FILE.h5]`: the energy-flux memory and the balance-law report of an
 /// existing output of `roemer cce`; with `--out`, the output with the series `memory` added is written there.
-pub fn run_memory(args: &[String]) -> Result<(), String> {
-    let (mut file, mut mass, mut out) = (None, 1.0f64, None);
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        let mut val = || it.next().cloned().ok_or(format!("{a} needs a value"));
-        match a.as_str() {
-            "--mass" => mass = val()?.parse::<f64>().map_err(|e| format!("--mass: {e}"))?,
+pub fn run_memory(args: &[String]) -> Result<(), Failed> {
+    let (mut mass, mut out) = (1.0f64, None);
+    let file = arguments(args, "output of roemer cce", |a, val| {
+        match a {
+            "--mass" => mass = number(a, val()?)?,
             "--out" => out = Some(PathBuf::from(val()?)),
-            f if file.is_none() && !f.starts_with("--") => file = Some(f.to_string()),
-            f => return Err(format!("unexpected argument {f}\n{USAGE}")),
+            _ => return Ok(false),
         }
-    }
-    let file = file.ok_or(USAGE)?;
+        Ok(true)
+    })?;
+    let file = file.ok_or(Failed::Arguments("give the output of roemer cce".into()))?;
     let mut o = RunOutput::read(Path::new(&file))?;
     let m = modes_from_output(&o).map_err(|e| format!("{file}: {e}"))?;
     println!("{file}: modes l ≤ {}, u = {:.1} … {:.1}", m.l_max, m.u.first().copied().unwrap_or(0.0), m.u.last().copied().unwrap_or(0.0));
@@ -233,39 +286,35 @@ pub fn start_time(times: &[f64], requested: Option<f64>) -> Result<f64, String> 
 }
 
 /// Run `roemer cce` with its arguments (without the command).
-pub fn run(args: &[String]) -> Result<(), String> {
+pub fn run(args: &[String]) -> Result<(), Failed> {
     if args.first().map(String::as_str) == Some("memory") {
         return run_memory(&args[1..]);
     }
-    let mut file = None;
     let mut series: Option<String> = None;
     let (mut radius, mut t_start, mut t_end, mut out) = (None, None, None, None);
     let (mut l_max, mut n_radial, mut dt, mut l_out) = (DEFAULT_L_MAX, 12usize, 0.2f64, 8usize);
     let (mut n_phi, mut l_record, mut l_filter) = (None, None, None);
     let mut mass = 1.0f64;
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        let mut val = || it.next().cloned().ok_or(format!("{a} needs a value"));
-        let num = |s: String| s.parse::<f64>().map_err(|e| format!("{a}: {e}"));
-        match a.as_str() {
+    let file = arguments(args, "run's output", |a, val| {
+        match a {
             "--series" => series = Some(val()?),
-            "--radius" => radius = Some(num(val()?)?),
-            "--l-max" => l_max = num(val()?)? as usize,
-            "--radial" => n_radial = num(val()?)? as usize,
-            "--dt" => dt = num(val()?)?,
-            "--t-start" => t_start = Some(num(val()?)?),
-            "--t-end" => t_end = Some(num(val()?)?),
-            "--l-out" => l_out = num(val()?)? as usize,
-            "--n-phi" => n_phi = Some(num(val()?)? as usize),
-            "--l-record" => l_record = Some(num(val()?)? as usize),
-            "--l-filter" => l_filter = Some(num(val()?)? as usize),
-            "--mass" => mass = num(val()?)?,
+            "--radius" => radius = Some(number(a, val()?)?),
+            "--l-max" => l_max = number(a, val()?)?,
+            "--radial" => n_radial = number(a, val()?)?,
+            "--dt" => dt = number(a, val()?)?,
+            "--t-start" => t_start = Some(number(a, val()?)?),
+            "--t-end" => t_end = Some(number(a, val()?)?),
+            "--l-out" => l_out = number(a, val()?)?,
+            "--n-phi" => n_phi = Some(number(a, val()?)?),
+            "--l-record" => l_record = Some(number(a, val()?)?),
+            "--l-filter" => l_filter = Some(number(a, val()?)?),
+            "--mass" => mass = number(a, val()?)?,
             "--out" => out = Some(PathBuf::from(val()?)),
-            f if file.is_none() && !f.starts_with("--") => file = Some(f.to_string()),
-            f => return Err(format!("unexpected argument {f}\n{USAGE}")),
+            _ => return Ok(false),
         }
-    }
-    let file = file.ok_or(USAGE)?;
+        Ok(true)
+    })?;
+    let file = file.ok_or(Failed::Arguments("give a run's output".into()))?;
     let o = RunOutput::read(Path::new(&file))?;
     let series = pick_series(&o, series.as_deref(), radius).map_err(|e| format!("{file}: {e}"))?;
     let s = o.series(&series).expect("picked from the file");
@@ -278,12 +327,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let (t0, t1) = (wt.times[0], *wt.times.last().unwrap());
     let start = start_time(&wt.times, t_start)?;
     if start >= t_end.unwrap_or(t1) {
-        return Err(format!("the evolution would start at {start}, not before its end {}", t_end.unwrap_or(t1)));
+        return Err(format!("the evolution would start at {start}, not before its end {}", t_end.unwrap_or(t1)).into());
     }
     let mut params = CceParams::new(l_max, n_radial, dt, start, t_end.unwrap_or(t1));
     if let Some(n) = n_phi {
         if n < 2 * l_max + 1 {
-            return Err(format!("--n-phi {n}: at least 2 l_max + 1 = {}", 2 * l_max + 1));
+            return Err(Failed::Arguments(format!("--n-phi {n}: at least 2 l_max + 1 = {}", 2 * l_max + 1)));
         }
         params.n_phi = n;
     }

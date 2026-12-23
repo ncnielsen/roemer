@@ -24,7 +24,7 @@
 //!                                    (warns when it exceeds this machine's) and the boxes' layout,
 //!                                    without setting up the initial data (--data: those too); warns
 //!                                    when device = "gpu" finds no usable card here;
-//!                                    exits non-zero on any problem. For several cards it times them and prints the numbers
+//!                                    ends with exit code 1 on any problem. For several cards it times them and prints the numbers
 //!                                    the run is planned with, the plan and what limits it; --measure: also write
 //!                                    the numbers of this computer's cards (--gpus; default all) to a file for
 //!                                    `[device] machine`; then FILE may be left out
@@ -70,11 +70,16 @@
 //!                                    compare NAME | compare DIR DIR (crate `numerical-relativity-cluster`)
 //! ```
 //!
+//! An option that a command does not know, or that would have no effect, is refused by name. **Exit codes:** 0 done;
+//! 1 refused before anything ran, or a command other than `run` and `testbed` failed; 2 the command line is not
+//! understood; 3 a run failed (`run`, `testbed`; the other files were run). Failures are said on stderr.
+//!
 //! Run files: format 3 (any evolution the software can do, `numerical_relativity::run::runfile`; format 2 is read as its
 //! upgrade to format 3, with a note), one HDF5 output per run. Other run files are read by extensions (`numerical_relativity::run::extension::Extension`),
 //! compiled in: `roemer` has each of the repository's extensions behind a cargo feature, and any program can call
 //! [`main_with`] with its own list.
 use numerical_relativity::Error;
+use numerical_relativity::cce::cli::{arguments, number, Failed};
 use numerical_relativity::run::cards::Cards;
 pub use numerical_relativity::run::extension::{Extension, Prepared};
 pub use numerical_relativity::run::registry::Registry;
@@ -88,11 +93,38 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 
 use std::process::ExitCode;
 
+const NO_FILE: &str = "give a run file";
+
 const USAGE: &str = "usage: roemer run [--out DIR] [--rerun] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--measure NUMBERS.toml] FILE... | roemer assist --listen ADDRESS:PORT --from ADDRESS [--gpus N|all|0,1] [--again] | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (validated at r = 30 of one binary only) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ... | roemer --help | roemer --version";
 
-fn usage() -> ExitCode {
-    eprintln!("{USAGE}");
+/// What `--help` says of the command `cmd` (of an unknown one: everything).
+fn usage_of(cmd: &str) -> String {
+    let lines: Vec<&str> = USAGE.trim_start_matches("usage: ").split(" | ").filter(|u| u.split_whitespace().nth(1) == Some(cmd)).collect();
+    if lines.is_empty() { USAGE.to_string() } else { format!("usage: {}", lines.join(" | ")) }
+}
+
+/// A command line that is not understood: said on stderr, exit code 2.
+fn misuse(cmd: &str, why: &str) -> ExitCode {
+    eprintln!("roemer {cmd}: {why}\n{}", usage_of(cmd));
     ExitCode::from(2)
+}
+
+/// The exit code of a command other than `run` and `testbed`: 0, 1 (its work failed, or it refused) or 2 (its command
+/// line is not understood); why, on stderr.
+fn ended(cmd: &str, r: Result<(), Failed>) -> ExitCode {
+    match r {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(Failed::Arguments(e)) => misuse(cmd, &e),
+        Err(Failed::Work(e)) => {
+            eprintln!("roemer {cmd}: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Some run failed (`roemer run`, `roemer testbed`): what was refused before anything ran is exit code 1.
+fn a_run_failed() -> ExitCode {
+    ExitCode::from(3)
 }
 
 mod outputs;
@@ -229,22 +261,25 @@ fn write_numbers(to: &Path, cards: Cards) -> Result<(), String> {
     Ok(())
 }
 
-/// `roemer assist`; false: its arguments are not understood.
-fn assist(args: &[String]) -> Result<bool, String> {
+/// `roemer assist`.
+fn assist(args: &[String]) -> Result<(), Failed> {
     use numerical_relativity_gpu::multi::{pair::Assistant, Patience};
     let (mut listen, mut from, mut cards, mut again) = (None, None, Cards::default(), false);
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        match (a.as_str(), if a == "--again" { None } else { it.next() }) {
-            ("--again", _) => again = true,
-            ("--listen", Some(v)) => listen = Some(v),
-            ("--from", Some(v)) => from = Some(v),
-            ("--gpus", Some(v)) => cards.set_from_argument(v)?,
+    let other = arguments(args, "address", |a, val| {
+        match a {
+            "--again" => again = true,
+            "--listen" => listen = Some(val()?),
+            "--from" => from = Some(val()?),
+            "--gpus" => cards.set_from_argument(&val()?)?,
             _ => return Ok(false),
         }
+        Ok(true)
+    })?;
+    if let Some(a) = other {
+        return Err(Failed::Arguments(format!("unexpected argument '{a}'")));
     }
-    let Some(listen) = listen else { return Ok(false) };
-    let from = from.ok_or("--listen needs --from ADDRESS, the computer with the run: the connection is neither encrypted nor signed")?;
+    let listen = &listen.ok_or(Failed::Arguments("--listen ADDRESS:PORT is needed".into()))?;
+    let from = &from.ok_or(Failed::Arguments("--listen needs --from ADDRESS, the computer with the run: the connection is neither encrypted nor signed".into()))?;
     cards.numbers(numerical_relativity_gpu::device::card_count())?;
     loop {
         let here = Assistant::listen(listen, from)?;
@@ -252,11 +287,11 @@ fn assist(args: &[String]) -> Result<bool, String> {
         let done = here.one_run(&cards, Patience::default(), &mut |l| println!("{l}"));
         match done {
             Err(e) if again => eprintln!("roemer assist: {e}"),
-            Err(e) => return Err(e),
+            Err(e) => return Err(e.into()),
             Ok(()) => println!("the run is over"),
         }
         if !again {
-            return Ok(true);
+            return Ok(());
         }
         // (an error that comes back at once must not spin)
         std::thread::sleep(std::time::Duration::from_millis(200));
@@ -392,7 +427,10 @@ pub fn extensions_listing(extensions: &[&dyn Extension], registry: &Registry) ->
 
 /// The whole program: `args` without the program name, and the extensions it reads other run files with.
 pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
-    let Some(cmd) = args.first() else { return usage() };
+    let Some(cmd) = args.first() else {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    };
     if cmd == "--version" || cmd == "-V" {
         println!("roemer {} (git commit {GIT_COMMIT})", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
@@ -419,6 +457,9 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         }
     };
     if cmd == "extensions" {
+        if let Some(a) = args.get(1) {
+            return misuse(cmd, &if a.starts_with('-') { format!("unknown option '{a}'") } else { format!("unexpected argument '{a}'") });
+        }
         print!("{}", extensions_listing(extensions, &registry));
         return ExitCode::SUCCESS;
     }
@@ -426,49 +467,31 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         return testbed(&args[1..]);
     }
     if cmd == "lorene-points" || cmd == "fuka-points" {
-        return match lorene_points(&args[1..], cmd == "fuka-points") {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                eprintln!("roemer {cmd}: {e}");
-                ExitCode::FAILURE
-            }
-        };
+        return ended(cmd, lorene_points(&args[1..], cmd == "fuka-points"));
     }
     if cmd == "upgrade" {
+        if let Some(a) = args[1..].iter().find(|a| a.starts_with('-') && *a != "--stdout") {
+            return misuse(cmd, &format!("unknown option '{a}'"));
+        }
         let stdout = args[1..].iter().any(|a| a == "--stdout");
         let files: Vec<PathBuf> = args[1..].iter().filter(|a| *a != "--stdout").map(PathBuf::from).collect();
         if files.is_empty() {
-            return usage();
+            return misuse(cmd, NO_FILE);
         }
         return upgrade(&files, stdout, &registry);
     }
     if cmd == "assist" {
-        return match assist(&args[1..]) {
-            Ok(true) => ExitCode::SUCCESS,
-            Ok(false) => usage(),
-            Err(e) => {
-                eprintln!("roemer assist: {e}");
-                ExitCode::FAILURE
-            }
-        };
+        return ended(cmd, assist(&args[1..]));
     }
     if cmd == "waves" {
-        return match waves(&args[1..]) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                eprintln!("roemer waves: {e}");
-                ExitCode::FAILURE
-            }
-        };
+        return ended(cmd, waves(&args[1..]));
     }
     if cmd == "cce" {
-        return match numerical_relativity::cce::cli::run(&args[1..]) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                eprintln!("roemer cce: {e}");
-                ExitCode::FAILURE
-            }
-        };
+        return ended(cmd, numerical_relativity::cce::cli::run(&args[1..]));
+    }
+    if !["run", "check", "convert"].contains(&cmd.as_str()) {
+        eprintln!("roemer: unknown {} '{cmd}'\n{USAGE}", if cmd.starts_with('-') { "option" } else { "command" });
+        return ExitCode::from(2);
     }
     let mut out = PathBuf::from("results");
     let mut files = Vec::new();
@@ -477,49 +500,49 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     let (mut gpus, mut computers): (Option<Cards>, Option<Cards>) = (None, None);
     let mut measure: Option<PathBuf> = None;
     let (mut rerun, mut data) = (false, false);
-    let mut it = args[1..].iter();
-    while let Some(a) = it.next() {
-        if a == "--rerun" && cmd == "run" {
-            rerun = true;
-        } else if a == "--data" && cmd == "check" {
-            data = true;
-        } else if a == "--gpus" && (cmd == "run" || cmd == "check") {
-            let Some(v) = it.next() else { return usage() };
-            if let Err(e) = gpus.insert(Cards::default()).set_from_argument(v) {
-                eprintln!("{e}");
-                return ExitCode::FAILURE;
+    let mut options = || -> Result<(), String> {
+        let mut it = args[1..].iter();
+        while let Some(a) = it.next() {
+            let mut value = || it.next().ok_or(format!("{a} needs a value"));
+            match (a.as_str(), cmd.as_str()) {
+                ("--rerun", "run") => rerun = true,
+                ("--data", "check") => data = true,
+                ("--gpus", "run" | "check") => gpus.insert(Cards::default()).set_from_argument(value()?)?,
+                ("--computers", "run" | "check") => computers.insert(Cards::default()).set_computers_from_argument(value()?)?,
+                ("--measure", "check") => measure = Some(PathBuf::from(value()?)),
+                ("--from", "run") => from = Some(PathBuf::from(value()?)),
+                ("--out", "run") => out = PathBuf::from(value()?),
+                ("--prepare-ahead", "run") => {
+                    ahead = match value()?.as_str() {
+                        "auto" => Ahead::Auto,
+                        "always" => Ahead::Always,
+                        "never" => Ahead::Never,
+                        v => return Err(format!("--prepare-ahead {v}: auto, always or never")),
+                    }
+                }
+                _ if a.starts_with('-') => return Err(format!("unknown option '{a}'")),
+                _ => files.push(PathBuf::from(a)),
             }
-        } else if a == "--measure" && cmd == "check" {
-            match it.next() {
-                Some(f) => measure = Some(PathBuf::from(f)),
-                None => return usage(),
-            }
-        } else if a == "--computers" && (cmd == "run" || cmd == "check") {
-            let Some(v) = it.next() else { return usage() };
-            if let Err(e) = computers.insert(Cards::default()).set_computers_from_argument(v) {
-                eprintln!("{e}");
-                return ExitCode::FAILURE;
-            }
-        } else if a == "--from" && cmd == "run" {
-            match it.next() {
-                Some(c) => from = Some(PathBuf::from(c)),
-                None => return usage(),
-            }
-        } else if a == "--out" {
-            match it.next() {
-                Some(d) => out = PathBuf::from(d),
-                None => return usage(),
-            }
-        } else if a == "--prepare-ahead" {
-            ahead = match it.next().map(String::as_str) {
-                Some("auto") => Ahead::Auto,
-                Some("always") => Ahead::Always,
-                Some("never") => Ahead::Never,
-                _ => return usage(),
-            };
-        } else {
-            files.push(PathBuf::from(a));
         }
+        Ok(())
+    };
+    if let Err(e) = options() {
+        return misuse(cmd, &e);
+    }
+    // what would be passed over without a word
+    let without_effect = if rerun && from.is_some() {
+        Some("--rerun has no effect with --from: a branch is always a new run")
+    } else if measure.is_some() && files.is_empty() && (data || computers.is_some()) {
+        Some("--data and --computers need a run file")
+    } else if from.is_some() && files.len() != 1 {
+        Some("--from CHECKPOINT: give exactly one run file (the branch)")
+    } else if files.is_empty() && measure.is_none() {
+        Some(NO_FILE)
+    } else {
+        None
+    };
+    if let Some(e) = without_effect {
+        return misuse(cmd, e);
     }
     if let Some(to) = &measure {
         if let Err(e) = write_numbers(to, gpus.clone().unwrap_or(Cards { which: numerical_relativity::run::cards::Which::All, ..Cards::default() })) {
@@ -529,13 +552,6 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         if files.is_empty() {
             return ExitCode::SUCCESS;
         }
-    }
-    if files.is_empty() {
-        return usage();
-    }
-    if from.is_some() && files.len() != 1 {
-        eprintln!("roemer run --from CHECKPOINT: give exactly one run file (the branch)");
-        return ExitCode::FAILURE;
     }
     if cmd == "run"
         && let Err(e) = outputs::distinct(&files, &out)
@@ -612,6 +628,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     }
     match cmd.as_str() {
         "check" => {
+            let without_data = if data { " (--data does not set up the initial data of this kind of run file)" } else { "" };
             let available = available_memory_gb();
             let gpu_here = if specs2.iter().any(|(_, _, rf)| rf.device.is_gpu()) { Some(gpu_usable()) } else { None };
             for (f, text, rf) in &specs2 {
@@ -648,7 +665,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             }
             for (f, text) in &specs_gh {
                 let kind = if numerical_relativity::spacetime::sgb::runfile::is_sgb(text) { "scalar–Gauss–Bonnet" } else { "generalized harmonic" };
-                println!("{}: format 3: {kind} run file", name_of(f));
+                println!("{}: format 3: {kind} run file{without_data}", name_of(f));
                 let mut end = None;
                 if let Ok(rf) = numerical_relativity::spacetime::gh::runfile::parse(text) {
                     rf.warnings().iter().for_each(|w| println!("{}: {w}", name_of(f)));
@@ -661,7 +678,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             for (f, text, p) in &specs {
                 // checked while reading; print the extension's description
                 if let Ok(d) = p.check(&name_of(f), text) {
-                    println!("{}: {}: {d}", name_of(f), p.name());
+                    println!("{}: {}: {d}{without_data}", name_of(f), p.name());
                 }
             }
             if bad.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
@@ -702,7 +719,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 let say = |l: &str| println!("{l}");
                 let done = if numerical_relativity::spacetime::sgb::runfile::is_sgb(text) { run_sgb(text, &name, &out, say) } else { run_gh(text, &name, &out, say) };
                 if let Err(e) = done {
-                    println!("== {name} failed: {e}");
+                    eprintln!("== {name} failed: {e}");
                     failed.push(name);
                 }
             }
@@ -717,12 +734,12 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 }
                 // a completed run that kept its checkpoint here: the branch would resume that one instead
                 if from.is_some() && completed(&out, &name) && out.join(format!("checkpoints/{name}.ckpt")).exists() {
-                    println!("== {name} failed: {} completed and kept its checkpoint; continue it into another --out folder or under another file name (the branch writes an output of its own)", out.join(format!("{name}.h5")).display());
+                    eprintln!("== {name} failed: {} completed and kept its checkpoint; continue it into another --out folder or under another file name (the branch writes an output of its own)", out.join(format!("{name}.h5")).display());
                     failed.push(name);
                     continue;
                 }
                 if let Err(e) = run_format_2_with(rf, text, &name, &out, from.as_deref(), Some(registry.clone()), |l| println!("{l}")) {
-                    println!("== {name} failed: {e}");
+                    eprintln!("== {name} failed: {e}");
                     failed.push(name);
                 }
             }
@@ -756,11 +773,11 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                     match r {
                         Ok(Ok(())) => {}
                         Ok(Err(e)) => {
-                            println!("== {name} failed: {e}");
+                            eprintln!("== {name} failed: {e}");
                             failed.push(name);
                         }
                         Err(_) => {
-                            println!("== {name} failed (panic); continuing with the next file");
+                            eprintln!("== {name} failed (panic); continuing with the next file");
                             failed.push(name);
                         }
                     }
@@ -769,36 +786,35 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             if failed.is_empty() {
                 ExitCode::SUCCESS
             } else {
-                println!("== failed: {}", failed.join(", "));
-                ExitCode::FAILURE
+                eprintln!("== failed: {}", failed.join(", "));
+                a_run_failed()
             }
         }
-        _ => usage(),
+        _ => unreachable!("the commands are checked above"),
     }
 }
 
 /// `roemer lorene-points FILE.toml [--out POINTS]`: the points at which `lorene-export` evaluates a LORENE data set
 /// for this run file; `roemer fuka-points` (`fuka`): those at which `fuka-export` evaluates a FUKA data
 /// set (the same points, in km with the IAU's G M_sun).
-fn lorene_points(args: &[String], fuka: bool) -> Result<(), String> {
-    let (cmd, kind) = if fuka { ("fuka-points", "fuka") } else { ("lorene-points", "lorene") };
-    let (mut file, mut out) = (None, None);
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        match a.as_str() {
-            "--out" => out = Some(PathBuf::from(it.next().ok_or("--out needs a file name")?)),
-            f if file.is_none() => file = Some(PathBuf::from(f)),
-            f => return Err(format!("unexpected argument '{f}' (usage: roemer {cmd} FILE.toml [--out POINTS])")),
+fn lorene_points(args: &[String], fuka: bool) -> Result<(), Failed> {
+    let kind = if fuka { "fuka" } else { "lorene" };
+    let mut out = None;
+    let file = arguments(args, "run file", |a, val| {
+        match a {
+            "--out" => out = Some(PathBuf::from(val()?)),
+            _ => return Ok(false),
         }
-    }
-    let file = file.ok_or(format!("usage: roemer {cmd} FILE.toml [--out POINTS]"))?;
+        Ok(true)
+    })?;
+    let file = PathBuf::from(file.ok_or(Failed::Arguments(NO_FILE.into()))?);
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     let rf = numerical_relativity::run::runfile::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
     let Some(spec) = rf.initial_data.imported() else {
-        return Err(format!("{}: [initial_data] kind is not \"{kind}\"", file.display()));
+        return Err(format!("{}: [initial_data] kind is not \"{kind}\"", file.display()).into());
     };
     if spec.kind() != kind {
-        return Err(format!("{}: [initial_data] kind = \"{}\": use roemer {}-points", file.display(), spec.kind(), spec.kind()));
+        return Err(format!("{}: [initial_data] kind = \"{}\": use roemer {}-points", file.display(), spec.kind(), spec.kind()).into());
     }
     let out = out.unwrap_or_else(|| Path::new(&spec.file).with_extension("points"));
     let pts = numerical_relativity::initial_data::lorene::points_of(&rf)?;
@@ -822,34 +838,36 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), String> {
 fn testbed(args: &[String]) -> ExitCode {
     use numerical_relativity::spacetime::testbeds::{run, Testbed, TestbedGauge, TestbedRow, TestbedRun};
     use std::io::Write;
-    let Some(test) = args.first().and_then(|a| Testbed::parse(a)) else {
-        eprintln!("unknown testbed; use robust-stability, linear-wave, gauge-wave-A, shifted-gauge-wave-A (e.g. 0.01), gowdy-expanding or gowdy-collapsing");
-        return usage();
-    };
     let (mut rhos, mut t_end, mut every, mut eps_ko, mut kappa1, mut out) = (vec![1usize, 2, 4], 1000.0, 10.0, 0.0, 0.0, PathBuf::from("results"));
     let mut gauge = TestbedGauge::Specified;
     let mut formulation = numerical_relativity::spacetime::z4c::Formulation::Z4c;
-    let mut it = args[1..].iter();
-    while let Some(a) = it.next() {
-        let Some(v) = it.next() else { return usage() };
-        let ok = match a.as_str() {
-            "--rho" => v.split(',').map(|r| r.trim().parse::<usize>()).collect::<Result<Vec<_>, _>>().map(|r| rhos = r).is_ok(),
-            "--t-end" => v.parse().map(|x| t_end = x).is_ok(),
-            "--every" => v.parse().map(|x| every = x).is_ok(),
-            "--ko" => v.parse().map(|x| eps_ko = x).is_ok(),
-            "--kappa1" => v.parse().map(|x| kappa1 = x).is_ok(),
-            "--gauge" => TestbedGauge::parse(v).map(|g| gauge = g).is_some(),
-            "--scheme" => numerical_relativity::spacetime::z4c::Formulation::parse(v).map(|f| formulation = f).is_some(),
-            "--out" => {
-                out = PathBuf::from(v);
-                true
-            }
-            _ => false,
-        };
-        if !ok {
-            return usage();
+    let test = arguments(args, "testbed", |a, val| {
+        match a {
+            "--rho" => rhos = val()?.split(',').map(|r| number(a, r.to_string())).collect::<Result<_, _>>()?,
+            "--t-end" => t_end = number(a, val()?)?,
+            "--every" => every = number(a, val()?)?,
+            "--ko" => eps_ko = number(a, val()?)?,
+            "--kappa1" => kappa1 = number(a, val()?)?,
+            "--gauge" => gauge = val().and_then(|v| TestbedGauge::parse(&v).ok_or(format!("--gauge {v}: specified, puncture or puncture-ch")))?,
+            "--scheme" => formulation = val().and_then(|v| numerical_relativity::spacetime::z4c::Formulation::parse(&v).ok_or(format!("--scheme {v}: z4c, ccz4, z4cc or bssn")))?,
+            "--out" => out = PathBuf::from(val()?),
+            _ => return Ok(false),
         }
-    }
+        Ok(true)
+    });
+    let test = test.and_then(|t| {
+        // (the run is `t_end / every` outputs long: another ratio would end at another time than it says)
+        let outputs: f64 = t_end / every;
+        if !(every > 0.0 && outputs >= 1.0 && (outputs - outputs.round()).abs() < 1e-9 * outputs) || rhos.contains(&0) {
+            return Err(Failed::Arguments(format!("--t-end {t_end} must be a whole number of --every {every}, both positive, and --rho at least 1")));
+        }
+        let t = t.ok_or(Failed::Arguments("give a testbed".into()))?;
+        Testbed::parse(&t).ok_or(Failed::Arguments(format!("unknown testbed '{t}'; use robust-stability, linear-wave, gauge-wave-A, shifted-gauge-wave-A (e.g. 0.01), gowdy-expanding or gowdy-collapsing")))
+    });
+    let test = match test {
+        Ok(t) => t,
+        Err(e) => return ended("testbed", Err(e)),
+    };
     if let Err(e) = std::fs::create_dir_all(&out) {
         eprintln!("{}: {e}", out.display());
         return ExitCode::FAILURE;
@@ -876,15 +894,19 @@ fn testbed(args: &[String]) -> ExitCode {
             println!("{name}: t = {:>7.1}  H∞ {:.3e}  H2 {:.3e}  error {:.3e}  α ∈ [{:.6}, {:.6}]", row.t, row.hamiltonian_linf, row.hamiltonian_l2, row.error, row.alpha_min, row.alpha_max);
         });
         drop(f);
-        let end = match res {
+        let end = match &res {
             Ok(()) => format!("completed to t = {t_end}"),
             Err(t) => {
-                status = ExitCode::FAILURE;
+                status = a_run_failed();
                 format!("crashed (non-finite state) at t = {t}")
             }
         };
         let secs = start.elapsed().as_secs_f64();
-        println!("== {name}: {end} in {secs:.0} s");
+        if res.is_ok() {
+            println!("== {name}: {end} in {secs:.0} s");
+        } else {
+            eprintln!("== {name}: {end} in {secs:.0} s");
+        }
         let _ = std::fs::rename(&partial, out.join(format!("{name}.csv")));
         let prov = format!(
             "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}, gauge {}, scheme {formulation:?}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
@@ -896,24 +918,21 @@ fn testbed(args: &[String]) -> ExitCode {
 }
 
 /// `roemer waves`: post-process the Ψ₄ modes of a `waves` observer (see `numerical_relativity::analysis::waveforms::analyse`).
-fn waves(args: &[String]) -> Result<(), String> {
-    let mut file = None;
+fn waves(args: &[String]) -> Result<(), Failed> {
     let (mut mass, mut series, mut order, mut omega0, mut out) = (None, "waves".to_string(), 2usize, None, None);
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        let mut val = || it.next().cloned().ok_or(format!("{a} needs a value"));
-        match a.as_str() {
-            "--mass" => mass = Some(val()?.parse::<f64>().map_err(|e| e.to_string())?),
+    let file = arguments(args, "run's output", |a, val| {
+        match a {
+            "--mass" => mass = Some(number(a, val()?)?),
             "--series" => series = val()?,
-            "--order" => order = val()?.parse().map_err(|e: std::num::ParseIntError| e.to_string())?,
-            "--omega0" => omega0 = Some(val()?.parse::<f64>().map_err(|e| e.to_string())?),
+            "--order" => order = number(a, val()?)?,
+            "--omega0" => omega0 = Some(number(a, val()?)?),
             "--out" => out = Some(val()?),
-            f if file.is_none() => file = Some(f.to_string()),
-            f => return Err(format!("unexpected argument {f}")),
+            _ => return Ok(false),
         }
-    }
-    let file = file.ok_or("usage: roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]")?;
-    let mass = mass.ok_or("--mass M (the total mass, for the areal radius and the retarded time) is required")?;
+        Ok(true)
+    })?;
+    let file = file.ok_or(Failed::Arguments("give a run's output".into()))?;
+    let mass: f64 = mass.ok_or(Failed::Arguments("--mass M (the total mass, for the areal radius and the retarded time) is required".into()))?;
     let o = numerical_relativity::run::output::RunOutput::read(Path::new(&file))?;
     let s = o.series(&series).ok_or(format!("{file}: no series '{series}'"))?;
     let w = numerical_relativity::analysis::waveforms::analyse(s, mass, order, omega0)?;
@@ -933,6 +952,9 @@ fn waves(args: &[String]) -> Result<(), String> {
     }
     let Some(x) = &w.extrapolated else {
         println!("  (extrapolation needs more than {order} radii)");
+        if let Some(path) = out {
+            return Err(format!("{path} is not written: it holds the extrapolated waves").into());
+        }
         return Ok(());
     };
     println!("  extrapolated (order {order}): E_rad = {:.6e}, J_z,rad = {:.6e}", x.e_rad, x.j_z);
@@ -964,10 +986,12 @@ mod tests {
     #[test]
     fn assist_says_what_it_needs() {
         let with = |a: &str| assist(&a.split_whitespace().map(str::to_string).collect::<Vec<_>>());
-        assert!(with("--listen 127.0.0.1:0").unwrap_err().contains("--listen needs --from"));
-        assert_eq!((with("--from 127.0.0.1"), with("--listen"), with("--often")), (Ok(false), Ok(false), Ok(false)));
-        for (args, says) in [("--listen 0.0.0.0:0 --from 127.0.0.1", "every address"), ("--listen 127.0.0.1:0 --from 0.0.0.0", "every computer"), ("--listen 127.0.0.1:0 --from me", "--from me")] {
+        for (args, says) in [("--listen 127.0.0.1:0", "--listen needs --from"), ("--from 127.0.0.1", "--listen ADDRESS:PORT"), ("--listen", "needs a value"), ("--often", "unknown option '--often'"), ("here", "'here'")] {
             let e = with(args).unwrap_err();
+            assert!(matches!(&e, Failed::Arguments(m) if m.contains(says)), "{args}: {e}");
+        }
+        for (args, says) in [("--listen 0.0.0.0:0 --from 127.0.0.1", "every address"), ("--listen 127.0.0.1:0 --from 0.0.0.0", "every computer"), ("--listen 127.0.0.1:0 --from me", "--from me")] {
+            let e = with(args).unwrap_err().to_string();
             assert!(e.contains(says) || e.contains("this machine has 0 cards"), "{args}: {e}");
         }
     }
