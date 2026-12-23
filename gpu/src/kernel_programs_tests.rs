@@ -1,0 +1,183 @@
+//! Every kernel program the crate builds, compiled for AMD cards without one (`--features hip`): hipRTC compiles for
+//! a named architecture on any computer that has AMD's run-time compiler. A change to a kernel that only AMD's
+//! compiler refuses, or that would run wrongly there without a message, shows here and not first on a card:
+//!
+//! `cargo test --release -p numerical-relativity-gpu --features hip kernel_programs -- --nocapture`
+//!
+//! The compiler needs no installation: `gpu/amd/README.md` says how to unpack it into a folder. Without it the test says so
+//! and passes (`NR_REQUIRE_HIPRTC=1` makes that an error). `NR_HIP_ARCHS` names the architectures (default gfx1201, RDNA 4);
+//! `NR_DUMP_KERNELS=<folder>` keeps each program's source and compiled code there.
+//!
+//! In the compiled code of every kernel it checks: rounding to nearest, denormals of double precision kept, a stack of known
+//! size, and no function left separate (one gave wrong values on a card without an error, see `device::options`).
+
+use crate::GpuMatter;
+use numerical_relativity::spacetime::cosmology::fluid::Radiation;
+use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
+use numerical_relativity::fields::proca::ProcaField;
+use numerical_relativity::fields::superradiance::ProcaKernel;
+use numerical_relativity::spacetime::matter::{MaxwellCleaning, ScalarField};
+
+/// Every program: its name and source, as the crate hands it to the compiler.
+fn programs() -> Vec<(String, String)> {
+    let mut p: Vec<(String, String)> = Vec::new();
+    let mut add = |name: &str, src: String| p.push((name.to_string(), src));
+    let with = |m: &dyn GpuMatter| crate::z4c_source(&m.cuda_source(), m.field_names().len());
+    add("wave", crate::WAVE_SRC.to_string());
+    add("z4c_maxwell", crate::default_z4c_source());
+    add("z4c_scalar", with(&ScalarField));
+    add("z4c_cleaning", with(&MaxwellCleaning { kappa: 0.1 }));
+    add("z4c_proca", with(&ProcaField::new(0.4, 1.0)));
+    for (name, q) in [("mini", Potential::Mini), ("self_interacting", Potential::SelfInteracting { lambda: 100.0 }), ("solitonic", Potential::Solitonic { sigma0: 0.2 })] {
+        add(&format!("z4c_complex_scalar_{name}"), with(&ComplexScalarField { potential: q }));
+    }
+    add("z4c_fluid_sources", with(&crate::fluid::SourceFields));
+    add("z4c_radiation", with(&Radiation));
+    add("linear", crate::linear_source());
+    add("gh", crate::gh::GH_SRC.to_string());
+    add("sgb", crate::sgb::SGB_SRC.to_string());
+    add("superradiance", crate::superradiance::source_text(&ProcaKernel(ProcaField::new(0.4, 1.0))));
+    add("refine", crate::refine::REFINE_SRC.to_string());
+    add("poisson", crate::poisson::POISSON_SRC.to_string());
+    add("cosmology", crate::cosmology::cosmology_source());
+    add("fluid", crate::fluid::kernel_source());
+    add("fluid_tree", crate::fluid_tree::tree_source(false));
+    add("fluid_tree_mhd", crate::fluid_tree::tree_source(true));
+    add("eos_eval", crate::eos::tests::eval_program());
+    add("eos_eval_y", crate::eos::tests::convergence::eval_y_program());
+    add("leakage_eval", crate::leakage::tests::eval_program());
+    add("m1_eval", crate::m1::tests::eval_program());
+    p
+}
+
+/// The names of the kernels in a source.
+fn kernels(src: &str) -> Vec<String> {
+    src.split("__global__ void").skip(1).map(|r| r[..r.find('(').unwrap()].trim().to_string()).collect()
+}
+
+/// Every kernel file of the crate is in a program above, so a new one cannot be forgotten.
+#[test]
+fn kernel_programs_hold_every_kernel() {
+    let all = programs();
+    let known: std::collections::HashSet<String> = all.iter().flat_map(|(_, s)| kernels(s)).collect();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = 0;
+    for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "cu")) {
+        files += 1;
+        for k in kernels(&std::fs::read_to_string(&f).unwrap()) {
+            assert!(known.contains(&k), "{k} of {} is in no program of this test", f.display());
+        }
+    }
+    assert!(files > 0, "no kernel files found");
+}
+
+/// What a kernel's descriptor in the compiled code says (LLVM's AMDGPU guide, "Kernel Descriptor").
+#[cfg(feature = "hip")]
+struct Descriptor {
+    name: String,
+    /// Stack of one thread, bytes.
+    stack: u32,
+    /// The stack's size is not known to the compiler.
+    dynamic_stack: bool,
+    /// Rounding of double precision (0 to nearest).
+    round_f64: u32,
+    /// Denormals of double precision (3 kept in arguments and results).
+    denormals_f64: u32,
+}
+
+/// The kernels' descriptors in the code hipRTC returns (an ELF file, or a bundle that holds one), and the names of
+/// all functions in it.
+#[cfg(feature = "hip")]
+fn descriptors(code: &[u8]) -> (Vec<Descriptor>, Vec<String>) {
+    let start = code.windows(6).rposition(|w| w == b"\x7fELF\x02\x01").expect("an ELF file in the compiled code");
+    let e = &code[start..];
+    let u16a = |o: usize| u16::from_le_bytes(e[o..o + 2].try_into().unwrap()) as usize;
+    let u32a = |o: usize| u32::from_le_bytes(e[o..o + 4].try_into().unwrap());
+    let u64a = |o: usize| u64::from_le_bytes(e[o..o + 8].try_into().unwrap()) as usize;
+    let (shoff, shentsize, shnum) = (u64a(0x28), u16a(0x3a), u16a(0x3c));
+    let sections: Vec<usize> = (0..shnum).map(|i| shoff + i * shentsize).collect();
+    let (mut out, mut functions) = (Vec::new(), Vec::new());
+    // the symbols (SHT_SYMTAB = 2, local ones included): the descriptor of kernel k is the object k.kd
+    for &s in sections.iter().filter(|&&s| u32a(s + 4) == 2) {
+        let strings = u64a(sections[u32a(s + 40) as usize] + 24);
+        for sym in (u64a(s + 24)..u64a(s + 24) + u64a(s + 32)).step_by(24) {
+            let n = strings + u32a(sym) as usize;
+            let name = String::from_utf8_lossy(&e[n..n + e[n..].iter().position(|&c| c == 0).unwrap()]).into_owned();
+            // (STT_FUNC = 2)
+            if e[sym + 4] & 15 == 2 {
+                functions.push(name);
+                continue;
+            }
+            let Some(name) = name.strip_suffix(".kd") else { continue };
+            let sec = sections[u16a(sym + 6)];
+            let kd = u64a(sec + 24) + u64a(sym + 8) - u64a(sec + 16);
+            let rsrc1 = u32a(kd + 48);
+            out.push(Descriptor {
+                name: name.to_string(),
+                stack: u32a(kd + 4),
+                dynamic_stack: u16a(kd + 56) >> 11 & 1 == 1,
+                round_f64: rsrc1 >> 14 & 3,
+                denormals_f64: rsrc1 >> 18 & 3,
+            });
+        }
+    }
+    (out, functions)
+}
+
+#[cfg(feature = "hip")]
+#[test]
+fn kernel_programs_compile_for_amd() {
+    use crate::hip::{build, compiler_available};
+    if let Err(e) = compiler_available() {
+        assert!(std::env::var_os("NR_REQUIRE_HIPRTC").is_none(), "NR_REQUIRE_HIPRTC is set, but {e:?}");
+        println!("AMD compile check skipped: no HIP run-time compiler found ({e:?}); gpu/amd/README.md says how to get one without installing it");
+        return;
+    }
+    let dump = std::env::var_os("NR_DUMP_KERNELS").map(std::path::PathBuf::from);
+    let archs = std::env::var("NR_HIP_ARCHS").unwrap_or_else(|_| "gfx1201".into());
+    let mut wrong = Vec::new();
+    for arch in archs.split([',', ' ']).filter(|a| !a.is_empty()) {
+        let options = crate::device::options(Some(arch));
+        // a·b + c: two operations with the options of every kernel, one with contraction allowed (the control that
+        // the difference would show)
+        let muladd = "extern \"C\" __global__ void muladd(double* o, const double* a, const double* b) { o[0] = a[0] * b[0] + o[0]; }";
+        let two = build(muladd, &options).unwrap();
+        let one = build(muladd, &[options.clone(), vec!["-ffp-contract=fast".into()]].concat()).unwrap();
+        assert_eq!(two, build(muladd, &options).unwrap(), "{arch}: the compiler does not repeat itself");
+        assert_ne!(two, one, "{arch}: -ffp-contract makes no difference");
+        for (name, src) in programs() {
+            let t = std::time::Instant::now();
+            let code = match build(&src, &options) {
+                Ok(c) => c,
+                Err(e) => {
+                    wrong.push(format!("{arch} {name}: {e:?}"));
+                    continue;
+                }
+            };
+            if let Some(d) = &dump {
+                std::fs::create_dir_all(d).unwrap();
+                std::fs::write(d.join(format!("{name}.cu")), &src).unwrap();
+                std::fs::write(d.join(format!("{name}.{arch}.o")), &code).unwrap();
+            }
+            let (ds, functions) = descriptors(&code);
+            for f in functions.iter().filter(|f| !kernels(&src).contains(f)) {
+                wrong.push(format!("{arch} {name}: the function {f} is not inlined"));
+            }
+            for k in kernels(&src) {
+                let Some(d) = ds.iter().find(|d| d.name == k) else {
+                    wrong.push(format!("{arch} {name}: kernel {k} is not in the compiled code"));
+                    continue;
+                };
+                if d.dynamic_stack {
+                    wrong.push(format!("{arch} {name}: {k} has a stack of unknown size ({} bytes known)", d.stack));
+                }
+                if d.round_f64 != 0 || d.denormals_f64 != 3 {
+                    wrong.push(format!("{arch} {name}: {k} rounds with mode {} and treats denormals with mode {}", d.round_f64, d.denormals_f64));
+                }
+            }
+            let deepest = ds.iter().max_by_key(|d| d.stack).unwrap();
+            println!("{arch} {name}: {} kernels in {:.1} s, largest stack {} bytes ({})", ds.len(), t.elapsed().as_secs_f64(), deepest.stack, deepest.name);
+        }
+    }
+    assert!(wrong.is_empty(), "{} problems:\n{}", wrong.len(), wrong.join("\n"));
+}
