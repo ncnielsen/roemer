@@ -568,7 +568,7 @@ The first three needed a change of the test only: with the 0 that the branch tip
 **A test that did not test:** `run_on_cards_and_processor` (stars with a magnetic field or neutrinos) counted its stops from each leg's start, but `stop_after_steps` counts from the run's: the second leg ran to the end and
 the third computed everything anew on the processor. It now stops at steps 2 and 4 and asserts that each leg resumed there. (`golden_cards` and `golden_computers`, with a star without either, had it right.)
 
-**Found and not mended:**
+**Found and not mended** (since then the periodic box, `roemer waves`, `radiation.rs`, the gaps, the tables without a root and `Tov::solve` are mended, section 12):
 
 - The neutrinos' optical depths at the start do not converge to the default `initial_tolerance` (10⁻⁸) on two levels: after the default 2048 sweeps the relative change was 5.4 × 10⁻⁵. It is now said. Whether the
   sweeps between the levels stall there, or are only slow, is open.
@@ -634,3 +634,30 @@ checkpoint written with the box in the old place must not go on in the new one: 
 | V9 | Said or refused, a test each: `roemer cce --mass` that is not positive; gaps in worldtube samples; `Tov` with a central density that is not positive or lies outside the table; densities of a table without β-equilibrium; deposits outside the bins of `RadiationIntegral`; samples of `roemer waves` too coarse for the wave. Good input gives the same bits and no new note |
 
 **Not done here:** the optical depths at the start of a leakage run that do not converge (section 10, "Found and not mended"): a study of its own.
+
+**What is known of the leakage start that does not converge** (for a study of its own; nothing was changed):
+
+- *Seen:* `leakage_from_a_run_file_stops_and_resumes_bit_for_bit` (a star of a synthetic table on two levels) ends the default 2048 sweeps with a change of 5.4 × 10⁻⁵, against 10⁻⁸. The log and the output now say so.
+- *What is iterated* (`FluidTree::enable_leakage`): one Jacobi sweep of every level, coarsest first, the finer level's ghost cells filled from the coarser depths before its sweep, and after all sweeps the coarse depths
+  under a finer box replaced by the average of the fine ones. From zero, a depth can grow by about one cell's optical path a sweep.
+- *What is measured:* the change is the square root of a sum over all cells and six depths, not a mean: with more cells the same change per cell gives a larger number, so a fixed 10⁻⁸ asks more of a larger run.
+- *Also seen:* a uniform sphere at rest in flat space converges below 10⁻⁸ on one level and on two (`neutrinos/tests.rs`), so two levels alone are not the cause; a star's steep surface or its atmosphere may be.
+- *Not known:* whether 5.4 × 10⁻⁵ still falls, stalls or alternates between two states, and how far the depths themselves are from their limit. The averaged and the interpolated depths are not those that the sweep's minimum
+  would give, so that the two levels may keep pushing each other; this is a guess.
+- *First steps:* write the change of every sweep, on one level and on two; compare the depths after 2048 and 16384 sweeps; measure what the difference does to the luminosity.
+
+**The marks, as they came out** (processor and emulated cards; nothing was run on a real card):
+
+| Mark | Result |
+|---|---|
+| V1 | Met: a box that follows by `follow` and one by `chains` give the norm about the box's middle in every row, to the last bit |
+| V2 | Met: no recorded digest of the golden runs changed, and none was recorded anew |
+| V3 | **Partly missed.** Points and initial data: equal to the last bit (99938 values each for a puncture and a moving one, 149068 for a boson star). The tracks were 2.5 × 10⁻¹⁵ apart at t = 0.5 M, but 1.1 × 10⁻¹⁰ at 1.0 M, where the test only prints them, although a wave from the face, 2 M away, at the gauge's speed of √2 needs 1.4 M. The likely cause is the stencils, whose reach of several cells a step is faster than any wave; that was not shown |
+| V4 | Met, so the horizon is allowed and the far field stays refused. The hole's M_irr was 0.999069 in both boxes at the start and equal to six places until 1.5 M. At 4.0 M, on a sphere of 1.25 M: M_ADM 1.879 (periodic) against 2.469, the largest Ψ₄ 0.347 against 0.026. A first set-up with 0.2 M cells found no horizon in either box; the test uses 0.125 M |
+| V5 | Met: the golden case `cosmology` and `thread_counts` keep their digests; no cosmological code was touched |
+| V6 | Met: 0 differing values. The followed star on the processor, one emulated card, two, and three; stopped and resumed on the processor, on one card, and on two cards, three and the processor in turn. The periodic box (a moving puncture about a centre of its own, and a boson star) on the processor and one emulated card, there also stopped and resumed; a stop on the processor was not tried for it |
+| V7 | Met: refused with the reason; the recorded identities are unchanged |
+| V8 | Met, with a test of the program's output |
+| V9 | Met, a test each. `Tov::solve` and its like return a star and not a result, and stay so: they panic with the reason. 17 stored outputs with waves gave no note about coarse samples. A wave faster than about 1.5 times what the samples can tell apart looks like a slow one and is not noticed |
+
+**Found on the way:** `[grid] centre` in a cosmological run did nothing and nothing was said: its box goes from 0 on. It is refused now (format 3), as other keys without effect; no run file of the repository gives it.

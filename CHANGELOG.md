@@ -43,9 +43,16 @@ All notable changes are recorded here. The format follows
 - **`constraints` in a run of two or more stars of fluid lies about star 1's box** where each star has its own, and moves with it, as for black holes and boson stars; the log says so. It lay about the centre of the
   grid, which none of these boxes holds until the stars meet, and wrote H = M = 0 for constraints that nobody had looked at. A run's `H_rms` and `M_rms` on such a level (the default level) are other numbers than before.
 - **Also refused, by name,** because they were dropped or did nothing: `radii` and `n_theta` of the `neutrinos` observer with the leakage; its radii outside the grid; `correction_max` with
-  `opacity_correction = false`; a `fields` plane beside the grid; entries of `[excision] switch_off` that are not numbers; unknown keys in the job and
+  `opacity_correction = false`; a `fields` plane beside the grid; `[grid] centre` in a cosmological run; entries of `[excision] switch_off` that are not numbers; unknown keys in the job and
   worker files of `roemer cluster`; a `k_star` whose waves the grid does not hold; and a run continued with a
   `t_end` before the time it continues from, which computed nothing and said `completed`.
+- **The same for one star of fluid whose box follows it** (`[grid] follow` or `[grid.chains]`): the shell of `constraints` lies about the middle of its box and moves with it. It lay about the centre of the grid, and
+  the box moved away from under it. A star whose boxes stand still keeps its numbers.
+- **A periodic box without cosmology lies about `[grid] centre`**, as the guide said. It went from `centre` on, so a hole at the centre sat in the box's corner, and what counts from the middle of the box (Bowen–York data,
+  the track of a hole, the check whether it fits) was taken at the wrong place. The results of such runs change; their checkpoints of before are refused. Cosmological runs are the same to the last bit.
+  `horizon` works there; `adm`, `psi4` and `waves`, which stand for the field far from a lone source, are refused.
+- **`Tov::solve` and `solve_eos` stop with a message** (they panic) where K, Γ − 1 or the central density is not positive, or the density lies outside the table. They returned a star whose mass was not a number, or the star
+  of the table's last density. Run files with such values were refused before. `roemer cce --mass` must be positive.
 - **Imported stars with values that no star has are refused**, with the place: a density below 0, a lapse or a determinant of the metric that is not positive, a speed at or above that of
   light, or no matter at all. Two `[[initial_data.star_centre]]` that lead to the same star are refused also for values files without the stars' centres.
 - **`roemer waves` and `nr.waves` refuse** a mass below 0, an `omega0` that is not positive, a sphere inside the horizon, times that do not increase and samples that are not numbers;
@@ -59,8 +66,7 @@ All notable changes are recorded here. The format follows
   sampled every 0.25 to 1.0 it was 4 to 17 times too high, and 36 to 95 % of the energy was missing. It now comes from the strongest mode when (2,2) stays below a tenth of it. Waves with a (2,2) mode give the
   same numbers as before. A run too short for its radii gave E = J_z = 0 at infinity; it now gives none. The command and Python (`Waves.notes`) also say when a wave has not come and gone within the run, when ω₀ lies
   high for the spectrum, and when the samples have a gap.
-- **`constraints` in a periodic box without cosmology was always 0:** its shell held no point. The norms are now over every point. `adm`, `psi4`, `waves` and `horizon`, whose spheres lay elsewhere than the
-  initial data, are refused there. The guide says where such a box lies.
+- **`constraints` in a periodic box without cosmology was always 0:** its shell held no point. The norms are now over every point.
 - **Whatever ends a run, its output says so.** After an error of an observer, of moving or tracked boxes, of a checkpoint, or of a step in generalized harmonic form or scalar–Gauss–Bonnet gravity
   there was no output at all, or an older run's. Now it holds the rows until then and `result` = "failed at t = …".
 - **Ψ₄ on spheres close to a box's face was too small.** Ψ₄ is computed up to 5 points from a box's face and is zero beyond, and `waves` took each sphere on the finest box with 3 cells to
@@ -71,7 +77,8 @@ All notable changes are recorded here. The format follows
 - **What was silent is said:** the reason of a failure when the output cannot be written either; a failure ring that cannot be fetched from the card; an output that `roemer run` replaces; run
   files that `roemer convert` has nothing to do for; the files that `roemer testbed` cannot write; jobs that `roemer cluster` cannot read;
   why a graphics card cannot be used; a tracked star in which no matter is found any more; optical depths that did not converge at the start; imported ε and Y_e that differ from the equation of
-  state's by more than `eos_tolerance`.
+  state's by more than `eos_tolerance`; a gap in the samples that `roemer cce` reads (also as `warning` in its output); samples of `roemer waves` too coarse for the wave; densities at which a table holds no Y_e in β-equilibrium;
+  parts of a source outside the bins of `RadiationIntegral` (`outside_bins`). `roemer check` prints what the run's log says before the first step.
 
 ### Added
 - **HDF5 outputs say their format:** the root attribute `output_format = 1` in a run's output, in the files of a `fields` observer and in failure snapshots.

@@ -40,6 +40,7 @@ attr     strong_field_resets (solver/src/run/systems/fluid_tree.rs)
 attr     time (solver/src/analysis/fields_output.rs)
 attr     time (solver/src/hydro/failure.rs)
 attr     timing (solver/src/run/drive.rs)
+attr     warning (solver/src/cce/cli.rs)
 attr     worldtube_radius (solver/src/cce/cli.rs)
 attr     {}.radius (solver/src/cce/observer.rs)
 checkpoint CONTAINER_VERSION = 1

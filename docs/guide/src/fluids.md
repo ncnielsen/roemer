@@ -127,6 +127,9 @@ atm_temperature = 0.01   # MeV: the atmosphere's temperature (default 0.01)
 # atm_ye = 0.4           # the atmosphere's Y_e (default: β-equilibrium of the cold slice at its density)
 ```
 
+Where the table holds no Y_e in β-equilibrium at a density of the cold slice, the slice takes the Y_e nearest to it; the log and
+`roemer check` then say for which densities.
+
 **What happens with the table.**
 
 - *Interpolation*: trilinear in (ln ρ, ln T, Y_e) of ln p, ln(ε + shift), ∂p/∂ρ|_ε and ∂p/∂ε|_ρ, as GRHayL's and the

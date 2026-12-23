@@ -77,8 +77,8 @@ spacing = 0.5            # coarsest spacing
 points = 49              # per side; n ≡ 1 (mod 4) when levels > 1
 levels = 3               # nested boxes, spacing halved each
 centre = [0.0, 0.0, 0.0] # all levels are centred here
-boundary = "radiative"   # or "periodic": for cosmology, and for one grid without stars of fluid; the box then goes
-                         # from `centre` to `centre` + points × spacing along each axis
+boundary = "radiative"   # or "periodic": for cosmology, and for one grid without stars of fluid; it repeats after
+                         # points × spacing along each axis, and lies about `centre` (in cosmology it goes from 0 on)
 follow = 1               # optional: refined boxes follow puncture 1, or "mean" (the punctures' mean)
 follow_from = 1          # refined levels from this one on move (1 = every refined level; the coarsest never moves)
 # or, for several black holes: one chain of boxes per puncture (instead of follow)
@@ -153,7 +153,7 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 
 | Observer | Keys (defaults) | Columns |
 |---|---|---|
-| `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms over the points of that one level with r_in < r ≤ r_out, four points or more from its faces: an `r_out` beyond them covers only the part inside, and the log says so. A shell without a point is refused. In a periodic box (without cosmology) the norms are over every point, and there are no `r_in` and `r_out`. The shell lies about the middle of the level's first box and moves with it: on a level with one box per hole or star that is the first one's in the run file (star 1; the log says so), and the merged box once they have merged. In a run of one star of fluid it lies about the grid's `centre` |
+| `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms over the points of that one level with r_in < r ≤ r_out, four points or more from its faces: an `r_out` beyond them covers only the part inside, and the log says so. A shell without a point is refused. In a periodic box (without cosmology) the norms are over every point, and there are no `r_in` and `r_out`; the observers of the field far away (`adm`, `psi4`, `waves`) are refused there, since the box's sources repeat in every direction, and a tracked hole or star is not followed across a face. The shell lies about the middle of the level's first box and moves with it: on a level with one box per hole or star that is the first one's in the run file (star 1; the log says so), and the merged box once they have merged. In a run of one star of fluid it does so where the star's box follows it (`[grid] follow` or `[grid.chains]`); where the boxes stand still it lies about the grid's `centre` |
 | `adm` | `radius` (0.8 × the coarsest half-width; at most, and by default no more than, 4 cells from its face), `n_theta` (16) | t, M_ADM, J_z; for two boson stars in the adjusted superposition also M_ADM_f, the mass with respect to the constant (not δ) to which their metric tends far away. Both carry a finite-radius error O(M/R) |
 | `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6); for a common horizon also `max_separation` (3 total masses), `retry_shrink` (off); for stars on refined levels `fast_below_lapse` (0.3) and `fast_every` (`every`/4, at least one coarse step): the cadence once the lapse at the centre is below the first | t, M_irr, mean_radius, residual, J_x, J_y, J_z (quasi-local angular momentum with the coordinate rotation vectors), M_H (Christodoulou mass), chi (dimensionless spin), J_akv (angular momentum with the approximate Killing vector, valid also for distorted horizons and coordinates), lambda_akv (the AKV's eigenvalue times R²: 0 for an exact Killing vector, 4 for the first non-Killing mode of a round sphere), M_2, M_3, M_4, J_2, J_3, J_4 (the horizon's mass and spin multipoles, Ashtekar et al. 2004; for Kerr these are the horizon's, not the field multipoles M(ia)ⁿ); in a star run instead t, M_irr, mean_radius, residual, rest_mass_outside |
 | `track` | — | t, x, y, z of each puncture (moved along −β); in a run of stars on refined levels, of each star (its centre of rest mass) |
@@ -550,10 +550,11 @@ be below the signal's lowest frequency. By default it is a quarter of the (2,2) 
 mode stays below a tenth of the strongest one (a head-on collision along z, where only m = 0 radiates), a quarter of
 the strongest mode's. Lines that begin with `note:` say what makes the numbers doubtful: a wave that has not come and
 gone within the run (the integration takes the series as periodic), an ω₀ that lies high for the mode's spectrum, a gap
-in the samples, or a run too short for its radii, which then has no value at infinity. A sample that is not a number,
+in the samples, samples too coarse for the wave (much of its power at fewer than four a period), or a run too short for its radii, which then has no value at infinity. A sample that is not a number,
 a negative mass and a sphere inside the horizon are errors.
 
-**Counting levels.** `levels` and `observe.level` count from 1 (the coarsest). `roemer check` refuses a file
+**Counting levels.** `levels` and `observe.level` count from 1 (the coarsest). `roemer check` prints what the run's log
+says before the first step, such as about which star's box a shell lies, and refuses a file
 whose horizon search cannot fit its level, or a puncture on a grid point. With the initial lapse 1
 (`[gauge] initial = "one"`) it also refuses a puncture closer than half a cell (of the finest box holding it) to a grid
 point: the huge values next to it blow the gauge up in the first steps (a puncture of mass 1 at 0.30 or 0.45 cells

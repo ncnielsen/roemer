@@ -27,7 +27,8 @@ takes the finest level that has one box holding the whole sphere with the margin
 coefficients of twenty functions per sample: γ_ij, ∂_r γ_ij, β^i, ∂_r β^i, α and ∂_r α. Time derivatives are not
 recorded: `roemer cce` interpolates the coefficients in time (an 8-point Lagrange polynomial) and differentiates
 that polynomial, so any gauge and any formulation can supply data. Sample often enough to resolve the waves in
-time: `every` at most about a tenth of the shortest period you care about.
+time: `every` at most about a tenth of the shortest period you care about. `roemer cce` warns of a gap in the samples, which it
+interpolates across.
 
 Choose a radius that is outside the strong field and well inside the outer boundary, with a few cells of margin
 on the level that holds it. Larger is not always better: the level holding a large sphere is coarse. For the R1
