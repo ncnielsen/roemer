@@ -1780,7 +1780,7 @@ impl GpuFluidTree {
             }
             let mut kb = s.launch_builder(&self.k.count_fallen);
             kb.arg(&self.w.code).arg(&nc).arg(&ghost).arg(&mut self.fallen);
-            unsafe { kb.launch(blocks(cells / 8)) }.map_err(err)?;
+            unsafe { kb.launch(blocks(c.cells() / 8)) }.map_err(err)?;
         }
         Ok(())
     }
