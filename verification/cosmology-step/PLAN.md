@@ -21,3 +21,20 @@ The comparison stops where χ = 1/a² reaches that floor, which has a warning of
 | 6 | `roemer check` | the same warning, with a `hubble_courant` that is good: put into the file it removes the warning; no run file of the repository is warned about | – |
 | 7 | nothing evolved changes | golden cosmology run and identities as recorded | – |
 | 8 | cost | at most 1 s for the longest run file of the repository | – |
+
+## Results (23 December)
+
+Processor only. No card and no emulator: the estimate is made on the host, and no file of `gpu/` changed.
+
+| | result | |
+|---|---|---|
+| 1 | χ, K and α of the one point and of the grid differ by at most 2·10⁻¹⁵ after 58 steps to a = 60 (BSSN, Z4c, CCZ4) | pass |
+| 2 | −2.8958 % against −2.8960 % seen at a ≈ 100; −53.946 % against −53.950 % at a ≈ 600 | pass |
+| 3 | order 3.97 | pass |
+| 4 | a_V changes by −2.756 %, the estimate says −2.776 %: 0.7 % apart | pass |
+| 5 | one line and the attribute, not repeated by a resume; neither when the error is below 10⁻³ | pass |
+| 6 | the value suggested (0.053) removes the warning, and a_V is then off by −0.09 %; no run file of the repository is warned about, the largest error is 1.4·10⁻⁴ (at a = 628) | pass |
+| 7 | the golden cosmology run and the identities are as recorded | pass |
+| 8 | at most 0.02 s | pass |
+
+*Found on the way.* A constraint damping too strong for the time step also upsets the one point, so such a run would have been warned twice for one cause. It now gets the damping's warning only.
