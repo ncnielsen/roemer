@@ -41,13 +41,12 @@
 #
 # Tolerances. The GPU evolution is deterministic (bit for bit equal to the processor, independent of the thread
 # count); the horizon finder, the AKV, the mode decomposition, the fluid sums and the waves analysis run serially on
-# the processor. Parallel sums whose order depends on the thread count enter only where initial data are solved
-# by conjugate gradients (poisson.rs, Bowen-York data: case r1), converged to 1e-13; Brill-Lindquist and TOV data
-# are analytic or an ODE. So:
-#   relative 1e-6  for the star and head-on cases (no thread-dependent sum anywhere: the same bits are expected;
-#                  1e-6 is the margin for a different GPU model or compiler);
-#   relative 1e-5  for r1 (the CG solve's thread-dependent last digits grow through 250 M of evolution and a merger;
-#                  1e-5 is still 10x below the smallest resolution difference of the R1 series, e.g. chi 0.68744 /
+# the processor. The initial data do not depend on the thread count either: the Bowen-York solve of case r1 sums in a
+# fixed order (poisson.rs, dot); Brill-Lindquist and TOV data are analytic or an ODE. So the same bits are expected on
+# the same card and compiler, and the tolerances are margins for others:
+#   relative 1e-6  for the star and head-on cases;
+#   relative 1e-5  for r1 (a difference in the last digits grows through 250 M of evolution and a merger; 1e-5 is
+#                  still 10x below the smallest resolution difference of the R1 series, e.g. chi 0.68744 /
 #                  0.68759 / 0.68751, and 60x below the Bowen-York box error fixed on 13 Dec (6e-4 in chi));
 #   absolute 1e-6  for times read off the output samples (horizon first found, end of a run): a shift by one
 #                  output interval is a change of behaviour and must be looked at.
@@ -158,7 +157,7 @@ tolerance_kind = "absolute"
 # Judged with the current defaults: news mismatch 8.9e-5 / 1.4e-4 and memory ratio 0.988 / 0.983 (recheck2). Not repeated here: G3 (ringdown frequency and damping;
 # the news mismatch over [-50, 80] M contains the ringdown) and G2 (the worldtubes against each other).
 # The other quantities pin our own CCE output (peak of |N22|, its time, the memory's growth in h20): relative 1e-5 as
-# for the R1 quantities above (the worldtube record carries the Bowen-York solve's thread-dependent last digits;
+# for the R1 quantities above (the worldtube record comes from the same long evolution;
 # `roemer cce` itself is deterministic: its parallel loops sum nothing across threads). To be recorded on the GPU.
 
 [[case.quantity]]

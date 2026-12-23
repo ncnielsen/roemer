@@ -119,7 +119,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
     extraction (`roemer cce`) of the same binary at M/32 agrees with the catalogue's energy.
 - TO FILL (the head-on collision against Sperhake et al. 2011, the eighth comparison: result, or still running).
 - **The marks of ten further comparisons were not committed beforehand** (gauge waves and Gowdy, the constraint-damping rates, boson and Proca stars at rest); they are called passed because they agree
-  with the published behaviour or digits.
+  with the published behaviour or digits. Each is judged again in 0.15, with a mark committed first.
 - **The field of a magnetised star at rest decays too fast, and the loss does not shrink with resolution as required** (order 0.22, at least 1.5 required). TO FILL (the diagnosis: cause, or still open).
 - **CCE is compared with one published simulation**, the R1 binary (M/32, worldtubes at r = 30 and 50), and the memory is validated at r = 30 only. The strain's late constant level is
   not fixed (no BMS frame). Modes with l = 5 to 8 of that run hold noise of the Cauchy grid, worth a quarter of the wave's energy: sum over l = 2 to 4.

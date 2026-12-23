@@ -18,11 +18,11 @@
 //! `tests/golden/digests/<case>.txt` (and the fixture checkpoints, `tests/fixtures/<case>.ckpt`). Record only on
 //! purpose (an intended change of results), check the summaries, commit them with the change that explains them.
 //!
-//! **Threads.** Cases whose initial data come from a solve with parallel sums (Bowen–York conjugate gradients and the
-//! spectral solve; see benchmarks/regression/reference.toml) run in a one-thread pool, so that their digests do not
-//! depend on the machine (the XCTS solve sums in a fixed order since 0.14), and so does the failure case (which of
-//! several cells failing in the same step is reported first depends on the threads); the others are independent of the
-//! thread count (checked with 1, 2 and 4 threads).
+//! **Threads.** The cases `bssn` and `spectral` run in a one-thread pool since they were recorded, when their initial
+//! data's solves (Bowen–York by conjugate gradients, and the spectral solve) were thought to sum in an order that depends
+//! on the threads; both sum in a fixed order (`initial_data/poisson.rs`, `dot`; `two_punctures.rs`), as the XCTS solve does
+//! since 0.14. The failure case needs its one thread: which of several cells failing in the same step is reported first
+//! depends on the threads. The others are independent of the thread count (checked with 1, 2 and 4 threads).
 //!
 //! **failed_recovery.** The star cases set `[fluid.atmosphere] failed_recovery = "atmosphere"`, the treatment they
 //! were recorded with: since 0.10 the default is `"keep_density"` (Breaking), and the corpus records the numerics of
@@ -46,7 +46,7 @@ use std::path::{Path, PathBuf};
 pub struct Case {
     pub name: &'static str,
     pub text: String,
-    /// In a one-thread pool (initial data with thread-dependent sums).
+    /// In a one-thread pool (the module's description, Threads).
     pub serial: bool,
     /// A fixture checkpoint is written at this step (`tests/fixtures/<name>.ckpt`), and a test resumes from it.
     pub fixture: Option<usize>,

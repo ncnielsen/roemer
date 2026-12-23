@@ -36,7 +36,7 @@ number is cited from the file, commit or coordination line it comes from. Open i
 
 | # | What | Command | Machine | Result |
 |---|---|---|---|---|
-| 1 | CPU suite and emulated GPU suite on the release commit | `~/runs/suite.sh release/0.14` | iconia | TO FILL. Before: integration/0.14-a 786 and 150, 0 failed (23 Dec, 03:19); integration/0.14-b running |
+| 1 | CPU suite and emulated GPU suite on the release commit | `~/runs/suite.sh release/0.14` | iconia | TO FILL. Before: integration/0.14-a 786 and 150, 0 failed (23 Dec, 03:19); integration/0.14-b 791 and 154, 0 failed (23 Dec, 05:10) |
 | 2 | Workspace build without warnings; `cargo test --workspace --release`; doc tests | checklist, section 2 | laptop | TO FILL |
 | 3 | GPU suite on the card with the ignored tests | checklist, section 2 | RTX 4090 | TO FILL |
 | 4 | Golden runs on the card | checklist, section 2 | RTX 4090 | TO FILL |
@@ -45,7 +45,7 @@ number is cited from the file, commit or coordination line it comes from. Open i
 | 7 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** passed at 630ef0c (23 Dec): all six packaged and verified against each other, uploads aborted; the only other warnings: test files left out of the packages, as intended. Again on the release commit |
 | 8 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** passed at 82fb560a (23 Dec): 2 wheels, 2 sdists, 17 tests, `version()` 0.14.0, tag `manylinux_2_34`. Again on the release commit |
 | 9 | The test record complete | `release_record.py check 0.14.0` | — | TO FILL |
-| 10 | AMD suite | `gpu/test_on_amd.sh` | RX 9070 XT | TO FILL (no condition) |
+| 10 | AMD suite | `gpu/test_on_amd.sh` | RX 9070 XT | TO FILL (0.14 waits for it for now) |
 
 ## Public API against 0.13.0
 
@@ -64,13 +64,13 @@ number is cited from the file, commit or coordination line it comes from. Open i
 - **The guide's and the READMEs' complete run files** (15 blocks): 14 are read; the other shows an extension's own kind, as intended. Every key in the 39 fragments exists in the reader.
 - **Links and names in the guide and READMEs:** every relative link and anchor, every file path and every test or example named exists (`mdbook build` too: no warnings, no broken link or anchor in the HTML).
 - **Bowen–York data and threads:** a small spinning binary from `kind = "punctures"` on 1, 2 and 7 threads: all rows identical. The guide's sentence that the release test's tolerance of 10⁻⁵ comes from parallel sums in
-  this solve was outdated and is corrected; the same reason still stands in the comments of `benchmarks/regression/reference.toml` and `solver/tests/golden/mod.rs` (tolerances unchanged).
+  this solve was outdated and is corrected, and so are the comments of `benchmarks/regression/reference.toml` and `solver/tests/golden/mod.rs` (no value changed). The spectral solve was read, not run: its parallel loops sum nothing across threads.
 - **Messages:** six named a format-2 key or an outdated status; corrected (changelog, Fixed). `gpu/test_on_amd.sh` line 6 still says `cd tensor`, where the clone is called `roemer`: left to `verify/amd-ready-0.14`.
 - **Tests of what this branch changed** (messages only): 47 of the core crate (run files, upgrade, identities, refusals, chains), both identity tests, the 2 unit tests of `roemer`, and the 7 refusal tests on the emulated card: all passed. The
   suites have not run on this branch.
 
 ## Decisions
 
-- The Author: whether 0.14 waits for the AMD suite and the head-on collision (proposed: no; both are published as open).
-- The Author: marks for the ten further rows judged without one (coordination, 23 December 05:04).
+- Decided: 0.14 waits for the AMD suite for now, since the computer is expected on 23 December. It does not wait for the head-on collision.
+- Decided (D64): the ten further rows judged without a mark committed beforehand get marks and new judgements in 0.15; 0.14 does not wait.
 - CITATION.cff's `date-released`, the changelog's date and the record's `released`: the release date.

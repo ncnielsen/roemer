@@ -18,8 +18,11 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
 
 `release/0.14` carries `## [0.14.0]` where the other branches have `## [Unreleased]`; their entries go under 0.14.0's headings.
 
-- [ ] `integration/0.14-b`: its suite (this branch starts from its head; if a repair is needed there, merge it here again). **TO FILL: laptop, suite result.**
-- [ ] `main` (coordination, D63, plans and run files of the merger series, the domain-decomposition model): no conflict.
+- [x] `integration/0.14-b`: 791 processor and 154 emulated GPU tests passed, 0 failed (23 December, 05:10); it is in `main`.
+- [x] `main` at e40b1497 (coordination, D63 to D65, plans and run files of the merger series, the domain-decomposition model): merged, no conflict. Again before the release.
+- [ ] `fix/run-file-refusals-0.14`, being written on 23 December: refusals of impossible numbers in the generalized harmonic and scalar-Gauss-Bonnet readers, of the same output path twice and of bodies without a position, the end time
+      really reached, `--help` and `--version`. Merge it **before the final suites**, after the branches above and below that only add. Its own changelog entry comes with it: under Breaking what is refused now and was read before, under
+      Fixed the rest. After it: `roemer check` on every run file and every complete block of the guide again, and the identity tests. **TO FILL: laptop.**
 - [ ] `origin/fix/cce-high-modes-0.14` (after its suite): no conflict. Brings its own changelog entry under Added and the guide's section "Which modes to trust"; then link to that section from the
       guide's known limitation on the memory (`null-infinity.md#which-modes-to-trust`), and take out what the changelog's known limitation on CCE says twice.
 - [ ] `origin/verify/soft-checks-0.14` (after its suite): no conflict. **Required**: the changelog and the guide here quote its results, and the changelog links to `verification/soft-checks/`.
@@ -27,7 +30,7 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
 - [ ] `origin/perf/band-kernel`, only if its marks B6 to B9 are met on the RTX 4090 (`plan_band_kernel.md` there): **one conflict, `gpu/src/fluid_tree/tests.rs`**; its changelog section "Changed" goes between Added and
       Fixed (merges by itself). Then the kernel list below grows by `band.cu`, `fluid_cells.cu`, `m1.cu`, `mhd.cu`, `refine.cu`. **TO FILL: laptop, in or not.**
 - [ ] `origin/diag/magnetised-star-0.14`, when the iconia session posts READY: no conflict. It adds `a_outer = "gradient"` for the vector potential's outer boundary (code, a kernel, guide) but
-      **no changelog entry: one is needed** under Added. **TO FILL: iconia, in or not.**
+      **no changelog entry: write one** under Added for `a_outer = "gradient"` when it is merged. **TO FILL: iconia, in or not.**
 - [ ] `origin/plan/merger-build-0.14` (plans only): when READY.
 - [ ] `verify/amd-ready-0.14` (kernels compiled for AMD without a card, the test day's script): when READY; under way on 23 December. If it changes kernels, the card tests of section 2 come after it, and `gpu/test_on_amd.sh` line 6 should say
       `cd roemer`. **TO FILL: laptop.**
@@ -51,7 +54,8 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
 - [ ] `scaling_matrix.json`: `as_of` and `code` (now "release/0.13").
 - [ ] This prints nothing: `git grep -nE "TO FILL|20[0-9]{2}-[0-9]{2}-XX" -- . ':!context_ai_assisted_development'`
 
-**If a result is late:** 0.14 does not wait for it (coordination, 23 December 03:26). It is published as open or failed with what is planned.
+**If a result is late:** 0.14 does not wait for it (coordination, 23 December 03:26), with one exception: the AMD suite. The computer is expected on 23 December, so 0.14 waits for that suite for now. Any other late result is published
+as open or failed with what is planned.
 
 ### 1c. Version numbers (done on this branch)
 
@@ -79,7 +83,7 @@ On the RTX 4090, with nothing else on the card (no run beside a production run):
   the Author; nothing is recorded anew without a decision.
 - [ ] Copy that log to `benchmarks/regression/logs/release_0.14.0.log` and commit it.
 
-On the RX 9070 XT, in the window to about 5 January (not a condition for the release): `gpu/test_on_amd.sh`; send back `gpu/amd_test_<time>.log`.
+On the RX 9070 XT (the computer is expected on 23 December; 0.14 waits for it for now): `gpu/test_on_amd.sh`; send back `gpu/amd_test_<time>.log`.
 
 On the laptop (GPU hidden; results in `release_gate_0.14.md`):
 
@@ -185,7 +189,7 @@ In `/home/ncn/git/NumericalSolutionWWW` (never edit inside `<!-- gen:… -->`; t
     −4.7 % and −3.1 %); no verdict changes. A line on which modes to trust.
   - *Fundamental fields*: "Two boson stars head-on" → the step at M/11.5 with dissipation 0.5: horizon at t = 112, E_rad 5 to 10 % below the published value, one coarse run, still not the published test. Film if there is one (D40).
   - The counts and "every check passed" on every area page and on the overview; the reproductions' own pages (`verification/unstable-star-collapse`, `neutron-star-merger`, `orbiting-binary`).
-  - If the Author decides that the ten rows without a mark committed beforehand get marks (coordination, 23 December 05:04): say so on their rows.
+  - The ten rows without a mark committed beforehand (D64): each gets a mark and a new judgement in 0.15. Until then their rows say that the mark was not committed before the result.
 - [ ] **Computational equivalence** (`verification/computational-equivalence.html`): the new equality tests (GH, sGB, XCTS star, leakage with RAM expansion; thread counts), and the two silent errors that they and the refusals removed.
 - [ ] **Test record** (`verification/releases/0.14.0.html`, `release-test.html`): made by the build from `benchmarks/release_records/0.14.0.json`; check that the extra suite shows.
 - [ ] **Scalability** (`scalability.html`, `scalability/gpus.html`, `data/scaling_levels.json`, `data/measurements.json`): the AMD cells and "new test in 0.14" (**TO FILL: the AMD suite's result; if it has not run, "0.14" becomes the version where it will**);
