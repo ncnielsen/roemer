@@ -41,7 +41,7 @@ the unit of time, not of the star. (b) The default fluid scheme (MC, HLLE) makes
 Open: spacing 0.375, the atmosphere, and the order in the spacing. The verdict stays failed.
 
 **The migration (6).** Our star left alone expands to the published minimum (0.039 of the initial density; Font 0.038, Thierfelder 0.041) but bounces too weakly, and from
-the second maximum on its intervals between maxima are about 12 % too short. It loses 11 % of its rest mass through the boundary (Thierfelder et al.: 1–2 %).
+the second maximum on its intervals between maxima are about 12 % too short. It loses 11 % of its rest mass through the boundary (Thierfelder et al.: 1–2 %; Cordero-Carrión et al., arXiv:0809.2325: about 10 %, so the loss alone is no sign of a fault).
 Whether the grid is the cause is not known. **There is no second judgement yet**: by the amendment the run at spacing 0.2 (`runs/migration_refined_h020.toml`) decides, and it has not been made. Its partner at 0.25
 is not judged. With both outputs: `judge_second.py --migration H020.h5 H025.h5`, which also applies the rule that a difference between the two larger than a mark's tolerance means "not resolved".
 
