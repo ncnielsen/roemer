@@ -144,6 +144,9 @@ puncture = 1             # search around puncture 1 (tracked); or omit for the g
 r0 = 1.1                 # start radius / 1.3
 ```
 
+The example shows the format on a coarse, small grid; it is not a precise run. The horizon's irreducible mass falls by 1.1 %
+to t = 40, and the hole creeps by 0.007 towards the grid's centre.
+
 Observers are how you say what to measure. Each `[[observe]]` block picks a `kind` and how often to record
 it (`every`); the table lists each kind's own keys with their defaults, and the columns it writes.
 

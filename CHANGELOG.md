@@ -158,7 +158,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   and no spin: in the short one (separation 2) the pair's centre stays within 3 × 10⁻⁵ to t = 20, but a hole of this resolution drifts in the test above. The guide's
   examples now have at least 10 cells (its main example had 4).
 - **A hole off the grid's centre moves towards the centre.** Seen with a hole at rest at z = 1 in a grid that ends at 12, from about t = 12 on: by 0.02 at t = 30 and 0.064 at t = 40, alike with 4, 8 and 10 cells per mass, with and
-  without spin. It begins when light has reached the outer boundary, so the boundary is the likely cause; that is not shown. Put a single hole at the middle of the grid, or the boundary farther away than light travels during the run.
+  without spin. It begins when light has reached the outer boundary, so the boundary is the likely cause; that is not shown. The drift is proportional to the distance from the centre: 6 % of it by t = 40, also for a hole only 0.11 off the centre. Put a single hole at the middle of the grid, or the boundary farther away than light travels during the run.
 - **Ψ₄ on a sphere at finite radius is too large**, by the factor (1 + M/2r)⁴: 7 % at r = 30M, 4 % at 50M, 2 % at 100M, and the strain with it; energies by twice as much. The angular vectors have
   unit length in flat space, not in the grid's metric. Black-hole and matter runs, processor and GPU, `waves`, `psi4` and the Ψ₄ fields are all affected; `roemer cce` is not. Times are unchanged, and frequencies
   practically so. Values that `roemer waves` extrapolates to infinity change by about 1 % or less for spheres at 30 to 50M; their larger errors have other causes. Until this is mended (planned for 0.15), divide
