@@ -53,3 +53,18 @@ a local change: ε = 0.5 on level 1 only.
 ## Stopping rules
 Every hypothesis is judged by the runs above once; no mark is moved. A run that fails or takes more than 4 h is reported and replaced at most once by a smaller one. No card. If after these runs
 the source is not found, that is the result. Defaults are not changed.
+
+## Amendment 1 (committed after timing two steps of A, before any result was seen)
+Run A needs about 10 processor hours on this shared machine, so the set above cannot be afforded. Replaced by two cheaper sets; hypotheses, marks and measures stay.
+
+**Set 1, flat space** (`solver/examples/short_waves_flat.rs`): the full Z4c system on flat space with a burst of short pulses near the centre (amplitude 10⁻⁴, width 1, in γ_ij, K_ij, lapse and shift, so of
+every kind and not solving the constraints), h₀ = 2 to ±40, h₁ = 1 to ±20, the program's own `RefinedTree`. Nothing here is a steady source and no hole bends the lines, so H1 says: a line at
+ω = 1.155 (h₀ = 2), decaying with the lifetime of the table. Fields at 24 points outside r = 12 in level 1 and 24 in level 0, every 0.5, to t = 200; the band 0.8 < ω < 1.6 in the window 120 to 200
+is set against the same in the uniform grid.
+Variants: **f1** base; **f2** ε = 0.5; **f3** no level 1 edge (h = 1 to ±40); **f4** outer boundary at ±60; **f5** level 1 to ±28; **f6** h₀ = 1.5, h₁ = 0.75 in the same boxes (burst unchanged);
+**f7** ε = 0.5 on level 1 only (local change).
+**Set 2, a black hole at rest** (roemer run files): one Bowen–York puncture, mass 0.8, spin (0.25, 0, 0.25), at the centre, so it rings down in l = 2 and nothing moves; h₀ = 2, 49 points (±48, level 1 ±24), 5 levels, 33 points
+from level 2 on; `cce_worldtube` and `waves` at r = 18 (h = 1) and 36 (h = 2); to t = 150, windows as above.
+**A** ε = 0.1; **B** ε = 0.5; **C** h = 1 to ±48; **D** boundary at ±64; **G** B's checkpoint of t = 60 continued with ε = 0.1 (the test for a steady source); **I** ε = 0.5 on level 1 only;
+**F** spacings × 0.75, for the truncation error, if time allows; **H** the same hole with momentum 0.2 along x and boxes following from level 2 on, against A (another source, so only an increase above twofold in the late window would count for H3).
+In f3 and C the outer boundary stays but the h = 2 level goes, so they test the trap and nothing else.
