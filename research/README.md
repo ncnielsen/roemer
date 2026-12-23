@@ -7,6 +7,7 @@ from the software and from the other projects. On the website: [Research](https:
 | Research project | Folder | Question | Status |
 |---|---|---|---|
 | Moving excision (methods, 2n-b) | [`moving-excision/`](moving-excision/) | Can moving black holes be excised on Cartesian grids stably and accurately through a binary's merger? (numerical methods) | Stages 0–2c done, 20 Dec 2026: gate 2c (the last round) gives the fallback, comoving spherical shells, now binding; every closure judged in it (null-direction copies, a quartic fill of uncovered points) blew up with the moving hole. Best Cartesian closure: E1c, stable, order 3.3–3.4 at rest but 2.5–2.9 moving. Next: draft 2 of the plan |
+| Outer boundaries (methods, 7c) | [`outer-boundaries/`](outer-boundaries/) | Which outer condition absorbs waves and preserves the constraints on a cube? (a linear model) | 23 Dec 2026: every condition tried is unstable; today's boundary stays, further out (D66) |
 
 Reproductions of published papers are not research projects: they are in [`../verification/`](../verification/).
 
