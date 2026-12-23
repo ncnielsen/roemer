@@ -579,7 +579,7 @@ fn the_planners_marks_on_real_cards() {
     let layout = |common: usize, coarse: usize, n: usize, levels: usize, holes: &[[f64; 3]]| {
         let mut t = RefinedTree::new(RefinedTree::puncture_layout(common, n, 2.0, levels, coarse, [0.0; 3], holes)).unwrap();
         t.levels[0][0].grid.set_radpower(Some(1.0));
-        t.fill_from_adm(super::super::parts::pulse);
+        t.fill_from_adm(super::super::parts::tests::pulse);
         t
     };
     let one_box = |n: usize| layout(n, 1, n, 1, &[[0.0; 3]]);

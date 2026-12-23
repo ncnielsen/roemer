@@ -30,10 +30,10 @@ pub mod memory;
 pub mod model;
 mod moves;
 pub mod pair;
+#[doc(hidden)]
+pub mod parts;
 pub mod periodic;
 pub mod planner;
-#[cfg(test)]
-pub(crate) mod parts;
 pub mod route;
 pub mod run;
 mod stage;

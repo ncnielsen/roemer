@@ -283,6 +283,10 @@ fn the_count_is_what_travels() {
         let plans: Vec<LevelPlan> = b.levels.iter().map(|l| l.plan.clone()).collect();
         println!("{} points between levels crossed in a step", sent(&b) - first);
         assert_eq!(sent(&b) - first, now(&plans).crossing);
+        // the timing program's numbers are these
+        let loads = parts::loads(&plans, b.nf, b.names.len()).unwrap();
+        let bytes: u64 = loads.iter().flatten().map(|l| l.parent_bytes).sum();
+        assert_eq!(bytes, (8 * b.nf * now(&plans).crossing) as u64);
         assert!(first > 0);
     }
 }

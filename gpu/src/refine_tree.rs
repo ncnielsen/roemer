@@ -28,7 +28,6 @@ use numerical_relativity::spacetime::z4c::Z4cParams;
 
 const BAND: usize = 3;
 
-#[cfg(test)]
 pub(crate) mod parts;
 
 fn err(e: device::DriverError) -> String {
