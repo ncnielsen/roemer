@@ -75,6 +75,15 @@ impl Cuts {
         Self { n, starts: k.map(|k| (0..=k).map(|i| i * n / k).collect()) }
     }
 
+    /// On each axis the first point of every piece, then the points per side; [`Cuts::at`] takes them.
+    pub fn starts(&self) -> &[Vec<usize>; 3] {
+        &self.starts
+    }
+
+    pub fn at(starts: [Vec<usize>; 3]) -> Self {
+        Self { n: *starts[0].last().expect("an end"), starts }
+    }
+
     /// The most pieces of an axis of n points.
     pub fn most(n: usize) -> usize {
         (n / MIN_POINTS).max(1)

@@ -3,7 +3,7 @@
 
 use super::layout::{BoxAt, LevelPlan, Spot};
 use super::periodic::PeriodicPlan;
-use super::{memory, BlockedPeriodic, BlockedTree, Card, Options};
+use super::{memory, BlockedPeriodic, BlockedTree, Options};
 use crate::{device, Gpu};
 use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
 use numerical_relativity::run::cards::{Cards, Which};
@@ -62,16 +62,17 @@ pub fn plan(boxes: &[Vec<Cube>], block_points: Option<usize>, cards: usize) -> V
     plans
 }
 
-/// The cards and the blocks on them, for the run's log.
-pub(super) fn describe<'a>(cards: &[Card], levels: impl Iterator<Item = &'a [Spot]>) -> String {
-    let names: Vec<String> = cards.iter().map(|c| format!("{}: {}", c.number, c.name)).collect();
+/// The cards (number, name, whether it is this computer's) and the blocks on them, for the run's log.
+pub(super) fn describe<'a>(cards: impl Iterator<Item = (usize, &'a str, bool)>, levels: impl Iterator<Item = &'a [Spot]>) -> String {
+    let names: Vec<String> = cards.map(|(number, name, here)| format!("{number}: {name}{}", if here { "" } else { " (the other computer)" })).collect();
     format!("{} card{} ({}); {}", names.len(), if names.len() == 1 { "" } else { "s" }, names.join(", "), describe_blocks(levels, names.len()))
 }
 
 impl BlockedTree {
     /// The cards and the blocks on them, for the run's log.
     pub fn describe(&self) -> String {
-        describe(&self.cards, self.levels.iter().map(|l| &l.plan.spots[..]))
+        let cards = self.names.iter().enumerate().map(|(c, (number, name))| (*number, &name[..], self.cards.has(c)));
+        describe(cards, self.levels.iter().map(|l| &l.plan.spots[..]))
     }
 }
 

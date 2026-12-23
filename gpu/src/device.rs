@@ -20,7 +20,7 @@ pub use crate::emulate::*;
 
 #[cfg(not(any(feature = "hip", feature = "emulate")))]
 mod cuda {
-    pub use cudarc::driver::{CudaContext, CudaEvent, CudaFunction, CudaSlice, CudaStream, CudaView, CudaViewMut, DriverError, LaunchConfig, PinnedHostSlice, PushKernelArg};
+    pub use cudarc::driver::{CudaContext, CudaEvent, CudaFunction, CudaSlice, CudaStream, CudaView, CudaViewMut, DevicePtr, DevicePtrMut, DriverError, LaunchConfig, PinnedHostSlice, PushKernelArg};
     use cudarc::nvrtc::{compile_ptx_with_opts, CompileOptions};
     use std::sync::Arc;
 
@@ -54,6 +54,28 @@ mod cuda {
         // sound: `multi` waits for both streams before it frees or resizes what a copy uses, and `route::Mail` holds the events
         unsafe { ctx.disable_event_tracking() };
         ctx.new_stream()
+    }
+
+    /// `n` values of `from` to the front of page-locked memory, in the order of `stream`; an event recorded after it says when.
+    pub fn download_part(stream: &Arc<CudaStream>, from: &CudaView<f64>, to: &mut PinnedHostSlice<f64>, n: usize) -> Result<(), DriverError> {
+        assert!(n <= from.len());
+        stream.context().bind_to_thread()?;
+        let (from, _guard) = from.device_ptr(stream);
+        // sound: `multi::link` neither touches nor frees the buffer before the event
+        unsafe { cudarc::driver::result::memcpy_dtoh_async(&mut to.as_mut_slice()?[..n], from, stream.cu_stream()) }
+    }
+
+    /// The reverse.
+    pub fn upload_part(stream: &Arc<CudaStream>, from: &mut PinnedHostSlice<f64>, n: usize, to: &mut CudaViewMut<f64>) -> Result<(), DriverError> {
+        assert!(n <= to.len());
+        stream.context().bind_to_thread()?;
+        let (to, _guard) = to.device_ptr_mut(stream);
+        unsafe { cudarc::driver::result::memcpy_htod_async(to, &from.as_mut_slice()?[..n], stream.cu_stream()) }
+    }
+
+    /// Page-locked memory that no copy uses any more (the caller has waited for its event).
+    pub fn settled(p: &mut PinnedHostSlice<f64>) -> Result<&mut [f64], DriverError> {
+        p.as_mut_slice()
     }
 
     /// Architectures NVRTC versions know, newest first (the fallback for a card newer than NVRTC).
@@ -128,6 +150,21 @@ mod hip {
     /// The stream for copies from other cards: of one card there are none, so its only stream.
     pub fn copy_stream(ctx: &Arc<CudaContext>) -> Result<Arc<CudaStream>, DriverError> {
         ctx.new_stream()
+    }
+
+    /// `n` values of `from` to the front of page-locked memory; done on return.
+    pub fn download_part(stream: &Arc<CudaStream>, from: &CudaView<f64>, to: &mut PinnedHostSlice<f64>, n: usize) -> Result<(), DriverError> {
+        stream.memcpy_dtoh(from, &mut to.settled()[..n])
+    }
+
+    /// The reverse; done on return.
+    pub fn upload_part(stream: &Arc<CudaStream>, from: &mut PinnedHostSlice<f64>, n: usize, to: &mut CudaViewMut<f64>) -> Result<(), DriverError> {
+        stream.memcpy_htod(&from.settled()[..n], to)
+    }
+
+    /// Page-locked memory that no copy uses (every copy here is done on return).
+    pub fn settled(p: &mut PinnedHostSlice<f64>) -> Result<&mut [f64], DriverError> {
+        Ok(p.settled())
     }
 
     /// Compile kernel source with hipRTC for the device of `ctx`, without fused multiply-add

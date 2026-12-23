@@ -1,10 +1,13 @@
 //! [`BlockedTree`]: a vacuum refinement tree (or one grid) in blocks on several cards.
 
 use super::cuts::Brick;
+use super::here::Here;
 use super::layout::{BoxAt, Interpolation, LevelPlan, Options, Spot};
+use super::link::{Link, Patience, Tag, What};
+use super::pair::Order;
 use super::route::{Copy, Mail, Post};
-use super::stage::{Launch, Numbers};
-use super::{bricks, err, Card, LeftOut};
+use super::stage::{Equations, Launch, Numbers};
+use super::{bricks, err, pair, Card, LeftOut};
 use crate::device::{CudaSlice, CudaView, CudaViewMut, PushKernelArg};
 use crate::refine_tree::band_weights;
 use crate::{blocks, builtin_gpu_matter, default_z4c_source, newrad_weights, z4c_source, Gpu, RkStage};
@@ -12,6 +15,7 @@ use numerical_relativity::mesh::refinement_tree::RefinedTree;
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_BETA};
 use numerical_relativity::spacetime::z4c_grid::Z4cBoundary;
 use std::cell::Cell;
+use std::net::TcpStream;
 use std::ops::Range;
 use std::time::Instant;
 
@@ -67,7 +71,7 @@ pub(super) struct Block {
 
 impl Block {
     /// The state `at` that a stage reads, to fill its halo.
-    fn halo_of<'a>(&'a mut self, at: At, work: &'a mut [Work], nf: usize) -> CudaViewMut<'a, f64> {
+    fn halo_of<'a>(&'a mut self, at: At, work: &'a mut Here<Work>, nf: usize) -> CudaViewMut<'a, f64> {
         match at {
             At::State => self.u.as_view_mut(),
             At::Old => self.old.as_view_mut(),
@@ -78,7 +82,9 @@ impl Block {
 
 pub(super) struct Level {
     pub plan: LevelPlan,
+    /// This computer's blocks, in the plan's order; and for each block of the plan its place among them.
     pub blocks: Vec<Block>,
+    here: Vec<Option<usize>>,
     /// Per box: it has children; its time history (the parent's `old` before the parent's last step) means something.
     has_children: Vec<bool>,
     pub has_older: Vec<bool>,
@@ -86,6 +92,30 @@ pub(super) struct Level {
     /// From and to the level above.
     patches: Option<Post>,
     restriction: Option<Post>,
+}
+
+impl Level {
+    /// Block b of the plan, if it lives on this computer.
+    pub fn block(&self, b: usize) -> Option<&Block> {
+        self.here[b].map(|i| &self.blocks[i])
+    }
+}
+
+/// The boxes of a run and their blocks: all that a tree's layout says, without its values.
+#[derive(Clone, Debug)]
+pub(super) struct Shape {
+    pub t: f64,
+    pub plans: Vec<LevelPlan>,
+    /// Per level and box: its time history means something.
+    pub has_older: Vec<Vec<bool>>,
+}
+
+/// Where the values of new blocks come from.
+#[derive(Clone, Copy)]
+pub(super) enum Values<'a> {
+    /// The run's tree, on this computer; it also sends the other computer's blocks.
+    Tree(&'a RefinedTree),
+    Link,
 }
 
 /// The arrays that hold something only while a level steps (or its boxes move): once per card, as large as the level that
@@ -134,6 +164,11 @@ pub(super) fn spoil(card: &Card, v: &mut CudaViewMut<f64>) {
     card.gpu.stream.poison(v);
 }
 
+/// Components of the shift.
+const SHIFT: usize = 3;
+/// A 4³ stencil (`RefinedTree::stencil_at`): level, box, and its first point.
+pub(super) type Stencil = (usize, usize, [usize; 3]);
+
 /// Which of the parent's states travels to the patches.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Patch {
@@ -142,7 +177,9 @@ pub(super) enum Patch {
     New,
 }
 
-/// A refinement tree in blocks on several cards; it steps as `RefinedTree::step`, computationally equivalent to it.
+/// A refinement tree in blocks on several cards; it steps as `RefinedTree::step`, computationally equivalent to it. The cards may
+/// be spread over two computers: then each has a `BlockedTree` with the whole plan and its own cards' blocks, and both take the
+/// same steps ([`pair`]); all but the steps is asked of the one with the run.
 pub struct BlockedTree {
     pub t: f64,
     pub(super) nf: usize,
@@ -150,9 +187,12 @@ pub struct BlockedTree {
     options: Options,
     /// Of the cards, the fastest 1.
     speeds: Vec<f64>,
-    pub(super) cards: Vec<Card>,
+    /// This computer's cards.
+    pub(super) cards: Here<Card>,
+    /// The number and name of every card of the run.
+    pub(super) names: Vec<(usize, String)>,
     pub(super) levels: Vec<Level>,
-    pub(super) work: Vec<Work>,
+    pub(super) work: Here<Work>,
     pub(super) mail: Mail,
     /// Seconds spent waiting for the cards.
     pub(super) waited: Cell<f64>,
@@ -161,91 +201,162 @@ pub struct BlockedTree {
     pub(super) left_out: LeftOut,
 }
 
+/// The number of fields and the kernel source of the run `r`.
+fn kernels_of(r: &RefinedTree) -> Result<(usize, String), String> {
+    let g0 = &r.levels[0][0].grid;
+    let nf = g0.raw().len() / g0.n().pow(3);
+    if g0.boundary() == Z4cBoundary::Periodic {
+        return Err("several cards evolve a radiative grid; this one is periodic".into());
+    }
+    match g0.matter().and_then(builtin_gpu_matter) {
+        Some(m) => Ok((nf, z4c_source(&m.cuda_source(), m.field_names().len()))),
+        None if nf == Z4C_FIELDS || g0.has_maxwell() => Ok((nf, default_z4c_source())),
+        None => Err("several cards evolve vacuum and the built-in fields; this run's matter is another".into()),
+    }
+}
+
 impl BlockedTree {
     /// The tree `r` (fields, time, layout, time history) on `cards`.
     pub fn new(r: &RefinedTree, cards: Vec<Gpu>, options: Options) -> Result<Self, String> {
-        Self::on(r, cards, options, None)
+        Self::on(r, cards, options, None, None)
     }
 
-    /// The same with the cards' `speeds` given (else: equal for cards of the same name, or timed).
-    pub(super) fn on(r: &RefinedTree, cards: Vec<Gpu>, options: Options, speeds: Option<Vec<f64>>) -> Result<Self, String> {
-        let g0 = &r.levels[0][0].grid;
-        let nf = g0.raw().len() / g0.n().pow(3);
-        let z4c = match g0.matter().and_then(builtin_gpu_matter) {
-            Some(m) => z4c_source(&m.cuda_source(), m.field_names().len()),
-            None if nf == Z4C_FIELDS || g0.has_maxwell() => default_z4c_source(),
-            None => return Err("several cards evolve vacuum and the built-in fields; this run's matter is another".into()),
-        };
-        if g0.boundary() == Z4cBoundary::Periodic {
-            return Err("several cards evolve a radiative grid; this one is periodic".into());
-        }
-        if cards.is_empty() {
-            return Err("no card given".into());
-        }
-        let cards = cards.into_iter().map(|g| Card::new(g, &z4c)).collect::<Result<Vec<_>, _>>()?;
+    /// The same with the cards of a second computer too, which runs [`pair::assist`] at the other end of `socket`.
+    pub fn on_two_computers(r: &RefinedTree, cards: Vec<Gpu>, options: Options, socket: TcpStream, patience: Patience) -> Result<Self, String> {
+        let ctx = cards.first().ok_or("no card given")?.ctx.clone();
+        Self::on(r, cards, options, None, Some(Link::new(socket, ctx, patience)?))
+    }
+
+    /// The same with the cards' `speeds` given (else: equal for cards of the same name, or timed), and with the cards of another
+    /// computer behind `link` (numbered after these).
+    pub(super) fn on(r: &RefinedTree, cards: Vec<Gpu>, options: Options, speeds: Option<Vec<f64>>, link: Option<Link>) -> Result<Self, String> {
+        let (nf, z4c) = kernels_of(r)?;
+        let newrad = r.levels[0][0].grid.radpower().is_some();
+        let cards = Self::ready(cards, &z4c, 0)?;
+        let mut names: Vec<_> = cards.iter().map(|c| (c.number, c.name.clone())).collect();
+        let theirs = link.as_ref().map(|l| pair::invite(l, &names, nf, newrad, &z4c)).transpose()?.unwrap_or_default();
+        names.extend(theirs.iter().map(|c| (c.number, c.name.clone())));
         let speeds = match speeds {
             Some(s) => s,
-            None if cards.iter().all(|c| c.name == cards[0].name) => vec![1.0; cards.len()],
-            None => super::stage::speeds(&cards, nf)?,
+            None if names.iter().all(|c| c.1 == names[0].1) => vec![1.0; names.len()],
+            None => {
+                let mut times = cards.iter().map(|c| super::stage::timed(c, nf)).collect::<Result<Vec<_>, _>>()?;
+                times.extend(theirs.iter().map(|c| c.seconds));
+                super::stage::speeds(&times)
+            }
         };
-        let mail = Mail::new(&cards, nf)?;
-        let mut me = Self { t: 0.0, nf, newrad: g0.radpower().is_some(), options, speeds, cards, levels: Vec::new(), work: Vec::new(), mail, waited: Cell::new(0.0), transfers: (0, 0), left_out: LeftOut::Nothing };
+        let mut me = Self::empty(cards, names, nf, newrad, options, speeds, link)?;
         me.upload_from(r)?;
         Ok(me)
     }
 
+    /// `cards` with their kernels, numbered from `first` in the run.
+    pub(super) fn ready(cards: Vec<Gpu>, z4c: &str, first: usize) -> Result<Here<Card>, String> {
+        if cards.is_empty() {
+            return Err("no card given".into());
+        }
+        Ok(Here::new(first, cards.into_iter().map(|g| Card::new(g, z4c)).collect::<Result<_, _>>()?))
+    }
+
+    /// Without boxes yet.
+    pub(super) fn empty(cards: Here<Card>, names: Vec<(usize, String)>, nf: usize, newrad: bool, options: Options, speeds: Vec<f64>, link: Option<Link>) -> Result<Self, String> {
+        let mail = Mail::new(&cards, nf, link)?;
+        let work = Here::new(cards.numbers().start, Vec::new());
+        Ok(Self { t: 0.0, nf, newrad, options, speeds, cards, names, levels: Vec::new(), work, mail, waited: Cell::new(0.0), transfers: (0, 0), left_out: LeftOut::Nothing })
+    }
+
+    /// Tell the other computer, if there is one, to do its part of `order`, then do this one's. If that fails, the other learns why.
+    pub(super) fn both<T>(&mut self, order: impl FnOnce() -> Order, mine: impl FnOnce(&mut Self) -> Result<T, String>) -> Result<T, String> {
+        if let Some(link) = &self.mail.link {
+            link.say(super::link::Kind::Command, order().encode())?;
+        }
+        let done = mine(self);
+        if let (Err(e), Some(link)) = (&done, &self.mail.link) {
+            link.say_failed(e);
+        }
+        done
+    }
+
     /// Replace everything by `r`'s state and layout.
     pub fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String> {
-        self.synchronize()?;
-        self.levels.clear();
-        self.work.clear();
-        self.mail = Mail::new(&self.cards, self.nf)?;
         let mut plans: Vec<LevelPlan> = Vec::new();
         for level in &r.levels {
             let boxes: Vec<BoxAt> = level.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
             plans.push(LevelPlan::new(boxes, !plans.is_empty(), &self.options, &self.speeds));
         }
-        for (l, plan) in plans.iter().enumerate() {
-            let level = self.new_level(r, l, plan, l.checked_sub(1).map(|up| &plans[up]))?;
+        let has_older = r.levels.iter().enumerate().map(|(l, level)| (0..level.len()).map(|i| r.older(l, i).is_some()).collect()).collect();
+        let shape = Shape { t: r.t, plans, has_older };
+        self.both(|| Order::Build(shape.clone()), |me| me.build(&shape, Values::Tree(r)))
+    }
+
+    /// Replace everything by the boxes of `shape`, with these values.
+    pub(super) fn build(&mut self, shape: &Shape, values: Values) -> Result<(), String> {
+        self.synchronize()?;
+        self.levels.clear();
+        self.work = Here::new(self.cards.numbers().start, Vec::new());
+        // (the old mail goes before the new blocks come)
+        self.mail = Mail::new(&self.cards, self.nf, self.mail.link.take())?;
+        for l in 0..shape.plans.len() {
+            let level = self.new_level(shape, l, values)?;
             self.levels.push(level);
         }
         let most = |of: &dyn Fn(&Level, usize) -> usize, c: usize| self.nf * self.levels.iter().map(|l| of(l, c)).max().unwrap_or(0);
         let on = |l: &Level, c: usize, of: &dyn Fn(&Block) -> usize| l.blocks.iter().filter(|b| b.spot.card == c).map(of).sum::<usize>();
         let stored = |b: &Block| b.spot.stored.points();
-        let work = |(c, card): (usize, &Card)| {
-            let zeros = |len: usize| card.zeros(len.max(1), "the stages of a step");
+        let work = |c: usize| {
+            let zeros = |len: usize| self.cards[c].zeros(len.max(1), "the stages of a step");
             let childless = |l: &Level, c: usize| on(l, c, &|b| if l.has_children[b.spot.bx] { 0 } else { stored(b) });
             // (blocks without children come first in the stage arrays)
-            Ok(Work { stage: [zeros(most(&|l, c| on(l, c, &stored), c))?, zeros(most(&childless, c))?], sums: zeros(most(&|l, c| on(l, c, &|b| b.pieces.iter().map(|p| p.0.points()).sum()), c))? })
+            Ok::<_, String>(Work { stage: [zeros(most(&|l, c| on(l, c, &stored), c))?, zeros(most(&childless, c))?], sums: zeros(most(&|l, c| on(l, c, &|b| b.pieces.iter().map(|p| p.0.points()).sum()), c))? })
         };
-        self.work = self.cards.iter().enumerate().map(work).collect::<Result<_, String>>()?;
+        self.work = self.cards.try_map(work)?;
         self.fit_mail()?;
-        self.t = r.t;
+        self.t = shape.t;
         self.transfers.1 += 1;
         Ok(())
     }
 
-    fn new_level(&self, r: &RefinedTree, l: usize, plan: &LevelPlan, up: Option<&LevelPlan>) -> Result<Level, String> {
-        let children = |i: usize| r.levels.get(l + 1).into_iter().flatten().enumerate().filter(move |(_, c)| c.parent == i).map(|(c, _)| c);
+    fn new_level(&self, shape: &Shape, l: usize, values: Values) -> Result<Level, String> {
+        let plan = &shape.plans[l];
+        let children = |i: usize| shape.plans.get(l + 1).into_iter().flat_map(|p| &p.boxes).enumerate().filter(move |(_, c)| c.parent == i).map(|(c, _)| c);
         let has_children: Vec<bool> = (0..plan.boxes.len()).map(|i| children(i).next().is_some()).collect();
-        let grid = |i: usize| &r.levels[l][i].grid;
-        let newrad = if l == 0 { grid(0).radpower().map(|pw| newrad_weights(grid(0).n(), grid(0).h(), pw)) } else { None };
         // the children's time history is this box's state one step ago
-        let mut history = Vec::new();
-        for i in 0..plan.boxes.len() {
-            let mut all = children(i).filter_map(|c| r.older(l + 1, c));
-            let first = all.next();
-            if all.any(|o| first.is_some_and(|f| f.iter().zip(o).any(|(a, b)| a.to_bits() != b.to_bits()))) {
-                return Err(format!("level {}: children of box {i} with different time histories", l + 1));
+        let has_history: Vec<bool> = (0..plan.boxes.len()).map(|i| children(i).any(|c| shape.has_older[l + 1][c])).collect();
+        let mut history = vec![None; plan.boxes.len()];
+        if let Values::Tree(r) = values {
+            for (i, history) in history.iter_mut().enumerate() {
+                let mut all = children(i).filter_map(|c| r.older(l + 1, c));
+                *history = all.next();
+                if all.any(|o| history.is_some_and(|f| f.iter().zip(o).any(|(a, b)| a.to_bits() != b.to_bits()))) {
+                    return Err(format!("level {}: children of box {i} with different time histories", l + 1));
+                }
             }
-            history.push(first);
         }
+        let newrad = match values {
+            Values::Tree(r) if l == 0 => r.levels[0][0].grid.radpower().map(|pw| newrad_weights(plan.boxes[0].n, plan.boxes[0].h, pw)),
+            _ => None,
+        };
         let what = format!("level {}", l + 1);
+        // `len` values of a block of card c: made here, or come from the other computer
+        let fill = |c: usize, tag: What, len: usize, make: &dyn Fn(&RefinedTree) -> Vec<f64>| -> Result<Option<CudaSlice<f64>>, String> {
+            let (tag, link) = (Tag::new(tag, l, 0), || self.mail.link.as_ref().expect("a link"));
+            match (values, self.cards.has(c)) {
+                (Values::Tree(r), true) => self.cards[c].numbers(&make(r), &what).map(Some),
+                (Values::Tree(r), false) => link().give_values(tag, &make(r)).map(|_| None),
+                (Values::Link, true) => {
+                    let mut v = self.cards[c].zeros(len, &what)?;
+                    link().take(tag, &self.cards[c].gpu.stream, &mut v.as_view_mut())?;
+                    Ok(Some(v))
+                }
+                (Values::Link, false) => Ok(None),
+            }
+        };
         let mut blocks = Vec::new();
-        let mut in_sums = vec![0; self.cards.len()];
+        let mut here = Vec::new();
+        let mut in_sums = vec![0; self.names.len()];
         // in the stage arrays: per card, the boxes without children first
         let mut in_stage = vec![0; plan.spots.len()];
-        let mut next = vec![0; self.cards.len()];
+        let mut next = vec![0; self.names.len()];
         for children in [false, true] {
             for (at, s) in in_stage.iter_mut().zip(&plan.spots).filter(|(_, s)| has_children[s.bx] == children) {
                 *at = next[s.card];
@@ -253,7 +364,6 @@ impl BlockedTree {
             }
         }
         for (b, (s, &in_stage)) in plan.spots.iter().zip(&in_stage).enumerate() {
-            let card = &self.cards[s.card];
             let n = plan.boxes[s.bx].n;
             let len = self.nf * s.stored.points();
             let cut = plan.pieces(b, l > 0);
@@ -263,36 +373,52 @@ impl BlockedTree {
                 pieces.push((p, points));
                 points += p.points();
             }
-            let state = |raw: &[f64]| card.numbers(&block_state(raw, n, self.nf, s), &what);
-            let weights: Vec<f64> = newrad.as_ref().map_or(vec![0.0], |w| pieces.iter().flat_map(|p| p.0.iter()).map(|i| w[(i[0] * n + i[1]) * n + i[2]]).collect());
+            let u = fill(s.card, What::State, len, &|r| block_state(r.levels[l][s.bx].grid.raw(), n, self.nf, s))?;
+            let old = if has_history[s.bx] { fill(s.card, What::History, len, &|_| block_state(history[s.bx].expect("a time history"), n, self.nf, s))? } else { None };
+            let w = if self.newrad && l == 0 {
+                let weights = |_: &RefinedTree| pieces.iter().flat_map(|p| p.0.iter()).map(|i| newrad.as_ref().expect("weights")[(i[0] * n + i[1]) * n + i[2]]).collect();
+                fill(s.card, What::Weights, points, &weights)?
+            } else {
+                None
+            };
+            let Some(u) = u else {
+                here.push(None);
+                continue;
+            };
+            let card = &self.cards[s.card];
+            here.push(Some(blocks.len()));
             blocks.push(Block {
                 spot: *s,
-                u: state(grid(s.bx).raw())?,
-                old: match history[s.bx] {
-                    Some(o) => state(o)?,
+                u,
+                old: match old {
+                    Some(o) => o,
                     None => card.zeros(if has_children[s.bx] { len } else { 1 }, &what)?,
                 },
                 pieces,
                 has_inner: cut.inner.is_some(),
                 in_stage,
                 in_sums: in_sums[s.card],
-                w: card.numbers(&weights, &what)?,
+                w: match w {
+                    Some(w) => w,
+                    None => card.numbers(&vec![0.0], &what)?,
+                },
                 band: None,
             });
             in_sums[s.card] += points;
         }
         let card = plan.cards();
         let mut level = Level {
-            halos: Post::new(&self.cards, &plan.halos(), &card, &card, self.nf, &what)?,
+            halos: Post::new(&self.cards, self.names.len(), &plan.halos(), &card, &card, self.nf, &what)?,
             patches: None,
             restriction: None,
             has_children,
-            has_older: (0..plan.boxes.len()).map(|i| r.older(l, i).is_some()).collect(),
+            has_older: shape.has_older[l].clone(),
             plan: plan.clone(),
             blocks,
+            here,
         };
-        if let Some(up) = up {
-            self.join_parent(&mut level, up, &what)?;
+        if let Some(up) = l.checked_sub(1) {
+            self.join_parent(&mut level, &shape.plans[up], &what)?;
         }
         Ok(level)
     }
@@ -304,38 +430,46 @@ impl BlockedTree {
         (level.patches, level.restriction) = (None, None);
         level.blocks.iter_mut().for_each(|b| b.band = None);
         let mut copies: Vec<Copy> = Vec::new();
-        for (b, block) in level.blocks.iter_mut().enumerate() {
-            let (bx, card) = (&level.plan.boxes[block.spot.bx], &self.cards[block.spot.card]);
+        for (b, spot) in level.plan.spots.iter().enumerate() {
+            let bx = &level.plan.boxes[spot.bx];
             let interior = bx.interior();
-            let found = Interpolation::new(&level.plan, up, &block.spot, false, |i| !interior.contains(i)).map_err(|e| format!("box at {:?}: {e}", bx.origin))?;
+            let found = Interpolation::new(&level.plan, up, spot, false, |i| !interior.contains(i)).map_err(|e| format!("box at {:?}: {e}", bx.origin))?;
             let Some(ip) = found else { continue };
             copies.extend(ip.copies(up, bx.parent, b));
+            let Some(block) = level.here[b].map(|i| &mut level.blocks[i]) else { continue };
+            let card = &self.cards[spot.card];
             let patch = || card.zeros(self.nf * ip.patch.points(), what);
             block.band = Some(Band { from: FromParent::new(card, &ip, what)?, old: patch()?, new: patch()?, older: patch()? });
         }
         let (own, above) = (level.plan.cards(), up.cards());
-        level.patches = Some(Post::new(&self.cards, &copies, &above, &own, self.nf, what)?);
-        level.restriction = Some(Post::new(&self.cards, &level.plan.restriction(up), &own, &above, self.nf, what)?);
+        level.patches = Some(Post::new(&self.cards, self.names.len(), &copies, &above, &own, self.nf, what)?);
+        level.restriction = Some(Post::new(&self.cards, self.names.len(), &level.plan.restriction(up), &own, &above, self.nf, what)?);
         Ok(())
     }
 
     /// Room in the mail for the largest exchange of any level; the cards must have finished with it.
     pub(super) fn fit_mail(&mut self) -> Result<(), String> {
         let posts = |l: &Level, c: usize| [Some(&l.halos), l.patches.as_ref(), l.restriction.as_ref()].into_iter().flatten().map(|p| p.slots[c]).max().unwrap_or(0);
-        let slots: Vec<usize> = (0..self.cards.len()).map(|c| self.levels.iter().map(|l| posts(l, c)).max().unwrap_or(0)).collect();
+        let slots: Vec<usize> = (0..self.names.len()).map(|c| self.levels.iter().map(|l| posts(l, c)).max().unwrap_or(0)).collect();
         self.mail.fit(&self.cards, &slots)
     }
 
     /// One step of the coarsest level by dt, as `RefinedTree::step`.
     pub fn step(&mut self, dt: f64, p: &Z4cParams, eps_ko: f64) -> Result<(), String> {
-        self.advance(0, dt, p, eps_ko, 0.0, 0.0)?;
+        let equations = Equations::new(p, eps_ko);
+        self.both(|| Order::Step { dt, equations }, |me| me.whole_step(dt, equations))
+    }
+
+    /// This computer's part of [`BlockedTree::step`].
+    pub(super) fn whole_step(&mut self, dt: f64, equations: Equations) -> Result<(), String> {
+        self.advance(0, dt, equations, 0.0, 0.0)?;
         self.t += dt;
         Ok(())
     }
 
     /// `RefinedTree::advance` for every box of level l at once (boxes of a level only read their parents): one step by
     /// dt, starting at fraction s0 of the parent's step and ds of it long, then the finer levels' two half steps.
-    fn advance(&mut self, l: usize, dt: f64, p: &Z4cParams, eps_ko: f64, s0: f64, ds: f64) -> Result<(), String> {
+    fn advance(&mut self, l: usize, dt: f64, equations: Equations, s0: f64, ds: f64) -> Result<(), String> {
         use RkStage::{First, Last, Middle};
         let has_finer = l + 1 < self.levels.len();
         if has_finer {
@@ -344,7 +478,7 @@ impl BlockedTree {
             self.gather(l + 1, Patch::Old)?;
         }
         for (k, (stage, c_out, c_acc, frac)) in [(First, 0.5 * dt, 0.0, 0.5), (Middle, 0.5 * dt, 2.0, 0.5), (Middle, dt, 2.0, 1.0), (Last, dt / 6.0, 1.0, 1.0)].into_iter().enumerate() {
-            let numbers = Numbers { p, eps_ko, stage, c_out, c_acc };
+            let numbers = Numbers { equations, stage, c_out, c_acc };
             self.send_halos(l, k)?;
             self.stage(l, k, false, &numbers)?;
             self.receive_halos(l, k)?;
@@ -360,7 +494,7 @@ impl BlockedTree {
             }
             let restrict_after = if self.left_out == LeftOut::EarlyRestriction { 0 } else { 1 };
             for half in 0..2 {
-                self.advance(l + 1, 0.5 * dt, p, eps_ko, 0.5 * half as f64, 0.5)?;
+                self.advance(l + 1, 0.5 * dt, equations, 0.5 * half as f64, 0.5)?;
                 if half == restrict_after {
                     self.restrict(l + 1)?;
                 }
@@ -400,7 +534,7 @@ impl BlockedTree {
             At::Old => b.old.as_view(),
             At::Stage(k) => work[b.spot.card].stage(k, b, nf),
         });
-        halos.send(&self.cards, &mut self.mail, read, self.left_out)?;
+        halos.send(&self.cards, &mut self.mail, read, Tag::new(What::Halos, l, k), self.left_out)?;
         for (i, b) in blocks.iter_mut().enumerate() {
             let state = flow(has_children[b.spot.bx], k).0;
             halos.deliver_near(&self.cards, &self.mail, i, &mut b.halo_of(state, work, nf))?;
@@ -431,7 +565,7 @@ impl BlockedTree {
         let post = level.patches.as_ref().expect("a refined level");
         // (the start state of the step that begins has already become `old`)
         let now = matches!(which, Patch::New);
-        post.send(&self.cards, &mut self.mail, above[l - 1].blocks.iter().map(|b| if now { b.u.as_view() } else { b.old.as_view() }), self.left_out)?;
+        post.send(&self.cards, &mut self.mail, above[l - 1].blocks.iter().map(|b| if now { b.u.as_view() } else { b.old.as_view() }), Tag::new(What::Patches, l, which as usize), self.left_out)?;
         for (i, b) in level.blocks.iter_mut().enumerate() {
             let Some(band) = b.band.as_mut() else { continue };
             let patch = match which {
@@ -448,7 +582,7 @@ impl BlockedTree {
     pub(super) fn restrict(&mut self, l: usize) -> Result<(), String> {
         let (above, below) = self.levels.split_at_mut(l);
         let post = below[0].restriction.as_ref().expect("a refined level");
-        post.send(&self.cards, &mut self.mail, below[0].blocks.iter().map(|b| b.u.as_view()), self.left_out)?;
+        post.send(&self.cards, &mut self.mail, below[0].blocks.iter().map(|b| b.u.as_view()), Tag::new(What::Restriction, l, 0), self.left_out)?;
         above[l - 1].blocks.iter_mut().enumerate().try_for_each(|(i, b)| post.deliver(&self.cards, &mut self.mail, i, &mut b.u.as_view_mut(), self.left_out))
     }
 
@@ -516,18 +650,36 @@ impl BlockedTree {
         done
     }
 
-    /// The `fields` of one state of box (l, i) from its blocks' own points, point-major as `Z4cGrid::raw`.
-    pub(super) fn download_box(&self, l: usize, i: usize, of: impl Fn(&Block) -> &CudaSlice<f64>, fields: Range<usize>, out: &mut [f64]) -> Result<(), String> {
-        let n = self.levels[l].plan.boxes[i].n;
-        for b in self.levels[l].blocks.iter().filter(|b| b.spot.bx == i) {
-            let npts = b.spot.stored.points();
-            let v = self.cards[b.spot.card].gpu.stream.clone_dtoh(&of(b).slice(fields.start * npts..fields.end * npts)).map_err(err)?;
-            for i in b.spot.own.iter() {
-                let (p, q) = ((i[0] * n + i[1]) * n + i[2], b.spot.stored.index(i));
+    /// The `fields` of the state (or of the one before the last step, `old`) of box (l, i) from its blocks' own points, point-major
+    /// as `Z4cGrid::raw`.
+    pub(super) fn download_box(&mut self, l: usize, i: usize, old: bool, fields: Range<usize>, out: &mut [f64]) -> Result<(), String> {
+        self.both(|| Order::Give { level: l, bx: i, old, fields: fields.clone() }, |me| me.collect_box(l, i, old, fields.clone(), out))
+    }
+
+    fn collect_box(&self, l: usize, i: usize, old: bool, fields: Range<usize>, out: &mut [f64]) -> Result<(), String> {
+        let level = &self.levels[l];
+        let n = level.plan.boxes[i].n;
+        for (b, spot) in level.plan.spots.iter().enumerate().filter(|(_, s)| s.bx == i) {
+            let npts = spot.stored.points();
+            let v = match level.block(b) {
+                Some(b) => self.cards[spot.card].gpu.stream.clone_dtoh(&(if old { &b.old } else { &b.u }).slice(fields.start * npts..fields.end * npts)).map_err(err)?,
+                None => self.mail.link.as_ref().expect("a link").take_values(Tag::new(What::State, l, old as usize), fields.len() * npts)?,
+            };
+            for i in spot.own.iter() {
+                let (p, q) = ((i[0] * n + i[1]) * n + i[2], spot.stored.index(i));
                 for f in fields.clone() {
                     out[p * self.nf + f] = v[(f - fields.start) * npts + q];
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// The second computer's part of [`BlockedTree::download_box`].
+    pub(super) fn give_box(&self, l: usize, i: usize, old: bool, fields: Range<usize>) -> Result<(), String> {
+        for b in self.levels[l].blocks.iter().filter(|b| b.spot.bx == i) {
+            let (npts, state) = (b.spot.stored.points(), if old { &b.old } else { &b.u });
+            self.mail.link.as_ref().expect("a link").give(Tag::new(What::State, l, old as usize), &self.cards[b.spot.card].gpu.stream, &state.slice(fields.start * npts..fields.end * npts))?;
         }
         Ok(())
     }
@@ -542,7 +694,7 @@ impl BlockedTree {
     pub fn download_state(&mut self, r: &mut RefinedTree) -> Result<(), String> {
         for l in 0..self.levels.len() {
             for i in 0..self.levels[l].plan.boxes.len() {
-                self.download_box(l, i, |b| &b.u, 0..self.nf, r.levels[l][i].grid.raw_mut())?;
+                self.download_box(l, i, false, 0..self.nf, r.levels[l][i].grid.raw_mut())?;
             }
         }
         r.t = self.t;
@@ -557,7 +709,7 @@ impl BlockedTree {
                 let older = if self.levels[l].has_older[i] {
                     let parent = self.levels[l].plan.boxes[i].parent;
                     let mut v = vec![0.0; self.nf * self.levels[l - 1].plan.boxes[parent].n.pow(3)];
-                    self.download_box(l - 1, parent, |b| &b.old, 0..self.nf, &mut v)?;
+                    self.download_box(l - 1, parent, true, 0..self.nf, &mut v)?;
                     Some(v)
                 } else {
                     None
@@ -570,40 +722,27 @@ impl BlockedTree {
 
     /// The shift at the points that `r.try_track` reads for each of `points`, into `r`.
     pub fn download_shift_near(&mut self, r: &mut RefinedTree, points: &[[f64; 3]]) -> Result<(), String> {
-        const SHIFT: usize = 3;
         // in emulation, everything else is NaN: the run must not read it
         #[cfg(all(feature = "emulate", not(feature = "hip")))]
         r.levels.iter_mut().flatten().for_each(|b| b.grid.raw_mut().chunks_mut(self.nf).for_each(|v| v[Z_BETA..Z_BETA + SHIFT].fill(f64::NAN)));
-        let (mut parts, mut slots) = (Vec::new(), vec![0; self.cards.len()]);
-        for (l, i, lo) in points.iter().filter_map(|&x| r.stencil_at(x)) {
-            let stencil = Brick { lo, hi: lo.map(|v| v + 4) };
-            for (b, block) in self.levels[l].blocks.iter().enumerate().filter(|(_, b)| b.spot.bx == i) {
-                let part = block.spot.own.common(&stencil);
-                if part.points() > 0 {
-                    parts.push((l, i, b, part, slots[block.spot.card]));
-                    slots[block.spot.card] += part.points();
-                }
-            }
-        }
-        // through the mail, whose places here hold one value
-        if self.mail.buffers.iter().zip(&slots).any(|(m, &s)| m.len() < SHIFT * s) {
-            self.synchronize()?;
-            self.mail.fit(&self.cards, &slots)?;
-        }
-        self.mail.open(&self.cards, self.left_out)?;
-        for &(l, _, b, part, slot) in &parts {
-            let (b, size) = (&self.levels[l].blocks[b], part.size());
-            let (c, npts) = (b.spot.card, b.spot.stored.points());
-            let to = &mut self.mail.buffers[c].slice_mut(SHIFT * slot..SHIFT * (slot + part.points()));
-            bricks::launch(&self.cards[c], to, bricks::Place::dense(size), &b.u.slice(Z_BETA * npts..(Z_BETA + SHIFT) * npts), bricks::Place::stored(&b.spot.stored, part.lo), size, SHIFT)?;
-        }
+        let stencils: Vec<Stencil> = points.iter().filter_map(|&x| r.stencil_at(x)).collect();
+        self.both(|| Order::Shift(stencils.clone()), |me| me.collect_shift(r, &stencils))
+    }
+
+    fn collect_shift(&mut self, r: &mut RefinedTree, stencils: &[Stencil]) -> Result<(), String> {
+        let (parts, slots) = self.pack_shift(stencils)?;
         let mut read = Vec::new();
-        for ((card, mail), &s) in self.cards.iter().zip(&self.mail.buffers).zip(&slots) {
-            read.push(if s > 0 { card.gpu.stream.clone_dtoh(&mail.slice(0..SHIFT * s)).map_err(err)? } else { Vec::new() });
+        for (c, &s) in slots.iter().enumerate() {
+            read.push(match s {
+                0 => Vec::new(),
+                _ if self.cards.has(c) => self.cards[c].gpu.stream.clone_dtoh(&self.mail.buffers[c].slice(0..SHIFT * s)).map_err(err)?,
+                _ => self.mail.link.as_ref().expect("a link").take_values(Tag::new(What::Shift, 0, 0), SHIFT * s)?,
+            });
         }
-        for (l, i, b, part, slot) in parts {
-            let v = &read[self.levels[l].blocks[b].spot.card][SHIFT * slot..];
-            let g = &mut r.levels[l][i].grid;
+        for (l, b, part, slot) in parts {
+            let spot = &self.levels[l].plan.spots[b];
+            let v = &read[spot.card][SHIFT * slot..];
+            let g = &mut r.levels[l][spot.bx].grid;
             let n = g.n();
             for p in part.iter() {
                 for f in 0..SHIFT {
@@ -613,12 +752,53 @@ impl BlockedTree {
         }
         Ok(())
     }
+
+    /// The second computer's part of [`BlockedTree::download_shift_near`].
+    pub(super) fn give_shift(&mut self, stencils: &[Stencil]) -> Result<(), String> {
+        let (_, slots) = self.pack_shift(stencils)?;
+        for c in self.cards.numbers().filter(|&c| slots[c] > 0) {
+            self.mail.link.as_ref().expect("a link").give(Tag::new(What::Shift, 0, 0), &self.cards[c].gpu.stream, &self.mail.buffers[c].slice(0..SHIFT * slots[c]))?;
+        }
+        Ok(())
+    }
+
+    /// The shift at these stencils into the mail, whose places here hold one value: per block with a part of one its level, its
+    /// place in the plan, the part, and its first slot in its card's mail; and the slots of every card.
+    #[allow(clippy::type_complexity)]
+    fn pack_shift(&mut self, stencils: &[Stencil]) -> Result<(Vec<(usize, usize, Brick, usize)>, Vec<usize>), String> {
+        let (mut parts, mut slots) = (Vec::new(), vec![0; self.names.len()]);
+        for &(l, i, lo) in stencils {
+            let stencil = Brick { lo, hi: lo.map(|v| v + 4) };
+            for (b, spot) in self.levels[l].plan.spots.iter().enumerate().filter(|(_, s)| s.bx == i) {
+                let part = spot.own.common(&stencil);
+                if part.points() > 0 {
+                    parts.push((l, b, part, slots[spot.card]));
+                    slots[spot.card] += part.points();
+                }
+            }
+        }
+        if self.mail.too_small(&slots, SHIFT) {
+            self.synchronize()?;
+            self.mail.fit(&self.cards, &slots)?;
+        }
+        self.mail.open(&self.cards, self.left_out)?;
+        for &(l, b, part, slot) in &parts {
+            let Some(b) = self.levels[l].block(b) else { continue };
+            let (c, npts, size) = (b.spot.card, b.spot.stored.points(), part.size());
+            let to = &mut self.mail.buffers[c].slice_mut(SHIFT * slot..SHIFT * (slot + part.points()));
+            bricks::launch(&self.cards[c], to, bricks::Place::dense(size), &b.u.slice(Z_BETA * npts..(Z_BETA + SHIFT) * npts), bricks::Place::stored(&b.spot.stored, part.lo), size, SHIFT)?;
+        }
+        Ok((parts, slots))
+    }
 }
 
 impl Drop for BlockedTree {
     /// A card may still be copying from another card's mail.
     fn drop(&mut self) {
         let _ = self.synchronize();
+        if let Some(link) = &self.mail.link {
+            let _ = link.say(super::link::Kind::Command, Order::End.encode());
+        }
     }
 }
 

@@ -5,14 +5,16 @@
 //! so a block may be its own neighbour. A step needs no sum over the box: the cosmological lapse depends on time only.
 
 use super::cuts::{Brick, HALO};
+use super::here::Here;
 use super::layout::{border, BoxAt, LevelPlan, Options, Pieces, Spot};
+use super::link::{Tag, What};
 use super::memory::Traffic;
 use super::route::{Copy, Mail, Post};
 use super::tree::{place, spoil};
 use super::{err, run, stage, Card, LeftOut};
 use crate::cosmology::{block_source, GHOST};
 use crate::device::{CudaFunction, CudaSlice, LaunchConfig, PushKernelArg};
-use crate::{gauge_flags, kernel_numbers, Gpu, RkStage};
+use crate::{Gpu, RkStage};
 use numerical_relativity::spacetime::cosmology::{CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 
@@ -184,7 +186,7 @@ pub struct BlockedPeriodic {
     eps_ko: f64,
     /// The cosmological lapse.
     gauge: Option<CosmoGauge>,
-    cards: Vec<Card>,
+    cards: Here<Card>,
     kernels: Vec<Kernels>,
     plan: PeriodicPlan,
     blocks: Vec<Block>,
@@ -236,13 +238,17 @@ impl BlockedPeriodic {
             all.push(card);
             kernels.push(Kernels { stage: k.get("cosmo_block_stage")?, primitives: k.get("cosmo_block_prim")? });
         }
-        let cards = all;
-        let speeds = if cards.iter().all(|c| c.name == cards[0].name) { vec![1.0; cards.len()] } else { stage::speeds(&cards, Z4C_FIELDS)? };
+        let speeds = if all.iter().all(|c| c.name == all[0].name) {
+            vec![1.0; all.len()]
+        } else {
+            stage::speeds(&all.iter().map(|c| stage::timed(c, Z4C_FIELDS)).collect::<Result<Vec<_>, _>>()?)
+        };
+        let cards = Here::new(0, all);
         let plan = PeriodicPlan::new(n, &options, &speeds)?;
         let what = "the periodic box";
         let on = plan.cards();
-        let halos = Post::new(&cards, &plan.halos(left_out != LeftOut::Wrapped), &on, &on, nf, what)?;
-        let mut mail = Mail::new(&cards, nf)?;
+        let halos = Post::new(&cards, speeds.len(), &plan.halos(left_out != LeftOut::Wrapped), &on, &on, nf, what)?;
+        let mut mail = Mail::new(&cards, nf, None)?;
         mail.fit(&cards, &halos.slots)?;
         let block = |(b, s): (usize, &Spot)| {
             let (card, stored) = (&cards[s.card], s.stored.points());
@@ -262,10 +268,10 @@ impl BlockedPeriodic {
     /// One classical RK4 step from time τ, as `GpuPeriodic::step`.
     pub fn step(&mut self, dt: f64, tau: f64) -> Result<(), String> {
         use RkStage::{First, Last, Middle};
-        let (params, half) = (self.params, tau + 0.5 * dt);
+        let (equations, half) = (stage::Equations::new(&self.params, self.eps_ko), tau + 0.5 * dt);
         for (k, (stage, c_out, c_acc, tau)) in [(First, 0.5 * dt, 0.0, tau), (Middle, 0.5 * dt, 2.0, half), (Middle, dt, 2.0, half), (Last, dt / 6.0, 1.0, tau + dt)].into_iter().enumerate() {
-            let numbers = stage::Numbers { p: &params, eps_ko: self.eps_ko, stage, c_out, c_acc };
-            self.halos.send(&self.cards, &mut self.mail, self.blocks.iter().map(|b| b.states[READ[k]].as_view()), self.left_out)?;
+            let numbers = stage::Numbers { equations, stage, c_out, c_acc };
+            self.halos.send(&self.cards, &mut self.mail, self.blocks.iter().map(|b| b.states[READ[k]].as_view()), Tag::new(What::Halos, 0, k), self.left_out)?;
             for (i, b) in self.blocks.iter_mut().enumerate() {
                 self.halos.deliver_near(&self.cards, &self.mail, i, &mut b.states[READ[k]].as_view_mut())?;
             }
@@ -319,7 +325,7 @@ impl BlockedPeriodic {
                     continue;
                 }
                 let (points, n, nf) = (place(piece), (self.plan.n + 2 * GHOST) as i32, self.nf as i32);
-                let (flags, kn) = (gauge_flags(numbers.p), kernel_numbers(numbers.p));
+                let stage::Equations { flags, numbers: kn, eps_ko } = &numbers.equations;
                 let (with_fluid, lapse, st) = (fluid as i32, self.gauge.is_some() as i32, numbers.stage as i32);
                 let c = self.gauge.map_or([0.0; 3], |g| g.lapse_coefficients(tau));
                 let mut l = card.gpu.stream.launch_builder(&kernels.stage);
@@ -327,7 +333,7 @@ impl BlockedPeriodic {
                 stored.iter().chain(&points).for_each(|v| {
                     l.arg(v);
                 });
-                l.arg(&n).arg(&nf).arg(&self.h).arg(&numbers.eps_ko);
+                l.arg(&n).arg(&nf).arg(&self.h).arg(eps_ko);
                 l.arg(&kn[0]).arg(&kn[1]).arg(&kn[2]).arg(&kn[3]);
                 l.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]);
                 l.arg(&with_fluid).arg(&lapse).arg(&c[0]).arg(&c[1]).arg(&c[2]);
@@ -349,7 +355,7 @@ impl BlockedPeriodic {
 
     /// The cards and the blocks on them, for the run's log.
     pub fn describe(&self) -> String {
-        run::describe(&self.cards, std::iter::once(&self.plan.spots[..]))
+        run::describe(self.cards.iter().map(|c| (c.number, &c.name[..], true)), std::iter::once(&self.plan.spots[..]))
     }
 
     /// Wait until every card has finished.

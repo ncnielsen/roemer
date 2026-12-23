@@ -6,7 +6,8 @@
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Condvar, Mutex, Weak};
+use std::thread::{current, ThreadId};
 
 /// A memory range an operation touches: address and bytes.
 pub(super) type Range = (usize, usize);
@@ -24,11 +25,38 @@ struct State {
     started: u64,
 }
 
-/// The operations of one stream that have not run yet.
+/// Which thread runs operations now, and how deeply nested: the queues made by one thread wait for each other, so one thread at
+/// a time runs them (another may wait for an event: the writer of `multi::link`).
 #[derive(Default)]
-pub(super) struct Queue(Mutex<State>);
+struct Turn(Mutex<(Option<ThreadId>, usize)>, Condvar);
+
+struct Turned<'a>(&'a Turn);
+
+impl Turn {
+    fn enter(&self) -> Turned<'_> {
+        let me = Some(current().id());
+        let mut t = self.1.wait_while(self.0.lock().unwrap(), |t| t.0.is_some() && t.0 != me).unwrap();
+        *t = (me, t.1 + 1);
+        Turned(self)
+    }
+}
+
+impl Drop for Turned<'_> {
+    fn drop(&mut self) {
+        let mut t = self.0.0.lock().unwrap();
+        t.1 -= 1;
+        if t.1 == 0 {
+            t.0 = None;
+            self.0.1.notify_one();
+        }
+    }
+}
+
+/// The operations of one stream that have not run yet.
+pub(super) struct Queue(Mutex<State>, Arc<Turn>);
 
 thread_local! {
+    static TURN: Arc<Turn> = Arc::default();
     /// The queues made by this thread, and the state of the random sequence that lets them run ahead (none: as late as allowed).
     static MINE: RefCell<(Vec<Weak<Queue>>, Option<u64>)> = const { RefCell::new((Vec::new(), None)) };
 }
@@ -58,7 +86,7 @@ static ALL: Mutex<Vec<Weak<Queue>>> = Mutex::new(Vec::new());
 
 impl Queue {
     pub fn new() -> Arc<Self> {
-        let q = Arc::new(Self::default());
+        let q = Arc::new(Self(Mutex::default(), TURN.with(Arc::clone)));
         let mut all = ALL.lock().unwrap();
         all.retain(|w| w.strong_count() > 0);
         all.push(Arc::downgrade(&q));
@@ -93,8 +121,15 @@ impl Queue {
         self.0.lock().unwrap().issued
     }
 
+    /// Whether the first `n` operations have run.
+    pub fn finished(&self, n: u64) -> bool {
+        let t = self.1.0.lock().unwrap();
+        t.0.is_none() && self.0.lock().unwrap().started >= n
+    }
+
     /// Run the first `n` operations (those that have not run yet), and what they wait for.
     pub fn finish(&self, n: u64) {
+        let _turn = self.1.enter();
         loop {
             let op = {
                 let mut s = self.0.lock().unwrap();
