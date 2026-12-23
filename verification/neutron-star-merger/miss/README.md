@@ -111,3 +111,19 @@ N = 96 and 128 agree with N = 64 at every common point of the coarsest box (91 1
 ## Not done
 The size of single second-order couplings (metric at the cells, stress-energy at the points, linear prolongation) was not measured (C6 of the plan). The drift was not compared with the separate study of one star, which had no results yet. Which step of the outer levels makes the torque (spatial stencil, third-order step,
 interpolation in time at the box edges) is unknown.
+
+## Part D, the judged pair: the outer spacing is not the cause (23 December 2026, 21:40)
+
+E1 and E2 differ in the spacing of the outer levels only (24 against 48; finest 0.75 in both). Judged by amendments 1, 4 and 5 of `PLAN.md`, tool `tools/judge_time.py`:
+
+| merger time, ms | r = 200 (judged) | r = 100 (beside) |
+|---|---|---|
+| E1 | 7.502 | 7.525 |
+| E2 | 7.452 | 7.522 |
+| **E2 − E1** | **−0.050** | −0.003 |
+
+- Hypothesis E asked for +0.48 ms or more and is **refuted** below +0.15 ms. The rule on r²ω at t = 600 says the same: −0.30 %, where E demands more than +0.35 %. The two rules and the two radii agree. Record ends 100 and 200 earlier: −0.048 and −0.049 at r = 200.
+- So doubling the outer spacing moves the merger by at most 0.05 ms at this resolution, and **the scatter of the old series (8.01, 8.08, 7.92 ms) is not explained by its outer grids**. The table of amendment 1 (clean N = 96 and N = 128 at 7.85 and 7.80 ms for p = 2) rested on E and falls with it:
+  nothing says any more that the planned series would meet marks 7a and 7d.
+- Limits: one pair, at a finest spacing of 0.75, twice N = 64's; a dependence that appears only on finer grids is not excluded. The waves are sampled every 12 in E2 and 6 in E1, and at r = 200 on spacings of 24 and 12.
+- Beside it, not judged: E1 merges 0.48 ms *earlier* than N = 64 (7.98 to 8.01), with η = 0.15 instead of 0.25 and half its finest resolution. E3 (E1 with η = 0.25) separates the two; E4 gives η alone.
