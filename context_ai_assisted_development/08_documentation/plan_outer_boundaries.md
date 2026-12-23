@@ -1,7 +1,7 @@
 # Outer boundaries that absorb and preserve the constraints (roadmap 7c)
 
 Plan of 23 December 2026, branch `plan/outer-boundaries`. Nothing in the solver has been changed.
-**Outcome: the recommended condition C failed its model, twice (section 10). Do not start step 3; the promise goes back to the Author.** Promised for 1.0: "absorbing
+**Outcome: the recommended condition C failed its model, twice (section 10). Decided (D66): today's boundary stays, moved further out by coarse levels; steps 1–7 are not carried out.** Promised for 1.0: "absorbing
 constraint-preserving outer boundaries" for the Z4c/CCZ4 trees, on the processor and the GPU with identical results.
 The model problem that decides whether the recommendation stands is in [`research/outer-boundaries/`](../../research/outer-boundaries/);
 its marks are section 8 here, committed before its code.
@@ -271,7 +271,7 @@ The judged baseline is the correct one. BL is run with the solver's own stencils
 ## 10. Outcome (23 December 2026)
 
 **C is not recommended: it is unstable on a cube, in every form tried.** By the stopping rule of section 7, option A (more coarse levels) is the practice, and the promise for 1.0
-goes back to the Author. No solver step has been started. Data: [`research/outer-boundaries/`](../../research/outer-boundaries/).
+went back to the Author, who chose it (below). No solver step has been started. Data: [`research/outer-boundaries/`](../../research/outer-boundaries/).
 
 ### The marks
 
@@ -309,7 +309,12 @@ and K1 at N = 24. C1 never reached a frozen choice.
 4. K̂'s speed √2 in today's band changes little: violation 0.069 instead of 0.068, returned lapse 5.1·10⁻⁵ instead of 8.9·10⁻⁵ at the finest spacing. No case for a breaking change by itself.
 5. **Constraint damping must not act on boundary points that follow the bulk equations.** Today's band does not use it there, so the solver is safe.
 
-### What the Author has to decide
+### The decision (D66, the Author, 23 December 2026): choice 1
+
+Today's boundary (Sommerfeld) stays for 1.0, moved further out by coarse levels, with a measured rule in the guide for how far (section 11). "Constraint-preserving" leaves the promises for 1.0. A spherical boundary (choice 2)
+may be looked at after 1.0 if somebody needs it. Still open for the rule: the four runs of section 11 and, from their marks, the guide's paragraph.
+
+### The choices as they were put to the Author
 
 | | Choice | Consequence |
 |---|---|---|
