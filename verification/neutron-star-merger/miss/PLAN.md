@@ -1,0 +1,64 @@
+# Why the merger misses its mark: plan of the diagnosis
+
+Written 23 December 2026, before the analyses below were made. Nothing here moves a mark: soft check 7 stays **failed** whatever this finds.
+The marks and the measuring method are those of `../plan_series.md`; every other number made here is a diagnostic, not a judgement.
+
+## The question
+Merger times 8.01, 8.08, 7.92 ms at N = 64, 96, 128 (mark 7.80 ± 0.09 ms at N = 128, and monotonic convergence), frequency 1297 to 1309 Hz at N = 64 (mark 1340 ± 20).
+0.12 ms is 24 M☉ of 1610, and at the merger time's sensitivity to the angular momentum about 0.1 % of J. So small errors matter, and many are candidates.
+
+## Already known when this was written (not predictions)
+- Everything in `../results/README.md` and `../plan_series.md`.
+- From reading the papers for this plan: the published merger times at a spacing near ours scatter by more than the miss: GR-Athena++ 7.28 ms (554 m), BAM with
+  WENO-Z 7.83 ms and BAM with the entropy-limited scheme 8.48 ms (both 461 m), all in one figure (Cook et al. 2023, Fig. 19). An older series of the same
+  data set, BAM with CENO (Thierfelder et al. 2011, arXiv:1104.4751, sec. VI, "Metric waveforms"), gives 7.12, 7.32, 7.47, 7.59 ms in retarded time at 460, 370, 290, 230 m, still rising.
+- The same paper varies the shift's damping η: larger η merges earlier; the phase at the merger differs from η = 0 by 0.43, 0.90, 2.25, 3.20 rad for η = 0.1, 0.3, 0.6, 0.9 (at 370 m). We use 0.25, GR-Athena++ 0.67.
+
+## Hypotheses, analyses, and what each would show
+
+**A. Do both sides measure the same thing?**
+- A1. *The published curves.* Fig. 19 and Fig. 18 of Cook et al. are vector drawings: take the curves from the drawing's own coordinates (better than the pixel reading used so far) and repeat the
+  marks from them: merger lines, frequency where the line crosses the curve, phase differences. If the marks were misread, lines and curves will say so. *Prediction:* the times agree with the pixel reading to 0.02 ms.
+- A2. *Definitions.* Vary what the papers leave open: mass in r* and in the frequency (2.998 or 3.030), coordinate or areal radius, extraction radius 100 to 400 and extrapolation, cut-off, integration order,
+  peak of |h| against peak of |ψ₄|. True (definition explains the miss) if one admissible variant moves all runs by more than 0.09 ms or 20 Hz; *prediction:* none does, at most 0.03 ms and 15 Hz.
+- A3. *Extraction.* Peak time in retarded time against radius, and amplitude and phase against 1/r. The wave at r = 400 has a wavelength of about 110 to 230 on a spacing of 12 to 16. True if the merger time's
+  spread over the radii 200 to 400 exceeds 0.05 ms, or if the spread between runs shrinks at a smaller radius. *Prediction:* false.
+
+**B. When do the runs part from each other and from the published ones?**
+- B1. Orbital phase of the tracks and GW phase at each radius against time, pairwise; the curve of ω̇ against ω, which does not depend on time and phase offsets. Early parting (t < 200): initial data and gauge settling. A kink at t = 96 or
+  426 to 432: the boxes' merging. Growth like the inspiral's own instability (a small early offset amplified): dissipation or initial energy and angular momentum. Late parting: tides, contact, the shock.
+  *Prediction:* steady growth without a kink at the boxes' merging; the coarse run parts from the others from the start.
+- B2. The same against GR-Athena++ (N = 64, and N = 96 and 128 rebuilt from the phase differences of the drawing) and the two BAM runs.
+- B3. Energy against angular momentum, E_b(j), from ψ₄'s modes, against Fig. 18, and j at the merger. If our runs follow the published curve and only the time along it differs, the *rate* of loss or numerical dissipation is
+  the matter; if they leave the curve, the conservative dynamics (tides, stars' structure) is.
+
+**C. What in the numerics makes the difference?** Existing pairs of runs that differ in one thing:
+- C1. *Dissipation:* `bns_n64_ko01_failed` (0.1) against `bns_n64` (0.5), same grid and build family; both passed the merger. True if the time moves by more than 0.05 ms. *Prediction:* 0.1 merges later or equal; no more than 0.05 ms.
+- C2. *Rest-mass loss at the surface:* 0.9 against 0.9.3 (`keep_density`). Known: 0.024 ms. Too small to be the cause at N = 64; at N = 128 the loss was 1.6 times larger, so up to 0.04 ms.
+- C3. *Rest mass of the initial data on the grid:* 3.24801, 3.24913, 3.24954 against 3.25001. Point values at the cell centres are taken as cell means. If the deficit falls as h² it is the quadrature; its angular momentum deficit then has the size of the
+  miss (0.06 % at N = 64). *Prediction:* it goes as h², so it converges and cannot explain N = 128 (0.015 %).
+- C4. *The stars before the merger:* ρ_max(t), drift and oscillation, in the three runs, beside the drift of one star in equilibrium (separate study). A steady fall of ρ_max means an expanding star, larger tides, an earlier merger.
+  *Prediction:* drift falls with the spacing and has the wrong sign to explain a late merger.
+- C5. *Time step:* `bns_expB_cfl0125` branches after the merger; it can say nothing about the inspiral unless its record begins before t = 1600. To be checked first.
+- C6. *Second-order couplings:* metric at the cells as the mean of eight corners, stress-energy at the points as the mean of eight cells, linear prolongation at box edges. They act as h² ∇²/8. Read the code; judge the size on a TOV star, where the balance is exact.
+
+**D. New runs on the processor at low resolution**, with initial data made by the exporter if it can be built. The series files' grids scaled to N = 32, 40 and 48 (spacings 0.75, 0.6, 0.5), t_end about 2100 (or 1900 if too slow), same scheme.
+The cost goes as N⁴; at N = 48 about 12 h on 8 threads. Each variant changes **one** thing against a base run at the same N:
+- D0. the base at N = 32, 40 (48 if the first two are of use): continues the clean series downwards. With N = 64 it gives an order without paying for anything.
+- D1. η = 0.5 (0.67 would break η Δt ≤ 2 on the coarsest level; with one coarse level fewer it is allowed).
+- D2. dissipation 0.1.
+- D3. the common region at the finest spacing (one static box over both stars, as GR-Athena++): the moving and merging boxes.
+- D4. half the time step.
+A hypothesis counts as **shown at low resolution** if its variant moves the merger time by more than 0.09 ms and in the direction that closes the gap, and as **excluded at that resolution** if it moves it by less than 0.03 ms.
+What happens at N = 32 need not hold at 128; so a shift found there is reported with the spacing and, if there are two spacings, with its trend.
+*Predictions:* D0 merges later or irregularly as N falls (as our N = 64 against 128); D1 earlier by about 0.1 to 0.2 ms; D2 less than 0.05 ms; D3 less than 0.05 ms; D4 less than 0.03 ms.
+
+## Stopping rules
+- No variant is added because the result of another displeased; additions are written here as amendments with the reason, before they run.
+- If N = 32 fails or does not hold the stars together to the merger, N = 40 is the lowest; if N = 40 fails too, part D stops.
+- At most 8 threads in all; no run beyond 24 h; D stops when the base pair and D1 to D4 at one resolution are done, or on 25 December at noon.
+- If a fault of the program appears: a failing test first, the repair in its own commit, and a list of the runs it changes.
+
+## The initial data (part B of the task)
+LORENE built from its public source without root, `lorene-export` against it, then the N = 64 points evaluated and compared with the values used by all earlier runs. **Agreement** means: relative difference of each field below 1e-10 of the field's largest value
+(two builds of the same spectral sums). Above that, say how far and in which fields, and do not export N = 96 and 128 before it is understood. If they agree: export for `series_014_n96` and `_n128`, and `roemer check` for both.
