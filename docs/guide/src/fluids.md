@@ -425,8 +425,12 @@ rest mass 1.506, as published.
 
 ## Checks
 
-The fluid is validated against Font et al. 2002, Baiotti et al. 2005, Cook et al. 2023 and Bernuzzi et al. 2014, and
-by tests from a one-dimensional shock tube up to a star coupled to Z4c; results:
+The fluid is compared with Font et al. 2002, Baiotti et al. 2005, Cook et al. 2023 and Bernuzzi et al. 2014, and
+tested from a one-dimensional shock tube up to a star coupled to Z4c. Not every comparison passes. The shock tube and
+the collapse of an unstable star meet their marks. Three comparisons fail: the central density of a star at rest
+coupled to Einstein's equations (Font et al.), the migration of an unstable star (Font et al.; Thierfelder et al. 2011)
+and a binary neutron-star merger (Cook et al.: merger time, frequency and convergence; the amplitude is inside its
+mark). A published merger with magnetic fields and neutrinos fails too. All numbers and marks:
 [Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html). What you can check in your own run:
 
 **Oscillation frequencies.** Even a star in equilibrium doesn't sit perfectly still on a grid: the
