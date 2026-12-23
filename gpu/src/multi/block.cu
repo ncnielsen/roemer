@@ -45,24 +45,25 @@ extern "C" __global__ void z4c_rk4_block_inner(const double* __restrict__ x, con
     for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, (long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
 }
 
-// Point j of the list (m points): all fields of storage index at[j] to slot[j] of the card's outgoing mail.
+// Point j of the list (m points): all fields of storage index at[j] to slot[j] of the card's outgoing mail. Field f of point p is
+// u[f·sf + p·sp]: one field after another (sp = 1), or a point's fields together (sf = 1).
 extern "C" __global__ void block_pack(double* __restrict__ mail, const double* __restrict__ u,
                                       const int* __restrict__ at, const int* __restrict__ slot,
-                                      long npts, int m, int nf) {
+                                      long sf, long sp, int m, int nf) {
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= (long)m * nf) return;
     int j = t / nf, f = t % nf;
-    mail[(long)slot[j] * nf + f] = u[(long)f * npts + at[j]];
+    mail[(long)slot[j] * nf + f] = u[(long)f * sf + at[j] * sp];
 }
 
 // The reverse: from the incoming mail into the halo.
 extern "C" __global__ void block_unpack(double* __restrict__ u, const double* __restrict__ mail,
                                         const int* __restrict__ at, const int* __restrict__ slot,
-                                        long npts, int m, int nf) {
+                                        long sf, long sp, int m, int nf) {
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= (long)m * nf) return;
     int j = t / nf, f = t % nf;
-    u[(long)f * npts + at[j]] = mail[(long)slot[j] * nf + f];
+    u[(long)f * sf + at[j] * sp] = mail[(long)slot[j] * nf + f];
 }
 
 // A brick of px × py × pz points, all nf fields, from one place to another. A place: the index of the brick's first point, the
