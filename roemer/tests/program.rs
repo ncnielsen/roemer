@@ -188,6 +188,35 @@ fn what_is_replaced_or_not_written_is_said() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// `roemer check` says what the run's log says before the first step: about which star's box the shell of `constraints` lies,
+/// an `r_out` beyond the level's points, and (format 2) a sphere too near the coarsest level's face.
+#[test]
+fn check_says_where_the_shells_lie() {
+    let d = folder("shells");
+    let star = |x: &str| format!("[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [{x}, 0.0, 0.0]\n");
+    let file = |grid: &str, stars: &str, observe: &str| format!("format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n{grid}\n[initial_data]\nkind = \"stars\"\n{stars}[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"constraints\"\n{observe}\n");
+    let chains = "[grid.chains]\nfrom = 1\npoints = 21";
+    let hole = "format = 2\n[grid]\nspacing = 0.5\npoints = 21\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.25, 0.25, 0.25]\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"adm\"\nradius = 3.5\n";
+    for (name, file, says) in [
+        ("two", file(chains, &(star("-10.0") + &star("10.0")), ""), Some("two: note: [[observe 1]] constraints: level 2 has a box per star; the shell lies about the middle of star 1's box")),
+        ("coarse", file(chains, &(star("-10.0") + &star("10.0")), "level = 1"), None),
+        ("one", file("follow = 1", &star("0.0"), ""), Some("one: note: [[observe 1]] constraints: the box of level 2 follows the star; the shell lies about its middle")),
+        ("still", file("", &star("0.0"), ""), None),
+        ("cut", file("", &star("0.0"), "r_out = 9.5"), Some("cut: note: [[observe 1]] constraints: r_out = 9.5 reaches beyond the points of level 2")),
+        ("near", hole.to_string(), Some("near: warning: [[observe 1]] adm: the sphere of radius 3.5")),
+    ] {
+        std::fs::write(d.join(format!("a/{name}.toml")), file).unwrap();
+        let o = roemer(&d, &["check", &format!("a/{name}.toml")]);
+        let (out, err) = (text(&o.stdout), text(&o.stderr));
+        assert_eq!(o.status.code(), Some(0), "{name}: {out}{err}");
+        match says {
+            Some(s) => assert!(out.contains(s), "{name}: {out}"),
+            None => assert!(!out.contains("constraints:"), "{name}: {out}"),
+        }
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 /// The exit codes: 0 done, 1 refused before anything ran (or a command's own work failed), 3 a run failed (the others
 /// were run). What went wrong is on stderr and none of it on stdout. (2: `what_a_command_does_not_know_is_refused_by_name`.)
 #[test]

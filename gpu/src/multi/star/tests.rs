@@ -992,6 +992,14 @@ fn two_stars_on_several_cards_have_the_processors_constraints() {
     run_on_cards_and_processor("two_stars", &text, &["fluid", "constraints"], true);
 }
 
+/// One star whose box follows it: the `constraints` shell lies about that box; it moves by a coarse cell on the way.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn a_followed_star_on_several_cards_has_the_processors_constraints() {
+    let text = "format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\nfollow = 1\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [0.0, 0.4, 0.0]\nvelocity = [0.0, 0.5, 0.0]\n[evolution]\nt_end = 1.5\n[[observe]]\nkind = \"track\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.25\n";
+    run_on_cards_and_processor("followed_star", text, &["track", "constraints"], true);
+}
+
 /// F4-f: GR24's run on two cards, and stopped there, on three, and on the processor.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]

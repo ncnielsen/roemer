@@ -63,7 +63,8 @@ fn run_file_on_both(tag: &str, text: &str, series: &[&str]) {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// `[grid] boundary = "periodic"` of a vacuum run (a black hole on one grid) on the GPU: the processor's values.
+/// `[grid] boundary = "periodic"` of a vacuum run (a moving black hole on one grid, about a centre of its own) on the GPU:
+/// the processor's values.
 #[test]
 fn a_periodic_run_file_equals_the_processors() {
     if !gpu_available() {
@@ -75,12 +76,14 @@ format = 3
 [grid]
 spacing = 0.2
 points = 17
+centre = [1.0, -0.4, 0.2]
 boundary = "periodic"
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
 mass = 0.5
-position = [0.05, 0.05, 0.05]
+position = [1.05, -0.35, 0.25]
+momentum = [0.1, 0.0, 0.0]
 [gauge]
 initial = "pre-collapsed"
 [evolution]

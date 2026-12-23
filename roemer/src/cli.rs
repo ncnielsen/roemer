@@ -682,9 +682,13 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                     (true, false) => registry.check_layout(rf),
                     (true, true) => registry.check_layout(rf).and_then(|_| registry.build(rf).map(|_| ())),
                 };
-                if let Err(e) = r {
-                    bad.push(format!("{name}: {e}"));
-                    eprintln!("{}", bad.last().unwrap());
+                match r {
+                    Err(e) => {
+                        bad.push(format!("{name}: {e}"));
+                        eprintln!("{}", bad.last().unwrap());
+                    }
+                    // (what the run's log will say before its first step)
+                    Ok(_) => numerical_relativity::run::runner::notes_before(rf).iter().for_each(|w| println!("{name}: {w}")),
                 }
             }
             for (f, text) in &specs_gh {
