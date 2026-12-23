@@ -1,7 +1,7 @@
 # Numbers that differ from a paper's: errata and other papers
 
 Decision D72: where our number differs from a published one and the paper's number may be the cause, look first for an erratum by the authors, then for other papers that
-give or dispute the number. This file is that search (23 December 2026, literature only, no runs). Rerunning and writing to authors come later.
+give or dispute the number. This file is that search (23 December 2026), followed by a survey of the tools the authors used, with the first cheap runs of them. Letters to authors come later.
 
 **Rules of reading.** "The numbers differ" is all a row says by itself. Most differences are our own. Classes, always for the *cause named in the row*:
 **shown** (follows from published text or algebra that anybody can repeat), **likely** (several independent signs, no proof), **open**.
@@ -29,13 +29,13 @@ Every number below was read in the paper's own source (arXiv TeX) unless marked 
 
 | | Quantity | Ours | Theirs, with source | Erratum | Other papers | Reading |
 |---|---|---|---|---|---|---|
-| 1 | Solitonic boson star S-170 (σ₀ = 0.2, A = 0.17): μM | 0.713056 | **0.7134**, E23 Table 1 (v1, v2, v3 the same); 0.713, H21 Table 1 (v1, the only version) | none found | 0.713 in four more papers; 0.7134 in one, whose own compactness and radius give 0.7130 | 0.7134 is high in its last digits: **likely**. H21 agrees with us |
-| 2 | Proca star PS1 (ω = 0.95): μ²Q | 0.862250 | **0.864**, S17 Table I (v1, the only version) | none found | 0.864 again in one paper of the same group; no independent value found | 0.864 is high by about 0.002: **likely** (trend of the table's own numbers) |
+| 1 | Solitonic boson star S-170 (σ₀ = 0.2, A = 0.17): μM | 0.713056 | **0.7134**, E23 Table 1 (v1, v2, v3 the same); 0.713, H21 Table 1 (v1, the only version) | none found | 0.713 in four more papers; 0.7134 in one, whose own compactness and radius give 0.7130 | 0.7134 is high in its last digits: **shown** as far as public programs can: two by E23's first author give 0.71305. H21 agrees with us |
+| 2 | Proca star PS1 (ω = 0.95): μ²Q | 0.862250 | **0.864**, S17 Table I (v1, the only version) | none found | 0.864 again in one paper of the same group; no independent published value found | 0.864 is high by about 0.002: **likely** (trend of the table's own numbers; a public program by another group gives 0.86225) |
 | 3 | PS2 (ω = 0.90): μM, μ²Q | 1.035375, 1.062473 | 1.036, 1.063, S17 Table I | none found | the same in papers sharing authors | **open**; 0.63 and 0.53 units of the last digit, no more than a table rounded up |
 | 4 | H21 eq. 25 (Φ′), pressure term | with 1/(1 − 2m/r) | without it | none by the authors | corrected in arXiv:2311.16251; right form also in arXiv:2510.13988 eq. for α′/α | missing factor in print: **shown**. Its Table 1 was not computed with it |
 | 5 | Magnetised merger: peak field for E_mag = 2.5·10⁴⁹ erg | 5.2·10¹⁶ G with P_cut = 0.4 max P; 3.6·10¹⁶ G with 0.04 | text: 0.4 max P **and** 3.6·10¹⁶ G, W26 Sec. II (v1 and v2 the same) | none found | 0.04 max P in two earlier papers with a common author; their E/B² favours 0.04 | text and numbers do not fit together in our set-up; cut-off 0.04 meant: **likely**; a factor 2 in the energy is not excluded |
 | 6 | D18: damping of Θ | 2κ | evolution equation prints κ | none found | 2κ (κ₂ = 0) in arXiv:1307.7391 and CH12 | misses a factor 2 against the paper's own K equation: **shown** for the print, **open** for the code they ran |
-| 7 | Gauge wave in the puncture gauge | lapse wave stays (A = 0.01), lapse → 0 (A = 0.1) | CH12 Fig. 8, Sec. IV D: γ_yy − 1 dies out | none found | arXiv:2101.08289: runs to 1000 with this gauge at A = 0.01; no clean convergence at A = 0.1 (two-dimensional) | **open**; what is published is about the metric, not the lapse |
+| 7 | Gauge wave in the puncture gauge | lapse wave stays (A = 0.01), lapse → 0 (A = 0.1) | CH12 Fig. 8, Sec. IV D: γ_yy − 1 dies out | none found | arXiv:2101.08289: runs to 1000 with this gauge at A = 0.01; no clean convergence at A = 0.1 (two-dimensional) | **open**; the published curve is of the metric; the lapse is mentioned only in words, in the conclusions |
 | 8 | Expanding Gowdy: end | t = 14, 16, 17 | "around T ≈ 30", D18 Sec. 7 (curves end at 20 to 28 and later) | none found | GRChombo (arXiv:1503.03436): about 30, BSSN and CCZ4. One code in B08: t = 13, second order | **our own: likely** |
 | 9 | Unstable star, migration: maxima of ρ_c | 0.32, 0.20, 0.17, 0.16; 0.82, 0.66, 0.66 ms | 0.42, 0.31, 0.26, 0.23; 0.84, 0.76, 0.75 ms (read from Font et al. Fig. 9, Thierfelder et al. Fig. 5) | none found | three more codes state agreement with these | **our own: likely** |
 | 10 | Z4c gauge wave, A = 0.1, harmonic slicing | runs on; error 90 times smaller | D18: crashes; CH12: no crash | none found | the two papers differ from each other | **open**; formulations and orders differ |
@@ -90,7 +90,7 @@ Not judged yet: the head-on collisions of black holes (Sperhake et al. 2011) and
 
 *Other papers.* Sanchis-Gual et al., arXiv:1806.07779, repeats M and Q of PS1–PS3 (same group). Shen et al., arXiv:1701.00192, Table I, prints 0.849, 1.036, 1.039 for the masses and no Q (two common authors).
 In Herdeiro et al., arXiv:2605.13965, the pairs (0.95, 0.849), (0.90, 1.072) belong to *magnetic* ℓ = 1 stars, not to these. Santos et al. 2404.07257, Lopes 2609.12773, Mio & Alcubierre 2508.09081 (charged stars) and
-Diez-Tejedor et al. 2606.13785 print no Q at ω = 0.95. **No independent published value of the charge was found.**
+Diez-Tejedor et al. 2606.13785 print no Q at ω = 0.95. **No independent published value of the charge was found**; a public program by another group gives ours (see "The authors' own tools").
 
 *The table's own trend* (our arithmetic; can be repeated with a pocket calculator). Equilibrium stars obey dM = ω dQ, so the binding energy is Q − M = ∫(1 − ω)dQ. In the Newtonian limit 1 − ω ∝ Q² (scaling symmetry
 of the Schrödinger–Poisson system), so f = (Q − M)/(Q(1 − ω)) starts at 1/3 for ω → 1 and falls as the maximum mass is approached.
@@ -147,6 +147,7 @@ CH12 find no crash for Z4c with harmonic lapse and κ₁ = 1, D18 a crash; CH12 
 CH12, Fig. 8 (caption): "γ_yy − 1 is plotted at times 0, 2, 6 and 14 … With puncture gauge and η = 2 the gauge wave is rapidly suppressed … With η = 0 the code crashes soon after t = 7.2." The gauge is ∂_tα = −2αK̂ + β·∂α, ∂_tβ = Γ̃ − ηβ + β·∂β: as in our plan.
 For their wave along x the initial data have γ_yy = 1, so the axis or the label of the figure cannot be meant literally.
 Daszuta et al. 2021 (arXiv:2101.08289, GR-Athena++, Z4c, same gauge, "crucial" η = 2) run to 1000 at A = 0.01 with second-order convergence, call the shifted case identical, and report no clean convergence at A = 0.1 in two dimensions. They show no lapse.
+CH12's conclusions say that the puncture gauge "rapidly pushes the lapse to a constant, and the shift to zero", but give no number or curve of it.
 A comparison that can be judged: γ_xx of ours against CH12's Fig. 8, with a mark set on the metric.
 
 ### 9. The migration
@@ -169,8 +170,82 @@ Energy: "in the r → ∞ limit the extracted energy is 3.52 %", with no unit; o
 
 Dolan's Table I is a separated, mode-by-mode calculation. East 2017 (arXiv:1705.01544, Table I, time evolution, the same M μ = 0.4, m = 1, a = 0.99): 2.36·10⁻⁴ at low resolution, 2.31·10⁻⁴ extrapolated, stated truncation error ≲ 5 %. The two agree within that error; ours is 2.3 % below East's extrapolated value.
 
+## The authors' own tools
+
+D72, second step: before anybody writes to authors, the paper's case is run with the tool the authors used, in its latest version. This is the survey (23 December 2026), with the runs that take minutes already done.
+Programs were read and run outside this repository; nothing of them is in it. "Not found" means: not named in the paper, and not found by searching GitHub, Bitbucket and Zenodo. Efforts are estimates, not measurements.
+
+### Done: the boson stars (row 1)
+
+E23 says that its single stars come from "a shooting algorithm" described in H21 and names no repository. Its first author has two public programs that solve these stars, and has published waveform files of the same stars in binaries. Which version made the table is not known.
+Set-up: σ₀ = 0.2, μ = 1, amplitude A at the centre. Mass and frequency:
+
+| Program | S-170 | S-160 | S-147 | S-100 |
+|---|---|---|---|---|
+| E23 Table 1 | **0.7134**, 0.4392 | **0.5368**, 0.5375 | **0.3606, 0.6784** | **0.2701**, 0.8506 |
+| ours | 0.7130555, 0.4391611 | 0.5365687, 0.5374946 | 0.3608332, 0.6780100 | 0.2699238, 0.8505863 |
+| (a) first author's 1D solver, gravity set to general relativity | 0.7130555, 0.4391611 | 0.5365687, 0.5374946 | 0.3608332, 0.6780100 | 0.2699238, 0.8505863 |
+| (b) star solver in the first author's branch of GRChombo, 300 000 points, radius 1024 | 0.7130536, 0.4391612 | 0.5365670, 0.5374947 | 0.3608321, 0.6780101 | 0.2699231, 0.8505863 |
+| (c) Marks' solver, 10 001 and 40 001 points to R = 100 | 0.7130555, 0.4391611 | 0.5365687, 0.5374946 | 0.3608332, 0.6780100 | 0.2699238, 0.8505863 |
+| (d) mass in the authors' waveform files | 0.7134 | – | 0.3608331612 (GRChombo file) | – |
+
+(c) also gives our charge 1.0469783, r₉₉ = 3.9723 and largest m/r = 0.22167 for S-170.
+
+- **The authors' tools do not give the printed masses; they give ours.** For S-147 the authors' own later data file has our value to all seven digits, not the 0.3606 of the table.
+- *Trace.* Solver (b) on coarse grids is off by amounts of the printed size and, except for S-160's mass, in the printed direction. Domain 512, spacing 0.063: 0.7134, 0.5364, 0.3607, 0.2700, frequencies 0.4391, 0.5379, 0.6783, 0.8506.
+  None of the pairs of point number (5000 to 300 000) and radius (512 to 4096) that were tried gives all eight printed numbers. A coarse radial grid is therefore **possible, not shown**. The branch's example files use 300 000 points and four times the box length, which gives 0.71305 for S-170.
+- Reading of row 1: a last-digit matter in E23's table, **shown** as far as the authors' public programs can show it. No statement of E23 depends on it.
+- H21's own solver for these stars is not public as far as found; the first author's repository has the mini boson star and the Proca star only. H21's 0.713 agrees with ours anyway.
+
+*Versions.* (a) `tamaraevst/boson_star_st_solver`, commit bf910a5e, 3 October 2023, MIT, C; `src/single_massless.c`, α₀ = β₀ = φ₀ = 0, 128 001 points to 300, threshold 10⁻¹⁴.
+(b) `tamaraevst/GRChombo`, branch `boson_star`, commit 28ba6155, 14 May 2025, BSD-3, C++; class in `BosonStars_R/SingleStar`, called unchanged from a short driver of ours.
+(c) `GarethAMarks/Spherical_BS_Evolver`, commit 9a755946, 4 December 2026, C++, no licence stated. (d) `tamaraevst/Boson-star-waveforms`, commit 0e1b0604, 19 May 2025, MIT. All built with g++/gcc -O2, no system packages.
+
+### Done: the Proca stars (rows 2 and 3)
+
+S17 solves the static stars "numerically" and names no program; none was found. The nearest public one is by the first author of H21, another group: `ThomasHelfer/BosonStar`, commit 43861826, 16 August 2022, MIT, Python.
+This is an independent check, **weaker evidence** than the authors' own tool. The program prints no charge: Q was integrated from its profiles by us (the normalisation reproduces PS2's charge to all digits below).
+
+| | S17 | this program, tolerance 10⁻¹¹ | ours |
+|---|---|---|---|
+| PS1, ω = 0.95: μM, μ²Q | 0.849, **0.864** | 0.8492253, **0.8622498** (outer radius 64) | 0.8492253, 0.8622498 |
+| PS2, ω = 0.90: μM, μ²Q | 1.036, 1.063 | 1.0353745, 1.0624734 (outer radius 40) | 1.0353745, 1.0624734 |
+
+- **0.864 is not reproduced.** A small outer radius raises Q, but M with it: radius 50 gives 0.84923, 0.86225; 40 gives 0.84936, 0.86238; 30 gives 0.858, 0.870. So a short grid does not give 0.849 together with 0.864.
+- PS2 stays what it was: 1.035 and 1.062 against 1.036 and 1.063, as a table rounded up would have it.
+- Only the authors can say more; their solver would be the first thing to ask for.
+
+### Survey of the rest
+
+"32 threads" is the Linux machine with 122 GB and one RTX 4090; "laptop" has 4 cores and 31 GB.
+
+| Case | Authors' program | Public? Latest version, licence, language | Paper's own set-up public? | Can it run here? | What would be run, and what decides |
+|---|---|---|---|---|---|
+| Magnetised merger (row 5, W26) | IllinoisGRMHD with tabulated matter, in the Einstein Toolkit; FUKA initial data; THC_M1 neutrinos | Toolkit: yes, latest tag ET_2026_05. The version with tables: a public development repository (`leowerneck/Tabulated_EOS_IllinoisGRMHD`); not checked whether it is W26's. The program that integrates E_mag: not found | not found | the merger: no (finest spacing 177 m, M1). Field on the initial stars only: yes, 32 threads; 1–2 days of work, hours of computing | The toolkit's seeding on the FUKA stars with cut-off 0.4 and 0.04, peak field and energy at once. Ours confirmed → the paper's text and numbers do not fit; theirs → our integral is at fault. It **cannot** tell which cut-off was used: that is one line in their parameter file |
+| D18: Gowdy, Z4c gauge wave, noise, Θ (rows 6, 8, 10, 11) | own code; the paper's source names the lattice library LATfield2 only in a macro | library: yes (`daverio/LATfield2`, July 2023, C++); the Einstein code: not found | no | the authors' code: no. Instead GR-Athena++: yes, laptop | see below; weaker evidence |
+| CH12: gauge wave in the puncture gauge (row 7) | AMSS-NCKU | yes: `xiaoqu0000/NR-amssncku`, October 2026, LGPL-2.1, C++/Fortran/CUDA, needs MPI; Z4c included | no; no gauge-wave set-up found by file name, the documented use is black holes | builds on 32 threads, probably; the periodic test would have to be written into it: 2–4 days | γ_yy − 1 and **the lapse** at T = 0, 2, 6, 14, A = 0.1 and 0.01, η = 2. First do it with GR-Athena++ |
+| Migration, star at rest (rows 9, 13) | Font et al.: early Cactus code; Thierfelder et al.: BAM | the Cactus code lives on as GRHydro in the Einstein Toolkit (public); BAM: no public source found | Font: no. The star is defined by four numbers | GRHydro: yes, 32 threads; 1–2 days for the toolkit, then hours to a day | maxima of ρ_c. Toolkit gives 0.42, 0.31 → ours is wrong, compare atmosphere and reconstruction; it gives ours → very unexpected |
+| Neutron-star merger (row 12) | GR-Athena++ | **yes**: `computationalrelativity/gr-athena`, commit f534ca0f, 18 September 2026, BSD-3, C++ | initial data: yes (LORENE, public); parameter file: not found, a generator for LORENE binaries is included | coarse only, 32 threads; days of computing | merger time and frequency at our spacing. Same as ours at the same spacing → resolution, nothing to dispute |
+
+**Found in the toolkit itself, for row 5.** The parameter file of the toolkit's thorn `Seed_Magnetic_Fields` (WVUThorns, commit 0f418f18) describes `P_cut` as "Typically set to 4% of the maximum initial pressure", and the thorn has the exponent n_s and the factor for the distance from the axis that W26's formula has (the plain radius squared, once A_x and A_y are turned into A_φ).
+This is the seeding that belongs to the evolution code W26 names. W26 does not name the thorn. It is a further sign for 0.04; the reading stays **likely**.
+
+**One tool for four rows: GR-Athena++.** It is public, and its generator `z4c_awa_tests.cpp` has robust stability, linear waves, gauge waves (plain, shifted, two-dimensional) and the polarised Gowdy wave, for Z4c, with the lapse and shift coefficients as parameters. It is also the code of row 12, and by the group of arXiv:2101.08289 (row 7).
+For rows 7, 8, 10 and 11 it is an independent code and not the authors': if it agrees with the papers, we trace our difference; if it agrees with us, the authors of D18 and CH12 can be asked with two codes in hand.
+Not checked yet: which packages it needs here, and whether the expanding Gowdy direction is ready to use (the default start time is that of the collapsing one). GRChombo's public version has no Gowdy or gauge-wave example.
+
+### Order recommended
+
+1. Boson stars, Proca stars: done.
+2. GR-Athena++, gauge wave in the puncture gauge, A = 0.01 and 0.1 (row 7). About half a day of work including the build, minutes of computing. It also settles our own sentence about the lapse.
+3. The same build: Z4c gauge wave at A = 0.1 with harmonic slicing, expanding and collapsing Gowdy, noise (rows 8, 10, 11). Half a day to a day.
+4. Einstein Toolkit: migration and star at rest (rows 9, 13); then, with the same build, the field on the merger's initial stars (row 5).
+5. The coarse neutron-star merger with GR-Athena++ (row 12), only if our own resolution study leaves the question open.
+6. AMSS-NCKU itself (row 7) only if step 2 disagrees with the paper.
+
 ## Left for the next steps of D72
 
 - Correct the statements listed under "What this says about our own statements" (not done here).
 - Rerun when the code is solid: rows 7 (mark on the metric), 8, 9, 12.
-- Candidates for a letter, in this order: W26 (row 5: which cut-off, which energy); S17 (row 2); E23 (row 1). H21's eq. 25 has been corrected in print by others.
+- Run the authors' tools, or the nearest public ones, in the order given above.
+- Only then letters. Candidates, in this order: W26 (row 5: which cut-off, which energy; no run can settle it); S17 (row 2); E23 (row 1: their public programs give our masses). H21's eq. 25 has been corrected in print by others.
