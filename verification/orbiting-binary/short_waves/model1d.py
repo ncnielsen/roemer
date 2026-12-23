@@ -44,7 +44,7 @@ def step_matrix(h0, n0, n1, eps0, eps1, ky=0., order=2, speed=1.):
             return K @ y + B @ p
         y = rk4(A1, y, dt / 2, fill)
     out = new.copy(); off = (n0 - 1) // 2 - (n1 - 1) // 4
-    for c in range(4, n1 - 4, 2):                   # injection
+    for c in range(6, n1 - 6, 2):                   # injection
         for o0, o1 in ((0, 0), (n0, n1)): out[o0 + off + c // 2] = y[o1 + c]
     return np.vstack([out, y, u0]), dt
 def modes(*a, **k):

@@ -1,10 +1,11 @@
 //! Short waves trapped in a refined box, on flat space (verification/orbiting-binary/short_waves/PLAN.md, set 1): a burst of
 //! narrow pulses in every field near the centre of a coarse box with one refined box, the program's own [`RefinedTree`].
-//! Usage: `short_waves_flat OUT H0 N0 N1 EPS T_END` (N1 = 0: no refined box). Writes a text table: t, then γ̃_xx − 1, γ̃_xy, α − 1,
+//! Usage: `short_waves_flat OUT H0 N0 N1 EPS T_END [SCALE [KAPPA1 [ETA]]]` (N1 = 0: no refined box; SCALE
+//! moves the points measured at, for boxes smaller than ±40 and ±20). Writes a text table: t, then γ̃_xx − 1, γ̃_xy, α − 1,
 //! β^x, χ − 1, Γ̃^x, Θ at 24 points with largest coordinate 13 to 15 and 24 with 31 to 33.
 use numerical_relativity::analysis::sphere::interpolate;
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_THETA};
+use numerical_relativity::spacetime::z4c::{Gauge, Lapse, Shift, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_THETA};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::io::Write;
 
@@ -18,6 +19,9 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     let num = |i: usize| a[i].parse::<f64>().expect("a number");
     let (h0, n0, n1, eps, t_end) = (num(2), num(3) as usize, num(4) as usize, num(5), num(6));
+    let opt = |i: usize, d: f64| a.get(i).map_or(d, |v| v.parse().expect("a number"));
+    let gauge = Gauge { lapse: Lapse::OnePlusLog, shift: Shift::gamma_driver(opt(9, 2.0)) };
+    let params = Z4cParams::default().with_damping(opt(8, 0.02), 0.0).with_gauge(gauge);
     let mut seed = 7u64;
     // twelve pulses of width 1 within 3 of the centre: centre and one amplitude for each of the 16 functions
     let pulses: Vec<([f64; 3], [f64; 16])> =
@@ -42,7 +46,7 @@ fn main() {
             // the larger the largest coordinate, so that every point stays clear of the box's faces
             let r = if i < 24 { 14.0 + random(&mut seed) } else { 32.0 + random(&mut seed) };
             let n = d.iter().fold(0.0, |m: f64, v| m.max(v.abs()));
-            d.map(|v| r * v / n)
+            d.map(|v| opt(7, 1.0) * r * v / n)
         })
         .collect();
     let fields = [Z_GT, Z_GT + 1, Z_ALPHA, Z_BETA, Z_CHI, Z_GAM, Z_THETA];
@@ -61,7 +65,7 @@ fn main() {
         }
         writeln!(out).expect("write");
         if step < steps {
-            tree.step(dt, &Z4cParams::default(), eps);
+            tree.step(dt, &params, eps);
         }
     }
 }

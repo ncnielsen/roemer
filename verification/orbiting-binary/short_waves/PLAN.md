@@ -78,3 +78,13 @@ In f3 and C the outer boundary stays but the h = 2 level goes, so they test the 
 - **H6, a growing trapped mode** (an instability of the trap on the hole's background) against **H2, a steady source**. In G, from its release at t = 60 at a low level, H6 predicts growth in proportion to the amplitude
   (at t = 150 at most e^(90/100) = 2.5 times the level at release), H2 growth from the start towards A's level (the mark of H2: half of A's by t = 150). In A, H6 predicts modes with a steady phase and
   growing amplitude late in the run. f1 to 600 shows whether flat space alone has a growing mode.
+
+## Amendment 3 (after f1 to t = 600; before set 3)
+- **Seen:** f1's band falls until t = 250 and then grows slowly at every frequency of the trap (about +0.001 per M): flat space, linear amplitudes, no source. The slab model of the
+  whole linear system (`model3d.py`: faces, no edges or corners) has no growing mode at the wavenumbers tried. So H6 is refined: **the growth is a property of the refined box itself**, and needs its edges or corners, or waves along the face too
+  short for the parent (the slab model has neither).
+- **Set 3:** the same program in small boxes (level 0 25 points to ±24, level 1 25 points to ±12; points measured at scaled by 0.6), to t = 400, one change at a time: **g1** as it is; **g2** linear in time at the band; **g3** injection margin 2 and **g4** 10
+  instead of 6; **g5** κ₁ = 0; **g6** η = 0; **g7** ε = 0.2; **g8** ε = 0.3; **g9** ε = 0.5; **g10** no refined box.
+  Measured: the exponential rate of the band's rms (γ̃_xy, β, Γ̃, Θ; 0.8 < ω < 2.5) over t = 200 to 400. A part is held to matter if changing it moves the rate by more than 0.003. The rate must be negative for a setting to be called stable.
+- **Runs I and D of set 2 are dropped** to make room (I after a third of its time): f7 and f4 answer them on flat space, `binary_r1_wide` for the boundary on the binary.
+- **Added:** pGL, the run G continued to t = 300.
