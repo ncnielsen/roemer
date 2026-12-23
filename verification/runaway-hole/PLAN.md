@@ -106,3 +106,9 @@ If KF is above 0.22, H3 is refuted.
 ## Amendment 9 (17:11; before c2L, c15L)
 c3 (0.3) 0.128 at t = 20, rate 0.147; c2 (0.2) 0.041, rate 0.23; both still faster at t = 24. **Prediction 3 of amendment 1, a rate that rises with ε, is wrong**: a smaller dissipation starts the hole later and lower, not with a smaller rate. Whether 0.2 ends as a runaway or stops like 0.1 (D64, 0.030) is not to be seen at t = 24:
 **c2L** and **c15L** (0.15), 6.4 cells, to t = 60; no prediction. "Runs away" = more than 1 M at t = 60 or a speed above 0.02 there; "stops" = below 0.1 M with a falling speed.
+
+## Amendment 10 (17:45, by the lead session): two runs that try to break the proposed warning
+The README proposes to warn when m/h < 10 or ε (h/m)⁵ > 5·10⁻⁶; the second number was read off after the runs. Two runs, not made before, default program, to t = 100:
+- **T10a05**: T10a (10 cells) with ε = 0.5: ε (h/m)⁵ = 5.0·10⁻⁶, at the border. The formula says it does not run away. *Prediction:* distance at t = 100 below 0.1.
+- **D8003**: D80 (8 cells) with ε = 0.3: 9.2·10⁻⁶, among those that drifted but did not run away. *Prediction:* distance at t = 100 between 0.1 and 0.6, speed below 0.01. Above 1.0 or a speed that still grows at the end: the formula puts the border too high.
+If T10a05 is above 0.1 the second condition is too loose and is not proposed. One run each; no mark is moved.
