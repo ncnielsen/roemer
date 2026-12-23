@@ -112,3 +112,14 @@ The README proposes to warn when m/h < 10 or ε (h/m)⁵ > 5·10⁻⁶; the seco
 - **T10a05**: T10a (10 cells) with ε = 0.5: ε (h/m)⁵ = 5.0·10⁻⁶, at the border. The formula says it does not run away. *Prediction:* distance at t = 100 below 0.1.
 - **D8003**: D80 (8 cells) with ε = 0.3: 9.2·10⁻⁶, among those that drifted but did not run away. *Prediction:* distance at t = 100 between 0.1 and 0.6, speed below 0.01. Above 1.0 or a speed that still grows at the end: the formula puts the border too high.
 If T10a05 is above 0.1 the second condition is too loose and is not proposed. One run each; no mark is moved.
+
+## Result of amendment 10 (18:25): both predictions failed, the second condition of the warning is not proposed
+| run | t = 20 | 40 | 60 | 80 | 100 | speed over the last 10 |
+|---|---|---|---|---|---|---|
+| T10a05: 10 cells, ε = 0.5 | 0.007 | 0.028 | 0.078 | 0.148 | 0.225 (predicted below 0.1) | 0.0039, still rising slightly |
+| T10a: the same with ε = 0.1 | 0.0005 | 0.0017 | 0.005 | 0.010 | 0.016 | 0.0003 |
+| D8003: 8 cells, ε = 0.3 | 0.036 | 0.179 | 0.392 | 0.626 | 0.874 (predicted 0.1 to 0.6) | 0.0126 (predicted below 0.01), still rising slightly |
+| D80: the same with ε = 0.1 | 0.005 | 0.031 | 0.077 | 0.129 | 0.182 | 0.0026 |
+
+More dissipation makes the drift clearly larger at 10 and at 8 cells too, at values of ε (h/m)⁵ where the formula allows it. **So the number 5·10⁻⁶ is refuted as a safe border.** What the runs carry is simpler: fewer than 10 cells per mass is a reason to warn,
+and any dissipation above 0.1 with a puncture is another, at 10 cells still. Where a higher dissipation becomes harmless (12 cells? 15?) has not been run.
