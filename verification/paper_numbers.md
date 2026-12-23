@@ -314,6 +314,15 @@ Both are switches we have to add to our copy of the program, from the formulas.
 | G8. Collapsing Gowdy, κ = 1, ρ = 1 | largest error 1.5 to 3 times D18's Z4c-d, and 1.0 to 1.6 times without the damping of Γ̂ | outside these ranges |
 | G9. Noise, harmonic slicing, no shift, no damping | because the algebraic constraints are imposed, the error grows less than ×3 from T = 500 to 1000 (ours, without that: ×11) | it grows more than ×3 |
 
+**Set-up of step 2, fixed before its runs** (seen so far: only the first two crossing times of the gauge wave, a test of the script).
+Cell-centred points, fourth order, RK4, Courant factor 0.25 (noise: 0.5, as ours); dissipation as D18: σ = 1 (gauge wave), 0.05 (Gowdy), 0 (noise). Errors: largest over the line, against the exact solution at the true output time; g_xx is along the wave.
+
+- *G5 and G9 are run with the published program.* G5 to T = 300 (ρ = 1) and 250 (ρ = 2).
+- *G9:* the program puts noise into the shift too, and a shift that is kept fixed stretches the metric at a constant rate. So two runs at ρ = 1: (a) with the damping of the shift at η = 100 and no other shift term, which removes that noise within T = 0.1 (**this run decides**); (b) with the shift kept as it is, reported only: I expect growth in proportion to T (×2). Its noise also varies across the line; ours does not.
+- *G6, G7, G8 are run with a switched copy, which is no longer the published program.* It is the same source with four switches of ours, all off by default: κ/α instead of κ; no damping of Γ̂; α = √g_xx after every substep (expanding Gowdy, as D18); other sign of K and α = c√γ at the start (collapsing Gowdy).
+  Check of the copy: with all switches off it must repeat the published program digit for digit. "Γ̂ damping" and "κ" in the tables are the program's: Θ at 2κα, Γ̂ at 2κα, K̂ gains +καΘ.
+- *G7* also at Courant factor 0.125. If the end of G7 follows the limit, halving the step moves it by about +1.4 (ours: +1.35 at ρ = 1).
+
 ## Left for the next steps of D72
 
 - Correct the statements listed under "What this says about our own statements" (not done here).
