@@ -37,6 +37,9 @@ const FILES: &[(&str, &str)] = &[
 /// Names the lists of refusals still show, but a file of the present format cannot use (the reader puts them in itself).
 const OF_FORMAT_2: &[&str] = &["main [initial_data lorene] rho_atm", "main [initial_data lorene] initial_gauge"];
 
+/// Keys these readers know only to refuse them with the reason: such runs use whole boxes on the first card.
+const ALWAYS_REFUSED: &[&str] = &["gh [device] block_points", "sgb [device] block_points"];
+
 fn parse(text: &str) -> Result<(), String> {
     if crate::spacetime::gh::runfile::is_gh(text) {
         crate::spacetime::gh::runfile::parse(text).map(|_| ())
@@ -124,7 +127,7 @@ fn every_key_of_the_format_is_used_and_read() {
                 Some((_, list)) => {
                     let list = list.split(')').next().unwrap();
                     let list = ["allowed: ", "known: ", "tables: "].iter().find_map(|w| list.strip_prefix(w)).unwrap_or(list);
-                    known.extend(list.split(", ").map(|k| format!("{place} {k}")).filter(|k| !OF_FORMAT_2.contains(&k.as_str())));
+                    known.extend(list.split(", ").map(|k| format!("{place} {k}")).filter(|k| !OF_FORMAT_2.iter().chain(ALWAYS_REFUSED).any(|x| x == k)));
                 }
                 None => bad.push(format!("{name}: an unknown key in {place} is not refused by name: {e}")),
             }
