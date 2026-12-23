@@ -48,3 +48,9 @@ The mass balance (ADM mass less the final hole's mass) is 0.0359 at M/32 and 0.0
 ## Stopping rules
 After the first night (about t = 230) nothing is judged. One run; no other worldtube, cut or mode range is tried for the verdict. If 8a fails, the check stays failed, and the next question is why
 the two worldtubes differ by 2 % (the news at r = 30 holds a burst of 0.0006 where r = 50 holds 0.0002).
+
+## Amendment 1 (23 December 2026, before the run)
+- The run goes in one piece, and the extraction uses the same program: main at **ffcfb2e1**, the defaults (l_max 24).
+- The noise in l = 5 to 8 has been looked into (`results/cce/high_modes.md`): it is short waves of the Cauchy grid at ω ≈ 1.1/h, not made by the extraction, and was known in part since 21 December (`plan_memory.md`); this plan called it a new finding,
+  which was wrong. It also puts about 1 % into the judged l = 2 to 4 at M/32. No change of the method or the marks.
+- *Prediction for the noise at M/48:* the energy in l = 5 to 8 falls from 0.0097 (r = 30) and 0.0080 (r = 50) to below 0.004.

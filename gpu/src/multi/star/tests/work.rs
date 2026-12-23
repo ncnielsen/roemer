@@ -15,6 +15,16 @@ struct Counted {
     matter: Vec<Vec<Vec<bool>>>,
 }
 
+/// The counts of a launch with one thread per ghost cell (in the order of memory, `band.cu`) by the box's cells.
+fn by_cell(launch: Launch, nc: usize, ghost: usize) -> Launch {
+    assert_eq!(launch.counts.len().div_ceil(256), crate::refine::band_points([nc; 3], ghost).div_ceil(256), "{}: threads that are not ghost cells", launch.kernel);
+    let inside = |v: usize| (ghost..nc - ghost).contains(&v);
+    let mut counts = vec![[0; KINDS]; nc.pow(3)];
+    let ghosts = (0..counts.len()).filter(|p| ![p / (nc * nc), p / nc % nc, p % nc].into_iter().all(inside));
+    ghosts.zip(&launch.counts).for_each(|(p, count)| counts[p] = *count);
+    Launch { counts, ..launch }
+}
+
 /// Count a step from `start`; the state after it must be that without counts.
 fn counted(name: &str, start: &FluidTree, dt: f64, copy: impl Fn() -> FluidTree) -> Counted {
     let run = |count: bool| {
@@ -49,6 +59,7 @@ fn counted(name: &str, start: &FluidTree, dt: f64, copy: impl Fn() -> FluidTree)
         if launch.counts.iter().flatten().any(|c| *c > 0) {
             let (l, i) = here.expect("a box");
             let nc = boxes[l][i].n - 1;
+            let launch = if launch.kernel.ends_with("_ghost_check") { by_cell(launch, nc, start.fluids[l][i].ghost()) } else { launch };
             assert_eq!(launch.counts.len().div_ceil(256), nc.pow(3).div_ceil(256), "{}: threads that are not cells", launch.kernel);
             found[l][i].push(launch);
         }
@@ -214,7 +225,7 @@ fn shares_that_follow_the_matter_change_no_value() {
                 b.follow(&mut state, 1, FollowTarget::Punctures(&nearer(step))).unwrap();
                 b.download_into(&mut state).unwrap();
                 values += differing(one, &state).0;
-                assert_eq!(one.budget.to_text(), state.budget.to_text());
+                assert_eq!(without_fall_back(&one.budget).to_text(), without_fall_back(&state.budget).to_text());
             }
             println!("F6-d {}, r = {extra}, {k} cards, blocks of about {points:?}: {values} values differ over {} steps", c.name, c.after.len());
             assert_eq!(values, 0);

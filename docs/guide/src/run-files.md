@@ -229,7 +229,8 @@ p_cut = 0.4              # P_cut as a fraction of the star's central pressure (d
 xi = 6.0                 # the generalized Lorenz gauge's damping, 1/length (default 1.5/Δt of the coarsest level)
 w_max = 10.0             # IllinoisGRMHD's Lorentz factor cap after the recovery (default 10; 0: none)
 p_limits = true          # IllinoisGRMHD's 0.9 P_cold <= p (and p <= 100 P_cold at low density; default true)
-a_outer = "extrapolate"  # level 0's ghost A_i, Φ̃: "extrapolate" linearly (default, as IllinoisGRMHD) or "fixed"
+a_outer = "extrapolate"  # level 0's ghost A_i, Φ̃: "extrapolate" linearly (default, as IllinoisGRMHD) or "fixed";
+                         # both leave a spurious field there: keep the matter far from the boundary (Magnetic fields)
 ```
 
 `[fluid] mhd = true` adds a magnetic field kept divergence-free to round-off: the vector potential on
@@ -566,9 +567,15 @@ stars of fluid in both formats.
 
 **Values that make no sense** are refused when the file is read: `t_end` and every observer's `every` must be
 positive, and `dissipation` lie between 0 and 1. (The Kreiss–Oliger term is ε/(64h) Σ h⁶∂⁶; 0.1 to 0.5 is usual,
-negative ε amplifies the shortest waves, and above about 0.93/courant the time step itself is unstable for them.) A
+negative ε amplifies the shortest waves, and above about 0.93/courant the time step itself is unstable for them.) With two
+or more punctures or stars each needs a `position`, and no two may be the same; one body without a position is at the origin. A
 puncture's horizon (radius about m/2 for bare mass m) must lie inside the domain and be no larger than the finest box
 around it.
+
+**The end of a run:** a run takes the whole number of time steps (`courant` × `spacing`) nearest to `t_end`. When `t_end`
+is not a whole number of steps, the run ends up to half a step before or after it; `roemer check`, the log and the
+output's attribute `result` give the time reached, e.g. `completed to t = 0.25 (t_end = 0.3 is not a whole number of steps of
+0.125)`. Cosmological runs shorten their last step and end at `t_end` exactly.
 
 **Shift-weighted dissipation** (`[evolution] dissipation_shift_weight`, off by default): the
 Kreiss–Oliger strength along each axis xⁱ becomes σᵢ = σ₀ + c_p |βⁱ| at every point and Runge–Kutta stage, with σ₀

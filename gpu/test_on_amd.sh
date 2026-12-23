@@ -3,7 +3,7 @@
 # result compared with the processor's. For Ubuntu 26.04 with a ROCm-supported Radeon or Instinct card,
 # and for rented Instinct machines with ROCm in /opt/rocm (roadmap 3z-b; as root in a container too).
 #
-#   git clone https://github.com/ncnielsen/roemer.git && cd tensor && gpu/test_on_amd.sh
+#   git clone https://github.com/ncnielsen/roemer.git && cd roemer && gpu/test_on_amd.sh
 #
 # It installs what is missing (ROCm from the Ubuntu archive, build tools, Rust via rustup), asks for
 # the sudo password once, and writes everything to gpu/amd_test_<time>.log; send that file back.

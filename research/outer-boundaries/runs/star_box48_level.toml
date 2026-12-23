@@ -1,0 +1,21 @@
+# NOT YET RUN. How far away must the outer boundary be? (half-width 48, by one more coarse level around the grid of half-width 24) The star in equilibrium of check 5, spacing 0.5.
+# Marks and what decides: section 11 of context_ai_assisted_development/08_documentation/plan_outer_boundaries.md. Judge: ../tools/judge_distance.py.
+format = 3
+[grid]
+spacing = 1.0
+points = 97
+levels = 2
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 1.28e-3
+[evolution]
+t_end = 120.0
+[device]
+kind = "gpu"
+[fluid.atmosphere]
+rho_atm = 1e-10
+[[observe]]
+kind = "fluid"
+every = 0.5

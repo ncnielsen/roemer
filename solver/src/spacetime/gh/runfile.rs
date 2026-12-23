@@ -43,6 +43,7 @@
 //! every = 2.0
 //! ```
 
+use crate::run::runfile::checks;
 use super::data::{self, GaugeWave, KerrSchild, LinearWave, Spacetime};
 use super::equations::GhParams;
 use super::grid::GhBoundary;
@@ -116,6 +117,10 @@ pub struct GhRunFile {
 }
 
 impl GhRunFile {
+    /// Where the run ends when `t_end` is not a whole number of steps ([`crate::run::clock::end_beside`]).
+    pub fn ends_beside(&self) -> Option<String> {
+        crate::run::clock::end_beside(self.t_end, 0.0, self.courant * self.spacing)
+    }
     /// What a user should know before running the file: excision is supported for holes at rest only.
     pub fn warnings(&self) -> Vec<String> {
         match self.data.black_hole() {
@@ -155,8 +160,10 @@ pub(crate) fn check_keys(t: &Table, name: &str, allowed: &[&str]) -> Result<(), 
     Ok(())
 }
 
+/// A finite number.
 pub(crate) fn num(t: &Table, name: &str, k: &str, default: Option<f64>) -> Result<f64, String> {
     match t.get(k) {
+        Some(toml::Value::Float(v)) if !v.is_finite() => Err(format!("[{name}] {k} = {v}: use a finite number")),
         Some(toml::Value::Float(v)) => Ok(*v),
         Some(toml::Value::Integer(v)) => Ok(*v as f64),
         Some(_) => Err(format!("[{name}] {k} must be a number")),
@@ -171,6 +178,9 @@ pub(crate) fn vec3(t: &Table, name: &str, k: &str) -> Result<[f64; 3], String> {
             let mut v = [0.0; 3];
             for (i, x) in a.iter().enumerate() {
                 v[i] = x.as_float().or(x.as_integer().map(|i| i as f64)).ok_or(format!("[{name}] {k} must hold three numbers"))?;
+            }
+            if v.iter().any(|x| !x.is_finite()) {
+                return Err(format!("[{name}] {k} = {v:?}: use three finite numbers"));
             }
             Ok(v)
         }
@@ -194,6 +204,24 @@ pub(crate) fn boolean(t: &Table, name: &str, k: &str, default: bool) -> Result<b
     }
 }
 
+/// The largest `points` and `levels` read (more fit no computer, and spacings below 2⁻⁵⁹ no `f64` coordinate).
+pub(crate) const POINTS_MAX: usize = 100_000;
+pub(crate) const LEVELS_MAX: usize = 60;
+
+/// `[grid] spacing`: positive.
+pub(crate) fn spacing(grid: &Table) -> Result<f64, String> {
+    let h = num(grid, "grid", "spacing", None)?;
+    if h > 0.0 { Ok(h) } else { Err(format!("[grid] spacing = {h}: use a positive spacing")) }
+}
+
+/// `t_end`, `courant` (default 0.25) and `dissipation` of the table `[evolution]`, checked.
+pub(crate) fn evolution_numbers(ev: &Table, default_dissipation: f64) -> Result<(f64, f64, f64), String> {
+    let t_end = checks::t_end(num(ev, "evolution", "t_end", None)?)?;
+    let courant = checks::courant(num(ev, "evolution", "courant", Some(0.25))?, checks::COURANT_MAX_GH)?;
+    let dissipation = checks::dissipation_gh(num(ev, "evolution", "dissipation", Some(default_dissipation))?, courant)?;
+    Ok((t_end, courant, dissipation))
+}
+
 /// Read a GH run file.
 pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
     let root: Table = text_in.parse().map_err(|e| format!("not TOML: {e}"))?;
@@ -204,11 +232,9 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
     }
     let grid = table(&root, "grid")?.ok_or("[grid] is missing")?;
     check_keys(grid, "grid", &["spacing", "points", "levels", "centre", "boundary", "follow"])?;
-    let points = num(grid, "grid", "points", None)? as usize;
-    let levels = num(grid, "grid", "levels", Some(1.0))? as usize;
-    if levels == 0 || points < 2 * super::grid::BAND + 5 {
-        return Err("[grid] needs levels ≥ 1 and points ≥ 11".into());
-    }
+    let spacing = spacing(grid)?;
+    let points = checks::whole(num(grid, "grid", "points", None)?, "grid", "points", 2 * super::grid::BAND + 5, POINTS_MAX)?;
+    let levels = checks::whole(num(grid, "grid", "levels", Some(1.0))?, "grid", "levels", 1, LEVELS_MAX)?;
     let boundary = match text(grid, "grid", "boundary", "radiative")? {
         "radiative" => GhBoundary::Radiative,
         "fixed" => GhBoundary::Fixed,
@@ -225,13 +251,16 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
             check_keys(id, "initial_data", &["kind", "mass", "spin", "position", "velocity"])?;
             let ks = KerrSchild { mass: num(id, "initial_data", "mass", None)?, spin: num(id, "initial_data", "spin", Some(0.0))?, position: vec3(id, "initial_data", "position")?, velocity: vec3(id, "initial_data", "velocity")? };
             if ks.velocity.iter().map(|v| v * v).sum::<f64>() >= 1.0 || ks.spin.abs() >= ks.mass || ks.mass <= 0.0 {
-                return Err("[initial_data] kerr_schild needs mass > 0, |spin| < mass and |velocity| < 1".into());
+                return Err(format!("[initial_data] mass = {}, spin = {}, velocity = {:?}: kerr_schild needs mass > 0, |spin| < mass and |velocity| < 1", ks.mass, ks.spin, ks.velocity));
             }
             GhData::KerrSchild(ks)
         }
         "gauge_wave" | "linear_wave" => {
             check_keys(id, "initial_data", &["kind", "amplitude"])?;
             let amplitude = num(id, "initial_data", "amplitude", None)?;
+            if amplitude.abs() >= 1.0 {
+                return Err(format!("[initial_data] amplitude = {amplitude}: use |amplitude| < 1 (from 1 on the wave's metric is singular)"));
+            }
             if kind == "gauge_wave" { GhData::GaugeWave { amplitude } } else { GhData::LinearWave { amplitude } }
         }
         k => return Err(format!("[initial_data] kind: '{k}' (flat, kerr_schild, gauge_wave, linear_wave for formulation = \"gh\")")),
@@ -255,7 +284,7 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
             return Err(format!("[evolution.gh] gauge_source: '{gauge_source}' (initial, harmonic)"));
         }
         if params.gamma0 < 0.0 {
-            return Err("[evolution.gh] gamma0 must be ≥ 0 (it damps the constraints)".into());
+            return Err(format!("[evolution.gh] gamma0 = {}: use gamma0 ≥ 0 (it damps the constraints)", params.gamma0));
         }
     }
     if gauge_source == "initial" {
@@ -280,7 +309,7 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
                 return Err("[excision] needs a black hole (initial_data kind = \"kerr_schild\")".into());
             }
             if !(0.0 < spec.buffer && spec.buffer < 1.0) || spec.radius <= 0.0 {
-                return Err("[excision] needs radius > 0 and 0 < buffer < 1".into());
+                return Err(format!("[excision] radius = {}, buffer = {}: use radius > 0 and 0 < buffer < 1", spec.radius, spec.buffer));
             }
             Some(spec)
         }
@@ -313,7 +342,8 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
             if !["constraints", "horizon"].contains(&kind.as_str()) {
                 return Err(format!("[[observe]] kind: '{kind}' (constraints, horizon for formulation = \"gh\")"));
             }
-            observe.push(GhObserve { kind, every: num(o, "observe", "every", None)? });
+            let every = checks::every(num(o, "observe", "every", None)?, &format!("[[observe]] {kind}"))?;
+            observe.push(GhObserve { kind, every });
         }
     }
     // keys that would change nothing in the run
@@ -333,17 +363,18 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
             return Err("[excision] from_horizon has no effect without an [[observe]] of kind = \"horizon\" (the radius is set from the horizons it finds)".into());
         }
     }
+    let (t_end, courant, dissipation) = evolution_numbers(ev, 0.1)?;
     Ok(GhRunFile {
-        spacing: num(grid, "grid", "spacing", None)?,
+        spacing,
         points,
         levels,
         centre: vec3(grid, "grid", "centre")?,
         boundary,
         follow,
         data,
-        t_end: num(ev, "evolution", "t_end", None)?,
-        courant: num(ev, "evolution", "courant", Some(0.25))?,
-        dissipation: num(ev, "evolution", "dissipation", Some(0.1))?,
+        t_end,
+        courant,
+        dissipation,
         params,
         gauge_source,
         shift_term,

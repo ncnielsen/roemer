@@ -1,0 +1,26 @@
+# Noise scans of 23 December 2026: printed output of tools/scan.py that decided K1 (largest value of any field; noise of size 1 at t = 0).
+# First round, SBP operators, T = 40 L, N = 12 / 16: value at 10 L, half, 3/4, end
+today (with SBP in its band by mistake)   142/71  189/95  204/104  209/108
+B                                        8.4/7.6 ... end 13.9/8.6
+C1 e1   stopped above 1e8 at t = 10 L / 6 L
+C1 e2   stopped above 1e8 at t = 3 L / 2 L
+C1 e3   stopped above 1e8 at t = 11 L / 7 L
+D       stopped above 1e8 at t = 3 L / 2 L
+# First round, biased operators, T = 20 L, N = 12
+C1 e1, e2, e3   above 1e19 within 1 L
+B               33 -> 47
+# Second round, T = 20 L, N = 8 / 12: the time reached (stopped above 1e8), or the value at 20 L
+C3 sbp      e1 11/7 L   e2 16/11 L   e3 14/9 L   e4 5/3 L   e5 1.65e3/5.49e4
+C3 biased   e1 10/7 L   e2 3/2 L     e3 1.66e7/16 L   e4 3/2 L   e5 1.65e4/1.18e4
+C2 e5 biased 6/4 L      C1 e5 biased 2.34e4/1.00e7
+C4 e1 (chamfer), N = 8, sbp 6 L, biased 3 L
+# C3 e5 sbp, more dissipation (EXTRA), T = 40 L, end, N = 8 / 12
+0.1,4,1 (the normal value)   3.13e3 / stopped at 32 L
+0.5,4,1                      4.39e3 / 1.01e4
+1,4,2                        1.13e4 / not kept
+# Diagnosis of BL, T = 20 L, N = 8 / 12, value at 10 L -> 20 L. LAYER = strength,width[,points at the edge without damping]
+3,2 B sbp      stopped at 8 L (N = 8)        3,2 B biased      stopped at 3 L (N = 8)
+0.5,2 B sbp    stopped at 12 L (N = 8)       0.1,2 B sbp       522 -> 4.01e4 (N = 8)
+0.5,2,1 B sbp      31 -> 51 / 64 -> 106      B biased  170 -> 326 / 236 -> 341    today  53 -> 63 / 27 -> 31
+3,2,1 B sbp        72 -> 110 / 178 -> 250    B biased  463 -> 724 / 720 -> 1180   today  42 -> 50 / 78 -> 120
+3,2,3 B sbp        6.75 -> 6.81 / 41 -> 679  B biased  18.5 -> 25 / 93 -> 137     today  47 -> 55 / not kept

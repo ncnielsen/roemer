@@ -7,7 +7,7 @@
 # boundary at 1024 (1512 km; the paper: 51 500 km with reflection symmetry in z); level 7 the common region (105³,
 # half-width 26) that holds both chains and where they merge; level 8: one box of 69³ (half-width 8.5) per star,
 # following it. The stars' coordinate radius is about 7.1 (10.4 km), so each chain box has 1.4 (2 km) to spare.
-# After the merger the two finest boxes become one of 137³ (half-width 17, 25 km).
+# At the merger the two finest boxes become one of up to 169³ (half-width 21, 31 km): about 34 GB, not on a 24 GB card.
 #
 # Paths are relative to verification/frontier-bns/, where roemer runs (cd there first). data/ is not in the repository:
 #   data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5   the table (1.1 GB), from data_recipe/ step 2

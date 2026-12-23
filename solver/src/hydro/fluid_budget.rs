@@ -35,6 +35,10 @@
 //! **Regrid**: the change of M when boxes move, merge or are rebuilt (`FluidTree::follow_to`), measured as M after
 //! minus M before.
 //!
+//! **The prolongation's fall-back** ([`crate::hydro::prolong_fallback`]) changes no rest mass and has no term: its child
+//! cells are counted beside the budget ([`FluidBudget::fell_back`], [`FluidBudget::parents_value`]) for the run's log, each time a
+//! box's ghost cells, or the cells it gains when it moves, are filled.
+//!
 //! **Computational equivalence on the GPU.** Every sum runs in a fixed order the GPU's kernels follow: per box, per
 //! path, rows over the last index, planes over the middle one, the box over the first ([`reduce_box`]); boxes folded
 //! into the run's total in (level, index) order at the end of each coarse step.
@@ -133,6 +137,11 @@ pub struct FluidBudget {
     pub outflow: f64,
     /// Rest mass added by moving, merging or rebuilding boxes.
     pub regrid: f64,
+    /// Child cells filled with the `mc` prolongation that fell back to a lower order: to the minmod slopes, or to the
+    /// parent's value.
+    pub fell_back: u64,
+    /// Of those, the ones that took the parent's value (first order).
+    pub parents_value: u64,
 }
 
 impl FluidBudget {
@@ -148,6 +157,27 @@ impl FluidBudget {
         }
         self.outflow += o.outflow;
         self.regrid += o.regrid;
+        self.fell_back += o.fell_back;
+        self.parents_value += o.parents_value;
+    }
+
+    /// Failed recoveries reset to the atmosphere (or, with `failed_recovery = "keep_density"`, corrected): the paths
+    /// `covered`, `strong_field`, `tau_nonpositive` and `reset_below`.
+    pub fn failed_resets(&self) -> u64 {
+        [Path::Covered, Path::Strong, Path::TauNonPositive, Path::ResetBelow].iter().map(|p| self.cells[*p as usize]).sum()
+    }
+
+    /// For the log: the cells that fell back or were reset, None if there are none. `resets`: whether this run counts
+    /// its resets (not with a magnetic field).
+    pub fn fall_back_text(&self, resets: bool) -> Option<String> {
+        let mut parts = Vec::new();
+        if self.fell_back > 0 {
+            parts.push(format!("{} ghost cells fell back to a lower order ({} to the minmod slopes, {} to the parent's value)", self.fell_back, self.fell_back - self.parents_value, self.parents_value));
+        }
+        if resets && self.failed_resets() > 0 {
+            parts.push(format!("{} failed recoveries reset", self.failed_resets()));
+        }
+        (!parts.is_empty()).then(|| parts.join(", "))
     }
 
     /// The sum of the paths' rest mass, in path order.
@@ -171,13 +201,15 @@ impl FluidBudget {
         });
         v.push(self.outflow.to_bits().to_string());
         v.push(self.regrid.to_bits().to_string());
+        v.push(self.fell_back.to_string());
+        v.push(self.parents_value.to_string());
         v.join(" ")
     }
 
-    /// [`FluidBudget::to_text`] read back.
+    /// [`FluidBudget::to_text`] read back (before 0.14 without the two counts of the fall-back: zero then).
     pub fn parse(s: &str) -> Option<Self> {
         let w: Vec<&str> = s.split_whitespace().collect();
-        if w.len() != 2 * PATHS + 4 {
+        if w.len() != 2 * PATHS + 4 && w.len() != 2 * PATHS + 6 {
             return None;
         }
         let mut b = FluidBudget::default();
@@ -195,6 +227,9 @@ impl FluidBudget {
         };
         b.outflow = f64::from_bits(w[2 * PATHS + 2].parse().ok()?);
         b.regrid = f64::from_bits(w[2 * PATHS + 3].parse().ok()?);
+        if let [fell, parent] = w[2 * PATHS + 4..] {
+            (b.fell_back, b.parents_value) = (fell.parse().ok()?, parent.parse().ok()?);
+        }
         Some(b)
     }
 
@@ -225,6 +260,8 @@ pub fn interval(now: &FluidBudget, then: &FluidBudget) -> FluidBudget {
         first_zero_flux: if then.first_zero_flux.is_none() { now.first_zero_flux } else { None },
         outflow: now.outflow - then.outflow,
         regrid: now.regrid - then.regrid,
+        fell_back: now.fell_back - then.fell_back,
+        parents_value: now.parents_value - then.parents_value,
     }
 }
 
@@ -363,11 +400,18 @@ mod tests {
         b.first_zero_flux = Some([1.5, -0.25, 0.0, 3.0]);
         b.outflow = 1e-12 / 3.0;
         b.regrid = -0.0;
+        (b.fell_back, b.parents_value) = (48, 16);
         let back = FluidBudget::parse(&b.to_text()).unwrap();
         assert_eq!(back.to_text(), b.to_text());
         assert_eq!(back.regrid.to_bits(), (-0.0f64).to_bits());
         assert!(FluidBudget::parse(&FluidBudget::default().to_text()).unwrap() == FluidBudget::default());
         assert!(FluidBudget::parse("1 2 3").is_none());
+        // the text of a checkpoint before 0.14: everything but the two counts
+        let words: Vec<String> = b.to_text().split(' ').map(String::from).collect();
+        let old = FluidBudget::parse(&words[..words.len() - 2].join(" ")).unwrap();
+        assert_eq!(old, FluidBudget { fell_back: 0, parents_value: 0, ..b.clone() });
+        assert_eq!(b.fall_back_text(true).unwrap(), "48 ghost cells fell back to a lower order (32 to the minmod slopes, 16 to the parent's value), 7 failed recoveries reset");
+        assert_eq!((FluidBudget { fell_back: 0, ..old }).fall_back_text(false), None);
         for (k, p) in Path::ALL.iter().enumerate() {
             assert_eq!(Path::of_code(p.code()), Some(*p));
             assert_eq!(*p as usize, k);

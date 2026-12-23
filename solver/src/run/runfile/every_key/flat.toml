@@ -1,0 +1,8 @@
+format = 3
+[grid]
+spacing = 0.5
+points = 17
+[initial_data]
+kind = "flat"
+[evolution]
+t_end = 1.0

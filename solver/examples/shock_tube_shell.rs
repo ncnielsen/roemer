@@ -1,0 +1,24 @@
+//! Martí & Müller's Problem 1 (ρ, p = 10, 13.33 | 1, 10⁻⁶ at rest, Γ = 5/3) on a grid of N zones to t = 0.4, set up as the test
+//! `hydro::fluid::tests::shock_tube_is_conservative_and_bounded` (MC limiter, HLLE, Δt = 0.25 Δx): prints the profile x, ρ, v, p for
+//! verification/soft-checks/tools/judge.py (check 4).
+//!
+//!     cargo run --release -p numerical-relativity --example shock_tube_shell -- [N, default 400]
+use numerical_relativity::hydro::eos::GammaLaw;
+use numerical_relativity::hydro::fluid::{Fluid1d, Prim};
+
+fn main() {
+    let n: usize = std::env::args().nth(1).map_or(400, |a| a.parse().expect("the number of zones"));
+    let dx = 1.0 / n as f64;
+    let prims = (0..n).map(|i| if (i as f64 + 0.5) * dx < 0.5 { Prim { rho: 10.0, v: 0.0, p: 13.33 } } else { Prim { rho: 1.0, v: 0.0, p: 1e-6 } }).collect();
+    let mut f = Fluid1d::new(GammaLaw { gamma: 5.0 / 3.0 }, dx, false, prims);
+    let dt = 0.25 * dx;
+    let steps = (0.4 / dt).round() as usize;
+    for _ in 0..steps {
+        f.step(dt).expect("a step of the shock tube");
+    }
+    println!("# Marti & Mueller problem 1, {n} zones, t = {}", steps as f64 * dt);
+    println!("x,rho,v,p");
+    for (i, q) in f.q.iter().enumerate() {
+        println!("{},{:e},{:e},{:e}", (i as f64 + 0.5) * dx, q.rho, q.v, q.p);
+    }
+}

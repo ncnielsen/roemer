@@ -791,6 +791,7 @@ impl ProcaStarSpec {
             }
             stars.push(st);
         }
+        crate::run::runfile::checks::bodies(list, "star")?;
         let kappa = num(id, "initial_data", "kappa", Some(1.0)).map_err(no_prefix)?;
         if !(kappa >= 0.0) {
             return Err(format!("kappa = {kappa}: the damping rate of the Gauss constraint, κ ≥ 0"));

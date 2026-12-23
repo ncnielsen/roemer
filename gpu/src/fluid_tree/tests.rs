@@ -333,6 +333,11 @@ pub(crate) mod run_file_tests {
         x.iter().flatten().map(|v| v.to_bits()).collect()
     }
 
+    /// The log's lines of fall-backs and resets (`FluidTreeSystem::log_fall_back`).
+    fn fall_back_lines(log: &[String]) -> Vec<String> {
+        log.iter().filter(|l| l.contains(": since t = ") || l.contains(": fall-back to t = ")).cloned().collect()
+    }
+
     /// Run `text` on the processor and on the GPU into `base`/cpu and `base`/gpu, and (with `stop`) on the GPU
     /// stopped after `stop` steps and resumed into `base`/resumed; assert that every series of `series` and every
     /// file of `files` is computationally equivalent.
@@ -341,15 +346,23 @@ pub(crate) mod run_file_tests {
         let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap();
         let opts = crate::gpu_options();
         let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resumed"));
-        run_with(&cpu_rf, "star", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
-        run_with(&gpu_rf, "star", &dg, &[], &opts, |_| {}).unwrap();
+        let mut logs = [Vec::new(), Vec::new(), Vec::new()];
+        run_with(&cpu_rf, "star", &dc, &[], &RunOptions::default(), |l| logs[0].push(l.to_string())).unwrap();
+        run_with(&gpu_rf, "star", &dg, &[], &opts, |l| logs[1].push(l.to_string())).unwrap();
         let mut dirs = vec![&dg];
         if let Some(k) = stop {
-            run_with(&gpu_rf, "star", &dr, &[], &opts.clone().stop_after_steps(Some(k)).checkpoint_minutes(1e9), |_| {}).unwrap();
+            run_with(&gpu_rf, "star", &dr, &[], &opts.clone().stop_after_steps(Some(k)).checkpoint_minutes(1e9), |l| logs[2].push(l.to_string())).unwrap();
             assert!(dr.join("checkpoints/star.ckpt").exists());
-            run_with(&gpu_rf, "star", &dr, &[], &opts, |_| {}).unwrap();
+            run_with(&gpu_rf, "star", &dr, &[], &opts, |l| logs[2].push(l.to_string())).unwrap();
             dirs.push(&dr);
         }
+        // the cells that fell back or were reset, counted alike and told at the same steps
+        let told = fall_back_lines(&logs[0]);
+        for l in &logs[1..=dirs.len()] {
+            assert_eq!(told, fall_back_lines(l), "the log's fall-backs differ from the processor's");
+        }
+        std::fs::write(dc.join("fall_back.txt"), told.join("\n")).unwrap();
+        println!("{}", told.join("\n"));
         let c = RunOutput::read(&dc.join("star.h5")).unwrap();
         for d in dirs {
             let g = RunOutput::read(&d.join("star.h5")).unwrap();
@@ -1051,6 +1064,7 @@ r_out = 4.0
             ("atmosphere", star("1e-10", 0.15, poly, "[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"")),
             ("table", star("1e-10", 0.15, "", &tabulated)),
         ];
+        let mut kept = false;
         for (k, (name, text)) in cases.iter().enumerate() {
             let dir = base.join(format!("{k}"));
             let o = compare_runs(text, &dir, &["fluid", "constraints"], &[], Some(1));
@@ -1061,9 +1075,13 @@ r_out = 4.0
             let f3 = numerical_relativity::run::runfile::upgrade::upgrade_2_to_3(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap().text;
             let rf = numerical_relativity::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\nram_expansion = \"auto\"\nmemory_budget_gb = {gb:?}"))).unwrap();
             assert!(rf.evolution.gpu_memory.ram_expansion);
-            let mut streamed = false;
-            run_with(&rf, "star", &dir.join("host"), &[], &crate::gpu_options(), |l| streamed |= l.contains("RAM expansion:")).unwrap();
-            assert!(streamed, "{name}: nothing was streamed");
+            let mut log = Vec::new();
+            run_with(&rf, "star", &dir.join("host"), &[], &crate::gpu_options(), |l| log.push(l.to_string())).unwrap();
+            assert!(log.iter().any(|l| l.contains("RAM expansion:")), "{name}: nothing was streamed");
+            let told = std::fs::read_to_string(dir.join("cpu/fall_back.txt")).unwrap();
+            assert_eq!(told, fall_back_lines(&log).join("\n"), "{name}: the fall-backs with RAM expansion differ from the processor's");
+            assert!(told.contains("ghost cells fell back to a lower order"), "{name}: {told}");
+            kept |= !told.contains(" 0 to the parent's value");
             let h = RunOutput::read(&dir.join("host/star.h5")).unwrap();
             for s in ["fluid", "constraints"] {
                 assert_eq!(bits(&o.series(s).unwrap().rows), bits(&h.series(s).unwrap().rows), "{name}: {s} with RAM expansion differs from the processor");
@@ -1071,6 +1089,7 @@ r_out = 4.0
             let rows = &o.series("fluid").unwrap().rows;
             println!("GF34 a moving star across a box edge, default prolongation, {name}: GPU, resumed and with RAM expansion, equal to the processor over {} rows; rho_max {:.6e} -> {:.6e}", rows.len(), rows[0][2], rows.last().unwrap()[2]);
         }
+        assert!(kept, "no case keeps a parent's value");
         let _ = std::fs::remove_dir_all(&base);
     }
 
@@ -1354,6 +1373,50 @@ fn gpu_rest_mass_budget_matches_cpu() {
         }
         println!("GF22 rest-mass budget ({failed:?}, cowling {cowling}): 0 of {total} values differ over {} coarse steps, the budgets equal: {}", scenario::steps(cowling), cpu.budget.summary());
     }
+}
+
+/// The cells that fall back in the prolongation are counted through a move of the boxes too (the cells a box gains are filled on the
+/// processor, those of the steps on the GPU): GF34's star with every cell moving, on its fixed spacetime, the boxes moved after the first step.
+#[test]
+fn gpu_counts_the_fall_back_through_a_move_of_the_boxes() {
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    let make = || {
+        let tov = Tov::solve(100.0, 2.0, 7.993e-3);
+        let grid = |h: f64| vec![(Z4cGrid::new(25, h, Z4cBoundary::Sommerfeld), [0.0; 3])];
+        let mut t = RefinedTree::new(vec![grid(0.5), grid(0.25), grid(0.125)]).unwrap();
+        t.fill_from_adm(|x| tov.at(x).0);
+        let prim = |x: [f64; 3]| -> Prim5 {
+            let mut q = tov.at(x).1;
+            if q[0] > 1e-8 {
+                q[1] = -0.3;
+            }
+            q
+        };
+        FluidTree::new(t, FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_prolongation(Prolongation::Mc), prim, Z4cParams::default(), 0.5, true).unwrap()
+    };
+    let (mut cpu, mut mirror) = (make(), make());
+    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+    let counts = |b: &numerical_relativity::hydro::fluid_budget::FluidBudget| (b.fell_back, b.parents_value);
+    let mut seen = vec![(0, 0)];
+    let target = FollowTarget::Point([-1.0, 0.0, 0.0]);
+    for step in 0..2 {
+        cpu.step(0.125).unwrap();
+        gpu.step(0.125).unwrap();
+        seen.push(counts(&cpu.budget));
+        assert_equal(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+        assert_eq!(gpu.budget().to_text(), cpu.budget.to_text(), "step {step}");
+        if step == 0 {
+            assert!(cpu.follow_to(1, target).unwrap());
+            assert!(RefinedFluidStepper::follow(&mut gpu, &mut mirror, 1, target).unwrap());
+            seen.push(counts(&cpu.budget));
+            assert_eq!(gpu.budget().to_text(), cpu.budget.to_text(), "the move");
+        }
+    }
+    println!("fell back, and with the parent's value: at the start, after a step, the move, a step: {seen:?}");
+    assert!(seen.windows(2).all(|w| w[1].0 > w[0].0), "{seen:?}");
 }
 
 /// GF24: `failed_recovery = "keep_density"` (0.9.3) on one level (the vertex-centred fluid coupled to Z4c, a star
@@ -2395,4 +2458,72 @@ fn gpu_magnetised_recovery_stops_at_a_metric_that_is_not_finite() {
     let e = cpu.step(0.25).unwrap_err().to_string();
     assert!(e.contains("the spacetime is not finite"), "{e}");
     assert!(gpu.step(0.25).is_err(), "the processor stops ({e}), the card goes on");
+}
+
+/// The time of the ghost cells' fills and of a coarse step of stars on two levels (`plan_band_kernel.md`, marks B8
+/// and B9): 65 and 97 points (small boxes when emulated, where only the digests mean anything), a magnetised star
+/// (PPM, MC prolongation) and a hot star with M1. The fills are without the spacetime's band: with the minmod slopes
+/// (the fill alone), with the MC slopes and their fall-back (which also takes the metric of every cell), and of the radiation.
+#[test]
+#[ignore = "a measurement: run it alone on an idle card"]
+fn band_speed_stars() {
+    if !gpu_available() {
+        println!("band speed, stars: skipped, no GPU device");
+        return;
+    }
+    use numerical_relativity::hydro::fluid_scheme::{FluidScheme, Reconstruction};
+    use numerical_relativity::hydro::m1::{Initial, M1};
+    let (n0, n1) = if cfg!(feature = "emulate") { (25, 25) } else { (65, 97) };
+    let o = [0.0; 3];
+    let h = 24.0 / (n0 - 1) as f64;
+    let boxes = vec![vec![(n0, h, o)], vec![(n1, 0.5 * h, o)]];
+    let magnetised = || {
+        let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+        let pc = tov.at(o).1[4];
+        let scheme = FluidScheme { reconstruction: Reconstruction::Ppm, ..Default::default() };
+        let options = FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme).with_prolongation(Prolongation::Mc);
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), options, |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+        f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams::new(1.5 / (0.25 * h)), star_field(pc, 4.0)).unwrap();
+        f
+    };
+    let hot = || hot_m1_star(&boxes, false, M1 { initial: Initial::Equilibrium, ..Default::default() });
+    for (name, mut f, m1) in [("magnetised", magnetised(), false), ("hot with M1", hot(), true)] {
+        let mut gpu = GpuFluidTree::new(&f).unwrap();
+        let s = gpu.stream();
+        let dt = 0.25 * h;
+        gpu.step(dt).unwrap();
+        s.synchronize().unwrap();
+        let clock = std::time::Instant::now();
+        for _ in 0..4 {
+            gpu.step(dt).unwrap();
+        }
+        s.synchronize().unwrap();
+        let step = clock.elapsed().as_secs_f64() * 1e3 / 4.0;
+        gpu.download_into(&mut f).unwrap();
+        let mut digest = 0xcbf29ce484222325u64;
+        let mut add = |v: &[f64]| v.iter().for_each(|x| digest = (digest ^ x.to_bits()).wrapping_mul(0x100000001b3));
+        for (b, c) in f.tree.levels.iter().flatten().zip(f.fluids.iter().flatten()) {
+            add(b.grid.raw());
+            add(&flat(&c.u));
+            c.rad.iter().for_each(|r| add(r));
+        }
+        let mut time = |what: &mut dyn FnMut(&mut GpuFluidTree)| {
+            let clock = std::time::Instant::now();
+            for _ in 0..50 {
+                what(&mut gpu);
+            }
+            s.synchronize().unwrap();
+            clock.elapsed().as_secs_f64() * 1e3 / 50.0
+        };
+        let minmod = time(&mut |g| {
+            g.prolong_mode = 0;
+            g.fill(1, 0, 0.5, false).unwrap();
+        });
+        let mc = time(&mut |g| {
+            g.prolong_mode = 1;
+            g.fill(1, 0, 0.5, false).unwrap();
+        });
+        let rad = if m1 { time(&mut |g| g.fill_rad(1, 0, false, 0.5, 0.0, 1.0).unwrap()) } else { 0.0 };
+        println!("band speed, star, {name}, {n0} and {n1} points: a coarse step {step:.2} ms; one fill of level 1: minmod {minmod:.3} ms, MC with its fall-back {mc:.3} ms, radiation {rad:.3} ms; digest {digest:016x}");
+    }
 }

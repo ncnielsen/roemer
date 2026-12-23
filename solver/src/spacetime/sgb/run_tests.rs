@@ -92,3 +92,48 @@ fn a_stopped_run_resumes_bit_for_bit() {
     assert!(e.contains("another run file"), "{e}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Every number of a file with a value that makes no sense is refused; the message names the key and the value.
+#[test]
+fn impossible_numbers_are_refused_by_name() {
+    let text = TEXT.replace("mass = 1.0", "mass = 1.0\nspin = 0.1").replace("t_end = 1.0", "t_end = 1.0\ncourant = 0.25\ndissipation = 1.0").replace("lambda = 0.01", "lambda = 0.01\na_tilde = 0.2\na_hat = 0.4\nkappa = -1.0")
+        + "[[observe]]\nkind = \"fields\"\nfields = [\"phi\"]\nplane = \"xy\"\nevery = 0.7\n";
+    parse(&text).unwrap();
+    let mut bad = Vec::new();
+    for (line, values) in [
+        ("spacing = 0.4", &["0", "-0.4", "nan", "inf"][..]),
+        ("points = 33", &["33.5", "nan", "-33", "9", "32", "1e30"]),
+        ("levels = 2", &["1.9", "0", "nan", "1e30"]),
+        ("mass = 1.0", &["0", "-1", "nan", "inf"]),
+        ("spin = 0.1", &["1", "-2", "nan"]),
+        ("t_end = 1.0", &["0", "-0.2", "nan", "inf"]),
+        ("courant = 0.25", &["0", "-0.25", "5", "0.8", "nan"]),
+        ("dissipation = 1.0", &["-3", "3.8", "nan"]),
+        ("lambda = 0.01", &["nan", "inf"]),
+        ("a_tilde = 0.2", &["-1", "nan", "inf"]),
+        ("a_hat = 0.4", &["-1", "nan", "inf"]),
+        ("kappa = -1.0", &["1", "nan", "-inf"]),
+        ("radius = 1.1", &["0", "0.05", "2.5", "nan"]),
+        ("every = 0.5", &["0", "-1", "nan", "inf"]),
+        ("every = 0.7", &["0", "-1", "nan", "inf"]),
+    ] {
+        let key = line.split(' ').next().unwrap();
+        for v in values {
+            assert!(text.contains(line), "{line}");
+            let shown = match *v { "nan" => "NaN".to_string(), "1e30" => "1".into(), v => v.parse::<f64>().unwrap().to_string() };
+            match parse(&text.replacen(line, &format!("{key} = {v}"), 1)) {
+                Ok(_) => bad.push(format!("{key} = {v}: accepted")),
+                Err(e) if !(e.contains(key) && e.contains(&shown)) => bad.push(format!("{key} = {v}: not named: {e}")),
+                Err(_) => {}
+            }
+        }
+    }
+    for v in ["[nan, 1.9]", "[1.4, inf]", "[1.9, 1.4]"] {
+        match parse(&text.replace("[1.4, 1.9]", v)) {
+            Ok(_) => bad.push(format!("switch_off = {v}: accepted")),
+            Err(e) => assert!(e.contains("switch_off"), "{e}"),
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    parse(&text.replace("points = 33", "points = 33.0")).unwrap();
+}

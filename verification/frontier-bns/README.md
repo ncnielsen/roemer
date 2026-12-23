@@ -45,6 +45,12 @@ that build still used the `minmod` prolongation on refined grids.
   ([`results/emag_diagnosis/README.md`](results/emag_diagnosis/README.md)) finds two causes for most of this loss: work, because the
   initial field is not in balance with the star and its force sets the matter in motion, and numerical diffusion at
   the start, which does converge. The rule had assumed there would be no such work.
+  Two further runs (23 December 2026) with the field 100 times weaker and nothing else changed but the end time lose 11.3 % and 1.7 %, order 3.7: **shown**, the scheme's own loss converges on the check's own grids.
+  **Likely**, the remaining 12.9 % and 19.8 % are the field's work on the star (measured directly to 1 ms only). **Open:** that measurement at 2.5 ms. The check stays failed, and G4 stays failed and unexplained.
+- **A fault at the outer boundary, found on the way.** With either setting of `a_outer`, waves of the gauge that reach the boundary of level 0 leave a spurious magnetic field there. The star's check is not touched (light needs longer than
+  the run to get there and back). In the magnetised binaries of this study the spurious field is seen, but the energies are not affected at any
+  level quoted here: in `bns_apr_0000_coarse`, to t = 9800, everything beyond |x| = 800 holds at most 1.4 × 10⁻⁷ of the magnetic energy (estimated from two planes), and in the run with the cut-off 0.04, to t = 4800, far less. So the fault does not
+  explain G4. A longer run, or one with more matter at the boundary, has not been examined.
 - **Our initial field is not the paper's.** With the cut-off in the paper's text (0.4 of the largest pressure) and its
   stated energy, our field peaks at 5.2 × 10¹⁶ G; the paper states 3.6 × 10¹⁶ G. In our set-up a cut-off of 0.04
   gives 3.6 × 10¹⁶ G. It has **not** been shown that this cut-off makes G4 pass: that run was
@@ -206,14 +212,16 @@ half-width).
 | GPU time (estimate) | 8 h × (2–4): 15–30 h | 58 h × (2–4) on a card that holds it | 137 h × (2–4) |
 | where | the RTX 4090 (24 GiB = 25.8 GB) | not the 4090: see below | not the 4090 |
 
-**The RTX 4090.** The coarse file fits with about 4–6 GB to spare after the merger (the failure ring of 0.8 GB is
-only kept once a horizon exists, and is dropped if the card lacks it). The medium and fine files do not: the merged
-finest box alone needs about 47 GB (medium) and 91 GB (fine). RAM expansion
+**The RTX 4090.** Corrected on 23 December 2026: the coarse file fits up to the merger only. **Measured:** on 19 December the coarse run stopped on this card three
+times at t = 2792, out of memory, at the step in which the stars' finest boxes merge (16.4 GB before); it was finished on a rented H100 with 80 GB. **Computed** (`roemer check` since its repair of 23 December): 33.9 GB after the
+merger, 34.3 GB while the old boxes still exist, as the merged box is made up to 169³ to hold both boxes at any orientation, not 137³ as this file and `check` said before.
+Pooling the work arrays (RAM expansion) does not bring it under 24 GiB either: about 25.5 GB with every box in host memory. No measured figure of the memory after the merger on the H100 is on record here. The rows "after the merger" of the table above are the old
+estimates, too small in all three columns. The medium and fine files do not fit either:
+133 GB and 239 GB after the merger by the repaired count (merged boxes of up to 285³ and 349³). RAM expansion
 (`[device] ram_expansion = "auto"`) moves the coarse boxes to host
 memory, which does not help when the finest box is the large one; whether streaming the finest boxes too
 (every box can live on the host, GR34) is fast enough has not been measured. So, after the gate: medium on a
-card with 80–96 GB (or RAM expansion on the 4090 with 128 GB of RAM, if a measured test step shows it is usable), fine
-on a card with 141 GB or more; each rental with a price and cost cap approved by the Author (D23).
+card with 141 GB, narrowly (with the work arrays pooled there is more room), or on several cards; fine on several cards only; each rental with a price and cost cap approved by the Author (D23).
 
 **Time estimate.** As in the binary neutron-star reproduction: the 4090 runs Z4c with the fluid at about 68 ns per point per step; counting every
 level's points times its steps (each level twice its parent's), with the merged box from 17.6 ms on, gives 8, 58 and

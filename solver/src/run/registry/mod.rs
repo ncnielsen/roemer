@@ -486,9 +486,7 @@ impl Registry {
             return Err(format!("[[{sec}]] kind: '{}'{} (one of {})", o.kind, suggestion(&o.kind, self.observer_kinds().into_iter()), self.observer_kinds().join(", ")));
         };
         // the time between outputs: positive (with 0 or less the observer would never advance)
-        if !(o.every > 0.0 && o.every.is_finite()) {
-            return Err(format!("[[{sec}]] {}: every = {}: the time between outputs must be positive", o.kind, o.every));
-        }
+        crate::run::runfile::checks::every(o.every, &format!("[[{sec}]] {}", o.kind))?;
         let allowed = || {
             let mut a = vec!["kind", "every"];
             a.extend(e.keys.iter().map(|k| k.name));

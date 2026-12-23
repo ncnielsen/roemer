@@ -8,6 +8,3 @@ crate). Results go to `results/`. Progress and comparisons with published result
 
 `regression/` holds the release integration test's references and logs; `release_records/` the test record of each
 release (counts, times, hardware, the integration test's quantities).
-
-Note (11 Dec 2026): the first testbed matrix and black-hole run were started before this folder
-existed and write to `simulation/results/`; their results move here when they finish.

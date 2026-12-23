@@ -1,0 +1,24 @@
+format = 3
+[grid]
+spacing = 1.0
+points = 33
+levels = 2
+[initial_data]
+kind = "boson_star"
+potential = "solitonic"
+sigma0 = 0.2
+superposition = "adjusted"
+dr = 1e-3
+[[initial_data.star]]
+central_amplitude = 0.17
+position = [-8.0, 0.0, 0.0]
+velocity = [0.1, 0.0, 0.0]
+phase = 0.0
+[[initial_data.star]]
+central_amplitude = 0.17
+position = [8.0, 0.0, 0.0]
+[evolution]
+t_end = 1.0
+[[observe]]
+kind = "noether"
+every = 0.5

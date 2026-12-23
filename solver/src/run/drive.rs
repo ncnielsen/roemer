@@ -260,7 +260,12 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
     }
     // a resume at the last step: the checkpoint it resumed from is that of the last step
     let last_kept = last_kept || (first == steps && spec.checkpoint.as_ref().is_some_and(|c| c.keep_last && c.path.exists()));
-    finish(sys, env, spec, &format!("completed to t = {}", spec.t_end), None, last_kept)?;
+    // (a system with times of its own ends at t_end exactly)
+    let beside = if sys.time_at(steps).is_some() { None } else { super::clock::end_beside(spec.t_end, clock.t0, clock.dt) };
+    if let Some(end) = &beside {
+        env.log(&format!("{}: ended at t = {end}", env.name));
+    }
+    finish(sys, env, spec, &format!("completed to t = {}", beside.unwrap_or(spec.t_end.to_string())), None, last_kept)?;
     Ok(Ending::Completed)
 }
 
