@@ -129,6 +129,14 @@ fn moving_feature_converges_with_the_algebraic_constraints_imposed() {
     assert!(o.iter().all(|&v| v > 2.5), "orders {o:?}");
 }
 
+/// The same with the dissipation times √χ (`spacetime::dissipation_weight`), and the same bound.
+#[test]
+fn moving_feature_converges_with_the_dissipation_weighted() {
+    let params = Z4cParams::default().with_shift(Shift::Frozen).with_dissipation_weight(numerical_relativity::spacetime::z4c::DissipationWeight::SqrtChi);
+    let o = report([0.4, 0.2], &run_with(0.4, 0.7, 3.6, params), &run_with(0.2, 0.7, 3.6, params));
+    assert!(o.iter().all(|&v| v > 2.5), "orders {o:?}");
+}
+
 /// A narrower feature (w = 0.5, coarse half-width 3.2) at h0 = 0.4, 0.2, 0.1 (about 20 minutes on 4 threads under
 /// load): 0.4/0.2 is pre-asymptotic; 0.2/0.1 measured (coarse, fine) in the box (3.39, 3.66), at the end (3.61, 3.38)
 /// on 19 Dec 2026, so the feature crossing the interfaces converges at better than 3 although the band's time

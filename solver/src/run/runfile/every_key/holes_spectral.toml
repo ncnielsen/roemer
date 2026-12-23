@@ -37,6 +37,7 @@ courant = 0.25
 dissipation = 0.2
 dissipation_shift_weight = 0.5
 impose_algebraic_constraints = true
+dissipation_weight = "sqrt-chi"
 formulation = "z4c"
 [evolution.damping]
 kappa1 = 0.02

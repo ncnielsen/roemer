@@ -1,0 +1,29 @@
+//! Short run files with `[evolution] dissipation_weight = "sqrt-chi"`, one for every path that evolves the Z4c variables: the files of
+//! [`imposed`] with this key in the place of theirs, and a hole with the shift-weighted dissipation as well. Used by
+//! `tests/dissipation_weight_runs.rs` and by the GPU crate's `tests/dissipation_weight_on_the_card.rs`.
+#![allow(dead_code)]
+
+use super::equality;
+#[path = "imposed.rs"]
+pub mod imposed;
+pub use imposed::{assert_moved, run, File};
+
+pub const KEY: &str = "dissipation_weight = \"sqrt-chi\"\n";
+
+pub fn files() -> Vec<File> {
+    let mut all = imposed::files();
+    for f in &mut all {
+        f.text = f.text.replace(imposed::KEY, KEY);
+        assert_eq!(f.text.matches(KEY).count(), 1, "{}", f.name);
+    }
+    let hole = &all[0];
+    assert_eq!(hole.name, "hole");
+    let both = File { name: "hole_with_the_shift_weight", text: hole.text.replace(KEY, &format!("{KEY}dissipation_shift_weight = \"8/3\"\n")), state: hole.state, fields: hole.fields };
+    all.push(both);
+    all
+}
+
+pub fn without_the_key(f: &File) -> String {
+    assert!(f.text.contains(KEY));
+    f.text.replace(KEY, "")
+}

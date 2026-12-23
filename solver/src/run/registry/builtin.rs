@@ -50,6 +50,7 @@ const EVOLUTION: &[KeySpec] = &[
     k("formulation", Text, "\"z4c\", \"ccz4\", \"z4cc\", \"bssn\""),
     k("damping", Table, "[evolution.damping]: kappa1, kappa2, divide_by_lapse"),
     k("impose_algebraic_constraints", Bool, "det(conformal metric) = 1 and trace(conformal A) = 0 after every step (default false)"),
+    k("dissipation_weight", Text, "\"one\" (default), \"sqrt-chi\": the dissipation's strength times sqrt(chi) at each point"),
 ];
 const DEVICE: &[KeySpec] = &[
     k("kind", Text, "\"cpu\" or \"gpu\""),

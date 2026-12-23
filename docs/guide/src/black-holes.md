@@ -109,6 +109,15 @@ three dimensions), which adds dissipation where the shift is large, around the h
 where β falls off, as it was. It is off by default; see [Run files](run-files.md) for the details, and note there
 that our upwinded advection already carries an equal amount of the same kind of dissipation.
 
+### Resolution of a black hole
+
+Give each hole at least 10 cells of the finest spacing per mass (mass ÷ spacing; for a binary, each hole's own mass), and look at its `track`. A hole with fewer can start to move by itself: in our tests with the
+default dissipation, spinning holes at rest with 8 cells drifted by 0.18 in t = 100, and with 5.7 or fewer they ran away. More dissipation makes it worse: with 0.5 a hole with 10 cells drifted by 0.22.
+The dissipation of χ and γ̃ᵢⱼ inside the hole drives this. `[evolution] dissipation_weight = "sqrt-chi"` takes most of it away there ([Run files](run-files.md)): in the same tests the
+hole with 8 cells then moved by 0.004 in t = 100, the one with 10 cells and dissipation 0.5 by 0.014, and one with 6.4 cells and 0.5, which had moved by 1.8 at t = 40, by 0.006. It weakens the
+drive and does not remove the instability: with 4 cells the hole still starts (0.07 at t = 40). So the advice of at least 10 cells stays, with the key too. What the key does to the waves, to the noise at the edges of the boxes and
+to a binary is not measured yet, so it is off by default.
+
 ## BSSN
 
 Our black holes are evolved with Z4c, but much of the published work on binaries used BSSN, and when you compare

@@ -228,6 +228,9 @@ pub fn z4c_params_form(p: &Z4cParams, eta: f64) -> String {
     if p.impose_algebraic_constraints {
         s = s.field("impose_algebraic_constraints", b(true));
     }
+    if p.dissipation_weight != Default::default() {
+        s = s.field("dissipation_weight", format!("{:?}", p.dissipation_weight));
+    }
     s.finish()
 }
 

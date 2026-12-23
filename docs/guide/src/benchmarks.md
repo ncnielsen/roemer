@@ -30,6 +30,7 @@ You can vary the setup with these options:
 - `--kappa1` sets the constraint damping κ₁; `--divide-by-lapse true` puts κ₁/α in its place
   ([constraint damping](run-files.md)). A damping too strong for the time step gives a warning, once.
 - `--impose-algebraic-constraints true` imposes det γ̃ = 1 and tr Ã = 0 after every step ([below](#with-the-algebraic-constraints-imposed));
+- `--dissipation-weight sqrt-chi`, with `--ko`, multiplies the dissipation by √χ at each point ([Run files](run-files.md));
   the output's name then has `_imposed`.
 
 ## Settings that matter

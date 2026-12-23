@@ -36,7 +36,7 @@ fn the_canonical_text_of_a_star() {
 fn each_key_lands_in_its_part() {
     let base = id(STAR);
     assert_eq!(id(&STAR.replace("t_end = 1.5", "t_end = 1.5\ndevice = \"gpu\"")), base, "the device");
-    for numerics in ["t_end = 3.0", "t_end = 1.5\ncourant = 0.2", "t_end = 1.5\ndissipation = 0.3", "t_end = 1.5\ndissipation_shift_weight = \"8/3\"", "t_end = 1.5\nimpose_algebraic_constraints = true", "t_end = 1.5\n[fluid]\nriemann = \"hllc\"", "t_end = 1.5\n[fluid]\nexcision_lapse = 0.3", "t_end = 1.5\n[fluid.atmosphere]\nthreshold = 10.0"] {
+    for numerics in ["t_end = 3.0", "t_end = 1.5\ncourant = 0.2", "t_end = 1.5\ndissipation = 0.3", "t_end = 1.5\ndissipation_shift_weight = \"8/3\"", "t_end = 1.5\nimpose_algebraic_constraints = true", "t_end = 1.5\ndissipation_weight = \"sqrt-chi\"", "t_end = 1.5\n[fluid]\nriemann = \"hllc\"", "t_end = 1.5\n[fluid]\nexcision_lapse = 0.3", "t_end = 1.5\n[fluid.atmosphere]\nthreshold = 10.0"] {
         let i = id(&STAR.replace("t_end = 1.5", numerics));
         assert_eq!(i.state, base.state, "{numerics}");
         assert_ne!(i.numerics, base.numerics, "{numerics}");

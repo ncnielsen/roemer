@@ -22,6 +22,7 @@ pub mod boundary;
 pub mod cosmology;
 pub mod chi_floor;
 pub mod damping;
+pub mod dissipation_weight;
 pub mod gh;
 pub mod hyperboloidal;
 pub mod linear;

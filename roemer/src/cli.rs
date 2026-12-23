@@ -832,6 +832,7 @@ fn testbed(args: &[String]) -> ExitCode {
     let mut gauge = TestbedGauge::Specified;
     let mut formulation = numerical_relativity::spacetime::z4c::Formulation::Z4c;
     let mut impose = false;
+    let mut weight = numerical_relativity::spacetime::z4c::DissipationWeight::One;
     let mut it = args[1..].iter();
     while let Some(a) = it.next() {
         let Some(v) = it.next() else { return usage() };
@@ -845,6 +846,7 @@ fn testbed(args: &[String]) -> ExitCode {
             "--gauge" => TestbedGauge::parse(v).map(|g| gauge = g).is_some(),
             "--scheme" => numerical_relativity::spacetime::z4c::Formulation::parse(v).map(|f| formulation = f).is_some(),
             "--impose-algebraic-constraints" => v.parse().map(|x| impose = x).is_ok(),
+            "--dissipation-weight" => numerical_relativity::spacetime::z4c::DissipationWeight::parse(v).map(|w| weight = w).is_some(),
             "--out" => {
                 out = PathBuf::from(v);
                 true
@@ -855,6 +857,11 @@ fn testbed(args: &[String]) -> ExitCode {
             return usage();
         }
     }
+    let weighted = weight != Default::default();
+    if weighted && eps_ko == 0.0 {
+        eprintln!("--dissipation-weight {} has no effect without a dissipation: give --ko too", weight.name());
+        return ExitCode::FAILURE;
+    }
     if let Err(e) = std::fs::create_dir_all(&out) {
         eprintln!("{}: {e}", out.display());
         return ExitCode::FAILURE;
@@ -863,7 +870,7 @@ fn testbed(args: &[String]) -> ExitCode {
     for rho in rhos {
         // the formulation appears in the name only when it is not the default, so Z4c names are unchanged
         let sname = if formulation == numerical_relativity::spacetime::z4c::Formulation::Z4c { String::new() } else { format!("_{}", formulation.name()) };
-        let iname = if impose { "_imposed" } else { "" };
+        let iname = format!("{}{}", if impose { "_imposed" } else { "" }, if weighted { "_weighted" } else { "" });
         let name = format!("{}_{}{sname}{iname}_rho{rho}", test.name(), gauge.name());
         let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, divide_by_lapse, gauge, formulation };
         let partial = out.join(format!("{name}.csv.partial"));
@@ -878,7 +885,7 @@ fn testbed(args: &[String]) -> ExitCode {
         let start = std::time::Instant::now();
         let mut warned = false;
         let mut floor: Option<FloorRecord> = None;
-        let res = run_with(&r, |p| p.with_impose_algebraic_constraints(impose), |row| {
+        let res = run_with(&r, |p| p.with_impose_algebraic_constraints(impose).with_dissipation_weight(weight), |row| {
             if !warned && let Some(w) = r.damping_load(row.alpha_max).and_then(|l| l.warning()) {
                 println!("{name}: t = {}: {w}", row.t);
                 warned = true;
@@ -903,8 +910,8 @@ fn testbed(args: &[String]) -> ExitCode {
         println!("== {name}: {end} in {secs:.0} s");
         let _ = std::fs::rename(&partial, out.join(format!("{name}.csv")));
         let prov = format!(
-            "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}{}, gauge {}, scheme {formulation:?}{}\nt_end {t_end}, output every {every}\n{}result: {end}, {secs:.0} s\n",
-            env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), if divide_by_lapse { " / lapse" } else { "" }, gauge.name(), if impose { ", algebraic constraints imposed after every step" } else { "" },
+            "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}{}, kappa1 {kappa1}{}, gauge {}, scheme {formulation:?}{}\nt_end {t_end}, output every {every}\n{}result: {end}, {secs:.0} s\n",
+            env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), if weighted { " times sqrt(chi)" } else { "" }, if divide_by_lapse { " / lapse" } else { "" }, gauge.name(), if impose { ", algebraic constraints imposed after every step" } else { "" },
             floor.map_or(String::new(), |f| format!("{CHI_FLOOR_ATTR}: {}\n", f.text()))
         );
         let _ = std::fs::write(out.join(format!("{name}.provenance.txt")), prov);

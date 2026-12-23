@@ -1751,7 +1751,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     // gauge, and the formulation of [evolution]
     check_keys(ga, "gauge", &["lapse", "shift", "eta", "initial"])?;
     let ev = table(root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints", "dissipation_weight"])?;
     use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, Shift, Z4cParams, DEFAULT_ETA};
     let lapse = text(ga, "gauge", "lapse", "1+log")?;
     let lapse = Lapse::parse(lapse).ok_or_else(|| format!("[gauge] lapse: '{lapse}' (1+log, harmonic, frozen)"))?;
@@ -1790,7 +1790,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         other => (other, ga.contains_key("eta").then_some(eta)),
     };
     let mut gauge = GaugeSpec {
-        params: Z4cParams { formulation, damping, gauge: Gauge { lapse, shift }, ko_shift_weight: 0.0, impose_algebraic_constraints: false },
+        params: Z4cParams { formulation, damping, gauge: Gauge { lapse, shift }, ko_shift_weight: 0.0, impose_algebraic_constraints: false, dissipation_weight: Default::default() },
         pre_collapsed_lapse: pre,
         unused_eta,
     };
@@ -1803,6 +1803,10 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         None => false,
         Some(v) => v.as_bool().ok_or("[evolution] impose_algebraic_constraints: true or false")?,
     };
+    // the strength of the dissipation times √χ (spacetime::dissipation_weight), beside them too
+    let weight = text(ev, "evolution", "dissipation_weight", "one")?;
+    gauge.params.dissipation_weight =
+        crate::spacetime::dissipation_weight::DissipationWeight::parse(weight).ok_or_else(|| format!("[evolution] dissipation_weight: '{weight}' (one, sqrt-chi)"))?;
     let fluid_scheme = {
         use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
         let reconstruction = match fl.get("reconstruction") {

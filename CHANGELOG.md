@@ -14,9 +14,14 @@ All notable changes are recorded here. The format follows
 - **`spacetime::testbeds::run` returns `Ended`** (the time and the reason) instead of the time alone when a testbed does not reach its end.
 - **`testbeds::TestbedRow` has a new field, `chi_floor`** (not a column of its CSV line).
 - **`Z4cParams` has a new public field, `impose_algebraic_constraints`** (`false` for the earlier behaviour): code that builds it with every field written
-  out adds it or `..Default::default()`.
+  out adds it or `..Default::default()`. So with `dissipation_weight` (`DissipationWeight::One`).
 
 ### Added
+- **`[evolution] dissipation_weight = "sqrt-chi"`** multiplies the Kreiss–Oliger dissipation by √χ at every point (arXiv:2404.01137, Eq. 20), so that it fades out inside a black hole. A repair for
+  holes with too few cells, which the dissipation of χ and γ̃ᵢⱼ sets in motion: in our tests a hole at rest with 8 cells per mass moved by 0.004 in t = 100 instead of 0.18, one with 6.4 cells and dissipation 0.5 by 0.006 in
+  t = 40 instead of 1.8. With 4 cells the hole still starts, and **the advice of at least 10 cells per mass stays**. Its effect on the waves, on the noise at the edges of refinement boxes and on a binary is not measured yet.
+  Off by default; without it results and checkpoints are unchanged. It also weights the shift-weighted dissipation and the dissipation of electromagnetic, scalar and Proca fields. On the processor, the GPU, several cards and
+  with RAM expansion (cards in emulation only); refused by name with `cowling = true`, without a dissipation, and with `formulation = "gh"` and `"sgb"`. `roemer testbed --dissipation-weight sqrt-chi`; in code `Z4cParams::with_dissipation_weight`.
 - **Constraint damping divided by the lapse:** `[evolution.damping] divide_by_lapse = true` puts κ₁/α in the place of κ₁ (Alic et al. 2013,
   arXiv:1307.7391), so the constraints are damped at the same rate inside a black hole and where the lapse is large. Off by default; without it results
   and checkpoints are unchanged. For Z4c, CCZ4 and Z4cc in every kind of run, on the processor, on a card and on several (the cards in emulation only); refused by
