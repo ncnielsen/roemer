@@ -608,3 +608,29 @@ grid without boxes per star; its `ConstraintNorms` stay about that grid's middle
 | U5 | Met. One new digest, `refined_stars`. With 0 put back into H and M the new output gives the digest recorded before section 9 (`d1c21b64…`): nothing else changed. The imported binaries with a box each keep their recorded digests, 0 put in place of the two columns |
 
 **Not covered by the decision:** one star of fluid whose box follows it keeps its shell about the grid's `centre`, so the shell may leave the box when the star moves far.
+
+## 12. The shell of one star, the place of a periodic box (decision D78), and six silences
+
+**One star.** Where the box of a single star of fluid follows it (`[grid] follow`, or `[grid.chains]`), the shell of `constraints` lies about the middle of the level's first box, as with two stars. A star whose boxes stand
+still keeps the shell about `centre`.
+
+**The periodic box.** A box without cosmology lies about `[grid] centre`: its points are those of a radiative box of the same `spacing` and `points`, and it repeats after points × spacing. The grid itself is told to
+count its coordinates from its middle (`Z4cGrid`), and only the run files' layout asks for it: `origin` stays the box's middle, as everywhere else on the tree, so the initial data (also those solved on the grid),
+the tracking, the check of the punctures, the horizon finder and the 3D output need no case of their own. The cosmological runs, the test beds and every grid built in code keep coordinates from 0. A
+checkpoint written with the box in the old place must not go on in the new one: it is refused.
+
+**Marks**, fixed before the code:
+
+| Mark | What must hold |
+|---|---|
+| V1 | One star with a velocity, boxes following: every row of `constraints` equals to the last bit the norm taken directly from the box of the level about its middle, also after the box has moved |
+| V2 | One star whose boxes do not follow, also away from `centre`, keeps its rows to the last bit, against the rule written out in the test (the box at `centre`, the shell about `centre`); so do two stars and vacuum. New digests only where a following box of one star is the shown cause |
+| V3 | A periodic box has the points of the radiative box of the same `centre`, `spacing` and `points`, and the same initial data on them to the last bit, for punctures, punctures with momentum (solved on the grid) and a boson star, also with `centre` away from the origin. The puncture's track on both agrees to 10⁻¹² while nothing from the faces has reached it |
+| V4 | The observers on spheres in a periodic box, decided so: the horizon is a surface of its own neighbourhood and is allowed if a hole in the periodic box has the horizon of the radiative box, equal to the last bit at the start and within 1 % in M_irr while nothing from the faces has reached it. `adm`, `psi4` and `waves` stand for the field far from a lone source; they stay refused if, a crossing time later, the periodic box's values differ from the radiative box's by more than 10 % |
+| V5 | Cosmological runs change by no bit: the golden case `cosmology` and `thread_counts` keep their digests, and no cosmological code is touched |
+| V6 | V1 and V3 give 0 differing values between the processor, one emulated card, and stop and resume; V1 also on two emulated cards. (Periodic boxes without cosmology run on one card: several are refused) |
+| V7 | A checkpoint of a periodic run without cosmology from before is refused with the reason; the identities of all other run files are unchanged |
+| V8 | `roemer check` prints what the log says about the shells, for one and two stars, and about spheres too near the face (format 2) |
+| V9 | Said or refused, a test each: `roemer cce --mass` that is not positive; gaps in worldtube samples; `Tov` with a central density that is not positive or lies outside the table; densities of a table without β-equilibrium; deposits outside the bins of `RadiationIntegral`; samples of `roemer waves` too coarse for the wave. Good input gives the same bits and no new note |
+
+**Not done here:** the optical depths at the start of a leakage run that do not converge (section 10, "Found and not mended"): a study of its own.
