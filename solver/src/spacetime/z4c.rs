@@ -452,11 +452,12 @@ impl Gauge {
 }
 
 /// Parameters of the Einstein evolution: formulation, constraint damping, gauge, and the shift-weighted dissipation.
-/// The default: Z4c, κ₁ = 0.02, κ₂ = 0, the moving-puncture gauge, no shift weight.
+/// The default: Z4c, κ₁ = 0.02, κ₂ = 0, the moving-puncture gauge, no shift weight, the algebraic
+/// constraints not imposed.
 ///
 /// `Debug` prints these fields; the checkpoint identities print the gauge with five booleans, from
 /// hand-written printers ([`crate::run::checkpoint::identity_v1`], [`crate::run::checkpoint::identity`]).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Clone, Copy, PartialEq, Default)]
 pub struct Z4cParams {
     /// Z4c (default), CCZ4, Z4cc or BSSN.
     pub formulation: Formulation,
@@ -471,6 +472,23 @@ pub struct Z4cParams {
     /// dissipation of fourth-order operators). 0 (default): the plain dissipation σ₀, computationally equivalent
     /// (identical to the last bit) to before.
     pub ko_shift_weight: f64,
+    /// Impose det γ̃ = 1 and tr Ã = 0 after each step of each box (run-file key `[evolution]
+    /// impose_algebraic_constraints`; [`crate::spacetime::algebraic`]). `false` (default): neither is imposed.
+    pub impose_algebraic_constraints: bool,
+}
+
+/// As derived, with `impose_algebraic_constraints` only when it is on: texts and records of runs without it are those of
+/// earlier releases.
+impl std::fmt::Debug for Z4cParams {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self { formulation, damping, gauge, ko_shift_weight, impose_algebraic_constraints } = self;
+        let mut s = f.debug_struct("Z4cParams");
+        s.field("formulation", formulation).field("damping", damping).field("gauge", gauge).field("ko_shift_weight", ko_shift_weight);
+        if *impose_algebraic_constraints {
+            s.field("impose_algebraic_constraints", impose_algebraic_constraints);
+        }
+        s.finish()
+    }
 }
 
 impl Z4cParams {
@@ -502,6 +520,11 @@ impl Z4cParams {
     /// With the shift weight of the dissipation.
     pub fn with_ko_shift_weight(self, ko_shift_weight: f64) -> Self {
         Self { ko_shift_weight, ..self }
+    }
+
+    /// With det γ̃ = 1 and tr Ã = 0 imposed after every step, or not.
+    pub fn with_impose_algebraic_constraints(self, impose_algebraic_constraints: bool) -> Self {
+        Self { impose_algebraic_constraints, ..self }
     }
 
     /// The Gamma driver's η, or [`DEFAULT_ETA`] for a shift that has none (the kernels take a number either way and
@@ -1561,7 +1584,7 @@ mod tests {
         for f in 0..Z4C_FIELDS {
             adv[f] = (0..3).map(|k| u[Z_BETA + k] * du[k][f]).sum();
         }
-        let params = Z4cParams { formulation: Formulation::Z4c, damping: Damping::NONE, gauge: Gauge::frozen(), ko_shift_weight: 0.0 };
+        let params = Z4cParams { formulation: Formulation::Z4c, damping: Damping::NONE, gauge: Gauge::frozen(), ko_shift_weight: 0.0, impose_algebraic_constraints: false };
         let rz = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params);
         let rb = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params.with_formulation(Formulation::Bssn));
 

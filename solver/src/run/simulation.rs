@@ -222,6 +222,7 @@ impl Evolver for CpuZ4c {
                         *u = *u + b * d;
                     }
                 }
+                self.grid.end_step(&self.params);
             }
         }
         Ok(())

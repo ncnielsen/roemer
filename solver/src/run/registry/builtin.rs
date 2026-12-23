@@ -49,6 +49,7 @@ const EVOLUTION: &[KeySpec] = &[
     k("cowling", Bool, ""),
     k("formulation", Text, "\"z4c\", \"ccz4\", \"z4cc\", \"bssn\""),
     k("damping", Table, "[evolution.damping]: kappa1, kappa2"),
+    k("impose_algebraic_constraints", Bool, "det(conformal metric) = 1 and trace(conformal A) = 0 after every step (default false)"),
 ];
 const DEVICE: &[KeySpec] = &[
     k("kind", Text, "\"cpu\" or \"gpu\""),

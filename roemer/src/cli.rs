@@ -796,7 +796,7 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), String> {
 /// DIR/<test>_rho<ρ>.csv (atomically, at the end; `.partial` while running) and a
 /// `.provenance.txt` with the settings.
 fn testbed(args: &[String]) -> ExitCode {
-    use numerical_relativity::spacetime::testbeds::{run, Testbed, TestbedGauge, TestbedRow, TestbedRun};
+    use numerical_relativity::spacetime::testbeds::{run_with, Testbed, TestbedGauge, TestbedRow, TestbedRun};
     use std::io::Write;
     let Some(test) = args.first().and_then(|a| Testbed::parse(a)) else {
         eprintln!("unknown testbed; use robust-stability, linear-wave, gauge-wave-A, shifted-gauge-wave-A (e.g. 0.01), gowdy-expanding or gowdy-collapsing");
@@ -805,6 +805,7 @@ fn testbed(args: &[String]) -> ExitCode {
     let (mut rhos, mut t_end, mut every, mut eps_ko, mut kappa1, mut out) = (vec![1usize, 2, 4], 1000.0, 10.0, 0.0, 0.0, PathBuf::from("results"));
     let mut gauge = TestbedGauge::Specified;
     let mut formulation = numerical_relativity::spacetime::z4c::Formulation::Z4c;
+    let mut impose = false;
     let mut it = args[1..].iter();
     while let Some(a) = it.next() {
         let Some(v) = it.next() else { return usage() };
@@ -816,6 +817,7 @@ fn testbed(args: &[String]) -> ExitCode {
             "--kappa1" => v.parse().map(|x| kappa1 = x).is_ok(),
             "--gauge" => TestbedGauge::parse(v).map(|g| gauge = g).is_some(),
             "--scheme" => numerical_relativity::spacetime::z4c::Formulation::parse(v).map(|f| formulation = f).is_some(),
+            "--impose-algebraic-constraints" => v.parse().map(|x| impose = x).is_ok(),
             "--out" => {
                 out = PathBuf::from(v);
                 true
@@ -834,7 +836,8 @@ fn testbed(args: &[String]) -> ExitCode {
     for rho in rhos {
         // the formulation appears in the name only when it is not the default, so Z4c names are unchanged
         let sname = if formulation == numerical_relativity::spacetime::z4c::Formulation::Z4c { String::new() } else { format!("_{}", formulation.name()) };
-        let name = format!("{}_{}{sname}_rho{rho}", test.name(), gauge.name());
+        let iname = if impose { "_imposed" } else { "" };
+        let name = format!("{}_{}{sname}{iname}_rho{rho}", test.name(), gauge.name());
         let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, gauge, formulation };
         let partial = out.join(format!("{name}.csv.partial"));
         let mut f = match std::fs::File::create(&partial) {
@@ -846,7 +849,7 @@ fn testbed(args: &[String]) -> ExitCode {
         };
         let _ = writeln!(f, "{}", TestbedRow::HEADER);
         let start = std::time::Instant::now();
-        let res = run(&r, |row| {
+        let res = run_with(&r, |p| p.with_impose_algebraic_constraints(impose), |row| {
             let _ = writeln!(f, "{}", row.csv());
             let _ = f.flush();
             println!("{name}: t = {:>7.1}  H∞ {:.3e}  H2 {:.3e}  error {:.3e}  α ∈ [{:.6}, {:.6}]", row.t, row.hamiltonian_linf, row.hamiltonian_l2, row.error, row.alpha_min, row.alpha_max);
@@ -863,8 +866,8 @@ fn testbed(args: &[String]) -> ExitCode {
         println!("== {name}: {end} in {secs:.0} s");
         let _ = std::fs::rename(&partial, out.join(format!("{name}.csv")));
         let prov = format!(
-            "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}, gauge {}, scheme {formulation:?}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
-            env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), gauge.name()
+            "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}, gauge {}, scheme {formulation:?}{}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
+            env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), gauge.name(), if impose { ", algebraic constraints imposed after every step" } else { "" }
         );
         let _ = std::fs::write(out.join(format!("{name}.provenance.txt")), prov);
     }

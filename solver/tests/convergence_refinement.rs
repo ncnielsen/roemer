@@ -72,13 +72,16 @@ fn error(t: &RefinedTree, time: f64, w: f64) -> [f64; 2] {
 /// The run at coarse spacing h0 (fine h0/2): the errors (coarse, fine) when the feature is at the box's centre
 /// (t = 1.1) and at the end (t = 2.2, the feature's centre 0.1 beyond the far face).
 fn run(h0: f64, w: f64, l0: f64) -> ([f64; 2], [f64; 2]) {
+    run_with(h0, w, l0, Z4cParams::default().with_shift(Shift::Frozen))
+}
+
+fn run_with(h0: f64, w: f64, l0: f64, params: Z4cParams) -> ([f64; 2], [f64; 2]) {
     let n0 = (l0 / h0).round() as usize * 2 + 1;
     let n1 = (L1 / (0.5 * h0)).round() as usize * 2 + 1;
     let mut t = RefinedTree::new(vec![vec![(Z4cGrid::new(n0, h0, Z4cBoundary::Sommerfeld), [0.0; 3])], vec![(Z4cGrid::new(n1, 0.5 * h0, Z4cBoundary::Sommerfeld), [0.0; 3])]]).unwrap();
     // the coarse boundary band is held at its initial values: flat to 10⁻⁵ (the feature stays more than 3.5 widths away)
     t.levels[0][0].grid.set_prescribed_boundary(true);
     t.fill_from_adm(|y| data(y, w));
-    let params = Z4cParams::default().with_shift(Shift::Frozen);
     let dt = 0.25 * h0;
     let steps = (T_END / dt).round() as usize;
     let mut mid = [0.0; 2];
@@ -115,6 +118,14 @@ fn moving_feature_through_a_refined_box_converges() {
     let (a, b) = (run(0.4, 0.7, 3.6), run(0.2, 0.7, 3.6));
     let o = report([0.4, 0.2], &a, &b);
     println!("({:.1} s)", clock.elapsed().as_secs_f64());
+    assert!(o.iter().all(|&v| v > 2.5), "orders {o:?}");
+}
+
+/// The same with det γ̃ = 1 and tr Ã = 0 imposed after every step of each box (`spacetime::algebraic`), and the same bound.
+#[test]
+fn moving_feature_converges_with_the_algebraic_constraints_imposed() {
+    let params = Z4cParams::default().with_shift(Shift::Frozen).with_impose_algebraic_constraints(true);
+    let o = report([0.4, 0.2], &run_with(0.4, 0.7, 3.6, params), &run_with(0.2, 0.7, 3.6, params));
     assert!(o.iter().all(|&v| v > 2.5), "orders {o:?}");
 }
 
