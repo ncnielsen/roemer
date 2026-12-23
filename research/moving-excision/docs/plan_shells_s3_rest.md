@@ -56,16 +56,16 @@ smooth weight, from 0 at radius 1.7M to 1 at 2.1M: S2 counted whole points at th
 **and** between the coarsest and the finest, each ≥ 3.
 
 **What is different from S2's marks, and why.** (1) The kick, because in S2 a steady error hid a growing one for 400M. (2) Orders between neighbouring grids are reported, not marked: M/16 and M/20 are so close that an uneven 20 %
-in one error changes such an order by 0.9. This was decided after S2's miss at just such a pair, and S2's miss is not touched by it.
+in one error changes such an order by 0.8. This was decided after S2's miss at just such a pair, and S2's miss is not touched by it.
 
 ## Stopping rules
 
-- **S1.** E0 or E1 fails after errors in the code are excluded: stop and report; no long runs.
-- **S2.** W1 unstable within 100M on two grids in E2 or E3 (or fails E4): W2 takes its place from E0. W2 unstable the same way: **stop. S3 ends.** No third cure, no other dissipation, γ₀ or edge radius.
-- **S3.** The same for E6, if W2 has not been used yet; if both have failed: stop.
-- **S4.** Stable but an order between 2.5 and 3: no further rounds, the Author decides. Below 2.5: failed.
-- **S5.** E5 does not fail: the tests cannot tell good from bad; no verdict until that is understood.
-- **S6.** A run is ended early when an error exceeds 1, or a value is not finite, or signals enter at the inner edge.
+- **H1.** E0 or E1 fails after errors in the code are excluded: stop and report; no long runs.
+- **H2.** W1 unstable within 100M on two grids in E2 or E3 (or fails E4): W2 takes its place from E0. W2 unstable the same way: **stop. S3 ends.** No third cure, no other dissipation, γ₀ or edge radius.
+- **H3.** The same for E6, if W2 has not been used yet; if both have failed: stop.
+- **H4.** Stable but an order between 2.5 and 3: no further rounds, the Author decides. Below 2.5: failed.
+- **H5.** E5 does not fail: the tests cannot tell good from bad; no verdict until that is understood.
+- **H6.** A run is ended early when an error exceeds 1, or a value is not finite, or signals enter at the inner edge.
 - If all marks are met: report, and wait. The moving hole (0.1, 0.3, 0.5) gets its own plan.
 
 ## Runs and cost
@@ -77,10 +77,10 @@ in one error changes such an order by 0.9. This was decided after S2's miss at j
 | E0, E1 | – | minutes | laptop |
 | E2, E3 (shell alone) | 55 000, 129 000, 250 000, 429 000 | 1.5, 5, 11, 23 | M/12 on the laptop (about 45 min on 2 threads); the rest on the 32-thread machine |
 | E4, E5 | as above, M/12 and M/16 | 13 in all | the 32-thread machine |
-| E6 | 0.9, 2.1, 4.1 million (half the box, by mirror symmetry) | 25, 77, 185 | the 32-thread machine |
+| E6 | 0.9, 2.1, 4.1 million (half the box, by mirror symmetry) | 25, 79, 192 | the 32-thread machine |
 | E7 | M/12 | 125 | the 32-thread machine |
 
-Shell alone, E2 to E5: about 95 thread-hours, some 3 h of the whole 32-thread machine. E6 with its two extra M/12 runs: about 340, some 11 h: one night. E7: 4 h. If W2 is needed, what it repeats is added. All assume perfect use of the threads, so more is likely.
+Shell alone, E2 to E5: about 95 thread-hours, some 3 h of the whole 32-thread machine. E6 with its two extra M/12 runs: about 350, some 11 h: one night. E7: 4 h. If W2 is needed, what it repeats is added. All assume perfect use of the threads, so more is likely.
 No graphics card, no rental. The code (one new module in this crate, a runner, tests): about 1 to 2 hours of the assistant's own time with its builds **[guess]**.
 
 ## Predictions, before any code [guess]
