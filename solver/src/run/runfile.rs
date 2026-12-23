@@ -203,6 +203,7 @@ use std::path::Path;
 /// The format this reader writes and reads as it is (format 2 is upgraded to it as it is read: [`upgrade`]).
 pub const FORMAT: i64 = 3;
 
+pub(crate) mod checks;
 mod no_effect;
 pub mod upgrade;
 
