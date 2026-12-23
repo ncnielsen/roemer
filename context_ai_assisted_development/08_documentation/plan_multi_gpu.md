@@ -1082,11 +1082,11 @@ How sure: with (time per point) × (points in groups with an inner point) + (tim
 
 P-a's and P-c's misses stay on record as they are.
 
-**Results (23 December, in emulation; the correction has not run on a card)**
+**Results (23 December, in emulation; on the card: 4t)**
 
 | Mark | Result |
 |---|---|
-| O-a, O-d's time and memory on the card, O-e on the card | **not run** (needs the card) |
+| O-a, O-d's time and memory on the card, O-e on the card | O-a **missed**, O-d and O-e met: section 4t |
 | O-b | **missed as worded:** within 2.5 % for blocks at least 16 points thick, but up to 7.6 % for blocks of 8 to 12 points (the first formula was 3.7 % off for a whole box of 24³ too) |
 | O-c | met: 193³ -3.7 %, R1 apart +4.9 %, merged +8.6 %, with 117 µs per launch, 14.61 ns per point and 20.9 ns more at the outer boundary. The time per band point is fitted to the merged boxes, as before |
 | O-f | met: C at 2.5 Gbit/s 2.294 h on two H100 and 2.291 h on four (earlier search 2.29 h both); none of the 902 phases more than 0.7 % slower than without the change |
@@ -1111,6 +1111,39 @@ P-a's and P-c's misses stay on record as they are.
 The form of the model was chosen after seeing the times of both uniform boxes, so even the 193³ case tests its numbers more than its form.
 
 **On the card again:** the same command as in 4o, about 7 minutes, nothing else on the card. It prints P-a, P-c (time), P-d, P-h, O-d and O-e, and the stack per thread that the driver reports for both kernels: if the 478 MB are the stack, the larger one is about 2432 bytes and the memory missing after one measurement stays the same after five.
+
+### 4t. The planner's second run on the card: too slow now, and why. Marks fixed before the code (23 December)
+
+**Measured on the RTX 4090** (00c20a92, 20:40 to 20:46). O-a, which is P-a again, is **missed in three of four cases**, now because the prediction is too slow. The expectations written down in 4s (+5, +9, 0 and -4 %) were wrong.
+
+| Case | Measured | Predicted | Off | The first run measured |
+|---|---|---|---|---|
+| R1 apart | 1.8499 s | 2.1966 s | **+18.7 %, missed** | 1.8467 s |
+| R1 merged | 6.3168 s | 7.9570 s | **+26.0 %, missed** | 6.3068 s |
+| 97³ | 0.0821 s | 0.0977 s | **+18.9 %, missed** | 0.0822 s |
+| 193³ | 0.5604 s | 0.6441 s | +14.9 %, met by little | 0.5602 s |
+
+Met: P-c's time (at most 2.99 s), P-d (every number within 0.5 %), P-h twice, O-d (0.0 MB less free after five measurements than after one) and O-e. The driver reports 3584 and 2928 bytes of stack per thread and 503.3 MB are gone after the first measurement. So nothing leaks, but the 2432 bytes per thread expected in 4s were wrong: the memory is not simply the reported stack times 196 608 threads.
+
+**The common factor is the time per point:** 17.5 ns, where the first run's 64³ block took 14.6 and the binary's own stages take about 13.2 (`parts_of_a_step`, merged, 117 µs per launch taken off).
+- *Not the shift by itself,* though that is what changed between the runs: the test's boxes have a shift at every point too.
+- *It is the flat space of the timed block.* Read from the machine code (NVIDIA's run-time compiler for the card's architecture, no card needed): a division in double precision is done in line only if its numerator is larger than about 2e-292, else a separate routine is called, and the group of 32 threads waits for it. All 310 divisions of the block kernel have this test. In flat space nearly every derivative is exactly 0:
+  114 divisions per point for derivatives, and 66 more for the advection once there is a shift. The change of 4s, meant to make the block more like a run, made it less so. A run's fields are nowhere exactly constant.
+- The kernels for borders and bands contain no division, and their numbers were the same in both runs.
+- What is read is that the routine is called; that it costs the missing time is concluded, not measured. It needs the card.
+
+**Other work on the computer cannot be the cause.** It began in the same minute, but the measured steps equal the first run's within 0.2 %, and each number repeats within 0.5 % over five measurements.
+
+**Change.** The timed blocks hold a smooth wave in every field instead of constants. No factor is fitted to the four numbers.
+
+| Mark | Test |
+|---|---|
+| Q-a | P-a a third time, unchanged: within 15 % in all four cases, **on the card** |
+| Q-b | on the processor, over the 180 divisions per point of the derivatives and the advection: in the timed blocks a group of threads meets on average less than 1 with a numerator below the limit. The same count for the test's own boxes is written down beside it |
+| Q-c | P-c's time (5 s) and P-d (10 %) again **on the card**; in emulation every byte is given back |
+| Q-d | 0 values differ: short `multi::` tests, golden runs on several cards and two computers |
+
+The prediction for the third run follows from the counts, written down before it is made.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
