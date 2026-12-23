@@ -586,7 +586,7 @@ fn check_counts_the_fields_of_the_run_file() {
         // (a kind of run that uses one card so far is refused before)
         Err(e) => panic!("{e}"),
     };
-    let lines = run::check(&rf, &Registry::builtin()).unwrap();
+    let lines = run::check(&rf, Registry::builtin()).unwrap();
     println!("{}", lines.join("\n"));
     let set = Layer::new("from the run file", Machine::of_saved(22, 2).as_set());
     let m = Machine::complete(32, &[(0, "a".into()), (0, "b".into())], &[set]).unwrap();

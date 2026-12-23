@@ -618,6 +618,8 @@ If one of these is missed, the work stops there.
 | N-r3 | the cable pulled by hand once: both end within 15 s; the run resumes from its checkpoint on the RTX 4090 alone and equals the run that was not interrupted |
 | N-r4 | time per stage at 97³, 193³ and 289³ on one card and on both, the link's measured bandwidth and the time not hidden: reported, no mark. A grid that fits neither card alone (over 24 GB, under 40 GB) takes three coarse steps |
 
+**N-r2: met (23 December):** five runs on both computers, 0 values differ from the RTX 4090 alone.
+
 **Order of work, about 3 to 4 hours of agent time, most of it builds and emulated tests:** wire format and link with their tests (N-b, N-d on bare messages); the three ends of a message and the second process (N-a); the run file, start and refusals (N-e); resume and failures in whole runs (N-c, N-d); planner and memory (N-f, N-g); scripts and the guide's page.
 
 **Risks.** The two cards must round alike: each was compared with the processor before, but on the RX 9070 XT the block kernels have never run (N-r1 comes first for that reason). The first computer holds the whole tree in processor memory, so that, not the two cards together, may limit the grid; observers that read from the cards level by level would lift it later. A home network that is also used for other things makes times worthless, not values. 
@@ -829,6 +831,7 @@ If P-a is missed, the cause is looked for before the planner is trusted; until t
 | P-h | **not run** (needs the cards) |
 
 The log and `roemer check` say with every prediction that it has not yet been checked against measured steps. That sentence goes when P-a is met.
+(It was met on the third run, 4t; the sentence now says what was checked.)
 
 The marks that need a card are one ignored test, `multi::planner::tests::the_planners_marks_on_real_cards`. It prints the prediction before it steps, a verdict for every mark, and fails at the end if one is missed. Nothing else may run on the cards:
 
@@ -1184,6 +1187,42 @@ This agrees with the explanation. Read from the code that AMD's run-time compile
 It also speaks against causes that would hold for any card, such as an error in the count of points. It does not prove that the slow path costs what is missing on the RTX 4090; the third run there has to show that.
 
 **Expected on the AMD card with the new timed block, written down before anybody runs it.** The time per point, per launch and at the outer boundary each within 3 % of the flat block's on the same card, border and band as before, so the four predictions move by at most 3 % and stay within 6 % of the measured steps. If the time per point moves by more than 5 %, something else in the data matters too, and the explanation is not the whole of it.
+
+**The third run on the RTX 4090** (7627207f, 23:18 to 23:26, 23 December): **every mark is met.**
+
+| Case | Measured | Predicted | Off | Expected |
+|---|---|---|---|---|
+| R1 apart | 1.8408 s | 1.8173 s | -1.3 % | -4 to 0 % |
+| R1 merged | 6.3046 s | 6.3644 s | +0.9 % | -2 to +2 % |
+| 97³ | 0.0824 s | 0.0743 s | -9.8 % | -12 to +4 % |
+| 193³ | 0.5618 s | 0.4897 s | -12.8 % | -15 to -4 % |
+
+| Mark or number | Found | Expected |
+|---|---|---|
+| Q-a, P-a unchanged | **met in all four cases** | |
+| Q-c: P-c | met: 3.02 to 3.09 s | at most 5 s |
+| Q-c: P-d | met for every number and plan | |
+| `point_ns` | 13.26 to 13.29 | 12.8 to 13.6 |
+| `launch_us` | 109.1 to 109.8 | 100 to 110 |
+| `outer_point_ns` | 18.58 to 18.77 | 18.5 to 24.5 |
+| `band_point_ns` | 18.62 to 18.64 | 18.7, as before |
+| P-h | met twice: 97³ chosen 0.0823 s, by hand whole 0.0824, halves 0.1132, quarters 0.1238; 193³ 0.5629 s, by hand 0.5630, 0.6460, 0.7278 | |
+| O-d, O-e | met; 503.3 MB less free after one measurement | |
+
+With nothing but the timed blocks' values changed, the time per point fell from 17.5 to 13.3 ns, while the steps took as long as before. So the values were the cause, as the explanation says.
+
+**The new timed block on the RX 9070 XT** (cc1a8428, R1, blocks on one card; digests as with the old block):
+
+| Merged levels | Predicted | Measured | Off | Prediction moved by |
+|---|---|---|---|---|
+| 0 | 2.998 s | 3.032 s | -1.1 % | +0.5 % |
+| 1 | 4.091 s | 4.083 s | +0.2 % | +0.9 % |
+| 2 | 6.370 s | 6.184 s | +3.0 % | +0.7 % |
+| 3 | 10.713 s | 10.424 s | +2.8 % | +0.5 % |
+
+As expected: moved by less than 3 %, within 6 % of the measured steps. The single numbers were not compared.
+
+**Open, not to be looked for now:** why large uniform boxes take 10 to 13 % longer than predicted on the RTX 4090. It does not change a choice there: P-h is met. **Not checked:** predictions for several cards together (P-b), and with matter.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 

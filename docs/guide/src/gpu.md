@@ -161,12 +161,12 @@ If one computer stops, or the cable passes nothing for 10 seconds, the other end
 was waiting for. The last checkpoint stays; start the run again, on one computer or on two, and it continues from there.
 (While the first computes the initial data or searches for horizons it notices a lost partner only afterwards.)
 
-All this is tested in emulation only, not on two real cards.
+Tested on real cards: a run with black holes on an RTX 4090 and, in a second computer, an RX 9070 XT gave the RTX 4090's results to the last bit, five times out of five. Several cards in one computer, boson and Proca stars, light and cosmological runs on several cards are tested in emulation only.
 
 ### What the program measures, and what limits a run
 
 At the start of a run on several cards, and again when it resumes, every computer times its cards and the copies between them, and the two time their cable
-(it allows itself about 3 seconds, plus compiling; this has not been timed on a real card):
+(about 3 seconds, plus compiling):
 
 | Number | Key in `machine` |
 |---|---|
@@ -189,8 +189,11 @@ needed and what is free. The measurements change how long a run takes, never a v
 
 **What limits a run.** The log lists every number with its source, the predicted time of a coarse step, and one line such as
 `limited by GPU speed`, `limited by GPU memory`, `limited by the copies between cards`, `limited by the network` or `limited by processor memory`.
-`roemer check` prints the same without starting the run. It times the cards for this, so run it when they are idle. The prediction has not
-yet been compared with measured steps on a card, and the log says so.
+`roemer check` prints the same without starting the run. It times the cards for this, so run it when they are idle.
+
+**How good is the prediction?** It was compared with measured steps on one card at a time, without matter. For the boxes of a black-hole binary it was within 3 %, on an
+RTX 4090 and on an RX 9070 XT. For a single large box on the RTX 4090 it was too short: by 10 % with 97 points per side, by 13 % with 193. Why is not known.
+Predictions for several cards together, or with matter, have not been compared with measured steps.
 
 **Setting numbers yourself.** Any number can be given in the run file; the rest is measured:
 

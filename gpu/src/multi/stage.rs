@@ -162,7 +162,7 @@ mod tests {
     use numerical_relativity::spacetime::z4c::{Z_ALPHA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
 
     /// A card divides in line only if the numerator is larger than this (read from the machine code of the kernels, NVIDIA's compiler).
-    const IN_LINE: f64 = 2.0041683600089728e-292;
+    const IN_LINE: f64 = 2.004168360008973e-292;
 
     /// Of the 180 divisions per point for the derivatives and the advection of z4c.cu, how many call the separate routine: the mean over
     /// all groups of 32 threads, where one thread's call holds up the group. `u`: a cube of `n` points per side, of which `points` are computed.
