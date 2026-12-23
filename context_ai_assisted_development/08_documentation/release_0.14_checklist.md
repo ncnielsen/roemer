@@ -28,7 +28,9 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
       Fixed (merges by itself). Then the kernel list below grows by `band.cu`, `fluid_cells.cu`, `m1.cu`, `mhd.cu`, `refine.cu`. **TO FILL: laptop, in or not.**
 - [ ] `origin/diag/magnetised-star-0.14`, when the iconia session posts READY: no conflict. It adds `a_outer = "gradient"` for the vector potential's outer boundary (code, a kernel, guide) but
       **no changelog entry: one is needed** under Added. **TO FILL: iconia, in or not.**
-- [ ] `origin/plan/merger-build-0.14` (plans only) and `verify/amd-ready-0.14`: when READY.
+- [ ] `origin/plan/merger-build-0.14` (plans only): when READY.
+- [ ] `verify/amd-ready-0.14` (kernels compiled for AMD without a card, the test day's script): when READY; under way on 23 December. If it changes kernels, the card tests of section 2 come after it, and `gpu/test_on_amd.sh` line 6 should say
+      `cd roemer`. **TO FILL: laptop.**
 - [ ] Identity lists (`solver/tests/golden/identity_v1.txt`, `identity_v2.txt`): `main`, the cce branch and the soft checks each add lines for new run files. No conflict one by one; after all merges run
       `cargo test --release -p numerical-relativity --test identity_v1_golden --test identity_v2_golden`.
 

@@ -100,6 +100,8 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   vacuum and for the fields of boson and Proca stars. Runs on the processor and cosmological runs were right.
 - **A matter model of your own with exactly six fields was evolved with Maxwell's equations on the GPU, without a message.** The GPU now asks the model
   what it is, and refuses one without device functions by its name.
+- **Messages that named the wrong thing:** the advice for a puncture close to a grid point gave format 2's key (`[gauge] initial_lapse`) and now gives
+  `[gauge] initial`; four messages on `[grid.chains]` named it `chains_from`; the usage text called `roemer cce memory` experimental, which is validated at one worldtube of one binary.
 
 ### Known limitations
 - **Four of the eight comparisons judged again fail** (`verification/soft-checks/README.md`; the marks were committed before the judgement, with the older results known):

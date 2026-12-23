@@ -105,8 +105,8 @@ whole run. Most cases are reproductions of papers, at coarse resolution; all of 
 
 The definitions, reference values and tolerances are in `benchmarks/regression/reference.toml`, each tolerance
 with its reason: relative 10⁻⁶ where no thread-dependent sum enters (the GPU evolution is deterministic, the
-analysis serial), 10⁻⁵ for the binary, whose Bowen–York data come from a conjugate-gradient solve with parallel
-sums, and the exact output sample for times read off the series. The test is `#[ignore]`d, so `cargo test`
+analysis serial), 10⁻⁵ for the binary, where a difference in the last digits (another card or compiler) grows through a long
+evolution and a merger, and the exact output sample for times read off the series. The test is `#[ignore]`d, so `cargo test`
 skips it:
 
 ```sh

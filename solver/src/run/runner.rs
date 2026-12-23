@@ -227,7 +227,7 @@ pub(crate) fn layout_in(rf: &RunFile, reg: &Registry) -> Result<RefinedTree, Str
             // one chain per puncture, or per star
             let ps = follow_positions_in(rf, reg)?;
             if ps.is_empty() {
-                return Err("[grid] chains_from needs punctures or stars".into());
+                return Err("[grid.chains] needs punctures or stars".into());
             }
             let mut l = RefinedTree::puncture_layout(g.points, g.chain_points, g.spacing, g.levels, c, g.centre, &ps);
             // the common region: the last single box, of its own size
@@ -408,7 +408,7 @@ fn punctures_off_grid(r: &RefinedTree, positions: &[[f64; 3]], lapse: Option<Ini
                 .sqrt();
             if d < NEAR_POINT_CELLS {
                 return Err(format!(
-                    "puncture {} at {:?} lies {d:.2} cells from a grid point of level {} (h = {h}): with the initial lapse 1 a puncture this close to a point blows the gauge up; move it at least {NEAR_POINT_CELLS} cells away (half a cell along each axis is safest), or use [gauge] initial_lapse = \"pre-collapsed\"",
+                    "puncture {} at {:?} lies {d:.2} cells from a grid point of level {} (h = {h}): with the initial lapse 1 a puncture this close to a point blows the gauge up; move it at least {NEAR_POINT_CELLS} cells away (half a cell along each axis is safest), or use [gauge] initial = \"pre-collapsed\" (format 2: initial_lapse)",
                     i + 1,
                     p,
                     l + 1

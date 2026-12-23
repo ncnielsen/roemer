@@ -1,0 +1,76 @@
+# Release gate 0.14: audit, 23 Dec 2026
+
+What the 0.14 release gate asks for and what exists, on branch `release/0.14` (from `integration/0.14-b`, dd2d1cb). No number below was measured for this audit unless marked **(laptop)**; every other
+number is cited from the file, commit or coordination line it comes from. Open items are marked TO FILL, with who fills them.
+
+## The gate, from the decisions (distribution plan, decision log)
+
+- **D55**: 0.14 is verification: the magnetised star at rest, the eight soft checks with marks fixed beforehand, the boson-star head-on at M/11.5 with more dissipation, counting the fluid fall-back in the log. "0.14 ships what is ready first."
+- **D53**: every "passed" judged against a mark fixed beforehand; failures fixed in the code, never by moving a mark; a failure is published as it is.
+- **D57**: "works today" only with a test that shows it; the AMD suite (A1) when the card is there. A2, A3, A4 of `plan_scaling_matrix.md`.
+- **D58**: the setting is called RAM expansion everywhere (Breaking).
+- **D26/D30/D33/D42**: known-answer tests for new modules, comparisons by marks and stopping rules fixed beforehand. **D54**: a complete test record.
+- **D60, D63**: several GPUs are 0.15, neutron stars and cosmology over many GPUs 0.16. Not here.
+
+## Summary table
+
+| Element | Test | Result | CPU = GPU | Status |
+|---|---|---|---|---|
+| RAM expansion, the renamed setting | `ram_expansion_keys`; `upgrade::tests`; the pooled and streamed trees (GR34–GR36) | no change of results | emulated; card TO FILL (iconia) | merged |
+| XCTS in a fixed order (A2) | same bits on 1, 2 and 7 threads (`xcts/tests.rs`) | golden case `xcts_bh` recorded anew: output changes by at most 7e-16 relative | the solve is on the processor | merged |
+| Missing equality tests (A3) | `gpu/tests/run_files_on_both_devices.rs` (5), `solver/tests/thread_counts.rs`, `roemer/tests/cluster_migrate_run.rs` | GH and sGB runs now resume on the other device | passed on the RTX 4090 (23 Dec, 01:57, 320 s), before the last merges; again on the release commit TO FILL (iconia) | merged |
+| Stars' centres in checkpoints | `a_branch_that_begins_to_track_a_star`, `centres_tests.rs` | both devices write the same | emulated; card TO FILL (iconia) | merged |
+| Unknown and user matter, periodic grids (A4) | `refusal_tests.rs`, `fluid_tree/tests.rs`, user matter on boxes that move and merge | wrong combinations refused by name | emulated; card TO FILL (iconia) | merged |
+| Magnetised runs: a metric that is not finite inside the excised sphere | test on both devices (2bac60f) | the GPU stops as the processor does | emulated; card TO FILL (iconia) | merged; `mhd.cu` changed |
+| Keys without effect refused | `keys_without_effect_are_refused_by_name` | 30 keys and combinations | — | merged |
+| ADM mass with a far metric | `adm_far_tests.rs`, `far_metric_tests.rs` | `M_ADM_f` 2.3 % above `M_ADM` in the head-on | emulated; card TO FILL (iconia) | merged |
+| Boson-star head-on at M/11.5, dissipation 0.5 | plan and stop rules before the run | through the merger; horizon at t = 112; E_rad 5 to 10 % below the paper's | ran on the card | a step, not a validation (`results_m11_0.14/README.md`) |
+| The eight soft checks | `verification/soft-checks` on `origin/verify/soft-checks-0.14` (marks 4280f23, before the judgement) | 2, 3, 4 **passed**; 5, 6, 7, 8 **failed**; 1 running: TO FILL (iconia) | — | TO FILL: merge after its suite |
+| `roemer cce`, which modes to trust | `high_mode_tests.rs` on `origin/fix/cce-high-modes-0.14` | the extraction is exact to l = 8; the noise is in the record | processor only | TO FILL: merge after its suite |
+| The magnetised star at rest | `origin/diag/magnetised-star-0.14`, plan with five amendments in the open | TO FILL (iconia). The check stays failed whatever the diagnosis says | the two weak-field runs are on the card | TO FILL |
+| Quicker band fill | `origin/perf/band-kernel`: B1, B3, B4, B5 passed, B2 as far as run, on the emulated card | B6 to B9 need the RTX 4090: TO FILL (laptop) | emulated | not merged |
+| AMD (A1) | `gpu/test_on_amd.sh` on an RX 9070 XT | TO FILL (laptop, with the Author) | — | not run |
+| Counting the fluid fall-back in the log (D55) | — | **not built**; the guide says it is not counted | — | open: later, or the Author decides |
+
+## Release tests
+
+| # | What | Command | Machine | Result |
+|---|---|---|---|---|
+| 1 | CPU suite and emulated GPU suite on the release commit | `~/runs/suite.sh release/0.14` | iconia | TO FILL. Before: integration/0.14-a 786 and 150, 0 failed (23 Dec, 03:19); integration/0.14-b running |
+| 2 | Workspace build without warnings; `cargo test --workspace --release`; doc tests | checklist, section 2 | laptop | TO FILL |
+| 3 | GPU suite on the card with the ignored tests | checklist, section 2 | RTX 4090 | TO FILL |
+| 4 | Golden runs on the card | checklist, section 2 | RTX 4090 | TO FILL |
+| 5 | Run files on both devices, on the card | checklist, section 2 | RTX 4090 | TO FILL |
+| 6 | Release integration test (37 quantities, all with a reference) | `benchmarks/regression/run.sh` | RTX 4090 | TO FILL |
+| 7 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** passed at 630ef0c (23 Dec): all six packaged and verified against each other, uploads aborted; the only other warnings: test files left out of the packages, as intended. Again on the release commit |
+| 8 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | TO FILL |
+| 9 | The test record complete | `release_record.py check 0.14.0` | — | TO FILL |
+| 10 | AMD suite | `gpu/test_on_amd.sh` | RX 9070 XT | TO FILL (no condition) |
+
+## Public API against 0.13.0
+
+`cargo-semver-checks` is not installed on the laptop; the list is from `git diff v0.13.0` of the public items, read by hand.
+
+- **Breaking** (in the changelog): `OutOfCore…` → `RamExpansion…` (four types); `run::residency` (four names); `run::systems::vacuum_tree::observers` has one more argument; `GpuZ4c::for_grid`, `GpuRefined::new`, `GpuRefinedTree::new` and the
+  evolvers return an error for grids and matter they evolved wrongly.
+- **Added**: `GpuRefinedTree::with_matter`, `GpuZ4c::for_grid_with`, `cosmology::GpuPeriodic::of_grid`, `Z4cGrid::boundary`, `Z4cGrid::adm_mass_far`, `InitialData::far_metric` and `Controller::save_with` (trait methods with a default),
+  `FluidTree::find_stars`, `far_metric` of the boson-star binary, `VacuumTree::far_metric`, `run::runfile::upgrade::{RENAMED, rename_in_3}`.
+- Hidden from the documentation, for tests: `gh::run::run_until`, `sgb::run::run_until`.
+
+## What was checked on the laptop, 23 December
+
+- **Run files:** `roemer check` on all 202 run files with a `format` line in the repository. All are read: 188 in this worktree and the 14 of `verification/frontier-bns/runs` beside
+  the APRLDP table, which is not in the repository.
+- **The guide's and the READMEs' complete run files** (15 blocks): 14 are read; the other shows an extension's own kind, as intended. Every key in the 39 fragments exists in the reader.
+- **Links and names in the guide and READMEs:** every relative link and anchor, every file path and every test or example named exists (`mdbook build` too: no warnings, no broken link or anchor in the HTML).
+- **Bowen–York data and threads:** a small spinning binary from `kind = "punctures"` on 1, 2 and 7 threads: all rows identical. The guide's sentence that the release test's tolerance of 10⁻⁵ comes from parallel sums in
+  this solve was outdated and is corrected; the same reason still stands in the comments of `benchmarks/regression/reference.toml` and `solver/tests/golden/mod.rs` (tolerances unchanged).
+- **Messages:** six named a format-2 key or an outdated status; corrected (changelog, Fixed). `gpu/test_on_amd.sh` line 6 still says `cd tensor`, where the clone is called `roemer`: left to `verify/amd-ready-0.14`.
+- **Tests of what this branch changed** (messages only): 47 of the core crate (run files, upgrade, identities, refusals, chains), both identity tests, the 2 unit tests of `roemer`, and the 7 refusal tests on the emulated card: all passed. The
+  suites have not run on this branch.
+
+## Decisions
+
+- The Author: whether 0.14 waits for the AMD suite and the head-on collision (proposed: no; both are published as open).
+- The Author: marks for the ten further rows judged without one (coordination, 23 December 05:04).
+- CITATION.cff's `date-released`, the changelog's date and the record's `released`: the release date.

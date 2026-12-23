@@ -224,7 +224,7 @@ impl GpuRefined {
 /// A tree with one box per level as the `Refined` chain it is (fields cloned).
 fn chain_of(r: &RefinedTree) -> Result<Refined, String> {
     if !r.is_chain() {
-        return Err("[grid] chains_from (several boxes per level) does not run on the GPU yet: use device = \"cpu\"".into());
+        return Err("this evolver takes one box per level: build a GpuRefinedTree for a tree with several".into());
     }
     let mut c = Refined::new(r.levels.iter().map(|l| l[0].grid.clone()).collect());
     let older = (0..r.levels.len()).map(|l| r.older(l, 0).map(|v| v.to_vec())).collect();

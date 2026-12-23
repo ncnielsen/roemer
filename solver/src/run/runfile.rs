@@ -1922,7 +1922,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             return Err(format!("[grid] levels = {}: an XCTS star runs on one level (its solve is on one grid); kind = \"tov\" or \"stars\" run on refined levels", grid.levels));
         }
         if grid.adaptive.is_some() {
-            return Err("[grid.adaptive]: adaptive refinement is not available with fluids; use fixed or moving boxes (follow, chains_from)".into());
+            return Err("[grid.adaptive]: adaptive refinement is not available with fluids; use fixed or moving boxes ([grid] follow, [grid.chains])".into());
         }
     }
     if !(evolution.courant > 0.0 && evolution.courant <= 0.5) {
