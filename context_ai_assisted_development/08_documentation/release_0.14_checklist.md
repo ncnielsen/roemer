@@ -19,22 +19,14 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
 `release/0.14` carries `## [0.14.0]` where the other branches have `## [Unreleased]`; their entries go under 0.14.0's headings.
 
 - [x] `integration/0.14-b`: 791 processor and 154 emulated GPU tests passed, 0 failed (23 December, 05:10); it is in `main`.
-- [x] `main` at e40b1497 (coordination, D63 to D65, plans and run files of the merger series, the domain-decomposition model): merged, no conflict. Again before the release.
-- [ ] `fix/run-file-refusals-0.14`, being written on 23 December: refusals of impossible numbers in the generalized harmonic and scalar-Gauss-Bonnet readers, of the same output path twice and of bodies without a position, the end time
-      really reached, `--help` and `--version`. **One conflict so far, `roemer/src/cli.rs`** (the usage text). Merge it **before the final suites**, after the branches above and below that only add. Its own changelog entry comes with it: under Breaking what is refused now and was read before, under
-      Fixed the rest. After it: `roemer check` on every run file and every complete block of the guide again, and the identity tests. **TO FILL: laptop.**
-- [ ] `origin/fix/cce-high-modes-0.14` (after its suite): no conflict. Brings its own changelog entry under Added and the guide's section "Which modes to trust"; then link to that section from the
-      guide's known limitation on the memory (`null-infinity.md#which-modes-to-trust`), and take out what the changelog's known limitation on CCE says twice.
-- [ ] `origin/verify/soft-checks-0.14` (after its suite): no conflict. **Required**: the changelog and the guide here quote its results, and the changelog links to `verification/soft-checks/`.
-      It holds a test (`solver/tests/shock_tube_marks.rs`) and an example, no change of the software.
-- [ ] `origin/perf/band-kernel`, only if its marks B6 to B9 are met on the RTX 4090 (`plan_band_kernel.md` there): **two conflicts: `gpu/src/fluid_tree/tests.rs`, and `gpu/src/fluid_tree.rs`** (keep both: `FLUID_CELLS_SRC` with `band.cu`, and `FALLEN_SRC`); its changelog section "Changed" goes between Added and
-      Fixed (merges by itself). Then the kernel list below grows by `band.cu`, `fluid_cells.cu`, `m1.cu`, `mhd.cu`, `refine.cu`. **TO FILL: laptop, in or not.**
+- [x] `integration/0.14-c` (8371c149): `fix/cce-high-modes-0.14`, `verify/soft-checks-0.14`, `plan/merger-build-0.14`, the diagnosis of the merger's missed mark, `verify/amd-ready-0.14` up to 2c8ee73b and
+      `fix/run-file-refusals-0.14`. Conflicts in `INDEX.md`, `validation.md`, `fluid_tree.rs`, `cli.rs`, resolved. Its suite: **TO FILL: laptop.**
+- [x] `verify/amd-ready-0.14` to 3f01720a and `main` at 32e10b9f. Again before the release, if they moved.
+- [ ] After the refusals: `roemer check` on every run file and every complete block of the guide again: see the gate.
+- [ ] The band kernel, only if its marks B6 to B9 are met on the RTX 4090 (`plan_band_kernel.md`): merged and tested on the branch **`release/0.14-band`**, which is this one with `perf/band-kernel`. If they are met, go on
+      from that branch; if not, from this one. The kernel list below then grows by `band.cu`, `fluid_cells.cu`, `m1.cu`, `mhd.cu`, `refine.cu`. **TO FILL: laptop, in or not.**
 - [ ] `origin/diag/magnetised-star-0.14`, when the iconia session posts READY: no conflict. It adds `a_outer = "gradient"` for the vector potential's outer boundary (code, a kernel, guide) but
       **no changelog entry: write one** under Added for `a_outer = "gradient"` when it is merged. **TO FILL: iconia, in or not.**
-- [ ] `origin/plan/merger-build-0.14` (plans only): when READY.
-- [ ] `verify/amd-ready-0.14` (kernels compiled for AMD without a card, the test day's script): when READY; under way on 23 December. **Two conflicts:** `gpu/src/fluid_tree.rs` (take `tree_source`, and put `FALLEN_SRC` after `FLUID_CELLS_SRC` in it, or the program
-      lacks `fc_count_fallen`) and `docs/guide/src/validation.md` (keep both sentences). If it changes kernels, the card tests of section 2 come after it, and `gpu/test_on_amd.sh` line 6 should say
-      `cd roemer`. **TO FILL: laptop.**
 - [ ] Identity lists (`solver/tests/golden/identity_v1.txt`, `identity_v2.txt`): `main`, the cce branch and the soft checks each add lines for new run files. No conflict one by one; after all merges run
       `cargo test --release -p numerical-relativity --test identity_v1_golden --test identity_v2_golden`.
 

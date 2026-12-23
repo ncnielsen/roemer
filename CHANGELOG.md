@@ -87,7 +87,6 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   a summary per session; `gpu/amd/README.md` says what to install. Not yet run on a card: AMD cards were last tested with the code of 13 December 2026.
 - `roemer --help` (`-h`, also after a command) and `roemer --version` (`-V`: the version and the git commit it was built from), on standard output
   with exit code 0. `roemer cluster --help` shows the cluster commands.
-- `run::clock::end_beside`, `GhRunFile::ends_beside`, `SgbRunFile::ends_beside`: where a run ends when `t_end` is not a whole number of steps.
 - **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
   which the `adm` observer did not know. Such runs get a fourth column, `M_ADM_f`: the same integral with that constant, taken from the initial
   data (`Z4cGrid::adm_mass_far`, `InitialData::far_metric`). For the head-on at M/11.5 it is 2.3 % larger. `M_ADM` stays as it was, and
@@ -104,6 +103,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   `FluidBudget::fell_back` and `parents_value`, `RefinedFluidStepper::counts_fall_back`.
 - `run::runfile::upgrade::rename_in_3` and `RENAMED`: the keys renamed within format 3, and a file's text with them under their present names;
   `roemer upgrade` uses it.
+- `run::clock::end_beside`, `GhRunFile::ends_beside`, `SgbRunFile::ends_beside`: where a run ends when `t_end` is not a whole number of steps.
 - `GpuRefinedTree::with_matter` (a refinement tree with a matter model of your own, given as its `GpuMatter`), `GpuZ4c::for_grid_with`,
   `cosmology::GpuPeriodic::of_grid`, `Z4cGrid::boundary`; `run::controller::Controller::save_with` (a controller sees the system when a checkpoint is
   written), `FluidTree::find_stars`.
@@ -162,7 +162,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   with the published behaviour or digits. Each is judged again in 0.15, with a mark committed first.
 - **The field of a magnetised star at rest decays too fast, and the loss does not shrink with resolution as required** (order 0.22, at least 1.5 required). TO FILL (the diagnosis: cause, or still open).
 - **CCE is compared with one published simulation**, the R1 binary (M/32, worldtubes at r = 30 and 50), and the memory is validated at r = 30 only. The strain's late constant level is
-  not fixed (no BMS frame). Modes with l = 5 to 8 of that run hold noise of the Cauchy grid, worth a quarter of the wave's energy: sum over l = 2 to 4.
+  not fixed (no BMS frame). Trust its modes to l = 4 (see Added).
 - **Superradiance is validated at one configuration only, and narrowly** (growth rate 4.7 % low, 5 % allowed). It runs from a program, not from a run file.
 - **Collisions of boson stars are not validated:** one coarse run (M/11.5), not the published resolution (M/22.9), which needs about 150 GB. Use `[evolution] dissipation = 0.5` when a
   black hole forms.
@@ -171,10 +171,11 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
 - **Hyperboloidal slices and the FLRW exterior of cosmology are experimental.** Cosmology has no refined grids, no dust and no branching from a checkpoint.
 - **RAM expansion** in run files is for stars on refined grids only; black holes and cosmology must fit the card. One run uses one card.
 - **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module cannot run those.
-- **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`.
+- **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`. In the prolongation's fall-back two cases have no test: the parent's value kept with a tabulated
+  equation of state, and with a magnetic field.
 - **AMD cards:** TO FILL (the suite on an RX 9070 XT). If it has not run: the GPU tests last ran on AMD cards with the code of 13 December 2026, and nearly all kernels have changed since.
 - **What ran on a real card:** TO FILL (GPU suite with the ignored tests, golden runs, run files on both devices, release integration test; RTX 4090). The whole record:
-  `benchmarks/release_records/0.14.0.json`. Changed kernel files since 0.13.0: `mhd.cu` (one check) and `z4c.cu` (comments) TO FILL (and the refined boxes' bands, if merged).
+  `benchmarks/release_records/0.14.0.json`. Changed kernel files since 0.13.0: `mhd.cu` (one check), `fluid_fallen.cu` (new: it counts the fall-back) and `z4c.cu` (comments) TO FILL (and the refined boxes' bands, if merged).
 
 ## [0.13.0] — 2026-12-22
 

@@ -138,7 +138,7 @@ pages.
 
 - **The gravitational-wave memory is validated at one worldtube (r = 30) of one binary only:** the series `memory`, the
   balance-law report and `roemer cce memory`. Noise of the Cauchy evolution in the recorded modes with l ≥ 4 enters it (at
-  r = 50 it misses its pass mark narrowly), and its absolute value is not given ([Waveforms at null infinity](null-infinity.md)).
+  r = 50 it misses its pass mark narrowly), and its absolute value is not given ([Waveforms at null infinity](null-infinity.md#which-modes-to-trust)).
 - **CCE does not fix the BMS frame**, so the strain's late constant level is not determined. Below the default
   `l_max` (24) the even-l, m = 0 modes drift. A worldtube sphere that crosses the edge of a refinement box leaves a
   slow drift with the boxes' symmetry, and on strongly non-round worldtubes the modes at the filter's edge still grow,

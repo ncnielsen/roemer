@@ -70,7 +70,8 @@ On the card: one new kernel of its own in a new file, reading the trial codes af
   next step (192, 256 and 384 with the parent's value), equal on both devices. GF34: equal in all seven cases, straight, resumed and with RAM expansion; 1152 (table) to 129 408 cells by t = 1, and 47 808 with the parent's value at v = 0.45.
 - C4 met: 60 992 + 56 448 = 117 440, the same lines after a stop at step 12 of 16; the golden fixtures, checkpoints of earlier releases without the counts, resume.
 - C5 met: 0.24 % of the steps' time in the new kernel (1.39 s of 586 s over GF22 and GF34; the machine was busy with other work). The timer was taken out again.
-- Not counted: resets in a run with a magnetic field, where the budget itself does not count them; faces where the positivity limiter takes the first-order flux; the step that fails. The first two need changes of `mhd.cu` and `fluid_cells.cu`, which the
+- **Testing gap, not new:** no test holds a case where the parent's value is kept with a table or with a magnetic field (GF34 has both, but only the minmod slopes act there). In the changelog's and the guide's known limitations.
+- Not counted (decided, 23 December: not needed for 0.14): resets in a run with a magnetic field, where the budget itself does not count them; faces where the positivity limiter takes the first-order flux; the step that fails. The first two need changes of `mhd.cu` and `fluid_cells.cu`, which the
   branch for stars on several GPUs changes too.
 
 ## Public API against 0.13.0
@@ -91,7 +92,7 @@ On the card: one new kernel of its own in a new file, reading the trial codes af
 - **Links and names in the guide and READMEs:** every relative link and anchor, every file path and every test or example named exists (`mdbook build` too: no warnings, no broken link or anchor in the HTML).
 - **Bowen–York data and threads:** a small spinning binary from `kind = "punctures"` on 1, 2 and 7 threads: all rows identical. The guide's sentence that the release test's tolerance of 10⁻⁵ comes from parallel sums in
   this solve was outdated and is corrected, and so are the comments of `benchmarks/regression/reference.toml` and `solver/tests/golden/mod.rs` (no value changed). The spectral solve was read, not run: its parallel loops sum nothing across threads.
-- **Messages:** six named a format-2 key or an outdated status; corrected (changelog, Fixed). `gpu/test_on_amd.sh` line 6 still says `cd tensor`, where the clone is called `roemer`: left to `verify/amd-ready-0.14`.
+- **Messages:** six named a format-2 key or an outdated status; corrected (changelog, Fixed). `gpu/test_on_amd.sh` said `cd tensor`, where the clone is called `roemer`: corrected.
 - **Tests of what this branch changed** (messages only): 47 of the core crate (run files, upgrade, identities, refusals, chains), both identity tests, the 2 unit tests of `roemer`, and the 7 refusal tests on the emulated card: all passed. The
   suites have not run on this branch.
 
