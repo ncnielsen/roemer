@@ -532,6 +532,9 @@ the waves' post-processing, the FUKA and LORENE readers, the characteristic evol
 | N | `initial_data/lorene.rs` `stars_at` | values files without centres: two entries may be the same star, though the comment says they may not | wrong |
 | O | `initial_data/fuka.rs` `mismatch`, `adopt_eos` | a comparison with the equation of state that gives no number counts as agreement; ε and Y_e beyond the tolerance are stated without a warning | misleading |
 | P | `hydro/neutrinos/piece.rs` 271 | optical depths that did not converge at the start are stated with their change, but not as such | misleading |
+| Q | `initial_data/two_punctures.rs`, `xcts.rs` | the largest residual is found with a maximum that passes over what is not a number: a solve all of whose residuals are NaN counts as converged. Read after the first rows were written | wrong |
+| R | `run/runner.rs`, `waves` and `psi4` | an `n_theta` too small for `l_max` gives modes that mix (the quadrature is exact up to degree 2 n_theta − 1, the products of the modes need 2 l_max). Read after the first rows were written | wrong |
+| S | `cce/worldtube.rs`, `cce/evolve.rs` | recorded values that are not numbers go into the strain at infinity, and a `--dt` that is not positive is not refused | wrong |
 
 **Marks**, fixed before the code:
 
@@ -541,5 +544,5 @@ the waves' post-processing, the FUKA and LORENE readers, the characteristic evol
 | T2 | B: a solve stopped at its largest number of iterations is an error that states the residual, on the processor and on the (emulated) card. Solves that converge give the same bits |
 | T3 | C to H: a test each that fails on the old code, or a sentence why there is none |
 | T4 | I: with (2,2) below a tenth of the strongest mode, ω₀ is within 25 % of a quarter of the wave's frequency, and the energy of the model signal within 2 % of that with the right ω₀. With (2,2) at a tenth or more ω₀ keeps its bits: every stored output of the orbiting binary gives the numbers it gave. A default ω₀ more than 1.5 times a quarter of the mode's spectral mean frequency is mentioned |
-| T5 | J to P: a test each that fails on the old code |
+| T5 | J to P: a test each that fails on the old code. Added with Q to S, before the code of Q and R: the same for these |
 | T6 | No digest of the golden corpus changes |
