@@ -121,6 +121,44 @@ If the budget is too small even for streaming every box (it needs room for the s
 arrays of a step and two boxes at a time), the plan says so and every box streams; the run goes on. Vacuum trees
 (black holes) don't take the key yet.
 
+## Several cards and two computers
+
+A vacuum run (black holes, with or without Maxwell fields) can spread its boxes over several cards. The boxes are cut
+into blocks, each card computes its own blocks, and at every stage of a step the cards exchange the three layers of
+points along the cuts. The results are computationally equivalent (identical to the last bit) to one card's, whatever
+the number of cards, so a checkpoint continues on any other number of them, or on the processor.
+
+```toml
+[device]
+kind = "gpu"
+gpus = 2                             # the first two cards; "all"; or a list of card numbers, [0, 1]
+computers = ["192.168.1.2:4040"]     # and the cards of this other computer
+```
+
+`roemer run --gpus 2 --computers 192.168.1.2:4040 FILE` says the same on the command line. Every other kind of run (stars,
+cosmology, the generalized harmonic system) uses the first card, and a file that asks for more is refused.
+
+For two computers, start the helper on the second one first:
+
+```text
+roemer assist --listen 192.168.1.2:4040 --from 192.168.1.1
+```
+
+`--listen` is the second computer's own address on the cable between the two, `--from` the address of the one with the
+run. The second needs the same version of Roemer, but no run file and no disk: it keeps only its blocks on its card, and
+the first computer writes all output and checkpoints. The first computer calls before it computes the initial data, so
+a wrong address or another version shows at once. `roemer assist` serves one run; with `--again` it then waits
+for the next. The two cards may differ, in speed and in memory: both are taken into account when the blocks are shared.
+
+> **The connection is neither encrypted nor signed.** Use a direct cable or a network you trust. The helper listens
+> on the one address you give, takes one connection, and only from the address given with `--from`.
+
+If one computer stops, or the cable passes nothing for 10 seconds, the other ends its run with an error that says what it
+was waiting for. The last checkpoint stays; start the run again, on one computer or on two, and it continues from there.
+(While the first computes the initial data or searches for horizons it notices a lost partner only afterwards.)
+
+`roemer check` prints how the boxes are cut and what each card would hold.
+
 ## Choosing
 
 In practice, choosing is a matter of a key or two. In format 3 run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#format-3)).
