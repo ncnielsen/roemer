@@ -2,6 +2,7 @@
 //! what limits it. A level may stay on one card, or on the cards of one computer, where sending costs more than it saves.
 //! With what is measured or given ([`Machine`]) this decides the time a run takes, never a value.
 
+use super::cuts::Cuts;
 use super::layout::{BoxAt, LevelPlan, Options};
 use super::machine::{computer, Machine};
 use super::model::{Among, StageTime};
@@ -121,6 +122,13 @@ pub fn plan(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine, newrad: bool) 
     }
     if too_small.is_none() {
         return Ok(fit.swap_remove(0).1);
+    }
+    // whole boxes on one card take the least bytes in all: more than all cards have cannot be shared so that it fits
+    let whole = |b: &Vec<BoxAt>| LevelPlan::on_cards(b.clone(), b.iter().map(|b| Cuts::in_pieces(b.n, [1; 3])).collect(), |own| vec![0; own.len()]);
+    let least = memory::quick_bytes(&boxes.iter().map(whole).collect::<Vec<_>>(), m.fields, newrad, 1)[0];
+    if least as f64 > (0..cards).map(room).sum() {
+        let (_, c, held, sum) = nearest.expect("a plan");
+        return Err(too_little(m, c, held, sum));
     }
     // smaller shares for the cards that are too small, in ever smaller blocks, until that has worked twice
     let mut largest = boxes.iter().flatten().map(|b| b.n.pow(3)).max().unwrap_or(1);

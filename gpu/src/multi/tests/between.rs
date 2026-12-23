@@ -1,6 +1,6 @@
 //! C-b and C-f of `plan_multi_gpu.md` (4l): the points that travel between levels, and how many go to another card.
 
-use super::super::between::{Between, Count};
+use super::super::between::{in_a_step, Between, Count};
 use super::super::layout::{BoxAt, LevelPlan};
 use super::super::machine::{self, Machine};
 use super::*;
@@ -122,7 +122,7 @@ fn points_between_levels() {
                 let name = format!("{} with {merged} merged, {degrees}°, 1 : {}, {link}", run.name, speeds[1]);
                 let boxes = run.boxes(merged, degrees);
                 let (old, new) = (alone(&boxes, &speeds), aligned(&boxes, &m));
-                let (a, b) = (before(&old), now(&new));
+                let (a, b) = (before(&old), in_a_step(&new).unwrap());
                 let [s, t] = [&old, &new].map(|p| level_times(p, &m).iter().sum::<f64>());
                 let borders = |p: &[LevelPlan]| (halos(p) * POINT) as f64 / 1e6;
                 println!("{name}\n  before {}, borders {:8.0} MB; {s:.3} s\n  now    {}, borders {:8.0} MB; {t:.3} s; {}{}", words(a), borders(&old), words(b), borders(&new), spread(&new), if all_cut(&new) { "" } else { " (some level on one card)" });
@@ -164,7 +164,7 @@ fn points_between_levels_of_an_orbit() {
                         t
                     }).collect();
                     let [kept, again] = [&turned, &aligned(&boxes, &m)].map(|p| level_times(p, &m).iter().sum::<f64>());
-                    println!("{} at {degrees}°, 1 : {}, {link}: {}; {kept:.3} s, cut again {again:.3} s", run.name, speeds[1], words(now(&turned)));
+                    println!("{} at {degrees}°, 1 : {}, {link}: {}; {kept:.3} s, cut again {again:.3} s", run.name, speeds[1], words(in_a_step(&turned).unwrap()));
                 }
             }
         }
@@ -244,21 +244,6 @@ fn all_levels_are_chosen_in_50_ms() {
     }
 }
 
-/// Points between levels in a coarse step: per parent step its two states and one restriction. (What a first step, or one after a
-/// move, sends besides is not in it.)
-fn now(plans: &[LevelPlan]) -> Count {
-    let level = |l: usize| {
-        let b = Between::new(&plans[l], &plans[l - 1]).unwrap();
-        let (up, own) = (plans[l - 1].cards(), plans[l].cards());
-        let states = Count::of(&b.patches, &up, &own).plus(Count::of(b.from_halos.as_ref().unwrap_or(&b.patches), &up, &own));
-        // (halos that are mended: counted where they cross, but not as points passed on)
-        let back = Count::of(&b.restriction, &own, &Between::targets(&plans[l - 1]));
-        let all = b.restriction.iter().filter(|c| c.to < up.len()).count();
-        states.plus(Count { all, ..back }).times(1 << (l - 1))
-    };
-    (1..plans.len()).map(level).fold(Count::default(), Count::plus)
-}
-
 /// Layout W on unequal cards, blocks in pieces: planes of the levels do not lie together, as they would by chance.
 fn skew(cards: usize, block_points: Option<usize>) -> Option<BlockedTree> {
     let speeds = [1.0, 0.6, 0.6][..cards].to_vec();
@@ -282,11 +267,11 @@ fn the_count_is_what_travels() {
         b.step(0.2, &p, 0.1).unwrap();
         let plans: Vec<LevelPlan> = b.levels.iter().map(|l| l.plan.clone()).collect();
         println!("{} points between levels crossed in a step", sent(&b) - first);
-        assert_eq!(sent(&b) - first, now(&plans).crossing);
+        assert_eq!(sent(&b) - first, in_a_step(&plans).unwrap().crossing);
         // the timing program's numbers are these
         let loads = parts::loads(&plans, b.nf, b.names.len()).unwrap();
         let bytes: u64 = loads.iter().flatten().map(|l| l.parent_bytes).sum();
-        assert_eq!(bytes, (8 * b.nf * now(&plans).crossing) as u64);
+        assert_eq!(bytes, (8 * b.nf * in_a_step(&plans).unwrap().crossing) as u64);
         assert!(first > 0);
     }
 }

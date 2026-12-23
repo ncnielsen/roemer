@@ -1,11 +1,12 @@
 //! What a run file asks for (`[device] gpus`, `block_points`): the stepper on those cards, and in words how the boxes
 //! are cut and spread.
 
+use super::between::in_a_step;
 use super::layout::{BoxAt, LevelPlan, Spot};
 use super::machine::{Layer, Machine};
 use super::pair::Partner;
 use super::periodic::PeriodicPlan;
-use super::{memory, planner, BlockedPeriodic, BlockedTree, Options, Patience};
+use super::{memory, model, planner, BlockedPeriodic, BlockedTree, Options, Patience};
 use crate::{device, Gpu};
 use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
 use numerical_relativity::run::cards::{Cards, Which};
@@ -108,6 +109,32 @@ pub(super) fn describe_blocks<'a>(levels: impl Iterator<Item = &'a [Spot]>, card
 /// fit or not.
 pub fn plan(boxes: &[Vec<Cube>], block_points: Option<usize>, cards: usize) -> Vec<LevelPlan> {
     planner::quickest(&boxes_at(boxes), &Options { block_points, ..Options::default() }, &Machine::of_saved(Z4C_FIELDS, cards))
+}
+
+/// A run's coarse step as the planner sees it, on cards that need not be there.
+#[derive(Debug)]
+pub struct Forecast {
+    pub plans: Vec<LevelPlan>,
+    /// Whether every card holds its share; if not, the cuts are those for cards of any memory.
+    pub fits: bool,
+    /// Seconds of each level, the traffic with the level above included; and with the same cuts, but copies between cards that take
+    /// no time.
+    pub seconds: Vec<f64>,
+    pub computing: Vec<f64>,
+    /// Bytes each card holds.
+    pub memory: Vec<u64>,
+    /// Bytes that go from card to card, all of them together.
+    pub sent: usize,
+}
+
+/// A vacuum tree with these boxes on the machine `m`.
+pub fn forecast(boxes: &[Vec<Cube>], m: &Machine) -> Result<Forecast, String> {
+    let (boxes, options, cards) = (boxes_at(boxes), Options::default(), m.cards.len());
+    let (plans, fits) = planner::plan(&boxes, &options, m, true).map_or_else(|_| (planner::quickest(&boxes, &options, m), false), |p| (p.levels, true));
+    let seconds = |m: &Machine| planner::step(&plans, m).iter().map(|t| t.all()).collect();
+    let crossing = |p: &LevelPlan| model::halos(p, cards).iter().enumerate().flat_map(|(a, to)| to.iter().enumerate().filter(move |(b, _)| a != *b)).map(|x| x.1).sum::<usize>();
+    let points = plans.iter().enumerate().map(|(l, p)| (4 << l) * crossing(p)).sum::<usize>() + if cards == 1 { 0 } else { in_a_step(&plans)?.crossing };
+    Ok(Forecast { fits, seconds: seconds(m), computing: seconds(&m.with_instant_copies()), memory: memory::bytes(&plans, m.fields, true, cards)?, sent: 8 * m.fields * points, plans })
 }
 
 /// Every box with its parent.

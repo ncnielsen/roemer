@@ -984,6 +984,45 @@ What to know:
    *Settled when joined with 4o: the planner counts and times the run's own number of fields.*
 3. A user's own matter reaches several cards from a program, not from a run file, as on one card.
 4. *Joined with 4o and 4l (23 December).* The cards are measured now, so in emulation beside other programs two equal cards may get unequal shares: the tests that compare bytes, or need a part on every card, are given equal numbers. Two failed first for that reason, `memory_with_matter_is_as_estimated` and `check_counts_the_stars_field`; no value differed.
+### 4r. The public times come from the program's own planner. Mark fixed before the code (23 December)
+
+`domain_decomposition_model.py` calculates whole runs by a rough copy of the planner. Instead, an example of the GPU crate, `planned_times`, asks the planner itself: no card needed, the cuts exactly those a run would get for these numbers. It writes `benchmarks/results/multi_gpu/planned_times.json`; the Python file then only reads it and adds up phases.
+
+- *Runs:* layouts A, B and C of that file, every phase; the boxes made by the program's own merging, as in the timing program.
+- *Cards:* speeds relative to the RTX 4090, whose fitted constants the planner has: RX 9070 XT 0.6, H100 22.5 / 5.2 (assumed); 24, 16 and 80 GB. Links as nominal, 0.1 ms per message on a network, 0.04 ms in one computer (assumed), the same between any two cards.
+- *Per phase:* seconds per coarse step and per M; with the same cuts and a link that takes no time (computing alone), and the difference (waiting); the best plan for such a link; bytes sent by all cards together; memory per card and on each computer; whether it fits; how each level is shared.
+
+| Mark | Test |
+|---|---|
+| T-a | the times for one RTX 4090 against those measured in the first night (A 25.31 to 105.92 s per M, B 175.29 to 476.73): **within 10 % in every one of the 12 measured phases**. The planner's constants are not changed for it |
+| T-b | a faster link never makes a phase slower than 0.5 % more |
+| T-c | bytes on the link: those of `Between` and the halo lists, which the tests hold against the messages of a run |
+
+**Results (23 December, calculated; no card used).**
+
+| Mark | Result |
+|---|---|
+| T-a | **met in all 12 phases:** A +2.7, +2.8, +3.1, +3.5, +4.1, +4.8, +5.1 %, B +4.8, +4.7, +4.6, +4.5, +4.4 %. Always too slow, never too quick |
+| T-b | met: never slower at all with a faster link |
+| T-c | met by construction: the same functions as in S7c's tests |
+
+Whole runs of 250 M in hours, and what an infinitely fast link would save:
+
+| Cards | Link | A | B |
+|---|---|---|---|
+| 1 × RTX 4090 | | 3.97 | does not fit |
+| RTX 4090 + RX 9070 XT | 1 / 2.5 / 10 Gbit/s | 3.86 (33 %) / 3.80 (32 %) / 2.68 (4 %) | 42.8 (56 %) / 23.0 (18 %) / 19.1 (2 %) |
+| 2 × RTX 4090 | 1 / 2.5 / 5 Gbit/s | 3.49 (42 %) / 3.44 (41 %) / 2.71 (25 %) | 39.3 (62 %) / 19.5 (23 %) / 15.1 (0 %) |
+| | 10 / 25 Gbit/s, one computer | 2.04 (1 %) each | 15.1 (0 %) each |
+| 4 × RTX 4090 | one computer | 1.12 (6 %) | 7.71 (1 %) |
+| 1 × H100 | | 0.92 | 6.90 |
+| 2 × H100 | 2.5 / 10 / 25 / 100 Gbit/s | 0.82 (43 %) / 0.80 (41 %) / 0.59 (21 %) / 0.47 (1 %) | 6.30 (45 %) / 4.79 (27 %) / 3.48 (0 %) / 3.48 (0 %) |
+| 4 × H100 | 2.5 / 10 / 25 / 100 Gbit/s | 0.82 (70 %) / 0.80 (69 %) / 0.57 (57 %) / 0.29 (16 %) | 6.30 (72 %) / 4.73 (63 %) / 2.35 (25 %) / 1.78 (1 %) |
+| 2 / 4 × H100 | NVLink | 0.47 (1 %) / 0.26 (6 %) | 3.48 (0 %) / 1.78 (1 %) |
+
+- Against the rough planner of the Python file the differences above 10 % are A at 5 Gbit/s on two RTX 4090 (+19 %), A on four or eight cards and on two H100 at 25 Gbit/s (−13 to +37 %), and B on four H100 at 25 Gbit/s (+22 %). Slower, because only a block's inner points can hide the borders, not its band and border points, because small boxes cut in four or eight pieces lose time to launches and copies, and because a message's 0.1 ms is not hidden behind a small box; quicker where four cards leave two boxes whole on two of them, which the rough planner did not try.
+- More than two computers are not built; the rows for four H100 on a network are only calculated.
+- What cannot fit is refused at once now: if all boxes whole on one card need more than all cards have, no smaller shares are tried (before, such a case took minutes).
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
