@@ -94,3 +94,47 @@ M/12, below the mark of 3, so the control does fail, by its order. The third gri
 
 **Not tested:** anything but a scalar field on a fixed, prescribed background; a hole whose shape or spin direction changes; a boosted (contracted) hole; speeds
 above 0.3; two shells; a graphics card.
+
+## Verdict on V1 (23 Dec 2026, 18:29): stable everywhere it must be, but one order mark missed; by the letter, S2 is not passed
+
+All V1 runs are finished: M/8, 12, 16, 24. The plan names two sets of grids, M/8, 12, 16 and M/12, 16, 24. Each test is judged on both; no mark is moved. The mark:
+stable (ratio ≤ 2), and order ≥ 3 for both errors, on the finest pair and by least squares. In the table: finest pair / least squares.
+
+| Test | Role in the plan | Stable, four grids | Energy order, M/8–16 | Far order, M/8–16 | Energy order, M/12–24 | Far order, M/12–24 | Result |
+|---|---|---|---|---|---|---|---|
+| T1 shell alone, at rest | must pass | yes | **2.58** / 4.22 | 6.89 / 5.27 | 3.96 / 3.43 | 3.24 / 4.65 | **misses on M/8–16**, meets it on M/12–24 |
+| T2 shell + grid, at rest | must pass | yes | 3.87 / 4.29 | 5.44 / 5.07 | 3.89 / 3.89 | 4.03 / 4.58 | passes |
+| T3 moving at up to 0.3 | must pass | yes | 3.68 / 4.12 | 5.37 / 5.04 | 3.49 / 3.57 | 4.04 / 4.56 | passes, confirmed on the fine grids |
+| T5 shell at 0.05 past a hole at rest | must pass | yes | 4.23 / 4.21 | 4.69 / 4.65 | 4.15 / 4.18 | 4.34 / 4.47 | passes |
+| T4, edge at 2.2M | control; one of the two must fail | yes | 1.26 / 1.57 | 2.29 / 2.52 | 0.86 / 1.01 | 1.65 / 1.90 | fails by its order, as a control may |
+| T4, edge at 3.0M | control; one of the two must fail | **no**: ratios 50, 38, 13, 4.2 | – | – | – | – | fails, as a control may |
+| T5, shell at 0.3 past a hole at rest | control; must fail | **no**: blew up at 4–5M on all four | – | – | – | – | fails, as it must |
+
+T0 passed; it is measured without dissipation, so it does not depend on the variant, and it does not test the dissipation term.
+
+**What the controls mean.** In all three the inner edge lies where signals can enter the grid, and nothing prescribes them. They fail for that reason,
+not because the method is poor. At 2.2M the entering signals are slow: the run stays steady but the error falls only at order 1. At 3.0M
+a mode grows at 0.054 to 0.067 per M on every grid; finer grids only start it smaller, so refinement does not cure it. The shell swinging at 0.3 blows up no later on
+finer grids. So the tests can tell good from bad (R4 is met).
+
+**By the plan's rules.** R5 asks T1–T5 to meet their marks, and T3 to be confirmed on the fine grids. The second holds. The first does not, by one number: T1's
+finest pair on M/8–16, 2.58. No stopping rule applies: R1 needs T1 to fail for V0 to V2, and V0 met T1's mark (on M/8–16, though it grew later); T2, T3 and R4 are met.
+The plan does not say what follows then. **It is for the Author to decide.**
+
+**About the miss.** T1's energy orders from pair to pair are 5.3, 2.6, 4.0, so the error does not fall evenly; M/16 looks too large beside its neighbours. From M/8 to M/16 the
+order is 4.1, from M/12 to M/24 3.4. The cause is not known. A run on M/20 would show whether M/16 is the odd one.
+
+**Growth.** T3 with V1, moving, to 1000M on M/8 (`long/`): the error per swing stays between 2.466 and 2.469×10⁻⁴, without a trend. A growing part that
+started as V0's did could hide at most about 0.0014 per M. On M/16 and M/24 no growth is seen to 200M.
+
+**Predictions.** Right: T3's order between M/12 and M/16 (3.68; predicted 3.2–4.0) and between M/16 and M/24 (3.49; 3.0–3.8); stability on the fine grids; no slow growth;
+T3's error on M/16 (1.4×10⁻⁵) below the 1.0×10⁻⁴ of the best jagged cut. Not foreseen: T1's uneven order.
+
+**What this does not show.** The equation is linear: a scalar field on a prescribed spacetime, not Einstein's equations. The hole is shifted to and fro, not
+boosted (contracted), so in the shell's own frame the equation is the one at rest. One spin, 0.7. Speeds to 0.3. No wave zone: the box ends at 5M with a sponge, and no
+waves were measured there. Not tested either: constraints, a hole that changes shape, two shells, a merger, a graphics card.
+
+**Published methods at the point that missed.** T1 joins the six patches by interpolation and extrapolates at the inner edge; Thornburg does both in the same way, without
+dissipation, and evolved a black hole for 900 to 1870 of its masses. Lehner et al., Diener et al. and Pazos et al. use penalty terms on touching blocks with one-sided
+differences at the edges: neither interpolation nor extrapolation, with a proof of stability for linear first-order systems, but they need a first-order system.
+As the cause of the uneven order is not known, it cannot be said that their way would cure it.
