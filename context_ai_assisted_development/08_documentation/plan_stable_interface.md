@@ -2,17 +2,18 @@
 
 Written 23 December 2026 on `plan/stable-interface`, from main at a707933 (0.13.0 plus the unreleased 0.14 work). A review and a plan: no code of the
 software was changed. **[run]** marks what was tried with a program built from that commit, on the processor, two threads; everything else is read
-from the code at the lines given. The several-GPU work is read on `feat/multi-gpu-all`, `-stars` and `-matter`. Nothing here was tried on a real card.
+from the code at the lines given. Brought into line with decision D65 (the Author, 23 December) and with the first repairs, made for 0.14. The several-GPU work is read on `feat/multi-gpu-all`, `-stars` and `-matter`. Nothing here was tried on a real card.
 
 ## In short
 
 - **The library is far too large to promise.** The core crate shows 1419 public functions and 275 structs; 219 of the structs have only public fields and
   can get no new field without a break, and 49 of 51 enums can get no new variant. Promise a short list, and call the rest internal (2.1, decision 1).
 - **Generalized harmonic and scalar–Gauss–Bonnet files have readers of their own, and those let wrong files through.** A Courant factor of −0.25 or
-  `t_end = -0.2` passes `roemer check`, takes no step and is reported "completed" **[run]**. This is a fault, not a matter of taste: fix it in 0.15.
+  `t_end = -0.2` passes `roemer check`, takes no step and is reported "completed" **[run]**. A fault, not a matter of taste: repaired on `fix/run-file-refusals-0.14`.
 - **The extension interface assumes that one computer's memory holds the whole tree.** Blocks on two computers end that. It must change before it is promised.
-- **One last run-file format, 4, in 0.16,** gathers every renaming. Files of format 2 and 3 keep working, as format 2 does today.
-- Two versions are enough: 0.15 (refusals, closing the library, the program) and 0.16 (format 4, extensions, blocks). 1.0 then changes nothing.
+- **One last run-file format, 4, in 0.16,** gathers every renaming. **It replaces formats 2 and 3 and their readers go** (D65): there are no users yet. The
+  repository's own run files are converted once, by a script that does not stay.
+- Three versions: 0.14 (the faults), 0.15 (refusals, closing the library, the program) and 0.16 (format 4, extensions, blocks). 1.0 then changes nothing.
 - **The guard finds real changes.** The inventory of 0.13.0 against main shows the renaming to RAM expansion key by key, and one changed function that
   the changelog does not name (section 5).
 
@@ -54,21 +55,25 @@ python3 tools/stable-interface/inventory.py --root OLD --out OUT_OLD --rust  # a
 Ranked by importance within each version. **B** = breaking for some user. Cost is agent time for writing: S up to 5 minutes, M 5 to 15, L 15 to 40.
 Each group also needs a build and one full suite; building the program once took 4.5 minutes here on two threads.
 
-### 2.1 Version 0.15: refusals, and closing the library
+### 2.1 Version 0.14: faults (done on a branch), and 0.15: closing the library
+
+**Done for 0.14** on `fix/run-file-refusals-0.14`: items 1, 8 and 11, `--help` and `--version` of item 7, and the refusal of two bodies at one place
+(for every kind with several bodies, not only punctures). Their rows stay for the record. The limit of `courant` in item 1 is 0.75, not the main reader's 0.5:
+0.75 ran 600 steps and 0.8 failed.
 
 | # | What | Where | Why | B | Cost |
 |---|---|---|---|---|---|
-| 1 | GH and sGB files: check every number as the main reader does | `spacetime/gh/runfile.rs:207-208, 313, 342`; `spacetime/sgb/runfile.rs:139, 153, 162-163`; the model is `run/runfile.rs:997, 1929, 1970` and `run/registry/mod.rs:490` | **[run]** in GH files `points = 15.7`, `levels = 1.9`, `every = 0`, `every = -1`, `courant = -0.25`, `courant = 5`, `dissipation = -3`, `spacing = -0.4` and `t_end = -0.2` all pass `roemer check`. Those run (15.7; `every = 0`; `courant = -0.25`; `t_end = -0.2`) end as "completed", exit 0. 15.7 becomes 15 by `as usize` | B, only for wrong files | S |
+| 1, done | GH and sGB files: check every number as the main reader does | `spacetime/gh/runfile.rs:207-208, 313, 342`; `spacetime/sgb/runfile.rs:139, 153, 162-163`; the model is `run/runfile.rs:997, 1929, 1970` and `run/registry/mod.rs:490` | **[run]** in GH files `points = 15.7`, `levels = 1.9`, `every = 0`, `every = -1`, `courant = -0.25`, `courant = 5`, `dissipation = -3`, `spacing = -0.4` and `t_end = -0.2` all pass `roemer check`. Those run (15.7; `every = 0`; `courant = -0.25`; `t_end = -0.2`) end as "completed", exit 0. 15.7 becomes 15 by `as usize` | B, only for wrong files | S |
 | 2 | Decide what is public. Keep `prelude`, `error`, `run::{runfile, registry, extension, output}`, `run::runner::{run, run_with, RunOptions}`, `run::simulation`, `spacetime::matter`, the grid and the initial data the guide uses. Put the rest behind a cargo feature `internals`, with no promise | `solver/src/lib.rs:79-90`; `gpu/src/lib.rs:40-64` | Every solver kernel is public today, e.g. `hydro::m1` with 111 lines, and test problems (`convergence`). Any improvement would be a break | B | L |
 | 3 | `#[non_exhaustive]`, and constructors in place of struct literals, for what stays public | `run/system.rs:8, 39, 100, 128, 144`; `run/registry/mod.rs:116, 246, 263, 279, 294, 310`; `run/runfile.rs:213, 644, 751, 770, 868, 876`; `run/observer.rs:19`; `spacetime/matter.rs:24, 41` | Several GPUs, stars and cosmology all add variants to `SystemKind` and `SystemView` and fields to `EvolutionSpec`. An extension writes `InitialDataEntry { … }` in full, so one new field breaks every extension | B | M |
 | 4 | The GPU crate shows `GpuBackend`, `gpu_options`, `GpuMatter`, `verify_matter` and the `evolvers`; nothing of `cudarc` | public fields `Gpu.ctx`, `Gpu.stream`, `GpuZ4c.u`, `GpuZ4c.r`, `GpuLinear.u` (`rust.txt`, "foreign") | A new version of `cudarc` would break our users. Also needed so that the second maker's backend is no special case | B | M |
 | 5 | `[device]` into a type of its own, `DeviceSpec` (kind, cards, memory), out of `EvolutionSpec` | `run/runfile.rs:770-815`; `evolution.cards` in `feat/multi-gpu-all` | Do it while the several-GPU keys are new. The run-file keys `gpus`, `computers`, `block_points` and `machine` stay as they are on the branch | B (library) | S |
 | 6 | One error type: `numerical_relativity::Error` everywhere that stays public, extensions included; `run::checkpoint::Error` becomes a source | 137 + 95 functions; `run/extension.rs:45-70`; `run/observer.rs:42, 50`; `run/checkpoint/mod.rs:50`; `verify_matter` | With `String` a program cannot tell a bad file from a full card. After item 2 far fewer functions are left | B | M |
-| 7 | The program: `--help` and `--version`; an unknown option is refused by name; failures on stderr; exit code 3 for a run that failed, 1 for a bad file | `roemer/src/cli.rs:77, 311, 372-404, 552, 572` | **[run]** `roemer --version` prints the usage and gives 2; `roemer check --outt x f.toml` says "--outt: No such file". A script cannot tell a bad file from a crashed evolution | B for scripts | S |
-| 8 | Two run files of one name in one call are refused | `roemer/src/cli.rs:545-575` | **[run]** `roemer run a/x.toml b/x.toml --out o` runs both and keeps only the second result, without a word | B | S |
+| 7, partly done | The program: `--help` and `--version` (done); an unknown option is refused by name; failures on stderr; exit code 3 for a run that failed, 1 for a bad file | `roemer/src/cli.rs:77, 311, 372-404, 552, 572` | **[run]** `roemer --version` prints the usage and gives 2; `roemer check --outt x f.toml` says "--outt: No such file". A script cannot tell a bad file from a crashed evolution | B for scripts | S |
+| 8, done | Two run files of one name in one call are refused | `roemer/src/cli.rs:545-575` | **[run]** `roemer run a/x.toml b/x.toml --out o` runs both and keeps only the second result, without a word | B | S |
 | 9 | Python: `out`, `device`, `progress`, `name` and the arguments of `waves` after `results` by keyword only; `Results` and `Waves` frozen; a class for the kind "extensions" | `python/python/numerical_relativity/__init__.py:290, 332, 390, 416` | Positional arguments fix the order for ever | B | S |
 | 10 | Outputs: a root attribute `output_format = 1`; column names as a list beside the joined string | `run/output.rs:84`; `roemer/src/cli.rs:131, 146, 157` | The attribute `format` is the run file's. A reader has nothing to test when the output changes | no | S |
-| 11 | "completed to t" gives the time reached; `check` prints the last step's time | `run/drive.rs:260`; `run/systems/vacuum_tree.rs:673` | **[run]** `t_end = 0.3` with a step of 0.125 is rounded to 2 steps, that is 0.25, and the result says "completed to t = 0.3" | no | S |
+| 11, done | "completed to t" gives the time reached; `check` prints the last step's time | `run/drive.rs:260`; `run/systems/vacuum_tree.rs:673` | **[run]** `t_end = 0.3` with a step of 0.125 is rounded to 2 steps, that is 0.25, and the result says "completed to t = 0.3" | no | S |
 | 12 | Old names out: `run_format_2*`, `NR_FARM_DIR` and `~/.nr-farm`; `NR_HIP_ARCH` → `ROEMER_HIP_ARCH`, `NR_HORIZON_DEBUG` → `ROEMER_…` | `roemer/src/cli.rs:110-122`; `cluster/src/lib.rs:186-203`; `gpu/src/device.rs:87`; `analysis/horizon.rs:1103` | Two prefixes, and a name from before the program had one | B | S |
 
 ### 2.2 Version 0.16: format 4, extensions, blocks
@@ -78,13 +83,14 @@ Each group also needs a build and one full suite; building the program once took
 | 13 | Extensions fill and measure point by point, never a whole tree (section 3) | `run/registry/mod.rs:156-184, 201, 387, 431`; `run/system.rs:144` | `fill_tree(&mut RefinedTree)` and `SystemView::Tree` need the whole state in one memory. With blocks on two computers there is no such place | B | L |
 | 14 | `Backend` and the steppers are internal (or sealed), not promised | `run/runner.rs:999-1130` | The branches already change them: `for_run`, `download_state`, `download_shift_near`, and `cosmology` takes the run file. Only our own GPU crate implements them | B | S |
 | 15 | GH and sGB become systems of the one reader and the registry | `roemer/src/cli.rs:426-440`; `run/registry/mod.rs:574`; `spacetime/{gh,sgb}/runfile.rs` | **[run]** today: `roemer check` prints one line without grid or memory; a completed run is computed again every time, with or without `--rerun`; `--from` and `[checkpoint]` are refused. Python can neither check nor run them (the guide says so); extensions do not reach them | B (library) | L |
-| 16 | **Run-file format 4**, with the step 3 → 4 in memory and in `roemer upgrade` (table below) | `run/runfile/upgrade.rs`; precedent: format 2 → 3 | One word for one thing, before the names are fixed for years | no: old files keep working | L |
+| 16 | **Run-file format 4 in place of 2 and 3** (table below). `run/runfile/upgrade.rs`, `roemer upgrade` and the notes on format-2 files go. A file of format 2 or 3 is refused, with the number and the guide's page | `run/runfile/upgrade.rs`; `run/runfile/no_effect.rs`; `roemer/src/cli.rs` (`upgrade`, `skip_reason`) | One word for one thing, before the names are fixed for years; one reader with one meaning (D65) | B, for nobody yet | M |
+| 16b | **Our own files converted once:** the run files in `benchmarks/`, `research/` and `verification/`, the texts inside tests of the Rust crates and Python, and the guide's examples. A script outside the program does it and is deleted when it is done | 81 run files of formats 2 and 3 in the repository; 38 Rust files with a text of `format = 2`, more with format 3 | The conversion must not change a run: see "How the conversion is proved" | no | M |
 | 17 | Checkpoints compare an input file by content, not by path | `run/checkpoint/identity.rs:160-169` | A run whose data folder moved is refused, though the SHA-256 is equal. The path is only reported | no | S |
 | 18 | The registry is the one list of keys: the parser reads its keys from it | `run/runfile.rs:907, 1046`; `run/registry/builtin.rs:59, 161` | Two lists differ already: `[fluid] prolongation`. Only the registry's checks say "did you mean" | no | M |
 | 19 | One library loop: `Simulation` for a user's own code, the runner for run files; `run::drive`, `System`, `Controller` internal | `run/simulation.rs`; `run/mod.rs`; C1 of the review of 16 December | Two loops with two `Observer` traits are both public. Keep `Simulation` as it is, promise its few types | B | S after item 2 |
-| 20 | Defaults (decision 2) | GH `gamma0 = 0` (`gh/runfile.rs:249`), while the file's own example has 1.0; dissipation 0.1 in the main and GH readers, 0.5 in sGB; `eta = 2` whatever the mass | No constraint damping unless asked for. The boson-star head-on stopped after the merger with 0.1 and ran on with 0.5 (changelog, Unreleased) | in format 4 only | S, plus test runs |
+| 20 | Defaults (decision 2) | GH `gamma0 = 0` (`gh/runfile.rs:249`), while the file's own example has 1.0; dissipation 0.1 in the main and GH readers, 0.5 in sGB; `eta = 2` whatever the mass | No constraint damping unless asked for. The boson-star head-on stopped after the merger with 0.1 and ran on with 0.5 (changelog, Unreleased) | B | S, plus test runs |
 
-**Format 4 in full.** Format 2 and 3 files get today's meaning, defaults included.
+**Format 4 in full.** There is one meaning and one set of defaults: nothing depends on a file's format number.
 
 | Today | Format 4 | Reason |
 |---|---|---|
@@ -97,9 +103,25 @@ Each group also needs a build and one full suite; building the program once took
 | sGB `kappa = -1` (negative damps); elsewhere damping is positive | positive | A sign error is silent in no other place |
 | observer `constraint` (sGB), `constraints` (elsewhere) | `constraints` | |
 | `[[observe]] every` is 1.0 if left out (main reader), required in GH and sGB | required | **[run]** Left out, it is taken as 1.0 without a word, whatever the mass scale |
-| puncture without `position` is at the origin | required | **[run]** Two punctures without a position pass `roemer check --data`: both at the same point |
+| puncture without `position` is at the origin | required, also for one body | With two or more it is required since 0.14 |
 | a second observer of a kind renames the first: `waves` → `waves_1` | `name` key; without it the first keeps its name, the next is `waves_2` | Adding a measurement breaks the script that read the old one |
 | no key for the time between checkpoints; GH always 30 minutes (`cli.rs:148`) | `[checkpoint] minutes` | |
+
+**How the conversion is proved.** The script writes down every changed default explicitly (a file that relied on `every = 1.0` gets that line), so no run changes. The last
+version with the old readers reads each old file, the new one its converted file, and the two parsed runs must be the same, field by field: 0 differences over all
+files. The golden digests of the numbers stay; attributes that hold the run file's own text change and are compared apart. Changed defaults then come as a commit of
+their own, with the runs they change named.
+
+**What becomes simpler through D65:**
+- No translation 3 → 4 that must be right for ever, and none of the double tests for it: `upgrade.rs`, its tests, and with decision 3 also `checkpoint/legacy.rs`,
+  `identity_v1.rs` and their tests, together about 2100 lines.
+- Defaults need no format number: item 20 changes one place instead of two sets.
+- Refusals hold for every file. Today a format-2 file gets a note where a format-3 file is refused.
+- `roemer upgrade` and its options need no promise. The command comes back only if a format 5 comes within 1.x, where the promise holds.
+- `roemer run` compares a finished output's run file with the present one as text and identity, without translating either.
+- G2 needs the repository's present files only, not those of every release.
+- **The price:** outputs written before 0.16 hold a run file that 0.16 cannot read, and a run stopped before 0.16 cannot be continued. Our own long runs must be
+  finished, or repeated, first; the release that made an output still reads it.
 
 **Looked at and kept:** kinds and keys of stars and tables; `[grid.chains]` and `[grid.adaptive]`; times in units of the run's mass; cgs only inside
 tables, km only in the points files of LORENE and FUKA (documented); `memory_budget_gb` in 10⁹ bytes; the checkpoint container, whose optional
@@ -259,8 +281,8 @@ The text below is a draft for 1.0. It is **not** in the guide: today it would be
 > ### What stays the same
 >
 > From version 1.0, a new version 1.x keeps what you built on 1.0 working:
-> - **Your run files.** A file that runs today runs in every later 1.x, with the same meaning and the same defaults. When the format gets a new number, older files are
->   translated as they are read, and `roemer upgrade` rewrites them for you.
+> - **Your run files.** A file that runs in 1.0 runs in every later 1.x, with the same meaning and the same defaults. Should the format get a new number, files written for
+>   1.0 are still read. (Files from before 0.16 are not.)
 > - **The program.** Commands, options and exit codes stay. New ones may come.
 > - **Your results.** Names of series, columns and attributes in the output file stay, and the file says which output format it has.
 > - **Python.** Functions, argument names and exceptions stay.
@@ -299,16 +321,16 @@ and the automatic tests use the current stable compiler, so no test builds with 
 | Test | What it does | Cost to build | Cost to run |
 |---|---|---|---|
 | **G1 Snapshot** | The inventory's lists are kept in the repository. A test makes them again and fails on any difference: removed or changed lines are named "breaking". A changed list is committed with its changelog line | S | seconds for the four text lists; the Rust list 14 s here once the dependencies are built (two threads), some minutes the first time; with one fixed compiler |
-| **G2 Corpus** | Every run file of every release, once per content, is read by the present reader; from 0.16 also its canonical text must be the recorded one, so that a changed default is found, not only a refusal | S | 0.9 s for 159 files (parse only) |
+| **G2 Own files** | Every run file of the repository is read by the present reader (`every_repository_run_file_parses`, exists). From 1.0 also the files of each 1.x release, once per content, with their canonical text recorded, so that a changed default is found, not only a refusal | S, from 1.0 | under a second |
 | **G3 Every key** | One small file per kind, together using every key in `runfiles.txt`; the test fails when a listed key is in no file | M | parse only |
 | **G4 Checkpoints** | One small checkpoint per system from every release since 0.16 resumes, with the recorded digest where the numbers are unchanged. Precedent: `solver/tests/fixtures` (15.6 MB) | S per release | short runs |
 | **G5 Extension** | An extension crate outside the workspace, written against 1.0, never edited, must compile and run | S | one build |
 | **G6 Oldest compiler** | `cargo check` with 1.88 | S | one build, before each release |
 
 **Tried [run]:**
-- **Corpus.** The release tags and main hold 159 different run files of format 2 and 3 (57 and 102; the first in 0.5.0). The present reader accepts 133. The other 26 stop at an
-  equation-of-state table that is not in the repository: the reader opens it while parsing. So G2 needs a reader that checks a file without its data, which users
-  need too (checking on a laptop, running elsewhere). No file was refused for its keys. (GH and sGB files went through `roemer check`, the others through the reader alone,
+- **Corpus, used once.** It showed what the repairs for 0.14 refuse; it does not stay as a test (D65). The release tags and main hold 159 different run files of format 2 and 3 (57 and 102; the first in 0.5.0). The present reader accepts 133. The other 26 stop at an
+  equation-of-state table that is not in the repository: the reader opens it while parsing. A reader that checks a file without its data would close that gap, and users
+  need it too (checking on a laptop, running elsewhere). No file was refused for its keys. (GH and sGB files went through `roemer check`, the others through the reader alone,
   so a refusal that only comes from the layout is not covered.)
 - **Why G3.** Those files use 65 of the 109 keys of the main reader's tables and 16 of its 34 observer keys, and **no file in any release is a generalized harmonic run** (0 of 27 keys).
   sGB: two files, 17 of 18 keys. A corpus of the repository's own files alone would guard barely half of the interface.
@@ -316,22 +338,27 @@ and the automatic tests use the current stable compiler, so no test builds with 
   changelog, and `run::systems::vacuum_tree::observers`, whose changed arguments the changelog does not mention. It is internal, which is the case for item 2.
 - G1 did **not** see the keys that 0.14 refuses in combination with others. Only G2 and G3 can.
 
-G1 and G2 can start now, in 0.15, before anything is promised: the snapshot then shows each planned break. G3 comes with format 4, G4 and G5 with 0.16.
+G1 can start now, in 0.15, before anything is promised: the snapshot then shows each planned break. G3 comes with format 4 and is then the main guard of
+run files, since there is no corpus of old ones; G4 and G5 come with 0.16.
 
 ## 6. Order
 
-1. **0.15:** item 1 first (a fault); G1, G2; then 2, 3, 4, 5, 6; 7 to 12 together. Merge after the several-GPU branches: 3 and 5 touch `runfile.rs`, `system.rs` and `cli.rs`, as they do.
-2. **0.16:** 14 and 13 with stars and cosmology in blocks (the new interface is tested by the thing that needs it); then 15, 18, 16, 17, 19; G3 to G5; the two extensions moved.
-3. **1.0:** only the promise in the guide, readers of old checkpoints removed (decision 3), G6.
+0. **0.14:** the faults (1, 8, 11, part of 7), on `fix/run-file-refusals-0.14`.
+1. **0.15:** G1; then 2, 3, 4, 5, 6; the rest of 7, and 9, 10, 12 together. Merge after the several-GPU branches: 3 and 5 touch `runfile.rs`, `system.rs` and `cli.rs`, as they do.
+2. **0.16:** 14 and 13 with stars and cosmology in blocks (the new interface is tested by the thing that needs it); then 15, 18, 16 with 16b, 20, 17, 19; G3 to G5; the two extensions moved. 15 comes before 16, so that only one reader learns format 4.
+3. **1.0:** only the promise in the guide, G6, and the files of 1.0 recorded for G2. The readers of old checkpoints go with those of old run files, in 0.16.
 
 If 0.16 becomes too large, format 4 (16, 18, 20) is the part that can be cut out and tested alone; the extension interface is not, because blocks change it.
 
-## 7. Decisions for the Author
+## 7. Decisions of the Author (D65, 23 December)
 
-1. **How much of the Rust library is promised?** Recommended: the short list of item 2, everything else behind the feature `internals` without a promise. The alternative, promising all,
-   would freeze 1419 functions.
-2. **Format 4 in 0.16, with better defaults there only?** Recommended: yes. Old files keep their meaning. Defaults to change: constraint damping on for generalized harmonic runs, `every`
-   and a puncture's `position` required. Dissipation and `eta` stay as they are until runs show better values; 0.5 is so far supported by one boson-star run.
-3. **Which old checkpoints does 1.0 read?** Recommended: those of 0.16 and later. The readers for 0.9 and before, and identity version 1, go. Whoever has such a run finishes it with 0.16.
-4. **Are generalized harmonic and scalar–Gauss–Bonnet runs promised at 1.0?** Recommended: no, marked experimental, though read by the one reader. Moving excision will still change them.
-5. **The minimum Rust version:** recommended as in section 4 (rises only in 1.x, to a version at least six months old).
+1. **The Rust library:** the short list of item 2 is promised; everything else is behind the feature `internals`, without a promise.
+2. **Format 4 in 0.16, with better defaults:** yes, and, changed from the recommendation, **no support for older run files**, since there are no users yet. Defaults that change:
+   constraint damping on for generalized harmonic runs, `every` and `position` required. Dissipation and `eta` stay until runs show better values; 0.5 is so far supported
+   by one boson-star run.
+3. **Checkpoints:** 1.0 reads those of 0.16 and later. The readers for 0.9 and before, and identity version 1, go.
+4. **Generalized harmonic and scalar–Gauss–Bonnet runs** are marked experimental at 1.0, though read by the one reader.
+5. **The minimum Rust version** rises only in 1.x, to a version at least six months old.
+
+**Cost, writing only** (each group also needs a build and a full suite): 16 falls from L to M, 16b is new (M), G2 needs nothing before 1.0, and the readers' removal is S. So 0.16 costs
+about the same to write as before, and every later version less.
