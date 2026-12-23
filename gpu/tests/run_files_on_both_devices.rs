@@ -1,5 +1,5 @@
 //! Run files on the GPU against the processor where only the steppers, or no test, compared them: generalized harmonic and
-//! scalar–Gauss–Bonnet files, a star of XCTS data, and a leaking star out-of-core. Compared in every bit: every row
+//! scalar–Gauss–Bonnet files, a star of XCTS data, and a leaking star with RAM expansion. Compared in every bit: every row
 //! of every series and the whole state at the end (the checkpoint of the last step), for the run on each device, and for the
 //! run stopped on one and resumed on the other, both ways round. Without a device (and without `--features emulate`) the tests say
 //! so and pass; with `NR_REQUIRE_GPU` set they fail.
@@ -245,18 +245,18 @@ r_out = 6.0
     assert!(rho.len() == 7 && rho[0][1] > 1e-3 && rho[6][1] != rho[0][1], "{rho:?}");
 }
 
-/// The `[device]` keys of an out-of-core run (the one place where these tests name them).
-fn out_of_core(budget_bytes: Option<u64>) -> String {
+/// The `[device]` keys of a run with RAM expansion (the one place where these tests name them).
+fn ram_expansion(budget_bytes: Option<u64>) -> String {
     let budget = budget_bytes.map_or(String::new(), |b| format!("memory_budget_gb = {:?}\n", b as f64 / 1e9));
-    format!("out_of_core = \"auto\"\n{budget}")
+    format!("ram_expansion = \"auto\"\n{budget}")
 }
 
-/// A leaking hot star on two levels, coupled to Z4c: in-core, out-of-core with every box on the card, and with every box in
+/// A leaking hot star on two levels, coupled to Z4c: without RAM expansion, with it and every box on the card, and with every box in
 /// host memory.
 #[test]
-fn leakage_out_of_core() {
+fn leakage_with_ram_expansion() {
     use numerical_relativity::run::residency::{fluid_bytes, least_budget, plan, FluidPhysics};
-    if no_device("leakage out-of-core") {
+    if no_device("leakage with RAM expansion") {
         return;
     }
     let dir = scratch("leakage_table");
@@ -269,12 +269,12 @@ fn leakage_out_of_core() {
     let p = plan(&bytes, shared, least);
     assert!(p.resident.iter().flatten().all(|r| !r) && p.to_card > 0, "every box in host memory: {}", p.describe());
     let on_card = on_gpu(&text);
-    let files = [("in-core", on_card.clone()), ("pooled", on_card.clone() + &out_of_core(None)), ("streamed", on_card + &out_of_core(Some(least)))];
+    let files = [("without", on_card.clone()), ("pooled", on_card.clone() + &ram_expansion(None)), ("streamed", on_card + &ram_expansion(Some(least)))];
     let (e, logs) = common_file("leakage", &text, &files, 2, false);
     assert_leaks(&e);
-    let plans: Vec<Vec<&String>> = logs.iter().map(|l| l.iter().filter(|l| l.contains("out-of-core:")).collect()).collect();
-    println!("leakage out-of-core: {plans:?}");
-    assert!(plans[0].is_empty(), "in-core: {:?}", plans[0]);
+    let plans: Vec<Vec<&String>> = logs.iter().map(|l| l.iter().filter(|l| l.contains("RAM expansion:")).collect()).collect();
+    println!("leakage with RAM expansion: {plans:?}");
+    assert!(plans[0].is_empty(), "without RAM expansion: {:?}", plans[0]);
     assert!(plans[1].iter().any(|l| l.contains("every box on the card")), "{:?}", plans[1]);
     assert!(plans[2].iter().any(|l| l.contains("levels 1–2 in host memory")), "{:?}", plans[2]);
     let _ = std::fs::remove_dir_all(&dir);
