@@ -19,6 +19,7 @@ struct Second {
     address: String,
     cards: usize,
     /// What it says after each run.
+    #[cfg_attr(any(feature = "hip", not(feature = "emulate")), allow(dead_code))]
     lines: std::sync::mpsc::Receiver<String>,
 }
 
