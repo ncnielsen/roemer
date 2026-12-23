@@ -80,7 +80,7 @@ only to 7.0, inside the star (isotropic radius 7.05). From t ≈ 370 (A) and 200
 - The two h = 0.35 runs under way (B at t = 58, A at the start) were stopped and are run again. Nothing else changes: marks, predictions and decision as above.
 - What had been seen when this was written: the h = 0.5 runs, and B at h = 0.35 to t = 58 (loss 9.2 %).
 
-## Amendment 2 (01:35): the growth at the edge
+## Amendment 2 (01:30): the growth at the edge
 
 Amendment 1's prediction failed: with the edge outside the star, B at h = 0.5 still stops (t = 306, in the outermost active cell) and A's energy outside the star starts to
 grow at t ≈ 480. The growth is later, not gone. Hypothesis: it is made by the outer boundary of level 0, where A_i and Φ̃ are extrapolated linearly
@@ -88,7 +88,7 @@ grow at t ≈ 480. The growth is later, not gone. Hypothesis: it is made by the 
 Test: run X, B at h = 0.5 with `a_outer = "fixed"` and nothing else changed. Prediction: no growth to t = 560 (energy outside below 10⁻⁴ of E_α). If it grows all the same, the hypothesis is wrong.
 The runs at h = 0.35 and 0.25 go on; they count up to the time when their energy outside the star passes 10⁻⁴ of E_α, no further.
 
-## Amendment 3 (02:05): two runs on the graphics card, if one becomes free (requested, not granted; nothing run)
+## Amendment 3 (02:02): two runs on the graphics card, if one becomes free (requested, not granted; nothing run)
 
 **What they decide that the processor's pair cannot.** The rest of A converging between h = 0.35 and 0.25, on one level and a fixed spacetime, does not show that it
 converges between the check's own grids (0.25, 0.15), with refinement and a live spacetime. The check's own two files with the field 100 times weaker show it directly:
@@ -102,3 +102,16 @@ else as in the check.
 - Rule: order ≥ 1.5 → the scheme's loss converges on the check's own grids: H2 and H4 rejected for the check. Order < 1.5 → suspect the code (H2 or H4), whatever A–D say.
 - These runs do not turn the failed check into a passed one: they are another test.
 - Stopping rule: both end at their t_end; a run that stops with an error is reported and not repeated with other settings.
+
+## Amendment 4 (02:26): the edge's growth isolated; what is run and what is dropped
+
+- **X** (as B at h = 0.5, `a_outer = "fixed"`) passed t = 500 without growth, where B stopped at 306 with `extrapolate`: the growth is the outer boundary's. The stricter prediction, energy outside
+  below 10⁻⁴ of E_α, is **not** met: it is 1.4 × 10⁻³ from the start and falls slowly. `fixed` makes a field too, one that does not grow.
+- Small test (`fluid_tree/outer_boundary_tests.rs`): gas at rest, no field, A a gradient. Both boundaries make a field out of nothing; a boundary that keeps A's normal component constant keeps it at round-off.
+  Added as `a_outer = "gradient"`; the default is unchanged.
+- **Y** (new): B at h = 0.5 with `a_outer = "gradient"`. Prediction: no growth to t = 560, and energy outside below X's.
+- The two card runs of amendment 3 are granted (commit ac2b7655) and are judged by its rule. The 1 B runs' files are not on this machine: the differences use the READMEs' numbers.
+- **Dropped for time** (the shared processor gives about a third of the speed assumed): A at h = 0.25, C, D. Their question, whether the diffusion alone converges, goes to
+  the two card runs, on the check's own grids. So the decision's conditions on A at h = 0.25 are judged from the card pair and the READMEs' 1 B numbers: work(0.25) = loss(1 B) − loss(B/100). A at h = 0.35 stays: it is the only
+  *direct* measurement of the work at the check's field and time.
+- B at h = 0.25 gets all threads once h = 0.35 is done. If B at h = 0.35 shows growth at the edge before t = 507, B is run with `gradient` at both spacings; otherwise with the check's `extrapolate`.
