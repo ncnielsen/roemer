@@ -163,9 +163,11 @@ impl BowenYorkData {
             let f: Vec<f64> = (0..npts).map(|p| -b[p] * (1.0 + (1.0 + u[p]) / inv_a[p]).powi(-7)).collect();
             let method = crate::initial_data::poisson::PoissonMethod::Multigrid;
             let next = match boundary {
-                None => crate::initial_data::poisson::solve_free_space(&f, n, h, 1e-13, 20_000, method).phi,
-                Some(b) => crate::initial_data::poisson::solve_dirichlet(&f, n, h, b, 1e-13, 20_000, method).phi,
-            };
+                None => crate::initial_data::poisson::solve_free_space(&f, n, h, 1e-13, 20_000, method),
+                Some(b) => crate::initial_data::poisson::solve_dirichlet(&f, n, h, b, 1e-13, 20_000, method),
+            }
+            .reached(1e-10)
+            .map_err(|e| format!("Bowen–York solve: {e}"))?;
             let change = next.iter().zip(&u).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
             u = next;
             if !change.is_finite() {

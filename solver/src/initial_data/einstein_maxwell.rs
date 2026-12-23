@@ -101,6 +101,18 @@ pub struct MomentumData {
     pub a_bar: Vec<[f64; 6]>,
     pub adm_mass: f64,
     pub iterations: usize,
+    /// The last max |ψ_{k+1} − ψ_k|: above the tolerance when the iteration stopped at its largest number.
+    pub last_change: f64,
+}
+
+impl MomentumData {
+    /// The data, if the fixed-point iteration reached `tol`.
+    pub fn converged(self, tol: f64) -> Result<Self, String> {
+        match self.last_change <= tol {
+            true => Ok(self),
+            false => Err(format!("the constraint solve did not converge: after {} iterations ψ still changes by {:e} (tolerance {tol:e})", self.iterations, self.last_change)),
+        }
+    }
 }
 
 /// Conformally flat, maximal-slice (K = 0) Einstein–Maxwell data for
@@ -220,7 +232,7 @@ pub fn solve_with_momentum_using<E>(
     }
     // M = −(1/2π)∮∂_rψ = −(1/2π)∫∇²ψ
     let adm_mass = (0..npts).map(|p| 2.0 * PI * rho_bar[p] / psi[p].powi(3) + a2[p] / (8.0 * psi[p].powi(7))).sum::<f64>() * h * h * h / (2.0 * PI);
-    Ok(MomentumData { psi, a_bar, adm_mass, iterations })
+    Ok(MomentumData { psi, a_bar, adm_mass, iterations, last_change: change })
 }
 
 #[cfg(test)]
@@ -336,6 +348,15 @@ mod tests {
             let k = -2.0 / (s * s) * g;
             ([k * x[1], -k * x[0], 0.0], [0.0, k * x[2], -k * x[1]])
         }
+    }
+
+    /// An iteration stopped at its largest number is not taken for a solution.
+    #[test]
+    fn a_solve_that_did_not_converge_says_so() {
+        let solve = |most: usize| solve_with_momentum(17, 0.75, moving_pulse(0.3, 1.0), 1e-10, most, PoissonMethod::default());
+        assert!(solve(100).converged(1e-10).is_ok());
+        let e = solve(2).converged(1e-10).unwrap_err();
+        assert!(e.contains("after 2 iterations"), "{e}");
     }
 
     /// Test I3: data with momentum satisfies both constraints. The

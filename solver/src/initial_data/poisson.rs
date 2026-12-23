@@ -55,6 +55,17 @@ pub struct PoissonSolution {
     pub relative_residual: f64,
 }
 
+impl PoissonSolution {
+    /// φ, if the relative residual is at most `most`: a solve that stopped at its largest number of iterations is not a
+    /// solution, and nothing else says so.
+    pub fn reached(self, most: f64) -> Result<Vec<f64>, String> {
+        match self.relative_residual <= most {
+            true => Ok(self.phi),
+            false => Err(format!("the Poisson solve stopped after {} iterations at a relative residual of {:e} (at most {most:e} is needed)", self.iterations, self.relative_residual)),
+        }
+    }
+}
+
 #[inline]
 fn idx(n: usize, ix: usize, iy: usize, iz: usize) -> usize {
     (ix * n + iy) * n + iz
@@ -330,6 +341,10 @@ mod tests {
         }
         let sol = solve_dirichlet(&f, n, h, exact, 1e-12, 5000, PoissonMethod::ConjugateGradient);
         assert!(sol.relative_residual < 1e-12, "CG did not converge: {:e}", sol.relative_residual);
+        assert!(sol.clone().reached(1e-10).is_ok());
+        // stopped at its largest number of iterations: said, and no solution
+        let e = solve_dirichlet(&f, n, h, exact, 1e-12, 3, PoissonMethod::ConjugateGradient).reached(1e-10).unwrap_err();
+        assert!(e.contains("stopped after 3 iterations"), "{e}");
         let mut err: f64 = 0.0;
         for ix in 0..n {
             for iy in 0..n {
