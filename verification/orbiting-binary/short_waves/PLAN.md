@@ -88,3 +88,6 @@ In f3 and C the outer boundary stays but the h = 2 level goes, so they test the 
   Measured: the exponential rate of the band's rms (γ̃_xy, β, Γ̃, Θ; 0.8 < ω < 2.5) over t = 200 to 400. A part is held to matter if changing it moves the rate by more than 0.003. The rate must be negative for a setting to be called stable.
 - **Runs I and D of set 2 are dropped** to make room (I after a third of its time): f7 and f4 answer them on flat space, `binary_r1_wide` for the boundary on the binary.
 - **Added:** pGL, the run G continued to t = 300.
+
+## Amendment 4 (09:30, the processor is needed for a release suite)
+Set 3 is halted after g1, g2, g3, g9 (finished) and g5, g6 (running, allowed to finish); g4, g7, g8, g10 wait. The rates of g1, g2, g3, g9 were read before this amendment.
