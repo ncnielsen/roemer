@@ -221,6 +221,13 @@ pub fn z4c_params_form(p: &Z4cParams, eta: f64) -> String {
     if p.ko_shift_weight != 0.0 {
         s = s.field("ko_shift_weight", f(p.ko_shift_weight));
     }
+    if p.damping.divide_by_lapse {
+        s = s.field("divide_by_lapse", b(true));
+    }
+    // (the same: only when on)
+    if p.impose_algebraic_constraints {
+        s = s.field("impose_algebraic_constraints", b(true));
+    }
     s.finish()
 }
 

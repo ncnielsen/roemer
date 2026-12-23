@@ -39,6 +39,10 @@ resolves the rapid early expansion: it keeps Δ ln a_ref = 0.01 per step until t
 dissipation make no assumption about K: with BSSN there is no damping at all, and Z4c's damping terms scale with
 the lapse.
 
+**The largest scale factor is 1000.** χ = 1/a_ref², and the evolution uses no χ below 10⁻⁶. In a homogeneous test universe the scale
+factor is right to 3.5·10⁻⁴ at a_ref = 1000, too large by 1 % at 1100 and by 68 % at 1500. `roemer check` warns of a run whose a_ref passes 1000 before `t_end`, and
+the run says when it happens ([outputs](outputs.md)).
+
 ## Initial data
 
 The curvature perturbation ζ(x) is a Gaussian random field with the lognormal spectrum (Letter Eq. 1)

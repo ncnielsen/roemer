@@ -117,12 +117,12 @@ with such a paper it can help to run its own formulation. So BSSN is there as an
 BSSN with the conformal factor χ = ψ⁻⁴ of Brügmann et al. 2008 (Phys. Rev. D 77, 024027, Sec. II.B–C):
 - Θ is not evolved. It stays zero in the state, so K̂ is K, and initial data, output, checkpoints and the GPU work
   as with Z4c.
-- There's no constraint damping, so a BSSN run file can't set `kappa1` or `kappa2`.
+- There's no constraint damping, so a BSSN run file can't set `kappa1`, `kappa2` or `divide_by_lapse`.
 - As in their code, where Γ̃ⁱ appears undifferentiated, the one computed from γ̃ is used. In our equations that
   touches a single term of the Ricci tensor; the Γ̃ⁱ equation already takes the computed Γ̃ⁱ in its shift terms.
 
 The gauge is the same moving-puncture gauge as above. Brügmann et al. imposed det γ̃ = 1 and a trace-free Ã at
-every step; we don't, in BSSN as in Z4c.
+every step; we do so only on request, in BSSN as in Z4c (`[evolution] impose_algebraic_constraints`, see [Run files](run-files.md)).
 
 What should you expect? A single black hole (m = 1, five levels, finest spacing M/10) settles to the trumpet as
 with Z4c, with M_irr = 1.0017 at t = 60 (Z4c: 0.9954). The constraints in a shell just outside the horizon are

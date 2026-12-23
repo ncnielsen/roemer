@@ -18,15 +18,19 @@ use numerical_relativity::spacetime::z4c::{Formulation, Gauge, Z4cParams, Z_CHI,
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 /// The error of the last output (T = 1) of a testbed run.
-fn testbed_error(test: Testbed, rho: usize, formulation: Formulation, kappa1: f64) -> f64 {
-    let r = TestbedRun { test, rho, t_end: 1.0, every: 1.0, eps_ko: 0.0, kappa1, gauge: TestbedGauge::Specified, formulation };
+fn testbed_error(test: Testbed, rho: usize, formulation: Formulation, kappa1: f64, divide_by_lapse: bool) -> f64 {
+    let r = TestbedRun { test, rho, t_end: 1.0, every: 1.0, eps_ko: 0.0, kappa1, divide_by_lapse, gauge: TestbedGauge::Specified, formulation };
     let mut last = None;
-    run(&r, |row| last = Some(*row)).unwrap_or_else(|t| panic!("{formulation:?} {test:?}: not finite at t = {t}"));
+    run(&r, |row| last = Some(*row)).unwrap_or_else(|e| panic!("{formulation:?} {test:?}: {e}"));
     last.unwrap().error.abs()
 }
 
 fn order(test: Testbed, formulation: Formulation, kappa1: f64) -> (f64, f64, f64) {
-    let (e1, e2) = (testbed_error(test, 1, formulation, kappa1), testbed_error(test, 2, formulation, kappa1));
+    order_damped(test, formulation, kappa1, false)
+}
+
+fn order_damped(test: Testbed, formulation: Formulation, kappa1: f64, divide_by_lapse: bool) -> (f64, f64, f64) {
+    let (e1, e2) = (testbed_error(test, 1, formulation, kappa1, divide_by_lapse), testbed_error(test, 2, formulation, kappa1, divide_by_lapse));
     (e1, e2, (e1 / e2).log2())
 }
 
@@ -48,6 +52,23 @@ fn gauge_waves_converge_for_every_formulation() {
             println!("{f:?}: {name}, T = 1: {e1:.3e} -> {e2:.3e}, order {o:.2} (expected 4)");
             if o < 3.5 {
                 fails.push(format!("{f:?} {name}: order {o:.2}"));
+            }
+        }
+    }
+    assert!(fails.is_empty(), "{fails:?}");
+}
+
+/// With κ₁/α in the place of κ₁ (`divide_by_lapse`): the same order, for a damping that is weak and one that is strong
+/// over the run (κ₁T = 0.1 and 1).
+#[test]
+fn damping_divided_by_the_lapse_keeps_the_order() {
+    let mut fails = Vec::new();
+    for f in Formulation::ALL.into_iter().filter(|f| f.has_damping()) {
+        for kappa1 in [0.1, 1.0] {
+            let (e1, e2, o) = order_damped(Testbed::GaugeWave { amplitude: 0.1 }, f, kappa1, true);
+            println!("{f:?}: gauge wave A = 0.1, kappa1/alpha with kappa1 = {kappa1}, T = 1: {e1:.3e} -> {e2:.3e}, order {o:.2} (expected 4)");
+            if o < 3.5 {
+                fails.push(format!("{f:?} kappa1 = {kappa1}: order {o:.2}"));
             }
         }
     }
@@ -91,9 +112,9 @@ fn gowdy_converges_for_every_formulation() {
 #[test]
 fn robust_stability_for_every_formulation() {
     for f in Formulation::ALL {
-        let r = TestbedRun { test: Testbed::RobustStability, rho: 1, t_end: 10.0, every: 1.0, eps_ko: 0.0, kappa1: 0.0, gauge: TestbedGauge::Specified, formulation: f };
+        let r = TestbedRun { test: Testbed::RobustStability, rho: 1, t_end: 10.0, every: 1.0, eps_ko: 0.0, kappa1: 0.0, divide_by_lapse: false, gauge: TestbedGauge::Specified, formulation: f };
         let mut rows = Vec::new();
-        run(&r, |row| rows.push(*row)).unwrap_or_else(|t| panic!("{f:?}: robust stability not finite at t = {t}"));
+        run(&r, |row| rows.push(*row)).unwrap_or_else(|e| panic!("{f:?}: robust stability: {e}"));
         let (d1, d10) = (rows[1].error, rows.last().unwrap().error);
         println!("{f:?}: robust stability, max |gamma_xx - 1| {d1:.2e} at t = 1 -> {d10:.2e} at t = 10");
         assert!(d10 < 5.0 * d1.max(1e-12), "{f:?}: noise grows {d1:e} -> {d10:e}");

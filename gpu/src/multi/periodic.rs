@@ -296,7 +296,7 @@ impl BlockedPeriodic {
             self.compute(k, true, &numbers, tau)?;
         }
         self.blocks.iter_mut().for_each(|b| b.states.swap(0, 2));
-        Ok(())
+        self.blocks.iter_mut().try_for_each(|b| stage::end_step(&self.cards[b.spot.card], &equations, &mut b.states[0].as_view_mut(), &b.spot))
     }
 
     /// Stage k at time τ of every block: what needs nothing from another card, then (`late`) the rest.
@@ -339,7 +339,7 @@ impl BlockedPeriodic {
                     continue;
                 }
                 let (points, n, nf) = (place(piece), (self.plan.n + 2 * GHOST) as i32, self.nf as i32);
-                let stage::Equations { flags, numbers: kn, eps_ko } = &numbers.equations;
+                let stage::Equations { flags, numbers: kn, eps_ko, .. } = &numbers.equations;
                 let (with_fluid, lapse, st) = (fluid as i32, self.gauge.is_some() as i32, numbers.stage as i32);
                 let c = self.gauge.map_or([0.0; 3], |g| g.lapse_coefficients(tau));
                 let mut l = card.gpu.stream.launch_builder(&kernels.stage);

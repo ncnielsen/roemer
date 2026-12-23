@@ -1,9 +1,10 @@
 //! One launch of a fused RK4 stage on a brick of a block, and a block to time it with.
 
 use super::cuts::{Brick, HALO};
-use super::layout::BoxAt;
+use super::layout::{BoxAt, Spot};
 use super::tree::place;
 use super::{err, Card};
+use crate::algebraic::{impose, Region};
 use crate::device::{CudaSlice, CudaView, CudaViewMut, LaunchConfig, PushKernelArg};
 use crate::{gauge_flags, kernel_numbers, RkStage, BAND};
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z_BETA};
@@ -15,12 +16,25 @@ pub(super) struct Equations {
     pub flags: [i32; 3],
     pub numbers: [f64; 4],
     pub eps_ko: f64,
+    /// det γ̃ = 1 and tr Ã = 0 after every step ([`end_step`]).
+    pub impose: bool,
 }
 
 impl Equations {
     pub fn new(p: &Z4cParams, eps_ko: f64) -> Self {
-        Self { flags: gauge_flags(p), numbers: kernel_numbers(p), eps_ko }
+        Self { flags: gauge_flags(p), numbers: kernel_numbers(p), eps_ko, impose: p.impose_algebraic_constraints }
     }
+}
+
+/// `Z4cGrid::end_step` at a block's own points of its state `u` (stored on `s.stored`), if the equations ask for it. Its halo
+/// is filled from the owners before every stage, so it is left alone and nothing is exchanged for this.
+pub(super) fn end_step(card: &Card, equations: &Equations, u: &mut CudaViewMut<f64>, s: &Spot) -> Result<(), String> {
+    if !equations.impose {
+        return Ok(());
+    }
+    let stored = s.stored.size();
+    let own = Region { first: s.stored.index(s.own.lo), across: [stored[1], stored[2]], points: s.stored.points(), size: s.own.size() };
+    impose(&card.gpu.stream, &card.impose, u, own)
 }
 
 /// The numbers of a stage that are the same for every block.
@@ -46,7 +60,7 @@ impl Launch<'_> {
     #[allow(clippy::too_many_arguments)]
     pub fn run(&self, card: &Card, s: &Numbers, x: &CudaView<f64>, y: &CudaView<f64>, out: &mut CudaViewMut<f64>, acc: &mut CudaViewMut<f64>, w: &CudaView<f64>) -> Result<(), String> {
         let (n, band, nf) = (self.bx.n as i32, BAND as i32, self.nf as i32);
-        let Equations { flags, numbers: kn, eps_ko } = &s.equations;
+        let Equations { flags, numbers: kn, eps_ko, .. } = &s.equations;
         let (newrad, st) = (self.newrad as i32, s.stage as i32);
         let place = [place(self.stored), place(self.points)];
         let inner = *self.points == self.points.common(&self.bx.interior());

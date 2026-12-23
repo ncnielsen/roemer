@@ -21,6 +21,8 @@ use crate::run::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::run::runner::{key_f64, key_usize, Backend, StarStepper};
 use crate::initial_data::punctures::InitialLapse;
 use crate::spacetime::z4c_grid::Z4cGrid;
+use crate::spacetime::chi_floor::FloorCount;
+use crate::spacetime::damping::{DampingLimit, DampingLoad};
 use std::path::Path;
 
 /// The system.
@@ -84,6 +86,13 @@ impl System for PointStar {
     }
     fn quick_finite(&self) -> bool {
         self.fz.grid.raw().iter().all(|v| v.is_finite()) && self.fz.fluid.u.iter().flatten().all(|v| v.is_finite())
+    }
+    fn damping_load(&self, dt: f64) -> Option<DampingLoad> {
+        let damping = if self.cowling { return None } else { self.fz.params.damping };
+        DampingLoad::of(damping, dt, DampingLimit::Rk3, || self.fz.grid.largest_lapse())
+    }
+    fn chi_floor(&self) -> Option<FloorCount> {
+        Some(self.fz.grid.chi_floor())
     }
     fn non_finite(&self) -> Option<String> {
         let ok = self.fz.grid.raw().iter().all(|v| v.is_finite()) && self.fz.fluid.u.iter().chain(&self.fz.fluid.q).flatten().all(|v| v.is_finite());

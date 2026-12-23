@@ -36,10 +36,12 @@ t_end = 1.0
 courant = 0.25
 dissipation = 0.2
 dissipation_shift_weight = 0.5
+impose_algebraic_constraints = true
 formulation = "z4c"
 [evolution.damping]
 kappa1 = 0.02
 kappa2 = 0.0
+divide_by_lapse = true
 [device]
 kind = "gpu"
 gpus = 2

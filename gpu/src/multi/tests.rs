@@ -4,6 +4,7 @@
 //! cannot open.)
 
 mod between;
+mod damping;
 
 use super::cuts::Cuts;
 use super::*;

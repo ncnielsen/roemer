@@ -1,0 +1,14 @@
+1 z4c 0.05 1 0.25 25 algebraic every=0.05 | limit reached t=13.48 | non-finite at t=13.85
+1 z4c 0.05 1 0.125 25 algebraic every=0.05 | limit reached t=14.92 | non-finite at t=15.200000000000001
+1 z4c 0.05 1 0.0625 25 algebraic every=0.05 | limit reached t=16.35 | non-finite at t=16.55
+2 z4c 0.05 1 0.25 25 algebraic every=0.05 | limit reached t=14.92 | non-finite at t=15.200000000000001
+2 z4c 0.05 1 0.125 25 algebraic every=0.05 | limit reached t=16.35 | non-finite at t=16.55
+2 z4c 0.05 1 0.0625 25 algebraic every=0.05 | limit reached t=17.78 | non-finite at t=18.0
+4 z4c 0.05 1 0.25 25 algebraic every=0.05 | limit reached t=16.35 | non-finite at t=16.55
+4 z4c 0.05 1 0.125 25 algebraic every=0.05 | limit reached t=17.78 | non-finite at t=18.0
+2 z4c 0.05 2 0.25 25 algebraic every=0.05 | limit reached t=13.48 | non-finite at t=13.8
+2 z4c 0.05 0.5 0.25 25 algebraic every=0.05 | limit reached t=16.35 | non-finite at t=16.6
+2 z4c 0.05 0.1 0.25 25 algebraic every=0.05 | limit reached t=19.66 | non-finite at t=19.95
+2 d18 0.05 1 0.25 25 algebraic every=0.05 ktheta=1 | limit reached t=16.35 | non-finite at t=16.6
+1 ccz4 0.05 1 0.25 25 algebraic every=0.05 | limit reached t=13.48 | non-finite at t=13.8
+2 ccz4 0.05 1 0.25 25 algebraic every=0.05 | limit reached t=14.92 | non-finite at t=15.15

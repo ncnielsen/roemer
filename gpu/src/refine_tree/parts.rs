@@ -22,6 +22,9 @@ fn advance(t: &mut GpuRefinedTree, clock: &mut Clock, (l, i): (usize, usize), dt
             clock.time(l, "band from the parent", t, |t| t.fill(l, i, s0 + frac * ds), done)?;
         }
     }
+    if p.impose_algebraic_constraints {
+        clock.time(l, "algebraic constraints", t, |t| t.levels[l][i].z.end_step(p), done)?;
+    }
     let children: Vec<usize> = t.levels.get(l + 1).map_or(Vec::new(), |f| (0..f.len()).filter(|&c| f[c].parent == i).collect());
     if children.is_empty() {
         return Ok(());

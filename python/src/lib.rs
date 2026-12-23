@@ -127,7 +127,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
         let rf = parse_with(text, &reg).map_err(with_kind)?;
         let need = reg.memory_estimate_gb(&rf);
         let fits = available.is_none_or(|a| need <= a);
-        let mut warnings = Vec::new();
+        let mut warnings: Vec<String> = rf.warnings().iter().map(|w| w.trim_start_matches("warning: ").to_string()).collect();
         if let (false, Some(a)) = (fits, available) {
             warnings.push(format!("the run needs about {need:.1} GB, this machine has {a:.1} GB available: checked without laying out its boxes{}", if data { " (and without its initial data)" } else { "" }));
         }

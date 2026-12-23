@@ -63,7 +63,7 @@
 //!                                    robust-stability, linear-wave, gauge-wave-A or
 //!                                    shifted-gauge-wave-A (A = 0.01, 0.1, ...),
 //!                                    gowdy-expanding or gowdy-collapsing; options --rho 1,2,4 --t-end 1000
-//!                                    --every 10 --ko 0 --kappa1 0
+//!                                    --every 10 --ko 0 --kappa1 0 [--divide-by-lapse true]
 //!                                    --gauge specified|puncture|puncture-ch [--scheme z4c|ccz4|z4cc|bssn] --out DIR
 //! roemer cluster COMMAND ...         runs on several machines (feature `cluster`, on by default):
 //!                                    add JOB.toml | status | dispatch | collect | run [SECONDS] | cancel NAME |
@@ -88,7 +88,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: roemer run [--out DIR] [--rerun] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--measure NUMBERS.toml] FILE... | roemer assist --listen ADDRESS:PORT --from ADDRESS [--gpus N|all|0,1] [--again] | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--method polynomial|formula] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (validated at r = 30 of one binary only) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ... | roemer --help | roemer --version";
+const USAGE: &str = "usage: roemer run [--out DIR] [--rerun] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--measure NUMBERS.toml] FILE... | roemer assist --listen ADDRESS:PORT --from ADDRESS [--gpus N|all|0,1] [--again] | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--method polynomial|formula] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (validated at r = 30 of one binary only) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--divide-by-lapse false] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--impose-algebraic-constraints false] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ... | roemer --help | roemer --version";
 
 fn usage() -> ExitCode {
     eprintln!("{USAGE}");
@@ -617,6 +617,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             for (f, text, rf) in &specs2 {
                 let name = name_of(f);
                 println!("{name}: format {}: {}", numerical_relativity::run::runfile::format_of(text).unwrap_or(3), registry.describe(rf));
+                rf.warnings().iter().for_each(|w| println!("{name}: {w}"));
                 // the layout is allocated (not filled) to be checked, the initial data only with --data: a file meant
                 // for a larger machine can be checked here
                 let need = registry.memory_estimate_gb(rf);
@@ -820,15 +821,18 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), String> {
 /// DIR/<test>_rho<ρ>.csv (atomically, at the end; `.partial` while running) and a
 /// `.provenance.txt` with the settings.
 fn testbed(args: &[String]) -> ExitCode {
-    use numerical_relativity::spacetime::testbeds::{run, Testbed, TestbedGauge, TestbedRow, TestbedRun};
+    use numerical_relativity::spacetime::chi_floor::{FloorRecord, CHI_FLOOR_ATTR};
+    use numerical_relativity::spacetime::testbeds::{run_with, Testbed, TestbedGauge, TestbedRow, TestbedRun};
     use std::io::Write;
     let Some(test) = args.first().and_then(|a| Testbed::parse(a)) else {
         eprintln!("unknown testbed; use robust-stability, linear-wave, gauge-wave-A, shifted-gauge-wave-A (e.g. 0.01), gowdy-expanding or gowdy-collapsing");
         return usage();
     };
     let (mut rhos, mut t_end, mut every, mut eps_ko, mut kappa1, mut out) = (vec![1usize, 2, 4], 1000.0, 10.0, 0.0, 0.0, PathBuf::from("results"));
+    let mut divide_by_lapse = false;
     let mut gauge = TestbedGauge::Specified;
     let mut formulation = numerical_relativity::spacetime::z4c::Formulation::Z4c;
+    let mut impose = false;
     let mut it = args[1..].iter();
     while let Some(a) = it.next() {
         let Some(v) = it.next() else { return usage() };
@@ -838,8 +842,10 @@ fn testbed(args: &[String]) -> ExitCode {
             "--every" => v.parse().map(|x| every = x).is_ok(),
             "--ko" => v.parse().map(|x| eps_ko = x).is_ok(),
             "--kappa1" => v.parse().map(|x| kappa1 = x).is_ok(),
+            "--divide-by-lapse" => v.parse().map(|x| divide_by_lapse = x).is_ok(),
             "--gauge" => TestbedGauge::parse(v).map(|g| gauge = g).is_some(),
             "--scheme" => numerical_relativity::spacetime::z4c::Formulation::parse(v).map(|f| formulation = f).is_some(),
+            "--impose-algebraic-constraints" => v.parse().map(|x| impose = x).is_ok(),
             "--out" => {
                 out = PathBuf::from(v);
                 true
@@ -858,8 +864,9 @@ fn testbed(args: &[String]) -> ExitCode {
     for rho in rhos {
         // the formulation appears in the name only when it is not the default, so Z4c names are unchanged
         let sname = if formulation == numerical_relativity::spacetime::z4c::Formulation::Z4c { String::new() } else { format!("_{}", formulation.name()) };
-        let name = format!("{}_{}{sname}_rho{rho}", test.name(), gauge.name());
-        let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, gauge, formulation };
+        let iname = if impose { "_imposed" } else { "" };
+        let name = format!("{}_{}{sname}{iname}_rho{rho}", test.name(), gauge.name());
+        let r = TestbedRun { test, rho, t_end, every, eps_ko, kappa1, divide_by_lapse, gauge, formulation };
         let partial = out.join(format!("{name}.csv.partial"));
         let mut f = match std::fs::File::create(&partial) {
             Ok(f) => std::io::BufWriter::new(f),
@@ -870,7 +877,17 @@ fn testbed(args: &[String]) -> ExitCode {
         };
         let _ = writeln!(f, "{}", TestbedRow::HEADER);
         let start = std::time::Instant::now();
-        let res = run(&r, |row| {
+        let mut warned = false;
+        let mut floor: Option<FloorRecord> = None;
+        let res = run_with(&r, |p| p.with_impose_algebraic_constraints(impose), |row| {
+            if !warned && let Some(w) = r.damping_load(row.alpha_max).and_then(|l| l.warning()) {
+                println!("{name}: t = {}: {w}", row.t);
+                warned = true;
+            }
+            if floor.is_none() && let Some(w) = row.chi_floor.warning() {
+                println!("{name}: t = {}: {w}", row.t);
+            }
+            floor = FloorRecord::with(floor, row.t, &row.chi_floor);
             let _ = writeln!(f, "{}", row.csv());
             let _ = f.flush();
             println!("{name}: t = {:>7.1}  H∞ {:.3e}  H2 {:.3e}  error {:.3e}  α ∈ [{:.6}, {:.6}]", row.t, row.hamiltonian_linf, row.hamiltonian_l2, row.error, row.alpha_min, row.alpha_max);
@@ -878,17 +895,18 @@ fn testbed(args: &[String]) -> ExitCode {
         drop(f);
         let end = match res {
             Ok(()) => format!("completed to t = {t_end}"),
-            Err(t) => {
+            Err(e) => {
                 status = ExitCode::FAILURE;
-                format!("crashed (non-finite state) at t = {t}")
+                format!("ended at {e}")
             }
         };
         let secs = start.elapsed().as_secs_f64();
         println!("== {name}: {end} in {secs:.0} s");
         let _ = std::fs::rename(&partial, out.join(format!("{name}.csv")));
         let prov = format!(
-            "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}, gauge {}, scheme {formulation:?}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
-            env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), gauge.name()
+            "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}{}, gauge {}, scheme {formulation:?}{}\nt_end {t_end}, output every {every}\n{}result: {end}, {secs:.0} s\n",
+            env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), if divide_by_lapse { " / lapse" } else { "" }, gauge.name(), if impose { ", algebraic constraints imposed after every step" } else { "" },
+            floor.map_or(String::new(), |f| format!("{CHI_FLOOR_ATTR}: {}\n", f.text()))
         );
         let _ = std::fs::write(out.join(format!("{name}.provenance.txt")), prov);
     }

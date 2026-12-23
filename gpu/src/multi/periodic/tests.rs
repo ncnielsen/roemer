@@ -26,8 +26,13 @@ struct Case {
 
 /// GF32's universe with `n` points per side; `lapse`: what the Z4c equations do with the lapse (frozen in a cosmological run).
 fn universe(n: usize, scheme: Formulation, ko: f64, lapse: Lapse, steps: usize) -> Case {
+    universe_with(n, cosmo_params(scheme, 0.02, 0.0), ko, lapse, steps)
+}
+
+fn universe_with(n: usize, params: Z4cParams, ko: f64, lapse: Lapse, steps: usize) -> Case {
+    let scheme = params.formulation;
     let spec = initial::CurvatureSpec { spectrum: Lognormal { amplitude: 0.05, width: 0.3, k_star: 2.0 }, seed: 11 };
-    let mut cpu = initial::build(n, 2.0 * std::f64::consts::PI, Some(&spec), cosmo_params(scheme, 0.02, 0.0), ko, CosmoGauge { h0: 10.0, mu_l: 4.0 });
+    let mut cpu = initial::build(n, 2.0 * std::f64::consts::PI, Some(&spec), params, ko, CosmoGauge { h0: 10.0, mu_l: 4.0 });
     cpu.params.gauge.lapse = lapse;
     let start = cpu.clone();
     let mut one = GpuPeriodic::cosmology(&cpu).unwrap();
@@ -47,6 +52,11 @@ fn universe(n: usize, scheme: Formulation, ko: f64, lapse: Lapse, steps: usize) 
 
 /// GF31's periodic vacuum grid with the moving-puncture gauge.
 fn vacuum(n: usize, scheme: Formulation, steps: usize) -> Case {
+    vacuum_with(n, Z4cParams { formulation: scheme, damping: if scheme == Formulation::Bssn { Damping::NONE } else { Damping::default() }, ..Z4cParams::default() }, steps)
+}
+
+fn vacuum_with(n: usize, params: Z4cParams, steps: usize) -> Case {
+    let scheme = params.formulation;
     let h = 0.25;
     let k = 2.0 * std::f64::consts::PI / (n as f64 * h);
     let mut cpu = Z4cGrid::new(n, h, Z4cBoundary::Periodic);
@@ -57,7 +67,6 @@ fn vacuum(n: usize, scheme: Formulation, steps: usize) -> Case {
         let kk = [0.01 * c, -0.02 * s, 0.005, 0.03 * s * c, 0.01 * c, -0.02 * s];
         (g, kk, 1.0 + 0.1 * s * c, [0.02 * c, -0.01 * s, 0.015 * s * c])
     });
-    let params = Z4cParams { formulation: scheme, damping: if scheme == Formulation::Bssn { Damping::NONE } else { Damping::default() }, ..Z4cParams::default() };
     let start = cpu.raw().to_vec();
     let mut one = GpuPeriodic::vacuum(n, h, &start, params, 0.1).unwrap();
     let mut after = Vec::new();
@@ -130,6 +139,22 @@ fn a_periodic_box_in_blocks_matches_one_card() {
     in_order(None);
     let v = vacuum(16, Formulation::Ccz4, 2);
     v.matches(3, about(Some(8), 2, Some(true)), "blocks of about 8, scattered, in pieces");
+}
+
+/// GM10 with the constraint damping κ₁/α (`Damping::divide_by_lapse`).
+#[test]
+fn a_periodic_box_with_damping_divided_by_the_lapse_matches_one_card() {
+    if !gpu_available() {
+        println!("GM10 skipped: no GPU device");
+        return;
+    }
+    let u = universe_with(24, cosmo_params(Formulation::Z4c, 0.5, 0.0).with_damping_divided_by_lapse(true), 0.05, Lapse::Frozen, 2);
+    let v = vacuum_with(16, Z4cParams::default().with_formulation(Formulation::Ccz4).with_damping(0.5, 0.0).with_damping_divided_by_lapse(true), 2);
+    let plain = universe_with(24, cosmo_params(Formulation::Z4c, 0.5, 0.0), 0.05, Lapse::Frozen, 2);
+    assert!(differing(&u.after[1].2, &plain.after[1].2) > u.after[1].2.len() / 8, "the option changed too few values");
+    for case in [&u, &v] {
+        case.matches(3, about(Some(8), 2, Some(true)), "damping divided by the lapse, blocks of about 8, scattered, in pieces");
+    }
 }
 
 /// GM10, the whole matrix.

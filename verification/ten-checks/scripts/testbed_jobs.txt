@@ -1,0 +1,87 @@
+0 linear-wave 1 z4c 0.8 1 0.25 1000 specified
+0 gauge-wave-0.1 1 z4c 1 1 0.25 1000 specified
+0 shifted-gauge-wave-0.1 1 z4c 1 1 0.25 1000 specified
+0 gauge-wave-0.01 1 z4c 1 1 0.25 1000 specified
+0 shifted-gauge-wave-0.01 1 z4c 1 1 0.25 1000 specified
+0 gowdy-expanding 1 z4c 0.05 1 0.25 45 algebraic
+0 gowdy-expanding 1 z4c 0.05 1 0.25 1000 specified
+0 gowdy-collapsing 1 z4c 0.05 1 0.25 1000 specified
+0 robust-stability 1 z4c 0 0 0.1 10 specified 0.02
+0 robust-stability 1 z4c 0 1 0.1 10 specified 0.02
+0 robust-stability 1 z4c 0 0 0.5 1000 specified
+0 linear-wave 1 ccz4 0.8 1 0.25 1000 specified
+0 gauge-wave-0.1 1 ccz4 1 1 0.25 1000 specified
+0 shifted-gauge-wave-0.1 1 ccz4 1 1 0.25 1000 specified
+0 gauge-wave-0.01 1 ccz4 1 1 0.25 1000 specified
+0 shifted-gauge-wave-0.01 1 ccz4 1 1 0.25 1000 specified
+0 gowdy-expanding 1 ccz4 0.05 1 0.25 45 algebraic
+0 gowdy-expanding 1 ccz4 0.05 1 0.25 1000 specified
+0 gowdy-collapsing 1 ccz4 0.05 1 0.25 1000 specified
+0 robust-stability 1 ccz4 0 0 0.1 10 specified 0.02
+0 robust-stability 1 ccz4 0 1 0.1 10 specified 0.02
+0 robust-stability 1 ccz4 0 0 0.5 1000 specified
+0 robust-stability 1 z4c 0.02 0.02 0.5 1000 puncture-ch
+0 gauge-wave-0.1 1 z4c 0.02 0 0.25 1000 puncture-ch
+0 shifted-gauge-wave-0.1 1 z4c 0.02 0 0.25 1000 puncture-ch
+0 gauge-wave-0.01 1 z4c 0.02 0 0.25 1000 puncture-ch
+0 shifted-gauge-wave-0.01 1 z4c 0.02 0 0.25 1000 puncture-ch
+0 linear-wave 2 z4c 0.8 1 0.25 1000 specified
+0 gauge-wave-0.1 2 z4c 1 1 0.25 1000 specified
+0 shifted-gauge-wave-0.1 2 z4c 1 1 0.25 1000 specified
+0 gauge-wave-0.01 2 z4c 1 1 0.25 1000 specified
+0 shifted-gauge-wave-0.01 2 z4c 1 1 0.25 1000 specified
+0 gowdy-expanding 2 z4c 0.05 1 0.25 45 algebraic
+0 gowdy-expanding 2 z4c 0.05 1 0.25 1000 specified
+0 gowdy-collapsing 2 z4c 0.05 1 0.25 1000 specified
+0 robust-stability 2 z4c 0 0 0.1 10 specified 0.02
+0 robust-stability 2 z4c 0 1 0.1 10 specified 0.02
+0 robust-stability 2 z4c 0 0 0.5 1000 specified
+0 linear-wave 2 ccz4 0.8 1 0.25 1000 specified
+0 gauge-wave-0.1 2 ccz4 1 1 0.25 1000 specified
+0 shifted-gauge-wave-0.1 2 ccz4 1 1 0.25 1000 specified
+0 gauge-wave-0.01 2 ccz4 1 1 0.25 1000 specified
+0 shifted-gauge-wave-0.01 2 ccz4 1 1 0.25 1000 specified
+0 gowdy-expanding 2 ccz4 0.05 1 0.25 45 algebraic
+0 gowdy-expanding 2 ccz4 0.05 1 0.25 1000 specified
+0 gowdy-collapsing 2 ccz4 0.05 1 0.25 1000 specified
+0 robust-stability 2 ccz4 0 0 0.1 10 specified 0.02
+0 robust-stability 2 ccz4 0 1 0.1 10 specified 0.02
+0 robust-stability 2 ccz4 0 0 0.5 1000 specified
+0 robust-stability 2 z4c 0.02 0.02 0.5 1000 puncture-ch
+0 gauge-wave-0.1 2 z4c 0.02 0 0.25 1000 puncture-ch
+0 shifted-gauge-wave-0.1 2 z4c 0.02 0 0.25 1000 puncture-ch
+0 gauge-wave-0.01 2 z4c 0.02 0 0.25 1000 puncture-ch
+0 shifted-gauge-wave-0.01 2 z4c 0.02 0 0.25 1000 puncture-ch
+0 linear-wave 4 z4c 0.8 1 0.25 1000 specified
+0 gauge-wave-0.1 4 z4c 1 1 0.25 1000 specified
+0 shifted-gauge-wave-0.1 4 z4c 1 1 0.25 1000 specified
+0 gauge-wave-0.01 4 z4c 1 1 0.25 1000 specified
+0 shifted-gauge-wave-0.01 4 z4c 1 1 0.25 1000 specified
+0 gowdy-expanding 4 z4c 0.05 1 0.25 45 algebraic
+0 gowdy-expanding 4 z4c 0.05 1 0.25 1000 specified
+0 gowdy-collapsing 4 z4c 0.05 1 0.25 1000 specified
+0 robust-stability 4 z4c 0 0 0.1 10 specified 0.02
+0 robust-stability 4 z4c 0 1 0.1 10 specified 0.02
+0 robust-stability 4 z4c 0 0 0.5 1000 specified
+0 linear-wave 4 ccz4 0.8 1 0.25 1000 specified
+0 gauge-wave-0.1 4 ccz4 1 1 0.25 1000 specified
+0 shifted-gauge-wave-0.1 4 ccz4 1 1 0.25 1000 specified
+0 gauge-wave-0.01 4 ccz4 1 1 0.25 1000 specified
+0 shifted-gauge-wave-0.01 4 ccz4 1 1 0.25 1000 specified
+0 gowdy-expanding 4 ccz4 0.05 1 0.25 45 algebraic
+0 gowdy-expanding 4 ccz4 0.05 1 0.25 1000 specified
+0 gowdy-collapsing 4 ccz4 0.05 1 0.25 1000 specified
+0 robust-stability 4 ccz4 0 0 0.1 10 specified 0.02
+0 robust-stability 4 ccz4 0 1 0.1 10 specified 0.02
+0 robust-stability 4 ccz4 0 0 0.5 1000 specified
+0 robust-stability 4 z4c 0.02 0.02 0.5 1000 puncture-ch
+0 gauge-wave-0.1 4 z4c 0.02 0 0.25 1000 puncture-ch
+0 shifted-gauge-wave-0.1 4 z4c 0.02 0 0.25 1000 puncture-ch
+0 gauge-wave-0.01 4 z4c 0.02 0 0.25 1000 puncture-ch
+0 shifted-gauge-wave-0.01 4 z4c 0.02 0 0.25 1000 puncture-ch
+1 linear-wave 1 z4c 0.8 1 0.25 1000 specified
+1 linear-wave 1 ccz4 0.8 1 0.25 1000 specified
+1 linear-wave 2 z4c 0.8 1 0.25 1000 specified
+1 linear-wave 2 ccz4 0.8 1 0.25 1000 specified
+1 linear-wave 4 z4c 0.8 1 0.25 1000 specified
+1 linear-wave 4 ccz4 0.8 1 0.25 1000 specified
