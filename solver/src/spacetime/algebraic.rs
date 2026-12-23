@@ -16,7 +16,7 @@
 //!
 //! When: after each step of each box, once its boundary band is filled and before its children, its parent or the matter read
 //! it. Not after each Runge–Kutta substep: the TVD RK3 of the fluids and the low-storage RK4 build later stages from the stages
-//! themselves, and a projected stage would add an error of second order to them. The violation after a whole step is of the size of the step's
+//! themselves, and projected stages would lower the TVD RK3's order from 3 to 2 (test `convergence_algebraic`). The violation after a whole step is of the size of the step's
 //! truncation error, so removing it keeps every integrator's order. The design is argued in
 //! `verification/algebraic-constraints/PLAN.md`.
 //!

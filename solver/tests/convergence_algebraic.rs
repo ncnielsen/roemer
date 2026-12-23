@@ -1,7 +1,7 @@
 //! Convergence with the algebraic constraints det γ̃ = 1 and tr Ã = 0 imposed after every step (run-file key `[evolution]
 //! impose_algebraic_constraints`, `spacetime::algebraic`): the problems of `convergence_formulations.rs` for all four
-//! formulations with the same thresholds, each beside the run without the option, and the stars' third-order integrator, to which
-//! the same operation after every substep would add an error of second order.
+//! formulations with the same thresholds, each beside the run without the option, and the stars' third-order integrator, whose
+//! order the same operation after every substep would lower to 2.
 //!
 //! `cargo test --release -p numerical-relativity --test convergence_algebraic -- --nocapture`
 
@@ -167,33 +167,54 @@ fn the_stars_integrator_keeps_its_order_in_time() {
     assert!(o[1] > 2.7, "{o:?}");
 }
 
-/// Why after a step and not after a substep: in the TVD RK3, whose stages enter the later sums, the operation after every substep adds an error
-/// of second order. It is small (on these data 2 % of the integrator's own at the smallest step), so the order seen here is 3 either way; the
-/// difference between the two choices shows it: it falls as Δt², where two methods of third order would differ by Δt³.
+/// Why after a step and not after a substep: the TVD RK3's stages enter its later sums, and a stage that has been projected is off by
+/// O(Δt²), so the operation after every substep leaves second order. Shown on a homogeneous slice (one periodic point), where only the
+/// error in time is left. RK4 forms its stages from the start of the step alone and keeps its order either way.
+///
+/// (On a grid the discretised equations violate the constraints by O(h⁴) per unit of time, and the two choices then differ by a further term of
+/// size Δt h⁴, which hides this one at coarse spacings.)
 #[test]
-fn imposing_after_every_substep_adds_a_second_order_error() {
-    let run = |every: bool| {
-        move |steps: usize| {
-            let (mut g, params, dt) = (distorted_grid(), Z4cParams::default(), 0.4 / steps as f64);
-            for _ in 0..steps {
-                let start = g.raw().to_vec();
-                for (k, (a, b, c)) in [(1.0, 0.0, 1.0), (0.75, 0.25, 0.25), (1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0)].into_iter().enumerate() {
-                    let rate = g.rhs(&params, 0.1);
-                    g.raw_mut().iter_mut().zip(&start).zip(&rate).for_each(|((u, s), r)| *u = a * s + b * *u + c * dt * r);
-                    if every || k == 2 {
-                        g.impose_algebraic_constraints();
-                    }
-                }
+fn imposing_after_every_substep_would_lower_the_stars_order_in_time() {
+    type Step = fn(&mut Z4cGrid, f64, bool);
+    let rk3: Step = |g, dt, every| {
+        let start = g.raw().to_vec();
+        for (k, (a, b, c)) in [(1.0, 0.0, 1.0), (0.75, 0.25, 0.25), (1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0)].into_iter().enumerate() {
+            let rate = g.rhs(&undamped(), 0.0);
+            g.raw_mut().iter_mut().zip(&start).zip(&rate).for_each(|((u, s), r)| *u = a * s + b * *u + c * dt * r);
+            if every || k == 2 {
+                g.impose_algebraic_constraints();
             }
-            g.raw().to_vec()
         }
     };
-    let (step, substep) = (orders_in_time(run(false)), orders_in_time(run(true)));
-    let apart = |n: usize| run(false)(n).iter().zip(&run(true)(n)).fold(0.0f64, |m, (x, y)| m.max((x - y).abs()));
-    let d = [8, 16, 32].map(apart);
-    let o = [(d[0] / d[1]).log2(), (d[1] / d[2]).log2()];
-    println!("TVD RK3 in vacuum, imposed after every step: {:.3?}e-6, orders {:.2?}; after every substep: {:.3?}e-6, orders {:.2?}", step.0, step.1, substep.0, substep.1);
-    println!("the two apart with 8, 16, 32 steps: {:.2e}, {:.2e}, {:.2e}, orders {o:.2?}", d[0], d[1], d[2]);
-    assert!(step.1[1] > 2.7, "{:?}", step.1);
-    assert!((1.7..2.3).contains(&o[1]), "{o:?}");
+    let rk4: Step = |g, dt, every| {
+        let (start, mut sum) = (g.raw().to_vec(), vec![0.0; g.raw().len()]);
+        for (weight, next) in [(1.0, 0.5), (2.0, 0.5), (2.0, 1.0), (1.0, 0.0)] {
+            let rate = g.rhs(&undamped(), 0.0);
+            sum.iter_mut().zip(&rate).for_each(|(s, r)| *s += weight * r);
+            g.raw_mut().iter_mut().zip(&start).zip(&rate).for_each(|((u, s), r)| *u = s + next * dt * r);
+            if every {
+                g.impose_algebraic_constraints();
+            }
+        }
+        g.raw_mut().iter_mut().zip(&start).zip(&sum).for_each(|((u, s), r)| *u = s + dt / 6.0 * r);
+        g.impose_algebraic_constraints();
+    };
+    for (name, step, every, expected) in [("TVD RK3, after every step", rk3, false, 3.0), ("TVD RK3, after every substep", rk3, true, 2.0), ("RK4, after every step", rk4, false, 4.0), ("RK4, after every substep", rk4, true, 4.0)] {
+        let end = |steps: usize| {
+            let mut g = Z4cGrid::new_box([1, 1, 1], 1.0);
+            g.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.3 - 0.5 / 3.0, 0.1, 0.0, -0.2 - 0.5 / 3.0, 0.05, -0.1 - 0.5 / 3.0], 1.0, [0.0; 3]));
+            (0..steps).for_each(|_| step(&mut g, 1.0 / steps as f64, every));
+            g.raw().to_vec()
+        };
+        let r = [16, 32, 64, 128].map(end);
+        let d: Vec<f64> = r.windows(2).map(|w| w[0].iter().zip(&w[1]).fold(0.0f64, |m, (x, y)| m.max((x - y).abs()))).collect();
+        let o = (d[1] / d[2]).log2();
+        println!("homogeneous slice, {name}: differences {:.2e}, {:.2e}, {:.2e}, order in time {o:.2} (expected {expected})", d[0], d[1], d[2]);
+        assert!((o - expected).abs() < 0.3, "{name}: order {o:.2}");
+    }
+}
+
+/// Z4c without damping, lapse and shift fixed.
+fn undamped() -> Z4cParams {
+    Z4cParams::default().with_damping(0.0, 0.0).with_gauge(Gauge::frozen())
 }

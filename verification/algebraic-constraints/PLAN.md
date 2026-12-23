@@ -145,3 +145,11 @@ README of the ten checks (row 1: ratio 1.99, E(10)/E(1) = 1.29; row 4 puncture g
 So the option is expected to repair row 1 only.
 
 Stopping rules: each run once; a run that is not finite ends there and is judged so; no run is repeated with other settings to pass; if a run is killed from outside, it is continued or repeated unchanged, and that is said.
+
+## Notes after the code was written (nothing above was changed)
+
+- **Section 3, reason 1, checked** (`tests/convergence_algebraic.rs`, a homogeneous slice, where only the error in time is left): after every substep the TVD RK3 falls to second order,
+  after every step it keeps third; RK4 keeps fourth either way. A first version of that test, on a 25³ grid with h = 0.5, did not show it: both choices gave 3.1, and they differed by a
+  term that falls as Δt, not Δt². That term is the spatial error's: the discretised equations violate the constraints by O(h⁴) per unit of time, so *how often* they are imposed changes the result by
+  O(Δt h⁴). It is below the scheme's fourth order for either choice.
+- The program for the second judgement and its start: `SECOND_JUDGEMENT.md`.
