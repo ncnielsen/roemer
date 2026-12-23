@@ -4,6 +4,8 @@
 # every spacing 1.25 times larger). Three single levels (h = 2, 1, 0.5; half-widths 96, 48, 24), then one chain of
 # boxes per hole (0.25, 0.125, 0.0625 = M/16). Psi4 at r = 25 to 45, on the level h = 1 (17 points per wavelength of
 # the final hole's ringing). For the processor.
+# The holes sit about half a finest cell off the grid points, the pair moved as a whole: with x = y = 0 on the grid planes, as first
+# committed, the shift blew up at t = 2 (23 Dec 2026).
 format = 3
 [grid]
 spacing = 2.0
@@ -16,10 +18,10 @@ points = 37
 kind = "punctures"
 [[initial_data.puncture]]
 mass = 0.5
-position = [0.0, 0.0, 6.37]
+position = [0.03125, 0.03125, 6.40125]
 [[initial_data.puncture]]
 mass = 0.5
-position = [0.0, 0.0, -6.37]
+position = [0.03125, 0.03125, -6.33875]
 [gauge]
 initial = "pre-collapsed"
 [evolution]

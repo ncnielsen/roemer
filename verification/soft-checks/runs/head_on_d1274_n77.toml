@@ -12,10 +12,10 @@ points = 37
 kind = "punctures"
 [[initial_data.puncture]]
 mass = 0.5
-position = [0.0, 0.0, 6.37]
+position = [0.0390625, 0.0390625, 6.37]
 [[initial_data.puncture]]
 mass = 0.5
-position = [0.0, 0.0, -6.37]
+position = [0.0390625, 0.0390625, -6.37]
 [gauge]
 initial = "pre-collapsed"
 [evolution]

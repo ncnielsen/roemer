@@ -1,0 +1,61 @@
+# The eight soft checks, judged by marks fixed beforehand
+
+Eight checks counted as passed on the website without a pass mark fixed before they were judged. Here each has a mark taken from the
+papers ([plan_marks.md](plan_marks.md), committed 23 December 2026 before the judgement) and a verdict. The old results were published
+and known when the marks were written; only the marks of the shock tube (4a–4c), of the head-on collision (1), and 5b, 5c, 6d were set for values that
+nobody had computed. The numbers: `results/judgement.json`, made by `tools/judge.py`.
+
+**Result: three passed (2, 3, 4), four failed (5, 6, 7, 8), one not judged yet (1).**
+
+| # | Check | Source, place in the paper | Mark | Our number | Verdict | Caveat |
+|---|---|---|---|---|---|---|
+| 1 | Head-on collision, from the published separation 12.74 M (replaces the run from 2 M) | Sperhake et al. 2011, arXiv:1105.5391, Table I (q = 1, d/M = 12.74), Sec. III | E_rad = 5.39·10⁻⁴ M ± 3 % | under way | **not judged yet** | The old comparison (start at 2 M) is a plausibility check and does not count as passed |
+| 2 | R1 binary against the catalogue | SXS:BBH:1132 v3.0 (metadata, Ψ₄ from the strain); tolerances from Brügmann et al. 2008, Sec. VI.B, and Hannam et al. 2009, Sec. IV | mass 0.95161 ± 0.0007; spin 0.68643 ± 1 %; mismatch ≤ 10⁻³ | 0.95128; 0.68751; 8.5·10⁻⁴ | **passed** | The mismatch mark was made for strains weighted by detector noise; ours is Ψ₄ with flat noise. It is close to our value |
+| 3 | R1 binary against the paper | Brügmann et al. 2008, Fig. 7 (bottom), Sec. VI.B | peak of Ψ₄ at r = 30: 201.06 ± 0.42 M (the paper's own error at our spacing); J = 0.634 ± 1 % | 200.71 M (−0.35); 0.6347 | **passed**, the time narrowly | Outside the paper's error bar for its extrapolated time (± 0.2 M). Our three resolutions (200.72, 200.33, 200.71) show no trend |
+| 4 | Shock tube, 400 zones | Martí & Müller, arXiv:astro-ph/9906333, Sec. 6.2.1, Table 7 | velocity and pressure of the constant state within 0.1 %; shell density within 5 %; contact ≤ 14 zones | −0.007 % and +0.05 %; +0.7 %; 7 zones | **passed** | The 0.719 quoted before is an overshoot at the front (+0.7 %), not the shell's velocity (0.71394) |
+| 5 | Star in equilibrium, coupled | Font et al. 2002, Fig. 3 | largest change of ρ_c: ≤ 0.41 % to t = 20 (h = 0.25); ≤ 3.0 % to 4.9 ms and drift ≤ 0.77 % (h = 0.375) | 1.82 %; 9.5 %; 2.1 % | **failed**, all three | See below: the star's oscillation grows |
+| 6 | Unstable star | migration: Font et al. 2002, Fig. 9, and Thierfelder et al. 2011, Fig. 5; collapse: Thierfelder et al., Fig. 8 and Sec. V.B, Font et al., Fig. 12 | intervals of the first four maxima 0.84, 0.76, 0.75 ± 0.035 ms; heights 0.42, 0.31, 0.26, 0.23 ± 0.03; horizon mass within 1.7 % of the star's; rest mass kept to 0.05 % | 0.82, 0.66, 0.66 ms; 0.32, 0.20, 0.17, 0.16; +0.6 %; 0.001 % | **failed**: the migration misses 6 of 7 marks; the collapse meets both | The collapse mark is loose (the coarser published run). One resolution |
+| 7 | Neutron-star merger | Cook et al. 2023, Sec. 6.1, Fig. 19 | merger time 7.80 ± 0.09 ms (N = 128); frequency 1340 ± 20 Hz (N = 64); amplitude 0.221–0.236; the time converges | 7.92 ms; 1309 Hz; 0.230–0.233; 8.01, 8.08, 7.92 ms | **failed**: time, frequency and convergence; the amplitude is inside | At N = 128 the frequency is 1338 Hz. Not rerun |
+| 8 | Waveforms extrapolated to infinity (R1; replaces the head-on energy) | Brügmann et al. 2008, Sec. VI.B | radiated energy 0.03506 ± 2 %; radiated angular momentum 0.232 ± 0.0063; at orders 1 and 2 | 0.0362 and 0.0371; 0.2554 and 0.2367 | **failed**: only the angular momentum at order 2 is inside | The final hole's mass and spin (check 2) give the right balance, so the waves are too strong, not the hole |
+
+## What the failures say
+
+**The star in equilibrium (5): the box is too small, at least for the early part.** The same code at spacing 0.5 in the same box (half-width 12, 1.48 stellar radii) and in one twice as
+large, run after the judgement (23 December 2026, `results/star_box/`): the largest change of ρ_c to t = 20 is 3.2 % and **0.28 %**. Up to
+t = 15 the two agree to 0.015 % of ρ_c; the small box's star is then disturbed, when a signal from the boundary can have reached the centre. So 5a's failure comes from the outer boundary. Whether 5b and 5c have the same cause is not known:
+in the small box the oscillation grows (from about 4 % in the first half millisecond to 9.5 % at 4.5 ms at spacing 0.375, where Font et al.'s decays), and the larger box was run only to t = 25.
+The verdict stays failed. A second judgement by the same marks needs `runs/star_box24_h025.toml` and `_h0375.toml`, **on the card**: 7.2 and 2.1 million points
+(11.4 and 3.4 GB on the processor by `roemer check`), about 10 minutes and 1.3 hours, scaled from the 23432 s of the migration run on the RTX 4090.
+
+**The migration (6).** Our star left alone expands to the published minimum (0.039 of the initial density; Font 0.038, Thierfelder 0.041) but bounces too weakly, and from
+the second maximum on its intervals between maxima are about 12 % too short. It loses 11 % of its rest mass through the boundary (Thierfelder et al.: 1–2 %).
+Whether the grid is the cause is not known; `runs/migration_refined_h025.toml` and `_h020.toml` (four nested levels, boundary at 96) would tell. **They need the card:**
+10.0 and 19.0 GB (`roemer check`); about 0.5 and 1.1 hours on an RTX 4090, an estimate from the point count and 68 ns per point and step, without the observers.
+
+**The waves at infinity (8).** Over the same window about the peak (−165 to +25 M) our (2,2) mode carries 0.0348 M, the catalogue's 0.0333 M: 5 % more, and
+13 % more between −100 and −20 M, although the peak amplitudes agree to 0.5 %. At r = 40 our energy is 0.0411. The cause is not known. The mismatch of check 2 cannot see it, because it does not depend on the amplitude.
+
+## The list of eight
+
+Seven rows of the website carry the verdict "Tested, no mark" or "Plausibility check"; eight is reached by counting the R1 binary twice, as the plan does. See `plan_marks.md`.
+
+## What would have to change elsewhere (not done here)
+
+- **Verification overview and the area pages:** the verdicts and counts of the eight; "Perfect fluid and neutron stars" and "Black holes" lose their "every check passed"; the Ψ₄ row of the waves area.
+- **Head-on collision, Black holes and Waves pages:** the value 5.56·10⁻⁴ M is Sperhake et al. 2011 (arXiv:1105.5391), Table I, not Anninos et al. 1995.
+- **Unstable star:** Baiotti et al. 2005 collapse rotating stars of another sequence; the comparison for this star is Font et al. 2002 and Thierfelder et al. 2011. "Both outcomes, as published" holds for the outcome only.
+- **Star in equilibrium:** "its drift falls as the grid is refined" leaves out that the oscillation grows and is several times the published one.
+- **Shock tube:** quote the shell velocity 0.71394, not the peak.
+- `docs/guide/src/validation.md`, `verification/README.md` and the reproductions' READMEs where they repeat these; `plan_verification_100.md` (the soft checks' section); the release integration test's comments.
+- The eight gauge-wave and Gowdy rows, the constraint-damping rates and the boson and Proca stars are called passed without a mark or tolerance committed beforehand, too.
+
+## Reproduce
+
+```
+python3 tools/read_paper_figures.py PAPERS TMP paper_numbers.json   # arXiv sources unpacked in PAPERS/src_<id>
+cargo run --release -p numerical-relativity --example shock_tube_shell > results/shock_tube_400.csv
+roemer run runs/head_on_d1274_n77.toml runs/head_on_d1274_n97.toml
+python3 tools/judge.py --roemer roemer --sxs sxs1132_lev4_n2_h22.txt --headon FINE.h5 COARSE.h5 --out results/judgement.json
+```
+
+The shock tube's marks are asserted by `solver/tests/shock_tube_marks.rs`.
