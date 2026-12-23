@@ -1,5 +1,5 @@
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 53f25c4b..f612a91a 100644
+index 4db2e1b1..c5b6bd9b 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
 @@ -84,7 +84,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
@@ -11,7 +11,7 @@ index 53f25c4b..f612a91a 100644
  - `roemer --help` (`-h`, also after a command) and `roemer --version` (`-V`: the version and the git commit it was built from), on standard output
    with exit code 0. `roemer cluster --help` shows the cluster commands.
  - **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
-@@ -216,8 +216,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
+@@ -233,8 +233,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
  - **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module cannot run those.
  - **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`. In the prolongation's fall-back two cases have no test: the parent's value kept with a tabulated
    equation of state, and with a magnetic field.
@@ -273,10 +273,10 @@ index 43240f16..1bab48ff 100644
  Neutron stars are made of matter that moves at relativistic speeds in strong gravity, and the software
  models that matter as a relativistic perfect fluid coupled to Einstein's equations. This chapter explains
 diff --git a/docs/guide/src/validation.md b/docs/guide/src/validation.md
-index cf601621..5727de42 100644
+index 6dffd0ae..9a9b294a 100644
 --- a/docs/guide/src/validation.md
 +++ b/docs/guide/src/validation.md
-@@ -172,11 +172,8 @@ pages.
+@@ -189,11 +189,8 @@ pages.
    prolongation's fall-back. The log counts the cells that fall back ([Fluids](fluids.md), "Interventions"). Two cases have no test:
    the parent's value kept with a table, and with a magnetic field. If a run ends with "con2prim did not converge"
    at a box's edge, try `[fluid] prolongation = "minmod"` ([Fluids](fluids.md)).
