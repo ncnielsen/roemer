@@ -3,6 +3,7 @@
 //! ghost fill), E3 (buffered staircase), E4 (true-normal fill), E5 and E5h (copies along the null direction) and the
 //! fill F3' of uncovered points. Own code of the research project; not part of the solver.
 
+pub mod gh_shell;
 pub mod kerr;
 pub mod shell;
 pub mod sim;

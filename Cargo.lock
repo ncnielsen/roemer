@@ -250,6 +250,7 @@ dependencies = [
 name = "moving-excision"
 version = "0.13.0"
 dependencies = [
+ "numerical-relativity",
  "rayon",
 ]
 

@@ -11,3 +11,5 @@ publish = false
 
 [dependencies]
 rayon = "1"
+# stage S3: the generalized harmonic equations and the exact data, called unchanged
+numerical-relativity = { path = "../../solver" }
