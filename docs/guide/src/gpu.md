@@ -126,9 +126,9 @@ arrays of a step and two boxes at a time), the plan says so and every box stream
 
 ## Several cards and two computers
 
-A run with black holes, boson stars, Proca stars or light, or a [cosmological run](cosmology.md), can spread its boxes over several cards. The boxes are cut
+A run with black holes, boson stars, Proca stars or light, with [stars of fluid on refined grids](fluids.md#refined-stars-on-the-gpu), or a [cosmological run](cosmology.md), can spread its boxes over several cards. The boxes are cut
 into blocks, each card computes its own blocks, and at every stage of a step the cards exchange the three layers of
-points along the cuts. The results are computationally equivalent (identical to the last bit) to one card's, whatever
+points along the cuts (stars of fluid also cells, and a fourth layer). The results are computationally equivalent (identical to the last bit) to one card's, whatever
 the number of cards, so a checkpoint continues on any other number of them, or on the processor.
 
 ```toml
@@ -139,7 +139,7 @@ computers = ["192.168.1.2:4040"]     # and the cards of this other computer
 ```
 
 `roemer run --gpus 2 --computers 192.168.1.2:4040 FILE` says the same on the command line. A second computer takes part in
-runs with black holes and Maxwell fields only. Every other kind of run (stars of fluid, the generalized harmonic system) uses the
+runs with black holes and Maxwell fields only. Every other kind of run (stars of fluid on one level, the generalized harmonic system) uses the
 first card, and a file that asks for more is refused. In a program of your own, `BlockedTree::with_matter` takes a matter model with its device functions.
 
 For two computers, start the helper on the second one first:
@@ -182,7 +182,8 @@ Everything is timed several times, and the smallest time counts, because other p
 takes more than 1.25 times the smallest, other work is probably using the card, and the log warns. For an RTX 4090 the program then uses its saved numbers
 (for 22 fields per point, that is without matter); for any other card it goes on with the smallest times. A card that is slowed evenly all the while is not noticed.
 
-From these it chooses the cuts and each card's share. It leaves a level whole on one card where sending would cost more than sharing saves, and
+Stars of fluid take only each card's share from these numbers: their boxes are cut into about as many blocks as there are cards, and every level is on every card.
+For every other run the program chooses the cuts and each card's share from them. It leaves a level whole on one card where sending would cost more than sharing saves, and
 gives a card less if its memory is too small. A card gets nothing at all only if every plan found with a part for it takes over 10 % longer; the log then says by how much. If nothing fits, the run stops before its first step with an error that says what is
 needed and what is free. The measurements change how long a run takes, never a value in it.
 

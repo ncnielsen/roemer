@@ -14,6 +14,7 @@
 //! - [`memory`]: what all of it takes on each card;
 //! - [`run`]: what a run file asks for, and what a run would take;
 //! - [`periodic`]: a cosmological run's periodic box in blocks ([`BlockedPeriodic`]);
+//! - [`star`]: a star on one level in blocks ([`BlockedFluidTree`]);
 //! - [`tree`]: [`BlockedTree`], which steps as [`crate::GpuRefinedTree`]; `moves`: its boxes follow the punctures, merge and
 //!   are regridded.
 
@@ -37,12 +38,14 @@ pub mod planner;
 pub mod route;
 pub mod run;
 mod stage;
+pub mod star;
 #[cfg(test)]
 mod tests;
 pub mod tree;
 pub use layout::Options;
 pub use link::Patience;
 pub use periodic::BlockedPeriodic;
+pub use star::BlockedFluidTree;
 pub use tree::BlockedTree;
 
 use crate::device::{self, CudaFunction, CudaSlice, CudaStream};
@@ -179,4 +182,53 @@ enum LeftOut {
     LapseFirst,
     /// The primitives in the halos from other cards.
     FarPrimitives,
+    /// The third layer of a star's halo points.
+    ThirdLayer,
+    /// The fourth layer above, of the metric and the lapse.
+    FourthLayer,
+    /// The recovery in a star's halo cells.
+    HaloRecovery,
+    /// A star's halo cells are counted with the owned ones.
+    HalosCounted,
+    /// A star's blocks are cut along z too, across the rows of the budget's sums.
+    CutAlongZ,
+    /// A star's blocks are cut at odd points.
+    OddCut,
+    /// The ghost cells of a star's refined boxes travel before they are filled, not after.
+    GhostsLate,
+    /// The fall-back of the ghost cells (then the test knows that some fall back).
+    FallBack,
+    /// It takes the metric before the halo points have come.
+    MetricEarly,
+    /// The first message of the sums of the fine faces, and of the means of the children.
+    FaceSums,
+    Means,
+    /// The metric that a star's box keeps while its children step.
+    KeptMetric,
+    /// The primitives of a star whose boxes have moved are not uploaded.
+    OldPrimitives,
+    /// The first message of D Y_e in the halo cells, and among the sums of the fine faces.
+    ElectronHalo,
+    ElectronFaces,
+    /// Of a star's magnetic field in the halo points: the first message, the 4th layer above, what lies outside a block along two axes,
+    /// the exchange after the ghost entries at the start of a step.
+    FieldHalo,
+    FieldFourthLayer,
+    FieldEdges,
+    FieldAtStart,
+    /// The parent's magnetic field before and after its step taken for each other.
+    FieldPatches,
+    /// The first message of the restricted magnetic field.
+    FieldMeans,
+    /// The optical depths between two sweeps; the radiation of the half step; u and D Y_e after the neutrinos' sources on level 0.
+    DepthsBetweenSweeps,
+    HalfStepRadiation,
+    AfterSources,
+    /// The first message of the restricted radiation, and of the sums of its fluxes.
+    RadiationMeans,
+    RadiationFaces,
+    /// The parent's radiation before and after its step taken for each other.
+    RadiationPatches,
+    /// What leaves through the outer boundary is added block by block, not face by face in the order of one card.
+    LeftPerBlock,
 }

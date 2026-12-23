@@ -40,6 +40,10 @@ fn programs() -> Vec<(String, String)> {
     add("blocks_proca", blocks(with(&ProcaField::new(0.4, 1.0))));
     add("blocks_complex_scalar", blocks(with(&ComplexScalarField { potential: Potential::Solitonic { sigma0: 0.2 } })));
     add("blocks_periodic", blocks(crate::multi::periodic::kernels_source()));
+    add("blocks_star", blocks(crate::multi::star::z4c_source()));
+    for (name, field, neutrinos) in [("", false, false), ("_mhd", true, false), ("_neutrinos", false, true), ("_mhd_neutrinos", true, true)] {
+        add(&format!("blocks_star_fluid{name}"), crate::multi::star::fluid_program(field, neutrinos));
+    }
     add("linear", crate::linear_source());
     add("gh", crate::gh::GH_SRC.to_string());
     add("sgb", crate::sgb::SGB_SRC.to_string());

@@ -68,6 +68,12 @@ All notable changes are recorded here. The format follows
   the processor. The cards are measured as above, and `roemer check --gpus N` prints
   their numbers, the blocks and the memory on each card. It has not run on real cards yet, so its speed is unknown.
   In the library: `numerical_relativity_gpu::multi::BlockedPeriodic`.
+- **Stars on refinement trees on several cards of one computer** (`[device] gpus`, `roemer run --gpus`), with boxes that move and merge, magnetic fields,
+  neutrinos (leakage and M1), tabulated equations of state, excision and the failure ring. In tests that emulate one to three cards, 0 values differ from one card and from the
+  processor, and a run stopped on one number of cards resumes on another or on the processor. `roemer check --gpus N` prints the blocks and
+  the memory on each card, with the numbers of the cards, which are measured as above. RAM expansion, and stars on one level with neither a magnetic field nor a table, still run on one card only and are refused by name.
+  It has not run on real cards yet, so its speed is unknown. In the library: `numerical_relativity_gpu::multi::BlockedFluidTree`;
+  `run::runner::RefinedFluidStepper` has a new function `describe`, with a default.
 - **AMD cards, prepared without one:** a test compiles every kernel for the Radeon RX 9070 XT's architecture (gfx1201) with AMD's run-time compiler, on any
   computer that has it, and checks the compiled code: rounding, denormals, stack, no function left separate (`cargo test -p numerical-relativity-gpu
   --features hip kernel_programs`). `gpu/amd/test_day.sh` runs the GPU suite on an AMD card test by test, goes on where it was stopped, and writes

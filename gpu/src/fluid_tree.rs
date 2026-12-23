@@ -62,13 +62,13 @@ pub(crate) fn tree_source(magnetised: bool) -> String {
     if magnetised { format!("{s}\n{MHD_SRC}") } else { s }
 }
 /// mhd.cu's VMSZ (the vertex metric per point) and FDSZ (the face data after the flux).
-const VMSZ: usize = 11;
-const FDSZ: usize = 8;
+pub(crate) const VMSZ: usize = 11;
+pub(crate) const FDSZ: usize = 8;
 /// Metric values per cell (fluid.cu's MSZ) and vertex quantities per point (fluid_cells.cu's VSZ).
-const MSZ: usize = 53;
-const VSZ: usize = 46;
+pub(crate) const MSZ: usize = 53;
+pub(crate) const VSZ: usize = 46;
 /// Fields of a box's spacetime on the GPU: Z4c and the fluid's stress-energy.
-const NF: usize = Z4C_FIELDS + SOURCE_FIELDS;
+pub(crate) const NF: usize = Z4C_FIELDS + SOURCE_FIELDS;
 
 fn err(e: device::DriverError) -> String {
     format!("{e:?}")
@@ -309,6 +309,8 @@ macro_rules! kernel_set {
         }
     };
 }
+
+pub(crate) use kernel_set;
 
 kernel_set! {
     /// The compiled kernels.
@@ -1552,13 +1554,9 @@ impl GpuFluidTree {
             let b = &self.boxes[l][i];
             let nc = b.nc;
             let c = [p / (nc * nc), (p / nc) % nc, p % nc];
-            let x: [f64; 3] = std::array::from_fn(|a| b.origin[a] + (c[a] as f64 + 0.5 - 0.5 * nc as f64) * b.h);
             let u = s.clone_dtoh(&b.u.slice(5 * p..5 * p + 5)).map_err(err)?;
             let m = s.clone_dtoh(&b.met.slice(MSZ * p..MSZ * p + MSZ)).map_err(err)?;
-            return Err(format!(
-                "con2prim failed inside the matter in box ({l}, {i}), first at ({:.3}, {:.3}, {:.3}): D = {:.4e}, tau = {:.4e} (densitized; sqrt(gamma) = {:.4}), lapse {:.4}",
-                x[0], x[1], x[2], u[0], u[4], m[12], m[19]
-            ));
+            return Err(failure(l, i, c, nc, b.h, b.origin, &u, &m));
         }
         Ok(())
     }
@@ -2335,6 +2333,16 @@ impl GpuFluidTree {
     }
 }
 
+/// The message of a recovery that failed in cell `c` of box (l, i) (`nc` cells per side), with its conserved variables and metric.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn failure(l: usize, i: usize, c: [usize; 3], nc: usize, h: f64, origin: [f64; 3], u: &[f64], m: &[f64]) -> String {
+    let x: [f64; 3] = std::array::from_fn(|a| origin[a] + (c[a] as f64 + 0.5 - 0.5 * nc as f64) * h);
+    format!(
+        "con2prim failed inside the matter in box ({l}, {i}), first at ({:.3}, {:.3}, {:.3}): D = {:.4e}, tau = {:.4e} (densitized; sqrt(gamma) = {:.4}), lapse {:.4}",
+        x[0], x[1], x[2], u[0], u[4], m[12], m[19]
+    )
+}
+
 impl RefinedFluidStepper for GpuFluidTree {
     fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
         GpuFluidTree::step(self, dt)
@@ -2394,4 +2402,4 @@ pub(crate) fn fluid_tree_stepper(ft: &FluidTree, mem: &GpuMemory) -> Result<Box<
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

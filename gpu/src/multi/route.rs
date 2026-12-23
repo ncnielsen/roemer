@@ -11,6 +11,7 @@ use super::{err, Card, LeftOut};
 use crate::device::{CudaEvent, CudaFunction, CudaSlice, CudaView, CudaViewMut, PushKernelArg};
 use crate::{blocks, Gpu};
 use std::collections::VecDeque;
+use std::ops::Range;
 use std::sync::Arc;
 
 /// One point: from storage index `at` of a source block to storage index `to_at` of a target block.
@@ -100,6 +101,24 @@ impl Route {
     }
 }
 
+/// How a buffer orders the values of its points: a field after another (the spacetime), or the fields of a point together (the
+/// fluid).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Major {
+    Field,
+    Point,
+}
+
+impl Major {
+    /// From a field to the next and from a point to the next, in a buffer of `len` values with `nf` fields.
+    pub fn strides(self, len: usize, nf: usize) -> [i64; 2] {
+        match self {
+            Major::Field => [(len / nf) as i64, 1],
+            Major::Point => [1, nf as i64],
+        }
+    }
+}
+
 /// [`Slots`] on a card.
 pub(super) struct List {
     at: CudaSlice<i32>,
@@ -115,11 +134,12 @@ impl List {
         Ok(Some(Self { at: card.indices(&s.at, what)?, slot: card.indices(&s.slot, what)?, points: s.at.len() }))
     }
 
-    /// Launch `f` (`block_pack` or `block_unpack`): these points of `from` into `to`; the block's buffer holds `len` values.
-    pub fn launch(&self, gpu: &Gpu, f: &CudaFunction, to: &mut CudaViewMut<f64>, from: &CudaView<f64>, len: usize, nf: usize) -> Result<(), String> {
-        let (npts, m, nfi) = ((len / nf) as i64, self.points as i32, nf as i32);
+    /// Launch `f` (`block_pack` or `block_unpack`): these points of `from` into `to`; `strides`: of the block's buffer
+    /// ([`Major::strides`]).
+    pub fn launch(&self, gpu: &Gpu, f: &CudaFunction, to: &mut CudaViewMut<f64>, from: &CudaView<f64>, strides: [i64; 2], nf: usize) -> Result<(), String> {
+        let (m, nfi) = (self.points as i32, nf as i32);
         let mut k = gpu.stream.launch_builder(f);
-        k.arg(to).arg(from).arg(&self.at).arg(&self.slot).arg(&npts).arg(&m).arg(&nfi);
+        k.arg(to).arg(from).arg(&self.at).arg(&self.slot).arg(&strides[0]).arg(&strides[1]).arg(&m).arg(&nfi);
         unsafe { k.launch(blocks(self.points * nf)) }.map(|_| ()).map_err(err)
     }
 }
@@ -308,9 +328,10 @@ impl Mail {
     }
 }
 
-/// A route on the cards of this computer. Buffers are field-major with `nf` fields.
+/// A route on the cards of this computer, for buffers with `nf` fields (field-major unless [`Post::of_points`] says otherwise).
 pub(super) struct Post {
     nf: usize,
+    major: Major,
     /// For this computer's source blocks, in order: the card, and what is packed; for its target blocks: what is unpacked.
     pack: Vec<(usize, Option<List>)>,
     near: Vec<(usize, Option<List>)>,
@@ -330,7 +351,7 @@ impl Post {
             let here = s.iter().zip(card).filter(|(_, c)| cards.has(**c));
             here.map(|(s, &c)| Ok((c, List::new(&cards[c], s, what)?))).collect::<Result<Vec<_>, String>>()
         };
-        Ok(Self { nf, pack: lists(&r.pack, source_card)?, near: lists(&r.near, target_card)?, far: lists(&r.far, target_card)?, messages: r.messages, slots: r.slots })
+        Ok(Self { nf, major: Major::Field, pack: lists(&r.pack, source_card)?, near: lists(&r.near, target_card)?, far: lists(&r.far, target_card)?, messages: r.messages, slots: r.slots })
     }
 
     /// The room it uses: `own` if anything goes to another card.
@@ -342,12 +363,31 @@ impl Post {
     /// also to deliver them.
     pub fn send<'a>(&self, cards: &Here<Card>, mail: &mut Mail, room: Room, sources: impl Iterator<Item = CudaView<'a, f64>>, tag: Tag, left_out: LeftOut) -> Result<(), String> {
         mail.open(cards, room, left_out)?;
+        self.pack(cards, mail, room, &[], sources)?;
+        mail.send(cards, room, &self.messages, tag, left_out)
+    }
+
+    /// The same for buffers that hold the fields of a point together.
+    pub fn of_points(self) -> Self {
+        Self { major: Major::Point, ..self }
+    }
+
+    /// Pack the points of the buffer of every source block of this computer into the mail's `room`, which is open. `first`: this route's
+    /// first value in each card's mail (empty: 0).
+    pub fn pack<'a>(&self, cards: &Here<Card>, mail: &mut Mail, room: Room, first: &[usize], sources: impl Iterator<Item = CudaView<'a, f64>>) -> Result<(), String> {
         for ((c, list), from) in self.pack.iter().zip(sources) {
             if let Some(list) = list {
-                list.launch(&cards[*c].gpu, &cards[*c].pack, &mut mail.buffers_mut(room)[*c].as_view_mut(), &from, from.len(), self.nf)?;
+                let to = &mut mail.buffers_mut(room)[*c].slice_mut(self.part(*c, first));
+                list.launch(&cards[*c].gpu, &cards[*c].pack, to, &from, self.major.strides(from.len(), self.nf), self.nf)?;
             }
         }
-        mail.send(cards, room, &self.messages, tag, left_out)
+        Ok(())
+    }
+
+    /// This route's values in card c's mail.
+    fn part(&self, c: usize, first: &[usize]) -> Range<usize> {
+        let first = first.get(c).copied().unwrap_or(0);
+        first..first + self.slots[c] * self.nf
     }
 
     /// Unpack the points of block b (of this computer's target blocks) into its buffer (for a block that receives something).
@@ -358,7 +398,7 @@ impl Post {
 
     /// Those from its own card only.
     pub fn deliver_near(&self, cards: &Here<Card>, mail: &Mail, room: Room, b: usize, to: &mut CudaViewMut<f64>) -> Result<(), String> {
-        self.unpack(&self.near[b], cards, mail, room, to)
+        self.unpack(&self.near[b], cards, mail, room, &[], to)
     }
 
     /// Those from other cards, once they are there.
@@ -367,12 +407,62 @@ impl Post {
         if let (c, Some(_)) = &self.far[b] {
             mail.arrive(cards, room, *c, left_out)?;
         }
-        self.unpack(&self.far[b], cards, mail, room, to)
+        self.unpack(&self.far[b], cards, mail, room, &[], to)
     }
 
-    fn unpack(&self, (c, list): &(usize, Option<List>), cards: &Here<Card>, mail: &Mail, room: Room, to: &mut CudaViewMut<f64>) -> Result<(), String> {
-        let (Some(list), len) = (list, to.len()) else { return Ok(()) };
-        list.launch(&cards[*c].gpu, &cards[*c].unpack, to, &mail.buffers(room)[*c].as_view(), len, self.nf)
+    fn unpack(&self, (c, list): &(usize, Option<List>), cards: &Here<Card>, mail: &Mail, room: Room, first: &[usize], to: &mut CudaViewMut<f64>) -> Result<(), String> {
+        let Some(list) = list else { return Ok(()) };
+        let strides = self.major.strides(to.len(), self.nf);
+        list.launch(&cards[*c].gpu, &cards[*c].unpack, to, &mail.buffers(room)[*c].slice(self.part(*c, first)), strides, self.nf)
+    }
+}
+
+/// Several routes that share one opening of the first room ([`Room::Halos`]) of a mail whose points are single values: each has its own
+/// range of every card's mail and its own messages.
+pub(super) struct Parcel {
+    routes: Vec<Post>,
+    /// Per route, its first value in each card's mail, and its messages.
+    first: Vec<Vec<usize>>,
+    messages: Vec<Vec<Message>>,
+    /// Values it needs in each card's mail.
+    pub slots: Vec<usize>,
+}
+
+impl Parcel {
+    pub fn new(routes: Vec<Post>) -> Self {
+        let (mut slots, mut first, mut messages) = (vec![0; routes[0].slots.len()], Vec::new(), Vec::new());
+        for r in &routes {
+            let value = |c: usize, slot: usize| slots[c] + slot * r.nf;
+            messages.push(r.messages.iter().map(|m| Message { from_slot: value(m.from, m.from_slot), to_slot: value(m.to, m.to_slot), points: m.points * r.nf, ..*m }).collect());
+            first.push(slots.clone());
+            slots.iter_mut().zip(&r.slots).for_each(|(s, n)| *s += n * r.nf);
+        }
+        Self { routes, first, messages, slots }
+    }
+
+    /// (A mistake of the tests.)
+    pub fn without_a_message(mut self, route: usize) -> Self {
+        self.messages[route].remove(0);
+        self
+    }
+
+    /// Pack the points of these `routes` and send their messages; `sources(r)`: the buffers of route r's source blocks.
+    pub fn send<'a, I: Iterator<Item = CudaView<'a, f64>>>(&self, cards: &Here<Card>, mail: &mut Mail, routes: Range<usize>, sources: impl Fn(usize) -> I, tag: Tag, left_out: LeftOut) -> Result<(), String> {
+        mail.open(cards, Room::Halos, left_out)?;
+        for r in routes.clone() {
+            self.routes[r].pack(cards, mail, Room::Halos, &self.first[r], sources(r))?;
+        }
+        mail.send(cards, Room::Halos, &self.messages[routes].concat(), tag, left_out)
+    }
+
+    /// Unpack the points of route r for block b (of this computer's target blocks) into its buffer, once they are there.
+    pub fn deliver(&self, cards: &Here<Card>, mail: &mut Mail, r: usize, b: usize, to: &mut CudaViewMut<f64>, left_out: LeftOut) -> Result<(), String> {
+        let (route, first) = (&self.routes[r], &self.first[r]);
+        route.unpack(&route.near[b], cards, mail, Room::Halos, first, to)?;
+        if let (c, Some(_)) = &route.far[b] {
+            mail.arrive(cards, Room::Halos, *c, left_out)?;
+        }
+        route.unpack(&route.far[b], cards, mail, Room::Halos, first, to)
     }
 }
 

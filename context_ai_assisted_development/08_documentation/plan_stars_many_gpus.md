@@ -286,3 +286,323 @@ One mark is missed as it was set: C1-b (2). The others are met.
 
 **Joined with the measured planner (`plan_multi_gpu.md`, 4o; 23 December).** The cards of a cosmological run are measured at its start with its own kernels and 26 fields, `[device] machine` gives numbers instead, and the planner chooses the cuts (still without the copies across the box's faces). A plan whose bytes do not fit a card is refused before anything is allocated. A second computer is refused by name. The tests of values and bytes are given equal cards.
 Its kernels in blocks now compile for gfx1201 with AMD's run-time compiler, no function left separate (`kernel_programs`, 19 kernels, largest stack 4096 bytes); they have not run on a card.
+
+## 10. F1: design followed and pass marks, fixed before the code (23 December)
+
+**Scope.** A star of the cell-centred fluid (`FluidTree`) with one level, one box, coupled to Z4c, in blocks on several cards of one computer; in emulation only. In the library, not in run files: a run file with a star on one level is evolved by another code (`GpuFluidZ4c`), and stars on refinement trees come with F2 and F3, so `gpus` stays refused for both, by name. Also refused by name in `BlockedFluidTree`: more than one level (F2), a fixed spacetime (F2), tables (F3), magnetic fields (F4), neutrinos (F5).
+
+**Design.**
+- **First sub-step:** `block_pack` and `block_unpack` take two strides, so the values of a point may lie one after another (the fluid) or one field after another (the spacetime); `Post::pack` apart from `Mail::send`; several quantities share one opening of the mail (`Parcel`: each has its own range of it). Vacuum and cosmology call the same functions with the strides they had.
+- **Second:** `multi/star.rs`: `BlockedFluidTree`. Cuts along x and y at even indices; a block owns points [lo, hi) and the cells with the same indices. Halos: 3 points and 2 cells (MC), or 3 points below, 4 above, and 3 cells (WENO-Z, MP5, PPM); of the 4th layer of points only χ, γ̃ and α.
+- **Kernels:** `fluid_cells.cu` stays one text. Where a kernel turns a cell's index into a place, macros do it, switched by `FLUID_BLOCKS`, as `Z4C_BLOCKS` does in `z4c.cu`; without the switch the preprocessed one-card kernels are what they were, but for the names of functions' arguments. The Z4c stage is new (`multi/star.cu`): the rates of `z4c.cu`, then `fluid_lin`'s sum.
+- **A stage:** every block: metric, recovery (own cells and halo), faces, rates, stress-energy, Z4c stage, the fluid's sum; then one exchange of u and the spacetime. Nothing is computed while the borders travel (F6).
+- **Memory per block:** three states of the spacetime and of the fluid, which change places instead of being copied; q; the cells' metric. Work arrays once per card, for its largest block.
+- **Sums:** the budget's rows are whole in one block (no cut along z); planes and the box are summed on the processor, in the one-card order. The outflow's faces are gathered on the processor, which sums them with the processor's own functions.
+- **A failure:** each recovery launch of a step has its own flags on every card; the lowest cell of the first launch that failed on any card is named, as on one card.
+
+**Marks.** "Identical" = 0 values differ in any bit, from `GpuFluidTree` on one card and from the processor, after every step: the spacetime, u, q; and the budget with the outflow (as text of its bits), the counts of resets, the excision's flag. Halos and unused derivatives are NaN in emulation until they are filled; copies run as late as the events allow.
+
+| Mark | Test |
+|---|---|
+| F1-0 | the strides alone: the short tests GM1 to GM9, GM10 and GM11 as before, 0 values differ |
+| F1-a | a TOV star, MC, coupled to Z4c, 25 points: 2 cards, two blocks cut along x: identical after 1 step and after 20 |
+| F1-b | the same with WENO-Z, HLLC, the positivity limiter and an atmosphere profile, a boosted star; NewRad and plain radiative outer boundary; 1, 2 and 3 cards; blocks of about 8 and 12 cells, whole, and as chosen; in order, reversed, scattered: identical. MP5 and PPM once each on 2 cards. 5 random orders of the emulated streams |
+| F1-c, interventions | a star on one level with cells that make the paths act (τ < 0, failures below `reset_below` and `cold_below`, a capped momentum, excision, a strong-field reset, a zeroed face, inflow), several of them beside a cut: identical, each of these counts above 0 |
+| F1-d, failure | cells that cannot be recovered in two blocks, and in different stages: the same error text as one card, whatever the assignment |
+| F1-e, must change values | each alone on 2 cards: (1) a message of u left out; (2) the third layer of points left out; (3) the recovery not repeated in the halo; (4) the 4th upper layer left out with WENO-Z: NaN must appear; (5) halo cells counted too: the counters must differ; (6) a cut along z: the budget must differ in bits, in a case where the state does not; (7) no wait for the packing, (8) no wait for the mail, (9) no wait for the last copy |
+| F1-f | one card as before: the tests of `gpu/src/fluid_tree/tests.rs` that run in the suite pass unchanged |
+| F1-g | point by point: every halo cell and point has its owner's value, once; the starts are even, no block is thinner than 8 points; no cut along z |
+| Time | the new tests in the suite under 3 minutes with 2 threads |
+
+**Doubts written down before the code.** F1-e (3): the pressure's first guess and the final pressure of a converged recovery may agree to the last bit in many cells, but without it the halo keeps the q of the start of the step, so values must differ. F1-e (6) needs a row with several cells whose D the recovery changes on both sides of the cut; the case is chosen for that.
+
+### F1: results (23 December, in emulation on a laptop; no real card)
+
+One mark is missed: a part of F1-e (4).
+
+| Mark | Found |
+|---|---|
+| F1-0 | 31 tests pass, 0 values differ. One wall-clock test failed on the busy laptop; it passes on a quiet machine |
+| F1-a, F1-b | 0 values differ, the whole matrix too |
+| F1-c | 0 values differ, budgets, counts and flag identical |
+| F1-d | the same error text |
+| F1-e (1) to (3), (5) to (9) | each is noticed: values, counts or budget differ, or the run stops. (6) changes the budget's bits and no value of the state, as wanted |
+| **F1-e (4)** | **missed in one part:** without the 4th upper layer 167 278 values differ, but **no NaN appears**. A cell whose metric is NaN keeps its old primitives, so the NaN of the halo is not carried on |
+| F1-f | see F2-0: run once, on the code of F3 |
+| F1-g | as set |
+| Time | not measured alone; see F2 |
+
+## 11. F2: design followed and pass marks, fixed before the code (23 December)
+
+**Scope.** `BlockedFluidTree` on any number of levels with any number of boxes, coupled to Z4c or on a fixed spacetime; in emulation, in the library. Boxes do not move while they are in blocks (F3). Refused by name as before: tables (F3), magnetic fields (F4), neutrinos (F5).
+
+**Design.**
+- All boxes of a level step together, as in `BlockedTree`; each level is spread over every card.
+- **A level's step** (box (l, i) of `advance`): the parent's state before its step to the children's patches (22 fields at the points of the band's stencils, u at the cells pc-1 .. pc+1 of the ghost cells); on a refined level the ghost cells at the start of the step; three stages, each followed by the exchange of the spacetime, then ghost cells, then the exchange of u; the end-of-step recovery; the state after the step to the patches; the finer level's two steps; restriction and refluxing; one exchange; the closing recovery.
+- **Order of the exchanges on a refined level:** the spacetime first, with the band filled, because the fall-back of the MC prolongation needs the metric in the block's own ghost cells; then u with its ghost cells. The fall-back's groups of eight children lie in one block (even cuts).
+- **Restriction and refluxing:** the child's block forms the mean of the eight children and the sum of the four fine faces; the parent's block stores the one and applies the other with its own coarse register. When a run is built, all parent cells written by any child are listed and must be different ones: this is the check that siblings are independent (section 3).
+- **The closing recovery** uses the cells' metric from the end of the box's own step.
+- **A failure:** every box's recovery launches have their own flags. The coarse step is finished, then the failure that one card meets first is reported: boxes are compared in the order of its depth-first step. The state after a failure is not one card's (section 8).
+- **Budget:** per box, added up in the order of its steps, then in (level, index) order.
+
+**A control of section 5 that cannot work, seen before the code.** "Refluxing before restriction" changes nothing: restriction writes the parent cells under the child's active cells, refluxing those outside its faces, and neither reads what the other writes. It is replaced by two others, F2-e (3) and (4).
+
+**Marks.** "Identical" as in section 10, now for every box, with the time histories.
+
+| Mark | Test |
+|---|---|
+| F2-0 | F1's tests pass unchanged; the one-card tests of `fluid_tree` pass unchanged |
+| F2-a | the TOV star of GF6 on three levels: coupled with minmod and with MC prolongation, and on its fixed spacetime; 3 steps; 2 cards, one cut per box: identical |
+| F2-b | the boosted star, WENO-Z, HLLC, positivity, MC prolongation, two boxes on the finest level; 1, 2 and 3 cards; blocks of about 8 and 12, whole, as chosen; the three assignments; 5 random orders of the emulated streams: identical |
+| F2-c | GF8's blob across a box edge, refluxing on and off: identical, and with refluxing the totals of D, S_x, S_y and τ drift as on one card |
+| F2-d | GF16's covered cell, GF17's strong-field cells and GF22's budget scenario (all nine paths act, zeroed faces above 0): identical, counts and budget included |
+| F2-e, must change values | on 2 cards, each alone: (1) the ghost cells of u not sent after they are filled; (2) the fall-back with the metric before the exchange of the points; (3) a message of the refluxing left out; (4) a message of the restricted fluid left out; (5) the closing recovery with the metric of the restricted spacetime; (6) the parent's states before and after its step taken for each other in the ghost cells; (7) an odd cut, forced: the fall-back or the refluxing must differ or stop |
+| F2-f, failure | cells that cannot be recovered in two sibling boxes, the first box's in its second half step, the second's in its first: the same error text as one card, which names the first box |
+| F2-g | an odd cut and overlapping corrections are refused when the run is built; every patch point and cell comes once, from its owner |
+| Time | the new tests in the suite under 3 minutes with 2 threads |
+
+**Doubts written down before the code.** F2-e (2) acts only where a ghost cell falls back, so the case must have such cells; its count is printed. F2-e (5) acts only where the closing recovery depends on the last digits of the metric; it should, since D/√γ enters every recovery. F2-e (7): a cut at an odd cell halves a group of eight children; the design has no code for that, so stopping is accepted.
+
+### F2: results (23 December, in emulation on a laptop; no real card)
+
+| Mark | Found |
+|---|---|
+| F2-0 | F1's tests pass, 0 values differ. The one-card tests of `fluid_tree`: 8 had passed and none failed when they were stopped, because F3 changed the same kernels; they run with the full suite |
+| F2-a, F2-b, F2-d | 0 values differ, budgets and counts identical. GF16's and GF17's cells are on smaller boxes (25 and 33 points, 2 steps) than in those tests |
+| F2-c | 0 values differ. The totals drift by at most 2.1e-14 with refluxing, by up to 1.8e-5 without |
+| F2-e | each is noticed: ghost cells not sent 1 338 153 values; fall-back with the early metric 3 411 813; kept metric 207 084; the parent's states exchanged 3 377 738; the messages of the refluxing and of the restriction, no fall-back, and the odd cut stop the run |
+| F2-f | the same error text, which names box (1, 0). Its failure in the second half step is made with one point of a wild extrinsic curvature: no star, jet or collision that was tried failed there by itself |
+| F2-g | as set |
+| Time | **missed as measured:** all short tests of F1 and F2 took 338 s with 2 threads, beside other programs (load 9 to 10 on 4 cores) |
+
+**Different from the design.** With MC reconstruction the halo has 3 cells below. Boxes without children take part in the exchange after the finer level too. With MC the exchange of ghost cells changes no value that is used. The number of ghost cells that fall back is not printed, though section 11 says so; that some do is shown by F2-e (2).
+
+## 12. F3: design followed and pass marks, fixed before the code (23 December)
+
+**Scope.** Stars on refinement trees from run files on several cards of one computer, in emulation: moves and merges, excision, the failure ring, tabulated equations of state. Refused by name: `out_of_core` with several cards, one-level star runs, magnetic fields (F4), neutrinos (F5).
+
+**Design.**
+- `BlockedFluidTree` becomes a `RefinedFluidStepper`. **A move or merge** goes through the processor as on one card: gather, `follow_to`, then the blocks are planned and made again. The cards' measured speeds and compiled kernels stay. The primitives are uploaded with the state, halos included.
+- **Tables:** D Y_e, Y_e and ln T per block. D Y_e travels wherever u does (halos, patches, means, sums of fine faces), as a route of its own. Y_e and ln T are computed in the halo, like q. The new kernels of F2 take the number of values per cell as an argument.
+- **The failure ring:** each block's own copies stay on its card. They are put in the order of one card's steps when they are read, and those that one card would not have reached before the failure are left out.
+- **A failure stops the step at once** if one card meets no other box between: no box of the failing path has a sibling that is stepped before it. Then the state is the one-card state, and so is the snapshot. Otherwise the step is finished as in F2, and the snapshot may differ (section 8).
+- **`roemer check --gpus N`** prints blocks and memory of a star, from the same plans as the run.
+
+**Marks.** "Identical" as in section 10.
+
+| Mark | Test |
+|---|---|
+| F3-0 | F1's and F2's tests pass unchanged; `golden_gpu`'s star cases as before |
+| F3-a | `refined_tov`, `refined_stars`, `refined_collapse`, `branch_courant`, `failure_snapshot` on 2 cards, blocks of about 8: the recorded digests, output and files |
+| F3-b | `refined_collapse` in legs: 2 cards, 3, 1, the processor; and the processor, 2 cards: the recorded output digest |
+| F3-c | two stars whose boxes move and merge, coupled to Z4c, on 1, 2 and 3 cards: identical after every step, also after the merge |
+| F3-d | a hot star with a tabulated equation of state on two levels, minmod and MC prolongation, refluxing: identical, D Y_e, Y_e and ln T included |
+| F3-e, must change values | on 2 cards, each alone: (1) the primitives not uploaded after a move (the atmosphere instead); (2) a message of D Y_e left out in the halo; (3) the same among the sums of fine faces |
+| F3-f, ring | a run with the ring on that fails in the only box of its finest level: the ring's states and the failed state identical to one card's; with a failing second sibling the same error text |
+| F3-g, memory | `check`'s estimate against the bytes the emulator counts, 1 to 3 cards: within 1 % |
+| F3-h, refused | the four kinds under "Scope", each by its name, when the run file is read; a refined star is accepted |
+| Time | the new library tests under 3 minutes, the golden cases under 10, with 2 threads |
+
+**Doubts written down before the code.** F3-e (1): a converged recovery may forget its first guess; F1-e (3) did not, so values should differ, but only in last digits. F3-e (3) needs matter that crosses the fine box's faces with a Y_e of its own.
+
+### F3: results (23 December, in emulation on a laptop; no real card)
+
+| Mark | Found |
+|---|---|
+| F3-0 | the 17 short tests of F1 to F3 pass; `golden_gpu`'s star cases (7) pass. The one-card tests and the ignored matrix run with the full suite on another machine |
+| F3-a | the recorded digests on 2 cards, for all five |
+| F3-b | both: the recorded output digest. `refined_collapse` is stopped after 34, 68 and 102 steps, the last after its horizon has formed; the other way after 104 |
+| F3-c | 0 values differ after each of 4 steps on 1, 2 and 3 cards; the boxes merge after the third |
+| F3-d | 0 values differ with minmod and with MC, and for a blob with a Y_e of its own across a box's edge |
+| F3-e | (1) 955 595 values differ, (2) 4 419 138, (3) 1 888 676 |
+| F3-f | the ring's states and the failed state identical to one card's; with a failing second sibling the same error and the same ring |
+| F3-g | equal to the estimate (0.000 %) on 1 to 3 cards, coupled, on a fixed spacetime, and with a table; the failure ring is not in the estimate, as on one card |
+| F3-h | as set |
+| Time | **missed as measured** for the library tests: more than 9 minutes with 2 threads beside other programs, before the table's cases were made shorter (2 and 8 steps instead of 3 and 12); after that 7.6 minutes, at a load of 3. The golden cases: 6.8 minutes, within the mark |
+
+## 13. F4: design followed and pass marks, fixed before the code (23 December)
+
+**Scope.** The magnetic field (`FluidTree::enable_mhd`) on refinement trees and on one level, on several cards of one computer, in emulation: in the library and from run files, with tables, excision, moves, the failure ring and MC prolongation. Refused by name: neutrinos (F5), also with a field.
+
+**Design.**
+- **State:** A_x, A_y, A_z and Φ̃ field-major on a block's stored points, three states that change places, as the spacetime. An entry belongs to the block that owns the point of the same index, so no edge has two owners.
+- **Halos:** 3 points on all sides; the 4th layer above, of A only, with the higher-order reconstructions: the field of the outermost halo cell needs it. The face fields B̃, the cells' B and the metric at the points are computed in every block, also in the halo, and never sent.
+- **Kernels:** `mhd.cu` stays one text. The macros of `fluid_cells.cu` turn an index into a place; the points of a block are one more per axis than its cells. An owned point is a point of an owned cell, or the box's last point beside one. `mh_faces` computes the faces that an owned rate or an owned edge reads. Without the switch the preprocessed one-card kernels stay what they were, but for the names of functions' arguments.
+- **A stage:** as in F1, with the electric fields and the gauge after the fluid's rates; then, on level 0, the extrapolation of the outer layers in every block (layer by layer, + sides before − sides, as on one card), then the exchange.
+- **Refined levels:** A and Φ̃ of the parent travel to patches before and after its step. The box's inactive entries are filled from them, the points are exchanged, and only then come the ghost cells of the fluid, because their fall-back reads the cells' field. At the start of a step too: also on a fixed spacetime the points are then exchanged. After the children's steps the child's blocks form the means of two edges and the parent's blocks store them. The field is not refluxed, as on one card.
+- **Budget:** a magnetised recovery is not counted in the rest-mass budget, as on one card; the outflow is.
+- The commit that stops a magnetised run at a metric that is not finite is taken in first.
+
+**Marks.** "Identical" as in section 10, with every entry of A and Φ̃ of every box.
+
+| Mark | Test |
+|---|---|
+| F4-0 | the short tests of F1 to F3 pass unchanged; the one-card tests of `fluid_tree` pass unchanged |
+| F4-a | GF18's magnetised blob across a box's edge (fixed spacetime, MC, HLLE), limits and extrapolation on and off: 2 cards with one cut, 3 cards with blocks of about 8: identical; the largest div B is the one-card number, bit for bit, and at round-off |
+| F4-b | GF19's magnetised star on two levels, coupled, PPM: 1, 2 and 3 cards, blocks of about 8 and 12, whole, as chosen, three assignments, 5 random orders of the emulated streams: identical. GF20's strongly magnetised star (WENO-Z with positivity on two levels, MP5 on one): identical |
+| F4-c | a moving magnetised star with MC prolongation, so that ghost cells fall back; and two boxes that move and merge with a field: identical after every step |
+| F4-d | GF21's star with a table and its blob with a Y_e of its own: identical |
+| F4-e, must change values | on 2 cards, each alone: (1) a message of A and Φ̃ left out; (2) the 4th layer of A left out with PPM; (3) the halo's edges (outside the block along two axes) of A left out; (4) the parent's A before and after its step taken for each other; (5) a message of the restricted field left out; (6) on a fixed spacetime no exchange after the fill at the start of a step |
+| F4-f, run file | GR24's run (magnetised, following, with its observer): straight on 2 cards, and stopped there and resumed on 3 and then on the processor: output equal to the processor's |
+| F4-g, failure | a cell that cannot be recovered, and a metric that is not finite inside the excised sphere: the same error text as one card, whatever the assignment |
+| F4-h, memory | `check`'s estimate against the bytes the emulator counts, 1 to 3 cards: within 1 % |
+| F4-i, refused | a magnetised star is accepted, on trees and on one level; neutrinos are refused by name |
+| Time | the new library tests under 3 minutes with 2 threads; the machine's load is recorded with the number |
+
+**Doubts written down before the code.** F4-e (6): the ghost entries of A at the start of a step are filled from the same patches as at the end of the step before, unless the parent was corrected in between or its next step has begun. So the case must take more than one step. F4-e (4) needs a field that changes at the box's edge during a step: the blob, not the star at rest.
+
+### F4: results (23 December, in emulation on a laptop; no real card)
+
+| Mark | Found |
+|---|---|
+| F4-0 | the preprocessed one-card kernels differ only in terms that are always true, in brackets and in where a stride is computed. The one-card tests run with the full suite on another machine |
+| F4-a | 0 values differ, with the limits and the extrapolation and without; the largest div B is 8.2e-16 beside a largest B of 0.25, the same bits as on one card |
+| F4-b | 0 values differ on 1, 2 and 3 cards and in 5 random orders; the strong field: 0 values differ (WENO-Z with positivity on two levels, MP5 on one). The ignored matrix runs on another machine |
+| F4-c | 0 values differ after every step, with MC prolongation and its fall-back, and for two boxes that merge |
+| F4-d | 0 values differ for the star with a table and for the blob with a Y_e of its own |
+| F4-e | all six are noticed. (1), (3) and (5) stop the run with a failed recovery; (2) changes 417 491 values, (4) 171 755, (6) 140 814; with the cells' field compared too (since F4-f): 468 272, 218 989 and 181 383 |
+| F4-f | **found a fault first:** the state copied back had not the cells' field, which the `magnetic` observer reads; the comparisons of states did not look at it and now do. With that mended the output on 2 cards, and on 2, 3 and the processor in turn, is the processor's |
+| F4-g | both texts are one card's, for three assignments |
+| F4-h | equal to the estimate (0.000 %) on 1 to 3 cards |
+| F4-i | as set |
+| Time | **missed as measured**: 4.9 minutes for the six new and changed tests with 2 threads, at a load of about 4 (in two parts, 175 s and 122 s) |
+
+## 14. F5: design and pass marks for neutrinos, fixed before the code (23 December)
+
+**Scope.** The leakage (`FluidTree::enable_leakage`) and the M1 transport (`FluidTree::enable_m1`) on refinement trees and on one level, on several cards of one computer, in emulation: in the library and from run files, with and without a magnetic field, with moves, excision and the failure ring. After this no star on a refinement tree is refused but with `out_of_core`.
+
+**Design.**
+- **State:** per block the optical depths (6 values per cell, two buffers), the radiation (15 values: the state and that of the half step) and χ (3 values). The closures, the coefficients and the opacities are computed in the halo too and never sent.
+- **Leakage, before a step's first stage:** the ghost cells' depths from a patch of the parent's, one layer of depths from the neighbours before each sweep, the opacities in the stored cells, the sweep and the sources in the block's own cells. One card reads the parent's depths while siblings may already have restricted theirs into them. Boxes of a level do not overlap (`mesh::refinement_tree`), so none of the cells a box reads can have been changed; the plan of the blocks checks this and refuses otherwise.
+- **M1:** two layers of radiation at the start, at the half step and at the end. The outer boundary copies the nearest active cell, which must lie in the same block; the plan checks this too.
+- **The fluid:** both sources change u and D Y_e in a block's own cells. On level 0 they are sent once more before the first stage; on refined levels the filling at the start of the step sends them already.
+- **Between levels:** the parent's depths and its radiation before the step travel to the patches after the parent's leakage and before its M1 step, u and D Y_e after both, the radiation after the step with the rest. The means of the depths, the radiation and χ and the face sums of the radiation go back with the fluid's.
+- **What is summed:** what leaves through the outer boundary (`m1_left`) comes from the blocks as the 15 fluxes of each outer face, once per coarse step, and is added on the processor in the one-card order. Fall-backs and failures are counted by a cell's owner.
+
+**Marks.** "Identical" as in sections 10 and 13, with every depth, radiation value, χ, the boundary's budget and the counts of fall-backs.
+
+| Mark | Test |
+|---|---|
+| F5-0 | the short tests of F1 to F4 pass unchanged; the one-card tests of `fluid_tree`, `leakage` and `m1` pass unchanged |
+| F5-a, leakage | GF23's and GR26's hot star on one and on two levels, coupled and on a fixed spacetime (there with MC): 2 cards with the chosen cuts, 3 cards with blocks of about 8: identical after each step |
+| F5-b, M1 | GF25's and GR27's hot star the same way, from no radiation and from equilibrium, both closures: identical |
+| F5-c, together | the magnetised star with M1, and one with leakage, on two levels: identical, also in 3 random orders of the emulated streams |
+| F5-d, moves | two hot stars with M1 whose boxes merge: identical after every step |
+| F5-e, must change values | on 2 cards, each alone: (1) the depths not sent between sweeps; (2) the radiation of the half step not sent; (3) u and D Y_e not sent after the sources of level 0; (4) a message of the restricted radiation left out; (5) a message of the radiation's face sums left out; (6) the parent's radiation before and after its step taken for each other; (7) `m1_left` added per block instead of face by face |
+| F5-f, run files | a run file with leakage and one with M1 and a field, both with a table: straight on 2 cards, and stopped there and resumed on 3 and then on the processor: output equal to the processor's |
+| F5-g, memory | `check`'s estimate against the bytes the emulator counts, 1 to 3 cards: within 1 % |
+| F5-h, refused | stars with neutrinos are accepted; `out_of_core` is refused by name; two boxes that read each other's restricted depths are refused |
+| Time | the new library tests under 4 minutes with 2 threads; the machine's load is recorded with the number |
+
+**Doubts written down before the code.** F5-e (7) changes only the order of a sum: it may give the same bits by chance on one case, so it is judged after several steps. F5-e (5) needs radiation that streams through the fine box's boundary within the steps taken. In F5-d the merging boxes may hold little radiation at the start; equilibrium at the start makes it large enough.
+
+### F5: results (23 December, in emulation on a laptop; no real card)
+
+| Mark | Found |
+|---|---|
+| F5-0 | the 25 short tests of F1 to F5 on this code pass (2427 s with 2 threads, at a load of 8 to 16); the preprocessed one-card kernels differ only in terms that are always true, in brackets and in where a cell's coordinates or place are computed. The one-card tests run with the full suite on another machine |
+| F5-a | 0 values differ on 2 and 3 cards: one level coupled with 2 sweeps, two levels coupled with 1, two levels on a fixed spacetime with MC and 2 sweeps. The depths start from 30 sweeps, not converged, so that they go on changing |
+| F5-b | 0 values differ on 2 and 3 cards: one level (Minerbo from equilibrium, coupled; Eddington from no radiation, fixed), two levels (Minerbo from no radiation, coupled; from equilibrium, fixed with MC) |
+| F5-c | 0 values differ on 2 cards and in one random order on 3, for leakage and for M1; the other two orders belong to the ignored test |
+| F5-d | 0 values differ after each of 4 steps, through the merge |
+| F5-e | all seven are noticed: (1) 499 156 values, (2) 1 977 213, (3) 695 331, (4) 1 047 133, (5) 1 078 178, (6) 1 581 868, (7) 15 (the five sums after each of three steps) |
+| F5-f | leakage, and M1 with a field: on 2 cards, and on 2, 3 and the processor in turn, the processor's output |
+| F5-g | equal to the estimate (0.000 %) on 1 to 3 cards, for leakage and for M1 with a field |
+| F5-h | as set; blocks have at least 8 points per side, so the check of the outer boundary fails only with more ghost layers than there are |
+| Time | **missed as measured**: the whole set stopped after 23 minutes with 2 threads, at a load of 8 to 10, before its last case. Now one test holds the magnetised star with leakage and with M1, and the rest is the ignored `a_star_with_neutrinos_in_blocks_matches_one_card_every_case` |
+
+### The short tests and the long ones (23 December)
+
+The short tests of F1 to F5 took 2427 s with 2 threads at a load of 8 to 16. The long comparisons now lie in one module and are ignored by default. The short set keeps every one of the 33 deliberate mistakes, every refusal and every failure text; every kernel and message still has a short comparison.
+
+**The long ones run before every merge that touches `gpu/src/multi` or a star's kernels (`fluid.cu`, `fluid_cells.cu`, `mhd.cu`, `leakage.cu`, `m1.cu`, `eos.cu`, `star.cu`, `star_fluid.cu`), and before every release:**
+
+`cargo test --release -p numerical-relativity-gpu --features emulate --lib star::tests::before_a_merge -- --ignored`
+
+Without them these mistakes would not show: one that needs M1 with a field from a run file; one in blocks on one card, or with the chosen cuts, of magnetised, table or neutrino stars; one in MP5 with a strong field, or in a merge with a magnetic field; a missing wait that shows only in another random order. M1 without a field from a run file keeps a short case of two steps.
+
+The short set then took 1433 s with 2 threads at a load of 7 to 10, F6's tests included. The missed time marks of F2 to F5 stay as recorded.
+
+## 15. F6: how uneven the work inside a star is, and shares that follow it: design and pass marks, fixed before the code (23 December)
+
+**Question.** The cuts give every card the same number of points. Cells with matter cost more than the atmosphere: the recovery iterates there, and M1 solves its implicit part. How uneven do the cards become, and is it worth giving a card fewer points where it has more matter?
+
+**Scope.** Counts in emulation, and shares that can follow them, on this branch's own planner; the joined branch's planner takes the shares over when the branches are joined. No speed: an emulated card's seconds say nothing about a real one.
+
+**What is counted.** Per cell and launch: evaluations of the pressure function in the recovery with a field (`mh_pf`), of the enthalpy or pressure in the recovery without, of the closure (`m1_closure_at`), and steps of M1's Newton solve. The kernels name these places with a macro, `WORK(kind)`, which is empty for a real card; the emulator defines it where a test asks for counts. On a card 32 neighbouring threads wait for the slowest of them, so two numbers are kept: the sum over the cells, and the sum over groups of 32 of 32 times the largest. Leakage's sweeps cost the same in every cell; its sources count as cells with matter.
+
+**Layouts.** The two hot stars in boxes that merge (section 14), before and after merging; the boosted star with two boxes on its finest level; the magnetised hot star with M1. Each on 2, 3 and 4 cards with the chosen cuts and with blocks of about 8. These boxes are small (17 to 33 points per side), so one layout has a larger box: the star without neutrinos on 65 points per side, one step.
+
+**Shares.** A block's work is its points plus r times its cells with matter; r is one number per set of equations, set to 0 (today's shares) until a real card has given it. `along_curve` then shares the work instead of the points. The cells with matter are counted on the processor when the boxes are cut, which happens at the start and when boxes move; between those the shares stay, though the matter moves. Memory is checked as before: a card that would be too full gets less.
+
+**Rule for going on, fixed now.** From the counts, for r = 0.5, 1, 2 and 4: the excess of the busiest card's work over the mean, with cuts by points and with cuts by work. If the excess with cuts by points is below 10 % for every layout at r = 1, the shares stay as they are and only the counts are kept. Else the shares are built.
+
+| Mark | Pass |
+|---|---|
+| F6-0 | without counts the preprocessed text of every changed kernel is the same, token for token |
+| F6-a | counting changes no value: 0 differ; the cells whose recovery is counted are the cells above the floor as the processor finds them |
+| F6-b | the counts of every layout above, in a table; no limit, the rule above decides |
+| F6-c, if built | with shares by work the busiest card's excess is at most half of that by points, or below 10 %, for r = 1 and 4 on 2, 3 and 4 cards, wherever blocks of about 8 allow it; the layouts where they do not are named |
+| F6-d, if built | 0 values differ from one card for r = 0, 1 and 10, also when boxes move and merge |
+| F6-e, if built | memory equals the estimate (0.000 %) with r = 1 |
+| F6-f, if built | r = 0 gives today's cuts and cards, block for block |
+| Time | the new short tests under 2 minutes with 2 threads; the machine's load is recorded with the number |
+| **Waits for real cards** | r itself, for each set of equations; whether shares by work make a step quicker |
+
+### F6: results (23 December, in emulation on a laptop; no real card)
+
+**Different from the design:** the kernels do not name the places that are counted. The emulator puts the counters into the text where a test asks for them, so no kernel changed at all. Shares by work are kept only where they are better for the busiest card than the even ones.
+
+**How uneven the cells are** (one step; rounds of each loop per point, and in brackets as a card meets them, with every group of 32 threads waiting for its slowest)
+
+| Star | Box | Cells with matter | Recovery | Closure | M1's solve |
+|---|---|---|---|---|---|
+| no neutrinos | 65³ | 6.6 % | 0.52 (2.08) | | |
+| boosted, WENO-Z, 3 levels | 25³, coarsest | 16.8 % | 2.40 (6.30) | | |
+| | 33³ | 56.8 % | 28.2 (144) | | |
+| | 17³, each of two | 83.4 % | 66.7 (72.9) | | |
+| two hot stars, M1, apart | 41³ | 7.6 % | 1.88 (6.83) | 5.52 (19.2) | 0.40 (1.40) |
+| | 21³, each of two | 86.4 % | 36.4 (38.8) | 146 (194) | 8.8 (13.4) |
+| the same, merged | 41³ | 8.1 % | 1.91 (6.92) | 5.52 (19.2) | 0.40 (1.40) |
+| | 37³ | 42.4 % | 16.9 (29.7) | 109 (207) | 7.4 (14.9) |
+| hot star, M1 and a field | 25³, coarsest | 44.0 % | 9.2 (15.4) | 40 (61) | 4.6 (7.3) |
+| | 25³ | 88.5 % | 30.7 (34.3) | 170 (210) | 13.6 (18.3) |
+
+**How uneven the cards are:** excess of the busiest card's work over the mean, by points and by work, in per cent. On 2 and 4 cards the chosen cuts by points are within 6 % at r = 1 and 4: a cut through a star's middle halves it. The numbers were counted before the choice of the better shares was added, which can only lower them. On 3 cards:
+
+| Star | Cuts | r = 1: by points, by work | r = 4: by points, by work |
+|---|---|---|---|
+| no neutrinos | chosen | 11, 2 | 34, 1 |
+| no neutrinos | about 8 | 1, 1 | 9, 1 |
+| boosted, WENO-Z | chosen | 33, 21 | 44, 29 |
+| boosted, WENO-Z | about 8 | 6, 6 | 9, 9 |
+| two hot stars, M1, apart | chosen | 29, 26 | 36, 34 |
+| two hot stars, M1, apart | about 8 | 9, 9 | 12, 9 |
+| the same, merged | chosen | 12, 6 | 18, 5 |
+| the same, merged | about 8 | 8, 8 | 15, 3 |
+| magnetised, M1 | chosen | 6, 6 | 8, 8 |
+| magnetised, M1 | about 8 | 5, 5 | 4, 4 |
+
+| Mark | Found |
+|---|---|
+| F6-0 | no kernel changed |
+| F6-a | counting changes 0 values; the counted cells are those with matter |
+| F6-b | above; the rule's 10 % is passed on 3 cards, so the shares are built |
+| F6-c | met, but for the layouts with too few blocks, which are: the magnetised star on 4 cards with blocks of about 8 (9 blocks on a level; 27 % at r = 1 either way), and the chosen cuts on 3 cards for the boosted star and for the two stars apart (finest boxes of 17 and 21 points per side, at most two pieces per axis) |
+| F6-d | 0 values differ for r = 1 and 10, also when the boxes move and merge; r = 0 is what every other test runs |
+| F6-e | equal to the estimate (0.000 %) |
+| F6-f | the same blocks on the same cards |
+| Time | 105 s for the three short tests with 2 threads at a load of 8, after the counts with M1 went to the long tests; all three with them took 256 s at a load of 8 |
+
+**Off until a real card has given r** (`MATTER` in `star.rs` is 0). With M1 a point of a star's box evaluates the closure more than a hundred times per step, so r may be far above 4 there; that is a guess until it is timed. To time: one block full of atmosphere and one full of matter, the same size, for each set of equations. `roemer check` works out the memory with even shares, so it has to know the matter before r may differ from 0.
+
+## 16. The stars joined with the measured planner, cosmology and the AMD preparation (23 December)
+
+Branch `feat/multi-gpu-stars-joined`, from `feat/multi-gpu-all` at 04fe255f.
+
+- **Shares:** the cards of a star's run are measured at its start as every other run's (`measure.rs`, with the star's own spacetime kernels and 32 fields per point), or `[device] machine` gives the numbers; the log lists them. Only the shares come from them. The cuts of a star are still one block per card, along x and y; the planner's choice of cuts, whole levels on one card and shares by memory are not there for stars. With cards of very different speed a card can stay without a block of a level.
+- **`roemer check`** plans stars with the same numbers, lists them, and warns if a card is too small.
+- **The mail** has several rooms now. A star's exchanges use the first one, one after the other as before.
+- **A second computer** is refused by name for stars. RAM expansion (`ram_expansion`, once `out_of_core`) on several cards too.
+- **The tests of values and bytes** are given equal cards: cards that are timed beside other programs get uneven shares, and the first run of the short set showed it (the memory test compared measured shares with even ones and failed; no value differed).
+- **The build for NVIDIA cards had never been checked, and failed:** five kernel launches in `star/launch.rs` and `star/stepper.rs` kept an argument borrowed too long or not long enough, which only CUDA's launch builder refused. They are mended, and the launch builders of the emulator and of HIP now keep their arguments borrowed as CUDA's does, so either check finds such a mistake. All three builds compile (`cargo check` without a feature, with `hip`, with `emulate`; none needs a card or a toolkit).

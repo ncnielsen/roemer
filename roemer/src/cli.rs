@@ -10,7 +10,7 @@
 //!                                    from their checkpoint (DIR/checkpoints/); while an extension
 //!                                    run evolves on the GPU, the next file's initial data are
 //!                                    solved on the processor (auto; always: also beside CPU runs)
-//!                                    --gpus: the graphics cards of a vacuum or cosmological run, instead of the file's
+//!                                    --gpus: the graphics cards of a run of vacuum, cosmology or stars on refined grids, instead of the file's
 //!                                    `[device] gpus`: so many, all, or these by number
 //!                                    --computers: another computer whose cards take part, where `roemer assist`
 //!                                    listens, instead of the file's `[device] computers`

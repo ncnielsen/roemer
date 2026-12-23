@@ -7,7 +7,7 @@ use super::here::Here;
 use super::layout::{BoxAt, Interpolation, LevelPlan};
 use super::link::{Kind, Link, Tag, What};
 use super::machine::{Layer, Machine};
-use super::route::{List, Slots};
+use super::route::{List, Major, Slots};
 use super::stage::Flat;
 use super::tree::{launch_band, FromParent};
 use super::{err, Card};
@@ -149,11 +149,11 @@ fn layer(card: &Card, nf: usize, budget: f64, all: &mut Timings) -> Result<(), S
     let layer = Brick { lo: [3, 0, 0], hi: [6, side, side] };
     let slots = Slots { at: layer.iter().map(|i| stored.index(i) as i32).collect(), slot: (0..layer.points() as i32).collect() };
     let list = List::new(card, &slots, WHAT)?.ok_or("an empty layer")?;
-    let len = nf * stored.points();
-    let (mut block, mut mail) = (card.zeros(len, WHAT)?, card.zeros(nf * layer.points(), WHAT)?);
+    let strides = Major::Field.strides(nf * stored.points(), nf);
+    let (mut block, mut mail) = (card.zeros(nf * stored.points(), WHAT)?, card.zeros(nf * layer.points(), WHAT)?);
     per_point(all, layer.points(), |all| time(card, budget, all, || {
-        list.launch(&card.gpu, &card.pack, &mut mail.as_view_mut(), &block.as_view(), len, nf)?;
-        list.launch(&card.gpu, &card.unpack, &mut block.as_view_mut(), &mail.as_view(), len, nf)
+        list.launch(&card.gpu, &card.pack, &mut mail.as_view_mut(), &block.as_view(), strides, nf)?;
+        list.launch(&card.gpu, &card.unpack, &mut block.as_view_mut(), &mail.as_view(), strides, nf)
     }))?;
     card.synchronize()
 }

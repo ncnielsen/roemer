@@ -43,7 +43,7 @@ impl BoxAt {
 }
 
 /// One block: its box, its card, the points it owns and those it stores.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spot {
     pub bx: usize,
     pub card: usize,
@@ -56,7 +56,7 @@ pub struct Spot {
 pub struct LevelPlan {
     pub boxes: Vec<BoxAt>,
     pub spots: Vec<Spot>,
-    cuts: Vec<Cuts>,
+    pub(super) cuts: Vec<Cuts>,
     /// The first block of each box.
     first: Vec<usize>,
     /// Whether [`LevelPlan::pieces`] divides blocks.

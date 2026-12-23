@@ -20,6 +20,44 @@
 #define VMBE 8
 #define FDSZ 8    // FaceData after the flux: vl (3), vr (3), c+, c-
 
+// Where the points of a box of nc cells (n = nc + 1 points) per side are, as fluid_cells.cu's FC_ macros say it of the cells. With
+// FLUID_BLOCKS the numbers after nc are those of the block's cells; it stores one point more per axis than cells, and it owns the
+// points of its cells and, beside one of those, the box's last. Where PATCH_IN stands, the numbers of the patch of the parent's points come before
+// pnc, the parent's cells per side.
+#ifndef FLUID_BLOCKS
+#define MH_STORED(n) ((long)n * n * n)
+#define MH_COORDS(p, n) {(int)(p / ((long)n * n)), (int)((p / n) % n), (int)(p % n)}
+#define MH_STRIDES(n) {(long)n * n, (long)n, 1}
+#define MH_SIDE(a, n) n                                  // stored along axis a
+#define MH_FIRST(a) 0                                    // the first of them
+#define MH_OWNED(c) true
+#define MH_HAS(c, a) true                                // whether the two points above point c across axis a are stored
+#define MH_ABOVE_FIRST(c) true                           // whether the points below point c are stored
+#define MH_FACE(c, a, w) true                            // whether an owned rate or edge needs the low face of cell c, w cells to the side
+#define MH_BOX(n) n                                      // the box as the argument of a function
+#define PATCH_IN
+#define MH_PARENTS(pn) ((long)pn * pn * pn)
+#define MH_IN_PARENT(i, j, k, pn) (((long)i * pn + j) * pn + k)
+#define VIDX(c) (((long)(c)[0] * n + (c)[1]) * n + (c)[2])
+#define CIDX(c) (((long)(c)[0] * nc + (c)[1]) * nc + (c)[2])
+#else
+#define MH_STORED(n) ((long)(mx + 1) * (my + 1) * (mz + 1))
+#define MH_COORDS(p, n) {(int)(p / ((long)(my + 1) * (mz + 1))) + sx, (int)((p / (mz + 1)) % (my + 1)) + sy, (int)(p % (mz + 1)) + sz}
+#define MH_STRIDES(n) {(long)(my + 1) * (mz + 1), (long)(mz + 1), 1}
+#define MH_SIDE(a, n) (((a) == 0 ? mx : (a) == 1 ? my : mz) + 1)
+#define MH_FIRST(a) ((a) == 0 ? sx : (a) == 1 ? sy : sz)
+#define MH_OWNED(c) fc_within((c)[0], (c)[1], (c)[2], 0, lx, ly, lz, px + (lx + px == n - 1), py + (ly + py == n - 1), pz + (lz + pz == n - 1))
+#define MH_HAS(c, a) (((a) == 0 || (c)[0] < sx + mx) && ((a) == 1 || (c)[1] < sy + my) && ((a) == 2 || (c)[2] < sz + mz))
+#define MH_ABOVE_FIRST(c) ((c)[0] > sx && (c)[1] > sy && (c)[2] > sz)
+#define MH_FACE(c, a, w) fc_within((c)[0], (c)[1], (c)[2], 0, lx - ((a) == 0 ? 0 : w), ly - ((a) == 1 ? 0 : w), lz - ((a) == 2 ? 0 : w), \
+                                   px + ((a) == 0 ? 1 : 2 * w - 1), py + ((a) == 1 ? 1 : 2 * w - 1), pz + ((a) == 2 ? 1 : 2 * w - 1))
+#define MH_BOX(n) n, sx, sy, sz, mx, my, mz, lx, ly, lz, px, py, pz
+#define MH_PARENTS(pn) ((long)rx * ry * rz)
+#define MH_IN_PARENT(i, j, k, pn) (((long)((i) - qx) * ry + (j) - qy) * rz + (k) - qz)
+#define VIDX(c) (((long)((c)[0] - sx) * (my + 1) + (c)[1] - sy) * (mz + 1) + (c)[2] - sz)
+#define CIDX(c) (((long)((c)[0] - sx) * my + (c)[1] - sy) * mz + (c)[2] - sz)
+#endif
+
 // --- pointwise physics (solver::mhd) ---
 
 // invariants: B_i, B², B·v, v² (sums from +0.0 as the Rust's loops)
@@ -445,43 +483,46 @@ __device__ __forceinline__ int mh_to_prim(double gamma, double rho_atm, double a
 
 // --- the staggered field on a box (solver::mhd::block, a cube of nc cells, active lo..hi = g..nc − g) ---
 
-#define VIDX(c) (((long)(c)[0] * n + (c)[1]) * n + (c)[2])
-#define CIDX(c) (((long)(c)[0] * nc + (c)[1]) * nc + (c)[2])
-
 // Block::face_fields: B̃ at every face from A (3 per vertex-lattice entry)
-extern "C" __global__ void mh_face_fields(const double* __restrict__ mag, double* __restrict__ bt, int nc, double h) {
+extern "C" __global__ void mh_face_fields(const double* __restrict__ mag, double* __restrict__ bt, BRICK int nc, double h) {
     int n = nc + 1;
-    long nv = (long)n * n * n;
+    long nv = MH_STORED(n);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= nv) return;
     const double* ax = mag;
     const double* ay = mag + nv;
     const double* az = mag + 2 * nv;
-    int c[3] = {(int)(p / ((long)n * n)), (int)((p / n) % n), (int)(p % n)};
+    int c[3] = MH_COORDS(p, n);
     double b[3] = {0.0, 0.0, 0.0};
-    long u0 = p + (long)n * n, u1 = p + n, u2 = p + 1; // the entries one up along x, y, z
-    if (c[1] < nc && c[2] < nc) b[0] = (az[u1] - az[p]) / h - (ay[u2] - ay[p]) / h;
-    if (c[0] < nc && c[2] < nc) b[1] = (ax[u2] - ax[p]) / h - (az[u0] - az[p]) / h;
-    if (c[0] < nc && c[1] < nc) b[2] = (ay[u0] - ay[p]) / h - (ax[u1] - ax[p]) / h;
-    for (int a = 0; a < 3; a++) bt[p * 3 + a] = b[a];
+    long st[3] = MH_STRIDES(n);
+    long u0 = p + st[0], u1 = p + st[1], u2 = p + st[2]; // the entries one up along x, y, z
+    if (c[1] < nc && c[2] < nc && MH_HAS(c, 0)) b[0] = (az[u1] - az[p]) / h - (ay[u2] - ay[p]) / h;
+    if (c[0] < nc && c[2] < nc && MH_HAS(c, 1)) b[1] = (ax[u2] - ax[p]) / h - (az[u0] - az[p]) / h;
+    if (c[0] < nc && c[1] < nc && MH_HAS(c, 2)) b[2] = (ay[u0] - ay[p]) / h - (ax[u1] - ax[p]) / h;
+    // (a block leaves out what it cannot know; what the box does not have is 0)
+    for (int a = 0; a < 3; a++) {
+        bool none = (a != 0 && c[0] >= nc) || (a != 1 && c[1] >= nc) || (a != 2 && c[2] >= nc);
+        if (none || MH_HAS(c, a)) bt[p * 3 + a] = b[a];
+    }
 }
 
 // Block::cell_fields: B^i at every cell (the mean of its two faces over √γ)
-extern "C" __global__ void mh_cell_fields(const double* __restrict__ bt, const double* __restrict__ met, double* __restrict__ bc, int nc) {
+extern "C" __global__ void mh_cell_fields(const double* __restrict__ bt, const double* __restrict__ met, double* __restrict__ bc, BRICK int nc) {
     int n = nc + 1;
-    long ncells = (long)nc * nc * nc;
+    long ncells = FC_STORED(nc);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
-    int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
+    int c[3] = FC_COORDS(p, nc);
     double s = met[p * MSZ + MSQ];
     long v = VIDX(c);
-    long up[3] = {v + (long)n * n, v + n, v + 1};
+    long st[3] = MH_STRIDES(n);
+    long up[3] = {v + st[0], v + st[1], v + st[2]};
     for (int a = 0; a < 3; a++) bc[p * 3 + a] = 0.5 * (bt[v * 3 + a] + bt[up[a] * 3 + a]) / s;
 }
 
 // CellFluid::vmetric_from (VMSZ per point) from fluid_cells.cu's vertex quantities
-extern "C" __global__ void mh_vmetric(const double* __restrict__ vert, double* __restrict__ vm, int n) {
-    long npts = (long)n * n * n;
+extern "C" __global__ void mh_vmetric(const double* __restrict__ vert, double* __restrict__ vm, BRICK int n) {
+    long npts = FC_STORED(n);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
     const double* v = vert + p * VSZ;
@@ -497,7 +538,7 @@ extern "C" __global__ void mh_vmetric(const double* __restrict__ vert, double* _
 // atmosphere)
 __device__ __forceinline__ int mh_recover(long p, int nc, double h, double ox, double oy, double oz, const double* fp, const double* m, const double* u, const double* b,
                                           const double* guess, double* q, int tab, double dye, double* ye_out, double* lt_out, const double* lim, int* changed,
-                                          const int* cov) {
+                                          const int* cov) { // (p: the cell's index in its box, cov: its own flag)
     *changed = 0;
     double ye = 0.0;
     if (tab) ye = eos_clamp_ye(u[0] > 0.0 ? dye / u[0] : 0.0);
@@ -526,7 +567,7 @@ __device__ __forceinline__ int mh_recover(long p, int nc, double h, double ox, d
     if (mh_to_prim(gamma, rho_atm, atm_lt, fp + FP_ATM, m, u, b, guess, q, &lt, lim[0], (int)lim[1], lim[2], &ch) != 0) {
         if (inside) { fl_atm_t(gamma, rho_atm, atm_lt, q); *ye_out = atm_ye; *lt_out = atm_lt; return 2; }
         // CellFluid::covered (3) and CellFluid::strong_field (4): the atmosphere, counted (main's resets of 16 Dec 2026)
-        if (cov[p] != 0) { fl_atm_t(gamma, rho_atm, atm_lt, q); *ye_out = atm_ye; *lt_out = atm_lt; return 3; }
+        if (*cov != 0) { fl_atm_t(gamma, rho_atm, atm_lt, q); *ye_out = atm_ye; *lt_out = atm_lt; return 3; }
         if (fp[FP_EX_LAPSE] > 0.0 && (m[MSQ] > fp[FP_STRONG] || near)) { fl_atm_t(gamma, rho_atm, atm_lt, q); *ye_out = atm_ye; *lt_out = atm_lt; return 4; }
         return 1;
     }
@@ -542,24 +583,24 @@ __device__ __forceinline__ int mh_recover(long p, int nc, double h, double ox, d
 }
 
 // fc_to_prim with the field (the failing cell as fc_to_prim: fl_note_failure into err[6], folded after the launch); err[2], err[3] count the covered and strong-field resets (cov: CellFluid::covered)
-extern "C" __global__ void mh_to_prim_cells(const double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, int nc,
+extern "C" __global__ void mh_to_prim_cells(const double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, BRICK int nc,
                                             double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
                                             const double* __restrict__ dye, double* __restrict__ ye, double* __restrict__ lt, int tab, const double* __restrict__ lim,
                                             const int* __restrict__ cov) {
-    long ncells = (long)nc * nc * nc;
+    long ncells = FC_STORED(nc);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= ncells) return;
+    if (p >= ncells || !FC_RECOVERED(p)) return;
     double guess[5], out[5], y = 0.0, t = 0.0;
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
     int ch;
-    int r = mh_recover(p, nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, bc + p * 3, guess, out, tab, tab ? dye[p] : 0.0, &y, &t, lim, &ch, cov);
+    int r = mh_recover(FC_IN_BOX(p, nc), nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, bc + p * 3, guess, out, tab, tab ? dye[p] : 0.0, &y, &t, lim, &ch, cov + p);
     if (r == 1) {
-        fl_note_failure(err + 6, p);
+        if (FC_OWNED(p)) fl_note_failure(err + 6, FC_IN_BOX(p, nc));
         return;
     }
-    if (r == 2) err[1] = 1;
-    if (r == 3) atomicAdd(err + 2, 1);
-    if (r == 4) atomicAdd(err + 3, 1);
+    if (r == 2 && FC_OWNED(p)) err[1] = 1;
+    if (r == 3 && FC_OWNED(p)) atomicAdd(err + 2, 1);
+    if (r == 4 && FC_OWNED(p)) atomicAdd(err + 3, 1);
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
     if (tab) {
         ye[p] = y;
@@ -568,16 +609,18 @@ extern "C" __global__ void mh_to_prim_cells(const double* __restrict__ u, double
 }
 
 // fc_ghost_check with the field (Valencia::recovers with `b`)
-extern "C" __global__ void mh_ghost_check(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, int nc,
+extern "C" __global__ void mh_ghost_check(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, BRICK int nc,
                                           double h, double ox, double oy, double oz, const double* __restrict__ fp, int ghost,
                                           const double* __restrict__ dye, int tab, int* code, int bit) {
-    long ncells = (long)nc * nc * nc;
+    long ncells = FC_STORED(nc);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= ncells) return;
-    if (!fc_try_ghost(p, nc, ghost, code, bit)) return;
+    if (p >= ncells || !FC_OWNED(p)) return;
+    int c[3] = FC_COORDS(p, nc);
+    const long st[3] = FC_STRIDES(nc);
+    if (!fc_try_ghost(p, c, st, nc, ghost, code, bit)) return;
     const double *up = u + p * 5, *b = bc + p * 3, *m = met + p * MSZ;
     double gamma = tab ? eos_clamp_ye(up[0] > 0.0 ? dye[p] / up[0] : 0.0) : fp[FP_GAMMA];
-    double rho_atm = fc_atm_rho(p, nc, h, ox, oy, oz, fp);
+    double rho_atm = fc_atm_rho(FC_IN_BOX(p, nc), nc, h, ox, oy, oz, fp);
     double bl[3], b2 = 0.0, bs = 0.0;
     fl_lower(m + MG, b, bl);
     for (int i = 0; i < 3; i++) b2 += b[i] * bl[i];
@@ -597,25 +640,25 @@ extern "C" __global__ void mh_ghost_check(const double* __restrict__ u, const do
 }
 
 // fc_update_prim with the field (atmosphere cells made consistent with their field)
-extern "C" __global__ void mh_update_prim(double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, int nc,
+extern "C" __global__ void mh_update_prim(double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, BRICK int nc,
                                           double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
                                           double* __restrict__ dye, double* __restrict__ ye, double* __restrict__ lt, int tab, const double* __restrict__ lim,
                                           const int* __restrict__ cov) {
-    long ncells = (long)nc * nc * nc;
+    long ncells = FC_STORED(nc);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= ncells) return;
+    if (p >= ncells || !FC_RECOVERED(p)) return;
     const double* m = met + p * MSZ;
     double guess[5], out[7], y = 0.0, t = 0.0;
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
     int ch;
-    int r = mh_recover(p, nc, h, ox, oy, oz, fp, m, u + p * 5, bc + p * 3, guess, out, tab, tab ? dye[p] : 0.0, &y, &t, lim, &ch, cov);
+    int r = mh_recover(FC_IN_BOX(p, nc), nc, h, ox, oy, oz, fp, m, u + p * 5, bc + p * 3, guess, out, tab, tab ? dye[p] : 0.0, &y, &t, lim, &ch, cov + p);
     if (r == 1) {
-        fl_note_failure(err + 6, p);
+        if (FC_OWNED(p)) fl_note_failure(err + 6, FC_IN_BOX(p, nc));
         return;
     }
-    if (r == 2) err[1] = 1;
-    if (r == 3) atomicAdd(err + 2, 1);
-    if (r == 4) atomicAdd(err + 3, 1);
+    if (r == 2 && FC_OWNED(p)) err[1] = 1;
+    if (r == 3 && FC_OWNED(p)) atomicAdd(err + 2, 1);
+    if (r == 4 && FC_OWNED(p)) atomicAdd(err + 3, 1);
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
     if (tab) {
         ye[p] = y;
@@ -623,7 +666,7 @@ extern "C" __global__ void mh_update_prim(double* __restrict__ u, double* __rest
         out[5] = y;
         out[6] = t;
     }
-    if (ch || (out[0] <= fc_atm_rho(p, nc, h, ox, oy, oz, fp) && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0)) {
+    if (ch || (out[0] <= fc_atm_rho(FC_IN_BOX(p, nc), nc, h, ox, oy, oz, fp) && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0)) {
         mh_to_cons(fp[FP_GAMMA], m, out, bc + p * 3, u + p * 5);
         if (tab) dye[p] = u[p * 5] * y;
     }
@@ -652,18 +695,19 @@ __device__ __forceinline__ void mh_rec1(int rec, const double* f, double chi_l, 
 // Block::faces_along for every axis: thread t = axis·ncells + p, the face below cell p along the axis, in the
 // range the electric fields need; the flux into faces [axis][cell][5] (zero elsewhere), the rest into fd
 extern "C" __global__ void mh_faces(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc,
-                                    const double* __restrict__ bt, double* __restrict__ faces, double* __restrict__ fd, int nc, double gamma, int ghost, int rec, int pp, double lambda,
+                                    const double* __restrict__ bt, double* __restrict__ faces, double* __restrict__ fd, BRICK int nc, double gamma, int ghost, int rec, int pp, double lambda,
                                     const double* __restrict__ ye, const double* __restrict__ lt, double* __restrict__ faces_ye, int tab) {
     int n = nc + 1;
-    long ncells = (long)nc * nc * nc;
+    long ncells = FC_STORED(nc);
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= 3 * ncells) return;
     int a = t / ncells;
     long p = t % ncells;
-    int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
+    int c[3] = FC_COORDS(p, nc);
     int lo = ghost, hi = nc - ghost;
     int w = rec == REC_MC ? 2 : 3;
     bool lin = rec == REC_MC;
+    if (!MH_FACE(c, a, w)) return;
     bool ok = true;
     for (int x = 0; x < 3; x++) ok = ok && (x == a ? (c[x] >= lo && c[x] <= hi) : (c[x] + w >= lo && c[x] < hi + w));
     double* out = faces + t * 5;
@@ -674,7 +718,7 @@ extern "C" __global__ void mh_faces(const double* __restrict__ u, const double* 
         if (tab) faces_ye[t] = 0.0;
         return;
     }
-    long st[3] = {(long)nc * nc, (long)nc, 1};
+    long st[3] = FC_STRIDES(nc);
     long idx[6];
     for (int kk = 0; kk < 6; kk++) {
         int k = lin ? (kk < 1 ? 1 : (kk > 4 ? 4 : kk)) : kk;
@@ -765,17 +809,17 @@ extern "C" __global__ void mh_faces(const double* __restrict__ u, const double* 
 
 // Block::rates, the conserved variables: flux differences and the sources with the field, on the active cells
 extern "C" __global__ void mh_rhs(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc,
-                                  const double* __restrict__ faces, double* __restrict__ k, int nc, double h, double gamma, int ghost,
+                                  const double* __restrict__ faces, double* __restrict__ k, BRICK int nc, double h, double gamma, int ghost,
                                   const double* __restrict__ ye, const double* __restrict__ lt, const double* __restrict__ faces_ye, double* __restrict__ kye, int tab) {
-    long ncells = (long)nc * nc * nc;
+    long ncells = FC_STORED(nc);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= ncells) return;
-    int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
+    if (p >= ncells || !FC_OWNED(p)) return;
+    int c[3] = FC_COORDS(p, nc);
     int lo = ghost, hi = nc - ghost;
     double o[5] = {0.0, 0.0, 0.0, 0.0, 0.0};
     double oy = 0.0;
     if (c[0] >= lo && c[0] < hi && c[1] >= lo && c[1] < hi && c[2] >= lo && c[2] < hi) {
-        long st[3] = {(long)nc * nc, (long)nc, 1};
+        long st[3] = FC_STRIDES(nc);
         for (int ax = 0; ax < 3; ax++) {
             const double* f0 = faces + ((long)ax * ncells + p) * 5;
             const double* f1 = faces + ((long)ax * ncells + p + st[ax]) * 5;
@@ -794,12 +838,12 @@ extern "C" __global__ void mh_rhs(const double* __restrict__ u, const double* __
 }
 
 // Block::rates, the scalar G = αΦ − β^j A_j at the active vertices (zero elsewhere)
-extern "C" __global__ void mh_gauge(const double* __restrict__ mag, const double* __restrict__ vm, double* __restrict__ g, int nc, int ghost) {
+extern "C" __global__ void mh_gauge(const double* __restrict__ mag, const double* __restrict__ vm, double* __restrict__ g, BRICK int nc, int ghost) {
     int n = nc + 1;
-    long nv = (long)n * n * n;
+    long nv = MH_STORED(n);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= nv) return;
-    int c[3] = {(int)(p / ((long)n * n)), (int)((p / n) % n), (int)(p % n)};
+    int c[3] = MH_COORDS(p, n);
     int lo = ghost, hi = nc - ghost;
     bool act = true;
     for (int a = 0; a < 3; a++) act = act && c[a] >= lo && c[a] <= hi;
@@ -807,24 +851,26 @@ extern "C" __global__ void mh_gauge(const double* __restrict__ mag, const double
         g[p] = 0.0;
         return;
     }
+    if (!MH_ABOVE_FIRST(c)) return;
     const double* m = vm + p * VMSZ;
     double s = m[VMAL] * mag[3 * nv + p] / m[VMSQ];
-    long st[3] = {(long)n * n, (long)n, 1};
+    long st[3] = MH_STRIDES(n);
     for (int j = 0; j < 3; j++) s -= m[VMBE + j] * (0.5 * (mag[j * nv + p - st[j]] + mag[j * nv + p]));
     g[p] = s;
 }
 
 // Block::rates, the electric fields: thread t = c·nv + p, the rate of A_c at the active c-edge p (zero elsewhere)
 extern "C" __global__ void mh_emf(const double* __restrict__ fd, const double* __restrict__ bt, const double* __restrict__ vm, const double* __restrict__ g,
-                                  double* __restrict__ kmag, int nc, double h, int ghost, int rec) {
+                                  double* __restrict__ kmag, BRICK int nc, double h, int ghost, int rec) {
     int n = nc + 1;
-    long nv = (long)n * n * n;
-    long ncells = (long)nc * nc * nc;
+    long nv = MH_STORED(n);
+    long ncells = FC_STORED(nc);
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= 3 * nv) return;
     int cax = t / nv;
     long p = t % nv;
-    int e[3] = {(int)(p / ((long)n * n)), (int)((p / n) % n), (int)(p % n)};
+    int e[3] = MH_COORDS(p, n);
+    if (!MH_OWNED(e)) return;
     int lo = ghost, hi = nc - ghost;
     bool ok = true;
     for (int x = 0; x < 3; x++) ok = ok && (x == cax ? (e[x] >= lo && e[x] < hi) : (e[x] >= lo && e[x] <= hi));
@@ -877,7 +923,7 @@ extern "C" __global__ void mh_emf(const double* __restrict__ fd, const double* _
     const double* g2 = fd + ((long)b * ncells + CIDX(x2)) * FDSZ;
     double cpb = fmax(g1[6], g2[6]), cmb = fmax(g1[7], g2[7]);
 #undef AT
-    long st[3] = {(long)n * n, (long)n, 1};
+    long st[3] = MH_STRIDES(n);
     long pu = p + st[cax];
     const double* m0 = vm + p * VMSZ;
     const double* m1 = vm + pu * VMSZ;
@@ -903,8 +949,8 @@ extern "C" __global__ void mh_emf(const double* __restrict__ fd, const double* _
 }
 
 // the flux α√γ γ^{jm} A_m at the j-edge e (Block::rates' edge_flux)
-__device__ __forceinline__ double mh_edge_flux(const double* mag, const double* vm, int n, long nv, int j, const int* e) {
-    long st[3] = {(long)n * n, (long)n, 1};
+__device__ __forceinline__ double mh_edge_flux(const double* mag, const double* vm, BRICK int n, long nv, int j, const int* e) {
+    long st[3] = MH_STRIDES(n);
     long pe = VIDX(e);
     const double* m0 = vm + pe * VMSZ;
     const double* m1 = vm + (pe + st[j]) * VMSZ;
@@ -935,12 +981,13 @@ __device__ __forceinline__ double mh_edge_flux(const double* mag, const double* 
 }
 
 // Block::rates, the gauge: the rate of Φ̃ at the active vertices (zero elsewhere), into kmag + 3 nv
-extern "C" __global__ void mh_phi(const double* __restrict__ mag, const double* __restrict__ vm, double* __restrict__ kmag, int nc, double h, int ghost, double xi) {
+extern "C" __global__ void mh_phi(const double* __restrict__ mag, const double* __restrict__ vm, double* __restrict__ kmag, BRICK int nc, double h, int ghost, double xi) {
     int n = nc + 1;
-    long nv = (long)n * n * n;
+    long nv = MH_STORED(n);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= nv) return;
-    int c[3] = {(int)(p / ((long)n * n)), (int)((p / n) % n), (int)(p % n)};
+    int c[3] = MH_COORDS(p, n);
+    if (!MH_OWNED(c)) return;
     int lo = ghost, hi = nc - ghost;
     bool act = true;
     for (int a = 0; a < 3; a++) act = act && c[a] >= lo && c[a] <= hi;
@@ -953,9 +1000,9 @@ extern "C" __global__ void mh_phi(const double* __restrict__ mag, const double* 
     for (int j = 0; j < 3; j++) {
         int le[3] = {c[0], c[1], c[2]};
         le[j] -= 1;
-        r -= (mh_edge_flux(mag, vm, n, nv, j, c) - mh_edge_flux(mag, vm, n, nv, j, le)) / h;
+        r -= (mh_edge_flux(mag, vm, MH_BOX(n), nv, j, c) - mh_edge_flux(mag, vm, MH_BOX(n), nv, j, le)) / h;
     }
-    long st[3] = {(long)n * n, (long)n, 1};
+    long st[3] = MH_STRIDES(n);
 #define FB(j, d) (vm[(p + (long)(d) * st[j]) * VMSZ + VMBE + (j)] * mag[3 * nv + p + (long)(d) * st[j]])
     for (int j = 0; j < 3; j++) {
         double d = m[VMBE + j] < 0.0 ? (FB(j, -2) - 4.0 * FB(j, -1) + 3.0 * FB(j, 0)) / (2.0 * h) : (-FB(j, 2) + 4.0 * FB(j, 1) - 3.0 * FB(j, 0)) / (2.0 * h);
@@ -966,9 +1013,9 @@ extern "C" __global__ void mh_phi(const double* __restrict__ mag, const double* 
 }
 
 // CellFluid::stress_energy_points with the field, first half (11 per cell)
-extern "C" __global__ void mh_stress_cells(const double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, double* __restrict__ cs, int nc, double gamma,
+extern "C" __global__ void mh_stress_cells(const double* __restrict__ q, const double* __restrict__ met, const double* __restrict__ bc, double* __restrict__ cs, BRICK int nc, double gamma,
                                            const double* __restrict__ ye, const double* __restrict__ lt, int tab) {
-    long ncells = (long)nc * nc * nc;
+    long ncells = FC_STORED(nc);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     double qq[7];
@@ -1022,18 +1069,18 @@ __device__ __forceinline__ int mh_weights(int ci, int base, int staggered, int n
 
 // FluidTree::fill_ghosts for the magnetic state: thread t = k·nv + p, every existing, inactive entry of a refined
 // box from its parent's state at the time weights (fluid_tree::prolong_mag)
-extern "C" __global__ void mh_ghosts(double* __restrict__ mag, int nc, const double* __restrict__ m_old, const double* __restrict__ m_new, int pnc, int offx, int offy, int offz,
+extern "C" __global__ void mh_ghosts(double* __restrict__ mag, BRICK int nc, const double* __restrict__ m_old, const double* __restrict__ m_new, PATCH_IN int pnc, int offx, int offy, int offz,
                                      double w_old, double w_new, int ghost) {
     int n = nc + 1, pn = pnc + 1;
-    long nv = (long)n * n * n, pnv = (long)pn * pn * pn;
+    long nv = MH_STORED(n), pnv = MH_PARENTS(pn);
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= 4 * nv) return;
     int k = t / nv;
     long p = t % nv;
-    int c[3] = {(int)(p / ((long)n * n)), (int)((p / n) % n), (int)(p % n)};
+    int c[3] = MH_COORDS(p, n);
     bool exists, active;
     mh_entry(nc, ghost, c, k, &exists, &active);
-    if (!exists || active) return;
+    if (!exists || active || !MH_OWNED(c)) return;
     int off[3] = {offx, offy, offz};
     int wi[3][4];
     double ww[3][4];
@@ -1043,7 +1090,7 @@ extern "C" __global__ void mh_ghosts(double* __restrict__ mag, int nc, const dou
     for (int x = 0; x < len[0]; x++)
         for (int y = 0; y < len[1]; y++)
             for (int z = 0; z < len[2]; z++) {
-                long q = ((long)wi[0][x] * pn + wi[1][y]) * pn + wi[2][z];
+                long q = MH_IN_PARENT(wi[0][x], wi[1][y], wi[2][z], pn);
                 double pm = w_old * m_old[k * pnv + q] + w_new * m_new[k * pnv + q];
                 s += ww[0][x] * ww[1][y] * ww[2][z] * pm;
             }
@@ -1078,13 +1125,14 @@ extern "C" __global__ void mh_restrict(double* __restrict__ pmag, const double* 
 
 // fluid_tree::extrapolate_mag, one step: layer m of side (0: +, 1: −) along axis a, every component; thread
 // t = (k·n + jb)·n + jc over the face (entries outside a component's lattice skip)
-extern "C" __global__ void mh_extrapolate(double* __restrict__ mag, int nc, int g, int m, int side, int a) {
+extern "C" __global__ void mh_extrapolate(double* __restrict__ mag, BRICK int nc, int g, int m, int side, int a) {
     int n = nc + 1;
-    long nv = (long)n * n * n;
+    long nv = MH_STORED(n);
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= 4L * n * n) return;
-    int k = t / ((long)n * n), jb = (t / n) % n, jc = t % n;
     int b = (a + 1) % 3, c = (a + 2) % 3;
+    const int nb = MH_SIDE(b, n), nd = MH_SIDE(c, n);
+    if (t >= 4L * nb * nd) return;
+    int k = t / ((long)nb * nd), jb = MH_FIRST(b) + (t / nd) % nb, jc = MH_FIRST(c) + t % nd;
     int la = a == k ? nc : n, lb = b == k ? nc : n, lc = c == k ? nc : n;
     if (jb >= lb || jc >= lc) return;
     int dst, i1, i2;
@@ -1098,6 +1146,7 @@ extern "C" __global__ void mh_extrapolate(double* __restrict__ mag, int nc, int 
     x[b] = jb;
     x[c] = jc;
     x[a] = dst;
+    if (!MH_OWNED(x)) return;
     long pd = k * nv + VIDX(x);
     x[a] = i1;
     long p1 = k * nv + VIDX(x);

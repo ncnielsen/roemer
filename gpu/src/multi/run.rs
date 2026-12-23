@@ -6,10 +6,10 @@ use super::layout::{BoxAt, LevelPlan, Spot};
 use super::machine::{Layer, Machine};
 use super::pair::Partner;
 use super::periodic::PeriodicPlan;
-use super::{memory, model, planner, BlockedPeriodic, BlockedTree, Options, Patience};
+use super::{memory, model, planner, star, BlockedFluidTree, BlockedPeriodic, BlockedTree, Options, Patience};
 use crate::{device, Gpu};
 use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
-use numerical_relativity::run::cards::{Cards, Which};
+use numerical_relativity::run::cards::{self, Cards, Which};
 use numerical_relativity::run::machine::Machine as Set;
 use numerical_relativity::run::registry::Registry;
 use numerical_relativity::run::runfile::RunFile;
@@ -51,6 +51,17 @@ pub fn cosmo_stepper(ev: &CosmoEvolver, cards: &Cards) -> Result<Box<dyn CosmoSt
         return crate::cosmology::cosmo_stepper(ev);
     }
     Ok(Box::new(BlockedPeriodic::on_cards(ev, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?)?))
+}
+
+/// The stars `ft` on the cards of `rf`: [`crate::GpuFluidTree`] on the first card alone, else [`BlockedFluidTree`].
+pub fn fluid_stepper(ft: &FluidTree, rf: &RunFile) -> Result<Box<dyn RefinedFluidStepper>, String> {
+    let cards = &rf.evolution.cards;
+    // (also for one card: a machine without any says so)
+    numbers(cards)?;
+    if cards.first_card_only() {
+        return crate::fluid_tree::fluid_tree_stepper(ft, &rf.evolution.gpu_memory);
+    }
+    Ok(Box::new(BlockedFluidTree::on_cards(ft, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?)?))
 }
 
 /// The numbers `[device] machine` gives.
@@ -137,7 +148,7 @@ pub fn forecast(boxes: &[Vec<Cube>], m: &Machine) -> Result<Forecast, String> {
     Ok(Forecast { fits, seconds: seconds(m), computing: seconds(&m.with_instant_copies()), memory: memory::quick_bytes(&plans, m.fields, true, cards), sent: 8 * m.fields * points, plans })
 }
 
-/// Every box with its parent.
+/// Every box with its parent: the one of the level above that holds its centre.
 pub(super) fn boxes_at(boxes: &[Vec<Cube>]) -> Vec<Vec<BoxAt>> {
     let mut all: Vec<Vec<BoxAt>> = Vec::new();
     for level in boxes {
@@ -225,6 +236,19 @@ pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
         let mut lines = m.describe();
         lines.push(format!("on {asked} card{}: {}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, describe_blocks(std::iter::once(&plan.spots[..]), asked), each.join(" + ")));
         lines.extend(planner::check_cards(&bytes, &m).err().map(|e| format!("warning: {e}; roemer run stops there")));
+        return Ok(with_warning(lines, cards, present));
+    }
+    if let Some(star) = cards::star_memory(rf) {
+        let run = star::Physics { ghost: star.ghost, table: star.table, fixed: star.fixed, field: star.field, leakage: star.leakage, m1: star.m1, reflux: true, newrad: true };
+        let m = numbers_for_check(cards, asked, own, crate::fluid_tree::NF, &star::z4c_source())?;
+        let mut lines = m.describe();
+        let options = Options { block_points: cards.block_points, ..Options::default() };
+        for (when, boxes) in registry.box_layouts(rf).map_err(|e| e.to_string())? {
+            let (blocks, bytes) = star::bytes(&boxes_at(&boxes), run, &options, &m.speeds())?;
+            let each: Vec<String> = bytes.iter().map(|&b| size(b)).collect();
+            lines.push(format!("on {asked} card{} {when}: {blocks}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, each.join(" + ")));
+            lines.extend(planner::check_cards(&bytes, &m).err().map(|e| format!("warning: {when}: {e}; roemer run stops there")));
+        }
         return Ok(with_warning(lines, cards, present));
     }
     let matter = registry.matter_of(rf).map_err(|e| e.to_string())?;

@@ -569,14 +569,15 @@ impl<T> KernelArg for CudaViewMut<'_, T> {
 pub trait PushKernelArg<A> {
     fn arg(&mut self, a: A) -> &mut Self;
 }
-impl<T: KernelArg + ?Sized> PushKernelArg<&T> for LaunchArgs<'_> {
-    fn arg(&mut self, a: &T) -> &mut Self {
+// (an argument stays borrowed until the launch, as with CUDA's builder)
+impl<'a, T: KernelArg + ?Sized> PushKernelArg<&'a T> for LaunchArgs<'a> {
+    fn arg(&mut self, a: &'a T) -> &mut Self {
         self.args.push(a.bits());
         self
     }
 }
-impl<T: KernelArg + ?Sized> PushKernelArg<&mut T> for LaunchArgs<'_> {
-    fn arg(&mut self, a: &mut T) -> &mut Self {
+impl<'a, T: KernelArg + ?Sized> PushKernelArg<&'a mut T> for LaunchArgs<'a> {
+    fn arg(&mut self, a: &'a mut T) -> &mut Self {
         self.args.push(a.bits());
         self
     }

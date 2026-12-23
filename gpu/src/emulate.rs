@@ -22,6 +22,8 @@ use std::ops::Range;
 use std::sync::Arc;
 
 mod queue;
+#[cfg(test)]
+pub(crate) mod work;
 use queue::Queue;
 pub use queue::run_ahead;
 
@@ -349,6 +351,9 @@ type Launcher = unsafe extern "C" fn(*mut *mut c_void, u32, u32, u32, u32, u32, 
 /// temporary directory) and load the named kernels' launchers.
 pub fn compile(_ctx: &Arc<CudaContext>, src: &str, names: &[&str]) -> Result<Vec<CudaFunction>, String> {
     use std::hash::{Hash, Hasher};
+    #[cfg(test)]
+    let code = if work::wanted() { work::translate(src, names) } else { translate(src, names) };
+    #[cfg(not(test))]
     let code = translate(src, names);
     // extra compiler flags, for controls (e.g. `-march=native -ffp-contract=fast`, which fuses a·b + c and must
     // make the GPU tests fail)
@@ -392,6 +397,8 @@ pub fn compile(_ctx: &Arc<CudaContext>, src: &str, names: &[&str]) -> Result<Vec
     let loaded = unsafe { libloading::Library::new(&copy) }.map_err(|e| format!("{}: {e}", copy.display()));
     let _ = std::fs::remove_file(&copy);
     let l: &'static libloading::Library = Box::leak(Box::new(loaded?));
+    #[cfg(test)]
+    work::connect(l);
     names
         .iter()
         .map(|n| {
@@ -825,14 +832,15 @@ impl<T> KernelArg for CudaViewMut<'_, T> {
 pub trait PushKernelArg<A> {
     fn arg(&mut self, a: A) -> &mut Self;
 }
-impl<T: KernelArg + ?Sized> PushKernelArg<&T> for LaunchArgs<'_> {
-    fn arg(&mut self, a: &T) -> &mut Self {
+// (an argument stays borrowed until the launch, as with CUDA's builder)
+impl<'a, T: KernelArg + ?Sized> PushKernelArg<&'a T> for LaunchArgs<'a> {
+    fn arg(&mut self, a: &'a T) -> &mut Self {
         self.push(a);
         self
     }
 }
-impl<T: KernelArg + ?Sized> PushKernelArg<&mut T> for LaunchArgs<'_> {
-    fn arg(&mut self, a: &mut T) -> &mut Self {
+impl<'a, T: KernelArg + ?Sized> PushKernelArg<&'a mut T> for LaunchArgs<'a> {
+    fn arg(&mut self, a: &'a mut T) -> &mut Self {
         self.push(a);
         self
     }

@@ -2,8 +2,8 @@
 //! a run's identity: the results are computationally equivalent (identical to the last bit) on any number of cards, so a
 //! checkpoint resumes on any other number.
 //!
-//! Black holes, boson stars, Proca stars, light and cosmological runs can use several cards; every other kind of run is refused by
-//! name ([`refusal`]), never run quietly on one card.
+//! Black holes, boson stars, Proca stars, light, cosmological runs and stars of fluid on refinement trees can use several cards; every
+//! other kind of run is refused by name ([`refusal`]), never run quietly on one card.
 
 use crate::mesh::refinement_tree::{Cube, RefinedTree};
 use crate::run::registry::Registry;
@@ -146,7 +146,7 @@ impl Cards {
     /// asked for.
     pub fn refused_for(&self, what: &str) -> Option<String> {
         (!self.first_card_only()).then(|| {
-            format!("[device] gpus, block_points, computers: {what} run on the first card only (gpus = 1); several cards, another card or blocks are for black holes, boson stars, Proca stars and light on a radiative grid and for cosmological runs, another computer for black holes and Maxwell fields")
+            format!("[device] gpus, block_points, computers: {what} run on the first card only (gpus = 1); several cards, another card or blocks are for black holes, boson stars, Proca stars and light on a radiative grid, for cosmological runs, and for stars on refinement trees ([grid] levels > 1), with a magnetic field or with a table; another computer for black holes and Maxwell fields")
         })
     }
 }
@@ -163,11 +163,14 @@ impl std::fmt::Display for Which {
 
 /// Why `rf` cannot use the cards it asks for, if it cannot: its kind of run is evolved on the first card only.
 pub fn refusal(rf: &RunFile) -> Option<String> {
+    let one_computer = |what: &str| (!rf.evolution.cards.computers.is_empty()).then(|| format!("[device] computers: {what} use the cards of one computer; another computer is for black holes and Maxwell fields"));
     let what = if crate::spacetime::cosmology::run::is_cosmological(rf) {
-        let other = !rf.evolution.cards.computers.is_empty();
-        return other.then(|| "[device] computers: cosmological runs use the cards of one computer; another computer is for black holes and Maxwell fields".to_string());
+        return one_computer("cosmological runs");
     } else if crate::run::runner::refined_fluid_run(rf) {
-        "stars on refinement trees"
+        if !rf.evolution.gpu_memory.ram_expansion {
+            return one_computer("stars");
+        }
+        "stars with ram_expansion"
     } else if rf.initial_data.is_star() {
         "stars on one level"
     } else if rf.grid.periodic {
@@ -178,10 +181,33 @@ pub fn refusal(rf: &RunFile) -> Option<String> {
     rf.evolution.cards.refused_for(what)
 }
 
+/// What the memory of stars on refinement trees depends on, beside their boxes.
+#[derive(Clone, Copy, Debug)]
+pub struct StarMemory {
+    /// Layers of ghost cells inside a refined box.
+    pub ghost: usize,
+    /// Values of the tabulated equation of state, if there is one.
+    pub table: Option<usize>,
+    /// The spacetime does not evolve.
+    pub fixed: bool,
+    /// There is a magnetic field.
+    pub field: bool,
+    /// There are neutrinos: with leakage, with the M1 transport.
+    pub leakage: bool,
+    pub m1: bool,
+}
+
+/// [`StarMemory`] of `rf`, a run of stars on refinement trees; None for other runs.
+pub fn star_memory(rf: &RunFile) -> Option<StarMemory> {
+    let table = || crate::run::runner::table_spec(rf).and_then(|e| e.build().ok()).and_then(|e| if let crate::hydro::eos::Eos::Tabulated(t) = e { Some(t.table.data.len()) } else { None });
+    let scheme = rf.sections.get("neutrinos").and_then(|t| t.get("scheme")).and_then(|v| v.as_str());
+    crate::run::runner::refined_fluid_run(rf).then(|| StarMemory { leakage: scheme == Some("leakage"), m1: scheme == Some("m1"), ghost: rf.evolution.fluid_scheme.ghost(), table: table(), fixed: rf.evolution.cowling, field: rf.evolution.mhd.is_some() })
+}
+
 /// What a layout is, and its boxes per level.
 pub type Layout = (&'static str, Vec<Vec<Cube>>);
 
-/// The boxes of a vacuum run as they are laid out at the start and, if it has a chain of boxes per puncture, once those
+/// The boxes of a run on a refinement tree as they are laid out at the start and, if it has a chain of boxes per puncture, once those
 /// have merged on every level, as large as they can get: what each is, and its boxes per level. Sizes only: no grid is made, so a run for a larger
 /// machine can be planned here.
 pub fn layouts(rf: &RunFile, reg: &Registry) -> Result<Vec<Layout>, String> {
@@ -303,9 +329,17 @@ mod tests {
         let grid = "[grid]\nspacing = 0.5\npoints = 41\n";
         let end = "[evolution]\nt_end = 1.0\n";
         let star = format!("{grid}[initial_data]\nkind = \"tov\"\nk = 100.0\ngamma = 2.0\nrho_c = 1.28e-3\n{end}");
+        let refined = star.replace("points = 41\n", "points = 41\nlevels = 2\n");
+        let dir = std::env::temp_dir().join(format!("nr_cards_table_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (file, model) = (dir.join("table.h5"), crate::hydro::eos::tabulated::model::IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 });
+        let mut table = crate::hydro::eos::tabulated::synthetic(model, [121, 41, 21], 1e-3);
+        table.set_composition(crate::hydro::neutrinos::model_composition);
+        table.write_stellarcollapse(&file, 0.0).unwrap();
+        let eos = format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.001\n", file.display());
+        let hot = format!("{}{eos}", refined.replace("k = 100.0\ngamma = 2.0\n", ""));
         let cases = [
             (star.clone(), "stars on one level"),
-            (star.replace("points = 41\n", "points = 41\nlevels = 2\n"), "stars on refinement trees"),
             (format!("{}[initial_data]\nkind = \"flat\"\n{end}", grid.replace("points = 41\n", "points = 41\nboundary = \"periodic\"\n")), "runs on a periodic grid"),
         ];
         for (body, name) in &cases {
@@ -317,13 +351,21 @@ mod tests {
         }
         let hole = format!("{grid}[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.25, 0.25, 0.25]\n{end}");
         let universe = "[grid]\npoints = 32\nspacing = 0.2\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n";
-        for body in [&hole, universe] {
+        let e = gpu(&refined, "gpus = 2\nram_expansion = \"auto\"").map(|_| ()).unwrap_err();
+        assert!(e.contains("stars with ram_expansion run on the first card only"), "{e}");
+        let field = "[fluid]\nmhd = true\na_b = 1.0\n";
+        let (magnetised, one_level) = (format!("{refined}{field}"), format!("{star}{field}"));
+        let [leaking, radiating] = ["leakage", "m1"].map(|scheme| format!("{hot}[neutrinos]\nscheme = \"{scheme}\"\n"));
+        for body in [&hole, universe, &refined, &hot, &magnetised, &one_level, &leaking, &radiating] {
             assert_eq!(gpu(body, "gpus = 2").unwrap().evolution.cards.which, Which::Count(2));
             assert_eq!(gpu(body, "gpus = \"all\"").unwrap().evolution.cards.which, Which::All);
             assert_eq!(gpu(body, "gpus = [1]").unwrap().evolution.cards.which, Which::List(vec![1]));
         }
-        let e = gpu(universe, "computers = [\"10.0.0.2:4040\"]").map(|_| ()).unwrap_err();
-        assert!(e.contains("cosmological runs use the cards of one computer"), "{e}");
+        for (body, name) in [(universe, "cosmological runs"), (&refined[..], "stars"), (&radiating, "stars")] {
+            let e = gpu(body, "computers = [\"10.0.0.2:4040\"]").map(|_| ()).unwrap_err();
+            assert!(e.contains(&format!("{name} use the cards of one computer")), "{e}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
         let e = gpu(&universe.replace("[evolution]", "[cosmology]\nexterior = \"flrw\"\n[evolution]"), "gpus = 2").map(|_| ()).unwrap_err();
         assert!(e.contains("exterior"), "{e}");
     }
