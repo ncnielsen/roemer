@@ -27,6 +27,10 @@ All notable changes are recorded here. The format follows
   spacetime that expands far enough: a universe is wrong from a scale factor of 1000 on (at 1500 the scale factor by 68 %). The log now says it once and the output's attribute `chi_floor`
   counts it (`spacetime::chi_floor`); `roemer testbed` prints it and writes it to the provenance file; `roemer check` warns of a universe that grows past 1000. The floor's value and
   all results are unchanged.
+- **A cosmological run says when its time step does not follow the expansion.** With `[cosmology] hubble_courant = 0.1` the scale factor was 3 % wrong at 100 and 54 % at 600,
+  without a word. `roemer check`, and the run at its start, now step one point of a homogeneous universe with the run's own time steps and compare it with the exact solution
+  (milliseconds). Above 10⁻³ in the scale factor or the Hubble rate they warn, with a `hubble_courant` that is good, and the output has the attribute `background_error`. Results are unchanged;
+  the default 0.01 is good. In code `cosmology::background`.
 - **`[evolution] impose_algebraic_constraints = true`** imposes det γ̃ = 1 and tr Ã = 0, the algebraic constraints of the conformal variables, after every
   step (off by default; without it every result is identical to the last bit). For Z4c, CCZ4, Z4cc and BSSN on one grid and refined levels, in vacuum and with matter, on the
   processor and the GPU, several cards and RAM expansion included. γ̃ is rescaled and the trace taken out of Ã; χ and K̂ are not changed. In code

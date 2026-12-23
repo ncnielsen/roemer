@@ -44,6 +44,7 @@ use crate::run::{Env, Need, ObserveCx, Observer, ObserverSlot, Restore, SlotLayo
 use crate::run::runfile::{InitialDataSpec, RunFile};
 use crate::spacetime::chi_floor::FloorCount;
 use crate::spacetime::damping::{DampingLimit, DampingLoad};
+use super::background::{good_hubble_courant, BackgroundError, BACKGROUND_ATTR};
 use std::path::Path;
 
 /// The initial-data kinds of a cosmological run.
@@ -286,6 +287,35 @@ pub fn expected_damping_load(rf: &RunFile) -> Option<DampingLoad> {
     loads.max_by(|a, b| a.number().total_cmp(&b.number()))
 }
 
+/// The Z4c parameters a cosmological run file evolves with.
+fn params_of(rf: &RunFile) -> crate::spacetime::z4c::Z4cParams {
+    let p = rf.gauge.params;
+    super::cosmo_params(p.formulation, p.damping.kappa1, p.damping.kappa2)
+        .with_damping_divided_by_lapse(p.damping.divide_by_lapse)
+        .with_impose_algebraic_constraints(p.impose_algebraic_constraints)
+}
+
+/// The warning (of `roemer check`, and of the run at its start) that the run's time steps do not follow the expansion of a
+/// homogeneous universe ([`super::background`]), with a `hubble_courant` that does; and the text of the output's attribute.
+pub fn expected_background_error(rf: &RunFile) -> Option<(String, String)> {
+    if !is_cosmological(rf) {
+        return None;
+    }
+    // (a constraint damping too strong for the step upsets the one point too: it has its own warning, with its own cure)
+    if expected_damping_load(rf).is_some_and(|l| l.unstable()) {
+        return None;
+    }
+    let spec = CosmologySpec::of(rf).ok()?;
+    let steps = |c: f64| schedule(&spec.gauge, spec.length / rf.grid.points as f64, rf.evolution.courant, c, rf.evolution.t_end).1;
+    let params = params_of(rf);
+    let text = BackgroundError::of(params, spec.gauge, &steps(spec.hubble_courant)).text()?;
+    let cure = match good_hubble_courant(params, spec.gauge, spec.hubble_courant, steps) {
+        Some(c) => format!("use [cosmology] hubble_courant = {c} or less"),
+        None => "use a much smaller [cosmology] hubble_courant".into(),
+    };
+    Some((format!("warning: the time step is too long for the expansion: {text}; {cure}"), text))
+}
+
 /// What `roemer check` says of a universe that grows until χ = 1/a_ref² is below the floor of the right-hand side.
 pub fn expected_chi_floor(rf: &RunFile) -> Option<String> {
     if !is_cosmological(rf) {
@@ -340,10 +370,7 @@ pub fn memory_gb(rf: &RunFile) -> f64 {
 
 /// The evolver a cosmological run file starts from.
 pub fn initial_state(rf: &RunFile, spec: &CosmologySpec) -> CosmoEvolver {
-    let p = rf.gauge.params;
-    let params = super::cosmo_params(p.formulation, p.damping.kappa1, p.damping.kappa2)
-        .with_damping_divided_by_lapse(p.damping.divide_by_lapse)
-        .with_impose_algebraic_constraints(p.impose_algebraic_constraints);
+    let params = params_of(rf);
     let mut ev = match &spec.bump {
         Some(b) => super::initial::bump(rf.grid.points, spec.length, b, params, rf.evolution.dissipation, spec.gauge),
         None => build(rf.grid.points, spec.length, spec.curvature.as_ref(), params, rf.evolution.dissipation, spec.gauge),
@@ -377,6 +404,8 @@ pub struct CosmoSystem {
     pub dts: Vec<f64>,
     gpu: Option<Box<dyn CosmoStepper>>,
     make_gpu: Option<(std::sync::Arc<dyn crate::run::runner::Backend>, RunFile)>,
+    /// The warning and the attribute's text of [`expected_background_error`].
+    background: Option<(String, String)>,
 }
 
 impl CosmoSystem {
@@ -385,7 +414,7 @@ impl CosmoSystem {
         let spec = CosmologySpec::of(rf)?;
         let ev = initial_state(rf, &spec);
         let (taus, dts) = schedule(&spec.gauge, ev.grid.h(), rf.evolution.courant, spec.hubble_courant, rf.evolution.t_end);
-        Ok(Self { ev, spec, taus, dts, gpu: None, make_gpu: None })
+        Ok(Self { ev, spec, taus, dts, gpu: None, make_gpu: None, background: expected_background_error(rf) })
     }
 
     /// The final step.
@@ -415,6 +444,13 @@ impl System for CosmoSystem {
         self.gpu.is_some()
     }
     fn start(&mut self, env: &mut Env) -> Result<(), String> {
+        // (a resumed run has the attribute from its checkpoint and has said it before)
+        if let Some((warning, text)) = &self.background
+            && env.out.attr(BACKGROUND_ATTR).is_none()
+        {
+            env.log(&format!("{}: {warning}", env.name));
+            env.out.set_attr(BACKGROUND_ATTR, text);
+        }
         if let Some((b, rf)) = self.make_gpu.take() {
             env.log(&format!("{}: evolving on the GPU", env.name));
             let stepper = b.cosmology(&self.ev, &rf)?;

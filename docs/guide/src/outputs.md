@@ -104,6 +104,12 @@ A few points at a puncture are normal. Many points, or any in a spacetime withou
 equations from the first time given: see [cosmology](cosmology.md) for a universe that grows a thousandfold. `roemer testbed` writes the
 same line to its provenance file.
 
+## The time step of a universe: the `background_error` attribute
+
+Only in a cosmological run whose time steps do not follow the expansion: when a homogeneous universe stepped as the run passes a
+relative error of 10⁻³ in the scale factor or the Hubble rate, the largest error, and the errors at the end
+([cosmology](cosmology.md)).
+
 ## 3D output and visualisations: the `fields` observer
 
 Numbers tell you what happened; pictures let you see it. A `fields` observer in a

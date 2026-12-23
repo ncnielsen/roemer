@@ -39,6 +39,13 @@ resolves the rapid early expansion: it keeps Δ ln a_ref = 0.01 per step until t
 dissipation make no assumption about K: with BSSN there is no damping at all, and Z4c's damping terms scale with
 the lapse.
 
+**The error of the time step.** The error of the scale factor goes as C_H⁴ and grows as a_ref²: with C_H = 0.01 it is 3.5·10⁻⁶ at a_ref = 100
+and 1.4·10⁻⁴ at the 628 of the papers' runs, but with C_H = 0.1 it is 3 % at 100 and 54 % at 600. `roemer check`, and the run when it starts,
+step one point of a homogeneous universe with the run's own time steps, and compare it with the exact solution. If the scale factor or the
+Hubble rate is off by more than 10⁻³ at any time, they warn and name a `hubble_courant` that is good, and the output has the attribute `background_error`.
+In a perturbed universe (A_ζ = 10⁻²) the proper-volume scale factor changed with the time step as this estimate says, to 1 %. It does not see the error of the grid
+spacing, nor that of waves and sound, which `courant` limits.
+
 **The largest scale factor is 1000.** χ = 1/a_ref², and the evolution uses no χ below 10⁻⁶. In a homogeneous test universe the scale
 factor is right to 3.5·10⁻⁴ at a_ref = 1000, too large by 1 % at 1100 and by 68 % at 1500. `roemer check` warns of a run whose a_ref passes 1000 before `t_end`, and
 the run says when it happens ([outputs](outputs.md)).
