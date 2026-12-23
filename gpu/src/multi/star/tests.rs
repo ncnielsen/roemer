@@ -992,12 +992,33 @@ fn two_stars_on_several_cards_have_the_processors_constraints() {
     run_on_cards_and_processor("two_stars", &text, &["fluid", "constraints"], true);
 }
 
-/// One star whose box follows it: the `constraints` shell lies about that box; it moves by a coarse cell on the way.
+/// A star that crosses the middle of a coarse cell on the way; its box follows it.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+const FOLLOWED: &str = "format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\nfollow = 1\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [0.0, 0.4, 0.0]\nvelocity = [0.0, 0.5, 0.0]\n[evolution]\nt_end = 1.5\n[[observe]]\nkind = \"track\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.25\n";
+
+/// One star whose box follows it: the `constraints` shell lies about that box, which moves by a coarse cell.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
 fn a_followed_star_on_several_cards_has_the_processors_constraints() {
-    let text = "format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\nfollow = 1\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [0.0, 0.4, 0.0]\nvelocity = [0.0, 0.5, 0.0]\n[evolution]\nt_end = 1.5\n[[observe]]\nkind = \"track\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.25\n";
-    run_on_cards_and_processor("followed_star", text, &["track", "constraints"], true);
+    run_on_cards_and_processor("followed_star", FOLLOWED, &["track", "constraints"], true);
+}
+
+/// The same on one card, stopped and resumed. The box does move: where it stands still the first row is the same and the last
+/// is not.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn a_followed_star_on_one_card_has_the_processors_constraints() {
+    use numerical_relativity::run::{output::RunOutput, runfile::parse, runner::{run_with, RunOptions}};
+    crate::refusal_tests::run_file_on_both("followed_star", FOLLOWED, &["track", "constraints"]);
+    let dir = std::env::temp_dir().join(format!("nr_followed_{}", std::process::id()));
+    let rows = |name: &str, text: &str| {
+        run_with(&parse(text).unwrap(), name, &dir, &[], &RunOptions::default(), |_| {}).unwrap();
+        RunOutput::read(&dir.join(format!("{name}.h5"))).unwrap().series("constraints").unwrap().rows.clone()
+    };
+    let (moves, stands) = (rows("moves", FOLLOWED), rows("stands", &FOLLOWED.replace("follow = 1\n", "")));
+    println!("{moves:?}\n{stands:?}");
+    assert!(moves[0] == stands[0] && moves.last() != stands.last());
+    std::fs::remove_dir_all(&dir).ok();
 }
 
 /// F4-f: GR24's run on two cards, and stopped there, on three, and on the processor.

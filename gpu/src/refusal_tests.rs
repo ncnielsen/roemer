@@ -40,7 +40,7 @@ fn differing(a: &Z4cGrid, b: &Z4cGrid) -> usize {
 
 /// A run file on the processor, on the GPU, and stopped and resumed on the GPU: every series and every 3D output of
 /// the same bits.
-fn run_file_on_both(tag: &str, text: &str, series: &[&str]) {
+pub(crate) fn run_file_on_both(tag: &str, text: &str, series: &[&str]) {
     use numerical_relativity::run::output::RunOutput;
     use numerical_relativity::run::runner::{run_with, RunOptions};
     let base = std::env::temp_dir().join(format!("nr_gpu_{tag}_{}", std::process::id()));
