@@ -700,6 +700,41 @@ The Author's requirement: every number the planner uses is detected or measured 
 
 If P-a is missed, the cause is looked for before the planner is trusted; until then the log says that its prediction is unreliable.
 
+**Results (23 December, in emulation; no part of this has run on a real card)**
+
+| Mark | Result |
+|---|---|
+| P-a | **not run** (needs the cards). A rehearsal with numbers recorded on the RTX 4090 on 22 December: launch and point from single blocks of 24³, 32³ and 97³ (S0) give 94.8 µs and 13.2 ns; R1's step is then predicted as 1.787 s apart (measured 1.842 s, −3.0 %) and 6.311 s merged (measured 6.307 s, +0.1 %). The time per band point (18.6 ns) was fitted to the merged step, so the second figure is no independent check, and the first only in part |
+| P-b | **not run** (needs both cards and the cable) |
+| P-c | **time not run**; memory by count, not observed on a card: the largest timed block takes 166 MB with 22 fields and at most 189 MB (30 fields), and the side is reduced so that it stays below 190 MB. It is freed before the copies are timed (16 MB) |
+| P-d | **not run** (needs an idle card) |
+| P-e | met: a card ten times slower gets no part, copies a hundred times slower leave everything on one card, the saved set shares every level; two steps of the small tree, **0 of 6 139 958 values differ** each time. The same with two processes over a socket, for measured numbers, a quick cable and a very slow one |
+| P-f | met: too little memory of a card (given, and as the emulated driver reports it) or of the processor, on either computer, stops the run before its first step; the error names the computer, the need and what is free, with the source of that number |
+| P-g | met: a test reads the sources that plan (`model.rs`, `planner.rs`, `layout.rs`, `cuts.rs`, `tree.rs`, `run.rs`, `pair.rs`, `stage.rs`). It finds no such constant, and the saved set only where `roemer check` plans without a card |
+| P-h | **not run** (needs the cards) |
+
+The log and `roemer check` say with every prediction that it has not yet been checked against measured steps. That sentence goes when P-a is met.
+
+The marks that need a card are one ignored test, `multi::planner::tests::the_planners_marks_on_real_cards`. It prints the prediction before it steps, a verdict for every mark, and fails at the end if one is missed. Nothing else may run on the cards:
+
+```sh
+# P-a, P-c, P-d, P-h on each card of a computer (AMD: --features hip)
+NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --ignored --nocapture --test-threads=1 the_planners_marks_on_real_cards
+# also P-b, and P-h on both; the other computer waits at ADDRESS:PORT for runs (it must accept one after another)
+NR_OTHER_COMPUTER=ADDRESS:PORT NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --ignored --nocapture --test-threads=1 the_planners_marks_on_real_cards
+```
+
+**Different from the design above**
+
+- A run on one card (`gpus = 1`) does not measure: it does not use the blocks.
+- The cable is timed with the first card of each computer only; with several cards in one of them the others are taken to be the same.
+- "What limits the run" is decided by asking what copies at no cost would save, other cuts included: more than 10 % means the copies (or the network), less means the cards' speed. The 10 % is a choice of words, no part of the plan.
+- Where a card's memory is too small for its share, its share and then the blocks are made smaller. The first plans that fit are compared and the quickest is taken; it is not a search of all plans.
+- `roemer check` times the cards that are there. It takes a missing card to be like the first one, with the saved connections (assumed 40 µs and 15 GB/s, never measured), and uses the saved set for everything only with no card at all; each number is labelled with its source.
+- The estimate of a card's memory while planning is counted from the bricks alone, not from the exact lists: the same to the byte in the four plans compared, and planning R1's merged boxes takes 0.0 to 6.6 ms on 1 to 4 cards.
+- R-e (4h, choosing in under 50 ms) could not be judged on the busy laptop: 68 to 199 ms with this code and 70 to 175 ms with the code before it, taken in turn at a load of about 14 on 4 cores. It has to be repeated on an idle computer.
+- The 0.2 s limit on a move in `memory_is_as_estimated_and_moves_are_quick` was missed too on the busy laptop (0.19 to 0.29 s merged). Planning is at most 6.6 ms of that. The code before this step was not timed beside it, so this also has to be repeated on an idle computer.
+
 ### 4p. Must every border be sent at every stage? Three ways to send less (23 December)
 
 A border at 193³ is 20 MB each way and stage, 63 ms at 2.5 Gb/s. The first two ways keep every bit; the third does not.
