@@ -270,6 +270,32 @@ pub fn flux_from_integrals(sphere: &crate::analysis::sphere::SphereQuadrature, i
     (power, torque)
 }
 
+fn twiddles(n: usize) -> Vec<(f64, f64)> {
+    (0..n).map(|m| {
+        let a = 2.0 * std::f64::consts::PI * m as f64 / n as f64;
+        (a.cos(), a.sin())
+    }).collect()
+}
+
+/// Forward: c_k = (1/N) Σ_j x_j e^{−2πi jk/N}.
+fn coefficients(series: &[[f64; 2]], tw: &[(f64, f64)]) -> Vec<[f64; 2]> {
+    let n = series.len();
+    (0..n).map(|k| {
+        let (mut re, mut im) = (0.0, 0.0);
+        for (j, x) in series.iter().enumerate() {
+            let (c, s) = tw[(j * k) % n];
+            re += x[0] * c + x[1] * s;
+            im += x[1] * c - x[0] * s;
+        }
+        [re / n as f64, im / n as f64]
+    }).collect()
+}
+
+/// The Fourier coefficients of a complex series, as [`ffi_integrals`] takes them.
+pub(crate) fn dft(series: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    coefficients(series, &twiddles(series.len()))
+}
+
 /// Fixed-frequency integration (Reisswig & Pollney, CQG 28, 195015, 2011) of
 /// a complex time series sampled every `dt`: with Ψ(t) = Σ c_k e^{iω_k t},
 /// ```text
@@ -281,20 +307,8 @@ pub fn flux_from_integrals(sphere: &crate::analysis::sphere::SphereQuadrature, i
 /// periodic, so it should start and end near zero.
 pub fn ffi_integrals(series: &[[f64; 2]], dt: f64, omega0: f64) -> (Vec<[f64; 2]>, Vec<[f64; 2]>) {
     let n = series.len();
-    let tw: Vec<(f64, f64)> = (0..n).map(|m| {
-        let a = 2.0 * std::f64::consts::PI * m as f64 / n as f64;
-        (a.cos(), a.sin())
-    }).collect();
-    // forward: c_k = (1/N) Σ_j x_j e^{−2πi jk/N}
-    let coef: Vec<[f64; 2]> = (0..n).map(|k| {
-        let (mut re, mut im) = (0.0, 0.0);
-        for (j, x) in series.iter().enumerate() {
-            let (c, s) = tw[(j * k) % n];
-            re += x[0] * c + x[1] * s;
-            im += x[1] * c - x[0] * s;
-        }
-        [re / n as f64, im / n as f64]
-    }).collect();
+    let tw = twiddles(n);
+    let coef = coefficients(series, &tw);
     let mut c1 = vec![[0.0; 2]; n];
     let mut c2 = vec![[0.0; 2]; n];
     for k in 0..n {
