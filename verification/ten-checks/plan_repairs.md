@@ -163,6 +163,8 @@ Run: as in part 2 (Z4c, `puncture-ch`, η = 2, σ = 0.02, κ₁ = 0, Courant fac
 
 Judged by `scripts/diagnosis/judge_rho8.py OUT REFERENCES shifted`. The program takes its extremes over 400 points and the reference over 200, a difference of about 10⁻⁶ at a smooth extremum.
 
+**Result: both marks pass.** 4a: 2.22 % of the wave to T = 1000. 4b: order 3.91. On the processor, 2.1 hours on one thread.
+
 **First results.** F1 **as predicted**: with Θ taken away all four runs go on to the floor's time, 38 to 39. F2: CCZ4 **as predicted** (39 and 39), D18's system at ρ = 2 too (28 for 25), but at ρ = 1 **refuted** (20 for 21). F3: **as predicted** for three (30, 21, 25); CCZ4 at ρ = 1 **missed** (39 for 33).
 
 *A second look, before its runs (F4).* If in D18's system Θ is only held up by the violation H of the constraint, of size about αH over its damping, ten times the damping need not be enough where H grows faster than in CCZ4, but more should be.
