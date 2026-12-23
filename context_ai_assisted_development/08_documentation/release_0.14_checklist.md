@@ -30,12 +30,10 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
 
 ### 1b. The open results
 
+The head-on collision and the migration's second judgement are named as open; the findings on the star's drift, the short waves and the magnetised star are in (23 December). Nothing waits for them.
+
 | Where | What | Who fills it |
 |---|---|---|
-| changelog: intro and Known limitations; gate | the head-on collision against Sperhake et al. 2011 (soft check 1), or "still running" | iconia |
-| changelog; guide (`validation.md`, "A star in equilibrium drifts") | the cause of the drift, if found | iconia |
-| changelog; guide | the migration's second judgement (h = 0.20, about 4 h of card; may come after the release) | iconia |
-| changelog; gate; guide if the cause is known | the magnetised star's diagnosis: the two weak-field runs and the rule of amendment 3 | iconia |
 | changelog; guide (`validation.md#amd-cards`); gate; `scaling_matrix.json` (column `gpu_amd`, item A1) | the AMD suite on the RX 9070 XT, `gpu/amd/test_day.sh`; the two wordings: below; every part that fails is named as not working on AMD | laptop, with the Author (the card is there to about 5 January) |
 | changelog, "What ran on a real card"; gate; record | the RTX 4090 tests of section 2 | iconia |
 
@@ -180,10 +178,13 @@ In `/home/ncn/git/NumericalSolutionWWW` (never edit inside `<!-- gen:… -->`; t
 - [ ] **Home and history**: `data/news.json`, the release: **four comparisons that the site did not call failed now fail**, said first, not last; RAM expansion; refused keys; the two silent GPU errors repaired.
 - [ ] **Verification overview, area pages and Open problems** (`data/verification.json`: `areas` and `physics`; `verification/open-problems.html`), the eight soft checks, each with its mark, value and verdict from
       `verification/soft-checks/README.md`:
-  - *Black holes*: "An orbiting binary" (tested) → passed, against SXS and Brügmann et al.; "Head-on collision" (plausibility) → replaced by the start from 12.74M against Sperhake et al. 2011 (**TO FILL: iconia**). The value 5.56 × 10⁻⁴ M is
+  - *Black holes*: "An orbiting binary" (tested) → passed, against SXS and Brügmann et al.; "Head-on collision" (plausibility) → replaced by the start from 12.74M against Sperhake et al. 2011, "still running, open". The value 5.56 × 10⁻⁴ M is
     Sperhake et al., Table I, not Anninos et al. 1995.
   - *Neutron stars*: "Shock tube" → passed (quote the shell's velocity 0.71394, not the peak); "A star in equilibrium", "An unstable star", "A binary neutron-star merger" → failed, with second judgements beside the first. "its drift falls as the grid is refined"
-    goes; the unstable star is compared with Font et al. 2002 and Thierfelder et al. 2011, not Baiotti et al. 2005. "A single magnetised star at rest" → the diagnosis (**TO FILL: iconia**).
+    goes; the unstable star is compared with Font et al. 2002 and Thierfelder et al. 2011, not Baiotti et al. 2005. "A single magnetised star at rest" → stays failed, with the diagnosis.
+    **`verification/neutron-stars.html` must carry the same findings as the changelog**, split into shown, likely and open. It now blames the star's surface for the drift of the star in equilibrium and says that no mark was fixed. It must say instead: marks fixed before
+    the judgement, both judgements failed; two likely causes (the boundary leaves the lapse at infinity free; the entropy error of MC with HLLE inside the star), from runs at spacing 0.5. The migration: failed, its second judgement open. The
+    magnetised star: the scheme's own loss converges at order 3.7, the rest is likely work. New: the spurious magnetic field at the outer boundary, a fault, who is affected and what to do. Also there and on *Waves*: short waves trapped in refined boxes.
   - *Waves*: "Waveforms at infinity" (plausibility) → failed, the analysis and not the evolution; the memory: do not lean on the agreement of the balance law, which noise in l > 4 flattered (−6.2 % and −7.3 % over l ≤ 4, instead of
     −4.7 % and −3.1 %); no verdict changes. A line on which modes to trust.
   - *Fundamental fields*: "Two boson stars head-on" → the step at M/11.5 with dissipation 0.5: horizon at t = 112, E_rad 5 to 10 % below the published value, one coarse run, still not the published test. Film if there is one (D40).

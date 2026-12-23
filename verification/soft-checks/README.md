@@ -35,7 +35,10 @@ The first judgement stays: failed.
 | 5c mean change over 3.5–4.9 ms, spacing 0.375 | ≤ 0.77 % | 2.1 %, outside | **3.1 %, outside** | 0.5–1 %: wrong |
 
 The boundary caused the early disturbance and most of the growing oscillation: in the larger box its half range stays at about 1.0–1.3 %. What remains is a steady drift: from 2 ms on ρ_c sinks faster and faster (mean −0.6 % at 2 ms, −1.6 % at 3 ms,
-−3.5 % at 4.5 ms) while the central lapse rises (+3 %, +6 %, +9 %); the rest mass changes by 0.04 % only. Font et al.'s star at spacing 0.43 drifts by 1.1 %, upwards. The cause of the drift is not known; gauge, constraint damping, dissipation and resolution have not been varied.
+−3.5 % at 4.5 ms) while the central lapse rises (+3 %, +6 %, +9 %); the rest mass changes by 0.04 % only. Font et al.'s star at spacing 0.43 drifts by 1.1 %, upwards. **Two causes are likely**, from
+runs at spacing 0.5 made afterwards; nothing has been repeated at 0.375, so neither is shown. (a) The outer boundary condition does not hold the lapse's value at infinity: at half-width 24 the lapse at the edge rises by 3.5 % in 2.4 ms, mostly a change of
+the unit of time, not of the star. (b) The default fluid scheme (MC, HLLE) makes an entropy error inside the star: its areal radius grows by 3 % and ρ_c falls. With both removed ρ_c has changed by 0.7 % after 1.9 ms and does not drift further.
+Open: spacing 0.375, the atmosphere, and the order in the spacing. The verdict stays failed.
 
 **The migration (6).** Our star left alone expands to the published minimum (0.039 of the initial density; Font 0.038, Thierfelder 0.041) but bounces too weakly, and from
 the second maximum on its intervals between maxima are about 12 % too short. It loses 11 % of its rest mass through the boundary (Thierfelder et al.: 1–2 %).

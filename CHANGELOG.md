@@ -8,7 +8,7 @@ All notable changes are recorded here. The format follows
 
 Verification and repairs. Eight comparisons with papers had been judged without a pass mark fixed beforehand; they now have marks from the papers
 themselves, committed before the new judgement: **three pass, four fail** (a star in equilibrium, the migration of an unstable star, the binary
-neutron-star merger, the waves extrapolated to infinity) and TO FILL (one, the head-on collision). Keys of a run file that changed nothing, and grids and matter that the GPU
+neutron-star merger, the waves extrapolated to infinity) and one, the head-on collision, is still running. Keys of a run file that changed nothing, and grids and matter that the GPU
 would have evolved wrongly, are refused by name; results that no test had compared between processor and GPU, or between numbers of threads, are compared; and
 grids larger than the card's memory have one name everywhere, RAM expansion.
 
@@ -154,20 +154,33 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
 - **Four of the eight comparisons judged again fail** (`verification/soft-checks/README.md`; the marks were committed before the judgement, with the older results known):
   - *A star in equilibrium, coupled to Einstein's equations* (Font et al. 2002, Fig. 3). In a box of half-width 12 all three marks are missed: the central density changes by
     1.82 % by t = 20 (0.41 % allowed) and by 9.5 % in 4.9 ms (3.0 %), its mean by 2.1 % (0.77 %). In a box twice as wide the first is 0.13 %, inside; the other two are 4.3 % and
-    3.1 %, outside. The near boundary caused the early part. The slow drift that remains has no known cause: TO FILL (the drift's cause, if found).
+    3.1 %, outside. The near boundary caused the early part. **A slow drift over milliseconds remains.** Likely, from runs at spacing 0.5 not yet repeated at the check's 0.375, it has two causes:
+    the outer boundary condition does not hold the lapse's value at infinity (in a box of three stellar radii the lapse at the edge rises by 3.5 % in 2.4 ms, mostly a change of the unit of time, not of
+    the star; a larger box helps, roughly in proportion to its size), and the default fluid scheme (MC, HLLE) makes an entropy error inside the star, whose areal radius grows by 3 % while its central
+    density falls. With both removed the central density has changed by 0.7 % after 1.9 ms and does not drift further. No repair is in 0.14.
   - *The migration of an unstable star* (Font et al. 2002; Thierfelder et al. 2011): six of seven marks missed. The star bounces too weakly (density maxima of 0.32, 0.20, 0.17 and 0.16 of the
     initial value, where 0.42, 0.31, 0.26 and 0.23 ± 0.03 are allowed) and the later intervals are about 12 % too short. 11 % of its mass leaves through the boundary; whether that is the cause
-    is not known. TO FILL (second judgement on nested grids). The collapse to a black hole meets both of its marks.
+    is not known. Open: the second judgement, on nested grids, whose run is not finished. The collapse to a black hole meets both of its marks.
   - *The binary neutron-star merger* (Cook et al. 2023): the merger comes at 7.92 ms (7.80 ± 0.09 allowed), the frequency is 1309 Hz at N = 64 (1340 ± 20), and the times at three resolutions (8.01, 8.08,
     7.92 ms) do not converge; the amplitude is inside. The cause is not known; the three runs differ in more than their spacing. A consistent series is planned
     (`verification/neutron-star-merger/plan_series.md`).
   - *Waves extrapolated to infinity from Ψ₄* (Brügmann et al. 2008): of energy and angular momentum at orders 1 and 2 only the angular momentum at order 2 is inside. The cause is the analysis: spheres too close
     (r = 30 to 50M), records too sparse, the initial burst counted. **From spheres at r ≤ 50M expect an error of about 5 % in the energy of `roemer waves` and 10 % in the angular momentum**; the characteristic
     extraction (`roemer cce`) of the same binary at M/32 agrees with the catalogue's energy.
-- TO FILL (the head-on collision against Sperhake et al. 2011, the eighth comparison: result, or still running).
+- **The head-on collision of two black holes against Sperhake et al. 2011**, the eighth comparison, is still running and not judged: open.
 - **The marks of ten further comparisons were not committed beforehand** (gauge waves and Gowdy, the constraint-damping rates, boson and Proca stars at rest); they are called passed because they agree
   with the published behaviour or digits. Each is judged again in 0.15, with a mark committed first.
-- **The field of a magnetised star at rest decays too fast, and the loss does not shrink with resolution as required** (order 0.22, at least 1.5 required). TO FILL (the diagnosis: cause, or still open).
+- **The magnetised star at rest fails its check** (order 0.22 between two grids, at least 1.5 required), and the check stays failed.
+  - *Shown:* the scheme's own loss of magnetic energy converges. With the field 100 times weaker the same two runs lose 11.3 % (369 m) and 1.7 % (221 m) by 2.5 ms, order 3.7. At full strength they lost 24.2 % and 21.5 %.
+    The check had assumed that a star at rest keeps its field; this field is not in balance with the star and does work on it (measured directly to 1 ms at 369 m: work 4.6 % of the energy, scheme 7.6 %).
+  - *Likely:* the remaining 12.9 % and 19.8 % at 2.5 ms are that work.
+  - *Open:* the direct measurement at 2.5 ms, and a star in balance with its field at 369 m; both still running. This clears neither moving stars nor a merger: the magnetic energy of the magnetised merger stays failed and unexplained.
+- **A fault, not repaired in 0.14: the outer boundary makes a spurious magnetic field.** *Shown:* with either setting of `[fluid] a_outer`, waves of the vector potential's gauge that reach the outer boundary of level 0 leave a
+  magnetic field there that should not exist. With the default, `"extrapolate"`, and matter near the boundary it grew until the run stopped (one star, t = 306). **Affected:** runs with `[fluid] mhd = true` that go on long
+  enough for light to travel from the star to the outer boundary, above all with matter close to it. **What to do:** keep the matter and its field well inside the box, with the boundary farther away than light travels during the run if you can.
+  The failed check above is not touched (its boundary is too far away). *Open:* whether long runs of magnetised binaries are. A repair is planned for 0.15.
+- **Short waves are trapped in refined boxes.** *Shown:* the short waves seen at high l in the extraction (see Added) are too short for the box's coarser neighbour and cannot leave the box; on flat space such trapped waves can
+  grow slowly by themselves. *Likely:* the same growth on a binary. More dissipation lowers them. *Open:* what that costs the physical waves; it has not been measured on a binary.
 - **CCE is compared with one published simulation**, the R1 binary (M/32, worldtubes at r = 30 and 50), and the memory is validated at r = 30 only. The strain's late constant level is
   not fixed (no BMS frame). Trust its modes to l = 4 (see Added).
 - **Superradiance is validated at one configuration only, and narrowly** (growth rate 4.7 % low, 5 % allowed). It runs from a program, not from a run file.

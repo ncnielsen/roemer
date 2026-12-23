@@ -6,7 +6,8 @@ box of the refinement tree. It is turned on in the run file with `[fluid] mhd = 
 
 **Read this first:** in the one full comparison with a published magnetised merger (Wen et al. 2026), the growth and
 the size of the magnetic energy did **not** agree with the paper. Do not rely on the magnetic energy of a merger (see the
-[known limitations](validation.md#known-limitations-of-release-010)).
+[known limitations](validation.md#known-limitations-of-release-010)). And keep the matter and its field [far from the outer boundary](#keep-the-outer-boundary-far-away), which
+makes a spurious magnetic field.
 
 ## Why these methods
 
@@ -132,7 +133,7 @@ held and prolong the rest from the new parent.
 On level 0 the ghost layers of A_i and Φ̃ are extrapolated linearly from the active region after every stage, as
 IllinoisGRMHD does (Etienne et al. 2015, sec. 3.5, eqs. 39–40: E_{i+1} = 2E_i − E_{i−1}, the innermost ghost layer
 first, in +x, +y, +z, then −x, −y, −z, then the next layer outward). `a_outer = "fixed"` holds them at their initial
-values instead (the fluid's ghost cells on level 0 are held at the atmosphere either way).
+values instead (the fluid's ghost cells on level 0 are held at the atmosphere either way). Both have [a fault](#keep-the-outer-boundary-far-away).
 
 ## In a run file
 
@@ -174,6 +175,35 @@ run without the field at truncation level.
 The `magnetic` observer writes the magnetic energy E_mag = ½∫ W b² √γ d³x (Wen et al. 2026, eq. 3: ½∫ u^t b² √−g
 d³x), the largest and the L2 norm of the discrete ∇·B̃ and the largest |B|, over the composite grid (every box's
 active cells not covered by a finer box).
+
+## Keep the outer boundary far away
+
+**The outer boundary makes a magnetic field that should not exist.** Waves of the vector potential's gauge travel outward at the speed of light and carry no magnetic field. When they reach the boundary of level 0, they
+leave a spurious field there, with `a_outer = "extrapolate"` and with `"fixed"`. This is a fault of the boundary conditions, not physics.
+
+- **Who is affected:** every magnetised run that goes on long enough for light to travel from the star to the outer boundary, above all with matter near it.
+- **What happens (shown):** in runs of a star on one level, with the boundary 1.06 to 1.09 stellar radii from the centre, the spurious field with `"extrapolate"`, the default, grew until the run stopped (t = 306). With `"fixed"` it reached
+  4 × 10⁻³ of the magnetic energy and did not keep growing.
+- **What to do:** keep the matter and its field well inside the box. A boundary farther from the star than light travels during the run is safe. If the boundary must be near, use `a_outer = "fixed"`. The energy
+  far outside the star shows whether a field has appeared.
+- **Open:** how large the effect is in long runs with a distant boundary, magnetised binaries among them.
+
+## Does a star at rest keep its field?
+
+Only if the field is in balance with the star. The field of `b_max` or `e_mag` is laid on a star computed without it, so its force moves the matter, and the field loses energy in the equations themselves, not only
+through the scheme. For the star of 5 × 10¹⁶ G, by 2.5 ms:
+
+| loss of magnetic energy | at 369 m | at 221 m |
+|---|---|---|
+| whole | 24.2 % | 21.5 % |
+| the scheme's own, measured with a field 100 times weaker | 11.3 % | 1.7 % |
+| the rest, which grows with the field's strength | 12.9 % | 19.8 % |
+
+- **Shown:** the scheme's own loss shrinks on a finer grid, at order 3.7. The rest does not. Up to 1 ms, at 369 m, it was measured directly as work of the field on the matter.
+- **Likely:** all of the rest at 2.5 ms is such work.
+- **Open:** that measurement at 2.5 ms. And this clears the scheme for a star at rest, not for moving stars or a merger.
+
+To measure the scheme's loss in your own set-up, repeat the run with `e_mag` 10⁴ times smaller (a field 100 times weaker).
 
 ## On the GPU
 

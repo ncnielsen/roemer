@@ -90,6 +90,9 @@ the run. They solve no equation, they are about equally strong in every l, and o
 multiplies them by about l². For the equal-mass binary R1 at M/32 they put a quarter as much energy into l = 5 to 8 as the waves have in l = 2 to 4,
 where a real binary of this kind has almost none; in the sum over l = 2 to 4 the noise is about 1 %. No option of `roemer cce` removes that; a finer Cauchy grid lowers it.
 
+These short waves are trapped in the refined boxes: a box carries waves that are too short for its coarser neighbour, and they cannot leave it. On flat space such trapped waves can grow slowly by
+themselves; on a binary that is likely, but not shown. More dissipation (`[evolution] dissipation`) lowers them; what that costs the physical waves has not been measured on a binary.
+
 `roemer cce` prints the radiated energy of each l (attributes `energy.l2`, `energy.l3`, …) and a note when l > 4 hold more than 2 % of the energy of l ≤ 4.
 Two checks tell noise from waves: noise goes on after the ringdown, and it changes with the worldtube's radius. If your binary radiates in high modes (unequal masses, eccentric or
 fast orbits), make these checks before you believe either answer.
