@@ -35,6 +35,29 @@ kind = "constraints"
 every = 0.5
 "#;
 
+/// `check`'s layout after the merger holds at least the points of the box the tree really makes: two equal boxes that meet on
+/// a diagonal of the orbital plane merge into a cube of (1 + √2) times their width, not of twice it (RefinedTree's merge has
+/// made room for every orientation since 14 Dec 2026; the merger benchmark's 57³ boxes became one of 137³ where `check` said 113³).
+#[test]
+fn check_counts_the_merged_box_the_tree_makes() {
+    use crate::mesh::refinement_tree::RefinedTree;
+    use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+    for (chain, common, hc) in [(57usize, 81usize, 0.375), (81, 113, 0.25), (109, 145, 0.1875)] {
+        let text = format!("format = 3\n[grid]\nspacing = {}\npoints = {common}\nlevels = 2\n[grid.chains]\nfrom = 1\npoints = {chain}\n{}", 2.0 * hc, &TWO_STARS[TWO_STARS.find("[initial_data]").unwrap()..TWO_STARS.find("[evolution]").unwrap()]);
+        let rf = crate::run::runfile::parse(&(text + "[evolution]\nt_end = 1.0\n")).unwrap();
+        let said = crate::run::runner::grid_layout(&rf, 2, true)[1][0].0;
+        // small boxes of the same shape: the size in cells is what counts, so the spacing is the only field that matters
+        let hw = (chain - 1) as f64 / 2.0 * hc;
+        let at = |s: f64| [s * hw, s * hw, 0.0];
+        let cube = |n: usize, h: f64| Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        let t = RefinedTree::new(vec![vec![(cube(common + 8, 2.0 * hc), [0.0; 3])], vec![(cube(chain, hc), at(-1.0)), (cube(chain, hc), at(1.0))]]).unwrap();
+        assert_eq!(t.levels[1].len(), 1, "the boxes touch along the diagonal and merge");
+        let made = t.levels[1][0].grid.n();
+        println!("two boxes of {chain}³ meeting on a diagonal: {made}³, check says {said}³");
+        assert_eq!(said, made);
+    }
+}
+
 #[test]
 fn two_stars_with_chains_from_a_run_file() {
     let rf = crate::run::runfile::parse(TWO_STARS).unwrap();
