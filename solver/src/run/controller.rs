@@ -25,6 +25,10 @@ pub trait Controller<S: ?Sized> {
     fn save(&self, _env: &Env) -> Vec<Section> {
         Vec::new()
     }
+    /// [`Controller::save`] with the system at hand, its state up to date on the processor: this is what a checkpoint calls.
+    fn save_with(&self, _sys: &S, env: &Env) -> Vec<Section> {
+        self.save(env)
+    }
     /// Take its state over from a checkpoint (a resume or a branch); also sees the system (to set it up again).
     fn restore(&mut self, _ck: &Checkpoint, _sys: &mut S, _env: &mut Env, _mode: Restore) -> Result<(), String> {
         Ok(())

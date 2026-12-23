@@ -1530,6 +1530,7 @@ impl FluidTree {
     }
 }
 
+mod centres;
 pub mod stars;
 mod transport;
 
