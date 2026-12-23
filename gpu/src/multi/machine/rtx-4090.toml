@@ -11,6 +11,8 @@ launch_us = 83.0
 point_ns = 13.7
 halo_point_ns = 2.2
 band_point_ns = 20.6
+# fitted to six times of uniform grids of 97 and 193 points with NewRad, whole and in blocks (section 4s)
+outer_point_ns = 25.8
 
 [[link]]
 between = "cards"

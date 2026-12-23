@@ -66,8 +66,8 @@ fn machine(s: &Setup) -> Result<Machine, String> {
     let two = s.network && s.cards.len() == 2;
     let card = |(c, kind): (usize, &Kind)| {
         let [_, times @ ..] = saved.values.map(|v| v.map(|v| v / kind.1));
-        let [launch, point, halo, band] = times;
-        Card { computer: if two { c } else { 0 }, name: Some(kind.0.into()), values: [Some(kind.2), launch, point, halo, band], scatter: None }
+        let [launch, point, halo, band, outer] = times;
+        Card { computer: if two { c } else { 0 }, name: Some(kind.0.into()), values: [Some(kind.2), launch, point, halo, band, outer], scatter: None }
     };
     set.cards = s.cards.iter().enumerate().map(card).collect();
     let delay = if s.network { NETWORK } else { NEAR };

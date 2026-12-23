@@ -426,6 +426,8 @@ fn together(boxes: &[Vec<BoxAt>], judge: &Judge, spread: bool) -> Vec<LevelPlan>
     chain.reverse();
     // (the search leaves out what stays on its card, which can decide between plans as good as equal)
     let whole = Judge { near: true, ..*judge };
-    let best = if whole.step(&apart) < whole.step(&chain) { apart } else { chain };
+    // (levels for themselves may leave a card out, which `spread` does not allow)
+    let allowed = !spread || apart.iter().all(|c| judge.used().iter().all(|&k| c.plan.spots.iter().any(|s| s.card == k)));
+    let best = if allowed && whole.step(&apart) < whole.step(&chain) { apart } else { chain };
     best.into_iter().map(|c| c.plan).collect()
 }

@@ -64,7 +64,7 @@ impl PeriodicPlan {
         if n < HALO {
             return Err(format!("a periodic box needs at least {HALO} points per side, not {n}"));
         }
-        let boxes = [vec![BoxAt { n, h: 1.0, origin: [0.0; 3], parent: 0 }]];
+        let (m, boxes) = (&m.without_boundary(), [vec![BoxAt { n, h: 1.0, origin: [0.0; 3], parent: 0 }]]);
         // (one that fits no card is refused by its own bytes)
         let mut levels = planner::plan(&boxes, options, m, false).map_or_else(|_| planner::quickest(&boxes, options, m), |p| p.levels);
         let plan: LevelPlan = levels.swap_remove(0);

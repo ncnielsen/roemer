@@ -5,6 +5,7 @@
 use super::cuts::{Brick, Cuts};
 use super::layout::{BoxAt, LevelPlan, Options};
 use super::machine::Machine;
+use super::outer::groups;
 
 /// At most this many blocks per card and level.
 const MOST_BLOCKS: usize = 8;
@@ -95,7 +96,11 @@ pub(super) fn stage_with(halos: &Traffic, travel: &[f64], level: &LevelPlan, ref
     let cards = m.cards.len();
     let (mut inner, mut border, mut band) = (vec![0.0; cards], vec![0.0; cards], vec![0; cards]);
     for (b, s) in level.spots.iter().enumerate() {
-        let launch = |b: &Brick| m.launch(s.card) + m.point(s.card) * b.points() as f64;
+        // (the band of a refined box is not computed but filled)
+        let launch = |b: &Brick| {
+            let [inner, outer] = if refined { [b.points() as f64, 0.0] } else { groups(b, level.boxes[s.bx].n) };
+            m.launch(s.card) + m.point(s.card) * inner + m.outer(s.card) * outer
+        };
         let pieces = level.pieces(b, refined);
         inner[s.card] += pieces.inner.iter().chain(&pieces.restricted).map(launch).sum::<f64>();
         border[s.card] += pieces.border.iter().map(launch).sum::<f64>();

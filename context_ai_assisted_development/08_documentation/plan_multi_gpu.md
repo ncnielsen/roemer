@@ -1076,6 +1076,23 @@ How sure: with (time per point) × (points in groups with an inner point) + (tim
 
 P-a's and P-c's misses stay on record as they are.
 
+**Results (23 December, in emulation; the correction has not run on a card)**
+
+| Mark | Result |
+|---|---|
+| O-a, O-d's time and memory on the card, O-e on the card | **not run** (needs the card) |
+| O-b | **missed as worded:** within 2.5 % for blocks at least 16 points thick, but up to 7.6 % for blocks of 8 to 12 points (the first formula was 3.7 % off for a whole box of 24³ too) |
+| O-c | met: 193³ -3.7 %, R1 apart +4.9 %, merged +8.6 %, with 117 µs per launch, 14.61 ns per point and 20.9 ns more at the outer boundary. The time per band point is fitted to the merged boxes, as before |
+| O-d in emulation | met: every byte is given back after each of two measurements |
+| C-d (4l) | **no longer met on level 1** of B merged, 1 : 0.6, 2.5 Gbit/s: 0.283 s against 0.236 s for that level cut for itself, now that its boundary counts. The cuts are the same as before; with the other ones the whole step would take 156.25 s, not 156.17 s. The test now asks for that |
+
+- (e) was not enough for the C runs. The search for a plan with every level on all cards also returned levels cut for themselves if these were quicker, even with a card left out: here everything on one card, which did not fit. It no longer does.
+- The search for all levels (C-g's test) took 38 to 40 ms before and 42 to 48 ms after, 8 cards, in turn on the busy laptop: below 50 ms, by little. A run now always searches twice, so planning takes that much longer on 8 cards and about 7 ms on 2.
+- Free memory: if a card has too little even for the first launches, the plan is refused with what it needs, as before.
+- The outer boundary is always timed with NewRad, the run files' default; with plain Sommerfeld it costs less than counted. The kernels of a cosmological run have a stack of their own that is not set aside before free memory is read.
+
+**On the card again:** the same command as in 4o, about 7 minutes, nothing else on the card. It prints P-a, P-c (time), P-d, P-h, O-d and O-e, and the stack per thread that the driver reports for both kernels: if the 478 MB are the stack, the larger one is about 2432 bytes and the memory missing after one measurement stays the same after five.
+
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
 All recommendations were accepted.

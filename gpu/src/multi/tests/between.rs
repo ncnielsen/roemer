@@ -218,7 +218,13 @@ fn a_slow_link_changes_the_cuts() {
     let [a, b] = [&old, &new].map(|p| level_times(p, &m));
     for (l, (a, b)) in a.iter().zip(&b).enumerate() {
         println!("merged, level {}: {a:.3} s before, {b:.3} s now", l + 1);
-        assert!(*b <= 1.001 * a, "C-d: level {} got slower", l + 1);
+        if *b > 1.001 * a {
+            // (its own quickest cuts would cost more in what passes to and from the next level)
+            let mut p = new.clone();
+            p[l] = old[l].clone();
+            println!("  with its own quickest cuts a step takes {:.3} s, not {:.3} s", step(&p), step(&new));
+            assert!(step(&p) >= step(&new), "C-d: level {} got slower without need", l + 1);
+        }
     }
 }
 

@@ -171,10 +171,11 @@ At the start of a run on several cards, and again when it resumes, every compute
 | Number | Key in `machine` |
 |---|---|
 | Free memory of each card, as the driver reports it | `free_memory_gb` |
-| Time of a launch, whatever its size | `launch_us` |
+| Time a launch takes beyond that of its points | `launch_us` |
 | Time per point and Runge–Kutta stage | `point_ns` |
 | Time per border point, packed and unpacked | `halo_point_ns` |
 | Time per point of a box's outer band, filled from the coarser level | `band_point_ns` |
+| Time more per point where a group of 32 threads holds a point of the outer boundary | `outer_point_ns` |
 | Delay and speed of the copies between two cards, in one computer or over the cable | `delay_us`, `gb_per_s` |
 | Free processor memory, cores and threads | `free_memory_gb`, `cores`, `threads` |
 

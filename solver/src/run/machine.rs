@@ -7,10 +7,11 @@
 //! computer = 0                # 1: of the other computer
 //! name = "NVIDIA GeForce RTX 4090"
 //! free_memory_gb = 20.0       # what the run may take
-//! launch_us = 83.0            # for every launch of a stage, whatever its size
+//! launch_us = 83.0            # for every launch of a stage, beyond the time of its points
 //! point_ns = 13.7             # per point and stage
 //! halo_point_ns = 2.2         # per point of a border packed and unpacked
 //! band_point_ns = 20.6        # per point of a box's outer band filled from its parent
+//! outer_point_ns = 25.8       # at the outer boundary: more per point and stage of the groups of 32 threads that hold a boundary point
 //! [[device.machine.link]]
 //! between = [0, 1]            # two cards; or "cards": any two of one computer; or "computers"
 //! delay_us = 40.0
@@ -30,10 +31,10 @@ use std::fmt::Write;
 
 /// The numbers of a computer, a card and a link, as their keys; the values below are in this order.
 pub const COMPUTER: [&str; 3] = ["free_memory_gb", "cores", "threads"];
-pub const CARD: [&str; 5] = ["free_memory_gb", "launch_us", "point_ns", "halo_point_ns", "band_point_ns"];
+pub const CARD: [&str; 6] = ["free_memory_gb", "launch_us", "point_ns", "halo_point_ns", "band_point_ns", "outer_point_ns"];
 pub const LINK: [&str; 2] = ["delay_us", "gb_per_s"];
 /// These may be 0.
-const MAY_BE_ZERO: [&str; 2] = ["launch_us", "delay_us"];
+const MAY_BE_ZERO: [&str; 3] = ["launch_us", "delay_us", "outer_point_ns"];
 
 pub type Values<const N: usize> = [Option<f64>; N];
 
@@ -42,7 +43,7 @@ pub struct Card {
     /// 0: the computer with the run.
     pub computer: usize,
     pub name: Option<String>,
-    pub values: Values<5>,
+    pub values: Values<6>,
     /// If the speeds were measured: how far the timings scattered, the middle one over the smallest.
     pub scatter: Option<f64>,
 }
@@ -199,7 +200,7 @@ mod tests {
     fn a_set_is_read_as_it_was_written() {
         let m = Machine {
             computers: vec![[Some(20.1), Some(8.0), None], [None, None, Some(16.0)]],
-            cards: vec![Card { computer: 0, name: Some("A \"card\"".into()), values: [Some(0.1 + 0.2), Some(0.0), Some(1.0 / 3.0), None, Some(20.6)], scatter: Some(1.0 + 1.0 / 3.0) }, Card { computer: 1, ..Card::default() }],
+            cards: vec![Card { computer: 0, name: Some("A \"card\"".into()), values: [Some(0.1 + 0.2), Some(0.0), Some(1.0 / 3.0), None, Some(20.6), Some(0.0)], scatter: Some(1.0 + 1.0 / 3.0) }, Card { computer: 1, ..Card::default() }],
             links: vec![(Between::Two(0, 1), [Some(1.5e-3), Some(15.0)]), (Between::Cards, [None, Some(3.0)]), (Between::Computers, [Some(120.0), None])],
             link_scatter: vec![(Between::Cards, 1.1)],
             fields: Some(44),
