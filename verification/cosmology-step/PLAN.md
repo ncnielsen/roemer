@@ -56,3 +56,13 @@ The error of the time step grows as a²: with `hubble_courant = 0.01` it is 3.5�
 | F6 | processor = emulated card (one card; several blocks), at a > 1000, with points below the floor | 0 values differ; a kernel without the fluid's floor is found by the test | – |
 | F7 | resume past a = 1000 | 0 values differ, and the same attributes | – |
 | F8 | the report `chi_floor` | names the floor in use; a universe past a = 1000 is not reported; points below the new floor are; `roemer check` no longer warns of a = 1000 | – |
+
+**F3 is missed** (first run): a_V is 1.95 % below a_ref at a = 2000. It is −0.20 % at 802, −0.63 % at 1205, −1.2 % at 1608: about 0.1 % − 2.05 %·(a/2000)², before and after a = 1000 alike.
+
+*Hypothesis:* not the floor but the coarse grid (10³ points, ten to a wavelength of k⋆). A violation of the constraint left by the grid acts as a curvature of space, whose weight beside radiation grows as a². *Runs, written before they were made:*
+
+| | run | prediction | refuted if |
+|---|---|---|---|
+| F3a | 20³ points, the same modes | the deviation at 2000 at least 5 times smaller | less than 2 times |
+| F3b | 10³, `hubble_courant` 0.003 | within 0.3 % of −1.95 % | it falls below half: then it is the time step |
+| F3c | 10³, A = 10⁻⁴ | about 10 times smaller, as it is quadratic at least in the root of A; the homogeneous part, 0.14 %, is left | unchanged |
