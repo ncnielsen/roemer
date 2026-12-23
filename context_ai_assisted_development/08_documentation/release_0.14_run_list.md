@@ -149,6 +149,9 @@ git add benchmarks/release_records && git commit -m "Release 0.14.0: the Python 
 
 ## 7. The crates, without uploading
 
+The folder must be new for each commit. Cargo keeps the unpacked 0.14.0 of an earlier dry run in `~/.cargo/registry/src` and compiles the next crate against that old copy: on 23 December this gave three false errors in the GPU crate
+(`fell_back`, `parents_value`, `counts_fall_back`). The real upload is not touched by it. Delete `target/dry-*` afterwards.
+
 ## 8. The website, prepared *(rehearsed)*
 
 The order matters: the AMD patch goes in before the marks are filled. `fix_scaling_matrix.py` of the website's notes is **already applied** in this repository (it refuses a second run).
