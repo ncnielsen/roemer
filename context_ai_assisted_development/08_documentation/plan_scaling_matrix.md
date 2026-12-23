@@ -191,6 +191,7 @@ The kernels are compiled for the RX 9070 XT (gfx1201) with AMD's run-time compil
 | A1-c | division and square root compile to the correctly rounded sequences; what is not correctly rounded by nature (exp, log, pow) is listed by kernel |
 | A1-d | `cargo check` and `clippy` with `--features hip`, tests and examples included: no error, no warning |
 | A1-e | kernels changed for AMD: the emulated equality tests that concern them pass, 0 values differ |
+| A1-g | (added 23 December, before its code) no kernel calls a separate function: AMD's compiler left `z4c_rhs_point` one in the Proca star's kernels, the pattern that gave wrong values without a message on the card on 12 December (fd5a4067), although the compiled code states a stack of known size |
 | A1-f | the test day's script, tried without a card: stopped in the middle and started again, it goes on where it stopped; a failed test is reported as failed |
 
 ### 0.15: vacuum on several cards
