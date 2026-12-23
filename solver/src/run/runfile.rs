@@ -2129,7 +2129,7 @@ every = 1.0
 level = 3
 [[observe]]
 kind = "psi4"
-radius = 10.0
+radius = 9.0
 "#;
 
     /// `[device] ram_expansion = "auto"` and `memory_budget_gb` (roadmap 0.10): parsed, checked, and left out of the

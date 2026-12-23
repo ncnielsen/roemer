@@ -425,6 +425,15 @@ impl Simulation {
         for o in &self.observers {
             for s in o.spheres() {
                 if !spheres.iter().any(|x| sphere_key(x) == sphere_key(&s)) {
+                    let (n, h) = (self.evolver.host().n(), self.evolver.host().h());
+                    let most = ((n - 1) as f64 / 2.0 - crate::spacetime::z4c_grid::PSI4_MARGIN) * h;
+                    if s.radius > most + 1e-9 * h {
+                        log(&format!(
+                            "warning: Ψ₄ on the sphere of radius {} is wrong: nearer than {} cells to the grid's face there is no Ψ₄, and it is taken as zero; the largest radius here is {most}",
+                            s.radius,
+                            crate::spacetime::z4c_grid::PSI4_MARGIN
+                        ));
+                    }
                     self.evolver.register_sphere(&s)?;
                     spheres.push(s);
                 }

@@ -6,11 +6,11 @@
 //! | kind | keys (defaults) | columns |
 //! |---|---|---|
 //! | `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width), `centre` (grid centre) | t, H_rms, M_rms |
-//! | `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z |
+//! | `adm` | `radius` (0.8 × the coarsest half-width, at most 4 cells from its face), `n_theta` (16) | t, M_ADM, J_z |
 //! | `horizon` | `puncture` (1-based) or `centre`, `level` (finest), `r0` (1.0), `l_max` (6); without `puncture`: the common horizon, searched once the punctures are within `max_separation` (3 total masses), and after a failed search only once their separation is below `retry_shrink` (0.9) times that of the failed search | t, M_irr, mean_radius, residual, J_x, J_y, J_z, M_H, chi, J_akv, lambda_akv, M_2, M_3, M_4, J_2, J_3, J_4 |
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
-//! | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
-//! | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::analysis::waveforms`], each sphere on the finest level that holds it) |
+//! | `psi4` | `radius` (0.8 × the coarsest half-width, at most 6 cells from its face), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
+//! | `waves` | `radii` (as `psi4`), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::analysis::waveforms`], each sphere on the finest level that holds it) |
 //! | `neutrinos` (stars with `[neutrinos]`) | leakage: —; M1: `radii` ([0.8 × the coarsest half-width]), `n_theta` (16) | leakage: t, L_nue, L_anue, L_nux (erg/s, emitted by the matter), N_nue, N_anue, N_nux (1/s), E_nue, E_anue, E_nux (mean energies, MeV); M1: t, then per radius r the same nine as `r<r>_L_nue` … (through the sphere) |
 //! | `fields` | `fields` (alpha, chi, K, H; + rho for stars; + nu_E, nu_flux_factor with M1), `levels` ("all"), `stride` (1), `precision` ("double"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView/VisIt: `<name>_<series>.xmf` and one HDF5 file per output ([`crate::analysis::fields_output`]); in `<name>.h5` the series t, blocks and `<series>_blocks` |
 //!
@@ -28,6 +28,7 @@ use crate::run::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::Path;
 
+pub(crate) mod reach;
 pub(crate) mod refined_fluid;
 
 /// An observer's number key, `d` when not given (its type checked when the run file was read,
@@ -65,11 +66,11 @@ pub(crate) fn half_width(r: &RefinedTree, l: usize) -> f64 {
     r.levels[l][0].half_width()
 }
 
-/// The extraction radii of a `waves` observer: `radii`, else 0.8 × the coarsest half-width.
+/// The extraction radii of a `waves` observer: `radii`, else [`reach::psi4_radius`] of the coarsest level.
 pub(crate) fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
     match o.keys.get("radii").and_then(|v| v.as_array()) {
         Some(a) => a.iter().map(|v| v.as_float().or(v.as_integer().map(|i| i as f64)).expect("radii: numbers, checked when the run file was read")).collect(),
-        None => vec![0.8 * half_width(r, 0)],
+        None => vec![reach::psi4_radius(half_width(r, 0), r.levels[0][0].grid.h())],
     }
 }
 
@@ -87,7 +88,7 @@ pub(crate) fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
 }
 
 /// A row of a `waves` observer at time `t`: each sphere on the finest level whose first box holds it (centred like
-/// level 0, with the interpolation's margin). Ψ₄ is taken from the vacuum Weyl tensor: for stars the spheres lie
+/// level 0, with the margin of Ψ₄ and of the interpolation, [`reach`]). Ψ₄ is taken from the vacuum Weyl tensor: for stars the spheres lie
 /// outside the matter (the atmosphere's contribution is negligible).
 pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, t: f64) -> Vec<f64> {
     let l_max = key_usize(o, "l_max", 4);
@@ -95,7 +96,7 @@ pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, t: f64) -> Vec<f64> {
     let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
     let mut row = vec![t];
     for rad in wave_radii(o, r) {
-        let l = (0..r.levels.len()).rev().find(|&l| rad < half_width(r, l) - 3.0 * r.levels[l][0].grid.h() && r.levels[l][0].origin == r.levels[0][0].origin).unwrap_or(0);
+        let l = reach::waves_level(r, rad);
         let c = &r.levels[l][0].grid;
         let w = weyl[l].get_or_insert_with(|| c.weyl_fields());
         let sphere = crate::analysis::sphere::SphereQuadrature::new(rad, nt);
@@ -503,7 +504,6 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
         reg.check_observer(o, &format!("observe {}", i + 1))?;
     }
     let punctures = rf.initial_data.puncture_positions();
-    // extraction spheres must lie inside the coarsest level with the interpolation's margin
     let half0 = (g.points - 1) as f64 / 2.0 * g.spacing;
     // every black hole must fit: its horizon (radius m/2 in these coordinates for a single puncture of bare mass m)
     // inside the domain, and not larger than the finest box around it (else no level resolves it)
@@ -544,18 +544,7 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
             ).into());
         }
     }
-    for (i, o) in rf.observe.iter().enumerate() {
-        if o.kind == "waves" {
-            if let Some(a) = o.keys.get("radii").and_then(|v| v.as_array()) {
-                for v in a {
-                    let rad = v.as_float().or(v.as_integer().map(|x| x as f64)).unwrap_or(-1.0);
-                    if !(rad > 0.0 && rad < half0 - 3.0 * g.spacing) {
-                        return Err(format!("[[observe {}]] waves: radius {rad} must lie inside the coarsest level (half-width {half0}) by three cells", i + 1).into());
-                    }
-                }
-            }
-        }
-    }
+    reach::check(rf)?;
     let star = rf.initial_data.is_star();
     for (i, o) in rf.observe.iter().enumerate() {
         // (a cosmological run's fields are its own: cosmology::run checks them)
@@ -565,6 +554,15 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
                 && let Some(f) = spec.fields.iter().find(|f| crate::analysis::fields_output::MAGNETIC_FIELDS.contains(&f.as_str()))
             {
                 return Err(format!("[[observe {}]] fields observer: '{f}' needs the magnetic field ([fluid] mhd = true)", i + 1).into());
+            }
+            // a plane that misses every chosen level would give outputs without a point (levels whose boxes move or are
+            // adaptive are not looked at: only level 1 is known to stay)
+            if let Some((a, Some(at))) = spec.plane {
+                let fixed = |l: usize| l == 0 || (g.adaptive.is_none() && g.follow.is_none() && g.chains_from.is_none_or(|c| l < c));
+                let holds = |l: usize| (at - g.centre[a]).abs() <= (g.points_of_level(l) as f64 / 2.0) * g.spacing / (1u64 << l) as f64;
+                if !holds(0) || spec.levels.iter().all(|&l| fixed(l) && !holds(l)) {
+                    return Err(format!("[[observe {}]] fields observer: plane_at = {at} lies outside the levels to write: no point would be written", i + 1).into());
+                }
             }
         }
     }
@@ -1213,8 +1211,14 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(crate::Error::run_file(e));
     }
+    for w in reach::too_near(rf) {
+        log(&format!("{name}: warning: {w}"));
+    }
     if crate::spacetime::cosmology::run::is_cosmological(rf) {
         return crate::spacetime::cosmology::run::run(rf, name, out_dir, attrs, opts, &mut log);
+    }
+    for w in reach::cut_shells(rf) {
+        log(&format!("{name}: note: {w}"));
     }
     if rf.initial_data.is_star() {
         // one level (`tov`, `xcts` with a star): the vertex-centred fluid; refined levels or `stars`: the cell-centred
@@ -1271,6 +1275,7 @@ t_end = 0.4
 [[observe]]
 kind = "constraints"
 every = 0.2
+level = 2
 r_in = 1.5
 r_out = 2.2
 [[observe]]
@@ -1284,7 +1289,7 @@ every = 0.2
 [[observe]]
 kind = "adm"
 every = 0.4
-radius = 3.5
+radius = 3.0
 "#;
         let rf = crate::run::runfile::parse(text).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_runner_{}", std::process::id()));
@@ -1748,6 +1753,7 @@ t_end = 0.8
 [[observe]]
 kind = "constraints"
 every = 0.2
+level = 2
 r_in = 1.5
 r_out = 2.2
 [[observe]]
@@ -1756,7 +1762,7 @@ every = 0.1
 [[observe]]
 kind = "psi4"
 every = 0.2
-radius = 3.5
+radius = 2.4
 "#;
         let rf = crate::run::runfile::parse(text).unwrap();
         let base = std::env::temp_dir().join(format!("nr_resume_{}", std::process::id()));

@@ -624,7 +624,8 @@ impl GhGrid {
             s += v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3];
             k += 1;
         }
-        (s / k.max(1) as f64).sqrt()
+        // (no point: not a number, rather than a constraint that holds perfectly)
+        (s / k as f64).sqrt()
     }
 
     /// Whether every value is finite.

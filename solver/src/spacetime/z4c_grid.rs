@@ -14,6 +14,15 @@ use crate::spacetime::z4c::{
 use rayon::prelude::*;
 
 const BAND: usize = 3;
+
+/// Cells between a box's face and a sphere on which Ψ₄ is taken: the constraint band, two more points for ∂K, and one for the
+/// four points of the interpolation. Nearer to the face the interpolation takes in points where
+/// [`Z4cGrid::weyl_fields`] is zero.
+pub const PSI4_MARGIN: f64 = 6.0;
+
+/// The same for the ADM mass ([`Z4cGrid::adm_mass`]): the band, and one point for the interpolation.
+pub const ADM_MARGIN: f64 = 4.0;
+
 const F: usize = Z4C_FIELDS;
 
 /// Constraint norms over a whole periodic grid ([`Z4cGrid::periodic_constraints`]).
@@ -177,7 +186,7 @@ impl Z4cGrid {
     }
 
     /// [`Self::constraints`] restricted to the shell `r_in` < |x − centre| ≤ `r_out`, e.g. around
-    /// a black-hole puncture, where H is infinite by construction.
+    /// a black-hole puncture, where H is infinite by construction. A shell that holds no point gives NaN.
     pub fn constraints_in_shell(&self, centre: [f64; 3], r_in: f64, r_out: f64) -> ConstraintReport {
         self.constraints_in_shell_with(centre, r_in, r_out, None)
     }
@@ -196,7 +205,8 @@ impl Z4cGrid {
             m2 += mm;
             count += 1;
         });
-        let c = count.max(1) as f64;
+        // (a shell without a point: 0/0, not a number, rather than constraints that hold perfectly)
+        let c = count as f64;
         ConstraintReport { hamiltonian_rms: (h2 / c).sqrt(), momentum_rms: (m2 / c).sqrt(), phi_momentum: 0.0, points: count }
     }
 
@@ -956,6 +966,7 @@ impl Z4cGrid {
     /// M = (1/16π) ∮ (∂_jγ_ij − ∂_iγ_jj) n^i dS, with ∂γ from 4th-order
     /// differences of γ = γ̃/χ, interpolated to `n_theta` Gauss–Legendre rings.
     /// It is exact only as R → ∞; at finite R the error is O(M/R).
+    /// The sphere must lie [`ADM_MARGIN`] cells inside the grid.
     pub fn adm_mass(&self, radius: f64, n_theta: usize) -> f64 {
         let n = self.cube();
         let inner = self.interior();
@@ -2065,6 +2076,67 @@ mod tests {
         println!("D3 Ψ₄ of the Teukolsky wave (R = 2, t = 1.5): outgoing check |Ψ₄|/2|E m̄m̄| = {outgoing:.5}; relative error {e1:.2e} → {e2:.2e}, order {order:.2}");
         assert!((outgoing - 1.0).abs() < 1e-2, "outgoing wave must have |Ψ₄| = 2|E m̄m̄|: {outgoing}");
         assert!(order > 3.5, "order {order:.2}");
+    }
+
+    /// The margin of a sphere of Ψ₄: on the exact Teukolsky wave its (2,0) mode is right with [`PSI4_MARGIN`] cells to the
+    /// face and has no part in (4,0), and is wrong by several per cent at four cells, where the interpolation takes in points
+    /// without a value (zero).
+    #[test]
+    fn psi4_needs_its_margin_from_the_face() {
+        use crate::analysis::psi4::{psi4_mode, sample_psi4};
+        use crate::analysis::sphere::SphereQuadrature;
+        let (amp, half, t, n) = (1e-8, 4.0, 2.2, 50usize);
+        let h = 2.0 * half / (n - 1) as f64;
+        let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+        z.fill_from_adm(|x: [f64; 3]| {
+            let (hij, hd) = (teukolsky_h(amp, t, x, 0), teukolsky_h(amp, t, x, 1));
+            ([1.0 + hij[0], hij[1], hij[2], 1.0 + hij[3], hij[4], 1.0 + hij[5]], hd.map(|v| -0.5 * v), 1.0, [0.0; 3])
+        });
+        let w = z.weyl_fields();
+        // the (2,0) mode against the exact one, and the share of (4,0)
+        let at = |margin: f64| {
+            let sphere = SphereQuadrature::new(half - margin * h, 12);
+            let own = sample_psi4(&w, n, h, &sphere);
+            let exact: Vec<[f64; 2]> = sphere
+                .nodes
+                .iter()
+                .map(|q| {
+                    let (e, b) = teukolsky_eb(amp, t, q.x);
+                    crate::analysis::psi4::psi4_from_eb(&e, &b, q.x)
+                })
+                .collect();
+            let abs = |p: &[[f64; 2]], l: i64| psi4_mode(&sphere, p, l, 0).iter().map(|v| v * v).sum::<f64>().sqrt();
+            (abs(&own, 2) / abs(&exact, 2), abs(&own, 4) / abs(&own, 2))
+        };
+        let (good, near) = (at(PSI4_MARGIN), at(4.0));
+        println!("(2,0) against the exact mode and (4,0)/(2,0): {good:?} at {PSI4_MARGIN} cells, {near:?} at 4");
+        assert!((good.0 - 1.0).abs() < 0.005 && good.1 < 0.002, "{good:?}");
+        assert!((near.0 - 1.0).abs() > 0.03 && near.1 > 0.02, "{near:?}");
+    }
+
+    /// The ADM mass on a sphere [`ADM_MARGIN`] cells inside a grid is that of the same data on a larger grid; nearer to the
+    /// face it is not. And a shell without a point has no constraints (they were 0, as if they held).
+    #[test]
+    fn adm_mass_needs_its_margin_and_an_empty_shell_gives_nan() {
+        use crate::initial_data::punctures::{brill_lindquist, InitialLapse, Puncture};
+        let h = 0.4;
+        let grid = |n: usize| {
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(brill_lindquist(vec![Puncture { mass: 1.0, position: [0.05, 0.05, 0.05] }], InitialLapse::PreCollapsed));
+            g
+        };
+        let (small, large) = (grid(25), grid(33));
+        let off = |margin: f64| {
+            let r = 12.0 * h - margin * h;
+            let (a, b) = (small.adm_mass(r, 16), large.adm_mass(r, 16));
+            (a / b - 1.0).abs()
+        };
+        let (good, near) = (off(ADM_MARGIN), off(2.0));
+        println!("ADM mass against the larger grid: {good:.1e} at {ADM_MARGIN} cells, {near:.1e} at 2");
+        assert!(good < 1e-12 && near > 1e-3, "{good:e} {near:e}");
+        let c = small.constraints_in_shell([0.0; 3], 100.0, 101.0);
+        assert!(c.points == 0 && c.hamiltonian_rms.is_nan() && c.momentum_rms.is_nan());
+        assert!(small.constraints_in_shell([0.0; 3], 1.5, 2.2).hamiltonian_rms > 0.0);
     }
 
     /// Ψ₄ as a field of the 3D output (`psi4_re`, `psi4_im`; [`crate::analysis::fields_output::psi4_at`]) is the Ψ₄ of the

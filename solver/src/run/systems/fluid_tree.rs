@@ -123,10 +123,10 @@ impl FluidTreeSystem {
     }
 
     /// The failure ring's states (on the GPU, the stepper's).
-    fn ring(&mut self) -> Vec<crate::hydro::failure::BoxState> {
+    fn ring(&mut self) -> crate::Result<Vec<crate::hydro::failure::BoxState>> {
         match self.gpu.as_mut() {
-            Some(g) => g.failure_ring().unwrap_or_default(),
-            None => self.ft.ring.as_ref().map_or(Vec::new(), |r| r.entries.iter().cloned().collect()),
+            Some(g) => g.failure_ring(),
+            None => Ok(self.ft.ring.as_ref().map_or(Vec::new(), |r| r.entries.iter().cloned().collect())),
         }
     }
 
@@ -135,8 +135,11 @@ impl FluidTreeSystem {
     /// file is named in the output's `failure_snapshot` attribute. A snapshot that cannot be written is logged, not
     /// an error (the failure is reported either way).
     fn snapshot(&mut self, env: &mut Env, message: &str, named: Option<(usize, usize)>) {
-        let ring = self.ring();
         let (t, name) = (env.t, self.name.clone());
+        let ring = self.ring().unwrap_or_else(|e| {
+            env.log(&format!("{name}: the last steps before the failure could not be fetched from the card, so the snapshot holds the last state only: {e}"));
+            Vec::new()
+        });
         let r = crate::hydro::failure::snapshot_failure(&self.out_dir, &name, t, message, named, &self.ft, &ring, env.logger());
         match r {
             Ok(Some(p)) => env.out.set_attr("failure_snapshot", &p.display().to_string()),
@@ -423,7 +426,7 @@ impl Observer for FluidTreeObserver {
             }
             "adm" => {
                 let g0 = &ft.tree.levels[0][0];
-                let (rad, nt) = (key_f64(o, "radius", 0.8 * g0.half_width()), key_usize(o, "n_theta", 16));
+                let (rad, nt) = (crate::run::runner::reach::adm_radius(o, g0.half_width(), g0.grid.h()), key_usize(o, "n_theta", 16));
                 vec![t, g0.grid.adm_mass(rad, nt), g0.grid.adm_angular_momentum_z(rad, nt)]
             }
             "fields" => {

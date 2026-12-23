@@ -166,7 +166,7 @@ impl Observer for StarObserver {
                 vec![t, cs.hamiltonian_rms, cs.momentum_rms]
             }
             "adm" => {
-                let (rad, nt) = (key_f64(o, "radius", 0.8 * hw), key_usize(o, "n_theta", 16));
+                let (rad, nt) = (crate::run::runner::reach::adm_radius(o, hw, fz.grid.h()), key_usize(o, "n_theta", 16));
                 vec![t, fz.grid.adm_mass(rad, nt), fz.grid.adm_angular_momentum_z(rad, nt)]
             }
             "fields" => {

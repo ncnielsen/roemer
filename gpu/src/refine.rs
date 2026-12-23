@@ -453,6 +453,7 @@ t_end = 0.8
 [[observe]]
 kind = "constraints"
 every = 0.2
+level = 2
 r_in = 1.5
 r_out = 2.2
 [[observe]]
@@ -466,11 +467,11 @@ every = 0.2
 [[observe]]
 kind = "adm"
 every = 0.4
-radius = 3.5
+radius = 3.0
 [[observe]]
 kind = "psi4"
 every = 0.2
-radius = 3.0
+radius = 2.4
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_bh_{}", std::process::id()));
         let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
@@ -545,6 +546,7 @@ every = 0.2
 [[observe]]
 kind = "constraints"
 every = 0.3
+level = 2
 r_in = 1.5
 r_out = 2.2
 "#;

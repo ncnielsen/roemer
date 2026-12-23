@@ -76,6 +76,8 @@ pub(super) fn find(root: &toml::Table, rf: &RunFile) -> Vec<String> {
     for (i, o) in rf.observe.iter().enumerate() {
         found.extend(of_observer(o, rf, point_star).into_iter().map(|m| format!("[[observe {}]] {}: {m}", i + 1, o.kind)));
     }
+    // (and spheres that would take in points where the grid has no value)
+    found.extend(crate::run::runner::reach::too_near(rf));
     found
 }
 

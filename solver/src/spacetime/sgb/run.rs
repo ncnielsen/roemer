@@ -165,7 +165,7 @@ impl Observer for ConstraintObs {
                 }
             }
         }
-        Ok(Some(vec![cx.t, (s / count.max(1) as f64).sqrt()]))
+        Ok(Some(vec![cx.t, (s / count as f64).sqrt()]))
     }
 }
 

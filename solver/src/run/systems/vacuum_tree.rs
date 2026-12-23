@@ -398,7 +398,7 @@ impl Observer for VacObserver {
                 vec![t, c.hamiltonian_rms, c.momentum_rms]
             }
             "adm" => {
-                let (rad, nt) = (key_f64(o, "radius", 0.8 * half_width(r, 0)), key_usize(o, "n_theta", 16));
+                let (rad, nt) = (crate::run::runner::reach::adm_radius(o, half_width(r, 0), r.levels[0][0].grid.h()), key_usize(o, "n_theta", 16));
                 let mut row = vec![t, r.levels[0][0].grid.adm_mass(rad, nt), r.levels[0][0].grid.adm_angular_momentum_z(rad, nt)];
                 // (a run resumed from a checkpoint written before this column existed goes on without it)
                 if let Some(far) = v.far_metric.filter(|_| cx.out.series(cx.series).is_some_and(|s| s.columns.len() == 4)) {
@@ -497,7 +497,7 @@ pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path:
             }
             let mut st = VacState::new(o);
             let flux = (o.kind == "psi4").then(|| {
-                let s = crate::analysis::sphere::SphereQuadrature::new(key_f64(o, "radius", 0.8 * half_width(r, 0)), key_usize(o, "n_theta", 12));
+                let s = crate::analysis::sphere::SphereQuadrature::new(key_f64(o, "radius", crate::run::runner::reach::psi4_radius(half_width(r, 0), r.levels[0][0].grid.h())), key_usize(o, "n_theta", 12));
                 st.flux = Some((Vec::new(), 0.0));
                 (s.clone(), crate::analysis::psi4::Psi4Flux::new(s))
             });
