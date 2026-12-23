@@ -121,3 +121,10 @@ else as in the check.
 - Y reached t = 560 without growth; energy outside the star 2 × 10⁻¹³ (4.6 × 10⁻⁸ of E_α), X's 6 × 10⁻⁹: prediction met.
 - B at h = 0.35 with `extrapolate` passed 10⁻⁴ of E_α outside the star at t ≈ 170 and grew on (stopped at t ≈ 235). As laid down, B is run with `gradient` at both spacings; Y is its h = 0.5 run.
   A at h = 0.35 shows no growth (its field starts far from the edge) and keeps `extrapolate`.
+
+## Amendment 5 (23 December): the time limits are lifted
+
+- **A at h = 0.25 is taken up again** (to t = 560, `extrapolate` as A at h = 0.35), beside B at h = 0.25, four threads each. It measures directly, at the check's coarse spacing, what amendment 4 would have taken from a difference of runs.
+  The predictions and conditions of the original plan apply to it. In addition: its work and the difference loss(1 B) − loss(B/100) of the full runs at h = 0.25 agree within 0.03.
+- **C and D stay dropped:** both ask whether the diffusion alone converges, which the two card runs answer on the check's own grids. They are taken up only if the card pair's order is below 1.5 (then C, to find the term).
+- The time stopping rule (12:15) falls away; every run goes to its t_end.
