@@ -82,8 +82,9 @@ pub(super) fn check(rf: &RunFile) -> Result<(), String> {
     let g = &rf.grid;
     let periodic = g.periodic && !crate::spacetime::cosmology::run::is_cosmological(rf);
     for (i, o) in rf.observe.iter().enumerate().filter(|_| periodic) {
-        if matches!(o.kind.as_str(), "adm" | "psi4" | "waves" | "horizon") {
-            return Err(format!("[[observe {}]] {}: a periodic box has no sphere to measure on: leave the observer out, or use boundary = \"radiative\"", i + 1, o.kind));
+        // (the horizon is a surface of its own neighbourhood; these stand for the field far from a lone source)
+        if matches!(o.kind.as_str(), "adm" | "psi4" | "waves") {
+            return Err(format!("[[observe {}]] {}: a periodic box has no far field, its sources repeat in every direction: leave the observer out, or use boundary = \"radiative\"", i + 1, o.kind));
         }
         if let Some(k) = ["r_in", "r_out"].iter().find(|k| o.kind == "constraints" && o.keys.contains_key(**k)) {
             return Err(format!("[[observe {}]] constraints: {k} does nothing in a periodic box, where the norms are over every point: leave it out", i + 1));
@@ -117,9 +118,11 @@ pub(super) fn check(rf: &RunFile) -> Result<(), String> {
 }
 
 /// Whether the shell of `constraints` lies about the middle of the first box of its level, as in vacuum: in a run of two
-/// or more stars of fluid (the first box is star 1's where each has its own). One star keeps the grid's centre.
+/// or more stars of fluid (the first box is star 1's where each has its own), and of one star whose box follows it. One
+/// star whose boxes stand still keeps the grid's centre.
 pub(crate) fn about_a_star(rf: &RunFile) -> bool {
-    rf.initial_data.is_star() && rf.initial_data.star_positions().len() > 1
+    let follows = rf.grid.follow.is_some() || rf.grid.chains_from.is_some();
+    rf.initial_data.is_star() && rf.initial_data.star_positions().len() > if follows { 0 } else { 1 }
 }
 
 /// What the run's log says of the `constraints` shells: about which star one lies, where each star has its own box, and
@@ -130,8 +133,14 @@ pub(crate) fn cut_shells(rf: &RunFile) -> Vec<String> {
     let mut found = Vec::new();
     for (i, o) in rf.observe.iter().enumerate().filter(|(_, o)| o.kind == "constraints") {
         let l = o.integer("level").unwrap_or(g.levels).clamp(1, g.levels) - 1;
-        if g.chains_from.is_some_and(|c| l >= c) && about_a_star(rf) {
-            found.push(format!("[[observe {}]] constraints: level {} has a box per star; the shell lies about the middle of star 1's box and moves with it (once the boxes have merged, about the merged box)", i + 1, l + 1));
+        let moves = g.chains_from.or(g.follow.map(|_| g.follow_from)).is_some_and(|from| l >= from);
+        if moves && about_a_star(rf) {
+            let (n, k, l) = (rf.initial_data.star_positions().len(), i + 1, l + 1);
+            found.push(match n {
+                1 => format!("[[observe {k}]] constraints: the box of level {l} follows the star; the shell lies about its middle and moves with it"),
+                _ if g.chains_from.is_some() => format!("[[observe {k}]] constraints: level {l} has a box per star; the shell lies about the middle of star 1's box and moves with it (once the boxes have merged, about the merged box)"),
+                _ => format!("[[observe {k}]] constraints: the box of level {l} moves; the shell lies about its middle and moves with it"),
+            });
         }
         if let Some(r_out) = o.number("r_out")
             && g.adaptive.as_ref().is_none_or(|a| l < a.settings.from)
@@ -244,11 +253,11 @@ mod tests {
         assert!(validate(&parse(&two("4.5")).unwrap()).is_err());
     }
 
-    /// A periodic box without cosmology: `constraints` is over every point (its shell held none, and H and M were 0);
-    /// spheres are refused.
+    /// A periodic box without cosmology: `constraints` is over every point (its shell held none, and H and M were 0); the
+    /// observers of the far field are refused.
     #[test]
-    fn a_periodic_box_has_constraints_and_no_spheres() {
-        let text = |keys: &str| format!("format = 3\n[grid]\nspacing = 0.2\npoints = 17\nboundary = \"periodic\"\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [0.85, 0.85, 0.85]\n[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 0.1\n[[observe]]\nevery = 0.1\n{keys}\n");
+    fn a_periodic_box_has_constraints_and_no_far_field() {
+        let text = |keys: &str| format!("format = 3\n[grid]\nspacing = 0.2\npoints = 17\nboundary = \"periodic\"\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [0.05, 0.05, 0.05]\n[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 0.1\n[[observe]]\nevery = 0.1\n{keys}\n");
         let rf = parse(&text("kind = \"constraints\"")).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_periodic_{}", std::process::id()));
         crate::run::runner::run(&rf, "box", &dir, &[], |_| {}).unwrap();
@@ -259,9 +268,83 @@ mod tests {
         assert_eq!(rows[0][1..], [c.hamiltonian_l2, c.momentum_l2]);
         assert!(rows.iter().all(|r| r[1] > 0.0 && r[2].is_finite()));
         std::fs::remove_dir_all(&dir).ok();
-        for keys in ["kind = \"adm\"", "kind = \"psi4\"", "kind = \"waves\"", "kind = \"horizon\"", "kind = \"constraints\"\nr_out = 1.0"] {
+        for keys in ["kind = \"adm\"", "kind = \"psi4\"", "kind = \"waves\"", "kind = \"constraints\"\nr_out = 1.0"] {
             let e = parse(&text(keys)).and_then(|rf| validate(&rf)).unwrap_err();
             assert!(e.contains("periodic box"), "{keys}: {e}");
+        }
+        parse(&text("kind = \"horizon\"\nr0 = 0.4")).and_then(|rf| validate(&rf)).unwrap();
+    }
+
+    /// A periodic box lies about `[grid] centre`: its points and the initial data on them are those of the radiative box,
+    /// to the last bit (Γ̃ away from the radiative box's outermost two layers, where it is not set).
+    #[test]
+    fn a_periodic_box_lies_about_its_centre() {
+        let hole = |keys: &str| format!("kind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [1.05, -0.35, 0.25]\n{keys}[gauge]\ninitial = \"pre-collapsed\"\n");
+        let star = "kind = \"boson_star\"\npotential = \"mini\"\ndr = 0.002\n[[initial_data.star]]\ncentral_amplitude = 0.07\nposition = [1.2, -0.4, 0.2]\nvelocity = [0.1, 0.0, 0.0]\n".to_string();
+        for (name, h, data) in [("puncture", 0.2, hole("")), ("moving puncture", 0.2, hole("momentum = [0.1, 0.0, 0.05]\n")), ("boson star", 0.8, star)] {
+            let tree = |b: &str| build(&parse(&format!("format = 3\n[grid]\nspacing = {h:?}\npoints = 17\ncentre = [1.0, -0.4, 0.2]\nboundary = \"{b}\"\n[initial_data]\n{data}[evolution]\nt_end = 1.0\n")).unwrap()).unwrap();
+            let (p, r) = (tree("periodic"), tree("radiative"));
+            let (p, r) = (&p.levels[0][0], &r.levels[0][0]);
+            assert_eq!(p.origin, r.origin);
+            assert!((0..17).all(|i| p.grid.coord(i) == r.grid.coord(i)) && p.grid.coord(8) == 0.0);
+            let (n, st) = (17, p.grid.raw().len() / 17usize.pow(3));
+            let mut compared = 0;
+            for (k, (a, b)) in p.grid.raw().iter().zip(r.grid.raw()).enumerate() {
+                let (q, f) = (k / st, k % st);
+                let inner = [q / (n * n), (q / n) % n, q % n].iter().all(|i| (2..n - 2).contains(i));
+                if inner || !(crate::spacetime::z4c::Z_GAM..crate::spacetime::z4c::Z_GAM + 3).contains(&f) {
+                    assert_eq!(a.to_bits(), b.to_bits(), "{name}: point {q}, field {f}");
+                    compared += 1;
+                }
+            }
+            println!("{name}: {compared} values equal in the periodic and the radiative box");
+        }
+    }
+
+    /// What is measured on spheres in a periodic box: the horizon, a surface of its own neighbourhood, is that of the
+    /// radiative box; the mass and Ψ₄ of a far sphere are not, once the box's images are seen. So `horizon` is allowed and
+    /// `adm`, `psi4` and `waves` are refused.
+    #[test]
+    fn the_horizon_of_a_periodic_box_is_the_holes_and_its_far_field_is_not() {
+        use crate::analysis::horizon::{find_horizon, HorizonSettings};
+        let rf = |b: &str| parse(&format!("format = 3\n[grid]\nspacing = 0.125\npoints = 33\nboundary = \"{b}\"\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.0625, 0.0625, 0.0625]\n[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"horizon\"\nr0 = 0.6\n[[observe]]\nkind = \"track\"\n")).unwrap();
+        let (mut p, mut r) = (build(&rf("periodic")).unwrap(), build(&rf("radiative")).unwrap());
+        let params = crate::spacetime::z4c::Z4cParams::default();
+        let (dt, rad, start) = (0.03125, 1.25, [0.0625; 3]);
+        let (mut xp, mut xr) = (start, start);
+        let horizon = |t: &crate::mesh::refinement_tree::RefinedTree| find_horizon(&t.levels[0][0].grid, start, 0.8, &HorizonSettings { tol: 1e-7, ..Default::default() });
+        let far = |t: &crate::mesh::refinement_tree::RefinedTree| {
+            let g = &t.levels[0][0].grid;
+            let s = crate::analysis::sphere::SphereQuadrature::new(rad, 12);
+            let psi4 = crate::analysis::psi4::sample_psi4(&g.weyl_fields(), g.n(), g.h(), &s);
+            let largest = psi4.iter().map(|v| v[0].hypot(v[1])).fold(0.0, f64::max);
+            [g.adm_mass(rad, 16), largest]
+        };
+        let differ = |a: f64, b: f64| (a / b - 1.0).abs();
+        for step in 0..=128 {
+            if step % 16 == 0 {
+                let (hp, hr, fp, fr) = (horizon(&p), horizon(&r), far(&p), far(&r));
+                let m = |h: &Option<crate::analysis::horizon::Horizon>| h.as_ref().map_or(f64::NAN, |h| h.irreducible_mass);
+                let apart = (0..3).map(|a| (xp[a] - xr[a]).abs()).fold(0.0, f64::max);
+                println!("t = {:.2}: M_irr {:.6} / {:.6}, M_ADM(1.25) {:.4} / {:.4}, max |Psi4| {:.3e} / {:.3e}, tracks {apart:.1e} apart", step as f64 * dt, m(&hp), m(&hr), fp[0], fr[0], fp[1], fr[1]);
+                if step == 0 {
+                    assert_eq!(m(&hp).to_bits(), m(&hr).to_bits());
+                    assert_eq!(fp.map(f64::to_bits), fr.map(f64::to_bits));
+                }
+                if step <= 32 {
+                    assert!(differ(m(&hp), m(&hr)) < 0.01, "{} {}", m(&hp), m(&hr));
+                }
+                if step == 16 {
+                    assert!(apart < 1e-12, "{apart:e}");
+                }
+                if step == 128 {
+                    assert!(differ(fp[0], fr[0]) > 0.1 && differ(fp[1], fr[1]) > 0.1);
+                }
+            }
+            for (t, x) in [(&mut p, &mut xp), (&mut r, &mut xr)] {
+                *x = t.track(*x, dt);
+                t.step(dt, &params, 0.1);
+            }
         }
     }
 

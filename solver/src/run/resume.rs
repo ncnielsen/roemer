@@ -242,6 +242,9 @@ pub fn check_resume(opened: &Opened, rf: &RunFile, identity: &Identity) -> crate
 fn check_resume_s(opened: &Opened, rf: &RunFile, identity: &Identity) -> Result<(), String> {
     match &opened.identity {
         SavedIdentity::V2(saved) => identity.may_resume(saved).map_err(|e| format!("{}: {e}", opened.path.display())),
+        SavedIdentity::V1(text) if crate::run::checkpoint::identity_v1::box_moved(text, rf) => {
+            Err(format!("{}: {}; remove it to start again", opened.path.display(), crate::run::checkpoint::identity::BOX_MOVED))
+        }
         SavedIdentity::V1(text) => {
             if crate::run::checkpoint::identity_v1::matches(text.as_bytes(), rf) {
                 Ok(())

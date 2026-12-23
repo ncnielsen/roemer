@@ -56,7 +56,10 @@ pub struct ConstraintReport {
 /// Boundary treatment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Z4cBoundary {
+    /// The box repeats after n·h along each axis. Its points count from 0 ([`Z4cGrid::coord`]); in a run file it lies about
+    /// `[grid] centre`.
     Periodic,
+    /// Outgoing waves; the points count from the box's middle.
     Sommerfeld,
 }
 
@@ -74,6 +77,8 @@ pub struct Z4cGrid {
     dims: [usize; 3],
     h: f64,
     boundary: Z4cBoundary,
+    /// A periodic box whose coordinates count from its middle ([`Z4cGrid::set_centred`]).
+    centred: bool,
     /// Fields per point: 22, or 28 with Maxwell.
     stride: usize,
     data: Vec<f64>,
@@ -94,7 +99,7 @@ pub struct Z4cGrid {
 impl Z4cGrid {
     pub fn new(n: usize, h: f64, boundary: Z4cBoundary) -> Self {
         assert!(n > 2 * BAND);
-        Self { n, dims: [n; 3], h, boundary, stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None, source: None }
+        Self { n, dims: [n; 3], h, boundary, centred: false, stride: F, data: vec![0.0; n * n * n * F], radpower: None, prescribed: false, matter: None, source: None }
     }
 
     /// A periodic box of `dims` = (nx, ny, nz) points with spacing `h`, for problems that vary
@@ -105,7 +110,7 @@ impl Z4cGrid {
     pub fn new_box(dims: [usize; 3], h: f64) -> Self {
         assert!(dims.iter().all(|&d| d >= 1));
         let npts = dims[0] * dims[1] * dims[2];
-        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None }
+        Self { n: dims[0], dims, h, boundary: Z4cBoundary::Periodic, centred: false, stride: F, data: vec![0.0; npts * F], radpower: None, prescribed: false, matter: None, source: None }
     }
 
     /// Points along x, y and z.
@@ -131,7 +136,7 @@ impl Z4cGrid {
         let nm = matter.field_names().len();
         assert!(nm <= crate::spacetime::matter::MAX_MATTER_FIELDS, "at most {} matter fields", crate::spacetime::matter::MAX_MATTER_FIELDS);
         let stride = F + nm;
-        Self { n, dims: [n; 3], h, boundary, stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter), source: None }
+        Self { n, dims: [n; 3], h, boundary, centred: false, stride, data: vec![0.0; n * n * n * stride], radpower: None, prescribed: false, matter: Some(matter), source: None }
     }
 
     /// An empty grid of the same size, boundary condition, NewRad power and prescribed band, coupled to `matter`
@@ -144,6 +149,7 @@ impl Z4cGrid {
         };
         g.radpower = self.radpower;
         g.prescribed = self.prescribed;
+        g.centred = self.centred;
         g
     }
 
@@ -548,12 +554,21 @@ impl Z4cGrid {
     pub fn raw(&self) -> &[f64] { &self.data }
     pub fn raw_mut(&mut self) -> &mut [f64] { &mut self.data }
 
-    /// Coordinate of index i: x = i·h (periodic, period n·h) or grid-centred.
+    /// Coordinate of index i: grid-centred, or on a periodic grid x = i·h (period n·h) unless it is centred too
+    /// ([`Self::set_centred`]).
     pub fn coord(&self, i: usize) -> f64 {
         match self.boundary {
-            Z4cBoundary::Periodic => i as f64 * self.h,
-            Z4cBoundary::Sommerfeld => coord(i, self.n, self.h),
+            Z4cBoundary::Periodic if !self.centred => i as f64 * self.h,
+            _ => coord(i, self.n, self.h),
         }
+    }
+
+    /// Count the coordinates of a periodic cube from its middle, as those of a radiative grid: what a box on a
+    /// refinement tree needs, whose `origin` is its middle (initial data, tracking, spheres).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn set_centred(&mut self) {
+        self.cube();
+        self.centred = true;
     }
 
     pub fn point(&self, ix: usize, iy: usize, iz: usize) -> [f64; 3] {

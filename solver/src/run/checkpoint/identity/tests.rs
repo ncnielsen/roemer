@@ -163,3 +163,24 @@ fn a_changed_input_file_is_named() {
     assert!(Identity::without_inputs(&r).may_resume(&a).unwrap_err().contains("is not read by this run file"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A checkpoint of a periodic box without cosmology from when the box went from `[grid] centre` on is refused, with the
+/// reason, for a resume and for a branch, in both versions; a cosmological run's identity still says `periodic = true`.
+#[test]
+fn a_periodic_box_of_before_is_refused() {
+    let r = rf("format = 3\n[grid]\nspacing = 0.5\npoints = 25\nboundary = \"periodic\"\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n");
+    let now = Identity::without_inputs(&r);
+    let before = Identity { state: now.state.replace("periodic = \"about centre\"", "periodic = true"), ..now.clone() };
+    assert_ne!(now, before);
+    now.may_resume(&now).unwrap();
+    now.may_branch(&now).unwrap();
+    for e in [now.may_resume(&before).unwrap_err(), now.may_branch(&before).unwrap_err()] {
+        assert!(e.contains("now lies about [grid] centre"), "{e}");
+    }
+    let v1 = &crate::run::checkpoint::identity_v1::forms(&r)[0];
+    assert!(crate::run::checkpoint::identity_v1::box_moved(v1, &r));
+    assert!(crate::run::checkpoint::identity_v1::check_branch(v1, &r).map(|_| ()).unwrap_err().contains("now lies about [grid] centre"));
+    let universe = rf("format = 3\n[grid]\npoints = 32\nspacing = 0.2\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n");
+    assert!(Identity::without_inputs(&universe).state.contains("\nperiodic = true\n"));
+    assert!(!crate::run::checkpoint::identity_v1::box_moved(&crate::run::checkpoint::identity_v1::forms(&universe)[0], &universe));
+}

@@ -438,6 +438,12 @@ pub struct Original {
     pub observe: Vec<String>,
 }
 
+/// Whether the checkpoint of identity `original` has a periodic box that went from `[grid] centre` on, where the same run
+/// file now lays it about the centre.
+pub(crate) fn box_moved(original: &str, rf: &RunFile) -> bool {
+    original.contains("periodic: true") && rf.grid.periodic && !crate::spacetime::cosmology::run::is_cosmological(rf)
+}
+
 impl Original {
     /// Whether observer `i` of the branch is the original's observer `i`, unchanged.
     pub fn same_observer(&self, i: usize, o: &ObserveSpec) -> bool {
@@ -455,6 +461,9 @@ impl Original {
 /// `[evolution] cowling` and the fluid's ghost cells, 2 for MC and 4 for the other reconstructions); the numerics
 /// may differ. The error names the sections and keys that differ.
 pub fn check_branch(original: &str, rf: &RunFile) -> Result<Original, String> {
+    if box_moved(original, rf) {
+        return Err(format!("cannot branch from this checkpoint: {}", super::identity::BOX_MOVED));
+    }
     let bad = || "the checkpoint's run-file identity could not be read".to_string();
     let mine = run_file(rf);
     let (fo, fm) = (fields(original).ok_or_else(bad)?, fields(&mine).ok_or_else(bad)?);

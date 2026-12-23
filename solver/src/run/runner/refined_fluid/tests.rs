@@ -106,54 +106,85 @@ fn two_stars_with_chains_from_a_run_file() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The `constraints` shell of two stars with a box each lies about star 1's box and moves with it (it lay about the grid's
-/// centre, where neither box has a point): every row equals, to the last bit, the norm taken here from the box that
-/// holds star 1, about its middle, with the fluid as source; also when the run was stopped and resumed.
-#[test]
-fn the_constraint_shell_of_two_stars_moves_with_the_first() {
-    use crate::run::observer::{ObserveCx, Observer};
-    use crate::run::registry::{BuiltObserver, ObserverEntry, Registry};
-    use crate::run::system::SystemView;
-    struct Direct;
-    impl Observer for Direct {
-        fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
-            let SystemView::FluidTree(v) = cx.view else { unreachable!() };
-            let l = v.ft.tree.levels.len() - 1;
-            let bi = v.ft.tree.levels[l].iter().position(|n| n.contains(cx.shared.tracked[0])).unwrap();
-            let nd = &v.ft.tree.levels[l][bi];
-            let (w, n) = (super::point_source(&v.ft.fluids[l][bi]), nd.grid.n());
-            let src = move |ix: usize, iy: usize, iz: usize, sg: f64| {
-                let w = w[(ix * n + iy) * n + iz];
-                ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
-            };
-            let c = nd.grid.constraints_in_shell_with([0.0; 3], 0.0, 0.8 * nd.half_width(), Some(&src));
-            Ok(Some(vec![cx.t, c.hamiltonian_rms, c.momentum_rms, nd.origin[1], c.points as f64]))
-        }
+/// The constraints of the finest level taken directly from a run's boxes: about the middle of the box that holds star 1,
+/// or of the box at a given point, about that point; with the box's place and the number of points in the shell.
+struct Direct(Option<[f64; 3]>);
+
+/// The grid's centre in the runs of one star.
+const ABOUT: [f64; 3] = [1.0, 0.0, 0.0];
+
+impl crate::run::observer::Observer for Direct {
+    fn observe(&mut self, cx: &mut crate::run::observer::ObserveCx) -> crate::Result<Option<Vec<f64>>> {
+        let crate::run::system::SystemView::FluidTree(v) = cx.view else { unreachable!() };
+        let l = v.ft.tree.levels.len() - 1;
+        let at = self.0.unwrap_or(cx.shared.tracked[0]);
+        let bi = v.ft.tree.levels[l].iter().position(|n| n.contains(at)).unwrap();
+        let nd = &v.ft.tree.levels[l][bi];
+        let (w, n) = (super::point_source(&v.ft.fluids[l][bi]), nd.grid.n());
+        let src = move |ix: usize, iy: usize, iz: usize, sg: f64| {
+            let w = w[(ix * n + iy) * n + iz];
+            ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
+        };
+        let about = self.0.map_or([0.0; 3], |c| std::array::from_fn(|a| c[a] - nd.origin[a]));
+        let c = nd.grid.constraints_in_shell_with(about, 0.0, 0.8 * nd.half_width(), Some(&src));
+        Ok(Some(vec![cx.t, c.hamiltonian_rms, c.momentum_rms, nd.origin[1], c.points as f64]))
     }
+}
+
+/// Run `text` (to t = 4, `constraints` every 0.5 on the finest level) straight through and stopped at step 9 and resumed:
+/// every row of `constraints` is that of [`Direct`] about `about`, to the last bit. Returns how far the box moved along
+/// y, and the log.
+fn shell_against_direct(tag: &str, text: &str, about: Option<[f64; 3]>) -> (f64, Vec<String>) {
+    use crate::run::registry::{BuiltObserver, ObserverEntry, Registry};
     let mut reg = Registry::builtin().clone();
-    let build = |_: &crate::run::registry::ObserverArgs| Ok(BuiltObserver::new(["t", "H", "M", "y", "points"].map(String::from).to_vec(), Direct));
-    reg.as_owner("test", |r| r.observer(ObserverEntry::new("direct", build).systems(&[crate::run::SystemKind::FluidTree]))).unwrap();
+    fn built(at: Option<[f64; 3]>) -> crate::Result<BuiltObserver> {
+        Ok(BuiltObserver::new(["t", "H", "M", "y", "points"].map(String::from).to_vec(), Direct(at)))
+    }
+    assert!(about.is_none_or(|c| c == ABOUT));
+    reg.as_owner("test", |r| r.observer(if about.is_some() { ObserverEntry::new("direct", |_| built(Some(ABOUT))) } else { ObserverEntry::new("direct", |_| built(None)) }.systems(&[crate::run::SystemKind::FluidTree]))).unwrap();
     let reg = std::sync::Arc::new(reg);
-    let text = TWO_STARS.replace("0.05, 0.0]", "0.3, 0.0]").replace("cowling = true\n", "").replace("t_end = 1.0", "t_end = 4.0") + "[[observe]]\nkind = \"direct\"\nevery = 0.5\n";
-    let rf = crate::run::runfile::parse_with(&text, &reg).unwrap();
-    let dir = std::env::temp_dir().join(format!("nr_two_star_shell_{}", std::process::id()));
+    let rf = crate::run::runfile::parse_with(&format!("{text}[[observe]]\nkind = \"direct\"\nevery = 0.5\n"), &reg).unwrap();
+    let dir = std::env::temp_dir().join(format!("nr_shell_{tag}_{}", std::process::id()));
     let mut log = Vec::new();
-    let mut go = |d: &str, stop: Option<usize>| run_with(&rf, "bns", &dir.join(d), &[], &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(stop).registry(reg.clone()), |l| log.push(l.to_string())).unwrap();
+    let mut go = |d: &str, stop: Option<usize>| run_with(&rf, "star", &dir.join(d), &[], &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(stop).registry(reg.clone()), |l| log.push(l.to_string())).unwrap();
     go("a", None);
     go("b", Some(9));
     go("b", None);
-    assert!(log.iter().any(|l| l.contains("the shell lies about the middle of star 1's box")) && !log.iter().any(|l| l.contains("NaN")), "{log:?}");
-    let read = |d: &str| RunOutput::read(&dir.join(d).join("bns.h5")).unwrap();
+    let read = |d: &str| RunOutput::read(&dir.join(d).join("star.h5")).unwrap();
     let (a, b) = (read("a"), read("b"));
     let (rows, direct) = (&a.series("constraints").unwrap().rows, &a.series("direct").unwrap().rows);
-    println!("two stars, the shell about the first: {rows:?}\n{direct:?}");
+    println!("{tag}: {rows:?}\n{direct:?}");
     assert_eq!((rows.len(), direct.len()), (9, 9));
     for (r, d) in rows.iter().zip(direct) {
         assert!(r[1] > 0.0 && r[2] > 0.0 && d[4] > 0.0 && r[..] == d[..3], "{r:?} vs {d:?}");
     }
     assert_eq!(rows, &b.series("constraints").unwrap().rows, "resumed");
-    assert!((direct.last().unwrap()[3] - direct[0][3]).abs() >= 1.0, "the box did not move");
     std::fs::remove_dir_all(&dir).ok();
+    (direct.last().unwrap()[3] - direct[0][3], log)
+}
+
+/// The `constraints` shell of two stars with a box each lies about star 1's box and moves with it (it lay about the grid's
+/// centre, where neither box has a point).
+#[test]
+fn the_constraint_shell_of_two_stars_moves_with_the_first() {
+    let text = TWO_STARS.replace("0.05, 0.0]", "0.3, 0.0]").replace("cowling = true\n", "").replace("t_end = 1.0", "t_end = 4.0");
+    let (moved, log) = shell_against_direct("two", &text, None);
+    assert!(log.iter().any(|l| l.contains("the shell lies about the middle of star 1's box")) && !log.iter().any(|l| l.contains("NaN")), "{log:?}");
+    assert!(moved.abs() >= 1.0, "the box did not move");
+}
+
+/// So does the shell of one star whose box follows it, with `follow` and with a chain of its own; that of a star whose
+/// boxes stand still lies about the grid's centre.
+#[test]
+fn the_constraint_shell_of_one_star_moves_with_its_box() {
+    let one = |grid: &str| format!("format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\ncentre = [1.0, 0.0, 0.0]\n{grid}\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [0.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\n[evolution]\nt_end = 4.0\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\n");
+    let (moved, log) = shell_against_direct("follow", &one("follow = 1"), None);
+    assert!(log.iter().any(|l| l.contains("the box of level 2 follows the star")), "{log:?}");
+    assert!(moved.abs() >= 1.0, "the box did not move");
+    let (moved, _) = shell_against_direct("chain", &one("[grid.chains]\nfrom = 1\npoints = 41"), None);
+    assert!(moved.abs() >= 1.0, "the box did not move");
+    let (moved, log) = shell_against_direct("still", &one(""), Some(ABOUT));
+    assert!(moved == 0.0 && !log.iter().any(|l| l.contains("follows the star")), "{log:?}");
 }
 
 /// Test 5: a refined fluid run (a TOV star on two levels, coupled to Z4c, the finer box following it) stopped

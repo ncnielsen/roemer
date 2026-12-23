@@ -256,8 +256,10 @@ pub(crate) fn layout_in(rf: &RunFile, reg: &Registry) -> Result<RefinedTree, Str
         None => layout,
     };
     let mut r = RefinedTree::new(layout)?;
-    if !g.periodic {
-        r.levels[0][0].grid.set_radpower(Some(1.0));
+    // (a periodic box is one level; the cosmological system lays out its own grid)
+    match g.periodic {
+        true => r.levels[0][0].grid.set_centred(),
+        false => r.levels[0][0].grid.set_radpower(Some(1.0)),
     }
     Ok(r)
 }
@@ -1193,6 +1195,24 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log
     run_with(rf, name, out_dir, attrs, &RunOptions::default(), log)
 }
 
+/// What is said of a run before its first step, in its log and by `roemer check`: spheres too near the coarsest level's
+/// face, where the shells of `constraints` lie, and what a tabulated equation of state lacks.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn notes_before(rf: &RunFile) -> Vec<String> {
+    let mut all: Vec<String> = reach::too_near(rf).into_iter().map(|w| format!("warning: {w}")).collect();
+    if !crate::spacetime::cosmology::run::is_cosmological(rf) {
+        all.extend(reach::cut_shells(rf).into_iter().map(|w| format!("note: {w}")));
+    }
+    let eos = match &rf.initial_data {
+        InitialDataSpec::Tov { eos, .. } | InitialDataSpec::Stars { eos, .. } => eos.clone(),
+        d => d.imported().and_then(|x| x.fuka).and_then(|f| f.eos),
+    };
+    if let Some(crate::hydro::eos::Eos::Tabulated(t)) = eos.filter(|e| e.table.is_some()).and_then(|e| e.build().ok()) {
+        all.extend(t.table.without_equilibrium().map(|w| format!("warning: {w}")));
+    }
+    all
+}
+
 /// Run `rf`, writing `out_dir/<name>.h5`; resumes from `out_dir/checkpoints/<name>.ckpt` if a
 /// checkpoint of the same run file exists (written on either device: [`checkpoint_identities`]), and removes it
 /// when the run is complete. The error says its kind ([`crate::Error`]): the initial data, the checkpoint, the GPU,
@@ -1212,14 +1232,11 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(crate::Error::run_file(e));
     }
-    for w in reach::too_near(rf) {
-        log(&format!("{name}: warning: {w}"));
-    }
     if crate::spacetime::cosmology::run::is_cosmological(rf) {
         return crate::spacetime::cosmology::run::run(rf, name, out_dir, attrs, opts, &mut log);
     }
-    for w in reach::cut_shells(rf) {
-        log(&format!("{name}: note: {w}"));
+    for w in notes_before(rf) {
+        log(&format!("{name}: {w}"));
     }
     if rf.initial_data.is_star() {
         // one level (`tov`, `xcts` with a star): the vertex-centred fluid; refined levels or `stars`: the cell-centred

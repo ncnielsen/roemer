@@ -63,7 +63,9 @@ impl Identity {
     /// The error names what differs.
     pub fn may_resume(&self, saved: &Identity) -> Result<(), String> {
         let mut problems = Vec::new();
-        if self.state != saved.state {
+        if box_moved(&saved.state, &self.state) {
+            problems.push(BOX_MOVED.into());
+        } else if self.state != saved.state {
             problems.push(format!("the state differs ({})", differing_lines(&saved.state, &self.state)));
         }
         if self.numerics != saved.numerics {
@@ -80,7 +82,9 @@ impl Identity {
     /// input files equal (the numerics and the observers may differ).
     pub fn may_branch(&self, saved: &Identity) -> Result<(), String> {
         let mut problems = Vec::new();
-        if self.state != saved.state {
+        if box_moved(&saved.state, &self.state) {
+            problems.push(BOX_MOVED.into());
+        } else if self.state != saved.state {
             let keys = differing_lines(&saved.state, &self.state);
             // per section first, as the version-1 check words it ("[grid] differs (points)"), then each key
             problems.push(format!("{}; the state differs ({keys})", by_section(&keys)));
@@ -270,6 +274,17 @@ impl Text {
     }
 }
 
+/// The value of `periodic` for a periodic box without cosmology.
+const ABOUT_CENTRE: &str = "about centre";
+
+/// Why a checkpoint of a periodic box from before 0.15 does not go on.
+pub(crate) const BOX_MOVED: &str = "a periodic box now lies about [grid] centre, and the checkpoint's went from it on";
+
+/// Whether `saved` and `now` differ in the place of a periodic box.
+fn box_moved(saved: &str, now: &str) -> bool {
+    saved.contains("\nperiodic = true\n") && now.contains(&format!("\nperiodic = {}\n", q(ABOUT_CENTRE)))
+}
+
 /// The state part (see the module's description).
 pub fn state(rf: &RunFile) -> String {
     let mut t = Text(String::new());
@@ -279,7 +294,12 @@ pub fn state(rf: &RunFile) -> String {
     t.kv("points", g.points);
     t.kv("levels", g.levels);
     t.kv("centre", v3(&g.centre));
-    t.kv("periodic", g.periodic);
+    // (a periodic box without cosmology lies about `centre`; it went from `centre` on until 0.14, and a checkpoint of
+    // then, with `periodic = true`, has its data in another place)
+    match g.periodic && !crate::spacetime::cosmology::run::is_cosmological(rf) {
+        true => t.kv("periodic", q(ABOUT_CENTRE)),
+        false => t.kv("periodic", g.periodic),
+    }
     t.kv(
         "follow",
         match g.follow {

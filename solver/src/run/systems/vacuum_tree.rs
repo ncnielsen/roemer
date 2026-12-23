@@ -526,6 +526,10 @@ impl Controller<VacuumTree> for TrackPunctures {
         for (k, p) in env.shared.tracked.iter_mut().enumerate() {
             match sys.r.try_track(*p, dt) {
                 Some(x) if x.iter().all(|v| v.is_finite()) && sys.r.levels[0].iter().any(|n| n.contains(x)) => *p = x,
+                _ if sys.r.levels[0][0].grid.boundary() == crate::spacetime::z4c_grid::Z4cBoundary::Periodic && p.iter().all(|v| v.is_finite()) => {
+                    let e = format!("puncture {} at {p:?} has reached the face of the periodic box at t = {}: it is not followed across it; make the box larger", k + 1, env.clock.t(s + 1));
+                    return Err(StepFailure::raw(crate::Error::numerics(e)));
+                }
                 x => {
                     let t_now = env.clock.t(s + 1);
                     let e = format!(
