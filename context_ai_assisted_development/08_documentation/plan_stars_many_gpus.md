@@ -447,3 +447,32 @@ One mark is missed: a part of F1-e (4).
 | Time | the new library tests under 3 minutes with 2 threads; the machine's load is recorded with the number |
 
 **Doubts written down before the code.** F4-e (6): the ghost entries of A at the start of a step are filled from the same patches as at the end of the step before, unless the parent was corrected in between or its next step has begun. So the case must take more than one step. F4-e (4) needs a field that changes at the box's edge during a step: the blob, not the star at rest.
+
+## 14. F5: design and pass marks for neutrinos, fixed before the code (23 December)
+
+**Scope.** The leakage (`FluidTree::enable_leakage`) and the M1 transport (`FluidTree::enable_m1`) on refinement trees and on one level, on several cards of one computer, in emulation: in the library and from run files, with and without a magnetic field, with moves, excision and the failure ring. After this no star on a refinement tree is refused but with `out_of_core`.
+
+**Design.**
+- **State:** per block the optical depths (6 values per cell, two buffers), the radiation (15 values: the state and that of the half step) and χ (3 values). The closures, the coefficients and the opacities are computed in the halo too and never sent.
+- **Leakage, before a step's first stage:** the ghost cells' depths from a patch of the parent's, one layer of depths from the neighbours before each sweep, the opacities in the stored cells, the sweep and the sources in the block's own cells. One card reads the parent's depths while siblings may already have restricted theirs into them. Boxes of a level do not overlap (`mesh::refinement_tree`), so none of the cells a box reads can have been changed; the plan of the blocks checks this and refuses otherwise.
+- **M1:** two layers of radiation at the start, at the half step and at the end. The outer boundary copies the nearest active cell, which must lie in the same block; the plan checks this too.
+- **The fluid:** both sources change u and D Y_e in a block's own cells. On level 0 they are sent once more before the first stage; on refined levels the filling at the start of the step sends them already.
+- **Between levels:** the parent's depths and its radiation before the step travel to the patches after the parent's leakage and before its M1 step, u and D Y_e after both, the radiation after the step with the rest. The means of the depths, the radiation and χ and the face sums of the radiation go back with the fluid's.
+- **What is summed:** what leaves through the outer boundary (`m1_left`) comes from the blocks as the 15 fluxes of each outer face, once per coarse step, and is added on the processor in the one-card order. Fall-backs and failures are counted by a cell's owner.
+
+**Marks.** "Identical" as in sections 10 and 13, with every depth, radiation value, χ, the boundary's budget and the counts of fall-backs.
+
+| Mark | Test |
+|---|---|
+| F5-0 | the short tests of F1 to F4 pass unchanged; the one-card tests of `fluid_tree`, `leakage` and `m1` pass unchanged |
+| F5-a, leakage | GF23's and GR26's hot star on one and on two levels, coupled and on a fixed spacetime (there with MC): 2 cards with the chosen cuts, 3 cards with blocks of about 8: identical after each step |
+| F5-b, M1 | GF25's and GR27's hot star the same way, from no radiation and from equilibrium, both closures: identical |
+| F5-c, together | the magnetised star with M1, and one with leakage, on two levels: identical, also in 3 random orders of the emulated streams |
+| F5-d, moves | two hot stars with M1 whose boxes merge: identical after every step |
+| F5-e, must change values | on 2 cards, each alone: (1) the depths not sent between sweeps; (2) the radiation of the half step not sent; (3) u and D Y_e not sent after the sources of level 0; (4) a message of the restricted radiation left out; (5) a message of the radiation's face sums left out; (6) the parent's radiation before and after its step taken for each other; (7) `m1_left` added per block instead of face by face |
+| F5-f, run files | a run file with leakage and one with M1 and a field, both with a table: straight on 2 cards, and stopped there and resumed on 3 and then on the processor: output equal to the processor's |
+| F5-g, memory | `check`'s estimate against the bytes the emulator counts, 1 to 3 cards: within 1 % |
+| F5-h, refused | stars with neutrinos are accepted; `out_of_core` is refused by name; two boxes that read each other's restricted depths are refused |
+| Time | the new library tests under 4 minutes with 2 threads; the machine's load is recorded with the number |
+
+**Doubts written down before the code.** F5-e (7) changes only the order of a sum: it may give the same bits by chance on one case, so it is judged after several steps. F5-e (5) needs radiation that streams through the fine box's boundary within the steps taken. In F5-d the merging boxes may hold little radiation at the start; equilibrium at the start makes it large enough.
