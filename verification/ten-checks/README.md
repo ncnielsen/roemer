@@ -24,6 +24,42 @@ A row passes only if every deciding mark passes, for Z4c and CCZ4 (plan, "Rules"
 
 Marks of rows 1 to 8 as `scripts/judge.py` counts them: 140 passed, 22 failed (1c: 2, 1d: 6, 3d: 3, 7c: 6, 8b: 5). The three passes of 4c are the ones overruled below.
 
+## New checks after the diagnosis
+
+The verdicts above stay as they are: a row that failed stays failed. What was wrong with a check, or with the solver, is in [DIAGNOSIS.md](DIAGNOSIS.md). The new checks and their marks were committed before their runs, in [plan_repairs.md](plan_repairs.md) (96db8975).
+They are judged by `scripts/diagnosis/judge_part2.py`, `judge_part3.py` and `judge_damping.py`; their whole output is in `results/diagnosis/new_checks.txt`.
+
+| old row, verdict | cause | new check | verdict of the new check |
+|---|---|---|---|
+| 3 (puncture gauge), failed | our mark: the lapse wave does not die out in these equations, and an independent solution agrees with ours | 3′: gauge wave **0.02** to T = 1000 against the independent solution | **failed**: difference 33 % of the wave at ρ = 4 (mark 5 %), order 1.14 (mark 3.5 to 4.5). Until T = 400: 1.1 % and order about 4 |
+| 4 (puncture gauge), failed | the wave most likely becomes singular at T of about 105 to 110; no mark for T = 1000 is possible | 4′: gauge wave **0.07** to T = 120 | **passed**: difference 1.62 % of the wave at ρ = 4 (mark 2 %), order 3.75 |
+| 6 (puncture gauge), failed | the same | 6′: shifted wave **0.07** to T = 120 | **failed**: difference 2.40 % (mark 2 %); order 3.84 passed |
+| – | – | 6″: shifted wave **0.02** to T = 1000 | **failed**: difference 33 % (mark 5 %), order 1.24 |
+| 7, failed | the damping rate 2κα passes the stability limit of RK4 as the lapse grows | 7′: the same with the solver's κ₁/α (`divide_by_lapse`) | Z4c **passed**: ends at t = 37, 37, 38 (asked 18, 23, 24), order 3.97. CCZ4 **failed at ρ = 1**: ends at 33 (asked 36); ρ = 2, 4 passed: 30, 35 (asked 23, 25), order 3.96. Not blind |
+| 8 (Z4c), failed | our check: D18's "Z4c" is another system | our Z4c: **not comparable with the paper's Z4c**. 8′: its own order | order **passed**: 3.98 and 3.98 (known before) |
+| | | 8″: D18's system against D18, a test of the code and not of what a user gets | **passed**: 1.26 / 1.30, 1.22 / 1.31, 1.19 / 1.35 times the paper's error (ρ = 1, 2, 4; whole run / after T = 900; mark 2), order 4.13 and 3.93 |
+| 4 (Z4c in harmonic gauge) | the same two systems | our Z4c: **not comparable with the paper's Z4c**; its order as judged in row 4 | order **passed**, 3.96 |
+| | | D18's system against D18 | **passed**: 0.82 and 0.77 times the paper's error at T = 50 (ρ = 2, 4), 0.80 at T = 100 (ρ = 4); ends at T = 158, 215, 335 (asked 145, 190, 300; the paper 161, 211, 333) |
+| 6 (Z4c in harmonic gauge) | the same | our Z4c: **not comparable**; its order as judged in row 6 (D18's system was not run for this wave) | order **passed**, 3.99 |
+
+**D18's system with Θ damped at κα, as the paper prints it** (reported, no mark): 1.40 / 1.62, 1.36 / 1.66 and 1.34 / 1.65 times the paper's error in the collapsing run. It is farther from the paper than with 2κα; which of the two the paper's runs had we do not know.
+**The expanding run with κ₁/α against D18's curves:** CCZ4 1.54 and 1.61 times their error at t = 5 (ρ = 2, 4), 1.46 and 1.28 at t = 10; D18's system 1.53 and 1.60, 1.56 and 1.55. All within the mark of 2, and mostly known before. The paper does not say that its runs divide by the lapse.
+
+**The failures at A = 0.02 and at 0.07 (shifted) stand.** A run at ρ = 8 is under way to show whether it is truncation error; its prediction was committed first. The misses stay misses whatever it shows.
+At A = 0.02 the difference to the independent solution grows about as T³ after T = 400.
+
+### The option κ₁/α itself
+
+One black hole (puncture, 8 cells per mass on the finest level, to t = 20) and one star (one level, spacing 0.8, to t = 200), with and without the option on the same grid:
+
+| | κ₁ = 0.1 | κ₁ = 0.02 |
+|---|---|---|
+| hole: H_rms outside the horizon, ratio with / without at every output (mark ≤ 1.5) | 0.94 to 1.10, **passed** | running |
+| star: largest change of the central density, ratio (mark ≤ 1.5) | 0.98, **passed** | 0.99, **passed** |
+
+H_rms of the star has no mark: with the option it is 0.76 to 1.25 times the value without it at κ₁ = 0.1, and 0.99 to **2.12** times at κ₁ = 0.02 (the largest at t = 130; 1.08 at the end).
+The grids are coarse: they show that the option is stable, not that it is better.
+
 ## Rows 1 to 8: how they were measured
 
 `solver/examples/ten_checks_testbeds.rs` with the settings of D18 (σ, κ, Courant factor; list in `scripts/testbed_jobs.txt`), on the processor; `scripts/judge.py` applies the marks and
