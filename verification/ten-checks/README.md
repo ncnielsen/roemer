@@ -146,6 +146,6 @@ Relative size of the two failures: 0.05 % and 0.20 %. Half the radial step and t
 
 **After the verdict: which side is off?** `scripts/independent_stars.py` solves the papers' own equations a second time, without any code of the solver, the boson stars in areal and the Proca stars in
 isotropic radius (S17 eqs. A1–A9). It agrees with our values to 1–2·10⁻⁶ for all eight stars, at two step sizes, and gives S17's central potentials √(4π)Φ_c = 0.0214, 0.0779, 0.2121 to every printed digit. So the
-papers' masses and charges are less accurate than their digits suggest, by up to 0.2 %; our solution is not at fault as far as this check can tell. The verdict stays "failed": the mark was half a printed digit. (H21 eq. 25 prints the pressure term without the factor 1/(1 − 2m/r); solved as printed it gives M = 1.052 for S-170, so it is a misprint.)
+papers' masses and charges differ from the solutions of these independent programs by up to 0.2 %; ours agrees with those programs. The verdict stays "failed": the mark was half a printed digit. (H21 eq. 25 prints the pressure term without the factor 1/(1 − 2m/r); solved as printed it gives M = 1.052 for S-170, another number than the paper's table; we use the equation with the factor.)
 A fair claim for the website: "agrees with the published values within 0.2 %, and with a second, independent solution to 2·10⁻⁶".
 Command: `cargo run --release -p numerical-relativity --example ten_checks_stars` (3 minutes; results/stars.csv), `python3 scripts/independent_stars.py`.
