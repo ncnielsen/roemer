@@ -1,6 +1,8 @@
 """Stability scan (plan, section 8): noise in every field, no accuracy looked at. Usage: scan.py T_IN_L N[,N..] BC[:EDGE[:FAMILY]] ...
 EXTRA="strength,layers,faces" in the environment: more dissipation near at least that many faces.
-LAYER="strength,width": constraint damping that rises towards the boundary."""
+LAYER="strength,width": constraint damping that rises towards the boundary.
+SAVE=FILE.json: the largest value against time, added to that file."""
+import json
 import os
 import sys
 import numpy as np
@@ -29,3 +31,8 @@ for spec in sys.argv[3:]:
         t, a = np.array(log).T
         at = lambda f: a[np.argmin(np.abs(t - f * t_l))]
         print(f"{bc:6s}{edge} {fam:7s} N={n:3d} end t/L={t[-1]:6.1f} max at 10 L {at(10 / t_l):.2e}, half {at(.5):.2e}, 3/4 {at(.75):.2e}, end {a[-1]:.2e}", flush=True)
+        if "SAVE" in os.environ:
+            p = os.environ["SAVE"]
+            d = json.load(open(p)) if os.path.exists(p) else {}
+            d[f"{bc} {edge} {fam} {n}"] = dict(t_over_L=[round(float(x), 3) for x in t], largest=[float(f"{x:.4g}") for x in a])
+            json.dump(d, open(p, "w"))

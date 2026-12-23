@@ -14,6 +14,7 @@ sections 8 and 9. The model is Z4c linearised about flat space; nothing in the s
 | `gauge_sphere.py` | the violation that a clean pulse in the lapse makes at the boundary (no mark) |
 | `plane_wave.py`, `face_scan.py` | constraint damping without a boundary; C3 on one flat face |
 | `run_all.sh` | the judged runs as queued |
+| `figure.py` | the website's figure, from `results/noise_series.json` (the scans of today's condition and C3e5 repeated to 40 L with the series kept; same values) |
 | `judge_distance.py` | marks D1–D4: how the boundary's disturbance of a star falls with the distance (section 11 of the plan) |
 
 `runs/` holds the four run files for it: a star in equilibrium with the boundary at 12, 24 and 48. **Not yet run.**
@@ -45,4 +46,4 @@ python3 judge_cube.py today today e1 biased - 24        # label, condition, edge
 
 Set `OMP_NUM_THREADS=1`. A run of `judge_cube.py` took about 3 minutes at N = 24 and 10 to 20 at N = 36 on a laptop with other work on it.
 
-No film: the outcome is a table of numbers and growth rates. A plot of the growing edge mode would be the picture to make if the question is taken up again.
+On the website: `research/outer-boundaries/`. No film: the outcome is a table of numbers and growth rates. A plot of the growing edge mode would be the picture to make if the question is taken up again.
