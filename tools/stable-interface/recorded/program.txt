@@ -29,19 +29,20 @@ env      HOME (cluster/src/lib.rs)
 env      NR_EMULATE_DEVICES (gpu/src/emulate.rs)
 env      NR_EMULATE_FLAGS (gpu/src/emulate.rs)
 env      NR_EMULATE_GPU_MEMORY_GB (gpu/src/emulate.rs)
-env      NR_FARM_DIR (cluster/src/lib.rs)
 env      NR_GIT_COMMIT (roemer/src/cli.rs)
-env      NR_HIP_ARCH (gpu/src/device.rs)
-env      NR_HORIZON_DEBUG (solver/src/analysis/horizon.rs)
 env      NR_REQUIRE_GPU (gpu/src/lib.rs)
 env      ROCM_PATH (gpu/src/hip.rs)
 env      ROEMER_CLUSTER_DIR (cluster/src/lib.rs)
 env      ROEMER_GIT_COMMIT (roemer/build.rs, when built)
+env      ROEMER_HIP_ARCH (gpu/src/device.rs)
+env      ROEMER_HORIZON_DEBUG (solver/src/analysis/horizon.rs)
 exit     cluster/src/lib.rs: FAILURE
 exit     cluster/src/lib.rs: SUCCESS
+exit     cluster/src/lib.rs: from(2)
 exit     roemer/src/cli.rs: FAILURE
 exit     roemer/src/cli.rs: SUCCESS
 exit     roemer/src/cli.rs: from(2)
+exit     roemer/src/cli.rs: from(3)
 option   cluster/src/lib.rs: --from-checkpoint
 option   cluster/src/lib.rs: --help
 option   roemer/src/cli.rs: --again

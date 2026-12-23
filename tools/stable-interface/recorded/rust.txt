@@ -1,6 +1,7 @@
 numerical-relativity: assoc_const numerical_relativity::spacetime::z4c::Damping::NONE
 numerical-relativity: assoc_const numerical_relativity::spacetime::z4c::Formulation::ALL
 numerical-relativity: const  numerical_relativity::hydro::fluid3d::DEFAULT_EXCISION_LAPSE: f64
+numerical-relativity: const  numerical_relativity::run::output::OUTPUT_FORMAT: i64
 numerical-relativity: const  numerical_relativity::run::runfile::FORMAT: i64
 numerical-relativity: const  numerical_relativity::spacetime::matter::MAX_MATTER_FIELDS: usize
 numerical-relativity: const  numerical_relativity::spacetime::z4c::Z4C_FIELDS: usize
@@ -29,6 +30,7 @@ numerical-relativity: enum   numerical_relativity::run::Restore #[non_exhaustive
 numerical-relativity: enum   numerical_relativity::run::SystemView #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::run::registry::KeyType #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::run::registry::SystemKind #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::runfile::DeviceKind #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::run::runfile::Follow #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::run::runfile::InitialDataSpec #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::run::runfile::PunctureSolver #[non_exhaustive]
@@ -305,6 +307,9 @@ numerical-relativity: field  numerical_relativity::run::registry::SectionEntry.t
 numerical-relativity: field  numerical_relativity::run::runfile::AdaptiveSpec.puncture_points: usize
 numerical-relativity: field  numerical_relativity::run::runfile::AdaptiveSpec.regrid_every: usize
 numerical-relativity: field  numerical_relativity::run::runfile::AdaptiveSpec.settings: RegridSettings
+numerical-relativity: field  numerical_relativity::run::runfile::DeviceSpec.cards: Cards
+numerical-relativity: field  numerical_relativity::run::runfile::DeviceSpec.kind: DeviceKind
+numerical-relativity: field  numerical_relativity::run::runfile::DeviceSpec.memory: GpuMemory
 numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.densities: Vec<f64>
 numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.gamma_th: f64
 numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.gammas: Vec<f64>
@@ -312,14 +317,11 @@ numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.k0: f64
 numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.name: String
 numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.table: Option<TableSpec>
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.atmosphere: Atmosphere
-numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.cards: Cards
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.courant: f64
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.cowling: bool
-numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.device: String
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.dissipation: f64
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.fluid_excision_lapse: Option<f64>
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.fluid_scheme: FluidScheme
-numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.gpu_memory: GpuMemory
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.keep_last_checkpoint: bool
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.mhd: Option<MhdSpec>
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.prolongation: Prolongation
@@ -352,6 +354,7 @@ numerical-relativity: field  numerical_relativity::run::runfile::PunctureSpec.ma
 numerical-relativity: field  numerical_relativity::run::runfile::PunctureSpec.momentum: [f64; 3]
 numerical-relativity: field  numerical_relativity::run::runfile::PunctureSpec.position: [f64; 3]
 numerical-relativity: field  numerical_relativity::run::runfile::PunctureSpec.spin: [f64; 3]
+numerical-relativity: field  numerical_relativity::run::runfile::RunFile.device: DeviceSpec
 numerical-relativity: field  numerical_relativity::run::runfile::RunFile.evolution: EvolutionSpec
 numerical-relativity: field  numerical_relativity::run::runfile::RunFile.gauge: GaugeSpec
 numerical-relativity: field  numerical_relativity::run::runfile::RunFile.grid: GridSpec
@@ -493,7 +496,7 @@ numerical-relativity: fn     numerical_relativity::fields::proca::star::ProcaSta
 numerical-relativity: fn     numerical_relativity::fields::proca::star::ProcaStar::with_frequency(omega: f64, o: SolveOptions) -> Result<Self>
 numerical-relativity: fn     numerical_relativity::fields::proca::star::ProcaStarData::fill_grid(self: &Self, g: &mut Z4cGrid, origin: [f64; 3])
 numerical-relativity: fn     numerical_relativity::fields::proca::star::ProcaStarData::fill_tree(self: &Self, r: &mut RefinedTree)
-numerical-relativity: fn     numerical_relativity::fields::proca::star::ProcaStarData::new(stars: Vec<PlacedStar>) -> Result<Self, String>
+numerical-relativity: fn     numerical_relativity::fields::proca::star::ProcaStarData::new(stars: Vec<PlacedStar>) -> Result<Self>
 numerical-relativity: fn     numerical_relativity::hydro::eos::Eos::cs2(self: &Self, rho: f64, p: f64, h: f64) -> f64
 numerical-relativity: fn     numerical_relativity::hydro::eos::Eos::describe(self: &Self) -> String
 numerical-relativity: fn     numerical_relativity::hydro::eos::Eos::enthalpy(self: &Self, rho: f64, p: f64) -> f64
@@ -502,9 +505,9 @@ numerical-relativity: fn     numerical_relativity::hydro::eos::Eos::is_tabulated
 numerical-relativity: fn     numerical_relativity::hydro::eos::Eos::pressure(self: &Self, rho: f64, eps: f64) -> f64
 numerical-relativity: fn     numerical_relativity::hydro::eos::GammaLaw::new(gamma: f64) -> Self
 numerical-relativity: fn     numerical_relativity::hydro::eos::PiecewisePolytrope::builtin(name: &str) -> Result<Self>
-numerical-relativity: fn     numerical_relativity::hydro::eos::PiecewisePolytrope::new(k0: f64, gammas: &[f64], densities: &[f64]) -> Result<Self, String>
+numerical-relativity: fn     numerical_relativity::hydro::eos::PiecewisePolytrope::new(k0: f64, gammas: &[f64], densities: &[f64]) -> Result<Self>
 numerical-relativity: fn     numerical_relativity::hydro::eos::PiecewisePolytrope::pressure(self: &Self, rho: f64) -> f64
-numerical-relativity: fn     numerical_relativity::hydro::eos::PiecewisePolytrope::read_fit(log_p1: f64, g1: f64, g2: f64, g3: f64) -> Result<Self, String>
+numerical-relativity: fn     numerical_relativity::hydro::eos::PiecewisePolytrope::read_fit(log_p1: f64, g1: f64, g2: f64, g3: f64) -> Result<Self>
 numerical-relativity: fn     numerical_relativity::hydro::eos::builtin_names() -> Vec<&str>
 numerical-relativity: fn     numerical_relativity::hydro::fluid3d::FailedRecovery::name(self: Self) -> &str
 numerical-relativity: fn     numerical_relativity::hydro::fluid3d::FailedRecovery::parse(s: &str) -> Option<Self>
@@ -513,8 +516,8 @@ numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Fluid3d::new(
 numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Fluid3d::options(self: &Self) -> FluidOptions
 numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Fluid3d::rest_mass(self: &Self) -> f64
 numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Fluid3d::rest_mass_outside(self: &Self, r: f64) -> f64
-numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Fluid3d::step(self: &mut Self, dt: f64) -> Result<(), String>
-numerical-relativity: fn     numerical_relativity::hydro::fluid3d::FluidZ4c::step(self: &mut Self, dt: f64) -> Result<(), String>
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Fluid3d::step(self: &mut Self, dt: f64) -> Result<()>
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::FluidZ4c::step(self: &mut Self, dt: f64) -> Result<()>
 numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Tov::at(self: &Self, x: [f64; 3]) -> (([f64; 6], [f64; 6], f64, [f64; 3]), Prim5)
 numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Tov::solve(k: f64, gamma: f64, rho_c: f64) -> Self
 numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Tov::solve_eos(eos: &Eos, k: f64, rho_c: f64) -> Self
@@ -540,23 +543,23 @@ numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree:
 numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::covered_resets(self: &Self) -> u64
 numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::density_at(self: &Self, x: [f64; 3]) -> f64
 numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::excised(self: &Self) -> bool
-numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::follow_to(self: &mut Self, from: usize, target: FollowTarget) -> Result<bool, String>
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::follow_to(self: &mut Self, from: usize, target: FollowTarget) -> Result<bool>
 numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::has_ye(self: &Self) -> bool
 numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::lapse_at(self: &Self, x: [f64; 3]) -> f64
 numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::max_density(self: &Self) -> f64
-numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::new(tree: RefinedTree, opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> Result<Self, String>
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::new(tree: RefinedTree, opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> Result<Self>
 numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::options(self: &Self) -> FluidOptions
 numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::rest_mass(self: &Self) -> f64
 numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::rest_mass_outside(self: &Self, centre: [f64; 3], r: f64) -> f64
 numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::set_excision(self: &mut Self, lapse: f64, radius: f64, centre: [f64; 3])
-numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::set_ye(self: &mut Self, ye: impl Fn([f64; 3]) -> f64) -> Result<(), String>
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::set_ye(self: &mut Self, ye: impl Fn([f64; 3]) -> f64) -> Result<()>
 numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::step(self: &mut Self, dt: f64) -> Result<()>
 numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::strong_field_resets(self: &Self) -> u64
 numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStar::isotropic(self: &Self, big_r: f64) -> [f64; 6]
 numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStar::solve(potential: Potential, a_ctr: f64, o: SolveOptions) -> Result<Self>
 numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStarData::fill_grid(self: &Self, g: &mut Z4cGrid, origin: [f64; 3])
 numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStarData::fill_tree(self: &Self, r: &mut RefinedTree)
-numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStarData::new(stars: Vec<PlacedStar>, superposition: Superposition) -> Result<Self, String>
+numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStarData::new(stars: Vec<PlacedStar>, superposition: Superposition) -> Result<Self>
 numerical-relativity: fn     numerical_relativity::initial_data::punctures::BowenYorkData::adm(self: &Self, lapse: InitialLapse) -> impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync
 numerical-relativity: fn     numerical_relativity::initial_data::punctures::BowenYorkData::psi_at(self: &Self, ix: usize, iy: usize, iz: usize) -> f64
 numerical-relativity: fn     numerical_relativity::initial_data::punctures::BowenYorkData::solve(punctures: Vec<BowenYork>, n: usize, h: f64, tol: f64) -> Result<Self>
@@ -565,7 +568,7 @@ numerical-relativity: fn     numerical_relativity::initial_data::punctures::Bowe
 numerical-relativity: fn     numerical_relativity::initial_data::punctures::brill_lindquist(punctures: Vec<Puncture>, lapse: InitialLapse) -> impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync
 numerical-relativity: fn     numerical_relativity::initial_data::punctures::psi(punctures: &[Puncture], x: [f64; 3]) -> f64
 numerical-relativity: fn     numerical_relativity::initial_data::punctures::staggered(x: [f64; 3], h: f64) -> [f64; 3]
-numerical-relativity: fn     numerical_relativity::initial_data::two_punctures::SpectralResolution::check(self: &Self) -> Result<(), String>
+numerical-relativity: fn     numerical_relativity::initial_data::two_punctures::SpectralResolution::check(self: &Self) -> Result<()>
 numerical-relativity: fn     numerical_relativity::initial_data::two_punctures::TwoPunctures::adm(self: &Self, lapse: InitialLapse) -> impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync
 numerical-relativity: fn     numerical_relativity::initial_data::two_punctures::TwoPunctures::adm_mass(self: &Self) -> f64
 numerical-relativity: fn     numerical_relativity::initial_data::two_punctures::TwoPunctures::psi(self: &Self, x: [f64; 3]) -> f64
@@ -585,7 +588,7 @@ numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::ne
 numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::origin(self: &Self, l: usize) -> [f64; 3]
 numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64)
 numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::track(self: &Self, x: [f64; 3], dt: f64) -> [f64; 3]
-numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::try_follow(self: &mut Self, from: usize, centre: [f64; 3]) -> Result<bool, String>
+numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::try_follow(self: &mut Self, from: usize, centre: [f64; 3]) -> Result<bool>
 numerical-relativity: fn     numerical_relativity::mesh::refinement::nested_cubes(n: usize, h0: f64, n_levels: usize) -> Vec<Z4cGrid>
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::Cube::half_width(self: &Self) -> f64
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::Cube::overlaps(self: &Self, other: &Cube) -> bool
@@ -594,13 +597,13 @@ numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::Node::
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::fill_em(self: &mut Self, em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]) + Sync)
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::fill_from_adm(self: &mut Self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync)
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::finest_at(self: &Self, x: [f64; 3]) -> (usize, usize)
-numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::follow(self: &mut Self, from: usize, punctures: &[[f64; 3]]) -> Result<bool, String>
-numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::follow_to(self: &mut Self, from: usize, target: FollowTarget) -> Result<bool, String>
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::follow(self: &mut Self, from: usize, punctures: &[[f64; 3]]) -> Result<bool>
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::follow_to(self: &mut Self, from: usize, target: FollowTarget) -> Result<bool>
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::needs_follow(self: &Self, from: usize, punctures: &[[f64; 3]]) -> bool
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::needs_follow_to(self: &Self, from: usize, target: FollowTarget) -> bool
-numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::new(levels: Vec<Vec<(Z4cGrid, [f64; 3])>>) -> Result<Self, String>
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::new(levels: Vec<Vec<(Z4cGrid, [f64; 3])>>) -> Result<Self>
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::puncture_cubes(n: usize, n_chain: usize, h0: f64, n_levels: usize, split: usize, centre: [f64; 3], punctures: &[[f64; 3]]) -> Vec<Vec<Cube>>
-numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::regrid(self: &mut Self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Result<RegridReport, String>
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::regrid(self: &mut Self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Result<RegridReport>
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64)
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::track(self: &Self, x: [f64; 3], dt: f64) -> [f64; 3]
 numerical-relativity: fn     numerical_relativity::run::FluidTreeSystem::budget(self: &Self) -> FluidBudget
@@ -608,49 +611,49 @@ numerical-relativity: fn     numerical_relativity::run::FluidTreeSystem::on_gpu(
 numerical-relativity: fn     numerical_relativity::run::FluidTreeSystem::physics(self: &Self) -> impl Iterator<Item = (&str, &dyn Physics)>
 numerical-relativity: fn     numerical_relativity::run::FluidTreeSystem::set_excision(self: &mut Self, radius: f64, centre: [f64; 3])
 numerical-relativity: fn     numerical_relativity::run::Need::or(self: Self, other: Need) -> Need
-numerical-relativity: fn     numerical_relativity::run::Observer::at_step(self: &mut Self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {default}
+numerical-relativity: fn     numerical_relativity::run::Observer::at_step(self: &mut Self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool> {default}
 numerical-relativity: fn     numerical_relativity::run::Observer::carry_key(self: &Self) -> Option<String> {default}
-numerical-relativity: fn     numerical_relativity::run::Observer::every_step(self: &mut Self, _cx: &mut ObserveCx) -> Result<(), String> {default}
+numerical-relativity: fn     numerical_relativity::run::Observer::every_step(self: &mut Self, _cx: &mut ObserveCx) -> Result<()> {default}
 numerical-relativity: fn     numerical_relativity::run::Observer::has_every_step(self: &Self) -> bool {default}
 numerical-relativity: fn     numerical_relativity::run::Observer::is_due(self: &Self, next: f64, t: f64, _s: usize) -> bool {default}
 numerical-relativity: fn     numerical_relativity::run::Observer::log_line(self: &Self, _cx: &ObserveCx) -> Option<String> {default}
 numerical-relativity: fn     numerical_relativity::run::Observer::needs(self: &Self) -> Need {default}
 numerical-relativity: fn     numerical_relativity::run::Observer::next_after(self: &Self, next: f64, _cx: &ObserveCx) -> f64 {default}
-numerical-relativity: fn     numerical_relativity::run::Observer::observe(self: &mut Self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {required}
+numerical-relativity: fn     numerical_relativity::run::Observer::observe(self: &mut Self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>> {required}
 numerical-relativity: fn     numerical_relativity::run::Observer::on_branch_kept(self: &mut Self, _out: &mut RunOutput) {default}
-numerical-relativity: fn     numerical_relativity::run::Observer::restore(self: &mut Self, _v: &[f64], _mode: Restore) -> Result<(), String> {default}
+numerical-relativity: fn     numerical_relativity::run::Observer::restore(self: &mut Self, _v: &[f64], _mode: Restore) -> Result<()> {default}
 numerical-relativity: fn     numerical_relativity::run::Observer::save(self: &Self) -> Vec<f64> {default}
 numerical-relativity: fn     numerical_relativity::run::Observer::stop_request(self: &mut Self) -> Option<String> {default}
 numerical-relativity: fn     numerical_relativity::run::PointStar::set_excision_radius(self: &mut Self, r: f64)
 numerical-relativity: fn     numerical_relativity::run::VacuumTree::new(rf: &RunFile, r: RefinedTree, make_gpu: Option<(Arc<dyn Backend>, RunFile)>, name: &str) -> Self
 numerical-relativity: fn     numerical_relativity::run::extension::Extension::about(self: &Self) -> &str {required}
-numerical-relativity: fn     numerical_relativity::run::extension::Extension::check(self: &Self, _name: &str, _text: &str) -> Result<String, String> {default}
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::check(self: &Self, _name: &str, _text: &str) -> Result<String> {default}
 numerical-relativity: fn     numerical_relativity::run::extension::Extension::claims(self: &Self, _text: &str) -> bool {default}
-numerical-relativity: fn     numerical_relativity::run::extension::Extension::convert(self: &Self, _text: &str) -> Option<Result<String, String>> {default}
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::convert(self: &Self, _text: &str) -> Option<Result<String>> {default}
 numerical-relativity: fn     numerical_relativity::run::extension::Extension::evolves_on_gpu(self: &Self, _text: &str) -> bool {default}
 numerical-relativity: fn     numerical_relativity::run::extension::Extension::name(self: &Self) -> &str {required}
-numerical-relativity: fn     numerical_relativity::run::extension::Extension::prepare(self: &Self, _name: &str, _text: &str, _out: &Path) -> Option<Result<Prepared, String>> {default}
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::prepare(self: &Self, _name: &str, _text: &str, _out: &Path) -> Option<Result<Prepared>> {default}
 numerical-relativity: fn     numerical_relativity::run::extension::Extension::register(self: &Self, _r: &mut Registry) -> Result<()> {default}
-numerical-relativity: fn     numerical_relativity::run::extension::Extension::run(self: &Self, _name: &str, _text: &str, _out: &Path, _log: &mut dyn FnMut(&str)) -> Result<(), String> {default}
-numerical-relativity: fn     numerical_relativity::run::extension::Extension::run_prepared(self: &Self, name: &str, text: &str, out: &Path, _prepared: Prepared, log: &mut dyn FnMut(&str)) -> Result<(), String> {default}
-numerical-relativity: fn     numerical_relativity::run::extension::claimant(extensions: &[&dyn Extension], text: &str) -> Result<Option<&dyn Extension>, String>
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::run(self: &Self, _name: &str, _text: &str, _out: &Path, _log: &mut dyn FnMut(&str)) -> Result<()> {default}
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::run_prepared(self: &Self, name: &str, text: &str, out: &Path, _prepared: Prepared, log: &mut dyn FnMut(&str)) -> Result<()> {default}
+numerical-relativity: fn     numerical_relativity::run::extension::claimant(extensions: &[&dyn Extension], text: &str) -> Result<Option<&dyn Extension>>
 numerical-relativity: fn     numerical_relativity::run::output::RunOutput::all_series(self: &Self) -> impl Iterator<Item = (&str, &Series)>
 numerical-relativity: fn     numerical_relativity::run::output::RunOutput::attr(self: &Self, key: &str) -> Option<&str>
 numerical-relativity: fn     numerical_relativity::run::output::RunOutput::attrs(self: &Self) -> impl Iterator<Item = (&str, &str)>
 numerical-relativity: fn     numerical_relativity::run::output::RunOutput::declare(self: &mut Self, name: &str, columns: &[&str])
-numerical-relativity: fn     numerical_relativity::run::output::RunOutput::from_bytes(bytes: Vec<u8>) -> Result<Self, String>
+numerical-relativity: fn     numerical_relativity::run::output::RunOutput::from_bytes(bytes: Vec<u8>) -> Result<Self>
 numerical-relativity: fn     numerical_relativity::run::output::RunOutput::new() -> Self
 numerical-relativity: fn     numerical_relativity::run::output::RunOutput::push(self: &mut Self, name: &str, row: &[f64])
 numerical-relativity: fn     numerical_relativity::run::output::RunOutput::read(path: &Path) -> Result<Self>
 numerical-relativity: fn     numerical_relativity::run::output::RunOutput::series(self: &Self, name: &str) -> Option<&Series>
 numerical-relativity: fn     numerical_relativity::run::output::RunOutput::set_attr(self: &mut Self, key: &str, value: &str)
-numerical-relativity: fn     numerical_relativity::run::output::RunOutput::to_bytes(self: &Self) -> Result<Vec<u8>, String>
+numerical-relativity: fn     numerical_relativity::run::output::RunOutput::to_bytes(self: &Self) -> Result<Vec<u8>>
 numerical-relativity: fn     numerical_relativity::run::output::RunOutput::write(self: &Self, path: &Path) -> Result<()>
 numerical-relativity: fn     numerical_relativity::run::registry::BuiltObserver::new(columns: impl IntoIterator<Item = C>, observer: impl Observer) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::InitialData::as_any(self: &Self) -> Option<&dyn Any> {default}
 numerical-relativity: fn     numerical_relativity::run::registry::InitialData::describe(self: &Self) -> String {required}
 numerical-relativity: fn     numerical_relativity::run::registry::InitialData::far_metric(self: &Self) -> Option<[f64; 6]> {default}
-numerical-relativity: fn     numerical_relativity::run::registry::InitialData::fill_tree(self: &Self, r: &mut RefinedTree, cx: &FillCx) -> Result<(), String> {required}
+numerical-relativity: fn     numerical_relativity::run::registry::InitialData::fill_tree(self: &Self, r: &mut RefinedTree, cx: &FillCx) -> Result<()> {required}
 numerical-relativity: fn     numerical_relativity::run::registry::InitialData::matter(self: &Self) -> Option<Arc<dyn Matter>> {default}
 numerical-relativity: fn     numerical_relativity::run::registry::InitialData::positions(self: &Self) -> Vec<[f64; 3]> {default}
 numerical-relativity: fn     numerical_relativity::run::registry::InitialData::tracking_density(self: &Self, _matter: &[f64]) -> Option<f64> {default}
@@ -669,10 +672,10 @@ numerical-relativity: fn     numerical_relativity::run::registry::ObserverEntry:
 numerical-relativity: fn     numerical_relativity::run::registry::ObserverEntry::requires(self: Self, requires: &[&str]) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::ObserverEntry::systems(self: Self, systems: &[SystemKind]) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::Physics::as_any(self: &Self) -> Option<&dyn Any> {default}
-numerical-relativity: fn     numerical_relativity::run::registry::Physics::check(self: &Self, _rf: &RunFile) -> Result<(), String> {default}
+numerical-relativity: fn     numerical_relativity::run::registry::Physics::check(self: &Self, _rf: &RunFile) -> Result<()> {default}
 numerical-relativity: fn     numerical_relativity::run::registry::Physics::describe(self: &Self) -> String {required}
 numerical-relativity: fn     numerical_relativity::run::registry::Physics::matter(self: &Self) -> Option<Arc<dyn Matter>> {default}
-numerical-relativity: fn     numerical_relativity::run::registry::Physics::setup_tree(self: &Self, _r: &mut RefinedTree, _rf: &RunFile) -> Result<Option<String>, String> {default}
+numerical-relativity: fn     numerical_relativity::run::registry::Physics::setup_tree(self: &Self, _r: &mut RefinedTree, _rf: &RunFile) -> Result<Option<String>> {default}
 numerical-relativity: fn     numerical_relativity::run::registry::Registry::builtin() -> &Registry
 numerical-relativity: fn     numerical_relativity::run::registry::Registry::describe(self: &Self, rf: &RunFile) -> String
 numerical-relativity: fn     numerical_relativity::run::registry::Registry::initial_data(self: &mut Self, e: InitialDataEntry) -> Result<()>
@@ -693,6 +696,8 @@ numerical-relativity: fn     numerical_relativity::run::registry::SectionEntry::
 numerical-relativity: fn     numerical_relativity::run::registry::SectionEntry::new(table: &str, build: SectionBuild) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::SectionEntry::systems(self: Self, systems: &[SystemKind]) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::SystemKind::name(self: &Self) -> String
+numerical-relativity: fn     numerical_relativity::run::runfile::DeviceKind::name(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::run::runfile::DeviceSpec::is_gpu(self: &Self) -> bool
 numerical-relativity: fn     numerical_relativity::run::runfile::EosSpec::build(self: &Self) -> Result<Eos>
 numerical-relativity: fn     numerical_relativity::run::runfile::GridSpec::points_of_level(self: &Self, l: usize) -> usize
 numerical-relativity: fn     numerical_relativity::run::runfile::ObserveSpec::integer(self: &Self, key: &str) -> Option<usize>
@@ -859,6 +864,8 @@ numerical-relativity: impl   Clone for numerical_relativity::run::registry::Regi
 numerical-relativity: impl   Clone for numerical_relativity::run::registry::SectionEntry
 numerical-relativity: impl   Clone for numerical_relativity::run::registry::SystemKind
 numerical-relativity: impl   Clone for numerical_relativity::run::runfile::AdaptiveSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::DeviceKind
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::DeviceSpec
 numerical-relativity: impl   Clone for numerical_relativity::run::runfile::EosSpec
 numerical-relativity: impl   Clone for numerical_relativity::run::runfile::EvolutionSpec
 numerical-relativity: impl   Clone for numerical_relativity::run::runfile::Follow
@@ -934,6 +941,7 @@ numerical-relativity: impl   Copy for numerical_relativity::run::registry::KeyTy
 numerical-relativity: impl   Copy for numerical_relativity::run::registry::ObserverEntry
 numerical-relativity: impl   Copy for numerical_relativity::run::registry::SectionEntry
 numerical-relativity: impl   Copy for numerical_relativity::run::registry::SystemKind
+numerical-relativity: impl   Copy for numerical_relativity::run::runfile::DeviceKind
 numerical-relativity: impl   Copy for numerical_relativity::run::runfile::Follow
 numerical-relativity: impl   Copy for numerical_relativity::run::runfile::PunctureSolver
 numerical-relativity: impl   Copy for numerical_relativity::run::simulation::Integrator
@@ -1006,6 +1014,8 @@ numerical-relativity: impl   Debug for numerical_relativity::run::registry::Regi
 numerical-relativity: impl   Debug for numerical_relativity::run::registry::SectionEntry
 numerical-relativity: impl   Debug for numerical_relativity::run::registry::SystemKind
 numerical-relativity: impl   Debug for numerical_relativity::run::runfile::AdaptiveSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::DeviceKind
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::DeviceSpec
 numerical-relativity: impl   Debug for numerical_relativity::run::runfile::EosSpec
 numerical-relativity: impl   Debug for numerical_relativity::run::runfile::EvolutionSpec
 numerical-relativity: impl   Debug for numerical_relativity::run::runfile::Follow
@@ -1058,6 +1068,8 @@ numerical-relativity: impl   Default for numerical_relativity::initial_data::xct
 numerical-relativity: impl   Default for numerical_relativity::run::Shared
 numerical-relativity: impl   Default for numerical_relativity::run::output::RunOutput
 numerical-relativity: impl   Default for numerical_relativity::run::output::Series
+numerical-relativity: impl   Default for numerical_relativity::run::runfile::DeviceKind
+numerical-relativity: impl   Default for numerical_relativity::run::runfile::DeviceSpec
 numerical-relativity: impl   Default for numerical_relativity::run::runfile::PunctureSolver
 numerical-relativity: impl   Default for numerical_relativity::run::runner::RunOptions
 numerical-relativity: impl   Default for numerical_relativity::spacetime::matter::Maxwell
@@ -1072,6 +1084,7 @@ numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Z
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c_grid::ConstraintReport
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
 numerical-relativity: impl   Display for numerical_relativity::error::Error
+numerical-relativity: impl   Display for numerical_relativity::run::runfile::DeviceKind
 numerical-relativity: impl   Eq for numerical_relativity::error::Error
 numerical-relativity: impl   Eq for numerical_relativity::hydro::fluid3d::FailedRecovery
 numerical-relativity: impl   Eq for numerical_relativity::hydro::fluid_options::Prolongation
@@ -1086,6 +1099,7 @@ numerical-relativity: impl   Eq for numerical_relativity::run::Restore
 numerical-relativity: impl   Eq for numerical_relativity::run::registry::KeySpec
 numerical-relativity: impl   Eq for numerical_relativity::run::registry::KeyType
 numerical-relativity: impl   Eq for numerical_relativity::run::registry::SystemKind
+numerical-relativity: impl   Eq for numerical_relativity::run::runfile::DeviceKind
 numerical-relativity: impl   Eq for numerical_relativity::run::runfile::PunctureSolver
 numerical-relativity: impl   Eq for numerical_relativity::run::simulation::Integrator
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::DriverCoefficient
@@ -1138,6 +1152,8 @@ numerical-relativity: impl   PartialEq for numerical_relativity::run::registry::
 numerical-relativity: impl   PartialEq for numerical_relativity::run::registry::KeyType
 numerical-relativity: impl   PartialEq for numerical_relativity::run::registry::SystemKind
 numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::AdaptiveSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::DeviceKind
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::DeviceSpec
 numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::EosSpec
 numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::EvolutionSpec
 numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::Follow
@@ -1323,6 +1339,7 @@ numerical-relativity: struct numerical_relativity::run::registry::ObserverEntry 
 numerical-relativity: struct numerical_relativity::run::registry::Registry
 numerical-relativity: struct numerical_relativity::run::registry::SectionEntry #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::runfile::AdaptiveSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::DeviceSpec #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::runfile::EosSpec #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::runfile::EvolutionSpec #[non_exhaustive]
 numerical-relativity: struct numerical_relativity::run::runfile::FukaSpec #[non_exhaustive]
@@ -1373,9 +1390,9 @@ numerical-relativity: type   numerical_relativity::initial_data::xcts::RegularFi
 numerical-relativity: type   numerical_relativity::initial_data::xcts::ScalarFn: &dyn Fn([f64; 3]) -> f64 + Sync
 numerical-relativity: type   numerical_relativity::initial_data::xcts::TensorField: &dyn Fn([f64; 3]) -> [f64; 6] + Sync
 numerical-relativity: type   numerical_relativity::run::extension::Prepared: Box<dyn Any + Send>
-numerical-relativity: type   numerical_relativity::run::registry::InitialDataBuild: fn(&Table) -> Result<Box<dyn InitialData>, String>
-numerical-relativity: type   numerical_relativity::run::registry::ObserverBuild: fn(&ObserverArgs) -> Result<BuiltObserver, String>
-numerical-relativity: type   numerical_relativity::run::registry::SectionBuild: fn(&Table) -> Result<Box<dyn Physics>, String>
+numerical-relativity: type   numerical_relativity::run::registry::InitialDataBuild: fn(&Table) -> Result<Box<dyn InitialData>>
+numerical-relativity: type   numerical_relativity::run::registry::ObserverBuild: fn(&ObserverArgs) -> Result<BuiltObserver>
+numerical-relativity: type   numerical_relativity::run::registry::SectionBuild: fn(&Table) -> Result<Box<dyn Physics>>
 numerical-relativity: type   numerical_relativity::spacetime::matter::StressEnergy: Z4cMatter
 numerical-relativity: use    numerical_relativity::Error = error::Error
 numerical-relativity: use    numerical_relativity::Result = error::Result
@@ -1498,6 +1515,8 @@ numerical-relativity: variant numerical_relativity::run::registry::SystemKind::F
 numerical-relativity: variant numerical_relativity::run::registry::SystemKind::PointStar
 numerical-relativity: variant numerical_relativity::run::registry::SystemKind::SingleGrid
 numerical-relativity: variant numerical_relativity::run::registry::SystemKind::VacuumTree
+numerical-relativity: variant numerical_relativity::run::runfile::DeviceKind::Cpu
+numerical-relativity: variant numerical_relativity::run::runfile::DeviceKind::Gpu
 numerical-relativity: variant numerical_relativity::run::runfile::Follow::Mean
 numerical-relativity: variant numerical_relativity::run::runfile::Follow::Puncture(usize)
 numerical-relativity: variant numerical_relativity::run::runfile::InitialDataSpec::Flat
@@ -1531,50 +1550,50 @@ numerical-relativity-gpu: enum   numerical_relativity_gpu::Storage
 numerical-relativity-gpu: field  numerical_relativity_gpu::GpuFluidTree.t: f64
 numerical-relativity-gpu: field  numerical_relativity_gpu::GpuRefined.t: f64
 numerical-relativity-gpu: field  numerical_relativity_gpu::GpuRefinedTree.t: f64
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluid::download(self: &Self) -> Result<(Vec<Cons5>, Vec<Prim5>), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluid::new(f: &Fluid3d, grid: &Z4cGrid) -> Result<Self, String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluid::step(self: &mut Self, dt: f64) -> Result<(), String>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluid::download(self: &Self) -> Result<(Vec<Cons5>, Vec<Prim5>)>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluid::new(f: &Fluid3d, grid: &Z4cGrid) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluid::step(self: &mut Self, dt: f64) -> Result<()>
 numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::covered_resets(self: &Self) -> u64
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::download_density(self: &mut Self, ft: &mut FluidTree) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::download_into(self: &Self, ft: &mut FluidTree) -> Result<(), String>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::download_density(self: &mut Self, ft: &mut FluidTree) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::download_into(self: &Self, ft: &mut FluidTree) -> Result<()>
 numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::excised(self: &Self) -> bool
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::new(ft: &FluidTree) -> Result<Self, String>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::new(ft: &FluidTree) -> Result<Self>
 numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::set_excision(self: &mut Self, lapse: f64, radius: f64, centre: [f64; 3])
 numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::set_failure_ring(self: &mut Self, depth: usize)
 numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::step(self: &mut Self, dt: f64) -> Result<()>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::upload_from(self: &mut Self, ft: &FluidTree) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::download_fluid(self: &Self) -> Result<(Vec<Cons5>, Vec<Prim5>), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::download_z4c(self: &Self) -> Result<Vec<f64>, String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::new(fz: &FluidZ4c) -> Result<Self, String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::step(self: &mut Self, dt: f64) -> Result<(), String>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::upload_from(self: &mut Self, ft: &FluidTree) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::download_fluid(self: &Self) -> Result<(Vec<Cons5>, Vec<Prim5>)>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::download_z4c(self: &Self) -> Result<Vec<f64>>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::new(fz: &FluidZ4c) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::step(self: &mut Self, dt: f64) -> Result<()>
 numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuMatter::cuda_source(self: &Self) -> String {required}
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefined::download_into(self: &Self, r: &mut Refined) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefined::new(r: &Refined) -> Result<Self, String>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefined::download_into(self: &Self, r: &mut Refined) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefined::new(r: &Refined) -> Result<Self>
 numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefined::origin(self: &Self, l: usize) -> [f64; 3]
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefined::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefined::upload_from(self: &mut Self, r: &Refined) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::download_into(self: &Self, r: &mut RefinedTree) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::follow(self: &mut Self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool, String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::new(r: &RefinedTree) -> Result<Self, String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::upload_from(self: &mut Self, r: &RefinedTree) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::with_matter(r: &RefinedTree, matter: &dyn GpuMatter) -> Result<Self, String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::download_rhs(self: &Self) -> Result<Vec<f64>, String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::download_state(self: &Self, out: &mut [f64]) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::download_weyl(self: &Self) -> Result<Vec<f64>, String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::for_grid(g: &Z4cGrid, storage: Storage) -> Result<Self, String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::for_grid_with(g: &Z4cGrid, storage: Storage, matter: Option<&dyn GpuMatter>) -> Result<Self, String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::new(n: usize, h: f64, nf: usize, point_major: &[f64]) -> Result<Self, String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::register_sphere(self: &mut Self, nodes: &[[f64; 3]]) -> Result<usize, String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::rhs(self: &mut Self, p: &Z4cParams, eps_ko: f64) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::sample_sphere(self: &mut Self, id: usize) -> Result<Vec<[f64; 12]>, String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::set_radpower(self: &mut Self, power: Option<f64>) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::step_lsrk(self: &mut Self, dt: f64, p: &Z4cParams, eps_ko: f64) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::step_rk4(self: &mut Self, dt: f64, p: &Z4cParams, eps_ko: f64) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::upload_state(self: &mut Self, point_major: &[f64]) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::weyl(self: &mut Self) -> Result<(), String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::with_matter(n: usize, h: f64, point_major: &[f64], storage: Storage, matter: &dyn GpuMatter) -> Result<Self, String>
-numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::with_storage(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self, String>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefined::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefined::upload_from(self: &mut Self, r: &Refined) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::download_into(self: &Self, r: &mut RefinedTree) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::follow(self: &mut Self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::new(r: &RefinedTree) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::upload_from(self: &mut Self, r: &RefinedTree) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::with_matter(r: &RefinedTree, matter: &dyn GpuMatter) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::download_rhs(self: &Self) -> Result<Vec<f64>>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::download_state(self: &Self, out: &mut [f64]) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::download_weyl(self: &Self) -> Result<Vec<f64>>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::for_grid(g: &Z4cGrid, storage: Storage) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::for_grid_with(g: &Z4cGrid, storage: Storage, matter: Option<&dyn GpuMatter>) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::new(n: usize, h: f64, nf: usize, point_major: &[f64]) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::register_sphere(self: &mut Self, nodes: &[[f64; 3]]) -> Result<usize>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::rhs(self: &mut Self, p: &Z4cParams, eps_ko: f64) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::sample_sphere(self: &mut Self, id: usize) -> Result<Vec<[f64; 12]>>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::set_radpower(self: &mut Self, power: Option<f64>) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::step_lsrk(self: &mut Self, dt: f64, p: &Z4cParams, eps_ko: f64) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::step_rk4(self: &mut Self, dt: f64, p: &Z4cParams, eps_ko: f64) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::upload_state(self: &mut Self, point_major: &[f64]) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::weyl(self: &mut Self) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::with_matter(n: usize, h: f64, point_major: &[f64], storage: Storage, matter: &dyn GpuMatter) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::with_storage(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self>
 numerical-relativity-gpu: fn     numerical_relativity_gpu::evolvers::GpuLinearEvolver::new(lin: LinearGrid, low_storage: bool, eps_ko: f64, radpower: Option<f64>) -> Result<Self>
 numerical-relativity-gpu: fn     numerical_relativity_gpu::evolvers::GpuZ4cEvolver::new(host: Z4cGrid, params: Z4cParams, integrator: Integrator, eps_ko: f64, matter: Option<&dyn GpuMatter>) -> Result<Self>
 numerical-relativity-gpu: fn     numerical_relativity_gpu::evolvers::RamExpansionLinearEvolver::new(lin: LinearGrid, eps_ko: f64, radpower: Option<f64>, slab: usize) -> Result<Self>
@@ -1582,7 +1601,7 @@ numerical-relativity-gpu: fn     numerical_relativity_gpu::evolvers::RamExpansio
 numerical-relativity-gpu: fn     numerical_relativity_gpu::gpu_available() -> bool
 numerical-relativity-gpu: fn     numerical_relativity_gpu::gpu_options() -> RunOptions
 numerical-relativity-gpu: fn     numerical_relativity_gpu::proca::proca_cuda(field: &ProcaField) -> String
-numerical-relativity-gpu: fn     numerical_relativity_gpu::verify_matter(matter: &dyn GpuMatter, grid: &Z4cGrid, params: &Z4cParams, eps_ko: f64) -> Result<(f64, f64), String>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::verify_matter(matter: &dyn GpuMatter, grid: &Z4cGrid, params: &Z4cParams, eps_ko: f64) -> Result<(f64, f64)>
 numerical-relativity-gpu: impl   Clone for numerical_relativity_gpu::GpuBackend
 numerical-relativity-gpu: impl   Clone for numerical_relativity_gpu::Storage
 numerical-relativity-gpu: impl   Copy for numerical_relativity_gpu::GpuBackend
@@ -1643,11 +1662,10 @@ roemer: fn     roemer::cli::builtin_extensions() -> Vec<&dyn Extension>
 roemer: fn     roemer::cli::extensions_listing(extensions: &[&dyn Extension], registry: &Registry) -> String
 roemer: fn     roemer::cli::gpu_usable() -> bool
 roemer: fn     roemer::cli::main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode
-roemer: fn     roemer::cli::run_format_2(rf: &RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<()>
-roemer: fn     roemer::cli::run_format_2_from(rf: &RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, log: impl FnMut(&str)) -> Result<()>
-roemer: fn     roemer::cli::run_format_2_with(rf: &RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<Arc<Registry>>, log: impl FnMut(&str)) -> Result<()>
-roemer: fn     roemer::cli::run_gh(text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<(), String>
-roemer: fn     roemer::cli::run_sgb(text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<(), String>
+roemer: fn     roemer::cli::run_file(rf: &RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<()>
+roemer: fn     roemer::cli::run_file_with(rf: &RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<Arc<Registry>>, log: impl FnMut(&str)) -> Result<()>
+roemer: fn     roemer::cli::run_gh(text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<()>
+roemer: fn     roemer::cli::run_sgb(text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<()>
 roemer: mod    roemer
 roemer: mod    roemer::cli
 roemer: use    roemer::* = numerical_relativity

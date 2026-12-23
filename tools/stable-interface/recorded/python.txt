@@ -1,6 +1,7 @@
 class Check()
 class CheckpointError(RoemerError, RuntimeError)
 class DeviceError(RoemerError, ValueError)
+class ExtensionError(RoemerError, RuntimeError)
 class Grid()
 class InitialDataError(RoemerError, RuntimeError)
 class OutputError(RoemerError, ValueError)
@@ -18,9 +19,9 @@ def   check(path: Optional[PathLike]=None, *, text: Optional[str]=None, name: Op
 def   extensions() -> list
 def   gpu_available() -> bool
 def   load(path: PathLike) -> Results
-def   run(path: Optional[PathLike]=None, out: PathLike='results', device: Optional[str]=None, progress: Optional[Callable[[str], None]]=None, name: Optional[str]=None, *, text: Optional[str]=None) -> Path
+def   run(path: Optional[PathLike]=None, *, out: PathLike='results', device: Optional[str]=None, progress: Optional[Callable[[str], None]]=None, name: Optional[str]=None, text: Optional[str]=None) -> Path
 def   version() -> str
-def   waves(results: Union[Results, PathLike, None]=None, mass: Optional[float]=None, order: int=2, series: str='waves', omega0: Optional[float]=None) -> Waves
+def   waves(results: Union[Results, PathLike, None]=None, *, mass: Optional[float]=None, order: int=2, series: str='waves', omega0: Optional[float]=None) -> Waves
 field Check.available_gb: Optional[float]
 field Check.data_checked: bool (has a default)
 field Check.description: str
