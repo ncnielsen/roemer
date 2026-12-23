@@ -31,7 +31,9 @@
 //! Newton–Raphson on the coupled system for (u, v, β), five unknowns per point. The Jacobian is applied
 //! exactly, matrix-free, by evaluating the residual in dual numbers (value and directional derivative),
 //! and each linear step is solved by BiCGSTAB, right-preconditioned with one multigrid V-cycle of the
-//! Laplacian per component ([`crate::initial_data::multigrid`], the preconditioner of the Poisson solver). Outer boundary
+//! Laplacian per component ([`crate::initial_data::multigrid`], the preconditioner of the Poisson solver). Its dot
+//! products are summed in a fixed order ([`crate::initial_data::poisson::dot`]), so that the solution has the same bits
+//! on any number of threads. Outer boundary
 //! (asymptotic flatness): ψ → 1, αψ → 1, β → Ω × r. On the coarsest grid the two boundary layers take the
 //! far-field solution of the current sources, updated every Newton iteration (lagged by one iteration):
 //! for ψ and η the monopole and dipole of the free-space Green's function, for β the monopole of the
@@ -61,6 +63,7 @@
 
 use crate::spacetime::boundary::coord;
 use crate::initial_data::multigrid::VCycle;
+use crate::initial_data::poisson::dot;
 use crate::initial_data::punctures::{bowen_york_curvature, BowenYork};
 use crate::spacetime::z4c::{inverse, sym6, SYM6};
 use rayon::prelude::*;
@@ -807,10 +810,6 @@ pub struct XctsSolution {
     pub linear_iterations: usize,
     /// max |F| over the unknowns at the end (the residual of the discrete equations).
     pub residual: f64,
-}
-
-fn dot(a: &[f64], b: &[f64]) -> f64 {
-    a.par_iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
 fn axpy(y: &mut [f64], a: f64, x: &[f64]) {

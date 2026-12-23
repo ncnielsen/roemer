@@ -56,6 +56,11 @@ All notable changes are recorded here. The format follows
   `cosmology::GpuPeriodic::of_grid`, `Z4cGrid::boundary`.
 
 ### Fixed
+- **The last bits of XCTS initial data depended on the number of threads** (`kind = "xcts"`, `initial_data::xcts::solve`): the dot products of its
+  linear solver were plain parallel sums. They are now summed in the fixed order of the Poisson solver (`poisson::dot`), so a solve gives the same
+  bits on any number of threads. The results of XCTS runs, black holes and stars, therefore change in their last bits: in the golden case the
+  unknowns by at most 1.3e-16 and the output by at most 7e-16 relative; the solver's tolerance is 1e-10. No other kind of run changes.
+  Checkpoints of XCTS runs are not affected: a checkpoint holds the evolved fields, so it resumes to the same bits as before.
 - **A periodic grid outside cosmology on the GPU gave wrong results without a message** (`[grid] boundary = "periodic"`, for instance a black hole in a
   periodic box): it was evolved with the radiative boundary. It is now periodic, computationally equivalent to the processor, for
   vacuum and for the fields of boson and Proca stars. Runs on the processor and cosmological runs were right.
