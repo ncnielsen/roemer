@@ -7,7 +7,7 @@ The plan, its marks and predictions: [PLAN.md](PLAN.md), committed before the co
 
 | | what | result |
 |---|---|---|
-| P1 | off: golden digests and identities | waits for the full suite |
+| P1 | off: golden digests and identities | passed for the 13 golden runs tried on the laptop (one and two holes, BSSN, stars, cosmology, old checkpoints); the rest waits for the full suite |
 | P2 | on: one point | passed (`z4c.rs`, `the_metrics_gamma_in_the_ricci_tensor_changes_only_that_term`) |
 | P3 | on: only ∂ₜÃ_ij and ∂ₜΘ change | passed. Θ changes only where det γ̃ = 1 is violated |
 | P4 | on: processor and one emulated card | passed, 0 values differ: right-hand side and steps on one grid with both boundaries, a refined tree, Maxwell, holes, a boson star, stars (one level, two levels, magnetised, RAM expansion), cosmology |
@@ -20,4 +20,10 @@ The plan, its marks and predictions: [PLAN.md](PLAN.md), committed before the co
 | P10 | refusals | passed: BSSN, CCZ4, Z4cc, `cowling`, `"gh"`, `"sgb"` |
 
 Emulated cards only; no real card has run the option yet.
+
+## The three tests
+
+Judged by `judge.py`, written before the runs it judges had ended.
+
+*Stopped runs:* the four trial runs were started on one thread of a laptop on 23 December and stopped from outside to move them to a faster computer: `pair_evolved` at about t = 5 of 60, the others before they began. They are repeated unchanged.
 
