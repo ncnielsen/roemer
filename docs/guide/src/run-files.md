@@ -133,6 +133,8 @@ kappa2 = 0.0
 kind = "cpu"             # or "gpu": computationally equivalent results, through roemer
 # out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
 # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
+# gpus = 2               # gpu, black holes: several cards; "all", or a list [0, 1]; default 1
+# machine = "ours.toml"  # ... numbers of the cards given instead of measured (see GPU and out-of-core, Several cards)
 
 [checkpoint]             # optional; not part of the run's identity either
 keep_last = false        # true: a completed run keeps a checkpoint at t_end, to continue it later (below)
