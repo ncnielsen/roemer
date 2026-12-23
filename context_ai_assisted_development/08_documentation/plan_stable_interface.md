@@ -596,3 +596,15 @@ grid without boxes per star; its `ConstraintNorms` stay about that grid's middle
 | U3 | 0 values differ between the processor, one card and several (emulated), and between a run straight through and one stopped and resumed |
 | U4 | The log says about which star the shell lies; the warning of a shell without a point is gone; an `r_out` beyond the box's points is still said |
 | U5 | New digests only where the default shell of two stars with a box each is the shown cause. A recorded digest that holds the earlier 0 is kept, the 0 put in place of the two columns |
+
+**Results** (23 December 2026; processor and emulated cards, no real card):
+
+| Mark | Result |
+|---|---|
+| U1 | Met. Two stars to t = 4, nine rows: H 1.49·10⁻² to 1.23·10⁻², M 7.99·10⁻³ to 6.13·10⁻³, each equal to the last bit to the norm from the box that holds star 1 (1832 points); the box moved by one coarse cell at t = 2.5 |
+| U2 | Met. 21 of the 22 golden runs keep their digests; so do the imported binaries whose levels have one box |
+| U3 | Met. 0 values differ: processor, two emulated cards, and two, three and the processor in turn; straight through and resumed |
+| U4 | Met. The log names star 1; the warning of a shell without a point is gone; an `r_out` beyond the points is still said |
+| U5 | Met. One new digest, `refined_stars`. With 0 put back into H and M the new output gives the digest recorded before section 9 (`d1c21b64…`): nothing else changed. The imported binaries with a box each keep their recorded digests, 0 put in place of the two columns |
+
+**Not covered by the decision:** one star of fluid whose box follows it keeps its shell about the grid's `centre`, so the shell may leave the box when the star moves far.
