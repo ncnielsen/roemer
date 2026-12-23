@@ -172,12 +172,12 @@ pub enum Psi4Vectors {
 }
 
 impl Psi4Vectors {
-    /// Of an output, from its attribute.
-    pub fn of(o: &crate::run::output::RunOutput) -> Result<Self, String> {
+    /// Of an output, from its attribute. An error is a [`crate::Error::Waveform`].
+    pub fn of(o: &crate::run::output::RunOutput) -> crate::Result<Self> {
         match o.attr(PSI4_VECTORS) {
             None => Ok(Self::Flat),
             Some("orthonormal") => Ok(Self::Orthonormal),
-            Some(a) => a.strip_prefix("orthonormal from t = ").and_then(|t| t.parse().ok()).map(Self::OrthonormalFrom).ok_or(format!("attribute {PSI4_VECTORS} = \"{a}\": not known")),
+            Some(a) => a.strip_prefix("orthonormal from t = ").and_then(|t| t.parse().ok()).map(Self::OrthonormalFrom).ok_or_else(|| crate::Error::waveform(format!("attribute {PSI4_VECTORS} = \"{a}\": not known"))),
         }
     }
 

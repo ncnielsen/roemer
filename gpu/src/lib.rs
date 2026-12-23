@@ -1340,6 +1340,7 @@ impl GpuZ4c {
 
     /// The physical metric γ_ij at the nodes of sphere `id`: χ and γ̃ interpolated on the card, bitwise as
     /// `numerical_relativity::analysis::psi4::sample_psi4` interpolates them, then γ̃/χ.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn sample_metric(&mut self, id: usize) -> Result<Vec<[f64; 6]>, String> {
         let e = |e: device::DriverError| format!("{e:?}");
         let ni = self.n as i32;

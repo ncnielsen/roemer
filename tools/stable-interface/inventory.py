@@ -73,7 +73,7 @@ def run_files(root):
     """(lines, keys the parsers accept by table, keys the registry lists by constant)."""
     lines, parsed, listed, shared = set(), collections.defaultdict(set), {}, {}
     for _, text in sources(root, "solver/src"):
-        shared.update(re.findall(r"const ([A-Z_]+): &str = " + STR, text))
+        shared.update(re.findall(r"const ([A-Z0-9_]+): &str = " + STR, text))
     for rel, text in sources(root, "solver/src"):
         reader = {"solver/src/spacetime/gh/runfile.rs": "gh", "solver/src/spacetime/sgb/runfile.rs": "sgb"}.get(rel, "main")
         const = {}
@@ -145,11 +145,11 @@ def program(root):
 def formats(root):
     lines, const = set(), {}
     for _, text in sources(root, "solver/src"):
-        const.update(re.findall(r"const ([A-Z_]+): &str = " + STR, text))
+        const.update(re.findall(r"const ([A-Z0-9_]+): &str = " + STR, text))
     for rel, text in sources(root, "solver/src"):
         for m in re.finditer(r"Section::(f64|bytes)\((?:format!\()?" + STR + r"[^;]*?, (\d+), ", text):
             lines.add(f"section  {m[2]} {m[1]} v{m[3]}")
-        for m in re.finditer(r"set_attr\((?:&format!\()?(?:" + STR + r"|([A-Z_]+))", text):
+        for m in re.finditer(r"set_attr\((?:&format!\()?(?:" + STR + r"|([A-Z0-9_]+))", text):
             lines.add(f"attr     {m[1] or const.get(m[2], m[2])} ({rel})")
         if rel.endswith("run/checkpoint/mod.rs"):
             for n, v in re.findall(r"pub const (MAGIC|CONTAINER_VERSION|END): [^=]+= ([^;]+);", text):

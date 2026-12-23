@@ -8,6 +8,7 @@ attr     branch_t0 (solver/src/run/resume.rs)
 attr     branch_time (solver/src/run/resume.rs)
 attr     cce (solver/src/cce/cli.rs)
 attr     cell_origin_xyz (solver/src/hydro/failure.rs)
+attr     chi_floor (solver/src/run/drive.rs)
 attr     columns (solver/src/run/output.rs)
 attr     conventions (solver/src/cce/cli.rs)
 attr     covered_resets (solver/src/run/systems/fluid_tree.rs)
@@ -29,6 +30,7 @@ attr     message (solver/src/hydro/failure.rs)
 attr     origin_xyz (solver/src/analysis/fields_output.rs)
 attr     origin_xyz (solver/src/hydro/failure.rs)
 attr     output_format (solver/src/run/output.rs)
+attr     psi4_vectors (solver/src/analysis/psi4.rs)
 attr     result (solver/src/run/drive.rs)
 attr     resumed_by (solver/src/run/mod.rs)
 attr     source (solver/src/cce/cli.rs)
@@ -65,6 +67,7 @@ identity key criterion
 identity key densities
 identity key dissipation
 identity key dissipation_shift_weight
+identity key divide_by_lapse
 identity key driver_unit
 identity key e_mag
 identity key efficiency
@@ -84,6 +87,7 @@ identity key gammas
 identity key gauge_from_data
 identity key harmonic
 identity key harmonic_shift
+identity key impose_algebraic_constraints
 identity key initial_lapse
 identity key k
 identity key k0

@@ -217,6 +217,7 @@ key      main [device] kind
 key      main [device] machine
 key      main [device] memory_budget_gb
 key      main [device] ram_expansion
+key      main [evolution.damping] divide_by_lapse
 key      main [evolution.damping] kappa1
 key      main [evolution.damping] kappa2
 key      main [evolution] courant
@@ -225,6 +226,7 @@ key      main [evolution] damping
 key      main [evolution] dissipation
 key      main [evolution] dissipation_shift_weight
 key      main [evolution] formulation
+key      main [evolution] impose_algebraic_constraints
 key      main [evolution] t_end
 key      main [fluid.atmosphere.profile] power
 key      main [fluid.atmosphere.profile] r0
@@ -427,6 +429,7 @@ registry builtin.EVOLUTION damping: Table
 registry builtin.EVOLUTION dissipation: Number
 registry builtin.EVOLUTION dissipation_shift_weight: Number
 registry builtin.EVOLUTION formulation: Text
+registry builtin.EVOLUTION impose_algebraic_constraints: Bool
 registry builtin.EVOLUTION t_end: Number
 registry builtin.FLUID a_b: Number
 registry builtin.FLUID a_outer: Text

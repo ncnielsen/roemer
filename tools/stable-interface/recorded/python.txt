@@ -50,12 +50,15 @@ field Results.path: Path
 field Results.series: Dict[str, Dict[str, np.ndarray]]
 field Waves.dt: float
 field Waves.e_rad: np.ndarray
+field Waves.e_rad_formula: np.ndarray
 field Waves.e_rad_inf: Optional[float] (has a default)
 field Waves.j_z: np.ndarray
+field Waves.j_z_formula: np.ndarray
 field Waves.j_z_inf: Optional[float] (has a default)
 field Waves.l_max: int
 field Waves.modes: list
 field Waves.notes: List[str] (has a default)
+field Waves.notes: list
 field Waves.omega0: float
 field Waves.order: int
 field Waves.psi4: Optional[Dict[Tuple[int, int], np.ndarray]] (has a default)
@@ -63,3 +66,4 @@ field Waves.radii: np.ndarray
 field Waves.resampled: bool
 field Waves.strain: Optional[Dict[Tuple[int, int], np.ndarray]] (has a default)
 field Waves.u: Optional[np.ndarray] (has a default)
+field Waves.vectors: str

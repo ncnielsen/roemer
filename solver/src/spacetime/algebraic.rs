@@ -93,6 +93,7 @@ impl Z4cGrid {
     }
 
     /// The end of a time step: [`Self::impose_algebraic_constraints`] if `params` ask for it.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn end_step(&mut self, params: &Z4cParams) {
         if params.impose_algebraic_constraints {
             self.impose_algebraic_constraints();
@@ -100,6 +101,7 @@ impl Z4cGrid {
     }
 
     /// How far the grid is from det γ̃ = 1 and tr Ã = 0, over every point; NaN where a point is not finite.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn algebraic_violation(&self) -> AlgebraicViolation {
         let larger = |a: f64, b: f64| if a >= b || a.is_nan() { a } else { b };
         self.raw().chunks_exact(self.fields_per_point()).fold(AlgebraicViolation::default(), |worst, u| {

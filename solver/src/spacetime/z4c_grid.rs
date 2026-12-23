@@ -114,6 +114,7 @@ impl Z4cGrid {
     }
 
     /// Fields per point: the 22 of Z4c and the matter's.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn fields_per_point(&self) -> usize {
         self.stride
     }
@@ -558,11 +559,13 @@ impl Z4cGrid {
     pub fn h(&self) -> f64 { self.h }
     pub fn raw(&self) -> &[f64] { &self.data }
     /// The largest lapse on the grid (values that are not finite do not count).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn largest_lapse(&self) -> f64 {
         let fields = self.data.len() / self.dims().iter().product::<usize>();
         self.data.iter().skip(Z_ALPHA).step_by(fields).filter(|a| a.is_finite()).fold(f64::NEG_INFINITY, |m, a| m.max(*a))
     }
     /// The points at which the floor of χ acts ([`crate::spacetime::chi_floor`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn chi_floor(&self) -> crate::spacetime::chi_floor::FloorCount {
         let fields = self.data.len() / self.dims().iter().product::<usize>();
         crate::spacetime::chi_floor::FloorCount::of(self.data.iter().skip(Z_CHI).step_by(fields).copied())
