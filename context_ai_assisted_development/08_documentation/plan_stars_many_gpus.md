@@ -416,3 +416,34 @@ One mark is missed: a part of F1-e (4).
 | F3-g | equal to the estimate (0.000 %) on 1 to 3 cards, coupled, on a fixed spacetime, and with a table; the failure ring is not in the estimate, as on one card |
 | F3-h | as set |
 | Time | **missed as measured** for the library tests: more than 9 minutes with 2 threads beside other programs, before the table's cases were made shorter (2 and 8 steps instead of 3 and 12). The golden cases: 6.8 minutes, within the mark |
+
+## 13. F4: design followed and pass marks, fixed before the code (23 December)
+
+**Scope.** The magnetic field (`FluidTree::enable_mhd`) on refinement trees and on one level, on several cards of one computer, in emulation: in the library and from run files, with tables, excision, moves, the failure ring and MC prolongation. Refused by name: neutrinos (F5), also with a field.
+
+**Design.**
+- **State:** A_x, A_y, A_z and Φ̃ field-major on a block's stored points, three states that change places, as the spacetime. An entry belongs to the block that owns the point of the same index, so no edge has two owners.
+- **Halos:** 3 points on all sides; the 4th layer above, of A only, with the higher-order reconstructions: the field of the outermost halo cell needs it. The face fields B̃, the cells' B and the metric at the points are computed in every block, also in the halo, and never sent.
+- **Kernels:** `mhd.cu` stays one text. The macros of `fluid_cells.cu` turn an index into a place; the points of a block are one more per axis than its cells. An owned point is a point of an owned cell, or the box's last point beside one. `mh_faces` computes the faces that an owned rate or an owned edge reads. Without the switch the preprocessed one-card kernels stay what they were, but for the names of functions' arguments.
+- **A stage:** as in F1, with the electric fields and the gauge after the fluid's rates; then, on level 0, the extrapolation of the outer layers in every block (layer by layer, + sides before − sides, as on one card), then the exchange.
+- **Refined levels:** A and Φ̃ of the parent travel to patches before and after its step. The box's inactive entries are filled from them, the points are exchanged, and only then come the ghost cells of the fluid, because their fall-back reads the cells' field. At the start of a step too: also on a fixed spacetime the points are then exchanged. After the children's steps the child's blocks form the means of two edges and the parent's blocks store them. The field is not refluxed, as on one card.
+- **Budget:** a magnetised recovery is not counted in the rest-mass budget, as on one card; the outflow is.
+- The commit that stops a magnetised run at a metric that is not finite is taken in first.
+
+**Marks.** "Identical" as in section 10, with every entry of A and Φ̃ of every box.
+
+| Mark | Test |
+|---|---|
+| F4-0 | the short tests of F1 to F3 pass unchanged; the one-card tests of `fluid_tree` pass unchanged |
+| F4-a | GF18's magnetised blob across a box's edge (fixed spacetime, MC, HLLE), limits and extrapolation on and off: 2 cards with one cut, 3 cards with blocks of about 8: identical; the largest div B is the one-card number, bit for bit, and at round-off |
+| F4-b | GF19's magnetised star on two levels, coupled, PPM: 1, 2 and 3 cards, blocks of about 8 and 12, whole, as chosen, three assignments, 5 random orders of the emulated streams: identical. GF20's strongly magnetised star (WENO-Z with positivity on two levels, MP5 on one): identical |
+| F4-c | a moving magnetised star with MC prolongation, so that ghost cells fall back; and two boxes that move and merge with a field: identical after every step |
+| F4-d | GF21's star with a table and its blob with a Y_e of its own: identical |
+| F4-e, must change values | on 2 cards, each alone: (1) a message of A and Φ̃ left out; (2) the 4th layer of A left out with PPM; (3) the halo's edges (outside the block along two axes) of A left out; (4) the parent's A before and after its step taken for each other; (5) a message of the restricted field left out; (6) on a fixed spacetime no exchange after the fill at the start of a step |
+| F4-f, run file | GR24's run (magnetised, following, with its observer): straight on 2 cards, and stopped there and resumed on 3 and then on the processor: output equal to the processor's |
+| F4-g, failure | a cell that cannot be recovered, and a metric that is not finite inside the excised sphere: the same error text as one card, whatever the assignment |
+| F4-h, memory | `check`'s estimate against the bytes the emulator counts, 1 to 3 cards: within 1 % |
+| F4-i, refused | a magnetised star is accepted, on trees and on one level; neutrinos are refused by name |
+| Time | the new library tests under 3 minutes with 2 threads; the machine's load is recorded with the number |
+
+**Doubts written down before the code.** F4-e (6): the ghost entries of A at the start of a step are filled from the same patches as at the end of the step before, unless the parent was corrected in between or its next step has begun. So the case must take more than one step. F4-e (4) needs a field that changes at the box's edge during a step: the blob, not the star at rest.
