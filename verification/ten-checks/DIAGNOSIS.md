@@ -17,7 +17,7 @@ Papers as in `plan_marks.md` (CH12, D18), read again from the arXiv sources.
 2. The slicing ∂_tα − β∂α = −2αK is geometrical: which slices are taken, and the lapse on them, does not depend on the shift, so neither η nor the driver can damp the lapse.
 3. D18 does not evolve our Z4c. With s = 1, c = 0 its equations keep the term −αKΘ in ∂_tΘ and take K̂Ã_ij, not (K̂ + 2Θ)Ã_ij, in ∂_tÃ_ij; and the damping of Γ̂ is multiplied by c, so it is absent. Ours (as CH12) damps Γ̂ at 2κα. The solver's function
    `z4_sc_rhs` called with Z4c is D18's system, except for the damping of Θ (2κ, D18 prints κ).
-4. D18's curves of the expanding Gowdy wave at ρ = 1 go to t = 20 (Z4c-d) and t = 40 (CCZ4-d). With a term −κα Θ, RK4 and Δt = 0.25 Δx this is impossible (κα Δt > 2.79 from α = 557, t ≈ 13 to 14, on).
+4. D18's curves of the expanding Gowdy wave at ρ = 1 go to t = 20 (Z4c-d) and t = 40 (CCZ4-d). With a term −κα Θ, RK4 and Δt = 0.25 Δx our program would pass the limit of RK4 before that (κα Δt > 2.79 from α = 557, t ≈ 13 to 14, on).
 
 ### Hypotheses, runs and predictions
 
@@ -56,7 +56,7 @@ The first two groups of runs followed the plans above; the last group (D18's sys
 | 3 | the mark is wrong for these equations: the lapse wave does not die out, and our run is right | **shown** | our check |
 | 4, 6 (puncture gauge) | the wave steepens until no grid here resolves it; after that the constraint violation grows and the lapse collapses | steepening, and agreement before it: **shown**; that the one causes the other: **likely** | our check |
 | why CH12's wave dies out | not found; neither their settings nor η explain it | **open** | – |
-| 7 | the damping term −2κα passes the stability limit of RK4 as the lapse grows | **shown** | the solver's form of the damping; D18's runs cannot have had it |
+| 7 | the damping term −2κα passes the stability limit of RK4 as the lapse grows | **shown** | the solver's form of the damping; with it our runs are shorter than D18's curves |
 | 8, Z4c | D18's "Z4c" is another system than ours: no damping of Γ̂, and other terms with Θ | **shown** | our check |
 | 7 and 8, a factor of 1.2 to 1.6 that remains | – | **open** (inside the factor 2) | – |
 
@@ -86,11 +86,11 @@ So **this test has no smooth solution to compare with at T = 1000** that a grid 
 
 **CH12's settings, copied** (P3): second order, −σdx³(D₊D₋)² with σ = 0.02, projection after every step, Courant factor 0.5, ρ = 1, A = 0.1. Their Fig. 8 read from the file (51 points a curve):
 - 1+log with zero shift: their curve for t = 2 agrees with our copy at t = 2.0 to 0.0022 rms (10 % of the wave) and is matched to 0.0005 at other phases of the same wave: the wave has its full amplitude. By their t = 14 the moving part has fallen to a third, by 60 to nothing. In our copy it does not fall. The standing part left over (half of the first amplitude) then
-  decays by 0.79 between t = 60 and 1000, exactly what σ = 0.02 at ρ = 1 gives (e^(−σk⁴dx³·940) = 0.79). So their dissipation, grid and amplitude are as we read them, and something else, not named in the paper, removes the lapse wave.
-- **It is not η.** ln γ_xx − α is constant in time for zero shift, so that panel shows the *lapse* wave dying with no shift at all. The statement in their conclusions, that the puncture gauge "rapidly pushes the lapse to a constant", describes their runs but does not follow from their equations.
-- Their lower right panel (harmonic lapse and shift) should show an unchanged travelling wave; its mean has moved to 0.18 at t = 14. Our copy at ρ = 1 also goes astray by then (mean −0.08) and is right at ρ = 2 (0.003). So the figure is made on a grid that does not resolve this test at A = 0.1.
+  decays by 0.79 between t = 60 and 1000, exactly what σ = 0.02 at ρ = 1 gives (e^(−σk⁴dx³·940) = 0.79). So their dissipation, grid and amplitude are as we read them. What removes the lapse wave in their runs we have not found.
+- **It is not η.** ln γ_xx − α is constant in time for zero shift, so that panel shows the *lapse* wave dying with no shift at all. The statement in their conclusions, that the puncture gauge "rapidly pushes the lapse to a constant", describes their runs; in neither of our two programs do the printed equations do it. The results differ, and we do not know why.
+- Their lower right panel (harmonic lapse and shift): the exact solution is an unchanged travelling wave; the mean of their curve is 0.18 at t = 14, that of our copy −0.08 at ρ = 1 and 0.003 at ρ = 2. So in our program the settings of this figure need more than ρ = 1 at A = 0.1.
 - With η = 0 theirs crashes soon after 7.2, our copy between 14 and 16. Γ̃ = 0 at the start ("the remaining variables to zero", read literally) was tried and fits worse.
-- P3 as predicted is therefore **refuted**: with everything the paper states we do not get its curves after t = 2. What damps the lapse in their program is open; it can only be answered by its authors, or by their program.
+- P3 as predicted is therefore **refuted**: with everything the paper states we do not get its curves after t = 2. What damps the lapse in their program is open.
 
 ### Row 7: expanding Gowdy
 
@@ -107,9 +107,9 @@ So **this test has no smooth solution to compare with at T = 1000** that a grid 
 
 The end follows Δt, κ and the grid as predicted, 0.2 to 0.4 after the limit. With κ/α nothing else is changed. The trace of Ã plays no part (G2 **refuted**: same ends with projection). With κ = 0 the runs end at 15, 20, 23 (Z4c) and 11, 13, 16 (CCZ4), whatever the time step: there the constraint violation grows by itself, so some damping is needed.
 
-**What the paper did.** Its Courant factor is 0.25 and κ = 1/L = 1, printed as −κα Θ. With that, RK4 cannot pass t of about 15 at ρ = 1, where its curves run to 20 and 40. And its "-u" and "-d" panels for the expanding wave are **the same curves**: CCZ4-u and CCZ4-d agree at every point of the vector figure, for the metric and for H; Z4c-u and Z4c-d to 4·10⁻⁴ of a decade (in the collapsing case they
-differ clearly). So its "-d" curves are no evidence for a run with the printed damping, and our marks for row 7 were set on them.
-*Likely:* they are runs with a damping that is not multiplied by the lapse. D18's system with κ/α gives 1.53 times the paper's error at ρ = 2, the same factor from t = 2 to t = 22 (1.44 to 1.57) while the error grows by 12 decades, and its last finite output is at t = 21, 25, 30 (paper 20, 26, 27). For CCZ4 with κ/α the factor is 1.55 to 1.46 until t = 10; later ours is below. With κ = 0 the ratio is not constant (2 at t = 2, 120 at t = 10 for CCZ4).
+**What the paper did.** Its Courant factor is 0.25 and κ = 1/L = 1, printed as −κα Θ. With these our program ends at t of about 14 at ρ = 1; the paper's curves run to 20 and 40. The numbers differ. And its "-u" and "-d" panels for the expanding wave are **the same curves**: CCZ4-u and CCZ4-d agree at every point of the vector figure, for the metric and for H; Z4c-u and Z4c-d to 4·10⁻⁴ of a decade (in the collapsing case they
+differ clearly). Our marks for row 7 were set on the "-d" curves.
+Of what we tried, a damping that is not multiplied by the lapse comes nearest to these curves; which damping the paper's runs had we do not know. D18's system with κ/α gives 1.53 times the paper's error at ρ = 2, the same factor from t = 2 to t = 22 (1.44 to 1.57) while the error grows by 12 decades, and its last finite output is at t = 21, 25, 30 (paper 20, 26, 27). For CCZ4 with κ/α the factor is 1.55 to 1.46 until t = 10; later ours is below. With κ = 0 the ratio is not constant (2 at t = 2, 120 at t = 10 for CCZ4).
 GRChombo (arXiv:1503.03436) also reaches about t = 30 and does not print its damping for this test in the passage read.
 
 ### Row 8: collapsing Gowdy, Z4c
@@ -141,14 +141,14 @@ Ratio of our largest error to the paper's (whole run / after T = 900):
 
 Taking only the damping of Γ̂ out of our Z4c makes it crash in that test at T = 43 and 54. So **D18's choice is not a repair for the solver**.
 
-D18's printed −κΘ is most likely a misprint for −2κΘ: its equation for K with s = 1 (+κΘ) follows from the one with s = 0 (−3κΘ) only with 2κ, and with κ as printed CCZ4 crashes in our program in the collapsing run, where the paper's CCZ4-d lives.
+D18 prints −κΘ in the equation of Θ; our program has −2κΘ, as Alic et al. (with κ₂ = 0). Both are in the table. What we see: the printed equations of K for s = 1 (+κΘ) and for s = 0 (−3κΘ) go over into each other with 2κ, and with κ our CCZ4 crashes in the collapsing run, where the paper's CCZ4-d goes on. Which of the two its runs had we do not know.
 The factor of 1.2 to 1.6 that is left (also between CCZ4 and CCZ4, also undamped, where it reaches 2.0 to 2.2 after T = 900) is **open**. It is not: the time step (Courant factor 0.05 gives the same error), the trace, Γ̂ at the start, the way Γ̃ is differenced (tried in D18's system). Dissipation matters at ρ = 1 only for the collapsing run (σ = 0: 0.89 / 1.46) and not at all for the expanding one.
 
 ## Proposals (nothing of this is built; for the Author to decide)
 
 1. **Rows 3, 4, 6, puncture gauge: our check was wrong; an amended check.** Compare the lapse with the independent solution and the metric with it or with linear theory. Marks: order between 3.5 and 4.5 of the difference in the smallest and largest lapse from ρ = 2 to 4; (a) A = 0.01 to T = 1000, difference at ρ = 4 at most 5 % of the wave at any output; (b) A = 0.1 only to T = 60, at ρ = 4 at most 2 % of the wave;
    no mark after the wave steepens, and that said on the page. Because the numbers for these two amplitudes are now known, a blind check should use amplitudes not run here (0.02 and 0.07 for instance), with the end time of (b) scaled as 1/A².
-   Text for the page: "The paper reports that the wave dies out. Its equations do not do that; an independent solution keeps the wave, and ours agrees with it."
+   Text for the page: "The paper reports that the wave dies out. In our program, and in an independent one, it does not: the results differ, and we do not know why."
 2. **Row 7: an option in the solver, κ₁ → κ₁/α** (Alic et al. 2013, arXiv:1307.7391, eq. for κ₁ → κ₁/α, introduced there for the interior of black holes). Places: `z4c_rhs` (`solver/src/spacetime/z4c.rs`, the terms with `kappa1` in K̂, Θ and Γ̂) and `z4_sc_rhs_with` (`damp_k`, Θ, Γ̂), the same in the kernels of the graphics cards, the run file, the check-point identity.
    Off by default: then no golden run changes. On by default would change every golden run with κ₁ > 0. Alternatively, or besides, a warning or a stop when 2κ₁α_max Δt passes 2.7: today such a run dies without a reason given. Black-hole runs do not meet the limit from this side (α ≤ 1).
    An amended row 7 would use the option and mark the ends (18, 23, 24 and 36, 23, 25): known already to be met, except CCZ4 at ρ = 1, whose last finite output is at 33. It would not be blind, and the text must say that the paper's u and d curves are the same.
