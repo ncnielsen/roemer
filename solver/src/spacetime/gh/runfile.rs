@@ -292,7 +292,7 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
     let device = match table(&root, "device")? {
         None => "cpu".to_string(),
         Some(d) => {
-            check_keys(d, "device", &["kind", "gpus", "block_points"])?;
+            check_keys(d, "device", &["kind", "gpus", "block_points", "computers"])?;
             let k = text(d, "device", "kind", "cpu")?;
             if k != "cpu" && k != "gpu" {
                 return Err(format!("[device] kind: '{k}' (cpu, gpu)"));

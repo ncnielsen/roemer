@@ -1,4 +1,4 @@
-//! `[device] gpus` and `block_points`: the graphics cards one run uses. Like the rest of `[device]` they are no part of
+//! `[device] gpus`, `block_points` and `computers`: the graphics cards one run uses. Like the rest of `[device]` they are no part of
 //! a run's identity: the results are computationally equivalent (identical to the last bit) on any number of cards, so a
 //! checkpoint resumes on any other number.
 //!
@@ -23,18 +23,36 @@ pub enum Which {
     List(Vec<usize>),
 }
 
-/// `[device] gpus` and `block_points`. The default is the first card, its boxes whole.
+/// `[device] gpus`, `block_points` and `computers`. The default is the first card, its boxes whole.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cards {
     pub which: Which,
     /// About how many points per side a block has (for tests and tuning); None: chosen by the GPU crate.
     pub block_points: Option<usize>,
+    /// The other computers whose cards take part, each as `ADDRESS:PORT` where `roemer assist` listens (at most one so far).
+    pub computers: Vec<String>,
 }
 
 impl Default for Cards {
     fn default() -> Self {
-        Self { which: Which::Count(1), block_points: None }
+        Self { which: Which::Count(1), block_points: None, computers: Vec::new() }
     }
+}
+
+const COMPUTERS: &str = "[device] computers: a list with the address and port where `roemer assist` listens on the other computer, such as [\"192.168.1.2:4040\"]";
+
+/// The other computers, checked as far as that goes without a network.
+fn others(all: Vec<String>) -> Result<Vec<String>, String> {
+    for a in &all {
+        let port = a.rsplit_once(':').filter(|(host, port)| !host.is_empty() && port.parse::<u16>().is_ok_and(|p| p > 0));
+        if port.is_none() {
+            return Err(format!("{COMPUTERS} (not \"{a}\")"));
+        }
+        if a.parse::<std::net::SocketAddr>().is_ok_and(|a| a.ip().is_unspecified()) {
+            return Err(format!("{COMPUTERS} (\"{a}\" names no computer)"));
+        }
+    }
+    if all.len() > 1 { Err("[device] computers: one other computer so far".into()) } else { Ok(all) }
 }
 
 const GPUS: &str = "[device] gpus: a number of cards from 1, \"all\", or a list of different card numbers such as [0, 1]";
@@ -74,7 +92,11 @@ impl Cards {
                 _ => return Err(format!("[device] block_points: the points per side of a block, a whole number from {MIN_BLOCK_POINTS}")),
             };
         }
-        for key in ["gpus", "block_points"] {
+        if let Some(v) = d.get("computers") {
+            let all = v.as_array().and_then(|a| a.iter().map(|v| v.as_str().map(str::to_string)).collect::<Option<Vec<_>>>()).ok_or(COMPUTERS)?;
+            cards.computers = others(all)?;
+        }
+        for key in ["gpus", "block_points", "computers"] {
             if d.contains_key(key) && device != "gpu" {
                 return Err(format!("[device] {key} needs kind = \"gpu\""));
             }
@@ -93,9 +115,15 @@ impl Cards {
         Ok(())
     }
 
+    /// `--computers`: the other computer's address and port.
+    pub fn set_computers_from_argument(&mut self, arg: &str) -> Result<(), String> {
+        self.computers = others(arg.split(',').map(|a| a.trim().to_string()).collect())?;
+        Ok(())
+    }
+
     /// Whether the run takes the one-card path: the first card, its boxes whole.
     pub fn first_card_only(&self) -> bool {
-        self.block_points.is_none() && (self.which == Which::Count(1) || self.which == Which::List(vec![0]))
+        self.block_points.is_none() && self.computers.is_empty() && (self.which == Which::Count(1) || self.which == Which::List(vec![0]))
     }
 
     /// The numbers of the cards on a machine that has `present`; an error if it has too few.
@@ -115,7 +143,7 @@ impl Cards {
     /// asked for.
     pub fn refused_for(&self, what: &str) -> Option<String> {
         (!self.first_card_only()).then(|| {
-            format!("[device] gpus, block_points: {what} run on the first card only (gpus = 1); several cards, another card or blocks are for vacuum runs (black holes, with the built-in fields) on a radiative grid")
+            format!("[device] gpus, block_points, computers: {what} run on the first card only (gpus = 1); several cards, another card, another computer or blocks are for vacuum runs (black holes, with the built-in fields) on a radiative grid")
         })
     }
 }
@@ -206,7 +234,7 @@ mod tests {
         assert_eq!(Cards::parse(None, "cpu").unwrap(), Cards::default());
         assert_eq!(device("gpus = 3").unwrap().which, Which::Count(3));
         assert_eq!(device("gpus = \"all\"").unwrap().which, Which::All);
-        assert_eq!(device("gpus = [2, 0]\nblock_points = 32").unwrap(), Cards { which: Which::List(vec![2, 0]), block_points: Some(32) });
+        assert_eq!(device("gpus = [2, 0]\nblock_points = 32").unwrap(), Cards { which: Which::List(vec![2, 0]), block_points: Some(32), ..Cards::default() });
         for (keys, says) in [
             ("gpus = 0", "(not 0)"),
             ("gpus = -2", "(not -2)"),
@@ -217,11 +245,18 @@ mod tests {
             ("gpus = [\"0\"]", "a number of cards from 1"),
             ("block_points = 7", "a whole number from 8"),
             ("block_points = \"8\"", "a whole number from 8"),
+            ("computers = \"10.0.0.2:4040\"", "a list with the address and port"),
+            ("computers = [\"10.0.0.2\"]", "(not \"10.0.0.2\")"),
+            ("computers = [\"10.0.0.2:0\"]", "(not"),
+            ("computers = [\":4040\"]", "(not"),
+            ("computers = [\"0.0.0.0:4040\"]", "names no computer"),
+            ("computers = [\"[::]:4040\"]", "names no computer"),
+            ("computers = [\"10.0.0.2:4040\", \"10.0.0.3:4040\"]", "one other computer so far"),
         ] {
             let e = device(keys).unwrap_err();
             assert!(e.contains(says), "{keys}: {e}");
         }
-        for key in ["gpus = 1", "block_points = 48"] {
+        for key in ["gpus = 1", "block_points = 48", "computers = [\"10.0.0.2:4040\"]"] {
             let e = Cards::parse(Some(&key.parse().unwrap()), "cpu").unwrap_err();
             assert!(e.contains("needs kind = \"gpu\""), "{e}");
         }
@@ -244,7 +279,7 @@ mod tests {
 
     #[test]
     fn cards_of_the_machine() {
-        let cards = |which| Cards { which, block_points: None };
+        let cards = |which| Cards { which, ..Cards::default() };
         assert_eq!(cards(Which::All).numbers(3).unwrap(), [0, 1, 2]);
         assert_eq!(cards(Which::Count(2)).numbers(3).unwrap(), [0, 1]);
         assert_eq!(cards(Which::List(vec![2, 0])).numbers(3).unwrap(), [2, 0]);
@@ -253,7 +288,7 @@ mod tests {
         assert!(cards(Which::All).numbers(0).is_err());
         assert!(cards(Which::Count(1)).first_card_only() && cards(Which::List(vec![0])).first_card_only());
         assert!(!cards(Which::List(vec![1])).first_card_only() && !cards(Which::All).first_card_only());
-        assert!(!Cards { which: Which::Count(1), block_points: Some(8) }.first_card_only());
+        assert!(!Cards { which: Which::Count(1), block_points: Some(8), ..Cards::default() }.first_card_only());
     }
 
     /// Every kind of run without support is refused by name, unless it asks for the first card only; vacuum runs are
@@ -271,7 +306,7 @@ mod tests {
             ("[grid]\npoints = 32\nspacing = 0.2\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n".into(), "cosmological runs"),
         ];
         for (body, name) in &cases {
-            for keys in ["gpus = 2", "gpus = \"all\"", "gpus = [1]"] {
+            for keys in ["gpus = 2", "gpus = \"all\"", "gpus = [1]", "computers = [\"10.0.0.2:4040\"]"] {
                 let e = gpu(body, keys).map(|_| ()).unwrap_err();
                 assert!(e.contains(name) && e.contains("first card only (gpus = 1)"), "{name}, {keys}: {e}");
             }
@@ -292,7 +327,7 @@ mod tests {
             let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../benchmarks/runs/films/sgb_spinning_hair.toml")).unwrap().replace("kind = \"gpu\"", &format!("kind = \"gpu\"\n{keys}"));
             crate::spacetime::sgb::runfile::parse(&text).map(|_| ())
         };
-        for keys in ["gpus = 2", "gpus = \"all\"", "gpus = [1]"] {
+        for keys in ["gpus = 2", "gpus = \"all\"", "gpus = [1]", "computers = [\"10.0.0.2:4040\"]"] {
             assert!(gh(keys).unwrap_err().contains("generalized harmonic runs run on the first card only"), "{keys}");
             assert!(sgb(keys).unwrap_err().contains("scalar–Gauss–Bonnet runs run on the first card only"), "{keys}");
         }

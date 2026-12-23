@@ -12,6 +12,8 @@
 //!                                    solved on the processor (auto; always: also beside CPU runs)
 //!                                    --gpus: the graphics cards of a vacuum run, instead of the file's
 //!                                    `[device] gpus`: so many, all, or these by number
+//!                                    --computers: another computer whose cards take part, where `roemer assist`
+//!                                    listens, instead of the file's `[device] computers`
 //! roemer run [--out DIR] --from CHECKPOINT FILE.toml
 //!                                    branch: start FILE.toml from another run's checkpoint, at its
 //!                                    time, with FILE's numerics (dissipation, courant, t_end, device,
@@ -23,6 +25,11 @@
 //!                                    without setting up the initial data (--data: those too); warns
 //!                                    when device = "gpu" finds no usable card here;
 //!                                    exits non-zero on any problem
+//! roemer assist --listen ADDRESS:PORT --from ADDRESS [--gpus N|all|0,1] [--again]
+//!                                    lend this computer's cards to one vacuum run of the computer with the address
+//!                                    given with --from (its run file or --computers names ADDRESS:PORT); --again: then
+//!                                    wait for the next run. The connection is neither encrypted nor signed: use a
+//!                                    direct cable or a network you trust
 //! roemer upgrade [--stdout] FILE...  rewrite each format-2 run file in format 3, its comments kept (--stdout:
 //!                                    print the format-3 text instead); the upgraded file is checked to read as
 //!                                    the same run (the same checkpoint identities) before it is written
@@ -78,7 +85,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 use std::process::ExitCode;
 
 fn usage() -> ExitCode {
-    eprintln!("usage: roemer run [--out DIR] [--rerun] [--gpus N|all|0,1] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] [--gpus N|all|0,1] FILE... | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (experimental) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
+    eprintln!("usage: roemer run [--out DIR] [--rerun] [--gpus N|all|0,1] [--computers ADDRESS:PORT] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] [--gpus N|all|0,1] [--computers ADDRESS:PORT] FILE... | roemer assist --listen ADDRESS:PORT --from ADDRESS [--gpus N|all|0,1] [--again] | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (experimental) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ...");
     ExitCode::from(2)
 }
 
@@ -179,22 +186,62 @@ pub fn gpu_usable() -> bool {
     ok
 }
 
-/// `--gpus` for a kind of run evolved on the first card only.
-fn one_card(gpus: &Option<Cards>, what: &str) -> Result<(), String> {
-    gpus.as_ref().and_then(|c| c.refused_for(what)).map_or(Ok(()), Err)
+/// `--gpus` and `--computers` for a kind of run evolved on the first card only.
+fn one_card(given: &[&Option<Cards>], what: &str) -> Result<(), String> {
+    given.iter().find_map(|c| c.as_ref()?.refused_for(what)).map_or(Ok(()), Err)
 }
 
-/// `rf` on the cards of `--gpus`, if given, instead of its own.
-fn with_cards(mut rf: numerical_relativity::run::runfile::RunFile, gpus: &Option<Cards>) -> Result<numerical_relativity::run::runfile::RunFile, String> {
+/// `rf` on the cards of `--gpus` and `--computers`, if given, instead of its own.
+fn with_cards(mut rf: numerical_relativity::run::runfile::RunFile, gpus: &Option<Cards>, computers: &Option<Cards>) -> Result<numerical_relativity::run::runfile::RunFile, String> {
     if let Some(c) = gpus {
         if rf.evolution.device != "gpu" {
             return Err("--gpus needs [device] kind = \"gpu\" in the run file".into());
         }
         rf.evolution.cards.which = c.which.clone();
     }
+    if let Some(c) = computers {
+        if rf.evolution.device != "gpu" {
+            return Err("--computers needs [device] kind = \"gpu\" in the run file".into());
+        }
+        rf.evolution.cards.computers = c.computers.clone();
+    }
     match numerical_relativity::run::cards::refusal(&rf) {
         Some(e) => Err(e),
         None => Ok(rf),
+    }
+}
+
+/// `roemer assist`; false: its arguments are not understood.
+fn assist(args: &[String]) -> Result<bool, String> {
+    use numerical_relativity_gpu::multi::{pair::Assistant, Patience};
+    let (mut listen, mut from, mut cards, mut again) = (None, None, Cards::default(), false);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match (a.as_str(), if a == "--again" { None } else { it.next() }) {
+            ("--again", _) => again = true,
+            ("--listen", Some(v)) => listen = Some(v),
+            ("--from", Some(v)) => from = Some(v),
+            ("--gpus", Some(v)) => cards.set_from_argument(v)?,
+            _ => return Ok(false),
+        }
+    }
+    let Some(listen) = listen else { return Ok(false) };
+    let from = from.ok_or("--listen needs --from ADDRESS, the computer with the run: the connection is neither encrypted nor signed")?;
+    cards.numbers(numerical_relativity_gpu::device::card_count())?;
+    loop {
+        let here = Assistant::listen(listen, from)?;
+        println!("listening on {} for a run from {from}", here.address()?);
+        let done = here.one_run(&cards, Patience::default(), &mut |l| println!("{l}"));
+        match done {
+            Err(e) if again => eprintln!("roemer assist: {e}"),
+            Err(e) => return Err(e),
+            Ok(()) => println!("the run is over"),
+        }
+        if !again {
+            return Ok(true);
+        }
+        // (an error that comes back at once must not spin)
+        std::thread::sleep(std::time::Duration::from_millis(200));
     }
 }
 
@@ -352,6 +399,16 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         }
         return upgrade(&files, stdout, &registry);
     }
+    if cmd == "assist" {
+        return match assist(&args[1..]) {
+            Ok(true) => ExitCode::SUCCESS,
+            Ok(false) => usage(),
+            Err(e) => {
+                eprintln!("roemer assist: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if cmd == "waves" {
         return match waves(&args[1..]) {
             Ok(()) => ExitCode::SUCCESS,
@@ -374,7 +431,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
     let mut files = Vec::new();
     let mut ahead = Ahead::Auto;
     let mut from: Option<PathBuf> = None;
-    let mut gpus: Option<Cards> = None;
+    let (mut gpus, mut computers): (Option<Cards>, Option<Cards>) = (None, None);
     let (mut rerun, mut data) = (false, false);
     let mut it = args[1..].iter();
     while let Some(a) = it.next() {
@@ -385,6 +442,12 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         } else if a == "--gpus" && (cmd == "run" || cmd == "check") {
             let Some(v) = it.next() else { return usage() };
             if let Err(e) = gpus.insert(Cards::default()).set_from_argument(v) {
+                eprintln!("{e}");
+                return ExitCode::FAILURE;
+            }
+        } else if a == "--computers" && (cmd == "run" || cmd == "check") {
+            let Some(v) = it.next() else { return usage() };
+            if let Err(e) = computers.insert(Cards::default()).set_computers_from_argument(v) {
                 eprintln!("{e}");
                 return ExitCode::FAILURE;
             }
@@ -432,17 +495,17 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
         };
         if numerical_relativity::spacetime::gh::runfile::is_gh(&text) {
             // the GH formulation (0.11) has run files of its own
-            match numerical_relativity::spacetime::gh::runfile::parse(&text).and_then(|_| one_card(&gpus, "generalized harmonic runs")) {
+            match numerical_relativity::spacetime::gh::runfile::parse(&text).and_then(|_| one_card(&[&gpus, &computers], "generalized harmonic runs")) {
                 Ok(_) => specs_gh.push((f.clone(), text)),
                 Err(e) => bad.push(format!("{}: {e}", f.display())),
             }
         } else if numerical_relativity::spacetime::sgb::runfile::is_sgb(&text) {
-            match numerical_relativity::spacetime::sgb::runfile::parse(&text).and_then(|_| one_card(&gpus, "scalar–Gauss–Bonnet runs")) {
+            match numerical_relativity::spacetime::sgb::runfile::parse(&text).and_then(|_| one_card(&[&gpus, &computers], "scalar–Gauss–Bonnet runs")) {
                 Ok(_) => specs_gh.push((f.clone(), text)),
                 Err(e) => bad.push(format!("{}: {e}", f.display())),
             }
         } else if numerical_relativity::run::runfile::is_run_file(&text) {
-            match numerical_relativity::run::runfile::parse_with(&text, &registry).map_err(|e| e.to_string()).and_then(|rf| with_cards(rf, &gpus)) {
+            match numerical_relativity::run::runfile::parse_with(&text, &registry).map_err(|e| e.to_string()).and_then(|rf| with_cards(rf, &gpus, &computers)) {
                 Ok(rf) => {
                     for n in numerical_relativity::run::runfile::notes(&text) {
                         eprintln!("{}: note: {n}", f.display());
@@ -458,7 +521,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 continue;
             }
         } {
-            match p.check(&name_of(f), &text).map_err(|e| e.to_string()).and_then(|_| one_card(&gpus, "run files of extensions")) {
+            match p.check(&name_of(f), &text).map_err(|e| e.to_string()).and_then(|_| one_card(&[&gpus, &computers], "run files of extensions")) {
                 Ok(_) => specs.push((f.clone(), text, p)),
                 Err(e) => bad.push(format!("{}: {e}", f.display())),
             }
@@ -824,6 +887,18 @@ fn waves(args: &[String]) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// N-e of `plan_multi_gpu.md`: `roemer assist` without `--from`, with addresses that mean everybody, or misspelt.
+    #[test]
+    fn assist_says_what_it_needs() {
+        let with = |a: &str| assist(&a.split_whitespace().map(str::to_string).collect::<Vec<_>>());
+        assert!(with("--listen 127.0.0.1:0").unwrap_err().contains("--listen needs --from"));
+        assert_eq!((with("--from 127.0.0.1"), with("--listen"), with("--often")), (Ok(false), Ok(false), Ok(false)));
+        for (args, says) in [("--listen 0.0.0.0:0 --from 127.0.0.1", "every address"), ("--listen 127.0.0.1:0 --from 0.0.0.0", "every computer"), ("--listen 127.0.0.1:0 --from me", "--from me")] {
+            let e = with(args).unwrap_err();
+            assert!(e.contains(says) || e.contains("this machine has 0 cards"), "{args}: {e}");
+        }
+    }
+
     /// `--gpus` replaces the file's `[device] gpus` (not its `block_points`) for a vacuum run on the GPU, and is refused by name
     /// for every other kind.
     #[test]
@@ -835,21 +910,30 @@ mod tests {
             Some(c)
         };
         let hole = "format = 3\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.25, 0.25, 0.25]\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\ngpus = 2\nblock_points = 16\n";
-        let cards = |given| with_cards(parse(hole).unwrap(), &given).unwrap().evolution.cards;
+        let cards = |given| with_cards(parse(hole).unwrap(), &given, &None).unwrap().evolution.cards;
         assert_eq!(cards(None).which, Which::Count(2));
-        assert_eq!(cards(gpus("all")), Cards { which: Which::All, block_points: Some(16) });
+        assert_eq!(cards(gpus("all")), Cards { which: Which::All, block_points: Some(16), ..Cards::default() });
         let cpu = parse(&hole.replace("kind = \"gpu\"\ngpus = 2\nblock_points = 16\n", "kind = \"cpu\"\n")).unwrap();
-        assert!(with_cards(cpu, &gpus("2")).unwrap_err().contains("--gpus needs [device] kind = \"gpu\""));
+        assert!(with_cards(cpu.clone(), &gpus("2"), &None).unwrap_err().contains("--gpus needs [device] kind = \"gpu\""));
         let star = parse("format = 3\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\n").unwrap();
         for v in ["2", "all", "1,"] {
-            assert!(with_cards(star.clone(), &gpus(v)).unwrap_err().contains("stars on one level run on the first card only"), "{v}");
+            assert!(with_cards(star.clone(), &gpus(v), &None).unwrap_err().contains("stars on one level run on the first card only"), "{v}");
             for what in ["generalized harmonic runs", "scalar–Gauss–Bonnet runs", "run files of extensions"] {
-                assert!(one_card(&gpus(v), what).unwrap_err().contains(what), "{v}");
+                assert!(one_card(&[&gpus(v)], what).unwrap_err().contains(what), "{v}");
             }
         }
-        with_cards(star, &gpus("1")).unwrap();
-        one_card(&gpus("1"), "run files of extensions").unwrap();
-        one_card(&None, "run files of extensions").unwrap();
+        with_cards(star.clone(), &gpus("1"), &None).unwrap();
+        one_card(&[&gpus("1")], "run files of extensions").unwrap();
+        one_card(&[&None], "run files of extensions").unwrap();
+        // --computers
+        let mut other = Cards::default();
+        other.set_computers_from_argument("10.0.0.2:4040").unwrap();
+        let other = Some(other);
+        assert_eq!(with_cards(parse(hole).unwrap(), &None, &other).unwrap().evolution.cards.computers, ["10.0.0.2:4040"]);
+        assert!(with_cards(cpu, &None, &other).unwrap_err().contains("--computers needs [device] kind = \"gpu\""));
+        assert!(with_cards(star, &None, &other).unwrap_err().contains("stars on one level run on the first card only"));
+        assert!(one_card(&[&None, &other], "run files of extensions").is_err());
+        assert!(Cards::default().set_computers_from_argument("0.0.0.0:4040").unwrap_err().contains("names no computer"));
     }
 
     /// `--rerun` removes the checkpoint a completed run kept (`[checkpoint] keep_last`), and no other.

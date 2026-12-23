@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased]
+
+### Added
+- **Runs on several cards: the refinement levels are cut together** (tested in emulation only). A coarse block and the finer blocks over the
+  same place stay on the same card as far as that saves time, also for cards of unequal speed, and a level or a box stays whole on one
+  card where sending would cost more than sharing saves. What still travels between levels does so while the cards compute, and
+  one of the three states that a finer level needs from its parent is no longer sent at all. The choice never changes a result.
+
 ## [0.13.0] — 2026-12-22
 
 The gravitational-wave memory passes its comparison with a published simulation at one worldtube, after the cause of the

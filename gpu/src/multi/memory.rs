@@ -90,3 +90,38 @@ pub fn bytes(levels: &[LevelPlan], nf: usize, newrad: bool, cards: usize) -> Res
     }
     Ok(held.iter().zip(&most).map(|(h, m)| (h + 8 * m.iter().map(|v| v.max(&1)).sum::<usize>()) as u64).collect())
 }
+
+/// The plans of `levels` levels that `plan` (level, speeds) makes for `speeds`; where a card would hold more than its `room` in
+/// bytes, with lower ones for it on some levels, one after the other, always where that helps most. None if that does not lead
+/// to shares that fit.
+pub(super) fn fitting(levels: usize, plan: impl Fn(usize, &[f64]) -> LevelPlan, speeds: &[f64], room: &[u64], nf: usize, newrad: bool) -> Result<Option<Vec<LevelPlan>>, String> {
+    let points = |p: &LevelPlan| (0..room.len()).map(|c| p.spots.iter().filter(|s| s.card == c).map(|s| s.stored.points()).sum::<usize>() as f64).collect::<Vec<_>>();
+    // how full the fullest card is, and which it is
+    let fullest = |held: &[f64]| held.iter().zip(room).map(|(h, r)| h / *r as f64).enumerate().max_by(|a, b| a.1.total_cmp(&b.1)).expect("a card");
+    let mut weights = vec![speeds.to_vec(); levels];
+    let mut plans: Vec<LevelPlan> = (0..levels).map(|l| plan(l, speeds)).collect();
+    for _ in 0..100 {
+        let held: Vec<f64> = bytes(&plans, nf, newrad, room.len())?.iter().map(|&b| b as f64).collect();
+        let (full, most) = fullest(&held);
+        if most <= 1.0 {
+            return Ok(Some(plans));
+        }
+        let per_point = held.iter().sum::<f64>() / plans.iter().flat_map(&points).sum::<f64>();
+        // the next smaller share of that card on each level (blocks are whole, so a slightly lower weight may change nothing)
+        let smaller = |l: usize| {
+            let (mut w, now) = (weights[l].clone(), points(&plans[l]));
+            (0..40).find_map(|_| {
+                w[full] *= 0.93;
+                let p = plan(l, &w);
+                let then = points(&p);
+                let after: Vec<f64> = (0..room.len()).map(|c| held[c] + per_point * (then[c] - now[c])).collect();
+                (then[full] < now[full]).then(|| (fullest(&after).1, l, w.clone(), p))
+            })
+        };
+        match (0..levels).filter_map(smaller).min_by(|a, b| a.0.total_cmp(&b.0)) {
+            Some((after, l, w, p)) if after < most => (weights[l], plans[l]) = (w, p),
+            _ => break,
+        }
+    }
+    Ok(None)
+}

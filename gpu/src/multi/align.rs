@@ -5,6 +5,7 @@
 use super::between::restricted;
 use super::cuts::{Brick, Cuts, HALO, MIN_POINTS};
 use super::layout::{BoxAt, LevelPlan, Options, Spot};
+use super::memory;
 use super::model::{self, Halos};
 use crate::refine_tree::restrict_offset;
 use crate::BAND;
@@ -91,6 +92,8 @@ struct Choice {
 struct Judge<'a> {
     options: &'a Options,
     speeds: &'a [f64],
+    /// How the points are to be shared: the speeds, unless memory is short.
+    shares: &'a [f64],
 }
 
 impl Judge<'_> {
@@ -164,7 +167,7 @@ fn steps(l: usize) -> f64 {
 /// Seconds of each level in a coarse step by the model, the traffic with the level above included.
 #[cfg(test)]
 pub fn level_times(plans: &[LevelPlan], options: &Options, speeds: &[f64]) -> Vec<f64> {
-    let judge = Judge { options, speeds };
+    let judge = Judge { options, speeds, shares: speeds };
     let level = |(l, p): (usize, &LevelPlan)| {
         let halos = model::halos(p, speeds.len());
         Choice { stage: model::time_with(&halos, p, l > 0, speeds, &options.connection), plan: p.clone(), halos }
@@ -193,7 +196,7 @@ fn planes(b: &BoxAt, refined: bool, parts: &[f64]) -> Vec<usize> {
             cost += layer(b, refined, i);
             i += 1;
         }
-        let i = (i + 1) / 2 * 2;
+        let i = i.div_ceil(2) * 2;
         if i >= starts[starts.len() - 1] + MIN_POINTS && i + MIN_POINTS <= b.n {
             starts.push(i);
         }
@@ -272,7 +275,7 @@ fn orders(cards: usize) -> Vec<Vec<usize>> {
 
 /// Ways to cut a level, `alone` (the quickest for itself) first. `spread`: none that leaves a level to some of the cards.
 fn candidates(boxes: &[BoxAt], refined: bool, alone: &LevelPlan, judge: &Judge, spread: bool) -> Vec<LevelPlan> {
-    let (cards, speeds) = (judge.cards(), judge.speeds);
+    let (cards, speeds) = (judge.cards(), judge.shares);
     let mut all = vec![alone.clone()];
     for axis in 0..3 {
         for order in orders(cards) {
@@ -351,8 +354,8 @@ fn same(a: &LevelPlan, b: &LevelPlan) -> bool {
     a.cards() == b.cards() && a.cuts().iter().zip(b.cuts()).all(|(x, y)| x.starts() == y.starts())
 }
 
-/// The best chain of cuts found, finest level first, with its seconds.
-fn search(boxes: &[Vec<BoxAt>], alone: &[LevelPlan], judge: &Judge, spread: bool) -> (f64, Vec<Choice>) {
+/// The best chain of cuts found, finest level first.
+fn search(boxes: &[Vec<BoxAt>], alone: &[LevelPlan], judge: &Judge, spread: bool) -> Vec<Choice> {
     let mut chains: Vec<(f64, Vec<Choice>)> = vec![(0.0, Vec::new())];
     for (l, level) in boxes.iter().enumerate().rev() {
         let mut bases: Vec<Choice> = candidates(level, l > 0, &alone[l], judge, spread).into_iter().map(|p| judge.choice(p, l > 0)).collect();
@@ -396,7 +399,7 @@ fn search(boxes: &[Vec<BoxAt>], alone: &[LevelPlan], judge: &Judge, spread: bool
         }
         chains = kept.into_iter().map(|(cost, k, c)| (cost, chains[k].1.iter().cloned().chain([c]).collect())).collect();
     }
-    chains.swap_remove(0)
+    chains.swap_remove(0).1
 }
 
 fn to_the_middle(plan: &LevelPlan, t: f64) -> Option<LevelPlan> {
@@ -416,47 +419,54 @@ fn to_the_middle(plan: &LevelPlan, t: f64) -> Option<LevelPlan> {
     any.then(|| LevelPlan::on_cards(plan.boxes.clone(), cuts, |_| plan.cards()))
 }
 
-/// Bytes on each card, roughly: the states, and the work arrays of the largest level.
-fn bytes(plans: &[Choice], cards: usize) -> Vec<u64> {
-    let stored = |p: &LevelPlan, c: usize| p.spots.iter().filter(|s| s.card == c).map(|s| s.stored.points()).sum::<usize>();
-    let on = |c: usize| 2 * plans.iter().map(|p| stored(&p.plan, c)).sum::<usize>() + 3 * plans.iter().map(|p| stored(&p.plan, c)).max().unwrap_or(0);
-    (0..cards).map(|c| (8 * Z4C_FIELDS * on(c)) as u64).collect()
+/// The levels of a run, coarsest first, cut and spread over cards of these `speeds` (the fastest 1) as `options` say.
+pub fn plan(boxes: &[Vec<BoxAt>], options: &Options, speeds: &[f64]) -> Vec<LevelPlan> {
+    if options.block_points.is_some() || speeds.len() == 1 {
+        return boxes.iter().enumerate().map(|(l, b)| LevelPlan::new(b.clone(), l > 0, options, speeds)).collect();
+    }
+    together(boxes, &Judge { options, speeds, shares: speeds }, false)
 }
 
-/// The levels of a run, coarsest first, cut and spread over cards of these `speeds` (the fastest 1) as `options` say. `free`: each
-/// card's memory, where it is known; a plan that does not fit gives way to one that spreads every level.
-pub fn plan(boxes: &[Vec<BoxAt>], options: &Options, speeds: &[f64], free: &[Option<u64>]) -> Vec<LevelPlan> {
+/// The same for several cards with `room` for so many bytes (none: not looked at), of a run with `nf` fields and fall-off weights if
+/// `newrad`. A card that would hold too much gets a smaller share. None if that does not lead to a plan that fits.
+pub(super) fn plan_that_fits(boxes: &[Vec<BoxAt>], options: &Options, speeds: &[f64], room: &[u64], nf: usize, newrad: bool) -> Result<Option<Vec<LevelPlan>>, String> {
+    if room.is_empty() {
+        return Ok(Some(plan(boxes, options, speeds)));
+    }
+    let mut shares = speeds.to_vec();
+    for _ in 0..if options.block_points.is_none() { 12 } else { 0 } {
+        let judge = Judge { options, speeds, shares: &shares };
+        let mut fullest = 0;
+        for spread in [false, true] {
+            let plans = together(boxes, &judge, spread);
+            let held = memory::bytes(&plans, nf, newrad, room.len())?;
+            let full = |c: usize| held[c] as f64 / room[c] as f64;
+            fullest = (0..room.len()).max_by(|a, b| full(*a).total_cmp(&full(*b))).expect("a card");
+            if full(fullest) <= 1.0 {
+                return Ok(Some(plans));
+            }
+        }
+        shares[fullest] *= 0.93;
+    }
+    // no aligned plan: every level by itself, with shares that differ from level to level
+    memory::fitting(boxes.len(), |l, speeds| LevelPlan::new(boxes[l].clone(), l > 0, options, speeds), speeds, room, nf, newrad)
+}
+
+/// The quickest cuts found, or those of every level for itself if these are quicker. `spread`: every level on every card.
+fn together(boxes: &[Vec<BoxAt>], judge: &Judge, spread: bool) -> Vec<LevelPlan> {
     // levels with boxes of the same sizes are cut alike
     let mut alone: Vec<LevelPlan> = Vec::new();
     for (l, level) in boxes.iter().enumerate() {
         let sizes = |b: &[BoxAt]| b.iter().map(|b| b.n).collect::<Vec<_>>();
-        let known = (1..l).find(|&k| sizes(&boxes[k]) == sizes(level)).map(|k| &alone[k]);
-        let next = match known {
-            Some(k) => {
-                let mut p = LevelPlan::on_cards(level.clone(), k.cuts().to_vec(), |_| k.cards());
-                p.in_pieces = k.in_pieces;
-                p
-            }
-            None => LevelPlan::new(level.clone(), l > 0, options, speeds),
+        let next = match (1..l).find(|&k| sizes(&boxes[k]) == sizes(level)).map(|k| &alone[k]) {
+            Some(k) => LevelPlan::on_cards(level.clone(), k.cuts().to_vec(), |_| k.cards()),
+            None => LevelPlan::new(level.clone(), l > 0, judge.options, judge.shares),
         };
         alone.push(next);
     }
-    if options.block_points.is_some() || speeds.len() == 1 {
-        return alone;
-    }
-    let judge = Judge { options, speeds };
-    let fits = |c: &[Choice]| bytes(c, speeds.len()).iter().zip(free).all(|(b, free)| free.is_none_or(|f| *b < f - f / 10));
     let apart: Vec<Choice> = alone.iter().enumerate().map(|(l, p)| judge.choice(p.clone(), l > 0)).collect();
-    let apart = (judge.step(&apart), apart);
-    let together = |spread| {
-        let (_, mut chain) = search(boxes, &alone, &judge, spread);
-        chain.reverse();
-        (judge.step(&chain), chain)
-    };
-    let mut best = together(false);
-    if !fits(&best.1) {
-        best = together(true);
-    }
-    let best = if apart.0 < best.0 && fits(&apart.1) { apart } else { best };
-    best.1.into_iter().map(|c| c.plan).collect()
+    let mut chain = search(boxes, &alone, judge, spread);
+    chain.reverse();
+    let best = if judge.step(&apart) < judge.step(&chain) { apart } else { chain };
+    best.into_iter().map(|c| c.plan).collect()
 }

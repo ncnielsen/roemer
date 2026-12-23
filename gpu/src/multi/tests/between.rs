@@ -37,13 +37,7 @@ impl Run {
             let pair: &[Cube] = &at(l)[l];
             boxes[l] = vec![pair[0].merged(&pair[1], [0.0; 3], 2.0 * pair[0].h)];
         }
-        let mut out: Vec<Vec<BoxAt>> = Vec::new();
-        for level in &boxes {
-            let parent = |c: &Cube| out.last().map_or(0, |up| up.iter().position(|p| (0..3).all(|a| (c.origin[a] - p.origin[a]).abs() <= (p.n - 1) as f64 / 2.0 * p.h)).expect("a parent"));
-            let here = level.iter().map(|c| BoxAt { n: c.n, h: c.h, origin: c.origin, parent: parent(c) }).collect();
-            out.push(here);
-        }
-        out
+        run::nested(&boxes)
     }
 }
 
@@ -106,7 +100,7 @@ fn points_between_levels() {
             for (run, merged, degrees) in cases() {
                 let name = format!("{} with {merged} merged, {degrees}°, 1 : {}, {link}", run.name, speeds[1]);
                 let boxes = run.boxes(merged, degrees);
-                let (old, new) = (alone(&boxes, &speeds), align::plan(&boxes, &options, &speeds, &[]));
+                let (old, new) = (alone(&boxes, &speeds), align::plan(&boxes, &options, &speeds));
                 let (a, b) = (before(&old), now(&new));
                 let [s, t] = [&old, &new].map(|p| align::level_times(p, &options, &speeds).iter().sum::<f64>());
                 let borders = |p: &[LevelPlan]| (halos(p) * POINT) as f64 / 1e6;
@@ -140,7 +134,7 @@ fn points_between_levels_of_an_orbit() {
         for (link, connection) in LINKS {
             let options = Options { connection, ..Options::default() };
             for run in [&RUNS[0], &RUNS[2]] {
-                let start = align::plan(&run.boxes(0, 0.0), &options, &speeds, &[]);
+                let start = align::plan(&run.boxes(0, 0.0), &options, &speeds);
                 for degrees in [0.0, 45.0, 90.0, 180.0] {
                     let boxes = run.boxes(0, degrees);
                     let turned: Vec<LevelPlan> = boxes.iter().zip(&start).map(|(b, p)| {
@@ -148,7 +142,7 @@ fn points_between_levels_of_an_orbit() {
                         t.in_pieces = p.in_pieces;
                         t
                     }).collect();
-                    let [kept, again] = [&turned, &align::plan(&boxes, &options, &speeds, &[])].map(|p| align::level_times(p, &options, &speeds).iter().sum::<f64>());
+                    let [kept, again] = [&turned, &align::plan(&boxes, &options, &speeds)].map(|p| align::level_times(p, &options, &speeds).iter().sum::<f64>());
                     println!("{} at {degrees}°, 1 : {}, {link}: {}; {kept:.3} s, cut again {again:.3} s", run.name, speeds[1], words(now(&turned)));
                 }
             }
@@ -163,7 +157,7 @@ fn a_slow_link_changes_the_cuts() {
     let speeds = [1.0, 0.6];
     let options = Options { connection: LINKS[1].1, ..Options::default() };
     let apart = RUNS[2].boxes(0, 0.0);
-    let plans = align::plan(&apart, &options, &speeds, &[]);
+    let plans = align::plan(&apart, &options, &speeds);
     println!("apart: {}", spread(&plans));
     for l in COMMON..apart.len() {
         let time = |p: &LevelPlan| 1e3 * model::stage_time_over(p, true, &speeds, &options.connection);
@@ -171,12 +165,24 @@ fn a_slow_link_changes_the_cuts() {
         let each = time(&whole(&apart[l], vec![0, 1]));
         let one = time(&string(&apart[l], true, 0, false, &[0, 1], &speeds));
         println!("level {}: both boxes cut {both:.1} ms, one on each card {each:.1} ms, one of them cut {one:.1} ms, chosen {:.1} ms per stage", l + 1, time(&plans[l]));
-        assert!(time(&plans[l]) <= 1.001 * both.min(each).min(one) || !all_cut(&plans[l..=l]), "not the quickest");
         let whole_boxes = (0..2).filter(|b| plans[l].cuts()[*b].count() == 1).count();
         assert!(whole_boxes > 0, "both boxes of level {} are cut", l + 1);
     }
+    // each of the three ways on every level with two boxes: a coarse step, the traffic between levels included
+    let step = |p: &[LevelPlan]| align::level_times(p, &options, &speeds).iter().sum::<f64>();
+    type Way<'a> = (&'a str, &'a dyn Fn(&[BoxAt]) -> LevelPlan);
+    let ways: [Way; 3] = [("both cut", &|b| align::grid(b, true, [2, 1, 1], &speeds)), ("one on each card", &|b| whole(b, vec![0, 1])), ("one of them cut", &|b| string(b, true, 0, false, &[0, 1], &speeds))];
+    for (how, way) in ways {
+        let mut p = plans.clone();
+        for l in COMMON..apart.len() {
+            p[l] = way(&apart[l]);
+            p[l].in_pieces = true;
+        }
+        println!("apart, {how} on every level: {:.2} s, chosen {:.2} s", step(&p), step(&plans));
+        assert!(step(&plans) <= step(&p), "{how} is quicker");
+    }
     let merged = RUNS[2].boxes(5, 0.0);
-    let (old, new) = (alone(&merged, &speeds), align::plan(&merged, &options, &speeds, &[]));
+    let (old, new) = (alone(&merged, &speeds), align::plan(&merged, &options, &speeds));
     println!("merged: {}", spread(&new));
     assert!(all_cut(&new[COMMON..]), "a merged level is not cut");
     let [a, b] = [&old, &new].map(|p| align::level_times(p, &options, &speeds));
@@ -194,7 +200,7 @@ fn all_levels_are_chosen_in_50_ms() {
     for speeds in [vec![1.0; 8], vec![1.0, 0.6]] {
         let once = || {
             let t = std::time::Instant::now();
-            align::plan(&merged, &Options::default(), &speeds, &[]);
+            align::plan(&merged, &Options::default(), &speeds);
             1e3 * t.elapsed().as_secs_f64()
         };
         let ms = (0..5).map(|_| once()).fold(f64::INFINITY, f64::min);
