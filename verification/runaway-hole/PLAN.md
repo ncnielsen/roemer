@@ -73,7 +73,16 @@ H predicts: distances ordered by that number at equal t/m, D40e01 like D64 altho
 Judged before this amendment: Rin (0.5 only within r = 0.5) 0.33 M at t = 24, runs; Rout (0.5 only outside) 0.02 at t = 20.5, rests; XM (χ, γ̃) 0.77 at t = 30, runs; XA (K̂, Ã, Θ) 0.01 at t = 25.5, rests, stopped there; S1's velocity grows at 0.090 per M over t = 30 to 40, as H said; S2 (no spin) runs along the
 diagonal; E is 0.29 M away at t = 20 (H said 0.15 to 0.6), but its rate by the rule written above is 0.019, outside 0.07 to 0.14, because the first swing of the gauge is already 0.1 M and falls into the rule's window; over t = 12 to 24 see the README.
 
-## Amendment 4 (14:00; before D80 and D100)
+## Amendment 4 (13:52; before D80 and D100)
 D40 (4 cells per mass, ε = 0.1) runs away: 0.111 at t = 20, speed growing at 0.093 per M; D40e01 rests (0.005). H is right there; its order is not kept among D40, D45, D50 at t = 20 (0.11, 0.79, 0.21), where the first swing of the gauge differs. D45 is past the mark of "runs away" and is stopped; D57 is paused for:
 **D80, D100**: the same hole with m/h = 8 and 10 (spin with m²), ε = 0.1, to t = 100. In R0's units 0.066 and 0.021. A value of cells per mass **rested** if the hole is within 0.1 m of its start at t = 100 and its speed (mean over t = 90 to 100) is below 10⁻³ and not larger than over t = 60 to 70; otherwise it is reported as a drift.
 H predicts that both rest.
+
+## Amendment 5 (14:31; before Z40, U40, C40, Z64, B0)
+**What does not fit H.** D40e01 (4 cells, ε = 0.01) only starts later: 0.005 at t = 20, 0.15 at t = 50. D80 (8 cells) creeps, 0.031 at t = 40 and faster and faster, while D64 (6.4 cells) comes to rest at 0.03. So the explicit dissipation is not the root by itself, and ε (h/M)⁵ does not order the slow cases.
+**H restated (H2).** The resting state of the discrete equations at an unresolved puncture has a growing mode, a velocity. *Any* numerical dissipation of χ and γ̃ inside the horizon feeds it: the Kreiss–Oliger term, and the part of the fourth-order lopsided advection that differs from the centred stencil,
+which is h⁴|β|∂⁵/12 with a dissipation equal to ε = (8/3)|β| (about 0.5 where the shift is largest, more than the default). At ε = 0 the latter is left.
+**Predictions**, all at 4 cells (as D40) with ε = 0: **Z40** starts by itself, more than 0.1 M away at t = 60. **U40**, the lopsided part of the advection of χ and γ̃ doubled: at least three times as far as Z40 at t = 40. **C40**, the advection of χ and γ̃ centred: less than a third of Z40 at t = 40 (if it does not
+break up on grid noise, which would leave it open). If C40 runs as Z40 does, the lopsided part is not what drives the case without dissipation, and the centred differences across the puncture are left. **Z64** (6.4 cells, ε = 0): no prediction from H2 beyond "not faster than R0".
+**B0**: R0 with a budget every 0.5: in shells to r = 1.4 the net force (1/8π)∫√γ ∂_t M_i of the dissipation, of the lopsided part and of the whole right-hand side. H2 says: between t = 10 and 24 the dissipation's net force within r = 0.5 points along the motion (angle below 45°) and is at
+least a third of the growth of the momentum at r = 1.4 in size. Otherwise H2 is wrong about how the term acts.
