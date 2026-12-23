@@ -1,5 +1,7 @@
 # Release 0.14.0: checklist and exact commands
 
+**What is executed on the day, line by line, is [`release_0.14_run_list.md`](release_0.14_run_list.md).** This file holds the reasons and what has been ticked off; where the two differ, the run list holds.
+
 Prepared 23 December 2026 on branch `release/0.14` (from `integration/0.14-b`, dd2d1cb). Nothing here has been published, tagged, uploaded or
 pushed. Tokens are never written down here: `cargo` and `twine` read their own stored credentials.
 
@@ -20,7 +22,7 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
 
 - [x] `integration/0.14-b`: 791 processor and 154 emulated GPU tests passed, 0 failed (23 December, 05:10); it is in `main`.
 - [x] `integration/0.14-c` (8371c149): `fix/cce-high-modes-0.14`, `verify/soft-checks-0.14`, `plan/merger-build-0.14`, the diagnosis of the merger's missed mark, `verify/amd-ready-0.14` up to 2c8ee73b and
-      `fix/run-file-refusals-0.14`. Conflicts in `INDEX.md`, `validation.md`, `fluid_tree.rs`, `cli.rs`, resolved. Its suite: **TO FILL: laptop.**
+      `fix/run-file-refusals-0.14`. Conflicts in `INDEX.md`, `validation.md`, `fluid_tree.rs`, `cli.rs`, resolved. Its suite: 807 processor and 155 emulated GPU tests passed, 0 failed.
 - [x] `verify/amd-ready-0.14` (finished, 2d11e3bd) and `main` at 32e10b9f. Again before the release, if they moved.
 - [x] After the refusals: `roemer check` on every run file and every complete block of the guide again: see the gate.
 - [x] The band kernel (`perf/band-kernel`, 2246c26d): its marks B6 to B9 are met on the RTX 4090 (`plan_band_kernel.md`), so it is in the release.
@@ -96,8 +98,8 @@ mdbook build -d "$PWD/target/guide" docs/guide                # no warnings
 
 ```sh
 R="python3 benchmarks/tools/release_record.py"
-$R add 0.14.0 --name "Processor suite" --command "cargo test --release --workspace --exclude numerical-relativity-python" --processor "AMD Ryzen 9 7950X3D" --threads 12 --commit … --log …
-$R add 0.14.0 --name "GPU suite, emulated" --command "cargo test --release -p numerical-relativity-gpu --features emulate" --processor "AMD Ryzen 9 7950X3D" --threads 12 --commit … --log …
+$R add 0.14.0 --name "Processor suite" --command "cargo test --release --workspace --exclude numerical-relativity-python" --processor "AMD Ryzen 9 7950X3D" --threads … --commit … --log …
+$R add 0.14.0 --name "GPU suite, emulated" --command "cargo test --release -p numerical-relativity-gpu --features emulate" --processor "AMD Ryzen 9 7950X3D" --threads … --commit … --log …
 $R add 0.14.0 --name "GPU suite on the card" --command "cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1" --card "NVIDIA GeForce RTX 4090" --commit … --log …
 $R add 0.14.0 --name "Golden runs on the card" --command "cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1" --card "NVIDIA GeForce RTX 4090" --commit … --log …
 $R add 0.14.0 --name "Run files on both devices" --command "cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1" --card "NVIDIA GeForce RTX 4090" --commit … --log …
@@ -134,42 +136,16 @@ Not `maturin build --sdist` (it leaves the two optional extension crates out of 
 
 ## 4. Publish (the main session, after sections 1–3)
 
-```sh
-git checkout release/0.14 && git status --short              # the tested commit (plus text, the test's log and the record), clean
-git push origin release/0.14
-git tag -a v0.14.0 -m "Roemer 0.14.0: eight comparisons judged again, silent keys refused, RAM expansion" && git push origin v0.14.0   # starts the CI run
-```
-
-Once more before the first real one, all six verified against each other without uploading:
-
-Crates, **in this order** (each needs the ones before it on the index):
-
-```sh
-cargo publish -p numerical-relativity
-cargo publish -p numerical-relativity-gpu
-cargo publish -p numerical-relativity-light
-cargo publish -p numerical-relativity-cluster
-cargo publish -p roemer
-```
-
-PyPI, the core first (`roemer` 0.14.0 requires `numerical-relativity==0.14.0`):
-
-```sh
-twine upload target/wheels014/numerical_relativity-0.14.0*
-twine upload target/wheels014/roemer-0.14.0*
-```
+Steps 7 and 9 to 11 of the run list. The commands run in the worktree that has `release/0.14` checked out, not in the main folder, where `git checkout release/0.14` is refused. The crates go in the order in which they need each other;
+on PyPI the core first (`roemer` 0.14.0 requires `numerical-relativity==0.14.0`).
 
 A published version cannot be replaced, only yanked: a mistake after this point means 0.14.1.
 
-Then merge into main: `git checkout main && git merge --no-ff release/0.14 && git push origin main`.
+Then main, the guide and the site, in this order (step 12): the site reads the changelog, the record and the scaling matrix from main, and refuses a guide older than main's latest tag.
 
 ## 5. Guide and website
 
-```sh
-git -C ../tensor-guide status --short                      # must be clean
-git -C ../tensor-guide reset --hard v0.14.0                # the worktree that has guide-release checked out
-git push origin guide-release
-```
+Steps 8 and 12 of the run list. The guide's branch moves forward to the tag (`merge --ff-only`): all its fixes are in the release, checked on 23 December.
 
 In `/home/ncn/git/NumericalSolutionWWW` (never edit inside `<!-- gen:… -->`; the pages below that are generated change through their source):
 

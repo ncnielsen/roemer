@@ -85,7 +85,7 @@ fixing).
 ## Which modes to trust
 
 **Sum over l = 2 to 4 unless you have checked the higher modes.** The extraction is exact for solutions of Einstein's equations, at l = 8 as at l = 2 (tests with
-known answers). But a Cauchy grid also carries short waves that it doesn't resolve, with ω times the spacing about 1, after the initial burst and for the rest of
+known answers). But a Cauchy grid also carries short waves that it doesn't resolve, with ω times the spacing at the worldtube about 1.1 (measured at r = 30), after the initial burst and for the rest of
 the run. They solve no equation, they are about equally strong in every l, and on the way to null infinity the news
 multiplies them by about l². For the equal-mass binary R1 at M/32 they put a quarter as much energy into l = 5 to 8 as the waves have in l = 2 to 4,
 where a real binary of this kind has almost none; in the sum over l = 2 to 4 the noise is about 1 %. No option of `roemer cce` removes that; a finer Cauchy grid lowers it.

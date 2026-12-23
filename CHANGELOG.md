@@ -77,7 +77,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
 
 ### Added
 - **`roemer cce` prints the radiated energy of each l** (attributes `energy.l2` …) and warns when l > 4 hold more than 2 % of it. On the equal-mass binary at
-  M/32 the modes l = 5 to 8 held a quarter of the energy of l = 2 to 4. It is noise of the Cauchy grid, short waves at ω ≈ 1.1 over the spacing, and
+  M/32 the modes l = 5 to 8 held a quarter of the energy of l = 2 to 4. It is noise of the Cauchy grid, short waves at ω ≈ 1.1 over the spacing at r = 30, and
   not made by the extraction: new tests with known answers at l up to 8 pass. **Energies and momenta summed over all modes of earlier outputs are too large;
   sum over l ≤ 4.** The strain, the news and every other column are unchanged. The guide has a new section, "Which modes to trust". A second note
   says when a mode is asked for that the record or `--l-max` cannot carry (`cce::energy`).
