@@ -181,3 +181,24 @@ too large at its worst point, and 1.8 times too *small* far out. Orders from pai
 
 To test the last one: M/16 with the inner edge moved by a third of a spacing, about 10 minutes on the laptop. It was not run. For the marks of later stages it means: an order from two neighbouring grids can be off by one
 although the method converges.
+
+### T1 on M/16 with the shell moved by a third of a spacing: what each outcome means, written before the runs (23 Dec 2026, 18:49)
+
+V1, to 60M. The whole shell moves, so that its thickness stays the same: *inwards* (inner edge 1.279M), which puts the horizon at the poles 0.96 of a spacing past a layer, as on M/12 and M/24; and *outwards* (1.321M; 0.29,
+as on M/20). The second run is there because a moved edge is also a slightly different problem: if the errors change only because the edge lies deeper or less deep, the two runs should move them in opposite directions.
+
+"On the line" means close to what M/12 and M/24 give for M/16; "as before" means close to M/16's own values.
+
+| | On the line | As before |
+|---|---|---|
+| energy error | at most 8.4×10⁻⁶ (line 7.7) | at least 9.2×10⁻⁶ (was 9.7) |
+| largest error on the shell | at most 3.7×10⁻⁶ (line 3.1) | at least 4.6×10⁻⁶ (was 5.1) |
+
+| Outcome, both measures | Meaning |
+|---|---|
+| both runs on the line | the horizon's place between the layers makes M/16 odd: 0.63 is a bad place |
+| inwards on the line, outwards not, or the reverse | the place of the layers or the depth of the edge matters; the two cannot be told apart |
+| both as before | the horizon's place is ruled out; the oddness comes with 32 points per edge or something not thought of |
+| anything else | undecided |
+
+The way the energy is summed changes with the shift too, by about 2 % (factors 1.01, 0.99, 1.00): too little to matter here. My guess: both as before 45 %, undecided or one-sided 35 %, both on the line 20 %. The miss stays a miss in every case.

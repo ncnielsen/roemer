@@ -3,7 +3,8 @@
 //! cargo run --release -p moving-excision --example shells -- <test> <variant: v0|v1|v2> <n_per_m> <t_end> <out_dir> [pulse amplitude]
 //!
 //! test: t1 shell alone; t2 shell + Cartesian grid at rest; t3 moving, peak speed 0.3; t4a, t4b the shell alone with its inner edge
-//! at 2.2M and 3.0M (signals enter); t5a, t5b the hole at rest and the shell swinging at peak speed 0.05 and 0.3.
+//! at 2.2M and 3.0M (signals enter); t1in, t1out: t1 with the shell's
+//! radii moved by a third of a spacing; t5a, t5b the hole at rest and the shell swinging at peak speed 0.05 and 0.3.
 //! Writes <out_dir>/<test>_<variant>_n<n>.csv, one line per M, and with a pulse the shared points at 25M and 50M.
 
 use moving_excision::kerr::Kerr;
@@ -24,6 +25,11 @@ fn main() {
     }
     match a[1].as_str() {
         "t1" => p.cartesian = false,
+        // diagnostics of the odd grid: the whole shell moved inwards or outwards by a third of a spacing
+        "t1in" | "t1out" => {
+            let d = if a[1] == "t1in" { -1.0 } else { 1.0 } / (3.0 * n as f64);
+            (p.cartesian, p.r_in, p.r_out) = (false, p.r_in + d, p.r_out + d);
+        }
         "t2" => {}
         "t3" => (p.hole_amp, p.shell_amp) = (1.0, 1.0),
         "t4a" => (p.cartesian, p.r_in, p.r_cut, p.r_out) = (false, 2.2, 2.9, 3.45),

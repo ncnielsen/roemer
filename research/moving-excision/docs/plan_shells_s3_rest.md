@@ -55,6 +55,10 @@ smooth weight, from 0 at radius 1.7M to 1 at 2.1M: S2 counted whole points at th
 *Stable*: finite to 100M, and for both measures the maximum over 80–100M at most twice the one over 30–50M. *Order*: from the root mean square over 50–100M, both measures, by least squares over all grids run
 **and** between the coarsest and the finest, each ≥ 3.
 
+*Odd grids are named* (added before any code, at the coordinator's request). For every test and both measures the report gives, beside the order, how far each grid lies from the fitted line, as a factor (measured error over the
+line's value), and names the grid with the largest departure. If that factor is above 1.25 or below 0.8, the verdict says so in its first lines and gives the order without that grid too. This is reported and moves no mark:
+the mark is judged with all grids.
+
 **What is different from S2's marks, and why.** (1) The kick, because in S2 a steady error hid a growing one for 400M. (2) Orders between neighbouring grids are reported, not marked: M/16 and M/20 are so close that an uneven 20 %
 in one error changes such an order by 0.8. This was decided after S2's miss at just such a pair, and S2's miss is not touched by it.
 
