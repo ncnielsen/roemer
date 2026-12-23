@@ -44,7 +44,7 @@ number is cited from the file, commit or coordination line it comes from. Open i
 | 6 | Release integration test (37 quantities, all with a reference) | `benchmarks/regression/run.sh` | RTX 4090 | **882b7e78: all 37 quantities within tolerance (23 Dec, 14:40; 14 695 s); log `benchmarks/regression/logs/release_0.14.0.log`** |
 | 7 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** passed at 630ef0c (23 Dec): all six packaged and verified against each other, uploads aborted, and again at d95bf188 (23 Dec); the only other warnings: test files left out of the packages, as intended. Again on the release commit |
 | 8 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** passed at 82fb560a (23 Dec): 2 wheels, 2 sdists, 17 tests, `version()` 0.14.0, tag `manylinux_2_34`; the same at d95bf188 (23 Dec). Again on the release commit |
-| 9 | The test record complete | `release_record.py check 0.14.0` | — | TO FILL |
+| 9 | The test record complete | `release_record.py check 0.14.0` | — | complete, every suite passed (23 Dec) |
 | 10 | AMD suite | `gpu/amd/test_day.sh`, from the package of 882b7e78 | RX 9070 XT | **882b7e78: 156 passed, 0 failed, none left out for lack of memory** (23 Dec, 16:21 to 21:02; HIP 7.1.52801, Ubuntu 26.04.1) |
 
 ## Counting the fluid fall-back (D55): design and marks, fixed before the code
