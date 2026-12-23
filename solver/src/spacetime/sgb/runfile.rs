@@ -36,7 +36,8 @@
 
 use super::equations::MghParams;
 use crate::spacetime::gh::data::KerrSchild;
-use crate::spacetime::gh::runfile::{boolean, check_keys, num, table, text, GhObserve, Table};
+use crate::run::runfile::checks;
+use crate::spacetime::gh::runfile::{boolean, check_keys, evolution_numbers, num, spacing, table, text, GhObserve, Table, LEVELS_MAX, POINTS_MAX};
 
 /// A scalar–Gauss–Bonnet run file.
 #[derive(Clone, Debug, PartialEq)]
@@ -60,6 +61,13 @@ pub struct SgbRunFile {
     pub fields: Vec<crate::run::runfile::ObserveSpec>,
 }
 
+impl SgbRunFile {
+    /// Where the run ends when `t_end` is not a whole number of steps ([`crate::run::clock::end_beside`]).
+    pub fn ends_beside(&self) -> Option<String> {
+        crate::run::clock::end_beside(self.t_end, 0.0, self.courant * self.spacing)
+    }
+}
+
 /// Whether `text` is a scalar–Gauss–Bonnet run file.
 pub fn is_sgb(text: &str) -> bool {
     text.parse::<Table>().ok().and_then(|t| t.get("evolution").and_then(|e| e.get("formulation")).and_then(|f| f.as_str().map(|s| s == "sgb"))).unwrap_or(false)
@@ -74,12 +82,11 @@ pub fn parse(text_in: &str) -> Result<SgbRunFile, String> {
     }
     let grid = table(&root, "grid")?.ok_or("[grid] is missing")?;
     check_keys(grid, "grid", &["spacing", "points", "levels"])?;
-    let spacing = num(grid, "grid", "spacing", None)?;
-    let whole = |v: f64, k: &str| if v.fract() == 0.0 && v >= 1.0 { Ok(v as usize) } else { Err(format!("[grid] {k} must be a whole number ≥ 1")) };
-    let points = whole(num(grid, "grid", "points", None)?, "points")?;
-    let levels = whole(num(grid, "grid", "levels", Some(1.0))?, "levels")?;
-    if spacing.is_nan() || spacing <= 0.0 || points < 13 || points % 4 != 1 {
-        return Err("[grid] needs spacing > 0 and points ≥ 13 of the form 4k + 1".into());
+    let spacing = spacing(grid)?;
+    let points = checks::whole(num(grid, "grid", "points", None)?, "grid", "points", 13, POINTS_MAX)?;
+    let levels = checks::whole(num(grid, "grid", "levels", Some(1.0))?, "grid", "levels", 1, LEVELS_MAX)?;
+    if points % 4 != 1 {
+        return Err(format!("[grid] points = {points}: use a number of the form 4k + 1 (13, 17, 21, …)"));
     }
     let id = table(&root, "initial_data")?.ok_or("[initial_data] is missing")?;
     check_keys(id, "initial_data", &["kind", "mass", "spin"])?;
@@ -89,7 +96,7 @@ pub fn parse(text_in: &str) -> Result<SgbRunFile, String> {
     }
     let hole = KerrSchild { spin: num(id, "initial_data", "spin", Some(0.0))?, ..KerrSchild::schwarzschild(num(id, "initial_data", "mass", None)?) };
     if hole.mass.is_nan() || hole.mass <= 0.0 || hole.spin.is_nan() || hole.spin.abs() >= hole.mass {
-        return Err("[initial_data] kerr_schild needs mass > 0 and |spin| < mass".into());
+        return Err(format!("[initial_data] mass = {}, spin = {}: kerr_schild needs mass > 0 and |spin| < mass", hole.mass, hole.spin));
     }
     let ev = table(&root, "evolution")?.ok_or("[evolution] is missing")?;
     check_keys(ev, "evolution", &["formulation", "t_end", "courant", "dissipation", "sgb"])?;
@@ -103,7 +110,7 @@ pub fn parse(text_in: &str) -> Result<SgbRunFile, String> {
         rho: 0.0,
     };
     if params.kappa > 0.0 || params.a_tilde < 0.0 || params.a_hat < 0.0 {
-        return Err("[evolution.sgb] needs kappa ≤ 0 (it damps the constraints), a_tilde ≥ 0 and a_hat ≥ 0".into());
+        return Err(format!("[evolution.sgb] kappa = {}, a_tilde = {}, a_hat = {}: use kappa ≤ 0 (it damps the constraints), a_tilde ≥ 0 and a_hat ≥ 0", params.kappa, params.a_tilde, params.a_hat));
     }
     let e = table(&root, "excision")?.ok_or("[excision] is missing (the singularity is on the grid)")?;
     check_keys(e, "excision", &["radius", "switch_off"])?;
@@ -117,7 +124,7 @@ pub fn parse(text_in: &str) -> Result<SgbRunFile, String> {
         return Err(format!("[excision] switch_off needs 0 < inner < outer < the horizon's radius {horizon:.4}: outside it the coupling must be complete"));
     }
     if !(hole.spin.abs() < excision_radius && excision_radius < horizon) {
-        return Err(format!("[excision] radius must lie between the ring singularity ({}) and the horizon ({horizon:.4})", hole.spin.abs()));
+        return Err(format!("[excision] radius = {excision_radius}: it must lie between the ring singularity ({}) and the horizon ({horizon:.4})", hole.spin.abs()));
     }
     let device = match table(&root, "device")? {
         None => "cpu".to_string(),
@@ -136,7 +143,7 @@ pub fn parse(text_in: &str) -> Result<SgbRunFile, String> {
             let kind = text(o, "observe", "kind", "")?.to_string();
             if kind == "fields" {
                 // planes or volumes for visualisations: the keys of every `fields` observer, checked by super::fields
-                let every = num(o, "observe", "every", None)?;
+                let every = checks::every(num(o, "observe", "every", None)?, "[[observe]] fields")?;
                 let keys = o.iter().filter(|(k, _)| !["kind", "every"].contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
                 let spec = crate::run::runfile::ObserveSpec { kind, every, keys };
                 super::fields::parse(&spec, levels)?;
@@ -150,17 +157,19 @@ pub fn parse(text_in: &str) -> Result<SgbRunFile, String> {
             if observe.iter().any(|p: &GhObserve| p.kind == kind) {
                 return Err(format!("[[observe]] kind '{kind}' given twice"));
             }
-            observe.push(GhObserve { kind, every: num(o, "observe", "every", None)? });
+            let every = checks::every(num(o, "observe", "every", None)?, &format!("[[observe]] {kind}"))?;
+            observe.push(GhObserve { kind, every });
         }
     }
+    let (t_end, courant, dissipation) = evolution_numbers(ev, 0.5)?;
     Ok(SgbRunFile {
         spacing,
         points,
         levels,
         hole,
-        t_end: num(ev, "evolution", "t_end", None)?,
-        courant: num(ev, "evolution", "courant", Some(0.25))?,
-        dissipation: num(ev, "evolution", "dissipation", Some(0.5))?,
+        t_end,
+        courant,
+        dissipation,
         lambda: num(s, "evolution.sgb", "lambda", None)?,
         params,
         shift_term: boolean(s, "evolution.sgb", "shift_term", true)?,

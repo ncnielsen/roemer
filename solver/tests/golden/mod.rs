@@ -684,6 +684,16 @@ fn bits(v: f64) -> u64 {
     if v.is_nan() { CANONICAL_NAN } else { v.to_bits() }
 }
 
+/// The attribute `result` as the digests were recorded: until 0.13 a run whose `t_end` is not a whole number of steps
+/// said "completed to t = <t_end>"; it now says where it ended and why (`refined_tov`, `branch_courant`). The digests
+/// stay, and so prove that only this text changed.
+fn result_as_recorded(v: &str) -> String {
+    match v.split_once(" (t_end = ").and_then(|(_, r)| r.split_once(" is not a whole number of steps")) {
+        Some((t_end, _)) if v.starts_with("completed to t = ") => format!("completed to t = {t_end}"),
+        _ => v.to_string(),
+    }
+}
+
 /// The digest of an output and an outcome (see the module's description).
 pub fn digest_output(o: &RunOutput, result: &str, also_skip: &[&str]) -> (String, Vec<String>) {
     let mut h = Sha256::new();
@@ -694,6 +704,7 @@ pub fn digest_output(o: &RunOutput, result: &str, also_skip: &[&str]) -> (String
             continue;
         }
         let v = if PATH_ATTRS.contains(&k) { Path::new(v).file_name().map_or(v.to_string(), |f| f.to_string_lossy().into_owned()) } else { v.to_string() };
+        let v = if k == "result" { result_as_recorded(&v) } else { v };
         h.update(format!("attr {k}={v}\n").as_bytes());
         let short: String = v.chars().take(100).collect();
         summary.push(format!("attr {k} = {}", short.replace('\n', "\\n")));

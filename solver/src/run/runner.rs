@@ -838,7 +838,9 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
             f.n_s, f.p_cut
         );
     }
-    s += &format!("; t_end {}, dt {}; observers: {}", rf.evolution.t_end, rf.evolution.courant * g.spacing, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
+    let dt = rf.evolution.courant * g.spacing;
+    let end = crate::run::clock::end_beside(rf.evolution.t_end, 0.0, dt).map_or(String::new(), |e| format!("; the run ends at t = {e}"));
+    s += &format!("; t_end {}, dt {dt}{end}; observers: {}", rf.evolution.t_end, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
     // the disk space of 3D output (boxes as laid out at the start)
     let boxes: Vec<(usize, usize)> = (0..g.levels)
         .flat_map(|l| match g.chains_from {
