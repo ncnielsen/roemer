@@ -343,3 +343,31 @@ One mark is missed as it was set: C1-b (2). The others are met.
 | Time | the new tests in the suite under 3 minutes with 2 threads |
 
 **Doubts written down before the code.** F2-e (2) acts only where a ghost cell falls back, so the case must have such cells; its count is printed. F2-e (5) acts only where the closing recovery depends on the last digits of the metric; it should, since D/√γ enters every recovery. F2-e (7): a cut at an odd cell halves a group of eight children; the design has no code for that, so stopping is accepted.
+
+## 12. F3: design followed and pass marks, fixed before the code (23 December)
+
+**Scope.** Stars on refinement trees from run files on several cards of one computer, in emulation: moves and merges, excision, the failure ring, tabulated equations of state. Refused by name: `out_of_core` with several cards, one-level star runs, magnetic fields (F4), neutrinos (F5).
+
+**Design.**
+- `BlockedFluidTree` becomes a `RefinedFluidStepper`. **A move or merge** goes through the processor as on one card: gather, `follow_to`, then the blocks are planned and made again. The cards' measured speeds and compiled kernels stay. The primitives are uploaded with the state, halos included.
+- **Tables:** D Y_e, Y_e and ln T per block. D Y_e travels wherever u does (halos, patches, means, sums of fine faces), as a route of its own. Y_e and ln T are computed in the halo, like q. The new kernels of F2 take the number of values per cell as an argument.
+- **The failure ring:** each block's own copies stay on its card. They are put in the order of one card's steps when they are read, and those that one card would not have reached before the failure are left out.
+- **A failure stops the step at once** if one card meets no other box between: no box of the failing path has a sibling that is stepped before it. Then the state is the one-card state, and so is the snapshot. Otherwise the step is finished as in F2, and the snapshot may differ (section 8).
+- **`roemer check --gpus N`** prints blocks and memory of a star, from the same plans as the run.
+
+**Marks.** "Identical" as in section 10.
+
+| Mark | Test |
+|---|---|
+| F3-0 | F1's and F2's tests pass unchanged; `golden_gpu`'s star cases as before |
+| F3-a | `refined_tov`, `refined_stars`, `refined_collapse`, `branch_courant`, `failure_snapshot` on 2 cards, blocks of about 8: the recorded digests, output and files |
+| F3-b | `refined_collapse` in legs: 2 cards, 3, 1, the processor; and the processor, 2 cards: the recorded output digest |
+| F3-c | two stars whose boxes move and merge, coupled to Z4c, on 1, 2 and 3 cards: identical after every step, also after the merge |
+| F3-d | a hot star with a tabulated equation of state on two levels, minmod and MC prolongation, refluxing: identical, D Y_e, Y_e and ln T included |
+| F3-e, must change values | on 2 cards, each alone: (1) the primitives not uploaded after a move (the atmosphere instead); (2) a message of D Y_e left out in the halo; (3) the same among the sums of fine faces |
+| F3-f, ring | a run with the ring on that fails in the only box of its finest level: the ring's states and the failed state identical to one card's; with a failing second sibling the same error text |
+| F3-g, memory | `check`'s estimate against the bytes the emulator counts, 1 to 3 cards: within 1 % |
+| F3-h, refused | the four kinds under "Scope", each by its name, when the run file is read; a refined star is accepted |
+| Time | the new library tests under 3 minutes, the golden cases under 10, with 2 threads |
+
+**Doubts written down before the code.** F3-e (1): a converged recovery may forget its first guess; F1-e (3) did not, so values should differ, but only in last digits. F3-e (3) needs matter that crosses the fine box's faces with a Y_e of its own.
