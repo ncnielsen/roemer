@@ -160,7 +160,15 @@ fn a_slow_link_changes_the_cuts() {
     let plans = align::plan(&apart, &options, &speeds);
     println!("apart: {}", spread(&plans));
     for l in COMMON..apart.len() {
-        let time = |p: &LevelPlan| 1e3 * model::stage_time_over(p, true, &speeds, &options.connection);
+        // (in pieces or not, as it is quicker)
+        let time = |p: &LevelPlan| {
+            let ways = [false, true].map(|in_pieces| {
+                let mut p = p.clone();
+                p.in_pieces = in_pieces;
+                model::stage_time_over(&p, true, &speeds, &options.connection)
+            });
+            1e3 * ways[0].min(ways[1])
+        };
         let both = time(&align::grid(&apart[l], true, [2, 1, 1], &speeds));
         let each = time(&whole(&apart[l], vec![0, 1]));
         let one = time(&string(&apart[l], true, 0, false, &[0, 1], &speeds));

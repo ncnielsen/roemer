@@ -370,12 +370,10 @@ fn search(boxes: &[Vec<BoxAt>], alone: &[LevelPlan], judge: &Judge, spread: bool
         });
         // the first of all kinds that have planes
         let with_planes: Vec<Choice> = bases.iter().filter(|c| !alone_on_one(c) && c.plan.spots.len() > level.len()).take(MOVED).cloned().collect();
-        let mut found: Vec<(f64, usize, Choice)> = Vec::new();
+        // every cut with every chain, and its seconds without the traffic to the finer level
+        let mut tried: Vec<(f64, usize, Choice)> = Vec::new();
         for (k, (cost, chain)) in chains.iter().enumerate() {
-            let mut add = |c: Choice| {
-                let below = chain.last().map_or(0.0, |finer: &Choice| steps(l) * judge.between(finer, &c, l == 0));
-                found.push((cost + 4.0 * steps(l) * c.stage + below, k, c));
-            };
+            let mut add = |c: Choice| tried.push((cost + 4.0 * steps(l) * c.stage, k, c));
             bases.iter().cloned().for_each(&mut add);
             for c in &with_planes {
                 let ways: Vec<LevelPlan> = match chain.last() {
@@ -385,6 +383,24 @@ fn search(boxes: &[Vec<BoxAt>], alone: &[LevelPlan], judge: &Judge, spread: bool
                 };
                 ways.into_iter().map(|p| judge.choice(p, l > 0)).for_each(&mut add);
             }
+        }
+        tried.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut found: Vec<(f64, usize, Choice)> = Vec::new();
+        // the best different cuts so far: seconds and place in `found`
+        let mut best: Vec<(f64, usize)> = Vec::new();
+        for (least, k, c) in tried {
+            // the traffic only adds to it, so this one cannot be kept any more
+            if best.len() >= KEPT && least > best[KEPT - 1].0 && !alone_on_one(&c) {
+                continue;
+            }
+            let all = least + chains[k].1.last().map_or(0.0, |finer| steps(l) * judge.between(finer, &c, l == 0));
+            match best.iter_mut().find(|b| same(&found[b.1].2.plan, &c.plan)) {
+                Some(b) if b.0 <= all => {}
+                Some(b) => *b = (all, found.len()),
+                None => best.push((all, found.len())),
+            }
+            best.sort_by(|a, b| a.0.total_cmp(&b.0));
+            found.push((all, k, c));
         }
         found.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut kept: Vec<(f64, usize, Choice)> = Vec::new();
@@ -433,20 +449,34 @@ pub(super) fn plan_that_fits(boxes: &[Vec<BoxAt>], options: &Options, speeds: &[
     if room.is_empty() {
         return Ok(Some(plan(boxes, options, speeds)));
     }
+    let points = |plans: &[LevelPlan]| {
+        let mut held = vec![0.0; room.len()];
+        plans.iter().flat_map(|p| &p.spots).for_each(|s| held[s.card] += s.stored.points() as f64);
+        held
+    };
     let mut shares = speeds.to_vec();
-    for _ in 0..if options.block_points.is_none() { 12 } else { 0 } {
+    // bytes per stored point on each card, from the last plan whose bytes were counted (counting takes seconds, choosing does not)
+    let mut each: Option<Vec<f64>> = None;
+    for _ in 0..if options.block_points.is_none() { 40 } else { 0 } {
         let judge = Judge { options, speeds, shares: &shares };
         let mut fullest = 0;
         for spread in [false, true] {
             let plans = together(boxes, &judge, spread);
-            let held = memory::bytes(&plans, nf, newrad, room.len())?;
-            let full = |c: usize| held[c] as f64 / room[c] as f64;
-            fullest = (0..room.len()).max_by(|a, b| full(*a).total_cmp(&full(*b))).expect("a card");
-            if full(fullest) <= 1.0 {
-                return Ok(Some(plans));
+            let stored = points(&plans);
+            let fits = |held: &[f64]| held.iter().zip(room).all(|(h, r)| *h <= *r as f64);
+            let mut held: Vec<f64> = each.iter().flat_map(|e| e.iter().zip(&stored).map(|(e, p)| e * p)).collect();
+            if fits(&held) {
+                held = memory::bytes(&plans, nf, newrad, room.len())?.into_iter().map(|b| b as f64).collect();
+                if fits(&held) {
+                    return Ok(Some(plans));
+                }
+                let mean = held.iter().sum::<f64>() / stored.iter().sum::<f64>();
+                each = Some(held.iter().zip(&stored).map(|(h, p)| if *p > 0.0 { h / p } else { mean }).collect());
             }
+            let full = |c: usize| held[c] / room[c] as f64;
+            fullest = (0..room.len()).max_by(|a, b| full(*a).total_cmp(&full(*b))).expect("a card");
         }
-        shares[fullest] *= 0.93;
+        shares[fullest] *= 0.95;
     }
     // no aligned plan: every level by itself, with shares that differ from level to level
     memory::fitting(boxes.len(), |l, speeds| LevelPlan::new(boxes[l].clone(), l > 0, options, speeds), speeds, room, nf, newrad)

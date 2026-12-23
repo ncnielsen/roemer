@@ -335,8 +335,10 @@ fn layout_b_on_24_and_16_gb() {
             let room = [24e9, 16e9].map(|v| (0.97 * v) as u64);
             let plans = |speeds: &[f64]| run::plan_for(&boxes, None, speeds);
             let gb = |p: &[LevelPlan]| memory::bytes(p, 22, true, 2).unwrap().iter().map(|&b| format!("{:.1}", b as f64 / 1e9)).collect::<Vec<_>>().join(" + ");
+            let start = std::time::Instant::now();
             let found = align::plan_that_fits(&run::nested(&boxes), &Options::default(), &speeds, &room, 22, true).unwrap();
-            println!("layout B {when}, speeds {speeds:?}: {} GB by speed, {} GB to fit", gb(&plans(&speeds)), found.as_deref().map_or("no shares found".into(), gb));
+            let seconds = start.elapsed().as_secs_f64();
+            println!("layout B {when}, speeds {speeds:?}: {} GB by speed, {} GB to fit, chosen in {seconds:.1} s", gb(&plans(&speeds)), found.as_deref().map_or("no shares found".into(), gb));
             let least = memory::bytes(&plans(&[1.0]), 22, true, 1).unwrap()[0];
             match found {
                 Some(p) => assert!(memory::bytes(&p, 22, true, 2).unwrap().iter().zip(room).all(|(b, r)| *b <= r)),
