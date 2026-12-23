@@ -243,6 +243,24 @@ Not checked yet: which packages it needs here, and whether the expanding Gowdy d
 5. The coarse neutron-star merger with GR-Athena++ (row 12), only if our own resolution study leaves the question open.
 6. AMSS-NCKU itself (row 7) only if step 2 disagrees with the paper.
 
+### Plan for GR-Athena++, step 1: the gauge wave in the puncture gauge (written before any run)
+
+Program: `computationalrelativity/gr-athena`, commit f534ca0f, 18 September 2026 (newer than its last tag, 2602.18290). An independent program, not CH12's.
+
+*Read in its source, before running.* Z4c with ∂_tα = β∂α − 2αK̂, ∂_tβ = Γ̂ − ηβ + β∂β: the same gauge as ours and CH12's. Θ is damped at 2κα and Γ̂ at 2κα (as CH12 and ours). det γ̃ = 1 and tr Ã = 0 are imposed. The initial data are γ_xx = 1 − A sin 2πx and α = √γ_xx, as ours.
+Set-up: domain of length 1, 50ρ points, fourth order (three ghost points), RK4, Courant factor 0.25, its dissipation parameter 0.02, κ = 0, η = 2.
+
+*Reason for the predictions.* `ten-checks/DIAGNOSIS.md` (branch `diag/puncture-gauge-gowdy-0.15`): in these equations the lapse is a wave of speed √2 without damping; a spectral solution made without the solver gives the reference numbers.
+
+| | Prediction | It fails if |
+|---|---|---|
+| G1. A = 0.01, ρ = 1, 2 to T = 1000, ρ = 4 as far as time allows | the lapse wave stays: (max α − min α)/2 between 0.005 and 0.010 at every T from 10 on, at ρ = 2 and 4 (diagnosis: ±0.0070) | the range falls below half of the first range at ρ = 2 or 4 |
+| G2. A = 0.01, metric | the largest abs(γ̃_yy − 1) between 0.004 and 0.009 from T = 10 on (linear theory 0.0060) | it falls below 0.003 |
+| G3. A = 0.1, ρ = 2, 4 | the wave stays, about ±0.055 in the lapse, to T = 60, then steepens; the lapse collapses (minimum below 0.5) or the run ends between T = 100 and 200 | the lapse goes to a constant, or the run goes on to T = 300 with a lapse between 0.9 and 1.1 |
+| G4. A = 0.1, one change at a time: η = 0 and no shift at all | the same smallest and largest lapse to truncation error up to T = 40 | they differ by more than 0.005 at ρ = 4 |
+
+If G1 to G4 hold, two programs and a spectral solution agree, and CH12's figure stays unexplained. If the lapse goes to a constant, one setting after another is switched in *its* run until the one that does it is found.
+
 ## Left for the next steps of D72
 
 - Correct the statements listed under "What this says about our own statements" (not done here).
