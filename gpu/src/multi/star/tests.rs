@@ -982,6 +982,16 @@ fn a_magnetised_failure_is_named_as_on_one_card() {
     }
 }
 
+/// Two stars with a box each, whose `constraints` shell lies about the first one's box, on two cards, and stopped there,
+/// on three, and on the processor.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn two_stars_on_several_cards_have_the_processors_constraints() {
+    let star = |x: &str, v: &str| format!("[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [{x}, 0.0, 0.0]\nvelocity = [0.0, {v}, 0.0]\n");
+    let text = format!("format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfrom = 1\npoints = 21\n[initial_data]\nkind = \"stars\"\n{}{}[evolution]\nt_end = 1.5\n[[observe]]\nkind = \"fluid\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.25\n", star("-10.0", "0.3"), star("10.0", "-0.3"));
+    run_on_cards_and_processor("two_stars", &text, &["fluid", "constraints"], true);
+}
+
 /// F4-f: GR24's run on two cards, and stopped there, on three, and on the processor.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
@@ -1002,7 +1012,8 @@ fn run_on_cards_and_processor(name: &str, text: &str, series: &[&str], stopped: 
     let run = |dir: &str, legs: &[&numerical_relativity::run::runfile::RunFile]| {
         let (dir, mut log) = (base.join(dir), Vec::new());
         for (k, rf) in legs.iter().enumerate() {
-            let stop = (k + 1 < legs.len()).then_some(2);
+            // (counted from the start of the run, not of the leg)
+            let stop = (k + 1 < legs.len()).then_some(2 * (k + 1));
             run_with(rf, "star", &dir, &[], &crate::gpu_options().checkpoint_minutes(1e9).stop_after_steps(stop), |line| log.push(line.to_string())).unwrap();
         }
         (RunOutput::read(&dir.join("star.h5")).unwrap(), log)
@@ -1015,6 +1026,13 @@ fn run_on_cards_and_processor(name: &str, text: &str, series: &[&str], stopped: 
             let (a, b) = (expected.series(s).unwrap(), found.series(s).unwrap());
             assert!(!a.rows.is_empty());
             assert_eq!(bits(&a.rows), bits(&b.rows), "{dir}: {s}");
+        }
+        let resumed: Vec<&String> = log.iter().filter(|l| l.contains("resuming at step")).collect();
+        assert!(resumed.len() + 1 == legs.len() && resumed.iter().enumerate().all(|(k, l)| l.contains(&format!("at step {} ", 2 * (k + 1)))), "{dir}: {resumed:?}");
+        // the processor's part counts the ghost cells that fell back, and says since when
+        if let (true, Some(l)) = (dir == "legs", log.iter().find(|l| l.contains(": fall-back to t = "))) {
+            println!("{l}");
+            assert!(l.contains("before, on several cards, the ghost cells were not counted"), "{l}");
         }
     }
     println!("F4, F5 run file, {name}: 2 cards{} write the processor's output", if stopped { ", and 2, 3 and the processor in turn," } else { "" });
