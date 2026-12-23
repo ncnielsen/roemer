@@ -91,3 +91,9 @@ In f3 and C the outer boundary stays but the h = 2 level goes, so they test the 
 
 ## Amendment 4 (09:30, the processor is needed for a release suite)
 Set 3 is halted after g1, g2, g3, g9 (finished) and g5, g6 (running, allowed to finish); g4, g7, g8, g10 wait. The rates of g1, g2, g3, g9 were read before this amendment.
+
+## Note, 11:30: the hole drifted in the runs with ε = 0.5
+Found when pGL stopped at t = 166.5 (a box would have left its parent). In B60, B, G and pGL (ε = 0.5 from t = 0) the puncture, which has no momentum, moved 5 by t = 60 and 14 by t = 150, and the boxes followed; in A it moved 0.37, in C 0.05. So:
+- the factors of B against A, and G as the test of H2, are **not valid**: H2 is open on a hole. f2 (flat space) stands for ε = 0.5.
+- "nothing moves" holds for set 1 and set 3 only.
+- why the hole drifts, and whether it does at a finer spacing, is not known.

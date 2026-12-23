@@ -46,7 +46,7 @@ tested 4, and **4 is the value to propose**. The only choices are 4, 6, 8, …
 | margin 10 | wider strip evolved twice | not run (g4) | none; expected worse |
 | linear time interpolation of the band | band error second order instead of third | +0.003: still grows | none in time; lower order |
 | ε = 0.2, 0.3 | damping of short waves | noise not run (g7, g8); (2,2) at r = 50 lowered by about 1.2 %, 2.3 % (estimate from the dispersion relation) | a run-file key today |
-| ε = 0.5 | the same | −0.016 to −0.018; band 16 to 28 times lower on the resting hole at r = 18; (2,2) at r = 50 about 4.5 % (estimate), more than the truncation error of 3.0 % | a run-file key today |
+| ε = 0.5 | the same | −0.016 to −0.018; band 15 to 20 times lower on flat space. **On a coarse resting hole (finest h = 1/8) the hole drifted 14 M in 150 M, cause unknown.** (2,2) at r = 50 about 4.5 % (estimate), more than the truncation error of 3.0 % | a run-file key today |
 | ε = 0.5 on level 1 only | the same, one level | band 2 to 2.5 times lower: too little | needs code |
 | ε raised over the last 8 points of a box | damps at each reflection | not run. Estimate: at ω = 1.1, ε = 1, h = 1, 16 M through the layer and back take only about 30 % | needs code, on both devices |
 
@@ -82,4 +82,4 @@ on the same run (1.5 h) with the same marks. 5(b) fails: dropped, whatever (a) s
 - **Code:** the constant becomes a number passed to the three restrictions on the processor and the card and to the block lists of `feat/multi-gpu`; tests that both devices agree at 4 and 6. Best after `feat/multi-gpu` is merged.
 
 ## 6. Recommendation
-**0.15: a run-file key, `[grid] injection_margin` = 6 (default) or 4, unchanged results without it**, and tests 0 to 5. **0.16: 4 as the default for Z4c**, only if 5(a), 5(b) and 6 pass; the generalized harmonic tree follows its own test 7. Dissipation 0.5 is not recommended as a way round: by estimate it costs the (2,2) wave at r = 50 more than the truncation error. Whether 0.2 or 0.3 helps enough, test 1 will tell.
+**0.15: a run-file key, `[grid] injection_margin` = 6 (default) or 4, unchanged results without it**, and tests 0 to 5. **0.16: 4 as the default for Z4c**, only if 5(a), 5(b) and 6 pass; the generalized harmonic tree follows its own test 7. Dissipation 0.5 is not recommended as a way round: a coarse resting hole drifted with it, and by estimate it costs the (2,2) wave at r = 50 more than the truncation error. Whether 0.2 or 0.3 helps enough, test 1 will tell.
