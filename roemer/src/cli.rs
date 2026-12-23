@@ -325,7 +325,25 @@ fn already_completed(out: &Path, name: &str, text: &str, registry: &Registry) ->
             parse(old).is_some_and(|a| parse(text).is_some_and(|b| a == b))
         }
     };
-    (result.starts_with("completed") && o.attr("run_file").is_some_and(same)).then(|| format!("{} {result} with this run file: skipped (roemer run --rerun computes it again)", path.display()))
+    // (another version may give other numbers for the same file: said, for the reader to decide)
+    let by = match o.attr("version") {
+        Some(v) if v != env!("CARGO_PKG_VERSION") => format!(", computed by roemer {v}"),
+        _ => String::new(),
+    };
+    (result.starts_with("completed") && o.attr("run_file").is_some_and(same)).then(|| format!("{} {result} with this run file{by}: skipped (roemer run --rerun computes it again)", path.display()))
+}
+
+/// What a run of `name` is about to replace in `out`, if that is more than the unfinished output of the same run: an
+/// output that cannot be read (damaged, or of a later version), or the completed one of another run file.
+fn replaces(out: &Path, name: &str) -> Option<String> {
+    let path = out.join(format!("{name}.h5"));
+    if !path.exists() {
+        return None;
+    }
+    match numerical_relativity::run::output::RunOutput::read(&path) {
+        Err(e) => Some(format!("replaces {}, which cannot be read: {e}", path.display())),
+        Ok(o) => o.attr("result").filter(|r| r.starts_with("completed")).map(|r| format!("replaces {} ({r}, of another run file)", path.display())),
+    }
 }
 
 /// `--rerun` of a run whose output says it completed: the checkpoint it kept (`[checkpoint] keep_last`) is removed,
@@ -682,6 +700,9 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             if bad.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         "convert" => {
+            for f in specs2.iter().map(|s| &s.0).chain(specs_gh.iter().map(|s| &s.0)) {
+                println!("{}: nothing to convert (this command rewrites the older files of extensions; roemer upgrade rewrites format 2)", f.display());
+            }
             for (f, text, p) in &specs {
                 let target = f.with_extension("toml");
                 match p.convert(text) {
@@ -733,6 +754,8 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 }
                 if rerun && from.is_none() {
                     drop_kept_checkpoint(&out, &name);
+                } else if let Some(what) = replaces(&out, &name) {
+                    println!("== {name}: {what}");
                 }
                 // a completed run that kept its checkpoint here: the branch would resume that one instead
                 if from.is_some() && completed(&out, &name) && out.join(format!("checkpoints/{name}.ckpt")).exists() {
@@ -888,11 +911,13 @@ fn testbed(args: &[String]) -> ExitCode {
                 return ExitCode::FAILURE;
             }
         };
-        let _ = writeln!(f, "{}", TestbedRow::HEADER);
+        // the first failure to write, reported at the end: the rows are on the screen, but not in the file
+        let mut written = writeln!(f, "{}", TestbedRow::HEADER);
         let start = std::time::Instant::now();
         let res = run(&r, |row| {
-            let _ = writeln!(f, "{}", row.csv());
-            let _ = f.flush();
+            if written.is_ok() {
+                written = writeln!(f, "{}", row.csv()).and_then(|_| f.flush());
+            }
             println!("{name}: t = {:>7.1}  H∞ {:.3e}  H2 {:.3e}  error {:.3e}  α ∈ [{:.6}, {:.6}]", row.t, row.hamiltonian_linf, row.hamiltonian_l2, row.error, row.alpha_min, row.alpha_max);
         });
         drop(f);
@@ -909,12 +934,15 @@ fn testbed(args: &[String]) -> ExitCode {
         } else {
             eprintln!("== {name}: {end} in {secs:.0} s");
         }
-        let _ = std::fs::rename(&partial, out.join(format!("{name}.csv")));
+        let written = written.and_then(|_| std::fs::rename(&partial, out.join(format!("{name}.csv"))));
         let prov = format!(
             "roemer {} (git {})\ntestbed {}\nrho {rho} (nx = {}, dx = 1/{}), dt = {} dx, ko {eps_ko}, kappa1 {kappa1}, gauge {}, scheme {formulation:?}\nt_end {t_end}, output every {every}\nresult: {end}, {secs:.0} s\n",
             env!("CARGO_PKG_VERSION"), GIT_COMMIT, test.name(), 50 * rho, 50 * rho, test.courant(), gauge.name()
         );
-        let _ = std::fs::write(out.join(format!("{name}.provenance.txt")), prov);
+        if let Err(e) = written.and_then(|_| std::fs::write(out.join(format!("{name}.provenance.txt")), prov)) {
+            eprintln!("== {name}: its files in {} could not be written: {e}", out.display());
+            status = a_run_failed();
+        }
     }
     status
 }

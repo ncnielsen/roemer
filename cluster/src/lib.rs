@@ -68,6 +68,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
 #[derive(Deserialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
 struct Worker {
     name: String,
     ssh: Option<String>,
@@ -97,11 +98,13 @@ fn one() -> usize {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Workers {
     worker: Vec<Worker>,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
 struct Job {
     name: String,
     #[serde(default = "head")]
@@ -318,6 +321,14 @@ fn jobs(dir: &Path) -> Vec<(PathBuf, Job, State)> {
         }
     }
     v.sort_by(|a, b| a.0.cmp(&b.0));
+    v
+}
+
+/// The jobs that [`jobs`] leaves out, because their files cannot be read: one reason each.
+fn unreadable(dir: &Path) -> Vec<String> {
+    let folders = std::fs::read_dir(dir.join("jobs")).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir());
+    let mut v: Vec<String> = folders.filter_map(|p| read_toml::<Job>(&p.join("job.toml")).map(|_| ()).and_then(|_| read_toml::<State>(&p.join("state.toml")).map(|_| ())).err()).collect();
+    v.sort();
     v
 }
 
@@ -792,6 +803,7 @@ fn status(dir: &Path) {
     if all.is_empty() {
         println!("no jobs in {}", dir.display());
     }
+    unreadable(dir).iter().for_each(|e| println!("{e}: this job is left out"));
     let twins: std::collections::HashSet<String> = all.iter().filter_map(|(_, j, _)| j.twin_of.clone()).collect();
     for (d, j, s) in all {
         // the verdict of a comparison with its duplicate (roadmap 3y-5)

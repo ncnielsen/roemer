@@ -110,6 +110,7 @@ t_end = 0.2
 [[observe]]
 kind = \"constraints\"
 every = 0.05
+level = 1
 r_in = 1.5
 r_out = 2.2
 [[observe]]

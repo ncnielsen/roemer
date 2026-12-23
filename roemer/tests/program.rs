@@ -150,6 +150,44 @@ fn what_a_command_does_not_know_is_refused_by_name() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// What was silent: an output about to be replaced that cannot be read or that belongs to another run file; a file that
+/// `convert` has nothing to do for; a testbed whose files cannot be written; an end before a branch's start.
+#[test]
+fn what_is_replaced_or_not_written_is_said() {
+    let d = folder("said");
+    let run = |args: &[&str]| {
+        let o = roemer(&d, args);
+        (o.status.code(), text(&o.stdout), text(&o.stderr))
+    };
+    std::fs::write(d.join("a/good.toml"), FLAT).unwrap();
+    std::fs::create_dir_all(d.join("out")).unwrap();
+    std::fs::write(d.join("out/good.h5"), "not a file of a run").unwrap();
+    let (c, o, _) = run(&["run", "--out", "out", "a/good.toml"]);
+    assert!(c == Some(0) && o.contains("== good: replaces out/good.h5, which cannot be read"), "{o}");
+    let (_, o, _) = run(&["run", "--out", "out", "a/good.toml"]);
+    assert!(o.contains("skipped") && !o.contains("replaces"), "{o}");
+    std::fs::write(d.join("a/good.toml"), FLAT.replace("points = 13", "points = 15")).unwrap();
+    let (c, o, _) = run(&["run", "--out", "out", "a/good.toml"]);
+    assert!(c == Some(0) && o.contains("== good: replaces out/good.h5 (completed to t = ") && o.contains("of another run file"), "{o}");
+    // nothing to convert
+    let (c, o, _) = run(&["convert", "a/good.toml"]);
+    assert!(c == Some(0) && o.contains("a/good.toml: nothing to convert"), "{o}");
+    // a testbed's file cannot take its name where a folder stands
+    std::fs::create_dir_all(d.join("bed/linear-wave_specified_rho1.csv")).unwrap();
+    let (c, _, e) = run(&["testbed", "linear-wave", "--rho", "1", "--t-end", "1", "--every", "1", "--out", "bed"]);
+    assert!(c == Some(3) && e.contains("could not be written"), "{e}");
+    // a job whose files cannot be read was left out of the cluster's list
+    std::fs::create_dir_all(d.join("cluster/jobs/broken")).unwrap();
+    std::fs::write(d.join("cluster/jobs/broken/job.toml"), "name = ").unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_roemer")).args(["cluster", "status"]).env("ROEMER_CLUSTER_DIR", d.join("cluster")).output().unwrap();
+    assert!(text(&o.stdout).contains("broken/job.toml") && text(&o.stdout).contains("this job is left out"), "{}", text(&o.stdout));
+    // a misspelt key of a job was passed over, and the job ran without what it asks for
+    std::fs::write(d.join("job.toml"), "name = \"j\"\ncommit = \"none\"\ncommand = \"true\"\nrequire = \"gpu\"\n").unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_roemer")).args(["cluster", "add"]).arg(d.join("job.toml")).env("ROEMER_CLUSTER_DIR", d.join("cluster")).output().unwrap();
+    assert!(!o.status.success() && text(&o.stderr).contains("unknown field `require`"), "{}", text(&o.stderr));
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 /// The exit codes: 0 done, 1 refused before anything ran (or a command's own work failed), 3 a run failed (the others
 /// were run). What went wrong is on stderr and none of it on stdout. (2: `what_a_command_does_not_know_is_refused_by_name`.)
 #[test]
