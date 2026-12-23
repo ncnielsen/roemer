@@ -322,6 +322,8 @@ Cell-centred points, fourth order, RK4, Courant factor 0.25 (noise: 0.5, as ours
 - *G6, G7, G8 are run with a switched copy, which is no longer the published program.* It is the same source with four switches of ours, all off by default: κ/α instead of κ; no damping of Γ̂; α = √g_xx after every substep (expanding Gowdy, as D18); other sign of K and α = c√γ at the start (collapsing Gowdy).
   Check of the copy: with all switches off it must repeat the published program digit for digit. "Γ̂ damping" and "κ" in the tables are the program's: Θ at 2κα, Γ̂ at 2κα, K̂ gains +καΘ.
 - *G7* also at Courant factor 0.125. If the end of G7 follows the limit, halving the step moves it by about +1.4 (ours: +1.35 at ρ = 1).
+- *Changed after the first try of G7* (all four expanding runs stopped at t = 1.8 to 3, earlier with a smaller step or more points; at ρ = 2 the error was 2·10⁻⁶ until just before): the lapse √g_xx answers only to waves along x, but this program has four points in y and z too, where rounding can grow. I suspect the set-up, not the scheme.
+  A fifth switch, in a second copy, repeats one line of points across y and z after every substep, so that the run is one-dimensional as ours. The predictions stay as they are. If the runs still stop before t = 4, the suspicion is wrong.
 
 ## Left for the next steps of D72
 
