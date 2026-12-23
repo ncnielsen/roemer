@@ -294,6 +294,7 @@ The lapse wave **does not die out**, at either amplitude, so there was no term o
 Courant factor 0.25 instead of 0.5 changes the lapse by at most 2·10⁻⁴ up to T = 40.
 
 *What this says.* Two finite-difference programs written apart from each other, and a spectral solution without constraints or shift, agree: with these gauge equations the lapse wave stays; at A = 0.1 it steepens, and the collapse near T = 130 to 140 comes in both programs at these grids.
+The collapse is not in the spectral solution (lapse 0.93 to 1.07 up to T = 120): it comes after the grids can no longer hold the steepened wave, in both programs, and is not a property of the exact solution.
 This is strong support for our program, and for the diagnosis that our check was wrong. It does not explain CH12's Fig. 8: their curves and ours differ, and what damps the wave in their runs is **open**.
 Both programs were run at fourth order with our settings; CH12's second-order set-up was copied in our program only. The tool left is AMSS-NCKU itself (step 6 of the order above), and its case has now come: GR-Athena++ differs from the paper.
 
