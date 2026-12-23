@@ -68,7 +68,7 @@ never leaves you a truncated file.
 ## `checkpoints/<name>.ckpt` after the end
 
 A run that completes removes its checkpoints. With `[checkpoint] keep_last = true` in the run file it keeps one,
-`checkpoints/<name>.ckpt`, of its last step (at `t_end`), and its log names it; `roemer run --from` that file with a
+`checkpoints/<name>.ckpt`, of its last step (at `t_end`, or the whole step nearest to it), and its log names it; `roemer run --from` that file with a
 later `t_end` continues the run ([Run files](run-files.md), "Checkpoints").
 
 ## The rest-mass budget: the `fluid_interventions` series

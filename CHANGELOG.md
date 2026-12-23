@@ -26,6 +26,22 @@ All notable changes are recorded here. The format follows
     with `kind = "flat"` (†).
   - generalized harmonic files (†): `[grid] follow` without a black hole on two or more levels, `[evolution.gh] exponent` without `mu_l`, `[excision]
     buffer` without `from_horizon`, and `from_horizon` without a `horizon` observer.
+- **Impossible values in generalized harmonic and scalar–Gauss–Bonnet run files are refused by name when the file is read.** The message gives the key,
+  its value and what is allowed. Such files ran before, some to the end with an output that meant nothing (`points = 15.7` was read as 15,
+  `t_end = -0.2` took no step). A file with possible values is read as before, with the same results.
+  - Refused: numbers that are not finite; `[grid] spacing` of 0 or less, `points` and `levels` that are not whole, or fewer or more than a run can
+    have; `t_end`, `courant` and an observer's `every` of 0 or less (`every = 0` observed every step: give `every` the time step instead);
+    `courant` above 0.75; `dissipation` below 0 or above 0.93/`courant`; a `gauge_wave` or `linear_wave` whose `amplitude` is 1 or more in size.
+- **Bodies at the same position are refused**, and so is a missing `position` with two or more bodies (`punctures`, `xcts`, `stars`, `boson_star`,
+  `proca_star`): two punctures without positions were both put at the origin. One body without a position is still at the origin.
+- **`roemer run` refuses two files whose outputs would have the same path**, such as `a/x.toml` and `b/x.toml`, before anything runs. The second
+  output replaced the first without a message. Rename one, or run them with `--out` folders of their own.
+- **The attribute `result` and the log give the time that a run reached.** They gave `t_end`, also when it is not a whole number of steps and the run
+  ended up to half a step before or after it: now `completed to t = 0.25 (t_end = 0.3 is not a whole number of steps of 0.125)`. The steps and the
+  results are unchanged, and so is the text when `t_end` is a whole number of steps. `roemer check` says it beforehand. Cosmological runs end at
+  `t_end` exactly, as before.
+- numerical-relativity: `run::systems::vacuum_tree::observers` takes one more argument, the last: `far_metric: bool` (whether the `adm` observer
+  writes the column `M_ADM_f`, see Added; `false` gives the columns of 0.13).
 - **The setting for grids larger than the card's memory is called RAM expansion.** The results are unchanged.
   - Run files of format 3: `[device] ram_expansion = "auto"` replaces `out_of_core = "auto"`, with the same meaning and the same default (off).
     The former key is refused with a message that names the new one; `roemer upgrade FILE` rewrites it, and the run's checkpoints resume. A format-2
@@ -48,6 +64,9 @@ All notable changes are recorded here. The format follows
   refinement tree in which a box has another matter model than the root (it was evolved with the root's).
 
 ### Added
+- `roemer --help` (`-h`, also after a command) and `roemer --version` (`-V`: the version and the git commit it was built from), on standard output
+  with exit code 0. `roemer cluster --help` shows the cluster commands.
+- `run::clock::end_beside`, `GhRunFile::ends_beside`, `SgbRunFile::ends_beside`: where a run ends when `t_end` is not a whole number of steps.
 - **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
   which the `adm` observer did not know. Such runs get a fourth column, `M_ADM_f`: the same integral with that constant, taken from the initial
   data (`Z4cGrid::adm_mass_far`, `InitialData::far_metric`). For the head-on at M/11.5 it is 2.3 % larger. `M_ADM` stays as it was, and

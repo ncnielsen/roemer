@@ -117,6 +117,10 @@ every = 2.0
 `<name>.h5` and resume from `checkpoints/<name>.ckpt`. The Hamiltonian and momentum constraints and the horizon are
 measured by the Z4c code's own measurements on the same spacetime (the GH state converted to ADM data).
 
+Values that make no sense are refused when the file is read, with the key, its value and what is allowed. `courant` is above
+0 and at most 0.75 (0.25 is usual; a gauge wave ran 600 steps at 0.75 and stopped after 28 at 0.8), `dissipation` from 0 to
+0.93/`courant`, where the time step itself becomes unstable; the `amplitude` of a wave is below 1 in size.
+
 ## GPU
 
 `[device] kind = "gpu"` runs every step on the card (kernels `gh.cu`): right-hand side with the excision stencils,
