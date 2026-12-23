@@ -248,13 +248,13 @@
    },
    "multi_gpu": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "F1-F3",
     "note": "The first step after black holes."
    },
    "multi_machine": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "F1-F3",
     "note": "Same results; how much time a network costs is measured."
    }
@@ -291,13 +291,13 @@
    },
    "multi_gpu": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "F4",
     "note": "After neutron stars."
    },
    "multi_machine": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "F4",
     "note": "Same results; how much time a network costs is measured."
    }
@@ -334,13 +334,13 @@
    },
    "multi_gpu": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "F5",
     "note": "The implicit step stays inside each cell, so nothing has to be solved across cards."
    },
    "multi_machine": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "F5",
     "note": "Same results; how much time a network costs is measured."
    }
@@ -461,13 +461,13 @@
    },
    "multi_gpu": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "C1",
     "note": "A step needs no sum over the whole box, so the method carries over directly."
    },
    "multi_machine": {
     "status": "planned",
-    "version": "1.0",
+    "version": "0.16",
     "item": "C1",
     "note": "Same results; how much time a network costs is measured."
    }
@@ -697,7 +697,7 @@
   },
   {
    "item": "F1-F3",
-   "version": "1.0",
+   "version": "0.16",
    "title": "Domain decomposition: neutron stars",
    "roadmap": "Spread stars on refined grids over many GPUs, with mass conserved exactly as on one card.",
    "agent_hours": [
@@ -707,7 +707,7 @@
   },
   {
    "item": "F4",
-   "version": "1.0",
+   "version": "0.16",
    "title": "Domain decomposition: magnetic fields",
    "roadmap": "Carry the magnetic field across the blocks without creating magnetic charge.",
    "agent_hours": [
@@ -717,7 +717,7 @@
   },
   {
    "item": "F5",
-   "version": "1.0",
+   "version": "0.16",
    "title": "Domain decomposition: neutrinos",
    "roadmap": "Carry neutrino cooling and transport across the blocks.",
    "agent_hours": [
@@ -727,7 +727,7 @@
   },
   {
    "item": "F6",
-   "version": "1.0",
+   "version": "0.16",
    "title": "Balanced work for stars",
    "roadmap": "Measure how uneven the work inside stars is, and share it out evenly among the cards.",
    "agent_hours": [
@@ -737,7 +737,7 @@
   },
   {
    "item": "C1",
-   "version": "1.0",
+   "version": "0.16",
    "title": "Domain decomposition: cosmology",
    "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones.",
    "agent_hours": [

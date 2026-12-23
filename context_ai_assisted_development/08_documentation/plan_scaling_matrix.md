@@ -173,7 +173,7 @@ Emulated first, then several contexts on our own card (free), then rented cards 
 
 If V1 is ready with 0.14, both move there.
 
-### 1.0: neutron stars, then cosmology
+### 0.16: neutron stars and cosmology (moved from 1.0, D63; O1 stays in 1.0)
 
 | Item | Work | Test, pass mark | Agent time | Needs |
 |---|---|---|---|---|
