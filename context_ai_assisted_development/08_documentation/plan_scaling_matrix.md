@@ -180,6 +180,19 @@ a given `GpuMatter` is compared by name and field names only, so the same model 
 **Results (23 December, in emulation; no real card).** All four marks met: A4-a `six_fields_are_not_taken_for_maxwell`; A4-b `a_users_matter_on_boxes_that_merge_equals_the_processors` and `a_users_matter_on_a_tree_equals_the_processors`, 0 values differ;
 A4-c `other_parameters_and_mixed_trees_are_refused`; A4-d 26 tests of matter and trees and the 22 golden runs pass, digests unchanged. The parameters of a model that is not built in cannot be compared, only its name and fields: the guide says so.
 
+### 3b. A1, prepared without the card: marks (fixed 23 December, before the code)
+
+The kernels are compiled for the RX 9070 XT (gfx1201) with AMD's run-time compiler on a computer without an AMD card.
+
+| Mark | Test |
+|---|---|
+| A1-a | every kernel program the GPU crate builds, its tests' own included, compiles for gfx1201 with hipRTC and the options used on a card; every kernel named in a source is in the compiled code |
+| A1-b | in the compiled code of every kernel: rounding to nearest, denormals of double precision kept, no stack of unknown size; no contraction of a·b + c (with a control that shows the check sees one) |
+| A1-c | division and square root compile to the correctly rounded sequences; what is not correctly rounded by nature (exp, log, pow) is listed by kernel |
+| A1-d | `cargo check` and `clippy` with `--features hip`, tests and examples included: no error, no warning |
+| A1-e | kernels changed for AMD: the emulated equality tests that concern them pass, 0 values differ |
+| A1-f | the test day's script, tried without a card: stopped in the middle and started again, it goes on where it stopped; a failed test is reported as failed |
+
 ### 0.15: vacuum on several cards
 
 | Item | Work | Test, pass mark | Agent time | Needs |
