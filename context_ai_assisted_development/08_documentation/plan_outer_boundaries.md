@@ -262,3 +262,7 @@ Two things are judged now, with the marks K1–K4 of section 8 **unchanged**:
 | K4 | half of today's | a tenth |
 
 If BL passes everything but K2's order, it is an improvement to offer as "absorbing, constraint-damping", not the promised "constraint-preserving".
+
+**Correction before the cube's accuracy runs, after a first look at the sphere.** The model's "today" had by mistake the SBP operators in its band; the solver has
+biased 4th-order ones (section 1). With them today's condition reflects a hundred times less of the violating pulse on the sphere (0.0027 instead of 0.31 at h = 0.1), and less than every other condition tried.
+The judged baseline is the correct one. BL is run with the solver's own stencils ("no new stencils") and, for information, with SBP. No mark changes. The predictions above were made before this was known.

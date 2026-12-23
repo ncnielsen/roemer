@@ -13,7 +13,7 @@ MU, ETA, KO = 0.75, 2.0, 0.1
 
 
 def build(n, r_out, bc, family="sbp"):
-    """bc: today, B, C1, D. Returns the matrix, the constraint forms and the line."""
+    """bc: today, today-K (K-hat at speed sqrt 2 too), B, B1 (K-hat at speed 1), C1, D. Returns the matrix, the constraint forms and the line."""
     ln = Line(n, r_out, family)
     r = ln.x
     inv = sp.diags(1 / r)
@@ -40,16 +40,16 @@ def build(n, r_out, bc, family="sbp"):
     M = d("A") + 3 * over(f["A"]) - (2 / 3) * (d("K") + 2 * d("T"))
     H = dd("g") + 5 * over(d("g")) + 3 * over(f["g"], 2) + 2 * lap("phi")
     cons = [H, M, f["T"], Z]
-    ko = (lambda k: ln.ko0[PARITY[k]]) if bc == "today" else (lambda k: ln.ko[PARITY[k]])
+    ko = (lambda k: ln.ko0[PARITY[k]]) if bc[:5] == "today" else (lambda k: ln.ko[PARITY[k]])
     bulk = dict(rhs)
     dissipated = {k: rhs[k] + KO * Form({k: ko(k)}) for k in NAMES}
     somm = lambda k, v=1.0: (-v) * (d(k) + over(f[k]))
-    if bc == "today":
+    if bc[:5] == "today":
         band = 3
         w = np.zeros(n); w[-band:] = 1
         j = n - band - 1
         for k in NAMES:
-            s = somm(k, np.sqrt(2) if k == "a" else 1.0)
+            s = somm(k, np.sqrt(2) if k == "a" or (k == "K" and bc == "today-K") else 1.0)
             pick = sp.csr_matrix(((r[j] / r[-band:]), (range(n - band, n), [j] * band)), shape=(n, n))
             rhs[k] = dissipated[k].at(1 - w) + s.at(w) + (dissipated[k] - s).left(pick)
     else:
@@ -57,10 +57,10 @@ def build(n, r_out, bc, family="sbp"):
         for k in NAMES:
             rhs[k] = dissipated[k]
         dk = lambda k: KO * Form({k: ko(k)})
-        rhs["K"] = rhs["K"].at(1 - w) + (somm("K", np.sqrt(2)) + dk("K")).at(w)
+        rhs["K"] = rhs["K"].at(1 - w) + (somm("K", 1.0 if bc == "B1" else np.sqrt(2)) + dk("K")).at(w)
         rhs["G"] = rhs["G"].at(1 - w) + (somm("G") + dk("G")).at(w)
         rhs["T"] = rhs["T"].at(1 - w) + (somm("T") + dk("T")).at(w)
-        if bc == "B":
+        if bc in ("B", "B1"):
             rhs["A"] = rhs["A"].at(1 - w) + (somm("A") + dk("A")).at(w)
         else:
             C = M + d("T") + Z.left(ln.d1[-1]) + over(Z)
