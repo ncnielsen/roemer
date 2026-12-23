@@ -115,3 +115,9 @@ else as in the check.
   the two card runs, on the check's own grids. So the decision's conditions on A at h = 0.25 are judged from the card pair and the READMEs' 1 B numbers: work(0.25) = loss(1 B) − loss(B/100). A at h = 0.35 stays: it is the only
   *direct* measurement of the work at the check's field and time.
 - B at h = 0.25 gets all threads once h = 0.35 is done. If B at h = 0.35 shows growth at the edge before t = 507, B is run with `gradient` at both spacings; otherwise with the check's `extrapolate`.
+
+## Note to amendment 4 (03:15)
+
+- Y reached t = 560 without growth; energy outside the star 2 × 10⁻¹³ (4.6 × 10⁻⁸ of E_α), X's 6 × 10⁻⁹: prediction met.
+- B at h = 0.35 with `extrapolate` passed 10⁻⁴ of E_α outside the star at t ≈ 170 and grew on (stopped at t ≈ 235). As laid down, B is run with `gradient` at both spacings; Y is its h = 0.5 run.
+  A at h = 0.35 shows no growth (its field starts far from the edge) and keeps `extrapolate`.
