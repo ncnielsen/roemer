@@ -162,7 +162,7 @@ with the same operations in the same order in Rust and in device code, as the bu
 of its own after the bulk one. NewRad's reach for "the nearest interior point" goes, which simplifies grids held in parts and cut across cards: the condition reads
 the 4–6 points inwards and the usual halo sideways. Test: 0 values differ, one grid, out of core, two and four cards.
 
-**Cost.** For n = 129 the band is 13.4 % of the points today, the new layer 4.6 %, at about the bulk's price per point plus the condition. Estimate: no change
+**Cost.** For n = 129 the band is 13.3 % of the points today, the new layer 4.6 %, at about the bulk's price per point plus the condition. Estimate: no change
 of a run's time beyond 1 % of level 0's, and level 0 is a small part of a tree. To be measured.
 
 ## 6. Validation in the solver, marks fixed now
@@ -231,3 +231,34 @@ commit, and only then are the runs below made, once.
 before edges enter. No mark is moved afterwards; variants tried after a failure are reported as such.
 
 The model does not test: curved backgrounds, the shift's advection, refinement, long runs with a mass, the GPU. V1–V6 do.
+
+## 9. The second round, committed before its accuracy runs (23 December 2026)
+
+**The first round failed.** The stability scan refused C1 with all three edge rules and both stencil families: noise grows by eight or more orders of magnitude within ten
+crossings (`research/outer-boundaries/README.md`). So K1 is failed, and by section 8 C is not recommended as it stands. The control D fails too, as predicted; B and today's
+condition do not blow up. Eigenvalues of one flat face (`tools/face.py`) show that C1 grows **on a face already**, for waves along the face of about 3 to 6 cells.
+
+What the one further round (allowed by section 7) found by noise and eigenvalues alone, no accuracy looked at:
+
+- **C3** (Z leaves along the face's own normal, a = 1, the bulk's narrow second derivatives in C, and Ψ₀ = 0 along the same normal) is stable on a face at every wave number tried.
+- C3 is unstable as soon as edges are included, for five edge rules: the growing mode sits on the edges. The mildest is **e5**: CP conditions on the faces, the radiative B on edges and
+  corners. Its noise still grows slowly. Stronger dissipation near the edges does not cure it.
+
+Two things are judged now, with the marks K1–K4 of section 8 **unchanged**:
+
+- **C3e5**, SBP operators: the best CP condition of the round. K1 is expected to fail; K2 tells what CP conditions would be worth on a cube if they were stable.
+- **BL**, a new and simpler proposal: condition **B**, and in the outer third of level 0's half-width the constraint damping κ₁ rises smoothly (3ξ² − 2ξ³ of the distance, by max|xᵢ|) from its normal value to κ_b. Damping
+  terms are proportional to Θ and Zᵢ: a solution of Einstein's equations does not feel them, unlike a sponge, so waves are not reflected, while a violation made at the boundary
+  has to cross the layer. No new stencils, no edges, terms that processor and GPU already have. Not constraint-**preserving** in the strict sense: the boundary still makes violations.
+  In the model κ_b = 3, width 2, and κ₁ = 0 inside r ≤ 4: chosen now, not to be tuned. Caveat from the literature: Ruiz et al. found that damping hardly acts on long waves, and
+  Hilditch et al. that κ₁ > 0.1/M everywhere disturbs the late dynamics; here it is confined to the vacuum near the edge.
+
+| | C3e5 predicted | BL predicted |
+|---|---|---|
+| K1 | fails | passes |
+| K2, ratio to today at N = 48 | 1/20 | 1/8 |
+| K2, order | 2 or more | **fails**: the violation made at the boundary does not go to zero with the spacing, its order stays below 1 |
+| K3 | equal within 20 % | equal within 20 % |
+| K4 | half of today's | a tenth |
+
+If BL passes everything but K2's order, it is an improvement to offer as "absorbing, constraint-damping", not the promised "constraint-preserving".
