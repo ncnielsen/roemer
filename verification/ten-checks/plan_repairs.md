@@ -96,3 +96,11 @@ The error of g_xx stands for that of g_tt in 3e: in this gauge both are the same
 whatever κ₁, scheme or grid; there det γ passes 10¹⁸, so χ = (det γ)^(−1/3) passes 10⁻⁶, which is the floor the right-hand side puts under χ (`CHI_FLOOR`, meant for punctures).
 - E1. The floor ends these runs. *Prediction:* the same program built with a floor of 10⁻¹² takes them on to t = 45 (Z4c, κ₁ = 1 and 2, ρ = 1, 2). *Refuted* if they end at the same time.
 - E2. The earlier ends (D18's system at 21, 25, 30, CCZ4 with κ₁ = 1 at 30 to 35) are not the floor: there the relative error is already near 1. *Prediction:* they do not move with the floor.
+
+## After the first verdicts of part 2 (23 December, before the run named here)
+
+2b and 2d fail for the plain wave at A = 0.02: at T = 1000 the lapse at ρ = 4 is off by 33 % of the wave, and the order over the whole run is 1.1. The verdict stays. Seen in the same files: until T = 400 the
+difference at ρ = 4 is 1.1 % of the wave and the ratio ρ = 2 : 4 is 15 to 21 (order about 4); after that ρ = 2 is far off, and the difference at ρ = 4 grows about as T³.
+
+*Question, as a diagnosis and not as a new mark:* is this truncation error that my mark underestimated, or does the solver go to another solution? *Run:* the same at ρ = 8. *Prediction, if it is truncation error:* the largest difference to T = 1000 is at most 1/8 of
+that at ρ = 4 (4 % of the wave). *Refuted* if it is more than half of it (16 %): then the solver and the independent program disagree, and that is to be reported as such.
