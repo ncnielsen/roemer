@@ -46,14 +46,15 @@ principal part: well-posedness is the same.
 | P3 | on: which fields | only ∂ₜÃ_ij and ∂ₜΘ change |
 | P4 | on: processor and one emulated card | 0 values differ: vacuum (RK4 and low-storage, both outer boundaries), refined tree, Maxwell, star, cosmology |
 | P5 | on: blocks on several emulated cards, and two processes over the network | 0 values differ: refined vacuum, refined star, periodic box; one run on two computers |
-| P6 | on: gauge wave, A = 0.1, κ₁ = 1, dissipation 1, `roemer testbed` (G12) | errors of g_xx at T = 50 of 1.7606413e-2 (ρ = 1) and 1.1006097e-3 (ρ = 2), at T = 100 of 1.2350e-1 and 8.0894e-3: to 1e-4 of the value, or to the digits printed |
+| P6 | on: gauge wave, A = 0.1, κ₁ = 1, dissipation 1 (G12) | errors of g_xx at T = 50 of 1.7606413e-2 (ρ = 1) and 1.1006097e-3 (ρ = 2), at T = 100 of 1.2350e-1 and 8.0894e-3: to 1e-4 of the value, or to the digits printed |
 | P7 | the same with Γ̃^k not damped (G10) | at T = 50 1.0396688e-2 and 5.6000789e-4: to 1e-4 of the value |
 | P8 | on: order | the tests of `solver/tests/convergence_formulations.rs` (gauge wave, shifted wave, Gowdy, single grid in three dimensions where they have it) with the option: the same marks as without it |
 | P9 | on: stop and resume | a run stopped and resumed, and one resumed on the other device, ends in the same state and output to the last bit; a resume with the other form is refused and the reason names `ricci_gamma` |
 | P10 | refusals | each combination of section 2 is refused, and the message names the key |
 
-*P6 and P7:* the testbeds have no run file; `roemer testbed` is what a user has, and it is used for P6. The solver has no switch that leaves Γ̃^k undamped while Θ is damped, and none is added for this:
-P7 uses `solver/examples/ten_checks_diagnosis.rs` (`kgam=0`) with the solver's own option.
+*P6 and P7:* the testbeds have no run file, and the error that `roemer testbed` writes for the gauge wave is a root mean square, not the largest error that G10 and G12 give. Both therefore use
+`solver/examples/ten_checks_diagnosis.rs` with the solver's own option; P7 with `kgam=0`, since the solver has no switch that leaves Γ̃^k undamped while Θ is damped, and none is added for this.
+*P6b:* `roemer testbed --ricci-gamma from-metric` on the same wave: its root mean square at T = 50 grows against the default's by a factor of 5 to 9 (the largest error: 7.4 at ρ = 1, 6.8 at ρ = 2).
 
 ## 4. The three tests
 
