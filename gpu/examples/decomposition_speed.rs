@@ -368,7 +368,7 @@ fn main() -> Res<()> {
             // (made again for each path: the first leaves its last state in it)
             let mut t = tree(&boxes, holes)?;
             let measured = if path == "one" {
-                measure(GpuRefinedTree::new, &mut t, dt, a.steps, a.parts, &cards[..1])
+                measure(|t| GpuRefinedTree::new(t).map_err(|e| e.to_string()), &mut t, dt, a.steps, a.parts, &cards[..1])
             } else {
                 let make = |t: &RefinedTree| BlockedTree::new(t, (0..a.cards).map(Gpu::open).collect::<Res<Vec<_>>>()?, Options::default());
                 measure(make, &mut t, dt, a.steps, a.parts, &cards)

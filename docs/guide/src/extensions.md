@@ -66,6 +66,7 @@ connects them to `roemer`:
 #     pub fn run(_spec: &Spec, _out: &std::path::Path, _name: &str, _log: impl FnMut(&str)) -> Result<(), String> { todo!() }
 # }
 use numerical_relativity::run::extension::Extension;
+use numerical_relativity::Result;
 use std::path::Path;
 
 pub struct MyProject;
@@ -74,13 +75,14 @@ impl Extension for MyProject {
     fn name(&self) -> &'static str { "my-project" }
     fn about(&self) -> &'static str { "my project: its run files (format my-1)" }
     fn claims(&self, text: &str) -> bool { text.contains("format = \"my-1\"") }
-    fn check(&self, _name: &str, text: &str) -> Result<String, String> {
+    fn check(&self, _name: &str, text: &str) -> Result<String> {
         let spec = my_project::parse(text)?;           // your parser
         Ok(format!("{} points, to t = {}", spec.points, spec.t_end))
     }
-    fn run(&self, name: &str, text: &str, out: &Path, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+    fn run(&self, name: &str, text: &str, out: &Path, log: &mut dyn FnMut(&str)) -> Result<()> {
         let spec = my_project::parse(text)?;
-        my_project::run(&spec, out, name, |line| log(line)) // your runner, built on the library
+        my_project::run(&spec, out, name, |line| log(line))?; // your runner, built on the library
+        Ok(())
     }
 }
 ```
@@ -100,8 +102,8 @@ To use your extension, you build your own copy of `roemer` with it. That's easie
 #         fn name(&self) -> &'static str { "my-project" }
 #         fn about(&self) -> &'static str { "" }
 #         fn claims(&self, _text: &str) -> bool { false }
-#         fn check(&self, _name: &str, _text: &str) -> Result<String, String> { todo!() }
-#         fn run(&self, _name: &str, _text: &str, _out: &std::path::Path, _log: &mut dyn FnMut(&str)) -> Result<(), String> { todo!() }
+#         fn check(&self, _name: &str, _text: &str) -> numerical_relativity::Result<String> { todo!() }
+#         fn run(&self, _name: &str, _text: &str, _out: &std::path::Path, _log: &mut dyn FnMut(&str)) -> numerical_relativity::Result<()> { todo!() }
 #     }
 # }
 // src/main.rs
@@ -196,7 +198,7 @@ impl Physics for Light {
 struct Pulse { amplitude: f64 }
 impl InitialData for Pulse {
     fn describe(&self) -> String { format!("a toroidal electric field, A = {}", self.amplitude) }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> Result<(), String> {
+    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> numerical_relativity::Result<()> {
         r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
         let a = self.amplitude;
         r.fill_em(|x| {
@@ -210,7 +212,7 @@ impl InitialData for Pulse {
 /// `kind = "div_e"`: the divergence of E inside a ball, on the coarsest box.
 struct DivE { radius: f64 }
 impl Observer for DivE {
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> numerical_relativity::Result<Option<Vec<f64>>> {
         let SystemView::Tree(v) = cx.view else { return Err("div_e observes refinement boxes".into()) };
         let c = numerical_relativity::fields::maxwell::em_constraints(&v.r.levels[0][0].grid, [0.0; 3], self.radius);
         Ok(Some(vec![cx.t, c.div_e_rms, c.div_e_max]))
@@ -218,14 +220,14 @@ impl Observer for DivE {
 }
 
 const PULSE_KEYS: &[KeySpec] = &[KeySpec::new("amplitude", KeyType::Number).doc("A")];
-fn pulse(t: &toml::Table) -> Result<Box<dyn InitialData>, String> {
+fn pulse(t: &toml::Table) -> numerical_relativity::Result<Box<dyn InitialData>> {
     let amplitude = t.get("amplitude").and_then(|v| v.as_float()).unwrap_or(1e-3);
     if amplitude < 0.0 { return Err(format!("amplitude = {amplitude}: use A ≥ 0")); }
     Ok(Box::new(Pulse { amplitude }))
 }
 
 const DIV_E_KEYS: &[KeySpec] = &[KeySpec::new("radius", KeyType::Number).doc("the ball")];
-fn div_e(a: &ObserverArgs) -> Result<BuiltObserver, String> {
+fn div_e(a: &ObserverArgs) -> numerical_relativity::Result<BuiltObserver> {
     Ok(BuiltObserver::new(["t", "div_e_rms", "div_e_max"], DivE { radius: a.spec.number("radius").unwrap_or(4.0) }))
 }
 
@@ -302,6 +304,21 @@ run_with(&rf, "run", std::path::Path::new("results"), &[], &RunOptions::default(
 
 `runfile::parse` and the runner's functions without a registry know the built-in pieces only, and so do the Python
 packages on PyPI.
+
+### Errors of an extension
+
+The functions of an extension return `numerical_relativity::Result`. `Err("a text".into())` is enough: the error gets the kind
+of the place that called the function.
+
+| Function | Kind of an error made from a text |
+|---|---|
+| a build function, `check` | `RunFile` |
+| `fill_tree`, `setup_tree`, `setup_fluid` | `InitialData` |
+| `every_step`, `observe` | `Numerics` |
+| `restore`, `restore_fluid` | `Checkpoint` |
+
+To say another kind, name it: `Err(Error::device("…"))`. It arrives with the caller of the run as you gave it (in Python as the
+class of that kind), with the name of the table, the kind or the run put before its message.
 
 ### Built-in pieces with build functions: boson and Proca stars
 

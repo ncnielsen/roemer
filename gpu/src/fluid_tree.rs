@@ -596,7 +596,11 @@ fn cell_metric(s: &Arc<device::CudaStream>, k: &Kernels, vert: &mut CudaSlice<f6
 
 impl GpuFluidTree {
     /// The state of `ft` (every box's spacetime, time history and fluid, its flags and parameters) on the GPU, without RAM expansion.
-    pub fn new(ft: &FluidTree) -> Result<Self, String> {
+    pub fn new(ft: &FluidTree) -> numerical_relativity::Result<Self> {
+        Self::new_s(ft).map_err(numerical_relativity::Error::device)
+    }
+
+    fn new_s(ft: &FluidTree) -> Result<Self, String> {
         Self::with_memory(ft, GpuMemory::default())
     }
 
@@ -1111,7 +1115,11 @@ impl GpuFluidTree {
     /// Replace the GPU state by `ft`'s: every box's spacetime and time history, fluid, the time and the layout
     /// (the boxes of a level whose layout changed are made anew), the excision; the cells' metric from the
     /// spacetime (in a Cowling run the one the processor holds; otherwise it is recomputed before it is used).
-    pub fn upload_from(&mut self, ft: &FluidTree) -> Result<(), String> {
+    pub fn upload_from(&mut self, ft: &FluidTree) -> numerical_relativity::Result<()> {
+        self.upload_from_s(ft).map_err(numerical_relativity::Error::device)
+    }
+
+    fn upload_from_s(&mut self, ft: &FluidTree) -> Result<(), String> {
         if self.tiers.is_some() {
             // boxes about to be rebuilt may own host copies that a copy still uses (pinned copies are asynchronous)
             self.gpu.stream.synchronize().map_err(err)?;
@@ -1313,7 +1321,11 @@ impl GpuFluidTree {
     /// (on the processor it is recomputed from the spacetime before it is next used; Cowling: it does not change),
     /// except with neutrinos or a magnetic field, whose observers on the processor read it: then it is the metric
     /// of the downloaded spacetime.
-    pub fn download_into(&self, ft: &mut FluidTree) -> Result<(), String> {
+    pub fn download_into(&self, ft: &mut FluidTree) -> numerical_relativity::Result<()> {
+        self.download_into_s(ft).map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_into_s(&self, ft: &mut FluidTree) -> Result<(), String> {
         let s = self.stream();
         for (l, level) in self.boxes.iter().enumerate() {
             for (i, b) in level.iter().enumerate() {
@@ -1389,7 +1401,11 @@ impl GpuFluidTree {
     }
 
     /// Copy D and ρ of every cell into `ft` (`u[·][0]`, `q[·][0]`; nothing else).
-    pub fn download_density(&mut self, ft: &mut FluidTree) -> Result<(), String> {
+    pub fn download_density(&mut self, ft: &mut FluidTree) -> numerical_relativity::Result<()> {
+        self.download_density_s(ft).map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_density_s(&mut self, ft: &mut FluidTree) -> Result<(), String> {
         let s = self.stream();
         for (l, level) in self.boxes.iter().enumerate() {
             for (i, b) in level.iter().enumerate() {

@@ -170,9 +170,9 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
         });
     }
     let extensions = roemer::cli::builtin_extensions();
-    match numerical_relativity::run::extension::claimant(&extensions, text).map_err(|e| ("run_file", e))? {
+    match numerical_relativity::run::extension::claimant(&extensions, text).map_err(|e| with_kind(e.or_kind(Error::run_file)))? {
         Some(p) => {
-            let d = p.check(name, text).map_err(|e| ("run_file", e))?;
+            let d = p.check(name, text).map_err(|e| with_kind(e.or_kind(Error::run_file)))?;
             Ok(CheckInfo {
                 format: p.name().to_string(),
                 kind: None,

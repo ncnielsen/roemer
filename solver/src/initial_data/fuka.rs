@@ -633,7 +633,7 @@ impl crate::run::registry::InitialData for FukaImport {
     fn positions(&self) -> Vec<[f64; 3]> {
         self.0.star_centres.clone()
     }
-    fn fill_tree(&self, _r: &mut crate::mesh::refinement_tree::RefinedTree, _cx: &crate::run::registry::FillCx) -> Result<(), String> {
+    fn fill_tree(&self, _r: &mut crate::mesh::refinement_tree::RefinedTree, _cx: &crate::run::registry::FillCx) -> crate::Result<()> {
         Err("FUKA's data are a fluid's: the fluid systems set them up (as LORENE's), not a vacuum tree".into())
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> {

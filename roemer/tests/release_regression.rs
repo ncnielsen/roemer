@@ -571,8 +571,8 @@ fn evaluate(cases: &[Case], base: &Path, out_dir: &Path, outputs: &[PathBuf], lo
                 log(&format!("== {}: running {} into {}", c.name, run_file.display(), dir.display()));
                 let r = match &kind {
                     RunKind::Main(rf) => roemer::cli::run_format_2(rf, &text, &stem, &dir, |l| log(l)).map_err(|e| e.message().to_string()),
-                    RunKind::Sgb(_) => roemer::cli::run_sgb(&text, &stem, &dir, |l| log(l)),
-                    RunKind::Gh(_) => roemer::cli::run_gh(&text, &stem, &dir, |l| log(l)),
+                    RunKind::Sgb(_) => roemer::cli::run_sgb(&text, &stem, &dir, |l| log(l)).map_err(Into::into),
+                    RunKind::Gh(_) => roemer::cli::run_gh(&text, &stem, &dir, |l| log(l)).map_err(Into::into),
                 };
                 match (r, c.end.as_str()) {
                     (Ok(()), "completed") => {}

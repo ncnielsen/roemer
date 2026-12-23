@@ -77,12 +77,20 @@ pub struct GpuRefinedTree {
 impl GpuRefinedTree {
     /// The tree `r` (fields, time, layout, time history) on the GPU: vacuum, or a built-in matter model on its boxes
     /// ([`GpuZ4c::for_grid`]; another is refused by its name).
-    pub fn new(r: &RefinedTree) -> Result<Self, String> {
+    pub fn new(r: &RefinedTree) -> numerical_relativity::Result<Self> {
+        Self::new_s(r).map_err(numerical_relativity::Error::device)
+    }
+
+    fn new_s(r: &RefinedTree) -> Result<Self, String> {
         Self::with(r, None)
     }
 
     /// As [`Self::new`] for boxes with a matter model of your own, given with its device functions.
-    pub fn with_matter(r: &RefinedTree, matter: &dyn GpuMatter) -> Result<Self, String> {
+    pub fn with_matter(r: &RefinedTree, matter: &dyn GpuMatter) -> numerical_relativity::Result<Self> {
+        Self::with_matter_s(r, matter).map_err(numerical_relativity::Error::device)
+    }
+
+    fn with_matter_s(r: &RefinedTree, matter: &dyn GpuMatter) -> Result<Self, String> {
         Self::with(r, Some(matter))
     }
 
@@ -125,7 +133,11 @@ impl GpuRefinedTree {
 
     /// Replace the GPU state by `r`'s: fields, time, time history and layout (boxes created or dropped when
     /// it changed); the band stencils are recomputed.
-    pub fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String> {
+    pub fn upload_from(&mut self, r: &RefinedTree) -> numerical_relativity::Result<()> {
+        self.upload_from_s(r).map_err(numerical_relativity::Error::device)
+    }
+
+    fn upload_from_s(&mut self, r: &RefinedTree) -> Result<(), String> {
         // rebuild the levels ≥ 1 whose layout changed
         for l in 1..r.levels.len() {
             let same = self.levels.get(l).is_some_and(|lv| {
@@ -207,7 +219,11 @@ impl GpuRefinedTree {
     /// equivalent to it. When boxes only shift (the common case), the data moves on the GPU (`shift_box`) and
     /// `r` gets the new layout only (its fields are left stale; download before reading them). When boxes
     /// merge, everything goes through `r`: download, follow, upload. Returns whether anything moved.
-    pub fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool, String> {
+    pub fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> numerical_relativity::Result<bool> {
+        self.follow_s(r, from, target).map_err(numerical_relativity::Error::device)
+    }
+
+    fn follow_s(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool, String> {
         let Some(shifts) = r.plan_follow(from, target) else {
             self.download_into(r)?;
             let changed = r.follow_to(from, target)?;
@@ -259,7 +275,11 @@ impl GpuRefinedTree {
     }
 
     /// Copy the GPU state into `r` (fields, time, time history); `r` must have the same layout.
-    pub fn download_into(&self, r: &mut RefinedTree) -> Result<(), String> {
+    pub fn download_into(&self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+        self.download_into_s(r).map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_into_s(&self, r: &mut RefinedTree) -> Result<(), String> {
         let (d, u) = self.transfers.get();
         self.transfers.set((d + 1, u));
         let s = &self.levels[0][0].z.gpu.stream;
@@ -356,7 +376,11 @@ impl GpuRefinedTree {
     }
 
     /// One step of the coarsest level by dt, as `RefinedTree::step`.
-    pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
+        self.step_s(dt, params, eps_ko).map_err(numerical_relativity::Error::device)
+    }
+
+    fn step_s(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
         self.advance(0, 0, dt, params, eps_ko, 0.0, 0.0)?;
         self.t += dt;
         Ok(())

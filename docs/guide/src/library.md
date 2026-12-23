@@ -269,12 +269,13 @@ with a variant for each kind of problem:
 | `Output`, `Waveform` | an output that cannot be read or written; a `waves` series that cannot be analysed |
 | `Numerics` | a run that failed while evolving (a failed recovery, a state that is not finite), with the box `(level, index)` where it failed when known (`offending_box()`) |
 | `Extension` | an extension that cannot be registered (a kind registered twice) |
-| `Io`, `Config`, `Unsupported`, `Other` | the operating system; a library `Simulation`'s configuration; a system a backend cannot run; code that returns `String` |
+| `Io`, `Config`, `Unsupported`, `Other` | the operating system; a library `Simulation`'s configuration or a layout of boxes that cannot work; a system a backend cannot run; an error made from a text alone |
 
 The enum is `#[non_exhaustive]`: match it with a `_` arm. `Display` gives the message
 (`e.to_string()`, also `e.message()`); `e.prefixed("name")` puts `name: ` before it and keeps the kind. `From`
 conversions go both ways with `String`, so code that uses `Result<_, String>` can call the functions with `?`
-(an `Error` that passes through a `String` loses its kind; a `String` becomes `Error::Other`). `roemer run` prints the
+(an `Error` that passes through a `String` loses its kind; a `String` becomes `Error::Other`). The functions of an extension
+return the same type, and the kind they name arrives with the caller of the run ([Extending the software](extensions.md#errors-of-an-extension)). `roemer run` prints the
 message; the Python package maps each kind to an exception class.
 
 ```rust,no_run

@@ -194,7 +194,7 @@ impl GpuPeriodic {
 
     /// Replace the state by point-major data of the n³ box.
     pub(crate) fn upload(&mut self, data: &[f64]) -> Result<(), String> {
-        self.z.upload_state(&pad(data, self.n, self.nf))
+        self.z.upload_state(&pad(data, self.n, self.nf)).map_err(Into::into)
     }
 
     /// A cosmological evolver's state on the GPU.

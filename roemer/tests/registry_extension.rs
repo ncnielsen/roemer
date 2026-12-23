@@ -42,15 +42,15 @@ impl Physics for Light {
     fn matter(&self) -> Option<Arc<dyn Matter>> {
         Some(if self.0 { Arc::new(OwnLight) } else { Arc::new(Maxwell) })
     }
-    fn setup_tree(&self, _r: &mut RefinedTree, _rf: &roemer::run::runfile::RunFile) -> Result<Option<String>, String> {
+    fn setup_tree(&self, _r: &mut RefinedTree, _rf: &roemer::run::runfile::RunFile) -> numerical_relativity::Result<Option<String>> {
         Ok(Some(self.describe()))
     }
 }
-fn light(t: &toml::Table) -> Result<Box<dyn Physics>, String> {
+fn light(t: &toml::Table) -> numerical_relativity::Result<Box<dyn Physics>> {
     match t.get("matter").and_then(|v| v.as_str()).unwrap_or("maxwell") {
         "maxwell" => Ok(Box::new(Light(false))),
         "own" => Ok(Box::new(Light(true))),
-        m => Err(format!("matter = \"{m}\": \"maxwell\" or \"own\"")),
+        m => Err(format!("matter = \"{m}\": \"maxwell\" or \"own\"").into()),
     }
 }
 
@@ -67,7 +67,7 @@ impl InitialData for Pulse {
     fn positions(&self) -> Vec<[f64; 3]> {
         vec![self.centre]
     }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> Result<(), String> {
+    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> numerical_relativity::Result<()> {
         if r.levels[0][0].grid.matter().is_none() {
             return Err("the boxes carry no electromagnetic field: add a [light] table".into());
         }
@@ -93,11 +93,11 @@ const PULSE_KEYS: &[KeySpec] = &[
     KeySpec::new("width", KeyType::Number).doc("w"),
     KeySpec::new("centre", KeyType::Vec3).doc("centre of the field"),
 ];
-fn pulse(t: &toml::Table) -> Result<Box<dyn InitialData>, String> {
+fn pulse(t: &toml::Table) -> numerical_relativity::Result<Box<dyn InitialData>> {
     let num = |k: &str, d: f64| t.get(k).map_or(Some(d), |v| v.as_float().or(v.as_integer().map(|i| i as f64)));
     let (amplitude, width) = (num("amplitude", 1e-3).unwrap(), num("width", 1.0).unwrap());
     if width <= 0.0 {
-        return Err(format!("width = {width}: use a positive width"));
+        return Err(format!("width = {width}: use a positive width").into());
     }
     let centre = match t.get("centre").and_then(|v| v.as_array()) {
         Some(a) => [0, 1, 2].map(|i| a[i].as_float().or(a[i].as_integer().map(|x| x as f64)).unwrap()),
@@ -113,7 +113,7 @@ struct Budget {
     rows: f64,
 }
 impl Observer for Budget {
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> numerical_relativity::Result<Option<Vec<f64>>> {
         let SystemView::Tree(v) = cx.view else { return Err("em_budget observes refinement boxes".into()) };
         let g = &v.r.levels[0][0].grid;
         let [nx, ny, nz] = g.dims();
@@ -135,12 +135,12 @@ impl Observer for Budget {
     fn save(&self) -> Vec<f64> {
         vec![self.rows]
     }
-    fn restore(&mut self, v: &[f64], _mode: roemer::run::Restore) -> Result<(), String> {
+    fn restore(&mut self, v: &[f64], _mode: roemer::run::Restore) -> numerical_relativity::Result<()> {
         self.rows = *v.first().ok_or("em_budget: no state")?;
         Ok(())
     }
 }
-fn budget(a: &ObserverArgs) -> Result<BuiltObserver, String> {
+fn budget(a: &ObserverArgs) -> numerical_relativity::Result<BuiltObserver> {
     // the run's initial data are the extension's (the entry requires them); an observer could read their values
     if a.initial_data.is_none() {
         return Err("needs the extension's initial data".into());

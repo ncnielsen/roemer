@@ -21,6 +21,7 @@
 //! completes writes a checkpoint at its last step (at the start of that step, as every checkpoint) and keeps it,
 //! so that a branch with a later `t_end` (`roemer run --from`) continues it.
 
+use crate::error::ResultExt;
 use super::controller::Controller;
 use super::observer::{ObserveCx, ObserverSlot};
 use super::system::{NanAtCheckpoint, Need, Progress, StepFailure, System};
@@ -185,7 +186,7 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
             for (i, sl) in slots.iter_mut().enumerate() {
                 if sl.obs.has_every_step() {
                     let mut cx = ObserveCx { view, t, s, dt: clock.dt, out: &mut env.out, shared: &mut env.shared, series: &sl.series, index: i };
-                    sl.obs.every_step(&mut cx)?;
+                    sl.obs.every_step(&mut cx).or_kind(crate::Error::numerics)?;
                 }
             }
         }
@@ -197,7 +198,7 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
             for (i, sl) in slots.iter_mut().enumerate() {
                 let t0 = Instant::now();
                 let mut cx = ObserveCx { view, t, s, dt: clock.dt, out: &mut env.out, shared: &mut env.shared, series: &sl.series, index: i };
-                if sl.obs.at_step(&mut sl.next, sl.every, &mut cx)? {
+                if sl.obs.at_step(&mut sl.next, sl.every, &mut cx).or_kind(crate::Error::numerics)? {
                     env.times.add(&format!("observer {}", sl.kind), t0);
                 }
             }

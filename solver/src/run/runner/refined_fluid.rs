@@ -239,7 +239,7 @@ fn build_hydro_tree(rf: &RunFile, lorene: Option<&Imported>) -> Result<FluidTree
             d.check_covers(crate::initial_data::lorene::cell_centres(node.grid.n() - 1, node.grid.h(), node.origin))
                 .map_err(|e| format!("{e} (the cell centres of a refined fluid run: write the points again with this version's roemer {}-points)", spec.kind()))?;
         }
-        return FluidTree::new(r, rf.evolution.fluid_options(eos, rho_atm), |x| d.primitive(x), rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling);
+        return FluidTree::new(r, rf.evolution.fluid_options(eos, rho_atm), |x| d.primitive(x), rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling).map_err(Into::into);
     }
     r.fill_from_adm(|x| superposed(&stars, x).0);
     let radius = stars[0].tov.radius_isotropic;
@@ -259,7 +259,7 @@ fn build_hydro_tree(rf: &RunFile, lorene: Option<&Imported>) -> Result<FluidTree
         }
         q
     };
-    FluidTree::new(r, rf.evolution.fluid_options(eos, rho_atm), prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling)
+    FluidTree::new(r, rf.evolution.fluid_options(eos, rho_atm), prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling).map_err(Into::into)
 }
 
 /// The stars the run tracks: the TOV stars of `kind = "tov"` and `"stars"`; for imported data the centres of the

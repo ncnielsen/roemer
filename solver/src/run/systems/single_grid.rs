@@ -89,10 +89,10 @@ impl System for SingleGrid<'_> {
         }
         Ok(vec![Section::f64("grid.data", 1, data), Section::f64("simulation.meta", 1, self.meta.clone())])
     }
-    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> crate::Result<()> {
         let data = ck.section("grid.data").and_then(|s| s.as_f64()).ok_or("checkpoint: no grid.data")?.to_vec();
         let r = self.evolver.restore(&data);
-        self.keep(r)
+        self.keep(r).map_err(Into::into)
     }
     fn view(&self) -> SystemView<'_> {
         SystemView::Grid(GridView { evolver: &*self.evolver, samples: &self.samples, step: self.step, steps: self.steps, sample_step: self.sample_step })
@@ -122,13 +122,13 @@ impl Observer for SimObserver<'_> {
     fn is_due(&self, _next: f64, _t: f64, _s: usize) -> bool {
         true
     }
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let SystemView::Grid(g) = cx.view else { unreachable!("a Simulation observer on another system") };
         let o = &mut self.0;
         with_view(&g, cx.t, cx.dt, |v, psi4| o.observe(v, psi4));
         Ok(None)
     }
-    fn at_step(&mut self, _next: &mut f64, _every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
+    fn at_step(&mut self, _next: &mut f64, _every: f64, cx: &mut ObserveCx) -> crate::Result<bool> {
         self.observe(cx)?;
         Ok(true)
     }
@@ -139,7 +139,7 @@ impl Observer for SimObserver<'_> {
     fn save(&self) -> Vec<f64> {
         self.0.checkpoint_state()
     }
-    fn restore(&mut self, v: &[f64], _mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, v: &[f64], _mode: Restore) -> crate::Result<()> {
         self.0.restore(v);
         Ok(())
     }

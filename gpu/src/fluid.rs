@@ -240,7 +240,11 @@ pub struct GpuFluid {
 
 impl GpuFluid {
     /// The fluid `f` on the (fixed) metric of `grid`, the grid `f` was made on.
-    pub fn new(f: &Fluid3d, grid: &Z4cGrid) -> Result<Self, String> {
+    pub fn new(f: &Fluid3d, grid: &Z4cGrid) -> numerical_relativity::Result<Self> {
+        Self::new_s(f, grid).map_err(numerical_relativity::Error::device)
+    }
+
+    fn new_s(f: &Fluid3d, grid: &Z4cGrid) -> Result<Self, String> {
         let gpu = Gpu::new()?;
         let mut core = FluidCore::new(gpu, f)?;
         let zu = core.gpu.stream.clone_htod(&crate::to_field_major(grid.raw(), Z4C_FIELDS)).map_err(err)?;
@@ -249,7 +253,11 @@ impl GpuFluid {
     }
 
     /// One TVD RK3 step (Fluid3d::step).
-    pub fn step(&mut self, dt: f64) -> Result<(), String> {
+    pub fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+        self.step_s(dt).map_err(numerical_relativity::Error::numerics)
+    }
+
+    fn step_s(&mut self, dt: f64) -> Result<(), String> {
         let c = &mut self.core;
         let len = 5 * c.npts();
         c.gpu.stream.memcpy_dtod(&c.u, &mut c.u0).map_err(err)?;
@@ -265,7 +273,11 @@ impl GpuFluid {
     }
 
     /// (u, q), point-major, as `Fluid3d::u` and `Fluid3d::q`.
-    pub fn download(&self) -> Result<(Vec<Cons5>, Vec<Prim5>), String> {
+    pub fn download(&self) -> numerical_relativity::Result<(Vec<Cons5>, Vec<Prim5>)> {
+        self.download_s().map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_s(&self) -> Result<(Vec<Cons5>, Vec<Prim5>), String> {
         self.core.download()
     }
 }
@@ -282,7 +294,11 @@ pub struct GpuFluidZ4c {
 }
 
 impl GpuFluidZ4c {
-    pub fn new(fz: &FluidZ4c) -> Result<Self, String> {
+    pub fn new(fz: &FluidZ4c) -> numerical_relativity::Result<Self> {
+        Self::new_s(fz).map_err(numerical_relativity::Error::device)
+    }
+
+    fn new_s(fz: &FluidZ4c) -> Result<Self, String> {
         let grid = &fz.grid;
         let (n, nf) = (grid.n(), Z4C_FIELDS + SOURCE_FIELDS);
         let npts = n * n * n;
@@ -306,11 +322,15 @@ impl GpuFluidZ4c {
         self.core.metric(&self.z.u)?;
         self.core.rhs(dt)?;
         self.core.stress_into(&mut self.z.u, Z4C_FIELDS)?;
-        self.z.rhs(&self.params, self.eps_ko)
+        self.z.rhs(&self.params, self.eps_ko).map_err(Into::into)
     }
 
     /// One TVD RK3 step of both (FluidZ4c::step).
-    pub fn step(&mut self, dt: f64) -> Result<(), String> {
+    pub fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+        self.step_s(dt).map_err(numerical_relativity::Error::numerics)
+    }
+
+    fn step_s(&mut self, dt: f64) -> Result<(), String> {
         let zlen = self.z.nf * self.core.npts();
         let flen = 5 * self.core.npts();
         let s = self.z.gpu.stream.clone();
@@ -337,12 +357,20 @@ impl GpuFluidZ4c {
     }
 
     /// The fluid's (u, q), point-major.
-    pub fn download_fluid(&self) -> Result<(Vec<Cons5>, Vec<Prim5>), String> {
+    pub fn download_fluid(&self) -> numerical_relativity::Result<(Vec<Cons5>, Vec<Prim5>)> {
+        self.download_fluid_s().map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_fluid_s(&self) -> Result<(Vec<Cons5>, Vec<Prim5>), String> {
         self.core.download()
     }
 
     /// The Z4c state, point-major with the 22 Z4c fields per point (as `Z4cGrid::raw`).
-    pub fn download_z4c(&self) -> Result<Vec<f64>, String> {
+    pub fn download_z4c(&self) -> numerical_relativity::Result<Vec<f64>> {
+        self.download_z4c_s().map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_z4c_s(&self) -> Result<Vec<f64>, String> {
         let nf = self.z.nf;
         let mut all = vec![0.0; nf * self.core.npts()];
         self.z.download_state(&mut all)?;

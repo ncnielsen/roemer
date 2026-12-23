@@ -96,7 +96,7 @@ impl System for PointStar {
             Section::f64("fluid.q", 1, self.fz.fluid.q.iter().flatten().copied().collect()),
         ])
     }
-    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> crate::Result<()> {
         let get = |n: &str| ck.section(n).and_then(|s| s.as_f64()).ok_or(format!("checkpoint: no section {n}"));
         let raw = get("grid.fields")?;
         if raw.len() != self.fz.grid.raw().len() {
@@ -150,7 +150,7 @@ struct StarObserver {
 }
 
 impl Observer for StarObserver {
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let v = star_of(cx);
         let (o, fz, t, hw) = (&self.spec, &v.fz, cx.t, v.half);
         Ok(Some(match o.kind.as_str() {
@@ -221,18 +221,18 @@ impl Observer for Tracers {
         // that their histories equal the processor run's bit for bit)
         t + 1e-9 >= next || self.0.is_step(s)
     }
-    fn observe(&mut self, _cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, _cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         unreachable!("tracers step through at_step")
     }
-    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
+    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> crate::Result<bool> {
         match cx.view {
             SystemView::Star(v) => {
                 let field = crate::hydro::tracers::PointFluid { grid: &v.fz.grid, fluid: &v.fz.fluid };
-                self.step_on(&field, next, every, cx)
+                self.step_on(&field, next, every, cx).map_err(Into::into)
             }
             SystemView::FluidTree(v) => {
                 let ft = &v.ft;
-                self.step_on(ft, next, every, cx)
+                self.step_on(ft, next, every, cx).map_err(Into::into)
             }
             _ => unreachable!("tracers ride on a fluid"),
         }
@@ -244,8 +244,8 @@ impl Observer for Tracers {
     fn save(&self) -> Vec<f64> {
         self.0.to_f64s()
     }
-    fn restore(&mut self, v: &[f64], _mode: Restore) -> Result<(), String> {
-        self.0.restore(v)
+    fn restore(&mut self, v: &[f64], _mode: Restore) -> crate::Result<()> {
+        self.0.restore(v).map_err(Into::into)
     }
 }
 
@@ -315,7 +315,7 @@ fn build(rf: &RunFile, name: &str, reg: &crate::run::registry::Registry, log: &m
             return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon, fields, tracers)", o.kind));
         }
     }
-    crate::run::runner::validate_in(rf, reg)?;
+    crate::run::runner::validate_in(rf, reg).map_err(|e| e.or_kind(crate::Error::run_file))?;
     let g = &rf.grid;
     let tov = Tov::solve_eos(&eos, k, rho_c);
     let half = (g.points - 1) as f64 / 2.0 * g.spacing;
@@ -462,7 +462,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         out.set_attr(k, v);
     }
     out.set_attr("star", &star);
-    let ext = reg.ext_observers(rf, SystemKind::PointStar, name, out_dir, None)?;
+    let ext = reg.ext_observers(rf, SystemKind::PointStar, name, out_dir, None).or_kind(crate::Error::run_file)?;
     let mut slots = observers(rf, name, out_dir, &mut out, ext)?;
     let excision_lapse = fz.fluid.excision_lapse;
     let mut sys = PointStar { centre: (rf.grid.points - 1) / 2, fz, gpu: None, make_gpu: None, cowling: rf.evolution.cowling, first: 0, half, excision_lapse, name: name.to_string() };

@@ -151,9 +151,9 @@ fn six_fields_are_not_taken_for_maxwell() {
         println!("{what}: {e}");
     };
     let six = || -> Arc<dyn Matter> { Arc::new(SixDecayingFields) };
-    refused("GpuZ4c::for_grid", GpuZ4c::for_grid(&grid(six()), Storage::Rk4).map(|_| ()));
-    refused("GpuRefinedTree::new", GpuRefinedTree::new(&tree(six())).map(|_| ()));
-    refused("GpuRefined::new", crate::GpuRefined::new(&numerical_relativity::mesh::refinement::Refined::new(vec![grid(six())])).map(|_| ()));
+    refused("GpuZ4c::for_grid", GpuZ4c::for_grid(&grid(six()), Storage::Rk4).map(|_| ()).map_err(Into::into));
+    refused("GpuRefinedTree::new", GpuRefinedTree::new(&tree(six())).map(|_| ()).map_err(Into::into));
+    refused("GpuRefined::new", crate::GpuRefined::new(&numerical_relativity::mesh::refinement::Refined::new(vec![grid(six())])).map(|_| ()).map_err(Into::into));
     let periodic = Z4cGrid::new_with_matter(13, 0.4, Z4cBoundary::Periodic, six());
     refused("GpuPeriodic::of_grid", crate::cosmology::GpuPeriodic::of_grid(&periodic, p, 0.1).map(|_| ()));
     refused("GpuZ4cEvolver::new", GpuZ4cEvolver::new(grid(six()), p, Integrator::Rk4, 0.1, None).map(|_| ()).map_err(|e| e.to_string()));
@@ -318,8 +318,8 @@ fn radiative_evolvers_refuse_a_periodic_grid() {
         let e = r.expect_err(what);
         assert!(e.contains("[grid] boundary = \"periodic\""), "{what}: {e}");
     };
-    refused("GpuZ4c::for_grid", GpuZ4c::for_grid(&grid(), Storage::Rk4).map(|_| ()));
-    refused("GpuRefinedTree::new", GpuRefinedTree::new(&RefinedTree::new(vec![vec![(grid(), [0.0; 3])]]).unwrap()).map(|_| ()));
+    refused("GpuZ4c::for_grid", GpuZ4c::for_grid(&grid(), Storage::Rk4).map(|_| ()).map_err(Into::into));
+    refused("GpuRefinedTree::new", GpuRefinedTree::new(&RefinedTree::new(vec![vec![(grid(), [0.0; 3])]]).unwrap()).map(|_| ()).map_err(Into::into));
     refused("GpuZ4cEvolver::new", GpuZ4cEvolver::new(grid(), p, Integrator::Rk4, 0.1, None).map(|_| ()).map_err(|e| e.to_string()));
     refused("RamExpansionZ4cEvolver::new", RamExpansionZ4cEvolver::new(grid(), p, 0.1, 6, None).map(|_| ()).map_err(|e| e.to_string()));
 }

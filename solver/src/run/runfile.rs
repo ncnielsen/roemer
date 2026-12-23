@@ -201,6 +201,7 @@
 //! Refinement boxes are centred on `centre`; with `follow` they move with the punctures (whole cells
 //! of their parent at a time).
 
+use crate::error::ResultExt;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -1423,12 +1424,12 @@ pub fn parse(text_in: &str) -> crate::Result<RunFile> {
 /// kinds, top-level tables, observers; [`crate::run::registry`]). A file without an extension's pieces reads the same as
 /// with [`parse`]. Format 3 is read as it is; format 2 is first upgraded to format 3 ([`upgrade::upgrade_2_to_3`]),
 /// and gives the same parsed file, and so the same checkpoint identities, as before.
-/// An error is a [`crate::Error::RunFile`].
+/// An error is a [`crate::Error::RunFile`], or of the kind that an extension's function named.
 pub fn parse_with(text_in: &str, reg: &crate::run::registry::Registry) -> crate::Result<RunFile> {
-    parse_with_s(text_in, reg).map_err(crate::Error::run_file)
+    parse_with_s(text_in, reg).or_kind(crate::Error::run_file)
 }
 
-fn parse_with_s(text_in: &str, reg: &crate::run::registry::Registry) -> Result<RunFile, String> {
+fn parse_with_s(text_in: &str, reg: &crate::run::registry::Registry) -> crate::Result<RunFile> {
     let root: toml::Table = text_in.parse().map_err(|e| format!("TOML: {e}"))?;
     match root.get("format") {
         Some(toml::Value::Integer(3)) => {
@@ -1442,8 +1443,8 @@ fn parse_with_s(text_in: &str, reg: &crate::run::registry::Registry) -> Result<R
             let root: toml::Table = up.text.parse().map_err(|e| format!("TOML (format 2 upgraded to 3): {e}"))?;
             parse_table(&root, reg, &up.compat)
         }
-        Some(v) => Err(format!("format = {v}: this reader handles format 3 and format 2 (upgraded as it is read)")),
-        None => Err(format!("format = {FORMAT} is missing")),
+        Some(v) => Err(format!("format = {v}: this reader handles format 3 and format 2 (upgraded as it is read)").into()),
+        None => Err(format!("format = {FORMAT} is missing").into()),
     }
 }
 
@@ -1453,7 +1454,7 @@ pub fn format_of(text_in: &str) -> Option<i64> {
 }
 
 /// A format-3 file's table, read (`compat`: what its format-2 original said that format 3 cannot).
-fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat: &upgrade::Compat) -> Result<RunFile, String> {
+fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat: &upgrade::Compat) -> crate::Result<RunFile> {
     // the extensions' tables: checked against their keys and built (checks only), kept unparsed
     let mut sections = BTreeMap::new();
     for (k, v) in root {
@@ -1464,10 +1465,10 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             Some((e, build)) => {
                 let t = v.as_table().ok_or_else(|| format!("[{k}] must be a table"))?;
                 crate::run::registry::check_keys(t, k, "", e.keys, &[])?;
-                build(t).map_err(|err| format!("[{k}] {err}"))?;
+                build(t).map_err(|e| e.map_message(|m| format!("[{k}] {m}")))?;
                 sections.insert(k.clone(), t.clone());
             }
-            None => return Err(reg.unknown_section(k)),
+            None => return Err(reg.unknown_section(k).into()),
         }
     }
     // the fluid (read first: its equation of state goes into the stars of [initial_data])
@@ -1516,7 +1517,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     let periodic = match boundary {
         "radiative" => false,
         "periodic" => true,
-        b => return Err(format!("[grid] boundary: '{b}' (radiative or periodic)")),
+        b => return Err(format!("[grid] boundary: '{b}' (radiative or periodic)").into()),
     };
     let grid = GridSpec {
         spacing: num(g, "grid", "spacing", None)?,
@@ -1550,7 +1551,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             _ => return Err("[grid.chains] common_points applies to from ≥ 2 (the last single box above the chains; with from = 1 that is level 1: use [grid] points)".into()),
         }
         if grid.common_points < 9 || grid.common_points % 4 != 1 {
-            return Err(format!("[grid.chains] common_points = {}: use at least 9 and ≡ 1 (mod 4)", grid.common_points));
+            return Err(format!("[grid.chains] common_points = {}: use at least 9 and ≡ 1 (mod 4)", grid.common_points).into());
         }
     }
     if let Some(c) = grid.chains_from {
@@ -1558,10 +1559,10 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             return Err("[grid.chains]: the chains follow their punctures; leave out [grid] follow".into());
         }
         if c < 1 || c >= grid.levels {
-            return Err(format!("[grid.chains] from = {c}: use 1 ≤ from < levels (levels = {})", grid.levels));
+            return Err(format!("[grid.chains] from = {c}: use 1 ≤ from < levels (levels = {})", grid.levels).into());
         }
         if grid.chain_points < 9 || grid.chain_points % 4 != 1 {
-            return Err(format!("[grid.chains] points = {}: use at least 9 and ≡ 1 (mod 4)", grid.chain_points));
+            return Err(format!("[grid.chains] points = {}: use at least 9 and ≡ 1 (mod 4)", grid.chain_points).into());
         }
     }
     if let Some(a) = adaptive {
@@ -1575,7 +1576,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
         let from = int(a, SEC, "from", Some(grid.chains_from.unwrap_or(1)))?;
         if from < 1 || from >= grid.levels {
-            return Err(format!("[grid.adaptive] from = {from}: use 1 ≤ from < levels (levels = {})", grid.levels));
+            return Err(format!("[grid.adaptive] from = {from}: use 1 ≤ from < levels (levels = {})", grid.levels).into());
         }
         let criterion = crate::mesh::refinement_tree::RefineCriterion::parse(text(a, SEC, "criterion", "chi_gradient")?).map_err(|e| format!("[grid.adaptive] {e}"))?;
         let settings = crate::mesh::refinement_tree::RegridSettings {
@@ -1602,22 +1603,22 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
         for (k, v) in [("min_box", s.min_box), ("puncture_points", spec.puncture_points)] {
             if (k == "min_box" || v > 0) && (v < 9 || v % 4 != 1) {
-                return Err(format!("[grid.adaptive] {k} = {v}: use at least 9 and ≡ 1 (mod 4)"));
+                return Err(format!("[grid.adaptive] {k} = {v}: use at least 9 and ≡ 1 (mod 4)").into());
             }
         }
         if s.max_box > 0 && s.max_box < s.min_box {
-            return Err(format!("[grid.adaptive] max_box = {} is below min_box = {}", s.max_box, s.min_box));
+            return Err(format!("[grid.adaptive] max_box = {} is below min_box = {}", s.max_box, s.min_box).into());
         }
         grid.adaptive = Some(spec);
     }
     if grid.follow.is_some() && (grid.levels < 2 || grid.follow_from < 1 || grid.follow_from >= grid.levels) {
-        return Err(format!("[grid] follow needs refined levels and 1 ≤ follow_from < levels (levels = {}, follow_from = {})", grid.levels, grid.follow_from));
+        return Err(format!("[grid] follow needs refined levels and 1 ≤ follow_from < levels (levels = {}, follow_from = {})", grid.levels, grid.follow_from).into());
     }
     if grid.spacing <= 0.0 || grid.points < 9 || grid.levels == 0 {
         return Err("[grid] needs spacing > 0, points ≥ 9 and levels ≥ 1".into());
     }
     if grid.levels > 1 && grid.points % 4 != 1 {
-        return Err(format!("[grid] points = {}: refined levels need points ≡ 1 (mod 4)", grid.points));
+        return Err(format!("[grid] points = {}: refined levels need points ≡ 1 (mod 4)", grid.points).into());
     }
     if grid.levels > 1 && periodic {
         return Err("[grid] refinement needs the radiative boundary".into());
@@ -1629,7 +1630,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     if reg.initial_data_entry(kind).is_some_and(|e| e.build.is_none()) || kind == crate::initial_data::fuka::KIND {
         for k in ["rho_atm", "initial_gauge"].into_iter().chain((kind == "tov").then_some("velocity")).chain((kind == "xcts").then_some("black_hole")) {
             if id.contains_key(k) {
-                return Err(format!("[initial_data] kind = \"{kind}\": unknown key '{k}'{}", upgrade::hint("initial_data", k)));
+                return Err(format!("[initial_data] kind = \"{kind}\": unknown key '{k}'{}", upgrade::hint("initial_data", k)).into());
             }
         }
     }
@@ -1639,10 +1640,10 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     let (gauge_from_data, pre_collapsed) = match text(ga, "gauge", "initial", "")? {
         "" => (data_gauge, false),
         "from-data" if data_gauge => (true, false),
-        "from-data" => return Err(format!("[gauge] initial = \"from-data\": the initial data of kind = \"{kind}\" have no lapse and shift of their own; use \"one\" or \"pre-collapsed\"")),
+        "from-data" => return Err(format!("[gauge] initial = \"from-data\": the initial data of kind = \"{kind}\" have no lapse and shift of their own; use \"one\" or \"pre-collapsed\"").into()),
         "one" => (false, false),
         "pre-collapsed" => (false, true),
-        v => return Err(format!("[gauge] initial: '{v}' (\"one\", \"pre-collapsed\"{})", if data_gauge { ", or \"from-data\": the data's lapse and shift, the default here" } else { "" })),
+        v => return Err(format!("[gauge] initial: '{v}' (\"one\", \"pre-collapsed\"{})", if data_gauge { ", or \"from-data\": the data's lapse and shift, the default here" } else { "" }).into()),
     };
     // a format-2 file's initial_lapse = "pre-collapsed" with the data's gauge (no effect; part of the identity)
     let pre_collapsed = pre_collapsed || compat.pre_collapsed_with_data_gauge;
@@ -1670,7 +1671,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             let solver = match text(id, "initial_data", "solver", "finite-difference")? {
                 "finite-difference" => {
                     if let Some(k) = ["n_a", "n_b", "n_phi"].iter().find(|k| id.contains_key(**k)) {
-                        return Err(format!("[initial_data] {k} applies to solver = \"spectral\" only"));
+                        return Err(format!("[initial_data] {k} applies to solver = \"spectral\" only").into());
                     }
                     PunctureSolver::FiniteDifference
                 }
@@ -1684,7 +1685,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                     r.check().map_err(|e| format!("[initial_data] {e}"))?;
                     PunctureSolver::Spectral(r)
                 }
-                other => return Err(format!("[initial_data] solver = \"{other}\": use \"finite-difference\" or \"spectral\"")),
+                other => return Err(format!("[initial_data] solver = \"{other}\": use \"finite-difference\" or \"spectral\"").into()),
             };
             let list = match id.get("puncture") {
                 Some(toml::Value::Array(a)) if !a.is_empty() => a,
@@ -1692,7 +1693,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             };
             let ps = puncture_list(list, "puncture")?;
             if matches!(solver, PunctureSolver::Spectral(_)) && ps.len() > 2 {
-                return Err(format!("[initial_data] solver = \"spectral\" takes one or two punctures, not {}", ps.len()));
+                return Err(format!("[initial_data] solver = \"spectral\" takes one or two punctures, not {}", ps.len()).into());
             }
             InitialDataSpec::Punctures(ps, solver)
         }
@@ -1710,13 +1711,13 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             };
             if let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity, .. } = t {
                 if velocity.abs() >= 0.5 {
-                    return Err(format!("[initial_data] tov: radial_velocity = {velocity}: use |radial_velocity| < 0.5"));
+                    return Err(format!("[initial_data] tov: radial_velocity = {velocity}: use |radial_velocity| < 0.5").into());
                 }
                 if !(pressure_factor > 0.5 && pressure_factor < 1.5) {
-                    return Err(format!("[initial_data] tov: pressure_factor = {pressure_factor}: use a value near 1 (0.5 to 1.5)"));
+                    return Err(format!("[initial_data] tov: pressure_factor = {pressure_factor}: use a value near 1 (0.5 to 1.5)").into());
                 }
                 if !(k > 0.0 && gamma > 1.0 && rho_c > 0.0 && rho_atm > 0.0 && rho_atm < rho_c) {
-                    return Err(format!("[initial_data] tov: need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {k}, gamma = {gamma}, rho_c = {rho_c}, [fluid.atmosphere] rho_atm = {rho_atm})"));
+                    return Err(format!("[initial_data] tov: need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {k}, gamma = {gamma}, rho_c = {rho_c}, [fluid.atmosphere] rho_atm = {rho_atm})").into());
                 }
             }
             t
@@ -1743,17 +1744,17 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                     velocity: if t.contains_key("velocity") { vec3(t, &sec, "velocity")? } else { [0.0; 3] },
                 };
                 if !(st.k > 0.0 && st.rho_c > rho_atm) {
-                    return Err(format!("[[{sec}]] need k > 0 and rho_c > rho_atm (got k = {}, rho_c = {})", st.k, st.rho_c));
+                    return Err(format!("[[{sec}]] need k > 0 and rho_c > rho_atm (got k = {}, rho_c = {})", st.k, st.rho_c).into());
                 }
                 let v2: f64 = st.velocity.iter().map(|v| v * v).sum();
                 if v2 >= 0.81 {
-                    return Err(format!("[[{sec}]] velocity {:?}: use a speed below 0.9", st.velocity));
+                    return Err(format!("[[{sec}]] velocity {:?}: use a speed below 0.9", st.velocity).into());
                 }
                 stars.push(st);
             }
             checks::bodies(list, "star")?;
             if !(gamma > 1.0 && rho_atm > 0.0) {
-                return Err(format!("[initial_data] stars: need gamma > 1 and [fluid.atmosphere] rho_atm > 0 (got gamma = {gamma}, rho_atm = {rho_atm})"));
+                return Err(format!("[initial_data] stars: need gamma > 1 and [fluid.atmosphere] rho_atm > 0 (got gamma = {gamma}, rho_atm = {rho_atm})").into());
             }
             InitialDataSpec::Stars { gamma, rho_atm, stars, eos: eos.clone() }
         }
@@ -1768,7 +1769,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                 None => None,
                 Some(toml::Value::Table(t)) => {
                     if t.contains_key("rho_atm") {
-                        return Err(format!("[initial_data.star]: unknown key 'rho_atm'{}", upgrade::hint("initial_data.star", "rho_atm")));
+                        return Err(format!("[initial_data.star]: unknown key 'rho_atm'{}", upgrade::hint("initial_data.star", "rho_atm")).into());
                     }
                     check_keys(t, "initial_data.star", &["k", "gamma", "rho_c"])?;
                     no_polytrope_keys(t, "initial_data.star", &["k", "gamma"], &eos)?;
@@ -1780,7 +1781,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                         rho_atm: atm,
                     };
                     if !(st.k > 0.0 && st.gamma > 1.0 && st.rho_c > 0.0 && st.rho_atm > 0.0 && st.rho_atm < st.rho_c) {
-                        return Err(format!("[initial_data.star] need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {}, gamma = {}, rho_c = {}, [fluid.atmosphere] rho_atm = {})", st.k, st.gamma, st.rho_c, st.rho_atm));
+                        return Err(format!("[initial_data.star] need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {}, gamma = {}, rho_c = {}, [fluid.atmosphere] rho_atm = {})", st.k, st.gamma, st.rho_c, st.rho_atm).into());
                     }
                     Some(st)
                 }
@@ -1793,11 +1794,11 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             }
             let lapse_at_puncture = num(id, "initial_data", "lapse_at_puncture", Some(0.0))?;
             if !(0.0..=1.0).contains(&lapse_at_puncture) {
-                return Err(format!("[initial_data] lapse_at_puncture = {lapse_at_puncture}: use 0 to 1"));
+                return Err(format!("[initial_data] lapse_at_puncture = {lapse_at_puncture}: use 0 to 1").into());
             }
             let tolerance = num(id, "initial_data", "tolerance", Some(1e-10))?;
             if !(tolerance > 0.0 && tolerance < 1e-3) {
-                return Err(format!("[initial_data] tolerance = {tolerance}: use 0 < tolerance < 1e-3"));
+                return Err(format!("[initial_data] tolerance = {tolerance}: use 0 < tolerance < 1e-3").into());
             }
             InitialDataSpec::Xcts(XctsSpec { black_holes, star, omega: vec3(id, "initial_data", "omega")?, lapse_at_puncture, tolerance, solved_gauge: gauge_from_data })
         }
@@ -1818,7 +1819,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                     }
                 }
             }
-            build(&t).map_err(|err| format!("[initial_data] {other}: {err}"))?;
+            build(&t).map_err(|e| e.prefixed(format!("[initial_data] {other}")))?;
             InitialDataSpec::Other { kind: other.to_string(), table: t }
         }
     };
@@ -1833,7 +1834,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         "gamma-driver" => Shift::gamma_driver(DEFAULT_ETA),
         "harmonic" => Shift::Harmonic,
         "frozen" => Shift::Frozen,
-        s => return Err(format!("[gauge] shift: '{s}' (gamma-driver, harmonic, frozen)")),
+        s => return Err(format!("[gauge] shift: '{s}' (gamma-driver, harmonic, frozen)").into()),
     };
     let pre = pre_collapsed;
     let formulation = text(ev, "evolution", "formulation", "z4c")?;
@@ -1850,7 +1851,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     } else {
         // BSSN has no Θ and so no constraint damping: a κ would be silently ignored
         if let Some(k) = ["kappa1", "kappa2"].into_iter().find(|k| dt.contains_key(*k)) {
-            return Err(format!("[evolution.damping] {k}: BSSN (formulation = \"bssn\") has no constraint damping"));
+            return Err(format!("[evolution.damping] {k}: BSSN (formulation = \"bssn\") has no constraint damping").into());
         }
         Damping::NONE
     };
@@ -1965,11 +1966,11 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             evolution.courant * grid.spacing,
             eta * evolution.courant * grid.spacing,
             2.0 / (evolution.courant * grid.spacing)
-        ));
+        ).into());
     }
     if !initial_data.is_star() {
         if let Some(k) = fl.keys().next() {
-            return Err(format!("[fluid] {k}: the [fluid] table applies to fluids (initial_data kind = \"tov\", \"stars\", \"lorene\", or \"xcts\" with a star) only"));
+            return Err(format!("[fluid] {k}: the [fluid] table applies to fluids (initial_data kind = \"tov\", \"stars\", \"lorene\", or \"xcts\" with a star) only").into());
         }
     }
     if let Some(m) = &evolution.mhd {
@@ -1995,7 +1996,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             _ if initial_data.imported().is_some() => {
                 let x = initial_data.imported().expect("imported data");
                 if x.star_centres.is_empty() {
-                    return Err(format!("[grid] follow with kind = \"{}\" needs the stars' centres: two [[initial_data.star_centre]] entries ({} prints them)", x.kind(), x.centres_command()));
+                    return Err(format!("[grid] follow with kind = \"{}\" needs the stars' centres: two [[initial_data.star_centre]] entries ({} prints them)", x.kind(), x.centres_command()).into());
                 }
                 x.star_centres.len()
             }
@@ -2004,7 +2005,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         if let Follow::Puncture(k) = f {
             if k > n {
                 let what = if initial_data.is_star() { "stars" } else { "punctures" };
-                return Err(format!("[grid] follow = {k}, but there are {n} {what}"));
+                return Err(format!("[grid] follow = {k}, but there are {n} {what}").into());
             }
         }
     }
@@ -2022,11 +2023,11 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     if let Some(a) = evolution.fluid_excision_lapse
         && !(0.0..1.0).contains(&a)
     {
-        return Err(format!("[fluid] excision_lapse = {a}: use 0 (off) up to below 1 (0.2 is the usual choice)"));
+        return Err(format!("[fluid] excision_lapse = {a}: use 0 (off) up to below 1 (0.2 is the usual choice)").into());
     }
     if initial_data.is_star() && grid.levels != 1 {
         if matches!(initial_data, InitialDataSpec::Xcts(_)) {
-            return Err(format!("[grid] levels = {}: an XCTS star runs on one level (its solve is on one grid); kind = \"tov\" or \"stars\" run on refined levels", grid.levels));
+            return Err(format!("[grid] levels = {}: an XCTS star runs on one level (its solve is on one grid); kind = \"tov\" or \"stars\" run on refined levels", grid.levels).into());
         }
         if grid.adaptive.is_some() {
             return Err("[grid.adaptive]: adaptive refinement is not available with fluids; use fixed or moving boxes ([grid] follow, [grid.chains])".into());
@@ -2045,7 +2046,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                 let kind = text(t, &sec, "kind", "")?;
                 if reg.observer_entry(kind).is_none() {
                     let kinds = reg.observer_kinds();
-                    return Err(format!("[[{sec}]] kind: '{kind}'{} (one of {})", crate::run::registry::suggestion(kind, kinds.iter().copied()), kinds.join(", ")));
+                    return Err(format!("[[{sec}]] kind: '{kind}'{} (one of {})", crate::run::registry::suggestion(kind, kinds.iter().copied()), kinds.join(", ")).into());
                 }
                 let every = num(t, &sec, "every", Some(1.0))?;
                 let keys = t.iter().filter(|(k, _)| k.as_str() != "kind" && k.as_str() != "every").map(|(k, v)| (k.clone(), v.clone())).collect();
@@ -2058,7 +2059,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     }
     let rf = RunFile { grid, initial_data, gauge, evolution, device: DeviceSpec { kind: device, cards, memory }, observe, sections };
     if let Some(e) = crate::run::cards::refusal(&rf) {
-        return Err(e);
+        return Err(e.into());
     }
     reg.check_pieces(&rf)?;
     Ok(rf)

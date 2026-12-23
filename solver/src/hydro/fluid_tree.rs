@@ -337,7 +337,11 @@ impl FluidTree {
     /// atmosphere, scheme and its ghost layers), primitives from `prim` (global coordinates) at the cells' centres; the
     /// coarse cells under finer boxes then take their children's mean, so that the levels agree from the start. The
     /// spacetime evolves with the Z4c parameters `params` and the dissipation `eps_ko`, or stays fixed (`cowling`).
-    pub fn new(tree: RefinedTree, opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> Result<Self, String> {
+    pub fn new(tree: RefinedTree, opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> crate::Result<Self> {
+        Self::new_s(tree, opts, prim, params, eps_ko, cowling).map_err(crate::Error::initial_data)
+    }
+
+    fn new_s(tree: RefinedTree, opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> Result<Self, String> {
         let scheme = opts.scheme;
         let g = scheme.ghost();
         for (l, lv) in tree.levels.iter().enumerate() {
@@ -373,7 +377,7 @@ impl FluidTree {
     #[allow(clippy::too_many_arguments)]
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn with_scheme(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool, scheme: FluidScheme) -> Result<Self, String> {
-        Self::new(tree, FluidOptions::new(eos, rho_atm).with_scheme(scheme), prim, params, eps_ko, cowling)
+        Self::new(tree, FluidOptions::new(eos, rho_atm).with_scheme(scheme), prim, params, eps_ko, cowling).map_err(Into::into)
     }
 
     /// As [`FluidTree::new`] with the atmosphere's treatment `atm` and the numerical scheme `scheme`.
@@ -381,7 +385,7 @@ impl FluidTree {
     #[allow(clippy::too_many_arguments)]
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn with_atmosphere(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, atm: Atmosphere, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool, scheme: FluidScheme) -> Result<Self, String> {
-        Self::new(tree, FluidOptions::new(eos, rho_atm).with_atmosphere(atm).with_scheme(scheme), prim, params, eps_ko, cowling)
+        Self::new(tree, FluidOptions::new(eos, rho_atm).with_atmosphere(atm).with_scheme(scheme), prim, params, eps_ko, cowling).map_err(Into::into)
     }
 
     /// The fluid's options (those of its coarsest box; every box has the same).
@@ -401,7 +405,11 @@ impl FluidTree {
     /// Set Y_e of every cell from `ye(x)` (global cell centres; a tabulated EOS), the conserved variables from the
     /// primitives, then the coarse cells under finer boxes from their children, as at the start: for initial data
     /// whose Y_e is not the cold slice's β-equilibrium (tests).
-    pub fn set_ye(&mut self, ye: impl Fn([f64; 3]) -> f64) -> Result<(), String> {
+    pub fn set_ye(&mut self, ye: impl Fn([f64; 3]) -> f64) -> crate::Result<()> {
+        self.set_ye_s(ye).map_err(crate::Error::initial_data)
+    }
+
+    fn set_ye_s(&mut self, ye: impl Fn([f64; 3]) -> f64) -> Result<(), String> {
         self.set_ye_with(|x, _, _| ye(x))
     }
 
@@ -1197,7 +1205,11 @@ impl FluidTree {
 
     /// Move the boxes of levels `from`.. toward `target` ([`RefinedTree::follow_to`]: whole parent cells, merged
     /// when they meet) and rebuild the fluids of the boxes that changed. Returns whether anything moved.
-    pub fn follow_to(&mut self, from: usize, target: FollowTarget) -> Result<bool, String> {
+    pub fn follow_to(&mut self, from: usize, target: FollowTarget) -> crate::Result<bool> {
+        self.follow_to_s(from, target).map_err(crate::Error::numerics)
+    }
+
+    fn follow_to_s(&mut self, from: usize, target: FollowTarget) -> Result<bool, String> {
         if !self.tree.needs_follow_to(from, target) {
             return Ok(false);
         }

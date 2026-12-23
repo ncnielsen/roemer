@@ -184,7 +184,11 @@ impl RefinedTree {
     /// centre. Level 0 must be one box; every finer box needs n ≡ 1 (mod 4), half the spacing of the level
     /// above, a centre on that level's grid, and a parent there that contains it. Overlapping boxes of a
     /// level are merged.
-    pub fn new(levels: Vec<Vec<(Z4cGrid, [f64; 3])>>) -> Result<Self, String> {
+    pub fn new(levels: Vec<Vec<(Z4cGrid, [f64; 3])>>) -> crate::Result<Self> {
+        Self::new_s(levels).map_err(|message| crate::Error::Config { message })
+    }
+
+    fn new_s(levels: Vec<Vec<(Z4cGrid, [f64; 3])>>) -> Result<Self, String> {
         if levels.is_empty() || levels[0].len() != 1 {
             return Err("level 0 must be exactly one box".into());
         }
@@ -416,15 +420,19 @@ impl RefinedTree {
     /// Move the boxes of levels `from`.. toward the punctures they contain (the mean of those, after a merge),
     /// each by whole cells of its parent, coarsest level first; boxes that would overlap are merged. Returns
     /// whether anything changed, or an error when a box would leave its parent.
-    pub fn follow(&mut self, from: usize, punctures: &[[f64; 3]]) -> Result<bool, String> {
-        self.follow_to(from, FollowTarget::Punctures(punctures))
+    pub fn follow(&mut self, from: usize, punctures: &[[f64; 3]]) -> crate::Result<bool> {
+        self.follow_s(from, punctures).map_err(crate::Error::numerics)
+    }
+
+    fn follow_s(&mut self, from: usize, punctures: &[[f64; 3]]) -> Result<bool, String> {
+        self.follow_to(from, FollowTarget::Punctures(punctures)).map_err(Into::into)
     }
 
     /// Move every box of levels `from`.. toward one `target` (the chain behaviour of [`Refined::follow`]:
     /// `[grid] follow` in run files).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn follow_target(&mut self, from: usize, target: [f64; 3]) -> Result<bool, String> {
-        self.follow_to(from, FollowTarget::Point(target))
+        self.follow_to(from, FollowTarget::Point(target)).map_err(Into::into)
     }
 
     /// Whether [`RefinedTree::follow`] would move anything.
@@ -487,7 +495,11 @@ impl RefinedTree {
 
     /// Move the boxes of levels `from`.. toward `target`: [`RefinedTree::follow`] or
     /// [`RefinedTree::follow_target`].
-    pub fn follow_to(&mut self, from: usize, target: FollowTarget) -> Result<bool, String> {
+    pub fn follow_to(&mut self, from: usize, target: FollowTarget) -> crate::Result<bool> {
+        self.follow_to_s(from, target).map_err(crate::Error::numerics)
+    }
+
+    fn follow_to_s(&mut self, from: usize, target: FollowTarget) -> Result<bool, String> {
         self.follow_with(from, |n| target.of(n))
     }
 

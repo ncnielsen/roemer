@@ -55,7 +55,11 @@ pub struct GpuRefined {
 
 impl GpuRefined {
     /// The hierarchy `r` (its levels' fields, time, origins and time history) on the GPU.
-    pub fn new(r: &Refined) -> Result<Self, String> {
+    pub fn new(r: &Refined) -> numerical_relativity::Result<Self> {
+        Self::new_s(r).map_err(numerical_relativity::Error::device)
+    }
+
+    fn new_s(r: &Refined) -> Result<Self, String> {
         let g0 = &r.levels[0];
         let mut l0 = GpuZ4c::for_grid(g0, Storage::Rk4)?;
         l0.set_radpower(g0.radpower())?;
@@ -85,7 +89,11 @@ impl GpuRefined {
 
     /// Replace the GPU state by `r`'s (after a move or a restart from a checkpoint): fields, time,
     /// origins and time history; the band stencils are recomputed.
-    pub fn upload_from(&mut self, r: &Refined) -> Result<(), String> {
+    pub fn upload_from(&mut self, r: &Refined) -> numerical_relativity::Result<()> {
+        self.upload_from_s(r).map_err(numerical_relativity::Error::device)
+    }
+
+    fn upload_from_s(&mut self, r: &Refined) -> Result<(), String> {
         assert_eq!(r.levels.len(), self.levels.len(), "the number of levels is fixed");
         let (t, origins, older) = r.checkpoint_state();
         for (z, g) in self.levels.iter_mut().zip(&r.levels) {
@@ -128,7 +136,11 @@ impl GpuRefined {
 
     /// Copy the GPU state into `r` (fields, time, origins, time history), e.g. for observers or a
     /// checkpoint.
-    pub fn download_into(&self, r: &mut Refined) -> Result<(), String> {
+    pub fn download_into(&self, r: &mut Refined) -> numerical_relativity::Result<()> {
+        self.download_into_s(r).map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_into_s(&self, r: &mut Refined) -> Result<(), String> {
         for (z, g) in self.levels.iter().zip(r.levels.iter_mut()) {
             z.download_state(g.raw_mut())?;
         }
@@ -216,7 +228,11 @@ impl GpuRefined {
     }
 
     /// One step of the coarsest level by dt (level l takes 2^l steps), as `Refined::step`.
-    pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
+        self.step_s(dt, params, eps_ko).map_err(numerical_relativity::Error::device)
+    }
+
+    fn step_s(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
         self.advance(0, dt, params, eps_ko, 0.0, 0.0)?;
         self.t += dt;
         Ok(())

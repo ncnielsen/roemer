@@ -72,7 +72,7 @@ fn uniform(sizes: &[usize], blocks: &[usize], seconds: f64) -> Res<()> {
     for &n in sizes {
         let g = grid(n);
         let mut one = GpuZ4c::new(n, 0.1, 22, g.raw())?;
-        let t = time(&mut one, seconds, |z| z.step_rk4(1e-4, &p, EPS), |z| z.synchronize())?;
+        let t = time(&mut one, seconds, |z| z.step_rk4(1e-4, &p, EPS).map_err(Into::into), |z| z.synchronize())?;
         println!("uniform {n}³, one box: {:.2} ns per point and stage", ns(t, n * n * n));
         drop(one);
         let tree = RefinedTree::new(vec![vec![(g, [0.0; 3])]])?;
@@ -116,7 +116,7 @@ fn trees(points: usize, chain: usize, merged: usize, levels: usize, blocks: &[us
         println!("R1's boxes {name}: {boxes:?}, {:.1} M point-steps per coarse step", work as f64 / 1e6);
         let mut one = GpuRefinedTree::new(&t)?;
         let sync = |g: &GpuRefinedTree| g.synchronize();
-        let s = time(&mut one, seconds, |g| g.step(1e-3, &p, EPS), sync)?;
+        let s = time(&mut one, seconds, |g| g.step(1e-3, &p, EPS).map_err(Into::into), sync)?;
         let m = moves(&mut one, &t, &holes, sync)?;
         println!("  one card's tree: {s:.3} s per coarse step, {:.2} ns per point and stage; {:.1} ms to move the boxes", ns(s, work), 1e3 * m);
         drop(one);
@@ -136,7 +136,7 @@ fn sustained(n: usize, minutes: f64) -> Res<()> {
     let mut z = GpuZ4c::new(n, 0.1, 22, grid(n).raw())?;
     let start = Instant::now();
     while start.elapsed().as_secs_f64() < 60.0 * minutes {
-        let t = time(&mut z, 10.0f64.min(20.0 * minutes), |z| z.step_rk4(1e-6, &p, EPS), |z| z.synchronize())?;
+        let t = time(&mut z, 10.0f64.min(20.0 * minutes), |z| z.step_rk4(1e-6, &p, EPS).map_err(Into::into), |z| z.synchronize())?;
         println!("sustained, {n}³, after {:.0} s: {:.2} ns per point and stage", start.elapsed().as_secs_f64(), ns(t, n * n * n));
     }
     Ok(())

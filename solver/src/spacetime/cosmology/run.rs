@@ -120,7 +120,7 @@ impl InitialData for CosmoData {
     }
     /// The initial state on the one periodic box (for `roemer check --data` and [`crate::run::runner::build`]; the run
     /// itself evolves a [`CosmoEvolver`]).
-    fn fill_tree(&self, r: &mut crate::mesh::refinement_tree::RefinedTree, cx: &FillCx) -> Result<(), String> {
+    fn fill_tree(&self, r: &mut crate::mesh::refinement_tree::RefinedTree, cx: &FillCx) -> crate::Result<()> {
         let spec = CosmologySpec::of(cx.rf)?;
         let ev = initial_state(cx.rf, &spec);
         let one = r.levels.len() == 1;
@@ -169,9 +169,9 @@ impl Physics for CosmoTable {
     fn describe(&self) -> String {
         format!("cosmological lapse with μ_L = {}, C_H = {}{}", self.mu_l, self.hubble_courant, if self.exterior.is_some() { ", FLRW exterior" } else { "" })
     }
-    fn check(&self, rf: &RunFile) -> Result<(), String> {
+    fn check(&self, rf: &RunFile) -> crate::Result<()> {
         if !is_cosmological(rf) {
-            return Err(format!("applies to [initial_data] kind = {}", KINDS.map(|k| format!("\"{k}\"")).join(" or ")));
+            return Err(format!("applies to [initial_data] kind = {}", KINDS.map(|k| format!("\"{k}\"")).join(" or ")).into());
         }
         Ok(())
     }
@@ -422,7 +422,7 @@ impl System for CosmoSystem {
     fn save(&mut self) -> Result<Vec<Section>, String> {
         Ok(vec![Section::f64(STATE, 1, self.ev.grid.raw().to_vec())])
     }
-    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> crate::Result<()> {
         let v = ck.section(STATE).and_then(|s| s.as_f64()).ok_or("no cosmology.state section")?;
         if v.len() != self.ev.grid.raw().len() {
             return Err("the cosmological state has another size than the run file's grid".into());
@@ -484,13 +484,13 @@ struct Constraints {
 }
 
 impl Observer for Constraints {
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let (h, m) = constraint_norms(&system(cx)?.ev);
         Ok(Some(vec![cx.t, h, m]))
     }
-    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
+    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> crate::Result<bool> {
         let t_end = self.t_end;
-        at_step_or_end(self, t_end, next, every, cx)
+        at_step_or_end(self, t_end, next, every, cx).map_err(Into::into)
     }
 }
 
@@ -501,14 +501,14 @@ struct Flrw {
 }
 
 impl Observer for Flrw {
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let m = gw::volume_measures(&system(cx)?.ev);
         let (g, t) = (&self.gauge, cx.t);
         Ok(Some(vec![t, m.a_v, m.hubble_v, m.alpha_v, m.rho_v, g.a_ref(t), g.hubble(t), g.rho_ref(t)]))
     }
-    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
+    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> crate::Result<bool> {
         let t_end = self.t_end;
-        at_step_or_end(self, t_end, next, every, cx)
+        at_step_or_end(self, t_end, next, every, cx).map_err(Into::into)
     }
 }
 
@@ -522,7 +522,7 @@ struct GwSpectrum {
 }
 
 impl Observer for GwSpectrum {
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let at = format!("{}_at", cx.series);
         let kname = format!("{}_k", cx.series);
         if cx.out.series(&kname).is_none() {
@@ -539,9 +539,9 @@ impl Observer for GwSpectrum {
         cx.out.push(&at, &r_at);
         Ok(Some(r_met))
     }
-    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
+    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> crate::Result<bool> {
         let t_end = self.t_end;
-        at_step_or_end(self, t_end, next, every, cx)
+        at_step_or_end(self, t_end, next, every, cx).map_err(Into::into)
     }
 }
 
@@ -551,14 +551,14 @@ fn gw_columns(n: usize) -> Vec<String> {
 }
 
 /// The registry's build function of `[[observe]] kind = "flrw"`.
-pub fn build_flrw(a: &ObserverArgs) -> Result<BuiltObserver, String> {
+pub fn build_flrw(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
     let spec = CosmologySpec::of(a.rf)?;
     let columns = ["t", "a_V", "H_V", "alpha_V", "rho_V", "a_ref", "H_ref", "rho_ref"].iter().map(|c| c.to_string()).collect();
     Ok(BuiltObserver { columns, observer: Box::new(Flrw { gauge: spec.gauge, t_end: a.rf.evolution.t_end }) })
 }
 
 /// The registry's build function of `[[observe]] kind = "gw_spectrum"`.
-pub fn build_gw_spectrum(a: &ObserverArgs) -> Result<BuiltObserver, String> {
+pub fn build_gw_spectrum(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
     let spec = CosmologySpec::of(a.rf)?;
     let n = a.rf.grid.points;
     let columns = gw_columns(n);
@@ -567,7 +567,7 @@ pub fn build_gw_spectrum(a: &ObserverArgs) -> Result<BuiltObserver, String> {
 
 /// Run a cosmological run file (from [`crate::run::runner::run_with`]) through the run loop: writes `out_dir/<name>.h5`,
 /// checkpoints in `out_dir/checkpoints/` (resumed from when present, removed at the end).
-pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::run::runner::RunOptions, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::run::runner::RunOptions, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
     let reg = opts.pieces();
@@ -602,7 +602,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
                 slots.push(ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: tau0, layout: SlotLayout::Next, obs: Box::new(f) });
                 continue;
             }
-            (k, None) => return Err(format!("[[observe]] {k}: not an observer of cosmological runs ({})", OBSERVERS.join(", "))),
+            (k, None) => return Err(format!("[[observe]] {k}: not an observer of cosmological runs ({})", OBSERVERS.join(", ")).into()),
         };
         out.declare(&series, &columns.iter().map(|c| c.as_str()).collect::<Vec<_>>());
         slots.push(ObserverSlot { kind: o.kind.clone(), series, every: o.every, next: tau0, layout: SlotLayout::Next, obs });
@@ -619,7 +619,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
         let first = op.clock.step;
         if first > steps {
-            return Err(format!("{}: step {first} is beyond the run's {steps} steps", ck_path.display()));
+            return Err(format!("{}: step {first} is beyond the run's {steps} steps", ck_path.display()).into());
         }
         sys.set_step(first);
         env.out = op.output()?;

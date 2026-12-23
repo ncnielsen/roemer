@@ -191,7 +191,7 @@ pub trait System {
     /// The checkpoint sections of the state (`tree.*`, `fluid.*`, `grid.*`).
     fn save(&mut self) -> Result<Vec<Section>, String>;
     /// Take the state over from a checkpoint (its own system's sections).
-    fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> Result<(), String>;
+    fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> crate::Result<()>;
     fn view(&self) -> SystemView<'_>;
     /// One step from `env.t` (and what belongs to it: notes in the output and the log).
     fn step(&mut self, env: &mut Env) -> Result<(), StepFailure>;

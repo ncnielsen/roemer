@@ -284,7 +284,11 @@ impl Refined {
 
     /// As [`Refined::follow`], but first checks that every moved level stays inside its (possibly
     /// moved) parent; returns whether anything moved, or an error and leaves everything in place.
-    pub fn try_follow(&mut self, from: usize, centre: [f64; 3]) -> Result<bool, String> {
+    pub fn try_follow(&mut self, from: usize, centre: [f64; 3]) -> crate::Result<bool> {
+        self.try_follow_s(from, centre).map_err(crate::Error::numerics)
+    }
+
+    fn try_follow_s(&mut self, from: usize, centre: [f64; 3]) -> Result<bool, String> {
         let mut origins = self.origins.clone();
         let mut moved = false;
         for l in from.max(1)..self.levels.len() {

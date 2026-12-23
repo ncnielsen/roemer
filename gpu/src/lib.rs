@@ -717,7 +717,11 @@ pub trait GpuMatter: numerical_relativity::spacetime::matter::Matter {
 /// Check a matter model's CUDA against its Rust implementation: the full right-hand side
 /// of `grid` (Z4c plus this matter, interior and boundary) on the CPU and on the GPU.
 /// Returns (largest |difference|, largest |value|); run it in your tests.
-pub fn verify_matter(matter: &dyn GpuMatter, grid: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, params: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(f64, f64), String> {
+pub fn verify_matter(matter: &dyn GpuMatter, grid: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, params: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> numerical_relativity::Result<(f64, f64)> {
+    verify_matter_s(matter, grid, params, eps_ko).map_err(numerical_relativity::Error::device)
+}
+
+fn verify_matter_s(matter: &dyn GpuMatter, grid: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, params: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(f64, f64), String> {
     let cpu = grid.rhs(params, eps_ko);
     let mut g = GpuZ4c::with_matter(grid.n(), grid.h(), grid.raw(), Storage::Rk4, matter)?;
     g.set_radpower(grid.radpower())?;
@@ -940,12 +944,20 @@ fn sample_into(
 
 impl GpuZ4c {
     /// Upload point-major data with `nf` fields per point (22: vacuum), for RK4.
-    pub fn new(n: usize, h: f64, nf: usize, point_major: &[f64]) -> Result<Self, String> {
-        Self::with_storage(n, h, nf, point_major, Storage::Rk4)
+    pub fn new(n: usize, h: f64, nf: usize, point_major: &[f64]) -> numerical_relativity::Result<Self> {
+        Self::new_s(n, h, nf, point_major).map_err(numerical_relativity::Error::device)
+    }
+
+    fn new_s(n: usize, h: f64, nf: usize, point_major: &[f64]) -> Result<Self, String> {
+        Self::with_storage(n, h, nf, point_major, Storage::Rk4).map_err(Into::into)
     }
 
     /// As [`Self::new`], choosing the memory layout (vacuum, nf = 22, or Maxwell, nf = 28).
-    pub fn with_storage(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self, String> {
+    pub fn with_storage(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> numerical_relativity::Result<Self> {
+        Self::with_storage_s(n, h, nf, point_major, storage).map_err(numerical_relativity::Error::device)
+    }
+
+    fn with_storage_s(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self, String> {
         if nf != solver_fields::Z4C && nf != solver_fields::Z4C + 6 {
             return Err(format!("{nf} fields per point: use GpuZ4c::with_matter for matter other than Maxwell"));
         }
@@ -955,18 +967,30 @@ impl GpuZ4c {
     /// The GPU grid of a processor grid with the radiative boundary, with the kernels of its matter: vacuum, Maxwell and
     /// the other built-in models ([`builtin_gpu_matter`]: divergence cleaning, the complex scalar field of boson stars, the
     /// Proca field of Proca stars). Another model is refused by its name: see [`Self::for_grid_with`].
-    pub fn for_grid(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, storage: Storage) -> Result<Self, String> {
-        Self::for_grid_with(g, storage, None)
+    pub fn for_grid(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, storage: Storage) -> numerical_relativity::Result<Self> {
+        Self::for_grid_s(g, storage).map_err(numerical_relativity::Error::device)
+    }
+
+    fn for_grid_s(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, storage: Storage) -> Result<Self, String> {
+        Self::for_grid_with(g, storage, None).map_err(Into::into)
     }
 
     /// As [`Self::for_grid`], with the device functions of the grid's own matter model.
-    pub fn for_grid_with(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, storage: Storage, matter: Option<&dyn GpuMatter>) -> Result<Self, String> {
+    pub fn for_grid_with(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, storage: Storage, matter: Option<&dyn GpuMatter>) -> numerical_relativity::Result<Self> {
+        Self::for_grid_with_s(g, storage, matter).map_err(numerical_relativity::Error::device)
+    }
+
+    fn for_grid_with_s(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, storage: Storage, matter: Option<&dyn GpuMatter>) -> Result<Self, String> {
         radiative_only(g)?;
         Self::with_source(g.n(), g.h(), g.raw().len() / g.n().pow(3), g.raw(), storage, grid_source(g, matter)?)
     }
 
     /// Z4c coupled to a user matter model: its CUDA functions are compiled into the kernels.
-    pub fn with_matter(n: usize, h: f64, point_major: &[f64], storage: Storage, matter: &dyn GpuMatter) -> Result<Self, String> {
+    pub fn with_matter(n: usize, h: f64, point_major: &[f64], storage: Storage, matter: &dyn GpuMatter) -> numerical_relativity::Result<Self> {
+        Self::with_matter_s(n, h, point_major, storage, matter).map_err(numerical_relativity::Error::device)
+    }
+
+    fn with_matter_s(n: usize, h: f64, point_major: &[f64], storage: Storage, matter: &dyn GpuMatter) -> Result<Self, String> {
         let nm = matter.field_names().len();
         Self::with_source(n, h, solver_fields::Z4C + nm, point_major, storage, z4c_source(&matter.cuda_source(), nm))
     }
@@ -1038,7 +1062,11 @@ impl GpuZ4c {
     /// NewRad power for the band (None: plain Sommerfeld), as
     /// `Z4cGrid::set_radpower`. The weights (r_int/r)^power are computed here
     /// on the CPU, with the CPU's `powf`, so the band is computationally equivalent.
-    pub fn set_radpower(&mut self, power: Option<f64>) -> Result<(), String> {
+    pub fn set_radpower(&mut self, power: Option<f64>) -> numerical_relativity::Result<()> {
+        self.set_radpower_s(power).map_err(numerical_relativity::Error::device)
+    }
+
+    fn set_radpower_s(&mut self, power: Option<f64>) -> Result<(), String> {
         self.radpower = power;
         if let Some(pw) = power {
             let (n, h) = (self.n, self.h);
@@ -1064,7 +1092,11 @@ impl GpuZ4c {
     }
 
     /// The full right-hand side r = rhs(u): interior, then the boundary band.
-    pub fn rhs(&mut self, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn rhs(&mut self, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
+        self.rhs_s(p, eps_ko).map_err(numerical_relativity::Error::device)
+    }
+
+    fn rhs_s(&mut self, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         self.rhs_interior(p, eps_ko)?;
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let newrad = self.radpower.is_some() as i32;
@@ -1095,7 +1127,11 @@ impl GpuZ4c {
     /// (`rk4_stage`), each computing the right-hand side k of its state and, at the same point,
     /// the next stage y + c·k and the sum acc = k₁ + 2k₂ + 2k₃ + k₄ (built left to right); the last
     /// stage writes the new state y + (dt/6)·acc.
-    pub fn step_rk4(&mut self, dt: f64, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn step_rk4(&mut self, dt: f64, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
+        self.step_rk4_s(dt, p, eps_ko).map_err(numerical_relativity::Error::device)
+    }
+
+    fn step_rk4_s(&mut self, dt: f64, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         use RkStage::{First, Last, Middle};
         self.rk4_stage(First, 0.5 * dt, 0.0, true, p, eps_ko)?;
         self.rk4_stage(Middle, 0.5 * dt, 2.0, true, p, eps_ko)?;
@@ -1157,13 +1193,21 @@ impl GpuZ4c {
     }
 
     /// Replace the evolved fields by point-major data (e.g. from a checkpoint).
-    pub fn upload_state(&mut self, point_major: &[f64]) -> Result<(), String> {
+    pub fn upload_state(&mut self, point_major: &[f64]) -> numerical_relativity::Result<()> {
+        self.upload_state_s(point_major).map_err(numerical_relativity::Error::device)
+    }
+
+    fn upload_state_s(&mut self, point_major: &[f64]) -> Result<(), String> {
         assert_eq!(point_major.len(), self.u.len());
         self.gpu.stream.memcpy_htod(&to_field_major(point_major, self.nf), &mut self.u).map_err(|e| format!("{e:?}"))
     }
 
     /// The evolved fields, point-major (as `Z4cGrid::raw`).
-    pub fn download_state(&self, out: &mut [f64]) -> Result<(), String> {
+    pub fn download_state(&self, out: &mut [f64]) -> numerical_relativity::Result<()> {
+        self.download_state_s(out).map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_state_s(&self, out: &mut [f64]) -> Result<(), String> {
         let v = self.gpu.stream.clone_dtoh(&self.u).map_err(|e| format!("{e:?}"))?;
         let (nf, npts) = (self.nf, self.n * self.n * self.n);
         assert_eq!(out.len(), v.len());
@@ -1179,7 +1223,11 @@ impl GpuZ4c {
     /// The Weyl fields E_ij, B_ij of the current state on the GPU
     /// (as `Z4cGrid::weyl_fields`: zero within two cells of the interior's edge).
     /// In low-storage mode they live in the RK work array until the next step.
-    pub fn weyl(&mut self) -> Result<(), String> {
+    pub fn weyl(&mut self) -> numerical_relativity::Result<()> {
+        self.weyl_s().map_err(numerical_relativity::Error::device)
+    }
+
+    fn weyl_s(&mut self) -> Result<(), String> {
         let npts = self.n * self.n * self.n;
         let Self { gpu, kphys_fn, weyl_fn, u, n, h, storage, scratch, du, .. } = self;
         let buf = match storage {
@@ -1210,7 +1258,11 @@ impl GpuZ4c {
     }
 
     /// The Weyl fields, point-major (12 per point), as `Z4cGrid::weyl_fields`.
-    pub fn download_weyl(&self) -> Result<Vec<f64>, String> {
+    pub fn download_weyl(&self) -> numerical_relativity::Result<Vec<f64>> {
+        self.download_weyl_s().map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_weyl_s(&self) -> Result<Vec<f64>, String> {
         Self::download_weyl_from(self, self.weyl_buf()?)
     }
 
@@ -1223,7 +1275,11 @@ impl GpuZ4c {
 
     /// Register sphere nodes for [`Self::sample_sphere`]; the interpolation
     /// stencils are computed here with `numerical_relativity::analysis::sphere::axis_stencil`.
-    pub fn register_sphere(&mut self, nodes: &[[f64; 3]]) -> Result<usize, String> {
+    pub fn register_sphere(&mut self, nodes: &[[f64; 3]]) -> numerical_relativity::Result<usize> {
+        self.register_sphere_s(nodes).map_err(numerical_relativity::Error::device)
+    }
+
+    fn register_sphere_s(&mut self, nodes: &[[f64; 3]]) -> Result<usize, String> {
         let (n, h) = (self.n, self.h);
         let mut base = Vec::with_capacity(3 * nodes.len());
         let mut wts = Vec::with_capacity(12 * nodes.len());
@@ -1244,7 +1300,11 @@ impl GpuZ4c {
 
     /// The 12 Weyl components interpolated to the nodes of sphere `id`
     /// (after [`Self::weyl`]), bitwise as `numerical_relativity::analysis::sphere::interpolate`.
-    pub fn sample_sphere(&mut self, id: usize) -> Result<Vec<[f64; 12]>, String> {
+    pub fn sample_sphere(&mut self, id: usize) -> numerical_relativity::Result<Vec<[f64; 12]>> {
+        self.sample_sphere_s(id).map_err(numerical_relativity::Error::device)
+    }
+
+    fn sample_sphere_s(&mut self, id: usize) -> Result<Vec<[f64; 12]>, String> {
         let npts = self.n * self.n * self.n;
         let Self { gpu, sample_fn, n, storage, scratch, du, spheres, .. } = self;
         let buf = match storage {
@@ -1264,7 +1324,11 @@ impl GpuZ4c {
 
     /// One step of the 5-stage 4th-order low-storage RK (the coefficients of `numerical_relativity::run::simulation::LSRK_A` and `LSRK_B`);
     /// needs [`Storage::LowStorage`]. Overwrites the Weyl scratch.
-    pub fn step_lsrk(&mut self, dt: f64, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn step_lsrk(&mut self, dt: f64, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
+        self.step_lsrk_s(dt, p, eps_ko).map_err(numerical_relativity::Error::device)
+    }
+
+    fn step_lsrk_s(&mut self, dt: f64, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
         if self.storage != Storage::LowStorage {
             return Err("step_lsrk needs Storage::LowStorage".into());
         }
@@ -1291,7 +1355,11 @@ impl GpuZ4c {
     }
 
     /// The right-hand side, point-major.
-    pub fn download_rhs(&self) -> Result<Vec<f64>, String> {
+    pub fn download_rhs(&self) -> numerical_relativity::Result<Vec<f64>> {
+        self.download_rhs_s().map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_rhs_s(&self) -> Result<Vec<f64>, String> {
         let v = self.gpu.stream.clone_dtoh(&self.r).map_err(|e| format!("{e:?}"))?;
         Ok(to_point_major(&v, self.nf))
     }
@@ -1925,8 +1993,8 @@ pub mod evolvers {
     use numerical_relativity::spacetime::z4c::Z4cParams;
     use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid, Z_B, Z_E};
 
-    fn be(e: String) -> Error {
-        numerical_relativity::run::simulation::backend_error(e)
+    fn be(e: impl Into<Error>) -> Error {
+        e.into().or_kind(Error::device).map_message(|m| format!("backend: {m}"))
     }
 
     fn psi4_of(sphere: &SphereQuadrature, v: &[[f64; 12]]) -> Vec<[f64; 2]> {
@@ -3141,7 +3209,7 @@ impl GpuLinear {
     pub fn set_radpower(&mut self, power: Option<f64>) -> Result<(), String> {
         self.newrad = power.is_some();
         // same weights (r_int/r)^power at the band points as the Z4c grid
-        self.z.set_radpower(power)
+        self.z.set_radpower(power).map_err(Into::into)
     }
 
     /// r = rhs(u) or rhs(stage): interior, then the band.
@@ -3239,7 +3307,7 @@ impl GpuLinear {
     pub fn weyl(&mut self) -> Result<(), String> {
         match self.du.as_mut() {
             Some(du) => self.z.weyl_with(du),
-            None => self.z.weyl(),
+            None => self.z.weyl().map_err(Into::into),
         }
     }
 
@@ -3247,7 +3315,7 @@ impl GpuLinear {
     pub fn sample_sphere(&mut self, id: usize) -> Result<Vec<[f64; 12]>, String> {
         match self.du.as_ref() {
             Some(du) => self.z.sample_sphere_with(id, du),
-            None => self.z.sample_sphere(id),
+            None => self.z.sample_sphere(id).map_err(Into::into),
         }
     }
 
@@ -3255,7 +3323,7 @@ impl GpuLinear {
     pub fn download_weyl(&self) -> Result<Vec<f64>, String> {
         match self.du.as_ref() {
             Some(du) => self.z.download_weyl_from(du),
-            None => self.z.download_weyl(),
+            None => self.z.download_weyl().map_err(Into::into),
         }
     }
 

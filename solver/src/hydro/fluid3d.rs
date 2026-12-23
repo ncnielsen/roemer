@@ -515,7 +515,11 @@ impl Fluid3d {
     }
 
     /// One TVD RK3 step.
-    pub fn step(&mut self, dt: f64) -> Result<(), String> {
+    pub fn step(&mut self, dt: f64) -> crate::Result<()> {
+        self.step_s(dt).map_err(crate::Error::numerics)
+    }
+
+    fn step_s(&mut self, dt: f64) -> Result<(), String> {
         self.stage_dt = dt;
         let lin = |a: &[Cons5], ca: f64, b: &[Cons5], cb: f64, k: &[Cons5], ck: f64| -> Vec<Cons5> {
             a.iter().zip(b).zip(k).map(|((a, b), k)| std::array::from_fn(|v| ca * a[v] + cb * b[v] + ck * k[v])).collect()
@@ -881,7 +885,11 @@ impl FluidZ4c {
     }
 
     /// One TVD RK3 step of both.
-    pub fn step(&mut self, dt: f64) -> Result<(), String> {
+    pub fn step(&mut self, dt: f64) -> crate::Result<()> {
+        self.step_s(dt).map_err(crate::Error::numerics)
+    }
+
+    fn step_s(&mut self, dt: f64) -> Result<(), String> {
         self.fluid.stage_dt = dt;
         let (z0, u0) = (self.grid.raw().to_vec(), self.fluid.u.clone());
         let comb = |a: f64, x: &[f64], b: f64, y: &[f64], c: f64, k: &[f64], out: &mut [f64]| {

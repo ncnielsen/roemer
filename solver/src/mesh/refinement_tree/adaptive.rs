@@ -497,7 +497,11 @@ impl RefinedTree {
     /// Rebuild the boxes of levels `s.from`.. from the indicator and the tags of `tagger` (see the module
     /// documentation): new boxes are filled from the old boxes where they cover them and from their parents
     /// elsewhere. Nothing changes when the layout stays the same.
-    pub fn regrid(&mut self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Result<RegridReport, String> {
+    pub fn regrid(&mut self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> crate::Result<RegridReport> {
+        self.regrid_s(s, tagger).map_err(crate::Error::numerics)
+    }
+
+    fn regrid_s(&mut self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Result<RegridReport, String> {
         let (plan, clipped) = self.plan_regrid(s, tagger)?;
         let n_levels = self.levels.len();
         // the layout as lattice indices: (points, centre index, parent) per box, before and after

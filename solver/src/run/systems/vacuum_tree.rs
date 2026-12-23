@@ -129,7 +129,7 @@ impl System for VacuumTree {
     fn save(&mut self) -> Result<Vec<Section>, String> {
         Ok(tree::save(&self.r))
     }
-    fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> crate::Result<()> {
         let clock = crate::run::clock::SavedClock::of(&ck.header)?;
         let fmt = ck.header.get("legacy").and_then(|l| l.get("format")).and_then(|v| v.as_str());
         tree::restore(ck, &mut self.r, clock.t, matches!(fmt, Some("NRCKPT02" | "NRCKPT03")))?;
@@ -375,7 +375,7 @@ impl Observer for VacObserver {
     fn has_every_step(&self) -> bool {
         self.flux.is_some()
     }
-    fn every_step(&mut self, cx: &mut ObserveCx) -> Result<(), String> {
+    fn every_step(&mut self, cx: &mut ObserveCx) -> crate::Result<()> {
         // Ψ₄ is accumulated every step for the energy integral
         let v = tree_of(cx);
         if let (Some((sphere, flux)), Some((_, e))) = (self.flux.as_mut(), self.st.flux.as_mut()) {
@@ -386,7 +386,7 @@ impl Observer for VacObserver {
         }
         Ok(())
     }
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let v = tree_of(cx);
         let (o, r, t) = (&self.spec, &v.r, cx.t);
         let fine = r.levels.len() - 1;
@@ -440,7 +440,7 @@ impl Observer for VacObserver {
         }
         st.encode()
     }
-    fn restore(&mut self, v: &[f64], _mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, v: &[f64], _mode: Restore) -> crate::Result<()> {
         let st = VacState::decode(v)?;
         if let (Some((_, flux)), Some((f, _))) = (self.flux.as_mut(), st.flux.as_ref()) {
             flux.restore_state(f);
@@ -620,7 +620,7 @@ impl Controller<VacuumTree> for Regrid {
         let mut regrid = |r: &mut RefinedTree| crate::run::runner::regrid_run(spec, r, tracked, tagger);
         let report = match sys.gpu.as_mut() {
             Some(g) => g.regrid(&mut sys.r, &mut regrid),
-            None => regrid(&mut sys.r).map_err(crate::Error::from),
+            None => regrid(&mut sys.r),
         }
         .map_err(|e| StepFailure::raw(e.prefixed(format!("t = {t_now}"))))?;
         if report.changed {
@@ -639,7 +639,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
     let reg = opts.pieces();
-    crate::run::runner::validate_in(rf, reg)?;
+    crate::run::runner::validate_in(rf, reg).or_kind(crate::Error::run_file)?;
     std::fs::create_dir_all(out_dir).map_err(|e| crate::Error::io(out_dir.display(), &e))?;
     let path = out_dir.join(format!("{name}.h5"));
     let ck_dir = out_dir.join("checkpoints");
@@ -655,13 +655,13 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     }
     // the extensions' tables set up their physics on the filled boxes (a checkpoint, if any, is restored later)
     for (table, p) in reg.physics_of(rf)? {
-        if let Some(note) = p.setup_tree(&mut r, rf).map_err(|e| format!("[{table}] {e}"))? {
+        if let Some(note) = p.setup_tree(&mut r, rf).map_err(|e| e.or_kind(crate::Error::initial_data).map_message(|m| format!("[{table}] {m}")))? {
             log(&format!("{name}: [{table}] {note}"));
             out.set_attr(&table, &note);
         }
     }
     let idata = reg.initial_data_of(rf)?;
-    let ext = reg.ext_observers(rf, SystemKind::VacuumTree, name, out_dir, idata.as_deref())?;
+    let ext = reg.ext_observers(rf, SystemKind::VacuumTree, name, out_dir, idata.as_deref()).or_kind(crate::Error::run_file)?;
     // stars of a field (no punctures) with chains: tracked by their density's centroid on the common region (the
     // probe asks the initial data whether they have a tracking density at all)
     let stars = match (rf.initial_data.puncture_positions().is_empty(), rf.grid.chains_from, &idata) {

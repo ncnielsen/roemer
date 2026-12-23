@@ -268,7 +268,7 @@ struct Noether {
 }
 
 impl crate::run::Observer for Noether {
-    fn observe(&mut self, cx: &mut crate::run::ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut crate::run::ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let crate::run::SystemView::Tree(v) = cx.view else { return Err("noether observes refinement boxes".into()) };
         let r = &v.r;
         Ok(Some(if self.proca {
@@ -279,7 +279,7 @@ impl crate::run::Observer for Noether {
     }
 }
 
-fn noether(a: &super::ObserverArgs) -> Result<super::BuiltObserver, String> {
+fn noether(a: &super::ObserverArgs) -> crate::Result<super::BuiltObserver> {
     let proca = matches!(&a.rf.initial_data, crate::run::runfile::InitialDataSpec::Other { kind, .. } if kind == "proca_star");
     let columns = if proca { ["t", "Q", "max_abs_Phi"] } else { ["t", "N", "max_abs_phi"] };
     Ok(super::BuiltObserver { columns: columns.iter().map(|c| c.to_string()).collect(), observer: Box::new(Noether { proca }) })

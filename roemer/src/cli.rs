@@ -74,6 +74,7 @@
 //! upgrade to format 3, with a note), one HDF5 output per run. Other run files are read by extensions (`numerical_relativity::run::extension::Extension`),
 //! compiled in: `roemer` has each of the repository's extensions behind a cargo feature, and any program can call
 //! [`main_with`] with its own list.
+use numerical_relativity::Error;
 use numerical_relativity::run::cards::Cards;
 pub use numerical_relativity::run::extension::{Extension, Prepared};
 pub use numerical_relativity::run::registry::Registry;
@@ -115,7 +116,7 @@ enum Ahead {
 /// An extension's `prepare` on its own thread, in a rayon pool as large as the caller's, so the parallel sums are split
 /// as in the run that would otherwise solve the data itself (the same results; with one thread, computationally equivalent, identical to the last bit).
 /// A pool that cannot be built means no preparation: the run then solves its data itself.
-fn prepare_ahead(p: &dyn Extension, name: &str, text: &str, out: &Path, threads: usize) -> Option<Result<Prepared, String>> {
+fn prepare_ahead(p: &dyn Extension, name: &str, text: &str, out: &Path, threads: usize) -> Option<numerical_relativity::Result<Prepared>> {
     let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().ok()?;
     pool.install(|| p.prepare(name, text, out))
 }
@@ -155,10 +156,10 @@ pub fn run_format_2_with(rf: &numerical_relativity::run::runfile::RunFile, text:
 
 /// Run a GH run file (`[evolution] formulation = "gh"`) as `roemer run` does: `out/<name>.h5` with the
 /// provenance attributes, resumable from `out/checkpoints/`, on the GPU when the file says so.
-pub fn run_gh(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> Result<(), String> {
-    let gpu = numerical_relativity::spacetime::gh::runfile::parse(text)?.device == "gpu";
+pub fn run_gh(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
+    let gpu = numerical_relativity::spacetime::gh::runfile::parse(text).map_err(Error::run_file)?.device == "gpu";
     if gpu && !gpu_usable() {
-        return Err(NO_GPU.into());
+        return Err(Error::device(NO_GPU));
     }
     let attrs = [("format", "3"), ("version", env!("CARGO_PKG_VERSION")), ("git_commit", GIT_COMMIT), ("run_file", text)];
     let device: std::sync::Arc<dyn numerical_relativity::spacetime::gh::run::GhDevice> = std::sync::Arc::new(numerical_relativity_gpu::gh::GhGpu);
@@ -166,10 +167,10 @@ pub fn run_gh(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> 
 }
 
 /// Run a scalar–Gauss–Bonnet run file (`[evolution] formulation = "sgb"`) as [`run_gh`] does.
-pub fn run_sgb(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> Result<(), String> {
-    let gpu = numerical_relativity::spacetime::sgb::runfile::parse(text)?.device == "gpu";
+pub fn run_sgb(text: &str, name: &str, out: &Path, mut log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
+    let gpu = numerical_relativity::spacetime::sgb::runfile::parse(text).map_err(Error::run_file)?.device == "gpu";
     if gpu && !gpu_usable() {
-        return Err(NO_GPU.into());
+        return Err(Error::device(NO_GPU));
     }
     let attrs = [("format", "3"), ("version", env!("CARGO_PKG_VERSION")), ("git_commit", GIT_COMMIT), ("run_file", text)];
     let device: std::sync::Arc<dyn numerical_relativity::spacetime::sgb::run::SgbDevice> = std::sync::Arc::new(numerical_relativity_gpu::sgb::SgbGpu);
@@ -729,7 +730,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             // processor (roadmap 3w-a): one file ahead, so at most one extra state in memory
             let threads = rayon::current_num_threads();
             std::thread::scope(|scope| {
-                let mut pending: Option<(usize, std::thread::ScopedJoinHandle<'_, Option<Result<Prepared, String>>>)> = None;
+                let mut pending: Option<(usize, std::thread::ScopedJoinHandle<'_, Option<numerical_relativity::Result<Prepared>>>)> = None;
                 for (i, (f, text, p)) in specs.iter().enumerate() {
                     let name = name_of(f);
                     let ready = match pending.take() {
@@ -749,8 +750,8 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match ready {
                         None | Some(Ok(None)) => p.run(&name, text, &out, &mut |l| println!("{l}")),
                         Some(Ok(Some(Ok(d)))) => p.run_prepared(&name, text, &out, d, &mut |l| println!("{l}")),
-                        Some(Ok(Some(Err(e)))) => Err(format!("preparing its initial data: {e}")),
-                        Some(Err(_)) => Err("preparing its initial data: panic".to_string()),
+                        Some(Ok(Some(Err(e)))) => Err(e.prefixed("preparing its initial data")),
+                        Some(Err(_)) => Err("preparing its initial data: panic".into()),
                     }));
                     match r {
                         Ok(Ok(())) => {}

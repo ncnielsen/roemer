@@ -41,7 +41,7 @@ pub trait Observer {
     fn has_every_step(&self) -> bool {
         false
     }
-    fn every_step(&mut self, _cx: &mut ObserveCx) -> Result<(), String> {
+    fn every_step(&mut self, _cx: &mut ObserveCx) -> crate::Result<()> {
         Ok(())
     }
     /// Whether it observes at step `s`, time `t` (its next time `next`).
@@ -49,14 +49,14 @@ pub trait Observer {
         t + 1e-9 >= next
     }
     /// One observation: a row for its series, or `None` when it wrote its output itself.
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String>;
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>>;
     /// The next time after an observation (`next` already advanced by `every`).
     fn next_after(&self, next: f64, _cx: &ObserveCx) -> f64 {
         next
     }
     /// The step's work: observe when due. Returns whether it observed. The default advances `next` by `every`
     /// before observing, as the 0.9 loops did.
-    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
+    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> crate::Result<bool> {
         if cx.t + 1e-9 < *next {
             return Ok(false);
         }
@@ -82,7 +82,7 @@ pub trait Observer {
     fn save(&self) -> Vec<f64> {
         Vec::new()
     }
-    fn restore(&mut self, _v: &[f64], _mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, _v: &[f64], _mode: Restore) -> crate::Result<()> {
         Ok(())
     }
     /// A branch continues this observer (its state taken over): e.g. tracers declare their series again.
@@ -133,14 +133,14 @@ impl<'a> ObserverSlot<'a> {
     }
 
     /// Restore from its section's values (`with_next`: also `next`, else only the observer's state and radius).
-    pub fn decode(&mut self, v: &[f64], shared: &mut Shared, i: usize, mode: Restore, with_next: bool) -> Result<(), String> {
+    pub fn decode(&mut self, v: &[f64], shared: &mut Shared, i: usize, mode: Restore, with_next: bool) -> crate::Result<()> {
         let need = match self.layout {
             SlotLayout::StateOnly => 0,
             SlotLayout::Next => 1,
             SlotLayout::NextRadius => 2,
         };
         if v.len() < need {
-            return Err(format!("observer {}: its checkpoint section is too short", i + 1));
+            return Err(format!("observer {}: its checkpoint section is too short", i + 1).into());
         }
         if with_next && need >= 1 {
             self.next = v[0];

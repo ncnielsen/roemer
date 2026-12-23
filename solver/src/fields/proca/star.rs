@@ -621,7 +621,11 @@ pub struct ProcaStarData {
 }
 
 impl ProcaStarData {
-    pub fn new(stars: Vec<PlacedStar>) -> Result<Self, String> {
+    pub fn new(stars: Vec<PlacedStar>) -> crate::Result<Self> {
+        Self::new_s(stars).map_err(crate::Error::initial_data)
+    }
+
+    fn new_s(stars: Vec<PlacedStar>) -> Result<Self, String> {
         if stars.is_empty() {
             return Err("Proca stars: at least one star".into());
         }
@@ -751,7 +755,7 @@ impl ProcaStarSpec {
             };
             stars.push(PlacedStar { star, position: s.position, velocity: s.velocity, phase: s.phase });
         }
-        ProcaStarData::new(stars)
+        ProcaStarData::new(stars).map_err(Into::into)
     }
 }
 
@@ -822,7 +826,7 @@ impl crate::run::registry::InitialData for ProcaStarSpec {
     fn positions(&self) -> Vec<[f64; 3]> {
         self.stars.iter().map(|s| s.position).collect()
     }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &crate::run::registry::FillCx) -> Result<(), String> {
+    fn fill_tree(&self, r: &mut RefinedTree, _cx: &crate::run::registry::FillCx) -> crate::Result<()> {
         self.data()?.fill_tree(r);
         Ok(())
     }

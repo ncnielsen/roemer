@@ -18,6 +18,7 @@
 //! ([`RunOptions`]). On the GPU with `[device] kind = "gpu"` through a program that supplies
 //! the steppers (roemer), computationally equivalent (identical to the last bit).
 
+use crate::error::ResultExt;
 #[cfg(test)]
 use crate::run::output::RunOutput;
 use crate::initial_data::punctures::{brill_lindquist, psi, BowenYork, BowenYorkData, InitialLapse, Puncture};
@@ -132,15 +133,15 @@ pub(crate) fn check_refined_stars(rf: &RunFile) -> Result<(), String> {
 /// The boxes of a refined fluid run (`refined_fluid_run`) with the stars' spacetime and fluid on every box.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn build_fluid_tree(rf: &RunFile) -> crate::Result<crate::hydro::fluid_tree::FluidTree> {
-    build_fluid_tree_s(rf).map_err(crate::Error::initial_data)
+    build_fluid_tree_s(rf).or_kind(crate::Error::initial_data)
 }
 
-fn build_fluid_tree_s(rf: &RunFile) -> Result<crate::hydro::fluid_tree::FluidTree, String> {
+fn build_fluid_tree_s(rf: &RunFile) -> crate::Result<crate::hydro::fluid_tree::FluidTree> {
     refined_fluid::check_stars(rf)?;
     let mut ft = refined_fluid::build_fluid_tree(rf)?;
     // the physics of the built-in registry tables (`[neutrinos]`), as a run sets them up
     for (table, p) in builtin().physics_of(rf)? {
-        p.setup_fluid(&mut ft, rf).map_err(|e| format!("[{table}] {e}"))?;
+        p.setup_fluid(&mut ft, rf).map_err(|e| e.map_message(|m| format!("[{table}] {m}")))?;
     }
     Ok(ft)
 }
@@ -162,11 +163,11 @@ fn builtin() -> &'static Registry {
 /// again on the final boxes.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn build_with(rf: &RunFile, tagger: Option<&dyn RefinementTagger>) -> crate::Result<RefinedTree> {
-    build_in(rf, tagger, builtin()).map_err(crate::Error::initial_data)
+    build_in(rf, tagger, builtin()).or_kind(crate::Error::initial_data)
 }
 
 /// [`build_with`] with the pieces of `reg` (an extension's initial data and tables).
-pub(crate) fn build_in(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg: &Registry) -> Result<RefinedTree, String> {
+pub(crate) fn build_in(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg: &Registry) -> crate::Result<RefinedTree> {
     if refined_fluid_run(rf) {
         refined_fluid::check_stars(rf)?;
     }
@@ -205,7 +206,7 @@ fn initial_punctures(rf: &RunFile) -> Vec<[f64; 3]> {
 
 /// One regrid of an adaptive run: the criterion, the punctures' tags (`puncture_points`) at `punctures`, and
 /// `tagger`'s.
-pub(crate) fn regrid_run(a: &crate::run::runfile::AdaptiveSpec, r: &mut RefinedTree, punctures: &[[f64; 3]], tagger: Option<&dyn RefinementTagger>) -> Result<crate::mesh::refinement_tree::RegridReport, String> {
+pub(crate) fn regrid_run(a: &crate::run::runfile::AdaptiveSpec, r: &mut RefinedTree, punctures: &[[f64; 3]], tagger: Option<&dyn RefinementTagger>) -> crate::Result<crate::mesh::refinement_tree::RegridReport> {
     let pt = PunctureTags { positions: punctures.to_vec(), points: a.puncture_points };
     let mut all: Vec<&dyn RefinementTagger> = Vec::new();
     if a.puncture_points > 0 {
@@ -261,7 +262,7 @@ pub(crate) fn layout_in(rf: &RunFile, reg: &Registry) -> Result<RefinedTree, Str
 }
 
 /// Set the initial data of `rf` on every box of `r` (`ext`: an extension's, built from `rf`).
-fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::registry::InitialData>) -> Result<(), String> {
+fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::registry::InitialData>) -> crate::Result<()> {
     let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
     match &rf.initial_data {
         InitialDataSpec::Flat => r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3])),
@@ -302,7 +303,7 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::
                             BowenYorkData::solve_with_boundary(local, n, h, 1e-10, Some(&from_parent))?
                         };
                         if data.u.iter().any(|v| !v.is_finite()) {
-                            return Err(format!("Bowen–York data on level {}: a box's boundary lies outside its parent", l + 1));
+                            return Err(format!("Bowen–York data on level {}: a box's boundary lies outside its parent", l + 1).into());
                         }
                         node.grid.fill_from_adm(data.adm(lapse));
                         this_level.push(data);
@@ -355,8 +356,8 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::
             }
         }
         InitialDataSpec::Other { kind, .. } => match ext {
-            Some(d) => d.fill_tree(r, &crate::run::registry::FillCx { rf, lapse }).map_err(|e| format!("[initial_data] {kind}: {e}"))?,
-            None => return Err(format!("initial data kind '{kind}' is provided by an extension, which this program does not have")),
+            Some(d) => d.fill_tree(r, &crate::run::registry::FillCx { rf, lapse }).map_err(|e| e.prefixed(format!("[initial_data] {kind}")))?,
+            None => return Err(format!("initial data kind '{kind}' is provided by an extension, which this program does not have").into()),
         },
     }
     let _ = psi;
@@ -483,14 +484,14 @@ fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::run::runfile::XctsS
 /// Checks that need the levels' geometry: every horizon search must start inside its level, with
 /// the four cells of margin the finder's stencils need (the start is 1.3 × r0 about its centre).
 pub fn validate(rf: &RunFile) -> crate::Result<()> {
-    validate_in(rf, builtin()).map_err(crate::Error::run_file)
+    validate_in(rf, builtin()).or_kind(crate::Error::run_file)
 }
 
 /// [`validate`] with the pieces of `reg` (an extension's observers, initial data and tables).
-pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
+pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
     let g = &rf.grid;
     if let Some(e) = crate::run::cards::refusal(rf) {
-        return Err(e);
+        return Err(e.into());
     }
     if rf.device.memory.ram_expansion && !refined_fluid_run(rf) {
         return Err("[device] ram_expansion applies to stars on refinement trees on the GPU (initial_data kind = \"stars\", \"fuka\", or a star with [grid] levels > 1); vacuum trees and stars on one level evolve in the card's memory".into());
@@ -515,14 +516,14 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
         let r_h = 0.5 * m;
         let off = |c: [f64; 3]| (0..3).map(|a| (p[a] - c[a]).abs()).fold(0.0f64, f64::max);
         if m.is_nan() || *m <= 0.0 {
-            return Err(format!("puncture {}: mass {m} must be positive", i + 1));
+            return Err(format!("puncture {}: mass {m} must be positive", i + 1).into());
         }
         if off(g.centre) + r_h >= half0 {
             return Err(format!(
                 "puncture {} (mass {m} at {p:?}): its horizon (radius about m/2 = {r_h:.3}) does not fit in the domain (half-width {half0:.3} about {:?}); make the domain larger or the mass smaller",
                 i + 1,
                 g.centre
-            ));
+            ).into());
         }
         // the finest level whose box holds the puncture (levels of chains: one box on each puncture); adaptive
         // levels are laid out at run time and not checked here
@@ -540,7 +541,7 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
                 "puncture {} (mass {m} at {p:?}): its horizon (radius about m/2 = {r_h:.3}) is larger than the finest box around it (level {}, half-width {half:.3}); use fewer levels or more points per box",
                 i + 1,
                 l + 1
-            ));
+            ).into());
         }
     }
     for (i, o) in rf.observe.iter().enumerate() {
@@ -549,7 +550,7 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
                 for v in a {
                     let rad = v.as_float().or(v.as_integer().map(|x| x as f64)).unwrap_or(-1.0);
                     if !(rad > 0.0 && rad < half0 - 3.0 * g.spacing) {
-                        return Err(format!("[[observe {}]] waves: radius {rad} must lie inside the coarsest level (half-width {half0}) by three cells", i + 1));
+                        return Err(format!("[[observe {}]] waves: radius {rad} must lie inside the coarsest level (half-width {half0}) by three cells", i + 1).into());
                     }
                 }
             }
@@ -563,14 +564,14 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
             if rf.evolution.mhd.is_none()
                 && let Some(f) = spec.fields.iter().find(|f| crate::analysis::fields_output::MAGNETIC_FIELDS.contains(&f.as_str()))
             {
-                return Err(format!("[[observe {}]] fields observer: '{f}' needs the magnetic field ([fluid] mhd = true)", i + 1));
+                return Err(format!("[[observe {}]] fields observer: '{f}' needs the magnetic field ([fluid] mhd = true)", i + 1).into());
             }
         }
     }
     for (i, o) in rf.observe.iter().enumerate() {
         if o.kind == "tracers" {
             if !star {
-                return Err(format!("[[observe {}]] tracers ride on a fluid (initial_data kind = \"tov\", \"stars\" or \"xcts\" with a star)", i + 1));
+                return Err(format!("[[observe {}]] tracers ride on a fluid (initial_data kind = \"tov\", \"stars\" or \"xcts\" with a star)", i + 1).into());
             }
             crate::hydro::tracers::TracerSpec::parse(o).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
         }
@@ -589,7 +590,7 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
         let half = (if chain { g.chain_points } else { g.points_of_level(l) } - 1) as f64 / 2.0 * h;
         let centre = match o.integer("puncture") {
             Some(k) if k >= 1 && k <= punctures.len() => punctures[k - 1],
-            Some(k) => return Err(format!("[[observe {}]] puncture = {k}: there are {} punctures", i + 1, punctures.len())),
+            Some(k) => return Err(format!("[[observe {}]] puncture = {k}: there are {} punctures", i + 1, punctures.len()).into()),
             // a common horizon on a level of chains is searched once the chains have merged
             None if chain => continue,
             None => g.centre,
@@ -604,7 +605,7 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
                 1.3 * key_f64(o, "r0", 1.0),
                 reach + 4.0 * h,
                 l + 1
-            ));
+            ).into());
         }
     }
     Ok(())
@@ -748,16 +749,16 @@ const CARD_BYTES: u64 = 24 * 1024 * 1024 * 1024;
 /// layout (allocated, not filled: call it only when [`memory_estimate_gb`] fits the machine) and the punctures'
 /// places relative to the grid points. [`build`] checks all of that and the initial data themselves.
 pub fn check_layout(rf: &RunFile) -> crate::Result<()> {
-    check_layout_in(rf, builtin()).map_err(crate::Error::run_file)
+    check_layout_in(rf, builtin()).or_kind(crate::Error::run_file)
 }
 
 /// [`check_layout`] with the pieces of `reg`.
-pub(crate) fn check_layout_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
+pub(crate) fn check_layout_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
     validate_in(rf, reg)?;
     if refined_fluid_run(rf) {
         refined_fluid::check_stars(rf)?;
     }
-    punctures_placed(rf, &layout_in(rf, reg)?)
+    punctures_placed(rf, &layout_in(rf, reg)?).map_err(Into::into)
 }
 
 /// The punctures' places on the boxes of `r` for a run of `rf` ([`punctures_off_grid`], with the near-point limit
@@ -1104,7 +1105,7 @@ pub trait RefinedStepper {
     /// download everything, regrid `r`, upload when the layout changed. The default goes through the
     /// processor, so the result is computationally equivalent to the processor's; it costs a whole-state download every
     /// regrid and an upload when the boxes change.
-    fn regrid(&mut self, r: &mut RefinedTree, regrid: &mut dyn FnMut(&mut RefinedTree) -> Result<crate::mesh::refinement_tree::RegridReport, String>) -> crate::Result<crate::mesh::refinement_tree::RegridReport> {
+    fn regrid(&mut self, r: &mut RefinedTree, regrid: &mut dyn FnMut(&mut RefinedTree) -> crate::Result<crate::mesh::refinement_tree::RegridReport>) -> crate::Result<crate::mesh::refinement_tree::RegridReport> {
         self.download_into(r)?;
         let report = regrid(r)?;
         if report.changed {
@@ -1213,7 +1214,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         return Err(crate::Error::run_file(e));
     }
     if crate::spacetime::cosmology::run::is_cosmological(rf) {
-        return Ok(crate::spacetime::cosmology::run::run(rf, name, out_dir, attrs, opts, &mut log)?);
+        return crate::spacetime::cosmology::run::run(rf, name, out_dir, attrs, opts, &mut log);
     }
     if rf.initial_data.is_star() {
         // one level (`tov`, `xcts` with a star): the vertex-centred fluid; refined levels or `stars`: the cell-centred

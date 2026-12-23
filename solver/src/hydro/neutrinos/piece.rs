@@ -225,7 +225,7 @@ impl Physics for Neutrinos {
             ),
         }
     }
-    fn check(&self, rf: &RunFile) -> Result<(), String> {
+    fn check(&self, rf: &RunFile) -> crate::Result<()> {
         let Some(spec) = &self.spec else { return Ok(()) };
         // the stars of `tov` and `stars` from the table, or imported data whose evolution EOS is the table (FUKA's,
         // checked against it when read: Y_e of the cold slice's β-equilibrium, T = cold_temperature; the cells start
@@ -239,7 +239,7 @@ impl Physics for Neutrinos {
                 NeutrinoSpec::Leakage(_) => "leakage",
                 NeutrinoSpec::M1(_) => "m1",
             };
-            return Err(format!("[neutrinos] {scheme} needs a tabulated equation of state: [fluid.eos] kind = \"tabulated\" (with initial_data kind = \"tov\", \"stars\" or \"fuka\")"));
+            return Err(format!("[neutrinos] {scheme} needs a tabulated equation of state: [fluid.eos] kind = \"tabulated\" (with initial_data kind = \"tov\", \"stars\" or \"fuka\")").into());
         }
         Ok(())
     }
@@ -250,7 +250,7 @@ impl Physics for Neutrinos {
             Some(NeutrinoSpec::M1(_)) => 33.0,
         }
     }
-    fn setup_fluid(&self, ft: &mut FluidTree, _rf: &RunFile) -> Result<Option<String>, String> {
+    fn setup_fluid(&self, ft: &mut FluidTree, _rf: &RunFile) -> crate::Result<Option<String>> {
         match self.spec {
             None => Ok(None),
             Some(NeutrinoSpec::Leakage(lk)) => {
@@ -276,7 +276,7 @@ impl Physics for Neutrinos {
             None => Vec::new(),
         }
     }
-    fn restore_fluid(&self, ft: &mut FluidTree, ck: &Checkpoint) -> Result<(), String> {
+    fn restore_fluid(&self, ft: &mut FluidTree, ck: &Checkpoint) -> crate::Result<()> {
         if let Some(NeutrinoSpec::Leakage(_)) = self.spec {
             let tau = ck.section("leakage.tau").and_then(|s| s.as_f64()).ok_or("checkpoint: no section leakage.tau")?;
             let mut at = 0;
@@ -346,7 +346,7 @@ enum Luminosities {
 }
 
 impl Observer for Luminosities {
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let SystemView::FluidTree(v) = cx.view else { return Err("neutrinos observes stars on refinement boxes".into()) };
         let row = |t: f64, l: [f64; 6]| {
             let e = |k: usize| if l[3 + k] > 0.0 { l[k] / l[3 + k] / MEV_ERG } else { 0.0 };
@@ -368,7 +368,7 @@ impl Observer for Luminosities {
 
 const COLUMNS: [&str; 9] = ["L_nue", "L_anue", "L_nux", "N_nue", "N_anue", "N_nux", "E_nue", "E_anue", "E_nux"];
 
-fn observer(a: &ObserverArgs) -> Result<BuiltObserver, String> {
+fn observer(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
     match of(a.rf)? {
         Some(NeutrinoSpec::Leakage(_)) => {
             Ok(BuiltObserver { columns: std::iter::once("t").chain(COLUMNS).map(String::from).collect(), observer: Box::new(Luminosities::Leakage) })

@@ -235,7 +235,7 @@ impl System for FluidTreeSystem {
         }
         Ok(v)
     }
-    fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> crate::Result<()> {
         let clock = crate::run::clock::SavedClock::of(&ck.header)?;
         tree::restore(ck, &mut self.ft.tree, clock.t, false)?;
         let get = |n: &str| ck.section(n).and_then(|s| s.as_f64()).ok_or(format!("checkpoint: no section {n}"));
@@ -402,7 +402,7 @@ struct FluidTreeObserver {
 }
 
 impl Observer for FluidTreeObserver {
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let v = tree_of(cx);
         let (o, ft, t, centre) = (&self.spec, &v.ft, cx.t, v.centre);
         Ok(Some(match o.kind.as_str() {
@@ -912,7 +912,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
             return Err(crate::Error::other("observer 'magnetic' needs the magnetic field ([fluid] mhd = true)"));
         }
     }
-    crate::run::runner::validate_in(rf, reg)?;
+    crate::run::runner::validate_in(rf, reg).or_kind(crate::Error::run_file)?;
     rfl::check_stars(rf)?;
     std::fs::create_dir_all(out_dir).map_err(|e| crate::Error::io(out_dir.display(), &e))?;
     let path = out_dir.join(format!("{name}.h5"));
@@ -937,7 +937,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     }
     let mut notes = Vec::new();
     for (table, p) in &physics {
-        if let Some(note) = p.setup_fluid(&mut ft, rf).map_err(|e| format!("[{table}] {e}"))? {
+        if let Some(note) = p.setup_fluid(&mut ft, rf).map_err(|e| e.or_kind(crate::Error::initial_data).map_message(|m| format!("[{table}] {m}")))? {
             log(&format!("{name}: {note}"));
             notes.push((table.clone(), note));
         }
@@ -975,7 +975,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         desc.push(note);
     }
     out.set_attr("star", &format!("{}; {} levels, cell-centred fluid with refluxing; {}", desc.join("; "), rf.grid.levels, if rf.evolution.cowling { "Cowling" } else { "coupled to Z4c" }));
-    let ext = reg.ext_observers(rf, SystemKind::FluidTree, name, out_dir, None)?;
+    let ext = reg.ext_observers(rf, SystemKind::FluidTree, name, out_dir, None).or_kind(crate::Error::run_file)?;
     let mut slots = observers(rf, name, out_dir, followed.len(), &ft, &mut out, ext)?;
     let dt = rf.evolution.courant * rf.grid.spacing;
     ft.set_excision(excision_lapse, 0.0, centre);

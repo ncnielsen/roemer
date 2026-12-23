@@ -510,7 +510,11 @@ pub struct BosonStarData {
 }
 
 impl BosonStarData {
-    pub fn new(stars: Vec<PlacedStar>, superposition: Superposition) -> Result<Self, String> {
+    pub fn new(stars: Vec<PlacedStar>, superposition: Superposition) -> crate::Result<Self> {
+        Self::new_s(stars, superposition).map_err(crate::Error::initial_data)
+    }
+
+    fn new_s(stars: Vec<PlacedStar>, superposition: Superposition) -> Result<Self, String> {
         if stars.is_empty() {
             return Err("boson stars: at least one star".into());
         }
@@ -653,7 +657,7 @@ impl BosonStarSpec {
             };
             stars.push(PlacedStar { star, position: s.position, velocity: s.velocity, phase: s.phase });
         }
-        BosonStarData::new(stars, self.superposition)
+        BosonStarData::new(stars, self.superposition).map_err(Into::into)
     }
 }
 
@@ -745,7 +749,7 @@ impl crate::run::registry::InitialData for BosonStarSpec {
         }
         self.data().ok().map(|d| d.far_metric())
     }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &crate::run::registry::FillCx) -> Result<(), String> {
+    fn fill_tree(&self, r: &mut RefinedTree, _cx: &crate::run::registry::FillCx) -> crate::Result<()> {
         self.data()?.fill_tree(r);
         Ok(())
     }

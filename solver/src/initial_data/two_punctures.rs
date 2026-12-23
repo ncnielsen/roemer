@@ -85,7 +85,11 @@ impl SpectralResolution {
     /// The allowed range: n_a, n_b in 4..=64, n_φ in 1..=64. The preconditioner holds one dense
     /// (n_a n_b)² matrix per wavenumber, 8 (n_a n_b)² (n_φ/2 + 1) bytes (180 MB at the default,
     /// 1.2 GB at 64 × 64 × 16), which sets the upper limits.
-    pub fn check(&self) -> Result<(), String> {
+    pub fn check(&self) -> crate::Result<()> {
+        self.check_s().map_err(crate::Error::initial_data)
+    }
+
+    fn check_s(&self) -> Result<(), String> {
         if !(4..=64).contains(&self.n_a) || !(4..=64).contains(&self.n_b) || !(1..=64).contains(&self.n_phi) {
             return Err(format!(
                 "spectral resolution n_a = {}, n_b = {}, n_phi = {}: use n_a, n_b in 4..=64 and n_phi in 1..=64",

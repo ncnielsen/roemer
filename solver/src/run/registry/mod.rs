@@ -27,6 +27,7 @@
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod builtin;
 
+use crate::error::ResultExt;
 use crate::spacetime::matter::Matter;
 use crate::initial_data::punctures::InitialLapse;
 use crate::mesh::refinement_tree::RefinedTree;
@@ -189,7 +190,7 @@ pub trait InitialData: Send + Sync {
     }
     /// Set the spacetime (and the matter's fields) on every box of `r` (global coordinates: a box's point `x` is at
     /// `x + node.origin`).
-    fn fill_tree(&self, r: &mut RefinedTree, cx: &FillCx) -> Result<(), String>;
+    fn fill_tree(&self, r: &mut RefinedTree, cx: &FillCx) -> crate::Result<()>;
     /// The data as `Any`, for an observer that needs their concrete type ([`ObserverArgs::initial_data`]).
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         None
@@ -206,7 +207,7 @@ pub trait Physics: Send + Sync {
     }
     /// After the initial data are set (and before a checkpoint is restored): adjust the tree. Returns a note that
     /// goes into the output as the attribute named after the table, and into the log.
-    fn setup_tree(&self, _r: &mut RefinedTree, _rf: &RunFile) -> Result<Option<String>, String> {
+    fn setup_tree(&self, _r: &mut RefinedTree, _rf: &RunFile) -> crate::Result<Option<String>> {
         Ok(None)
     }
     /// The physics as `Any` ([`ObserverArgs`]).
@@ -215,7 +216,7 @@ pub trait Physics: Send + Sync {
     }
     /// Checks against the whole run file (when it is read, after the table's own keys): for example a table that
     /// needs a tabulated equation of state.
-    fn check(&self, _rf: &RunFile) -> Result<(), String> {
+    fn check(&self, _rf: &RunFile) -> crate::Result<()> {
         Ok(())
     }
     /// The extra memory per point of the boxes, in doubles (for `roemer check` and the memory estimate).
@@ -227,7 +228,7 @@ pub trait Physics: Send + Sync {
     /// is restored), switch the physics on in it. Returns a note that goes into the output as the attribute named
     /// after the table, and into the log.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    fn setup_fluid(&self, _ft: &mut crate::hydro::fluid_tree::FluidTree, _rf: &RunFile) -> Result<Option<String>, String> {
+    fn setup_fluid(&self, _ft: &mut crate::hydro::fluid_tree::FluidTree, _rf: &RunFile) -> crate::Result<Option<String>> {
         Ok(None)
     }
     /// The physics' own state in the fluid tree, as named checkpoint sections (for example `leakage.tau`, `m1.rad`:
@@ -239,7 +240,7 @@ pub trait Physics: Send + Sync {
     /// The state of [`Physics::save_fluid`] back into the fluid tree, after its boxes are rebuilt from a checkpoint
     /// (resumed or branched).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
-    fn restore_fluid(&self, _ft: &mut crate::hydro::fluid_tree::FluidTree, _ck: &crate::run::checkpoint::Checkpoint) -> Result<(), String> {
+    fn restore_fluid(&self, _ft: &mut crate::hydro::fluid_tree::FluidTree, _ck: &crate::run::checkpoint::Checkpoint) -> crate::Result<()> {
         Ok(())
     }
     /// At the end of a run and when it fails: notes of the physics' state into the output's attributes (counters).
@@ -253,11 +254,11 @@ pub trait Physics: Send + Sync {
 }
 
 /// Builds an extension's initial data from its `[initial_data]` table (without `kind`).
-pub type InitialDataBuild = fn(&toml::Table) -> Result<Box<dyn InitialData>, String>;
+pub type InitialDataBuild = fn(&toml::Table) -> crate::Result<Box<dyn InitialData>>;
 /// Builds an extension's physics from its top-level table.
-pub type SectionBuild = fn(&toml::Table) -> Result<Box<dyn Physics>, String>;
+pub type SectionBuild = fn(&toml::Table) -> crate::Result<Box<dyn Physics>>;
 /// Builds an extension's observer for one `[[observe]]` of a run.
-pub type ObserverBuild = fn(&ObserverArgs) -> Result<BuiltObserver, String>;
+pub type ObserverBuild = fn(&ObserverArgs) -> crate::Result<BuiltObserver>;
 
 /// A `[initial_data] kind`.
 #[derive(Clone, Copy, Debug)]
@@ -646,31 +647,31 @@ impl Registry {
     /// The extension's initial data of `rf`, built ([`InitialDataEntry::build`]); `None` for a built-in kind.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn initial_data_of(&self, rf: &RunFile) -> crate::Result<Option<Box<dyn InitialData>>> {
-        self.initial_data_of_s(rf).map_err(crate::Error::run_file)
+        self.initial_data_of_s(rf).or_kind(crate::Error::run_file)
     }
 
-    fn initial_data_of_s(&self, rf: &RunFile) -> Result<Option<Box<dyn InitialData>>, String> {
+    fn initial_data_of_s(&self, rf: &RunFile) -> crate::Result<Option<Box<dyn InitialData>>> {
         let InitialDataSpec::Other { kind, table } = &rf.initial_data else { return Ok(None) };
         let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
         match e.build {
-            Some(b) => b(table).map(Some).map_err(|err| format!("[initial_data] {kind}: {err}")),
-            None => Err(format!("[initial_data] kind = \"{kind}\": read by the package, not as an extension's table")),
+            Some(b) => b(table).map(Some).map_err(|e| e.prefixed(format!("[initial_data] {kind}"))),
+            None => Err(format!("[initial_data] kind = \"{kind}\": read by the package, not as an extension's table").into()),
         }
     }
 
     /// The extensions' physics of `rf` (its extension tables, built), in the file's order.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn physics_of(&self, rf: &RunFile) -> crate::Result<Vec<(String, Box<dyn Physics>)>> {
-        self.physics_of_s(rf).map_err(crate::Error::run_file)
+        self.physics_of_s(rf).or_kind(crate::Error::run_file)
     }
 
-    fn physics_of_s(&self, rf: &RunFile) -> Result<Vec<(String, Box<dyn Physics>)>, String> {
+    fn physics_of_s(&self, rf: &RunFile) -> crate::Result<Vec<(String, Box<dyn Physics>)>> {
         rf.sections
             .iter()
             .map(|(name, t)| {
                 let e = self.section_entry(name).ok_or_else(|| self.unknown_section(name))?;
                 let b = e.build.ok_or_else(|| format!("[{name}] is read by the package"))?;
-                Ok((name.clone(), b(t).map_err(|err| format!("[{name}] {err}"))?))
+                Ok((name.clone(), b(t).map_err(|e| e.map_message(|m| format!("[{name}] {m}")))?))
             })
             .collect()
     }
@@ -678,10 +679,10 @@ impl Registry {
     /// The matter of `rf`'s boxes: from its initial data or one of its extension tables (at most one supplies it).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn matter_of(&self, rf: &RunFile) -> crate::Result<Option<Arc<dyn Matter>>> {
-        self.matter_of_s(rf).map_err(crate::Error::run_file)
+        self.matter_of_s(rf).or_kind(crate::Error::run_file)
     }
 
-    fn matter_of_s(&self, rf: &RunFile) -> Result<Option<Arc<dyn Matter>>, String> {
+    fn matter_of_s(&self, rf: &RunFile) -> crate::Result<Option<Arc<dyn Matter>>> {
         let mut found: Vec<(String, Arc<dyn Matter>)> = Vec::new();
         if let Some(d) = self.initial_data_of(rf)?
             && let Some(m) = d.matter()
@@ -696,7 +697,7 @@ impl Registry {
         match found.len() {
             0 => Ok(None),
             1 => Ok(found.pop().map(|(_, m)| m)),
-            _ => Err(format!("{} and {} both supply the boxes' matter; a run carries one", found[0].0, found[1].0)),
+            _ => Err(format!("{} and {} both supply the boxes' matter; a run carries one", found[0].0, found[1].0).into()),
         }
     }
 
@@ -715,7 +716,7 @@ impl Registry {
 
     /// The extensions' observers of a run on `system`: one entry per `[[observe]]`, `Some` for an extension's kind
     /// (built), `None` for a built-in one.
-    pub(crate) fn ext_observers(&self, rf: &RunFile, system: SystemKind, name: &str, out_dir: &std::path::Path, initial_data: Option<&dyn InitialData>) -> Result<Vec<Option<BuiltObserver>>, String> {
+    pub(crate) fn ext_observers(&self, rf: &RunFile, system: SystemKind, name: &str, out_dir: &std::path::Path, initial_data: Option<&dyn InitialData>) -> crate::Result<Vec<Option<BuiltObserver>>> {
         let names = crate::run::observer::series_names(&rf.observe);
         rf.observe
             .iter()
@@ -724,7 +725,7 @@ impl Registry {
             .map(|(i, (o, series))| {
                 let Some(build) = self.observer_entry(&o.kind).and_then(|e| e.build) else { return Ok(None) };
                 let args = ObserverArgs { spec: o, rf, system, series, name, out_dir, initial_data };
-                let b = build(&args).map_err(|e| format!("[[observe {}]] {}: {e}", i + 1, o.kind))?;
+                let b = build(&args).map_err(|e| e.prefixed(format!("[[observe {}]] {}", i + 1, o.kind)))?;
                 Ok(Some(b))
             })
             .collect()
@@ -734,34 +735,34 @@ impl Registry {
     /// extension observer's system and required initial data, each table's system.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn check_pieces(&self, rf: &RunFile) -> crate::Result<()> {
-        self.check_pieces_s(rf).map_err(crate::Error::run_file)
+        self.check_pieces_s(rf).or_kind(crate::Error::run_file)
     }
 
-    fn check_pieces_s(&self, rf: &RunFile) -> Result<(), String> {
+    fn check_pieces_s(&self, rf: &RunFile) -> crate::Result<()> {
         let system = Self::system_of(rf);
         if system == SystemKind::Cosmology {
             crate::spacetime::cosmology::run::check(rf)?;
         }
         // (a star's grids have the radiative boundary only; the key was ignored)
         if rf.grid.periodic && rf.initial_data.is_star() {
-            return Err(format!("[grid] boundary = \"periodic\" is not available for stars (kind = \"{}\"): use \"radiative\", or leave it out", d_kind(rf)));
+            return Err(format!("[grid] boundary = \"periodic\" is not available for stars (kind = \"{}\"): use \"radiative\", or leave it out", d_kind(rf)).into());
         }
         if let InitialDataSpec::Other { kind, .. } = &rf.initial_data {
             let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
             if rf.device.is_gpu() && !e.gpu {
-                return Err(format!("[device] kind = \"gpu\": initial data kind \"{kind}\" run on the processor only (its entry does not declare GPU support)"));
+                return Err(format!("[device] kind = \"gpu\": initial data kind \"{kind}\" run on the processor only (its entry does not declare GPU support)").into());
             }
         }
         for (name, p) in self.physics_of(rf)? {
-            p.check(rf).map_err(|e| if e.starts_with('[') { e } else { format!("[{name}] {e}") })?;
+            p.check(rf).map_err(|e| e.map_message(|m| if m.starts_with('[') { m.to_string() } else { format!("[{name}] {m}") }))?;
         }
         for name in rf.sections.keys() {
             let e = self.section_entry(name).ok_or_else(|| self.unknown_section(name))?;
             if rf.device.is_gpu() && !e.gpu {
-                return Err(format!("[device] kind = \"gpu\": [{name}] runs on the processor only (its entry does not declare GPU support)"));
+                return Err(format!("[device] kind = \"gpu\": [{name}] runs on the processor only (its entry does not declare GPU support)").into());
             }
             if !e.systems.contains(&system) {
-                return Err(format!("[{name}] applies to {} runs, and this file runs as {}", systems_text(e.systems), system.name()));
+                return Err(format!("[{name}] applies to {} runs, and this file runs as {}", systems_text(e.systems), system.name()).into());
             }
         }
         for (i, o) in rf.observe.iter().enumerate() {
@@ -770,14 +771,14 @@ impl Registry {
                 continue;
             }
             if !e.systems.contains(&system) {
-                return Err(format!("[[observe {}]] {}: observes {} runs, and this file runs as {}", i + 1, o.kind, systems_text(e.systems), system.name()));
+                return Err(format!("[[observe {}]] {}: observes {} runs, and this file runs as {}", i + 1, o.kind, systems_text(e.systems), system.name()).into());
             }
             let (tables, kinds): (Vec<&str>, Vec<&str>) = e.requires.iter().partition(|r| r.starts_with('['));
             if let Some(t) = tables.iter().find(|t| !rf.sections.contains_key(t.trim_start_matches('[').trim_end_matches(']'))) {
-                return Err(format!("[[observe {}]] {}: needs {t}", i + 1, o.kind));
+                return Err(format!("[[observe {}]] {}: needs {t}", i + 1, o.kind).into());
             }
             if !kinds.is_empty() && !kinds.contains(&d_kind(rf)) {
-                return Err(format!("[[observe {}]] {}: needs [initial_data] kind = {}", i + 1, o.kind, kinds.iter().map(|k| format!("\"{k}\"")).collect::<Vec<_>>().join(" or ")));
+                return Err(format!("[[observe {}]] {}: needs [initial_data] kind = {}", i + 1, o.kind, kinds.iter().map(|k| format!("\"{k}\"")).collect::<Vec<_>>().join(" or ")).into());
             }
         }
         Ok(())
@@ -789,7 +790,7 @@ impl Registry {
 impl Registry {
     /// [`crate::run::runner::validate`].
     pub fn validate(&self, rf: &RunFile) -> crate::Result<()> {
-        crate::run::runner::validate_in(rf, self).map_err(crate::Error::run_file)
+        crate::run::runner::validate_in(rf, self).or_kind(crate::Error::run_file)
     }
     /// [`crate::run::runner::describe`], with the lines of an extension's initial data and tables.
     pub fn describe(&self, rf: &RunFile) -> String {
@@ -798,7 +799,7 @@ impl Registry {
     /// [`crate::run::runner::check_layout`].
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn check_layout(&self, rf: &RunFile) -> crate::Result<()> {
-        crate::run::runner::check_layout_in(rf, self).map_err(crate::Error::run_file)
+        crate::run::runner::check_layout_in(rf, self).or_kind(crate::Error::run_file)
     }
     /// The boxes of a vacuum run, planned without making a grid ([`crate::run::cards::layouts`]).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
@@ -815,9 +816,9 @@ impl Registry {
     /// An error is a [`crate::Error::InitialData`] (or the kind it has, e.g. a table that is not known).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn build(&self, rf: &RunFile) -> crate::Result<RefinedTree> {
-        let mut r = crate::run::runner::build_in(rf, None, self).map_err(crate::Error::initial_data)?;
+        let mut r = crate::run::runner::build_in(rf, None, self).or_kind(crate::Error::initial_data)?;
         for (_, p) in self.physics_of(rf)? {
-            p.setup_tree(&mut r, rf).map_err(crate::Error::initial_data)?;
+            p.setup_tree(&mut r, rf).or_kind(crate::Error::initial_data)?;
         }
         Ok(r)
     }
@@ -881,7 +882,7 @@ pub(crate) fn for_tests() -> Registry {
         fn describe(&self) -> String {
             "nothing".into()
         }
-        fn fill_tree(&self, _r: &mut RefinedTree, _cx: &FillCx) -> Result<(), String> {
+        fn fill_tree(&self, _r: &mut RefinedTree, _cx: &FillCx) -> crate::Result<()> {
             Err("a test kind".into())
         }
     }

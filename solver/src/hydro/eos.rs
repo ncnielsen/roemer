@@ -203,7 +203,11 @@ impl PiecewisePolytrope {
     /// Pieces with indices `gammas` (at least one, at most [`MAX_PIECES`]), the first with coefficient `k0`, divided at
     /// the increasing densities `densities` (one fewer than the indices); the other K_i by continuity of the pressure
     /// and the a_i by continuity of ε (a_0 = 0). G = c = M_sun = 1.
-    pub fn new(k0: f64, gammas: &[f64], densities: &[f64]) -> Result<Self, String> {
+    pub fn new(k0: f64, gammas: &[f64], densities: &[f64]) -> crate::Result<Self> {
+        Self::new_s(k0, gammas, densities).map_err(crate::Error::eos)
+    }
+
+    fn new_s(k0: f64, gammas: &[f64], densities: &[f64]) -> Result<Self, String> {
         let n = gammas.len();
         if n == 0 || n > MAX_PIECES || densities.len() + 1 != n {
             return Err(format!("a piecewise polytrope needs 1 to {MAX_PIECES} indices and one dividing density fewer (got {} and {})", n, densities.len()));
@@ -235,7 +239,11 @@ impl PiecewisePolytrope {
     /// The SLy crust of Read et al. (Table II) joined to a three-piece core with log₁₀(p₁ / dyne cm⁻²) at ρ₁ =
     /// 10^14.7 g/cm³ and indices Γ₁, Γ₂, Γ₃ (dividing density ρ₂ = 10^15 g/cm³), as in their sec. IV: the core's first
     /// piece extended to lower densities until it meets the crust. Converted to G = c = M_sun = 1.
-    pub fn read_fit(log_p1: f64, g1: f64, g2: f64, g3: f64) -> Result<Self, String> {
+    pub fn read_fit(log_p1: f64, g1: f64, g2: f64, g3: f64) -> crate::Result<Self> {
+        Self::read_fit_s(log_p1, g1, g2, g3).map_err(crate::Error::eos)
+    }
+
+    fn read_fit_s(log_p1: f64, g1: f64, g2: f64, g3: f64) -> Result<Self, String> {
         // the core's first piece in cgs: K₁ = (p₁/c²)/ρ₁^Γ₁
         let p1 = 10f64.powf(log_p1) / (C_CGS * C_CGS);
         let k1 = p1 / READ_RHO1_CGS.powf(g1);
@@ -255,7 +263,7 @@ impl PiecewisePolytrope {
         let k0 = SLY_CRUST[0].0 * u.powf(SLY_CRUST[0].1 - 1.0);
         let gammas = [SLY_CRUST[0].1, SLY_CRUST[1].1, SLY_CRUST[2].1, g4, g1, g2, g3];
         let densities = [SLY_CRUST[0].2 / u, SLY_CRUST[1].2 / u, SLY_CRUST[2].2 / u, rho0 / u, READ_RHO1_CGS / u, READ_RHO2_CGS / u];
-        Self::new(k0, &gammas, &densities)
+        Self::new(k0, &gammas, &densities).map_err(Into::into)
     }
 
     /// A built-in EOS by name ([`builtin_names`]): the fits of Read et al. 2009 (Table III, with the SLy crust), and
@@ -267,10 +275,10 @@ impl PiecewisePolytrope {
 
     fn builtin_s(name: &str) -> Result<Self, String> {
         if name == "gamma2" {
-            return Self::new(100.0, &[2.0], &[]);
+            return Self::new(100.0, &[2.0], &[]).map_err(Into::into);
         }
         match READ_FITS.iter().find(|f| f.name == name) {
-            Some(f) => Self::read_fit(f.log_p1, f.gammas[0], f.gammas[1], f.gammas[2]),
+            Some(f) => Self::read_fit(f.log_p1, f.gammas[0], f.gammas[1], f.gammas[2]).map_err(Into::into),
             None => Err(format!("unknown equation of state '{name}' (built in: {})", builtin_names().join(", "))),
         }
     }
