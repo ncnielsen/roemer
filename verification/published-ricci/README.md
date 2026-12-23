@@ -27,3 +27,13 @@ Judged by `judge.py`, written before the runs it judges had ended.
 
 *Stopped runs:* the four trial runs were started on one thread of a laptop on 23 December and stopped from outside to move them to a faster computer: `pair_evolved` at about t = 5 of 60, the others before they began. They are repeated unchanged.
 
+### (c) Noise on flat space
+
+**The prediction is missed.** PLAN.md predicted that the two forms agree to 1 % because the exchanged term is of second order in the noise. Without the constraints imposed they do not: at ρ = 1 the error at T = 1000 is 1.62e-6 (evolved)
+and 1.45e-6 (from the metric), 11 % apart; at T = 10 it is 4e-5 apart in relative terms. Almost all of the late error is one number, the mean of γ_xx over the line, and the difference is there too.
+
+*Hypothesis, written before the runs that test it.* The late growth is itself of second order in the noise. The modes of short wavelength grow about as T (weak hyperbolicity, `../algebraic-constraints/PLAN.md`), their products drive ∂ₜK of the
+mean as T², and the mean grows as T⁴. The argument of the plan compared the exchanged term with first-order terms only; for the mean the first-order terms vanish, so a second-order term counts.
+*Test:* the same run (ρ = 1, T = 1000) with the noise ten times smaller (`NOISE=0.1`), both forms. *Prediction:* the mean of γ_xx − 1 at T = 1000 falls by a factor of 80 to 120 and the relative difference between the forms *in the mean* stays between 8 and 15 %.
+*Refuted* if the mean falls by a factor near 10.
+
