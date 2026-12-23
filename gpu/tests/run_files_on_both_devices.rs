@@ -1,0 +1,326 @@
+//! Run files on the GPU against the processor where only the steppers, or no test, compared them: generalized harmonic and
+//! scalar–Gauss–Bonnet files, a star of XCTS data, and a leaking star out-of-core. Compared in every bit: every row
+//! of every series and the whole state at the end (the checkpoint of the last step), for the run on each device, and for the
+//! run stopped on one and resumed on the other, both ways round. Without a device (and without `--features emulate`) the tests say
+//! so and pass; with `NR_REQUIRE_GPU` set they fail.
+//!
+//! `cargo test --release -p numerical-relativity-gpu --features emulate --test run_files_on_both_devices`
+
+#[path = "../../solver/tests/common/equality.rs"]
+mod equality;
+
+use equality::*;
+use numerical_relativity::run::runfile::parse;
+use numerical_relativity::run::runner::{run_with, RunOptions};
+use numerical_relativity::spacetime::gh;
+use numerical_relativity::spacetime::sgb;
+use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
+
+/// After how many steps the runs that change the device stop.
+const STOP: usize = 3;
+
+fn no_device(test: &str) -> bool {
+    let none = !numerical_relativity_gpu::gpu_available();
+    if none {
+        println!("{test} skipped: no GPU device");
+    }
+    none
+}
+
+/// The GPU for GH and sGB run files, counting the steps it takes: a run that quietly stayed on the processor takes none.
+#[derive(Default)]
+struct Counting(Arc<AtomicUsize>);
+
+struct CountingStepper(Box<dyn gh::run::GhStepper>, Arc<AtomicUsize>);
+
+impl gh::run::GhStepper for CountingStepper {
+    fn step(&mut self, dt: f64) -> Result<(), String> {
+        self.1.fetch_add(1, Ordering::Relaxed);
+        self.0.step(dt)
+    }
+    fn download(&mut self, tree: &mut gh::tree::GhTree) -> Result<(), String> {
+        self.0.download(tree)
+    }
+    fn upload(&mut self, tree: &gh::tree::GhTree) -> Result<(), String> {
+        self.0.upload(tree)
+    }
+}
+
+impl gh::run::GhDevice for Counting {
+    fn stepper(&self, tree: &gh::tree::GhTree, params: &gh::GhParams, eps_ko: f64) -> Result<Box<dyn gh::run::GhStepper>, String> {
+        Ok(Box::new(CountingStepper(numerical_relativity_gpu::gh::GhGpu.stepper(tree, params, eps_ko)?, self.0.clone())))
+    }
+}
+
+impl sgb::run::SgbDevice for Counting {
+    fn stepper(&self, tree: &gh::tree::GhTree, kernel: &sgb::grid::SgbKernel, eps_ko: f64) -> Result<Box<dyn gh::run::GhStepper>, String> {
+        Ok(Box::new(CountingStepper(numerical_relativity_gpu::sgb::SgbGpu.stepper(tree, kernel, eps_ko)?, self.0.clone())))
+    }
+}
+
+/// One start of a GH or sGB run file in `dir` (from its checkpoint, if it has one), to before step `stop` or to the end;
+/// returns the steps taken on the GPU and the log.
+fn start(text: &str, dir: &Path, stop: Option<usize>) -> (usize, Vec<String>) {
+    let steps = Arc::new(AtomicUsize::new(0));
+    let mut log = Vec::new();
+    let say = &mut |l: &str| log.push(l.to_string());
+    if sgb::runfile::is_sgb(text) {
+        sgb::run::run_until(text, NAME, dir, &[], Some(Arc::new(Counting(steps.clone()))), 1e9, stop, say).unwrap();
+    } else {
+        gh::run::run_until(text, NAME, dir, &[], Some(Arc::new(Counting(steps.clone()))), 1e9, stop, say).unwrap();
+    }
+    (steps.load(Ordering::Relaxed), log)
+}
+
+/// `text` straight on the processor and on the GPU, and stopped on one after [`STOP`] of the [`STEPS`] steps and resumed on the other: the
+/// four end the same. Returns the processor's run and its state at the stop.
+fn both_devices(tag: &str, text: &str) -> (Ended, Vec<numerical_relativity::run::checkpoint::Section>) {
+    let base = scratch(tag);
+    let gpu_text = on_gpu(text);
+    let (cpu, gpu) = ((text, 0), (gpu_text.as_str(), 1));
+    let mut stopped = Vec::new();
+    let mut ended = Vec::new();
+    for (name, first, then) in [("processor", cpu, cpu), ("GPU", gpu, gpu), ("processor, then GPU", cpu, gpu), ("GPU, then processor", gpu, cpu)] {
+        let dir = base.join(name.replace(", ", "_").replace(' ', "_"));
+        if first.1 != then.1 {
+            let (n, _) = start(first.0, &dir, Some(STOP));
+            assert_eq!(n, first.1 * STOP, "{tag}, {name}: steps on the GPU before the stop");
+            stopped.push(sections(&dir));
+            let (n, log) = start(then.0, &dir, Some(STEPS));
+            assert_eq!(n, then.1 * (STEPS - STOP), "{tag}, {name}: steps on the GPU after the stop");
+            assert!(log.iter().any(|l| l.contains(&format!("resuming at step {STOP} "))), "{tag}, {name}: {log:?}");
+        } else {
+            let (n, _) = start(first.0, &dir, Some(STEPS));
+            assert_eq!(n, first.1 * STEPS, "{tag}, {name}: steps on the GPU");
+        }
+        // the last observations, from the checkpoint of the last step
+        finish(&dir, || {
+            start(then.0, &dir, None);
+        });
+        ended.push((name, Ended::read(&dir)));
+    }
+    let bad = state_differences(&stopped[0], &stopped[1], &mut Compared::default());
+    assert!(bad.is_empty(), "{tag}: the state after {STOP} steps differs:\n  {}", bad.join("\n  "));
+    let first = ended.remove(0).1;
+    for (name, e) in &ended {
+        let c = assert_same(&format!("{tag}: processor against {name}"), &first, e);
+        println!("{tag}: {name}: {} rows and {} values of the state ({} not zero) equal the processor's", c.rows, c.values, c.nonzero);
+    }
+    let _ = std::fs::remove_dir_all(&base);
+    (first, stopped.swap_remove(0))
+}
+
+/// A moving, excised black hole from a generalized harmonic run file, on three levels whose boxes follow it, with one-sided
+/// differences or (`from_horizon`) simple excision set from the horizons found: the boxes and the sphere move before the
+/// stop and after it.
+fn gh_run_file(from_horizon: bool) {
+    if no_device("GH run file") {
+        return;
+    }
+    let text = gh(from_horizon);
+    let (e, at_stop) = both_devices(if from_horizon { "gh_from_horizon" } else { "gh" }, &text);
+    // where the boxes and the sphere were at the start, at the stop and at the end
+    let tree = gh::run::build(&gh::runfile::parse(&text).unwrap()).unwrap();
+    let origins = |layout: &[f64]| layout.chunks(6).map(|r| r[2]).collect::<Vec<_>>();
+    let start: Vec<f64> = tree.levels.iter().map(|l| l[0].grid.origin[0]).collect();
+    let (mid, end) = (origins(values(&at_stop, "gh.layout")), origins(e.state("gh.layout")));
+    let spheres = [tree.excision().unwrap().centre[0], values(&at_stop, "gh.excision")[1], e.state("gh.excision")[1]];
+    println!("GH (from_horizon = {from_horizon}): boxes at x = {start:?}, {mid:?}, {end:?}; the excised sphere at x = {spheres:?}");
+    assert!(mid[1] > start[1], "the box of level 2 moved before the stop");
+    assert!(end[2] > mid[2], "the box of level 3 moved after the stop");
+    assert!(spheres[0] < spheres[1] && spheres[1] < spheres[2], "the excised sphere moved");
+    assert!(e.rows("horizon").iter().all(|r| r[1] == 1.0), "a horizon at every search: {:?}", e.rows("horizon"));
+}
+
+#[test]
+fn gh_run_file_with_following_boxes_and_one_sided_excision() {
+    gh_run_file(false);
+}
+
+#[test]
+fn gh_run_file_with_following_boxes_and_excision_from_the_horizon() {
+    gh_run_file(true);
+}
+
+/// A spinning hole with a scalar field that grows from zero, from a scalar–Gauss–Bonnet run file on two levels.
+#[test]
+fn sgb_run_file() {
+    if no_device("sGB run file") {
+        return;
+    }
+    assert_scalar_grew(&both_devices("sgb", SGB).0);
+}
+
+/// `cpu`, a file of the common runner with `keep_last`, on the processor, and each of `gpu`'s texts of it on the GPU; the last of these also
+/// stopped after `stop` steps on one device and resumed on the other. All end the same. The runs go side by side (most of a
+/// table star's time is its serial TOV solution), each in a pool of one thread when `serial`. Returns the processor's run
+/// and the logs of the GPU's straight ones.
+fn common_file(tag: &str, cpu: &str, gpu: &[(&str, String)], stop: usize, serial: bool) -> (Ended, Vec<Vec<String>>) {
+    assert!(cpu.contains("keep_last = true"));
+    let base = scratch(tag);
+    let go = |text: &str, dir: &Path, stop: Option<usize>| -> Vec<String> {
+        let rf = parse(text).unwrap();
+        let opts: RunOptions = numerical_relativity_gpu::gpu_options().checkpoint_minutes(1e9).stop_after_steps(stop);
+        let run = || {
+            let mut log = Vec::new();
+            run_with(&rf, NAME, dir, &[], &opts, |l| log.push(l.to_string())).unwrap();
+            log
+        };
+        if serial {
+            rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap().install(run)
+        } else {
+            run()
+        }
+    };
+    // name, the text it starts with and stops, the text it ends with
+    let mut runs: Vec<(String, Option<&str>, &str)> = vec![("processor".into(), None, cpu)];
+    for (name, text) in gpu {
+        assert_eq!(parse(text).unwrap().evolution.device, "gpu");
+        runs.push((name.to_string(), None, text));
+    }
+    let (name, text) = gpu.last().unwrap();
+    runs.push((format!("processor, then {name}"), Some(cpu), text));
+    runs.push((format!("{name}, then processor"), Some(text), cpu));
+    let mut ended: Vec<(Ended, Vec<String>)> = std::thread::scope(|s| {
+        let started: Vec<_> = runs
+            .iter()
+            .map(|(name, first, then)| {
+                let (go, dir) = (&go, base.join(name.replace(", ", "_").replace(' ', "_")));
+                s.spawn(move || {
+                    if let Some(first) = first {
+                        go(first, &dir, Some(stop));
+                        assert!(checkpoint_path(&dir).exists());
+                    }
+                    let log = go(then, &dir, None);
+                    let e = Ended::read(&dir);
+                    assert_eq!(first.is_some(), e.output.attr(numerical_relativity::run::RESUMED_BY).is_some(), "{name}: resumed");
+                    assert_eq!(first.is_some(), log.iter().any(|l| l.contains(&format!("resuming at step {stop} "))), "{name}: {log:?}");
+                    (e, log)
+                })
+            })
+            .collect();
+        started.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    let first = ended.remove(0).0;
+    for ((name, ..), (e, _)) in runs[1..].iter().zip(&ended) {
+        let c = assert_same(&format!("{tag}: processor against {name}"), &first, e);
+        println!("{tag}: {name}: {} rows and {} values of the state ({} not zero) equal the processor's", c.rows, c.values, c.nonzero);
+    }
+    let _ = std::fs::remove_dir_all(&base);
+    (first, ended.into_iter().take(gpu.len()).map(|(_, log)| log).collect())
+}
+
+/// A star whose spacetime is solved by XCTS, coupled to Z4c. The data are solved on the processor for both, in a pool of one
+/// thread, as the last bits of that solve have depended on the threads.
+#[test]
+fn xcts_star_run_file() {
+    if no_device("XCTS star run file") {
+        return;
+    }
+    let text = r#"format = 3
+[grid]
+spacing = 0.64
+points = 33
+[initial_data]
+kind = "xcts"
+[initial_data.star]
+rho_c = 1.28e-3
+[evolution]
+t_end = 0.96
+[checkpoint]
+keep_last = true
+[[observe]]
+kind = "fluid"
+every = 0.16
+[[observe]]
+kind = "constraints"
+every = 0.32
+r_out = 6.0
+"#;
+    let (e, _) = common_file("xcts_star", text, &[("GPU", on_gpu(text))], STOP, true);
+    assert!(e.output.attr("star").unwrap().contains("XCTS"));
+    let rho = e.rows("fluid");
+    assert!(rho.len() == 7 && rho[0][1] > 1e-3 && rho[6][1] != rho[0][1], "{rho:?}");
+}
+
+/// The `[device]` keys of an out-of-core run (the one place where these tests name them).
+fn out_of_core(budget_bytes: Option<u64>) -> String {
+    let budget = budget_bytes.map_or(String::new(), |b| format!("memory_budget_gb = {:?}\n", b as f64 / 1e9));
+    format!("out_of_core = \"auto\"\n{budget}")
+}
+
+/// A leaking hot star on two levels, coupled to Z4c: in-core, out-of-core with every box on the card, and with every box in
+/// host memory.
+#[test]
+fn leakage_out_of_core() {
+    use numerical_relativity::run::residency::{fluid_bytes, least_budget, plan, FluidPhysics};
+    if no_device("leakage out-of-core") {
+        return;
+    }
+    let dir = scratch("leakage_table");
+    let text = hot_star(&write_table(&dir), "scheme = \"leakage\"", "");
+    let ph = FluidPhysics { cowling: false, reflux: true, mhd: false, table: true, leakage: true, m1: false };
+    let (bytes, shared) = fluid_bytes(&vec![vec![(17, 0)], vec![(17, 0)]], &ph);
+    // (two boxes as large as each other need no less on the card when they live in host memory, so a budget below what
+    // the plan needs; it then runs with the least it can)
+    let least = least_budget(&bytes, shared) / 2;
+    let p = plan(&bytes, shared, least);
+    assert!(p.resident.iter().flatten().all(|r| !r) && p.to_card > 0, "every box in host memory: {}", p.describe());
+    let on_card = on_gpu(&text);
+    let files = [("in-core", on_card.clone()), ("pooled", on_card.clone() + &out_of_core(None)), ("streamed", on_card + &out_of_core(Some(least)))];
+    let (e, logs) = common_file("leakage", &text, &files, 2, false);
+    assert_leaks(&e);
+    let plans: Vec<Vec<&String>> = logs.iter().map(|l| l.iter().filter(|l| l.contains("out-of-core:")).collect()).collect();
+    println!("leakage out-of-core: {plans:?}");
+    assert!(plans[0].is_empty(), "in-core: {:?}", plans[0]);
+    assert!(plans[1].iter().any(|l| l.contains("every box on the card")), "{:?}", plans[1]);
+    assert!(plans[2].iter().any(|l| l.contains("levels 1–2 in host memory")), "{:?}", plans[2]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A moving star without a `track` observer, on each device, then continued (`roemer run --from`) by a file that has one: the
+/// centre the continued run starts from is the one in the checkpoint, which the two devices must have written alike.
+#[test]
+#[ignore = "known difference: without `track` or `follow` the GPU's run does not track the stars' centres, so its checkpoint holds the initial ones \
+            (solver/src/run/systems/fluid_tree.rs, TrackStars::after_step); the processor's holds the current ones"]
+fn a_branch_that_begins_to_track_a_star() {
+    if no_device("a branch that begins to track") {
+        return;
+    }
+    let base = scratch("begin_to_track");
+    let text = r#"format = 3
+[grid]
+spacing = 1.5
+points = 17
+levels = 2
+[initial_data]
+kind = "stars"
+[[initial_data.star]]
+rho_c = 1.28e-3
+position = [-1.0, 0.0, 0.0]
+velocity = [0.4, 0.0, 0.0]
+[evolution]
+t_end = 1.5
+cowling = true
+[checkpoint]
+keep_last = true
+[[observe]]
+kind = "fluid"
+every = 0.375
+"#;
+    let longer = text.replace("t_end = 1.5", "t_end = 2.25") + "[[observe]]\nkind = \"track\"\nevery = 0.375\n";
+    let opts = numerical_relativity_gpu::gpu_options().checkpoint_minutes(1e9);
+    let tracks = [("cpu", text.to_string()), ("gpu", on_gpu(text))].map(|(device, first)| {
+        let (a, b) = (base.join(device), base.join(format!("{device}_continued")));
+        run_with(&parse(&first).unwrap(), NAME, &a, &[], &opts, |_| {}).unwrap();
+        // continued on the processor both times, so that only the checkpoint's writer differs
+        let from = opts.clone().branch_from(Some(checkpoint_path(&a)));
+        run_with(&parse(&longer).unwrap(), NAME, &b, &[], &from, |_| {}).unwrap();
+        Ended::read(&b).rows("track").to_vec()
+    });
+    println!("the star's track continued from the processor's checkpoint {:?}, from the GPU's {:?}", tracks[0], tracks[1]);
+    let _ = std::fs::remove_dir_all(&base);
+    assert_eq!(tracks[0], tracks[1]);
+}

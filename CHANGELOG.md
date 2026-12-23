@@ -61,6 +61,9 @@ All notable changes are recorded here. The format follows
   bits on any number of threads. The results of XCTS runs, black holes and stars, therefore change in their last bits: in the golden case the
   unknowns by at most 1.3e-16 and the output by at most 7e-16 relative; the solver's tolerance is 1e-10. No other kind of run changes.
   Checkpoints of XCTS runs are not affected: a checkpoint holds the evolved fields, so it resumes to the same bits as before.
+- **A generalized harmonic or scalar–Gauss–Bonnet run stopped on one device did not resume on the other:** it was refused as "a checkpoint of another run
+  file", as `[device]` counted as part of the run, against the guide. The device no longer counts, nor do comments and spacing;
+  checkpoints written before resume too.
 - **A periodic grid outside cosmology on the GPU gave wrong results without a message** (`[grid] boundary = "periodic"`, for instance a black hole in a
   periodic box): it was evolved with the radiative boundary. It is now periodic, computationally equivalent to the processor, for
   vacuum and for the fields of boson and Proca stars. Runs on the processor and cosmological runs were right.
