@@ -1247,6 +1247,65 @@ mod tests {
         }
     }
 
+    /// [`RicciGamma::FromMetric`] (marks P2 and P3 of `verification/published-ricci/PLAN.md`): at a generic point off the constraints
+    /// Z4c changes by the exchanged term and nothing else, ΔR_ij = (Γ̃^k_d − Γ̃^k) Γ̃_(ij)k: in Ã_ij by its trace-free part, in Θ by half its
+    /// trace. Where the stored Γ̃^i is the metric's, nothing changes to the last bit. The other formulations ignore the choice.
+    #[test]
+    fn the_metrics_gamma_in_the_ricci_tensor_changes_only_that_term() {
+        let (u0, mut d) = generic_point();
+        // (the trace of the exchanged term is (Γ̃^k_d − Γ̃^k) ½ ∂_k ln det γ̃: it reaches Θ only where det γ̃ = 1 is violated)
+        d.dgt[0][0] += 0.03;
+        d.dgt[1][3] -= 0.02;
+        let mut u = u0;
+        u[Z_THETA] = 0.04;
+        u[Z_GAM] += 0.02;
+        u[Z_GAM + 1] -= 0.01;
+        u[Z_GAM + 2] += 0.015;
+        let adv: [f64; Z4C_FIELDS] = std::array::from_fn(|f| 1e-3 * (f as f64 + 1.0).sin());
+        let fluid = Z4cMatter { rho: 0.03, s_i: [0.004, -0.002, 0.001], s_ij: [0.01, 0.001, -0.002, 0.012, 0.0005, 0.009], s: 0.031 };
+        let gt: [f64; 6] = u[Z_GT..Z_GT + 6].try_into().unwrap();
+        let gim = full(&inverse(&gt));
+        let ginv = |i: usize, j: usize| gim[3 * i + j];
+        let dg = |k: usize, i: usize, j: usize| d.dgt[k][sym6(i, j)];
+        let cl = |k: usize, i: usize, j: usize| 0.5 * (dg(i, k, j) + dg(j, k, i) - dg(k, i, j));
+        // Γ̃^i_d in the order of `z4c_rhs`, so that it is the same number
+        let cu = |k: usize, i: usize, j: usize| (0..3).map(|l| 0.5 * ginv(k, l) * (dg(i, l, j) + dg(j, l, i) - dg(l, i, j))).sum::<f64>();
+        let gd: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| (0..3).map(|k| ginv(j, k) * cu(i, j, k)).sum::<f64>()).sum());
+        let (chi, alpha) = (u[Z_CHI], u[Z_ALPHA]);
+        for off in [
+            Z4cParams::default().with_damping(0.3, 0.1),
+            Z4cParams::default().with_gauge(Gauge::harmonic()).with_damping(0.02, 0.0).with_damping_divided_by_lapse(true),
+            Z4cParams::default().with_gauge(Gauge::frozen()),
+        ] {
+            let on = off.with_ricci_gamma(RicciGamma::FromMetric);
+            let (a, b) = (z4c_rhs(&u, &d, &adv, &fluid, &off), z4c_rhs(&u, &d, &adv, &fluid, &on));
+            let scale = a.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            let dr: [f64; 6] = std::array::from_fn(|c| {
+                let (i, j) = SYM6[c];
+                (0..3).map(|k| (gd[k] - u[Z_GAM + k]) * 0.5 * (cl(i, j, k) + cl(j, i, k))).sum()
+            });
+            let tr: f64 = (0..3).map(|k| (0..3).map(|l| ginv(k, l) * dr[sym6(k, l)]).sum::<f64>()).sum();
+            for f in 0..Z4C_FIELDS {
+                let want = match f {
+                    Z_THETA => 0.5 * alpha * chi * tr,
+                    _ if (Z_AT..Z_AT + 6).contains(&f) => chi * alpha * (dr[f - Z_AT] - gt[f - Z_AT] * tr / 3.0),
+                    _ => {
+                        assert_eq!(a[f].to_bits(), b[f].to_bits(), "field {f} changed");
+                        continue;
+                    }
+                };
+                assert!(want.abs() > 1e-6 && (b[f] - a[f] - want).abs() < 1e-13 * scale, "field {f}: {:e} vs {want:e}", b[f] - a[f]);
+            }
+            let mut v = u;
+            v[Z_GAM..Z_GAM + 3].copy_from_slice(&gd);
+            let same = |x: [f64; Z4C_FIELDS], y: [f64; Z4C_FIELDS]| x.iter().zip(&y).all(|(x, y)| x.to_bits() == y.to_bits());
+            assert!(same(z4c_rhs(&v, &d, &adv, &fluid, &off), z4c_rhs(&v, &d, &adv, &fluid, &on)), "with the metric's Γ stored");
+            for f in [Formulation::Bssn, Formulation::Ccz4, Formulation::Z4cc] {
+                assert!(same(z4c_rhs(&u, &d, &adv, &fluid, &off.with_formulation(f)), z4c_rhs(&u, &d, &adv, &fluid, &on.with_formulation(f))), "{f:?}");
+            }
+        }
+    }
+
     /// Constraint damping against the damped Z4 equations (Gundlach et al. 2005): flat space at rest
     /// (frozen gauge) with a small constant Θ and Z_i is a solution of the Z4 system whose linear
     /// evolution is ∂_t Θ = −κ₁(2 + κ₂)Θ, ∂_t Z_i = −κ₁ Z_i (so ∂_t Γ̂^i = −2κ₁ Z̃^i) and

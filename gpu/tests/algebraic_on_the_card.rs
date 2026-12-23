@@ -69,7 +69,9 @@ fn everywhere_with(tag: &str, name: &str, blocks: bool, change: impl Fn(File) ->
     };
     let card = on_gpu(&f.text);
     let cpu = go("processor", None, &f.text).0;
-    assert_holds(&f, &cpu);
+    if f.text.contains(imposed::KEY) {
+        assert_holds(&f, &cpu);
+    }
     let others = [("card", go("card", None, &card).0), ("card, then processor", go("card_processor", Some(&card), &f.text).0)];
     for (what, e) in &others {
         let c = assert_same(&format!("{name}: processor against {what}"), &cpu, e);
@@ -101,19 +103,39 @@ fn star_on_one_level() {
     everywhere("star_on_one_level", false);
 }
 
+/// `[evolution] ricci_gamma = "from-metric"` instead, in Z4c: marks P4, P5 and P9 of `verification/published-ricci/PLAN.md`.
+macro_rules! with_the_metrics_gamma {
+    ($($test:ident: $name:literal, $blocks:literal);* $(;)?) => { $( #[test] fn $test() { everywhere_with(stringify!($test), $name, $blocks, File::with_the_metrics_gamma); } )* };
+}
+with_the_metrics_gamma! {
+    metrics_gamma_hole: "hole", true;
+    metrics_gamma_chains: "chains", true;
+    metrics_gamma_adaptive: "adaptive", true;
+    metrics_gamma_boson_star: "boson_star", true;
+    metrics_gamma_star_on_one_level: "star_on_one_level", false;
+    metrics_gamma_star: "star_mc", true;
+    metrics_gamma_star_magnetised: "star_magnetised", true;
+    metrics_gamma_cosmology: "cosmology", true;
+}
+
 /// A star on two levels with RAM expansion, every box in host memory between its steps.
 #[test]
 fn a_star_with_ram_expansion() {
+    with_ram_expansion("imposed_ram_expansion", |f| f);
+    with_ram_expansion("metrics_gamma_ram_expansion", File::with_the_metrics_gamma);
+}
+
+fn with_ram_expansion(tag: &str, change: impl Fn(File) -> File) {
     use numerical_relativity::run::residency::{fluid_bytes, least_budget, plan, FluidPhysics};
     if no_device("a star with RAM expansion") {
         return;
     }
-    let f = files().into_iter().find(|f| f.name == "star_mc").unwrap();
+    let f = change(files().into_iter().find(|f| f.name == "star_mc").unwrap());
     let ph = FluidPhysics { cowling: false, reflux: true, mhd: false, table: false, leakage: false, m1: false };
     let (bytes, shared) = fluid_bytes(&vec![vec![(17, 0)], vec![(17, 0)]], &ph);
     let least = least_budget(&bytes, shared) / 2;
     assert!(plan(&bytes, shared, least).resident.iter().flatten().all(|r| !r));
-    let dir = scratch("imposed_ram_expansion");
+    let dir = scratch(tag);
     let text = format!("{}ram_expansion = \"auto\"\nmemory_budget_gb = {:?}\n", on_gpu(&f.text), least as f64 / 1e9);
     run(&f.text, &dir.join("processor"), gpu_options(), None);
     let log = run(&text, &dir.join("card"), gpu_options(), None);

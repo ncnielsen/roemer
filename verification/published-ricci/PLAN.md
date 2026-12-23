@@ -43,7 +43,7 @@ principal part: well-posedness is the same.
 |---|---|---|
 | P1 | off: records | every golden digest and every identity record as recorded, and their tests pass; none is edited |
 | P2 | on: one point | the right-hand side equals today's with the third term exchanged by hand, to 1e-13 of its largest value; with the metric's Γ stored as the evolved one, on and off give the same to the last bit |
-| P3 | on: which fields | only ∂ₜÃ_ij and ∂ₜΘ change |
+| P3 | on: which fields | only ∂ₜÃ_ij and ∂ₜΘ change (*added with the code:* Θ only where det γ̃ = 1 is violated, since the exchanged term has the trace ΔΓ^k ½∂_k ln det γ̃) |
 | P4 | on: processor and one emulated card | 0 values differ: vacuum (RK4 and low-storage, both outer boundaries), refined tree, Maxwell, star, cosmology |
 | P5 | on: blocks on several emulated cards, and two processes over the network | 0 values differ: refined vacuum, refined star, periodic box; one run on two computers |
 | P6 | on: gauge wave, A = 0.1, κ₁ = 1, dissipation 1 (G12) | errors of g_xx at T = 50 of 1.7606413e-2 (ρ = 1) and 1.1006097e-3 (ρ = 2), at T = 100 of 1.2350e-1 and 8.0894e-3: to 1e-4 of the value, or to the digits printed |

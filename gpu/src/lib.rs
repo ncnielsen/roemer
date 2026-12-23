@@ -2947,6 +2947,27 @@ mod z4c_tests {
         an_option_matches_cpu("GP21", n, h, cases, |p| p.with_damping_divided_by_lapse(false), 16);
     }
 
+    /// GP22: Z4c with the metric's Γ in the Ricci tensor (`Z4cParams::ricci_gamma`): (a) to (c) as GP20, both boundaries, together with κ₁/α, and
+    /// Einstein–Maxwell.
+    #[test]
+    fn gpu_metrics_gamma_in_the_ricci_tensor_matches_cpu() {
+        if !gpu_available() {
+            println!("GP22 skipped: no GPU device");
+            return;
+        }
+        use numerical_relativity::spacetime::z4c::{Gauge, RicciGamma};
+        let z4c = Z4cParams::default().with_ricci_gamma(RicciGamma::FromMetric);
+        let (n, h) = (25, 0.3);
+        let cases = [
+            ("Z4c, Sommerfeld", test_grid(n, h), z4c, 0.1, None),
+            ("Z4c, NewRad", test_grid(n, h), z4c, 0.1, Some(4.0)),
+            ("Z4c, harmonic, κ₁/α", test_grid(n, h), z4c.with_gauge(Gauge::harmonic()).with_damping(0.5, 0.2).with_damping_divided_by_lapse(true), 0.05, None),
+            ("Einstein–Maxwell, NewRad", em_grid(n, h), z4c, 0.05, Some(1.0)),
+        ];
+        // (it changes the rates of Θ and Ã_ij, 7 fields of 22 or more)
+        an_option_matches_cpu("GP22", n, h, cases, |p| p.with_ricci_gamma(RicciGamma::Evolved), 16);
+    }
+
     /// The parts (a) to (c) of GP20 for `cases` (name, grid, parameters with an option on, dissipation, NewRad's power);
     /// `off`: the parameters without the option, which must change at least one value in `share` of the right-hand side.
     fn an_option_matches_cpu<const C: usize>(tag: &str, n: usize, h: f64, cases: [(&str, Z4cGrid, Z4cParams, f64, Option<f64>); C], off: impl Fn(Z4cParams) -> Z4cParams, share: usize) {

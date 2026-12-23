@@ -1,0 +1,18 @@
+# Test (b), trial on a processor: the star at rest on a coarse grid of half-width 12, not judged by a mark (../PLAN.md)
+format = 3
+[grid]
+spacing = 0.5
+points = 49
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 1.28e-3
+[evolution]
+ricci_gamma = "from-metric"
+t_end = 1000.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[[observe]]
+kind = "fluid"
+every = 0.75

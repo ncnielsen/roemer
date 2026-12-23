@@ -959,6 +959,29 @@ mod tests {
         }
     }
 
+    /// GR13: as GR11 with the metric's Γ in Z4c's Ricci tensor (`Z4cParams::ricci_gamma`).
+    #[test]
+    fn gpu_tree_metrics_gamma_in_the_ricci_tensor_matches_cpu() {
+        if !gpu_available() {
+            println!("GR13 skipped: no GPU device");
+            return;
+        }
+        let params = Z4cParams::default().with_ricci_gamma(numerical_relativity::spacetime::z4c::RicciGamma::FromMetric);
+        let (mut cpu, mut plain, mut mirror) = (two_chains(), two_chains(), two_chains());
+        let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
+        for step in 0..8 {
+            cpu.step(0.2, &params, 0.1);
+            plain.step(0.2, &Z4cParams::default(), 0.1);
+            gpu.step(0.2, &params, 0.1).unwrap();
+            gpu.download_into(&mut mirror).unwrap();
+            let (diff, total) = differing(&cpu, &mirror);
+            assert_eq!(diff, 0, "step {step}: {diff} of {total} values differ");
+        }
+        let (changed, total) = differing(&cpu, &plain);
+        println!("GR13: 0 values differ over 8 steps; the option changed {changed} of {total} values");
+        assert!(changed > total / 4, "the option changed only {changed} of {total} values");
+    }
+
     /// The time of the bands' fills and of a coarse step (`plan_band_kernel.md`, marks B6, B7 and B9): R1 merged at
     /// M/32, 4 boxes of 81 points and 3 of 97 (small boxes when emulated, where only the digest means anything).
     /// The digest is of every value after 3 coarse steps.

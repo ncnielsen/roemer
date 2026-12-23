@@ -46,6 +46,7 @@
 //! courant = 0.25
 //! dissipation = 0.1
 //! formulation = "z4c"      # "z4c", "ccz4", "z4cc", "bssn"
+//! # ricci_gamma = "from-metric"  # z4c only: the published form of one term of the Ricci tensor ("evolved" when not given)
 //! [evolution.damping]      # the Z4 formulations' constraint damping (not with bssn)
 //! kappa1 = 0.02
 //! kappa2 = 0.0

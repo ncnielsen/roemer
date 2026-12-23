@@ -125,6 +125,7 @@ dissipation = 0.1
 # dissipation_shift_weight = "8/3"   # optional: dissipation σ₀ + c_p|βⁱ| along xⁱ (below); off when not given
 formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc" or "bssn"
 # impose_algebraic_constraints = true   # optional: det γ̃ = 1 and tr Ã = 0 after every step (below); false when not given
+# ricci_gamma = "from-metric"   # optional, z4c only: the published form of one term of the Ricci tensor (below); "evolved" when not given
 
 [evolution.damping]      # the Z4 formulations' constraint damping (none with bssn)
 kappa1 = 0.02
@@ -483,7 +484,7 @@ rho_atm = 1e-11
 **The formulation:** `[evolution] formulation` = `"z4c"` (default), `"ccz4"`, `"z4cc"` or `"bssn"`, as in the
 [benchmarks](benchmarks.md), with the constraint damping `[evolution.damping] kappa1` (0.02) and `kappa2` (0). BSSN is
 there to compare with published runs that used it (see [black holes](black-holes.md#bssn)). It has no Θ and so no
-constraint damping, which is why a run file with `formulation = "bssn"` can't also set `kappa1`, `kappa2` or `divide_by_lapse`: you'd
+constraint damping, which is why a run file with `formulation = "bssn"` can't also set `kappa1`, `kappa2` or `divide_by_lapse`, nor `ricci_gamma`: you'd
 get an error rather than a setting that silently does nothing. Two more values are systems of their own, with their own
 tables and an excised black hole: `"gh"` ([the generalized harmonic formulation](generalized-harmonic.md)) and `"sgb"`
 ([scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md)).
@@ -557,7 +558,7 @@ point: the huge values next to it blow the gauge up in the first steps (a punctu
 from a point, h = 0.125, crashed by t = 0.375; from 0.5 cells on it ran); the pre-collapsed lapse has no such limit.
 
 **Keys that would change nothing** are refused by name when a format-3 file is read: `follow_from` without `follow`; `eta`
-without the Gamma driver; the gauge, `formulation`, `damping`, the dissipation and `impose_algebraic_constraints` with `cowling = true`; `[gauge] initial` for
+without the Gamma driver; the gauge, `formulation`, `damping`, the dissipation, `impose_algebraic_constraints` and `ricci_gamma` with `cowling = true`; `[gauge] initial` for
 `tov`, `stars`, `boson_star` and `proca_star`, which bring their own lapse and shift; a grid `centre` other than the origin and
 `prolongation` for a star on one level; `lapse_at_puncture` with an `xcts` star, or without the solve's own lapse; `p_cut` and `n_s` without an initial magnetic
 field; `threshold` with `criterion = "none"`; an observer's `level` that the grid does not have; the `horizon` observer's
@@ -621,6 +622,18 @@ curvature are those of the plain step; the physical metric γ̃ᵢⱼ/χ changes
 - When it helps: noise that violates them grows without limit otherwise ([benchmarks](benchmarks.md#with-the-algebraic-constraints-imposed)).
 - The key is part of the numerics: a checkpoint of a run without it does not resume with it, but a branch may switch it on or off.
 
+**The Γ̃ᵏ of the Ricci tensor** (`[evolution] ricci_gamma`, `"evolved"` by default; `formulation = "z4c"` only): the conformal Ricci tensor contains
+Γ̃ᵏ once without a derivative, in the term Γ̃ᵏ Γ̃₍ᵢⱼ₎ₖ. The solver's Z4c takes the evolved Γ̃ᵏ there. `"from-metric"` takes γ̃ˡᵐ Γ̃ᵏₗₘ, computed from the conformal
+metric, which is what the papers on Z4c print (Bernuzzi & Hilditch 2010, arXiv:0912.2920; Cao & Hilditch 2012, arXiv:1111.2177; Hilditch et al. 2013,
+arXiv:1212.2901). The two are the same where the constraint Γ̃ᵏ = γ̃ˡᵐ Γ̃ᵏₗₘ holds. What to know:
+- Choose `"from-metric"` to compare with a code that evolves the published equations. The choice can matter: for the gauge wave of amplitude 0.1 with κ₁ = 1 the largest error of γ_xx
+  after 50 crossing times is about seven times larger with `"from-metric"` (`verification/paper_numbers.md`).
+- The other formulations have no such choice and refuse the key: BSSN always computes it from the metric, and CCZ4 and Z4cc take the evolved one, which is their published form. So do
+  `formulation = "gh"` and `"sgb"`, and `cowling = true`.
+- It works with every kind of matter, on one grid and refined levels, on the processor and the GPU (also on several cards and with RAM expansion).
+- The `constraints` and `waves` observers measure both forms in the same way, with the evolved Γ̃ᵏ.
+- The key is part of the numerics: a checkpoint of a run without it does not resume with it, but a branch may change it.
+
 **Output:** one HDF5 file, `<name>.h5`:
 - root attributes: format, version, git commit, the run file, the result;
 - one group per observer, with one dataset per column.
@@ -680,7 +693,7 @@ The branch starts from the checkpoint's state at its time and evolves with the n
 available for every kind of run: black holes (vacuum runs), stars on one level and stars on refined levels, on the
 processor and the GPU alike.
 
-- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `impose_algebraic_constraints`, `courant` and `t_end`, and `[device]`; the
+- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `courant` and `t_end`, and `[device]`; the
   `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
   `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`, `divide_by_lapse`). Observers
   may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on

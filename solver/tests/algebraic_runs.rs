@@ -94,14 +94,49 @@ fn a_checkpoint_without_the_key_is_branched_and_not_resumed() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `[evolution] ricci_gamma = "from-metric"` (mark P9 of `verification/published-ricci/PLAN.md`): a resumed run equals the straight one, the key changes
+/// the run, and a resume with the other form is refused by name, both ways; a branch is not.
+#[test]
+fn with_the_metrics_gamma_in_the_ricci_tensor() {
+    for name in ["hole", "star_on_one_level", "cosmology"] {
+        let f = files().into_iter().find(|f| f.name == name).unwrap();
+        let off = f.without_the_key();
+        let on = f.with_the_metrics_gamma().text;
+        let dir = scratch(&format!("metrics_gamma_{name}"));
+        let one = |tag: &str, text: &str| {
+            let log = run(text, &dir.join(tag), RunOptions::default(), None);
+            (Ended::read(&dir.join(tag)), log)
+        };
+        let straight = one("straight", &on).0;
+        stopped(&on, &dir.join("resumed"));
+        let (resumed, log) = one("resumed", &on);
+        assert!(log.iter().any(|l| l.contains("resuming at step 2 ")), "{name}: {log:?}");
+        assert_same(&format!("{name}, the metric's gamma: straight against resumed"), &straight, &resumed);
+        assert!(!state_differences(&straight.sections, &one("off", &off).0.sections, &mut Compared::default()).is_empty(), "{name}: the key changes nothing");
+        for (tag, first, then) in [("on_off", &on, &off), ("off_on", &off, &on)] {
+            let (dir, opts) = (dir.join(tag), stopped(first, &dir.join(tag)));
+            let e = run_with(&parse(then).unwrap(), equality::NAME, &dir, &[], &opts, |_| {}).unwrap_err().to_string();
+            assert!(e.contains("ricci_gamma"), "{name}, {tag}: {e}");
+        }
+        let from = equality::checkpoint_path(&dir.join("on_off"));
+        run(&off, &dir.join("branch"), RunOptions::default().branch_from(Some(from)), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
 /// The formulations without these variables name the key they refuse.
 #[test]
 fn other_formulations_refuse_the_key() {
+    let keys = [("impose_algebraic_constraints", "true"), ("ricci_gamma", "\"evolved\"")];
+    keys.iter().for_each(|(key, value)| refused_by_name(key, value));
+}
+
+fn refused_by_name(key: &str, value: &str) {
     for (kind, text) in [("gh", equality::gh(false)), ("sgb", equality::SGB.to_string())] {
-        let with = text.replace("[evolution]\n", "[evolution]\nimpose_algebraic_constraints = true\n");
+        let with = text.replace("[evolution]\n", &format!("[evolution]\n{key} = {value}\n"));
         let read = |t: &str| if kind == "gh" { numerical_relativity::spacetime::gh::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) } else { numerical_relativity::spacetime::sgb::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) };
         read(&text).unwrap();
         let e = read(&with).unwrap_err();
-        assert!(e.contains("[evolution] impose_algebraic_constraints"), "{kind}: {e}");
+        assert!(e.contains(&format!("[evolution] {key}")), "{kind}: {e}");
     }
 }
