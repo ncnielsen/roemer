@@ -59,6 +59,9 @@ Courant factor 0.25. Output every 10 crossing times (0.02) and every 2 (0.07).
 time goes as 1/A², it is about 2600 for A = 0.02 and about 215 for A = 0.07. The end times are well before: T = 1000 for 0.02 and T = 120 for 0.07
 (60 at A = 0.1, scaled by 1/A²). The reference is computed with N and 2N points; it counts only as long as the two agree to 10⁻³ of the wave. If that ends earlier, the check ends there.
 
+*Added after the runs:* the time was compared at A = 0.05 (`results/diagnosis/singular_0.05.txt`). The largest ∂ₓK grows by the same factor as at A = 0.1 at a time 4.2 to 4.3 times later (T = 300 and 320; 4 would be 1/A²). So the end times are well before a singularity for 0.02 and, on this estimate,
+for 0.07. Later than T = 320 the runs with 512 and 1024 points no longer agree within 7 %, so the singular time itself is not measured at 0.05.
+
 "The wave" is half the range of the lapse at T = 0 (about A/2), for every output of a run.
 
 | | what | mark |
@@ -104,6 +107,8 @@ difference at ρ = 4 is 1.1 % of the wave and the ratio ρ = 2 : 4 is 15 to 21 (
 
 *Question, as a diagnosis and not as a new mark:* is this truncation error that my mark underestimated, or does the solver go to another solution? *Run:* the same at ρ = 8. *Prediction, if it is truncation error:* the largest difference to T = 1000 is at most 1/8 of
 that at ρ = 4 (4 % of the wave). *Refuted* if it is more than half of it (16 %): then the solver and the independent program disagree, and that is to be reported as such.
+
+**Result.** As predicted for truncation error: 2.12 % of the wave to T = 1000, 1/15.4 of the difference at ρ = 4. From T = 300 on the ratio ρ = 4 : 8 is 13.8 to 18.2. (The largest and smallest lapse at ρ = 8 are over 400 points, not 200 as planned; at a smooth extremum that is a difference of about 10⁻⁶.) 2b and 2d stay failed.
 
 ## The floor of χ, counted and reported (plan, before the code)
 

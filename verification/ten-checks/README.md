@@ -27,7 +27,7 @@ Marks of rows 1 to 8 as `scripts/judge.py` counts them: 140 passed, 22 failed (1
 ## New checks after the diagnosis
 
 The verdicts above stay as they are: a row that failed stays failed. What was wrong with a check, or with the solver, is in [DIAGNOSIS.md](DIAGNOSIS.md). The new checks and their marks were committed before their runs, in [plan_repairs.md](plan_repairs.md) (96db8975).
-They are judged by `scripts/diagnosis/judge_part2.py`, `judge_part3.py` and `judge_damping.py`; their whole output is in `results/diagnosis/new_checks.txt`.
+They are judged by `scripts/diagnosis/judge_part2.py`, `judge_part3.py`, `judge_rho8.py` and `judge_damping.py`; their whole output is in `results/diagnosis/new_checks.txt`.
 
 | old row, verdict | cause | new check | verdict of the new check |
 |---|---|---|---|
@@ -45,8 +45,9 @@ They are judged by `scripts/diagnosis/judge_part2.py`, `judge_part3.py` and `jud
 **D18's system with Θ damped at κα, as the paper prints it** (reported, no mark): 1.40 / 1.62, 1.36 / 1.66 and 1.34 / 1.65 times the paper's error in the collapsing run. It is farther from the paper than with 2κα; which of the two the paper's runs had we do not know.
 **The expanding run with κ₁/α against D18's curves:** CCZ4 1.54 and 1.61 times their error at t = 5 (ρ = 2, 4), 1.46 and 1.28 at t = 10; D18's system 1.53 and 1.60, 1.56 and 1.55. All within the mark of 2, and mostly known before. The paper does not say that its runs divide by the lapse.
 
-**The failures at A = 0.02 and at 0.07 (shifted) stand.** A run at ρ = 8 is under way to show whether it is truncation error; its prediction was committed first. The misses stay misses whatever it shows.
-At A = 0.02 the difference to the independent solution grows about as T³ after T = 400.
+**The failures at A = 0.02 and at 0.07 (shifted) stand.** The plain wave of 0.02 was run at ρ = 8 as well, as a diagnosis with its prediction committed first (at most an eighth of the difference at ρ = 4 if it is truncation error): the difference to T = 1000 is **2.12 %**, 1/15.4 of that at ρ = 4, an order of 3.95.
+So the solver goes to the independent solution at fourth order, with an error that grows with time, about as T³ after T = 400. For 5 % at T = 1000 it needs ρ of about 6.5 (interpolated between 4 and 8); ρ = 2 has lost the wave by then, which is why the order from ρ = 2 and 4 is only 1.1. This changes no verdict: the mark asked for 5 % at ρ = 4.
+The shifted wave was not run at ρ = 8. A mark for a shorter time or a finer grid would be a new check.
 
 ### The option κ₁/α itself
 
@@ -54,7 +55,7 @@ One black hole (puncture, 8 cells per mass on the finest level, to t = 20) and o
 
 | | κ₁ = 0.1 | κ₁ = 0.02 |
 |---|---|---|
-| hole: H_rms outside the horizon, ratio with / without at every output (mark ≤ 1.5) | 0.94 to 1.10, **passed** | running |
+| hole: H_rms outside the horizon, ratio with / without at every output (mark ≤ 1.5) | 0.94 to 1.10, **passed** | 0.99 to 1.03, **passed** |
 | star: largest change of the central density, ratio (mark ≤ 1.5) | 0.98, **passed** | 0.99, **passed** |
 
 H_rms of the star has no mark: with the option it is 0.76 to 1.25 times the value without it at κ₁ = 0.1, and 0.99 to **2.12** times at κ₁ = 0.02 (the largest at t = 130; 1.08 at the end).
