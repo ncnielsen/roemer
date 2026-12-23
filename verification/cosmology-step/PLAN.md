@@ -73,3 +73,18 @@ This error is one the new warning does not see: a long run needs a grid that is 
 The program with the old floor and the new one agree on this universe to a = 900 in every bit of every output (0 values differ).
 
 *Changed in F1's runs, before they had given a number:* Z4c and CCZ4 run with κ₁/α (`divide_by_lapse = true`). With the default κ₁ α the lapse of 10⁴ takes the damping to 23 times the limit of the integrator, which `roemer check` says.
+
+## Results of the floor (23 December)
+
+| | result | |
+|---|---|---|
+| F1 | largest error at any output to a = 10⁴: BSSN 2.84·10⁻⁴, Z4c 5.6·10⁻⁵, CCZ4 3.6·10⁻⁵ (the last two with κ₁/α); the floor never acts | pass |
+| F2 | −3.52·10⁻⁴ at 1008, −1.385·10⁻³ at 2000: the ratio is a² to 0.05 % | pass |
+| F3 | −1.95 % at a = 2000 | **missed**; the coarse grid, not the floor (above) |
+| F4 | the golden cosmology run as recorded; the perturbed universe to a = 900 the same in every bit with the old floor and the new | pass |
+| F5 | all 22 golden runs and the identities as recorded | pass |
+| F6 | 0 values differ between the processor, one emulated card and blocks of 8 points on one and two, at a = 1500 with 43 of 4096 points below the floor (BSSN, Z4c, CCZ4). With the floor taken out of the fluid's kernel 4194 values differ, and the test fails | pass |
+| F7 | stopped at step 721 (a > 1300) and resumed: 0 of 168 output values differ, the same attributes | pass |
+| F8 | the count and its text name the floor in use (4.444·10⁻¹³ at a = 1500); a universe past a = 1000 is not reported; `roemer check` warns only of the time step | pass |
+
+*Not tested:* a real card, NVIDIA or AMD (the emulator only; the kernels for both compile); two computers; a whole run in which χ falls below the new floor, as in a collapse in an expanding universe: the points below it are tested in single steps and in the count.

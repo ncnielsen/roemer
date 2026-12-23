@@ -47,7 +47,7 @@ In a perturbed universe (A_ζ = 10⁻²) the proper-volume scale factor changed 
 spacing, nor that of waves and sound, which `courant` limits.
 
 **No largest scale factor.** The homogeneous χ is 1/a_ref². The smallest χ the evolution uses, for the spacetime and for the fluid, follows it: 10⁻⁶/a_ref², a millionth of
-the background's ([outputs](outputs.md)). A homogeneous test universe grows to a_ref = 10⁴ with the scale factor right to @F1@ (`hubble_courant` = 0.003). What limits a long run is
+the background's ([outputs](outputs.md)). A homogeneous test universe grows to a_ref = 10⁴ with the scale factor right to 2.8·10⁻⁴ (`hubble_courant` = 0.003). What limits a long run is
 the time step: with 0.01 its error passes 10⁻³ at a_ref of about 1700, and the warning above says so.
 
 ## Initial data

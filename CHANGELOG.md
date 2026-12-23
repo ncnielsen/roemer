@@ -30,7 +30,7 @@ All notable changes are recorded here. The format follows
   counts it (`spacetime::chi_floor`); `roemer testbed` prints it and writes it to the provenance file.
 - **A universe can grow by more than a factor of 1000.** χ = 1/a² fell below the floor of 10⁻⁶ there, and the scale factor was 1 % wrong at 1100 and 68 % at 1500, without a word. In
   cosmological runs the floor is now 10⁻⁶/a_ref² and follows the expansion, and the radiation fluid, which had none, takes the same one (`CosmoGauge::chi_floor`). A homogeneous
-  universe is right to @F1@ at a = 10⁴. Results below a = 1000 are unchanged, except at a point where χ itself is below 10⁻⁶. All other runs keep their floor. On cards tested in emulation only.
+  universe is right to 2.8·10⁻⁴ at a = 10⁴. Results below a = 1000 are unchanged, except at a point where χ itself is below 10⁻⁶. All other runs keep their floor. On cards tested in emulation only.
 - **A cosmological run says when its time step does not follow the expansion.** With `[cosmology] hubble_courant = 0.1` the scale factor was 3 % wrong at 100 and 54 % at 600,
   without a word. `roemer check`, and the run at its start, now step one point of a homogeneous universe with the run's own time steps and compare it with the exact solution
   (milliseconds). Above 10⁻³ in the scale factor or the Hubble rate they warn, with a `hubble_courant` that is good, and the output has the attribute `background_error`. Results are unchanged;
