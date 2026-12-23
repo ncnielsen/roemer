@@ -222,7 +222,7 @@ Agent time is the assistant's own (writing, builds and emulated tests at three t
 | S7 | Overlap: border blocks first, second stream; static weights | identical, with copies delivered as late as the events allow, 20 random delivery orders | 1–1.5 h |
 | **S7b** | **Two computers over a cable** (D60), section 4k | N-a to N-i in emulation, then N-r1 to N-r4 on the real cards: identical; speed reported | 3–4 h + a night |
 | S7b-M | The planner measures its numbers on every computer, section 4o | P-a to P-h | 1.5–2 h, after N-a |
-| S7b-Z | Lossless compression of the borders, section 4p | Z-a to Z-d | 1–1.5 h |
+| S7b-Z | Lossless compression of the borders, section 4p; only if N-r1 and N-r2 show that the link is the limit (D62) | Z-a to Z-d | 1–1.5 h |
 | S7c | Aligned cuts, traffic between levels hidden, section 4l | C-a to C-d | 1.5–2 h |
 | S8a | **Real CUDA on one card, free:** two or three contexts on our own 4090 (`gpus = [0, 0]`, tests only) | S2–S5's tests identical, five times each; R1 to 20 M identical to one context | 0.5 h + 2–3 h card |
 | S8b | **Two real cards** (rented) | the same tests identical, five times; R1 at M/48, 5 M per layout: identical, and **≥ 1.6×** one card of the same machine after the merger (model 1.9×). Below 1.4×: stop, profile, no further rental | 1 h + 3–4 h rental |
@@ -372,6 +372,7 @@ If a mark is missed, the work stops there.
 
 - S5-a: the seven cases on 2 cards give the recorded digests. S5-b: both chains of devices, and the processor's fixture on 2 cards, too. The 12 tests take 30 s with 4 threads.
 - S5-c, S5-d: each refusal and error is asserted. Too little memory reads: "card 0 (emulated): 0.4 MB for level 1 could not be allocated, 0.2 MB are free".
+  *Found by the whole suite of 0c82539 on a machine whose card was hidden:* with one card asked for and none there, the run gave the driver's error instead of "this machine has 0 cards". Mended in the program (23 December); the test had also asked for card 0 twice there.
 - S5-e: tests on both checkpoint identities and on `--gpus`. That one-card runs are unchanged is checked by the whole golden suite at the end of S6.
 - `roemer check --gpus 4 FILE` prints the blocks per level and card, at the start and with every level merged, also on a machine without those cards.
 - Seen there, for S0's numbers to decide: a separate chain box of 45 points stays one block, so on 4 cards two of them wait while the two boxes of a level step, and on 6 cards one waits at every level (8 blocks). `[device] block_points` changes it.
@@ -459,7 +460,7 @@ cd ~/git/tensor-mg && git pull -q && NR_REQUIRE_GPU=1 cargo test --release -p nu
 | R-b | on one card, for every grid of S0, the choice is at most **3 %** slower than the best measured |
 | R-c | R1 at M/32, M/48 and M/64, layouts A and B, apart and merged, 1 to 8 cards: on no level slower, by the model, than the old rule (48, or 32 when cards would idle), and no idle card where a finer cut is predicted to be quicker |
 | R-d | the short tests of `multi` with the chosen cuts, 2 and 3 cards: identical |
-| R-e | choosing for layout B, merged, 8 cards: under **50 ms** on one laptop thread |
+| R-e | choosing for layout B, merged, 8 cards: under **50 ms** on one laptop thread. A test of its own, `cuts_are_chosen_in_50_ms`, marked ignored: run it alone |
 | left to S8b | two real cards: the chosen cuts at most 5 % slower than the best of 32, 48, 64 and whole boxes |
 
 **Results (22 December).** All marks of the rule that need no card are met.
@@ -497,7 +498,7 @@ What it gains on real cards is S8b's question. If a mark is missed, the work sto
 | S7-b | without the wait for the mail 717 076 and with the border computed early all of 790 614 values differ |
 | S7-c | every inner point checked. Inner points: 93 % of 97³ on 2 cards, 87 % on 4; two boxes of 45³ on 4 cards 85 % |
 | S7-d | speeds 0.5 : 1 : 0.5: identical, shares within one block |
-| S7-e | memory equals the estimate (0.000 %). Moves 0.12 to 0.14 s for the merged boxes, as before S7 on the same day (0.13 to 0.19); beside another suite this timing passes 0.2 s and the test fails. The short tests take about 1 minute alone (190 s beside another suite). The five whole matrices pass (52 min beside another suite). the whole suite and the golden runs: on the 32-thread machine, result to be entered here |
+| S7-e | memory equals the estimate (0.000 %). Moves 0.12 to 0.14 s for the merged boxes, as before S7 on the same day (0.13 to 0.19); beside another suite this timing passed 0.2 s and the test failed, so since 23 December the two wall-clock limits (this one and R-e's) have tests of their own, marked ignored, to run alone on an idle machine (`a_move_takes_the_processor_less_than_200_ms`, `cuts_are_chosen_in_50_ms`); the normal suite checks values and memory only. The short tests take about 1 minute alone (190 s beside another suite). The five whole matrices pass (52 min beside another suite). the whole suite and the golden runs: on the 32-thread machine, result to be entered here |
 
 **A race found by the emulator and mended.** With copies on a stream of their own, a copy could overwrite slots of the receiver's mail that its last exchange was still unpacking: 577 226 of 6.1 million values differed in the second step. A copy now waits for the receiver's packing as well as the sender's; GM4 leaves this wait out and must fail.
 On a card the streams' own tracking in `cudarc` is switched off for these cards: it would order the unpacking of near points after copies to other slots. The events in `route.rs` are all there is, which S8a has to confirm.
@@ -513,6 +514,15 @@ The results are the same bit for bit, and S0 finds whole boxes in the block kern
 | Missing | matter defined by a user's own kernel, which blocks refuse; a run on an AMD card (compiles, never run); the rest of S0 (values on the real card, parts 3 and 4); the release tests' runs on the block path; the guide's memory figures. A periodic grid stays where it is |
 | Not affected | uniform grids: there the one-card kernel is 7 % quicker, and they do not use the tree |
 | Risk | every vacuum run would change path at once. The bits are checked in emulation on the golden vacuum cases, on the card so far not at all; checkpoints are the same either way |
+
+**The cause, measured** (`parts_of_a_step`, RTX 4090, commit 0c82539, R1 at M/32, ms per coarse step; full output: `benchmarks/results/multi_gpu/parts_of_a_step_rtx4090.txt`):
+
+| | one card's tree | whole boxes, block kernels | 48-point blocks |
+|---|---|---|---|
+| apart | 2817 | **1842** | 1967 |
+| merged | 8639 | **6307** | 6933 |
+
+Merged, the bands filled from the parent take 3748 ms in the present tree and 1436 ms with whole boxes in the block kernels; the stages take the same (4827 and 4843). The bands take 2.6 times as long in the present tree, and that is 99 % of the whole difference: 4g's test (at least 1.8 times, over 70 %) is met. So the band kernel is the cause, and whole boxes stay the choice on one card.
 
 **Recommendation:** switch in three steps. (1) If `parts_of_a_step` confirms the band kernel, give the present tree the list of band points: a small change that may win most of the time (not the memory). (2) Once parts 3 and 4 of S0 show 0 differing values on the card, allow blocks on one card by a key, and run the release tests both ways. (3) Make it the default in the
 release after, keep the old tree for users' own matter, and remove it when blocks can do that too.
@@ -578,7 +588,24 @@ run resumes from it on one or on two computers. No reconnecting within a run.
 | N-h | one process: values, golden runs and the short tests as before; the new short tests under 3 minutes with 4 threads |
 
 **Results so far (23 December, the laptop, emulation).** *N-a, short:* a grid with Maxwell fields, a tree with fields and time histories, two chains that move and merge (1 + 1 cards); the tree also with 2 + 1 and 1 + 2: **0 values differ**. The whole matrices (`two_computers_match_one_card_grids_and_trees`, `_moves`, `_orders`) have not run yet. *N-b:* a flipped bit in values or header, a message left out and one sent twice are errors on the receiving side; without the wait for
-the upload 63 954 of 790 614 values differ. *N-d, on bare messages only:* a relay that stops passing or closes ends both sides within the set silence. N-c to N-i otherwise open.
+the upload 63 954 of 790 614 values differ. *N-d, on bare messages only:* a relay that stops passing or closes ends both sides within the set silence.
+
+*N-e:* met. Another version, other kernels, a caller from another address (told so; the waiting goes on), addresses that stand for every computer on either side, a second connection (refused by the system: nobody listens any more) and `--listen` without `--from`, each with its message on both sides. A different run file or layout cannot occur (see above).
+The two computers now greet each other *before* the initial data are computed, so a refusal does not cost hours; the second then waits as long as the first shows signs of life. If it fails during the initial data, the first notices only when these are done.
+
+*N-f:* met. A box cut once: 2 300 096 bytes each way in a step at 33³ and 19 872 064 at 97³, which is four stages of 3 × n² × 22 × 8 and the slices' headers to the byte, and 112 bytes for the order.
+
+*N-g:* met, with shares that follow the memory: where a card would hold more than it has free (less 3 %), its share is lowered level by level, where that helps most; if nothing fits, the card that runs out says so with its number, the level and the bytes. R1 merged on cards in the ratio 24 : 16: equal shares would be 1.262 + 1.292 GB, too much for the second's 1.175 GB; planned and held 1.697 + 1.110 GB
+(equal to the shown digits). Layout B on 24 + 16 GB, by the estimate: 5.9 + 5.9 GB apart; merged as in the plan (193³) 12.7 + 12.9 GB; the largest boxes the merger can give 18.9 + 15.3 GB after lowering, 16.6 + 16.7 before.
+
+*N-c:* met. The seven golden vacuum cases on two processes give the recorded digests; so does `fx_vacuum` with one step each on one card, two computers, one card, two computers, and on two computers, the processor, two computers, the processor (`gpu/tests/golden_computers.rs`).
+
+*N-d:* met. Nine moments × (second killed, first killed, cable stopped), 27 cases: the greeting, the initial data on their way, an order, within a stage, both directions between levels, the new layer of a moving box, a download and a checkpoint. After a kill the other ended within 0.4 s; after a stopped cable both ended after 10.2 to 10.3 s (mark 15), each error naming the other computer and what was awaited.
+Every time the last checkpoint resumed on one card to the digest of the run that was not interrupted. Moves are not in the golden cases, so there the comparison is a run of its own on one card. The first version of the test took receipts for values, so its "download" and "checkpoint" fell into the initial data; corrected and run again. The 27 cases have a wall-clock limit and are marked ignored (5 minutes); one kill within a stage, without a limit, is in the normal suite.
+
+*N-i:* met in emulation. Beside its emulated card's bytes the second process held at most 0.278 GB for R1 apart (2.67 million points) and 0.293 GB merged (4.86 million): 5 % more for a tree 1.8 times as large. Layout B does not fit the laptop.
+
+*N-h:* open: the whole suite and the short tests' time on an idle machine. The two wall-clock tests run "alone" are open too: beside other helpers' work (load 15 on 8 threads) they fail, 81 ms against 50 for the cuts; the last undisturbed results are 0.12 to 0.14 s for a move (22 December) and 42 to 48 ms for the cuts.
 
 If one of these is missed, the work stops there.
 
@@ -733,9 +760,12 @@ NR_OTHER_COMPUTER=ADDRESS:PORT NR_REQUIRE_GPU=1 cargo test --release -p numerica
 - `roemer check` times the cards that are there. It takes a missing card to be like the first one, with the saved connections (assumed 40 µs and 15 GB/s, never measured), and uses the saved set for everything only with no card at all; each number is labelled with its source.
 - The estimate of a card's memory while planning is counted from the bricks alone, not from the exact lists: the same to the byte in the four plans compared, and planning R1's merged boxes takes 0.0 to 6.6 ms on 1 to 4 cards.
 - R-e (4h, choosing in under 50 ms) could not be judged on the busy laptop: 68 to 199 ms with this code and 70 to 175 ms with the code before it, taken in turn at a load of about 14 on 4 cores. It has to be repeated on an idle computer.
-- The 0.2 s limit on a move in `memory_is_as_estimated_and_moves_are_quick` was missed too on the busy laptop (0.19 to 0.29 s merged). Planning is at most 6.6 ms of that. The code before this step was not timed beside it, so this also has to be repeated on an idle computer.
+- Joined with S7b (`roemer assist`): shares that fit each card's memory (N-g, `memory::fitting`) are now one of the planner's choices where the quickest plan does not fit. N-g's error for memory that is too small comes before anything is allocated and names computer, card, need and what is free, no longer level and array. The golden runs on two computers give the numbers (two equal cards, a quick cable), so that what travels is always the same; the runs in legs measure theirs.
+- The 0.2 s limit on a move (now `a_move_takes_the_processor_less_than_200_ms`) was missed too on the busy laptop (0.19 to 0.29 s merged). Planning is at most 6.6 ms of that. The code before this step was not timed beside it, so this also has to be repeated on an idle computer.
 
 ### 4p. Must every border be sent at every stage? Three ways to send less (23 December)
+
+**Decided by the Author (D62, 23 December):** borders stay 3 layers per stage; the border of 12 points (way 2) is dropped for good; nothing inexact (way 3). Compression (way 1, S7b-Z) is approved, but built only if N-r1 and N-r2 show that the link limits real runs.
 
 A border at 193³ is 20 MB each way and stage, 63 ms at 2.5 Gb/s. The first two ways keep every bit; the third does not.
 

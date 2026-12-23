@@ -389,6 +389,18 @@ pub(super) struct Link {
     fault: Mutex<Option<String>>,
 }
 
+/// Tell a caller why it is turned away, in the format its side reads, and close the connection.
+pub(super) fn turn_away(socket: TcpStream, why: &str) {
+    let h = Header { kind: Kind::Failed, number: 0, tag: Tag::TALK.bits(), bytes: why.len(), crc: crc32c(0, why.as_bytes()) };
+    let brief = Some(Duration::from_millis(500));
+    let _ = socket.set_write_timeout(brief).and_then(|_| socket.set_read_timeout(brief));
+    let _ = (&socket).write_all(&[&h.encode()[..], why.as_bytes()].concat());
+    let _ = socket.shutdown(Shutdown::Write);
+    // (what it has said is read first: closed with unread bytes, the connection could take the message with it)
+    let (start, mut bin) = (Instant::now(), [0; 4096]);
+    while start.elapsed() < Duration::from_secs(1) && (&socket).read(&mut bin).is_ok_and(|n| n > 0) {}
+}
+
 /// The slices of `len` values.
 fn slices(len: usize) -> impl Iterator<Item = Range<usize>> {
     (0..len).step_by(SLICE).map(move |i| i..(i + SLICE).min(len))

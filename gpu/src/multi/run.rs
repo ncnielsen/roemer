@@ -3,28 +3,41 @@
 
 use super::layout::{BoxAt, LevelPlan};
 use super::machine::{Layer, Machine};
-use super::{memory, planner, BlockedTree, Options};
+use super::pair::Partner;
+use super::{memory, planner, BlockedTree, Options, Patience};
 use crate::{device, Gpu};
 use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
 use numerical_relativity::run::cards::{Cards, Which};
 use numerical_relativity::run::machine::Machine as Set;
 use numerical_relativity::run::registry::Registry;
 use numerical_relativity::run::runfile::RunFile;
-use numerical_relativity::run::runner::RefinedStepper;
+use numerical_relativity::hydro::{fluid3d::FluidZ4c, fluid_tree::FluidTree};
+use numerical_relativity::run::runner::{Backend, RefinedFluidStepper, RefinedStepper, StarStepper};
 use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use std::sync::Mutex;
 
-/// The vacuum tree `r` on `cards`: [`crate::GpuRefinedTree`] on the first card alone, else [`BlockedTree`].
+/// The numbers of the cards asked for; an error if this machine has too few.
+pub(super) fn numbers(cards: &Cards) -> Result<Vec<usize>, String> {
+    cards.numbers(device::card_count()).map_err(|e| if cfg!(feature = "hip") { format!("{e} that it can use (one with HIP)") } else { e })
+}
+
+/// This computer's cards asked for.
+pub(super) fn open(cards: &Cards) -> Result<Vec<Gpu>, String> {
+    numbers(cards)?.into_iter().map(Gpu::open).collect()
+}
+
+/// The vacuum tree `r` on `cards`: [`crate::GpuRefinedTree`] on the first card alone, else [`BlockedTree`], with the cards of
+/// the other computer if `cards` names one.
 pub fn stepper(r: &RefinedTree, cards: &Cards) -> Result<Box<dyn RefinedStepper>, String> {
+    if !cards.computers.is_empty() {
+        return Ok(Box::new(Partner::call(cards, Patience::default(), &mut |_| ())?.tree(r)?));
+    }
+    // (also for one card: a machine without any says so)
+    numbers(cards)?;
     if cards.first_card_only() {
         return crate::refine_tree::tree_stepper(r);
     }
     Ok(Box::new(BlockedTree::on(r, open(cards)?, Options { block_points: cards.block_points, ..Options::default() }, given(cards)?, None)?))
-}
-
-/// This computer's cards asked for.
-fn open(cards: &Cards) -> Result<Vec<Gpu>, String> {
-    let numbers = cards.numbers(device::card_count()).map_err(|e| if cfg!(feature = "hip") { format!("{e} that it can use (one with HIP)") } else { e })?;
-    numbers.into_iter().map(Gpu::open).collect()
 }
 
 /// The numbers `[device] machine` gives.
@@ -35,6 +48,31 @@ pub(super) fn given(cards: &Cards) -> Result<Option<Layer>, String> {
 /// `roemer check --measure`: the numbers of these cards of this computer, as `[device] machine` takes them.
 pub fn measure(cards: &Cards) -> Result<Set, String> {
     super::measure::here(open(cards)?, Z4C_FIELDS)
+}
+
+/// [`crate::GpuBackend`] for one run on two computers: the other one has answered before the initial data are computed.
+#[derive(Debug)]
+pub(crate) struct WithPartner(Mutex<Option<Partner>>);
+
+impl WithPartner {
+    pub fn call(rf: &RunFile, log: &mut dyn FnMut(&str)) -> Result<Self, String> {
+        Ok(Self(Mutex::new(Some(Partner::call(&rf.evolution.cards, Patience::default(), log)?))))
+    }
+}
+
+impl Backend for WithPartner {
+    fn star(&self, fz: &FluidZ4c, rf: &RunFile) -> numerical_relativity::Result<Box<dyn StarStepper>> {
+        crate::GpuBackend.star(fz, rf)
+    }
+    fn fluid_tree(&self, ft: &FluidTree, rf: &RunFile) -> numerical_relativity::Result<Box<dyn RefinedFluidStepper>> {
+        crate::GpuBackend.fluid_tree(ft, rf)
+    }
+    fn tree(&self, r: &RefinedTree, rf: &RunFile) -> numerical_relativity::Result<Box<dyn RefinedStepper>> {
+        match self.0.lock().expect("the other computer").take() {
+            Some(p) => Ok(Box::new(p.tree(r).map_err(numerical_relativity::Error::device)?)),
+            None => crate::GpuBackend.tree(r, rf),
+        }
+    }
 }
 
 /// Bytes in words.
@@ -58,7 +96,7 @@ pub fn plan(boxes: &[Vec<Cube>], block_points: Option<usize>, cards: usize) -> V
 }
 
 /// Every box with its parent.
-fn boxes_at(boxes: &[Vec<Cube>]) -> Vec<Vec<BoxAt>> {
+pub(super) fn boxes_at(boxes: &[Vec<Cube>]) -> Vec<Vec<BoxAt>> {
     let mut all: Vec<Vec<BoxAt>> = Vec::new();
     for level in boxes {
         let parent = |c: &Cube| match all.last() {
@@ -81,15 +119,16 @@ impl BlockedTree {
 }
 
 /// The numbers `roemer check` plans `asked` cards with: those given; the others measured on the cards that are here; for cards that
-/// are not here, those of the first one here; without any card, the saved set's.
-fn numbers_for_check(cards: &Cards, asked: usize, nf: usize) -> Result<Machine, String> {
+/// are not here, those of the first one here; without any card, the saved set's. `own`: how many are in this computer, if the run
+/// names another one.
+fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize) -> Result<Machine, String> {
     let given = given(cards)?;
     let of = |set: Option<&Set>, c: usize| set.and_then(|s| s.cards.get(c)).map(|c| (c.computer, c.name.clone()));
     let mut layers: Vec<Layer> = given.into_iter().collect();
     let named = |layers: &[Layer]| -> Vec<(usize, String)> {
         (0..asked).map(|c| {
             let mut all = layers.iter().filter_map(|l| of(Some(&l.set), c));
-            let computer = all.clone().map(|x| x.0).next().unwrap_or(0);
+            let computer = if cards.computers.is_empty() { all.clone().map(|x| x.0).next().unwrap_or(0) } else { (c >= own) as usize };
             (computer, all.find_map(|x| x.1).unwrap_or_else(|| "a card that is not here".into()))
         }).collect()
     };
@@ -106,7 +145,6 @@ fn numbers_for_check(cards: &Cards, asked: usize, nf: usize) -> Result<Machine, 
     }
     let mut saved = Machine::saved();
     saved.set.cards = vec![saved.set.cards[0].clone(); asked];
-    // (two computers have no saved numbers of a cable: they are given, or the plan needs none)
     layers.push(saved);
     Machine::complete(nf, &named(&layers), &layers)
 }
@@ -116,14 +154,28 @@ fn numbers_for_check(cards: &Cards, asked: usize, nf: usize) -> Result<Machine, 
 /// if they are too small.
 pub fn check(rf: &RunFile, registry: &Registry) -> Result<Vec<String>, String> {
     let (cards, present) = (&rf.evolution.cards, device::card_count());
-    let asked = match &cards.which {
-        Which::All => given(cards)?.map(|g| g.set.cards.len()).filter(|n| *n > 0).unwrap_or(present.max(1)),
+    let given_cards = given(cards)?.map(|g| g.set.cards).unwrap_or_default();
+    let of = |computer: usize| given_cards.iter().filter(|c| c.computer == computer).count();
+    // (the cards of the other computer: those given, else one)
+    let others = if cards.computers.is_empty() { 0 } else { of(1).max(1) };
+    let own = match &cards.which {
+        Which::All if cards.computers.is_empty() && !given_cards.is_empty() => given_cards.len(),
+        Which::All => Some(of(0)).filter(|n| *n > 0).unwrap_or(present.max(1)),
         Which::Count(n) => *n,
         Which::List(l) => l.len(),
     };
-    let nf = Z4C_FIELDS + registry.matter_of(rf).map_err(|e| e.to_string())?.map_or(0, |m| m.field_names().len());
-    let m = numbers_for_check(cards, asked, nf)?;
-    let mut lines = m.describe();
+    let asked = own + others;
+    let matter = registry.matter_of(rf).map_err(|e| e.to_string())?;
+    if !cards.computers.is_empty() && matter.as_deref().is_some_and(|m| crate::builtin_gpu_matter(m).is_some()) {
+        return Err(super::pair::ONE_COMPUTER.into());
+    }
+    let nf = Z4C_FIELDS + matter.map_or(0, |m| m.field_names().len());
+    let mut lines = Vec::new();
+    if let [at] = &cards.computers[..] {
+        lines.push(format!("with the computer at {at}; it is not asked: what is not given of its {others} card{} and of the cable is assumed", if others == 1 { "" } else { "s" }));
+    }
+    let m = numbers_for_check(cards, asked, own, nf)?;
+    lines.extend(m.describe());
     let options = Options { block_points: cards.block_points, ..Options::default() };
     // (the tree, the time histories and what else the processor holds)
     let tree = (1e9 * registry.memory_estimate_gb(rf)) as u64;

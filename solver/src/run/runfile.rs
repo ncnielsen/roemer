@@ -54,6 +54,7 @@
 //! # out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
 //! # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
 //! # gpus = 2               # vacuum runs: the first two cards; "all"; or a list, [0, 1]; default 1
+//! # computers = ["192.168.1.2:4040"] # ... and the cards of another computer, where `roemer assist` listens
 //! # block_points = 48      # ... in blocks of about this many points per side (default: chosen)
 //! # machine = "ours.toml"  # ... numbers of the cards given instead of measured ([`crate::run::machine`])
 //! [checkpoint]             # optional; not part of the checkpoint identity
@@ -1797,7 +1798,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     let device = match root.get("device") {
         None => "cpu".to_string(),
         Some(toml::Value::Table(d)) => {
-            check_keys(d, "device", &["kind", "out_of_core", "memory_budget_gb", "gpus", "block_points", "machine"])?;
+            check_keys(d, "device", &["kind", "out_of_core", "memory_budget_gb", "gpus", "block_points", "computers", "machine"])?;
             match d.get("kind") {
                 None => "cpu".to_string(),
                 Some(v) => match v.as_str() {

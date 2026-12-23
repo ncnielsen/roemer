@@ -229,8 +229,7 @@ mod tests {
         }
     }
 
-    /// R-c and R-e: no level is slower, by the model, than with equal cuts of any size, the former rule's among them, and choosing
-    /// is quick.
+    /// R-c: no level is slower, by the model, than with equal cuts of any size, the former rule's among them.
     #[test]
     fn the_chosen_cuts_are_the_quickest() {
         let runs: [(&str, Boxes, Boxes); 5] = [
@@ -257,11 +256,18 @@ mod tests {
                 println!("{line} on 1 to 8 cards");
             }
         }
+    }
+
+    /// R-e: choosing is quick.
+    #[test]
+    #[ignore = "a wall-clock limit: run it alone on an idle machine"]
+    fn cuts_are_chosen_in_50_ms() {
+        let merged = boxes((161, 4), (vec![193], 5));
         // (the best of three: other programs may be running)
         let m = Machine::of_saved(22, 8);
         let all_levels = || {
             let t = std::time::Instant::now();
-            for (l, n) in runs[4].2.iter().enumerate() {
+            for (l, n) in merged.iter().enumerate() {
                 LevelPlan::new(level(n), l > 0, &Options::default(), &m);
             }
             1e3 * t.elapsed().as_secs_f64()

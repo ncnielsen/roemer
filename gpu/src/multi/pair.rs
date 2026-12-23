@@ -6,12 +6,17 @@
 use super::cuts::Cuts;
 use super::layout::{BoxAt, LevelPlan, Options};
 use super::link::{Kind, Link, Patience};
+use super::machine::Layer;
 use super::stage::Equations;
 use super::tree::{BlockedTree, Shape, Stencil, Values};
 use crate::{default_z4c_source, Gpu};
 use numerical_relativity::mesh::refinement_tree::BoxMove;
-use std::net::TcpStream;
+use numerical_relativity::mesh::refinement_tree::RefinedTree;
+use numerical_relativity::run::cards::Cards;
+use std::io::ErrorKind;
+use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::ops::Range;
+use std::time::{Duration, Instant};
 
 /// What the second computer does next, beside the first.
 #[derive(Clone, Debug)]
@@ -165,7 +170,9 @@ pub(super) struct Theirs {
     pub name: String,
 }
 
-/// The kernels a run on two computers can use; the second takes the ones with the first's hash.
+pub(super) const ONE_COMPUTER: &str = "a run on two computers evolves vacuum or Maxwell fields; this run's matter needs one computer";
+
+/// The kernels a run on two computers can use; both have the same ([`greet`]).
 fn sources() -> [String; 1] {
     [default_z4c_source()]
 }
@@ -175,21 +182,162 @@ fn hash(text: &str) -> usize {
     text.bytes().chain(super::BLOCK_SRC.bytes()).chain(crate::refine::REFINE_SRC.bytes()).fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3)) as usize
 }
 
-/// The first computer's opening: what the run needs; the answer: the other's cards, ready.
-pub(super) fn invite(link: &Link, names: &[(usize, String)], nf: usize, newrad: bool, z4c: &str) -> Result<Vec<Theirs>, String> {
-    if !sources().iter().any(|s| s == z4c) {
-        let e = "a run on two computers evolves vacuum or Maxwell fields; this run's matter needs one computer";
-        link.say_failed(e);
-        return Err(e.into());
+/// Of every kernel this program could use.
+fn all_kernels() -> usize {
+    sources().iter().fold(0, |h, s| h.rotate_left(1) ^ hash(s))
+}
+
+/// The first computer's opening, before the run's initial data: the same program at the other end? The other's cards.
+pub(super) fn greet(link: &Link) -> Result<Vec<(usize, String)>, String> {
+    greet_as(link, env!("CARGO_PKG_VERSION"), all_kernels())
+}
+
+fn greet_as(link: &Link, version: &str, kernels: usize) -> Result<Vec<(usize, String)>, String> {
+    let mut w = Writer::default();
+    w.text(version).int(kernels);
+    link.say(Kind::Command, w.0)?;
+    let answer = link.hear(Kind::Answer, false)?;
+    Reader(&answer).list(|r| Ok((r.int()?, r.text()?)))
+}
+
+/// The second computer's side of [`greet`].
+fn answer_greeting(link: &Link, cards: &[Gpu]) -> Result<(), String> {
+    let greeting = link.hear(Kind::Command, false)?;
+    let r = &mut Reader(&greeting);
+    let (version, own) = (r.text()?, env!("CARGO_PKG_VERSION"));
+    if version != own {
+        return Err(format!("the computer with the run has Roemer {version}, the other one {own}: install the same on both"));
+    }
+    if r.int()? != all_kernels() {
+        return Err("the two programs have the same version but different kernels: install the same Roemer on both".into());
     }
     let mut w = Writer::default();
-    w.text(env!("CARGO_PKG_VERSION")).int(hash(z4c)).int(nf).int(newrad as usize);
+    w.list(cards, |w, c| {
+        let (number, name) = crate::device::card_name(&c.ctx);
+        w.int(number).text(&name);
+    });
+    link.say(Kind::Answer, w.0)
+}
+
+/// What the run needs, once its initial data are there; the answer: the other's cards, ready.
+pub(super) fn invite(link: &Link, names: &[(usize, String)], nf: usize, newrad: bool, z4c: &str) -> Result<Vec<Theirs>, String> {
+    let Some(which) = sources().iter().position(|s| s == z4c) else {
+        link.say_failed(ONE_COMPUTER);
+        return Err(ONE_COMPUTER.into());
+    };
+    let mut w = Writer::default();
+    w.int(which).int(nf).int(newrad as usize);
     w.list(names, |w, n| _ = w.int(n.0).text(&n.1));
     link.say(Kind::Command, w.0)?;
     let answer = link.hear(Kind::Answer, false)?;
-    let theirs = Reader(&answer).list(|r| Ok(Theirs { number: r.int()?, name: r.text()? }))?;
-    // the second numbers the cards as here
-    Ok(theirs)
+    // (numbered in the run after this computer's)
+    Reader(&answer).list(|r| Ok(Theirs { number: r.int()?, name: r.text()? }))
+}
+
+/// The other computer of a run (`[device] computers`), from before the initial data until its evolution.
+pub struct Partner {
+    link: Option<Link>,
+    cards: Vec<Gpu>,
+    block_points: Option<usize>,
+    given: Option<Layer>,
+}
+
+/// How long the first tries to reach the second.
+const CALL: Duration = Duration::from_secs(10);
+
+/// The one address of `at` (`ADDRESS:PORT`).
+fn address_of(at: &str) -> Result<SocketAddr, String> {
+    let mut all: Vec<SocketAddr> = at.to_socket_addrs().map_err(|e| format!("{at}: {e}"))?.collect();
+    all.dedup();
+    match all[..] {
+        [one] if !one.ip().is_unspecified() => Ok(one),
+        [_] => Err(format!("{at} stands for every address of a computer: give the one of the cable between the two")),
+        _ => Err(format!("{at} names {} addresses: give one", all.len())),
+    }
+}
+
+impl Partner {
+    /// Call the computer that `cards` names, where `roemer assist` listens.
+    pub fn call(cards: &Cards, patience: Patience, log: &mut dyn FnMut(&str)) -> Result<Self, String> {
+        let [at] = &cards.computers[..] else { return Err("[device] computers: one other computer".into()) };
+        let (own, given) = (super::run::open(cards)?, super::run::given(cards)?);
+        let (address, start) = (address_of(at)?, Instant::now());
+        let socket = loop {
+            match TcpStream::connect_timeout(&address, CALL.saturating_sub(start.elapsed()).max(Duration::from_millis(100))) {
+                Ok(s) => break s,
+                Err(e) if start.elapsed() < CALL && e.kind() == ErrorKind::ConnectionRefused => std::thread::sleep(Duration::from_millis(250)),
+                Err(e) => return Err(format!("[device] computers: nothing answers at {at} ({e}); start `roemer assist --listen {at} --from ADDRESS` there first, ADDRESS being this computer's")),
+            }
+        };
+        let link = Link::new(socket, own[0].ctx.clone(), patience)?;
+        let theirs = greet(&link)?;
+        log(&format!("the computer at {address} takes part with {}", in_words(&theirs)));
+        Ok(Self { link: Some(link), cards: own, block_points: cards.block_points, given })
+    }
+
+    /// The evolution of `r` on the cards of both.
+    pub(super) fn tree(mut self, r: &RefinedTree) -> Result<BlockedTree, String> {
+        let options = Options { block_points: self.block_points, ..Options::default() };
+        BlockedTree::on(r, std::mem::take(&mut self.cards), options, self.given.take(), self.link.take())
+    }
+}
+
+impl std::fmt::Debug for Partner {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Partner({})", self.link.as_ref().map_or("", |l| &l.peer))
+    }
+}
+
+impl Drop for Partner {
+    fn drop(&mut self) {
+        if let Some(link) = &self.link {
+            link.say_failed("its run ended before the evolution began");
+        }
+    }
+}
+
+fn in_words(cards: &[(usize, String)]) -> String {
+    let each: Vec<String> = cards.iter().map(|(number, name)| format!("{number}: {name}")).collect();
+    format!("{} card{} ({})", cards.len(), if cards.len() == 1 { "" } else { "s" }, each.join(", "))
+}
+
+/// `roemer assist`: the second computer, waiting for a run.
+pub struct Assistant {
+    listener: TcpListener,
+    from: IpAddr,
+}
+
+impl Assistant {
+    /// Listen at `at` (`ADDRESS:PORT`, an address of this computer) for the computer with the address `from`.
+    pub fn listen(at: &str, from: &str) -> Result<Self, String> {
+        let from: IpAddr = from.parse().map_err(|_| format!("--from {from}: the address of the computer with the run, such as 192.168.1.1"))?;
+        if from.is_unspecified() {
+            return Err(format!("--from {from}: this would let every computer in; give the address of the one with the run"));
+        }
+        let listener = TcpListener::bind(address_of(at).map_err(|e| format!("--listen {e}"))?).map_err(|e| format!("--listen {at}: {e}"))?;
+        Ok(Self { listener, from: from.to_canonical() })
+    }
+
+    pub fn address(&self) -> Result<SocketAddr, String> {
+        self.listener.local_addr().map_err(|e| e.to_string())
+    }
+
+    /// Wait for the run and do this computer's part of it on `cards`; returns when it is over. Only one connection is taken,
+    /// and only from the address given; nobody else can connect while the run goes on.
+    pub fn one_run(self, cards: &Cards, patience: Patience, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+        super::run::numbers(cards)?;
+        let socket = loop {
+            let (socket, who) = self.listener.accept().map_err(|e| format!("waiting for a run: {e}"))?;
+            if who.ip().to_canonical() == self.from {
+                log(&format!("a run from {who}"));
+                break socket;
+            }
+            log(&format!("turned away: {who} is not the address given with --from ({})", self.from));
+            super::link::turn_away(socket, "it takes no connection from this address (`roemer assist --from`)");
+        };
+        drop(self.listener);
+        assist(socket, super::run::open(cards)?, patience)
+    }
 }
 
 /// The second computer's part of a run that the first, at the other end of `socket`, starts; returns when the run is over.
@@ -215,15 +363,13 @@ pub fn assist(socket: TcpStream, cards: Vec<Gpu>, patience: Patience) -> Result<
 
 fn join(link: Link, cards: Vec<Gpu>) -> Result<BlockedTree, (Link, String)> {
     let prepare = |link: &Link| {
-        let invitation = link.hear(Kind::Command, false)?;
+        answer_greeting(link, &cards)?;
+        // (the first may compute initial data for hours)
+        let invitation = link.hear(Kind::Command, true)?;
         let r = &mut Reader(&invitation);
-        let (version, own) = (r.text()?, env!("CARGO_PKG_VERSION"));
-        if version != own {
-            return Err(format!("the computer with the run has Roemer {version}, the other one {own}: install the same on both"));
-        }
-        let (kernels, nf, newrad) = (r.int()?, r.int()?, r.int()? != 0);
+        let (which, nf, newrad) = (r.int()?, r.int()?, r.int()? != 0);
         let mut names = r.list(|r| Ok((r.int()?, r.text()?)))?;
-        let z4c = sources().into_iter().find(|s| hash(s) == kernels).ok_or("the two programs have the same version but different kernels: install the same Roemer on both")?;
+        let z4c = sources().into_iter().nth(which).ok_or("an invitation to unknown kernels")?;
         let first = names.len();
         let cards = BlockedTree::ready(cards, &z4c, first)?;
         names.extend(cards.iter().map(|c| (c.number, c.name.clone())));

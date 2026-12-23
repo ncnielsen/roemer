@@ -2,7 +2,7 @@
 # never uses it.
 #
 # launch, point, halo and band: fitted to an RTX 4090's times of uniform grids and of a binary's boxes in blocks, 22 fields
-# (plan_multi_gpu.md, S0). The link between two cards is assumed. Memory: the card's nominal 24 GB.
+# (plan_multi_gpu.md, S0). The links are assumed. Memory: the card's nominal 24 GB.
 
 [[card]]
 name = "RTX 4090 (saved set)"
@@ -16,3 +16,9 @@ band_point_ns = 20.6
 between = "cards"
 delay_us = 40.0
 gb_per_s = 15.0
+
+# assumed: a cable of 2.5 Gb/s
+[[link]]
+between = "computers"
+delay_us = 100.0
+gb_per_s = 0.3

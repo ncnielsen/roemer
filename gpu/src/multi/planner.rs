@@ -9,8 +9,8 @@ use super::{link, memory, run::size};
 
 /// Blocks are cut smaller, for cards with little memory, down to about this many points.
 const LEAST_BLOCK: usize = 16 * 16 * 16;
-/// Of a card's free memory: the driver rounds every array up.
-const USABLE: f64 = 0.98;
+/// Of a card's free memory: the driver rounds every array up and takes some itself.
+const USABLE: f64 = 0.97;
 
 /// The levels of a run in blocks, and what each card holds.
 #[derive(Clone, Debug)]
@@ -150,6 +150,16 @@ pub fn plan(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine, newrad: bool) 
     // smaller shares for the cards that are too small, in ever smaller blocks, until that has worked twice
     let mut largest = boxes.iter().flatten().map(|b| b.n.pow(3)).max().unwrap_or(1);
     let mut found = 0;
+    // (level by level, where that helps most)
+    let shared = |l: usize, weights: &[f64]| LevelPlan::among(boxes[l].clone(), l > 0, options, &Among { weights: weights.to_vec(), ..Among::all(m) });
+    let rooms: Vec<u64> = (0..cards).map(|c| room(c) as u64).collect();
+    if cards > 1 && let Some(levels) = memory::fitting(boxes.len(), shared, &m.speeds(), &rooms, m.fields, newrad) {
+        let (time, bytes) = (step_time(&levels, m), holds(&levels).0);
+        if best.as_ref().is_none_or(|b| time < b.0) {
+            best = Some((time, Plan { levels, bytes, too_small }));
+        }
+        found += 1;
+    }
     while cards > 1 && found < 2 {
         let mut among = Among { largest, ..Among::all(m) };
         for _ in 0..8 {

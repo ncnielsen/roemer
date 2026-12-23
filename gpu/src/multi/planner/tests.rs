@@ -237,6 +237,7 @@ pub(in crate::multi) fn on_two_computers() {
         let (here, socket) = share(2);
         let cards = open(here).unwrap();
         let link = Link::new(socket.unwrap(), cards[0].ctx.clone(), Default::default()).unwrap();
+        super::super::pair::greet(&link).unwrap();
         let given = (!given.is_empty()).then(|| Layer::new("from a test", Set::from_text(given, "x").unwrap()));
         BlockedTree::on(t, cards, Options::default(), given, Some(link))
     };
@@ -321,6 +322,18 @@ fn a_machine_is_measured() {
     }
 }
 
+/// A connection to the other computer, which may need a moment after a run before it listens again (`roemer assist --again`).
+fn call(address: &str) -> std::net::TcpStream {
+    let start = Instant::now();
+    loop {
+        match std::net::TcpStream::connect(address) {
+            Ok(s) => return s,
+            Err(e) if start.elapsed().as_secs() < 20 => _ = (e, std::thread::sleep(std::time::Duration::from_millis(100))),
+            Err(e) => panic!("{address}: {e}"),
+        }
+    }
+}
+
 /// P-a, P-c, P-d and P-h on real cards. Alone on each card of this computer; with `NR_OTHER_COMPUTER=ADDRESS:PORT`, where the other one
 /// waits for runs, also P-b and P-h on both together. It prints a verdict for every mark and fails at the end if one is missed.
 #[test]
@@ -369,7 +382,7 @@ fn the_planners_marks_on_real_cards() {
             let card = vec![crate::Gpu::open(setup.unwrap_or(0)).unwrap()];
             match setup {
                 Some(_) => BlockedTree::on(t, card, options, None, None).unwrap(),
-                None => BlockedTree::on_two_computers(t, card, options, std::net::TcpStream::connect(other.as_ref().unwrap()).unwrap(), Default::default()).unwrap(),
+                None => BlockedTree::on_two_computers(t, card, options, call(other.as_ref().unwrap()), Default::default()).unwrap(),
             }
         };
         let who = setup.map_or("both computers".to_string(), |c| format!("card {c}"));

@@ -228,7 +228,9 @@ impl BlockedTree {
     /// The same with the cards of a second computer too, which runs [`pair::assist`] at the other end of `socket`.
     pub fn on_two_computers(r: &RefinedTree, cards: Vec<Gpu>, options: Options, socket: TcpStream, patience: Patience) -> Result<Self, String> {
         let ctx = cards.first().ok_or("no card given")?.ctx.clone();
-        Self::on(r, cards, options, None, Some(Link::new(socket, ctx, patience)?))
+        let link = Link::new(socket, ctx, patience)?;
+        pair::greet(&link)?;
+        Self::on(r, cards, options, None, Some(link))
     }
 
     /// The same with some numbers of the machine `given` (the others are measured), and with the cards of another computer behind

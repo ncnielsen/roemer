@@ -147,7 +147,8 @@ fn a_processors_checkpoint_on_two_cards() {
 fn too_few_cards_is_an_error() {
     let has = numerical_relativity_gpu::device::card_count();
     let dir = scratch("cards_too_few");
-    for gpus in [format!("{}", has + 1), format!("[0, {has}]")] {
+    // (on a machine without a card, the first one is already one that is not there)
+    for gpus in [format!("{}", has + 1), if has == 0 { "[0]".into() } else { format!("[0, {has}]") }] {
         let (result, log) = run("fx_vacuum", &dir, &format!("kind = \"gpu\"\ngpus = {gpus}"), None);
         assert!(result.starts_with("error: ") && result.contains(&format!("gpus = {gpus}: this machine has {has} card")), "{result}");
         assert!(!log.iter().any(|l| l.contains("t = ")), "it ran: {log:?}");

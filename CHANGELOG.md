@@ -7,10 +7,10 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
-- **A run on several cards measures what it is planned with** (tested in emulation only). At its start it times each card and the copies
-  between cards, and asks for the free memory of cards and processor. From these it chooses the cuts, each card's share, and the
+- **A run on several cards measures what it is planned with** (tested in emulation only). At its start it times each card, the copies
+  between cards and the cable between two computers, and asks for the free memory of cards and processor. From these it chooses the cuts, each card's share, and the
   levels left whole on one card. The log and `roemer check` list every number with its source and say what limits the run: GPU speed,
-  GPU memory, copies between cards, or processor memory. Too little memory is an error before the first step. The choice never changes a result.
+  GPU memory, copies between cards, the network, or processor memory. Too little memory is an error before the first step. The choice never changes a result.
 - **`[device] machine`** sets any of these numbers, in the run file or from a file; **`roemer check --measure FILE`** writes the
   measured ones, so that runs can be planned for machines one does not have. Neither is part of a checkpoint's identity.
 
