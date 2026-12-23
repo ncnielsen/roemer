@@ -67,3 +67,32 @@ the same, and says which it read.
 | V4 processor and card | 0 values differ, on the emulator (a real card later) |
 | V5 old and new outputs | the wave of V1 read with the old vectors and divided by V equals the new reading within 2·10⁻⁴; `roemer waves` names what it read |
 | V6 golden values | only cases with Ψ₄ change: `bl_single`. The list with old, new and predicted values is reported; **no new reference is recorded here** |
+
+## Results (23 December 2026; no mark was moved)
+| Mark | Result |
+|---|---|
+| F1 | **met for the R1 binary's modes** (its record as the signal, the spectrum of the table above): order 2 is −0.05 / −0.16 % at r = 30, −0.02 / −0.08 % at 40, −0.01 / −0.10 % at 50. **Missed by two invented signals** tried first, which carry far more of l = 3 and 4 at low ω: an inspiral's spectrum +1.45 / +1.80 % at r = 30 (≤ 0.07 % at 40 and 50); a flat one from ω = 0.1 +1.57 / +3.16 %, +0.50 / +1.20 %, +0.24 / +0.56 %. The mark did not name the signal; that was its fault. The formula's limits by l and ωR are in `results/waves_formula/limits.txt`: at r = 50 its energy error is below 1 % for l = 2 at ω ≥ 0.08, for l = 3 at ω ≥ 0.2, for l = 4 at ω ≥ 0.5 |
+| F2 | met: +6.2 % (R1), +6.5 %, +14.3 % |
+| F3 | met |
+| 8a, 8b, second judgement | **met**, all four at r = 50: E 0.03490, 0.03447; J 0.2366, 0.2318. As expected r = 40 misses E at order 2 (0.03424), and r = 30 misses that (0.03419) and J at order 1 (0.2390) |
+| V1 | met at r = 30, 50 and 100 for both ω |
+| V2 | met |
+| V3 | met, 2000 random metrics |
+| V4 | met on the emulator, 0 values differ: the card with both integrators, RAM expansion, and the linear code with both. **Not run on a real card** |
+| V5 | met |
+| V6 | changed: `bl_single`; the other cases of the processor's corpus are unchanged. Not recorded |
+
+The values that change (old → new; predicted):
+
+| Value | Old | New | Predicted |
+|---|---|---|---|
+| `bl_single` waves, r = 3, first non-zero mode | −3.4878e-5 | −1.8823e-5 | × (1 + 1/6)⁻⁴ = −1.8826e-5 |
+| `bl_single` psi4 (2,2), r = 3.5 | 1.05013e-5 | 6.1516e-6 | × (1 + 1/7)⁻⁴ = 6.156e-6 |
+| `bl_single` psi4 E_rad | 3.02647e-11 | 1.03771e-11 | 1.040e-11 |
+| regression `r1` E_rad | 0.0341421 | not run | 0.0343406 (+0.58 %) |
+| regression `r1` J_z_rad | 0.2459294 | not run | 0.2458999 (−0.012 %) |
+| regression `r1` psi4_22_peak_r40 | 213.606560 | not run | unchanged but for the last digits |
+| regression `headon` E_rad_r10 | 1.594125e-4 | not run | 1.0790e-4 (× (1 + 1/20)⁻⁸) |
+
+A run resumed from a checkpoint with flat vectors keeps its old rows; the attribute then reads "orthonormal after t = …" and `roemer waves` corrects the old rows only. Energy already summed inside such
+a checkpoint (the `psi4` observer's E_rad) is not corrected.

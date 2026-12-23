@@ -538,10 +538,20 @@ keys are part of the checkpoint's identity. A kind, table or key that no piece o
 when the file is read, with the nearest name: `kind = "puncture"` gives "did you mean 'punctures'?".
 
 **Waveforms.** Once a run has recorded a `waves` series, you can analyse it with
-`roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]`. It gives you
-the radiated energy and angular momentum at each radius, the modes extrapolated to infinity in retarded
-time (a fit in 1/R of the given order across the radii; use radii spread over a factor of two or more), and with
-`--out` a CSV of R ψ_lm and the strain R h_lm at infinity. The cut-off ω₀ of the fixed-frequency integration should
+`roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--method polynomial|formula] [--out FILE.csv]`. It gives you the radiated
+energy and angular momentum
+
+- through each sphere as recorded. At finite radius Ψ₄ is too strong: the grid's observers do not use the standard (Kinnersley's) tetrad, which makes
+  Ψ₄ larger by 1/(1 − 2M/R), and the near zone adds terms in 1/(ωR). This holds for every code that reads Ψ₄ at finite radius;
+- at infinity from each sphere alone, by the published formula that corrects both (Nakano et al. 2015, arXiv:1503.00718, for a hole without spin), at orders 1 and 2.
+  Take the outermost sphere at order 2; the other spheres and order 1 show how far to trust it. The error grows with l and with the wavelength over R;
+- at infinity by a polynomial in 1/R of the given order, fitted across the radii at equal retarded time. Use radii spread over a factor of two or more and 20 or more
+  samples per period; a fit of order 2 enlarges every small error of the spheres.
+
+With `--out` you get a CSV of R ψ_lm and the strain R h_lm at infinity, by the polynomial, or with `--method formula` from the outermost sphere at order 2.
+Notes at the end say what makes the numbers less certain. The initial burst of the initial data is part of the energy. The output's attribute
+`psi4_vectors` names the angular vectors of its Ψ₄: `orthonormal` in the grid's metric. In an output without it they have unit length in the flat metric, and
+`roemer waves` divides by (1 + M/2r)⁴. The cut-off ω₀ of the fixed-frequency integration should
 be below the signal's lowest frequency (default: a quarter of the (2,2) mode's mean frequency; for a head-on
 collision, where only m = 0 radiates, give it).
 

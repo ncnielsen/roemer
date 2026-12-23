@@ -4,6 +4,22 @@ All notable changes are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (0.x: breaking changes bump the minor version).
 
+## [Unreleased]
+
+### Fixed
+- **Breaking: Ψ₄ is taken with angular vectors of unit length in the grid's metric.** They had unit length in the flat metric, so Ψ₄ on a sphere of radius r
+  around mass M was too large by (1 + M/2r)⁴: 6.8 % at r = 30M, 4.1 % at 50M, 2.0 % at 100M, and the energy through one sphere by twice as much. θ̂ and φ̂ come
+  from Gram–Schmidt with the grid's metric (Brügmann et al. 2008), in one function for the processor and the GPU. Against an exact wave on a Schwarzschild hole the factor is gone
+  to 2 · 10⁻⁴. Outputs with Ψ₄ carry the attribute `psi4_vectors`; `roemer waves` and `nr.waves` correct a record without it and say so. The characteristic extraction does not use Ψ₄
+  of the grid and is unchanged. In the library `psi4_from_eb`, `electric_part`, `sample_psi4` and `waveforms::analyse` take one more argument.
+
+### Added
+- **`roemer waves` gives the waves at infinity from each single sphere** by the published correction for finite radius (Nakano et al. 2015), at orders 1 and 2, beside the
+  polynomial in 1/R; `--method formula` writes them with `--out`. On a wave with a known answer that has an equal-mass binary's modes it is within 0.5 % in energy and angular momentum from r = 30M (up to 3 % if l = 3 and 4 are strong at low frequency), where the
+  polynomial of order 1 from r = 30, 40 and 50M is more than 4 % too high in energy.
+- **`roemer waves` and `nr.waves` note what makes their numbers less certain**: spheres that disagree, a polynomial over radii less than a factor of two apart, too few samples per period,
+  a record that ends during the wave.
+
 ## [0.14.0] — 2026-12-XX
 
 Verification and repairs. Eight comparisons with papers had been judged without a pass mark fixed beforehand; they now have marks from the papers

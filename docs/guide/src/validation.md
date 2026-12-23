@@ -152,8 +152,10 @@ pages.
   between the later ones about 12 % too short. The cause is open. The collapse to a black hole meets its marks.
 - **Binary neutron stars: the merger time and frequency miss their pass marks.** The benchmark binary merges at 7.92 ms (published limit: 7.80) with a frequency of 1309 Hz at the coarsest
   resolution (published: 1340), and the times at three resolutions (8.01, 8.08, 7.92 ms) do not converge. The cause is not known.
-- **`roemer waves` from spheres at r ≤ 50M:** expect an error of about 5 % in the radiated energy and 10 % in the angular momentum extrapolated to infinity. Use spheres farther
-  out, or the characteristic extraction ([Waveforms at null infinity](null-infinity.md)).
+- **`roemer waves`, the polynomial from spheres at r ≤ 50M:** expect an error of about 5 % in the radiated energy and 10 % in the angular momentum extrapolated to infinity. The
+  published formula for one sphere, which it prints beside it, is within 0.5 % on a wave with a known answer that has an equal-mass binary's modes. With strong modes l = 3 and 4 at low frequency its error is up to
+  3 % at r = 30M and 0.6 % at 50M. On a coarse outer grid the grid's own damping of the waves remains.
+  For precise waveforms use the characteristic extraction ([Waveforms at null infinity](null-infinity.md)).
 - **Superradiance is validated at one configuration only** (spin 0.99M, Mμ = 0.4), narrowly and at one grid spacing. The
   finest box must hold the ergoregion; the programs refuse other layouts. It runs from a program, not from a run file ([Proca stars](proca-stars.md)).
 - **Hyperboloidal slices are experimental:** the spherically symmetric wave equation in flat spacetime, on the

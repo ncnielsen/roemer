@@ -119,7 +119,7 @@ plane_at = 0.0                         # optional, with plane: where the plane l
   curvature);
 - `H` (the Hamiltonian constraint) and `M` (|M| = (γ^ij M_i M_j)^½, the momentum constraint);
 - `psi4_re`, `psi4_im` and `abs_psi4`: the Weyl scalar Ψ₄, computed at each point exactly as the `waves`
-  observer computes it (the same Weyl parts and the same tetrad, centred on `[grid] centre`), so at a grid
+  observer computes it (the same Weyl parts and the same tetrad, with angular vectors orthonormal in the grid's metric, centred on `[grid] centre`), so at a grid
   point the field is computationally equivalent (identical to the last bit) to what the wave extraction finds there. It is radiation only in the wave zone; near the black holes it is
   just a curvature component;
 - in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector);

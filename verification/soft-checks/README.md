@@ -16,7 +16,7 @@ nobody had computed. The numbers: `results/judgement.json`, made by `tools/judge
 | 5 | Star in equilibrium, coupled | Font et al. 2002, Fig. 3 | largest change of ρ_c: ≤ 0.41 % to t = 20 (h = 0.25); ≤ 3.0 % to 4.9 ms and drift ≤ 0.77 % (h = 0.375) | 1.82 %; 9.5 %; 2.1 % | **failed**, all three; second judgement in a larger box: **failed** (0.13 % inside; 4.3 % and 3.1 % outside) | See below |
 | 6 | Unstable star | migration: Font et al. 2002, Fig. 9, and Thierfelder et al. 2011, Fig. 5; collapse: Thierfelder et al., Fig. 8 and Sec. V.B, Font et al., Fig. 12 | intervals of the first four maxima 0.84, 0.76, 0.75 ± 0.035 ms; heights 0.42, 0.31, 0.26, 0.23 ± 0.03; horizon mass within 1.7 % of the star's; rest mass kept to 0.05 % | 0.82, 0.66, 0.66 ms; 0.32, 0.20, 0.17, 0.16; +0.6 %; 0.001 % | **failed**: the migration misses 6 of 7 marks; the collapse meets both | The collapse mark is loose (the coarser published run). One resolution |
 | 7 | Neutron-star merger | Cook et al. 2023, Sec. 6.1, Fig. 19 | merger time 7.80 ± 0.09 ms (N = 128); frequency 1340 ± 20 Hz (N = 64); amplitude 0.221–0.236; the time converges | 7.92 ms; 1309 Hz; 0.230–0.233; 8.01, 8.08, 7.92 ms | **failed**: time, frequency and convergence; the amplitude is inside | At N = 128 the frequency is 1338 Hz. Not rerun |
-| 8 | Waveforms extrapolated to infinity (R1; replaces the head-on energy) | Brügmann et al. 2008, Sec. VI.B | radiated energy 0.03506 ± 2 %; radiated angular momentum 0.232 ± 0.0063; at orders 1 and 2 | 0.0362 and 0.0371; 0.2554 and 0.2367 | **failed**: only the angular momentum at order 2 is inside | The final hole's mass and spin (check 2) give the right balance, so the extrapolated waves are too strong, not the hole; the cause is in the analysis, see below |
+| 8 | Waveforms extrapolated to infinity (R1; replaces the head-on energy) | Brügmann et al. 2008, Sec. VI.B | radiated energy 0.03506 ± 2 %; radiated angular momentum 0.232 ± 0.0063; at orders 1 and 2 | 0.0362 and 0.0371; 0.2554 and 0.2367 | **failed**: only the angular momentum at order 2 is inside. Second judgement, by the published formula from the sphere at r = 50, results known beforehand: **passed** (0.0349 and 0.0345; 0.2366 and 0.2318) | The final hole's mass and spin (check 2) give the right balance, so the extrapolated waves are too strong, not the hole; the cause is in the analysis, see below |
 
 ## What the failures say
 
@@ -66,6 +66,20 @@ is not judged. With both outputs: `judge_second.py --migration H020.h5 H025.h5`,
 
 With 2 and 3 removed both orders would lie inside 8a, and order 1 still outside 8b. This is **not** a second judgement: the changes were found with the answer known, and at M/32 the same steps leave the two orders 0.0335 and 0.0400, so the
 extrapolation from these radii is not reliable whatever M/48 gives. A judgement needs a method fixed first, for example CCE, or waves recorded four times as often on spheres beyond r = 100. Until then an energy from `roemer waves` at r ≤ 50 carries an error of about 5 %, an angular momentum 10 %.
+
+**Second judgement of the waves (8), 23 December 2026: passed at r = 50, not blind.** Method and marks were committed before the code (`plan_waves_formula.md`), but with the numbers of a Python version known. The marks
+are the old ones. The method is the published correction for finite radius (Nakano et al. 2015, arXiv:1503.00718) from one sphere, which `roemer waves` now prints. `roemer waves binary_r1f.h5 --mass 1.01` (M/48, whole record):
+
+| Sphere | E, order 1 | E, order 2 | J, order 1 | J, order 2 | Inside the marks (E 0.03436–0.03576, J 0.2257–0.2383) |
+|---|---|---|---|---|---|
+| **r = 50 (judged)** | 0.03490 | 0.03447 | 0.2366 | 0.2318 | **all four** |
+| r = 40 | 0.03486 | 0.03424 | 0.2360 | 0.2293 | not E at order 2 |
+| r = 30 | 0.03520 | 0.03419 | 0.2390 | 0.2281 | not E at order 2, nor J at order 1 |
+
+- At M/32 the energy at r = 50 is 0.0339 and 0.0335: outside. The waves at r = 40 and 50 cross the coarsest grid (spacing 4/3 at M/48), and there the resolution still matters: from M/32 to M/48 the energy at r = 50 grows by 2.9 %, at r = 30 by 0.5 %.
+- Counting only from u = 45, after the burst, would lower the energy by about 2.5 %, below the mark at order 2 (0.0336). The burst is counted here, as before and as `plan_waves_formula.md` says.
+- The recorded Ψ₄ had a further error, now mended: angular vectors of unit length in the flat metric made it too large by (1 + M/2r)⁴. It did **not** cause the failure: the polynomial with it removed gives 0.0364 and 0.0370.
+- The blind test is the next binary run at M/48 with spheres at 30, 35, 40, 50, 60 and 70 and a sample at every coarse step.
 
 ## Solver, set-up or not known
 
