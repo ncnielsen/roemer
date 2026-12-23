@@ -1,4 +1,4 @@
-//! Out-of-core refinement trees: the boxes of a [`crate::GpuFluidTree`] in two tiers, the card and pinned host memory, so that a tree larger than the card runs with computationally equivalent
+//! Refinement trees with RAM expansion: the boxes of a [`crate::GpuFluidTree`] in two tiers, the card and pinned host memory, so that a tree larger than the card runs with computationally equivalent
 //! results (identical to the last bit; the same kernels in the same order; only where the values wait between uses changes).
 //!
 //! **What stays on the card.** The plan (`numerical_relativity::run::residency::plan`) keeps the boxes that step most
@@ -11,7 +11,7 @@
 //! **How a box on the host steps.** Each operation brings the slots it uses onto the card (`Tiers::bring`, with the
 //! access it needs: a slot that is only written is not copied in), and afterwards the box gives them back
 //! (`Tiers::park`): written slots are copied to the host, read-only ones are simply dropped. The operations are
-//! those of the in-core code: the box's own step (its state, its time history, its parent's states for the band),
+//! those of the code without RAM expansion: the box's own step (its state, its time history, its parent's states for the band),
 //! each child's step (the box's states before and after its step), the restriction of each child into it (its state)
 //! and the refluxing. A box on the card keeps its slots there throughout.
 //!
@@ -103,7 +103,7 @@ pub(crate) struct Slot {
 }
 
 impl Slot {
-    /// A slot of `len` values whose buffer is on the card (in-core, and every slot when it is made).
+    /// A slot of `len` values whose buffer is on the card (without RAM expansion, and every slot when it is made).
     pub fn on_card(len: usize, kind: Kind) -> Self {
         Self { len, kind, home: None, on_device: true, live: true, host_valid: false }
     }
@@ -222,7 +222,7 @@ impl Tiers {
             self.stats.over += 1;
         }
         #[allow(unused_mut)]
-        let mut b = self.gpu.stream.alloc_zeros::<f64>(len).map_err(|e| format!("the card's memory (out-of-core pool): {e:?}"))?;
+        let mut b = self.gpu.stream.alloc_zeros::<f64>(len).map_err(|e| format!("the card's memory (RAM expansion pool): {e:?}"))?;
         // a buffer from the pool holds undefined values (in emulation NaN, so that a read of them shows)
         #[cfg(all(feature = "emulate", not(feature = "hip")))]
         crate::emulate::poison(&mut b);
@@ -341,11 +341,11 @@ impl Tiers {
     }
 }
 
-/// The tiers for a tree with these boxes on `gpu`, or None when it stays in-core (out-of-core off). With it on the
+/// The tiers for a tree with these boxes on `gpu`, or None with RAM expansion off. With it on the
 /// work arrays are always pooled, and boxes go to the host only when the budget needs it
 /// ([`GpuMemory::decide`]).
 pub(crate) fn decide(gpu: &Gpu, mem: &GpuMemory, boxes: &[Vec<BoxBytes>], shared: u64) -> Result<Option<Tiers>, String> {
-    if !mem.out_of_core {
+    if !mem.ram_expansion {
         return Ok(None);
     }
     let free = if mem.budget.is_some() { 0 } else { gpu.ctx.mem_get_info().map_err(err)?.0 as u64 };

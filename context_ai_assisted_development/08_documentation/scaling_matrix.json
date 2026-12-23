@@ -105,7 +105,7 @@
    },
    "out_of_core": {
     "status": "works today",
-    "test": "gpu_out_of_core_equals_in_core",
+    "test": "gpu_ram_expansion_matches_without",
     "note": "In the library, not in run files.",
     "partly": true
    },
@@ -238,7 +238,7 @@
    },
    "out_of_core": {
     "status": "works today",
-    "test": "gpu_out_of_core_run_file_matches_cpu",
+    "test": "gpu_ram_expansion_run_file_matches_cpu",
     "note": "On refined grids: the coarse boxes wait in the computer's memory."
    },
    "cluster": {
@@ -281,7 +281,7 @@
    },
    "out_of_core": {
     "status": "works today",
-    "test": "gpu_out_of_core_frontier_physics_matches_cpu",
+    "test": "gpu_ram_expansion_frontier_physics_matches_cpu",
     "note": "As for neutron stars."
    },
    "cluster": {
@@ -324,7 +324,7 @@
    },
    "out_of_core": {
     "status": "works today",
-    "test": "gpu_out_of_core_frontier_physics_matches_cpu",
+    "test": "gpu_ram_expansion_frontier_physics_matches_cpu",
     "note": "Tested with transport; leakage takes the same path."
    },
    "cluster": {
@@ -562,7 +562,7 @@
    },
    "out_of_core": {
     "status": "works today",
-    "test": "gpu_out_of_core_run_file_matches_cpu",
+    "test": "gpu_ram_expansion_run_file_matches_cpu",
     "note": "Read and written as in other runs."
    },
    "cluster": {

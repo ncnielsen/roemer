@@ -29,7 +29,7 @@
 //! metric, two Runge–Kutta states, the states before and after the step and two flux registers. The vertex
 //! quantities, the cells' stress-energy, the face fluxes and the rates are work arrays shared by all boxes.
 //!
-//! **Out of core** ([`crate::tiers`]): with `[device] out_of_core = "auto"` the Runge–Kutta work
+//! **With RAM expansion** ([`crate::tiers`]): with `[device] ram_expansion = "auto"` the Runge–Kutta work
 //! arrays, the states before and after a step, the flux registers and the evolving spacetime's cell metric are lent
 //! from a pool shared by all boxes for as long as they are used, and a tree larger than the card keeps its coarse
 //! boxes in pinned host memory. Each part of a step brings onto the card what it uses (the box's own step: its
@@ -68,7 +68,7 @@ fn err(e: device::DriverError) -> String {
     format!("{e:?}")
 }
 
-/// The slots of a box out of core (`FBox::field`): first the persistent ones (from one step of the box to the next),
+/// The slots of a box with RAM expansion (`FBox::field`): first the persistent ones (from one step of the box to the next),
 /// then the windows (from its step to the end of its children's). Slots of physics the run does not have are empty.
 const ZU: usize = 0;
 const ZOLDER: usize = 1;
@@ -189,7 +189,7 @@ struct FBox {
     up_rad: Option<CudaSlice<f64>>,
     /// The magnetic field (magnetised runs only).
     mag: Option<MagBox>,
-    /// Out of core: where the slots' buffers are (empty in-core), and whether the box stays on the card.
+    /// With RAM expansion: where the slots' buffers are (empty without RAM expansion), and whether the box stays on the card.
     slots: Vec<Slot>,
     resident: bool,
 }
@@ -208,7 +208,7 @@ struct MagBox {
 /// The field of slot `$k` of box `$b`, by `as_mut` and `&mut` or `as_ref` and `&` (`FBox::field`, `field_ref`).
 macro_rules! slot_field {
     ($b:expr, $k:expr, $as:ident, $($r:tt)+) => {{
-        const P: &str = "out of core: a buffer or a placeholder";
+        const P: &str = "with RAM expansion: a buffer or a placeholder";
         match $k {
             ZU => $($r)+ $b.space.$as().expect("a spacetime").z.u,
             ZOLDER => $b.space.$as().and_then(|sp| sp.older.$as()).expect(P),
@@ -244,7 +244,7 @@ macro_rules! slot_field {
 }
 
 impl FBox {
-    /// Slot k's field (out of core; the Option fields hold a buffer or a placeholder of one value).
+    /// Slot k's field (with RAM expansion; the Option fields hold a buffer or a placeholder of one value).
     fn field(&mut self, k: usize) -> &mut CudaSlice<f64> {
         slot_field!(self, k, as_mut, &mut)
     }
@@ -254,7 +254,7 @@ impl FBox {
         slot_field!(self, k, as_ref, &)
     }
 
-    /// The Option fields of the windows, which out of core always hold a buffer or a placeholder.
+    /// The Option fields of the windows, which with RAM expansion always hold a buffer or a placeholder.
     fn window_fields(&mut self) -> Vec<&mut Option<CudaSlice<f64>>> {
         let mut v = vec![&mut self.u_old, &mut self.u_new, &mut self.y_old, &mut self.y_new, &mut self.rad_old, &mut self.rad_new, &mut self.own, &mut self.own_ye, &mut self.own_rad, &mut self.up, &mut self.up_ye, &mut self.up_rad];
         if let Some(sp) = self.space.as_mut() {
@@ -269,7 +269,7 @@ impl FBox {
         v
     }
 
-    /// Slot k's values, from the card or the host tier (in-core: from the card).
+    /// Slot k's values, from the card or the host tier (without RAM expansion: from the card).
     fn read(&self, gpu: &Gpu, k: usize) -> Result<Vec<f64>, String> {
         match self.slots.get(k) {
             Some(s) => s.read(gpu, self.field_ref(k)),
@@ -480,7 +480,7 @@ pub struct GpuFluidTree {
     m1: Option<(CudaSlice<f64>, i32)>,
     m1_left: CudaSlice<f64>,
     m1_fallbacks: CudaSlice<i32>,
-    /// Out of core (`[device] out_of_core = "auto"`): the tiers and the pool (None in-core).
+    /// With RAM expansion (`[device] ram_expansion = "auto"`): the tiers and the pool (None without RAM expansion).
     tiers: Option<Tiers>,
 }
 
@@ -577,7 +577,7 @@ fn cell_metric(s: &Arc<device::CudaStream>, k: &Kernels, vert: &mut CudaSlice<f6
 }
 
 impl GpuFluidTree {
-    /// The state of `ft` (every box's spacetime, time history and fluid, its flags and parameters) on the GPU, in-core.
+    /// The state of `ft` (every box's spacetime, time history and fluid, its flags and parameters) on the GPU, without RAM expansion.
     pub fn new(ft: &FluidTree) -> Result<Self, String> {
         Self::with_memory(ft, GpuMemory::default())
     }
@@ -593,7 +593,7 @@ impl GpuFluidTree {
         ft.tree.levels.iter().map(|lv| lv.iter().map(|nd| (nd.grid.n(), nd.parent)).collect()).collect()
     }
 
-    /// The state of `ft` on the GPU, out of core when `mem` asks for it ([`crate::tiers`]): the work arrays pooled, and
+    /// The state of `ft` on the GPU, with RAM expansion when `mem` asks for it ([`crate::tiers`]): the work arrays pooled, and
     /// the coarse boxes in pinned host memory when the tree does not fit the budget.
     pub fn with_memory(ft: &FluidTree, mem: GpuMemory) -> Result<Self, String> {
         let f0 = &ft.fluids[0][0];
@@ -722,17 +722,17 @@ impl GpuFluidTree {
         Ok(me)
     }
 
-    /// What the tiers did so far (None in-core).
+    /// What the tiers did so far (None without RAM expansion).
     pub fn tier_stats(&self) -> Option<TierStats> {
         self.tiers.as_ref().map(|t| t.stats)
     }
 
-    /// The out-of-core plan for the current layout (None in-core).
+    /// The plan of RAM expansion for the current layout (None without RAM expansion).
     pub fn plan(&self) -> Option<&residency::Plan> {
         self.tiers.as_ref().map(|t| &t.plan)
     }
 
-    /// For the run's log: the plan, and with `traffic` what was streamed so far (None in-core).
+    /// For the run's log: the plan, and with `traffic` what was streamed so far (None without RAM expansion).
     pub fn memory_report(&self, traffic: bool) -> Option<String> {
         let t = self.tiers.as_ref()?;
         let gb = |b: u64| b as f64 / 1e9;
@@ -751,7 +751,7 @@ impl GpuFluidTree {
         Some(s)
     }
 
-    /// Out of core: a box just made hands its buffers to the pool's accounting. Its work arrays go back to the pool
+    /// With RAM expansion: a box just made hands its buffers to the pool's accounting. Its work arrays go back to the pool
     /// (lent again for its steps) with placeholders in their place, its windows get placeholders, and its persistent
     /// slots go back to the pool too (the plan then brings them onto the card for a box that stays there, `apply_plan`,
     /// and the upload that follows writes them), so the boxes made in a row never hold the card at once.
@@ -792,7 +792,7 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// Out of core: bring the slots of box (l, i) onto the card for the accesses listed (empty slots skipped).
+    /// With RAM expansion: bring the slots of box (l, i) onto the card for the accesses listed (empty slots skipped).
     fn bring(&mut self, l: usize, i: usize, list: &[(usize, Access)]) -> Result<(), String> {
         let Some(t) = self.tiers.as_mut() else { return Ok(()) };
         let b = &mut self.boxes[l][i];
@@ -807,7 +807,7 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// Out of core: after an operation, a box off the card gives its slots back (changed values to the host).
+    /// With RAM expansion: after an operation, a box off the card gives its slots back (changed values to the host).
     fn release(&mut self, l: usize, i: usize) -> Result<(), String> {
         let Some(t) = self.tiers.as_mut() else { return Ok(()) };
         let b = &mut self.boxes[l][i];
@@ -823,7 +823,7 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// Out of core: the end of the life of slots `ks` of box (l, i) (a window closes; values about to be replaced).
+    /// With RAM expansion: the end of the life of slots `ks` of box (l, i) (a window closes; values about to be replaced).
     fn discard(&mut self, l: usize, i: usize, ks: &[usize]) -> Result<(), String> {
         let Some(t) = self.tiers.as_mut() else { return Ok(()) };
         let b = &mut self.boxes[l][i];
@@ -839,7 +839,7 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// Out of core: the work arrays of box (l, i)'s step lent from the pool (the Runge–Kutta states of its spacetime,
+    /// With RAM expansion: the work arrays of box (l, i)'s step lent from the pool (the Runge–Kutta states of its spacetime,
     /// fluid, field and D Y_e, the spacetime's right-hand side, the leakage's second buffer).
     fn lend_scratch(&mut self, l: usize, i: usize) -> Result<(), String> {
         let Some(t) = self.tiers.as_mut() else { return Ok(()) };
@@ -872,7 +872,7 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// Out of core: the work arrays of box (l, i)'s step back to the pool.
+    /// With RAM expansion: the work arrays of box (l, i)'s step back to the pool.
     fn take_back_scratch(&mut self, l: usize, i: usize) -> Result<(), String> {
         let Some(t) = self.tiers.as_mut() else { return Ok(()) };
         let (tab, leak) = (self.tab, self.leak.is_some());
@@ -901,7 +901,7 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// Out of core: the plan for `ft`'s layout. Every persistent slot goes back to the pool and comes onto the card
+    /// With RAM expansion: the plan for `ft`'s layout. Every persistent slot goes back to the pool and comes onto the card
     /// again for a box that stays there (its values are replaced by the upload that follows).
     fn apply_plan(&mut self, ft: &FluidTree) -> Result<(), String> {
         let Some(t) = self.tiers.as_mut() else { return Ok(()) };
@@ -934,7 +934,7 @@ impl GpuFluidTree {
         Ok(())
     }
 
-    /// Out of core: the boxes of level l give their buffers back to the pool (they are about to go).
+    /// With RAM expansion: the boxes of level l give their buffers back to the pool (they are about to go).
     fn drop_level(&mut self, l: usize) -> Result<(), String> {
         let Some(t) = self.tiers.as_mut() else { return Ok(()) };
         for b in self.boxes[l].iter_mut() {
@@ -977,7 +977,7 @@ impl GpuFluidTree {
         let yl = if self.tab { cells } else { 1 };
         let tl = if self.leak.is_some() { 6 * cells } else { 1 };
         let rl = if self.m1.is_some() { cells } else { 1 };
-        // out of core: every slot's buffer and the work arrays only placeholders of one value (brought, lent or
+        // with RAM expansion: every slot's buffer and the work arrays only placeholders of one value (brought, lent or
         // written when used; `adopt`)
         let small = self.tiers.is_some();
         let alloc = |len: usize| s.alloc_zeros::<f64>(if small { 1 } else { len }).map_err(err);
@@ -1106,7 +1106,7 @@ impl GpuFluidTree {
                 && self.boxes.get(l).is_some_and(|lv| lv.len() == ft.tree.levels[l].len() && lv.iter().zip(&ft.tree.levels[l]).all(|(b, nd)| b.n == nd.grid.n() && b.parent == nd.parent));
             if !same {
                 rebuilt = true;
-                // out of core the old boxes go first (their buffers back to the pool), so both are never on the card
+                // with RAM expansion the old boxes go first (their buffers back to the pool), so both are never on the card
                 if l < self.boxes.len() {
                     self.drop_level(l)?;
                 }
@@ -2097,7 +2097,7 @@ impl GpuFluidTree {
 
     /// Advance box (l, i) and its subtree by `dt`, as `FluidTree`'s `advance`: its step, its children's two
     /// steps each, then per child (in index order) the time history, the restriction of spacetime and fluid,
-    /// and the refluxing; then the box's primitives. Out of core, each part brings what it uses onto the card and
+    /// and the refluxing; then the box's primitives. With RAM expansion, each part brings what it uses onto the card and
     /// gives it back after.
     fn advance(&mut self, l: usize, i: usize, dt: f64, s0: f64, ds: f64) -> numerical_relativity::Result<()> {
         let s = self.stream();
@@ -2375,7 +2375,7 @@ impl RefinedFluidStepper for GpuFluidTree {
 
 impl Drop for GpuFluidTree {
     fn drop(&mut self) {
-        // out of core: copies to and from the boxes' pinned host copies may still be in flight
+        // with RAM expansion: copies to and from the boxes' pinned host copies may still be in flight
         if self.tiers.is_some() {
             let _ = self.gpu.stream.synchronize();
         }
@@ -2383,8 +2383,8 @@ impl Drop for GpuFluidTree {
 }
 
 /// The GPU stepper of the run-file runner for stars on refined levels (`[device] kind = "gpu"` with
-/// `kind = "tov"` and levels > 1, or `kind = "stars"`; [`crate::GpuBackend`]), out of core as `mem` says
-/// (`[device] out_of_core`).
+/// `kind = "tov"` and levels > 1, or `kind = "stars"`; [`crate::GpuBackend`]), with RAM expansion as `mem` says
+/// (`[device] ram_expansion`).
 pub(crate) fn fluid_tree_stepper(ft: &FluidTree, mem: &GpuMemory) -> Result<Box<dyn RefinedFluidStepper>, String> {
     Ok(Box::new(GpuFluidTree::with_memory(ft, *mem)?))
 }

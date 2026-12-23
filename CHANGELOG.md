@@ -26,6 +26,22 @@ All notable changes are recorded here. The format follows
     with `kind = "flat"` (†).
   - generalized harmonic files (†): `[grid] follow` without a black hole on two or more levels, `[evolution.gh] exponent` without `mu_l`, `[excision]
     buffer` without `from_horizon`, and `from_horizon` without a `horizon` observer.
+- **The setting for grids larger than the card's memory is called RAM expansion.** The results are unchanged.
+  - Run files of format 3: `[device] ram_expansion = "auto"` replaces `out_of_core = "auto"`, with the same meaning and the same default (off).
+    The former key is refused with a message that names the new one; `roemer upgrade FILE` rewrites it, and the run's checkpoints resume. A format-2
+    file keeps the former key; its upgrade has the new one.
+  - The lines of `roemer check` and of a run's log say "RAM expansion" and "without RAM expansion" (were "out-of-core" and "in-core"), for scripts
+    that read them.
+  - numerical-relativity-gpu, old → new:
+    - `evolvers::OutOfCoreZ4cEvolver` → `evolvers::RamExpansionZ4cEvolver`
+    - `evolvers::OutOfCoreLinearEvolver` → `evolvers::RamExpansionLinearEvolver`
+    - `OutOfCoreZ4c` → `RamExpansionZ4c`
+    - `OutOfCoreLinear` → `RamExpansionLinear`
+  - numerical-relativity, in `run::residency`, old → new:
+    - `GpuMemory::out_of_core` → `GpuMemory::ram_expansion`
+    - `BoxBytes::in_core` → `BoxBytes::without_expansion`
+    - `Plan::in_core_bytes` → `Plan::bytes_without_expansion`
+    - `in_core_bytes()` → `bytes_without_expansion()`
 - **The GPU evolvers refuse a grid they would treat wrongly:** `GpuZ4c::for_grid`, `GpuRefined::new`, `GpuRefinedTree::new` and the `evolvers` refuse
   a periodic grid, which they evolved with the radiative boundary, and a matter model without device functions (see Fixed).
 
@@ -34,6 +50,8 @@ All notable changes are recorded here. The format follows
   resolution of the published run, dissipation 0.5; plan and result beside it). The horizon appears at t = 112 and holds 0.98 of the
   total mass; the radiated energy is 5 to 10 % below the published value. A step, not a validation: one coarse resolution. With the default
   dissipation (0.1) the run stopped after the merger.
+- `run::runfile::upgrade::rename_in_3` and `RENAMED`: the keys renamed within format 3, and a file's text with them under their present names;
+  `roemer upgrade` uses it.
 - `GpuRefinedTree::with_matter` (a refinement tree with a matter model of your own, given as its `GpuMatter`), `GpuZ4c::for_grid_with`,
   `cosmology::GpuPeriodic::of_grid`, `Z4cGrid::boundary`.
 

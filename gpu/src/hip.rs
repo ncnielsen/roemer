@@ -8,7 +8,7 @@
 //!
 //! **Ordering.** All streams of this backend are one HIP stream, so every operation runs in the
 //! order it was issued. That is trivially correct; the overlap of transfers and computation that
-//! the CUDA backend gets in the out-of-core paths is given up for now (an optimisation for later,
+//! the CUDA backend gets in the paths of RAM expansion is given up for now (an optimisation for later,
 //! once the results are verified on a card). Copies from or to ordinary host memory complete before
 //! they return, as host memory may be reused right after.
 //!

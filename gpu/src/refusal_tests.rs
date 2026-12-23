@@ -132,7 +132,7 @@ every = 0.4
 /// was taken for Maxwell by its number of fields.
 #[test]
 fn six_fields_are_not_taken_for_maxwell() {
-    use crate::evolvers::{GpuZ4cEvolver, OutOfCoreZ4cEvolver};
+    use crate::evolvers::{GpuZ4cEvolver, RamExpansionZ4cEvolver};
     use numerical_relativity::run::simulation::Integrator;
     if !gpu_available() {
         println!("six fields skipped: no GPU device");
@@ -154,11 +154,11 @@ fn six_fields_are_not_taken_for_maxwell() {
     refused("GpuZ4c::for_grid", GpuZ4c::for_grid(&grid(six()), Storage::Rk4).map(|_| ()));
     refused("GpuRefinedTree::new", GpuRefinedTree::new(&tree(six())).map(|_| ()));
     refused("GpuZ4cEvolver::new", GpuZ4cEvolver::new(grid(six()), p, Integrator::Rk4, 0.1, None).map(|_| ()).map_err(|e| e.to_string()));
-    refused("OutOfCoreZ4cEvolver::new", OutOfCoreZ4cEvolver::new(grid(six()), p, 0.1, 6, None).map(|_| ()).map_err(|e| e.to_string()));
+    refused("RamExpansionZ4cEvolver::new", RamExpansionZ4cEvolver::new(grid(six()), p, 0.1, 6, None).map(|_| ()).map_err(|e| e.to_string()));
     // Maxwell itself still is
     GpuZ4c::for_grid(&grid(Arc::new(Maxwell)), Storage::Rk4).unwrap();
     GpuRefinedTree::new(&tree(Arc::new(Maxwell))).unwrap();
-    OutOfCoreZ4cEvolver::new(grid(Arc::new(Maxwell)), p, 0.1, 6, None).map(|_| ()).unwrap();
+    RamExpansionZ4cEvolver::new(grid(Arc::new(Maxwell)), p, 0.1, 6, None).map(|_| ()).unwrap();
 }
 
 /// A model of the user's on a refinement tree, given with its `GpuMatter`: the processor tree's values after every step;
@@ -205,7 +205,7 @@ fn a_users_matter_on_a_tree_equals_the_processors() {
 /// The evolvers with the radiative boundary refuse a periodic grid, naming the key.
 #[test]
 fn radiative_evolvers_refuse_a_periodic_grid() {
-    use crate::evolvers::{GpuZ4cEvolver, OutOfCoreZ4cEvolver};
+    use crate::evolvers::{GpuZ4cEvolver, RamExpansionZ4cEvolver};
     use numerical_relativity::run::simulation::Integrator;
     if !gpu_available() {
         println!("periodic grid refused: skipped, no GPU device");
@@ -220,5 +220,5 @@ fn radiative_evolvers_refuse_a_periodic_grid() {
     refused("GpuZ4c::for_grid", GpuZ4c::for_grid(&grid(), Storage::Rk4).map(|_| ()));
     refused("GpuRefinedTree::new", GpuRefinedTree::new(&RefinedTree::new(vec![vec![(grid(), [0.0; 3])]]).unwrap()).map(|_| ()));
     refused("GpuZ4cEvolver::new", GpuZ4cEvolver::new(grid(), p, Integrator::Rk4, 0.1, None).map(|_| ()).map_err(|e| e.to_string()));
-    refused("OutOfCoreZ4cEvolver::new", OutOfCoreZ4cEvolver::new(grid(), p, 0.1, 6, None).map(|_| ()).map_err(|e| e.to_string()));
+    refused("RamExpansionZ4cEvolver::new", RamExpansionZ4cEvolver::new(grid(), p, 0.1, 6, None).map(|_| ()).map_err(|e| e.to_string()));
 }

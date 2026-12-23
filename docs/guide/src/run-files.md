@@ -55,7 +55,7 @@ All radii must lie at least 1 inside the box.
 | `codes` | `["nonlinear"]` | `"nonlinear"` and/or `"linear"` |
 | `gpu` | false | Evolve on the GPU |
 | `integrator` | `"rk4"` | `"rk4"` or `"lsrk"` (low-storage, GPU only) |
-| `out_of_core` | off | `"auto"` or a number of x-planes per slab (GPU + lsrk) |
+| `out_of_core` | off | RAM expansion: `"auto"` or a number of x-planes per slab (GPU + lsrk) |
 | `checkpoint_minutes` | 15.0 | Interval between checkpoints |
 
 ## Run files without a `format` line
@@ -131,7 +131,7 @@ kappa2 = 0.0
 
 [device]                 # where the run is computed; not part of the run's identity: a checkpoint resumes on either
 kind = "cpu"             # or "gpu": computationally equivalent results, through roemer
-# out_of_core = "auto"   # gpu, stars on refinement trees: work arrays pooled, coarse boxes in host memory if needed
+# ram_expansion = "auto"   # RAM expansion (gpu, stars on refinement trees): work arrays pooled, coarse boxes in host memory if needed
 # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
 
 [checkpoint]             # optional; not part of the run's identity either
@@ -523,10 +523,10 @@ when the boxes changed); stepping stays on the GPU and the results are computati
 
 **GPU.** `[device] kind = "gpu"` runs flat, puncture, neutron-star, XCTS, boson-star, Proca-star, generalized harmonic, scalar–Gauss–Bonnet and cosmological runs on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; the golden runs on the card include XCTS black holes, an XCTS star has no test there).
 Every observer, checkpoint and resume gives results computationally equivalent to the processor's. An extension's initial-data
-kinds run on the processor unless their entry declares GPU support. For stars on refinement trees, `out_of_core = "auto"` pools
+kinds run on the processor unless their entry declares GPU support. For stars on refinement trees, RAM expansion (`ram_expansion = "auto"`) pools
 the work arrays and lets a tree that is larger than the card keep its coarse boxes in host memory, with the same
 results; `memory_budget_gb` sets the card's memory to plan the tree for (see
-[GPU and out-of-core](gpu.md#refinement-trees-larger-than-the-card)).
+[GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)).
 
 **Pieces from extensions.** A program built with extensions reads more than the tables, kinds and
 observers listed here: an extension can register an `[initial_data] kind`, a top-level table of its own (for
@@ -702,6 +702,7 @@ policy for changes:
 - **Files of a general format keep working.** When a new format N appears, the release ships an upgrade step from N − 1
   to N, applied in memory when a file is read ([format 2 → 3](#from-format-2)).
 - **`roemer upgrade`** rewrites a file in the newest format, so it can be edited there.
+  In a format-3 file it rewrites the keys that have been renamed; the reader refuses such a key and names the new one.
   `roemer convert` is for extensions that convert files of their own.
 - **The repository moves first.** A release that introduces format N converts the repository's own run files,
   and a test checks that every run file in the repository is in the current format and parses with the current
