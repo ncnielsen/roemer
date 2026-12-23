@@ -62,6 +62,8 @@ pub mod sgb;
 #[cfg(test)]
 mod convergence_tests;
 #[cfg(test)]
+mod dissipation_weight_tests;
+#[cfg(test)]
 mod kernel_programs_tests;
 #[cfg(test)]
 mod refusal_tests;
@@ -244,10 +246,11 @@ fn scheme_code(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> i32 {
     }
 }
 
-/// The gauge flags of the Z4c kernels: (lapse evolved, harmonic slicing + 2 × formulation + 8 × (κ₁ divided by the lapse), shift mode: 0 frozen,
+/// The gauge flags of the Z4c kernels: (lapse evolved, harmonic slicing + 2 × formulation + 8 × (κ₁ divided by the lapse) + 16 × (dissipation times √χ),
+/// shift mode: 0 frozen,
 /// 1 Gamma driver with ¾, 2 harmonic, 3 Gamma driver with 1).
 fn gauge_flags(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> [i32; 3] {
-    use numerical_relativity::spacetime::z4c::{DriverCoefficient, Lapse, Shift};
+    use numerical_relativity::spacetime::z4c::{DissipationWeight, DriverCoefficient, Lapse, Shift};
     let (evolve_lapse, harmonic) = match p.gauge.lapse {
         Lapse::OnePlusLog => (1, 0),
         Lapse::Harmonic => (1, 1),
@@ -259,7 +262,8 @@ fn gauge_flags(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> [i32; 3] 
         Shift::Harmonic => 2,
         Shift::GammaDriver { coefficient: DriverCoefficient::One, .. } => 3,
     };
-    [evolve_lapse, harmonic + 2 * scheme_code(p) + 8 * i32::from(p.damping.divide_by_lapse), shift]
+    let weighted = p.dissipation_weight == DissipationWeight::SqrtChi;
+    [evolve_lapse, harmonic + 2 * scheme_code(p) + 8 * i32::from(p.damping.divide_by_lapse) + 16 * i32::from(weighted), shift]
 }
 
 /// The kernels' numbers: shift weight of the dissipation, κ₁, κ₂, η (the Gamma driver's, else the default, unused).
@@ -2946,7 +2950,7 @@ mod z4c_tests {
 
     /// The parts (a) to (c) of GP20 for `cases` (name, grid, parameters with an option on, dissipation, NewRad's power);
     /// `off`: the parameters without the option, which must change at least one value in `share` of the right-hand side.
-    fn an_option_matches_cpu<const C: usize>(tag: &str, n: usize, h: f64, cases: [(&str, Z4cGrid, Z4cParams, f64, Option<f64>); C], off: impl Fn(Z4cParams) -> Z4cParams, share: usize) {
+    pub(crate) fn an_option_matches_cpu<const C: usize>(tag: &str, n: usize, h: f64, cases: [(&str, Z4cGrid, Z4cParams, f64, Option<f64>); C], off: impl Fn(Z4cParams) -> Z4cParams, share: usize) {
         let steps = 4;
         let count = |a: &[f64], b: &[f64]| a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
         for (name, mut g, p, eps, rp) in cases {

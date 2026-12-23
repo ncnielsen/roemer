@@ -22,10 +22,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// A golden case, or `moving`: `fx_vacuum` with each hole a hair from where its box moves by one cell of its parent. With `_imposed` behind the
-/// name: with the algebraic constraints imposed after every step.
+/// name: with the algebraic constraints imposed after every step; with `_weighted`: with the dissipation times √χ.
 fn the_case(name: &str) -> Case {
     let imposed = name.strip_suffix("_imposed");
-    let name = imposed.unwrap_or(name);
+    let weighted = name.strip_suffix("_weighted");
+    let name = imposed.or(weighted).unwrap_or(name);
     let golden = if name == "moving" { "fx_vacuum" } else { name };
     let mut c = cases().into_iter().find(|c| c.name == golden).unwrap_or_else(|| panic!("no case {name}"));
     if name == "moving" {
@@ -35,6 +36,9 @@ fn the_case(name: &str) -> Case {
     }
     if imposed.is_some() {
         c.text = c.text.replace("[evolution]\n", "[evolution]\nimpose_algebraic_constraints = true\n");
+    }
+    if weighted.is_some() {
+        c.text = c.text.replace("[evolution]\n", "[evolution]\ndissipation_weight = \"sqrt-chi\"\n");
     }
     c
 }
@@ -172,10 +176,20 @@ golden_on_two_computers!(bl_single, chains_common, adaptive, bssn, spectral, xct
 /// The order for a step tells the other computer to impose the algebraic constraints: boxes that move, on two processes and on the processor.
 #[test]
 fn the_algebraic_constraints_are_imposed_on_both() {
+    an_option_acts_on_both("moving_imposed");
+}
+
+/// The order for a step carries the weight of the dissipation (`[evolution] dissipation_weight`).
+#[test]
+fn the_dissipation_is_weighted_on_both() {
+    an_option_acts_on_both("moving_weighted");
+}
+
+fn an_option_acts_on_both(name: &str) {
     if no_card() {
         return;
     }
-    let (name, dir, second) = ("moving_imposed", scratch("computers_imposed"), Second::start(false));
+    let (dir, second) = (scratch(&format!("computers_{name}")), Second::start(false));
     let on = |device: &str, name: &str| {
         let out = dir.join(format!("{name}_{}", device.contains("computers")));
         let (result, log) = run(name, &out, device, None, 1e9);

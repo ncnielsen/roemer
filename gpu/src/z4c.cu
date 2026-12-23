@@ -372,8 +372,9 @@ __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, c
 __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, const Matter& m,
                         double kappa1, double kappa2, double eta, int evolve_lapse, int harmonic,
                         int evolve_shift, double* r) {
-    // the flag word `harmonic` is harmonic + 2 × scheme (0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN) + 8 × (κ₁ divided by the lapse)
-    int divide_by_lapse = harmonic >> 3;
+    // the flag word `harmonic` is harmonic + 2 × scheme (0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN) + 8 × (κ₁ divided by the lapse) + 16 × (the
+    // dissipation times √χ: ko_weight)
+    int divide_by_lapse = (harmonic >> 3) & 1;
     int scheme = (harmonic >> 1) & 3;
     harmonic &= 1;
     if (scheme == 1) { z4_sc_rhs(u, d, adv, m, 0.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, divide_by_lapse, r); return; }
@@ -663,6 +664,11 @@ struct Stored { int x, y, z, nx, ny, nz; };  // its first point and its size
 #define STORED_INDEX(ix, iy, iz, b, n) (((long)((ix) - b.x) * b.ny + ((iy) - b.y)) * b.nz + ((iz) - b.z))
 #define STORED_STRIDES(b, n) {(long)b.ny * b.nz, (long)b.nz, 1}
 #endif
+// DissipationWeight::at of the flag word `harmonic` (z4c_rhs) at a point with this χ: 1, or √χ, and 0 where χ is not positive
+__device__ __forceinline__ double ko_weight(int harmonic, double chi) {
+    if (!((harmonic >> 4) & 1)) return 1.0;
+    return chi > 0.0 ? sqrt(chi) : 0.0;
+}
 __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz,
                               int n, Stored x0, Stored nxl, int nf, double h, double eps_ko, double ko_shift,
                               double kappa1, double kappa2, double eta,
@@ -742,13 +748,15 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
     }
     double out[NZ4C];
     z4c_rhs(uu, d, adv, mt, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, out);
-    double scale = eps_ko / (64.0 * h);
+    double weight = ko_weight(harmonic, uu[CHI]);
+    double scale = eps_ko / (64.0 * h) * weight;
     // shift-weighted dissipation (Z4cGrid::rhs): σ_a = σ₀ + c_p |β^a| along axis a
     double sig[3];
-    for (int a = 0; a < 3; a++) sig[a] = eps_ko + ko_shift * fabs(beta[a]);
+    for (int a = 0; a < 3; a++) sig[a] = (eps_ko + ko_shift * fabs(beta[a])) * weight;
     for (int f = 0; f < nf; f++) {
         double rv = f < NZ4C ? out[f] : m_out[f - NZ4C];
-        if (ko_shift != 0.0) {
+        if (weight == 0.0) {  // no dissipation at this point
+        } else if (ko_shift != 0.0) {
             double s = 0.0;
             long q = Q(f);
             for (int a = 0; a < 3; a++) {
