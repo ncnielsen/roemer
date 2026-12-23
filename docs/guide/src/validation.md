@@ -206,5 +206,6 @@ pages.
   and runs to its end with `[evolution] dissipation = 0.5`: the horizon's mass is 0.98 of the total (published: 0.99) and the radiated energy 5
   to 10 % below the published value, depending on the radius. That is one coarse run, not a validation. With the default dissipation (0.1) the same run stops: a grid-scale mode of the
   scalar field grows inside the horizon. Use 0.5 for a boson-star run that forms a black hole; it costs a star at rest 0.05 % of its boson number in
-  120 time units. The published resolution needs
+  120 time units. Watch where the hole goes: with 0.5 a black hole at rest drifted 14M in 150M in one coarse test, and the cause is not known.
+  The energies are read at finite radius, so [the factor of Ψ₄](#psi4-finite-radius) is in them. The published resolution needs
   about 150 GB of memory, because the boxes of two merged stars become one cube that covers both ([Boson stars](boson-stars.md)).
