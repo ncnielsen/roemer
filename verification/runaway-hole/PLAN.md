@@ -58,3 +58,9 @@ it feeds the momentum constraint in proportion to v, so a velocity grows as v' =
    A rate set by ε/h (damping of grid noise) would be 5.6 times R0's; no dependence on the dissipation's size as a resolved term would leave it like pBf.
 3. ε = 0.2, 0.3, 0.4 at h = 1/8: the rate rises steadily with ε. The threshold is where the fitted rate is 0.
 4. Inside or outside (Rin, Rout, divided at r = 0.5, the horizon being at 0.85): no prediction; it says where the term acts.
+
+## Amendment 2 (13:15, before the runs D and D0)
+H has a consequence for the default. ε (h/M)⁵ of R0 is reached with ε = 0.1 where M/h is (1/5)^(1/5) = 0.72 of R0's: a hole of mass parameter 0.5 at h = 1/8 (M/h = 4; the example of the guide's run-file chapter has these numbers) has 0.1 (0.8/0.5)⁵ = 1.05
+in R0's units, twice R0's.
+**D**: R0 with mass 0.5, spin scaled with M² (0.0977), ε = **0.1**, to t = 24. H predicts that it runs away: more than 0.5 (its own M) by t = 24, growing velocity. **D0**: the same with ε = 0.01 rests in comparison (less than a third of D's distance); if D0 runs as D does, the coarse grid itself is the
+cause there, not the dissipation.
