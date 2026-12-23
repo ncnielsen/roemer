@@ -111,3 +111,13 @@ From here on the track is looked at before any number of a run with a hole is ju
 
 **One run on the drift (Bf), prediction written before it.** B60 with all spacings × 0.75 (finest 3/32 instead of 1/8), box sizes kept within 5 %, same position and spin, ε = 0.5, to t = 40; about 1.5 h on 2 threads. If the drift is truncation error of order 2 to 4,
 the distance at t = 40 falls from 1.78 to between 0.56 and 0.32 of it: **0.6 to 1.0**. At or above 1.5 it does not shrink with h in this range. Between: not decided. The cause is not looked for.
+
+**Result of Bf (14:20; 2.9 h on 2 threads, not 1.5 h).** Distance from the starting place in M (Bf's outputs lie up to 0.25 later than the times given):
+
+| t | 10 | 20 | 30 | 40 | place at t = 40 |
+|---|---|---|---|---|---|
+| B60, finest 1/8 | 0.073 | 0.328 | 0.934 | 1.775 | (−0.67, −0.84, −1.35) |
+| Bf, finest 3/32 | 0.006 | 0.053 | 0.119 | **0.195** | (+0.12, +0.14, +0.16) |
+
+The drift **shrinks with h**, 9 times at t = 40. That is less than the 0.6 to 1.0 predicted: the prediction (one truncation error of order 2 to 4) missed on the low side, and the finer hole moves the opposite way. So two spacings give no order, and
+nothing is said about still finer ones. The hole still moves: 0.19 M in 40 M, against 0.01 M at ε = 0.1 and the coarser spacing. The cause was not looked for; the question goes on in the branch `diag/runaway-hole-0.15`.
