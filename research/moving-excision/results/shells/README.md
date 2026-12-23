@@ -15,7 +15,7 @@ runner `examples/shells.rs`, analysis `tools/shell_orders.py`, runs in `runs/`.
 
 ## What a pass to 200M can hide, and V1's order: written before any V1 result on M/12
 
-23 Dec 2026, 07:45. Known at this time: all V0 runs on M/8 except T4's other grids, T1 V0 on three grids, and of V1 only T3 on M/8 (stable to 200M).
+23 Dec 2026, 07:37. Known at this time: all V0 runs on M/8 except T4's other grids, T1 V0 on three grids, and of V1 only T3 on M/8 (stable to 200M).
 The V1 runs on M/12 had been started on the 32-thread machine; none of their results had been seen.
 
 Growth is measured as in `tools/shell_growth.py`: the RMS energy error over each swing (21M), and the growing part a, taken to add in
