@@ -427,3 +427,41 @@ Marks fixed on 23 December 2026, before the code.
   identity tests, `fluid_options_golden` and `run_loop`. The rest holds: no line that computes a value changed (read from the diff); the whole workspace compiles with all tests, examples and
   research crates, and the GPU crate with `hip` and `emulate`; 12 emulated tests of the GPU functions that were wrapped pass. Nothing was run on a real card. The lists are recorded for this branch alone,
   since the option for the algebraic constraints was not merged yet: record them once more after that merge.
+
+## 9. Silent faults: a read through the solver, the GPU crate and `roemer`
+
+23 December 2026, after D71 ("nothing may give a wrong or a missing statement without a word"). Classes: **wrong** (a number that is not what its name says), **misleading** (a missing or untrue
+statement), **harmless**. Lines are those of `538a30ae`.
+
+**Measured first.** Ψ₄ is computed no nearer than 5 points to a box's face and is zero beyond; the interpolation takes 4 points. So a sphere needs a distance of 6h from the face. The code asked for 3h.
+On an exact Teukolsky wave (n = 49, 81 and 129; two times each) the (2,0) mode was, against the exact one:
+
+| Distance to the face | 3.0h | 3.5h | 4h | 4.8h | 5h | 6h | 7h |
+|---|---|---|---|---|---|---|---|
+| amplitude, lowest and highest | 0.73 to 0.93 | 0.82 to 0.92 | 0.91 to 0.97 | 1.000 to 1.006 | 1.002 to 1.010 | 0.999 to 1.000 | 0.998 to 1.000 |
+
+and up to 0.20 of it appeared in (4,0), which the wave does not have (0.026 to 0.070 at 4h, below 4 × 10⁻⁴ from 6h on).
+
+| No. | Where | Fault | Class |
+|---|---|---|---|
+| A | `run/runner.rs` 97, 549; `systems/vacuum_tree.rs` 383, 500; `run/simulation.rs` 213, 283 | `waves` and `psi4` spheres nearer than 6h to a face read zeros; the radius of `psi4` is not looked at at all | wrong |
+| B | `spacetime/z4c_grid.rs` 959, `spacetime/adm_far.rs` 25 | the same for the `adm` observer's sphere (needs 4h); its radius is not looked at | wrong |
+| C | `spacetime/z4c_grid.rs` 188 | a `constraints` shell that holds no grid point gives H = M = 0, a perfect result | wrong |
+| D | `initial_data/punctures.rs` 166; `initial_data/einstein_maxwell.rs` 40, 133 | a linear or outer solve that stops at its largest number of iterations is used as if it had converged | wrong |
+| E | `run/drive.rs` | an end before the start (a branch or a resume with an earlier `t_end`) runs nothing and says "completed to t = t_end" | misleading |
+| F | `run/drive.rs`, `fail` and the check for non-finite values | if the output cannot be written either, the reason of the failure is lost | misleading |
+| G | `systems/fluid_tree.rs` 128 | the failure ring that cannot be fetched from the card is taken as empty | misleading |
+| H | `analysis/fields_output.rs` | a plane outside the grid: an output without points, for ever | misleading |
+| I | `hydro/neutrinos/piece.rs` 370, `fluid_tree/transport.rs` 226 | `radii` and `n_theta` with `scheme = "leakage"` are ignored; M1 spheres that leave the grid lose the points outside | misleading, wrong |
+| J | `spacetime/sgb/runfile.rs` 118 | entries of `switch_off` that are not numbers are dropped | misleading |
+| K | `roemer/src/cli.rs` 690, 896, 317, 342 | `convert` of a file it does not convert prints nothing and ends with 0; `testbed` ignores files it cannot write; an output that cannot be read, or that belongs to another run file, is overwritten without a word | misleading |
+| L | `spacetime/cosmology/run.rs` | a peak of the spectrum that the grid does not hold is left out of the initial data | wrong |
+
+**Marks**, fixed before the code:
+
+| Mark | What must hold |
+|---|---|
+| S1 | A: a `waves` sphere is taken on the finest level that holds it with 6h; a radius that not even level 0 holds is refused by name, for `waves` and `psi4`, and by `Simulation`. On the exact wave, at the largest radius allowed, the (2,0) mode is within 0.5 % and (4,0) below 0.2 % of it; at 4h the old answer is off by more than 3 % (so that the test can see the fault) |
+| S2 | B: the radius of `adm` is refused beyond 4h from the face. At the largest radius allowed the mass equals that of the same data on a larger grid to 10⁻¹² |
+| S3 | C to L: each has a test that fails on the old code, and each message names the key or the file |
+| S4 | A run whose radii were good gives the same bits. Digests of the golden corpus change only for run files in the zones of A and B, and each is named with its reason |
