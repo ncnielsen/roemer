@@ -1152,3 +1152,4 @@ fn run_file_with_neutrinos(scheme: &str, keys: &str, fluid: &str, t_end: f64, se
 mod work;
 
 mod before_a_merge;
+mod cost;

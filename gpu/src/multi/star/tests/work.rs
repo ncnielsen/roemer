@@ -295,3 +295,32 @@ fn a_wrong_cost_of_matter_costs_little() {
         println!("F7 worst of all, r = {r}: {}", FACTORS.iter().zip(worst).map(|(f, w)| format!("x{f}: {w:.1} %")).collect::<Vec<_>>().join(", "));
     }
 }
+
+/// F7: where shares that follow the matter do not fit the cards, the even ones are taken; where those do not fit either, the run
+/// stops before anything is allocated.
+#[test]
+fn shares_that_do_not_fit_are_not_taken() {
+    let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+    let state = FluidTree::new(tree(&[vec![(49, 0.7, CENTRE)]], |x| tov.at(x).0), gamma2(), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+    let (options, k) = (about(None, 0), 3);
+    let with = |bytes: f64| {
+        let mut set = Machine::of_saved(NF, k).as_set();
+        set.cards.iter_mut().for_each(|c| c.values[0] = Some(bytes / 1e9));
+        BlockedFluidTree::with_shares(&state, open(k).unwrap(), options, Some(Layer::new("the test", set)), LeftOut::Nothing, 10.0)
+    };
+    let levels: Vec<Vec<BoxAt>> = state.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
+    let spots = |b: &BlockedFluidTree| b.levels.iter().map(|l| l.plan.spots().to_vec()).collect::<Vec<_>>();
+    let run = Physics { ghost: state.fluids[0][0].ghost(), table: None, fixed: state.cowling, field: false, leakage: false, m1: false, reflux: true, newrad: state.tree.levels[0][0].grid.radpower().is_some() };
+    let most = |plans: &[StarPlan]| bytes_of(plans, &levels, run, k).unwrap().1.into_iter().max().unwrap() as f64;
+    let roomy = with(24e9).unwrap();
+    let even: Vec<StarPlan> = levels.iter().map(|b| StarPlan::new(b.clone(), super::super::halo_above(run.ghost), &options, &vec![1.0; k])).collect();
+    let (follow, even_most) = (most(&roomy.levels.iter().map(|l| l.plan.clone()).collect::<Vec<_>>()), most(&even));
+    println!("F7 the fullest card: {:.2} MB with shares that follow the matter, {:.2} MB with even ones", follow / 1e6, even_most / 1e6);
+    assert!(follow > 1.01 * even_most);
+    // (`planner::check_cards` fills a card to 97 % of what it has free)
+    let free = |bytes: f64| bytes / 0.97;
+    let tight = with(free(0.5 * (follow + even_most))).unwrap();
+    assert!(spots(&tight) == even.iter().map(|p| p.spots().to_vec()).collect::<Vec<_>>() && spots(&tight) != spots(&roomy));
+    let e = with(free(0.99 * even_most)).err().expect("too little memory");
+    assert!(e.contains("not enough GPU memory"), "{e}");
+}

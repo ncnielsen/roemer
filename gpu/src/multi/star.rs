@@ -21,7 +21,7 @@ use super::link::{Tag, What};
 use super::machine::{Layer, Machine};
 use super::route::{self, Copy, List, Mail, Post, Slots};
 use super::tree::{spoil, FromParent};
-use super::{err, measure, run, stage, Card, LeftOut};
+use super::{err, measure, planner, run, stage, Card, LeftOut};
 use crate::device::{CudaFunction, CudaSlice};
 use crate::fluid::{failed_point, kernel_source, SourceFields};
 use crate::fluid_tree::{kernel_set, FDSZ, FLUID_CELLS_SRC, MHD_SRC, MSZ, NF, VMSZ, VSZ};
@@ -559,19 +559,16 @@ impl BlockedFluidTree {
         halo_above(self.problem.ghost)
     }
 
-    /// Replace the state by that of `ft`, whose boxes may have moved, merged or come anew: the blocks are planned and made again.
-    pub fn upload_from(&mut self, ft: &FluidTree) -> Result<(), String> {
-        if let Some(f) = ft.fluids.iter().flatten().find(|f| 3 * f.nc.pow(3) > i32::MAX as usize) {
-            return Err(format!("a box of {} points per side is too large: its faces are numbered with 32 bits", f.nc + 1));
-        }
+    /// The blocks of these levels, whose shares follow the matter of `ft` as [`MATTER`] says.
+    fn plans(&self, ft: &FluidTree, levels: &[Vec<BoxAt>], matter: f64) -> Result<Vec<StarPlan>, String> {
+        let (above, options, speeds) = (self.above(), &self.options, &self.machine.speeds()[..]);
         let mut plans = Vec::new();
-        for (l, level) in ft.tree.levels.iter().enumerate() {
-            let boxes = level.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
-            let (above, options, speeds) = (self.above(), &self.options, &self.machine.speeds()[..]);
+        for (l, boxes) in levels.iter().enumerate() {
+            let boxes = boxes.clone();
             let plan = match self.left_out {
                 LeftOut::CutAlongZ => StarPlan::cut(boxes, above, |_| [1, 1, speeds.len()], 0, options, speeds),
                 LeftOut::OddCut => StarPlan::cut(boxes, above, |_| [2, 1, 1], 1, options, speeds),
-                _ => StarPlan::following(boxes, above, options, speeds, &matter_of(ft, l, self.matter)),
+                _ => StarPlan::following(boxes, above, options, speeds, &matter_of(ft, l, matter)),
             };
             if self.left_out != LeftOut::OddCut {
                 plan.check()?;
@@ -580,6 +577,31 @@ impl BlockedFluidTree {
                 plan.check_outflow(self.problem.ghost)?;
             }
             plans.push(plan);
+        }
+        Ok(plans)
+    }
+
+    /// Whether every card has the memory for these plans (the inner error: which has not). The table is on the cards already.
+    fn fit(&self, plans: &[StarPlan], levels: &[Vec<BoxAt>]) -> Result<Result<(), String>, String> {
+        let p = &self.problem;
+        let run = Physics { ghost: p.ghost, table: p.table.then_some(0), fixed: p.fixed, field: p.field.is_some(), leakage: p.leakage.is_some(), m1: p.m1.is_some(), reflux: p.reflux, newrad: p.newrad };
+        let bytes = memory::bytes_of(plans, levels, run, self.cards.numbers().len())?.1;
+        Ok(planner::check_cards(&bytes, &self.machine))
+    }
+
+    /// Replace the state by that of `ft`, whose boxes may have moved, merged or come anew: the blocks are planned and made again.
+    pub fn upload_from(&mut self, ft: &FluidTree) -> Result<(), String> {
+        if let Some(f) = ft.fluids.iter().flatten().find(|f| 3 * f.nc.pow(3) > i32::MAX as usize) {
+            return Err(format!("a box of {} points per side is too large: its faces are numbered with 32 bits", f.nc + 1));
+        }
+        let levels: Vec<Vec<BoxAt>> = ft.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
+        let mut plans = self.plans(ft, &levels, self.matter)?;
+        // shares that follow the matter are taken only where they fit, so a run needs no more memory than even ones do
+        if self.matter > 0.0 && self.fit(&plans, &levels)?.is_err() {
+            plans = self.plans(ft, &levels, 0.0)?;
+        }
+        if self.levels.is_empty() {
+            self.fit(&plans, &levels)??;
         }
         // the old blocks go first: both are never on the cards. Their mail must have been copied
         self.synchronize()?;

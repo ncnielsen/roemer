@@ -594,7 +594,7 @@ The short set then took 1433 s with 2 threads at a load of 7 to 10, F6's tests i
 | F6-f | the same blocks on the same cards |
 | Time | 105 s for the three short tests with 2 threads at a load of 8, after the counts with M1 went to the long tests; all three with them took 256 s at a load of 8 |
 
-**Off until a real card has given r** (`MATTER` in `star.rs` is 0). With M1 a point of a star's box evaluates the closure more than a hundred times per step, so r may be far above 4 there; that is a guess until it is timed. To time: one block full of atmosphere and one full of matter, the same size, for each set of equations. `roemer check` works out the memory with even shares, so it has to know the matter before r may differ from 0.
+**Off until a real card has given r** (`MATTER` in `star.rs` is 0). With M1 a point of a star's box evaluates the closure more than a hundred times per step, so r may be far above 4 there; that is a guess until it is timed. To time: one block full of atmosphere and one full of matter, the same size, for each set of equations. `roemer check` works out the memory with even shares, so it has to know the matter before r may differ from 0. (Solved in section 17, F7-f.)
 
 ## 16. The stars joined with the measured planner, cosmology and the AMD preparation (23 December)
 
@@ -635,4 +635,20 @@ So r to a fifth is enough: it costs at most 10 %. More accuracy gains little, si
 | F7-d | r and the share of matter give the time of the box round the whole star within 15 % |
 | F7-e | at most 15 minutes in all |
 
+**Memory (F7-f).** `roemer check` goes on working out the bytes with even shares, and that stays right when r is no longer 0: a run takes shares that follow the matter only where their bytes (worked out exactly, as in F6-e) fit every card, at the start and after every move of the boxes, else the even ones. So neither the stars' positions nor an upper bound is needed. A star that does not fit with even shares either is refused before anything is allocated, as other runs are. Mark: with cards whose memory lies between the two, the even shares are taken; with less, the error names the card. (This mark was written together with its code, not before it.)
+
 A set that misses F7-b, F7-c or F7-d keeps r = 0. So does one with r below 0.25, where following the matter saves less than about 6 %.
+
+**Found so far (no real card)**
+
+| Mark | Found |
+|---|---|
+| F7-a | runs in emulation: 13³ and 17³ in 4.7 minutes, 13³ and 41³ in 9.0 (one thread for the kernels, two tests' worth of load beside it). F7-b to F7-d are missed there for most sets, as expected of times on a busy processor |
+| F7-b to F7-e | wait for the card. Making the states takes about 35 s for each set with a table and each size on that processor, for leakage somewhat more with the box (45 s at 41³) |
+| F7-f | one star, 49³, 3 cards, r = 10: 110.75 MB on the fullest card with shares that follow the matter, 109.11 MB with even ones; with memory between the two the even ones are taken, with less than either needs the error names the card |
+
+The program (one card, alone on it):
+
+`cargo test --release -p numerical-relativity-gpu --lib star::tests::cost::cost_of_matter -- --ignored --nocapture --test-threads 1`
+
+It prints every timing, a line `RESULT` with r for each set, and the marks missed; if one is missed it ends as failed, and the numbers stand.
