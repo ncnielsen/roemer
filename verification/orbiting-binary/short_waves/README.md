@@ -44,9 +44,9 @@ Dissipation 0.2 and 0.3 were tried in this flat box only and are **not recommend
 
 ## The injection margin: dropped
 Margin 4 instead of 6 (how near its edge a box is copied back to its parent) stops the growth, but **failed test 2** of its plan: no error on the finest grid may be more than 10 % above margin 6.
-Two of eight are: **+16 %** (6.196·10⁻⁴ to 7.166·10⁻⁴, a feature crossing the edge, fine level) and **+15 %** (1.13·10⁻⁵ to 1.30·10⁻⁵, a moving box).
-Four fall, by 8 to 14 %, and two stay within 2 %; all orders of convergence pass (lowest 3.30, against 3.38). By the rule fixed beforehand margin 4 is dropped; the mark was not moved.
-The larger flat box with margin 4 (±20): still running (t = 243 of 600 at 14:27).
+Two of ten are: **+16 %** (6.196·10⁻⁴ to 7.166·10⁻⁴, a feature crossing the edge, fine level) and **+15 %** (1.13·10⁻⁵ to 1.30·10⁻⁵, a moving box).
+Six fall, by 4 to 35 %, and two stay within 2 %; all orders of convergence pass (lowest 3.30, against 3.38). By the rule fixed beforehand margin 4 is dropped; the mark was not moved.
+The larger flat box with margin 4 (±20): −0.0099 to −0.0123 per M over t = 200 to 600, where margin 6 gives +0.0003 to +0.0006 over the same time. It agrees with the small box.
 
 ## Likely
 - **The same growth on the binary.** In the long record single lapse modes keep their phase from t = 160 to 320 while they grow: (6,0), (6,6), (10,0) at ω = 1.07 with +0.0074, +0.0084, +0.0026 per M (t = 180 to 320). BSSN runs show the band too, and it is as strong in `binary_r1_wide` (boundary ±96, larger boxes).

@@ -95,7 +95,7 @@ Built from this branch with the margin read from the environment (a local change
 |---|---|---|---|---|
 | −0.0134 to −0.0143 | +0.0050 to +0.0053 | +0.0145 to +0.0149 | −0.0016 to −0.0040 | −0.0072 to −0.0094 |
 
-Margin 4 meets the mark (below −0.003), and margin 10 grows faster than 6, as predicted. The box of ±40/±20 is still running.
+Margin 4 meets the mark (below −0.003), and margin 10 grows faster than 6, as predicted. The box of ±40/±20 meets it too: −0.0099 to −0.0123 over t = 200 to 600, against +0.0003 to +0.0006 with margin 6. **Test 1: passed.**
 
 **Test 2: NOT PASSED.** Every order is above its assert, but the second mark (no error more than 10 % above margin 6 on the finest grid) is missed twice:
 
@@ -109,7 +109,9 @@ Margin 4 meets the mark (below −0.003), and margin 10 grows faster than 6, as 
 | lapse pulse against a uniform grid | 6.52e-6 | 5.97e-6 | −8 % |
 | moving feature, fixed boxes | 2.424e-4 | 2.466e-4 | +2 % |
 | moving feature, adaptive boxes | 2.550e-4 | 2.548e-4 | 0 % |
+| two boxes against a uniform grid | 9.77e-6 | 6.32e-6 | −35 % |
+| Teukolsky wave through the edge | 1.393e-3 | 1.334e-3 | −4 % |
 
-Lowest order on the finest pair of the three-grid test: 3.38 with margin 6, 3.30 with 4. Two boxes and the Teukolsky wave with margin 4 are still running; they cannot change this verdict.
+Lowest order on the finest pair of the three-grid test: 3.38 with margin 6, 3.30 with 4.
 
 **By the stopping rule margin 4 is dropped**: no key, no tests 3 to 7. The mark is not moved.
