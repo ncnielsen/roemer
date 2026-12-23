@@ -60,12 +60,18 @@ fn kernels(src: &str) -> Vec<String> {
 fn kernel_programs_hold_every_kernel() {
     let all = programs();
     let known: std::collections::HashSet<String> = all.iter().flat_map(|(_, s)| kernels(s)).collect();
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
     let mut files = 0;
-    for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|f| f.extension().is_some_and(|e| e == "cu")) {
-        files += 1;
-        for k in kernels(&std::fs::read_to_string(&f).unwrap()) {
-            assert!(known.contains(&k), "{k} of {} is in no program of this test", f.display());
+    while let Some(d) = dirs.pop() {
+        for f in std::fs::read_dir(d).unwrap().map(|f| f.unwrap().path()) {
+            if f.is_dir() {
+                dirs.push(f);
+            } else if f.extension().is_some_and(|e| e == "cu") {
+                files += 1;
+                for k in kernels(&std::fs::read_to_string(&f).unwrap()) {
+                    assert!(known.contains(&k), "{k} of {} is in no program of this test", f.display());
+                }
+            }
         }
     }
     assert!(files > 0, "no kernel files found");
