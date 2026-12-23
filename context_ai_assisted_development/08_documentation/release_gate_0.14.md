@@ -43,7 +43,7 @@ number is cited from the file, commit or coordination line it comes from. Open i
 | 5 | Run files on both devices, on the card | checklist, section 2 | RTX 4090 | TO FILL |
 | 6 | Release integration test (37 quantities, all with a reference) | `benchmarks/regression/run.sh` | RTX 4090 | TO FILL |
 | 7 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** passed at 630ef0c (23 Dec): all six packaged and verified against each other, uploads aborted; the only other warnings: test files left out of the packages, as intended. Again on the release commit |
-| 8 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | TO FILL |
+| 8 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** passed at 82fb560a (23 Dec): 2 wheels, 2 sdists, 17 tests, `version()` 0.14.0, tag `manylinux_2_34`. Again on the release commit |
 | 9 | The test record complete | `release_record.py check 0.14.0` | — | TO FILL |
 | 10 | AMD suite | `gpu/test_on_amd.sh` | RX 9070 XT | TO FILL (no condition) |
 
