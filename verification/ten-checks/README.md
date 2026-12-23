@@ -18,7 +18,7 @@ A row passes only if every deciding mark passes, for Z4c and CCZ4 (plan, "Rules"
 | 7 | Gowdy, expanding | **failed** | errors 1.4 to 30 times smaller than the paper's until t = 10, but our runs end at t = 14, 16, 17, the paper's at 26 to 28 (ρ = 2, 4) |
 | 8 | Gowdy, collapsing | **failed for Z4c** (errors 2.1 to 2.6 times the paper's, mark 2); CCZ4 **passed** | order 3.98 and 3.97 |
 | 9 | damping rates | **passed**, constant mode no mark possible | largest relative error 1.3·10⁻⁴ |
-| 10 | boson and Proca stars | **failed** | two of ten printed numbers missed by 3.4 and 1.75 units of the last digit; the papers' digits are at fault as far as a second solution can tell |
+| 10 | boson and Proca stars | **failed** | two of ten printed numbers missed by 3.4 and 1.75 units of the last digit; the numbers differ; a second solution agrees with ours, and other papers print 0.713 for S-170 ([paper_numbers.md](../paper_numbers.md)) |
 
 Marks of rows 1 to 8 as `scripts/judge.py` counts them: 140 passed, 22 failed (1c: 2, 1d: 6, 3d: 3, 7c: 6, 8b: 5). The three passes of 4c are the ones overruled below.
 
@@ -144,6 +144,6 @@ Relative size of the two failures: 0.05 % and 0.20 %. Half the radial step and t
 
 **After the verdict: which side is off?** `scripts/independent_stars.py` solves the papers' own equations a second time, without any code of the solver, the boson stars in areal and the Proca stars in
 isotropic radius (S17 eqs. A1–A9). It agrees with our values to 1–2·10⁻⁶ for all eight stars, at two step sizes, and gives S17's central potentials √(4π)Φ_c = 0.0214, 0.0779, 0.2121 to every printed digit. So the
-papers' masses and charges are less accurate than their digits suggest, by up to 0.2 %; our solution is not at fault as far as this check can tell. The verdict stays "failed": the mark was half a printed digit. (H21 eq. 25 prints the pressure term without the factor 1/(1 − 2m/r); solved as printed it gives M = 1.052 for S-170, so it is a misprint.)
+papers' masses and charges and ours differ by up to 0.2 %; a second solution agrees with ours. Which is right is not decided here (D72). The verdict stays "failed": the mark was half a printed digit. (H21 eq. 25 prints the pressure term without the factor 1/(1 − 2m/r); solved as printed it gives M = 1.052 for S-170, so the factor is needed; Atteneder et al. (arXiv:2311.16251, appendix) print the equation with it.)
 A fair claim for the website: "agrees with the published values within 0.2 %, and with a second, independent solution to 2·10⁻⁶".
 Command: `cargo run --release -p numerical-relativity --example ten_checks_stars` (3 minutes; results/stars.csv), `python3 scripts/independent_stars.py`.

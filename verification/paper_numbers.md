@@ -17,7 +17,7 @@ Every number below was read in the paper's own source (arXiv TeX) unless marked 
 ### What this says about our own statements
 
 - **The lapse wave in the puncture gauge** (website, "Gauge wave, A = 0.01": "in linear theory a lapse wave cannot die out in this slicing, but the paper shows that it does").
-  **Not supported by the paper.** Cao & Hilditch's Fig. 8 and its caption show γ_yy − 1, and the text speaks of the coordinates and "the amplitude of the gauge wave"; the lapse is neither shown nor mentioned. Marks 3d, 4c, 5c and 6c, set on max α − min α, therefore
+  **Not supported by the paper.** Cao & Hilditch's Fig. 8 and its caption show γ_yy − 1, and the text speaks of the coordinates and "the amplitude of the gauge wave"; the lapse is not shown. Only the conclusions, under "Gauge waves", speak of it: the puncture gauge "rapidly pushes the lapse to a constant, and the shift to zero", without a number or a curve (corrected: a first version of this file said that the lapse is never mentioned). Marks 3d, 4c, 5c and 6c, set on max α − min α, therefore
   have no published counterpart. The verdicts stay on record; the sentence should be corrected. The metric differs too: our γ̃_yy is still 0.056 at T = 14 at A = 0.1 (ten-checks README).
 - **"The papers' digits are at fault as far as a second solution can tell"** (ten-checks README, row 10) is worded too strongly, and is wrong for one of the papers:
   H21's own table prints 0.713 for S-170, which **agrees** with our 0.713056. Only the fourth digit, in E23, differs. The website cites both papers for "0.7134".
