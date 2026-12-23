@@ -40,19 +40,38 @@ All notable changes are recorded here. The format follows
   `ROEMER_HIP_ARCH` and `ROEMER_HORIZON_DEBUG`.
 - **Spheres and shells that a grid cannot give are refused** (format 3; a format-2 file and `Simulation` still run, and the log says it). The spheres of `waves` and `psi4` must lie at least 6 cells
   inside the coarsest level, that of `adm` 4 cells; see *Fixed*. The default radii keep these distances too. A `constraints` shell without a grid point is refused; it reported H = M = 0.
-  In a run of two stars the shell is about the centre of the grid; on a level with a box per star it holds no point until a box reaches it, and the values are now NaN there, which the log says.
+- **`constraints` in a run of two or more stars of fluid lies about star 1's box** where each star has its own, and moves with it, as for black holes and boson stars; the log says so. It lay about the centre of the
+  grid, which none of these boxes holds until the stars meet, and wrote H = M = 0 for constraints that nobody had looked at. A run's `H_rms` and `M_rms` on such a level (the default level) are other numbers than before.
 - **Also refused, by name,** because they were dropped or did nothing: `radii` and `n_theta` of the `neutrinos` observer with the leakage; its radii outside the grid; `correction_max` with
   `opacity_correction = false`; a `fields` plane beside the grid; entries of `[excision] switch_off` that are not numbers; unknown keys in the job and
   worker files of `roemer cluster`; a `k_star` whose waves the grid does not hold; and a run continued with a
   `t_end` before the time it continues from, which computed nothing and said `completed`.
+- **Imported stars with values that no star has are refused**, with the place: a density below 0, a lapse or a determinant of the metric that is not positive, a speed at or above that of
+  light, or no matter at all. Two `[[initial_data.star_centre]]` that lead to the same star are refused also for values files without the stars' centres.
+- **`roemer waves` and `nr.waves` refuse** a mass below 0, an `omega0` that is not positive, a sphere inside the horizon, times that do not increase and samples that are not numbers;
+  `roemer cce` such samples and a `--dt` that is not positive.
+- **Too few points on a sphere are refused:** `n_theta` below `l_max` + 1 for `waves` and below 3 for `psi4`, where the modes would mix.
+- **Library:** `solve_time_symmetric` and `solve_with_momentum` of `initial_data::einstein_maxwell` return a `Result`. `analysis::waveforms::WaveAnalysis` has the new field `notes`, and is
+  `#[non_exhaustive]`: `analyse` makes it.
 
 ### Fixed
+- **`roemer waves` lost energy where the (2,2) mode does not radiate**, as in a head-on collision along z: its default cut-off ω₀ came from that mode's noise and was too high. On a model wave
+  sampled every 0.25 to 1.0 it was 4 to 17 times too high, and 36 to 95 % of the energy was missing. It now comes from the strongest mode when (2,2) stays below a tenth of it. Waves with a (2,2) mode give the
+  same numbers as before. A run too short for its radii gave E = J_z = 0 at infinity; it now gives none. The command and Python (`Waves.notes`) also say when a wave has not come and gone within the run, when ω₀ lies
+  high for the spectrum, and when the samples have a gap.
+- **`constraints` in a periodic box without cosmology was always 0:** its shell held no point. The norms are now over every point. `adm`, `psi4`, `waves` and `horizon`, whose spheres lay elsewhere than the
+  initial data, are refused there. The guide says where such a box lies.
+- **Whatever ends a run, its output says so.** After an error of an observer, of moving or tracked boxes, of a checkpoint, or of a step in generalized harmonic form or scalar–Gauss–Bonnet gravity
+  there was no output at all, or an older run's. Now it holds the rows until then and `result` = "failed at t = …".
 - **Ψ₄ on spheres close to a box's face was too small.** Ψ₄ is computed up to 5 points from a box's face and is zero beyond, and `waves` took each sphere on the finest box with 3 cells to
   spare, so that the interpolation mixed in zeros. On an exact wave the (2,0) mode was 3 to 9 % too small at 4 cells and up to 27 % at 3, with a false (4,0) mode; from 6 cells on it is within 0.3 %. Each sphere now lies on
   the finest box with 6 cells to spare. Outputs with a radius less than 6 cells inside a box's face should be computed again. The ADM mass on a sphere less than 4 cells from the face had the same fault.
-- **A solve that did not converge is an error** for Bowen–York data and for the initial data of the two extensions. It was used as if it had.
+- **A solve that did not converge is an error** for Bowen–York data, for charged and electromagnetic initial data, on the processor and on the card, and for the initial data of the two extensions. It was used as
+  if it had; a field that was not a number even counted as solved.
 - **What was silent is said:** the reason of a failure when the output cannot be written either; a failure ring that cannot be fetched from the card; an output that `roemer run` replaces; run
-  files that `roemer convert` has nothing to do for; the files that `roemer testbed` cannot write; jobs that `roemer cluster` cannot read.
+  files that `roemer convert` has nothing to do for; the files that `roemer testbed` cannot write; jobs that `roemer cluster` cannot read;
+  why a graphics card cannot be used; a tracked star in which no matter is found any more; optical depths that did not converge at the start; imported ε and Y_e that differ from the equation of
+  state's by more than `eos_tolerance`.
 
 ### Added
 - **HDF5 outputs say their format:** the root attribute `output_format = 1` in a run's output, in the files of a `fields` observer and in failure snapshots.
@@ -93,7 +112,7 @@ All notable changes are recorded here. The format follows
 
 ### Known limitations
 - **A star run on several cards does not count the ghost cells that fall back to a lower order** in the `"mc"` prolongation; its log says so at the end. On one card and on the
-  processor they are counted. A run that was on several cards for a part of its time and ends on one counts that part as none. The results are the same.
+  processor they are counted. A run that was on several cards for a part of its time and ends on one counts from then on, and says from when. The results are the same.
 
 ## [0.14.0] — 2026-12-XX
 

@@ -282,7 +282,8 @@ its times:
 | `stop_request` | asked after the observations at every step: a reason ends the run cleanly, with `result` = "stopped at t = …: reason", the output written and the checkpoint removed |
 
 A stop condition (a lapse below zero outside every horizon, a constraint over its limit) is an observer whose
-`stop_request` returns its reason; an error returned from `observe` instead fails the run, without a `result`.
+`stop_request` returns its reason; an error returned from `observe` instead fails the run, with
+`result` = "failed at t = …: the error" and the rows until then in the output.
 
 **A real one.** Its tests show the pattern
 for an extension of your own: the pieces' checks, the observers against exact solutions, resume and GPU equal bit

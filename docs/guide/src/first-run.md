@@ -47,7 +47,7 @@ roemer check first.toml
 This parses the file and prints the grid, its memory and the observers, and lays out the boxes, without setting
 up the initial data, so a file meant for a larger computer can be checked on a laptop. It warns when the memory
 estimate exceeds what this machine has available (and then doesn't lay out the boxes either), and when the file
-asks for the GPU (`[device] kind = "gpu"`) and no usable card is found. It ends with exit code 1 if anything is wrong, such as a
+asks for the GPU (`[device] kind = "gpu"`) and no usable card is found, with the driver's reason. It ends with exit code 1 if anything is wrong, such as a
 box too small for the star. `roemer check --data first.toml` also sets up the initial data, as the run will.
 
 ## 3. Run it

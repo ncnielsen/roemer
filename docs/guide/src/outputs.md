@@ -242,7 +242,13 @@ t, x, unbound = (f["tracers_0007"][c][...] for c in ("t", "x", "unbound"))
 The tracers' state travels in the checkpoints, so a resumed run writes histories computationally equivalent to one
 that ran straight through, and a GPU run the same as the processor's.
 
-## When a run fails: the failure snapshot
+## When a run fails: what the output says
+
+A run that ends with an error after its first step has begun, whatever the error is, still writes its output: every
+row observed until then, and the attribute `result` = "failed at t = …: the error". Its last checkpoint stays, so
+the run can go on from there when the cause is gone; `result` is then that of the whole run.
+
+## The failure snapshot
 
 *For stars on refined grids, on the processor and the GPU.*
 

@@ -107,7 +107,8 @@ from its last checkpoint when started again.
   more radii than `order`, otherwise these and the following are `None`);
 - `u`: the retarded time; `psi4[(l, m)]` and `strain[(l, m)]`: complex NumPy arrays of R ψ₄,lm and R h_lm
   (h = h₊ − i h×) at infinity at the times `u`;
-- `omega0`, `dt`, `l_max`, `modes`: the fixed-frequency cut-off, the sample spacing and the modes.
+- `omega0`, `dt`, `l_max`, `modes`: the fixed-frequency cut-off, the sample spacing and the modes;
+- `notes`: a list of sentences on what makes the numbers doubtful, empty when nothing does.
 
 The method is described in [Black holes and mesh refinement](black-holes.md) and the
 [output reference](outputs.md).
