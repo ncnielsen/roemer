@@ -50,9 +50,25 @@ fn programs() -> Vec<(String, String)> {
     p
 }
 
-/// The names of the kernels in a source.
+/// The names of the kernels in a source, without the parts an `#ifndef NAME` leaves out as NAME was defined before it.
 fn kernels(src: &str) -> Vec<String> {
-    src.split("__global__ void").skip(1).map(|r| r[..r.find('(').unwrap()].trim().to_string()).collect()
+    let (mut names, mut defined, mut kept) = (Vec::new(), std::collections::HashSet::new(), Vec::new());
+    for line in src.lines() {
+        let mut words = line.split_whitespace();
+        let (first, name) = (words.next().unwrap_or(""), words.next().unwrap_or(""));
+        match first {
+            "#define" => drop(defined.insert(name)),
+            "#ifndef" => kept.push(!defined.contains(name)),
+            "#ifdef" | "#if" => kept.push(true),
+            "#else" => *kept.last_mut().unwrap() ^= true,
+            "#endif" => drop(kept.pop()),
+            _ => {}
+        }
+        if let Some((_, r)) = line.split_once("__global__ void").filter(|_| kept.iter().all(|&k| k)) {
+            names.push(r[..r.find('(').unwrap()].trim().to_string());
+        }
+    }
+    names
 }
 
 /// Every kernel file of the crate is in a program above, so a new one cannot be forgotten.
