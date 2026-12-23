@@ -1,5 +1,5 @@
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index f9fed361..81df41b9 100644
+index a8734d0e..a12acfe4 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
 @@ -84,7 +84,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
@@ -11,7 +11,7 @@ index f9fed361..81df41b9 100644
  - `roemer --help` (`-h`, also after a command) and `roemer --version` (`-V`: the version and the git commit it was built from), on standard output
    with exit code 0. `roemer cluster --help` shows the cluster commands.
  - **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
-@@ -180,8 +180,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
+@@ -193,8 +193,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
  - **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module cannot run those.
  - **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`. In the prolongation's fall-back two cases have no test: the parent's value kept with a tabulated
    equation of state, and with a magnetic field.
@@ -274,10 +274,10 @@ index 43240f16..1bab48ff 100644
  Neutron stars are made of matter that moves at relativistic speeds in strong gravity, and the software
  models that matter as a relativistic perfect fluid coupled to Einstein's equations. This chapter explains
 diff --git a/docs/guide/src/validation.md b/docs/guide/src/validation.md
-index d9303bd5..ec6bb6ec 100644
+index 49eecb17..a5c81fdb 100644
 --- a/docs/guide/src/validation.md
 +++ b/docs/guide/src/validation.md
-@@ -169,11 +169,8 @@ pages.
+@@ -172,11 +172,8 @@ pages.
    prolongation's fall-back. The log counts the cells that fall back ([Fluids](fluids.md), "Interventions"). Two cases have no test:
    the parent's value kept with a table, and with a magnetic field. If a run ends with "con2prim did not converge"
    at a box's edge, try `[fluid] prolongation = "minmod"` ([Fluids](fluids.md)).
@@ -291,6 +291,22 @@ index d9303bd5..ec6bb6ec 100644
    the tests on your card first ([`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd)).
  - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
    Use the program `roemer`; `nr.load` reads its output.
+diff --git a/paper/paper.md b/paper/paper.md
+index 55b785fe..51cc07e0 100644
+--- a/paper/paper.md
++++ b/paper/paper.md
+@@ -29,9 +29,8 @@ website (sources in paper/code_paper/main.tex). Open items for the Author are ma
+ Roemer solves Einstein's equations of general relativity numerically. It evolves the geometry of spacetime itself,
+ together with the matter in it, and so simulates black holes, neutron stars and the gravitational waves they emit:
+ orbiting black-hole binaries through merger and ringdown, neutron stars that oscillate, migrate or collapse to black
+-holes, and binary neutron-star mergers. It is written in Rust and runs on the processor or on a single NVIDIA graphics
+-card (CUDA), and every GPU result equals the processor's bit for bit. The code for AMD cards (HIP) compiles, but the
+-present version has not been run on one. A simulation is described by a
++holes, and binary neutron-star mergers. It is written in Rust and runs on the processor or on a single NVIDIA (CUDA)
++or AMD (HIP) graphics card, and every GPU result equals the processor's bit for bit. A simulation is described by a
+ short TOML run file and started with one command (`roemer run`); it checkpoints itself, and a resumed run equals an
+ uninterrupted one bit for bit. Every output file carries the run file, the code version and its commit. The software
+ is distributed as Rust crates (`roemer`, and the library crates named `numerical-relativity…`) and as a Python
 diff --git a/roemer/README.md b/roemer/README.md
 index 774bc96f..4e052598 100644
 --- a/roemer/README.md
