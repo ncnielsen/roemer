@@ -89,3 +89,8 @@ least a third of the growth of the momentum at r = 1.4 in size. Otherwise H2 is 
 
 ## Amendment 6 (14:51; before H40)
 C40 broke up at t = 6 (det γ̃ off by 0.7 at t = 5.5): open, as foreseen. In its place **H40**: the lopsided part of the advection of χ and γ̃ halved. H2 predicts less than half of Z40's distance at t = 40.
+
+## Amendment 7 (15:21; before T10a, T10b, T12)
+D100 (10 cells) rested by the mark of amendment 4 (0.009 at t = 100); D80 (8 cells) did not (0.182, a constant 0.0026). U40 went 0.061 at t = 40 against Z40's 0.111: **the second half of H2, that the lopsided part of the advection is the driver without dissipation, is refuted**; Z40 did start by itself. U40 is stopped there.
+Does "10 cells" hold for more than one hole? Same mark (within 0.1 m at t = 100, speed over t = 90 to 100 below 10⁻³ and not larger than over 60 to 70): **T10a** at (0.05, 0.01, 0.09), **T10b** as D100 with the finite-difference initial data (pA's kind), **T12** with m = 1.5 (12 cells; finest boxes of 41 points,
+since the horizon outgrows 33). If one of them drifts, the rule of 10 falls. At most 4 runs at once from here on.
