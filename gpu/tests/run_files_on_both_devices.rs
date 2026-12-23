@@ -283,8 +283,6 @@ fn leakage_with_ram_expansion() {
 /// A moving star without a `track` observer, on each device, then continued (`roemer run --from`) by a file that has one: the
 /// centre the continued run starts from is the one in the checkpoint, which the two devices must have written alike.
 #[test]
-#[ignore = "known difference: without `track` or `follow` the GPU's run does not track the stars' centres, so its checkpoint holds the initial ones \
-            (solver/src/run/systems/fluid_tree.rs, TrackStars::after_step); the processor's holds the current ones"]
 fn a_branch_that_begins_to_track_a_star() {
     if no_device("a branch that begins to track") {
         return;
@@ -323,4 +321,6 @@ every = 0.375
     println!("the star's track continued from the processor's checkpoint {:?}, from the GPU's {:?}", tracks[0], tracks[1]);
     let _ = std::fs::remove_dir_all(&base);
     assert_eq!(tracks[0], tracks[1]);
+    // the centre the branch starts from is where the star has gone (0.4 per unit from −1), not where it began
+    assert!((tracks[0][0][1] + 0.4).abs() < 0.1, "{:?}", tracks[0][0]);
 }
