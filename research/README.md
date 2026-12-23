@@ -6,7 +6,7 @@ from the software and from the other projects. On the website: [Research](https:
 
 | Research project | Folder | Question | Status |
 |---|---|---|---|
-| Moving excision (methods, 2n-b) | [`moving-excision/`](moving-excision/) | Can moving black holes be excised on Cartesian grids stably and accurately through a binary's merger? (numerical methods) | Stages 0–2c done, 20 Dec 2026: gate 2c (the last round) gives the fallback, comoving spherical shells, now binding; every closure judged in it (null-direction copies, a quartic fill of uncovered points) blew up with the moving hole. Best Cartesian closure: E1c, stable, order 3.3–3.4 at rest but 2.5–2.9 moving. The shells, 23 Dec 2026: stable and of order 3.5 on a moving model problem, one mark missed at rest; the Author decides |
+| Moving excision (methods, 2n-b) | [`moving-excision/`](moving-excision/) | Can moving black holes be excised on Cartesian grids stably and accurately through a binary's merger? (numerical methods) | Stages 0–2c done, 20 Dec 2026: gate 2c (the last round) gives the fallback, comoving spherical shells, now binding; every closure judged in it (null-direction copies, a quartic fill of uncovered points) blew up with the moving hole. Best Cartesian closure: E1c, stable, order 3.3–3.4 at rest but 2.5–2.9 moving. The shells, 23 Dec 2026: stable and of order 3.5 on a moving model problem, one mark missed at rest, accepted by the Author. Next: one hole at rest with the full equations |
 
 Reproductions of published papers are not research projects: they are in [`../verification/`](../verification/).
 

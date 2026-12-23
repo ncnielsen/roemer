@@ -16,7 +16,7 @@ We tested this on the same model problem: a wave field around a hole with spin 0
   in a longer run, near 460 M.
 - **With three times the numerical damping it is stable**, a variant named beforehand. With the hole moving at up to 0.3 of the speed of light, the error falls at order 3.5 on the three finest grids,
   and on the coarsest it stays level to 1000 M.
-- **One mark was missed.** For the shell alone, at rest, one of the pairs of grids gave order 2.6 where 3 was asked. The next finer pair gave 4.0. We do not know why.
+- **One mark was missed.** For the shell alone, at rest, one of the pairs of grids gave order 2.6 where 3 was asked. A further run shows that one grid, the third coarsest, is out of line. We do not know why.
 - **The controls failed, as they should.** With the inner edge where signals can enter the grid, the error grew, blew up, or hardly fell.
 
 **To add to "What this does not show":** The shells have been tested with a wave field only: not with Einstein's equations, a hole contracted by its speed, other spins, higher speeds, waves far

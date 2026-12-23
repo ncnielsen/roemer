@@ -153,3 +153,31 @@ With the errors at hand, two grids could be the odd one. The energy errors on M/
 | above 4.3×10⁻⁶ or below 3.3×10⁻⁶ | the error scatters from grid to grid; no single odd grid, and an order from two neighbouring grids is not worth much |
 
 The two lines differ by only 11 % at M/20, so a value near 3.8 would decide little. My guess: the middle row (50 %), the last (30 %), the first (20 %).
+
+### Result (23 Dec 2026, 18:48): M/16 is the odd grid; the miss stands
+
+M/20 gives an energy error of 3.54×10⁻⁶ (`extra/t1_v1_n20.csv`), in the first row of the table, which I had thought the least likely (20 %).
+
+| T1, V1 | M/8 | M/12 | M/16 | M/20 | M/24 | the line M/12–24 at M/16, M/20 |
+|---|---|---|---|---|---|---|
+| energy error | 1.71×10⁻⁴ | 2.03×10⁻⁵ | **9.66×10⁻⁶** | 3.54×10⁻⁶ | 1.94×10⁻⁶ | 7.66×10⁻⁶, 3.59×10⁻⁶ |
+| largest error on the shell | 4.15×10⁻⁵ | 7.90×10⁻⁶ | **5.15×10⁻⁶** | 1.47×10⁻⁶ | 8.26×10⁻⁷ | 3.09×10⁻⁶, 1.50×10⁻⁶ |
+| far error | 3.17×10⁻⁶ | 5.65×10⁻⁷ | **7.80×10⁻⁸** | 4.48×10⁻⁸ | 2.10×10⁻⁸ | 1.44×10⁻⁷, 4.99×10⁻⁸ |
+
+M/12, M/20 and M/24 lie on one line in all three measures, of order 3.3 to 3.4 for the first two and 4.8 for the far error. M/16 leaves it: 1.3 times too large in energy, 1.7 times
+too large at its worst point, and 1.8 times too *small* far out. Orders from pair to pair, energy: 5.3, 2.6, 4.5, 3.3. V0 has the same bend in the largest error (order 1.3 from M/12 to M/16).
+
+### Why M/16: on paper only, no cause proved
+
+| Suspect | Finding | |
+|---|---|---|
+| Time step | T1 ends in a state that no longer changes. Runge–Kutta's resting state is where the right-hand side vanishes, whatever the step | ruled out |
+| Points per patch edge | 16, 24, 32, 40, 48: all multiples of 8, the same symmetry; nothing sets 32 apart | no sign |
+| Position of the interpolation points between patches | the error constant of the six-point rule follows h⁶ to 1 % on all grids, M/16 included (`tools/shell_oddgrid.py`) | ruled out as to size |
+| Inner and outer edge | both lie exactly on a layer of points on every grid | ruled out |
+| The way the energy is summed | whole points are counted at the horizon: factor 0.98, 0.99, 1.01, 1.00, 0.99 for a flat profile (`tools/shell_measure.py`); it moves the order 2.58 to at most 2.9. The largest error on the shell bends too, without any such sum | a small part |
+| Dissipation | V0, with a third of it, bends at the same grid | not the main cause |
+| **Where the horizon falls between the layers** | the horizon at the poles, 1.714M, lies 0.31, **0.97**, 0.63, 0.28, **0.94** of a spacing past a layer on M/8, 12, 16, 20, 24. The equation for the resting state changes its type at the horizon, so the error may depend on this. But M/20 differs from M/12 and M/24 here and still lies on their line | **open; speaks only weakly for itself** |
+
+To test the last one: M/16 with the inner edge moved by a third of a spacing, about 10 minutes on the laptop. It was not run. For the marks of later stages it means: an order from two neighbouring grids can be off by one
+although the method converges.
