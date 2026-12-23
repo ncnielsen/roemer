@@ -38,3 +38,21 @@ Processor only. No card and no emulator: the estimate is made on the host, and n
 | 8 | at most 0.02 s | pass |
 
 *Found on the way.* A constraint damping too strong for the time step also upsets the one point, so such a run would have been warned twice for one cause. It now gets the damping's warning only.
+
+# The floor of χ follows the expansion (decision D76; plan, with marks, before the code)
+
+In a cosmological run the floor of χ is 10⁻⁶/a_ref(τ)², with τ the time of the Runge–Kutta stage, in place of 10⁻⁶. The radiation fluid, which had no floor, takes the same one: in its primitive states, its fluxes, its sources and its stress-energy. Every other run keeps the floor it has, and its matter too.
+So a homogeneous universe is always a factor 10⁶ above the floor. The floor acts where χ falls to a millionth of the background's, as next to a hole.
+
+The error of the time step grows as a²: with `hubble_courant = 0.01` it is 3.5·10⁻⁴ at a = 1000 and would be about 3.5·10⁻² at 10⁴, whatever the floor. It falls with the fourth power of `hubble_courant`, so 0.003 should give 2.8·10⁻⁴ at 10⁴. Hence mark F1.
+
+| | what | mark | known before? |
+|---|---|---|---|
+| F1 | homogeneous universe, `hubble_courant` 0.003, to a = 10⁴; BSSN, Z4c, CCZ4 | a right to 3.5·10⁻⁴ at every output, and the floor never acts | blind |
+| F2 | the same with 0.01, through a = 1000 to 2000 | error ∝ a² all the way: at 2000 four times that at 1000, to 5 % | blind; with the old floor it was 68 % off at 1500 |
+| F3 | `curvature_perturbation`, A = 10⁻³, to a = 2000 | a_V follows a_ref to 1 % | blind |
+| F4 | runs below the old border | golden cosmology run bit for bit as recorded. Exception by design: a point with χ < 10⁻⁶ in a universe with a < 1000 | – |
+| F5 | runs that are not cosmological | golden runs with matter and with punctures, and the identities, as recorded | – |
+| F6 | processor = emulated card (one card; several blocks), at a > 1000, with points below the floor | 0 values differ; a kernel without the fluid's floor is found by the test | – |
+| F7 | resume past a = 1000 | 0 values differ, and the same attributes | – |
+| F8 | the report `chi_floor` | names the floor in use; a universe past a = 1000 is not reported; points below the new floor are; `roemer check` no longer warns of a = 1000 | – |
