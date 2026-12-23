@@ -6,7 +6,7 @@
 use super::equality;
 #[path = "imposed.rs"]
 pub mod imposed;
-pub use imposed::{assert_moved, run, File};
+pub use imposed::{run, File};
 
 pub const KEY: &str = "dissipation_weight = \"sqrt-chi\"\n";
 

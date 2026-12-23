@@ -12,7 +12,7 @@ mod weighted;
 use equality::{assert_same, scratch, state_differences, Compared, Ended};
 use numerical_relativity::run::runfile::parse;
 use numerical_relativity::run::runner::{run_with, RunOptions};
-use weighted::{assert_moved, files, run, without_the_key, KEY};
+use weighted::{files, imposed::assert_moved, run, without_the_key, KEY};
 
 fn a_resumed_run_equals_a_straight_one_and_the_key_acts(name: &str) {
     let f = files().into_iter().find(|f| f.name == name).unwrap();
