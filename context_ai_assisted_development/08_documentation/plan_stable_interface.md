@@ -362,3 +362,17 @@ If 0.16 becomes too large, format 4 (16, 18, 20) is the part that can be cut out
 
 **Cost, writing only** (each group also needs a build and a full suite): 16 falls from L to M, 16b is new (M), G2 needs nothing before 1.0, and the readers' removal is S. So 0.16 costs
 about the same to write as before, and every later version less.
+
+## 8. Marks for 0.15
+
+Fixed on 23 December 2026, before the code, on `feat/stable-interface-0.15` (the joined several-GPU code with 0.14 merged). A missed mark stays here.
+
+| Mark | Step | What must hold |
+|---|---|---|
+| I1 | G1 | One planted change in each of the five lists (a run-file key taken out, an option taken out, a section's version, a Python argument, the arguments of a public Rust function) fails the check and is called breaking: 5 of 5. An added optional key is called new, not breaking. Without a change: 0 differences |
+| I2 | Item 2 | Without the feature `internals` the core crate's list has at most 1700 lines (5034 before) and the GPU crate's at most 120 (639 before). Every library path in the guide's Rust examples is in the list |
+| I3 | Item 3 | No `open` struct or enum is left in `run` and `spacetime::matter`, except types whose fields can never grow, each named with its reason. The repository's two extensions and the test extension make their entries with constructors only |
+| I4 | Item 4 | No type of `cudarc` in the GPU crate's list (8 before) |
+| I5 | All | The golden and the identity tests pass unchanged. No line that computes a value changes (read from the diff). The builds for CUDA, HIP and the emulator compile, and so do all tests, examples and research crates |
+
+Items 5, 6, the rest of 7, 9, 10 and 12 get their marks before their code.
