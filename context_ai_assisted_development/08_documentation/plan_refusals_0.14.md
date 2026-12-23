@@ -24,3 +24,20 @@ The faults were found by running them (review for the stable interface of 1.0). 
 
 - Mark 1, `courant`: a run with 0.75 finished after the mark was written, and it too ran its 600 steps. A limit of 0.7 would refuse a file that
   works, against mark 6. The limit is 0.75, the largest value that ran; 0.8 is the smallest that failed. The 0.7 of the first text was wrong.
+
+## Results (23 December, on the processor, two threads)
+
+1. **Met.** 59 impossible values in GH files and 59 in sGB files are refused, each with key and value. Before, 42 of the GH ones were accepted, and `levels = 1e30` in an
+   sGB file ended the program with a panic. The limit of `dissipation`, 0.93/0.25 = 3.72, was tried afterwards: 1.0, 1.5, 2.5 and 3.5 ran 300 steps, 4.5
+   stopped with values that are not finite after 25, and −0.1 after 255. Not refused: a negative `mu_l` or `mu_s`, and in a GH file an excision radius below the
+   spin (both may run).
+2. **Met,** for two main files, two GH files, and one of each. The same file given twice is still accepted.
+3. **Met.** Two golden cases (`refined_tov`, 4.8 steps; `branch_courant`, 6.2) end beside their `t_end`; their recorded digests hold with every value unchanged. The
+   digest takes the attribute `result` in its former wording, as only that text differs. 13 of the repository's own run files are such files.
+4. **Met,** for the five kinds.
+5. **Met.**
+6. **Met as far as the files can be read here.** 159 files: the same answer before and after; 133 read, 26 stop at a table that is not on this computer. For those, the
+   bodies' positions were looked at in the text: none is missing and no two are equal. The files were used once and are not kept (D65).
+
+Kept instead: `run::runfile::every_key`, 26 small files that together use every key of the present format in the three readers (326 names, asked of the program itself).
+The two files with a table are read only as far as the table, so the values of the neutrino keys are not tried there.
