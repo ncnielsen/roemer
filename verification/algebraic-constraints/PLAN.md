@@ -153,3 +153,7 @@ Stopping rules: each run once; a run that is not finite ends there and is judged
   term that falls as Δt, not Δt². That term is the spatial error's: the discretised equations violate the constraints by O(h⁴) per unit of time, so *how often* they are imposed changes the result by
   O(Δt h⁴). It is below the scheme's fourth order for either choice.
 - The program for the second judgement and its start: `SECOND_JUDGEMENT.md`.
+- **Many blocks, a control:** in a copy of the code the operation was put *after* the exchange that follows the last stage of level 1 of a star. The comparison of two cards with the processor
+  (`algebraic_on_the_card`, `star_minmod`) then fails, so the test sees a halo that was filled too early.
+- `d^(−1/3)` agrees with `powf` to 1.3·10⁻¹⁴ over 600 decades, not to 4 units of the last place as section 5 asked: `powf` takes the rounded exponent −1/3. Checked against d y³ = 1 instead, to 9·10⁻¹⁶.
+- AMD's compiler was not at hand (`libhiprtc` missing on the machine), so the kernel is not compiled for AMD yet; `nvcc` compiles it, without a fused multiply-add or a call.
