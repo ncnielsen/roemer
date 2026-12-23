@@ -507,3 +507,29 @@ One mark is missed: a part of F1-e (4).
 | F5-g | equal to the estimate (0.000 %) on 1 to 3 cards, for leakage and for M1 with a field |
 | F5-h | as set; blocks have at least 8 points per side, so the check of the outer boundary fails only with more ghost layers than there are |
 | Time | **missed as measured**: the whole set stopped after 23 minutes with 2 threads, at a load of 8 to 10, before its last case. Now one test holds the magnetised star with leakage and with M1, and the rest is the ignored `a_star_with_neutrinos_in_blocks_matches_one_card_every_case` |
+
+## 15. F6: how uneven the work inside a star is, and shares that follow it: design and pass marks, fixed before the code (23 December)
+
+**Question.** The cuts give every card the same number of points. Cells with matter cost more than the atmosphere: the recovery iterates there, and M1 solves its implicit part. How uneven do the cards become, and is it worth giving a card fewer points where it has more matter?
+
+**Scope.** Counts in emulation, and shares that can follow them, on this branch's own planner; the joined branch's planner takes the shares over when the branches are joined. No speed: an emulated card's seconds say nothing about a real one.
+
+**What is counted.** Per cell and launch: evaluations of the pressure function in the recovery with a field (`mh_pf`), of the enthalpy or pressure in the recovery without, of the closure (`m1_closure_at`), and steps of M1's Newton solve. The kernels name these places with a macro, `WORK(kind)`, which is empty for a real card; the emulator defines it where a test asks for counts. On a card 32 neighbouring threads wait for the slowest of them, so two numbers are kept: the sum over the cells, and the sum over groups of 32 of 32 times the largest. Leakage's sweeps cost the same in every cell; its sources count as cells with matter.
+
+**Layouts.** The two hot stars in boxes that merge (section 14), before and after merging; the boosted star with two boxes on its finest level; the magnetised hot star with M1. Each on 2, 3 and 4 cards with the chosen cuts and with blocks of about 8. These boxes are small (17 to 33 points per side), so one layout has a larger box: the star without neutrinos on 65 points per side, one step.
+
+**Shares.** A block's work is its points plus r times its cells with matter; r is one number per set of equations, set to 0 (today's shares) until a real card has given it. `along_curve` then shares the work instead of the points. The cells with matter are counted on the processor when the boxes are cut, which happens at the start and when boxes move; between those the shares stay, though the matter moves. Memory is checked as before: a card that would be too full gets less.
+
+**Rule for going on, fixed now.** From the counts, for r = 0.5, 1, 2 and 4: the excess of the busiest card's work over the mean, with cuts by points and with cuts by work. If the excess with cuts by points is below 10 % for every layout at r = 1, the shares stay as they are and only the counts are kept. Else the shares are built.
+
+| Mark | Pass |
+|---|---|
+| F6-0 | without counts the preprocessed text of every changed kernel is the same, token for token |
+| F6-a | counting changes no value: 0 differ; the cells whose recovery is counted are the cells above the floor as the processor finds them |
+| F6-b | the counts of every layout above, in a table; no limit, the rule above decides |
+| F6-c, if built | with shares by work the busiest card's excess is at most half of that by points, or below 10 %, for r = 1 and 4 on 2, 3 and 4 cards, wherever blocks of about 8 allow it; the layouts where they do not are named |
+| F6-d, if built | 0 values differ from one card for r = 0, 1 and 10, also when boxes move and merge |
+| F6-e, if built | memory equals the estimate (0.000 %) with r = 1 |
+| F6-f, if built | r = 0 gives today's cuts and cards, block for block |
+| Time | the new short tests under 2 minutes with 2 threads; the machine's load is recorded with the number |
+| **Waits for real cards** | r itself, for each set of equations; whether shares by work make a step quicker |
