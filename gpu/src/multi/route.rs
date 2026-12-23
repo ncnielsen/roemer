@@ -145,13 +145,16 @@ pub(super) struct Mail {
     /// From the other computer, in the order in which they come.
     due: VecDeque<Due>,
     pub link: Option<Link>,
+    /// Points sent to other cards so far, by what they were (`link::What`).
+    #[cfg(test)]
+    pub crossed: [usize; 10],
 }
 
 impl Mail {
     /// Without room yet ([`Mail::fit`]).
     pub fn new(cards: &Here<Card>, nf: usize, link: Option<Link>) -> Result<Self, String> {
         let buffers = cards.try_map(|c| cards[c].zeros(1, "the exchange between blocks"))?;
-        Ok(Self { nf, buffers, collected: cards.map(|_| Vec::new()), arriving: cards.map(|_| Vec::new()), due: VecDeque::new(), link })
+        Ok(Self { nf, buffers, collected: cards.map(|_| Vec::new()), arriving: cards.map(|_| Vec::new()), due: VecDeque::new(), link, #[cfg(test)] crossed: [0; 10] })
     }
 
     /// Make room for `slots` points on each card. The cards must have finished with the mail (`BlockedTree::synchronize`).
@@ -202,6 +205,10 @@ impl Mail {
     pub fn send(&mut self, cards: &Here<Card>, messages: &[Message], tag: Tag, left_out: LeftOut) -> Result<(), String> {
         if messages.is_empty() {
             return Ok(());
+        }
+        #[cfg(test)]
+        {
+            self.crossed[tag.what as usize] += messages.iter().map(|m| m.points).sum::<usize>();
         }
         let packed = cards.try_map(|c| cards[c].gpu.stream.record_event(None).map(Arc::new).map_err(err))?;
         for m in messages.iter().skip((left_out == LeftOut::Message) as usize) {

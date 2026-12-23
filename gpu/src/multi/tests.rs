@@ -3,6 +3,8 @@
 //! identical, in every bit, to one card and to the processor. (In emulation: `--features emulate`; on a machine with fewer cards the tests skip what they
 //! cannot open.)
 
+mod between;
+
 use super::cuts::Cuts;
 use super::*;
 use crate::z4c_tests::{em_grid, test_grid};

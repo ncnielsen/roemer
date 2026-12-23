@@ -6,6 +6,7 @@
 //! - [`cuts`]: a box in blocks, and which card each block lives on;
 //! - [`model`]: what a stage takes with given cuts, and the quickest cuts;
 //! - [`layout`]: which points travel: halos, parent patches, restriction; which are computed while they travel;
+//! - [`between`]: the points that travel between two levels;
 //! - [`route`]: how they travel: mail between blocks and cards; [`bricks`]: whole bricks (boxes that move);
 //! - `link`, `pair`: the cable to a second computer, and what the two say to each other;
 //! - [`memory`]: what all of it takes on each card;
@@ -13,6 +14,7 @@
 //! - [`tree`]: [`BlockedTree`], which steps as [`crate::GpuRefinedTree`]; `moves`: its boxes follow the punctures, merge and
 //!   are regridded.
 
+pub mod between;
 pub mod bricks;
 pub mod cuts;
 mod here;
