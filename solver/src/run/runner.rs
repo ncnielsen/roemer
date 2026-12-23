@@ -1113,6 +1113,11 @@ pub trait RefinedFluidStepper {
     fn budget(&self) -> crate::hydro::fluid_budget::FluidBudget {
         crate::hydro::fluid_budget::FluidBudget::default()
     }
+    /// Whether [`Self::budget`] counts the prolongation's fall-back too (`FluidBudget::fell_back`); if not, the run's log
+    /// says that it is not counted.
+    fn counts_fall_back(&self) -> bool {
+        false
+    }
     /// A note for the run's log, once (e.g. the failure ring switched off for lack of device memory).
     fn take_note(&mut self) -> Option<String> {
         None

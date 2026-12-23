@@ -30,7 +30,7 @@ number is cited from the file, commit or coordination line it comes from. Open i
 | The magnetised star at rest | `origin/diag/magnetised-star-0.14`, plan with five amendments in the open | TO FILL (iconia). The check stays failed whatever the diagnosis says | the two weak-field runs are on the card | TO FILL |
 | Quicker band fill | `origin/perf/band-kernel`: B1, B3, B4, B5 passed, B2 as far as run, on the emulated card | B6 to B9 need the RTX 4090: TO FILL (laptop) | emulated | not merged |
 | AMD (A1) | `gpu/test_on_amd.sh` on an RX 9070 XT | TO FILL (laptop, with the Author) | — | not run |
-| Counting the fluid fall-back in the log (D55) | — | **not built**; the guide says it is not counted | — | open: later, or the Author decides |
+| Counting the fluid fall-back in the log (D55) | `the_log_counts_the_fall_back`, `gpu_prolongation_fall_back_matches_cpu` (GF34), `gpu_counts_the_fall_back_through_a_move_of_the_boxes` | marks C1 to C5 below met; results and output files unchanged | emulated; card TO FILL (iconia), with the step time | built |
 
 ## Release tests
 
@@ -62,6 +62,17 @@ On the card: one new kernel of its own in a new file, reading the trial codes af
 | C4 | The log's intervals add up to its total, and a run stopped and resumed ends with the straight run's total; a checkpoint without the counts still loads |
 | C5 | Cost: at most 1 % of the evolution's time in the new kernel on the emulated card, in GF34's star. The step time on a real card is measured with the release tests |
 
+**Results, 23 December (laptop, processor and emulated card; nothing on a real card):**
+
+- C1 met: `golden_runs` 21 of 21, `golden_gpu` 22 of 22, nothing recorded anew.
+- C2 met: the counts equal those from the values (1728 of 64 000 children in the moving ball; 8 and 8, and 8 and 0, in the cell where the parent's value is tried).
+- C3 met, with one correction: GF22 has the `minmod` prolongation, so its counts are zero and show nothing about a move. A test of its own was added after the marks: 7872 cells after a step, 9408 after the move, 19 040 after the
+  next step (192, 256 and 384 with the parent's value), equal on both devices. GF34: equal in all seven cases, straight, resumed and with RAM expansion; 1152 (table) to 129 408 cells by t = 1, and 47 808 with the parent's value at v = 0.45.
+- C4 met: 60 992 + 56 448 = 117 440, the same lines after a stop at step 12 of 16; the golden fixtures, checkpoints of earlier releases without the counts, resume.
+- C5 met: 0.24 % of the steps' time in the new kernel (1.39 s of 586 s over GF22 and GF34; the machine was busy with other work). The timer was taken out again.
+- Not counted: resets in a run with a magnetic field, where the budget itself does not count them; faces where the positivity limiter takes the first-order flux; the step that fails. The first two need changes of `mhd.cu` and `fluid_cells.cu`, which the
+  branch for stars on several GPUs changes too.
+
 ## Public API against 0.13.0
 
 `cargo-semver-checks` is not installed on the laptop; the list is from `git diff v0.13.0` of the public items, read by hand.
@@ -69,7 +80,7 @@ On the card: one new kernel of its own in a new file, reading the trial codes af
 - **Breaking** (in the changelog): `OutOfCore…` → `RamExpansion…` (four types); `run::residency` (four names); `run::systems::vacuum_tree::observers` has one more argument; `GpuZ4c::for_grid`, `GpuRefined::new`, `GpuRefinedTree::new` and the
   evolvers return an error for grids and matter they evolved wrongly.
 - **Added**: `GpuRefinedTree::with_matter`, `GpuZ4c::for_grid_with`, `cosmology::GpuPeriodic::of_grid`, `Z4cGrid::boundary`, `Z4cGrid::adm_mass_far`, `InitialData::far_metric` and `Controller::save_with` (trait methods with a default),
-  `FluidTree::find_stars`, `far_metric` of the boson-star binary, `VacuumTree::far_metric`, `run::runfile::upgrade::{RENAMED, rename_in_3}`.
+  `FluidTree::find_stars`, `far_metric` of the boson-star binary, `VacuumTree::far_metric`, `run::runfile::upgrade::{RENAMED, rename_in_3}`, `FluidBudget::{fell_back, parents_value, failed_resets, fall_back_text}` (two new public fields: a literal of all fields no longer compiles), `RefinedFluidStepper::counts_fall_back` (with a default).
 - Hidden from the documentation, for tests: `gh::run::run_until`, `sgb::run::run_until`.
 
 ## What was checked on the laptop, 23 December

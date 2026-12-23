@@ -78,7 +78,7 @@ On the RTX 4090, with nothing else on the card (no run beside a production run):
 | GPU suite on the card, with the ignored tests | `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | 0.13: 2 h 11 min |
 | Release integration test | `benchmarks/regression/run.sh` | 0.13: 2 h 58 min |
 
-- The kernels changed since v0.13.0: `gpu/src/mhd.cu` (a check for a spacetime that is not finite) and `gpu/src/z4c.cu` (comments only); `git diff --stat v0.13.0 -- 'gpu/src/*.cu'` after the last merge.
+- The kernels changed since v0.13.0: `gpu/src/mhd.cu` (a check for a spacetime that is not finite) and `gpu/src/z4c.cu` (comments only); new: `gpu/src/fluid_fallen.cu` (it counts the fall-back and changes nothing of the state; its cost on the card: the step time of a star run with `prolongation = "mc"` against 0.13); `git diff --stat v0.13.0 -- 'gpu/src/*.cu'` after the last merge.
 - **The integration test has a reference for all 37 quantities and nothing here is meant to change them** (none of its five cases uses XCTS data), so its first run is the one that counts: all 37 `ok`. A deviation goes to
   the Author; nothing is recorded anew without a decision.
 - [ ] Copy that log to `benchmarks/regression/logs/release_0.14.0.log` and commit it.

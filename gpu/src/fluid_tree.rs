@@ -53,6 +53,8 @@ use std::sync::Arc;
 
 /// The kernel source of the cells (compiled after `fluid.cu`).
 pub(crate) const FLUID_CELLS_SRC: &str = include_str!("fluid_cells.cu");
+/// The kernel that counts the prolongation's fall-back (compiled after `fluid_cells.cu`).
+const FALLEN_SRC: &str = include_str!("fluid_fallen.cu");
 /// The kernel source of the magnetic field (compiled after `fluid_cells.cu`, only for magnetised runs).
 pub(crate) const MHD_SRC: &str = include_str!("mhd.cu");
 /// mhd.cu's VMSZ (the vertex metric per point) and FDSZ (the face data after the flux).
@@ -319,6 +321,7 @@ kernel_set! {
         stress_points = "fc_stress_points",
         ghosts = "fc_ghosts",
         ghost_check = "fc_ghost_check",
+        count_fallen = "fc_count_fallen",
         restrict = "fc_restrict",
         reflux = "fc_reflux",
         density = "fc_density",
@@ -464,6 +467,9 @@ pub struct GpuFluidTree {
     note: Option<String>,
     /// The rest-mass budget since the start of the run, as `FluidTree::budget`.
     budget: FluidBudget,
+    /// The cells of the current coarse step that fell back in the prolongation, and those of them with the parent's value
+    /// (`FluidBudget::fell_back`, `parents_value`).
+    fallen: CudaSlice<i32>,
     /// Tests: make every copy into the ring fail, as a device out of memory would.
     #[cfg(test)]
     fail_ring_copies: bool,
@@ -609,9 +615,9 @@ impl GpuFluidTree {
         };
         let magnetised = f0.mhd.is_some();
         let (src, all_names): (String, Vec<&str>) = if magnetised {
-            (format!("{}\n{FLUID_CELLS_SRC}\n{}\n{}\n{MHD_SRC}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC), Kernels::NAMES.iter().chain(MhdKernels::NAMES).copied().collect())
+            (format!("{}\n{FLUID_CELLS_SRC}\n{FALLEN_SRC}\n{}\n{}\n{MHD_SRC}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC), Kernels::NAMES.iter().chain(MhdKernels::NAMES).copied().collect())
         } else {
-            (format!("{}\n{FLUID_CELLS_SRC}\n{}\n{}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC), Kernels::NAMES.to_vec())
+            (format!("{}\n{FLUID_CELLS_SRC}\n{FALLEN_SRC}\n{}\n{}", kernel_source(), crate::leakage::LEAKAGE_SRC, crate::m1::M1_SRC), Kernels::NAMES.to_vec())
         };
         // each kernel by its name in the one list of `kernel_set!` (try/grmhd-m1's merge had collided two
         // hand-numbered slots)
@@ -699,6 +705,7 @@ impl GpuFluidTree {
             ring_steps: Vec::new(),
             note: None,
             budget: FluidBudget::default(),
+            fallen: s.alloc_zeros::<i32>(2).map_err(err)?,
             #[cfg(test)]
             fail_ring_copies: false,
             tab: f0.eos.is_tabulated(),
@@ -1513,6 +1520,14 @@ impl GpuFluidTree {
             });
             self.budget.add(&acc);
         }
+        if self.prolong_mode == 1 {
+            let n = self.stream().clone_dtoh(&self.fallen).map_err(err)?;
+            if n[0] != 0 {
+                self.budget.fell_back += n[0] as u32 as u64;
+                self.budget.parents_value += n[1] as u32 as u64;
+                self.stream().memset_zeros(&mut self.fallen).map_err(err)?;
+            }
+        }
         self.t += dt;
         Ok(())
     }
@@ -1753,6 +1768,9 @@ impl GpuFluidTree {
                     unsafe { kb.launch(blocks(cells)) }.map_err(err)?;
                 }
             }
+            let mut kb = s.launch_builder(&self.k.count_fallen);
+            kb.arg(&self.w.code).arg(&nc).arg(&ghost).arg(&mut self.fallen);
+            unsafe { kb.launch(blocks(cells / 8)) }.map_err(err)?;
         }
         Ok(())
     }
@@ -2355,6 +2373,9 @@ impl RefinedFluidStepper for GpuFluidTree {
     }
     fn budget(&self) -> FluidBudget {
         self.budget.clone()
+    }
+    fn counts_fall_back(&self) -> bool {
+        true
     }
     fn take_note(&mut self) -> Option<String> {
         self.note.take()

@@ -11,7 +11,8 @@
 //! there is one). A failure (a step that fails, a state that is not finite) writes a failure snapshot.
 //!
 //! Checkpoint sections: the tree's ([`super::tree`]); `fluid.u`, `fluid.q` (box by box); `fluid.budget` (bytes: the
-//! budget's counters, [`crate::hydro::fluid_budget::FluidBudget::to_text`]); `controller/tracking` (x y z per star);
+//! budget's counters, [`crate::hydro::fluid_budget::FluidBudget::to_text`]); `fluid.fall_back_told` (bytes: the time and counters
+//! of the log's last line of fall-backs, once there is one); `controller/tracking` (x y z per star);
 //! `controller/excision` (version 2: the radius and the centre; version 1, from a 0.9 file: the radius);
 //! `controller/horizon_centres` (x y z per observer); `controller/budget` (bytes: the counters and rest mass of the
 //! budget's last row); `observer/<i>/<kind>`: `next, horizon radius`, then a tracer observer's state.
@@ -51,6 +52,8 @@ pub struct FluidTreeSystem {
     /// The budget's paths already named in the log, the first zero flux logged.
     path_logged: Vec<bool>,
     zero_logged: bool,
+    /// The time and counters at the log's last line of fall-backs and resets ([`FluidTreeSystem::log_fall_back`]).
+    fall_back_told: Option<(f64, FluidBudget)>,
     /// With RAM expansion on the GPU: the plan last named in the log (it changes when boxes merge).
     memory_logged: Option<String>,
     t_end: f64,
@@ -87,6 +90,23 @@ impl FluidTreeSystem {
     /// The rest-mass budget since the start of the run (on the GPU, the stepper's).
     pub fn budget(&self) -> FluidBudget {
         self.gpu.as_ref().map_or_else(|| self.ft.budget.clone(), |g| g.budget())
+    }
+
+    /// Every tenth coarse step (as the run's progress), a line with the cells that fell back or were reset since the line
+    /// before, if any; `end`: the interval still open, then the whole run's line (always, with the `mc` prolongation on refined levels).
+    fn log_fall_back(&mut self, env: &mut Env, t: f64, end: bool) {
+        let mc = self.ft.fluids.len() > 1 && self.ft.fluids[0][0].prolongation == crate::hydro::fluid_cells::Prolongation::Mc;
+        let counted = self.gpu.as_ref().is_none_or(|g| g.counts_fall_back());
+        let (cur, resets) = (self.budget(), !self.ft.mhd());
+        let (t0, last) = self.fall_back_told.get_or_insert_with(|| (env.clock.t0, FluidBudget::default()));
+        if let Some(what) = crate::hydro::fluid_budget::interval(&cur, last).fall_back_text(resets) {
+            env.log(&format!("{}: t = {t:.3}: since t = {t0:.3}: {what}", self.name));
+        }
+        (*t0, *last) = (t, cur.clone());
+        if end && mc {
+            let what = if counted { cur.fall_back_text(resets).unwrap_or_else(|| if resets { "no ghost cell fell back, no recovery reset" } else { "no ghost cell fell back" }.into()) } else { "the ghost cells that fell back are not counted in a run of this kind".into() };
+            env.log(&format!("{}: fall-back to t = {t:.3}: {what}{}", self.name, if resets { "" } else { " (resets are not counted with a magnetic field)" }));
+        }
     }
 
     /// Set the hydro-excision of every box (on the GPU too).
@@ -203,6 +223,9 @@ impl System for FluidTreeSystem {
             v.push(Section::f64("fluid.temp", 1, cat(|c| &c.temp)));
         }
         v.push(Section::bytes("fluid.budget", 1, self.budget().to_text().into_bytes()));
+        if let Some((t, b)) = &self.fall_back_told {
+            v.push(Section::bytes("fluid.fall_back_told", 1, format!("{} | {}", t.to_bits(), b.to_text()).into_bytes()));
+        }
         for (_, p) in &self.physics {
             v.extend(p.save_fluid(&self.ft));
         }
@@ -265,6 +288,14 @@ impl System for FluidTreeSystem {
                 if let Some(b) = ck.section("fluid.budget").and_then(|s| s.as_bytes()) {
                     self.ft.budget = FluidBudget::parse(std::str::from_utf8(b).unwrap_or_default()).ok_or("checkpoint: the budget's counters cannot be read")?;
                 }
+                // (without the section, before 0.14 or before the first line: from the start of the run)
+                self.fall_back_told = match ck.section("fluid.fall_back_told").and_then(|s| s.as_bytes()) {
+                    Some(b) => {
+                        let read = |v: &str| v.split_once('|').and_then(|(t, b)| Some((f64::from_bits(t.trim().parse().ok()?), FluidBudget::parse(b)?)));
+                        Some(read(std::str::from_utf8(b).unwrap_or_default()).ok_or("checkpoint: fluid.fall_back_told cannot be read")?)
+                    }
+                    None => None,
+                };
             }
             Restore::Branch { same_step } => {
                 if !same_step {
@@ -303,6 +334,7 @@ impl System for FluidTreeSystem {
             let fin = self.budget();
             env.out.set_attr(FLUID_INTERVENTIONS, &fin.summary());
             env.log(&format!("{name}: rest-mass budget to t = {t}: {}", fin.summary()));
+            self.log_fall_back(env, t, true);
             let result = format!("failed at t = {t}: {e}");
             return Err(StepFailure::recorded(e.or_kind(crate::Error::numerics).prefixed(format!("t = {t}")), result));
         }
@@ -330,6 +362,9 @@ impl System for FluidTreeSystem {
             env.log(&format!("{name}: {note}"));
             env.out.set_attr("fluid_excision", &note);
         }
+        if (env.s + 1).is_multiple_of(10) {
+            self.log_fall_back(env, env.clock.t(env.s + 1), false);
+        }
         Ok(())
     }
     fn finish(&mut self, env: &mut Env) {
@@ -342,6 +377,7 @@ impl System for FluidTreeSystem {
         let fin = self.budget();
         env.out.set_attr(FLUID_INTERVENTIONS, &fin.summary());
         env.log(&format!("{}: rest-mass budget to t = {}: {}", self.name, self.t_end, fin.summary()));
+        self.log_fall_back(env, env.t, true);
     }
 }
 
@@ -941,7 +977,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     ft.set_excision(excision_lapse, 0.0, centre);
     let follow_from = rf.grid.chains_from.or(rf.grid.follow.map(|_| rf.grid.follow_from));
     let horizons: Vec<bool> = rf.observe.iter().map(|o| o.kind == "horizon").collect();
-    let mut sys = FluidTreeSystem { ft, gpu: None, make_gpu: None, first: 0, centre, excision_lapse, r_exc: 0.0, path_logged: Vec::new(), zero_logged: false, memory_logged: None, t_end: rf.evolution.t_end, name: name.to_string(), out_dir: out_dir.to_path_buf(), physics };
+    let mut sys = FluidTreeSystem { ft, gpu: None, make_gpu: None, first: 0, centre, excision_lapse, r_exc: 0.0, path_logged: Vec::new(), zero_logged: false, fall_back_told: None, memory_logged: None, t_end: rf.evolution.t_end, name: name.to_string(), out_dir: out_dir.to_path_buf(), physics };
     // the stars' centres are needed by the boxes following them and by the `track` observer
     let tracking = follow_from.is_some() || rf.observe.iter().any(|o| o.kind == "track");
     let mut ctrls: Vec<Box<dyn Controller<FluidTreeSystem>>> = vec![

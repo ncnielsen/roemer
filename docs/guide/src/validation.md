@@ -164,7 +164,7 @@ pages.
 - **Cosmology has no refined grids, no dust and no branching from a checkpoint** (nor continuing a completed run). The FLRW exterior is
   experimental, on the processor only, and not yet shown to isolate anything ([Cosmology](cosmology.md)).
 - **A fast, compact star crossing a box's edge can stop the run**, also with the last step of the `mc`
-  prolongation's fall-back. What falls back is not counted in the log or the diagnostics. Two cases have no test:
+  prolongation's fall-back. The log counts the cells that fall back ([Fluids](fluids.md), "Interventions"). Two cases have no test:
   the parent's value kept with a table, and with a magnetic field. If a run ends with "con2prim did not converge"
   at a box's edge, try `[fluid] prolongation = "minmod"` ([Fluids](fluids.md)).
 - <a id="amd-cards"></a>**AMD cards:** the GPU tests last ran on AMD cards with the code of 13 December 2026 (shortly after 0.5.0), and nearly all

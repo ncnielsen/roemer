@@ -57,6 +57,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   a periodic grid, which they evolved with the radiative boundary, and a matter model without device functions (see Fixed).
   Also refused by name: the `GpuMatter` of a built-in model given with other parameters than the grid's (it was evolved with the given ones), and a
   refinement tree in which a box has another matter model than the root (it was evolved with the root's).
+- numerical-relativity: `hydro::fluid_budget::FluidBudget` has two more public fields (`fell_back`, `parents_value`): a value written with all its fields needs them, or `..Default::default()`.
 - numerical-relativity: `run::systems::vacuum_tree::observers` takes as its last argument whether the `adm` observer writes `M_ADM_f`.
 
 ### Added
@@ -68,6 +69,12 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   resolution of the published run, dissipation 0.5; plan and result beside it). The horizon appears at t = 112 and holds 0.98 of the
   total mass; the radiated energy is 5 to 10 % below the published value. A step, not a validation: one coarse resolution. With the default
   dissipation (0.1) the run stopped after the merger.
+- **The log of a star run on refined levels counts what fell back.** Where the default prolongation (`mc`) leaves a ghost cell without primitives, its
+  neighbours in the same parent cell take a lower order; until now nothing said how often. Every tenth coarse step the log now gives the number of
+  such cells since the line before, those with the minmod slopes and those with the parent's value apart, and of failed recoveries reset, if there are any; the
+  last lines give the whole run. The processor and the GPU count the same cells, and checkpoints keep the counts. The results and the output files are unchanged.
+  Not counted: resets in a run with a magnetic field, and the faces of the positivity limiter (guide: fluids, "Interventions"). In the library:
+  `FluidBudget::fell_back` and `parents_value`, `RefinedFluidStepper::counts_fall_back`.
 - `run::runfile::upgrade::rename_in_3` and `RENAMED`: the keys renamed within format 3, and a file's text with them under their present names;
   `roemer upgrade` uses it.
 - `GpuRefinedTree::with_matter` (a refinement tree with a matter model of your own, given as its `GpuMatter`), `GpuZ4c::for_grid_with`,
