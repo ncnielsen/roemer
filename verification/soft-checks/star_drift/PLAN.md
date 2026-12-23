@@ -67,3 +67,27 @@ The star "expands" if the areal radius of that density grows by more than 0.2 %.
 
 A run stops at t = 1000, on an error, or when |D_α| > 30 %. A change that leaves both drifts within 20 % of the baseline at t = 500 is ended there and counts as "not the cause". At most three stages; at most 8 threads; the card is
 not used. A run that is dropped is listed with its reason.
+
+## Amendment 1 (stage 2), 23 December 2026
+
+*Seen when written:* the baseline to t = 113, `half16` and `cowling` to t = 384, the others to about 110. Two things move, not one:
+
+- **The lapse at the edge of the grid.** It stays at the star's value to 0.003 % with `exact` and `p3`; with the software's boundary it dips and then rises (half-width 16: −0.4 % at t = 50, +2.8 % at 350, in step with the lapse outside the star, +3.1 %).
+- **The fluid's entropy.** p/(Kρ²) falls at the centre and rises in the mean, by −3 % and +4 % at t = 110 in every run with a free fluid, Cowling and all boundaries alike. With `exact` ρ_c still falls (−0.8 % at 113, the
+  baseline −0.7 %); with p = Kρ^Γ restored it does not (−0.06 % at 109).
+
+**Hypotheses now.** *(A) The lapse: the boundary's correction with p = 1 leaves the value at infinity free.* A state at rest satisfies the band's condition if r^(p−1) ∂_r(r (f − f₀)) is the same at r and r_i, i.e. f = f₀ + a/r + b r^(1−p)
+with a and b free: for p = 1 a **constant**; for p = 3 a term in 1/r², as the static star has. The static star itself does not satisfy the condition for p = 1, so the constant is pushed at a steady rate: a linear drift. A constant factor in the lapse is a change of
+the unit of time, not of the star. *(B) ρ_c: entropy made by the fluid scheme at the surface* swells the star; the adiabatic star does not swell.
+
+| Run (0.5, half-width 24, t = 1000) | Change | Prediction |
+|---|---|---|
+| exact, p3 (running) | boundary | edge lapse within ± 0.1 % at t = 900; ρ_c still falls, D_ρ at least half of base's |
+| entropy (running) | adiabatic | the edge lapse drifts as in base (within 30 %); D_ρ at most a fifth of base's |
+| exact-entropy | both | \|D_α\| < 1 %, \|D_ρ\| < 1 % |
+| p2 | power 2: b/r, no free constant | edge-lapse drift at most a fifth of base's. *The refuting test of A:* if it drifts as base, the free constant is not the reason |
+| exact-wenoz | boundary, and WENO-Z with HLLC | *the test of B:* the mean entropy grows more slowly and D_ρ shrinks with it, in proportion within a factor of 2 |
+| exact-atm | boundary, and ρ_atm = 10⁻⁸ | tells whether the atmosphere makes the entropy: if so, it grows faster |
+
+`matter` is ended here: a star whose stresses are held fixed cannot adjust its pressure to its metric and is no equilibrium problem; it moves by −2.4 % in the lapse by t = 149, away from the baseline, and says nothing about the drift.
+Then at spacing 0.375: the software's setting (against the card), and the setting that stage 2 finds; only these carry condition (c).
