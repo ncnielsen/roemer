@@ -113,6 +113,8 @@ fn save_checkpoint_s<S: System + ?Sized>(sys: &mut S, slots: &[ObserverSlot], ct
 
 /// Run the system from `env.clock.first` to `env.clock.steps` (see the module's description).
 pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls: &mut [Box<dyn Controller<S> + '_>], env: &mut Env, spec: &DriveSpec) -> crate::Result<Ending> {
+    // (names that the output cannot hold are found now, not when it is written)
+    env.out.check_names()?;
     let policy = sys.policy();
     let clock = env.clock;
     let (first, steps) = (clock.first, clock.steps);

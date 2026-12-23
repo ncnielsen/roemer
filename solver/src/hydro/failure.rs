@@ -173,6 +173,7 @@ pub fn write_snapshot(dir: &Path, name: &str, t: f64, message: &str, states: &[(
     let stem = format!("failure_{name}_t{t:.3}");
     let h5 = dir.join(format!("{stem}.h5"));
     let mut fb = FileBuilder::new();
+    fb.set_attr(crate::run::output::FORMAT_KEY, AttrValue::I64(crate::run::output::OUTPUT_FORMAT));
     fb.set_attr("time", AttrValue::F64(t));
     fb.set_attr("message", AttrValue::String(message.to_string()));
     let mut xml = String::from("<?xml version=\"1.0\" ?>\n<!DOCTYPE Xdmf SYSTEM \"Xdmf.dtd\" []>\n<Xdmf Version=\"2.0\">\n <Domain>\n");

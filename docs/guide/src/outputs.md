@@ -4,6 +4,12 @@ These are the files a run writes to its output folder: the time series of what w
 measured, the summaries of radiated energy and angular momentum, and a record of exactly what ran. This
 chapter says what each file and column means, so you can turn the numbers into results.
 
+**The format of the HDF5 files.** Every HDF5 file the program writes has the integer attribute `output_format` at its
+root, now 1. It grows when a program that reads the present files would misunderstand the new ones; new attributes, series
+and columns do not change it, so read what you need by name. `roemer` and the Python package refuse a file whose number is
+higher than the one they know. Files written before 0.15 have no such attribute and are read as format 1. The names of an
+observer's columns hold no comma and no slash, and no two are the same: a run with others stops before its first step.
+
 ## The time series: `<name>.csv` and `lin_<name>.csv`
 
 There's one row per sample (every `sample_every` steps). The linear partner's file has the same

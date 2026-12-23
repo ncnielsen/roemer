@@ -37,6 +37,10 @@ All notable changes are recorded here. The format follows
 - **`roemer waves --out` that cannot write its file** (too few radii to extrapolate) is an error; it ended with exit code 0 and no file.
 
 ### Added
+- **HDF5 outputs say their format:** the root attribute `output_format = 1` in a run's output, in the files of a `fields` observer and in failure snapshots.
+  A file of a later format is refused with the reason; files without the attribute are read as before.
+- **Names of columns that an output cannot give back** (with a comma or a slash, empty, or there twice) are refused before a run's first step. Until now such a file was
+  written, and could not be read.
 - **Python: `ExtensionError`**, for extensions built into the module that cannot be registered together; until now a plain `RoemerError`, which still catches it.
 - **A run on several cards measures what it is planned with** (tested in emulation only). At its start it times each card, the copies
   between cards and the cable between two computers, and asks for the free memory of cards and processor. From these it chooses the cuts, each card's share, and the

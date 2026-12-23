@@ -329,3 +329,30 @@ fn an_extensions_errors_keep_their_kind() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// An observer's columns that a file cannot give back stop the run before its first step.
+#[test]
+fn columns_that_a_file_cannot_hold_stop_the_run_before_its_first_step() {
+    struct Never;
+    impl crate::run::Observer for Never {
+        fn observe(&mut self, _cx: &mut crate::run::ObserveCx) -> crate::Result<Option<Vec<f64>>> {
+            panic!("a step was taken")
+        }
+    }
+    fn watch(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
+        let names = a.spec.keys["columns"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect();
+        Ok(BuiltObserver { columns: names, observer: Box::new(Never) })
+    }
+    const KEYS: &[KeySpec] = &[KeySpec { name: "columns", ty: KeyType::Texts, doc: "" }];
+    let mut r = Registry::builtin().clone();
+    r.as_owner("ext", |r| r.observer(ObserverEntry { kind: "watch", keys: KEYS, systems: &[SystemKind::VacuumTree], requires: &[], doc: "", build: Some(watch) })).unwrap();
+    let reg = std::sync::Arc::new(r);
+    let dir = std::env::temp_dir().join(format!("nr_registry_columns_{}", std::process::id()));
+    for (columns, says) in [("[\"t\", \"x,y\"]", "series 'watch': the column 'x,y'"), ("[\"t\", \"x/y\"]", "'x/y'"), ("[\"t\", \"x\", \"x\"]", "two columns are named 'x'")] {
+        let rf = parse_with(&format!("{FLAT}[[observe]]\nkind = \"watch\"\ncolumns = {columns}\n"), &reg).unwrap();
+        let e = crate::run::runner::run_with(&rf, "c", &dir, &[], &crate::run::runner::RunOptions::default().registry(reg.clone()), |_| {}).unwrap_err();
+        assert!(matches!(&e, crate::Error::Output { message } if message.contains(says)), "{e}");
+        assert!(!dir.join("c.h5").exists());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

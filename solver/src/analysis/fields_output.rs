@@ -383,6 +383,7 @@ impl FieldsObserver {
     fn h5_bytes(&self, t: f64, blocks: &[Block]) -> Result<Vec<u8>, String> {
         use hdf5_pure::{AttrValue, FileBuilder};
         let mut fb = FileBuilder::new();
+        fb.set_attr(crate::run::output::FORMAT_KEY, AttrValue::I64(crate::run::output::OUTPUT_FORMAT));
         fb.set_attr("time", AttrValue::F64(t));
         for b in blocks {
             let mut g = fb.create_group(&block_name(b.level, b.index));
@@ -553,6 +554,7 @@ mod tests {
     fn read_item(dir: &Path, item: &El) -> (Vec<u64>, Vec<f64>) {
         let (file, path) = item.text.split_once(':').unwrap();
         let f = hdf5_pure::File::open(dir.join(file)).unwrap();
+        assert!(matches!(f.root().attrs().unwrap()["output_format"], hdf5_pure::AttrValue::I64(1)));
         let d = f.dataset(path.trim_start_matches('/')).unwrap();
         let v = match item.attr("Precision") {
             "8" => d.read_f64().unwrap(),
