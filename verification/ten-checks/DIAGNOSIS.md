@@ -5,6 +5,9 @@ Findings are put in three classes: **shown** (a run that changes only this moves
 **likely** (fits everything seen, one alternative left), **open**.
 Papers as in `plan_marks.md` (CH12, D18), read again from the arXiv sources.
 
+**Corrected the same day, after a second reading by another session:** (1) the independent solution at A = 0.1 is a smooth wave only until about T = 95 and most likely becomes singular at T of about 105 to 110; an earlier version said that it
+"stays up to T = 120". (2) A uniform lapse is now excluded by an exactly conserved integral, not by the argument from ∫K dl. (3) Row 8 was shown for ρ = 1 and 2 only. The new checks and their results are in `plan_repairs.md` and `README.md`.
+
 ## Plan, written before any run
 
 ### What reading the papers again gave
@@ -54,7 +57,7 @@ The first two groups of runs followed the plans above; the last group (D18's sys
 | row | cause | class | whose |
 |---|---|---|---|
 | 3 | the mark is wrong for these equations: the lapse wave does not die out, and our run is right | **shown** | our check |
-| 4, 6 (puncture gauge) | the wave steepens until no grid here resolves it; after that the constraint violation grows and the lapse collapses | steepening, and agreement before it: **shown**; that the one causes the other: **likely** | our check |
+| 4, 6 (puncture gauge) | the wave steepens and most likely becomes singular at a finite time (T of about 105 to 110 at A = 0.1); no grid can follow it beyond; after that the constraint violation grows and the lapse collapses | steepening, and agreement before it: **shown**; that the one causes the other: **likely** | our check |
 | why CH12's wave dies out | not found; neither their settings nor η explain it | **open** | – |
 | 7 | the damping term −2κα passes the stability limit of RK4 as the lapse grows | **shown** | the solver's form of the damping; with it our runs are shorter than D18's curves |
 | 8, Z4c | D18's "Z4c" is another system than ours: no damping of Γ̂, and other terms with Θ | **shown** | our check |
@@ -64,7 +67,8 @@ The first two groups of runs followed the plans above; the last group (D18's sys
 
 **What theory says (P1, P7).** Linearised, ∂_tα = −2K̂ and ∂_tK̂ = −∂²α: a wave of speed √2 without damping. η enters only the shift; the driver is a damped oscillator pushed by the lapse wave. For our data (A, k = 2π) the free part of the shift dies as e^(−ηt/2),
 and γ̃_yy − 1 stays at 0.0060 (A = 0.01) or 0.054 at t = 14 (A = 0.1). So in these equations **the metric cannot become flat while the lapse wave lives**; marks on the metric would have failed as well. Beyond linear order: the slicing is geometrical, so the shift cannot act on it,
-and in flat space ∫K dl over the circle is conserved (it is 0), so a lapse that collapses everywhere cannot be part of the exact solution.
+and the exact solution cannot reach a uniform lapse. In flat space with zero shift √γ_xx e^(−α/2) does not change with time at any point, and ∫K dl over the circle is 0; from the two, **I = ∫√γ_xx(0) e^(−α(0)/2) Ei(α/2) dx is constant**
+(checked: to 10⁻⁹ until T = 95, `singular.py`). At A = 0.1 a uniform lapse with this I would have to be 0.99969. A uniform lapse on a straight slice of the length 1 has to be 1.00157. The two do not agree, so neither a flat uniform state nor a lapse that collapses everywhere belongs to the exact solution.
 
 **An independent program agrees with the solver** (`slicing.py`: flat space, α, γ_xx, K only, zero shift, Fourier derivatives). Largest difference of the smallest or largest lapse on the slice (extremes over the grid points, solver with the driver, η = 2):
 
@@ -78,11 +82,20 @@ and in flat space ∫K dl over the circle is conserved (it is 0), so a lapse tha
 
 At A = 0.01 the lapse wave of the independent solution has 1.39 times its first range at T = 1000 (the solver: 1.37 at ρ = 4), and the solver's γ̃_yy − 1 is ±0.0059 against ±0.0060 in linear theory. The mark "at most a tenth" was wrong. P6 holds, and P1: zero shift, η = 2 and η = 8 give the same lapse up to truncation error.
 
-**A = 0.1 (P2 refuted, P5 holds).** I had predicted that the independent lapse collapses as well. It does not: it stays between 0.929 and 1.070 up to T = 120. But the wave steepens: the largest |∂_xK| is 2.3 at the start, 10 at T = 60, 32 at T = 80, 170 at T = 100, 730 at T = 120 (512 points; from T of about 100 on the number still depends on the points).
-Each grid of the solver follows the independent solution at fourth order until about T = 60, 80, 100 (ρ = 2, 4, 8) and then leaves it; Θ grows by e every 17 crossing times at ρ = 2 and reaches about 10⁻² near T = 120 for ρ = 2, 4 and 8 alike; then the lapse collapses, at T between 130 and 140, also at ρ = 8. That is why finer grids do not move the collapse.
+**A = 0.1 (P2 refuted, P5 holds).** I had predicted that the independent lapse collapses as well. It does not: it stays between 0.929 and 1.070 for as long as the solution is smooth. But the wave steepens, and most likely it becomes singular at a finite time. Largest |∂_xK| with 512, 1024 and 2048 points:
+
+| T | 0 | 60 | 80 | 90 | 95 | 100 | 105 |
+|---|---|---|---|---|---|---|---|
+| 512 | 2.3 | 10.1 | 33.8 | 85.7 | 153 | 289 | 631 |
+| 1024 | 2.3 | 10.1 | 34.1 | 93.2 | 188 | 443 | 1373 |
+| 2048 | 2.3 | 10.1 | 34.2 | 95.0 | 198 | 539 | 2339 |
+
+Its inverse falls faster than an exponential and points to 0 at T of about 105 to 110 (0.0292, 0.0186, 0.0105, 0.0051, 0.0019 at T = 80, 85, 90, 95, 100 with 2048 points). So the independent solution is good until T of about 95; an earlier run to T = 120 was set by its own grid after that.
+The smallest and largest lapse are far from the steep place and agree to 3·10⁻⁶ among the three until T = 105.
+Each grid of the solver follows the independent solution at fourth order until about T = 60, 80, 100 (ρ = 2, 4, 8) and then leaves it; Θ grows by e every 17 crossing times at ρ = 2 and reaches about 10⁻² near T = 120 for ρ = 2, 4 and 8 alike; then the lapse collapses, at T between 130 and 140, also at ρ = 8. That is why finer grids do not move the collapse: none of them can hold the solution past the time of the singularity.
 At A = 0.05 the steepening is about 4 to 5 times slower (|∂_xK| ×10 at T of about 350 instead of 72) and the collapse comes between T = 400 and 500 instead of near 130.
 What helps, at ρ = 2: projection alone nothing (α at T = 140: 0.09 without, 0.09 with); κ = 1 delays (at T = 180 α = 0.30), CCZ4 with κ = 1 more (0.70), κ = 1 with σ = 1 and projection most (0.95 at T = 180, 0.82 at T = 200). None follows the exact solution any longer.
-So **this test has no smooth solution to compare with at T = 1000** that a grid of ρ ≤ 8 could hold. "Likely" and not "shown" for the last step (unresolved wave → growth of Θ → collapse): no run with a wave kept resolved to T = 140 exists.
+So **this test has no smooth solution to compare with at T = 1000**, on any grid. "Likely" and not "shown" for the last step (unresolved wave → growth of Θ → collapse): and no run can keep the wave resolved to T = 140 if it is singular before.
 
 **CH12's settings, copied** (P3): second order, −σdx³(D₊D₋)² with σ = 0.02, projection after every step, Courant factor 0.5, ρ = 1, A = 0.1. Their Fig. 8 read from the file (51 points a curve):
 - 1+log with zero shift: their curve for t = 2 agrees with our copy at t = 2.0 to 0.0022 rms (10 % of the wave) and is matched to 0.0005 at other phases of the same wave: the wave has its full amplitude. By their t = 14 the moving part has fallen to a third, by 60 to nothing. In our copy it does not fall. The standing part left over (half of the first amplitude) then
@@ -103,7 +116,7 @@ So **this test has no smooth solution to compare with at T = 1000** that a grid 
 | ρ = 4, 1/4 and 1/8 | 16.4, 17.8 | 16.6, 18.0 |
 | ρ = 2, κ = 2, 0.5, 0.1 | 13.5, 16.4, 19.7 | 13.8, 16.6, 20.0 |
 | ρ = 1, 2, CCZ4 | 13.5, 14.9 | 13.8, 15.2 |
-| κ → κ/α, ρ = 1, 2, 4 | never | 38, 38, 39 (Z4c); 34, 31, 36 (CCZ4) (output every 1) |
+| κ → κ/α, ρ = 1, 2, 4 (what ends these runs: open here, see `plan_repairs.md`, E1 and E2) | never | 38, 38, 39 (Z4c); 34, 31, 36 (CCZ4) (output every 1) |
 
 The end follows Δt, κ and the grid as predicted, 0.2 to 0.4 after the limit. With κ/α nothing else is changed. The trace of Ã plays no part (G2 **refuted**: same ends with projection). With κ = 0 the runs end at 15, 20, 23 (Z4c) and 11, 13, 16 (CCZ4), whatever the time step: there the constraint violation grows by itself, so some damping is needed.
 
@@ -130,7 +143,7 @@ Ratio of our largest error to the paper's (whole run / after T = 900):
 | D18's system, Θ damped at κα as printed | 1.40 / 1.62 | |
 | CCZ4 | 1.31 / 1.38 | 1.29 / 1.36 |
 
-**C1 shown.** What brings the factor from 2.4 to 1.3 is the damping of Γ̂: in D18's equations it carries the factor c, which is 0 for "Z4c", so their Z4c-d damps Θ only. Ours is the Z4c of CH12, which damps Γ̂ at 2κα. In this test that damping makes the error larger (with κ = 0 both systems have errors nearer to each other).
+**C1 shown for ρ = 1 and 2** (ρ = 4: see the new rows in `README.md`). What brings the factor from 2.4 to 1.3 is the damping of Γ̂: in D18's equations it carries the factor c, which is 0 for "Z4c", so their Z4c-d damps Θ only. Ours is the Z4c of CH12, which damps Γ̂ at 2κα. In this test that damping makes the error larger (with κ = 0 both systems have errors nearer to each other).
 **A second, independent proof that it is another system** (row 4, Z4c-d, A = 0.1, harmonic slicing), where our Z4c was "90 times better than the paper" and outlived it:
 
 | L∞ error | ρ = 1, T = 50, 100, 150 | ρ = 2, T = 50, 100 | ends (error 1) |
