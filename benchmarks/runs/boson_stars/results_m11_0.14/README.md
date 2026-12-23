@@ -16,6 +16,10 @@ This is a step, **not** the published test: the paper's coarsest resolution is M
 growing inside the hole to |φ| = 0.28. With 0.5 the largest |φ| after the collapse falls to 0.0034 at t = 200 and is
 0.0044 at 400.
 
+**The values of E_rad at r = 60 and 120 are too small** (found on 23 December 2026, not yet computed again). Both spheres lay 4 points inside their box's face (levels 3 and 2), and Ψ₄ is zero
+nearer than 5 points to a face, so zeros entered the interpolation. On an exact wave this makes the (2,0) amplitude 3 to 9 % too small, and an energy goes with its square. The sphere at 90 is not touched.
+This is a likely reason why the three radii do not follow f0 + f1/r. The run has to be repeated with the program that takes such spheres on the next coarser box.
+
 **Limits.**
 - E_rad has no error bar from this one run. The three radii do not follow f0 + f1/r (the fit misses them by up to 0.13 · 10⁻⁴), so, as the
   plan says, no extrapolated value is given. The low value at r = 120 may come from the spacing there (2.0), which also holds at r = 90; this is not tested.
