@@ -202,3 +202,19 @@ as on M/20). The second run is there because a moved edge is also a slightly dif
 | anything else | undecided |
 
 The way the energy is summed changes with the shift too, by about 2 % (factors 1.01, 0.99, 1.00): too little to matter here. My guess: both as before 45 %, undecided or one-sided 35 %, both on the line 20 %. The miss stays a miss in every case.
+
+**Result (23 Dec 2026, 19:03): undecided by the table; the horizon's place is not supported as the cause.** Data in `extra/`.
+
+| M/16 | horizon past a layer | energy error | largest error on the shell | far error |
+|---|---|---|---|---|
+| moved inwards | 0.96 | 8.55×10⁻⁶ (between the two limits) | 5.41×10⁻⁶ (as before) | 9.69×10⁻⁸ |
+| not moved | 0.63 | 9.66×10⁻⁶ | 5.15×10⁻⁶ | 7.80×10⁻⁸ |
+| moved outwards | 0.29 | 1.21×10⁻⁵ (as before or worse) | 4.64×10⁻⁶ (as before) | 1.17×10⁻⁷ |
+| the line M/12–24 | | 7.66×10⁻⁶ | 3.09×10⁻⁶ | 1.44×10⁻⁷ |
+
+- No run is on the line in both measures. Moved outwards the horizon lies as on M/20, which is on its line, yet the energy error moves *further* from the line.
+- The two shifts move the energy error in opposite directions, and the largest error too. That fits an effect of how deep the edge lies better than one of the horizon's place.
+- What is learnt: a shift of only 0.02M changes the energy error by −12 % and +26 %. So differences of this size between single grids say little about the method. M/16's largest error stays 1.5 to 1.75 times above the line in all three runs; that part
+  remains unexplained.
+
+I propose no more runs on this question. The miss stays a miss, its cause open.
