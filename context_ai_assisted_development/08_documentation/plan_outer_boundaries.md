@@ -313,9 +313,90 @@ and K1 at N = 24. C1 never reached a frozen choice.
 
 | | Choice | Consequence |
 |---|---|---|
-| **1 (recommended)** | 1.0 documents option A: Sommerfeld with the boundary moved out by coarse levels, and a measured rule for how far. "Constraint-preserving" is taken out of the 1.0 promise | No solver change. A star at half-width 24 already meets mark 5a (0.13 %). V4 with one more coarse level instead of a new condition would be the check |
+| **1 (recommended)** | 1.0 documents option A: Sommerfeld with the boundary moved out by coarse levels, and a measured rule for how far. "Constraint-preserving" is taken out of the 1.0 promise | No solver change. The rule is not there yet: section 11 says what the data carry and which runs would give it. (A star at half-width 24 meets mark 5a, but only because its boundary's signal has not arrived by t = 20) |
 | 2 | Option E: a spherical boundary, where the conditions are published and tested | A new grid type on both processors and across cards; not estimated, much larger than section 7 |
 | 3 | The generalized harmonic form first, after Seiler et al., published for the cube | 6 hours by section 7, unverified; does nothing for the Z4c trees or stars |
 | 4 | More research on edges for C3: energy estimates or penalty terms instead of replaced equations | Open-ended; nothing here says that it will succeed |
 
 The model says nothing of curved backgrounds, matter, refinement, long runs with a mass, or the GPU; nothing was run on a card.
+
+## 11. How far away should the boundary be? (option A, from existing data)
+
+23 December 2026. Nothing new was computed for this section; four small run files are prepared, not run. L is the half-width of the coarsest level.
+
+### What the data show
+
+| Data | Boundaries compared | What changed |
+|---|---|---|
+| **Star in equilibrium**, spacing 0.375 (check 5 and its second judgement) | L = 12, 24 | the disturbance ("kick") of ρ_c when the boundary's signal reaches the centre: **6.3 %, 0.61 %**; it arrives at t = 16.5 (1.4 L), 34.5 (1.4 L) |
+| The same, largest change of ρ_c to 4.9 ms | L = 12, 24 | 9.5 %, 4.3 %: the second includes a drift of unknown cause |
+| The same star, spacing 0.5 | L = 12, 24, to t = 21.5, 25 | equal to 0.013 % of ρ_c until t = 16, then 5.2 % apart by 21.5; the larger box ends before its own signal arrives |
+| Unstable star, spacing 0.25 | L = 6, 12 | the same inward push expands at 6 and collapses at 12; at 12 and 24 the migration has the same course, but 27 % and 11 % of the rest mass leave |
+| Light pattern, mass on a sphere of radius 9.5 | L = 11, 15 | with L = 15 constant to 0.04 % until t = 5.5 = 15 − 9.5, then off by 1.5 % at t = 6 |
+| Head-on collision, energy at r = 10 | L = 40, 72 | 1.068, 1.067·10⁻³: no difference that matters. At L = 16 the wave could not be used at all |
+| Binary R1, peak of Ψ₄ at r = 30 | L = 80, 96 | 200.7, 200.6 M: nothing seen, but the finest boxes changed too |
+| The linear model (section 8) | one distance only: sphere 20, cube 6 | nothing on distance |
+
+**Mark 5a says less than it seems.** It ends at t = 20, and with L = 24 the boundary's signal arrives at t = 34.5. So 0.13 % is the star without a boundary, not the boundary's remaining error at L = 24.
+
+### What they carry, and what not
+
+1. **Time, well enough to use: the region within r of the centre is free of the boundary until about t = L − r.** That is the speed of light; the light pattern fits it, and the star's centre was reached later (1.4 L). The lapse moves
+   at √2 times that speed, so a gauge effect can in principle come earlier, at 0.7 (L − r); none was seen. This holds because the signal starts at the boundary **at t = 0**: fields that do not match the condition exactly make it at once, without waiting for a wave to come out.
+2. **Size, not a rule yet: one doubling lowered the star's first kick tenfold** (6.3 → 0.61 %, as if ∝ L⁻³·⁴). Two distances give an exponent but cannot test it, for one star at one spacing.
+   Nor is the first kick everything: with L = 24 a larger change of 1.5 % follows at t = 71, whose cause is not known.
+3. **Nothing on whether an added coarse level is as good as true distance.** Every comparison above of stars used one grid. A level boundary could disturb the star itself.
+4. **For binaries: no dependence seen, and no test that would have found a small one.**
+
+### What one more coarse level costs
+
+`roemer check` (a build of 0.14's branch, 23 December, 05:16) on the real run files and on the same with one coarser level outside. The work is the number of point updates per unit of time, counted by hand from the levels: **not** a measured time.
+
+| Run file | L | Memory | Work |
+|---|---|---|---|
+| Binary `binary_r1.toml`, 7 levels | 80 → 160 | 4.23 → 5.08 GB (+20 %) | +0.9 % |
+| Merger `bns_g2_45km_n64.toml`, 7 levels | 1056 → 2112 | on the card 12.65 → 14.58 GB at the start (+15 %) | +0.6 % |
+| Star `star_box24_h0375.toml`, one grid of 129³ | 24 → 48, a level of 129³ around it | spacetime 3.40 → 6.80 GB, and 4.60 GB for the fluid on levels; 11.2 GB on the card | +50 % |
+| | 24 → 96, two levels | 17.1 GB on the card | +75 % |
+| | 24 → 48, as one grid of 257³ | 26.9 GB: more than a card of 24 GB | 8 times |
+
+- **For a binary or a merger distance is nearly free in time; it costs a sixth to a fifth more memory per doubling.** For a star on one grid the first level costs half the run's time again.
+- **The shift's damping sets the limit**: η times the coarsest time step must be at most 2. R1 with one more level is exactly at the limit with the default η = 2; the merger is **refused** with its η = 0.25 and needs η ≤ 0.167.
+  A smaller η changes the coordinates everywhere, so two runs with different η do not compare boundaries only.
+
+### Draft for the guide (not in the guide yet; the bracket waits for the runs)
+
+> **How far away the outer boundary should be.** The radiative boundary is not exact: it lets most of a wave out, but it also makes a small disturbance of its own, from the first step on. That disturbance runs
+> inwards at about the speed of light. So anything within a radius r of the centre is free of it until about t = L − r, where L is the half-width of the coarsest level. (Changes of the lapse can travel √2 times faster.)
+>
+> If you can, choose L larger than the end time plus the radius you measure at. Every coarser level outside doubles L. For a binary with seven levels it costs about 1 % more work and a fifth more memory; for a single star on one
+> grid, about half as much work again. `roemer check` prints the memory. It refuses the file if η times the coarsest time step exceeds 2: then lower `[gauge] eta`, and use the same value in every run you compare.
+>
+> If the run must last longer than that, test the distance: repeat it with one more coarse level and compare. As an example, the star of the check "star in equilibrium" was disturbed by 6 % of its central density with the boundary
+> at 12 (1.5 stellar radii) and by 0.6 % at 24. [How this goes on at larger distances, and whether an added coarse level does as well as a larger grid: to be filled in from `research/outer-boundaries/results/distance.json`.]
+
+### The runs that would carry a rule: prepared, not run
+
+One question, two decisive runs: does the kick keep falling when L doubles again, and is a coarse level as good as true distance? Spacing 0.5, because L = 48 then fits on one card as one grid (193³, 11.4 GB). The two
+short ones only complete the old series at 12 and 24, which ended too early. In `research/outer-boundaries/runs/`:
+
+| File | L | To t | Points |
+|---|---|---|---|
+| **`star_box48.toml`** | 48, one grid | 120 | 193³ |
+| **`star_box48_level.toml`** | 48, the grid of 24 with a coarse level around it | 120 | 2 × 97³ |
+| `star_box24.toml` | 24 | 60 | 97³ |
+| `star_box12.toml` | 12 | 30 | 49³ |
+
+Time on the RTX 4090: about 23 minutes for `star_box48` (960 steps; the migration run of 13 December took 1.46 s per step with the same 193³ points), about 3 for `star_box24`, seconds for `star_box12`; `star_box48_level` has no measured basis.
+
+**Kick**: largest |ρ_c − level|/ρ_c(0) for 1.3 L < t ≤ 2.2 L; level: the mean over 1.15 L ≤ t ≤ 1.3 L. Judge: `tools/judge_distance.py --judge`, tried on the two runs at spacing 0.375 (6.26 %, 0.61 %).
+
+| | Mark, fixed now | Predicted |
+|---|---|---|
+| D1 | kick(12)/kick(24) ≥ 4: the finding does not depend on the spacing | about 10 |
+| D2 | **kick(24)/kick(48) ≥ 4** | about 10, that is 0.06 % |
+| D3 | the disturbance at L = 48 does not arrive before 1.3 L | 1.4–1.5 L |
+| D4 | **with the coarse level: kick ≤ the larger of 1.5 × kick(48) and 0.05 %**, and the two runs at 48 within 0.05 % of each other to t = 55 | met; the level's boundary is the risk |
+
+If D1 and D2 are met, the guide may say "at least four times less per doubling, for a star"; the exponent itself is not to be quoted from three points. If D4 is met, it may say "and a coarse level does it". If D2 fails, only the time rule (point 1) goes into the guide.
+**Stop**: none needed, the runs are short; `star_box48_level` first, since it is the cheaper one and its fluid must stay finite. A rule for binaries needs R1 at L = 80 and 160 with everything else equal: the same η fits both, but it is not cheap and not prepared.

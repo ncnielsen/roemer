@@ -14,6 +14,9 @@ sections 8 and 9. The model is Z4c linearised about flat space; nothing in the s
 | `gauge_sphere.py` | the violation that a clean pulse in the lapse makes at the boundary (no mark) |
 | `plane_wave.py`, `face_scan.py` | constraint damping without a boundary; C3 on one flat face |
 | `run_all.sh` | the judged runs as queued |
+| `judge_distance.py` | marks D1–D4: how the boundary's disturbance of a star falls with the distance (section 11 of the plan) |
+
+`runs/` holds the four run files for it: a star in equilibrium with the boundary at 12, 24 and 48. **Not yet run.**
 
 ## Result
 
