@@ -516,8 +516,13 @@ impl TwoPunctures {
             f.par_iter_mut().enumerate().for_each(|(p, f)| *f += src[p] * (psi0[p] + u[p]).powi(-7));
             f
         };
+        // (NaN if any value is: `f64::max` alone passes over it, and a field of NaN would count as solved)
+        let largest = |f: &[f64]| f.iter().fold(0.0f64, |m, v| if v.is_nan() || m.is_nan() { f64::NAN } else { m.max(v.abs()) });
         let mut f = residual_of(&u);
-        let mut res_max = f.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        let mut res_max = largest(&f);
+        if !res_max.is_finite() {
+            return Err("two punctures: the equation's source is not finite: check the masses, positions, momenta and spins".into());
+        }
         let mut it = 0;
         let fa = fourier_analysis(np);
         let modes = fourier_modes(np);
@@ -589,11 +594,14 @@ impl TwoPunctures {
                 o
             };
             let rhs: Vec<f64> = f.iter().map(|v| -v).collect();
-            let (du, _, _) = bicgstab(&jac, &precond, &rhs, 1e-11, 200);
-            let du_max = du.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            let (du, _, rel) = bicgstab(&jac, &precond, &rhs, 1e-11, 200);
+            if !(rel <= SOLVED) {
+                return Err(format!("two punctures: the linear solve failed (relative residual {rel:e}, Newton iteration {it})"));
+            }
+            let du_max = largest(&du);
             u.iter_mut().zip(&du).for_each(|(u, d)| *u += d);
             f = residual_of(&u);
-            let new_res = f.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            let new_res = largest(&f);
             if !new_res.is_finite() {
                 return Err("two punctures: Newton diverged".into());
             }
@@ -741,6 +749,10 @@ impl TwoPunctures {
     }
 }
 
+/// A linear solve that leaves more than this part of its right-hand side has done nothing (its small correction would
+/// pass for convergence).
+const SOLVED: f64 = 0.5;
+
 /// Right-preconditioned BiCGStab for J x = b, from x = 0; stops at ‖r‖ ≤ tol ‖b‖.
 fn bicgstab(j: &dyn Fn(&[f64]) -> Vec<f64>, m: &dyn Fn(&[f64]) -> Vec<f64>, b: &[f64], tol: f64, max_iter: usize) -> (Vec<f64>, usize, f64) {
     let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
@@ -803,6 +815,15 @@ mod tests {
     }
 
     /// Points near and between the punctures, far away, and next to a puncture.
+    /// A source that is not a number was "solved" by u = 0, with a residual of 0.
+    #[test]
+    fn a_source_that_is_not_a_number_is_refused() {
+        let mut p = r1();
+        p[0].momentum[1] = f64::NAN;
+        let e = TwoPunctures::solve(&p, SpectralResolution { n_a: 12, n_b: 12, n_phi: 4 }).err().unwrap();
+        assert!(e.contains("not finite"), "{e:?}");
+    }
+
     fn sample_points() -> Vec<[f64; 3]> {
         vec![[0.0, 0.0, 0.0], [3.0, 0.5, 0.2], [-3.5, -0.3, 0.4], [1.0, 2.0, -1.5], [10.0, -7.0, 3.0], [0.3, 0.1, 50.0], [3.257, 0.01, 0.02]]
     }

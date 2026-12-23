@@ -1142,10 +1142,12 @@ fn solve_s(problem: &XctsProblem, grid: &XctsGrid, opts: &XctsOptions) -> Result
         }
         axpy(&mut x, step, &delta);
         let change = delta.par_iter().map(|d| (step * d).abs()).reduce(|| 0.0, f64::max);
-        if !change.is_finite() {
+        // (the maximum passes over what is not a number)
+        if !change.is_finite() || delta.iter().any(|d| !d.is_finite()) {
             return Err(format!("XCTS: the Newton iteration diverged (iteration {newton})"));
         }
-        if change < opts.tolerance && bchange < opts.tolerance {
+        // (a linear solve that got nowhere leaves a small change too)
+        if change < opts.tolerance && bchange < opts.tolerance && rel <= 0.5 {
             let residual = ops.residual(&x).0.iter().fold(0.0f64, |m, v| m.max(v.abs()));
             return Ok(finish(problem, &bg, x, newton, linear_iterations, residual));
         }
