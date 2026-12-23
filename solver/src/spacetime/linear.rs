@@ -561,7 +561,7 @@ impl RotatingDipole {
 /// Check: C_ν = −Π_0ν + ∂_i h̄_iν vanishes by construction, and
 /// ∂_t C_ν = −∇²h̄_0ν − 16πT_0ν + ∂_i Π_iν = 0 for each ν. Requires
 /// Sommerfeld mode (free-space Poisson solves with multipole boundary values).
-/// Returns the largest relative CG residual.
+/// Returns the largest relative CG residual (10⁻¹² is asked for): the caller looks at it.
 pub fn set_consistent_gravity_data(grid: &mut LinearGrid, t: f64, source: GravitySource) -> f64 {
     assert_eq!(grid.boundary, LinearBoundary::Sommerfeld, "needs grid-centred coordinates");
     let n = grid.n;
@@ -594,7 +594,8 @@ pub fn set_consistent_gravity_data(grid: &mut LinearGrid, t: f64, source: Gravit
         }
         // Plain CG: results recorded with these data must not change.
         let sol = crate::initial_data::poisson::solve_free_space(&f, n, h, 1e-12, 10_000, crate::initial_data::poisson::PoissonMethod::ConjugateGradient);
-        worst = worst.max(sol.relative_residual);
+        // (a residual that is not a number stays one: a maximum alone would pass over it)
+        worst = if sol.relative_residual.is_nan() || worst.is_nan() { f64::NAN } else { worst.max(sol.relative_residual) };
         for p in 0..npts {
             grid.data[p * LIN_FIELDS + OFF_H + comp] = -16.0 * PI * sol.phi[p];
         }

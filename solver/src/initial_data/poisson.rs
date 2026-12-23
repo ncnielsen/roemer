@@ -55,6 +55,12 @@ pub struct PoissonSolution {
     pub relative_residual: f64,
 }
 
+/// The largest relative residual at which a solve inside a constraint solver ([`crate::initial_data::einstein_maxwell`],
+/// the punctures' nested boxes) is accepted: far above what a converged solve leaves (they are asked for 10⁻¹³), far
+/// below the discretisation's error.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub const RESIDUAL_ACCEPTED: f64 = 1e-10;
+
 impl PoissonSolution {
     /// φ, if the relative residual is at most `most`: a solve that stopped at its largest number of iterations is not a
     /// solution, and nothing else says so.

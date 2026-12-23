@@ -166,7 +166,7 @@ impl BowenYorkData {
                 None => crate::initial_data::poisson::solve_free_space(&f, n, h, 1e-13, 20_000, method),
                 Some(b) => crate::initial_data::poisson::solve_dirichlet(&f, n, h, b, 1e-13, 20_000, method),
             }
-            .reached(1e-10)
+            .reached(crate::initial_data::poisson::RESIDUAL_ACCEPTED)
             .map_err(|e| format!("Bowen–York solve: {e}"))?;
             let change = next.iter().zip(&u).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
             u = next;
