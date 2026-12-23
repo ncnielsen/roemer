@@ -387,7 +387,8 @@ fn complex<'py>(py: Python<'py>, v: &[[f64; 2]]) -> Bound<'py, PyArray1<Complex6
 }
 
 /// Analyse the `series` (a `waves` observer) of a run's output: a dict with radii, l_max, omega0, dt, resampled,
-/// e_rad and j_z per radius (arrays), and, when there are more radii than `order`, order, e_rad_inf, j_z_inf, u
+/// e_rad and j_z per radius (arrays), vectors (the angular vectors of the record), e_rad_formula and j_z_formula (at
+/// infinity from each radius, order 2), notes, and, when there are more radii than `order`, order, e_rad_inf, j_z_inf, u
 /// and psi4 / strain (dicts (l, m) → complex array of R ψ_lm, R h_lm at infinity).
 #[pyfunction]
 #[pyo3(signature = (path, mass, order, series, omega0))]
@@ -396,7 +397,8 @@ fn waves<'py>(py: Python<'py>, path: PathBuf, mass: f64, order: usize, series: S
         .detach(|| -> Result<_, Failure> {
             let o = RunOutput::read(&path).map_err(with_kind)?;
             let s = o.series(&series).ok_or(("output", format!("{}: no series '{series}'", path.display())))?;
-            analyse(s, mass, order, omega0).map_err(|e| with_kind(e.prefixed(path.display())))
+            let vectors = numerical_relativity::analysis::psi4::Psi4Vectors::of(&o).map_err(|e| ("output", format!("{}: {e}", path.display())))?;
+            analyse(s, vectors, mass, order, omega0).map_err(|e| with_kind(e.prefixed(path.display())))
         })
         .map_err(core_err)?;
     let d = PyDict::new(py);
@@ -408,6 +410,10 @@ fn waves<'py>(py: Python<'py>, path: PathBuf, mass: f64, order: usize, series: S
     d.set_item("resampled", w.resampled)?;
     d.set_item("e_rad", PyArray1::from_slice(py, &w.e_rad))?;
     d.set_item("j_z", PyArray1::from_slice(py, &w.j_z))?;
+    d.set_item("vectors", w.vectors.to_string())?;
+    d.set_item("e_rad_formula", PyArray1::from_slice(py, &w.one_sphere.e_rad[1]))?;
+    d.set_item("j_z_formula", PyArray1::from_slice(py, &w.one_sphere.j_z[1]))?;
+    d.set_item("notes", &w.notes)?;
     if let Some(x) = &w.extrapolated {
         d.set_item("order", x.order)?;
         d.set_item("e_rad_inf", x.e_rad)?;

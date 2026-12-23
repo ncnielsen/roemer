@@ -105,6 +105,8 @@ from its last checkpoint when started again.
   (NumPy arrays);
 - `e_rad_inf`, `j_z_inf`: the same from the modes extrapolated to null infinity (polynomial `order` in 1/R; needs
   more radii than `order`, otherwise these and the following are `None`);
+- `e_rad_formula`, `j_z_formula`: the same at null infinity from each sphere alone, by the published formula at order 2;
+- `notes`: what makes these numbers less certain; `vectors`: the angular vectors of the record's Ψ₄;
 - `u`: the retarded time; `psi4[(l, m)]` and `strain[(l, m)]`: complex NumPy arrays of R ψ₄,lm and R h_lm
   (h = h₊ − i h×) at infinity at the times `u`;
 - `omega0`, `dt`, `l_max`, `modes`: the fixed-frequency cut-off, the sample spacing and the modes.

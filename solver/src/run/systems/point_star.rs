@@ -470,6 +470,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     for (k, v) in attrs {
         out.set_attr(k, v);
     }
+    crate::analysis::psi4::note_vectors(rf, &mut out);
     out.set_attr("star", &star);
     let ext = reg.ext_observers(rf, SystemKind::PointStar, name, out_dir, None)?;
     let mut slots = observers(rf, name, out_dir, &mut out, ext)?;
@@ -498,6 +499,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
                 let (first, t0) = (op.clock.step, op.clock.t0.unwrap_or(0.0));
                 env.out = op.output()?;
                 crate::run::note_resume(&mut env.out, attrs, t0 + first as f64 * dt);
+                crate::analysis::psi4::note_vectors_resumed(rf, &mut env.out, t0 + first as f64 * dt);
                 env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
                 env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
                 lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);

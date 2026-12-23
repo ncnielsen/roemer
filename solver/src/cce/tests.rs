@@ -210,7 +210,7 @@ fn teukolsky_cauchy_pipeline(h: f64) -> (f64, f64, f64) {
         if s % 2 == 0 {
             times.push(s as f64 * dt);
             rows.push(super::worldtube::pack(&rec, &super::observer::sample_grid(&z, [0.0; 3], [0.0; 3], rad, &rec)));
-            let p4 = crate::analysis::psi4::sample_psi4(&z.weyl_fields(), n, h, &sphere);
+            let p4 = crate::analysis::psi4::sample_psi4(&z.weyl_fields(), z.metric_fields(), n, h, &sphere);
             waves.push(rad * crate::analysis::psi4::psi4_mode(&sphere, &p4, 2, 0)[0]);
         }
         if s < steps {

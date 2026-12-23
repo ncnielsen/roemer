@@ -97,7 +97,7 @@ pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, t: f64) -> Vec<f64> {
         let c = &r.levels[l][0].grid;
         let w = weyl[l].get_or_insert_with(|| c.weyl_fields());
         let sphere = crate::analysis::sphere::SphereQuadrature::new(rad, nt);
-        let psi4 = crate::analysis::psi4::sample_psi4(w, c.n(), c.h(), &sphere);
+        let psi4 = crate::analysis::psi4::sample_psi4(w, c.metric_fields(), c.n(), c.h(), &sphere);
         for v in crate::analysis::waveforms::modes(&sphere, &psi4, l_max as i64) {
             row.extend(v);
         }

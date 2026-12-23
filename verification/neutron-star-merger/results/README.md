@@ -21,7 +21,7 @@ comparison (see the reproduction's README).
 |---|---|---|---|---|
 | merger time, r = 400 | 8.014 ms | 8.077 ms | 7.922 ms | GR-Athena++ 7.28 / 7.64 / 7.73 ms at N = 64 / 96 / 128, continuum estimate 7.80 ms; BAM (WENOZ) 7.83 ms (Cook et al. 2023, Fig. 19, read to ± 0.02 ms) |
 | frequency at the merger | 1.309 kHz (M ω 0.1228) | 1.311 kHz (0.1229) | 1.338 kHz (0.1255) | ≈ 1.34 kHz (Cook et al. 2023, sec. 6.1: GR-Athena++ and BAM WENOZ) |
-| peak R \|h₂₂\| / M | 0.230 | 0.231 | 0.233 | 0.221–0.236 (Cook et al. 2023, Fig. 19) |
+| peak R \|h₂₂\| / M | 0.230 | 0.231 | 0.233 | 0.221–0.236 (Cook et al. 2023, Fig. 19). Ours are about 1.5 % too large (the length of the angular vectors of Ψ₄ at r = 400, mended since 0.15; these runs are older) and stay inside |
 | orbits / GW cycles to the merger | 2.90 / 5.96 | 2.90 / 6.00 | 2.89 / 5.94 | "about three orbits" |
 | rest mass, change at the merger | −8.1·10⁻⁴ | −8.3·10⁻⁴ | −1.27·10⁻³ | GR-Athena++ ~10⁻⁷ (Cook et al. 2023, Fig. 17); BAM 0.8–2 % to the collapse (Bernuzzi et al. 2014, app. C) |
 | H_rms at t = 0 / at the merger | 9.9·10⁻⁵ / 9.8·10⁻⁵ | 5.2·10⁻⁵ / 6.3·10⁻⁵ | 3.2·10⁻⁵ / 5.3·10⁻⁵ | |
