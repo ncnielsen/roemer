@@ -27,7 +27,8 @@ You can vary the setup with these options:
 - `--scheme z4c|ccz4|z4cc|bssn` chooses the formulation (default Z4c; see below).
 - `--ko` sets the Kreiss–Oliger dissipation σ, normalised as σ/(64 dx) times the 7-point stencil
   (sixth difference), the normalisation of Daverio et al.; stable for 0 ≤ σ ≤ 2/C with Courant factor C.
-- `--kappa1` sets the constraint damping κ₁.
+- `--kappa1` sets the constraint damping κ₁; `--divide-by-lapse true` puts κ₁/α in its place
+  ([constraint damping](run-files.md)). A damping too strong for the time step gives a warning, once.
 
 ## Settings that matter
 
@@ -56,15 +57,36 @@ Judged against marks taken from the published runs, not every test passes. Know 
 - **Expanding Gowdy ends early.** The runs stop being finite at t = 12 to 14 with the specified exact lapse (Gowdy time, which starts
   at 1; the output counts from 0), and are useless a little before. They end at t = 14, 16 and 17 (ρ = 1, 2, 4)
   with the algebraic slicing of Daverio et al., whose own runs reach t = 26 to 28 at ρ = 2 and 4. Until t = 10 the errors with that slicing are smaller than theirs. With `--every 10` the last line written is
-  much earlier than the end; use `--every 1` to see it. The damping term, which grows with the lapse, is the likely cause; this
-  is not shown.
-- **Gauge waves in the puncture gauge.** `--gauge puncture-ch` does not drive the wave to flat space, which is what Cao & Hilditch report of theirs. At
-  A = 0.01 the wave in the lapse survives; at A = 0.1 the lapse decays to zero everywhere from t ≈ 120 to 140 on, at every
+  much earlier than the end; use `--every 1` to see it. The cause is the constraint damping: its rate is 2κ₁α, α grows as e^(t/2),
+  and the run ends where rate × time step passes the limit of RK4, 2.785. `roemer testbed` stops there and says so. With
+  `--divide-by-lapse true` the rate no longer grows, and with the algebraic slicing the runs go on to t = 31 to 39.
+- **Gauge waves in the puncture gauge.** `--gauge puncture-ch` does not drive the wave to flat space, which is what Cao & Hilditch report of theirs. The results
+  differ, and we do not know why. An independent program (flat space, 1+log slicing only) agrees with ours: the wave in the lapse
+  survives. It also steepens, the faster the larger it is: at A = 0.1 it is smooth to t ≈ 95 and most likely becomes singular about
+  t = 105 to 110. After that no grid follows it, and in our runs the lapse falls to zero everywhere at t ≈ 130 to 140, at every
   resolution. Such a run goes on to t = 1000 without an error message, so check `alpha_max`.
-- **Collapsing Gowdy with Z4c** converges at fourth order, with errors 2.0 to 2.6 times those of Daverio et al.; CCZ4's are 1.3 to
-  1.4 times theirs.
+- **Collapsing Gowdy with Z4c** converges at fourth order. Its errors are 2.0 to 2.6 times those that Daverio et al. print for
+  "Z4c", but [their Z4c is another system](#which-z4c). CCZ4's are 1.3 to 1.4 times theirs.
 
 A run that lives to t = 1000 is not yet accurate: at ρ = 1 and A = 0.1 the error of the gauge wave is then larger than the wave.
+
+## Which Z4c
+
+Papers use the name Z4c for more than one system. This solver has the one of Cao & Hilditch (2012), without their steps
+that impose the algebraic constraints. The "Z4c" of Daverio, Dirian & Mitsou (their equations with s = 1, c = 0) treats the constraints differently:
+
+| equation | this solver, as Cao & Hilditch | Daverio et al., s = 1, c = 0 |
+|---|---|---|
+| ∂ₜΓ̃ⁱ, damping | −2ακ₁(Γ̃ⁱ − Γ̃ⁱ_d) | none |
+| ∂ₜΘ, damping (κ₂ = 0) | −2ακ₁Θ | −ακΘ |
+| ∂ₜΘ, other terms | none with KΘ | −αKΘ |
+| ∂ₜÃᵢⱼ | α(K̂ + 2Θ)Ãᵢⱼ | αK̂Ãᵢⱼ |
+| ∂ₜΘ, terms with Zⁱ = ½(Γ̃ⁱ − Γ̃ⁱ_d) | only through the Ricci tensor | + Zⁱ(α∂ᵢχ − χ∂ᵢα) |
+| Ricci tensor, Γ̃ without a derivative | Γ̃ⁱ | Γ̃ⁱ_d |
+
+Γ̃ⁱ is the evolved variable, Γ̃ⁱ_d the one computed from the conformal metric, and α the lapse. The terms agree when the
+constraints hold, but the errors do not. So you can't compare the size of an error of `--scheme z4c` with that paper's Z4c curves.
+You can compare its order, and you can compare CCZ4.
 
 ## CCZ4 and Z4cc
 

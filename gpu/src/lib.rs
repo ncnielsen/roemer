@@ -232,7 +232,7 @@ impl NamedKernels {
     }
 }
 
-/// The formulation in the kernels' flag word (`harmonic + 2 × scheme`): 0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN.
+/// The formulation in the kernels' flag word (`harmonic + 2 × scheme + 8 × (κ₁ divided by the lapse)`): 0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN.
 fn scheme_code(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> i32 {
     use numerical_relativity::spacetime::z4c::Formulation;
     match p.formulation {
@@ -243,7 +243,7 @@ fn scheme_code(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> i32 {
     }
 }
 
-/// The gauge flags of the Z4c kernels: (lapse evolved, harmonic slicing + 2 × formulation, shift mode: 0 frozen,
+/// The gauge flags of the Z4c kernels: (lapse evolved, harmonic slicing + 2 × formulation + 8 × (κ₁ divided by the lapse), shift mode: 0 frozen,
 /// 1 Gamma driver with ¾, 2 harmonic, 3 Gamma driver with 1).
 fn gauge_flags(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> [i32; 3] {
     use numerical_relativity::spacetime::z4c::{DriverCoefficient, Lapse, Shift};
@@ -258,7 +258,7 @@ fn gauge_flags(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> [i32; 3] 
         Shift::Harmonic => 2,
         Shift::GammaDriver { coefficient: DriverCoefficient::One, .. } => 3,
     };
-    [evolve_lapse, harmonic + 2 * scheme_code(p), shift]
+    [evolve_lapse, harmonic + 2 * scheme_code(p) + 8 * i32::from(p.damping.divide_by_lapse), shift]
 }
 
 /// The kernels' numbers: shift weight of the dissipation, κ₁, κ₂, η (the Gamma driver's, else the default, unused).
@@ -1955,6 +1955,9 @@ pub mod evolvers {
             let v = self.z.sample_sphere(id).map_err(be)?;
             Ok(psi4_of(s, &v))
         }
+        fn damping(&self) -> Option<(numerical_relativity::spacetime::damping::Damping, numerical_relativity::spacetime::damping::DampingLimit)> {
+            Some((self.params.damping, self.integrator.damping_limit()))
+        }
         fn step(&mut self, _t: f64, dt: f64) -> Result<()> {
             match self.integrator {
                 Integrator::LowStorageRk4 => self.z.step_lsrk(dt, &self.params, self.eps_ko),
@@ -2014,6 +2017,9 @@ pub mod evolvers {
         }
         fn psi4(&mut self, s: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
             Ok(sample_psi4(self.z.weyl_fields(), self.host.n(), self.host.h(), s))
+        }
+        fn damping(&self) -> Option<(numerical_relativity::spacetime::damping::Damping, numerical_relativity::spacetime::damping::DampingLimit)> {
+            Some((self.params.damping, Integrator::LowStorageRk4.damping_limit()))
         }
         fn step(&mut self, _t: f64, dt: f64) -> Result<()> {
             self.z.step_lsrk(dt, &self.params, self.eps_ko).map_err(be)
@@ -2902,6 +2908,35 @@ mod z4c_tests {
             ("BSSN", test_grid(n, h), z4c.with_formulation(numerical_relativity::spacetime::z4c::Formulation::Bssn), 0.1, None),
             ("Einstein–Maxwell, NewRad", em_grid(n, h), z4c.with_ko_shift_weight(32.0 / 15.0), 0.05, Some(1.0)),
         ];
+        an_option_matches_cpu("GP20", n, h, cases, |p| p.with_ko_shift_weight(0.0), 4);
+    }
+
+    /// GP21: the constraint damping κ₁/α (`Damping::divide_by_lapse`, arXiv:1307.7391): (a) to (c) as GP20, for Z4c (both
+    /// boundaries), CCZ4, Z4cc and Einstein–Maxwell.
+    #[test]
+    fn gpu_damping_divided_by_the_lapse_matches_cpu() {
+        if !gpu_available() {
+            println!("GP21 skipped: no GPU device");
+            return;
+        }
+        use numerical_relativity::spacetime::z4c::Formulation;
+        let z4c = Z4cParams::default().with_damping(0.5, 0.2).with_damping_divided_by_lapse(true);
+        let (n, h) = (25, 0.3);
+        let cases = [
+            ("Z4c, Sommerfeld", test_grid(n, h), z4c, 0.1, None),
+            ("Z4c, NewRad", test_grid(n, h), z4c, 0.1, Some(4.0)),
+            ("CCZ4, NewRad", test_grid(n, h), z4c.with_formulation(Formulation::Ccz4), 0.05, Some(2.0)),
+            ("Z4cc, harmonic", test_grid(n, h), z4c.with_formulation(Formulation::Z4cc).with_gauge(numerical_relativity::spacetime::z4c::Gauge::harmonic()), 0.05, None),
+            ("Einstein–Maxwell, NewRad", em_grid(n, h), z4c, 0.05, Some(1.0)),
+        ];
+        // (it changes the rates of K̂, Θ and Γ̃ⁱ, 5 fields of 22, so at most 23 % of the values)
+        an_option_matches_cpu("GP21", n, h, cases, |p| p.with_damping_divided_by_lapse(false), 16);
+    }
+
+    /// The parts (a) to (c) of GP20 for `cases` (name, grid, parameters with an option on, dissipation, NewRad's power);
+    /// `off`: the parameters without the option, which must change at least one value in `share` of the right-hand side.
+    fn an_option_matches_cpu<const C: usize>(tag: &str, n: usize, h: f64, cases: [(&str, Z4cGrid, Z4cParams, f64, Option<f64>); C], off: impl Fn(Z4cParams) -> Z4cParams, share: usize) {
+        let steps = 4;
         let count = |a: &[f64], b: &[f64]| a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
         for (name, mut g, p, eps, rp) in cases {
             g.set_radpower(rp);
@@ -2912,13 +2947,13 @@ mod z4c_tests {
             gz.rhs(&p, eps).unwrap();
             let gpu = gz.download_rhs().unwrap();
             let cpu = g.rhs(&p, eps);
-            let plain = g.rhs(&p.with_ko_shift_weight(0.0), eps);
+            let plain = g.rhs(&off(p), eps);
             let (nd, changed) = (count(&cpu, &gpu), count(&cpu, &plain));
-            println!("GP20a {name}: right-hand side, {nd} of {} values differ (the weight changes {changed})", cpu.len());
+            println!("{tag}a {name}: right-hand side, {nd} of {} values differ (the option changes {changed})", cpu.len());
             assert_eq!(nd, 0, "{name}: right-hand side");
-            assert!(changed > cpu.len() / 4, "{name}: the weight changed only {changed} values");
+            assert!(changed > cpu.len() / share, "{name}: the option changed only {changed} values");
             // (b) fused RK4
-            let (dt, steps) = (0.25 * h, 4);
+            let dt = 0.25 * h;
             let mut c = g.clone();
             let mut a = vec![0.0; g.raw().len()];
             for step in 1..=steps {
@@ -2926,7 +2961,7 @@ mod z4c_tests {
                 gz.step_rk4(dt, &p, eps).unwrap();
                 gz.download_state(&mut a).unwrap();
                 let nd = count(c.raw(), &a);
-                println!("GP20b {name}, RK4 step {step}: {nd} of {} values differ", a.len());
+                println!("{tag}b {name}, RK4 step {step}: {nd} of {} values differ", a.len());
                 assert_eq!(nd, 0, "{name}: RK4 step {step}");
             }
             // (c) LSRK without and with RAM expansion, and on the processor
@@ -2953,7 +2988,7 @@ mod z4c_tests {
             lz.download_state(&mut x).unwrap();
             oc.download_state(&mut y).unwrap();
             let (n_io, n_cpu) = (count(&x, &y), count(&x, c.raw()));
-            println!("GP20c {name}, {steps} LSRK steps: without vs with RAM expansion {n_io}, vs processor {n_cpu} of {} values differ", x.len());
+            println!("{tag}c {name}, {steps} LSRK steps: without vs with RAM expansion {n_io}, vs processor {n_cpu} of {} values differ", x.len());
             assert!(n_io == 0 && n_cpu == 0, "{name}: LSRK");
         }
     }

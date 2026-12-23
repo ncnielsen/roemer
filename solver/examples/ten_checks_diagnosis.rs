@@ -7,7 +7,8 @@
 //! - GAUGE: specified | puncture-ch | log-zero (1+log slicing, zero shift) | harmonic (slicing and shift) | algebraic
 //! - eta=2 (puncture-ch); order=4 or 2 (all stencils); diss=6 (σ/64) or 4 (Cao & Hilditch 2012: −σ dx³ (D₊D₋)², no 1/16)
 //! - project=none | step (det γ̃ = 1, tr Ã = 0 after a step) | trace (tr Ã = 0 after every substep) | both (det and trace after every substep)
-//! - ktheta=2 (Θ damped at ktheta·κα); kgam=1 (factor on the damping of Γ̂); kscale=alpha | none (κ/α in place of κ)
+//! - ktheta=2 (Θ damped at ktheta·κα); kgam=1 (factor on the damping of Γ̂); kscale=alpha | none (κ/α in place of κ, by dividing here) | option (the same with the solver's own
+//!   `divide_by_lapse`)
 //! - gdiv=1 (d18 only: Γ̃ from differences of the inverse metric in place of the contracted Christoffel symbols)
 //! - gam=grid | exact | zero (Γ̂ at the start: differences, exact derivative, 0); every=1; dump=T,T,... (profiles, lines starting with "P")
 use numerical_relativity::spacetime::testbeds::{initial_grid, measure, Testbed, TestbedGauge};
@@ -227,9 +228,12 @@ fn main() {
         "log-zero" => one_log(Shift::Frozen),
         s => panic!("unknown gauge {s}"),
     };
+    if key("kscale", "alpha") == "option" {
+        assert!(key("ktheta", "2") == "2" && key("kgam", "1") == "1", "ktheta and kgam assume a damping multiplied by the lapse");
+    }
     let s = Setup {
         test,
-        p: Z4cParams::default().with_damping(num(4), 0.0).with_gauge(gauge).with_formulation(scheme),
+        p: Z4cParams::default().with_damping(num(4), 0.0).with_damping_divided_by_lapse(key("kscale", "alpha") == "option").with_gauge(gauge).with_formulation(scheme),
         d18,
         ko: num(3),
         order: keyf("order", "4") as usize,
@@ -243,7 +247,7 @@ fn main() {
         },
         ktheta: keyf("ktheta", "2"),
         kgam: keyf("kgam", "1"),
-        kscale_alpha: key("kscale", "alpha") == "alpha",
+        kscale_alpha: key("kscale", "alpha") != "none",
         algebraic: a[7] == "algebraic",
         gdiv: key("gdiv", "0") == "1",
         exact_lapse: a[7] == "specified" && test == Testbed::GowdyExpanding,

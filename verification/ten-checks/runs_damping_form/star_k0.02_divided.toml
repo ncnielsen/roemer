@@ -1,0 +1,23 @@
+# Mark 1h of ../plan_repairs.md: one star with the constraint damping κ₁ and κ₁/α
+format = 3
+[grid]
+spacing = 0.8
+points = 33
+levels = 1
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 200.0
+dissipation = 0.1
+[evolution.damping]
+kappa1 = 0.02
+divide_by_lapse = true
+[[observe]]
+kind = "fluid"
+every = 2.0
+[[observe]]
+kind = "constraints"
+every = 10.0
+r_in = 0.0
+r_out = 10.0

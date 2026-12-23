@@ -932,6 +932,32 @@ mod tests {
         assert!(changed > total / 4, "the weight changed only {changed} of {total} values");
     }
 
+    /// GR12: as GR11 with the constraint damping κ₁/α (`Damping::divide_by_lapse`), Z4c and CCZ4.
+    #[test]
+    fn gpu_tree_damping_divided_by_the_lapse_matches_cpu() {
+        if !gpu_available() {
+            println!("GR12 skipped: no GPU device");
+            return;
+        }
+        for formulation in [numerical_relativity::spacetime::z4c::Formulation::Z4c, numerical_relativity::spacetime::z4c::Formulation::Ccz4] {
+            let off = Z4cParams::default().with_formulation(formulation).with_damping(0.5, 0.0);
+            let params = off.with_damping_divided_by_lapse(true);
+            let (mut cpu, mut plain, mut mirror) = (two_chains(), two_chains(), two_chains());
+            let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
+            for step in 0..8 {
+                cpu.step(0.2, &params, 0.1);
+                plain.step(0.2, &off, 0.1);
+                gpu.step(0.2, &params, 0.1).unwrap();
+                gpu.download_into(&mut mirror).unwrap();
+                let (diff, total) = differing(&cpu, &mirror);
+                assert_eq!(diff, 0, "{formulation:?}, step {step}: {diff} of {total} values differ");
+            }
+            let (changed, total) = differing(&cpu, &plain);
+            println!("GR12 {formulation:?}: 0 values differ over 8 steps; the option changed {changed} of {total} values");
+            assert!(changed > total / 4, "the option changed only {changed} of {total} values");
+        }
+    }
+
     /// The time of the bands' fills and of a coarse step (`plan_band_kernel.md`, marks B6, B7 and B9): R1 merged at
     /// M/32, 4 boxes of 81 points and 3 of 97 (small boxes when emulated, where only the digest means anything).
     /// The digest is of every value after 3 coarse steps.

@@ -188,25 +188,36 @@ fn by_section(keys: &str) -> String {
     groups.iter().map(|(s, v)| format!("{s} differs ({})", v.join(", "))).collect::<Vec<_>>().join("; ")
 }
 
-/// The `key` parts of the lines of `a` and `b` that differ (for messages).
+/// The `key` parts of the lines that only `a` or only `b` has, each with its section (for messages). A key that one of them does
+/// not have at all names itself, not the lines after it.
 fn differing_lines(a: &str, b: &str) -> String {
-    let mut section = "";
-    let mut keys = Vec::new();
-    let la: Vec<&str> = a.lines().collect();
-    let lb: Vec<&str> = b.lines().collect();
-    for (i, l) in la.iter().enumerate() {
-        if l.starts_with('[') {
-            section = l;
+    let lines = |text: &str| -> Vec<(String, String)> {
+        let mut section = "";
+        let mut out = Vec::new();
+        for l in text.lines() {
+            if l.starts_with('[') {
+                section = l;
+            }
+            out.push((section.to_string(), l.to_string()));
         }
-        if lb.get(i) != Some(l) {
-            let key = l.split(" = ").next().unwrap_or(l);
-            keys.push(format!("{section} {key}"));
+        out
+    };
+    let (mut only_a, mut only_b) = (Vec::new(), lines(b));
+    for l in lines(a) {
+        match only_b.iter().position(|q| *q == l) {
+            Some(i) => {
+                only_b.remove(i);
+            }
+            None => only_a.push(l),
         }
     }
-    if lb.len() > la.len() {
-        keys.push("(lines added)".into());
+    let mut keys: Vec<String> = Vec::new();
+    for (section, l) in only_a.into_iter().chain(only_b) {
+        let k = format!("{section} {}", l.split(" = ").next().unwrap_or(&l));
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
     }
-    keys.dedup();
     keys.join(", ")
 }
 
@@ -499,6 +510,10 @@ pub fn numerics(rf: &RunFile) -> String {
     let [evolve_lapse, harmonic, evolve_shift, harmonic_shift, driver_unit] = crate::run::checkpoint::identity_v1::gauge_flags(&p.gauge);
     t.kv("kappa1", f(p.damping.kappa1));
     t.kv("kappa2", f(p.damping.kappa2));
+    // only when on, so that identities of runs without it are unchanged
+    if p.damping.divide_by_lapse {
+        t.kv("divide_by_lapse", true);
+    }
     t.kv("eta", f(rf.gauge.identity_eta()));
     t.kv("evolve_lapse", evolve_lapse);
     t.kv("harmonic", harmonic);

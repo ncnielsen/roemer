@@ -13,6 +13,7 @@
 //! shift) and the polarized Gowdy waves (the expanding direction with its exact lapse prescribed),
 //! see [`Testbed`].
 
+use crate::spacetime::damping::{DampingLimit, DampingLoad};
 use crate::spacetime::z4c::{DriverCoefficient, Formulation, Gauge, Lapse, Shift, Z4cParams, DEFAULT_ETA, Z4C_FIELDS, Z_ALPHA, Z_BETA, Z_CHI, Z_GT};
 use crate::spacetime::z4c_grid::Z4cGrid;
 use std::f64::consts::PI;
@@ -301,9 +302,23 @@ pub struct TestbedRun {
     pub eps_ko: f64,
     /// Z4c constraint damping κ₁.
     pub kappa1: f64,
+    /// κ₁/α in the place of κ₁ ([`crate::spacetime::damping::Damping::divide_by_lapse`]).
+    pub divide_by_lapse: bool,
     pub gauge: TestbedGauge,
     /// The formulation (Z4c by default; CCZ4, Z4cc and BSSN).
     pub formulation: Formulation,
+}
+
+impl TestbedRun {
+    /// The evolution's parameters.
+    pub fn params(&self) -> Z4cParams {
+        self.test.params(self.kappa1, self.gauge).with_formulation(self.formulation).with_damping_divided_by_lapse(self.divide_by_lapse)
+    }
+    /// What the constraint damping asks of the time step where the largest lapse is `alpha_max`; `None` without damping.
+    pub fn damping_load(&self, alpha_max: f64) -> Option<DampingLoad> {
+        let damping = if self.formulation.has_damping() { self.params().damping } else { return None };
+        DampingLoad::of(damping, self.test.courant() / (50 * self.rho) as f64, DampingLimit::Rk4, || alpha_max)
+    }
 }
 
 /// The grid with the test's initial data at t = 0.
@@ -398,10 +413,24 @@ fn step_prescribed_lapse(g: &mut Z4cGrid, test: Testbed, t: f64, dt: f64, params
     set_lapse(g, t + dt);
 }
 
-/// Run a testbed; `row` is called at t = 0 and every `every` crossing times. Stops early
-/// (returning the time) if the state stops being finite: the paper's "or until the code
-/// crashes".
-pub fn run(r: &TestbedRun, mut row: impl FnMut(&TestbedRow)) -> Result<(), f64> {
+/// A testbed run that did not reach its end.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ended {
+    pub t: f64,
+    /// Not finite, or a constraint damping too strong for the time step.
+    pub why: String,
+}
+
+impl std::fmt::Display for Ended {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "t = {}: {}", self.t, self.why)
+    }
+}
+
+/// Run a testbed; `row` is called at t = 0 and every `every` crossing times. Stops early if the state stops being finite
+/// (the paper's "or until the code crashes"; looked at with the output), or before a step that the constraint damping makes
+/// unstable ([`TestbedRun::damping_load`]).
+pub fn run(r: &TestbedRun, mut row: impl FnMut(&TestbedRow)) -> Result<(), Ended> {
     let mut g = initial_grid(r.test, r.rho);
     if r.formulation == Formulation::Bssn {
         // BSSN has no Θ: the robust-stability noise on it would sit unevolved in K = K̂ + 2Θ of the monitor
@@ -409,7 +438,7 @@ pub fn run(r: &TestbedRun, mut row: impl FnMut(&TestbedRow)) -> Result<(), f64> 
             *v = 0.0;
         }
     }
-    let params = r.test.params(r.kappa1, r.gauge).with_formulation(r.formulation);
+    let params = r.params();
     let dx = 1.0 / (50 * r.rho) as f64;
     let dt = r.test.courant() * dx;
     let steps_per_out = (r.every / dt).round() as usize;
@@ -418,6 +447,9 @@ pub fn run(r: &TestbedRun, mut row: impl FnMut(&TestbedRow)) -> Result<(), f64> 
     let mut step = 0usize;
     for _ in 0..n_out {
         for _ in 0..steps_per_out {
+            if let Some(why) = r.damping_load(g.largest_lapse()).and_then(|l| l.stop()) {
+                return Err(Ended { t: step as f64 * dt, why });
+            }
             if r.test == Testbed::GowdyExpanding && r.gauge == TestbedGauge::Specified {
                 step_prescribed_lapse(&mut g, r.test, step as f64 * dt, dt, &params, r.eps_ko);
             } else {
@@ -427,7 +459,7 @@ pub fn run(r: &TestbedRun, mut row: impl FnMut(&TestbedRow)) -> Result<(), f64> 
         }
         let t = step as f64 * dt;
         if !g.raw().iter().all(|v| v.is_finite()) {
-            return Err(t);
+            return Err(Ended { t, why: "non-finite state".into() });
         }
         row(&measure(r.test, &g, t));
     }
@@ -456,7 +488,7 @@ mod tests {
     fn short_runs_converge() {
         for formulation in [Formulation::Z4c, Formulation::Bssn] {
             let err = |test: Testbed, rho: usize| {
-                let r = TestbedRun { test, rho, t_end: 1.0, every: 1.0, eps_ko: 0.0, kappa1: 0.0, gauge: TestbedGauge::Specified, formulation };
+                let r = TestbedRun { test, rho, t_end: 1.0, every: 1.0, eps_ko: 0.0, kappa1: 0.0, divide_by_lapse: false, gauge: TestbedGauge::Specified, formulation };
                 let mut last = None;
                 run(&r, |row| last = Some(*row)).unwrap();
                 last.unwrap().error
@@ -508,7 +540,7 @@ mod tests {
             let h = |rho| measure(test, &initial_grid(test, rho), 0.0).hamiltonian_linf;
             let ho = (h(1) / h(2)).log2();
             let err = |rho: usize| {
-                let r = TestbedRun { test, rho, t_end: 1.0, every: 1.0, eps_ko: 0.0, kappa1: 0.0, gauge: TestbedGauge::Specified, formulation: Formulation::Z4c };
+                let r = TestbedRun { test, rho, t_end: 1.0, every: 1.0, eps_ko: 0.0, kappa1: 0.0, divide_by_lapse: false, gauge: TestbedGauge::Specified, formulation: Formulation::Z4c };
                 let mut last = None;
                 run(&r, |row| last = Some(*row)).unwrap();
                 last.unwrap().error.abs()

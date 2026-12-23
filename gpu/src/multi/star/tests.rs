@@ -431,6 +431,28 @@ fn resetting(name: &str, cell: [usize; 3], value: [f64; 5], how: FluidScheme, ex
     })
 }
 
+/// F2-a with the constraint damping κ₁/α (`Damping::divide_by_lapse`), a moving star on two levels.
+#[test]
+fn a_refined_star_with_damping_divided_by_the_lapse_matches_one_card() {
+    if !gpu_available() {
+        println!("F2 skipped: no GPU device");
+        return;
+    }
+    let case = |on: bool| {
+        let star = MovingStar { tov: Tov::solve(100.0, 2.0, STAR), position: [0.3, -0.2, 0.0], velocity: [0.2, 0.1, 0.0] };
+        Case::new(&format!("boosted star on 2 levels, damping divided by the lapse {on}"), 0.25, 3, move || {
+            let boxes = [vec![(N, 1.0, CENTRE)], vec![(N, 0.5, CENTRE)]];
+            let params = Z4cParams::default().with_damping(0.5, 0.0).with_damping_divided_by_lapse(on);
+            FluidTree::new(tree(&boxes, |x| star.at(x).0), gamma2(), |x| star.at(x).1, params, 0.1, false).unwrap()
+        })
+    };
+    let (on, off) = (case(true), case(false));
+    let (changed, total) = (differing(&on.after[2], &off.after[2]).0, on.after[2].tree.levels.iter().flatten().map(|b| b.grid.raw().len()).sum::<usize>());
+    assert!(changed > total / 4, "the option changed only {changed} values");
+    on.matches(2, about(None, 0), "one cut per box");
+    on.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+}
+
 /// F2-a, and parts of F2-b and F2-c.
 #[test]
 fn a_refined_star_in_blocks_matches_one_card() {

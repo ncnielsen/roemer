@@ -128,6 +128,7 @@ formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc" or "bssn"
 [evolution.damping]      # the Z4 formulations' constraint damping (none with bssn)
 kappa1 = 0.02
 kappa2 = 0.0
+divide_by_lapse = false  # true: κ₁/α in the place of κ₁ (below)
 
 [device]                 # where the run is computed; not part of the run's identity: a checkpoint resumes on either
 kind = "cpu"             # or "gpu": computationally equivalent results, through roemer
@@ -481,7 +482,7 @@ rho_atm = 1e-11
 **The formulation:** `[evolution] formulation` = `"z4c"` (default), `"ccz4"`, `"z4cc"` or `"bssn"`, as in the
 [benchmarks](benchmarks.md), with the constraint damping `[evolution.damping] kappa1` (0.02) and `kappa2` (0). BSSN is
 there to compare with published runs that used it (see [black holes](black-holes.md#bssn)). It has no Θ and so no
-constraint damping, which is why a run file with `formulation = "bssn"` can't also set `kappa1` or `kappa2`: you'd
+constraint damping, which is why a run file with `formulation = "bssn"` can't also set `kappa1`, `kappa2` or `divide_by_lapse`: you'd
 get an error rather than a setting that silently does nothing. Two more values are systems of their own, with their own
 tables and an excised black hole: `"gh"` ([the generalized harmonic formulation](generalized-harmonic.md)) and `"sgb"`
 ([scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md)).
@@ -577,6 +578,20 @@ is not a whole number of steps, the run ends up to half a step before or after i
 output's attribute `result` give the time reached, e.g. `completed to t = 0.25 (t_end = 0.3 is not a whole number of steps of
 0.125)`. Cosmological runs shorten their last step and end at `t_end` exactly.
 
+**Constraint damping and the time step.** The damping terms decay at the rate 2κ₁α (κ₁(2+κ₂)α for κ₂ > 0), α being the lapse. The time
+integrator can only follow a decay whose rate times the time step stays below a limit: 2.785 for black holes, light and
+cosmological runs (fourth-order Runge–Kutta), 2.512 for stars (third order). Above it the damping itself grows. `roemer check` warns when the number is above 0.8 of the limit, for a lapse of 1 (isolated bodies) or the lapse of the homogeneous universe
+(cosmological runs), and the run warns once in its log when the lapse it finds brings it there. When the number passes the limit
+itself, the run stops and gives this as its reason, in the message and in the output's `result`. (On a GPU the lapse is looked at when an observer
+or a checkpoint is due, so there the warning and the stop can come later.) A smaller `kappa1` or `courant` cures it.
+
+`divide_by_lapse = true` puts κ₁/α in the place of κ₁ in every damping term, as Alic, Kastaun & Rezzolla 2013
+(arXiv:1307.7391) do for CCZ4. The rate is then 2κ₁ everywhere. Two cases ask for it: a lapse that grows without bound, as in the
+expanding [Gowdy test](benchmarks.md), where the constant κ₁ always ends the run; and a black hole's inside,
+where α → 0 switches the usual damping off. The program never divides by α, so α = 0 is harmless, and the
+limit on the time step inside a hole is the same as far outside. The terms then depend on the slicing (they are no longer covariant in four dimensions). It works with
+`z4c`, `ccz4` and `z4cc`, for every kind of run, on the processor and the GPU.
+
 **Shift-weighted dissipation** (`[evolution] dissipation_shift_weight`, off by default): the
 Kreiss–Oliger strength along each axis xⁱ becomes σᵢ = σ₀ + c_p |βⁱ| at every point and Runge–Kutta stage, with σ₀
 the `dissipation` and βⁱ the shift of that stage. It is the dissipation of Carroll, Garey, Hirschmann, Neilsen et
@@ -651,7 +666,7 @@ processor and the GPU alike.
 
 - **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `courant` and `t_end`, and `[device]`; the
   `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
-  `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`). Observers
+  `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`, `divide_by_lapse`). Observers
   may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on
   the processor and the other way round.
 - **What must be the same:** everything that defines the state and its layout. That is `[grid]`, `[initial_data]`

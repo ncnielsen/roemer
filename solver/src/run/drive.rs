@@ -4,6 +4,9 @@
 //! 1. decide whether to stop or to checkpoint (`s > first`);
 //! 2. [`System::sync`] (the GPU: everything on the first and last step, at a checkpoint or when an observer is
 //!    due; otherwise what the per-step observers need);
+//!    When everything is up to date, the constraint damping is compared with what the time step allows
+//!    ([`System::damping_load`]): one warning in the log, at most once, near the integrator's limit; above the limit the run stops with
+//!    that reason, after the observers, as at 8;
 //! 3. a due checkpoint: if [`System::non_finite`], log and skip (or fail: [`Policy`]); else write it and the output,
 //!    and return at a stop;
 //! 4. [`Observer::every_step`] for every observer;
@@ -119,6 +122,7 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
     let any_every_step = slots.iter().any(|sl| sl.obs.has_every_step());
     let (mut last_write, mut last_ck) = (Instant::now(), Instant::now());
     let mut last_kept = false;
+    let mut damping_warned = false;
     for s in first..=steps {
         let t = sys.time_at(s).unwrap_or_else(|| clock.t(s));
         env.t = t;
@@ -135,6 +139,11 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
         sys.sync(s, fresh, step_need)?;
         if sys.on_device() {
             env.times.add("download", t0);
+        }
+        let load = if fresh { sys.damping_load(clock.dt) } else { None };
+        if !damping_warned && let Some(w) = load.and_then(|l| l.warning()) {
+            env.log(&format!("{}: t = {t}: {w}", env.name));
+            damping_warned = true;
         }
         // a state that is not finite is never written: the last good checkpoint stays (the check below then stops
         // the run)
@@ -235,6 +244,14 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
         }
         if fresh && !sys.quick_finite() {
             let e = sys.on_non_finite(env);
+            env.out.set_attr("result", e.message());
+            write_output(env, spec)?;
+            return Err(e);
+        }
+        // a step that the constraint damping makes unstable is not taken: the run would end with values that are not finite
+        // a little later, without a reason
+        if s < steps && let Some(why) = load.and_then(|l| l.stop()) {
+            let e = crate::Error::numerics(format!("stopped at t = {t}: {why}"));
             env.out.set_attr("result", e.message());
             write_output(env, spec)?;
             return Err(e);

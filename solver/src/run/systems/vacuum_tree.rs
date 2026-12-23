@@ -20,6 +20,7 @@ use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
 use crate::run::runfile::{ObserveSpec, RunFile};
+use crate::spacetime::damping::{DampingLimit, DampingLoad};
 use crate::run::runner::{box_at, half_width, key_f64, key_usize, waves_columns, waves_row, Backend, RefinedStepper, SharedTagger};
 use std::time::Instant;
 
@@ -72,6 +73,11 @@ impl VacuumTree {
     }
 }
 
+/// The largest lapse on the boxes of `r`.
+pub(crate) fn largest_lapse(r: &RefinedTree) -> f64 {
+    r.levels.iter().flatten().fold(f64::NEG_INFINITY, |m, b| m.max(b.grid.largest_lapse()))
+}
+
 impl System for VacuumTree {
     fn kind(&self) -> SystemKind {
         SystemKind::VacuumTree
@@ -121,6 +127,9 @@ impl System for VacuumTree {
     }
     fn quick_finite(&self) -> bool {
         self.r.levels.iter().flatten().all(|n| n.grid.raw().iter().all(|v| v.is_finite()))
+    }
+    fn damping_load(&self, dt: f64) -> Option<DampingLoad> {
+        DampingLoad::of(self.params.damping, dt, DampingLimit::Rk4, || largest_lapse(&self.r))
     }
     fn non_finite(&self) -> Option<String> {
         let older_ok = (0..self.r.levels.len()).all(|l| (0..self.r.levels[l].len()).all(|i| self.r.older(l, i).is_none_or(|o| o.iter().all(|v| v.is_finite()))));

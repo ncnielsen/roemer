@@ -322,25 +322,7 @@ impl Formulation {
 #[deprecated(since = "0.10.0", note = "use `Formulation`")]
 pub type Scheme = Formulation;
 
-/// Constraint damping of the Z4 formulations (Gundlach et al. 2005; run-file keys `[evolution.damping] kappa1`, `kappa2`):
-/// κ₁ ≥ 0 damps the constraints at the rate of about κ₁, κ₂ adjusts the Θ equation. BSSN has none (both 0).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Damping {
-    pub kappa1: f64,
-    pub kappa2: f64,
-}
-
-impl Damping {
-    /// No damping (κ₁ = κ₂ = 0), as BSSN.
-    pub const NONE: Damping = Damping { kappa1: 0.0, kappa2: 0.0 };
-}
-
-impl Default for Damping {
-    /// κ₁ = 0.02, κ₂ = 0.
-    fn default() -> Self {
-        Damping { kappa1: 0.02, kappa2: 0.0 }
-    }
-}
+pub use super::damping::{Damping, DampingLimit, DampingLoad};
 
 /// The lapse condition (run-file key `[gauge] lapse`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -460,7 +442,7 @@ impl Gauge {
 pub struct Z4cParams {
     /// Z4c (default), CCZ4, Z4cc or BSSN.
     pub formulation: Formulation,
-    /// κ₁, κ₂ (BSSN ignores them; the run-file reader sets 0 for it).
+    /// κ₁, κ₂, and whether κ₁ is divided by the lapse (BSSN ignores them; the run-file reader sets 0 for it).
     pub damping: Damping,
     /// Lapse and shift conditions.
     pub gauge: Gauge,
@@ -481,7 +463,12 @@ impl Z4cParams {
 
     /// With the damping κ₁, κ₂.
     pub fn with_damping(self, kappa1: f64, kappa2: f64) -> Self {
-        Self { damping: Damping { kappa1, kappa2 }, ..self }
+        Self { damping: Damping { kappa1, kappa2, ..self.damping }, ..self }
+    }
+
+    /// With κ₁/α in the place of κ₁ ([`Damping::divide_by_lapse`]).
+    pub fn with_damping_divided_by_lapse(self, divide_by_lapse: bool) -> Self {
+        Self { damping: Damping { divide_by_lapse, ..self.damping }, ..self }
     }
 
     /// With this gauge.
@@ -582,6 +569,8 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
     at.copy_from_slice(&u[Z_AT..Z_AT + 6]);
     let (khat, theta, alpha) = (u[Z_KHAT], if bssn { 0.0 } else { u[Z_THETA] }, u[Z_ALPHA]);
     let (kappa1, dtheta) = if bssn { (0.0, [0.0; 3]) } else { (p.damping.kappa1, d.dtheta) };
+    // (with κ₁/α the product with the lapse is κ₁: `Damping::split`)
+    let (k_in, k_alpha, k_out) = Damping { kappa1, ..p.damping }.split(alpha);
     let gam = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
     let beta = [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]];
     let ktr = khat + 2.0 * theta;
@@ -662,10 +651,13 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
         r[Z_AT + c] = chi * (x[c] - g(i, j) * x_tr / 3.0) + alpha * (ktr * a(i, j) - 2.0 * aak) + lie_a
             - 2.0 / 3.0 * a(i, j) * div_beta;
     }
-    r[Z_KHAT] = -lap_alpha + alpha * (aa + ktr * ktr / 3.0) + kappa1 * (1.0 - p.damping.kappa2) * alpha * theta
+    r[Z_KHAT] = -lap_alpha + alpha * (aa + ktr * ktr / 3.0) + kappa1 * (1.0 - p.damping.kappa2) * k_alpha * theta
         + 4.0 * PI * alpha * (m.s + m.rho);
     if !bssn {
-        r[Z_THETA] = 0.5 * alpha * (rscalar - aa + 2.0 / 3.0 * ktr * ktr - 2.0 * kappa1 * (2.0 + p.damping.kappa2) * theta - 16.0 * PI * m.rho);
+        r[Z_THETA] = 0.5 * alpha * (rscalar - aa + 2.0 / 3.0 * ktr * ktr - 2.0 * k_in * (2.0 + p.damping.kappa2) * theta - 16.0 * PI * m.rho);
+        if p.damping.divide_by_lapse {
+            r[Z_THETA] -= k_out * (2.0 + p.damping.kappa2) * theta;
+        }
     }
     for i in 0..3 {
         let mut v = 0.0;
@@ -680,7 +672,7 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
         }
         v += 2.0 / 3.0 * gam_d[i] * div_beta;
         v -= (0..3).map(|k| gam_d[k] * d.dbeta[k][i]).sum::<f64>();
-        v -= 2.0 * alpha * kappa1 * (gam[i] - gam_d[i]);
+        v -= 2.0 * k_alpha * kappa1 * (gam[i] - gam_d[i]);
         r[Z_GAM + i] = v;
     }
     match p.gauge.lapse {
@@ -829,18 +821,21 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
     }
     let aa: f64 = (0..3).map(|i| (0..3).map(|j| a(i, j) * a_up[i][j]).sum::<f64>()).sum();
     let div_beta = d.dbeta[0][0] + d.dbeta[1][1] + d.dbeta[2][2];
-    let (k1, k2) = (p.damping.kappa1, p.damping.kappa2);
+    let k2 = p.damping.kappa2;
+    // k1: inside the brackets that α multiplies; k_out: κ₁/α's own terms, already multiplied (`Damping::split`)
+    let (k1, _, k_out) = p.damping.split(alpha);
 
     let mut r = [0.0; Z4C_FIELDS];
     r[Z_CHI] = 2.0 / 3.0 * chi * (alpha * (kd + 2.0 * s * theta) - div_beta);
     // Θ
     let zt_term: f64 = (0..3).map(|i| zt[i] * (alpha * dchi[i] - chi * dal[i])).sum();
-    let dtheta = alpha
+    let mut dtheta = alpha
         * (kd * kd / 3.0 - (1.0 - 4.0 / 3.0 * s) * kd * theta - k1 * (2.0 + k2) * theta - 2.0 / 3.0 * s * theta * theta - 0.5 * aa + 0.5 * tr_rhat)
         + zt_term
         - 8.0 * PI * alpha * m.rho;
     // the paper's K
-    let damp_k = if s == 0.0 { -3.0 * k1 * (1.0 + k2) } else { k1 * (1.0 - k2) };
+    let damp_k_of = |k: f64| if s == 0.0 { -3.0 * k * (1.0 + k2) } else { k * (1.0 - k2) };
+    let damp_k = damp_k_of(k1);
     let zt_dchi: f64 = (0..3).map(|i| zt[i] * dchi[i]).sum();
     let mut lap = 0.0;
     for i in 0..3 {
@@ -849,11 +844,15 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
             lap += ginv(i, j) * (-chi * ddal(i, j) + 0.5 * dchi[i] * dal[j] + alpha * (1.0 - s) * rhat[i][j]);
         }
     }
-    let dk = alpha
+    let mut dk = alpha
         * ((1.0 - 2.0 / 3.0 * s) * kd * kd - 2.0 * (1.0 - 5.0 / 3.0 * s) * kd * theta + damp_k * theta + 4.0 / 3.0 * s * theta * theta + s * aa
             + 2.0 * (1.0 - s) * c * zt_dchi)
         + lap
         + 4.0 * PI * alpha * (m.s + m.rho - 4.0 * (1.0 - s) * m.rho);
+    if p.damping.divide_by_lapse {
+        dtheta -= k_out * (2.0 + k2) * theta;
+        dk += damp_k_of(k_out) * theta;
+    }
     r[Z_THETA] = dtheta;
     r[Z_KHAT] = dk - 2.0 * (1.0 - s) * dtheta;
     // γ̃ and Ã
@@ -889,6 +888,9 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
             v -= ghat_c[j] * d.dbeta[j][i];
         }
         v -= 2.0 * alpha * c * (2.0 / 3.0 * kd + 4.0 / 3.0 * s * theta + k1) * zt[i];
+        if p.damping.divide_by_lapse {
+            v -= 2.0 * c * k_out * zt[i];
+        }
         v -= (0..3).map(|j| 16.0 * PI * alpha * ginv(i, j) * m.s_i[j]).sum::<f64>();
         v += 2.0 / 3.0 * ghat_c[i] * div_beta;
         r[Z_GAM + i] = v;
@@ -951,6 +953,42 @@ mod tests {
         u[Z_BETA + 1] = 0.02 * x[0] * x[2];
         u[Z_BETA + 2] = -0.03 * (0.5 * x[0]).sin();
         u
+    }
+
+    /// κ₁/α (`Damping::divide_by_lapse`): the right-hand side is that of the constant κ₁' = κ₁/α at the point (Alic et al.
+    /// 2013), for every formulation with damping, with Θ ≠ 0 and Γ̂ ≠ Γ̃; without the option κ₁/α = κ₁ only where α = 1.
+    #[test]
+    fn damping_divided_by_the_lapse_is_the_damping_with_kappa1_over_alpha() {
+        let (mut u, mut d) = generic_point();
+        u[Z_THETA] = 0.07;
+        d.dtheta = [0.02, -0.05, 0.03];
+        (0..3).for_each(|i| u[Z_GAM + i] += [0.11, -0.06, 0.04][i]);
+        let adv = [0.0; Z4C_FIELDS];
+        for f in Formulation::ALL.into_iter().filter(|f| f.has_damping()) {
+            for alpha in [1.0, 0.3, 1e-6, 40.0] {
+                u[Z_ALPHA] = alpha;
+                let base = Z4cParams::default().with_formulation(f);
+                let on = z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &base.with_damping(0.4, 0.3).with_damping_divided_by_lapse(true));
+                let equal = z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &base.with_damping(0.4 / alpha, 0.3));
+                let off = z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &base.with_damping(0.4, 0.3));
+                let largest = equal.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+                let far = |a: &[f64; Z4C_FIELDS]| a.iter().zip(&equal).fold(0.0f64, |m, (a, b)| m.max((a - b).abs())) / largest;
+                println!("{f:?}, lapse {alpha}: divided by the lapse {:.1e}, without {:.1e} of the largest value", far(&on), far(&off));
+                assert!(far(&on) < 1e-13 && (alpha == 1.0 || far(&off) > 1e-3), "{f:?}, lapse {alpha}: {:e}", far(&on));
+            }
+            // where the lapse is zero nothing is divided by it, and Θ and Γ̃ⁱ decay at their full rates
+            u[Z_ALPHA] = 0.0;
+            let p = Z4cParams::default().with_formulation(f).with_damping(0.4, 0.3).with_damping_divided_by_lapse(true);
+            let on = z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &p);
+            let none = z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &p.with_damping(0.0, 0.0));
+            assert!(on.iter().all(|v| v.is_finite()), "{f:?}: not finite at zero lapse");
+            assert!((on[Z_THETA] - none[Z_THETA] + 0.4 * 2.3 * u[Z_THETA]).abs() < 1e-15, "{f:?}: Θ at zero lapse");
+            assert!((0..3).all(|i| on[Z_GAM + i] != none[Z_GAM + i]), "{f:?}: Γ̃ at zero lapse");
+        }
+        // BSSN has nothing to divide
+        let b = Z4cParams::default().with_formulation(Formulation::Bssn);
+        u[Z_ALPHA] = 0.3;
+        assert_eq!(z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &b), z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &b.with_damping_divided_by_lapse(true)));
     }
 
     /// The fields of [`generic_fields`] at a point x0 with their derivatives (central differences of the smooth

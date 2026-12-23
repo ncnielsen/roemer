@@ -22,6 +22,7 @@
 
 use super::point_star::Tracers;
 use super::tree;
+use super::vacuum_tree::largest_lapse;
 use crate::run::checkpoint::{Checkpoint, Section};
 use crate::hydro::fluid_budget::FluidBudget;
 use crate::hydro::fluid_cells::CellFluid;
@@ -36,6 +37,7 @@ use crate::run::Env;
 use crate::run::runfile::{ObserveSpec, RunFile};
 use crate::run::runner::refined_fluid::{first_non_finite_at, follow_targets, horizon_cadence, non_finite_anywhere, parse_pending, point_source, resumed_excision_radius, BUDGET_PENDING, EXCISION_RADIUS, FLUID_INTERVENTIONS, HORIZON_CENTRES};
 use crate::run::runner::{box_at, key_f64, key_usize, waves_columns, waves_row, Backend, RefinedFluidStepper};
+use crate::spacetime::damping::{DampingLimit, DampingLoad};
 use std::path::{Path, PathBuf};
 
 /// The system.
@@ -191,6 +193,10 @@ impl System for FluidTreeSystem {
     }
     fn quick_finite(&self) -> bool {
         self.ft.tree.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite())) && self.ft.fluids.iter().flatten().all(|f| f.u.iter().flatten().all(|v| v.is_finite()))
+    }
+    fn damping_load(&self, dt: f64) -> Option<DampingLoad> {
+        let damping = if self.ft.cowling { return None } else { self.ft.params.damping };
+        DampingLoad::of(damping, dt, DampingLimit::Rk3, || largest_lapse(&self.ft.tree))
     }
     fn non_finite(&self) -> Option<String> {
         // the whole state (every box's spacetime, its parent's earlier state, the fluid's conserved and primitive

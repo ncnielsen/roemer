@@ -30,6 +30,9 @@ pub(super) fn find(root: &toml::Table, rf: &RunFile) -> Vec<String> {
     if given("gauge", "eta") && rf.gauge.params.gauge.shift.eta().is_none() {
         found.push("[gauge] eta has no effect with this shift (it damps the Gamma driver, shift = \"gamma-driver\"): leave it out".into());
     }
+    if rf.gauge.params.damping.divide_by_lapse && rf.gauge.params.damping.kappa1 == 0.0 {
+        found.push("[evolution.damping] divide_by_lapse has no effect with kappa1 = 0 (there is no damping to divide): leave it out, or give a kappa1".into());
+    }
     // these kinds bring their own lapse and shift and have no others to choose from
     if given("gauge", "initial") && ["tov", "stars", "boson_star", "proca_star"].contains(&kind) {
         found.push(format!("[gauge] initial has no effect with kind = \"{kind}\": the run starts with the lapse and shift of the initial data; leave it out"));

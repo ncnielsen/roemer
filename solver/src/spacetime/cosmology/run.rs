@@ -42,6 +42,7 @@ use crate::run::registry::{BuiltObserver, FillCx, InitialData, ObserverArgs, Phy
 use crate::run::system::{NanAtCheckpoint, Policy, Progress};
 use crate::run::{Env, Need, ObserveCx, Observer, ObserverSlot, Restore, SlotLayout, StepFailure, System, SystemKind, SystemView};
 use crate::run::runfile::{InitialDataSpec, RunFile};
+use crate::spacetime::damping::{DampingLimit, DampingLoad};
 use std::path::Path;
 
 /// The initial-data kinds of a cosmological run.
@@ -276,6 +277,14 @@ pub fn schedule(gauge: &CosmoGauge, h: f64, courant: f64, hubble_courant: f64, t
     (taus, dts)
 }
 
+/// The largest load of the constraint damping over a run's steps, with the lapse of the homogeneous universe (a_ref).
+pub fn expected_damping_load(rf: &RunFile) -> Option<DampingLoad> {
+    let spec = CosmologySpec::of(rf).ok()?;
+    let (taus, dts) = schedule(&spec.gauge, spec.length / rf.grid.points as f64, rf.evolution.courant, spec.hubble_courant, rf.evolution.t_end);
+    let loads = taus.iter().zip(&dts).filter_map(|(tau, dt)| DampingLoad::of(rf.gauge.params.damping, *dt, DampingLimit::Rk4, || spec.gauge.a_ref(*tau)));
+    loads.max_by(|a, b| a.number().total_cmp(&b.number()))
+}
+
 /// `roemer check`'s line for a cosmological run: the box, the physics, the steps, the memory.
 pub fn describe(rf: &RunFile) -> String {
     let spec = match CosmologySpec::of(rf) {
@@ -321,7 +330,7 @@ pub fn memory_gb(rf: &RunFile) -> f64 {
 /// The evolver a cosmological run file starts from.
 pub fn initial_state(rf: &RunFile, spec: &CosmologySpec) -> CosmoEvolver {
     let p = rf.gauge.params;
-    let params = super::cosmo_params(p.formulation, p.damping.kappa1, p.damping.kappa2);
+    let params = super::cosmo_params(p.formulation, p.damping.kappa1, p.damping.kappa2).with_damping_divided_by_lapse(p.damping.divide_by_lapse);
     let mut ev = match &spec.bump {
         Some(b) => super::initial::bump(rf.grid.points, spec.length, b, params, rf.evolution.dissipation, spec.gauge),
         None => build(rf.grid.points, spec.length, spec.curvature.as_ref(), params, rf.evolution.dissipation, spec.gauge),
@@ -412,6 +421,10 @@ impl System for CosmoSystem {
     }
     fn quick_finite(&self) -> bool {
         self.ev.tau.is_finite() && self.ev.grid.raw().iter().all(|v| v.is_finite())
+    }
+    fn damping_load(&self, dt: f64) -> Option<DampingLoad> {
+        let step = self.dts.get(self.ev.steps).copied().unwrap_or(dt);
+        DampingLoad::of(self.ev.params.damping, step, DampingLimit::Rk4, || self.ev.grid.largest_lapse())
     }
     fn non_finite(&self) -> Option<String> {
         (!self.quick_finite()).then(String::new)

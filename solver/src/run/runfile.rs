@@ -49,6 +49,7 @@
 //! [evolution.damping]      # the Z4 formulations' constraint damping (not with bssn)
 //! kappa1 = 0.02
 //! kappa2 = 0.0
+//! divide_by_lapse = false    # true: κ₁/α in the place of κ₁
 //! [device]                 # where the run is computed: not part of the checkpoint identity
 //! kind = "cpu"             # "gpu": evolve on the graphics card (through roemer), computationally equivalent
 //! # ram_expansion = "auto"   # RAM expansion (gpu, stars on refinement trees): work arrays pooled, coarse boxes in host memory if needed
@@ -761,6 +762,26 @@ pub struct GaugeSpec {
     /// `eta` given with a shift that has none (harmonic, frozen): not used by the evolution, kept only because the
     /// checkpoint identities (v1 and v2) print η for every shift, so that those of such runs stay as they were.
     pub unused_eta: Option<f64>,
+}
+
+impl RunFile {
+    /// What a user should know before running the file: a constraint damping too strong for the time step, with the largest
+    /// lapse the run is expected to reach (1 around isolated bodies, the homogeneous universe's in a cosmological run).
+    /// The run itself compares again with the lapse it finds.
+    pub fn warnings(&self) -> Vec<String> {
+        use crate::spacetime::damping::{DampingLimit, DampingLoad};
+        let e = &self.evolution;
+        if e.cowling {
+            return Vec::new();
+        }
+        let load = if crate::spacetime::cosmology::run::is_cosmological(self) {
+            crate::spacetime::cosmology::run::expected_damping_load(self)
+        } else {
+            let limit = if self.initial_data.is_star() { DampingLimit::Rk3 } else { DampingLimit::Rk4 };
+            DampingLoad::of(self.gauge.params.damping, e.courant * self.grid.spacing, limit, || 1.0)
+        };
+        load.and_then(|l| l.warning()).into_iter().collect()
+    }
 }
 
 impl GaugeSpec {
@@ -1746,15 +1767,19 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     let dt = match ev.get("damping") {
         None => &empty,
         Some(toml::Value::Table(t)) => t,
-        Some(_) => return Err("[evolution.damping] must be a table (kappa1, kappa2)".into()),
+        Some(_) => return Err("[evolution.damping] must be a table (kappa1, kappa2, divide_by_lapse)".into()),
     };
-    check_keys(dt, "evolution.damping", &["kappa1", "kappa2"])?;
+    check_keys(dt, "evolution.damping", &["kappa1", "kappa2", "divide_by_lapse"])?;
     let damping = if formulation.has_damping() {
         let d = Damping::default();
-        Damping { kappa1: num(dt, "evolution.damping", "kappa1", Some(d.kappa1))?, kappa2: num(dt, "evolution.damping", "kappa2", Some(d.kappa2))? }
+        let divide_by_lapse = match dt.get("divide_by_lapse") {
+            None => d.divide_by_lapse,
+            Some(v) => v.as_bool().ok_or("[evolution.damping] divide_by_lapse: true or false")?,
+        };
+        Damping { kappa1: num(dt, "evolution.damping", "kappa1", Some(d.kappa1))?, kappa2: num(dt, "evolution.damping", "kappa2", Some(d.kappa2))?, divide_by_lapse }
     } else {
         // BSSN has no Θ and so no constraint damping: a κ would be silently ignored
-        if let Some(k) = ["kappa1", "kappa2"].into_iter().find(|k| dt.contains_key(*k)) {
+        if let Some(k) = ["kappa1", "kappa2", "divide_by_lapse"].into_iter().find(|k| dt.contains_key(*k)) {
             return Err(format!("[evolution.damping] {k}: BSSN (formulation = \"bssn\") has no constraint damping"));
         }
         Damping::NONE
@@ -2147,6 +2172,38 @@ radius = 10.0
         assert!(format!("{:?}", r).contains("ko_shift_weight: 1.5"));
         assert!(with("-1.0").unwrap_err().contains("use 0 ≤ dissipation_shift_weight ≤ 10"));
         assert!(with("\"third\"").unwrap_err().contains("a number, or \"8/3\""));
+    }
+
+    /// `[evolution.damping] divide_by_lapse`: off when not given; a file without it keeps its checkpoint identities, one with
+    /// it has others; refused by name with BSSN, with kappa1 = 0, and when it is not true or false.
+    #[test]
+    fn damping_divided_by_the_lapse_is_read() {
+        let v3 = upgrade::upgrade_2_to_3(EXAMPLE).unwrap().text;
+        let with = |formulation: &str, keys: &str| {
+            let mut t: toml::Table = v3.parse().unwrap();
+            let ev = t["evolution"].as_table_mut().unwrap();
+            ev.insert("formulation".into(), formulation.into());
+            ev.insert("damping".into(), toml::Value::Table(keys.parse().unwrap()));
+            parse(&t.to_string())
+        };
+        let base = with("z4c", "kappa1 = 0.05").unwrap();
+        assert!(!base.gauge.params.damping.divide_by_lapse && !format!("{base:?}").contains("divide_by_lapse"));
+        assert_eq!(with("z4c", "kappa1 = 0.05\ndivide_by_lapse = false").unwrap(), base);
+        use crate::run::checkpoint::{identity, identity_v1};
+        for f in ["z4c", "ccz4", "z4cc"] {
+            let (off, on) = (with(f, "kappa1 = 0.05").unwrap(), with(f, "kappa1 = 0.05\ndivide_by_lapse = true").unwrap());
+            assert!(on.gauge.params.damping.divide_by_lapse && on.gauge.params.damping.kappa1 == 0.05);
+            assert_eq!(identity::numerics(&on), identity::numerics(&off).replace("kappa2 = 0.0\n", "kappa2 = 0.0\ndivide_by_lapse = true\n"));
+            assert_ne!(identity_v1::run_file(&on), identity_v1::run_file(&off));
+            let (on, off) = (identity::Identity::without_inputs(&on), identity::Identity::without_inputs(&off));
+            for e in [on.may_resume(&off).unwrap_err(), off.may_resume(&on).unwrap_err()] {
+                assert!(e.contains("the numerics differ (") && e.contains(" divide_by_lapse)") && !e.contains("kappa") && !e.contains("eta"), "{e}");
+            }
+            on.may_branch(&off).unwrap();
+        }
+        assert!(with("bssn", "divide_by_lapse = true").unwrap_err().contains("[evolution.damping] divide_by_lapse: BSSN"));
+        assert!(with("z4c", "kappa1 = 0.0\ndivide_by_lapse = true").unwrap_err().contains("divide_by_lapse has no effect with kappa1 = 0"));
+        assert!(with("z4c", "divide_by_lapse = 1").unwrap_err().contains("divide_by_lapse: true or false"));
     }
 
     #[test]

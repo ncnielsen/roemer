@@ -3,6 +3,7 @@
 //!
 //! - [`z4c`]: the variables, conversion from and to ADM, the formulation ([`z4c::Formulation`]), the gauge
 //!   ([`z4c::Gauge`], [`z4c::Lapse`], [`z4c::Shift`]) and the upwind stencils.
+//! - [`damping`]: the constraint damping of the Z4 formulations and the time step it allows.
 //! - [`z4c_grid`]: [`z4c_grid::Z4cGrid`], Z4c on one grid (fourth-order finite differences, Kreiss–Oliger
 //!   dissipation, Sommerfeld/NewRad boundaries), with the constraints and the ADM quantities.
 //! - [`matter`]: the [`matter::Matter`] trait through which gravity sees any matter, with the built-in Maxwell field
@@ -17,6 +18,7 @@
 
 pub mod boundary;
 pub mod cosmology;
+pub mod damping;
 pub mod gh;
 pub mod hyperboloidal;
 pub mod linear;

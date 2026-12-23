@@ -524,6 +524,11 @@ impl Z4cGrid {
     pub fn n(&self) -> usize { self.n }
     pub fn h(&self) -> f64 { self.h }
     pub fn raw(&self) -> &[f64] { &self.data }
+    /// The largest lapse on the grid (values that are not finite do not count).
+    pub fn largest_lapse(&self) -> f64 {
+        let fields = self.data.len() / self.dims().iter().product::<usize>();
+        self.data.iter().skip(Z_ALPHA).step_by(fields).filter(|a| a.is_finite()).fold(f64::NEG_INFINITY, |m, a| m.max(*a))
+    }
     pub fn raw_mut(&mut self) -> &mut [f64] { &mut self.data }
 
     /// Coordinate of index i: x = i·h (periodic, period n·h) or grid-centred.

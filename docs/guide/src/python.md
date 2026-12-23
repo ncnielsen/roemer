@@ -66,7 +66,8 @@ refused as the first argument.
 - `memory_gb`: the processor memory the run needs, and `available_gb`, what this machine has;
 - `device`, `observers` (their kinds in order), `sections` (tables such as `neutrinos`);
 - `warnings`: problems that do not stop the check (more memory than the machine has, then the boxes are not laid
-  out; a GPU file on a machine without a GPU, which `nr.run` then runs on the processor); `notes`: what the
+  out; a GPU file on a machine without a GPU, which `nr.run` then runs on the processor; a constraint damping too strong
+  for the time step); `notes`: what the
   reader says about the file (that it is format 2, for example);
 - `description`: what `roemer check` prints; `str(c)` is `"format 3: "` (or `"format 2: "`) and the description. `c.as_dict()` gives every field as a `dict`.
 

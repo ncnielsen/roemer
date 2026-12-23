@@ -173,6 +173,11 @@ pub trait System {
     fn sync(&mut self, s: usize, fresh: bool, need: Need) -> Result<(), String>;
     /// The per-step check (each system's own, as before).
     fn quick_finite(&self) -> bool;
+    /// What the constraint damping asks of the time step from here (`dt`: the clock's), with the largest lapse of the
+    /// processor's copy, which the loop has just brought up to date; `None` for a system without such damping.
+    fn damping_load(&self, _dt: f64) -> Option<crate::spacetime::damping::DampingLoad> {
+        None
+    }
     /// Where the state a checkpoint holds is not finite: `Some(where)` (may be empty), else `None`.
     fn non_finite(&self) -> Option<String>;
     /// Bring up to date what only a checkpoint before step `s` reads (after [`Self::sync`], before [`Self::non_finite`]).

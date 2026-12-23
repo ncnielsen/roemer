@@ -48,7 +48,7 @@ const EVOLUTION: &[KeySpec] = &[
     k("dissipation_shift_weight", Number, "c_p, or \"8/3\""),
     k("cowling", Bool, ""),
     k("formulation", Text, "\"z4c\", \"ccz4\", \"z4cc\", \"bssn\""),
-    k("damping", Table, "[evolution.damping]: kappa1, kappa2"),
+    k("damping", Table, "[evolution.damping]: kappa1, kappa2, divide_by_lapse"),
 ];
 const DEVICE: &[KeySpec] = &[
     k("kind", Text, "\"cpu\" or \"gpu\""),
