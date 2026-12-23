@@ -23,3 +23,22 @@ If one misses: it is not the repair as it stands, and that is reported; no other
 **What a pass would not show:** that the noise at the edges of the refinement boxes and the gauge wave stay as well damped (√χ is 0.7 at r of about 2 M), or anything about a binary.
 
 **Stopping rule.** One run each; no mark is moved.
+
+(The time in the first line is wrong: the plan was committed at 18:30, before the start at 18:31.)
+
+# Result (23 December 2026, 18:50): PASSED, all three marks
+
+| run | cells, ε | t = 20 | 40 | 60 | 100 | mark | without the change |
+|---|---|---|---|---|---|---|---|
+| W64 | 6.4, 0.5 | 0.0017 | **0.0064** | | | ≤ 0.05 at 40: met | 1.775 |
+| W100 | 10, 0.5 | 0.0002 | 0.0005 | 0.0030 | **0.0142** | ≤ 0.05 at 100: met | 0.225 |
+| W80 | 8, 0.1 | 0.0009 | 0.0010 | 0.0007 | **0.0041** | ≤ 0.05 at 100: met | 0.182 |
+| W57 | 5.7, 0.1 | 0.0016 | 0.0023 | **0.0067** | | ≤ half of 0.462 at 60: met | 0.462; ε = 0 (Z57): 0.0147 |
+| W40 | 4, 0.1 | 0.0040 | **0.071** | | | none; predicted above 0.1: **prediction missed** | 0.393; ε = 0 (Z40): 0.111 |
+
+- No run stopped. Irreducible mass: W64 0.8636 against 0.8699 at t = 40 (0.7 % apart, limit 2 %); W80 1.0679 and 1.0681 at t = 32, W100 1.3366 and 1.3368 at t = 12, the last times with a horizon (it outgrows the small finest box after that).
+- With the switch off the program gives the track of R0 to the last bit (to t = 2).
+- At 8 cells the hole is now quieter (0.004) than at 10 cells with the plain dissipation of 0.1 (0.009 to 0.016). At 5.7 and 4 cells it moves less than with no dissipation at all.
+- **Still moving:** W100's speed at the end is 0.0003 and rising slowly; at 4 cells the hole still starts (0.071 at 40, speed 0.005). The change lowers the drive; it does not remove the instability of a hole that is resolved too coarsely.
+  "At least 10 cells per mass" stays.
+- Not shown: what it does to the short waves at the boxes' edges, to the gauge wave, to a binary, or to the waves. One place, one grid spacing, one spin direction for three of the runs.
