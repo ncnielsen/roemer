@@ -425,5 +425,5 @@ Marks fixed on 23 December 2026, before the code.
   `tov_tracers_fields`), in the line for "the other files" only: it is over the bytes of the 3D output and of the failure snapshots, and those now carry `output_format`. With the
   two lines that write the attribute taken out, all six passed as recorded before; with them the snapshot is 50 bytes longer. The digests of the results did not change in any case, nor did the
   identity tests, `fluid_options_golden` and `run_loop`. The rest holds: no line that computes a value changed (read from the diff); the whole workspace compiles with all tests, examples and
-  research crates, and the GPU crate with `hip` and `emulate`; 13 emulated tests of the GPU functions that were wrapped pass. Nothing was run on a real card. The lists are recorded for this branch alone,
+  research crates, and the GPU crate with `hip` and `emulate`; 12 emulated tests of the GPU functions that were wrapped pass. Nothing was run on a real card. The lists are recorded for this branch alone,
   since the option for the algebraic constraints was not merged yet: record them once more after that merge.
