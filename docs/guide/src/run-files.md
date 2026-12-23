@@ -593,8 +593,8 @@ curvature are those of the plain step; the physical metric γ̃ᵢⱼ/χ changes
   GPU (also on several cards and with RAM expansion). `formulation = "gh"` and `"sgb"` have no such variables and refuse the key, and so
   does `cowling = true`.
 - It is done once per step of each box, after its boundary band is filled and before finer boxes, the parent or the fluid read the box.
-  Some codes do it after every Runge–Kutta substep instead (Hilditch et al. 2013, arXiv:1212.2901, name one of each kind). For the fluids' integrator that
-  would lower the order in time from 3 to 2.
+  Some codes do it after every Runge–Kutta substep instead (Hilditch et al. 2013, arXiv:1212.2901, name one of each kind). In the fluids'
+  integrator (third order in time), whose stages enter the later sums, that would add an error of second order, a small one in our test.
 - Points that a box takes from its parent when it moves are interpolated; they satisfy the two constraints again after the box's next step.
 - When it helps: noise that violates them grows without limit otherwise ([benchmarks](benchmarks.md#with-the-algebraic-constraints-imposed)).
 - The key is part of the numerics: a checkpoint of a run without it does not resume with it, but a branch may switch it on or off.

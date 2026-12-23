@@ -1,7 +1,7 @@
 //! Convergence with the algebraic constraints det γ̃ = 1 and tr Ã = 0 imposed after every step (run-file key `[evolution]
 //! impose_algebraic_constraints`, `spacetime::algebraic`): the problems of `convergence_formulations.rs` for all four
-//! formulations with the same thresholds, each beside the run without the option, and the stars' third-order integrator, whose
-//! order a projection after every substep would lower to 2.
+//! formulations with the same thresholds, each beside the run without the option, and the stars' third-order integrator, to which
+//! the same operation after every substep would add an error of second order.
 //!
 //! `cargo test --release -p numerical-relativity --test convergence_algebraic -- --nocapture`
 
@@ -167,12 +167,13 @@ fn the_stars_integrator_keeps_its_order_in_time() {
     assert!(o[1] > 2.7, "{o:?}");
 }
 
-/// Why after a step and not after a substep: the same TVD RK3 in vacuum with the operation after every substep, whose result enters the later
-/// sums, beside the one after the step.
+/// Why after a step and not after a substep: in the TVD RK3, whose stages enter the later sums, the operation after every substep adds an error
+/// of second order. It is small (on these data 2 % of the integrator's own at the smallest step), so the order seen here is 3 either way; the
+/// difference between the two choices shows it: it falls as Δt², where two methods of third order would differ by Δt³.
 #[test]
-fn imposed_after_every_substep_the_stars_integrator_would_lose_an_order() {
+fn imposing_after_every_substep_adds_a_second_order_error() {
     let run = |every: bool| {
-        orders_in_time(move |steps| {
+        move |steps: usize| {
             let (mut g, params, dt) = (distorted_grid(), Z4cParams::default(), 0.4 / steps as f64);
             for _ in 0..steps {
                 let start = g.raw().to_vec();
@@ -185,10 +186,14 @@ fn imposed_after_every_substep_the_stars_integrator_would_lose_an_order() {
                 }
             }
             g.raw().to_vec()
-        })
+        }
     };
-    let (step, substep) = (run(false), run(true));
+    let (step, substep) = (orders_in_time(run(false)), orders_in_time(run(true)));
+    let apart = |n: usize| run(false)(n).iter().zip(&run(true)(n)).fold(0.0f64, |m, (x, y)| m.max((x - y).abs()));
+    let d = [8, 16, 32].map(apart);
+    let o = [(d[0] / d[1]).log2(), (d[1] / d[2]).log2()];
     println!("TVD RK3 in vacuum, imposed after every step: {:.3?}e-6, orders {:.2?}; after every substep: {:.3?}e-6, orders {:.2?}", step.0, step.1, substep.0, substep.1);
+    println!("the two apart with 8, 16, 32 steps: {:.2e}, {:.2e}, {:.2e}, orders {o:.2?}", d[0], d[1], d[2]);
     assert!(step.1[1] > 2.7, "{:?}", step.1);
-    assert!(substep.1[1] < 2.5, "the reason given for the design does not hold: {:?}", substep.1);
+    assert!((1.7..2.3).contains(&o[1]), "{o:?}");
 }

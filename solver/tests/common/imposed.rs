@@ -227,7 +227,7 @@ every = 0.4
 r_out = 10.0
 "#,
             "tree.fields",
-            26,
+            32,
         ),
         // a star on one level
         file(

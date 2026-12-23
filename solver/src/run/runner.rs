@@ -841,6 +841,9 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
             f.n_s, f.p_cut
         );
     }
+    if rf.gauge.params.impose_algebraic_constraints {
+        s += "; det(conformal metric) = 1 and trace(conformal A) = 0 imposed after every step";
+    }
     s += &format!("; t_end {}, dt {}; observers: {}", rf.evolution.t_end, rf.evolution.courant * g.spacing, rf.observe.iter().map(|o| o.kind.as_str()).collect::<Vec<_>>().join(", "));
     // the disk space of 3D output (boxes as laid out at the start)
     let boxes: Vec<(usize, usize)> = (0..g.levels)
