@@ -398,7 +398,7 @@ fn measure(o: &RunOutput, q: &Quantity, cx: &mut Cx) -> Result<f64, String> {
                 sr.rows.retain(|r| r[0] <= t + 1e-9);
             }
             let a = numerical_relativity::analysis::waveforms::analyse(&sr, f("mass")?, order, None)?;
-            let x = a.extrapolated.ok_or(format!("{}: extrapolation of order {order} needs more radii", q.name))?;
+            let x = a.extrapolated.ok_or(format!("{}: no extrapolation of order {order} from {} radii; {}", q.name, a.radii.len(), a.notes.join("; ")))?;
             Ok(if q.measure == "waves_extrapolated_energy" { x.e_rad } else { x.j_z })
         }
         // a number stored as an attribute of the output (e.g. `memory.dh20` of `roemer cce`)
@@ -687,7 +687,7 @@ fn plumbing_on_a_tiny_cpu_run() {
     let dir = std::env::temp_dir().join(format!("nr_release_regression_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let run = "format = 2\n[grid]\nspacing = 0.4\npoints = 17\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.05, 0.05, 0.05]\n[evolution]\nt_end = 1.6\n\
+    let run = "format = 2\n[grid]\nspacing = 0.4\npoints = 17\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.05, 0.05, 0.05]\n[evolution]\nt_end = 2.4\n\
         [[observe]]\nkind = \"horizon\"\nevery = 0.4\npuncture = 1\nlevel = 2\nr0 = 0.55\nl_max = 2\n[[observe]]\nkind = \"track\"\nevery = 0.2\n[[observe]]\nkind = \"waves\"\nevery = 0.1\nradii = [1.5, 1.8]\nl_max = 2\n";
     std::fs::write(dir.join("tiny.toml"), run).unwrap();
     let q = |name: &str, measure: &str, keys: &str| format!("[[case.quantity]]\nname = \"{name}\"\nmeasure = \"{measure}\"\n{keys}\n# the value\nreference = \"to be recorded\"\ntolerance = 1e-12\n\n");
@@ -715,8 +715,8 @@ fn plumbing_on_a_tiny_cpu_run() {
     }
     let v = |name: &str| rows.iter().find(|r| r.quantity == name).unwrap().value.clone().unwrap();
     // the horizon observer samples every 0.4
-    assert!(v("first") >= 0.0 && v("first") < 1.6 && (v("first") / 0.4 - (v("first") / 0.4).round()).abs() < 1e-9);
-    assert!((v("end") - 1.6).abs() < 1e-9);
+    assert!(v("first") >= 0.0 && v("first") < 2.4 && (v("first") / 0.4 - (v("first") / 0.4).round()).abs() < 1e-9);
+    assert!((v("end") - 2.4).abs() < 1e-9);
     assert!(v("m_mean") > 0.5 && v("m_mean") < 1.5 && v("m_last") > 0.5);
     // the waves measures are `roemer waves`: the same numbers as the library function on the same file
     let o = RunOutput::read(&dir.join("out1/tiny/tiny.h5")).unwrap();
