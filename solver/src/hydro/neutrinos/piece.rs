@@ -269,7 +269,8 @@ impl Physics for Neutrinos {
             None => Ok(None),
             Some(NeutrinoSpec::Leakage(lk)) => {
                 let (its, change) = ft.enable_leakage(lk)?;
-                Ok(Some(format!("neutrino leakage (crate::hydro::neutrinos): initial optical depths after {its} sweeps, relative change {change:.1e}")))
+                let open = if change < lk.initial_tolerance { String::new() } else { format!(": warning: not converged, the change is above initial_tolerance = {:e}", lk.initial_tolerance) };
+                Ok(Some(format!("neutrino leakage (crate::hydro::neutrinos): initial optical depths after {its} sweeps, relative change {change:.1e}{open}")))
             }
             Some(NeutrinoSpec::M1(m)) => {
                 ft.enable_m1(m)?;

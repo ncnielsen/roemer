@@ -85,7 +85,10 @@ fn series_digest(out: &crate::run::output::RunOutput, names: &[&str]) -> String 
         }
         for r in &s.rows {
             for v in r {
-                eat(&v.to_bits().to_le_bytes());
+                // (a `constraints` shell about the grid's centre holds no point of the stars' own boxes: H and M are
+                // not numbers there; the branch tip wrote 0)
+                assert!(!v.is_nan() || *n == "constraints", "{n}: {r:?}");
+                eat(&if v.is_nan() { 0.0 } else { *v }.to_bits().to_le_bytes());
             }
         }
     }
@@ -151,6 +154,20 @@ fn reads_a_synthetic_fuka_binary() {
     off.write(&values).unwrap();
     let e = LoreneData::load(&spec).unwrap_err();
     assert!(e.contains("not the same equation of state"), "{e}");
+    // an ε far off: said in the check that the run's log and output hold, not refused (the fluid starts on the EOS)
+    let mut eps = raw.clone();
+    for e in eps.arrays[20].iter_mut() {
+        *e += 0.05;
+    }
+    eps.write(&values).unwrap();
+    let said = LoreneData::load(&spec).unwrap().0.info.fuka.unwrap().eos_check;
+    assert!(said.contains("warning: beyond eos_tolerance = 0.01: epsilon by 5.00e-2"), "{said}");
+    assert!(!d2.info.fuka.as_ref().unwrap().eos_check.contains("warning"));
+    // a comparison that gives no number is no agreement (the largest difference passed over it)
+    let mut nan = LoreneData::read(&values).unwrap();
+    let k = (0..nan.samples.len()).max_by(|&a, &b| nan.samples[a].rho.total_cmp(&nan.samples[b].rho)).unwrap();
+    nan.samples[k].p = f64::NAN;
+    assert!(eos_mismatch(&nan, &eos).0.is_nan());
     let loose = crate::run::runfile::parse(&fuka_file(GRID, &values, "eos_tolerance = 0.05\n", SLY, REST)).unwrap().initial_data.imported().unwrap();
     let (d3, _) = LoreneData::load(&loose).unwrap();
     // the pressures the fluid starts with are the EOS's, not the data's
@@ -635,7 +652,7 @@ fn m1_with_fuka_data_and_a_table_stops_and_resumes_bit_for_bit() {
     let d = crate::run::runner::describe(&rf);
     assert!(d.contains("FUKA binary neutron star") && d.contains("neutrinos: M1 transport") && d.contains("radiation zero at the start"), "{d}");
     // leakage too; without a table refused, naming fuka
-    assert!(crate::run::runfile::parse(&text.replace("scheme = \"m1\"\nclosure = \"minerbo\"", "scheme = \"leakage\"")).is_ok());
+    assert!(crate::run::runfile::parse(&text.replace("scheme = \"m1\"\nclosure = \"minerbo\"", "scheme = \"leakage\"").replace("radii = [12.0]\n", "")).is_ok());
     let sly_text = fuka_file(GRID, &values, "", SLY, M1_REST);
     assert!(crate::run::runfile::parse(&sly_text).unwrap_err().contains("needs a tabulated equation of state"));
     // the start: Y_e of the cold slice's β-equilibrium, T = T_beta, no radiation
