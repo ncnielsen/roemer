@@ -346,6 +346,16 @@ Cell-centred points, fourth order, RK4, Courant factor 0.25 (noise: 0.5, as ours
 
 With κ/α the relative error of g_xx passes a half at t = 27 (ρ = 1) and 32 (ρ = 2), so the last part of those runs is wrong, though finite.
 
+**A cause to test, written before its runs.** Seen: without the damping of Γ̂ the switched copy still lives at T = 100, where ours ends at T = 43 and 54, and with that damping its error at T = 50 is 5 to 8 times ours. So G6 is missed.
+Reading both right-hand sides, term by term, for the undifferentiated Γ^k in the conformal Ricci tensor (Γ^k Γ̃_(ij)k): ours takes the **evolved** Γ̂^k, GR-Athena++ takes the one **computed from the metric**. The two are equal only while the constraint holds.
+One change in each program, A = 0.1, harmonic slicing, κ = 1, ρ = 1:
+
+| | Prediction | It fails if |
+|---|---|---|
+| G10. Ours with Γ^k from the metric there, no damping of Γ̂ | lives past T = 100; error of g_xx at T = 50 within 30 % of 0.0109 | it ends before T = 100 |
+| G11. The switched copy with the evolved Γ̂^k there, no damping of Γ̂ | ends at T = 41 to 45, as ours | it lives past T = 60 |
+| G12. The same two changes with the damping on | the errors at T = 50 change places: ours becomes about 0.0178, theirs about 0.0021 (each within 30 %) | either stays within 30 % of its old value |
+
 ## Left for the next steps of D72
 
 - Correct the statements listed under "What this says about our own statements" (not done here).
