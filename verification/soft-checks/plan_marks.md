@@ -174,3 +174,47 @@ The present row compares the head-on energy from a separation of 2 M with one fr
 (The unit of 8a is not stated; Fig. 11's values at r = 25–40, extrapolated in 1/r², give 0.0346 in its units of M = 1.010, i.e. 0.0350, which agrees with 3.52 % of the ADM mass.)
 *Measured:* `roemer waves binary_r1f.h5 --mass 1.01` at its default order 2 **and** at order 1 (the table in the results uses order 1): both must lie inside, else the extrapolation decides the
 answer. *Known when written:* order 1: 3.59 % of M = 0.0363 and 0.2554: **both are expected to fail**.
+
+# Amendment, 23 December 2026: a second judgement of checks 5 and 6 on larger grids
+
+Written and committed before the four runs below were started. **The marks are the same**, to the digit. The first judgement of both checks
+(failed, commit 2ae81958) stays on record beside the second, whatever the second says.
+
+## What changes, and why
+
+Only the grids. The physics, gauge, damping, dissipation, atmosphere and the fluid's scheme are those of the first runs' defaults, except as said for the migration.
+
+| Run | Check | First judgement | Now | Why |
+|---|---|---|---|---|
+| `star_box24_h025.toml` | 5a | spacing 0.25, half-width 12 | spacing 0.25, half-width 24 | at spacing 0.5 the box of 24 lowered the largest change to t = 20 from 3.2 % to 0.28 % (`results/star_box/`), found after the first judgement |
+| `star_box24_h0375.toml` | 5b, 5c | spacing 0.375, half-width 12 | spacing 0.375, half-width 24 | the same, over 4.9 ms |
+| `migration_refined_h020.toml` | 6a, 6b | one level, spacing 0.25, half-width 24 | four levels, spacing 0.2 to radius 12, half-width 96 | 11 % of the rest mass left through the boundary (Thierfelder et al. 1–2 %, boundary at 100); Font et al. use spacing 0.20 |
+| `migration_refined_h025.toml` | tells resolution from boundary | – | the same boxes at 0.25 | see below |
+
+The migration on several levels uses the cell-centred fluid (the only one with refinement), the first run used the point-centred one: a second difference
+besides the grid, so an improvement cannot be put down to the boundary alone. The published grids have their boundary at 1.7 (check 5, Font et al.) and 4.5 stellar radii (migration, Font et al.); ours
+at 24 lies farther out than Font et al.'s for check 5: the second judgement tests the solver, not whether our star does as well as theirs in an equally small box. In the small box it does worse, and that stays said.
+
+## What decides
+
+- **5a:** `rho_c` of the `fluid` series of `star_box24_h025`, the largest |ρ_c/ρ_c(0) − 1| over all outputs with t ≤ 20 (every 0.5, as in the first judgement).
+- **5b, 5c:** the same series of `star_box24_h0375` (every 0.75): 5b the largest |ρ_c/ρ_c(0) − 1| to 4.9 ms, 5c |the mean of ρ_c/ρ_c(0) − 1| over the outputs from 3.5 to 4.9 ms.
+  Whether the oscillation grows or decays is reported (half the range of ρ_c/ρ_c(0) over 0.5–1.9 ms and over 3.5–4.9 ms), not judged.
+- **6a, 6b:** the spacing **0.2** is judged, by the code of the first judgement (maxima later than 0.6 ms, largest within ± 0.3 ms, parabola through three outputs). The spacing 0.25 is
+  not judged. If the two spacings differ by more than a mark's tolerance (0.035 ms or 0.030) in any judged quantity, the result is not resolved: the check then does
+  **not** pass even if the run at 0.2 lies inside every mark, and is reported as "not resolved". If only the run at 0.25 completes there is no second judgement of the migration.
+- **6c, 6d** (the collapse) are not repeated; their first judgement stands. Check 5 passes the second judgement only with 5a, 5b and 5c inside, check 6 only with 6a to 6d.
+
+## Predictions
+
+- 5a: about 0.1 %, inside (fairly sure: 0.28 % at spacing 0.5 is inside already; **not blind**).
+- 5b: 1–2 %, inside (unsure: signals from the boundary still return many times in 4.9 ms). 5c: 0.5–1 %, about at the mark: open.
+- 6a, 6b: closer than the first run, the first maximum near 0.37–0.40; the later maxima probably still too low and too early. **Outside expected** (unsure).
+
+## Stopping rules
+
+- One run after the other on the RTX 4090, each started only on an empty card, in the order 5a, 5b/5c, 6 at 0.25, 6 at 0.2; time limits 1, 3, 2.5 and 4 hours, all off the card by 12:45.
+- A run that stops with an error or a non-finite value is a failure of its check in the second judgement, and is not repeated with other settings. Only a failure of the machine
+  (card, power, time limit) allows one resumption from the checkpoint with the same file.
+- The run files are used as committed. No third judgement follows from these runs: another change of the set-up needs another amendment first.
+- Every result is reported, also if only some of the runs finish.
