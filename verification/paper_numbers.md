@@ -261,6 +261,23 @@ Set-up: domain of length 1, 50ρ points, fourth order (three ghost points), RK4,
 
 If G1 to G4 hold, two programs and a spectral solution agree, and CH12's figure stays unexplained. If the lapse goes to a constant, one setting after another is switched in *its* run until the one that does it is found.
 
+**Changes of the set-up, made after the first timing and before any result at A = 0.1 or beyond T = 2:** cell-centred points (a sixth to a third cheaper than the vertex-centred default; points shifted by half a cell), Courant factor 0.5, with one run at 0.25 to T = 40 as a check.
+At A = 0.01 ρ = 2 goes to T = 300 only, ρ = 1 to 1000; ρ = 4 is not run. The program does 40 to 80 microseconds of work per point and step on this busy laptop.
+
+### Plan for GR-Athena++, step 2 (written before any of its runs)
+
+*Read in its source.* Its Z4c is CH12's: Θ damped at 2κα, **Γ̂ damped at 2κα**, both with the lapse; tr Ã and det γ̃ imposed after every substep. It is therefore not D18's "Z4c" (Θ only).
+Its Gowdy data are written for the expanding direction with α = √γ/t; the lapse then has to follow √γ/t, which its gauge options do not contain, and the collapsing direction needs the other sign of K and the lapse constant of the standard test.
+Both are switches we have to add to our copy of the program, from the formulas.
+
+| | Prediction | It fails if |
+|---|---|---|
+| G5. Gauge wave, A = 0.1, harmonic slicing, no shift, κ = 1, ρ = 1, 2 | goes on past the times at which D18's Z4c-d ends (161, 211), as ours does; at ρ = 2 the error at T = 50 is nearer to ours (1.8·10⁻⁴) than to D18's (1.5·10⁻²) | it ends before, or its error is nearer to D18's |
+| G6. The same without the damping of Γ̂ | ends early (ours: T = 43 at ρ = 1, 54 at ρ = 2) | it lives past T = 100 |
+| G7. Expanding Gowdy, κ = 1 | ends when 2κα Δt passes 2.785: t of about 14 (ρ = 1), 15 (ρ = 2) at Courant factor 0.25; with κ/α it goes past t = 28 | the end does not follow the time step, or κ/α does not move it |
+| G8. Collapsing Gowdy, κ = 1, ρ = 1 | largest error 1.5 to 3 times D18's Z4c-d, and 1.0 to 1.6 times without the damping of Γ̂ | outside these ranges |
+| G9. Noise, harmonic slicing, no shift, no damping | because the algebraic constraints are imposed, the error grows less than ×3 from T = 500 to 1000 (ours, without that: ×11) | it grows more than ×3 |
+
 ## Left for the next steps of D72
 
 - Correct the statements listed under "What this says about our own statements" (not done here).
