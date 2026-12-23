@@ -104,3 +104,17 @@ difference at ρ = 4 is 1.1 % of the wave and the ratio ρ = 2 : 4 is 15 to 21 (
 
 *Question, as a diagnosis and not as a new mark:* is this truncation error that my mark underestimated, or does the solver go to another solution? *Run:* the same at ρ = 8. *Prediction, if it is truncation error:* the largest difference to T = 1000 is at most 1/8 of
 that at ρ = 4 (4 % of the wave). *Refuted* if it is more than half of it (16 %): then the solver and the independent program disagree, and that is to be reported as such.
+
+## The floor of χ, counted and reported (plan, before the code)
+
+The right-hand sides replace χ by 10⁻⁶ where it is smaller (`CHI_FLOOR`), on the processor and in the kernels, and so does the metric that the fluid of a star and the Maxwell field see. No line of the log and no part of the output says so. It is meant for a puncture; in an expanding spacetime χ = (det γ)^(−1/3)
+falls everywhere, in a universe as 1/a², and passes 10⁻⁶ at a = 1000. A search for other floors on α or χ (`max`, `clamp`, `fmax` in the solver and the kernels) finds none.
+
+The value of the floor is not changed here. Marks:
+
+- **5a** A run in which the floor acts says so once in its log, and its output has the attribute `chi_floor`: when it first acted, at how many grid points at most and when, the smallest χ. Looked at when an observer is due, at the start and at the end, never at a time that depends on the computer's speed. Processor and emulated card give the same text, and so does a run resumed from a checkpoint.
+- **5b** A run in which it does not act has neither line nor attribute.
+- **5c** Nothing evolved changes: all golden digests stay as recorded, the new attribute left out of them.
+- **5d** `roemer testbed` on the expanding Gowdy spacetime with κ₁/α says it, at t of 36 to 38 for Z4c (from the runs above; not blind).
+- **5e** A homogeneous universe taken past a = 1000: the count goes from none to every point at the first look with a > 1000. Prediction: the scale factor agrees with the exact one before that, and departs from it after.
+- **5f** `roemer check` says it beforehand for a universe whose a_ref at the end passes 1000, and for no run file of the repository.
