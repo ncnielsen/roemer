@@ -162,3 +162,8 @@ Run: as in part 2 (Z4c, `puncture-ch`, η = 2, σ = 0.02, κ₁ = 0, Courant fac
 | 4b | order of that difference, ρ = 4 → 8 | 3.5 to 4.5 |
 
 Judged by `scripts/diagnosis/judge_rho8.py OUT REFERENCES shifted`. The program takes its extremes over 400 points and the reference over 200, a difference of about 10⁻⁶ at a smooth extremum.
+
+**First results.** F1 **as predicted**: with Θ taken away all four runs go on to the floor's time, 38 to 39. F2: CCZ4 **as predicted** (39 and 39), D18's system at ρ = 2 too (28 for 25), but at ρ = 1 **refuted** (20 for 21). F3: **as predicted** for three (30, 21, 25); CCZ4 at ρ = 1 **missed** (39 for 33).
+
+*A second look, before its runs (F4).* If in D18's system Θ is only held up by the violation H of the constraint, of size about αH over its damping, ten times the damping need not be enough where H grows faster than in CCZ4, but more should be.
+Runs: D18's system, κ = 1, ρ = 1 and 2, `ktheta` = 100 and 400 (damping rate × time step at most 1.6, the limit is 2.785). *Prediction:* the end moves later with each step, and reaches the floor's time at 400. *Refuted* if 400 ends no more than 1 after the old ends.

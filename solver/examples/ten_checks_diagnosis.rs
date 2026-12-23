@@ -9,6 +9,7 @@
 //! - project=none | step (det γ̃ = 1, tr Ã = 0 after a step) | trace (tr Ã = 0 after every substep) | both (det and trace after every substep)
 //! - ktheta=2 (Θ damped at ktheta·κα); kgam=1 (factor on the damping of Γ̂); kscale=alpha | none (κ/α in place of κ, by dividing here) | option (the same with the solver's own
 //!   `divide_by_lapse`)
+//! - theta=kept | zero (Θ = 0 after every step, K unchanged)
 //! - gdiv=1 (d18 only: Γ̃ from differences of the inverse metric in place of the contracted Christoffel symbols)
 //! - gam=grid | exact | zero (Γ̂ at the start: differences, exact derivative, 0); every=1; dump=T,T,... (profiles, lines starting with "P")
 use numerical_relativity::spacetime::testbeds::{initial_grid, measure, Testbed, TestbedGauge};
@@ -34,6 +35,8 @@ struct Setup {
     order: usize,
     diss: usize,
     project: Project,
+    /// Θ = 0 after every step, K kept.
+    zero_theta: bool,
     ktheta: f64,
     kgam: f64,
     kscale_alpha: bool,
@@ -171,6 +174,12 @@ impl Setup {
             Project::Both | Project::Step => project(g, true),
             Project::None => {}
         }
+        if self.zero_theta {
+            for u in g.raw_mut().chunks_mut(F) {
+                u[Z_KHAT] += 2.0 * u[Z_THETA];
+                u[Z_THETA] = 0.0;
+            }
+        }
         self.set_lapse(g, t + dt);
     }
 }
@@ -206,7 +215,7 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     assert!(a.len() >= 8, "usage: TEST RHO SCHEME KO KAPPA COURANT T_END GAUGE [KEY=VALUE ...]");
     let num = |i: usize| a[i].parse::<f64>().unwrap();
-    let known = ["eta", "order", "diss", "project", "ktheta", "kgam", "kscale", "gam", "every", "dump", "gdiv"];
+    let known = ["eta", "order", "diss", "project", "ktheta", "kgam", "kscale", "gam", "every", "dump", "gdiv", "theta"];
     for s in &a[8..] {
         assert!(s.split_once('=').is_some_and(|(k, _)| known.contains(&k)), "unknown switch {s}");
     }
@@ -238,6 +247,11 @@ fn main() {
         ko: num(3),
         order: keyf("order", "4") as usize,
         diss: keyf("diss", "6") as usize,
+        zero_theta: match key("theta", "kept").as_str() {
+            "kept" => false,
+            "zero" => true,
+            s => panic!("unknown theta={s}"),
+        },
         project: match key("project", "none").as_str() {
             "none" => Project::None,
             "step" => Project::Step,
