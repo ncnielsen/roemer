@@ -1,5 +1,5 @@
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index a8734d0e..a12acfe4 100644
+index 7e7b16ad..117b1224 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
 @@ -84,7 +84,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
@@ -11,7 +11,7 @@ index a8734d0e..a12acfe4 100644
  - `roemer --help` (`-h`, also after a command) and `roemer --version` (`-V`: the version and the git commit it was built from), on standard output
    with exit code 0. `roemer cluster --help` shows the cluster commands.
  - **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
-@@ -193,8 +193,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
+@@ -202,8 +202,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
  - **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module cannot run those.
  - **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`. In the prolongation's fall-back two cases have no test: the parent's value kept with a tabulated
    equation of state, and with a magnetic field.
@@ -37,15 +37,15 @@ index c21ec7d4..c77f35d1 100644
  
  Everything about Roemer is documented once, on the website, and this file links to it:
 diff --git a/context_ai_assisted_development/08_documentation/scaling_matrix.json b/context_ai_assisted_development/08_documentation/scaling_matrix.json
-index 21b22bab..62ac99a0 100644
+index 296e07d9..6226000f 100644
 --- a/context_ai_assisted_development/08_documentation/scaling_matrix.json
 +++ b/context_ai_assisted_development/08_documentation/scaling_matrix.json
 @@ -1,5 +1,5 @@
  {
 - "_about": "The one source of the table 'evolver × strategy' on the website's Scalability page and in the guide (D57). status: 'works today' only with a test that shows it (test); 'planned' and 'research' name a roadmap item (item) and its proposed version; 'not useful' says why in the note. partly: true = works for part of the row, see the note. implemented: true = the code is there but no test on this hardware shows it. AMD: the last run on a card was on 13 December 2026. Versions are proposals until the Author decides. agent_hours: [low, high], without computing on cards. Evidence and reasons: plan_scaling_matrix.md.",
 + "_about": "The one source of the table 'evolver × strategy' on the website's Scalability page and in the guide (D57). status: 'works today' only with a test that shows it (test); 'planned' and 'research' name a roadmap item (item) and its proposed version; 'not useful' says why in the note. partly: true = works for part of the row, see the note. implemented: true = the code is there but no test on this hardware shows it. AMD: tested on a Radeon RX 9070 XT, TO FILL December 2026. Versions are proposals until the Author decides. agent_hours: [low, high], without computing on cards. Evidence and reasons: plan_scaling_matrix.md.",
-  "as_of": "2026-12-22",
-  "code": "release/0.13 (4cb666d)",
+  "as_of": "2026-12-23",
+  "code": "release/0.14",
   "statuses": [
 @@ -53,11 +53,9 @@
      "note": "Same results as the processor, moving and merging boxes included."
@@ -92,8 +92,8 @@ index 21b22bab..62ac99a0 100644
     },
     "out_of_core": {
      "status": "research",
-@@ -186,11 +180,10 @@
-     "partly": true
+@@ -185,11 +179,9 @@
+     "note": "On one uniform grid and on refined grids, through the library. A model without code for the card is refused by name."
     },
     "gpu_amd": {
 -    "status": "planned",
@@ -102,13 +102,12 @@ index 21b22bab..62ac99a0 100644
 -    "note": "An earlier version passed on 13 December 2026.",
 -    "implemented": true
 +    "status": "works today",
-+    "test": "gpu_user_matter_scalar_field",
-+    "note": "TO FILL: on a Radeon RX 9070 XT, December 2026. On one uniform grid. Refined grids are planned for 0.14.",
-+    "partly": true
++    "test": "gpu_user_matter_scalar_field, a_users_matter_on_a_tree_equals_the_processors, a_users_matter_on_boxes_that_merge_equals_the_processors",
++    "note": "TO FILL: on a Radeon RX 9070 XT, December 2026. On one uniform grid and on refined grids, through the library. A model without code for the card is refused by name."
     },
     "out_of_core": {
      "status": "works today",
-@@ -230,11 +223,9 @@
+@@ -229,11 +221,9 @@
      "note": "Same results as the processor."
     },
     "gpu_amd": {
@@ -123,7 +122,7 @@ index 21b22bab..62ac99a0 100644
     },
     "out_of_core": {
      "status": "works today",
-@@ -273,11 +264,9 @@
+@@ -272,11 +262,9 @@
      "note": "Same results as the processor."
     },
     "gpu_amd": {
@@ -138,7 +137,7 @@ index 21b22bab..62ac99a0 100644
     },
     "out_of_core": {
      "status": "works today",
-@@ -316,11 +305,9 @@
+@@ -315,11 +303,9 @@
      "note": "Same results as the processor."
     },
     "gpu_amd": {
@@ -153,7 +152,7 @@ index 21b22bab..62ac99a0 100644
     },
     "out_of_core": {
      "status": "works today",
-@@ -359,11 +346,9 @@
+@@ -358,11 +344,9 @@
      "note": "Same results as the processor, step by step."
     },
     "gpu_amd": {
@@ -168,7 +167,7 @@ index 21b22bab..62ac99a0 100644
     },
     "out_of_core": {
      "status": "not useful",
-@@ -401,11 +386,9 @@
+@@ -400,11 +384,9 @@
      "note": "Same results as the processor."
     },
     "gpu_amd": {
@@ -183,7 +182,7 @@ index 21b22bab..62ac99a0 100644
     },
     "out_of_core": {
      "status": "not useful",
-@@ -442,11 +425,9 @@
+@@ -441,11 +423,9 @@
      "note": "Same results as the processor. The experimental expanding exterior runs on the processor only."
     },
     "gpu_amd": {
@@ -198,7 +197,7 @@ index 21b22bab..62ac99a0 100644
     },
     "out_of_core": {
      "status": "research",
-@@ -554,11 +535,10 @@
+@@ -553,11 +533,10 @@
      "partly": true
     },
     "gpu_amd": {
@@ -214,7 +213,7 @@ index 21b22bab..62ac99a0 100644
     },
     "out_of_core": {
      "status": "works today",
-@@ -599,11 +579,10 @@
+@@ -598,11 +577,10 @@
      "partly": true
     },
     "gpu_amd": {
@@ -229,7 +228,7 @@ index 21b22bab..62ac99a0 100644
     },
     "out_of_core": {
      "status": "not useful",
-@@ -625,16 +604,6 @@
+@@ -624,16 +602,6 @@
    }
   ],
   "roadmap": [
@@ -244,8 +243,8 @@ index 21b22bab..62ac99a0 100644
 -   ]
 -  },
    {
-    "item": "A2",
-    "version": "0.14",
+    "item": "V1",
+    "version": "0.15",
 diff --git a/docs/guide/src/cosmology.md b/docs/guide/src/cosmology.md
 index f6d5c8c7..04a40808 100644
 --- a/docs/guide/src/cosmology.md
@@ -274,7 +273,7 @@ index 43240f16..1bab48ff 100644
  Neutron stars are made of matter that moves at relativistic speeds in strong gravity, and the software
  models that matter as a relativistic perfect fluid coupled to Einstein's equations. This chapter explains
 diff --git a/docs/guide/src/validation.md b/docs/guide/src/validation.md
-index 49eecb17..a5c81fdb 100644
+index 63f205fe..b3d91b5a 100644
 --- a/docs/guide/src/validation.md
 +++ b/docs/guide/src/validation.md
 @@ -172,11 +172,8 @@ pages.
