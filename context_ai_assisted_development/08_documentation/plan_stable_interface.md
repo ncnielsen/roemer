@@ -548,3 +548,51 @@ the waves' post-processing, the FUKA and LORENE readers, the characteristic evol
 | T5 | J to P: a test each that fails on the old code. Added with Q to S, before the code of Q and R: the same for these |
 | T7 | T, before the code: `constraints` on a periodic box is the norm over every point with derivatives across the faces, equal to `periodic_constraints`, not 0 for a perturbed state; `r_in` and `r_out`, and the observers on spheres, are refused by name there. The box's place is stated in the guide, not changed |
 | T6 | No digest of the golden corpus changes |
+
+**Results.**
+
+| Mark | Result |
+|---|---|
+| T1 | Held. `run::drive::tests::every_failure_is_in_the_output`: an error of a step, an observer, a controller and a checkpoint, each with its rows, its kind and its text, and the resumed run |
+| T2 | Held. `a_linear_solve_that_fails_ends_the_constraint_solve`, on the processor and in emulation. On the old code a field that is not a number counted as solved |
+| T3 | Held for C, D, E, F (`a_refined_star_leaves_nothing_unsaid`, `a_star_that_is_lost_is_said`), G (Python's `check_info_fields`) and H (`a_check_of_several_cards_keeps_the_kind_of_an_error`). A radius that is not a number (C) cannot reach a checkpoint, whose writer refuses it; what can is a section of another length, which the test has |
+| T4 | Held. Model wave (ω = 0.37), dt = 0.25, 0.5 and 1: ω₀ = 0.0925 each time, the right one, and the energy to all printed digits that with the right ω₀ (ω₀ was 1.566, 0.767, 0.406 and the energy 0.046, 0.19, 0.64 of it). The stored outputs of the orbiting binary and of the neutron stars (13 series) give the same numbers, to the last printed digit, before and after; those of the head-on collisions change: far 7.0101 → 7.0228 × 10⁻⁴, big_ko002 7.4152 → 7.4373, big 7.4303 → 7.4312, head_on_waves 10.165 → 9.870 (its published energies used a given ω₀). The boson-star head-on keeps its ω₀ and is told that it lies high |
+| T5 | Held for J to S: `a_run_too_short_for_its_radii_has_no_value_at_infinity`, `nonsense_is_refused` (waves; worldtubes), `refuses_values_that_no_star_has`, `boxes_follow_imported_stars`, `reads_a_synthetic_fuka_binary`, `leakage_from_a_run_file_stops_and_resumes_bit_for_bit`, `a_source_that_is_not_a_number_is_refused`, `spheres_and_shells_outside_the_reach_are_refused`. For XCTS there is no test: no input was found that makes its linear solve get nowhere |
+| T6 | Held: `golden_runs` 22 of 22 |
+| T7 | Held: `a_periodic_box_has_constraints_and_no_spheres`, and on the emulated card `a_periodic_run_file_equals_the_processors` and `a_periodic_boson_star_equals_the_processors` |
+
+**Missed by section 9:** its change of the empty `constraints` shell (not a number, was 0) and of the `radii` of the leakage left five tests failing that were not run then: `branch_tip_digests`,
+`a_fuka_run_equals_superposed_table_stars`, `m1_with_fuka_data_and_a_table_stops_and_resumes_bit_for_bit`, `a_periodic_run_file_equals_the_processors` and `a_periodic_boson_star_equals_the_processors`.
+The first three needed a change of the test only: with the 0 that the branch tip wrote in place of what is not a number, the digests are the recorded ones. The last two showed fault T.
+
+**A test that did not test:** `run_on_cards_and_processor` (stars with a magnetic field or neutrinos) counted its stops from each leg's start, but `stop_after_steps` counts from the run's: the second leg ran to the end and
+the third computed everything anew on the processor. It now stops at steps 2 and 4 and asserts that each leg resumed there. (`golden_cards` and `golden_computers`, with a star without either, had it right.)
+
+**Found and not mended:**
+
+- The neutrinos' optical depths at the start do not converge to the default `initial_tolerance` (10⁻⁸) on two levels: after the default 2048 sweeps the relative change was 5.4 × 10⁻⁵. It is now said. Whether the
+  sweeps between the levels stall there, or are only slow, is open.
+- `[grid] boundary = "periodic"` without cosmology places the box from `centre` on, not about it (T). The check of the punctures takes it as centred: a puncture in the middle of the real box is refused,
+  one near its corner, of which the box holds an octant, is accepted. Laying the box about `centre` (its origin at `centre` − (points − 1)/2 × spacing, `runner.rs` 250) would put all of it right; it changes the
+  results of such runs, of which the repository has none.
+- `roemer waves`: samples too coarse for the wave are not noticed. `analysis/radiation.rs` leaves out deposits beyond its bins without a word (library and tests only).
+- The characteristic evolution interpolates across gaps in the recorded samples. `Table::beta_equilibrium` takes the nearest node where there is no root. `Tov::solve` does not check the central density against the table's range.
+- No values file of LORENE or FUKA itself is on this computer: the readers were tested with synthetic files.
+
+## 11. The constraint shell of two stars (decision D76)
+
+In a run of two stars the shell of `constraints` lay about the centre of the grid also on a level with one box per star, where it holds no point until a box reaches the centre. It is to lie about a star's box, as in vacuum.
+
+**The rule.** For fluid stars, two or more, the shell of a level lies about the middle of the level's first box. On a level with one box per star that is the box of star 1 (the first in the run file); it moves with the
+box, and once the boxes have merged it is the merged box. On a level of one box it is that box. This is what `kind = "punctures"` and `"boson_star"` do. One star keeps the grid's `centre`. `Simulation` holds one
+grid without boxes per star; its `ConstraintNorms` stay about that grid's middle.
+
+**Marks**, fixed before the code:
+
+| Mark | What must hold |
+|---|---|
+| U1 | Two stars with a box each, default shell: H and M are finite and above 0 in every row, also after the box has moved by a coarse cell, and each equals to the last bit the norm taken directly from the box of star 1 about its middle, with the fluid as source |
+| U2 | On a level of one box at `centre` the rows keep their bits; so do those of one star |
+| U3 | 0 values differ between the processor, one card and several (emulated), and between a run straight through and one stopped and resumed |
+| U4 | The log says about which star the shell lies; the warning of a shell without a point is gone; an `r_out` beyond the box's points is still said |
+| U5 | New digests only where the default shell of two stars with a box each is the shown cause. A recorded digest that holds the earlier 0 is kept, the 0 put in place of the two columns |
