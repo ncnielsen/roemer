@@ -27,6 +27,9 @@ pub(super) fn find(root: &toml::Table, rf: &RunFile) -> Vec<String> {
     if given("grid", "centre") && point_star && rf.grid.centre != [0.0; 3] {
         found.push("[grid] centre has no effect for a star on one level (its grid is centred on the star): leave it out, or use levels ≥ 2".into());
     }
+    if rf.grid.centre != [0.0; 3] && crate::spacetime::cosmology::run::is_cosmological(rf) {
+        found.push("[grid] centre has no effect in a cosmological run (its box goes from 0 on along each axis): leave it out".into());
+    }
     if given("gauge", "eta") && rf.gauge.params.gauge.shift.eta().is_none() {
         found.push("[gauge] eta has no effect with this shift (it damps the Gamma driver, shift = \"gamma-driver\"): leave it out".into());
     }
@@ -154,11 +157,13 @@ mod tests {
         let xcts_holes = HOLE.replace("kind = \"punctures\"", "kind = \"xcts\"\n#id");
         let boson = "format = 3\n[grid]\nspacing = 0.8\npoints = 17\n[initial_data]\nkind = \"boson_star\"\npotential = \"mini\"\n[[initial_data.star]]\ncentral_amplitude = 0.07\n[gauge]\n#gauge\n[evolution]\nt_end = 1.0\n";
         let flat = "format = 3\n[grid]\nspacing = 0.4\npoints = 25\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n#observe\n";
+        let cosmology = "format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n#grid\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\n[evolution]\nt_end = 0.4\n";
         let adaptive = with(HOLE, "grid", "[grid.adaptive]\ncriterion = \"none\"\npuncture_points = 9\n#adaptive");
         let harmonic = with(HOLE, "gauge", "shift = \"harmonic\"");
         let cases: &[(&str, &str, &str, &str)] = &[
             (HOLE, "grid", "follow_from = 1", "[grid] follow_from"),
             (STAR, "grid", "centre = [0.5, 0.0, 0.0]", "[grid] centre"),
+            (cosmology, "grid", "centre = [0.5, 0.0, 0.0]", "[grid] centre"),
             (&harmonic, "gauge", "eta = 1.0", "[gauge] eta"),
             (STAR, "gauge", "initial = \"one\"", "[gauge] initial"),
             (&refined, "gauge", "initial = \"pre-collapsed\"", "[gauge] initial"),
