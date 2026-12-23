@@ -1,7 +1,7 @@
 //! Short waves trapped in a refined box, on flat space (verification/orbiting-binary/short_waves/PLAN.md, set 1): a burst of
 //! narrow pulses in every field near the centre of a coarse box with one refined box, the program's own [`RefinedTree`].
-//! Usage: `short_waves_flat OUT H0 N0 N1 EPS T_END` (N1 = 0: no refined box). Writes a text table: t, then γ̃_xx, γ̃_xy, α,
-//! β^x, χ, Γ̃^x, Θ at 24 points with largest coordinate 13 to 15 and 24 with 31 to 33.
+//! Usage: `short_waves_flat OUT H0 N0 N1 EPS T_END` (N1 = 0: no refined box). Writes a text table: t, then γ̃_xx − 1, γ̃_xy, α − 1,
+//! β^x, χ − 1, Γ̃^x, Θ at 24 points with largest coordinate 13 to 15 and 24 with 31 to 33.
 use numerical_relativity::analysis::sphere::interpolate;
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_THETA};
@@ -55,7 +55,8 @@ fn main() {
             let (l, i) = tree.finest_at(*p);
             let g = &tree.levels[l][i].grid;
             for f in fields {
-                write!(out, " {:.6e}", interpolate(g.raw(), g.n(), g.h(), Z4C_FIELDS, f, *p).expect("inside")).expect("write");
+                let flat = if [Z_GT, Z_ALPHA, Z_CHI].contains(&f) { 1.0 } else { 0.0 };
+                write!(out, " {:.6e}", interpolate(g.raw(), g.n(), g.h(), Z4C_FIELDS, f, *p).expect("inside") - flat).expect("write");
             }
         }
         writeln!(out).expect("write");

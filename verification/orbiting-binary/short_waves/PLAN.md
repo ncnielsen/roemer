@@ -68,3 +68,13 @@ from level 2 on; `cce_worldtube` and `waves` at r = 18 (h = 1) and 36 (h = 2); t
 **A** ε = 0.1; **B** ε = 0.5; **C** h = 1 to ±48; **D** boundary at ±64; **G** B's checkpoint of t = 60 continued with ε = 0.1 (the test for a steady source); **I** ε = 0.5 on level 1 only;
 **F** spacings × 0.75, for the truncation error, if time allows; **H** the same hole with momentum 0.2 along x and boxes following from level 2 on, against A (another source, so only an increase above twofold in the late window would count for H3).
 In f3 and C the outer boundary stays but the h = 2 level goes, so they test the trap and nothing else.
+
+## Amendment 2 (after set 1's first runs and further looks at finished runs, before any result of set 2)
+- **A fault in set 1's output:** γ̃_xx, α and χ were written as 1 + small with six digits, a floor of 3·10⁻⁷. Only γ̃_xy, β, Γ̃ and Θ of f1, f2, f3, f7 are valid; the example now writes the difference from
+  flat space, and all runs are repeated (f1 to t = 600).
+- **Seen in finished runs:** in the z = 0 plane of `binary_r1_movie` (`plane.py`) the 1.1 line stands in level 1 and inside, and runs outwards in level 0; the 2.1 line stands in level 2 and runs outwards in level 1.
+  So every level traps the waves above its parent's limit. And in the long record the line does more than persist: single modes keep their phase from t = 160 to 320 while
+  their amplitude grows (α (6,0), ω = 1.073: 5·10⁻⁵ to 1.8·10⁻⁴), near e-fold per 110 to 160.
+- **H6, a growing trapped mode** (an instability of the trap on the hole's background) against **H2, a steady source**. In G, from its release at t = 60 at a low level, H6 predicts growth in proportion to the amplitude
+  (at t = 150 at most e^(90/100) = 2.5 times the level at release), H2 growth from the start towards A's level (the mark of H2: half of A's by t = 150). In A, H6 predicts modes with a steady phase and
+  growing amplitude late in the run. f1 to 600 shows whether flat space alone has a growing mode.
