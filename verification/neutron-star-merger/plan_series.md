@@ -65,3 +65,7 @@ Each file: `roemer check`, then two coarse steps on the card, against the memory
 - **The build:** not a tagged release, as 0.14 is not out and 0.13 lacks `ram_expansion`: main at **ffcfb2e1** for all three runs. If the later runs need another build, N = 64 is run again with it.
 - The machine is free day and night, so N = 64 runs in one go. The two trial steps on the card are left out for N = 64, whose memory and time are known from three earlier runs of the same grid.
 - `resu.d` has been fetched again (checksums in the README). N = 64 uses the exported values of 15 December, which the earlier runs used. For N = 96 LORENE has to be built on this machine first.
+
+## Amendment 2 (23 December 2026, before the first run)
+- **Memory:** the table above is too small, as `roemer check` undercounted the box the stars' boxes merge into (repaired). Pooled, after the merging at t ≈ 96: N = 64 13.7 GB, N = 96 45.9 GB (**not on the RTX 4090 at all**; a 48 GB card just holds it), N = 128 108.4 GB (a 141 GB card). The times stand, as they scale from runs counted the same way.
+- The initial data for N = 96 and 128 are made (`miss/README.md`). Before N = 96 is paid for, the test of the outer levels' spacing (`miss/PLAN.md`, amendment 4) is awaited.
