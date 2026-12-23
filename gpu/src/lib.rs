@@ -695,12 +695,19 @@ pub fn builtin_gpu_matter(m: &dyn numerical_relativity::spacetime::matter::Matte
 
 /// The kernel source for the matter of `g`: `given` (which must be the grid's model), or the built-in model it is. The
 /// model is asked what it is; the number of its fields says nothing about its equations.
+/// (Of a model that is not built in only the name and the fields can be compared; its parameters are the caller's care.)
 pub(crate) fn grid_source(g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid, given: Option<&dyn GpuMatter>) -> Result<String, String> {
     let of = |m: &dyn GpuMatter| z4c_source(&m.cuda_source(), m.field_names().len());
     match (g.matter(), given) {
         (None, None) => Ok(default_z4c_source()),
         (None, Some(d)) => Err(format!("the GpuMatter of '{}' was given for a grid without matter", d.name())),
-        (Some(m), Some(d)) if m.name() == d.name() && m.field_names() == d.field_names() => Ok(of(d)),
+        (Some(m), Some(d)) if m.name() == d.name() && m.field_names() == d.field_names() => {
+            // a built-in model carries its parameters in its device functions: they must be the grid's
+            if builtin_gpu_matter(m).is_some_and(|own| own.cuda_source() != d.cuda_source()) {
+                return Err(format!("the GpuMatter given for the matter '{}' has other device functions than the grid's own model: other parameters?", m.name()));
+            }
+            Ok(of(d))
+        }
         (Some(m), Some(d)) => Err(format!("the GpuMatter of '{}' was given for a grid with the matter '{}'", d.name(), m.name())),
         (Some(m), None) => match builtin_gpu_matter(m) {
             Some(d) => Ok(of(&*d)),

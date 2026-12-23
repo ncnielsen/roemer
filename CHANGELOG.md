@@ -44,6 +44,8 @@ All notable changes are recorded here. The format follows
     - `in_core_bytes()` → `bytes_without_expansion()`
 - **The GPU evolvers refuse a grid they would treat wrongly:** `GpuZ4c::for_grid`, `GpuRefined::new`, `GpuRefinedTree::new` and the `evolvers` refuse
   a periodic grid, which they evolved with the radiative boundary, and a matter model without device functions (see Fixed).
+  Also refused by name: the `GpuMatter` of a built-in model given with other parameters than the grid's (it was evolved with the given ones), and a
+  refinement tree in which a box has another matter model than the root (it was evolved with the root's).
 
 ### Added
 - **The ADM mass when the metric far away is not δ.** Two boson stars in the adjusted superposition leave the metric at another constant far away,
