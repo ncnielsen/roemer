@@ -19,3 +19,8 @@ The faults were found by running them (review for the stable interface of 1.0). 
 5. **`--help` and `--version`.** Mark: on standard output, exit code 0; a wrong call still ends with exit code 2.
 6. **Nothing correct is refused.** Mark: of 159 run files of earlier releases and of the repository, every file read before is read now. Golden
    results unchanged.
+
+## Amendment, before the code
+
+- Mark 1, `courant`: a run with 0.75 finished after the mark was written, and it too ran its 600 steps. A limit of 0.7 would refuse a file that
+  works, against mark 6. The limit is 0.75, the largest value that ran; 0.8 is the smallest that failed. The 0.7 of the first text was wrong.
