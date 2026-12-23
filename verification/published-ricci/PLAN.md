@@ -92,6 +92,8 @@ The trial decides only whether R1 is worth its hours: if the run with the option
 
 What passes or fails at 1/32 does not change the verdict of the checks, which was given at 1/48.
 
+*Added after the code, before any run of test (a) had ended:* the rule of this section is applied by `judge.py`. Tried on the recorded runs of 13 December, it gives the number missing in the table: the mismatch R3 at 1/32 is 3.5e-3, outside (at 1/48 8.5e-4, inside).
+
 *Prediction.* The damping (κ₁ = 0.02) keeps Γ̃^k close to the metric's outside the holes, and the term is of lower order, so the physical quantities move by less than their scatter; H_rms changes by less than a factor of 1.5.
 *It would speak against the published term* if the run ends early or H_rms grows by more than 1.5; *for it* if M_H comes inside its mark.
 
