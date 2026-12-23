@@ -8,7 +8,8 @@
 //! `Z4cGrid::rhs` of a periodic grid. The radiation fluid (`cosmology.cu`, written line by line from
 //! `numerical_relativity::spacetime::cosmology::fluid`) is a matter model of the Z4c kernels for its stress-energy (its
 //! pointwise right-hand side zero), and its flux form and the cosmological lapse are written by `cosmo_rhs` after the
-//! Z4c right-hand side, as `CosmoEvolver::rhs_of` does. Classical RK4 with the processor's arithmetic.
+//! Z4c right-hand side, as `CosmoEvolver::rhs_of` does. A run file's one periodic grid outside cosmology
+//! (`[grid] boundary = "periodic"`, vacuum or a boson or Proca star's field) evolves here too. Classical RK4 with the processor's arithmetic.
 //!
 //! Memory: the state and the right-hand side (`GpuZ4c`'s u and r), the step's start and the RK4 sum, the fluid's
 //! primitive states and one field of NewRad weights `GpuZ4c` keeps: 4 × 26 + 4 + 1 = 109 values, 872 bytes per
@@ -19,6 +20,7 @@ use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::{blocks, Gpu, GpuMatter, GpuZ4c, Storage};
 use numerical_relativity::spacetime::cosmology::fluid::Radiation;
 use numerical_relativity::spacetime::cosmology::{CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
+use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GT, Z_KHAT, Z_THETA};
 
 /// The kernel source.
@@ -132,8 +134,8 @@ pub(crate) fn unpad(padded: &[f64], n: usize, nf: usize, out: &mut [f64]) {
     }
 }
 
-/// A periodic Z4c grid on the GPU, vacuum (equal to `Z4cGrid::step_rk4` of a periodic grid) or with the radiation
-/// fluid and the cosmological lapse (equal to `CosmoEvolver::step`).
+/// A periodic Z4c grid on the GPU, vacuum or with a matter model's fields (equal to `Z4cGrid::step_rk4` of a periodic
+/// grid), or with the radiation fluid and the cosmological lapse (equal to `CosmoEvolver::step`).
 pub struct GpuPeriodic {
     z: GpuZ4c,
     n: usize,
@@ -141,8 +143,10 @@ pub struct GpuPeriodic {
     nf: usize,
     params: Z4cParams,
     eps_ko: f64,
-    /// The cosmological lapse (and the fluid when nf = 26).
+    /// The cosmological lapse.
     gauge: Option<CosmoGauge>,
+    /// The four fields after Z4c's are the radiation fluid's.
+    fluid: bool,
     q: CudaSlice<f64>,
     y0: CudaSlice<f64>,
     acc: CudaSlice<f64>,
@@ -159,6 +163,28 @@ impl GpuPeriodic {
         Self::finish(z, n, h, Z4C_FIELDS, params, eps_ko, None)
     }
 
+    /// The periodic grid `g` with its matter, if any (a built-in model, as [`GpuZ4c::for_grid`]).
+    pub fn of_grid(g: &Z4cGrid, params: Z4cParams, eps_ko: f64) -> Result<Self, String> {
+        let [n, ny, nz] = g.dims();
+        if g.boundary() != Z4cBoundary::Periodic || ny != n || nz != n {
+            return Err("GpuPeriodic takes a periodic cube".into());
+        }
+        let nf = g.raw().len() / (n * n * n);
+        let z = GpuZ4c::with_source(n + 2 * GHOST, g.h(), nf, &pad(g.raw(), n, nf), Storage::Rk4, crate::grid_source(g, None)?)?;
+        Self::finish(z, n, g.h(), nf, params, eps_ko, None)
+    }
+
+    /// The parameters of the steps from here on.
+    pub(crate) fn set_params(&mut self, params: Z4cParams, eps_ko: f64) {
+        self.params = params;
+        self.eps_ko = eps_ko;
+    }
+
+    /// Replace the state by point-major data of the n³ box.
+    pub(crate) fn upload(&mut self, data: &[f64]) -> Result<(), String> {
+        self.z.upload_state(&pad(data, self.n, self.nf))
+    }
+
     /// A cosmological evolver's state on the GPU.
     pub fn cosmology(ev: &CosmoEvolver) -> Result<Self, String> {
         let n = ev.grid.dims()[0];
@@ -173,8 +199,10 @@ impl GpuPeriodic {
         let np = n + 2 * GHOST;
         let len = nf * np * np * np;
         let s = &gpu.stream;
+        let fluid = gauge.is_some() && nf > Z4C_FIELDS;
         Ok(Self {
-            q: s.alloc_zeros::<f64>(if nf > Z4C_FIELDS { 4 * np * np * np } else { 1 }).map_err(err)?,
+            fluid,
+            q: s.alloc_zeros::<f64>(if fluid { 4 * np * np * np } else { 1 }).map_err(err)?,
             y0: s.alloc_zeros::<f64>(len).map_err(err)?,
             acc: s.alloc_zeros::<f64>(len).map_err(err)?,
             f_fill: k[0].clone(),
@@ -206,7 +234,7 @@ impl GpuPeriodic {
             b.arg(&mut self.z.u).arg(&ni).arg(&nf);
             unsafe { b.launch(blocks(npts)) }.map_err(err)?;
         }
-        let fluid = (self.nf > Z4C_FIELDS) as i32;
+        let fluid = self.fluid as i32;
         if fluid == 1 {
             let mut b = self.z.gpu.stream.launch_builder(&self.f_prim);
             b.arg(&self.z.u).arg(&mut self.q).arg(&ni);
@@ -306,7 +334,6 @@ mod tests {
     use numerical_relativity::spacetime::cosmology::random_field::Lognormal;
     use numerical_relativity::spacetime::cosmology::{cosmo_params, initial};
     use numerical_relativity::spacetime::z4c::{Damping, Formulation as Scheme};
-    use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
     fn differ(a: &[f64], b: &[f64]) -> usize {
         a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits() && !(**x == 0.0 && **y == 0.0)).count()

@@ -161,12 +161,6 @@ pages.
   kernels have changed since; only the linear code's (`linear.cu`) are the same. Never run on an AMD card: stars on
   refined grids, piecewise-polytropic and tabulated equations of state, magnetic fields, neutrinos, BSSN, boson and Proca stars,
   generalized harmonic, scalar–Gauss–Bonnet, superradiance and cosmology. Run `gpu/test_on_amd.sh` on your card first.
-- **`[grid] boundary = "periodic"` works only for cosmology, and for a vacuum grid on the processor.** On the GPU a vacuum run with it
-  (for instance a black hole in a periodic box) gives wrong results without a message, and a star's run file ignores the key and uses the
-  radiative boundary, on the processor too. Cosmology runs are not affected. Use the radiative boundary for holes and stars.
-- **Your own matter with exactly six fields runs on the GPU with Maxwell's physics, without a message.** The GPU recognises
-  Maxwell by its number of fields. Run such a model on the processor, or give the evolver its `GpuMatter`
-  ([Your own matter](matter.md#on-the-gpu-gpumatter)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.
 - **`[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files.**
@@ -177,8 +171,9 @@ pages.
   orbits still misses, narrowly
   ([Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html)).
 - **Collisions of boson stars are not validated.** With `[grid.chains]` the boxes follow each boson star (its
-  centroid of |φ|²). A head-on collision at half the resolution of the published run forms a horizon, and the run then stops with
-  non-finite values: a grid-scale mode of the scalar field grows inside the horizon, which the default dissipation (0.1) does
-  not hold. Give a boson-star run that forms a black hole more dissipation: with 0.5 the mode decays over the 20 time units
-  tested, but no run has yet been shown to get past the time of the stop. The collision's radiated energy has not been measured. The published resolution needs
+  centroid of |φ|²). A head-on collision at half the resolution of the published run merges, forms a horizon
+  and runs to its end with `[evolution] dissipation = 0.5`: the horizon's mass is 0.98 of the total (published: 0.99) and the radiated energy 5
+  to 10 % below the published value, depending on the radius. That is one coarse run, not a validation. With the default dissipation (0.1) the same run stops: a grid-scale mode of the
+  scalar field grows inside the horizon. Use 0.5 for a boson-star run that forms a black hole; it costs a star at rest 0.05 % of its boson number in
+  120 time units. The published resolution needs
   about 150 GB of memory, because the boxes of two merged stars become one cube that covers both ([Boson stars](boson-stars.md)).

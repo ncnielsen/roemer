@@ -35,7 +35,7 @@
   },
   {
    "key": "multi_machine",
-   "name": "Domain decomposition over several machines"
+   "name": "Domain decomposition over a network"
   }
  ],
  "rows": [
@@ -77,10 +77,10 @@
     "note": "One uniform grid already works in tests that emulate several cards."
    },
    "multi_machine": {
-    "status": "research",
-    "version": "after 1.0",
+    "status": "planned",
+    "version": "0.15",
     "item": "M1",
-    "note": "Only with a fast network, and only for grids beyond eight cards."
+    "note": "Same results; how much time a network costs is measured."
    }
   },
   {
@@ -121,10 +121,10 @@
     "note": "Works in tests that emulate several cards, on a development branch."
    },
    "multi_machine": {
-    "status": "research",
-    "version": "after 1.0",
+    "status": "planned",
+    "version": "0.15",
     "item": "M1",
-    "note": "Only with a fast network, and only for grids beyond eight cards."
+    "note": "Same results; how much time a network costs is measured."
    }
   },
   {
@@ -165,10 +165,10 @@
     "note": "Follows black holes at once: the same method with more fields."
    },
    "multi_machine": {
-    "status": "research",
-    "version": "after 1.0",
+    "status": "planned",
+    "version": "0.15",
     "item": "M1",
-    "note": "Only with a fast network, and only for grids beyond eight cards."
+    "note": "Same results; how much time a network costs is measured."
    }
   },
   {
@@ -210,10 +210,10 @@
     "note": "Needs refined grids on one card first."
    },
    "multi_machine": {
-    "status": "research",
-    "version": "after 1.0",
+    "status": "planned",
+    "version": "0.15",
     "item": "M1",
-    "note": "Only with a fast network, and only for grids beyond eight cards."
+    "note": "Same results; how much time a network costs is measured."
    }
   },
   {
@@ -253,10 +253,10 @@
     "note": "The first step after black holes."
    },
    "multi_machine": {
-    "status": "research",
-    "version": "after 1.0",
-    "item": "M1",
-    "note": "Only with a fast network, and only for grids beyond eight cards."
+    "status": "planned",
+    "version": "1.0",
+    "item": "F1-F3",
+    "note": "Same results; how much time a network costs is measured."
    }
   },
   {
@@ -296,10 +296,10 @@
     "note": "After neutron stars."
    },
    "multi_machine": {
-    "status": "research",
-    "version": "after 1.0",
-    "item": "M1",
-    "note": "Only with a fast network, and only for grids beyond eight cards."
+    "status": "planned",
+    "version": "1.0",
+    "item": "F4",
+    "note": "Same results; how much time a network costs is measured."
    }
   },
   {
@@ -339,10 +339,10 @@
     "note": "The implicit step stays inside each cell, so nothing has to be solved across cards."
    },
    "multi_machine": {
-    "status": "research",
-    "version": "after 1.0",
-    "item": "M1",
-    "note": "Only with a fast network, and only for grids beyond eight cards."
+    "status": "planned",
+    "version": "1.0",
+    "item": "F5",
+    "note": "Same results; how much time a network costs is measured."
    }
   },
   {
@@ -381,10 +381,10 @@
     "note": "Worth it once moving, excised holes work."
    },
    "multi_machine": {
-    "status": "research",
+    "status": "planned",
     "version": "after 1.0",
-    "item": "M1",
-    "note": "Only with a fast network, and only for grids beyond eight cards."
+    "item": "G1",
+    "note": "Same results; how much time a network costs is measured."
    }
   },
   {
@@ -466,10 +466,10 @@
     "note": "A step needs no sum over the whole box, so the method carries over directly."
    },
    "multi_machine": {
-    "status": "research",
-    "version": "after 1.0",
-    "item": "M1",
-    "note": "Only with a fast network, and only for grids beyond eight cards."
+    "status": "planned",
+    "version": "1.0",
+    "item": "C1",
+    "note": "Same results; how much time a network costs is measured."
    }
   },
   {
@@ -577,10 +577,10 @@
     "note": "A checkpoint will continue on any number of cards. Only what a measurement needs is copied."
    },
    "multi_machine": {
-    "status": "research",
-    "version": "after 1.0",
+    "status": "planned",
+    "version": "0.15",
     "item": "M1",
-    "note": "Decided together with the evolution."
+    "note": "Same results; how much time a network costs is measured."
    }
   },
   {
@@ -669,7 +669,7 @@
    "item": "V1",
    "version": "0.15",
    "title": "Domain decomposition: black holes",
-   "roadmap": "Cut one black-hole run into blocks spread over the cards of one machine, with the same results as on one card.",
+   "roadmap": "Cut one black-hole run into blocks spread over many GPUs, with the same results as on one card.",
    "agent_hours": [
     9,
     13
@@ -686,10 +686,20 @@
    ]
   },
   {
+   "item": "M1",
+   "version": "0.15",
+   "title": "Domain decomposition: over a network",
+   "roadmap": "Let one black-hole run use the GPUs of two computers over a network cable, NVIDIA and AMD together, with the same results as on one card; measure how much time the network costs.",
+   "agent_hours": [
+    3.5,
+    6
+   ]
+  },
+  {
    "item": "F1-F3",
    "version": "1.0",
    "title": "Domain decomposition: neutron stars",
-   "roadmap": "Spread stars on refined grids over several cards, with mass conserved exactly as on one card.",
+   "roadmap": "Spread stars on refined grids over many GPUs, with mass conserved exactly as on one card.",
    "agent_hours": [
     3.5,
     5
@@ -729,7 +739,7 @@
    "item": "C1",
    "version": "1.0",
    "title": "Domain decomposition: cosmology",
-   "roadmap": "Spread a periodic universe over several cards, so that the papers' 512³ grid fits ordinary ones.",
+   "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones.",
    "agent_hours": [
     1,
     1.5
@@ -749,20 +759,10 @@
    "item": "G1",
    "version": "after 1.0",
    "title": "Domain decomposition: excised black holes",
-   "roadmap": "Bring generalized harmonic, scalar–Gauss–Bonnet and superradiance runs to several cards, once moving holes work.",
+   "roadmap": "Bring generalized harmonic, scalar–Gauss–Bonnet and superradiance runs to many GPUs, once moving holes work.",
    "agent_hours": [
     1.5,
     2
-   ]
-  },
-  {
-   "item": "M1",
-   "version": "after 1.0",
-   "title": "Domain decomposition over several machines",
-   "roadmap": "Test on a slowed-down link whether a fast network can keep up; build it only if two machines are at least 1.6 times as fast as one.",
-   "agent_hours": [
-    0.5,
-    6
    ]
   },
   {

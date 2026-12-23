@@ -205,6 +205,7 @@ use std::path::Path;
 /// The format this reader writes and reads as it is (format 2 is upgraded to it as it is read: [`upgrade`]).
 pub const FORMAT: i64 = 3;
 
+mod no_effect;
 pub mod upgrade;
 
 /// The `[grid]` section. Its `Debug` form is part of a run's checkpoint identity, so it is written by hand:
@@ -1234,6 +1235,12 @@ pub fn notes(text_in: &str) -> Vec<String> {
     n.push("format 2 is read as its upgrade to format 3 (the same run, the same checkpoint identity); `roemer upgrade FILE` rewrites the file in format 3, with its comments".into());
     if let Ok(up) = upgrade::upgrade_2_to_3(text_in) {
         n.extend(up.notes);
+        // keys that a format-3 file is refused for (a file with an extension's pieces is not read here)
+        if let Ok(root) = up.text.parse::<toml::Table>()
+            && let Ok(rf) = parse_table(&root, crate::run::registry::Registry::builtin(), &up.compat)
+        {
+            n.extend(no_effect::find(&root, &rf).into_iter().map(|m| format!("{m} (format 3 refuses it)")));
+        }
     }
     n
 }
@@ -1323,7 +1330,11 @@ pub fn parse_with(text_in: &str, reg: &crate::run::registry::Registry) -> crate:
 fn parse_with_s(text_in: &str, reg: &crate::run::registry::Registry) -> Result<RunFile, String> {
     let root: toml::Table = text_in.parse().map_err(|e| format!("TOML: {e}"))?;
     match root.get("format") {
-        Some(toml::Value::Integer(3)) => parse_table(&root, reg, &upgrade::Compat::default()),
+        Some(toml::Value::Integer(3)) => {
+            let rf = parse_table(&root, reg, &upgrade::Compat::default())?;
+            no_effect::refuse(&root, &rf)?;
+            Ok(rf)
+        }
         Some(toml::Value::Integer(2)) => {
             let up = upgrade::upgrade_2_to_3(text_in)?;
             let root: toml::Table = up.text.parse().map_err(|e| format!("TOML (format 2 upgraded to 3): {e}"))?;
