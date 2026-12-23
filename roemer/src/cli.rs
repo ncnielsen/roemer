@@ -224,6 +224,7 @@ pub fn gpu_usable() -> bool {
 }
 
 /// Why no GPU can be opened here, in the driver's words; None when one can.
+#[doc(hidden)]
 pub fn why_no_gpu() -> Option<String> {
     numerical_relativity_gpu::why_no_gpu()
 }

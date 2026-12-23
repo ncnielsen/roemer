@@ -211,6 +211,7 @@ pub struct Extrapolated {
 
 /// Everything `roemer waves` (and the Python `waves`) computes from a `waves` observer's series.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct WaveAnalysis {
     /// The extraction spheres' coordinate radii, in the order of the columns.
     pub radii: Vec<f64>,
@@ -325,7 +326,7 @@ fn analyse_s(s: &crate::run::output::Series, mass: f64, order: usize, omega0: Op
     let ends = |c: &[f64; 2]| c[0].hypot(c[1]) / peaks[kmax].max(f64::MIN_POSITIVE);
     for (what, share) in [("begins", ends(&v[0])), ("ends", ends(&v[v.len() - 1]))] {
         if share > 0.05 {
-            notes.push(format!("the ({l},{m}) mode at r = {} {what} at {:.0} % of its largest value: the time integrals take the series as periodic, so the energy and the strain are not reliable", radii[outer], 100.0 * share));
+            notes.push(format!("the ({l},{m}) mode at r = {} {what} at {:.0} % of its largest value: the time integrals take the series as periodic, which puts an error into the energy and the strain", radii[outer], 100.0 * share));
         }
     }
     // (without a wave in (2,2), as in a head-on collision along z, its phase is that of the noise, which gave a
