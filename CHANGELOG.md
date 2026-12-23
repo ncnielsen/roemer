@@ -114,6 +114,11 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
 - **Marks for eight comparisons with papers, and their judgement** (`verification/soft-checks`): each mark with its place in the paper, the tools that judge, and the
   results. The shock tube's marks are a test (`solver/tests/shock_tube_marks.rs`).
 
+### Changed
+- **Refined boxes on the GPU: the band and the ghost cells taken from the parent are computed without idle threads.** One thread starts per point of the
+  band; before, one started per point of the whole box, and most of them waited. This holds for vacuum, boson and Proca stars, matter of your own and
+  stars of fluid with magnetic fields and neutrinos. The results are computationally equivalent (identical to the last bit), and no more memory is used.
+
 ### Fixed
 - **AMD cards:** ROCm 10, which installs into `/opt/rocm/core-<version>`, is found without setting a path, and `$ROCM_PATH` is used. All functions of a kernel
   are inlined: AMD's compiler had left one separate in the kernels of Proca stars and one in those of the linear code, as it had in December in a kernel
@@ -175,7 +180,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   equation of state, and with a magnetic field.
 - **AMD cards:** TO FILL (the suite on an RX 9070 XT). If it has not run: the GPU tests last ran on AMD cards with the code of 13 December 2026, and nearly all kernels have changed since.
 - **What ran on a real card:** TO FILL (GPU suite with the ignored tests, golden runs, run files on both devices, release integration test; RTX 4090). The whole record:
-  `benchmarks/release_records/0.14.0.json`. Changed kernel files since 0.13.0: `mhd.cu` (one check), `fluid_fallen.cu` (new: it counts the fall-back) and `z4c.cu` (comments) TO FILL (and the refined boxes' bands, if merged).
+  `benchmarks/release_records/0.14.0.json`. Changed kernel files since 0.13.0: `mhd.cu` (one check, and the ghost cells), `band.cu` (new), `fluid_cells.cu`, `m1.cu` and `refine.cu` (the ghost cells and bands), `fluid_fallen.cu` (new: it counts the fall-back) and `z4c.cu` (comments).
 
 ## [0.13.0] — 2026-12-22
 

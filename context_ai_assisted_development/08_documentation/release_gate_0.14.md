@@ -28,7 +28,7 @@ number is cited from the file, commit or coordination line it comes from. Open i
 | The eight soft checks | `verification/soft-checks` on `origin/verify/soft-checks-0.14` (marks 4280f23, before the judgement) | 2, 3, 4 **passed**; 5, 6, 7, 8 **failed**; 1 running: TO FILL (iconia) | — | TO FILL: merge after its suite |
 | `roemer cce`, which modes to trust | `high_mode_tests.rs` on `origin/fix/cce-high-modes-0.14` | the extraction is exact to l = 8; the noise is in the record | processor only | TO FILL: merge after its suite |
 | The magnetised star at rest | `origin/diag/magnetised-star-0.14`, plan with five amendments in the open | TO FILL (iconia). The check stays failed whatever the diagnosis says | the two weak-field runs are on the card | TO FILL |
-| Quicker band fill | `origin/perf/band-kernel`: B1, B3, B4, B5 passed, B2 as far as run, on the emulated card | B6 to B9 need the RTX 4090: TO FILL (laptop) | emulated | not merged |
+| Quicker band fill | `origin/perf/band-kernel`: B1, B3, B4, B5 passed, B2 as far as run, on the emulated card | B6 to B9 need the RTX 4090: TO FILL (laptop) | emulated | merged on `release/0.14-band` only |
 | AMD (A1) | `gpu/test_on_amd.sh` on an RX 9070 XT | TO FILL (laptop, with the Author) | — | not run |
 | Counting the fluid fall-back in the log (D55) | `the_log_counts_the_fall_back`, `gpu_prolongation_fall_back_matches_cpu` (GF34), `gpu_counts_the_fall_back_through_a_move_of_the_boxes` | marks C1 to C5 below met; results and output files unchanged | emulated; card TO FILL (iconia), with the step time | built |
 

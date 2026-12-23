@@ -23,8 +23,8 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
       `fix/run-file-refusals-0.14`. Conflicts in `INDEX.md`, `validation.md`, `fluid_tree.rs`, `cli.rs`, resolved. Its suite: **TO FILL: laptop.**
 - [x] `verify/amd-ready-0.14` to 3f01720a and `main` at 32e10b9f. Again before the release, if they moved.
 - [ ] After the refusals: `roemer check` on every run file and every complete block of the guide again: see the gate.
-- [ ] The band kernel, only if its marks B6 to B9 are met on the RTX 4090 (`plan_band_kernel.md`): merged and tested on the branch **`release/0.14-band`**, which is this one with `perf/band-kernel`. If they are met, go on
-      from that branch; if not, from this one. The kernel list below then grows by `band.cu`, `fluid_cells.cu`, `m1.cu`, `mhd.cu`, `refine.cu`. **TO FILL: laptop, in or not.**
+- [x] The band kernel (`perf/band-kernel`, 2246c26d) is merged on this branch, `release/0.14-band`. It is the release's branch only if the marks B6 to B9 are met on the RTX 4090 (`plan_band_kernel.md`); otherwise go on from
+      `release/0.14`. What is changed on that branch later is merged here too. **TO FILL: laptop, B6 to B9.**
 - [ ] `origin/diag/magnetised-star-0.14`, when the iconia session posts READY: no conflict. It adds `a_outer = "gradient"` for the vector potential's outer boundary (code, a kernel, guide) but
       **no changelog entry: write one** under Added for `a_outer = "gradient"` when it is merged. **TO FILL: iconia, in or not.**
 - [ ] Identity lists (`solver/tests/golden/identity_v1.txt`, `identity_v2.txt`): `main`, the cce branch and the soft checks each add lines for new run files. No conflict one by one; after all merges run
@@ -71,7 +71,7 @@ On the RTX 4090, with nothing else on the card (no run beside a production run):
 | GPU suite on the card, with the ignored tests | `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | 0.13: 2 h 11 min |
 | Release integration test | `benchmarks/regression/run.sh` | 0.13: 2 h 58 min |
 
-- The kernels changed since v0.13.0: `gpu/src/mhd.cu` (a check for a spacetime that is not finite) and `gpu/src/z4c.cu` (comments only); new: `gpu/src/fluid_fallen.cu` (it counts the fall-back and changes nothing of the state; its cost on the card: the step time of a star run with `prolongation = "mc"` against 0.13); `git diff --stat v0.13.0 -- 'gpu/src/*.cu'` after the last merge.
+- The kernels changed since v0.13.0: `gpu/src/mhd.cu` (a check for a spacetime that is not finite) and `gpu/src/z4c.cu` (comments only); the band kernel: `band.cu` (new), `fluid_cells.cu`, `m1.cu`, `mhd.cu`, `refine.cu`; new: `gpu/src/fluid_fallen.cu` (it counts the fall-back and changes nothing of the state; its cost on the card: the step time of a star run with `prolongation = "mc"` against 0.13); `git diff --stat v0.13.0 -- 'gpu/src/*.cu'` after the last merge.
 - **The integration test has a reference for all 37 quantities and nothing here is meant to change them** (none of its five cases uses XCTS data), so its first run is the one that counts: all 37 `ok`. A deviation goes to
   the Author; nothing is recorded anew without a decision.
 - [ ] Copy that log to `benchmarks/regression/logs/release_0.14.0.log` and commit it.
