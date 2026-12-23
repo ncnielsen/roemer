@@ -1,7 +1,7 @@
 //! Short waves trapped in a refined box, on flat space (verification/orbiting-binary/short_waves/PLAN.md, set 1): a burst of
 //! narrow pulses in every field near the centre of a coarse box with one refined box, the program's own [`RefinedTree`].
 //! Usage: `short_waves_flat OUT H0 N0 N1 EPS T_END` (N1 = 0: no refined box). Writes a text table: t, then γ̃_xx, γ̃_xy, α,
-//! β^x, χ, Γ̃^x, Θ at 24 points in r = 13 to 16 and 24 in r = 26 to 32.
+//! β^x, χ, Γ̃^x, Θ at 24 points with largest coordinate 13 to 15 and 24 with 31 to 33.
 use numerical_relativity::analysis::sphere::interpolate;
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_THETA};
@@ -39,8 +39,9 @@ fn main() {
     let points: Vec<[f64; 3]> = (0..48)
         .map(|i| {
             let d: [f64; 3] = std::array::from_fn(|_| random(&mut seed));
-            let r = if i < 24 { 14.5 + 1.5 * random(&mut seed) } else { 29.0 + 3.0 * random(&mut seed) };
-            let n = d.iter().map(|v| v * v).sum::<f64>().sqrt();
+            // the larger the largest coordinate, so that every point stays clear of the box's faces
+            let r = if i < 24 { 14.0 + random(&mut seed) } else { 32.0 + random(&mut seed) };
+            let n = d.iter().fold(0.0, |m: f64, v| m.max(v.abs()));
             d.map(|v| r * v / n)
         })
         .collect();
