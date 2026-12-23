@@ -52,7 +52,7 @@ The head-on collision and the migration's second judgement are named as open; th
 | a small fault has shown | mend it; the code then has changed, so the full suites run again on the new commit; then as above |
 | anything else (not run, not finished, a fault that takes longer) | nothing in the repository: **the texts as they stand say that the code compiles and has not run on an AMD card.** If part of the tests ran, say which passed and which failed instead. 0.14.1 follows |
 
-The patch changes `README.md`, `roemer/README.md`, `CHANGELOG.md`, `docs/guide/src/` (`validation.md`, `cosmology.md`, `fluids.md`) and `scaling_matrix.json`. The website's two wordings are in section 5, under Scalability.
+The patch changes `README.md`, `roemer/README.md`, `paper/paper.md`, `CHANGELOG.md`, `docs/guide/src/` (`validation.md`, `cosmology.md`, `fluids.md`) and `scaling_matrix.json`. The website's two wordings are in section 5, under Scalability.
 
 ### 1c. Version numbers (done on this branch)
 
