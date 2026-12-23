@@ -1,0 +1,119 @@
+2026-12-23 00:42:46 commit 85cd02523d818f0d747394ec24786020853fe14c
+name, driver_version, memory.total [MiB], memory.used [MiB]
+NVIDIA GeForce RTX 4090, 580.196.07, 24564 MiB, 334 MiB
+2026-12-23 00:42:46 R1_0: about 2 min
+  one: coarse steps of 2.750, 2.802, 2.801 s (the first not counted), set up in 25.3 s
+  blocks: coarse steps of 1.824, 1.835, 1.834 s (the first not counted), set up in 11.3 s
+  the two paths' states are identical in every bit
+2026-12-23 00:43:44 R1_1: about 2 min
+  one: coarse steps of 3.577, 3.642, 3.644 s (the first not counted), set up in 16.7 s
+  blocks: coarse steps of 2.456, 2.469, 2.468 s (the first not counted), set up in 8.6 s
+  the two paths' states are identical in every bit
+2026-12-23 00:44:36 R1_2: about 2 min
+  one: coarse steps of 5.244, 5.313, 5.319 s (the first not counted), set up in 16.9 s
+  blocks: coarse steps of 3.711, 3.738, 3.742 s (the first not counted), set up in 12.5 s
+  the two paths' states are identical in every bit
+2026-12-23 00:45:46 R1_3: about 2 min
+  one: coarse steps of 8.531, 8.617, 8.648 s (the first not counted), set up in 22.3 s
+  blocks: coarse steps of 6.269, 6.299, 6.313 s (the first not counted), set up in 12.6 s
+  the two paths' states are identical in every bit
+2026-12-23 00:47:26 R1 is done:
+R1, blocks, 1 card(s)
+  0 merged levels,    13 M:     3.67 s per M, 16.16 ns per point and stage, 0.0 GB on the card
+  1 merged levels,   125 M:     4.94 s per M, 15.40 ns per point and stage, 0.0 GB on the card
+  2 merged levels,    20 M:     7.48 s per M, 14.74 ns per point and stage, 0.0 GB on the card
+  3 merged levels,    92 M:    12.61 s per M, 14.31 ns per point and stage, 0.0 GB on the card
+  whole run of 250 M, evolution alone: 1975 s = 0.55 h
+  against the measured 3043 s: -35.1 % (a gain, not a test: that run was made on the present tree)
+  the run also read the shift after every coarse step, within its evolution time: here 36 s more, not in the sum
+R1, one card, present tree
+  0 merged levels,    13 M:     5.60 s per M, 24.68 ns per point and stage, 3.8 GB on the card
+  1 merged levels,   125 M:     7.29 s per M, 22.73 ns per point and stage, 4.7 GB on the card
+  2 merged levels,    20 M:    10.63 s per M, 20.95 ns per point and stage, 5.6 GB on the card
+  3 merged levels,    92 M:    17.26 s per M, 19.59 ns per point and stage, 6.3 GB on the card
+  whole run of 250 M, evolution alone: 2785 s = 0.77 h
+  against the measured 3043 s: -8.5 %, mark 10 %: met
+  the run also read the shift after every coarse step, within its evolution time: here 28 s more, not in the sum
+2026-12-23 00:47:26 A_0: about 3 min
+  one: coarse steps of 19.851, 19.928, 19.955 s (the first not counted), set up in 27.0 s
+  blocks: coarse steps of 12.621, 12.656, 12.653 s (the first not counted), set up in 9.9 s
+  the two paths' states are identical in every bit
+2026-12-23 00:50:17 A_1: about 3 min
+  one: coarse steps of 20.677, 20.816, 20.829 s (the first not counted), set up in 26.8 s
+  blocks: coarse steps of 13.256, 13.289, 13.287 s (the first not counted), set up in 16.3 s
+  the two paths' states are identical in every bit
+2026-12-23 00:53:21 A_2: about 3 min
+  one: coarse steps of 22.345, 22.509, 22.524 s (the first not counted), set up in 26.8 s
+  blocks: coarse steps of 14.508, 14.561, 14.567 s (the first not counted), set up in 14.2 s
+  the two paths' states are identical in every bit
+2026-12-23 00:56:35 A_3: about 4 min
+  one: coarse steps of 25.698, 25.882, 25.899 s (the first not counted), set up in 28.9 s
+  blocks: coarse steps of 17.069, 17.138, 17.145 s (the first not counted), set up in 13.9 s
+  the two paths' states are identical in every bit
+2026-12-23 01:00:15 A_4: about 5 min
+  one: coarse steps of 32.512, 32.691, 32.686 s (the first not counted), set up in 23.1 s
+  blocks: coarse steps of 22.153, 22.239, 22.231 s (the first not counted), set up in 12.8 s
+  the two paths' states are identical in every bit
+2026-12-23 01:04:35 A_5: about 7 min
+  one: coarse steps of 46.010, 46.187, 46.174 s (the first not counted), set up in 22.5 s
+  blocks: coarse steps of 32.324, 32.421, 32.437 s (the first not counted), set up in 11.6 s
+  the two paths' states are identical in every bit
+2026-12-23 01:10:29 A_6: about 11 min
+  one: coarse steps of 72.507, 72.696, 72.716 s (the first not counted), set up in 38.3 s
+  blocks: coarse steps of 52.817, 52.964, 52.951 s (the first not counted), set up in 20.1 s
+  the two paths' states are identical in every bit
+2026-12-23 01:19:57 B_0: about 4 min
+  blocks: coarse steps of 43.725, 43.813, 43.831 s (the first not counted), set up in 20.8 s
+2026-12-23 01:23:26 B_1: about 5 min
+  blocks: coarse steps of 48.736, 48.822, 48.854 s (the first not counted), set up in 23.1 s
+2026-12-23 01:27:18 B_2: about 6 min
+  blocks: coarse steps of 58.793, 58.838, 58.898 s (the first not counted), set up in 13.1 s
+2026-12-23 01:31:42 B_3: about 7 min
+  blocks: coarse steps of 78.875, 78.886, 78.989 s (the first not counted), set up in 15.8 s
+2026-12-23 01:37:34 B_4: about 10 min
+  blocks: coarse steps of 118.999, 119.013, 119.353 s (the first not counted), set up in 18.5 s
+2026-12-23 01:46:12 B_5: about 16 min
+  blocks: refused, it needs 25.42 GB on card 0 and 24.49 GB are free there
+2026-12-23 01:46:13 done:
+A, blocks, 1 card(s)
+  0 merged levels,    13 M:    25.31 s per M, 16.50 ns per point and stage, 0.0 GB on the card
+  1 merged levels,   125 M:    26.58 s per M, 16.34 ns per point and stage, 0.0 GB on the card
+  2 merged levels,    20 M:    29.13 s per M, 16.06 ns per point and stage, 0.0 GB on the card
+  3 merged levels,     4 M:    34.28 s per M, 15.67 ns per point and stage, 0.0 GB on the card
+  4 merged levels,     0 M:    44.47 s per M, 15.15 ns per point and stage, 0.0 GB on the card
+  5 merged levels,     0 M:    64.86 s per M, 14.63 ns per point and stage, 0.0 GB on the card
+  6 merged levels,    88 M:   105.92 s per M, 14.27 ns per point and stage, 0.0 GB on the card
+  whole run of 250 M, evolution alone: 13691 s = 3.80 h
+A, one card, present tree
+  0 merged levels,    13 M:    39.88 s per M, 26.01 ns per point and stage, 4.4 GB on the card
+  1 merged levels,   125 M:    41.65 s per M, 25.60 ns per point and stage, 5.4 GB on the card
+  2 merged levels,    20 M:    45.03 s per M, 24.83 ns per point and stage, 6.3 GB on the card
+  3 merged levels,     4 M:    51.78 s per M, 23.67 ns per point and stage, 7.2 GB on the card
+  4 merged levels,     0 M:    65.38 s per M, 22.27 ns per point and stage, 8.1 GB on the card
+  5 merged levels,     0 M:    92.36 s per M, 20.84 ns per point and stage, 9.0 GB on the card
+  6 merged levels,    88 M:   145.41 s per M, 19.59 ns per point and stage, 9.7 GB on the card
+  whole run of 250 M, evolution alone: 19628 s = 5.45 h
+B, blocks, 1 card(s)
+  0 merged levels,    13 M:   175.29 s per M, 14.38 ns per point and stage, 12.0 GB on the card
+  1 merged levels,   125 M:   195.35 s per M, 14.29 ns per point and stage, 15.5 GB on the card
+  2 merged levels,    20 M:   235.47 s per M, 14.16 ns per point and stage, 18.0 GB on the card
+  3 merged levels,     4 M:   315.75 s per M, 14.00 ns per point and stage, 20.4 GB on the card
+  4 merged levels,     0 M:   476.73 s per M, 13.87 ns per point and stage, 22.9 GB on the card
+  5 merged levels,    88 M: refused: it needs 25.42 GB on card 0 and 24.49 GB are free there
+  whole run: unknown, phases [5] are missing
+R1, blocks, 1 card(s)
+  0 merged levels,    13 M:     3.67 s per M, 16.16 ns per point and stage, 0.0 GB on the card
+  1 merged levels,   125 M:     4.94 s per M, 15.40 ns per point and stage, 0.0 GB on the card
+  2 merged levels,    20 M:     7.48 s per M, 14.74 ns per point and stage, 0.0 GB on the card
+  3 merged levels,    92 M:    12.61 s per M, 14.31 ns per point and stage, 0.0 GB on the card
+  whole run of 250 M, evolution alone: 1975 s = 0.55 h
+  against the measured 3043 s: -35.1 % (a gain, not a test: that run was made on the present tree)
+  the run also read the shift after every coarse step, within its evolution time: here 36 s more, not in the sum
+R1, one card, present tree
+  0 merged levels,    13 M:     5.60 s per M, 24.68 ns per point and stage, 3.8 GB on the card
+  1 merged levels,   125 M:     7.29 s per M, 22.73 ns per point and stage, 4.7 GB on the card
+  2 merged levels,    20 M:    10.63 s per M, 20.95 ns per point and stage, 5.6 GB on the card
+  3 merged levels,    92 M:    17.26 s per M, 19.59 ns per point and stage, 6.3 GB on the card
+  whole run of 250 M, evolution alone: 2785 s = 0.77 h
+  against the measured 3043 s: -8.5 %, mark 10 %: met
+  the run also read the shift after every coarse step, within its evolution time: here 28 s more, not in the sum
