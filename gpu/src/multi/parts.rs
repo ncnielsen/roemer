@@ -73,7 +73,7 @@ fn advance(b: &mut BlockedTree, clock: &mut Clock, l: usize, dt: f64, (p, eps_ko
             clock.time(l, "band from the parent", b, |b| b.fill_bands(l, k, s0 + frac * ds), done)?;
         }
     }
-    clock.time(l, "copies of whole states", b, |b| b.end_step(l), done)?;
+    clock.time(l, "copies of whole states", b, |b| b.end_step(l, &Equations::new(p, eps_ko)), done)?;
     if finer {
         clock.time(l + 1, PATCHES, b, |b| b.gather(l + 1, Patch::New).and_then(|_| b.fetch_patches(l + 1)), done)?;
         for half in 0..2 {

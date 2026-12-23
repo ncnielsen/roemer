@@ -79,6 +79,7 @@ struct Card {
     pack: CudaFunction,
     brick: CudaFunction,
     unpack: CudaFunction,
+    impose: CudaFunction,
 }
 
 impl Card {
@@ -90,7 +91,7 @@ impl Card {
     /// The same with `more` kernels, which `z4c` holds too.
     fn with(gpu: Gpu, z4c: &str, more: &[&str]) -> Result<(Self, NamedKernels), String> {
         let src = blocks_source(z4c);
-        let own = ["z4c_rk4_block", "z4c_rk4_block_inner", "block_fill_band", "block_new_layer", "block_pack", "block_unpack", "block_brick"];
+        let own = ["z4c_rk4_block", "z4c_rk4_block_inner", "block_fill_band", "block_new_layer", "block_pack", "block_unpack", "block_brick", crate::algebraic::KERNEL];
         let k = gpu.load_named(&src, &[&own, more].concat())?;
         let (number, name) = device::card_name(&gpu.ctx);
         let card = Self {
@@ -104,6 +105,7 @@ impl Card {
             pack: k.get("block_pack")?,
             brick: k.get("block_brick")?,
             unpack: k.get("block_unpack")?,
+            impose: k.get(crate::algebraic::KERNEL)?,
             gpu,
         };
         Ok((card, k))

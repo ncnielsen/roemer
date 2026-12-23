@@ -1026,6 +1026,9 @@ impl BlockedFluidTree {
             if l > 0 {
                 self.fill(l, Some(k), s0 + frac * ds)?;
             } else {
+                if k + 1 == READ.len() {
+                    self.each(l, |on, b| on.end_step(b, WRITE[k]))?;
+                }
                 self.exchange(l, |p| !p.of_neutrinos(), WRITE[k])?;
             }
         }
@@ -1103,6 +1106,9 @@ impl BlockedFluidTree {
         if band {
             let has_older = self.levels[l].has_older.clone();
             self.each(l, |on, b| on.band(b, state, has_older[b.spot.bx], s))?;
+            if stage == Some(READ.len() - 1) {
+                self.each(l, |on, b| on.end_step(b, state))?;
+            }
             if early {
                 self.each(l, |on, b| on.metric(b, state))?;
             }

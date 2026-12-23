@@ -332,6 +332,7 @@ impl GpuFluidZ4c {
         let g = &self.core.gpu;
         lin(g, &fl, &mut self.z.u, &self.z0, 1.0 / 3.0, &self.z1, 2.0 / 3.0, &self.z.r, 2.0 / 3.0 * dt, zlen)?;
         lin(g, &fl, &mut self.core.u, &self.core.u0, 1.0 / 3.0, &self.core.u1, 2.0 / 3.0, &self.core.k, 2.0 / 3.0 * dt, flen)?;
+        self.z.end_step(&self.params)?;
         self.core.metric(&self.z.u)?;
         self.core.update_primitives()
     }
