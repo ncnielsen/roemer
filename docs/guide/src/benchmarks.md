@@ -45,6 +45,27 @@ With these settings the A = 0.01 gauge wave converges at 4th order to t = 1000 w
 the A = 0.1 gauge wave passes with damped CCZ4 (as in the paper) and, at ρ ≥ 2, with damped Z4c.
 `benchmarks/runs/testbeds/run_paper_settings.sh` runs the whole matrix this way.
 
+## What to expect, and what fails
+
+Judged against marks taken from the published runs, not every test passes. Know these four before you read your own output:
+
+- **Robust stability: the noise does grow.** No run crashes and the growth is not exponential, but without damping and
+  dissipation the error of γ_xx rises from 1.4·10⁻⁹ at t = 10 to 1.6·10⁻⁶ at t = 1000 (Z4c, ρ = 1), eleven-fold between
+  t = 500 and 1000 alone. The constraint norms stay small meanwhile, so look at the `error` column. The cause, shown at
+  ρ = 1, is the algebraic constraints ([below](#the-algebraic-constraints)).
+- **Expanding Gowdy ends early.** The runs stop being finite at t = 12 to 14 with the specified exact lapse (Gowdy time, which starts
+  at 1; the output counts from 0), and are useless a little before. They end at t = 14, 16 and 17 (ρ = 1, 2, 4)
+  with the algebraic slicing of Daverio et al., whose own runs reach t = 26 to 28 at ρ = 2 and 4. Until t = 10 the errors with that slicing are smaller than theirs. With `--every 10` the last line written is
+  much earlier than the end; use `--every 1` to see it. The damping term, which grows with the lapse, is the likely cause; this
+  is not shown.
+- **Gauge waves in the puncture gauge.** `--gauge puncture-ch` does not drive the wave to flat space, which is what Cao & Hilditch report of theirs. At
+  A = 0.01 the wave in the lapse survives; at A = 0.1 the lapse decays to zero everywhere from t ≈ 120 to 140 on, at every
+  resolution. Such a run goes on to t = 1000 without an error message, so check `alpha_max`.
+- **Collapsing Gowdy with Z4c** converges at fourth order, with errors 2.0 to 2.6 times those of Daverio et al.; CCZ4's are 1.3 to
+  1.4 times theirs.
+
+A run that lives to t = 1000 is not yet accurate: at ρ = 1 and A = 0.1 the error of the gauge wave is then larger than the wave.
+
 ## CCZ4 and Z4cc
 
 Z4c is the default formulation, but there are two others you can switch to. `Z4cParams::formulation` (run files:
@@ -68,8 +89,14 @@ waves fail sooner than with Z4c, and dissipation helps less. With robust stabili
 linearly with BSSN, at the same rate at every resolution, while Z4c's stays small. That is not an exponential
 instability, and it comes from the test's noise, not from the evolution: the random noise breaks the algebraic
 constraints det γ̃ = 1 and Ã trace-free, and in BSSN such a violation doesn't propagate away (a constant trace of Ã
-makes det γ̃ drift linearly). Data that satisfy the two algebraic constraints at t = 0 show no growth. Brügmann et al.
-impose these constraints at every step; Roemer does not, in BSSN as in Z4c.
+makes det γ̃ drift linearly). Data that satisfy the two algebraic constraints at t = 0 show no growth.
+
+## The algebraic constraints
+
+Brügmann et al. impose det γ̃ = 1 and tr Ã = 0 at every step, and so do many codes; Roemer imposes them in none of its
+formulations. With BSSN a violation shows in the Hamiltonian constraint. With Z4c and CCZ4 that constraint stays small, but the metric
+error of the robust-stability test grows all the same. In a trial run at ρ = 1 that imposed both after every step, the error at
+t = 1000 was 2.7·10⁻⁸ instead of 1.6·10⁻⁶ and grew linearly. The test's noise breaks these constraints on purpose.
 
 Back to the testbeds: each run writes `<test>_<gauge>_rho<ρ>.csv` with columns
 `t, H_linf, H_l2, M_linf, M_l2, error, alpha_min, alpha_max`, and a `.provenance.txt` file with
