@@ -64,3 +64,11 @@ H has a consequence for the default. ε (h/M)⁵ of R0 is reached with ε = 0.1 
 in R0's units, twice R0's.
 **D**: R0 with mass 0.5, spin scaled with M² (0.0977), ε = **0.1**, to t = 24. H predicts that it runs away: more than 0.5 (its own M) by t = 24, growing velocity. **D0**: the same with ε = 0.01 rests in comparison (less than a third of D's distance); if D0 runs as D does, the coarse grid itself is the
 cause there, not the dissipation.
+
+## Amendment 3 (13:33; the default comes first; before these runs passed t = 2)
+D and D0 of amendment 2 ended at once: "Bowen–York solve: no convergence in 200 iterations" (finite differences); repeated with the spectral solver as **D40** and **D40e01**, now to t = 100. For the border in cells per mass at **ε = 0.1, h = 1/8**, the same hole scaled (spin with m²):
+D45, D50, D57, D64 with m/h = 4.5, 5, 5.7, 6.4 to t = 100. In R0's units ε (h/m)⁵ is 2.1, 1.16, 0.69, 0.36, 0.20 (D40 to D64) and 0.21 for D40e01.
+H predicts: distances ordered by that number at equal t/m, D40e01 like D64 although its grid is as coarse as D40's, and D40 and D45 running away at a rate of at least 0.1/M. **Runs away** here: more than 1 m from the start with a speed still growing over the last quarter before that. **Slow drift**: more than
+0.1 m at t = 100 m. Refuted if D40e01 runs as D40 does, or if the order is not kept.
+Judged before this amendment: Rin (0.5 only within r = 0.5) 0.33 M at t = 24, runs; Rout (0.5 only outside) 0.02 at t = 20.5, rests; XM (χ, γ̃) 0.77 at t = 30, runs; XA (K̂, Ã, Θ) 0.01 at t = 25.5, rests, stopped there; S1's velocity grows at 0.090 per M over t = 30 to 40, as H said; S2 (no spin) runs along the
+diagonal; E is 0.29 M away at t = 20 (H said 0.15 to 0.6), but its rate by the rule written above is 0.019, outside 0.07 to 0.14, because the first swing of the gauge is already 0.1 M and falls into the rule's window; over t = 12 to 24 see the README.

@@ -16,7 +16,7 @@ spin = [0.25,0.0,0.25]
 [gauge]
 initial = "pre-collapsed"
 [evolution]
-t_end = 30
+t_end = 24
 dissipation = 0.5
 courant = 0.125
 [checkpoint]

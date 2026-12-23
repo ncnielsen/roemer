@@ -8,15 +8,16 @@ from = 2
 points = 33
 [initial_data]
 kind = "punctures"
+solver = "spectral"
 [[initial_data.puncture]]
-mass = 0.5
+mass = 0.8
 position = [0.03,0.03,0.03]
 momentum = [0.0,0.0,0.0]
-spin = [0.0977,0.0,0.0977]
+spin = [0.25,0.0,0.25]
 [gauge]
 initial = "pre-collapsed"
 [evolution]
-t_end = 24
+t_end = 100
 dissipation = 0.1
 courant = 0.25
 [checkpoint]
@@ -26,6 +27,6 @@ kind = "track"
 every = 1.0
 [[observe]]
 kind = "horizon"
-every = 2.0
+every = 4.0
 puncture = 1
 r0 = 0.6

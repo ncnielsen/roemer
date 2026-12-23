@@ -5,7 +5,7 @@ points = 49
 levels = 5
 [grid.chains]
 from = 2
-points = 65
+points = 49
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
@@ -16,7 +16,7 @@ spin = [0.25,0.0,0.25]
 [gauge]
 initial = "pre-collapsed"
 [evolution]
-t_end = 40
+t_end = 24
 dissipation = 0.5
 courant = 0.25
 [checkpoint]
