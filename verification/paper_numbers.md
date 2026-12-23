@@ -14,6 +14,9 @@ Every number below was read in the paper's own source (arXiv TeX) unless marked 
 2. No paper was found that disputes the value of any number in the list. For three numbers other published values, or the paper's own other numbers, are nearer to ours (rows 1, 2, 5).
 3. Rows 7 to 16 are read as **our own** differences, or as undecided between us and the paper with no sign against the paper.
 
+4. **GR-Athena++, run by us** (steps 1 and 2 below), behaves as our program in the puncture gauge, in both Gowdy waves and, once the algebraic constraints are imposed, in the noise test.
+   In the Z4c gauge wave it does not, and the cause was found in ours: our Ricci tensor takes the evolved Γ̂^k in a term where the published Z4c takes the one computed from the metric.
+
 ### What this says about our own statements
 
 - **The lapse wave in the puncture gauge** (website, "Gauge wave, A = 0.01": "in linear theory a lapse wave cannot die out in this slicing, but the paper shows that it does").
@@ -36,10 +39,10 @@ Every number below was read in the paper's own source (arXiv TeX) unless marked 
 | 5 | Magnetised merger: peak field for E_mag = 2.5·10⁴⁹ erg | 5.2·10¹⁶ G with P_cut = 0.4 max P; 3.6·10¹⁶ G with 0.04 | text: 0.4 max P **and** 3.6·10¹⁶ G, W26 Sec. II (v1 and v2 the same) | none found | 0.04 max P in two earlier papers with a common author; their E/B² favours 0.04 | text and numbers do not fit together in our set-up; cut-off 0.04 meant: **likely**; a factor 2 in the energy is not excluded |
 | 6 | D18: damping of Θ | 2κ | evolution equation prints κ | none found | 2κ (κ₂ = 0) in arXiv:1307.7391 and CH12 | misses a factor 2 against the paper's own K equation: **shown** for the print, **open** for the code they ran |
 | 7 | Gauge wave in the puncture gauge | lapse wave stays (A = 0.01), lapse → 0 (A = 0.1) | CH12 Fig. 8, Sec. IV D: γ_yy − 1 dies out | none found | arXiv:2101.08289: runs to 1000 with this gauge at A = 0.01; no clean convergence at A = 0.1 (two-dimensional). GR-Athena++, run by us: as ours | **open**; the published curve is of the metric; the lapse is mentioned only in words, in the conclusions |
-| 8 | Expanding Gowdy: end | t = 14, 16, 17 | "around T ≈ 30", D18 Sec. 7 (curves end at 20 to 28 and later) | none found | GRChombo (arXiv:1503.03436): about 30, BSSN and CCZ4. One code in B08: t = 13, second order | **our own: likely** |
+| 8 | Expanding Gowdy: end | t = 14, 16, 17 | "around T ≈ 30", D18 Sec. 7 (curves end at 20 to 28 and later) | none found | GRChombo (arXiv:1503.03436): about 30, BSSN and CCZ4. One code in B08: t = 13, second order. GR-Athena++ with switches of ours: ends where ours ends | shared by a second program; follows from κα and the time step |
 | 9 | Unstable star, migration: maxima of ρ_c | 0.32, 0.20, 0.17, 0.16; 0.82, 0.66, 0.66 ms | 0.42, 0.31, 0.26, 0.23; 0.84, 0.76, 0.75 ms (read from Font et al. Fig. 9, Thierfelder et al. Fig. 5) | none found | three more codes state agreement with these | **our own: likely** |
-| 10 | Z4c gauge wave, A = 0.1, harmonic slicing | runs on; error 90 times smaller | D18: crashes; CH12: no crash | none found | the two papers differ from each other | **open**; formulations and orders differ |
-| 11 | Collapsing Gowdy, robust stability | Z4c error 2.2–2.6 times theirs; growth ×11 | D18 Figs. 22, 1, 2 | none found | none with a number for the same set-up | **our own: likely** (growth: shown, algebraic constraints not enforced) |
+| 10 | Z4c gauge wave, A = 0.1, harmonic slicing | runs on; error 90 times smaller | D18: crashes; CH12: no crash | none found | the two papers differ from each other. GR-Athena++, run by us: no crash, error 16 times below D18, 6 times above ours | D18 has another system; **ours differs from the published Z4c in one term of the Ricci tensor: shown** (step 2) |
+| 11 | Collapsing Gowdy, robust stability | Z4c error 2.2–2.6 times theirs; growth ×11 | D18 Figs. 22, 1, 2 | none found | none with a number for the same set-up. GR-Athena++ with switches of ours: 1.9–2.1 times theirs at ρ = 1 (ours 2.0–2.2) | Gowdy: another system than D18, shared by a second program. Growth: **our own, shown**, algebraic constraints not enforced; GR-Athena++ enforces them and grows ×2 |
 | 12 | Binary neutron-star merger | 7.92 ms, 1309 Hz | 7.80 ± 0.09 ms, ω₂₂ ≃ 1340 Hz, C23 Sec. 6.1 | none found | BAM in the same paper: 1340 and 1360 Hz | **our own: likely** |
 | 13 | Star in equilibrium: drift of ρ_c | 4.3 %, 3.1 % | 3.0 %, 0.77 % (marks from Font et al. Fig. 3) | none found | not searched further | **our own: likely** |
 | 14 | R1 binary: time of the peak of Ψ₄ | 200.7 M at r = 30 | text: 203.9 ± 0.2 M "extracted at 40M"; figure files say r = 30, 201.05 | none found | no paper found that repeats or disputes 203.9 | text and figure do not agree: **shown**; r = 30 meant: **likely** |
@@ -346,6 +349,37 @@ Cell-centred points, fourth order, RK4, Courant factor 0.25 (noise: 0.5, as ours
 
 With κ/α the relative error of g_xx passes a half at t = 27 (ρ = 1) and 32 (ρ = 2), so the last part of those runs is wrong, though finite.
 
+**G5, Z4c gauge wave, A = 0.1, harmonic slicing, κ = 1 (the published program): held.** It does not end by T = 300 (ρ = 1) or 250 (ρ = 2), the ends planned; D18's Z4c-d ends at 161 and 211. Θ and Γ̂ damped at 2κα.
+
+| error of g_tt at T = 50 | ρ = 1 | ρ = 2 |
+|---|---|---|
+| D18, Z4c-d | 0.241 | 0.0154 |
+| GR-Athena++ | 0.0150 | 9.5·10⁻⁴ |
+| ours (error of g_xx = g_tt in the exact solution) | 0.0024 | 1.6·10⁻⁴ |
+
+It is 16 times below D18's and 6 times above ours. The factor 6 is explained below.
+
+**G6, the same without the damping of Γ̂ (switched copy): missed.** I had predicted an end near T = 43 and 54, as ours. It is finite at T = 100 at both ρ, and at ρ = 1 at T = 200, though wrong by then (lapse 0.10 to 0.13). The cause was found: G10 to G12 below.
+
+**G8, collapsing Gowdy, κ = 1, ρ = 1 (switched copy): held.** Largest error of g_xx divided by D18's Z4c-d, whole run and after T = 900:
+
+| | GR-Athena++, switched | ours |
+|---|---|---|
+| Γ̂ damped at 2κα | 1.94; 2.10 | 1.98; 2.21 |
+| Γ̂ not damped | 1.25; 1.17 | 1.23; 1.34 |
+
+So the factor 2 against D18's curves belongs to this form of Z4c, which damps Γ̂, and not to our program.
+
+**G9, noise, harmonic slicing, no damping, ρ = 1 (the published program): held.** The algebraic constraints are imposed after every substep.
+
+| largest error of g_xx | T = 500 | T = 1000 | ratio |
+|---|---|---|---|
+| GR-Athena++, noise of the shift damped away (decides) | 1.56·10⁻⁸ | 3.10·10⁻⁸ | 1.99 |
+| ours, the constraints imposed | 1.36·10⁻⁸ | 2.70·10⁻⁸ | 1.99 |
+| ours, as it is | 1.52·10⁻⁷ | 1.62·10⁻⁶ | 10.7 |
+
+The second run, with the noise in the shift kept fixed, grows ×16 (to 0.044): I had expected ×2 and was wrong. It was reported only, and we have no run of ours like it.
+
 **A cause to test, written before its runs.** Seen: without the damping of Γ̂ the switched copy still lives at T = 100, where ours ends at T = 43 and 54, and with that damping its error at T = 50 is 5 to 8 times ours. So G6 is missed.
 Reading both right-hand sides, term by term, for the undifferentiated Γ^k in the conformal Ricci tensor (Γ^k Γ̃_(ij)k): ours takes the **evolved** Γ̂^k, GR-Athena++ takes the one **computed from the metric**. The two are equal only while the constraint holds.
 One change in each program, A = 0.1, harmonic slicing, κ = 1, ρ = 1:
@@ -355,6 +389,41 @@ One change in each program, A = 0.1, harmonic slicing, κ = 1, ρ = 1:
 | G10. Ours with Γ^k from the metric there, no damping of Γ̂ | lives past T = 100; error of g_xx at T = 50 within 30 % of 0.0109 | it ends before T = 100 |
 | G11. The switched copy with the evolved Γ̂^k there, no damping of Γ̂ | ends at T = 41 to 45, as ours | it lives past T = 60 |
 | G12. The same two changes with the damping on | the errors at T = 50 change places: ours becomes about 0.0178, theirs about 0.0021 (each within 30 %) | either stays within 30 % of its old value |
+
+**G10 to G12: all three held. The cause is shown in both programs.** A = 0.1, κ = 1; error of g_xx:
+
+| | Γ^k in the Ricci tensor | ρ = 1: T = 50 | end | ρ = 2: T = 50 |
+|---|---|---|---|---|
+| *Γ̂ not damped* | | | | |
+| ours, as it is | evolved | – | T = 43 | – (T = 54) |
+| GR-Athena++, switched (G11) | evolved | – | T = 43 | not run |
+| ours, changed (G10) | from the metric | 0.0104 | past 200 | 5.6·10⁻⁴ |
+| GR-Athena++, switched | from the metric | 0.0109 | past 200 | 6.1·10⁻⁴ |
+| *Γ̂ damped at 2κα* | | | | |
+| ours, as it is | evolved | 0.00236 | past 300 | 1.6·10⁻⁴ |
+| GR-Athena++, switched (G12) | evolved | 0.00257 | not run past 50 | not run |
+| ours, changed (G12) | from the metric | 0.0176 | past 300 | 1.10·10⁻³ |
+| GR-Athena++, published | from the metric | 0.0178 | past 300 | 1.13·10⁻³ |
+
+Two other suspects were run first, on GR-Athena++ at ρ = 1, and do not matter: one line of points only (0.0178), slicing by K instead of K̂ (0.0172).
+
+*What the papers print.* Bernuzzi & Hilditch 2010 (arXiv:0912.2920), Cao & Hilditch 2012 (arXiv:1111.2177) and Hilditch et al. 2013 (arXiv:1212.2901) all have Γ̃_d^k, **from the metric**, in this term (read in the arXiv sources). Our solver has Γ̂^k there for Z4c, and says so in its comment; for BSSN it already takes Γ̃_d^k.
+So **our Z4c is not exactly the published one**. The two differ only by a constraint term without derivatives of Γ. It is not a matter of "right" against "wrong" in the limit: both converge to the same solution.
+
+*What it does to our own numbers* (our program, one change, in a diagnosis copy outside the repository; the solver is not touched):
+
+| | as it is | Γ from the metric |
+|---|---|---|
+| Z4c gauge wave, κ = 1, T = 50, ρ = 1 / 2 | 0.0024 / 1.6·10⁻⁴ | 0.0176 / 1.1·10⁻³ |
+| the same, Γ̂ not damped | ends at 43 / 54 | past 200 / past 100 (the ends planned) |
+| collapsing Gowdy against D18, ρ = 1 / 2, whole run | 1.98 / 2.36 | 1.98 / 2.37 |
+| expanding Gowdy, end, ρ = 1 | 13.8 | 13.8 |
+| expanding Gowdy, error at t = 12, ρ = 1 / 2 | 30 / 2.08 | 42 / 2.91 |
+
+Not run: black holes, stars, the puncture gauge with this change.
+**For the Author to decide:** take the published term, or keep ours and say in the guide that it differs. Taking it makes these errors larger, but the scheme then no longer depends on the damping of Γ̂ to survive the gauge wave, and it is the one the papers analysed. It would change the numbers of every Z4c run.
+
+*Left open.* GR-Athena++ (switched) has a smaller error in the expanding Gowdy wave at ρ = 2 than ours (1.07 against 2.08 at t = 12); the Ricci term does not explain it. D18's larger error in the gauge wave belongs to another system (`ten-checks/DIAGNOSIS.md`).
 
 ## Left for the next steps of D72
 
