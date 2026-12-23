@@ -35,7 +35,7 @@ Every number below was read in the paper's own source (arXiv TeX) unless marked 
 | 4 | H21 eq. 25 (Φ′), pressure term | with 1/(1 − 2m/r) | without it | none by the authors | corrected in arXiv:2311.16251; right form also in arXiv:2510.13988 eq. for α′/α | missing factor in print: **shown**. Its Table 1 was not computed with it |
 | 5 | Magnetised merger: peak field for E_mag = 2.5·10⁴⁹ erg | 5.2·10¹⁶ G with P_cut = 0.4 max P; 3.6·10¹⁶ G with 0.04 | text: 0.4 max P **and** 3.6·10¹⁶ G, W26 Sec. II (v1 and v2 the same) | none found | 0.04 max P in two earlier papers with a common author; their E/B² favours 0.04 | text and numbers do not fit together in our set-up; cut-off 0.04 meant: **likely**; a factor 2 in the energy is not excluded |
 | 6 | D18: damping of Θ | 2κ | evolution equation prints κ | none found | 2κ (κ₂ = 0) in arXiv:1307.7391 and CH12 | misses a factor 2 against the paper's own K equation: **shown** for the print, **open** for the code they ran |
-| 7 | Gauge wave in the puncture gauge | lapse wave stays (A = 0.01), lapse → 0 (A = 0.1) | CH12 Fig. 8, Sec. IV D: γ_yy − 1 dies out | none found | arXiv:2101.08289: runs to 1000 with this gauge at A = 0.01; no clean convergence at A = 0.1 (two-dimensional) | **open**; the published curve is of the metric; the lapse is mentioned only in words, in the conclusions |
+| 7 | Gauge wave in the puncture gauge | lapse wave stays (A = 0.01), lapse → 0 (A = 0.1) | CH12 Fig. 8, Sec. IV D: γ_yy − 1 dies out | none found | arXiv:2101.08289: runs to 1000 with this gauge at A = 0.01; no clean convergence at A = 0.1 (two-dimensional). GR-Athena++, run by us: as ours | **open**; the published curve is of the metric; the lapse is mentioned only in words, in the conclusions |
 | 8 | Expanding Gowdy: end | t = 14, 16, 17 | "around T ≈ 30", D18 Sec. 7 (curves end at 20 to 28 and later) | none found | GRChombo (arXiv:1503.03436): about 30, BSSN and CCZ4. One code in B08: t = 13, second order | **our own: likely** |
 | 9 | Unstable star, migration: maxima of ρ_c | 0.32, 0.20, 0.17, 0.16; 0.82, 0.66, 0.66 ms | 0.42, 0.31, 0.26, 0.23; 0.84, 0.76, 0.75 ms (read from Font et al. Fig. 9, Thierfelder et al. Fig. 5) | none found | three more codes state agreement with these | **our own: likely** |
 | 10 | Z4c gauge wave, A = 0.1, harmonic slicing | runs on; error 90 times smaller | D18: crashes; CH12: no crash | none found | the two papers differ from each other | **open**; formulations and orders differ |
@@ -263,6 +263,41 @@ If G1 to G4 hold, two programs and a spectral solution agree, and CH12's figure 
 
 **Changes of the set-up, made after the first timing and before any result at A = 0.1 or beyond T = 2:** cell-centred points (a sixth to a third cheaper than the vertex-centred default; points shifted by half a cell), Courant factor 0.5, with one run at 0.25 to T = 40 as a check.
 At A = 0.01 ρ = 2 goes to T = 300 only, ρ = 1 to 1000; ρ = 4 is not run. The program does 40 to 80 microseconds of work per point and step on this busy laptop.
+
+### Results of step 1: GR-Athena++ behaves as our program
+
+The lapse wave **does not die out**, at either amplitude, so there was no term or setting to trace. Smallest and largest lapse on the slice minus the spectral solution (taken at the same points and times):
+
+| A = 0.1 | GR-Athena++, ρ = 2 | ours, ρ = 2 | GR-Athena++, ρ = 4 | ours, ρ = 4 |
+|---|---|---|---|---|
+| T = 20 | +4.2·10⁻⁵, +4.8·10⁻⁶ | −1.4·10⁻⁵, −1.1·10⁻⁵ | +8.1·10⁻⁶, +6.1·10⁻⁶ | −2.1·10⁻⁶, −4.7·10⁻⁶ |
+| T = 40 | +3.8·10⁻⁴, −2.9·10⁻⁴ | +4.6·10⁻⁴, −4.7·10⁻⁴ | −1.8·10⁻⁵, +3.2·10⁻⁵ | +2.4·10⁻⁵, −3.4·10⁻⁵ |
+| T = 60 | −2.5·10⁻³, +3.8·10⁻³ | −2.6·10⁻³, +3.8·10⁻³ | −3.5·10⁻⁵, +9.0·10⁻⁵ | −2.1·10⁻⁴, +2.5·10⁻⁴ |
+| T = 80 | +1.3·10⁻², −1.5·10⁻² | +1.3·10⁻², −1.4·10⁻² | +1.7·10⁻³, −1.7·10⁻³ | +1.9·10⁻³, −1.9·10⁻³ |
+| T = 100 | −6.0·10⁻³, −2.7·10⁻³ | −1.2·10⁻², +1.2·10⁻³ | −1.5·10⁻², +1.7·10⁻² | −1.5·10⁻², +1.6·10⁻² |
+
+(In each cell: minimum, maximum. The numbers of ours are those of `ten-checks/DIAGNOSIS.md`, Courant factor 0.25. Output times of GR-Athena++ differ from the round ones by up to 0.005.)
+
+| A = 0.01 | GR-Athena++ | ours |
+|---|---|---|
+| ρ = 2, T = 300: lapse; γ̃_yy − 1 | 0.99290 to 1.00703; −0.0057 to 0.0057 | 0.99290 to 1.00703; −0.0057 to 0.0057 |
+| ρ = 1, T = 1000: lapse; γ̃_yy − 1 | 0.98792 to 1.00167; −0.0122 to −0.0013 | 0.98780 to 1.00117; −0.0107 to 0.0012 |
+
+| | Result | Prediction |
+|---|---|---|
+| G1 | ρ = 2, T = 10 to 300: half range of the lapse 0.0050 to 0.0071 | **held** as far as run; ρ = 2 beyond T = 300 and ρ = 4 not run |
+| G2 | ρ = 2: largest abs(γ̃_yy − 1) 0.0043 to 0.0060. ρ = 1: up to 0.0122, above the predicted 0.009, because the mean drifts, as in ours | **held** at ρ = 2; the upper limit was **missed** at ρ = 1. It never falls below 0.0042 |
+| G3 | ρ = 2: the wave stays to T = 60; lapse below 0.5 from T = 138 (ρ = 1: 133), 10⁻⁷ at T = 200. ρ = 4 follows the spectral solution to 10⁻⁴ until T = 70 | **held** at ρ = 2; ρ = 4 was run to T = 100 only, before any collapse |
+| G4, no shift | same lapse to 4·10⁻⁴ up to T = 40, at ρ = 2 | **held** at ρ = 2; ρ = 4 not run |
+| G4, η = 0 | the run ends (not a number) between T = 12 and 13; ours ended by T = 16 | **missed**: I had predicted that it lives to T = 40 |
+
+Courant factor 0.25 instead of 0.5 changes the lapse by at most 2·10⁻⁴ up to T = 40.
+
+*What this says.* Two finite-difference programs written apart from each other, and a spectral solution without constraints or shift, agree: with these gauge equations the lapse wave stays; at A = 0.1 it steepens, and the collapse near T = 130 to 140 comes in both programs at these grids.
+This is strong support for our program, and for the diagnosis that our check was wrong. It does not explain CH12's Fig. 8: their curves and ours differ, and what damps the wave in their runs is **open**.
+Both programs were run at fourth order with our settings; CH12's second-order set-up was copied in our program only. The tool left is AMSS-NCKU itself (step 6 of the order above), and its case has now come: GR-Athena++ differs from the paper.
+
+*Build.* GSL 2.8 built beside it; HDF5 left out through an empty stand-in header, since the program includes `hdf5.h` even when HDF5 is off; no line of its source changed. Compiler g++ 16.2, options `-z -z_cc --nghost=3`.
 
 ### Plan for GR-Athena++, step 2 (written before any of its runs)
 
