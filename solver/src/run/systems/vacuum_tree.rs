@@ -393,6 +393,11 @@ impl Observer for VacObserver {
         Ok(Some(match o.kind.as_str() {
             "constraints" => {
                 let l = key_usize(o, "level", fine + 1).clamp(1, fine + 1) - 1;
+                if r.levels[l][0].grid.boundary() == crate::spacetime::z4c_grid::Z4cBoundary::Periodic {
+                    // (every point, across the faces: a periodic box has no middle and no edge)
+                    let c = r.levels[l][0].grid.periodic_constraints();
+                    return Ok(Some(vec![t, c.hamiltonian_l2, c.momentum_l2]));
+                }
                 let hw = half_width(r, l);
                 let c = r.levels[l][0].grid.constraints_in_shell([0.0; 3], key_f64(o, "r_in", 0.0), key_f64(o, "r_out", 0.8 * hw));
                 vec![t, c.hamiltonian_rms, c.momentum_rms]
@@ -529,7 +534,7 @@ impl Controller<VacuumTree> for TrackPunctures {
                         p,
                         x.map_or("outside every box".to_string(), |x| format!("{x:?}"))
                     );
-                    return Err(StepFailure::recorded(crate::Error::numerics(e.clone()), format!("failed: {e}")));
+                    return Err(StepFailure::raw(crate::Error::numerics(e)));
                 }
             }
         }
@@ -674,7 +679,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     let mut sys = VacuumTree::new(rf, r, None, name);
     sys.far_metric = far_metric;
     let track: Box<dyn Controller<VacuumTree>> = match (stars, reg.initial_data_of(rf)?) {
-        (Some((level, _)), Some(data)) => Box::new(super::star_tracking::TrackStars { level, data }),
+        (Some((level, _)), Some(data)) => Box::new(super::star_tracking::TrackStars { level, data, lost: Default::default() }),
         _ => Box::new(TrackPunctures),
     };
     let mut ctrls: Vec<Box<dyn Controller<VacuumTree>>> = vec![track, Box::new(FollowPunctures { chains_from: rf.grid.chains_from, follow: rf.grid.follow, follow_from: rf.grid.follow_from })];

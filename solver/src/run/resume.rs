@@ -254,13 +254,15 @@ fn check_resume_s(opened: &Opened, rf: &RunFile, identity: &Identity) -> Result<
 }
 
 /// The identity a checkpoint at `path` (or its `.prev`) holds, from its header alone (the container's header, or a
-/// 0.9 runner format's identity text after its magic): None when there is none or it cannot be read (the resume
-/// itself then reports why).
+/// 0.9 runner format's identity text after its magic): of the first of the two that can be read, as the resume takes
+/// them; None when there is none (a resume then says why neither can be read).
 pub fn peek_identity(path: &Path) -> Option<SavedIdentity> {
+    identity_in(path).or_else(|| identity_in(&checkpoint::prev_path(path)))
+}
+
+fn identity_in(file: &Path) -> Option<SavedIdentity> {
     use std::io::Read;
-    let prev = checkpoint::prev_path(path);
-    let file = if path.exists() { path.to_path_buf() } else if prev.exists() { prev } else { return None };
-    let mut f = std::fs::File::open(&file).ok()?;
+    let mut f = std::fs::File::open(file).ok()?;
     let size = f.metadata().ok()?.len();
     let mut head = [0u8; 8];
     f.read_exact(&mut head).ok()?;
@@ -278,7 +280,7 @@ pub fn peek_identity(path: &Path) -> Option<SavedIdentity> {
     if &head == checkpoint::MAGIC {
         // u32 container version, u64 length, the TOML header
         let header: toml::Table = text(4)?.parse().ok()?;
-        return identity_of(&header, &file).ok();
+        return identity_of(&header, file).ok();
     }
     match legacy::detect(&head) {
         Some(Format::SimulationV3) | None => None,

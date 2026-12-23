@@ -178,6 +178,65 @@ fields = ["rho", "alpha", "H"]
     std::fs::remove_dir_all(&base).ok();
 }
 
+/// What a refined star's log and checkpoints must not leave unsaid: a run that was on several cards for a time says
+/// since when it counts the ghost cells that fall back; an excised radius that cannot be read is refused; a checkpoint
+/// written under an earlier default is recognised from its `.prev` when the newest file is damaged; a star in which no
+/// matter is found is named.
+#[test]
+fn a_refined_star_leaves_nothing_unsaid() {
+    use crate::run::checkpoint::{read, save, Section};
+    let file = |more: &str, atm: f64| {
+        let text = format!("format = 3\n[grid]\nspacing = 1.0\npoints = 21\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[fluid.atmosphere]\nrho_atm = {atm:e}\n{more}[evolution]\nt_end = 1.0\ncowling = true\n[[observe]]\nkind = \"track\"\nevery = 0.5\n");
+        crate::run::runfile::parse(&text).unwrap()
+    };
+    let (rf, old) = (file("", 1e-10), file("failed_recovery = \"atmosphere\"\n", 1e-10));
+    let base = std::env::temp_dir().join(format!("nr_unsaid_{}", std::process::id()));
+    let go = |rf: &crate::run::runfile::RunFile, dir: &str, stop: Option<usize>| {
+        let mut log = Vec::new();
+        let r = run_with(rf, "star", &base.join(dir), &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: stop, ..Default::default() }, |l| log.push(l.to_string()));
+        (r, log)
+    };
+    let end = |log: &[String]| log.iter().find(|l| l.contains(": fall-back to t = ")).cloned().unwrap_or_default();
+    // straight through: nothing about cards, no star lost
+    let (r, log) = go(&rf, "straight", None);
+    r.unwrap();
+    assert!(!end(&log).is_empty() && !end(&log).contains("several cards") && !log.iter().any(|l| l.contains("is not found")), "{log:?}");
+    let ck = |dir: &str| base.join(dir).join("checkpoints/star.ckpt");
+    let with = |dir: &str, section: Section| {
+        go(&rf, dir, Some(2)).0.unwrap();
+        let mut c = read(&ck(dir), &|_| true).unwrap();
+        c.sections.retain(|s| s.name != section.name);
+        c.sections.push(section);
+        save(&c, &ck(dir)).unwrap();
+    };
+    // the checkpoint of a run on several cards; resumed twice on the processor: the time stays
+    with("cards", Section::f64("fluid.fall_back_uncounted", 1, Vec::new()));
+    go(&rf, "cards", Some(3)).0.unwrap();
+    let (r, log) = go(&rf, "cards", None);
+    r.unwrap();
+    assert!(end(&log).contains("since t = 0.500 (before, on several cards, the ghost cells were not counted)"), "{log:?}");
+    // the excised radius cannot be read (one that is not a number is not even written)
+    for (version, v) in [(2, vec![0.5, 0.0, 0.0]), (1, vec![])] {
+        std::fs::remove_dir_all(base.join("excision")).ok();
+        with("excision", Section::f64("controller/excision", version, v));
+        let e = go(&rf, "excision", None).0.unwrap_err();
+        assert!(e.contains("controller/excision is damaged"), "{e}");
+    }
+    // started with the earlier default, the newest checkpoint damaged
+    go(&old, "default", Some(2)).0.unwrap();
+    go(&old, "default", Some(3)).0.unwrap();
+    std::fs::write(ck("default"), b"not a checkpoint").unwrap();
+    let (r, log) = go(&rf, "default", None);
+    r.unwrap();
+    assert!(log.iter().any(|l| l.contains("started with [fluid.atmosphere] failed_recovery = \"atmosphere\"")), "{log:?}");
+    // an atmosphere so dense that no matter counts as the star's
+    let (r, log) = go(&file("", 2.56e-5), "lost", None);
+    r.unwrap();
+    let lost: Vec<&String> = log.iter().filter(|l| l.contains("is not found")).collect();
+    assert!(lost.len() == 1 && lost[0].contains("t = 0.250: star 1 is not found: no matter above 2.6e-3 lies within"), "{log:?}");
+    std::fs::remove_dir_all(&base).ok();
+}
+
 /// Branching (`roemer run --from`): a TOV star on two levels, coupled, following box, with tracers, stopped at
 /// step 3 (t = 0.75) with a checkpoint. A branch with the same run file writes, from the checkpoint's time on, the
 /// straight run's rows, computationally equivalent (the tracers restored); a branch with another dissipation and
@@ -427,13 +486,11 @@ fn the_ignored_tests_run_files_are_accepted() {
 #[test]
 fn the_excised_radius_survives_a_resume() {
     let largest = 1.8000000000000003_f64;
-    let kept = format!("{largest:?}");
-    let r = super::resumed_excision_radius(0.86, Some(&kept));
+    let r = super::resumed_excision_radius(0.86, Some(largest));
     assert_eq!(r.to_bits(), largest.to_bits());
-    assert_eq!(super::resumed_excision_radius(1.9, Some(&kept)), 1.9);
+    assert_eq!(super::resumed_excision_radius(1.9, Some(largest)), 1.9);
     assert_eq!(super::resumed_excision_radius(0.86, None), 0.86);
-    assert_eq!(super::resumed_excision_radius(0.0, Some(&kept)), 0.0, "no horizon (or the excision off): nothing excised");
-    assert_eq!(super::resumed_excision_radius(0.86, Some("garbage")), 0.86);
+    assert_eq!(super::resumed_excision_radius(0.0, Some(largest)), 0.0, "no horizon (or the excision off): nothing excised");
 }
 
 /// The horizons' centres travel in the output attribute `horizon_centres` (so in checkpoints), computationally
@@ -633,6 +690,16 @@ every = 0.4
         assert!(r.iter().all(|v| v.is_finite()) && r[1] > 0.0 && r[3] > 0.0);
     }
     assert!(oa.attr("neutrinos").is_some_and(|s| s.contains("initial optical depths")));
+    // depths that the sweeps at the start left unconverged: said
+    let said = |keys: &str| {
+        let short = crate::run::runfile::parse(&text.replace("sweeps = 1", &format!("sweeps = 1\n{keys}")).replace("t_end = 1.2", "t_end = 0.1")).unwrap();
+        run(&short, "short", &a, &[], |_| {}).unwrap();
+        RunOutput::read(&a.join("short.h5")).unwrap().attr("neutrinos").unwrap().to_string()
+    };
+    let (open, done) = (said("initial_sweeps = 2"), said("initial_tolerance = 0.01"));
+    println!("{open}\n{done}");
+    assert!(open.contains("after 2 sweeps") && open.contains("warning: not converged"), "{open}");
+    assert!(!done.contains("warning"), "{done}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

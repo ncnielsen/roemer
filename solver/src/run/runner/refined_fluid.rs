@@ -344,11 +344,10 @@ pub(crate) const HORIZON_CENTRES: &str = "horizon_centres";
 pub(crate) const EXCISION_RADIUS: &str = "excision_radius";
 
 /// The excised radius of a resumed run: the largest of `from_horizons` (the horizons last found) and the radius
-/// kept in [`EXCISION_RADIUS`] (`kept`); `from_horizons` alone when no horizon has been found (or the excision is
-/// off) or nothing readable was kept.
-pub(crate) fn resumed_excision_radius(from_horizons: f64, kept: Option<&str>) -> f64 {
-    match kept.and_then(|v| v.parse::<f64>().ok()) {
-        Some(r) if from_horizons > 0.0 && r.is_finite() => from_horizons.max(r),
+/// `kept`; `from_horizons` alone when no horizon has been found (or the excision is off) or nothing was kept.
+pub(crate) fn resumed_excision_radius(from_horizons: f64, kept: Option<f64>) -> f64 {
+    match kept {
+        Some(r) if from_horizons > 0.0 => from_horizons.max(r),
         _ => from_horizons,
     }
 }
