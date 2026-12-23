@@ -10,10 +10,18 @@
 //! chosen order across the radii (least squares); its constant term is the value at null infinity (as in
 //! Boyle & Mroué, Phys. Rev. D 80, 124045, 2009).
 //!
+//! **From one sphere.** The published correction for finite radius (Nakano et al., Phys. Rev. D 91, 104022, 2015,
+//! arXiv:1503.00718, the improved formula without spin), with f = 1 − 2M/R and λ = (l − 1)(l + 2):
+//! ```text
+//!   R ψ(∞) = f [ Rψ − λ/(2R) ∫Rψ dt + λ(l² + l − 4)/(8R²) ∬Rψ dt dt ]
+//! ```
+//! at order 2; order 1 leaves out the last term ([`at_infinity`]). f turns the tetrad of the grid's observers into
+//! Kinnersley's; the integrals take off the near zone.
+//!
 //! **Strain.** h = h₊ − i h× = ∬ Ψ₄ dt dt, by fixed-frequency integration ([`crate::analysis::psi4::ffi_integrals`]):
 //! frequencies below a cut-off ω₀ are not amplified, so slow offsets do not grow into drifts.
 
-use crate::analysis::psi4::{ffi_integrals, psi4_mode};
+use crate::analysis::psi4::{ffi_integrals, psi4_mode, Psi4Vectors};
 use crate::analysis::sphere::SphereQuadrature;
 
 /// The modes (l, m), 2 ≤ l ≤ `l_max`, −l ≤ m ≤ l, in that order.
@@ -164,6 +172,18 @@ pub fn strain(psi4: &[[f64; 2]], dt: f64, omega0: f64) -> Vec<[f64; 2]> {
     ffi_integrals(psi4, dt, omega0).1
 }
 
+/// R ψ_lm at null infinity from `rpsi` = R ψ_lm at areal radius `areal` (samples every `dt`), at `order` 1 or 2 of the
+/// published formula (the module's description, From one sphere); the integrals by fixed-frequency integration (`omega0`).
+pub fn at_infinity(rpsi: &[[f64; 2]], l: i64, areal: f64, mass: f64, dt: f64, omega0: f64, order: usize) -> Vec<[f64; 2]> {
+    let (i1, i2) = ffi_integrals(rpsi, dt, omega0);
+    let l = l as f64;
+    let lam = (l - 1.0) * (l + 2.0);
+    let c1 = lam / (2.0 * areal);
+    let c2 = if order >= 2 { lam * (l * l + l - 4.0) / (8.0 * areal * areal) } else { 0.0 };
+    let f = 1.0 - 2.0 * mass / areal;
+    (0..rpsi.len()).map(|k| std::array::from_fn(|c| f * (rpsi[k][c] - c1 * i1[k][c] + c2 * i2[k][c]))).collect()
+}
+
 /// Radiated energy and z-angular momentum from Ψ₄ modes `modes[t][mode]` ([`mode_list`] order, R ψ at a
 /// radius or extrapolated) sampled every `dt`, the time integrals by fixed-frequency integration (cut-off
 /// `omega0`): dE/dt = (1/16π) Σ |∫ψ_lm|², dJ_z/dt = (1/16π) Σ m Im(conj(∫ψ_lm) ∬ψ_lm), the sign convention
@@ -200,6 +220,19 @@ pub struct Extrapolated {
     pub strain: Vec<Vec<[f64; 2]>>,
 }
 
+/// The waves at null infinity from each sphere by the published formula ([`at_infinity`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct FromOneSphere {
+    /// Radiated energy and z-angular momentum, `[order − 1][radius]`, in the order of [`WaveAnalysis::radii`].
+    pub e_rad: [Vec<f64>; 2],
+    pub j_z: [Vec<f64>; 2],
+    /// The outermost sphere at order 2: its coordinate radius, the retarded times, R ψ_lm and the strain.
+    pub radius: f64,
+    pub u: Vec<f64>,
+    pub psi4: Vec<Vec<[f64; 2]>>,
+    pub strain: Vec<Vec<[f64; 2]>>,
+}
+
 /// Everything `roemer waves` (and the Python `waves`) computes from a `waves` observer's series.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WaveAnalysis {
@@ -216,22 +249,29 @@ pub struct WaveAnalysis {
     /// The cut-off of the fixed-frequency integration (given, or a quarter of the (2,2) mode's mean frequency at
     /// the outermost radius, at least 0.01).
     pub omega0: f64,
+    /// The angular vectors the record's Ψ₄ was taken with (flat ones are corrected: [`Psi4Vectors::correction`]).
+    pub vectors: Psi4Vectors,
     /// Radiated energy and J_z at each radius (the modes scaled by the areal radius), in the order of `radii`.
     pub e_rad: Vec<f64>,
     pub j_z: Vec<f64>,
     /// None when there are not more radii than `order`.
     pub extrapolated: Option<Extrapolated>,
+    /// At infinity from single spheres.
+    pub one_sphere: FromOneSphere,
+    /// What makes these numbers less certain, one sentence each.
+    pub notes: Vec<String>,
 }
 
 /// Analyse a `waves` observer's series (columns `t`, then `r<R>_l<l>m<m>_re/_im`): radiated energy and J_z per
 /// radius, the modes extrapolated to infinity at polynomial order `order`, their strain and radiated energy and
 /// J_z. `mass` is the total mass (areal radius, retarded time); `omega0` the fixed-frequency cut-off (None: a
-/// quarter of the (2,2) mode's mean frequency at the outermost radius). An error is a [`crate::Error::Waveform`].
-pub fn analyse(s: &crate::run::output::Series, mass: f64, order: usize, omega0: Option<f64>) -> crate::Result<WaveAnalysis> {
-    analyse_s(s, mass, order, omega0).map_err(crate::Error::waveform)
+/// quarter of the (2,2) mode's mean frequency at the outermost radius); `vectors` names the record's angular vectors
+/// ([`Psi4Vectors::of`] its output). An error is a [`crate::Error::Waveform`].
+pub fn analyse(s: &crate::run::output::Series, vectors: Psi4Vectors, mass: f64, order: usize, omega0: Option<f64>) -> crate::Result<WaveAnalysis> {
+    analyse_s(s, vectors, mass, order, omega0).map_err(crate::Error::waveform)
 }
 
-fn analyse_s(s: &crate::run::output::Series, mass: f64, order: usize, omega0: Option<f64>) -> Result<WaveAnalysis, String> {
+fn analyse_s(s: &crate::run::output::Series, vectors: Psi4Vectors, mass: f64, order: usize, omega0: Option<f64>) -> Result<WaveAnalysis, String> {
     // columns r<R>_l<l>m<m>_re / _im: the radii and l_max
     let mut radii: Vec<f64> = Vec::new();
     let mut l_max = 2i64;
@@ -253,8 +293,18 @@ fn analyse_s(s: &crate::run::output::Series, mass: f64, order: usize, omega0: Op
     }
     // the observers sample at the first step at or after each output time: uneven when the step does not divide
     // the interval; the time integrals need even samples
-    let samples = resample_even(&s.rows);
+    let mut samples = resample_even(&s.rows);
     let resampled = samples != s.rows;
+    if vectors != Psi4Vectors::Orthonormal {
+        for row in samples.iter_mut() {
+            for (kr, &rad) in radii.iter().enumerate() {
+                let f = vectors.correction(row[0], rad, mass);
+                for v in &mut row[1 + 2 * kr * modes.len()..1 + 2 * (kr + 1) * modes.len()] {
+                    *v *= f;
+                }
+            }
+        }
+    }
     let times: Vec<f64> = samples.iter().map(|r| r[0]).collect();
     if times.len() < 8 {
         return Err("too few samples".into());
@@ -310,7 +360,60 @@ fn analyse_s(s: &crate::run::output::Series, mass: f64, order: usize, omega0: Op
         let strain: Vec<Vec<[f64; 2]>> = ext.iter().map(|m| strain(m, dt, w0)).collect();
         Some(Extrapolated { order, e_rad: e, j_z: j, u, psi4: ext, strain })
     };
-    Ok(WaveAnalysis { radii, l_max, modes, resampled, times, dt, omega0: w0, e_rad, j_z, extrapolated })
+    let mut one = FromOneSphere { e_rad: [vec![], vec![]], j_z: [vec![], vec![]], radius: radii[outer], u: vec![], psi4: vec![], strain: vec![] };
+    for (kr, &rad) in radii.iter().enumerate() {
+        let ra = areal_radius(rad, mass);
+        for order in [1, 2] {
+            let inf: Vec<Vec<[f64; 2]>> = modes
+                .iter()
+                .enumerate()
+                .map(|(km, &(l, _))| {
+                    let rpsi: Vec<[f64; 2]> = at(kr, km).iter().map(|v| [ra * v[0], ra * v[1]]).collect();
+                    at_infinity(&rpsi, l, ra, mass, dt, w0, order)
+                })
+                .collect();
+            let rows: Vec<Vec<[f64; 2]>> = (0..times.len()).map(|t| inf.iter().map(|m| m[t]).collect()).collect();
+            let (e, j) = radiated(&rows, l_max, dt, w0);
+            one.e_rad[order - 1].push(e);
+            one.j_z[order - 1].push(j);
+            if order == 2 && kr == outer {
+                one.u = times.iter().map(|t| t - tortoise(ra, mass)).collect();
+                one.strain = inf.iter().map(|m| strain(m, dt, w0)).collect();
+                one.psi4 = inf;
+            }
+        }
+    }
+    let notes = notes(&radii, &one.e_rad[1], extrapolated.as_ref().map(|x| x.order), &at(outer, k22), dt);
+    Ok(WaveAnalysis { radii, l_max, modes, resampled, times, dt, omega0: w0, vectors, e_rad, j_z, extrapolated, one_sphere: one, notes })
+}
+
+/// The notes of an analysis: `e_inf` the spheres' energies at infinity by the formula at order 2, `poly` the order of the
+/// polynomial if there is one, `v22` the (2,2) mode at the outermost radius, sampled every `dt`.
+fn notes(radii: &[f64], e_inf: &[f64], poly: Option<usize>, v22: &[[f64; 2]], dt: f64) -> Vec<String> {
+    let mut out = Vec::new();
+    let max = |v: &[f64]| v.iter().copied().fold(f64::MIN, f64::max);
+    let min = |v: &[f64]| v.iter().copied().fold(f64::MAX, f64::min);
+    let spread = 1.0 - min(e_inf) / max(e_inf);
+    if spread > 0.02 {
+        out.push(format!("the spheres' energies at infinity (formula, order 2) differ by {:.1} %", 100.0 * spread));
+    }
+    if poly.is_some() && max(radii) < 2.0 * min(radii) {
+        out.push(format!("polynomial: the outermost radius ({}) is less than twice the innermost ({}), so the fit reaches far beyond its spheres", max(radii), min(radii)));
+    }
+    let amp: Vec<f64> = v22.iter().map(|v| v[0].hypot(v[1])).collect();
+    let peak = (1..amp.len() - 1).fold(1, |b, k| if amp[k] > amp[b] { k } else { b });
+    // the phase turned over the two intervals around the peak
+    let (a, b) = (v22[peak - 1], v22[peak + 1]);
+    let turned = (a[0] * b[1] - a[1] * b[0]).atan2(a[0] * b[0] + a[1] * b[1]).abs();
+    let per_period = 4.0 * std::f64::consts::PI / turned;
+    if poly.is_some_and(|o| o >= 2) && per_period < 20.0 {
+        out.push(format!("polynomial: {per_period:.0} samples per period at the (2,2) mode's peak (one every {dt}); a fit of order 2 or more enlarges the errors of its interpolation in time: take 20 or more"));
+    }
+    let last = amp[amp.len() - 1] / amp[peak];
+    if last > 0.05 {
+        out.push(format!("the record ends while the (2,2) mode is at {:.0} % of its peak: part of the wave is missing", 100.0 * last));
+    }
+    out
 }
 
 #[cfg(test)]
@@ -404,5 +507,201 @@ mod tests {
             let e = [-(w * k as f64 * dt).cos() / (w * w), -(w * k as f64 * dt).sin() / (w * w)];
             assert!((v[0] - e[0]).abs() < 1e-10 && (v[1] - e[1]).abs() < 1e-10);
         }
+    }
+
+    use crate::cce::complex::C64;
+
+    /// The signals at infinity of the tests.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Signal {
+        /// The modes of the R1 binary (`verification/orbiting-binary/results/binary_r1f.h5`, the sphere at r = 50, its
+        /// initial burst included), between ω = 0.09 and 1.2.
+        R1,
+        /// A burst and a chirp in the modes m = ±l, l = 2 to 4: mode l starts at ω = 0.05 l, Ψ₄ grows as ω^(5/6).
+        Inspiral,
+        /// The same with every mode flat from ω = 0.1.
+        Flat,
+    }
+
+    /// A mode of a signal: the components a e^{−iωu}, ω of either sign.
+    type Components = Vec<(f64, C64)>;
+
+    /// The period and the modes of a signal; None if the file is not there (a packaged crate).
+    fn components(signal: Signal, dt: f64) -> Option<(f64, Vec<((i64, i64), Components)>)> {
+        use std::f64::consts::PI;
+        if signal == Signal::R1 {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../verification/orbiting-binary/results/binary_r1f.h5");
+            if !path.exists() {
+                return None;
+            }
+            let o = crate::run::output::RunOutput::read(&path).unwrap();
+            let a = analyse(o.series("waves").unwrap(), Psi4Vectors::Flat, 1.01, 1, Some(OMEGA0)).unwrap();
+            let period = 1024.0;
+            let end = *a.one_sphere.u.last().unwrap();
+            // the order-2 modes at infinity, faded out over the last 15
+            let list = a.modes.iter().zip(&a.one_sphere.psi4).map(|(&lm, v)| {
+                let x = (1..(1.2 * period / (2.0 * PI)) as i64).flat_map(|k| [k, -k]).map(|k| k as f64 * 2.0 * PI / period).filter(|w| w.abs() >= 0.09);
+                let c = x.map(|w| {
+                    let sum = v.iter().zip(&a.one_sphere.u).fold(C64::new(0.0, 0.0), |s, (v, u)| s + C64::new(v[0], v[1]) * C64::new((w * u).cos(), (w * u).sin()) * ((end - u) / 15.0).min(1.0));
+                    (w, sum * (a.dt / period))
+                });
+                (lm, c.collect())
+            });
+            return Some((period, list.collect()));
+        }
+        let period = (400.0 / dt).round() * dt;
+        let dw = 2.0 * PI / period;
+        let edge = |x: f64| if x <= 0.0 { 0.0 } else if x >= 1.0 { 1.0 } else { let (a, b) = ((-1.0 / x).exp(), (-1.0 / (1.0 - x)).exp()); a / (a + b) };
+        // frequency ω arrives at retarded time u(ω): the chirp from 20 to 150; the burst is all at u = −15
+        let part = |l: i64, w: f64| -> C64 {
+            let start = if signal == Signal::Inspiral { 0.05 * l as f64 } else { 0.1 };
+            let band = edge((w - start) / (0.6 * start)) * edge((0.9 - w) / 0.15);
+            let peak = 0.27 * l as f64;
+            let cut = if w > peak { (-((w - peak) / 0.07).powi(2)).exp() } else { 1.0 };
+            let slope = if signal == Signal::Inspiral { (w / peak).powf(5.0 / 6.0) } else { 1.0 };
+            let size = slope * band * cut * 0.05 * [1.0, 0.25, 0.12][l as usize - 2];
+            let a = 150.0 * w - 90.0 * (w - 0.1) * (-(w - 0.1) / 0.12f64).exp();
+            let burst = band * 0.01 * (-((w - 0.5) / 0.12).powi(2)).exp();
+            let b = -15.0 * w;
+            C64::new(size * a.cos() + burst * b.cos(), size * a.sin() + burst * b.sin()) * dw
+        };
+        let freqs: Vec<f64> = (1..).map(|k| k as f64 * dw).take_while(|w| *w < 0.9).filter(|w| *w > 0.1).collect();
+        // m < 0 is the complex conjugate
+        let list = (2..=4).flat_map(|l| {
+            let c: Components = freqs.iter().map(|&w| (w, part(l, w))).collect();
+            let conj = c.iter().map(|(w, a)| (-w, C64::new(a.re, -a.im))).collect();
+            [((l, l), c), ((l, -l), conj)]
+        });
+        Some((period, list.collect()))
+    }
+
+    /// The `waves` series of a signal on Schwarzschild, exact at each radius (its components times the exact transfer to
+    /// finite radius), and its energy and angular momentum at infinity.
+    fn record(signal: Signal, radii: &[f64], mass: f64, dt: f64, t_end: f64) -> Option<(crate::run::output::Series, f64, f64)> {
+        let (period, comps) = components(signal, dt)?;
+        let list = mode_list(4);
+        let n = (period / dt).round() as usize;
+        let width = 2 * list.len();
+        let times: Vec<f64> = (0..n).map(|k| k as f64 * dt).filter(|t| *t <= t_end).collect();
+        let mut inf = vec![vec![[0.0; 2]; list.len()]; n];
+        let mut rows: Vec<Vec<f64>> = times.iter().map(|t| std::iter::once(*t).chain(std::iter::repeat_n(0.0, width * radii.len())).collect()).collect();
+        let sum = |c: &Components, u: f64| {
+            c.iter().fold([0.0; 2], |s, (w, a)| {
+                let (c, d) = ((w * u).cos(), -(w * u).sin());
+                [s[0] + a.re * c - a.im * d, s[1] + a.re * d + a.im * c]
+            })
+        };
+        for ((l, m), c) in &comps {
+            let km = list.iter().position(|x| x == &(*l, *m)).unwrap();
+            for (k, row) in inf.iter_mut().enumerate() {
+                row[km] = sum(c, k as f64 * dt - 50.0);
+            }
+            for (kr, &r) in radii.iter().enumerate() {
+                let ra = areal_radius(r, mass);
+                // the grid's observers against Kinnersley's tetrad: 1/(1 − 2M/R)
+                let scale = 1.0 / ((1.0 - 2.0 * mass / ra) * ra);
+                let at: Components = c
+                    .iter()
+                    .map(|(w, a)| {
+                        let f = crate::analysis::psi4::wave_on_schwarzschild::finite_radius(*l as f64, w.abs(), mass, ra);
+                        (*w, *a * C64::new(f.re, f.im * w.signum()) * scale)
+                    })
+                    .collect();
+                for row in rows.iter_mut() {
+                    let v = sum(&at, row[0] - tortoise(ra, mass));
+                    let c = 1 + kr * width + 2 * km;
+                    row[c..c + 2].copy_from_slice(&v);
+                }
+            }
+        }
+        let (e, j) = radiated(&inf, 4, dt, OMEGA0);
+        let mut columns = vec!["t".to_string()];
+        for r in radii {
+            columns.extend(list.iter().flat_map(|(l, m)| ["re", "im"].map(|c| format!("r{r}_l{l}m{m}_{c}"))));
+        }
+        Some((crate::run::output::Series { columns, rows }, e, j))
+    }
+
+    /// [`record`] of the inspiral.
+    fn synthetic(radii: &[f64], mass: f64, dt: f64, t_end: f64) -> (crate::run::output::Series, f64, f64) {
+        record(Signal::Inspiral, radii, mass, dt, t_end).unwrap()
+    }
+
+    const OMEGA0: f64 = 0.066;
+
+    /// F1 and F2 (verification/soft-checks/plan_waves_formula.md): waves with a known answer, bursts included, sampled every
+    /// 1. For the R1 binary's modes the formula of order 2 gives energy and angular momentum at infinity within 0.5 % from
+    /// every sphere; the polynomial of order 1 from spheres at 30, 40 and 50 is more than 4 % too high in energy. The other
+    /// two signals carry far more of l = 3 and 4 at low ω than an equal-mass binary, where the formula is less exact (its
+    /// error grows with l and with 1/(ωR)): up to 1.5 % and 3.2 % at r = 30. There its two orders differ by more than the
+    /// error, which is how a reader sees it.
+    #[test]
+    fn formula_against_a_known_answer() {
+        for signal in [Signal::R1, Signal::Inspiral, Signal::Flat] {
+            let t_end = if signal == Signal::R1 { 480.0 } else { 320.0 };
+            let Some((s, e, j)) = record(signal, &[30.0, 40.0, 50.0], 1.01, 1.0, t_end) else {
+                println!("{signal:?}: skipped, needs the repository's binary_r1f.h5");
+                continue;
+            };
+            let a = analyse(&s, Psi4Vectors::Orthonormal, 1.01, 1, Some(OMEGA0)).unwrap();
+            let x = a.extrapolated.as_ref().unwrap();
+            println!("{signal:?} (E = {e:.5}, J = {j:.4}): polynomial order 1: E {:+.2} %, J {:+.2} %", 100.0 * (x.e_rad / e - 1.0), 100.0 * (x.j_z / j - 1.0));
+            let d: Vec<[[f64; 2]; 2]> = (0..3).map(|k| [0, 1].map(|o| [a.one_sphere.e_rad[o][k] / e - 1.0, a.one_sphere.j_z[o][k] / j - 1.0].map(|v| 100.0 * v))).collect();
+            for (k, d) in d.iter().enumerate() {
+                println!("r = {}: raw E {:+.2} %; formula order 1 {:+.2} / {:+.2} %, order 2 {:+.2} / {:+.2} %", a.radii[k], 100.0 * (a.e_rad[k] / e - 1.0), d[0][0], d[0][1], d[1][0], d[1][1]);
+            }
+            for d in &d {
+                match signal {
+                    Signal::R1 => assert!(d[1][0].abs() < 0.5 && d[1][1].abs() < 0.5, "{d:?}"),
+                    _ => assert!((0..2).all(|c| (d[0][c] - d[1][c]).abs() > d[1][c].abs()), "{d:?}"),
+                }
+            }
+            assert!(x.e_rad / e - 1.0 > 0.04, "polynomial order 1: {}", x.e_rad / e - 1.0);
+            // the outermost sphere's modes are those its energy came from
+            let rows: Vec<Vec<[f64; 2]>> = (0..a.times.len()).map(|t| a.one_sphere.psi4.iter().map(|m| m[t]).collect()).collect();
+            assert_eq!(radiated(&rows, 4, a.dt, OMEGA0).0, a.one_sphere.e_rad[1][2]);
+            assert_eq!(a.one_sphere.radius, 50.0);
+        }
+    }
+
+    /// V5: a record with flat vectors, and one that changed over during the run, give the numbers of the corrected record.
+    #[test]
+    fn records_with_flat_vectors() {
+        let (s, _, _) = synthetic(&[30.0, 50.0], 1.0, 1.0, 320.0);
+        let want = analyse(&s, Psi4Vectors::Orthonormal, 1.0, 1, Some(OMEGA0)).unwrap();
+        let width = (s.columns.len() - 1) / 2;
+        for (vectors, until) in [(Psi4Vectors::Flat, f64::MAX), (Psi4Vectors::OrthonormalAfter(150.0), 150.0)] {
+            let mut old = s.clone();
+            for row in old.rows.iter_mut().filter(|r| r[0] <= until) {
+                for c in 0..2 * width {
+                    row[1 + c] *= (1.0 + 0.5 / [30.0f64, 50.0][c / width]).powi(4);
+                }
+            }
+            let got = analyse(&old, vectors, 1.0, 1, Some(OMEGA0)).unwrap();
+            for (g, w) in got.e_rad.iter().chain(&got.one_sphere.e_rad[1]).zip(want.e_rad.iter().chain(&want.one_sphere.e_rad[1])) {
+                assert!((g / w - 1.0).abs() < 1e-12, "{vectors}: {g} against {w}");
+            }
+            assert_eq!(got.vectors, vectors);
+        }
+    }
+
+    /// F3: every note in its case, none in a clean one.
+    #[test]
+    fn notes_appear_in_their_cases() {
+        let notes = |radii: &[f64], dt: f64, t_end: f64, order: usize| analyse(&synthetic(radii, 1.0, dt, t_end).0, Psi4Vectors::Orthonormal, 1.0, order, Some(OMEGA0)).unwrap().notes;
+        assert_eq!(notes(&[30.0, 45.0, 60.0], 0.5, 320.0, 2), Vec::<String>::new());
+        let n = notes(&[30.0, 40.0, 50.0], 0.5, 320.0, 2);
+        assert!(n.len() == 1 && n[0].contains("less than twice"), "{n:?}");
+        let n = notes(&[30.0, 45.0, 60.0], 1.0, 320.0, 2);
+        assert!(n.len() == 1 && n[0].contains("samples per period"), "{n:?}");
+        assert_eq!(notes(&[30.0, 45.0, 60.0], 1.0, 320.0, 1), Vec::<String>::new());
+        let n = notes(&[50.0], 0.5, 195.0, 2);
+        assert!(n.len() == 1 && n[0].contains("record ends"), "{n:?}");
+        // one sphere 3 % too large in amplitude
+        let mut s = synthetic(&[30.0, 60.0], 1.0, 0.5, 320.0).0;
+        let w = (s.columns.len() - 1) / 2;
+        s.rows.iter_mut().for_each(|r| r[1..=w].iter_mut().for_each(|v| *v *= 1.03));
+        let n = analyse(&s, Psi4Vectors::Orthonormal, 1.0, 1, Some(OMEGA0)).unwrap().notes;
+        assert!(n.len() == 1 && n[0].contains("differ by"), "{n:?}");
     }
 }

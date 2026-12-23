@@ -390,7 +390,9 @@ class Waves:
     """The waveform analysis of a ``waves`` observer, as returned by :func:`waves`.
 
     Per extraction radius: ``radii``, ``e_rad`` and ``j_z`` (radiated energy and z-angular momentum, NumPy
-    arrays in the order of ``radii``). Extrapolated to null infinity (``None`` when there are not more radii than
+    arrays in the order of ``radii``), and ``e_rad_formula`` and ``j_z_formula``: the same at null infinity from that
+    sphere alone, by the published formula at order 2. ``vectors`` names the angular vectors of the record's Ψ₄ (flat
+    ones are corrected here); ``notes`` says what makes the numbers less certain. Extrapolated to null infinity (``None`` when there are not more radii than
     ``order``): ``e_rad_inf``, ``j_z_inf``, the retarded time ``u`` and ``psi4`` / ``strain``: ``dict``
     ``(l, m)`` → complex NumPy array of R ψ₄,lm and R h_lm (h = h₊ − i h×) at the times ``u``.
     """
@@ -403,6 +405,10 @@ class Waves:
     resampled: bool
     e_rad: np.ndarray
     j_z: np.ndarray
+    vectors: str
+    e_rad_formula: np.ndarray
+    j_z_formula: np.ndarray
+    notes: list = field(repr=False)
     order: int
     e_rad_inf: Optional[float] = None
     j_z_inf: Optional[float] = None

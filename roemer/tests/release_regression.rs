@@ -397,7 +397,7 @@ fn measure(o: &RunOutput, q: &Quantity, cx: &mut Cx) -> Result<f64, String> {
             if let Some(t) = t_max {
                 sr.rows.retain(|r| r[0] <= t + 1e-9);
             }
-            let a = numerical_relativity::analysis::waveforms::analyse(&sr, f("mass")?, order, None)?;
+            let a = numerical_relativity::analysis::waveforms::analyse(&sr, numerical_relativity::analysis::psi4::Psi4Vectors::of(o)?, f("mass")?, order, None)?;
             let x = a.extrapolated.ok_or(format!("{}: extrapolation of order {order} needs more radii", q.name))?;
             Ok(if q.measure == "waves_extrapolated_energy" { x.e_rad } else { x.j_z })
         }
@@ -720,7 +720,7 @@ fn plumbing_on_a_tiny_cpu_run() {
     assert!(v("m_mean") > 0.5 && v("m_mean") < 1.5 && v("m_last") > 0.5);
     // the waves measures are `roemer waves`: the same numbers as the library function on the same file
     let o = RunOutput::read(&dir.join("out1/tiny/tiny.h5")).unwrap();
-    let a = numerical_relativity::analysis::waveforms::analyse(o.series("waves").unwrap(), 1.0, 1, None).unwrap();
+    let a = numerical_relativity::analysis::waveforms::analyse(o.series("waves").unwrap(), numerical_relativity::analysis::psi4::Psi4Vectors::of(&o).unwrap(), 1.0, 1, None).unwrap();
     assert_eq!(v("e_rad"), a.extrapolated.as_ref().unwrap().e_rad);
     assert_eq!(v("j_rad"), a.extrapolated.as_ref().unwrap().j_z);
     let e = verdict(&rows, &ref_path, false).unwrap_err();

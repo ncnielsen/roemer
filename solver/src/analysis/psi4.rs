@@ -7,12 +7,12 @@
 //!   E_ij = R_ij + K K_ij − K_ik K^k_j,
 //!   B_ij = sym( ε_i^kl D_k K_lj ),     ε^ikl = [ikl]/√γ,
 //! ```
-//! and with the tetrad vector m̄ = (θ̂ − i φ̂)/√2 (flat-space orthonormal
-//! vectors, adequate where the metric is close to flat, i.e. at extraction
-//! radii)
+//! and with the tetrad vector m̄ = (θ̂ − i φ̂)/√2
 //! ```text
 //!   Ψ₄ = (E_ij − i B_ij) m̄^i m̄^j.
 //! ```
+//! θ̂ and φ̂ have unit length and are orthogonal in the grid's metric γ ([`angular_vectors`]: Gram–Schmidt from
+//! (−y, x, 0) and (x, y, z), as Brügmann et al., Phys. Rev. D 77, 024027, 2008, arXiv:gr-qc/0610128).
 //! For an outgoing wave the E and B parts contribute equally, so
 //! |Ψ₄| = 2 |E_ij m̄^i m̄^j|. For an ingoing one they cancel. The test with the
 //! Teukolsky wave checks this, and with it the sign convention of B.
@@ -80,15 +80,28 @@ pub fn weyl_eb(gamma: &[f64; 6], dgamma: &[[f64; 6]; 3], ricci: &[f64; 6], k: &[
     (e, b)
 }
 
-/// Ψ₄ = (E − iB)_ij m̄^i m̄^j at position `x` (relative to the centre), with
-/// m̄ = (θ̂ − iφ̂)/√2. Returns (Re, Im).
-pub fn psi4_from_eb(e: &[f64; 6], b: &[f64; 6], x: [f64; 3]) -> [f64; 2] {
+/// The unit vectors θ̂ and φ̂ at position `x` (relative to the centre), orthonormal in the metric `g` (xx, xy, xz, yy,
+/// yz, zz): Gram–Schmidt with the triad of Brügmann et al. 2008. φ̂ keeps the direction u = (−y, x, 0); the radial vector
+/// v = (x, y, z) gives up its part along u; θ̂ is w^i = γ^ia ε_abc u^b v^c. The covector ε_abc u^b v^c is the flat θ̂, whether or
+/// not v has given up that part, so θ̂ is the flat one with its index raised by γ. Each is divided by its length in γ.
+pub fn angular_vectors(g: &[f64; 6], x: [f64; 3]) -> ([f64; 3], [f64; 3]) {
     let r = (x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt();
     let rho = (x[0] * x[0] + x[1] * x[1]).sqrt();
     let (st, ct) = (rho / r, x[2] / r);
     let (cp, sp) = if rho > 0.0 { (x[0] / rho, x[1] / rho) } else { (1.0, 0.0) };
-    let th = [ct * cp, ct * sp, -st];
-    let ph = [-sp, cp, 0.0];
+    let gi = inverse(g);
+    let low = [ct * cp, ct * sp, -st];
+    let up: [f64; 3] = std::array::from_fn(|i| (0..3).map(|a| gi[sym6(i, a)] * low[a]).sum());
+    let len = (0..3).map(|i| up[i] * low[i]).sum::<f64>().sqrt();
+    let u = [-sp, cp, 0.0];
+    let lu = (0..3).map(|i| (0..3).map(|j| g[sym6(i, j)] * u[i] * u[j]).sum::<f64>()).sum::<f64>().sqrt();
+    (up.map(|v| v / len), u.map(|v| v / lu))
+}
+
+/// Ψ₄ = (E − iB)_ij m̄^i m̄^j at position `x` (relative to the centre), with m̄ = (θ̂ − iφ̂)/√2 and θ̂, φ̂ orthonormal in the
+/// metric `g` there ([`angular_vectors`]). Returns (Re, Im). The processor and the GPU paths use this one function.
+pub fn psi4_from_eb(e: &[f64; 6], b: &[f64; 6], g: &[f64; 6], x: [f64; 3]) -> [f64; 2] {
+    let (th, ph) = angular_vectors(g, x);
     let contract = |t: &[f64; 6], u: &[f64; 3], v: &[f64; 3]| -> f64 {
         let mut s = 0.0;
         for i in 0..3 {
@@ -106,8 +119,104 @@ pub fn psi4_from_eb(e: &[f64; 6], b: &[f64; 6], x: [f64; 3]) -> [f64; 2] {
 }
 
 /// E_ij m̄^i m̄^j (Re, Im), the electric part of Ψ₄ alone.
-pub fn electric_part(e: &[f64; 6], x: [f64; 3]) -> [f64; 2] {
-    psi4_from_eb(e, &[0.0; 6], x)
+pub fn electric_part(e: &[f64; 6], g: &[f64; 6], x: [f64; 3]) -> [f64; 2] {
+    psi4_from_eb(e, &[0.0; 6], g, x)
+}
+
+/// The flat metric (xx, xy, xz, yy, yz, zz).
+pub const FLAT: [f64; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 1.0];
+
+/// The physical metric γ = γ̃/χ from (χ, γ̃), a grid's first seven fields.
+pub fn physical_metric(u: &[f64; 7]) -> [f64; 6] {
+    std::array::from_fn(|c| u[1 + c] / u[0])
+}
+
+/// Where a grid's χ and γ̃ (its fields 0 to 6) lie in memory: field c of point p at `data[p·stride + c·step]`.
+#[derive(Clone, Copy)]
+pub struct MetricFields<'a> {
+    data: &'a [f64],
+    stride: usize,
+    step: usize,
+}
+
+impl<'a> MetricFields<'a> {
+    /// The state of a grid, `nf` fields per point ([`crate::spacetime::z4c_grid::Z4cGrid::raw`]).
+    pub fn point_major(data: &'a [f64], nf: usize) -> Self {
+        Self { data, stride: nf, step: 1 }
+    }
+
+    /// Field by field, each over all `npts` points.
+    pub fn field_major(data: &'a [f64], npts: usize) -> Self {
+        Self { data, stride: 1, step: npts }
+    }
+
+    /// γ at `x`: χ and γ̃ interpolated (4×4×4 Lagrange), then γ̃/χ.
+    fn at(&self, n: usize, h: f64, x: [f64; 3]) -> [f64; 6] {
+        physical_metric(&std::array::from_fn(|c| crate::analysis::sphere::interpolate(self.data, n, h, self.stride, c * self.step, x).expect("sphere outside the grid")))
+    }
+}
+
+/// The output's attribute that names the angular vectors of its Ψ₄ ([`Psi4Vectors`]).
+pub const PSI4_VECTORS: &str = "psi4_vectors";
+
+/// The angular vectors an output's Ψ₄ was taken with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Psi4Vectors {
+    /// Unit length in the flat metric: outputs without the attribute.
+    Flat,
+    /// Orthonormal in the grid's metric.
+    Orthonormal,
+    /// Flat up to and including this time, orthonormal after it: a run resumed from a checkpoint with flat vectors.
+    OrthonormalAfter(f64),
+}
+
+impl Psi4Vectors {
+    /// Of an output, from its attribute.
+    pub fn of(o: &crate::run::output::RunOutput) -> Result<Self, String> {
+        match o.attr(PSI4_VECTORS) {
+            None => Ok(Self::Flat),
+            Some("orthonormal") => Ok(Self::Orthonormal),
+            Some(a) => a.strip_prefix("orthonormal after t = ").and_then(|t| t.parse().ok()).map(Self::OrthonormalAfter).ok_or(format!("attribute {PSI4_VECTORS} = \"{a}\": not known")),
+        }
+    }
+
+    /// The factor that brings a Ψ₄ recorded at time `t` on the sphere of isotropic radius `r` around mass `m` to
+    /// orthonormal vectors: 1/(1 + m/2r)⁴ for flat ones, γ being (1 + m/2r)⁴ δ far out.
+    pub fn correction(&self, t: f64, r: f64, m: f64) -> f64 {
+        match self {
+            Self::Orthonormal => 1.0,
+            Self::OrthonormalAfter(t0) if t > t0 + 1e-9 => 1.0,
+            _ => (1.0 + m / (2.0 * r)).powi(-4),
+        }
+    }
+}
+
+impl std::fmt::Display for Psi4Vectors {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Self::Flat => write!(f, "flat"),
+            Self::Orthonormal => write!(f, "orthonormal"),
+            Self::OrthonormalAfter(t) => write!(f, "orthonormal after t = {t:?}"),
+        }
+    }
+}
+
+/// Name the vectors in the output of a run that records Ψ₄.
+pub(crate) fn note_vectors(rf: &crate::run::runfile::RunFile, out: &mut crate::run::output::RunOutput) {
+    let field = |v: &toml::Value| v.as_str().is_some_and(|s| s.contains("psi4"));
+    if rf.observe.iter().any(|o| matches!(o.kind.as_str(), "waves" | "psi4") || o.keys.get("fields").and_then(|v| v.as_array()).is_some_and(|a| a.iter().any(field))) {
+        out.set_attr(PSI4_VECTORS, &Psi4Vectors::Orthonormal.to_string());
+    }
+}
+
+/// After `out` was taken from a checkpoint at time `t`: if its Ψ₄ so far has flat vectors, say from when it has not.
+pub(crate) fn note_vectors_resumed(rf: &crate::run::runfile::RunFile, out: &mut crate::run::output::RunOutput, t: f64) {
+    if out.attr(PSI4_VECTORS).is_none() {
+        note_vectors(rf, out);
+        if out.attr(PSI4_VECTORS).is_some() {
+            out.set_attr(PSI4_VECTORS, &Psi4Vectors::OrthonormalAfter(t).to_string());
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -475,7 +584,7 @@ mod tests {
                 .iter()
                 .map(|q| {
                     let e = d4.map(|v| -0.5 * (2.0 / radius) * v); // E = −½ḧ, ḧ = (2/r) I⁽⁴⁾
-                    let pe = electric_part(&e, q.x);
+                    let pe = electric_part(&e, &FLAT, q.x);
                     [2.0 * pe[0], 2.0 * pe[1]]
                 })
                 .collect();
@@ -532,7 +641,7 @@ mod tests {
                 let b = bump * peak * (-((t - 50.0) / 12.0).powi(2)).exp();
                 sphere.nodes.iter().map(|q| {
                     let e = d4.map(|v| -0.5 * (2.0 / radius) * v);
-                    let pe = electric_part(&e, q.x);
+                    let pe = electric_part(&e, &FLAT, q.x);
                     // a slowly rotating m = 1 bump, b e^{iΩt} (x + iy)/r with Ω = 0.2
                     // below the cut-off, so that it carries angular momentum too
                     let (c, sn) = ((0.2 * t).cos(), (0.2 * t).sin());
@@ -578,14 +687,15 @@ mod tests {
 }
 
 /// Ψ₄ at the nodes of `sphere` from Weyl fields `w` (point-major, 12 per point, as
-/// [`crate::spacetime::z4c_grid::Z4cGrid::weyl_fields`]) by 4×4×4 Lagrange interpolation.
-pub fn sample_psi4(w: &[f64], n: usize, h: f64, sphere: &crate::analysis::sphere::SphereQuadrature) -> Vec<[f64; 2]> {
+/// [`crate::spacetime::z4c_grid::Z4cGrid::weyl_fields`]) and the `metric` of the same grid, both by 4×4×4 Lagrange
+/// interpolation.
+pub fn sample_psi4(w: &[f64], metric: MetricFields, n: usize, h: f64, sphere: &crate::analysis::sphere::SphereQuadrature) -> Vec<[f64; 2]> {
     sphere
         .nodes
         .iter()
         .map(|q| {
-            let v: Vec<f64> = (0..12).map(|c| crate::analysis::sphere::interpolate(w, n, h, 12, c, q.x).expect("sphere outside the grid")).collect();
-            psi4_from_eb(&v[0..6].try_into().unwrap(), &v[6..12].try_into().unwrap(), q.x)
+            let v: [f64; 12] = std::array::from_fn(|c| crate::analysis::sphere::interpolate(w, n, h, 12, c, q.x).expect("sphere outside the grid"));
+            psi4_from_eb(&v[0..6].try_into().unwrap(), &v[6..12].try_into().unwrap(), &metric.at(n, h, q.x), q.x)
         })
         .collect()
 }
@@ -593,7 +703,7 @@ pub fn sample_psi4(w: &[f64], n: usize, h: f64, sphere: &crate::analysis::sphere
 /// Ψ₄ of an exact linear wave on Schwarzschild (l = 2, m = 0, odd parity, Regge–Wheeler gauge), read by the code on
 /// spheres at finite radius, against the same wave's value at null infinity.
 #[cfg(test)]
-mod wave_on_schwarzschild {
+pub(crate) mod wave_on_schwarzschild {
     use super::*;
     use crate::cce::complex::C64;
     use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
@@ -625,14 +735,14 @@ mod wave_on_schwarzschild {
 
     /// r ψ₄ (Kinnersley's tetrad) of an outgoing l mode at areal radius `r` over its value at infinity (Teukolsky's
     /// equation, s = −2, time e^{−iωt} at fixed t − r*).
-    fn finite_radius(l: f64, w: f64, m: f64, r: f64) -> C64 {
+    pub(crate) fn finite_radius(l: f64, w: f64, m: f64, r: f64) -> C64 {
         let lam = (l - 1.0) * (l + 2.0);
         series(w, m, r, |k| k * k - 3.0 * k - lam, |k| (k - 2.0) * (k - 4.0)).0
     }
 
     /// The code's Ψ₄ (E_ij, B_ij from the grid's metric and curvature, then `psi4_from_eb`) times the areal radius, as
     /// a complex amplitude at fixed retarded time, at isotropic radius `rb`.
-    fn code_r_psi4(w: f64, m: f64, rb: f64) -> (C64, f64) {
+    fn code_r_psi4(w: f64, m: f64, rb: f64, flat: bool) -> (C64, f64) {
         let areal = |rb: f64| rb * (1.0 + m / (2.0 * rb)).powi(2);
         let r0 = areal(rb);
         let star = |r: f64| if m == 0.0 { r } else { r + 2.0 * m * (r / (2.0 * m) - 1.0).ln() };
@@ -698,42 +808,81 @@ mod wave_on_schwarzschild {
             let mid = n / 2;
             let mid = [mid; 3].map(|i| (i, z.coord(i)));
             let (e, b) = z.weyl_at(mid[0].0, mid[1].0, mid[2].0);
-            psi4_from_eb(&e, &b, std::array::from_fn(|a| x0[a] + mid[a].1))
+            let g = if flat { FLAT } else { z.physical_metric_at(mid[0].0, mid[1].0, mid[2].0) };
+            psi4_from_eb(&e, &b, &g, std::array::from_fn(|a| x0[a] + mid[a].1))
         };
         // the wave's part (±ε); the odd m = 0 wave is imaginary; the phases 0 and π/2 give its complex amplitude
         let part = |ph: f64| (read(ph, eps)[1] - read(ph, -eps)[1]) / (2.0 * eps);
         (c(part(0.0), part(std::f64::consts::FRAC_PI_2)) * r0, r0)
     }
 
-    /// On flat space the code's r Ψ₄ is the exact wave. On Schwarzschild it is larger by (1 + M/2r)⁴ / (1 − 2M/R): the
-    /// tetrad's angular vectors have unit length in the flat metric, not in the grid's, and the normal observer's
-    /// tetrad is not Kinnersley's.
+    /// On flat space the code's r Ψ₄ is the exact wave. On Schwarzschild it is larger by 1/(1 − 2M/R) alone (the normal
+    /// observer's tetrad is not Kinnersley's), within 2·10⁻⁴ (V1). With flat vectors, as older outputs have, it is larger
+    /// by a further (1 + M/2r)⁴, which [`Psi4Vectors::correction`] takes off (V5).
     #[test]
     fn psi4_at_finite_radius_against_infinity() {
         let abs = |z: C64| z.re.hypot(z.im);
         for w in [0.2, 0.55] {
-            let at = |m: f64, rb: f64| {
-                let (z, r) = code_r_psi4(w, m, rb);
-                let f = finite_radius(2.0, w, m, r);
-                (z, f, r)
+            let at = |m: f64, rb: f64, flat: bool| {
+                let (z, r) = code_r_psi4(w, m, rb, flat);
+                (abs(z), abs(finite_radius(2.0, w, m, r)), r)
             };
-            let (z, f, _) = at(0.0, 50.0);
-            let norm = abs(z) / abs(f); // the amplitude at infinity
+            let (z, f, _) = at(0.0, 50.0, false);
+            let norm = z / f; // the amplitude at infinity
             for rb in [30.0, 100.0] {
-                let (z, f, _) = at(0.0, rb);
-                assert!((abs(z) / abs(f) / norm - 1.0).abs() < 1e-4, "flat space, r = {rb}: {}", abs(z) / abs(f) / norm);
+                let (z, f, _) = at(0.0, rb, false);
+                assert!((z / f / norm - 1.0).abs() < 1e-4, "flat space, r = {rb}: {}", z / f / norm);
             }
             for rb in [30.0, 50.0, 100.0] {
-                let (z, f, r) = at(1.0, rb);
-                let (coordinate, tetrad) = ((1.0 + 0.5 / rb).powi(4), 1.0 / (1.0 - 2.0 / r));
-                let measured = abs(z) / norm;
-                let formula = coordinate * tetrad * abs(f);
+                let (z, f, r) = at(1.0, rb, false);
+                let tetrad = 1.0 / (1.0 - 2.0 / r);
+                let (measured, formula) = (z / norm, tetrad * f);
+                let old = at(1.0, rb, true).0 / norm;
+                let corrected = old * Psi4Vectors::Flat.correction(0.0, rb, 1.0);
                 println!(
-                    "ω = {w}, r = {rb}: r Ψ₄ over its value at infinity {measured:.5}; formula {formula:.5} = vectors {coordinate:.5} × tetrad {tetrad:.5} × near zone {:.5}",
-                    abs(f)
+                    "ω = {w}, r = {rb}: r Ψ₄ over its value at infinity {measured:.5}; formula {formula:.5} = tetrad {tetrad:.5} × near zone {f:.5}; flat vectors {old:.5}, corrected {corrected:.5}"
                 );
                 assert!((measured / formula - 1.0).abs() < 2e-4, "ω = {w}, r = {rb}: {measured} against {formula}");
+                assert!((corrected / measured - 1.0).abs() < 2e-4, "ω = {w}, r = {rb}: {corrected} against {measured}");
             }
+        }
+    }
+
+    /// V2 and V3: in the flat metric θ̂ and φ̂ are the usual ones; in metrics far from flat they are orthonormal, orthogonal to the
+    /// radial vector made orthogonal to φ̂, and right-handed; φ̂ keeps its direction.
+    #[test]
+    fn angular_vectors_are_orthonormal_in_any_metric() {
+        let mut seed = 7u64;
+        let mut rnd = || {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (seed >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
+        };
+        for k in 0..2000 {
+            let x: [f64; 3] = if k == 0 { [0.0, 0.0, 1.0] } else { [rnd(), rnd(), rnd()].map(|v| 50.0 * v) };
+            let r = x.iter().map(|v| v * v).sum::<f64>().sqrt();
+            let rho = x[0].hypot(x[1]);
+            let (c, s) = if rho > 0.0 { (x[0] / rho, x[1] / rho) } else { (1.0, 0.0) };
+            let usual = ([x[2] / r * c, x[2] / r * s, -rho / r], [-s, c, 0.0]);
+            let (th, ph) = angular_vectors(&FLAT, x);
+            for i in 0..3 {
+                assert!((th[i] - usual.0[i]).abs() < 1e-14 && (ph[i] - usual.1[i]).abs() < 1e-14, "{th:?} {ph:?}");
+            }
+            // g = AᵀA + 0.3 δ
+            let a: [[f64; 3]; 3] = std::array::from_fn(|_| [rnd(), rnd(), rnd()]);
+            let g: [f64; 6] = std::array::from_fn(|c| {
+                let (i, j) = crate::spacetime::z4c::SYM6[c];
+                (0..3).map(|k| a[k][i] * a[k][j]).sum::<f64>() + if i == j { 0.3 } else { 0.0 }
+            });
+            let dot = |u: &[f64; 3], v: &[f64; 3]| (0..3).map(|i| (0..3).map(|j| g[sym6(i, j)] * u[i] * v[j]).sum::<f64>()).sum::<f64>();
+            let (th, ph) = angular_vectors(&g, x);
+            let n = x.map(|v| v / r);
+            let along = dot(&n, &ph);
+            let n: [f64; 3] = std::array::from_fn(|i| n[i] - along * ph[i]);
+            for (v, want) in [(dot(&th, &th), 1.0), (dot(&ph, &ph), 1.0), (dot(&th, &ph), 0.0), (dot(&n, &th), 0.0), (dot(&n, &ph), 0.0)] {
+                assert!((v - want).abs() < 1e-13, "{v} against {want} for {g:?}");
+            }
+            let triple = n[0] * (th[1] * ph[2] - th[2] * ph[1]) + n[1] * (th[2] * ph[0] - th[0] * ph[2]) + n[2] * (th[0] * ph[1] - th[1] * ph[0]);
+            assert!(triple > 0.0 && ph[2] == 0.0 && (ph[0] * c + ph[1] * s).abs() < 1e-14);
         }
     }
 }

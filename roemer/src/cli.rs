@@ -34,10 +34,11 @@
 //! roemer fuka-points FILE.toml [--out POINTS]
 //!                                    the same for `[initial_data] kind = "fuka"`: the points at
 //!                                    which fuka-export evaluates the FUKA data set (km with the IAU's G M_sun)
-//! roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]
+//! roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--method polynomial|formula] [--out FILE.csv]
 //!                                    Ψ₄ modes of a `waves` observer: radiated energy and J_z per radius,
-//!                                    extrapolation to infinity, the strain; CSV of u, Re/Im of R ψ_lm
-//!                                    and R h_lm at infinity
+//!                                    at infinity from each sphere (published formula) and by a
+//!                                    polynomial in 1/R, the strain; CSV of u, Re/Im of R ψ_lm and R h_lm
+//!                                    at infinity by the chosen method
 //! roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T]
 //!            [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N]
 //!                                    Cauchy-characteristic extraction of a `cce_worldtube` record: the
@@ -73,7 +74,7 @@ pub const GIT_COMMIT: &str = match option_env!("NR_GIT_COMMIT") {
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] FILE... | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (validated at r = 30 of one binary only) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ... | roemer --help | roemer --version";
+const USAGE: &str = "usage: roemer run [--out DIR] [--rerun] [--prepare-ahead auto|always|never] FILE... | roemer run [--out DIR] --from CHECKPOINT FILE.toml | roemer check [--data] FILE... | roemer upgrade [--stdout] FILE... | roemer convert FILE... | roemer extensions | roemer lorene-points FILE.toml [--out POINTS] | roemer fuka-points FILE.toml [--out POINTS] | roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--method polynomial|formula] [--out FILE.csv] | roemer cce RUN.h5 [--series NAME] [--radius R] [--l-max 24] [--radial 12] [--dt 0.2] [--t-start T] [--t-end T] [--l-out 8] [--mass M] [--out FILE.h5] [--l-filter L] [--l-record L] [--n-phi N] | roemer cce memory CCE.h5 [--mass M] [--out FILE.h5] (validated at r = 30 of one binary only) | roemer testbed TEST [--rho 1,2,4] [--t-end 1000] [--every 10] [--ko 0] [--kappa1 0] [--gauge specified|puncture|puncture-ch] [--scheme z4c|ccz4|z4cc|bssn] [--out DIR] | roemer cluster add|status|dispatch|collect|run|cancel|retry|migrate|verify|compare ... | roemer --help | roemer --version";
 
 fn usage() -> ExitCode {
     eprintln!("{USAGE}");
@@ -764,6 +765,7 @@ fn testbed(args: &[String]) -> ExitCode {
 fn waves(args: &[String]) -> Result<(), String> {
     let mut file = None;
     let (mut mass, mut series, mut order, mut omega0, mut out) = (None, "waves".to_string(), 2usize, None, None);
+    let mut formula = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut val = || it.next().cloned().ok_or(format!("{a} needs a value"));
@@ -772,16 +774,24 @@ fn waves(args: &[String]) -> Result<(), String> {
             "--series" => series = val()?,
             "--order" => order = val()?.parse().map_err(|e: std::num::ParseIntError| e.to_string())?,
             "--omega0" => omega0 = Some(val()?.parse::<f64>().map_err(|e| e.to_string())?),
+            "--method" => {
+                formula = match val()?.as_str() {
+                    "formula" => true,
+                    "polynomial" => false,
+                    m => return Err(format!("--method {m}: polynomial or formula")),
+                }
+            }
             "--out" => out = Some(val()?),
             f if file.is_none() => file = Some(f.to_string()),
             f => return Err(format!("unexpected argument {f}")),
         }
     }
-    let file = file.ok_or("usage: roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]")?;
+    let file = file.ok_or("usage: roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--method polynomial|formula] [--out FILE.csv]")?;
     let mass = mass.ok_or("--mass M (the total mass, for the areal radius and the retarded time) is required")?;
     let o = numerical_relativity::run::output::RunOutput::read(Path::new(&file))?;
     let s = o.series(&series).ok_or(format!("{file}: no series '{series}'"))?;
-    let w = numerical_relativity::analysis::waveforms::analyse(s, mass, order, omega0)?;
+    let vectors = numerical_relativity::analysis::psi4::Psi4Vectors::of(&o).map_err(|e| format!("{file}: {e}"))?;
+    let w = numerical_relativity::analysis::waveforms::analyse(s, vectors, mass, order, omega0)?;
     if w.resampled {
         println!("{file}: uneven sample times, resampled to an even grid (4-point Lagrange)");
     }
@@ -793,24 +803,42 @@ fn waves(args: &[String]) -> Result<(), String> {
         w.dt,
         w.omega0
     );
+    println!(
+        "  angular vectors of Ψ₄: {vectors}{}",
+        if vectors == numerical_relativity::analysis::psi4::Psi4Vectors::Orthonormal { "" } else { " (Ψ₄ taken with flat vectors is divided by (1 + M/2r)⁴ here)" }
+    );
     for (k, rad) in w.radii.iter().enumerate() {
         println!("  r = {rad}: E_rad = {:.6e}, J_z,rad = {:.6e}", w.e_rad[k], w.j_z[k]);
     }
-    let Some(x) = &w.extrapolated else {
-        println!("  (extrapolation needs more than {order} radii)");
-        return Ok(());
-    };
-    println!("  extrapolated (order {order}): E_rad = {:.6e}, J_z,rad = {:.6e}", x.e_rad, x.j_z);
+    let one = &w.one_sphere;
+    for (k, rad) in w.radii.iter().enumerate() {
+        println!(
+            "  at infinity from r = {rad} (formula, order 1 | 2): E_rad = {:.6e} | {:.6e}, J_z,rad = {:.6e} | {:.6e}",
+            one.e_rad[0][k], one.e_rad[1][k], one.j_z[0][k], one.j_z[1][k]
+        );
+    }
+    match &w.extrapolated {
+        Some(x) => println!("  extrapolated (order {order}): E_rad = {:.6e}, J_z,rad = {:.6e}", x.e_rad, x.j_z),
+        None => println!("  (extrapolation needs more than {order} radii)"),
+    }
+    for n in &w.notes {
+        println!("  note: {n}");
+    }
     if let Some(path) = out {
+        let (u, psi4, strain) = match &w.extrapolated {
+            _ if formula => (&one.u, &one.psi4, &one.strain),
+            Some(x) => (&x.u, &x.psi4, &x.strain),
+            None => return Err(format!("--out: the polynomial of order {order} needs more than {order} radii; --method formula needs one")),
+        };
         let mut text = String::from("u");
         for (l, m) in &w.modes {
             text += &format!(",rpsi4_l{l}m{m}_re,rpsi4_l{l}m{m}_im,rh_l{l}m{m}_re,rh_l{l}m{m}_im");
         }
         text.push('\n');
-        for t in 0..x.u.len() {
-            text += &format!("{}", x.u[t]);
+        for t in 0..u.len() {
+            text += &format!("{}", u[t]);
             for km in 0..w.modes.len() {
-                let (p, h) = (x.psi4[km][t], x.strain[km][t]);
+                let (p, h) = (psi4[km][t], strain[km][t]);
                 text += &format!(",{:e},{:e},{:e},{:e}", p[0], p[1], h[0], h[1]);
             }
             text.push('\n');

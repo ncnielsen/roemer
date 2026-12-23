@@ -1035,6 +1035,31 @@ extern "C" __global__ void sample_nodes(const double* __restrict__ w, const int*
     out[t] = sum;
 }
 
+// chi and gt (fields 0 to 6 of the field-major state u) interpolated to the nodes, as sample_nodes.
+extern "C" __global__ void sample_metric(const double* __restrict__ u, const int* __restrict__ base,
+                                         const double* __restrict__ wts, double* __restrict__ out, int n, int nodes) {
+    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long)nodes * 7) return;
+    int q = t / 7, comp = t % 7;
+    int bx = base[3 * q], by = base[3 * q + 1], bz = base[3 * q + 2];
+    const double* f = u + (long)comp * n * n * n;
+    const double* wx = wts + 12 * q;
+    const double* wy = wx + 4;
+    const double* wz = wx + 8;
+    double sum = 0.0;
+    for (int a = 0; a < 4; a++) {
+        double sy = 0.0;
+        for (int b = 0; b < 4; b++) {
+            long row = ((long)(bx + a) * n + by + b) * n + bz;
+            double sz = 0.0;
+            for (int c = 0; c < 4; c++) sz += wz[c] * f[row + c];
+            sy += wy[b] * sz;
+        }
+        sum += wx[a] * sy;
+    }
+    out[t] = sum;
+}
+
 // ---- low-storage RK (Carpenter & Kennedy 1994, 2N storage) ----
 // One stage at every point: du = a·du + dt·rhs(u) (du = dt·rhs(u) if a == 0).
 // rhs as z4c_rhs_interior / z4c_rhs_band; with NewRad the band point needs the

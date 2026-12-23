@@ -876,6 +876,16 @@ impl Z4cGrid {
         out
     }
 
+    /// Where the metric lies in [`Self::raw`], for [`crate::analysis::psi4::sample_psi4`].
+    pub fn metric_fields(&self) -> crate::analysis::psi4::MetricFields<'_> {
+        crate::analysis::psi4::MetricFields::point_major(&self.data, self.stride)
+    }
+
+    /// The physical metric γ_ij = γ̃_ij/χ at a point.
+    pub fn physical_metric_at(&self, ix: usize, iy: usize, iz: usize) -> [f64; 6] {
+        crate::analysis::psi4::physical_metric(&std::array::from_fn(|c| self.get(ix, iy, iz, c)))
+    }
+
     /// E_ij and B_ij at one point of [`Self::weyl_range`] (in each direction), the same values, computationally
     /// equivalent (identical to the last bit), as [`Self::weyl_fields`] there, without computing the whole box: for
     /// output on a plane or a thinned grid.
@@ -1988,7 +1998,7 @@ mod tests {
     /// electric one, |Ψ₄| = 2|E m̄m̄|: this fixes the sign convention of B.
     #[test]
     fn psi4_of_teukolsky_wave() {
-        use crate::analysis::psi4::{electric_part, psi4_from_eb};
+        use crate::analysis::psi4::{electric_part, psi4_from_eb, FLAT};
         use crate::analysis::sphere::SphereQuadrature;
         let (amp, half, t_end, radius) = (1e-8, 4.0, 1.5, 2.0);
         let sphere = SphereQuadrature::new(radius, 8);
@@ -2006,8 +2016,8 @@ mod tests {
             let (mut ratio_num, mut ratio_den) = (0.0, 0.0);
             for q in &sphere.nodes {
                 let (e, b) = teukolsky_eb(amp, t, q.x);
-                let p = psi4_from_eb(&e, &b, q.x);
-                let pe = electric_part(&e, q.x);
+                let p = psi4_from_eb(&e, &b, &FLAT, q.x);
+                let pe = electric_part(&e, &FLAT, q.x);
                 ratio_num += q.weight * (p[0] * p[0] + p[1] * p[1]);
                 ratio_den += q.weight * 4.0 * (pe[0] * pe[0] + pe[1] * pe[1]);
                 exact.push(p);
@@ -2032,7 +2042,7 @@ mod tests {
             let mut e: f64 = 0.0;
             for (q, ex) in sphere.nodes.iter().zip(&exact) {
                 let v: Vec<f64> = (0..12).map(|c| crate::analysis::sphere::interpolate(&w, n, h, 12, c, q.x).unwrap()).collect();
-                let p = psi4_from_eb(&v[0..6].try_into().unwrap(), &v[6..12].try_into().unwrap(), q.x);
+                let p = psi4_from_eb(&v[0..6].try_into().unwrap(), &v[6..12].try_into().unwrap(), &FLAT, q.x);
                 let d = (p[0] - ex[0]).hypot(p[1] - ex[1]);
                 assert!(d.is_finite(), "non-finite Ψ₄ at {:?}: {p:?} vs {ex:?}, E,B = {v:?}", q.x);
                 e = e.max(d);
@@ -2053,7 +2063,7 @@ mod tests {
     /// to the truncation error.
     #[test]
     fn psi4_field_equals_the_wave_extraction() {
-        use crate::analysis::psi4::{psi4_from_eb, sample_psi4};
+        use crate::analysis::psi4::{psi4_from_eb, sample_psi4, FLAT};
         use crate::analysis::sphere::{SphereNode, SphereQuadrature};
         let (amp, n, h, dt, steps) = (1e-8, 32, 0.25, 0.0625, 8);
         let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
@@ -2089,13 +2099,13 @@ mod tests {
         }
         let nodes = points.iter().map(|(_, x)| SphereNode { theta: 0.0, phi: 0.0, x: *x, weight: 0.0 }).collect();
         let shell = SphereQuadrature { radius: 2.0, n_theta: 0, n_phi: 0, nodes };
-        let extracted = sample_psi4(&w, n, h, &shell);
+        let extracted = sample_psi4(&w, z.metric_fields(), n, h, &shell);
         let (mut worst, mut scale) = (0.0f64, 0.0f64);
         for ((p, x), want) in points.iter().zip(&extracted) {
             let got = crate::analysis::fields_output::psi4_at(&z, *p, [0.0; 3]);
             assert_eq!([got[0].to_bits(), got[1].to_bits()], [want[0].to_bits(), want[1].to_bits()], "Ψ₄ at {x:?}");
             let (e, b) = teukolsky_eb(amp, t, *x);
-            let exact = psi4_from_eb(&e, &b, *x);
+            let exact = psi4_from_eb(&e, &b, &FLAT, *x);
             worst = worst.max((got[0] - exact[0]).hypot(got[1] - exact[1]));
             scale = scale.max(exact[0].hypot(exact[1]));
         }

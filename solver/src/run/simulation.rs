@@ -204,7 +204,7 @@ impl Evolver for CpuZ4c {
         Ok(())
     }
     fn psi4(&mut self, sphere: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
-        Ok(sample_psi4(&self.weyl, self.grid.n(), self.grid.h(), sphere))
+        Ok(sample_psi4(&self.weyl, self.grid.metric_fields(), self.grid.n(), self.grid.h(), sphere))
     }
     fn step(&mut self, _t: f64, dt: f64) -> Result<()> {
         match self.integrator {
@@ -273,7 +273,7 @@ impl Evolver for CpuLinear {
         Ok(())
     }
     fn psi4(&mut self, sphere: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
-        Ok(sample_psi4(&self.weyl, self.image.n(), self.image.h(), sphere))
+        Ok(sample_psi4(&self.weyl, self.image.metric_fields(), self.image.n(), self.image.h(), sphere))
     }
     fn step(&mut self, t: f64, dt: f64) -> Result<()> {
         let cfg = LinearConfig { source: GravitySource::Electromagnetic, current: None, eps_ko: self.eps_ko };

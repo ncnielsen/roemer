@@ -63,7 +63,7 @@ fn main() {
         // Ψ₄ every coarse step for the energy integral
         let coarse = &r.levels[0];
         let w = coarse.weyl_fields();
-        let psi = sample_psi4(&w, coarse.n(), coarse.h(), &sphere);
+        let psi = sample_psi4(&w, coarse.metric_fields(), coarse.n(), coarse.h(), &sphere);
         let (de_dt, _) = flux.add(&psi, dt);
         e_rad += de_dt * dt;
         let e = e_rad;
