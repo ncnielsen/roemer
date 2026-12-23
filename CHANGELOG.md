@@ -73,6 +73,9 @@ All notable changes are recorded here. The format follows
 - **Magnetised runs on the GPU stop when the spacetime is not finite inside an excised sphere**, as on the processor. On a fixed spacetime
   the GPU reset the cells there and went on without an error; with an evolved spacetime it stopped too, but only after resetting cells. Runs
   with a finite spacetime are unchanged.
+- **`roemer check` counted the box that two stars' finest boxes merge into too small:** 2n − 1 points a side, where the tree makes up to (1 + √2) n (it has left room for every
+  orientation since 0.9). The neutron-star merger at N = 64 becomes one box of 137³, not 113³; memory after the merger 17.6 GB, not 14.9. The runs themselves are unchanged; only `check`'s
+  figures and its RAM expansion plan for after the merger were wrong.
 - **The last bits of XCTS initial data depended on the number of threads** (`kind = "xcts"`, `initial_data::xcts::solve`): the dot products of its
   linear solver were plain parallel sums. They are now summed in the fixed order of the Poisson solver (`poisson::dot`), so a solve gives the same
   bits on any number of threads. The results of XCTS runs, black holes and stars, therefore change in their last bits: in the golden case the

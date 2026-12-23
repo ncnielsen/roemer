@@ -1,0 +1,68 @@
+# E1 of ../PLAN.md: outer spacing 24, finest 0.75, eta 0.15
+format = 3
+[grid]
+spacing = 24.0
+points = 65
+levels = 6
+[grid.chains]
+from = 5
+common_points = 65
+points = 37
+[initial_data]
+kind = "lorene"
+file = "data/outer24_h075.values"
+# lorene-export --centres resu.d (LORENE's star 1 and star 2: ∓22.5 km on the x axis)
+[[initial_data.star_centre]]
+position = [-15.236810, 0.0, 0.0]
+[[initial_data.star_centre]]
+position = [15.236810, 0.0, 0.0]
+[gauge]
+initial = "from-data"
+eta = 0.15
+[evolution]
+dissipation = 0.5       # Kreiss–Oliger strength as Cook et al. 2023 (sec. 3.5) and Daszuta et al. 2021: with the default 0.1
+                        # the remnant's lapse jitter grew about ×2 per 300 M after the merger and the coarse run failed at
+                        # t = 3540 (15 Dec 2026); a branch with 0.5 from t = 1722 kept it flat to t = 2700 (see ../README.md)
+t_end = 2496
+[evolution.damping]
+kappa1 = 0.02           # Z4c's constraint damping as Cook et al. 2023 (κ1 = 0.02, κ2 = 0)
+kappa2 = 0.0
+[device]
+kind = "gpu"
+[checkpoint]
+keep_last = true
+[fluid]
+reconstruction = "wenoz"        # the combination the guide recommends for mergers (Higher-order numerics)
+riemann = "hllc"
+positivity = true
+excision_lapse = 0.2            # the fluid held at the atmosphere inside the horizon where α < 0.2
+# the atmosphere (guide, fluids: Atmosphere): the recovery's fallbacks at the densities the 1e-10 runs had (atmosphere
+# below 1e-6, cold recovery below 1e-4), set apart from the floor, which would otherwise take them below the stars'
+# surface layer; the recovery's lowest pressure the atmosphere's own, (Γ − 1) 1e-6 rho_atm; the reset threshold
+# stays BAM's 100 (Thierfelder, Bernuzzi & Brügmann 2011, sec. IV.C)
+[fluid.atmosphere]
+rho_atm = 1e-16         # about 1e-13 of rho_max: GR-Athena++ uses 1e-13 to 1e-18 of it (Cook et al. 2023, sec. 3.5)
+failed_recovery = "keep_density"   # a failed low-density recovery keeps its rest mass (0.9.3; after RePrimAnd, Kastaun et al. 2021): removed 85 % of the mass loss in the CPU analogue
+reset_below = 1e-6
+cold_below = 1e-4
+pressure_floor = 1e-22
+[[observe]]
+kind = "track"
+every = 6
+[[observe]]
+kind = "fluid"          # rest mass, ρ_max, ρ and α at the centre
+every = 6
+[[observe]]
+kind = "constraints"
+every = 48.0
+level = 5               # the common region
+[[observe]]
+kind = "waves"          # Ψ₄'s modes up to l = 4; r = 400 as Bernuzzi et al. 2014
+every = 6
+radii = [100.0, 200.0, 300.0]
+l_max = 2
+[[observe]]
+kind = "fields"
+every = 96.0
+fields = ["rho", "alpha"]
+plane = "xy"
