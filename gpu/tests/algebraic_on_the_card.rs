@@ -14,6 +14,8 @@ mod imposed;
 
 use equality::{assert_same, on_gpu, scratch, Ended};
 use imposed::{assert_holds, files, run, File};
+use numerical_relativity::hydro::fluid_budget::FluidBudget;
+use numerical_relativity::run::checkpoint::Payload;
 use numerical_relativity_gpu::gpu_options;
 
 fn no_device(test: &str) -> bool {
@@ -28,6 +30,19 @@ fn no_device(test: &str) -> bool {
 fn two_cards(text: &str) -> String {
     let card = "[[device.machine.card]]\nfree_memory_gb = 24\nlaunch_us = 83\npoint_ns = 13.7\nhalo_point_ns = 2.2\nband_point_ns = 20.6\n";
     format!("{}gpus = 2\nblock_points = 8\n{card}{card}[[device.machine.link]]\nbetween = \"cards\"\ndelay_us = 40\ngb_per_s = 15\n", on_gpu(text))
+}
+
+/// The run without the two counts of ghost cells that fell back in the `mc` prolongation: a run on several cards does not count them and its log
+/// says so (`RefinedFluidStepper::counts_fall_back`), so the budget of its checkpoint has other numbers there, and only there.
+fn without_fall_back(mut e: Ended) -> Ended {
+    for s in e.sections.iter_mut().filter(|s| ["fluid.budget", "controller/budget"].contains(&s.name.as_str())) {
+        let text = String::from_utf8(s.as_bytes().expect("text").to_vec()).unwrap();
+        let (budget, rest) = text.split_once(" | ").map_or((&text[..], None), |(b, r)| (b, Some(r)));
+        let mut b = FluidBudget::parse(budget).unwrap();
+        (b.fell_back, b.parents_value) = (0, 0);
+        s.payload = Payload::Bytes(rest.map_or(b.to_text(), |r| format!("{} | {r}", b.to_text())).into_bytes());
+    }
+    e
 }
 
 /// `f` on the processor, on one card, on the card and then the processor, and (`blocks`) on two cards.
@@ -49,16 +64,17 @@ fn everywhere(name: &str, blocks: bool) {
     let card = on_gpu(&f.text);
     let cpu = go("processor", None, &f.text).0;
     assert_holds(&f, &cpu);
-    let mut others = vec![("card", go("card", None, &card).0), ("card, then processor", go("card_processor", Some(&card), &f.text).0)];
+    let others = [("card", go("card", None, &card).0), ("card, then processor", go("card_processor", Some(&card), &f.text).0)];
+    for (what, e) in &others {
+        let c = assert_same(&format!("{name}: processor against {what}"), &cpu, e);
+        println!("{name}: {what}: {} rows and {} values of the state equal the processor's", c.rows, c.values);
+    }
     if blocks {
         let (e, log) = go("two_cards", None, &two_cards(&f.text));
         let line = log.iter().find(|l| l.contains("blocks (on each card)")).unwrap_or_else(|| panic!("{name}: {log:?}"));
         assert!(line.contains(": 2 card") && !line.contains("+ 0)"), "{line}");
-        others.push(("two cards", e));
-    }
-    for (what, e) in &others {
-        let c = assert_same(&format!("{name}: processor against {what}"), &cpu, e);
-        println!("{name}: {what}: {} rows and {} values of the state equal the processor's", c.rows, c.values);
+        let c = assert_same(&format!("{name}: processor against two cards"), &without_fall_back(cpu), &without_fall_back(e));
+        println!("{name}: two cards: {} rows and {} values of the state equal the processor's", c.rows, c.values);
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
