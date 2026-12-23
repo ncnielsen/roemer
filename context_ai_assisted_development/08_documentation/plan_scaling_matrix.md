@@ -185,7 +185,7 @@ A4-c `other_parameters_and_mixed_trees_are_refused`; A4-d 26 tests of matter and
 | Item | Work | Test, pass mark | Agent time | Needs |
 |---|---|---|---|---|
 | **V1** | S0, S3–S10 of `plan_multi_gpu.md`, unchanged, with its marks (≥ 1.6× on two, ≥ 2.8× on four cards) | there | 9–13 h | two rentals, asked for one by one |
-| **V2** | boson and Proca stars, Maxwell, user matter in blocks | GR28's boson-star and the Proca-star run file with 2 emulated cards: identical | 0.5 h | V1's S5, A4 |
+| **V2** (done in emulation, `plan_multi_gpu.md` 4q) | boson and Proca stars, Maxwell, user matter in blocks | GR28's boson-star and the Proca-star run file with 2 emulated cards: identical | 0.5 h | V1's S5, A4 |
 
 If V1 is ready with 0.14, both move there.
 

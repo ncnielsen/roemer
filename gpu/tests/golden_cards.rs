@@ -458,4 +458,18 @@ fn check_counts_the_stars_field() {
     let with = |nf| memory::bytes(&plan(&boxes, Some(8), 2), nf, true, 2).unwrap().iter().map(|&b| format!("{:.1} MB", b as f64 / 1e6)).collect::<Vec<_>>().join(" + ");
     println!("{}", lines[0]);
     assert!(lines[0].contains(&with(32)) && with(32) != with(22), "{} against {}", lines[0], with(32));
+    // and it is what the run holds
+    #[cfg(feature = "emulate")]
+    {
+        use numerical_relativity_gpu::device::{card_bytes, reset_device_peak};
+        let dir = scratch("cards_star_memory");
+        reset_device_peak();
+        run_text(BOSON, &dir, &in_blocks(2, Some(8)), Some(2));
+        let _ = std::fs::remove_dir_all(&dir);
+        for (c, e) in memory::bytes(&plan(&boxes, Some(8), 2), 32, true, 2).unwrap().into_iter().enumerate() {
+            let held = card_bytes(c).1;
+            println!("card {c}: {held} bytes at most in the run, {e} estimated");
+            assert!((held as f64 / e as f64 - 1.0).abs() < 0.02);
+        }
+    }
 }
