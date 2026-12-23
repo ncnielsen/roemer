@@ -25,6 +25,7 @@ pub mod clock;
 pub mod controller;
 pub mod drive;
 pub mod extension;
+pub mod machine;
 pub mod observer;
 pub mod output;
 pub mod registry;

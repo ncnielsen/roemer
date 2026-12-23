@@ -24,16 +24,18 @@ pub enum Which {
 }
 
 /// `[device] gpus` and `block_points`. The default is the first card, its boxes whole.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Cards {
     pub which: Which,
     /// About how many points per side a block has (for tests and tuning); None: chosen by the GPU crate.
     pub block_points: Option<usize>,
+    /// Numbers of the machine that are given (`machine`); the others are measured.
+    pub machine: Option<crate::run::machine::Given>,
 }
 
 impl Default for Cards {
     fn default() -> Self {
-        Self { which: Which::Count(1), block_points: None }
+        Self { which: Which::Count(1), block_points: None, machine: None }
     }
 }
 
@@ -74,7 +76,8 @@ impl Cards {
                 _ => return Err(format!("[device] block_points: the points per side of a block, a whole number from {MIN_BLOCK_POINTS}")),
             };
         }
-        for key in ["gpus", "block_points"] {
+        cards.machine = d.get("machine").map(crate::run::machine::Given::parse).transpose()?;
+        for key in ["gpus", "block_points", "machine"] {
             if d.contains_key(key) && device != "gpu" {
                 return Err(format!("[device] {key} needs kind = \"gpu\""));
             }
@@ -206,7 +209,7 @@ mod tests {
         assert_eq!(Cards::parse(None, "cpu").unwrap(), Cards::default());
         assert_eq!(device("gpus = 3").unwrap().which, Which::Count(3));
         assert_eq!(device("gpus = \"all\"").unwrap().which, Which::All);
-        assert_eq!(device("gpus = [2, 0]\nblock_points = 32").unwrap(), Cards { which: Which::List(vec![2, 0]), block_points: Some(32) });
+        assert_eq!(device("gpus = [2, 0]\nblock_points = 32").unwrap(), Cards { which: Which::List(vec![2, 0]), block_points: Some(32), ..Cards::default() });
         for (keys, says) in [
             ("gpus = 0", "(not 0)"),
             ("gpus = -2", "(not -2)"),
@@ -221,7 +224,7 @@ mod tests {
             let e = device(keys).unwrap_err();
             assert!(e.contains(says), "{keys}: {e}");
         }
-        for key in ["gpus = 1", "block_points = 48"] {
+        for key in ["gpus = 1", "block_points = 48", "machine = \"a.toml\""] {
             let e = Cards::parse(Some(&key.parse().unwrap()), "cpu").unwrap_err();
             assert!(e.contains("needs kind = \"gpu\""), "{e}");
         }
@@ -244,7 +247,7 @@ mod tests {
 
     #[test]
     fn cards_of_the_machine() {
-        let cards = |which| Cards { which, block_points: None };
+        let cards = |which| Cards { which, ..Cards::default() };
         assert_eq!(cards(Which::All).numbers(3).unwrap(), [0, 1, 2]);
         assert_eq!(cards(Which::Count(2)).numbers(3).unwrap(), [0, 1]);
         assert_eq!(cards(Which::List(vec![2, 0])).numbers(3).unwrap(), [2, 0]);
@@ -253,7 +256,7 @@ mod tests {
         assert!(cards(Which::All).numbers(0).is_err());
         assert!(cards(Which::Count(1)).first_card_only() && cards(Which::List(vec![0])).first_card_only());
         assert!(!cards(Which::List(vec![1])).first_card_only() && !cards(Which::All).first_card_only());
-        assert!(!Cards { which: Which::Count(1), block_points: Some(8) }.first_card_only());
+        assert!(!Cards { which: Which::Count(1), block_points: Some(8), ..Cards::default() }.first_card_only());
     }
 
     /// Every kind of run without support is refused by name, unless it asks for the first card only; vacuum runs are

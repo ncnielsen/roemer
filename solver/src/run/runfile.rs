@@ -55,6 +55,7 @@
 //! # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
 //! # gpus = 2               # vacuum runs: the first two cards; "all"; or a list, [0, 1]; default 1
 //! # block_points = 48      # ... in blocks of about this many points per side (default: chosen)
+//! # machine = "ours.toml"  # ... numbers of the cards given instead of measured ([`crate::run::machine`])
 //! [checkpoint]             # optional; not part of the checkpoint identity
 //! keep_last = false        # true: a completed run keeps a checkpoint at t_end, which a run file with a later
 //!                          # t_end continues (`roemer run --from`); false (default): the checkpoints are removed
@@ -1796,7 +1797,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     let device = match root.get("device") {
         None => "cpu".to_string(),
         Some(toml::Value::Table(d)) => {
-            check_keys(d, "device", &["kind", "out_of_core", "memory_budget_gb", "gpus", "block_points"])?;
+            check_keys(d, "device", &["kind", "out_of_core", "memory_budget_gb", "gpus", "block_points", "machine"])?;
             match d.get("kind") {
                 None => "cpu".to_string(),
                 Some(v) => match v.as_str() {
@@ -2046,7 +2047,7 @@ radius = 10.0
     fn cards_are_not_part_of_the_identity() {
         let f3 = upgrade::upgrade_2_to_3(EXAMPLE).unwrap().text;
         let with = |keys: &str| parse(&format!("{f3}\n[device]\nkind = \"gpu\"\n{keys}\n")).unwrap();
-        let (plain, two) = (with(""), with("gpus = 2\nblock_points = 16"));
+        let (plain, two) = (with(""), with("gpus = 2\nblock_points = 16\nmachine = \"a.toml\""));
         assert!(plain.evolution.cards.first_card_only() && !two.evolution.cards.first_card_only());
         assert_eq!(format!("{:?}", plain.evolution), format!("{:?}", two.evolution));
         assert_eq!(crate::run::checkpoint::identity::Identity::without_inputs(&plain), crate::run::checkpoint::identity::Identity::without_inputs(&two));

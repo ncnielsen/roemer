@@ -87,8 +87,8 @@ impl System for VacuumTree {
         if let Some((b, rf)) = self.make_gpu.take() {
             env.log(&format!("{}: evolving on the GPU", self.name));
             let stepper = b.tree(&self.r, &rf)?;
-            if let Some(d) = stepper.describe() {
-                env.log(&format!("{}: {d}", self.name));
+            for line in stepper.describe().iter().flat_map(|d| d.lines()) {
+                env.log(&format!("{}: {line}", self.name));
             }
             self.gpu = Some(stepper);
         }
