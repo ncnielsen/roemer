@@ -4,6 +4,8 @@
 //! `z4c_rhs` and stencils, and leaves out only the derivatives across the line, which vanish. At every output the right-hand side is
 //! compared with `Z4cGrid::rhs` (column rhs_diff: largest difference over the largest value). conformal_gyy = max |γ̃_yy − 1|. `FULL=1` steps with `Z4cGrid::rhs` itself.
 //! `PROJECT=1` (diagnosis only) sets det γ̃ = 1 and tr Ã = 0 at the start and after every step.
+//! `IMPOSE=1` does it with the solver's own option, after every step (`Z4cParams::impose_algebraic_constraints`): the second judgement
+//! (`verification/algebraic-constraints/SECOND_JUDGEMENT.md`).
 //!
 //! `ten_checks_testbeds TEST RHO SCHEME KO KAPPA COURANT T_END GAUGE [EVERY]`, GAUGE = specified | puncture | puncture-ch | algebraic
 //! (algebraic: α = √g_xx at every stage, zero shift, for expanding Gowdy). CSV on standard output.
@@ -102,6 +104,7 @@ impl Stepper {
             }
         }
         g.raw_mut().iter_mut().zip(&self.y0).zip(&self.acc).for_each(|((v, y), a)| *v = y + dt / 6.0 * a);
+        g.end_step(p);
         set_lapse(g, test, t + dt, s);
     }
 }
@@ -154,7 +157,7 @@ fn main() {
             (g, if test == Testbed::GowdyExpanding && g == TestbedGauge::Specified { Slicing::Exact } else { Slicing::Evolved })
         }
     };
-    let params = test.params(kappa, gauge).with_formulation(scheme);
+    let params = test.params(kappa, gauge).with_formulation(scheme).with_impose_algebraic_constraints(std::env::var("IMPOSE").is_ok());
     let mut g = initial_grid(test, rho);
     let n = g.dims()[0];
     let len = g.raw().len();
