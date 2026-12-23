@@ -77,10 +77,15 @@ fn fail(f: StepFailure, env: &mut Env, spec: &DriveSpec) -> crate::Error {
     if let Some(r) = &f.result {
         env.out.set_attr("result", r);
         if let Err(e) = write_output(env, spec) {
-            return e;
+            return and_unwritten(f.error, &e);
         }
     }
     f.error
+}
+
+/// `failure`, with the reason why the output could not be written either (the run's own failure comes first).
+fn and_unwritten(failure: crate::Error, write: &crate::Error) -> crate::Error {
+    failure.map_message(|m| format!("{m}; and the output could not be written: {write}"))
 }
 
 /// Write a checkpoint at step `s` (an error is a [`crate::Error::Checkpoint`]).
@@ -122,6 +127,12 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
     let any_every_step = slots.iter().any(|sl| sl.obs.has_every_step());
     let (mut last_write, mut last_ck) = (Instant::now(), Instant::now());
     let mut last_kept = false;
+    // a run that would end before it starts (resumed or branched with an earlier t_end) would do nothing and say that
+    // it completed
+    let t_first = sys.time_at(first).unwrap_or_else(|| clock.t(first));
+    if first > steps || t_first > spec.t_end + 0.5 * clock.dt {
+        return Err(crate::Error::config(format!("t_end = {} lies before the time t = {t_first} this run continues from: nothing to compute", spec.t_end)));
+    }
     for s in first..=steps {
         let t = sys.time_at(s).unwrap_or_else(|| clock.t(s));
         env.t = t;
@@ -239,8 +250,10 @@ pub fn drive<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
         if fresh && !sys.quick_finite() {
             let e = sys.on_non_finite(env);
             env.out.set_attr("result", e.message());
-            write_output(env, spec)?;
-            return Err(e);
+            return Err(match write_output(env, spec) {
+                Ok(()) => e,
+                Err(w) => and_unwritten(e, &w),
+            });
         }
         if spec.output.is_some() && last_write.elapsed().as_secs() > 300 {
             let t0 = Instant::now();
@@ -315,4 +328,40 @@ pub fn launch<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls
     sys.start(env)?;
     env.start = Instant::now();
     drive(sys, slots, ctrls, env, spec)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::run::Clock;
+
+    /// A failure keeps its own reason when the output cannot be written either, and both are said.
+    #[test]
+    fn a_failure_is_not_replaced_by_a_failure_to_write() {
+        let file = std::env::temp_dir().join(format!("nr_drive_{}", std::process::id()));
+        std::fs::write(&file, "").unwrap();
+        let mut log = |_: &str| {};
+        let mut env = Env::new("x", None, Clock { t0: 0.0, dt: 1.0, first: 0, steps: 1 }, &mut log);
+        let spec = DriveSpec { checkpoint: None, stop_after: None, output: Some(file.join("x.h5")), t_end: 1.0 };
+        let e = fail(StepFailure::recorded(crate::Error::numerics("the shift has blown up"), "failed"), &mut env, &spec);
+        assert!(matches!(e, crate::Error::Numerics { .. }), "{e:?}");
+        assert!(e.message().starts_with("the shift has blown up; and the output could not be written: "), "{e}");
+        std::fs::remove_file(&file).unwrap();
+    }
+
+    /// A branch whose `t_end` lies before its checkpoint: refused (it computed nothing and said "completed").
+    #[test]
+    fn an_end_before_the_start_is_refused() {
+        use crate::run::runner::{run_with, RunOptions};
+        let file = |t_end: f64| crate::run::runfile::parse(&format!("format = 3\n[grid]\nspacing = 0.5\npoints = 13\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = {t_end}\n")).unwrap();
+        let dir = std::env::temp_dir().join(format!("nr_end_{}", std::process::id()));
+        run_with(&file(1.0), "flat", &dir.join("a"), &[], &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(Some(4)), |_| {}).unwrap();
+        let from = RunOptions::default().branch_from(Some(dir.join("a/checkpoints/flat.ckpt")));
+        // (the checkpoint is at t = 4 × 0.125)
+        let e = run_with(&file(0.25), "flat", &dir.join("b"), &[], &from, |_| {}).unwrap_err();
+        assert!(e.contains("t_end = 0.25 lies before the time t = 0.5"), "{e}");
+        assert!(!dir.join("b/flat.h5").exists());
+        run_with(&file(0.75), "flat", &dir.join("c"), &[], &from, |_| {}).unwrap();
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }
