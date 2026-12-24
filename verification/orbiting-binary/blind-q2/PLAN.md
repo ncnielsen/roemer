@@ -50,7 +50,7 @@ M_ADM = 0.9878642. The paper's row says 1.99 and we take 2.000, the catalogue's 
 
 **Passed only if all three are inside.** Measured by `tools/judge_q2.py`, committed with this plan and tried on the R1 run, where it gives check 2's numbers again (0.95128, 0.6875, 8.48·10⁻⁴).
 - a and b: means of `M_H` and `chi` of the common horizon from 58 to 88 after its first appearance. That is R1's window (220 to 250; first horizon at 162).
-- c: `roemer waves RUN.h5 --mass 1.0`, everything else at its default (as for R1, from r = 30, 40, 50); the catalogue's highest level, extrapolated with N = 2. R1's own record ended 25.8 M after the peak; less than 25 M is not judged.
+- c: `roemer waves RUN.h5 --mass 1.0`, everything else at its default (as for R1, from r = 30, 40, 50) (*wrong, see the amendment: order 1*); the catalogue's highest level, extrapolated with N = 2. R1's own record ended 25.8 M after the peak; less than 25 M is not judged.
 
 *Caveats, written now:* the marks come from papers on the **equal-mass** binary. The mass mark is 2 % of R1's radiated energy; here less is radiated, so the same ± 0.0007 is a little wider in proportion. c uses Ψ₄ with flat noise, not the detectors' curves of the paper.
 The catalogue's binary has 15 orbits and ours 2, so what the start leaves over (eccentricity, first burst) is in our numbers.
@@ -70,3 +70,15 @@ The catalogue's binary has 15 orbits and ours 2, so what the start leaves over (
 - Ended from outside: it goes on from its checkpoint, and that is said.
 - No mark moves. If c alone misses, the check fails; the coarse run then says whether the miss shrinks with the spacing.
 - Whatever comes out, checks 2 and 3 of R1 keep their verdicts and their caveat.
+
+## Amendment, 24 December 2026, before any run: the waveform is extrapolated at order 1
+
+The plan above said "`roemer waves` … everything else at its default (as for R1)". **That was wrong: the default is order 2, and R1's stored waveform is of order 1**, although `results/README.md` says order 2. Found while another judge was tried on R1. Shown by
+fitting the recorded spheres again: order 1 in the areal radius gives the stored series with the factor 0.9997 and a difference of 0.08 %; order 2 differs by 14 %.
+
+R1 at M/48, mismatch of Ψ₄ (2,2) with the catalogue, today's program (spheres at 30, 40, 50, one sample per M): **order 1: 7.8·10⁻⁴** (stored, before a correction of the length of the tetrad: 8.5·10⁻⁴); **order 2: 9.5·10⁻³**, nine times over the mark. The program itself warns that order 2 needs 20 samples per
+period and spheres farther apart; here there are 13.
+
+- **The mark stays 10⁻³. The method is `--order 1`, that of check 2**, whose marks this check takes over. The judge now makes the waveform itself, so that no other order can slip in; on R1 it gives 0.95128, 0.6875 and 7.84·10⁻⁴.
+- Order 2 and the formula with ℓ (`--method formula`; R1: 4.7·10⁻⁴) are reported beside it, not judged.
+- This is known from R1 only; no wave of this binary exists. The predictions stay as they are.
