@@ -95,3 +95,14 @@ May be called: "passed against [paper]" for each line that passes; row 10 stays 
 ## Cost and order
 
 35 runs, one thread each, longest first; about 8 hours of one core, so about 2 hours with 3 to 5 processes. **Not run**: ρ = 16 for B, about 4 hours of core more (0.07 % expected), not needed for the marks. No run is stopped early; one that ends with an error is reported.
+
+## Added after the runs: the judge repaired, no criterion changed
+
+24 December 2026, after the runs had ended (14:25). **Judge repaired after the runs ended and before any result was read; A1 compared times exactly; no criterion changed.** Until then only the number of lines, the times and the end of each output file had been looked at.
+
+- **Found from the end times:** A1 asked for T = 1000 exactly, but at ρ = 3 and 6 the time step is no round number and the files end at 1000.0000000000001. The collapsing Gowdy test would have been called failed for both systems whatever its errors. Times now agree within 10⁻⁶, as elsewhere in the judge.
+- **Found by tests with invented data** (`test_judge.py`: every criterion just inside and just outside its limit, runs cut short, crashed or missing, stars not found). Both faults could only have let something pass that should not:
+  - a value that is no number was passed over when the largest was taken; now it misses its criterion;
+  - a star file without its lines, or with one line missing, counted as passed; now it is "not run". Neither is known to occur in the runs: the solver ends a run at the first such value, and every star file has its planned number of lines.
+- `test_judge.py`: 4163 cases, 0 wrong with the repaired judge, 118 wrong with the one of 3baabd8f.
+- Two criteria never decide alone. A4 at ρ = 3 is looser than A3. And a size in A3 that is too large at ρ = 8 alone always comes with an order from ρ = 6 to 8 that is too low.

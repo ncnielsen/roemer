@@ -13,6 +13,12 @@ NAN = float("nan")
 TALLY = {}
 
 
+def top(values):
+    """The largest value; NaN if any is NaN, which max() alone would pass over."""
+    v = list(values)
+    return NAN if any(math.isnan(x) for x in v) else max(v)
+
+
 class Run:
     """The rows of one CSV file by column name; `ok` if the program ended by itself; `crash`: time of the first output that is not finite."""
 
@@ -41,7 +47,7 @@ class Run:
     def largest(self, c, after=-1.0):
         """NaN if the run stopped early: a run that is lost has no maximum over its whole length."""
         v = [x[c] for x in self.rows if x["T"] > after]
-        return max(v) if v and self.crash is None else NAN
+        return top(v) if v and self.crash is None else NAN
 
     def last(self):
         return self.rows[-1]["T"] if self.rows else NAN
@@ -79,7 +85,7 @@ class Check:
         return self.mark(mark, what, runs, value, lambda v: a <= v <= b, f"{a:g} to {b:g}", decides)
 
     def reaches(self, mark, what, run, t, decides=True):
-        return self.mark(mark, what, [run], lambda: run.last() if run.crash is None else f"ends {run.crash:g}", lambda v: v == t, f"finite to {t:g}", decides)
+        return self.mark(mark, what, [run], lambda: run.last() if run.crash is None else f"ends {run.crash:g}", lambda v: isinstance(v, float) and abs(v - t) < 1e-6, f"finite to {t:g}", decides)
 
     def end(self, passed):
         v = self.verdicts
@@ -139,16 +145,16 @@ def waves(root, amplitudes=WAVES, pair=(4, 8)):
             x = {r: Run(os.path.join(root, "waves"), f"{'shifted-' if kind == 'shifted' else ''}gauge-wave-{a}_{r}_z4c_0.02_0_0.25_{t}_puncture-ch_every=2") for r in pair}
             here = p is not None and q is not None
             full = here and len(p) == len(q) == t // 2 + 1
-            gap = lambda: max(abs(u[i] - v[i]) for u, v in zip(p, q) for i in range(1, 7)) / wave if full else NAN
+            gap = lambda: top(abs(u[i] - v[i]) for u, v in zip(p, q) for i in range(1, 7)) / wave if full else NAN
             there = [type("Reference", (), {"ok": here})]
             c.below("B1", f"A = {a}: reference, N against 2N points, of the wave", there, gap, 1e-3)
-            c.below("B1", f"A = {a}: reference, change of its conserved integral", there, lambda: max(abs(v[7] / q[0][7] - 1) for v in q) if full else NAN, 1e-6)
+            c.below("B1", f"A = {a}: reference, change of its conserved integral", there, lambda: top(abs(v[7] / q[0][7] - 1) for v in q) if full else NAN, 1e-6)
             d = {}
             for r in pair:
                 k = {1: 0, 2: 1, 4: 2, 8: 2}[r]  # the reference gives its extremes on 50, 100 and 200 points; rho = 8 has 400
                 rows = x[r].rows
                 same = full and len(rows) == len(q) and all(abs(u["T"] - v[0]) < 1e-6 for u, v in zip(rows, q))
-                d[r] = max(max(abs(u["alpha_min"] - v[1 + 2 * k]), abs(u["alpha_max"] - v[2 + 2 * k])) for u, v in zip(rows, q)) / wave if same else NAN
+                d[r] = top(abs(u[c] - v[i + 2 * k]) for u, v in zip(rows, q) for c, i in (("alpha_min", 1), ("alpha_max", 2))) / wave if same else NAN
             lo, hi = pair
             c.below("B2", f"A = {a}: difference of the lapse at rho {hi} to T = {t}, of the wave", there + [x[hi]], lambda: d[hi], 0.02)
             c.band("B3", f"A = {a}: order of that difference, rho {lo} to {hi}", there + [x[lo], x[hi]], lambda: order(d[lo], d[hi]))
@@ -159,20 +165,24 @@ def waves(root, amplitudes=WAVES, pair=(4, 8)):
 TITLES = {"macedo": "C1 Boson stars, mini and massive (1307.4812)", "solitonic": "C2 Boson stars, solitonic, sigma0 = 0.05 (1307.4812)",
           "compact-boson": "C3 Boson stars, ultra-compact (1709.06118)", "compact-proca": "C4 Proca stars, ultra-compact (1709.06118)", "sanchis": "C5 Proca stars PS00 and PS0 (1806.07779)"}
 
+# what solver/examples/blind_stars.rs prints for a star that it found; for one that it did not find it prints the one line "none"
+QUANTITIES = {"macedo": ["centre", "omega", "M", "R99"], "solitonic": ["centre", "omega", "M", "R99"], "compact-boson": ["omega", "M", "Q"], "compact-proca": ["omega", "M", "Q"],
+              "sanchis": ["centre", "omega", "M", "Q"]}
+
 
 def stars(root, groups=STARS):
     for g, names in groups.items():
         c = Check(TITLES[g])
         for s in names:
             path = os.path.join(root, "stars", s + ".csv")
-            if not os.path.exists(path):
+            rows = [q.strip().split(",") for q in open(path)] if os.path.exists(path) else []
+            rows = [w for w in rows if w[0] == s]
+            whole = [q for q in QUANTITIES[g] if (s, q) != ("mini-II", "R99")]  # PLAN.md: the paper contradicts itself there
+            if [w[1] for w in rows] not in (whole, ["none"]):
                 c.verdicts.append("NOT RUN")
                 c.line("C", s, "-", "<= 0.5 units", "NOT RUN")
                 continue
-            for q in open(path):
-                w = q.strip().split(",")
-                if w[0] != s:
-                    continue
+            for w in rows:
                 u, h = float(w[4]), float(w[5])
                 verdict = "PASS" if abs(u) <= 0.5 else "UNDECIDED" if abs(u) <= 1.5 else "MISSED"
                 if not abs(u - h) <= 0.25:
