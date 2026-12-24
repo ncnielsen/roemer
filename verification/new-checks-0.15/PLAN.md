@@ -10,9 +10,8 @@ Papers: **D18** Daverio, Dirian & Mitsou 2018 (arXiv:1810.12346), **CH12** Cao &
 
 **None of these checks is blind.** The numbers of the same programs, one or two days older, are known for most of the runs, and the programs are deterministic: where nothing in the solver has changed, a run repeats its old digits. Point by point:
 
-1. **Check 2 (Gowdy, collapsing) changes what is compared, after a failure.** The solver's own Z4c missed the old mark (2.0 to 2.6 times the paper's error, mark 2) and will miss it again. The replacement asks it for its order only, and puts the paper's own system against the paper.
-   The reason lies in the printed equations and needs no run of ours (section 2), but it was looked for because the check had failed, and that the paper's system meets the mark (1.2 to 1.7) was known when this was written. The old mark is applied to the solver's Z4c all the same and printed beside the verdict.
-   The system that meets the mark is one that a user cannot choose in a run file.
+1. **Check 2 (Gowdy, collapsing) could have changed what is compared, after a failure; it does not.** The paper's "Z4c" is another system than the solver's (section 2), and that system, put into our program, was known to meet the mark when this was written. It is printed as an explanation and not counted.
+   The old mark decides for the solver's own Z4c, which is known to miss it. *Changed before any run:* the first version of this plan (c1daf5ad) let the paper's system carry the verdict. A system that no user can choose in a run file cannot carry the verdict of the software, and what is compared would have been changed after a failure.
 2. **Check 4 (gauge waves): the 2 % has no published source.** It is a tolerance of ours, set on 23 December (96db8975) after the runs at A = 0.01 and 0.1 and before those at 0.07. It is kept although the shifted wave is known to miss it (2.40 %).
 3. **Checks 1 and 3 turn an option on because it was seen to help.** The marks are the old ones. Hence "passed with this option", never "passed".
 4. **The settings of the options were not searched again here**: κ₁ = 1 and the Courant factor are the paper's. That half the time step or a stronger damping of Θ takes CCZ4 past the mark that it misses in check 3 is known (`plan_repairs.md`, F2 and F3); it is not used.
@@ -50,25 +49,27 @@ The same runs without the option, sample 0, are made as well and reported (1′)
 
 *Old check:* row 8, **failed for Z4c**: error of g_xx 2.2, 2.4, 2.4 times D18's "Z4c-d" (late maximum) and 1.98, 2.4, 2.6 times (whole run), mark 2. CCZ4 passed.
 
-*Why a new check.* D18's "Z4c-d" and the solver's Z4c are two systems of equations with one name. In D18's equation for Γ̂^i the damping stands as −2ακ **c** Z̃^i, and their Z4c has c = 0: no damping of Γ̂. The Z4c of CH12, which the solver has, contains −2ακ₁(Γ̃^i − Γ̃_d^i). D18's equation for Θ has a term Z̃^i(α∂_iχ − χ∂_iα)
-that CH12's has not. (The solver's Z4c differs from CH12's in one term too, the undifferentiated Γ̃ in the Ricci tensor, `../published-ricci/PLAN.md`; its default is used here.) This is read from the two papers, and would hold if our error had been smaller than the paper's. So D18's curve is no mark for CH12's system, whichever way it falls (decision D73, 3).
-CH12 ran this spacetime only in the puncture gauge and print no size of an error at fourth order: **for the size of the solver's Z4c error no mark is possible.**
+*Why a new run.* To judge 0.15's code by the old mark, and to show beside it why the solver's Z4c misses. D18's "Z4c-d" and the solver's Z4c are two systems of equations with one name. In D18's equation for Γ̂^i the damping stands as −2ακ **c** Z̃^i, and their Z4c has c = 0: no damping of Γ̂. The Z4c of CH12, which the solver has, contains
+−2ακ₁(Γ̃^i − Γ̃_d^i). D18's equation for Θ has a term Z̃^i(α∂_iχ − χ∂_iα) that CH12's has not. (The solver's Z4c differs from CH12's in one term too, the undifferentiated Γ̃ in the Ricci tensor, `../published-ricci/PLAN.md`; its default is used here.) This is read from the papers and would hold if our error had been the smaller one.
 
-*Marks.* The test as in D18: harmonic slicing, zero shift, σ = 0.05, κ = 1, Courant factor 0.25, to T = 1000, ρ = 1, 2, 4. The factor 2 and the band of the order are those of the old marks 8b and 8c.
+*The old mark decides all the same* (this goes beyond decision D73, 3, on the strict side): a system that no user can choose in a run file cannot carry the verdict of the software, and what is compared would have been changed after a failure. CCZ4 is judged by the old mark as before.
+
+*Marks.* The test as in D18: harmonic slicing, zero shift, σ = 0.05, κ = 1, Courant factor 0.25, to T = 1000, ρ = 1, 2, 4. All are the old 8a, 8b and 8c.
 
 | | what | mark | source |
 |---|---|---|---|
-| 2a | all runs | finite to T = 1000 | old 8a |
-| 2b | the paper's Z4c (s = 1, c = 0) against "Z4c-d"; CCZ4 against "CCZ4-d": largest error of g_xx over the whole run and for T > 909.8 | ≤ 2 times the paper's: Z4c-d 0.111, 6.23·10⁻³, 3.64·10⁻⁴ and 3.15·10⁻³, 1.96·10⁻⁴, 1.25·10⁻⁵; CCZ4-d 0.115, 7.66·10⁻³, 4.91·10⁻⁴ and 4.97·10⁻³, 3.40·10⁻⁴, 2.19·10⁻⁵ | D18, Fig. 22 |
-| 2c | order of the late maximum, ρ = 2 to 4: the paper's Z4c, CCZ4, the solver's Z4c | 3.5 to 4.5 | exact solution; old 8c |
-| 8b | the solver's Z4c against "Z4c-d", the old mark | ≤ 2, **printed, not deciding** | D18, Fig. 22 |
+| 2a | the solver's Z4c and CCZ4 | finite to T = 1000 | old 8a |
+| 2b | largest error of g_xx over the whole run and for T > 909.8; the solver's Z4c against "Z4c-d", CCZ4 against "CCZ4-d" | ≤ 2 times the paper's: Z4c-d 0.111, 6.23·10⁻³, 3.64·10⁻⁴ and 3.15·10⁻³, 1.96·10⁻⁴, 1.25·10⁻⁵; CCZ4-d 0.115, 7.66·10⁻³, 4.91·10⁻⁴ and 4.97·10⁻³, 3.40·10⁻⁴, 2.19·10⁻⁵ | D18, Fig. 22 |
+| 2c | CCZ4: order of the late maximum, ρ = 2 to 4 | 3.5 to 4.5 | exact solution; old 8c |
 
-The paper's Z4c is run with its own set-up (tr Ã removed after every substep, Γ̂ at the start from the exact derivative), which the first new check of 23 December did not do, and with both readings of the damping of Θ: 2κα (Alic et al. 2012, and the solver's CCZ4) and κα (as D18 print it). **Both must pass**, so that no reading is chosen.
+**Explanation, not counted**, printed beside them: the order of the solver's Z4c (same band; a part of the old 8c, which with this counts only for CCZ4 and can no longer weigh against 2b), and the paper's Z4c (s = 1, c = 0) by 2a to 2c against "Z4c-d". They say why the check misses; they do not replace the verdict, whatever they show.
 
-*Prediction.* 2a and 2c pass (order 3.98 known for the solver's Z4c). 2b passes with ratios of 1.2 to 1.4 for 2κα and 1.3 to 1.7 for κα; known without the paper's set-up at all three spacings, and with it at ρ = 1 for κα (1.40 / 1.64). CCZ4 1.3 to 1.4. **The old mark 8b is missed again** by the solver's Z4c in five of six numbers.
+The paper's Z4c is run with its own set-up (tr Ã removed after every substep, Γ̂ at the start from the exact derivative), which the first new check of 23 December did not do, and with both readings of the damping of Θ: 2κα (Alic et al. 2012, and the solver's CCZ4) and κα (as D18 print it). Both are printed, so that no reading is chosen.
+
+*Prediction:* **the check fails.** The solver's Z4c misses 2b in five of six numbers (known: 1.98, 2.4, 2.6 whole; 2.2, 2.4, 2.4 late). CCZ4 passes, 1.3 to 1.4. The explanation: order of the solver's Z4c 3.98; the paper's system 1.2 to 1.4 for 2κα and 1.3 to 1.7 for κα, known without the paper's set-up at all three spacings, and with it at ρ = 1 for κα (1.40 / 1.64).
 Imposing the algebraic constraints does not change that (`../algebraic-constraints/README.md`), nor does κ₁/α; neither is turned on here, so nothing in this check needs an option.
 
-*What may be said if it passes:* "The paper's 'Z4c' is another system than the solver's. That system, put into our program, agrees with the paper within a factor of 2. The solver's own Z4c converges to the exact solution at fourth order; its error is 2.0 to 2.6 times that of the paper's system" (with the numbers of the new runs). Not: "Z4c agrees with the paper".
+*What may be said:* "Failed for Z4c", and after it, as the explanation: the paper's "Z4c" is another system; put into our program it agrees with the paper within so and so much, and the solver's own converges at such an order. Not: "Z4c agrees with the paper".
 
 ## 3. Gowdy, expanding, with the damping divided by the lapse
 
@@ -77,7 +78,7 @@ Imposing the algebraic constraints does not change that (`../algebraic-constrain
 *Why a new run.* The rate 2κ₁α grows with the lapse, here as e^(t/2), and a Runge–Kutta step of fourth order is unstable once 2κ₁αΔt > 2.785. That is a property of the integrator, not of our result. A13 replace κ₁ by κ₁/α; the solver has it as `[evolution.damping] divide_by_lapse = true`, off by default (D73, 1). D18 do not say that they divide.
 Imposing the algebraic constraints does not remedy it (same ends) and is not turned on. **For other marks there is no reason independent of our result, so all old marks stay.**
 
-*Marks: 7a to 7c, unchanged*, applied to the solver's Z4c and CCZ4 and, as in check 2, to the paper's Z4c in its own set-up with both readings of the damping of Θ (2κ and κ, both divided by the lapse). Algebraic slicing, σ = 0.05, κ = 1, Courant factor 0.25, ρ = 1, 2, 4.
+*Marks: 7a to 7c, unchanged*, applied to the solver's Z4c and CCZ4 and, in addition, to the paper's Z4c in its own set-up with both readings of the damping of Θ (2κ and κ, both divided by the lapse). Algebraic slicing, σ = 0.05, κ = 1, Courant factor 0.25, ρ = 1, 2, 4.
 
 | | what | mark | source |
 |---|---|---|---|
@@ -86,7 +87,7 @@ Imposing the algebraic constraints does not remedy it (same ends) and is not tur
 | 3c | end: the first output with a relative error of g_xx above 1, or the last finite one | not before t = 18, 23, 24 (Z4c) and 36, 23, 25 (CCZ4) | 90 % of D18's ends |
 
 (The first judgement took the first output that is *not* finite as the end, one unit of t later. The last finite one is used here, as on 23 December; it is the stricter reading.)
-The solver's Z4c is kept to the old marks here although section 2 calls the systems different: the old mark can be applied, and leaving it out would drop a mark after a failure. The paper's system stands beside it so that both Gowdy tests are treated alike.
+The solver's Z4c is kept to the old marks, as in section 2. The paper's system is required here in addition: it can only turn a pass into a failure.
 
 *Prediction:* **the check fails.** CCZ4 at ρ = 1 ends at t = 33, mark 36 (known). The paper's Z4c at ρ = 1 with 2κ passes a relative error of 1 at t = 17, mark 18 (known without the paper's set-up; that number was in the outputs of 23 December but was given no verdict there).
 With κ as printed, ratios at ρ = 2 are 1.74 and 1.95 and the end is at t = 23, mark 23 (known): inside by a hair, so ρ = 4 may miss. The solver's Z4c meets all its marks (ratios 0.11 to 0.46, ends 37, 37, 38).
@@ -115,7 +116,7 @@ Why CH12's runs lose the wave is not known. At A = 0.1 the solution most likely 
 *Runs.* Plain and shifted wave, Z4c, `puncture-ch` (CH12's coefficients), η = 2, σ = 0.02, κ₁ = 0, Courant factor 0.25, ρ = 1, 2, 4; no option is needed.
 **A = 0.07 to T = 120** is the check of `plan_repairs.md`. **A = 0.06 to T = 166 and A = 0.08 to T = 92** have not been run before: the neighbours on both sides, with the end time by the old rule 60·(0.1/A)², rounded down to an output, and the same marks. ρ = 1 is reported.
 
-The plain and the shifted wave are judged apart, as in rows 3/4 and 6. A wave has passed without qualification only if all three amplitudes pass. If 0.07 passes and a neighbour does not, the text is "passed at A = 0.07 to T = 120; failed at A = …", in one sentence.
+The plain and the shifted wave are judged apart, as in rows 3/4 and 6. **The three amplitudes decide together: one miss means failed.**
 
 *Prediction.*
 
@@ -125,7 +126,7 @@ The plain and the shifted wave are judged apart, as in rows 3/4 and 6. A wave ha
 | shifted | 4.0 %, **missed** | 2.40 % (known), **missed** | 1.5 %, passed |
 
 The estimates at 0.06 and 0.08 come from the power of A between the known 0.5 % (A = 0.1, T = 60) and 1.62 % (A = 0.07, T = 120), about A^(−3.3); the shifted wave is taken 1.48 times larger. The reference and the order pass everywhere (known at 0.07: 3.75 and 3.84).
-So most likely: the plain wave passes at 0.07 and 0.08 only, **the shifted wave fails**. That the miss is truncation error, which falls as h⁴, is no reason to move a mark that was set for ρ = 4. A run at ρ = 8 would be another check with its own plan; it is not in this one.
+So most likely **both waves fail**: the plain one through 0.06 alone, the shifted one through 0.06 and 0.07. That the miss is truncation error, which falls as h⁴, is no reason to move a mark that was set for ρ = 4. A run at ρ = 8 would be another check with its own plan; it is not in this one.
 
 ## 5. Commands, cost, stopping rules
 

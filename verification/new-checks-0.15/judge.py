@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Judges the runs of run.sh by the marks of PLAN.md, written before the runs.   python3 judge.py FOLDER
 
-One line per mark: PASS, MISSED or NOT RUN. A check passes only if all its deciding marks pass; "reported" lines decide nothing.
+One line per mark: PASS, MISSED or NOT RUN. A check passes only if all its deciding marks pass; lines in brackets (reported, or an explanation) decide nothing.
 A run that is missing or has not ended is NOT RUN, and its check is then not judged. The exit code is 0 only if every check has been judged."""
 import math, os, sys
 
@@ -54,7 +54,7 @@ def order(a, b):
 
 class Check:
     def __init__(self, title):
-        self.verdicts = []
+        self.verdicts, self.aside = [], "reported, not counted"
         print(f"\n== {title}")
 
     def line(self, mark, what, value, limit, verdict):
@@ -70,7 +70,7 @@ class Check:
             verdict = "PASS" if good(v) else "MISSED"
         if decides:
             self.verdicts.append(verdict)
-        self.line(mark, what, v, limit, verdict if decides else f"({verdict.lower()}; reported, decides nothing)")
+        self.line(mark, what, v, limit, verdict if decides else f"({verdict.lower()}; {self.aside})")
         return verdict
 
     def below(self, mark, what, runs, value, limit, decides=True):
@@ -138,20 +138,21 @@ def system(f):
 
 
 def collapsing(root):
-    c = Check("2  Gowdy, collapsing: the paper's own system against the paper, the solver's Z4c by its order, CCZ4 as before")
-    for f in ("d18", "ccz4", "z4c"):
+    c = Check("2  Gowdy, collapsing, old marks for the solver's Z4c and CCZ4; the paper's own system as an explanation")
+    c.aside = "explanation, not counted"
+    for f in ("z4c", "ccz4", "d18"):
+        counts = f != "d18"  # no user can choose the paper's system
         for name, table, suffix, _ in system(f):
             x = {r: Run(os.path.join(root, "collapsing"), f"gowdy-collapsing_{r}_{f}_0.05_1_0.25_1000_specified{suffix}") for r in R}
             for r in R:
-                c.reaches("2a", f"{name} rho {r}", x[r], 1000)
+                c.reaches("2a", f"{name} rho {r}", x[r], 1000, counts)
             for part, after in (("late", 909.8), ("whole", -1.0)):
                 e = {r: x[r].largest("linf_g", after) for r in R}
                 for r in R:
-                    # the old mark 8b; for the solver's Z4c it compares two systems of equations: applied, printed, not deciding
-                    c.below("2b" if f != "z4c" else "8b", f"{name} rho {r}: error of g_xx / paper's, {part} maximum", [x[r]], lambda: e[r] / COLLAPSING[table][part][r], 2, decides=f != "z4c")
+                    c.below("2b", f"{name} rho {r}: error of g_xx / paper's, {part} maximum", [x[r]], lambda: e[r] / COLLAPSING[table][part][r], 2, counts)
                 if part == "late":
-                    c.band("2c", f"{name}: order of the late maximum, rho 2 to 4", [x[2], x[4]], lambda: order(e[2], e[4]))
-    c.end("PASSED, as a replacement check: the old mark 8b for the solver's Z4c stands beside it as printed above")
+                    c.band("2c", f"{name}: order of the late maximum, rho 2 to 4", [x[2], x[4]], lambda: order(e[2], e[4]), decides=f == "ccz4")
+    c.end("PASSED")
 
 
 def expanding(root):
@@ -202,9 +203,7 @@ def waves(root):
             v = c.verdicts[before:]
             by_amplitude[a] = "not judged" if "NOT RUN" in v else "failed" if "MISSED" in v else "passed"
         c.end("PASSED at all three amplitudes")
-        # the replacement check of the plan is A = 0.07; the two neighbours are new and say how far its verdict may be generalised
-        print(f"     by amplitude: " + ", ".join(f"{a}: {v}" for a, v in by_amplitude.items()) + "." +
-              (" To be written as: passed at A = 0.07 only, failed beside it." if by_amplitude["0.07"] == "passed" and "failed" in by_amplitude.values() else ""))
+        print("     by amplitude: " + ", ".join(f"{a}: {v}" for a, v in by_amplitude.items()) + " (all three decide together)")
 
 
 if __name__ == "__main__":
