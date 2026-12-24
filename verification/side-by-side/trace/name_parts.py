@@ -110,20 +110,24 @@ class Fit:
         return {"parts": x, "mean": mean, "worst": worst}
 
 
-def hint(fit, best):
-    """A further part under the ones that are named: it must take away two thirds of what they leave, and twice as much as any other."""
-    if best["mean"] < 1e-4:
-        return None
-    more = sorted((fit.solve([*best["parts"], n]) for n in PARTS if n not in best["parts"] and PARTS[n][0] is not None), key=lambda r: r["mean"])
-    if more[0]["mean"] <= best["mean"] / 3 and more[1]["mean"] >= 2 * more[0]["mean"]:
-        return {**more[0], "further": next(n for n in more[0]["parts"] if n not in best["parts"])}
-    return None
+def hints(fit, best):
+    """Further parts under the ones that are named, one after the other, at most three: each must take away two thirds of what is left before it,
+    and twice as much as any other."""
+    out = []
+    while best["mean"] >= 1e-4 and len(out) < 3:
+        there = [n for n in best["parts"] if PARTS[n][0] is None]
+        more = sorted((fit.solve([*best["parts"], n]) for n in PARTS if n not in best["parts"] and not (there and PARTS[n][0] is None)), key=lambda r: r["mean"])
+        if not (more[0]["mean"] <= best["mean"] / 3 and more[1]["mean"] >= 2 * more[0]["mean"]):
+            break
+        out.append(next(n for n in more[0]["parts"] if n not in best["parts"]))
+        best = more[0]
+    return {"parts": {n: best["parts"][n] for n in out}, "mean": best["mean"]} if out else None
 
 
 def hidden(fit, best, unit):
     """For each part that is not named: how large its number could be without being noticed."""
     share = lambda n: float((np.sqrt((unit[n]**2).mean(-1))[fit.live] / fit.rms[fit.live]).max())
-    return {n: SURE / max(share(n), 1e-300) for n in PARTS if n not in best["parts"] and PARTS[n][0] is not None}
+    return {n: SURE / max(share(n), 1e-300) for n in PARTS if n not in best["parts"]}
 
 
 def name(program, a, b, work):
@@ -182,7 +186,7 @@ def name(program, a, b, work):
     good = lambda r: r["mean"] <= MEAN and r["worst"] <= WORST
     if good(ones[0]):
         if ones[1]["mean"] > APART * max(ones[0]["mean"], MEAN / APART):
-            return {**out, "answer": "one part", "parts": ones[0]["parts"], "hint": hint(fit, ones[0]), "hidden": hidden(fit, ones[0], unit)}
+            return {**out, "answer": "one part", "parts": ones[0]["parts"], "hint": hints(fit, ones[0]), "hidden": hidden(fit, ones[0], unit)}
         return {**out, "answer": "not decided", "text": "two single parts do nearly as well"}
     if good(twos[0]):
         rest = min(r["mean"] for r in ones if list(r["parts"])[0] in twos[0]["parts"])
@@ -190,7 +194,7 @@ def name(program, a, b, work):
             return {**out, "answer": "not decided", "text": "two pairs do nearly as well"}
         if rest - twos[0]["mean"] < MATTERS:
             return {**out, "answer": "not decided", "text": "one part leaves too much, and a second takes too little of it away"}
-        return {**out, "answer": "two parts", "parts": twos[0]["parts"], "hint": hint(fit, twos[0]), "hidden": hidden(fit, twos[0], unit)}
+        return {**out, "answer": "two parts", "parts": twos[0]["parts"], "hint": hints(fit, twos[0]), "hidden": hidden(fit, twos[0], unit)}
     return {**out, "answer": "not decided", "text": "no part of the list and no pair of them gives the difference: something that is not in the list, or more than two"}
 
 
@@ -204,10 +208,9 @@ def page(r, settings):
     out = [f"ANSWER  {r['answer']}" + (f": {r['text']}" if r.get("text") else "")]
     out += [f"        {value(n, x)}" for n, x in r.get("parts", {}).items()]
     if r.get("hint"):
-        h = r["hint"]
-        out += [f"HINT    a further, smaller part, not counted in the answer: {value(h['further'], h['parts'][h['further']])}; with it {100 * h['mean']:.2g} % is left"]
+        out += [f"HINT    further, smaller, not counted in the answer: {value(n, x)}" for n, x in r["hint"]["parts"].items()] + [f"        with this {100 * r['hint']['mean']:.2g} % is left"]
     if "hidden" in r:
-        out += ["Could be there unnoticed, |x| up to: " + "; ".join(f"{n} {v:.2g}" for n, v in r["hidden"].items())]
+        out += ["Could be there unnoticed, |x| up to: " + "; ".join(f"{n} {v:.2g}" if PARTS[n][0] else f"{n} {'yes' if v >= 1 else 'no'}" for n, v in r["hidden"].items())]
     if "largest" in r:
         out += ["", f"Largest difference {r['largest']:.3g} of the field's size; A against Roemer {r['gap']:.3g}; trace of At in A {r['trace']:.1e}, so Roemer's is {'taken out after every step' if r['trace'] < 1e-14 else 'left'}",
                 f"Fields above rounding: {', '.join(r['live']) or 'none'}"]

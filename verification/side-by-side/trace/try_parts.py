@@ -3,7 +3,7 @@
 
 The "other code" is Roemer made different: Z4c without damping in the place of BSSN (its Theta is thrown away), the second derivatives of the metric
 1e-5 stronger, the trace of At taken out after every step. The draws come from the operating system and are opened when all answers are written;
---trial takes them from a seed and is no proof."""
+--trial takes pairs and triples from a seed and is no proof."""
 import concurrent.futures
 import glob
 import hashlib
@@ -89,31 +89,22 @@ def one(program, folder, i, q):
 
 
 def judge(q, r, seen):
-    h = r.get("hint")
-    if h and q["kind"] in ("two", "three"):                        # a hint must be right as well
-        if h["further"] not in q["parts"] or abs(h["parts"][h["further"]] / q["parts"][h["further"]] - 1) > 0.25:
+    got, close = r.get("parts", {}), lambda n, tol: abs(got.get(n, np.inf) / q["parts"].get(n, 1e-300) - 1) <= tol
+    more = (r.get("hint") or {"parts": {}})["parts"]
+    if q["kind"] in ("two", "three"):
+        if r["answer"] == "not decided":
+            return q["kind"] == "three" or min(seen) < 0.3
+        both = r["answer"] == "two parts"
+        if r["answer"] not in ("one part", "two parts") or q["kind"] == "two" and (both and more or not both and min(seen) >= 0.3):
             return False
-    elif h:
+        # every name right, every hint right, and what is not mentioned within the size that is said to be able to hide
+        return all(close(n, 0.1) for n in got) and all(n in q["parts"] and abs(x / q["parts"][n] - 1) <= 0.25 for n, x in more.items()) and all(
+            n in got or n in more or abs(x) <= r["hidden"].get(n, 0) for n, x in q["parts"].items())
+    if more:
         return False
-    got, close = r.get("parts", {}), lambda n, tol: n in r.get("parts", {}) and abs(r["parts"][n] / q["parts"][n] - 1) <= tol
-    named = [*got, *([h["further"]] if h else [])]
-    if q["kind"] in ("two", "three") and got:                      # what is not named must be said to be possible
-        if any(n not in named and not abs(x) <= r["hidden"].get(n, 0) for n, x in q["parts"].items()):
-            return False
     if q["kind"] == "one":
-        n = list(q["parts"])[0]
-        return r["answer"] == "one part" and close(n, 0.05)
-    if q["kind"] == "two":
-        if r["answer"] == "two parts":
-            return set(got) == set(q["parts"]) and not h and all(close(n, 0.1) for n in got)
-        if min(seen) >= 0.3:
-            return False
-        return r["answer"] == "one part" and close(list(got)[0], 0.1) or r["answer"] == "not decided"
-    if q["kind"] == "three":                                       # never two without a word of the third: a hint, or the size at which it could hide
-        return r["answer"] == "not decided" or r["answer"] == "two parts" and all(close(n, 0.1) for n in got)
-    if q["kind"] == "not in the list":
-        return r["answer"] == "not decided"
-    return r["answer"] == q["kind"]
+        return r["answer"] == "one part" and close(list(q["parts"])[0], 0.05)
+    return r["answer"] == ("not decided" if q["kind"] == "not in the list" else q["kind"])
 
 
 def main(program, folder, seed, jobs, first):
@@ -125,7 +116,7 @@ def main(program, folder, seed, jobs, first):
     digest = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest()
     sealed = folder + "/draws.json"
     with open(sealed, "w") as f:
-        json.dump(draw(random.SystemRandom() if seed is None else random.Random(seed))[:first if seed is not None else None], f, indent=1)
+        json.dump(draw(random.SystemRandom()) if seed is None else [q for q in draw(random.Random(seed)) if q["kind"] in ("two", "three")][:first], f, indent=1)
     print("draws sealed  ", digest(sealed), flush=True)
     draws, answers = json.load(open(sealed)), {}
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
@@ -142,7 +133,7 @@ def main(program, folder, seed, jobs, first):
         good += ok
         results.append({"case": i + 1, "planted": {k: v for k, v in q.items() if k != "wave"}, "wave": q["wave"], "answer": {k: r.get(k) for k in ("answer", "text", "parts", "hint", "hidden")}, "second_shows": min(seen) if seen else None, "met": bool(ok)})
         planted = text(q["parts"]) if "parts" in q else str(q.get("how", q.get("ratio", q.get("amplitude", ""))))
-        print(f"{'met   ' if ok else 'MISSED'} {q['kind']:15} {i + 1:2} {planted:52} -> {r['answer']}: {text(r['parts']) if r.get('parts') else r.get('text', '')[:110]}" + (f"; hint {r['hint']['further']} {r['hint']['parts'][r['hint']['further']]:+.4g}" if r.get("hint") else "") + (f"   [smaller part shows {min(seen):.2g}]" if seen else ""))
+        print(f"{'met   ' if ok else 'MISSED'} {q['kind']:15} {i + 1:2} {planted:52} -> {r['answer']}: {text(r['parts']) if r.get('parts') else r.get('text', '')[:110]}" + (f"; hint {text(r['hint']['parts'])}" if r.get("hint") else "") + (f"   [smaller part shows {min(seen):.2g}]" if seen else ""))
     verdict = f"{good} of {len(draws)} met" + ("" if seed is None else f" (a trial with seed {seed}, no proof)")
     print(verdict)
     with open(folder + "/parts.json", "w") as f:

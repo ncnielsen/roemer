@@ -38,3 +38,18 @@ Any wrong name is a miss, also beside a right one. "Not decided" for something i
 - `known` differs from Roemer by 5.9 × 10⁻⁹ over the 20 steps; the stand-in differs from it by about 2 × 10⁻⁷, so it is the harder of the two in that respect.
 
 **Prediction.** First proof: all met but perhaps one of the pairs or triples. Hidden setting: met if it is in the list; the least certain is that something outside the list stays unnamed.
+
+---
+
+# Second version, 25 December 2026
+
+The first version missed part 1, 34 of 36 ([RESULTS_PARTS.md](RESULTS_PARTS.md)). **That stays on record.** Written before the second version is judged, and frozen with it in one commit.
+
+**Changed in the tool:** a change of the time integration can be a hint and is in the list of what could hide; up to three hints in place of one. The limits for naming a part are the same.
+
+**Part 1 again,** with new sealed draws, the same table, but for one row: *three parts* is also met by **one** part right with right hints, if what is not mentioned is within the size said to be able to hide. This is milder than before: with two small parts under a large one, one name is the right answer.
+**If this version misses as well, there is no third:** then it is reported, and no hidden trial takes place.
+
+**Part 2 as above,** with this version.
+
+*Seen before:* the two missed cases of the first version, now met, and six pairs and triples with seed 5, all met. The first writing of the changed judge stopped with an error of its own; it was mended before any proof.

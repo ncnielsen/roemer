@@ -22,7 +22,7 @@
 2. **Nothing:** the runs are equal in every bit, or no field rises above rounding at steps 1, 2, 5, 10, 20. In the second case the page says how large each setting would have to be to be seen.
 3. **One part:** Roemer runs with each setting of the list, its number found by repeated straight lines. A part is named if it leaves at most 5 % in the mean over fields and times and at most 10 % in any of them, and the next best leaves three times as much.
 4. **Two parts,** only if no single one passes: the same limits for the best pair, three times better than the next pair, and each of the two must take away more than 5 %. Every field at every time counts the same, so a small part is seen where the large one does not reach.
-5. **Hint:** if a further part takes away two thirds of what is left, and twice as much as any other, it is mentioned. It is not part of the answer.
+5. **Hints,** at most three, one after the other: if a further part, a change of the time integration included, takes away two thirds of what is left, and twice as much as any other, it is mentioned. Hints are not part of the answer.
    **What could hide:** for every setting that is not named the page gives the number up to which it could be there unnoticed, that is, make less than 30 % of the difference in every field at every time. Dissipation, whose effect is some 10⁻¹⁰, can hide entirely under a change of the gauge, whose effect is some 10⁻³ or more.
 6. Otherwise **not decided,** with the nearest ones and what they leave.
 
