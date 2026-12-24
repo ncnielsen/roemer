@@ -196,7 +196,9 @@ result without a word are mended, refused or warned of. The Rust library shows w
   not run on real cards. That `roemer assist --again` waits for its address after the cable was out is tested with a stand-in, not with a cable. RAM expansion runs on one card only.
 - **A star run on several cards does not count the ghost cells that fall back to a lower order** in the `"mc"` prolongation; its log says so at the end. On one card and on the
   processor they are counted. A run that was on several cards for a part of its time and ends on one counts from then on, and says from when. The results are the same.
-- **No comparison with a paper changes its verdict in this release.** What failed in 0.14 still counts as failed. Noise on flat space meets its old marks with
+- **The orbiting black-hole binary against the catalogue is not judged yet;** 0.14 called it passed. Its criterion for the waveform was set with the result known, and whether it is met depends on the order of the extrapolation to infinity: a mismatch of
+  8.5·10⁻⁴ at order 1, 9.5·10⁻³ at order 2, where 10⁻³ is allowed. The final mass and spin meet their criteria, as do the angular momentum and, narrowly, the merger time against the paper. A run of another binary will decide.
+- **What failed in 0.14 still counts as failed.** Noise on flat space meets its old marks with
   `impose_algebraic_constraints`, which is off by default; without the option the check still fails (`verification/new-checks-0.15/README.md`).
   - *A star in equilibrium drifts:* its central density changes by up to 4.3 % in 4.9 ms (3 % allowed). *An unstable star that migrates* stays failed in a second judgement on refined grids:
     the times between its bounces now agree, the heights are too low (0.36, 0.23, 0.20 and 0.18 of the initial density, where 0.42, 0.31, 0.26 and 0.23 ± 0.03 are allowed), and they still change with the grid.
@@ -226,7 +228,7 @@ result without a word are mended, refused or warned of. The Rust library shows w
 
 Verification and repairs. Eight comparisons with papers had been judged without a pass mark fixed beforehand; they now have marks from the papers
 themselves, committed before the new judgement: **three pass, four fail** (a star in equilibrium, the migration of an unstable star, the binary
-neutron-star merger, the waves extrapolated to infinity) and one, the head-on collision, is still running. Keys of a run file that changed nothing, and grids and matter that the GPU
+neutron-star merger, the waves extrapolated to infinity) and one, the head-on collision, is still running. (Corrected on 24 December 2026: the black-hole binary against the catalogue, one of the three, is not judged yet.) Keys of a run file that changed nothing, and grids and matter that the GPU
 would have evolved wrongly, are refused by name; results that no test had compared between processor and GPU, or between numbers of threads, are compared; and
 grids larger than the card's memory have one name everywhere, RAM expansion.
 

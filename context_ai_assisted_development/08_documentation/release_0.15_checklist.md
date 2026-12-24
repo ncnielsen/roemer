@@ -161,12 +161,12 @@ The folder must be new for each commit. Cargo keeps the unpacked 0.15.0 of an ea
 
 ## 8. The website, prepared *(rehearsed)*
 
-Needs the draft `site_015.md`, made for site commit de8b604. A copy that survives a restart: `$LOGS/site/site_015.md`; if the coordinator's copy is newer, take that one.
+Needs the draft `site_015.md`, made for site commit 822db63. A copy that survives a restart: `$LOGS/site/site_015.md`; if the coordinator's copy is newer, take that one.
 **First by hand in the draft:** Edit 114 (`TO FILL-8`: is the paragraph on moving excision still true, and does the Author agree to it?), Edits 28 and 30 (CHECK: the version of two older times), Edits 82, 108 and 109 (the magnetised star, if its new check has been judged).
 
 ```sh
 cd $WWW && git status --short && git branch --show-current       # nothing; main
-git log --oneline de8b604..HEAD                                  # nothing; else an edit may not find its place, and the script then writes nothing
+git log --oneline 822db63..HEAD                                  # nothing; else an edit may not find its place, and the script then writes nothing
 python3 $REL/$DOC/release_0.15_fill.py site $LOGS/site/site_015.md $WWW --day $DAY --two-computers "$TWO" --notes $LOGS/release_notes.md
 CODE_REPO=$REL GUIDE_REPO=$REL ./deploy.sh --dry-run             # "0 problems", no place waits for a value, "dry run: nothing uploaded"
 ```
@@ -244,7 +244,7 @@ for p in "" verification.html verification/release-test.html verification/releas
 By hand:
 - the README's `first.toml`: `roemer check` and `roemer run`; an unknown option is an error; `roemer waves` on an output of 0.14 says that it corrects Ψ₄;
 - docs.rs has built all six crates;
-- **the live Verification pages (D51):** version and date, the record's page with nine suites, the counts (30 comparisons with papers: 12 passed, 14 failed, 2 not judged, 2 replaced, unless a new check was judged), no "not yet in the release" left for what is now in it, the statuses, the links;
+- **the live Verification pages (D51):** version and date, the record's page with nine suites, the counts (28 comparisons with papers: 11 passed, 14 failed, 3 not judged yet, unless a new check was judged), no "not yet in the release" left for what is now in it, the statuses, the links;
 - on main: `HANDOVER.md`, `roadmap_progress.md`, `plan_verification_100.md`, the plan by version; the changelog has an empty `[Unreleased]` already;
 - both computers get the published program before the next run on two.
 
