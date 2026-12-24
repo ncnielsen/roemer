@@ -5,6 +5,10 @@ Goal: every check on the website's Independent Verification pages decided, with 
 the result is known (D33, D42; changed criteria stay on record). 100 % passed may not be reachable for every check
 (limits of a method or of our hardware); then the check stays failed with its cause stated.
 
+Replacement checks (D81, 24 December 2026): where the check itself was flawed, a replacement counts as passed only if its mark was committed
+before its run; the old failure stays beside it with the reason. A result that needs a setting which is off by default is labelled "passed with this
+option". A second judgement made with the numbers already known does not count.
+
 Status on 23 Dec 2026 (for 0.14.0): 65 checks, 47 passed, 16 failed, 2 not tested. The number of failures rose because checks
 without a mark fixed beforehand were judged again with one. The table below is the plan of 22 Dec 2026 (0.12.0 released: 64 checks,
 56 passed, 6 failed, 2 not tested); the present verdict of each check is on the website's Verification pages.
