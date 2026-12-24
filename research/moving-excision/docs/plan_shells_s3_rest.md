@@ -119,7 +119,7 @@ real problem has neither.
 | E6 "at M/12 also spin 0 and the kick" | the kick with spin 0.7 (its unkicked half is E6 on M/12) under E4's mark; spin 0 without a kick, on M/12 only, so it can be judged for stability but not for order |
 | E6 unstable | the script stops at the first grid that is not stable: E6 is then missed. Rule H3 (on to W2) asks for two such grids, so running a second one is a decision of its own |
 
-**A weakness of E6's order mark, seen only now.** Its grids are M/12, 16 and 20. On just these three, E3's metric error gives 4.30 by least squares and 4.51 from end to end: it would have met the mark that it missed on four. M/12 and M/20 are both of the low kind.
+**A weakness of E6's order mark, seen only now.** Its grids are M/12, 16 and 20. On just these three, E3's metric error gives 4.31 by least squares and 4.51 from end to end: it would have met the mark that it missed on four. M/12 and M/20 are both of the low kind.
 So a pass of E6 on these grids says little about an unevenness like E3's. The mark stays as it is, and the verdict must say this beside it. A run on M/24 would remove the weakness; it is not in the plan, and only the Author can add it, best before E6's results are seen.
 
 **Predictions, before the runs [guess].** E5 fails on both grids: 80 %; on at least one: 90 %. E6 with spin 0.7 stable on all three grids: 75 %; with spin 0 on M/12: 90 %; the kick fades, given a stable run: 85 %. Metric error on M/12 between 0.7 and 3×10⁻⁵ (E3's, thinned by the larger volume). If the odd/even pattern lives on, the order from M/16 to M/20 is far above 4 and from M/12 to M/16 far below 3. All marks of E6 met: 50 %.
