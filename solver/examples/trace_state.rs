@@ -1,10 +1,10 @@
 //! Saved states for tracing two codes side by side (`verification/side-by-side/trace/README.md` says what a state file holds).
 //!
-//!     trace_state evolve FOLDER case=wave|box [t_end=] [every=STEPS] [dissipation=] [noise=] [plant=...]
+//!     trace_state evolve FOLDER case=wave|box|wave2|box2 [t_end=] [every=STEPS] [dissipation=] [noise=] [plant=...]
 //!     trace_state rates STATE FOLDER [dissipation=] [kappa1=] ... [plant=term:... or edge:...]
 //!     trace_state self-test FOLDER
 //!
-//! `evolve` writes the states of one of two small vacuum runs, with one planted difference if asked for:
+//! `evolve` writes the states of a small vacuum run, with one planted difference if asked for:
 //! `plant=term:NAME:FACTOR` (FACTOR times that term is added to every rate), `plant=edge:RATE` (added to the lapse's rate in the three
 //! outer layers) or `plant=value:STEP:POINT:FIELD:CHANGE` (added to one value after that step).
 //! `rates` reads any state in this form, from whatever code, and writes the rate of change of every field that Roemer gives it: `rates.state`, and one file for
@@ -402,7 +402,15 @@ fn rates_and_terms(
 }
 
 // --- the two small runs -----------------------------------------------------------------------------------------
-fn case(name: &str) -> Result<(Z4cGrid, f64, Settings), Failure> {
+/// `wave` and `box` are the runs of `PLAN.md`; `wave2` (amplitude=, wavelength=, points=, shifted=0|1) and `box2` (amplitude=, width=, spacing=)
+/// those of `PLAN_BLIND.md`. The numbers are taken out of `keys`.
+fn case(name: &str, keys: &mut Settings) -> Result<(Z4cGrid, f64, Settings), Failure> {
+    let mut number = |k: &str| -> Result<f64, Failure> {
+        Ok(keys
+            .remove(k)
+            .ok_or(format!("case {name} needs {k}="))?
+            .parse()?)
+    };
     let settings = |list: &[(&str, &str)]| {
         list.iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))
@@ -450,7 +458,59 @@ fn case(name: &str) -> Result<(Z4cGrid, f64, Settings), Failure> {
                 ]),
             ))
         }
-        _ => stop(format!("case {name}: wave or box")),
+        "wave2" => {
+            let (amplitude, length) = (number("amplitude")?, number("wavelength")?);
+            let (points, shifted) = (number("points")? as usize, number("shifted")? != 0.0);
+            let h = length / points as f64;
+            let test = if shifted {
+                Testbed::ShiftedGaugeWave { amplitude }
+            } else {
+                Testbed::GaugeWave { amplitude }
+            };
+            let mut g = Z4cGrid::new_box([points, 1, 1], h);
+            g.fill_from_adm(|x| {
+                // the wave of length 1, stretched: the curvature falls with the length
+                let (gamma, k, lapse, shift) = test.exact(x[0] / length, 0.0);
+                (gamma, k.map(|v| v / length), lapse, shift)
+            });
+            Ok((
+                g,
+                0.25 * h,
+                settings(&[
+                    ("formulation", "z4c"),
+                    ("kappa1", "0.05"),
+                    ("kappa2", "0"),
+                    ("dissipation", "0.03"),
+                    ("lapse", "1+log"),
+                    ("shift", "gamma-driver"),
+                    ("shift_coefficient", "3/4"),
+                    ("eta", "1"),
+                ]),
+            ))
+        }
+        "box2" => {
+            let (amplitude, width, h) =
+                (number("amplitude")?, number("width")?, number("spacing")?);
+            let mut g = Z4cGrid::new(29, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(|x| {
+                let r2 = x.iter().map(|v| v * v).sum::<f64>();
+                let lapse = 1.0 + amplitude * (-r2 / (width * width)).exp();
+                ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], lapse, [0.0; 3])
+            });
+            Ok((
+                g,
+                0.25 * h,
+                settings(&[
+                    ("formulation", "z4c"),
+                    ("kappa1", "0.05"),
+                    ("kappa2", "0"),
+                    ("dissipation", "0.03"),
+                    ("lapse", "harmonic"),
+                    ("shift", "frozen"),
+                ]),
+            ))
+        }
+        _ => stop(format!("case {name}: wave, box, wave2 or box2")),
     }
 }
 
@@ -541,7 +601,7 @@ fn step(g: &mut Z4cGrid, dt: f64, p: &Z4cParams, dissipation: f64, plant: &Plant
 }
 
 fn evolve(folder: &Path, mut keys: Settings) -> Result<(), Failure> {
-    let (mut g, dt, mut settings) = case(&keys.remove("case").unwrap_or_default())?;
+    let (mut g, dt, mut settings) = case(&keys.remove("case").unwrap_or_default(), &mut keys)?;
     let mut take = |k: &str, d: f64| keys.remove(k).map_or(Ok(d), |v| v.parse::<f64>());
     let (t_end, every, noise) = (
         take("t_end", 1.0)?,
@@ -654,8 +714,18 @@ fn self_test(folder: &Path) -> Result<(), Failure> {
             .count()
     };
     let mut wrong = 0;
-    for name in ["wave", "box"] {
-        let (mut g, dt, settings) = case(name)?;
+    for name in ["wave", "box", "wave2", "box2"] {
+        let mut keys: Settings = [
+            ("amplitude", "0.05"),
+            ("wavelength", "2"),
+            ("points", "40"),
+            ("shifted", "1"),
+            ("width", "2"),
+            ("spacing", "0.6"),
+        ]
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .into();
+        let (mut g, dt, settings) = case(name, &mut keys)?;
         let (p, dissipation) = parameters(&settings)?;
         (0..5).for_each(|_| g.step_rk4(dt, &p, dissipation));
         let file = folder.join(format!("self_test_{name}.state"));
@@ -714,7 +784,7 @@ fn self_test(folder: &Path) -> Result<(), Failure> {
 impl Plant {
     /// A plant without effect that still goes through this program's own rates.
     fn pick(self, case: &str) -> Self {
-        if case == "wave" {
+        if case.starts_with("wave") {
             Plant::Term(0, 0.0)
         } else {
             self

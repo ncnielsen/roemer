@@ -238,28 +238,45 @@ def jumps(s):
     return out
 
 
+def delay(t, near, far):
+    """By how much the course `far` is late against `near`, whatever its height; and what is left of it then."""
+    best = (np.inf, 0.0)
+    for late in np.linspace(0, t[-1] - t[0], 40 * (len(t) - 1) + 1):
+        moved = np.interp(t - late, t, near, left=0.0)
+        square = (moved**2).sum()
+        if square > 0:
+            left = np.sqrt(((far - (far * moved).sum() / square * moved)**2).sum() / (far**2).sum())
+            best = min(best, (left, late))
+    return best[1], best[0]
+
+
 def inward(s):
-    """The speed of a front from the open faces, from the first time at which each layer passes a level."""
+    """The speed of a front from the open faces: each layer's largest difference in the course of time, against that of the outermost one that
+    follows the equations. No level enters: a low one sees the grid's fore-runners, and the speed would depend on the size of the difference."""
     d = depth(s.head)
-    if d is None:
+    if d is None or len(s.t) < 8:
         return None
     layer = d - s.head["boundary_layers"]
     e = np.abs(s.d).max(2)
-    best = None
-    for level in LEVELS:
-        x, t = [], []
-        for q in range(1, int(layer.max()) + 1):
-            hit = np.nonzero(e[:, layer == q].max(1) >= level)[0]
-            if len(hit) and hit[0] > 0:
-                x.append(q * s.head["spacing"][0])
-                t.append(s.t[hit[0]])
-        if len(set(t)) < 4 or (np.diff(t) < 0).any():
-            continue
-        slope, _ = line_fit(np.array(x), np.array(t))
-        fit = np.corrcoef(x, t)[0, 1] ** 2
-        if slope > 0 and fit > 0.97:
-            best = {"speed": 1 / slope, "level": level, "layers": len(x), "fit": float(fit)}       # the highest level: least touched by the grid's own fore-runners
-    return best
+    course = [e[:, layer == q].max(1) for q in range(int(layer.max()) + 1)]
+    if course[0].max() < 100 * LEVELS[0]:
+        return None
+    x, late = [], []
+    for q in range(1, len(course)):
+        if course[q].max() < 1e-3 * course[0].max():
+            break
+        by, left = delay(s.t, course[0], course[q])
+        if left > 0.35:
+            break
+        x.append(q * s.head["spacing"][0])
+        late.append(by)
+    if len(x) < 4 or np.ptp(late) == 0:
+        return None
+    slope, _ = line_fit(np.array(x), np.array(late))
+    fit = np.corrcoef(x, late)[0, 1] ** 2
+    if slope <= 0 or fit < 0.95:
+        return None
+    return {"speed": 1 / slope, "layers": len(x), "fit": float(fit)}
 
 
 # --- one comparison ---------------------------------------------------------------------------------------------
@@ -385,7 +402,7 @@ def page(r, books):
     out += ["", f"PLACE   {r['place']}"]
     g = r["shape"]
     if g["shape"] == "inward from the edge":
-        text = f"inward from the edge at {g['speed']:.3g} times the speed of light in flat space (level {g['level']:.0e}, {g['layers']} layers)"
+        text = f"inward from the edge at {g['speed']:.3g} times the speed of light in flat space ({g['layers']} layers)"
     elif "power" in g:
         text = "at first " + law_text(g) + (f"\n        the whole: {law_text(g['whole'])}" if g["whole"] else "")
     else:
