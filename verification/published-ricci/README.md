@@ -27,6 +27,10 @@ Judged by `judge.py`, written before the runs it judges had ended.
 
 *Stopped runs:* the four trial runs were started on one thread of a laptop on 23 December and stopped from outside to move them to a faster computer: `pair_evolved` at about t = 5 of 60, the others before they began. They are repeated unchanged.
 
+**Trial pair, 24 December 2026** (`results/trial_pair.txt`): both forms reach t = 60 and find the common horizon from t = 18, so mark A1 is met by both and the pair R1 is run.
+The constraint H_rms does not separate the forms (mean 1.119·10⁻³ evolved, 1.102·10⁻³ from the metric). At the end the mass of the horizon is 0.99931 and 0.99933, its spin
+0.5456 and 0.5503; there is no reference to say which is nearer.
+
 ### (c) Noise on flat space
 
 **The prediction is missed.** PLAN.md predicted that the two forms agree to 1 % because the exchanged term is of second order in the noise. Without the constraints imposed they do not: at ρ = 1 the error at T = 1000 is 1.62e-6 (evolved)
