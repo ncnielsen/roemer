@@ -157,6 +157,7 @@ All notable changes are recorded here. The format follows
 
 ### Changed
 - `roemer check` on a run file for several cards times the cards for a few seconds.
+- The automatic checks also build the core and the library `roemer` without the feature `internals`, as a program that depends on them alone gets them.
 
 ### Known limitations
 - **A star run on several cards does not count the ghost cells that fall back to a lower order** in the `"mc"` prolongation; its log says so at the end. On one card and on the

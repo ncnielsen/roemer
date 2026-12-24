@@ -16,6 +16,8 @@
 #   listed in the log and counted in the job summary, so a rise is visible in review.
 # - Interface: the lists of what users can depend on (tools/stable-interface/recorded), made again and compared, with the
 #   public Rust items, which need one fixed compiler. The other lists are also compared by a test of the core crate.
+# - Without `internals`: the core and the facade as a program that depends on them alone gets them. Every other job switches the
+#   feature `internals` on (the GPU crate, the program and the core's own tests need it), where every module is public.
 # - Guide: `mdbook build` of docs/guide (the version used to build the website).
 name: CI
 
@@ -115,6 +117,29 @@ jobs:
           shared-key: interface
       - name: Compare
         run: python3 tools/stable-interface/inventory.py --check --rust
+
+  without-internals:
+    name: Without the feature internals
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: without-internals
+      - name: The feature is off
+        run: |
+          for p in numerical-relativity roemer; do
+            # without the development dependencies: the core's tests switch the feature on, `cargo check` of the library does not
+            cargo tree -p $p --no-default-features -e normal,build -f '{p} [{f}]' > tree.txt
+            grep -q '^[^a-z]*numerical-relativity v' tree.txt
+            if grep '\[.*internals.*\]' tree.txt; then echo "$p: internals is on"; exit 1; fi
+          done
+      - name: Core
+        run: cargo check -p numerical-relativity --no-default-features
+      - name: Facade
+        run: cargo check -p roemer --no-default-features
 
   guide:
     name: User guide (mdbook)
