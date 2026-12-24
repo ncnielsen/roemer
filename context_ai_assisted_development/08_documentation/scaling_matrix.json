@@ -573,13 +573,13 @@
    "gpu_nvidia": {
     "status": "works today",
     "test": "gpu_ctt_matches_cpu",
-    "note": "For electromagnetic data. Other data are solved on the processor, once per run.",
+    "note": "For electromagnetic initial data, in the library. Other data are solved on the processor, once per run.",
     "partly": true
    },
    "gpu_amd": {
     "status": "works today",
     "test": "gpu_ctt_matches_cpu",
-    "note": "On a Radeon RX 9070 XT, December 2026. For electromagnetic data. Other data are solved on the processor, once per run.",
+    "note": "On a Radeon RX 9070 XT, December 2026. For electromagnetic initial data, in the library. Other data are solved on the processor, once per run.",
     "partly": true
    },
    "out_of_core": {

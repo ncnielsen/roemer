@@ -6,63 +6,10 @@ set up, how to evolve it and what to measure. This chapter lists the keys it can
 > **Formats.** Format 3 describes any evolution the software can do (grids and refinement
 > levels, black holes, neutron stars, observers, one HDF5 output file); see [Format 3](#format-3)
 > below. If you're starting something new, that's the one you want. Format-2 files are read too, and
-> `roemer upgrade` rewrites them in format 3 ([From format 2](#from-format-2)). Format 1 is **frozen**: it keeps working for reproducing the
-> research project, but gets no new features; new runs use format 3. See [Format versions](#format-versions).
+> `roemer upgrade` rewrites them in format 3 ([From format 2](#from-format-2)). Files of formats 0 and 1
+> belong to older versions and are not read any more. See [Format versions](#format-versions).
 
-A format 1 run file is TOML with `format = 1` and five sections. Units: G = c = 1, so lengths and
-times are in the same unit L (for example, L = 1 m). The defaults are the baseline protocol of
-the research project, so a file only needs to say what differs from it.
-
-## `[grid]`
-
-| Key | Default | Meaning |
-|---|---|---|
-| `h` | wavelength/10 | Target grid spacing; the actual spacing makes the point count odd |
-| `half` | 11.0 | Half-width of the cubic box |
-| `t_end` | 24.0 | End time |
-| `eps_ko` | 0.05 | Kreiss–Oliger dissipation strength |
-| `radpower` | 4.0 | Fall-off power of the NewRad boundary correction; `"none"` for plain Sommerfeld |
-| `sample_every` | 4 | Full-state measurements every k steps (and on the last) |
-
-The time step is dt = h/4.
-
-## `[gauge]`
-
-| Key | Default | Meaning |
-|---|---|---|
-| `lapse` | `"1+log"` | `"1+log"`, `"harmonic"` or `"frozen"` |
-| `shift` | `"gamma-driver"` | `"gamma-driver"` or `"frozen"` |
-| `kappa1`, `kappa2` | 0.02, 0.0 | Z4c constraint damping |
-| `eta` | 2.0 | Gamma-driver damping; η times the coarsest time step (courant × spacing) must be at most 2, or the damping itself grows on the coarsest level: large grids need a smaller η (the run file is refused otherwise) |
-
-## `[observe]`
-
-| Key | Default | Meaning |
-|---|---|---|
-| `radii` | [8.0, 9.0] | Gravitational-wave extraction spheres |
-| `n_theta` | 12 | Gauss–Legendre nodes in θ on each sphere (2·n_theta in φ) |
-| `cap_cos` | 0.5 | Polar caps: \|cos θ\| > cap_cos (the pulses never cross them) |
-| `adm_radius` | 9.5 | Sphere for the ADM integrals and the volume measures |
-| `inner_radii` | [1.0, 2.0] | Small spheres for the angular-momentum integrals |
-| `komar` | false | Also record the Komar angular momentum and its Killing-defect term |
-
-All radii must lie at least 1 inside the box.
-
-## `[run]`
-
-| Key | Default | Meaning |
-|---|---|---|
-| `codes` | `["nonlinear"]` | `"nonlinear"` and/or `"linear"` |
-| `gpu` | false | Evolve on the GPU |
-| `integrator` | `"rk4"` | `"rk4"` or `"lsrk"` (low-storage, GPU only) |
-| `out_of_core` | off | RAM expansion: `"auto"` or a number of x-planes per slab (GPU + lsrk) |
-| `checkpoint_minutes` | 15.0 | Interval between checkpoints |
-
-## Run files without a `format` line
-
-```sh
-roemer-0.9/bin/roemer convert old.run      # writes old.toml
-```
+Units: G = c = 1, so lengths and times are in the same unit L (for example, L = 1 m).
 
 ## Format 3
 
@@ -721,4 +668,4 @@ policy for changes:
   reader.
 - **Results are not rewritten.** The copy of a run file stored with its results records what actually ran and
   stays in the format it was run with.
-- **Format 1 is frozen.**
+- **Formats 0 and 1** belong to older versions and are not read any more.

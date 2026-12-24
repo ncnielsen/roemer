@@ -33,7 +33,7 @@ The whole interface is one trait. An extension implements `numerical_relativity:
 
 | Method | What it does |
 |---|---|
-| `name()` | a short name, the same as the cargo feature that enables it |
+| `name()` | a short name (for example `my_project`) |
 | `about()` | one line for `roemer extensions` |
 | `register(registry)` | optional: add pieces of format-3 run files ([the registry](#pieces-of-run-files-the-registry)) |
 | `claims(text)` | optional: whether the extension reads a whole run file with this text; asked only for files that are not format 3 or 2. Two extensions that claim the same file are an error |
@@ -113,11 +113,7 @@ fn main() -> std::process::ExitCode {
 It behaves exactly like `roemer` (`run`, `check`, `convert`, `testbed`, `waves`, `extensions`), with your run
 files added. Several extensions can be listed together.
 
-The repository's own extensions are built into `roemer` behind cargo features instead:
-
-```sh
-roemer extensions                        # lists the extensions built in
-```
+`roemer extensions` lists the extensions a program has. `roemer` itself has none.
 
 ## Why compiled in
 
@@ -129,17 +125,9 @@ time, and keeps the guarantees of the rest of the code: GPU support and computat
 
 ## Keeping extensions working
 
-There's a catch with compiled-in extensions: one that is off by default is not compiled by a default build, so a
-change in the software could break it unnoticed. Two tests prevent that for the repository's extensions:
-
-- `roemer`'s test `extension_features` builds `roemer` with every extension feature listed in its `Cargo.toml`
-  (`[package.metadata.roemer] extensions`), and checks that each is registered.
-- Each extension's crate tests the extension through `roemer`'s library: which files it claims, that every run
-  file of the project checks, and that its runs work.
-
-Both run with `cargo test --workspace`. If you're adding a new extension to the repository, it adds its feature to
-`roemer/Cargo.toml` (the feature, the `extensions` list) and one line in `builtin_extensions()`, and brings a test
-of its own.
+A change in the software can break an extension, and you want to hear of it from a test. Test the extension through
+`roemer`'s library: which files it claims, that every run file of your project checks, and that its runs work. If it
+prepares initial data ahead, test also that the results have the same bytes with and without that.
 
 ## Pieces of run files: the registry
 
@@ -153,7 +141,7 @@ ones (the tables `[grid]`, `[gauge]`, …, the initial-data kinds `flat`, `punct
 software or another extension already registered stops the program at start with both owners named:
 
 ```text
-roemer: extension clash: initial data kind 'light_pulse' is registered twice: by light and by clash
+roemer: extension clash: initial data kind 'light_pulse' is registered twice: by pulses and by clash
 ```
 
 Three kinds of entry:
@@ -289,9 +277,8 @@ its times:
 A stop condition (a lapse below zero outside every horizon, a constraint over its limit) is an observer whose
 `stop_request` returns its reason; an error returned from `observe` instead fails the run, without a `result`.
 
-**A real one.** Its tests show the pattern
-for an extension of your own: the pieces' checks, the observers against exact solutions, resume and GPU equal bit
-for bit.
+Test an extension's pieces like this: the checks of their keys, the observers against exact solutions, and that a
+resumed run and a run on the GPU give computationally equivalent results.
 
 From your own Rust code, parse with the program's registry and pass it to the runner:
 
