@@ -58,6 +58,11 @@ The masses, charges and frequencies agree with Sanchis-Gual et al. 2017 and Brit
 the last digit printed there: for ω = 0.95 the charge is 0.8622 against 0.864. A second program, written from the papers' equations,
 gives this code's values to 2·10⁻⁶ (tests `proca::tests`; the comparison: [Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
 
+**Some stars given by their central potential are wrong, without an error.** For |Φ_c| above 0.2 (past the smallest frequency) the search for ω sometimes stops at a false one: 13 of 300 stars tested
+between 0.2 and 60. Such a star has a frequency below 0.2, where a true one has at least 0.81; with another `dr` the right star usually comes out. Of 150 stars tested below 0.2 none is wrong.
+`frequency` is safe from 0.814 to 0.983: below the smallest frequency of the branch, 0.814, a star of another frequency can come out (0.8 gave one of 0.90), and above 0.983 the solver refuses.
+Check `omega` in the library, or compare the first line of the series `noether` of two runs that differ only in `dr`.
+
 ## Run files
 
 ```toml

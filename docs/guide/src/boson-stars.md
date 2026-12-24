@@ -56,6 +56,24 @@ One remark on the sources: in the polar-areal system the radial-pressure term of
 the Tolman–Oppenheimer–Volkoff form Φ′ = (m + 4πr³p)/(r(r − 2m))). Read without it, Helfer et al.'s eq. 25
 gives other stars (the solitonic model σ₀ = 0.2, A_ctr = 0.17 with M = 1.05 instead of 0.713); with it, their Table 1 comes out within 0.1 %.
 
+**Stars the solver gets wrong without an error.** The shooting must follow the field until it has decayed. For stars with a thin wall double precision does not
+reach that far; the solver continues the field from inside the star and returns a star that is no solution.
+
+"Good to" is the change when the step is halved. Tested were amplitudes up to 1.2 σ₀ (0.5 at σ₀ = 0.2).
+
+| Potential | Stars | What you get |
+|---|---|---|
+| `"solitonic"`, σ₀ ≤ 0.1 | A_ctr above 0.75 σ₀ | wrong by an unknown amount, or refused |
+| `"solitonic"`, σ₀ = 0.11 | A_ctr above 0.75 σ₀ | good to about 10⁻⁴; at 1.2 σ₀ only to 1 % |
+| `"solitonic"`, σ₀ from 0.12, and any σ₀ with A_ctr below 0.75 σ₀ | all tested | right |
+| `"self-interacting"`, λ up to 600 | A_ctr from 0.02 to 0.4 | right |
+| `"self-interacting"`, λ = 1300 | the same range | mass good to 10⁻⁴, r₉₉ to 10⁻³ |
+| `"self-interacting"`, λ = 2500 | A_ctr up to 0.035 | mass good to 3·10⁻⁴, r₉₉ to 3·10⁻³ |
+| `"self-interacting"`, λ = 2500 with A_ctr from 0.07, and most stars at larger λ | | refused ("no bound state") |
+
+To recognise a wrong star, solve it again with half the step, `dr = 0.0005`. The mass of a right star changes by less than 10⁻⁵ of its value, that of a wrong one by 2·10⁻³ or more. A run does
+not print them: use the example under "In code", or compare the first line of the series `noether` of two runs that differ only in `dr`.
+
 The stable branch lies at amplitudes below the maximum mass, the unstable branch above it.
 
 ## Run files
