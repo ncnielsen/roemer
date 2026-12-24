@@ -1,12 +1,12 @@
 //! Saved states for tracing two codes side by side (`verification/side-by-side/trace/README.md` says what a state file holds).
 //!
-//!     trace_state evolve FOLDER case=wave|box|wave2|box2 [t_end=] [every=STEPS] [dissipation=] [noise=] [plant=...]
+//!     trace_state evolve FOLDER case=wave|box|wave2|box2 [t_end=] [every=STEPS] [trace_free=1] [dissipation=] [noise=] [plant=...]
 //!     trace_state evolve FOLDER from=STATE dt= [...]
 //!     trace_state rates STATE FOLDER [dissipation=] [kappa1=] ... [plant=term:... or edge:...]
 //!     trace_state self-test FOLDER
 //!
 //! `evolve` writes the states of a small vacuum run, with one planted difference if asked for:
-//! `plant=term:NAME:FACTOR` (FACTOR times that term is added to every rate), `plant=edge:RATE` (added to the lapse's rate in the three
+//! `plant=term:NAME:FACTOR` (FACTOR times that term is added to every rate), `plant=parts:NAME:X:...` (settings changed, see `PARTS`), `plant=edge:RATE` (added to the lapse's rate in the three
 //! outer layers) or `plant=value:STEP:POINT:FIELD:CHANGE` (added to one value after that step).
 //! `rates` reads any state in this form, from whatever code, and writes the rate of change of every field that Roemer gives it: `rates.state`, and one file for
 //! each term. The terms are found from outside, by setting inputs of the solver's own right-hand side to zero one group after the other; their sum
@@ -39,6 +39,19 @@ const TERMS: [&str; 10] = [
     "metric_first",
     "no_derivatives",
     "outer_boundary",
+];
+/// Parts of the evolution that a setting can change ([`Plant::Parts`]), each by its own number, 0 for no change.
+const PARTS: [&str; 10] = [
+    "dissipation",       // times 1 + x
+    "eta",               // the damping of the shift, times 1 + x
+    "shift_source",      // the coefficient of the evolved Gamma in the shift's rate, times 1 + x
+    "shift_lapse_power", // that coefficient times lapse^x
+    "lapse_source",      // the coefficient 2 of 1 + log slicing, times 1 + x
+    "lapse_power",       // d alpha/dt = -2 alpha^(1 + x) K
+    "lapse_advection",   // the advection of the lapse, times 1 + x
+    "shift_advection",   // the advection of the shift, times 1 + x
+    "rk3",               // x = 1: Kutta's method of third order in the place of the fourth
+    "rk2",               // x = 1: the midpoint method of second order
 ];
 /// Layers of points at a radiative face that follow the boundary condition.
 const BAND: usize = 3;
@@ -519,6 +532,8 @@ enum Plant {
     Nothing,
     Term(usize, f64),
     Edge(f64),
+    /// The numbers of [`PARTS`], then factors on [`TERMS`]: `parts:eta:0.5:term_damping:0.1`.
+    Parts(Vec<f64>),
     Value {
         step: usize,
         point: usize,
@@ -536,6 +551,17 @@ impl Plant {
                 .ok_or(format!("no such name: {name}"))
         };
         Ok(match w[..] {
+            ["parts", ref list @ ..] if list.len() % 2 == 0 => {
+                let mut x = vec![0.0; PARTS.len() + TERMS.len()];
+                for q in list.chunks_exact(2) {
+                    let i = match q[0].strip_prefix("term_") {
+                        Some(name) => PARTS.len() + place(&TERMS, name)?,
+                        None => place(&PARTS, q[0])?,
+                    };
+                    x[i] += q[1].parse::<f64>()?;
+                }
+                Plant::Parts(x)
+            }
             ["term", name, factor] => Plant::Term(place(&TERMS, name)?, factor.parse()?),
             ["edge", rate] => Plant::Edge(rate.parse()?),
             ["value", step, point, field, change] => Plant::Value {
@@ -554,6 +580,41 @@ impl Plant {
     /// The rates with the planted part.
     fn rates(&self, g: &Z4cGrid, p: &Z4cParams, dissipation: f64) -> Vec<f64> {
         match *self {
+            Plant::Parts(ref x) => {
+                let mut r = g.rhs(p, dissipation * (1.0 + x[0]));
+                if x[PARTS.len()..].iter().any(|v| *v != 0.0) {
+                    let (_, terms, _) = rates_and_terms(g, p, dissipation);
+                    for (factor, term) in x[PARTS.len()..].iter().zip(&terms) {
+                        r.iter_mut().zip(term).for_each(|(r, t)| *r += factor * t);
+                    }
+                }
+                let Shift::GammaDriver { eta, coefficient } = p.gauge.shift else {
+                    return r; // (`evolve` has refused it)
+                };
+                let c = match coefficient {
+                    DriverCoefficient::One => 1.0,
+                    DriverCoefficient::ThreeQuarters => 0.75,
+                };
+                let [nx, ny, nz] = g.dims();
+                for q in 0..nx * ny * nz {
+                    let b = q * F;
+                    let u = &g.raw()[b..b + F];
+                    let lapse = u[Z_ALPHA];
+                    let k = u[Z_KHAT] + 2.0 * u[Z_THETA];
+                    r[b + Z_ALPHA] -= 2.0 * lapse * k * ((1.0 + x[4]) * lapse.powf(x[5]) - 1.0);
+                    for i in 0..3 {
+                        r[b + Z_BETA + i] +=
+                            c * u[Z_GAM + i] * ((1.0 + x[2]) * lapse.powf(x[3]) - 1.0)
+                                - x[1] * eta * u[Z_BETA + i];
+                    }
+                    if x[6] != 0.0 || x[7] != 0.0 {
+                        let (_, adv) = derivatives(g, [q / (ny * nz), (q / nz) % ny, q % nz]);
+                        r[b + Z_ALPHA] += x[6] * adv[Z_ALPHA];
+                        (0..3).for_each(|i| r[b + Z_BETA + i] += x[7] * adv[Z_BETA + i]);
+                    }
+                }
+                r
+            }
             Plant::Term(q, factor) => {
                 let (mut r, terms, _) = rates_and_terms(g, p, dissipation);
                 r.iter_mut()
@@ -576,6 +637,57 @@ impl Plant {
             }
             _ => g.rhs(p, dissipation),
         }
+    }
+}
+
+/// One step of a Runge–Kutta method of lower order with the planted rates: the midpoint method (2) or Kutta's (3).
+fn lower_step(
+    g: &mut Z4cGrid,
+    dt: f64,
+    p: &Z4cParams,
+    dissipation: f64,
+    plant: &Plant,
+    order: usize,
+) {
+    let start = g.raw().to_vec();
+    let at = |parts: &[(f64, &Vec<f64>)]| {
+        let mut out = g.clone();
+        for (factor, k) in parts {
+            out.raw_mut()
+                .iter_mut()
+                .zip(k.iter())
+                .for_each(|(v, k)| *v += factor * dt * k);
+        }
+        out
+    };
+    let k1 = plant.rates(g, p, dissipation);
+    let k2 = plant.rates(&at(&[(0.5, &k1)]), p, dissipation);
+    if order == 2 {
+        g.raw_mut()
+            .iter_mut()
+            .zip(&start)
+            .zip(&k2)
+            .for_each(|((v, y), k)| *v = y + dt * k);
+        return;
+    }
+    let k3 = plant.rates(&at(&[(-1.0, &k1), (2.0, &k2)]), p, dissipation);
+    for (i, v) in g.raw_mut().iter_mut().enumerate() {
+        *v = start[i] + dt / 6.0 * (k1[i] + 4.0 * k2[i] + k3[i]);
+    }
+}
+
+/// tr A = 0 at every point, as a code that takes the trace out after its step; the determinant is left as it is.
+fn take_out_the_trace(g: &mut Z4cGrid) {
+    for u in g.raw_mut().chunks_exact_mut(F) {
+        let metric: [f64; 6] = std::array::from_fn(|c| u[Z_GT + c]);
+        let inv = inverse(&metric);
+        let mut trace = 0.0;
+        for i in 0..3 {
+            for j in 0..3 {
+                trace += inv[sym6(i, j)] * u[Z_AT + sym6(i, j)];
+            }
+        }
+        (0..6).for_each(|c| u[Z_AT + c] -= metric[c] * trace / 3.0);
     }
 }
 
@@ -619,11 +731,22 @@ fn evolve(folder: &Path, mut keys: Settings) -> Result<(), Failure> {
         take("every", 1.0)? as usize,
         take("noise", 0.0)?,
     );
+    let trace_free = take("trace_free", 0.0)? != 0.0;
     let plant = keys
         .remove("plant")
         .map_or(Ok(Plant::Nothing), |s| Plant::parse(&s))?;
     settings.extend(keys);
     let (p, dissipation) = parameters(&settings)?;
+    if let Plant::Parts(x) = &plant {
+        let whole = |v: f64| v == 0.0 || v == 1.0;
+        if !(whole(x[8]) && whole(x[9]) && x[8] * x[9] == 0.0) {
+            return stop("rk3 and rk2 are 0 or 1, and not both");
+        }
+        if !matches!(p.gauge.shift, Shift::GammaDriver { .. }) || p.gauge.lapse != Lapse::OnePlusLog
+        {
+            return stop("parts are for 1+log slicing with a Gamma driver");
+        }
+    }
     if matches!(plant, Plant::Edge(_)) && g.boundary() == Z4cBoundary::Periodic {
         return stop("a periodic grid has no edge");
     }
@@ -653,7 +776,16 @@ fn evolve(folder: &Path, mut keys: Settings) -> Result<(), Failure> {
     for s in 1..=(t_end / dt).round() as usize {
         match plant {
             Plant::Nothing | Plant::Value { .. } => g.step_rk4(dt, &p, dissipation),
+            Plant::Parts(ref x) if x[8] != 0.0 => {
+                lower_step(&mut g, dt, &p, dissipation, &plant, 3)
+            }
+            Plant::Parts(ref x) if x[9] != 0.0 => {
+                lower_step(&mut g, dt, &p, dissipation, &plant, 2)
+            }
             _ => step(&mut g, dt, &p, dissipation, &plant),
+        }
+        if trace_free {
+            take_out_the_trace(&mut g);
         }
         if let Plant::Value {
             step,

@@ -10,6 +10,7 @@
 | `look_known_planted.py` | what was looked at after the first answer on another code |
 | `prove.py`, `blind.py` | the proof of PLAN.md and the blind one of PLAN_BLIND.md |
 | `read_einstein_toolkit.py`, `test_reader.py` | reads that code's one-dimensional ASCII output (a line along x, periodic); its tests |
+| `name_parts.py`, `try_parts.py` | which *setting* parts two runs of another code: none, one, two; the rule in [RULE.md](RULE.md), its proofs in [PLAN_PARTS.md](PLAN_PARTS.md) |
 | `step_terms.py` | for a code that writes states but no rates: the effect of each term on k whole steps, for `tracer.py rates` |
 
 ## Use
