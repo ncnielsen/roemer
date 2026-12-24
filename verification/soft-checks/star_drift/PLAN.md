@@ -122,3 +122,18 @@ baseline agrees with the card's run to 8·10⁻⁷ up to t = 500). Two short run
 | atm-keep | as exact-atm, `keep_density` | less than 1 % by t = 200 (−16 % with the reset) |
 
 If a prediction fails, the loss belongs to the scheme and stays open.
+
+## Amendment 4, 24 December 2026, before the runs it judges: cause B for the central density at spacing 0.375
+
+*Seen when written:* everything up to t = 500, and the card's run of the check (the baseline) to t = 1000, whose means over t = 900 ± 100 are D_α = +9.24 % and D_ρ = −3.28 %. **Not blind for the baseline; blind for the two others after t = 500.**
+
+`base375`, `p3-375` and `p3ent375` go on from their checkpoints at t = 500 to t = 1000 with the same binary and settings, on another computer (x86-64, two threads each). Window: t = 900 ± 100. The rule is that of amendment 2, at the time at which spacing 0.5 was judged.
+
+| Run | Prediction |
+|---|---|
+| base375 | D_α and D_ρ of the card's run within a hundredth of each. *If not, nothing is judged until the difference is explained* |
+| p3-375 | edge lapse within ± 0.05 %; \|D_ρ\| at least half of base375's (at 0.5 the boundary had 23 % of the fall) |
+| p3ent375 | \|D_α\| < 0.3 %; D_ρ between −0.3 and −0.65 % (−0.41 % at t = 400, mostly the offset of the first oscillation); areal radius within ± 0.3 % |
+
+**Verdict for B and ρ_c at 0.375:** *shown* if p3ent375 has at most a fifth of base375's D_α **and** of its D_ρ (with the card's numbers: 1.85 % and 0.66 %), the offset not subtracted. *Not shown* otherwise; the share that is left is given, and also the share between p3-375 and p3ent375.
+The prediction for D_ρ ends just below the mark, so this can fail narrowly; it then stays *not shown*. A run that stops before t = 1000 is not judged by a shorter window: it is finished from its checkpoint. The verdict of check 5 does not move with any outcome.
