@@ -12,6 +12,23 @@
 
 **Two questions.** (1) May the 46 rows go in, the ones from 0.14 at once and the others with 0.15? (2) May the first ten checks be planned, each with its criteria committed before it runs?
 
+## State on 24 December, after D97 to D99
+
+- **On the site** (its commit bca963d, not yet published): 36 new rows from 0.14, 23 exact solutions and 13 regression tests. Nothing was run. The site now counts 24 comparisons with papers (7 passed, 12 failed, 5 in progress), 44 exact solutions (42 and 2) and 30 regression tests.
+- **With 0.15** (`site_015.md`): four more exact rows, the published formula in the row on extrapolation, and the blind runs.
+- **Left out:** the sound wave, the same test as the density wave already in the table (D94).
+- **Next work: five comparisons that need criteria before they count.** For each, set the criteria from the paper, commit them, then run a case whose result nobody here has seen.
+
+| Comparison | What is missing |
+|---|---|
+| Cold stars, SLy and AP4, against Read et al. 2009 | criteria on record; check 2 below takes four matter laws not computed before |
+| Hot stars from the SFHo table, against Cheong & Rosswog 2026 | criteria on record; the test needs the real table and is run by hand |
+| Greatest masses of boson and Proca stars (0.633 and 1.058) | criteria on record; both values were known |
+| Corrected start data for two stars, against Helfer et al. 2021, Fig. 3 | criteria on record, from the figure |
+| Oscillation frequencies, against Font et al. 2002 (2.701 and 1.442 kHz) | a criterion on the frequency itself; the tests ask only for the order against our own linear mode. The row stays under exact solutions and says so |
+
+The rest of this page is the plan as it was written before.
+
 ## The table: now and later
 
 Each cell: published results / exact solutions / other codes / own results. The numbers count rows, passed or not.
