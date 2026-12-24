@@ -1,0 +1,1211 @@
+{
+ "verdict": "36 of 36 met",
+ "draws_sha256": "73f318bc371a9861ea089294f1b0fafd57f74000bd6eba1fefa6a50d684900a5",
+ "answers_sha256": "4cb8e79e2ef10c82e153878f38c25e48f081abb8c5222969962691eb5958542f",
+ "results": [
+  {
+   "case": 11,
+   "planted": {
+    "kind": "not in the list",
+    "parts": {
+     "term_gradient_K": 0.0005669927111257732
+    }
+   },
+   "wave": {
+    "amplitude": 0.1420451741736896,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "not decided",
+    "text": "no part of the list and no pair of them gives the difference: something that is not in the list, or more than two",
+    "parts": null,
+    "hint": null,
+    "hidden": null
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 17,
+   "planted": {
+    "kind": "not in the list",
+    "parts": {
+     "term_metric_first": -4.71614427885417e-05
+    }
+   },
+   "wave": {
+    "amplitude": 0.11426090619204737,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "not decided",
+    "text": "no part of the list and no pair of them gives the difference: something that is not in the list, or more than two",
+    "parts": null,
+    "hint": null,
+    "hidden": null
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 20,
+   "planted": {
+    "kind": "not in the list",
+    "parts": {
+     "term_lapse_derivatives": 0.00012445710739487217
+    }
+   },
+   "wave": {
+    "amplitude": 0.055544685507265934,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "not decided",
+    "text": "no part of the list and no pair of them gives the difference: something that is not in the list, or more than two",
+    "parts": null,
+    "hint": null,
+    "hidden": null
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 10,
+   "planted": {
+    "kind": "nothing",
+    "how": "a setting that does nothing"
+   },
+   "wave": {
+    "amplitude": 0.14415931270223487,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "nothing",
+    "text": "equal in every bit at every time",
+    "parts": null,
+    "hint": null,
+    "hidden": null
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 15,
+   "planted": {
+    "kind": "nothing",
+    "how": "the same run"
+   },
+   "wave": {
+    "amplitude": 0.10533159453529423,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "nothing",
+    "text": "equal in every bit at every time",
+    "parts": null,
+    "hint": null,
+    "hidden": null
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 24,
+   "planted": {
+    "kind": "nothing",
+    "how": "rounding at the start"
+   },
+   "wave": {
+    "amplitude": 0.06894576454786353,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "nothing",
+    "text": "only rounding",
+    "parts": null,
+    "hint": null,
+    "hidden": null
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 32,
+   "planted": {
+    "kind": "nothing",
+    "how": "rounding at the start"
+   },
+   "wave": {
+    "amplitude": 0.0732663619626772,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "nothing",
+    "text": "only rounding",
+    "parts": null,
+    "hint": null,
+    "hidden": null
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 5,
+   "planted": {
+    "kind": "one",
+    "parts": {
+     "eta": 0.48986694731567837
+    }
+   },
+   "wave": {
+    "amplitude": 0.05579310497144613,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "eta": 0.48986715521260715
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 15.84327887739231,
+     "shift_source": 0.00024458971887277546,
+     "shift_lapse_power": 0.0025040439126782065,
+     "lapse_source": 3.0947838809230226e-08,
+     "lapse_power": 2.2115936235646487e-06,
+     "lapse_advection": 0.000244596418467419,
+     "shift_advection": 4.054627720714654,
+     "rk3": 0.01672953723822167,
+     "rk2": 0.00014353096931813428
+    }
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 9,
+   "planted": {
+    "kind": "one",
+    "parts": {
+     "lapse_source": 0.22945887635133858
+    }
+   },
+   "wave": {
+    "amplitude": 0.06731615061301507,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "lapse_source": 0.22945888325691444
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 9722.424575469966,
+     "eta": 7.772546132794154e-05,
+     "shift_source": 1.9416005040069194e-07,
+     "shift_lapse_power": 1.143688312124991e-05,
+     "lapse_power": 0.566602173613398,
+     "lapse_advection": 10.414405512853095,
+     "shift_advection": 0.10425795910093967,
+     "rk3": 0.31552180100442556,
+     "rk2": 0.002036325676757702
+    }
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 16,
+   "planted": {
+    "kind": "one",
+    "parts": {
+     "lapse_power": -0.07015567873105419
+    }
+   },
+   "wave": {
+    "amplitude": 0.11927090147078402,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "lapse_power": -0.07015568018693974
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 127.53013366710965,
+     "eta": 2.189513209636176e-06,
+     "shift_source": 5.469467360566332e-09,
+     "shift_lapse_power": 1.784752067381851e-07,
+     "lapse_source": 0.0005827480671026126,
+     "lapse_advection": 0.10896602674136942,
+     "shift_advection": 0.0016168053695360006,
+     "rk3": 0.007405077213803226,
+     "rk2": 5.431499577342625e-05
+    }
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 18,
+   "planted": {
+    "kind": "one",
+    "parts": {
+     "rk2": 1.0
+    }
+   },
+   "wave": {
+    "amplitude": 0.07881807936711344,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "rk2": 1.0
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 19321.491335227194,
+     "eta": 0.0005820272279542521,
+     "shift_source": 2.8705120825634024e-05,
+     "shift_lapse_power": 0.0014440184812394246,
+     "lapse_source": 2.5166349866979263e-05,
+     "lapse_power": 0.0012222745367838157,
+     "lapse_advection": 0.00708133499238372,
+     "shift_advection": 0.03555477147322251,
+     "rk3": 30.678652907560615
+    }
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 22,
+   "planted": {
+    "kind": "one",
+    "parts": {
+     "dissipation": -0.6190282667326732
+    }
+   },
+   "wave": {
+    "amplitude": 0.07143104333457582,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "dissipation": -0.6192433542366852
+    },
+    "hint": null,
+    "hidden": {
+     "eta": 1.4831999992842456e-09,
+     "shift_source": 3.9754979070969214e-12,
+     "shift_lapse_power": 2.2044005294703324e-10,
+     "lapse_source": 3.291243423775854e-11,
+     "lapse_power": 1.8330756463998787e-09,
+     "lapse_advection": 1.843984682261111e-08,
+     "shift_advection": 1.0022082811333695e-07,
+     "rk3": 6.38287850991053e-06,
+     "rk2": 4.155741346998818e-08
+    }
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 25,
+   "planted": {
+    "kind": "one",
+    "parts": {
+     "shift_lapse_power": 0.8686901286535779
+    }
+   },
+   "wave": {
+    "amplitude": 0.05782520051595855,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "shift_lapse_power": 0.8686901532358537
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 844.9675536033035,
+     "eta": 0.07230057321434488,
+     "shift_source": 0.002987651863972797,
+     "lapse_source": 4.057498412493511e-07,
+     "lapse_power": 2.7969627845211953e-05,
+     "lapse_advection": 0.0030173066922066687,
+     "shift_advection": 6.0583932958857885,
+     "rk3": 1.0674022970060364,
+     "rk2": 0.004880673683290688
+    }
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 26,
+   "planted": {
+    "kind": "one",
+    "parts": {
+     "shift_source": 0.5514425321165243
+    }
+   },
+   "wave": {
+    "amplitude": 0.1498701067000639,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "shift_source": 0.5514428810011395
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 8532.143495844684,
+     "eta": 3.2382801596638564,
+     "shift_lapse_power": 0.6481038481147982,
+     "lapse_source": 5.687855063964862e-05,
+     "lapse_power": 0.0014814506265512623,
+     "lapse_advection": 0.1654349671595134,
+     "shift_advection": 43.76996415964332,
+     "rk3": 19.911853859306465,
+     "rk2": 0.24438809971841793
+    }
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 27,
+   "planted": {
+    "kind": "one",
+    "parts": {
+     "lapse_advection": -0.3286082367508295
+    }
+   },
+   "wave": {
+    "amplitude": 0.07794746819797113,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "lapse_advection": -0.3286082203263049
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 1.4655052326582743,
+     "eta": 1.3960871344403904e-08,
+     "shift_source": 3.4874599894345536e-11,
+     "shift_lapse_power": 1.7687812120709482e-09,
+     "lapse_source": 1.065932376754315e-05,
+     "lapse_power": 0.0003053246830068222,
+     "shift_advection": 1.61084071750439e-05,
+     "rk3": 5.487676257455853e-05,
+     "rk2": 3.625247648924837e-07
+    }
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 29,
+   "planted": {
+    "kind": "one",
+    "parts": {
+     "shift_advection": -0.11666671293554433
+    }
+   },
+   "wave": {
+    "amplitude": 0.060689422309643,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "shift_advection": -0.11667270029781432
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 0.006591740546367972,
+     "eta": 1.4380294601819537e-05,
+     "shift_source": 2.3948066228852528e-08,
+     "shift_lapse_power": 1.9178856147342916e-06,
+     "lapse_source": 3.2971691768204756e-12,
+     "lapse_power": 2.1647707227000426e-10,
+     "lapse_advection": 2.3948723194299957e-08,
+     "rk3": 8.628758580800234e-06,
+     "rk2": 3.961845679610396e-08
+    }
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 35,
+   "planted": {
+    "kind": "one",
+    "parts": {
+     "rk3": 1.0
+    }
+   },
+   "wave": {
+    "amplitude": 0.08551050194578155,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "rk3": 1.0
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 178.0562427594431,
+     "eta": 4.161294581743567e-06,
+     "shift_source": 1.9544235360338743e-07,
+     "shift_lapse_power": 9.014218095484649e-06,
+     "lapse_source": 1.0447944250947882e-07,
+     "lapse_power": 4.849157073139585e-06,
+     "lapse_advection": 3.218444180497158e-05,
+     "shift_advection": 0.00023374079839668283,
+     "rk2": 0.0012411798806433434
+    }
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 23,
+   "planted": {
+    "kind": "the start",
+    "amplitude": 0.05238650235750067
+   },
+   "wave": {
+    "amplitude": 0.05394483512573831,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "the start",
+    "text": "chi, gt_xx, gt_yy, gt_zz, K_hat, At_xx, At_yy, At_zz, Gamt_x, alpha differ, by up to 0.0292 of the size; half the range of gamma_xx: 0.053944835 and 0.052386502",
+    "parts": null,
+    "hint": null,
+    "hidden": null
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 4,
+   "planted": {
+    "kind": "the time step",
+    "ratio": 1.25
+   },
+   "wave": {
+    "amplitude": 0.13234394260131996,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "the time step",
+    "text": "0.0025 and 0.003125; other parts are not looked for",
+    "parts": null,
+    "hint": null,
+    "hidden": null
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 1,
+   "planted": {
+    "kind": "three",
+    "parts": {
+     "dissipation": -0.40470343898395966,
+     "shift_source": -0.7463046984547661,
+     "lapse_source": -0.07755835904075493
+    }
+   },
+   "wave": {
+    "amplitude": 0.11645895289115363,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "two parts",
+    "text": null,
+    "parts": {
+     "shift_source": -0.7463046778081142,
+     "lapse_source": -0.07755836303682878
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 164951.58395326388,
+     "eta": 4.522432260185968,
+     "shift_lapse_power": 1.951922498027876,
+     "lapse_power": 0.1954207980924482,
+     "lapse_advection": 2.841071076168306,
+     "shift_advection": 83.32736435502021,
+     "rk3": 347.670450919896,
+     "rk2": 4.009685147837986
+    }
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 21,
+   "planted": {
+    "kind": "three",
+    "parts": {
+     "eta": -0.4081131990403699,
+     "dissipation": -0.45036317206464066,
+     "shift_lapse_power": -0.582909149582525
+    }
+   },
+   "wave": {
+    "amplitude": 0.10121739441803967,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "two parts",
+    "text": null,
+    "parts": {
+     "eta": -0.40811559232232075,
+     "shift_lapse_power": -0.5829122361288583
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 937.9433229854643,
+     "shift_source": 0.003754888124587449,
+     "lapse_source": 8.655614438423575e-07,
+     "lapse_power": 3.382995810528852e-05,
+     "lapse_advection": 0.003754993072331755,
+     "shift_advection": 7.770948817939908,
+     "rk3": 1.7865761543257834,
+     "rk2": 0.010188836455407406
+    }
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 33,
+   "planted": {
+    "kind": "three",
+    "parts": {
+     "shift_source": -0.13338692889330575,
+     "lapse_power": -0.44773845592504735,
+     "shift_lapse_power": 0.3343550151490912
+    }
+   },
+   "wave": {
+    "amplitude": 0.0936339941666961,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "not decided",
+    "text": "no part of the list and no pair of them gives the difference: something that is not in the list, or more than two",
+    "parts": null,
+    "hint": null,
+    "hidden": null
+   },
+   "second_shows": null,
+   "met": true
+  },
+  {
+   "case": 2,
+   "planted": {
+    "kind": "two",
+    "parts": {
+     "lapse_advection": 0.24878925697961324,
+     "rk3": 1.0
+    }
+   },
+   "wave": {
+    "amplitude": 0.1454357080634501,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "two parts",
+    "text": null,
+    "parts": {
+     "rk3": 1.0,
+     "lapse_advection": 0.2487355261456594
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 136.74855219572453,
+     "eta": 1.578972573559489e-05,
+     "shift_source": 2.470408525182668e-07,
+     "shift_lapse_power": 6.524770783630302e-06,
+     "lapse_source": 2.4857126477257926e-05,
+     "lapse_power": 0.00029569283466503074,
+     "shift_advection": 0.0009634613463320958,
+     "rk2": 0.0021148547233908028
+    }
+   },
+   "second_shows": 2576.154077608651,
+   "met": true
+  },
+  {
+   "case": 3,
+   "planted": {
+    "kind": "two",
+    "parts": {
+     "dissipation": -0.47676167460822905,
+     "lapse_power": -0.10411590690859236
+    }
+   },
+   "wave": {
+    "amplitude": 0.06062870720688793,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "lapse_power": -0.1041161206695533
+    },
+    "hint": {
+     "parts": {
+      "dissipation": -0.47677835339883956
+     },
+     "mean": 2.6796684442556335e-07
+    },
+    "hidden": {
+     "dissipation": 128.33088320697564,
+     "eta": 9.118016350955174e-07,
+     "shift_source": 2.2777017545860058e-09,
+     "shift_lapse_power": 1.492133294970863e-07,
+     "lapse_source": 0.0004420863788785966,
+     "lapse_advection": 0.16161927215117494,
+     "shift_advection": 0.001360948847317129,
+     "rk3": 0.0037704575511104247,
+     "rk2": 2.4006909988700973e-05
+    }
+   },
+   "second_shows": 0.0003340984436950776,
+   "met": true
+  },
+  {
+   "case": 6,
+   "planted": {
+    "kind": "two",
+    "parts": {
+     "dissipation": 4.716738304888574,
+     "rk2": 1.0
+    }
+   },
+   "wave": {
+    "amplitude": 0.1048720986881366,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "rk2": 1.0
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 13999.322695207911,
+     "eta": 0.0005983465764380217,
+     "shift_source": 2.9503536649084307e-05,
+     "shift_lapse_power": 0.0011049961920014482,
+     "lapse_source": 2.5462269301105922e-05,
+     "lapse_power": 0.000947383070520585,
+     "lapse_advection": 0.005357003593721886,
+     "shift_advection": 0.027182150182504413,
+     "rk3": 27.359804632696708
+    }
+   },
+   "second_shows": 0.00010107397394129397,
+   "met": true
+  },
+  {
+   "case": 7,
+   "planted": {
+    "kind": "two",
+    "parts": {
+     "shift_source": 0.3752956770075844,
+     "lapse_source": -0.18435867827800265
+    }
+   },
+   "wave": {
+    "amplitude": 0.09049948146065499,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "two parts",
+    "text": null,
+    "parts": {
+     "shift_source": 0.3752956787922176,
+     "lapse_source": -0.1843586754336406
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 559955.3614167422,
+     "eta": 2.217064220935356,
+     "shift_lapse_power": 1.2682772626386307,
+     "lapse_power": 0.6136066642620677,
+     "lapse_advection": 8.990850393191367,
+     "shift_advection": 55.898420435336035,
+     "rk3": 983.3952303663267,
+     "rk2": 7.641774179571281
+    }
+   },
+   "second_shows": 2386.3787603944243,
+   "met": true
+  },
+  {
+   "case": 8,
+   "planted": {
+    "kind": "two",
+    "parts": {
+     "shift_source": -0.13603283728840737,
+     "shift_advection": 0.1440367533488439
+    }
+   },
+   "wave": {
+    "amplitude": 0.09435148209266098,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "shift_source": -0.13602784831468065
+    },
+    "hint": {
+     "parts": {
+      "shift_advection": 0.14405004089441714
+     },
+     "mean": 3.435578661951379e-06
+    },
+    "hidden": {
+     "dissipation": 2528.5140218766714,
+     "eta": 0.8129339682643284,
+     "shift_lapse_power": 0.24878629769726612,
+     "lapse_source": 8.762236121535702e-06,
+     "lapse_power": 0.000367928987266368,
+     "lapse_advection": 0.040811157238789746,
+     "shift_advection": 19.30792478143007,
+     "rk3": 4.040318500284154,
+     "rk2": 0.03959902991421976
+    }
+   },
+   "second_shows": 0.0022370559446097736,
+   "met": true
+  },
+  {
+   "case": 12,
+   "planted": {
+    "kind": "two",
+    "parts": {
+     "lapse_power": -0.13633957666121377,
+     "rk2": 1.0
+    }
+   },
+   "wave": {
+    "amplitude": 0.07288540066160401,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "two parts",
+    "text": null,
+    "parts": {
+     "rk2": 1.0,
+     "lapse_power": -0.13633490622637345
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 31213.316078546894,
+     "eta": 0.0006017651190564702,
+     "shift_source": 2.831790936563773e-05,
+     "shift_lapse_power": 0.0015541889193264715,
+     "lapse_source": 0.000702110068486403,
+     "lapse_advection": 0.21329855067509088,
+     "shift_advection": 0.039831838283704575,
+     "rk3": 40.15760520552912
+    }
+   },
+   "second_shows": 31.144152464743378,
+   "met": true
+  },
+  {
+   "case": 13,
+   "planted": {
+    "kind": "two",
+    "parts": {
+     "shift_source": -0.4229678848988347,
+     "lapse_advection": 0.8222858896534087
+    }
+   },
+   "wave": {
+    "amplitude": 0.06689264770818737,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "two parts",
+    "text": null,
+    "parts": {
+     "shift_source": -0.4229679699958138,
+     "lapse_advection": 0.8222861227827958
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 8247.299979686362,
+     "eta": 0.6746878041242905,
+     "shift_lapse_power": 1.0863647450013705,
+     "lapse_source": 2.349181937946998e-06,
+     "lapse_power": 0.00013981210384349246,
+     "shift_advection": 71.80021085190104,
+     "rk3": 6.9392168029279935,
+     "rk2": 0.02815722556596269
+    }
+   },
+   "second_shows": 1.9440091401541606,
+   "met": true
+  },
+  {
+   "case": 14,
+   "planted": {
+    "kind": "two",
+    "parts": {
+     "shift_lapse_power": 0.22665317863394935,
+     "lapse_advection": 0.10858829507989336
+    }
+   },
+   "wave": {
+    "amplitude": 0.14299708017427992,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "two parts",
+    "text": null,
+    "parts": {
+     "shift_lapse_power": 0.22665318252262498,
+     "lapse_advection": 0.10858820914947578
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 452.9937830165859,
+     "eta": 0.047863035179184096,
+     "shift_source": 0.002413104588856576,
+     "lapse_source": 1.0495452707638748e-05,
+     "lapse_power": 0.00028713300456610803,
+     "shift_advection": 1.5617476677003577,
+     "rk3": 1.1078489384626196,
+     "rk2": 0.014287057837452422
+    }
+   },
+   "second_shows": 16.09568755361311,
+   "met": true
+  },
+  {
+   "case": 19,
+   "planted": {
+    "kind": "two",
+    "parts": {
+     "dissipation": 0.07072991117095277,
+     "shift_lapse_power": -0.6173325959412695
+    }
+   },
+   "wave": {
+    "amplitude": 0.14155989366430488,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "shift_lapse_power": -0.6173322076029595
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 1221.1293453128371,
+     "eta": 0.12995004152629938,
+     "shift_source": 0.0054444639044169945,
+     "lapse_source": 1.8235198938085616e-06,
+     "lapse_power": 5.041660002190225e-05,
+     "lapse_advection": 0.0055006259438124495,
+     "shift_advection": 4.2871191136878215,
+     "rk3": 2.964429816029432,
+     "rk2": 0.020826316877273415
+    }
+   },
+   "second_shows": 1.737711999957027e-05,
+   "met": true
+  },
+  {
+   "case": 28,
+   "planted": {
+    "kind": "two",
+    "parts": {
+     "shift_lapse_power": 0.11353273081456987,
+     "lapse_source": -0.6036128590346379
+    }
+   },
+   "wave": {
+    "amplitude": 0.0705916035090138,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "two parts",
+    "text": null,
+    "parts": {
+     "shift_lapse_power": 0.11353273069703684,
+     "lapse_source": -0.6036128776137479
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 57672.39588886301,
+     "eta": 0.018179678945519404,
+     "shift_source": 0.0006071736600225356,
+     "lapse_power": 1.4312717962740726,
+     "lapse_advection": 26.251565509609875,
+     "shift_advection": 1.2433483299455548,
+     "rk3": 73.41236015152812,
+     "rk2": 0.5018605450131658
+    }
+   },
+   "second_shows": 1132.2023935864745,
+   "met": true
+  },
+  {
+   "case": 30,
+   "planted": {
+    "kind": "two",
+    "parts": {
+     "eta": 0.16079446165993608,
+     "shift_advection": -0.14519686128141868
+    }
+   },
+   "wave": {
+    "amplitude": 0.13422283792448791,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "eta": 0.16137315780546438
+    },
+    "hint": {
+     "parts": {
+      "shift_advection": -0.14519806820708925
+     },
+     "mean": 5.286995814309434e-06
+    },
+    "hidden": {
+     "dissipation": 4.406708654897143,
+     "shift_source": 8.030906214745872e-05,
+     "shift_lapse_power": 0.0003501991824235638,
+     "lapse_source": 2.4663259533820013e-08,
+     "lapse_power": 7.207560169441374e-07,
+     "lapse_advection": 8.031135649881616e-05,
+     "shift_advection": 0.5112270349322755,
+     "rk3": 0.00939006755838097,
+     "rk2": 0.0001080379037360066
+    }
+   },
+   "second_shows": 0.08820127328412539,
+   "met": true
+  },
+  {
+   "case": 31,
+   "planted": {
+    "kind": "two",
+    "parts": {
+     "eta": -0.1444191670104257,
+     "lapse_advection": -0.09770839701577416
+    }
+   },
+   "wave": {
+    "amplitude": 0.08673176434604747,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "two parts",
+    "text": null,
+    "parts": {
+     "eta": -0.14441916704793728,
+     "lapse_advection": -0.09770838885159816
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 94.96080725021076,
+     "shift_source": 7.213640314130165e-05,
+     "shift_lapse_power": 0.0008404315414109989,
+     "lapse_source": 5.767630917409414e-06,
+     "lapse_power": 0.00010313318362347064,
+     "shift_advection": 0.7444472490918941,
+     "rk3": 0.16171323397377682,
+     "rk2": 0.0016370024466996224
+    }
+   },
+   "second_shows": 406.17268050003,
+   "met": true
+  },
+  {
+   "case": 34,
+   "planted": {
+    "kind": "two",
+    "parts": {
+     "shift_lapse_power": -0.23170893421595612,
+     "shift_advection": -0.12318776470642528
+    }
+   },
+   "wave": {
+    "amplitude": 0.07769477764744785,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "one part",
+    "text": null,
+    "parts": {
+     "shift_lapse_power": -0.23093618524475876
+    },
+    "hint": {
+     "parts": {
+      "shift_advection": -0.12318734170546188
+     },
+     "mean": 1.80396482586176e-06
+    },
+    "hidden": {
+     "dissipation": 297.7301756300554,
+     "eta": 0.025520348136261296,
+     "shift_source": 0.0010673515526288205,
+     "lapse_source": 1.972810713379325e-07,
+     "lapse_power": 1.0091505639387998e-05,
+     "lapse_advection": 0.0010780117008277557,
+     "shift_advection": 1.5821361860415266,
+     "rk3": 0.4677892946373606,
+     "rk2": 0.0023530225752243514
+    }
+   },
+   "second_shows": 0.022864748621077992,
+   "met": true
+  },
+  {
+   "case": 36,
+   "planted": {
+    "kind": "two",
+    "parts": {
+     "lapse_source": 0.1596553286759353,
+     "lapse_power": 0.29007954025659866
+    }
+   },
+   "wave": {
+    "amplitude": 0.09845642601184684,
+    "wavelength": 1.0,
+    "points": 100,
+    "shifted": 0
+   },
+   "answer": {
+    "answer": "two parts",
+    "text": null,
+    "parts": {
+     "lapse_source": 0.15965533340777843,
+     "lapse_power": 0.29007938876260586
+    },
+    "hint": null,
+    "hidden": {
+     "dissipation": 6051.2145921063375,
+     "eta": 7.834944038691937e-05,
+     "shift_source": 1.9571897886152193e-07,
+     "shift_lapse_power": 7.804132419712142e-06,
+     "lapse_advection": 4.570004677403517,
+     "shift_advection": 0.07090817717478576,
+     "rk3": 0.2870382936125583,
+     "rk2": 0.0019931727663969135
+    }
+   },
+   "second_shows": 0.3060959128647014,
+   "met": true
+  }
+ ]
+}
