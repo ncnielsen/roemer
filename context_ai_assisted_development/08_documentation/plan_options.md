@@ -304,3 +304,9 @@ Removing a switch loses the means to compare the two forms in one program: from 
 6. *Option 4 acts inside stars too.* The first version spoke of holes only and took the star at rest for its telling run with matter.
 7. *Combined runs* are compared by ratios, because the single runs of the holes are of an earlier code.
 No threshold of section 2 was made milder. The 1.25 for stars is the Author's (D88) and stricter.
+
+**24 December, 18:58, before any run of section 3: two further tries for option 2** (after the Author's remark that it is a trade between two properties). The trade may not be a necessary one: the likely reason is that the plain damping grows with the lapse, which keeps the error small at first and later is too strong for the time step. Two cheap tries on the expanding Gowdy test, processor only, ρ = 1, 2, 4, Z4c and CCZ4:
+- **2a, a ceiling:** the plain damping, its strength κ₁α limited to a fixed fraction of 1/Δt. The fraction is worked out from the stability limit of the time integrator before the run, not fitted.
+- **2b, shorter steps:** the plain damping with the time step shortened as the lapse grows, so that κ₁αΔt stays below the same limit.
+
+Either replaces option 2 if both hold: the runs end no earlier than with the option (t = 37, 37, 38 and 33, 30, 35), and the largest error at t = 5 and 10 is at most 1.5 times that of the plain damping. A ceiling that acts elsewhere (holes, stars) needs the runs of section 3 like any other option. If neither holds, option 2 stays as it is.
