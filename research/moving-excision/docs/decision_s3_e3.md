@@ -28,3 +28,7 @@ Costs are for the whole of the 32-thread computer, scaled from E3's measured tim
 Prediction for B, before any run: if the odd/even pattern is real, M/28 comes out near 2×10⁻⁶ and M/32 near 4.5×10⁻⁶, so again larger on the finer grid.
 
 **My recommendation: B, and C only if B passes.** B is cheap and answers the question that E3 left open; C on top of an unexplained error could miss in the same way at three times the cost. B is a further round, which rule H4 leaves to the Author. A pass in B would be reported as "missed on four grids, met on six", never as E3 passed.
+
+## Decision
+
+The Author, 24 December 2026: "Yes start B and then C if B favors it". B (M/28 and M/32) runs on iconia after the full tests of 0.15; C (the control E5, then E6) only if B meets both of its marks above. If B misses either: stop, as A.
