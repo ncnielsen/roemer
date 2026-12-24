@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0] — 2026-12-XX
+
 **One run on two computers, and repairs.** A run with black holes can use the graphics cards of two computers joined by a network cable, with the results of one card to the last bit. That was measured on
 one RTX 4090 and one RX 9070 XT; several cards in one computer have so far been tested in emulation only. Ψ₄ at a finite radius was too large and is mended. Faults that gave a wrong
 result without a word are mended, refused or warned of. The Rust library shows what programs are meant to build on, and hides the rest.

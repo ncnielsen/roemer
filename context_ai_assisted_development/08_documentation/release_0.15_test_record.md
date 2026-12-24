@@ -11,6 +11,7 @@ All suites run on one commit: TO FILL. If a fault is mended after a suite, that 
 |---|---|---|---|---|
 | Processor suite | `cargo test --release --workspace --exclude numerical-relativity-python` | Ryzen 9 7950X3D, TO FILL threads | 810 / 0 / 68 | TO FILL |
 | GPU suite, emulated | `cargo test --release -p numerical-relativity-gpu --features emulate` | the same | 157 / 0 / 5 | TO FILL |
+| **New:** GPU suite, emulated, with the address checker | `tools/memory-check.sh FOLDER COMMIT`; this run with the script it was made from | Ryzen 9 7950X3D, 5 tests at once | – | 363 / 0 / not counted; 24 December, on 25378b9a with the repair of 0c467cbc. Not on the release commit |
 | GPU suite on the card | `cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | RTX 4090 | 127 / 0 / 0 | TO FILL |
 | Golden runs on the card | `cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | 22 / 0 / 0 | TO FILL |
 | Run files on both devices | `cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1` | RTX 4090 | 6 / 0 / 0 | TO FILL |
@@ -99,13 +100,11 @@ $R check 0.15.0
 
 ## 7. Version numbers and open places in the texts
 
-**Raised already:** the install lines of the guide and of `roemer/README.md` ("0.15").
-**Still 0.14.0, to be raised on the release commit:** `Cargo.toml` (workspace), `Cargo.lock`; `packaging/pypi-roemer/pyproject.toml` (twice); `CITATION.cff` (with `date-released`); the example in `python/python/numerical_relativity/__init__.py`; `roemer/src/lib.rs` (a documentation line).
-
 | Place | Open |
 |---|---|
-| `CHANGELOG.md` | the heading and its date; the new references of the integration test; the head-on collision; what ran on a real card |
+| `CHANGELOG.md` | the date in the heading; the new references of the integration test; the head-on collision; what ran on a real card |
+| `CITATION.cff` | `date-released` |
 | `docs/guide/src/validation.md`, AMD cards | HIP's version, the number of tests, the number of differing values |
 | `scaling_matrix.json` | `code`; the AMD column's date, if the suite runs again; the versions of V2 and V3 (the Author) |
 
-`git grep -n "TO FILL" -- . ':!context_ai_assisted_development'` finds the open places in the published texts.
+`git grep -nE "TO FILL|20[0-9]{2}-[0-9]{2}-XX" -- . ':!context_ai_assisted_development'` finds the open places in the published texts. `release_0.15_fill.py` fills them from the record.
