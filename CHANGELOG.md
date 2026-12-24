@@ -200,6 +200,15 @@ result without a word are mended, refused or warned of. The Rust library shows w
   8.5·10⁻⁴ at order 1, 9.5·10⁻³ at order 2, where 10⁻³ is allowed. The final mass and spin meet their criteria, as do the angular momentum and, narrowly, the merger time against the paper. A run of another binary will decide.
 - **The gravitational waves of an expanding universe against Ning et al. 2026 are in progress;** 0.11 to 0.14 called the comparison passed. After a miss against the paper's curves for the same grid the criterion was changed to its finest
   curves, with the first results known. Our runs meet the new criterion (2.0 % and 4.6 % low; 10.1 % and 7.5 % allowed). A run at an amplitude nobody here has computed will decide.
+- **Some boson and Proca stars are wrong, and no error is given.** The solver of the equilibrium star can stop before the field has decayed and return a star that is no solution.
+  - *Solitonic boson stars with a thin wall:* for `sigma0` of 0.1 or less, every star tested with a central amplitude above 0.75 `sigma0` (tested up to 1.2 `sigma0`); mass, frequency and boson number are off by an unknown amount, and some are refused.
+    From `sigma0` = 0.12 up, and at every `sigma0` below 0.75 `sigma0`, the stars tested are right. At 0.11 they are right to about 10⁻⁴ (the 99 % radius to 4·10⁻⁴) up to an amplitude of `sigma0`, and to 1 % at 1.2 `sigma0`.
+  - *Strongly self-interacting boson stars:* at `lambda` = 1300 the mass is off by up to 3·10⁻⁴ and the 99 % radius by up to 4·10⁻³; at 2500 by 2·10⁻³ and 2·10⁻² at a central amplitude of 0.035 and by 2 % and 40 % at 0.07, and larger amplitudes,
+    like most stars at larger `lambda`, are refused. Halving the step does not show the whole of these errors. Up to 600 the stars are right.
+  - *Proca stars given by `central_potential` above 0.2:* about one in twenty is wrong, at values that cannot be foreseen (13 of 300 tested). Its frequency is then below 0.2, where a true star has at least 0.81. Below 0.2 all 150 tested are right.
+    Given by `frequency`, use 0.814 to 0.983: below, a star of another frequency can come out (0.8 gave one of 0.90); above, the solver refuses.
+  - **How to see it:** solve the star again with half the step (`dr = 0.0005`). The mass of a right star changes by less than 10⁻⁵ of its value, that of a wrong one by 2·10⁻³ or more. A run does not print them: ask the library, or compare the first
+    line of the series `noether` of the two runs. The stars of the run files in `benchmarks/` (`sigma0` = 0.2) are right. The guide: [Boson stars](docs/guide/src/boson-stars.md), [Proca stars](docs/guide/src/proca-stars.md).
 - **What failed in 0.14 still counts as failed.** Noise on flat space meets its old marks with
   `impose_algebraic_constraints`, which is off by default; without the option the check still fails (`verification/new-checks-0.15/README.md`).
   - *A star in equilibrium drifts:* its central density changes by up to 4.3 % in 4.9 ms (3 % allowed). *An unstable star that migrates* stays failed in a second judgement on refined grids:

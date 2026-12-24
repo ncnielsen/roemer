@@ -415,7 +415,7 @@ kind = "proca_star"
 kappa = 1.0                  # damping rate of the Gauss constraint (default 1)
 dr = 0.001                   # radial step of the equilibrium solve
 [[initial_data.star]]        # one table per star
-frequency = 0.9              # 0.8 < ω < 1, on the branch from the Newtonian limit; or central_potential = |Φ_c|
+frequency = 0.9              # 0.814 to 0.983, on the branch from the Newtonian limit; or central_potential = |Φ_c|
 position = [0.0, 0.0, 0.0]
 velocity = [0.0, 0.0, 0.0]   # a Lorentz-boosted star; speed below 0.9
 phase = 0.0                  # A = e^{−i(ωt + phase)} (f dt + i g dr)
