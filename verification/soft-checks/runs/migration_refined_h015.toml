@@ -1,0 +1,24 @@
+# NOT RUN. Amendment of 24 December 2026 in ../plan_marks.md: the migration of migration_refined_h020.toml with every level refined by 4/3 (finest 0.15).
+format = 3
+[grid]
+spacing = 1.2
+points = 161
+levels = 4
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 7.993e-3
+[evolution]
+t_end = 900.0
+[device]
+kind = "gpu"
+[fluid.atmosphere]
+rho_atm = 1e-10
+[[observe]]
+kind = "fluid"
+every = 1.2
+[[observe]]
+kind = "constraints"
+every = 12.0
+r_out = 10.0
