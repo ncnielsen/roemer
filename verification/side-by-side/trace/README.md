@@ -1,6 +1,6 @@
 # Tracing two codes, or two runs
 
-**In short, for the Author.** Two programs start from the same state and part. These tools say when, where, how the difference grows and, for vacuum, in which part of the equations. They were tried on Roemer against itself with planted differences: [RESULTS.md](RESULTS.md), criteria in [PLAN.md](PLAN.md). A second, blind proof: [PLAN_BLIND.md](PLAN_BLIND.md). The reader for the Einstein Toolkit's files is not there yet. Nothing here is part of the product.
+**In short, for the Author.** Two programs start from the same state and part. These tools say when, where, how the difference grows and, for vacuum, in which part of the equations. They were tried on Roemer against itself with planted differences: [RESULTS.md](RESULTS.md), criteria in [PLAN.md](PLAN.md). A second, blind proof passed: [RESULTS_BLIND.md](RESULTS_BLIND.md), criteria in [PLAN_BLIND.md](PLAN_BLIND.md). The reader for the Einstein Toolkit's files is not there yet. Nothing here is part of the product.
 
 | | |
 |---|---|
