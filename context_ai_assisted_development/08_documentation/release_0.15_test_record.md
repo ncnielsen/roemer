@@ -3,7 +3,8 @@
 Drafted on 24 December 2026, before any full suite of 0.15 had been recorded. **Every `TO FILL` is a number that does not exist yet.** Nothing here is a result unless it says where it is recorded.
 The record itself is `benchmarks/release_records/0.15.0.json`. `benchmarks/tools/release_record.py` makes it from the suites' logs; it is not written by hand, and there is no file with empty numbers, because the check and the website would read it as a record.
 
-All suites run on one commit: TO FILL. If a fault is mended after a suite, that suite and every later one run again.
+The two processor suites run on the release commit: TO FILL. The suites on the cards ran on the candidate 71238d3d; between the two only version numbers, texts, one new tool and one repaired test differ. The candidate's own processor suite had one failure,
+a test that did not skip itself on a computer without a card (repaired in 2669d90d); its numbers do not go into the record. If a fault is mended after a suite, that suite and every later one run again.
 
 ## 1. The suites
 
@@ -13,8 +14,8 @@ All suites run on one commit: TO FILL. If a fault is mended after a suite, that 
 | GPU suite, emulated | `cargo test --release -p numerical-relativity-gpu --features emulate` | the same | 157 / 0 / 5 | TO FILL |
 | **New:** GPU suite, emulated, with the address checker | `tools/memory-check.sh FOLDER COMMIT`; this run with the script it was made from | Ryzen 9 7950X3D, 5 tests at once | – | 363 / 0 / not counted; 24 December, on 25378b9a with the repair of 0c467cbc. Not on the release commit |
 | GPU suite on the card | `cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | RTX 4090 | 127 / 0 / 0 | TO FILL |
-| Golden runs on the card | `cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | 22 / 0 / 0 | TO FILL |
-| Run files on both devices | `cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1` | RTX 4090 | 6 / 0 / 0 | TO FILL |
+| Golden runs on the card | `cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | 22 / 0 / 0 | 23 passed, 0 failed (24 December, 71238d3d); time TO FILL |
+| Run files on both devices | `cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1` | RTX 4090 | 6 / 0 / 0 | 6 passed, 0 failed (24 December, 71238d3d); time TO FILL |
 | **New:** Options on the card | `cargo test --release -p numerical-relativity-gpu --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1` | RTX 4090 | – | TO FILL |
 | Release integration test | `benchmarks/regression/run.sh` | RTX 4090 | 37 of 37 quantities | TO FILL, see section 2 |
 | Python packages | `python -m pytest python/tests` | laptop | 17 / 0 / 0 | TO FILL |

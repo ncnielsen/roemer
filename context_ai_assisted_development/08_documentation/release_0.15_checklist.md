@@ -25,7 +25,8 @@ Never print a token or its file. `cargo` reads its own (`~/.cargo/credentials.to
 Two consequences: a program built from the candidate refuses to work with one built from the release, so both computers need the same one; and the candidate's output files say 0.14.0.
 
 If a fault is mended, `TESTED` is the new commit and a to e start again on it.
-A repair of a test alone (`gpu/src/multi/stage.rs`: it did not skip itself without a card) changes no program: only the suites that hold the test run again; merge it here first, and step 1 then shows its lines too.
+**Two commits, then:** the processor suite and the emulated GPU suite run on the release commit itself (`SUITE`). The candidate's processor suite had one failure: a test that did not skip itself on a computer without a card; it is repaired (2669d90d, only that test).
+The suites on the cards ran on the candidate (`TESTED`). Only texts may change after `SUITE`.
 
 ## 0. Variables
 
@@ -33,7 +34,8 @@ A repair of a test alone (`gpu/src/multi/stage.rs`: it did not skip itself witho
 export MAIN=/home/ncn/git/tensor GUIDE=/home/ncn/git/tensor-guide WWW=/home/ncn/git/NumericalSolutionWWW
 export REL=$(git -C $MAIN worktree list | awk '$3=="[release/0.15.0]"{print $1}'); echo $REL    # the folder that has the branch checked out
 export DOC=context_ai_assisted_development/08_documentation R="python3 benchmarks/tools/release_record.py"
-export TESTED=71238d3d7af919552909a84e0bfa7c1ea80572e4
+export TESTED=71238d3d7af919552909a84e0bfa7c1ea80572e4          # the suites on the cards
+export SUITE=TO_FILL                # the commit of release/0.15.0 on which the two processor suites ran
 export DAY=TO_FILL                  # the day of the release in December 2026, two digits
 export THREADS=TO_FILL              # the threads of the two processor suites, as they were run
 export HIP=TO_FILL                  # HIP's version: the end of the name of the AMD results' folder, e.g. 7.1.52801
@@ -49,9 +51,10 @@ cd $REL && git fetch origin && git status --short                # nothing
 git log --oneline HEAD..origin/main                              # texts only
 git merge --no-ff origin/main -m "Merge main into release/0.15.0"    # tried on 24 December with main at 101e9c93: no conflict
 git diff $TESTED HEAD -- '*.rs' '*.cu' '*.toml' '*.py' '*.sh' Cargo.lock | grep '^[-+]' | grep -v '^---\|^+++'
+git diff $SUITE HEAD --stat -- '*.rs' '*.cu' '*.toml' '*.py' '*.sh' Cargo.lock            # nothing, but reference.toml after step 3
 ```
 
-The last command must show only: lines with `0.14` against `0.15`, the new files `tools/memory-check.sh` and `release_0.15_fill.py`, and after step 3 the changes in `reference.toml`.
+The command before the last must show only: lines with `0.14` against `0.15`, the three lines of the repaired test in `gpu/src/multi/stage.rs`, the new files `tools/memory-check.sh` and `release_0.15_fill.py`, and after step 3 the changes in `reference.toml`.
 
 ## 2. The logs
 
@@ -88,8 +91,8 @@ The log names the commit it ran on, with "uncommitted changes" if the new refere
 
 ```sh
 cd $REL; CPU='AMD Ryzen 9 7950X3D'; CARD='NVIDIA GeForce RTX 4090'; G="cargo test --release -p numerical-relativity-gpu"
-$R add 0.15.0 --name "Processor suite" --command "cargo test --release --workspace --exclude numerical-relativity-python" --processor "$CPU" --threads $THREADS --commit $TESTED --log $LOGS/cpu.log
-$R add 0.15.0 --name "GPU suite, emulated" --command "$G --features emulate" --processor "$CPU" --threads $THREADS --commit $TESTED --log $LOGS/emulated.log
+$R add 0.15.0 --name "Processor suite" --command "cargo test --release --workspace --exclude numerical-relativity-python" --processor "$CPU" --threads $THREADS --commit $SUITE --log $LOGS/cpu.log
+$R add 0.15.0 --name "GPU suite, emulated" --command "$G --features emulate" --processor "$CPU" --threads $THREADS --commit $SUITE --log $LOGS/emulated.log
 $R add 0.15.0 --name "GPU suite on the card" --command "$G --lib -- --include-ignored --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/gpu.log
 $R add 0.15.0 --name "Golden runs on the card" --command "$G --test golden_gpu -- --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/golden.log
 $R add 0.15.0 --name "Run files on both devices" --command "$G --test run_files_on_both_devices -- --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/both.log
@@ -256,4 +259,4 @@ $R add VERSION --name "GPU suite, emulated, with the address checker" --command 
 ```
 
 Exit code 0 and "0 failed, 0 reports". Exit code 2 means that nothing was checked. For 0.15 the check was made on 24 December by the script this one was made from, on 25378b9a with the repair of 0c467cbc: 363 passed, 0 failed. **It has not run on the release commit;** the kernels' code has changed a little since (`gpu/src/mhd.cu` and the blocks).
-Running it once more on `TESTED` beside the other tests would close that; D85 does not ask for it by name.
+Running it once more on `SUITE` beside the other tests would close that; D85 does not ask for it by name.
