@@ -128,4 +128,6 @@ for z in (x, y):
     z.add_argument("--day", required=True)
     z.add_argument("--two-computers", required=True)
 a = p.parse_args()
+if not re.fullmatch(r"\d\d", a.day) or any("FILL" in v or not v for v in vars(a).values() if isinstance(v, str)):
+    sys.exit("an argument is empty or not filled in (--day: two digits)")
 texts(a) if a.what == "texts" else site(a)

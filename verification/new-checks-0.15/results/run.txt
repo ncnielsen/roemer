@@ -6,6 +6,10 @@ computer: laptop, 11th Gen Intel Core i7-1185G7 (4 cores, 8 threads), Debian GNU
 compiler: rustc 1.92.0 (ded5c06cf 2025-12-08)
 command: verification/new-checks-0.15/run.sh FOLDER 5; 138 runs, each once, none stopped from outside, nothing on standard error
 
+made again with the release candidate of 0.15, 71238d3d7af919552909a84e0bfa7c1ea80572e4 2026-12-24T09:43:40+01:00, on the same laptop:
+  started 2026-12-24T10:18:18+01:00, ended 2026-12-24T11:39:52+01:00; 138 runs, all 138 outputs with the sums below; not judged again
+  its programs (sha256): tb 4b1673bca9ec9b6416215e2a22ff7c942f8eeac50e5c3f4b7820d1ee206e1841, dg 589743c750d45ded218dd4995421b7889a38c73d05db0a7e13723169ffede171
+
 programs (sha256):
 03821e826ccb383514b23a76f3f3eb6c1a6c8cf52ebd42ef64ccede4584cd905  tb
 d42d3ccd64b4a57eb32040b461978b956e5fcc0e5abe6a4adfca33917dd9625b  dg

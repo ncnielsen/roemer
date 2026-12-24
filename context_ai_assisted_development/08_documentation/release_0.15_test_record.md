@@ -77,6 +77,8 @@ The website counts 11 of 29 comparisons with papers as passed. This draft change
 - Noise on flat space: passed with `impose_algebraic_constraints`, off by default; without it still failed.
 - Both Gowdy checks and the gauge waves in the puncture gauge: failed.
 
+The judged runs were made with 40c33a5c. All 138 were made again with the candidate 71238d3d on the same laptop (24 December, 10:18 to 11:39): every output file is the same, byte for byte, so the verdicts are those of 0.15's code.
+
 Others by the day of the release: TO FILL.
 
 ## 6. Commands for the record

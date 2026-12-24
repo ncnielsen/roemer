@@ -8,7 +8,9 @@
 
 Noise on flat space **passes with the option `impose_algebraic_constraints`**, which is off by default; without it the check fails as before.
 
-Run and judged once on 24 December 2026, on the processor of a laptop. The whole output of the judge: [results/judge.txt](results/judge.txt); commit, computer, times and sums of the files: [results/run.txt](results/run.txt). Nothing was repaired or run again. The old rows of `../ten-checks/README.md` stay failed.
+Run and judged once on 24 December 2026, on the processor of a laptop. The whole output of the judge: [results/judge.txt](results/judge.txt); commit, computer, times and sums of the files: [results/run.txt](results/run.txt). Nothing was repaired, and nothing was judged a second time. The old rows of `../ten-checks/README.md` stay failed.
+
+**The verdicts hold for the code of 0.15.** On the same day and laptop all 138 runs were made again with the release candidate 71238d3d, because the solver had changed since 40c33a5c: every output file is the same, byte for byte.
 
 ## Verdicts, prediction beside result
 
