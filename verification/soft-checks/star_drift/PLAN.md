@@ -109,3 +109,16 @@ and D_α and D_ρ must both lose 80 % when the two are removed together (a const
 | exact-atm (0.5, t = 500) | as amendment 1 | the entropy is an interior error, so nothing changes: areal radius within 20 % of `exact` |
 
 All windows at 0.375: means over t = 400 ± 100. Verdict "shown" for A or B if its prediction in the row p3-375 or p3ent375 holds and base375 agrees with the card.
+
+## Amendment 3, 24 December 2026, 06:20
+
+*Seen when written:* everything of stages 1–3. `exact-wenoz-hlle` loses the rest mass as `exact-wenoz` does, so WENO-Z and not HLLC goes with the loss; `exact-atm` lost half of the star's rest mass by t = 400. **A fault of the diagnostic tool, not of the
+program, found while asking why:** the tool resets a cell whose recovery fails to the atmosphere (`failed_recovery = "atmosphere"`, the library's default), a run file keeps its density (`"keep_density"`). With MC and the floor 10⁻¹⁰ it makes no difference to speak of (the tool's
+baseline agrees with the card's run to 8·10⁻⁷ up to t = 500). Two short runs, to t = 200 at spacing 0.5, say whether the two losses are the tool's:
+
+| Run | Set-up | Prediction |
+|---|---|---|
+| wenoz-keep | as exact-wenoz, `keep_density` | the rest mass changes by less than 0.05 % by t = 200 (−0.22 % with the reset) |
+| atm-keep | as exact-atm, `keep_density` | less than 1 % by t = 200 (−16 % with the reset) |
+
+If a prediction fails, the loss belongs to the scheme and stays open.

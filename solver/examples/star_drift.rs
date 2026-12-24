@@ -7,7 +7,7 @@
 //! Keys (defaults: the run file `star_box24_h0375.toml` at h = 0.5): h=0.5 half=24 t=1000 every=1 profile=25 courant=0.25
 //! bc=1 (NewRad power; `none`: plain Sommerfeld; `fixed`: the band held at the exact star) kappa1=0.02 ko=0.1 eta=2
 //! lapse=1+log|harmonic|frozen shift=driver|frozen form=z4c|ccz4|bssn rec=mc|wenoz|ppm|mp5 riemann=hlle|hllc
-//! atm=1e-10 mode=coupled|cowling|matter (`matter`: the fluid's primitives held, the spacetime evolves)
+//! atm=1e-10 recovery=atmosphere|keep_density (run files default to keep_density) mode=coupled|cowling|matter (`matter`: the fluid's primitives held, the spacetime evolves)
 //! bc=exact: the Sommerfeld condition for the difference from the exact star. sym=octant (default) | full: one octant with
 //! mirror planes (5 ghost layers; the same operations as the library's full grid, equal to round-off) or the library's step.
 //! entropy=0|1 (1: after every step the pressure is put back on p = K ρ^Γ, D and S_i kept) ck=MINUTES.
@@ -15,7 +15,7 @@
 //! Writes OUT.txt (a row per `every`) and OUT.prof (the fields along the x axis, f64: t, then 27 values per point),
 //! and OUT.ck, from which it goes on if it exists.
 use numerical_relativity::hydro::eos::GammaLaw;
-use numerical_relativity::hydro::fluid3d::{Fluid3d, FluidZ4c, Tov};
+use numerical_relativity::hydro::fluid3d::{FailedRecovery, Fluid3d, FluidZ4c, Tov};
 use numerical_relativity::hydro::fluid_options::FluidOptions;
 use numerical_relativity::hydro::fluid_scheme::{Reconstruction, Riemann};
 use numerical_relativity::spacetime::z4c::{Formulation, Lapse, Shift, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
@@ -206,7 +206,7 @@ fn isentropic(fz: &mut FluidZ4c) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let out = args.first().expect("OUT").clone();
-    let known = ["h", "half", "t", "every", "profile", "courant", "bc", "kappa1", "ko", "eta", "lapse", "shift", "form", "rec", "riemann", "atm", "mode", "entropy", "ck", "sym"];
+    let known = ["h", "half", "t", "every", "profile", "courant", "bc", "kappa1", "ko", "eta", "lapse", "shift", "form", "rec", "riemann", "atm", "mode", "entropy", "ck", "sym", "recovery"];
     for a in &args[1..] {
         assert!(a.split_once('=').is_some_and(|(k, _)| known.contains(&k)), "unknown argument {a}");
     }
@@ -241,7 +241,11 @@ fn main() {
         "hllc" => Riemann::Hllc,
         r => panic!("riemann {r}"),
     };
-    let opts = FluidOptions::new(GammaLaw { gamma: 2.0 }, num("atm", "1e-10")).with_reconstruction(rec).with_riemann(rie);
+    let opts = FluidOptions::new(GammaLaw { gamma: 2.0 }, num("atm", "1e-10")).with_reconstruction(rec).with_riemann(rie).with_failed_recovery(match get("recovery", "atmosphere").as_str() {
+        "atmosphere" => FailedRecovery::Atmosphere,
+        "keep_density" => FailedRecovery::KeepDensity,
+        r => panic!("recovery {r}"),
+    });
     let fluid = Fluid3d::new(&g, opts, |x| tov.at(place(x)).1);
     let mut p = Z4cParams::default().with_damping(num("kappa1", "0.02"), 0.0);
     p = p.with_formulation(Formulation::parse(&get("form", "z4c")).expect("form"));
