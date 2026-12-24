@@ -274,6 +274,13 @@ fn a_boson_stars_boxes_move_and_merge() {
     moves_with(solitonic(), 2);
 }
 
+/// W6 of `benchmarks/runs/several_cards/PLAN.md`.
+#[test]
+#[ignore = "for a computer with four cards; in emulation some minutes"]
+fn a_boson_star_on_one_to_four_cards() {
+    (1..=4).for_each(|k| moves_with(solitonic(), k));
+}
+
 #[test]
 fn boxes_with_a_users_matter_move_and_merge() {
     moves_with(users(), 3);

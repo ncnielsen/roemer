@@ -14,6 +14,7 @@
 //! | `--steps 3` | coarse steps; the first is not counted |
 //! | `--no-parts` | without the further step in which every part is waited for |
 //! | `--estimate` | print memory and calculated times only; needs no card |
+//! | `--machine NUMBERS.toml` | with `--estimate`: calculated with these numbers (`[device] machine`), not the saved RTX 4090's |
 //! | `--commit`, `--out` | noted in the results; the file they are added to (default: printed) |
 //!
 //! Every layout and path gives a line `"kind": "layout"` and, per level and card, lines `"kind": "level"`. One that does not
@@ -26,11 +27,12 @@ mod layouts;
 use layouts::{Layout, LAYOUTS};
 use numerical_relativity::initial_data::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};
 use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
+use numerical_relativity::run::machine::Machine as Set;
 use numerical_relativity::run::runner::RefinedStepper;
 use numerical_relativity::spacetime::z4c::Z4cParams;
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use numerical_relativity_gpu::multi::layout::LevelPlan;
-use numerical_relativity_gpu::multi::machine::Machine;
+use numerical_relativity_gpu::multi::machine::{Layer, Machine};
 use numerical_relativity_gpu::multi::parts::{blocked_step, loads, one_card_step, Clock, Load};
 use numerical_relativity_gpu::multi::{memory, planner, run, BlockedTree, Options};
 use numerical_relativity_gpu::{device, Gpu, GpuRefinedTree};
@@ -222,12 +224,13 @@ struct Args {
     steps: usize,
     parts: bool,
     estimate: bool,
+    machine: Option<String>,
     commit: String,
     out: Option<String>,
 }
 
 fn args(mut given: impl Iterator<Item = String>) -> Res<Args> {
-    let mut a = Args { layout: &LAYOUTS[0], phases: Vec::new(), one: true, blocks: true, cards: 1, steps: 3, parts: true, estimate: false, commit: "unknown".into(), out: None };
+    let mut a = Args { layout: &LAYOUTS[0], phases: Vec::new(), one: true, blocks: true, cards: 1, steps: 3, parts: true, estimate: false, machine: None, commit: "unknown".into(), out: None };
     let (mut phases, mut paths) = ("all".to_string(), None);
     while let Some(key) = given.next() {
         let mut value = || given.next().ok_or(format!("{key} needs a value"));
@@ -243,6 +246,7 @@ fn args(mut given: impl Iterator<Item = String>) -> Res<Args> {
             "--steps" => a.steps = number(value()?)?,
             "--no-parts" => a.parts = false,
             "--estimate" => a.estimate = true,
+            "--machine" => a.machine = Some(value()?),
             "--commit" => a.commit = value()?,
             "--out" => a.out = Some(value()?),
             _ => return Err(format!("unknown option {key} (see the head of gpu/examples/decomposition_speed.rs)")),
@@ -325,6 +329,17 @@ impl Results<'_> {
     }
 }
 
+/// The numbers of a file for the first `cards` cards in it.
+fn given(file: &str, cards: usize) -> Res<Machine> {
+    let mut set = Set::from_text(&std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?, file)?;
+    set.cards.truncate(cards);
+    let names: Vec<(usize, String)> = set.cards.iter().map(|c| (c.computer, c.name.clone().unwrap_or_default())).collect();
+    if names.len() < cards {
+        return Err(format!("{file} has {} cards, not {cards}", names.len()));
+    }
+    Machine::complete(FIELDS, &names, &[Layer::new(file, set)])
+}
+
 fn main() -> Res<()> {
     let a = args(std::env::args().skip(1))?;
     let mut write = |line: String| -> Res<()> {
@@ -341,6 +356,7 @@ fn main() -> Res<()> {
     }
     let cards = if a.estimate { Vec::new() } else { (0..a.cards).map(Gpu::open).collect::<Res<Vec<_>>>()? };
     let names: Vec<String> = cards.iter().map(|c| device::card_name(&c.ctx).1).collect();
+    let given = a.machine.as_ref().map(|file| given(file, a.cards)).transpose()?;
     let dt = COURANT * a.layout.h0;
     let mut failed = false;
     for &merged in &a.phases {
@@ -351,6 +367,10 @@ fn main() -> Res<()> {
         println!("{} with {merged} merged levels: boxes of {} points per side", a.layout.name, sizes.join(", "));
         let step = planner::step_time(&plans, &Machine::of_saved(FIELDS, a.cards));
         println!("  calculated for blocks on {} RTX 4090: {step:.1} s per coarse step, {:.1} s per M", a.cards, step / dt);
+        if let Some(m) = &given {
+            let step: f64 = run::forecast(&boxes, m)?.seconds.iter().sum();
+            println!("  calculated with {}: {step:.3} s per coarse step, {:.2} s per M", a.machine.as_deref().unwrap_or_default(), step / dt);
+        }
         let need: Vec<String> = blocks.iter().map(|&b| gb(b)).collect();
         println!("  memory: {} for one card's tree, {} in blocks, {} on the processor", gb(one[0]), need.join(" + "), gb(processor_bytes(&plans)));
         if a.estimate {

@@ -484,6 +484,20 @@ pub(super) fn moving_and_merging_boxes_match_one_card_whole_matrix() {
     }
 }
 
+/// W1 of `benchmarks/runs/several_cards/PLAN.md`: two chains whose boxes move and merge, on 1, 2, 3 and 4 cards, with small blocks and
+/// with the chosen cuts.
+#[test]
+#[ignore = "for a computer with four cards; in emulation some minutes"]
+fn boxes_of_black_holes_on_one_to_four_cards() {
+    for k in 1..=4 {
+        for (options, how) in [(SMALL, "small blocks"), (Options { pieces: Some(true), ..SMALL }, "small blocks in pieces"), (Options::default(), "the chosen cuts")] {
+            if let Some(f) = follows(&format!("W1, {how}"), 4.0, k, options, 6, approach(4.0)) {
+                assert!(f.on_cards >= 1 && f.with_merges == 1, "{f:?}");
+            }
+        }
+    }
+}
+
 /// GM7 (S4-b): adaptive refinement, as GR7: boxes appear, move, split and merge round moving tags.
 #[test]
 #[ignore = "about 10 minutes of one processor thread in emulation; run it before a merge"]
