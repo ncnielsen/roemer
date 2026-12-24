@@ -84,6 +84,8 @@ internals! {
 #[cfg(test)]
 mod convergence_tests;
 #[cfg(test)]
+mod dissipation_weight_tests;
+#[cfg(test)]
 mod kernel_programs_tests;
 #[cfg(test)]
 mod refusal_tests;
@@ -291,11 +293,11 @@ fn scheme_code(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> i32 {
     }
 }
 
-/// The gauge flags of the Z4c kernels: (lapse evolved, harmonic slicing + 2 × formulation + 8 × (κ₁ divided by the lapse) + 32 × (Z4c with
-/// [`RicciGamma::FromMetric`](numerical_relativity::spacetime::z4c::RicciGamma)), shift mode: 0 frozen,
+/// The gauge flags of the Z4c kernels: (lapse evolved, harmonic slicing + 2 × formulation + 8 × (κ₁ divided by the lapse) + 16 × (dissipation times √χ) +
+/// 32 × (Z4c with [`RicciGamma::FromMetric`](numerical_relativity::spacetime::z4c::RicciGamma)), shift mode: 0 frozen,
 /// 1 Gamma driver with ¾, 2 harmonic, 3 Gamma driver with 1).
 fn gauge_flags(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> [i32; 3] {
-    use numerical_relativity::spacetime::z4c::{DriverCoefficient, Formulation, Lapse, Shift};
+    use numerical_relativity::spacetime::z4c::{DissipationWeight, DriverCoefficient, Formulation, Lapse, Shift};
     let (evolve_lapse, harmonic) = match p.gauge.lapse {
         Lapse::OnePlusLog => (1, 0),
         Lapse::Harmonic => (1, 1),
@@ -309,7 +311,8 @@ fn gauge_flags(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> [i32; 3] 
     };
     // (BSSN takes the metric's Γ by its scheme)
     let ricci = p.formulation == Formulation::Z4c && p.ricci_gamma_from_metric();
-    [evolve_lapse, harmonic + 2 * scheme_code(p) + 8 * i32::from(p.damping.divide_by_lapse) + 32 * i32::from(ricci), shift]
+    let weighted = p.dissipation_weight == DissipationWeight::SqrtChi;
+    [evolve_lapse, harmonic + 2 * scheme_code(p) + 8 * i32::from(p.damping.divide_by_lapse) + 16 * i32::from(weighted) + 32 * i32::from(ricci), shift]
 }
 
 /// The kernels' numbers: shift weight of the dissipation, κ₁, κ₂, η (the Gamma driver's, else the default, unused).
@@ -3137,6 +3140,22 @@ mod z4c_tests {
         an_option_matches_cpu("GP21", n, h, cases, |p| p.with_damping_divided_by_lapse(false), 16);
     }
 
+    /// Every option of the flag word has its own bit: none changes another's, nor the scheme's.
+    #[test]
+    fn the_options_have_their_own_flags() {
+        use numerical_relativity::spacetime::z4c::{DissipationWeight, Formulation, RicciGamma};
+        let plain = Z4cParams::default();
+        let word = |p: &Z4cParams| gauge_flags(p)[1];
+        let (lapse, weight, ricci) = (plain.with_damping_divided_by_lapse(true), plain.with_dissipation_weight(DissipationWeight::SqrtChi), plain.with_ricci_gamma(RicciGamma::FromMetric));
+        assert_eq!([word(&plain), word(&lapse), word(&weight), word(&ricci)], [0, 8, 16, 32]);
+        let all = lapse.with_dissipation_weight(DissipationWeight::SqrtChi).with_ricci_gamma(RicciGamma::FromMetric);
+        assert_eq!(word(&all), 56);
+        // (the choice of Γ is Z4c's alone)
+        for (f, scheme) in [(Formulation::Ccz4, 2), (Formulation::Z4cc, 4), (Formulation::Bssn, 6)] {
+            assert_eq!(word(&all.with_formulation(f)), scheme + 24, "{f:?}");
+        }
+    }
+
     /// GP22: Z4c with the metric's Γ in the Ricci tensor (`Z4cParams::ricci_gamma`): (a) to (c) as GP20, both boundaries, together with κ₁/α, and
     /// Einstein–Maxwell.
     #[test]
@@ -3160,7 +3179,7 @@ mod z4c_tests {
 
     /// The parts (a) to (c) of GP20 for `cases` (name, grid, parameters with an option on, dissipation, NewRad's power);
     /// `off`: the parameters without the option, which must change at least one value in `share` of the right-hand side.
-    fn an_option_matches_cpu<const C: usize>(tag: &str, n: usize, h: f64, cases: [(&str, Z4cGrid, Z4cParams, f64, Option<f64>); C], off: impl Fn(Z4cParams) -> Z4cParams, share: usize) {
+    pub(crate) fn an_option_matches_cpu<const C: usize>(tag: &str, n: usize, h: f64, cases: [(&str, Z4cGrid, Z4cParams, f64, Option<f64>); C], off: impl Fn(Z4cParams) -> Z4cParams, share: usize) {
         let steps = 4;
         let count = |a: &[f64], b: &[f64]| a.iter().zip(b).filter(|(x, y)| x.to_bits() != y.to_bits()).count();
         for (name, mut g, p, eps, rp) in cases {

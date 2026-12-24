@@ -34,6 +34,7 @@ default  main [evolution.damping] kappa2: num = d.kappa2
 default  main [evolution] courant: num = 0.25
 default  main [evolution] dissipation: num = 0.1
 default  main [evolution] dissipation_shift_weight: num = 0.0
+default  main [evolution] dissipation_weight: text = "one"
 default  main [evolution] formulation: text = "z4c"
 default  main [evolution] t_end: num = required
 default  main [fluid.atmosphere.profile] power: num = required
@@ -225,6 +226,7 @@ key      main [evolution] cowling
 key      main [evolution] damping
 key      main [evolution] dissipation
 key      main [evolution] dissipation_shift_weight
+key      main [evolution] dissipation_weight
 key      main [evolution] formulation
 key      main [evolution] impose_algebraic_constraints
 key      main [evolution] ricci_gamma
@@ -429,6 +431,7 @@ registry builtin.EVOLUTION cowling: Bool
 registry builtin.EVOLUTION damping: Table
 registry builtin.EVOLUTION dissipation: Number
 registry builtin.EVOLUTION dissipation_shift_weight: Number
+registry builtin.EVOLUTION dissipation_weight: Text
 registry builtin.EVOLUTION formulation: Text
 registry builtin.EVOLUTION impose_algebraic_constraints: Bool
 registry builtin.EVOLUTION ricci_gamma: Text

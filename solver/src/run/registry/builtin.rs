@@ -51,6 +51,7 @@ const EVOLUTION: &[KeySpec] = &[
     k("damping", Table, "[evolution.damping]: kappa1, kappa2, divide_by_lapse"),
     k("impose_algebraic_constraints", Bool, "det(conformal metric) = 1 and trace(conformal A) = 0 after every step (default false)"),
     k("ricci_gamma", Text, "z4c: which Gamma stands without a derivative in the conformal Ricci tensor, \"evolved\" (default) or \"from-metric\" (as published)"),
+    k("dissipation_weight", Text, "\"one\" (default), \"sqrt-chi\": the dissipation's strength times sqrt(chi) at each point"),
 ];
 const DEVICE: &[KeySpec] = &[
     k("kind", Text, "\"cpu\" or \"gpu\""),

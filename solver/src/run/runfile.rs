@@ -796,7 +796,8 @@ pub struct GaugeSpec {
 impl RunFile {
     /// What a user should know before running the file: a constraint damping too strong for the time step, with the largest
     /// lapse the run is expected to reach (1 around isolated bodies, the homogeneous universe's in a cosmological run).
-    /// The run itself compares again with the lapse it finds. And a universe whose time step does not follow its expansion, or that grows until the floor of χ acts.
+    /// The run itself compares again with the lapse it finds. And a universe whose time step does not follow its expansion, or that grows until the floor of χ acts,
+    /// and a black hole that may start to move by itself (the run says it too).
     pub fn warnings(&self) -> Vec<String> {
         use crate::spacetime::damping::{DampingLimit, DampingLoad};
         let e = &self.evolution;
@@ -809,7 +810,7 @@ impl RunFile {
             let limit = if self.initial_data.is_star() { DampingLimit::Rk3 } else { DampingLimit::Rk4 };
             DampingLoad::of(self.gauge.params.damping, e.courant * self.grid.spacing, limit, || 1.0)
         };
-        load.and_then(|l| l.warning()).into_iter().chain(crate::spacetime::cosmology::run::expected_background_error(self).map(|(w, _)| w)).collect()
+        load.and_then(|l| l.warning()).into_iter().chain(crate::spacetime::cosmology::run::expected_background_error(self).map(|(w, _)| w)).chain(crate::run::coarse_holes::warnings(self)).collect()
     }
 }
 
@@ -1848,7 +1849,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     // gauge, and the formulation of [evolution]
     check_keys(ga, "gauge", &["lapse", "shift", "eta", "initial"])?;
     let ev = table(root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints", "ricci_gamma"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight"])?;
     use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, RicciGamma, Shift, Z4cParams, DEFAULT_ETA};
     let lapse = text(ga, "gauge", "lapse", "1+log")?;
     let lapse = Lapse::parse(lapse).ok_or_else(|| format!("[gauge] lapse: '{lapse}' (1+log, harmonic, frozen)"))?;
@@ -1907,6 +1908,10 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
         gauge.params.ricci_gamma = v.as_str().and_then(RicciGamma::parse).ok_or("[evolution] ricci_gamma: \"evolved\" or \"from-metric\"")?;
     }
+    // the strength of the dissipation times √χ (spacetime::dissipation_weight), beside them too
+    let weight = text(ev, "evolution", "dissipation_weight", "one")?;
+    gauge.params.dissipation_weight =
+        crate::spacetime::dissipation_weight::DissipationWeight::parse(weight).ok_or_else(|| format!("[evolution] dissipation_weight: '{weight}' (one, sqrt-chi)"))?;
     let fluid_scheme = {
         use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
         let reconstruction = match fl.get("reconstruction") {

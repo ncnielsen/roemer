@@ -22,11 +22,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// A golden case, or `moving`: `fx_vacuum` with each hole a hair from where its box moves by one cell of its parent. With `_imposed` behind the
-/// name: with the algebraic constraints imposed after every step; with `_ricci`: with the metric's Γ in the Ricci tensor.
+/// name: with the algebraic constraints imposed after every step; with `_ricci`: with the metric's Γ in the Ricci tensor; with `_weighted`: with the
+/// dissipation times √χ. Several may follow each other.
 fn the_case(name: &str) -> Case {
-    let imposed = name.strip_suffix("_imposed");
-    let ricci = name.strip_suffix("_ricci");
-    let name = imposed.or(ricci).unwrap_or(name);
+    let options = [("_imposed", "impose_algebraic_constraints = true\n"), ("_ricci", "ricci_gamma = \"from-metric\"\n"), ("_weighted", "dissipation_weight = \"sqrt-chi\"\n")];
+    let (mut name, mut keys) = (name, String::new());
+    while let Some((n, key)) = options.iter().find_map(|(s, key)| name.strip_suffix(s).map(|n| (n, key))) {
+        (name, keys) = (n, keys + key);
+    }
     let golden = if name == "moving" { "fx_vacuum" } else { name };
     let mut c = cases().into_iter().find(|c| c.name == golden).unwrap_or_else(|| panic!("no case {name}"));
     if name == "moving" {
@@ -34,11 +37,10 @@ fn the_case(name: &str) -> Case {
         assert_ne!(c.text, text);
         c.text = text;
     }
-    if imposed.is_some() {
-        c.text = c.text.replace("[evolution]\n", "[evolution]\nimpose_algebraic_constraints = true\n");
-    }
-    if ricci.is_some() {
-        c.text = c.text.replace("[evolution]\n", "[evolution]\nricci_gamma = \"from-metric\"\n");
+    if !keys.is_empty() {
+        c.text = c.text.replace("[evolution]
+", &format!("[evolution]
+{keys}"));
     }
     c
 }
@@ -190,6 +192,18 @@ fn the_algebraic_constraints_are_imposed_on_both() {
 #[test]
 fn the_metrics_gamma_is_taken_on_both() {
     acts_on_both("moving_ricci");
+}
+
+/// The order for a step carries the weight of the dissipation (`[evolution] dissipation_weight`).
+#[test]
+fn the_dissipation_is_weighted_on_both() {
+    acts_on_both("moving_weighted");
+}
+
+/// Both of the last two together: they have their own bits in the kernels' flags.
+#[test]
+fn the_metrics_gamma_and_the_weight_act_together_on_both() {
+    acts_on_both("moving_ricci_weighted");
 }
 
 fn acts_on_both(name: &str) {

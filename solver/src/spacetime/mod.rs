@@ -25,6 +25,7 @@ internals! {
     mod algebraic;
     mod chi_floor;
     mod damping;
+    mod dissipation_weight;
     mod testbeds;
     mod boundary;
     mod cosmology;

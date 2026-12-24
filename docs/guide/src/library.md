@@ -109,7 +109,8 @@ let grid = Z4cGrid::new(17, 0.5, Z4cBoundary::Sommerfeld);
 
 `z4c::Z4cParams` holds what the right-hand side needs besides the state: the **formulation** (`Formulation::Z4c`,
 the default, `Ccz4`, `Z4cc` or `Bssn`), the constraint **damping** (`Damping { kappa1, kappa2, divide_by_lapse }`, default 0.02,
-0 and false; BSSN has none), the **gauge** (`Gauge { lapse, shift }`), the shift weight of the dissipation, and
+0 and false; BSSN has none), the **gauge** (`Gauge { lapse, shift }`), the shift weight of the dissipation,
+`dissipation_weight` (`DissipationWeight::One`, the default, or `SqrtChi`: its strength times √χ at each point),
 `impose_algebraic_constraints` (off by default: det γ̃ = 1 and tr Ã = 0 after every step), and `ricci_gamma` (Z4c only: `RicciGamma::Evolved`, the default, or `FromMetric`, the published form
 of one term of the Ricci tensor). The lapse is
 `Lapse::OnePlusLog` (the default), `Harmonic` or `Frozen`; the shift is `Shift::GammaDriver { eta, coefficient }`

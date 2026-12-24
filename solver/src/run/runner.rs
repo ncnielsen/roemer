@@ -530,13 +530,7 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
         // the finest level whose box holds the puncture (levels of chains: one box on each puncture); adaptive
         // levels are laid out at run time and not checked here
         let fixed = g.adaptive.as_ref().map_or(g.levels, |a| a.settings.from.max(1).min(g.levels));
-        let finest = (0..fixed).rev().find_map(|l| {
-            let h = g.spacing / (1u64 << l) as f64;
-            let chain = g.chains_from.is_some_and(|c| l >= c);
-            let half = (if chain { g.chain_points } else { g.points_of_level(l) } - 1) as f64 / 2.0 * h;
-            (chain || off(g.centre) < half).then_some((l, half))
-        });
-        if let Some((l, half)) = finest
+        if let Some((l, half)) = crate::run::coarse_holes::finest_box(g, *p, fixed)
             && r_h > half
         {
             return Err(format!(
@@ -888,6 +882,9 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
     }
     if rf.gauge.params.ricci_gamma == crate::spacetime::z4c::RicciGamma::FromMetric {
         s += "; conformal Ricci tensor with the Gamma computed from the metric (ricci_gamma = \"from-metric\")";
+    }
+    if rf.gauge.params.dissipation_weight == crate::spacetime::dissipation_weight::DissipationWeight::SqrtChi {
+        s += "; dissipation times sqrt(chi) at each point";
     }
     let dt = rf.evolution.courant * g.spacing;
     let end = crate::run::clock::end_beside(rf.evolution.t_end, 0.0, dt).map_or(String::new(), |e| format!("; the run ends at t = {e}"));
@@ -1281,6 +1278,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(crate::Error::run_file(e));
     }
+    crate::run::coarse_holes::warnings(rf).iter().for_each(|w| log(&format!("{name}: {w}")));
     let mut own = None;
     if rf.device.is_gpu() {
         let note = &mut |l: &str| log(&format!("{name}: {l}"));

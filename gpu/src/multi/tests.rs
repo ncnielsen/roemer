@@ -5,6 +5,7 @@
 
 mod between;
 mod damping;
+mod dissipation_weight;
 
 use super::cuts::Cuts;
 use super::*;

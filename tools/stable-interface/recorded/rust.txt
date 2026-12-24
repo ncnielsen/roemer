@@ -39,6 +39,7 @@ numerical-relativity: enum   numerical_relativity::run::runfile::InitialDataSpec
 numerical-relativity: enum   numerical_relativity::run::runfile::PunctureSolver #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::run::simulation::Integrator #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::DampingLimit
+numerical-relativity: enum   numerical_relativity::spacetime::z4c::DissipationWeight
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::DriverCoefficient
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::Lapse
@@ -443,6 +444,7 @@ numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cMatter.s: 
 numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cMatter.s_i: [f64; 3]
 numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cMatter.s_ij: [f64; 6]
 numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.damping: Damping
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.dissipation_weight: DissipationWeight
 numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.formulation: Formulation
 numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.gauge: Gauge
 numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.impose_algebraic_constraints: bool
@@ -802,6 +804,8 @@ numerical-relativity: fn     numerical_relativity::spacetime::z4c::DampingLoad::
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::DampingLoad::stop(self: &Self) -> Option<String>
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::DampingLoad::unstable(self: &Self) -> bool
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::DampingLoad::warning(self: &Self) -> Option<String>
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::DissipationWeight::name(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::DissipationWeight::parse(name: &str) -> Option<Self>
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Formulation::has_damping(self: Self) -> bool
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Formulation::name(self: Self) -> &str
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Formulation::parse(s: &str) -> Option<Self>
@@ -818,6 +822,7 @@ numerical-relativity: fn     numerical_relativity::spacetime::z4c::Shift::name(s
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::eta_or_default(self: &Self) -> f64
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_damping(self: Self, kappa1: f64, kappa2: f64) -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_damping_divided_by_lapse(self: Self, divide_by_lapse: bool) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_dissipation_weight(self: Self, dissipation_weight: DissipationWeight) -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_formulation(self: Self, formulation: Formulation) -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_gauge(self: Self, gauge: Gauge) -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_impose_algebraic_constraints(self: Self, impose_algebraic_constraints: bool) -> Self
@@ -944,6 +949,7 @@ numerical-relativity: impl   Clone for numerical_relativity::spacetime::matter::
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Damping
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::DampingLimit
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::DampingLoad
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::DissipationWeight
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::DriverCoefficient
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Gauge
@@ -1007,6 +1013,7 @@ numerical-relativity: impl   Copy for numerical_relativity::spacetime::matter::M
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Damping
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::DampingLimit
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::DampingLoad
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::DissipationWeight
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::DriverCoefficient
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Gauge
@@ -1104,6 +1111,7 @@ numerical-relativity: impl   Debug for numerical_relativity::spacetime::matter::
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Damping
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::DampingLimit
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::DampingLoad
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::DissipationWeight
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::DriverCoefficient
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Gauge
@@ -1137,6 +1145,7 @@ numerical-relativity: impl   Default for numerical_relativity::run::runfile::Pun
 numerical-relativity: impl   Default for numerical_relativity::run::runner::RunOptions
 numerical-relativity: impl   Default for numerical_relativity::spacetime::matter::Maxwell
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Damping
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::DissipationWeight
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::DriverCoefficient
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Gauge
@@ -1168,6 +1177,7 @@ numerical-relativity: impl   Eq for numerical_relativity::run::runfile::DeviceKi
 numerical-relativity: impl   Eq for numerical_relativity::run::runfile::PunctureSolver
 numerical-relativity: impl   Eq for numerical_relativity::run::simulation::Integrator
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::DampingLimit
+numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::DissipationWeight
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::DriverCoefficient
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::Lapse
@@ -1243,6 +1253,7 @@ numerical-relativity: impl   PartialEq for numerical_relativity::run::simulation
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Damping
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::DampingLimit
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::DampingLoad
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::DissipationWeight
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::DriverCoefficient
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Gauge
@@ -1307,6 +1318,7 @@ numerical-relativity: open   enum numerical_relativity::initial_data::boson_star
 numerical-relativity: open   enum numerical_relativity::initial_data::punctures::InitialLapse
 numerical-relativity: open   enum numerical_relativity::mesh::refinement_tree::FollowTarget
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::DampingLimit
+numerical-relativity: open   enum numerical_relativity::spacetime::z4c::DissipationWeight
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::DriverCoefficient
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Lapse
@@ -1351,7 +1363,7 @@ numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Dampin
 numerical-relativity: open   struct numerical_relativity::spacetime::z4c::DampingLoad (4 fields)
 numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Gauge (2 fields)
 numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Z4cMatter (4 fields)
-numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Z4cParams (6 fields)
+numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Z4cParams (7 fields)
 numerical-relativity: open   struct numerical_relativity::spacetime::z4c_grid::ConstraintReport (4 fields)
 numerical-relativity: open   struct numerical_relativity::spacetime::z4c_grid::PeriodicConstraints (4 fields)
 numerical-relativity: struct numerical_relativity::analysis::horizon::Horizon
@@ -1530,6 +1542,7 @@ numerical-relativity: use    numerical_relativity::run::simulation::Shift = crat
 numerical-relativity: use    numerical_relativity::spacetime::z4c::Damping = super::damping::Damping
 numerical-relativity: use    numerical_relativity::spacetime::z4c::DampingLimit = super::damping::DampingLimit
 numerical-relativity: use    numerical_relativity::spacetime::z4c::DampingLoad = super::damping::DampingLoad
+numerical-relativity: use    numerical_relativity::spacetime::z4c::DissipationWeight = super::dissipation_weight::DissipationWeight
 numerical-relativity: variant numerical_relativity::analysis::psi4::Psi4Vectors::Flat
 numerical-relativity: variant numerical_relativity::analysis::psi4::Psi4Vectors::Orthonormal
 numerical-relativity: variant numerical_relativity::analysis::psi4::Psi4Vectors::OrthonormalFrom(f64)
@@ -1618,6 +1631,8 @@ numerical-relativity: variant numerical_relativity::run::simulation::Integrator:
 numerical-relativity: variant numerical_relativity::spacetime::z4c::DampingLimit::LowStorageRk4
 numerical-relativity: variant numerical_relativity::spacetime::z4c::DampingLimit::Rk3
 numerical-relativity: variant numerical_relativity::spacetime::z4c::DampingLimit::Rk4
+numerical-relativity: variant numerical_relativity::spacetime::z4c::DissipationWeight::One
+numerical-relativity: variant numerical_relativity::spacetime::z4c::DissipationWeight::SqrtChi
 numerical-relativity: variant numerical_relativity::spacetime::z4c::DriverCoefficient::One
 numerical-relativity: variant numerical_relativity::spacetime::z4c::DriverCoefficient::ThreeQuarters
 numerical-relativity: variant numerical_relativity::spacetime::z4c::Formulation::Bssn

@@ -29,6 +29,7 @@ internals! {
     mod cards;
     mod checkpoint;
     mod clock;
+    mod coarse_holes;
     mod controller;
     mod drive;
     mod machine;

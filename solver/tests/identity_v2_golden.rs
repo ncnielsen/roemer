@@ -70,6 +70,7 @@ fn gauges() -> Vec<(String, String, &'static str)> {
     out.push(("gauge:ko-shift-weight".into(), "eta = 1.0\n".into(), "dissipation_shift_weight = \"8/3\"\n"));
     out.push(("gauge:ko-shift-weight/frozen".into(), "shift = \"frozen\"\n".into(), "dissipation_shift_weight = 1.5\n"));
     out.push(("gauge:algebraic-constraints".into(), "eta = 1.0\n".into(), "impose_algebraic_constraints = true\n"));
+    out.push(("gauge:dissipation-weight".into(), "eta = 1.0\n".into(), "dissipation_weight = \"sqrt-chi\"\n"));
     out
 }
 

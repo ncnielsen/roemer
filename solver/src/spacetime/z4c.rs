@@ -337,6 +337,7 @@ impl Formulation {
 pub type Scheme = Formulation;
 
 pub use super::damping::{Damping, DampingLimit, DampingLoad};
+pub use super::dissipation_weight::DissipationWeight;
 
 /// The lapse condition (run-file key `[gauge] lapse`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -487,7 +488,7 @@ impl Gauge {
 }
 
 /// Parameters of the Einstein evolution: formulation, constraint damping, gauge, and the shift-weighted dissipation.
-/// The default: Z4c, κ₁ = 0.02, κ₂ = 0, the moving-puncture gauge, no shift weight, the algebraic
+/// The default: Z4c, κ₁ = 0.02, κ₂ = 0, the moving-puncture gauge, no weights of the dissipation, the algebraic
 /// constraints not imposed.
 ///
 /// `Debug` prints these fields; the checkpoint identities print the gauge with five booleans, from
@@ -513,13 +514,16 @@ pub struct Z4cParams {
     /// Γ^k in the undifferentiated term of Z4c's conformal Ricci tensor (run-file key `[evolution] ricci_gamma`): the evolved
     /// one (default) or the metric's. The other formulations ignore it ([`RicciGamma::refused_with`]).
     pub ricci_gamma: RicciGamma,
+    /// What the dissipation's strength is multiplied by at each point (run-file key `[evolution] dissipation_weight`;
+    /// [`crate::spacetime::dissipation_weight`]): 1 (default) or √χ.
+    pub dissipation_weight: DissipationWeight,
 }
 
-/// As derived, with `impose_algebraic_constraints` and `ricci_gamma` only when they are not the default: texts and records of runs without it are those of
+/// As derived, with `impose_algebraic_constraints`, `ricci_gamma` and `dissipation_weight` only when they are not the default: texts and records of runs without it are those of
 /// earlier releases.
 impl std::fmt::Debug for Z4cParams {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let Self { formulation, damping, gauge, ko_shift_weight, impose_algebraic_constraints, ricci_gamma } = self;
+        let Self { formulation, damping, gauge, ko_shift_weight, impose_algebraic_constraints, ricci_gamma, dissipation_weight } = self;
         let mut s = f.debug_struct("Z4cParams");
         s.field("formulation", formulation).field("damping", damping).field("gauge", gauge).field("ko_shift_weight", ko_shift_weight);
         if *impose_algebraic_constraints {
@@ -527,6 +531,9 @@ impl std::fmt::Debug for Z4cParams {
         }
         if *ricci_gamma != RicciGamma::Evolved {
             s.field("ricci_gamma", ricci_gamma);
+        }
+        if *dissipation_weight != DissipationWeight::One {
+            s.field("dissipation_weight", dissipation_weight);
         }
         s.finish()
     }
@@ -582,6 +589,10 @@ impl Z4cParams {
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn ricci_gamma_from_metric(&self) -> bool {
         self.formulation == Formulation::Bssn || (self.formulation == Formulation::Z4c && self.ricci_gamma == RicciGamma::FromMetric)
+    }
+    /// With this weight of the dissipation.
+    pub fn with_dissipation_weight(self, dissipation_weight: DissipationWeight) -> Self {
+        Self { dissipation_weight, ..self }
     }
 
     /// The Gamma driver's η, or [`DEFAULT_ETA`] for a shift that has none (the kernels take a number either way and
@@ -1762,7 +1773,7 @@ mod tests {
         for f in 0..Z4C_FIELDS {
             adv[f] = (0..3).map(|k| u[Z_BETA + k] * du[k][f]).sum();
         }
-        let params = Z4cParams { formulation: Formulation::Z4c, damping: Damping::NONE, gauge: Gauge::frozen(), ko_shift_weight: 0.0, impose_algebraic_constraints: false, ricci_gamma: RicciGamma::Evolved };
+        let params = Z4cParams { formulation: Formulation::Z4c, damping: Damping::NONE, gauge: Gauge::frozen(), ko_shift_weight: 0.0, impose_algebraic_constraints: false, ricci_gamma: RicciGamma::Evolved, dissipation_weight: DissipationWeight::One };
         let rz = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params);
         let rb = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params.with_formulation(Formulation::Bssn));
 

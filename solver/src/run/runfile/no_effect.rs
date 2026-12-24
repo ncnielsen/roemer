@@ -36,13 +36,17 @@ pub(super) fn find(root: &toml::Table, rf: &RunFile) -> Vec<String> {
     if rf.gauge.params.damping.divide_by_lapse && rf.gauge.params.damping.kappa1 == 0.0 {
         found.push("[evolution.damping] divide_by_lapse has no effect with kappa1 = 0 (there is no damping to divide): leave it out, or give a kappa1".into());
     }
+    let p = &rf.gauge.params;
+    if p.dissipation_weight != Default::default() && rf.evolution.dissipation == 0.0 && p.ko_shift_weight == 0.0 && !rf.evolution.cowling {
+        found.push("[evolution] dissipation_weight has no effect with dissipation = 0 (there is no dissipation to weight): leave it out, or give a dissipation".into());
+    }
     // these kinds bring their own lapse and shift and have no others to choose from
     if given("gauge", "initial") && ["tov", "stars", "boson_star", "proca_star"].contains(&kind) {
         found.push(format!("[gauge] initial has no effect with kind = \"{kind}\": the run starts with the lapse and shift of the initial data; leave it out"));
     }
     if rf.evolution.cowling {
         let gauge = ["lapse", "shift", "eta"].map(|k| ("gauge", k));
-        let evolution = ["formulation", "damping", "dissipation", "dissipation_shift_weight", "impose_algebraic_constraints", "ricci_gamma"].map(|k| ("evolution", k));
+        let evolution = ["formulation", "damping", "dissipation", "dissipation_shift_weight", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight"].map(|k| ("evolution", k));
         for (t, k) in gauge.into_iter().chain(evolution) {
             if given(t, k) {
                 found.push(format!("[{t}] {k} has no effect with [evolution] cowling = true (the spacetime is not evolved): leave it out"));
@@ -153,6 +157,7 @@ mod tests {
     fn keys_without_effect_are_refused_by_name() {
         let refined = with(STAR, "grid", "levels = 2");
         let cowling = with(&refined, "evolution", "cowling = true");
+        let undamped = with(&refined, "evolution", "dissipation = 0.0");
         let two = HOLE.replace("[gauge]\ninitial", "[[initial_data.puncture]]\nmass = 1.0\nposition = [1.05, 0.05, 0.05]\n[gauge]\ninitial");
         let mhd = with(&refined, "fluid", "mhd = true");
         let tracers = |keys: &str| with(STAR, "observe", &format!("[[observe]]\nkind = \"tracers\"\n{keys}"));
@@ -181,6 +186,11 @@ mod tests {
             (&cowling, "evolution", "impose_algebraic_constraints = true", "[evolution] impose_algebraic_constraints"),
             (&cowling, "evolution", "impose_algebraic_constraints = false", "[evolution] impose_algebraic_constraints"),
             (&cowling, "evolution", "ricci_gamma = \"evolved\"", "[evolution] ricci_gamma"),
+            (&cowling, "evolution", "dissipation_weight = \"sqrt-chi\"", "[evolution] dissipation_weight"),
+            (&cowling, "evolution", "dissipation_weight = \"one\"", "[evolution] dissipation_weight"),
+            (&undamped, "evolution", "dissipation_weight = \"sqrt-chi\"", "[evolution] dissipation_weight"),
+            (&cowling, "evolution", "ricci_gamma = \"from-metric\"\ndissipation_weight = \"sqrt-chi\"", "[evolution] ricci_gamma"),
+            (&undamped, "evolution", "ricci_gamma = \"from-metric\"\ndissipation_weight = \"sqrt-chi\"", "[evolution] dissipation_weight"),
             (STAR, "fluid", "prolongation = \"mc\"", "[fluid] prolongation"),
             (&mhd, "fluid", "p_cut = 0.1", "[fluid] p_cut"),
             (&mhd, "fluid", "n_s = 1", "[fluid] n_s"),
@@ -214,6 +224,10 @@ mod tests {
             (HOLE, "evolution", "impose_algebraic_constraints = false"),
             (HOLE, "evolution", "ricci_gamma = \"evolved\""),
             (&refined, "evolution", "ricci_gamma = \"from-metric\""),
+            (&refined, "evolution", "dissipation_weight = \"sqrt-chi\""),
+            (&undamped, "evolution", "dissipation_weight = \"sqrt-chi\"\ndissipation_shift_weight = 1.0"),
+            (HOLE, "evolution", "dissipation_weight = \"one\""),
+            (&refined, "evolution", "ricci_gamma = \"from-metric\"\ndissipation_weight = \"sqrt-chi\""),
             (&refined, "fluid", "prolongation = \"mc\""),
             (&refined, "observe", "centre = [0.5, 0.0, 0.0]\nfast_below_lapse = 0.5\nfast_every = 0.5"),
             (&two, "observe", "max_separation = 3.0\nretry_shrink = 0.9\nlevel = 2"),

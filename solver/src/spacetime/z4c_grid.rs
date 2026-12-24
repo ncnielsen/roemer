@@ -867,12 +867,18 @@ impl Z4cGrid {
                     }
                     let r = z4c_rhs_with_floor(&u, &d, &adv, &matter, params, chi_floor.unwrap_or(crate::spacetime::z4c::CHI_FLOOR));
                     row[..F].copy_from_slice(&r);
+                    // the weight of the dissipation, 1 unless asked for (spacetime::dissipation_weight): of the whole σ,
+                    // for the matter's fields too; the GPU kernel z4c_rhs_point repeats the operations below
+                    let weight = params.dissipation_weight.at(u[Z_CHI]);
+                    if weight == 0.0 {
+                        continue;
+                    }
                     if params.ko_shift_weight != 0.0 {
                         // shift-weighted (Carroll et al. 2026, arXiv:2612.25040, Eq. 45, per direction as their
                         // Sec. V.5.3 says for three dimensions): σ_a = σ₀ + c_p |β^a| along axis a, with β of this
                         // stage; Σ_a σ_a h⁵ (D₊D₋)³_a / 64. The GPU kernel z4c_rhs_point repeats these operations.
                         let w = params.ko_shift_weight;
-                        let sig = [eps_ko + w * beta[0].abs(), eps_ko + w * beta[1].abs(), eps_ko + w * beta[2].abs()];
+                        let sig = [0, 1, 2].map(|a: usize| (eps_ko + w * beta[a].abs()) * weight);
                         for (f, rv) in row.iter_mut().enumerate() {
                             let mut s = 0.0;
                             for a in 0..3 {
@@ -884,7 +890,7 @@ impl Z4cGrid {
                         }
                     } else if eps_ko != 0.0 {
                         // σ h⁵ (D₊D₋)³ / 64 = σ/(64 h) × stencil sum.
-                        let scale = eps_ko / (64.0 * self.h);
+                        let scale = eps_ko / (64.0 * self.h) * weight;
                         for (f, rv) in row.iter_mut().enumerate() {
                             let mut s = 0.0;
                             for a in 0..3 {

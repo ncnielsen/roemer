@@ -68,6 +68,7 @@ identity key criterion
 identity key densities
 identity key dissipation
 identity key dissipation_shift_weight
+identity key dissipation_weight
 identity key divide_by_lapse
 identity key driver_unit
 identity key e_mag

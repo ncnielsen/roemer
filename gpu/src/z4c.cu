@@ -373,7 +373,7 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
                         double kappa1, double kappa2, double eta, int evolve_lapse, int harmonic,
                         int evolve_shift, double* r, double chi_floor = CHI_FLOOR) {
     // the flag word `harmonic` is harmonic + 2 × scheme (0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN) + 8 × (κ₁ divided by the lapse)
-    // + 32 × (Z4c with the Γ̃^i of the metric in the undifferentiated term of the Ricci tensor)
+    // + 16 × (the dissipation times √χ: ko_weight) + 32 × (Z4c with the Γ̃^i of the metric in the undifferentiated term of the Ricci tensor)
     int divide_by_lapse = (harmonic >> 3) & 1;
     int ricci_from_metric = (harmonic >> 5) & 1;
     int scheme = (harmonic >> 1) & 3;
@@ -665,6 +665,12 @@ struct Stored { int x, y, z, nx, ny, nz; };  // its first point and its size
 #define STORED_INDEX(ix, iy, iz, b, n) (((long)((ix) - b.x) * b.ny + ((iy) - b.y)) * b.nz + ((iz) - b.z))
 #define STORED_STRIDES(b, n) {(long)b.ny * b.nz, (long)b.nz, 1}
 #endif
+// DissipationWeight::at of the flag word `harmonic` (z4c_rhs) at a point with this χ: 1, or √χ, and 0 where χ is not positive
+__device__ __forceinline__ double ko_weight(int harmonic, double chi) {
+    if (!((harmonic >> 4) & 1)) return 1.0;
+    return chi > 0.0 ? sqrt(chi) : 0.0;
+}
+
 // chi_floor > 0: the floor of chi of a cosmological run, for the spacetime and in the metric its fluid is given
 // (Z4cGrid::rhs_with_floor); 0: the spacetime takes CHI_FLOOR, the matter chi as it is.
 __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz,
@@ -746,13 +752,15 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
     }
     double out[NZ4C];
     z4c_rhs(uu, d, adv, mt, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, out, chi_floor > 0.0 ? chi_floor : CHI_FLOOR);
-    double scale = eps_ko / (64.0 * h);
+    double weight = ko_weight(harmonic, uu[CHI]);
+    double scale = eps_ko / (64.0 * h) * weight;
     // shift-weighted dissipation (Z4cGrid::rhs): σ_a = σ₀ + c_p |β^a| along axis a
     double sig[3];
-    for (int a = 0; a < 3; a++) sig[a] = eps_ko + ko_shift * fabs(beta[a]);
+    for (int a = 0; a < 3; a++) sig[a] = (eps_ko + ko_shift * fabs(beta[a])) * weight;
     for (int f = 0; f < nf; f++) {
         double rv = f < NZ4C ? out[f] : m_out[f - NZ4C];
-        if (ko_shift != 0.0) {
+        if (weight == 0.0) {  // no dissipation at this point
+        } else if (ko_shift != 0.0) {
             double s = 0.0;
             long q = Q(f);
             for (int a = 0; a < 3; a++) {

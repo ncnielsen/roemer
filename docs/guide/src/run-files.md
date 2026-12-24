@@ -125,6 +125,7 @@ courant = 0.25           # dt = courant × spacing (coarsest level)
 dissipation = 0.1        # a black hole needs at least 10 cells per mass, or it can start to move by itself (below)
 # dissipation_shift_weight = "8/3"   # optional: dissipation σ₀ + c_p|βⁱ| along xⁱ (below); off when not given
 formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc" or "bssn"
+# dissipation_weight = "sqrt-chi"      # optional: the dissipation times √χ at each point (below); "one" when not given
 # impose_algebraic_constraints = true   # optional: det γ̃ = 1 and tr Ã = 0 after every step (below); false when not given
 # ricci_gamma = "from-metric"   # optional, z4c only: the published form of one term of the Ricci tensor (below); "evolved" when not given
 
@@ -576,7 +577,7 @@ point: the huge values next to it blow the gauge up in the first steps (a punctu
 from a point, h = 0.125, crashed by t = 0.375; from 0.5 cells on it ran); the pre-collapsed lapse has no such limit.
 
 **Keys that would change nothing** are refused by name when a format-3 file is read: `follow_from` without `follow`; `eta`
-without the Gamma driver; the gauge, `formulation`, `damping`, the dissipation, `impose_algebraic_constraints` and `ricci_gamma` with `cowling = true`; `[gauge] initial` for
+without the Gamma driver; the gauge, `formulation`, `damping`, the dissipation and its weights, `impose_algebraic_constraints` and `ricci_gamma` with `cowling = true`; `dissipation_weight = "sqrt-chi"` without a dissipation; `[gauge] initial` for
 `tov`, `stars`, `boson_star` and `proca_star`, which bring their own lapse and shift; a grid `centre` other than the origin and
 `prolongation` for a star on one level; `lapse_at_puncture` with an `xcts` star, or without the solve's own lapse; `p_cut` and `n_s` without an initial magnetic
 field; `threshold` with `criterion = "none"`; an observer's `level` that the grid does not have; the `horizon` observer's
@@ -626,6 +627,20 @@ stencil carries; the paper's runs with the weight used centred (compact) advecti
 weight did not lower the constraints near the horizon: H_rms in the shell 1 ≤ r ≤ 1.8 stayed within 4 % up to t = 5
 and was 2–18 % higher at t = 6–8. The key is part of the numerics, so a branch
 may switch it on or off.
+
+**Less dissipation inside a black hole** (`[evolution] dissipation_weight = "sqrt-chi"`; `"one"`, the default, is the plain dissipation): the strength
+of the Kreiss–Oliger dissipation is multiplied by √χ at every point and Runge–Kutta stage, and is 0 where χ is not positive. √χ goes to 0 at a puncture and to 1
+far away (it is the W of arXiv:2404.01137, whose Eq. 20 weights the dissipation in the same way). It is meant for a black hole with few cells, which the plain
+dissipation can set in motion ([Resolution of a black hole](black-holes.md#resolution-of-a-black-hole)). What to know:
+- With `dissipation_shift_weight` the whole σᵢ = σ₀ + c_p |βⁱ| is multiplied.
+- It acts on all variables of the spacetime and on matter fields on the same points (electromagnetic, scalar and Proca fields), which get the same
+  dissipation as the spacetime. The fluid of stars and of cosmological runs has no such dissipation and is not touched.
+- The outer band of the grid has no dissipation, with or without the key.
+- In a cosmological run χ falls as 1/a², so the dissipation falls as 1/a everywhere, not only in a collapsing region. Where χ > 1 it is stronger than the plain one.
+- It works with all four formulations and every kind of run on the processor and the GPU (several cards and RAM expansion included; on cards tested in
+  emulation only). `formulation = "gh"` and `"sgb"` have no χ and refuse the key, and so does `cowling = true`.
+- **Not measured yet:** its effect on gravitational waves, on the noise at the edges of refinement boxes, and on a binary.
+- The key is part of the numerics: a checkpoint of a run without it does not resume with it, but a branch may switch it on or off.
 
 **The algebraic constraints** (`[evolution] impose_algebraic_constraints`, `false` by default): the conformal metric has det γ̃ = 1 and
 the conformal extrinsic curvature is trace-free by definition, but the discretised equations keep that only up to truncation error, and
@@ -714,7 +729,7 @@ The branch starts from the checkpoint's state at its time and evolves with the n
 available for every kind of run: black holes (vacuum runs), stars on one level and stars on refined levels, on the
 processor and the GPU alike.
 
-- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `courant` and `t_end`, and `[device]`; the
+- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `dissipation_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `courant` and `t_end`, and `[device]`; the
   `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
   `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`, `divide_by_lapse`). Observers
   may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on

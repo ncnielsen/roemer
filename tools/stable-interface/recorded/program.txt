@@ -48,6 +48,7 @@ option   cluster/src/lib.rs: --help
 option   roemer/src/cli.rs: --again
 option   roemer/src/cli.rs: --computers
 option   roemer/src/cli.rs: --data
+option   roemer/src/cli.rs: --dissipation-weight
 option   roemer/src/cli.rs: --divide-by-lapse
 option   roemer/src/cli.rs: --every
 option   roemer/src/cli.rs: --from
