@@ -152,7 +152,7 @@ roemer assist --listen 192.168.1.2:4040 --from 192.168.1.1
 run. The second needs the same version of Roemer, but no run file and no disk: it keeps only its blocks on its card, and
 the first computer writes all output and checkpoints. The first computer calls before it computes the initial data, so
 a wrong address or another version shows at once. `roemer assist` serves one run; with `--again` it then waits
-for the next. The two cards may differ, in speed and in memory: both are taken into account when the blocks are shared.
+for the next, also after the cable was out: if its address went away with the cable, it says so and listens again when the address is back. The two cards may differ, in speed and in memory: both are taken into account when the blocks are shared.
 
 > **The connection is neither encrypted nor signed.** Use a direct cable or a network you trust. The helper listens
 > on the one address you give, takes one connection, and only from the address given with `--from`.

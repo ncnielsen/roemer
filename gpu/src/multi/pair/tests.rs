@@ -228,6 +228,31 @@ fn callers_that_do_not_belong_are_refused() {
         assert!(e.contains(says) && e.contains("install the same"), "{e}");
         assert!(second.join().unwrap().unwrap_err().contains(says));
     }
+    // a build with another wire format, before its greeting is looked at (which has the right version of the program): refused by name on
+    // both sides, as caller and as the one called
+    let wrong = super::super::link::WIRE - 1;
+    let another = move |mut socket: TcpStream| {
+        use std::io::{Read, Write};
+        let mut own = [0; 32];
+        socket.read_exact(&mut own).unwrap();
+        assert_eq!(u16::from_le_bytes([own[4], own[5]]), super::super::link::WIRE, "it must learn this build's version");
+        // (its header is otherwise whole; the checksum of the other version is not looked at)
+        own[4..6].copy_from_slice(&wrong.to_le_bytes());
+        socket.write_all(&own).unwrap();
+        socket
+    };
+    let refused = |e: String| assert!(e.contains("the other computer (127.0.0.1:") && e.contains(&format!("version {wrong} of the wire format")) && e.contains("install the same Roemer on both"), "{e}");
+    let here = assistant("127.0.0.1");
+    let to = here.address().unwrap();
+    let second = std::thread::spawn(move || here.one_run(&Cards::default(), Patience::default(), &mut |_| ()));
+    let open = another(TcpStream::connect(to).unwrap());
+    refused(second.join().unwrap().unwrap_err());
+    drop(open);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let to = listener.local_addr().unwrap();
+    let old = std::thread::spawn(move || another(listener.accept().unwrap().0));
+    refused(Partner::call(&Cards { computers: vec![to.to_string()], ..Cards::default() }, Patience::default(), &mut |_| ()).unwrap_err());
+    drop(old.join().unwrap());
     let here = assistant("127.0.0.1");
     let to = here.address().unwrap();
     let second = std::thread::spawn(move || here.one_run(&Cards::default(), Patience::default(), &mut |_| ()));

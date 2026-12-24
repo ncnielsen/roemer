@@ -18,8 +18,10 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-/// The version of the format below; both computers must have the same.
-pub(super) const WIRE: u16 = 1;
+/// The version of what the two computers say to each other: raise it with every change of the header below or of what is in a message
+/// (`pair`: the greeting, the invitation, the orders; `measure`: the numbers). Every message begins with it and it is checked before
+/// anything else, so that each side refuses another build by name. 2: the greeting's answer says what memory is free.
+pub(super) const WIRE: u16 = 2;
 /// Values in one message at most: 4 MB.
 pub(super) const SLICE: usize = 1 << 19;
 /// Long transfers wait for the other side after this many slices, so that neither piles them up in memory.
@@ -416,6 +418,10 @@ impl Link {
         socket.set_read_timeout(Some(patience.life.min(Duration::from_millis(500)))).map_err(io)?;
         let pool = Pool { ctx, free: Mutex::default(), made: AtomicUsize::new(0) };
         let shared = Arc::new(Shared { socket, writing: Mutex::new(()), pool, patience, closing: AtomicBool::new(false), sent: AtomicUsize::new(0), received: AtomicUsize::new(0) });
+        // (before anything is read: another build is told this one's version even if its own is refused at once; whether it could be sent
+        // the reader finds out)
+        let life = Header { kind: Kind::Life, number: 0, tag: 0, bytes: 0, crc: 0 };
+        let _ = shared.write(&life, &[]);
         let ((out, jobs), (put, in_)) = (channel(), channel());
         let start = |name: &str, f: Box<dyn FnOnce() + Send>| std::thread::Builder::new().name(name.into()).spawn(f).map_err(io);
         let (w, r, l, put_w) = (shared.clone(), shared.clone(), shared.clone(), put.clone());
@@ -436,8 +442,11 @@ impl Link {
             let _ = r.socket.shutdown(Shutdown::Both);
         };
         let life = move || {
-            while !l.closing.load(Ordering::Relaxed) && l.write(&Header { kind: Kind::Life, number: 0, tag: 0, bytes: 0, crc: 0 }, &[]).is_ok() {
+            while !l.closing.load(Ordering::Relaxed) {
                 std::thread::park_timeout(l.patience.life);
+                if l.closing.load(Ordering::Relaxed) || l.write(&life, &[]).is_err() {
+                    break;
+                }
             }
         };
         let threads = vec![start("link writer", Box::new(writer))?, start("link life", Box::new(life))?, start("link reader", Box::new(reader))?];
