@@ -245,7 +245,7 @@ on the coarsest level (spacing 2), 25 cells inside its face, and does not have t
 **So the plan as first written holds: all five spheres, r = 25 to 45, in both runs**, and `tools/headon_energy.py` is again the file from before. Said beside the verdict: r = 45 lies on twice the spacing of the other four (in both runs alike), and the energy
 from r = 25 to 40 alone, reported, not judged. What the amendment says about the holes' resolution, their centre and the merger times stays.
 
-# Amendment, 24 December 2026, 12:20: a third spacing for the migration (check 6), for 0.16
+# Amendment, 24 December 2026, 12:06: a third spacing for the migration (check 6), for 0.16
 
 Written after the second judgement (0.25 and 0.2: not resolved) and before anything at 0.15 has run. **Not started, not queued:** it waits until the options of 0.16 and the repair of the lost rest mass are decided, since both can change this star. **The marks 6a and 6b are the same, to the digit.**
 
