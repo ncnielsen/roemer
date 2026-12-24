@@ -286,6 +286,7 @@ impl On<'_> {
         unsafe { l.launch(blocks(points)) }.map_err(err)?;
         let (start, x, out) = of_stage(&mut b.z, k);
         let (n, band, nf, newrad) = (self.bx.n as i32, BAND as i32, NF as i32, (p.newrad && !self.refined) as i32);
+        stage::reads_what_is_stored(&b.spot.stored, &b.region, self.bx.n, newrad != 0)?;
         let stage::Equations { flags: gauge, numbers, eps_ko, .. } = &p.equations;
         let mut l = s.launch_builder(&f.stage);
         l.arg(x).arg(start).arg(x).arg(out).arg(&b.w);

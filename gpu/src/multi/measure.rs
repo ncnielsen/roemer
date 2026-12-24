@@ -2,7 +2,7 @@
 //! block kernels themselves on small blocks, copies by the route a border takes, and what the driver and the system say is
 //! free. Cards are timed also when all have the same name: one may be shared, slowed or hot.
 
-use super::cuts::{Brick, Cuts};
+use super::cuts::{Brick, Cuts, MIN_POINTS};
 use super::here::Here;
 use super::layout::{BoxAt, Interpolation, LevelPlan};
 use super::link::{Kind, Link, Tag, What};
@@ -143,9 +143,10 @@ fn speed(card: &Card, nf: usize, budget: f64) -> Result<CardTimings, String> {
 
 /// Run both kernels of a stage once. The driver sets their stack aside at their first launch and keeps it: after this the card's free
 /// memory is what a run can have.
-fn first_launches(card: &Card, nf: usize) -> Result<(), String> {
+pub(super) fn first_launches(card: &Card, nf: usize) -> Result<(), String> {
     Sample::new(card, nf, SMALL_SIDES[0])?.launch(card, 128)?;
-    Sample::of_box(card, nf, SMALL_SIDES[0])?.launch(card, 128)?;
+    // (a whole box needs more points than a block, which has a halo)
+    Sample::of_box(card, nf, SMALL_SIDES[0].max(MIN_POINTS))?.launch(card, 128)?;
     card.synchronize()
 }
 

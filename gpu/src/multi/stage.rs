@@ -45,6 +45,41 @@ pub(super) struct Numbers {
     pub c_acc: f64,
 }
 
+/// An error if a stage at `points` of a box of `n` points per side would read outside `stored`, which no card reports: inside the box
+/// the stencils reach [`HALO`] points; in its outer band (z4c.cu, `d1_axis`) 2, or the first or last five; with `newrad` a band point
+/// also takes the rate at its nearest inner point. Axis by axis, so that it costs nothing beside a launch.
+pub(super) fn reads_what_is_stored(stored: &Brick, points: &Brick, n: usize, newrad: bool) -> Result<(), String> {
+    if points.points() == 0 {
+        return Ok(());
+    }
+    let (inner, n_signed) = (BAND..n.saturating_sub(BAND), n as isize);
+    let reach = |i: usize| {
+        let i_signed = i as isize;
+        let from = |i: isize| (i - HALO as isize, i + HALO as isize);
+        if inner.contains(&i) {
+            return from(i_signed);
+        }
+        let (lo, hi) = (0.max(i_signed - 2).min(n_signed - 5), (n_signed - 1).min(i_signed + 2).max(4));
+        // (z4c.cu, `clamp_band`)
+        let (a, b) = from(if i < BAND { BAND as isize } else { n_signed - BAND as isize - 1 });
+        if newrad { (lo.min(a), hi.max(b)) } else { (lo, hi) }
+    };
+    for a in 0..3 {
+        // what is read furthest down and up is read by one of the outermost points of the band or of the inside
+        let ends = [points.lo[a], points.hi[a] - 1, BAND, n.saturating_sub(BAND + 1), n.saturating_sub(BAND)];
+        for i in ends.into_iter().filter(|i| (points.lo[a]..points.hi[a]).contains(i)) {
+            let (lo, hi) = reach(i);
+            if lo < stored.lo[a] as isize || hi >= stored.hi[a] as isize {
+                return Err(format!(
+                    "a stage of a box of {n} points per side, at the points {:?} to {:?}, would read the points {lo} to {hi} of axis {a}, of which {} to {} are stored",
+                    points.lo, points.hi.map(|h| h - 1), stored.lo[a], stored.hi[a] - 1
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Where a launch computes: `points` of a block that stores `stored` of box `bx`, in groups of `threads`.
 pub(super) struct Launch<'a> {
     pub stored: &'a Brick,
@@ -59,6 +94,7 @@ impl Launch<'_> {
     /// From the stage state x and the step's start state y to `out`; `acc` and the NewRad weights `w` hold `points` only.
     #[allow(clippy::too_many_arguments)]
     pub fn run(&self, card: &Card, s: &Numbers, x: &CudaView<f64>, y: &CudaView<f64>, out: &mut CudaViewMut<f64>, acc: &mut CudaViewMut<f64>, w: &CudaView<f64>) -> Result<(), String> {
+        reads_what_is_stored(self.stored, self.points, self.bx.n, self.newrad)?;
         let (n, band, nf) = (self.bx.n as i32, BAND as i32, self.nf as i32);
         let Equations { flags, numbers: kn, eps_ko, .. } = &s.equations;
         let (newrad, st) = (self.newrad as i32, s.stage as i32);
@@ -233,6 +269,83 @@ mod tests {
             out.iter().filter(|o| **o).count()
         }).sum::<usize>();
         all as f64 / groups as f64
+    }
+
+    /// Whether a launch is refused, against the stencils of each of its points as the kernels have them.
+    #[test]
+    fn a_stage_that_reads_outside_its_block_is_refused() {
+        // the points on one axis that point i of n reads
+        let read = |i: isize, n: isize, newrad: bool| -> Vec<isize> {
+            let near = |i: isize, r: isize| (i - r..=i + r).collect::<Vec<_>>();
+            let b = BAND as isize;
+            if i >= b && i < n - b {
+                return near(i, 3);
+            }
+            let mut all = if i < 2 { (0..5).collect() } else if i >= n - 2 { (n - 5..n).collect() } else { near(i, 2) };
+            if newrad {
+                all.extend(near(if i < b { b } else { n - b - 1 }, 3));
+            }
+            all
+        };
+        let (mut refused, mut taken) = (0, 0);
+        for n in 1..=14usize {
+            for (from, to) in (0..n).flat_map(|a| (a + 1..=n).map(move |b| (a, b))) {
+                for (first, end) in (0..=from).flat_map(|a| (to..=n).map(move |b| (a, b))) {
+                    for newrad in [false, true] {
+                        let fits = (from..to).all(|i| read(i as isize, n as isize, newrad).into_iter().all(|j| j >= first as isize && j < end as isize));
+                        // on each axis alone, the others whole
+                        for a in 0..3 {
+                            let brick = |lo, hi| {
+                                let mut b = Brick { lo: [10; 3], hi: [11; 3] };
+                                (b.lo[a], b.hi[a]) = (lo, hi);
+                                b
+                            };
+                            if n < 14 && a > 0 {
+                                continue;
+                            }
+                            let (mut stored, mut points) = (brick(first, end), brick(from, to));
+                            for other in (0..3).filter(|o| *o != a) {
+                                // (as this axis, or a box of 14 points, all of it stored)
+                                (stored.lo[other], stored.hi[other]) = if n < 14 { (first, end) } else { (0, 14) };
+                                (points.lo[other], points.hi[other]) = if n < 14 { (from, to) } else { (0, 14) };
+                            }
+                            let found = reads_what_is_stored(&stored, &points, n, newrad);
+                            assert_eq!(found.is_ok(), fits, "{n} points, {from}..{to} of {first}..{end}, newrad {newrad}: {found:?}");
+                            if fits { taken += 1 } else { refused += 1 }
+                        }
+                    }
+                }
+            }
+        }
+        println!("{taken} launches taken, {refused} refused, as their points say");
+        assert!(taken > 1000 && refused > 1000);
+        // every block of every cut there can be
+        use crate::multi::cuts::{Cuts, MIN_POINTS};
+        for n in 7..=70 {
+            for k in 1..=Cuts::most(n) {
+                for own in Cuts::in_pieces(n, [k; 3]).blocks() {
+                    let stored = Brick { lo: own.lo.map(|v| v.saturating_sub(HALO)), hi: own.hi.map(|v| (v + HALO).min(n)) };
+                    reads_what_is_stored(&stored, &own, n, true).unwrap();
+                }
+            }
+        }
+        assert!(MIN_POINTS > 2 * BAND);
+    }
+
+    /// The box whose inner point's stencils end outside it, and the smallest that holds them; and what is launched before a run.
+    #[test]
+    fn a_box_too_small_for_its_stencils_is_refused_by_name() {
+        let cards = crate::multi::BlockedTree::ready(crate::multi::tests::open(1).unwrap(), &crate::default_z4c_source(), 0).unwrap();
+        let card = cards.iter().next().unwrap();
+        for nf in [22, 24] {
+            let e = Sample::of_box(card, nf, 6).unwrap().launch(card, 128).unwrap_err();
+            println!("{e}");
+            assert!(e.contains("a box of 6 points per side") && e.contains("0 to 5 are stored"), "{e}");
+            Sample::of_box(card, nf, 7).unwrap().launch(card, 128).unwrap();
+            Sample::new(card, nf, 1).unwrap().launch(card, 128).unwrap();
+            crate::multi::measure::first_launches(card, nf).unwrap();
+        }
+        card.synchronize().unwrap();
     }
 
     /// Q-b: the timed blocks divide as a run does, and flat space does not.
