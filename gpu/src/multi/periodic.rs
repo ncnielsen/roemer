@@ -302,6 +302,8 @@ impl BlockedPeriodic {
     /// Stage k at time τ of every block: what needs nothing from another card, then (`late`) the rest.
     fn compute(&mut self, k: usize, late: bool, numbers: &stage::Numbers, tau: f64) -> Result<(), String> {
         let fluid = self.nf > Z4C_FIELDS;
+        // (0: no cosmological floor of χ)
+        let floor = self.gauge.map_or(0.0, |g| g.chi_floor(tau));
         for b in &mut self.blocks {
             let (card, kernels) = (&self.cards[b.spot.card], &self.kernels[b.spot.card]);
             let [start, first, second] = &mut b.states;
@@ -327,6 +329,7 @@ impl BlockedPeriodic {
                 stored.iter().chain(&points).for_each(|v| {
                     l.arg(v);
                 });
+                l.arg(&floor);
                 unsafe { l.launch(threads(brick)) }.map_err(err)?;
             }
             let mut before = 0;
@@ -350,7 +353,7 @@ impl BlockedPeriodic {
                 l.arg(&n).arg(&nf).arg(&self.h).arg(eps_ko);
                 l.arg(&kn[0]).arg(&kn[1]).arg(&kn[2]).arg(&kn[3]);
                 l.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]);
-                l.arg(&with_fluid).arg(&lapse).arg(&c[0]).arg(&c[1]).arg(&c[2]);
+                l.arg(&with_fluid).arg(&lapse).arg(&c[0]).arg(&c[1]).arg(&c[2]).arg(&floor);
                 l.arg(&st).arg(&numbers.c_out).arg(&numbers.c_acc);
                 unsafe { l.launch(threads(piece)) }.map_err(err)?;
             }

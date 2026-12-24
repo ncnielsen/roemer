@@ -99,3 +99,17 @@ hole kappa1=0.02: to t=20, finite True; H_rms at the end 6.242e-02 plain, 6.385e
 star kappa1=0.02: to t=200, finite True; H_rms at the end 1.678e-04 plain, 1.813e-04 divided; ratio at the outputs 0.993 (t=10) .. 2.121 (t=130)
    largest change of the central density 1.5539e-01 plain, 1.5364e-01 divided, ratio 0.989
    -> PASS
+
+== judge_rho8.py, shifted (marks 4a, 4b)
+largest difference of the lapse up to T, % of the wave, rho = 1, 2, 4, 8; ratio 2:4, 4:8; order 4:8
+100 7.196 0.463 0.027 0.015 16.9 1.8 0.87
+200 41.563 2.834 0.182 0.019 15.5 9.8 3.30
+300 55.237 9.949 0.604 0.031 16.5 19.2 4.26
+400 78.887 23.533 1.341 0.083 17.6 16.1 4.01
+500 108.086 41.044 3.330 0.197 12.3 16.9 4.08
+600 144.911 43.496 5.674 0.356 7.7 15.9 3.99
+700 209.155 43.496 8.227 0.529 5.3 15.5 3.96
+800 286.320 53.787 14.772 1.053 3.6 14.0 3.81
+900 394.351 64.823 24.339 1.431 2.7 17.0 4.09
+1000 619.538 78.678 33.419 2.216 2.4 15.1 3.91
+4a to T=1000: 2.22 % (mark 5 %) -> PASS | 4b order 3.91 (mark 3.5 to 4.5) -> PASS

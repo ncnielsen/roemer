@@ -8,7 +8,7 @@
 
 use crate::spacetime::boundary::{coord, sommerfeld_rhs, sommerfeld_rhs_newrad, RadiativeField};
 use crate::spacetime::z4c::{
-    advect_upwind4, from_adm, inverse, sym6, z4c_rhs, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA,
+    advect_upwind4, from_adm, inverse, sym6, z4c_rhs_with_floor, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA,
     Z_AT, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA,
 };
 use rayon::prelude::*;
@@ -539,6 +539,11 @@ impl Z4cGrid {
         let fields = self.data.len() / self.dims().iter().product::<usize>();
         crate::spacetime::chi_floor::FloorCount::of(self.data.iter().skip(Z_CHI).step_by(fields).copied())
     }
+
+    /// [`Self::chi_floor`] for another floor than [`crate::spacetime::z4c::CHI_FLOOR`].
+    pub fn chi_floor_of(&self, floor: f64) -> crate::spacetime::chi_floor::FloorCount {
+        crate::spacetime::chi_floor::FloorCount::below(floor, self.data.iter().skip(Z_CHI).step_by(self.stride).copied())
+    }
     pub fn raw_mut(&mut self) -> &mut [f64] { &mut self.data }
 
     /// Coordinate of index i: x = i·h (periodic, period n·h) or grid-centred.
@@ -719,6 +724,12 @@ impl Z4cGrid {
     /// The right-hand side of the evolution (point-major, like the data);
     /// public as the reference for the GPU port.
     pub fn rhs(&self, params: &Z4cParams, eps_ko: f64) -> Vec<f64> {
+        self.rhs_with_floor(params, eps_ko, None)
+    }
+
+    /// [`Self::rhs`] with χ taken no smaller than `chi_floor`, also in the metric the matter is given. `None`: the spacetime
+    /// takes [`crate::spacetime::z4c::CHI_FLOOR`], and the matter χ as it is.
+    pub fn rhs_with_floor(&self, params: &Z4cParams, eps_ko: f64, chi_floor: Option<f64>) -> Vec<f64> {
         let n = self.n;
         let [_, ny, nz] = self.dims;
         let ranges = [self.interior_axis(0), self.interior_axis(1), self.interior_axis(2)];
@@ -777,7 +788,7 @@ impl Z4cGrid {
                     if let Some(m) = self.matter.as_deref() {
                         // Physical metric and its derivatives from the conformal variables:
                         // γ_ij = γ̃_ij/χ, ∂_kγ_ij = ∂_kγ̃_ij/χ − γ̃_ij ∂_kχ/χ².
-                        let chi = u[Z_CHI];
+                        let chi = chi_floor.map_or(u[Z_CHI], |f| at_least(u[Z_CHI], f));
                         let mut gamma = [0.0; 6];
                         for c in 0..6 {
                             gamma[c] = u[Z_GT + c] / chi;
@@ -811,7 +822,7 @@ impl Z4cGrid {
                             matter.s_ij[c] += e.s_ij[c];
                         }
                     }
-                    let r = z4c_rhs(&u, &d, &adv, &matter, params);
+                    let r = z4c_rhs_with_floor(&u, &d, &adv, &matter, params, chi_floor.unwrap_or(crate::spacetime::z4c::CHI_FLOOR));
                     row[..F].copy_from_slice(&r);
                     if params.ko_shift_weight != 0.0 {
                         // shift-weighted (Carroll et al. 2026, arXiv:2612.25040, Eq. 45, per direction as their
@@ -1316,11 +1327,13 @@ impl Z4cGrid {
 /// puncture. Without it a corner with χ ≤ 0 next to a collapse's puncture gives the cell an indefinite mean metric
 /// (√γ NaN); above the floor nothing changes. A NaN stays NaN (z4c.cu, fluid.cu and fluid_cells.cu alike).
 pub fn floored_chi(chi: f64) -> f64 {
-    if chi < crate::spacetime::z4c::CHI_FLOOR {
-        crate::spacetime::z4c::CHI_FLOOR
-    } else {
-        chi
-    }
+    at_least(chi, crate::spacetime::z4c::CHI_FLOOR)
+}
+
+/// χ, at least `floor`; a χ that is not a number stays so.
+#[inline]
+pub(crate) fn at_least(chi: f64, floor: f64) -> f64 {
+    if chi < floor { floor } else { chi }
 }
 
 #[path = "adm_far.rs"]

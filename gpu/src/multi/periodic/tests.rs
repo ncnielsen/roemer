@@ -142,6 +142,64 @@ fn a_periodic_box_in_blocks_matches_one_card() {
 }
 
 /// GM10 with the constraint damping κ₁/α (`Damping::divide_by_lapse`).
+/// GM10 (floor): a universe at a = 1500, where the floor of χ of every other run would act everywhere, with points below its own
+/// floor (`CosmoGauge::chi_floor`): blocks, one card and the processor agree, and the state is one in which both floors matter.
+#[test]
+fn a_late_universe_with_points_below_its_floor_matches() {
+    if !gpu_available() {
+        println!("GM10 (floor) skipped: no GPU device");
+        return;
+    }
+    use numerical_relativity::spacetime::cosmology::{fluid, FlrwShell};
+    use numerical_relativity::spacetime::z4c::{CHI_FLOOR, Z_CHI, Z_KHAT};
+    let (n, tau, gauge) = (16, 150.0, CosmoGauge { h0: 10.0, mu_l: 4.0 });
+    for scheme in [Formulation::Bssn, Formulation::Z4c, Formulation::Ccz4] {
+        let mut cpu = initial::build(n, 2.0 * std::f64::consts::PI, None, cosmo_params(scheme, 0.02, 0.0), 0.05, gauge);
+        cpu.tau = tau;
+        FlrwShell { layers: n }.impose(cpu.grid.raw_mut(), n, &gauge, tau);
+        let floor = gauge.chi_floor(tau);
+        for p in 0..n * n * n {
+            let u = &mut cpu.grid.raw_mut()[p * COSMO_FIELDS..(p + 1) * COSMO_FIELDS];
+            let w = (p as f64 * 0.7).sin();
+            u[Z_CHI] *= 1.0 + 0.05 * w;
+            u[Z_KHAT] *= 1.0 - 0.03 * w;
+            u[Z4C_FIELDS] *= 1.0 + 0.02 * w;
+            u[Z4C_FIELDS + 1] = 0.01 * w * u[Z4C_FIELDS];
+            if p % 97 == 5 {
+                u[Z_CHI] = 0.5 * floor;
+            }
+        }
+        // what the floor changes here: for the spacetime with the metric its fluid gives it, and for the fluid
+        let g = &cpu.grid;
+        let fluid_rates = |floor: f64| {
+            let mut r = vec![0.0; g.raw().len()];
+            fluid::fluid_rhs(&cpu.layout(), g.raw(), COSMO_FIELDS, g.raw(), COSMO_FIELDS, Z4C_FIELDS, &mut r, COSMO_FIELDS, Z4C_FIELDS, floor);
+            r
+        };
+        let d = |a: &[f64], b: &[f64]| a.iter().zip(b).filter(|(a, b)| a != b).count();
+        let spacetime = d(&g.rhs_with_floor(&cpu.params, 0.05, Some(floor)), &g.rhs_with_floor(&cpu.params, 0.05, Some(0.1 * floor)));
+        let (fluid, old) = (d(&fluid_rates(floor), &fluid_rates(0.0)), d(&g.rhs(&cpu.params, 0.05), &g.rhs_with_floor(&cpu.params, 0.05, Some(floor))));
+        println!("GM10 (floor) {scheme:?}: {} of {} points below; the floor changes {spacetime} rates of the spacetime and {fluid} of the fluid; the old one would change {old}", g.chi_floor_of(floor).points, n * n * n);
+        assert!(spacetime > 0 && fluid > 0 && old > 0 && floor < CHI_FLOOR);
+        let start = cpu.clone();
+        let mut one = GpuPeriodic::cosmology(&cpu).unwrap();
+        let mut after = Vec::new();
+        for _ in 0..2 {
+            let (dt, tau) = (1e-7, cpu.tau);
+            one.step(dt, tau).unwrap();
+            cpu.step(dt);
+            after.push((dt, tau, check_one(&one, cpu.grid.raw())));
+        }
+        assert!(cpu.grid.chi_floor_of(gauge.chi_floor(cpu.tau)).points > 0, "the floor acts to the end");
+        let case = Case { name: format!("late universe, {scheme:?}, {n}³"), start: Box::new(move |cards, options, left_out| {
+                let given = alike(cards.len());
+                BlockedPeriodic::cosmology_on(&start, cards, options, given, left_out)
+            }.unwrap()), after };
+        case.matches(1, about(Some(8), 0, None), "blocks of 8");
+        case.matches(2, about(Some(8), 0, Some(true)), "blocks of 8");
+    }
+}
+
 #[test]
 fn a_periodic_box_with_damping_divided_by_the_lapse_matches_one_card() {
     if !gpu_available() {

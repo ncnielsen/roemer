@@ -247,17 +247,19 @@ impl GpuPeriodic {
             unsafe { b.launch(blocks(npts)) }.map_err(err)?;
         }
         let fluid = self.fluid as i32;
+        let floor = self.gauge.map(|g| g.chi_floor(tau));
+        let floor_or_0 = floor.unwrap_or(0.0);
         if fluid == 1 {
             let mut b = self.z.gpu.stream.launch_builder(&self.f_prim);
-            b.arg(&self.z.u).arg(&mut self.q).arg(&ni);
+            b.arg(&self.z.u).arg(&mut self.q).arg(&ni).arg(&floor_or_0);
             unsafe { b.launch(blocks(npts)) }.map_err(err)?;
         }
-        self.z.rhs_interior(&self.params, self.eps_ko)?;
+        self.z.rhs_interior_with_floor(&self.params, self.eps_ko, floor)?;
         if let Some(g) = self.gauge {
             let c = g.lapse_coefficients(tau);
             let lapse = 1i32;
             let mut b = self.z.gpu.stream.launch_builder(&self.f_rhs);
-            b.arg(&self.z.u).arg(&self.q).arg(&mut self.z.r).arg(&ni).arg(&self.h).arg(&fluid).arg(&lapse).arg(&c[0]).arg(&c[1]).arg(&c[2]);
+            b.arg(&self.z.u).arg(&self.q).arg(&mut self.z.r).arg(&ni).arg(&self.h).arg(&fluid).arg(&lapse).arg(&c[0]).arg(&c[1]).arg(&c[2]).arg(&floor_or_0);
             unsafe { b.launch(blocks(self.n * self.n * self.n)) }.map_err(err)?;
         }
         Ok(())
