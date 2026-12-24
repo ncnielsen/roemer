@@ -53,7 +53,7 @@ def sources(root, *folders):
     for folder in folders:
         for p in sorted((root / folder).rglob("*.rs")):
             rel = p.relative_to(root).as_posix()
-            if re.search(r"(^|/)(tests?|examples|target)(/|\.rs$)|_tests?(_\w+)?\.rs$|emag_diagnosis|_tests/|every_key", rel):
+            if re.search(r"(^|/)(tests?|examples|target)(/|\.rs$)|_tests?(_\w+)?\.rs$|emag_diagnosis|refined_fluid/magnetised_star|_tests/|every_key", rel):
                 continue
             yield rel, without_tests(p.read_text())
 

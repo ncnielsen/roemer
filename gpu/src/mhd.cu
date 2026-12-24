@@ -1134,8 +1134,8 @@ extern "C" __global__ void mh_restrict(double* __restrict__ pmag, const double* 
 }
 
 // fluid_tree::extrapolate_mag, one step: layer m of side (0: +, 1: −) along axis a, every component; thread
-// t = (k·n + jb)·n + jc over the face (entries outside a component's lattice skip)
-extern "C" __global__ void mh_extrapolate(double* __restrict__ mag, BRICK int nc, int g, int m, int side, int a) {
+// t = (k·n + jb)·n + jc over the face (entries outside a component's lattice skip); gradient: A_a itself constant
+extern "C" __global__ void mh_extrapolate(double* __restrict__ mag, BRICK int nc, int g, int m, int side, int a, int gradient) {
     int n = nc + 1;
     long nv = MH_STORED(n);
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
@@ -1162,7 +1162,7 @@ extern "C" __global__ void mh_extrapolate(double* __restrict__ mag, BRICK int nc
     long p1 = k * nv + VIDX(x);
     x[a] = i2;
     long p2 = k * nv + VIDX(x);
-    mag[pd] = 2.0 * mag[p1] - mag[p2];
+    mag[pd] = gradient && k == a ? mag[p1] : 2.0 * mag[p1] - mag[p2];
 }
 
 #undef VIDX

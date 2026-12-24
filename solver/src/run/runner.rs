@@ -876,6 +876,9 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
             "; magnetic field (ideal GRMHD, vector potential on staggered edges, generalized Lorenz gauge xi = {xi:.4}, HLLE): A_phi = A_b varpi^2 max(P - P_cut, 0)^{} about each star, P_cut = {} of the central pressure, {amp}",
             f.n_s, f.p_cut
         );
+        if m.outer == crate::hydro::mhd::OuterPotential::Gradient {
+            s += "; outer boundary of the vector potential continued as a gradient (a_outer = \"gradient\")";
+        }
     }
     if rf.gauge.params.impose_algebraic_constraints {
         s += "; det(conformal metric) = 1 and trace(conformal A) = 0 imposed after every step";

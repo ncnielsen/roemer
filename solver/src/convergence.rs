@@ -435,6 +435,11 @@ pub const ALFVEN_TREE_TIME: f64 = 0.2;
 /// magnetic state's extrapolated linearly (IllinoisGRMHD's outer boundary; held, the field there drifts from the
 /// fluid's and the recovery next to the boundary fails at n = 65), no Φ damping and no limits.
 pub fn alfven_tree(n0: usize) -> crate::hydro::fluid_tree::FluidTree {
+    alfven_tree_outer(n0, crate::hydro::mhd::OuterPotential::Extrapolate)
+}
+
+/// [`alfven_tree`] with the outer boundary `outer` of the vector potential.
+pub fn alfven_tree_outer(n0: usize, outer: crate::hydro::mhd::OuterPotential) -> crate::hydro::fluid_tree::FluidTree {
     use crate::hydro::fluid_options::FluidOptions;
     use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
     let w = ALFVEN_TREE;
@@ -442,7 +447,7 @@ pub fn alfven_tree(n0: usize) -> crate::hydro::fluid_tree::FluidTree {
     let mut t = crate::mesh::refinement_tree::RefinedTree::new(vec![vec![(Z4cGrid::new(n0, h0, Z4cBoundary::Sommerfeld), [0.0; 3])]]).expect("a valid tree");
     t.fill_from_adm(|_| FLAT);
     let mut f = crate::hydro::fluid_tree::FluidTree::new(t, FluidOptions::new(crate::hydro::eos::GammaLaw { gamma: w.gamma }, 1e-10), move |x| w.prim(x, 0.0), crate::spacetime::z4c::Z4cParams::default(), 0.1, true).expect("the fluid");
-    let params = crate::hydro::mhd::MhdParams { outer_extrapolate: true, ..crate::hydro::mhd::MhdParams::plain(0.0) };
+    let params = crate::hydro::mhd::MhdParams { outer, ..crate::hydro::mhd::MhdParams::plain(0.0) };
     f.enable_mhd(params, move |x, _| w.potential(x)).expect("the field");
     f
 }

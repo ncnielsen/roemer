@@ -162,6 +162,10 @@ result without a word are mended, refused or warned of. The Rust library shows w
   - **`[evolution] ricci_gamma = "from-metric"`**, for Z4c, takes the Γ̃ᵏ computed from the conformal metric in the one term of the conformal Ricci
     tensor that has Γ̃ᵏ without a derivative, as Bernuzzi & Hilditch 2010, Cao & Hilditch 2012 and Hilditch et al. 2013 print it. The default is still the evolved Γ̃ᵏ. For the gauge wave of amplitude 0.1 the error with the published
     form is about six times the default's after 50 crossing times (root mean square; the largest error is about seven times; `verification/published-ricci/`). `roemer testbed --ricci-gamma from-metric`; in code `Z4cParams::with_ricci_gamma`.
+- **`[fluid] a_outer = "gradient"`, a repair of the outer boundary for magnetic fields, off by default.** The vector potential's component along the normal is kept constant beyond the boundary of level 0, and the rest is
+  extrapolated as with the default. Waves of the gauge then leave no magnetic field there; with `"extrapolate"`, the default, and with `"fixed"` they do. Measured: a magnetised star on one level (spacing 0.5), whose boundary lies close to its surface,
+  ran to its end at t = 560 with 5 · 10⁻⁸ of the magnetic energy outside the star; with the default a run of the same star stopped at t = 306 (`verification/frontier-bns/results/magnetised_star`, run Y). On the processor, the GPU and several cards of one computer, on cards
+  tested in emulation only. Without it every result and checkpoint is unchanged; a run does not resume with another value of the key than it began with, but may branch.
 - **Warnings for black holes that may start to move by themselves**, from `roemer check` and in the log at the start of a run: a puncture (`punctures`, `xcts`) with fewer than 10 cells of the finest spacing around it per mass, and
   a dissipation above 0.1 without `dissipation_weight = "sqrt-chi"`. Nothing is refused.
 - **A warning when the constraint damping is too strong for the time step**, from `roemer check` and, once, in the log of the run if its lapse grows that large.
@@ -199,7 +203,7 @@ result without a word are mended, refused or warned of. The Rust library shows w
   - *Head-on collision of two black holes* (Sperhake et al. 2011): TO FILL (the verdict, if it is there by the release; else "not judged").
   - *Boson-star collisions* are not compared with the paper, whose resolution needs about 150 GB.
   - *The tests in empty space* that failed (noise on flat space, gauge waves in the puncture gauge, the Gowdy spacetimes) and the printed digits of boson and Proca stars: the guide, [Standard benchmarks](docs/guide/src/benchmarks.md).
-- **The outer boundary makes a spurious magnetic field in magnetised runs,** with both settings of `[fluid] a_outer`. Keep the matter and its field well inside the box, with the boundary farther away than light travels during the run if you can.
+- **The outer boundary makes a spurious magnetic field in magnetised runs,** with the default of `[fluid] a_outer` and with `"fixed"`; the new `"gradient"` does not make it, but has not yet run on a real card or in a binary, and is off by default. Keep the matter and its field well inside the box, with the boundary farther away than light travels during the run if you can.
 - **A black hole that is resolved too coarsely can start to move by itself.** Use at least 10 cells of the finest spacing per mass, better 12, and look at the track of a hole that should be at rest. There is now a warning, and an option that weakens the
   drive (`dissipation_weight`); the cause is not removed.
 - **A hole off the grid's centre moves towards the centre,** by 6 % of its distance in t = 40 with the boundary at 12: the outer boundary causes it. Put a single hole at the middle of the grid, or the boundary farther away than light travels during the run.

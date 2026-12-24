@@ -45,12 +45,12 @@ that build still used the `minmod` prolongation on refined grids.
   ([`results/emag_diagnosis/README.md`](results/emag_diagnosis/README.md)) finds two causes for most of this loss: work, because the
   initial field is not in balance with the star and its force sets the matter in motion, and numerical diffusion at
   the start, which does converge. The rule had assumed there would be no such work.
-  Two further runs (23 December 2026) with the field 100 times weaker and nothing else changed but the end time lose 11.3 % and 1.7 %, order 3.7: **shown**, the scheme's own loss converges on the check's own grids.
+  Two further runs (23 December 2026, [`results/magnetised_star/README.md`](results/magnetised_star/README.md)) with the field 100 times weaker and nothing else changed but the end time lose 11.3 % and 1.7 %, order 3.7: **shown**, the scheme's own loss converges on the check's own grids.
   **Likely**, the remaining 12.9 % and 19.8 % are the field's work on the star (measured directly to 1 ms only). **Open:** that measurement at 2.5 ms. The check stays failed, and G4 stays failed and unexplained.
-- **A fault at the outer boundary, found on the way.** With either setting of `a_outer`, waves of the gauge that reach the boundary of level 0 leave a spurious magnetic field there. The star's check is not touched (light needs longer than
+- **A fault at the outer boundary, found on the way.** With `a_outer = "extrapolate"` (the default, which all runs here use) and with `"fixed"`, waves of the gauge that reach the boundary of level 0 leave a spurious magnetic field there. The star's check is not touched (light needs longer than
   the run to get there and back). In the magnetised binaries of this study the spurious field is seen, but the energies are not affected at any
   level quoted here: in `bns_apr_0000_coarse`, to t = 9800, everything beyond |x| = 800 holds at most 1.4 × 10⁻⁷ of the magnetic energy (estimated from two planes), and in the run with the cut-off 0.04, to t = 4800, far less. So the fault does not
-  explain G4. A longer run, or one with more matter at the boundary, has not been examined.
+  explain G4. A longer run, or one with more matter at the boundary, has not been examined. `a_outer = "gradient"` makes no such field (the same README); no binary has been run with it.
 - **Our initial field is not the paper's.** With the cut-off in the paper's text (0.4 of the largest pressure) and its
   stated energy, our field peaks at 5.2 × 10¹⁶ G; the paper states 3.6 × 10¹⁶ G. In our set-up a cut-off of 0.04
   gives 3.6 × 10¹⁶ G. It has **not** been shown that this cut-off makes G4 pass: that run was
@@ -460,7 +460,7 @@ The video files are not in the repository; they are on the reproduction's page o
 | Folder | What |
 |---|---|
 | `data_recipe/` | how the table and the FUKA data are made (scripts, inputs, checks, the FUKA comparisons) |
-| `runs/` | `bns_apr_0000_coarse.toml`, `bns_apr_0000_medium.toml`, `bns_apr_0000_fine.toml`; the magnetised-star test `emag_star_{coarse,medium,fine}.toml` and `emag_star_coarse_moving.toml` |
+| `runs/` | `bns_apr_0000_coarse.toml`, `bns_apr_0000_medium.toml`, `bns_apr_0000_fine.toml`; the magnetised-star test `emag_star_{coarse,medium,fine}.toml` and `emag_star_coarse_moving.toml`; the same with B/100, `emag_star_{coarse,medium}_weak.toml` |
 | `tools/` | `gate_check.py` (the gate, G1–G5), `emag_convergence.py` (the magnetised-star test), `render_film.py` (the visualisation) |
 | `data/` | the table and the values `fuka-export-v3` writes for each run file (not in the repository) |
 

@@ -80,7 +80,7 @@ const FLUID: &[KeySpec] = &[
     k("xi", Number, "the gauge damping (1.5/dt)"),
     k("w_max", Number, "the recovery's Lorentz-factor cap (10)"),
     k("p_limits", Bool, "IllinoisGRMHD's pressure limits (true)"),
-    k("a_outer", Text, "\"extrapolate\" or \"fixed\""),
+    k("a_outer", Text, "\"extrapolate\", \"gradient\" or \"fixed\""),
 ];
 
 const ID_TABLE: &[KeySpec] = &[k("kind", Text, "")];

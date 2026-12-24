@@ -583,7 +583,7 @@ pub fn numerics(rf: &RunFile) -> String {
             t.kv("xi", m.xi.map_or(q("default"), f));
             t.kv("w_max", f(m.w_max));
             t.kv("p_limits", m.p_limits);
-            t.kv("a_outer", q(if m.outer_extrapolate { "extrapolate" } else { "fixed" }));
+            t.kv("a_outer", q(m.outer.name()));
         }
     }
     t.0

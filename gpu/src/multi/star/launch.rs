@@ -11,6 +11,7 @@ use crate::device::PushKernelArg;
 use crate::fluid_tree::NF;
 use crate::refine_tree::band_weights;
 use crate::{blocks, BAND};
+use numerical_relativity::hydro::mhd::OuterPotential;
 use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 
 /// `fc_ghosts`' modes: minmod slopes, MC slopes, the parent's value.
@@ -243,14 +244,16 @@ impl On<'_> {
 
     /// The magnetic field in the outer layers of level 0, as `fluid_tree::extrapolate_mag`, in the block's own entries.
     fn extrapolate(&self, b: &mut Block, k: usize) -> Result<(), String> {
-        let Some(f) = self.f.field.as_ref().filter(|_| !self.refined && self.p.field.is_some_and(|m| m.outer_extrapolate)) else { return Ok(()) };
+        let Some(f) = self.f.field.as_ref().filter(|_| !self.refined) else { return Ok(()) };
+        let Some(outer) = self.p.field.map(|m| m.outer).filter(|&o| o != OuterPotential::Fixed) else { return Ok(()) };
+        let gradient = (outer == OuterPotential::Gradient) as i32;
         let (nc, ghost, size) = (self.nc(), self.p.ghost as i32, b.spot.stored.size());
         for (m, side, axis) in (1..=ghost).flat_map(|m| (0..2i32).flat_map(move |side| (0..3i32).map(move |axis| (m, side, axis)))) {
             let across = b.points() / size[axis as usize];
             let mut l = self.card.gpu.stream.launch_builder(&f.extrapolate);
             l.arg(&mut b.mag[k]).arg(&nc);
             brick!(l, b.at_cells);
-            l.arg(&ghost).arg(&m).arg(&side).arg(&axis);
+            l.arg(&ghost).arg(&m).arg(&side).arg(&axis).arg(&gradient);
             unsafe { l.launch(blocks(FIELD * across)) }.map_err(err)?;
         }
         Ok(())

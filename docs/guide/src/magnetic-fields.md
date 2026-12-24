@@ -132,8 +132,9 @@ held and prolong the rest from the new parent.
 
 On level 0 the ghost layers of A_i and Φ̃ are extrapolated linearly from the active region after every stage, as
 IllinoisGRMHD does (Etienne et al. 2015, sec. 3.5, eqs. 39–40: E_{i+1} = 2E_i − E_{i−1}, the innermost ghost layer
-first, in +x, +y, +z, then −x, −y, −z, then the next layer outward). `a_outer = "fixed"` holds them at their initial
-values instead (the fluid's ghost cells on level 0 are held at the atmosphere either way). Both have [a fault](#keep-the-outer-boundary-far-away).
+first, in +x, +y, +z, then −x, −y, −z, then the next layer outward). `a_outer = "gradient"` does the same, but keeps
+the component of A along the normal constant. `a_outer = "fixed"` holds them at their initial
+values instead. The fluid's ghost cells on level 0 are held at the atmosphere with all three. The default and `"fixed"` have [a fault](#keep-the-outer-boundary-far-away), which `"gradient"` does not have.
 
 ## In a run file
 
@@ -147,7 +148,7 @@ p_cut = 0.4         # P_cut as a fraction of each star's central pressure (Wen e
 # e_mag = 1.399e-5  # instead of b_max: the initial magnetic energy, code units of M_sun c² = 1.787e54 erg
 # w_max = 10.0      # IllinoisGRMHD's limits (the defaults): Lorentz factor cap (0: none), pressure limits,
 # p_limits = true   #   and the level-0 ghosts of A, Φ̃ extrapolated linearly ("fixed": held)
-# a_outer = "extrapolate"
+# a_outer = "extrapolate"  # or "gradient", when the gauge's waves reach the outer boundary (below)
 
 [[observe]]
 kind = "magnetic"   # t, E_mag, divB_max, divB_L2, B_max
@@ -179,13 +180,16 @@ active cells not covered by a finer box).
 ## Keep the outer boundary far away
 
 **The outer boundary makes a magnetic field that should not exist.** Waves of the vector potential's gauge travel outward at the speed of light and carry no magnetic field. When they reach the boundary of level 0, they
-leave a spurious field there, with `a_outer = "extrapolate"` and with `"fixed"`. This is a fault of the boundary conditions, not physics.
+leave a spurious field there, with `a_outer = "extrapolate"`, the default, and with `"fixed"`. This is a fault of the boundary conditions, not physics: the waves are a gradient, A_i = ∂_i φ, and both continue a gradient as something else.
+**`a_outer = "gradient"` continues it as a gradient, so no field is made.**
 
 - **Who is affected:** every magnetised run that goes on long enough for light to travel from the star to the outer boundary, above all with matter near it.
 - **What happens (shown):** in runs of a star on one level, with the boundary 1.06 to 1.09 stellar radii from the centre, the spurious field with `"extrapolate"`, the default, grew until the run stopped (t = 306). With `"fixed"` it reached
-  4 × 10⁻³ of the magnetic energy and did not keep growing.
-- **What to do:** keep the matter and its field well inside the box. A boundary farther from the star than light travels during the run is safe. If the boundary must be near, use `a_outer = "fixed"`. The energy
+  4 × 10⁻³ of the magnetic energy and did not keep growing. With `"gradient"` the same run went on to its end (t = 560) without growth, with 5 × 10⁻⁸ of the magnetic energy outside the star
+  (finest spacing 0.5; `verification/frontier-bns/results/magnetised_star`). In a small test, a gas at rest without a field, `"gradient"` leaves only rounding errors.
+- **What to do:** keep the matter and its field well inside the box. A boundary farther from the star than light travels during the run is safe. If the boundary must be near, use `a_outer = "gradient"`. The energy
   far outside the star shows whether a field has appeared.
+- **What `"gradient"` has not been used for yet:** a run on a real card, a star on refined grids over a long time, a binary. So it is not the default.
 - **With a distant boundary:** in the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes.
 - **Open:** a longer run, or one with more matter at the boundary, has not been examined.
 

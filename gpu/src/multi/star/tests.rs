@@ -17,7 +17,7 @@ use numerical_relativity::hydro::fluid_tree::stars::MovingStar;
 use numerical_relativity::mesh::refinement_tree::FollowTarget;
 use numerical_relativity::run::runner::RefinedFluidStepper;
 use numerical_relativity::hydro::m1::{ClosureKind, Initial, M1};
-use numerical_relativity::hydro::mhd::MhdParams;
+use numerical_relativity::hydro::mhd::{MhdParams, OuterPotential};
 use numerical_relativity::hydro::neutrinos::Leakage;
 use numerical_relativity::spacetime::z4c::{Z_ALPHA, Z_KHAT};
 use numerical_relativity::spacetime::z4c::{Shift, Z4cParams};
@@ -839,6 +839,18 @@ fn magnetised_blob(plain: bool, steps: usize) -> Case {
     })
 }
 
+/// The blob in a potential that reaches the outer boundary and is curved along every axis, so that the ghost layers of level 0 matter.
+fn field_at_the_outer_boundary(outer: OuterPotential, steps: usize) -> Case {
+    Case::new(&format!("field at the outer boundary, a_outer {}", outer.name()), 0.025, steps, move || {
+        let boxes = [vec![(33, 0.1, CENTRE)], vec![(17, 0.05, [0.2, 0.0, 0.0])]];
+        let options = FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10);
+        let mut f = FluidTree::new(tree(&boxes, |_| FLAT), options, blob(BLOB_AT, [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
+        let wave = |x: [f64; 3], shift: f64| 0.02 * (1.3 * x[0] - 0.9 * x[1] + 1.7 * x[2] + shift).sin();
+        f.enable_mhd(MhdParams { outer, ..MhdParams::new(1.5 / 0.025) }, |x, _| [wave(x, 0.0), wave(x, 1.0), wave(x, 2.0)]).unwrap();
+        f
+    })
+}
+
 /// GF19's star.
 fn magnetised_star(steps: usize) -> Case {
     let tov = Tov::solve(100.0, 2.0, STAR);
@@ -937,6 +949,25 @@ fn a_magnetised_star_in_blocks_matches_one_card() {
     for case in [strongly_magnetised(true), magnetised_falling_back()] {
         case.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
     }
+}
+
+/// Every outer boundary of the vector potential in blocks as on one card; and each is its own, so a block that took another would be seen.
+#[test]
+fn every_outer_boundary_of_the_potential_is_as_on_one_card() {
+    if !gpu_available() {
+        println!("F4 skipped: no GPU device");
+        return;
+    }
+    let cases = [OuterPotential::Extrapolate, OuterPotential::Gradient, OuterPotential::Fixed].map(|o| field_at_the_outer_boundary(o, 3));
+    for (a, b) in [(0, 1), (0, 2), (1, 2)] {
+        let n = differing(cases[a].after.last().unwrap(), cases[b].after.last().unwrap()).0;
+        println!("{} against {}: {n} values differ", cases[a].name, cases[b].name);
+        assert!(n > 0);
+    }
+    for c in &cases {
+        c.matches(3, about(Some(8), 2), "blocks of about 8, scattered");
+    }
+    cases[1].matches(2, about(None, 0), "whole boxes");
 }
 
 /// F4-d.
@@ -1049,6 +1080,15 @@ fn a_followed_star_on_one_card_has_the_processors_constraints() {
 fn a_magnetised_run_file_on_several_cards_writes_the_processors_output() {
     use crate::fluid_tree::tests::MAGNETISED_RUN;
     run_on_cards_and_processor("mhd", MAGNETISED_RUN, &["fluid", "constraints", "magnetic"], true);
+}
+
+/// The same with `a_outer = "gradient"`.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn a_magnetised_run_file_with_the_gradient_boundary_on_several_cards_writes_the_processors_output() {
+    let text = crate::fluid_tree::tests::MAGNETISED_RUN.replace("mhd = true\n", "mhd = true\na_outer = \"gradient\"\n");
+    assert!(text.contains("a_outer"));
+    run_on_cards_and_processor("mhd_gradient", &text, &["fluid", "constraints", "magnetic"], true);
 }
 
 /// `text` on two cards, and if `stopped` also stopped there, on three, and on the processor: the `series` of the processor's run.

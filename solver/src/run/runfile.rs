@@ -1303,8 +1303,9 @@ const MHD_KEYS: [&str; 10] = ["mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "x
 /// `a_b`, `b_max` or `e_mag` (none: B = 0), `p_cut` (fraction of the central pressure, default 0.04), `n_s` (default
 /// 2), the gauge damping `xi` (default 1.5/Δt of the coarsest level), the recovery's Lorentz-factor cap `w_max`
 /// (default 10; 0: none), `p_limits` (IllinoisGRMHD's pressure limits, default true) and `a_outer` (the vector
-/// potential's outer boundary, "extrapolate" or "fixed").
+/// potential's outer boundary, "extrapolate", "gradient" or "fixed").
 fn fluid_mhd(t: &toml::Table) -> Result<Option<crate::hydro::mhd::MhdSpec>, String> {
+    use crate::hydro::mhd::OuterPotential;
     let mhd = match t.get("mhd") {
         None => false,
         Some(v) => v.as_bool().ok_or("[fluid] mhd: true or false")?,
@@ -1342,12 +1343,13 @@ fn fluid_mhd(t: &toml::Table) -> Result<Option<crate::hydro::mhd::MhdSpec>, Stri
         None => true,
         Some(v) => v.as_bool().ok_or("[fluid] p_limits: true or false")?,
     };
-    let outer_extrapolate = match t.get("a_outer").map(|v| v.as_str()) {
-        None | Some(Some("extrapolate")) => true,
-        Some(Some("fixed")) => false,
-        _ => return Err("[fluid] a_outer: \"extrapolate\" (linear, as IllinoisGRMHD) or \"fixed\" (the initial values)".into()),
+    let outer = match t.get("a_outer") {
+        None => OuterPotential::Extrapolate,
+        Some(v) => v.as_str().and_then(OuterPotential::parse).ok_or(
+            "[fluid] a_outer: \"extrapolate\" (linear, as IllinoisGRMHD), \"gradient\" (the same, but A's component along the normal constant) or \"fixed\" (the initial values)",
+        )?,
     };
-    Ok(Some(crate::hydro::mhd::MhdSpec { field: crate::hydro::mhd::InitialField { a_b, b_max, e_mag, p_cut, n_s }, xi: opt("xi")?, w_max, p_limits, outer_extrapolate }))
+    Ok(Some(crate::hydro::mhd::MhdSpec { field: crate::hydro::mhd::InitialField { a_b, b_max, e_mag, p_cut, n_s }, xi: opt("xi")?, w_max, p_limits, outer }))
 }
 
 /// Notes on a run file that parses (each a line for the user): a format-2 file is read as its upgrade to format 3,

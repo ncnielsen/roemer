@@ -402,7 +402,7 @@ struct MhdWork {
     /// IllinoisGRMHD's limits for the recovery kernels [w_max, p_limits, k_cold] (MhdParams), and the level-0 outer
     /// boundary of the magnetic state (extrapolated or held).
     lim: CudaSlice<f64>,
-    outer_extrapolate: bool,
+    outer: numerical_relativity::hydro::mhd::OuterPotential,
 }
 
 /// Work arrays shared by all boxes (sized for the largest), and the fluid's parameters.
@@ -674,7 +674,7 @@ impl GpuFluidTree {
                     kmag: s.alloc_zeros::<f64>(1).map_err(err)?,
                     xi: m.xi,
                     lim: s.clone_htod(&[m.w_max, if m.p_limits { 1.0 } else { 0.0 }, m.k_cold]).map_err(err)?,
-                    outer_extrapolate: m.outer_extrapolate,
+                    outer: m.outer,
                 }),
                 None => None,
             },
@@ -1894,7 +1894,8 @@ impl GpuFluidTree {
             if let (true, Some(mk), Some(mw)) = (l == 0, self.k.mhd.as_ref(), self.w.mhd.as_ref()) {
                 // IllinoisGRMHD's outer boundary for A_i and Φ̃ (fluid_tree::extrapolate_mag): layer by layer, +x, +y,
                 // +z, then −x, −y, −z, one launch each (in stream order)
-                if mw.outer_extrapolate {
+                if mw.outer != numerical_relativity::hydro::mhd::OuterPotential::Fixed {
+                    let gradient = (mw.outer == numerical_relativity::hydro::mhd::OuterPotential::Gradient) as i32;
                     let b = &mut self.boxes[l][i];
                     let mb = b.mag.as_mut().unwrap();
                     let (nc, g) = (b.nc as i32, b.ghost as i32);
@@ -1903,7 +1904,7 @@ impl GpuFluidTree {
                         for side in 0..2i32 {
                             for ax in 0..3i32 {
                                 let mut kb = s.launch_builder(&mk.extrapolate);
-                                kb.arg(&mut mb.mag).arg(&nc).arg(&g).arg(&m).arg(&side).arg(&ax);
+                                kb.arg(&mut mb.mag).arg(&nc).arg(&g).arg(&m).arg(&side).arg(&ax).arg(&gradient);
                                 unsafe { kb.launch(blocks(face)) }.map_err(err)?;
                             }
                         }
