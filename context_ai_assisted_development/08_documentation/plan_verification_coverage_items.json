@@ -1,0 +1,1367 @@
+{
+ "_about": "Draft rows for data/verification.json of the website, 24 December 2026. Not on the site. Everything under \"_draft\" is for the reader of the plan and is to be removed before a row is taken over. Nothing was run for this file: results are what the tests assert, measured numbers from the audit of 19 December 2026, and the record of release 0.14.",
+ "items": [
+  {
+   "since": "0.10",
+   "title": "Four formulations on exact spacetimes",
+   "piece": "spacetime",
+   "kind": "exact",
+   "result": "Gauge waves, plain and shifted, and the Gowdy universe, expanding and collapsing, converge at orders 3.89 to 3.99 in Z4c, CCZ4, Z4cc and BSSN, to T = 1. The linear wave converges until rounding error takes over.",
+   "expected": "The exact solutions, 4th order",
+   "verdict": "pass",
+   "mark": "order at least 3.5; linear wave: order above 2.8 or error at most 2&#215;10&#8315;&#185;&#8308;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/tests/convergence_formulations.rs",
+      "test": "gauge_waves_converge_for_every_formulation",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/tests/convergence_formulations.rs",
+      "test": "linear_wave_converges_for_every_formulation",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/tests/convergence_formulations.rs",
+      "test": "gowdy_converges_for_every_formulation",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "The same solutions as the paper rows. New: Z4cc and BSSN, which no paper row covers. Short times only."
+   }
+  },
+  {
+   "since": "0.1",
+   "title": "The equations, term by term",
+   "piece": "spacetime",
+   "kind": "exact",
+   "result": "The right-hand side of Z4c equals the ADM equations wherever the constraints hold, and the Ricci tensor of the conformal metric equals that of the full metric, computed another way.",
+   "expected": "The ADM equations; the Ricci tensor from its definition",
+   "verdict": "pass",
+   "mark": "difference at most 10&#8315;&#8310;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/spacetime/z4c.rs",
+      "test": "z4c_rhs_consistent_with_adm",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/spacetime/z4c.rs",
+      "test": "conformal_ricci_matches_direct_ricci",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "A wrong coefficient shows here even where no wave would show it. Takes over the ADM half of the row \"BSSN beside Z4c\" now under black holes."
+   }
+  },
+  {
+   "since": "0.2",
+   "title": "Constraint damping in CCZ4 and Z4cc",
+   "piece": "spacetime",
+   "kind": "exact",
+   "result": "Small constraint errors on flat space die out at the rates that theory gives for the damped Z4 equations.",
+   "expected": "The rates of the damped Z4 system (<a href=\"https://arxiv.org/abs/gr-qc/0504114\">Gundlach et al. 2005</a>)",
+   "verdict": "pass",
+   "mark": "rates equal to 10&#8315;&#185;&#185;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/spacetime/z4c.rs",
+      "test": "ccz4_damps_the_z4_constraints_at_the_z4_rates",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "The harmonic area has the same check for another system of equations."
+   }
+  },
+  {
+   "since": "0.1",
+   "title": "The outer boundary lets waves out",
+   "piece": "spacetime",
+   "kind": "exact",
+   "result": "A spherical pulse leaves the box: 0.75 % of it is left on 33 points a side and 0.19 % on 49. With a frozen boundary it comes back whole.",
+   "expected": "Nothing is left",
+   "verdict": "pass",
+   "mark": "at most 1 % at 33 points and at least 2 times less on the finer grid; the boundary condition itself at order above 3.5",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/spacetime/boundary.rs",
+      "test": "outgoing_pulse_leaves_the_box",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/spacetime/boundary.rs",
+      "test": "matches_outgoing_monopole_time_derivative",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/spacetime/boundary.rs",
+      "test": "newrad_removes_static_falloff_error",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "No other row tests the boundary of the spacetime."
+   }
+  },
+  {
+   "since": "0.1",
+   "title": "On the GPU",
+   "piece": "spacetime",
+   "kind": "self",
+   "result": "The equations of Z4c and BSSN and whole time steps on the graphics card agree with the processor within rounding error. On an AMD card too (Radeon RX 9070 XT, 0.14).",
+   "expected": "The processor&#8217;s values",
+   "verdict": "pass",
+   "mark": "difference at most 10&#8315;&#185;&#179; of the value (equations) and 10&#8315;&#185;&#178; (time steps)",
+   "_draft": {
+    "tests": [
+     {
+      "file": "gpu/src/lib.rs",
+      "test": "gpu_z4c_rhs_matches_cpu",
+      "first": "2026-12-07",
+      "in_0_14": true
+     },
+     {
+      "file": "gpu/src/lib.rs",
+      "test": "gpu_rk4_matches_cpu",
+      "first": "2026-12-07",
+      "in_0_14": true
+     },
+     {
+      "file": "gpu/src/lib.rs",
+      "test": "gpu_lsrk_matches_reference_and_rk4",
+      "first": "2026-12-09",
+      "in_0_14": true
+     },
+     {
+      "file": "gpu/src/lib.rs",
+      "test": "gpu_bssn_matches_cpu",
+      "first": "2026-12-14",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the graphics-card suite of 0.14 on the RTX 4090 and on the RX 9070 XT (23 December 2026)",
+    "comes_with": "0.14",
+    "note": ""
+   }
+  },
+  {
+   "since": "0.6",
+   "title": "Spin of a horizon in awkward coordinates",
+   "piece": "blackholes",
+   "kind": "exact",
+   "result": "The spin and the shape of the horizon of an exact spinning hole (0.6M) come out right, also when the coordinates are sheared and stretched. So does the spin of a Bowen&#8211;York puncture.",
+   "expected": "J = aM and the multipoles of Kerr; the puncture&#8217;s spin",
+   "verdict": "pass",
+   "mark": "J to 10&#8315;&#8309; (puncture 2&#215;10&#8315;&#8309;); orders above 3.0 and 3.5",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/analysis/horizon.rs",
+      "test": "kerr_akv_spin_and_multipoles",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/analysis/horizon.rs",
+      "test": "kerr_akv_in_distorted_coordinates",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/analysis/horizon.rs",
+      "test": "horizon_spin_of_a_bowen_york_puncture",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "The present rows give the mass of a hole without spin only."
+   }
+  },
+  {
+   "since": "0.7",
+   "title": "Whole runs repeated before every release",
+   "piece": "blackholes",
+   "kind": "self",
+   "result": "The orbiting binary and a head-on collision give the stored final mass, spin and time of the common horizon again.",
+   "expected": "The stored values",
+   "verdict": "pass",
+   "mark": "relative difference at most 10&#8315;&#8309; (binary) and 10&#8315;&#8310; (head-on)",
+   "_draft": {
+    "tests": [
+     {
+      "file": "benchmarks/regression/reference.toml",
+      "test": "cases r1 and headon",
+      "first": "",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "release integration test of 0.14 on the RTX 4090 (23 December 2026): differences at most 2.1×10⁻¹⁰ (binary) and 0 (head-on)",
+    "comes_with": "0.14",
+    "note": ""
+   }
+  },
+  {
+   "since": "0.9",
+   "title": "Mass and radius of cold neutron stars, two matter laws",
+   "piece": "fluid",
+   "kind": "paper",
+   "result": "For SLy and AP4 the greatest mass and the radius of a star of 1.4 solar masses agree with the published fits.",
+   "expected": "<a href=\"https://arxiv.org/abs/0812.2163\">Read et al. 2009</a>, Table III: 2.0494 solar masses and 11.711 km for SLy (the table&#8217;s value and the fit&#8217;s difference)",
+   "verdict": "tested",
+   "mark": "both within 0.2 %; not on record as set before the first result",
+   "paper": "<a href=\"https://arxiv.org/abs/0812.2163\">Read et al. 2009</a>",
+   "quantity": "Greatest mass, and radius at 1.4 solar masses",
+   "fixed": "not on record",
+   "outcome": "within 0.2 % for both matter laws",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/hydro/fluid3d.rs",
+      "test": "sly_mass_and_radius_match_read_et_al",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "A comparison with a paper, but shown as \"tested\", not passed. Check 2 of the plan makes it count, with matter laws not computed before."
+   }
+  },
+  {
+   "since": "0.9",
+   "title": "Four relativistic shock tubes, every reconstruction and solver",
+   "piece": "fluid",
+   "kind": "exact",
+   "result": "Every combination of reconstruction and Riemann solver finds the exact solution of four shock tubes, and the error falls with the spacing.",
+   "expected": "The exact Riemann solution",
+   "verdict": "pass",
+   "mark": "mean density error at most 0.15 at 400 cells; rates asserted per tube",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/hydro/fluid_scheme/tests.rs",
+      "test": "shock_tubes_against_the_exact_solution",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/hydro/fluid_scheme/tests/rates.rs",
+      "test": "shock_tubes_converge_in_l1",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "The paper row is one tube with one set of options. This one covers the options a user can choose."
+   }
+  },
+  {
+   "since": "0.9",
+   "title": "Order of each reconstruction on a smooth wave",
+   "piece": "fluid",
+   "kind": "exact",
+   "result": "A density wave carried by the flow converges at order 1.98 (MC), 2.27 (PPM), 5.00 (WENO-Z) and 5.00 (MP5).",
+   "expected": "The exact wave; the order each scheme is built for",
+   "verdict": "pass",
+   "mark": "order above 4.5 (WENO-Z, MP5), 1.8 (PPM) and 1.5 (MC)",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/hydro/fluid_scheme/tests.rs",
+      "test": "convergence_on_a_smooth_wave",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "Shocks hide the order. Only smooth flow shows it."
+   }
+  },
+  {
+   "since": "0.9",
+   "title": "Nothing is lost across a refined box",
+   "piece": "fluid",
+   "kind": "exact",
+   "result": "Mass, momentum and energy of a blob that crosses the edge of a refined box are kept to rounding error.",
+   "expected": "The totals at the start",
+   "verdict": "pass",
+   "mark": "relative change below 10&#8315;&#185;&#179;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/hydro/fluid_tree/tests.rs",
+      "test": "refluxing_conserves_mass_momentum_and_energy_in_flat_space",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "Conservation, where the present row on refined grids measures the error of a solution."
+   }
+  },
+  {
+   "since": "0.9",
+   "title": "Tracer particles follow the flow",
+   "piece": "fluid",
+   "kind": "exact",
+   "result": "Particles in a rotating flow run in circles; the error falls 4.0 times when the step is halved.",
+   "expected": "Exact circles, 2nd order",
+   "verdict": "pass",
+   "mark": "ratio 4.0 &#177; 0.1",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/hydro/tracers/tests.rs",
+      "test": "rotation_follows_circles_to_second_order",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "Weakest of the four: it tests a tool of analysis more than the fluid."
+   }
+  },
+  {
+   "since": "0.7",
+   "title": "Collapse of an unstable star, repeated before every release",
+   "piece": "fluid",
+   "kind": "self",
+   "result": "The whole collapse to a black hole gives the stored central densities, horizon mass and remaining matter again.",
+   "expected": "The stored values",
+   "verdict": "pass",
+   "mark": "relative difference at most 10&#8315;&#8310;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "benchmarks/regression/reference.toml",
+      "test": "case star",
+      "first": "",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "release integration test of 0.14 on the RTX 4090 (23 December 2026): no difference in five numbers",
+    "comes_with": "0.14",
+    "note": ""
+   }
+  },
+  {
+   "since": "0.10",
+   "title": "Magnetised shock tube",
+   "piece": "magnetic",
+   "kind": "exact",
+   "result": "The relativistic Brio&#8211;Wu tube agrees with the exact solution, and the error falls with the spacing.",
+   "expected": "The exact solution, as in Table 7 of <a href=\"https://arxiv.org/abs/gr-qc/0507102\">Giacomazzo &amp; Rezzolla 2006</a>",
+   "verdict": "pass",
+   "mark": "states within 3 to 5 %; rate of the mean error above 0.6",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/hydro/mhd/tests.rs",
+      "test": "brio_wu_shock_tube_against_the_exact_solution",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "The only check of magnetic shocks. The Alfvén wave is smooth."
+   }
+  },
+  {
+   "since": "0.10",
+   "title": "Neutrinos inside matter",
+   "piece": "magnetic",
+   "kind": "exact",
+   "result": "Radiation spreads through opaque matter, at rest and moving, as diffusion theory says; a beam passes a jump of velocity; an absorbing cylinder throws a shadow; trapped neutrinos come to balance with the matter.",
+   "expected": "Exact or limiting solutions, set-up as in <a href=\"https://arxiv.org/abs/2111.14858\">Radice et al. 2022</a>",
+   "verdict": "pass",
+   "mark": "diffusion: error below 0.012, order above 0.8 (measured 0.88); moving matter and beam within 0.02",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/hydro/m1/tests.rs",
+      "test": "diffusion_limit",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/hydro/m1/tests.rs",
+      "test": "diffusion_in_a_moving_medium",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/hydro/m1/tests.rs",
+      "test": "thin_beam_through_a_velocity_jump",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/hydro/m1/tests.rs",
+      "test": "shadow_of_an_absorbing_cylinder",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/hydro/m1/tests.rs",
+      "test": "trapped_neutrinos_reach_the_weak_equilibrium_in_one_long_step",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "The present row has a sphere and free pulses. In a star the opaque limit is what counts."
+   }
+  },
+  {
+   "since": "0.10",
+   "title": "Neutrino losses by the simple scheme (leakage)",
+   "piece": "magnetic",
+   "kind": "exact",
+   "result": "Thin hot gas cools as the one-zone equations say; the emission rates equal the published formulas; the depth of a uniform sphere is right; what the gas loses is what the neutrinos carry away.",
+   "expected": "The one-zone equations (test of <a href=\"https://arxiv.org/abs/2208.14487\">Werneck et al. 2023</a>); the formulas of Ruffert et al. 1996",
+   "verdict": "pass",
+   "mark": "cooling within 2 %; rates to 10&#8315;&#185;&#185;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/hydro/neutrinos/tests.rs",
+      "test": "an_optically_thin_gas_cools_as_the_one_zone_equations",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/hydro/neutrinos/tests.rs",
+      "test": "rates_match_the_published_formulas",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/hydro/neutrinos/tests.rs",
+      "test": "optical_depth_of_a_uniform_sphere",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/hydro/neutrinos/tests.rs",
+      "test": "energy_and_lepton_number_lost_equal_what_the_neutrinos_carry",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "Another scheme than the transport above; no row mentions it."
+   }
+  },
+  {
+   "since": "0.10",
+   "title": "Conservation with field and neutrinos",
+   "piece": "magnetic",
+   "kind": "exact",
+   "result": "A moving field loop makes no magnetic charge; electrons are conserved across refined boxes; matter and neutrinos together keep energy, momentum and lepton number.",
+   "expected": "No magnetic charge; the totals at the start",
+   "verdict": "pass",
+   "mark": "rounding error (10&#8315;&#185;&#179; and 10&#8315;&#185;&#178;)",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/hydro/mhd/tests.rs",
+      "test": "field_loop_keeps_div_b_at_round_off",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/hydro/fluid_tree/mhd_tests.rs",
+      "test": "d_ye_with_the_field_is_conserved_on_refined_levels",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/hydro/m1/tests.rs",
+      "test": "coupling_conserves_energy_momentum_and_lepton_number",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": ""
+   }
+  },
+  {
+   "since": "0.15",
+   "title": "A star&#8217;s twisted field starts in balance",
+   "piece": "magnetic",
+   "kind": "exact",
+   "result": "The star with a ring of twisted field is in equilibrium: the force left over falls with the spacing.",
+   "expected": "No force left over",
+   "verdict": "pass",
+   "mark": "order above 1.8, left-over below 5&#215;10&#8315;&#179;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/run/runner/refined_fluid/magnetised_star.rs",
+      "test": "the_twisted_torus_is_in_equilibrium",
+      "first": "2026-12-23",
+      "in_0_14": false
+     }
+    ],
+    "last_recorded": "new in 0.15; no release record yet",
+    "comes_with": "0.15",
+    "note": "The start data only, not their evolution."
+   }
+  },
+  {
+   "since": "0.15",
+   "title": "The outer boundary makes no magnetic field, with the option <code>a_outer = \"gradient\"</code>",
+   "piece": "magnetic",
+   "kind": "exact",
+   "result": "A potential without a field stays without one at the outer boundary. The two older boundaries make a field that does not vanish with the spacing.",
+   "expected": "No field",
+   "verdict": "pass",
+   "mark": "at most 10&#8315;&#185;&#179; with the option",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/hydro/fluid_tree/outer_boundary_tests.rs",
+      "test": "a_gauge_wave_leaves_no_field_at_the_outer_boundary",
+      "first": "2026-12-23",
+      "in_0_14": false
+     }
+    ],
+    "last_recorded": "new in 0.15; no release record yet",
+    "comes_with": "0.15",
+    "note": "Passed with this option. The fault of the old boundaries is told in the same row."
+   }
+  },
+  {
+   "since": "0.10",
+   "title": "Hot stars from a nuclear table",
+   "piece": "magnetic",
+   "kind": "paper",
+   "result": "Twelve rest masses of hot stars from the SFHo table: eleven within 0.5 %, one 0.2601 against 0.25 solar masses.",
+   "expected": "<a href=\"https://arxiv.org/abs/2612.07422\">Cheong &amp; Rosswog 2026</a>, Figs. 1 and 3",
+   "verdict": "tested",
+   "mark": "within 10 %; least mass 0.254 &#177; 0.03; not on record as set before the first result",
+   "paper": "<a href=\"https://arxiv.org/abs/2612.07422\">Cheong &amp; Rosswog 2026</a>",
+   "quantity": "Rest masses of hot stars",
+   "fixed": "not on record",
+   "outcome": "eleven of twelve within 0.5 %",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/hydro/eos/isentrope.rs",
+      "test": "sfho_hot_stars",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "by hand only, with the real table; numbers from the changelog; not in the 0.14 record",
+    "comes_with": "0.14",
+    "note": "Shown as \"tested\", not passed."
+   }
+  },
+  {
+   "since": "0.10",
+   "title": "On the GPU",
+   "piece": "magnetic",
+   "kind": "self",
+   "result": "A magnetised blob, a magnetised star, a star with a strong field and a hot star with neutrinos: computationally equivalent (identical to the last bit). On an AMD card too (Radeon RX 9070 XT, 0.14).",
+   "expected": "The processor&#8217;s values",
+   "verdict": "pass",
+   "mark": "computationally equivalent",
+   "_draft": {
+    "tests": [
+     {
+      "file": "gpu/src/fluid_tree/tests.rs",
+      "test": "gpu_magnetised_blob_matches_cpu",
+      "first": "2026-12-15",
+      "in_0_14": true
+     },
+     {
+      "file": "gpu/src/fluid_tree/tests.rs",
+      "test": "gpu_magnetised_tov_matches_cpu",
+      "first": "2026-12-15",
+      "in_0_14": true
+     },
+     {
+      "file": "gpu/src/fluid_tree/tests.rs",
+      "test": "gpu_strongly_magnetised_sly_star_matches_cpu",
+      "first": "2026-12-15",
+      "in_0_14": true
+     },
+     {
+      "file": "gpu/src/fluid_tree/tests.rs",
+      "test": "gpu_magnetised_run_file_matches_cpu",
+      "first": "2026-12-15",
+      "in_0_14": true
+     },
+     {
+      "file": "gpu/src/fluid_tree/tests.rs",
+      "test": "gpu_m1_refined_matches_cpu",
+      "first": "2026-12-15",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the graphics-card suite of 0.14 on the RTX 4090 and on the RX 9070 XT (23 December 2026)",
+    "comes_with": "0.14",
+    "note": ""
+   }
+  },
+  {
+   "since": "0.11",
+   "title": "On the GPU",
+   "piece": "excision",
+   "kind": "self",
+   "result": "A spinning, moving hole cut out of the grid, and a hole on three levels of refinement: computationally equivalent (identical to the last bit). On an AMD card too (Radeon RX 9070 XT, 0.14).",
+   "expected": "The processor&#8217;s values",
+   "verdict": "pass",
+   "mark": "computationally equivalent",
+   "_draft": {
+    "tests": [
+     {
+      "file": "gpu/src/gh.rs",
+      "test": "gh2_excised_black_hole_bit_for_bit",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "gpu/src/gh.rs",
+      "test": "gh3_tree_bit_for_bit",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "gpu/src/gh.rs",
+      "test": "gh4_shift_term_bit_for_bit",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the graphics-card suite of 0.14 on the RTX 4090 and on the RX 9070 XT (23 December 2026)",
+    "comes_with": "0.14",
+    "note": "Split off from the row \"On the GPU\" of the harmonic area, which keeps the gauge wave. That the two devices agree does not say that a moving hole is right: it fails."
+   }
+  },
+  {
+   "since": "0.10",
+   "title": "Greatest masses of the two families",
+   "piece": "bosonstars",
+   "kind": "paper",
+   "result": "The greatest mass of boson stars is 0.633 and of Proca stars 1.058, in units of the squared Planck mass over the field&#8217;s mass.",
+   "expected": "0.633 (Kaup 1968, as quoted by Liebling &amp; Palenzuela); 1.058 at frequency 0.875 (<a href=\"https://arxiv.org/abs/1508.05395\">Brito et al. 2016</a>)",
+   "verdict": "tested",
+   "mark": "within 10&#8315;&#179;; not on record as set before the first result",
+   "paper": "Kaup 1968; <a href=\"https://arxiv.org/abs/1508.05395\">Brito et al. 2016</a>",
+   "quantity": "Greatest mass along the sequence",
+   "fixed": "not on record",
+   "outcome": "within 10&#8315;&#179; for both",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/initial_data/boson_star/tests.rs",
+      "test": "mini_maximum_mass",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/fields/proca/tests.rs",
+      "test": "sequence_maximum_mass_and_minimum_frequency",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "Shown as \"tested\", not passed."
+   }
+  },
+  {
+   "since": "0.10",
+   "title": "Star data satisfy Einstein&#8217;s equations",
+   "piece": "bosonstars",
+   "kind": "exact",
+   "result": "The constraint errors of boson stars (at rest and moving) fall at order 3.91, of Proca stars at 3.95 to 3.97.",
+   "expected": "Both constraints zero (Proca: also Gauss&#8217;s law)",
+   "verdict": "pass",
+   "mark": "order above 3.5",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/initial_data/boson_star/tests.rs",
+      "test": "initial_data_constraints_converge",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/fields/proca/tests.rs",
+      "test": "initial_data_constraints_converge",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": ""
+   }
+  },
+  {
+   "since": "0.10",
+   "title": "The field equations on an exact star",
+   "piece": "bosonstars",
+   "kind": "exact",
+   "result": "On an exact star the field turns at the star&#8217;s own frequency: order 3.81 (boson) and 3.96 (Proca). A plane wave of the field converges at 3.98.",
+   "expected": "The exact turning; the exact wave",
+   "verdict": "pass",
+   "mark": "order above 3.5",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/tests/convergence_boson_star.rs",
+      "test": "right_hand_side_rotates_the_boson_star",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/tests/convergence_boson_star.rs",
+      "test": "klein_gordon_plane_wave_converges",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/fields/proca/tests.rs",
+      "test": "right_hand_side_rotates_the_star",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": ""
+   }
+  },
+  {
+   "since": "0.10",
+   "title": "A star at rest stays at rest",
+   "piece": "bosonstars",
+   "kind": "exact",
+   "result": "In three dimensions, with gravity evolved, a boson and a Proca star keep their size and charge. On a finer grid the Proca star&#8217;s drift falls from 0.29 to 0.085 %, order 3.9.",
+   "expected": "No change",
+   "verdict": "pass",
+   "mark": "boson: amplitude within 3 %, number within 0.3 %; Proca: charge within 0.5 %, potential within 3 %",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/initial_data/boson_star/tests.rs",
+      "test": "stable_star_stays_in_equilibrium",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/fields/proca/tests.rs",
+      "test": "stable_star_stays_in_equilibrium",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/initial_data/boson_star/tests.rs",
+      "test": "stable_star_converges",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "the first two passed in the processor suite of 0.14; the test of the order is run by hand (audit of 19 December 2026)",
+    "comes_with": "0.14",
+    "note": "The basic test of this area: field, matter and gravity together, in time."
+   }
+  },
+  {
+   "since": "0.10",
+   "title": "On the GPU",
+   "piece": "bosonstars",
+   "kind": "self",
+   "result": "Boson and Proca stars, single steps and whole runs on two levels: computationally equivalent (identical to the last bit). On an AMD card too (Radeon RX 9070 XT, 0.14).",
+   "expected": "The processor&#8217;s values",
+   "verdict": "pass",
+   "mark": "computationally equivalent",
+   "_draft": {
+    "tests": [
+     {
+      "file": "gpu/src/complex_scalar/tests.rs",
+      "test": "gpu_complex_scalar_rhs_matches_cpu",
+      "first": "2026-12-16",
+      "in_0_14": true
+     },
+     {
+      "file": "gpu/src/complex_scalar/tests.rs",
+      "test": "gpu_complex_scalar_evolution_matches_cpu",
+      "first": "2026-12-16",
+      "in_0_14": true
+     },
+     {
+      "file": "gpu/src/complex_scalar/tests.rs",
+      "test": "gpu_boson_star_run_file_matches_cpu",
+      "first": "2026-12-16",
+      "in_0_14": true
+     },
+     {
+      "file": "gpu/src/proca/tests.rs",
+      "test": "gpu_proca_rhs_matches_cpu",
+      "first": "2026-12-17",
+      "in_0_14": true
+     },
+     {
+      "file": "gpu/src/proca/tests.rs",
+      "test": "gpu_proca_evolution_matches_cpu",
+      "first": "2026-12-17",
+      "in_0_14": true
+     },
+     {
+      "file": "gpu/src/proca/tests.rs",
+      "test": "gpu_proca_star_run_file_matches_cpu",
+      "first": "2026-12-17",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the graphics-card suite of 0.14 on the RTX 4090 and on the RX 9070 XT (23 December 2026)",
+    "comes_with": "0.14",
+    "note": ""
+   }
+  },
+  {
+   "since": "0.10",
+   "title": "Better start data for two stars",
+   "piece": "collision",
+   "kind": "paper",
+   "result": "The paper&#8217;s corrected way of adding two stars makes the constraint error inside a star more than 10 times smaller.",
+   "expected": "<a href=\"https://arxiv.org/abs/2108.11995\">Helfer et al. 2021</a>, Eq. 45 and Fig. 3",
+   "verdict": "tested",
+   "mark": "more than 10 times smaller; not on record as set before the first result",
+   "paper": "<a href=\"https://arxiv.org/abs/2108.11995\">Helfer et al. 2021</a>",
+   "quantity": "Constraint error inside a star, corrected against plain",
+   "fixed": "not on record",
+   "outcome": "more than 10 times smaller",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/initial_data/boson_star/tests.rs",
+      "test": "adjusted_superposition_reduces_hamiltonian",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "The start of the collision only. Shown as \"tested\", not passed."
+   }
+  },
+  {
+   "since": "0.14",
+   "title": "Total mass of a pair, whatever the coordinates far away",
+   "piece": "collision",
+   "kind": "exact",
+   "result": "The corrected start data do not end in flat coordinates far away. The total mass comes out right all the same.",
+   "expected": "The known mass of the data",
+   "verdict": "pass",
+   "mark": "within 0.005; the plain formula&#8217;s error below 2/R",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/spacetime/adm_far_tests.rs",
+      "test": "the_mass_does_not_depend_on_the_coordinates_far_away",
+      "first": "2026-12-23",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "The radiated energy is given as a share of this mass."
+   }
+  },
+  {
+   "since": "0.14",
+   "title": "On the GPU",
+   "piece": "collision",
+   "kind": "self",
+   "result": "Two stars set up by the corrected way, run straight and resumed: computationally equivalent (identical to the last bit), total mass included. On an AMD card too (Radeon RX 9070 XT, 0.14).",
+   "expected": "The processor&#8217;s values",
+   "verdict": "pass",
+   "mark": "computationally equivalent",
+   "_draft": {
+    "tests": [
+     {
+      "file": "gpu/src/complex_scalar/far_metric_tests.rs",
+      "test": "gpu_adjusted_binary_far_metric_mass_matches_cpu",
+      "first": "2026-12-23",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the graphics-card suite of 0.14 on the RTX 4090 and on the RX 9070 XT (23 December 2026)",
+    "comes_with": "0.14",
+    "note": "A few steps, not a whole collision."
+   }
+  },
+  {
+   "since": "0.12",
+   "title": "The massive vector field without a hole, and its background",
+   "piece": "superradiance",
+   "kind": "exact",
+   "result": "A plane wave of the field on flat space converges at 4th order and keeps its energy. The hole&#8217;s background equals the exact one, and the frequency put into a known field is read back.",
+   "expected": "The exact wave; the exact hole",
+   "verdict": "pass",
+   "mark": "order 3.7 to 4.4",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/fields/superradiance_tests.rs",
+      "test": "massive_plane_wave_converges_at_fourth_order",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/fields/superradiance_tests.rs",
+      "test": "background_of_kerr_schild",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/fields/superradiance_tests.rs",
+      "test": "amplitude_gives_the_frequency",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "Separates the field equations from the hole. The growth itself is not tested."
+   }
+  },
+  {
+   "since": "0.12",
+   "title": "On the GPU",
+   "piece": "superradiance",
+   "kind": "self",
+   "result": "The field round an excised hole of spin 0.7 on three boxes: computationally equivalent (identical to the last bit). On an AMD card too (Radeon RX 9070 XT, 0.14).",
+   "expected": "The processor&#8217;s values",
+   "verdict": "pass",
+   "mark": "computationally equivalent",
+   "_draft": {
+    "tests": [
+     {
+      "file": "gpu/src/superradiance.rs",
+      "test": "sr1_tree_bit_for_bit",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the graphics-card suite of 0.14 on the RTX 4090 and on the RX 9070 XT (23 December 2026)",
+    "comes_with": "0.14",
+    "note": ""
+   }
+  },
+  {
+   "since": "0.11",
+   "title": "The scalar field of a hole at weak coupling",
+   "piece": "sgb",
+   "kind": "exact",
+   "result": "The curvature term that feeds the scalar equals the exact one for holes with and without spin. The exact scalar field round a hole stays as it is.",
+   "expected": "The formulas for Schwarzschild and Kerr; &#966; = (2&#955;/Mr)(1 + M/r + 4M&#178;/3r&#178;)",
+   "verdict": "pass",
+   "mark": "orders 3.7 to 4.4 and above 3.5",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/spacetime/sgb/tests.rs",
+      "test": "gauss_bonnet_scalar_of_black_holes",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/spacetime/sgb/tests.rs",
+      "test": "static_scalar_in_the_decoupling_limit",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/spacetime/sgb/grid_tests.rs",
+      "test": "the_decoupled_scalar_stays_on_a_black_hole",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "The present exact row compares the full system with itself on three grids. This one has exact answers."
+   }
+  },
+  {
+   "since": "0.13",
+   "title": "A whole run repeated before every release",
+   "piece": "sgb",
+   "kind": "self",
+   "result": "The run of the comparison with the paper gives the stored scalar field and mass again.",
+   "expected": "The stored values",
+   "verdict": "pass",
+   "mark": "relative difference at most 10&#8315;&#8310;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "benchmarks/regression/reference.toml",
+      "test": "case sgb",
+      "first": "",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "release integration test of 0.14 on the RTX 4090 (23 December 2026): no difference in three numbers",
+    "comes_with": "0.14",
+    "note": ""
+   }
+  },
+  {
+   "since": "0.11",
+   "title": "A sound wave in the radiation",
+   "piece": "cosmology",
+   "kind": "exact",
+   "result": "A weak sound wave in the radiation fluid converges to the exact wave.",
+   "expected": "The exact sound wave",
+   "verdict": "pass",
+   "mark": "order above 3.5",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/spacetime/cosmology/tests.rs",
+      "test": "sound_wave_converges",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "Fluid alone, without expansion. The weakest of the new rows: it may be joined with the density wave."
+   }
+  },
+  {
+   "since": "0.15",
+   "title": "A universe that grows ten thousandfold",
+   "piece": "cosmology",
+   "kind": "exact",
+   "result": "The scale factor is followed from 1 to 10 000; the largest error is 3.5&#215;10&#8315;&#8308;.",
+   "expected": "The exact expansion",
+   "verdict": "pass",
+   "mark": "error at most 3.5&#215;10&#8315;&#8308;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/tests/cosmology_floor.rs",
+      "test": "a_universe_grows_ten_thousandfold",
+      "first": "2026-12-23",
+      "in_0_14": false
+     }
+    ],
+    "last_recorded": "new in 0.15; no release record yet",
+    "comes_with": "0.15",
+    "note": "A much longer time than the present row. It failed by a lower limit in the code until 0.15."
+   }
+  },
+  {
+   "since": "0.13",
+   "title": "A whole run repeated before every release",
+   "piece": "cosmology",
+   "kind": "self",
+   "result": "Waves from density waves on 256&#179; points: the stored peak, two tail values and the expansion come out again.",
+   "expected": "The stored values",
+   "verdict": "pass",
+   "mark": "relative difference at most 10&#8315;&#8310;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "benchmarks/regression/reference.toml",
+      "test": "case sigw",
+      "first": "",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "release integration test of 0.14 on the RTX 4090 (23 December 2026): no difference in four numbers",
+    "comes_with": "0.14",
+    "note": ""
+   }
+  },
+  {
+   "since": "0.1",
+   "title": "Energy and spin carried by the waves of a known source",
+   "piece": "psi4",
+   "kind": "exact",
+   "result": "For two bodies on a circle in the weak-field limit the energy and the angular momentum of the waves are right.",
+   "expected": "The quadrupole formula",
+   "verdict": "pass",
+   "mark": "within 10&#8315;&#179;; by the second method within 2&#215;10&#8315;&#179;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/analysis/psi4.rs",
+      "test": "circular_binary_energy_and_angular_momentum",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/analysis/psi4.rs",
+      "test": "fixed_frequency_integration",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "The present row stops at the wave itself."
+   }
+  },
+  {
+   "since": "0.6",
+   "title": "Extrapolation to infinity of a known wave",
+   "piece": "psi4",
+   "kind": "exact",
+   "result": "A wave with known 1/r and 1/r&#178; parts is carried to infinity by polynomials; by the published formula, bursts included, within 0.5 % (0.15).",
+   "expected": "The known wave",
+   "verdict": "pass",
+   "mark": "polynomials: 1 % (order 1) and 2&#215;10&#8315;&#8309; (order 2); formula 0.5 %",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/analysis/waveforms.rs",
+      "test": "extrapolation_recovers_the_wave_at_infinity",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/analysis/waveforms.rs",
+      "test": "formula_against_a_known_answer",
+      "first": "2026-12-23",
+      "in_0_14": false
+     }
+    ],
+    "last_recorded": "the first passed in the processor suite of 0.14; the second is new in 0.15",
+    "comes_with": "0.14, a part with 0.15",
+    "note": "Bears on the failed row: the method is right on a known wave."
+   }
+  },
+  {
+   "since": "0.15",
+   "title": "How much &#936;&#8324; near a hole differs from &#936;&#8324; at infinity",
+   "piece": "psi4",
+   "kind": "exact",
+   "result": "On flat space the code reads the exact wave; near a hole it is larger by the known factor.",
+   "expected": "1/(1 &#8722; 2M/R)",
+   "verdict": "pass",
+   "mark": "within 2&#215;10&#8315;&#8308;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/analysis/psi4.rs",
+      "test": "psi4_at_finite_radius_against_infinity",
+      "first": "2026-12-23",
+      "in_0_14": false
+     }
+    ],
+    "last_recorded": "new in 0.15; no release record yet",
+    "comes_with": "0.15",
+    "note": "This is the cause found for the failed row on extrapolated waves."
+   }
+  },
+  {
+   "since": "0.1",
+   "title": "On the GPU",
+   "piece": "psi4",
+   "kind": "self",
+   "result": "The waves read on spheres agree between card and processor. On an AMD card too (Radeon RX 9070 XT, 0.14).",
+   "expected": "The processor&#8217;s values",
+   "verdict": "pass",
+   "mark": "computationally equivalent (identical to the last bit)",
+   "_draft": {
+    "tests": [
+     {
+      "file": "gpu/src/lib.rs",
+      "test": "gpu_weyl_and_sphere_match_cpu",
+      "first": "2026-12-07",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the graphics-card suite of 0.14 on the RTX 4090 and on the RX 9070 XT (23 December 2026)",
+    "comes_with": "0.14",
+    "note": "The release integration test also repeats the binary’s radiated energy and angular momentum (differences at most 1.1×10⁻¹⁰). Those stored values are known to be inaccurate and change with 0.15."
+   }
+  },
+  {
+   "since": "0.12",
+   "title": "Known waves carried to infinity",
+   "piece": "cce",
+   "kind": "exact",
+   "result": "The strain and news of two exact families of weak waves come out right, also when the wave is first evolved by the main code.",
+   "expected": "The linearised Bondi&#8211;Sachs solution and the Teukolsky wave, set-up as in <a href=\"https://arxiv.org/abs/1910.09677\">Barkett et al. 2019</a>",
+   "verdict": "pass",
+   "mark": "strain within 10&#8315;&#179; and news within 10&#8315;&#8308; (weakest waves), order above 3.5; through the main code within 5 %",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/cce/tests.rs",
+      "test": "linearized_bondi_sachs_solution",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/cce/tests.rs",
+      "test": "teukolsky_wave_strain_and_news",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/cce/tests.rs",
+      "test": "teukolsky_wave_through_cauchy_and_cce",
+      "first": "2026-12-19",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "REPLACES, with the next item, the row \"known answers\", now filed under papers. What it is compared with is exact."
+   }
+  },
+  {
+   "since": "0.12",
+   "title": "A hole seen from moving coordinates radiates nothing",
+   "piece": "cce",
+   "kind": "exact",
+   "result": "A hole seen from a turning, bouncing or bent frame gives no waves.",
+   "expected": "No news at all",
+   "verdict": "pass",
+   "mark": "turning below 3&#215;10&#8315;&#8313;; bouncing below 10&#8315;&#8309;; bent sphere below 10&#8315;&#8310;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/cce/tests.rs",
+      "test": "rotating_schwarzschild_radiates_nothing",
+      "first": "2026-12-19",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/cce/tests.rs",
+      "test": "bouncing_black_hole_radiates_no_news",
+      "first": "2026-12-21",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/cce/tests.rs",
+      "test": "deformed_worldtube_radiates_no_news",
+      "first": "2026-12-21",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": "Strong field, where the row above is weak."
+   }
+  },
+  {
+   "since": "0.13",
+   "title": "The binary&#8217;s waves at infinity, repeated before every release",
+   "piece": "cce",
+   "kind": "self",
+   "result": "The stored peaks of the news from two spheres come out again.",
+   "expected": "The stored values",
+   "verdict": "pass",
+   "mark": "relative difference at most 10&#8315;&#8309;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "benchmarks/regression/reference.toml",
+      "test": "case r1, quantities cce_*_news22_*",
+      "first": "",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "release integration test of 0.14 on the RTX 4090 (23 December 2026): no difference in three numbers",
+    "comes_with": "0.14",
+    "note": ""
+   }
+  },
+  {
+   "since": "0.12",
+   "title": "Memory of a known wave",
+   "piece": "memory",
+   "kind": "exact",
+   "result": "For a steady wave of one mode the memory of the energy flux equals the formula, and strain and news belong together.",
+   "expected": "The closed formula; news = rate of change of the strain",
+   "verdict": "pass",
+   "mark": "10&#8315;&#185;&#8308; and 10&#8315;&#8310;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "solver/src/cce/tests.rs",
+      "test": "energy_flux_memory_of_a_single_mode",
+      "first": "2026-12-21",
+      "in_0_14": true
+     },
+     {
+      "file": "solver/src/cce/tests.rs",
+      "test": "strain_and_news_are_consistent",
+      "first": "2026-12-21",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "passed in the processor suite of 0.14 (23 December 2026); the record keeps no number per test",
+    "comes_with": "0.14",
+    "note": ""
+   }
+  },
+  {
+   "since": "0.13",
+   "title": "The binary&#8217;s memory, repeated before every release",
+   "piece": "memory",
+   "kind": "self",
+   "result": "The stored jump of the strain from two spheres comes out again.",
+   "expected": "The stored values",
+   "verdict": "pass",
+   "mark": "relative difference at most 10&#8315;&#8309;",
+   "_draft": {
+    "tests": [
+     {
+      "file": "benchmarks/regression/reference.toml",
+      "test": "case r1, quantities cce_*_dh20",
+      "first": "",
+      "in_0_14": true
+     }
+    ],
+    "last_recorded": "release integration test of 0.14 on the RTX 4090 (23 December 2026): no difference in two numbers",
+    "comes_with": "0.14",
+    "note": ""
+   }
+  }
+ ]
+}
