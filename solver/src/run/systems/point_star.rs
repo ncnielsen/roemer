@@ -508,3 +508,6 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     crate::run::drive::launch(&mut sys, &mut slots, &mut ctrls, &mut env, &spec)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;
