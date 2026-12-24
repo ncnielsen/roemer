@@ -26,3 +26,25 @@ If several may, the one with the smallest largest error. If none may, the defaul
 
 ## What it cannot show
 A spinning remnant (0.69 for R1; the formula here is for no spin), sources off the centre, gauge effects, l above 4. For R1 itself the formula gives 4.7·10⁻⁴ against the catalogue; seen beforehand, so it supports nothing here.
+
+## Result (24 December 2026; no mark moved, one run; [results/waves_formula/default_choice.txt](results/waves_formula/default_choice.txt))
+
+| Way | better than today by 1.5 | worse by 1.5 | largest errors: mismatch, E, J | may become the default |
+|---|---|---|---|---|
+| order 2 (today) | | | 8.4·10⁻⁴, 4.6 %, 3.4 % | |
+| order 1 | 20 of 324 | **196** | 3.8·10⁻⁴, 14 %, 21 % | **no** |
+| the rule | 10 | **92** | 3.8·10⁻⁴, 14 %, 21 % | **no** |
+| **the formula** | **99** | **0** | 6.4·10⁻⁶, 0.37 %, 0.57 % | **yes** |
+
+As predicted for all three. **My first proposal, order 1, is withdrawn**: it would have made energies and angular momenta worse in most cases. The rule fails with it, because it falls back on order 1.
+
+**With what caution.** The signals are waves of Schwarzschild perturbation theory, from which the formula is derived: its home ground. And the disturbances tried are milder than the real ones: order 2 misses by at most 8.4·10⁻⁴ here, by 9.5·10⁻³ on R1. So the size of the
+formula's errors is not to be promised for real runs, only that no case was found in which it is the worse choice. On the real binary, seen before the marks: mismatch with the catalogue 7.2, 5.5 and 4.7·10⁻⁴ at M/32, M/38 and M/48 (order 1: 31, 16, 7.8; order 2: 1000, 255, 95).
+
+## Proposed for 0.16
+1. `--method formula` becomes the default of `roemer waves --out`, and the printed summary puts the formula's outermost sphere first. `--method polynomial --order N` stays, with its notes; when it is asked for without `--order`, 2 stays the default.
+2. `nr.waves` in Python follows the same way, so that both give the same numbers without options.
+3. The note that the spheres disagree (above 2 %) stays the reader's warning, since one sphere alone stands behind the number.
+4. Nothing is judged again by this: soft check 2 keeps its order 1, the regression values name their order.
+
+It changes what a command without options writes, so it belongs in the changelog under "changed", and is the Author's decision. About an hour's work with its tests. Not started.

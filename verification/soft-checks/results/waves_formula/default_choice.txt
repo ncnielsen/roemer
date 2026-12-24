@@ -1,0 +1,117 @@
+R1       (30, 40, 50)          every 1     13 a period clean  order 2 (today): 1.8e-04 -2.9/-1.9 | order 1: 1.2e-04 +6.1/+10.2 | rule: 1.2e-04 +6.1/+10.2 | formula: 4.0e-07 +0.0/+0.0
+R1       (30, 40, 50)          every 1     13 a period damped order 2 (today): 8.4e-04 -4.6/-2.9 | order 1: 2.0e-04 +5.2/+9.7 | rule: 2.0e-04 +5.2/+9.7 | formula: 6.4e-06 -0.4/-0.2
+R1       (30, 40, 50)          every 0.5   26 a period clean  order 2 (today): 3.5e-06 -0.2/-0.2 | order 1: 1.2e-04 +6.2/+10.3 | rule: 1.2e-04 +6.2/+10.3 | formula: 4.0e-07 +0.0/+0.0
+R1       (30, 40, 50)          every 0.5   26 a period damped order 2 (today): 2.5e-04 -2.2/-1.3 | order 1: 2.0e-04 +5.3/+9.7 | rule: 2.0e-04 +5.3/+9.7 | formula: 6.4e-06 -0.4/-0.2
+R1       (30, 40, 50)          every 0.25  51 a period clean  order 2 (today): 3.4e-06 -0.2/-0.1 | order 1: 1.2e-04 +6.2/+10.3 | rule: 1.2e-04 +6.2/+10.3 | formula: 4.0e-07 +0.0/+0.0
+R1       (30, 40, 50)          every 0.25  51 a period damped order 2 (today): 2.5e-04 -2.2/-1.3 | order 1: 2.0e-04 +5.3/+9.7 | rule: 2.0e-04 +5.3/+9.7 | formula: 6.4e-06 -0.4/-0.2
+R1       (30, 45, 60)          every 1     13 a period clean  order 2 (today): 2.7e-06 -0.1/-0.1 | order 1: 8.5e-05 +5.2/+8.7 | rule: 8.5e-05 +5.2/+8.7 | formula: 1.7e-07 +0.0/+0.0
+R1       (30, 45, 60)          every 1     13 a period damped order 2 (today): 1.2e-04 -1.6/-1.0 | order 1: 1.4e-04 +4.5/+8.3 | rule: 1.4e-04 +4.5/+8.3 | formula: 6.2e-06 -0.4/-0.2
+R1       (30, 45, 60)          every 0.5   26 a period clean  order 2 (today): 2.0e-06 -0.1/-0.1 | order 1: 8.5e-05 +5.2/+8.7 | rule: 2.0e-06 -0.1/-0.1 | formula: 1.7e-07 +0.0/+0.0
+R1       (30, 45, 60)          every 0.5   26 a period damped order 2 (today): 1.2e-04 -1.6/-1.0 | order 1: 1.4e-04 +4.5/+8.3 | rule: 1.2e-04 -1.6/-1.0 | formula: 6.2e-06 -0.4/-0.2
+R1       (30, 45, 60)          every 0.25  51 a period clean  order 2 (today): 2.0e-06 -0.1/-0.1 | order 1: 8.5e-05 +5.3/+8.7 | rule: 2.0e-06 -0.1/-0.1 | formula: 1.7e-07 +0.0/+0.0
+R1       (30, 45, 60)          every 0.25  51 a period damped order 2 (today): 1.3e-04 -1.6/-1.0 | order 1: 1.4e-04 +4.6/+8.3 | rule: 1.3e-04 -1.6/-1.0 | formula: 6.2e-06 -0.4/-0.2
+R1       (50, 75, 100)         every 1     13 a period clean  order 2 (today): 3.5e-06 +0.3/+0.2 | order 1: 1.1e-05 +1.9/+3.1 | rule: 1.1e-05 +1.9/+3.1 | formula: 1.6e-08 +0.0/+0.0
+R1       (50, 75, 100)         every 1     13 a period damped order 2 (today): 9.2e-05 -1.2/-0.7 | order 1: 4.1e-05 +1.2/+2.7 | rule: 4.1e-05 +1.2/+2.7 | formula: 6.0e-06 -0.4/-0.2
+R1       (50, 75, 100)         every 0.5   26 a period clean  order 2 (today): 1.1e-07 -0.0/-0.0 | order 1: 1.1e-05 +1.8/+3.1 | rule: 1.1e-07 -0.0/-0.0 | formula: 1.6e-08 +0.0/+0.0
+R1       (50, 75, 100)         every 0.5   26 a period damped order 2 (today): 1.2e-04 -1.5/-0.9 | order 1: 4.3e-05 +1.1/+2.6 | rule: 1.2e-04 -1.5/-0.9 | formula: 6.0e-06 -0.4/-0.2
+R1       (50, 75, 100)         every 0.25  51 a period clean  order 2 (today): 8.9e-08 -0.0/-0.1 | order 1: 1.1e-05 +1.8/+3.1 | rule: 8.9e-08 -0.0/-0.1 | formula: 1.6e-08 +0.0/+0.0
+R1       (50, 75, 100)         every 0.25  51 a period damped order 2 (today): 1.2e-04 -1.5/-0.9 | order 1: 4.2e-05 +1.1/+2.7 | rule: 1.2e-04 -1.5/-0.9 | formula: 6.0e-06 -0.4/-0.2
+R1       (100, 150, 200)       every 1     13 a period clean  order 2 (today): 1.2e-06 +0.0/+0.0 | order 1: 2.3e-06 +0.2/+0.6 | rule: 2.3e-06 +0.2/+0.6 | formula: 7.8e-10 +0.0/+0.0
+R1       (100, 150, 200)       every 1     13 a period damped order 2 (today): 1.1e-04 -1.4/-0.9 | order 1: 3.3e-05 -0.4/+0.2 | rule: 3.3e-05 -0.4/+0.2 | formula: 6.0e-06 -0.4/-0.2
+R1       (100, 150, 200)       every 0.5   26 a period clean  order 2 (today): 2.2e-09 -0.0/-0.0 | order 1: 7.3e-07 +0.4/+0.7 | rule: 2.2e-09 -0.0/-0.0 | formula: 7.8e-10 +0.0/+0.0
+R1       (100, 150, 200)       every 0.5   26 a period damped order 2 (today): 1.2e-04 -1.5/-0.9 | order 1: 2.4e-05 -0.2/+0.3 | rule: 1.2e-04 -1.5/-0.9 | formula: 6.0e-06 -0.4/-0.2
+R1       (100, 150, 200)       every 0.25  51 a period clean  order 2 (today): 1.4e-09 -0.0/-0.0 | order 1: 6.8e-07 +0.5/+0.7 | rule: 1.4e-09 -0.0/-0.0 | formula: 7.8e-10 +0.0/+0.0
+R1       (100, 150, 200)       every 0.25  51 a period damped order 2 (today): 1.2e-04 -1.5/-0.9 | order 1: 2.4e-05 -0.2/+0.3 | rule: 1.2e-04 -1.5/-0.9 | formula: 6.0e-06 -0.4/-0.2
+R1       (30, 40, 50, 60, 70)  every 1     13 a period clean  order 2 (today): 3.9e-06 -0.5/-0.3 | order 1: 6.7e-05 +4.6/+7.6 | rule: 6.7e-05 +4.6/+7.6 | formula: 8.3e-08 +0.0/+0.0
+R1       (30, 40, 50, 60, 70)  every 1     13 a period damped order 2 (today): 1.8e-04 -2.0/-1.3 | order 1: 9.4e-05 +4.1/+7.3 | rule: 9.4e-05 +4.1/+7.3 | formula: 6.1e-06 -0.4/-0.2
+R1       (30, 40, 50, 60, 70)  every 0.5   26 a period clean  order 2 (today): 1.7e-06 -0.2/-0.1 | order 1: 6.6e-05 +4.6/+7.6 | rule: 1.7e-06 -0.2/-0.1 | formula: 8.3e-08 +0.0/+0.0
+R1       (30, 40, 50, 60, 70)  every 0.5   26 a period damped order 2 (today): 1.5e-04 -1.7/-1.1 | order 1: 9.2e-05 +4.1/+7.4 | rule: 1.5e-04 -1.7/-1.1 | formula: 6.1e-06 -0.4/-0.2
+R1       (30, 40, 50, 60, 70)  every 0.25  51 a period clean  order 2 (today): 1.7e-06 -0.1/-0.1 | order 1: 6.5e-05 +4.6/+7.6 | rule: 1.7e-06 -0.1/-0.1 | formula: 8.3e-08 +0.0/+0.0
+R1       (30, 40, 50, 60, 70)  every 0.25  51 a period damped order 2 (today): 1.4e-04 -1.7/-1.1 | order 1: 9.1e-05 +4.1/+7.4 | rule: 1.4e-04 -1.7/-1.1 | formula: 6.1e-06 -0.4/-0.2
+R1       (60, 80, 100, 130)    every 1     13 a period clean  order 2 (today): 5.4e-07 -0.2/-0.1 | order 1: 6.8e-06 +1.0/+1.9 | rule: 6.8e-06 +1.0/+1.9 | formula: 5.1e-09 +0.0/+0.0
+R1       (60, 80, 100, 130)    every 1     13 a period damped order 2 (today): 1.6e-04 -1.8/-1.1 | order 1: 3.4e-05 +0.4/+1.5 | rule: 3.4e-05 +0.4/+1.5 | formula: 6.0e-06 -0.4/-0.2
+R1       (60, 80, 100, 130)    every 0.5   26 a period clean  order 2 (today): 3.0e-08 -0.0/-0.0 | order 1: 4.7e-06 +1.2/+2.0 | rule: 3.0e-08 -0.0/-0.0 | formula: 5.1e-09 +0.0/+0.0
+R1       (60, 80, 100, 130)    every 0.5   26 a period damped order 2 (today): 1.5e-04 -1.7/-1.0 | order 1: 2.7e-05 +0.6/+1.6 | rule: 1.5e-04 -1.7/-1.0 | formula: 6.0e-06 -0.4/-0.2
+R1       (60, 80, 100, 130)    every 0.25  51 a period clean  order 2 (today): 2.9e-08 -0.0/-0.0 | order 1: 4.6e-06 +1.2/+2.0 | rule: 2.9e-08 -0.0/-0.0 | formula: 5.1e-09 +0.0/+0.0
+R1       (60, 80, 100, 130)    every 0.25  51 a period damped order 2 (today): 1.5e-04 -1.6/-1.0 | order 1: 2.6e-05 +0.6/+1.6 | rule: 1.5e-04 -1.6/-1.0 | formula: 6.0e-06 -0.4/-0.2
+inspiral (30, 40, 50)          every 1     15 a period clean  order 2 (today): 1.2e-04 -2.7/-1.9 | order 1: 1.2e-04 +6.5/+9.1 | rule: 1.2e-04 +6.5/+9.1 | formula: 4.0e-07 +0.0/+0.0
+inspiral (30, 40, 50)          every 1     15 a period damped order 2 (today): 4.2e-04 -4.3/-2.9 | order 1: 1.8e-04 +5.8/+8.7 | rule: 1.8e-04 +5.8/+8.7 | formula: 2.6e-06 -0.2/-0.1
+inspiral (30, 40, 50)          every 0.5   30 a period clean  order 2 (today): 2.3e-06 -0.2/-0.3 | order 1: 1.2e-04 +6.5/+9.2 | rule: 1.2e-04 +6.5/+9.2 | formula: 4.0e-07 +0.0/+0.0
+inspiral (30, 40, 50)          every 0.5   30 a period damped order 2 (today): 9.5e-05 -2.0/-1.3 | order 1: 1.7e-04 +5.8/+8.7 | rule: 1.7e-04 +5.8/+8.7 | formula: 2.6e-06 -0.2/-0.1
+inspiral (30, 40, 50)          every 0.25  59 a period clean  order 2 (today): 2.2e-06 -0.2/-0.2 | order 1: 1.2e-04 +6.5/+9.2 | rule: 1.2e-04 +6.5/+9.2 | formula: 4.0e-07 +0.0/+0.0
+inspiral (30, 40, 50)          every 0.25  59 a period damped order 2 (today): 9.1e-05 -1.9/-1.3 | order 1: 1.7e-04 +5.8/+8.7 | rule: 1.7e-04 +5.8/+8.7 | formula: 2.6e-06 -0.2/-0.1
+inspiral (30, 45, 60)          every 1     15 a period clean  order 2 (today): 1.4e-06 -0.1/-0.1 | order 1: 8.7e-05 +5.5/+7.8 | rule: 8.7e-05 +5.5/+7.8 | formula: 1.7e-07 +0.0/+0.0
+inspiral (30, 45, 60)          every 1     15 a period damped order 2 (today): 4.4e-05 -1.3/-0.9 | order 1: 1.2e-04 +5.0/+7.5 | rule: 1.2e-04 +5.0/+7.5 | formula: 2.4e-06 -0.3/-0.1
+inspiral (30, 45, 60)          every 0.5   30 a period clean  order 2 (today): 1.5e-06 -0.1/-0.2 | order 1: 8.7e-05 +5.5/+7.8 | rule: 1.5e-06 -0.1/-0.2 | formula: 1.7e-07 +0.0/+0.0
+inspiral (30, 45, 60)          every 0.5   30 a period damped order 2 (today): 4.5e-05 -1.4/-0.9 | order 1: 1.2e-04 +5.0/+7.5 | rule: 4.5e-05 -1.4/-0.9 | formula: 2.4e-06 -0.3/-0.1
+inspiral (30, 45, 60)          every 0.25  59 a period clean  order 2 (today): 1.4e-06 -0.2/-0.2 | order 1: 8.6e-05 +5.6/+7.8 | rule: 1.4e-06 -0.2/-0.2 | formula: 1.7e-07 +0.0/+0.0
+inspiral (30, 45, 60)          every 0.25  59 a period damped order 2 (today): 4.6e-05 -1.4/-0.9 | order 1: 1.2e-04 +5.0/+7.5 | rule: 4.6e-05 -1.4/-0.9 | formula: 2.4e-06 -0.3/-0.1
+inspiral (50, 75, 100)         every 1     15 a period clean  order 2 (today): 2.1e-06 +0.3/+0.1 | order 1: 1.1e-05 +2.0/+2.7 | rule: 1.1e-05 +2.0/+2.7 | formula: 1.7e-08 +0.0/+0.0
+inspiral (50, 75, 100)         every 1     15 a period damped order 2 (today): 3.0e-05 -1.0/-0.6 | order 1: 2.8e-05 +1.4/+2.4 | rule: 2.8e-05 +1.4/+2.4 | formula: 2.2e-06 -0.3/-0.2
+inspiral (50, 75, 100)         every 0.5   30 a period clean  order 2 (today): 8.5e-08 -0.0/-0.0 | order 1: 1.1e-05 +1.9/+2.7 | rule: 8.5e-08 -0.0/-0.0 | formula: 1.7e-08 +0.0/+0.0
+inspiral (50, 75, 100)         every 0.5   30 a period damped order 2 (today): 4.3e-05 -1.2/-0.8 | order 1: 2.9e-05 +1.4/+2.4 | rule: 4.3e-05 -1.2/-0.8 | formula: 2.2e-06 -0.3/-0.2
+inspiral (50, 75, 100)         every 0.25  59 a period clean  order 2 (today): 6.5e-08 -0.0/-0.1 | order 1: 1.1e-05 +1.9/+2.7 | rule: 6.5e-08 -0.0/-0.1 | formula: 1.7e-08 +0.0/+0.0
+inspiral (50, 75, 100)         every 0.25  59 a period damped order 2 (today): 4.5e-05 -1.3/-0.8 | order 1: 2.9e-05 +1.4/+2.4 | rule: 4.5e-05 -1.3/-0.8 | formula: 2.2e-06 -0.3/-0.2
+inspiral (100, 150, 200)       every 1     15 a period clean  order 2 (today): 6.2e-07 +0.0/+0.0 | order 1: 2.1e-06 +0.3/+0.5 | rule: 2.1e-06 +0.3/+0.5 | formula: 8.7e-10 +0.0/+0.0
+inspiral (100, 150, 200)       every 1     15 a period damped order 2 (today): 4.2e-05 -1.2/-0.7 | order 1: 1.6e-05 -0.2/+0.2 | rule: 1.6e-05 -0.2/+0.2 | formula: 2.2e-06 -0.3/-0.2
+inspiral (100, 150, 200)       every 0.5   30 a period clean  order 2 (today): 1.2e-09 -0.0/-0.0 | order 1: 7.4e-07 +0.5/+0.7 | rule: 1.2e-09 -0.0/-0.0 | formula: 8.7e-10 +0.0/+0.0
+inspiral (100, 150, 200)       every 0.5   30 a period damped order 2 (today): 4.4e-05 -1.2/-0.7 | order 1: 1.1e-05 -0.0/+0.4 | rule: 4.4e-05 -1.2/-0.7 | formula: 2.2e-06 -0.3/-0.2
+inspiral (100, 150, 200)       every 0.25  59 a period clean  order 2 (today): 1.1e-09 -0.0/-0.0 | order 1: 6.9e-07 +0.5/+0.7 | rule: 1.1e-09 -0.0/-0.0 | formula: 8.7e-10 +0.0/+0.0
+inspiral (100, 150, 200)       every 0.25  59 a period damped order 2 (today): 4.4e-05 -1.2/-0.7 | order 1: 1.1e-05 -0.0/+0.4 | rule: 4.4e-05 -1.2/-0.7 | formula: 2.2e-06 -0.3/-0.2
+inspiral (30, 40, 50, 60, 70)  every 1     15 a period clean  order 2 (today): 2.5e-06 -0.5/-0.4 | order 1: 6.8e-05 +4.8/+6.8 | rule: 6.8e-05 +4.8/+6.8 | formula: 8.5e-08 +0.0/+0.0
+inspiral (30, 40, 50, 60, 70)  every 1     15 a period damped order 2 (today): 7.1e-05 -1.7/-1.2 | order 1: 8.8e-05 +4.5/+6.6 | rule: 8.8e-05 +4.5/+6.6 | formula: 2.3e-06 -0.3/-0.2
+inspiral (30, 40, 50, 60, 70)  every 0.5   30 a period clean  order 2 (today): 1.2e-06 -0.2/-0.2 | order 1: 6.7e-05 +4.8/+6.8 | rule: 1.2e-06 -0.2/-0.2 | formula: 8.5e-08 +0.0/+0.0
+inspiral (30, 40, 50, 60, 70)  every 0.5   30 a period damped order 2 (today): 5.3e-05 -1.5/-1.0 | order 1: 8.6e-05 +4.5/+6.6 | rule: 5.3e-05 -1.5/-1.0 | formula: 2.3e-06 -0.3/-0.2
+inspiral (30, 40, 50, 60, 70)  every 0.25  59 a period clean  order 2 (today): 1.2e-06 -0.1/-0.2 | order 1: 6.7e-05 +4.9/+6.8 | rule: 1.2e-06 -0.1/-0.2 | formula: 8.5e-08 +0.0/+0.0
+inspiral (30, 40, 50, 60, 70)  every 0.25  59 a period damped order 2 (today): 5.1e-05 -1.4/-1.0 | order 1: 8.6e-05 +4.5/+6.6 | rule: 5.1e-05 -1.4/-1.0 | formula: 2.3e-06 -0.3/-0.2
+inspiral (60, 80, 100, 130)    every 1     15 a period clean  order 2 (today): 3.5e-07 -0.2/-0.1 | order 1: 6.8e-06 +1.1/+1.7 | rule: 6.8e-06 +1.1/+1.7 | formula: 5.5e-09 +0.0/+0.0
+inspiral (60, 80, 100, 130)    every 1     15 a period damped order 2 (today): 6.2e-05 -1.5/-0.9 | order 1: 2.1e-05 +0.7/+1.4 | rule: 2.1e-05 +0.7/+1.4 | formula: 2.2e-06 -0.3/-0.2
+inspiral (60, 80, 100, 130)    every 0.5   30 a period clean  order 2 (today): 2.1e-08 -0.0/-0.0 | order 1: 4.8e-06 +1.3/+1.8 | rule: 2.1e-08 -0.0/-0.0 | formula: 5.5e-09 +0.0/+0.0
+inspiral (60, 80, 100, 130)    every 0.5   30 a period damped order 2 (today): 5.4e-05 -1.4/-0.9 | order 1: 1.6e-05 +0.8/+1.5 | rule: 5.4e-05 -1.4/-0.9 | formula: 2.2e-06 -0.3/-0.2
+inspiral (60, 80, 100, 130)    every 0.25  59 a period clean  order 2 (today): 2.2e-08 -0.0/-0.0 | order 1: 4.7e-06 +1.3/+1.8 | rule: 2.2e-08 -0.0/-0.0 | formula: 5.5e-09 +0.0/+0.0
+inspiral (60, 80, 100, 130)    every 0.25  59 a period damped order 2 (today): 5.4e-05 -1.3/-0.8 | order 1: 1.6e-05 +0.8/+1.5 | rule: 5.4e-05 -1.3/-0.8 | formula: 2.2e-06 -0.3/-0.2
+flat     (30, 40, 50)          every 1     16 a period clean  order 2 (today): 9.6e-05 +0.1/+2.8 | order 1: 3.2e-04 +14.3/+21.4 | rule: 3.2e-04 +14.3/+21.4 | formula: 1.0e-06 +0.2/+0.6
+flat     (30, 40, 50)          every 1     16 a period damped order 2 (today): 3.2e-04 -0.6/+2.5 | order 1: 3.8e-04 +14.1/+21.2 | rule: 3.8e-04 +14.1/+21.2 | formula: 2.6e-06 +0.1/+0.5
+flat     (30, 40, 50)          every 0.5   32 a period clean  order 2 (today): 4.1e-06 +1.1/+3.3 | order 1: 3.1e-04 +14.3/+21.4 | rule: 3.1e-04 +14.3/+21.4 | formula: 1.1e-06 +0.2/+0.6
+flat     (30, 40, 50)          every 0.5   32 a period damped order 2 (today): 6.8e-05 +0.5/+3.0 | order 1: 3.8e-04 +14.1/+21.2 | rule: 3.8e-04 +14.1/+21.2 | formula: 2.6e-06 +0.1/+0.5
+flat     (30, 40, 50)          every 0.25  65 a period clean  order 2 (today): 4.1e-06 +1.1/+3.4 | order 1: 3.1e-04 +14.3/+21.4 | rule: 3.1e-04 +14.3/+21.4 | formula: 1.0e-06 +0.2/+0.6
+flat     (30, 40, 50)          every 0.25  65 a period damped order 2 (today): 6.5e-05 +0.5/+3.0 | order 1: 3.8e-04 +14.1/+21.2 | rule: 3.8e-04 +14.1/+21.2 | formula: 2.6e-06 +0.1/+0.5
+flat     (30, 45, 60)          every 1     16 a period clean  order 2 (today): 4.1e-06 +0.7/+2.1 | order 1: 2.3e-04 +12.2/+18.0 | rule: 2.3e-04 +12.2/+18.0 | formula: 4.4e-07 +0.1/+0.3
+flat     (30, 45, 60)          every 1     16 a period damped order 2 (today): 3.2e-05 +0.2/+1.9 | order 1: 2.7e-04 +11.9/+17.9 | rule: 2.7e-04 +11.9/+17.9 | formula: 2.0e-06 +0.0/+0.2
+flat     (30, 45, 60)          every 0.5   32 a period clean  order 2 (today): 2.7e-06 +0.7/+2.1 | order 1: 2.3e-04 +12.2/+18.0 | rule: 2.7e-06 +0.7/+2.1 | formula: 4.4e-07 +0.1/+0.3
+flat     (30, 45, 60)          every 0.5   32 a period damped order 2 (today): 3.3e-05 +0.2/+1.9 | order 1: 2.7e-04 +12.0/+17.9 | rule: 3.3e-05 +0.2/+1.9 | formula: 2.0e-06 +0.0/+0.2
+flat     (30, 45, 60)          every 0.25  65 a period clean  order 2 (today): 2.7e-06 +0.7/+2.1 | order 1: 2.3e-04 +12.2/+18.0 | rule: 2.7e-06 +0.7/+2.1 | formula: 4.4e-07 +0.1/+0.3
+flat     (30, 45, 60)          every 0.25  65 a period damped order 2 (today): 3.3e-05 +0.2/+1.9 | order 1: 2.7e-04 +12.0/+17.9 | rule: 3.3e-05 +0.2/+1.9 | formula: 2.0e-06 +0.0/+0.2
+flat     (50, 75, 100)         every 1     16 a period clean  order 2 (today): 1.8e-06 +0.2/+0.2 | order 1: 3.0e-05 +4.3/+6.4 | rule: 3.0e-05 +4.3/+6.4 | formula: 4.2e-08 +0.0/+0.0
+flat     (50, 75, 100)         every 1     16 a period damped order 2 (today): 2.0e-05 -0.3/+0.0 | order 1: 4.8e-05 +4.1/+6.3 | rule: 4.8e-05 +4.1/+6.3 | formula: 1.6e-06 -0.1/-0.0
+flat     (50, 75, 100)         every 0.5   32 a period clean  order 2 (today): 2.4e-07 +0.0/+0.2 | order 1: 3.0e-05 +4.3/+6.4 | rule: 2.4e-07 +0.0/+0.2 | formula: 4.2e-08 +0.0/+0.0
+flat     (50, 75, 100)         every 0.5   33 a period damped order 2 (today): 3.0e-05 -0.4/-0.1 | order 1: 4.9e-05 +4.1/+6.3 | rule: 3.0e-05 -0.4/-0.1 | formula: 1.6e-06 -0.1/-0.0
+flat     (50, 75, 100)         every 0.25  65 a period clean  order 2 (today): 2.2e-07 +0.0/+0.2 | order 1: 3.0e-05 +4.3/+6.4 | rule: 2.2e-07 +0.0/+0.2 | formula: 4.2e-08 +0.0/+0.0
+flat     (50, 75, 100)         every 0.25  65 a period damped order 2 (today): 3.1e-05 -0.4/-0.1 | order 1: 4.9e-05 +4.1/+6.3 | rule: 3.1e-05 -0.4/-0.1 | formula: 1.6e-06 -0.1/-0.0
+flat     (100, 150, 200)       every 1     16 a period clean  order 2 (today): 5.0e-07 +0.0/+0.0 | order 1: 3.6e-06 +1.0/+1.5 | rule: 3.6e-06 +1.0/+1.5 | formula: 2.0e-09 +0.0/+0.0
+flat     (100, 150, 200)       every 1     16 a period damped order 2 (today): 2.9e-05 -0.4/-0.2 | order 1: 1.5e-05 +0.8/+1.4 | rule: 1.5e-05 +0.8/+1.4 | formula: 1.5e-06 -0.1/-0.0
+flat     (100, 150, 200)       every 0.5   33 a period clean  order 2 (today): 3.0e-09 -0.0/-0.0 | order 1: 2.0e-06 +1.0/+1.6 | rule: 3.0e-09 -0.0/-0.0 | formula: 2.0e-09 +0.0/+0.0
+flat     (100, 150, 200)       every 0.5   33 a period damped order 2 (today): 3.1e-05 -0.5/-0.2 | order 1: 1.1e-05 +0.9/+1.5 | rule: 3.1e-05 -0.5/-0.2 | formula: 1.5e-06 -0.1/-0.0
+flat     (100, 150, 200)       every 0.25  65 a period clean  order 2 (today): 3.5e-09 -0.0/-0.0 | order 1: 1.9e-06 +1.1/+1.6 | rule: 3.5e-09 -0.0/-0.0 | formula: 2.0e-09 +0.0/+0.0
+flat     (100, 150, 200)       every 0.25  65 a period damped order 2 (today): 3.0e-05 -0.5/-0.2 | order 1: 1.0e-05 +0.9/+1.5 | rule: 3.0e-05 -0.5/-0.2 | formula: 1.5e-06 -0.1/-0.0
+flat     (30, 40, 50, 60, 70)  every 1     16 a period clean  order 2 (today): 3.2e-06 +0.5/+1.8 | order 1: 1.8e-04 +10.6/+15.7 | rule: 1.8e-04 +10.6/+15.7 | formula: 2.1e-07 +0.1/+0.2
+flat     (30, 40, 50, 60, 70)  every 1     16 a period damped order 2 (today): 5.2e-05 -0.0/+1.5 | order 1: 2.1e-04 +10.4/+15.6 | rule: 2.1e-04 +10.4/+15.6 | formula: 1.8e-06 -0.0/+0.1
+flat     (30, 40, 50, 60, 70)  every 0.5   33 a period clean  order 2 (today): 2.5e-06 +0.6/+1.8 | order 1: 1.8e-04 +10.6/+15.7 | rule: 2.5e-06 +0.6/+1.8 | formula: 2.1e-07 +0.1/+0.2
+flat     (30, 40, 50, 60, 70)  every 0.5   33 a period damped order 2 (today): 3.9e-05 +0.1/+1.6 | order 1: 2.0e-04 +10.5/+15.6 | rule: 3.9e-05 +0.1/+1.6 | formula: 1.8e-06 -0.0/+0.1
+flat     (30, 40, 50, 60, 70)  every 0.25  65 a period clean  order 2 (today): 2.5e-06 +0.6/+1.8 | order 1: 1.8e-04 +10.6/+15.7 | rule: 2.5e-06 +0.6/+1.8 | formula: 2.1e-07 +0.1/+0.2
+flat     (30, 40, 50, 60, 70)  every 0.25  65 a period damped order 2 (today): 3.7e-05 +0.1/+1.6 | order 1: 2.0e-04 +10.5/+15.6 | rule: 3.7e-05 +0.1/+1.6 | formula: 1.8e-06 -0.0/+0.1
+flat     (60, 80, 100, 130)    every 1     16 a period clean  order 2 (today): 3.3e-07 -0.1/+0.0 | order 1: 1.6e-05 +2.7/+4.1 | rule: 1.6e-05 +2.7/+4.1 | formula: 1.3e-08 +0.0/+0.0
+flat     (60, 80, 100, 130)    every 1     16 a period damped order 2 (today): 4.4e-05 -0.6/-0.2 | order 1: 2.9e-05 +2.5/+4.0 | rule: 2.9e-05 +2.5/+4.0 | formula: 1.5e-06 -0.1/-0.0
+flat     (60, 80, 100, 130)    every 0.5   33 a period clean  order 2 (today): 6.9e-08 -0.0/+0.1 | order 1: 1.3e-05 +2.8/+4.2 | rule: 6.9e-08 -0.0/+0.1 | formula: 1.3e-08 +0.0/+0.0
+flat     (60, 80, 100, 130)    every 0.5   33 a period damped order 2 (today): 3.8e-05 -0.5/-0.2 | order 1: 2.4e-05 +2.6/+4.1 | rule: 3.8e-05 -0.5/-0.2 | formula: 1.5e-06 -0.1/-0.0
+flat     (60, 80, 100, 130)    every 0.25  65 a period clean  order 2 (today): 7.2e-08 -0.0/+0.1 | order 1: 1.3e-05 +2.8/+4.2 | rule: 7.2e-08 -0.0/+0.1 | formula: 1.3e-08 +0.0/+0.0
+flat     (60, 80, 100, 130)    every 0.25  65 a period damped order 2 (today): 3.7e-05 -0.5/-0.2 | order 1: 2.4e-05 +2.6/+4.1 | rule: 3.7e-05 -0.5/-0.2 | formula: 1.5e-06 -0.1/-0.0
+
+108 cases, three measures each: mismatch of (2,2), error of E, error of J (%)
+order 1          against today: better by 1.5 in 20, worse by 1.5 in 196 of 324, worst x 29 (E, case 73): may NOT
+rule             against today: better by 1.5 in 10, worse by 1.5 in 92 of 324, worst x 29 (E, case 73): may NOT
+formula          against today: better by 1.5 in 99, worse by 1.5 in 0 of 324, worst x 1 (mismatch, case 108): MAY become the default
+order 2 (today)  largest: mismatch 0.00084, E 4.6, J 3.4; middle: mismatch 3e-05, E 0.46, J 0.73
+order 1          largest: mismatch 0.00038, E 14, J 21; middle: mismatch 5.7e-05, E 4.2, J 6.5
+rule             largest: mismatch 0.00038, E 14, J 21; middle: mismatch 3.7e-05, E 1.2, J 1
+formula          largest: mismatch 6.4e-06, E 0.37, J 0.57; middle: mismatch 1.3e-06, E 0.079, J 0.084
