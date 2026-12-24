@@ -161,7 +161,8 @@ If one computer stops, or the cable passes nothing for 10 seconds, the other end
 was waiting for. The last checkpoint stays; start the run again, on one computer or on two, and it continues from there.
 (While the first computes the initial data or searches for horizons it notices a lost partner only afterwards.)
 
-Tested on real cards: a run with black holes on an RTX 4090 and, in a second computer, an RX 9070 XT gave the RTX 4090's results to the last bit, five times out of five. Several cards in one computer, boson and Proca stars, light and cosmological runs on several cards are tested in emulation only.
+Tested on real cards: a run with black holes on an RTX 4090 and, in a second computer, an RX 9070 XT gave the RTX 4090's results to the last bit, also where boxes moved and merged. When the cable was pulled out by hand, both ended within 10 seconds, and the run
+went on from its checkpoint on the RTX 4090 alone, to the same values as without the interruption. Several cards in one computer, boson and Proca stars, light and cosmological runs on several cards are tested in emulation only.
 
 ### What the program measures, and what limits a run
 
@@ -193,12 +194,12 @@ needed and what is free ([when](#is-there-enough-memory)). The measurements chan
 
 **How good is the prediction?** It was compared with measured steps on one card at a time, without matter. For the boxes of a black-hole binary it was within 3 %, on an
 RTX 4090 and on an RX 9070 XT. For a single large box on the RTX 4090 it was too short: by 10 % with 97 points per side, by 13 % with 193. Why is not known.
-On those two cards together, in two computers, single boxes with 193 and 289 points per side took 4 % and 3 % longer than predicted, and one with 97
-points 35 % longer (0.088 s a step instead of 0.065). These are rough times, taken while the first computer's processor was busy with other work.
+On those two cards together, in two computers, a binary's boxes with 62 million points took 4 % longer than predicted, single boxes with 193 and 289 points per
+side 4 % and 3 % longer, and one with 97 points 35 % longer (0.088 s a step instead of 0.065). These are rough times, taken while the first computer's processor was busy with other work.
 Several cards in one computer, or matter, have not been compared.
 
-**What does a second card bring?** In that test, a step of a box with 193 points took 0.38 s on both cards and 0.56 s on the RTX 4090 alone in blocks: about 1.5 times
-as fast. A box with 97 points was slower on both than on one, because the cable costs more than the second card saves.
+**What does a second card bring?** With the RX 9070 XT beside it, the RTX 4090 was about 1.5 times as fast as alone for a box with 193 points per side (0.38 s a step
+instead of 0.56), and about 1.6 times for one with 289 points and for the boxes of a small binary. The two together also ran the 62 million points, which neither card holds alone. A box with 97 points was slower on both than on one, because the cable costs more than the second card saves.
 
 ### Is there enough memory?
 
@@ -210,7 +211,7 @@ not enough GPU memory: the run needs 25.77 GB of the card at the start and 24.00
 ```
 
 As here, the error says when the same boxes would fit in blocks: a run in blocks shares its work arrays between the boxes, so it needs less memory, and its results
-are the same to the last bit.
+are the same to the last bit. This one then ran on the RTX 4090; 17.19 GB is calculated, its use was not measured.
 
 If the run may not fit, it logs a warning and goes on. This is so for the boxes of a binary once they have merged, which are taken as large as they can get, and
 for adaptive boxes, which the file does not fix. `roemer check` prints the same without running anything. For two computers it also says what each processor needs: the first

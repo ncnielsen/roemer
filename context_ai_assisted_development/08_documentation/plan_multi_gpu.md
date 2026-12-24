@@ -622,6 +622,10 @@ If one of these is missed, the work stops there.
 - *The merge* came at t = 0.5, by the log. *Did a box also move?* Yes, at least one. Boxes that overlap at the start are merged when the tree is made, and a box's size changes only by a merge, so boxes can come to overlap later only if a centre has moved (`RefinedTree::follow_with`: move, then merge).
 - *What this does not show:* a follow that ends in a merge goes over the first computer's processor (whole state down, moved and merged there, cut and sent anew). The cards' own way of moving boxes (`Order::Move`, new layers sent over the cable) is taken only by a follow without a merge. Whether one of the ten steps had such a follow the code does not decide, and the log does not say. In emulation it is tested (N-a).
 
+**N-r3: met (24 December, 40be1a0d; a checkpoint every 45 s instead of every 15 minutes, so that there was one).** The Author pulled the cable by hand at 00:06:27.25. The first computer ended at 00:06:37.24 and the second at 00:06:36.91, after 10.0 and 9.7 s (mark 15), each naming the other and what it was waiting for.
+The run went on from its checkpoint on the RTX 4090 alone, from t = 17 to 100. Against the run that was not interrupted: all grid values and all 201 rows of the track equal; the files differ only in the record of the resumption, the times and the checksum.
+- *Found on the way:* `roemer assist --again` ended, because its address went away with the cable. Since 5925b59f it waits for the address. That is tested with a stand-in, not yet with a cable.
+
 **N-r4: reported (23 December, 40be1a0d, so with the timed block of the second run in 4t).** 40 steps of one grid, seconds of evolution; "alone" is the one-card path of `roemer run` on the RTX 4090. The first computer's processor was fully loaded with other work, so the times are rough.
 
 | Points | Alone | On both | A step on both, from the evolution time | Predicted | Off |
@@ -632,8 +636,8 @@ If one of these is missed, the work stops there.
 
 - The cable carried 0.28 to 0.33 GB/s. 97³ is slower on both than alone.
 - *The gain at 193³ is about 1.5, not 1.8:* alone in blocks a step took 0.562 s in 4t (idle computer), here alone 0.68 s; 0.562 / 0.380 = 1.48.
-- *Not done:* the time per stage and the time not hidden, and a grid that fits neither card alone (289³ does not fit the one-card path of the RTX 4090; in blocks it should take 17.19 GB there, by the estimate; not tried).
-- Two gaps showed; see 4u.
+- *Not done:* the time per stage and the time not hidden, and a grid that fits neither card alone (289³ does not fit the one-card path of the RTX 4090; in blocks it does, see 4u).
+- Two gaps showed; see 4u. The grid that fits neither card alone ran there too.
 
 **Order of work, about 3 to 4 hours of agent time, most of it builds and emulated tests:** wire format and link with their tests (N-b, N-d on bare messages); the three ends of a message and the second process (N-a); the run file, start and refusals (N-e); resume and failures in whole runs (N-c, N-d); planner and memory (N-f, N-g); scripts and the guide's page.
 
@@ -1263,7 +1267,7 @@ As expected: moved by less than 3 %, within 6 % of the measured steps. The singl
 
 Not covered: runs of the generalized harmonic system and with scalar–Gauss–Bonnet gravity, which have run files and steppers of their own.
 
-**Results, on the processor and emulated cards only (24 December).** No card has run this code yet.
+**Results, on the processor and emulated cards only (24 December).** The runs on real cards are below.
 
 | Mark | Result |
 |---|---|
@@ -1286,6 +1290,23 @@ Not covered: runs of the generalized harmonic system and with scalar–Gauss–B
 - **The 62.3 M file cannot stay on our two cards once its boxes merge as large as they can get** (105 GB). It is a file for the start of a run.
 - A processor with too little memory for a run on one card is only warned of, since swap may help it; in blocks it is an error, as before.
 - *A limit:* what is free is asked at the start. If another program takes memory during the initial data, the plan after them still fails late, or an allocation does.
+
+**On the two real computers (24 December, b1199900).** The first computer's processor was busy with other work, so the times are rough.
+
+| Run | Result |
+|---|---|
+| the 62.3 M file on both | starts and completes: three coarse steps (spacing 1, Courant factor 0.25, t = 0.75), 96.2 s of evolution, 32.1 s a step against 30.9 predicted (-4 %). Memory foreseen on the RTX 4090: 20.11 of 23.98 GB |
+| the same on the RTX 4090 alone | refused within seconds: 78.51 GB needed, 24.48 free |
+| 289³ on the RTX 4090 alone, box whole | refused: 25.77 GB needed; names `block_points = 289` and 17.19 GB |
+| 289³ on the RTX 4090 alone, `block_points = 289` | runs: 62.7 s for 40 steps. On both 39.7 s, 0.99 s a step against 0.966 predicted (-3 %), so 1.6 times as fast. Every grid value equal (4.25 GB) |
+| R1's boxes at M/32, holes from x = ±3.375 moving inwards, 10 coarse steps | on both against the RTX 4090 alone: every grid value (1.24 GB) and the track equal; 18.5 s against 29.1, 1.6 times as fast |
+
+**Does the last run prove that boxes were moved by the cards themselves (`Order::Move`)? Yes**, from the code, the file and the track:
+- By t = 4.0 the hole had gone from x = 3.375 to 2.92, by 0.455. The boxes of the three levels with one per hole sit on points of the level above, 0.25, 0.125 and 0.0625 apart. After every coarse step a box is moved to the point nearest its hole. A hole that goes farther than one such distance must move its box, so all six boxes moved at least once.
+- The log has no merge before t = 4.5. A follow without a merge always goes by `Order::Move` (`BlockedTree::follow`), and the second computer then does its part of the move.
+- *Not shown by this:* that new layers of a moved box crossed the cable. That needs a moved box, or it and its parent, to have blocks on both cards; the log's line "blocks (on each card)" says whether they had.
+
+**Still open:** 289³ on the AMD card alone; the peak memory of 289³ in blocks (the sampling failed, so 17.19 GB is an estimate, not measured); times with the new timed block and both computers idle, P-b and P-h; one more pull of the cable for `--again`.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 
