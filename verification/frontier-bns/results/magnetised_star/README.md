@@ -14,7 +14,21 @@ At t = 507 (2.5 ms), fractions of the initial magnetic energy:
 
 ![the budget](magnetised_star.png)
 
-Two of the six processor runs (h = 0.25) are still going; what depends on them is marked **open**. Questions, predictions, rules and five amendments: [`PLAN.md`](PLAN.md), each part committed before the runs it judges.
+All six processor runs are through (24 December). By the plan's own rule the cause is **not decided**: three of its four conditions are met and one is not (next section). Questions, predictions, rules and five amendments: [`PLAN.md`](PLAN.md), each part committed before the runs it judges.
+
+## The plan's decision, at t = 507 (24 December, both runs at h = 0.25 complete to t = 560, no reset)
+
+| condition for "cause shown" | measured | met |
+|---|---|---|
+| A's work at h = 0.25 at least half its loss | 0.117 of 0.232 (0.506) | yes, barely |
+| A's loss less its work: order ≥ 1.5 from 0.35 to 0.25 | 3.5 | yes |
+| B's loss: order ≥ 1.5 | 2.6 | yes |
+| B's loss at h = 0.25 below half of A's | 0.205 against 0.232 | **no** |
+
+- So the verdict is the plan's third: **not decided**. The fourth condition is not dropped, although it measured the diffusion of the twisted field and not the work (said at t = 144, before the end was known).
+- What the orders do say: a loss that does not converge (H2) asked for an order below 1.5 in A's rest or in B; both are well above. B's order falls with time (3.8 at t = 48, 2.6 at 507).
+- Amendment 5's condition is met: A's work, 0.117, and the full runs' loss(1 B) − loss(B/100), 0.129, agree within 0.03. So at h = 0.25 nine tenths of what the strength of the field adds is directly measured work, at the check's own time.
+- The check's other spacing, h = 0.15, has no measured work; run A at h = 0.20 (`PLAN_new_check.md`) is the next point.
 
 ## Shown
 
@@ -35,19 +49,14 @@ Two of the six processor runs (h = 0.25) are still going; what depends on them i
 
 ## Likely, not shown
 
-- That the whole difference at t = 507 (0.129, 0.198) is work. It was measured directly only to t = 211. The difference also holds after-effects of the motion, such as diffusion of a field the motion has changed.
+- That the whole difference at h = 0.15, t = 507 (0.198) is work: measured directly at h = 0.25 only (0.117 of 0.129). The difference also holds after-effects of the motion, such as diffusion of a field the motion has changed.
 - That the loss of the 1 B star tends to a value above 0.198 as h → 0. The field's part still rises from 0.129 to 0.198 and has not converged.
-
-## Open
-
-- A and B at h = 0.25 from t ≈ 230 and 174 to 560. Until B is through, the plan's decision "cause shown" is **not complete**: B's order at t = 507 is missing.
-- One condition of that decision will probably **not** be met: B's loss at h = 0.25 was to be below half of A's. At t = 144 it is 0.062 against 0.089. The twisted field has finer structure than the check's and diffuses more, so
-  the condition measured the wrong thing. It is not changed.
-- To finish: `grep -E "^#|^t,|^[0-9]" ~/runs/magstar/out/{A,B}_h0.25.txt` into `series/`, then `tools/analyse.py --plot`.
 
 ## Predictions that failed
 
-- A's work at h = 0.35 was to equal that at 0.25 within 20 %: it is 32 % smaller (0.031, 0.046 at t = 211). At 0.35 a third of the field is lost to diffusion by then, so it pushes less.
+- A's work at h = 0.35 was to equal that at 0.25 within 20 %: it is 32 % smaller at t = 211 (0.031, 0.046) and 45 % at t = 507 (0.064, 0.117). At 0.35 a third of the field is lost to diffusion by then, so it pushes less.
+- A's work at h = 0.25 was to be 0.12 to 0.20: it is 0.117, just below.
+- Work and rest of run A, the rest continued to h = 0.15 with its order, were to give the check's 0.215 ± 0.03: they give 0.136. The sum holds the work fixed, and the work grows with resolution.
 - Amendment 1: a box edge outside the star was to end the growth described below. It only delayed it.
 - Run X (`fixed`): energy outside the star was to stay below 10⁻⁴ of the total; it reached 3.9 × 10⁻³ and then fell slowly to 1.3 × 10⁻³.
 
@@ -67,7 +76,7 @@ Two of the six processor runs (h = 0.25) are still going; what depends on them i
 
 It clears the scheme's own loss (reconstruction, the diffusive terms of the edge electric fields, refinement, live spacetime) for this field, in a star at rest, between 369 and 221 m, to 2.5 ms. It says nothing about:
 
-- the strength of the Lorentz force, which vanishes in this limit (run A's budget covers it to t = 211, and tests against exact solutions exist);
+- the strength of the Lorentz force, which vanishes in this limit (run A's budget covers it at h = 0.25 to t = 560, and tests against exact solutions exist);
 - moving stars and boxes, the merger, or the growth of the field in it: **G4 stays failed and unexplained**;
 - later times, or the field with P_cut = 0.04.
 
