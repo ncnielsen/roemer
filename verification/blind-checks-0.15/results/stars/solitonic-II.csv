@@ -1,0 +1,6 @@
+star,quantity,printed,ours,units,units_half_step
+solitonic-II,centre,1.1,1.088412724,-1.1587,-1.1587
+solitonic-II,omega,0.493162,1.004536410,511374.4096,659221.9202
+solitonic-II,M,1.698627,0.805690783,-892936.2174,-1036552.2310
+solitonic-II,R99,5.08654,3.320060062,-176647.9938,-205536.0040
+# R99 = 3.320060, solver's central amplitude 0.054420636185
