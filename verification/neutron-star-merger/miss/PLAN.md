@@ -117,3 +117,33 @@ started again from the beginning with the new end; nothing was judged from them.
 - The sphere at 200 lies on spacing 12 in E1 and 24 in E2. The waves are resolved worse in E2, which can move the time measured by itself; the difference between the two radii is the only check of that here, and it is said beside the answer.
 - Everything else of amendment 4 stays: 0.48 and 0.15 ms, the ramp, the ends. Tool: `tools/judge_time.py`, committed with this.
 - The merger at N = 64 (`series_014_n64`) and the older series are not touched: all their spheres have 10 cells or more.
+
+# Amendment 6 (24 December 2026, 08:00; D83, step 0 of S-9; E3 and E4 are judged, neither new run has started)
+**Question.** At a finest spacing of 0.75 the merger comes 0.257 ms later with η = 0.25 (E3) than with 0.05 (E4). η is a choice of coordinates. Does this spread vanish with the spacing, as an error of the grid must?
+
+**Runs.** E6 is E4 (η = 0.05) and E7 is E3 (η = 0.25), each with *every* level refined by 1.5, on the graphics card with the same program (075aa64f), to t = 2496.
+- Outer spacing 16, finest 0.5; 6 levels of 97³ at the half-widths of E3 and E4 (768 … 24); steps smaller by the same 1.5. LORENE's data are evaluated anew at the new points.
+- The stars' boxes have 53³ points, half-width 13.0 instead of 13.5: 55 points, which would keep 13.5, are refused (the count must be 1 more than a multiple of 4). It is the same in E6 and E7.
+- The track, the fluid and the waves are written every 4 instead of 6, because the coarsest step is 4 instead of 6.
+- A factor of 2 would keep every box exactly, but needs about 35 GB; the card has 24. E6 and E7 need 16.4 GB (`roemer check`) and about 3 to 4 hours each (E3 took 45 minutes; 1.5⁴ = 5.1 times the work).
+- Between E6 and E7 only η differs.
+
+**Measured:** S = merger time at η = 0.25 less that at 0.05, as in amendment 5: r = 200, ramp 150, record cut at t = 2496. S(0.75) = +0.257 ms; +0.235 and +0.248 with the record cut 100 and 200 earlier; +0.266 at r = 100.
+
+**What each outcome means**, for |S(0.5)|:
+
+| | \|S(0.5)\| | conclusion |
+|---|---|---|
+| A | ≤ 0.140 ms, that is 0.257 / 1.5^1.5: order 1.5 or better | the spread is an error of the grid that vanishes. η is no reason to doubt the series, and what is left of it at N = 64 (0.375) is at most about 0.09 ms at that order |
+| B | ≥ 0.210 ms, that is 0.257 / 1.5^0.5: order 0.5 or less | the spread does not vanish at these spacings. The merger time of our runs then carries at least 0.2 ms that depends on a coordinate choice; the cause (the coupling of shift and fluid, the box edges, the reading of the time at finite radius) is looked for before any finer or rented run |
+| C | between | not decided |
+
+- **Not decided** also if S(0.5) at r = 100 and r = 200 differ by more than 0.05 ms, or if S(0.5) moves by more than 0.05 ms between the three ends of the record. (At 0.75: 0.009 and 0.022.)
+- If S changes sign and is small, that is A, and it is said that no order can be given.
+- Expected: order 2 to 3, S = 0.076 to 0.114 ms, outcome A. My last two predictions about these runs were wrong in sign.
+- Two spacings give one order and no proof that it holds: A does not show the size of the spread at N = 96 or 128.
+- Beside it, not judged: how far the merger time itself moves from 0.75 to 0.5 at each η, and where E7 lies against N = 64 (η = 0.25; 7.98 to 8.01 ms).
+- **No mark of check 7 changes and nothing is rented** because of these runs. Check 7 is not judged from them.
+
+**Stopping rules.** Each run is made once. One that stops with an error or does not reach t = 2496 is reported so, and S is not measured; it is not repeated with other settings. A run ended from outside goes on from its checkpoint, and that is said.
+Tool: `tools/judge_eta.py`, committed with this; tried on E3 and E4 in the place of the new runs.
