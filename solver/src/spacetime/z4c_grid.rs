@@ -2131,7 +2131,8 @@ mod tests {
     fn psi4_needs_its_margin_from_the_face() {
         use crate::analysis::psi4::{psi4_mode, sample_psi4, FLAT};
         use crate::analysis::sphere::SphereQuadrature;
-        let (amp, half, t, n) = (1e-8, 4.0, 2.2, 50usize);
+        // (80 points: with 50 the grid's own error is 2 % of this mode at this time, at which it is small on the sphere at 6 cells)
+        let (amp, half, t, n) = (1e-8, 4.0, 2.2, 80usize);
         let h = 2.0 * half / (n - 1) as f64;
         let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
         z.fill_from_adm(|x: [f64; 3]| {

@@ -74,8 +74,8 @@ All notable changes are recorded here. The format follows
   to 2 · 10⁻⁴. Outputs with Ψ₄ carry the attribute `psi4_vectors`; `roemer waves` and `nr.waves` correct a record without it and say so. The characteristic extraction does not use Ψ₄
   of the grid and is unchanged. In the library `psi4_from_eb`, `electric_part`, `sample_psi4` and `waveforms::analyse` take one more argument.
   A run resumed from an older checkpoint says from when its Ψ₄ has the new vectors (`psi4_vectors = "orthonormal from t = …"`).
-  - Golden values recorded anew (old → new; from the formula). `bl_single`: waves at r = 3 −3.4878e-5 → −1.8823e-5 (−1.8826e-5); ψ₄ (2,2) at r = 3.5 1.05013e-5 → 6.1516e-6
-    (6.156e-6); E_rad 3.0265e-11 → 1.0377e-11 (1.040e-11). The values from the formula were computed after the new ones were known.
+  - Golden values recorded anew (old → new; from the formula). `bl_single` (its spheres also moved, see above; both numbers at the new radii): waves at r = 2 −2.3656e-4 → −9.6789e-5 (−9.690e-5); ψ₄ (2,2) at r = 2.4 1.02082e-4 → 4.7886e-5
+    (4.788e-5); E_rad 1.7435e-9 → 3.8106e-10 (3.836e-10). The values from the formula were computed after the new ones were known.
   - Regression references are not recorded yet. Predicted for 0.15: `r1` E_rad 0.034142 → 0.034341, J_z_rad 0.24593 → 0.24590; `headon` E_rad_r10 1.5941e-4 → 1.0790e-4.
 - **`roemer waves` lost energy where the (2,2) mode does not radiate**, as in a head-on collision along z: its default cut-off ω₀ came from that mode's noise and was too high. On a model wave
   sampled every 0.25 to 1.0 it was 4 to 17 times too high, and 36 to 95 % of the energy was missing. It now comes from the strongest mode when (2,2) stays below a tenth of it. Waves with a (2,2) mode give the
@@ -85,7 +85,7 @@ All notable changes are recorded here. The format follows
 - **Whatever ends a run, its output says so.** After an error of an observer, of moving or tracked boxes, of a checkpoint, or of a step in generalized harmonic form or scalar–Gauss–Bonnet gravity
   there was no output at all, or an older run's. Now it holds the rows until then and `result` = "failed at t = …".
 - **Ψ₄ on spheres close to a box's face was too small.** Ψ₄ is computed up to 5 points from a box's face and is zero beyond, and `waves` took each sphere on the finest box with 3 cells to
-  spare, so that the interpolation mixed in zeros. On an exact wave the (2,0) mode was 3 to 9 % too small at 4 cells and up to 27 % at 3, with a false (4,0) mode; from 6 cells on it is within 0.3 %. Each sphere now lies on
+  spare, so that the interpolation mixed in zeros. On an exact wave the (2,0) mode was 3 to 9 % too small at 4 cells and up to 27 % at 3, with a false (4,0) mode; from 6 cells on the face has no effect, and what is left is the grid's own error (at most 0.15 % at 6 cells with h = 0.1). Each sphere now lies on
   the finest box with 6 cells to spare. Outputs with a radius less than 6 cells inside a box's face should be computed again. The ADM mass on a sphere less than 4 cells from the face had the same fault.
 - **A solve that did not converge is an error** for Bowen–York data, for charged and electromagnetic initial data, on the processor and on the card, and for the initial data of the two extensions. It was used as
   if it had; a field that was not a number even counted as solved.

@@ -438,7 +438,7 @@ On an exact Teukolsky wave (n = 49, 81 and 129; two times each) the (2,0) mode w
 
 | Distance to the face | 3.0h | 3.5h | 4h | 4.8h | 5h | 6h | 7h |
 |---|---|---|---|---|---|---|---|
-| amplitude, lowest and highest | 0.73 to 0.93 | 0.82 to 0.92 | 0.91 to 0.97 | 1.000 to 1.006 | 1.002 to 1.010 | 0.999 to 1.000 | 0.998 to 1.000 |
+| amplitude, lowest and highest (corrected in section 13) | 0.73 to 0.93 | 0.82 to 0.92 | 0.91 to 0.97 | 1.000 to 1.006 | 1.002 to 1.010 | 0.999 to 1.000 | 0.998 to 1.000 |
 
 and up to 0.20 of it appeared in (4,0), which the wave does not have (0.026 to 0.070 at 4h, below 4 × 10⁻⁴ from 6h on).
 
@@ -674,3 +674,33 @@ of unit length in the grid's metric, at the old radii. **Written before the join
 - The output has the new attribute `psi4_vectors = orthonormal`.
 - With the flat vectors put back in place of the new ones, and without that attribute, the digest is that of `feat/stable-interface-0.15`, to the last bit: nothing else of the join touches this run.
 - No other digest changes: every other digest was changed on one side at most.
+
+**Results.** New digest of the output: `6b152b87…`; only this file of the golden corpus was recorded again.
+
+| Point | Result |
+|---|---|
+| `adm`, `constraints`, `horizon`, `track`, digest of the other files | as predicted: unchanged |
+| `psi4` at r = 2.4 | 5.808451e-5 → 2.733524e-5 (0.4706) and 1.020822e-4 → 4.788604e-5 (0.4691); predicted 0.470 |
+| energy in `psi4` | 1.743464e-9 → 3.810593e-10 (0.2186); predicted 0.221 |
+| `waves` at r = 2.0 | 0.4092, 0.4068, 0.4058; predicted 0.410 |
+| attribute | `psi4_vectors = orthonormal` |
+| flat vectors put back, no attribute | the digest of `feat/stable-interface-0.15`, to the last bit |
+| other digests | none changed (21 of 21) |
+
+**What failed in the first joined run, and why.**
+
+- `chi_floor` and `psi4_vectors_resumed` (from the waves branch): their run files have spheres 1.75 and 4 cells from the box's face, which section 9 refuses. The first now has its sphere at 0.6 (the `adm` observer only marks the time there); the second
+  a box of 25 points in place of 21, with its checkpoint made anew by `8dadf694`, which still has the flat vectors.
+- `program`: the waves branch says "ended at t = 1: non-finite state" where the program said "crashed (non-finite state)"; the test's text follows.
+- `psi4_needs_its_margin_from_the_face` **does not come from the join: it fails on `8dadf694` too, and had never passed.** The run that should have shown it was ended before its result, which was overlooked. The margin of 6 cells is
+  right and the test's grid was too coarse. Measured again at six times (1.6 to 3.1) and n = 49, 50, 80, 81 and 128, the (2,0) mode against the exact one:
+
+| Distance to the face | n = 49, 50 | n = 80, 81 | n = 128 |
+|---|---|---|---|
+| 4h | 0.859 to 0.939 | 0.944 to 0.954 | 0.956 to 0.972 |
+| 6h | 0.972 to 1.003 | 0.9985 to 1.0012 | 0.9996 to 1.0001 |
+| 7h | 0.992 to 1.002 | 0.993 to 1.000 | 0.999 to 1.001 |
+| 9h | 0.992 to 1.000 | 0.9987 to 1.0011 | 0.9998 to 1.0003 |
+
+  At 4h the error stays with a finer grid; from 6h on it goes away with it, so it is the grid's own and not the face's. It is largest where the mode is small: at t = 2.2 on the test's sphere it was 20 with 50 points, and up to 159 on the others. The test now
+  has 80 points and the same bounds. The table in section 9 was measured at two times only, and its "0.999 to 1.000" at 6h does not hold for n = 49 at every time.

@@ -1,7 +1,7 @@
 format = 3
 [grid]
 spacing = 0.4
-points = 21
+points = 25
 levels = 1
 [initial_data]
 kind = "punctures"

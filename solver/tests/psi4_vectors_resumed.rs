@@ -3,7 +3,7 @@
 //! `psi4_vectors` says from when (verification/soft-checks/plan_waves_formula.md, part 2).
 //!
 //! `fixtures/psi4_flat_vectors.ckpt`: the run file `fixtures/psi4_flat_vectors.toml` (one black hole on one level, `waves` and
-//! `psi4`), stopped after 4 of its 10 steps by the code of 0.14 (commit 8c4815d1).
+//! `psi4`), stopped after 4 of its 10 steps by commit 8dadf694, whose Ψ₄ is that of 0.14.
 
 use numerical_relativity::analysis::psi4::{Psi4Vectors, PSI4_VECTORS};
 use numerical_relativity::run::output::RunOutput;

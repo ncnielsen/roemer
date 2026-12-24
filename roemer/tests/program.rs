@@ -247,6 +247,6 @@ fn exit_codes_and_where_failures_are_said() {
     code(&["run", "--out", "out", "--from", "none.ckpt", "a/good.toml"], 3, "== failed: good");
     code(&["run", "--out", "out", "a/good.toml"], 0, "");
     // (a dissipation far over its limit: not finite within a few steps)
-    code(&["testbed", "linear-wave", "--rho", "1", "--t-end", "2", "--every", "1", "--ko", "1e6", "--out", "out"], 3, "crashed (non-finite state)");
+    code(&["testbed", "linear-wave", "--rho", "1", "--t-end", "2", "--every", "1", "--ko", "1e6", "--out", "out"], 3, "ended at t = 1: non-finite state");
     let _ = std::fs::remove_dir_all(&d);
 }
