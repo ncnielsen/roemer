@@ -71,7 +71,11 @@ fn everywhere(name: &str, blocks: bool) {
         let c = assert_same(&format!("{name}: processor against {what}"), &cpu, e);
         println!("{name}: {what}: {} rows and {} values of the state equal the processor's", c.rows, c.values);
     }
-    if blocks {
+    let has = numerical_relativity_gpu::device::card_count();
+    if blocks && has < 2 {
+        println!("{name}: two cards skipped: {has} of 2 cards");
+    }
+    if blocks && has >= 2 {
         let (e, log) = go("two_cards", None, &two_cards(&f.text));
         let line = log.iter().find(|l| l.contains("blocks (on each card)")).unwrap_or_else(|| panic!("{name}: {log:?}"));
         assert!(line.contains(": 2 card") && !line.contains("+ 0)"), "{line}");
