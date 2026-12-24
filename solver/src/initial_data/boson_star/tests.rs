@@ -50,6 +50,69 @@ fn equilibrium_matches_published_models() {
     }
 }
 
+/// The mass from the matter alone, which the solve does not use: for a static star M = 4π ∫ e^Φ X r² (ρ + S) dr with ρ + S = 2 ω² e^(−2Φ) A² − V.
+fn komar_mass(s: &BosonStar) -> f64 {
+    let term = |k: usize| {
+        let (r, y) = (k as f64 * s.dr, &s.areal[k]);
+        if k == 0 {
+            return 0.0;
+        }
+        let a2 = y[2] * y[2];
+        4.0 * PI * y[1].exp() / (1.0 - 2.0 * y[0] / r).sqrt() * r * r * (2.0 * s.omega * s.omega * (-2.0 * y[1]).exp() * a2 - s.potential.eval(a2).0)
+    };
+    (0..(s.areal.len() - 1) / 2).map(|i| s.dr / 3.0 * (term(2 * i) + 4.0 * term(2 * i + 1) + term(2 * i + 2))).sum()
+}
+
+/// Stars that shooting in double precision cannot reach: solitonic stars with a thin wall and strongly self-interacting stars. Until 0.15 the solver
+/// returned a wrong star for the solitonic ones, without an error. Each is bound, has no node, has the mass its matter gives, and stays the same with
+/// half the step.
+#[test]
+fn thin_wall_and_strongly_interacting_stars() {
+    let soli = |sigma0| Potential::Solitonic { sigma0 };
+    let strong = |lambda| Potential::SelfInteracting { lambda };
+    let cases = [(soli(0.1), 0.08), (soli(0.1), 0.1), (soli(0.08), 0.096), (soli(0.07), 0.0532), (soli(0.05), 0.04), (strong(1257.0), 0.4), (strong(2500.0), 0.03545), (strong(5000.0), 0.05), (strong(1e4), 0.03)];
+    for (pot, a) in cases {
+        let s = BosonStar::solve(pot, a, SolveOptions { dr: 2e-3, ..Default::default() }).unwrap();
+        let fine = BosonStar::solve(pot, a, SolveOptions::default()).unwrap();
+        let komar = rel(komar_mass(&fine), fine.mass);
+        println!("{pot:?} A_ctr = {a}: ω = {:.6}, M = {:.6}, N = {:.6}, r99 = {:.4}; dr/2: ΔM/M = {:.1e}, Δr99/r99 = {:.1e}; mass from the matter: {komar:.1e}", fine.omega, fine.mass, fine.number, fine.r99, rel(s.mass, fine.mass), rel(s.r99, fine.r99));
+        assert!(rel(s.mass, fine.mass) < 1e-7 && rel(s.omega, fine.omega) < 1e-7 && rel(s.number, fine.number) < 1e-7 && rel(s.r99, fine.r99) < 1e-5);
+        assert!(komar < 1e-6, "the mass from the matter differs by {komar:.1e}");
+        assert!(fine.omega < 1.0 && fine.areal.iter().all(|y| y[2] > 0.0));
+        assert!(fine.areal[(fine.r_match / fine.dr).round() as usize][2] < 1e-4 * a, "matched inside the star");
+    }
+}
+
+/// Several solitonic stars can share one central amplitude. `solve_all` returns them all, `solve` the first. The third star here is the one tabulated in
+/// arXiv:1307.4812 (their σ₀ = 0.05 is 0.05 √2 here): M = 7.3696, ω = 0.12203, R = 22.86; the second case is their other star, the only one at its amplitude.
+/// The numbers were known when this test was written.
+#[test]
+fn several_stars_at_one_central_amplitude() {
+    let pot = Potential::Solitonic { sigma0: 0.05 * 2f64.sqrt() };
+    let o = SolveOptions::default();
+    let all = BosonStar::solve_all(pot, 0.0525, o).unwrap();
+    println!("{:?}", all.iter().map(|s| (s.omega, s.mass, s.r99)).collect::<Vec<_>>());
+    assert_eq!(all.len(), 3);
+    assert!(all.windows(2).all(|w| w[0].mass < w[1].mass));
+    assert!(all.iter().all(|s| rel(komar_mass(s), s.mass) < 1e-6));
+    let first = BosonStar::solve(pot, 0.0525, o).unwrap();
+    assert!(rel(first.mass, all[0].mass) < 1e-8);
+    assert!((all[2].mass - 7.3696).abs() < 1e-4 && (all[2].omega - 0.12203).abs() < 1e-5 && (all[2].r99 - 22.86).abs() < 0.01);
+    let one = BosonStar::solve_all(pot, 0.055, o).unwrap();
+    assert_eq!(one.len(), 1);
+    assert!((one[0].mass - 6.7765).abs() < 1e-4 && (one[0].omega - 0.12362).abs() < 1e-5 && (one[0].r99 - 20.29).abs() < 0.01);
+}
+
+/// What cannot be solved is refused, with the amplitude and what to try.
+#[test]
+fn a_star_that_is_not_found_is_an_error() {
+    for (a, o) in [(0.8, SolveOptions::default()), (0.0002, SolveOptions::default()), (0.07, SolveOptions { dr: 0.2, ..Default::default() })] {
+        let e = BosonStar::solve(Potential::Mini, a, o).unwrap_err().to_string();
+        println!("{e}");
+        assert!(e.contains(&format!("central amplitude {a}")), "{e}");
+    }
+}
+
 /// The mini-boson-star sequence: its maximum mass is M_max = 0.633 M_Pl²/μ (Liebling & Palenzuela sec. 2.4, after
 /// Kaup 1968 and Breit et al. 1984), reached at σ = √(4π) A_ctr ≈ 0.27 in L&P's rescaling (their eq. 45; Seidel &
 /// Suen 1990 quote σ(0) ≈ 0.27 for the critical star), where the stable branch (lower amplitudes) meets the unstable
@@ -263,3 +326,4 @@ fn unstable_star_collapses() {
     assert!(last[3] < 0.1, "the unstable star must collapse (α_c = {})", last[3]);
     assert!(a_peak > 1.3 * s[0][2]);
 }
+
