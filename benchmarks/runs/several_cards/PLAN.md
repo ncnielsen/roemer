@@ -29,7 +29,8 @@ quicker are they?** The rest follows from the answer: without equal values no ti
 | W7 | whole runs from run files on two cards, stopped and continued on three, one and the processor | the recorded digests |
 | W8 | the large layouts of the times below, after their last step | 0 differ from one card (512³, which no single card holds: four cards from two) |
 
-A test that is skipped (too few cards) counts as not run, never as passed.
+A test that is skipped (too few cards) counts as not run, never as passed. One that fails for another reason than a value that differs is run once more by
+itself, since sixteen run at a time; if it fails again, rule 3 holds.
 
 ### Times
 
@@ -99,24 +100,43 @@ At 5.56 dollars an hour (0.093 a minute). The times follow from the predictions 
 | build | the compiler, NVIDIA's run-time compiler 12.4, one build of everything | 12 | 1.11 | 1.20 |
 | idle | R-e, C-g on the idle processor | 1 | 0.09 | 1.30 |
 | alone | W0 | 4 | 0.37 | 1.67 |
-| values | W1 to W7, six tests at a time | 25 | 2.32 | 3.98 |
+| values | W1 to W7, sixteen processes at a time | 25 | 2.32 | 3.98 |
 | numbers | the cards' own numbers, `check` of 512³ | 1 | 0.09 | 4.08 |
 | universe | T3, on 4, 1, 2, 1 (ordinary) and 3 cards | 5 | 0.46 | 4.54 |
 | large | T4, on 4 and on 2 cards | 8 | 0.74 | 5.28 |
-| stars | T2, on 4, 1, 2, 1 (ordinary) and 3 cards | 18 | 1.67 | 6.95 |
-| merged | T1, likewise | 22 | 2.04 | 8.99 |
-| matter | F7 on card 0, the planner's marks on card 1 | 15 | 1.39 | 10.38 |
-| apart | B with one level merged, on 4, 1 and 2 cards, with the parts of a step | 8 | 0.74 | 11.12 |
-| stars64 | N = 64 | 8 | 0.74 | 11.86 |
-| phases | B with 0, 2, 3 and 4 levels merged on four cards: with this a whole run can be worked out (`decomposition_time.py`) | 10 | 0.93 | 12.79 |
-| more | the long comparisons, for what the marks do not need | 25 | 2.32 | 15.10 |
-| stars128 | N = 128, on 4 cards and on 1 | 14 | 1.30 | 16.40 |
+| stars | T2, on 4, 1, 2, 1 (ordinary) and 3 cards | 21 | 1.95 | 7.23 |
+| merged | T1, likewise | 22 | 2.04 | 9.27 |
+| matter | F7 on card 0, the planner's marks on card 1 | 15 | 1.39 | 10.66 |
+| apart | B with one level merged, on 4, 1 and 2 cards, with the parts of a step | 8 | 0.74 | 11.40 |
+| stars64 | N = 64 | 8 | 0.74 | 12.14 |
+| phases | B with 0, 2, 3 and 4 levels merged on four cards: with this a whole run can be worked out (`decomposition_time.py`) | 10 | 0.93 | 13.07 |
+| more | the long comparisons, for what the marks do not need | 25 | 2.32 | 15.38 |
+| stars128 | N = 128, on 4 cards and on 1 | 17 | 1.58 | 16.96 |
 
-177 minutes, 16.40 dollars; at most 4 hours (22.24 dollars) by the script, and 5 hours (27.80 dollars) by the computer's own stop time. Everything with a mark is
-done after 120 minutes (11.12 dollars). The storage of the computer and what it costs to start are not in this.
+183 minutes, 16.96 dollars; at most 4 hours (22.24 dollars) by the script, and 5 hours (27.80 dollars) by the computer's own stop time. Everything with a mark is
+done after 115 minutes (10.66 dollars). The storage of the computer and what it costs to start are not in this.
+
+The least certain estimate is `values`: every process compiles its kernels anew for each card and case, which was never timed by itself (the whole set-up of a
+binary on one RTX 4090, compiling included, took 11 to 17 s in `results_night1`). So the
+work is spread over sixteen processes, and the step may take up to 50 minutes. If it is stopped there, what passed counts and the times are measured all the same.
 
 ## How to run it
 
 `run.sh` says how the code gets there and what it writes; `fetch.sh` fetches the small results every five minutes. No table of an equation of state and no initial data are
 taken along: the tests make their own table (a formula, `eos::tests`), and the stars and the universe are worked out on the computer.
-Nothing here was tried on a real card. In emulation the script, the measuring programs and every test of the marks run on a laptop (`TRIAL=1`).
+
+**What the computer needs:** four idle NVIDIA cards of 80 GB in one computer, a driver for CUDA 12.4 or newer, Linux x86-64 with `apt` and root (or a compiler, `curl`, `python3` and
+Rust already there), at least 200 GB of free memory, 40 GB of disk, SSH, and the network for the build (crates, PyPI, rustup). Set `COPY_TO` to a folder on storage that outlives a stop.
+
+**What stops it at 30 dollars,** the innermost first: no step begins that would end after 4 hours (22.24 dollars), and one that takes twice its estimate is stopped; the
+rental's own stop time (`stopAt` when it is ordered), 5 hours after the start (27.80 dollars), which holds even if the script or the connection hangs. The script does not give the
+computer back: whoever rented it does that when `fetch.sh` says it has ended, and also after a stop, since storage still costs. At another price: `stopAt` = 28 dollars / price.
+
+## Tried, and not tried
+
+In emulation on a laptop, 24 December: W1 to W4 and W6 on one to four cards (0 values differ; 65 minutes); the script from the start to the end with small cases (`TRIAL=1`), stopped from
+outside and started again, and rule 3 with a difference put in by hand. The first trials found four faults of the package, now mended: a stop left a test running; the diagnosis of rule 3 did
+nothing; the cosmological steps in blocks were timed before the cards had finished; and the comparison of stars counted the ghost cells that fell back in the prolongation, which several cards do not count by design.
+
+Not tried: anything on a real card, so also the steps that a trial leaves out (`numbers`, `matter`, `large`, `stars64`, `phases`, `more`, `stars128`), most of W7, the installing on a bare computer, NVIDIA's
+compiler with this driver, `fetch.sh` over SSH (it was tried on one computer), and copies between cards over NVLink.

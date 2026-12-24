@@ -150,7 +150,7 @@ fn the_uneven_work_of_stars_with_neutrinos() {
 /// One card, as a run on several takes it, then two, three and four: the chosen cuts, and small blocks.
 fn on_one_to_four(cases: impl IntoIterator<Item = Case>) {
     for c in cases {
-        for k in 1..=4 {
+        for k in crate::multi::tests::one_to_four() {
             c.matches(k, about(None, 0), "the chosen cuts");
             c.matches(k, about(Some(8), 2), "blocks of about 8, scattered");
         }

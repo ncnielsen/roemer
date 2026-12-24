@@ -111,7 +111,7 @@ build() {
         nvrtc || exit 1
         cd "$root" || exit 1
         [ -s COMMIT ] && export ROEMER_GIT_COMMIT="$(cut -c1-12 COMMIT)"
-        local jobs=; [ -n "$trial" ] && jobs="-j 3"
+        local jobs=; [ -n "$trial" ] && jobs="-j ${JOBS:-3}"
         cargo test $jobs --release -p numerical-relativity-gpu $features --no-run --lib --test golden_cards 2>&1 | tee "$out/logs/tests_built" || exit 1
         cargo build $jobs --release -p numerical-relativity-gpu $features --example matter_speed --example decomposition_speed || exit 1
         [ -n "$trial" ] || cargo build $jobs --release -p roemer || exit 1
@@ -126,16 +126,17 @@ build() {
 built() { sed -n "s|^ *Executable .*$1.* (\(.*\))\$|\1|p" "$out/logs/tests_built" | head -1 | sed "s|^\([^/]\)|$root/\1|"; }
 
 # one test in a process of its own: a line in values.tsv; a test that skips something has not passed
-one_test() { # SET PROGRAM TEST [CARDS]
+one_test() { # SET PROGRAM TEST [CARDS]: these cards only (0; 1,2), or on=3: the test's part on so many
     local set=$1 program=$2 test=$3 cards=${4:-} log verdict t0 status
     grep -qP "^$set\tpassed\t.*\t$test\t$cards\t" "$out/values.tsv" 2>/dev/null && return 0
     log=$out/logs/${set}_${test##*::}${cards:+_card$cards}.log; t0=$(now)
     ( cd "$root/gpu"; [ -n "$cards" ] && [ -z "$trial" ] && export CUDA_VISIBLE_DEVICES=$cards
-      exec timeout 1500 "$out/bin/$program" --exact "$test" --include-ignored --nocapture --test-threads=1 ) > "$log" 2>&1
+      [[ $cards == on=* ]] && { export NR_ON_CARDS=${cards#on=}; [ -n "$trial" ] || export CUDA_VISIBLE_DEVICES=0,1,2,3; }
+      exec timeout --foreground 3000 "$out/bin/$program" --exact "$test" --include-ignored --nocapture --test-threads=1 ) > "$log" 2>&1
     status=$?
     if [ $status = 0 ] && grep -q '^test result: ok. 1 passed' "$log"; then if grep -qi "skipped" "$log"; then verdict=skipped; else verdict=passed; fi
     elif [ $status = 124 ]; then verdict=time
-    elif grep -qE "differ|left: |digest|not noticed|blew up" "$log"; then verdict=differs
+    elif sed -n '/panicked/,$p' "$log" | grep -qE "differ|left: |digest|not noticed|blew up"; then verdict=differs
     else verdict=failed; fi
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$set" "$verdict" "$(($(now) - t0))" "$test" "$cards" "$program" >> "$out/values.tsv"
 }
@@ -147,23 +148,31 @@ many() { # lines "SET PROGRAM TEST [CARDS]" on stdin, some at a time
         one_test $a &
     done
     wait
+    # failed without a value that differs: once more, alone (beside others a card may measure so slow that it gets no part of a small level). A
+    # value that differed once stays: that is what is looked for.
+    awk -F'\t' '$1!="idle" {v[$1 " " $6 " " $4 " " $5]=$2} END{for (k in v) if (v[k]=="failed") print k}' "$out/values.tsv" > "$out/again"
+    while read -r a; do say again "$a"; one_test $a < /dev/null; done < "$out/again"
     return 0
 }
 # rule 3 (a test that was skipped or ran out of time is not passed, but says nothing of the values; the 50 ms tests are of the processor)
 all_well() { ! awk -F'\t' '$1!="idle" {v[$4 "\t" $5]=$2} END{for (k in v) if (v[k]=="differs" || v[k]=="failed") bad=1; exit !bad}' "$out/values.tsv"; }
 
 cards_alone() {
-    for c in 0 1 2 3; do for t in gpu_fluid_z4c_matches_cpu gpu_m1_refined_matches_cpu gpu_magnetised_m1_star_matches_cpu; do echo "W0 lib $(full $t) $c"; done; done | many; all_well
+    local all="gpu_fluid_z4c_matches_cpu gpu_m1_refined_matches_cpu gpu_magnetised_m1_star_matches_cpu"; [ -n "$trial" ] && all=gpu_fluid_z4c_matches_cpu
+    for c in 0 1 2 3; do for t in $all; do echo "W0 lib $(full $t) $c"; done; done | many; all_well
 }
 full() { grep -m1 -E "(^|::)$1\$" "$out/tests.txt" || echo "$1"; } # a test's whole name
 values() {
     {
-        for t in boxes_of_black_holes_on_one_to_four_cards regridding_matches_one_card_whole_matrix; do echo "W1 lib $(full $t)"; done
-        echo "W2 lib $(full stars_on_a_tree_on_one_to_four_cards)"
-        echo "W3 lib $(full magnetised_stars_on_one_to_four_cards)"
-        echo "W4 lib $(full stars_with_neutrinos_on_one_to_four_cards)"
+        echo "W1 lib $(full regridding_matches_one_card_whole_matrix)"
+        for k in 4 3 2 1; do
+            echo "W1 lib $(full boxes_of_black_holes_on_one_to_four_cards) on=$k"
+            echo "W2 lib $(full stars_on_a_tree_on_one_to_four_cards) on=$k"
+            echo "W3 lib $(full magnetised_stars_on_one_to_four_cards) on=$k"
+            echo "W4 lib $(full stars_with_neutrinos_on_one_to_four_cards) on=$k"
+            echo "W6 lib $(full a_boson_star_on_one_to_four_cards) on=$k"
+        done
         for t in a_periodic_box_in_blocks_matches_one_card a_late_universe_with_points_below_its_floor_matches; do echo "W5 lib $(full $t)"; done
-        echo "W6 lib $(full a_boson_star_on_one_to_four_cards)"
         sed 's/^/W7 golden /' "$out/golden.txt"
     } | { if [ -n "$trial" ]; then grep -E "$TRIAL_TESTS"; else cat; fi; } | many; all_well
 }
@@ -195,15 +204,16 @@ where() {
     export deadline
     again() { # NAME COMMAND...
         local name=$1; shift; [ "$(now)" -ge "$deadline" ] && return
-        timeout $((deadline - $(now))) "$@" > "$out/logs/where_$name.log" 2>&1; say where "$name: exit status $?"
+        timeout --foreground $((deadline - $(now))) "$@" > "$out/logs/where_$name.log" 2>&1; say where "$name: exit status $?"
     }
     cd "$root/gpu" || return
     awk -F'\t' '$1!="idle" {v[$4 "\t" $5]=$2; p[$4 "\t" $5]=$6} END{for (k in v) if (v[k]=="differs" || v[k]=="failed") print p[k] "\t" k}' "$out/values.tsv" | while IFS=$'\t' read -r program test cards; do
         t=${test##*::}; run=("$out/bin/$program" --exact "$test" --include-ignored --nocapture --test-threads=1); on=${cards:-0,1,2,3}
-        [ -n "$trial" ] && on=
+        [[ $cards == on=* ]] && { on=0,1,2,3; export NR_ON_CARDS=${cards#on=}; }; [ -n "$trial" ] && on=
         for i in 1 2 3; do again "${t}_again$i" env CUDA_VISIBLE_DEVICES="$on" "${run[@]}"; done
         again "${t}_kernels_waited_for" env CUDA_VISIBLE_DEVICES="$on" CUDA_LAUNCH_BLOCKING=1 "${run[@]}"
-        [ -n "$cards$trial" ] || for on in 3,2,1,0 0,1 2,3 0,2 1,3; do again "${t}_cards_$on" env CUDA_VISIBLE_DEVICES=$on "${run[@]}"; done
+        unset NR_ON_CARDS
+        [ -n "$trial" ] || [[ $cards == [0-3] ]] || for on in 3,2,1,0 0,1 2,3 0,2 1,3; do again "${t}_cards_$on" env CUDA_VISIBLE_DEVICES=$on "${run[@]}"; done
     done
     # the large layouts: matter_speed names the box and the value
     python3 "$here/judge.py" "$out" --which-differ | while read -r kind name; do
@@ -216,8 +226,8 @@ same() { # goes on only while no value differs
     say values "NOT ALL PASSED: nothing more is timed (rule 3)"; collect; where; finish "values differ or a test failed" 3
 }
 
-features=; together=6; layout=B; last=5; rest=0,2,3,4
-export RAYON_NUM_THREADS=16 NR_REQUIRE_GPU=1 TMPDIR=$out/tmp; mkdir -p "$TMPDIR"
+features=; together=16; layout=B; last=5; rest=0,2,3,4
+export RAYON_NUM_THREADS=8 NR_REQUIRE_GPU=1 TMPDIR=$out/tmp; mkdir -p "$TMPDIR"
 if [ -n "$trial" ]; then
     features="--features emulate"; together=1; layout=tiny; last=2; rest=0
     TRIAL_TESTS=${TRIAL_TESTS:-'boxes_of_black_holes|periodic_box_in_blocks_matches_one_card$| cosmology$'}
@@ -242,9 +252,10 @@ if [ -n "$trial" ]; then
     step apart 3 apart; same
     finish "everything done"
 fi
+export RAYON_NUM_THREADS=64
 step universe 5 matter universe_n384 4,1,2,one,3 6; same
 step large 8 matter universe_n512 4,2 21; same
-step stars 18 matter stars_n96 4,1,2,one,3 3; same
+step stars 21 matter stars_n96 4,1,2,one,3 3; same
 step merged 22 merged; same
 if ! python3 "$here/judge.py" "$out" --worth-going-on; then
     say merged "less than 1.4 on two cards: the parts of a step instead of the other layouts (rule 4)"
@@ -257,5 +268,5 @@ step apart 8 apart; same
 step stars64 8 matter stars_n64 4,1,2,one 3; same
 step phases 10 other_phases; same
 step more 25 more_values; same
-step stars128 14 matter stars_n128 4,1 2; same
+step stars128 17 matter stars_n128 4,1 2; same
 finish "everything done: give the computer back"

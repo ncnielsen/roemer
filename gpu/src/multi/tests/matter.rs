@@ -278,7 +278,7 @@ fn a_boson_stars_boxes_move_and_merge() {
 #[test]
 #[ignore = "for a computer with four cards; in emulation some minutes"]
 fn a_boson_star_on_one_to_four_cards() {
-    (1..=4).for_each(|k| moves_with(solitonic(), k));
+    one_to_four().for_each(|k| moves_with(solitonic(), k));
 }
 
 #[test]

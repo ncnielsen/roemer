@@ -135,7 +135,8 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     here, asked = Path(sys.argv[1]), sys.argv[2:]
     if asked == ["--which-differ"]:
-        print("\n".join(" ".join(w) for w in differing(lines(here / "times.jsonl"))), end="")
+        for w in differing(lines(here / "times.jsonl")):
+            print(*w)
     elif asked == ["--worth-going-on"]:
         b = binaries(lines(here / "times.jsonl"))
         g = gain(b[max(b)], 2) if b else None

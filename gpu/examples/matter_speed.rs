@@ -17,6 +17,7 @@
 //! (`kind = "flrw"` is quick to make at 512³); a star run from the file's stars. A speed measurement, not physics.
 //! The exit code is 1 if a value differs, 2 if a way failed or did not fit.
 
+use numerical_relativity::hydro::fluid_budget::FluidBudget;
 use numerical_relativity::hydro::fluid_tree::FluidTree;
 use numerical_relativity::mesh::refinement_tree::Cube;
 use numerical_relativity::run::cards::Cards;
@@ -91,7 +92,9 @@ enum Start {
 /// A run on the cards.
 enum Running {
     Stars(Box<dyn RefinedFluidStepper>),
+    StarsInBlocks(Box<BlockedFluidTree>),
     Universe(Box<dyn CosmoStepper>, f64),
+    UniverseInBlocks(Box<BlockedPeriodic>, f64),
 }
 
 /// Every field of a universe with a smooth disturbance of its own, so that no term of the equations is zero.
@@ -135,17 +138,22 @@ impl Start {
                 rf.device.cards = Cards::default();
                 Running::Stars(fluid_stepper(t, &rf)?)
             }
-            (Start::Stars(t), _) => Running::Stars(Box::new(BlockedFluidTree::new(t, cards()?, Options::default())?)),
+            (Start::Stars(t), _) => Running::StarsInBlocks(Box::new(BlockedFluidTree::new(t, cards()?, Options::default())?)),
             (Start::Universe(ev), Way::One) => Running::Universe(cosmo_stepper(ev, &Cards::default())?, ev.tau),
-            (Start::Universe(ev), _) => Running::Universe(Box::new(BlockedPeriodic::cosmology(ev, cards()?, Options::default())?), ev.tau),
+            (Start::Universe(ev), _) => Running::UniverseInBlocks(Box::new(BlockedPeriodic::cosmology(ev, cards()?, Options::default())?), ev.tau),
         })
     }
 
     /// The state of `run`, which must have started from the same file; `self` is overwritten.
     fn state(&mut self, run: &mut Running) -> Res<State> {
         Ok(match (self, run) {
-            (Start::Stars(t), Running::Stars(s)) => {
-                s.download_into(t).map_err(|e| e.to_string())?;
+            (Start::Stars(t), run @ (Running::Stars(_) | Running::StarsInBlocks(_))) => {
+                match run {
+                    Running::Stars(s) => s.download_into(t),
+                    Running::StarsInBlocks(s) => RefinedFluidStepper::download_into(&mut **s, t),
+                    _ => Ok(()),
+                }
+                .map_err(|e| e.to_string())?;
                 let mut all = Vec::new();
                 for (l, (level, fluids)) in t.tree.levels.iter().zip(&t.fluids).enumerate() {
                     for (i, (b, f)) in level.iter().zip(fluids).enumerate() {
@@ -158,11 +166,17 @@ impl Start {
                         add("radiation", f.rad.as_flattened().to_vec());
                     }
                 }
-                all.push(("budget".into(), t.budget.to_text().bytes().map(f64::from).collect()));
+                // (the ghost cells that fell back in the prolongation are counted on one card only, by design: `RefinedFluidStepper::counts_fall_back`)
+                let budget = FluidBudget { fell_back: 0, parents_value: 0, ..t.budget.clone() };
+                all.push(("budget".into(), budget.to_text().bytes().map(f64::from).collect()));
                 all
             }
-            (Start::Universe(ev), Running::Universe(s, _)) => {
-                s.download_into(ev)?;
+            (Start::Universe(ev), run) => {
+                match run {
+                    Running::Universe(s, _) => s.download_into(ev)?,
+                    Running::UniverseInBlocks(s, _) => CosmoStepper::download_into(&mut **s, ev)?,
+                    _ => return Err("a run of another kind".into()),
+                }
                 vec![("the box".into(), ev.grid.raw().to_vec())]
             }
             _ => return Err("a run of another kind".into()),
@@ -172,10 +186,22 @@ impl Start {
     fn step(&self, run: &mut Running, rf: &RunFile, hubble_courant: f64) -> Res<()> {
         match (self, run) {
             (_, Running::Stars(s)) => s.step(rf.evolution.courant * rf.grid.spacing).map_err(|e| e.to_string()),
-            (Start::Universe(ev), Running::Universe(s, tau)) => {
-                let dt = ev.gauge.time_step(rf.evolution.courant, ev.grid.h(), hubble_courant, *tau);
-                s.step(dt, *tau)?;
-                *tau += dt;
+            (_, Running::StarsInBlocks(s)) => RefinedFluidStepper::step(&mut **s, rf.evolution.courant * rf.grid.spacing).map_err(|e| e.to_string()),
+            (Start::Universe(ev), run) => {
+                let dt = |tau: f64| ev.gauge.time_step(rf.evolution.courant, ev.grid.h(), hubble_courant, tau);
+                match run {
+                    Running::Universe(s, tau) => {
+                        let dt = dt(*tau);
+                        s.step(dt, *tau)?;
+                        *tau += dt;
+                    }
+                    Running::UniverseInBlocks(s, tau) => {
+                        let dt = dt(*tau);
+                        s.step(dt, *tau)?;
+                        *tau += dt;
+                    }
+                    _ => return Err("a run of another kind".into()),
+                }
                 Ok(())
             }
             _ => Err("a run of another kind".into()),
@@ -196,7 +222,20 @@ impl Running {
         match self {
             Running::Stars(s) => s.describe(),
             Running::Universe(s, _) => s.describe(),
-        }.unwrap_or_default()
+            Running::StarsInBlocks(s) => Some(s.describe()),
+            Running::UniverseInBlocks(s, _) => Some(s.describe()),
+        }
+        .unwrap_or_default()
+    }
+
+    /// Wait until the cards have finished. (Blocks have streams of their own, which only they can wait for.)
+    fn wait(&self, cards: &[Gpu]) -> Res<()> {
+        match self {
+            Running::StarsInBlocks(s) => s.synchronize()?,
+            Running::UniverseInBlocks(s, _) => s.synchronize()?,
+            _ => {}
+        }
+        cards.iter().try_for_each(|c| c.stream.synchronize().map_err(|e| format!("{e:?}")))
     }
 }
 
@@ -222,10 +261,6 @@ fn digest(s: &State) -> u64 {
 
 fn free(cards: &[Gpu]) -> Res<Vec<u64>> {
     cards.iter().map(|c| c.ctx.mem_get_info().map(|m| m.0 as u64).map_err(|e| format!("{e:?}"))).collect()
-}
-
-fn wait(cards: &[Gpu]) -> Res<()> {
-    cards.iter().try_for_each(|c| c.stream.synchronize().map_err(|e| format!("{e:?}")))
 }
 
 fn text(s: &str) -> String {
@@ -278,7 +313,17 @@ fn run() -> Res<i32> {
     let universe = is_cosmological(&rf);
     let made = Instant::now();
     // (a universe has one box: nothing to make for an estimate)
-    let start = if a.estimate.is_some() && universe { None } else { Some(Start::of(&rf)?) };
+    // (twice: the second takes the states that come back, and the first stays as it is for the next way; at the same time, since half of
+    // the work is not shared among threads)
+    let (start, end) = match (a.estimate.is_some(), universe) {
+        (true, true) => (None, None),
+        (true, false) => (Some(Start::of(&rf)?), None),
+        (false, _) => std::thread::scope(|scope| {
+            let end = scope.spawn(|| Start::of(&rf));
+            let start = Start::of(&rf);
+            Ok::<_, String>((Some(start?), Some(end.join().map_err(|_| "the second copy")??)))
+        })?,
+    };
     let made = made.elapsed().as_secs_f64();
     let boxes = start.as_ref().map_or_else(|| vec![vec![Cube { n: rf.grid.points, h: rf.grid.spacing, origin: [0.0; 3] }]], Start::boxes);
     let sizes: Vec<String> = boxes.iter().map(|l| l.iter().map(|b| b.n.to_string()).collect::<Vec<_>>().join(" + ")).collect();
@@ -294,11 +339,10 @@ fn run() -> Res<i32> {
         }
         return Ok(0);
     }
-    let start = start.ok_or("nothing to run")?;
+    let (start, mut end) = (start.ok_or("nothing to run")?, end.ok_or("nothing to run")?);
     if !device::available() {
         return Err(format!("no card for {} here", device::BACKEND));
     }
-    let mut end = Start::of(&rf)?;
     let hubble = if universe { CosmologySpec::of(&rf)?.hubble_courant } else { 0.0 };
     let most = a.ways.iter().map(|w| w.cards()).max().unwrap_or(1);
     let cards = (0..most).map(Gpu::open).collect::<Res<Vec<_>>>()?;
@@ -312,14 +356,14 @@ fn run() -> Res<i32> {
             let before = free(&cards)?;
             let set_up = Instant::now();
             let mut run = start.on(way, &rf)?;
-            wait(&cards)?;
+            run.wait(&cards)?;
             let set_up = set_up.elapsed().as_secs_f64();
             println!("{}", run.describe());
             let mut seconds = Vec::new();
             for _ in 0..a.steps {
                 let begun = Instant::now();
                 start.step(&mut run, &rf, hubble)?;
-                wait(&cards)?;
+                run.wait(&cards)?;
                 seconds.push(begun.elapsed().as_secs_f64());
             }
             let held: Vec<u64> = before.iter().zip(free(&cards)?).map(|(b, a)| b.saturating_sub(a)).take(way.cards()).collect();
