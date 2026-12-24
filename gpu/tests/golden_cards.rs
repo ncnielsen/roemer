@@ -383,7 +383,7 @@ every = 0.4
 [[observe]]
 kind = "adm"
 every = 0.4
-radius = 6.0
+radius = 4.5
 "#;
 
 const PROCA: &str = r#"
