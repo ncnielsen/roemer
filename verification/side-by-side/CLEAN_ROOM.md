@@ -77,7 +77,14 @@ GRChombo, GRTeclyn, ExoZvezda, GRDzhadzha, GRFolres, AthenaK, AsterX, engrenage,
 
 ## Reader: others
 
-The laptop session and its helpers: to be entered by them. Known from our repository: work with GR-Athena++ on 23 December that compared a term of its Ricci tensor with ours (commit 0b0db7b7).
+Entered at the laptop session's word, 24 December, 22:45.
+
+| Who | Read | Does not write |
+|---|---|---|
+| The laptop session | GR-Athena++: took part on 23 December in comparing one term of its Ricci tensor with ours (commit 0b0db7b7); planned with the notes of the iconia session | that term, the outer boundary, the reconstruction |
+| The helper who wrote the tracing tools (20810499) | no other code's source | – |
+
+The third party who checks the table of differences will be a new helper who has read no other code; named when a writer is needed.
 
 ## Notes passed to writers
 
