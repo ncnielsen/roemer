@@ -25,7 +25,9 @@ Six reader agents read the documents under a limit of about 25 tool calls each: 
 - **Method inventory (A, from the code):** conformal formulations Z4c, CCZ4, Z4cc and BSSN on one set of fields, moving-puncture gauge, fourth-order differences with Kreiss-Oliger dissipation, Runge-Kutta 4, Sommerfeld boundary on a cube, boxes of ratio 2 with Berger-Oliger subcycling that follow the holes; a Valencia fluid with PLM/WENO-Z/PPM/MP5 and HLLE/HLLC, flux correction at refinement boundaries, a staggered vector potential for the magnetic field, grey leakage and grey M1 for neutrinos, tabulated equations of state; puncture, constraint-solved and imported (LORENE, FUKA) initial data; Ψ₄ on spheres with extrapolation and characteristic extraction; a flow horizon finder. That list is at par with the finite-difference codes of the field in *kind*. It is below them in *order* (fourth, where sixth to eighth is usual for long inspirals), in the grid (cubes only, no buffer zones, interface of second order in time), and in the boundary's distance.
 - **What is solid (D):** the remnant of the short equal-mass binary (mass to 3·10⁻⁴, spin to 0.16 % of the catalogue), its Ψ₄ (2,2) mismatch 8.5·10⁻⁴ at the finest of three resolutions, its merger time stable within about 1 M across resolutions, formulations and box sizes; fourth-order convergence of the harmonic-gauge testbeds; the shock tube; the collapse of an unstable star; flux correction with a rest-mass budget that closes; ∇·B at round-off; and, unusual in the field, **results equal bit for bit on the processor and on cards of two vendors**.
 - **What is not there (A):** no binary longer than about two orbits; no spinning or unequal-mass binary judged against a reference; no star at rest that passes a published mark; no neutron-star binary whose merger time converges; no judged quantity above l = 2; no error budget for any waveform.
-- **The honest core of the matter (A):** of 20 or so comparisons with papers, the passes are mostly at one resolution, with loose or late marks, and the failures are kept and documented. That bookkeeping is better than in most published code papers. The physics evidence is not yet what an outside group would accept as "on par".
+- **The evidence in numbers [reported, from the website's data file]:** 29 comparisons with published papers: 11 passed, 14 failed, 2 superseded, 2 not judged. Of the 11 passes, one was a first judgement by a mark committed before its run; five were judged again on 23 December with earlier results known; two passed after a failure; two after a changed criterion or measure; one has no commit. The project's headline of 72 % (47 of 65 checks) adds tests against exact solutions and tests that the software equals itself.
+- **The honest core of the matter (A):** the passes are mostly at one resolution, with loose or late marks; the failures are kept, numbered and diagnosed. That bookkeeping is better than in most published code papers. The physics evidence is not yet what an outside group would accept as "on par". The age matters too: every piece of physics arrived in thirteen days of releases (0.1 on 11 December, 0.14 on 23 December), and strict judging began on day twelve and turned passes into failures (from 6 failed checks at 0.12 to 16 at 0.14). Breadth was built faster than depth. **Diagnosis, not features, is now what limits the project**, and diagnosis is slower than writing code, for a person and for an AI alike.
+- **No document defines par by a test [reported].** Decision D14 puts "feature parity" first; D77 names the basics ("I just want the basics to work, if it works on most other codes"); version 1.0 promises a stable interface and "every check that fails explained", not passed checks. §6 proposes a definition.
 
 ### 2.1 The methods against common practice [reported; columns 3 and 4 are (A), from memory]
 
@@ -130,6 +132,7 @@ Order matters more than any single item: the cheap experiments that separate cau
 ### S-2. Move the boundary out, and measure how far is far enough
 - **What:** one series with the same inner grid and the boundary at 48, 96, 192, 384 M for a single hole to t = 400 (irreducible mass, drift); the same idea for the star at rest (boundary beyond 500 on a refined grid). Then the short binary with the boundary beyond 250 M.
 - **Why:** it is the shown cause of two failures and the likely cause of three more, and with subcycling each added coarse level costs little time; memory is the price (one more box per level).
+- **A condition on the way (A, memory):** the damping η of the shift times the time step must stay below about 2 on every level, and with subcycling the outer levels take long steps. Established codes let η fall off with radius; Roemer's η is constant, and the documents record steps with ηΔt of 1.5 to 2 already. Without a radius-dependent η, added coarse levels are limited by the gauge and not by the physics. This is a small change with a bit-equal twin in the kernel, and it **changes results** where it acts.
 - **Probability:** the series shows the scaling and a distance beyond which the hole's mass and position hold: **85 %**. The star at rest then passes Font's early marks and its drift mark, with frequencies judged against marks: **65 %** (the long drift has two further suspects: the entropy error of MC with HLLE, and the atmosphere threshold). Constraint-preserving conditions on a cube within three months: **15 %**, and with a far boundary they are not needed for the present goals (see S-13).
 
 ### S-3. The wave zone and the energy at infinity
@@ -180,4 +183,98 @@ Yesterday's VER items stand. In addition (A): the collapse at one spacing, the s
 - A spherical outer patch: months of work across the tree, the planner and every band kernel; non-cubic boxes first, and only when a measured need appears.
 - More physics (new matter, new formulations) before S-1 to S-5 and S-8, S-9 are judged; D70, D71 and D77 already say so.
 
-*(Sections 5 to 8, the original research, the milestones of par and the lists of what was not read, follow below as they are completed.)*
+## 5. The original research
+
+Seven items, in the order of my estimate of their worth to the project. Three numbers are given where they apply: a technically sound result; a refereed publication; the headline hope. "Refereed" assumes the paper is written and submitted by the Author; the time is twelve months unless stated.
+
+| | Item | State | Sound result | Refereed | Headline hope |
+|---|---|---|---|---|---|
+| S-14 | Equal numbers bit for bit on processor and cards of two vendors | done for one card; several cards in emulation and one real pair | established, scope to state | **60 %** after §4's basics, **35 %** as things stand | a tool others adopt: 25 % |
+| S-15 | Verification with marks first, and four findings on published numbers | on record | **80 %** | **40 %** | at least three findings confirmed by the papers' authors: 65 % |
+| S-16 | Method details: √χ weight, Ricci term, main-memory expansion, planner for unequal cards | options written, partly measured | 80 % each | as sections of a code paper | – |
+| S-17 | Moving excision with comoving shells | hole at rest stable, order mark missed; D82 decided | hole at rest beyond 1000 M: **50 %**; a moving hole: 30 % | a methods paper: 30 % | a binary through merger: **5 %** |
+| S-18 | Constraint-preserving outer boundary | unstable on a cube in a linear model; D66 | on a cube: 5–10 %; on a sphere, prototype: 35 % | 15 % | in the solver with boxes and bit-equal cards: 15 % |
+
+### S-14. The instrument itself: the same numbers, bit for bit
+- **What is there (D):** no fused multiply-add, fixed orders of summation, the code's own `ln`, `exp` and `pow`; zero differing values in the tests on 33 card models of two vendors; an RTX 4090 and a Radeon RX 9070 XT in two computers agreeing to the last bit in blocks; several cards in one computer in emulation only.
+- **Assessment (A):** this is the project's most original property and the one an outside group would want. As far as the readers and I know (memory), no numerical-relativity code claims it. It is an engineering property with a scientific use: a result can be repeated exactly by anyone with a card, a difference between two runs is always a difference of physics or of code, and the processor path becomes a complete oracle for the card. The project's paper draft (`paper/paper.md`) rightly rests on it and claims no new method.
+- **What a paper needs measured:** (1) the price of exactness: speed against a build that allows contraction, on the same card (no such number exists); (2) scaling measured on two to eight real cards, where only a model exists (3.6 and 7.3 times for four and eight cards) and one real pair gave 1.5 to 1.6; (3) the scope stated exactly. The code review of the same day lists what narrows it today: older tests that accept 10⁻¹³ (C-42), four diagnostics summed in an order that depends on thread scheduling (C-12), the state after a failed step on several cards.
+- **Paths:** measure (1) on the project's card, days. Measure (2) when several real cards run. State (3) on the site and in the paper.
+- **Probability:** a software or methods paper refereed and accepted: **60 %** if submitted after the basics of §4 pass, **35 %** if submitted now, because a referee will open the verification table first and find more failures than passes against papers, a project of weeks, and no user. (memory) Check the venue's current rules on the age of a project and on code written with an AI before choosing it.
+
+### S-15. Verification with marks fixed first, and what it found in the literature
+- **What is there (D):** marks committed before runs (D53, D81), failures kept, five testbed diagnoses repeated in an independent code. Along the way four findings about published numbers: the reference's "Z4c" does not damp Γ̂; a published mark for the gauge wave in the puncture gauge is wrong (a spectral solution and an independent code agree with Roemer); a paper's text gives an extraction radius of 40 where its figures show 30; a paper's stated cut-off of 0.4 reproduces its field strength only as 0.04. And one fault of its own found the same way (Ψ₄ too large by (1 + M/2r)⁴).
+- **Assessment (A):** small results, real ones, and of a kind the field has little of: an independent reproduction of standard testbeds with the reason for every number. This is publishable as a short paper or as the verification section of the code paper. Each finding about someone else's paper must go to its authors first; that is the Author's to do, and until it is done none of the four should be stated publicly as an error of the paper.
+- **Probability:** at least three of the four confirmed by the authors: **65 %**. A refereed paper built on the reproduction within nine months: **40 %**.
+
+### S-16. Method details
+- **The √χ weight of the dissipation (D):** adopted from the literature; it cuts the drift of an under-resolved hole from 1.775 to 0.0064 with the orders kept. (A) Not new; the controlled diagnosis is the contribution. It needs the binary at three resolutions (S-1, S-5).
+- **The Ricci term (D):** the default takes the evolved Γ̃ where published Z4c takes the metric's; the published form reproduces the published gauge-wave numbers, with 5.9 times the default's error. (A) A known freedom; one paragraph in a paper, and a default to settle (S-1).
+- **Expansion into main memory (D):** slabs streamed from host memory, bit-equal, 2.7 times slower on one grid; costs on trees are estimates. (A) New in this field as far as I know (memory); a subsection once measured on a tree.
+- **The planner for unequal cards (D):** times cards and links and minimises the predicted step; within 3–4 % for binaries, 35 % off for a small box. (A) An established idea; worth one table of predicted against measured.
+
+### S-17. Moving excision with comoving shells [the decision document checked]
+- **Question (D):** to cut moving holes out of the grid in the generalized harmonic code, through a merger; punctures serve neither that formulation nor scalar Gauss-Bonnet gravity. The built-in excision works at rest only.
+- **State (D):** a jagged Cartesian cut was closed by its rule fixed beforehand (six closures, none stable and of order 3 when moving). The shell of six patches: on a scalar field, stable on four grids to 200 M with the dissipation raised to 0.3 (the designed 0.1 was unstable, and a pass at 200 M had hidden it), moving order 3.5 to 3.7, shell alone 2.58 where 3 was asked. With Einstein's equations, spin 0.7, at rest: stable on four grids for 100 M; order 2.67 between the coarsest and finest grid, asked 3; the errors fall unevenly (1.00·10⁻⁴, 9.25·10⁻⁵, 9.98·10⁻⁶, 1.58·10⁻⁵ on M/12, 16, 20, 24), with a pattern by the parity of the number of steps across the shell, and the largest error two layers from the inner edge.
+- **Decided (D82, 24 December):** two finer grids, marks fixed now (order at least 3 by least squares over six grids and from M/12 to M/32, so M/32 needs at most 5.3·10⁻⁶); the shell with a box only if both marks are met; otherwise the research on this design stops.
+- **Assessment (A):** the decision is well made: the marks use all six grids, not a neighbouring pair, and the stop is clear. By my arithmetic the project's own prediction for the two new grids (2·10⁻⁶ and 4.5·10⁻⁶) would meet both marks narrowly (least-squares order about 3.9; coarsest to finest 3.2). A parity pattern with the largest error at a fixed distance from the inner edge points to a detail of the closure there (the centring of the extrapolation, or the seams) more than to the design; an error map split by parity would tell. The difficult part is all ahead: an edge that must stay inside a changing horizon, a live gauge (every Einstein test so far freezes the gauge on an exact solution), control of the shell's centre and radius by feedback as in the spectral codes, two shells, the merger. (memory) Second-order forms of summation-by-parts closures and penalties exist and are not tried.
+- **Probability:** stage B meets both marks: **45 %**. Stage C then meets all of its: 40 % (the document's own figure), so the design goes on past both: **about 20 %**. A hole at rest, stable and convergent beyond 1000 M: 50 %. A uniformly moving hole: 30 %. One orbit: 10 %. Through a merger within twelve months: **5 %**. A methods paper on Einstein's equations on the shell, at rest and boosted: 30 %.
+- **Worth (A):** if it worked it would open something new: binaries in gravity beyond Einstein's on one card. The distance is that of years in the codes that have it. The time limit that D82 sets is right.
+
+### S-18. Outer boundaries
+- **State (D):** every constraint-preserving condition tried on a cube in a linear model of Z4c was unstable (one on a flat face already, one only with edges, a damping layer within two crossings); today's Sommerfeld condition stays bounded. D66 keeps it and moves it out. Nothing was tried in the solver. The model also finds the condition of an established code unstable with the solver's stencils, so the verdict holds for this discretisation.
+- **Assessment (A, memory):** conditions that replace equations at edges and corners are an open problem, and Z4c with the puncture gauge has no energy estimate; growth that is faster on the finer grid suggests ill-posedness, not resolution. Published constraint-preserving conditions for Z4c live on spheres. Not tried: a spherical boundary (the six-patch shell of S-17 is that grid), penalties for the harmonic system on a cube, and the radius-dependent η of S-2.
+- **Probability:** on a cube within three months: **5–10 %**. On a sphere: 35 % as a research prototype, 15 % in the solver with boxes and bit-equal cards. **Not needed for the present goals: 85–90 %** that a far boundary suffices (the documents estimate that doubling the distance costs a binary 0.9 % in work and 20 % in memory).
+- **Cheapest next step:** the four prepared star runs with marks (about half an hour of the card, not yet run), then S-2.
+
+### S-21. What to make of the seven together (A)
+1. **The instrument is the discovery.** A numerical-relativity code on one card that gives the same bits on two vendors' hardware, with its verification on record, failures included, is what is new here. Publish that first, after the basics pass.
+2. **One physics study has a real chance: S-20.** It is cheap, fits one card, and its window is closing.
+3. **Two studies are rightly time-limited:** S-17 by D82, S-18 by D66.
+4. **One is finished:** S-19; close it with a short note and correct the public pages.
+5. Nothing in the original research should be given as a reason to trust the code. The reasons are in §3, and they are not yet sufficient.
+
+## 6. What "at par" would mean, and the chances of reaching it
+
+### S-22. A definition by test, for the Author to adopt or change
+Three milestones that an outside group would accept, each with what it needs:
+
+| | Milestone | Needs | Cost (A, a reader's arithmetic from the project's measured speeds) | 3 months | 6 months | 12 months |
+|---|---|---|---|---|---|---|
+| M1 | **Black holes:** ten orbits, equal masses, three resolutions (M/48, M/64, M/80), boundary beyond 400 M, characteristic extraction; strain mismatch against the catalogue below 10⁻³ with a shown order and a phase-error budget; the head-on check passed | S-1 to S-6; memory beyond 24 GB (M/64 does not fit one such card) | about 380 hours of the project's card, or about 90 hours of a rented H100 ($240 to 400) | **25 %** | **50 %** | **75 %** |
+| M1+ | M1 and one spinning or unequal-mass binary and one recoil against published values | S-7 | the same again | 10 % | 30 % | 60 % |
+| M2 | **Neutron stars without fields:** star at rest and migration passed; the published Γ = 2 binary with its marks, or a replacement under D81; then a merger with a nuclear table at three resolutions down to about 180 m with a merger time that converges | S-8 to S-10; fluids over several cards (planned for 0.16) or cards above 100 GB | 127 million points, about 400 GB and 220 H100-hours a run at 180 m ($600 to 1,000); a leaner layout 100 GB and 100 hours | **10 %** | **30 %** | **50 %** |
+| M3 | **Magnetised mergers with neutrinos:** the published merger at 223 and 177 m with all five criteria | M2; fields and neutrinos over several cards; 130 to 160 GB | about 220 H100-hours a run | **3 %** | **10 %** | **25 %** |
+
+The basis of the numbers: features arrive in days here; diagnosis is slower; one card serves the release tests (about eleven hours a release) and every experiment; for black holes money is not the limit, card time and diagnosis are; for neutron stars the cause of the non-convergence is unknown and may lie in the method, not in the set-up.
+
+The eight basics of D77 (star at rest, migrating star, merger without fields, single magnetised star, waves at infinity, head-on collision, noise on flat space, Gowdy), all passed under marks fixed first: within three months **12 %**; six of the eight: **50 %**. The merger without fields is the hard one.
+
+### S-23. Two things that cost no card time (A)
+- **A result repeated by someone outside.** The project has one author and, by its own record, no users yet. The property of S-14 makes an outside repetition unusually cheap and unusually strong: a stranger with the same model of card should get the same bits. One such repetition, published with the stranger's name, is worth more to an outside group than another passed check. If someone tries with a tested card: 90 % that the bits agree.
+- **An independent reading of the code that makes the results.** It is already in the plan for 0.16. The AI wrote 1,805 of 1,923 commits by the site's own count, and the reviews so far, this one included, were made by AI as well. A human relativist reading the right-hand sides once is a different kind of evidence.
+
+## 7. Order of work, on one page
+
+| Step | What | Where | Decides |
+|---|---|---|---|
+| 1 | S-1: three defaults, each a pair of runs; S-5: the hole at production resolution | own card, days | whether three failed rows close by alignment |
+| 2 | S-2: boundary series with a radius-dependent η; the four prepared star runs | own card, days | how far is far enough; the star at rest |
+| 3 | S-8: star at rest 2 × 2 with frequencies; migration with the scheme changed on the same grid | own card, 1–2 weeks | whether the fluid's basics hold |
+| 4 | S-9: momentum budget, ghost layers, wider boxes, the clean series N = 48, 56, 64 | own card, 2–4 weeks | whether renting for neutron stars is worthwhile |
+| 5 | S-4: the interface between levels on the flat box; S-3: the wave zone | own card, then memory | the quality of every wave result |
+| 6 | S-12: a second spacing for the four thin passes | own card, days | which passes are real |
+| 7 | S-6: eccentricity reduction, sixth order, then M1 | weeks to months; rental | par for black holes |
+| 8 | S-10, S-11, then M2 | months; rental | par for neutron stars |
+| beside | S-20 step (1), if the Author lifts the pause for it; S-14's price of exactness; S-15's letters to authors; S-23 | own card, days; no card | the original research |
+
+Steps 1 to 4 and 6 need no rental and no new feature. They are where the probabilities of this file are highest and the cost lowest, and they are what decisions D70, D71 and D77 already ask for.
+
+## 8. What was not read
+
+- **Vacuum reader:** the ten-checks plans and results beyond the READMEs; the short-waves, runaway-hole, published-Ricci, algebraic-constraints and dissipation-weight plans; most of the plans for characteristic extraction and memory; the release gate of 0.14; most of the convergence audit. No source code, no run files.
+- **Matter reader:** the plan of marks of the soft checks and the plan of the merger's miss beyond searches; four result folders of the magnetised merger; the guide chapters on boson and Proca stars and cosmology; any code beyond two file headers (atmosphere, recovery and the placing of ghost layers are taken from the guide).
+- **Methods reader:** module headers and searches, not whole files; symmetry boundaries, the default damping constants and multi-card runs with matter were not checked; "not found" means a search did not find it.
+- **Plans reader:** decisions D1 to D54 beyond a keyword search; several plans beyond their first pages; the changelog bodies before 0.14.
+- **Nobody ran anything.** No published number was checked against its paper. Every statement marked (memory) needs the paper opened before it is used.
+
