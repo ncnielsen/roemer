@@ -1,0 +1,15 @@
+t-mc half=16
+t-wenoz half=16 rec=wenoz riemann=hllc
+t-floor8 half=16 atm=1e-8
+p-wenoz
+p-mc
+p-floor8
+t-floor8-thr1 half=16 atm=1e-8 thr=1
+t-thr1e4 half=16 thr=1e4
+t-wenoz-thr1 half=16 rec=wenoz riemann=hllc thr=1
+r-mc
+r-wenoz
+r-floor8
+t-mc-h0375 half=16.125 h=0.375
+t-wenoz-h0375 half=16.125 h=0.375 rec=wenoz riemann=hllc
+t-floor8-half24 half=24 atm=1e-8
