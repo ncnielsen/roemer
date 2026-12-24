@@ -1,0 +1,14 @@
+
+== S06A044
+  M    printed    10.43  ours    10.42872189     0.128 units (limit 0.500); step 7.0e-10 units (limit 0.1)  PASS
+  N    printed     65.9  ours    65.88342443     0.166 units (limit 0.500); step 7.0e-10 units (limit 0.1)  PASS
+  r99  printed     31.7  ours    31.74778609     0.478 units (limit 0.500); step 1.7e-06 units (limit 0.1)  PASS
+  C    printed     0.33  ours     0.32848659     0.151 units (limit 0.500); step 1.8e-07 units (limit 0.1)  PASS
+
+== S08A06
+  M    printed     5.65  ours     5.65174973     0.175 units (limit 0.500); step 1.0e-10 units (limit 0.1)  PASS
+  N    printed     26.1  ours    26.10361612     0.036 units (limit 0.500); step 1.0e-10 units (limit 0.1)  PASS
+  r99  printed     17.9  ours    17.93282918     0.328 units (limit 0.500); step 1.3e-06 units (limit 0.1)  PASS
+  C    printed     0.31  ours     0.31516219     0.516 units (limit 0.500); step 2.3e-07 units (limit 0.1)  MISSED
+
+7 of 8 numbers agree -> FAILED
