@@ -627,7 +627,8 @@ fn derivative_points(grid: &LinearGrid) -> std::ops::Range<usize> {
 
 fn rms(grid: &LinearGrid, f: impl Fn(usize, usize, usize) -> f64 + Sync) -> f64 {
     let r = derivative_points(grid);
-    let (sum, count) = r
+    // a partial sum per plane, added in the planes' order: the same bits on any number of threads
+    let planes: Vec<(f64, usize)> = r
         .clone()
         .into_par_iter()
         .map(|ix| {
@@ -642,7 +643,8 @@ fn rms(grid: &LinearGrid, f: impl Fn(usize, usize, usize) -> f64 + Sync) -> f64 
             }
             (s, c)
         })
-        .reduce(|| (0.0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
+        .collect();
+    let (sum, count) = planes.iter().fold((0.0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
     if count == 0 { 0.0 } else { (sum / count as f64).sqrt() }
 }
 
@@ -697,7 +699,9 @@ fn lorenz_violation_at(grid: &LinearGrid, ix: usize, iy: usize, iz: usize) -> f6
 pub fn em_energy(grid: &LinearGrid) -> f64 {
     let r = grid.interior();
     let h3 = grid.h.powi(3);
-    r.clone()
+    // summed as in `rms`
+    let planes: Vec<f64> = r
+        .clone()
         .into_par_iter()
         .map(|ix| {
             let mut s = 0.0;
@@ -710,7 +714,8 @@ pub fn em_energy(grid: &LinearGrid) -> f64 {
             }
             s * h3
         })
-        .sum()
+        .collect();
+    planes.iter().sum()
 }
 
 // ---------------------------------------------------------------------------

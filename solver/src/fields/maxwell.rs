@@ -185,7 +185,8 @@ impl EmConstraints {
 /// The constraint violations D_iE^i and D_iB^i of the electromagnetic field of `grid` (Maxwell matter, plain
 /// or with cleaning: E^i, B^i follow the 22 Z4c fields) over the points with |x − centre| ≤ `radius`, the
 /// grid's two outermost layers left out (the stencil). D_iV^i = γ^{-1/2} ∂_i(√γ V^i) with fourth-order centred
-/// differences of √γ V^i, √γ = (det γ̃_ij/χ³)^{1/2}. Cheap (one pass, no allocation); runs in parallel over x.
+/// differences of √γ V^i, √γ = (det γ̃_ij/χ³)^{1/2}. Cheap (one pass);
+/// runs in parallel over x, and the partial sums of the planes are added in order: the same bits on any number of threads.
 pub fn em_constraints(grid: &crate::spacetime::z4c_grid::Z4cGrid, centre: [f64; 3], radius: f64) -> EmConstraints {
     em_constraints_where(grid, centre, radius, &|_| true)
 }
@@ -215,7 +216,7 @@ pub fn em_constraints_where(grid: &crate::spacetime::z4c_grid::Z4cGrid, centre: 
     type Acc = (usize, f64, f64, f64, f64, f64, f64, f64, f64);
     let zero: Acc = (0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     let r2max = radius * radius;
-    let acc = (2..nx.saturating_sub(2))
+    let planes: Vec<Acc> = (2..nx.saturating_sub(2))
         .into_par_iter()
         .map(|ix| {
             let mut a = zero;
@@ -258,7 +259,8 @@ pub fn em_constraints_where(grid: &crate::spacetime::z4c_grid::Z4cGrid, centre: 
             }
             a
         })
-        .reduce(|| zero, |p, q| (p.0 + q.0, p.1 + q.1, p.2.max(q.2), p.3 + q.3, p.4.max(q.4), p.5 + q.5, p.6.max(q.6), p.7 + q.7, p.8.max(q.8)));
+        .collect();
+    let acc = planes.iter().fold(zero, |p, q| (p.0 + q.0, p.1 + q.1, p.2.max(q.2), p.3 + q.3, p.4.max(q.4), p.5 + q.5, p.6.max(q.6), p.7 + q.7, p.8.max(q.8)));
     if acc.0 == 0 {
         return EmConstraints::default();
     }
