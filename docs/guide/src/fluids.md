@@ -600,9 +600,19 @@ finer box. The recoveries at the Runge–Kutta stages are not counted (the attri
 `strong_field_resets` count those). Face fluxes set to zero (above) are counted at every stage in
 `zero_fluxes`; both cells see the same zero, so they change no rest mass, and the log names the first one's position.
 
-<a id="rest-mass-at-the-floor"></a>**A star can lose rest mass at the floor.** Thin matter that falls below the threshold (100 ρ_atm) is replaced by atmosphere, and its rest mass is gone. This matters for a star that throws off matter, and for one that is
-coarsely resolved. An unstable star that expanded and bounced lost 7.7 % of its rest mass by t = 900 at spacing 0.2 and 7.9 % at 0.25, all of it in the term `floor` and nothing through the outer boundary. **Nothing warns.** A run on refined grids shows
-the loss in the summary at its end; a run on one level writes no budget, so compare the rest mass in its series `fluid` at the start and the end.
+<a id="rest-mass-at-the-floor"></a>**A star loses rest mass where thin matter is reset to the atmosphere.** Each step carries a little matter from the star's surface into the cells outside. Where D is still at or below `threshold` × `rho_atm` at the end
+of the step, the cell becomes atmosphere and that matter is gone. What counts is this product, not the density of the atmosphere alone. The loss of a star at rest at spacing 0.5, by t = 100:
+
+| Settings | `threshold` × `rho_atm` | Rest mass lost |
+|---|---|---|
+| the defaults (MC, `rho_atm = 1e-10`, `threshold = 100`) | 10⁻⁸ | 0.01 % |
+| WENO-Z | 10⁻⁸ | 0.1 % |
+| `rho_atm = 1e-8` | 10⁻⁶ | 1.5 to 2.6 % on one level, 6.4 % on two |
+
+A finer grid did not help: at spacing 0.375 the losses with the default `rho_atm` were nearly the same. A smaller `threshold` or `rho_atm` avoided the loss in these tests. It is not tried on a star that collapses, expands or merges, nor beyond t = 100.
+An unstable star that throws off matter lost 7.7 % by t = 900 with the defaults at spacing 0.2, and 7.9 % at 0.25, all of it in the term `floor` and nothing through the outer boundary.
+
+**No warning is given.** The column `rest_mass` of the series `fluid` shows the loss: compare its start and its end. On refined grids the series `fluid_interventions` and the summary at the end of the run also show it, as `floor`.
 
 **The fall-back of the prolongation in the log.** Where the `"mc"` prolongation leaves a child cell without primitives, its
 parent's children take a lower order ("Stars on refined grids" below). That moves no rest mass between the budget's terms, so it has

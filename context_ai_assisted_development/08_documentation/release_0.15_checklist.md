@@ -162,7 +162,6 @@ The folder must be new for each commit. Cargo keeps the unpacked 0.15.0 of an ea
 ## 8. The website, prepared *(rehearsed)*
 
 Needs the draft `site_015.md`, made for site commit de8b604. A copy that survives a restart: `$LOGS/site/site_015.md`; if the coordinator's copy is newer, take that one.
-**A sharper sentence on the rest mass lost at the floor**, if one has come: `CHANGELOG.md` ("A star can lose rest mass at the floor"), the guide `fluids.md#rest-mass-at-the-floor`, and the draft's part 13.
 **First by hand in the draft:** Edit 114 (`TO FILL-8`: is the paragraph on moving excision still true, and does the Author agree to it?), Edits 28 and 30 (CHECK: the version of two older times), Edits 82, 108 and 109 (the magnetised star, if its new check has been judged).
 
 ```sh

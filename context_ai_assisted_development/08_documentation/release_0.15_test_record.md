@@ -108,7 +108,6 @@ $R check 0.15.0
 | Place | Open |
 |---|---|
 | `CHANGELOG.md` | the date in the heading; the new references of the integration test; the head-on collision; what ran on a real card |
-| `CHANGELOG.md`, "A star can lose rest mass at the floor"; the guide, `fluids.md#rest-mass-at-the-floor` | a sharper sentence, if the runs of `diag/lost-mass-0.15` give one by the release |
 | `CITATION.cff` | `date-released` |
 | `docs/guide/src/validation.md`, AMD cards | HIP's version, the number of tests, the number of differing values |
 | `scaling_matrix.json` | `code`; the AMD column's date, if the suite runs again; the versions of V2 and V3 (the Author) |
