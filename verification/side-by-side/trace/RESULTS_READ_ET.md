@@ -30,3 +30,9 @@ So the plant looks like dissipation times 0.510, **a value of 0.0102**. This is 
 - **That source is known now:** Roemer takes differences of χ, the other code evolves φ. On a grid the two are not the same, though both are of fourth order. Put into the published equations, this gives the difference in Ã, K and Γ̃ˣ with a factor of 0.99 to 1.02, and 1 to 4 % left over.
 - **Z4c in Roemer:** the same source in Ã. In Γ̃ˣ there is another difference, four times as large after one step, that grows faster than t (leading power 1.4 at first, 1.6 over the whole). Θ is zero at the start and no longer afterwards, so the two systems of equations part; that is the likely cause and was not tested.
 - **Not told by this:** one wave, one grid, 0.05 in time. Whether differences in χ or in φ matter for the times at which the wave collapses is a question for a longer run.
+
+## The hidden value
+
+Opened by the one who hid it on 24 December, after the answer (40a40958) and the estimate (c7f913cf) were pushed: **0.0102**, in place of 0.02. It was the only line that differed between the two input files. The estimate is right to every digit given.
+
+**This is no pass.** The estimate was made after the miss, by looking at what was left over. What it shows: the tool's numbers were right, and its rule for naming a part fails when a second, small difference between the codes lies on top. A new version of that rule needs a new hidden setting.
