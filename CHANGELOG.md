@@ -201,7 +201,7 @@ result without a word are mended, refused or warned of. The Rust library shows w
   - *A star in equilibrium drifts:* its central density changes by up to 4.3 % in 4.9 ms (3 % allowed). *An unstable star that migrates* stays failed in a second judgement on refined grids:
     the times between its bounces now agree, the heights are too low (0.36, 0.23, 0.20 and 0.18 of the initial density, where 0.42, 0.31, 0.26 and 0.23 ± 0.03 are allowed), and they still change with the grid.
   - *The binary neutron-star merger* misses its merger time and frequency, and the times at three resolutions do not converge. *The magnetised merger* fails the merger time and the growth of the magnetic energy; do not rely on either.
-  - *Waves extrapolated to infinity with the polynomial* from spheres at r ≤ 50M: expect about 5 % error in the energy and 10 % in the angular momentum. The formula for one sphere (above) and `roemer cce` do better.
+  - *Waves extrapolated to infinity with the polynomial* from spheres at r ≤ 50M: expect about 5 % error in the energy and 10 % in the angular momentum. With about 13 samples per period the default, order 2, also spoils the waveform: use `--order 1`. The formula for one sphere (above) and `roemer cce` do better.
   - *The magnetised star at rest* loses magnetic energy that does not shrink with the spacing as the check asks.
   - *Head-on collision of two black holes* (Sperhake et al. 2011): TO FILL (the verdict, if it is there by the release; else "not judged").
   - *Boson-star collisions* are not compared with the paper, whose resolution needs about 150 GB.

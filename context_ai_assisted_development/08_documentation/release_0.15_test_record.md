@@ -3,7 +3,7 @@
 Drafted on 24 December 2026, before any full suite of 0.15 had been recorded. **Every `TO FILL` is a number that does not exist yet.** Nothing here is a result unless it says where it is recorded.
 The record itself is `benchmarks/release_records/0.15.0.json`. `benchmarks/tools/release_record.py` makes it from the suites' logs; it is not written by hand, and there is no file with empty numbers, because the check and the website would read it as a record.
 
-The two processor suites run on the release commit: TO FILL. The suites on the cards ran on the candidate 71238d3d; between the two only version numbers, texts, one new tool and one repaired test differ. The candidate's own processor suite had one failure,
+The two processor suites run on the release commit: TO FILL. The suites on the cards ran on the candidate 71238d3d; between the two only version numbers, texts, one new tool and two repaired tests differ. The candidate's own processor suite had one failure,
 a test that did not skip itself on a computer without a card (repaired in 2669d90d); its numbers do not go into the record. If a fault is mended after a suite, that suite and every later one run again.
 
 ## 1. The suites
@@ -16,7 +16,7 @@ a test that did not skip itself on a computer without a card (repaired in 2669d9
 | GPU suite on the card | `cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | RTX 4090 | 127 / 0 / 0 | TO FILL |
 | Golden runs on the card (public name: regression tests) | `cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | 22 / 0 / 0 | 23 passed, 0 failed (24 December, 71238d3d); time TO FILL |
 | Run files on both devices | `cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1` | RTX 4090 | 6 / 0 / 0 | 6 passed, 0 failed (24 December, 71238d3d); time TO FILL |
-| **New:** Options on the card | `cargo test --release -p numerical-relativity-gpu --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1` | RTX 4090 | – | TO FILL |
+| **New:** Options on the card | `cargo test --release -p numerical-relativity-gpu --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1` | RTX 4090 | – | 24 December, 71238d3d: constraints and Ricci term 19 passed; χ floor 1 passed; dissipation's weight 2 passed, **10 failed**, see below. That file runs again with the repaired test: TO FILL |
 | Release integration test | `benchmarks/regression/run.sh` | RTX 4090 | 37 of 37 quantities | TO FILL, see section 2 |
 | Python packages | `python -m pytest python/tests` | laptop | 17 / 0 / 0 | TO FILL |
 | GPU suite on an AMD card | `gpu/amd/test_day.sh` | RX 9070 XT | 156 / 0 / 0 | TO FILL |
@@ -25,6 +25,8 @@ a test that did not skip itself on a computer without a card (repaired in 2669d9
 - **Before the "GPU suite on the card":** `--include-ignored` also takes the ignored tests that are new in 0.15. Read their list first (`-- --list --ignored`); some are measuring programs, not tests, and `star::tests::cost::cost_of_matter` ends as failed when a
   mark of `plan_stars_many_gpus.md`, section 17, is missed. Decide beforehand which are left out, and write that into the command.
 - `golden_cards` and `golden_computers` are part of the emulated suite. On a computer with one card the parts that need two cards skip themselves and count as passed: on the RTX 4090 they show nothing about several cards.
+- The ten failures of the dissipation's weight: each test's one-card part had given the processor's values exactly; all ten ended at `gpus = 2`: "this machine has 1 card". The test did not skip its two-card part on a computer with one card. It does since 068228bf
+  (a change of the test file only), so on the RTX 4090 the option is still not shown on two real cards.
 - The three tests of "Options on the card" are not in `--lib`. Without them the options of 0.15 have run on cards in emulation only.
 - **The outer boundary of the vector potential, `a_outer = "gradient"` (D68, off by default)** is run on the card by `gpu_magnetised_tov_matches_cpu` (one card) in "GPU suite on the card". In blocks it is tested in the emulated suite only. The Author decides about the default after a run of a star on the card: TO FILL, or "not run".
 - The kernels changed since 0.14.0 (`git diff --stat v0.14.0 -- 'gpu/src/*.cu'`): `cosmology.cu`, `fluid_cells.cu`, `leakage.cu`, `m1.cu`, `mhd.cu`, `refine.cu`, `z4c.cu`; new: `algebraic.cu`, `multi/block.cu`, `multi/periodic.cu`, `multi/star.cu`, `multi/star_fluid.cu`.
