@@ -177,8 +177,8 @@ long runs of an isolated perturbation.
 ## Verification
 
 Compared with Ning et al. 2026 (Fig. S2 of the Letter's Supplemental Material: the peak of the spectrum at
-A_ζ = 10⁻⁶ and 10⁻³), passed after a change of criterion that is on record (by the first criterion one of two
-comparisons failed); each module also converges on cheap problems
+A_ζ = 10⁻⁶ and 10⁻³): in progress. The runs meet the criterion, but it was changed after a miss, with the first
+results known. Each module also converges on cheap problems
 with known answers (tests in `cosmology::convergence` and `cosmology::tests`). The FLRW exterior is measured, not
 compared with a published result. Results: [Cosmology](https://numericalsolution.com/verification/cosmology.html). The comparison's run files
 are `verification/scalar-induced-gw/runs/sigw_n256_*.toml` (about an hour each on an RTX 4090).

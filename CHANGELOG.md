@@ -395,6 +395,9 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   limitations a user must know before running); comparisons with papers are a status line and a link to the matching page of
   [Verification](https://numericalsolution.com/verification.html). "Bit for bit" is called "computationally equivalent" (identical to the
   last bit).
+- Documentation: "studies" are now "research projects"
+  ([Research](https://numericalsolution.com/research.html)) and "reproductions" (of published papers, under Verification), in the READMEs,
+  the guide and the crates' documentation, descriptions and messages.
 
 ### Fixed
 - **The slow drift of the even-l, m = 0 strain of `roemer cce` at r = 30, and a memory too small.** At l_max 16 the characteristic evolution
@@ -667,7 +670,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 ### Changed
 - `roemer` without arguments lists `waves`, `cce` and `cce memory` (experimental) with their options.
 - The program's messages and the API documentation describe the software as it is, without release history or plan
-  references. The meaning and the kinds of all errors are unchanged.
+  references. A run file of format 0 is refused with a message that says so. The meaning and the kinds of all errors are unchanged.
 - The documentation of `spacetime::testbeds` lists the shifted gauge wave and the Gowdy waves among the testbeds it
   runs.
 
@@ -870,7 +873,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 
 ## [0.10.0] — 2026-12-20
 
-Magnetic fields, neutrinos, tabulated nuclear equations of state, FUKA initial data, boson and Proca stars. Inside, one run loop, one
+Magnetic fields, neutrinos, tabulated nuclear equations of state, FUKA initial data, and boson and Proca stars. Inside, one run loop, one
 checkpoint format, a registry of run-file pieces, one error type and a library grouped into modules. The new physics
 modules have convergence tests on problems with known answers (guide, *What the tests guarantee*).
 
@@ -1015,8 +1018,10 @@ changed, so some fluid runs give different numbers (see Migrating from 0.9).
   are gone (`CpuZ4c::new` takes the gauge with the default damping, `CpuZ4c::from_params` every parameter). Build
   parameters with `Z4cParams::default().with_formulation(..).with_damping(κ₁, κ₂).with_lapse(..).with_shift(..)`.
   `testbeds::TestbedRun::scheme` is `formulation`, and `TestbedGauge::gauge(test)` gives the test's `Gauge`.
-  Run files keep their keys and parse to the
-  same numerics. The `Debug` form of
+  `runfile::GaugeSpec` has a new public field, `unused_eta` (an `eta` given with a harmonic or frozen shift, kept for
+  the checkpoint identities). Run files keep their keys and parse to the
+  same numerics; the checkpoint identities (v1 and v2) are byte for byte as before (recorded for
+  every repository run file and every gauge combination, `solver/tests/identity_v2_golden.rs`). The `Debug` form of
   `Z4cParams` is the new structure; no identity uses it any longer.
 - **One `FluidOptions` for every fluid** (interface cleanup B7): the constructor ladders `new`/`with_scheme`/
   `with_atmosphere` (up to nine positional arguments) are one constructor per fluid taking
@@ -1146,6 +1151,7 @@ changed, so some fluid runs give different numbers (see Migrating from 0.9).
   NRCKFT01, Simulation v3) still resume (identity version 1, through `checkpoint::legacy`, for the 0.10 series); the
   first resume keeps the old file as `<name>.ckpt.v09`, because 0.9 cannot read the new format. Code
   that read the old files directly must change.
+- **Removed: run files of format 0** (an older `key = value` form); they are no longer read.
 
 ### Migrating from 0.9
 - **Run files:** nothing has to change. Format-2 files are read as before; `roemer upgrade FILE...` rewrites them in
@@ -1354,7 +1360,7 @@ this release. Details: `studies/frontier-bns/README.md`.
   observer are unchanged bit for bit.
 - Vacuum runs on refinement boxes share the last horizon each `horizon` observer found (`Shared::horizon_r`,
   `Shared::horizon_centre`) with the other observers (not stored in checkpoints; the output is unchanged).
-- Electromagnetic fields on the refinement tree: boxes created during a run (moved, merged, regridded, or restored from a checkpoint's
+- Electromagnetic fields on the refinement tree (library): boxes created during a run (moved, merged, regridded, or restored from a checkpoint's
   layout) keep the run's matter (`Z4cGrid::empty_box`, `Z4cGrid::empty_like_with`); `RefinedTree::puncture_layout_with`
   and `RefinedTree::layout_with_matter` build layouts whose boxes carry a matter model such as `Maxwell`, and
   `RefinedTree::fill_em` sets E and B in every box. On the GPU, `GpuZ4c::for_grid` builds a box with its grid's
@@ -1399,6 +1405,13 @@ this release. Details: `studies/frontier-bns/README.md`.
   runs, NRCKFL01 of one-level stars, NRCKFT01 of refined fluid runs, the version-3 checkpoints of `Simulation`) into
   the 0.10 container, the control state that 0.9 kept in output attributes (`excision_radius`,
   `horizon_centres`, `branch_t0`) lifted into sections and the clock.
+- Tests that hold today's results fixed while 0.10 replaces the run loops: a golden corpus of 14 short runs (every
+  system, refinement, horizons, excision, tracers, a branch, a failure snapshot), each digested
+  over every value's bits and recorded (`solver/tests/golden_runs.rs`; the emulated-GPU twin
+  `gpu/tests/golden_gpu.rs`), and fixture checkpoints written by
+  0.9.2's loops (NRCKPT05, NRCKFL01, NRCKFT01 with horizon, excision and tracers, a branch's, Simulation v3), each
+  resumed to the straight run's digest. The fixtures and the corpus stay in the repository (not in the published
+  crates).
 - One run loop for every system (0.10 step 1, phase 2; module `run`): `run::drive` steps every run through one
   sequence (checkpoint decision, GPU synchronisation, checkpoint, observers, controllers, progress, finiteness check,
   output, step), with the traits `run::System` (what is evolved: `SingleGrid` behind the library's `Simulation`,
@@ -1644,6 +1657,7 @@ this release. Details: `studies/frontier-bns/README.md`.
   `FukaInfo::version`; `fuka::N_SCALARS` is 27. Test: `fuka::tests::fuka_origin_follows_the_exporter_version`. The
   frontier study's data recipe builds and runs FUKA 3.0 by default (`FUKA_VERSION` in `env.sh`; 2.4.5 with
   `FUKA_VERSION=2`).
+- New `maxwell::em_constraints_where` (the ball's points a predicate keeps; `em_constraints` is unchanged).
 - The `timing` attribute of vacuum runs counts the regridding time once (0.9 added it twice).
 - Vacuum runs on the GPU: per-step observers that need all boxes (`Need::All`, also what two per-step observers on
   different levels combine to) now get every box copied back at every step; before, only a single level's request
@@ -2025,12 +2039,17 @@ Neutron-star mergers: fluids on refined grids on the processor and the GPU, high
   the program's home and still the facade of `numerical-relativity` (`pub use numerical_relativity::*`); the
   program's library moved from `nr_run::…` to `roemer::cli::…` (`main_with`, `builtin_extensions`, `run_format_2`,
   `GIT_COMMIT`), behind the default feature `cli` (`default-features = false`: the bare library facade, without
-  the GPU crate). Extensions (formerly study plugins, see below): `cargo install roemer`; the list of extension
+  the GPU crate). Extensions (formerly study plugins, see below) are cargo features; the list of extension
   features is now `[package.metadata.roemer] extensions`. The crate `nr-run` is retired, with no alias.
 - **Breaking:** study plugins are now extensions: trait `Extension`, command `roemer extensions`, metadata key
   `extensions`, Python `extensions()` (user decision D20). An extension adds to Roemer without changing Roemer (a
   study's experiment, new physics, initial-data importers, observers, private research code), and it is compiled
-  in through a cargo feature, not loaded at run time. The guide chapter is now "Extending the software: extensions" (extensions.html; plugins.html
+  in through a cargo feature, not loaded at run time. In detail: `numerical_relativity::plugin::StudyPlugin` is now
+  `numerical_relativity::extension::Extension` (same methods, same meaning; `Prepared` moved with it),
+  `roemer::cli::builtin_plugins` is now `builtin_extensions` and `main_with(args, extensions)` takes the list as
+  before, `roemer plugins` is now `roemer extensions`, `[package.metadata.roemer] plugins` is now `extensions`
+  (test `extension_features`), and Python's `nr.plugins()` is now
+  `nr.extensions()`. The guide chapter is now "Extending the software: extensions" (extensions.html; plugins.html
   redirects). No aliases; behaviour and results are unchanged.
 - **Breaking:** the run farm nr-farm is now part of the program as `roemer cluster …` (the name looks ahead to one
   run across machines; a cluster can simply be the machines one owns, joined over SSH), each command the same
@@ -2200,7 +2219,22 @@ Z4c's 213.6: the formulation does not explain the ~7 M to the paper (roadmap 2g-
 
 ## [0.8.0] — 2026-12-14
 
+Adaptive refinement and general initial data: mesh refinement that follows an error criterion and tags set by users
+and matter models, initial data in the extended conformal thin-sandwich formulation for black holes and stars, the
+constraint solve for electromagnetic initial data on the GPU (18 times faster), verification of farm runs by duplicates on
+different machines, and the Python interface's first regular release on PyPI. The copyright holder is now named as
+Numerical Solution ApS.
+
 ### Added
+- The initial-data (CTT) solve on the GPU (roadmap 3w-b): electromagnetic initial data
+  can be solved on the GPU, minutes instead of 30–60 minutes on large grids, with the same result
+  bit for bit. The conjugate-gradient iterations of its Poisson solves run on the card (`numerical-relativity-gpu`:
+  module `poisson`, `GpuPoisson`, `poisson::solve_with_momentum`; kernels in `poisson.cu`); the set-up around
+  them stays the processor's code (`poisson::DirichletSystem`, `free_space_boundary`,
+  `initial_data::solve_with_momentum_using`). `NR_CTT_ON_CPU` keeps the solve on the processor; if the GPU solve
+  fails the run falls back to the processor. Initial data prepared ahead (3w-a) stay on the processor. Tests GP15
+  (Poisson), GP16 and GP17 (CTT, n = 65 and 129) and GP18 (a grid with electromagnetic pulses) compare every value with the
+  processor's. Run files, checkpoints and output formats are unchanged.
 - Adaptive mesh refinement (roadmap 3d) with tags set by users and matter models (7f):
   `RefinedTree::regrid` (module `refinement_tree::adaptive`) rebuilds the boxes of the finer levels from an error
   indicator, the undivided centred first or second difference of χ or the lapse (`Criterion`), and from tags of
@@ -2326,7 +2360,6 @@ difference that resolution, box size, constraint damping and the initial data do
   `initial_data::solve_with_momentum` take a `PoissonMethod` as their last argument.
 - Bowen–York puncture data (format-2 run files) are solved with multigrid-preconditioned CG instead of plain CG.
   The solution changes only at the solver tolerance (about 1e-13 relative); format-2 results change at that level.
-
 - Moving boxes on the GPU (roadmap 3v-e): when a refinement box shifts to follow its puncture,
   `GpuRefinedTree::follow` moves its data on the device (new kernel `rf_shift`: kept points copied, the new layers
   interpolated from the parent exactly as `RefinedTree::shift_box`), and the processor tree gets only the new box
@@ -2374,9 +2407,14 @@ difference that resolution, box size, constraint damping and the initial data do
 
 ## [0.6.0] — 2026-12-13
 
-Orbiting black-hole binaries: one chain of refinement boxes per black hole, followed and merged on the GPU; every Ψ₄ mode with extrapolation to infinity and the strain; horizon spin with an approximate Killing vector and horizon multipoles. The R1 binary of Brügmann et al. 2008 runs through merger and ringdown at three resolutions and leaves a black hole of mass 0.9515 and spin 0.6875 (catalogue: 0.9516 and 0.6864). Fixed: Bowen–York initial data on refinement boxes depended on the box sizes. Also study plugins, the next run's initial data prepared while the GPU evolves, a time-per-phase report, and a policy for run-file formats.
+Orbiting black-hole binaries: one chain of refinement boxes per black hole, followed and merged on the GPU; every Ψ₄ mode with extrapolation to infinity and the strain; horizon spin with an approximate Killing vector and horizon multipoles. The R1 binary of Brügmann et al. 2008 runs through merger and ringdown at three resolutions and leaves a black hole of mass 0.9515 and spin 0.6875 (catalogue: 0.9516 and 0.6864). Fixed: Bowen–York initial data on refinement boxes depended on the box sizes. Also study plugins (a study's own run files as an optional plugin of `nr-run`), the next run's initial data prepared while the GPU evolves, a time-per-phase report, and a policy for run-file formats.
 
 ### Added
+- `nr-run run` with several files prepares the next file's initial data on the processor while the GPU evolves
+  the current one (one file ahead; roadmap 3w-a): a long solve no longer
+  leaves the GPU idle. Results are unchanged (a test requires the same bytes as one file after another);
+  `--prepare-ahead auto|always|never` (default `auto`: only beside GPU runs). Study plugins opt in with the new,
+  optional `StudyPlugin` methods `evolves_on_gpu`, `prepare` and `run_prepared`.
 - Horizon spin with an approximate Killing vector and horizon multipoles (`horizon::horizon_akv`): the AKV
   minimises the Killing norm over divergence-free fields φ = ε·Dζ (Cook & Whiting 2007), the surface's 2D
   curvature by the Gauss equation from the interpolated 3-metric, 3-Ricci and the analytic surface; the mass and
@@ -2388,8 +2426,7 @@ Orbiting black-hole binaries: one chain of refinement boxes per black hole, foll
   conversion to `nr-run`. `nr-run` is also a library (`nr_run::main_with(args, plugins)`), so a program with one's
   own study is a few lines; `nr-run plugins` lists those built in. A test builds `nr-run` with every plugin feature, so a plugin that is off
   by default cannot stop compiling unnoticed.
-- Run-file format policy (guide, "Format versions"): format 1 is frozen, kept for
-  reproducing the study; future formats upgrade older files in memory, step by step; a test checks that every
+- Run-file format policy (guide, "Format versions"): format 1 is frozen; future formats upgrade older files in memory, step by step; a test checks that every
   run file in the repository parses.
 - Several refinement boxes per level (`refinement_tree::RefinedTree`, on the GPU `GpuRefinedTree`): in run files
   `[grid] chains_from = k` (levels k.. hold one box per puncture, each following its puncture) and
@@ -2421,6 +2458,8 @@ Orbiting black-hole binaries: one chain of refinement boxes per black hole, foll
   interval are unchanged.
 
 ### Changed
+- `nr-run` reads format-1 run files only with a cargo feature. Format-2 run files are unaffected. The guide's first
+  run is now a neutron star in a format-2 run file.
 
 ## [0.5.0] — 2026-12-13
 
@@ -2593,6 +2632,7 @@ Standard benchmarks with CCZ4 as an option next to Z4c, black holes (punctures, 
 ### Changed
 - **Breaking:** `Z4cParams` has new fields `harmonic_shift`, `driver_unit` and `scheme`; `Shift` a new
   variant `Harmonic`.
+- Repository layout: package benchmarks in `benchmarks/`.
 
 ## [0.1.0] — 2026-12-11
 
@@ -2614,6 +2654,7 @@ The first release, published on crates.io.
 - `jacobian_fd4` (4th-order finite-difference Jacobian) in the tensor crate.
 - `LICENSE`, `LICENSE-MIT` and `LICENSE-APACHE`: dual licence MIT OR Apache-2.0.
 - `README.md`, `CITATION.cff`, this changelog.
+- Out-of-core GPU evolution, Komar angular momentum and its Killing-defect term.
 
 ### Changed
 - Checkpoints (version 3) are removed only after the results are written.

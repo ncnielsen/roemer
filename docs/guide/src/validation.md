@@ -168,11 +168,13 @@ pages.
   late in the run.
 - **A star in equilibrium drifts.** Coupled to Einstein's equations at spacing 0.375, the central density of the star with ρ_c = 1.28 × 10⁻³ changes by up to 4.3 % in
   4.9 ms, falling steadily, where 3 % is allowed by its pass mark. Give the star a wide box: with the outer boundary at 1.5 stellar radii the density also oscillates, by up to 9.5 %.
-  Two causes are likely; the runs that point to them are at spacing 0.5 and not repeated at 0.375. First, the outer boundary condition does not hold the lapse's value at infinity: in a box of three stellar radii the
-  lapse at the edge rises by 3.5 % in 2.4 ms. That is mostly a change of the unit of time, not of the star, and a larger box lessens it roughly in proportion to its size. Second, the default fluid scheme (MC, HLLE)
-  makes an entropy error inside the star: its areal radius grows by 3 % and its central density falls. With both removed the density does not drift on after 1.9 ms (0.7 %).
-- **An unstable star that expands (migrates) bounces too weakly:** its density maxima are a quarter to a third below the published ones, and the intervals
-  between the later ones about 12 % too short. The cause is open. The collapse to a black hole meets its marks.
+  Two causes are shown. First, the outer boundary condition does not hold the lapse's value at infinity, and the star slowly pushes it up. That is mostly a change of the unit of time, not of the star, and a larger box lessens it: compare
+  the areal radius, or divide the lapse by its value at the edge. Second, the default reconstruction of the fluid (MC) makes an entropy error inside the star, which swells by 2.8 % in 4.4 ms while its central density falls.
+  At t = 900 (4.4 ms) the density has fallen by 3.28 % with the software as it is, by 2.53 % with another boundary condition, and by 0.49 % with both corrected in a trial; 15 % of the fall is left, and at most 20 % was allowed.
+  At t = 400 the same rule was missed for the density: 34 % of its fall was removed. No repair is in the software; one is planned for 0.16. A finer spacing lowers the entropy error. WENO-Z does not swell the star, but at spacing 0.5 it
+  loses 1 % of the rest mass in 4.4 ms ([all numbers](https://github.com/ncnielsen/roemer/blob/dec1a770/verification/soft-checks/star_drift/README.md)).
+- **An unstable star that expands (migrates) bounces too weakly:** on refined grids at spacing 0.2 the times between its density maxima agree with the published ones, but the maxima are 15 to 26 % too low, and they
+  still rise as the grid is refined. The collapse to a black hole meets its marks.
 - **Binary neutron stars: the merger time and frequency miss their pass marks.** The benchmark binary merges at 7.92 ms (published limit: 7.80) with a frequency of 1309 Hz at the coarsest
   resolution (published: 1340), and the times at three resolutions (8.01, 8.08, 7.92 ms) do not converge. The cause is not known.
 - **`roemer waves` from spheres at r ≤ 50M:** expect an error of about 5 % in the radiated energy and 10 % in the angular momentum extrapolated to infinity. Use spheres farther

@@ -13,18 +13,6 @@ cargo install roemer
 You'll need [Rust](https://rustup.rs) (stable, 1.88 or newer). `roemer` runs on the CPU anywhere; for the
 GPU, see below.
 
-### Optional extensions
-
-Two extensions are not part of the plain installation. Each is switched on by a feature when you install:
-
-| Extension | Command | You need it for |
-|---|---|---|
-
-Everything else, including magnetic fields, neutrinos and neutron stars, needs no feature. `roemer extensions` lists what
-your installation has. To add an extension later, run the command again with all the features you want: the
-program just built replaces the installed one. The Python packages on PyPI come without the extensions
-([Python](python.md)).
-
 ## The libraries
 
 To use the software from your own program, add it to your `Cargo.toml`:

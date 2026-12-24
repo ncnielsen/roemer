@@ -101,3 +101,5 @@ kind = "gpu"
 The results are computationally equivalent, and the run is about 40 times faster than eight processor
 threads on an RTX 4090. The same key runs black holes with mesh refinement on the GPU (see
 [Black holes and mesh refinement](black-holes.md)).
+
+From here, the [run-file reference](run-files.md) is where you'll find everything else a run file can say.

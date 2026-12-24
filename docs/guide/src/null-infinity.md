@@ -183,9 +183,9 @@ need the inertial coordinates at null infinity reconstructed afterwards.
 
 ## Verification
 
-Compared with the catalogue waveform SXS:BBH_ExtCCE:0001 (merger and ringdown of the R1 binary): passed, by a measure
-changed after the first comparison had failed (on record). The known-answer tests of Barkett et al. 2019: passed. The
-memory: passed at the worldtube r = 30 only. Results and pass marks:
+Compared with the catalogue waveform SXS:BBH_ExtCCE:0001 (merger and ringdown of the R1 binary): in progress. It meets
+every criterion, but the measure was changed after a first miss, with that result known. The tests of Barkett et al. 2019
+with exact answers: passed. The memory: passed at the worldtube r = 30 only. Results and pass marks:
 [Waves and null infinity](https://numericalsolution.com/verification/waves.html). The tests are in
 `solver/src/cce/tests.rs` (`cargo test --release -p numerical-relativity cce::`).
 

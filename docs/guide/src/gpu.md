@@ -9,12 +9,13 @@ choose between them.
 
 This is the simple case: the whole state lives in GPU memory, and it is copied back only for the
 measurements that need it. In format 3 run files the measurements, Ψ₄ included, are made on the processor from that copy.
-
+The library's evolvers of one uniform grid compute the Weyl fields and their values
+on the extraction spheres on the card every step.
 
 The figures below are for one uniform grid:
 
 - **Classical RK4:** about 1 kB per grid point.
-- **Low-storage RK** (`integrator = "lsrk"`): the 5-stage 4th-order scheme of Carpenter and
+- **Low-storage RK** (LSRK): the 5-stage 4th-order scheme of Carpenter and
   Kennedy, using half the memory.
 
 Each RK stage computes the right-hand side at a point and updates that point's stage state at
@@ -35,7 +36,7 @@ thread for each point of that band and none for the points inside. For a binary 
 With RAM expansion, one run on one graphics card can have a grid larger than the card's own memory: the computer's main
 memory (RAM) holds the whole grid, and parts of it move to the card in turn. The usual technical term is *out-of-core*.
 
-One uniform grid can use it in the library (`RamExpansionZ4cEvolver`) and in format 1 run files.
+One uniform grid can use it in the library (`RamExpansionZ4cEvolver`).
 Format 3 has it for stars on refinement trees ([below](#refinement-trees-larger-than-the-card)) and refuses the key for other runs.
 The state stays in pinned host memory and streams through the GPU in slabs of x-planes:
 - each slab carries a halo of 3 planes for the stencils;
@@ -133,16 +134,16 @@ arrays of a step and two boxes at a time), the plan says so and every box stream
 ## Choosing
 
 In practice, choosing is a matter of a key or two. In format 3 run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#format-3)).
-
+For one uniform grid evolved through the library:
 
 | Grid | Use |
 |---|---|
-| Fits the GPU with RK4 | `gpu = true` |
-| Fits only with half the memory | `gpu = true`, `integrator = "lsrk"` |
-| Larger than the GPU | `gpu = true`, `integrator = "lsrk"`, `out_of_core = "auto"` |
+| Fits the GPU with RK4 | the grid on the card, RK4 |
+| Fits only with half the memory | the grid on the card, LSRK |
+| Larger than the GPU | RAM expansion, LSRK |
 
-If you're not sure which row you're in, `roemer check` prints the grid size, so you can estimate the memory
-before running. For stars on refined grids with `[device] kind = "gpu"` it also prints the card's memory the run needs
+`roemer check` prints the grid size, so you can estimate the memory before running. For stars on refined grids with
+`[device] kind = "gpu"` it also prints the card's memory the run needs
 (see [Refined stars on the GPU](fluids.md#refined-stars-on-the-gpu)).
 
 ## Checking kernels without a card
@@ -165,28 +166,22 @@ the tests then fail at the first step.
 
 ## Initial data on the GPU
 
-You don't need to change anything in your run files, and the results don't change either: the GPU solve
-gives numbers computationally equivalent to the processor's. The card does the iterations with the same
+Initial data with electromagnetic fields need a constraint solve (CTT)
+made of a dozen Poisson problems, each taking hundreds of conjugate-gradient iterations over the whole
+grid. In the library, `numerical_relativity_gpu::poisson::solve_with_momentum` does it on the card.
+
+It gives numbers computationally equivalent to the processor's. The card does the iterations with the same
 operations in the same order, and the dot products are added up in one fixed order that both follow. The
 setting up around the iterations (sources, boundary values, the extrinsic curvature) stays on the processor.
 
-A few things worth knowing:
-
-- The log says `initial data solved on the GPU` when it happened there.
-- If you'd rather keep the GPU out of it, set the environment variable `NR_CTT_ON_CPU` (any value) and the
-  run solves its initial data on the processor:
-  ```sh
-  NR_CTT_ON_CPU=1 roemer run --out results a.toml
-  ```
-- If the GPU solve fails, for example because the card is short of memory (it needs 32 bytes per grid point,
-  about 1.3 GB for 339³), the run says so in its log and solves on the processor instead, with the same result.
+- It needs 32 bytes of the card's memory per grid point, about 1.3 GB for 339³.
+- It uses plain conjugate gradients; the multigrid-preconditioned method of the solver library runs on the processor only.
 
 ## Several runs in a row: initial data prepared ahead
 
-If you queue up several runs, there's a way to keep the graphics card from waiting even for those minutes.
+If you queue up several runs, there's a way to keep the graphics card from waiting for the initial data.
 When `roemer run` is given several files, it solves the **next** file's initial data on the processor while
-the GPU evolves the current one (the card is busy, so these stay on the processor; the first file, with
-nothing to overlap, solves its own on the GPU as above):
+the GPU evolves the current one (the card is busy, so these stay on the processor):
 
 ```sh
 roemer run --out results a.toml b.toml c.toml     # b's initial data are solved while a evolves, and so on
