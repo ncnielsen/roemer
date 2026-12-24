@@ -82,3 +82,31 @@ period and spheres farther apart; here there are 13.
 - **The mark stays 10⁻³. The method is `--order 1`, that of check 2**, whose marks this check takes over. The judge now makes the waveform itself, so that no other order can slip in; on R1 it gives 0.95128, 0.6875 and 7.84·10⁻⁴.
 - Order 2 and the formula with ℓ (`--method formula`; R1: 4.7·10⁻⁴) are reported beside it, not judged.
 - This is known from R1 only; no wave of this binary exists. The predictions stay as they are.
+
+## Second amendment, 24 December 2026, before any run (D89): the way to infinity, chosen without R1's result
+
+By D89 check 2 counts as **not judged yet**, because its pass hangs on the order of the extrapolation, and **this binary decides it**. Order 1 was taken over from R1, whose mismatch was known; that is no reason. So the method is chosen again. This replaces the first amendment.
+
+**The method: the published formula from one sphere** (Nakano et al. 2015, arXiv:1503.00718; `roemer waves --method formula`, order 2 in its own series), **from the outermost sphere, r = 50.**
+
+*The reason.* On 108 waves with a known value at infinity, by a mark committed before that measurement (branch `plan/waves-default-0.16`, `verification/soft-checks/plan_waves_default.md`), it was in no case the worse choice than order 2, and better by a factor 1.5 in 99 of 324
+comparisons; order 1 was worse in 196. No catalogue is in it. The polynomials have a reason against them here: the spheres (30, 40, 50) are less than a factor of two apart, so that order 2 multiplies their errors by about 5, −17 and 13, and order 1 leaves out the near zone's 1/R², which is large at these radii.
+The formula has no order to choose and combines no spheres. Outermost, because its own error falls with R.
+*What was known.* The formula's mismatch for R1 was seen before (4.7·10⁻⁴ at M/48, inside the mark), and one of the three kinds of test waves has R1's spectrum. The choice does not rest on either, but it was not made in ignorance of them. Of this binary nothing is known.
+
+**What is judged and what is said beside it**
+
+| the formula from r = 50 | the formula from 40 and 30 | verdict of c |
+|---|---|---|
+| ≤ 10⁻³ | both ≤ 10⁻³ | inside |
+| > 10⁻³ | both > 10⁻³ | outside |
+| either | at least one on the other side of the mark | **not judged**: the answer hangs on the sphere |
+
+- The polynomials of order 1 and 2 are printed by the judge and stand beside the verdict in every text, **and do not change it**, whatever they give. Expected: order 2 misses the mark, order 1 may lie on either side. If they disagree with the formula, the text says so and by how much.
+- c not judged, a and b inside: the check is not judged, and check 2 stays so. a or b outside: it fails.
+- The check passes: check 2 is passed *by this binary*; R1's own row keeps its history. It fails: check 2 is failed.
+
+**The run file** (changed before any run): Ψ₄ is recorded every coarse time step instead of once per M. It takes the number of samples out of the question for the polynomials too. The evolution is the same. The spheres stay: beyond 50 the coarsest grid damps the waves more, and the boundary is at 80.
+
+**Prediction for c**, new: 0.7·10⁻³ (0.3 to 1.5·10⁻³), still open. a, b and the horizon as before.
+**Caveat, new:** the formula is for a hole without spin; the final hole has 0.62. What that does to the shape is not known here; it is in the number and is not corrected.

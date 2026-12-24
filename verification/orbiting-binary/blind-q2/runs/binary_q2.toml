@@ -50,7 +50,7 @@ r0 = 1.0
 l_max = 8
 [[observe]]
 kind = "waves"
-every = 1.0
+every = 0.3333333333333333  # every coarse step
 radii = [30.0, 40.0, 50.0]
 l_max = 4
 [[observe]]
