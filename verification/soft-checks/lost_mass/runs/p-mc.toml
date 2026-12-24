@@ -1,0 +1,17 @@
+# One level, the default numerics: the control (../PLAN.md)
+format = 3
+[grid]
+spacing = 0.5
+points = 65
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 1.28e-3
+[evolution]
+t_end = 100.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[[observe]]
+kind = "fluid"
+every = 1.0
