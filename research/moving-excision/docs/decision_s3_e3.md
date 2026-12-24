@@ -5,7 +5,7 @@
 **Shown, from the runs and 21 minutes on the laptop**
 
 1. *The Cartesian grid and the cut play no part.* E3 is the shell alone; its outer ghosts hold exact values.
-2. *The joins between the six patches are not the direct cause.* 95 to 99.9 % of the squared error is the same all the way round the axis; joins would leave a four-fold pattern (looked at on M/12 and M/16).
+2. *The joins between the six patches are probably not the cause.* More than 99 % of the squared error is the same all the way round the axis; joins would mainly leave a four-fold pattern (looked at on M/12 and M/16).
 3. *The scheme starts out right.* In the first 3M the error falls evenly, at order 4.3. The unevenness grows in between about 5M and 20M; the error then approaches its final value with the same decay time, about 8M, on every grid.
 4. *The largest error sits at one kind of place:* exactly two layers from the inner edge on all four grids (at the equator on M/12 and M/16), inside the horizon. It falls evenly, at order 3.7.
 5. *A fixed set of points does not cure it.* Outside 1.9M, on the same points, the late error falls at order 1.4 from M/12 to M/16 (RMS: 0.6). So the measure is not to blame.
