@@ -1,6 +1,7 @@
 //! Saved states for tracing two codes side by side (`verification/side-by-side/trace/README.md` says what a state file holds).
 //!
 //!     trace_state evolve FOLDER case=wave|box|wave2|box2 [t_end=] [every=STEPS] [dissipation=] [noise=] [plant=...]
+//!     trace_state evolve FOLDER from=STATE dt= [...]
 //!     trace_state rates STATE FOLDER [dissipation=] [kappa1=] ... [plant=term:... or edge:...]
 //!     trace_state self-test FOLDER
 //!
@@ -601,7 +602,17 @@ fn step(g: &mut Z4cGrid, dt: f64, p: &Z4cParams, dissipation: f64, plant: &Plant
 }
 
 fn evolve(folder: &Path, mut keys: Settings) -> Result<(), Failure> {
-    let (mut g, dt, mut settings) = case(&keys.remove("case").unwrap_or_default(), &mut keys)?;
+    let (mut g, dt, mut settings) = match keys.remove("from") {
+        Some(file) => {
+            let (g, t, settings) = read(Path::new(&file))?;
+            if t != 0.0 {
+                return stop("a run goes on from a state at time 0 only");
+            }
+            let dt = keys.remove("dt").ok_or("from= needs dt=")?.parse()?;
+            (g, dt, settings)
+        }
+        None => case(&keys.remove("case").unwrap_or_default(), &mut keys)?,
+    };
     let mut take = |k: &str, d: f64| keys.remove(k).map_or(Ok(d), |v| v.parse::<f64>());
     let (t_end, every, noise) = (
         take("t_end", 1.0)?,

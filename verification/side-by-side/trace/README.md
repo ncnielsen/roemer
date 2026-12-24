@@ -1,6 +1,6 @@
 # Tracing two codes, or two runs
 
-**In short, for the Author.** Two programs start from the same state and part. These tools say when, where, how the difference grows and, for vacuum, in which part of the equations. They were tried on Roemer against itself with planted differences: [RESULTS.md](RESULTS.md), criteria in [PLAN.md](PLAN.md). A second, blind proof passed: [RESULTS_BLIND.md](RESULTS_BLIND.md), criteria in [PLAN_BLIND.md](PLAN_BLIND.md). The reader for the Einstein Toolkit's files is not there yet. Nothing here is part of the product.
+**In short, for the Author.** Two programs start from the same state and part. These tools say when, where, how the difference grows and, for vacuum, in which part of the equations. They were tried on Roemer against itself with planted differences: [RESULTS.md](RESULTS.md), criteria in [PLAN.md](PLAN.md). A second, blind proof passed: [RESULTS_BLIND.md](RESULTS_BLIND.md), criteria in [PLAN_BLIND.md](PLAN_BLIND.md). The reader for the Einstein Toolkit takes one-dimensional ASCII output; HDF5 is not read yet. Nothing here is part of the product.
 
 | | |
 |---|---|
@@ -8,7 +8,8 @@
 | `tracer.py` | the first time and place, the shape, the ledgers, the term; one page |
 | `test_tracer.py` | the tracer on invented series of known shape |
 | `prove.py`, `blind.py` | the proof of PLAN.md and the blind one of PLAN_BLIND.md |
-| `read_einstein_toolkit.py` | the place for that reader; it refuses |
+| `read_einstein_toolkit.py`, `test_reader.py` | reads that code's one-dimensional ASCII output (a line along x, periodic); its tests |
+| `step_terms.py` | for a code that writes states but no rates: the effect of each term on k whole steps, for `tracer.py rates` |
 
 ## Use
 
