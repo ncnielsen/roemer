@@ -198,6 +198,8 @@ result without a word are mended, refused or warned of. The Rust library shows w
   processor they are counted. A run that was on several cards for a part of its time and ends on one counts from then on, and says from when. The results are the same.
 - **The orbiting black-hole binary against the catalogue is not judged yet;** 0.14 called it passed. Its criterion for the waveform was set with the result known, and whether it is met depends on the order of the extrapolation to infinity: a mismatch of
   8.5·10⁻⁴ at order 1, 9.5·10⁻³ at order 2, where 10⁻³ is allowed. The final mass and spin meet their criteria, as do the angular momentum and, narrowly, the merger time against the paper. A run of another binary will decide.
+- **The gravitational waves of an expanding universe against Ning et al. 2026 are not judged yet;** 0.11 to 0.14 called the comparison passed. After a miss against the paper's curves for the same grid the criterion was changed to its finest
+  curves, with the first results known. Our runs meet the new criterion (2.0 % and 4.6 % low; 10.1 % and 7.5 % allowed). A run at an amplitude nobody here has computed will decide.
 - **What failed in 0.14 still counts as failed.** Noise on flat space meets its old marks with
   `impose_algebraic_constraints`, which is off by default; without the option the check still fails (`verification/new-checks-0.15/README.md`).
   - *A star in equilibrium drifts:* its central density changes by up to 4.3 % in 4.9 ms (3 % allowed). *An unstable star that migrates* stays failed in a second judgement on refined grids:
@@ -665,7 +667,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   stops where the equations have no solution. One hole at rest is all that is supported.
 - **Cosmology has no refined grids, no dust and no branching from a checkpoint** (`--from`, so a checkpoint kept with `keep_last` cannot be
   continued). Its comparison with Ning et al. 2026 passes (2.0 % and 4.6 % below the paper's curves at A_ζ = 10⁻⁶ and 10⁻³; 10.1 % and
-  7.5 % allowed) by a criterion that replaced a first one it had missed. The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.
+  7.5 % allowed) by a criterion that replaced a first one it had missed. (Corrected on 24 December 2026: this comparison is not judged yet, because the new criterion was set with the first results known.) The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.
 - **`[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files.**
 - **A fast, compact star crossing a box's edge can still stop the run**, also with the last step of the `mc` prolongation's fall-back. What
   falls back is not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a table, and with a magnetic field.
@@ -754,7 +756,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   weak: a run stops where the equations have no solution. One hole at rest is all that is supported.
 - **Cosmology: the first comparison with the paper missed at A_ζ = 10⁻³** (10.1 % below Ning et al. 2026's curve on the same 256³
   grid, 7.5 % allowed); the criterion that replaced it (the paper's N = 1024 curves, new runs with seed 2, fixed before they ran) passed
-  at both amplitudes (2.0 % and 4.6 % below). Refined grids, dust and branching from a checkpoint (`--from`) are not available for
+  at both amplitudes (2.0 % and 4.6 % below). (Corrected on 24 December 2026: this comparison is not judged yet, because the new criterion was set with the first results known.) Refined grids, dust and branching from a checkpoint (`--from`) are not available for
   cosmological runs. The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.
 - **A fast, compact star crossing a box's edge can still stop the run**, also with the last step of the `mc` prolongation's
   fall-back. What falls back is still not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
@@ -992,7 +994,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   the new criterion was chosen with that knowledge. The miss above stays. **Both new runs passed** (20 December 2026,
   RTX 4090, git 52fe2fb): the peak is 2.539 at 10⁻⁶, 2.0 % below the curve, and 2.209 at 10⁻³, 4.6 % below it, both in the right shell. Against
   the N = 256 curves, the old criterion, these runs would have missed as well (11.0 % and 11.3 % lower). All four runs, of both
-  seeds, lie below the finest curves.
+  seeds, lie below the finest curves. (Corrected on 24 December 2026: this comparison is not judged yet, because the new criterion was set with the first results known.)
 - **Cosmology writes no pictures.** The observer `fields` is refused; a run gives the spectrum, the background and the constraints. Planes of the
   density and of the waves are planned for 0.12. Also missing: refined grids, dust, branching from a checkpoint.
   The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.

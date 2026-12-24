@@ -105,7 +105,7 @@ whole run. It is not one of the regression tests above: its saved quantities are
 | `star` | `verification/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml` (collapsing neutron star, about 15 minutes) | horizon formation time, horizon mass and rest mass outside at t = 61, central density at t = 20, 40, 50, the time the run stops (inside the black hole, expected) |
 | `headon` | `benchmarks/runs/black_holes/head_on_gpu.toml` (head-on collision, 30 to 40 minutes) | time the common horizon is first found, final irreducible mass, radiated energy at r = 10 |
 | `sgb` | `benchmarks/runs/sgb/er2021_fig2_a0_h010.toml` (scalar–Gauss–Bonnet hair on a black hole, about 12 minutes) | the scalar on the horizon at t = 100M against East & Ripley 2021 (within 2 %), its peak and its final value, the hole's mass, the end time |
-| `sigw` | `verification/scalar-induced-gw/runs/sigw_n256_a1e-3_seed2.toml` (scalar-induced gravitational waves, about an hour) | the spectrum's peak against Ning et al. 2026 (within 7.5 %) and its shell, the spectrum in two shells, the final scale factor |
+| `sigw` | `verification/scalar-induced-gw/runs/sigw_n256_a1e-3_seed2.toml` (scalar-induced gravitational waves, about an hour) | the spectrum's peak against Ning et al. 2026 (within 7.5 %; that comparison is [not judged yet](cosmology.md#verification), so here it only shows that the number has not moved) and its shell, the spectrum in two shells, the final scale factor |
 
 The definitions, reference values and tolerances are in `benchmarks/regression/reference.toml`, each tolerance
 with its reason: relative 10⁻⁶ where no thread-dependent sum enters (the GPU evolution is deterministic, the
