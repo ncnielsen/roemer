@@ -16,6 +16,21 @@ At t = 507 (2.5 ms), fractions of the initial magnetic energy:
 
 All six processor runs are through (24 December). By the plan's own rule the cause is **not decided**: three of its four conditions are met and one is not (next section). Questions, predictions, rules and five amendments: [`PLAN.md`](PLAN.md), each part committed before the runs it judges.
 
+## The new check (D68): passed on 24 December 2026; the old one stays failed
+
+Plan, marks and judge were committed before its two runs were started ([`PLAN_new_check.md`](PLAN_new_check.md), d55d83fd); output of the judge: `new_check.txt`. Means over t = 507 ± 0.25 ms:
+
+| part | coarser grid | finer grid, new run | order | mark | |
+|---|---|---|---|---|---|
+| 1. loss of the field 100 times weaker | 0.01669 (h = 0.15) | 0.00640 (h = 0.12) | **4.30** | ≥ 1.5 | met |
+| 2. full field: loss less the work on the star | 0.11443 (h = 0.25) | 0.05954 (h = 0.20) | **2.93** | ≥ 1.5 | met |
+
+- Part 2's other conditions: energy outside the star at most 6 × 10⁻⁷ (mark 10⁻⁴), no intervention. In part 1 no floor, reset or cold recovery acted in either run.
+- All predictions of the plan held (part 1: loss 0.0060 to 0.0090, order 2.8 to 4.6; part 2: 0.11 ± 0.02, 0.053 ± 0.015, order 2.5 to 4). A pass was expected; the plan says why.
+- Each new run was ended from outside and went on from its checkpoint: part 1 once (the machine's restart, from t = 307.2), part 2 at time limits and at the restart. Nothing was changed or repeated with other settings.
+- Part 1 ran with the program that made the pair before it (ac2b7655), part 2 with the program of run A at h = 0.25 (ems5), so that the spacing is the only difference. **Neither is the code of 0.15.**
+- The old check asked for order 1.5 of the *whole* loss at full field and got 0.22; it stays on record as failed, with the reason above. What the new one does not say: `PLAN_new_check.md`, last section. **G4 stays failed.**
+
 ## The plan's decision, at t = 507 (24 December, both runs at h = 0.25 complete to t = 560, no reset)
 
 | condition for "cause shown" | measured | met |
@@ -28,7 +43,7 @@ All six processor runs are through (24 December). By the plan's own rule the cau
 - So the verdict is the plan's third: **not decided**. The fourth condition is not dropped, although it measured the diffusion of the twisted field and not the work (said at t = 144, before the end was known).
 - What the orders do say: a loss that does not converge (H2) asked for an order below 1.5 in A's rest or in B; both are well above. B's order falls with time (3.8 at t = 48, 2.6 at 507).
 - Amendment 5's condition is met: A's work, 0.117, and the full runs' loss(1 B) − loss(B/100), 0.129, agree within 0.03. So at h = 0.25 nine tenths of what the strength of the field adds is directly measured work, at the check's own time.
-- The check's other spacing, h = 0.15, has no measured work; run A at h = 0.20 (`PLAN_new_check.md`) is the next point.
+- The check's other spacing, h = 0.15, has no measured work; at h = 0.20 run A gives 0.144 of a loss of 0.204.
 
 ## Shown
 
@@ -86,9 +101,6 @@ It clears the scheme's own loss (reconstruction, the diffusive terms of the edge
 - A and B are on one level with a fixed spacetime. h = 0.5 has 7 cells across the field's radius and shows only the trend.
 - The first runs at h = 0.5 were void: the box's edge lay inside the star (amendment 1). C and D of the plan were dropped (amendments 4, 5).
 
-## Proposal (separate from the result; the Author decides)
+## Proposal
 
-The check as written cannot tell a fault from physics, whatever the grid. A correct one would judge what is known to vanish. Its mark has to be fixed before a run nobody has seen, so the pair above cannot serve as its pass:
-
-1. the weak field (B/100) with a **new** run at h = 0.12 (`emag_star_fine.toml` with the two changed keys): order ≥ 1.5 between 0.15 and 0.12;
-2. beside it, at 1 B, the energy budget: loss − work converging at order ≥ 1.5, as the test of the force.
+Accepted by the Author (D68) and carried out: the new check above.
