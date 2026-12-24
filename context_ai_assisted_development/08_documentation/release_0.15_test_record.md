@@ -79,6 +79,8 @@ The website counts 11 of 29 comparisons with papers as passed. This draft change
 
 The judged runs were made with 40c33a5c. All 138 were made again with the candidate 71238d3d on the same laptop (24 December, 10:18 to 11:39): every output file is the same, byte for byte, so the verdicts are those of 0.15's code.
 
+**The migrating star (soft check 6), second judgement** (24 December, on refined grids, spacing 0.2; not with 0.15's code): not resolved, stays failed. The three times agree, the four heights are too low and still change with the grid (`verification/soft-checks/README.md`).
+
 Others by the day of the release: TO FILL.
 
 ## 6. Commands for the record
@@ -105,6 +107,7 @@ $R check 0.15.0
 | Place | Open |
 |---|---|
 | `CHANGELOG.md` | the date in the heading; the new references of the integration test; the head-on collision; what ran on a real card |
+| `CHANGELOG.md`, "A star can lose rest mass at the floor"; the guide, `fluids.md#rest-mass-at-the-floor` | a sharper sentence, if the runs of `diag/lost-mass-0.15` give one by the release |
 | `CITATION.cff` | `date-released` |
 | `docs/guide/src/validation.md`, AMD cards | HIP's version, the number of tests, the number of differing values |
 | `scaling_matrix.json` | `code`; the AMD column's date, if the suite runs again; the versions of V2 and V3 (the Author) |

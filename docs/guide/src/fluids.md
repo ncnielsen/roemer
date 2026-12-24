@@ -600,6 +600,10 @@ finer box. The recoveries at the Runge–Kutta stages are not counted (the attri
 `strong_field_resets` count those). Face fluxes set to zero (above) are counted at every stage in
 `zero_fluxes`; both cells see the same zero, so they change no rest mass, and the log names the first one's position.
 
+<a id="rest-mass-at-the-floor"></a>**A star can lose rest mass at the floor.** Thin matter that falls below the threshold (100 ρ_atm) is replaced by atmosphere, and its rest mass is gone. This matters for a star that throws off matter, and for one that is
+coarsely resolved. An unstable star that expanded and bounced lost 7.7 % of its rest mass by t = 900 at spacing 0.2 and 7.9 % at 0.25, all of it in the term `floor` and nothing through the outer boundary. **Nothing warns.** A run on refined grids shows
+the loss in the summary at its end; a run on one level writes no budget, so compare the rest mass in its series `fluid` at the start and the end.
+
 **The fall-back of the prolongation in the log.** Where the `"mc"` prolongation leaves a child cell without primitives, its
 parent's children take a lower order ("Stars on refined grids" below). That moves no rest mass between the budget's terms, so it has
 no column; the log counts it. Every tenth coarse step, when there is something to tell since the line before, and at the end for the whole run:

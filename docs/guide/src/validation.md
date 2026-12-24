@@ -149,8 +149,9 @@ pages.
   Two causes are likely; the runs that point to them are at spacing 0.5 and not repeated at 0.375. First, the outer boundary condition does not hold the lapse's value at infinity: in a box of three stellar radii the
   lapse at the edge rises by 3.5 % in 2.4 ms. That is mostly a change of the unit of time, not of the star, and a larger box lessens it roughly in proportion to its size. Second, the default fluid scheme (MC, HLLE)
   makes an entropy error inside the star: its areal radius grows by 3 % and its central density falls. With both removed the density does not drift on after 1.9 ms (0.7 %).
-- **An unstable star that expands (migrates) bounces too weakly:** its density maxima are a quarter to a third below the published ones, and the intervals
-  between the later ones about 12 % too short. The cause is open. The collapse to a black hole meets its marks.
+- **An unstable star that expands (migrates) bounces too weakly:** on refined grids at spacing 0.2 the times between its density maxima agree with the published ones, but the maxima are 15 to 26 % too low, and they
+  still rise as the grid is refined. The collapse to a black hole meets its marks.
+- <a id="rest-mass-at-the-floor"></a>**A star can lose rest mass at the floor of the density** when it throws off matter or is coarsely resolved: 7.7 % by t = 900 for the star above. How to see it: [Fluids](fluids.md#rest-mass-at-the-floor).
 - **Binary neutron stars: the merger time and frequency miss their pass marks.** The benchmark binary merges at 7.92 ms (published limit: 7.80) with a frequency of 1309 Hz at the coarsest
   resolution (published: 1340), and the times at three resolutions (8.01, 8.08, 7.92 ms) do not converge. The cause is not known.
 - **`roemer waves`, the polynomial from spheres at r ≤ 50M:** expect an error of about 5 % in the radiated energy and 10 % in the angular momentum extrapolated to infinity. The

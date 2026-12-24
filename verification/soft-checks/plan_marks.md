@@ -223,3 +223,24 @@ at 24 lies farther out than Font et al.'s for check 5: the second judgement test
 
 The three star and migration runs up to `migration_refined_h025` ran in the order above. `migration_refined_h020` was taken out of the queue for other work on the card and is run later with the same
 program and file; the time limits of the day (12:45) no longer apply, to it and to the head-on runs of check 1. No mark and nothing that decides a verdict changes. Until it has run, check 6 has no second judgement.
+
+## Note on check 1, 23 December 2026, 11:40, before either of its runs has ended or been judged
+
+The Ψ₄ this program records on a sphere is too large by about (1 + M/2r)⁴, because its angular vectors have unit length in the flat metric (shown with an exact wave on Schwarzschild, branch diag/waves-to-infinity-0.15).
+**Method, radii and mark of check 1 stay as they are.** The straight line in 1/R takes most of the factor: for a constant signal at r = 25 to 45 the value at infinity comes out 0.34 % too small,
+so the energy about 0.7 to 1 % too small. This shift is stated beside the verdict, and if the result lies within 1 % of an edge of the mark, that is said. The energy from the recorded modes divided by the factor is reported, not judged.
+
+## Amendment to check 1, 23 December 2026, 17:25, before either run has ended and before any of their waves was read
+
+**The sphere at r = 45 is left out, in both runs.** Ψ₄ is computed only up to 5 points from a box's face, and the program (up to 0.14) takes a sphere on the finest box with 3 cells to spare; the interpolation then mixes in zeros
+(found on feat/stable-interface-0.15, bccb4886: on an exact wave the (2,0) mode is up to 27 % too small at 3 cells, 3 to 9 % at 4, within 0.3 % from 6 on). In `head_on_d1274_n97` r = 45 lies 3.0 cells from the face of the box of half-width 48; its other spheres have 8 or more. In `head_on_d1274_n77`
+all five have 6 or more, but both runs must be judged alike. So the straight line in 1/R goes through r = 25, 30, 35, 40. Mark, tolerance, tapers and cut-off stay. The value with all five spheres is reported, not judged.
+The shorter line leaves more of the extrapolation's error: this is said beside the verdict. The factor of the note above changes little (constant signal: 0.4 % too small instead of 0.34 %).
+**Also said beside the verdict:** the resolution of the holes, 8 cells (n97) and 6.4 cells (n77) per mass; holes of that resolution drifted in another test (diag/runaway-hole-0.15). Their centre and the merger times of the two runs are looked at first.
+
+## The amendment of 17:25 is withdrawn, 17:35, still before any wave of the two runs was read
+
+**Its reason was wrong.** The program takes a box only if the radius is *smaller* than half-width − 3 cells (`waves_row` in `solver/src/run/runner.rs`, read at 23920f156230, the commit of the run). For n97 that is 45 < 45, which is false: r = 45 is taken
+on the coarsest level (spacing 2), 25 cells inside its face, and does not have the fault. The laptop session saw this; my list had counted "3 or more". In n77 r = 45 is on the coarsest level too (spacing 2.5, 20 cells inside).
+**So the plan as first written holds: all five spheres, r = 25 to 45, in both runs**, and `tools/headon_energy.py` is again the file from before. Said beside the verdict: r = 45 lies on twice the spacing of the other four (in both runs alike), and the energy
+from r = 25 to 40 alone, reported, not judged. What the amendment says about the holes' resolution, their centre and the merger times stays.
