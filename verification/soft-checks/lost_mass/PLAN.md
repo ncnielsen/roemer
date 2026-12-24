@@ -72,7 +72,7 @@ If mark 1 fails for all three, the tool is at fault: then find out why, and no s
 
 One sentence for the known limitations if mark 1 holds. A warning for one-level star runs, failing test first, on a branch of its own (`warn/one-level-rest-mass`), which changes no existing number. The scheme is not repaired here; a repair is proposed.
 
-## Amendment (24 December 2026, about 11:35, after 15 of the runs, before the run it names)
+## Amendment (24 December 2026, 11:32, after 13 of the 15 runs, before the run it names)
 
 Seen: the refined star with the floor 10⁻⁸ loses 6.4 % by t = 100, 4.4 times as much as the one-level star; the prediction (within a factor of 3) is wrong. Its budget puts all of it on the path *floor*, but mark 4 also asks that a change of what the path depends on
 changes the loss, and that was only tried on one level. One run more, by the program: **r-floor8-thr1**, as r-floor8 with `threshold = 1` (D_c = 10⁻⁸), to t = 100. Prediction by H1: |ΔM/M| within 3 times r-mc (0.0125 %), so below 0.04 %. If it is above 1 % the
