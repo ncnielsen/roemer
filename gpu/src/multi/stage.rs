@@ -335,6 +335,9 @@ mod tests {
     /// The box whose inner point's stencils end outside it, and the smallest that holds them; and what is launched before a run.
     #[test]
     fn a_box_too_small_for_its_stencils_is_refused_by_name() {
+        if !crate::gpu_available() {
+            return;
+        }
         let cards = crate::multi::BlockedTree::ready(crate::multi::tests::open(1).unwrap(), &crate::default_z4c_source(), 0).unwrap();
         let card = cards.iter().next().unwrap();
         for nf in [22, 24] {
