@@ -9,7 +9,7 @@ Written 24 December 2026 on 71238d3d. A plan: nothing has been run for it, and n
 - It helps some and hurts others: it stays an option, and the guide says what it costs.
 - It helps nothing: it is removed.
 
-"Clearly" means a factor of 1.5, or a mark lost. At the end all accepted ones run together.
+"Clearly" means a factor of 1.5 (for checks with stars 1.25), or a mark lost. At the end all accepted ones run together.
 
 **Your question: do we know, or have we not tested?** Partly known:
 
@@ -108,6 +108,7 @@ Fixed here, before the runs of section 3. x is the number with the option divide
 
 - **Scatter,** from R1 at M/32 against M/48 (`verification/published-ricci/PLAN.md`): mass of the final hole 0.0007, spin 0.00007, mismatch 10⁻⁴, time of the peak 0.4 M, J 0.001. Elsewhere: the default's own change between the two finest grids, if there are two.
 - **Near the mark.** Such a case is not counted on that grid; the next resolution of the same check decides, and if there is none, it is listed as open. Known cases: R1's mass at M/32 (0.95058, the mark begins at 0.95091); R1's mismatch at M/48 (8.5·10⁻⁴, mark 10⁻³); the time of its peak (0.35 of 0.42 M); the gauge wave of 0.07 (1.62 %, mark 2 %).
+- **Checks with stars: clearly worse from 1.25 on** (the Author, 24 December, before any run of section 3). It takes the place of 1.5 in the column "Clearly worse" for errors, constraint norms and conserved quantities of every run with a fluid; "helps" stays at 1/1.5. The factor 1.5 itself is a judgement taken over from the earlier plans, not derived. Its size can be read as computing time: at fourth order (empty space, holes) an error 1.5 times larger is won back with about 1.5 times the time, at second order (stars) with 2.25 times; 1.25 at second order costs 1.56 times. For stars a factor from 1.1 to 1.25 is listed as slightly worse. The conditions of the last column hold as before. For the two star pairs of this evening the committed rule of `verification/published-ricci/PLAN.md` gives their verdict; whether the option stays is decided with 1.25.
 - **Slightly worse.** A factor from 1.2 to 1.5 at both resolutions blocks nothing, but it is listed and the Author sees it. Without this line, "not clearly worse" could hide a loss of 40 %.
 - **One "clearly worse" is enough** for (b) or (c). There is no sum of points. A failure of the machine is repeated, a result is not.
 - **This evening's six runs** keep the rule committed for them, which agrees with this one in the factor of 1.5. There a mark met by one form and missed by the other always counts; that stays so for them, and the margin is reported.
