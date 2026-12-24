@@ -232,7 +232,9 @@ result without a word are mended, refused or warned of. The Rust library shows w
   - *The binary neutron-star merger* misses its merger time and frequency, and the times at three resolutions do not converge. *The magnetised merger* fails the merger time and the growth of the magnetic energy; do not rely on either.
   - *Waves extrapolated to infinity with the polynomial* from spheres at r ≤ 50M: expect about 5 % error in the energy and 10 % in the angular momentum. With about 13 samples per period the default, order 2, also spoils the waveform: use `--order 1`. The formula for one sphere (above) and `roemer cce` do better.
   - *The magnetised star at rest* loses magnetic energy that does not shrink with the spacing as the check asks.
-  - *Head-on collision of two black holes* (Sperhake et al. 2011): TO FILL (the verdict, if it is there by the release; else "not judged").
+  - *Head-on collision of two black holes* (Sperhake et al. 2011), still running when 0.14 was released: **failed** on 24 December 2026. From rest at 12.74M the holes radiate 5.83 × 10⁻⁴ M, 8.2 % more than published (3 % allowed); a coarser run gives 7.8 % more. The runs were made with 0.13.0.
+    **The cause is not known.** The value at infinity depends strongly on the spheres (three of the five give 15 to 16 % too much), and the final hole's mass falls by 1.2 % and rises again, though a horizon may not shrink. The repair of Ψ₄ above does not explain it: corrected by the formula the old waves give 8.2 % again
+    (`verification/soft-checks/README.md`).
   - *Boson-star collisions* are not compared with the paper, whose resolution needs about 150 GB.
   - *The tests in empty space* that failed (noise on flat space without the option above; gauge waves in the puncture gauge and the expanding Gowdy spacetime, which failed again in new runs) and the printed digits of boson and Proca stars: the guide, [Standard benchmarks](docs/guide/src/benchmarks.md).
 - **The outer boundary makes a spurious magnetic field in magnetised runs,** with the default of `[fluid] a_outer` and with `"fixed"`; the new `"gradient"` does not make it, but has not yet run on a real card or in a binary, and is off by default. Keep the matter and its field well inside the box, with the boundary farther away than light travels during the run if you can.
@@ -255,7 +257,7 @@ result without a word are mended, refused or warned of. The Rust library shows w
 
 Verification and repairs. Eight comparisons with papers had been judged without a pass mark fixed beforehand; they now have marks from the papers
 themselves, committed before the new judgement: **three pass, four fail** (a star in equilibrium, the migration of an unstable star, the binary
-neutron-star merger, the waves extrapolated to infinity) and one, the head-on collision, is still running. (Corrected on 24 December 2026: the black-hole binary against the catalogue, one of the three, is in progress.) Keys of a run file that changed nothing, and grids and matter that the GPU
+neutron-star merger, the waves extrapolated to infinity) and one, the head-on collision, was still running. (Corrected on 24 December 2026: the black-hole binary against the catalogue, one of the three, is in progress, and the head-on collision failed.) Keys of a run file that changed nothing, and grids and matter that the GPU
 would have evolved wrongly, are refused by name; results that no test had compared between processor and GPU, or between numbers of threads, are compared; and
 grids larger than the card's memory have one name everywhere, RAM expansion.
 
@@ -450,7 +452,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
   - *Waves extrapolated to infinity from Ψ₄* (Brügmann et al. 2008): of energy and angular momentum at orders 1 and 2 only the angular momentum at order 2 is inside. The cause is the analysis: spheres too close
     (r = 30 to 50M), records too sparse, the initial burst counted. **From spheres at r ≤ 50M expect an error of about 5 % in the energy of `roemer waves` and 10 % in the angular momentum**; the characteristic
     extraction (`roemer cce`) of the same binary at M/32 agrees with the catalogue's energy.
-- **The head-on collision of two black holes against Sperhake et al. 2011**, the eighth comparison, is still running and not judged: open.
+- **The head-on collision of two black holes against Sperhake et al. 2011**, the eighth comparison, was still running and not judged at the release. (Judged on 24 December 2026: failed, 8.2 % too much energy where 3 % is allowed; the cause is not known.)
 - **Ten further comparisons, called passed so far without a mark committed beforehand, are judged again: three pass, seven fail.** Marks from the papers, committed before the judgement (our older numbers were known).
   *Pass:* the linear wave, the shifted gauge wave of amplitude 0.01, the constraint-damping rates. *Fail:*
   - robust stability: every run is stable, but undamped noise grows 11-fold from t = 500 to 1000 (3-fold allowed);

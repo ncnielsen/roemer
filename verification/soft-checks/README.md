@@ -5,11 +5,11 @@ papers ([plan_marks.md](plan_marks.md), committed 23 December 2026 before the ju
 and known when the marks were written; only the marks of the shock tube (4a–4c), of the head-on collision (1), and 5b, 5c, 6d were set for values that
 nobody had computed. The numbers: `results/judgement.json`, made by `tools/judge.py`.
 
-**Result: two passed (3, 4), four failed (5, 6, 7, 8), two in progress (1 and 2).** Check 2 was called passed on 23 December 2026; since 24 December it is in progress (D89, below).
+**Result: two passed (3, 4), five failed (1, 5, 6, 7, 8), one in progress (2).** Check 1 was judged on 24 December 2026. Check 2 was called passed on 23 December 2026; since 24 December it is in progress (D89, below).
 
 | # | Check | Source, place in the paper | Mark | Our number | Verdict | Caveat |
 |---|---|---|---|---|---|---|
-| 1 | Head-on collision, from the published separation 12.74 M (replaces the run from 2 M) | Sperhake et al. 2011, arXiv:1105.5391, Table I (q = 1, d/M = 12.74), Sec. III | E_rad = 5.39·10⁻⁴ M ± 3 % | two processor runs under way | **in progress** | The old comparison (start at 2 M) is a plausibility check and does not count as passed |
+| 1 | Head-on collision, from the published separation 12.74 M (replaces the run from 2 M) | Sperhake et al. 2011, arXiv:1105.5391, Table I (q = 1, d/M = 12.74), Sec. III | E_rad = 5.39·10⁻⁴ M ± 3 % | 5.83·10⁻⁴ M, 1.082 of the published (coarser run 1.078); common horizon from t = 80 | **failed**, by a blind mark | Run with 0.13.0. Cause not known, see below. The old comparison (start at 2 M) is a plausibility check and does not count as passed |
 | 2 | R1 binary against the catalogue | SXS:BBH:1132 v3.0 (metadata, Ψ₄ from the strain); tolerances from Brügmann et al. 2008, Sec. VI.B, and Hannam et al. 2009, Sec. IV | mass 0.95161 ± 0.0007; spin 0.68643 ± 1 %; mismatch ≤ 10⁻³ | 0.95128; 0.68751; 8.5·10⁻⁴ at order 1, 9.5·10⁻³ at order 2 | **in progress** (D89, 24 December); first verdict, 23 December: passed. Mass and spin are inside | The mismatch mark was made for strains weighted by detector noise; ours is Ψ₄ with flat noise. It is close to our value. The verdict hangs on the order of the extrapolation, see below |
 | 3 | R1 binary against the paper | Brügmann et al. 2008, Fig. 7 (bottom), Sec. VI.B | peak of Ψ₄ at r = 30: 201.06 ± 0.42 M (the paper's own error at our spacing); J = 0.634 ± 1 % | 200.71 M (−0.35); 0.6347 | **passed**, the time narrowly | Outside the paper's error bar for its extrapolated time (± 0.2 M). Our three resolutions (200.72, 200.33, 200.71) show no trend |
 | 4 | Shock tube, 400 zones | Martí & Müller, arXiv:astro-ph/9906333, Sec. 6.2.1, Table 7 | velocity and pressure of the constant state within 0.1 %; shell density within 5 %; contact ≤ 14 zones | −0.007 % and +0.05 %; +0.7 %; 7 zones | **passed** | The 0.719 quoted before is an overshoot at the front (+0.7 %), not the shell's velocity (0.71394) |
@@ -103,10 +103,16 @@ are the old ones. The method is the published correction for finite radius (Naka
   the energy by 1.7 % and the angular momentum by 1.8 %. By as much the energy at order 1 here (0.0362) would come to about 0.0356, inside its range; the angular momentum at order 1 (0.2554) to about 0.251, still outside. The first judgement stays failed.
 - The blind test is the next binary run at M/48 with spheres at 30, 35, 40, 50, 60 and 70 and a sample at every coarse step.
 
+**The head-on collision (1): failed, 24 December 2026; the cause is not known.** Numbers and run outputs: `results/head_on/README.md` ([commit 719b822d](https://github.com/ncnielsen/roemer/blob/719b822d/verification/soft-checks/results/head_on/README.md)). The two spacings differ by 0.3 %; more than 3 % would have left the check undecided.
+- The extrapolation in radius is not stable: five spheres (r = 25 to 45) give 1.082 of the published energy, the outer three 1.160, the inner three 1.150, a fit of second order 1.83. The coarser run behaves alike, so the agreement of the spacings says nothing about this error.
+- The final hole is not accurate: the finer run's horizon mass falls from 0.992 to 0.981 and rises to 0.986, where the energy radiated leaves 0.999. The coarser run finds the horizon at one output only. The holes have 8 and 6.4 cells per mass.
+- The fault of Ψ₄'s vectors does not explain it: divided by (1 + M/2r)⁴ the waves give 1.082 again. The metric on the spheres was not measured.
+
 ## Solver, set-up or not known
 
 | Failure | Cause |
 |---|---|
+| 1 head-on collision | **not known.** Neither the analysis of the waves (unstable extrapolation) nor the evolution (the final hole's mass) is cleared |
 | 5 star in equilibrium | **the set-up** for 5a (box too small: inside the mark in the second judgement); **not known** for 5b and 5c, which fail in the larger box too |
 | 6 migration | intervals: **the set-up** (inside in the second judgement); heights: **the resolution is not enough** (they rise by 0.03 to 0.05 from 0.25 to 0.2); whether that is all is not known |
 | 7 neutron-star merger | **not known.** The set-up is suspect: the three run files differ in more than the spacing (levels, coarsest spacing, boundary) and were made by different builds; nothing has been tested here |

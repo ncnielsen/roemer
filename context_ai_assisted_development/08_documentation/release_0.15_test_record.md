@@ -79,7 +79,7 @@ All times are rough: the first computer's processor was busy with other work.
 
 ## 5. Checks against papers
 
-The website counts 24 comparisons with papers: 7 passed, 12 failed, 5 in progress; with 0.15 29: 9, 15 and 5. On 24 December the orbiting binary (D89), the cosmology comparison with Ning et al. 2026 (D90) and the waveform at null infinity (D98) went from passed to in progress, and the three runs of the magnetised merger became one check (D99). The release integration test keeps its quantities of cosmology and null infinity; they only show that the numbers have not moved. A replacement check counts only after a new run with 0.15's code that is judged by a mark committed before it (D81). Runs made and judged (`verification/new-checks-0.15`, 24 December 2026, on a laptop's processor):
+The website counts 24 comparisons with papers: 7 passed, 13 failed, 4 in progress; with 0.15 29: 9, 16 and 4. On 24 December the head-on collision (Sperhake et al. 2011) went from in progress to failed (719b822d; run with 0.13.0). On 24 December the orbiting binary (D89), the cosmology comparison with Ning et al. 2026 (D90) and the waveform at null infinity (D98) went from passed to in progress, and the three runs of the magnetised merger became one check (D99). The release integration test keeps its quantities of cosmology and null infinity; they only show that the numbers have not moved. A replacement check counts only after a new run with 0.15's code that is judged by a mark committed before it (D81). Runs made and judged (`verification/new-checks-0.15`, 24 December 2026, on a laptop's processor):
 
 - Noise on flat space: passed with `impose_algebraic_constraints`, off by default; without it still failed.
 - Both Gowdy checks and the gauge waves in the puncture gauge: failed.
@@ -114,7 +114,7 @@ $R check 0.15.0
 
 | Place | Open |
 |---|---|
-| `CHANGELOG.md` | the date in the heading; the new references of the integration test; the head-on collision; what ran on a real card |
+| `CHANGELOG.md` | the date in the heading; the new references of the integration test; what ran on a real card |
 | `CITATION.cff` | `date-released` |
 | `docs/guide/src/validation.md`, AMD cards | HIP's version, the number of tests, the number of differing values |
 | `scaling_matrix.json` | `code`; the AMD column's date, if the suite runs again; the versions of V2 and V3 (the Author) |

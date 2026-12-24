@@ -40,7 +40,6 @@ export DAY=TO_FILL                  # the day of the release in December 2026, t
 export THREADS=TO_FILL              # the threads of the two processor suites, as they were run
 export HIP=TO_FILL                  # HIP's version: the end of the name of the AMD results' folder, e.g. 7.1.52801
 export TWO="TO_FILL"                # condition e in words, e.g. "a black-hole run whose boxes move and merge (git …), 0 values differ from the RTX 4090 alone"
-export HEADON="TO_FILL"             # "not judged; its coarse run has not ended." or the verdict with its numbers, a full sentence
 export LOGS=$REL/target/release-logs; mkdir -p $LOGS
 ```
 
@@ -108,7 +107,7 @@ If tests were left out of a suite (the measuring programs among the ignored ones
 The numbers, read from the record, into the changelog, `CITATION.cff` and the guide. The script writes nothing if a suite is missing or has failed, or a mark would be left:
 
 ```sh
-python3 $DOC/release_0.15_fill.py texts --day $DAY --hip $HIP --head-on "$HEADON" --two-computers "$TWO"
+python3 $DOC/release_0.15_fill.py texts --day $DAY --hip $HIP --two-computers "$TWO"
 git diff CHANGELOG.md CITATION.cff docs                          # read it: every number against the logs
 git grep -nE "TO FILL|20[0-9]{2}-[0-9]{2}-XX" -- . ':!context_ai_assisted_development'      # nothing
 ```
@@ -244,7 +243,7 @@ for p in "" verification.html verification/release-test.html verification/releas
 By hand:
 - the README's `first.toml`: `roemer check` and `roemer run`; an unknown option is an error; `roemer waves` on an output of 0.14 says that it corrects Ψ₄;
 - docs.rs has built all six crates;
-- **the live Verification pages (D51):** version and date, the record's page with nine suites, the counts (29 comparisons with papers: 9 passed, 15 failed, 5 in progress; 49 exact solutions: 47 passed, 2 failed; 30 regression tests; unless a new check was judged), no "not yet in the release" left for what is now in it, the statuses, the links;
+- **the live Verification pages (D51):** version and date, the record's page with nine suites, the counts (29 comparisons with papers: 9 passed, 16 failed, 4 in progress; 49 exact solutions: 47 passed, 2 failed; 30 regression tests; unless a new check was judged), no "not yet in the release" left for what is now in it, the statuses, the links;
 - on main: `HANDOVER.md`, `roadmap_progress.md`, `plan_verification_100.md`, the plan by version; the changelog has an empty `[Unreleased]` already;
 - both computers get the published program before the next run on two.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Release 0.15.0: put the numbers of the test record into the texts. Used by release_0.15_checklist.md.
 
-  release_0.15_fill.py texts --day 24 --hip 7.1.52801 --head-on "..." --two-computers "..."
+  release_0.15_fill.py texts --day 24 --hip 7.1.52801 --two-computers "..."
         CHANGELOG.md, CITATION.cff and the guide of this repository
   release_0.15_fill.py site DRAFT WEBSITE --day 24 --two-computers "..." [--notes FILE]
         the edits and the news of the website draft (site_015.md) into WEBSITE; the release notes into FILE
@@ -60,7 +60,6 @@ def texts(a):
     t = once(t, "integration test:* TO FILL. Predicted before any run: `r1` E_rad 0.034142 → 0.034341, J_z_rad 0.24593 → 0.24590; `headon` E_rad_r10 1.5941e-4 → 1.0790e-4.",
              f"integration test* (old → new; in brackets the value predicted before any run): `r1` E_rad 0.034142 → {e:#.5g} (0.034341), J_z_rad 0.24593 → {j:#.5g} (0.24590);\n"
              f"    `headon` E_rad_r10 1.5941e-4 → {h:.4e} (1.0790e-4).".replace("e-04", "e-4"), "CHANGELOG.md")
-    t = once(t, "TO FILL (the verdict, if it is there by the release; else \"not judged\").", a.head_on, "CHANGELOG.md")
     t = re.sub(r"TO FILL \(RTX 4090: GPU suite with the ignored tests.*?0\.15\.0\.json`\)\.", lambda _: (
         f"on an RTX 4090, at git {commit}: {cards(s)}; log\n  `{log}`. On an RX 9070 XT: {amd} GPU tests, all passed. On both computers in one run: {a.two_computers}. The whole record: `benchmarks/release_records/0.15.0.json`."), t)
     out["CHANGELOG.md"] = t
@@ -119,7 +118,6 @@ p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDes
 c = p.add_subparsers(dest="what", required=True)
 x = c.add_parser("texts")
 x.add_argument("--hip", required=True)
-x.add_argument("--head-on", required=True)
 y = c.add_parser("site")
 y.add_argument("draft")
 y.add_argument("website")
