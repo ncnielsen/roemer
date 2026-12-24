@@ -99,7 +99,8 @@ are the old ones. The method is the published correction for finite radius (Naka
 - **These numbers were read from a file of an older version**, whose Ψ₄ `roemer waves` divides by (1 + M/2r)⁴ (M/2r = 0.0101: 1.041 at r = 50). In the binary of the release integration test the angular metric there was 1.038, so the corrected wave is about 0.3 % too small.
   With that value the four numbers would be 0.0350, 0.0346, 0.2373 and 0.2325, or, if only the areal radius stays the formula's, 0.0351, 0.0347, 0.2380 and 0.2332: all four stay inside, the angular momentum at order 1 only just (at most 0.2383). It would leave its range if the metric at r = 50 were below 1.034 (1.037 with the formula's radius). It has not been measured in this run.
 - Counting only from u = 45, after the burst, would lower the energy by about 2.5 %, below the mark at order 2 (0.0336). The burst is counted here, as before and as `plan_waves_formula.md` says.
-- The recorded Ψ₄ had a further error, now mended: angular vectors of unit length in the flat metric made it too large by (1 + M/2r)⁴. It did **not** cause the failure: the polynomial with it removed gives 0.0364 and 0.0370.
+- The recorded Ψ₄ had a further error, now mended: angular vectors of unit length in the flat metric made it too large by (1 + M/2r)⁴. It did **not** cause the failure: the polynomial with it removed gives 0.0364 and 0.0370. That is by the formula, on the file of the older version. Measured on the binary of the release integration test (order 1), taking the vectors from the grid's metric lowers
+  the energy by 1.7 % and the angular momentum by 1.8 %. By as much the energy at order 1 here (0.0362) would come to about 0.0356, inside its range; the angular momentum at order 1 (0.2554) to about 0.251, still outside. The first judgement stays failed.
 - The blind test is the next binary run at M/48 with spheres at 30, 35, 40, 50, 60 and 70 and a sample at every coarse step.
 
 ## Solver, set-up or not known
