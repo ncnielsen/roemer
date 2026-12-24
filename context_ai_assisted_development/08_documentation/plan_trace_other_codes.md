@@ -1,6 +1,6 @@
 # Plan: learn from other codes by tracing where the numbers part
 
-24 December 2026, at the Author's request: *"run the failed tests in other codes as well as Roemer in parallel. Then trace both codes to understand when, why and how the numbers diverge."* Part of 0.16. A plan: nothing has been run for it.
+24 December 2026, at the Author's request: *"run the failed tests in other codes as well as Roemer in parallel. Then trace both codes to understand when, why and how the numbers diverge."* Part of 0.16. Begun the same evening, with the tools; no trace has been run yet.
 It joins what exists and adds the tracing: [published comparisons](plan_published_comparisons.md); the papers' own codes (`plan_papers_own_codes.md` on `plan/papers-own-codes`); the list by areas and the form of a comparison (`verification/side-by-side/` on `verify/side-by-side-0.16`).
 
 ## 1. In short
@@ -48,11 +48,11 @@ Fifteen on the website, and three of the new checks for 0.16. Hours are machine 
 | | Failed check | Other code | What the trace asks | Hours |
 |---|---|---|---|---|
 | A1 | **Star at rest** | GR-Athena++, built; plan ready | Both causes are shown in Roemer (outer boundary, reconstruction). Does the other code avoid them, and how? It is also the trial of the tracing itself | 21 *m*, 16 threads |
-| A2 | **Unstable star** (bounces too low) | NRPy, spherical and much finer; then GRHydro in the Einstein Toolkit | Right heights first. Then: does the loss at the surface come before the first low bounce? | 4 + 6 |
+| A2 | **Unstable star** (bounces too low) | NRPy, spherical and much finer; then GRHydro in the Einstein Toolkit (built) | Right heights first. Then: does the loss at the surface come before the first low bounce? | 4 + 6 |
 | A3 | **Neutron-star merger** (late, times do not settle) | GR-Athena++, the paper's own code, N = 64 | The ledger of angular momentum: our three runs part from t = 200 on. Boxes on the same places in both | 25, after a trial |
 | A4 | **Magnetised star at rest** | the Einstein Toolkit: AsterX, or an older module if it does not build | Which goes first: field at the surface, mass, or entropy (as A1)? After A1's repair | 6, a card |
 | A5 | **Head-on collision of black holes** (energy 8 % high) | the Einstein Toolkit: same start data and punctures | After our own five runs that are planned. Is the difference in the motion, or only in reading the waves? Same recorded sphere through both analyses | 24 |
-| A6 | **Moving black hole, cut out of the grid** | SpECTRE, same equations, another method | No matched grid is possible, so steps 2 and 3 fall away. Compared: the constraints and the direction of all signals at the cut, where nothing may come in. Beside our own work on moving excision | 4 |
+| A6 | **Moving black hole, cut out of the grid** | SpECTRE, same equations, another method (only its wave extraction is here so far; the rest must be built) | No matched grid is possible, so steps 2 and 3 fall away. Compared: the constraints and the direction of all signals at the cut, where nothing may come in. Beside our own work on moving excision | 4 |
 | A7 | **Gauge waves, A = 0.1** (three checks: plain, shifted, and the new diagonal one) | the Einstein Toolkit, built; an exact solution exists | The plain wave's lapse agrees to t = 60. On to t = 200: does its lapse collapse too, at 138 to 157? Diagonal: is the growth like t³ shared? | 4 |
 | A8 | **Gauge wave, 1000 crossings, harmonic equations** (new) | SpECTRE, if its gauge wave can be set so (to be checked) | Exponential growth, and at the rate that Babiuc et al. give? | 2 |
 
@@ -94,9 +94,28 @@ Fifteen on the website, and three of the new checks for 0.16. Hours are machine 
 - **Tracer:** first time and place above each size, the growth's shape, the ledgers, one page per comparison.
 - They live in `verification/side-by-side/`, not in the product.
 
-## 6. Rules
+## 6. From the trace to Roemer: inspiration, no copying
 
-- **Nothing is copied.** The other code stays in its own folder, outside our repository. What it does is written down in words, with the paper it follows. The repair is written from equations and papers, with the other's source closed.
+The Author, 24 December: *"Use the plan to get inspiration from the other codes to implement in Roemer without copying."* So the trace is the means, and a better Roemer the end. For every difference where the other code does better:
+
+1. **The reader** follows the trace into the other code and writes a note in words: what it does differently, why that helps, and the paper or textbook it rests on. No lines, names or constants of the other code, unless a paper prints them.
+2. **The writer**, another session or helper, gets the note and the papers, not the code. It derives the method from the equations and writes it in Roemer's own way, for processor and cards.
+3. **If no paper describes it,** we work out our own solution to the problem that the trace has shown.
+4. **First as an option.** Tests with known answers, then the failed check with new criteria, then the other checks. If it helps and hurts nowhere it becomes the code (D88).
+5. The guide and the page name the paper, and the other code as the source of the idea.
+
+**First candidates, from what is known today:**
+
+| Idea | Seen in | Would serve |
+|---|---|---|
+| algebraic conditions imposed at every step (in Roemer already, as an option) | GR-Athena++ and most others | noise; all long runs |
+| an outer boundary that feeds no constant into the lapse | GR-Athena++ | star at rest, all stars |
+| reconstruction with less entropy error, with a lower floor | GR-Athena++, its own settings | star at rest, unstable star, merger |
+| treatment of the thin matter at the surface | GRHydro, NRPy | unstable star, magnetised star |
+
+## 7. Rules
+
+- **Nothing is copied** (section 6). The other code stays in its own folder, outside our repository.
 - **It runs as published.** Only its settings change; the trace uses what it can write out itself. If something is missing, a print-out may be added to a local copy, and that copy must give the same numbers as the unchanged code.
 - Latest version, recorded with the date (D93). Two spacings at least. Plan, predictions and criteria committed before the runs; the gate comes first.
 - **The other code is a witness, not the judge.** If both agree and the paper does not, both can still be wrong. If the other is wrong, we do not report it to anyone without the Author.
@@ -105,7 +124,7 @@ Fifteen on the website, and three of the new checks for 0.16. Hours are machine 
 
 **Stopping.** If a gate is missed twice, the set-up is wrong: the comparison is set aside and said so. If step 5 explains less than half of the difference, the cause is called *not known*, and no repair is written on a guess.
 
-## 7. What we have at the end
+## 8. What we have at the end
 
 For each failed check one page: the first time and place, the shape of the growth, the cause with its share, what is not explained, who is right and by what standard. And one list of what other codes do better, in words, with their papers: the source of ideas for Roemer.
 
