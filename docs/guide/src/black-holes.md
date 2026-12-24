@@ -125,6 +125,7 @@ BSSN with the conformal factor χ = ψ⁻⁴ of Brügmann et al. 2008 (Phys. Rev
 - There's no constraint damping, so a BSSN run file can't set `kappa1`, `kappa2` or `divide_by_lapse`.
 - As in their code, where Γ̃ⁱ appears undifferentiated, the one computed from γ̃ is used. In our equations that
   touches a single term of the Ricci tensor; the Γ̃ⁱ equation already takes the computed Γ̃ⁱ in its shift terms.
+  (With Z4c, `[evolution] ricci_gamma = "from-metric"` does the same to that term, see [Run files](run-files.md).)
 
 The gauge is the same moving-puncture gauge as above. Brügmann et al. imposed det γ̃ = 1 and a trace-free Ã at
 every step; we do so only on request, in BSSN as in Z4c (`[evolution] impose_algebraic_constraints`, see [Run files](run-files.md)).

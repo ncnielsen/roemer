@@ -8,13 +8,13 @@
 //! - eta=2 (puncture-ch); order=4 or 2 (all stencils); diss=6 (σ/64) or 4 (Cao & Hilditch 2012: −σ dx³ (D₊D₋)², no 1/16)
 //! - project=none | step (det γ̃ = 1, tr Ã = 0 after a step) | trace (tr Ã = 0 after every substep) | both (det and trace after every substep)
 //! - ktheta=2 (Θ damped at ktheta·κα); kgam=1 (factor on the damping of Γ̂); kscale=alpha | none (κ/α in place of κ, by dividing here) | option (the same with the solver's own
-//!   `divide_by_lapse`)
+//!   `divide_by_lapse`); ric=metric (the solver's own `ricci_gamma = "from-metric"`)
 //! - theta=kept | zero (Θ = 0 after every step, K = K̂ + 2Θ unchanged) | zero-khat (the same with K̂ unchanged); kkeep=1 (d18: `ktheta` leaves K unchanged, as for ccz4)
 //! - gdiv=1 (d18 only: Γ̃ from differences of the inverse metric in place of the contracted Christoffel symbols)
 //! - gam=grid | exact | zero (Γ̂ at the start: differences, exact derivative, 0); every=1; dump=T,T,... (profiles, lines starting with "P")
 use numerical_relativity::spacetime::testbeds::{initial_grid, measure, Testbed, TestbedGauge};
 use numerical_relativity::spacetime::z4c::{
-    advect_upwind4, z4_sc_rhs, z4c_rhs, DriverCoefficient, Formulation, Gauge, Lapse, Shift, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS as F, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT,
+    advect_upwind4, z4_sc_rhs, z4c_rhs, DriverCoefficient, Formulation, Gauge, Lapse, RicciGamma, Shift, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS as F, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT,
     Z_THETA,
 };
 use numerical_relativity::spacetime::z4c_grid::Z4cGrid;
@@ -217,7 +217,7 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     assert!(a.len() >= 8, "usage: TEST RHO SCHEME KO KAPPA COURANT T_END GAUGE [KEY=VALUE ...]");
     let num = |i: usize| a[i].parse::<f64>().unwrap();
-    let known = ["eta", "order", "diss", "project", "ktheta", "kgam", "kscale", "gam", "every", "dump", "gdiv", "theta", "kkeep"];
+    let known = ["eta", "order", "diss", "project", "ktheta", "kgam", "kscale", "gam", "every", "dump", "gdiv", "theta", "kkeep", "ric"];
     for s in &a[8..] {
         assert!(s.split_once('=').is_some_and(|(k, _)| known.contains(&k)), "unknown switch {s}");
     }
@@ -244,7 +244,7 @@ fn main() {
     }
     let s = Setup {
         test,
-        p: Z4cParams::default().with_damping(num(4), 0.0).with_damping_divided_by_lapse(key("kscale", "alpha") == "option").with_gauge(gauge).with_formulation(scheme),
+        p: Z4cParams::default().with_damping(num(4), 0.0).with_damping_divided_by_lapse(key("kscale", "alpha") == "option").with_gauge(gauge).with_formulation(scheme).with_ricci_gamma(if key("ric", "evolved") == "metric" { RicciGamma::FromMetric } else { RicciGamma::Evolved }),
         d18,
         ko: num(3),
         order: keyf("order", "4") as usize,

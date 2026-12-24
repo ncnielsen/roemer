@@ -102,7 +102,7 @@ pub fn lapse_rhs(alpha: f64, ktr: f64, c: &[f64; 3]) -> f64 {
 /// The Z4c parameters of a cosmological run: the lapse and the shift are not evolved by the Z4c right-hand side (the
 /// shift stays zero; [`CosmoEvolver`] adds the cosmological lapse), the formulation and damping as given.
 pub fn cosmo_params(formulation: Formulation, kappa1: f64, kappa2: f64) -> Z4cParams {
-    Z4cParams { formulation, damping: Damping { kappa1, kappa2, divide_by_lapse: false }, gauge: Gauge { lapse: Lapse::Frozen, shift: Shift::Frozen }, ko_shift_weight: 0.0, impose_algebraic_constraints: false }
+    Z4cParams { formulation, damping: Damping { kappa1, kappa2, divide_by_lapse: false }, gauge: Gauge { lapse: Lapse::Frozen, shift: Shift::Frozen }, ..Z4cParams::default() }
 }
 
 /// A radiation-filled periodic universe evolved in full GR: Z4c (or BSSN, the papers' choice) with zero shift and

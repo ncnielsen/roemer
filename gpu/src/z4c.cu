@@ -373,7 +373,9 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
                         double kappa1, double kappa2, double eta, int evolve_lapse, int harmonic,
                         int evolve_shift, double* r, double chi_floor = CHI_FLOOR) {
     // the flag word `harmonic` is harmonic + 2 × scheme (0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN) + 8 × (κ₁ divided by the lapse)
-    int divide_by_lapse = harmonic >> 3;
+    // + 32 × (Z4c with the Γ̃^i of the metric in the undifferentiated term of the Ricci tensor)
+    int divide_by_lapse = (harmonic >> 3) & 1;
+    int ricci_from_metric = (harmonic >> 5) & 1;
     int scheme = (harmonic >> 1) & 3;
     harmonic &= 1;
     if (scheme == 1) { z4_sc_rhs(u, d, adv, m, 0.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, divide_by_lapse, r, chi_floor); return; }
@@ -469,7 +471,7 @@ __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, con
         aa += t;
     }
     double ric[6];
-    ricci_conformal(chi, dchi, d.ddchi, gt, d.dgt, d.ddgt, bssn ? gam_d : gam, d.dgam, ric);
+    ricci_conformal(chi, dchi, d.ddchi, gt, d.dgt, d.ddgt, bssn || ricci_from_metric ? gam_d : gam, d.dgam, ric);
     double rscalar;
     {
         double s = -0.0;

@@ -277,7 +277,7 @@ impl NamedKernels {
     }
 }
 
-/// The formulation in the kernels' flag word (`harmonic + 2 × scheme + 8 × (κ₁ divided by the lapse)`): 0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN.
+/// The formulation in the kernels' flag word (`harmonic + 2 × scheme + 8 × (κ₁ divided by the lapse) + 32 × (Z4c with the metric's Γ in the Ricci tensor)`): 0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN.
 fn scheme_code(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> i32 {
     use numerical_relativity::spacetime::z4c::Formulation;
     match p.formulation {
@@ -288,10 +288,11 @@ fn scheme_code(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> i32 {
     }
 }
 
-/// The gauge flags of the Z4c kernels: (lapse evolved, harmonic slicing + 2 × formulation + 8 × (κ₁ divided by the lapse), shift mode: 0 frozen,
+/// The gauge flags of the Z4c kernels: (lapse evolved, harmonic slicing + 2 × formulation + 8 × (κ₁ divided by the lapse) + 32 × (Z4c with
+/// [`RicciGamma::FromMetric`](numerical_relativity::spacetime::z4c::RicciGamma)), shift mode: 0 frozen,
 /// 1 Gamma driver with ¾, 2 harmonic, 3 Gamma driver with 1).
 fn gauge_flags(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> [i32; 3] {
-    use numerical_relativity::spacetime::z4c::{DriverCoefficient, Lapse, Shift};
+    use numerical_relativity::spacetime::z4c::{DriverCoefficient, Formulation, Lapse, Shift};
     let (evolve_lapse, harmonic) = match p.gauge.lapse {
         Lapse::OnePlusLog => (1, 0),
         Lapse::Harmonic => (1, 1),
@@ -303,7 +304,9 @@ fn gauge_flags(p: &numerical_relativity::spacetime::z4c::Z4cParams) -> [i32; 3] 
         Shift::Harmonic => 2,
         Shift::GammaDriver { coefficient: DriverCoefficient::One, .. } => 3,
     };
-    [evolve_lapse, harmonic + 2 * scheme_code(p) + 8 * i32::from(p.damping.divide_by_lapse), shift]
+    // (BSSN takes the metric's Γ by its scheme)
+    let ricci = p.formulation == Formulation::Z4c && p.ricci_gamma_from_metric();
+    [evolve_lapse, harmonic + 2 * scheme_code(p) + 8 * i32::from(p.damping.divide_by_lapse) + 32 * i32::from(ricci), shift]
 }
 
 /// The kernels' numbers: shift weight of the dissipation, κ₁, κ₂, η (the Gamma driver's, else the default, unused).
@@ -3129,6 +3132,27 @@ mod z4c_tests {
         ];
         // (it changes the rates of K̂, Θ and Γ̃ⁱ, 5 fields of 22, so at most 23 % of the values)
         an_option_matches_cpu("GP21", n, h, cases, |p| p.with_damping_divided_by_lapse(false), 16);
+    }
+
+    /// GP22: Z4c with the metric's Γ in the Ricci tensor (`Z4cParams::ricci_gamma`): (a) to (c) as GP20, both boundaries, together with κ₁/α, and
+    /// Einstein–Maxwell.
+    #[test]
+    fn gpu_metrics_gamma_in_the_ricci_tensor_matches_cpu() {
+        if !gpu_available() {
+            println!("GP22 skipped: no GPU device");
+            return;
+        }
+        use numerical_relativity::spacetime::z4c::{Gauge, RicciGamma};
+        let z4c = Z4cParams::default().with_ricci_gamma(RicciGamma::FromMetric);
+        let (n, h) = (25, 0.3);
+        let cases = [
+            ("Z4c, Sommerfeld", test_grid(n, h), z4c, 0.1, None),
+            ("Z4c, NewRad", test_grid(n, h), z4c, 0.1, Some(4.0)),
+            ("Z4c, harmonic, κ₁/α", test_grid(n, h), z4c.with_gauge(Gauge::harmonic()).with_damping(0.5, 0.2).with_damping_divided_by_lapse(true), 0.05, None),
+            ("Einstein–Maxwell, NewRad", em_grid(n, h), z4c, 0.05, Some(1.0)),
+        ];
+        // (it changes the rates of Θ and Ã_ij, 7 fields of 22 or more)
+        an_option_matches_cpu("GP22", n, h, cases, |p| p.with_ricci_gamma(RicciGamma::Evolved), 16);
     }
 
     /// The parts (a) to (c) of GP20 for `cases` (name, grid, parameters with an option on, dissipation, NewRad's power);

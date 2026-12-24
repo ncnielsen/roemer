@@ -42,6 +42,7 @@ numerical-relativity: enum   numerical_relativity::spacetime::z4c::DampingLimit
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::DriverCoefficient
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: enum   numerical_relativity::spacetime::z4c::RicciGamma
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::Shift
 numerical-relativity: enum   numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: field  numerical_relativity::analysis::horizon::Horizon.area: f64
@@ -446,6 +447,7 @@ numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.for
 numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.gauge: Gauge
 numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.impose_algebraic_constraints: bool
 numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.ko_shift_weight: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.ricci_gamma: RicciGamma
 numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::ConstraintReport.hamiltonian_rms: f64
 numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::ConstraintReport.momentum_rms: f64
 numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::ConstraintReport.phi_momentum: f64
@@ -807,6 +809,8 @@ numerical-relativity: fn     numerical_relativity::spacetime::z4c::Gauge::harmon
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Gauge::moving_puncture() -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Lapse::name(self: Self) -> &str
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Lapse::parse(s: &str) -> Option<Self>
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::RicciGamma::name(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::RicciGamma::parse(s: &str) -> Option<Self>
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Shift::eta(self: &Self) -> Option<f64>
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Shift::gamma_driver(eta: f64) -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Shift::name(self: &Self) -> &str
@@ -818,6 +822,7 @@ numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::wi
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_impose_algebraic_constraints(self: Self, impose_algebraic_constraints: bool) -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_ko_shift_weight(self: Self, ko_shift_weight: f64) -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_lapse(self: Self, lapse: Lapse) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_ricci_gamma(self: Self, ricci_gamma: RicciGamma) -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_shift(self: Self, shift: Shift) -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::adm_angular_momentum_z(self: &Self, radius: f64, n_theta: usize) -> f64
 numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::adm_mass(self: &Self, radius: f64, n_theta: usize) -> f64
@@ -942,6 +947,7 @@ numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Dri
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Gauge
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::RicciGamma
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Shift
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Z4cMatter
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Z4cParams
@@ -1004,6 +1010,7 @@ numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Driv
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Gauge
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::RicciGamma
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Shift
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Z4cMatter
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Z4cParams
@@ -1100,6 +1107,7 @@ numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Dri
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Gauge
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::RicciGamma
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Shift
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Z4cMatter
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Z4cParams
@@ -1132,6 +1140,7 @@ numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::D
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Gauge
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::RicciGamma
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Shift
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Z4cMatter
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Z4cParams
@@ -1161,6 +1170,7 @@ numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::Dampin
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::DriverCoefficient
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::RicciGamma
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: impl   Error for numerical_relativity::error::Error
 numerical-relativity: impl   Evolver for numerical_relativity::run::simulation::CpuZ4c
@@ -1236,6 +1246,7 @@ numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c:
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Gauge
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::RicciGamma
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Shift
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Z4cParams
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c_grid::ConstraintReport
@@ -1298,6 +1309,7 @@ numerical-relativity: open   enum numerical_relativity::spacetime::z4c::DampingL
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::DriverCoefficient
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: open   enum numerical_relativity::spacetime::z4c::RicciGamma
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Shift
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: open   struct numerical_relativity::analysis::horizon::Horizon (8 fields)
@@ -1338,7 +1350,7 @@ numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Dampin
 numerical-relativity: open   struct numerical_relativity::spacetime::z4c::DampingLoad (4 fields)
 numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Gauge (2 fields)
 numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Z4cMatter (4 fields)
-numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Z4cParams (5 fields)
+numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Z4cParams (6 fields)
 numerical-relativity: open   struct numerical_relativity::spacetime::z4c_grid::ConstraintReport (4 fields)
 numerical-relativity: open   struct numerical_relativity::spacetime::z4c_grid::PeriodicConstraints (4 fields)
 numerical-relativity: struct numerical_relativity::analysis::horizon::Horizon
@@ -1614,6 +1626,8 @@ numerical-relativity: variant numerical_relativity::spacetime::z4c::Formulation:
 numerical-relativity: variant numerical_relativity::spacetime::z4c::Lapse::Frozen
 numerical-relativity: variant numerical_relativity::spacetime::z4c::Lapse::Harmonic
 numerical-relativity: variant numerical_relativity::spacetime::z4c::Lapse::OnePlusLog
+numerical-relativity: variant numerical_relativity::spacetime::z4c::RicciGamma::Evolved
+numerical-relativity: variant numerical_relativity::spacetime::z4c::RicciGamma::FromMetric
 numerical-relativity: variant numerical_relativity::spacetime::z4c::Shift::Frozen
 numerical-relativity: variant numerical_relativity::spacetime::z4c::Shift::GammaDriver(eta: f64, coefficient: DriverCoefficient)
 numerical-relativity: variant numerical_relativity::spacetime::z4c::Shift::Harmonic

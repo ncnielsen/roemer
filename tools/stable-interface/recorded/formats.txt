@@ -126,6 +126,7 @@ identity key reset_below
 identity key rho_atm
 identity key rho_c
 identity key rho_floor
+identity key ricci_gamma
 identity key riemann
 identity key scheme
 identity key solved_gauge

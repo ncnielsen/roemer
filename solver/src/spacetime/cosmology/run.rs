@@ -306,6 +306,7 @@ fn params_of(rf: &RunFile) -> crate::spacetime::z4c::Z4cParams {
     super::cosmo_params(p.formulation, p.damping.kappa1, p.damping.kappa2)
         .with_damping_divided_by_lapse(p.damping.divide_by_lapse)
         .with_impose_algebraic_constraints(p.impose_algebraic_constraints)
+        .with_ricci_gamma(p.ricci_gamma)
 }
 
 /// The warning (of `roemer check`, and of the run at its start) that the run's time steps do not follow the expansion of a

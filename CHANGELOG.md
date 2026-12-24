@@ -65,7 +65,7 @@ All notable changes are recorded here. The format follows
 - **`spacetime::testbeds::run` returns `Ended`** (the time and the reason) instead of the time alone when a testbed does not reach its end.
 - **`testbeds::TestbedRow` has a new field, `chi_floor`** (not a column of its CSV line).
 - **`Z4cParams` has a new public field, `impose_algebraic_constraints`** (`false` for the earlier behaviour): code that builds it with every field written
-  out adds it or `..Default::default()`.
+  out adds it or `..Default::default()`. The same holds for its new field `ricci_gamma` (`RicciGamma::Evolved` for the earlier behaviour).
 
 ### Fixed
 - **Breaking: Ψ₄ is taken with angular vectors of unit length in the grid's metric.** They had unit length in the flat metric, so Ψ₄ on a sphere of radius r
@@ -127,6 +127,11 @@ All notable changes are recorded here. The format follows
 - **Names of columns that an output cannot give back** (with a comma or a slash, empty, or there twice) are refused before a run's first step. Until now such a file was
   written, and could not be read.
 - **Python: `ExtensionError`**, for extensions built into the module that cannot be registered together; until now a plain `RoemerError`, which still catches it.
+- **The published Ricci term of Z4c as an option:** `[evolution] ricci_gamma = "from-metric"` takes the Γ̃ᵏ computed from the conformal metric in the one term of the conformal Ricci
+  tensor that has Γ̃ᵏ without a derivative, as Bernuzzi & Hilditch 2010, Cao & Hilditch 2012 and Hilditch et al. 2013 print it. The default is still the evolved Γ̃ᵏ, and without the
+  key every result is identical to the last bit. For the gauge wave of amplitude 0.1 the two forms differ by a factor of about seven in the error (`verification/paper_numbers.md`). For
+  Z4c in every kind of run, on the processor and the GPU, several cards and RAM expansion included (on cards in emulation only); refused by name with BSSN, CCZ4, Z4cc, `"gh"`,
+  `"sgb"` and `cowling = true`. `roemer testbed --ricci-gamma from-metric`; in code `Z4cParams::with_ricci_gamma`.
 - **A run on several cards measures what it is planned with** (tested in emulation only). At its start it times each card, the copies
   between cards and the cable between two computers, and asks for the free memory of cards and processor. From these it chooses the cuts, each card's share, and the
   levels left whole on one card. The log and `roemer check` list every number with its source and say what limits the run: GPU speed,

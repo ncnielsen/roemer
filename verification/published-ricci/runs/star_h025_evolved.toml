@@ -1,0 +1,20 @@
+# Test (b), on the card: the star at rest, ../../soft-checks/runs/star_box24_h025.toml with the key ricci_gamma (../PLAN.md)
+format = 3
+[grid]
+spacing = 0.25
+points = 193
+[initial_data]
+kind = "tov"
+k = 100.0
+gamma = 2.0
+rho_c = 1.28e-3
+[evolution]
+ricci_gamma = "evolved"
+t_end = 25.0
+[device]
+kind = "gpu"
+[fluid.atmosphere]
+rho_atm = 1e-10
+[[observe]]
+kind = "fluid"
+every = 0.5

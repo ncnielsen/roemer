@@ -6,11 +6,13 @@
 //! `PROJECT=1` (diagnosis only) sets det γ̃ = 1 and tr Ã = 0 at the start and after every step.
 //! `IMPOSE=1` does it with the solver's own option, after every step (`Z4cParams::impose_algebraic_constraints`): the second judgement
 //! (`verification/algebraic-constraints/SECOND_JUDGEMENT.md`).
+//! `RICCI=1` takes the metric's Γ in Z4c's Ricci tensor (`Z4cParams::ricci_gamma`, `verification/published-ricci/PLAN.md`).
+//! `NOISE=0.1` scales the noise of robust-stability by this factor.
 //!
 //! `ten_checks_testbeds TEST RHO SCHEME KO KAPPA COURANT T_END GAUGE [EVERY]`, GAUGE = specified | puncture | puncture-ch | algebraic
 //! (algebraic: α = √g_xx at every stage, zero shift, for expanding Gowdy). CSV on standard output.
 use numerical_relativity::spacetime::testbeds::{initial_grid, measure, Testbed, TestbedGauge};
-use numerical_relativity::spacetime::z4c::{advect_upwind4, z4c_rhs, Formulation, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS as F, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
+use numerical_relativity::spacetime::z4c::{advect_upwind4, z4c_rhs, Formulation, RicciGamma, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS as F, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
 use numerical_relativity::spacetime::z4c_grid::Z4cGrid;
 use std::f64::consts::PI;
 
@@ -157,8 +159,16 @@ fn main() {
             (g, if test == Testbed::GowdyExpanding && g == TestbedGauge::Specified { Slicing::Exact } else { Slicing::Evolved })
         }
     };
-    let params = test.params(kappa, gauge).with_formulation(scheme).with_impose_algebraic_constraints(std::env::var("IMPOSE").is_ok());
+    let params = test.params(kappa, gauge).with_formulation(scheme).with_impose_algebraic_constraints(std::env::var("IMPOSE").is_ok()).with_ricci_gamma(if std::env::var("RICCI").is_ok() { RicciGamma::FromMetric } else { RicciGamma::Evolved });
     let mut g = initial_grid(test, rho);
+    if let Ok(s) = std::env::var("NOISE") {
+        assert_eq!(test, Testbed::RobustStability, "NOISE is for robust-stability");
+        let s: f64 = s.parse().expect("NOISE");
+        for (i, v) in g.raw_mut().iter_mut().enumerate() {
+            let flat = [Z_CHI, Z_GT, Z_GT + 3, Z_GT + 5, Z_ALPHA].contains(&(i % F)) as u8 as f64;
+            *v = flat + s * (*v - flat);
+        }
+    }
     let n = g.dims()[0];
     let len = g.raw().len();
     assert_eq!(len, n * F);

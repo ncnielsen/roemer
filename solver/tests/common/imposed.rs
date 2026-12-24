@@ -23,6 +23,12 @@ impl File {
         self.text.replace(KEY, "")
     }
 
+    /// The same run in Z4c with the metric's Γ in the Ricci tensor (`[evolution] ricci_gamma`), and without the constraints imposed.
+    pub fn with_the_metrics_gamma(mut self) -> File {
+        self.text = self.text.replace(KEY, "ricci_gamma = \"from-metric\"\n").lines().filter(|l| !l.starts_with("formulation = ")).map(|l| format!("{l}\n")).collect();
+        self
+    }
+
     /// The same run with the constraint damping κ₁/α as well (`[evolution.damping] divide_by_lapse`).
     pub fn with_damping_divided_by_the_lapse(mut self) -> File {
         assert!(!self.text.contains("[evolution.damping]"));

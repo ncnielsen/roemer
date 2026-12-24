@@ -67,6 +67,7 @@ option   roemer/src/cli.rs: --out
 option   roemer/src/cli.rs: --prepare-ahead
 option   roemer/src/cli.rs: --rerun
 option   roemer/src/cli.rs: --rho
+option   roemer/src/cli.rs: --ricci-gamma
 option   roemer/src/cli.rs: --scheme
 option   roemer/src/cli.rs: --series
 option   roemer/src/cli.rs: --stdout

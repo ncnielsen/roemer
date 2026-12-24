@@ -227,6 +227,7 @@ key      main [evolution] dissipation
 key      main [evolution] dissipation_shift_weight
 key      main [evolution] formulation
 key      main [evolution] impose_algebraic_constraints
+key      main [evolution] ricci_gamma
 key      main [evolution] t_end
 key      main [fluid.atmosphere.profile] power
 key      main [fluid.atmosphere.profile] r0
@@ -430,6 +431,7 @@ registry builtin.EVOLUTION dissipation: Number
 registry builtin.EVOLUTION dissipation_shift_weight: Number
 registry builtin.EVOLUTION formulation: Text
 registry builtin.EVOLUTION impose_algebraic_constraints: Bool
+registry builtin.EVOLUTION ricci_gamma: Text
 registry builtin.EVOLUTION t_end: Number
 registry builtin.FLUID a_b: Number
 registry builtin.FLUID a_outer: Text

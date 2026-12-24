@@ -13,8 +13,8 @@
 //!
 //! `cargo test --release -p numerical-relativity --test convergence_formulations -- --nocapture`
 
-use numerical_relativity::spacetime::testbeds::{run, Testbed, TestbedGauge, TestbedRun};
-use numerical_relativity::spacetime::z4c::{Formulation, Gauge, Z4cParams, Z_CHI, Z_GT};
+use numerical_relativity::spacetime::testbeds::{run, run_with, Testbed, TestbedGauge, TestbedRun};
+use numerical_relativity::spacetime::z4c::{Formulation, Gauge, RicciGamma, Z4cParams, Z_CHI, Z_GT};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 /// The error of the last output (T = 1) of a testbed run.
@@ -75,6 +75,30 @@ fn damping_divided_by_the_lapse_keeps_the_order() {
     assert!(fails.is_empty(), "{fails:?}");
 }
 
+/// Z4c with the metric's Γ in the Ricci tensor (`RicciGamma::FromMetric`), in the tests of this file with their marks: the gauge waves
+/// and the Gowdy spacetimes. (Mark P8 of `verification/published-ricci/PLAN.md`.)
+#[test]
+fn z4c_with_the_metrics_gamma_in_the_ricci_tensor_keeps_the_order() {
+    let mut fails = Vec::new();
+    let wave = Testbed::GaugeWave { amplitude: 0.1 };
+    for (test, kappa1) in [(wave, 0.0), (wave, 0.1), (wave, 1.0), (Testbed::ShiftedGaugeWave { amplitude: 0.1 }, 0.0), (Testbed::GowdyExpanding, 0.0), (Testbed::GowdyCollapsing, 0.0)] {
+        let error = |rho: usize| {
+            let r = TestbedRun { test, rho, t_end: 1.0, every: 1.0, eps_ko: 0.0, kappa1, divide_by_lapse: false, gauge: TestbedGauge::Specified, formulation: Formulation::Z4c };
+            let mut last = None;
+            run_with(&r, |p| p.with_ricci_gamma(RicciGamma::FromMetric), |row| last = Some(*row)).unwrap_or_else(|e| panic!("{test:?}: {e}"));
+            last.unwrap().error.abs()
+        };
+        let (e1, e2, evolved) = (error(1), error(2), testbed_error(test, 1, Formulation::Z4c, kappa1, false));
+        let o = (e1 / e2).log2();
+        println!("Z4c, the metric's Γ: {test:?}, kappa1 = {kappa1}, T = 1: {e1:.3e} -> {e2:.3e}, order {o:.2} (expected 4); with the evolved Γ {evolved:.3e}");
+        assert_ne!(e1, evolved, "{test:?}: the option changes nothing");
+        if o < 3.5 {
+            fails.push(format!("{test:?} kappa1 = {kappa1}: order {o:.2}"));
+        }
+    }
+    assert!(fails.is_empty(), "{fails:?}");
+}
+
 /// The linear wave (A = 10⁻⁸): 4th order until round-off. At ρ = 2 the error (10⁻¹⁴) is tens of rounding units of
 /// γ_zz ≈ 1, which flattens the measured order (Z4c and BSSN measure 3.1–3.4 in `testbeds::short_runs_converge`);
 /// the assertion is the same as there: order > 2.8 and the error at round-off level.
@@ -126,12 +150,12 @@ mod teukolsky;
 use teukolsky::teukolsky_data;
 
 /// The relative metric error of the Teukolsky wave within r ≤ 1.5 at t = 0.5 (box half-width 3, n points).
-fn teukolsky_error(n: usize, formulation: Formulation) -> f64 {
+fn teukolsky_error(n: usize, formulation: Formulation, ricci: RicciGamma) -> f64 {
     let (half, t_end) = (3.0, 0.5);
     let h = 2.0 * half / (n - 1) as f64;
     let mut z = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
     z.fill_from_adm(teukolsky_data(0.0));
-    let params = Z4cParams::default().with_damping(0.0, 0.0).with_gauge(Gauge::frozen()).with_formulation(formulation);
+    let params = Z4cParams::default().with_damping(0.0, 0.0).with_gauge(Gauge::frozen()).with_formulation(formulation).with_ricci_gamma(ricci);
     let dt = 0.25 * h;
     let steps = (t_end / dt).round() as usize;
     for _ in 0..steps {
@@ -160,8 +184,8 @@ fn teukolsky_error(n: usize, formulation: Formulation) -> f64 {
 }
 
 /// The Teukolsky wave for one formulation: 4th order (Z4c's own test is `z4c_grid`'s `teukolsky_wave_converges`).
-fn teukolsky_converges(f: Formulation) {
-    let (e1, e2) = (teukolsky_error(30, f), teukolsky_error(60, f));
+fn teukolsky_converges(f: Formulation, ricci: RicciGamma) {
+    let (e1, e2) = (teukolsky_error(30, f, ricci), teukolsky_error(60, f, ricci));
     let o = (e1 / e2).log2();
     println!("{f:?}: Teukolsky wave A = 1e-8, t = 0.5, n = 30/60: relative metric error {e1:.3e} -> {e2:.3e}, order {o:.2} (expected 4)");
     assert!(o > 3.5 && e2 < 1e-2, "{f:?}: order {o:.2}, error {e2:e}");
@@ -170,15 +194,21 @@ fn teukolsky_converges(f: Formulation) {
 /// The Teukolsky wave on a Sommerfeld box with CCZ4 (one test per formulation: each takes about a minute).
 #[test]
 fn teukolsky_wave_converges_with_ccz4() {
-    teukolsky_converges(Formulation::Ccz4);
+    teukolsky_converges(Formulation::Ccz4, RicciGamma::Evolved);
 }
 
 #[test]
 fn teukolsky_wave_converges_with_z4cc() {
-    teukolsky_converges(Formulation::Z4cc);
+    teukolsky_converges(Formulation::Z4cc, RicciGamma::Evolved);
 }
 
 #[test]
 fn teukolsky_wave_converges_with_bssn() {
-    teukolsky_converges(Formulation::Bssn);
+    teukolsky_converges(Formulation::Bssn, RicciGamma::Evolved);
+}
+
+/// Z4c with the metric's Γ in the Ricci tensor. (On this wave, of amplitude 10⁻⁸, the exchanged term is of second order: the test shows that nothing else changed.)
+#[test]
+fn teukolsky_wave_converges_with_the_metrics_gamma() {
+    teukolsky_converges(Formulation::Z4c, RicciGamma::FromMetric);
 }
