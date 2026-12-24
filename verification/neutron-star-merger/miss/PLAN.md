@@ -147,3 +147,30 @@ started again from the beginning with the new end; nothing was judged from them.
 
 **Stopping rules.** Each run is made once. One that stops with an error or does not reach t = 2496 is reported so, and S is not measured; it is not repeated with other settings. A run ended from outside goes on from its checkpoint, and that is said.
 Tool: `tools/judge_eta.py`, committed with this; tried on E3 and E4 in the place of the new runs.
+
+# Amendment 7 (24 December 2026; before E6 and E7 have started): a third spacing, twice as fine as E3 and E4
+**Not approved and not queued.** It needs a rented card, which the Author decides on once E6 and E7 are judged. It is written now so that their result cannot shape it.
+
+**Runs.** E8 (η = 0.05) and E9 (η = 0.25), `runs/e8.toml`, `runs/e9.toml`: E4 and E3 with every level refined by 2. Outer spacing 12, finest 0.375, 6 levels of 129³, boxes of 73³, so *all* half-widths are those of E3 and E4 (in E6 and E7 the
+stars' boxes are 13.0 instead of 13.5). Written every 3. Between them only η differs. 0.375 is the finest spacing of the series' N = 64, with another ladder of levels.
+- **Memory**, from `roemer check` on the same grid with two polytropes in the place of LORENE's stars: 32.5 GB at the start and **up to 43.4 GB when the stars' boxes merge**. The 35 GB of amendment 6 are the start only. A card of 48 GB, with about 4 GB to spare; not one of 40.
+- **Time:** 2690 s for E3 on the RTX 4090, times 2⁴: **about 12 hours each at that card's speed, 24 for both** (an estimate; the cards' speeds differ). E7's measured time will correct it.
+- LORENE's values at the new points are evaluated here first (E6's took 5 minutes with 6 processes; 2.4 times the points, about 4 GB to send).
+- The same program as E3 to E7 (075aa64f), so that the spacing is the only difference.
+
+**When it is worth its price.** Outcome A or C of amendment 6: yes. Outcome B: **no**; amendment 6 says that the cause is looked for first, and that stays. If E6 or E7 is not measured: not before that is understood.
+
+**What it decides**, by `tools/judge_eta3.py`, on r = 200, ramp and record as in amendment 6:
+
+| | rule | meaning |
+|---|---|---|
+| 1. The spread S(0.375) | ≤ 0.091 ms (0.257 / 2^1.5) and not larger than S(0.5), or than 0.05 ms if that is more | *vanishes*: a choice of coordinates does not decide the merger time at the spacing of N = 64 |
+| | ≥ 0.182 ms (0.257 / 2^0.5) | *stays*: about 0.2 ms of our merger times hang on η; no finer run before the cause is known |
+| | between, or radii or record ends differ by more than 0.05 ms | *not decided* |
+| 2. The merger time at each η | the differences T(0.5) − T(0.75) and T(0.375) − T(0.5) have the same sign and a ratio of at least 2.39 (order 1.5; order 2 gives 2.86), or both are at most 0.02 ms | *converges*: three spacings refined together do what the old series, whose levels were not refined together, does not (8.01, 8.08, 7.92 ms). The order and the limit are given |
+| | otherwise | *does not converge* at these spacings, and no finer run of the series can be expected to settle check 7 |
+
+- If both η converge, their limits must agree; the difference of the two is reported as the uncertainty of the limit. It is compared with the paper's 7.80 ms as an observation.
+- Expected: 1 vanishes, S(0.375) of 0.03 to 0.065 ms; 2 I do not know. My record on these runs is poor.
+- **No mark of check 7 changes, and check 7 is not judged from these runs**: another ladder of grids than the paper's.
+- Stopping rules as in amendment 6. At most these two runs.
