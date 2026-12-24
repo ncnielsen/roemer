@@ -100,7 +100,7 @@ At the end the attribute `fluid_interventions` sums up the whole run (cells and 
 regrids, the zeroed fluxes and where the first one was), and the log has the same line. While the run goes on, the
 attribute `fluid_budget_pending` holds the counters of the last checkpoint, for a resume.
 
-**A star on one level has no such budget.** Its log warns once, `warning: the star's rest mass has changed by …`, when the rest mass in the
+**A star on one level has no such budget.** Its log warns once, `warning: the rest mass has changed by …`, when the rest mass in the
 `fluid` series differs from its first row by more than 0.05 %; without a `fluid` observer it cannot tell. The usual reason is the atmosphere's reset at the star's
 surface ([Neutron stars](fluids.md), `threshold`). After the fluid has been excised in a black hole the warning is not given.
 

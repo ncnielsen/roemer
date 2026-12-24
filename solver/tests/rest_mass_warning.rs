@@ -1,13 +1,13 @@
-//! A star on one level says in its log when its rest mass has changed (`run::systems::rest_mass_watch`): once, also through a resume;
-//! a star that keeps its mass says nothing, and the output holds nothing new. Why it can change: the reset to the atmosphere of
-//! cells with D ≤ `threshold` ρ_atm, which on one level nothing else reports.
+//! A star, on one level or refined, says in its log when its rest mass has changed (`run::systems::rest_mass_watch`): once, also
+//! through a resume; a star that keeps its mass says nothing. Why it can change: the reset to the atmosphere of cells with
+//! D ≤ `threshold` ρ_atm. A refined run's line names the path of its budget. (What is silent there: the tests in `rest_mass_watch.rs`.)
 
 use numerical_relativity::run::output::RunOutput;
 use numerical_relativity::run::runner::{run_with, RunOptions};
 use std::path::{Path, PathBuf};
 
 fn scratch(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("roemer_one_level_rest_mass_{name}_{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("roemer_rest_mass_warning_{name}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     d
 }
@@ -19,6 +19,11 @@ fn star(threshold: f64) -> String {
     )
 }
 
+/// The same on two levels, the finer one with the same spacing.
+fn refined(threshold: f64) -> String {
+    star(threshold).replace("spacing = 1.0\npoints = 25", "spacing = 2.0\npoints = 25\nlevels = 2")
+}
+
 /// The relative change of the rest mass at each output, and the lines of the log about it.
 fn run(text: &str, name: &str, dir: &Path, opts: &RunOptions) -> (Vec<f64>, Vec<String>) {
     let rf = numerical_relativity::run::runfile::parse(text).unwrap();
@@ -27,15 +32,16 @@ fn run(text: &str, name: &str, dir: &Path, opts: &RunOptions) -> (Vec<f64>, Vec<
     let out = RunOutput::read(&dir.join(format!("{name}.h5"))).unwrap();
     let rows = &out.series("fluid").unwrap().rows;
     let change = rows.iter().map(|r| r[3] / rows[0][3] - 1.0).collect();
-    (change, lines.into_iter().filter(|l| l.contains("warning: the star's rest mass")).collect())
+    (change, lines.into_iter().filter(|l| l.contains("warning: the rest mass")).collect())
 }
 
-#[test]
-fn a_one_level_star_says_once_that_it_loses_rest_mass_also_after_a_resume() {
-    let dir = scratch("loss");
+/// `text(1.0)` keeps its rest mass and is silent; `text(100.0)` loses it and says so once, at the first output beyond the limit and not
+/// again after a resume (`dt`: the time step). Returns the line.
+fn once(name: &str, text: impl Fn(f64) -> String, dt: f64) -> String {
+    let dir = scratch(name);
     let never = RunOptions::default().checkpoint_minutes(1e9);
-    let (kept, silent) = run(&star(1.0), "kept", &dir, &never);
-    let (lost, lines) = run(&star(100.0), "lost", &dir, &never);
+    let (kept, silent) = run(&text(1.0), "kept", &dir, &never);
+    let (lost, lines) = run(&text(100.0), "lost", &dir, &never);
     println!("threshold 1: {kept:?}\nthreshold 100: {lost:?}\n{lines:?}");
     // the premise: one star loses more than the limit, before the end, and the other does not
     assert!(kept.iter().all(|c| c.abs() < 5e-4), "{kept:?}");
@@ -48,12 +54,25 @@ fn a_one_level_star_says_once_that_it_loses_rest_mass_also_after_a_resume() {
 
     // stopped after the warning and resumed: not said again
     let mut stop = never.clone();
-    stop.stop_after_steps = Some(((0.5 * first as f64 + 0.75) / 0.25) as usize);
-    run_stopped(&star(100.0), &dir, &stop);
-    let (resumed, second) = run(&star(100.0), "resumed", &dir, &never);
+    stop.stop_after_steps = Some(((0.5 * first as f64 + 1.0) / dt).round() as usize);
+    run_stopped(&text(100.0), &dir, &stop);
+    let (resumed, second) = run(&text(100.0), "resumed", &dir, &never);
     assert_eq!(resumed, lost);
     assert!(second.is_empty(), "{second:?}");
     let _ = std::fs::remove_dir_all(&dir);
+    lines[0].clone()
+}
+
+#[test]
+fn a_one_level_star_says_once_that_it_loses_rest_mass_also_after_a_resume() {
+    let line = once("one", star, 0.25);
+    assert!(line.contains("threshold × rho_atm = 1.0e-5"), "{line}");
+}
+
+#[test]
+fn a_refined_star_says_the_same_and_names_the_path() {
+    let line = once("refined", refined, 0.5);
+    assert!(line.contains("threshold × rho_atm = 1.0e-5") && line.contains("floor (100 %)"), "{line}");
 }
 
 /// The first part of the resumed run; it must have warned.

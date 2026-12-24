@@ -61,7 +61,7 @@ impl Controller<PointStar> for RestMassWatch {
         }
         let f = &sys.fz.fluid;
         let line = format!(
-            "{}: t = {t}: warning: the star's rest mass has changed by {:+.3} % since t = {t0}. The equations conserve it. On one level it changes where a cell with D at or below threshold × rho_atm = {:.1e} is reset to the atmosphere, \
+            "{}: t = {t}: warning: the rest mass has changed by {:+.3} % since t = {t0}. The equations conserve it. On one level it changes where a cell with D at or below threshold × rho_atm = {:.1e} is reset to the atmosphere, \
              which can wear away the star's edge at every step, and where matter crosses the edge of the grid. Compare a run with a smaller [fluid.atmosphere] threshold or rho_atm (said once; the series {} has the rest mass)",
             env.name,
             100.0 * change,
