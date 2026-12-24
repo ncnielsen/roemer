@@ -1,25 +1,31 @@
-# Which problems side by side? A short list for the Author's decision (D94)
+# Which problems side by side? One per area of physics (D94, D95)
 
-24 December 2026. Nine problems, each different from the others in physics, method or hardware. "Can do it" was read in each code's own files or documentation on this day (the file is named); none but the first has been built. **The hours are guesses except row 1**; "card" is the RTX 4090.
-Every row gets a plan in [the form](README.md) before it runs. Order: by use for the failed comparisons, then by cost.
+24 December 2026, second version: by the areas of the Verification page. What a code can do was read in its own files on this day (named here). Built so far: GR-Athena++ only. **All hours are guesses except the star at rest**; "card" is the RTX 4090. Every row gets a plan in [the form](README.md) before it runs.
 
-| | Problem | Code, version seen, licence | On a card? | What it shows that the others cannot | Hours |
+**Corrected:** the first version said that no public code with a boson-star example was found. That was wrong: ExoZvezda has them. It also left out black holes with a scalar field: GRFolres has them.
+
+| Area | Problem | Code, version seen, licence | On a card? | What it shows that the others cannot | Hours |
 |---|---|---|---|---|---|
-| 1 | **Star at rest** ([planned](star-at-rest/PLAN.md)) | GR-Athena++ f534ca0f, BSD 3 | no | whether our outer boundary and the reconstruction cause the drift, on the very same points | 21 on 16 threads, measured |
-| 2 | **Unstable star that expands and swings back** | NRPy d7cc9441 with its fluid part GRoovy, `nrpy/examples/groovy_TOV_BSSN.py` (spherical coordinates, evolved spacetime, the same kind of gauge as ours); second choice SpECTRE, `GhMhdTovCartoon.yaml` | no (this example) | the *right* bounce heights: in spherical coordinates the star can be computed far finer than in 3D, so it is a reference, where the papers' own curves differ | 4 processor |
-| 3 | **Binary black hole from identical data (R1)** | AthenaK d59a54ba, BSD 3, `inputs/z4c/twopuncture` | **yes** | moving refinement and the waves of two codes with no fluid in the way; also the speed of both on the same card | 6 card, after a trial for its memory |
-| 4 | **Waves at infinity from one recorded sphere** | SpECTRE c05896b7, MIT, `CharacteristicExtract` (reads other codes' spheres) | no | our wave extraction *alone*: both read the same record of our own run, so the simulation drops out | 3 processor, and 3 to build |
-| 5 | **Magnetised star** | AsterX 7e70efa1, LGPL 3, in the Einstein Toolkit (release ET_2026_05), `magTOV_Z4c_AMR.par`: our star, K = 100, ρ_c = 1.28·10⁻³ | **yes** | the magnetic field's decay and the atmosphere's part in it; it evolves the vector potential, as we do | 6 card, and a day to build |
-| 6 | **Spinning black hole alone** | NRPy, `spinning_blackhole.py` (spin 0.8, cylindrical coordinates) | **yes** (`--cuda`) | spin, horizon finder and the settling of the gauge, against coordinates that fit the hole | 2 card |
-| 7 | **Neutrinos: beam past a hole, shadow, diffusion, glowing sphere** | GR-Athena++, `m1_tests` (its own problem set) | no | transport of neutrinos, which no other row touches, partly with exact answers | 3 processor |
-| 8 | **Gravitational waves from early density waves** | SIGWAY b4ff9cb0 (second-order theory, no simulation) | not needed | cosmology: at small amplitude our full simulation must meet perturbation theory; at large amplitude it must leave it | 1 processor, and 4 card for ours |
-| 9 | **Two neutron stars that merge** | AthenaK, `src/pgen/dyn_grmhd/lorene`: can read the same star data as we do | **yes** | whether another code's merger time settles as the grid gets finer, at our coarse spacings, where ours does not | not known: a 1 h trial first; likely 10 to 40, perhaps a rented card |
+| **Fluid and neutron stars** | **Star at rest** ([planned](star-at-rest/PLAN.md)) | GR-Athena++ f534ca0f, BSD 3 | no | whether the boundary and the reconstruction cause the drift, on the same points | 23 on 16 threads, from measured speed |
+| the same, second problem | **Unstable star that swings back** (Font et al. 2002, Fig. 9; Thierfelder et al. 2011, Fig. 5) | NRPy d7cc9441, `groovy_TOV_BSSN.py`, spherical coordinates | no | the *right* bounce heights: far finer than 3D allows, so a reference for both papers too | 4 processor |
+| **Spacetime: Z4c** | Gauge wave and noise | GR-Athena++, `inputs/z4c/awa`; tried already (the wave is not damped there either), now with a plan | no | the bare equations, with no matter and no hole | 2 processor |
+| **Black holes and refinement** | Binary black hole from R1's data | AthenaK d59a54ba, BSD 3, `z4c_twopuncture` | **yes** | moving refinement; both codes' speed on one card | 6 card |
+| **Magnetic fields, tables, neutrinos** | Magnetised star | AsterX 7e70efa1, LGPL 3 (Einstein Toolkit), `magTOV_Z4c_AMR.par` | **yes** | the decay of the magnetic field | 6 card, a day to build |
+| the same, second problem | Neutrinos: beam past a hole, shadow, diffusion | GR-Athena++, `m1_tests` | no | transport of radiation, which no other row touches | 3 processor |
+| **Generalized harmonic** and **excision** | A hole cut out of the grid, at rest and moving | SpECTRE c05896b7, MIT, `GeneralizedHarmonic/KerrSchild.yaml` (has a velocity; whether the cut-out follows is not checked) | no | the only code found with our formulation; our moving hole fails | 4 processor |
+| **Boson stars** | One solitonic star | ExoZvezda 6ef344c, BSD 3, `SingleBosonStar` | no | matter that is a field: no surface, no floor | 6 processor |
+| **Two boson stars colliding** | Head-on, plain superposition | ExoZvezda, `BBSPlainSuperposition`; it asks to cite the paper we compare with, Helfer et al. 2021 | no | whether paper, public code and ours give one number; perhaps too large for this computer | not known: a trial first |
+| **Scalar–Gauss–Bonnet gravity** | Scalar field on a spinning hole | GRFolres 5700231, BSD 3, `KerrBH4dST` | no | gravity beyond Einstein's | 6 processor |
+| **Superradiance** | Growth rate at several spins and masses | SuperRad d75300d, BSD 3: a *model* from numerical results, no simulation | not needed | our one configuration against a whole curve | 1; each new run of ours extra |
+| **Cosmology** | Waves from early density waves | SIGWAY b4ff9cb0, second-order theory | not needed | at small amplitude our simulation must meet the theory | 1, and 4 card for ours |
+| **Waves (Ψ₄)** | Extrapolation of recorded waves to infinity | kuibit f755bcc, `extrapolate_strain_lm_to_infinity` | not needed | the analysis alone, on one record | 1 |
+| **Waves at infinity (CCE)** | One recorded sphere read by both | SpECTRE, `CharacteristicExtract` | no | our extraction alone | 3 processor |
+| **Memory** | Memory computed from one waveform | sxs 18d6ab1, MIT, `memory.py` | not needed | the formula alone, on the same input | 1 |
+| Hyperboloidal slices | **none found** (one search) | | | | |
+| Checkpoints | does not apply | | | | |
 
-**Together about 80 h**, without row 9: some 50 of the processor and 20 of the card, and 2 to 3 days of building and planning.
+**14 of the 15 areas where another code makes sense can be tested**, with 15 problems. Without the two boson stars about 70 h: some 55 of the processor and 16 of the card. Building comes on top: SpECTRE about 3 h, ExoZvezda with GRFolres 4 h, the Einstein Toolkit a day. A merger of two neutron stars (AthenaK, `lorene_bns`, card) comes later and is asked for separately: perhaps a rented card.
 
-**I would begin with 1, 2 and 4**: two failed groups and the waves, no card, cheap. Then 3 and 9 with one build. 5, 6, 7 and 8 widen the picture but serve no failed comparison directly (5 the magnetised ones, later).
+**Order.** (1) Star at rest, unstable star, CCE: they need no card. (2) The cheap ones, a day together: extrapolation, memory, superradiance, gauge wave and noise. They fill four empty areas. (3) SpECTRE's hole, built for CCE already. (4) ExoZvezda and GRFolres: both stand on GRChombo and its library, so one preparation serves three areas. (5) The card: binary black hole, cosmology, magnetised star.
 
-**Left out, and why.** *Noise test, gauge wave, expanding universe:* done in GR-Athena++ already; again in another code would be nearly the same. *Boson and Proca stars:* no public evolution code with such an example was found, only published waveforms. *Black holes with a scalar field (Gauss–Bonnet):* not looked for.
-*GRTeclyn and GRChombo:* examples for a binary and a scalar field exist, but the binary would repeat row 3. *GR1D:* its slicing cannot be matched to ours, NRPy's can.
-
-**Caution.** SpECTRE's method for row 4 is the one ours was written from, by its paper: agreement shows that we wrote it correctly, not that the method is right. Row 9 needs a library for the star data that may have to be built.
+**Weaker than they look.** Superradiance, cosmology, memory and extrapolation are compared with a model, a theory or an analysis tool, not with a second simulation. Our CCE was written from the paper that describes SpECTRE's: agreement shows that we wrote it correctly, not that the method is right. Proca stars have no code of their own in this list.

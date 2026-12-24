@@ -40,8 +40,13 @@ Fluid: MC, HLLE; atmosphere 10⁻¹⁰, reset below 100 times that, pressure flo
 | GR-Athena++, its own settings | 1.270346·10⁻³ | 1.270346 | 1.270468 | < 10⁻⁸ |
 
 So for four time units the codes agree to 10⁻⁴, and **the other code's own settings keep the star far better than MC does in either**. This makes the predictions for B less blind; for A nothing was seen.
-Two traps: (a) with the spacetime on *vertices* (`-z_vc`) and more than one block the star loses 5 % of its rest mass by t = 2 and gains momentum, in every scheme, also with `-Og`; with cell centres (`-z_cx`) it does not. We do not know why, and use cell centres. (b) A grid point exactly at the star's centre gives wrong data
+Two traps: (a) with the spacetime on *vertices* (`-z_vc`) and more than one block the star loses 5 % of its rest mass by t = 2 and gains momentum, in every scheme, also with `-Og`; with cell centres (`-z_cx`) it does not. We do not know why, and use cell centres. *Our settings are not the reason:* with those of its method paper (arXiv:2311.04989: WENO-Z, threshold 1, floor 10⁻¹³ of the maximum, dissipation 0.5, blocks of 16 cells; the Riemann solver LLF is our choice) 27 blocks lose 3.6 % by t = 2, one block 4·10⁻¹³ (relative). The paper, on vertices, reports 10⁻¹¹. Still different from the paper: its refined grid, the version of the code, the compiler. The public repository has no example of a star, and the folder of set-ups it points to could not be opened. (b) A grid point exactly at the star's centre gives wrong data
 there (lapse 0): hence even grids.
+
+**Which criteria these trials can have influenced** (they were seen before the criteria were written):
+"B is the method's" (the matched codes were seen to agree), "WENO-Z cures B in both" and "its own settings pass check 5" (it was seen to hold the star, for four time units of 1000), and the gate's 0.05 % for ρ (they agreed to 0.01 %). *Not influenced:* A, as no edge value was looked at, and the mass loss of WENO-Z over long times. Each result is published with this remark.
+
+**Two questions, answered apart.** *Is our code right?* The matched runs (gate, F1, F2, C1, C2) answer it. *Is our method good enough?* O1 and O2 against check 5's marks answer it, and say nothing about the first. If O2 holds the star to t = 1000 where our default does not, the method is what to improve: then a plan for a reconstruction of higher order and a lower floor, written from the papers.
 
 ## 6. The gate
 Both codes, matched, half-width 24, spacing 0.5, to t = 20. Passed if ρ at the centre agrees within 0.05 % and its *change* within 20 %, the lapse at the centre within 0.01 %, and the initial density at every point with ρ > 10⁻⁶ within 10⁻⁵ of its value. Not passed: nothing further is run until the reason is known.
@@ -62,6 +67,11 @@ Before it: our tool (a new example, `star_drift` with the mirror planes half a c
 
 **332 core hours** by the trials' speed on the full machine (63 000 cells per second and core matched, 52 000 with its own): about **21 h on 16 threads**, perhaps half when nothing else runs. Ours, F1 to C3 in one octant: about 40 core hours, **3 h beside it**. No card. Work before it: about 2 h (the tool, its test, the reader of both outputs).
 Order: gate, C1, F1, C3, F3, C2, F2, O1, O2. A first answer after C1 (about 2 h).
+
+**The paper's own problem** (D96; Font et al. 2002, gr-qc/0110047, Fig. 3, the source of marks 5a–5c). Same star; boundary at 1.7 stellar radii (half-width 13.8), spacings 0.432, 0.216, 0.144, one octant. Two runs are added in GR-Athena++, full cube of 64³ at 0.432, to t = 995 (4.9 ms): **P1** matched, **P2** its own settings; about 11 and 13 core hours, 2 h on 16 threads. The curve at 0.216 would cost some 170 core hours more and is not planned.
+Reported, not judged: largest and mean change of ρ_c beside the paper's 3.79 % and 1.13 %.
+**A difference found in the paper on 24 December, not in our list for check 5:** for stable stars its authors prefer the *adiabatic* law, pressure from density alone ("in all of the evolutions of stable configurations which remain close to equilibrium … the adiabatic EOS is preferred"), and find the drift about twice as large with the ideal gas (Sec. IV A, Fig. 1, another star). The caption of Fig. 3 does not name the law; by that sentence it is the adiabatic one. Our check 5 evolves the energy.
+With the adiabatic law cause B cannot occur at all. The verdict of check 5 does not change, nor its marks: twice 0.77 % is still below our 3.1 %. Neither code offers that law as it stands: GR-Athena++ has it only as a piecewise polytrope with a thermal part to be looked at.
 
 ## 8. What is compared, predictions, criteria
 Means over t = 900 ± 100 at 0.5, 400 ± 100 at 0.375, from both outputs by one tool: relative change of ρ and lapse at the centre, of the **lapse at the edge** (mean over the outermost sphere inside the cube, r = 22), of **p/(Kρ²) at the centre**, of the areal radius where ρ = 0.1 ρ_c(0), of the rest mass.
