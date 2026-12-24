@@ -632,7 +632,7 @@ If one of these is missed, the work stops there.
 
 - The cable carried 0.28 to 0.33 GB/s. 97³ is slower on both than alone.
 - *The gain at 193³ is about 1.5, not 1.8:* alone in blocks a step took 0.562 s in 4t (idle computer), here alone 0.68 s; 0.562 / 0.380 = 1.48.
-- *Not done:* the time per stage and the time not hidden, and a grid that fits neither card alone (289³ does not fit the one-card path of the RTX 4090; whether it fits in blocks was not tried).
+- *Not done:* the time per stage and the time not hidden, and a grid that fits neither card alone (289³ does not fit the one-card path of the RTX 4090; in blocks it should take 17.19 GB there, by the estimate; not tried).
 - Two gaps showed; see 4u.
 
 **Order of work, about 3 to 4 hours of agent time, most of it builds and emulated tests:** wire format and link with their tests (N-b, N-d on bare messages); the three ends of a message and the second process (N-a); the run file, start and refusals (N-e); resume and failures in whole runs (N-c, N-d); planner and memory (N-f, N-g); scripts and the guide's page.
@@ -1262,6 +1262,30 @@ As expected: moved by less than 3 %, within 6 % of the measured steps. The singl
 | V-f | 0 values differ: short `multi::` and refusal tests, golden runs on several cards and on two computers |
 
 Not covered: runs of the generalized harmonic system and with scalar–Gauss–Bonnet gravity, which have run files and steppers of their own.
+
+**Results, on the processor and emulated cards only (24 December).** No card has run this code yet.
+
+| Mark | Result |
+|---|---|
+| V-a | met: 325.8 MB for the second computer (every box cut in two halves, more borders than the plan has), the first 25.71 GB. On two processes a second with 0.4 GB takes part in a run whose first needs 1.29 GB more: it needs 0.28 |
+| V-b | met: with 1 MB free on both cards, and with 0.1 GB for the second's processor; the output folder is not even made, and the second ends with the same reason |
+| V-c | met: six kinds of run, 28.7 to 210.5 MB, all within 0.01 % |
+| V-d | met: refused at 97 % of what the card holds, the recorded digest at 103 % |
+| V-e | met, see below |
+| V-f | met: `multi::`, `cosmology::` and refusal tests 85 passed; golden runs on several cards 22, on two computers 11: 0 values differ |
+
+`roemer check` with 24 GB free on each card:
+
+| Run | At the start | Once merged, at most |
+|---|---|---|
+| the 62.3 M file, one card, boxes whole | 78.51 GB | 250.47 GB |
+| the same on two cards in blocks | 15.50 + 15.59 GB | 52.31 + 52.68 GB |
+| 289³, one card, whole / in one block | 25.77 / 17.19 GB | |
+
+- **The one-card path needs about 2.5 times what blocks need** for a deep binary, because each box has work arrays of its own there. So the error also says when the same boxes would fit one card in blocks, and with which `block_points`; the recommended run gives the recorded digest (V-d's test). This was not planned in the marks.
+- **The 62.3 M file cannot stay on our two cards once its boxes merge as large as they can get** (105 GB). It is a file for the start of a run.
+- A processor with too little memory for a run on one card is only warned of, since swap may help it; in blocks it is an error, as before.
+- *A limit:* what is free is asked at the start. If another program takes memory during the initial data, the plan after them still fails late, or an allocation does.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 

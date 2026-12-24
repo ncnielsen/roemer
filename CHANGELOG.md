@@ -50,11 +50,15 @@ All notable changes are recorded here. The format follows
   backend of their own are affected.
 
 ### Added
-- **A run on several cards measures what it is planned with** (its predictions compared with measured steps on single cards only: within 3 % for a binary's boxes, up to 13 % too short for one large box). At its start it times each card, the copies
+- **A run on several cards measures what it is planned with** (its predictions compared with measured steps: on single cards within 3 % for a binary's boxes and up to 13 % too short for one large box; on two computers, roughly, 3 to 4 % too short for large boxes and 26 % for a small one). At its start it times each card, the copies
   between cards and the cable between two computers, and asks for the free memory of cards and processor. From these it chooses the cuts, each card's share, and the
   levels left whole on one card. The log and `roemer check` list every number with its source and say what limits the run: GPU speed,
   GPU memory, copies between cards, the network, or processor memory. Too little memory is an error before the first step. The choice never changes a result.
   If the timings of a card scatter, the log warns that other work may be using it, and no card is left without a part unless that is quicker by more than 10 %.
+- **Too little memory is said before the initial data.** `roemer run` on GPUs works out from the run file what the run needs of the cards and the processors, also on
+  one card and on another computer, and stops with the bytes needed and free if it cannot fit; if it may not (merged or adaptive boxes), it warns. `roemer check`
+  says the same. Where the same boxes would fit one card in blocks, the message names the `block_points` to set. Not for the generalized harmonic system and
+  scalar–Gauss–Bonnet runs. In the library: `run::runner::Backend::room_for` (does nothing unless a backend implements it) and `run::runner::fluid_card_bytes`.
 - **`[device] machine`** sets any of these numbers, in the run file or from a file; **`roemer check --measure FILE`** writes the
   measured ones, so that runs can be planned for machines one does not have. Neither is part of a checkpoint's identity.
 - **Runs on several cards: the refinement levels are cut together** (values the same to the last bit on an RTX 4090 and an RX 9070 XT in two computers; several cards in one computer in emulation only). A coarse block and the finer blocks over the

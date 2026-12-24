@@ -608,7 +608,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 if rf.evolution.device == "gpu" && gpu_here == Some(false) {
                     println!("{name}: warning: {NO_GPU}; roemer run stops on this file here");
                 }
-                if !rf.evolution.cards.first_card_only() {
+                if rf.evolution.device == "gpu" {
                     match numerical_relativity_gpu::multi::run::check(rf, &registry) {
                         Ok(lines) => lines.iter().for_each(|l| println!("{name}: {l}")),
                         Err(e) => {

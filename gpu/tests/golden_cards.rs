@@ -216,6 +216,58 @@ fn too_little_memory_is_an_error() {
     assert_eq!((card_bytes(0).0, card_bytes(1).0), (0, 0));
 }
 
+/// The `block_points` that an error recommends.
+#[cfg(feature = "emulate")]
+fn refused_in_blocks(result: &str) -> usize {
+    let after = result.split("[device] block_points = ").nth(1).unwrap_or_else(|| panic!("no way out in: {result}"));
+    after.split(' ').next().unwrap().parse().unwrap()
+}
+
+/// V-d and V-b of 4u, one computer: a run that cannot fit ends before its initial data (nothing is written yet) with the bytes needed and
+/// free, on one card and on two; one that just fits runs to the recorded digest.
+#[cfg(feature = "emulate")]
+#[test]
+fn memory_is_asked_before_the_initial_data() {
+    use numerical_relativity_gpu::device::{card_bytes, reset_device_peak, set_card_limit};
+    let dir = scratch("cards_before");
+    let one = "kind = \"gpu\"".to_string();
+    let with = |name: &str, device: &str, most: u64| {
+        let _ = std::fs::remove_dir_all(&dir);
+        set_card_limit(Some(most));
+        let (result, _) = run(name, &dir, device, None);
+        set_card_limit(None);
+        println!("{name} with {most} bytes: {result}");
+        result
+    };
+    let refused = |result: &str, says: &str| {
+        assert!(result.starts_with("error: ") && result.contains(says) && result.contains("free (measured)"), "{result}");
+        assert!(!dir.join("checkpoints").exists(), "it began");
+    };
+    for name in ["bl_single", "fx_vacuum", "adaptive", "cosmology", "tov_collapse", "refined_tov", "refined_stars"] {
+        // (adaptive boxes are not known from the file: warned of, and here the emulated card has no limit of its own)
+        if name == "adaptive" {
+            assert_eq!(with(name, &one, 1_000_000), "completed");
+        } else {
+            refused(&with(name, &one, 1_000_000), "not enough GPU memory: the run needs ");
+        }
+    }
+    for name in ["fx_vacuum", "cosmology"] {
+        refused(&with(name, &cards(2), 1_000_000), "not enough GPU memory on the computer with the run: card ");
+    }
+    reset_device_peak();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(run("bl_single", &dir, &one, None).0, "completed");
+    let held = card_bytes(0).1;
+    refused(&with("bl_single", &one, 97 * held / 100), " of the card at the start and ");
+    // (what the error recommends: the same boxes in blocks)
+    let blocks = refused_in_blocks(&with("bl_single", &one, 97 * held / 100));
+    let result = with("bl_single", &format!("{one}\nblock_points = {blocks}"), 97 * held / 100);
+    is_the_recorded("bl_single", &dir, &result);
+    let result = with("bl_single", &one, 103 * held / 100);
+    is_the_recorded("bl_single", &dir, &result);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 type Res<T> = numerical_relativity::Result<T>;
 
 /// The steppers of `[device] gpus`, and what the run asks of them.

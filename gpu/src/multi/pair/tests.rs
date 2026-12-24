@@ -272,6 +272,23 @@ fn with_equal_cards(second: &Second, t: &RefinedTree, options: Options) -> Resul
     BlockedTree::on(t, cards, options, Some(given), Some(link))
 }
 
+/// V-a of 4u: a second computer with 0.4 GB of processor memory free takes part in a run whose first needs more than that.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn the_second_computer_keeps_no_tree() {
+    let (second, t) = (Second::start(1, None), cases::r1(true));
+    let mut given = cases::saved(2);
+    given.set.cards.iter_mut().for_each(|c| c.values[0] = None);
+    given.set.computers = vec![[None; 3], [Some(0.4), None, None]];
+    let cards = cases::open(1).unwrap();
+    let link = Link::new(second.call(), cards[0].ctx.clone(), Patience::default()).unwrap();
+    greet(&link).unwrap();
+    let b = BlockedTree::on(&t, cards, Options::default(), Some(given), Some(link)).unwrap();
+    let need = b.processors_need();
+    println!("the first needs {:.2} GB more, the second {:.2} GB", need[0] as f64 / 1e9, need[1] as f64 / 1e9);
+    assert!(need[0] > 500_000_000 && need[1] < 400_000_000, "{need:?}");
+}
+
 /// N-f: what crosses the cable in a step of a box cut once, to the byte: at each of the four stages 3 × n² × 22 values each way and
 /// their slices' headers; and one order.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]

@@ -184,8 +184,8 @@ takes more than 1.25 times the smallest, other work is probably using the card, 
 (for 22 fields per point, that is without matter); for any other card it goes on with the smallest times. A card that is slowed evenly all the while is not noticed.
 
 From these it chooses the cuts and each card's share. It leaves a level whole on one card where sending would cost more than sharing saves, and
-gives a card less if its memory is too small. A card gets nothing at all only if every plan found with a part for it takes over 10 % longer; the log then says by how much. If nothing fits, the run stops before its first step with an error that says what is
-needed and what is free. The measurements change how long a run takes, never a value in it.
+gives a card less if its memory is too small. A card gets nothing at all only if every plan found with a part for it takes over 10 % longer; the log then says by how much. If nothing fits, the run stops with an error that says what is
+needed and what is free ([when](#is-there-enough-memory)). The measurements change how long a run takes, never a value in it.
 
 **What limits a run.** The log lists every number with its source, the predicted time of a coarse step, and one line such as
 `limited by GPU speed`, `limited by GPU memory`, `limited by the copies between cards`, `limited by the network` or `limited by processor memory`.
@@ -193,7 +193,31 @@ needed and what is free. The measurements change how long a run takes, never a v
 
 **How good is the prediction?** It was compared with measured steps on one card at a time, without matter. For the boxes of a black-hole binary it was within 3 %, on an
 RTX 4090 and on an RX 9070 XT. For a single large box on the RTX 4090 it was too short: by 10 % with 97 points per side, by 13 % with 193. Why is not known.
-Predictions for several cards together, or with matter, have not been compared with measured steps.
+On those two cards together, in two computers, single boxes with 193 and 289 points per side took 4 % and 3 % longer than predicted, and one with 97
+points 35 % longer (0.088 s a step instead of 0.065). These are rough times, taken while the first computer's processor was busy with other work.
+Several cards in one computer, or matter, have not been compared.
+
+**What does a second card bring?** In that test, a step of a box with 193 points took 0.38 s on both cards and 0.56 s on the RTX 4090 alone in blocks: about 1.5 times
+as fast. A box with 97 points was slower on both than on one, because the cable costs more than the second card saves.
+
+### Is there enough memory?
+
+Initial data can take minutes or hours, so `roemer run` first works out from the run file what the run needs, on one card, on several or on two computers, and
+compares it with what is free. If the run cannot fit, it stops there, and the error names the bytes needed and the bytes free:
+
+```text
+not enough GPU memory: the run needs 25.77 GB of the card at the start and 24.00 GB are free (measured); with [device] block_points = 289 it needs about 17.19 GB
+```
+
+As here, the error says when the same boxes would fit in blocks: a run in blocks shares its work arrays between the boxes, so it needs less memory, and its results
+are the same to the last bit.
+
+If the run may not fit, it logs a warning and goes on. This is so for the boxes of a binary once they have merged, which are taken as large as they can get, and
+for adaptive boxes, which the file does not fix. `roemer check` prints the same without running anything. For two computers it also says what each processor needs: the first
+holds the whole grid, the second only the buffers of the cable (under 0.5 GB). Since `roemer check` does not ask the other computer, only `roemer run` compares that with what
+is free there.
+
+The generalized harmonic system and scalar–Gauss–Bonnet runs are not checked this way.
 
 **Setting numbers yourself.** Any number can be given in the run file; the rest is measured:
 

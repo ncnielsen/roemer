@@ -238,8 +238,13 @@ fn cable(link: &Link, card: &Card) -> Result<([f64; 2], f64), String> {
     Ok(numbers_of(&all))
 }
 
+/// Bytes free on a card, as its driver reports them.
+pub(super) fn free_memory(gpu: &crate::Gpu) -> Result<u64, String> {
+    Ok(gpu.ctx.mem_get_info().map_err(err)?.0 as u64)
+}
+
 /// The memory a processor has free, in GB (Linux: `MemAvailable`; None elsewhere).
-fn free_processor_memory_gb() -> Option<f64> {
+pub(super) fn free_processor_memory_gb() -> Option<f64> {
     let text = std::fs::read_to_string("/proc/meminfo").ok()?;
     let kb: f64 = text.lines().find(|l| l.starts_with("MemAvailable:"))?.split_whitespace().nth(1)?.parse().ok()?;
     Some(kb * 1024.0 / 1e9)
@@ -261,7 +266,7 @@ fn this_computer(cards: &Here<Card>, nf: usize, timed: bool) -> Result<Set, Stri
     for card in &all {
         // (without memory even for that the plan is refused, and says what it needs)
         _ = first_launches(card, nf);
-        let free = card.gpu.ctx.mem_get_info().map_err(err)?.0 as f64 / 1e9;
+        let free = free_memory(&card.gpu)? as f64 / 1e9;
         found.cards.push(set::Card { computer: 0, name: Some(card.name.clone()), values: [Some(free), None, None, None, None, None], scatter: None });
     }
     if timed {

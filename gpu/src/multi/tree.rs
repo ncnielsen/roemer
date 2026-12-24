@@ -383,6 +383,12 @@ impl BlockedTree {
         m.describe().into_iter().chain(planner::describe(plan, m, &self.need)).collect()
     }
 
+    /// Bytes each computer's processor still needed when the run was planned.
+    #[cfg(all(test, feature = "emulate", not(feature = "hip")))]
+    pub(super) fn processors_need(&self) -> &[u64] {
+        &self.need
+    }
+
     /// The predicted seconds of a step of the coarsest level (0 on the second computer).
     pub fn predicted_step(&self) -> f64 {
         let (Some(m), Some(plan)) = (&self.machine, &self.planned) else { return 0.0 };

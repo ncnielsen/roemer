@@ -82,7 +82,12 @@ struct Second {
 
 impl Second {
     fn start(again: bool) -> Self {
-        let mut child = process("the_second_process", &[("ROEMER_TEST_AGAIN", if again { "1" } else { "0" }), ("ROEMER_TEST_SECOND", "1")]);
+        Self::limited(again, "")
+    }
+
+    /// `most`: the bytes of its emulated card (empty: no limit).
+    fn limited(again: bool, most: &str) -> Self {
+        let mut child = process("the_second_process", &[("ROEMER_TEST_AGAIN", if again { "1" } else { "0" }), ("ROEMER_TEST_SECOND", "1"), ("ROEMER_TEST_LIMIT", most)]);
         let mut from = BufReader::new(child.stdout.take().unwrap()).lines().map_while(Result::ok);
         let address = from.find_map(|l| l.split_once("listens on ").map(|x| x.1.to_string())).expect("the second process's address");
         let (to, lines) = channel();
@@ -105,6 +110,8 @@ fn the_second_process() {
     if std::env::var("ROEMER_TEST_SECOND").is_err() {
         return;
     }
+    #[cfg(feature = "emulate")]
+    numerical_relativity_gpu::device::set_card_limit(std::env::var("ROEMER_TEST_LIMIT").ok().and_then(|v| v.parse().ok()));
     let mut at = "127.0.0.1:0".to_string();
     loop {
         let here = Assistant::listen(&at, "127.0.0.1").unwrap();
@@ -183,6 +190,27 @@ fn in_legs(tag: &str, legs: &[&str]) {
 }
 
 const ONE: &str = "kind = \"gpu\"";
+
+/// V-b of 4u: too little memory on the cards of both, as measured, or for the other's processor, as given, ends the run before its initial
+/// data (nothing is written yet); the other computer ends too and says why.
+#[cfg(feature = "emulate")]
+#[test]
+fn memory_is_asked_before_the_initial_data() {
+    use numerical_relativity_gpu::device::set_card_limit;
+    let little = "\n[[device.machine.computer]]\n[[device.machine.computer]]\nfree_memory_gb = 0.1\n";
+    for (limit, given, says) in [("1000000", "", ["not enough GPU memory on the ", "1.0 MB free (measured)"]), ("", little, ["not enough processor memory on the other computer: the run needs ", "100.0 MB are free"])] {
+        let (dir, second) = (scratch("computers_before"), Second::limited(false, limit));
+        set_card_limit(limit.parse().ok());
+        let (result, _) = run("fx_vacuum", &dir, &format!("{}{given}", with_the_other(&second.address)), None, 1e9);
+        set_card_limit(None);
+        let end = std::iter::from_fn(|| second.lines.recv_timeout(Duration::from_secs(20)).ok()).find(|l| l.starts_with("ended: ")).unwrap_or_default();
+        println!("{result}\nthe other: {end}");
+        assert!(result.starts_with("error: ") && says.iter().all(|s| result.contains(s)), "{result}");
+        assert!(!dir.join("checkpoints").exists(), "it began");
+        assert!(end.contains("Err") && end.contains(says[0]), "{end}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
 
 #[test]
 fn from_one_computer_to_two_and_back() {

@@ -233,6 +233,13 @@ fn lin(gpu: &Gpu, f: &CudaFunction, out: &mut CudaSlice<f64>, x: &CudaSlice<f64>
     unsafe { kb.launch(blocks(len)) }.map(|_| ()).map_err(err)
 }
 
+/// Bytes on the card of a star on one level of n points per side: the fluid's state, primitives, rates and two earlier states, and the
+/// metric; coupled also the spacetime with the fluid's source: state, rates, two earlier states and the outer weights.
+pub(crate) fn bytes(n: usize, cowling: bool) -> u64 {
+    let spacetime = if cowling { Z4C_FIELDS } else { 4 * (Z4C_FIELDS + SOURCE_FIELDS) + 1 };
+    (8 * (25 + MSZ + spacetime) * n.pow(3)) as u64
+}
+
 /// The fluid on a fixed spacetime (Cowling), as [`Fluid3d`].
 pub struct GpuFluid {
     core: FluidCore,
