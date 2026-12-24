@@ -1,0 +1,5 @@
+star,quantity,printed,ours,units,units_half_step
+mini-II,centre,0.4101,0.410098620,-0.0138,-0.0138
+mini-II,omega,0.773453,0.773453276,0.2756,0.2756
+mini-II,M,0.53421,0.534207244,-0.2756,-0.2756
+# R99 = 4.825859, solver's central amplitude 0.163605678811
