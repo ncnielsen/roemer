@@ -227,11 +227,11 @@ mod tests {
             }
         };
         let groups = at.len().div_ceil(32);
-        let all: usize = at.par_chunks(32).map(|g| {
+        let all = at.par_chunks(32).map(|g| {
             let mut out = [false; 180];
             g.iter().for_each(|p| slow(*p, &mut out));
             out.iter().filter(|o| **o).count()
-        }).sum();
+        }).sum::<usize>();
         all as f64 / groups as f64
     }
 

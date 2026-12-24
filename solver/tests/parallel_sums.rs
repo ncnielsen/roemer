@@ -8,8 +8,9 @@
 use std::path::Path;
 
 /// File, the call as it is written there (without spaces), and why its order does not matter.
-const ALLOWED: [(&str, &str, &str); 3] = [
+const ALLOWED: [(&str, &str, &str); 4] = [
     ("solver/src/initial_data/xcts.rs", ".reduce(||0.0,f64::max)", "largest"),
+    ("gpu/src/multi/stage.rs", ".sum::<usize>()", "a count"),
 ];
 
 /// The source with comments, strings and characters blanked, so that the brackets left are those of the code.
