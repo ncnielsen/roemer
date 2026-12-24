@@ -1,0 +1,83 @@
+{
+ "answer": "not decided",
+ "largest": 6.781705679280168e-07,
+ "trace": 8.326672684688674e-17,
+ "gap": 5.868768543329424e-09,
+ "live": [
+  "At_xx",
+  "At_yy",
+  "At_zz",
+  "Gamt_x",
+  "K_hat",
+  "alpha",
+  "beta_x",
+  "gt_xx",
+  "gt_yy",
+  "gt_zz"
+ ],
+ "ones": [
+  {
+   "parts": {
+    "rk3": 1.0
+   },
+   "mean": 0.31870426628821436,
+   "worst": 0.5190330610668944
+  },
+  {
+   "parts": {
+    "dissipation": 20.0
+   },
+   "mean": 0.9857001920054056,
+   "worst": 0.9998918301734336
+  },
+  {
+   "parts": {
+    "lapse_power": -4.472521580771847e-06
+   },
+   "mean": 0.9943744936584242,
+   "worst": 1.1239201043814688
+  },
+  {
+   "parts": {
+    "eta": 5.157956095487176e-06
+   },
+   "mean": 0.998183095180992,
+   "worst": 1.0311331337191807
+  }
+ ],
+ "twos": [
+  {
+   "parts": {
+    "rk3": 1.0,
+    "dissipation": 20.0
+   },
+   "mean": 0.30981632906417134,
+   "worst": 0.5052968207503047
+  },
+  {
+   "parts": {
+    "rk3": 1.0,
+    "lapse_power": -2.4791710327473277e-06
+   },
+   "mean": 0.31324823142906894,
+   "worst": 0.5052481210423819
+  },
+  {
+   "parts": {
+    "rk3": 1.0,
+    "lapse_advection": 3.0500222695420226e-05
+   },
+   "mean": 0.31331729431561417,
+   "worst": 0.5081503143409659
+  },
+  {
+   "parts": {
+    "rk3": 1.0,
+    "shift_lapse_power": 7.851894576116786e-07
+   },
+   "mean": 0.31856012580085846,
+   "worst": 0.5189513740456254
+  }
+ ],
+ "text": "no part of the list and no pair of them gives the difference: something that is not in the list, or more than two"
+}
