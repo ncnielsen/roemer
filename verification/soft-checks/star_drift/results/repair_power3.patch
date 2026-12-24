@@ -1,0 +1,16 @@
+diff --git a/solver/src/run/systems/point_star.rs b/solver/src/run/systems/point_star.rs
+index 144e5ec8..edbf1388 100644
+--- a/solver/src/run/systems/point_star.rs
++++ b/solver/src/run/systems/point_star.rs
+@@ -327,7 +327,10 @@ fn build(rf: &RunFile, name: &str, reg: &crate::run::registry::Registry, log: &m
+         return Err(format!("[grid] half-width {half:.2} does not hold the star (isotropic radius {:.2}) with a margin: use at least {:.2}", tov.radius_isotropic, 1.2 * tov.radius_isotropic));
+     }
+     let mut grid = Z4cGrid::new(g.points, g.spacing, crate::spacetime::z4c_grid::Z4cBoundary::Sommerfeld);
+-    grid.set_radpower(Some(1.0));
++    // the mismatch of the Sommerfeld condition on a star at rest is c/r³ (its 1/r² part): power 3 removes it. Power 1, used
++    // to 0.14, left a part of it and left the fields' values at infinity free: the lapse of a star in equilibrium
++    // drifted (verification/soft-checks/star_drift)
++    grid.set_radpower(Some(3.0));
+     match xcts {
+         None if lorene.is_some() => {
+             let (spec, d) = lorene.as_ref().unwrap();

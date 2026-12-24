@@ -35,7 +35,7 @@ The first judgement stays: failed.
 | 5c mean change over 3.5–4.9 ms, spacing 0.375 | ≤ 0.77 % | 2.1 %, outside | **3.1 %, outside** | 0.5–1 %: wrong |
 
 The boundary caused the early disturbance and most of the growing oscillation: in the larger box its half range stays at about 1.0–1.3 %. What remains is a steady drift: from 2 ms on ρ_c sinks faster and faster (mean −0.6 % at 2 ms, −1.6 % at 3 ms,
-−3.5 % at 4.5 ms) while the central lapse rises (+3 %, +6 %, +9 %); the rest mass changes by 0.04 % only. Font et al.'s star at spacing 0.43 drifts by 1.1 %, upwards. The cause of the drift is not known; gauge, constraint damping, dissipation and resolution have not been varied.
+−3.5 % at 4.5 ms) while the central lapse rises (+3 %, +6 %, +9 %); the rest mass changes by 0.04 % only. Font et al.'s star at spacing 0.43 drifts by 1.1 %, upwards. The cause of the drift was not known then; gauge, constraint damping, dissipation and resolution have not been varied. **Looked into afterwards** ([star_drift](star_drift/README.md); the verdict is unchanged): the outer boundary's correction lets the lapse drift (shown), and the MC reconstruction's entropy error swells the star (shown; that it also accounts for the fall of ρ_c is shown at spacing 0.5 only).
 
 **The migration (6).** Our star left alone expands to the published minimum (0.039 of the initial density; Font 0.038, Thierfelder 0.041) but bounces too weakly, and from
 the second maximum on its intervals between maxima are about 12 % too short. It loses 11 % of its rest mass through the boundary (Thierfelder et al.: 1–2 %).
@@ -68,7 +68,7 @@ extrapolation from these radii is not reliable whatever M/48 gives. A judgement 
 
 | Failure | Cause |
 |---|---|
-| 5 star in equilibrium | **the set-up** for 5a (box too small: inside the mark in the second judgement); **not known** for 5b and 5c, which fail in the larger box too |
+| 5 star in equilibrium | **the set-up** for 5a (box too small: inside the mark in the second judgement); for 5b and 5c, which fail in the larger box too, **the solver**: the boundary condition and the MC reconstruction ([star_drift](star_drift/README.md); for ρ_c at spacing 0.375 past t = 500 not confirmed) |
 | 6 migration | **not known**; the run that decides the second judgement (spacing 0.2) has not been made |
 | 7 neutron-star merger | **not known.** The set-up is suspect: the three run files differ in more than the spacing (levels, coarsest spacing, boundary) and were made by different builds; nothing has been tested here |
 | 8 waves at infinity | **the analysis** (part of the software, `roemer waves`, and of the set-up: spheres too close, records too sparse), **not the evolution**, which CCE clears at M/32 |
