@@ -217,6 +217,9 @@ The kernels are compiled for the RX 9070 XT (gfx1201) with AMD's run-time compil
 
 ### 0.15: vacuum on several cards
 
+*State, 24 December 2026.* V1 and M1 are in 0.15: black holes on several cards, and on two computers. On real cards only in two computers (an RTX 4090 and an RX 9070 XT, `plan_multi_gpu.md` 4k and 4u): the values of the RTX 4090 alone, 1.5 to 1.6 times as
+fast for large grids. Several cards in one computer have run in emulation only, so V1's marks for two and four cards (≥ 1.6×, ≥ 2.8×) are not judged. V2 is in 0.15 in emulation. What is left of both, runs on real cards, has no version yet (V3 and V2 in `scaling_matrix.json`).
+
 | Item | Work | Test, pass mark | Agent time | Needs |
 |---|---|---|---|---|
 | **V1** | S0, S3–S10 of `plan_multi_gpu.md`, unchanged, with its marks (≥ 1.6× on two, ≥ 2.8× on four cards) | there | 9–13 h | two rentals, asked for one by one |
@@ -225,6 +228,9 @@ The kernels are compiled for the RX 9070 XT (gfx1201) with AMD's run-time compil
 If V1 is ready with 0.14, both move there.
 
 ### 0.16: neutron stars and cosmology (moved from 1.0, D63; O1 stays in 1.0)
+
+*State, 24 December 2026.* The code of F1 to F6 and C1 is in 0.15, for several cards of one computer, and changes no value in emulation. Left for 0.16: runs on real cards with measured times (F6 waits for the cost of matter, `plan_stars_many_gpus.md`, section 17), and two computers,
+which refuse stars and cosmology by name. Before that come the failed checks (D70, D77).
 
 | Item | Work | Test, pass mark | Agent time | Needs |
 |---|---|---|---|---|

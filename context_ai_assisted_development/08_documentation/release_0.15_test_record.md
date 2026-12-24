@@ -1,0 +1,105 @@
+# Release 0.15.0: draft of the test record
+
+Drafted on 24 December 2026, before any full suite of 0.15 had been recorded. **Every `TO FILL` is a number that does not exist yet.** Nothing here is a result unless it says where it is recorded.
+The record itself is `benchmarks/release_records/0.15.0.json`. `benchmarks/tools/release_record.py` makes it from the suites' logs; it is not written by hand, and there is no file with empty numbers, because the check and the website would read it as a record.
+
+All suites run on one commit: TO FILL. If a fault is mended after a suite, that suite and every later one run again.
+
+## 1. The suites
+
+| Suite (its name in the record) | Command | Where | 0.14.0 | 0.15.0: passed / failed / ignored, time |
+|---|---|---|---|---|
+| Processor suite | `cargo test --release --workspace --exclude numerical-relativity-python` | Ryzen 9 7950X3D, TO FILL threads | 810 / 0 / 68 | TO FILL |
+| GPU suite, emulated | `cargo test --release -p numerical-relativity-gpu --features emulate` | the same | 157 / 0 / 5 | TO FILL |
+| GPU suite on the card | `cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | RTX 4090 | 127 / 0 / 0 | TO FILL |
+| Golden runs on the card | `cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | 22 / 0 / 0 | TO FILL |
+| Run files on both devices | `cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1` | RTX 4090 | 6 / 0 / 0 | TO FILL |
+| **New:** Options on the card | `cargo test --release -p numerical-relativity-gpu --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1` | RTX 4090 | – | TO FILL |
+| Release integration test | `benchmarks/regression/run.sh` | RTX 4090 | 37 of 37 quantities | TO FILL, see section 2 |
+| Python packages | `python -m pytest python/tests` | laptop | 17 / 0 / 0 | TO FILL |
+| GPU suite on an AMD card | `gpu/amd/test_day.sh` | RX 9070 XT | 156 / 0 / 0 | TO FILL |
+
+- Set `NR_REQUIRE_GPU=1` for every suite on a card: without it a test that finds no card passes.
+- **Before the "GPU suite on the card":** `--include-ignored` also takes the ignored tests that are new in 0.15. Read their list first (`-- --list --ignored`); some are measuring programs, not tests, and `star::tests::cost::cost_of_matter` ends as failed when a
+  mark of `plan_stars_many_gpus.md`, section 17, is missed. Decide beforehand which are left out, and write that into the command.
+- `golden_cards` and `golden_computers` are part of the emulated suite. On a computer with one card the parts that need two cards skip themselves and count as passed: on the RTX 4090 they show nothing about several cards.
+- The three tests of "Options on the card" are not in `--lib`. Without them the options of 0.15 have run on cards in emulation only.
+- The kernels changed since 0.14.0 (`git diff --stat v0.14.0 -- 'gpu/src/*.cu'`): `cosmology.cu`, `fluid_cells.cu`, `leakage.cu`, `m1.cu`, `mhd.cu`, `refine.cu`, `z4c.cu`; new: `algebraic.cu`, `multi/block.cu`, `multi/periodic.cu`, `multi/star.cu`, `multi/star_fluid.cu`.
+
+## 2. The release integration test: three quantities change on purpose
+
+Ψ₄ now has angular vectors of unit length in the grid's metric. The new values were predicted before any run (keys `expected_0_15` in `benchmarks/regression/reference.toml`, with the reasons at the top of that file):
+
+| Quantity | Reference of 0.14 | Predicted for 0.15 | Allowed | Measured |
+|---|---|---|---|---|
+| `r1` E_rad | 0.034142 | 0.034341 | 0.2 % | TO FILL |
+| `r1` J_z_rad | 0.24593 | 0.24590 | 0.2 % | TO FILL |
+| `headon` E_rad_r10 | 1.5941e-4 | 1.0790e-4 | 3 % | TO FILL |
+
+- The first run on the RTX 4090 therefore reports failures for the quantities whose old reference it no longer meets. That run decides: inside the prediction, record the new value and take the two keys out; outside, record nothing and ask the Author.
+- After recording, run once more without recording. **The log of that second run goes into the record.** The other 34 quantities must meet their references in both runs.
+- Quantities within tolerance in the recorded run: TO FILL of 37.
+
+## 3. The lists of the interface
+
+| Check | Command | Result |
+|---|---|---|
+| Lists of run files, program, formats, Python, Rust items | `python3 tools/stable-interface/inventory.py --check --rust` (the compiler of `tools/stable-interface/recorded/compiler.txt`) | TO FILL |
+| The core and the facade without `internals` | the job "Without the feature internals" of the automatic checks | TO FILL |
+
+They are not in the record: its tool reads logs of `cargo test`, of pytest and of the integration test. Their result goes into the release gate.
+
+## 4. Two computers: what is measured
+
+RTX 4090 in the first computer, RX 9070 XT in the second, a network cable between them. The source is `plan_multi_gpu.md`, sections 4k and 4u. These runs were made on the commits named, **not on the release commit**.
+
+| Mark | Commit | Result |
+|---|---|---|
+| N-r1, each card alone, blocks against the one-card tree | see 4g, 4t | RX 9070 XT: equal digests for the binary's boxes in all four phases. RTX 4090: 4g holds the speeds, and the plan nowhere says in words that no value differs: TO FILL |
+| N-r2, both in one run against the RTX 4090 alone | 40be1a0d | met: five runs, 0 differing bytes in 1.18 GB of values; a merge, and at least one moved box |
+| N-r3, the cable pulled by hand | 40be1a0d | met: ended after 10.0 and 9.7 s (mark 15); resumed on the RTX 4090 alone, equal |
+| N-r4, times (no mark) | 40be1a0d | 40 steps, alone and on both: 97³ 2.8 and 3.5 s; 193³ 27.1 and 15.2 s; 289³ out of memory and 46.4 s |
+| 4u, 289³ in blocks | b1199900 | alone 62.7 s, on both 39.7 s; every grid value equal |
+| 4u, the binary's boxes, moved by the cards themselves | b1199900 | alone 29.1 s, on both 18.5 s; every grid value and the track equal |
+| 4u, 62.3 million points | b1199900 | on both: three coarse steps, 32.1 s a step; refused on the RTX 4090 alone (78.51 GB needed, 24.48 free) |
+
+All times are rough: the first computer's processor was busy with other work.
+**Open:** 289³ on the RX 9070 XT alone; the peak memory of 289³ in blocks (17.19 GB is calculated); times with both computers idle; `roemer assist --again` after a pulled cable (tested with a stand-in).
+**On the release commit:** one run on both computers against the RTX 4090 alone (N-r2's file): TO FILL. Without it the release says that the comparison was made on 40be1a0d and b1199900.
+**Not run on real cards at all:** several cards in one computer, and stars, boson and Proca stars, light and cosmology on several cards.
+
+## 5. Checks against papers
+
+The website counts 11 of 29 comparisons with papers as passed. This draft changes none of them. A replacement check counts only after a new run with 0.15's code that is judged by a mark committed before it (D81). Runs made and judged by the day of the release: TO FILL.
+
+## 6. Commands for the record
+
+```sh
+R="python3 benchmarks/tools/release_record.py"; CPU="AMD Ryzen 9 7950X3D"; CARD="NVIDIA GeForce RTX 4090"; G="cargo test --release -p numerical-relativity-gpu"
+$R add 0.15.0 --name "Processor suite" --command "cargo test --release --workspace --exclude numerical-relativity-python" --processor "$CPU" --threads N --commit C --log cpu.log
+$R add 0.15.0 --name "GPU suite, emulated" --command "$G --features emulate" --processor "$CPU" --threads N --commit C --log emulated.log
+$R add 0.15.0 --name "GPU suite on the card" --command "$G --lib -- --include-ignored --test-threads 1" --card "$CARD" --commit C --log gpu.log
+$R add 0.15.0 --name "Golden runs on the card" --command "$G --test golden_gpu -- --test-threads 1" --card "$CARD" --commit C --log golden.log
+$R add 0.15.0 --name "Run files on both devices" --command "$G --test run_files_on_both_devices -- --test-threads 1" --card "$CARD" --commit C --log both.log
+$R add 0.15.0 --name "Options on the card" --command "$G --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1" --card "$CARD" --commit C --log options.log
+$R add 0.15.0 --name "Release integration test" --command "benchmarks/regression/run.sh" --log benchmarks/regression/logs/release_0.15.0.log
+$R add 0.15.0 --name "Python packages" --command "python -m pytest python/tests" --processor "Intel Core i7-1185G7" --threads 4 --commit C --log python.log
+$R add 0.15.0 --name "GPU suite on an AMD card" --command "gpu/amd/test_day.sh" --card "AMD Radeon RX 9070 XT" --commit C --log LOGS...
+$R released 0.15.0 YYYY-MM-DD
+$R check 0.15.0
+```
+
+`check` asks for six suites (processor, emulated, on the card, golden runs, integration test, Python packages). The other three it does not miss, but if they are in the record they must have passed. These commands have not been run for 0.15.
+
+## 7. Version numbers and open places in the texts
+
+**Raised already:** the install lines of the guide and of `roemer/README.md` ("0.15").
+**Still 0.14.0, to be raised on the release commit:** `Cargo.toml` (workspace), `Cargo.lock`; `packaging/pypi-roemer/pyproject.toml` (twice); `CITATION.cff` (with `date-released`); the example in `python/python/numerical_relativity/__init__.py`; `roemer/src/lib.rs` (a documentation line).
+
+| Place | Open |
+|---|---|
+| `CHANGELOG.md` | the heading and its date; the new references of the integration test; the head-on collision; what ran on a real card |
+| `docs/guide/src/validation.md`, AMD cards | HIP's version, the number of tests, the number of differing values |
+| `scaling_matrix.json` | `code`; the AMD column's date, if the suite runs again; the versions of V2 and V3 (the Author) |
+
+`git grep -n "TO FILL" -- . ':!context_ai_assisted_development'` finds the open places in the published texts.
