@@ -662,7 +662,7 @@ curvature are those of the plain step; the physical metric γ̃ᵢⱼ/χ changes
 metric, which is what the papers on Z4c print (Bernuzzi & Hilditch 2010, arXiv:0912.2920; Cao & Hilditch 2012, arXiv:1111.2177; Hilditch et al. 2013,
 arXiv:1212.2901). The two are the same where the constraint Γ̃ᵏ = γ̃ˡᵐ Γ̃ᵏₗₘ holds. What to know:
 - Choose `"from-metric"` to compare with a code that evolves the published equations. The choice can matter: for the gauge wave of amplitude 0.1 with κ₁ = 1 the largest error of γ_xx
-  after 50 crossing times is about seven times larger with `"from-metric"` (`verification/paper_numbers.md`).
+  after 50 crossing times is about seven times larger with `"from-metric"` (`verification/published-ricci/PLAN.md`).
 - The other formulations have no such choice and refuse the key: BSSN always computes it from the metric, and CCZ4 and Z4cc take the evolved one, which is their published form. So do
   `formulation = "gh"` and `"sgb"`, and `cowling = true`.
 - It works with every kind of matter, on one grid and refined levels, on the processor and the GPU (also on several cards and with RAM expansion).

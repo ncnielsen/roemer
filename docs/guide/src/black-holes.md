@@ -102,8 +102,8 @@ moving-puncture gauge:
 The conformal factor χ = ψ⁻⁴ vanishes at a puncture, so the right-hand side uses
 max(χ, `CHI_FLOOR` = 10⁻⁶), which leaves everything above that unchanged.
 
-**Resolution.** Give each hole at least 10 cells of the finest spacing per mass (mass ÷ spacing; for a binary, each hole's own mass). A hole with fewer can start to move by itself,
-without a warning: in our tests spinning holes at rest with 12 cells drift by 0.0006 to t = 100, with 10 by 0.01 to 0.02, with 8 by 0.18,
+**Resolution.** Give each hole at least 10 cells of the finest spacing per mass (mass ÷ spacing; for a binary, each hole's own mass). A hole with fewer can start to move by itself
+(`roemer check` and the run's log warn of it): in our tests spinning holes at rest with 12 cells drift by 0.0006 to t = 100, with 10 by 0.01 to 0.02, with 8 by 0.18,
 and with 5.7 or fewer they run away. Take more for long runs. The cure is more cells, not less dissipation; more dissipation makes it worse. Look at the `track` of a hole that should be at rest
 ([Validation](validation.md#cells-per-mass)). Put a single hole at the middle of the grid: one off the centre [moves towards it](validation.md#off-centre-hole).
 
