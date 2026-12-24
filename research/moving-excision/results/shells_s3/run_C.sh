@@ -1,7 +1,7 @@
 #!/bin/bash
 # Step C of docs/decision_s3_e3.md on the 32-thread machine, processor only: the control E5, then shell and box (E6), by the marks of
-# docs/plan_shells_s3_rest.md, unchanged. The smallest grid first; stops at the first result that settles the matter.
-#   bash run_C.sh <repository, with this branch checked out> [threads per run, default 16] [threads for M/16 and M/20 of E6, which run alone; default the same]
+# docs/plan_shells_s3_rest.md, with M/24 added to E6 by the Author before any of these runs. The smallest grid first; stops at the first result that settles the matter.
+#   bash run_C.sh <repository, with this branch checked out> [threads per run, default 16] [threads for M/16, M/20 and M/24 of E6, which run alone; default the same]
 # The program is built from commit d6fbf85e, whose code ran E3, in a working copy of its own beside the repository. Finished runs are skipped, an interrupted one starts over.
 # Exit 0: all runs done, read the judge's last lines. 3: the control did not fail (rule H5). 4: E6 is not stable, or its kick does not fade. 1 or 2: something broke; no verdict.
 set -euo pipefail
@@ -42,6 +42,8 @@ gate holds 4 "E6 misses a mark on M/12. Finer grids are not started." e6k_w1_n12
 run e6 16 "$LONE"
 gate holds 4 "E6 is not stable on M/16. M/20 is not started." e6_w1_n16.csv
 run e6 20 "$LONE"
-gate holds 4 "E6 is not stable on M/20." e6_w1_n20.csv
+gate holds 4 "E6 is not stable on M/20. M/24 is not started." e6_w1_n20.csv
+run e6 24 "$LONE"
+gate holds 4 "E6 is not stable on M/24." e6_w1_n24.csv
 say "all runs done; the orders:"
 python3 "$E/tools/shell_s3_judge.py" | sed -n '/^## e5/,$p'

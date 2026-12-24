@@ -107,11 +107,11 @@ No graphics card, no rental. The code (one new module in this crate, a runner, t
 A moving hole; contraction by motion; whether the edge still lets every signal out when the hole is disturbed; other gauges; waves leaving the grid; two holes; a graphics card. The sponge and the exact values at the box's edge help the run, and a
 real problem has neither.
 
-## Added 24 Dec 2026, before E5 and E6: where the plan stands, and how it is read. No mark is changed
+## Added 24 Dec 2026, before E5 and E6: where the plan stands, how it is read, and M/24 added to E6
 
 **E3: missed on four grids, met on six.** Order 2.67 from the coarsest to the finest of the plan's four grids; 3.32 with M/28 and M/32 added by the Author's decision ([`decision_s3_e3.md`](decision_s3_e3.md)). The same decision starts E5 and then E6, although E3 has not passed by the letter of this plan.
 
-`results/shells_s3/run_C.sh` runs them with the code that ran E3 (commit d6fbf85e). Where the plan can be read in two ways, the script takes the stricter:
+`results/shells_s3/run_C.sh` runs them with the code that ran E3 (commit d6fbf85e; M/28 and M/32 ran from 833c461d, which differs from it only in result files, the judge and a start script, not in the solver or the program). Where the plan can be read in two ways, the script takes the stricter:
 
 | The plan says | Read as |
 |---|---|
@@ -120,9 +120,11 @@ real problem has neither.
 | E6 unstable | the script stops at the first grid that is not stable: E6 is then missed. Rule H3 (on to W2) asks for two such grids, so running a second one is a decision of its own |
 
 **A weakness of E6's order mark, seen only now.** Its grids are M/12, 16 and 20. On just these three, E3's metric error gives 4.31 by least squares and 4.51 from end to end: it would have met the mark that it missed on four. M/12 and M/20 are both of the low kind.
-So a pass of E6 on these grids says little about an unevenness like E3's. The mark stays as it is, and the verdict must say this beside it. A run on M/24 would remove the weakness; it is not in the plan, and only the Author can add it, best before E6's results are seen.
+So a pass of E6 on these grids says little about an unevenness like E3's. A run on M/24 removes the weakness.
 
-**Predictions, before the runs [guess].** E5 fails on both grids: 80 %; on at least one: 90 %. E6 with spin 0.7 stable on all three grids: 75 %; with spin 0 on M/12: 90 %; the kick fades, given a stable run: 85 %. Metric error on M/12 between 0.7 and 3×10⁻⁵ (E3's, thinned by the larger volume). If the odd/even pattern lives on, the order from M/16 to M/20 is far above 4 and from M/12 to M/16 far below 3. All marks of E6 met: 50 %.
+**Decision of the Author, 24 December 2026, 10:00, before any result of E5 or E6: E6 also runs on M/24, and the longer time is accepted.** E6's mark is now: stable on M/12, 16, 20 and 24; both measures of order at least 3 by least squares over the four grids **and** between M/12 and M/24. Nothing else changes. This makes the mark harder: these are the four grids on which E3 missed.
+
+**Predictions, before the runs [guess].** E5 fails on both grids: 80 %; on at least one: 90 %. E6 with spin 0.7 stable on all four grids: 75 %; with spin 0 on M/12: 90 %; the kick fades, given a stable run: 85 %. Metric error on M/12 between 0.7 and 3×10⁻⁵ (E3's, thinned by the larger volume). If the odd/even pattern lives on, the order from M/16 to M/20 is far above 4 and from M/12 to M/16 far below 3. On M/24 the metric error is 0.1 to 0.2 times that on M/12 (E3: 0.16), so between 0.7 and 6×10⁻⁶, and larger than on M/20 if the pattern lives on. With E3's pattern unchanged the order from end to end would be 2.7 again, a miss; E6 passes only if the distant boundary weakens the pattern. All marks of E6 met on four grids: 40 % (50 % was the guess for three).
 
 **Cost, scaled** from E3's times on the 32-thread machine and from 1M of E3 and E6 on M/12 on the laptop, where E6 takes 19 times E3's processor time:
 
@@ -132,6 +134,6 @@ So a pass of E6 on these grids says little about an unevenness like E3's. The ma
 | E6 on M/12 with its kicked twin, beside E6 with spin 0 | 2.3 to 3.5 | 2.2 GB and 1.1 GB |
 | E6, M/16 | 3.6 to 5.5 | 2.4 GB |
 | E6, M/20 | 9 to 13 | 4.6 GB |
-| (E6, M/24, not in the plan) | (18 to 27) | (8 GB) |
+| E6, M/24 | 18 to 27 | 8 GB |
 
-About 16 to 23 hours in all. If the last two get all 32 threads, since they run alone, perhaps 12 to 18. That is more than the 10 to 13 hours written in the decision paper.
+About 34 to 50 hours in all; fewer if the last three, which run alone, get all 32 threads. That is more than the 10 to 13 hours written in the decision paper.

@@ -51,3 +51,6 @@ This is never to be read as "E3 passed". M/28 and M/32 are stable to 100M, and b
 **The unevenness is confirmed over three pairs of grids and still unexplained.** The error is again larger on the finer grid of the new pair. With an odd number of steps across the shell (M/12, 20, 28) it falls at orders 4.5 and 4.5, with an even number (M/16, 24, 32) at 4.4 and 4.9; the even grids lie about three to four times higher.
 
 **So C starts, by the Author's decision above**, with the plan's own marks: [`run_C.sh`](../results/shells_s3/run_C.sh); points settled and open before the runs in [the plan](plan_shells_s3_rest.md), last section.
+
+**Added by the Author, 24 December 2026, 10:00, before any result of C: E6 also runs on M/24.** Mark: stable on M/12, 16, 20 and 24; both measures of order at least 3 by least squares over the four grids and between M/12 and M/24. Nothing else changes. The reason: on M/12, 16 and 20 alone E3 would have met its mark, so a pass there would have said little.
+The longer time, about 34 to 50 hours instead of 10 to 13, is accepted. My guess for all marks of E6: 40 %.
