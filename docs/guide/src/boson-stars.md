@@ -5,9 +5,9 @@ equilibrium solutions, are a kind of initial data: single stars, boosted stars a
 and on the graphics card (computationally equivalent, identical to the last bit). The run-file kind `boson_star` and the observer `noether` are entries of the
 run-file registry, built in ([Extending the software](extensions.md#built-in-pieces-with-build-functions-boson-and-proca-stars)).
 
-> **Known limitation.** Collisions of boson stars are not validated: no comparison with a published run has been made
-> yet. What is validated is the equilibrium of the stars and the field equations
-> ([Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
+> **Known limitation.** Collisions of boson stars: the published test has not been made yet. Stars in
+> equilibrium are compared with published values: failed, two of ten numbers for boson and Proca stars miss their mark,
+> by 0.05 % and 0.2 % ([Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
 
 **Tracking.** With `[grid.chains]` each star is tracked, and its boxes follow it as boxes follow punctures,
 merging when the stars meet. The star's position is the centroid of |φ|² on the common region, the level below the
