@@ -1,0 +1,17 @@
+start Thu Dec 24 09:34:10 AM CET 2026
+09:34:10 t-mc pid 100353 half=16
+09:34:10 t-wenoz pid 100360 half=16 rec=wenoz riemann=hllc
+09:34:10 t-floor8 pid 100367 half=16 atm=1e-8
+09:34:10 p-wenoz pid 100374 
+09:45:21 p-mc pid 111516 
+09:45:21 p-floor8 pid 111522 
+09:47:51 t-floor8-thr1 pid 113318 half=16 atm=1e-8 thr=1
+09:57:52 t-thr1e4 pid 120662 half=16 thr=1e4
+10:07:02 t-wenoz-thr1 pid 127882 half=16 rec=wenoz riemann=hllc thr=1
+10:19:33 r-mc pid 144956 
+10:50:06 r-wenoz pid 165422 
+10:50:26 r-floor8 pid 165600 
+10:53:36 t-mc-h0375 pid 168292 half=16.125 h=0.375
+11:05:17 t-wenoz-h0375 pid 175372 half=16.125 h=0.375 rec=wenoz riemann=hllc
+11:21:58 t-floor8-half24 pid 183981 half=24 atm=1e-8
+end Thu Dec 24 11:50:36 AM CET 2026
