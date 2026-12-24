@@ -43,3 +43,12 @@ Before this, as a test and not a part of the proof: a state written and read bac
 **Prediction.** none, noise, b1, c, d: met. a and b2: the part and the place are met; the power is the least certain, because this wave has modes that grow like t² and more, and because the levels are passed while the wave turns.
 
 **A miss would mean** that the tracer is not yet used on another code for that kind of difference.
+
+## Added before the proof was run
+
+The tools were finished with trial draws (seeds 1 to 4 instead of 20261224). What came out of that, and what it changes:
+
+- **The criteria above stay as they are and count.** The trials say that the one for the time in a and b2 will probably be missed in some draws. It carries the start's rate forward in a straight line to t = 0.25, a quarter of the wave's period, and the wave has turned by then. That is a fault of the criterion, seen too late.
+- **One criterion is added** for a and b2, beside the old one: the tracer's times agree within one saved step with those at which a run with a tenth of the plant passes a tenth of each level. `prove.py` finds these without the tracer's code.
+- **Shape:** the tracer now fits the first eight saved times (or a factor 8 in time) and the whole separately, and gives a leading power that allows for the bend. The power judged is the leading power at first.
+- **Jumps** are now found by the departure from the smooth course before them. The first version missed some of case e.
