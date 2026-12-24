@@ -52,6 +52,6 @@ for s in SYSTEMS:
     print(f"  size of the error: on/off {np.exp(by[0]):.3f}, {np.exp(by[1]):.3f}; between the grids a factor {np.exp(grid):.1f}: {'LARGE EFFECT' if large else 'small effect' if small else 'no effect'}")
     by, grid, yes = verdict(rate, 0.1 * abs(rate[200, 0]))
     print(f"  growth of the error: on - off {by[0]:+.4f}, {by[1]:+.4f}; between the grids {grid:.4f}: {'EFFECT' if yes else 'no effect'}")
-    m = d[s, 200, 0]["t"] <= 60
-    on, off = abs(span[s, 200, 1][m] - span[s, 200, 0][m]).max(), abs(span[s, 100, 0][m] - span[s, 200, 0][m]).max()
+    early = {k: span[(s, *k)][d[(s, *k)]["t"] <= 60] for k in ((200, 1), (200, 0), (100, 0))}          # the runs end at different times
+    on, off = abs(early[200, 1] - early[200, 0]).max(), abs(early[100, 0] - early[200, 0]).max()
     print(f"  range of the lapse to t = 60: on - off at most {on:.2e}; between the grids {off:.2e}: {'EFFECT' if on > off else 'no effect'}")
