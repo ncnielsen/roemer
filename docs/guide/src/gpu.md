@@ -110,7 +110,7 @@ memory_budget_gb = 16
 
 What does streaming cost? It depends on how many levels go to the host, because each level down steps twice as
 often. `roemer check` estimates the bytes per coarse step (on the high side: every buffer a box brings for an
-operation counts in full). For the frontier run with a merged box of 137³ (what `check` assumed before 0.14; stars that meet on a
+operation counts in full). For the frontier run with a merged box of 137³ (stars that meet on a
 diagonal give up to 169³, and more is streamed):
 
 | Budget for the tree | On the host | Streamed per coarse step (to the card, back) | Copy time per coarse step (PCIe 4, PCIe 3) |
@@ -167,8 +167,8 @@ If one computer stops, or the cable passes nothing for 10 seconds, the other end
 was waiting for. The last checkpoint stays; start the run again, on one computer or on two, and it continues from there.
 (While the first computes the initial data or searches for horizons it notices a lost partner only afterwards.)
 
-Tested on real cards: a run with black holes on an RTX 4090 and, in a second computer, an RX 9070 XT gave the RTX 4090's results to the last bit, also where boxes moved and merged. When the cable was pulled out by hand, both ended within 10 seconds, and the run
-went on from its checkpoint on the RTX 4090 alone, to the same values as without the interruption. Several cards in one computer, and stars of fluid, boson and Proca stars, light and cosmological runs on several cards, are tested in emulation only.
+Tested on real cards: a run with black holes on an RTX 4090 and, in a second computer, an RX 9070 XT gave the RTX 4090's results to the last bit, also where boxes moved and merged. When the cable was pulled out by hand, both ended after 10 seconds, and the run
+went on from its checkpoint on the RTX 4090 alone, to the same values as without the interruption. Several cards in one computer, and stars of fluid, boson and Proca stars, light and cosmological runs on several cards, are tested in emulation only. That `--again` listens again after the cable was out is tested with a stand-in for the cable only.
 
 ### What the program measures, and what limits a run
 

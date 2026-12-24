@@ -136,8 +136,6 @@ What you need to know before you run: what does not work, and what is experiment
 fared against its papers is on the [Verification](https://numericalsolution.com/verification.html)
 pages.
 
-- **A universe that grows by more than a factor of 1000 is computed wrongly.** The evolution uses χ = 10⁻⁶ wherever χ is smaller, and in a universe χ = 1/a². In a homogeneous test the scale factor
-  is right to 0.035 % at a = 1000, 1 % too large at 1100 and 68 % at 1500. Stop such runs before a = 1000. `roemer check` warns of a run that grows further, the log says when the floor of χ acts, and the output's attribute `chi_floor` counts where.
 - **The gravitational-wave memory is compared with a published waveform on one binary only, and passes at one worldtube
   (r = 30):** the series `memory`, the
   balance-law report and `roemer cce memory`. Noise of the Cauchy evolution in the recorded modes with l ≥ 4 enters it (at
@@ -178,24 +176,28 @@ pages.
   prolongation's fall-back. The log counts the cells that fall back ([Fluids](fluids.md), "Interventions"). Two cases have no test:
   the parent's value kept with a table, and with a magnetic field. If a run ends with "con2prim did not converge"
   at a box's edge, try `[fluid] prolongation = "minmod"` ([Fluids](fluids.md)).
-- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP 7.1.52801, December 2026): all 156 GPU tests passed. They
-  compare every value with the processor's; 0 differ. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
+- <a id="several-cards"></a>**One run on several cards is tested on real cards in one arrangement only:** two computers, an RTX 4090 in one and an RX 9070 XT in the other, with black holes. Several cards in one computer, and stars of
+  fluid, boson and Proca stars, light and cosmology on several cards, are tested in emulation. A second computer takes part in runs with black holes and Maxwell fields only
+  ([Several cards and two computers](gpu.md#several-cards-and-two-computers)).
+- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP TO FILL, December 2026): TO FILL of TO FILL GPU tests passed. They
+  compare every value with the processor's; TO FILL differ. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
   the tests on your card first ([`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.
 - **`[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files.**
-- <a id="cells-per-mass"></a>**A black hole that is resolved too coarsely can start to move by itself, without a warning.** In our tests with the default dissipation (0.1), one spinning hole at rest with 12 cells of the finest
+- <a id="cells-per-mass"></a>**A black hole that is resolved too coarsely can start to move by itself.** `roemer check`, and the log of a run at its start, warn of fewer than 10 cells per mass and of a dissipation above 0.1. In our tests with the default dissipation (0.1), one spinning hole at rest with 12 cells of the finest
   spacing per mass parameter drifts by 0.0006 to t = 100; three with 10 cells by 0.009, 0.012 and 0.016, the last still slowly speeding up; with 8 cells one drifts by 0.18; with 5.7 or fewer they run away. **Use at least 10 cells per mass, better 12, and more for long runs** (mass ÷ finest spacing; for a binary,
   each hole's own mass), and look at the track of a hole that should be at rest ([observer](run-files.md) `track`). Ten is not a border below which everything moves and above which nothing does; this rests on a few holes and one grid, and nothing is known beyond t = 100. **The cure is more cells, not less dissipation:** a hole with 4 cells starts to move also
-  without any dissipation, dissipation only starts it earlier. More of it makes things worse (6.4 cells with 0.5: 14 length units by t = 150; 10 cells with 0.5: 0.22 by t = 100), so stay at 0.1 with a black hole. The cause is open. The head-on collisions run so far have 8 cells per mass
+  without any dissipation, dissipation only starts it earlier. More of it makes things worse (6.4 cells with 0.5: 14 length units by t = 150; 10 cells with 0.5: 0.22 by t = 100), so stay at 0.1 with a black hole. The option `dissipation_weight = "sqrt-chi"` weakens what the dissipation does inside the hole; with 4 cells the hole still starts
+  ([Resolution of a black hole](black-holes.md#resolution-of-a-black-hole)). The cause is open. The head-on collisions run so far have 8 cells per mass
   and no spin: in the short one (separation 2) the pair's centre stays within 3 × 10⁻⁵ to t = 20, but a hole of this resolution drifts in the test above.
 - <a id="off-centre-hole"></a>**A hole off the grid's centre moves towards the centre.** Seen with a hole at rest at z = 1 in a grid that ends at 12, from about t = 12 on: by 0.02 at t = 30 and 0.064 at t = 40, alike with 4, 8 and 10 cells per mass, with and
   without spin. The outer boundary causes it: with the boundary at 24 the same hole has moved 0.0005 instead of 0.019 at t = 30, and starts only when light has come back from there. A farther boundary delays it and does not remove it. The drift is proportional to the distance from the centre: 6 % of it by t = 40, also for a hole only 0.11 off the centre. Put a single hole at the middle of the grid, or the boundary farther away than light travels during the run.
 - <a id="psi4-finite-radius"></a>**Ψ₄ on a sphere at finite radius is not its value at infinity.** In every code whose tetrad belongs to the grid's observers it is larger by 1/(1 − 2M/R), with R the areal radius: 7 % at r = 30M,
   4 % at 50M, 2 % at 100M; the near zone changes it further. `roemer waves` prints the values at infinity ([Waveforms](run-files.md)); [`roemer cce`](null-infinity.md) computes them.
-  **Records from before 0.15 have a further error:** their angular vectors have unit length in flat space, not in the grid's metric, which makes Ψ₄ and strain at one radius too large by (1 + M/2r)⁴ (again 7, 4 and 2 %) and energies by the
-  square of that. Such an output has no attribute `psi4_vectors`; `roemer waves` and `nr.waves` divide the factor out and say so. When you read the `waves` series yourself, divide it by (1 + M/2r)⁴, and the `psi4` observer's
-  E_rad by the square. A run resumed from such a checkpoint has the attribute `orthonormal from t = …`: rows before that time need the division, rows from it on do not, and E_rad of the `psi4` observer contains both.
+  **An output without the attribute `psi4_vectors` has a further error:** its angular vectors have unit length in flat space, not in the grid's metric, which makes Ψ₄ and strain at one radius too large by (1 + M/2r)⁴ (again 7, 4 and 2 %) and energies by the
+  square of that. `roemer waves` and `nr.waves` divide the factor out and say so. When you read the `waves` series yourself, divide it by (1 + M/2r)⁴, and the `psi4` observer's
+  E_rad by the square. A run resumed from a checkpoint of that kind has the attribute `orthonormal from t = …`: rows before that time need the division, rows from it on do not, and E_rad of the `psi4` observer contains both.
 - <a id="magnetic-outer-boundary"></a>**The outer boundary makes a spurious magnetic field in magnetised runs.** This is a fault, with both settings of `[fluid] a_outer`. Runs that go on long enough for light
   to travel from the star to the outer boundary are affected, above all when matter is near it: with the default, `"extrapolate"`, the field there can grow until the run stops. Keep the matter
   and its field well inside the box ([Magnetic fields](magnetic-fields.md#keep-the-outer-boundary-far-away)). In the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes; a longer run, or one

@@ -6,172 +6,178 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-### Breaking
-- **`run::runner::Backend::cosmology` takes the run file** as its second argument, as the trait's other functions do. Only programs with a GPU
-  backend of their own are affected.
-- **The library shows what programs are meant to build on, and no more.** The core crate's public list falls from 5037 lines to 1543 and the GPU crate's from 695 to 110
+**One run on two computers, and repairs.** A run with black holes can use the graphics cards of two computers joined by a network cable, with the results of one card to the last bit. That was measured on
+one RTX 4090 and one RX 9070 XT; several cards in one computer have so far been tested in emulation only. Ψ₄ at a finite radius was too large and is mended. Faults that gave a wrong
+result without a word are mended, refused or warned of. The Rust library shows what programs are meant to build on, and hides the rest.
+
+**What you may have to change:**
+- *Run files:* most run as they are. Refused are spheres too close to the edge of the grid, `constraints` shells without a grid point, a few keys that did nothing, and `adm`, `psi4` and `waves` in a periodic box without cosmology (all under Breaking).
+- *Checkpoints* of 0.14 resume, except those of a periodic box without cosmology and those of a run file that is now refused.
+- *Results that change:* Ψ₄, and the strain and energy read from it; `constraints` in runs of stars whose boxes follow them; runs in a periodic box without cosmology; waves on spheres that lay close to a box's
+  face; `roemer waves` where the (2,2) mode does not radiate; a universe that grows by more than a factor of 1000.
+- *Command line and Python:* unknown options and values are errors, the exit codes are new, and Python takes only the file without a name.
+- *Rust programs:* anything outside the documented modules needs the feature `internals`.
+
+### Breaking: results and run files
+- **Breaking: Ψ₄ is taken with angular vectors of unit length in the grid's metric.** They had unit length in the flat metric, so Ψ₄ on a sphere of radius r
+  around mass M was too large by (1 + M/2r)⁴: 6.8 % at r = 30M, 4.1 % at 50M, 2.0 % at 100M, and the energy through one sphere by twice as much. θ̂ and φ̂ now come
+  from Gram–Schmidt with the grid's metric (Brügmann et al. 2008), in one function for the processor and the GPU. Against an exact wave on a Schwarzschild hole the factor is gone
+  to 2 · 10⁻⁴. The characteristic extraction (`roemer cce`) does not use the grid's Ψ₄ and is unchanged.
+  - *Old outputs:* `roemer waves` and `nr.waves` correct a record made with the old vectors and say so. New outputs carry the attribute `psi4_vectors`. A run resumed from an older checkpoint says from when its Ψ₄ has the new
+    vectors (`psi4_vectors = "orthonormal from t = …"`).
+  - *Library:* `psi4_from_eb`, `electric_part`, `sample_psi4` and `waveforms::analyse` take one more argument.
+  - *Golden values recorded anew* (old → new; from the formula, which was evaluated after the new values were known). `bl_single`, whose spheres also moved (next entry; both numbers at the new radii): waves at r = 2 −2.3656e-4 → −9.6789e-5 (−9.690e-5);
+    ψ₄ (2,2) at r = 2.4 1.02082e-4 → 4.7886e-5 (4.788e-5); E_rad 1.7435e-9 → 3.8106e-10 (3.836e-10).
+  - *References of the release integration test:* TO FILL. Predicted before any run: `r1` E_rad 0.034142 → 0.034341, J_z_rad 0.24593 → 0.24590; `headon` E_rad_r10 1.5941e-4 → 1.0790e-4.
+- **Breaking: spheres must keep a distance from the face of their box.** The spheres of `waves` and `psi4` must lie at least 6 cells inside the coarsest level, that of `adm` 4 cells; a run file (format 3) with a
+  sphere farther out is refused, and the default radii keep the distance. A format-2 file and `Simulation` still run, and the log says it. Inside, `waves` takes each sphere on the finest box with 6 cells to spare instead of 3.
+  Ψ₄ is computed up to 5 points from a box's face and is zero beyond, and the interpolation mixed in these zeros: on an exact wave the (2,0) mode was 3 to 9 % too small at 4 cells and up to 27 % at 3, with a false (4,0) mode. From 6
+  cells on the face has no effect, and what is left is the grid's own error (at most 0.15 % at 6 cells with h = 0.1). The ADM mass had the same fault nearer than 4 cells. **Compute outputs again** whose spheres lay closer.
+- **Breaking: the shell of `constraints` follows the stars.** *Two or more stars of fluid,* each with its own box: the shell lies about star 1's box and moves with it, as it does for black holes and boson stars. *One star* whose box follows it (`[grid] follow`
+  or `[grid.chains]`): the shell lies about the middle of that box and moves with it. In both cases it lay about the centre of the grid. With two stars no box holds that point until they meet, and the output said H = M = 0 for
+  constraints that nobody had looked at; one star's box moved away from under the shell. `H_rms` and `M_rms` on such a level, which the finest one is by default, are therefore other numbers than before. A star whose boxes
+  stand still keeps its numbers. The log says where the shell lies.
+- **Breaking: a `constraints` shell without a grid point is refused.** It reported H = M = 0.
+- **Breaking: a periodic box without cosmology lies about `[grid] centre`**, as the guide said. It began there, so a hole at the centre sat in the box's corner, and whatever counts from the middle of the box (Bowen–York data,
+  the track of a hole, the check whether it fits) was taken at the wrong place. The results of such runs change, and checkpoints of earlier versions are refused. `horizon` works in such a box, and `constraints`, whose shell held no point there
+  and always gave 0, now takes every point. `adm`, `psi4` and `waves`, which stand for the field far from a lone source, are refused. Cosmological runs are the same to the last bit.
+- **Breaking: what was dropped, or did nothing, is refused by name:** `radii` and `n_theta` of the `neutrinos` observer with the leakage; its radii outside the grid; `correction_max` with
+  `opacity_correction = false`; a `fields` plane beside the grid; `[grid] centre` in a cosmological run; entries of `[excision] switch_off` that are not numbers; a `k_star` whose waves the grid does not hold; and a run continued with a
+  `t_end` before the time it continues from, which computed nothing and said `completed`.
+- **Breaking: too few points on a sphere are refused:** `n_theta` below `l_max` + 1 for `waves` and below 3 for `psi4`, where the modes would mix.
+- **Breaking: imported stars with values that no star has are refused**, with the place: a density below 0, a lapse or a determinant of the metric that is not positive, a speed at or above that of
+  light, or no matter at all. Two `[[initial_data.star_centre]]` that lead to the same star are refused also for values files without the stars' centres.
+
+### Breaking: the program and Python
+- **Breaking: `roemer` refuses what it does not know,** in every command and in `roemer cluster`: an option, a command, a second file or a value it cannot read is named, with exit
+  code 2, and nothing runs. Before, `run` and `check` took an unknown option for a file, `check --out` and `run --rerun --from` passed over an option, and
+  `roemer cce --l-max 2.5` computed with 2. Unknown keys in the job and worker files of `roemer cluster` are refused too.
+- **Breaking: exit codes.** 0: done. 1: refused before anything ran, or a command other than `run` and `testbed` failed. 2: the command line is not understood. 3: a run failed (this was 1). The lines
+  `== … failed` are on stderr; they were on stdout.
+- **Breaking: `roemer testbed` refuses a `--t-end` that is not a whole number of `--every`.** It ended at another time than it said, and with `--t-end` below half of `--every` it computed
+  nothing and said `completed`.
+- **Breaking: `roemer waves` and `nr.waves` refuse** a mass below 0, an `omega0` that is not positive, a sphere inside the horizon, times that do not increase and samples that are not numbers. `roemer waves --out` that cannot
+  write its file (too few radii to extrapolate) is an error; it ended with exit code 0 and no file.
+- **Breaking: `roemer cce` refuses** samples that are not numbers, and a `--dt` or a `--mass` that is not positive.
+- **Breaking: names of `roemer cluster` and of two variables.** The folder `~/.nr-farm` and the variable `NR_FARM_DIR` are no longer read: rename the folder to `~/.roemer-cluster`. The variables `NR_HIP_ARCH` and `NR_HORIZON_DEBUG` are
+  now `ROEMER_HIP_ARCH` and `ROEMER_HORIZON_DEBUG`.
+- **Breaking, Python: only the file is a positional argument.** Give the rest by name: `nr.run("star.toml", out="results")`, `nr.waves(res, mass=1.0)`. `Results` and `Waves`
+  cannot be reassigned, as `Check` already.
+
+### Breaking: the Rust library
+- **Breaking: the library shows what programs are meant to build on, and no more.** The public list of the core crate falls from about 5000 entries to 1653, that of the GPU crate from about 700 to 113
   (`tools/stable-interface`). Open without a feature: `prelude`, `error`, run files and their runner, the registry and extensions, `Simulation`, the output, the grid
   and the boxes, matter, stars, and the initial data and measurements of the guide. The other modules need the cargo feature **`internals`** and carry no promise; items without a promise
-  inside open modules are left out of the documentation. Run files, the program and Python are not affected.
-- **The GPU crate shows no type of `cudarc`:** the fields `u` and `r` of `GpuZ4c` and `u` of `GpuLinear` are private; `Gpu` and the module `device` need the feature `internals`.
-- **What `run` and `spacetime::matter` hand out can grow:** their public structs and enums are `#[non_exhaustive]`. Match the enums (`SystemKind`, `SystemView`, `InitialDataSpec`,
+  inside open modules are left out of the documentation. The GPU crate shows no type of `cudarc`: the fields `u` and `r` of `GpuZ4c` and `u` of `GpuLinear` are private; `Gpu` and the module `device` need `internals`.
+- **Breaking: every promised function returns the library's `Error`, none a `String`:** also `fill_tree`, `setup_tree`, `setup_fluid`, `restore_fluid`, `check`, the functions of
+  `Observer` and `Extension`, the build functions of the registry, the initial data, stars and boxes, and the GPU crate. In an extension, change the return types to
+  `numerical_relativity::Result<…>`; `Err("text".into())` and `?` on a `Result<_, String>` stay as they are, and `Err(format!(…))` needs `.into()`. The kind that an extension names (`Error::device("…")`) now arrives with
+  the caller of the run and as the exception in Python; an error without one gets the kind of the place that called the function. The messages are the same.
+- **Breaking: what `run` and `spacetime::matter` hand out can grow:** their public structs and enums are `#[non_exhaustive]`. Match the enums (`SystemKind`, `SystemView`, `InitialDataSpec`,
   `Integrator`, …) with a `_` arm, and make the structs with their constructors: `InitialDataEntry::new(kind, build)`, `ObserverEntry::new(kind, build)` and `SectionEntry::new(table, build)`
   with `.keys(…)`, `.systems(…)`, `.requires(…)`, `.gpu(…)` and `.doc(…)`; `KeySpec::new(name, ty).doc(…)`; `BuiltObserver::new(columns, observer)`;
   `CheckpointConfig::new(path, minutes, config).meta(…)`; `MaxwellCleaning::new(kappa)`; `MatterPoint::flat(fields)` and `MatterDerivs::flat(dfields)`, whose other fields are set after.
   `run::registry` also gives the `toml` crate it is built with.
-- **`[device]` has a type of its own in the library:** `RunFile.device` is a `DeviceSpec` with `kind` (`DeviceKind::Cpu` or `Gpu`), `cards` and `memory`, which were
+- **Breaking: `[device]` has a type of its own:** `RunFile.device` is a `DeviceSpec` with `kind` (`DeviceKind::Cpu` or `Gpu`), `cards` and `memory`, which were
   `evolution.device` (a text), `evolution.cards` and `evolution.gpu_memory`. The keys of run files are the same.
-- **Every promised function returns the library's `Error`, none a `String`:** also `fill_tree`, `setup_tree`, `setup_fluid`, `restore_fluid`, `check`, the functions of
-  `Observer` and `Extension`, the build functions of the registry, the initial data, stars and boxes, and the GPU crate. In an extension, change the return types to
-  `numerical_relativity::Result<…>`; `Err("text".into())` and `?` on a `Result<_, String>` stay as they are, and `Err(format!(…))` needs `.into()`. The kind that an extension names (`Error::device("…")`) now arrives with
-  the caller of the run and as the exception in Python; an error without one gets the kind of the place that called the function. The messages are the same.
-- **Python: only the file is a positional argument.** Give the rest by name: `nr.run("star.toml", out="results")`, `nr.waves(res, mass=1.0)`. `Results` and `Waves`
-  cannot be reassigned, as `Check` already.
-- **`roemer` refuses what it does not know,** in every command and in `roemer cluster`: an option, a command, a second file or a value it cannot read is named, with exit
-  code 2, and nothing runs. Until now an unknown option of `run` and `check` was taken for a file, `check --out` and `run --rerun --from` passed over an option, and
-  `roemer cce --l-max 2.5` computed with 2.
-- **Exit codes:** 0 done, 1 refused before anything ran (or a command other than `run` and `testbed` failed), 2 the command line is not understood, 3 a run failed. A failed
-  run was 1. The lines `== … failed` are on stderr, which was stdout.
-- **`roemer testbed` refuses a `--t-end` that is not a whole number of `--every`:** it ended at another time than it said, and with `--t-end` below half of `--every` it computed
-  nothing and said `completed`.
-- **`roemer waves --out` that cannot write its file** (too few radii to extrapolate) is an error; it ended with exit code 0 and no file.
-- **Old names are gone.** `roemer::cli::run_format_2`, `_from` and `_with` are `run_file(rf, text, name, out, log)` and `run_file_with(rf, text, name, out, from, registry, log)`.
-  `roemer cluster` no longer reads `$NR_FARM_DIR` and `~/.nr-farm`: rename the folder to `~/.roemer-cluster`. The variables `NR_HIP_ARCH` and `NR_HORIZON_DEBUG` are
-  `ROEMER_HIP_ARCH` and `ROEMER_HORIZON_DEBUG`.
-- **Spheres and shells that a grid cannot give are refused** (format 3; a format-2 file and `Simulation` still run, and the log says it). The spheres of `waves` and `psi4` must lie at least 6 cells
-  inside the coarsest level, that of `adm` 4 cells; see *Fixed*. The default radii keep these distances too. A `constraints` shell without a grid point is refused; it reported H = M = 0.
-- **`constraints` in a run of two or more stars of fluid lies about star 1's box** where each star has its own, and moves with it, as for black holes and boson stars; the log says so. It lay about the centre of the
-  grid, which none of these boxes holds until the stars meet, and wrote H = M = 0 for constraints that nobody had looked at. A run's `H_rms` and `M_rms` on such a level (the default level) are other numbers than before.
-- **Also refused, by name,** because they were dropped or did nothing: `radii` and `n_theta` of the `neutrinos` observer with the leakage; its radii outside the grid; `correction_max` with
-  `opacity_correction = false`; a `fields` plane beside the grid; `[grid] centre` in a cosmological run; entries of `[excision] switch_off` that are not numbers; unknown keys in the job and
-  worker files of `roemer cluster`; a `k_star` whose waves the grid does not hold; and a run continued with a
-  `t_end` before the time it continues from, which computed nothing and said `completed`.
-- **The same for one star of fluid whose box follows it** (`[grid] follow` or `[grid.chains]`): the shell of `constraints` lies about the middle of its box and moves with it. It lay about the centre of the grid, and
-  the box moved away from under it. A star whose boxes stand still keeps its numbers.
-- **A periodic box without cosmology lies about `[grid] centre`**, as the guide said. It went from `centre` on, so a hole at the centre sat in the box's corner, and what counts from the middle of the box (Bowen–York data,
-  the track of a hole, the check whether it fits) was taken at the wrong place. The results of such runs change; their checkpoints of before are refused. Cosmological runs are the same to the last bit.
-  `horizon` works there; `adm`, `psi4` and `waves`, which stand for the field far from a lone source, are refused.
-- **`Tov::solve` and `solve_eos` stop with a message** (they panic) where K, Γ − 1 or the central density is not positive, or the density lies outside the table. They returned a star whose mass was not a number, or the star
-  of the table's last density. Run files with such values were refused before. `roemer cce --mass` must be positive.
-- **Imported stars with values that no star has are refused**, with the place: a density below 0, a lapse or a determinant of the metric that is not positive, a speed at or above that of
-  light, or no matter at all. Two `[[initial_data.star_centre]]` that lead to the same star are refused also for values files without the stars' centres.
-- **`roemer waves` and `nr.waves` refuse** a mass below 0, an `omega0` that is not positive, a sphere inside the horizon, times that do not increase and samples that are not numbers;
-  `roemer cce` such samples and a `--dt` that is not positive.
-- **Too few points on a sphere are refused:** `n_theta` below `l_max` + 1 for `waves` and below 3 for `psi4`, where the modes would mix.
-- **Library:** `solve_time_symmetric` and `solve_with_momentum` of `initial_data::einstein_maxwell` return a `Result`. `analysis::waveforms::WaveAnalysis` has the new field `notes`, and is
-  `#[non_exhaustive]`: `analyse` makes it.
-- **`Damping` and `TestbedRun` have a new field, `divide_by_lapse`** (false for the earlier behaviour): code that builds either with every field
-  named must add it. `Damping` is defined in `spacetime::damping` and re-exported from `spacetime::z4c`.
-- **`spacetime::testbeds::run` returns `Ended`** (the time and the reason) instead of the time alone when a testbed does not reach its end.
-- **`testbeds::TestbedRow` has a new field, `chi_floor`** (not a column of its CSV line).
-- **`Z4cParams` has a new public field, `impose_algebraic_constraints`** (`false` for the earlier behaviour): code that builds it with every field written
-  out adds it or `..Default::default()`. The same holds for its new fields `ricci_gamma` (`RicciGamma::Evolved`) and `dissipation_weight` (`DissipationWeight::One`).
+- **Breaking: other functions.** `roemer::cli::run_format_2`, `_from` and `_with` are now `run_file(rf, text, name, out, log)` and `run_file_with(rf, text, name, out, from, registry, log)`. `run::runner::Backend::cosmology` takes the run
+  file as its second argument, as the trait's other functions do. `spacetime::testbeds::run` returns `Ended` (the time and the reason) instead of the time alone when a testbed does not reach its end.
+  `solve_time_symmetric` and `solve_with_momentum` of `initial_data::einstein_maxwell` return a `Result`.
+- **Breaking: new fields.** Code that writes out every field must add them. `Z4cParams`: `impose_algebraic_constraints` (`false`), `ricci_gamma` (`RicciGamma::Evolved`) and `dissipation_weight` (`DissipationWeight::One`), or
+  `..Default::default()`. `Damping` and `TestbedRun`: `divide_by_lapse` (`false`). In brackets the value that keeps the earlier behaviour. `testbeds::TestbedRow`: `chi_floor` (not a column of its CSV line). `analysis::waveforms::WaveAnalysis`: `notes`;
+  it is `#[non_exhaustive]`, and `analyse` makes it. `Damping` is defined in `spacetime::damping` and re-exported from `spacetime::z4c`.
+- **Breaking: `Tov::solve` and `solve_eos` stop with a message** (they panic) where K, Γ − 1 or the central density is not positive, or the density lies outside the table. They returned a star whose mass was not a number, or the star
+  of the table's last density. Run files with such values were refused before.
 
 ### Fixed
-- **Breaking: Ψ₄ is taken with angular vectors of unit length in the grid's metric.** They had unit length in the flat metric, so Ψ₄ on a sphere of radius r
-  around mass M was too large by (1 + M/2r)⁴: 6.8 % at r = 30M, 4.1 % at 50M, 2.0 % at 100M, and the energy through one sphere by twice as much. θ̂ and φ̂ come
-  from Gram–Schmidt with the grid's metric (Brügmann et al. 2008), in one function for the processor and the GPU. Against an exact wave on a Schwarzschild hole the factor is gone
-  to 2 · 10⁻⁴. Outputs with Ψ₄ carry the attribute `psi4_vectors`; `roemer waves` and `nr.waves` correct a record without it and say so. The characteristic extraction does not use Ψ₄
-  of the grid and is unchanged. In the library `psi4_from_eb`, `electric_part`, `sample_psi4` and `waveforms::analyse` take one more argument.
-  A run resumed from an older checkpoint says from when its Ψ₄ has the new vectors (`psi4_vectors = "orthonormal from t = …"`).
-  - Golden values recorded anew (old → new; from the formula). `bl_single` (its spheres also moved, see above; both numbers at the new radii): waves at r = 2 −2.3656e-4 → −9.6789e-5 (−9.690e-5); ψ₄ (2,2) at r = 2.4 1.02082e-4 → 4.7886e-5
-    (4.788e-5); E_rad 1.7435e-9 → 3.8106e-10 (3.836e-10). The values from the formula were computed after the new ones were known.
-  - Regression references are not recorded yet. Predicted for 0.15: `r1` E_rad 0.034142 → 0.034341, J_z_rad 0.24593 → 0.24590; `headon` E_rad_r10 1.5941e-4 → 1.0790e-4.
 - **`roemer waves` lost energy where the (2,2) mode does not radiate**, as in a head-on collision along z: its default cut-off ω₀ came from that mode's noise and was too high. On a model wave
   sampled every 0.25 to 1.0 it was 4 to 17 times too high, and 36 to 95 % of the energy was missing. It now comes from the strongest mode when (2,2) stays below a tenth of it. Waves with a (2,2) mode give the
-  same numbers as before. A run too short for its radii gave E = J_z = 0 at infinity; it now gives none. The command and Python (`Waves.notes`) also say when a wave has not come and gone within the run, when ω₀ lies
-  high for the spectrum, and when the samples have a gap.
-- **`constraints` in a periodic box without cosmology was always 0:** its shell held no point. The norms are now over every point.
-- **Whatever ends a run, its output says so.** After an error of an observer, of moving or tracked boxes, of a checkpoint, or of a step in generalized harmonic form or scalar–Gauss–Bonnet gravity
-  there was no output at all, or an older run's. Now it holds the rows until then and `result` = "failed at t = …".
-- **Ψ₄ on spheres close to a box's face was too small.** Ψ₄ is computed up to 5 points from a box's face and is zero beyond, and `waves` took each sphere on the finest box with 3 cells to
-  spare, so that the interpolation mixed in zeros. On an exact wave the (2,0) mode was 3 to 9 % too small at 4 cells and up to 27 % at 3, with a false (4,0) mode; from 6 cells on the face has no effect, and what is left is the grid's own error (at most 0.15 % at 6 cells with h = 0.1). Each sphere now lies on
-  the finest box with 6 cells to spare. Outputs with a radius less than 6 cells inside a box's face should be computed again. The ADM mass on a sphere less than 4 cells from the face had the same fault.
-- **A solve that did not converge is an error** for Bowen–York data, for charged and electromagnetic initial data, on the processor and on the card, and for the initial data of the two extensions. It was used as
-  if it had; a field that was not a number even counted as solved.
-- **What was silent is said:** the reason of a failure when the output cannot be written either; a failure ring that cannot be fetched from the card; an output that `roemer run` replaces; run
-  files that `roemer convert` has nothing to do for; the files that `roemer testbed` cannot write; jobs that `roemer cluster` cannot read;
-  why a graphics card cannot be used; a tracked star in which no matter is found any more; optical depths that did not converge at the start; imported ε and Y_e that differ from the equation of
-  state's by more than `eos_tolerance`; a gap in the samples that `roemer cce` reads (also as `warning` in its output); samples of `roemer waves` too coarse for the wave; densities at which a table holds no Y_e in β-equilibrium;
-  parts of a source outside the bins of `RadiationIntegral` (`outside_bins`). `roemer check` prints what the run's log says before the first step.
-
-### Added
-- **`roemer waves` gives the waves at infinity from each single sphere** by the published correction for finite radius (Nakano et al. 2015), at orders 1 and 2, beside the
-  polynomial in 1/R; `--method formula` writes them with `--out`. On a wave with a known answer that has an equal-mass binary's modes it is within 0.5 % in energy and angular momentum from r = 30M (up to 3 % if l = 3 and 4 are strong at low frequency), where the
-  polynomial of order 1 from r = 30, 40 and 50M is more than 4 % too high in energy.
-- **`roemer waves` and `nr.waves` note what makes their numbers less certain**: spheres that disagree, a polynomial over radii less than a factor of two apart, too few samples per period,
-  a record that ends during the wave.
-- **`[evolution] dissipation_weight = "sqrt-chi"`** multiplies the Kreiss–Oliger dissipation by √χ at every point (arXiv:2404.01137, Eq. 20), so that it fades out inside a black hole. A repair for
-  holes with too few cells, which the dissipation of χ and γ̃ᵢⱼ sets in motion: in our tests a hole at rest with 8 cells per mass moved by 0.004 in t = 100 instead of 0.18, one with 6.4 cells and dissipation 0.5 by 0.006 in
-  t = 40 instead of 1.8. With 4 cells the hole still starts, and **the advice of at least 10 cells per mass stays**. Its effect on the waves, on the noise at the edges of refinement boxes and on a binary is not measured yet.
-  Off by default; without it results and checkpoints are unchanged. It also weights the shift-weighted dissipation and the dissipation of electromagnetic, scalar and Proca fields. On the processor, the GPU, several cards and
-  with RAM expansion (cards in emulation only); refused by name with `cowling = true`, without a dissipation, and with `formulation = "gh"` and `"sgb"`. `roemer testbed --dissipation-weight sqrt-chi`; in code `Z4cParams::with_dissipation_weight`.
-- **Warnings for black holes that may start to move by themselves**, from `roemer check` and in the log at the start of a run: a puncture (`punctures`, `xcts`) with fewer than 10 cells of the finest spacing around it per mass, and
-  a dissipation above 0.1 without `dissipation_weight = "sqrt-chi"`. Nothing is refused.
-- **Constraint damping divided by the lapse:** `[evolution.damping] divide_by_lapse = true` puts κ₁/α in the place of κ₁ (Alic et al. 2013,
-  arXiv:1307.7391), so the constraints are damped at the same rate inside a black hole and where the lapse is large. Off by default; without it results
-  and checkpoints are unchanged. For Z4c, CCZ4 and Z4cc in every kind of run, on the processor, on a card and on several (the cards in emulation only); refused by
-  name with BSSN, and with `kappa1 = 0`. `roemer testbed --divide-by-lapse true`; in code `Z4cParams::with_damping_divided_by_lapse`.
-- **A warning when the constraint damping is too strong for the time step**, from `roemer check` and, once, in the log of the run if its lapse grows that large.
-  When the damping passes the limit of the time integrator the run stops and says so; such runs ended with values that are not finite and gave no reason.
-- **A run says where the floor of χ acts.** The evolution uses χ = 10⁻⁶ where χ is smaller. This is meant for the points next to a puncture, but it also changes, without a word, any
-  spacetime in which χ falls everywhere. The log now says it once and the output's attribute `chi_floor`
-  counts it (`spacetime::chi_floor`); `roemer testbed` prints it and writes it to the provenance file.
+  same numbers as before. A run too short for its radii gave E = J_z = 0 at infinity; it now gives none.
 - **A universe can grow by more than a factor of 1000.** χ = 1/a² fell below the floor of 10⁻⁶ there, and the scale factor was 1 % wrong at 1100 and 68 % at 1500, without a word. In
   cosmological runs the floor is now 10⁻⁶/a_ref² and follows the expansion, and the radiation fluid, which had none, takes the same one (`CosmoGauge::chi_floor`). A homogeneous
   universe is right to 2.8·10⁻⁴ at a = 10⁴. Results below a = 1000 are unchanged, except at a point where χ itself is below 10⁻⁶. All other runs keep their floor. On cards tested in emulation only.
+- **A solve that did not converge is an error** for Bowen–York data, for charged and electromagnetic initial data, on the processor and on the card, and for the initial data of the two extensions. It was used as
+  if it had; a field that was not a number even counted as solved.
+- **Whatever ends a run, its output says so.** After an error of an observer, of moving or tracked boxes, of a checkpoint, or of a step in generalized harmonic form or scalar–Gauss–Bonnet gravity
+  there was no output at all, or an older run's. Now it holds the rows until then and `result` = "failed at t = …".
+- **What was silent is said:** the reason of a failure when the output cannot be written either; a failure ring that cannot be fetched from the card; an output that `roemer run` replaces; run
+  files that `roemer convert` has nothing to do for; the files that `roemer testbed` cannot write; jobs that `roemer cluster` cannot read;
+  why a graphics card cannot be used; a tracked star in which no matter is found any more; optical depths that did not converge at the start; imported ε and Y_e that differ from the equation of
+  state's by more than `eos_tolerance`; a gap in the samples that `roemer cce` reads (also as `warning` in its output); densities at which a table holds no Y_e in β-equilibrium;
+  parts of a source outside the bins of `RadiationIntegral` (`outside_bins`). `roemer check` prints what the run's log says before the first step.
+- **Names of columns that an output cannot give back** (with a comma or a slash, empty, or there twice) are refused before a run's first step. Such a file was
+  written, and could not be read.
+
+### Added: one run on several cards and on two computers
+- **One run on several graphics cards, also on those of two computers.** `[device] gpus = 2` (or `roemer run --gpus`) cuts the boxes of a run into blocks and shares
+  them among the cards of one computer. `[device] computers` (or `--computers`) adds the card of a second computer, on which `roemer assist` waits; black holes and Maxwell fields only.
+  The values are those of one card, to the last bit, and a checkpoint resumes on any number of cards or on the processor. If the cable passes nothing for 10 seconds, both computers end the run, which goes on from its checkpoint on one or both.
+  The connection is not encrypted. In the library: `multi::BlockedTree`, `multi::pair`.
+  - *Measured on an RTX 4090 with an RX 9070 XT in a second computer, over a cable:* black-hole boxes that move and merge gave the values of the RTX 4090 alone, to the last bit. Against the RTX 4090 alone the two were about 1.5 times as fast for a box with 193 points
+    per side and 1.6 times for one with 289 and for the boxes of a small binary; a box with 97 points was slower. Boxes with 62 million points, refused on the RTX 4090 alone, ran for three coarse steps on both. The times are
+    rough: the first computer's processor was busy with other work. When the cable was pulled out by hand, the two ended after 10.0 and 9.7 seconds, and the run went on from its checkpoint on the RTX 4090 to the same values.
+  - *In emulation only:* several cards in one computer, and every kind of run in the next three entries. Their speed is unknown.
+- **Boson stars, Proca stars and light on several cards of one computer**, as black holes; `BlockedTree::with_matter` takes a matter model of your own.
+- **Stars on refinement trees on several cards of one computer**, with boxes that move and merge, magnetic fields,
+  neutrinos (leakage and M1), tabulated equations of state, excision and the failure ring. In tests that emulate one to three cards, 0 values differ from one card and from the
+  processor. RAM expansion, and stars on one level with neither a magnetic field nor a table, still run on one card only and are refused by name.
+  In the library: `numerical_relativity_gpu::multi::BlockedFluidTree`; `run::runner::RefinedFluidStepper` has a new function `describe`, with a default.
+- **A cosmological run on several cards of one computer:** the periodic box is cut into blocks. In tests that
+  emulate one to four cards, 0 values differ from one card and from the processor. In the library: `numerical_relativity_gpu::multi::BlockedPeriodic`.
+- **A run on several cards measures what it is planned with.** At its start it times each card, the copies
+  between cards and the cable between two computers, and asks for the free memory of cards and processor. From these it chooses the cuts, each card's share, and the
+  levels left whole on one card. The log and `roemer check` list every number with its source and say what limits the run: GPU speed,
+  GPU memory, copies between cards, the network, or processor memory. `roemer check --gpus N` also prints the blocks and the memory on each card. The choice never changes a result.
+  If the timings of a card scatter, the log warns that other work may be using it, and no card is left without a part unless that is quicker by more than 10 %.
+  - *How good the predictions are:* on single cards within 3 % of the measured step for a binary's boxes, and up to 13 % too short for one large box. On two computers, with rough times, 3 to 4 % too short for large boxes and a large binary, and 26 % for a small box. Several
+    cards in one computer, and matter, have not been compared.
+- **The refinement levels are cut together.** A coarse block and the finer blocks over the
+  same place stay on the same card as far as that saves time, also for cards of unequal speed, and a level or a box stays whole on one
+  card where sending would cost more than sharing saves. What still travels between levels does so while the cards compute, and
+  one of the three states that a finer level needs from its parent is no longer sent at all.
+- **`[device] machine`** sets any of the measured numbers, in the run file or from a file; **`roemer check --measure FILE`** writes the
+  measured ones, so that runs can be planned for machines one does not have. Neither is part of a checkpoint's identity.
+- **Too little memory is said before the initial data.** `roemer run` on GPUs works out from the run file what the run needs of the cards and the processors, on
+  one card, several, or another computer, and stops with the bytes needed and free if it cannot fit; if it may not (merged or adaptive boxes), it warns. `roemer check`
+  says the same. Where the same boxes would fit one card in blocks, the message names the `block_points` to set (tried on an RTX 4090 with 289 points per side). Not for the generalized harmonic system and
+  scalar–Gauss–Bonnet runs. In the library: `run::runner::Backend::room_for` (does nothing unless a backend implements it).
+
+### Added: waves, options of the evolution, warnings
+- **`roemer waves` gives the waves at infinity from each single sphere** by the published correction for finite radius (Nakano et al. 2015), at orders 1 and 2, beside the
+  polynomial in 1/R; `--method formula` writes them with `--out`. On a wave with a known answer that has an equal-mass binary's modes it is within 0.5 % in energy and angular momentum from r = 30M (up to 3 % if l = 3 and 4 are strong at low frequency), where the
+  polynomial of order 1 from r = 30, 40 and 50M is more than 4 % too high in energy.
+- **`roemer waves` and `nr.waves` note what makes their numbers less certain** (`Waves.notes` in Python): spheres that disagree, a polynomial over radii less than a factor of two apart, too few samples per period,
+  a gap in the samples, an ω₀ that lies high for the spectrum, and a wave that has not come and gone within the run.
+- **Four options of the evolution, all off by default.** Without them every result and checkpoint is unchanged. They work in every kind of run of the formulations they name, on the processor, the GPU and several cards, and all but
+  `divide_by_lapse` are also tested with RAM expansion; on cards all four are tested in emulation only. Each is refused by name where it has no meaning (`cowling = true`, `formulation = "gh"` and `"sgb"`, and as said).
+  - **`[evolution] impose_algebraic_constraints = true`** imposes det γ̃ = 1 and tr Ã = 0, the algebraic constraints of the conformal variables, after every
+    step, for all four formulations. γ̃ is rescaled and the trace taken out of Ã; χ and K̂ are not changed. `roemer testbed ... --impose-algebraic-constraints true`; in code
+    `Z4cParams::with_impose_algebraic_constraints` and `testbeds::run_with`.
+  - **`[evolution] dissipation_weight = "sqrt-chi"`** multiplies the Kreiss–Oliger dissipation by √χ at every point (arXiv:2404.01137, Eq. 20), so that it fades out inside a black hole; for all four formulations. A repair for
+    holes with too few cells, which the dissipation can set in motion: in our tests a hole at rest with 8 cells per mass moved by 0.004 in t = 100 instead of 0.18, one with 6.4 cells and dissipation 0.5 by 0.006 in
+    t = 40 instead of 1.8. With 4 cells the hole still starts, and **the advice of at least 10 cells per mass stays**. Its effect on the waves, on the noise at the edges of refinement boxes and on a binary is not measured yet.
+    It also weights the shift-weighted dissipation and the dissipation of electromagnetic, scalar and Proca fields. Also refused without a dissipation. `roemer testbed --dissipation-weight sqrt-chi`; in code `Z4cParams::with_dissipation_weight`.
+  - **`[evolution.damping] divide_by_lapse = true`** puts κ₁/α in the place of κ₁ (Alic et al. 2013, arXiv:1307.7391), so that the constraints are damped at the same rate inside a black hole and where the lapse is large.
+    For Z4c, CCZ4 and Z4cc; refused with BSSN and with `kappa1 = 0`. `roemer testbed --divide-by-lapse true`; in code `Z4cParams::with_damping_divided_by_lapse`.
+  - **`[evolution] ricci_gamma = "from-metric"`**, for Z4c, takes the Γ̃ᵏ computed from the conformal metric in the one term of the conformal Ricci
+    tensor that has Γ̃ᵏ without a derivative, as Bernuzzi & Hilditch 2010, Cao & Hilditch 2012 and Hilditch et al. 2013 print it. The default is still the evolved Γ̃ᵏ. For the gauge wave of amplitude 0.1 the error with the published
+    form is about six times the default's after 50 crossing times (root mean square; the largest error is about seven times; `verification/published-ricci/`). `roemer testbed --ricci-gamma from-metric`; in code `Z4cParams::with_ricci_gamma`.
+- **Warnings for black holes that may start to move by themselves**, from `roemer check` and in the log at the start of a run: a puncture (`punctures`, `xcts`) with fewer than 10 cells of the finest spacing around it per mass, and
+  a dissipation above 0.1 without `dissipation_weight = "sqrt-chi"`. Nothing is refused.
+- **A warning when the constraint damping is too strong for the time step**, from `roemer check` and, once, in the log of the run if its lapse grows that large.
+  When the damping passes the limit of the time integrator the run stops and says so; such runs ended with values that are not finite and gave no reason.
+- **A run says where the floor of χ acts.** The evolution uses χ = 10⁻⁶ where χ is smaller. This is meant for the points next to a puncture, but it also changes any
+  spacetime in which χ falls everywhere. The log now says it once and the output's attribute `chi_floor`
+  counts it (`spacetime::chi_floor`); `roemer testbed` prints it and writes it to the provenance file.
 - **A cosmological run says when its time step does not follow the expansion.** With `[cosmology] hubble_courant = 0.1` the scale factor was 3 % wrong at 100 and 54 % at 600,
   without a word. `roemer check`, and the run at its start, now step one point of a homogeneous universe with the run's own time steps and compare it with the exact solution
   (milliseconds). Above 10⁻³ in the scale factor or the Hubble rate they warn, with a `hubble_courant` that is good, and the output has the attribute `background_error`. Results are unchanged;
-  the default 0.01 is good. In code `cosmology::background`.
-- **`[evolution] impose_algebraic_constraints = true`** imposes det γ̃ = 1 and tr Ã = 0, the algebraic constraints of the conformal variables, after every
-  step (off by default; without it every result is identical to the last bit). For Z4c, CCZ4, Z4cc and BSSN on one grid and refined levels, in vacuum and with matter, on the
-  processor and the GPU, several cards and RAM expansion included. γ̃ is rescaled and the trace taken out of Ã; χ and K̂ are not changed. In code
-  `Z4cParams::with_impose_algebraic_constraints`; for the testbeds `roemer testbed ... --impose-algebraic-constraints true` and `testbeds::run_with`. Refused by name with
-  `cowling = true` and with `formulation = "gh"` and `"sgb"`. Tested on cards in emulation only.
+  the default 0.01 is good up to a scale factor of about 1700. In code `cosmology::background`.
+
+### Added: formats and the interface
 - **HDF5 outputs say their format:** the root attribute `output_format = 1` in a run's output, in the files of a `fields` observer and in failure snapshots.
   A file of a later format is refused with the reason; files without the attribute are read as before.
-- **Names of columns that an output cannot give back** (with a comma or a slash, empty, or there twice) are refused before a run's first step. Until now such a file was
-  written, and could not be read.
-- **Python: `ExtensionError`**, for extensions built into the module that cannot be registered together; until now a plain `RoemerError`, which still catches it.
-- **The published Ricci term of Z4c as an option:** `[evolution] ricci_gamma = "from-metric"` takes the Γ̃ᵏ computed from the conformal metric in the one term of the conformal Ricci
-  tensor that has Γ̃ᵏ without a derivative, as Bernuzzi & Hilditch 2010, Cao & Hilditch 2012 and Hilditch et al. 2013 print it. The default is still the evolved Γ̃ᵏ, and without the
-  key every result is identical to the last bit. For the gauge wave of amplitude 0.1 the two forms differ by a factor of about seven in the error (`verification/paper_numbers.md`). For
-  Z4c in every kind of run, on the processor and the GPU, several cards and RAM expansion included (on cards in emulation only); refused by name with BSSN, CCZ4, Z4cc, `"gh"`,
-  `"sgb"` and `cowling = true`. `roemer testbed --ricci-gamma from-metric`; in code `Z4cParams::with_ricci_gamma`.
-- **One run on several graphics cards, also on those of two computers.** `[device] gpus = 2` (or `roemer run --gpus`) cuts the boxes of a run with black holes into blocks and shares
-  them among the cards of one computer (tested in emulation only). `[device] computers` (or `--computers`) adds the card of a second computer, on which `roemer assist` waits; black holes and Maxwell fields only.
-  The values are those of one card, to the last bit. On an RTX 4090 with an RX 9070 XT over a cable, large boxes ran about 1.5 to 1.6 times as fast as on the RTX 4090 alone, and a small box slower.
-  If the cable is cut, both computers end within 15 seconds, and the run goes on from its checkpoint on one or both. The connection is not encrypted. In the library: `multi::BlockedTree`, `multi::pair`.
-- **A run on several cards measures what it is planned with** (its predictions compared with measured steps: on single cards within 3 % for a binary's boxes and up to 13 % too short for one large box; on two computers, roughly, 3 to 4 % too short for large boxes and a large binary, 26 % for a small box). At its start it times each card, the copies
-  between cards and the cable between two computers, and asks for the free memory of cards and processor. From these it chooses the cuts, each card's share, and the
-  levels left whole on one card. The log and `roemer check` list every number with its source and say what limits the run: GPU speed,
-  GPU memory, copies between cards, the network, or processor memory. Too little memory is an error before the first step. The choice never changes a result.
-  If the timings of a card scatter, the log warns that other work may be using it, and no card is left without a part unless that is quicker by more than 10 %.
-- **Too little memory is said before the initial data.** `roemer run` on GPUs works out from the run file what the run needs of the cards and the processors, also on
-  one card and on another computer, and stops with the bytes needed and free if it cannot fit; if it may not (merged or adaptive boxes), it warns. `roemer check`
-  says the same. Where the same boxes would fit one card in blocks, the message names the `block_points` to set (tried on an RTX 4090 with 289 points per side). Not for the generalized harmonic system and
-  scalar–Gauss–Bonnet runs. In the library: `run::runner::Backend::room_for` (does nothing unless a backend implements it).
-- **`[device] machine`** sets any of these numbers, in the run file or from a file; **`roemer check --measure FILE`** writes the
-  measured ones, so that runs can be planned for machines one does not have. Neither is part of a checkpoint's identity.
-- **Runs on several cards: the refinement levels are cut together** (values the same to the last bit on an RTX 4090 and an RX 9070 XT in two computers, also where boxes move and merge; several cards in one computer in emulation only). A coarse block and the finer blocks over the
-  same place stay on the same card as far as that saves time, also for cards of unequal speed, and a level or a box stays whole on one
-  card where sending would cost more than sharing saves. What still travels between levels does so while the cards compute, and
-  one of the three states that a finer level needs from its parent is no longer sent at all. The choice never changes a result.
-- **Boson stars, Proca stars and light on several cards** (`[device] gpus`; tested in emulation only), as black holes already; `BlockedTree::with_matter`
-  takes a matter model of your own.
-- **A cosmological run on several cards of one computer** (`[device] gpus`, `roemer run --gpus`): the periodic box is cut into blocks. In tests that
-  emulate one to four cards, 0 values differ from one card and from the processor, and a run stopped on one number of cards resumes on another or on
-  the processor. The cards are measured as above, and `roemer check --gpus N` prints
-  their numbers, the blocks and the memory on each card. It has not run on real cards yet, so its speed is unknown.
-  In the library: `numerical_relativity_gpu::multi::BlockedPeriodic`.
-- **Stars on refinement trees on several cards of one computer** (`[device] gpus`, `roemer run --gpus`), with boxes that move and merge, magnetic fields,
-  neutrinos (leakage and M1), tabulated equations of state, excision and the failure ring. In tests that emulate one to three cards, 0 values differ from one card and from the
-  processor, and a run stopped on one number of cards resumes on another or on the processor. `roemer check --gpus N` prints the blocks and
-  the memory on each card, with the numbers of the cards, which are measured as above. RAM expansion, and stars on one level with neither a magnetic field nor a table, still run on one card only and are refused by name.
-  It has not run on real cards yet, so its speed is unknown. In the library: `numerical_relativity_gpu::multi::BlockedFluidTree`;
-  `run::runner::RefinedFluidStepper` has a new function `describe`, with a default.
-
+- **Python: `ExtensionError`**, for extensions built into the module that cannot be registered together; this was a plain `RoemerError`, which still catches it.
 - **What users depend on is recorded and compared:** the keys and defaults of run files, the program's commands and options, checkpoint and output formats, the
   Python package and the public Rust items are kept as lists in `tools/stable-interface/recorded`. A test fails on any difference and names what would break a user.
 
@@ -180,8 +186,31 @@ All notable changes are recorded here. The format follows
 - The automatic checks also build the core and the library `roemer` without the feature `internals`, as a program that depends on them alone gets them.
 
 ### Known limitations
+- **Several cards and two computers.** Two computers: tested with one RTX 4090 and one RX 9070 XT, for black holes only. Several cards in one computer, and stars of fluid, boson and Proca stars, light and cosmology on several cards, have
+  not run on real cards. That `roemer assist --again` waits for its address after the cable was out is tested with a stand-in, not with a cable. RAM expansion runs on one card only.
 - **A star run on several cards does not count the ghost cells that fall back to a lower order** in the `"mc"` prolongation; its log says so at the end. On one card and on the
   processor they are counted. A run that was on several cards for a part of its time and ends on one counts from then on, and says from when. The results are the same.
+- **No comparison with a paper changes its verdict in this release.** What failed in 0.14 still counts as failed; with the new options some of the tests in empty space meet their marks
+  (`verification/algebraic-constraints/README.md`), which counts only after a new run.
+  - *A star in equilibrium drifts:* its central density changes by up to 4.3 % in 4.9 ms (3 % allowed). *An unstable star that migrates* bounces too weakly.
+  - *The binary neutron-star merger* misses its merger time and frequency, and the times at three resolutions do not converge. *The magnetised merger* fails the merger time and the growth of the magnetic energy; do not rely on either.
+  - *Waves extrapolated to infinity with the polynomial* from spheres at r ≤ 50M: expect about 5 % error in the energy and 10 % in the angular momentum. The formula for one sphere (above) and `roemer cce` do better.
+  - *The magnetised star at rest* loses magnetic energy that does not shrink with the spacing as the check asks.
+  - *Head-on collision of two black holes* (Sperhake et al. 2011): TO FILL (the verdict, if it is there by the release; else "not judged").
+  - *Boson-star collisions* are not compared with the paper, whose resolution needs about 150 GB.
+  - *The tests in empty space* that failed (noise on flat space, gauge waves in the puncture gauge, the Gowdy spacetimes) and the printed digits of boson and Proca stars: the guide, [Standard benchmarks](docs/guide/src/benchmarks.md).
+- **The outer boundary makes a spurious magnetic field in magnetised runs,** with both settings of `[fluid] a_outer`. Keep the matter and its field well inside the box, with the boundary farther away than light travels during the run if you can.
+- **A black hole that is resolved too coarsely can start to move by itself.** Use at least 10 cells of the finest spacing per mass, better 12, and look at the track of a hole that should be at rest. There is now a warning, and an option that weakens the
+  drive (`dissipation_weight`); the cause is not removed.
+- **A hole off the grid's centre moves towards the centre,** by 6 % of its distance in t = 40 with the boundary at 12: the outer boundary causes it. Put a single hole at the middle of the grid, or the boundary farther away than light travels during the run.
+- **Short waves are trapped in refined boxes** and show at high l in the extracted waves. On flat space they can grow slowly by themselves; that they do so on a binary is likely, not shown.
+- **Ψ₄ at a finite radius is still not its value at infinity:** it is larger by 1/(1 − 2M/R), 7 % at r = 30M. `roemer waves` and `roemer cce` give the values at infinity.
+- **CCE** is compared with one published simulation, the memory passes at one worldtube only (r = 30), and the BMS frame is not fixed. **Superradiance** passes at one configuration, narrowly, and runs from a program, not from a run file.
+- **Black-hole excision works for holes at rest only;** spins above 0.7M are untested. Scalar–Gauss–Bonnet gravity needs a weak coupling and one hole at rest.
+- **Hyperboloidal slices and the FLRW exterior of cosmology are experimental.** Cosmology has no refined grids, no dust and no branching from a checkpoint.
+- **RAM expansion** in run files is for stars on refined grids only. **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module
+  cannot run those. **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`.
+- **What ran on a real card with this version:** TO FILL (RTX 4090: GPU suite with the ignored tests, golden runs, run files on both devices, release integration test; RX 9070 XT: all GPU tests; both computers: `benchmarks/release_records/0.15.0.json`).
 
 ## [0.14.0] — 2026-12-23
 
