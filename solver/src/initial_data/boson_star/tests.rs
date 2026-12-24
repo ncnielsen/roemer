@@ -72,8 +72,8 @@ fn thin_wall_and_strongly_interacting_stars() {
     let strong = |lambda| Potential::SelfInteracting { lambda };
     let cases = [(soli(0.1), 0.08), (soli(0.1), 0.1), (soli(0.08), 0.096), (soli(0.07), 0.0532), (soli(0.05), 0.04), (strong(1257.0), 0.4), (strong(2500.0), 0.03545), (strong(5000.0), 0.05), (strong(1e4), 0.03)];
     for (pot, a) in cases {
-        let s = BosonStar::solve(pot, a, SolveOptions { dr: 2e-3, ..Default::default() }).unwrap();
-        let fine = BosonStar::solve(pot, a, SolveOptions::default()).unwrap();
+        let s = BosonStar::solve(pot, a, SolveOptions::default()).unwrap();
+        let fine = BosonStar::solve(pot, a, SolveOptions { dr: 5e-4, ..Default::default() }).unwrap();
         let komar = rel(komar_mass(&fine), fine.mass);
         println!("{pot:?} A_ctr = {a}: ω = {:.6}, M = {:.6}, N = {:.6}, r99 = {:.4}; dr/2: ΔM/M = {:.1e}, Δr99/r99 = {:.1e}; mass from the matter: {komar:.1e}", fine.omega, fine.mass, fine.number, fine.r99, rel(s.mass, fine.mass), rel(s.r99, fine.r99));
         assert!(rel(s.mass, fine.mass) < 1e-7 && rel(s.omega, fine.omega) < 1e-7 && rel(s.number, fine.number) < 1e-7 && rel(s.r99, fine.r99) < 1e-5);
