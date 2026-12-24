@@ -66,7 +66,8 @@ From Python, the same compiled code runs run files and reads their results: see 
 
 The core crate is grouped into a few modules. The short paths on this page (`z4c::Z4cParams`,
 `eos::Eos`, `runfile::parse`) are relative to their group. Parts marked *experimental* run but are not yet
-validated against their published references:
+compared with published results. For the other parts the [Verification](https://numericalsolution.com/verification.html)
+pages show which comparisons passed and which failed:
 
 | Module | What is in it |
 |---|---|
