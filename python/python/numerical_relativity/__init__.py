@@ -423,7 +423,6 @@ class Waves:
     u: Optional[np.ndarray] = field(default=None, repr=False)
     psi4: Optional[Dict[Tuple[int, int], np.ndarray]] = field(default=None, repr=False)
     strain: Optional[Dict[Tuple[int, int], np.ndarray]] = field(default=None, repr=False)
-    notes: List[str] = field(default_factory=list)
 
 
 def waves(
