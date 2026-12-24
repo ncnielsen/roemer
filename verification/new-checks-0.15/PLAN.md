@@ -152,5 +152,5 @@ The old rows of `../ten-checks/README.md` stay "failed".
 
 - The noise of samples 1 to 3 at ρ = 2 for two time steps (T = 0.004): size and fields as sample 0. The time per step on the linear wave, a test that is not judged here, to T = 20.
 - `judge.py` on the **old** outputs of 23 December (check 1 for Z4c, checks 2 to 4 where they exist): it gives the numbers recorded in `../ten-checks/results/` and `../algebraic-constraints/`. This is where two known numbers quoted above were read for the first time (the paper's set-up at one spacing each); no mark was changed after it.
-- `run.sh` in a copy of the repository with a list of tiny runs.
+- `run.sh` in a copy of the repository with 48 tiny runs at ρ = 1 (noise to T = 0.01, Gowdy and waves to T = 1): refusal when something is not committed or when it already runs, and going on after a stop. The judge calls all of them not judged; none reaches a time at which a mark stands.
 - Not one of the 138 runs has been made with the code to be judged.
