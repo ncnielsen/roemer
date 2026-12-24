@@ -1,0 +1,61 @@
+# The blind binary of ../PLAN.md: mass ratio 2, no spins. Separation 7.040 M_ADM and J = 0.7870 M_ADM^2 from Berti et al. 2007
+# (Phys. Rev. D 76, 064034, arXiv:gr-qc/0703053), Table II, row q = 1.99, D/M = 7.040: about 1.9 orbits, common horizon at 217.5 M_ADM.
+# Masses of the punctures' own ends 2/3 and 1/3 (sum 1), M_ADM = 0.9878642, centre of mass at the origin, momenta J/D = 0.110433.
+# Grid: binary_r1f.toml with one more level, because the smaller hole has 0.33 and not 0.505: finest 4/3/128, 32 points per M2 (R1f: 24).
+format = 3
+[grid]
+spacing = 1.3333333333333333
+points = 121
+levels = 8
+[grid.chains]
+from = 4
+points = 69
+[initial_data]
+kind = "punctures"
+solver = "spectral"
+[[initial_data.puncture]]
+mass = 0.6492319
+position = [2.318188, 0.0, 0.0]
+momentum = [0.0, 0.110433, 0.0]
+[[initial_data.puncture]]
+mass = 0.3147880
+position = [-4.636376, 0.0, 0.0]
+momentum = [0.0, -0.110433, 0.0]
+[gauge]
+initial = "pre-collapsed"
+[evolution]
+t_end = 310.0
+[device]
+kind = "gpu"
+[[observe]]
+kind = "track"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 2.0
+puncture = 1
+level = 6
+r0 = 0.4
+[[observe]]
+kind = "horizon"
+every = 2.0
+puncture = 2
+level = 7
+r0 = 0.2
+[[observe]]
+kind = "horizon"
+every = 2.0
+level = 5
+r0 = 1.0
+l_max = 8
+[[observe]]
+kind = "waves"
+every = 1.0
+radii = [30.0, 40.0, 50.0]
+l_max = 4
+[[observe]]
+kind = "constraints"
+every = 10.0
+level = 4
+r_in = 5.0
+r_out = 8.0
