@@ -194,15 +194,15 @@ result without a word are mended, refused or warned of. The Rust library shows w
   not run on real cards. That `roemer assist --again` waits for its address after the cable was out is tested with a stand-in, not with a cable. RAM expansion runs on one card only.
 - **A star run on several cards does not count the ghost cells that fall back to a lower order** in the `"mc"` prolongation; its log says so at the end. On one card and on the
   processor they are counted. A run that was on several cards for a part of its time and ends on one counts from then on, and says from when. The results are the same.
-- **No comparison with a paper changes its verdict in this release.** What failed in 0.14 still counts as failed; with the new options some of the tests in empty space meet their marks
-  (`verification/algebraic-constraints/README.md`), which counts only after a new run.
+- **No comparison with a paper changes its verdict in this release.** What failed in 0.14 still counts as failed. Noise on flat space meets its old marks with
+  `impose_algebraic_constraints`, which is off by default; without the option the check still fails (`verification/new-checks-0.15/README.md`).
   - *A star in equilibrium drifts:* its central density changes by up to 4.3 % in 4.9 ms (3 % allowed). *An unstable star that migrates* bounces too weakly.
   - *The binary neutron-star merger* misses its merger time and frequency, and the times at three resolutions do not converge. *The magnetised merger* fails the merger time and the growth of the magnetic energy; do not rely on either.
   - *Waves extrapolated to infinity with the polynomial* from spheres at r ≤ 50M: expect about 5 % error in the energy and 10 % in the angular momentum. The formula for one sphere (above) and `roemer cce` do better.
   - *The magnetised star at rest* loses magnetic energy that does not shrink with the spacing as the check asks.
   - *Head-on collision of two black holes* (Sperhake et al. 2011): TO FILL (the verdict, if it is there by the release; else "not judged").
   - *Boson-star collisions* are not compared with the paper, whose resolution needs about 150 GB.
-  - *The tests in empty space* that failed (noise on flat space, gauge waves in the puncture gauge, the Gowdy spacetimes) and the printed digits of boson and Proca stars: the guide, [Standard benchmarks](docs/guide/src/benchmarks.md).
+  - *The tests in empty space* that failed (noise on flat space without the option above; gauge waves in the puncture gauge and both Gowdy spacetimes, which failed again in new runs) and the printed digits of boson and Proca stars: the guide, [Standard benchmarks](docs/guide/src/benchmarks.md).
 - **The outer boundary makes a spurious magnetic field in magnetised runs,** with the default of `[fluid] a_outer` and with `"fixed"`; the new `"gradient"` does not make it, but has not yet run on a real card or in a binary, and is off by default. Keep the matter and its field well inside the box, with the boundary farther away than light travels during the run if you can.
 - **A black hole that is resolved too coarsely can start to move by itself.** Use at least 10 cells of the finest spacing per mass, better 12, and look at the track of a hole that should be at rest. There is now a warning, and an option that weakens the
   drive (`dissipation_weight`); the cause is not removed.

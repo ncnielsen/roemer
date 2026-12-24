@@ -71,7 +71,12 @@ All times are rough: the first computer's processor was busy with other work.
 
 ## 5. Checks against papers
 
-The website counts 11 of 29 comparisons with papers as passed. This draft changes none of them. A replacement check counts only after a new run with 0.15's code that is judged by a mark committed before it (D81). Runs made and judged by the day of the release: TO FILL.
+The website counts 11 of 29 comparisons with papers as passed. This draft changes none of them. A replacement check counts only after a new run with 0.15's code that is judged by a mark committed before it (D81). Runs made and judged (`verification/new-checks-0.15`, 24 December 2026, on a laptop's processor):
+
+- Noise on flat space: passed with `impose_algebraic_constraints`, off by default; without it still failed.
+- Both Gowdy checks and the gauge waves in the puncture gauge: failed.
+
+Others by the day of the release: TO FILL.
 
 ## 6. Commands for the record
 

@@ -59,7 +59,7 @@ Judged against marks taken from the published runs, not every test passes. Know 
 - **Robust stability: the noise does grow.** No run crashes and the growth is not exponential, but without damping and
   dissipation the error of γ_xx rises from 1.4·10⁻⁹ at t = 10 to 1.6·10⁻⁶ at t = 1000 (Z4c, ρ = 1), eleven-fold between
   t = 500 and 1000 alone. The constraint norms stay small meanwhile, so look at the `error` column. The cause, shown at
-  ρ = 1, is the algebraic constraints ([below](#the-algebraic-constraints)).
+  ρ = 1, is the algebraic constraints ([below](#the-algebraic-constraints)). The check fails without the option that imposes them and passes with it.
 - **Expanding Gowdy ends early.** The runs stop being finite at t = 12 to 14 with the specified exact lapse (Gowdy time, which starts
   at 1; the output counts from 0), and are useless a little before. They end at t = 14, 16 and 17 (ρ = 1, 2, 4)
   with the algebraic slicing of Daverio et al., whose own runs reach t = 26 to 28 at ρ = 2 and 4. Until t = 10 the errors with that slicing are smaller than theirs. With `--every 10` the last line written is
@@ -67,14 +67,14 @@ Judged against marks taken from the published runs, not every test passes. Know 
   and the run ends where rate × time step passes the limit of RK4, 2.785. `roemer testbed` stops there and says so. With
   `--divide-by-lapse true` the rate no longer grows: with κ₁ = 1 at ρ = 1 the command's prescribed lapse takes the run past t = 14 instead of 11, and the algebraic slicing (`solver/examples/ten_checks_diagnosis.rs`) to t = 31 to 39. They are
   not accurate that long: at ρ = 2 the relative error of Z4c is 2 % at t = 23 and 90 % at t = 37. The Z4c runs end where χ falls below 10⁻⁶, the smallest value the
-  evolution uses.
+  evolution uses. The check fails with this option too (`verification/new-checks-0.15/README.md`).
 - **Gauge waves in the puncture gauge.** `--gauge puncture-ch` does not drive the wave to flat space, which is what Cao & Hilditch report of theirs. The results
   differ, and we do not know why. An independent program (flat space, 1+log slicing only) agrees with ours: the wave in the lapse
   survives. It also steepens, the faster the larger it is: at A = 0.1 it is smooth to t ≈ 95 and most likely becomes singular about
   t = 105 to 110. After that no grid follows it, and in our runs the lapse falls to zero everywhere at t ≈ 130 to 140, at every
-  resolution. Such a run goes on to t = 1000 without an error message, so check `alpha_max`.
+  resolution. Such a run goes on to t = 1000 without an error message, so check `alpha_max`. The check fails.
 - **Collapsing Gowdy with Z4c** converges at fourth order. Its errors are 2.0 to 2.6 times those that Daverio et al. print for
-  "Z4c", but [their Z4c is another system](#which-z4c). CCZ4's are 1.3 to 1.4 times theirs.
+  "Z4c", but [their Z4c is another system](#which-z4c). CCZ4's are 1.3 to 1.4 times theirs. The mark is 2, so the check fails.
 
 A run that lives to t = 1000 is not yet accurate: at ρ = 1 and A = 0.1 the error of the gauge wave is then larger than the wave.
 
@@ -149,7 +149,7 @@ roemer testbed robust-stability --rho 1,2,4 --impose-algebraic-constraints true 
 
 The short runs converge at fourth order with the option as they do without it, for all four formulations (`solver/tests/convergence_algebraic.rs`).
 In the long run the noise then grows only linearly or less: without damping and dissipation the error of γ_xx at t = 1000 is 2.7·10⁻⁸ instead of 1.6·10⁻⁶ (Z4c, ρ = 1), and between
-t = 500 and 1000 it grows at most two-fold instead of eleven-fold, at ρ = 1, 2 and 4, with Z4c and CCZ4. The other failures named above stay as they are with the option: expanding
+t = 500 and 1000 it grows at most two-fold instead of eleven-fold, at ρ = 1, 2 and 4, with Z4c and CCZ4. In new runs with three samples of the noise the test meets its marks with the option, and misses them without it (`verification/new-checks-0.15/README.md`). The other failures named above stay as they are with the option: expanding
 Gowdy ends at the same times, the gauge waves in the puncture gauge behave the same, and the errors of collapsing Gowdy change by 3 % at most (`verification/algebraic-constraints/README.md`).
 
 ## Results
