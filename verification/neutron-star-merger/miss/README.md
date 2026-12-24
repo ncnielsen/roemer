@@ -127,3 +127,22 @@ E1 and E2 differ in the spacing of the outer levels only (24 against 48; finest 
   nothing says any more that the planned series would meet marks 7a and 7d.
 - Limits: one pair, at a finest spacing of 0.75, twice N = 64's; a dependence that appears only on finer grids is not excluded. The waves are sampled every 12 in E2 and 6 in E1, and at r = 200 on spacings of 24 and 12.
 - Beside it, not judged: E1 merges 0.48 ms *earlier* than N = 64 (7.98 to 8.01), with η = 0.15 instead of 0.25 and half its finest resolution. E3 (E1 with η = 0.25) separates the two; E4 gives η alone.
+
+## Part D, the other runs: E3, E4, E5 (24 December 2026, 06:15)
+
+All five runs completed to t = 2496. Same tool, same rules.
+
+| merger time, ms | outer spacing | η | r = 200 | r = 100 |
+|---|---|---|---|---|
+| E4 | 24 | 0.05 | 7.362 | 7.372 |
+| E1 | 24 | 0.15 | 7.502 | 7.525 |
+| E3 | 24 | 0.25 | 7.619 | 7.637 |
+| E2 | 48 | 0.15 | 7.452 | 7.522 |
+| E5 | 48 | 0.05 | 7.373 | 7.436 |
+
+- **Outer spacing, second pair:** E5 − E4 = +0.011 ms (r = 100: +0.064). It is not the judged pair, but it says the same as E2 − E1, with η Δt small on the coarsest level: neither the outer spacing nor the damping's step there moves the merger by 0.1 ms.
+- **Shift damping: the prediction of amendment 2 is wrong.** It said later with *smaller* η, by 0.05 to 0.2 ms. The merger comes later with *larger* η: E3 − E4 = +0.257 ms (r = 100: +0.265), in two similar steps (+0.140, +0.117). The published trend (larger η merges earlier) is not seen here.
+  r²ω at t = 600 has the same order: E4 1.7 % above E1, E3 1.6 % below.
+- η is a choice of coordinates, so at infinite resolution the merger time cannot depend on it. The 0.26 ms are therefore an error of the grid at a finest spacing of 0.75, unless the reading of the time at finite radius depends on η; whether they shrink with the spacing was not measured.
+- **Finest level alone:** E3 (0.75) merges 0.36 to 0.39 ms *earlier* than N = 64 (7.98 to 8.01 ms, the same η). E predicted *later* by 0.36 ms or more: this prediction is wrong in sign too. (E3's boxes are a little smaller than those of N = 64, so the pair is not perfectly clean.)
+- The scatter of the old series stays unexplained: its runs share one η, so η alone does not explain it. Nothing here supports a prediction of what N = 96 and N = 128 would give. Check 7 stays failed; no mark moves.
