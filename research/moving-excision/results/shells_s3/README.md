@@ -110,3 +110,20 @@ On the same points on both grids (symmetric part, M/12 against M/16; "late" is 3
 | whole shell | 4.15 | 3.16 | 0.67, 0.48 | 1.77, −0.45 |
 | inside 1.7M | 4.22 | 3.37 | 0.70, 0.56 | 1.85, −0.38 |
 | outside 1.9M | 4.90 | 1.37 | 0.54, 0.21 | 1.72, −0.59 |
+
+## E3 on two finer grids (24 Dec 2026): missed on four grids, met on six
+
+Step B of [`docs/decision_s3_e3.md`](../../docs/decision_s3_e3.md): M/28 and M/32, nothing else changed, 100M, on the 32-thread machine. The miss on four grids stands. Judged by `tools/shell_s3_judge.py`.
+
+| | mark of B | metric error | constraint |
+|---|---|---|---|
+| ratio 80–100M to 30–50M, M/28 and M/32 | at most 2 | 0.981, 1.002 | 1.000, 1.001 |
+| errors on M/28, M/32 | metric on M/32 at most 5.3×10⁻⁶ | 2.22×10⁻⁶, 3.88×10⁻⁶ | 6.35×10⁻⁶, 4.48×10⁻⁶ |
+| order, least squares, M/12 to M/32 | at least 3 | 3.97 | 4.31 |
+| order, coarsest to finest | at least 3 | 3.32 | 4.11 |
+| order of neighbouring grids (reported) | – | 0.29, 9.98, −2.53, 12.73, −4.17 | 2.47, 6.50, 2.09, 7.37, 2.61 |
+| factor from the fitted line | named beyond 1.25 or below 0.8 | 0.73, 2.11, 0.55, 1.81, **0.47**, 1.39 | 0.82, **1.39**, 0.85, 1.28, 0.80, 1.00 |
+| order without the furthest grid | – | 3.50 (without M/28) | 4.13 (without M/16) |
+
+- **In the metric error every one of the six grids lies beyond the limits**, by turns below and above the line. The odd/even pattern was predicted before the runs (M/28 near 2×10⁻⁶, M/32 near 4.5×10⁻⁶) and is now seen over three pairs. Its cause is not known.
+- The order is right only when grids of the same kind are compared: 4.5 and 4.5 (M/12, 20, 28), 4.4 and 4.9 (M/16, 24, 32). An order taken from a few mixed grids depends on which ones are taken.

@@ -32,3 +32,22 @@ Prediction for B, before any run: if the odd/even pattern is real, M/28 comes ou
 ## Decision
 
 The Author, 24 December 2026: "Yes start B and then C if B favors it". B (M/28 and M/32) runs on iconia after the full tests of 0.15; C (the control E5, then E6) only if B meets both of its marks above. If B misses either: stop, as A.
+
+## Result of B (24 December 2026): E3 missed on four grids, met on six
+
+This is never to be read as "E3 passed". M/28 and M/32 are stable to 100M, and both marks of B are met:
+
+| | mark | metric error | constraint |
+|---|---|---|---|
+| order, least squares, six grids | at least 3 | 3.97 | 4.31 |
+| order, M/12 to M/32 | at least 3 | 3.32 | 4.11 |
+| error on M/32 | metric at most 5.3×10⁻⁶ | 3.88×10⁻⁶ | 4.48×10⁻⁶ |
+
+| Metric error | predicted before the run | found |
+|---|---|---|
+| M/28 | near 2×10⁻⁶ | 2.22×10⁻⁶ |
+| M/32 | near 4.5×10⁻⁶ | 3.88×10⁻⁶ |
+
+**The unevenness is confirmed over three pairs of grids and still unexplained.** The error is again larger on the finer grid of the new pair. With an odd number of steps across the shell (M/12, 20, 28) it falls at orders 4.5 and 4.5, with an even number (M/16, 24, 32) at 4.4 and 4.9; the even grids lie about three to four times higher.
+
+**So C starts, by the Author's decision above**, with the plan's own marks: [`run_C.sh`](../results/shells_s3/run_C.sh); points settled and open before the runs in [the plan](plan_shells_s3_rest.md), last section.
