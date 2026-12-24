@@ -1249,13 +1249,6 @@ impl Z4cGrid {
         let rmax = radii.iter().cloned().fold(0.0, f64::max);
         self.cube();
         let (lo, hi) = (self.deriv_range(0).start, self.deriv_range(0).end);
-        let idx: Vec<(usize, usize, usize)> = (lo..hi)
-            .flat_map(|a| (lo..hi).flat_map(move |b| (lo..hi).map(move |c| (a, b, c))))
-            .filter(|&(a, b, c)| {
-                let x = self.point(a, b, c);
-                x[0] * x[0] + x[1] * x[1] + x[2] * x[2] <= rmax * rmax
-            })
-            .collect();
         let dphi = |i: usize, k: usize| -> f64 {
             // ∂_i φ^k for φ = (−y, x, 0)
             match (i, k) {
@@ -1265,46 +1258,63 @@ impl Z4cGrid {
             }
         };
         let h3 = self.h * self.h * self.h;
-        idx.par_iter()
-            .map(|&(ix, iy, iz)| {
-                let x = self.point(ix, iy, iz);
-                let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
-                let (gamma, ginv, k, ktr, sqrtg) = self.adm_point(ix, iy, iz);
-                let chi = self.get(ix, iy, iz, Z_CHI);
-                let phi = [-x[1], x[0], 0.0];
-                // ∂_a γ_ij = ∂_a γ̃_ij / χ − γ_ij ∂_a χ / χ
-                let dchi: [f64; 3] = std::array::from_fn(|a| self.d1(ix, iy, iz, a, Z_CHI));
-                let mut lie = [0.0; 6];
-                for c in 0..6 {
-                    for a in 0..3 {
-                        let dg = self.d1(ix, iy, iz, a, Z_GT + c) / chi - gamma[c] * dchi[a] / chi;
-                        lie[c] += phi[a] * dg;
+        // the partial sums of each plane, added in the planes' order: the same bits on any number of threads
+        let planes: Vec<Vec<f64>> = (lo..hi)
+            .into_par_iter()
+            .map(|ix| {
+                let mut sums = vec![0.0; radii.len()];
+                for (iy, iz) in (lo..hi).flat_map(|b| (lo..hi).map(move |c| (b, c))) {
+                    let x = self.point(ix, iy, iz);
+                    let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
+                    if r2 > rmax * rmax {
+                        continue;
                     }
-                }
-                let pairs = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)];
-                for (c, &(i, j)) in pairs.iter().enumerate() {
-                    for kk in 0..3 {
-                        lie[c] += gamma[sym6(kk, j)] * dphi(i, kk) + gamma[sym6(i, kk)] * dphi(j, kk);
+                    let (gamma, ginv, k, ktr, sqrtg) = self.adm_point(ix, iy, iz);
+                    let chi = self.get(ix, iy, iz, Z_CHI);
+                    let phi = [-x[1], x[0], 0.0];
+                    // ∂_a γ_ij = ∂_a γ̃_ij / χ − γ_ij ∂_a χ / χ
+                    let dchi: [f64; 3] = std::array::from_fn(|a| self.d1(ix, iy, iz, a, Z_CHI));
+                    let mut lie = [0.0; 6];
+                    for c in 0..6 {
+                        for a in 0..3 {
+                            let dg = self.d1(ix, iy, iz, a, Z_GT + c) / chi - gamma[c] * dchi[a] / chi;
+                            lie[c] += phi[a] * dg;
+                        }
                     }
-                }
-                // K^ij = γ^ia γ^jb K_ab; contract (K^ij − K γ^ij) with (L_φγ)_ij
-                let mut kup = [0.0; 6];
-                for (c, &(i, j)) in pairs.iter().enumerate() {
-                    for a in 0..3 {
-                        for b in 0..3 {
-                            kup[c] += ginv[sym6(i, a)] * ginv[sym6(j, b)] * k[sym6(a, b)];
+                    let pairs = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)];
+                    for (c, &(i, j)) in pairs.iter().enumerate() {
+                        for kk in 0..3 {
+                            lie[c] += gamma[sym6(kk, j)] * dphi(i, kk) + gamma[sym6(i, kk)] * dphi(j, kk);
+                        }
+                    }
+                    // K^ij = γ^ia γ^jb K_ab; contract (K^ij − K γ^ij) with (L_φγ)_ij
+                    let mut kup = [0.0; 6];
+                    for (c, &(i, j)) in pairs.iter().enumerate() {
+                        for a in 0..3 {
+                            for b in 0..3 {
+                                kup[c] += ginv[sym6(i, a)] * ginv[sym6(j, b)] * k[sym6(a, b)];
+                            }
+                        }
+                    }
+                    let mut s = 0.0;
+                    for (c, &(i, j)) in pairs.iter().enumerate() {
+                        let w = if i == j { 1.0 } else { 2.0 };
+                        s += w * (kup[c] - ktr * ginv[c]) * lie[c];
+                    }
+                    let dv = sqrtg * s * h3 / (16.0 * std::f64::consts::PI);
+                    for (sum, r) in sums.iter_mut().zip(radii) {
+                        if r2 <= r * r {
+                            *sum += dv;
                         }
                     }
                 }
-                let mut s = 0.0;
-                for (c, &(i, j)) in pairs.iter().enumerate() {
-                    let w = if i == j { 1.0 } else { 2.0 };
-                    s += w * (kup[c] - ktr * ginv[c]) * lie[c];
-                }
-                let dv = sqrtg * s * h3 / (16.0 * std::f64::consts::PI);
-                radii.iter().map(|r| if r2 <= r * r { dv } else { 0.0 }).collect::<Vec<f64>>()
+                sums
             })
-            .reduce(|| vec![0.0; radii.len()], |a, b| a.iter().zip(&b).map(|(x, y)| x + y).collect())
+            .collect();
+        planes.iter().fold(vec![0.0; radii.len()], |mut all, plane| {
+            all.iter_mut().zip(plane).for_each(|(a, p)| *a += p);
+            all
+        })
     }
 
     /// The right-hand side of every field (no dissipation), e.g. to read
