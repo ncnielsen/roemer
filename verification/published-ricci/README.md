@@ -31,6 +31,9 @@ Judged by `judge.py`, written before the runs it judges had ended.
 The constraint H_rms does not separate the forms (mean 1.119·10⁻³ evolved, 1.102·10⁻³ from the metric). At the end the mass of the horizon is 0.99931 and 0.99933, its spin
 0.5456 and 0.5503; there is no reference to say which is nearer.
 
+**Trial star, 24 December 2026** (`results/trial_star.txt`, no mark: the grid is coarse and the box small): the two forms agree to 1·10⁻⁴ of the deviation in all three
+quantities (to t = 20: 0.647 % for both; to 4.9 ms: 30.8 %). At this resolution the term does not matter for the star.
+
 ### (c) Noise on flat space
 
 **The prediction is missed.** PLAN.md predicted that the two forms agree to 1 % because the exchanged term is of second order in the noise. Without the constraints imposed they do not: at ρ = 1 the error at T = 1000 is 1.62e-6 (evolved)
