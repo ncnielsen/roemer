@@ -94,7 +94,7 @@ Fifteen on the website, and three of the new checks for 0.16. Hours are machine 
 - **Tracer:** first time and place above each size, the growth's shape, the ledgers, one page per comparison.
 - They live in `verification/side-by-side/`, not in the product.
 
-## 6. From the trace to Roemer: inspiration, no copying
+## 6. From the trace to Roemer: clean room design
 
 The Author, 24 December: *"Use the plan to get inspiration from the other codes to implement in Roemer without copying."* So the trace is the means, and a better Roemer the end. For every difference where the other code does better:
 
@@ -103,6 +103,13 @@ The Author, 24 December: *"Use the plan to get inspiration from the other codes 
 3. **If no paper describes it,** we work out our own solution to the problem that the trace has shown.
 4. **First as an option.** Tests with known answers, then the failed check with new criteria, then the other checks. If it helps and hurts nowhere it becomes the code (D88).
 5. The guide and the page name the paper, and the other code as the source of the idea.
+
+**What makes it a clean room** (the Author, 24 December: *"Yes. Clean room design"*):
+- **A register**, `verification/side-by-side/CLEAN_ROOM.md`: which session or helper has read which files of which code, and when. Whoever has read a part of another code does not write that part of Roemer.
+- **The note is the only thing that passes** from reader to writer. It is committed before the writing begins. A third party, who writes nothing, checks that it holds ideas and equations and no code.
+- Questions from the writer go back in writing and are answered in the note.
+- **Before a merge** someone who may see both compares the two texts: same structure, names or unusual constants without a paper behind them send the piece back.
+- **A limit, said openly:** an AI assistant may have met public codes in its training. That cannot be ruled out by a wall between sessions. The comparison before the merge is there for this reason.
 
 **First candidates, from what is known today:**
 
