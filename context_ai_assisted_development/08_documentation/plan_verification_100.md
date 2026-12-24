@@ -8,6 +8,10 @@ the result is known (D33, D42; changed criteria stay on record). 100 % passed ma
 Replacement checks (D81, 24 December 2026): where the check itself was flawed, a replacement counts as passed only if its mark was committed
 before its run; the old failure stays beside it with the reason. A result that needs a setting which is off by default is labelled "passed with this
 option". A second judgement made with the numbers already known does not count.
+Every such case needs a new run, made after the mark is committed and with the code that is to be judged; until it is judged the check stays failed.
+
+New runs this asks for with 0.15's code (marks to be committed first): noise on flat space with the algebraic constraints imposed; Gowdy, collapsing and
+expanding; the gauge wave in the puncture gauge (A = 0.07); the waves at infinity (the binary at M/48 with spheres at 30 to 70 M); the star at rest.
 
 Status on 23 Dec 2026 (for 0.14.0): 65 checks, 47 passed, 16 failed, 2 not tested. The number of failures rose because checks
 without a mark fixed beforehand were judged again with one. The table below is the plan of 22 Dec 2026 (0.12.0 released: 64 checks,
