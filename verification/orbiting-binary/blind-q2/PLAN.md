@@ -140,3 +140,6 @@ By D98 the comparison of our CCE waveform with the catalogue counts as **in prog
 *Beside it, not judged:* the modes (2,1), (3,3), (3,2), (4,4), of which the odd ones have never been compared with anything here, and the growth of h₂₀ (the memory has a row of its own).
 
 **The recoil** is recorded for a check planned on `verify/new-checks-0.16`, with marks of its own, to be committed before the run. For that plan, from the catalogue alone: its metadata gives 152.4 km/s, from the final hole's motion; the momentum carried by its own waves, summed by us, is 146.5 km/s with all modes to l = 8 over the last 3000 M, 147.8 with l ≤ 4. So the reference itself is uncertain by 4 %, and modes to l = 4 or 6 are enough.
+
+*The judge tried on R1 after this text was committed (e102acec)*, at M/32, the only spacing with such spheres, against SXS:BBH:1132: d 2.7·10⁻³ at both spheres, outside; e −1.2 % and +0.3 %, inside; f 1.3 and 1.4·10⁻², outside; g and h inside; memory 0.057 against 0.061. So the judge can fail, and nothing in it was changed.
+The strain's miss is not a constant: a slow part of h₂₂ remains. From M/32 to M/48 a fourth-order error falls by 5, which would bring d to about 5·10⁻⁴ and f to about 2.5·10⁻³. **Prediction for f, now: outside.** The marks stay.
