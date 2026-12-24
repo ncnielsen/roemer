@@ -8,7 +8,7 @@ All notable changes are recorded here. The format follows
 
 Verification and repairs. Eight comparisons with papers had been judged without a pass mark fixed beforehand; they now have marks from the papers
 themselves, committed before the new judgement: **three pass, four fail** (a star in equilibrium, the migration of an unstable star, the binary
-neutron-star merger, the waves extrapolated to infinity) and one, the head-on collision, is still running. (Corrected on 24 December 2026: the black-hole binary against the catalogue, one of the three, is in progress.) Keys of a run file that changed nothing, and grids and matter that the GPU
+neutron-star merger, the waves extrapolated to infinity) and one, the head-on collision, was still running. (Corrected on 24 December 2026: the black-hole binary against the catalogue, one of the three, is in progress, and the head-on collision failed.) Keys of a run file that changed nothing, and grids and matter that the GPU
 would have evolved wrongly, are refused by name; results that no test had compared between processor and GPU, or between numbers of threads, are compared; and
 grids larger than the card's memory have one name everywhere, RAM expansion.
 
