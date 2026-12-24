@@ -1,0 +1,10 @@
+amplitude 0.01: range of the lapse at the start 0.010000; below in units of it
+  t =  14: ours 1.38083 1.38079 1.38136   theirs 1.38083 1.38079 1.38136   difference at the finest 8.5e-09 (own errors by order 4: 7.6e-05) inside; the wave is kept
+  t =  50: ours 1.39060 1.39273 1.39289   theirs 1.39024 1.39272 1.39289   difference at the finest 1.1e-06 (own errors by order 4: 2.2e-05) inside
+  t = 100: ours 1.11409 1.10682 1.10638   theirs 1.12021 1.10716 1.10640   difference at the finest 2.1e-05 (own errors by order 4: 8.0e-05) inside
+  largest difference over all whole crossings at the finest spacing: 2.2e-05
+amplitude 0.1: range of the lapse at the start 0.100126; below in units of it
+  t =  14: ours 1.38007 1.37986 1.38002   theirs 1.38048 1.37990 1.38002   difference at the finest 2.0e-06 (own errors by order 4: 1.9e-05) inside; the wave is kept
+  t =  30: ours 1.11850 1.08894 1.08711   theirs 1.13367 1.08977 1.08716   difference at the finest 5.3e-05 (own errors by order 4: 3.0e-04) inside
+  t =  60: ours 1.14227 1.31193 1.26280   theirs 0.99657 1.33131 1.26424   difference at the finest 1.4e-03 (own errors by order 4: 7.7e-03) inside
+  largest difference over all whole crossings at the finest spacing: 1.4e-03
