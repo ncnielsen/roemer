@@ -1,0 +1,37 @@
+# Run C: as A, with one finer box around each hole (0.03125, 16 cells per mass).
+# See ../PLAN.md. Two equal Brill-Lindquist holes at rest, 12.74 M apart (Sperhake et al. 2011, arXiv:1105.5391, Table I, q = 1).
+format = 3
+[grid]
+spacing = 2.0
+points = 97
+levels = 7
+[grid.chains]
+from = 3
+points = 37
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.015625, 0.015625, 6.385625]
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.015625, 0.015625, -6.354375]
+[gauge]
+initial = "pre-collapsed"
+[evolution]
+t_end = 180.0
+[device]
+kind = "gpu"
+[[observe]]
+kind = "track"
+every = 0.5
+[[observe]]
+kind = "horizon"
+every = 4.0
+level = 3
+r0 = 1.0
+[[observe]]
+kind = "waves"
+every = 0.5
+radii = [25.0, 30.0, 35.0, 40.0, 45.0]
+l_max = 4
