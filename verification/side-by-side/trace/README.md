@@ -7,6 +7,7 @@
 | `solver/examples/trace_state.rs` | writes Roemer's states of two small runs; gives Roemer's rates for any state, split by terms |
 | `tracer.py` | the first time and place, the shape, the ledgers, the term; one page |
 | `test_tracer.py` | the tracer on invented series of known shape |
+| `look_known_planted.py` | what was looked at after the first answer on another code |
 | `prove.py`, `blind.py` | the proof of PLAN.md and the blind one of PLAN_BLIND.md |
 | `read_einstein_toolkit.py`, `test_reader.py` | reads that code's one-dimensional ASCII output (a line along x, periodic); its tests |
 | `step_terms.py` | for a code that writes states but no rates: the effect of each term on k whole steps, for `tracer.py rates` |
@@ -78,6 +79,7 @@ The solver is not changed and gives only the whole rate. The program sets the in
 
 - **Below rounding, or below the first level.** Differences under 10⁻¹⁰ are reported as "none above", and no law is fitted under 10⁻¹².
 - **Which code is right.** It says where two differ.
+- **A second, small difference beside the planted one,** except as "not decided": see [RESULTS_READ_ET.md](RESULTS_READ_ET.md), where a trace that one code removes was enough.
 - **Two causes at once.** A small one under a larger one stays hidden until the larger one is taken away. If two terms differ, the part is *not decided*, though the list of factors is printed.
 - **A term from the course alone.** Only the rates of one common state name a term.
 - **Two states of the same space in other coordinates.** A different gauge is a difference like any other.
