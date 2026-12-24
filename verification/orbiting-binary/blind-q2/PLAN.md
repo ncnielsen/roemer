@@ -110,3 +110,6 @@ The formula has no order to choose and combines no spheres. Outermost, because i
 
 **Prediction for c**, new: 0.7·10⁻³ (0.3 to 1.5·10⁻³), still open. a, b and the horizon as before.
 **Caveat, new:** the formula is for a hole without spin; the final hole has 0.62. What that does to the shape is not known here; it is in the number and is not corrected.
+
+*The judge tried on R1's runs, after this amendment was committed (eb3b5243):* M/48: 0.95128, 0.6875; formula from r = 50, 40, 30: 4.72, 4.69 and 4.27·10⁻⁴; order 1 7.8·10⁻⁴, order 2 9.5·10⁻³. M/32: a outside, as known, so the judge can fail; formula 7.2·10⁻⁴ from r = 50. Two faults
+of the judge were mended by it: the trimmed copy of the output still listed the removed columns, and a polynomial that covers too little of the wave ended the judgement although it decides nothing. No rule of the table changed.

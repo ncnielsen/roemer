@@ -57,10 +57,12 @@ def mismatch(name, options, keep=RADII):
         with h5py.File(part, "a") as f:
             for c in [c for c in f["waves"] if c != "t" and int(re.match(r"r(\d+)", c)[1]) not in keep]:
                 del f["waves"][c]
+            names = f["waves"].attrs["columns"].decode().split(",")
+            f["waves"].attrs["columns"] = np.bytes_(",".join(c for c in names if c in f["waves"]))
         subprocess.run([roemer, "waves", part, "--mass", str(M), *options, "--out", waves], capture_output=True, check=True)
         out = subprocess.run([sys.executable, tool, waves, sxs, "--mass", str(M)], capture_output=True, text=True, check=True).stdout
     m = re.search(r"^Psi4: .*mismatch over \[([\d.+-]+), ([\d.+-]+)\] M: ([\d.e+-]+) \(shift", out, re.M)
-    if float(m[1]) > -149 or float(m[2]) < 25:
+    if "formula" in name and (float(m[1]) > -149 or float(m[2]) < 25):      # a polynomial decides nothing, so it stops nothing
         sys.exit(f"NOT JUDGED: the waveform ({name}) does not cover [-150, +25] M about its peak")
     return float(m[3]), out
 
