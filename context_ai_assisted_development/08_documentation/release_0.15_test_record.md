@@ -14,7 +14,7 @@ a test that did not skip itself on a computer without a card (repaired in 2669d9
 | GPU suite, emulated | `cargo test --release -p numerical-relativity-gpu --features emulate` | the same | 157 / 0 / 5 | TO FILL |
 | **New:** GPU suite, emulated, with the address checker | `tools/memory-check.sh FOLDER COMMIT`; this run with the script it was made from | Ryzen 9 7950X3D, 5 tests at once | – | 363 / 0 / not counted; 24 December, on 25378b9a with the repair of 0c467cbc. Not on the release commit |
 | GPU suite on the card | `cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | RTX 4090 | 127 / 0 / 0 | TO FILL |
-| Golden runs on the card | `cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | 22 / 0 / 0 | 23 passed, 0 failed (24 December, 71238d3d); time TO FILL |
+| Golden runs on the card (public name: regression tests) | `cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | 22 / 0 / 0 | 23 passed, 0 failed (24 December, 71238d3d); time TO FILL |
 | Run files on both devices | `cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1` | RTX 4090 | 6 / 0 / 0 | 6 passed, 0 failed (24 December, 71238d3d); time TO FILL |
 | **New:** Options on the card | `cargo test --release -p numerical-relativity-gpu --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1` | RTX 4090 | – | TO FILL |
 | Release integration test | `benchmarks/regression/run.sh` | RTX 4090 | 37 of 37 quantities | TO FILL, see section 2 |

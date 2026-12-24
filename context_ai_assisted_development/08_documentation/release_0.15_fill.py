@@ -34,7 +34,7 @@ def cards(s):
     """What ran on the RTX 4090, in words."""
     n = lambda k: s[k]["passed"]
     q = s["Release integration test"]["quantities"]
-    return (f"the GPU suite with its ignored tests ({n('GPU suite on the card')} passed), the golden runs ({n('Golden runs on the card')}), whole run files on both devices "
+    return (f"the GPU suite with its ignored tests ({n('GPU suite on the card')} passed), the regression tests ({n('Golden runs on the card')}), whole run files on both devices "
             f"({n('Run files on both devices')}), the card tests of the algebraic constraints, the floor of χ and the dissipation weight ({n('Options on the card')}) and the release integration test ({len(q)} quantities within tolerance)")
 
 
@@ -80,7 +80,7 @@ def site(a):
     s = record()
     amd = str(s["GPU suite on an AMD card"]["passed"])
     t = Path(a.draft).read_text()
-    short = f"{s['GPU suite on the card']['passed']} GPU tests, {s['Golden runs on the card']['passed']} golden runs, {s['Run files on both devices']['passed']} run files and the release integration test"
+    short = f"{s['GPU suite on the card']['passed']} GPU tests, {s['Golden runs on the card']['passed']} regression tests, {s['Run files on both devices']['passed']} run files and the release integration test"
     for n, v in {1: short, 2: f"all {amd} GPU tests", 3: a.two_computers, 4: a.day, 5: amd, 6: amd, 7: "0"}.items():
         t = t.replace(f"TO FILL-{n}", v)
     notes = re.search(r"^## Release notes\n\n\*\*(.*?)\*\*\n\n(.*?)\n## News", t, re.S | re.M)
@@ -94,14 +94,14 @@ def site(a):
     news = json.loads(files.get("data/news.json") or (www / "data/news.json").read_text())
     news += json.loads(re.search(r"^## News.*?```json\n(.*?)\n```", t, re.S | re.M)[1])
     files["data/news.json"] = json.dumps(news, indent=1, ensure_ascii=False) + "\n"
-    # the two cards' own lines and the count of golden runs
+    # the two cards' own lines and the count of regression tests ("golden runs" in the record)
     now, golden = lambda f: files.get(f) or (www / f).read_text(), s["Golden runs on the card"]
     m, day = now("data/measurements.json"), f'"date": "{a.day} Dec 2026"'
     m = once(m, '"code": "0.14.0",\n    "tests": "156",\n    "date": "23 Dec 2026"', f'"code": "0.15.0",\n    "tests": "{amd}",\n    {day}', "measurements.json")
     files["data/measurements.json"] = once(m, '"code": "0.14.0",\n    "tests": "127",\n    "date": "23 Dec 2026",\n    "current": true,\n    "golden": "22"',
         f'"code": "0.15.0",\n    "tests": "{s["GPU suite on the card"]["passed"]}",\n    {day},\n    "current": true,\n    "golden": "{golden["passed"]}"', "measurements.json")
     f = "verification/computational-equivalence.html"
-    files[f] = once(now(f), "Release 0.14 passed 22 of 22 golden runs", f"Release 0.15 passed {golden['passed']} of {golden['passed'] + golden['failed']} golden runs", f)
+    files[f] = once(now(f), "Release 0.14 passed 22 of 22 regression tests", f"Release 0.15 passed {golden['passed']} of {golden['passed'] + golden['failed']} regression tests", f)
     for f, x in files.items():
         if "TO FILL" in x or "RELEASE-FILL" in x:
             sys.exit(f"{f}: a mark is left: {re.search(r'.{0,60}(TO FILL|RELEASE-FILL).{0,40}', x)[0]}")

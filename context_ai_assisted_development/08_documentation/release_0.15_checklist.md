@@ -15,7 +15,7 @@ Never print a token or its file. `cargo` reads its own (`~/.cargo/credentials.to
 | | Condition | Where to look |
 |---|---|---|
 | a | processor suite and emulated GPU suite: 0 failed | the logs on the 32-thread machine |
-| b | RTX 4090: GPU suite with its ignored tests, golden runs, run files on both devices, options on the card: 0 failed | `~/runs/card015_*.log` there |
+| b | RTX 4090: GPU suite with its ignored tests, regression tests ("golden" in the code and in the record), run files on both devices, options on the card: 0 failed | `~/runs/card015_*.log` there |
 | c | RTX 4090: the integration test's **second** run, after the new references are recorded: 37 of 37 `ok` (step 3) | `benchmarks/regression/logs/` |
 | d | RX 9070 XT: **all** GPU tests passed; not a part, and none "without a result yet" | the summary of `gpu/amd/test_day.sh` |
 | e | one run on both computers with this code against the RTX 4090 alone (file of N-r2): 0 values differ. Without it, say so in `TWO` below | the coordination file |

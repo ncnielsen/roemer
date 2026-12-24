@@ -28,7 +28,7 @@ result without a word are mended, refused or warned of. The Rust library shows w
   - *Old outputs:* `roemer waves` and `nr.waves` correct a record made with the old vectors and say so. New outputs carry the attribute `psi4_vectors`. A run resumed from an older checkpoint says from when its Ψ₄ has the new
     vectors (`psi4_vectors = "orthonormal from t = …"`).
   - *Library:* `psi4_from_eb`, `electric_part`, `sample_psi4` and `waveforms::analyse` take one more argument.
-  - *Golden values recorded anew* (old → new; from the formula, which was evaluated after the new values were known). `bl_single`, whose spheres also moved (next entry; both numbers at the new radii): waves at r = 2 −2.3656e-4 → −9.6789e-5 (−9.690e-5);
+  - *Saved values of the regression tests recorded anew* (a regression test repeats a saved run and must give exactly the same numbers; it shows that nothing has changed, not that the result is correct; old → new; from the formula, which was evaluated after the new values were known). `bl_single`, whose spheres also moved (next entry; both numbers at the new radii): waves at r = 2 −2.3656e-4 → −9.6789e-5 (−9.690e-5);
     ψ₄ (2,2) at r = 2.4 1.02082e-4 → 4.7886e-5 (4.788e-5); E_rad 1.7435e-9 → 3.8106e-10 (3.836e-10).
   - *References of the release integration test:* TO FILL. Predicted before any run: `r1` E_rad 0.034142 → 0.034341, J_z_rad 0.24593 → 0.24590; `headon` E_rad_r10 1.5941e-4 → 1.0790e-4.
 - **Breaking: spheres must keep a distance from the face of their box.** The spheres of `waves` and `psi4` must lie at least 6 cells inside the coarsest level, that of `adm` 4 cells; a run file (format 3) with a
@@ -220,7 +220,7 @@ result without a word are mended, refused or warned of. The Rust library shows w
 - **Hyperboloidal slices and the FLRW exterior of cosmology are experimental.** Cosmology has no refined grids, no dust and no branching from a checkpoint.
 - **RAM expansion** in run files is for stars on refined grids only. **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module
   cannot run those. **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`.
-- **What ran on a real card with this version:** TO FILL (RTX 4090: GPU suite with the ignored tests, golden runs, run files on both devices, release integration test; RX 9070 XT: all GPU tests; both computers: `benchmarks/release_records/0.15.0.json`).
+- **What ran on a real card with this version:** TO FILL (RTX 4090: GPU suite with the ignored tests, regression tests, run files on both devices, release integration test; RX 9070 XT: all GPU tests; both computers: `benchmarks/release_records/0.15.0.json`).
 
 ## [0.14.0] — 2026-12-23
 

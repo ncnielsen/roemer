@@ -7,7 +7,7 @@ The plan, its marks and predictions: [PLAN.md](PLAN.md), committed before the co
 
 | | what | result |
 |---|---|---|
-| P1 | off: golden digests and identities | passed for the 13 golden runs tried on the laptop (one and two holes, BSSN, stars, cosmology, old checkpoints); the rest waits for the full suite |
+| P1 | off: digests of the regression tests (`golden_runs`) and identities | passed for the 13 regression tests tried on the laptop (one and two holes, BSSN, stars, cosmology, old checkpoints); the rest waits for the full suite |
 | P2 | on: one point | passed (`z4c.rs`, `the_metrics_gamma_in_the_ricci_tensor_changes_only_that_term`) |
 | P3 | on: only ∂ₜÃ_ij and ∂ₜΘ change | passed. Θ changes only where det γ̃ = 1 is violated |
 | P4 | on: processor and one emulated card | passed, 0 values differ: right-hand side and steps on one grid with both boundaries, a refined tree, Maxwell, holes, a boson star, stars (one level, two levels, magnetised, RAM expansion), cosmology |

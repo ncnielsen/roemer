@@ -1,7 +1,7 @@
 # Running the tests
 
 The tests are part of the repository, and you can run them yourself: the test suite, the GPU tests, the
-standard testbeds, the release integration test and the golden runs. This chapter says how.
+standard testbeds, the release integration test and the regression tests (a regression test repeats a saved run and must give exactly the same numbers; it shows that nothing has changed, not that the result is correct). This chapter says how.
 
 The evidence that the code is right (the comparisons with published papers, the pass marks fixed before each
 run, the results and the status of each area of physics, failures included) is on the website's
@@ -59,13 +59,15 @@ system's `g++` (see [Checking kernels without a card](gpu.md#checking-kernels-wi
 cargo test --release -p numerical-relativity-gpu --features emulate
 ```
 
-## The golden runs
+<a id="the-golden-runs"></a>
 
-The golden corpus is a set of short runs of every system (observers, refinement, horizons, excision, tracers,
+## The regression tests
+
+The regression tests are a set of short runs of every system (observers, refinement, horizons, excision, tracers,
 branching, failure snapshots, checkpoints), each reduced to a digest of its output. The processor must give the
 recorded digests; on the GPU every case must give the processor's digests, and every checkpoint written on the
 processor must resume on the GPU to the straight run's digest. A change that moves any bit of these runs shows at
-once.
+once. Comparisons with papers are not among them. In the code these tests are called "golden", as in the commands here.
 
 ```sh
 cargo test --release -p numerical-relativity --test golden_runs                    # on the processor
@@ -95,7 +97,7 @@ The tests, their options and the settings that matter are in [Standard benchmark
 Unit tests check the parts; before every release a few real simulations are also run end to end (run file,
 initial data, evolution on the GPU, refinement boxes moving and merging, horizon finder, wave extraction,
 analysis) and their results compared with stored reference values. This catches regressions that only show in a
-whole run. Most cases are reproductions of papers, at coarse resolution; all of them take about 4 hours on an RTX 4090:
+whole run. It is not one of the regression tests above: its saved quantities are held within a tolerance, not to the last bit, and seven of the 37 are compared with a paper's or a catalogue's number. Most cases are reproductions of papers, at coarse resolution; all of them take about 4 hours on an RTX 4090:
 
 | case | run file | quantities |
 |---|---|---|
