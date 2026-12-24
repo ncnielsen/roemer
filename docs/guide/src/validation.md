@@ -148,9 +148,11 @@ pages.
   late in the run.
 - **A star in equilibrium drifts.** Coupled to Einstein's equations at spacing 0.375, the central density of the star with ρ_c = 1.28 × 10⁻³ changes by up to 4.3 % in
   4.9 ms, falling steadily, where 3 % is allowed by its pass mark. Give the star a wide box: with the outer boundary at 1.5 stellar radii the density also oscillates, by up to 9.5 %.
-  Two causes are likely; the runs that point to them are at spacing 0.5 and not repeated at 0.375. First, the outer boundary condition does not hold the lapse's value at infinity: in a box of three stellar radii the
-  lapse at the edge rises by 3.5 % in 2.4 ms. That is mostly a change of the unit of time, not of the star, and a larger box lessens it roughly in proportion to its size. Second, the default fluid scheme (MC, HLLE)
-  makes an entropy error inside the star: its areal radius grows by 3 % and its central density falls. With both removed the density does not drift on after 1.9 ms (0.7 %).
+  Two causes are shown. First, the outer boundary condition does not hold the lapse's value at infinity, and the star slowly pushes it up. That is mostly a change of the unit of time, not of the star, and a larger box lessens it: compare
+  the areal radius, or divide the lapse by its value at the edge. Second, the default reconstruction of the fluid (MC) makes an entropy error inside the star, which swells by 2.8 % in 4.4 ms while its central density falls.
+  At t = 900 (4.4 ms) the density has fallen by 3.28 % with the software as it is, by 2.53 % with another boundary condition, and by 0.49 % with both corrected in a trial; 15 % of the fall is left, and at most 20 % was allowed.
+  At t = 400 the same rule was missed for the density: 34 % of its fall was removed. No repair is in the software; one is planned for 0.16. A finer spacing lowers the entropy error. WENO-Z does not swell the star, but at spacing 0.5 it
+  loses 1 % of the rest mass in 4.4 ms ([all numbers](https://github.com/ncnielsen/roemer/blob/dec1a770/verification/soft-checks/star_drift/README.md)).
 - **An unstable star that expands (migrates) bounces too weakly:** on refined grids at spacing 0.2 the times between its density maxima agree with the published ones, but the maxima are 15 to 26 % too low, and they
   still rise as the grid is refined. The collapse to a black hole meets its marks.
 - <a id="rest-mass-at-the-floor"></a>**A star loses rest mass where thin matter is reset to the atmosphere:** at rest, 0.01 % by t = 100 with the defaults, 0.1 % with WENO-Z, and 1.5 to 6.4 % with `rho_atm = 1e-8`; the unstable star above lost 7.7 % by t = 900. No warning is given. How to see and avoid it: [Fluids](fluids.md#rest-mass-at-the-floor).

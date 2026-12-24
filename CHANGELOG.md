@@ -227,7 +227,10 @@ result without a word are mended, refused or warned of. The Rust library shows w
     line of the series `noether` of the two runs. The stars of the run files in `benchmarks/` (`sigma0` = 0.2) are right. The guide: [Boson stars](docs/guide/src/boson-stars.md), [Proca stars](docs/guide/src/proca-stars.md).
 - **What failed in 0.14 still counts as failed, but for the collapsing Gowdy test (above).** Noise on flat space meets its old marks with
   `impose_algebraic_constraints`, which is off by default; without the option the check still fails (`verification/new-checks-0.15/README.md`).
-  - *A star in equilibrium drifts:* its central density changes by up to 4.3 % in 4.9 ms (3 % allowed). *An unstable star that migrates* stays failed in a second judgement on refined grids:
+  - *A star in equilibrium drifts:* its central density changes by up to 4.3 % in 4.9 ms (3 % allowed). **Its two causes are now shown, and not repaired:** the outer boundary lets the lapse drift, and the default
+    reconstruction (MC) makes an entropy error that swells the star. At spacing 0.375 and t = 900 the density has fallen by 3.28 %, with another boundary condition by 2.53 %, with both corrected in a trial by 0.49 %: 15 % is left, at most 20 % was allowed.
+    At t = 400 the same rule was missed for the density (34 % of its fall removed). A repair is planned for 0.16 ([the numbers](https://github.com/ncnielsen/roemer/blob/dec1a770/verification/soft-checks/star_drift/README.md)).
+  - *An unstable star that migrates* stays failed in a second judgement on refined grids:
     the times between its bounces now agree, the heights are too low (0.36, 0.23, 0.20 and 0.18 of the initial density, where 0.42, 0.31, 0.26 and 0.23 ± 0.03 are allowed), and they still change with the grid.
   - *The binary neutron-star merger* misses its merger time and frequency, and the times at three resolutions do not converge. *The magnetised merger* fails the merger time and the growth of the magnetic energy; do not rely on either.
   - *Waves extrapolated to infinity with the polynomial* from spheres at r ≤ 50M: expect about 5 % error in the energy and 10 % in the angular momentum. With about 13 samples per period the default, order 2, also spoils the waveform: use `--order 1`. The formula for one sphere (above) and `roemer cce` do better.
