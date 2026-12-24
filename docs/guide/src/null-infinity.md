@@ -106,9 +106,10 @@ The numbers: [the energy in l = 5 to 8](https://github.com/ncnielsen/roemer/blob
 
 ## The memory and the balance law
 
-The memory is validated against SXS:BBH_ExtCCE:0001 on one binary at the worldtube r = 30; at r = 50 the energy-flux
+The memory is compared with SXS:BBH_ExtCCE:0001 on one binary. It passed at the worldtube r = 30, on the second
+judgement; at r = 50 the energy-flux
 memory misses its pass mark narrowly (see
-[Waves and null infinity](https://numericalsolution.com/verification/waves.html)). Validated are the growth of h₂₀
+[Waves and null infinity](https://numericalsolution.com/verification/waves.html)). Compared are the growth of h₂₀
 across merger and ringdown, the energy-flux balance law and the energy-flux memory; not the absolute value, nor the
 ordinary and the spin memory. Keep the default `l_max` (24): at
 smaller values the even-l, m = 0 modes drift, and noise in the l ≥ 4 modes of the record enters J_E through |N|².
@@ -182,8 +183,9 @@ need the inertial coordinates at null infinity reconstructed afterwards.
 
 ## Verification
 
-Validated against the catalogue waveform SXS:BBH_ExtCCE:0001 (merger and ringdown of the R1 binary) and the
-known-answer tests of Barkett et al. 2019; the memory at the worldtube r = 30 only. Results and pass marks:
+Compared with the catalogue waveform SXS:BBH_ExtCCE:0001 (merger and ringdown of the R1 binary): passed, by a measure
+changed after the first comparison had failed (on record). The known-answer tests of Barkett et al. 2019: passed. The
+memory: passed at the worldtube r = 30 only. Results and pass marks:
 [Waves and null infinity](https://numericalsolution.com/verification/waves.html). The tests are in
 `solver/src/cce/tests.rs` (`cargo test --release -p numerical-relativity cce::`).
 

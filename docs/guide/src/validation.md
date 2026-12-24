@@ -158,7 +158,8 @@ pages.
   is right to 0.035 % at a = 1000, 1 % too large at 1100 and 68 % at 1500. Stop such runs before a = 1000. No run file of the repository gets that far.
 - <a id="said-nothing"></a>**Four smaller things that are passed over in silence.** (1) Keys that do nothing: `radii` and `n_theta` of the observer `neutrinos` with `scheme = "leakage"`, and `correction_max` with `opacity_correction = false`. (2) `roemer testbed` with `--t-end` shorter than `--every` computes nothing, or runs on to `--every`, and says "completed to" your time: keep `--every` below `--t-end`.
   (3) A run continued from a checkpoint (`--from`) with a `t_end` before the checkpoint's time computes nothing and says "completed to t = t_end": compare with the time in the line "branched from". (4) `roemer cce --l-max 2.5` computes with 2: give whole numbers.
-- **The gravitational-wave memory is validated at one worldtube (r = 30) of one binary only:** the series `memory`, the
+- **The gravitational-wave memory is compared with a published waveform on one binary only, and passes at one worldtube
+  (r = 30):** the series `memory`, the
   balance-law report and `roemer cce memory`. Noise of the Cauchy evolution in the recorded modes with l ≥ 4 enters it (at
   r = 50 it misses its pass mark narrowly), and its absolute value is not given ([Waveforms at null infinity](null-infinity.md#which-modes-to-trust)).
 - **CCE does not fix the BMS frame**, so the strain's late constant level is not determined. Below the default
@@ -176,7 +177,8 @@ pages.
   resolution (published: 1340), and the times at three resolutions (8.01, 8.08, 7.92 ms) do not converge. The cause is not known.
 - **`roemer waves` from spheres at r ≤ 50M:** expect an error of about 5 % in the radiated energy and 10 % in the angular momentum extrapolated to infinity. Use spheres farther
   out, or the characteristic extraction ([Waveforms at null infinity](null-infinity.md)).
-- **Superradiance is validated at one configuration only** (spin 0.99M, Mμ = 0.4), narrowly and at one grid spacing. The
+- **Superradiance is compared with a paper at one configuration only** (spin 0.99M, Mμ = 0.4): passed, narrowly and at
+  one grid spacing. The
   finest box must hold the ergoregion; the programs refuse other layouts. It runs from a program, not from a run file ([Proca stars](proca-stars.md)).
 - **Hyperboloidal slices are experimental:** the spherically symmetric wave equation in flat spacetime, on the
   processor, without a run file, not coupled to Einstein's equations ([Hyperboloidal slices](hyperboloidal.md)).
@@ -227,7 +229,7 @@ pages.
   merger is mostly the coarse grid: at a finest spacing of 295 m instead of 369 m the time is inside its mark, but the number of
   orbits still misses, narrowly
   ([Neutron stars and matter](https://numericalsolution.com/verification/neutron-stars.html)).
-- **Collisions of boson stars are not validated.** With `[grid.chains]` the boxes follow each boson star (its
+- **Collisions of boson stars: the published test has not been made.** With `[grid.chains]` the boxes follow each boson star (its
   centroid of |φ|²). A head-on collision at half the resolution of the published run merges, forms a horizon
   and runs to its end with `[evolution] dissipation = 0.5`: the horizon's mass is 0.98 of the total (published: 0.99) and the radiated energy 5
   to 10 % below the published value, depending on the radius; the readings at r = 60 and 120 are too small, because [their spheres lay 4 cells inside a box's face](#spheres-near-a-face), and only the one at 90 (5 % below) is free of this. That is one coarse run, not a validation. With the default dissipation (0.1) the same run stops: a grid-scale mode of the
