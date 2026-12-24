@@ -52,10 +52,20 @@ l_max = 8
 kind = "waves"
 every = 0.3333333333333333  # every coarse step
 radii = [30.0, 40.0, 50.0]
-l_max = 4
+l_max = 6  # the plan's third amendment: for the recoil
 [[observe]]
 kind = "constraints"
 every = 10.0
 level = 4
 r_in = 5.0
 r_out = 8.0
+[[observe]]
+kind = "cce_worldtube"  # the third amendment: the waveform at infinity
+every = 0.3333333333333333
+radius = 30.0
+l_max = 16
+[[observe]]
+kind = "cce_worldtube"  # the third amendment: the waveform at infinity
+every = 0.3333333333333333
+radius = 50.0
+l_max = 16

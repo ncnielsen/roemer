@@ -113,3 +113,30 @@ The formula has no order to choose and combines no spheres. Outermost, because i
 
 *The judge tried on R1's runs, after this amendment was committed (eb3b5243):* M/48: 0.95128, 0.6875; formula from r = 50, 40, 30: 4.72, 4.69 and 4.27·10⁻⁴; order 1 7.8·10⁻⁴, order 2 9.5·10⁻³. M/32: a outside, as known, so the judge can fail; formula 7.2·10⁻⁴ from r = 50. Two faults
 of the judge were mended by it: the trimmed copy of the output still listed the removed columns, and a polynomial that covers too little of the wave ended the judgement although it decides nothing. No rule of the table changed.
+
+## Third amendment, 24 December 2026, before any run (D97, D98): the waveform at infinity, and the recoil
+
+By D98 the comparison of our CCE waveform with the catalogue counts as **in progress**, because its criteria were changed after a first miss. **This binary decides it**, with the criteria below. **Checks a, b and c and their marks do not change.** The CCE check has a verdict of its own.
+
+**Added to both run files:** two recording spheres for CCE, r = 30 and 50, l to 16, every coarse time step; and Ψ₄ to l = 6 instead of 4, for the recoil. Memory by `roemer check` unchanged (12.26 GB at the start, at most 31.89 GB). That recording changes no evolved number is tested on the coarse file; the result stands at the end of this section.
+**What is run:** `roemer cce RUN.h5` for each sphere, everything at its default (l to 24, 12 radial points, start at t = 0). **Judged is r = 50**; a number for which r = 30 lies on the other side of its mark is *not judged*, as in c.
+
+**The reference's own error**, measured on the catalogue alone (SXS:BBH:2425, highest level, N = 2, against the next level, N = 3 and N = 4): mismatch of the news at most 1.2·10⁻⁷, of the strain 1.7·10⁻⁷; peak of the news 0.007 %; ringdown frequency 0.002 %. It plays no part. These are extrapolated waves, not CCE: both must give the same (2,2) wave.
+
+| | Judged, over [−150, +30] M about the peak of the news | Mark | Where the mark comes from |
+|---|---|---|---|
+| d | mismatch of the **news** (2,2) | ≤ 10⁻³ | Hannam et al. 2009, as for c |
+| e | height of the news' peak against the catalogue's | ± 2 % | the scheme: the mismatch is blind to it. On the grid at r = 50 (spacing 4/3) a fourth-order radial derivative of a wave with ω = 0.55 errs by (ωh)⁴/30 = 1.0 %, the dissipation takes 0.2 %; doubled and rounded down |
+| f | mismatch of the **strain** (2,2), a constant removed | ≤ 10⁻³ | as d |
+| g | ringdown frequency, straight line through the news' phase, +10 to +40 M | ± 0.5 % | what marks a and b allow the final hole: 1 % in the spin moves it by about 0.4 % |
+| h | ringdown damping, the same stretch | ± 5 % | half of the old gate's 10 %; no better source found |
+
+**Passed only if all five are inside.** `tools/judge_q2_cce.py` and `tools/sxs_modes.py`, committed with this text.
+
+*Why these measures.* The **news** has no free constant: a supertranslation, the freedom that two waveforms at infinity always have, adds constants to the strain's modes and leaves the news alone to first order. For the **strain** just that constant is fitted and removed, and nothing else: no drift, no filter. **The strain rebuilt from the news with a cut-off frequency, which R1 passed with after its first miss, is not used**: it hides a slow drift, and a drift would be our error. The strain as it is stands beside it.
+*What was known.* R1's numbers: news 1.1 and 1.4·10⁻⁴ over a shorter window; its raw strain missed the first criterion badly (0.25 to 0.30), before three faults were repaired. How its strain does today by *this* measure was not looked up before this was written. Of this binary nothing is known.
+
+**Predictions:** d 3·10⁻⁴ (1 to 8), inside; e −1 % (−2 to 0), inside; **f open, more likely outside** (a slow drift of h at r = 30 was seen on R1); g and h inside. So the check as a whole more likely ends *not judged* or failed than passed: about 40 % for passing.
+*Beside it, not judged:* the modes (2,1), (3,3), (3,2), (4,4), of which the odd ones have never been compared with anything here, and the growth of h₂₀ (the memory has a row of its own).
+
+**The recoil** is recorded for a check planned on `verify/new-checks-0.16`, with marks of its own, to be committed before the run. For that plan, from the catalogue alone: its metadata gives 152.4 km/s, from the final hole's motion; the momentum carried by its own waves, summed by us, is 146.5 km/s with all modes to l = 8 over the last 3000 M, 147.8 with l ≤ 4. So the reference itself is uncertain by 4 %, and modes to l = 4 or 6 are enough.
