@@ -8,7 +8,7 @@ All notable changes are recorded here. The format follows
 
 Verification and repairs. Eight comparisons with papers had been judged without a pass mark fixed beforehand; they now have marks from the papers
 themselves, committed before the new judgement: **three pass, four fail** (a star in equilibrium, the migration of an unstable star, the binary
-neutron-star merger, the waves extrapolated to infinity) and one, the head-on collision, is still running. Keys of a run file that changed nothing, and grids and matter that the GPU
+neutron-star merger, the waves extrapolated to infinity) and one, the head-on collision, is still running. (Corrected on 24 December 2026: the black-hole binary against the catalogue, one of the three, is in progress.) Keys of a run file that changed nothing, and grids and matter that the GPU
 would have evolved wrongly, are refused by name; results that no test had compared between processor and GPU, or between numbers of threads, are compared; and
 grids larger than the card's memory have one name everywhere, RAM expansion.
 
@@ -445,7 +445,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   stops where the equations have no solution. One hole at rest is all that is supported.
 - **Cosmology has no refined grids, no dust and no branching from a checkpoint** (`--from`, so a checkpoint kept with `keep_last` cannot be
   continued). Its comparison with Ning et al. 2026 passes (2.0 % and 4.6 % below the paper's curves at A_ζ = 10⁻⁶ and 10⁻³; 10.1 % and
-  7.5 % allowed) by a criterion that replaced a first one it had missed. The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.
+  7.5 % allowed) by a criterion that replaced a first one it had missed. (Corrected on 24 December 2026: this comparison is in progress, because the new criterion was set with the first results known.) The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.
 - **`[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files.**
 - **A fast, compact star crossing a box's edge can still stop the run**, also with the last step of the `mc` prolongation's fall-back. What
   falls back is not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a table, and with a magnetic field.
@@ -475,7 +475,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 
 Gravitational waveforms at future null infinity by Cauchy-characteristic extraction (CCE), compared with a published
 simulation and passing every mark (corrected 22 December: the marks were fixed beforehand, but the first comparison failed; three
-defects in the code were then fixed, and the measure that passes was chosen after that comparison had been seen); visualisations of the
+defects in the code were then fixed, and the measure that passes was chosen after that comparison had been seen; corrected 24 December: the comparison is therefore in progress); visualisations of the
 expanding universe's density and
 waves; and three experimental parts that are shipped with their results but are not validated: the gravitational-wave
 memory from the news, superradiance round a spinning black hole, and hyperboloidal slices.
@@ -502,7 +502,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 ### Known limitations
 - **CCE is compared with one published simulation.** The R1 binary (finest spacing M/32, worldtubes at r = 30 and 50) against
   SXS:BBH_ExtCCE:0001 (Lev5, R = 292), over [−50, +80] M about the peak of |h₂₂|. Every test passes (see Added), but one binary is all
-  that has been compared. The strain's late constant level is set by the BMS frame, which this CCE does not fix: compare strains
+  that has been compared. (Corrected on 24 December 2026: this comparison is in progress, because the measure of the strain was changed after a first miss, with that result known.) The strain's late constant level is set by the BMS frame, which this CCE does not fix: compare strains
   rebuilt from the news, or fix the frame yourself. The comparison of strains rebuilt from the news was chosen after a first,
   provisional comparison had been seen; the full window and the memory test were blind. The even-l, m = 0 modes drift slowly,
   about ten times more at r = 30 than at r = 50; the cause is not known.
@@ -534,7 +534,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   weak: a run stops where the equations have no solution. One hole at rest is all that is supported.
 - **Cosmology: the first comparison with the paper missed at A_ζ = 10⁻³** (10.1 % below Ning et al. 2026's curve on the same 256³
   grid, 7.5 % allowed); the criterion that replaced it (the paper's N = 1024 curves, new runs with seed 2, fixed before they ran) passed
-  at both amplitudes (2.0 % and 4.6 % below). Refined grids, dust and branching from a checkpoint (`--from`) are not available for
+  at both amplitudes (2.0 % and 4.6 % below). (Corrected on 24 December 2026: this comparison is in progress, because the new criterion was set with the first results known.) Refined grids, dust and branching from a checkpoint (`--from`) are not available for
   cosmological runs. The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.
 - **A fast, compact star crossing a box's edge can still stop the run**, also with the last step of the `mc` prolongation's
   fall-back. What falls back is still not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
@@ -561,7 +561,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   Gauss–Lobatto points in the compactified radius, classical Runge–Kutta in time. Post-processing on the processor
   (no GPU needed). Library: `numerical_relativity::cce` (`Cce`, `CceParams`, `WorldtubeSource`, `ModalWorldtube`,
   `scri_modes`). Guide chapter "Waveforms at null infinity".
-- **CCE against a published simulation (decision D33): PASSED.** The R1 binary (`studies/orbiting-binary/runs/binary_r1_cce_long.toml`,
+- **CCE against a published simulation (decision D33): PASSED.** (Corrected on 24 December 2026: this comparison is in progress, because the measure of the strain was changed after a first miss, with that result known.) The R1 binary (`studies/orbiting-binary/runs/binary_r1_cce_long.toml`,
   finest spacing M/32, to t = 320, worldtubes r = 30 and 50; RTX 4090, 5278 s) against SXS:BBH_ExtCCE:0001 (Lev5, R = 292), over
   the full window [−50, +80] M about the |h₂₂| peak, by the criterion committed before the run (`plan_cce_gate.md` section 14, 9df6c09):
 
@@ -772,7 +772,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   the new criterion was chosen with that knowledge. The miss above stays. **Both new runs passed** (20 December 2026,
   RTX 4090, git 52fe2fb): the peak is 2.539 at 10⁻⁶, 2.0 % below the curve, and 2.209 at 10⁻³, 4.6 % below it, both in the right shell. Against
   the N = 256 curves, the old criterion, these runs would have missed as well (11.0 % and 11.3 % lower). All four runs, of both
-  seeds, lie below the finest curves.
+  seeds, lie below the finest curves. (Corrected on 24 December 2026: this comparison is in progress, because the new criterion was set with the first results known.)
 - **Cosmology writes no pictures.** The observer `fields` is refused; a run gives the spectrum, the background and the constraints. Planes of the
   density and of the waves are planned for 0.12. Also missing: refined grids, dust, branching from a checkpoint.
   The FLRW exterior is experimental, on the processor only, and not yet shown to isolate anything.
