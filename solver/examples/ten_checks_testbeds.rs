@@ -8,6 +8,7 @@
 //! (`verification/algebraic-constraints/SECOND_JUDGEMENT.md`).
 //! `RICCI=1` takes the metric's Γ in Z4c's Ricci tensor (`Z4cParams::ricci_gamma`, `verification/published-ricci/PLAN.md`).
 //! `NOISE=0.1` scales the noise of robust-stability by this factor.
+//! `NOISE_SEED=1` draws another sample of that noise, of the same size and in the same fields (`verification/new-checks-0.15/PLAN.md`).
 //!
 //! `ten_checks_testbeds TEST RHO SCHEME KO KAPPA COURANT T_END GAUGE [EVERY]`, GAUGE = specified | puncture | puncture-ch | algebraic
 //! (algebraic: α = √g_xx at every stage, zero shift, for expanding Gowdy). CSV on standard output.
@@ -126,6 +127,26 @@ fn project(g: &mut Z4cGrid) {
     }
 }
 
+/// Flat space with a new sample of the noise of `initial_grid`: uniform in (−a, a), a = 10⁻¹⁰/ρ², in every field but the shift.
+fn new_noise(g: &mut Z4cGrid, rho: usize, seed: u64) {
+    let amp = 1e-10 / (rho * rho) as f64;
+    let mut state = seed << 8 | rho as u64;
+    for (i, v) in g.raw_mut().iter_mut().enumerate() {
+        // the splitmix64 sequence: neighbouring seeds give unrelated numbers
+        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^= z >> 31;
+        let f = i % F;
+        if (Z_BETA..Z_BETA + 3).contains(&f) {
+            continue;
+        }
+        let flat = [Z_CHI, Z_GT, Z_GT + 3, Z_GT + 5, Z_ALPHA].contains(&f) as u8 as f64;
+        *v = flat + amp * (2.0 * (z >> 11) as f64 / (1u64 << 53) as f64 - 1.0);
+    }
+}
+
 /// F_k = (1/N) Σ v_n e^{−2πik x_n}, k = 0 (real) and 1.
 fn fourier(g: &Z4cGrid, v: &[f64]) -> (f64, f64, f64) {
     let n = v.len() as f64;
@@ -161,6 +182,11 @@ fn main() {
     };
     let params = test.params(kappa, gauge).with_formulation(scheme).with_impose_algebraic_constraints(std::env::var("IMPOSE").is_ok()).with_ricci_gamma(if std::env::var("RICCI").is_ok() { RicciGamma::FromMetric } else { RicciGamma::Evolved });
     let mut g = initial_grid(test, rho);
+    if let Ok(s) = std::env::var("NOISE_SEED") {
+        assert_eq!(test, Testbed::RobustStability, "NOISE_SEED is for robust-stability");
+        let seed: u64 = s.parse().expect("NOISE_SEED");
+        new_noise(&mut g, rho, seed);
+    }
     if let Ok(s) = std::env::var("NOISE") {
         assert_eq!(test, Testbed::RobustStability, "NOISE is for robust-stability");
         let s: f64 = s.parse().expect("NOISE");

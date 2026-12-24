@@ -1,0 +1,138 @@
+noise_0 tb IMPOSE=1 robust-stability 1 z4c 0 0 0.1 10 specified 0.02
+noise_0 tb IMPOSE=1 robust-stability 1 z4c 0 1 0.1 10 specified 0.02
+noise_0 tb IMPOSE=1 robust-stability 1 ccz4 0 0 0.1 10 specified 0.02
+noise_0 tb IMPOSE=1 robust-stability 1 ccz4 0 1 0.1 10 specified 0.02
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 1 z4c 0 0 0.1 10 specified 0.02
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 1 z4c 0 1 0.1 10 specified 0.02
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 1 ccz4 0 0 0.1 10 specified 0.02
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 1 ccz4 0 1 0.1 10 specified 0.02
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 1 z4c 0 0 0.1 10 specified 0.02
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 1 z4c 0 1 0.1 10 specified 0.02
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 1 ccz4 0 0 0.1 10 specified 0.02
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 1 ccz4 0 1 0.1 10 specified 0.02
+noise_default tb - robust-stability 1 z4c 0 0 0.1 10 specified 0.02
+noise_default tb - robust-stability 1 z4c 0 1 0.1 10 specified 0.02
+noise_default tb - robust-stability 1 ccz4 0 0 0.1 10 specified 0.02
+noise_default tb - robust-stability 1 ccz4 0 1 0.1 10 specified 0.02
+expanding dg - gowdy-expanding 1 z4c 0.05 1 0.25 45 algebraic kscale=option
+expanding dg - gowdy-expanding 1 ccz4 0.05 1 0.25 45 algebraic kscale=option
+expanding dg - gowdy-expanding 1 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=2 project=trace gam=exact
+expanding dg - gowdy-expanding 1 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=1 project=trace gam=exact
+waves dg - gauge-wave-0.08 1 z4c 0.02 0 0.25 92 puncture-ch every=2
+waves dg - shifted-gauge-wave-0.08 1 z4c 0.02 0 0.25 92 puncture-ch every=2
+noise_0 tb IMPOSE=1 robust-stability 2 z4c 0 0 0.1 10 specified 0.02
+noise_0 tb IMPOSE=1 robust-stability 2 z4c 0 1 0.1 10 specified 0.02
+noise_0 tb IMPOSE=1 robust-stability 2 ccz4 0 0 0.1 10 specified 0.02
+noise_0 tb IMPOSE=1 robust-stability 2 ccz4 0 1 0.1 10 specified 0.02
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 2 z4c 0 0 0.1 10 specified 0.02
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 2 z4c 0 1 0.1 10 specified 0.02
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 2 ccz4 0 0 0.1 10 specified 0.02
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 2 ccz4 0 1 0.1 10 specified 0.02
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 2 z4c 0 0 0.1 10 specified 0.02
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 2 z4c 0 1 0.1 10 specified 0.02
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 2 ccz4 0 0 0.1 10 specified 0.02
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 2 ccz4 0 1 0.1 10 specified 0.02
+noise_default tb - robust-stability 2 z4c 0 0 0.1 10 specified 0.02
+noise_default tb - robust-stability 2 z4c 0 1 0.1 10 specified 0.02
+noise_default tb - robust-stability 2 ccz4 0 0 0.1 10 specified 0.02
+noise_default tb - robust-stability 2 ccz4 0 1 0.1 10 specified 0.02
+waves dg - gauge-wave-0.07 1 z4c 0.02 0 0.25 120 puncture-ch every=2
+waves dg - shifted-gauge-wave-0.07 1 z4c 0.02 0 0.25 120 puncture-ch every=2
+waves dg - gauge-wave-0.06 1 z4c 0.02 0 0.25 166 puncture-ch every=2
+waves dg - shifted-gauge-wave-0.06 1 z4c 0.02 0 0.25 166 puncture-ch every=2
+expanding dg - gowdy-expanding 2 z4c 0.05 1 0.25 45 algebraic kscale=option
+expanding dg - gowdy-expanding 2 ccz4 0.05 1 0.25 45 algebraic kscale=option
+expanding dg - gowdy-expanding 2 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=2 project=trace gam=exact
+expanding dg - gowdy-expanding 2 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=1 project=trace gam=exact
+waves dg - gauge-wave-0.08 2 z4c 0.02 0 0.25 92 puncture-ch every=2
+waves dg - shifted-gauge-wave-0.08 2 z4c 0.02 0 0.25 92 puncture-ch every=2
+noise_0 tb IMPOSE=1 robust-stability 4 z4c 0 0 0.1 10 specified 0.02
+noise_0 tb IMPOSE=1 robust-stability 4 z4c 0 1 0.1 10 specified 0.02
+noise_0 tb IMPOSE=1 robust-stability 4 ccz4 0 0 0.1 10 specified 0.02
+noise_0 tb IMPOSE=1 robust-stability 4 ccz4 0 1 0.1 10 specified 0.02
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 4 z4c 0 0 0.1 10 specified 0.02
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 4 z4c 0 1 0.1 10 specified 0.02
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 4 ccz4 0 0 0.1 10 specified 0.02
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 4 ccz4 0 1 0.1 10 specified 0.02
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 4 z4c 0 0 0.1 10 specified 0.02
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 4 z4c 0 1 0.1 10 specified 0.02
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 4 ccz4 0 0 0.1 10 specified 0.02
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 4 ccz4 0 1 0.1 10 specified 0.02
+noise_default tb - robust-stability 4 z4c 0 0 0.1 10 specified 0.02
+noise_default tb - robust-stability 4 z4c 0 1 0.1 10 specified 0.02
+noise_default tb - robust-stability 4 ccz4 0 0 0.1 10 specified 0.02
+noise_default tb - robust-stability 4 ccz4 0 1 0.1 10 specified 0.02
+waves dg - gauge-wave-0.07 2 z4c 0.02 0 0.25 120 puncture-ch every=2
+waves dg - shifted-gauge-wave-0.07 2 z4c 0.02 0 0.25 120 puncture-ch every=2
+noise_0 tb IMPOSE=1 robust-stability 1 z4c 0 0 0.5 1000 specified
+noise_0 tb IMPOSE=1 robust-stability 1 ccz4 0 0 0.5 1000 specified
+noise_0 tb IMPOSE=1 robust-stability 1 z4c 0.02 0.02 0.5 1000 puncture-ch
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 1 z4c 0 0 0.5 1000 specified
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 1 ccz4 0 0 0.5 1000 specified
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 1 z4c 0.02 0.02 0.5 1000 puncture-ch
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 1 z4c 0 0 0.5 1000 specified
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 1 ccz4 0 0 0.5 1000 specified
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 1 z4c 0.02 0.02 0.5 1000 puncture-ch
+noise_default tb - robust-stability 1 z4c 0 0 0.5 1000 specified
+noise_default tb - robust-stability 1 ccz4 0 0 0.5 1000 specified
+noise_default tb - robust-stability 1 z4c 0.02 0.02 0.5 1000 puncture-ch
+waves dg - gauge-wave-0.06 2 z4c 0.02 0 0.25 166 puncture-ch every=2
+waves dg - shifted-gauge-wave-0.06 2 z4c 0.02 0 0.25 166 puncture-ch every=2
+expanding dg - gowdy-expanding 4 z4c 0.05 1 0.25 45 algebraic kscale=option
+expanding dg - gowdy-expanding 4 ccz4 0.05 1 0.25 45 algebraic kscale=option
+expanding dg - gowdy-expanding 4 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=2 project=trace gam=exact
+expanding dg - gowdy-expanding 4 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=1 project=trace gam=exact
+collapsing dg - gowdy-collapsing 1 z4c 0.05 1 0.25 1000 specified
+collapsing dg - gowdy-collapsing 1 ccz4 0.05 1 0.25 1000 specified
+collapsing dg - gowdy-collapsing 1 d18 0.05 1 0.25 1000 specified ktheta=2 project=trace gam=exact
+collapsing dg - gowdy-collapsing 1 d18 0.05 1 0.25 1000 specified ktheta=1 project=trace gam=exact
+waves dg - gauge-wave-0.08 4 z4c 0.02 0 0.25 92 puncture-ch every=2
+waves dg - shifted-gauge-wave-0.08 4 z4c 0.02 0 0.25 92 puncture-ch every=2
+waves dg - gauge-wave-0.07 4 z4c 0.02 0 0.25 120 puncture-ch every=2
+waves dg - shifted-gauge-wave-0.07 4 z4c 0.02 0 0.25 120 puncture-ch every=2
+noise_0 tb IMPOSE=1 robust-stability 2 z4c 0 0 0.5 1000 specified
+noise_0 tb IMPOSE=1 robust-stability 2 ccz4 0 0 0.5 1000 specified
+noise_0 tb IMPOSE=1 robust-stability 2 z4c 0.02 0.02 0.5 1000 puncture-ch
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 2 z4c 0 0 0.5 1000 specified
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 2 ccz4 0 0 0.5 1000 specified
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 2 z4c 0.02 0.02 0.5 1000 puncture-ch
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 2 z4c 0 0 0.5 1000 specified
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 2 ccz4 0 0 0.5 1000 specified
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 2 z4c 0.02 0.02 0.5 1000 puncture-ch
+noise_default tb - robust-stability 2 z4c 0 0 0.5 1000 specified
+noise_default tb - robust-stability 2 ccz4 0 0 0.5 1000 specified
+noise_default tb - robust-stability 2 z4c 0.02 0.02 0.5 1000 puncture-ch
+waves dg - gauge-wave-0.06 4 z4c 0.02 0 0.25 166 puncture-ch every=2
+waves dg - shifted-gauge-wave-0.06 4 z4c 0.02 0 0.25 166 puncture-ch every=2
+waves ref - 0.08 400 92 2 plain
+waves ref - 0.08 400 92 2 shifted
+waves ref - 0.07 400 120 2 plain
+waves ref - 0.07 400 120 2 shifted
+collapsing dg - gowdy-collapsing 2 z4c 0.05 1 0.25 1000 specified
+collapsing dg - gowdy-collapsing 2 ccz4 0.05 1 0.25 1000 specified
+collapsing dg - gowdy-collapsing 2 d18 0.05 1 0.25 1000 specified ktheta=2 project=trace gam=exact
+collapsing dg - gowdy-collapsing 2 d18 0.05 1 0.25 1000 specified ktheta=1 project=trace gam=exact
+waves ref - 0.06 400 166 2 plain
+waves ref - 0.06 400 166 2 shifted
+noise_0 tb IMPOSE=1 robust-stability 4 z4c 0 0 0.5 1000 specified
+noise_0 tb IMPOSE=1 robust-stability 4 ccz4 0 0 0.5 1000 specified
+noise_0 tb IMPOSE=1 robust-stability 4 z4c 0.02 0.02 0.5 1000 puncture-ch
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 4 z4c 0 0 0.5 1000 specified
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 4 ccz4 0 0 0.5 1000 specified
+noise_1 tb IMPOSE=1,NOISE_SEED=1 robust-stability 4 z4c 0.02 0.02 0.5 1000 puncture-ch
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 4 z4c 0 0 0.5 1000 specified
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 4 ccz4 0 0 0.5 1000 specified
+noise_2 tb IMPOSE=1,NOISE_SEED=2 robust-stability 4 z4c 0.02 0.02 0.5 1000 puncture-ch
+noise_default tb - robust-stability 4 z4c 0 0 0.5 1000 specified
+noise_default tb - robust-stability 4 ccz4 0 0 0.5 1000 specified
+noise_default tb - robust-stability 4 z4c 0.02 0.02 0.5 1000 puncture-ch
+waves ref - 0.08 800 92 2 plain
+waves ref - 0.08 800 92 2 shifted
+waves ref - 0.07 800 120 2 plain
+waves ref - 0.07 800 120 2 shifted
+collapsing dg - gowdy-collapsing 4 z4c 0.05 1 0.25 1000 specified
+collapsing dg - gowdy-collapsing 4 ccz4 0.05 1 0.25 1000 specified
+collapsing dg - gowdy-collapsing 4 d18 0.05 1 0.25 1000 specified ktheta=2 project=trace gam=exact
+collapsing dg - gowdy-collapsing 4 d18 0.05 1 0.25 1000 specified ktheta=1 project=trace gam=exact
+waves ref - 0.06 800 166 2 plain
+waves ref - 0.06 800 166 2 shifted
