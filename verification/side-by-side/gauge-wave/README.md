@@ -17,13 +17,17 @@ Range of the lapse in units of its range at the start, at 200 points; allowed di
 
 The difference between the codes falls at about the fourth order, as it must if both solve the same equations. (The order was not a mark.)
 
-**What it means.** The lapse of the gauge wave does not fade by t = 14 in this gauge: two codes and our independent solution of the slicing say so. The figure of the paper shows it gone. Row 3 of the ten checks stays *failed* by its mark as fixed; this supports that the mark asked for the wrong thing.
+**What it means.** The lapse of the gauge wave does not become constant by t = 14 in this gauge: two codes and our independent solution of the slicing say so. Cao & Hilditch 2012 say in words (conclusions, "Gauge waves") that the puncture gauge "rapidly pushes the lapse to a constant". These runs do not show that.
+Row 3 of the ten checks stays *failed* by its mark as fixed; this supports that a mark on the lapse asked for the wrong thing.
+
+**Corrected after the judgement, 24 December 2026.** Part 1 of the plan and the first version of this page said that Fig. 8 of the paper shows the wave in the lapse gone. It does not show the lapse: it shows the **metric**, γ_yy − 1, tending to zero. A comparison of lapses therefore says nothing directly about that figure. Our own metric does not tend to zero either (`../../ten-checks/README.md`),
+but the other code's γ_yy was not recorded here; that comparison is still to be planned and run. The numbers and the marks, which are on the lapse, are not touched.
 
 **What it does not show.**
-- Why the paper's figure looks as it does.
+- Whether the metric of the paper's Fig. 8 is right, or why it looks as it does.
 - Blindness: that our wave is kept was known, and a trial to t = 2 had been seen (part 8 of the plan).
 - That the codes' errors are independent. Both use centred differences of fourth order and the same dissipation, so part of the error is common, and the agreement at small amplitude is closer than either code is to the exact answer.
-- The collapse of the larger wave at T ≈ 126 to 135 (rows 4 and 6): these runs end at t = 60.
+- The collapse of the lapse at A = 0.1, at T ≈ 138 to 157 for this wave (row 4) and T ≈ 126 to 135 for the shifted one (row 6): these runs end at t = 60.
 - Anything on the metric, the shift or the constraints: only the lapse was compared.
 
 **Prediction** (all six inside, wave kept): right.
