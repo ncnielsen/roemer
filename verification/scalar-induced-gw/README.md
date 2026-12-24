@@ -10,7 +10,7 @@ at N = 256 (15.7 GB, on a 24 GB card) and N = 512 (121 GB on the GPU: an H200).
 The spectra are the series `gw_spectrum` (metric estimator), `gw_spectrum_at` (Ã_ij) and `gw_spectrum_k` in the
 output file. The realization-matched second-order reference is `numerical_relativity::spacetime::cosmology::second_order`.
 
-**The comparison with the paper is not judged yet** (the Author, 24 December 2026, D90): after a miss against the paper's curves for the
+**The comparison with the paper is in progress** (the Author, 24 December 2026, D90): after a miss against the paper's curves for the
 same grid the criterion was changed to its finest curves, with the first results known. It was called passed from 20 to 24 December. A
 run at an amplitude nobody here has computed decides, its method and criteria fixed before the run.
 
@@ -71,7 +71,7 @@ best published ones.
 - The runs with seed 1 do not count for it. They were known to lie 0.7 % and 3.3 % below these curves when the criterion was chosen. Their miss
   against the N = 256 curve stays.
 
-**Result: both runs meet the new criterion; not judged yet (D90)** (20 December 2026, RTX 4090, git 52fe2fb, about 65 minutes each; peaks in the shell k/k⋆ = 1.15).
+**Result: both runs meet the new criterion; in progress (D90)** (20 December 2026, RTX 4090, git 52fe2fb, about 65 minutes each; peaks in the shell k/k⋆ = 1.15).
 
 | A_ζ | Peak (seed 2) | Paper, N = 1024 | Difference | Allowed | | Against the paper's N = 256 (old criterion) |
 |---|---|---|---|---|---|---|

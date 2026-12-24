@@ -163,7 +163,7 @@ The program notes at order 2 that these records are too sparse for it: 13 sample
 - Order 1 was in use, and written down, before this comparison was made. The first binary's notes give "extrapolated (order 1)" (0bdda723, 13 Dec, 11:34), the notes on R1 the command `nr-run waves binary_r1.h5 --mass 1.01 --order 1` (79b1aca3, 13 Dec, 16:04). The default was order 2 already then, so order 1 was chosen on purpose.
 - The three stored files date from 13 Dec (72ef24da, 20:41; e9b3bc11, 21:59) and have not changed since. The mismatch of Ψ₄ first appears on 14 Dec, 13:30 (2d3db573).
 - The marks came later (4280f236, 23 Dec), with 8.5e-4 known. They name the stored file, not its order; its order was then described wrongly here. So the mark was not fixed for order 1 knowingly.
-- For these reasons soft check 2 is not judged yet since 24 Dec 2026 (D89); a run of another binary decides, its method and criteria fixed before anyone knows the answer.
+- For these reasons soft check 2 is in progress since 24 Dec 2026 (D89); a run of another binary decides, its method and criteria fixed before anyone knows the answer.
 - **It cannot be told** why order 1 was chosen, nor whether order 2 was tried and compared with the catalogue before. On 13 Dec the strain, not Ψ₄, had already been compared at order 1. No text before 24 Dec 2026 gives a mismatch at order 2.
 
 **The strain does not converge, and should not be read as a test of the evolution.** Its mismatch is 1.7e-2 at all
