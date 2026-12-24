@@ -21,6 +21,7 @@ Work from simple to hard, because each step builds on the one before.
 4. **Three magnetised mergers.** They probably inherit faults from 1 to 3, so they wait. They need rented cards.
 
 ## How we use other codes
+- The papers are checked as well (D96): the paper's own code where it is public, and another code, on the paper's problem. That shows whether a miss is ours or the paper's.
 - Each problem must show something the others cannot: another area of physics, other settings, a longer time, graphics card against processor (D94). Several spacings, or a second code, of one problem count as one comparison.
 - Standing rule (D93): run the latest version of the other code on a problem, then Roemer on the same problem. Its version is recorded, both run at two spacings or more, and the criteria are set before the runs.
 - Give both codes the same star, grid and settings, and find the first time and place where they differ. Start with the star at rest, which is cheap.
