@@ -72,3 +72,21 @@ Shell alone, spin 0, 100M, on M/12, 16, 20, 24. Judged by `tools/shell_s3_judge.
 **W0 without a cure, M/16 (outside the plan): blew up, as predicted.** Not finite at 17M (predicted 15 to 40M). From 10M to 16M its error grows at 0.76 per M; the 1D model with the true speeds gives 0.70. So the shift term is needed from M/16 on, and it works to M/24.
 
 **Predictions.** W1 stable in E2 (50 %): right. That M/12 alone does not tell the cure from no cure was not foreseen.
+
+## Verdict on E3 and E4 (24 Dec 2026, 02:56): E3 MISSES ITS ORDER MARK. Metric error, coarsest to finest: order 2.67, asked 3. Odd grids: M/20 in the metric error, M/16 in the constraint
+
+Shell alone, spin 0.7, W1, 100M. **Rule H4: stable, but an order between 2.5 and 3: no further rounds, the Author decides.** E5, E6 and E7 are not started.
+
+| | mark | metric error | constraint |
+|---|---|---|---|
+| ratio 80–100M to 30–50M, M/12, 16, 20, 24 | at most 2 | 0.994, 1.002, 0.990, 1.002 | 1.000, 1.001, 1.000, 1.001 |
+| errors | | 1.00×10⁻⁴, 9.25×10⁻⁵, 9.98×10⁻⁶, 1.58×10⁻⁵ | 2.51×10⁻⁴, 1.24×10⁻⁴, 2.90×10⁻⁵, 1.98×10⁻⁵ |
+| order, least squares | at least 3 | 3.37 | 3.93 |
+| order, coarsest to finest | at least 3 | **2.67, missed** | 3.67 |
+| order of neighbouring grids (reported) | – | 0.29, 9.98, −2.53 | 2.47, 6.50, 2.09 |
+| factor from the fitted line | named beyond 1.25 or below 0.8 | 0.82, **1.99**, **0.46**, **1.34** | 0.90, **1.36**, **0.77**, 1.07 |
+| order without the odd grid | – | 2.78 (without M/20) | 3.79 (without M/16) |
+
+- **Stable on every grid**: no growth, and no signal enters at the inner edge (least inward speed 0.0872).
+- **The metric error is larger on M/24 than on M/20.** With such an uneven fall no order can be trusted, neither the 3.37 nor the 2.67.
+- **E4 passed:** the kick of 10⁻⁶ dies away. Its largest trace falls from 3.8×10⁻⁸ (30–50M) to 1.2×10⁻⁸ (80–100M) on M/12, and from 3.2×10⁻⁸ to 0.9×10⁻⁸ on M/16.
