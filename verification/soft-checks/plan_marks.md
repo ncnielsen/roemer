@@ -244,3 +244,30 @@ The shorter line leaves more of the extrapolation's error: this is said beside t
 on the coarsest level (spacing 2), 25 cells inside its face, and does not have the fault. The laptop session saw this; my list had counted "3 or more". In n77 r = 45 is on the coarsest level too (spacing 2.5, 20 cells inside).
 **So the plan as first written holds: all five spheres, r = 25 to 45, in both runs**, and `tools/headon_energy.py` is again the file from before. Said beside the verdict: r = 45 lies on twice the spacing of the other four (in both runs alike), and the energy
 from r = 25 to 40 alone, reported, not judged. What the amendment says about the holes' resolution, their centre and the merger times stays.
+
+# Amendment, 24 December 2026, 12:20: a third spacing for the migration (check 6), for 0.16
+
+Written after the second judgement (0.25 and 0.2: not resolved) and before anything at 0.15 has run. **Not started, not queued:** it waits until the options of 0.16 and the repair of the lost rest mass are decided, since both can change this star. **The marks 6a and 6b are the same, to the digit.**
+
+**Run.** `runs/migration_refined_h015.toml`: `migration_refined_h020.toml` with every level refined by 4/3: 161³, spacing 1.2 to 0.15 (Thierfelder et al.: 0.15), the same boxes (96 to 12), written every 1.2.
+- **Memory** (`roemer check`): **44.4 GB** at the start; a card of 48 GB, not one of 24. **Time:** 11 142 s for 0.2 on the RTX 4090, times (4/3)⁴ = 3.16: **about 10 hours** at that card's speed (an estimate).
+- The code that is judged must be the same at all spacings. If it is not the program of the runs at 0.25 and 0.2 any more (6a726282), those two are run again with it: 1.6 h and 3.1 h more, both on 24 GB.
+
+**What decides.**
+- *Check 6:* the run at **0.15** is judged by 6a and 6b, and by the rule of the first amendment with 0.2 as its partner: a difference between 0.15 and 0.2 above a mark's tolerance in any judged quantity is "not resolved", and not passed.
+- *The order of the heights* (reported beside it, for each of the four maxima): q = (H(0.2) − H(0.25)) / (H(0.15) − H(0.2)). Order 1 gives 1.00, 1.5: 1.13, 2: 1.29, 3: 1.65. **Shown to converge** if all four q are at least 1.13; the order and the limit are then given, and whether the limits lie inside the marks.
+  A q below 1, or a change of sign, in any of them: not in the range where the error falls regularly. Between: open.
+- Convergence is no pass: the check passes only by the run at 0.15 itself.
+
+**Prediction: check 6 will most likely not pass at 0.15 either.** From the two spacings known, for any order from 1 to 3:
+
+| Height | at 0.15, order 1 | order 2 | order 3 | mark begins at |
+|---|---|---|---|---|
+| 1 | 0.408 | 0.397 | 0.388 | 0.391 |
+| 2 | 0.274 | **0.264** | 0.257 | **0.282** |
+| 3 | 0.241 | 0.232 | 0.226 | 0.226 |
+| 4 | 0.214 | 0.207 | 0.202 | 0.203 |
+
+The second height stays outside in every case; at order 2 it would need a spacing of about 0.11 (about 3.3 times the work of 0.15). The run is worth its price for the **order**, which says whether our star goes to the published one, and not for a pass. Expected: order about 2, q between 1.1 and 1.5.
+
+**Stopping rules** as in the first amendment: one run; an error or a value that is not finite is a failure; no fourth spacing follows without another amendment.
