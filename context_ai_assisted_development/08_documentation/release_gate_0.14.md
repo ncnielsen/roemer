@@ -42,7 +42,7 @@ number is cited from the file, commit or coordination line it comes from. Open i
 | 4 | Golden runs on the card | checklist, section 2 | RTX 4090 | **882b7e78: 22 of 22 (23 Dec, 10:21; 2584 s)** |
 | 5 | Run files on both devices, on the card | checklist, section 2 | RTX 4090 | **882b7e78: 6 of 6 (23 Dec, 10:33; 732 s)** |
 | 6 | Release integration test (37 quantities, all with a reference) | `benchmarks/regression/run.sh` | RTX 4090 | **882b7e78: all 37 quantities within tolerance (23 Dec, 14:40; 14 695 s); log `benchmarks/regression/logs/release_0.14.0.log`** |
-| 7 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** passed at 630ef0c (23 Dec): all six packaged and verified against each other, uploads aborted, and again at d95bf188 (23 Dec); the only other warnings: test files left out of the packages, as intended. Again on the release commit |
+| 7 | `cargo publish --dry-run` for all crates | checklist, section 4 | laptop | **(laptop)** passed at 630ef0c (23 Dec): all packaged and verified against each other, uploads aborted, and again at d95bf188 (23 Dec); the only other warnings: test files left out of the packages, as intended. Again on the release commit |
 | 8 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** passed at 82fb560a (23 Dec): 2 wheels, 2 sdists, 17 tests, `version()` 0.14.0, tag `manylinux_2_34`; the same at d95bf188 (23 Dec). Again on the release commit |
 | 9 | The test record complete | `release_record.py check 0.14.0` | — | complete, every suite passed (23 Dec) |
 | 10 | AMD suite | `gpu/amd/test_day.sh`, from the package of 882b7e78 | RX 9070 XT | **882b7e78: 156 passed, 0 failed, none left out for lack of memory** (23 Dec, 16:21 to 21:02; HIP 7.1.52801, Ubuntu 26.04.1) |
@@ -86,7 +86,7 @@ On the card: one new kernel of its own in a new file, reading the trial codes af
 
 ## What was checked on the laptop, 23 December
 
-- **Run files again, after the refusals**: 246 run files. 230 are read; the 14 of `verification/frontier-bns/runs` need the APRLDP table, which is not in the repository
+- **Run files again, after the refusals** (code of 882b7e78): 246 run files. 230 are read; the 14 of `verification/frontier-bns/runs` need the APRLDP table, which is not in the repository
   (not repeated beside the table); two of the reader's own test files name a table that is missing on purpose. Of the 15 blocks in the guide and READMEs 14 are read, and the other shows an extension's own kind. No file is newly refused.
 - **The AMD package of 882b7e78** (`roemer-amd-882b7e782d.tar.zst`, SHA-256 d678f0c6…): unpacks in `/var/tmp`, its three test programs start and list their tests; no test in it has run.
 - **Run files, before the merges:** `roemer check` on all 202 run files with a `format` line in the repository. All are read: 188 in this worktree and the 14 of `verification/frontier-bns/runs` beside

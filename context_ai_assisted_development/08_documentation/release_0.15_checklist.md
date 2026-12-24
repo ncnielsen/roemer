@@ -153,6 +153,8 @@ git add benchmarks/release_records && git commit -m "Release 0.15.0: the Python 
 ## 7. The crates, without uploading
 
 ```sh
+cd $REL && cargo publish --dry-run --target-dir target/dry-$(git rev-parse --short HEAD) -p numerical-relativity -p numerical-relativity-gpu \
+    -p numerical-relativity-cluster -p roemer       # four times "aborting upload due to dry run"
 rm -rf target/dry-*
 ```
 
@@ -198,7 +200,6 @@ git push origin v0.15.0                                          # starts the au
 cd $REL
 cargo publish -p numerical-relativity
 cargo publish -p numerical-relativity-gpu
-cargo publish -p numerical-relativity-light
 cargo publish -p numerical-relativity-cluster
 cargo publish -p roemer
 twine upload target/wheels015/numerical_relativity-0.15.0*       # before roemer, which requires this version
@@ -234,15 +235,17 @@ git push origin main
 ## 13. After it
 
 ```sh
+for c in numerical-relativity numerical-relativity-gpu numerical-relativity-cluster roemer; do cargo search $c --limit 1; done    # 0.15.0, four times
 gh run list --limit 3                                            # the tag's run: green, Clippy and Interface too
 mkdir -p $REL/target/after && cd $REL/target/after && export TMPDIR=$REL/target/tmp
+cargo install roemer --version 0.15.0 --root . && bin/roemer --version && bin/roemer extensions
 python3 -m venv --without-pip venv && /usr/bin/python3 -m pip --python venv/bin/python install roemer==0.15.0 && venv/bin/python -c "import roemer; print(roemer.version())"
 for p in "" verification.html verification/release-test.html verification/releases/0.15.0.html docs/validation.html; do curl -s https://numericalsolution.com/$p | grep -c "0\.15"; done    # never 0
 ```
 
 By hand:
 - the README's `first.toml`: `roemer check` and `roemer run`; an unknown option is an error; `roemer waves` on an output of 0.14 says that it corrects Ψ₄;
-- docs.rs has built all six crates;
+- docs.rs has built all four crates;
 - **the live Verification pages (D51):** version and date, the record's page with nine suites, the counts (29 comparisons with papers: 9 passed, 16 failed, 4 in progress; 49 exact solutions: 47 passed, 2 failed; 30 regression tests; unless a new check was judged), no "not yet in the release" left for what is now in it, the statuses, the links;
 - on main: `HANDOVER.md`, `roadmap_progress.md`, `plan_verification_100.md`, the plan by version; the changelog has an empty `[Unreleased]` already;
 - both computers get the published program before the next run on two.

@@ -1,6 +1,6 @@
 //! Tests of the old-format readers on hand-built files (NRCKPT02–04, which no current code writes) and on a
-//! Simulation v3 file built by the 0.9 writer (kept in the test). The fixtures written by the 0.9 loops (NRCKPT05, NRCKFL01, NRCKFT01,
-//! Simulation v3) are read in `solver/tests/legacy_fixtures.rs`.
+//! Simulation v3 file built by the 0.9 writer (kept in the test). The fixtures written by the 0.9 loops (NRCKPT05, NRCKFL01, NRCKFT01)
+//! are read in `solver/tests/legacy_fixtures.rs`.
 use super::*;
 
 /// Writes the old formats' fields (as the 0.9 `Ck` writer).

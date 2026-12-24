@@ -1,9 +1,9 @@
-//! Electromagnetic fields on the refinement tree (an exact solution): a very weak light pulse, an exact solution of Maxwell's equations
+//! Electromagnetic fields on the refinement tree: a very weak light pulse, an exact solution of Maxwell's equations
 //! in flat space, runs in from all sides through every box of a nested tree, focuses at the centre and leaves.
 //! Against the exact solution: the field errors on every level, and the energy U and angular momentum J_z on the
 //! coarsest level (which holds the finer boxes' values by restriction).
 //!
-//! The quick test runs a narrower pulse in a smaller tree; the ignored ones hold the long version (the plan's coarse
+//! The quick test runs a narrower pulse in a smaller tree; the ignored ones hold the long version (a coarse
 //! grid to t = 14) and the convergence on two spacings:
 //! `cargo test --release -p numerical-relativity --test tree_light -- --ignored --nocapture`
 
@@ -15,7 +15,7 @@ use numerical_relativity::spacetime::z4c_grid::{Z_B, Z_E};
 use std::f64::consts::{FRAC_1_SQRT_2, PI};
 use std::sync::Arc;
 
-/// A light pulse: electric and magnetic dipoles
+/// The light pulse: electric and magnetic dipoles
 /// p = ([c], κ[s], 0), m = (0, √(1 − κ²)[s], 0) built from c = G cos ω(u − r0), s = G sin ω(u − r0),
 /// G(u) = (A/√2) exp(−(u − r0)²/2σ²), `[q](t, r) = (q(t + r) − q(t − r))/r`. Gaussian units, G = c = 1.
 #[derive(Clone, Copy)]
@@ -92,7 +92,7 @@ impl Packet {
     }
 }
 
-/// The research project's weak pulse: A = 10⁻³ (energy density ~10⁻⁸, so gravity plays no part), ω = 1, σ = 2, r0 = 8, κ = 1.
+/// A weak pulse: A = 10⁻³ (energy density ~10⁻⁸, so gravity plays no part), ω = 1, σ = 2, r0 = 8, κ = 1.
 const PULSE: Packet = Packet { amplitude: 1e-3, omega: 1.0, sigma: 2.0, r0: 8.0, kappa: 1.0 };
 
 /// One measurement: time, relative field error per level (points six or more from a box's edge), and U, J_z on

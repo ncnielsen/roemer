@@ -522,7 +522,7 @@ mod tests {
         s
     }
 
-    /// Checkpoint rotation and guards (moved from an earlier runner; since 0.10 on the container of
+    /// Checkpoint rotation and guards (on the container of
     /// [`crate::run::checkpoint`]): the previous checkpoint kept, a damaged or missing current one replaced by it, a
     /// blown-up state refused with both good files kept.
     #[test]

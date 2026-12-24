@@ -199,7 +199,8 @@
 //! ```
 //!
 //! Format 2 files are read through their upgrade to format 3 ([`upgrade`]: the same parsed file, the same checkpoint
-//! identities); `roemer upgrade` rewrites them. Format 1 files are not read.
+//! identities); `roemer upgrade` rewrites them. Files of formats 0 and 1 belong to older versions and are
+//! not read any more.
 //! Refinement boxes are centred on `centre`; with `follow` they move with the punctures (whole cells
 //! of their parent at a time).
 
@@ -2133,7 +2134,7 @@ fn check_evolution_s(e: &EvolutionSpec) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether `text` is a run file of this reader's formats, 3 or 2 (so callers can dispatch format 1 to a research project's
+/// Whether `text` is a run file of this reader's formats, 3 or 2 (so callers can dispatch another format to an extension's
 /// reader).
 pub fn is_run_file(text_in: &str) -> bool {
     matches!(format_of(text_in), Some(2 | 3))
@@ -2806,11 +2807,11 @@ threshold = 10
     /// An extension's kind is checked against its entry and kept unparsed for the extension to build.
     #[test]
     fn study_kinds_are_passed_through() {
-        let t = EXAMPLE.replace("kind = \"punctures\"", "kind = \"wave-train\"\namplitude = 0.04\n#").replace("[[initial_data.puncture]]", "#").replace("mass = 0.5", "#").replace("position = [0.0, 0.0, 1.0]", "#").replace("position = [0.0, 0.0, -1.0]", "#");
-        assert!(parse(&t).unwrap_err().contains("kind = \"wave-train\": not a kind this program knows"));
+        let t = EXAMPLE.replace("kind = \"punctures\"", "kind = \"my-kind\"\namplitude = 0.04\n#").replace("[[initial_data.puncture]]", "#").replace("mass = 0.5", "#").replace("position = [0.0, 0.0, 1.0]", "#").replace("position = [0.0, 0.0, -1.0]", "#");
+        assert!(parse(&t).unwrap_err().contains("kind = \"my-kind\": not a kind this program knows"));
         match parse_with(&t, &crate::run::registry::for_tests()).unwrap().initial_data {
             InitialDataSpec::Other { kind, table } => {
-                assert_eq!(kind, "wave-train");
+                assert_eq!(kind, "my-kind");
                 assert_eq!(table.get("amplitude").and_then(|v| v.as_float()), Some(0.04));
             }
             other => panic!("{other:?}"),

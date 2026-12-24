@@ -58,6 +58,10 @@ The patch changes `README.md`, `roemer/README.md`, `paper/paper.md`, `CHANGELOG.
 
 ### 1c. Version numbers (done on this branch)
 
+`Cargo.toml` (workspace), `Cargo.lock`, the inter-crate dependencies in `gpu/`, `roemer/`, `python/` `Cargo.toml`; `python/Cargo.toml` (own version);
+`packaging/pypi-roemer/pyproject.toml` (twice); `python/python/numerical_relativity/__init__.py` (the example); `CITATION.cff`; `docs/guide/src/installation.md` (four places); `roemer/README.md`; `roemer/src/lib.rs`.
+The Python package takes its version from `python/Cargo.toml`. `cluster/` and `research/moving-excision/` follow the workspace. Check: `git grep -nF '"0.13' -- '*.toml' '*.md' '*.rs' '*.cff'` finds history only.
+
 ## 2. Release tests
 
 Keep every suite's output in a log file: the test record is made from them.
@@ -181,6 +185,8 @@ In `/home/ncn/git/NumericalSolutionWWW` (never edit inside `<!-- gen:… -->`; t
 ## 6. After publishing
 
 - [ ] `cargo search numerical-relativity` and each crate's page show 0.14.0; docs.rs has built all six.
+- [ ] In an empty folder: `cargo install roemer --root target/r014`, then `roemer extensions`, `roemer check` and `roemer run` of the README's `first.toml`; a copy with `[device] out_of_core = false` is refused with the new
+      name, and `roemer upgrade` repairs it.
 - [ ] In a fresh virtual environment: `pip install roemer==0.14.0`, then `python -c "import roemer; print(roemer.version())"`.
 - [ ] The CI run of the tag is green, Clippy too (its first run in nine jobs).
 - [ ] The live Verification pages checked (D51): version, no "in 0.14" markers left, 0.14's results and limitations present, counts adding up, statuses right, links working (the test record's page too).

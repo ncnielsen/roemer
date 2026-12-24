@@ -168,6 +168,26 @@ silent non-convergence).
 
 ### 3.6 Backend and the simulation
 
+```rust
+pub enum Backend { Cpu { threads: Option<usize> }, Gpu, GpuOutOfCore { slab: Slab } }
+
+let mut sim = Simulation::builder()
+    .grid(UniformGrid::from_half_width(14.0, 0.11))
+    .system(Z4c::with(Maxwell).gauge(Gauge::default()).boundary(Boundary::NewRad { power: 4.0 }))
+    .initial_data(ConstraintSolve::with_em(pulse.fields(&grid)))
+    .integrator(Integrator::LowStorageRk4)
+    .backend(Backend::Gpu)
+    .dt_factor(0.25)
+    .observe(Psi4Spheres::new([8.0, 9.0]).caps(0.8))
+    .observe(AdmIntegrals::at(12.0))
+    .observe(InnerAngularMomentum::at([1.0, 2.0]).komar(true))
+    .output(CsvSink::new("results/run"))
+    .checkpoint_every(Duration::from_secs(900), "results/run.ckpt")
+    .build()?;
+
+sim.run_until(26.0)?;                  // or sim.step()? / sim.state()? for custom loops
+```
+
 - `Simulation` owns the state and the backend. `state()` downloads lazily.
 - Checkpoints store the full configuration and refuse a mismatch on resume (review C3).
 - `Simulation::linear_partner(&self)` builds the matching `LinearGravity` run on the same
@@ -202,6 +222,16 @@ git commit written alongside, review C6). Writes are atomic (review C2). `Hdf5Si
 `numerical_relativity::Error`, with variants for: invalid configuration, unsupported on
 this backend, GPU (driver or memory), initial data did not converge, I/O, and a blow-up
 (non-finite state, at step k). Panics stay only for internal bugs.
+
+---
+
+## 4. The program `nr-run`
+
+- **Run files move to TOML** (decided), one section per part of the builder. `nr-run` also reads today's `key = value` files and can convert them
+  (`nr-run convert`), so all existing run files and results stay reproducible.
+- **`nr-run` is its own crate** (decided; the name is free on crates.io).
+- **`nr-run` commands:** `run <file>…` (resumable queue, lock, `--out <dir>`), `check
+  <file>…` (parse everything first, report extents and memory), `convert <file>…`.
 
 ---
 
@@ -242,7 +272,6 @@ this backend, GPU (driver or memory), initial data did not converge, I/O, and a 
 
 ## 7. Decisions on the open questions (user, 10 Dec 2026)
 
-1. **Run files: TOML**, with `format = 1`. Old `key = value` files are read as format 0 and can be converted.
 2. **HDF5: 0.2.** 0.1 writes CSV.
 3. **User-defined physics on the GPU: required in 0.1.** Users supply CUDA C device functions alongside the Rust implementation, with a built-in CPU-vs-GPU verification (section 3.3).
 4. **Field names: Rust style**, with a table mapping them to Einstein Toolkit names (section 8).
@@ -283,6 +312,7 @@ different letters.
 | 2a. `Matter` trait, Maxwell through it (CPU) | done; bit-identical (GP5/GP6) | b5d2382 |
 | 2b. User matter through the public trait (scalar field, exact wave, order 3.6) | done | b852a8d |
 | 4b. User matter on the GPU (`GpuMatter`, `verify_matter`, `MATTER_NF`) | done; GP13 CPU = GPU = out-of-core bit for bit | bc804f9 |
+| 3. `Simulation` + `Evolver` + `Observer` + checkpoints (v3: configuration stored, mismatch refused) | done; regression gate passed: CSVs byte-identical to `main` on CPU, GPU RK4, GPU LSRK and out-of-core | (this commit) |
 | 4. GPU evolvers (in-core and out-of-core, Z4c and linear) | done, with restore from checkpoints | (this commit) |
 | 5. Constraint monitor (`Z4cGrid::constraints`, `ConstraintNorms` observer; H and M converge at order 4.2 / 4.0), atomic CSV and run-file writes, provenance files with the build commit, checkpoint removed only after outputs (reviews A6, C1, C2, C6) | done | (this commit) |
 | 7. `numerical-relativity-tensor` on stable: Enzyme behind the `autodiff` feature, 4th-order finite differences (`jacobian_fd4`) by default; Kretschmann test (48M²/r⁶ to 3e-8) and pair-symmetry test (review E5) | done; stable 58 tests, nightly with Enzyme 67 + legacy | (this commit) |
@@ -302,6 +332,8 @@ The user chooses with `.evolver(...)`. Observers always see a `Z4cGrid` view; fo
 linear code that view is the Z4c image.
 
 ## 10. Run files, format 2 (proposal for 0.2, 11 Dec 2026, for the user's review)
+
+A run file must describe any evolution the library can do. The proposal is format 2.
 
 ```toml
 format = 2

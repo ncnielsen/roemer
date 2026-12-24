@@ -28,7 +28,7 @@ Numbers are marked **[measured]** (the repository's records), **[model]** (compu
 | Z4c, CCZ4, Z4cc, BSSN on trees | yes RF | yes RF | 13 Dec; BSSN code | no | yes RF | no |
 | The same on one grid | yes RF | yes RF | 13 Dec; BSSN code | yes: format 1 and lib; refused in format 3 | yes RF | branch, lib, emulated: yes |
 | Linear code | yes RF (format 1) | yes RF (format 1) | yes (kernels unchanged since) | yes RF (format 1) | yes | no |
-| Maxwell | yes RF (`light`), lib | yes RF (`light`) | one grid 13 Dec; tree code | one grid yes; tree no | yes | branch, as vacuum |
+| Maxwell | yes, library | yes, library | one grid 13 Dec; tree code | one grid yes; tree no | yes | branch, as vacuum |
 | Real scalar, user matter | yes lib | yes, one grid, lib; tree no (not a known model) | 13 Dec | yes, one grid, lib | with the user's program | no |
 | Complex scalar, Proca | yes RF | yes RF | code | tree no; one grid lib: code | yes RF | no |
 | Generalized harmonic + excision | yes RF | yes (steppers); run-file layer: code | code | no | yes RF | no |
@@ -49,7 +49,7 @@ Numbers are marked **[measured]** (the repository's records), **[model]** (compu
 | Bowen–York (multigrid) | yes RF | processor | processor | – | with the run | – |
 | Spectral punctures | yes RF | processor | processor | – | with the run | – |
 | XCTS | yes RF (since A2) | processor | processor | – | with the run | – |
-| CTT | yes RF | yes RF, plain conjugate gradients | code | no | with the run | no |
+| CTT | yes, library | yes, library, plain conjugate gradients | code | no | with the run | no |
 | Horizon finder | yes RF | processor, from a copied state: yes | code | as the run | – | no |
 | Ψ₄, waves | yes RF | on the card for one grid (lib, format 1); processor for trees | one grid 13 Dec | as the run | – | no |
 | 3D output, checkpoints | yes RF | from a copied state: yes RF | code | yes RF | moves runs | no |
@@ -63,11 +63,11 @@ Magnetic fields, M1, leakage, GH (both ways of excision), sGB and cosmology: `so
 |---|---|---|
 | Z4c family, one grid | `solver/src/spacetime/z4c_grid.rs:701`; GPU `gpu/src/lib.rs:733` | `gpu_z4c_rhs_matches_cpu`, `gpu_rk4_matches_cpu`, `gpu_bssn_matches_cpu` (`lib.rs:2156, 2246, 2743`) |
 | trees | `mesh/refinement_tree.rs:298`; `gpu/src/refine_tree.rs:50`; run files `gpu/src/lib.rs:76` | `gpu_tree_matches_cpu`, `gpu_follow_with_merges_matches_cpu`, `gpu_adaptive_regrid_matches_cpu`, `gpu_tree_bssn_matches_cpu` (`refine_tree.rs:452, 639, 586, 767`); `gpu_puncture_run_file_matches_cpu` (`refine.rs:367`); golden runs on the card (`gpu/tests/golden_gpu.rs`) |
-| Out-of-core, one grid | `gpu/src/lib.rs:1268`; linear `:1593`; evolvers `:1921, :2044` | `gpu_out_of_core_equals_in_core` (`:2433`), `gpu_linear_out_of_core_equals_in_core` (`:3273`), `out_of_core_matches_in_core_and_resumes` |
+| Out-of-core, one grid | `gpu/src/lib.rs:1268`; linear `:1593`; evolvers `:1921, :2044` | `gpu_out_of_core_equals_in_core` (`:2433`), `gpu_linear_out_of_core_equals_in_core` (`:3273`) |
 | Out-of-core refused in format 3 | `solver/src/run/runner.rs:486` | `out_of_core_keys` |
 | Out-of-core, star trees | `gpu/src/tiers.rs`, plan `solver/src/run/residency.rs:275` | `gpu_out_of_core_run_file_matches_cpu`, `gpu_out_of_core_frontier_physics_matches_cpu`, `fluid_memory_is_the_allocations` (`fluid_tree/tests.rs:846, 2253, 2310`), `planner_keeps_the_finest_boxes` |
 | **No disk tier** | `gpu/src/tiers.rs:64`: `Home` has one variant, `Ram` | – |
-| Maxwell on trees | `lib.rs:694`, `:683` | `gpu_tree_maxwell_matches_cpu`, `gpu_tree_maxwell_cleaning_matches_cpu` (`refine_tree.rs:686, 697`), `gpu_equals_processor` |
+| Maxwell on trees | `lib.rs:694`, `:683` | `gpu_tree_maxwell_matches_cpu`, `gpu_tree_maxwell_cleaning_matches_cpu` (`refine_tree.rs:686, 697`) |
 | User matter | `trait GpuMatter` `lib.rs:661` | `gpu_user_matter_scalar_field` (`:2530`; in-core and out-of-core) |
 | Boson, Proca stars | `gpu/src/complex_scalar.rs`, `proca.rs` | `gpu_boson_star_run_file_matches_cpu`, `gpu_proca_star_run_file_matches_cpu` |
 | GH | `gpu/src/gh.rs:249, 313`; run files `:535` | `gh1`–`gh4_…_bit_for_bit` (`:559–647`): steppers; run files with following boxes and both ways of excision, also resumed on the other device: `gh_run_file_with_following_boxes_…` (`gpu/tests/run_files_on_both_devices.rs`, emulated; A3) |

@@ -34,7 +34,7 @@ fn main() -> numerical_relativity::Result<()> {
 
 ## The crates
 
-The software is six crates. Most programs need only the core, or `roemer`, which re-exports it:
+The software is four crates. Most programs need only the core, or `roemer`, which re-exports it:
 
 | Crate | What it is | Main entry points | API |
 |---|---|---|---|
@@ -212,9 +212,7 @@ An observer is how you measure something during a run. To write your own, implem
   with RAM expansion on the processor.
 - **`checkpoint_state`** and **`restore`** make your observer resumable.
 
-Two are built in:
-
-- `ConstraintNorms`: the Hamiltonian and momentum constraints.
+One is built in: `ConstraintNorms`, the Hamiltonian and momentum constraints.
 
 ## Checkpoints
 

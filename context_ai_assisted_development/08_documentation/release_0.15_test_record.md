@@ -112,6 +112,10 @@ $R check 0.15.0
 
 ## 7. Version numbers and open places in the texts
 
+**Raised on `release/0.15.0`:** `Cargo.toml` (workspace), `Cargo.lock` (our six crates); the dependencies in `gpu/`, `roemer/` and `python/` `Cargo.toml`, and `python/`'s own version;
+`packaging/pypi-roemer/pyproject.toml` (twice); `CITATION.cff`; the example in `python/python/numerical_relativity/__init__.py`; `roemer/src/lib.rs` (a documentation line). The install lines of the guide and of `roemer/README.md` said 0.15 already.
+The suites run on the candidate 71238d3d, which still calls itself 0.14.0: [`release_0.15_checklist.md`](release_0.15_checklist.md), "Before the start".
+
 | Place | Open |
 |---|---|
 | `CHANGELOG.md` | the date in the heading; the new references of the integration test; what ran on a real card |
