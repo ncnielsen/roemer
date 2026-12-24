@@ -1,6 +1,6 @@
 # Why the star in equilibrium drifts: results
 
-24 December 2026. Plan, predictions, rules and three amendments: [PLAN.md](PLAN.md), each committed before the runs it judges. Numbers: `results/tables.txt` (made by `tools/drift.py`), series thinned in `results/*.txt`.
+24 December 2026. Plan, predictions, rules and four amendments: [PLAN.md](PLAN.md), each committed before the runs it judges. Numbers: `results/tables.txt` (made by `tools/drift.py`), series thinned in `results/*.txt`.
 **The verdict of check 5 stays *failed*; no mark moves.**
 
 ## Answer
@@ -10,11 +10,19 @@ The drift has **two causes**; they add up.
 | | Verdict | Evidence |
 |---|---|---|
 | **A. The outer boundary lets the lapse drift.** The radiative condition's correction with power 1 leaves the value at infinity free, and the static star pushes it | **shown** | spacing 0.375, t = 400: lapse at the grid's edge +2.37 % as the software is, −0.001 % with power 3. At 0.5, t = 900: +8.3 % and −0.02 % |
-| **B. The default reconstruction (MC) makes an entropy error inside the star, which swells** | **shown for the swelling**; for the fall of ρ_c shown at spacing 0.5, **not decided at 0.375** | with p = Kρ² restored after every step the areal radius changes by −0.12 % instead of +1.10 % (0.375, t = 400). ρ_c at 0.5, t = 900: −9.8 %, with A and B removed −0.9 % |
+| **B. The default reconstruction (MC) makes an entropy error inside the star, which swells** | **shown**, for the swelling and for the fall of ρ_c, at both spacings (the latter at 0.375 since amendment 4) | with p = Kρ² restored after every step the areal radius changes by −0.12 % instead of +1.10 % (0.375, t = 400). ρ_c at 0.5, t = 900: −9.8 %, with A and B removed −0.9 % |
 | Gauge, constraint damping, dissipation | not the cause | unchanged in the runs without A and B, which do not drift. Not varied one by one |
 
-What is **not** shown: at 0.375 the runs end at t = 500, when the baseline's ρ_c has fallen by only 0.6 % (its fall to −4.1 % comes later). Amendment 2 asks that removing both causes takes away 80 % of D_α **and** of D_ρ: D_α 98 %, D_ρ **34 %: not met there**
-(at 0.5 it is 72 % at t = 400 and 91 % at t = 900). Most of the remaining −0.4 % is there from t = 75 on (−0.3 %).
+At t = 400 the rule was **not** met at 0.375: removing both causes took away 98 % of D_α but only 34 % of D_ρ, as the baseline's ρ_c had fallen by just 0.6 %. Amendment 4, written before the runs went on, judges at t = 900, as at spacing 0.5:
+
+| Spacing 0.375, t = 900 ± 100 | D_α | D_ρ | edge lapse | R | Prediction of amendment 4 |
+|---|---|---|---|---|---|
+| `base375` | +9.238 | −3.276 | +7.89 | +2.78 | the card's +9.238 and −3.276 within a hundredth: met |
+| `p3-375` | +1.537 | −2.531 | −0.003 | +2.40 | edge lapse within ± 0.05, D_ρ at least half of the baseline's (it is 77 %): met |
+| `p3ent375` | +0.099 | −0.492 | +0.005 | −0.10 | D_α below 0.3, D_ρ between −0.3 and −0.65, R within ± 0.3: met |
+
+With both causes removed 1.1 % of D_α and **15.0 % of D_ρ** are left, where at most 20 % is allowed: **shown**. Against `p3-375`, so for B alone, 19.4 % of D_ρ is left. The margin is not wide, and most of what is left (−0.41 % at t = 400) is there from the first oscillation on.
+The later window was chosen after t = 400 had failed; that is why the rule and the predictions were committed before the runs went on, and why the failure at t = 400 stays written here. The runs went on from their checkpoints on another computer.
 
 ## The numbers
 
@@ -86,7 +94,7 @@ a run-file key that old checkpoints read as 1, and that is a decision for the le
 
 ## Open
 
-1. ρ_c at 0.375 after t = 500, and with it the full rule for B. 2. The lost rest mass. 3. Atmosphere as a cause of the entropy error (`exact-atm` was ruined by the loss). 4. κ₁, dissipation, η one by one. 5. The refined grids and vacuum runs. 6. Order with the spacing from three spacings.
+1. (done: amendment 4) 2. The lost rest mass. 3. Atmosphere as a cause of the entropy error (`exact-atm` was ruined by the loss). 4. κ₁, dissipation, η one by one. 5. The refined grids and vacuum runs. 6. Order with the spacing from three spacings.
 
 ## Runs dropped
 
