@@ -1,0 +1,22 @@
+gowdy-expanding 1 ccz4 0.05 1 0.25 45 algebraic kscale=none ktheta=20
+gowdy-expanding 2 ccz4 0.05 1 0.25 45 algebraic kscale=none ktheta=20
+gowdy-expanding 1 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=20
+gowdy-expanding 2 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=20
+gowdy-expanding 1 ccz4 0.05 1 0.125 45 algebraic kscale=none
+gowdy-expanding 2 ccz4 0.05 1 0.125 45 algebraic kscale=none
+gowdy-expanding 1 d18 0.05 1 0.125 45 algebraic kscale=none
+gowdy-expanding 2 d18 0.05 1 0.125 45 algebraic kscale=none
+gowdy-expanding 1 ccz4 0.05 1 0.25 45 algebraic kscale=none theta=zero
+gowdy-expanding 2 ccz4 0.05 1 0.25 45 algebraic kscale=none theta=zero
+gowdy-expanding 1 d18 0.05 1 0.25 45 algebraic kscale=none theta=zero
+gowdy-expanding 2 d18 0.05 1 0.25 45 algebraic kscale=none theta=zero
+gowdy-expanding 1 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=100
+gowdy-expanding 2 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=100
+gowdy-expanding 1 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=400
+gowdy-expanding 2 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=400
+gowdy-expanding 1 d18 0.05 1 0.25 45 algebraic kscale=none theta=zero-khat
+gowdy-expanding 1 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=20 kkeep=1
+gowdy-expanding 1 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=400 kkeep=1
+gowdy-expanding 2 d18 0.05 1 0.25 45 algebraic kscale=none theta=zero-khat
+gowdy-expanding 2 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=20 kkeep=1
+gowdy-expanding 2 d18 0.05 1 0.25 45 algebraic kscale=none ktheta=400 kkeep=1

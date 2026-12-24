@@ -440,7 +440,7 @@ k_star = 20.0                    # its peak k⋆
 seed = 1                         # the realization (default 1)
 [cosmology]                      # optional
 mu_l = 4.0                       # μ_L of ∂_τα = ℋ_ref α − μ_L a_ref α (K − K_ref) (default 4)
-hubble_courant = 0.01            # C_H of Δτ = min(C_CFL Δx, C_H/ℋ_ref) (default 0.01)
+hubble_courant = 0.01            # C_H of Δτ = min(C_CFL Δx, C_H/ℋ_ref) (default 0.01); `roemer check` warns when it is too large
 exterior = "periodic"            # or "flrw": the outer three layers held at the exact background (processor only)
 [evolution]
 t_end = 6.283185307179586        # the final conformal time τ

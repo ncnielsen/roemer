@@ -82,7 +82,7 @@ fn the_check_compares_with_the_integrator_of_the_run() {
 /// A universe whose lapse grows as its scale factor: Δt = 0.25 × 2π/12 = 0.131, α from 1 to 40.
 fn universe(damping: &str) -> RunFile {
     parse(&format!(
-        "format = 3\n[grid]\npoints = 12\nspacing = 0.5235987755982988\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 10.0\n[cosmology]\nhubble_courant = 0.1\n[evolution]\nt_end = 4.0\nformulation = \"z4c\"\n[evolution.damping]\n{damping}\n"
+        "format = 3\n[grid]\npoints = 12\nspacing = 0.5235987755982988\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 10.0\n[cosmology]\nhubble_courant = 0.05\n[evolution]\nt_end = 4.0\nformulation = \"z4c\"\n[evolution.damping]\n{damping}\n"
     ))
     .unwrap()
 }

@@ -1133,6 +1133,12 @@ impl GpuZ4c {
     /// r = rhs(u) at interior points (band points are left as they are).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn rhs_interior(&mut self, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64) -> Result<(), String> {
+        self.rhs_interior_with_floor(p, eps_ko, None)
+    }
+
+    /// [`Self::rhs_interior`] with the floor of χ of `Z4cGrid::rhs_with_floor`.
+    pub(crate) fn rhs_interior_with_floor(&mut self, p: &numerical_relativity::spacetime::z4c::Z4cParams, eps_ko: f64, chi_floor: Option<f64>) -> Result<(), String> {
+        let floor = chi_floor.unwrap_or(0.0); // (0: none)
         let (n, band, nf) = (self.n as i32, BAND as i32, self.nf as i32);
         let flags = gauge_flags(p);
         let kn = kernel_numbers(p);
@@ -1141,7 +1147,7 @@ impl GpuZ4c {
         b.arg(&mut self.r);
         b.arg(&n).arg(&band).arg(&nf).arg(&self.h).arg(&eps_ko);
         b.arg(&kn[0]).arg(&kn[1]).arg(&kn[2]).arg(&kn[3]);
-        b.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]);
+        b.arg(&flags[0]).arg(&flags[1]).arg(&flags[2]).arg(&floor);
         unsafe { b.launch(interior_blocks(self.n)) }.map(|_| ()).map_err(|e| format!("{e:?}"))
     }
 

@@ -1,0 +1,2 @@
+gauge-wave-0.02 8 z4c 0.02 0 0.25 1000 puncture-ch every=10
+shifted-gauge-wave-0.02 8 z4c 0.02 0 0.25 1000 puncture-ch every=10

@@ -20,6 +20,20 @@ shifted A=0.07: 2a reference: largest N/2N difference 1.9e-07 of the wave, used 
    rho=4: largest difference 8.395e-04 = 2.40 % of the wave, at T=118; lapse range at the end 1.389 (reference 1.398) of the wave; gtyy-1 -0.0386 .. 0.0379
    2c rho=4 2.40 % (limit 2 %) -> FAIL | 2d order 3.84 -> PASS
 
+== judge_rho8.py
+largest difference of the lapse up to T, % of the wave, rho = 1, 2, 4, 8; ratio 2:4, 4:8; order 4:8
+100 6.593 0.437 0.023 0.011 18.7 2.1 1.06
+200 38.950 2.576 0.172 0.017 15.0 9.8 3.29
+300 51.422 9.453 0.598 0.033 15.8 18.2 4.18
+400 69.011 22.902 1.318 0.088 17.4 14.9 3.90
+500 85.853 39.679 3.235 0.200 12.3 16.2 4.02
+600 119.748 43.644 5.468 0.358 8.0 15.3 3.93
+700 170.400 43.644 8.313 0.513 5.3 16.2 4.02
+800 236.097 48.594 13.920 1.006 3.5 13.8 3.79
+900 380.520 60.593 23.666 1.379 2.6 17.2 4.10
+1000 538.438 72.082 32.663 2.119 2.2 15.4 3.95
+to T=1000: 2.12 %, 1/15.4 of rho=4 -> as predicted for truncation error (at most 1/8)
+
 == judge_part3.py
 3a our Z4c, collapsing (ratio: not a verdict, another system)
    rho=1: whole 2.197e-01 late 6.967e-03  ratio to D18 1.98 / 2.21  to T=1000
@@ -78,7 +92,24 @@ hole kappa1=0.1: to t=20, finite True; H_rms at the end 6.574e-02 plain, 6.906e-
 star kappa1=0.1: to t=200, finite True; H_rms at the end 3.374e-04 plain, 2.790e-04 divided; ratio at the outputs 0.764 (t=180) .. 1.252 (t=100)
    largest change of the central density 1.5902e-01 plain, 1.5605e-01 divided, ratio 0.981
    -> PASS
-hole 0.02 not run
+hole kappa1=0.02: to t=20, finite True; H_rms at the end 6.242e-02 plain, 6.385e-02 divided; ratio at the outputs 0.987 (t=6) .. 1.030 (t=2)
+   horizon plain first [0.0, nan, nan, nan, nan, nan] last [20.0, 0.9982015, 1.190386, 0.003580815, 2.485335e-06, -2.485354e-06]
+   horizon divided first [0.0, nan, nan, nan, nan, nan] last [20.0, 0.9983419, 1.190573, 0.003560908, 2.447675e-06, -2.447674e-06]
+   -> PASS
 star kappa1=0.02: to t=200, finite True; H_rms at the end 1.678e-04 plain, 1.813e-04 divided; ratio at the outputs 0.993 (t=10) .. 2.121 (t=130)
    largest change of the central density 1.5539e-01 plain, 1.5364e-01 divided, ratio 0.989
    -> PASS
+
+== judge_rho8.py, shifted (marks 4a, 4b)
+largest difference of the lapse up to T, % of the wave, rho = 1, 2, 4, 8; ratio 2:4, 4:8; order 4:8
+100 7.196 0.463 0.027 0.015 16.9 1.8 0.87
+200 41.563 2.834 0.182 0.019 15.5 9.8 3.30
+300 55.237 9.949 0.604 0.031 16.5 19.2 4.26
+400 78.887 23.533 1.341 0.083 17.6 16.1 4.01
+500 108.086 41.044 3.330 0.197 12.3 16.9 4.08
+600 144.911 43.496 5.674 0.356 7.7 15.9 3.99
+700 209.155 43.496 8.227 0.529 5.3 15.5 3.96
+800 286.320 53.787 14.772 1.053 3.6 14.0 3.81
+900 394.351 64.823 24.339 1.431 2.7 17.0 4.09
+1000 619.538 78.678 33.419 2.216 2.4 15.1 3.91
+4a to T=1000: 2.22 % (mark 5 %) -> PASS | 4b order 3.91 (mark 3.5 to 4.5) -> PASS

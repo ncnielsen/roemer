@@ -1,3 +1,4 @@
+attr     background_error (solver/src/spacetime/cosmology/run.rs)
 attr     box (solver/src/hydro/failure.rs)
 attr     branch_from (solver/src/run/resume.rs)
 attr     branch_observers_continued (solver/src/run/resume.rs)

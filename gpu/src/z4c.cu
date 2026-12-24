@@ -147,7 +147,7 @@ __device__ void ricci_conformal(double chi, const double* dchi, const double* dd
 }
 
 // ---- pointwise Z4c right-hand side (solver::z4c::z4c_rhs) ----
-#define CHI_FLOOR 1e-6
+#define CHI_FLOOR 1e-6  // = numerical_relativity::z4c::CHI_FLOOR
 
 struct Derivs {
     double dchi[3], ddchi[9], dgt[3][6], ddgt[9][6], dkhat[3], dtheta[3], dgam[3][3];
@@ -158,10 +158,10 @@ struct Matter { double rho, s_i[3], s_ij[6], s; };
 // ---- CCZ4 / Z4cc right-hand side (solver::z4c::z4_sc_rhs_with), line by line; Rust `.sum()` starts
 // at -0.0, an explicit `let mut x = 0.0` at +0.0, as in the rest of this file. With matter.
 __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, const Matter& m, double s, double c,
-                          double kappa1, double k2, double eta, int evolve_lapse, int harmonic, int evolve_shift, int divide_by_lapse, double* r) {
+                          double kappa1, double k2, double eta, int evolve_lapse, int harmonic, int evolve_shift, int divide_by_lapse, double* r, double chi_floor) {
     // κ₁/α (solver::damping::Damping::split): k1 inside the brackets that α multiplies, k_out in the terms of its own
     double k1 = divide_by_lapse ? 0.0 : kappa1, k_out = divide_by_lapse ? kappa1 : 0.0;
-    double chi = fmax(u[CHI], CHI_FLOOR);
+    double chi = fmax(u[CHI], chi_floor);
     double gt[6], at[6];
     for (int q = 0; q < 6; q++) { gt[q] = u[GT + q]; at[q] = u[AT + q]; }
     double khat = u[KHAT], theta = u[THETA], alpha = u[ALPHA];
@@ -371,16 +371,16 @@ __device__ void z4_sc_rhs(const double* u, const Derivs& d, const double* adv, c
 
 __device__ void z4c_rhs(const double* u, const Derivs& d, const double* adv, const Matter& m,
                         double kappa1, double kappa2, double eta, int evolve_lapse, int harmonic,
-                        int evolve_shift, double* r) {
+                        int evolve_shift, double* r, double chi_floor = CHI_FLOOR) {
     // the flag word `harmonic` is harmonic + 2 × scheme (0 Z4c, 1 CCZ4, 2 Z4cc, 3 BSSN) + 8 × (κ₁ divided by the lapse)
     int divide_by_lapse = harmonic >> 3;
     int scheme = (harmonic >> 1) & 3;
     harmonic &= 1;
-    if (scheme == 1) { z4_sc_rhs(u, d, adv, m, 0.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, divide_by_lapse, r); return; }
-    if (scheme == 2) { z4_sc_rhs(u, d, adv, m, 1.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, divide_by_lapse, r); return; }
+    if (scheme == 1) { z4_sc_rhs(u, d, adv, m, 0.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, divide_by_lapse, r, chi_floor); return; }
+    if (scheme == 2) { z4_sc_rhs(u, d, adv, m, 1.0, 1.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, divide_by_lapse, r, chi_floor); return; }
     // BSSN (Scheme::Bssn): Θ = 0, κ₁ = 0 and Γ̃_d in the Ricci tensor; Z4c takes the stored values, unchanged
     bool bssn = scheme == 3;
-    double chi = fmax(u[CHI], CHI_FLOOR);  // = numerical_relativity::z4c::CHI_FLOOR
+    double chi = fmax(u[CHI], chi_floor);
     double gt[6], at[6];
     for (int c = 0; c < 6; c++) { gt[c] = u[GT + c]; at[c] = u[AT + c]; }
     double khat = u[KHAT], theta = bssn ? 0.0 : u[THETA], alpha = u[ALPHA];
@@ -663,10 +663,12 @@ struct Stored { int x, y, z, nx, ny, nz; };  // its first point and its size
 #define STORED_INDEX(ix, iy, iz, b, n) (((long)((ix) - b.x) * b.ny + ((iy) - b.y)) * b.nz + ((iz) - b.z))
 #define STORED_STRIDES(b, n) {(long)b.ny * b.nz, (long)b.nz, 1}
 #endif
+// chi_floor > 0: the floor of chi of a cosmological run, for the spacetime and in the metric its fluid is given
+// (Z4cGrid::rhs_with_floor); 0: the spacetime takes CHI_FLOOR, the matter chi as it is.
 __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int iz,
                               int n, Stored x0, Stored nxl, int nf, double h, double eps_ko, double ko_shift,
                               double kappa1, double kappa2, double eta,
-                              int evolve_lapse, int harmonic, int evolve_shift, double* rv_out) {
+                              int evolve_lapse, int harmonic, int evolve_shift, double* rv_out, double chi_floor = 0.0) {
     long npts = STORED_POINTS(nxl, n);
     long p = STORED_INDEX(ix, iy, iz, x0, n);
     const long S[3] = STORED_STRIDES(x0, n);
@@ -715,7 +717,7 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
     double m_out[MATTER_NF_ARR];
     if (nf > NZ4C) {
         // physical metric and its derivatives from the conformal variables
-        double chi = uu[CHI];
+        double chi = chi_floor > 0.0 && uu[CHI] < chi_floor ? chi_floor : uu[CHI];
         MatterPoint mp;
         for (int c = 0; c < 6; c++) mp.gamma[c] = uu[GT + c] / chi;
         double mf[MATTER_NF_ARR];
@@ -741,7 +743,7 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
         matter_rhs(&mp, &md, m_out);
     }
     double out[NZ4C];
-    z4c_rhs(uu, d, adv, mt, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, out);
+    z4c_rhs(uu, d, adv, mt, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, out, chi_floor > 0.0 ? chi_floor : CHI_FLOOR);
     double scale = eps_ko / (64.0 * h);
     // shift-weighted dissipation (Z4cGrid::rhs): σ_a = σ₀ + c_p |β^a| along axis a
     double sig[3];
@@ -779,7 +781,7 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
 extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double* __restrict__ r,
                                             int n, int band, int nf, double h, double eps_ko, double ko_shift,
                                             double kappa1, double kappa2, double eta,
-                                            int evolve_lapse, int harmonic, int evolve_shift) {
+                                            int evolve_lapse, int harmonic, int evolve_shift, double chi_floor) {
     int m = n - 2 * band;
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= (long)m * m * m) return;
@@ -787,7 +789,7 @@ extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double
     long npts = (long)n * n * n;
     long p = ((long)ix * n + iy) * n + iz;
     double rv[NF_MAX];
-    z4c_rhs_point(u, ix, iy, iz, n, 0, n, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
+    z4c_rhs_point(u, ix, iy, iz, n, 0, n, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv, chi_floor);
     for (int f = 0; f < nf; f++) r[(long)f * npts + p] = rv[f];
 }
 

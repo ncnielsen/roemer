@@ -115,7 +115,7 @@ fn sound_wave_converges() {
         let dt = t_end / steps as f64;
         let rhs = |u: &[f64]| {
             let mut r = vec![0.0; n * 4];
-            fluid::fluid_rhs(&lay, &geom, 22, u, 4, 0, &mut r, 4, 0);
+            fluid::fluid_rhs(&lay, &geom, 22, u, 4, 0, &mut r, 4, 0, crate::spacetime::z4c::CHI_FLOOR);
             r
         };
         for _ in 0..steps {
