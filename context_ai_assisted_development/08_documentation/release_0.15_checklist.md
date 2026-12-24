@@ -244,7 +244,7 @@ for p in "" verification.html verification/release-test.html verification/releas
 By hand:
 - the README's `first.toml`: `roemer check` and `roemer run`; an unknown option is an error; `roemer waves` on an output of 0.14 says that it corrects Ψ₄;
 - docs.rs has built all six crates;
-- **the live Verification pages (D51):** version and date, the record's page with nine suites, the counts (28 comparisons with papers: 10 passed, 14 failed, 4 in progress, unless a new check was judged), no "not yet in the release" left for what is now in it, the statuses, the links;
+- **the live Verification pages (D51):** version and date, the record's page with nine suites, the counts (29 comparisons with papers: 9 passed, 15 failed, 5 in progress; 49 exact solutions: 47 passed, 2 failed; 30 regression tests; unless a new check was judged), no "not yet in the release" left for what is now in it, the statuses, the links;
 - on main: `HANDOVER.md`, `roadmap_progress.md`, `plan_verification_100.md`, the plan by version; the changelog has an empty `[Unreleased]` already;
 - both computers get the published program before the next run on two.
 

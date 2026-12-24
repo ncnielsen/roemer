@@ -200,7 +200,19 @@ result without a word are mended, refused or warned of. The Rust library shows w
   8.5·10⁻⁴ at order 1, 9.5·10⁻³ at order 2, where 10⁻³ is allowed. The final mass and spin meet their criteria, as do the angular momentum and, narrowly, the merger time against the paper. A run of another binary will decide.
 - **The gravitational waves of an expanding universe against Ning et al. 2026 are in progress;** 0.11 to 0.14 called the comparison passed. After a miss against the paper's curves for the same grid the criterion was changed to its finest
   curves, with the first results known. Our runs meet the new criterion (2.0 % and 4.6 % low; 10.1 % and 7.5 % allowed). A run at an amplitude nobody here has computed will decide.
-- **What failed in 0.14 still counts as failed.** Noise on flat space meets its old marks with
+- **The waveform at null infinity against SXS:BBH_ExtCCE:0001 is in progress;** 0.12 to 0.14 called the comparison passed. It meets every criterion, but the measure of the strain was changed after a first miss, with that
+  result known. A binary of another mass ratio, against SXS:BBH:2425, will decide, with criteria set before the run.
+- **The magnetised merger (Wen et al. 2026) counts as one failed check, no longer as three:** it is one problem, run three times. No result has changed.
+- **Nine blind checks: three passed, six failed** (`verification/blind-checks-0.15/results/README.md`). The criteria were set before any of the cases was computed. The program that judges was repaired after the runs and before any result was read;
+  no criterion changed.
+  - *Passed:* the collapsing Gowdy spacetime against the exact solution, with Z4c and with CCZ4, and ultra-compact boson stars. The Gowdy test had failed against a paper that evolves another system of equations; it now counts among the exact solutions,
+    no longer among the comparisons with papers.
+  - *Failed, gauge waves in the puncture gauge (plain and shifted):* they converge to an independent solution, but at the smaller of two amplitudes they are 3.4 and 3.7 % of the wave away, where 2 % is allowed.
+  - *Failed, mini and massive boson stars:* the published numbers agree, but our own radial step is not fine enough for two radii.
+  - *Failed, solitonic boson stars with a very thin wall:* the solver returns stars that are no solutions, and does not say so.
+  - *Failed, ultra-compact Proca stars:* two of three were not found; they probably lie beyond the range that was searched, which is not tested.
+  - *Failed, two light Proca stars:* the masses agree, the central potentials do not; which side is off is not known.
+- **What failed in 0.14 still counts as failed, but for the collapsing Gowdy test (above).** Noise on flat space meets its old marks with
   `impose_algebraic_constraints`, which is off by default; without the option the check still fails (`verification/new-checks-0.15/README.md`).
   - *A star in equilibrium drifts:* its central density changes by up to 4.3 % in 4.9 ms (3 % allowed). *An unstable star that migrates* stays failed in a second judgement on refined grids:
     the times between its bounces now agree, the heights are too low (0.36, 0.23, 0.20 and 0.18 of the initial density, where 0.42, 0.31, 0.26 and 0.23 ± 0.03 are allowed), and they still change with the grid.
@@ -209,7 +221,7 @@ result without a word are mended, refused or warned of. The Rust library shows w
   - *The magnetised star at rest* loses magnetic energy that does not shrink with the spacing as the check asks.
   - *Head-on collision of two black holes* (Sperhake et al. 2011): TO FILL (the verdict, if it is there by the release; else "not judged").
   - *Boson-star collisions* are not compared with the paper, whose resolution needs about 150 GB.
-  - *The tests in empty space* that failed (noise on flat space without the option above; gauge waves in the puncture gauge and both Gowdy spacetimes, which failed again in new runs) and the printed digits of boson and Proca stars: the guide, [Standard benchmarks](docs/guide/src/benchmarks.md).
+  - *The tests in empty space* that failed (noise on flat space without the option above; gauge waves in the puncture gauge and the expanding Gowdy spacetime, which failed again in new runs) and the printed digits of boson and Proca stars: the guide, [Standard benchmarks](docs/guide/src/benchmarks.md).
 - **The outer boundary makes a spurious magnetic field in magnetised runs,** with the default of `[fluid] a_outer` and with `"fixed"`; the new `"gradient"` does not make it, but has not yet run on a real card or in a binary, and is off by default. Keep the matter and its field well inside the box, with the boundary farther away than light travels during the run if you can.
 - **A black hole that is resolved too coarsely can start to move by itself.** Use at least 10 cells of the finest spacing per mass, better 12, and look at the track of a hole that should be at rest. There is now a warning, and an option that weakens the
   drive (`dissipation_weight`); the cause is not removed.
@@ -697,7 +709,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 
 Gravitational waveforms at future null infinity by Cauchy-characteristic extraction (CCE), compared with a published
 simulation and passing every mark (corrected 22 December: the marks were fixed beforehand, but the first comparison failed; three
-defects in the code were then fixed, and the measure that passes was chosen after that comparison had been seen); visualisations of the
+defects in the code were then fixed, and the measure that passes was chosen after that comparison had been seen; corrected 24 December: the comparison is therefore in progress); visualisations of the
 expanding universe's density and
 waves; and three experimental parts that are shipped with their results but are not validated: the gravitational-wave
 memory from the news, superradiance round a spinning black hole, and hyperboloidal slices.
@@ -724,7 +736,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 ### Known limitations
 - **CCE is compared with one published simulation.** The R1 binary (finest spacing M/32, worldtubes at r = 30 and 50) against
   SXS:BBH_ExtCCE:0001 (Lev5, R = 292), over [−50, +80] M about the peak of |h₂₂|. Every test passes (see Added), but one binary is all
-  that has been compared. The strain's late constant level is set by the BMS frame, which this CCE does not fix: compare strains
+  that has been compared. (Corrected on 24 December 2026: this comparison is in progress, because the measure of the strain was changed after a first miss, with that result known.) The strain's late constant level is set by the BMS frame, which this CCE does not fix: compare strains
   rebuilt from the news, or fix the frame yourself. The comparison of strains rebuilt from the news was chosen after a first,
   provisional comparison had been seen; the full window and the memory test were blind. The even-l, m = 0 modes drift slowly,
   about ten times more at r = 30 than at r = 50; the cause is not known.
@@ -783,7 +795,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   Gauss–Lobatto points in the compactified radius, classical Runge–Kutta in time. Post-processing on the processor
   (no GPU needed). Library: `numerical_relativity::cce` (`Cce`, `CceParams`, `WorldtubeSource`, `ModalWorldtube`,
   `scri_modes`). Guide chapter "Waveforms at null infinity".
-- **CCE against a published simulation (decision D33): PASSED.** The R1 binary (`studies/orbiting-binary/runs/binary_r1_cce_long.toml`,
+- **CCE against a published simulation (decision D33): PASSED.** (Corrected on 24 December 2026: this comparison is in progress, because the measure of the strain was changed after a first miss, with that result known.) The R1 binary (`studies/orbiting-binary/runs/binary_r1_cce_long.toml`,
   finest spacing M/32, to t = 320, worldtubes r = 30 and 50; RTX 4090, 5278 s) against SXS:BBH_ExtCCE:0001 (Lev5, R = 292), over
   the full window [−50, +80] M about the |h₂₂| peak, by the criterion committed before the run (`plan_cce_gate.md` section 14, 9df6c09):
 

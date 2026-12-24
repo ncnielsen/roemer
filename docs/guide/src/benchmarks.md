@@ -73,8 +73,10 @@ Judged against marks taken from the published runs, not every test passes. Know 
   survives. It also steepens, the faster the larger it is: at A = 0.1 it is smooth to t ≈ 95 and most likely becomes singular about
   t = 105 to 110. After that no grid follows it, and in our runs the lapse falls to zero everywhere at t ≈ 130 to 140, at every
   resolution. Such a run goes on to t = 1000 without an error message, so check `alpha_max`. The check fails.
-- **Collapsing Gowdy with Z4c** converges at fourth order. Its errors are 2.0 to 2.6 times those that Daverio et al. print for
-  "Z4c", but [their Z4c is another system](#which-z4c). CCZ4's are 1.3 to 1.4 times theirs. The mark is 2, so the check fails.
+  On a finer grid (ρ = 8) the waves converge to the independent program's solution, but a wave of A = 0.03 is still 3.4 % (plain) and 3.7 % (shifted) of its size away after 666 crossing times; that check, which allows 2 %, fails too.
+- **Collapsing Gowdy** converges at fourth order to the exact solution, with Z4c and with CCZ4: this check passes, at resolutions that had not been computed before (ρ = 3, 6, 8;
+  `verification/blind-checks-0.15/results/README.md`). An earlier check against Daverio et al. failed: Z4c's errors are 2.0 to 2.6 times those that they print for
+  "Z4c", where 2 was allowed. But [their Z4c is another system](#which-z4c). CCZ4's errors are 1.3 to 1.4 times theirs.
 
 A run that lives to t = 1000 is not yet accurate: at ρ = 1 and A = 0.1 the error of the gauge wave is then larger than the wave.
 

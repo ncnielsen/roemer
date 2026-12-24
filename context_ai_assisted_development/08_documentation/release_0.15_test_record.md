@@ -75,10 +75,11 @@ All times are rough: the first computer's processor was busy with other work.
 
 ## 5. Checks against papers
 
-The website counts 27 comparisons with papers: 9 passed, 14 failed, 4 in progress; with 0.15 28: 10, 14 and 4. On 24 December the orbiting binary (D89) and the cosmology comparison with Ning et al. 2026 (D90) went from passed to in progress. The release integration test keeps its cosmology quantities; they only show that the numbers have not moved. A replacement check counts only after a new run with 0.15's code that is judged by a mark committed before it (D81). Runs made and judged (`verification/new-checks-0.15`, 24 December 2026, on a laptop's processor):
+The website counts 24 comparisons with papers: 7 passed, 12 failed, 5 in progress; with 0.15 29: 9, 15 and 5. On 24 December the orbiting binary (D89), the cosmology comparison with Ning et al. 2026 (D90) and the waveform at null infinity (D98) went from passed to in progress, and the three runs of the magnetised merger became one check (D99). The release integration test keeps its quantities of cosmology and null infinity; they only show that the numbers have not moved. A replacement check counts only after a new run with 0.15's code that is judged by a mark committed before it (D81). Runs made and judged (`verification/new-checks-0.15`, 24 December 2026, on a laptop's processor):
 
 - Noise on flat space: passed with `impose_algebraic_constraints`, off by default; without it still failed.
 - Both Gowdy checks and the gauge waves in the puncture gauge: failed.
+- Nine blind checks (`verification/blind-checks-0.15`, 24 December 2026): three passed (collapsing Gowdy against the exact solution with Z4c and with CCZ4; ultra-compact boson stars), six failed (gauge waves in the puncture gauge, plain and shifted; mini and massive boson stars; solitonic boson stars with a very thin wall; ultra-compact Proca stars; two light Proca stars). The judging program was repaired before any result was read. The collapsing Gowdy test now counts among the exact solutions.
 
 The judged runs were made with 40c33a5c. All 138 were made again with the candidate 71238d3d on the same laptop (24 December, 10:18 to 11:39): every output file is the same, byte for byte, so the verdicts are those of 0.15's code.
 
