@@ -9,7 +9,7 @@ use super::link::{Kind, Link, Tag, What};
 use super::machine::{Layer, Machine};
 use super::outer::groups;
 use super::route::{List, Major, Slots};
-use super::stage::Flat;
+use super::stage::Sample;
 use super::tree::{launch_band, FromParent};
 use super::{err, Card};
 use numerical_relativity::run::machine::{self as set, Between, Machine as Set};
@@ -112,7 +112,7 @@ fn largest(most: usize, bytes: impl Fn(usize) -> usize) -> usize {
 
 /// Time `card` with `nf` fields per point.
 fn speed(card: &Card, nf: usize, budget: f64) -> Result<CardTimings, String> {
-    let (side, n) = (largest(LARGE_SIDE, |s| Flat::bytes(nf, s)), largest(LARGE_SIDE + 1, |n| Flat::bytes_of_box(nf, n)));
+    let (side, n) = (largest(LARGE_SIDE, |s| Sample::bytes(nf, s)), largest(LARGE_SIDE + 1, |n| Sample::bytes_of_box(nf, n)));
     let cube = |s: usize| s.pow(3) as f64;
     let mut found = CardTimings::default();
     found.large.0 = cube(side);
@@ -121,15 +121,15 @@ fn speed(card: &Card, nf: usize, budget: f64) -> Result<CardTimings, String> {
     let share = budget / PASSES as f64;
     for pass in 0..PASSES {
         // the largest first: an idle card needs a moment to reach its clock
-        let mut flat = Flat::new(card, nf, side)?;
+        let mut block = Sample::new(card, nf, side)?;
         if pass == 0 {
-            time(card, 0.2 * budget, &mut Timings::default(), || flat.launch(card, 128))?;
+            time(card, 0.2 * budget, &mut Timings::default(), || block.launch(card, 128))?;
         }
-        time(card, 0.15 * share, &mut found.large.1, || flat.launch(card, 128))?;
-        time(card, 0.15 * share, &mut found.small.1, || SMALL_SIDES.iter().try_for_each(|s| flat.launch_part(card, 128, *s)))?;
-        drop(flat);
+        time(card, 0.15 * share, &mut found.large.1, || block.launch(card, 128))?;
+        time(card, 0.15 * share, &mut found.small.1, || SMALL_SIDES.iter().try_for_each(|s| block.launch_part(card, 128, *s)))?;
+        drop(block);
         card.synchronize()?;
-        let mut whole = Flat::of_box(card, nf, n)?;
+        let mut whole = Sample::of_box(card, nf, n)?;
         time(card, 0.15 * share, &mut found.whole.1, || whole.launch(card, 128))?;
         drop(whole);
         card.synchronize()?;
@@ -144,8 +144,8 @@ fn speed(card: &Card, nf: usize, budget: f64) -> Result<CardTimings, String> {
 /// Run both kernels of a stage once. The driver sets their stack aside at their first launch and keeps it: after this the card's free
 /// memory is what a run can have.
 fn first_launches(card: &Card, nf: usize) -> Result<(), String> {
-    Flat::new(card, nf, SMALL_SIDES[0])?.launch(card, 128)?;
-    Flat::of_box(card, nf, SMALL_SIDES[0])?.launch(card, 128)?;
+    Sample::new(card, nf, SMALL_SIDES[0])?.launch(card, 128)?;
+    Sample::of_box(card, nf, SMALL_SIDES[0])?.launch(card, 128)?;
     card.synchronize()
 }
 
@@ -238,8 +238,13 @@ fn cable(link: &Link, card: &Card) -> Result<([f64; 2], f64), String> {
     Ok(numbers_of(&all))
 }
 
+/// Bytes free on a card, as its driver reports them.
+pub(super) fn free_memory(gpu: &crate::Gpu) -> Result<u64, String> {
+    Ok(gpu.ctx.mem_get_info().map_err(err)?.0 as u64)
+}
+
 /// The memory a processor has free, in GB (Linux: `MemAvailable`; None elsewhere).
-fn free_processor_memory_gb() -> Option<f64> {
+pub(super) fn free_processor_memory_gb() -> Option<f64> {
     let text = std::fs::read_to_string("/proc/meminfo").ok()?;
     let kb: f64 = text.lines().find(|l| l.starts_with("MemAvailable:"))?.split_whitespace().nth(1)?.parse().ok()?;
     Some(kb * 1024.0 / 1e9)
@@ -261,7 +266,7 @@ fn this_computer(cards: &Here<Card>, nf: usize, timed: bool) -> Result<Set, Stri
     for card in &all {
         // (without memory even for that the plan is refused, and says what it needs)
         _ = first_launches(card, nf);
-        let free = card.gpu.ctx.mem_get_info().map_err(err)?.0 as f64 / 1e9;
+        let free = free_memory(&card.gpu)? as f64 / 1e9;
         found.cards.push(set::Card { computer: 0, name: Some(card.name.clone()), values: [Some(free), None, None, None, None, None], scatter: None });
     }
     if timed {

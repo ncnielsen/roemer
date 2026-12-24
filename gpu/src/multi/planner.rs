@@ -123,10 +123,7 @@ pub fn plan(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine, newrad: bool) 
     if too_small.is_none() {
         return Ok(fit.swap_remove(0).1);
     }
-    // whole boxes on one card take the least bytes in all: more than all cards have cannot be shared so that it fits
-    let whole = |b: &Vec<BoxAt>| LevelPlan::on_cards(b.clone(), b.iter().map(|b| Cuts::in_pieces(b.n, [1; 3])).collect(), |own| vec![0; own.len()]);
-    let least = memory::quick_bytes(&boxes.iter().map(whole).collect::<Vec<_>>(), m.fields, newrad, 1)[0];
-    if least as f64 > (0..cards).map(room).sum() {
+    if cannot_fit(boxes, m, newrad) {
         let (_, c, held, sum) = nearest.expect("a plan");
         return Err(too_little(m, c, held, sum));
     }
@@ -183,6 +180,18 @@ pub fn plan(boxes: &[Vec<BoxAt>], options: &Options, m: &Machine, newrad: bool) 
     Err(too_little(m, c, held, sum))
 }
 
+/// Bytes that a run may take of all cards together.
+pub(super) fn usable(m: &Machine) -> f64 {
+    (0..m.cards.len()).map(|c| USABLE * m.free(c)).sum()
+}
+
+/// Whether these boxes cannot be shared so that they fit: whole on one card they take the least bytes in all, and that is more than all
+/// cards have.
+pub(super) fn cannot_fit(boxes: &[Vec<BoxAt>], m: &Machine, newrad: bool) -> bool {
+    let whole = |b: &Vec<BoxAt>| LevelPlan::on_cards(b.clone(), b.iter().map(|b| Cuts::in_pieces(b.n, [1; 3])).collect(), |own| vec![0; own.len()]);
+    memory::quick_bytes(&boxes.iter().map(whole).collect::<Vec<_>>(), m.fields, newrad, 1)[0] as f64 > usable(m)
+}
+
 /// The error of a plan in which card `c` would hold `held` bytes, more than it has, and all cards `sum`.
 fn too_little(m: &Machine, c: usize, held: u64, sum: u64) -> String {
     let cards = m.cards.len();
@@ -203,10 +212,11 @@ pub(super) fn check_cards(held: &[u64], m: &Machine) -> Result<(), String> {
     }
 }
 
-/// Bytes each computer's processor still needs once its cards are planned: `first`: what the one with the run adds to the tree it
-/// holds; the second keeps no fields, only the cable's buffers.
+/// Bytes each computer's processor needs once its cards are planned: `first`: what the one with the run holds of the run; the second
+/// keeps no fields, only the cable's buffers, which both have.
 pub fn processor_bytes(plan: &Plan, m: &Machine, first: u64) -> Vec<u64> {
-    let mut all = vec![first; m.computers.len()];
+    let mut all = vec![0; m.computers.len()];
+    all[0] = first;
     if m.has_two_computers() {
         // the buffers both ways, and more of them if a level's borders need them all at once
         let borders = plan.levels.iter().map(|l| super::model::halos(l, m.cards.len()).iter().flatten().sum::<usize>()).max().unwrap_or(0);
@@ -292,7 +302,7 @@ pub fn describe(plan: &Plan, m: &Machine, need: &[u64]) -> Vec<String> {
     };
     let levels: Vec<String> = time.iter().enumerate().map(|(l, t)| format!("{} {}", l + 1, largest(t))).collect();
     let mut lines = vec![
-        format!("a step of the coarsest level: {:.3} s predicted (computing {}, bands {}, copies on a card {}, waiting for {sent} {}); the prediction has not yet been checked against measured steps", all, part(|t| t.computing), part(|t| t.bands), part(|t| t.copying), part(|t| t.waiting)),
+        format!("a step of the coarsest level: {:.3} s predicted (computing {}, bands {}, copies on a card {}, waiting for {sent} {}); such predictions were checked in vacuum only: on single cards within 13 % of the measured steps, on two computers up to 26 % too short", all, part(|t| t.computing), part(|t| t.bands), part(|t| t.copying), part(|t| t.waiting)),
         format!("most of the time by level: {}", levels.join(", ")),
     ];
     let busy = |c: usize| plan.levels.iter().flat_map(|l| &l.spots).any(|s| s.card == c);

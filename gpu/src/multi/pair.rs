@@ -7,12 +7,15 @@ use super::cuts::Cuts;
 use super::layout::{BoxAt, LevelPlan, Options};
 use super::link::{Kind, Link, Patience};
 use super::machine::Layer;
+use super::room::Free;
 use super::stage::Equations;
 use super::tree::{BlockedTree, Shape, Stencil, Values};
 use crate::{default_z4c_source, Gpu};
 use numerical_relativity::mesh::refinement_tree::BoxMove;
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
 use numerical_relativity::run::cards::Cards;
+use numerical_relativity::run::registry::Registry;
+use numerical_relativity::run::runfile::RunFile;
 use std::io::ErrorKind;
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::ops::Range;
@@ -187,17 +190,21 @@ fn all_kernels() -> usize {
     sources().iter().fold(0, |h, s| h.rotate_left(1) ^ hash(s))
 }
 
-/// The first computer's opening, before the run's initial data: the same program at the other end? The other's cards.
-pub(super) fn greet(link: &Link) -> Result<Vec<(usize, String)>, String> {
+/// The first computer's opening, before the run's initial data: the same program at the other end? The other's cards, and what is free
+/// there.
+pub(super) fn greet(link: &Link) -> Result<(Vec<(usize, String)>, Free), String> {
     greet_as(link, env!("CARGO_PKG_VERSION"), all_kernels())
 }
 
-fn greet_as(link: &Link, version: &str, kernels: usize) -> Result<Vec<(usize, String)>, String> {
+fn greet_as(link: &Link, version: &str, kernels: usize) -> Result<(Vec<(usize, String)>, Free), String> {
     let mut w = Writer::default();
     w.text(version).int(kernels);
     link.say(Kind::Command, w.0)?;
     let answer = link.hear(Kind::Answer, false)?;
-    Reader(&answer).list(|r| Ok((r.int()?, r.text()?)))
+    let r = &mut Reader(&answer);
+    let cards = r.list(|r| Ok((r.int()?, r.text()?)))?;
+    let free = Free { cards: (0..cards.len()).map(|_| r.real()).collect::<Result<_, _>>()?, processor: (r.int()? != 0).then(|| r.real()).transpose()? };
+    Ok((cards, free))
 }
 
 /// The second computer's side of [`greet`].
@@ -216,6 +223,14 @@ fn answer_greeting(link: &Link, cards: &[Gpu]) -> Result<(), String> {
         let (number, name) = crate::device::card_name(&c.ctx);
         w.int(number).text(&name);
     });
+    for c in cards {
+        w.real(super::measure::free_memory(c)? as f64 / 1e9);
+    }
+    let processor = super::measure::free_processor_memory_gb();
+    w.int(processor.is_some() as usize);
+    if let Some(gb) = processor {
+        w.real(gb);
+    }
     link.say(Kind::Answer, w.0)
 }
 
@@ -240,6 +255,8 @@ pub struct Partner {
     cards: Vec<Gpu>,
     block_points: Option<usize>,
     given: Option<Layer>,
+    /// The other computer's cards, and what was free there when it answered.
+    theirs: (Vec<(usize, String)>, Free),
 }
 
 /// How long the first tries to reach the second.
@@ -271,8 +288,17 @@ impl Partner {
         };
         let link = Link::new(socket, own[0].ctx.clone(), patience)?;
         let theirs = greet(&link)?;
-        log(&format!("the computer at {address} takes part with {}", in_words(&theirs)));
-        Ok(Self { link: Some(link), cards: own, block_points: cards.block_points, given })
+        log(&format!("the computer at {address} takes part with {}", in_words(&theirs.0)));
+        Ok(Self { link: Some(link), cards: own, block_points: cards.block_points, given, theirs })
+    }
+
+    /// Before the initial data: does `rf` fit both computers ([`super::room::before`])? If not, the other learns why.
+    pub(super) fn room_for(&mut self, rf: &RunFile, registry: &Registry, log: &mut dyn FnMut(&str)) -> numerical_relativity::Result<()> {
+        let done = super::room::before(rf, registry, Some((&self.theirs.0, &self.theirs.1)), log);
+        if let Err(e) = &done && let Some(link) = self.link.take() {
+            link.say_failed(&e.to_string());
+        }
+        done
     }
 
     /// The evolution of `r` on the cards of both.

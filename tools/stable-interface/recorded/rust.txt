@@ -736,6 +736,7 @@ numerical-relativity: fn     numerical_relativity::run::runfile::is_run_file(tex
 numerical-relativity: fn     numerical_relativity::run::runfile::notes(text_in: &str) -> Vec<String>
 numerical-relativity: fn     numerical_relativity::run::runfile::parse(text_in: &str) -> Result<RunFile>
 numerical-relativity: fn     numerical_relativity::run::runfile::parse_with(text_in: &str, reg: &Registry) -> Result<RunFile>
+numerical-relativity: fn     numerical_relativity::run::runner::Backend::room_for(self: &Self, _rf: &RunFile, _reg: &Registry, _log: &mut dyn FnMut(&str)) -> Result<()> {default}
 numerical-relativity: fn     numerical_relativity::run::runner::RunOptions::backend(self: Self, b: Arc<dyn Backend>) -> Self
 numerical-relativity: fn     numerical_relativity::run::runner::RunOptions::branch_from(self: Self, p: Option<PathBuf>) -> Self
 numerical-relativity: fn     numerical_relativity::run::runner::RunOptions::checkpoint_minutes(self: Self, m: f64) -> Self
@@ -1738,6 +1739,7 @@ numerical-relativity-gpu: foreign numerical_relativity::hydro::fluid_tree::Fluid
 numerical-relativity-gpu: foreign numerical_relativity::mesh::refinement::Refined
 numerical-relativity-gpu: foreign numerical_relativity::mesh::refinement_tree::FollowTarget
 numerical-relativity-gpu: foreign numerical_relativity::mesh::refinement_tree::RefinedTree
+numerical-relativity-gpu: foreign numerical_relativity::run::registry::Registry
 numerical-relativity-gpu: foreign numerical_relativity::run::runfile::RunFile
 numerical-relativity-gpu: foreign numerical_relativity::run::runner::RunOptions
 numerical-relativity-gpu: foreign numerical_relativity::run::simulation::Integrator

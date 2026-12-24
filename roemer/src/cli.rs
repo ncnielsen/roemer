@@ -265,6 +265,20 @@ fn write_numbers(to: &Path, cards: Cards) -> Result<(), String> {
     Ok(())
 }
 
+/// `listen` until it works, every `wait`; the error is said once.
+fn until_it_works<T>(mut listen: impl FnMut() -> Result<T, String>, wait: std::time::Duration, mut say: impl FnMut(&str)) -> T {
+    let mut said = false;
+    loop {
+        match listen() {
+            Ok(v) => return v,
+            Err(e) if !said => say(&format!("roemer assist: {e}; is the cable out? Trying again every {} s", wait.as_secs())),
+            Err(_) => {}
+        }
+        said = true;
+        std::thread::sleep(wait);
+    }
+}
+
 /// `roemer assist`.
 fn assist(args: &[String]) -> Result<(), Failed> {
     use numerical_relativity_gpu::multi::{pair::Assistant, Patience};
@@ -285,8 +299,11 @@ fn assist(args: &[String]) -> Result<(), Failed> {
     let listen = &listen.ok_or(Failed::Arguments("--listen ADDRESS:PORT is needed".into()))?;
     let from = &from.ok_or(Failed::Arguments("--listen needs --from ADDRESS, the computer with the run: the connection is neither encrypted nor signed".into()))?;
     cards.numbers(numerical_relativity_gpu::device::card_count())?;
+    let mut served = false;
     loop {
-        let here = Assistant::listen(listen, from)?;
+        // (at the first time an error is a wrong address; later the address went away with the cable)
+        let here = if served { until_it_works(|| Assistant::listen(listen, from), std::time::Duration::from_secs(3), |l| eprintln!("{l}")) } else { Assistant::listen(listen, from)? };
+        served = true;
         println!("listening on {} for a run from {from}", here.address()?);
         let done = here.one_run(&cards, Patience::default(), &mut |l| println!("{l}"));
         match done {
@@ -670,7 +687,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 if let (true, Some(why)) = (rf.device.is_gpu(), &no_card) {
                     println!("{name}: warning: {}; roemer run stops on this file here", no_gpu(why));
                 }
-                if !rf.device.cards.first_card_only() {
+                if rf.device.is_gpu() {
                     match numerical_relativity_gpu::multi::run::check(rf, &registry) {
                         Ok(lines) => lines.iter().for_each(|l| println!("{name}: {l}")),
                         Err(e) => {
@@ -1087,6 +1104,19 @@ mod tests {
             let e = with(args).unwrap_err().to_string();
             assert!(e.contains(says) || e.contains("this machine has 0 cards"), "{args}: {e}");
         }
+    }
+
+    /// `roemer assist --again` after its address has gone with the cable: it says so once, and listens when the address is back.
+    #[test]
+    fn assist_waits_for_its_address() {
+        let (mut tries, mut said) = (0, Vec::new());
+        let listen = || {
+            tries += 1;
+            if tries < 5 { Err("--listen 192.168.1.2:4040: Cannot assign requested address".to_string()) } else { Ok("listening") }
+        };
+        assert_eq!(until_it_works(listen, std::time::Duration::from_millis(1), |l| said.push(l.to_string())), "listening");
+        assert_eq!(tries, 5);
+        assert!(said.len() == 1 && said[0].contains("192.168.1.2:4040: Cannot assign"), "{said:?}");
     }
 
     /// `--gpus` replaces the file's `[device] gpus` (not its `block_points`) for a run on the GPU that can use them, and is refused by name

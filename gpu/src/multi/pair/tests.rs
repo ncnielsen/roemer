@@ -79,8 +79,12 @@ pub(in crate::multi) fn share(k: usize) -> (usize, Option<TcpStream>) {
     })
 }
 
-/// Run `f` with the last `cards` cards of every [`super::super::BlockedTree`] on a second process.
+/// Run `f` with the last `cards` cards of every [`super::super::BlockedTree`] on a second process; not if there are fewer.
 fn on_two(cards: usize, seed: Option<u64>, f: impl FnOnce()) {
+    // (says so)
+    if cases::open(cards).is_none() {
+        return;
+    }
     let second = Second::start(cards, seed);
     SECOND.set(Some(second));
     f();
@@ -224,6 +228,31 @@ fn callers_that_do_not_belong_are_refused() {
         assert!(e.contains(says) && e.contains("install the same"), "{e}");
         assert!(second.join().unwrap().unwrap_err().contains(says));
     }
+    // a build with another wire format, before its greeting is looked at (which has the right version of the program): refused by name on
+    // both sides, as caller and as the one called
+    let wrong = super::super::link::WIRE - 1;
+    let another = move |mut socket: TcpStream| {
+        use std::io::{Read, Write};
+        let mut own = [0; 32];
+        socket.read_exact(&mut own).unwrap();
+        assert_eq!(u16::from_le_bytes([own[4], own[5]]), super::super::link::WIRE, "it must learn this build's version");
+        // (its header is otherwise whole; the checksum of the other version is not looked at)
+        own[4..6].copy_from_slice(&wrong.to_le_bytes());
+        socket.write_all(&own).unwrap();
+        socket
+    };
+    let refused = |e: String| assert!(e.contains("the other computer (127.0.0.1:") && e.contains(&format!("version {wrong} of the wire format")) && e.contains("install the same Roemer on both"), "{e}");
+    let here = assistant("127.0.0.1");
+    let to = here.address().unwrap();
+    let second = std::thread::spawn(move || here.one_run(&Cards::default(), Patience::default(), &mut |_| ()));
+    let open = another(TcpStream::connect(to).unwrap());
+    refused(second.join().unwrap().unwrap_err());
+    drop(open);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let to = listener.local_addr().unwrap();
+    let old = std::thread::spawn(move || another(listener.accept().unwrap().0));
+    refused(Partner::call(&Cards { computers: vec![to.to_string()], ..Cards::default() }, Patience::default(), &mut |_| ()).unwrap_err());
+    drop(old.join().unwrap());
     let here = assistant("127.0.0.1");
     let to = here.address().unwrap();
     let second = std::thread::spawn(move || here.one_run(&Cards::default(), Patience::default(), &mut |_| ()));
@@ -266,6 +295,23 @@ fn with_equal_cards(second: &Second, t: &RefinedTree, options: Options) -> Resul
     let link = Link::new(second.call(), cards[0].ctx.clone(), Patience::default())?;
     greet(&link)?;
     BlockedTree::on(t, cards, options, Some(given), Some(link))
+}
+
+/// V-a of 4u: a second computer with 0.4 GB of processor memory free takes part in a run whose first needs more than that.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn the_second_computer_keeps_no_tree() {
+    let (second, t) = (Second::start(1, None), cases::r1(true));
+    let mut given = cases::saved(2);
+    given.set.cards.iter_mut().for_each(|c| c.values[0] = None);
+    given.set.computers = vec![[None; 3], [Some(0.4), None, None]];
+    let cards = cases::open(1).unwrap();
+    let link = Link::new(second.call(), cards[0].ctx.clone(), Patience::default()).unwrap();
+    greet(&link).unwrap();
+    let b = BlockedTree::on(&t, cards, Options::default(), Some(given), Some(link)).unwrap();
+    let need = b.processors_need();
+    println!("the first needs {:.2} GB more, the second {:.2} GB", need[0] as f64 / 1e9, need[1] as f64 / 1e9);
+    assert!(need[0] > 500_000_000 && need[1] < 400_000_000, "{need:?}");
 }
 
 /// N-f: what crosses the cable in a step of a box cut once, to the byte: at each of the four stages 3 × n² × 22 values each way and

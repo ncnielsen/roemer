@@ -78,8 +78,30 @@ impl Launch<'_> {
     }
 }
 
-/// A block in flat space with a shift (without one the kernels skip the advection), to time stages with.
-pub(super) struct Flat {
+/// `nf` fields of a cube of `n` points per side to time stages with: flat space and a shift, with a small wave in every field. Where a
+/// field is constant its derivatives are exactly 0, and dividing a 0 takes a card longer than dividing any other number (a routine of
+/// its own); without a shift the kernels skip the advection. Neither happens in a run.
+fn waves(nf: usize, n: usize) -> Vec<f64> {
+    // (every point of flat space is the same)
+    let flat = Z4cGrid::new(2 * HALO + 1, 0.1, Z4cBoundary::Sommerfeld);
+    let (fields, npts) = (flat.raw().len() / flat.n().pow(3), n.pow(3));
+    let mut mean = vec![0.0; nf];
+    mean[..fields].copy_from_slice(&flat.raw()[..fields]);
+    mean[Z_BETA..Z_BETA + 3].copy_from_slice(&[0.01, -0.01, 0.005]);
+    let mut state = Vec::with_capacity(nf * npts);
+    for (f, mean) in mean.into_iter().enumerate() {
+        let [x, y, z] = [0.31, 0.37, 0.43].map(|k| (0..n).map(|i| (k * i as f64 + f as f64).sin()).collect::<Vec<_>>());
+        for x in x {
+            for y in &y {
+                state.extend(z.iter().map(|z| mean + 0.001 * x * y * z));
+            }
+        }
+    }
+    state
+}
+
+/// A block of [`waves`], to time stages with.
+pub(super) struct Sample {
     /// All that is computed, and the points stored: these and a halo, or a whole box with its outer boundary.
     points: Brick,
     stored: Brick,
@@ -92,7 +114,7 @@ pub(super) struct Flat {
     w: CudaSlice<f64>,
 }
 
-impl Flat {
+impl Sample {
     /// Bytes on the card of a block of `side` points per side.
     pub fn bytes(nf: usize, side: usize) -> usize {
         8 * nf * (2 * (side + 2 * HALO).pow(3) + side.pow(3)) + 8
@@ -115,16 +137,7 @@ impl Flat {
     fn with(card: &Card, nf: usize, n: usize, halo: usize) -> Result<Self, String> {
         let (stored, points) = (Brick { lo: [0; 3], hi: [n; 3] }, Brick { lo: [halo; 3], hi: [n - halo; 3] });
         let bx = BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 };
-        // (every point of flat space is the same)
-        let flat = Z4cGrid::new(2 * HALO + 1, bx.h, Z4cBoundary::Sommerfeld);
-        let (fields, npts) = (flat.raw().len() / flat.n().pow(3), n.pow(3));
-        let mut state = vec![0.0; nf * npts];
-        for (f, v) in flat.raw()[..fields].iter().enumerate() {
-            state[f * npts..(f + 1) * npts].fill(*v);
-        }
-        for (k, v) in [0.01, -0.01, 0.005].into_iter().enumerate() {
-            state[(Z_BETA + k) * npts..(Z_BETA + k + 1) * npts].fill(v);
-        }
+        let (state, npts) = (waves(nf, n), n.pow(3));
         let (what, whole) = ("the timing of the cards", halo == 0);
         let w = if whole { card.numbers(&vec![0.5; npts], what)? } else { card.zeros(1, what)? };
         Ok(Self { points, stored, bx, nf, whole, x: card.numbers(&state, what)?, out: card.zeros(nf * npts, what)?, acc: card.zeros(nf * points.points(), what)?, w })
@@ -145,14 +158,120 @@ impl Flat {
     }
 }
 
-/// Seconds per stage of a block of `side` points per side in flat space, over `repeats` stages after one that is not counted.
+/// Seconds per stage of a block of `side` points per side, over `repeats` stages after one that is not counted.
 #[cfg(test)]
 pub(super) fn time_block(card: &Card, nf: usize, side: usize, threads: u32, repeats: usize) -> Result<f64, String> {
-    let mut flat = Flat::new(card, nf, side)?;
-    flat.launch(card, threads)?;
+    let mut sample = Sample::new(card, nf, side)?;
+    sample.launch(card, threads)?;
     card.synchronize()?;
     let start = std::time::Instant::now();
-    (0..repeats).try_for_each(|_| flat.launch(card, threads))?;
+    (0..repeats).try_for_each(|_| sample.launch(card, threads))?;
     card.synchronize()?;
     Ok(start.elapsed().as_secs_f64() / repeats as f64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use numerical_relativity::spacetime::z4c::{Z_ALPHA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
+
+    /// A card divides in line only if the numerator is larger than this (read from the machine code of the kernels, NVIDIA's compiler).
+    const IN_LINE: f64 = 2.004168360008973e-292;
+
+    /// Of the 180 divisions per point for the derivatives and the advection of z4c.cu, how many call the separate routine: the mean over
+    /// all groups of 32 threads, where one thread's call holds up the group. `u`: a cube of `n` points per side, of which `points` are computed.
+    fn slow_divisions(u: &[f64], n: usize, points: &Brick) -> f64 {
+        use rayon::prelude::*;
+        let (npts, stride) = (n.pow(3), [n * n, n, 1]);
+        let first: Vec<usize> = [Z_CHI, Z_KHAT, Z_THETA, Z_ALPHA].into_iter().chain(Z_GT..Z_GT + 6).chain(Z_GAM..Z_GAM + 3).chain(Z_BETA..Z_BETA + 3).collect();
+        let second: Vec<usize> = [Z_CHI, Z_ALPHA].into_iter().chain(Z_GT..Z_GT + 6).chain(Z_BETA..Z_BETA + 3).collect();
+        let at: Vec<usize> = points.iter().map(|[x, y, z]| (x * n + y) * n + z).collect();
+        let w = [1.0, -8.0, 0.0, 8.0, -1.0];
+        let slow = |p: usize, out: &mut [bool; 180]| {
+            let mut k = 0;
+            let mut add = |v: f64| {
+                out[k] |= v.abs() < IN_LINE;
+                k += 1;
+            };
+            for (a, s) in stride.into_iter().enumerate() {
+                for f in &first {
+                    let v = |i: isize| u[(f * npts + p).wrapping_add_signed(i * s as isize)];
+                    add(-v(2) + 8.0 * v(1) - 8.0 * v(-1) + v(-2));
+                }
+                for (b, t) in stride.into_iter().enumerate().skip(a) {
+                    for f in &second {
+                        let v = |i: isize, j: isize| u[(f * npts + p).wrapping_add_signed(i * s as isize + j * t as isize)];
+                        add(if a == b {
+                            -v(2, 0) + 16.0 * v(1, 0) - 30.0 * v(0, 0) + 16.0 * v(-1, 0) - v(-2, 0)
+                        } else {
+                            let mut sum = 0.0;
+                            for (i, wi) in w.iter().enumerate().filter(|w| *w.1 != 0.0) {
+                                for (j, wj) in w.iter().enumerate().filter(|w| *w.1 != 0.0) {
+                                    sum += wi * wj * v(i as isize - 2, j as isize - 2);
+                                }
+                            }
+                            sum
+                        });
+                    }
+                }
+                // (without a shift the kernel skips these)
+                if (0..3).all(|b| u[(Z_BETA + b) * npts + p] == 0.0) {
+                    continue;
+                }
+                let beta = u[(Z_BETA + a) * npts + p];
+                for f in 0..22 {
+                    let d = if beta >= 0.0 { 1 } else { -1 };
+                    let v = |i: isize| u[(f * npts + p).wrapping_add_signed(d * i * s as isize)];
+                    add(-3.0 * v(-1) - 10.0 * v(0) + 18.0 * v(1) - 6.0 * v(2) + v(3));
+                }
+            }
+        };
+        let groups = at.len().div_ceil(32);
+        let all: usize = at.par_chunks(32).map(|g| {
+            let mut out = [false; 180];
+            g.iter().for_each(|p| slow(*p, &mut out));
+            out.iter().filter(|o| **o).count()
+        }).sum();
+        all as f64 / groups as f64
+    }
+
+    /// Q-b: the timed blocks divide as a run does, and flat space does not.
+    #[test]
+    fn the_timed_blocks_divide_no_zeros() {
+        let inner = |n: usize| Brick { lo: [HALO; 3], hi: [n - HALO; 3] };
+        for n in [30, 45, 65, 70] {
+            let slow = slow_divisions(&waves(22, n), n, &inner(n));
+            println!("Q-b: waves, {n}³ stored: {slow:.4} of 180 divisions per point call the separate routine");
+            assert!(slow < 1.0, "{n}: {slow}");
+        }
+        for shift in [0.0, 0.01] {
+            let flat: Vec<f64> = waves(22, 15).chunks(15 * 15 * 15).enumerate().flat_map(|(f, v)| vec![if f < Z_BETA { v[0].round() } else { shift }; v.len()]).collect();
+            let slow = slow_divisions(&flat, 15, &inner(15));
+            println!("Q-b: flat space with a shift of {shift}: {slow:.1} of 180");
+            assert!(slow > 100.0, "{slow}");
+        }
+    }
+
+    /// Q-b: the same count for the boxes of the planner's test on real cards, at the start and after a step.
+    #[test]
+    #[ignore = "a count on the processor, about an hour with two threads"]
+    fn how_the_boxes_of_the_card_test_divide() {
+        use super::super::planner::tests::card_boxes;
+        // (the uniform boxes first: a step of the others takes the processor much longer)
+        let mut boxes = card_boxes(false);
+        boxes.rotate_left(2);
+        for (name, mut t) in boxes {
+            for step in 0..2 {
+                if step > 0 {
+                    t.step(1e-3, &Z4cParams::default(), 0.1);
+                }
+                let of = |l: usize| {
+                    let b = &t.levels[l][0].grid;
+                    let n = b.n();
+                    slow_divisions(b.raw(), n, &Brick { lo: [HALO; 3], hi: [n - HALO; 3] })
+                };
+                println!("Q-b: {name}, after {step} steps, by level: {:.1?}", (0..t.levels.len()).map(of).collect::<Vec<_>>());
+            }
+        }
+    }
 }

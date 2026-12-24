@@ -618,6 +618,27 @@ If one of these is missed, the work stops there.
 | N-r3 | the cable pulled by hand once: both end within 15 s; the run resumes from its checkpoint on the RTX 4090 alone and equals the run that was not interrupted |
 | N-r4 | time per stage at 97³, 193³ and 289³ on one card and on both, the link's measured bandwidth and the time not hidden: reported, no mark. A grid that fits neither card alone (over 24 GB, under 40 GB) takes three coarse steps |
 
+**N-r2: met (23 December, 40be1a0d):** R1's boxes at M/32, holes at ±2.89, 10 coarse steps: five runs on both computers, each final checkpoint equal to the RTX 4090's alone but for the header's time and the checksum (0 differing bytes in 1.18 GB of values). Whole runs took 49 to 57 s, alone 56 s; the cable carried 0.244 GB/s.
+- *The merge* came at t = 0.5, by the log. *Did a box also move?* Yes, at least one. Boxes that overlap at the start are merged when the tree is made, and a box's size changes only by a merge, so boxes can come to overlap later only if a centre has moved (`RefinedTree::follow_with`: move, then merge).
+- *What this does not show:* a follow that ends in a merge goes over the first computer's processor (whole state down, moved and merged there, cut and sent anew). The cards' own way of moving boxes (`Order::Move`, new layers sent over the cable) is taken only by a follow without a merge. Whether one of the ten steps had such a follow the code does not decide, and the log does not say. In emulation it is tested (N-a).
+
+**N-r3: met (24 December, 40be1a0d; a checkpoint every 45 s instead of every 15 minutes, so that there was one).** The Author pulled the cable by hand at 00:06:27.25. The first computer ended at 00:06:37.24 and the second at 00:06:36.91, after 10.0 and 9.7 s (mark 15), each naming the other and what it was waiting for.
+The run went on from its checkpoint on the RTX 4090 alone, from t = 17 to 100. Against the run that was not interrupted: all grid values and all 201 rows of the track equal; the files differ only in the record of the resumption, the times and the checksum.
+- *Found on the way:* `roemer assist --again` ended, because its address went away with the cable. Since 5925b59f it waits for the address. That is tested with a stand-in, not yet with a cable.
+
+**N-r4: reported (23 December, 40be1a0d, so with the timed block of the second run in 4t).** 40 steps of one grid, seconds of evolution; "alone" is the one-card path of `roemer run` on the RTX 4090. The first computer's processor was fully loaded with other work, so the times are rough.
+
+| Points | Alone | On both | A step on both, from the evolution time | Predicted | Off |
+|---|---|---|---|---|---|
+| 97³ | 2.8 s | 3.5 s | 0.088 s | 0.065 s | -26 % |
+| 193³ | 27.1 s | 15.2 s | 0.380 s | 0.365 s | -4 % |
+| 289³ | out of memory | 46.4 s | 1.16 s | 1.130 s | -3 % |
+
+- The cable carried 0.28 to 0.33 GB/s. 97³ is slower on both than alone.
+- *The gain at 193³ is about 1.5, not 1.8:* alone in blocks a step took 0.562 s in 4t (idle computer), here alone 0.68 s; 0.562 / 0.380 = 1.48.
+- *Not done:* the time per stage and the time not hidden, and a grid that fits neither card alone (289³ does not fit the one-card path of the RTX 4090; in blocks it does, see 4u).
+- Two gaps showed; see 4u. The grid that fits neither card alone ran there too.
+
 **Order of work, about 3 to 4 hours of agent time, most of it builds and emulated tests:** wire format and link with their tests (N-b, N-d on bare messages); the three ends of a message and the second process (N-a); the run file, start and refusals (N-e); resume and failures in whole runs (N-c, N-d); planner and memory (N-f, N-g); scripts and the guide's page.
 
 **Risks.** The two cards must round alike: each was compared with the processor before, but on the RX 9070 XT the block kernels have never run (N-r1 comes first for that reason). The first computer holds the whole tree in processor memory, so that, not the two cards together, may limit the grid; observers that read from the cards level by level would lift it later. A home network that is also used for other things makes times worthless, not values. 
@@ -829,6 +850,7 @@ If P-a is missed, the cause is looked for before the planner is trusted; until t
 | P-h | **not run** (needs the cards) |
 
 The log and `roemer check` say with every prediction that it has not yet been checked against measured steps. That sentence goes when P-a is met.
+(It was met on the third run, 4t; the sentence now says what was checked.)
 
 The marks that need a card are one ignored test, `multi::planner::tests::the_planners_marks_on_real_cards`. It prints the prediction before it steps, a verdict for every mark, and fails at the end if one is missed. Nothing else may run on the cards:
 
@@ -1082,11 +1104,11 @@ How sure: with (time per point) × (points in groups with an inner point) + (tim
 
 P-a's and P-c's misses stay on record as they are.
 
-**Results (23 December, in emulation; the correction has not run on a card)**
+**Results (23 December, in emulation; on the card: 4t)**
 
 | Mark | Result |
 |---|---|
-| O-a, O-d's time and memory on the card, O-e on the card | **not run** (needs the card) |
+| O-a, O-d's time and memory on the card, O-e on the card | O-a **missed**, O-d and O-e met: section 4t |
 | O-b | **missed as worded:** within 2.5 % for blocks at least 16 points thick, but up to 7.6 % for blocks of 8 to 12 points (the first formula was 3.7 % off for a whole box of 24³ too) |
 | O-c | met: 193³ -3.7 %, R1 apart +4.9 %, merged +8.6 %, with 117 µs per launch, 14.61 ns per point and 20.9 ns more at the outer boundary. The time per band point is fitted to the merged boxes, as before |
 | O-f | met: C at 2.5 Gbit/s 2.294 h on two H100 and 2.291 h on four (earlier search 2.29 h both); none of the 902 phases more than 0.7 % slower than without the change |
@@ -1111,6 +1133,180 @@ P-a's and P-c's misses stay on record as they are.
 The form of the model was chosen after seeing the times of both uniform boxes, so even the 193³ case tests its numbers more than its form.
 
 **On the card again:** the same command as in 4o, about 7 minutes, nothing else on the card. It prints P-a, P-c (time), P-d, P-h, O-d and O-e, and the stack per thread that the driver reports for both kernels: if the 478 MB are the stack, the larger one is about 2432 bytes and the memory missing after one measurement stays the same after five.
+
+### 4t. The planner's second run on the card: too slow now, and why. Marks fixed before the code (23 December)
+
+**Measured on the RTX 4090** (00c20a92, 20:40 to 20:46). O-a, which is P-a again, is **missed in three of four cases**, now because the prediction is too slow. The expectations written down in 4s (+5, +9, 0 and -4 %) were wrong.
+
+| Case | Measured | Predicted | Off | The first run measured |
+|---|---|---|---|---|
+| R1 apart | 1.8499 s | 2.1966 s | **+18.7 %, missed** | 1.8467 s |
+| R1 merged | 6.3168 s | 7.9570 s | **+26.0 %, missed** | 6.3068 s |
+| 97³ | 0.0821 s | 0.0977 s | **+18.9 %, missed** | 0.0822 s |
+| 193³ | 0.5604 s | 0.6441 s | +14.9 %, met by little | 0.5602 s |
+
+Met: P-c's time (at most 2.99 s), P-d (every number within 0.5 %), P-h twice, O-d (0.0 MB less free after five measurements than after one) and O-e. The driver reports 3584 and 2928 bytes of stack per thread and 503.3 MB are gone after the first measurement. So nothing leaks, but the 2432 bytes per thread expected in 4s were wrong: the memory is not simply the reported stack times 196 608 threads.
+
+**The common factor is the time per point:** 17.5 ns, where the first run's 64³ block took 14.6 and the binary's own stages take about 13.2 (`parts_of_a_step`, merged, 117 µs per launch taken off).
+- *Not the shift by itself,* though that is what changed between the runs: the test's boxes have a shift at every point too.
+- *It is the flat space of the timed block.* Read from the machine code (NVIDIA's run-time compiler for the card's architecture, no card needed): a division in double precision is done in line only if its numerator is larger than about 2e-292, else a separate routine is called, and the group of 32 threads waits for it. All 310 divisions of the block kernel have this test. In flat space nearly every derivative is exactly 0:
+  114 divisions per point for derivatives, and 30 more (of 66) for the advection once there is a shift. The change of 4s, meant to make the block more like a run, made it less so. A run's fields are nowhere exactly constant.
+- The kernels for borders and bands contain no division, and their numbers were the same in both runs.
+- What is read is that the routine is called; that it costs the missing time is concluded, not measured. It needs the card.
+
+**Other work on the computer cannot be the cause.** It began in the same minute, but the measured steps equal the first run's within 0.2 %, and each number repeats within 0.5 % over five measurements.
+
+**Change.** The timed blocks hold a smooth wave in every field instead of constants. No factor is fitted to the four numbers.
+
+| Mark | Test |
+|---|---|
+| Q-a | P-a a third time, unchanged: within 15 % in all four cases, **on the card** |
+| Q-b | on the processor, over the 180 divisions per point of the derivatives and the advection: in the timed blocks a group of threads meets on average less than 1 with a numerator below the limit. The same count for the test's own boxes is written down beside it |
+| Q-c | P-c's time (5 s) and P-d (10 %) again **on the card**; in emulation every byte is given back |
+| Q-d | 0 values differ: short `multi::` tests, golden runs on several cards and two computers |
+
+**Results without a card (23 December)**
+
+| Mark | Result |
+|---|---|
+| Q-b | met: 0.0 of 180 in the timed blocks (30³, 45³, 65³ and 70³ points stored). Flat space gives 114 without a shift and 144 with this one |
+| Q-d | `multi::`, `cosmology::` and refusal tests: 81 passed, 0 values differ. Golden runs on several cards 21, on two computers 10 passed. The same `multi::` tests with one emulated card: 67 passed, 3 failed for want of a second card; these three exist in the emulator's build only |
+| | The uniform boxes of the test, inner points: 97³ 146.4 at the start, then 9.1, 8.2 and 7.9 after one, two and three steps; 193³ 139.7, then 10.1 after one. The test does not time the first step, so from then on they divide nearly as a run does |
+
+**Expected of the third run, written down before it is made.** Two times of 22 December say what a point costs where no field is constant, neither of them one of the four numbers above: a uniform 97³ box at a spacing of 0.1, the pulse filling it, whole in the block kernel, 13.17 ns, its boundary included (4g), and the merged binary's stages, 13.2 ns (`parts_of_a_step`; of the same boxes as "R1 merged", so that case is no independent test of this number).
+
+| Number | Second run | Expected | From |
+|---|---|---|---|
+| `point_ns` | 17.5 | **12.8 to 13.6** | the two times above |
+| `launch_us` | 142 | 100 to 110 | 117 in flat space without a shift, less in proportion to the time per point |
+| `outer_point_ns` | 24.6 | 18.5 to 24.5 | the least known: in proportion to the time per point, or unchanged |
+| `halo_point_ns`, `band_point_ns` | 0.768, 18.7 | the same | no divisions in these kernels |
+
+| Case | Expected, predicted against measured | Middle |
+|---|---|---|
+| R1 apart | -4 to 0 % | -2 % |
+| R1 merged | -2 to +2 % | 0 % |
+| 97³ | -12 to +4 % | -4 % |
+| 193³ | **-15 to -4 %** | -10 % |
+
+- With the second run's numbers the same count of launches and points gives that run's four predictions within 0.5 %.
+- **193³ may miss the mark on the quick side.** Solved for a time per point and a time at the boundary, the two uniform boxes ask for 16.2 and 17.8 ns, not 13. The 9 or 10 slow divisions per point explain about 0.3 ns of that. Why a large uniform box should take longer per point is not known.
+- If `point_ns` comes out above 15, the explanation by the zeros is wrong or not the whole of it.
+
+**The same flat block on an AMD card did not mislead the planner.** Measured on an RX 9070 XT alone, idle computer, 23 December, 40be1a0d (it has the timed block of the second run: flat space with a shift). `decomposition_speed --layout R1 --phases all`, blocks on one card, seconds per coarse step; blocks and the one-card tree ended with equal digests in all four phases:
+
+| Merged levels | Predicted | Measured | Off |
+|---|---|---|---|
+| 0 | 2.984 | 3.045 | -2.0 % |
+| 1 | 4.056 | 4.087 | -0.8 % |
+| 2 | 6.328 | 6.174 | +2.5 % |
+| 3 | 10.657 | 10.422 | +2.3 % |
+
+This agrees with the explanation. Read from the code that AMD's run-time compiler makes for this architecture (gfx1201, ROCm 10.2, no card needed): each of the 278 divisions of the block kernel is the same fixed sequence of instructions, with no comparison and no call of a routine, so a zero takes the path of any other number. The slow path is in NVIDIA's code only.
+It also speaks against causes that would hold for any card, such as an error in the count of points. It does not prove that the slow path costs what is missing on the RTX 4090; the third run there has to show that.
+
+**Expected on the AMD card with the new timed block, written down before anybody runs it.** The time per point, per launch and at the outer boundary each within 3 % of the flat block's on the same card, border and band as before, so the four predictions move by at most 3 % and stay within 6 % of the measured steps. If the time per point moves by more than 5 %, something else in the data matters too, and the explanation is not the whole of it.
+
+**The third run on the RTX 4090** (7627207f, 23:18 to 23:26, 23 December): **every mark is met.**
+
+| Case | Measured | Predicted | Off | Expected |
+|---|---|---|---|---|
+| R1 apart | 1.8408 s | 1.8173 s | -1.3 % | -4 to 0 % |
+| R1 merged | 6.3046 s | 6.3644 s | +0.9 % | -2 to +2 % |
+| 97³ | 0.0824 s | 0.0743 s | -9.8 % | -12 to +4 % |
+| 193³ | 0.5618 s | 0.4897 s | -12.8 % | -15 to -4 % |
+
+| Mark or number | Found | Expected |
+|---|---|---|
+| Q-a, P-a unchanged | **met in all four cases** | |
+| Q-c: P-c | met: 3.02 to 3.09 s | at most 5 s |
+| Q-c: P-d | met for every number and plan | |
+| `point_ns` | 13.26 to 13.29 | 12.8 to 13.6 |
+| `launch_us` | 109.1 to 109.8 | 100 to 110 |
+| `outer_point_ns` | 18.58 to 18.77 | 18.5 to 24.5 |
+| `band_point_ns` | 18.62 to 18.64 | 18.7, as before |
+| P-h | met twice: 97³ chosen 0.0823 s, by hand whole 0.0824, halves 0.1132, quarters 0.1238; 193³ 0.5629 s, by hand 0.5630, 0.6460, 0.7278 | |
+| O-d, O-e | met; 503.3 MB less free after one measurement | |
+
+With nothing but the timed blocks' values changed, the time per point fell from 17.5 to 13.3 ns, while the steps took as long as before. So the values were the cause, as the explanation says.
+
+**The new timed block on the RX 9070 XT** (cc1a8428, R1, blocks on one card; digests as with the old block):
+
+| Merged levels | Predicted | Measured | Off | Prediction moved by |
+|---|---|---|---|---|
+| 0 | 2.998 s | 3.032 s | -1.1 % | +0.5 % |
+| 1 | 4.091 s | 4.083 s | +0.2 % | +0.9 % |
+| 2 | 6.370 s | 6.184 s | +3.0 % | +0.7 % |
+| 3 | 10.713 s | 10.424 s | +2.8 % | +0.5 % |
+
+As expected: moved by less than 3 %, within 6 % of the measured steps. The single numbers were not compared.
+
+**Open, not to be looked for now:** why large uniform boxes take 10 to 13 % longer than predicted on the RTX 4090. It does not change a choice there: P-h is met. **Not checked:** predictions for several cards together (P-b), and with matter.
+
+### 4u. Too little memory must be said before the initial data. Causes and marks, fixed before the code (23 December)
+
+**What happened.** A binary of 62.3 M points (7 levels, 233³, chains of 145³ from level 3) on both computers ended after 10 minutes of initial data: "not enough processor memory on the other computer: the run needs 15.01 GB more and 12.97 GB are free". On one card the same file and a grid of 289³ computed their initial data and then ran out of the card's memory. `roemer check` had said nothing of either.
+
+**Causes, read from the code.**
+1. `planner::processor_bytes` begins with the first computer's need *for every computer* and adds the cable's buffers. The 15.01 GB are the first one's: time histories that do not exist yet and a block on its way. The second keeps no fields; it needs the buffers only. The run was refused wrongly. (The small trees of the tests hide this: their first need is small beside the buffers.)
+2. The plan, and with it every question of memory, comes after the initial data.
+3. `roemer check` plans only for several cards, and of the second computer's processor it says nothing.
+4. The one-card path estimates nothing, neither in `roemer check` nor in `roemer run`.
+5. For the first computer `roemer check` names what a run *on the processor* needs, nine states per point (99.07 GB here). A run on cards holds the tree, the time histories and a block on its way there.
+
+**Change.** Before the initial data `roemer run` works out what the run needs from the file's boxes and asks what is free, on the other computer too (its answer to the greeting now says it). The rule: **stop only if the run cannot fit; if it may not fit, warn and go on.** It cannot fit if the one-card path needs more than is free, if the boxes whole take more than all cards together have, or if a processor lacks room for what it must hold. It may not fit if no plan is found with the saved speeds, if the boxes no longer fit once they have merged, or if the boxes are adaptive. The plan with measured speeds is made after the initial data as before. `roemer check` says the same, for one card too.
+
+| Mark | Test |
+|---|---|
+| V-a | the second computer's need for the 62.3 M file: the buffers alone, under 0.5 GB, whatever the first one needs; a run on two processes whose second has that much and less than the first's need is not refused |
+| V-b | on two computers: too little on the other's cards or processor ends the run **before** the initial data, with the bytes needed and free; the other computer ends too, with the reason |
+| V-c | the one-card estimate against the bytes the emulated card holds after two steps, **within 2 %**, for a tree (apart and merged), a periodic grid, a universe, and a star on one level (coupled and Cowling); refined stars use the estimate they have |
+| V-d | one card: with less than the estimate free the run ends before the initial data, bytes needed and free in the error; with 2 % more than the estimate it runs to the recorded digest. No run that fitted before is refused |
+| V-e | `roemer check` on the 62.3 M file and on 289³, for one card and for two computers: the bytes needed at the start and after merging, those free (or that they are not known), and a warning where they do not suffice; for two computers what each processor needs |
+| V-f | 0 values differ: short `multi::` and refusal tests, golden runs on several cards and on two computers |
+
+Not covered: runs of the generalized harmonic system and with scalar–Gauss–Bonnet gravity, which have run files and steppers of their own.
+
+**Results, on the processor and emulated cards only (24 December).** The runs on real cards are below.
+
+| Mark | Result |
+|---|---|
+| V-a | met: 325.8 MB for the second computer (every box cut in two halves, more borders than the plan has), the first 25.71 GB. On two processes a second with 0.4 GB takes part in a run whose first needs 1.29 GB more: it needs 0.28 |
+| V-b | met: with 1 MB free on both cards, and with 0.1 GB for the second's processor; the output folder is not even made, and the second ends with the same reason |
+| V-c | met: six kinds of run, 28.7 to 210.5 MB, all within 0.01 % |
+| V-d | met: refused at 97 % of what the card holds, the recorded digest at 103 % |
+| V-e | met, see below |
+| V-f | met: `multi::`, `cosmology::` and refusal tests 85 passed; golden runs on several cards 22, on two computers 11: 0 values differ |
+
+`roemer check` with 24 GB free on each card:
+
+| Run | At the start | Once merged, at most |
+|---|---|---|
+| the 62.3 M file, one card, boxes whole | 78.51 GB | 250.47 GB |
+| the same on two cards in blocks | 15.50 + 15.59 GB | 52.31 + 52.68 GB |
+| 289³, one card, whole / in one block | 25.77 / 17.19 GB | |
+
+- **The one-card path needs about 2.5 times what blocks need** for a deep binary, because each box has work arrays of its own there. So the error also says when the same boxes would fit one card in blocks, and with which `block_points`; the recommended run gives the recorded digest (V-d's test). This was not planned in the marks.
+- **The 62.3 M file cannot stay on our two cards once its boxes merge as large as they can get** (105 GB). It is a file for the start of a run.
+- A processor with too little memory for a run on one card is only warned of, since swap may help it; in blocks it is an error, as before.
+- *A limit:* what is free is asked at the start. If another program takes memory during the initial data, the plan after them still fails late, or an allocation does.
+
+**On the two real computers (24 December, b1199900).** The first computer's processor was busy with other work, so the times are rough.
+
+| Run | Result |
+|---|---|
+| the 62.3 M file on both | starts and completes: three coarse steps (spacing 1, Courant factor 0.25, t = 0.75), 96.2 s of evolution, 32.1 s a step against 30.9 predicted (-4 %). Memory foreseen on the RTX 4090: 20.11 of 23.98 GB |
+| the same on the RTX 4090 alone | refused within seconds: 78.51 GB needed, 24.48 free |
+| 289³ on the RTX 4090 alone, box whole | refused: 25.77 GB needed; names `block_points = 289` and 17.19 GB |
+| 289³ on the RTX 4090 alone, `block_points = 289` | runs: 62.7 s for 40 steps. On both 39.7 s, 0.99 s a step against 0.966 predicted (-3 %), so 1.6 times as fast. Every grid value equal (4.25 GB) |
+| R1's boxes at M/32, holes from x = ±3.375 moving inwards, 10 coarse steps | on both against the RTX 4090 alone: every grid value (1.24 GB) and the track equal; 18.5 s against 29.1, 1.6 times as fast |
+
+**Does the last run prove that boxes were moved by the cards themselves (`Order::Move`)? Yes**, from the code, the file and the track:
+- By t = 4.0 the hole had gone from x = 3.375 to 2.92, by 0.455. The boxes of the three levels with one per hole sit on points of the level above, 0.25, 0.125 and 0.0625 apart. After every coarse step a box is moved to the point nearest its hole. A hole that goes farther than one such distance must move its box, so all six boxes moved at least once.
+- The log has no merge before t = 4.5. A follow without a merge always goes by `Order::Move` (`BlockedTree::follow`), and the second computer then does its part of the move.
+- *New layers of a moved box crossed the cable:* that needs a moved box and its parent to have blocks on different cards. The log says so: levels 1 to 4 lay on the RTX 4090 alone, and of the two boxes of each of the levels 5 to 7 one was on each card ("level 4 1 (1 + 0), level 5 2 (1 + 1), level 6 2 (1 + 1), level 7 2 (1 + 1)"). So the box of level 5 on the AMD card took its new layers from a parent on the other computer. No single box was cut over both cards here.
+
+**Still open:** 289³ on the AMD card alone; the peak memory of 289³ in blocks (the sampling failed, so 17.19 GB is an estimate, not measured); times with the new timed block and both computers idle, P-b and P-h; one more pull of the cable for `--again`.
 
 ## 5. Questions answered (D56, the Author, 22 December 2026)
 

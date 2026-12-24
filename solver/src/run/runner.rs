@@ -679,24 +679,62 @@ pub(crate) fn table_spec(rf: &RunFile) -> Option<crate::run::runfile::EosSpec> {
     }
 }
 
+/// The buffers of a refined fluid run of `rf` on the GPU.
+struct FluidBuffers {
+    /// Of the boxes and shared, at the start and, with a chain of boxes per star, once those have merged into the largest box the tree makes of two.
+    bytes: Vec<(Vec<Vec<crate::run::residency::BoxBytes>>, u64)>,
+    /// The equation of state's table.
+    table: u64,
+    /// While the boxes merge, without RAM expansion.
+    peak: Option<u64>,
+}
+
+fn fluid_buffers(rf: &RunFile, n_punct: usize) -> FluidBuffers {
+    use crate::run::residency::{bytes_without_expansion, fluid_bytes, largest_shared_buffer};
+    let (g, ph) = (&rf.grid, fluid_physics(rf));
+    let table = table_spec(rf).and_then(|e| e.build().ok()).map_or(0, |e| match e {
+        crate::hydro::eos::Eos::Tabulated(t) => 8 * t.table.data.len() as u64,
+        _ => 0,
+    });
+    let chains = g.chains_from.filter(|&c| c < g.levels && n_punct > 1);
+    let layouts = match chains {
+        Some(_) => vec![grid_layout(rf, n_punct, false), grid_layout(rf, n_punct, true)],
+        None => vec![grid_layout(rf, n_punct.max(1), false)],
+    };
+    let bytes: Vec<_> = layouts.iter().map(|l| fluid_bytes(l, &ph)).collect();
+    let peak = chains.map(|c| {
+        let merged = bytes_without_expansion(&bytes[1].0, bytes[1].1);
+        let old: u64 = bytes[0].0[c..].iter().flatten().map(|b| b.without_expansion).sum();
+        let largest_old = layouts[0].iter().flatten().map(|b| b.0).max().unwrap_or(2);
+        (merged - bytes[1].1 + old + bytes[0].1).max(merged + largest_shared_buffer(largest_old, &ph))
+    });
+    FluidBuffers { bytes, table, peak }
+}
+
+/// The least that a refined fluid run of `rf` needs of the card's free memory: at the start, and at the merger if its stars have boxes of
+/// their own. With RAM expansion: with every box in the computer's main memory.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn fluid_card_bytes(rf: &RunFile, reg: &Registry) -> Vec<(&'static str, u64)> {
+    use crate::run::residency::{bytes_without_expansion, least_budget};
+    let FluidBuffers { bytes, table, peak } = fluid_buffers(rf, follow_positions_in(rf, reg).map_or(0, |p| p.len()));
+    let ram = rf.device.memory.ram_expansion;
+    let needs = bytes.iter().map(|(boxes, shared)| if ram { least_budget(boxes, *shared) } else { bytes_without_expansion(boxes, *shared) });
+    let mut all: Vec<_> = ["at the start", "when the stars' boxes merge"].into_iter().zip(needs.map(|b| b + table)).collect();
+    if let (false, Some(peak), Some(last)) = (ram, peak, all.get_mut(1)) {
+        last.1 = peak + table;
+    }
+    all
+}
+
 /// `roemer check`'s line on the card's memory of a refined fluid run on the GPU ([`crate::run::residency`]): every buffer
 /// the GPU allocates, at the start and after the chains' boxes merge (the stars meeting: one box per
 /// chain level, and the shared work arrays sized for it), the table, the driver's context; the failure ring once a
 /// horizon exists; with `[device] ram_expansion = "auto"` the plan for both layouts.
 fn gpu_memory_line(rf: &RunFile, _reg: &Registry, n_punct: usize) -> String {
-    use crate::run::residency::{bytes_without_expansion, fluid_bytes, plan, CONTEXT_BYTES};
+    use crate::run::residency::{bytes_without_expansion, plan, CONTEXT_BYTES};
     let g = &rf.grid;
-    let ph = fluid_physics(rf);
     let gb = |b: u64| b as f64 / 1e9;
-    let table = table_spec(rf).and_then(|e| e.build().ok()).map_or(0, |e| match e {
-        crate::hydro::eos::Eos::Tabulated(t) => 8 * t.table.data.len() as u64,
-        _ => 0,
-    });
-    let layouts = match g.chains_from {
-        Some(c) if c < g.levels && n_punct > 1 => vec![grid_layout(rf, n_punct, false), grid_layout(rf, n_punct, true)],
-        _ => vec![grid_layout(rf, n_punct.max(1), false)],
-    };
-    let bytes: Vec<_> = layouts.iter().map(|l| fluid_bytes(l, &ph)).collect();
+    let FluidBuffers { bytes, table, peak } = fluid_buffers(rf, n_punct);
     let without_expansion: Vec<u64> = bytes.iter().map(|(b, sh)| bytes_without_expansion(b, *sh)).collect();
     let extra = table + CONTEXT_BYTES;
     let mut s = format!(
@@ -709,16 +747,11 @@ fn gpu_memory_line(rf: &RunFile, _reg: &Registry, n_punct: usize) -> String {
     if let Some(&m) = without_expansion.get(1) {
         // without RAM expansion the merged boxes are made while the old ones still exist (with the old work arrays), then each work
         // array grows for the merged box while its old one still exists
-        let c = g.chains_from.unwrap();
-        let old: u64 = bytes[0].0[c..].iter().flatten().map(|b| b.without_expansion).sum();
-        let new_boxes = m - bytes[1].1;
-        let largest_old = layouts[0].iter().flatten().map(|b| b.0).max().unwrap_or(2);
-        let peak = (new_boxes + old + bytes[0].1).max(m + crate::run::residency::largest_shared_buffer(largest_old, &ph));
         s += &format!(
             ", {:.2} GB after the stars' finest boxes merge into one of {}³ (about {:.2} GB at the merger itself, while the old boxes still exist)",
             gb(m + extra),
             crate::mesh::refinement_tree::merged_points_at_most(g.chain_points),
-            gb(peak + extra)
+            gb(peak.unwrap_or(m) + extra)
         );
     }
     // the failure ring, once a horizon exists: the finest boxes (one per star with chains, before they merge)
@@ -1025,6 +1058,11 @@ pub trait Backend: Send + Sync + std::fmt::Debug {
     fn for_run(&self, _rf: &RunFile, _log: &mut dyn FnMut(&str)) -> crate::Result<Option<std::sync::Arc<dyn Backend>>> {
         Ok(None)
     }
+    /// Called next, still before the initial data: an error if the run cannot fit the memory there is, with what it needs and what is
+    /// free; through `log`, a warning if it may not fit. `reg`: the pieces of the run.
+    fn room_for(&self, _rf: &RunFile, _reg: &Registry, _log: &mut dyn FnMut(&str)) -> crate::Result<()> {
+        Ok(())
+    }
     /// A star on one level: the fluid alone on the fixed spacetime (`[evolution] cowling`) or coupled to Z4c.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     fn star(&self, fz: &crate::hydro::fluid3d::FluidZ4c, rf: &RunFile) -> crate::Result<Box<dyn StarStepper>>;
@@ -1196,6 +1234,11 @@ pub trait RefinedFluidStepper {
 }
 
 
+/// Whether `rf` runs on a tree of vacuum boxes (or with matter fields on them): neither a universe nor a star.
+fn vacuum_tree_run(rf: &RunFile) -> bool {
+    !crate::spacetime::cosmology::run::is_cosmological(rf) && !rf.initial_data.is_star()
+}
+
 /// Run `rf` with checkpoints every 15 minutes; see [`run_with`].
 pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log: impl FnMut(&str)) -> crate::Result<()> {
     run_with(rf, name, out_dir, attrs, &RunOptions::default(), log)
@@ -1238,6 +1281,16 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(crate::Error::run_file(e));
     }
+    let mut own = None;
+    if rf.device.is_gpu() {
+        let note = &mut |l: &str| log(&format!("{name}: {l}"));
+        if vacuum_tree_run(rf) {
+            own = opts.gpu()?.for_run(rf, note)?;
+        }
+        if let Some(b) = own.as_deref().or(opts.backend.as_deref()) {
+            b.room_for(rf, opts.pieces(), note)?;
+        }
+    }
     if crate::spacetime::cosmology::run::is_cosmological(rf) {
         return crate::spacetime::cosmology::run::run(rf, name, out_dir, attrs, opts, &mut log);
     }
@@ -1252,7 +1305,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         }
         return crate::run::systems::point_star::run(rf, name, out_dir, attrs, opts, &mut log);
     }
-    if rf.device.is_gpu() && let Some(own) = opts.gpu()?.for_run(rf, &mut |l| log(&format!("{name}: {l}")))? {
+    if let Some(own) = own {
         return crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, &opts.clone().backend(own), &mut log);
     }
     crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, opts, &mut log)

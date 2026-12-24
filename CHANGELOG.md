@@ -132,14 +132,22 @@ All notable changes are recorded here. The format follows
   key every result is identical to the last bit. For the gauge wave of amplitude 0.1 the two forms differ by a factor of about seven in the error (`verification/paper_numbers.md`). For
   Z4c in every kind of run, on the processor and the GPU, several cards and RAM expansion included (on cards in emulation only); refused by name with BSSN, CCZ4, Z4cc, `"gh"`,
   `"sgb"` and `cowling = true`. `roemer testbed --ricci-gamma from-metric`; in code `Z4cParams::with_ricci_gamma`.
-- **A run on several cards measures what it is planned with** (tested in emulation only). At its start it times each card, the copies
+- **One run on several graphics cards, also on those of two computers.** `[device] gpus = 2` (or `roemer run --gpus`) cuts the boxes of a run with black holes into blocks and shares
+  them among the cards of one computer (tested in emulation only). `[device] computers` (or `--computers`) adds the card of a second computer, on which `roemer assist` waits; black holes and Maxwell fields only.
+  The values are those of one card, to the last bit. On an RTX 4090 with an RX 9070 XT over a cable, large boxes ran about 1.5 to 1.6 times as fast as on the RTX 4090 alone, and a small box slower.
+  If the cable is cut, both computers end within 15 seconds, and the run goes on from its checkpoint on one or both. The connection is not encrypted. In the library: `multi::BlockedTree`, `multi::pair`.
+- **A run on several cards measures what it is planned with** (its predictions compared with measured steps: on single cards within 3 % for a binary's boxes and up to 13 % too short for one large box; on two computers, roughly, 3 to 4 % too short for large boxes and a large binary, 26 % for a small box). At its start it times each card, the copies
   between cards and the cable between two computers, and asks for the free memory of cards and processor. From these it chooses the cuts, each card's share, and the
   levels left whole on one card. The log and `roemer check` list every number with its source and say what limits the run: GPU speed,
   GPU memory, copies between cards, the network, or processor memory. Too little memory is an error before the first step. The choice never changes a result.
   If the timings of a card scatter, the log warns that other work may be using it, and no card is left without a part unless that is quicker by more than 10 %.
+- **Too little memory is said before the initial data.** `roemer run` on GPUs works out from the run file what the run needs of the cards and the processors, also on
+  one card and on another computer, and stops with the bytes needed and free if it cannot fit; if it may not (merged or adaptive boxes), it warns. `roemer check`
+  says the same. Where the same boxes would fit one card in blocks, the message names the `block_points` to set (tried on an RTX 4090 with 289 points per side). Not for the generalized harmonic system and
+  scalar–Gauss–Bonnet runs. In the library: `run::runner::Backend::room_for` (does nothing unless a backend implements it).
 - **`[device] machine`** sets any of these numbers, in the run file or from a file; **`roemer check --measure FILE`** writes the
   measured ones, so that runs can be planned for machines one does not have. Neither is part of a checkpoint's identity.
-- **Runs on several cards: the refinement levels are cut together** (tested in emulation only). A coarse block and the finer blocks over the
+- **Runs on several cards: the refinement levels are cut together** (values the same to the last bit on an RTX 4090 and an RX 9070 XT in two computers, also where boxes move and merge; several cards in one computer in emulation only). A coarse block and the finer blocks over the
   same place stay on the same card as far as that saves time, also for cards of unequal speed, and a level or a box stays whole on one
   card where sending would cost more than sharing saves. What still travels between levels does so while the cards compute, and
   one of the three states that a finer level needs from its parent is no longer sent at all. The choice never changes a result.

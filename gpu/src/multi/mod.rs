@@ -12,6 +12,7 @@
 //! - [`route`]: how they travel: mail between blocks and cards; [`bricks`]: whole bricks (boxes that move);
 //! - `link`, `pair`: the cable to a second computer, and what the two say to each other;
 //! - [`memory`]: what all of it takes on each card;
+//! - `room`: what a run needs and what is free, said before its initial data;
 //! - [`run`]: what a run file asks for, and what a run would take;
 //! - [`periodic`]: a cosmological run's periodic box in blocks ([`BlockedPeriodic`]);
 //! - [`star`]: a star on one level in blocks ([`BlockedFluidTree`]);
@@ -36,6 +37,7 @@ pub mod pair;
 pub mod parts;
 pub mod periodic;
 pub mod planner;
+mod room;
 pub mod route;
 pub mod run;
 mod stage;

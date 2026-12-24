@@ -89,6 +89,12 @@ impl WithPartner {
 }
 
 impl Backend for WithPartner {
+    fn room_for(&self, rf: &RunFile, reg: &Registry, log: &mut dyn FnMut(&str)) -> numerical_relativity::Result<()> {
+        match self.0.lock().expect("the other computer").as_mut() {
+            Some(p) => p.room_for(rf, reg, log).or_kind(numerical_relativity::Error::device),
+            None => Ok(()),
+        }
+    }
     fn star(&self, fz: &FluidZ4c, rf: &RunFile) -> numerical_relativity::Result<Box<dyn StarStepper>> {
         crate::GpuBackend.star(fz, rf)
     }
@@ -213,7 +219,18 @@ fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, z4c: &s
     Machine::complete(nf, &named(&layers), &layers).map(|m| m.noted(notes))
 }
 
-/// `roemer check`'s lines on the blocks of `rf`'s boxes, at the start and once they have merged (a cosmological run: of its
+/// What `rf`, a run of stars on refinement trees, puts on the cards; None for other runs.
+pub(super) fn star_physics(rf: &RunFile) -> Option<star::Physics> {
+    cards::star_memory(rf).map(|s| star::Physics { ghost: s.ghost, table: s.table, fixed: s.fixed, field: s.field, leakage: s.leakage, m1: s.m1, reflux: true, newrad: true })
+}
+
+/// Before the initial data of `rf` on the cards of this computer: an error if the run cannot fit their memory or the processor's, a
+/// line to `log` if it may not.
+pub fn room_for(rf: &RunFile, registry: &Registry, log: &mut dyn FnMut(&str)) -> numerical_relativity::Result<()> {
+    super::room::before(rf, registry, None, log)
+}
+
+/// `roemer check`'s lines on the memory of a run on the first card alone; else on the blocks of `rf`'s boxes, at the start and once they have merged (a cosmological run: of its
 /// one box), over the cards the file asks for, with the numbers they are planned with and what limits the run; a warning if this machine has fewer cards, or
 /// if they are too small.
 /// An error of the file or of an extension keeps its kind; one of the cards is a [`numerical_relativity::Error::Device`].
@@ -223,6 +240,9 @@ pub fn check(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<
 
 fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<Vec<String>> {
     let (cards, present) = (&rf.device.cards, device::card_count());
+    if cards.first_card_only() {
+        return super::room::check_one_card(rf, registry);
+    }
     let given_cards = given(cards)?.map(|g| g.set.cards).unwrap_or_default();
     let of = |computer: usize| given_cards.iter().filter(|c| c.computer == computer).count();
     // (the cards of the other computer: those given, else one)
@@ -244,8 +264,7 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
         lines.extend(planner::check_cards(&bytes, &m).err().map(|e| format!("warning: {e}; roemer run stops there")));
         return Ok(with_warning(lines, cards, present));
     }
-    if let Some(star) = cards::star_memory(rf) {
-        let run = star::Physics { ghost: star.ghost, table: star.table, fixed: star.fixed, field: star.field, leakage: star.leakage, m1: star.m1, reflux: true, newrad: true };
+    if let Some(run) = star_physics(rf) {
         let m = numbers_for_check(cards, asked, own, crate::fluid_tree::NF, &star::z4c_source())?;
         let mut lines = m.describe();
         let options = Options { block_points: cards.block_points, ..Options::default() };
@@ -257,11 +276,8 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
         }
         return Ok(with_warning(lines, cards, present));
     }
+    let nf = super::room::fields(rf, registry)?;
     let matter = registry.matter_of(rf)?;
-    if !cards.computers.is_empty() && matter.as_deref().is_some_and(|m| crate::builtin_gpu_matter(m).is_some()) {
-        return Err(super::pair::ONE_COMPUTER.into());
-    }
-    let nf = Z4C_FIELDS + matter.as_ref().map_or(0, |m| m.field_names().len());
     // (the kernel the run will use)
     let z4c = match matter.as_deref().and_then(crate::builtin_gpu_matter) {
         Some(m) => crate::z4c_source(&m.cuda_source(), m.field_names().len()),
@@ -274,8 +290,6 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
     let m = numbers_for_check(cards, asked, own, nf, &z4c)?;
     lines.extend(m.describe());
     let options = Options { block_points: cards.block_points, ..Options::default() };
-    // (the tree, the time histories and what else the processor holds)
-    let tree = (1e9 * registry.memory_estimate_gb(rf)) as u64;
     for (when, boxes) in registry.box_layouts(rf)? {
         let boxes = boxes_at(&boxes);
         let (plan, warning) = match planner::plan(&boxes, &options, &m, true) {
@@ -291,7 +305,11 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
         match warning {
             Some(e) => lines.push(format!("warning: {when}: {e}; roemer run stops there")),
             None => {
-                let need = planner::processor_bytes(&plan, &m, tree);
+                let need = planner::processor_bytes(&plan, &m, super::room::first_needs(&boxes, &plan, nf));
+                if let [first, second] = need[..] {
+                    let free = if m.free_ram(1).is_some() { "" } else { ", which is not asked what it has free" };
+                    lines.push(format!("memory of the processors: {} on this computer; {} on the other one, for the cable's buffers alone{free}", size(first), size(second)));
+                }
                 lines.extend(planner::describe(&plan, &m, &need));
                 lines.extend(planner::check_processors(&need, &m).err().map(|e| format!("warning: {e}")));
             }

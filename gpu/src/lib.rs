@@ -109,6 +109,9 @@ impl numerical_relativity::run::runner::Backend for GpuBackend {
         }
         Ok(Some(Arc::new(multi::run::WithPartner::call(rf, log).map_err(numerical_relativity::Error::device)?)))
     }
+    fn room_for(&self, rf: &numerical_relativity::run::runfile::RunFile, reg: &numerical_relativity::run::registry::Registry, log: &mut dyn FnMut(&str)) -> numerical_relativity::Result<()> {
+        numerical_relativity::error::ResultExt::or_kind(multi::run::room_for(rf, reg, log), numerical_relativity::Error::device)
+    }
     fn star(&self, fz: &numerical_relativity::hydro::fluid3d::FluidZ4c, rf: &numerical_relativity::run::runfile::RunFile) -> numerical_relativity::Result<Box<dyn numerical_relativity::run::runner::StarStepper>> {
         fluid::star_stepper(fz, rf.evolution.cowling).map_err(numerical_relativity::Error::device)
     }

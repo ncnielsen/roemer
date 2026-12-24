@@ -158,7 +158,7 @@ roemer assist --listen 192.168.1.2:4040 --from 192.168.1.1
 run. The second needs the same version of Roemer, but no run file and no disk: it keeps only its blocks on its card, and
 the first computer writes all output and checkpoints. The first computer calls before it computes the initial data, so
 a wrong address or another version shows at once. `roemer assist` serves one run; with `--again` it then waits
-for the next. The two cards may differ, in speed and in memory: both are taken into account when the blocks are shared.
+for the next, also after the cable was out: if its address went away with the cable, it says so and listens again when the address is back. The two cards may differ, in speed and in memory: both are taken into account when the blocks are shared.
 
 > **The connection is neither encrypted nor signed.** Use a direct cable or a network you trust. The helper listens
 > on the one address you give, takes one connection, and only from the address given with `--from`.
@@ -167,12 +167,13 @@ If one computer stops, or the cable passes nothing for 10 seconds, the other end
 was waiting for. The last checkpoint stays; start the run again, on one computer or on two, and it continues from there.
 (While the first computes the initial data or searches for horizons it notices a lost partner only afterwards.)
 
-All this is tested in emulation only, not on two real cards.
+Tested on real cards: a run with black holes on an RTX 4090 and, in a second computer, an RX 9070 XT gave the RTX 4090's results to the last bit, also where boxes moved and merged. When the cable was pulled out by hand, both ended within 10 seconds, and the run
+went on from its checkpoint on the RTX 4090 alone, to the same values as without the interruption. Several cards in one computer, and stars of fluid, boson and Proca stars, light and cosmological runs on several cards, are tested in emulation only.
 
 ### What the program measures, and what limits a run
 
 At the start of a run on several cards, and again when it resumes, every computer times its cards and the copies between them, and the two time their cable
-(it allows itself about 3 seconds, plus compiling; this has not been timed on a real card):
+(about 3 seconds, plus compiling):
 
 | Number | Key in `machine` |
 |---|---|
@@ -191,13 +192,40 @@ takes more than 1.25 times the smallest, other work is probably using the card, 
 
 Stars of fluid take only each card's share from these numbers: their boxes are cut into about as many blocks as there are cards, and every level is on every card.
 For every other run the program chooses the cuts and each card's share from them. It leaves a level whole on one card where sending would cost more than sharing saves, and
-gives a card less if its memory is too small. A card gets nothing at all only if every plan found with a part for it takes over 10 % longer; the log then says by how much. If nothing fits, the run stops before its first step with an error that says what is
-needed and what is free. The measurements change how long a run takes, never a value in it.
+gives a card less if its memory is too small. A card gets nothing at all only if every plan found with a part for it takes over 10 % longer; the log then says by how much. If nothing fits, the run stops with an error that says what is
+needed and what is free ([when](#is-there-enough-memory)). The measurements change how long a run takes, never a value in it.
 
 **What limits a run.** The log lists every number with its source, the predicted time of a coarse step, and one line such as
 `limited by GPU speed`, `limited by GPU memory`, `limited by the copies between cards`, `limited by the network` or `limited by processor memory`.
-`roemer check` prints the same without starting the run. It times the cards for this, so run it when they are idle. The prediction has not
-yet been compared with measured steps on a card, and the log says so.
+`roemer check` prints the same without starting the run. It times the cards for this, so run it when they are idle.
+
+**How good is the prediction?** It was compared with measured steps on one card at a time, without matter. For the boxes of a black-hole binary it was within 3 %, on an
+RTX 4090 and on an RX 9070 XT. For a single large box on the RTX 4090 it was too short: by 10 % with 97 points per side, by 13 % with 193. Why is not known.
+On those two cards together, in two computers, a binary's boxes with 62 million points took 4 % longer than predicted, single boxes with 193 and 289 points per
+side 4 % and 3 % longer, and one with 97 points 35 % longer (0.088 s a step instead of 0.065). These are rough times, taken while the first computer's processor was busy with other work.
+Several cards in one computer, or matter, have not been compared.
+
+**What does a second card bring?** With the RX 9070 XT beside it, the RTX 4090 was about 1.5 times as fast as alone for a box with 193 points per side (0.38 s a step
+instead of 0.56), and about 1.6 times for one with 289 points and for the boxes of a small binary. The two together also ran the 62 million points, which neither card holds alone. A box with 97 points was slower on both than on one, because the cable costs more than the second card saves.
+
+### Is there enough memory?
+
+Initial data can take minutes or hours, so `roemer run` first works out from the run file what the run needs, on one card, on several or on two computers, and
+compares it with what is free. If the run cannot fit, it stops there, and the error names the bytes needed and the bytes free:
+
+```text
+not enough GPU memory: the run needs 25.77 GB of the card at the start and 24.00 GB are free (measured); with [device] block_points = 289 it needs about 17.19 GB
+```
+
+As here, the error says when the same boxes would fit in blocks: a run in blocks shares its work arrays between the boxes, so it needs less memory, and its results
+are the same to the last bit. This one then ran on the RTX 4090; 17.19 GB is calculated, its use was not measured.
+
+If the run may not fit, it logs a warning and goes on. This is so for the boxes of a binary once they have merged, which are taken as large as they can get, and
+for adaptive boxes, which the file does not fix. `roemer check` prints the same without running anything. For two computers it also says what each processor needs: the first
+holds the whole grid, the second only the buffers of the cable (under 0.5 GB). Since `roemer check` does not ask the other computer, only `roemer run` compares that with what
+is free there.
+
+The generalized harmonic system and scalar–Gauss–Bonnet runs are not checked this way.
 
 **Setting numbers yourself.** Any number can be given in the run file; the rest is measured:
 
