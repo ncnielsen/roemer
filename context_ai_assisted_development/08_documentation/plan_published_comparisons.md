@@ -21,6 +21,7 @@ Work from simple to hard, because each step builds on the one before.
 4. **Three magnetised mergers.** They probably inherit faults from 1 to 3, so they wait. They need rented cards.
 
 ## How we use other codes
+- Standing rule (D93): run the latest version of the other code on a problem, then Roemer on the same problem. Its version is recorded, both run at two spacings or more, and the criteria are set before the runs.
 - Give both codes the same star, grid and settings, and find the first time and place where they differ. Start with the star at rest, which is cheap.
 - Test one part at a time: gas on a fixed spacetime, then spacetime alone, then both together.
 - When we find a difference, we write down in words what the other code does and why. The repair is then written from the equations and papers. No code is copied.
