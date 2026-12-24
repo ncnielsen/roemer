@@ -899,6 +899,20 @@ impl Sim {
         Diag { t: self.t, metric: ((s[0] + c[0]) / v).sqrt(), constraint: ((s[1] + c[1]) / v).sqrt(), shell_max: s[3], box_max: c[3], shell_max_r: s[4], edge: s[5] }
     }
 
+    /// The error of g_ab at every evolved shell point: position, volume weight of the metric error, ten components.
+    pub fn shell_errors(&self) -> Vec<[f64; 14]> {
+        self.shell_points()
+            .map(|(q, p, i, a, b)| {
+                let x = self.spos(p, i, a, b);
+                let mut o = [0.0; 14];
+                o[..3].copy_from_slice(&x);
+                o[3] = self.shell_volume(i, a, b);
+                (0..10).for_each(|f| o[4 + f] = self.su[q][f] - self.se[q][f]);
+                o
+            })
+            .collect::<Vec<_>>()
+    }
+
     /// RMS difference of g_ab between two runs over all evolved points of the shell (inside the horizon too) and of the box.
     pub fn difference(&self, o: &Sim) -> f64 {
         let sq = |x: &U, y: &U| (0..10).map(|f| (x[f] - y[f]).powi(2)).sum::<f64>();

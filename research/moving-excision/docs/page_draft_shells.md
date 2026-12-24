@@ -19,7 +19,9 @@ We tested this on the same model problem: a wave field around a hole with spin 0
 - **One mark was missed.** For the shell alone, at rest, one of the pairs of grids gave order 2.6 where 3 was asked. A further run shows that one grid, the third coarsest, is out of line. We do not know why.
 - **The controls failed, as they should.** With the inner edge where signals can enter the grid, the error grew, blew up, or hardly fell.
 
-**To add to "What this does not show":** The shells have been tested with a wave field only: not with Einstein's equations, a hole contracted by its speed, other spins, higher speeds, waves far
+- **With Einstein's equations, one hole at rest, the shell alone:** stable on four grids for 100 M. Without spin the error falls at order 4.6. With spin 0.7 it falls unevenly, at order 2.7 from the coarsest to the finest grid where 3 was asked: a miss, not yet explained.
+
+**To add to "What this does not show":** With Einstein's equations the shells have been tested only alone and at rest: not together with the Cartesian grid, nor moving. Not tested at all: a hole contracted by its speed, other spins, higher speeds, waves far
 away, two holes, or on a graphics card.
 
-**To replace in "What comes next" (if the Author agrees):** The next test is one hole with the full equations, first at rest and then moving. No release has excision for moving holes yet.
+**To replace in "What comes next" (if the Author agrees):** (waits for the Author's decision on the miss with spin 0.7.) No release has excision for moving holes yet.

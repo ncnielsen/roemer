@@ -4,11 +4,11 @@ A numerical-methods research project (roadmap item 2n-b): develop and test a way
 grids that stays stable and accurate through a binary's merger, in generalized harmonic form (plain general relativity first,
 scalar–Gauss–Bonnet afterwards).
 
-**State, 23 Dec 2026: comoving spherical shells, stage S2 finished; the Author accepts it with the miss on record (D75).** A shell of six patches moves with the hole and
+**State, 24 Dec 2026: comoving spherical shells, stage S2 finished; the Author accepts it with the miss on record (D75).** A shell of six patches moves with the hole and
 overlaps the Cartesian grid. On the model problem (scalar field, spin 0.7) the design as first planned is unstable, slowly, even at rest. With three times the
 dissipation, a variant fixed beforehand, it is stable on M/8, 12, 16 and 24 to 200M, and moving at up to 0.3 it converges at order 3.5 (energy error, M/12–24) and
 shows no growth to 1000M on M/8. The controls fail as they should. **One mark is missed:** the shell alone, at rest, has order 2.6 between M/12 and M/16, where 3 was
-asked (4.0 between M/16 and M/24). A further run on M/20 shows that M/16 is the odd grid; the cause is not known, and the miss stands. So by the letter of the plan S2 is not passed, and no stopping rule applies. Einstein's equations have not been tried on the shell; the plan for one hole at rest is [`docs/plan_shells_s3_rest.md`](docs/plan_shells_s3_rest.md). Literature:
+asked (4.0 between M/16 and M/24). A further run on M/20 shows that M/16 is the odd grid; the cause is not known, and the miss stands. So by the letter of the plan S2 is not passed, and no stopping rule applies. **Stage S3, 24 Dec 2026: the full equations, one hole at rest, the shell alone: stable on M/12 to M/24 for 100M, but with spin 0.7 the order mark is missed** (2.67 between the coarsest and finest grid, asked 3; without spin 4.6, passed). Shell and box together, and a moving hole, have not been tried with the full equations. The Author decides how to go on: [`docs/decision_s3_e3.md`](docs/decision_s3_e3.md); plan [`docs/plan_shells_s3_rest.md`](docs/plan_shells_s3_rest.md); results [`results/shells_s3/README.md`](results/shells_s3/README.md). Literature:
 [`docs/literature_shells_2026-12-23.md`](docs/literature_shells_2026-12-23.md); plan, marks and stopping rules:
 [`docs/plan_shells.md`](docs/plan_shells.md); results: [`results/shells/README.md`](results/shells/README.md); draft text for the website:
 [`docs/page_draft_shells.md`](docs/page_draft_shells.md). The solver is unchanged.

@@ -90,3 +90,23 @@ Shell alone, spin 0.7, W1, 100M. **Rule H4: stable, but an order between 2.5 and
 - **Stable on every grid**: no growth, and no signal enters at the inner edge (least inward speed 0.0872).
 - **The metric error is larger on M/24 than on M/20.** With such an uneven fall no order can be trusted, neither the 3.37 nor the 2.67.
 - **E4 passed:** the kick of 10⁻⁶ dies away. Its largest trace falls from 3.8×10⁻⁸ (30–50M) to 1.2×10⁻⁸ (80–100M) on M/12, and from 3.2×10⁻⁸ to 0.9×10⁻⁸ on M/16.
+
+### Why the metric error falls unevenly (24 Dec 2026, 02:57 to 03:18, laptop, 2 threads): narrowed down, not explained
+
+The decision paper is [`docs/decision_s3_e3.md`](../../docs/decision_s3_e3.md). Tools: `tools/shell_s3_slow.py` (from the runs' files), `examples/shells_gh_dump.rs` with `tools/shell_s3_mode.py` and `tools/shell_s3_compare.py` (new short runs, M/12 to 30M and M/16 to 20M; M/20 was stopped for time, so shapes are known on two grids only).
+
+| Metric error, order | 1M | 3M | 5M | 7M | 10M | 20M | 40M | 100M |
+|---|---|---|---|---|---|---|---|---|
+| least squares | 4.23 | 4.30 | 4.11 | 4.00 | 3.85 | 3.43 | 3.38 | 3.37 |
+| coarsest to finest | 4.24 | 4.28 | 3.97 | 3.73 | 3.45 | 2.78 | 2.68 | 2.67 |
+
+- The largest error on the shell is 1.16×10⁻³, 4.99×10⁻⁴, 1.87×10⁻⁴, 8.81×10⁻⁵ on M/12, 16, 20, 24 (least squares 3.75, ends 3.72), always exactly two layers from the inner edge.
+- Part of the error that varies round the axis: 5.3×10⁻⁶ and 2.6×10⁻⁶ at 5M on M/12 and M/16, 3.7×10⁻⁶ and 1.8×10⁻⁶ late, against totals of 7.5×10⁻⁵, 3.0×10⁻⁵, 1.0×10⁻⁴ and 8.4×10⁻⁵.
+
+On the same points on both grids (symmetric part, M/12 against M/16; "late" is 30M on M/12 and 20M on M/16; "likeness" is 1 for the same shape and sign, −1 for the opposite sign):
+
+| | order at 5M | order late | likeness of the errors at 5M, late | order, likeness of what was added after 5M |
+|---|---|---|---|---|
+| whole shell | 4.15 | 3.16 | 0.67, 0.48 | 1.77, −0.45 |
+| inside 1.7M | 4.22 | 3.37 | 0.70, 0.56 | 1.85, −0.38 |
+| outside 1.9M | 4.90 | 1.37 | 0.54, 0.21 | 1.72, −0.59 |
