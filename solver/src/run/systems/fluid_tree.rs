@@ -6,7 +6,8 @@
 //! last one found; a faster cadence in a collapse, [`horizon_cadence`]), `track`, `fields`, `waves`, `tracers`.
 //! Controllers, after the observations: [`FailureRingOn`] (once a horizon exists the finest boxes' last fine steps
 //! are kept for a failure snapshot), [`ExcisionLargest`] (the fluid is excised inside the largest horizon radius
-//! *ever* found, about the latest centroid), [`Resets`] (failed recoveries reset to the atmosphere, counted); after
+//! *ever* found, about the latest centroid), [`Resets`] (failed recoveries reset to the atmosphere, counted), `RestMassWatch`
+//! (`rest_mass_watch.rs`: says once in the log when the rest mass has changed); after
 //! the step: [`TrackStars`] (centres of rest mass), [`FollowStars`] (the boxes follow the stars, or the horizon once
 //! there is one). A failure (a step that fails, a state that is not finite) writes a failure snapshot.
 //!
@@ -101,6 +102,12 @@ impl FluidTreeSystem {
     /// The rest-mass budget since the start of the run (on the GPU, the stepper's).
     pub fn budget(&self) -> FluidBudget {
         self.gpu.as_ref().map_or_else(|| self.ft.budget.clone(), |g| g.budget())
+    }
+
+    /// The atmosphere's `threshold` and ρ_atm (of a profile, the one at the centre).
+    pub(crate) fn floor(&self) -> (f64, f64) {
+        let f = &self.ft.fluids[0][0];
+        (f.atm.threshold, f.rho_atm)
     }
 
     /// Every tenth coarse step (as the run's progress), a line with the cells that fell back or were reset since the line
@@ -1031,6 +1038,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
         Box::new(Resets::default()),
         Box::new(TrackStars { followed: followed.clone(), rho_atm, tracking, lost: Lost::default() }),
         Box::new(BudgetRows),
+        Box::new(super::rest_mass_watch::RestMassWatch::refined()),
     ];
     if let Some(from) = follow_from {
         ctrls.push(Box::new(FollowStars { from, chains_from: rf.grid.chains_from, follow: rf.grid.follow, horizons, horizon_followed: false }));

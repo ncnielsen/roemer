@@ -477,7 +477,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     let mut slots = observers(rf, name, out_dir, &mut out, ext)?;
     let excision_lapse = fz.fluid.excision_lapse;
     let mut sys = PointStar { centre: (rf.grid.points - 1) / 2, fz, gpu: None, make_gpu: None, cowling: rf.evolution.cowling, first: 0, half, excision_lapse, name: name.to_string() };
-    let mut ctrls: Vec<Box<dyn Controller<PointStar>>> = vec![Box::new(ExcisionLastFound { excision_lapse }), Box::new(super::rest_mass_watch::RestMassWatch::new(&rf.observe))];
+    let mut ctrls: Vec<Box<dyn Controller<PointStar>>> = vec![Box::new(ExcisionLastFound { excision_lapse }), Box::new(super::rest_mass_watch::RestMassWatch::one_level(&rf.observe))];
     let dt = rf.evolution.courant * rf.grid.spacing;
     let steps = (rf.evolution.t_end / dt).round() as usize;
     let mut env = Env::new(name, Some(out_dir.to_path_buf()), Clock { t0: 0.0, dt, first: 0, steps }, log);

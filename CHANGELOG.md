@@ -174,8 +174,8 @@ All notable changes are recorded here. The format follows
 
 - **What users depend on is recorded and compared:** the keys and defaults of run files, the program's commands and options, checkpoint and output formats, the
   Python package and the public Rust items are kept as lists in `tools/stable-interface/recorded`. A test fails on any difference and names what would break a user.
-- **A star on one level warns in its log when its rest mass has changed by more than 0.05 %**, once, with the likely reasons. Refined runs have their rest-mass budget; runs on one
-  level said nothing. It needs the `fluid` observer. No result, output or checkpoint changes.
+- **A star run warns in its log when its rest mass has changed by more than 0.05 %**, once, with the likely reason. On refined levels the line names the path of the rest-mass budget, and matter that left the grid or was excised in a black hole does not
+  count; on one level, which has no budget and said nothing until now, every change counts. It needs the `fluid` observer. No result, output or checkpoint changes.
 
 ### Changed
 - `roemer check` on a run file for several cards times the cards for a few seconds.

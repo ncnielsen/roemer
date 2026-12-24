@@ -322,7 +322,7 @@ temperature_power = 0.4                # with [fluid.eos] atm_temperature = 0.01
   Both are the same operations on the processor and the GPU (`fl_atm_rho`, `fl_atm_lt`), computationally equivalent.
 - `threshold` is the factor of the reset. GR-Athena++ uses 1, BAM 100.
   At every step a little matter is carried from the star's edge into the cells outside. Where it stays at or below `threshold` × `rho_atm` it is deleted, so the star slowly loses rest
-  mass: the larger this product, the more. Refined runs show it in the budget (`floor`), runs on one level by a warning in the log ([Output reference](outputs.md)).
+  mass: the larger this product, the more. Refined runs show it in the budget (`floor`), and every star run warns in its log when it reaches 0.05 % ([Output reference](outputs.md)).
 - `failed_recovery` (default `"keep_density"`) says what a failed recovery below
   `reset_below` gives. `"atmosphere"` resets the cell to the atmosphere at
   rest and so deletes its rest mass. `"keep_density"` keeps D and corrects the rest of the state, as RePrimAnd does for what its authors call "typical harmless" violations (a star's

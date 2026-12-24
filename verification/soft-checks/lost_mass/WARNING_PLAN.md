@@ -26,3 +26,8 @@ N = change + outflow − `excised` = Σ (paths other than `excised`) + regrid + 
 **Expected**, from finished runs' files, where the rule can be tried without a new run: r-mc (0.0125 %) silent; r-wenoz at about t = 45; r-floor8 at t = 20; r-floor8-thr1 silent; the two migrations between t = 100 and 150, naming `floor`. Not known: the runs of the golden records.
 
 **Nothing else changes**: no output, series, attribute, checkpoint section or number. Marks for that: `golden_runs`, `run_loop`, `fluid_options_golden`, `identity_v2_golden` and `stable_interface` pass unchanged.
+
+## Outcome (the same day)
+
+The rule replayed on the finished files: r-mc and r-floor8-thr1 silent; r-wenoz at t = 46, r-floor8 at t = 20, the migrations at t = 121.6 (spacing 0.2) and 120 (0.25), each naming `floor` with 100 %. All as expected. The rows for the outer boundary, the excision, the strong field and the other paths are
+tested on made-up budgets only (`rest_mass_watch.rs`); no run with a black hole or a magnetic field was tried.
