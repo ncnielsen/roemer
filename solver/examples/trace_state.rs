@@ -12,9 +12,9 @@
 //! is the rate. The settings come from the state's header; those on the command line replace them.
 use numerical_relativity::spacetime::testbeds::Testbed;
 use numerical_relativity::spacetime::z4c::{
-    advect_upwind4, z4c_rhs, DriverCoefficient, Formulation, Gauge, Lapse, RicciGamma, Shift,
-    Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS as F, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT,
-    Z_KHAT, Z_THETA,
+    DriverCoefficient, Formulation, Gauge, Lapse, RicciGamma, Shift, Z_ALPHA, Z_AT, Z_BETA, Z_CHI,
+    Z_GAM, Z_GT, Z_KHAT, Z_THETA, Z4C_FIELDS as F, Z4cDerivs, Z4cMatter, Z4cParams, advect_upwind4,
+    z4c_rhs,
 };
 use numerical_relativity::spacetime::z4c::{det, inverse, sym6};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
@@ -200,7 +200,7 @@ fn read(path: &Path) -> Result<(Z4cGrid, f64, Settings), Failure> {
         .map(|c| f64::from_le_bytes(c.try_into().unwrap()))
         .collect();
     let n = points[0] * points[1] * points[2];
-    if values.len() != n * fields.len() || (rest.len() - length) % 8 != 0 {
+    if values.len() != n * fields.len() || !(rest.len() - length).is_multiple_of(8) {
         return stop(format!(
             "{} numbers, but {} points of {} fields",
             values.len(),
@@ -220,7 +220,9 @@ fn read(path: &Path) -> Result<(Z4cGrid, f64, Settings), Failure> {
             if b == "none" {
                 g.set_prescribed_boundary(true); // the outer layers have no rate
             } else if (0..3).any(|a| (first[a] - g.point(0, 0, 0)[a]).abs() > 1e-9 * spacing[0]) {
-                return stop("the radiative condition is about the middle of the grid: x = 0 must be there; with boundary = \"none\" the outer layers are left out");
+                return stop(
+                    "the radiative condition is about the middle of the grid: x = 0 must be there; with boundary = \"none\" the outer layers are left out",
+                );
             }
             g
         }
@@ -484,7 +486,7 @@ impl Plant {
             _ => {
                 return stop(format!(
                     "plant={s}: see the head of solver/examples/trace_state.rs"
-                ))
+                ));
             }
         })
     }
@@ -588,10 +590,9 @@ fn evolve(folder: &Path, mut keys: Settings) -> Result<(), Failure> {
             field,
             change,
         } = plant
+            && step == s
         {
-            if step == s {
-                g.raw_mut()[point * F + field] += change;
-            }
+            g.raw_mut()[point * F + field] += change;
         }
         if !g.raw().iter().all(|v| v.is_finite()) {
             return stop(format!("not finite at t = {}", s as f64 * dt));
@@ -686,7 +687,15 @@ fn self_test(folder: &Path) -> Result<(), Failure> {
             unequal(back.raw(), g.raw()),
             unequal(ours.raw(), g.raw()),
         ];
-        println!("{name}, t = {t}: values that differ: rates {}, start of the terms {}, next step {}, next step with this program's own Runge-Kutta {}, of {}; sum of the terms less the rates: at most {:.1e} of the largest rate", counts[0], counts[1], counts[2], counts[3], own.len(), sum / size);
+        println!(
+            "{name}, t = {t}: values that differ: rates {}, start of the terms {}, next step {}, next step with this program's own Runge-Kutta {}, of {}; sum of the terms less the rates: at most {:.1e} of the largest rate",
+            counts[0],
+            counts[1],
+            counts[2],
+            counts[3],
+            own.len(),
+            sum / size
+        );
         for (term, v) in TERMS.iter().zip(&terms) {
             println!(
                 "    {term:18} at most {:.2e}",

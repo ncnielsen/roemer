@@ -50,5 +50,5 @@ The tools were finished with trial draws (seeds 1 to 4 instead of 20261224). Wha
 
 - **The criteria above stay as they are and count.** The trials say that the one for the time in a and b2 will probably be missed in some draws. It carries the start's rate forward in a straight line to t = 0.25, a quarter of the wave's period, and the wave has turned by then. That is a fault of the criterion, seen too late.
 - **One criterion is added** for a and b2, beside the old one: the tracer's times agree within one saved step with those at which a run with a tenth of the plant passes a tenth of each level. `prove.py` finds these without the tracer's code.
-- **Shape:** the tracer now fits the first eight saved times (or a factor 8 in time) and the whole separately, and gives a leading power that allows for the bend. The power judged is the leading power at first.
+- **Shape:** in the trials the plain power was 0.73 for dissipation and 1.43 for the part without derivatives, outside the criterion. The tracer now fits the first eight saved times (or a factor 8 in time) and the whole separately, and gives a leading power that allows for the bend. The power judged is the leading power at first.
 - **Jumps** are now found by the departure from the smooth course before them. The first version missed some of case e.

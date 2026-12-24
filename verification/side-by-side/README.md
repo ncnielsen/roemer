@@ -13,3 +13,5 @@ The same problem in another public code, at its latest version, and in ours (D91
 9. **Stopping rules.**
 
 Rules: differences are described in words; nobody writes our code with the other's source open; repairs come from equations and papers. The other code is a witness, not the truth: where both agree both can be wrong, so the paper or the exact solution keeps the last word.
+
+Where two runs part, when and how: the tools in [trace](trace/README.md).
