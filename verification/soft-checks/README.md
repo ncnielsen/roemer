@@ -14,7 +14,7 @@ nobody had computed. The numbers: `results/judgement.json`, made by `tools/judge
 | 3 | R1 binary against the paper | Brügmann et al. 2008, Fig. 7 (bottom), Sec. VI.B | peak of Ψ₄ at r = 30: 201.06 ± 0.42 M (the paper's own error at our spacing); J = 0.634 ± 1 % | 200.71 M (−0.35); 0.6347 | **passed**, the time narrowly | Outside the paper's error bar for its extrapolated time (± 0.2 M). Our three resolutions (200.72, 200.33, 200.71) show no trend |
 | 4 | Shock tube, 400 zones | Martí & Müller, arXiv:astro-ph/9906333, Sec. 6.2.1, Table 7 | velocity and pressure of the constant state within 0.1 %; shell density within 5 %; contact ≤ 14 zones | −0.007 % and +0.05 %; +0.7 %; 7 zones | **passed** | The 0.719 quoted before is an overshoot at the front (+0.7 %), not the shell's velocity (0.71394) |
 | 5 | Star in equilibrium, coupled | Font et al. 2002, Fig. 3 | largest change of ρ_c: ≤ 0.41 % to t = 20 (h = 0.25); ≤ 3.0 % to 4.9 ms and drift ≤ 0.77 % (h = 0.375) | 1.82 %; 9.5 %; 2.1 % | **failed**, all three; second judgement in a larger box: **failed** (0.13 % inside; 4.3 % and 3.1 % outside) | See below |
-| 6 | Unstable star | migration: Font et al. 2002, Fig. 9, and Thierfelder et al. 2011, Fig. 5; collapse: Thierfelder et al., Fig. 8 and Sec. V.B, Font et al., Fig. 12 | intervals of the first four maxima 0.84, 0.76, 0.75 ± 0.035 ms; heights 0.42, 0.31, 0.26, 0.23 ± 0.03; horizon mass within 1.7 % of the star's; rest mass kept to 0.05 % | 0.82, 0.66, 0.66 ms; 0.32, 0.20, 0.17, 0.16; +0.6 %; 0.001 % | **failed**: the migration misses 6 of 7 marks; the collapse meets both | The collapse mark is loose (the coarser published run). One resolution |
+| 6 | Unstable star | migration: Font et al. 2002, Fig. 9, and Thierfelder et al. 2011, Fig. 5; collapse: Thierfelder et al., Fig. 8 and Sec. V.B, Font et al., Fig. 12 | intervals of the first four maxima 0.84, 0.76, 0.75 ± 0.035 ms; heights 0.42, 0.31, 0.26, 0.23 ± 0.03; horizon mass within 1.7 % of the star's; rest mass kept to 0.05 % | 0.82, 0.66, 0.66 ms; 0.32, 0.20, 0.17, 0.16; +0.6 %; 0.001 % | **failed**: the migration misses 6 of 7 marks; the collapse meets both; second judgement of the migration: **not resolved** (3 intervals inside, 4 heights outside) | The collapse mark is loose (the coarser published run). One resolution |
 | 7 | Neutron-star merger | Cook et al. 2023, Sec. 6.1, Fig. 19 | merger time 7.80 ± 0.09 ms (N = 128); frequency 1340 ± 20 Hz (N = 64); amplitude 0.221–0.236; the time converges | 7.92 ms; 1309 Hz; 0.230–0.233; 8.01, 8.08, 7.92 ms | **failed**: time, frequency and convergence; the amplitude is inside | At N = 128 the frequency is 1338 Hz. Not rerun |
 | 8 | Waveforms extrapolated to infinity (R1; replaces the head-on energy) | Brügmann et al. 2008, Sec. VI.B | radiated energy 0.03506 ± 2 %; radiated angular momentum 0.232 ± 0.0063; at orders 1 and 2 | 0.0362 and 0.0371; 0.2554 and 0.2367 | **failed**: only the angular momentum at order 2 is inside | The final hole's mass and spin (check 2) give the right balance, so the extrapolated waves are too strong, not the hole; the cause is in the analysis, see below |
 
@@ -39,8 +39,21 @@ The boundary caused the early disturbance and most of the growing oscillation: i
 
 **The migration (6).** Our star left alone expands to the published minimum (0.039 of the initial density; Font 0.038, Thierfelder 0.041) but bounces too weakly, and from
 the second maximum on its intervals between maxima are about 12 % too short. It loses 11 % of its rest mass through the boundary (Thierfelder et al.: 1–2 %).
-Whether the grid is the cause is not known. **There is no second judgement yet**: by the amendment the run at spacing 0.2 (`runs/migration_refined_h020.toml`) decides, and it has not been made. Its partner at 0.25
-is not judged. With both outputs: `judge_second.py --migration H020.h5 H025.h5`, which also applies the rule that a difference between the two larger than a mark's tolerance means "not resolved".
+The words "through the boundary" are an inference: a run on one level writes no rest-mass budget. The refined runs below do, and lose nothing there.
+
+**Second judgement of the migration** (24 December 2026, the same marks, several levels, boundary at 96, spacing 0.2 on the RTX 4090 with the program of the other second judgements; `tools/judge_second.py --migration`, `results/second_judgement/`): **not resolved, so not passed.
+Check 6 stays failed.** The three intervals are now inside, the four heights are too low, and the heights differ between the two spacings by more than their tolerance of 0.030.
+
+| | Mark | First (one level, 0.25) | Second: 0.25 (not judged) | Second: **0.2** | |
+|---|---|---|---|---|---|
+| intervals (ms) | 0.839, 0.761, 0.748 ± 0.035 | 0.82, 0.66, 0.66 | 0.822, 0.733, 0.737 | **0.828, 0.746, 0.732** | inside |
+| heights, ρ_c/ρ_c(0) | 0.421, 0.312, 0.256, 0.233 ± 0.030 | 0.32, 0.20, 0.17, 0.16 | 0.309, 0.189, 0.164, 0.153 | **0.358, 0.232, 0.202, 0.184** | outside, 0.02 to 0.05 below the marks' lower edges |
+
+- **What it says:** the short intervals came from the first run's set-up (box, levels or the point-centred fluid; not told apart). The heights rise with the resolution, at every maximum.
+- *An observation, not a judgement, made with the numbers known:* **if** the error fell at second order, the heights at zero spacing would be 0.45, 0.31, 0.27, 0.24, all inside. Two spacings cannot show the order; a third (0.15, as in Thierfelder et al.) could, under a new amendment.
+- **The star loses rest mass at the floor:** 7.7 % by t = 900 at 0.2 and 7.9 % at 0.25, nothing through the boundary (5·10⁻⁸). The budget puts all of it under *floor*. Only 0.3 % is gone at the first maximum, so this does not explain the first height; it may matter for the later ones.
+  It is the fault followed up in `lost_mass/` (branch diag/lost-mass-0.15).
+- The predictions: outside expected, right; first height 0.37 to 0.40, wrong (0.358); later maxima too low, right, and too early, wrong.
 
 **The waves at infinity (8): the analysis of the waves, not the evolution.** Looked into after the judgement, on existing data (`tools/waves_diagnosis/`, `results/waves_diagnosis/`); the verdict is unchanged.
 
@@ -69,7 +82,7 @@ extrapolation from these radii is not reliable whatever M/48 gives. A judgement 
 | Failure | Cause |
 |---|---|
 | 5 star in equilibrium | **the set-up** for 5a (box too small: inside the mark in the second judgement); **not known** for 5b and 5c, which fail in the larger box too |
-| 6 migration | **not known**; the run that decides the second judgement (spacing 0.2) has not been made |
+| 6 migration | intervals: **the set-up** (inside in the second judgement); heights: **the resolution is not enough** (they rise by 0.03 to 0.05 from 0.25 to 0.2); whether that is all is not known |
 | 7 neutron-star merger | **not known.** The set-up is suspect: the three run files differ in more than the spacing (levels, coarsest spacing, boundary) and were made by different builds; nothing has been tested here |
 | 8 waves at infinity | **the analysis** (part of the software, `roemer waves`, and of the set-up: spheres too close, records too sparse), **not the evolution**, which CCE clears at M/32 |
 
