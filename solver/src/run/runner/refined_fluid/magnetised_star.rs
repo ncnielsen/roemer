@@ -279,7 +279,7 @@ fn state(ft: &mut FluidTree, cowling: bool) -> Vec<&mut [f64]> {
 /// EMS_EVERY: end and output interval; EMS_B: the field's factor (1: E_mag = 6.995e-6); EMS_FIELD: `cut` (A_φ ∝
 /// max(P − P_cut, 0)², EMS_PCUT = 0.4) or `balanced` (EMS_RC its radius); EMS_FROZEN = 1: the fluid held at rest;
 /// EMS_LIVE = 1: four levels coupled to Z4c instead of one on the fixed spacetime; EMS_CKPT: a checkpoint file,
-/// written every EMS_CKPT_EVERY and read if it exists; EMS_REC: the reconstruction; EMS_OUTER: `a_outer`.
+/// written every EMS_CKPT_EVERY and read if it exists; EMS_REC: the reconstruction; EMS_OUTER: `a_outer`; EMS_RHOC: the central density.
 ///
 ///   EMS_TABLE=….h5 EMS_H=0.25 EMS_T=512 cargo test --release -p numerical-relativity magnetised_star::experiment -- --ignored --nocapture
 #[test]
@@ -291,7 +291,7 @@ fn experiment() {
     let table = std::env::var("EMS_TABLE").expect("EMS_TABLE");
     let n = 2 * (hw / h).round() as usize + 1;
     let e_mag = 6.995e-6 * bf * bf;
-    let rho_c = 1.173917e-3;
+    let rho_c = env("EMS_RHOC", 1.173917e-3);
     let head = if live {
         format!(
             "format = 3\n[grid]\nspacing = {}\npoints = 49\nlevels = 4\n[grid.chains]\nfrom = 3\ncommon_points = 49\npoints = {n}\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = {rho_c}\nposition = [0.0, 0.0, 0.0]\n\
