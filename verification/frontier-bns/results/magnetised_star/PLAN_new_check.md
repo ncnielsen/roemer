@@ -57,3 +57,13 @@ Each quantity is the mean over t = 507 ± 0.25 ms, as in the old check, as a fra
 
 Nothing about moving stars, the merger, the growth of the field there (**G4 stays failed**), times after 2.5 ms, a fluid on a live spacetime at 1 B (part 2 has a fixed one), or `a_outer` (both runs keep `extrapolate`; light does not
 return from the boundary of the card runs before t = 507, and A has shown no growth at its edge).
+
+## Amendment (24 December 2026, 09:00, before any run of it): the judgement of 0.15
+
+**The runs below are the judgement of 0.15** (D81: a replacement check counts only with a new run by the code that is judged). Marks, window, judge and stopping rules above are unchanged; so are the four set-ups.
+Until both parts are judged the check stays failed for 0.15. The passes of 24 December belong to a development version shortly before 0.14.0 and are not used.
+
+- Part 1: `emag_star_medium_weak.toml` (h = 0.15) and `emag_star_fine_weak.toml` (h = 0.12), both again, on the graphics card with the program built from the release candidate. About 5 h.
+- Part 2: run A at h = 0.25 and at h = 0.20, both again, on the processor with `magnetised_star::experiment` built from the same commit.
+- The commit is written beside each result. If 0.15 is released from another commit, what lies between the two is looked at, and it is said whether it can change these runs.
+- Prediction: the numbers of 24 December to within a hundredth of each loss (0.01669, 0.00640; 0.11443, 0.05954), since no change of 0.15 is meant to change these set-ups. A larger difference is not a failure of the check, but its cause is looked for and reported.
