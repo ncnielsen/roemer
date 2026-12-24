@@ -17,7 +17,7 @@ a test that did not skip itself on a computer without a card (repaired in 2669d9
 | Golden runs on the card (public name: regression tests) | `cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | 22 / 0 / 0 | 23 passed, 0 failed (24 December, 71238d3d); time TO FILL |
 | Run files on both devices | `cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1` | RTX 4090 | 6 / 0 / 0 | 6 passed, 0 failed (24 December, 71238d3d); time TO FILL |
 | **New:** Options on the card | `cargo test --release -p numerical-relativity-gpu --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1` | RTX 4090 | – | 24 December, 71238d3d: constraints and Ricci term 19 passed; χ floor 1 passed; dissipation's weight 2 passed, **10 failed**, see below. That file runs again with the repaired test: TO FILL |
-| Release integration test | `benchmarks/regression/run.sh` | RTX 4090 | 37 of 37 quantities | TO FILL, see section 2 |
+| Release integration test | `benchmarks/regression/run.sh` | RTX 4090 | 37 of 37 quantities | 24 December: 34 of 37, the three of section 2 outside their predictions, nothing recorded; after the decision TO FILL |
 | Python packages | `python -m pytest python/tests` | laptop | 17 / 0 / 0 | TO FILL |
 | GPU suite on an AMD card | `gpu/amd/test_day.sh` | RX 9070 XT | 156 / 0 / 0 | TO FILL |
 
@@ -37,11 +37,15 @@ a test that did not skip itself on a computer without a card (repaired in 2669d9
 
 | Quantity | Reference of 0.14 | Predicted for 0.15 | Allowed | Measured |
 |---|---|---|---|---|
-| `r1` E_rad | 0.034142 | 0.034341 | 0.2 % | TO FILL |
-| `r1` J_z_rad | 0.24593 | 0.24590 | 0.2 % | TO FILL |
-| `headon` E_rad_r10 | 1.5941e-4 | 1.0790e-4 | 3 % | TO FILL |
+| `r1` E_rad | 0.034142 | 0.034341 | 0.2 % | 0.033572 (−2.2 %): outside the prediction; the Author decides |
+| `r1` J_z_rad | 0.24593 | 0.24590 | 0.2 % | 0.24139 (−1.8 %): outside the prediction; the Author decides |
+| `headon` E_rad_r10 | 1.5941e-4 | 1.0790e-4 | 3 % | 1.1330e-4 (+5.0 %): outside the prediction; the Author decides |
 
 - The first run on the RTX 4090 therefore reports failures for the quantities whose old reference it no longer meets. That run decides: inside the prediction, record the new value and take the two keys out; outside, record nothing and ask the Author.
+- **24 December 2026, the first run: the other 34 quantities meet their references; these three lie outside their predictions. Nothing is recorded.**
+  - *Cause for `r1`:* the prediction took the metric on the spheres from the formula in isotropic coordinates, (1 + M/2r)⁴. In the evolved gauge its angular part is smaller: 1.066 to 1.055 at r = 30 (t = 90 to 230) instead of 1.069, 1.038 at r = 50 instead of 1.041, read from the CCE spheres of the same run.
+    The spacetime is that of 0.14 to the last bit (horizon, tracks, constraints, CCE sphere at r = 30). The record of 0.14 divided by the measured angular metric (r = 40 interpolated) gives E_rad 0.033509 and J_z_rad 0.23946 to t = 320; 0.15 itself gives 0.033502 and 0.23954.
+  - *Cause for `headon`:* not shown; the same run with the metric on r = 10 is queued.
 - After recording, run once more without recording. **The log of that second run goes into the record.** The other 34 quantities must meet their references in both runs.
 - Quantities within tolerance in the recorded run: TO FILL of 37.
 

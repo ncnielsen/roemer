@@ -558,14 +558,15 @@ energy and angular momentum
   Take the outermost sphere at order 2; the other spheres and order 1 show how far to trust it. The error grows with l and with the wavelength over R;
 - at infinity by a polynomial in 1/R of the given order, fitted across the radii at equal retarded time. Use radii spread over a factor of two or more and 20 or more
   samples per period; a fit of order 2 enlarges every small error of the spheres. **The default is order 2. For spheres as close as r = 30 to 50M and about 13 samples per period, `--order 1` is the safer choice for the waveform;** a `note:` says when
-  the samples are too few for order 2. On our equal-mass binary, recorded so, the (2,2) mode of Ψ₄ misses the catalogue's by 0.0008 at order 1 and by 0.0095 at order 2 (mismatch). The formula above does better than either.
+  the samples are too few for order 2. On our equal-mass binary, recorded so, the (2,2) mode of Ψ₄ misses the catalogue's by 0.0008 at order 1 and by 0.0095 at order 2 (mismatch; read from an output of an older version, corrected as described below). The formula above does better than either.
 
 With `--out` you get a CSV of R ψ_lm and the strain R h_lm at infinity, by the polynomial, or with `--method formula` from the outermost sphere at order 2.
 Lines that begin with `note:` say what makes the numbers less certain: a wave that has not come and gone within the run (the integration takes
 the series as periodic), spheres that disagree at infinity, radii less than a factor of two apart, samples too coarse for the wave or for a fit of order 2, a gap in the samples, an ω₀ that lies
 high for the mode's spectrum, or a run too short for its radii, which then has no value by the polynomial. A sample that is not a number, a negative mass and a sphere inside the horizon are errors. The initial burst of the initial data is part of the energy. The output's attribute
 `psi4_vectors` names the angular vectors of its Ψ₄: `orthonormal` in the grid's metric. In an output without it they have unit length in the flat metric, and
-`roemer waves` divides by (1 + M/2r)⁴. The cut-off ω₀ of the fixed-frequency integration should
+`roemer waves` divides by (1 + M/2r)⁴. That factor, and the areal radius r (1 + M/2r)² used for every output, hold in isotropic coordinates; in the gauge of an evolved binary
+they are [about 1 % off at r = 30M](validation.md#psi4-finite-radius). The cut-off ω₀ of the fixed-frequency integration should
 be below the signal's lowest frequency. By default it is a quarter of the (2,2) mode's mean frequency, or, when that
 mode stays below a tenth of the strongest one (a head-on collision along z, where only m = 0 radiates), a quarter of
 the strongest mode's.

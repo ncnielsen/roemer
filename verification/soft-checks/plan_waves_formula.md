@@ -74,7 +74,7 @@ the same, and says which it read.
 | F1 | **met for the R1 binary's modes** (its record as the signal, the spectrum of the table above): order 2 is −0.05 / −0.16 % at r = 30, −0.02 / −0.08 % at 40, −0.01 / −0.10 % at 50. **Missed by two invented signals** tried first, which carry far more of l = 3 and 4 at low ω: an inspiral's spectrum +1.45 / +1.80 % at r = 30 (≤ 0.07 % at 40 and 50); a flat one from ω = 0.1 +1.57 / +3.16 %, +0.50 / +1.20 %, +0.24 / +0.56 %. The mark did not name the signal; that was its fault. The formula's limits by l and ωR are in `results/waves_formula/limits.txt`: at r = 50 its energy error is below 1 % for l = 2 at ω ≥ 0.08, for l = 3 at ω ≥ 0.2, for l = 4 at ω ≥ 0.5 |
 | F2 | met: +6.2 % (R1), +6.5 %, +14.3 % |
 | F3 | met |
-| 8a, 8b, second judgement | **met**, all four at r = 50: E 0.03490, 0.03447; J 0.2366, 0.2318. As expected r = 40 misses E at order 2 (0.03424), and r = 30 misses that (0.03419) and J at order 1 (0.2390) |
+| 8a, 8b, second judgement | **met**, all four at r = 50: E 0.03490, 0.03447; J 0.2366, 0.2318. As expected r = 40 misses E at order 2 (0.03424), and r = 30 misses that (0.03419) and J at order 1 (0.2390). Read from a file of an older version, corrected by formula: the wave is about 0.3 % too small at r = 50 ([README](README.md)); no number leaves its range |
 | V1 | met at r = 30, 50 and 100 for both ω |
 | V2 | met |
 | V3 | met, 2000 random metrics |
