@@ -1,13 +1,13 @@
 # Tracing two codes, or two runs
 
-**In short, for the Author.** Two programs start from the same state and part. These tools say when, where, how the difference grows and, for vacuum, in which part of the equations. They were tried on Roemer against itself with planted differences: [RESULTS.md](RESULTS.md), criteria in [PLAN.md](PLAN.md). The reader for the Einstein Toolkit's files is not there yet. Nothing here is part of the product.
+**In short, for the Author.** Two programs start from the same state and part. These tools say when, where, how the difference grows and, for vacuum, in which part of the equations. They were tried on Roemer against itself with planted differences: [RESULTS.md](RESULTS.md), criteria in [PLAN.md](PLAN.md). A second, blind proof: [PLAN_BLIND.md](PLAN_BLIND.md). The reader for the Einstein Toolkit's files is not there yet. Nothing here is part of the product.
 
 | | |
 |---|---|
 | `solver/examples/trace_state.rs` | writes Roemer's states of two small runs; gives Roemer's rates for any state, split by terms |
 | `tracer.py` | the first time and place, the shape, the ledgers, the term; one page |
 | `test_tracer.py` | the tracer on invented series of known shape |
-| `prove.py` | the proof of PLAN.md |
+| `prove.py`, `blind.py` | the proof of PLAN.md and the blind one of PLAN_BLIND.md |
 | `read_einstein_toolkit.py` | the place for that reader; it refuses |
 
 ## Use
@@ -69,7 +69,7 @@ The solver is not changed and gives only the whole rate. The program sets the in
 - **Size of a field:** its group's largest value in A: metric, gauge, curvature. For lines, each column's own.
 - **First time** above 10⁻¹⁰, 10⁻⁸, 10⁻⁶, 10⁻⁴ of the size, between two saved times, with field and point.
 - **Place:** one point, the outer edge, spread over the grid, a part of the grid; from the points with at least a tenth of the largest difference at the first level.
-- **Shape:** jump, sudden start of a steady growth, inward from the edge with its speed, power of time, exponential, there from the start, or *not decided*. The law is given twice: at first, and for the whole. A power or an exponential is named only if it leaves at most half of what the other leaves. The *leading power* allows for the bend that the run's own course gives.
+- **Shape:** jump, sudden start of a steady growth, inward from the edge with its speed (from how late each layer's course is against the outermost layer's), power of time, exponential, there from the start, or *not decided*. The law is given twice: at first, and for the whole. A power or an exponential is named only if it leaves at most half of what the other leaves. The *leading power* allows for the bend that the run's own course gives.
 - **Ledgers:** means of \(\sqrt\gamma\), \(\alpha\), \(\hat K\); the constraints; how far \(\det\tilde\gamma\) is from 1 and the trace of \(\tilde A_{ij}\) from 0; in the order in which they part. (The constraints and the last two are small by themselves, so a difference in them looks large.)
 - **Part:** the one term whose multiple is the difference of two rates of the same state.
 
