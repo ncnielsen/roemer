@@ -33,7 +33,8 @@ fn two_cards(text: &str) -> String {
 }
 
 /// The run without the two counts of ghost cells that fell back in the `mc` prolongation: a run on several cards does not count them and its log
-/// says so (`RefinedFluidStepper::counts_fall_back`), so the budget of its checkpoint has other numbers there, and only there.
+/// says so (`RefinedFluidStepper::counts_fall_back`), so the budget of its checkpoint has other numbers there, and only there; and the section
+/// `fluid.fall_back_uncounted` says from when they are missing.
 fn without_fall_back(mut e: Ended) -> Ended {
     for s in e.sections.iter_mut().filter(|s| ["fluid.budget", "controller/budget"].contains(&s.name.as_str())) {
         let text = String::from_utf8(s.as_bytes().expect("text").to_vec()).unwrap();
@@ -42,6 +43,7 @@ fn without_fall_back(mut e: Ended) -> Ended {
         (b.fell_back, b.parents_value) = (0, 0);
         s.payload = Payload::Bytes(rest.map_or(b.to_text(), |r| format!("{} | {r}", b.to_text())).into_bytes());
     }
+    e.sections.retain(|s| s.name != "fluid.fall_back_uncounted");
     e
 }
 

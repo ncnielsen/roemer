@@ -692,6 +692,8 @@ of unit length in the grid's metric, at the old radii. **Written before the join
 - `chi_floor` and `psi4_vectors_resumed` (from the waves branch): their run files have spheres 1.75 and 4 cells from the box's face, which section 9 refuses. The first now has its sphere at 0.6 (the `adm` observer only marks the time there); the second
   a box of 25 points in place of 21, with its checkpoint made anew by `8dadf694`, which still has the flat vectors.
 - `program`: the waves branch says "ended at t = 1: non-finite state" where the program said "crashed (non-finite state)"; the test's text follows.
+- `algebraic_on_the_card`, the three stars on two cards: the checkpoint of a star on several cards has the section `fluid.fall_back_uncounted` since section 10, which the test of the waves branch did not know. It already set
+  the uncounted fall-backs aside, and now this section too; 0 of 406196 to 445500 values of the state differ from the processor's (emulated).
 - `psi4_needs_its_margin_from_the_face` **does not come from the join: it fails on `8dadf694` too, and had never passed.** The run that should have shown it was ended before its result, which was overlooked. The margin of 6 cells is
   right and the test's grid was too coarse. Measured again at six times (1.6 to 3.1) and n = 49, 50, 80, 81 and 128, the (2,0) mode against the exact one:
 
