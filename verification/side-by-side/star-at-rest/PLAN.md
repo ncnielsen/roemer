@@ -36,7 +36,7 @@ Fluid: MC, HLLE; atmosphere 10⁻¹⁰, reset below 100 times that, pressure flo
 | spacing 0.5 | ρ at the centre, t = 0 | 0.5 | 4 | rest mass, change to 4 |
 |---|---|---|---|---|
 | GR-Athena++, matched | 1.270346·10⁻³ | 1.268541 | 1.265998 | −1.6·10⁻⁶ |
-| Roemer 71238d3d | 1.27035·10⁻³ | 1.26854 | 1.26611 | −3.1·10⁻⁶ |
+| Roemer 71238d3d (development build of 0.15) | 1.27035·10⁻³ | 1.26854 | 1.26611 | −3.1·10⁻⁶ |
 | GR-Athena++, its own settings | 1.270346·10⁻³ | 1.270346 | 1.270468 | < 10⁻⁸ |
 
 So for four time units the codes agree to 10⁻⁴, and **the other code's own settings keep the star far better than MC does in either**. This makes the predictions for B less blind; for A nothing was seen.

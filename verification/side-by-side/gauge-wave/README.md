@@ -2,7 +2,7 @@
 
 24 December 2026. Judged once with `tools/compare.py` by [PLAN.md](PLAN.md) (committed before the runs). Tables: `results/tables.txt`; both codes' series: `results/lapse_range_A*.csv`.
 
-**Passed: all six numbers are inside, and a third code keeps the wave.** Ours: Roemer 0.14.0 (71238d3d), Z4c. The other: Einstein Toolkit ET_2026_05, `ML_BSSN` (McLachlan 5750c75c), used as released.
+**Passed: all six numbers are inside, and a third code keeps the wave.** Ours: a development build of 0.15, 71238d3d, Z4c (320 commits after the published 0.14.0; the program still reports itself as "0.14.0"). The other: Einstein Toolkit ET_2026_05, `ML_BSSN` (McLachlan 5750c75c), used as released.
 
 Range of the lapse in units of its range at the start, at 200 points; allowed difference 0.01:
 
