@@ -143,3 +143,5 @@ By D98 the comparison of our CCE waveform with the catalogue counts as **in prog
 
 *The judge tried on R1 after this text was committed (e102acec)*, at M/32, the only spacing with such spheres, against SXS:BBH:1132: d 2.7·10⁻³ at both spheres, outside; e −1.2 % and +0.3 %, inside; f 1.3 and 1.4·10⁻², outside; g and h inside; memory 0.057 against 0.061. So the judge can fail, and nothing in it was changed.
 The strain's miss is not a constant: a slow part of h₂₂ remains. From M/32 to M/48 a fourth-order error falls by 5, which would bring d to about 5·10⁻⁴ and f to about 2.5·10⁻³. **Prediction for f, now: outside.** The marks stay.
+
+**That recording changes no evolved number, tested** (24 December; the coarse file with and without this amendment, on the processor, to t = 2): the punctures' tracks, the three horizon records and the constraints are identical to the last bit. Ψ₄ differs by at most 1.1·10⁻¹⁰, for a (2,2) mode of 4·10⁻⁶ at r = 30: l to 6 is read off a finer grid on the sphere than l to 4. That is the measurement, not the evolution, and it is far below the marks of check c.
