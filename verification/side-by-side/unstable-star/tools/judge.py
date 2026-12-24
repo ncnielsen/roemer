@@ -12,7 +12,7 @@ TOL = np.r_[[0.035] * 3, [0.030] * 4]
 
 def seven(path):
     """Three intervals between, and the heights of, the first four maxima after 0.6 ms; a maximum is the largest value within 0.3 ms."""
-    a = np.array([[float(x) for x in l.replace("\\n", "\n").split("\n")[-1].split()[:2]] for l in open(path) if l.strip() and (l[0] != "#" or "\\n" in l)])
+    a = np.array([[float(x) for x in l.strip().replace("\\n", "\n").split("\n")[-1].split()[:2]] for l in open(path) if l.strip() and (l[0] != "#" or "\\n" in l)])
     t, r = a[:, 0] * MS, a[:, 1] / RHO0
     if r.max() > 3:
         return None, f"collapses (density passes three times its start at t = {a[np.argmax(r > 3), 0]:.0f})"
