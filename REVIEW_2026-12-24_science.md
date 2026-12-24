@@ -164,6 +164,7 @@ Order matters more than any single item: the cheap experiments that separate cau
 ### S-9. The binary of neutron stars: find the cause before renting
 - **What, on the project's own card, at N = 64:** (1) a budget of momentum and angular momentum for every intervention at the surface (today only rest mass is budgeted, and the runs part in angular momentum, 0.4–0.6 %); (2) the ghost-layer question: do the star boxes leave the surface at a refinement boundary through the inspiral; (3) wider star boxes; (4) a clean series N = 48, 56, 64 from one build that changes the spacing only.
 - **Why:** the three published resolutions were made by different builds, and a series that differs in spacing alone has never been run. Renting for N = 96 and 128 before this is known would repeat the miss.
+- **Newest evidence, of the morning of 24 December (§7.1):** the merger time depends on the gauge parameter η by 0.26 ms at one spacing. Add as step (0), before the others: the same two values of η at one finer spacing.
 - **Probability:** the cause shown: **55 %**. A merger time that converges in a clean series at the project's resolutions: **35 %** (the four times on record are not monotonic, so two errors of opposite sign probably compete). The four published marks met at N = 96, 128: **20 %**. A replacement check under D81, passed: **35 %**.
 
 ### S-10. Higher-order join of fluid and spacetime, and a tested high-order default
@@ -269,6 +270,20 @@ The eight basics of D77 (star at rest, migrating star, merger without fields, si
 | beside | S-20 step (1), if the Author lifts the pause for it; S-14's price of exactness; S-15's letters to authors; S-23 | own card, days; no card | the original research |
 
 Steps 1 to 4 and 6 need no rental and no new feature. They are where the probabilities of this file are highest and the cost lowest, and they are what decisions D70, D71 and D77 already ask for.
+
+### 7.1 What was already running when this review was finished [checked: the coordination log, entries of 24 December 06:03 and 06:05]
+
+Other sessions were at work on several of the steps above while this file was written. Do not ask for them twice; read their verdicts first.
+
+- **S-1:** six runs of the published Ricci term are queued on the card (about five hours); two runs of the short binary for the dissipation weight follow. The weight has joined the integration branch of 0.15, off by default.
+- **S-3:** the short binary at M/48 is queued.
+- **S-8, S-18:** the migration run is in the queue; the four prepared star runs for the boundary have ended and await judging by their committed rule.
+- **S-9:** the runs with three values of η have ended. Merger times read at r = 200 for η = 0.05, 0.15, 0.25: 7.362, 7.502, 7.619 ms; later with larger η, 0.26 ms over the range, opposite in sign to the prediction made beforehand. The second judged pair also refutes the spacing of the outer levels (+0.011 ms). The diagnosing session recommends no rental for N = 96 and 128; I agree.
+- **S-11:** the two diagnostic runs of the magnetised star are through; by the plan's own rule the cause is not decided (three of four conditions met, the fourth not). The successor check of D68 is running.
+- **S-17:** stage B (M/28 and M/32) runs on the processor until about 09:30.
+- **The head-on collision:** the fine run is complete; the coarse one has started.
+
+**On the newest result (A).** A merger time that moves by 0.26 ms when a gauge parameter changes (about 53 units of time with G = c = M☉ = 1, or about 18 times the binary's mass) is truncation error: by my estimate the choice of coordinates can shift a time read at r = 200 by a few units, not by fifty. The diagnosing session says the same. That makes the spread over η a **meter of the error that costs two runs**: repeat η = 0.05 and 0.25 at one finer spacing. If the spread shrinks at about the expected order, the scatter of the old series is resolution acting through the gauge, every merger time gets an error bar from it, and the remedy is where the shift is resolved (the levels around the stars, the product ηΔt on the coarse ones, a radius-dependent η as in S-2). If it does not shrink, the defect is in how the shift enters the fluid's update or the transfer between levels, and that is where to read the code. Probability that the spread shrinks at order 1.5 or better: **60 %**. This is the cheapest next experiment for the binary and belongs before the clean series of S-9.
 
 ## 8. What was not read
 
