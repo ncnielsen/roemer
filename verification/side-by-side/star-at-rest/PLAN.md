@@ -26,12 +26,12 @@ Fluid: MC, HLLE; atmosphere 10⁻¹⁰, reset below 100 times that, pressure flo
 | det γ̃ = 1, tr Ã = 0 | imposed at every stage | drift freely (our option `impose_algebraic_constraints` is off) | constraints |
 | one term of the Ricci tensor | the published form (found before, 0b0db7b7) | the evolved Γ̃ | constraints |
 | reconstructed | ρ, pressure, W v | ρ, pressure, v | next to nothing at v ≪ 1; **both take the pressure**, so MC's entropy error should be the same |
-| dissipation's strength | 0.1 | 0.1 | to be shown equal by a wave of one grid mode in the gate, else its number is converted once and said |
+| dissipation | 0.1 | 0.1 | none: the same number means the same strength (both: 1/64 of it, for the 6th-order term) |
 | initial data | its own TOV solver and table | ours | the first digits |
 
 **Fixed fluid, evolving spacetime:** the code has no setting for it, and it is not changed. That part is left out. Cause A shows by itself at the grid's edge, outside the star.
 
-## 5. Seen already (trials, half-width 12, to t = 4 at most)
+## 5. Seen already (trials, half-width 12, to t = 4 at most; the other code with dissipation 0.5)
 
 | spacing 0.5 | ρ at the centre, t = 0 | 0.5 | 4 | rest mass, change to 4 |
 |---|---|---|---|---|
