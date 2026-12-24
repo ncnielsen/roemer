@@ -1304,7 +1304,7 @@ Not covered: runs of the generalized harmonic system and with scalar–Gauss–B
 **Does the last run prove that boxes were moved by the cards themselves (`Order::Move`)? Yes**, from the code, the file and the track:
 - By t = 4.0 the hole had gone from x = 3.375 to 2.92, by 0.455. The boxes of the three levels with one per hole sit on points of the level above, 0.25, 0.125 and 0.0625 apart. After every coarse step a box is moved to the point nearest its hole. A hole that goes farther than one such distance must move its box, so all six boxes moved at least once.
 - The log has no merge before t = 4.5. A follow without a merge always goes by `Order::Move` (`BlockedTree::follow`), and the second computer then does its part of the move.
-- *Not shown by this:* that new layers of a moved box crossed the cable. That needs a moved box, or it and its parent, to have blocks on both cards; the log's line "blocks (on each card)" says whether they had.
+- *New layers of a moved box crossed the cable:* that needs a moved box and its parent to have blocks on different cards. The log says so: levels 1 to 4 lay on the RTX 4090 alone, and of the two boxes of each of the levels 5 to 7 one was on each card ("level 4 1 (1 + 0), level 5 2 (1 + 1), level 6 2 (1 + 1), level 7 2 (1 + 1)"). So the box of level 5 on the AMD card took its new layers from a parent on the other computer. No single box was cut over both cards here.
 
 **Still open:** 289³ on the AMD card alone; the peak memory of 289³ in blocks (the sampling failed, so 17.19 GB is an estimate, not measured); times with the new timed block and both computers idle, P-b and P-h; one more pull of the cable for `--again`.
 
