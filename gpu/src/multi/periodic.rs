@@ -255,7 +255,7 @@ impl BlockedPeriodic {
             kernels.push(Kernels { stage: k.get("cosmo_block_stage")?, primitives: k.get("cosmo_block_prim")? });
         }
         let names: Vec<_> = all.iter().map(|c| (c.number, c.name.clone())).collect();
-        let cards = Here::new(0, all);
+        let cards = Card::together(0, all);
         let machine = measure::machine(&cards, &names, nf, given, None)?;
         let plan = PeriodicPlan::new(n, &options, &machine)?;
         planner::check_cards(&plan.bytes(nf, names.len()), &machine)?;

@@ -114,6 +114,16 @@ impl Card {
         Ok((card, k))
     }
 
+    /// `cards` as the run's, numbered from `first`, with direct copies between every two that can reach each other.
+    fn together(first: usize, cards: Vec<Self>) -> here::Here<Self> {
+        for a in &cards {
+            for b in cards.iter().filter(|b| b.number != a.number) {
+                device::reach(&a.gpu.ctx, &b.gpu.ctx);
+            }
+        }
+        here::Here::new(first, cards)
+    }
+
     /// Wait until everything given to the card is done.
     fn synchronize(&self) -> Result<(), String> {
         self.gpu.stream.synchronize().and_then(|_| self.copies.synchronize()).map_err(err)
