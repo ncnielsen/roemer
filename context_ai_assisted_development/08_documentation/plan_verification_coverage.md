@@ -1,6 +1,6 @@
 # More verification, area by area (D94, D95)
 
-24 December 2026. Reading and writing only: nothing was built or run, and the site is not changed. Basis: the tests of `release/0.15.0` (28b5b083), the record of release 0.14, and the site's `data/verification.json` as it is today.
+24 December 2026. Reading and writing only: nothing was built or run, and the site is not changed. Basis: the tests of `release/0.15.0` (42ab25e3), the record of release 0.14, and the site's `data/verification.json` as it is today.
 
 ## In short, for the Author
 
@@ -14,7 +14,7 @@
 
 ## State on 24 December, after D97 to D99
 
-- **On the site** (its commit bca963d, not yet published): 36 new rows from 0.14, 23 exact solutions and 13 regression tests. Nothing was run. The site now counts 24 comparisons with papers (7 passed, 12 failed, 5 in progress), 44 exact solutions (42 and 2) and 30 regression tests.
+- **On the site** (its commit 36413f8, not yet published): 36 new rows from 0.14, 23 exact solutions and 13 regression tests. Nothing was run. The site now counts 24 comparisons with papers (7 passed, 12 failed, 5 in progress), 44 exact solutions (42 and 2) and 30 regression tests.
 - **With 0.15** (`site_015.md`): four more exact rows, the published formula in the row on extrapolation, and the blind runs.
 - **Left out:** the sound wave, the same test as the density wave already in the table (D94).
 - **Next work: five comparisons that need criteria before they count.** For each, set the criteria from the paper, commit them, then run a case whose result nobody here has seen.
@@ -168,7 +168,7 @@ Papers were opened on 24 December, and figure, table or equation numbers are fro
 
 ### Other codes
 
-Not repeated here. The list on `verify/side-by-side-0.16` has 15 problems in 14 areas, about 70 hours without the two boson stars. `plan/papers-own-codes` (35a29baf) adds the papers' own programs. For hyperboloidal slices one search found no public code. For Proca stars the list has none.
+Not repeated here. The list on `verify/side-by-side-0.16` has 15 problems in 14 areas, about 70 hours without the two boson stars. `plan/papers-own-codes` (aa09f4e9) adds the papers' own programs. For hyperboloidal slices one search found no public code. For Proca stars the list has none.
 
 ### Where no check makes sense
 
