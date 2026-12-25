@@ -676,6 +676,45 @@ fn lower_step(
     }
 }
 
+/// An explicit Runge–Kutta method: the rows of its table from the second on, then the weights.
+struct Method {
+    rows: Vec<Vec<f64>>,
+    weights: Vec<f64>,
+}
+
+impl Method {
+    /// `0.5;-1,2;W1,W2,W3`: every row has one number more than the one before it, the weights one more than the last row.
+    fn parse(s: &str) -> Result<Self, Failure> {
+        let mut rows = s
+            .split(';')
+            .map(|r| r.split(',').map(|v| v.parse()).collect())
+            .collect::<Result<Vec<Vec<f64>>, _>>()?;
+        if rows.iter().enumerate().any(|(i, r)| r.len() != i + 1) {
+            return stop(format!("method={s}: rows of 1, 2, 3 ... numbers"));
+        }
+        let weights = rows.pop().unwrap_or_default();
+        if (weights.iter().sum::<f64>() - 1.0).abs() > 1e-12 {
+            return stop(format!("method={s}: the weights do not add up to 1"));
+        }
+        Ok(Self { rows, weights })
+    }
+
+    fn step(&self, g: &mut Z4cGrid, dt: f64, rates: impl Fn(&Z4cGrid) -> Vec<f64>) {
+        let start = g.raw().to_vec();
+        let mut k = vec![rates(g)];
+        let ahead = |g: &mut Z4cGrid, factors: &[f64], k: &[Vec<f64>]| {
+            for (i, v) in g.raw_mut().iter_mut().enumerate() {
+                *v = start[i] + dt * factors.iter().zip(k).map(|(a, k)| a * k[i]).sum::<f64>();
+            }
+        };
+        for row in &self.rows {
+            ahead(g, row, &k);
+            k.push(rates(g));
+        }
+        ahead(g, &self.weights, &k);
+    }
+}
+
 /// tr A = 0 at every point, as a code that takes the trace out after its step; the determinant is left as it is.
 fn take_out_the_trace(g: &mut Z4cGrid) {
     for u in g.raw_mut().chunks_exact_mut(F) {
@@ -735,6 +774,19 @@ fn evolve(folder: &Path, mut keys: Settings) -> Result<(), Failure> {
     let plant = keys
         .remove("plant")
         .map_or(Ok(Plant::Nothing), |s| Plant::parse(&s))?;
+    let method = keys
+        .remove("method")
+        .map(|s| Method::parse(&s))
+        .transpose()?;
+    if method.is_some()
+        && !match &plant {
+            Plant::Nothing => true,
+            Plant::Parts(x) => x[8] == 0.0 && x[9] == 0.0,
+            _ => false,
+        }
+    {
+        return stop("method= goes with plant=parts without rk3 and rk2, or without a plant");
+    }
     settings.extend(keys);
     let (p, dissipation) = parameters(&settings)?;
     if let Plant::Parts(x) = &plant {
@@ -775,6 +827,11 @@ fn evolve(folder: &Path, mut keys: Settings) -> Result<(), Failure> {
     save(&g, 0)?;
     for s in 1..=(t_end / dt).round() as usize {
         match plant {
+            _ if method.is_some() => {
+                if let Some(m) = &method {
+                    m.step(&mut g, dt, |g| plant.rates(g, &p, dissipation));
+                }
+            }
             Plant::Nothing | Plant::Value { .. } => g.step_rk4(dt, &p, dissipation),
             Plant::Parts(ref x) if x[8] != 0.0 => {
                 lower_step(&mut g, dt, &p, dissipation, &plant, 3)
