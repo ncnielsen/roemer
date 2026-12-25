@@ -2,7 +2,7 @@
 
 **Provisional.** These numbers come from a snapshot of the coarse run's output file taken at t = 4968
 (24.47 ms after t = 0, 5.6 ms after the merger), copied on 20 Dec 2026 (`gate_snapshot.h5`, version 0.9.3,
-git 381255d, resumed at t = 2744 and t = 4312; sha256 d089c9de…59100581). The 0.10 gate is judged on the window to
+git 12d0e6d, resumed at t = 2744 and t = 4312; sha256 d089c9de…59100581). The 0.10 gate is judged on the window to
 t ≈ 6720 (about 15 ms after the merger; the Author's decision of 19 Dec 2026, `../../README.md`, "Coarse run window"),
 and the run continues to t = 9800 for the full results. This table is **not** the gate's verdict: it is the check run
 on the part of the window that exists, with the window's end set to the snapshot's end (`--t-end 4968`), so the parts
@@ -43,7 +43,7 @@ unit G M☉/c³ = 4.9255 × 10⁻³ ms; E_mag in M☉c² = 1.78709 × 10⁵⁴ e
 | G4 | **FAIL** |
 | G5 | **INCOMPLETE** |
 
-- File `gate_snapshot.h5`, version 0.9.3 (git 381255d); data to t = 4968 (24.47 ms, 5.62 ms after the merger); window end t_end = 4968 (24.47 ms, 5.62 ms after the merger).
+- File `gate_snapshot.h5`, version 0.9.3 (git 12d0e6d); data to t = 4968 (24.47 ms, 5.62 ms after the merger); window end t_end = 4968 (24.47 ms, 5.62 ms after the merger).
 - Merger t_m = 3828 = 18.85 ms (largest |R h22| = 0.696, extrapolated, M = 2.67504, ω0 = 0.01).
 - M1: 39 failures and 461 fallbacks (cumulative, last sample).
 

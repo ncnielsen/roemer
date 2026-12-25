@@ -16,7 +16,7 @@ written down here: `cargo` and `twine` read their own stored credentials.
       `studies/frontier-bns/README.md`. Say what was measured, and that it does not show that G4 passes.
 - [ ] If the release goes out on another day: the date in `CHANGELOG.md` (`## [0.10.0] — …`) and `date-released` in
       `CITATION.cff`.
-- [ ] Merge what has come to `main` since 3e94e23, if it belongs in 0.10 (0.11's code stays out, D29).
+- [ ] Merge what has come to `main` since 94da086, if it belongs in 0.10 (0.11's code stays out, D29).
 - [ ] `git grep -n TODO-PCUT004 -- . ':!context_ai_assisted_development'` prints nothing.
 
 ## 2. Release tests

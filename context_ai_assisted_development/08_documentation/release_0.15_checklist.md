@@ -3,7 +3,7 @@
 One list, in order: what is executed, what it needs, and how to see that it worked. The numbers and their places are in [`release_0.15_test_record.md`](release_0.15_test_record.md). Set the variables of step 0 again in every new terminal.
 **Stop at the first line that does not give what is written behind it.** Steps 1 to 9 can be undone; from step 10 on nothing can: a published version cannot be replaced, only yanked, and a mistake after that point means 0.15.1.
 
-Prepared on 24 December 2026 on `release/0.15.0`, from the candidate 71238d3d (`integration/0.15-b`). Nothing has been tagged, pushed or uploaded. **Rehearsed** in copies of both repositories, with an invented record: steps 4 and 8.
+Prepared on 24 December 2026 on `release/0.15.0`, from the candidate a94cb007 (`integration/0.15-b`). Nothing has been tagged, pushed or uploaded. **Rehearsed** in copies of both repositories, with an invented record: steps 4 and 8.
 Not rehearsed: everything from step 9 on; it follows what was done for 0.14.0, but for the release page on GitHub (step 11b), which 0.14.0 did not have.
 
 Never print a token or its file. `cargo` reads its own (`~/.cargo/credentials.toml`), `twine` reads `~/.pypirc`, `gh`, `git` and `aws` use their own stored logins.
@@ -21,11 +21,11 @@ Never print a token or its file. `cargo` reads its own (`~/.cargo/credentials.to
 | e | one run on both computers with this code against the RTX 4090 alone (file of N-r2): 0 values differ. Without it, say so in `TWO` below | the coordination file |
 | f | the lists of the interface agree (step 5) | here |
 
-**The tested commit calls itself 0.14.0.** The candidate has the old version number; this branch raises it. The number changes no result: the program writes it into outputs and checkpoints and prints it, and two computers in one run compare it. So the tests of 71238d3d count, if step 1 shows that nothing else changed.
+**The tested commit calls itself 0.14.0.** The candidate has the old version number; this branch raises it. The number changes no result: the program writes it into outputs and checkpoints and prints it, and two computers in one run compare it. So the tests of a94cb007 count, if step 1 shows that nothing else changed.
 Two consequences: a program built from the candidate refuses to work with one built from the release, so both computers need the same one; and the candidate's output files say 0.14.0.
 
 If a fault is mended, `TESTED` is the new commit and a to e start again on it.
-**Two commits, then:** the processor suite and the emulated GPU suite run on the release commit itself (`SUITE`). The candidate's processor suite had one failure: a test that did not skip itself on a computer without a card; it is repaired (2669d90d, only that test).
+**Two commits, then:** the processor suite and the emulated GPU suite run on the release commit itself (`SUITE`). The candidate's processor suite had one failure: a test that did not skip itself on a computer without a card; it is repaired (a90ad0d0, only that test).
 The suites on the cards ran on the candidate (`TESTED`). Only texts may change after `SUITE`.
 
 ## 0. Variables
@@ -34,7 +34,7 @@ The suites on the cards ran on the candidate (`TESTED`). Only texts may change a
 export MAIN=/home/ncn/git/tensor GUIDE=/home/ncn/git/tensor-guide WWW=/home/ncn/git/NumericalSolutionWWW
 export REL=$(git -C $MAIN worktree list | awk '$3=="[release/0.15.0]"{print $1}'); echo $REL    # the folder that has the branch checked out
 export DOC=context_ai_assisted_development/08_documentation R="python3 benchmarks/tools/release_record.py"
-export TESTED=71238d3d7af919552909a84e0bfa7c1ea80572e4          # the suites on the cards
+export TESTED=a94cb007eacc5338d0df77ebaa3b8da8698e369b          # the suites on the cards
 export SUITE=TO_FILL                # the commit of release/0.15.0 on which the two processor suites ran
 export DAY=TO_FILL                  # the day of the release in December 2026, two digits
 export THREADS=TO_FILL              # the threads of the two processor suites, as they were run
@@ -48,7 +48,7 @@ export LOGS=$REL/target/release-logs; mkdir -p $LOGS
 ```sh
 cd $REL && git fetch origin && git status --short                # nothing
 git log --oneline HEAD..origin/main                              # texts only
-git merge --no-ff origin/main -m "Merge main into release/0.15.0"    # tried on 24 December with main at 101e9c93: no conflict
+git merge --no-ff origin/main -m "Merge main into release/0.15.0"    # tried on 24 December with main at 8d477e92: no conflict
 git diff $TESTED HEAD -- '*.rs' '*.cu' '*.toml' '*.py' '*.sh' Cargo.lock | grep '^[-+]' | grep -v '^---\|^+++'
 git diff $SUITE HEAD --stat -- '*.rs' '*.cu' '*.toml' '*.py' '*.sh' Cargo.lock            # nothing, but reference.toml after step 3
 ```
@@ -160,12 +160,12 @@ The folder must be new for each commit. Cargo keeps the unpacked 0.15.0 of an ea
 
 ## 8. The website, prepared *(rehearsed)*
 
-Needs the draft `site_015.md`, made for site commit 8f396b0. A copy that survives a restart: `$LOGS/site/site_015.md`; if the coordinator's copy is newer, take that one.
+Needs the draft `site_015.md`, made for site commit c54f01f. A copy that survives a restart: `$LOGS/site/site_015.md`; if the coordinator's copy is newer, take that one.
 **First by hand in the draft:** Edit 114 (`TO FILL-8`: is the paragraph on moving excision still true, and does the Author agree to it?), Edits 28 and 30 (CHECK: the version of two older times), Edits 82, 108 and 109 (the magnetised star, if its new check has been judged).
 
 ```sh
 cd $WWW && git status --short && git branch --show-current       # nothing; main
-git log --oneline 8f396b0..HEAD                                  # nothing; else an edit may not find its place, and the script then writes nothing
+git log --oneline c54f01f..HEAD                                  # nothing; else an edit may not find its place, and the script then writes nothing
 python3 $REL/$DOC/release_0.15_fill.py site $LOGS/site/site_015.md $WWW --day $DAY --two-computers "$TWO" --notes $LOGS/release_notes.md
 CODE_REPO=$REL GUIDE_REPO=$REL ./deploy.sh --dry-run             # "0 problems", no place waits for a value, "dry run: nothing uploaded"
 ```
@@ -221,7 +221,7 @@ The site reads the changelog, the record and the scaling matrix from main, and r
 cd $MAIN && git status --short && git branch --show-current      # nothing; main
 git pull --ff-only origin main && git merge --no-ff release/0.15.0 -m "Merge release/0.15.0: Roemer 0.15.0" && git push origin main
 git describe --tags --abbrev=0 --match 'v*' main                 # v0.15.0
-git log --oneline v0.15.0..guide-release                         # nothing: b5bf0a89, its last fix, is in the release
+git log --oneline v0.15.0..guide-release                         # nothing: 777f1e46, its last fix, is in the release
 git -C $GUIDE status --short                                     # nothing
 git -C $GUIDE merge --ff-only v0.15.0                            # guide-release moves to the tag
 git push origin guide-release
@@ -256,5 +256,5 @@ tools/memory-check.sh FOLDER COMMIT          # a new folder; JOBS, THREADS, BUIL
 $R add VERSION --name "GPU suite, emulated, with the address checker" --command "tools/memory-check.sh" --processor "$CPU" --threads N --commit COMMIT --log FOLDER/summary.log
 ```
 
-Exit code 0 and "0 failed, 0 reports". Exit code 2 means that nothing was checked. For 0.15 the check was made on 24 December by the script this one was made from, on 25378b9a with the repair of 0c467cbc: 363 passed, 0 failed. **It has not run on the release commit;** the kernels' code has changed a little since (`gpu/src/mhd.cu` and the blocks).
+Exit code 0 and "0 failed, 0 reports". Exit code 2 means that nothing was checked. For 0.15 the check was made on 24 December by the script this one was made from, on ece707ef with the repair of d1d166bd: 363 passed, 0 failed. **It has not run on the release commit;** the kernels' code has changed a little since (`gpu/src/mhd.cu` and the blocks).
 Running it once more on `SUITE` beside the other tests would close that; D85 does not ask for it by name.
