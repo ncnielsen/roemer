@@ -85,3 +85,9 @@ What is left then, inside and at the surface, is the next thing to look at.
 **Rule.** D chooses the face alone, as the derivatives cannot touch it. A pair is a *lead* if, inside the box at r < 7.125, it leaves at most 10 % (root mean square) of both D and S in step 1. The copy is good enough if, with our own choices, it gives Roemer's change of S in that step to 10 %. Even then it is a lead, not a proof: the proof is Roemer itself with that change.
 
 *Found in our own source, by reading:* (1) the reset compares D **without √γ**, which is ρW, so it is the same rule as the other code's for slow gas; the plan's "D is up to about twice ρ" does not apply. (2) Our thin gas has the pressure 10⁻⁶ ρ = 10⁻¹⁶; the other code's has K ρ² = 10⁻¹⁸. The plan says K ρ² for both.
+
+*Result* ([balance.txt](balance.txt)). **The rule is not met:** with 4 points at the face only 0.5 % (α, χ, γ̃) or 1.6 % (α, γ_ij) of S is left, but 84 % of D. The derivatives of our 4th order fit; 2nd and 6th do not. The rule had a fault: this copy makes one stage only, and what a changed S does to D shows from the second stage on. And the thin gas's pressure moves D at the surface by 6.8·10⁻⁹, where the difference is 6.4·10⁻⁹.
+
+**So once more, with all three stages** ([look_stages.py](look_stages.py)); the spacetime is held still during the step, in both. One or both of two changes: *4 points at the face* (either kind) and *the thin gas's pressure K ρ²*. Written before the run:
+- the copy is good enough if with our own choices it gives Roemer's change of D, S and τ to 5 % inside;
+- a *lead* for a zone if at most 10 % of D, S and τ each is left there (inside: r < 7.125; surface: 7.125 to 9.125; both in the box), again with no number fitted.
