@@ -1,6 +1,6 @@
 # Plan: one run on several GPUs in one machine (D50, D55)
 
-Written 22 December 2026, on `feat/multi-gpu` from `release/0.13` (1f36868). The design was accepted by the Author the same day (D56). The first use is
+Written 22 December 2026, on `feat/multi-gpu` from `release/0.13` (6a0249d). The design was accepted by the Author the same day (D56). The first use is
 the performance numbers at 0.004 M due in January 2027.
 
 How numbers are marked: **[measured]** from the repository's records, **[published]** with a source, **[model]** from
@@ -310,7 +310,7 @@ If a mark is missed, the work stops there.
 | S4-a | GM5: two moves and one merge, 0 differ |
 | S4-b | GM6: GR5's chains 35 moves, no whole-state transfer; GR6's 10 moves and 2 merges, 2 transfers each way; GM7: 16 regrids, 13 changed the boxes; on 2 and 3 cards, 0 differ |
 | S4-c | GM8: without the new layers 150 392, with the children's old history kept 1 188 of 2 074 094 values differ |
-| Suite, golden runs | the whole emulated suite 125 passed, 0 failed, 7 ignored (47 min); the 22 golden runs pass (2.5 min); both on the merge d2bb300 |
+| Suite, golden runs | the whole emulated suite 125 passed, 0 failed, 7 ignored (47 min); the 22 golden runs pass (2.5 min); both on the merge 9eb7cc5 |
 
 What S3 and S4 change for the later steps:
 1. **`old` and `new` copies are gone already:** a parent keeps its state of one step ago (its children's time history); the rest are patches. Memory per point, without halos: 5 states for a box with children and 4 without, against 7. S6 has the work arrays (once per card) and the halos in `acc` and `old` left.
@@ -372,7 +372,7 @@ If a mark is missed, the work stops there.
 
 - S5-a: the seven cases on 2 cards give the recorded digests. S5-b: both chains of devices, and the processor's fixture on 2 cards, too. The 12 tests take 30 s with 4 threads.
 - S5-c, S5-d: each refusal and error is asserted. Too little memory reads: "card 0 (emulated): 0.4 MB for level 1 could not be allocated, 0.2 MB are free".
-  *Found by the whole suite of 0c82539 on a machine whose card was hidden:* with one card asked for and none there, the run gave the driver's error instead of "this machine has 0 cards". Mended in the program (23 December); the test had also asked for card 0 twice there.
+  *Found by the whole suite of 3c450bb on a machine whose card was hidden:* with one card asked for and none there, the run gave the driver's error instead of "this machine has 0 cards". Mended in the program (23 December); the test had also asked for card 0 twice there.
 - S5-e: tests on both checkpoint identities and on `--gpus`. That one-card runs are unchanged is checked by the whole golden suite at the end of S6.
 - `roemer check --gpus 4 FILE` prints the blocks per level and card, at the start and with every level merged, also on a machine without those cards.
 - Seen there, for S0's numbers to decide: a separate chain box of 45 points stays one block, so on 4 cards two of them wait while the two boxes of a level step, and on 6 cards one waits at every level (8 blocks). `[device] block_points` changes it.
@@ -411,7 +411,7 @@ The estimate counts the run's arrays only, not what the driver and the kernels t
 
 ### 4g. S0, first part: measured on the RTX 4090 (22 December)
 
-`block_speed` on `7c39588`; ns per point and stage unless said otherwise. Parts 2 to 4 of section 4d are not in yet.
+`block_speed` on `2dd19ea`; ns per point and stage unless said otherwise. Parts 2 to 4 of section 4d are not in yet.
 
 | Question | Found | Mark |
 |---|---|---|
@@ -515,7 +515,7 @@ The results are the same bit for bit, and S0 finds whole boxes in the block kern
 | Not affected | uniform grids: there the one-card kernel is 7 % quicker, and they do not use the tree |
 | Risk | every vacuum run would change path at once. The bits are checked in emulation on the golden vacuum cases, on the card so far not at all; checkpoints are the same either way |
 
-**The cause, measured** (`parts_of_a_step`, RTX 4090, commit 0c82539, R1 at M/32, ms per coarse step; full output: `benchmarks/results/multi_gpu/parts_of_a_step_rtx4090.txt`):
+**The cause, measured** (`parts_of_a_step`, RTX 4090, commit 3c450bb, R1 at M/32, ms per coarse step; full output: `benchmarks/results/multi_gpu/parts_of_a_step_rtx4090.txt`):
 
 | | one card's tree | whole boxes, block kernels | 48-point blocks |
 |---|---|---|---|
@@ -645,10 +645,10 @@ After S7b's values are right, before its speed is published. Over a cable the tr
 
 | Mark | Test |
 |---|---|
-| C-f | **points between levels, counted by the code before (8551fb0) and after:** R1, A and B, every phase of `domain_decomposition_model.py` (0 to all levels merged), two cards, equal and 1 : 0.6, 15 GB/s and 2.5 Gb/s; separate boxes also with the holes turned by 45° and 90°. Given: points passed, points that cross, share, MB per coarse step. The count is exactly what the messages of a run in emulation carry. After: in no case more bytes cross than before |
+| C-f | **points between levels, counted by the code before (6c2d818) and after:** R1, A and B, every phase of `domain_decomposition_model.py` (0 to all levels merged), two cards, equal and 1 : 0.6, 15 GB/s and 2.5 Gb/s; separate boxes also with the holes turned by 45° and 90°. Given: points passed, points that cross, share, MB per coarse step. The count is exactly what the messages of a run in emulation carry. After: in no case more bytes cross than before |
 | C-g | choosing for all levels of B merged on 8 cards, and on 2 unequal ones: under **50 ms** on one laptop thread (R-e, now for all levels together) |
 | C-h | memory still within 2 % of the estimate; one card's memory and calls unchanged |
-| C-i | the model with the traffic between levels: a coarse step of no layout of C-f predicted slower than with the cuts of 8551fb0 |
+| C-i | the model with the traffic between levels: a coarse step of no layout of C-f predicted slower than with the cuts of 6c2d818 |
 
 C-b's 2 % and 15 % are for the bytes of a coarse step, all levels together, both directions, whatever the planner chose; the choice "a level whole on one card" is reported beside "always cut".
 
@@ -694,7 +694,7 @@ With 1 to 4 changed [model, whole runs; "waiting" = share not hidden]:
 
 **Results of S7c (23 December, emulation only; nothing here was run on a real card).** `gpu/src/multi/align.rs` chooses the cuts, `between.rs` lists the points; tests in `gpu/src/multi/tests/between.rs`.
 
-*Counted: points between levels that go to the other card, all levels, one coarse step, two cards.* "Before" is 8551fb0. The state before last is no longer sent, so fewer points are passed at all: compare the MB, not only the shares.
+*Counted: points between levels that go to the other card, all levels, one coarse step, two cards.* "Before" is 6c2d818. The state before last is no longer sent, so fewer points are passed at all: compare the MB, not only the shares.
 
 | All boxes merged | Cards | before | now, 15 GB/s | now, 2.5 Gb/s |
 |---|---|---|---|---|
@@ -968,7 +968,7 @@ If a mark is missed, the work stops there.
 |---|---|
 | V2-j, time | the 10 short tests of `multi::tests::matter` take under **180 s** together, 2 threads, on the same laptop, with the load written down |
 | V2-k, nothing dropped | whatever leaves a short test is in the ignored matrix, which keeps its 60 runs; every short test keeps its models, and V2-g its three levels for both |
-| V2-l, main merged | `golden_cards`, `golden_computers`, `run_files_on_both_devices`, the matter tests and the short tests of `multi` pass with `main` (08bad42) merged in |
+| V2-l, main merged | `golden_cards`, `golden_computers`, `run_files_on_both_devices`, the matter tests and the short tests of `multi` pass with `main` (4af3fca) merged in |
 
 Results (23 December, in emulation; no real card):
 
@@ -1046,7 +1046,7 @@ Whole runs of 250 M in hours, and what an infinitely fast link would save:
 
 ### 4s. The planner on a real card: what it missed, and why. Marks fixed before the code (23 December)
 
-**Measured on the RTX 4090** (377ae51f, 07:57 to 08:03, the processor busy with other work at a load of about 55, the card idle otherwise):
+**Measured on the RTX 4090** (ea6cb144, 07:57 to 08:03, the processor busy with other work at a load of about 55, the card idle otherwise):
 
 | Mark | Result |
 |---|---|

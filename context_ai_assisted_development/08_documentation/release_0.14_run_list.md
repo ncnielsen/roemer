@@ -9,9 +9,9 @@ Blocks marked *(rehearsed)* were run on 23 December in copies of both repositori
 
 | | Condition | Where to look |
 |---|---|---|
-| a | processor suite and emulated GPU suite of 882b7e78: 0 failed | the 32-thread machine |
-| b | the four card tests of 882b7e78: 0 failed, 37 of 37 quantities `ok` | `~/runs/card014.log` there |
-| c | no code has changed since: `git diff --stat 882b7e78 release/0.14 -- '*.rs' '*.cu' '*.toml'` prints nothing | here |
+| a | processor suite and emulated GPU suite of 3dbdbdc8: 0 failed | the 32-thread machine |
+| b | the four card tests of 3dbdbdc8: 0 failed, 37 of 37 quantities `ok` | `~/runs/card014.log` there |
+| c | no code has changed since: `git diff --stat 3dbdbdc8 release/0.14 -- '*.rs' '*.cu' '*.toml'` prints nothing | here |
 | d | the AMD tests: **passed** (all) or **not run**; after Thursday 24 December, afternoon, "not run". If only a part has passed, neither wording fits: write which tests passed and which failed | `~/roemer-amd/` of that computer |
 
 If a fault was mended, a to c start again on the new commit, and `TESTED` below is that commit.
@@ -22,7 +22,7 @@ If a fault was mended, a to c start again on the new commit, and `TESTED` below 
 export REL=/home/ncn/git/tensor/.claude/worktrees/release-014   # release/0.14 is checked out here, so not in the main folder
 export MAIN=/home/ncn/git/tensor GUIDE=/home/ncn/git/tensor-guide WWW=/home/ncn/git/NumericalSolutionWWW
 export DOC=context_ai_assisted_development/08_documentation R="python3 benchmarks/tools/release_record.py"
-export TESTED=882b7e782d609c8d64171d810fde022e25b76f43
+export TESTED=3dbdbdc8f843209fa17ec623503a8a0f81531a91
 export DAY=24                       # the day of the release in December 2026, two digits
 export THREADS=                     # the threads of the two processor suites, as they were run
 export AMD=no                       # yes only if ALL tests passed on the RX 9070 XT

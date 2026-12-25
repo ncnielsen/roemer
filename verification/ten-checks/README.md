@@ -1,6 +1,6 @@
 # Ten checks judged against marks fixed beforehand
 
-Marks: [plan_marks.md](plan_marks.md), commit c13613f1 (23 December 2026), pushed before any result was opened. They are blind **on the judge's part only**: the
+Marks: [plan_marks.md](plan_marks.md), commit 7683d41a (23 December 2026), pushed before any result was opened. They are blind **on the judge's part only**: the
 numbers of the code had been published before. Marks were not changed afterwards; what missed them is recorded as failed.
 
 Why rows 3, 4, 6, 7 and 8 failed was studied afterwards: [DIAGNOSIS.md](DIAGNOSIS.md). The verdicts below are not changed by it.
@@ -26,7 +26,7 @@ Marks of rows 1 to 8 as `scripts/judge.py` counts them: 140 passed, 22 failed (1
 
 ## New checks after the diagnosis
 
-The verdicts above stay as they are: a row that failed stays failed. What was wrong with a check, or with the solver, is in [DIAGNOSIS.md](DIAGNOSIS.md). The new checks and their marks were committed before their runs, in [plan_repairs.md](plan_repairs.md) (96db8975).
+The verdicts above stay as they are: a row that failed stays failed. What was wrong with a check, or with the solver, is in [DIAGNOSIS.md](DIAGNOSIS.md). The new checks and their marks were committed before their runs, in [plan_repairs.md](plan_repairs.md) (06f04e21).
 They are judged by `scripts/diagnosis/judge_part2.py`, `judge_part3.py`, `judge_rho8.py` and `judge_damping.py`; their whole output is in `results/diagnosis/new_checks.txt`.
 
 | old row, verdict | cause | new check | verdict of the new check |

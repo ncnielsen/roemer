@@ -126,4 +126,4 @@ four sets of twelve runs (`noise_jobs.txt`). The deciding mark is 1d, harmonic s
 Each run once. A run that stops being finite ends there and is judged so. A run stopped from outside is repeated unchanged, and that is said. No setting is tried to make a mark pass. Diagnosis afterwards is allowed and is called that.
 On the processor: the trials and the noise. On the card: R1 (two runs, about an hour each) and the star (two at 0.25, about ten minutes each; two at 0.375, about 1.3 hours each).
 
-**Amendment, 24 December 2026, before any of the six runs:** the star and R1 runs are made on an RX 9070 XT instead of the RTX 4090, both forms of a pair on the same card, with the release candidate of 0.15 (71238d3d). Run files and marks are unchanged. A run that is interrupted is made again from its start.
+**Amendment, 24 December 2026, before any of the six runs:** the star and R1 runs are made on an RX 9070 XT instead of the RTX 4090, both forms of a pair on the same card, with the release candidate of 0.15 (a94cb007). Run files and marks are unchanged. A run that is interrupted is made again from its start.

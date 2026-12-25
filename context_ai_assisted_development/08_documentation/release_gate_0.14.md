@@ -1,6 +1,6 @@
 # Release gate 0.14: audit, 23 Dec 2026
 
-What the 0.14 release gate asks for and what exists, on branch `release/0.14` (from `integration/0.14-b`, dd2d1cb). No number below was measured for this audit unless marked **(laptop)**; every other
+What the 0.14 release gate asks for and what exists, on branch `release/0.14` (from `integration/0.14-b`, d0b7280). No number below was measured for this audit unless marked **(laptop)**; every other
 number is cited from the file, commit or coordination line it comes from. Open items are marked TO FILL, with who fills them.
 
 ## The gate, from the decisions (distribution plan, decision log)
@@ -21,14 +21,14 @@ number is cited from the file, commit or coordination line it comes from. Open i
 | Missing equality tests (A3) | `gpu/tests/run_files_on_both_devices.rs` (5), `solver/tests/thread_counts.rs`, `roemer/tests/cluster_migrate_run.rs` | GH and sGB runs now resume on the other device | passed on the RTX 4090 (23 Dec, 01:57, 320 s), before the last merges; again on the release commit TO FILL (iconia) | merged |
 | Stars' centres in checkpoints | `a_branch_that_begins_to_track_a_star`, `centres_tests.rs` | both devices write the same | emulated; card TO FILL (iconia) | merged |
 | Unknown and user matter, periodic grids (A4) | `refusal_tests.rs`, `fluid_tree/tests.rs`, user matter on boxes that move and merge | wrong combinations refused by name | emulated; card TO FILL (iconia) | merged |
-| Magnetised runs: a metric that is not finite inside the excised sphere | test on both devices (2bac60f) | the GPU stops as the processor does | emulated; card TO FILL (iconia) | merged; `mhd.cu` changed |
+| Magnetised runs: a metric that is not finite inside the excised sphere | test on both devices (519808f) | the GPU stops as the processor does | emulated; card TO FILL (iconia) | merged; `mhd.cu` changed |
 | Keys without effect refused | `keys_without_effect_are_refused_by_name` | 30 keys and combinations | — | merged |
 | ADM mass with a far metric | `adm_far_tests.rs`, `far_metric_tests.rs` | `M_ADM_f` 2.3 % above `M_ADM` in the head-on | emulated; card TO FILL (iconia) | merged |
 | Boson-star head-on at M/11.5, dissipation 0.5 | plan and stop rules before the run | through the merger; horizon at t = 112; E_rad 5 to 10 % below the paper's | ran on the card | a step, not a validation (`results_m11_0.14/README.md`) |
-| The eight soft checks | `verification/soft-checks` on `origin/verify/soft-checks-0.14` (marks 4280f23, before the judgement) | 2, 3, 4 **passed**; 5, 6, 7, 8 **failed**; 1 still running, open; 6: the second judgement open; 5: two likely causes | — | merged |
+| The eight soft checks | `verification/soft-checks` on `origin/verify/soft-checks-0.14` (marks 5449c4d, before the judgement) | 2, 3, 4 **passed**; 5, 6, 7, 8 **failed**; 1 still running, open; 6: the second judgement open; 5: two likely causes | — | merged |
 | `roemer cce`, which modes to trust | `high_mode_tests.rs` on `origin/fix/cce-high-modes-0.14` | the extraction is exact to l = 8; the noise is in the record: short waves trapped in the refined boxes (shown) | processor only | merged |
 | The magnetised star at rest | `origin/diag/magnetised-star-0.14`, plan with five amendments in the open | the scheme's own loss converges at order 3.7 (shown); the rest is likely the field's work; the check stays failed. Found on the way: a spurious field at the outer boundary (a fault, known limitation) | the two weak-field runs on the card | code (`a_outer`) in 0.15 |
-| Quicker band fill | `plan_band_kernel.md`: B1, B3, B4, B5 passed, B2 as far as run, on the emulated card | B6 to B9 **met** on the RTX 4090: fills 0.39 of the time, a coarse step 1.36 times quicker, digests the same (processor busy with other work) | emulated; RTX 4090 at 2246c26, not at the release commit | merged |
+| Quicker band fill | `plan_band_kernel.md`: B1, B3, B4, B5 passed, B2 as far as run, on the emulated card | B6 to B9 **met** on the RTX 4090: fills 0.39 of the time, a coarse step 1.36 times quicker, digests the same (processor busy with other work) | emulated; RTX 4090 at 3acb48e, not at the release commit | merged |
 | AMD (A1) | `gpu/amd/test_day.sh` on an RX 9070 XT | every kernel program compiles for gfx1201 with ROCm 10.2's compiler, also with the band and counting kernels; on the card TO FILL (laptop, with the Author) | — | not run |
 | Counting the fluid fall-back in the log (D55) | `the_log_counts_the_fall_back`, `gpu_prolongation_fall_back_matches_cpu` (GF34), `gpu_counts_the_fall_back_through_a_move_of_the_boxes` | marks C1 to C5 below met; results and output files unchanged | emulated; card TO FILL (iconia), with the step time | built |
 
@@ -42,10 +42,10 @@ number is cited from the file, commit or coordination line it comes from. Open i
 | 4 | Golden runs on the card | checklist, section 2 | RTX 4090 | TO FILL |
 | 5 | Run files on both devices, on the card | checklist, section 2 | RTX 4090 | TO FILL |
 | 6 | Release integration test (37 quantities, all with a reference) | `benchmarks/regression/run.sh` | RTX 4090 | TO FILL |
-| 7 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** passed at 630ef0c (23 Dec): all six packaged and verified against each other, uploads aborted; the only other warnings: test files left out of the packages, as intended. Again on the release commit |
-| 8 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** passed at 82fb560a (23 Dec): 2 wheels, 2 sdists, 17 tests, `version()` 0.14.0, tag `manylinux_2_34`. Again on the release commit |
+| 7 | `cargo publish --dry-run` for all six crates | checklist, section 4 | laptop | **(laptop)** passed at 6fdcd3f (23 Dec): all six packaged and verified against each other, uploads aborted; the only other warnings: test files left out of the packages, as intended. Again on the release commit |
+| 8 | Python wheels and sdists, `twine check`, install and `pytest` | checklist, section 3 | laptop | **(laptop)** passed at 2104d3db (23 Dec): 2 wheels, 2 sdists, 17 tests, `version()` 0.14.0, tag `manylinux_2_34`. Again on the release commit |
 | 9 | The test record complete | `release_record.py check 0.14.0` | — | TO FILL |
-| 10 | AMD suite | `gpu/amd/test_day.sh`, from the package of 882b7e78 | RX 9070 XT | TO FILL; 0.14 waits until Thursday 24 December, afternoon, and no longer |
+| 10 | AMD suite | `gpu/amd/test_day.sh`, from the package of 3dbdbdc8 | RX 9070 XT | TO FILL; 0.14 waits until Thursday 24 December, afternoon, and no longer |
 
 ## Counting the fluid fall-back (D55): design and marks, fixed before the code
 
@@ -88,14 +88,14 @@ On the card: one new kernel of its own in a new file, reading the trial codes af
 
 - **Run files again, after the refusals**: 246 run files. 230 are read; the 14 of `verification/frontier-bns/runs` need the APRLDP table, which is not in the repository
   (not repeated beside the table); two of the reader's own test files name a table that is missing on purpose. Of the 15 blocks in the guide and READMEs 14 are read, and the other shows an extension's own kind. No file is newly refused.
-- **The AMD package of 882b7e78** (`roemer-amd-882b7e782d.tar.zst`, SHA-256 d678f0c6…): unpacks in `/var/tmp`, its three test programs start and list their tests; no test in it has run.
+- **The AMD package of 3dbdbdc8** (`roemer-amd-882b7e782d.tar.zst`, SHA-256 d678f0c6…): unpacks in `/var/tmp`, its three test programs start and list their tests; no test in it has run.
 - **Run files, before the merges:** `roemer check` on all 202 run files with a `format` line in the repository. All are read: 188 in this worktree and the 14 of `verification/frontier-bns/runs` beside
   the APRLDP table, which is not in the repository.
 - **The guide's and the READMEs' complete run files** (15 blocks): 14 are read; the other shows an extension's own kind, as intended. Every key in the 39 fragments exists in the reader.
 - **Links and names in the guide and READMEs:** every relative link and anchor, every file path and every test or example named exists (`mdbook build` too: no warnings, no broken link or anchor in the HTML).
 - **Bowen–York data and threads:** a small spinning binary from `kind = "punctures"` on 1, 2 and 7 threads: all rows identical. The guide's sentence that the release test's tolerance of 10⁻⁵ comes from parallel sums in
   this solve was outdated and is corrected, and so are the comments of `benchmarks/regression/reference.toml` and `solver/tests/golden/mod.rs` (no value changed). The spectral solve was read, not run: its parallel loops sum nothing across threads.
-- **After the merges, the band kernel and the refusals** (code of 882b7e78, GPU hidden, 2 threads): AMD compile test 2 of 2; emulated card 16 of 16 (fall-back counts, rest mass, refusals, magnetised recovery, band) and golden runs 22 of 22;
+- **After the merges, the band kernel and the refusals** (code of 3dbdbdc8, GPU hidden, 2 threads): AMD compile test 2 of 2; emulated card 16 of 16 (fall-back counts, rest mass, refusals, magnetised recovery, band) and golden runs 22 of 22;
   processor 51 of 51 (run files, clock, fall-back log, refusals, boson and Proca stars); both identity tests; the 24 tests of `roemer`; the workspace builds without warnings.
 - **Messages:** six named a format-2 key or an outdated status; corrected (changelog, Fixed). `gpu/test_on_amd.sh` said `cd tensor`, where the clone is called `roemer`: corrected.
 - **Tests of what this branch changed** (messages only): 47 of the core crate (run files, upgrade, identities, refusals, chains), both identity tests, the 2 unit tests of `roemer`, and the 7 refusal tests on the emulated card: all passed. The
