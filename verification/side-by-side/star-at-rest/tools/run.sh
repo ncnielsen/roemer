@@ -20,10 +20,12 @@ for r in "$@"; do
   o=$!
   if [ -n "$k" ]; then RAYON_NUM_THREADS=4 nice -n 19 timeout 20h "$OURS" "$c/four" $k face=four_point > "$c/four.log" 2>&1 & else true & fi
   q=$!
+  n=
+  if [ $r = C2 ]; then RAYON_NUM_THREADS=4 nice -n 19 timeout 20h "$OURS" "$c/new" $k rec=wenoz face=four_point > "$c/new.log" 2>&1 & n=$!; fi # D104
   last=$(ls "$c"/star.[0-9]*.rst 2>/dev/null | tail -1)
   if [ -n "$last" ]; then a=(-r "$last"); else a=(-i t.inp); fi
   (cd "$c" && OMP_NUM_THREADS=$N nice -n 19 timeout 20h "$OTHER/$b/bin/athena" "${a[@]}" mesh/num_threads=$N >> theirs.log 2>&1); e=$?
-  wait $o; f=$?; wait $q; g=$?
-  echo "$r theirs exit $e, ours exit $f, four cells exit $g, $(date '+%F %T')" | tee -a "$D/status"
-  [ $e = 0 ] && [ $f = 0 ] && [ $g = 0 ] && touch "$c/done"
+  wait $o; f=$?; wait $q; g=$?; w=0; [ -n "$n" ] && { wait $n; w=$?; }
+  echo "$r theirs exit $e, ours exit $f, four cells exit $g, WENO-Z with four (C2 only) exit $w, $(date '+%F %T')" | tee -a "$D/status"
+  [ $e = 0 ] && [ $f = 0 ] && [ $g = 0 ] && [ $w = 0 ] && touch "$c/done"
 done
