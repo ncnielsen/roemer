@@ -1,0 +1,52 @@
+# Side by side: the head-on collision
+
+25 December 2026, before any judged run. The form is that of [the folder](../README.md).
+
+## 1. Question
+The head-on check (Sperhake et al. 2011, arXiv:1105.5391, Table I, q = 1, 12.74 M) fails: we find 5.2 % too much radiated energy (3 % allowed; 8.2 % before the repair of Ψ₄), and the final hole is 0.6 to 2 % too light. Neither the distance of the edge nor the spacing at the holes explains the energy (soft-checks/head-on-second, section 6).
+**Does an established code show both on the same coarse grid? And where do the two part first?**
+
+## 2. The other code
+GR-Athena++, github.com/computationalrelativity/gr-athena, **f534ca0f** (its newest on 25 December), with its own library for two holes, github.com/computationalrelativity/TwoPuncturesC, ec563ae (no licence file; used here only, nothing of it is passed on). Built on iconia, g++ 15.2:
+`configure.py --prob=z4c_two_punctures --nghost=3 -z -z_cx -omp -hdf5 -h5double -gsl`. Unchanged source.
+
+## 3. The common problem
+Two equal holes at rest, bare mass 0.5 each, 12.74 apart; time-symmetric, so the data are the sum of two known terms in both. Lapse ψ⁻² and no shift at the start; 1+log and Gamma driver (¾, η = 2) with advection; Z4c, κ₁ = 0.02, κ₂ = 0; derivatives of 4th order, dissipation 0.1 of 6th; Runge–Kutta 4; floor of χ 10⁻⁶; edge at 96.
+**Two spacings**, everything else alike: `medium` as run A (2 at the edge, 1/16 at the holes, 8 cells to a hole's mass) and `coarse`, 1.2 times wider (6.7 cells). The coarse pair runs first. To t = 180.
+
+| Differences that remain | GR-Athena++ | Roemer |
+|---|---|---|
+| outer edge | Sommerfeld for K̂, Θ, Γ̃, Ã only | for all, with the interior's rate |
+| det γ̃ = 1, tr Ã = 0 | imposed | drift freely |
+| one term of the Ricci tensor | published form | evolved Γ̃ |
+| boxes round the holes | one long fixed box a level: half-lengths along × across the line 12 × 6, 9 × 3, 7.5 × 1.5 at the three finest spacings | cubes that follow each hole and merge, half-widths about 4.5, 2.3, 1.1 |
+| between levels | its own transfer, one time step for all levels | ours, a step for each level |
+| points | cells' centres, half of space (mirror) | grid points, all of space |
+| relative to the holes, the points of the finest level | the same places | the same places |
+| line of the collision | x | z; its modes are turned (l = 2: m = 0 is −½ of ours, m = ±2 is √⅜) |
+| Ψ₄ | its own | ours, checked in section 4 |
+
+## 4. What is compared
+From the first steps on, every 0.5 (medium) or 0.6 (coarse), at the same times in both: in the plane through both holes the **lapse, χ and K = K̂ + 2Θ**, on the points of the finest level common to both (the same places), and at r = 25 to 45 from each code's own level by interpolation; the first time and place where the difference passes 10⁻⁴, 10⁻³ and 10⁻², with χ > 0.05 (outside the holes' inner parts) told apart from the rest.
+Then the holes' paths; the waves at r = 25, 30, 35, 40, 45; the energy, by our tool `soft-checks/tools/headon_energy.py` for both; the irreducible mass of the final hole.
+**One reader for both waves:** the other code saves its whole state at t = 110. Ψ₄ at r = 30 is computed from those fields by a small program of its own (from the equations) and compared with its own number. The same program on a known wave first.
+
+**Two spacings:** for each number d = ours − theirs. d shrinks by at least a third from coarse to medium: the grids' own error (4th order would give 0.48). It keeps its size within a fifth: a real difference. Between: not decided.
+
+## 5. Criteria and predictions
+
+| | Criterion | Prediction |
+|---|---|---|
+| **Start** | at t = 0 lapse and χ agree to 10⁻⁶ of their value on the common points of the finest level, for χ > 10⁻⁴. If not: nothing further is judged until the reason is known | met |
+| **W, the waves are ours** | at r = 25 to 45 the energy through each sphere, l = 2 and 4: *shared* if ours and theirs are within 2 % at every sphere; *different* if more than 3 % apart at all; else in part | shared |
+| **E, the excess is ours** | the energy by the tool: *ours* if theirs lies within 3 % of the published value and ours does not; *the method's or the reading's* if theirs is outside on the same side | the reading's |
+| **M, the light hole is ours** | the loss of mass that should not be there, 0.99946 − (smallest M_irr from t = 100 to 180): *shared* if theirs is at least half of ours; *ours* if at most a fifth | shared |
+| **P, the paths** | distance of the holes at the same time apart by at most 0.05 until they are 1 M from each other (gauge, so it tells little) | met |
+
+A row counts when both pairs of spacings give the same answer. Reported in any case, and at once when seen in the coarse pair: where the codes part first.
+**Not concluded:** which code is right where both miss; anything about orbiting or spinning holes. W *shared* does not clear the evolution of an error both make.
+**Seen before this was written:** all of our own run A and the first judgement's coarse run (their numbers are in head-on-second); of the other code only the time a trial to t = 0.5 took, one line of its waves (for the signs of the modes) and one position of a hole.
+
+## 6. Cost and order
+The trial took 27 steps in 124 s with 12 threads beside much other work: 9.6·10⁹ point updates for the coarse run, 2·10¹⁰ for the medium one. Measured again in the first minutes of the run on the quieter computer. Ours: about 15 and 25 minutes on the card.
+Order: coarse pair, first report as soon as both have t = 20; medium pair. Each run once; a crash is reported and repeated only if it came from outside. No setting is tuned. 16 threads, nice 19; the star runs C3 and E2 wait meanwhile (D109).
