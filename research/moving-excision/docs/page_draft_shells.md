@@ -10,6 +10,8 @@
 Each hole gets its own spherical grid, a shell from inside the horizon to a little outside it, that moves with the hole. Its inner edge is a smooth
 sphere on which every signal runs inwards. The shell overlaps the Cartesian grid, and the two pass values to each other. A point the hole uncovers already has a value from the shell.
 
+**Animation here** (`tools/render_shell_drawing.py`; moving_shell.mp4, .webm, _poster.webp). Caption: **Why a shell that moves along** (a drawing of the principle, not a simulation). *Top:* a hole moves across a fixed grid. Behind it, points come free that have no values yet (red). *Bottom:* the hole carries its own round grid (blue). The points of the fixed grid near the hole get their values from it (orange), so a point that comes free is never empty.
+
 We tested this on the same model problem: a wave field around a hole with spin 0.7, on four grids, with the marks fixed before the code.
 
 - **As first planned it failed.** The error grew slowly, even with the hole at rest. The shell alone looked steady to 200 M, and failed only
