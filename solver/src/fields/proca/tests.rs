@@ -59,6 +59,29 @@ fn equilibrium_matches_published_models() {
     }
 }
 
+/// Central potentials at which the scan for the frequency meets a false bracket: until 0.15 the solver returned a wrong star there (frequency below 0.2),
+/// without an error. The star must lie on the smooth curve through its neighbours and stay the same with half the step.
+#[test]
+fn no_false_star_above_the_smallest_frequency() {
+    for (p, dr) in [(0.35, 1e-3), (0.45, 2e-3), (0.6, 1e-3), (0.9, 2e-3), (1.4, 1e-3), (8.2517081, 1e-3)] {
+        let s = ProcaStar::solve(p, opts(dr)).unwrap();
+        let fine = ProcaStar::solve(p, opts(0.5 * dr)).unwrap();
+        let (a, b) = (ProcaStar::solve(0.99 * p, opts(dr)).unwrap(), ProcaStar::solve(1.01 * p, opts(dr)).unwrap());
+        println!("Φ_c = {p}: ω = {:.6}, M = {:.6}, Q = {:.6}; dr/2: {:.1e}; neighbours' mean mass: {:.1e}", s.omega, s.mass, s.charge, rel(s.mass, fine.mass), rel(s.mass, 0.5 * (a.mass + b.mass)));
+        assert!(s.omega > 0.81 && s.omega < 1.0);
+        assert!(rel(s.mass, fine.mass) < 1e-6 && rel(s.omega, fine.omega) < 1e-6);
+        assert!(rel(s.mass, 0.5 * (a.mass + b.mass)) < 1e-4);
+    }
+}
+
+/// A frequency below the smallest of the branch is refused; 0.8 used to give a star of frequency 0.90.
+#[test]
+fn a_frequency_without_a_star_is_an_error() {
+    let e = ProcaStar::with_frequency(0.8, opts(2e-3)).unwrap_err().to_string();
+    println!("{e}");
+    assert!(e.contains("0.8 ") && e.contains("0.814"), "{e}");
+}
+
 /// Golden-section search for the maximum of f on [lo, hi]; returns the argument.
 fn golden(mut lo: f64, mut hi: f64, tol: f64, f: impl Fn(f64) -> f64) -> f64 {
     let g = 0.5 * (5f64.sqrt() - 1.0);
