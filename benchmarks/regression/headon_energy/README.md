@@ -11,3 +11,6 @@ inside the inner integral the old record gives a value 0.8 % from the new one. T
 **The blind check, criteria before the runs.** Another collision (`blind.toml`: separation 3 in place of 2, sphere r = 12 in place of 10), first with
 0.14.0. From that run alone `judge_blind.py predict` gives the energy that 0.15 must find; the prediction is committed. Then the run with 0.15.
 Confirmed if 0.15's energy is within **1 %** of the prediction and tracks and horizon are equal to the last bit. One run of each; no second try.
+
+*Note, before any result was looked at:* the first start of the 0.14.0 run was cut off by a time limit of 280 s set in the command that started it, near the
+end of the run. Its output was not read; the run was started again from the beginning.
