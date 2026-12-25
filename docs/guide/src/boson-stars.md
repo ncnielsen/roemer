@@ -56,6 +56,19 @@ One remark on the sources: in the polar-areal system the radial-pressure term of
 the Tolman–Oppenheimer–Volkoff form Φ′ = (m + 4πr³p)/(r(r − 2m))). Read without it, Helfer et al.'s eq. 25
 gives other stars (the solitonic model σ₀ = 0.2, A_ctr = 0.17 with M = 1.05 instead of 0.713); with it, their Table 1 comes out within 0.1 %.
 
+**Where shooting is not enough.** In a star with a thin wall (solitonic, small σ₀) or a strong self-interaction (λ above about 1000) the shooting solutions separate while the field is still large.
+The solver then solves for the whole profile at once (relaxation: Newton's method on segments of length 0.05), starting from a star that shooting reaches and following the family of stars from there.
+
+**Every star is checked before it is returned.** It is solved a second time by relaxation with twice the step; ω, M and N must agree to 10⁻⁵, and the field must have no node. Otherwise the solver
+stops with an error that says what to try.
+
+- *Range tested:* solitonic stars with σ₀ from 0.03 to 0.5 and amplitudes up to 1.2 σ₀ (up to 0.5 at σ₀ = 0.2); self-interacting stars with λ up to 10⁴; mini stars with amplitudes from 0.0005 to 0.5.
+- *Refused:* mini stars above an amplitude of about 0.55 with the default step, and very weak stars (0.0002).
+- *Time:* below a second for most stars, a few seconds where the family is followed, about a minute at σ₀ = 0.03.
+
+**Several stars can have the same central amplitude.** With σ₀ = 0.0707 and A_ctr = 0.0525 there are three, of mass 0.0775, 0.383 and 7.37. A run file and `BosonStar::solve` take the first,
+counted along the family from weak stars on; it is the lightest of these three. `BosonStar::solve_all` returns all of them.
+
 The stable branch lies at amplitudes below the maximum mass, the unstable branch above it.
 
 ## Run files

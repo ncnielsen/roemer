@@ -6,7 +6,7 @@
   {
    "name": "Release integration test",
    "command": "benchmarks/regression/run.sh",
-   "commit": "f99ecf01caf8d12527335c7ae0f8b4fafaa6dbdc",
+   "commit": "6e25b982981d11989b9e4cd29d84734cb5296959",
    "hardware": {
     "card": "NVIDIA GeForce RTX 4090",
     "driver": "580.196.07"

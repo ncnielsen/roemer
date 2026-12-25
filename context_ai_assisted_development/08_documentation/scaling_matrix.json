@@ -1,7 +1,7 @@
 {
  "_about": "The one source of the table 'evolver × strategy' on the website's Scalability page and in the guide (D57). status: 'works today' only with a test that shows it (test); 'planned' and 'research' name a roadmap item (item) and its proposed version; 'not useful' says why in the note. partly: true = works for part of the row, see the note. implemented: true = the code is there but no test on this hardware shows it. AMD: tested on a Radeon RX 9070 XT, 23 December 2026 (0.14). Two computers: an RTX 4090 and an RX 9070 XT over a cable, 23 and 24 December 2026 (plan_multi_gpu.md, 4k and 4u). Versions are proposals until the Author decides. agent_hours: [low, high], without computing on cards. Evidence and reasons: plan_scaling_matrix.md.",
- "as_of": "2026-12-24",
- "code": "text/release-0.15 (from integration/interface-0.15 at 25378b9a)",
+ "as_of": "2026-12-25",
+ "code": "release/0.15.0",
  "statuses": [
   "works today",
   "planned",
@@ -68,13 +68,7 @@
     "test": "duplicates_are_identical_and_a_perturbed_output_differs",
     "note": "A run can also move to another machine from its checkpoint."
    },
-   "multi_gpu": {
-    "status": "planned",
-    "version": "open",
-    "item": "V3",
-    "note": "The code is there and changes no value in tests that emulate two and three cards. It has not run on several real cards in one computer.",
-    "implemented": true
-   },
+   "multi_gpu": {"status": "works today", "test": "boxes_of_black_holes_on_one_to_four_cards, regridding_matches_one_card", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card, also where boxes move and merge. Four cards run a pair of black holes with 53 million points 3.99 times as fast as one."},
    "multi_machine": {
     "status": "works today",
     "test": "golden_computers: bl_single, chains_common, adaptive, bssn, spectral, xcts_bh",
@@ -110,13 +104,7 @@
     "test": "checkpoint_resume_matches_straight_run, duplicates_are_identical_and_a_perturbed_output_differs",
     "note": "Runs resume from a checkpoint."
    },
-   "multi_gpu": {
-    "status": "planned",
-    "version": "open",
-    "item": "V3",
-    "note": "The code is there and changes no value in tests that emulate two and three cards. It has not run on several real cards in one computer.",
-    "implemented": true
-   },
+   "multi_gpu": {"status": "works today", "test": "fx_vacuum", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card."},
    "multi_machine": {
     "status": "works today",
     "test": "golden_computers: fx_vacuum",
@@ -152,13 +140,7 @@
     "test": "gpu_boson_star_run_file_matches_cpu, duplicates_are_identical_and_a_perturbed_output_differs",
     "note": "Runs resume from a checkpoint."
    },
-   "multi_gpu": {
-    "status": "planned",
-    "version": "open",
-    "item": "V2",
-    "note": "The code is there and changes no value in tests that emulate several cards. It has not run on several real cards in one computer.",
-    "implemented": true
-   },
+   "multi_gpu": {"status": "works today", "test": "a_boson_star_on_one_to_four_cards, a_proca_star_on_two_cards", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card for boson stars (Proca stars: two cards). Light has run with emulated cards only.", "partly": true},
    "multi_machine": {
     "status": "planned",
     "version": "open",
@@ -237,13 +219,7 @@
     "test": "a_refined_star_stops_and_resumes_bit_for_bit, duplicates_are_identical_and_a_perturbed_output_differs",
     "note": "Runs resume from a checkpoint."
    },
-   "multi_gpu": {
-    "status": "planned",
-    "version": "0.16",
-    "item": "F1-F3",
-    "note": "The code is there and changes no value in tests that emulate one to three cards. It has not run on several real cards in one computer. Stars on one level need one card, unless they have a magnetic field or a table.",
-    "implemented": true
-   },
+   "multi_gpu": {"status": "works today", "test": "stars_on_a_tree_on_one_to_four_cards", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card. Four cards run a pair of stars 3.10 times as fast as one. Stars on one level need one card, unless they have a magnetic field or a table."},
    "multi_machine": {
     "status": "planned",
     "version": "0.16",
@@ -279,13 +255,7 @@
     "test": "gpu_magnetised_run_file_matches_cpu, duplicates_are_identical_and_a_perturbed_output_differs",
     "note": "Runs resume from a checkpoint."
    },
-   "multi_gpu": {
-    "status": "planned",
-    "version": "0.16",
-    "item": "F4",
-    "note": "The code is there and changes no value in tests that emulate one to three cards. It has not run on several real cards in one computer.",
-    "implemented": true
-   },
+   "multi_gpu": {"status": "works today", "test": "magnetised_stars_on_one_to_four_cards", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card."},
    "multi_machine": {
     "status": "planned",
     "version": "0.16",
@@ -321,13 +291,7 @@
     "test": "m1_from_a_run_file_stops_and_resumes_bit_for_bit, duplicates_are_identical_and_a_perturbed_output_differs",
     "note": "Runs resume from a checkpoint."
    },
-   "multi_gpu": {
-    "status": "planned",
-    "version": "0.16",
-    "item": "F5",
-    "note": "The code is there and changes no value in tests that emulate one to three cards. It has not run on several real cards in one computer.",
-    "implemented": true
-   },
+   "multi_gpu": {"status": "works today", "test": "stars_with_neutrinos_on_one_to_four_cards", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card. One of eight comparisons on four cards, transport with a magnetic field, ran out of time."},
    "multi_machine": {
     "status": "planned",
     "version": "0.16",
@@ -443,13 +407,7 @@
     "test": "cosmology_run_file_and_resume, duplicates_are_identical_and_a_perturbed_output_differs",
     "note": "Runs resume from a checkpoint."
    },
-   "multi_gpu": {
-    "status": "planned",
-    "version": "0.16",
-    "item": "C1",
-    "note": "The code is there and changes no value in tests that emulate one to four cards. It has not run on several real cards in one computer.",
-    "implemented": true
-   },
+   "multi_gpu": {"status": "works today", "test": "a_periodic_box_in_blocks_matches_one_card, cosmology", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card. Four cards run 384³ points 3.30 times as fast as one."},
    "multi_machine": {
     "status": "planned",
     "version": "0.16",
@@ -554,13 +512,7 @@
     "test": "a_duplicate_from_the_checkpoint_checks_the_rest",
     "note": "A checkpoint continues on another machine, with or without a card."
    },
-   "multi_gpu": {
-    "status": "planned",
-    "version": "open",
-    "item": "V3",
-    "note": "A checkpoint continues on any number of cards. The code is there and changes no value in tests that emulate several cards. It has not run on several real cards in one computer.",
-    "implemented": true
-   },
+   "multi_gpu": {"status": "works today", "test": "from_three_cards_to_the_processor_two_and_one", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card. A checkpoint continues on any number of cards."},
    "multi_machine": {
     "status": "works today",
     "test": "golden_computers: bl_single, from_one_computer_to_two_and_back",
@@ -579,13 +531,13 @@
    "gpu_nvidia": {
     "status": "works today",
     "test": "gpu_ctt_matches_cpu",
-    "note": "For electromagnetic data. Other data are solved on the processor, once per run.",
+    "note": "For electromagnetic initial data, in the library. Other data are solved on the processor, once per run.",
     "partly": true
    },
    "gpu_amd": {
     "status": "works today",
     "test": "gpu_ctt_matches_cpu",
-    "note": "On a Radeon RX 9070 XT, December 2026. For electromagnetic data. Other data are solved on the processor, once per run.",
+    "note": "On a Radeon RX 9070 XT, December 2026. For electromagnetic initial data, in the library. Other data are solved on the processor, once per run.",
     "partly": true
    },
    "out_of_core": {
@@ -632,7 +584,7 @@
    "item": "F1-F3",
    "version": "0.16",
    "title": "Domain decomposition: neutron stars on real cards",
-   "roadmap": "Stars on refined grids over several GPUs, with mass conserved exactly as on one card. The code is in 0.15 and tested with emulated cards; 0.16 runs it on real cards and measures it.",
+   "roadmap": "Stars on refined grids over several GPUs, with mass conserved exactly as on one card. It runs on up to four real cards in one computer, 3.10 times as fast as on one. Still to do: two computers.",
    "agent_hours": [
     3.5,
     5
@@ -642,7 +594,7 @@
    "item": "F4",
    "version": "0.16",
    "title": "Domain decomposition: magnetic fields",
-   "roadmap": "Carry the magnetic field across the blocks without creating magnetic charge. In 0.15 with emulated cards; on real cards in 0.16.",
+   "roadmap": "Carry the magnetic field across the blocks without creating magnetic charge. It runs on up to four real cards in one computer. Still to do: two computers.",
    "agent_hours": [
     1,
     1.5
@@ -652,7 +604,7 @@
    "item": "F5",
    "version": "0.16",
    "title": "Domain decomposition: neutrinos",
-   "roadmap": "Carry neutrino cooling and transport across the blocks. In 0.15 with emulated cards; on real cards in 0.16.",
+   "roadmap": "Carry neutrino cooling and transport across the blocks. It runs on up to four real cards in one computer. Still to do: two computers.",
    "agent_hours": [
     1,
     1.5
@@ -662,7 +614,7 @@
    "item": "F6",
    "version": "0.16",
    "title": "Balanced work for stars",
-   "roadmap": "Share the uneven work inside stars out evenly among the cards. Built and off: it needs the cost of matter, measured on a real card.",
+   "roadmap": "Share the uneven work inside stars out evenly among the cards. Built and off. The cost of matter is now measured on an A100; for neutrino transport the measurement missed its criterion.",
    "agent_hours": [
     1,
     1
@@ -672,7 +624,7 @@
    "item": "C1",
    "version": "0.16",
    "title": "Domain decomposition: cosmology",
-   "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones. In 0.15 with emulated cards; on real cards in 0.16.",
+   "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones. It runs on four real cards in one computer. Still to do: two computers, and a better estimate of time and memory.",
    "agent_hours": [
     1,
     1.5
@@ -702,13 +654,13 @@
    "item": "V3",
    "version": "open",
    "title": "Domain decomposition: several cards in one computer",
-   "roadmap": "The code is in 0.15 and tested with emulated cards. It still has to run on a computer with several real cards."
+   "roadmap": "Tested on four A100 cards on 25 December 2026. Still to do: direct copies from card to card, which should help small grids most."
   },
   {
    "item": "V2",
    "version": "open",
    "title": "Domain decomposition: boson stars, Proca stars and light on real cards",
-   "roadmap": "The code is in 0.15 and tested with emulated cards. Still to do: run it on several real cards, and boson and Proca stars on two computers.",
+   "roadmap": "Boson and Proca stars run on several real cards in one computer. Still to do: light on real cards, and boson and Proca stars on two computers.",
    "agent_hours": [
     0.5,
     0.5

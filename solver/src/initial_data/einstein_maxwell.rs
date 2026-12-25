@@ -138,8 +138,7 @@ impl MomentumData {
 /// ```
 /// solved as W = V − ¼∇U with ∇²V^i = 8πS̄^i and ∇²U = ∂_iV^i. Then the
 /// Hamiltonian constraint ∇²ψ = −2πψ⁻³ρ̄ − ⅛ψ⁻⁷ Ā_ij Ā^ij is solved by
-/// fixed-point iteration. `method` solves the linear Poisson problems; the
-/// results recorded with it pass [`PoissonMethod::ConjugateGradient`] (its frozen results); one that does not
+/// fixed-point iteration. `method` solves the linear Poisson problems; one that does not
 /// reach [`RESIDUAL_ACCEPTED`] is an error. Whether the iteration over ψ reached `tol`: [`MomentumData::converged`].
 pub fn solve_with_momentum(
     n: usize,

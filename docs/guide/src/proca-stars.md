@@ -58,6 +58,9 @@ The masses, charges and frequencies agree with Sanchis-Gual et al. 2017 and Brit
 the last digit printed there: for ω = 0.95 the charge is 0.8622 against 0.864. A second program, written from the papers' equations,
 gives this code's values to 2·10⁻⁶ (tests `proca::tests`; the comparison: [Fundamental fields](https://numericalsolution.com/verification/fundamental-fields.html)).
 
+**Every star is checked before it is returned.** The scalar potential must have one node and the vector potential none, and the virial relation of Brito et al. 2016, which the shooting does not use, must hold to
+10⁻⁴; otherwise the solver stops with an error. Tested are central potentials from 0.0001 to 60. `frequency` can be 0.814 (about the smallest of the branch) to 0.983; others are refused.
+
 ## Run files
 
 ```toml

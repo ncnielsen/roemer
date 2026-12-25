@@ -622,7 +622,8 @@ impl BlockedFluidTree {
         self.set_excision(f.excision_lapse, f.excision_radius, f.excision_centre)
     }
 
-    fn synchronize(&self) -> Result<(), String> {
+    /// Wait until every card has finished.
+    pub fn synchronize(&self) -> Result<(), String> {
         self.cards.iter().try_for_each(|c| c.synchronize())
     }
 

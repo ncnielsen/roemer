@@ -104,6 +104,10 @@ cent, while the three resolutions do not yet converge. Known failures and limits
 
 # Research impact statement
 
+Three studies made with the software, published with their run files and analysis on the project website, validate it
+against the literature (described above). TODO(Author): add any external users, citations or
+downloads that can be documented at submission time; JOSS asks for evidence rather than intentions.
+
 # AI usage disclosure
 
 The software, its documentation and this paper were developed with an AI assistant, under the direction of the

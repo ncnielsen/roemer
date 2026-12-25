@@ -1,0 +1,143 @@
+{
+ "_about": "Draft for data/verification.json of the website, written 24 December 2026. Remove _draft before use.",
+ "items": [
+  {
+   "_draft": {
+    "replaces": "Gowdy, collapsing (areas[0], ten checks row 8)",
+    "how": "one row, verdict from fail to pass (D92); the old failure is told in the result. Kind: the deciding comparison is now with the exact solution; the paper still decides for CCZ4 at rho = 3"
+   },
+   "since": "0.15",
+   "title": "Gowdy, collapsing",
+   "piece": "spacetime",
+   "kind": "exact",
+   "result": "<strong>Both formulations pass against the exact solution</strong>, at three resolutions that had not been computed before (&rho; = 3, 6, 8), over 1000 crossing times. The order is 3.99 (Z4c) and 3.98 to 3.99 (CCZ4). The largest error over the whole run is 2.94&times;10<sup>&minus;3</sup> / 1.86&times;10<sup>&minus;4</sup> / 5.89&times;10<sup>&minus;5</sup> (Z4c) and 1.97&times;10<sup>&minus;3</sup> / 1.25&times;10<sup>&minus;4</sup> / 3.96&times;10<sup>&minus;5</sup> (CCZ4). CCZ4 at &rho; = 3 has 1.28 to 1.35 times the paper&rsquo;s error. <strong>An earlier check failed:</strong> it held Z4c to twice the error of the paper&rsquo;s &ldquo;Z4c&rdquo;, and ours was 2.2 to 2.4 times as large late in the run. The two are different systems of equations: the paper&rsquo;s does not damp one of the variables that ours damps. So that comparison says nothing about whether ours is solved correctly, and the exact solution took its place.",
+   "expected": "The exact solution, at order 4; for CCZ4 also <a href=\"https://arxiv.org/abs/1810.12346\">Daverio, Dirian &amp; Mitsou 2018</a>, between its values at &rho; = 2 and 4",
+   "verdict": "pass",
+   "mark": "1000 crossing times; order 3.5&ndash;4.5; error at most what the known errors at &rho; = 2 and 4 become at order 3.5; CCZ4 at &rho; = 3 at most twice the paper&rsquo;s (all met)",
+   "paper": "<a href=\"https://arxiv.org/abs/1810.12346\">Daverio, Dirian &amp; Mitsou 2018</a>",
+   "quantity": "Collapsing Gowdy: survival, error and order",
+   "outcome": "Order 3.98 to 3.99 in both formulations; CCZ4 1.28 to 1.35 times the paper&rsquo;s error: passed",
+   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3f7f70e6\"><code>3f7f70e6</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/fb425725\"><code>fb425725</code></a> after the runs and before any result was read, no criterion changed",
+   "judged": "criteria set before the result was known"
+  },
+  {
+   "_draft": {
+    "replaces": null,
+    "answers": "Gauge wave A = 0.01, Gauge wave A = 0.1, Shifted gauge wave A = 0.1 (areas[0], rows 3, 4, 6), their part in the puncture gauge",
+    "how": "all three stay fail; this text can be added to them or stand as one row. Kind: the independent solution is our own second program, not a published code: the coordinator decides the category"
+   },
+   "since": "0.15",
+   "title": "Gauge waves in the puncture gauge, against an independent solution",
+   "piece": "spacetime",
+   "kind": "exact",
+   "result": "<strong>Fails at the smaller of two waves.</strong> With A = 0.04 the lapse differs from the independent solution by 1.1&nbsp;% of the wave (plain) and 1.2&nbsp;% (shifted) at &rho; = 8; with A = 0.03, over 666 crossing times, by <strong>3.4&nbsp;% and 3.7&nbsp;%</strong>, where 2&nbsp;% was allowed. The solver converges, at order 3.6 to 4.0, but at this resolution it is not close enough for the longer run. At &rho; = 4 the differences are 17 to 45&nbsp;%. A finer grid has not been run.",
+   "expected": "A second program for the same equations, with another method, converged to 2&times;10<sup>&minus;6</sup> of the wave",
+   "verdict": "fail",
+   "mark": "at &rho; = 8 at most 2&nbsp;% of the wave (missed at A = 0.03); order 3.5&ndash;4.5 (met)",
+   "quantity": "Gauge waves in the puncture gauge: the lapse",
+   "outcome": "A = 0.03: 3.4 and 3.7&nbsp;%, failed; A = 0.04: 1.1 and 1.2&nbsp;%; order 3.6 to 4.0",
+   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3f7f70e6\"><code>3f7f70e6</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/fb425725\"><code>fb425725</code></a> after the runs and before any result was read, no criterion changed",
+   "judged": "criteria set before the result was known"
+  },
+  {
+   "_draft": {
+    "replaces": null,
+    "answers": "Boson and Proca stars (areas[4], row 10), which stays fail",
+    "how": "A new item. Area 4 (stars). If C3 is shown, C1, C2, C4 and C5 must be shown too: showing only the pass would be a selection. C1"
+   },
+   "since": "0.15",
+   "title": "Mini and massive boson stars, a second paper",
+   "piece": "bosonstars",
+   "kind": "paper",
+   "result": "<strong>The published numbers are met, but the check fails on our own accuracy.</strong> All eleven printed numbers of three stars agree within 0.39 units of their last digit (five or six digits). But halving the solver&rsquo;s radial step moves two of the radii by 0.40 and 0.63 units, and a quarter was allowed. One radius in the table was left out beforehand because the paper contradicts itself there.",
+   "expected": "<a href=\"https://arxiv.org/abs/1307.4812\">arXiv:1307.4812</a>, Table II",
+   "verdict": "fail",
+   "mark": "every printed number within half a unit of its last digit, up to one and a half units undecided; half the radial step moves a number by at most a quarter of a unit",
+   "paper": "<a href=\"https://arxiv.org/abs/1307.4812\">arXiv:1307.4812</a>, Table II",
+   "quantity": "Mass, radius, frequency and central amplitude of three boson stars",
+   "outcome": "Largest difference 0.39 units; the step moves two radii by 0.40 and 0.63 units: failed",
+   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3f7f70e6\"><code>3f7f70e6</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/fb425725\"><code>fb425725</code></a> after the runs and before any result was read, no criterion changed",
+   "judged": "criteria set before the result was known"
+  },
+  {
+   "_draft": {
+    "replaces": null,
+    "answers": "Boson and Proca stars",
+    "how": "A new item. Area 4 (stars). If C3 is shown, C1, C2, C4 and C5 must be shown too: showing only the pass would be a selection. C2"
+   },
+   "since": "0.15",
+   "title": "Solitonic boson stars with a very thin wall",
+   "piece": "bosonstars",
+   "kind": "paper",
+   "result": "<strong>The solver cannot find these stars, and does not say so.</strong> It returns a star without an error, but one that changes completely when the radial step is halved, and nothing like the published ones. The paper prints the frequency with 28 digits to show how finely it must be tuned; our solver works with 16.",
+   "expected": "<a href=\"https://arxiv.org/abs/1307.4812\">arXiv:1307.4812</a>, Table II",
+   "verdict": "fail",
+   "mark": "every printed number within half a unit of its last digit, up to one and a half units undecided; half the radial step moves a number by at most a quarter of a unit",
+   "paper": "<a href=\"https://arxiv.org/abs/1307.4812\">arXiv:1307.4812</a>, Table II",
+   "quantity": "Mass, radius and frequency of two solitonic boson stars (&sigma;<sub>0</sub> = 0.05)",
+   "outcome": "Seven of eight numbers missed: failed",
+   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3f7f70e6\"><code>3f7f70e6</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/fb425725\"><code>fb425725</code></a> after the runs and before any result was read, no criterion changed",
+   "judged": "criteria set before the result was known"
+  },
+  {
+   "_draft": {
+    "replaces": null,
+    "answers": "Boson and Proca stars",
+    "how": "A new item. Area 4 (stars). If C3 is shown, C1, C2, C4 and C5 must be shown too: showing only the pass would be a selection. C3"
+   },
+   "since": "0.15",
+   "title": "Ultra-compact boson stars",
+   "piece": "bosonstars",
+   "kind": "paper",
+   "result": "Three boson stars so compact that light can circle them: frequency, mass and charge, nine numbers of four digits, all agree within 0.34 units of the last digit.",
+   "expected": "<a href=\"https://arxiv.org/abs/1709.06118\">arXiv:1709.06118</a>, Table I",
+   "verdict": "pass",
+   "mark": "every printed number within half a unit of its last digit, up to one and a half units undecided; half the radial step moves a number by at most a quarter of a unit",
+   "paper": "<a href=\"https://arxiv.org/abs/1709.06118\">arXiv:1709.06118</a>, Table I",
+   "quantity": "Frequency, mass and charge of three ultra-compact boson stars",
+   "outcome": "Largest difference 0.34 units of the last digit: passed",
+   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3f7f70e6\"><code>3f7f70e6</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/fb425725\"><code>fb425725</code></a> after the runs and before any result was read, no criterion changed",
+   "judged": "criteria set before the result was known"
+  },
+  {
+   "_draft": {
+    "replaces": null,
+    "answers": "Boson and Proca stars",
+    "how": "A new item. Area 4 (stars). If C3 is shown, C1, C2, C4 and C5 must be shown too: showing only the pass would be a selection. C4"
+   },
+   "since": "0.15",
+   "title": "Ultra-compact Proca stars",
+   "piece": "bosonstars",
+   "kind": "paper",
+   "result": "<strong>One of three stars agrees.</strong> The first agrees within 0.34 units of the last digit. For the other two the nearest star found is 10 to 28 units away, and it lies at the end of the range that was searched, so the published stars probably lie beyond it. That has not been tested.",
+   "expected": "<a href=\"https://arxiv.org/abs/1709.06118\">arXiv:1709.06118</a>, Table I",
+   "verdict": "fail",
+   "mark": "every printed number within half a unit of its last digit, up to one and a half units undecided; half the radial step moves a number by at most a quarter of a unit",
+   "paper": "<a href=\"https://arxiv.org/abs/1709.06118\">arXiv:1709.06118</a>, Table I",
+   "quantity": "Frequency, mass and charge of three ultra-compact Proca stars",
+   "outcome": "PS1 within 0.34 units; PS2 and PS3 10 to 28 units off: failed",
+   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3f7f70e6\"><code>3f7f70e6</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/fb425725\"><code>fb425725</code></a> after the runs and before any result was read, no criterion changed",
+   "judged": "criteria set before the result was known"
+  },
+  {
+   "_draft": {
+    "replaces": null,
+    "answers": "Boson and Proca stars",
+    "how": "A new item. Area 4 (stars). If C3 is shown, C1, C2, C4 and C5 must be shown too: showing only the pass would be a selection. C5"
+   },
+   "since": "0.15",
+   "title": "Two light Proca stars",
+   "piece": "bosonstars",
+   "kind": "paper",
+   "result": "<strong>The masses agree, the central potentials do not.</strong> Masses 0.5798 and 0.6928 (published 0.580 and 0.693); charges 0.5836 and 0.6994 (0.584 and 0.702); central potentials 0.00480 and 0.00916 (0.0046 and 0.0087). Which side is off is not known.",
+   "expected": "<a href=\"https://arxiv.org/abs/1806.07779\">arXiv:1806.07779</a>, Table I",
+   "verdict": "fail",
+   "mark": "every printed number within half a unit of its last digit, up to one and a half units undecided; half the radial step moves a number by at most a quarter of a unit",
+   "paper": "<a href=\"https://arxiv.org/abs/1806.07779\">arXiv:1806.07779</a>, Table I",
+   "quantity": "Mass, charge and central potential of two Proca stars",
+   "outcome": "Central potentials 2.0 and 4.6 units off, one charge 2.6 units: failed",
+   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3f7f70e6\"><code>3f7f70e6</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/fb425725\"><code>fb425725</code></a> after the runs and before any result was read, no criterion changed",
+   "judged": "criteria set before the result was known"
+  }
+ ]
+}

@@ -592,7 +592,7 @@ pub fn set_consistent_gravity_data(grid: &mut LinearGrid, t: f64, source: Gravit
         if f.iter().all(|v| *v == 0.0) {
             continue;
         }
-        // Plain CG: results recorded with these data must not change.
+        // Plain CG: recorded results use these data and must not change.
         let sol = crate::initial_data::poisson::solve_free_space(&f, n, h, 1e-12, 10_000, crate::initial_data::poisson::PoissonMethod::ConjugateGradient);
         // (a residual that is not a number stays one: a maximum alone would pass over it)
         worst = if sol.relative_residual.is_nan() || worst.is_nan() { f64::NAN } else { worst.max(sol.relative_residual) };

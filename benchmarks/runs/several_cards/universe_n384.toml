@@ -1,0 +1,16 @@
+# A radiation universe with 384³ points for matter_speed, which gives every field a small smooth disturbance; the equations and
+# numbers of verification/scalar-induced-gw. A speed measurement, not physics.
+format = 3
+[grid]
+points = 384
+spacing = 0.016362461737446838     # 2π/384
+boundary = "periodic"
+[initial_data]
+kind = "flrw"
+h0 = 100.0
+[evolution]
+t_end = 6.283185307179586
+dissipation = 0.0
+formulation = "bssn"
+[device]
+kind = "gpu"

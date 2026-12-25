@@ -115,4 +115,3 @@ fn nrckft01_of_a_branch() {
     assert_eq!(ck.header["clock"]["steps"].as_integer(), Some(((rf.evolution.t_end - t0) / dt).round() as i64));
     assert_eq!(clock(&ck, "t").to_bits(), (t0 + 2.0 * dt).to_bits());
 }
-

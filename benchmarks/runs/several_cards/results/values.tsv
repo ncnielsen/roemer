@@ -1,0 +1,64 @@
+idle	passed	0	multi::model::tests::cuts_are_chosen_in_50_ms		lib
+idle	passed	0	multi::tests::between::all_levels_are_chosen_in_50_ms		lib
+W0	passed	102	fluid::tests::gpu_fluid_z4c_matches_cpu	3	lib
+W0	passed	102	fluid::tests::gpu_fluid_z4c_matches_cpu	2	lib
+W0	passed	103	fluid::tests::gpu_fluid_z4c_matches_cpu	1	lib
+W0	passed	103	fluid::tests::gpu_fluid_z4c_matches_cpu	0	lib
+W0	passed	179	fluid_tree::tests::gpu_magnetised_m1_star_matches_cpu	0	lib
+W0	passed	180	fluid_tree::tests::gpu_magnetised_m1_star_matches_cpu	1	lib
+W0	passed	180	fluid_tree::tests::gpu_magnetised_m1_star_matches_cpu	3	lib
+W0	passed	182	fluid_tree::tests::gpu_magnetised_m1_star_matches_cpu	2	lib
+W0	passed	377	fluid_tree::tests::gpu_m1_refined_matches_cpu	1	lib
+W0	passed	377	fluid_tree::tests::gpu_m1_refined_matches_cpu	2	lib
+W0	passed	449	fluid_tree::tests::gpu_m1_refined_matches_cpu	3	lib
+W0	passed	449	fluid_tree::tests::gpu_m1_refined_matches_cpu	0	lib
+W6	passed	94	multi::tests::matter::a_boson_star_on_one_to_four_cards	on=2	lib
+W6	passed	96	multi::tests::matter::a_boson_star_on_one_to_four_cards	on=3	lib
+W6	passed	111	multi::tests::matter::a_boson_star_on_one_to_four_cards	on=4	lib
+W1	passed	214	multi::tests::boxes_of_black_holes_on_one_to_four_cards	on=2	lib
+W1	passed	144	multi::tests::boxes_of_black_holes_on_one_to_four_cards	on=1	lib
+W1	passed	246	multi::tests::boxes_of_black_holes_on_one_to_four_cards	on=3	lib
+W6	passed	52	multi::tests::matter::a_boson_star_on_one_to_four_cards	on=1	lib
+W1	passed	294	multi::tests::boxes_of_black_holes_on_one_to_four_cards	on=4	lib
+W1	passed	469	multi::tests::regridding_matches_one_card_whole_matrix		lib
+W5	passed	247	multi::periodic::tests::a_late_universe_with_points_below_its_floor_matches		lib
+W7	passed	32	a_processors_checkpoint_on_two_cards		golden
+W7	passed	387	a_boson_star_on_two_cards		golden
+W7	passed	138	a_star_from_the_processor_to_two_cards		golden
+W5	passed	481	multi::periodic::tests::a_periodic_box_in_blocks_matches_one_card		lib
+W7	passed	42	a_universe_from_the_processor_to_two_cards		golden
+W7	passed	32	adaptive		golden
+W7	passed	32	bl_single		golden
+W7	passed	130	a_universe_from_two_cards_to_three_one_and_the_processor		golden
+W2	passed	777	multi::star::tests::before_a_merge::stars_on_a_tree_on_one_to_four_cards	on=1	lib
+W7	passed	410	a_proca_star_on_two_cards		golden
+W7	passed	31	bssn		golden
+W7	passed	0	check_counts_the_stars_field		golden
+W7	passed	33	chains_common		golden
+W7	passed	38	cosmology		golden
+W3	passed	864	multi::star::tests::before_a_merge::magnetised_stars_on_one_to_four_cards	on=1	lib
+W7	passed	168	boxes_follow_a_boson_star_on_two_cards		golden
+W7	passed	31	fx_vacuum		golden
+W7	passed	110	failure_snapshot		golden
+W7	passed	24	layout_b_fits_in_40_gb		golden
+W7	passed	361	a_star_from_two_cards_to_three_one_and_the_processor		golden
+W7	passed	115	from_the_processor_to_two_three_and_one_card		golden
+W7	passed	212	branch_courant		golden
+W7	passed	104	from_three_cards_to_the_processor_two_and_one		golden
+W7	passed	0	too_few_cards_is_an_error		golden
+W7	passed	32	spectral		golden
+W7	passed	36	xcts_bh		golden
+W7	passed	67	time_histories_only_for_checkpoints		golden
+W7	passed	123	refined_collapse		golden
+W7	passed	107	refined_stars		golden
+W7	passed	107	refined_tov		golden
+W2	passed	1312	multi::star::tests::before_a_merge::stars_on_a_tree_on_one_to_four_cards	on=2	lib
+W3	passed	1422	multi::star::tests::before_a_merge::magnetised_stars_on_one_to_four_cards	on=2	lib
+W4	passed	1312	multi::star::tests::before_a_merge::stars_with_neutrinos_on_one_to_four_cards	on=1	lib
+W2	passed	1688	multi::star::tests::before_a_merge::stars_on_a_tree_on_one_to_four_cards	on=3	lib
+W3	passed	1917	multi::star::tests::before_a_merge::magnetised_stars_on_one_to_four_cards	on=3	lib
+W4	passed	2019	multi::star::tests::before_a_merge::stars_with_neutrinos_on_one_to_four_cards	on=2	lib
+W2	passed	2097	multi::star::tests::before_a_merge::stars_on_a_tree_on_one_to_four_cards	on=4	lib
+W3	passed	2394	multi::star::tests::before_a_merge::magnetised_stars_on_one_to_four_cards	on=4	lib
+W4	passed	2724	multi::star::tests::before_a_merge::stars_with_neutrinos_on_one_to_four_cards	on=3	lib
+W4	time	3001	multi::star::tests::before_a_merge::stars_with_neutrinos_on_one_to_four_cards	on=4	lib

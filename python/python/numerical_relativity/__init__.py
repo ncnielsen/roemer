@@ -140,7 +140,8 @@ def version() -> str:
 def extensions() -> list:
     """The extensions built in, as a list of ``(name, description)`` pairs.
 
-    Extensions add pieces to format-3 run files or read run files of other formats (another program's); the Python module is built without them unless built with their cargo features. Boson and Proca stars, FUKA data, tabulated equations of state and ``[neutrinos]`` are
+    Extensions add pieces to format-3 run files or read run files of other formats. They are compiled in; the Python
+    module has none. Boson and Proca stars, FUKA data, tabulated equations of state and ``[neutrinos]`` are
     built in and need none.
     """
     return _core.extensions()
@@ -422,7 +423,6 @@ class Waves:
     u: Optional[np.ndarray] = field(default=None, repr=False)
     psi4: Optional[Dict[Tuple[int, int], np.ndarray]] = field(default=None, repr=False)
     strain: Optional[Dict[Tuple[int, int], np.ndarray]] = field(default=None, repr=False)
-    notes: List[str] = field(default_factory=list)
 
 
 def waves(

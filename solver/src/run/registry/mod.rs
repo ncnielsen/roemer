@@ -873,7 +873,7 @@ pub fn suggestion<'a>(given: &str, names: impl Iterator<Item = &'a str>) -> Stri
     best.map_or(String::new(), |(_, n)| format!("; did you mean '{n}'?"))
 }
 
-/// The built-in registry and two extension kinds that take any keys (`my_extension`, `wave-train`), for the
+/// The built-in registry and two extension kinds that take any keys (`my_extension`, `my-kind`), for the
 /// crate's tests of extension tables in identities and the parser.
 #[cfg(test)]
 pub(crate) fn for_tests() -> Registry {
@@ -889,7 +889,7 @@ pub(crate) fn for_tests() -> Registry {
     const ANY: &[KeySpec] = &[KeySpec::new("amplitude", KeyType::Any), KeySpec::new("name", KeyType::Any), KeySpec::new("list", KeyType::Any), KeySpec::new("nested", KeyType::Any)];
     let mut r = Registry::builtin().clone();
     r.as_owner("test", |r| {
-        for kind in ["my_extension", "wave-train"] {
+        for kind in ["my_extension", "my-kind"] {
             r.initial_data(InitialDataEntry { kind, keys: ANY, systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: Some(|_| Ok(Box::new(Nothing))) })?;
         }
         Ok(())

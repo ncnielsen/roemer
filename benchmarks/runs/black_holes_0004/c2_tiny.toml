@@ -1,0 +1,27 @@
+# Layout C2tiny of gpu/examples/shared/layouts.rs as a run: one hole of mass 1 at rest, its horizon in the finest box (spacing 1/16) found with its
+# spin at every coarse step: what they cost during a run. The horizon grows in these coordinates and leaves that box after about 1 M.
+format = 3
+[grid]
+spacing = 1.0
+points = 33
+levels = 5
+[grid.chains]
+from = 4
+points = 49
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.03125, 0.03125, 0.03125]
+[gauge]
+initial = "pre-collapsed"
+[evolution]
+t_end = 0.5
+[device]
+kind = "gpu"
+[[observe]]
+kind = "horizon"
+every = 0.25
+puncture = 1
+level = 5
+r0 = 0.5

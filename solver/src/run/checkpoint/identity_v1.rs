@@ -204,7 +204,7 @@ pub(crate) fn gauge_flags(g: &Gauge) -> [bool; 5] {
 }
 
 /// The parameters' `Debug` form of roemer 0.9, with η printed as `eta` (for a run file [`GaugeSpec::identity_eta`]). The
-/// older runner's checkpoint identity (the `Debug` form of its configuration) prints its parameters with it too.
+/// identities of version-3 checkpoints of `Simulation` print their parameters with it too.
 pub fn z4c_params_form(p: &Z4cParams, eta: f64) -> String {
     let [evolve_lapse, harmonic, evolve_shift, harmonic_shift, driver_unit] = gauge_flags(&p.gauge);
     let mut s = Struct::new("Z4cParams")

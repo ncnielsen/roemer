@@ -1,0 +1,125 @@
+commit: 3baabd8f5fe035324cf9ee8c810edb506323dba5 2026-12-24T11:00:40+01:00
+started: 2026-12-24T11:00:40+01:00
+ended: 2026-12-24T14:25:26+01:00
+
+== A  Gowdy, collapsing, against the exact solution: z4c
+A1   rho 3                                                                                        1000  finite to 1000           PASS
+A1   rho 6                                                                                        1000  finite to 1000           PASS
+A1   rho 8                                                                                        1000  finite to 1000           PASS
+A2   order of the late maximum, rho 3 to 6                                                       3.987  3.5 to 4.5               PASS
+A2   order of the late maximum, rho 6 to 8                                                       3.993  3.5 to 4.5               PASS
+A3   rho 3: error of g_xx, late maximum                                                      9.421e-05  <= 0.0001141             PASS
+A3   rho 6: error of g_xx, late maximum                                                      5.941e-06  <= 7.246e-06             PASS
+A3   rho 8: error of g_xx, late maximum                                                      1.884e-06  <= 2.647e-06             PASS
+A2   order of the whole maximum, rho 3 to 6                                                      3.986  3.5 to 4.5               PASS
+A2   order of the whole maximum, rho 6 to 8                                                      3.992  3.5 to 4.5               PASS
+A3   rho 3: error of g_xx, whole maximum                                                      0.002943  <= 0.003566              PASS
+A3   rho 6: error of g_xx, whole maximum                                                     0.0001858  <= 0.0002264             PASS
+A3   rho 8: error of g_xx, whole maximum                                                      5.89e-05  <= 8.273e-05             PASS
+  -> PASSED, from rho 3 on
+
+== A  Gowdy, collapsing, against the exact solution: ccz4
+A1   rho 3                                                                                        1000  finite to 1000           PASS
+A1   rho 6                                                                                        1000  finite to 1000           PASS
+A1   rho 8                                                                                        1000  finite to 1000           PASS
+A2   order of the late maximum, rho 3 to 6                                                       3.984  3.5 to 4.5               PASS
+A2   order of the late maximum, rho 6 to 8                                                       3.991  3.5 to 4.5               PASS
+A3   rho 3: error of g_xx, late maximum                                                      9.212e-05  <= 0.0001115             PASS
+A4   rho 3: the same / the paper's between rho 2 and 4                                           1.348  <= 2                     PASS
+A3   rho 6: error of g_xx, late maximum                                                       5.82e-06  <= 7.088e-06             PASS
+A3   rho 8: error of g_xx, late maximum                                                      1.846e-06  <= 2.59e-06              PASS
+A2   order of the whole maximum, rho 3 to 6                                                      3.982  3.5 to 4.5               PASS
+A2   order of the whole maximum, rho 6 to 8                                                       3.99  3.5 to 4.5               PASS
+A3   rho 3: error of g_xx, whole maximum                                                      0.001971  <= 0.002395              PASS
+A4   rho 3: the same / the paper's between rho 2 and 4                                           1.284  <= 2                     PASS
+A3   rho 6: error of g_xx, whole maximum                                                     0.0001247  <= 0.0001519             PASS
+A3   rho 8: error of g_xx, whole maximum                                                     3.958e-05  <= 5.551e-05             PASS
+  -> PASSED, from rho 3 on
+
+== B  Gauge wave in the puncture gauge against the independent solution, plain wave
+B1   A = 0.03: reference, N against 2N points, of the wave                                    1.15e-06  <= 0.001                 PASS
+B1   A = 0.03: reference, change of its conserved integral                                   4.357e-11  <= 1e-06                 PASS
+B2   A = 0.03: difference of the lapse at rho 8 to T = 666, of the wave                         0.0338  <= 0.02                  MISSED
+B3   A = 0.03: order of that difference, rho 4 to 8                                              3.643  3.5 to 4.5               PASS
+B2   A = 0.03: the same difference at rho 4                                                     0.4224  <= 0.02                  (missed; reported, not counted)
+B1   A = 0.04: reference, N against 2N points, of the wave                                   5.552e-07  <= 0.001                 PASS
+B1   A = 0.04: reference, change of its conserved integral                                    4.72e-11  <= 1e-06                 PASS
+B2   A = 0.04: difference of the lapse at rho 8 to T = 374, of the wave                        0.01099  <= 0.02                  PASS
+B3   A = 0.04: order of that difference, rho 4 to 8                                              3.956  3.5 to 4.5               PASS
+B2   A = 0.04: the same difference at rho 4                                                     0.1706  <= 0.02                  (missed; reported, not counted)
+  -> FAILED (1 of 8 marks missed)
+
+== B  Gauge wave in the puncture gauge against the independent solution, shifted wave
+B1   A = 0.03: reference, N against 2N points, of the wave                                   1.014e-06  <= 0.001                 PASS
+B1   A = 0.03: reference, change of its conserved integral                                   8.713e-11  <= 1e-06                 PASS
+B2   A = 0.03: difference of the lapse at rho 8 to T = 666, of the wave                        0.03694  <= 0.02                  MISSED
+B3   A = 0.03: order of that difference, rho 4 to 8                                              3.604  3.5 to 4.5               PASS
+B2   A = 0.03: the same difference at rho 4                                                     0.4491  <= 0.02                  (missed; reported, not counted)
+B1   A = 0.04: reference, N against 2N points, of the wave                                   7.202e-07  <= 0.001                 PASS
+B1   A = 0.04: reference, change of its conserved integral                                   9.077e-11  <= 1e-06                 PASS
+B2   A = 0.04: difference of the lapse at rho 8 to T = 374, of the wave                        0.01229  <= 0.02                  PASS
+B3   A = 0.04: order of that difference, rho 4 to 8                                              3.982  3.5 to 4.5               PASS
+B2   A = 0.04: the same difference at rho 4                                                     0.1942  <= 0.02                  (missed; reported, not counted)
+  -> FAILED (1 of 8 marks missed)
+
+== C1 Boson stars, mini and massive (1307.4812)
+C    mini-II centre: printed 0.4101, ours 0.410098620; half the step moves it by 0 units       -0.0138  <= 0.5 units             PASS
+C    mini-II omega: printed 0.773453, ours 0.773453276; half the step moves it by 0 units       0.2756  <= 0.5 units             PASS
+C    mini-II M: printed 0.53421, ours 0.534207244; half the step moves it by 0 units           -0.2756  <= 0.5 units             PASS
+C    massive-I centre: printed 0.094, ours 0.093999994; half the step moves it by 0 units           -0  <= 0.5 units             PASS
+C    massive-I omega: printed 0.8263, ours 0.826299915; half the step moves it by 0.019 units       -0.085  <= 0.5 units             PASS
+C    massive-I M: printed 2.25721, ours 2.257209070; half the step moves it by 0.066 units       -0.093  <= 0.5 units             PASS
+C    massive-I R99: printed 15.6565, ours 15.656501027; half the step moves it by 0.4 units       0.0103  <= 0.5 units             MISSED
+C    massive-II centre: printed 0.155, ours 0.155001048; half the step moves it by 0 units        0.001  <= 0.5 units             PASS
+C    massive-II omega: printed 0.795451, ours 0.795450612; half the step moves it by 0.035 units      -0.3883  <= 0.5 units             PASS
+C    massive-II M: printed 1.92839, ours 1.928391503; half the step moves it by 0.1 units       0.1503  <= 0.5 units             PASS
+C    massive-II R99: printed 11.3739, ours 11.373861179; half the step moves it by 0.63 units      -0.3882  <= 0.5 units             MISSED
+  -> FAILED (2 of 11 marks missed)
+
+== C2 Boson stars, solitonic, sigma0 = 0.05 (1307.4812)
+C    solitonic-I centre: printed 1.05, ours 1.081068917; half the step moves it by 0 units        3.107  <= 0.5 units             MISSED
+C    solitonic-I omega: printed 0.48684, ours 0.987911274; half the step moves it by 2.6e+05 units    5.011e+05  <= 0.5 units             MISSED
+C    solitonic-I M: printed 1.847287, ours 0.811914917; half the step moves it by 2.5e+05 units   -1.035e+06  <= 0.5 units             MISSED
+C    solitonic-I R99: printed 5.72982, ours 3.385700591; half the step moves it by 5.2e+04 units   -2.344e+05  <= 0.5 units             MISSED
+C    solitonic-II centre: printed 1.1, ours 1.088412724; half the step moves it by 0 units       -1.159  <= 0.5 units             UNDECIDED
+C    solitonic-II omega: printed 0.493162, ours 1.004536410; half the step moves it by 1.5e+05 units    5.114e+05  <= 0.5 units             MISSED
+C    solitonic-II M: printed 1.698627, ours 0.805690783; half the step moves it by 1.4e+05 units   -8.929e+05  <= 0.5 units             MISSED
+C    solitonic-II R99: printed 5.08654, ours 3.320060062; half the step moves it by 2.9e+04 units   -1.766e+05  <= 0.5 units             MISSED
+  -> FAILED (7 of 8 marks missed)
+
+== C3 Boson stars, ultra-compact (1709.06118)
+C    compact-BS1 omega: printed 0.8397, ours 0.839687762; half the step moves it by 0 units      -0.1224  <= 0.5 units             PASS
+C    compact-BS1 M: printed 0.38, ours 0.380012101; half the step moves it by 0 units            0.121  <= 0.5 units             PASS
+C    compact-BS1 Q: printed 0.3274, ours 0.327410619; half the step moves it by 0 units         0.1062  <= 0.5 units             PASS
+C    compact-BS2 omega: printed 0.8402, ours 0.840188450; half the step moves it by 0 units      -0.1155  <= 0.5 units             PASS
+C    compact-BS2 M: printed 0.3767, ours 0.376715446; half the step moves it by 0 units         0.1545  <= 0.5 units             PASS
+C    compact-BS2 Q: printed 0.3235, ours 0.323485114; half the step moves it by 0 units        -0.1489  <= 0.5 units             PASS
+C    compact-BS3 omega: printed 0.8417, ours 0.841666621; half the step moves it by 0 units      -0.3338  <= 0.5 units             PASS
+C    compact-BS3 M: printed 0.3745, ours 0.374513704; half the step moves it by 0 units          0.137  <= 0.5 units             PASS
+C    compact-BS3 Q: printed 0.3209, ours 0.320866456; half the step moves it by 0 units        -0.3354  <= 0.5 units             PASS
+  -> PASSED
+
+== C4 Proca stars, ultra-compact (1709.06118)
+C    compact-PS1 omega: printed 0.889, ours 0.889031772; half the step moves it by 0 units       0.3177  <= 0.5 units             PASS
+C    compact-PS1 M: printed 0.5666, ours 0.566566015; half the step moves it by 0 units        -0.3399  <= 0.5 units             PASS
+C    compact-PS1 Q: printed 0.4899, ours 0.489933940; half the step moves it by 0 units         0.3394  <= 0.5 units             PASS
+C    compact-PS2 omega: printed 0.8911, ours 0.889624624; half the step moves it by 0 units       -14.75  <= 0.5 units             MISSED
+C    compact-PS2 M: printed 0.5621, ours 0.564568723; half the step moves it by 0 units          24.69  <= 0.5 units             MISSED
+C    compact-PS2 Q: printed 0.4849, ours 0.487688058; half the step moves it by 0 units          27.88  <= 0.5 units             MISSED
+C    compact-PS3 omega: printed 0.8914, ours 0.889624624; half the step moves it by 0 units       -17.75  <= 0.5 units             MISSED
+C    compact-PS3 M: printed 0.5636, ours 0.564568723; half the step moves it by 0 units          9.687  <= 0.5 units             MISSED
+C    compact-PS3 Q: printed 0.4866, ours 0.487688058; half the step moves it by 0 units          10.88  <= 0.5 units             MISSED
+  -> FAILED (6 of 9 marks missed)
+
+== C5 Proca stars PS00 and PS0 (1806.07779)
+C    PS00 centre: printed 0.0046, ours 0.004798529; half the step moves it by 0 units            1.985  <= 0.5 units             MISSED
+C    PS00 omega: printed 0.98, ours 0.980001985; half the step moves it by 0 units               1.985  <= 0.5 units             MISSED
+C    PS00 M: printed 0.58, ours 0.579800885; half the step moves it by 0 units                 -0.1991  <= 0.5 units             PASS
+C    PS00 Q: printed 0.584, ours 0.583559949; half the step moves it by 0 units                -0.4401  <= 0.5 units             PASS
+C    PS0 centre: printed 0.0087, ours 0.009156087; half the step moves it by 0 units             4.561  <= 0.5 units             MISSED
+C    PS0 omega: printed 0.97, ours 0.970004561; half the step moves it by 0 units                4.561  <= 0.5 units             MISSED
+C    PS0 M: printed 0.693, ours 0.692752837; half the step moves it by 0 units                 -0.2472  <= 0.5 units             PASS
+C    PS0 Q: printed 0.702, ours 0.699380302; half the step moves it by 0 units                   -2.62  <= 0.5 units             MISSED
+  -> FAILED (5 of 8 marks missed)
+
+The old checks stay failed beside these. PLAN.md says what each new verdict may be called.
