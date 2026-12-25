@@ -84,12 +84,16 @@ git tag -a v0.12.0 -m "Roemer 0.12.0: Cauchy-characteristic extraction" && git p
 
 Once more before the first real one, all six verified against each other without uploading:
 
+```sh
+cargo publish --dry-run -p numerical-relativity -p numerical-relativity-gpu \
+    -p numerical-relativity-cluster -p roemer
+```
+
 Crates, **in this order** (each needs the ones before it on the index):
 
 ```sh
 cargo publish -p numerical-relativity
 cargo publish -p numerical-relativity-gpu
-cargo publish -p numerical-relativity-light
 cargo publish -p numerical-relativity-cluster
 cargo publish -p roemer
 ```
@@ -126,6 +130,8 @@ In `/home/ncn/git/NumericalSolutionWWW` (never edit inside `<!-- gen:… -->`):
 ## 6. After publishing
 
 - [ ] `cargo search numerical-relativity` and each crate's page show 0.12.0; docs.rs has built all six.
+- [ ] In an empty folder: `cargo install roemer --root /tmp/r012`, then `roemer extensions`, `roemer check` and
+      `roemer run` of the README's `first.toml`; `roemer` alone lists `cce`.
 - [ ] In a fresh virtual environment: `pip install roemer==0.12.0`, then `python -c "import roemer; print(roemer.version())"`.
 - [ ] The CI run of the tag is green, Clippy too.
 - [ ] The live Independent Verification pages checked (D51): version, no 'on the main branch, for 0.12' markers, 0.12's results and limitations present, counts adding up, statuses right, links working.

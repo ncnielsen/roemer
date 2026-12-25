@@ -16,8 +16,7 @@
 //! ([`Extension::register`], [`crate::run::registry`]): an initial-data kind, a top-level table that sets up physics (the
 //! matter on the boxes), an observer. `roemer extensions` lists them.
 //!
-//! `roemer` itself ships each of the repository's extensions behind a cargo feature
-//! (`cargo install roemer --features NAME`). Extensions are compiled in, not loaded at run time: Rust has no
+//! `roemer` itself has no extension. Extensions are compiled in, not loaded at run time: Rust has no
 //! stable binary interface, and compiled-in code keeps GPU support and results that are computationally equivalent
 //! (identical to the last bit).
 use std::path::Path;
@@ -26,7 +25,7 @@ use std::path::Path;
 /// whole run files the package does not read itself ([`Self::claims`], [`Self::check`], [`Self::run`]). An extension
 /// may do either or both.
 pub trait Extension: Sync {
-    /// Short name, as in the cargo feature that enables it (e.g. `"name"`).
+    /// Short name (e.g. `"my_project"`).
     fn name(&self) -> &'static str;
     /// One line: what it adds (`roemer extensions`).
     fn about(&self) -> &'static str;

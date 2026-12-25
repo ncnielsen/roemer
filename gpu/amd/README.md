@@ -1,6 +1,6 @@
 # Testing on an AMD card
 
-`test_day.sh` checks the computer, runs the short tests, then every GPU test and golden run, each compared with the
+`test_day.sh` checks the computer, runs the short tests, then every GPU test and regression test (called "golden" in the code: a saved run repeated, which must give exactly the same numbers), each compared with the
 processor to the last bit. It can be stopped at any time and goes on where it stopped; it writes one summary per session.
 
 ```

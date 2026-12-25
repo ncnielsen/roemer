@@ -57,6 +57,9 @@ Niels Christian Nielsen, the sole author; call him "the Author" in study texts.
   - D34: full test suites on iconia via `~/runs/suite.sh BRANCH` (CPU workspace suite minus the Python crate, and the
     emulated GPU suite `-p numerical-relativity-gpu --features emulate`; GPU hidden; status in
     `~/runs/suite_<branch>.status`). You may run it yourself for your branches now that you are on iconia.
+  - Golden set must stay unchanged unless the Author accepts a change: `solver/tests/golden_runs.rs` (20),
+    `gpu/tests/golden_gpu.rs` (19, emulated), `run_loop`, `legacy_fixtures`, `identity_v1_golden`,
+    `identity_v2_golden`, `fluid_options_golden`, registry tests.
 - Helpers you start: brief them with the goal, these rules, the branch, and "at most N threads" (iconia: 6–8 each,
   so 3–4 helpers fit beside a GPU run's needs), `CARGO_TARGET_DIR` inside their worktree.
 

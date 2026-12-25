@@ -6,63 +6,10 @@ set up, how to evolve it and what to measure. This chapter lists the keys it can
 > **Formats.** Format 3 describes any evolution the software can do (grids and refinement
 > levels, black holes, neutron stars, observers, one HDF5 output file); see [Format 3](#format-3)
 > below. If you're starting something new, that's the one you want. Format-2 files are read too, and
-> `roemer upgrade` rewrites them in format 3 ([From format 2](#from-format-2)). Format 1 is **frozen**: it keeps working for reproducing the
-> research project, but gets no new features; new runs use format 3. See [Format versions](#format-versions).
+> `roemer upgrade` rewrites them in format 3 ([From format 2](#from-format-2)). Files of formats 0 and 1
+> belong to older versions and are not read any more. See [Format versions](#format-versions).
 
-A format 1 run file is TOML with `format = 1` and five sections. Units: G = c = 1, so lengths and
-times are in the same unit L (for example, L = 1 m). The defaults are the baseline protocol of
-the research project, so a file only needs to say what differs from it.
-
-## `[grid]`
-
-| Key | Default | Meaning |
-|---|---|---|
-| `h` | wavelength/10 | Target grid spacing; the actual spacing makes the point count odd |
-| `half` | 11.0 | Half-width of the cubic box |
-| `t_end` | 24.0 | End time |
-| `eps_ko` | 0.05 | Kreiss–Oliger dissipation strength |
-| `radpower` | 4.0 | Fall-off power of the NewRad boundary correction; `"none"` for plain Sommerfeld |
-| `sample_every` | 4 | Full-state measurements every k steps (and on the last) |
-
-The time step is dt = h/4.
-
-## `[gauge]`
-
-| Key | Default | Meaning |
-|---|---|---|
-| `lapse` | `"1+log"` | `"1+log"`, `"harmonic"` or `"frozen"` |
-| `shift` | `"gamma-driver"` | `"gamma-driver"` or `"frozen"` |
-| `kappa1`, `kappa2` | 0.02, 0.0 | Z4c constraint damping |
-| `eta` | 2.0 | Gamma-driver damping; η times the coarsest time step (courant × spacing) must be at most 2, or the damping itself grows on the coarsest level: large grids need a smaller η (the run file is refused otherwise) |
-
-## `[observe]`
-
-| Key | Default | Meaning |
-|---|---|---|
-| `radii` | [8.0, 9.0] | Gravitational-wave extraction spheres |
-| `n_theta` | 12 | Gauss–Legendre nodes in θ on each sphere (2·n_theta in φ) |
-| `cap_cos` | 0.5 | Polar caps: \|cos θ\| > cap_cos (the pulses never cross them) |
-| `adm_radius` | 9.5 | Sphere for the ADM integrals and the volume measures |
-| `inner_radii` | [1.0, 2.0] | Small spheres for the angular-momentum integrals |
-| `komar` | false | Also record the Komar angular momentum and its Killing-defect term |
-
-All radii must lie at least 1 inside the box.
-
-## `[run]`
-
-| Key | Default | Meaning |
-|---|---|---|
-| `codes` | `["nonlinear"]` | `"nonlinear"` and/or `"linear"` |
-| `gpu` | false | Evolve on the GPU |
-| `integrator` | `"rk4"` | `"rk4"` or `"lsrk"` (low-storage, GPU only) |
-| `out_of_core` | off | RAM expansion: `"auto"` or a number of x-planes per slab (GPU + lsrk) |
-| `checkpoint_minutes` | 15.0 | Interval between checkpoints |
-
-## Run files without a `format` line
-
-```sh
-roemer-0.9/bin/roemer convert old.run      # writes old.toml
-```
+Units: G = c = 1, so lengths and times are in the same unit L (for example, L = 1 m).
 
 ## Format 3
 
@@ -238,7 +185,7 @@ xi = 6.0                 # the generalized Lorenz gauge's damping, 1/length (def
 w_max = 10.0             # IllinoisGRMHD's Lorentz factor cap after the recovery (default 10; 0: none)
 p_limits = true          # IllinoisGRMHD's 0.9 P_cold <= p (and p <= 100 P_cold at low density; default true)
 a_outer = "extrapolate"  # level 0's ghost A_i, Φ̃: "extrapolate" linearly (default, as IllinoisGRMHD), "gradient" or "fixed";
-                         # all but "gradient" leave a spurious field there (Magnetic fields)
+                         # all but "gradient" leave a spurious field there, without a message (Magnetic fields)
 ```
 
 `[fluid] mhd = true` adds a magnetic field kept divergence-free to round-off: the vector potential on
@@ -415,7 +362,7 @@ kind = "proca_star"
 kappa = 1.0                  # damping rate of the Gauss constraint (default 1)
 dr = 0.001                   # radial step of the equilibrium solve
 [[initial_data.star]]        # one table per star
-frequency = 0.9              # 0.8 < ω < 1, on the branch from the Newtonian limit; or central_potential = |Φ_c|
+frequency = 0.9              # 0.814 to 0.983, on the branch from the Newtonian limit; or central_potential = |Φ_c|
 position = [0.0, 0.0, 0.0]
 velocity = [0.0, 0.0, 0.0]   # a Lorentz-boosted star; speed below 0.9
 phase = 0.0                  # A = e^{−i(ωt + phase)} (f dt + i g dr)
@@ -533,7 +480,7 @@ moved); without it, a binary gets boxes around both black holes from the χ crit
 On the GPU the regrid goes through the processor (the state is copied to the processor at every regrid and back
 when the boxes changed); stepping stays on the GPU and the results are computationally equivalent to the processor's.
 
-**GPU.** `[device] kind = "gpu"` runs flat, puncture, neutron-star, XCTS, boson-star, Proca-star, generalized harmonic, scalar–Gauss–Bonnet and cosmological runs on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; the golden runs on the card include XCTS black holes, an XCTS star has no test there).
+**GPU.** `[device] kind = "gpu"` runs flat, puncture, neutron-star, XCTS, boson-star, Proca-star, generalized harmonic, scalar–Gauss–Bonnet and cosmological runs on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; the [regression tests](validation.md#the-regression-tests) on the card, which repeat saved runs and must give exactly the same numbers, include XCTS black holes; an XCTS star has no test there).
 Every observer, checkpoint and resume gives results computationally equivalent to the processor's. An extension's initial-data
 kinds run on the processor unless their entry declares GPU support. For stars on refinement trees, RAM expansion (`ram_expansion = "auto"`) pools
 the work arrays and lets a tree that is larger than the card keep its coarse boxes in host memory, with the same
@@ -557,14 +504,17 @@ energy and angular momentum
 - at infinity from each sphere alone, by the published formula that corrects both (Nakano et al. 2015, arXiv:1503.00718, for a hole without spin), at orders 1 and 2.
   Take the outermost sphere at order 2; the other spheres and order 1 show how far to trust it. The error grows with l and with the wavelength over R;
 - at infinity by a polynomial in 1/R of the given order, fitted across the radii at equal retarded time. Use radii spread over a factor of two or more and 20 or more
-  samples per period; a fit of order 2 enlarges every small error of the spheres.
+  samples per period; a fit of order 2 enlarges every small error of the spheres. **The default is order 2. For spheres as close as r = 30 to 50M and about 13 samples per period, `--order 1` is the safer choice for the waveform;** a `note:` says when
+  the samples are too few for order 2. On our equal-mass binary, recorded so, the (2,2) mode of Ψ₄ misses the catalogue's by 0.0008 at order 1 and by 0.0095 at order 2 (mismatch; read from an output of an older version, corrected as described below). The formula above does better than either.
 
 With `--out` you get a CSV of R ψ_lm and the strain R h_lm at infinity, by the polynomial, or with `--method formula` from the outermost sphere at order 2.
 Lines that begin with `note:` say what makes the numbers less certain: a wave that has not come and gone within the run (the integration takes
 the series as periodic), spheres that disagree at infinity, radii less than a factor of two apart, samples too coarse for the wave or for a fit of order 2, a gap in the samples, an ω₀ that lies
 high for the mode's spectrum, or a run too short for its radii, which then has no value by the polynomial. A sample that is not a number, a negative mass and a sphere inside the horizon are errors. The initial burst of the initial data is part of the energy. The output's attribute
 `psi4_vectors` names the angular vectors of its Ψ₄: `orthonormal` in the grid's metric. In an output without it they have unit length in the flat metric, and
-`roemer waves` divides by (1 + M/2r)⁴. The cut-off ω₀ of the fixed-frequency integration should
+`roemer waves` divides by (1 + M/2r)⁴. That factor, and the areal radius r (1 + M/2r)² used for every output, hold in isotropic coordinates; in the gauge of an evolved binary
+they are [about 1 % off at r = 30M](validation.md#psi4-finite-radius). Extrapolated from r = 30, 40 and 50 this makes an energy or angular momentum
+about 1 % wrong, and about 2 % for an output without the attribute. The cut-off ω₀ of the fixed-frequency integration should
 be below the signal's lowest frequency. By default it is a quarter of the (2,2) mode's mean frequency, or, when that
 mode stays below a tenth of the strongest one (a head-on collision along z, where only m = 0 radiates), a quarter of
 the strongest mode's.
@@ -799,4 +749,4 @@ policy for changes:
   reader.
 - **Results are not rewritten.** The copy of a run file stored with its results records what actually ran and
   stays in the format it was run with.
-- **Format 1 is frozen.**
+- **Formats 0 and 1** belong to older versions and are not read any more.

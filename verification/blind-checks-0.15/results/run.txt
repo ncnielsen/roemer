@@ -1,0 +1,49 @@
+commit of the runs (plan, criteria, code): 3baabd8f5fe035324cf9ee8c810edb506323dba5 2026-12-24T11:00:40+01:00
+started: 2026-12-24T11:00:40+01:00
+ended:   2026-12-24T14:25:26+01:00
+commit of the judge: 38ea7e3a0ca2eceef2627f303f616d001ed75fa7 2026-12-24T14:29:21+01:00, pushed 2026-12-24T14:29:38+01:00
+judged once: 2026-12-24T14:29:45+01:00
+computer: laptop, 11th Gen Intel(R) Core(TM) i7-1185G7 @ 3.00GHz, Debian GNU/Linux forky/sid, processor only, 3 processes of one thread each until 11:46, then 5, at nice 19, beside other work
+compiler: rustc 1.92.0 (ded5c06cf 2025-12-08)
+command: verification/blind-checks-0.15/run.sh FOLDER 3; 35 runs, each once, none stopped from outside; on standard error only the star program's search
+
+programs (sha256):
+6922aa7e7f930296cd65c6d1a761bd8922b7f6a88e8e56b1a792f45d5b9bc2a2  st
+589743c750d45ded218dd4995421b7889a38c73d05db0a7e13723169ffede171  dg
+
+outputs (sha256):
+4ac9614703c0bde74f5d1fb64ba13eb87515c3600e0e1d05adbdac6142d226ec  collapsing/gowdy-collapsing_3_ccz4_0.05_1_0.25_1000_specified.csv
+b3155e94b31a4cf4cc297b5c6fa04211dfe14cf406673bfd32520c59352c149c  collapsing/gowdy-collapsing_3_z4c_0.05_1_0.25_1000_specified.csv
+18074a0c2248fafa764cea2bee5ff80cd99f23c8dec3d49d81f7fc28c3c87d41  collapsing/gowdy-collapsing_6_ccz4_0.05_1_0.25_1000_specified.csv
+d80e3699f4c05ebb96b107c61bcef64f6ca3883b5920b49e9ff824f6fc58796c  collapsing/gowdy-collapsing_6_z4c_0.05_1_0.25_1000_specified.csv
+c3c9edeae598c8a4725c348ed93bf2668257b9c422e3195f88eb34cfeef18337  collapsing/gowdy-collapsing_8_ccz4_0.05_1_0.25_1000_specified.csv
+e4f94dab5271b34dcfff3d2ef409f9bd86dcf983abeda857f8cad4993164c2e9  collapsing/gowdy-collapsing_8_z4c_0.05_1_0.25_1000_specified.csv
+f5c4b8771bd61c625c9dc6b1a633657355811baf9817b74368d488da4f2b2ac3  stars/compact-BS1.csv
+ae36569b27de27581cf8c479bcf92eef6e9f017e0244d3d61c16e90f3e0a9c31  stars/compact-BS2.csv
+3726a1493c8fcfa41af27e6e600cb0a7ac69280a404bde2dcb51763bc3154dfa  stars/compact-BS3.csv
+4b4a732c5516f4c0ba9eeda35878c8cf1b525eed921a1ba0119c3a96e226a87e  stars/compact-PS1.csv
+21948277dd1676b8bbc2a80faf017fc20d6c98396d890c1266baaa00a5667db0  stars/compact-PS2.csv
+4951c17e8e6dd113338fec5d131bbb925e484a5b5efd72c0fb932d5cc80d948b  stars/compact-PS3.csv
+491fbcfe6470427b1ef53843a6ef2078fdd560060d61c6883e9eca99813c6047  stars/massive-I.csv
+6daea93a1417c20e9170197c340e2d7695e104d144bae58f86ede7c2adbd6b7b  stars/massive-II.csv
+a39f1374212af1cdd8d5dc7b4374d70b7d269ed983585bb824b3bb06bc154836  stars/mini-II.csv
+692b9cf503cf7b7077718e24ba576473c72c579536da4abe735f4120b1554733  stars/PS00.csv
+a220c7b90ad104d7fed9a59291df10a59fe51b7b3206f4075e809ae8c8660370  stars/PS0.csv
+51eab23fa4dd46e768026b84b05c501cfdbc27ce311c972db3db11342e4dd2fb  stars/solitonic-I.csv
+00b34b559472890db833020aad4fb342d36fbd33b37d25974429afe8b4a2a3df  stars/solitonic-II.csv
+84426ea8eec6f469a1cc327d1f031b95e119a7aa5f0b2a2d80de2a052ec3e317  waves/gauge-wave-0.03_4_z4c_0.02_0_0.25_666_puncture-ch_every=2.csv
+7efd607029e2d2e8308952fcc929d3e10a34076bf867067782fc69b950c2fdf7  waves/gauge-wave-0.03_8_z4c_0.02_0_0.25_666_puncture-ch_every=2.csv
+3be546c0aabcdd1b5537045623798fd22891382f0368f7eb996c2cb25a64091e  waves/gauge-wave-0.04_4_z4c_0.02_0_0.25_374_puncture-ch_every=2.csv
+0e8e0b4e31eb4ac3581fa25dc0f3b66b79ebee6b09cf36c551717658fa9cd2e3  waves/gauge-wave-0.04_8_z4c_0.02_0_0.25_374_puncture-ch_every=2.csv
+c1cc729ebef9f9f8023dd84692fa4974a0289ca38fe87c75b58113b4dbfe1102  waves/ref_0.03_400_666_2_plain.csv
+43e9770f965413d9c5ceef39786298ee5cb51492d538566bc9b917bbce30f0aa  waves/ref_0.03_400_666_2_shifted.csv
+0fb54d0b682f6659396d37cf40c6520b3dfad67ebd3b6f9be3f636b70f92beec  waves/ref_0.03_800_666_2_plain.csv
+430b9cb9bf5656f4bd88ba3741ba8ffe408fc1fdd133a4eb3e1d3e7dde07965e  waves/ref_0.03_800_666_2_shifted.csv
+9367549a7347fb2753579c580a60d393279c9013f8b79cbeb37d3b9ca0b9ddfb  waves/ref_0.04_400_374_2_plain.csv
+922dfbd883a05558f85a9b87e9fc0a61b298ad993f5c45305c970c6eee94926e  waves/ref_0.04_400_374_2_shifted.csv
+e93f1e115ada58ff2ac9c6c68e740b01f6c26d6a899ecead2bd4266012ff25a6  waves/ref_0.04_800_374_2_plain.csv
+f4168dcd59cbbefcfdc2b7bbce6c787d693117f9b64fd97568c407e775c1f1be  waves/ref_0.04_800_374_2_shifted.csv
+896931cf28dcbf64f84bcbdc7a5499ff81e1b7170b3d8e9b91ce3784882e1363  waves/shifted-gauge-wave-0.03_4_z4c_0.02_0_0.25_666_puncture-ch_every=2.csv
+7cc472dd2be57c8be071ef0d1fb248f42671a78949b35459d4ec9443bf4d1e8a  waves/shifted-gauge-wave-0.03_8_z4c_0.02_0_0.25_666_puncture-ch_every=2.csv
+81462dd12374723a9910b4aa52ea542527773d493df6e7f4bf1b84152e84b543  waves/shifted-gauge-wave-0.04_4_z4c_0.02_0_0.25_374_puncture-ch_every=2.csv
+22c05dcc5a64ffaa48f43392e29f06c95b5cbce1a41031249db274f8a6e6c90b  waves/shifted-gauge-wave-0.04_8_z4c_0.02_0_0.25_374_puncture-ch_every=2.csv

@@ -2,8 +2,6 @@
 //! table that puts matter on the boxes (its own matter type, or the built-in `Maxwell`), an initial-data kind (a
 //! toroidal electric field in flat space) and an observer (the field's energy and the divergence of E), and runs an
 //! ordinary format-2 file through `roemer`'s own program (`cli::main_with`): checked, run, stopped and resumed.
-//! This is the shape of an extension with new physics (a light pulse as initial data, the light budget as an
-//! observer, Maxwell matter on the tree).
 #![cfg(feature = "cli")]
 
 use roemer::cli::{extensions_listing, main_with, Extension, Registry};

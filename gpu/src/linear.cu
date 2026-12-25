@@ -1,6 +1,6 @@
 // The linear code on the GPU: Maxwell + linearized gravity in Lorenz gauge
 // (solver::linear::linear_rhs, Sommerfeld/NewRad band) and the map of its
-// metric to Z4c variables (the linear runner's to_adm followed by
+// metric to Z4c variables (to ADM variables, then as
 // Z4cGrid::fill_from_adm), so that the Weyl and sphere kernels of z4c.cu can
 // be applied. Compiled together with z4c.cu (shares coord, d1_axis,
 // somm_newrad, det6, inverse6, sym6 and the Z4c field indices). Same

@@ -33,8 +33,7 @@ use rayon::prelude::*;
 /// relative residual, so their solutions differ only at the level of the tolerance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PoissonMethod {
-    /// Plain conjugate gradients. Data recorded with it (run-file
-    /// format 1) uses this, so its results stay byte-identical.
+    /// Plain conjugate gradients.
     ConjugateGradient,
     /// Conjugate gradients preconditioned with one multigrid V-cycle of the
     /// 2nd-order Laplacian ([`crate::initial_data::multigrid`]); far fewer iterations. The default.

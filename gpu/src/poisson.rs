@@ -18,8 +18,8 @@
 //!   processor's own function;
 //! - the scalars α and β, and the stopping test, are computed on the host as on the processor.
 //!
-//! Only plain conjugate gradients ([`numerical_relativity::initial_data::poisson::PoissonMethod::ConjugateGradient`], which
-//! older results use) is on the card; the multigrid-preconditioned method stays on the processor.
+//! Only plain conjugate gradients ([`numerical_relativity::initial_data::poisson::PoissonMethod::ConjugateGradient`])
+//! is on the card; the multigrid-preconditioned method stays on the processor.
 
 use crate::device::{self, CudaFunction, CudaSlice, LaunchConfig, PushKernelArg};
 use crate::Gpu;

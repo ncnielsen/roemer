@@ -187,9 +187,12 @@ leave a spurious field there, with `a_outer = "extrapolate"`, the default, and w
 - **What happens (shown):** in runs of a star on one level, with the boundary 1.06 to 1.09 stellar radii from the centre, the spurious field with `"extrapolate"`, the default, grew until the run stopped (t = 306). With `"fixed"` it reached
   4 × 10⁻³ of the magnetic energy and did not keep growing. With `"gradient"` the same run went on to its end (t = 560) without growth, with 5 × 10⁻⁸ of the magnetic energy outside the star
   (finest spacing 0.5; `verification/frontier-bns/results/magnetised_star`). In a small test, a gas at rest without a field, `"gradient"` leaves only rounding errors.
-- **What to do:** keep the matter and its field well inside the box. A boundary farther from the star than light travels during the run is safe. If the boundary must be near, use `a_outer = "gradient"`. The energy
-  far outside the star shows whether a field has appeared.
-- **What `"gradient"` has not been used for yet:** a run on a real card, a star on refined grids over a long time, a binary. So it is not the default.
+- **Without a message:** a star of 1.755 solar masses on one level, with the default and the boundary 1.17 stellar radii from the centre (spacing 0.25), ran to t = 560 as if all were well. The field outside the star, nearly all of it in the outermost three cells of the grid, then held
+  1.5 % of the magnetic energy; it passed 10⁻⁶ at t = 444 and 10⁻⁴ at t = 528. That this boundary is the cause is likely, not shown for this star.
+- **What to look for:** a field in the outermost cells of level 0, where there should be none, that grows from one output to the next. `kind = "fields"` with `fields = ["b2", "rho"]`, `levels = [1]` (this observer counts the levels from 1, the coarsest) and a `plane` through the star shows it.
+  Compare the largest `b2` within three cells of the edge with that inside the star. The series `magnetic` gives only the total energy and the largest field, which hide it while it is small.
+- **What to do:** keep the matter and its field well inside the box. A boundary farther from the star than light travels during the run is safe. If the boundary must be near, use `a_outer = "gradient"`.
+- **What `"gradient"` has not been used for yet:** a long run on a real card (a short test gives the processor's values on an RTX 4090 and on an RX 9070 XT), a star on refined grids over a long time, a binary. So it is not the default.
 - **With a distant boundary:** in the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes.
 - **Open:** a longer run, or one with more matter at the boundary, has not been examined.
 

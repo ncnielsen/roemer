@@ -58,7 +58,7 @@ pip install --no-index --no-deps target/wheels010/roemer-0.10.0-py3-none-any.whl
 python -m pytest python/tests
 ```
 
-**Not `maturin build --sdist`:** with maturin 1.16.0 that leaves the two optional extension crates out of
+**Not `maturin build --sdist`:** with maturin 1.16.0 that leaves optional path crates out of
 the source distribution, which then does not build. `maturin sdist` includes them (checked 20 Dec: the source unpacked
 on its own passes `cargo check --locked`).
 
@@ -79,6 +79,11 @@ git tag -a v0.10.0 -m "Roemer 0.10.0: magnetic fields and neutrinos" && git push
 ```
 
 Once more before the first real one, all six verified against each other without uploading (passed 20 Dec, cargo 1.92):
+
+```sh
+cargo publish --dry-run -p numerical-relativity -p numerical-relativity-gpu \
+    -p numerical-relativity-cluster -p roemer
+```
 
 Crates, **in this order** (each needs the ones before it on the index; `cargo publish` waits until a crate is there):
 
@@ -119,13 +124,16 @@ In `/home/ncn/git/NumericalSolutionWWW` (never edit inside `<!-- gen:… -->`):
       out-of-core trees, run-file format 3; magnetic fields marked as not validated against a published merger.
 - [ ] `data/roadmap.json`: the milestones' statuses ("merged for 0.10" → done) and `versions` lists.
 - [ ] `data/verification.json`: the two failed criteria among the known failures. `data/studies.json`: the frontier study.
+- [ ] `get-started.html`: the GPU key is `[device] kind = "gpu"`.
 - [ ] `./deploy.sh --dry-run` (facts, build, guide, link check), then `./deploy.sh`.
 
 ## 6. After publishing
 
 - [ ] `cargo search numerical-relativity` and each crate's page show 0.10.0; docs.rs has built all six.
+- [ ] In an empty folder: `cargo install roemer --root /tmp/r010`, then `cargo install --list --root /tmp/r010` (0.10.0),
+      `roemer extensions`, `roemer check` and `roemer run` of the README's `first.toml`.
 - [ ] In a fresh virtual environment: `pip install roemer==0.10.0`, then `python -c "import roemer; print(roemer.version())"`.
 - [ ] releases.html, roadmap.html, software.html and docs/validation.html look right; the CI run of the tag is green.
-- [ ] `HANDOVER.md`: 0.10.0 published, six crates. The log in `roadmap_progress.md`. `[Unreleased]` stays empty for 0.11.
+- [ ] `HANDOVER.md`: 0.10.0 published. The log in `roadmap_progress.md`. `[Unreleased]` stays empty for 0.11.
 - [ ] GitHub release for the tag only if the Author asks for one (none was part of 0.9.3).
 - [ ] Rerun the binary with the corrected initial field (the Author, 20 Dec 2026), and report G2 and G4 again.

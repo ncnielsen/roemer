@@ -3237,7 +3237,7 @@ mod z4c_tests {
         }
     }
 
-    /// GP4: speed of the Z4c right-hand side on the fine grid (n = 149), and of a full RK4 step
+    /// GP4: speed of the Z4c right-hand side on a grid of n = 149, and of a full RK4 step
     /// (NewRad band) before and after fusing the stage updates into the right-hand side (roadmap 3v-d).
     #[test]
     fn gpu_z4c_rhs_throughput() {
@@ -3300,7 +3300,7 @@ mod z4c_tests {
 }
 
 // ---------------------------------------------------------------------------
-// Module 6: the linear code (linear partner)
+// Module 6: the linear code
 // ---------------------------------------------------------------------------
 
 /// CUDA source of the linear code (compiled together with [`Z4C_SRC`]).
@@ -3316,7 +3316,7 @@ pub(crate) const LIN_NF: usize = 26;
 
 /// The linear code on the GPU: `numerical_relativity::spacetime::linear::linear_step_rk4` (Sommerfeld
 /// or NewRad band, EM source, no current), and the map of its metric to Z4c
-/// variables (as the linear runner), held in [`Self::z`], whose Weyl
+/// variables, held in [`Self::z`], whose Weyl
 /// and sphere kernels then give Ψ₄. The evolution is bitwise equal to the CPU;
 /// the Z4c image differs only through `pow` in χ = det(γ)^(−1/3) (CUDA's and
 /// the CPU's libm), at round-off.
@@ -3734,7 +3734,7 @@ mod linear_tests {
         assert!(nz > 1000 && res[0] == res[1]);
     }
 
-    /// The CPU map of the linear runner (copied, as that closure is private).
+    /// The same map on the processor.
     fn cpu_z4c_image(lin: &LinearGrid) -> numerical_relativity::spacetime::z4c_grid::Z4cGrid {
         use numerical_relativity::spacetime::linear::{sym_index, OFF_H, OFF_P};
         let (n, h) = (lin.n(), lin.h());

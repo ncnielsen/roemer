@@ -189,7 +189,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, wh
                 data_checked: false,
             })
         }
-        None => Err(("run_file", not_format_2(text, extensions.is_empty()))),
+        None => Err(("run_file", not_format_2(text))),
     }
 }
 
@@ -198,17 +198,8 @@ pub fn check_text(text: &str, name: &str) -> Result<String, String> {
     check_info(text, name, false, available_memory_gb(), roemer::cli::why_no_gpu).map(|c| format!("{}: {}", c.format, c.description)).map_err(|(_, e)| e)
 }
 
-fn not_format_2(text: &str, no_extensions: bool) -> String {
-    format!(
-        "not a run file of format 3 or 2 (`format = 3`), and no extension reads it{}",
-        if !text.lines().any(|l| l.trim_start().starts_with("format")) && text.lines().any(|l| l.contains('=')) {
-            ". A file without `format = …` is not a run file of this program"
-        } else if no_extensions {
-            ". Run files of format 1 are not read"
-        } else {
-            ""
-        }
-    )
+fn not_format_2(text: &str) -> String {
+    format!("not a run file of format 3 or 2 (`format = 3`), and no extension reads it{}", roemer::cli::older_format(text))
 }
 
 /// The device a run uses: `requested` (None: the run file's `[device] kind`), with "gpu" from the file
@@ -315,7 +306,7 @@ pub fn run_file_of(text: &str, name: &str) -> Result<(RunFile, Arc<Registry>), F
             "run_file",
             format!(
                 "{name}: {}; run files of extensions are run with the roemer program",
-                if ext.iter().any(|p| p.claims(text)) { "an extension's run file, not format 3 or 2".to_string() } else { not_format_2(text, ext.is_empty()) }
+                if ext.iter().any(|p| p.claims(text)) { "an extension's run file, not format 3 or 2".to_string() } else { not_format_2(text) }
             ),
         ));
     }

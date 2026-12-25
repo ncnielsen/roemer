@@ -224,6 +224,7 @@ index 296e07d9..6226000f 100644
 -    "implemented": true
 +    "status": "works today",
 +    "test": "gpu_ctt_matches_cpu",
++    "note": "TO FILL: on a Radeon RX 9070 XT, December 2026. For electromagnetic initial data, in the library. Other data are solved on the processor, once per run.",
 +    "partly": true
     },
     "out_of_core": {

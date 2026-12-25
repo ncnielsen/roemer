@@ -16,7 +16,7 @@ exclude = ["tests/golden_gpu.rs", "tests/golden_cards.rs", "tests/golden_compute
 
 [dependencies]
 rayon = "1"
-numerical-relativity = { path = "../solver", version = "0.14.0", features = ["internals"] }
+numerical-relativity = { path = "../solver", version = "0.15.0", features = ["internals"] }
 cudarc = { version = "0.19", default-features = false, features = ["std", "cuda-12040", "driver", "nvrtc", "dynamic-loading"] }
 libloading = { version = "0.8", optional = true }
 

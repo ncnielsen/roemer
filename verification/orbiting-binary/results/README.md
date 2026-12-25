@@ -113,7 +113,8 @@ such choices by a few M. Open: runs with κ₁ = 0 and with the paper's form of 
 
 ## The waveform against the catalogue (2g-c, 14 Dec 2026)
 
-The (2,2) mode of the three runs (`binary_r1*_waves.csv`: extrapolated to infinity from r = 30, 40, 50 at order 2;
+The (2,2) mode of the three runs (`binary_r1*_waves.csv`: extrapolated to infinity from r = 30, 40, 50 at order 1
+*(corrected 24 Dec 2026: "order 2" stood here, wrongly; see "The order of the extrapolation" below)*;
 strain by fixed-frequency integration, ω₀ ≈ 0.067) against SXS:BBH:1132 (equal mass, no spins; catalogue v3.0,
 Lev4, extrapolated N = 2; reference mass ratio 1.000, spins < 2·10⁻⁷, eccentricity 2.7·10⁻⁵, 53.4 orbits, remnant
 0.95161 M, χ = 0.68643). Units: M = M₁ + M₂ = 1.010 (our individual horizon masses at t = 10–100 are 0.5048, 0.5050,
@@ -145,6 +146,25 @@ damping rate to 1.5–5% at every resolution (a 16 M fit window: rough). The pha
 the last 100 M at the two finer resolutions (0.16 rad coarse); a common bump of ~0.05 rad 60 M before the peak, the same at all three resolutions, is a difference
 of the binaries (Bowen–York data with its eccentricity and junk, against SXS's quasi-circular inspiral), not of
 resolution.
+
+<a id="order"></a>**The order of the extrapolation decides the mismatch (24 Dec 2026).** The text above said order 2 until today. The stored files are of order 1: fitted again from the recorded spheres,
+order 1 gives the M/48 file with the factor 0.9997 and a difference of 0.08 %, order 2 differs by 14 %. The mismatch of Ψ₄ (2,2) with the catalogue, same window, same tool, the mark of soft check 2 being 10⁻³:
+
+| | M/32 | M/38 | M/48 |
+|---|---|---|---|
+| as stored (order 1, before the angular vectors of Ψ₄ were mended) | 3.5e-3 | 1.7e-3 | **8.5e-4** |
+| order 1, the program of 0.15 | 3.1e-3 | 1.6e-3 | 7.8e-4 |
+| order 2, **the default of `roemer waves`** | 0.10 | 2.5e-2 | **9.5e-3, outside the mark** |
+| the published formula from the outermost sphere (`--method formula`) | 7.2e-4 | – | 4.7e-4 |
+
+The program notes at order 2 that these records are too sparse for it: 13 samples per period at the peak, where 20 or more are needed; and at either order that the outermost radius is less than twice the innermost.
+
+*Was the order fixed before the mismatch was known?* From the repository's history:
+- Order 1 was in use, and written down, before this comparison was made. The first binary's notes give "extrapolated (order 1)" (0bdda723, 13 Dec, 11:34), the notes on R1 the command `nr-run waves binary_r1.h5 --mass 1.01 --order 1` (79b1aca3, 13 Dec, 16:04). The default was order 2 already then, so order 1 was chosen on purpose.
+- The three stored files date from 13 Dec (72ef24da, 20:41; e9b3bc11, 21:59) and have not changed since. The mismatch of Ψ₄ first appears on 14 Dec, 13:30 (2d3db573).
+- The marks came later (4280f236, 23 Dec), with 8.5e-4 known. They name the stored file, not its order; its order was then described wrongly here. So the mark was not fixed for order 1 knowingly.
+- For these reasons soft check 2 is in progress since 24 Dec 2026 (D89); a run of another binary decides, its method and criteria fixed before anyone knows the answer.
+- **It cannot be told** why order 1 was chosen, nor whether order 2 was tried and compared with the catalogue before. On 13 Dec the strain, not Ψ₄, had already been compared at order 1. No text before 24 Dec 2026 gives a mismatch at order 2.
 
 **The strain does not converge, and should not be read as a test of the evolution.** Its mismatch is 1.7e-2 at all
 three resolutions and its frequency at the peak 6% low: our strain is the double time integral of about 225 M of Ψ₄ that

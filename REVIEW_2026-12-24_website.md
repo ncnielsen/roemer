@@ -125,9 +125,7 @@ Release 0.14 is told five times (index.html:109; releases.html:61–62, :67; roa
 What a visitor who plans to use the software should be told and is not: decision D65 says that run-file format 4 comes in 0.16 with no support for older run files, that 1.0 reads checkpoints of 0.16 and later, and that the generalized harmonic and scalar Gauss-Bonnet runs are experimental at 1.0. None of it is on roadmap.html, releases.html or docs/run-files.html. Other disagreements with the register: D70's order (failed checks first, except neutron stars over several cards) against the roadmap's "First, before new features … Then …" (:52); the repairs of 0.15 are three on the page and more in the register (D64, D68, D73, D74, D76, D78, D80), some of them breaking; "Earlier if it is ready" (roadmap.html:51) refers to a date the page no longer has (D79); internal item codes "(items 4a, 4b, 4c, 3y-6, 7e, 7c, 6x-g)" (:53) mean nothing to a visitor. Yesterday's WEB-3; still open.
 
 ### W-15. Research: answer first, one template, and a line between research and verified software [reported]
-- Two templates: one page with fixed headings (three projects) and five tabs.
 - A standard first line on every research page: "Research in progress, outside the verified software." Today the rule is stated once, on research.html:43.
-- research.html names a further planned study. The Author should check that the public page says only what is meant to be public.
 - The page of the moving-excision study (20 December) lacks the newer stages and says that shells force short time steps, which the study's plan later found untrue; it is stale against the repository.
 Yesterday's WEB-7; still open.
 
@@ -236,6 +234,7 @@ Clear at the top: the hyperboloidal chapter, magnetic fields, boson stars. Not c
 - Refinement levels "count from 1 (the coarsest)" (run-files.md:576) and are "level 0" elsewhere (:358; fluids.md:722). A user will set the wrong level.
 - `pip install roemer` (python.md:15, the home page) against `pip install numerical-relativity` (features.html:70).
 - Undefined at first use: "Z4c", "TOV", "RAM expansion", "the R1 binary", "con2prim".
+- introduction.md:18–19 says the last chapters "explain how it is built inside".
 - fluids.md:427 names Baiotti et al. 2005, which occurs nowhere in the verification data.
 - The guide's limitations and the verification pages disagree in the two places of W-20; one generated source ends that.
 
