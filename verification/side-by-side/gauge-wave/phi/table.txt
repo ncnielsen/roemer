@@ -1,0 +1,41 @@
+z4c: with chi the solver's table, 3 crossings: the same
+z4c, 100 points: with chi the stored run to its end: the same
+z4c, 200 points: with chi the stored run to its end: the same
+z4c: with phi, H at t = 1: 6.896e-08 (200), 4.313e-09 (400): order 4.00: passed (limit 3.5)
+bssn: with chi the solver's table, 3 crossings: the same
+bssn, 100 points: with chi the stored run to its end: the same
+bssn, 200 points: with chi the stored run to its end: the same
+bssn: with phi, H at t = 1: 5.449e-07 (200), 3.426e-08 (400): order 3.99: passed (limit 3.5)
+
+BSSN, range of the lapse to t = 60 against the other code, largest difference; time at which the largest lapse is below 0.5
+  100 points, chi            : 1.08e-03; 144.25; ends 148
+  100 points, phi            : 3.66e-04; 143.25; ends 146.75
+  100 points, phi, trace out : 5.16e-05; 141.75; ends 145.5
+  200 points, chi            : 7.02e-05; 142.5; ends 144.5
+  200 points, phi            : 1.88e-05; 141.75; ends 143.75
+  200 points, phi, trace out : 6.19e-06; 141.25; ends 143.25
+  phi, trace out, 200 points: 0.09 of chi: NEARER (limit 0.5)
+
+judge.py of ../algebraic: on = phi, off = chi
+off, Z4c, 100 points against the stored run to t = 60: equal in all printed digits
+off, Z4c, 200 points against the stored run to t = 60: equal in all printed digits
+
+z4c
+  100 points, off: collapse 160.00; H 20 to 60: 3.149e-05; growth 60 to 100: 0.0455; to t = 60 at most det - 1 2.6e-04, trace 1.1e-05; ends 169.25
+  100 points, on : collapse 156.25; H 20 to 60: 3.224e-05; growth 60 to 100: 0.0522; to t = 60 at most det - 1 2.6e-04, trace 1.1e-05; ends 161
+  200 points, off: collapse 146.25; H 20 to 60: 2.519e-06; growth 60 to 100: 0.0820; to t = 60 at most det - 1 1.2e-05, trace 7.3e-07; ends 148.5
+  200 points, on : collapse 144.50; H 20 to 60: 2.548e-06; growth 60 to 100: 0.0907; to t = 60 at most det - 1 1.2e-05, trace 7.2e-07; ends 146.5
+  collapse: on - off -3.75, -1.75; between the grids 13.75: no effect
+  size of the error: on/off 1.024, 1.012; between the grids a factor 12.5: no effect
+  growth of the error: on - off +0.0067, +0.0088; between the grids 0.0365: no effect
+  range of the lapse to t = 60: on - off at most 1.04e-04; between the grids 4.92e-03: no effect
+
+bssn
+  100 points, off: collapse 144.25; H 20 to 60: 4.097e-03; growth 60 to 100: 0.0621; to t = 60 at most det - 1 2.6e-04, trace 1.1e-05; ends 148
+  100 points, on : collapse 143.25; H 20 to 60: 4.098e-03; growth 60 to 100: 0.0619; to t = 60 at most det - 1 2.6e-04, trace 1.1e-05; ends 146.75
+  200 points, off: collapse 142.50; H 20 to 60: 3.491e-04; growth 60 to 100: 0.0853; to t = 60 at most det - 1 1.2e-05, trace 7.3e-07; ends 144.5
+  200 points, on : collapse 141.75; H 20 to 60: 3.493e-04; growth 60 to 100: 0.0853; to t = 60 at most det - 1 1.2e-05, trace 7.3e-07; ends 143.75
+  collapse: on - off -1.00, -0.75; between the grids 1.75: no effect
+  size of the error: on/off 1.000, 1.001; between the grids a factor 11.7: no effect
+  growth of the error: on - off -0.0002, -0.0001; between the grids 0.0232: no effect
+  range of the lapse to t = 60: on - off at most 5.65e-05; between the grids 6.12e-03: no effect
