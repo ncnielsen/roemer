@@ -75,8 +75,8 @@ the out-of-core trees port. D30 convergence tests: second set merged; first set 
 | Branch | Item | State 06:30 | Next |
 |---|---|---|---|
 | `feat/gh-excision` | 7b generalized harmonic (chosen to extend to scalar–Gauss–Bonnet in modified harmonic gauge) + 2n excision | a laptop helper is working on it, not yet pushed | when pushed: suites here; then **5k scalar–Gauss–Bonnet** on top (East & Ripley arXiv:2011.03547; Kovács & Reall arXiv:2003.08398), convergence tests + a paper reproduction (D33) |
-| `feat/cosmology` | 7g FLRW, tensor modes (orders 3.9–4.0), FLRW exterior (experimental) | done, pushed (5073c8b), suite queued | **D33: the papers' spectra at 256³ on the 4090** (arXiv 2612.13329 / 2612.13345, Fig. 1) when the GPU is free |
-| `feat/cce` | 2m Cauchy-characteristic extraction (0.12) | a laptop helper is working on it; pushed at cf86706 | suites here; then superradiance and hyperboloidal (experimental) after 0.11's excision |
+| `feat/cosmology` | 7g FLRW, tensor modes (orders 3.9–4.0), FLRW exterior (experimental) | done, pushed (e82dc0d), suite queued | **D33: the papers' spectra at 256³ on the 4090** (arXiv 2612.13329 / 2612.13345, Fig. 1) when the GPU is free |
+| `feat/cce` | 2m Cauchy-characteristic extraction (0.12) | a laptop helper is working on it; pushed at 69239fa | suites here; then superradiance and hyperboloidal (experimental) after 0.11's excision |
 
 Ask the main session (via the coordination file) before taking over a branch a laptop helper is still writing.
 
