@@ -63,7 +63,7 @@ GRChombo, GRTeclyn, ExoZvezda, GRDzhadzha, GRFolres, AthenaK, AsterX, engrenage,
 
 ### What this session therefore does not write for Roemer
 
-1. **The outer boundary of the spacetime.** One thing is older: the test with power 3 in place of 1 and its patch (branch `diag/star-drift-0.14`, commit 7f441b1b, 24 December 08:09) came from our own analysis, about five hours before the other code was fetched. It may be used as it stands; anything further is for another writer.
+1. **The outer boundary of the spacetime.** One thing is older: the test with power 3 in place of 1 and its patch (branch `diag/star-drift-0.14`, commit 3d4bc345, 24 December 08:09) came from our own analysis, about five hours before the other code was fetched. It may be used as it stands; anything further is for another writer.
 2. **Dissipation, damping and the imposing of the algebraic conditions** in the Z4c step.
 3. **Floors and the treatment of thin matter at a star's surface**, and limits on the recovered variables.
 4. **Initial data of a star** and its interpolation to the grid.
@@ -82,8 +82,8 @@ Entered at the laptop session's word, 24 December, 22:45.
 
 | Who | Read | Does not write |
 |---|---|---|
-| The laptop session | GR-Athena++: took part on 23 December in comparing one term of its Ricci tensor with ours (commit 0b0db7b7); planned with the notes of the iconia session | that term, the outer boundary, the reconstruction |
-| The helper who wrote the tracing tools (20810499) | no other code's source | – |
+| The laptop session | GR-Athena++: took part on 23 December in comparing one term of its Ricci tensor with ours (commit 66f54820); planned with the notes of the iconia session | that term, the outer boundary, the reconstruction |
+| The helper who wrote the tracing tools (d18d3d43) | no other code's source | – |
 
 The third party who checks the table of differences will be a new helper who has read no other code; named when a writer is needed.
 

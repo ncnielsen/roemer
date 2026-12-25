@@ -1,6 +1,6 @@
 # Known against planted: the tracer's answer
 
-24 December 2026, run once at commit 5e2c8af2. Criteria: [PLAN_READ_ET.md](PLAN_READ_ET.md). The whole output: [answer_known_planted.txt](answer_known_planted.txt).
+24 December 2026, run once at commit 8a214fe3. Criteria: [PLAN_READ_ET.md](PLAN_READ_ET.md). The whole output: [answer_known_planted.txt](answer_known_planted.txt).
 
 | | Answer | Criterion |
 |---|---|---|
@@ -33,6 +33,6 @@ So the plant looks like dissipation times 0.510, **a value of 0.0102**. This is 
 
 ## The hidden value
 
-Opened by the one who hid it on 24 December, after the answer (40a40958) and the estimate (c7f913cf) were pushed: **0.0102**, in place of 0.02. It was the only line that differed between the two input files. The estimate is right to every digit given.
+Opened by the one who hid it on 24 December, after the answer (3bfff578) and the estimate (aaaeb682) were pushed: **0.0102**, in place of 0.02. It was the only line that differed between the two input files. The estimate is right to every digit given.
 
 **This is no pass.** The estimate was made after the miss, by looking at what was left over. What it shows: the tool's numbers were right, and its rule for naming a part fails when a second, small difference between the codes lies on top. A new version of that rule needs a new hidden setting.

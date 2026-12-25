@@ -1,6 +1,6 @@
 # Naming parts: the proof on our own plants
 
-## First version (a8c8b5bc), 25 December 2026: **not passed, 34 of 36**
+## First version (f916af4b), 25 December 2026: **not passed, 34 of 36**
 
 Sealed draws, run once. Criteria: [PLAN_PARTS.md](PLAN_PARTS.md). Every case: [parts_first.json](parts_first.json). **No wrong name.** Every "nothing" (4), every single part (10), every setting outside the list (3), the start and the time step were right. Two cases said too little:
 
@@ -11,7 +11,7 @@ Sealed draws, run once. Criteria: [PLAN_PARTS.md](PLAN_PARTS.md). Every case: [p
 
 As the plan says, this version is not used for the hidden trial.
 
-## Second version (a726591a), 25 December 2026: **passed, 36 of 36**
+## Second version (14544fce), 25 December 2026: **passed, 36 of 36**
 
 New sealed draws, run once. Every case: [parts_second.json](parts_second.json). SHA-256 of the draws `73f318bc371a9861ea089294f1b0fafd57f74000bd6eba1fefa6a50d684900a5`, of the answers `4cb8e79e2ef10c82e153878f38c25e48f081abb8c5222969962691eb5958542f`.
 
@@ -32,7 +32,7 @@ New sealed draws, run once. Every case: [parts_second.json](parts_second.json). 
 
 ## The second hidden trial, in the other code, 25 December 2026: **missed**
 
-The setting was drawn by a computer (nothing, one, two, or one outside the list) and sealed; the one who planted it had not looked either. The tool's answer (0f51b30f, [answer_hidden2.txt](answer_hidden2.txt)) was committed at 00:58, the seal opened after 01:00.
+The setting was drawn by a computer (nothing, one, two, or one outside the list) and sealed; the one who planted it had not looked either. The tool's answer (d13feca2, [answer_hidden2.txt](answer_hidden2.txt)) was committed at 00:58, the seal opened after 01:00.
 
 | Planted | Answer | By PLAN_PARTS.md, part 2 |
 |---|---|---|
@@ -45,7 +45,7 @@ What the rule lacks, then, is that a *kind* of setting may have several forms. W
 
 ## The third hidden trial, in the other code, 25 December 2026: **met**
 
-The tool frozen in 55ce4d1c, run once. Its answer ([answer_hidden3.txt](answer_hidden3.txt)) was committed at 02:28 (ab06716d); the seal was opened at 02:30. The kind and the settings were drawn by a computer, and the one who planted them had not looked.
+The tool frozen in cb09a5aa, run once. Its answer ([answer_hidden3.txt](answer_hidden3.txt)) was committed at 02:28 (49f04b54); the seal was opened at 02:30. The kind and the settings were drawn by a computer, and the one who planted them had not looked.
 
 | Planted: two settings | Answer | By PLAN_PARTS.md and PLAN_FORMS.md, part 2 |
 |---|---|---|

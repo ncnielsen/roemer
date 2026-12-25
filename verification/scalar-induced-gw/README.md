@@ -71,7 +71,7 @@ best published ones.
 - The runs with seed 1 do not count for it. They were known to lie 0.7 % and 3.3 % below these curves when the criterion was chosen. Their miss
   against the N = 256 curve stays.
 
-**Result: both runs meet the new criterion; not judged yet (D90)** (20 December 2026, RTX 4090, git 52fe2fb, about 65 minutes each; peaks in the shell k/k⋆ = 1.15).
+**Result: both runs meet the new criterion; not judged yet (D90)** (20 December 2026, RTX 4090, git a7668a5, about 65 minutes each; peaks in the shell k/k⋆ = 1.15).
 
 | A_ζ | Peak (seed 2) | Paper, N = 1024 | Difference | Allowed | | Against the paper's N = 256 (old criterion) |
 |---|---|---|---|---|---|---|
