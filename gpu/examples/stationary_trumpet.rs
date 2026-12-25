@@ -202,7 +202,7 @@ fn against_the_reference(slice: &Trumpet) -> Anything<(f64, f64)> {
     Ok(mine.iter().zip(&theirs).fold((0.0, 0.0), |m: (f64, f64), (p, q)| (m.0.max((p.0 - q[0]).abs()), m.1.max((p.1 - q[1]).abs()))))
 }
 
-/// The box and the spacing of the finest box of the run "low" (n = 65) and of the run "high" (n = 129).
+/// The box and the spacing of the finest box of the run "low" (n = 65) and of the run "high" (n = 129); n = 193: the same box with M/64.
 fn finest_box(slice: &Trumpet, n: usize) -> (Z4cGrid, [f64; 3]) {
     let h = 3.0 / (n - 1) as f64;
     let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
@@ -287,10 +287,15 @@ fn accept() -> Anything<bool> {
     for (q, name) in NORMS.iter().enumerate() {
         all &= falls(&format!("5. {name}"), low[q], high[q]);
     }
-    let (low, high) = (rates(&slice, 65, Shift::gamma_driver(ETA)), rates(&slice, 129, Shift::gamma_driver(ETA)));
-    for ((name, most, rms), (_, most2, rms2)) in low.into_iter().zip(high) {
-        all &= falls(&format!("6. largest rate of change, {name}"), most, most2);
-        all &= falls(&format!("6. rms rate of change, {name}"), rms, rms2);
+    // reported between M/21.33 and M/42.67, where the largest rate of At was missed; required between M/42.67 and M/64 (PLAN.md, its last section)
+    let [low, high, finer] = [65, 129, 193].map(|n| rates(&slice, n, Shift::gamma_driver(ETA)));
+    for ((l, h), f) in low.iter().zip(&high).zip(&finer) {
+        let name = l.0;
+        for (norm, l, h, f) in [("largest", l.1, h.1, f.1), ("rms", l.2, h.2, f.2)] {
+            let (coarse, order) = ((l / h).log2(), (h / f).ln() / 1.5f64.ln());
+            let text = format!("6. {norm} rate of change of {} for r > 0.5M: {l:.3e}, {h:.3e}, {f:.3e} at M/21.33, M/42.67, M/64; order {coarse:.2} (reported), then {order:.2}, wanted 3.5", name);
+            all &= say(order >= 3.5, text);
+        }
     }
     println!("{}", if all { "the initial data are accepted" } else { "the initial data are NOT accepted" });
     Ok(all)

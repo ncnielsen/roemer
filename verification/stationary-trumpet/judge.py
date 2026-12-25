@@ -6,7 +6,8 @@
 The axis. The hole lies half a finest cell off the grid in x, y and z. The measures take the points with y = z = 0, which on every box are the
 nearest ones to the line through the hole along x (on the finest box four lines are equally near; this is the one all boxes share). They lie 0.71
 finest cells beside that line. So r is the true distance of a point from the hole, sqrt((x - x_h)^2 + 2 (h/2)^2), and every exact value is taken at
-that r. The exact conformal metric is flat, so gt_xx = 1 holds there as on the line.
+that r. The exact slice is that of PLAN.md's change of 25 December 2026, in the coordinates in which the shift is at rest (exact_slice.py). There gt_xx
+is not 1: it is q^(4/3) n^2 + q^(-2/3) (1 - n^2), n being the x component of the unit vector from the hole to the point.
 Each radius is taken from the finest box that has it, without the four points next to each face of a box.
 Values between points: the difference from the exact slice is interpolated (cubic, four points), not the value, so the exact slice gives no error.
 Both sides of the hole are used: the largest of both, or the mean of both."""
@@ -17,12 +18,14 @@ import tomllib
 
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))      # (python3 -I leaves it out)
+import exact_slice  # noqa: E402
+
 ALLOWED, ORDER = 0.0012, 3.0                    # criteria a and b
-HORIZON, FAR = 0.83, 100.0                      # the axis of criterion a, in M
+FAR = 100.0                                     # the axis of criterion a: from the horizon to here, in M
 END, MEAN = 50.0, (300.0, 400.0)
 MARGIN = 4                                      # points next to a face of a box that are not used
 FLOOR = 1e-5                                    # the edges: a smaller difference does not count
-C2 = (3 + math.sqrt(10)) ** 3 * math.exp(3 - math.sqrt(10)) / 128
 FIELDS = ("alpha", "chi", "K", "gt_xx", "gt_xy", "gt_xz", "gt_yy", "gt_yz", "gt_zz")
 
 
@@ -30,47 +33,14 @@ class Missing(Exception):
     pass
 
 
-# --- the exact slice (Hannam et al. 2008, Eqs. 34, 39, 43 and 51 to 58; mass 1), written apart from the program of the initial data ---------------
-def lapse(s):
-    """The larger solution of a^2 = 1 - 2 s + C^2 e^a s^4, s = 1/R, for R > 1.6: Newton from above."""
-    a = np.ones_like(s)
-    for _ in range(80):
-        e = C2 * np.exp(a) * s**4
-        step = (a * a - 1 + 2 * s - e) / (2 * a - e)
-        a = a - step
-        if np.abs(step).max() < 1e-15:
-            break
-    return a
+# --- the exact slice at rest: exact_slice.py, written apart from the program of the initial data ----------------------------------------------------
+R_HORIZON = exact_slice.horizon()                    # 1.1296M
+LAPSE_HORIZON, K_HORIZON = (float(exact_slice.exact(R_HORIZON)[c][0]) for c in ("alpha", "K"))
 
 
-NODES, WEIGHTS = np.polynomial.legendre.leggauss(80)
-
-
-def isotropic(R):
-    """r(R) = R exp(-int_0^{1/R} (1/a - 1)/s ds), so that r/R tends to 1 far away."""
-    s = 0.5 / R[:, None] * (1 + NODES)
-    a = lapse(s)
-    return R * np.exp(-0.5 / R * ((2 - C2 * np.exp(a) * s**3) / (a * (1 + a)) @ WEIGHTS))
-
-
-def exact(r):
-    """(lapse, areal radius, K) at isotropic radii of 0.5 or more."""
-    r = np.atleast_1d(np.asarray(r, float))
-    if r.min() < 0.499:
-        raise ValueError("the exact slice is only wanted outside r = 0.5")
-    R = r + 1 + 0.25 / r
-    for _ in range(40):                          # Newton: d ln r/dR = 1/(a R)
-        off = np.log(isotropic(R) / r)
-        R = np.maximum(R - off * lapse(1 / R) * R, 1.6)
-        if np.abs(off).max() < 1e-14:
-            break
-    a = lapse(1 / R)
-    b2 = C2 * np.exp(a) / R**4
-    return a, R, np.sqrt(b2) * (1 / R - 2 * b2) / (R * (2 * a - b2))      # K = b a'/2
-
-
-R_HORIZON = float(isotropic(np.array([2.0]))[0])
-LAPSE_HORIZON, _, K_HORIZON = (float(v[0]) for v in exact(R_HORIZON))
+def exact_metric(q, n):
+    """gt_xx where the unit vector from the hole has the x component n: q^(4/3) along the radius, q^(-2/3) across it."""
+    return q ** (-2 / 3) + (q ** (4 / 3) - q ** (-2 / 3)) * n**2
 
 
 # --- the runs ------------------------------------------------------------------------------------------------------------------------------------
@@ -134,8 +104,9 @@ class Run:
         n = n[:, keep] / d["r"]
         key = d["x"].tobytes()
         if key not in self.cache:
-            self.cache[key] = exact(d["r"])
-        d["alpha0"], d["areal0"], d["K0"] = self.cache[key]
+            self.cache[key] = exact_slice.exact(d["r"])
+        e = self.cache[key]
+        d["alpha0"], d["areal0"], d["K0"], d["chi0"], d["gt_xx0"] = e["alpha"], e["areal"], e["K"], e["chi"], exact_metric(e["q"], n[0])
         radial = (d["gt_xx"] * n[0] ** 2 + d["gt_yy"] * n[1] ** 2 + d["gt_zz"] * n[2] ** 2
                   + 2 * (d["gt_xy"] * n[0] * n[1] + d["gt_xz"] * n[0] * n[2] + d["gt_yz"] * n[1] * n[2]))
         across = 0.5 * (d["gt_xx"] + d["gt_yy"] + d["gt_zz"] - radial)
@@ -145,9 +116,9 @@ class Run:
 
 
 def largest(d, lo, hi):
-    """The largest |gt_xx - 1| for lo <= r <= hi, and its r."""
+    """The largest |gt_xx - its exact value| for lo <= r <= hi, and its r."""
     m = (d["r"] >= lo) & (d["r"] <= hi)
-    e = np.abs(d["gt_xx"][m] - 1)
+    e = np.abs(d["gt_xx"] - d["gt_xx0"])[m]
     if not np.all(np.isfinite(e)):
         return math.nan, math.nan
     return float(e.max()), float(d["r"][m][np.argmax(e)])
@@ -164,7 +135,7 @@ def between(d, name, r):
     j = int(np.clip(np.searchsorted(d["r"], r) - 2, 0, len(d["r"]) - 4))
     x, y = d["r"][j:j + 4], (d[name] - d[name + "0"])[j:j + 4]
     v = sum(y[i] * math.prod((r - x[k]) / (x[i] - x[k]) for k in range(4) if k != i) for i in range(4))
-    return float(exact(r)[("alpha", "areal", "K").index(name)][0] + v)
+    return float(exact_slice.exact(r)[name][0] + v)
 
 
 def horizon(d):
@@ -187,15 +158,15 @@ def horizon(d):
 # --- the check -----------------------------------------------------------------------------------------------------------------------------------
 def describe(run, k):
     d = run.axis(k)
-    e, at = largest(d, HORIZON, FAR)
+    e, at = largest(d, R_HORIZON, FAR)
     inner, inner_at = largest(d, 0.5, FAR)
     r, a, K = horizon(d)
-    out = [f"run {run.name}, t = {run.times[k]:g}M: largest |gt_xx - 1| {100 * e:.5f} % at r = {at:.2f}M; from r = 0.5M {100 * inner:.5f} % at {inner_at:.2f}M",
+    out = [f"run {run.name}, t = {run.times[k]:g}M: largest error of gt_xx {100 * e:.5f} % at r = {at:.2f}M; from r = 0.5M {100 * inner:.5f} % at {inner_at:.2f}M",
            f"run {run.name}, t = {run.times[k]:g}M: R = 2M at r = {r:.7f}M ({100 * (r / R_HORIZON - 1):+.5f} %), lapse there {a:.7f} ({a - LAPSE_HORIZON:+.2e}), K {K:.7f} ({K - K_HORIZON:+.2e})"]
-    for lo, what in ((HORIZON, "0.83M"), (0.5, "0.5M")):
+    for lo, what in ((R_HORIZON, "the horizon"), (0.5, "r = 0.5M")):
         m = (d["r"] >= lo) & (d["r"] <= FAR)
-        off = [np.abs(d["alpha"] - d["alpha0"])[m].max(), np.abs(d["K"] - d["K0"])[m].max(), np.abs(d["chi"] * d["areal0"] ** 2 / d["r"] ** 2 - 1)[m].max()]
-        out.append(f"run {run.name}, t = {run.times[k]:g}M, from r = {what} to 100M: largest change of the lapse {off[0]:.2e}, of K {off[1]:.2e}/M, of chi {100 * off[2]:.5f} %")
+        off = [np.abs(d["alpha"] - d["alpha0"])[m].max(), np.abs(d["K"] - d["K0"])[m].max(), np.abs(d["chi"] / d["chi0"] - 1)[m].max()]
+        out.append(f"run {run.name}, t = {run.times[k]:g}M, from {what} to 100M: largest change of the lapse {off[0]:.2e}, of K {off[1]:.2e}/M, of chi {100 * off[2]:.5f} %")
     return out
 
 
@@ -213,11 +184,11 @@ def check(folder):
                 lines.append((f"a: run {name} breaks off", False))
             continue
         k = run.first_after(END)
-        size[name] = largest(run.axis(k), HORIZON, FAR)[0]
+        size[name] = largest(run.axis(k), R_HORIZON, FAR)[0]
         for i in range(len(run.times)):
             lines += [(text, None) for text in describe(run, i)]
     if "low" in size:
-        lines.append((f"a: run low: largest |gt_xx - 1| on the axis from r = 0.83M to 100M: {100 * size['low']:.5f} %, allowed {100 * ALLOWED:.2f} %", size["low"] <= ALLOWED))
+        lines.append((f"a: run low: largest |gt_xx - exact| on the axis from the horizon to 100M: {100 * size['low']:.5f} %, allowed {100 * ALLOWED:.2f} %", size["low"] <= ALLOWED))
     for p, q in (("low", "medium"), ("medium", "high"), ("coarse", "low")):
         if p in size and q in size:
             ratio = {"low": 1.5, "medium": 4 / 3, "coarse": 2.0}[p]
@@ -231,12 +202,12 @@ def check(folder):
 
 
 # --- the two edges -------------------------------------------------------------------------------------------------------------------------------
-FIVE = ("lapse at r = 40M", "lapse where R = 2M", "K where R = 2M", "coordinate radius of R = 2M", "largest |gt_xx - 1| from 0.83M to 40M")
+FIVE = ("lapse at r = 40M", "lapse where R = 2M", "K where R = 2M", "coordinate radius of R = 2M", "largest |gt_xx - exact| from the horizon to 40M")
 
 
 def five(d):
     r, a, K = horizon(d)
-    return [float(np.mean([between(s, "alpha", 40.0) for s in sides(d)])), a, K, r, largest(d, HORIZON, 40.0)[0]]
+    return [float(np.mean([between(s, "alpha", 40.0) for s in sides(d)])), a, K, r, largest(d, R_HORIZON, 40.0)[0]]
 
 
 def changes(run):
@@ -247,7 +218,7 @@ def changes(run):
     if len(ks) < 5:
         raise Missing(f"{run.name}: only {len(ks)} outputs from 300 to 400M")
     mean = np.mean([five(run.axis(k)) for k in ks], 0)
-    return np.abs(mean - [float(exact(40.0)[0][0]), LAPSE_HORIZON, K_HORIZON, R_HORIZON, 0.0])
+    return np.abs(mean - [float(exact_slice.exact(40.0)["alpha"][0]), LAPSE_HORIZON, K_HORIZON, R_HORIZON, 0.0])
 
 
 def counts(default, plain):

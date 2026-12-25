@@ -11,6 +11,7 @@ import h5py
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import exact_slice  # noqa: E402
 import judge as j  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "new-checks-0.16b", "reference"))
@@ -20,8 +21,8 @@ GRIDS = {"low": (6.0, 65, 8), "medium": (4.0, 97, 8), "high": (3.0, 129, 8), "co
 
 
 def write(folder, name, times, metric=lambda r, t: 0 * r, stretch=0.0, lapse=lambda r, t: 0 * r, K=0.0, result=None, spoil=None):
-    """A run on its grid (the rows y = -h, 0, h only): the exact slice at r/(1 + stretch), so R = 2 lies at r = (1 + stretch) 0.8304, with gt_xx = 1 + metric,
-    a lapse with `lapse` added and K with the number K added. `spoil`: a number put on every point next to a face of a box, and on y = -h and h."""
+    """A run on its grid (the rows y = -h, 0, h only): the exact slice at r/(1 + stretch), so R = 2 lies at r = (1 + stretch) 1.1296, with `metric`
+    added to gt_xx, a lapse with `lapse` added and K with the number K added. `spoil`: a number put on every point next to a face of a box, and on y = -h and h."""
     h0, n, levels = GRIDS[name]
     hole = 3 * [0.5 * h0 / 2 ** (levels - 1)]
     os.makedirs(f"{folder}/{name}_fields", exist_ok=True)
@@ -34,13 +35,17 @@ def write(folder, name, times, metric=lambda r, t: 0 * r, stretch=0.0, lapse=lam
                 X, Y = np.meshgrid(x, [-h, 0.0, h])
                 d = np.stack([X - hole[0], Y - hole[1], 0 * X - hole[2]])
                 r = np.sqrt((d**2).sum(0))
-                a, R, trace = (v.reshape(r.shape) for v in j.exact(np.maximum(r / (1 + stretch), 0.5).ravel()))
-                a, trace = a + lapse(r, t), trace + K
-                g = 1 + metric(r, t)
-                # the areal radius is measured across the radius: keep it exact for this metric
+                e = {c: v.reshape(r.shape) for c, v in exact_slice.exact(np.maximum(r / (1 + stretch), 0.3).ravel()).items()}
+                R, q = e["areal"], e["q"]
+                a, trace = e["alpha"] + lapse(r, t), e["K"] + K
                 m = d / r
-                across = 0.5 * (g + 2 - (g * m[0] ** 2 + m[1] ** 2 + m[2] ** 2))
-                v = {"alpha": a, "K": trace, "chi": across * r**2 / R**2, "gt_xx": g, "gt_yy": 1 + 0 * r, "gt_zz": 1 + 0 * r, "gt_xy": 0 * r, "gt_xz": 0 * r, "gt_yz": 0 * r}
+                # the metric of a sphere's radius and surface, every component
+                along, across = q ** (4 / 3), q ** (-2 / 3)
+                g = {p: across * (p[0] == p[1]) + (along - across) * m["xyz".index(p[0])] * m["xyz".index(p[1])] for p in ("xx", "xy", "xz", "yy", "yz", "zz")}
+                g["xx"] = g["xx"] + metric(r, t)
+                # chi such that the areal radius measured across the radius is R also with the changed gt_xx
+                measured = 0.5 * (g["xx"] + g["yy"] + g["zz"] - sum((1 if p[0] == p[1] else 2) * v * m["xyz".index(p[0])] * m["xyz".index(p[1])] for p, v in g.items()))
+                v = {"alpha": a, "K": trace, "chi": measured * r**2 / R**2, **{"gt_" + p: c for p, c in g.items()}}
                 for c, field in v.items():
                     if spoil is not None:
                         field = field.copy()
@@ -73,14 +78,22 @@ class Judge(unittest.TestCase):
         return s.getvalue()
 
     def test_the_exact_slice(self):
-        self.assertAlmostEqual(j.R_HORIZON, 0.8304, 4)
+        self.assertAlmostEqual(j.R_HORIZON, 1.12961098, 7)
         self.assertAlmostEqual(j.LAPSE_HORIZON, 0.376179, 6)
         self.assertAlmostEqual(j.K_HORIZON, 0.066811, 6)
-        r = np.array([0.5, 0.6, 1.0, 3.0, 40.0, 333.0])
-        a, R, _ = j.exact(r)
-        for p, q in zip(a, R):
-            self.assertAlmostEqual(trumpet.radius(p), q, 8)
-        self.assertLess(np.abs(j.isotropic(R) / r - 1).max(), 1e-13)
+        r = np.array([0.001, 0.1, 0.5, 0.6, 1.0, 3.0, 40.0, 333.0])
+        e = exact_slice.exact(r)
+        for a, R in zip(e["alpha"], e["areal"]):                   # against check 7's program
+            self.assertAlmostEqual(trumpet.radius(a), R, 8)
+        # the two equations, by differences between radii: r R' = q a R, and the shift at rest
+        x, h = np.linspace(-1, 5, 50), 1e-3
+        at = lambda s: exact_slice.exact(np.exp(x + s * h))
+        slope = lambda f: (8 * (f(1) - f(-1)) - f(2) + f(-2)) / (12 * h)
+        shift = lambda s: np.exp(x + s * h) * exact_slice.normal_shift(at(s)["alpha"], at(s)["areal"]) / (at(s)["areal"] * at(s)["q"])
+        e, r = at(0), np.exp(x)
+        self.assertLess(np.abs(slope(lambda s: at(s)["areal"]) / (e["q"] * e["alpha"] * e["areal"]) - 1).max(), 1e-9)
+        gamma = -(slope(lambda s: at(s)["q"] ** (-4 / 3)) + 2 * (e["q"] ** (-4 / 3) - e["q"] ** (2 / 3))) / r
+        self.assertLess(np.abs(0.75 * gamma - shift(0) + shift(0) * slope(shift) / r).max(), 1e-9)
 
     # an error of the size `size` in run low, that falls with the spacing to the power `order`; its largest value is at r = 2M
     def three(self, size=1e-3, order=4.0, **more):
@@ -90,7 +103,7 @@ class Judge(unittest.TestCase):
 
     def test_the_criteria(self):
         self.three()
-        self.verdict("check", 0, "b: order from low to high: 4.0", "order from coarse to low: 4.0", "0.0999", "R = 2M at r = 0.8304041M")
+        self.verdict("check", 0, "b: order from low to high: 4.0", "order from coarse to low: 4.0", "0.0999", "R = 2M at r = 1.1296110M")
         self.three(size=1.3e-3)
         self.verdict("check", 1, "MISSED   a: run low", "met      b")
         self.three(order=2.8)
@@ -102,7 +115,7 @@ class Judge(unittest.TestCase):
 
     def test_the_horizon(self):
         self.three(stretch=1e-4)
-        self.verdict("check", 0, "R = 2M at r = 0.8304871M (+0.01000 %), lapse there 0.3761795 (")
+        self.verdict("check", 0, "R = 2M at r = 1.1297239M (+0.01000 %), lapse there 0.3761795 (")
 
     def test_a_run_that_breaks_off(self):
         self.three(low={"times": [0.0, 20.0], "result": "failed at t = 21: not finite"})
@@ -121,7 +134,7 @@ class Judge(unittest.TestCase):
               lapse=lambda r, t: (drift if t >= 300 else 0.1) * np.clip((r - 10) / 20, 0, 1), metric=lambda r, t: (size if t >= 300 else 0.1) * np.exp(-((r - 5.0) ** 2)))
 
     def test_the_edges(self):
-        moved = float(j.exact(40.0)[0][0] - j.exact(40.0 / (1 + 2e-5))[0][0])        # what the moved slice alone changes at 40M
+        moved = float(np.subtract(*exact_slice.exact([40.0, 40.0 / (1 + 2e-5)])["alpha"]))        # what the moved slice alone changes at 40M
         self.near("near-default", drift=4e-4, stretch=2e-5, size=1e-3)
         self.near("near-plain", drift=1e-4, stretch=2e-5, size=0.9e-3)
         text = self.verdict("edges", 0, f"lapse at r = 40M: change {4e-4 - moved:.3e} with the default, {1e-4 - moved:.3e} with plain Sommerfeld; counts for plain", "plain Sommerfeld is better for one hole")
