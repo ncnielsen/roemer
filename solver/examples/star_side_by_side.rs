@@ -278,7 +278,7 @@ fn main() {
         fz.fluid.refresh_metric(&fz.grid);
         println!("resumed at step {first}");
     } else {
-        std::fs::write(&ftxt, format!("# {} n={n}\n# t rho_c alpha_c K_c chi_c Theta_c p/(K rho^2)_c rest_mass <p/(K rho^2)>_D E_kin Theta_max H_rms(r<7) H_rms(9..18) M_rms(r<18)\n", args.join(" "))).unwrap();
+        std::fs::write(&ftxt, format!("# {} n={n}\n# t rho_c alpha_c K_c chi_c Theta_c p/(K rho^2)_c rest_mass <p/(K rho^2)>_D E_kin Theta_max H_rms(r<7) H_rms(9..18) M_rms(r<18) v_rms(r<6.5)\n", args.join(" "))).unwrap();
         std::fs::write(&fprof, []).unwrap();
         if all {
             std::fs::write(&fall, []).unwrap();
@@ -299,11 +299,18 @@ fn main() {
             let ge = |f: usize| fz.grid.get(c, c, c, f);
             let (mut md, mut sd, mut ek) = (0.0, 0.0, 0.0);
             let mut m0 = 0.0;
+            // the length of v^i in the coordinates, root mean square over the points with r < 6.5, as in balance/short_runs.py
+            let (mut v2, mut nv) = (0.0, 0.0);
             // an octant without its mirrored layers, times 8
             let wt = |i: usize| if !octant || i >= G { 1.0 } else { 0.0 };
             for (p, (q, u)) in q.iter().zip(u).enumerate() {
                 let w = wt(p / (n * n)) * wt(p / n % n) * wt(p % n) * if octant { 8.0 } else { 1.0 };
                 m0 += w * u[0];
+                let from_centre = |i: usize| ((i as f64 - c as f64 + 0.5) * h).powi(2);
+                if w > 0.0 && from_centre(p / (n * n)) + from_centre(p / n % n) + from_centre(p % n) < 6.5 * 6.5 {
+                    v2 += w * (q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+                    nv += w;
+                }
                 if q[0] > 1e-6 {
                     md += w * u[0];
                     sd += w * u[0] * q[4] / (K * q[0] * q[0]);
@@ -320,9 +327,9 @@ fn main() {
             let (a, b, all) = (cs(0.0, 7.0), cs(9.0, far.min(o)), cs(0.0, far.min(o)));
             writeln!(
                 txt,
-                "{t:.4} {:.10e} {:.10e} {:.4e} {:.10e} {:.4e} {:.10e} {:.10e} {:.10e} {:.4e} {th:.4e} {:.4e} {:.4e} {:.4e}",
+                "{t:.4} {:.10e} {:.10e} {:.4e} {:.10e} {:.4e} {:.10e} {:.10e} {:.10e} {:.4e} {th:.4e} {:.4e} {:.4e} {:.4e} {:.10e}",
                 q[i][0], ge(Z_ALPHA), ge(Z_KHAT) + 2.0 * ge(Z_THETA), ge(Z_CHI), ge(Z_THETA), q[i][4] / (K * q[i][0] * q[i][0]), m0 * h * h * h, sd / md, ek * h * h * h,
-                a.hamiltonian_rms, b.hamiltonian_rms, all.momentum_rms
+                a.hamiltonian_rms, b.hamiltonian_rms, all.momentum_rms, (v2 / nv).sqrt()
             )
             .unwrap();
         }
