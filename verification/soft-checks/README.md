@@ -107,7 +107,7 @@ are the old ones. The method is the published correction for finite radius (Naka
 **The head-on collision (1): failed, 24 December 2026; the cause is not known.** Numbers and run outputs: `results/head_on/README.md` ([commit 2d7150d4](https://github.com/ncnielsen/roemer/blob/2d7150d4/verification/soft-checks/results/head_on/README.md)). The two spacings differ by 0.3 %; more than 3 % would have left the check undecided.
 - The extrapolation in radius is not stable: five spheres (r = 25 to 45) give 1.082 of the published energy, the outer three 1.160, the inner three 1.150, a fit of second order 1.83. The coarser run behaves alike, so the agreement of the spacings says nothing about this error.
 - The final hole is not accurate: the finer run's horizon mass falls from 0.992 to 0.981 and rises to 0.986, where the energy radiated leaves 0.999. The coarser run finds the horizon at one output only. The holes have 8 and 6.4 cells per mass.
-- The fault of Ψ₄'s vectors does not explain it: divided by (1 + M/2r)⁴ the waves give 1.082 again. The metric on the spheres was not measured.
+- The fault of Ψ₄'s vectors explains about 3 of the 8 points. [Corrected on 25 December 2026: this line said that it does not explain it, because divided by (1 + M/2r)⁴ the waves give 1.082 again. The same run repeated with 0.15 gives 1.052, still a miss.]
 
 ## Solver, set-up or not known
 
