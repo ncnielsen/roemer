@@ -23,8 +23,13 @@ Taken from the session's own record of its commands on 24 December (local time),
 | 14:04 | `configure.py` lines 868–892; lines of `gr_tov.cpp` that name vertices or ghost cells | read in part |
 | 14:07 | list of `src/eos` | names |
 | 25 Dec, 03:37 | `src/z4c/primitive/idealgas.hpp`, lines 147–155, `cold_idealgas.hpp`, 68–76, and lines of search results that name `SetGamma` or read `gamma`, `tfloor`, `bmass`: how Γ is set | read, some 40 lines |
+| 25 Dec, 21:50–22:20 | for the head-on collision: `src/z4c/z4c_amr.cpp` in part (where the refined boxes go); the end of `src/pgen/z4c_two_punctures.cpp` and part of `src/z4c/two_punctures_z4c.cpp` (start data of two holes); `puncture_tracker.cpp`, lines 25–110 (its set-up and the beginning of the reading of the shift) | **read in part** |
+| 25 Dec, 22:15 | `src/z4c/calculate_weyl_scalars.cpp`: some ten single lines of a search (a constant, the norms of the tetrad, two sums); `wave_extract.cpp`: single lines and lines 20–40 | **a few lines of search results** |
+| 25 Dec, 22:15 | names of the settings of `ahf.cpp`, the triggers and the kinds of edge | names |
 
-**Not opened:** the reconstruction (`src/reconstruct`; only lines with option names), Riemann solvers, recovery of the primitives, floors, the matter equations, the rest of the Z4c equations, refinement, wave extraction.
+TwoPuncturesC ec563ae (25 Dec, 22:00): README and Makefile.
+
+**Not opened:** the reconstruction (`src/reconstruct`; only lines with option names), Riemann solvers, recovery of the primitives, floors, the matter equations, the rest of the Z4c equations, the exchange between levels, the search for horizons, the wave extraction apart from the lines above.
 
 ### Einstein Toolkit ET_2026_05
 
@@ -70,6 +75,8 @@ GRChombo, GRTeclyn, ExoZvezda, GRDzhadzha, GRFolres, AthenaK, AsterX, engrenage,
 4. **Initial data of a star** and its interpolation to the grid.
 
 **The reconstruction** has not been read in any of the codes. This session will be its reader if the trace leads there, so it does not write that either.
+
+**Since 25 December also:** Ψ₄ and its tetrad, and the start data of two holes. The small program that reads Ψ₄ from both codes' fields (head-on/PLAN.md, section 4) is written by a helper who has opened no other code.
 
 ### FUKA 3, entered 25 December, 20:10 and 22:15
 
