@@ -1,6 +1,6 @@
 # Amendment to the marks of the ten checks: a second judgement of rows 1, 3, 4, 6, 7, 8 with the algebraic constraints imposed
 
-Written 23 December 2026, committed and pushed before any run named here was started. It amends `verification/ten-checks/plan_marks.md` (commit c13613f1) in the set-up only:
+Written 23 December 2026, committed and pushed before any run named here was started. It amends `verification/ten-checks/plan_marks.md` (commit 7683d41a) in the set-up only:
 
 - **The marks are those of plan_marks.md, unchanged**, applied by the same program, `verification/ten-checks/scripts/judge.py`, unchanged. The first verdicts
   (`verification/ten-checks/README.md`) stay on record; the second stand beside them, as "with the option".
@@ -13,7 +13,7 @@ Written 23 December 2026, committed and pushed before any run named here was sta
 **Not blind.** Known beforehand: all results of the first judgement; the trials with `PROJECT=1` at ρ = 1 (row 1: ratio 1.99, E(10)/E(1) = 1.29; row 4, puncture gauge: the collapse only delayed; row 8: late maximum 6.8·10⁻³). The trial imposed the constraints before each step, so its
 output was the state after a plain step; now they are imposed after it. Also seen, from this branch's tests: convergence to T = 1 at ρ = 1, 2 (errors equal to those without the option to 2 % or better), and noise to T = 100 at ρ = 1 (Z4c, CCZ4: 3.0·10⁻⁹ instead of 1.2·10⁻⁸).
 
-**Predictions**: section 6 of `PLAN.md` (commit 74f115f4), unchanged: row 1 passes; rows 3, 4, 6, 7 fail as before, each through a cause that is not these constraints; row 8 passes for CCZ4 and fails for Z4c.
+**Predictions**: section 6 of `PLAN.md` (commit a18ac699), unchanged: row 1 passes; rows 3, 4, 6, 7 fail as before, each through a cause that is not these constraints; row 8 passes for CCZ4 and fails for Z4c.
 
 **Stopping rules.** Each run once. A run that stops being finite ends there and is judged so. A run killed from outside is repeated unchanged, and that is said. No setting is tried to make a mark pass; no mark moves. The judge is run once, when every run has ended.
 A lapse that has fallen to zero everywhere counts as failed in 4c and 6c although the letter of the mark is met, as in the first judgement. Diagnosis afterwards is allowed and is called that.

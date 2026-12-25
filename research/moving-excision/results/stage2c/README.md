@@ -4,7 +4,7 @@
 order 3.3–3.4 at rest but 2.5–2.9 moving (the error added at peak speed, where points are uncovered fastest). The Author
 chose stage 2c as the **last round**: after it the rule is binding and there are no further rounds. Two ideas are tested:
 (E5) the solver's simple excision with time derivatives copied along Kerr's ingoing null direction, which removed the
-fast growth at the cut-out at spin 0.99M in the solver (`feat/superradiance`, ff510b2, `Excision::upstream`;
+fast growth at the cut-out at spin 0.99M in the solver (`feat/superradiance`, 986b072, `Excision::upstream`;
 coordination, 20 Dec 01:29 and 04:48), adapted to the scalar testbed; (F3') a better fill for freshly uncovered points
 than keeping the ghost value. Marks as in the plan: **[checked]** computed or run here, **[read]** from a paper's text or
 the software, **[guess]** an expectation. The predictions below were written and committed before the judged runs.
@@ -27,7 +27,7 @@ sponge and shell, RK4 at Courant 0.25, Kreiss–Oliger σ = 0.1, the grids M/12,
 
 ### E5: copies of the time derivatives along the ingoing null direction
 
-What the solver does **[read]** (`solver/src/spacetime/gh/grid.rs`, `excision.rs` at ff510b2): an evolved point without
+What the solver does **[read]** (`solver/src/spacetime/gh/grid.rs`, `excision.rs` at 986b072): an evolved point without
 two evolved points on both sides along some axis computes no right-hand side; its time derivatives are copied from the
 first point with two evolved points on both sides along every axis on the line q + k s, k = 1..12, where s is the grid
 direction (one of the 26 neighbours) nearest to l = ((rx + ay)/(r² + a²), (ry − ax)/(r² + a²), z/r), minus the spatial
@@ -156,7 +156,7 @@ copies, the copies not one way at the last mask update, the F3' fills so far) an
 
 ## Results [checked]
 
-Run 20 Dec 2026 from 06:56 (`run_all.sh` at 31f834c, 24 single-threaded runs at a time). **The Author had the remaining
+Run 20 Dec 2026 from 06:56 (`run_all.sh` at 06cc5d4, 24 single-threaded runs at a time). **The Author had the remaining
 runs stopped shortly after 08:00**, because every judged closure had by then blown up with the moving hole on at least one
 grid and no further run could change the outcome. M/24 took 1050 s per M at rest and about 1400 s per M moving, so the
 planned 200M would have taken two to three days more. 44 of the 48 runs had started: 20 blew up, 24 were stopped by us,

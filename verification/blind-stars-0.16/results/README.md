@@ -1,6 +1,6 @@
 # Result: failed, 7 of 8 numbers agree
 
-Judged once on 24 December 2026, by the criteria of 42b5187b; our stars were stored in 4f682a0c before the table was read. Output of the judge: `judge.txt`.
+Judged once on 24 December 2026, by the criteria of db774a65; our stars were stored in 5e029954 before the table was read. Output of the judge: `judge.txt`.
 
 | Star | M | N | r₉₉ | C = M/r₉₉ |
 |---|---|---|---|---|

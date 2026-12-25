@@ -13,7 +13,7 @@ and a radial oscillation frequency. Their solver shoots from both sides in quadr
 - A search result, seen while looking for a table, named **σ₀ = 0.06 and 0.08**. No central amplitude, mass, charge, radius or compactness of the paper was seen. The layout shows how many digits each number has: the first star's M has two
   digits before the point, the second's one.
 - The repaired solver has already been run at σ₀ = 0.08 for amplitudes 0.0560 to 0.0960 and around σ₀ = 0.06 (0.05, 0.07), so our own values near the second star exist in the notes of the repair. They were compared with no published number.
-- The solver was finished and committed (f1c6fd37) before this paper was chosen for the check.
+- The solver was finished and committed (1e29c053) before this paper was chosen for the check.
 
 ## Conventions
 
