@@ -23,3 +23,24 @@
 **What "alike" would not show.** Whether the exact solution collapses: both use differences of fourth order on one grid, and both could share the fault. `ten-checks/DIAGNOSIS.md` holds that the exact wave most likely becomes singular near t = 105; then neither code can be right after that.
 
 **Also written, not judged:** γ_xx, γ_yy, the lapse along x every 2, and their ranges. They are for the comparison with Fig. 8 of Cao & Hilditch, which shows γ_yy − 1 at t = 0, 2, 6 and 14 and gets a plan of its own **before anybody looks at γ_yy**.
+
+---
+
+# Result, 25 December 2026: **alike**
+
+Judged once ([results/collapse.txt](results/collapse.txt); lapse every 0.25 in `results/collapse_et_100.csv`, `collapse_et_200.csv`). Both runs reached t = 200.
+
+| Largest lapse below 0.5 first at t = | 100 points | 200 points |
+|---|---|---|
+| **the Einstein Toolkit** | 141.25 | **141.00** |
+| ours, BSSN with χ, as the solver has it | 144.25 | **142.50** |
+| ours, BSSN with φ and the trace taken out: nearest to what the toolkit does | 141.75 | 141.25 |
+
+**The other code's wave collapses too, 1.5 before ours (1.75 allowed).** With the toolkit's choice of variables in our code, 0.25 remains, one interval of the output. Prediction (alike, 141.25 ± 0.75): held.
+
+**So the collapse is not a fault of our program alone:** two codes written apart do the same with this wave, these equations and this gauge.
+
+**What it does not show**
+- That the exact wave collapses, or that either code is right there. Both use differences of fourth order on one grid.
+- *Seen, not judged:* in the toolkit the largest violation of the Hamiltonian constraint is **larger on the finer grid**: 0.11 and 0.18 at t = 100, 0.8 and 1.8 at t = 130 (100 and 200 points). A good solution would show the opposite. So before the collapse neither grid follows the exact solution any more.
+- Checks 3, 4 and 6 of the ten **stay failed**: they ask whether the wave is right, and it is not.

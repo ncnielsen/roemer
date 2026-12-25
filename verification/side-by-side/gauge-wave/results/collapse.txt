@@ -1,0 +1,4 @@
+# judged once, 25 December 2026, 05:56
+100 points: written to t = 200; largest lapse below 0.5 first at 141.25; not finite first at inf
+200 points: written to t = 200; largest lapse below 0.5 first at 141; not finite first at inf
+ANSWER: alike: 141 against our 142.5 (within 1.75)
