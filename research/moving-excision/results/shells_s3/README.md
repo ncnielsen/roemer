@@ -127,3 +127,25 @@ Step B of [`docs/decision_s3_e3.md`](../../docs/decision_s3_e3.md): M/28 and M/3
 
 - **In the metric error every one of the six grids lies beyond the limits**, by turns below and above the line. The odd/even pattern was predicted before the runs (M/28 near 2×10⁻⁶, M/32 near 4.5×10⁻⁶) and is now seen over three pairs. Its cause is not known.
 - The order is right only when grids of the same kind are compared: 4.5 and 4.5 (M/12, 20, 28), 4.4 and 4.9 (M/16, 24, 32). An order taken from a few mixed grids depends on which ones are taken.
+
+## Verdict on E5 and E6 (25 Dec 2026, 11:47): E5 fails, as it must; E6 meets every mark
+
+Step C of [`docs/decision_s3_e3.md`](../../docs/decision_s3_e3.md), by `run_C.sh` from commit d6fbf85e. Judged by `tools/shell_s3_judge.py`; the picture is made by `tools/plot_shells_s3_box.py`.
+
+**E5, the control:** its kick grows, 2.9 times on M/12 and 2.8 times on M/16 from 30–50M to 80–100M. Its error, 1.5×10⁻² and 1.4×10⁻², hardly falls (order 0.22).
+
+**E6, shell and box, spin 0.7, 100M:**
+
+| | mark | metric error | constraint |
+|---|---|---|---|
+| ratio 80–100M to 30–50M, M/12, 16, 20, 24 | at most 2 | 1.25, 1.28, 1.23, 1.31 | 1.01, 1.02, 1.01, 1.03 |
+| errors | | 6.19×10⁻⁵, 2.58×10⁻⁵, 5.71×10⁻⁶, 5.36×10⁻⁶ | 3.67×10⁻⁵, 1.73×10⁻⁵, 4.15×10⁻⁶, 2.93×10⁻⁶ |
+| order, least squares | at least 3 | 3.87 | 3.90 |
+| order, coarsest to finest | at least 3 | 3.53 | 3.65 |
+| order of neighbouring grids (reported) | – | 3.05, 6.76, **0.35** | 2.63, 6.38, 1.91 |
+| order without the furthest grid | – | 3.55 (without M/20) | 3.78 (without M/16) |
+
+- The kick on M/12: 5.86×10⁻⁸ in 30–50M, 5.14×10⁻⁸ in 80–100M. It does not grow; it hardly fades. Spin 0 on M/12: stable (1.03, 1.00).
+- **The unevenness of E3 lives on, weaker.** From M/20 to M/24 the metric error falls by 6 % only. Its cause is still not known.
+- **The metric error still rises slowly**, by a quarter to a third between the two windows. The mark allows a factor of 2. E7 (500M on M/12) would show where it goes.
+- Predictions: E5 fails on both grids (80 %): right. E6 stable on all four (75 %): right. Metric error on M/12 between 0.7 and 3×10⁻⁵: wrong, it is 6.2×10⁻⁵.
