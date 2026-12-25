@@ -114,13 +114,13 @@ build() {
         local jobs=; [ -n "$trial" ] && jobs="-j ${JOBS:-3}"
         cargo test $jobs --release -p numerical-relativity-gpu $features --no-run --lib --test golden_cards 2>&1 | tee "$out/logs/tests_built" || exit 1
         cargo build $jobs --release -p numerical-relativity-gpu $features --example matter_speed --example decomposition_speed || exit 1
-        [ -n "$trial" ] || cargo build $jobs --release -p roemer || exit 1
+        cargo build $jobs --release -p roemer ${features:+--features numerical-relativity-gpu/emulate} || exit 1
         # copies, so that nothing built later takes their place
         mkdir -p "$out/bin"
         target=${CARGO_TARGET_DIR:-$root/target}
         cp "$(built 'src/lib.rs')" "$out/bin/lib" && cp "$(built golden_cards)" "$out/bin/golden" || exit 1
         cp "$target/release/examples/matter_speed" "$target/release/examples/decomposition_speed" "$out/bin/" || exit 1
-        [ -n "$trial" ] || cp "$target/release/roemer" "$out/bin/" || exit 1
+        cp "$target/release/roemer" "$out/bin/" || exit 1
     } > "$out/logs/build.log" 2>&1
 }
 built() { sed -n "s|^ *Executable .*$1.* (\(.*\))\$|\1|p" "$out/logs/tests_built" | head -1 | sed "s|^\([^/]\)|$root/\1|"; }
@@ -184,11 +184,28 @@ more_values() { # the long comparisons; each is of use by itself
 the_lists() { "$out/bin/lib" --list --format terse 2>/dev/null | sed -n 's/: test$//p' > "$out/tests.txt"; "$out/bin/golden" --list --format terse 2>/dev/null | sed -n 's/: test$//p' > "$out/golden.txt"; }
 
 matter() { "$out/bin/matter_speed" "$here/$1.toml" --ways "$2" --steps "$3" --commit "$commit" --out "$out/times.jsonl" > "$out/logs/$1.log" 2>&1; }
-binary() { # PHASES CARDS PATHS STEPS [more]: exit status 1 if it failed
-    "$out/bin/decomposition_speed" --layout "$layout" --phases "$1" --cards "$2" --paths "$3" --steps "$4" --commit "$commit" --out "$out/times.jsonl" "${@:5}" >> "$out/logs/binary_$1_$2.log" 2>&1
+binary() { # PHASES CARDS PATHS STEPS [more]: exit status 1 if it failed; `layout=C2 binary ...` for other boxes
+    "$out/bin/decomposition_speed" --layout "$layout" --phases "$1" --cards "$2" --paths "$3" --steps "$4" --commit "$commit" --out "$out/times.jsonl" "${@:5}" >> "$out/logs/binary_${layout}_$1_$2.log" 2>&1
 }
 merged() { local ok=0; binary "$last" 4 blocks 2 --no-parts || ok=1; binary "$last" 1 blocks 2 --no-parts || ok=1; binary "$last" 2 blocks 2 --no-parts || ok=1; binary "$last" 1 one 2 --no-parts || ok=1; binary "$last" 3 blocks 2 --no-parts || ok=1; return $ok; }
 apart() { local ok=0; for k in 4 1 2; do binary 1 $k blocks 3 || ok=1; done; return $ok; }
+# black holes at 0.0039 M (../black_holes_0004/PLAN.md)
+covered() { local ok=0; for k in 4 2; do layout=$single binary 0 $k blocks 2 --no-parts --horizon || ok=1; done; return $ok; }
+covered1() { layout=$single binary 0 1 blocks 2 --no-parts --horizon; }
+pairs() { local ok=0; for k in 2 1; do binary "$fewer" $k blocks 3 --no-parts || ok=1; done; return $ok; }
+whole() { "$out/bin/roemer" run --rerun --out "$out/runs/$1" --gpus "$2" "$holes/$3.toml" > "$out/logs/$1.log" 2>&1; } # NAME CARDS FILE
+known() { # K1: single steps, and a run of the same boxes
+    local ok=0
+    layout=$known_layout binary "$known_phases" 1 one "$known_steps" --no-parts || ok=1
+    for k in 2 4; do layout=$known_layout binary "$known_phases" $k blocks "$known_steps" --no-parts || ok=1; done
+    for k in 4 2 1; do whole known_$k $k "$known_run" || ok=1; done; return $ok
+}
+horizons() { # what the horizon and its spin add: beside the steps of a pair, and in a run
+    local ok=0
+    for k in 4 1; do layout=$pair binary "$pair_phases" $k blocks 3 --no-parts --horizon || ok=1; done
+    whole c2_run_4 4 "$single_run" || ok=1; return $ok
+}
+room() { [ $(($(now) + 60 * $1)) -le $limit ]; }
 other_phases() { binary "$rest" 4 blocks 3 --no-parts; }
 idle() { for t in cuts_are_chosen_in_50_ms all_levels_are_chosen_in_50_ms; do echo "idle lib $(full $t)"; done | together=1 many; }
 numbers() { [ -n "$trial" ] || "$out/bin/roemer" check --gpus 4 --measure "$out/numbers.toml" "$here/universe_n512.toml" > "$out/logs/check_n512.log" 2>&1; }
@@ -216,9 +233,9 @@ where() {
         [ -n "$trial" ] || [[ $cards == [0-3] ]] || for on in 3,2,1,0 0,1 2,3 0,2 1,3; do again "${t}_cards_$on" env CUDA_VISIBLE_DEVICES=$on "${run[@]}"; done
     done
     # the large layouts: matter_speed names the box and the value
-    python3 "$here/judge.py" "$out" --which-differ | while read -r kind name; do
-        if [ "$kind" = run ]; then c=("$out/bin/matter_speed" "$here/$name.toml" --ways 4,4,2,2 --steps 2); else c=("$out/bin/decomposition_speed" --layout "$layout" --phases "$name" --cards 4 --paths blocks --steps 2 --no-parts); fi
-        again "${name}_again" "${c[@]}"; again "${name}_kernels_waited_for" env CUDA_LAUNCH_BLOCKING=1 "${c[@]}"; again "${name}_other_cards" env CUDA_VISIBLE_DEVICES=3,2,1,0 "${c[@]}"
+    python3 "$here/judge.py" "$out" --which-differ | while read -r kind name phase; do
+        if [ "$kind" = run ]; then c=("$out/bin/matter_speed" "$here/$name.toml" --ways 4,4,2,2 --steps 2); else c=("$out/bin/decomposition_speed" --layout "$name" --phases "$phase" --cards 4 --paths blocks --steps 2 --no-parts); fi
+        name=$name${phase:+_$phase}; again "${name}_again" "${c[@]}"; again "${name}_kernels_waited_for" env CUDA_LAUNCH_BLOCKING=1 "${c[@]}"; again "${name}_other_cards" env CUDA_VISIBLE_DEVICES=3,2,1,0 "${c[@]}"
     done
 }
 same() { # goes on only while no value differs
@@ -226,10 +243,12 @@ same() { # goes on only while no value differs
     say values "NOT ALL PASSED: nothing more is timed (rule 3)"; collect; where; finish "values differ or a test failed" 3
 }
 
-features=; together=16; layout=B; last=5; rest=0,2,3,4
+features=; together=16; layout=B; last=5; rest=0,2,3,4; fewer=0,2,3; holes=$here/../black_holes_0004; single=C2; single_run=c2_horizon; pair=A; pair_phases=0,6
+known_layout=R1; known_phases=0,1; known_steps=3; known_run=known_time_r1
 export RAYON_NUM_THREADS=8 NR_REQUIRE_GPU=1 TMPDIR=$out/tmp; mkdir -p "$TMPDIR"
 if [ -n "$trial" ]; then
-    features="--features emulate"; together=1; layout=tiny; last=2; rest=0
+    features="--features emulate"; together=1; layout=tiny; last=2; rest=0; fewer=0; single=C2tiny; single_run=c2_tiny; pair=tiny; pair_phases=0
+    known_layout=C2tiny; known_phases=0; known_steps=2; known_run=c2_tiny
     TRIAL_TESTS=${TRIAL_TESTS:-'boxes_of_black_holes|periodic_box_in_blocks_matches_one_card$| cosmology$'}
     export CUDA_VISIBLE_DEVICES= HIP_VISIBLE_DEVICES= RAYON_NUM_THREADS=2 NR_EMULATE_THREADS=2
 fi
@@ -249,7 +268,12 @@ if [ -n "$trial" ]; then
     step universe 1 matter universe_tiny 4,1,2,one,3 4; same
     step stars 3 matter stars_tiny 4,1,2,one,3 2; same
     step merged 3 merged; same
+    step covered 3 covered; same
+    step known 3 known; same
     step apart 3 apart; same
+    step covered1 2 covered1; same
+    step pairs 2 pairs; same
+    step horizons 3 horizons; same
     finish "everything done"
 fi
 export RAYON_NUM_THREADS=64
@@ -263,10 +287,17 @@ if ! python3 "$here/judge.py" "$out" --worth-going-on; then
     step matter 15 matter_and_planner
     finish "two cards gain too little" 4
 fi
+step covered 16 covered; same
+step known 11 known; same
 step matter 15 matter_and_planner
 step apart 8 apart; same
+# one card of the single hole takes 19 minutes: only if everything after it but `more` still fits (58 minutes); otherwise at the end
+if room 77; then step covered1 19 covered1; same; else say covered1 "later, if time is left"; fi
 step stars64 8 matter stars_n64 4,1,2,one 3; same
 step phases 10 other_phases; same
-step more 25 more_values; same
+step pairs 12 pairs; same
+step horizons 11 horizons; same
 step stars128 17 matter stars_n128 4,1 2; same
+step covered1 19 covered1; same
+step more 25 more_values; same
 finish "everything done: give the computer back"

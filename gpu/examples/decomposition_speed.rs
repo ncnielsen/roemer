@@ -1,4 +1,4 @@
-//! How long a coarse step of a black-hole binary takes, phase by phase, on one card's tree and in blocks on one or more
+//! How long a coarse step of a black-hole binary, or of a single hole, takes, phase by phase, on one card's tree and in blocks on one or more
 //! cards: short segments from which `benchmarks/tools/decomposition_time.py` works out whole runs (`plan_multi_gpu.md`, 4a, 4m).
 //!
 //! ```sh
@@ -8,9 +8,12 @@
 //! | Option | Meaning |
 //! |---|---|
 //! | `--layout R1`, `A`, `B` | R1 at M/32; the same with 3 more levels; at M/64 with 2 more (`tiny`: to try the program) |
+//! | `--layout C2` | one hole at M/256 whose finest box holds the horizon at first (`C2tiny`: to try the program) |
 //! | `--phases all`, `0,2` | phases by their number of merged levels |
 //! | `--paths one,blocks` | one card's tree; the tree in blocks (default: both, the first only with one card) |
 //! | `--cards 1` | cards for the blocks |
+//! | `--computers ADDRESS:PORT` | the blocks also on the cards of another computer, where `roemer assist` listens |
+//! | `--horizon` | after the steps, what an output of a run costs: the state read back, the horizon found, its spin (both ways) |
 //! | `--steps 3` | coarse steps; the first is not counted |
 //! | `--no-parts` | without the further step in which every part is waited for |
 //! | `--estimate` | print memory and calculated times only; needs no card |
@@ -25,8 +28,10 @@
 mod layouts;
 
 use layouts::{Layout, LAYOUTS};
+use numerical_relativity::analysis::horizon::{find_horizon, horizon_akv, horizon_spin, HorizonSettings};
 use numerical_relativity::initial_data::punctures::{brill_lindquist, staggered, InitialLapse, Puncture};
 use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
+use numerical_relativity::run::cards::{Cards, Which};
 use numerical_relativity::run::machine::Machine as Set;
 use numerical_relativity::run::runner::RefinedStepper;
 use numerical_relativity::spacetime::z4c::Z4cParams;
@@ -34,7 +39,8 @@ use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use numerical_relativity_gpu::multi::layout::LevelPlan;
 use numerical_relativity_gpu::multi::machine::{Layer, Machine};
 use numerical_relativity_gpu::multi::parts::{blocked_step, loads, one_card_step, Clock, Load};
-use numerical_relativity_gpu::multi::{memory, planner, run, BlockedTree, Options};
+use numerical_relativity_gpu::multi::pair::Partner;
+use numerical_relativity_gpu::multi::{memory, planner, run, BlockedTree, Options, Patience};
 use numerical_relativity_gpu::{device, Gpu, GpuRefinedTree};
 use std::io::Write;
 use std::time::Instant;
@@ -45,7 +51,7 @@ const FIELDS: usize = 22;
 const EPS: f64 = 0.1;
 const COURANT: f64 = 0.25;
 /// The tree on the processor.
-fn tree(boxes: &[Vec<Cube>], holes: [[f64; 3]; 2]) -> Res<RefinedTree> {
+fn tree(boxes: &[Vec<Cube>], holes: &[[f64; 3]]) -> Res<RefinedTree> {
     let grid = |c: &Cube| (Z4cGrid::new(c.n, c.h, Z4cBoundary::Sommerfeld), c.origin);
     let mut t = RefinedTree::new(boxes.iter().map(|l| l.iter().map(grid).collect()).collect())?;
     let sizes = |t: &RefinedTree| t.levels.iter().map(|l| l.iter().map(|b| b.grid.n()).collect::<Vec<_>>()).collect::<Vec<_>>();
@@ -54,7 +60,7 @@ fn tree(boxes: &[Vec<Cube>], holes: [[f64; 3]; 2]) -> Res<RefinedTree> {
     }
     t.levels[0][0].grid.set_radpower(Some(1.0));
     let finest = boxes[boxes.len() - 1][0].h;
-    let data = brill_lindquist(holes.iter().map(|&x| Puncture { mass: 0.5, position: staggered(x, finest) }).collect(), InitialLapse::PreCollapsed);
+    let data = brill_lindquist(holes.iter().map(|&x| Puncture { mass: 1.0 / holes.len() as f64, position: staggered(x, finest) }).collect(), InitialLapse::PreCollapsed);
     // (a shift of exactly zero would skip the advection)
     t.fill_from_adm(|x| {
         let (g, k, lapse, _) = data(x);
@@ -109,6 +115,10 @@ trait Timed: RefinedStepper {
     fn cut(&self) -> Option<(Vec<LevelPlan>, f64)> {
         None
     }
+    /// The names of all its cards, those of another computer too (None: not in blocks).
+    fn cards(&self) -> Option<Vec<String>> {
+        None
+    }
     /// A coarse step, every part waited for.
     fn in_parts(&mut self, clock: &mut Clock, dt: f64, p: &Z4cParams) -> Res<()>;
 }
@@ -129,9 +139,52 @@ impl Timed for BlockedTree {
     fn cut(&self) -> Option<(Vec<LevelPlan>, f64)> {
         Some((self.plans(), self.predicted_step()))
     }
+    fn cards(&self) -> Option<Vec<String>> {
+        Some(self.card_names())
+    }
     fn in_parts(&mut self, clock: &mut Clock, dt: f64, p: &Z4cParams) -> Res<()> {
         blocked_step(self, clock, dt, p, EPS)
     }
+}
+
+/// What an output with a horizon finder costs a run, in seconds (as its `horizon` observer: `run/systems/vacuum_tree.rs`).
+struct Horizon {
+    /// The whole state from the cards.
+    read: f64,
+    find: f64,
+    /// The spin with the coordinates' rotations, and with the approximate Killing vector, with the multipoles.
+    spin: f64,
+    /// The level (from 0) and the spacing of the box it was found in: the finest that holds it.
+    level: usize,
+    spacing: f64,
+    radius: f64,
+    mass: f64,
+    chi: f64,
+}
+
+/// The horizon of the first of `holes`, or the common one of two holes closer than 0.75 (they have one below about 0.77 at t = 0), in the
+/// finest box that holds it, once the state has been read. None if none is found.
+fn horizon(t: &RefinedTree, holes: &[[f64; 3]]) -> Option<Horizon> {
+    let s = HorizonSettings { l_max: 6, n_theta: 14, tol: 1e-7, ..Default::default() };
+    let common = holes.len() == 2 && holes[1][0] - holes[0][0] < 0.75;
+    let centre = if common { std::array::from_fn(|a| (holes[0][a] + holes[1][a]) / 2.0) } else { holes[0] };
+    // (its radius for one hole at t = 0, in these coordinates: half the mass)
+    let r = if common { 0.5 } else { 0.5 / holes.len() as f64 };
+    for (level, boxes) in t.levels.iter().enumerate().rev() {
+        let Some(b) = boxes.iter().find(|b| b.contains(centre)) else { continue };
+        let (h, at) = (b.grid.h(), std::array::from_fn(|a| centre[a] - b.origin[a]));
+        if (b.grid.n() - 1) as f64 / 2.0 * h < 1.3 * r + 4.0 * h {
+            continue;
+        }
+        let clock = Instant::now();
+        let Some(found) = find_horizon(&b.grid, at, 1.3 * r, &s) else { continue };
+        let find = clock.elapsed().as_secs_f64();
+        let clock = Instant::now();
+        let spin = horizon_spin(&b.grid, &found, s.n_theta)?;
+        horizon_akv(&b.grid, &found, s.n_theta, s.l_max, 4)?;
+        return Some(Horizon { read: 0.0, find, spin: clock.elapsed().as_secs_f64(), level, spacing: h, radius: found.mean_radius, mass: found.irreducible_mass, chi: spin.chi });
+    }
+    None
 }
 
 /// What the steps of one path gave.
@@ -146,6 +199,8 @@ struct Measured {
     digest: u64,
     finite: bool,
     cut: Option<(Vec<LevelPlan>, f64)>,
+    cards: Option<Vec<String>>,
+    horizon: Option<Horizon>,
 }
 
 /// FNV-1a over the bits of every value.
@@ -157,8 +212,8 @@ fn digest(t: &RefinedTree) -> (u64, bool) {
     d
 }
 
-fn measure<T: Timed>(make: impl FnOnce(&RefinedTree) -> Res<T>, t: &mut RefinedTree, dt: f64, steps: usize, parts: bool, cards: &[Gpu]) -> Res<Measured> {
-    let p = Z4cParams::default();
+fn measure<T: Timed>(make: impl FnOnce(&RefinedTree) -> Res<T>, t: &mut RefinedTree, holes: &[[f64; 3]], a: &Args, parts: bool, cards: &[Gpu]) -> Res<Measured> {
+    let (p, dt, steps) = (Z4cParams::default(), COURANT * a.layout.h0, a.steps);
     let e = |e: numerical_relativity::Error| e.to_string();
     let before = free(cards)?;
     let start = Instant::now();
@@ -177,16 +232,29 @@ fn measure<T: Timed>(make: impl FnOnce(&RefinedTree) -> Res<T>, t: &mut RefinedT
     let start = Instant::now();
     g.download_shift(t).map_err(e)?;
     let shift = start.elapsed().as_secs_f64();
+    let horizon = if a.horizon {
+        let start = Instant::now();
+        g.download_state(t).map_err(e)?;
+        let read = start.elapsed().as_secs_f64();
+        // (the times of the steps are kept if there is none)
+        let found = horizon(t, holes).map(|h| Horizon { read, ..h });
+        if found.is_none() {
+            println!("  no horizon found");
+        }
+        found
+    } else {
+        None
+    };
     for l in 0..t.levels.len() {
         g.download_level(l, t).map_err(e)?;
     }
     let (digest, finite) = digest(t);
-    let (mut clock, cut) = (None, g.cut());
+    let (mut clock, cut, names) = (None, g.cut(), g.cards());
     if parts {
         g.wait()?;
         g.in_parts(clock.insert(Clock::default()), dt, &p)?;
     }
-    Ok(Measured { set_up, steps: seconds, shift, clock, held, digest, finite, cut })
+    Ok(Measured { set_up, steps: seconds, shift, clock, held, digest, finite, cut, cards: names, horizon })
 }
 
 fn free(cards: &[Gpu]) -> Res<Vec<u64>> {
@@ -224,13 +292,16 @@ struct Args {
     steps: usize,
     parts: bool,
     estimate: bool,
+    horizon: bool,
+    /// Where `roemer assist` listens on another computer.
+    computers: Option<String>,
     machine: Option<String>,
     commit: String,
     out: Option<String>,
 }
 
 fn args(mut given: impl Iterator<Item = String>) -> Res<Args> {
-    let mut a = Args { layout: &LAYOUTS[0], phases: Vec::new(), one: true, blocks: true, cards: 1, steps: 3, parts: true, estimate: false, machine: None, commit: "unknown".into(), out: None };
+    let mut a = Args { layout: &LAYOUTS[0], phases: Vec::new(), one: true, blocks: true, cards: 1, steps: 3, parts: true, estimate: false, horizon: false, computers: None, machine: None, commit: "unknown".into(), out: None };
     let (mut phases, mut paths) = ("all".to_string(), None);
     while let Some(key) = given.next() {
         let mut value = || given.next().ok_or(format!("{key} needs a value"));
@@ -238,7 +309,7 @@ fn args(mut given: impl Iterator<Item = String>) -> Res<Args> {
         match key.as_str() {
             "--layout" => {
                 let name = value()?;
-                a.layout = LAYOUTS.iter().find(|l| l.name == name).ok_or(format!("no layout {name}: R1, A, B or tiny"))?;
+                a.layout = LAYOUTS.iter().find(|l| l.name == name).ok_or(format!("no layout {name}: {}", LAYOUTS.map(|l| l.name).join(", ")))?;
             }
             "--phases" => phases = value()?,
             "--paths" => paths = Some(value()?),
@@ -246,6 +317,8 @@ fn args(mut given: impl Iterator<Item = String>) -> Res<Args> {
             "--steps" => a.steps = number(value()?)?,
             "--no-parts" => a.parts = false,
             "--estimate" => a.estimate = true,
+            "--horizon" => a.horizon = true,
+            "--computers" => a.computers = Some(value()?),
             "--machine" => a.machine = Some(value()?),
             "--commit" => a.commit = value()?,
             "--out" => a.out = Some(value()?),
@@ -259,8 +332,15 @@ fn args(mut given: impl Iterator<Item = String>) -> Res<Args> {
     if let Some(p) = a.phases.iter().find(|p| **p >= a.layout.phases()) {
         return Err(format!("layout {} has the phases 0 to {}, not {p}", a.layout.name, a.layout.phases() - 1));
     }
+    if a.computers.is_some() {
+        if a.estimate || paths.as_ref().is_some_and(|p| p != "blocks") {
+            return Err("--computers: blocks only, and measured, not estimated".into());
+        }
+        // (the parts are timed on one computer only)
+        a.parts = false;
+    }
     // (one card's tree says nothing about several)
-    let paths = paths.unwrap_or(if a.cards == 1 { "one,blocks".into() } else { "blocks".into() });
+    let paths = paths.unwrap_or(if a.cards == 1 && a.computers.is_none() { "one,blocks".into() } else { "blocks".into() });
     (a.one, a.blocks) = (paths.split(',').any(|p| p == "one"), paths.split(',').any(|p| p == "blocks"));
     if paths.split(',').any(|p| p != "one" && p != "blocks") {
         return Err(format!("--paths {paths}: one, blocks or one,blocks"));
@@ -273,6 +353,7 @@ struct Results<'a> {
     a: &'a Args,
     merged: usize,
     path: &'static str,
+    /// Every card of the path, those of another computer too.
     names: &'a [String],
     plans: &'a [LevelPlan],
     loads: &'a [Vec<Load>],
@@ -281,8 +362,8 @@ struct Results<'a> {
 
 impl Results<'_> {
     fn head(&self, kind: &str) -> Line {
-        let cards = if self.path == "blocks" { self.a.cards } else { 1 };
-        Line::default().text("kind", kind).text("layout", self.a.layout.name).raw("merged", self.merged).text("path", self.path).raw("cards", cards)
+        let line = Line::default().text("kind", kind).text("layout", self.a.layout.name).raw("merged", self.merged).text("path", self.path).raw("cards", self.names.len());
+        if self.a.computers.is_some() { line.raw("computers", 2) } else { line }
     }
 
     fn not_run(&self, how: &str, why: &str) -> String {
@@ -302,15 +383,19 @@ impl Results<'_> {
         for (key, of) in [("processor_memory", "VmRSS"), ("processor_memory_peak", "VmHWM")] {
             whole = whole.raw(key, kernel_says("/proc/self/status", of).map_or("null".into(), |b| b.to_string()));
         }
+        if let Some(h) = &m.horizon {
+            let line = Line::default().raw("read_s", h.read).raw("find_s", h.find).raw("spin_s", h.spin).raw("level", h.level).raw("spacing", h.spacing);
+            whole = whole.raw("horizon", line.raw("radius", h.radius).raw("irreducible_mass", h.mass).raw("chi", h.chi).json());
+        }
         whole = whole.text("digest", &format!("{:016x}", m.digest)).raw("finite", m.finite);
         if let Some((_, predicted)) = &m.cut {
             whole = whole.raw("predicted_step_s", predicted);
         }
         let mut lines = vec![whole.json()];
         // (by the saved numbers of an RTX 4090; the prediction above by those measured)
-        let calculated = planner::step(self.plans, &Machine::of_saved(FIELDS, if self.path == "blocks" { self.a.cards } else { 1 }));
+        let calculated = planner::step(self.plans, &Machine::of_saved(FIELDS, self.names.len()));
         for (l, (plan, loads)) in self.plans.iter().zip(self.loads).enumerate() {
-            for (card, load) in loads.iter().enumerate().take(if self.path == "blocks" { self.a.cards } else { 1 }) {
+            for (card, load) in loads.iter().enumerate().take(self.names.len()) {
                 let mut line = self.head("level").raw("card", card).raw("level", l).raw("spacing", plan.boxes[0].h).raw("steps", 1usize << l);
                 line = line.list("boxes", plan.boxes.iter().map(|b| b.n)).raw("points", load.points);
                 if self.path == "blocks" {
@@ -366,7 +451,8 @@ fn main() -> Res<()> {
         let sizes: Vec<String> = plans.iter().map(|p| p.boxes.iter().map(|b| b.n.to_string()).collect::<Vec<_>>().join(" + ")).collect();
         println!("{} with {merged} merged levels: boxes of {} points per side", a.layout.name, sizes.join(", "));
         let step = planner::step_time(&plans, &Machine::of_saved(FIELDS, a.cards));
-        println!("  calculated for blocks on {} RTX 4090: {step:.1} s per coarse step, {:.1} s per M", a.cards, step / dt);
+        let alone = if a.computers.is_some() { " (this computer alone)" } else { "" };
+        println!("  calculated for blocks on {} RTX 4090{alone}: {step:.1} s per coarse step, {:.1} s per M", a.cards, step / dt);
         if let Some(m) = &given {
             let step: f64 = run::forecast(&boxes, m)?.seconds.iter().sum();
             println!("  calculated with {}: {step:.3} s per coarse step, {:.2} s per M", a.machine.as_deref().unwrap_or_default(), step / dt);
@@ -380,29 +466,38 @@ fn main() -> Res<()> {
         let mut digests = Vec::new();
         for (path, need) in [("one", &one), ("blocks", &blocks)].into_iter().filter(|p| if p.0 == "one" { a.one } else { a.blocks }) {
             let results = Results { a: &a, merged, path, names: &names[..need.len()], plans: &plans, loads: &load, need };
-            if let Some(why) = refusal(need, &free(&cards)?, processor_bytes(&plans), kernel_says("/proc/meminfo", "MemAvailable")) {
+            // (with another computer the two work out together what fits)
+            let on_each: &[u64] = if a.computers.is_some() { &[] } else { need };
+            if let Some(why) = refusal(on_each, &free(&cards)?, processor_bytes(&plans), kernel_says("/proc/meminfo", "MemAvailable")) {
                 println!("  {path}: refused, {why}");
                 write(results.not_run("refused", &why))?;
                 continue;
             }
             // (made again for each path: the first leaves its last state in it)
-            let mut t = tree(&boxes, holes)?;
+            let mut t = tree(&boxes, &holes)?;
             let measured = if path == "one" {
-                measure(|t| GpuRefinedTree::new(t).map_err(|e| e.to_string()), &mut t, dt, a.steps, a.parts, &cards[..1])
+                measure(|t| GpuRefinedTree::new(t).map_err(|e| e.to_string()), &mut t, &holes, &a, a.parts, &cards[..1])
+            } else if let Some(at) = &a.computers {
+                let both = Cards { which: Which::Count(a.cards), computers: vec![at.clone()], ..Cards::default() };
+                measure(|t| Partner::call(&both, Patience::default(), &mut |l| println!("  {l}"))?.tree(t), &mut t, &holes, &a, false, &cards)
             } else {
                 let make = |t: &RefinedTree| BlockedTree::new(t, (0..a.cards).map(Gpu::open).collect::<Res<Vec<_>>>()?, Options::default());
-                measure(make, &mut t, dt, a.steps, a.parts, &cards)
+                measure(make, &mut t, &holes, &a, a.parts, &cards)
             };
             match measured {
                 Ok(m) => {
                     // (what was measured may be cut otherwise than what was calculated with the saved numbers)
-                    let (plans, load) = match &m.cut {
-                        Some((plans, _)) => (&plans[..], &loads(plans, FIELDS, a.cards)?),
-                        None => (&plans[..], &load),
+                    let names = m.cards.as_deref().unwrap_or(results.names);
+                    let (plans, load, need) = match &m.cut {
+                        Some((plans, _)) => (&plans[..], &loads(plans, FIELDS, names.len())?, &memory::bytes(plans, FIELDS, true, names.len())?),
+                        None => (&plans[..], &load, need),
                     };
-                    let results = Results { plans, loads: load, ..results };
+                    let results = Results { names, plans, loads: load, need, ..results };
                     let steps: Vec<String> = m.steps.iter().map(|s| format!("{s:.3}")).collect();
                     println!("  {path}: coarse steps of {} s (the first not counted), set up in {:.1} s{}", steps.join(", "), m.set_up, if m.finite { "" } else { "; NOT FINITE at the end" });
+                    if let Some(h) = &m.horizon {
+                        println!("  {path}: an output: state read in {:.2} s, horizon found in {:.2} s on level {} (radius {:.4}, mass {:.4}), its spin in {:.2} s", h.read, h.find, h.level, h.radius, h.mass, h.spin);
+                    }
                     results.lines(&m).into_iter().try_for_each(&mut write)?;
                     digests.push(m.digest);
                 }
@@ -430,11 +525,11 @@ mod tests {
     /// The boxes' sizes are those of `benchmarks/tools/domain_decomposition_model.py`, and the tree takes them as they are.
     #[test]
     fn boxes_are_those_of_the_calculation() {
-        for (layout, merged_side) in LAYOUTS.iter().zip([97, 97, 193, 45]) {
+        for (layout, merged_side) in LAYOUTS.iter().zip([97, 97, 193, 45, 0, 0]) {
             for merged in 0..layout.phases() {
                 let (boxes, _) = layout.boxes(merged);
                 let sides: Vec<Vec<usize>> = boxes.iter().map(|l| l.iter().map(|c| c.n).collect()).collect();
-                let expected: Vec<Vec<usize>> = (0..layout.levels).map(|l| if l < COMMON { vec![layout.points] } else if l < COMMON + merged { vec![merged_side] } else { vec![layout.chain; 2] }).collect();
+                let expected: Vec<Vec<usize>> = (0..layout.levels).map(|l| if l < layout.from { vec![layout.points] } else if l < COMMON + merged { vec![merged_side] } else { vec![layout.chain; layout.holes] }).collect();
                 assert_eq!(sides, expected, "{} with {merged} merged levels", layout.name);
             }
         }
@@ -450,10 +545,39 @@ mod tests {
                 assert!(pair[1].len() == 1 || !pair[1][0].overlaps(&pair[1][1]));
             }
         }
-        let tiny = &LAYOUTS[3];
-        for merged in 0..tiny.phases() {
+        for (tiny, merged) in LAYOUTS.iter().filter(|l| l.name.ends_with("tiny")).flat_map(|l| (0..l.phases()).map(move |m| (l, m))) {
             let (boxes, holes) = tiny.boxes(merged);
-            tree(&boxes, holes).unwrap();
+            tree(&boxes, &holes).unwrap();
+        }
+    }
+
+    /// C2: 109 million points, the finest spacing 1/256, and the finest box holds the horizon at t = 0 with room to grow to 1.3 times its radius.
+    #[test]
+    fn the_finest_box_of_the_single_hole_holds_its_horizon() {
+        for (layout, points, finest) in [(&LAYOUTS[4], 108_951_785, 1.0 / 256.0), (&LAYOUTS[5], 261_397, 1.0 / 16.0)] {
+            assert_eq!(layout.phases(), 1);
+            let (boxes, holes) = layout.boxes(0);
+            assert_eq!((boxes.iter().flatten().map(|b| b.n.pow(3)).sum::<usize>(), holes), (points, vec![[0.0; 3]]));
+            let b = boxes[layout.levels - 1][0];
+            assert_eq!(b.h, finest);
+            assert!(1.3 * 0.5 + 4.0 * b.h < b.half_width());
+        }
+    }
+
+    /// The horizon of a hole of mass 1 at rest at t = 0: radius 1/2, irreducible mass 1, no spin; found in the finest box.
+    #[test]
+    fn a_horizon_is_timed_where_it_is_found() {
+        let (boxes, holes) = LAYOUTS[5].boxes(0);
+        let h = horizon(&tree(&boxes, &holes).unwrap(), &holes).unwrap();
+        assert_eq!((h.level, h.spacing), (4, 1.0 / 16.0));
+        assert!((h.radius - 0.5).abs() < 0.02 && (h.mass - 1.0).abs() < 0.01 && h.chi.abs() < 1e-3, "{} {} {}", h.radius, h.mass, h.chi);
+        // a pair: one of the two, and when they are close the common one
+        let pair = &LAYOUTS[1];
+        for (merged, mass) in [(0, 0.5), (pair.phases() - 1, 1.0)] {
+            let (boxes, holes) = pair.boxes(merged);
+            let h = horizon(&tree(&boxes, &holes).unwrap(), &holes).unwrap();
+            println!("{merged} merged, holes {} apart: level {}, spacing {}, radius {}, mass {}", holes[1][0] - holes[0][0], h.level, h.spacing, h.radius, h.mass);
+            assert!((h.mass / mass - 1.0).abs() < 0.1, "{merged}: {}", h.mass);
         }
     }
 
@@ -470,6 +594,9 @@ mod tests {
         let of = |s: &str| args(s.split_whitespace().map(String::from));
         let a = of("--layout A --phases 0,6 --cards 2").unwrap();
         assert_eq!((a.layout.name, a.phases, a.one, a.blocks, a.cards), ("A", vec![0, 6], false, true, 2));
+        let a = of("--layout C2 --computers 192.168.1.2:4040 --horizon").unwrap();
+        assert_eq!((a.phases, a.one, a.blocks, a.parts, a.horizon), (vec![0], false, true, false, true));
+        assert!(of("--computers 192.168.1.2:4040 --paths one").is_err() && of("--layout C2 --phases 1").is_err());
         assert!(of("--layout B --phases 6").is_err() && of("--paths other").is_err() && of("--steps 1").is_err());
     }
 }

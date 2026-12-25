@@ -56,6 +56,12 @@ cards, from assumed numbers: they are reported beside the measured times and hav
 | P-a, P-c, P-d, P-h, O-d, O-e | `the_planners_marks_on_real_cards`, card 1 (`plan_multi_gpu.md`, 4o) | as fixed there |
 | R-e, C-g | the cuts are chosen in 50 ms, on the idle processor | as fixed there |
 
+### Black holes at 0.0039 M
+
+Added on 25 December, before any run on a card: a single hole whose whole horizon lies in the finest box, the missing phases of B on one and two cards, and what the horizon finder and
+the spin cost. Criteria K1 to K3, with the layouts and the times calculated beforehand, are in `../black_holes_0004/PLAN.md`. The marks above are as they were. T1 and T5 look at B and cosmology
+only; W8 and rule 3 hold for the new layouts too.
+
 ## Stopping rules
 
 1. **No card can be opened, fewer than four, or one is in use:** the script ends in the first minute and the computer is given back.
@@ -94,27 +100,32 @@ at N = 128 (1392 million). For four cards there is no prediction, only the mark.
 
 At 5.56 dollars an hour (0.093 a minute). The times follow from the predictions above, the tests' from their size; both are estimates.
 
-| Step | What | Minutes | Dollars | Sum |
-|---|---|---|---|---|
-| look | four idle cards, their links, memory, disk | 1 | 0.09 | 0.09 |
-| build | the compiler, NVIDIA's run-time compiler 12.4, one build of everything | 12 | 1.11 | 1.20 |
-| idle | R-e, C-g on the idle processor | 1 | 0.09 | 1.30 |
-| alone | W0 | 4 | 0.37 | 1.67 |
-| values | W1 to W7, sixteen processes at a time | 25 | 2.32 | 3.98 |
-| numbers | the cards' own numbers, `check` of 512³ | 1 | 0.09 | 4.08 |
-| universe | T3, on 4, 1, 2, 1 (ordinary) and 3 cards | 5 | 0.46 | 4.54 |
-| large | T4, on 4 and on 2 cards | 8 | 0.74 | 5.28 |
-| stars | T2, on 4, 1, 2, 1 (ordinary) and 3 cards | 21 | 1.95 | 7.23 |
-| merged | T1, likewise | 22 | 2.04 | 9.27 |
-| matter | F7 on card 0, the planner's marks on card 1 | 15 | 1.39 | 10.66 |
-| apart | B with one level merged, on 4, 1 and 2 cards, with the parts of a step | 8 | 0.74 | 11.40 |
-| stars64 | N = 64 | 8 | 0.74 | 12.14 |
-| phases | B with 0, 2, 3 and 4 levels merged on four cards: with this a whole run can be worked out (`decomposition_time.py`) | 10 | 0.93 | 13.07 |
-| more | the long comparisons, for what the marks do not need | 25 | 2.32 | 15.38 |
-| stars128 | N = 128, on 4 cards and on 1 | 17 | 1.58 | 16.96 |
+| Step | What | Minutes | Dollars | Ends after | Sum |
+|---|---|---|---|---|---|
+| look | four idle cards, their links, memory, disk | 1 | 0.09 | 1 | 0.09 |
+| build | the compiler, NVIDIA's run-time compiler 12.4, one build of everything | 12 | 1.11 | 13 | 1.20 |
+| idle | R-e, C-g on the idle processor | 1 | 0.09 | 14 | 1.30 |
+| alone | W0 | 4 | 0.37 | 18 | 1.67 |
+| values | W1 to W7, sixteen processes at a time | 25 | 2.32 | 43 | 3.98 |
+| numbers | the cards' own numbers, `check` of 512³ | 1 | 0.09 | 44 | 4.08 |
+| universe | T3, on 4, 1, 2, 1 (ordinary) and 3 cards | 5 | 0.46 | 49 | 4.54 |
+| large | T4, on 4 and on 2 cards | 8 | 0.74 | 57 | 5.28 |
+| stars | T2, on 4, 1, 2, 1 (ordinary) and 3 cards | 21 | 1.95 | 78 | 7.23 |
+| merged | T1, likewise | 22 | 2.04 | 100 | 9.27 |
+| covered | **new:** the single hole C2 on 4 and on 2 cards, with the cost of its horizon and spin | 16 | 1.48 | 116 | 10.75 |
+| known | **new:** K1, a run of known time and its single steps, on 1, 2 and 4 cards | 11 | 1.02 | 127 | 11.77 |
+| matter | F7 on card 0, the planner's marks on card 1 | 15 | 1.39 | 142 | 13.16 |
+| apart | B with one level merged, on 4, 1 and 2 cards, with the parts of a step | 8 | 0.74 | 150 | 13.90 |
+| covered1 | **new:** C2 on one card (K3); only if everything below it but `more` still fits, otherwise after `stars128` | 19 | 1.76 | 169 | 15.66 |
+| stars64 | N = 64 | 8 | 0.74 | 177 | 16.40 |
+| phases | B with 0, 2, 3 and 4 levels merged on four cards: with this a whole run can be worked out (`decomposition_time.py`) | 10 | 0.93 | 187 | 17.33 |
+| pairs | **new:** B with 0, 2 and 3 levels merged on two cards and on one: the same for them | 12 | 1.11 | 199 | 18.44 |
+| horizons | **new:** the horizon and its spin beside a step of A (none and all levels merged, on 4 cards and on 1), and in a run of C2 on 4 cards | 11 | 1.02 | 210 | 19.46 |
+| stars128 | N = 128, on 4 cards and on 1 | 17 | 1.58 | 227 | 21.04 |
+| more | the long comparisons, for what the marks do not need: dropped first | 25 | 2.32 | 252 | 23.35 |
 
-183 minutes, 16.96 dollars; at most 4 hours (22.24 dollars) by the script, and 5 hours (27.80 dollars) by the computer's own stop time. Everything with a mark is
-done after 115 minutes (10.66 dollars). The storage of the computer and what it costs to start are not in this.
+Without `more` 227 minutes, 21.04 dollars. `more` does not fit any longer unless the others are at least 12 minutes quicker than estimated; at most 4 hours (22.24 dollars) by the script, and 5 hours (27.80 dollars) by the computer's own stop time. The marks W, T, F, P and K1
+are done after 142 minutes (13.16 dollars), K3 on one card after 169. The storage of the computer and what it costs to start are not in this.
 
 The least certain estimate is `values`: every process compiles its kernels anew for each card and case, which was never timed by itself (the whole set-up of a
 binary on one RTX 4090, compiling included, took 11 to 17 s in `results_night1`). So the

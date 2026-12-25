@@ -89,5 +89,6 @@ The two cards are of different makers. Their digest is compared with the single 
 
 `--horizon` does after the timed steps what a run does when it writes the horizon: reads the whole state from the cards, finds the horizon, and works out its spin in both ways. It
 gives the seconds of each. A run that does this every n coarse steps takes that much more per n steps. A cannot be started as a run: `roemer` refuses a hole whose
-horizon is larger than the finest box round it. Its horizon is therefore only timed this way, on the finest level that holds it (1/32 M). For C2 `c2_horizon.toml` is such a run as well, with the horizon at every coarse step: its last lines give
+horizon is larger than the finest box round it. Its horizon is therefore only timed this way, on the finest level that holds it (1/32 M; 1/64 M for
+the common horizon with all levels merged). Between the two, when no horizon is found, that is said and the times of the steps stay. For C2 `c2_horizon.toml` is such a run as well, with the horizon at every coarse step: its last lines give
 the evolution, the reading and the observer separately.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The marks of PLAN.md from a folder of run.sh.
+"""The marks of PLAN.md, and K1 to K3 of ../black_holes_0004/PLAN.md, from a folder of run.sh.
 
     judge.py FOLDER                    the table
     judge.py FOLDER --which-differ     a line for every large layout whose states differ (nothing: all agree)
@@ -10,6 +10,10 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+import decomposition_time as whole  # noqa: E402
+
+PAIR = ("B", "tiny")    # the layouts of the marks T1 and T5 (tiny: of a trial)
 SETS = {"W0": "each card by itself", "W1": "black-hole boxes", "W2": "stars", "W3": "magnetised stars", "W4": "stars with neutrinos",
         "W5": "a periodic universe", "W6": "a boson star", "W7": "whole runs from run files", "more": "the long comparisons (no mark)"}
 
@@ -65,9 +69,9 @@ def differing(all_lines):
     by_steps = defaultdict(set)
     for (layout, merged), runs in binaries(all_lines).items():
         for l in runs.values():
-            by_steps[merged, len(l["step_s"])].add(l["digest"])
-    out += [("binary", str(merged)) for (merged, _), d in by_steps.items() if len(d) > 1]
-    return out
+            by_steps[layout, merged, len(l["step_s"])].add(l["digest"])
+    out += [("binary", layout, str(merged)) for (layout, merged, _), d in by_steps.items() if len(d) > 1]
+    return list(dict.fromkeys(out))
 
 
 def gain(runs, cards):
@@ -75,6 +79,32 @@ def gain(runs, cards):
     one = [l["counted_s"] for (_, k), l in runs.items() if k == 1]
     many = runs.get(("blocks", cards))
     return min(one) / many["counted_s"] if one and many and cards > 1 else None
+
+
+def black_holes(folder, all_lines, b, row):
+    """K1 to K3 of black_holes_0004/PLAN.md; `row` writes a line of the table."""
+    phases = whole.read([folder / "times.jsonl"]) if all_lines else {}
+    for name, cards, path in (("known", 1, "one"), ("known", 2, "blocks"), ("known", 4, "blocks"), ("c2_run", 4, "blocks")):
+        log = folder / "logs" / f"{name}_{cards}.log"
+        layouts = [l for l in (("R1",) if name == "known" else ("C2",)) + ("C2tiny",) if (l, path, cards) in phases]
+        found = whole.known(phases[layouts[0], path, cards], layouts[0], log.read_text(errors="replace")) if layouts and log.exists() else None
+        what = f"{found[0]:.0f} s from single steps, {found[1]:.0f} s in the run: {100 * found[2]:+.1f} %" if found else "nothing"
+        if name == "known":
+            row("K1", f"{layouts[0] if layouts else 'R1'} on {cards} card(s): {what}", None if found is None else abs(found[2]) <= whole.R1_MARK)
+        elif found:
+            row("K1", f"beside it, without a mark: {layouts[0]} with its horizon on {cards} cards: {what}", abs(found[2]) <= whole.R1_MARK)
+    timed = [(k, w, l) for k, r in b.items() for w, l in r.items()]
+    bad = [f"{k[0]} {k[1]} merged, {way} on {cards}: {why}" for k, (way, cards), l in timed if (why := whole.not_valid(l))]
+    row("K2", f"{len(timed)} times; not valid: {'; '.join(bad) or 'none'}", None if not timed else not bad)
+    for layout in ("C2", "C2tiny"):
+        runs = b.get((layout, 0), {})
+        if runs:
+            who = ", ".join(f"{'ordinary way' if w == 'one' else 'blocks'} on {c}" for w, c in sorted(runs, key=lambda x: x[1]))
+            row("K3", f"{layout}: {who}", None if len(runs) < 2 else not any(w[1] == layout for w in differing(all_lines)))
+    for k, (way, cards), l in timed:
+        if h := l.get("horizon"):
+            row("horizon", f"{k[0]} {k[1]} merged, {way} on {cards}: state read in {h['read_s']:.2f} s, horizon found in {h['find_s']:.2f} s, spin in {h['spin_s']:.2f} s, beside {l['counted_s']:.2f} s per coarse step; "
+                f"mass {h['irreducible_mass']:.4f} at spacing 1/{1 / h['spacing']:.0f}", abs(h["irreducible_mass"] - 1) <= 0.01 if k[0].startswith("C2") else True)
 
 
 def table(folder):
@@ -92,7 +122,7 @@ def table(folder):
         row(s, f"{name}: {counts or 'nothing'}" + (f" ({', '.join(bad)})" if bad else ""), None if not v or (bad and not set(v) & {"differs", "failed"}) else not bad)
     wrong, compared = differing(all_lines), sum(len(r) for r in [*b.values(), *m.values()] if len(r) > 1)
     row("W8", f"{compared} runs compared; different: {', '.join(' '.join(w) for w in wrong) or 'none'}", None if not compared else not wrong)
-    last = max((k for k in b if k[0] in ("B", "tiny")), default=None)
+    last = max((k for k in b if k[0] in PAIR), default=None)
     gains = {("T1", 4, 2.8): b.get(last, {}), ("T1", 2, 1.6): b.get(last, {}), ("T2", 4, 2.6): m.get("stars_n96", m.get("stars_tiny", {})), ("T3", 4, 3.0): m.get("universe_n384", m.get("universe_tiny", {}))}
     for (mark, cards, least), runs in gains.items():
         g = gain(runs, cards)
@@ -107,7 +137,7 @@ def table(folder):
     else:
         row("T4", "nothing", None)
     off = []
-    for name, runs in [*((f"{k[0]} {k[1]} merged", r) for k, r in b.items()), *m.items()]:
+    for name, runs in [*((f"{k[0]} {k[1]} merged", r) for k, r in b.items() if k[0] in PAIR), *m.items()]:
         for (way, cards), l in runs.items():
             if way == "blocks" and l.get("predicted_step_s"):
                 off.append((name, cards, l["predicted_step_s"] / l["counted_s"] - 1))
@@ -119,6 +149,7 @@ def table(folder):
         said = [l for l in text.splitlines() if "MISSED" in l or "marks missed" in l or l.startswith("RESULT")]
         ended = "test result:" in text
         row(mark, "<br>".join(said).replace("|", "/") or ("no mark missed" if ended else "nothing"), None if not ended else "test result: ok" in text)
+    black_holes(folder, all_lines, b, row)
     out += ["", "| Layout | Way | Cards | Seconds per step | ns per point and step | Gain | GB on each card |", "|---|---|---|---|---|---|---|"]
     for name, runs in [*((f"{k[0]}, {k[1]} merged", r) for k, r in sorted(b.items())), *sorted(m.items())]:
         for (way, cards), l in sorted(runs.items(), key=lambda x: (x[0][1], x[0][0])):
@@ -139,7 +170,8 @@ if __name__ == "__main__":
             print(*w)
     elif asked == ["--worth-going-on"]:
         b = binaries(lines(here / "times.jsonl"))
-        g = gain(b[max(b)], 2) if b else None
+        pair = [k for k in b if k[0] in PAIR]
+        g = gain(b[max(pair)], 2) if pair else None
         sys.exit(1 if g is not None and g < 1.4 else 0)
     else:
         print(table(here))
