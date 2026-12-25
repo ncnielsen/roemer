@@ -1,0 +1,33 @@
+The star at rest, one octant, half-width 12, to t = 50. The change of the central density: its mean over t = 25 to 50 and its value at 50; the speed at r < 6.5: largest, root mean square, mean of t = 25, 30 ... 50
+
+fixed spacetime, h = 0.5
+  mc    mean        cold_k    0   rho_c +1.459e-03 +9.800e-03   speed 3.707e-03 1.552e-03   rest mass -8.3e-05
+  mc    four_point  cold_k    0   rho_c +8.785e-04 +9.247e-03   speed 3.786e-03 1.578e-03   rest mass -8.4e-05
+  mc    mean        cold_k  100   rho_c +1.462e-03 +9.813e-03   speed 3.708e-03 1.552e-03   rest mass -8.0e-05
+  mc    four_point  cold_k  100   rho_c +8.813e-04 +9.260e-03   speed 3.787e-03 1.578e-03   rest mass -8.1e-05
+  wenoz mean        cold_k    0   rho_c +3.870e-04 +2.702e-03   speed 6.493e-04 2.660e-04   rest mass -5.9e-04
+  wenoz four_point  cold_k    0   rho_c -1.963e-04 +2.145e-03   speed 5.823e-04 2.460e-04   rest mass -5.9e-04
+
+fixed spacetime, h = 0.25
+  mc    mean        cold_k    0   rho_c -6.275e-05 +2.381e-03   speed 9.133e-04 3.557e-04   rest mass -1.1e-04
+  mc    four_point  cold_k    0   rho_c -2.099e-04 +2.244e-03   speed 9.335e-04 3.603e-04   rest mass -1.1e-04
+  mc    mean        cold_k  100   rho_c -6.174e-05 +2.391e-03   speed 9.140e-04 3.560e-04   rest mass -1.1e-04
+  mc    four_point  cold_k  100   rho_c -2.089e-04 +2.253e-03   speed 9.341e-04 3.606e-04   rest mass -1.1e-04
+  wenoz mean        cold_k    0   rho_c -6.959e-05 -6.699e-04   speed 2.420e-04 9.936e-05   rest mass -5.1e-04
+  wenoz four_point  cold_k    0   rho_c -2.170e-04 -8.114e-04   speed 2.269e-04 9.294e-05   rest mass -5.1e-04
+
+evolving spacetime, h = 0.5
+  mc    mean        cold_k    0   rho_c -7.207e-02 -8.698e-02   speed 4.564e-03 2.376e-03   rest mass -7.5e-05
+  mc    four_point  cold_k    0   rho_c -7.350e-02 -8.856e-02   speed 4.549e-03 2.355e-03   rest mass -8.2e-05
+  mc    mean        cold_k  100   rho_c -7.207e-02 -8.697e-02   speed 4.565e-03 2.376e-03   rest mass -7.1e-05
+  mc    four_point  cold_k  100   rho_c -7.350e-02 -8.855e-02   speed 4.551e-03 2.356e-03   rest mass -7.8e-05
+  wenoz mean        cold_k    0   rho_c -6.500e-02 -8.317e-02   speed 3.120e-03 2.382e-03   rest mass -6.1e-04
+  wenoz four_point  cold_k    0   rho_c -6.655e-02 -8.497e-02   speed 2.951e-03 2.306e-03   rest mass -6.2e-04
+
+evolving spacetime, h = 0.25
+  mc    mean        cold_k    0   rho_c -5.286e-02 -6.935e-02   speed 2.416e-03 1.705e-03   rest mass -1.1e-04
+  mc    four_point  cold_k    0   rho_c -5.325e-02 -6.980e-02   speed 2.415e-03 1.691e-03   rest mass -1.1e-04
+  mc    mean        cold_k  100   rho_c -5.286e-02 -6.934e-02   speed 2.417e-03 1.705e-03   rest mass -1.1e-04
+  mc    four_point  cold_k  100   rho_c -5.325e-02 -6.979e-02   speed 2.416e-03 1.691e-03   rest mass -1.1e-04
+  wenoz mean        cold_k    0   rho_c -5.056e-02 -6.845e-02   speed 2.217e-03 1.708e-03   rest mass -4.9e-04
+  wenoz four_point  cold_k    0   rho_c -5.096e-02 -6.891e-02   speed 2.176e-03 1.690e-03   rest mass -4.9e-04
