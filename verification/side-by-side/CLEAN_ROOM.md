@@ -71,9 +71,11 @@ GRChombo, GRTeclyn, ExoZvezda, GRDzhadzha, GRFolres, AthenaK, AsterX, engrenage,
 
 **The reconstruction** has not been read in any of the codes. This session will be its reader if the trace leads there, so it does not write that either.
 
-### FUKA 3, entered 25 December, 20:10
+### FUKA 3, entered 25 December, 20:10 and 22:15
 
-Read: the guide to its program for one black hole, its build files, the list of names in its two export routines for one hole (search results, single lines and comments). Not read: the solver. It is a tool that makes our initial data, as it does for neutron stars, not a code we compare with. From those lines this session knows that the export fills the inside of the horizon by extrapolating along the radius from points outside; **this session therefore does not write our filling of the inside of a hole.**
+Read: the guide to its program for one black hole, its build files, its reader program, and **both of its export routines for one hole in full, with the calls that fill the inside of the horizon** (not the text of the filling functions they call). Not read: the solver.
+It is a tool that makes our initial data, as it does for neutron stars, not a code we compare with. The export on our side (`tools/fuka-export/single_hole.cpp`, branch feat/fuka-single-hole-0.16) calls FUKA's library and copies none of its text.
+**This session therefore does not write our filling of the inside of a hole, nor the reader of that file.**
 
 ### What cannot be said
 
