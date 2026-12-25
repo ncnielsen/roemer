@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Part 2 of PLAN.md: python3 step.py PROGRAM KNOWN FOLDER"""
 import os
+import re
 import subprocess
 import sys
 
@@ -11,7 +12,10 @@ sys.path.insert(0, os.path.join(HERE, "../../trace"))
 import tracer as tr  # noqa: E402
 
 ORDER = ["chi", *["gt_" + c for c in ("xx", "xy", "xz", "yy", "yz", "zz")], "K_hat", *["At_" + c for c in ("xx", "xy", "xz", "yy", "yz", "zz")],
-         "Gamt_x", "Gamt_y", "Gamt_z", "Theta", "alpha", "beta_x", "beta_y", "beta_z"]
+         "Theta", "Gamt_x", "Gamt_y", "Gamt_z", "alpha", "beta_x", "beta_y", "beta_z"]
+PLACES = dict(re.findall(r"pub const Z_([A-Z]+): usize = (\d+);", open(os.path.join(HERE, "../../../../solver/src/spacetime/z4c.rs")).read()))
+for name, field in {"CHI": "chi", "GT": "gt_xx", "KHAT": "K_hat", "AT": "At_xx", "THETA": "Theta", "GAM": "Gamt_x", "ALPHA": "alpha", "BETA": "beta_x"}.items():
+    assert ORDER.index(field) == int(PLACES[name]), f"{field} is not where the solver has it"
 JUDGED = ["At_xx", "At_yy", "K_hat", "Gamt_x"]
 CASES = [("chi, as the solver", "chi", "0"), ("chi, trace out", "chi", "1"), ("phi", "phi", "0"), ("phi, trace out", "phi", "1")]
 program, known, out = sys.argv[1:]
