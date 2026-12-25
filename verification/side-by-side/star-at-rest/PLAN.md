@@ -144,6 +144,31 @@ Every 0.5 to t = 20 and every 25 after: the difference of ρ, momentum and lapse
 
 If C1 and C2 disagree on a row, the row is *not decided*. **Not concluded from this:** which code is right where both drift; anything about refined grids, moving stars or neutron-star mergers; which part of its own settings helps, as O1 changes five things at once.
 
+### Result of C1 (25 December 2026, 16:40): the drift of the lapse is ours, most of the density's is not
+Judged once, each of ours; [results/C1.txt](results/C1.txt), [C1-four.txt](results/C1-four.txt). Changes from t = 0 to the mean over t = 800 to 1000:
+
+| | ours, two cells | ours, four | GR-Athena++ |
+|---|---|---|---|
+| **lapse near the edge** (r = 22) | **+8.5 %** | **+8.5 %** | −0.009 % |
+| lapse at the centre | +12.4 % | +12.4 % | +3.6 % |
+| ρ at the centre | −15.5 % | −15.6 % | −12.0 % |
+| p/(Kρ²) at the centre | −4.13 % | −4.11 % | −4.97 % |
+| rest mass | −3.8·10⁻⁴ | −3.9·10⁻⁴ | −1.4·10⁻³ |
+
+![C1](results/C1.png)
+
+- **A is ours,** in C1: the other's edge lapse moves by a thousandth of ours (a fifth allowed). From t = 200 on ours grows evenly, by 1.1 to 1.2·10⁻⁴ per unit of time, with no sign of an end, and no message tells of it. The lapse at the centre follows it.
+- **B is the method's,** in C1: the other's entropy at the centre changes by 1.20 times ours (1.21 with four cells; 0.8 to 1.25 allowed), near the upper limit. F1 has to say the same.
+- Both rows count only when C2 agrees (section 8).
+- **Most of the fall of the density is shared:** −12 % in the other code, whose edge holds. So a better edge would not cure it. This scheme at 24 points across the star's radius (h = 0.5) is not good enough for this length of time, in either code.
+- The two versions of ours hardly differ here: over a long time the faces matter little beside the edge.
+- The other code loses 3.7 times more rest mass.
+
+**The search for what in our edge does it, fixed before its runs** (reported, not judged; ours alone, two cells, otherwise as C1):
+*E1* `bc=none`, plain Sommerfeld without the interior's rate, to t = 1000. *E2* `half=36`, the edge half as far again, to t = 400.
+Prediction: E1 drifts as well, by more than 1 % at r = 22, since plain Sommerfeld holds the lapse to a wrong constant (in G2 it moved by +5·10⁻⁴ by t = 20, ours by −3·10⁻⁴). E2: the lapse at its own edge (r = 34) moves by less than half of C1's 2.6 % at t = 400.
+If E1 stays below a fifth of C1's drift, the interior's rate is the cause. The repair is not written by the author of these comparisons (CLEAN_ROOM.md).
+
 ## 9. Stopping rules
 Each run once; a crash is reported, and repeated only if it came from outside. A change of > 30 % in ρ_c ends a run. No setting is tuned after the gate. If the other code gets a new version before the runs, that one is built and the gate is run with it; after the gate the version stays. 16 threads at most, nice 19, checkpoints every hour;
 not before 0.15 is out.
