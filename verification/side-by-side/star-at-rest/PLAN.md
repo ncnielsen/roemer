@@ -160,7 +160,7 @@ Judged once, each of ours; [results/C1.txt](results/C1.txt), [C1-four.txt](resul
 - **A is ours,** in C1: the other's edge lapse moves by a thousandth of ours (a fifth allowed). From t = 200 on ours grows evenly, by 1.1 to 1.2·10⁻⁴ per unit of time, with no sign of an end, and no message tells of it. The lapse at the centre follows it.
 - **B is the method's,** in C1: the other's entropy at the centre changes by 1.20 times ours (1.21 with four cells; 0.8 to 1.25 allowed), near the upper limit. F1 has to say the same.
 - Both rows count only when C2 agrees (section 8).
-- **Most of the fall of the density is shared:** −12 % in the other code, whose edge holds. So a better edge would not cure it. This scheme at 24 points across the star's radius (h = 0.5) is not good enough for this length of time, in either code.
+- **Most of the fall of the density is shared:** −12 % in the other code, whose edge holds. So a better edge would not cure it. This scheme at about 16 points across the star's radius (h = 0.5) is not good enough for this length of time, in either code.
 - The two versions of ours hardly differ here: over a long time the faces matter little beside the edge.
 - The other code loses 3.7 times more rest mass.
 
