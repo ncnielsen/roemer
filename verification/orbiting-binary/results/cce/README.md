@@ -1,7 +1,7 @@
 # CCE gate (roadmap 2m, 0.12): the R1 binary's waveform at null infinity against SXS:BBH_ExtCCE:0001
 
 Computed 20 Dec 2026, 22:37 CET, with the criterion of
-`context_ai_assisted_development/08_documentation/plan_cce_gate.md` as committed in f9f1deb (22:34:00 CET, before
+`context_ai_assisted_development/08_documentation/plan_cce_gate.md` as committed in 431dca5 (22:34:00 CET, before
 the comparison). Tools: `benchmarks/tools/cce_gate.py` (the criterion, as written), `cce_gate_diagnostics.py`
 (reported only), `sxs_to_npz.py` (reads the reference). Numbers: `cce_gate_result.json`. Plot:
 `cce_vs_extcce0001.png`.
@@ -77,7 +77,7 @@ hypersurface leaves a transient over the first light-crossing times.
 
 ## Stage 0: re-extraction with a later start (20 Dec 2026, 23:01–23:09 run, 23:11 evaluated)
 
-`roemer cce --t-start T` (4c27b50) on the same worldtube record, T = 40, 60, 80, r = 30 (`cce_worldtube_6`) and
+`roemer cce --t-start T` (560d662) on the same worldtube record, T = 40, 60, 80, r = 30 (`cce_worldtube_6`) and
 r = 50 (`_7`), otherwise as before (l_max 16, 12 radial points, du 0.2). Check: the run without `--t-start`
 reproduces `cce_r30.h5` exactly (465 datasets, all equal value for value). T = 60 at r = 30 stopped with "the
 characteristic evolution is not finite at u = 243.2". Tool: `benchmarks/tools/cce_stage0.py`.
@@ -122,7 +122,7 @@ m ± 33 and turns even m into odd m; that would explain where odd m comes from, 
 ## Stage 0 again, after the fix (21 Dec 2026, 00:23–00:40, on the laptop)
 
 The cause of the growth was found (plan section 9): the angular filter acted on H = ∂_u J only, so J kept its first
-hypersurface's modes above l_filter, frozen, while everything else moved. Fixed in c06e12d (the whole evolved state
+hypersurface's modes above l_filter, frozen, while everything else moved. Fixed in 7956a0d (the whole evolved state
 is filtered). The same eight extractions (T = 0, 40, 60, 80; r = 30, 50; l_max 16, 12 radial points, du 0.2) on the
 same record:
 
@@ -141,7 +141,7 @@ second defect found while testing the fix (plan section 9): a mass off the world
 time a direction-dependent rate ∝ M d/R², independent of resolution, which enters h through ð²ů; the binary's black
 holes sit about 3.3 from the centre, more so relative to r = 30 than to r = 50, which fits r = 30 being worse.
 
-## Stage 0 with the even φ grid (21 Dec 2026, 01:12–01:20, on the laptop; e283799)
+## Stage 0 with the even φ grid (21 Dec 2026, 01:12–01:20, on the laptop; dba4da0)
 
 | t_start | r = 30: G4 / late level ÷ ref | r = 50: G4 / late level ÷ ref | rule |
 |---|---|---|---|
@@ -155,7 +155,7 @@ r = 30 (0.10–0.13, from 0.17–0.24) and is unchanged at r = 50 (0.02–0.11):
 wrong-parity content), not from the grid. The open defect (plan section 10: an off-centre mass gives the CCE frame a
 boost ∝ M d/R² whose second-order effects grow) remains the leading candidate for the strain's slow part.
 
-## Stage 0 after the second fix (21 Dec 2026, 01:59–02:12, on the laptop; d776d14)
+## Stage 0 after the second fix (21 Dec 2026, 01:59–02:12, on the laptop; 80bbaba)
 
 The volume's angular derivatives now carry the Jacobian to constant Bondi radius (plan section 12; the bouncing
 black hole's news fell from 4.5e-2 to 2.0e-6 and the off-centre black hole's h settles). On the binary's record:
@@ -176,7 +176,7 @@ rule do not separate. Option (B)'s measures (the news, and strains rebuilt from 
 
 ## Option (B) and the record's share (21 Dec 2026, 02:12–02:30)
 
-On stage 0's t = 0 outputs after d776d14 (window [−50, +23] M, provisional): G1 passes (strain rebuilt from the news
+On stage 0's t = 0 outputs after 80bbaba (window [−50, +23] M, provisional): G1 passes (strain rebuilt from the news
 8.6e-4 / 5.4e-4, news 7.0e-5 / 1.3e-4 at r = 30 / 50), G2 passes (5.8e-4 / 8.4e-5), G3 is not judged (r = 50's record
 too short), G4 fails at r = 30 (0.35; 0.92 at r = 50). The cause of the G4 failure is the record's modes above the
 evolution's filter: with the record cut at l ≤ 12, G4 is 0.99 / 0.98; cut at the filter (14), 0.95 / 0.97, now the
