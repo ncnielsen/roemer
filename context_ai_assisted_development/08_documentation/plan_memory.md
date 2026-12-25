@@ -211,7 +211,7 @@ r = 50: h40 −0.045, h60 −0.012 (stage A −0.048, −0.012).
 - The (2,0) news ringdown fit (reported only) gives 0.404 for the reference (Pollney & Reisswig 0.3940, +2.5 %); on our
   stage A outputs the fit does not converge to the QNM (the drift and noise dominate N20 after +10 M).
 
-## 0.13: memory again (D44). The marks M0, M1, M2, G4 above stay as fixed in 568abf3
+## 0.13: memory again (D44). The marks M0, M1, M2, G4 above stay as fixed in 827f291
 
 Goal (the Author's D44): make memory pass honestly, or show why it cannot on this record. Stopping rule (D42): if after
 the hypothesis tests of step 1 the cause is not in sight, stop and report. Predictions are committed before each run.
@@ -392,9 +392,9 @@ l_max 24** (l_filter 22, the whole record l ≤ 16 used).
 the same as at l_max 20 (−0.050, −0.029): the cubic drift at r = 50 does not depend on the characteristic grid; it is
 the record's.
 
-## The second judgement (written before it is run; the marks M0, M1, M2, G4 of 568abf3 unchanged)
+## The second judgement (written before it is run; the marks M0, M1, M2, G4 of 827f291 unchanged)
 
-**This is the second judgement of the memory claim.** The first (21 Dec 2026, feat/memory bddae49, l_max 16) failed:
+**This is the second judgement of the memory claim.** The first (21 Dec 2026, feat/memory 41529e5, l_max 16) failed:
 M1 17.3 % at r = 30, M2 0.9498 at r = 50 (verification/orbiting-binary/results/memory/README.md). What changed since:
 1. `roemer cce` evolves at l_max 24 by default (was 16; l_filter 22, so the whole record l ≤ 16 is used). Reason:
    steps 1 above. The even-l, m = 0 drift at r = 30 was the characteristic grid under-resolving the record (known
