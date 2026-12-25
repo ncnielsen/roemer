@@ -1,0 +1,60 @@
+# Where and when the two codes part: the star at rest
+
+25 December 2026. Written and committed before the two states were compared by these tools. The runs: [../PLAN.md](../PLAN.md). **An investigation, not a check;** no criterion of that plan changes.
+
+**In short, for the Author.** Both codes start from nearly the same star. We ask what differs first: inside, at the surface or outside. To see each step by itself, Roemer is put onto the *other code's* own state and makes one step; then the two results are compared.
+
+## The data
+The whole state of both codes after steps 0 to 4 (t = 0 to 0.5, step 0.125; half-width 12, spacing 0.5; 24³ points of one octant; 22 fields of the spacetime, the fluid's D, S_i, τ and ρ, v^i, p). A trial that existed before.
+*Seen before* ([../PLAN.md](../PLAN.md), section 5): the starts differ by 2·10⁻⁷ in the fluid and 2·10⁻⁵ in lapse and χ; at the edge (r = 10 to 12) the lapse differs by 10⁻⁴ and χ by 3·10⁻⁴ at t = 0.5. Nothing else was looked at.
+
+## The two views
+1. **Step by step (the main one).** T_k is the other code's state after step k. Roemer makes one step from T_k, R(T_k), through the checkpoint file of the example `star_side_by_side`. Then **E_k = T_k+1 − R(T_k)**. The difference of the starts and all that has piled up drop out.
+2. **The two runs as they are,** ours − theirs, less its value at the start. Later and larger, but it shows how the differences travel.
+
+## Apart from the edge
+In one stage a point feels at most 3 neighbours along each axis. The edge treatment acts on the outer three layers of points. After the three stages of *one* step it can have reached the 15th point from the centre plane, not the 14th or anything within. So in view 1 the **edge-free box**, all three coordinates ≤ 7.25 (the first 15 points, 0 to 14, along each axis), cannot know of the edge.
+The box also holds parts of the surface and of the outside, along its diagonals (up to r = 12.6). In view 2 this holds after the first step only.
+
+| Zone | r (the star ends at 8.125) |
+|---|---|
+| inside | < 7.125 |
+| surface | 7.125 to 9.125 (two points to each side) |
+| outside | > 9.125 |
+
+Each in the box and beyond it, and in layers of thickness 1.
+
+## The known differences, and what is done about them
+
+| Known ([../PLAN.md](../PLAN.md), section 4) | What is done |
+|---|---|
+| outer boundary | the edge-free box |
+| det γ̃ = 1 and tr Ã = 0 imposed there | both sides are brought to det γ̃ = 1, tr Ã = 0 before they are compared; what this takes away is shown |
+| initial data | view 1 starts from theirs |
+| Ricci tensor, one term | not taken away. At the start γ̃ is flat and Γ̃ is zero, so it cannot act in the first step at first order |
+| reset at another density | not taken away. It can only act where ρ or D is within a factor 100 of the threshold 10⁻⁸ |
+| W v reconstructed in place of v | not taken away. Its share is of the size v² |
+
+## What counts
+Sizes: 1 for the spacetime's fields and v; 1.28·10⁻³ for ρ, D, S_i, τ; 1.64·10⁻⁴ for p.
+
+- **Parted:** |E| above 10⁻¹³ of the size somewhere in the zone. Below that it is rounding. For ρ, v and p, which rounding makes worse where the gas is thin, D, S_i and τ decide.
+- **How much it matters:** the largest |E| over the largest change that Roemer itself makes to that field in that zone in the step (its *share*). Below 10⁻³ it is called small.
+- **First:** by step, then by share. The order of the zones is the answer asked for.
+- **Explained by a known difference** only if taking that difference away leaves at most 5 % (root mean square over the zone). Else it is said to be open.
+
+**No cause is named from the fluid.** The naming of settings was proven for vacuum only. What the pattern suggests is called a *lead*, with the run that would show it.
+
+## First, the tools: passed if
+1. **The way through the checkpoint is exact:** from our own state after step k it gives our state after step k + 1 to the last bit, for k = 0 to 3.
+2. **The edge-free box is free of the edge:** Roemer with another boundary condition (`bc=none`) from the same state differs beyond the box and not by one bit inside it.
+3. **Planted differences are seen where they are**, in one step from T_1:
+   dissipation 0.11 for 0.1: in the spacetime, and nothing above 10⁻¹³ in D;
+   the Riemann solver HLLC for HLLE: in D, S or τ;
+   atmosphere 1.1·10⁻¹⁰ for 10⁻¹⁰: at the surface or outside, and nothing above 10⁻¹³ inside r < 3.
+
+If 1 or 2 fails, nothing further is looked at.
+
+**Prediction.** Inside and outside the spacetime parts at first only by the constraints that are imposed; the first real parting is in the fluid at the surface, by the reset.
+
+*The tools' checks, before anything else was looked at* ([check.txt](check.txt)): 1 and 2 passed, to the last bit. Of 3, two of three passed; **the dissipation missed**: D differs by 3·10⁻¹¹ and not by less than 10⁻¹³. The criterion was wrong, not the tool: in the second stage the fluid already feels the changed spacetime. It stays on record as missed. It also says how to read the results: a small difference in the fluid can come from the spacetime within one step.

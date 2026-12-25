@@ -1,0 +1,6 @@
+passed  1 the way through the checkpoint is exact: values that differ after steps 1 to 4: [0, 0, 0, 0]
+passed  2 the box is free of the edge: 0 values differ in the box, 239552 beyond; nearest at a largest coordinate of 7.75
+FAILED  3 dissipation 0.11: chi 1.4e-08, gt 9.0e-11, K_hat 5.3e-09, At 1.1e-09, Theta 1.8e-08, Gamt 2.7e-09, alpha 9.6e-09, beta 2.1e-10, D 3.3e-11, S 1.5e-10, tau 2.3e-11, rho 2.3e-09, v 6.0e-10, p 2.2e-09
+passed  3 HLLC: D 7.4e-05, S 7.0e-07, tau 6.7e-07
+passed  3 atmosphere 1.1e-10: from r = 7.125 on D 1.3e-08, S 2.6e-12, tau 1.4e-14; r < 3 at most 0.0e+00
+NOT all passed
