@@ -1,6 +1,6 @@
 # Results of checks 1, 2 and 8
 
-Each made and judged once on 24 December 2026, by the criteria of f94dc20d. The judge's words are in `check*/verdict.txt`. Check 9 waits for the graphics card.
+Each made and judged once on 24 December 2026, by the criteria of ac928132. The judge's words are in `check*/verdict.txt`. Check 9 waits for the graphics card.
 
 | Check | Verdict | In short |
 |---|---|---|
