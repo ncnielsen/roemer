@@ -7,7 +7,7 @@ known answer, the order it shows against the order the scheme should give, wheth
 whether the test runs by default or only by hand. It ends with the gaps in priority order, each with a cheap test
 proposal.
 
-Read-only audit of `main` at 50496d7 (0.9.3 plus D26). Sources: `solver/src` (test modules), `solver/tests`,
+Read-only audit of `main` at 819c252 (0.9.3 plus D26). Sources: `solver/src` (test modules), `solver/tests`,
 `gpu/src` tests, `docs/guide/src` (validation, benchmarks), `benchmarks/`, the website's `data/verification.json`
 and `data/facts.json`, `CHANGELOG.md`, `.github/workflows/ci.yml`.
 

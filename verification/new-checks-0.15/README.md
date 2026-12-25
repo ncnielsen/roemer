@@ -1,6 +1,6 @@
 # New checks with 0.15's code: results
 
-**Three of the four checks fail.** Missed, by marks committed before the runs ([PLAN.md](PLAN.md), 40c33a5c):
+**Three of the four checks fail.** Missed, by marks committed before the runs ([PLAN.md](PLAN.md), 39f63076):
 
 - **Gowdy, collapsing: failed for the solver's Z4c.** Its error of g_xx is 2.2, 2.4, 2.4 times the paper's late in the run and 2.4, 2.6 times over the whole run (ρ = 2, 4), mark 2.
 - **Gowdy, expanding: failed, also with the option `divide_by_lapse`.** CCZ4 at ρ = 1 ends at t = 33, mark 36. The paper's own Z4c with its damping of Θ as printed ends at 16 at ρ = 1, mark 18.

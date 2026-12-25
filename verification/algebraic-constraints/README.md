@@ -1,7 +1,7 @@
 # The algebraic constraints imposed after every step: second judgement of the ten checks
 
-The option `[evolution] impose_algebraic_constraints` (det γ̃ = 1 and tr Ã = 0 after every step, off by default): design and predictions in [PLAN.md](PLAN.md) (74f115f4), the set-up of this judgement in
-[SECOND_JUDGEMENT.md](SECOND_JUDGEMENT.md) (ce1b2581), both pushed before any run. The marks are the **old** ones of `../ten-checks/plan_marks.md` (c13613f1), applied once by the unchanged `judge.py`; 66 runs, each once, all ended
+The option `[evolution] impose_algebraic_constraints` (det γ̃ = 1 and tr Ã = 0 after every step, off by default): design and predictions in [PLAN.md](PLAN.md) (a18ac699), the set-up of this judgement in
+[SECOND_JUDGEMENT.md](SECOND_JUDGEMENT.md) (1eca3d47), both pushed before any run. The marks are the **old** ones of `../ten-checks/plan_marks.md` (7683d41a), applied once by the unchanged `judge.py`; 66 runs, each once, all ended
 by themselves; whole output: [judge_second.txt](judge_second.txt). The first verdicts stay on record in [../ten-checks/README.md](../ten-checks/README.md). The amended checks for rows 3, 4, 6, 7, 8 (D73) are another matter: nothing here was judged by them.
 
 **The option changes one verdict: row 1 passes.** 14 marks fail instead of 22; the eight repaired ones are all in row 1.
@@ -44,4 +44,4 @@ happens to be small in that sample.
 
 What follows: the failures of rows 3, 4, 6, 7 and 8 are not caused by the algebraic constraints. That our Z4c differs so much from the paper's in row 4 is not explained by the trace that Daverio et al. remove.
 
-Run with `run_second.sh` (program `solver/examples/ten_checks_testbeds.rs`, `IMPOSE=1`, built from ce1b2581, before the merge of the base of 0.15).
+Run with `run_second.sh` (program `solver/examples/ten_checks_testbeds.rs`, `IMPOSE=1`, built from 1eca3d47, before the merge of the base of 0.15).
