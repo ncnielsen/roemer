@@ -1,6 +1,6 @@
 # Plan: why does a hole off the grid's centre move towards it?
 
-Written 23 December 2026, before the run it judges. Program: release/0.14 at 882b7e78, processor.
+Written 23 December 2026, before the run it judges. Program: release/0.14 at 3dbdbdc8, processor.
 
 **Seen** (so not predicted). A hole at rest at (1/16, 1/16, 1) on three nested levels with the outer boundary at 12 (the example of the guide's run-file chapter, with a longer run) stays within 10⁻⁵ to t = 10 and then moves towards the
 grid's centre: along z by −0.003 at t = 20 and −0.016 to −0.021 at t = 30, alike for mass 0.5, 1.0 and 1.25 (4, 8, 10 cells of the finest spacing per mass), with and without spin; mass 1.0 with spin: 0.065 at 40, 0.135 at 48.
