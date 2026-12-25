@@ -1,0 +1,3 @@
+sign changes 1  old E_rad 0.00039026367851657356  predicted 0.0002961616656642061  ratio 0.7588758113231099
+new E_rad 0.0002937255331130051  apart 0.829 %  spacetime unchanged: True
+CONFIRMED
