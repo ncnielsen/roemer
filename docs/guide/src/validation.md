@@ -152,7 +152,7 @@ pages.
   the areal radius, or divide the lapse by its value at the edge. Second, the default reconstruction of the fluid (MC) makes an entropy error inside the star, which swells by 2.8 % in 4.4 ms while its central density falls.
   At t = 900 (4.4 ms) the density has fallen by 3.28 % with the software as it is, by 2.53 % with another boundary condition, and by 0.49 % with both corrected in a trial; 15 % of the fall is left, and at most 20 % was allowed.
   At t = 400 the same rule was missed for the density: 34 % of its fall was removed. No repair is in the software; one is planned for 0.16. A finer spacing lowers the entropy error. WENO-Z does not swell the star, but at spacing 0.5 it
-  loses 1 % of the rest mass in 4.4 ms ([all numbers](https://github.com/ncnielsen/roemer/blob/dec1a770/verification/soft-checks/star_drift/README.md)).
+  loses 1 % of the rest mass in 4.4 ms ([all numbers](https://github.com/ncnielsen/roemer/blob/c0782fd4/verification/soft-checks/star_drift/README.md)).
 - **An unstable star that expands (migrates) bounces too weakly:** on refined grids at spacing 0.2 the times between its density maxima agree with the published ones, but the maxima are 15 to 26 % too low, and they
   still rise as the grid is refined. The collapse to a black hole meets its marks.
 - <a id="rest-mass-at-the-floor"></a>**A star loses rest mass where thin matter is reset to the atmosphere:** at rest, 0.01 % by t = 100 with the defaults, 0.1 % with WENO-Z, and 1.5 to 6.4 % with `rho_atm = 1e-8`; the unstable star above lost 7.7 % by t = 900. No warning is given. How to see and avoid it: [Fluids](fluids.md#rest-mass-at-the-floor).

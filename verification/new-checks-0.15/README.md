@@ -1,6 +1,6 @@
 # New checks with 0.15's code: results
 
-**Three of the four checks fail.** Missed, by marks committed before the runs ([PLAN.md](PLAN.md), 40c33a5c):
+**Three of the four checks fail.** Missed, by marks committed before the runs ([PLAN.md](PLAN.md), 39f63076):
 
 - **Gowdy, collapsing: failed for the solver's Z4c.** Its error of g_xx is 2.2, 2.4, 2.4 times the paper's late in the run and 2.4, 2.6 times over the whole run (ρ = 2, 4), mark 2.
 - **Gowdy, expanding: failed, also with the option `divide_by_lapse`.** CCZ4 at ρ = 1 ends at t = 33, mark 36. The paper's own Z4c with its damping of Θ as printed ends at 16 at ρ = 1, mark 18.
@@ -10,7 +10,7 @@ Noise on flat space **passes with the option `impose_algebraic_constraints`**, w
 
 Run and judged once on 24 December 2026, on the processor of a laptop. The whole output of the judge: [results/judge.txt](results/judge.txt); commit, computer, times and sums of the files: [results/run.txt](results/run.txt). Nothing was repaired, and nothing was judged a second time. The old rows of `../ten-checks/README.md` stay failed.
 
-**The verdicts hold for the code of 0.15.** On the same day and laptop all 138 runs were made again with the release candidate 71238d3d, because the solver had changed since 40c33a5c: every output file is the same, byte for byte.
+**The verdicts hold for the code of 0.15.** On the same day and laptop all 138 runs were made again with the release candidate a94cb007, because the solver had changed since 39f63076: every output file is the same, byte for byte.
 
 ## Verdicts, prediction beside result
 

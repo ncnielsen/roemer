@@ -1,6 +1,6 @@
 # Plan: a stable interface at 1.0
 
-Written 23 December 2026 on `plan/stable-interface`, from main at a707933 (0.13.0 plus the unreleased 0.14 work). A review and a plan: no code of the
+Written 23 December 2026 on `plan/stable-interface`, from main at e652eee (0.13.0 plus the unreleased 0.14 work). A review and a plan: no code of the
 software was changed. **[run]** marks what was tried with a program built from that commit, on the processor, two threads; everything else is read
 from the code at the lines given. Brought into line with decision D65 (the Author, 23 December) and with the first repairs, made for 0.14. The several-GPU work is read on `feat/multi-gpu-all`, `-stars` and `-matter`. Nothing here was tried on a real card.
 
@@ -431,7 +431,7 @@ Marks fixed on 23 December 2026, before the code.
 ## 9. Silent faults: a read through the solver, the GPU crate and `roemer`
 
 23 December 2026, after D71 ("nothing may give a wrong or a missing statement without a word"). Classes: **wrong** (a number that is not what its name says), **misleading** (a missing or untrue
-statement), **harmless**. Lines are those of `538a30ae`.
+statement), **harmless**. Lines are those of `99066a1e`.
 
 **Measured first.** Ψ₄ is computed no nearer than 5 points to a box's face and is zero beyond; the interpolation takes 4 points. So a sphere needs a distance of 6h from the face. The code asked for 3h.
 On an exact Teukolsky wave (n = 49, 81 and 129; two times each) the (2,0) mode was, against the exact one:
@@ -690,11 +690,11 @@ of unit length in the grid's metric, at the old radii. **Written before the join
 **What failed in the first joined run, and why.**
 
 - `chi_floor` and `psi4_vectors_resumed` (from the waves branch): their run files have spheres 1.75 and 4 cells from the box's face, which section 9 refuses. The first now has its sphere at 0.6 (the `adm` observer only marks the time there); the second
-  a box of 25 points in place of 21, with its checkpoint made anew by `8dadf694`, which still has the flat vectors.
+  a box of 25 points in place of 21, with its checkpoint made anew by `5def507d`, which still has the flat vectors.
 - `program`: the waves branch says "ended at t = 1: non-finite state" where the program said "crashed (non-finite state)"; the test's text follows.
 - `algebraic_on_the_card`, the three stars on two cards: the checkpoint of a star on several cards has the section `fluid.fall_back_uncounted` since section 10, which the test of the waves branch did not know. It already set
   the uncounted fall-backs aside, and now this section too; 0 of 406196 to 445500 values of the state differ from the processor's (emulated).
-- `psi4_needs_its_margin_from_the_face` **does not come from the join: it fails on `8dadf694` too, and had never passed.** The run that should have shown it was ended before its result, which was overlooked. The margin of 6 cells is
+- `psi4_needs_its_margin_from_the_face` **does not come from the join: it fails on `5def507d` too, and had never passed.** The run that should have shown it was ended before its result, which was overlooked. The margin of 6 cells is
   right and the test's grid was too coarse. Measured again at six times (1.6 to 3.1) and n = 49, 50, 80, 81 and 128, the (2,0) mode against the exact one:
 
 | Distance to the face | n = 49, 50 | n = 80, 81 | n = 128 |
