@@ -1,0 +1,23 @@
+# ../PLAN.md, run "coarse": a hole that starts on its stationary 1+log slice, on seven boxes, outer edge at 192M, finest spacing M/10.67: low.toml without its finest box. Reported only.
+# Read by gpu/examples/stationary_trumpet.rs, not by `roemer`.
+format = 3
+[grid]
+spacing = 6.0
+points = 65
+levels = 7
+[initial_data]
+kind = "stationary_trumpet"
+mass = 1.0
+position = [0.046875, 0.046875, 0.046875]   # half a finest cell off the grid's points
+[gauge]
+eta = 1.0                # as in check 7; lapse and shift start as the slice's own
+[evolution]
+t_end = 51.0               # 34 steps of 1.5M: the first step after 50M
+[device]
+kind = "gpu"
+[[observe]]
+kind = "fields"          # the plane z = 0 of every box; judge.py takes the line y = 0 from it
+every = 10.0
+plane = "xy"
+levels = "all"
+fields = ["alpha", "chi", "K", "beta", "gt_xx", "gt_xy", "gt_xz", "gt_yy", "gt_yz", "gt_zz"]

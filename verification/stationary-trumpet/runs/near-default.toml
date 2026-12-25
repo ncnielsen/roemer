@@ -1,0 +1,24 @@
+# ../PLAN.md, run "near-default": a hole that starts on its stationary 1+log slice, on six boxes, outer edge at 48M, finest spacing M/21.33 as in low.toml; the default condition at the edge.
+# Read by gpu/examples/stationary_trumpet.rs, not by `roemer`.
+format = 3
+[grid]
+spacing = 1.5
+points = 65
+levels = 6
+[initial_data]
+kind = "stationary_trumpet"
+mass = 1.0
+position = [0.0234375, 0.0234375, 0.0234375]   # half a finest cell off the grid's points
+[gauge]
+eta = 1.0                # as in check 7; lapse and shift start as the slice's own
+[evolution]
+t_end = 400.125               # 1067 steps of 0.375M: the first step after 400M
+outer_edge = "interior-rate"   # the default, written out
+[device]
+kind = "gpu"
+[[observe]]
+kind = "fields"          # the plane z = 0 of every box; judge.py takes the line y = 0 from it
+every = 5.0
+plane = "xy"
+levels = "all"
+fields = ["alpha", "chi", "K", "beta", "gt_xx", "gt_xy", "gt_xz", "gt_yy", "gt_yz", "gt_zz"]
