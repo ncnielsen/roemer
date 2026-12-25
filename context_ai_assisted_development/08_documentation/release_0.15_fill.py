@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Release 0.15.0: put the numbers of the test record into the texts. Used by release_0.15_checklist.md.
 
-  release_0.15_fill.py texts --day 26 --hip 7.1.52801 --two-computers "..." --headon "..."
-        CHANGELOG.md, CITATION.cff and the guide of this repository
+  release_0.15_fill.py texts --day 26 --hip 7.1.52801-9999 --two-computers "..."
+        CHANGELOG.md, CITATION.cff and the guide of this repository. Only after the Author has allowed the three new references
+        of the integration test: the changelog then says that they are recorded, and why
   release_0.15_fill.py site DRAFT WEBSITE --day 26 --two-computers "..." [--notes FILE]
         the edits and the news of the website draft (site_015.md) into WEBSITE; the release notes into FILE
 
@@ -34,7 +35,7 @@ def cards(s):
     """What ran on the RTX 4090, in words."""
     n = lambda k: s[k]["passed"]
     q = s["Release integration test"]["quantities"]
-    return (f"the GPU suite with its ignored tests ({n('GPU suite on the card')} passed), the regression tests ({n('Golden runs on the card')}), whole run files on both devices "
+    return (f"the GPU suite with its ignored tests ({n('GPU suite on the card')} passed, one of them, a measurement of speed, in its repeat on a quiet computer), the regression tests ({n('Golden runs on the card')}), whole run files on both devices "
             f"({n('Run files on both devices')}), the card tests of the algebraic constraints, the floor of χ and the dissipation weight ({n('Options on the card')}) and the release integration test ({len(q)} quantities within tolerance)")
 
 
@@ -63,7 +64,10 @@ def texts(a):
     t = once(t, "integration test:* TO FILL. Predicted before any run: `r1` E_rad 0.034142 → 0.034341, J_z_rad 0.24593 → 0.24590; `headon` E_rad_r10 1.5941e-4 → 1.0790e-4.",
              f"integration test* (old → new; in brackets the value predicted before any run): `r1` E_rad 0.034142 → {e:#.5g} (0.034341), J_z_rad 0.24593 → {j:#.5g} (0.24590);\n"
              f"    `headon` E_rad_r10 1.5941e-4 → {h:.4e} (1.0790e-4). **All three lie outside their predictions** (0.2, 0.2 and 3 % allowed). The predictions took the metric on the spheres from the formula\n"
-             f"    in isotropic coordinates; in the gauge of the run `r1` its angular part is smaller, which explains both numbers to 0.04 %. `headon`: {a.headon}".replace("e-04", "e-4"), "CHANGELOG.md")
+             f"    for one hole at rest in isotropic coordinates; around moving holes its angular part is smaller. The spacetime is unchanged. `headon`: the check fixed before the run missed (2.45 % away, 1 % allowed; its\n"
+             f"    formula held only for a metric that stands still); a blind check with another collision, its prediction committed before the run, confirmed the cause (0.83 %, 1 % allowed).\n"
+             f"    `r1`: the old record with the measured metric gives both new values within 0.2 %; this was not blind. The new values of `r1` still carry an error of about 1 % from the areal radius (above).\n"
+             f"    Calculations: `benchmarks/regression/headon_energy` and `r1_energy`.".replace("e-04", "e-4"), "CHANGELOG.md")
     t = re.sub(r"TO FILL \(RTX 4090: GPU suite with the ignored tests.*?0\.15\.0\.json`\)\.", lambda _: (
         f"on an RTX 4090, at git {commit}: {cards(s)}; log\n  `{log}`. On an RX 9070 XT, at git {amd_commit}: {amd} GPU tests, all passed. On both computers in one run: {a.two_computers}. The whole record: `benchmarks/release_records/0.15.0.json`."), t)
     out["CHANGELOG.md"] = t
@@ -83,7 +87,7 @@ def site(a):
     s = record()
     amd = str(s["GPU suite on an AMD card"]["passed"])
     t = Path(a.draft).read_text()
-    short = f"{s['GPU suite on the card']['passed']} GPU tests, {s['Golden runs on the card']['passed']} regression tests, {s['Run files on both devices']['passed']} run files and the release integration test"
+    short = f"{s['GPU suite on the card']['passed']} GPU tests (one of them in its repeat), {s['Golden runs on the card']['passed']} regression tests, {s['Run files on both devices']['passed']} run files and the release integration test"
     for n, v in {1: short, 2: f"all {amd} GPU tests", 3: a.two_computers, 4: a.day, 5: amd, 6: amd, 7: "0"}.items():
         t = t.replace(f"TO FILL-{n}", v)
     notes = re.search(r"^## Release notes\n\n\*\*(.*?)\*\*\n\n(.*?)\n## News", t, re.S | re.M)
@@ -122,7 +126,6 @@ p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDes
 c = p.add_subparsers(dest="what", required=True)
 x = c.add_parser("texts")
 x.add_argument("--hip", required=True)
-x.add_argument("--headon", required=True, help="what the run with the metric on r = 10 showed about E_rad_r10: a sentence with its full stop")
 y = c.add_parser("site")
 y.add_argument("draft")
 y.add_argument("website")

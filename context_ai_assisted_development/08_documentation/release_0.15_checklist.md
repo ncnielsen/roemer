@@ -14,9 +14,9 @@ Never print a token or its file. `cargo` reads its own (`~/.cargo/credentials.to
 
 | | Condition | Where to look |
 |---|---|---|
-| a | processor suite, emulated GPU suite and the Python tests beside them (last section): 0 failed | the logs on the 32-thread machine |
-| b | RTX 4090: GPU suite with its ignored tests, regression tests ("golden" in the code and in the record), run files on both devices, options on the card: 0 failed | `~/runs/card015_*.log` there |
-| c | RTX 4090: the integration test's **second** run, after the new references are recorded: 37 of 37 `ok` (step 3) | `benchmarks/regression/logs/` |
+| a | processor suite, emulated GPU suite and the Python tests beside them (last section): 0 failed | the two suites: **met** on b13a2212 (1101 and 372 passed); the Python tests: open. The logs on the 32-thread machine |
+| b | RTX 4090: GPU suite with its ignored tests, regression tests ("golden" in the code and in the record), run files on both devices, options on the card: 0 failed | **met**, `cost_of_matter` in its one repeat (test record, section 1); `~/runs/card015_*.log` there |
+| c | RTX 4090: the integration test with the three new references: 37 of 37 `ok`, **and the Author has allowed these references** (step 3) | the run on `propose/references-0.15`, since 25 December, 03:18 |
 | d | RX 9070 XT: **all** GPU tests passed; not a part, and none "without a result yet" | **met** on c144b06e: 377 passed, 343 in the suite and 34 by themselves (`~/.cache/roemer-release-015` on the laptop) |
 | e | one run on both computers with this code against the RTX 4090 alone (file of N-r2): 0 values differ. Without it, say so in `TWO` below | the coordination file |
 | f | the lists of the interface agree (step 5) | here |
@@ -36,12 +36,11 @@ export REL=$(git -C $MAIN worktree list | awk '$3=="[release/0.15.0-core]"{print
 export DOC=context_ai_assisted_development/08_documentation R="python3 benchmarks/tools/release_record.py"
 export TESTED=71238d3d7af919552909a84e0bfa7c1ea80572e4          # the suites on the RTX 4090
 export TESTED_AMD=c144b06e837b825447aece314cdd2fadc4c1a033      # the suite on the RX 9070 XT
-export SUITE=TO_FILL                # the commit of release/0.15.0-core on which the two processor suites ran: b13a2212 if its suite is green
+export SUITE=b13a2212e242b573c77fa3f1717ecb560448aea1           # the two processor suites, 25 December: 1101 and 372 passed, 0 failed
 export DAY=TO_FILL                  # the day of the release in December 2026, two digits
 export THREADS=TO_FILL              # the threads of the two processor suites, as they were run
-export HIP=TO_FILL                  # HIP's version: on the AMD computer, ls /opt/rocm/lib/libamdhip64.so.*.* and take what follows ".so."; 0.14 had 7.1.52801
+export HIP=7.1.52801-9999           # HIP's version on the AMD computer
 export TWO="TO_FILL"                # condition e in words, e.g. "a black-hole run whose boxes move and merge (git …), 0 values differ from the RTX 4090 alone"
-export HEADON="TO_FILL"             # a sentence: what the run with the metric on r = 10 showed about headon E_rad_r10
 export LOGS=$REL/target/release-logs; mkdir -p $LOGS
 ```
 
@@ -69,27 +68,21 @@ cat $LOGS/amd/suite_out.txt $LOGS/amd/left_out/*.log | awk '/^test result/ {p +=
 
 ## 3. The integration test: three references are new
 
-On the machine with the RTX 4090, in the folder of the tested commit. The first run reports failures for `r1` E_rad and J_z_rad and `headon` E_rad_r10, and nothing else; its table also compares them with the prediction.
-- **On 24 December the three lay outside their predictions** (test record, section 2). The Author's decision (D100): they are recorded if the run with the metric on r = 10 explains `headon`, by the rule fixed before it. Then record from the outputs that exist (nothing is computed again but the characteristic extraction), and run everything once more (0.14.0: 4 h 5 min).
-- **If it does not explain it, or another quantity fails:** record nothing. Stop; the Author is told.
+**The Author must allow this step.** On 24 December `r1` E_rad and J_z_rad and `headon` E_rad_r10 lay outside their predictions. D100 allowed the recording if the run with the metric on r = 10 explained `headon`. That check, fixed beforehand, missed (2.45 %, 1 % allowed).
+A blind check with another collision then confirmed the cause (0.83 %, 1 % allowed); `r1` is explained within 0.2 %, not blind (test record, section 2).
 
-The test refuses to record a value outside its prediction: take the keys `expected_0_15` and `expected_0_15_tolerance` out of `reference.toml` first.
-
-```sh
-ls -d target/release-regression/*                                # the first run's outputs
-NR_REGRESSION_RECORD=1 NR_REGRESSION_OUTPUTS=target/release-regression/TIME benchmarks/regression/run.sh
-git diff benchmarks/regression/reference.toml                    # three references changed, no other
-benchmarks/regression/run.sh                                     # 37 of 37 ok, exit status 0
-```
-
-Then in `$REL`: the new `reference.toml`, without the keys `expected_0_15` and `expected_0_15_tolerance` and the lines at its top that explain them, and the second run's log as `benchmarks/regression/logs/release_0.15.0.log`.
+- **No answer yet, or no:** record nothing. The release waits; steps 4 to the end are not begun. The changelog's sentence about the three references is then written anew, not by the fill script.
+- **Another quantity fails:** the same.
+- **Yes:** the new references are those of `propose/references-0.15` (666e3fc9, on top of c2fc58e5; `reference.toml` without the keys `expected_0_15`). The integration test has run on that commit, so its log names it: join the branch, do not copy the change.
 
 ```sh
-cd $REL && CUDA_VISIBLE_DEVICES= HIP_VISIBLE_DEVICES= cargo test --release -p roemer --test release_regression -j 4     # 0 failed: the file is read
-git add benchmarks/regression && git commit -m "Release integration test: three references of 0.15 (D100), and the log"
+cd $REL && git diff c2fc58e5 origin/propose/references-0.15 --stat     # reference.toml, nothing else
+git merge --no-ff origin/propose/references-0.15 -m "Release integration test: three references of 0.15, allowed by the Author"
+git merge --no-ff origin/diag/head-on-energy-0.15                      # the folders headon_energy and r1_energy, which the changelog names; read its diff first
+# the run's log, 37 of 37 ok and exit status 0, as benchmarks/regression/logs/release_0.15.0.log
+CUDA_VISIBLE_DEVICES= HIP_VISIBLE_DEVICES= cargo test --release -p roemer --test release_regression -j 4     # 0 failed: the file is read
+git add benchmarks/regression && git commit -m "Release integration test: the log of 0.15"
 ```
-
-The log names the commit it ran on, with "uncommitted changes" if the new references were not committed there; the record then calls the suite failed. **So commit them on that machine before the second run** and copy the change here.
 
 ## 4. The record and the numbers *(rehearsed)*
 
@@ -98,10 +91,11 @@ cd $REL; CPU='AMD Ryzen 9 7950X3D'; CARD='NVIDIA GeForce RTX 4090'; G="cargo tes
 $R add 0.15.0 --name "Processor suite" --command "cargo test --release --workspace --exclude numerical-relativity-python" --processor "$CPU" --threads $THREADS --commit $SUITE --log $LOGS/cpu.log
 $R add 0.15.0 --name "GPU suite, emulated" --command "$G --features emulate" --processor "$CPU" --threads $THREADS --commit $SUITE --log $LOGS/emulated.log
 $R add 0.15.0 --name "GPU suite on the card" --command "$G --lib -- --include-ignored --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/gpu*.log \
-    --note "Run in three parts, the last with four tests at a time; for five minutes another run was on the card beside one test, which passed."
+    --note "Run in three parts, the last with four tests at a time; for five minutes another run was on the card beside one test, which passed. cost_of_matter, a measurement of speed, missed one criterion while the processor was overloaded and met all in its one repeat on a quiet computer."
 $R add 0.15.0 --name "Golden runs on the card" --command "$G --test golden_gpu -- --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/golden.log
 $R add 0.15.0 --name "Run files on both devices" --command "$G --test run_files_on_both_devices -- --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/both.log
-$R add 0.15.0 --name "Options on the card" --command "$G --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/options.log
+$R add 0.15.0 --name "Options on the card" --command "$G --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1" --card "$CARD" --commit 068228bf045ff06be0ff7b931c5beeda1956147a --log $LOGS/options.log \
+    --note "The constraints and the floor of chi ran on 71238d3d, the dissipation's weight on 068228bf, where that test is repaired."
 $R add 0.15.0 --name "Release integration test" --command "benchmarks/regression/run.sh" --log benchmarks/regression/logs/release_0.15.0.log
 $R add 0.15.0 --name "GPU suite on an AMD card" --command "$G -- --test-threads 1, then each ignored test by itself" --card "AMD Radeon RX 9070 XT" --commit $TESTED_AMD --log $LOGS/amd/suite_out.txt $LOGS/amd/left_out/*.log \
     --note "The 34 tests counted as ignored in the suite ran afterwards, one by one, and are among the 377 passed."
@@ -109,12 +103,15 @@ $R released 0.15.0 2026-12-$DAY
 $R show 0.15.0 | head -12                                        # every suite "passed"; 37 quantities
 ```
 
+**Open: the program calls the GPU suite failed as it stands.** `release_record.py` adds up the logs, so the first result of `cost_of_matter` (1 failed), and the first part, stopped without a last line, both make the verdict "failed", and the fill script then stops. The same holds for `options.log` if it holds the ten old failures: give it the logs of the two passed files and of the repeat only.
+Do not edit a log. Either the program learns to read a repeat and keeps the first result in the record, or the coordinator writes this suite by hand with the note above.
+
 If tests were left out of a suite (the measuring programs among the ignored ones), write the command as it was run.
 
 The numbers, read from the record, into the changelog, `CITATION.cff` and the guide. The script writes nothing if a suite is missing or has failed, or a mark would be left:
 
 ```sh
-python3 $DOC/release_0.15_fill.py texts --day $DAY --hip $HIP --two-computers "$TWO" --headon "$HEADON"
+python3 $DOC/release_0.15_fill.py texts --day $DAY --hip $HIP --two-computers "$TWO"
 git diff CHANGELOG.md CITATION.cff docs                          # read it: every number against the logs
 git grep -nE "TO FILL|20[0-9]{2}-[0-9]{2}-XX" -- . ':!context_ai_assisted_development'      # nothing
 ```
