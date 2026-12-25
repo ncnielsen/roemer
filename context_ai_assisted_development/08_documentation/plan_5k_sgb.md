@@ -1,6 +1,6 @@
 # Plan for 5k: scalar–Gauss–Bonnet gravity in modified harmonic gauge (0.11, branch feat/sgb)
 
-19 Dec 2026, iconia session. Sources read: East & Ripley 2021 (arXiv:2011.03547, "ER"), and feat/gh-excision at 96665c8
+19 Dec 2026, iconia session. Sources read: East & Ripley 2021 (arXiv:2011.03547, "ER"), and feat/gh-excision at 4bf8f10
 (intermediate). Code starts when the coordination file says that branch is done; feat/gh-excision is then merged in here.
 Still to read: Kovács & Reall 2020 (arXiv:2003.08398), for the conditions on the auxiliary metrics.
 
@@ -80,10 +80,10 @@ A head-on collision (ER Figs. 5–8) waits for merging boxes in the GH branch an
 - S5 at a point, ahead of the grid: the decoupled scalar is static at order 3.99, the metric's response scales as λ^2.00.
 - Added: the Bianchi identity ∇^a E_ab + E_φ∇_bφ = 0 for arbitrary fields (order 4), which checks the factors and signs
   of the Gauss–Bonnet terms independently of the paper.
-- S2 was run once against a copy of `gh::equations::rhs_point` at 96665c8: equal to 2.4·10⁻¹⁵ on 50 random states. The
+- S2 was run once against a copy of `gh::equations::rhs_point` at 4bf8f10: equal to 2.4·10⁻¹⁵ on 50 random states. The
   test is committed after the GH branch is merged in.
 
-Step 2 is done too, on feat/gh-excision (3c16340, merged in): `sgb/grid.rs` implements the GH branch's `PointKernel`.
+Step 2 is done too, on feat/gh-excision (4c3f73d, merged in): `sgb/grid.rs` implements the GH branch's `PointKernel`.
 
 - S2 (now a committed test): 2.4·10⁻¹⁵. S4: order 3.96, 3.99. S5 on an excised hole: order 4.46 for r > 2.5M.
 - **Finding: simple excision as the GH code has it is unstable in the modified gauge.** With (Ã, Â) = (0.2, 0.4), λ = 0,
