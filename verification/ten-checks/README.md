@@ -1,6 +1,6 @@
 # Ten checks judged against marks fixed beforehand
 
-Marks: [plan_marks.md](plan_marks.md), commit c13613f1 (23 December 2026), pushed before any result was opened. They are blind **on the judge's part only**: the
+Marks: [plan_marks.md](plan_marks.md), commit 7683d41a (23 December 2026), pushed before any result was opened. They are blind **on the judge's part only**: the
 numbers of the code had been published before. Marks were not changed afterwards; what missed them is recorded as failed.
 
 Why rows 3, 4, 6, 7 and 8 failed was studied afterwards: [DIAGNOSIS.md](DIAGNOSIS.md). The verdicts below are not changed by it.
@@ -26,7 +26,7 @@ Marks of rows 1 to 8 as `scripts/judge.py` counts them: 140 passed, 22 failed (1
 
 ## New checks after the diagnosis
 
-The verdicts above stay as they are: a row that failed stays failed. What was wrong with a check, or with the solver, is in [DIAGNOSIS.md](DIAGNOSIS.md). The new checks and their marks were committed before their runs, in [plan_repairs.md](plan_repairs.md) (96db8975).
+The verdicts above stay as they are: a row that failed stays failed. What was wrong with a check, or with the solver, is in [DIAGNOSIS.md](DIAGNOSIS.md). The new checks and their marks were committed before their runs, in [plan_repairs.md](plan_repairs.md) (06f04e21).
 They are judged by `scripts/diagnosis/judge_part2.py`, `judge_part3.py`, `judge_rho8.py` and `judge_damping.py`; their whole output is in `results/diagnosis/new_checks.txt`.
 
 | old row, verdict | cause | new check | verdict of the new check |
@@ -35,7 +35,7 @@ They are judged by `scripts/diagnosis/judge_part2.py`, `judge_part3.py`, `judge_
 | 4 (puncture gauge), failed | the wave most likely becomes singular at T of about 105 to 110; no mark for T = 1000 is possible | 4′: gauge wave **0.07** to T = 120 | **passed**: difference 1.62 % of the wave at ρ = 4 (mark 2 %), order 3.75 |
 | 6 (puncture gauge), failed | the same | 6′: shifted wave **0.07** to T = 120 | **failed**: difference 2.40 % (mark 2 %); order 3.84 passed |
 | – | – | 6″: shifted wave **0.02** to T = 1000 | **failed**: difference 33 % (mark 5 %), order 1.24 |
-| – | the grid: at ρ = 4 the truncation error is too large by T = 1000 | 6‴: shifted wave **0.02** to T = 1000 at **ρ = 8** (marks 4a, 4b, committed before the run in ed6d1666; the plain wave at ρ = 8 was known) | **passed**: difference 2.22 % (mark 5 %), order 3.91 from ρ = 4 and 8 (mark 3.5 to 4.5) |
+| – | the grid: at ρ = 4 the truncation error is too large by T = 1000 | 6‴: shifted wave **0.02** to T = 1000 at **ρ = 8** (marks 4a, 4b, committed before the run in a740552c; the plain wave at ρ = 8 was known) | **passed**: difference 2.22 % (mark 5 %), order 3.91 from ρ = 4 and 8 (mark 3.5 to 4.5) |
 | 7, failed | the damping rate 2κα passes the stability limit of RK4 as the lapse grows | 7′: the same with the solver's κ₁/α (`divide_by_lapse`) | Z4c **passed**: ends at t = 37, 37, 38 (asked 18, 23, 24), order 3.97. CCZ4 **failed at ρ = 1**: ends at 33 (asked 36); ρ = 2, 4 passed: 30, 35 (asked 23, 25), order 3.96. Not blind |
 | 8 (Z4c), failed | our check: D18's "Z4c" is another system | our Z4c: **not comparable with the paper's Z4c**. 8′: its own order | order **passed**: 3.98 and 3.98 (known before) |
 | | | 8″: D18's system against D18, a test of the code and not of what a user gets | **passed**: 1.26 / 1.30, 1.22 / 1.31, 1.19 / 1.35 times the paper's error (ρ = 1, 2, 4; whole run / after T = 900; mark 2), order 4.13 and 3.93 |

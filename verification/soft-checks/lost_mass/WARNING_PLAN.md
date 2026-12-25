@@ -1,6 +1,6 @@
 # The rest-mass warning on refined grids: when it speaks and when it is silent
 
-24 December 2026, written and committed before the code for refined grids exists or was tried. One level: already on this branch (b69eff77).
+24 December 2026, written and committed before the code for refined grids exists or was tried. One level: already on this branch (876c7d89).
 
 **The mark**, the same on both: 0.05 % (5·10⁻⁴) of the first row's rest mass, looked at when a row of the first `fluid` observer is written; one line in the log, once, also through a resume.
 

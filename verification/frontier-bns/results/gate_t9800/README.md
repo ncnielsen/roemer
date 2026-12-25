@@ -1,6 +1,6 @@
 # The whole coarse run: 29.4 ms after the merger (t = 9800)
 
-Run ended by itself on 20 December 2026 (program 381255d, p_cut = 0.4), judged with `tools/gate_check.py --t-end 9800`.
+Run ended by itself on 20 December 2026 (program 12d0e6d, p_cut = 0.4), judged with `tools/gate_check.py --t-end 9800`.
 Table in `gate.md`, plots `g1` to `g5`. The marks are those fixed before the run.
 
 | Criterion | Found | Required | Result |
