@@ -57,16 +57,16 @@ RTX 4090 in the first computer, RX 9070 XT in the second, a network cable betwee
 | Mark | Commit | Result |
 |---|---|---|
 | N-r1, each card alone, blocks against the one-card tree | see 4g, 4t | RX 9070 XT: equal digests for the binary's boxes in all four phases. RTX 4090: 4g holds the speeds, and the plan nowhere says in words that no value differs: TO FILL |
-| N-r2, both in one run against the RTX 4090 alone | 40be1a0d | met: five runs, 0 differing bytes in 1.18 GB of values; a merge, and at least one moved box |
-| N-r3, the cable pulled by hand | 40be1a0d | met: ended after 10.0 and 9.7 s (mark 15); resumed on the RTX 4090 alone, equal |
-| N-r4, times (no mark) | 40be1a0d | 40 steps, alone and on both: 97³ 2.8 and 3.5 s; 193³ 27.1 and 15.2 s; 289³ out of memory and 46.4 s |
-| 4u, 289³ in blocks | b1199900 | alone 62.7 s, on both 39.7 s; every grid value equal |
-| 4u, the binary's boxes, moved by the cards themselves | b1199900 | alone 29.1 s, on both 18.5 s; every grid value and the track equal |
-| 4u, 62.3 million points | b1199900 | on both: three coarse steps, 32.1 s a step; refused on the RTX 4090 alone (78.51 GB needed, 24.48 free) |
+| N-r2, both in one run against the RTX 4090 alone | dd1484b5 | met: five runs, 0 differing bytes in 1.18 GB of values; a merge, and at least one moved box |
+| N-r3, the cable pulled by hand | dd1484b5 | met: ended after 10.0 and 9.7 s (mark 15); resumed on the RTX 4090 alone, equal |
+| N-r4, times (no mark) | dd1484b5 | 40 steps, alone and on both: 97³ 2.8 and 3.5 s; 193³ 27.1 and 15.2 s; 289³ out of memory and 46.4 s |
+| 4u, 289³ in blocks | a5cfd3e4 | alone 62.7 s, on both 39.7 s; every grid value equal |
+| 4u, the binary's boxes, moved by the cards themselves | a5cfd3e4 | alone 29.1 s, on both 18.5 s; every grid value and the track equal |
+| 4u, 62.3 million points | a5cfd3e4 | on both: three coarse steps, 32.1 s a step; refused on the RTX 4090 alone (78.51 GB needed, 24.48 free) |
 
 All times are rough: the first computer's processor was busy with other work.
 **Open:** 289³ on the RX 9070 XT alone; the peak memory of 289³ in blocks (17.19 GB is calculated); times with both computers idle; `roemer assist --again` after a pulled cable (tested with a stand-in).
-**On the release commit:** one run on both computers against the RTX 4090 alone (N-r2's file): TO FILL. Without it the release says that the comparison was made on 40be1a0d and b1199900.
+**On the release commit:** one run on both computers against the RTX 4090 alone (N-r2's file): TO FILL. Without it the release says that the comparison was made on dd1484b5 and a5cfd3e4.
 **Not run on real cards at all:** several cards in one computer, and stars, boson and Proca stars, light and cosmology on several cards.
 
 ## 5. Checks against papers

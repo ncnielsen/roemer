@@ -1,6 +1,6 @@
 # Plan: which of the five options become the code (for 0.16, D86)
 
-Written 24 December 2026 on 71238d3d. A plan: nothing has been run for it, and no code or default is changed. The rule and its numbers (section 2) are fixed before the first run of section 3 (D88).
+Written 24 December 2026 on a94cb007. A plan: nothing has been run for it, and no code or default is changed. The rule and its numbers (section 2) are fixed before the first run of section 3 (D88).
 **Amended 24 December, 12:35, before any run of section 3** (section 6 lists the changes). The judge of section 2: `verification/options-0.16/judge.py`.
 
 ## In short, for the Author
@@ -156,10 +156,10 @@ What it adds to the table: "near the mark" wherever a mark is crossed within the
 **Left out of the one-option runs, though they can change:** the migrating star (its heights differ by 0.031 to 0.049 between spacings 0.25 and 0.20, coordination log, 24 December, 11:51, so it cannot separate anything finer); the merger at N = 64 and above (4 h and more; the coarse merger asks the same question in 45 minutes); the magnetised merger past its merging (34 GB).
 
 ### Stage 0: already planned, this evening on the RX 9070 XT
-`verification/published-ricci/runs/`: `star_h025_*`, `star_h0375_*`, `r1_*`, six runs, about 5 h. `r1_evolved` is the default's run for options 1 and 4 in stage 1a, **if its output names the commit of stage 1a**: 71238d3d, on which `roemer_015rc` is built. A build from a copy without git writes "unknown" unless `ROEMER_GIT_COMMIT` was set, and the judge refuses it.
+`verification/published-ricci/runs/`: `star_h025_*`, `star_h0375_*`, `r1_*`, six runs, about 5 h. `r1_evolved` is the default's run for options 1 and 4 in stage 1a, **if its output names the commit of stage 1a**: a94cb007, on which `roemer_015rc` is built. A build from a copy without git writes "unknown" unless `ROEMER_GIT_COMMIT` was set, and the judge refuses it.
 The two star defaults serve option 3 only, because the stars of options 1 and 4 come after the repair. Cards agree in every value, so another card does not matter; before R1 with the weight the first 10 M of the default are repeated on the RTX 4090 and compared.
 
-### Stage 1a: on the code of 0.15 (71238d3d)
+### Stage 1a: on the code of 0.15 (a94cb007)
 One option at a time, most telling first; each option stops at its first "clearly worse". Hours are for the RTX 4090.
 
 | Order | Run | Option | Hours | From | GB | Default's run |
@@ -172,7 +172,7 @@ One option at a time, most telling first; each option stops at its first "clearl
 | 6 | magnetised star, h = 0.15, weak field | 5 | 1.85 | 6658 s | 13.0 | the run queued for 0.15 (`magstar_015.sh`) |
 | 7 | hole of 16 cells per mass, `C16.toml` | 1 | processor, two runs under 5 h, side by side | the pair of 23 December ran between 18:50 and 23:25 | – | again, as in 2 |
 
-**Card: 6.9 h** (option 1 2.4, option 4 1.0, option 5 3.5). The defaults from the release tests count if those ran on 71238d3d; if not, they are made again: 1.5 h.
+**Card: 6.9 h** (option 1 2.4, option 4 1.0, option 5 3.5). The defaults from the release tests count if those ran on a94cb007; if not, they are made again: 1.5 h.
 - **Run 4** has its own criterion: b² at the face |x| = 1024 is not above that at 600 to 900. With the default it is, from t = 192.
 - **Run 6** should change nothing: light does not return from the boundary in the time judged. A change would be a warning.
 
@@ -263,7 +263,7 @@ For `a_outer` the line exists always. The stored checkpoints in `solver/tests/fi
 - Pages and guide passages that name the options: rewritten for the present behaviour; the history goes into the changelog, marked "Breaking".
 
 **How the switch goes out of the run files,** with format 4 (`plan_stable_interface.md`, 2.2, items 16, 16b, 20). The conversion must not change a run, so the order is:
-1. Convert the repository's files to format 4 with today's defaults; proof: 0 differences. 148 `.toml` files at 71238d3d carry format 2 or 3 (that plan counted 81 run files; the count here includes the test texts and research files).
+1. Convert the repository's files to format 4 with today's defaults; proof: 0 differences. 148 `.toml` files at a94cb007 carry format 2 or 3 (that plan counted 81 run files; the count here includes the test texts and research files).
 2. One commit for each accepted option: the new behaviour always, the identity's line, the digests, the references, the runs it changes named.
 3. Then the key goes out of the reader, the registry, `roemer testbed`, the kernels' flags and the lists in `tools/stable-interface/recorded`. A file that still has it is refused, with the reason.
 4. Options that stay keep their key with format 4's spelling (`divide_by_lapse`; `"from_metric"` if option 3 stays).
