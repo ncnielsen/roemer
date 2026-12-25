@@ -15,6 +15,14 @@ All notable changes are recorded here. The format follows
 
 ### Added
 - `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.
+- **Two options for stars, off by default, on the processor only** (a run on a card or with a magnetic field refuses them by name):
+  - `[fluid] face_metric = "four_point"`: the metric at the cells' faces from four cells instead of two. With `wenoz` or `mp5` the force left on a star at rest is 2.4 times smaller; with `mc`, the default, it is no gain. A shock in a varying
+    metric is 1 to 9 % less accurate.
+  - `[fluid.atmosphere] cold_k`: for the ideal gas, the thin gas around the star gets the pressure K ρ^Γ.
+  - Together they explain why a step of GR-Athena++ and one of Roemer from the same star differ: at most 7 % of the difference is left (`verification/side-by-side/star-at-rest/balance`).
+
+### Breaking
+- *Library:* `FluidScheme` has the field `face_metric` and `Atmosphere` the field `cold_k`; a program that writes out all fields adds them, or ends with `..Default::default()`.
 
 ## [0.15.0] — 2026-12-XX
 

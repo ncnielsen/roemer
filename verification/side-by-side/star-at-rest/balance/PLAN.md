@@ -35,3 +35,10 @@ It uses the cells that the default reconstruction uses, so no box needs more gho
 
 ## Before the default changes
 A long run, which is not started here. What it needs is part of the results.
+
+---
+
+## Note, 25 December 2026, 03:58: the data of check 3 changed
+The other code turns every Γ of 2 or more into 2.00001 without a message ([../PLAN.md](../PLAN.md), section 5). Its run was made again with a Γ just below 2, which it keeps. So both codes now have the same Γ, and the stars at the start agree better (lapse and χ within 10⁻⁹). **Check 3 is judged on this new pair, with Γ = 2 in Roemer.** That is the only change: the criterion, the zones, the points and the four steps stay.
+
+*Said openly:* the first pair had been computed before this note, and the criterion was met there ([one_step_first_pair.txt](one_step_first_pair.txt); at most 7.0 % left). Nothing of the new pair has been compared by this tool when this is written. If the two pairs disagree, the new one counts, and both are shown.

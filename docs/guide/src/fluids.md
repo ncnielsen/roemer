@@ -229,6 +229,19 @@ of a cell's D, and a cell's six faces together up to three times it, so positivi
 limiter then reduces negative densities rather than excluding them (Radice et al. 2014 found it prevents them "to a
 reasonable extent"), and the floor still acts where it does not suffice. Only the one-dimensional case is tested.
 
+**The metric at the faces.** By default the metric at a face is the mean of its two cells'. With
+
+```toml
+[fluid]
+face_metric = "four_point"   # default "mean"; on the processor only, without a magnetic field
+```
+
+it comes from the cubic through four cells, (−f₋₁ + 9f₀ + 9f₁ − f₂)/16, taken of the lapse, the shift, χ and γ̃_ij.
+Where that gives no metric (next to a puncture, say) the mean is taken. *It pays with the higher-order
+reconstructions only:* on a star at rest the force that should be zero is then 2.4 times smaller with `wenoz` or `mp5`,
+still of second order. With `mc` it changes nothing on the whole, and away from the star's middle it is 16 % worse. A
+shock in a varying metric comes out 1 to 9 % less accurate with it.
+
 **On refined grids** the higher-order schemes need three cells on each side of a face, so their boxes keep four
 layers of ghost cells instead of two (a box's active cells must start on a parent cell's edge, two fine cells to a
 parent cell). The active part of each box is therefore a little smaller for the same box; everything else,
@@ -288,8 +301,12 @@ cold_below = 1e-4            # ... below this one takes the cold recovery (defau
 pressure_floor = 1e-22       # the recovery's lowest pressure (default 1e-16)
 profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
 failed_recovery = "keep_density"     # below reset_below: "keep_density" (default) or "atmosphere"
+cold_k = 100.0               # the atmosphere's pressure is K rho_atm^Γ with this K (default: (Γ − 1) 1e-6 rho_atm)
 ```
 
+- `cold_k` gives the atmosphere the pressure of a star's own polytrope: for K = 100 and Γ = 2 at `rho_atm = 1e-10` that is
+  10⁻¹⁸ instead of 10⁻¹⁶. It is for the ideal gas alone (the other equations of state have a cold pressure of their
+  own), on the processor only and without a magnetic field.
 - `reset_below` and `cold_below` give the fallbacks as densities of their own, so they stay where the star's
   surface needs them whatever the floor. The values above are the defaults of a run at `rho_atm = 1e-10`.
 - `pressure_floor` is the lowest pressure the recovery's Newton iteration may reach. Its default, 10⁻¹⁶, is the

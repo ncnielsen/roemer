@@ -1,4 +1,4 @@
-# a star of kind "stars" with its own polytrope
+# a star of kind "stars" with its own polytrope, with the options of the processor
 format = 3
 [grid]
 spacing = 2.0
@@ -10,5 +10,9 @@ gamma = 2.0
 [[initial_data.star]]
 k = 100.0
 rho_c = 1.28e-3
+[fluid]
+face_metric = "four_point"
+[fluid.atmosphere]
+cold_k = 100.0
 [evolution]
 t_end = 1.0

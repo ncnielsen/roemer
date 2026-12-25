@@ -1,0 +1,41 @@
+The force left on the star at rest, |dS/dt|, root mean square; h = 0.5, 0.25, 0.125
+
+r = 0 to 6.5
+  mc     mean        2.077e-6 7.526e-7 2.675e-7  orders 1.46 1.49   mean outward +9.08e-8 +2.64e-8 +6.86e-9
+  mc     four_point  2.080e-6 7.532e-7 2.676e-7  orders 1.47 1.49   mean outward +1.08e-7 +3.06e-8 +7.92e-9   four/two: 1.002, 1.001, 1.000
+  ppm    mean        2.278e-6 8.182e-7 2.903e-7  orders 1.48 1.49   mean outward +2.26e-8 +1.84e-9 -3.29e-10
+  ppm    four_point  2.281e-6 8.184e-7 2.903e-7  orders 1.48 1.50   mean outward +3.93e-8 +6.09e-9 +7.37e-10   four/two: 1.001, 1.000, 1.000
+  wenoz  mean        4.965e-8 1.293e-8 3.274e-9  orders 1.94 1.98   mean outward -1.99e-8 -5.39e-9 -1.37e-9
+  wenoz  four_point  2.042e-8 5.460e-9 1.397e-9  orders 1.90 1.97   mean outward -3.19e-9 -1.14e-9 -3.09e-10   four/two: 0.411, 0.422, 0.427
+  mp5    mean        4.959e-8 1.293e-8 3.274e-9  orders 1.94 1.98   mean outward -1.99e-8 -5.39e-9 -1.37e-9
+  mp5    four_point  2.034e-8 5.460e-9 1.397e-9  orders 1.90 1.97   mean outward -3.20e-9 -1.14e-9 -3.09e-10   four/two: 0.410, 0.422, 0.427
+
+r = 0 to 1
+  mc     mean        1.360e-5 5.024e-6 1.819e-6  orders 1.44 1.47   mean outward -5.66e-6 -2.56e-7 -5.48e-9
+  mc     four_point  1.359e-5 5.025e-6 1.819e-6  orders 1.44 1.47   mean outward -5.60e-6 -2.40e-7 -1.58e-9   four/two: 0.999, 1.000, 1.000
+  ppm    mean        1.438e-5 5.421e-6 1.966e-6  orders 1.41 1.46   mean outward -4.66e-6 +1.72e-7 +5.62e-8
+  ppm    four_point  1.437e-5 5.422e-6 1.966e-6  orders 1.41 1.46   mean outward -4.60e-6 +1.88e-7 +6.00e-8   four/two: 1.000, 1.000, 1.000
+  wenoz  mean        1.021e-7 2.756e-8 6.929e-9  orders 1.89 1.99   mean outward -9.95e-8 -2.69e-8 -6.76e-9
+  wenoz  four_point  4.089e-8 1.155e-8 2.941e-9  orders 1.82 1.97   mean outward -3.94e-8 -1.13e-8 -2.87e-9   four/two: 0.401, 0.419, 0.424
+  mp5    mean        1.041e-7 2.755e-8 6.929e-9  orders 1.92 1.99   mean outward -1.02e-7 -2.69e-8 -6.76e-9
+  mp5    four_point  4.276e-8 1.155e-8 2.941e-9  orders 1.89 1.97   mean outward -4.19e-8 -1.13e-8 -2.87e-9   four/two: 0.411, 0.419, 0.424
+
+r = 1 to 6.5
+  mc     mean        1.921e-6 6.874e-7 2.441e-7  orders 1.48 1.49   mean outward +1.11e-7 +2.75e-8 +6.90e-9
+  mc     four_point  1.925e-6 6.880e-7 2.442e-7  orders 1.48 1.49   mean outward +1.27e-7 +3.17e-8 +7.96e-9   four/two: 1.002, 1.001, 1.000
+  ppm    mean        2.121e-6 7.484e-7 2.651e-7  orders 1.50 1.50   mean outward +3.87e-8 +1.19e-9 -5.38e-10
+  ppm    four_point  2.123e-6 7.486e-7 2.651e-7  orders 1.50 1.50   mean outward +5.53e-8 +5.40e-9 +5.17e-10   four/two: 1.001, 1.000, 1.000
+  wenoz  mean        4.938e-8 1.285e-8 3.253e-9  orders 1.94 1.98   mean outward -1.96e-8 -5.31e-9 -1.35e-9
+  wenoz  four_point  2.031e-8 5.424e-9 1.388e-9  orders 1.90 1.97   mean outward -3.06e-9 -1.11e-9 -2.99e-10   four/two: 0.411, 0.422, 0.427
+  mp5    mean        4.930e-8 1.285e-8 3.253e-9  orders 1.94 1.98   mean outward -1.96e-8 -5.31e-9 -1.35e-9
+  mp5    four_point  2.022e-8 5.424e-9 1.388e-9  orders 1.90 1.97   mean outward -3.06e-9 -1.11e-9 -2.99e-10   four/two: 0.410, 0.422, 0.427
+
+r = 0 to 6.5, 1 or more from the middle along the force's axis (no mean outward)
+  mc     mean        1.619e-7 4.331e-8 1.101e-8  orders 1.90 1.98   mean outward +0.00e0 +0.00e0 +0.00e0
+  mc     four_point  1.896e-7 5.033e-8 1.277e-8  orders 1.91 1.98   mean outward +0.00e0 +0.00e0 +0.00e0   four/two: 1.171, 1.162, 1.160
+  ppm    mean        5.737e-8 1.262e-8 3.045e-9  orders 2.19 2.05   mean outward +0.00e0 +0.00e0 +0.00e0
+  ppm    four_point  3.089e-8 5.795e-9 1.327e-9  orders 2.41 2.13   mean outward +0.00e0 +0.00e0 +0.00e0   four/two: 0.538, 0.459, 0.436
+  wenoz  mean        4.552e-8 1.184e-8 2.996e-9  orders 1.94 1.98   mean outward +0.00e0 +0.00e0 +0.00e0
+  wenoz  four_point  1.868e-8 4.988e-9 1.276e-9  orders 1.90 1.97   mean outward +0.00e0 +0.00e0 +0.00e0   four/two: 0.410, 0.421, 0.426
+  mp5    mean        4.540e-8 1.184e-8 2.996e-9  orders 1.94 1.98   mean outward +0.00e0 +0.00e0 +0.00e0
+  mp5    four_point  1.856e-8 4.988e-9 1.276e-9  orders 1.90 1.97   mean outward +0.00e0 +0.00e0 +0.00e0   four/two: 0.409, 0.421, 0.426

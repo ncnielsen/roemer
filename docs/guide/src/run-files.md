@@ -197,6 +197,8 @@ gamma_th = 1.75          # with an eos: the thermal part p_th = (gamma_th − 1)
 reconstruction = "mc"    # "mc" (default), "wenoz", "ppm" or "mp5"
 riemann = "hlle"         # "hlle" (default) or "hllc"
 positivity = false       # true: the positivity-preserving flux limiter for the rest-mass density
+face_metric = "mean"     # the metric at the cells' faces: "mean" of two cells (default), or "four_point": from
+                         # four (on the processor only)
 prolongation = "mc"      # refined grids: how a box's ghost cells come from its parent; "mc" (default)
                          # or "minmod"; see the fluids page
 excision_lapse = 0.2     # inside a black hole formed by collapse: the fluid is held at the atmosphere
@@ -213,10 +215,13 @@ rho_floor = "table"      # the profile never below this density ("table": the ta
 temperature_power = 0.4  # a table only: T_atm (r0/r)^this beyond r0, never below the table's lowest (default: none)
 failed_recovery = "keep_density"     # below reset_below: "keep_density" (D kept; the default)
                                      # or "atmosphere"
+cold_k = 100.0           # ideal gas: the atmosphere's pressure is K rho_atm^gamma (default: (gamma − 1) 1e-6 rho_atm;
+                         # on the processor only)
 ```
 
 `reconstruction`, `riemann` and `positivity` choose the fluid's numerics at the cell
-faces, on one level and on refined grids, on the processor and the GPU alike. Without them you get the defaults above,
+faces, on one level and on refined grids, on the processor and the GPU alike; `face_metric` and `cold_k` work on the
+processor only, and a run on a card or with a magnetic field refuses them. Without them you get the defaults above,
 and a run file that names the defaults explicitly counts as the same run, so its checkpoints stay valid. On refined
 grids the three higher-order reconstructions keep four ghost layers in each box instead of two. [Neutron
 stars](fluids.md#higher-order-numerics) explains the schemes and what they buy you. The keys of `[fluid.atmosphere]`
@@ -731,7 +736,7 @@ available for every kind of run: black holes (vacuum runs), stars on one level a
 processor and the GPU alike.
 
 - **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `dissipation_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `courant` and `t_end`, and `[device]`; the
-  `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
+  `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity`, `face_metric` and `excision_lapse`, and the whole
   `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`, `divide_by_lapse`). Observers
   may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on
   the processor and the other way round.

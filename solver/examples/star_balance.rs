@@ -14,11 +14,14 @@ fn main() {
     let hs = [0.5, 0.25, 0.125];
     // the regions, from r to r
     let shells = [(0.0, 6.5), (0.0, 1.0), (1.0, 6.5)];
+    // the last region: r < 6.5, and of the force only the components along axes on which the point is 1 or more from the star's
+    // middle: there the density has its largest value along that axis, which a limiter cuts
+    const AWAY: usize = 3;
     let kinds = [Reconstruction::Mc, Reconstruction::Ppm, Reconstruction::WenoZ, Reconstruction::Mp5];
     let faces = [FaceMetric::Mean, FaceMetric::FourPoint];
     // [kind][face][shell][h], and the same of the net outward force, which has a sign
-    let mut rms = vec![[[[0.0; 3]; 3]; 2]; 4];
-    let mut out = vec![[[[0.0; 3]; 3]; 2]; 4];
+    let mut rms = vec![[[[0.0; 3]; 4]; 2]; 4];
+    let mut out = vec![[[[0.0; 3]; 4]; 2]; 4];
     for (l, h) in hs.into_iter().enumerate() {
         let n = (17.0 / h) as usize;
         let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
@@ -30,7 +33,7 @@ fn main() {
                 let u = fluid.u.clone();
                 let r = fluid.rhs(&u).expect("the rates");
                 let x = |i: usize| (i as f64 - (n - 1) as f64 / 2.0) * h;
-                let mut sums = [[0.0f64; 3]; 3];
+                let mut sums = [[0.0f64; 3]; 4];
                 for (p, r) in r.iter().enumerate() {
                     let at = [x(p / (n * n)), x(p / n % n), x(p % n)];
                     let d = at.iter().map(|x| x * x).sum::<f64>().sqrt();
@@ -41,6 +44,10 @@ fn main() {
                             s[2] += (0..3).map(|i| r[1 + i] * at[i]).sum::<f64>() / d;
                         }
                     }
+                    if d < 6.5 {
+                        sums[AWAY][0] += 1.0;
+                        sums[AWAY][1] += (0..3).filter(|&i| at[i].abs() >= 1.0).map(|i| r[1 + i] * r[1 + i]).sum::<f64>();
+                    }
                 }
                 for (s, v) in sums.iter().enumerate() {
                     rms[k][f][s][l] = (v[1] / v[0]).sqrt();
@@ -50,8 +57,9 @@ fn main() {
         }
     }
     println!("The force left on the star at rest, |dS/dt|, root mean square; h = 0.5, 0.25, 0.125");
-    for (s, (a, b)) in shells.iter().enumerate() {
-        println!("\nr = {a} to {b}");
+    let names = shells.iter().map(|(a, b)| format!("r = {a} to {b}")).chain(["r = 0 to 6.5, 1 or more from the middle along the force's axis (no mean outward)".into()]);
+    for (s, name) in names.enumerate() {
+        println!("\n{name}");
         for (k, rec) in kinds.iter().enumerate() {
             for (f, face) in faces.iter().enumerate() {
                 let (e, m) = (rms[k][f][s], out[k][f][s]);

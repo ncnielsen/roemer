@@ -1,0 +1,21 @@
+step 1: left of the difference, Gamma = 2.00001      inside: D, S, tau            surface: D, S, tau
+  neither                                            100.0%   100.0%   100.0%     100.0%   100.0%   100.0%
+  four points                                          2.7%     0.0%     0.7%     100.2%     4.1%    13.9%
+  K rho^2                                            100.0%   100.0%   100.0%       4.8%    99.5%    98.2%
+  both                                                 0.7%     0.0%     0.7%       4.6%     0.1%     0.6%
+step 2: left of the difference, Gamma = 2.00001      inside: D, S, tau            surface: D, S, tau
+  neither                                            100.0%   100.0%   100.0%     100.0%   100.0%   100.0%
+  four points                                          2.4%     0.0%     0.7%     100.2%     3.9%     2.9%
+  K rho^2                                            100.0%   100.0%   100.0%       6.5%    99.5%    99.8%
+  both                                                 0.7%     0.0%     0.7%       6.3%     0.2%     0.7%
+step 3: left of the difference, Gamma = 2.00001      inside: D, S, tau            surface: D, S, tau
+  neither                                            100.0%   100.0%   100.0%     100.0%   100.0%   100.0%
+  four points                                          2.0%     0.0%     0.7%     100.2%     3.9%     3.7%
+  K rho^2                                            100.0%   100.0%   100.0%       6.9%    99.6%    99.9%
+  both                                                 0.7%     0.0%     0.7%       6.7%     0.3%     0.7%
+step 4: left of the difference, Gamma = 2.00001      inside: D, S, tau            surface: D, S, tau
+  neither                                            100.0%   100.0%   100.0%     100.0%   100.0%   100.0%
+  four points                                          1.7%     0.0%     0.7%     100.2%     3.9%     5.4%
+  K rho^2                                            100.0%   100.0%   100.0%       7.3%    99.6%   100.0%
+  both                                                 0.7%     0.0%     0.7%       7.0%     0.3%     0.8%
+the criterion, at most 10 % with both: met

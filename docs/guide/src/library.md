@@ -137,7 +137,7 @@ Every fluid is set up from one `fluid_options::FluidOptions`: the **equation of 
 `eos::GammaLaw`, a piecewise polytrope with a thermal part `eos::Hybrid`, or a table `eos::Tabulated`), the
 **atmosphere's density** ρ_atm and its **treatment** (`fluid3d::Atmosphere`: the reset threshold, the failed
 recovery's fallbacks and `FailedRecovery`, a radial profile, the pressure floor), and the **scheme** at the faces
-(`fluid_scheme::FluidScheme`: reconstruction, Riemann solver, positivity limiter). `FluidOptions::new(eos, rho_atm)`
+(`fluid_scheme::FluidScheme`: reconstruction, Riemann solver, positivity limiter, the metric at a face). `FluidOptions::new(eos, rho_atm)`
 leaves the rest at the library's defaults (MC, HLLE, a failed recovery reset to the atmosphere, the minmod
 prolongation on refined grids; a run file's defaults differ in the last two: `"keep_density"` and `"mc"`), and the
 `with_*` methods change one part. The same options set up the point
