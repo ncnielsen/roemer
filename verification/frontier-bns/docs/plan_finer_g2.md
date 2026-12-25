@@ -38,12 +38,12 @@ stage A, and about $25 if it doesn't.
 
 ## Change of reference (2026-12-21 00:27, before stage A ran)
 The coarse run's 25.42 came from a different build with the field and M1. Stage A is compared instead with a coarse run of
-the same build (19573f8) and the same physics (field and M1 off), run first on our own card. Threshold unchanged (0.15).
+the same build (9412b3d) and the same physics (field and M1 off), run first on our own card. Threshold unchanged (0.15).
 The import resets surface cells with tau <= 0 on both grids alike (9 082 and 17 643 cells, in proportion to the points).
 
 ## Stage B as run (2026-12-21 13:26, the Author chose option A, before any stage B run)
 Stage A's run kept no checkpoint (the program removes checkpoints when a run completes), so stage B starts again from t = 0
-with the same build (19573f8) and run file:
+with the same build (9412b3d) and run file:
 - **B1, free, our RTX 4090:** from t = 0 until just before the stars' refinement boxes merge (the last time the run fits in
   24 GB, found with `roemer check` and the box geometry beforehand), every checkpoint copied aside as it is written; stop
   there. Check on the way: the separation at t = 2400 equals stage A's 24.656 (same build, same file: bit-identical

@@ -89,7 +89,7 @@ On the emulated card (kernels run on the processor), 23 December 2026:
 | B6–B8 | on the RTX 4090, below |
 | B9 | the digests are the same on small boxes: stars before and after step 2, vacuum before and after step 1; on the RTX 4090 below |
 
-**On the RTX 4090, 23 December 2026, 08:03 to 08:31: B6 to B9 are met.** Commits a559170 ("speed tests", before) and 2246c26 (after), two rounds each, in
+**On the RTX 4090, 23 December 2026, 08:03 to 08:31: B6 to B9 are met.** Commits 9e69e81 ("speed tests", before) and 3acb48e (after), two rounds each, in
 turn. Times in ms, the two rounds with a comma between them; the ratio is after divided by before, round by round:
 
 | | before | after | ratio | mark | |
