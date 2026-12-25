@@ -22,6 +22,8 @@ libloading = { version = "0.8", optional = true }
 
 [dev-dependencies]
 numerical-relativity-gpu = { path = ".", features = ["internals"] }
+# the tables of run files in an extension (examples/stationary_trumpet.rs)
+toml = "0.8"
 
 [features]
 # as the core crate's: the modules and items that carry no promise
