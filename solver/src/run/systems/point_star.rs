@@ -336,7 +336,7 @@ fn build(rf: &RunFile, name: &str, reg: &crate::run::registry::Registry, log: &m
         return Err(format!("[grid] half-width {half:.2} does not hold the star (isotropic radius {:.2}) with a margin: use at least {:.2}", tov.radius_isotropic, 1.2 * tov.radius_isotropic));
     }
     let mut grid = Z4cGrid::new(g.points, g.spacing, crate::spacetime::z4c_grid::Z4cBoundary::Sommerfeld);
-    grid.set_radpower(Some(1.0));
+    grid.set_radpower(rf.evolution.outer_edge.radpower());
     match xcts {
         None if lorene.is_some() => {
             let (spec, d) = lorene.as_ref().unwrap();

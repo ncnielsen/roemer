@@ -747,6 +747,12 @@ impl Registry {
         if rf.grid.periodic && rf.initial_data.is_star() {
             return Err(format!("[grid] boundary = \"periodic\" is not available for stars (kind = \"{}\"): use \"radiative\", or leave it out", d_kind(rf)).into());
         }
+        // (the default is what such runs had all along)
+        let edge = rf.evolution.outer_edge;
+        if edge != Default::default() && (rf.grid.periodic || rf.evolution.cowling) {
+            let why = if rf.grid.periodic { "[grid] boundary = \"periodic\" (the box has no edge)" } else { "cowling = true (the spacetime is not evolved)" };
+            return Err(format!("[evolution] outer_edge = \"{}\" has no effect with {why}: leave it out", edge.name()).into());
+        }
         if let InitialDataSpec::Other { kind, .. } = &rf.initial_data {
             let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
             if rf.device.is_gpu() && !e.gpu {

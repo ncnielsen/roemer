@@ -30,6 +30,9 @@ pub(super) fn find(root: &toml::Table, rf: &RunFile) -> Vec<String> {
     if rf.grid.centre != [0.0; 3] && crate::spacetime::cosmology::run::is_cosmological(rf) {
         found.push("[grid] centre has no effect in a cosmological run (its box goes from 0 on along each axis): leave it out".into());
     }
+    if given("evolution", "outer_edge") && rf.grid.periodic {
+        found.push("[evolution] outer_edge has no effect with [grid] boundary = \"periodic\" (the box has no edge): leave it out".into());
+    }
     if given("gauge", "eta") && rf.gauge.params.gauge.shift.eta().is_none() {
         found.push("[gauge] eta has no effect with this shift (it damps the Gamma driver, shift = \"gamma-driver\"): leave it out".into());
     }
@@ -46,7 +49,7 @@ pub(super) fn find(root: &toml::Table, rf: &RunFile) -> Vec<String> {
     }
     if rf.evolution.cowling {
         let gauge = ["lapse", "shift", "eta"].map(|k| ("gauge", k));
-        let evolution = ["formulation", "damping", "dissipation", "dissipation_shift_weight", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight"].map(|k| ("evolution", k));
+        let evolution = ["formulation", "damping", "dissipation", "dissipation_shift_weight", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight", "outer_edge"].map(|k| ("evolution", k));
         for (t, k) in gauge.into_iter().chain(evolution) {
             if given(t, k) {
                 found.push(format!("[{t}] {k} has no effect with [evolution] cowling = true (the spacetime is not evolved): leave it out"));
@@ -165,7 +168,8 @@ mod tests {
         let xcts_holes = HOLE.replace("kind = \"punctures\"", "kind = \"xcts\"\n#id");
         let boson = "format = 3\n[grid]\nspacing = 0.8\npoints = 17\n[initial_data]\nkind = \"boson_star\"\npotential = \"mini\"\n[[initial_data.star]]\ncentral_amplitude = 0.07\n[gauge]\n#gauge\n[evolution]\nt_end = 1.0\n";
         let flat = "format = 3\n[grid]\nspacing = 0.4\npoints = 25\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n#observe\n";
-        let cosmology = "format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n#grid\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\n[evolution]\nt_end = 0.4\n";
+        let cosmology = "format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n#grid\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\n[evolution]\nt_end = 0.4\n#evolution\n";
+        let periodic = HOLE.replace("levels = 2", "boundary = \"periodic\"");
         let adaptive = with(HOLE, "grid", "[grid.adaptive]\ncriterion = \"none\"\npuncture_points = 9\n#adaptive");
         let harmonic = with(HOLE, "gauge", "shift = \"harmonic\"");
         let cases: &[(&str, &str, &str, &str)] = &[
@@ -191,6 +195,12 @@ mod tests {
             (&undamped, "evolution", "dissipation_weight = \"sqrt-chi\"", "[evolution] dissipation_weight"),
             (&cowling, "evolution", "ricci_gamma = \"from-metric\"\ndissipation_weight = \"sqrt-chi\"", "[evolution] ricci_gamma"),
             (&undamped, "evolution", "ricci_gamma = \"from-metric\"\ndissipation_weight = \"sqrt-chi\"", "[evolution] dissipation_weight"),
+            (&cowling, "evolution", "outer_edge = \"sommerfeld\"", "[evolution] outer_edge"),
+            (&cowling, "evolution", "outer_edge = \"interior-rate\"", "[evolution] outer_edge"),
+            (&periodic, "evolution", "outer_edge = \"sommerfeld\"", "[evolution] outer_edge"),
+            (&periodic, "evolution", "outer_edge = \"interior-rate\"", "[evolution] outer_edge"),
+            (cosmology, "evolution", "outer_edge = \"sommerfeld\"", "[evolution] outer_edge"),
+            (cosmology, "evolution", "outer_edge = \"interior-rate\"", "[evolution] outer_edge"),
             (STAR, "fluid", "prolongation = \"mc\"", "[fluid] prolongation"),
             (&mhd, "fluid", "p_cut = 0.1", "[fluid] p_cut"),
             (&mhd, "fluid", "n_s = 1", "[fluid] n_s"),
@@ -228,6 +238,10 @@ mod tests {
             (&undamped, "evolution", "dissipation_weight = \"sqrt-chi\"\ndissipation_shift_weight = 1.0"),
             (HOLE, "evolution", "dissipation_weight = \"one\""),
             (&refined, "evolution", "ricci_gamma = \"from-metric\"\ndissipation_weight = \"sqrt-chi\""),
+            (HOLE, "evolution", "outer_edge = \"sommerfeld\""),
+            (HOLE, "evolution", "outer_edge = \"interior-rate\""),
+            (STAR, "evolution", "outer_edge = \"sommerfeld\""),
+            (&refined, "evolution", "outer_edge = \"sommerfeld\""),
             (&refined, "fluid", "prolongation = \"mc\""),
             (&refined, "observe", "centre = [0.5, 0.0, 0.0]\nfast_below_lapse = 0.5\nfast_every = 0.5"),
             (&two, "observe", "max_separation = 3.0\nretry_shrink = 0.9\nlevel = 2"),
@@ -248,6 +262,25 @@ mod tests {
         refused(crate::run::runner::validate(&rf).expect_err("in code").to_string());
         // one level of vacuum has it
         parse(&HOLE.replace("levels = 2", "boundary = \"periodic\"")).unwrap();
+    }
+
+    /// `[evolution] outer_edge = "sommerfeld"` where nothing has an outer edge, or none is evolved: refused in format 2 as well (no older
+    /// file has the key), and for run files built in code.
+    #[test]
+    fn an_outer_edge_that_is_not_there_is_refused_in_both_formats_and_in_code() {
+        let periodic = HOLE.replace("levels = 2", "boundary = \"periodic\"");
+        let cowling = with(&with(STAR, "grid", "levels = 2"), "evolution", "cowling = true");
+        for (text, why) in [(&periodic, "periodic"), (&cowling, "cowling")] {
+            let refused = |e: String| assert!(e.contains("[evolution] outer_edge = \"sommerfeld\"") && e.contains(why), "{e}");
+            let key = with(text, "evolution", "outer_edge = \"sommerfeld\"");
+            refused(parse(&key).map(|_| ()).expect_err("format 3").to_string());
+            let two = key.replace("format = 3", "format = 2").replace("[gauge]\ninitial = \"pre-collapsed\"", "[gauge]\ninitial_lapse = \"pre-collapsed\"");
+            parse(&two.replace("outer_edge = \"sommerfeld\"\n", "")).unwrap();
+            refused(parse(&two).map(|_| ()).expect_err("format 2").to_string());
+            let mut rf = parse(text).unwrap();
+            rf.evolution.outer_edge = crate::spacetime::z4c_grid::OuterEdge::Sommerfeld;
+            refused(crate::run::runner::validate(&rf).expect_err("in code").to_string());
+        }
     }
 
     /// A format-2 file with such a key is read as before (its checkpoints' identity holds the key); the notes name it.

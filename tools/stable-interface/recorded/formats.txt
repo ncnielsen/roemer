@@ -109,6 +109,7 @@ identity key n_phi
 identity key n_s
 identity key name
 identity key omega
+identity key outer_edge
 identity key p_cut
 identity key p_limits
 identity key periodic

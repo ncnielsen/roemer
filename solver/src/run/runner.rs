@@ -259,7 +259,7 @@ pub(crate) fn layout_in(rf: &RunFile, reg: &Registry) -> Result<RefinedTree, Str
     // (a periodic box is one level; the cosmological system lays out its own grid)
     match g.periodic {
         true => r.levels[0][0].grid.set_centred(),
-        false => r.levels[0][0].grid.set_radpower(Some(1.0)),
+        false => r.levels[0][0].grid.set_radpower(rf.evolution.outer_edge.radpower()),
     }
     Ok(r)
 }
@@ -888,6 +888,9 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
     }
     if rf.gauge.params.dissipation_weight == crate::spacetime::dissipation_weight::DissipationWeight::SqrtChi {
         s += "; dissipation times sqrt(chi) at each point";
+    }
+    if rf.evolution.outer_edge == crate::spacetime::z4c_grid::OuterEdge::Sommerfeld {
+        s += "; the Sommerfeld condition alone at the outer edge (outer_edge = \"sommerfeld\")";
     }
     let dt = rf.evolution.courant * g.spacing;
     let end = crate::run::clock::end_beside(rf.evolution.t_end, 0.0, dt).map_or(String::new(), |e| format!("; the run ends at t = {e}"));

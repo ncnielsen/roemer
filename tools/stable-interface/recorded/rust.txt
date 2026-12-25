@@ -45,6 +45,7 @@ numerical-relativity: enum   numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::Lapse
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::RicciGamma
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::Shift
+numerical-relativity: enum   numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: enum   numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: field  numerical_relativity::analysis::horizon::Horizon.area: f64
 numerical-relativity: field  numerical_relativity::analysis::horizon::Horizon.centre: [f64; 3]
@@ -339,6 +340,7 @@ numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.f
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.fluid_scheme: FluidScheme
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.keep_last_checkpoint: bool
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.mhd: Option<MhdSpec>
+numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.outer_edge: OuterEdge
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.prolongation: Prolongation
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.t_end: f64
 numerical-relativity: field  numerical_relativity::run::runfile::FukaSpec.eos: Option<EosSpec>
@@ -831,6 +833,9 @@ numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::wi
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_lapse(self: Self, lapse: Lapse) -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_ricci_gamma(self: Self, ricci_gamma: RicciGamma) -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_shift(self: Self, shift: Shift) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::OuterEdge::name(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::OuterEdge::parse(name: &str) -> Option<Self>
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::OuterEdge::radpower(self: Self) -> Option<f64>
 numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::adm_angular_momentum_z(self: &Self, radius: f64, n_theta: usize) -> f64
 numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::adm_mass(self: &Self, radius: f64, n_theta: usize) -> f64
 numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::adm_mass_far(self: &Self, radius: f64, n_theta: usize, far: &[f64; 6]) -> f64
@@ -960,6 +965,7 @@ numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Shi
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Z4cMatter
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Z4cParams
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c_grid::Z4cGrid
@@ -1024,6 +1030,7 @@ numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Shif
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Z4cMatter
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Z4cParams
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: impl   Debug for numerical_relativity::analysis::horizon::Horizon
@@ -1122,6 +1129,7 @@ numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Shi
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Z4cMatter
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Z4cParams
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: impl   Default for numerical_relativity::analysis::horizon::HorizonSettings
@@ -1156,6 +1164,7 @@ numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::S
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Z4cMatter
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Z4cParams
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
 numerical-relativity: impl   Display for numerical_relativity::analysis::psi4::Psi4Vectors
 numerical-relativity: impl   Display for numerical_relativity::error::Error
@@ -1183,6 +1192,7 @@ numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::Driver
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::Lapse
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::RicciGamma
+numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: impl   Error for numerical_relativity::error::Error
 numerical-relativity: impl   Evolver for numerical_relativity::run::simulation::CpuZ4c
@@ -1263,6 +1273,7 @@ numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c:
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Shift
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Z4cParams
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: impl   PartialEq<&str> for numerical_relativity::error::Error
@@ -1325,6 +1336,7 @@ numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Formulat
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Lapse
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::RicciGamma
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Shift
+numerical-relativity: open   enum numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: open   struct numerical_relativity::analysis::horizon::Horizon (8 fields)
 numerical-relativity: open   struct numerical_relativity::analysis::horizon::HorizonSettings (6 fields)
@@ -1544,6 +1556,7 @@ numerical-relativity: use    numerical_relativity::spacetime::z4c::Damping = sup
 numerical-relativity: use    numerical_relativity::spacetime::z4c::DampingLimit = super::damping::DampingLimit
 numerical-relativity: use    numerical_relativity::spacetime::z4c::DampingLoad = super::damping::DampingLoad
 numerical-relativity: use    numerical_relativity::spacetime::z4c::DissipationWeight = super::dissipation_weight::DissipationWeight
+numerical-relativity: use    numerical_relativity::spacetime::z4c_grid::OuterEdge = crate::spacetime::boundary::OuterEdge
 numerical-relativity: variant numerical_relativity::analysis::psi4::Psi4Vectors::Flat
 numerical-relativity: variant numerical_relativity::analysis::psi4::Psi4Vectors::Orthonormal
 numerical-relativity: variant numerical_relativity::analysis::psi4::Psi4Vectors::OrthonormalFrom(f64)
@@ -1648,6 +1661,8 @@ numerical-relativity: variant numerical_relativity::spacetime::z4c::RicciGamma::
 numerical-relativity: variant numerical_relativity::spacetime::z4c::Shift::Frozen
 numerical-relativity: variant numerical_relativity::spacetime::z4c::Shift::GammaDriver(eta: f64, coefficient: DriverCoefficient)
 numerical-relativity: variant numerical_relativity::spacetime::z4c::Shift::Harmonic
+numerical-relativity: variant numerical_relativity::spacetime::z4c_grid::OuterEdge::InteriorRate
+numerical-relativity: variant numerical_relativity::spacetime::z4c_grid::OuterEdge::Sommerfeld
 numerical-relativity: variant numerical_relativity::spacetime::z4c_grid::Z4cBoundary::Periodic
 numerical-relativity: variant numerical_relativity::spacetime::z4c_grid::Z4cBoundary::Sommerfeld
 numerical-relativity: foreign toml::table::Table

@@ -46,6 +46,7 @@
 //! courant = 0.25
 //! dissipation = 0.1
 //! formulation = "z4c"      # "z4c", "ccz4", "z4cc", "bssn"
+//! # outer_edge = "sommerfeld"     # open boxes: the Sommerfeld condition alone ("interior-rate" when not given: with the interior's own rate)
 //! # ricci_gamma = "from-metric"  # z4c only: the published form of one term of the Ricci tensor ("evolved" when not given)
 //! [evolution.damping]      # the Z4 formulations' constraint damping (not with bssn)
 //! kappa1 = 0.02
@@ -880,6 +881,9 @@ pub struct EvolutionSpec {
     pub dissipation: f64,
     /// Fluids only: keep the spacetime fixed (Cowling approximation).
     pub cowling: bool,
+    /// The condition at the outer edge of an open box (`outer_edge`; [`crate::spacetime::z4c_grid::OuterEdge`]): the Sommerfeld condition with
+    /// the interior's own rate of change (the default) or alone. It is given to the coarsest grid, from which every stepper takes it.
+    pub outer_edge: crate::spacetime::z4c_grid::OuterEdge,
     /// Fluids only (`[fluid] excision_lapse`, or its older name `[evolution] fluid_excision_lapse`): where the lapse
     /// is below this, the fluid is held at the atmosphere (inside a black hole formed by collapse;
     /// [`crate::hydro::fluid3d::Fluid3d::excision_lapse`]). `None`: not given, i.e.
@@ -981,6 +985,9 @@ impl EvolutionSpec {
         // (0.10; as 0.9 read the file, printed only when "mc" is named)
         if self.prolongation_0_9() != crate::hydro::fluid_cells::Prolongation::Minmod {
             d.field("prolongation", &self.prolongation_0_9());
+        }
+        if self.outer_edge != Default::default() {
+            d.field("outer_edge", &self.outer_edge);
         }
         d.finish()
     }
@@ -1852,7 +1859,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     // gauge, and the formulation of [evolution]
     check_keys(ga, "gauge", &["lapse", "shift", "eta", "initial"])?;
     let ev = table(root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight", "outer_edge"])?;
     use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, RicciGamma, Shift, Z4cParams, DEFAULT_ETA};
     let lapse = text(ga, "gauge", "lapse", "1+log")?;
     let lapse = Lapse::parse(lapse).ok_or_else(|| format!("[gauge] lapse: '{lapse}' (1+log, harmonic, frozen)"))?;
@@ -1987,11 +1994,14 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         None => false,
         Some(v) => v.as_bool().ok_or("[evolution] cowling: true or false")?,
     };
+    let edge = text(ev, "evolution", "outer_edge", "interior-rate")?;
+    let outer_edge = crate::spacetime::z4c_grid::OuterEdge::parse(edge).ok_or_else(|| format!("[evolution] outer_edge: '{edge}' (interior-rate, sommerfeld)"))?;
     let evolution = EvolutionSpec {
         t_end: num(ev, "evolution", "t_end", None)?,
         courant: num(ev, "evolution", "courant", Some(0.25))?,
         dissipation: num(ev, "evolution", "dissipation", Some(0.1))?,
         cowling,
+        outer_edge,
         fluid_excision_lapse: excision_lapse,
         fluid_scheme,
         atmosphere,
@@ -2321,6 +2331,33 @@ radius = 9.0
         assert!(with("bssn", "divide_by_lapse = true").unwrap_err().contains("[evolution.damping] divide_by_lapse: BSSN"));
         assert!(with("z4c", "kappa1 = 0.0\ndivide_by_lapse = true").unwrap_err().contains("divide_by_lapse has no effect with kappa1 = 0"));
         assert!(with("z4c", "divide_by_lapse = 1").unwrap_err().contains("divide_by_lapse: true or false"));
+    }
+
+    /// `[evolution] outer_edge`: the interior's rate when not given; a file without it, or with the default, keeps its checkpoint
+    /// identities; "sommerfeld" has others, and does not resume the default's checkpoints nor the other way round.
+    #[test]
+    fn the_outer_edge_is_read() {
+        use crate::run::checkpoint::{identity, identity_v1};
+        use crate::spacetime::z4c_grid::OuterEdge;
+        let with = |v: &str| parse(&EXAMPLE.replacen("t_end = 60.0", &format!("t_end = 60.0\n{v}"), 1));
+        let base = parse(EXAMPLE).unwrap();
+        assert_eq!((base.evolution.outer_edge, base.evolution.outer_edge.radpower()), (OuterEdge::InteriorRate, Some(1.0)));
+        assert!([format!("{base:?}"), identity::numerics(&base), identity::state(&base), identity_v1::run_file(&base)].iter().all(|t| !t.contains("outer_edge")));
+        assert_eq!(with("outer_edge = \"interior-rate\"").unwrap(), base);
+        let on = with("outer_edge = \"sommerfeld\"").unwrap();
+        assert_eq!((on.evolution.outer_edge, on.evolution.outer_edge.radpower()), (OuterEdge::Sommerfeld, None));
+        assert_eq!(identity::numerics(&on).replace("outer_edge = \"sommerfeld\"\n", ""), identity::numerics(&base));
+        assert_eq!(identity::state(&on), identity::state(&base));
+        assert_eq!(identity_v1::run_file(&on).replace(", outer_edge: Sommerfeld", ""), identity_v1::run_file(&base));
+        assert_ne!(identity_v1::run_file(&on), identity_v1::run_file(&base));
+        let (on, off) = (identity::Identity::without_inputs(&on), identity::Identity::without_inputs(&base));
+        for e in [on.may_resume(&off).unwrap_err(), off.may_resume(&on).unwrap_err()] {
+            assert!(e.contains("the numerics differ (") && e.contains("outer_edge"), "{e}");
+        }
+        on.may_branch(&off).unwrap();
+        for wrong in ["outer_edge = \"radiative\"", "outer_edge = \"Sommerfeld\"", "outer_edge = 1.0", "outer_edge = false"] {
+            assert!(with(wrong).unwrap_err().contains("[evolution] outer_edge"), "{wrong}");
+        }
     }
 
     /// `[evolution] ricci_gamma`: the evolved one when not given; a file without it, or with the default, keeps its checkpoint
