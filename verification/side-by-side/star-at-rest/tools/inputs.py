@@ -86,7 +86,10 @@ dt = {every}
 """
 
 
+# for pictures: the plane next to z = 0, every 5, in the long runs with the spacetime evolved
+FILM = "".join(f"<output{i}>\nfile_type = hdf5\nvariable = {v}\nx3_slice = 0.1\ndt = 5\n" for i, v in ((6, "hydro.prim"), (7, "geom.z4c")))
+
 for run, a in RUNS.items():
     os.makedirs(os.path.join(sys.argv[1], run), exist_ok=True)
     with open(os.path.join(sys.argv[1], run, "t.inp"), "w") as f:
-        f.write(text(*a))
+        f.write(text(*a) + (FILM if run in ("C1", "C2", "C3") else ""))

@@ -105,7 +105,7 @@ So the prediction holds. The four-cell formula was derived from Taylor's series,
 **The long runs, amended before any of them has started.** Each of ours, F1 to C3, is made twice, with the mean of two (Roemer as it is used) and with four cells (`four`: the closest match). The criteria of section 8 are applied to each of the two. A row counts only if both give the same answer; otherwise it says "hangs on the faces".
 
 **The same runs also answer another question** (D104, `rule_choosing_methods.md` on main, where its criteria stand): does the star keep better with WENO-Z and four cells than with MC and two? *Today* is ours of C1 and C2, *new* is `four` of C3 and, added for this, `new` of C2 (WENO-Z, four cells, spacing 0.375, t = 500).
-All of ours run with 850ce7a6, which is cfe6f7eb with one more column of output, the root mean square speed inside r = 6.5; everything else it writes is the same byte for byte. Order: C1, F1, C3, F3, C2, then the rest.
+All of ours run with 38b020a7, which is cfe6f7eb with two more outputs: the root mean square speed inside r = 6.5, and in C1 to C3 every 5 the plane next to z = 0, for pictures. The other code saves the same plane. Tried on short runs of both: everything else they write is the same, byte for byte in ours, number for number in the fields of the other. Order: C1, F1, C3, F3, C2, then the rest.
 
 ## 7. The runs
 
