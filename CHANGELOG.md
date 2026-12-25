@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.15.0] — 2026-12-XX
+## [0.15.0] — 2026-12-25
 
 **One run on two computers, and repairs.** A run with black holes can use the graphics cards of two computers joined by a network cable, with the results of one card to the last bit. That was measured on
 one RTX 4090 and one RX 9070 XT; several cards in one computer have so far been tested in emulation only. Ψ₄ at a finite radius was too large and is mended. Faults that gave a wrong
@@ -36,7 +36,12 @@ result without a word are mended, refused or warned of. The Rust library shows w
   - *Library:* `psi4_from_eb`, `electric_part`, `sample_psi4` and `waveforms::analyse` take one more argument.
   - *Saved values of the regression tests recorded anew* (a regression test repeats a saved run and must give exactly the same numbers; it shows that nothing has changed, not that the result is correct; old → new; from the formula, which was evaluated after the new values were known). `bl_single`, whose spheres also moved (next entry; both numbers at the new radii): waves at r = 2 −2.3656e-4 → −9.6789e-5 (−9.690e-5);
     ψ₄ (2,2) at r = 2.4 1.02082e-4 → 4.7886e-5 (4.788e-5); E_rad 1.7435e-9 → 3.8106e-10 (3.836e-10).
-  - *References of the release integration test:* TO FILL. Predicted before any run: `r1` E_rad 0.034142 → 0.034341, J_z_rad 0.24593 → 0.24590; `headon` E_rad_r10 1.5941e-4 → 1.0790e-4.
+  - *References of the release integration test* (old → new; in brackets the value predicted before any run): `r1` E_rad 0.034142 → 0.033572 (0.034341), J_z_rad 0.24593 → 0.24139 (0.24590);
+    `headon` E_rad_r10 1.5941e-4 → 1.1330e-4 (1.0790e-4). **All three lie outside their predictions** (0.2, 0.2 and 3 % allowed). The predictions took the metric on the spheres from the formula
+    for one hole at rest in isotropic coordinates; around moving holes its angular part is smaller. The spacetime is unchanged. `headon`: the check fixed before the run missed (2.45 % away, 1 % allowed; its
+    formula held only for a metric that stands still); a blind check with another collision, its prediction committed before the run, confirmed the cause (0.83 %, 1 % allowed).
+    `r1`: the old record with the measured metric gives both new values within 0.2 %; this was not blind. The new values of `r1` still carry an error of about 1 % from the areal radius (above).
+    Calculations: `benchmarks/regression/headon_energy` and `r1_energy`.
 - **Breaking: spheres must keep a distance from the face of their box.** The spheres of `waves` and `psi4` must lie at least 6 cells inside the coarsest level, that of `adm` 4 cells; a run file (format 3) with a
   sphere farther out is refused, and the default radii keep the distance. A format-2 file and `Simulation` still run, and the log says it. Inside, `waves` takes each sphere on the finest box with 6 cells to spare instead of 3.
   Ψ₄ is computed up to 5 points from a box's face and is zero beyond, and the interpolation mixed in these zeros: on an exact wave the (2,0) mode was 3 to 9 % too small at 4 cells and up to 27 % at 3, with a false (4,0) mode. From 6
@@ -263,7 +268,8 @@ result without a word are mended, refused or warned of. The Rust library shows w
 - **Hyperboloidal slices and the FLRW exterior of cosmology are experimental.** Cosmology has no refined grids, no dust and no branching from a checkpoint.
 - **RAM expansion** in run files is for stars on refined grids only. **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module
   cannot run those. **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`.
-- **What ran on a real card with this version:** TO FILL (RTX 4090: GPU suite with the ignored tests, regression tests, run files on both devices, release integration test; RX 9070 XT: all GPU tests; both computers: `benchmarks/release_records/0.15.0.json`).
+- **What ran on a real card with this version:** on an RTX 4090, at git 71238d3d: the GPU suite with its ignored tests (265 passed, one of them, a measurement of speed, in its repeat on a quiet computer), the regression tests (23), whole run files on both devices (6), the card tests of the algebraic constraints, the floor of χ and the dissipation weight (32) and the release integration test (37 quantities within tolerance); log
+  `benchmarks/regression/logs/release_0.15.0.log`. On an RX 9070 XT, at git c144b06e: 377 GPU tests, all passed. On both computers in one run: a black-hole run whose boxes move and merge (git b13a2212, 10 coarse steps), 0 values differ from the RTX 4090 alone. The whole record: `benchmarks/release_records/0.15.0.json`.
 
 ## [0.14.0] — 2026-12-23
 
