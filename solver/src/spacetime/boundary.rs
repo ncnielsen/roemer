@@ -51,6 +51,40 @@ pub struct RadiativeField {
     pub speed: f64,
 }
 
+/// What the outer band of an open box follows in a run (run-file key `[evolution] outer_edge`). A periodic box has no edge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum OuterEdge {
+    /// The Sommerfeld condition plus what the rate of change at the nearest interior point has besides it, times r_int/r
+    /// ([`sommerfeld_rhs_newrad`] with power 1; the default).
+    #[default]
+    InteriorRate,
+    /// The Sommerfeld condition alone ([`sommerfeld_rhs`]).
+    Sommerfeld,
+}
+
+impl OuterEdge {
+    /// The run-file name.
+    pub fn name(self) -> &'static str {
+        match self {
+            OuterEdge::InteriorRate => "interior-rate",
+            OuterEdge::Sommerfeld => "sommerfeld",
+        }
+    }
+
+    /// The condition with this run-file name.
+    pub fn parse(name: &str) -> Option<Self> {
+        [OuterEdge::InteriorRate, OuterEdge::Sommerfeld].into_iter().find(|e| e.name() == name)
+    }
+
+    /// What a run gives [`crate::spacetime::z4c_grid::Z4cGrid::set_radpower`] on its coarsest grid.
+    pub fn radpower(self) -> Option<f64> {
+        match self {
+            OuterEdge::InteriorRate => Some(1.0),
+            OuterEdge::Sommerfeld => None,
+        }
+    }
+}
+
 /// Cartesian coordinate of grid index `i` with the origin at the grid centre.
 #[inline]
 pub fn coord(i: usize, n: usize, h: f64) -> f64 {

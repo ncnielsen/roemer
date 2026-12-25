@@ -145,7 +145,7 @@ pub struct Forecast {
     pub sent: usize,
 }
 
-/// A vacuum tree with these boxes on the machine `m`.
+/// A vacuum tree with these boxes on the machine `m`, with the outer edge that run files have unless they say otherwise.
 pub fn forecast(boxes: &[Vec<Cube>], m: &Machine) -> Result<Forecast, String> {
     let (boxes, options, cards) = (boxes_at(boxes), Options::default(), m.cards.len());
     let (plans, fits) = planner::plan(&boxes, &options, m, true).map_or_else(|_| (planner::quickest(&boxes, &options, m), false), |p| (p.levels, true));
@@ -219,9 +219,14 @@ fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, z4c: &s
     Machine::complete(nf, &named(&layers), &layers).map(|m| m.noted(notes))
 }
 
+/// Whether the outer boundary of the run `rf` has fall-off weights (`[evolution] outer_edge`), which the cards hold.
+pub(super) fn fall_off(rf: &RunFile) -> bool {
+    rf.evolution.outer_edge.radpower().is_some()
+}
+
 /// What `rf`, a run of stars on refinement trees, puts on the cards; None for other runs.
 pub(super) fn star_physics(rf: &RunFile) -> Option<star::Physics> {
-    cards::star_memory(rf).map(|s| star::Physics { ghost: s.ghost, table: s.table, fixed: s.fixed, field: s.field, leakage: s.leakage, m1: s.m1, reflux: true, newrad: true })
+    cards::star_memory(rf).map(|s| star::Physics { ghost: s.ghost, table: s.table, fixed: s.fixed, field: s.field, leakage: s.leakage, m1: s.m1, reflux: true, newrad: fall_off(rf) })
 }
 
 /// Before the initial data of `rf` on the cards of this computer: an error if the run cannot fit their memory or the processor's, a
@@ -292,11 +297,11 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
     let options = Options { block_points: cards.block_points, ..Options::default() };
     for (when, boxes) in registry.box_layouts(rf)? {
         let boxes = boxes_at(&boxes);
-        let (plan, warning) = match planner::plan(&boxes, &options, &m, true) {
+        let (plan, warning) = match planner::plan(&boxes, &options, &m, fall_off(rf)) {
             Ok(p) => (p, None),
             Err(e) => {
                 let levels = planner::quickest(&boxes, &options, &m);
-                let bytes = memory::quick_bytes(&levels, nf, true, asked);
+                let bytes = memory::quick_bytes(&levels, nf, fall_off(rf), asked);
                 (planner::Plan { levels, bytes, too_small: None }, Some(e))
             }
         };

@@ -92,7 +92,7 @@ fn in_blocks(rf: &RunFile, registry: &Registry, k: usize, free: u64) -> Option<S
     let largest = boxes.iter().flatten().map(|b| b.n).max()?;
     let mut m = Machine::of_saved(fields(rf, registry).ok()?, 1);
     m.cards[0].values[0].value = free as f64 / 1e9;
-    let plan = planner::plan(&boxes_at(&boxes), &Options { block_points: Some(largest), ..Options::default() }, &m, true).ok()?;
+    let plan = planner::plan(&boxes_at(&boxes), &Options { block_points: Some(largest), ..Options::default() }, &m, super::run::fall_off(rf)).ok()?;
     Some(format!("; with [device] block_points = {largest} it needs about {}", size(plan.bytes[0])))
 }
 
@@ -208,8 +208,8 @@ pub(super) fn before(rf: &RunFile, registry: &Registry, theirs: Option<(&[(usize
         if certain {
             planner::check_processors(&least, &m)?;
         }
-        match planner::plan(&boxes, &options, &m, true) {
-            Err(e) if certain && planner::cannot_fit(&boxes, &m, true) => return Err(e.into()),
+        match planner::plan(&boxes, &options, &m, super::run::fall_off(rf)) {
+            Err(e) if certain && planner::cannot_fit(&boxes, &m, super::run::fall_off(rf)) => return Err(e.into()),
             Err(e) => may(when, e),
             Ok(plan) => {
                 if let Err(e) = planner::check_processors(&planner::processor_bytes(&plan, &m, first_needs(&boxes, &plan, nf)), &m) {

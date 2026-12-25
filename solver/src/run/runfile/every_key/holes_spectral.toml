@@ -39,6 +39,7 @@ dissipation_shift_weight = 0.5
 impose_algebraic_constraints = true
 ricci_gamma = "from-metric"
 dissipation_weight = "sqrt-chi"
+outer_edge = "sommerfeld"
 formulation = "z4c"
 [evolution.damping]
 kappa1 = 0.02

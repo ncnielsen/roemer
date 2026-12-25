@@ -74,6 +74,7 @@ dissipation = 0.1        # a black hole needs at least 10 cells per mass, or it 
 formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc" or "bssn"
 # dissipation_weight = "sqrt-chi"      # optional: the dissipation times √χ at each point (below); "one" when not given
 # impose_algebraic_constraints = true   # optional: det γ̃ = 1 and tr Ã = 0 after every step (below); false when not given
+# outer_edge = "sommerfeld"   # optional, open boxes: the plain Sommerfeld condition at the outer edge (below); "interior-rate" when not given
 # ricci_gamma = "from-metric"   # optional, z4c only: the published form of one term of the Ricci tensor (below); "evolved" when not given
 
 [evolution.damping]      # the Z4 formulations' constraint damping (none with bssn)
@@ -527,15 +528,16 @@ point: the huge values next to it blow the gauge up in the first steps (a punctu
 from a point, h = 0.125, crashed by t = 0.375; from 0.5 cells on it ran); the pre-collapsed lapse has no such limit.
 
 **Keys that would change nothing** are refused by name when a format-3 file is read: `follow_from` without `follow`; `eta`
-without the Gamma driver; the gauge, `formulation`, `damping`, the dissipation and its weights, `impose_algebraic_constraints` and `ricci_gamma` with `cowling = true`; `dissipation_weight = "sqrt-chi"` without a dissipation; `[gauge] initial` for
+without the Gamma driver; the gauge, `formulation`, `damping`, the dissipation and its weights, `impose_algebraic_constraints`, `ricci_gamma` and `outer_edge` with `cowling = true`; `outer_edge` with
+`boundary = "periodic"`; `dissipation_weight = "sqrt-chi"` without a dissipation; `[gauge] initial` for
 `tov`, `stars`, `boson_star` and `proca_star`, which bring their own lapse and shift; a grid `centre` other than the origin and
 `prolongation` for a star on one level; `lapse_at_puncture` with an `xcts` star, or without the solve's own lapse; `p_cut` and `n_s` without an initial magnetic
 field; `threshold` with `criterion = "none"`; an observer's `level` that the grid does not have; the `horizon` observer's
 `max_separation` and `retry_shrink` unless it searches for a common horizon, and its `centre`, `fast_below_lapse` and `fast_every`
 except in stars on refined levels; tracer keys of another placement; `track` with `kind = "flat"`; for `formulation = "gh"`, `follow` without a black hole
 on two or more levels, `exponent` without `mu_l`, `buffer` without `from_horizon`, and `from_horizon` without a `horizon` observer. A format-2 file with such a key
-is still read (the key is part of its checkpoints' identity), and `roemer check` prints a note. `boundary = "periodic"` is refused for
-stars of fluid in both formats.
+is still read (the key is part of its checkpoints' identity), and `roemer check` prints a note. Two are refused in both formats:
+`boundary = "periodic"` for stars of fluid, and `outer_edge = "sommerfeld"` in a periodic box or with `cowling = true`.
 
 **Values that make no sense** are refused when the file is read: `t_end` and every observer's `every` must be
 positive, and `dissipation` lie between 0 and 1. (The Kreiss–Oliger term is ε/(64h) Σ h⁶∂⁶; 0.1 to 0.5 is usual for stars; for black holes keep 0.1
@@ -619,6 +621,22 @@ arXiv:1212.2901). The two are the same where the constraint Γ̃ᵏ = γ̃ˡᵐ 
 - The `constraints` and `waves` observers measure both forms in the same way, with the evolved Γ̃ᵏ.
 - The key is part of the numerics: a checkpoint of a run without it does not resume with it, but a branch may change it.
 
+**The outer edge of an open box** (`[evolution] outer_edge`): what the outermost three points on each side of the coarsest grid follow. Both
+values use the Sommerfeld condition: every variable u of the spacetime, and of matter fields on the same points, is taken as a wave that runs outwards on top of its value
+u₀ far away, ∂ₜu = −v (∂ᵣu + (u − u₀)/r).
+- `"interior-rate"`, the default, adds what the evolution equations give besides such a wave: the difference between the rate of change and the Sommerfeld
+  condition's at the nearest point inside the band, times r_inside/r. Parts of the solution that are not outgoing waves, such as the field of a body that moves, then change at the edge much as they do inside.
+- `"sommerfeld"` is the condition alone.
+
+What to know:
+- With the default the lapse near the edge can drift in long runs, because the edge follows the interior's own rate. The plain condition's term (u − u₀)/r pulls every variable towards its value far away.
+- **Which of the two is better for black holes is not known.** If the edge matters to a result, compare both, and a box twice as large.
+- It works for black holes, boson and Proca stars and stars of fluid, on one grid and on refined levels, on the processor and the GPU (several cards, two computers and
+  RAM expansion included; on cards tested in emulation only). The refined boxes take their edges from the next coarser level either way.
+- A periodic box has no edge and refuses the key; so do `cowling = true`, where the spacetime is not evolved, and `formulation = "gh"` and `"sgb"`, which have
+  boundaries of their own. The fluid's and the magnetic field's own boundary (`a_outer`) is not touched.
+- The key is part of the numerics: a checkpoint of a run with one value does not resume with the other, but a branch may change it.
+
 **Output:** one HDF5 file, `<name>.h5`:
 - root attributes: format, version, git commit, the run file, the result;
 - one group per observer, with one dataset per column.
@@ -679,7 +697,7 @@ The branch starts from the checkpoint's state at its time and evolves with the n
 available for every kind of run: black holes (vacuum runs), stars on one level and stars on refined levels, on the
 processor and the GPU alike.
 
-- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `dissipation_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `courant` and `t_end`, and `[device]`; the
+- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `dissipation_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `outer_edge`, `courant` and `t_end`, and `[device]`; the
   `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
   `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`, `divide_by_lapse`). Observers
   may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on

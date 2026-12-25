@@ -23,9 +23,9 @@ use std::time::{Duration, Instant};
 
 /// A golden case, or `moving`: `fx_vacuum` with each hole a hair from where its box moves by one cell of its parent. With `_imposed` behind the
 /// name: with the algebraic constraints imposed after every step; with `_ricci`: with the metric's Γ in the Ricci tensor; with `_weighted`: with the
-/// dissipation times √χ. Several may follow each other.
+/// dissipation times √χ; with `_edge`: with the Sommerfeld condition alone at the outer edge. Several may follow each other.
 fn the_case(name: &str) -> Case {
-    let options = [("_imposed", "impose_algebraic_constraints = true\n"), ("_ricci", "ricci_gamma = \"from-metric\"\n"), ("_weighted", "dissipation_weight = \"sqrt-chi\"\n")];
+    let options = [("_imposed", "impose_algebraic_constraints = true\n"), ("_ricci", "ricci_gamma = \"from-metric\"\n"), ("_weighted", "dissipation_weight = \"sqrt-chi\"\n"), ("_edge", "outer_edge = \"sommerfeld\"\n")];
     let (mut name, mut keys) = (name, String::new());
     while let Some((n, key)) = options.iter().find_map(|(s, key)| name.strip_suffix(s).map(|n| (n, key))) {
         (name, keys) = (n, keys + key);
@@ -200,7 +200,13 @@ fn the_dissipation_is_weighted_on_both() {
     acts_on_both("moving_weighted");
 }
 
-/// Both of the last two together: they have their own bits in the kernels' flags.
+/// Both computers take the outer edge from the grid (`[evolution] outer_edge`), whichever has it.
+#[test]
+fn the_outer_edge_is_the_run_files_on_both() {
+    acts_on_both("moving_edge");
+}
+
+/// The metric's Γ and the weight together: they have their own bits in the kernels' flags.
 #[test]
 fn the_metrics_gamma_and_the_weight_act_together_on_both() {
     acts_on_both("moving_ricci_weighted");

@@ -1,0 +1,55 @@
+//! The Sommerfeld condition alone at the outer edge (`[evolution] outer_edge = "sommerfeld"`: the coarsest grid's power is None) in
+//! blocks on several cards: identical, in every bit, to one card and to the processor, and other than with the interior's rate. (Run files,
+//! stars too: `tests/outer_edge_on_the_card.rs`; two computers: `tests/golden_computers.rs`.)
+
+use super::*;
+use numerical_relativity::run::runfile::parse;
+
+/// GM3's tree, vacuum and Maxwell.
+#[test]
+fn a_tree_with_the_plain_edge_matches_one_card() {
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    let (steps, params) = (2, Z4cParams::default());
+    for (name, matter) in [("vacuum", None), ("Maxwell", Some(Arc::new(Maxwell) as Arc<dyn Matter>))] {
+        let start = || {
+            let mut t = two_chains(matter.clone());
+            t.levels[0][0].grid.set_radpower(None);
+            t
+        };
+        let (mut cpu, mut other, mut mirror) = (start(), two_chains(matter.clone()), start());
+        let mut one = GpuRefinedTree::new(&mirror).unwrap();
+        for _ in 0..steps {
+            cpu.step(0.2, &params, 0.1);
+            other.step(0.2, &params, 0.1);
+            one.step(0.2, &params, 0.1).unwrap();
+        }
+        one.download_into(&mut mirror).unwrap();
+        assert_eq!(trees_differ(&cpu, &mirror).0, 0, "{name}: one card and the processor");
+        let (changed, total) = trees_differ(&cpu, &other);
+        assert!(changed > 0, "{name}: the condition changed nothing");
+        for (k, options, how) in [(2, about(8, 0), "blocks of about 8, in order"), (3, about(8, 2), "blocks of about 8, scattered"), (2, Options::default(), "the chosen cuts")] {
+            let mut out = start();
+            let Some(mut b) = blocked_tree(&out, k, options) else { continue };
+            for _ in 0..steps {
+                b.step(0.2, &params, 0.1).unwrap();
+            }
+            b.download_into(&mut out).unwrap();
+            let d = trees_differ(&cpu, &out).0;
+            println!("the plain edge, {name}: {k} cards, {how}: {d} of {total} values differ (the condition changed {changed})");
+            assert_eq!(d, 0);
+        }
+    }
+}
+
+/// What a run file's outer edge asks of the cards' memory: weights with the interior's rate, none without.
+#[test]
+fn the_memory_follows_the_run_files_edge() {
+    let text = |key: &str| format!("format = 3\n[grid]\nspacing = 1.25\npoints = 17\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.25\n{key}");
+    for (key, weights) in [("", true), ("outer_edge = \"interior-rate\"\n", true), ("outer_edge = \"sommerfeld\"\n", false)] {
+        let rf = parse(&text(key)).unwrap();
+        assert_eq!((run::fall_off(&rf), run::star_physics(&rf).unwrap().newrad), (weights, weights), "{key}");
+    }
+}

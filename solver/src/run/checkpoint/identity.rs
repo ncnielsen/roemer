@@ -6,7 +6,7 @@
 //! - **state**: what defines the evolved state and its layout: `[grid]`, `[initial_data]`, the formulation (`[gauge]
 //!   scheme` and the initial lapse), `cowling`, the fluid's ghost cells, and which physics is present (the fluid
 //!   and its equation of state). Resume and branch both need it equal.
-//! - **numerics**: `[evolution]` t_end, courant, dissipation (dissipation_shift_weight, impose_algebraic_constraints, ricci_gamma and dissipation_weight when given); the fluid's numerics (reconstruction, Riemann solver,
+//! - **numerics**: `[evolution]` t_end, courant, dissipation (dissipation_shift_weight, impose_algebraic_constraints, ricci_gamma, dissipation_weight and outer_edge when given); the fluid's numerics (reconstruction, Riemann solver,
 //!   positivity, excision lapse, atmosphere); the gauge's parameters. Resume needs it equal; a branch may change it.
 //! - **observers**: one line per `[[observe]]` (kind, every, its keys sorted, typed). Resume needs them equal; a
 //!   branch carries observers over by their text.
@@ -532,6 +532,9 @@ pub fn numerics(rf: &RunFile) -> String {
     }
     if rf.gauge.params.dissipation_weight != Default::default() {
         t.kv("dissipation_weight", q(rf.gauge.params.dissipation_weight.name()));
+    }
+    if e.outer_edge != Default::default() {
+        t.kv("outer_edge", q(e.outer_edge.name()));
     }
     t.section("gauge");
     // the gauge as the booleans of 0.9 (cleanup B6 changed the types, not the identity)

@@ -6,6 +6,7 @@
 //! periodic (for the standard test problems) or a 3-cell Sommerfeld band
 //! (χ, γ̃ → flat values, α → 1 at speed √2, everything else → 0).
 
+pub use crate::spacetime::boundary::OuterEdge;
 use crate::spacetime::boundary::{coord, sommerfeld_rhs, sommerfeld_rhs_newrad, RadiativeField};
 use crate::spacetime::z4c::{
     advect_upwind4, from_adm, inverse, sym6, z4c_rhs_with_floor, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA,

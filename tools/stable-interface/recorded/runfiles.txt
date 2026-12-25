@@ -36,6 +36,7 @@ default  main [evolution] dissipation: num = 0.1
 default  main [evolution] dissipation_shift_weight: num = 0.0
 default  main [evolution] dissipation_weight: text = "one"
 default  main [evolution] formulation: text = "z4c"
+default  main [evolution] outer_edge: text = "interior-rate"
 default  main [evolution] t_end: num = required
 default  main [fluid.atmosphere.profile] power: num = required
 default  main [fluid.atmosphere.profile] r0: num = required
@@ -229,6 +230,7 @@ key      main [evolution] dissipation_shift_weight
 key      main [evolution] dissipation_weight
 key      main [evolution] formulation
 key      main [evolution] impose_algebraic_constraints
+key      main [evolution] outer_edge
 key      main [evolution] ricci_gamma
 key      main [evolution] t_end
 key      main [fluid.atmosphere.profile] power
@@ -430,6 +432,7 @@ registry builtin.EVOLUTION dissipation_shift_weight: Number
 registry builtin.EVOLUTION dissipation_weight: Text
 registry builtin.EVOLUTION formulation: Text
 registry builtin.EVOLUTION impose_algebraic_constraints: Bool
+registry builtin.EVOLUTION outer_edge: Text
 registry builtin.EVOLUTION ricci_gamma: Text
 registry builtin.EVOLUTION t_end: Number
 registry builtin.FLUID a_b: Number

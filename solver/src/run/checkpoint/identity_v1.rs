@@ -298,6 +298,10 @@ fn evolution(e: &EvolutionSpec, device: DeviceKind) -> String {
     if e.prolongation_0_9() == crate::hydro::fluid_cells::Prolongation::Mc {
         s = s.field("prolongation", "Mc".into());
     }
+    // (only when not the default; earlier releases had no such key)
+    if e.outer_edge != Default::default() {
+        s = s.field("outer_edge", format!("{:?}", e.outer_edge));
+    }
     s.finish()
 }
 

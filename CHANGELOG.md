@@ -19,6 +19,12 @@ All notable changes are recorded here. The format follows
 
 ### Added
 - `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.
+- **`[evolution] outer_edge` chooses the condition at the outer edge of an open box.** `"interior-rate"`, the default, is the condition of every release so far: Sommerfeld's with the interior's own rate of change added.
+  `"sommerfeld"` is Sommerfeld's condition alone. With the default the lapse near the edge can drift in long runs; which of the two is better for black holes is not known.
+  - *Where:* black holes, boson and Proca stars and stars of fluid, on the processor and on cards, several and in two computers too (on cards tested in emulation only). Refused by name in periodic boxes, with `cowling = true` and
+    with `formulation = "gh"` and `"sgb"`.
+  - *Checkpoints:* a run file without the key keeps its identity. A checkpoint does not resume with the other value; a branch may change it.
+  - *Library:* `EvolutionSpec::outer_edge` and `z4c_grid::OuterEdge`.
 
 ## [0.15.0] — 2026-12-25
 
