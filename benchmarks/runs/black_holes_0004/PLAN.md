@@ -23,8 +23,9 @@ costs, not that the horizon stays covered. These are measurements of speed: none
 **K1, a time worked out from single steps.** A whole run is not made; its time is the sum over its phases of (seconds per M of that phase) × (its length). This is
 tested on a run of known time: the first 60 M of the orbiting binary R1 (`known_time_r1.toml`; its boxes merge on one level at about 13 M). The known time is the
 "evolution" in the run's last lines; the other is 13 M × phase 0 + 47 M × phase 1, from `decomposition_speed --layout R1 --phases 0,1 --steps 3`, with the same code on the
-same cards. **They agree within 10 %,** on one card and on four, and on each of our own computers' set-ups for which a whole time is given. Where it is missed or was not tested, only seconds
-per step are given for that set-up, no whole run. (The earlier test, against a run of 3043 s, was for an older version, which was slower on one card. It does not carry over.)
+same cards. **They agree within 10 %,** on one, two and four rented cards, and on each of our own computers' set-ups for which a whole time is given. Where it is missed or was not tested, only seconds
+per step are given for that set-up, no whole run. One card runs R1 the ordinary way, as
+`roemer run` does by itself; a whole time in blocks on one card rests on the tests in blocks on several. (The earlier test, against a run of 3043 s, was for an older version, which was slower on one card. It does not carry over.)
 
 **K2, a valid time.** A measured time counts only if all of this holds; otherwise it is reported as not valid, with the reason:
 
@@ -87,6 +88,6 @@ The two cards are of different makers. Their digest is compared with the single 
 ## The horizon's cost
 
 `--horizon` does after the timed steps what a run does when it writes the horizon: reads the whole state from the cards, finds the horizon, and works out its spin in both ways. It
-gives the seconds of each. A run that does this every n coarse steps takes that much more per n steps. A cannot be started as a run: `roemer` refuses a hole whose horizon is larger than the finest box
-round it. Its horizon is therefore only timed this way, on the finest level that holds it (1/32 M). For C2 `c2_horizon.toml` is such a run as well, with the horizon at every coarse step: its last lines give
+gives the seconds of each. A run that does this every n coarse steps takes that much more per n steps. A cannot be started as a run: `roemer` refuses a hole whose
+horizon is larger than the finest box round it. Its horizon is therefore only timed this way, on the finest level that holds it (1/32 M). For C2 `c2_horizon.toml` is such a run as well, with the horizon at every coarse step: its last lines give
 the evolution, the reading and the observer separately.

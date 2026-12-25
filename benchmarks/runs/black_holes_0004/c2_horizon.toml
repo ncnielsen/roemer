@@ -16,7 +16,7 @@ position = [0.001953125, 0.001953125, 0.001953125]
 [gauge]
 initial = "pre-collapsed"
 [evolution]
-t_end = 0.75
+t_end = 0.5
 [device]
 kind = "gpu"
 [[observe]]
