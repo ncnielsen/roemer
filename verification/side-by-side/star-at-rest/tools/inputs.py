@@ -19,6 +19,7 @@ RUNS = {
 }
 
 
+# The code turns every gamma >= 2 into 2.00001 (src/z4c/primitive/idealgas.hpp, line 149): hence the last number below 2.
 def text(half, n, block, matched, scheme, fixed, end, every):
     floor = 1e-10 if matched else 1e-13
     axes = "".join(f"nx{a} = {n}\nx{a}min = -{half}\nx{a}max = {half}\nix{a}_bc = gr_sommerfeld\nox{a}_bc = gr_sommerfeld\n" for a in (1, 2, 3))
@@ -30,7 +31,7 @@ dr = 1.0e-3
 npts = 200000
 interp_dr = 0.01
 <hydro>
-gamma = 2.0
+gamma = 1.9999999999999998
 k_adi = 100.0
 bmass = 1.0
 dfloor = {floor:g}

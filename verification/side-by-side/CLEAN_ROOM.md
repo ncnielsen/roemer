@@ -22,6 +22,7 @@ Taken from the session's own record of its commands on 24 December (local time),
 | 13:42 | task list and `z4c.hpp`: where the algebraic conditions are imposed | a few lines of search results |
 | 14:04 | `configure.py` lines 868–892; lines of `gr_tov.cpp` that name vertices or ghost cells | read in part |
 | 14:07 | list of `src/eos` | names |
+| 25 Dec, 03:37 | `src/z4c/primitive/idealgas.hpp`, lines 147–155, `cold_idealgas.hpp`, 68–76, and lines of search results that name `SetGamma` or read `gamma`, `tfloor`, `bmass`: how Γ is set | read, some 40 lines |
 
 **Not opened:** the reconstruction (`src/reconstruct`; only lines with option names), Riemann solvers, recovery of the primitives, floors, the matter equations, the rest of the Z4c equations, refinement, wave extraction.
 

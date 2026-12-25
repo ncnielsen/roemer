@@ -14,14 +14,16 @@ GR-Athena++, github.com/computationalrelativity/gr-athena, **f534ca0f** (18 Sept
 ## 3. The common problem
 TOV star, K = 100, Γ = 2, ρ_c = 1.28·10⁻³ (M = 1.400, rest mass 1.506, isotropic radius 8.125), energy evolved. Cube of half-width 24, one level, no symmetry. Spacings **0.5** (96³) and **0.375** (128³). Even numbers of points: the star's centre lies between eight points, and *both codes hold
 fluid and spacetime at exactly the same places*. Time step a quarter of the spacing, Runge–Kutta of order 3. Z4c, κ₁ = 0.02, κ₂ = 0, dissipation 0.1; 1+log lapse and Gamma driver (¾, η = 2), both with advection; the star's own lapse at the start, no shift.
-Fluid: MC, HLLE; atmosphere 10⁻¹⁰, reset below 100 times that, pressure floor K ρ².
+Fluid: MC, HLLE; atmosphere 10⁻¹⁰, reset below 100 times that, pressure of the thin gas K ρ² (*ours had 100 times more; corrected in section 4*).
 
 ## 4. Differences that remain
 
 | | GR-Athena++ | Roemer | Can change |
 |---|---|---|---|
 | outer boundary | Sommerfeld for K̂, Θ, Γ̃, Ã only; lapse, χ, γ̃, shift from the equations | Sommerfeld for all, with the interior's own rate added (power 1) | **cause A** |
-| reset | when ρ falls below the threshold | when D does | the surface: D is up to about twice ρ here |
+| reset | when ρ falls below the threshold | when D, taken without √γ, does: ρW | next to nothing for slow gas (*corrected on 25 December: it said that D is up to twice ρ here*) |
+| pressure of the thin gas | K ρ² = 10⁻¹⁸ | 10⁻⁶ ρ = 10⁻¹⁶ (*found on 25 December*) | the surface: 3.4 % of the change of D there in the first step. To be matched before the gate |
+| Γ | 2 − 2·10⁻¹⁶ | 2 | none, once set so: see section 5 |
 | after a failed recovery | atmosphere | density kept | the surface; none has occurred |
 | det γ̃ = 1, tr Ã = 0 | imposed at every stage | drift freely (our option `impose_algebraic_constraints` is off) | constraints |
 | one term of the Ricci tensor | the published form (found before, 0b0db7b7) | the evolved Γ̃ | constraints |
@@ -46,14 +48,17 @@ there (lapse 0): hence even grids.
 **The whole state, for tracing (25 December 2026, not judged).** Both codes can now write all 22 fields of the spacetime and the fluid's 10 numbers: ours with `all=1`, the other by its settings (`hydro.prim`, `geom.z4c`, `hydro.cons`; `tools/state.py` brings it into our form). Tried at half-width 12, dissipation 0.1, four steps to t = 0.5. The start: the fluid within 2·10⁻⁷, lapse and χ within 2·10⁻⁵, all else to rounding. The other code's eight octants are equal to the last bit.
 *Seen, and it concerns A:* the spacetimes part at the grid's edge from the first step on (r = 10 to 12; lapse 10⁻⁴, χ 3·10⁻⁴ by t = 0.5). Criterion and prediction for A were committed before and stay.
 
+**Γ was 2.00001 in the other code (found on 25 December).** The laptop session's tracer read it off the saved numbers (`trace/RESULTS.md` on `verify/trace-tools-0.16`). The reason: its set-up of the ideal gas turns every `gamma` of 2 or more into 2.00001, without a message (`src/z4c/primitive/idealgas.hpp`, line 149). Input 1.9999999999999998, the last number below 2, is kept as it is.
+The same trial again with it, at t = 0: χ and lapse within 1.0·10⁻⁹ (before: 2·10⁻⁵), ρ within 4.2·10⁻⁹ of ρ_c (1.24·10⁻⁵). The momentum's difference inside, 1 %, stays. All trials of 24 December, in the table above too, ran with 2.00001.
+
 **Which criteria these trials can have influenced** (they were seen before the criteria were written):
 "B is the method's" (the matched codes were seen to agree), "WENO-Z cures B in both" and "its own settings pass check 5" (it was seen to hold the star, for four time units of 1000), and the gate's 0.05 % for ρ (they agreed to 0.01 %). *Not influenced:* A, as no edge value was looked at, and the mass loss of WENO-Z over long times. Each result is published with this remark.
 
 **Two questions, answered apart.** *Is our code right?* The matched runs (gate, F1, F2, C1, C2) answer it. *Is our method good enough?* O1 and O2 against check 5's marks answer it, and say nothing about the first. If O2 holds the star to t = 1000 where our default does not, the method is what to improve: then a plan for a reconstruction of higher order and a lower floor, written from the papers.
 
 ## 6. The gate
-Both codes, matched, half-width 24, spacing 0.5, to t = 20. Passed if ρ at the centre agrees within 0.05 % and its *change* within 20 %, the lapse at the centre within 0.01 %, and the initial density at every point with ρ > 10⁻⁶ within **2·10⁻⁵ of ρ_c**. Not passed: nothing further is run until the reason is known.
-*Amended before the gate:* it said "within 10⁻⁵ of its value". That cannot be met: against an accurate solution (`tools/exact_star.py`) our star is right to 3·10⁻⁹ of ρ_c, the other code's to 1.24·10⁻⁵ (its radius is 9.58586 instead of 9.58562), and no setting of its solver that we tried changes this (six trials). Near the surface that is 0.7 % of the local density; the error of the grid is a hundred times larger.
+Both codes, matched, half-width 24, spacing 0.5, to t = 20. Passed if ρ at the centre agrees within 0.05 % and its *change* within 20 %, the lapse at the centre within 0.01 %, and the initial density at every point with ρ > 10⁻⁶ within **10⁻⁵ of its value**. Not passed: nothing further is run until the reason is known.
+*The criterion for the density is the first one again (25 December, still before the gate): within **10⁻⁵ of its value** where ρ > 10⁻⁶.* It had been loosened to 2·10⁻⁵ of ρ_c because the other star was 1.24·10⁻⁵ of ρ_c off and no setting of its solver changed that. The reason is found: it ran with Γ = 2.00001 (section 5). With Γ = 2 the two stars agree to 9.9·10⁻⁷ of the value.
 Our tool, the example `star_side_by_side`, was tried on 48 points to t = 4: one octant equals the library's full grid to 3·10⁻¹⁵ in every field, and the program's own central density and lapse to 4·10⁻¹⁴ and 5·10⁻¹² for the same run file.
 `tools/compare.py` was tried on the old trials (half-width 12, dissipation 0.5 in both, t = 4); it showed the edge lapse (r = 10) moving by −2.0·10⁻⁴ in ours and −2·10⁻⁶ in the other: seen after the criterion and prediction for A were committed.
 
