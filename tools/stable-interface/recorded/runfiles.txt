@@ -400,6 +400,7 @@ piece    [initial_data] kind = curvature_perturbation
 piece    [initial_data] kind = flat
 piece    [initial_data] kind = flrw
 piece    [initial_data] kind = fuka
+piece    [initial_data] kind = fuka_hole
 piece    [initial_data] kind = lorene
 piece    [initial_data] kind = proca_star
 piece    [initial_data] kind = punctures
@@ -503,6 +504,11 @@ registry fuka.KEYS eos_tolerance: Number
 registry fuka.KEYS file: Text
 registry fuka.KEYS gamma: Number
 registry fuka.KEYS star_centre: Tables
+registry fuka_hole.KEYS file: Text
+registry fuka_hole.KEYS filling_order: Integer
+registry fuka_hole.KEYS horizon_radius: Number
+registry fuka_hole.KEYS mass: Number
+registry fuka_hole.KEYS spin: Number
 registry mod.ANY amplitude: Any
 registry mod.ANY list: Any
 registry mod.ANY name: Any

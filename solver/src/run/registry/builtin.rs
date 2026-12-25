@@ -39,7 +39,7 @@ const GAUGE: &[KeySpec] = &[
     k("lapse", Text, "\"1+log\", \"harmonic\", \"frozen\""),
     k("shift", Text, "\"gamma-driver\", \"harmonic\", \"frozen\""),
     k("eta", Number, ""),
-    k("initial", Text, "\"one\", \"pre-collapsed\" or \"from-data\" (xcts, lorene, fuka: the default)"),
+    k("initial", Text, "\"one\", \"pre-collapsed\" or \"from-data\" (xcts, lorene, fuka, fuka_hole: the default)"),
 ];
 const EVOLUTION: &[KeySpec] = &[
     k("t_end", Number, ""),
@@ -291,8 +291,17 @@ fn noether(a: &super::ObserverArgs) -> crate::Result<super::BuiltObserver> {
 /// Imported binary-neutron-star data from FUKA ([`crate::initial_data::fuka`]): `kind = "fuka"`, an entry with a build
 /// function ([`crate::initial_data::fuka::FukaImport`]: the stars' centres as its positions, so that chains of boxes are laid out
 /// about them and follow them), evolved by the fluid systems on LORENE's import path (one level, or refined with
-/// fixed boxes or boxes that follow the stars), on the processor and the GPU.
+/// fixed boxes or boxes that follow the stars), on the processor and the GPU. And a single black hole from FUKA
+/// ([`crate::initial_data::fuka_hole`]): `kind = "fuka_hole"`, vacuum.
 fn imported(r: &mut Registry) -> Result<(), String> {
+    r.initial_data(InitialDataEntry {
+        kind: crate::initial_data::fuka_hole::FUKA_HOLE,
+        keys: crate::initial_data::fuka_hole::KEYS,
+        systems: VACUUM,
+        gpu: true,
+        doc: "a single black hole imported from FUKA (evaluated by fuka-export), its inside filled smoothly",
+        build: Some(|t| Ok(Box::new(crate::initial_data::fuka_hole::HoleSpec::from_table(t)?))),
+    })?;
     Ok(r.initial_data(InitialDataEntry {
         kind: crate::initial_data::fuka::KIND,
         keys: crate::initial_data::fuka::KEYS,

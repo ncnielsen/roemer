@@ -18,6 +18,7 @@ const FILES: &[(&str, &str)] = &[
     ("gh_linear_wave", include_str!("every_key/gh_linear_wave.toml")),
     ("hole_adaptive", include_str!("every_key/hole_adaptive.toml")),
     ("hole_followed", include_str!("every_key/hole_followed.toml")),
+    ("hole_fuka", include_str!("every_key/hole_fuka.toml")),
     ("holes_spectral", include_str!("every_key/holes_spectral.toml")),
     ("holes_xcts", include_str!("every_key/holes_xcts.toml")),
     ("proca_star", include_str!("every_key/proca_star.toml")),
