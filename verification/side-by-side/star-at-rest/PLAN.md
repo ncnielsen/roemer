@@ -98,7 +98,9 @@ A gate passed by an exchanged part does not turn this result into a pass: it sta
 | fixed, mean of two | 7.6·10⁻⁴ | 0.30 | – |
 | fixed, *G1* four cells | **3·10⁻⁸** | **1.2·10⁻⁵** | – |
 
-So the prediction holds. The four-cell formula was derived from Taylor's series, and that the other code uses four was read off its numbers, not its source. *G3* and *G4* (the far edge) had not ended; G4 is no longer needed, G3 is reported when it has.
+So the prediction holds. The four-cell formula was derived from Taylor's series, and that the other code uses four was read off its numbers, not its source. *G4* (the far edge and four cells) was not finished, as it is no longer needed.
+*G3*, the far edge alone (half-width 48), ended at 12:37: it changes ρ at the centre by 2.8·10⁻⁷ of its value and the lapse there by 5.7·10⁻⁸, four thousand times less than the difference between the codes. So the edge is not the reason, as predicted. **But the drift of our lapse near the edge is the edge's own:**
+at r = 23.75 it falls by 4.1·10⁻⁴ by t = 20 with the edge at 24, and by 5·10⁻⁶ with the edge at 48. The other code's edge does not do this.
 **The gate stays "not passed, reason found".** What still differs with G1: the surface (ρ by 4.8·10⁻⁴ of ρ_c at r = 7.7 to 8.2, from t = 2.5 on; rest mass −2.2·10⁻⁵ in ours, −2.8·10⁻⁵ in theirs) and the lapse at the edge (−3.2·10⁻⁴ and −8·10⁻⁶).
 **It does not say that four cells are better.** Here the star's centre sinks *more* with them: −0.53 % by t = 20 against −0.41 % with the mean of two, and −0.25 % against −0.18 % with the spacetime fixed.
 
