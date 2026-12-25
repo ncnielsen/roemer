@@ -159,7 +159,7 @@ pages.
 - **Binary neutron stars: the merger time and frequency miss their pass marks.** The benchmark binary merges at 7.92 ms (published limit: 7.80) with a frequency of 1309 Hz at the coarsest
   resolution (published: 1340), and the times at three resolutions (8.01, 8.08, 7.92 ms) do not converge. The cause is not known.
 - **Head-on collision of two black holes: too much radiated energy.** From rest at a separation of 12.74M two equal holes radiate 5.2 % more than published (Sperhake et al. 2011; 3 % allowed). The cause is not known: the extrapolation from r = 25 to 45M
-  depends strongly on the spheres (three of the five give 15 to 16 % too much), and with 8 cells per mass the final hole's mass is off by 0.7 to 1.8 %. (Judged with 0.13.0, whose Ψ₄ was too large on near spheres: 8.2 %.)
+  depends strongly on the spheres (three of the five give 15 to 16 % too much). Neither the outer edge, nor the spacing at the holes, nor the way to infinity explains it. The final hole's mass was read with 2.7 cells to the horizon's radius, too few to say anything. (Judged with 0.13.0, whose Ψ₄ was too large on near spheres: 8.2 %.)
 - **`roemer waves`, the polynomial from spheres at r ≤ 50M:** expect an error of about 5 % in the radiated energy and 10 % in the angular momentum extrapolated to infinity.
   With about 13 samples per period the default, order 2, also spoils the waveform: use `--order 1` or the formula ([Waveforms](run-files.md)). The
   published formula for one sphere, which it prints beside it, is within 0.5 % on a wave with a known answer that has an equal-mass binary's modes. With strong modes l = 3 and 4 at low frequency its error is up to

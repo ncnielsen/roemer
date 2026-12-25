@@ -113,7 +113,7 @@ are the old ones. The method is the published correction for finite radius (Naka
 
 | Failure | Cause |
 |---|---|
-| 1 head-on collision | **not known.** Neither the analysis of the waves (unstable extrapolation) nor the evolution (the final hole's mass) is cleared |
+| 1 head-on collision | **not known.** Neither the analysis of the waves (unstable extrapolation) nor the evolution (the final hole's mass) is cleared. [Corrected on 25 December 2026: the mass was read from a horizon with only 2.7 grid cells to its radius, where a hole of known mass is found wrongly or not at all; it says nothing about the evolution] |
 | 5 star in equilibrium | **the set-up** for 5a (box too small: inside the mark in the second judgement); for 5b and 5c, which fail in the larger box too, **the solver**: the boundary condition of the lapse and the entropy error of MC, both shown, not repaired |
 | 6 migration | intervals: **the set-up** (inside in the second judgement); heights: **the resolution is not enough** (they rise by 0.03 to 0.05 from 0.25 to 0.2); whether that is all is not known |
 | 7 neutron-star merger | **not known.** The set-up is suspect: the three run files differ in more than the spacing (levels, coarsest spacing, boundary) and were made by different builds; nothing has been tested here |
