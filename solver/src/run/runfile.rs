@@ -2903,8 +2903,10 @@ threshold = 10
                 }
                 // (a file whose external data, e.g. a table under the reproduction's data/, are not in the repository is
                 // read only as far as them: as identity_v2_golden skips it)
+                // (one that says it is read by a program of its own, whose start `roemer` does not know: only that may be amiss)
                 else if let Err(e) = parse(&text)
                     && !e.contains("No such file or directory")
+                    && !(text.contains("\n# Read by gpu/examples/stationary_trumpet.rs, not by `roemer`.\n") && e.contains("kind = \"stationary_trumpet\": not a kind"))
                 {
                     bad.push(format!("{}: {e}", f.display()));
                 }

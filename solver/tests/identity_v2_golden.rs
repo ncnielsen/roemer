@@ -188,6 +188,11 @@ fn current() -> Vec<(String, String)> {
                 println!("{name}: skipped, its data are not in the repository ({e})");
                 continue;
             }
+            // its start belongs to a program of its own (gpu/examples/stationary_trumpet.rs)
+            Err(e) if e.contains("kind = \"stationary_trumpet\": not a kind") => {
+                println!("{name}: skipped, read by a program of its own ({e})");
+                continue;
+            }
             Err(e) => panic!("{name}: {e}"),
         };
         out.push((name, line(&rf, false)));
