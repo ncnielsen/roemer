@@ -140,7 +140,7 @@ The times: 3680 to 4351 s for the four known runs at N = 256; at 192 points × s
 
 ## How it is run
 
-- **Program:** 71238d3d, `roemer_015rc`, for all four runs. The judge refuses any other, a resumed run, and a run file that differs from the committed one.
+- **Program:** a94cb007, `roemer_015rc`, for all four runs. The judge refuses any other, a resumed run, and a run file that differs from the committed one.
 - **`blind_sigw.sh check`** first, at any time: it uses no card and says whether program, files and commit are in order.
 - **`blind_sigw.sh`** when the card is free: 0.01, 0.004, then (1) and (2). Folder `~/runs/blind_sigw`, a line for each run in `status`, 4 hours at most each. It does not judge.
 - **Then** `judge.py ~/runs/blind_sigw`, once, and after it `judge.py ~/runs/blind_sigw --report`.
