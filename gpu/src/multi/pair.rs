@@ -302,7 +302,7 @@ impl Partner {
     }
 
     /// The evolution of `r` on the cards of both.
-    pub(super) fn tree(mut self, r: &RefinedTree) -> Result<BlockedTree, String> {
+    pub fn tree(mut self, r: &RefinedTree) -> Result<BlockedTree, String> {
         let options = Options { block_points: self.block_points, ..Options::default() };
         BlockedTree::on(r, std::mem::take(&mut self.cards), options, self.given.take(), self.link.take())
     }

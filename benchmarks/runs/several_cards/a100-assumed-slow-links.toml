@@ -1,0 +1,41 @@
+# Numbers for the predictions of PLAN.md, made without the cards; no run uses them. Four A100 SXM 80 GB.
+# point, halo, band and outer: the saved ones of an RTX 4090 times 8.8 / 13.3, the two cards' measured times per point of the Z4c right-hand side at
+# 149³ (benchmarks/results/gpu_devices). launch and delay: the RTX 4090's and the assumed ones, unchanged.
+# gb_per_s: as if every copy went through the processor's memory; assumed.
+fields = 22
+[[card]]
+name = "A100 (assumed)"
+free_memory_gb = 80.0
+launch_us = 83.0
+point_ns = 9.06
+halo_point_ns = 1.46
+band_point_ns = 13.6
+outer_point_ns = 17.1
+[[card]]
+name = "A100 (assumed)"
+free_memory_gb = 80.0
+launch_us = 83.0
+point_ns = 9.06
+halo_point_ns = 1.46
+band_point_ns = 13.6
+outer_point_ns = 17.1
+[[card]]
+name = "A100 (assumed)"
+free_memory_gb = 80.0
+launch_us = 83.0
+point_ns = 9.06
+halo_point_ns = 1.46
+band_point_ns = 13.6
+outer_point_ns = 17.1
+[[card]]
+name = "A100 (assumed)"
+free_memory_gb = 80.0
+launch_us = 83.0
+point_ns = 9.06
+halo_point_ns = 1.46
+band_point_ns = 13.6
+outer_point_ns = 17.1
+[[link]]
+between = "cards"
+delay_us = 40.0
+gb_per_s = 10.0
