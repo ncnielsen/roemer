@@ -50,8 +50,12 @@ mod cuda {
         (ctx.ordinal(), ctx.name().unwrap_or_else(|_| "unknown card".into()))
     }
 
-    /// Card `ordinal` for a run on several cards ([`crate::multi`]).
+    /// Card `ordinal` for a run on several cards ([`crate::multi`]). An error without a driver too, where `cudarc` would panic.
     pub fn open_card(ordinal: usize) -> Result<Arc<CudaContext>, DriverError> {
+        // sound: it only tries to open the library
+        if !unsafe { cudarc::driver::sys::is_culib_present() } {
+            return Err(DriverError(cudarc::driver::sys::cudaError_enum::CUDA_ERROR_NO_DEVICE));
+        }
         CudaContext::new(ordinal)
     }
 
