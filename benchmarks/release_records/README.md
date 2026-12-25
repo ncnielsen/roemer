@@ -31,7 +31,8 @@ python3 $R add 0.15.0 --name "GPU suite on the card" --command "COMMAND" --card 
 ```
 
 - `--repeat TEST LOG WHY`: the test must have failed exactly once in the suite's logs and have no other result there. If it passed in `LOG`, it counts as passed; its first result and the reason stay
-  in the record (`repeated`) and in the note. If it failed again, or something else in `LOG` failed, the suite has failed. There is one repeat for each test.
+  in the record (`repeated`) and in the note. If it failed again, or something else in `LOG` failed, the suite has failed. There is one repeat for each test. If several test programs of the suite have a test of that
+  name, write `"TEST in tests/x.rs"`.
 - `--stopped LOG WHY`: a log of one test program without its last line. Its tests are counted from their single lines, each test once in the suite. A test without a result there needs one in another
   log, and all tests that the part announced must have a result somewhere; otherwise the suite has failed. Its time is not known and not counted.
 

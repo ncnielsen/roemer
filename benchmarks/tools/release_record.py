@@ -16,6 +16,7 @@ benchmarks/release_records/README.md. Only the release has a date: the logs' own
 
 Two things count only when they are named, and the record then says so (`repeated`, `stopped` and the note):
   --repeat TEST LOG WHY   TEST failed in one of the logs and passed when repeated by itself, in LOG. Its first result stays in the record.
+                          "TEST in tests/x.rs" when several test programs of the suite have a test of that name.
   --stopped LOG WHY       a part that somebody stopped, so that it has no last line. Its tests are counted from their single lines; a test
                           without a result there must have one in another log.
 """
@@ -109,21 +110,31 @@ def read_stopped(p, why, others, before):
     return part, bad
 
 
+def results(test, ps):
+    """What the programs `ps` say about TEST, or about "TEST in PROGRAM" when several programs have a test of that name."""
+    name, _, program = test.partition(" in ")
+    return [p["tests"][name] for p in ps if p["tests"].get(name) and (not program or p["target"] and p["target"][0] == program)]
+
+
 def read_repeat(test, text, why):
     """The repeat of a test that failed."""
     if not why.strip():
         raise SystemExit(f"--repeat {test}: say why it failed at first, or that it is not known")
     r = read_logs([text], {})
-    found = [p["tests"][test] for p in programs(text) if test in p["tests"]]
+    found = results(test, programs(text))
     if not found:
-        raise SystemExit(f"--repeat {test}: the repeat's log does not have this test")
+        raise SystemExit(f"--repeat {test}: the repeat's log has no result of this test")
     passed = found == ["ok"] and r["verdict"] == "passed"
     return {"test": test, "first": "failed", "repeat": "passed" if passed else "failed", "wall_time_s": r["wall_time_s"], "why": why.strip()}
 
 
 def told(s):
     """What the note must say about tests that were repeated and parts that were stopped."""
-    out = [f"{r['test']} failed at first and {r['repeat']} when it was repeated: {r['why'].rstrip('.')}." for r in s.get("repeated", [])]
+    same = {}
+    for r in s.get("repeated", []):
+        name, of, program = r["test"].partition(" in ")
+        same.setdefault((of + program, r["repeat"], r["why"].rstrip(".")), []).append(name)
+    out = [f"{', '.join(tests)}{program} failed at first and {how} when repeated: {why}." for (program, how, why), tests in same.items()]
     for p in s.get("stopped", []):
         t = f"One part was stopped: {p['why'].rstrip('.')}. Of it {p['passed']} passed and {p['failed']} failed tests are counted from their single lines; its time is not counted."
         if p["without_result"]:
@@ -185,9 +196,9 @@ def read_logs(texts, marks, repeats=(), stopped=()):
             s[k] += part[k]
     for test, text, why in repeats:
         r = read_repeat(test, text, why)
-        results = [p["tests"][test] for p in whole + cut if p["tests"].get(test)]
-        if results != ["FAILED"]:
-            raise SystemExit(f"--repeat {test}: in the suite's logs it must have failed once and have no other result; found: {results or 'nothing'}")
+        first = results(test, whole + cut)
+        if first != ["FAILED"]:
+            raise SystemExit(f"--repeat {test}: in the suite's logs it must have failed once and have no other result; found: {first or 'nothing'}")
         if test in [x["test"] for x in s.get("repeated", [])]:
             raise SystemExit(f"--repeat {test}: one repeat decides, not several")
         s.setdefault("repeated", []).append(r)

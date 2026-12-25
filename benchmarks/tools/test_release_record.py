@@ -42,9 +42,9 @@ def test_suites_that_did_not_pass():
     assert rr.read_logs([ok + "# exit status 101\n"], {})["verdict"] == "failed"
 
 
-def program(lines, announced, end=None, target="src/lib.rs"):
+def program(lines, announced, end=None, target="unittests src/lib.rs"):
     """A made-up log: (test, result) lines, "" for a test that was cut off, and the last line."""
-    out = [f"     Running unittests {target} (target/release/deps/some_crate-0a1b2c3d)", "", f"running {announced} tests" if announced != 1 else "running 1 test"]
+    out = [f"     Running {target} (target/release/deps/some_crate-0a1b2c3d)", "", f"running {announced} tests" if announced != 1 else "running 1 test"]
     out += [f"test {n} ... {r}" for n, r in lines]
     if end:
         p, f = end
@@ -61,7 +61,12 @@ def test_a_named_repeat_counts_and_is_told():
     r = rr.read_logs([FIRST], {}, [("b", PRINTS.format("ok", 1, 0), "The processor was busy.")])
     assert (r["passed"], r["failed"], r["verdict"], r["wall_time_s"]) == (2, 0, "passed", 2.0)
     assert r["repeated"] == [{"test": "b", "first": "failed", "repeat": "passed", "wall_time_s": 7.0, "why": "The processor was busy."}]
-    assert rr.told(r) == ["b failed at first and passed when it was repeated: The processor was busy."]
+    assert rr.told(r) == ["b failed at first and passed when repeated: The processor was busy."]
+    # one log may hold the repeats of several tests, and one reason is told once
+    many = program([("b", "FAILED"), ("c", "FAILED")], 2, (0, 2)) + "error: test failed, to rerun pass `--lib`\n"
+    log = program([("a", "ok"), ("b", "ok"), ("c", "ok")], 3, (3, 0))
+    r = rr.read_logs([many], {}, [("b", log, "busy"), ("c", log, "busy")])
+    assert (r["passed"], r["failed"], r["verdict"], rr.told(r)) == (2, 0, "passed", ["b, c failed at first and passed when repeated: busy."])
     # the failed test alone in its log, with its numbers between name and result
     r = rr.read_logs([program([("a", "ok")], 1, (1, 0)), PRINTS.format("FAILED", 0, 1)], {}, [("b", PRINTS.format("ok", 1, 0), "busy")])
     assert (r["passed"], r["verdict"]) == (2, "passed")
@@ -86,6 +91,17 @@ def test_a_repeat_hides_nothing():
             rr.read_logs([FIRST], {}, repeats)
     with pytest.raises(SystemExit):                                          # it failed twice
         rr.read_logs([FIRST, FIRST], {}, [("b", good, "busy")])
+
+
+def test_a_repeat_of_a_name_that_two_programs_have():
+    first = program([("b", "ok")], 1, (1, 0), "tests/x.rs") + program([("b", "FAILED")], 1, (0, 1), "tests/y.rs")
+    again = program([("b", "ok")], 1, (1, 0), "tests/y.rs")
+    r = rr.read_logs([first], {}, [("b in tests/y.rs", again, "busy")])
+    assert (r["passed"], r["failed"], r["verdict"], r["repeated"][0]["test"]) == (2, 0, "passed", "b in tests/y.rs")
+    assert rr.told(r) == ["b in tests/y.rs failed at first and passed when repeated: busy."]
+    for name, log in (("b", again), ("b in tests/x.rs", again), ("b in tests/y.rs", program([("b", "ok")], 1, (1, 0), "tests/x.rs"))):
+        with pytest.raises(SystemExit):
+            rr.read_logs([first], {}, [(name, log, "busy")])
 
 
 def test_a_stopped_part_is_counted_from_its_lines():
@@ -131,7 +147,7 @@ def test_the_note_tells_of_repeats_and_stopped_parts(tmp_path, monkeypatch):
     monkeypatch.setattr("sys.argv", argv)
     rr.main()
     rec = json.loads((tmp_path / "0.15.0.json").read_text())
-    assert rec["suites"][0]["note"] == "Run in two parts. b failed at first and passed when it was repeated: busy."
+    assert rec["suites"][0]["note"] == "Run in two parts. b failed at first and passed when repeated: busy."
     about = lambda: [p for p in rr.problems(rec) if "GPU suite on the card" in p]
     assert about() == []
     rec["suites"][0]["note"] = "Run in two parts."

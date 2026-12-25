@@ -38,7 +38,7 @@ export TESTED=71238d3d7af919552909a84e0bfa7c1ea80572e4          # the suites on 
 export TESTED_AMD=c144b06e837b825447aece314cdd2fadc4c1a033      # the suite on the RX 9070 XT
 export SUITE=b13a2212e242b573c77fa3f1717ecb560448aea1           # the two processor suites, 25 December: 1101 and 372 passed, 0 failed
 export DAY=TO_FILL                  # the day of the release in December 2026, two digits
-export THREADS=TO_FILL              # the threads of the two processor suites, as they were run
+export THREADS=12                   # the two processor suites: RAYON_NUM_THREADS=12, NR_EMULATE_THREADS=12, cargo test -j 24, nice 19, on 32 threads
 export HIP=7.1.52801-9999           # HIP's version on the AMD computer
 export TWO="TO_FILL"                # condition e in words, e.g. "a black-hole run whose boxes move and merge (git …), 0 values differ from the RTX 4090 alone"
 export LOGS=$REL/target/release-logs; mkdir -p $LOGS
@@ -58,11 +58,20 @@ names in tests, a new example, new tools and judging programs. No line of `solve
 
 ## 2. The logs
 
-Copy them with these names into `$LOGS`: `cpu.log` (`suite_release_0.15.0-core_cpu.log`), `emulated.log` (`suite_release_0.15.0-core_gpu.log`), `golden.log`, `both.log`, `options.log`; `~/.cache/roemer-release-015` to `$LOGS/amd/`; of its folder `rtx4090` the two `card015_gpu_part*.log` and the folder `card015d` to `$LOGS`.
+They are in `~/.cache/roemer-release-015` on the laptop, all but the integration test's second run.
+
+```sh
+A=~/.cache/roemer-release-015; N=$A/rtx4090; mkdir -p $LOGS/amd
+cp $N/suite_release_0.15.0-core_cpu.log $LOGS/cpu.log; cp $N/suite_release_0.15.0-core_gpu.log $LOGS/emulated.log
+cp $N/card015_golden.log $LOGS/golden.log; cp $N/card015_runfiles.log $LOGS/both.log; cp $N/card015_options.log $LOGS/options.log; cp $N/card015b_weight.log $LOGS/weight.log
+cp -r $N/card015d $N/card015_gpu_part?.log $LOGS/; cp -r $A/suite_out.txt $A/left_out $LOGS/amd/
+```
+
+`card015_integration.log` is the first run, of 24 December, with the three values outside their predictions; it does not go into the record.
 The GPU suite on the RTX 4090 ran in three parts, two of them stopped, and one test was repeated: step 4 names them, and `release_record.py` counts them so. No log is edited.
 
 ```sh
-grep "^test result" $LOGS/{cpu,emulated,golden,both,options}.log $LOGS/card015d/*.log | grep -v " 0 failed"      # one line: the first run of cost_of_matter
+grep "^test result" $LOGS/{cpu,emulated,golden,both,options}.log $LOGS/card015d/*.log | grep -v " 0 failed"      # two lines: the first runs of cost_of_matter and of the dissipation's weight
 cat $LOGS/amd/suite_out.txt $LOGS/amd/left_out/*.log | awk '/^test result/ {p += $4; f += $6} END {print p, f}'      # 377 0
 ```
 
@@ -96,8 +105,9 @@ $R add 0.15.0 --name "GPU suite on the card" --command "$G --lib -- --include-ig
     --note "Run in three parts; in the third 146 tests ran four at a time and 43 by themselves, and the time is the sum over its tests. For five minutes another run was on the card beside one test, which passed."
 $R add 0.15.0 --name "Golden runs on the card" --command "$G --test golden_gpu -- --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/golden.log
 $R add 0.15.0 --name "Run files on both devices" --command "$G --test run_files_on_both_devices -- --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/both.log
-$R add 0.15.0 --name "Options on the card" --command "$G --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1" --card "$CARD" --commit 068228bf045ff06be0ff7b931c5beeda1956147a --log $LOGS/options.log \
-    --note "The constraints and the floor of chi ran on 71238d3d, the dissipation's weight on 068228bf, where that test is repaired: on 71238d3d ten of its twelve tests failed, because they did not skip their part for two cards."
+OPT=(); for x in adaptive boson_star chains cosmology hole hole_with_the_metrics_gamma hole_with_the_shift_weight star_magnetised star_mc star_minmod; do
+    OPT+=(--repeat "$x in tests/dissipation_weight_on_the_card.rs" $LOGS/weight.log "The test did not skip its part for two cards on a computer with one; the test was repaired (068228bf, the test file only) and run again"); done
+$R add 0.15.0 --name "Options on the card" --command "$G --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/options.log "${OPT[@]}"
 $R add 0.15.0 --name "Release integration test" --command "benchmarks/regression/run.sh" --log benchmarks/regression/logs/release_0.15.0.log
 $R add 0.15.0 --name "GPU suite on an AMD card" --command "$G -- --test-threads 1, then each ignored test by itself" --card "AMD Radeon RX 9070 XT" --commit $TESTED_AMD --log $LOGS/amd/suite_out.txt $LOGS/amd/left_out/*.log \
     --note "The 34 tests counted as ignored in the suite ran afterwards, one by one, and are among the 377 passed."
@@ -105,8 +115,7 @@ $R released 0.15.0 2026-12-$DAY
 $R show 0.15.0 | head -12                                        # every suite "passed"; 37 quantities
 ```
 
-The GPU suite's own lines above were tried on 25 December with the real logs: 265 passed, 0 failed, verdict "passed", and the note tells of the repeat and of the two stopped parts. Without `--repeat` the same logs give "failed". `options.log` holds the runs of the constraints and of the floor of χ, and the
-repaired test's log (`card015b_weight.log`), not the first run with its ten failures; the note says so.
+The GPU suite's own lines above were tried on 25 December with the real logs: 265 passed, 0 failed, verdict "passed", and the note tells of the repeat and of the two stopped parts. Without `--repeat` the same logs give "failed". All suites of the RTX 4090 and the two processor suites were tried so on the same day: "Golden runs" 23, "Run files" 6, "Options" 32 passed, ten of them in the repeat, which the note tells.
 
 If tests were left out of a suite (the measuring programs among the ignored ones), write the command as it was run.
 
@@ -137,14 +146,18 @@ python3 tools/stable-interface/inventory.py --check --rust       # exit 0: no li
 
 ## 6. The Python packages, built and tested
 
-Needs the environment `/home/ncn/rel010venv` (maturin, build, twine).
+Needs the environment `/home/ncn/rel010venv` (maturin, build, twine). The wheel is linked with `zig` against an older C library: linked against the laptop's own it would need 2.35 (`hypot`, see the test record, section 1). Nothing is installed in the system.
 
 ```sh
-cd $REL; V=/home/ncn/rel010venv; export PATH=$V/bin:$PATH TMPDIR=$REL/target/tmp
-rm -rf target/wheels015 target/rel015
-(cd python && maturin sdist --out ../target/wheels015 && maturin build --release --out ../target/wheels015)
+cd $REL; V=/home/ncn/rel010venv; Z=~/.cache/roemer-wheel; export PATH=$V/bin:$PATH TMPDIR=$REL/target/tmp; mkdir -p $TMPDIR
+rm -rf target/wheels015 target/rel015 $Z
+python3 -m venv --without-pip $Z/venv
+/usr/bin/python3 -m pip --python $Z/venv/bin/python install maturin==1.17.0 ziglang==0.17.1 auditwheel==6.8.2
+(cd python && maturin sdist --out ../target/wheels015)
+(cd python && PATH=$Z/venv/bin:$PATH CARGO_TARGET_DIR=$Z/target ZIG_GLOBAL_CACHE_DIR=$Z/zig XDG_CACHE_HOME=$Z/xdg maturin build --release --zig --compatibility manylinux_2_28 --out ../target/wheels015)
 python -m build --no-isolation --outdir target/wheels015 packaging/pypi-roemer; rm -rf packaging/pypi-roemer/*.egg-info
-ls target/wheels015                                              # 2 wheels, 2 sdists, all 0.15.0; the wheel's tag: manylinux_2_34. On 25 December it was 2_35, see the test record, section 1
+ls target/wheels015                                              # 2 wheels, 2 sdists, all 0.15.0; the wheel's tag: manylinux_2_28
+$Z/venv/bin/auditwheel show target/wheels015/numerical_relativity-*.whl      # consistent with manylinux_2_28_x86_64
 twine check target/wheels015/*                                   # PASSED, four times
 python3 -m venv --without-pip target/rel015
 /usr/bin/python3 -m pip --python target/rel015/bin/python install numpy pytest
