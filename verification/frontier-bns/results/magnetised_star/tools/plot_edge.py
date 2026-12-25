@@ -20,7 +20,7 @@ for name, colour, what in (("blind", "#c2410c", "extrapolate (default)"), ("blin
 ax.axhline(1e-4, color="0.4", lw=1)
 ax.text(5, 1.6e-4, "allowed", color="0.3", fontsize=9)
 ax.set(xlabel="t [M☉]", ylabel="magnetic energy outside the star / total at t = 0", ylim=(1e-24, 1), xlim=(0, 560))
-ax.legend(frameon=False, fontsize=9, loc="lower right")
+ax.legend(frameon=False, fontsize=9, loc="upper left", bbox_to_anchor=(0.02, 0.8))
 ax.spines[["top", "right"]].set_visible(False)
 fig.tight_layout()
 fig.savefig(here / "blind_edge.png", dpi=150)
