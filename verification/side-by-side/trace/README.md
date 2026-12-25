@@ -19,15 +19,16 @@
 
 - **It says when and where two codes part,** how the difference grows and, for vacuum, in which part of the equations. That passed a blind proof with Roemer against itself, 31 of 31.
 - **It names a cause only inside its own 5 %:** Roemer's own run with that setting must give the difference between the two runs to 5 % in the mean. Otherwise the answer is "not decided". It then lists the nearest ones, and those are not an answer.
-- **In the other code it has not yet found a hidden setting. Both hidden trials were missed:**
+- **In the other code: two hidden trials missed, the third met:**
 
 | Hidden in the other code | Answer | |
 |---|---|---|
 | dissipation 0.0102 in place of 0.02 | not named; the value was found afterwards | missed ([RESULTS_READ_ET.md](RESULTS_READ_ET.md)) |
 | time integration of order 3 in place of 4 | not decided, with the right one nearest | missed ([RESULTS_PARTS.md](RESULTS_PARTS.md)) |
+| two at once: no advection of the lapse, time integration of order 2 | both named | met |
 
-  In neither did it name a wrong cause. The second was missed because "order 3" has several forms. The tool now knows the usual ones and found 49 of 49 settings hidden in our own code ([RESULTS_FORMS.md](RESULTS_FORMS.md)). Whether that holds in the other code, only a third hidden trial can say.
-- **It may be used so for the star at rest:** to say when and where the codes part, and to list what could be behind it. A cause it names there is a lead that a run must confirm. The naming of settings and the split by terms are made for vacuum; a star's matter has not been tried.
+  In none did it name a wrong cause. The second was missed because "order 3" has several forms. The tool now knows the usual ones and found 49 of 49 settings hidden in our own code ([RESULTS_FORMS.md](RESULTS_FORMS.md)).
+- **It may be used so for the star at rest:** to say when and where the codes part, and to list what could be behind it. A cause it names there is a lead that a run must confirm. The naming of settings and the split by terms are made for vacuum; the matter of a star is outside it. *Done:* [the star at rest](../star-at-rest/trace/RESULTS.md), with its own tools; its causes are leads.
 
 ## Use
 
