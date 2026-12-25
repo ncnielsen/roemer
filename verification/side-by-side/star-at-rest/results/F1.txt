@@ -1,0 +1,15 @@
+t = 0: largest relative difference of rho where rho > 1e-6: 9.856e-07; of alpha: 1.328e-09; of chi: 2.045e-09
+41 common times, t = 0 to 1000; largest difference between their octants (rho/rho_c, alpha): 0.00e+00
+relative change from t = 0 to the mean over t = 800 to 1000 (9 outputs)      ours        theirs
+  rho_c              +3.5152e-03  +2.9112e-03
+  alpha_c            +0.0000e+00  +0.0000e+00
+  alpha_edge         -1.1102e-16  +0.0000e+00
+  entropy_c          -4.4637e-02  -4.4676e-02
+  areal              +2.7572e-02  +2.7370e-02
+  mass               -7.3704e-04  -1.0190e-03
+  skin       (value) +3.7203e-05  +3.7036e-05
+largest difference at the last time: rho 7.44e-04, alpha 1.33e-09, momentum 7.29e-05
+first time (and radius) where the largest difference passes 1e-5, 1e-4, 1e-3 of the central value:
+  rho      t = 25 (r = 0.4)  t = 25 (r = 0.4)  t = 775 (r = 8.9)
+  alpha    never  never  never
+  momentum t = 25 (r = 7.8)  t = 100 (r = 3.0)  never

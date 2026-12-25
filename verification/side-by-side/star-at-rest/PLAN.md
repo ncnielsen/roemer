@@ -164,6 +164,24 @@ Judged once, each of ours; [results/C1.txt](results/C1.txt), [C1-four.txt](resul
 - The two versions of ours hardly differ here: over a long time the faces matter little beside the edge.
 - The other code loses 3.7 times more rest mass.
 
+### Result of F1 (25 December 2026, 20:40): with the spacetime fixed the two codes agree
+Judged once, each of ours; [results/F1.txt](results/F1.txt), [F1-four.txt](results/F1-four.txt). Changes from t = 0 to the mean over t = 800 to 1000:
+
+| | ours, two cells | ours, four | GR-Athena++ |
+|---|---|---|---|
+| **p/(Kρ²) at the centre** | **−4.464 %** | **−4.478 %** | **−4.468 %** |
+| ρ at the centre | +0.35 % | +0.30 % | +0.29 % |
+| radius where ρ is a tenth of its first central value | +2.76 % | +2.75 % | +2.74 % |
+| rest mass | −7.4·10⁻⁴ | −7.4·10⁻⁴ | −1.02·10⁻³ |
+
+![F1](results/F1.png)
+
+- **B is the method's,** in F1 as in C1: the other's entropy changes by 1.001 times ours (0.998 with four cells; 0.8 to 1.25 allowed). It counts when C2 agrees.
+- **At t = 1000 the density differs by at most 7·10⁻⁴ of the central value** (6·10⁻⁴ with four cells), at any point of the grid. So where the metric stands still our treatment of the fluid does what the other code's does.
+- **What this says about C1:** with the spacetime fixed the central density stays within 1.9 % at all times in both; with it evolved it falls by 15.5 % in ours and by 12.0 % in the other. The fall needs the evolved spacetime in both codes, and the part that is only ours goes with our lapse, whose drift comes from the edge. That the edge causes that part is likely, not shown.
+- The other code loses 1.4 times more rest mass here, 3.7 times more in C1.
+- The other code's run was ended by its own watch for hanging after a pause of ours, and went on from its checkpoint; an output written twice was the same to the last bit.
+
 **The search for what in our edge does it, fixed before its runs** (reported, not judged; ours alone, two cells, otherwise as C1):
 *E1* `bc=none`, plain Sommerfeld without the interior's rate, to t = 1000. *E2* `half=36`, the edge half as far again, to t = 400.
 Prediction: E1 drifts as well, by more than 1 % at r = 22, since plain Sommerfeld holds the lapse to a wrong constant (in G2 it moved by +5·10⁻⁴ by t = 20, ours by −3·10⁻⁴). E2: the lapse at its own edge (r = 34) moves by less than half of C1's 2.6 % at t = 400.

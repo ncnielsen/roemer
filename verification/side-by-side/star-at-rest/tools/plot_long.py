@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""plot_long.py C1: results/C1.csv and C1-four.csv against time, to results/C1.png."""
+"""plot_long.py C1: results/C1.csv and C1-four.csv against time, to results/C1.png. For the fixed spacetime (F1 to F3) radius and rest mass take the place of the lapse."""
 import sys
 from pathlib import Path
 
@@ -10,8 +10,11 @@ import numpy as np
 
 run, here = sys.argv[1], Path(__file__).resolve().parent.parent / "results"
 a, b = (np.genfromtxt(here / f"{run}{s}.csv", delimiter=",", names=True) for s in ("", "-four"))
+panels = [("rho_c", "density at the centre"), ("alpha_c", "lapse at the centre"), ("alpha_edge", "lapse near the edge, r = 22"), ("entropy_c", "p/(Kρ²) at the centre")]
+if run[0] == "F":
+    panels[1:3] = [("areal", "radius where ρ is a tenth of its first central value"), ("mass", "rest mass")]
 fig, axes = plt.subplots(2, 2, figsize=(9, 6), sharex=True)
-for ax, (k, title) in zip(axes.flat, (("rho_c", "density at the centre"), ("alpha_c", "lapse at the centre"), ("alpha_edge", "lapse near the edge, r = 22"), ("entropy_c", "p/(Kρ²) at the centre"))):
+for ax, (k, title) in zip(axes.flat, panels):
     for d, w, colour, style, what in ((a, "ours", "#c2410c", "-", "Roemer, two cells"), (b, "ours", "#f59e0b", "--", "Roemer, four cells"), (a, "theirs", "#1d4ed8", "-", "GR-Athena++")):
         y = d[f"{k}_{w}"]
         ax.plot(d["t"], 100 * (y / y[0] - 1), style, color=colour, label=what)
