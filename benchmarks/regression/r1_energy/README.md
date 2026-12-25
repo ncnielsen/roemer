@@ -57,3 +57,37 @@ One calculation, by the way above. If only one of the two values passes, that is
 - only the mean of p² over each sphere, without mixing of modes;
 - the part of the holes' own field that the flat vectors picked up: X ⊃ (M/R³) γ_ij on the sphere, taken out of the old Ψ₄ first (it is zero with the new vectors);
 - the areal radius of the spheres from the measured metric, against r (1 + M/2r)², which the analysis uses.
+
+---
+
+# The result: **explained**
+
+25 December 2026, computed once after the commit of all the above (3849b44a). All three checks passed ([checks.txt](checks.txt)); every number is in [judgement.txt](judgement.txt).
+
+| | 0.14.0 | with the measured metric | 0.15 | apart | |
+|---|---|---|---|---|---|
+| E_rad | 0.034142 | **0.033535** | 0.033572 | −0.11 % | passed |
+| J_z,rad | 0.245929 | **0.241012** | 0.241387 | −0.16 % | passed |
+
+**In short, for the Author.** The change comes from the new vectors, and the new vectors do what they should. The simple prediction missed because the grid around two moving holes is not the grid of one hole at rest: at r = 30 the angular metric falls from 1.068 to 1.054 during the run, where the formula says 1.069 throughout. The extrapolation from r = 30, 40, 50 to infinity makes such small differences several times larger.
+
+**Not judged, for information**
+
+| | E_rad, apart from 0.15 | J_z,rad |
+|---|---|---|
+| r = 40 at equal time | −0.06 % | −0.12 % |
+| only the mean over each sphere | −0.12 % | −0.16 % |
+| the holes' own field taken out of the old Ψ₄ first | −0.01 % | −0.00 % |
+
+The last line explains the 0.1 % that was left: with flat vectors a little of the holes' own field was counted as wave, and with the new ones it is not.
+
+**What the file lacks.** The metric at r = 40 (interpolated), the modes of Ψ₄ above l = 4, and E_ij and B_ij themselves. None of it matters at the level of 0.2 %.
+
+**What this does not show.** It is not blind. It tests the change from the old vectors to the new, not the value itself.
+
+## Two doubts beside the question
+
+1. **The areal radius.** `roemer waves` multiplies Ψ₄ by R = r (1 + M/2r)², again one hole at rest. The measured R is smaller: at t = 200 by 0.61 % at r = 30 and 0.14 % at r = 50. With the measured R in that place, E_rad is 0.033939 and J_z,rad 0.243457: 1.2 and 1.0 % above the same calculation without it. So the recorded values follow the documented formula, but they carry an error of about 1 % from it. (The retarded time and the 1/R of the fit were left as they are.)
+2. **Old files.** For outputs without the new vectors `roemer waves` divides by (1 + M/2r)⁴. For this run that gives 0.034341 and 0.24590, 2.3 and 1.9 % above what 0.15 measures.
+
+**Again:** `python3 reweight.py check|judge OLD.h5 ROEMER WORK`, under a minute; it needs numpy and h5py.
