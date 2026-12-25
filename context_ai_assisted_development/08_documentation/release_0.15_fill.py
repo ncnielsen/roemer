@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Release 0.15.0: put the numbers of the test record into the texts. Used by release_0.15_checklist.md.
 
-  release_0.15_fill.py texts --day 24 --hip 7.1.52801 --two-computers "..."
+  release_0.15_fill.py texts --day 26 --hip 7.1.52801 --two-computers "..." --headon "..."
         CHANGELOG.md, CITATION.cff and the guide of this repository
-  release_0.15_fill.py site DRAFT WEBSITE --day 24 --two-computers "..." [--notes FILE]
+  release_0.15_fill.py site DRAFT WEBSITE --day 26 --two-computers "..." [--notes FILE]
         the edits and the news of the website draft (site_015.md) into WEBSITE; the release notes into FILE
 
 Every number comes from benchmarks/release_records/0.15.0.json. Nothing is written if a suite is missing or has failed, if a
@@ -50,7 +50,10 @@ def texts(a):
     e, j, h = (q[k]["reference"] for k in (("r1", "E_rad"), ("r1", "J_z_rad"), ("headon", "E_rad_r10")))
     if abs(e / 0.034142124654481264 - 1) < 1e-4 or abs(h / 0.00015941247821533528 - 1) < 1e-4:
         sys.exit("the record compares with the references of 0.14: record the new ones and run the integration test again first")
-    commit, amd = s["GPU suite on the card"]["commit"][:8], s["GPU suite on an AMD card"]["passed"]
+    for got, first in ((e, 0.033572), (j, 0.24139), (h, 1.1330e-4)):
+        if abs(got / first - 1) > 1e-3:
+            sys.exit(f"the recorded {got} is not the value of 24 December ({first}): the changelog's explanation must be written anew")
+    commit, amd, amd_commit = s["GPU suite on the card"]["commit"][:8], s["GPU suite on an AMD card"]["passed"], s["GPU suite on an AMD card"]["commit"][:8]
     log = "benchmarks/regression/logs/release_0.15.0.log"
     if not (ROOT / log).exists():
         sys.exit(f"{log} is missing")
@@ -59,9 +62,10 @@ def texts(a):
     t = once(t, "## [0.15.0] — 2026-12-XX", f"## [0.15.0] — 2026-12-{a.day}", "CHANGELOG.md")
     t = once(t, "integration test:* TO FILL. Predicted before any run: `r1` E_rad 0.034142 → 0.034341, J_z_rad 0.24593 → 0.24590; `headon` E_rad_r10 1.5941e-4 → 1.0790e-4.",
              f"integration test* (old → new; in brackets the value predicted before any run): `r1` E_rad 0.034142 → {e:#.5g} (0.034341), J_z_rad 0.24593 → {j:#.5g} (0.24590);\n"
-             f"    `headon` E_rad_r10 1.5941e-4 → {h:.4e} (1.0790e-4).".replace("e-04", "e-4"), "CHANGELOG.md")
+             f"    `headon` E_rad_r10 1.5941e-4 → {h:.4e} (1.0790e-4). **All three lie outside their predictions** (0.2, 0.2 and 3 % allowed). The predictions took the metric on the spheres from the formula\n"
+             f"    in isotropic coordinates; in the gauge of the run `r1` its angular part is smaller, which explains both numbers to 0.04 %. `headon`: {a.headon}".replace("e-04", "e-4"), "CHANGELOG.md")
     t = re.sub(r"TO FILL \(RTX 4090: GPU suite with the ignored tests.*?0\.15\.0\.json`\)\.", lambda _: (
-        f"on an RTX 4090, at git {commit}: {cards(s)}; log\n  `{log}`. On an RX 9070 XT: {amd} GPU tests, all passed. On both computers in one run: {a.two_computers}. The whole record: `benchmarks/release_records/0.15.0.json`."), t)
+        f"on an RTX 4090, at git {commit}: {cards(s)}; log\n  `{log}`. On an RX 9070 XT, at git {amd_commit}: {amd} GPU tests, all passed. On both computers in one run: {a.two_computers}. The whole record: `benchmarks/release_records/0.15.0.json`."), t)
     out["CHANGELOG.md"] = t
     out["CITATION.cff"] = once((ROOT / "CITATION.cff").read_text(), 'date-released: "2026-12-XX"', f'date-released: "2026-12-{a.day}"', "CITATION.cff")
     v = (ROOT / "docs/guide/src/validation.md").read_text()
@@ -118,6 +122,7 @@ p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDes
 c = p.add_subparsers(dest="what", required=True)
 x = c.add_parser("texts")
 x.add_argument("--hip", required=True)
+x.add_argument("--headon", required=True, help="what the run with the metric on r = 10 showed about E_rad_r10: a sentence with its full stop")
 y = c.add_parser("site")
 y.add_argument("draft")
 y.add_argument("website")
