@@ -1,6 +1,6 @@
 # Where a star's lost rest mass goes
 
-24 December 2026. The plan with its marks and predictions: [PLAN.md](PLAN.md), committed before the runs. A TOV star (K = 100, Γ = 2, ρ_c = 1.28·10⁻³) coupled to Z4c, on the processor, base 25378b9a (the 0.15 line). Nothing in the scheme is changed here.
+24 December 2026. The plan with its marks and predictions: [PLAN.md](PLAN.md), committed before the runs. A TOV star (K = 100, Γ = 2, ρ_c = 1.28·10⁻³) coupled to Z4c, on the processor, base ece707ef (the 0.15 line). Nothing in the scheme is changed here.
 
 **Result. The program loses the mass, and the cause is shown: the reset to the atmosphere at the star's surface.** At every step the scheme carries a little matter from the star's edge into the first cells outside. Where D there is still at or below
 D_c = `threshold` × `rho_atm` at the end of the step, the cell is set to the atmosphere and that matter is deleted; the next step starts again. What counts is D_c, not the density of the atmosphere. **Refined stars lose it too**, but their budget says so; one-level runs say nothing.

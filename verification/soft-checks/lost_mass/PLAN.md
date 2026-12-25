@@ -4,7 +4,7 @@
 
 ## Base and what was read
 
-Branch from `origin/integration/interface-0.15` (25378b9a), not from `origin/main`: the sentence for the known limitations is about 0.15, and the fluid's numerics (`hydro/fluid3d.rs`: fluxes, recovery, floor) are the same in both; the differences there are
+Branch from `origin/integration/interface-0.15` (ece707ef), not from `origin/main`: the sentence for the known limitations is about 0.15, and the fluid's numerics (`hydro/fluid3d.rs`: fluxes, recovery, floor) are the same in both; the differences there are
 documentation marks, error types and a check of ρ_c. (`FluidZ4c::step` has gained `grid.end_step`, which concerns the spacetime.)
 
 - **One-level runs write no rest-mass budget.** `run/systems/point_star.rs` has no `fluid_interventions`, no line in the log and no warning; `Fluid3d::update_primitives` learns the path of every reset and drops it. Refined runs write it.

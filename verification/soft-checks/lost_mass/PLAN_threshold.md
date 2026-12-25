@@ -6,9 +6,9 @@
 
 **Question.** Check 6's star at spacing 0.25 (four levels, boundary at 96, MC, floor 10⁻¹⁰, `threshold` 100) loses 7.918 % of its rest mass by t = 900, all of it on the path *floor*. Is the cut-off D_c = `threshold` × `rho_atm` the cause, as an estimate in the README says and as is shown for a star at rest?
 
-**Runs**, on the graphics card, program: 0.15's release candidate 71238d3d.
+**Runs**, on the graphics card, program: 0.15's release candidate a94cb007.
 - `runs/m-h025-thr1.toml`: `migration_refined_h025.toml` with the one key `threshold = 1.0`, so D_c = 10⁻¹⁰ instead of 10⁻⁸. 10 GB, about 1.6 h.
-- `runs/m-h025-default50.toml`: the first 50 of the old run with this program, a few minutes. The default run is of 23 December and an older program (6a726282): **only if the digits of the `fluid` series are the same is it the partner.** Otherwise nothing is judged, and the default is run again (1.6 h).
+- `runs/m-h025-default50.toml`: the first 50 of the old run with this program, a few minutes. The default run is of 23 December and an older program (0ed17a64): **only if the digits of the `fluid` series are the same is it the partner.** Otherwise nothing is judged, and the default is run again (1.6 h).
 
 **Marks**, by `tools/judge_threshold.py`, committed with this:
 
