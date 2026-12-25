@@ -26,7 +26,7 @@ t = 15 the two agree to 0.015 % of ρ_c; the small box's star is then disturbed,
 in the small box the oscillation grows (from about 4 % in the first half millisecond to 9.5 % at 4.5 ms at spacing 0.375, where Font et al.'s decays), and the larger box was run only to t = 25.
 The first judgement stays: failed.
 
-**Second judgement of check 5** (23 December 2026, the same marks, half-width 24, on the RTX 4090; what decides and the predictions were committed before the runs, 6a726282; `tools/judge_second.py`, `results/second_judgement/`): **failed again, 5a now inside.**
+**Second judgement of check 5** (23 December 2026, the same marks, half-width 24, on the RTX 4090; what decides and the predictions were committed before the runs, 0ed17a64; `tools/judge_second.py`, `results/second_judgement/`): **failed again, 5a now inside.**
 
 | | Mark | First (half-width 12) | Second (half-width 24) | Predicted |
 |---|---|---|---|---|
@@ -60,7 +60,7 @@ Check 6 stays failed.** The three intervals are now inside, the four heights are
 - **What it says:** the short intervals came from the first run's set-up (box, levels or the point-centred fluid; not told apart). The heights rise with the resolution, at every maximum.
 - *An observation, not a judgement, made with the numbers known:* **if** the error fell at second order, the heights at zero spacing would be 0.45, 0.31, 0.27, 0.24, all inside. Two spacings cannot show the order; a third (0.15, as in Thierfelder et al.) could, under a new amendment.
 - **The star loses rest mass at the floor:** 7.7 % by t = 900 at 0.2 and 7.9 % at 0.25, nothing through the boundary (5·10⁻⁸). The budget puts all of it under *floor*. Only 0.3 % is gone at the first maximum, so this does not explain the first height; it may matter for the later ones.
-  Followed up in `lost_mass/README.md` on the branch diag/lost-mass-0.15 (7e47656b): for a star at rest the cause is shown, the reset to the atmosphere of cells with D at or below `threshold` × `rho_atm`.
+  Followed up in `lost_mass/README.md` on the branch diag/lost-mass-0.15 (d053c2da): for a star at rest the cause is shown, the reset to the atmosphere of cells with D at or below `threshold` × `rho_atm`.
   That the same cut-off explains the size of the loss here, by a wind too thin to stay above it, is an estimate there, not shown.
 - The predictions: outside expected, right; first height 0.37 to 0.40, wrong (0.358); later maxima too low, right, and too early, wrong.
 

@@ -130,7 +130,7 @@ Stopping rules: a test that fails is reported, no threshold is moved. If the ord
 
 ## 6. Second judgement of rows 1, 3, 4, 6, 7, 8: predictions
 
-The marks are those of `plan_marks.md` (commit c13613f1), unchanged; the first verdicts stay on record. An amendment with the runs and commands is committed before any is judged. Known already, so **not blind**: the trials at ρ = 1 named in the
+The marks are those of `plan_marks.md` (commit 7683d41a), unchanged; the first verdicts stay on record. An amendment with the runs and commands is committed before any is judged. Known already, so **not blind**: the trials at ρ = 1 named in the
 README of the ten checks (row 1: ratio 1.99, E(10)/E(1) = 1.29; row 4 puncture gauge: collapse only delayed; row 8: late maximum 6.8·10⁻³ against the limit 6.3·10⁻³).
 
 | row | prediction with the option on |
