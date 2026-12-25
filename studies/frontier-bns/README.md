@@ -22,7 +22,7 @@ fine runs of the binary have not been started.
 The release's reproduction test is the coarse run (finest spacing 369 m; the paper's are 223 m and 177 m) of model
 0000 of Wen et al. 2026, arXiv:2605.30548: two neutron stars of 1.35 M☉ with a nuclear table, magnetic fields and
 neutrinos. The five criteria were fixed before the run. They are judged on the whole run, to 29.4 ms
-after the merger. The run was made with a development build (git 381255d), not with the released code;
+after the merger. The run was made with a development build (git 12d0e6d), not with the released code;
 that build still used the `minmod` prolongation on refined grids.
 
 | | Criterion | Found | Result |

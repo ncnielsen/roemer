@@ -1,6 +1,6 @@
 # 0.10 gate check on the 15 ms window (t = 6720)
 
-Run on the H100 output copied at t = 6792 (`gate_t6720.h5`, built at 381255d), with `tools/gate_check.py --t-end 6720`.
+Run on the H100 output copied at t = 6792 (`gate_t6720.h5`, built at 12d0e6d), with `tools/gate_check.py --t-end 6720`.
 Table in `gate.md`, plots `g1`–`g5`.
 
 | Criterion | Overall |

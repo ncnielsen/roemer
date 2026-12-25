@@ -195,7 +195,7 @@ What the software checks for you:
 | A star through a run file (`[fluid.eos]`, one level) | the keys checked (table read, ranges, refusals); h = 0.8, central density within 0.9 % to t = 2 |
 | LS220 (stellarcollapse.org; `NR_EOS_TABLE=… cargo test … real_table -- --ignored`) | read in 0.2 s; TOV M = 1.50 M_☉, R = 12.6 km at 8 × 10¹⁴ g/cm³; 138 recoveries (ρ 10⁹ … 8 × 10¹⁴ g/cm³, T 0.05 … 50 MeV, Y_e 0.05 … 0.45, v up to 0.8) within 3.2 × 10⁻¹²; a 1.50 M_☉ star on two levels, spacetime fixed, to t = 3: central density within 8.3 × 10⁻⁴ |
 | Hot stars at constant entropy and Y_e, SFHo (stellarcollapse.org; `NR_EOS_TABLE=… cargo test … sfho_hot_stars -- --ignored`), against Cheong & Rosswog 2026 (arXiv:2612.07422) | ρ_c = 10¹¹ g/cm³, Y_e = 0.05, T_c 1.0 to 5.0 MeV: rest masses 0.260 to 3.862 M_☉, within 0.5 % of their twelve values except at 1.0 MeV (0.260 against 0.25); smallest rest mass of their scan 0.2601 M_☉ against their ≈ 0.254; T_c = 2.6 MeV: 1.3264 M_☉, 400.5 km against 1.3244 M_☉, 387 km |
-| GPU (emulated, and on an RTX 4090 with a development build, git 7d0bdd9, 16 December 2026) | the table's device functions give the processor's values bit for bit, also compiled as C++ (GF16, 1056 values); a table star on two levels, coupled and Cowling (GF17), and Y_e across a refined box with refluxing (GR23), every value equal, D Y_e, Y_e and T included |
+| GPU (emulated, and on an RTX 4090 with a development build, git fe8ba7d, 16 December 2026) | the table's device functions give the processor's values bit for bit, also compiled as C++ (GF16, 1056 values); a table star on two levels, coupled and Cowling (GF17), and Y_e across a refined box with refluxing (GR23), every value equal, D Y_e, Y_e and T included |
 
 ## Higher-order numerics
 
