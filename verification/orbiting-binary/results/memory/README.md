@@ -1,7 +1,7 @@
 # Memory validation (0.12): FAILED; the memory output ships as experimental
 
-Judged 2026-12-21 08:05 CET by the marks of `context_ai_assisted_development/08_documentation/plan_memory.md` (committed 568abf3, before
-the code), on a new extraction of the stage A record (`binary_r1_cce_long.h5`) with feat/memory bddae49, both worldtubes,
+Judged 2026-12-21 08:05 CET by the marks of `context_ai_assisted_development/08_documentation/plan_memory.md` (committed 827f291, before
+the code), on a new extraction of the stage A record (`binary_r1_cce_long.h5`) with feat/memory 41529e5, both worldtubes,
 window [-50, +80] M about the (2,2) news peak, modes l <= 8, reference SXS:BBH_ExtCCE:0001 Lev5 R0292
 (`benchmarks/tools/memory_gate.py`).
 
@@ -29,7 +29,7 @@ Next steps, not in 0.12: find the m = 0 drift (Cauchy data on the r = 30 sphere)
 
 Stated in plan_memory.md before it was run: the second judgement; the only change since the first is the default l_max 24
 (the characteristic grid now resolves the whole l <= 16 record; test `deformed_worldtube_radiates_no_news`). Same record
-(stage A), same marks, same reference, feat/memory-0.13 79be62a.
+(stage A), same marks, same reference, feat/memory-0.13 cc899c7.
 
 | Mark | r = 30 | r = 50 | Mark |
 |---|---|---|---|
