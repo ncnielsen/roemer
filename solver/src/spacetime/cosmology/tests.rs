@@ -115,7 +115,7 @@ fn sound_wave_converges() {
         let dt = t_end / steps as f64;
         let rhs = |u: &[f64]| {
             let mut r = vec![0.0; n * 4];
-            fluid::fluid_rhs(&lay, &geom, 22, u, 4, 0, &mut r, 4, 0);
+            fluid::fluid_rhs(&lay, &geom, 22, u, 4, 0, &mut r, 4, 0, crate::spacetime::z4c::CHI_FLOOR);
             r
         };
         for _ in 0..steps {
@@ -490,6 +490,16 @@ fn cosmology_run_file_and_resume() {
     let line = crate::run::runner::describe(&rf);
     assert!(line.contains("10³") && line.contains("RK4 steps"), "{line}");
     crate::run::runner::check_layout(&rf).unwrap();
+    // a peak that the grid does not hold (10 points a side: 1 to 4 waves), and a plane beside the box
+    for (a, b, why) in [
+        ("k_star = 1.0", "k_star = 5.0", "this grid holds 1 to 4"),
+        ("k_star = 1.0", "k_star = 0.5", "this grid holds 1 to 4"),
+        ("[[observe]]\nkind = \"flrw\"", "[[observe]]\nkind = \"fields\"\nevery = 0.1\nplane = \"xy\"\nplane_at = 7.0\n[[observe]]\nkind = \"flrw\"", "plane_at = 7 lies outside the box"),
+    ] {
+        assert!(RUN_FILE.contains(a));
+        let e = crate::run::runfile::parse(&RUN_FILE.replace(a, b)).and_then(|rf| crate::run::runner::validate(&rf)).unwrap_err();
+        assert!(e.contains(why), "{b}: {e}");
+    }
     // the initial state through the registry's InitialData equals the evolver's
     let tree = crate::run::runner::build(&rf).unwrap();
     let spec = run::CosmologySpec::of(&rf).unwrap();

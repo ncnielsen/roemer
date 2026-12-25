@@ -48,12 +48,19 @@ const EVOLUTION: &[KeySpec] = &[
     k("dissipation_shift_weight", Number, "c_p, or \"8/3\""),
     k("cowling", Bool, ""),
     k("formulation", Text, "\"z4c\", \"ccz4\", \"z4cc\", \"bssn\""),
-    k("damping", Table, "[evolution.damping]: kappa1, kappa2"),
+    k("damping", Table, "[evolution.damping]: kappa1, kappa2, divide_by_lapse"),
+    k("impose_algebraic_constraints", Bool, "det(conformal metric) = 1 and trace(conformal A) = 0 after every step (default false)"),
+    k("ricci_gamma", Text, "z4c: which Gamma stands without a derivative in the conformal Ricci tensor, \"evolved\" (default) or \"from-metric\" (as published)"),
+    k("dissipation_weight", Text, "\"one\" (default), \"sqrt-chi\": the dissipation's strength times sqrt(chi) at each point"),
 ];
 const DEVICE: &[KeySpec] = &[
     k("kind", Text, "\"cpu\" or \"gpu\""),
     k("ram_expansion", Text, "RAM expansion, \"auto\" or false (default): stars on refinement trees on the GPU with the work arrays pooled and the coarse boxes in host memory when the tree does not fit the card"),
     k("memory_budget_gb", Number, "with ram_expansion: the card's memory to plan the tree for instead of its free memory less 1 GB"),
+    k("gpus", Any, "black holes, boson and Proca stars, light: a number of cards, \"all\", or a list of card numbers; default 1"),
+    k("computers", Any, "black holes and Maxwell fields: the address and port of another computer whose cards take part (`roemer assist` there), as [\"192.168.1.2:4040\"]"),
+    k("block_points", Integer, "black holes, boson and Proca stars, light: about how many points per side a block has; default: chosen"),
+    k("machine", Any, "runs on several cards: a file with the numbers of cards and connections, or tables with some of them; default: measured"),
 ];
 const CHECKPOINT: &[KeySpec] = &[k("keep_last", Bool, "true: a completed run keeps a checkpoint at t_end, which a run file with a later t_end continues (roemer run --from)")];
 const FLUID: &[KeySpec] = &[
@@ -73,7 +80,7 @@ const FLUID: &[KeySpec] = &[
     k("xi", Number, "the gauge damping (1.5/dt)"),
     k("w_max", Number, "the recovery's Lorentz-factor cap (10)"),
     k("p_limits", Bool, "IllinoisGRMHD's pressure limits (true)"),
-    k("a_outer", Text, "\"extrapolate\" or \"fixed\""),
+    k("a_outer", Text, "\"extrapolate\", \"gradient\" or \"fixed\""),
 ];
 
 const ID_TABLE: &[KeySpec] = &[k("kind", Text, "")];
@@ -264,7 +271,7 @@ struct Noether {
 }
 
 impl crate::run::Observer for Noether {
-    fn observe(&mut self, cx: &mut crate::run::ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut crate::run::ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let crate::run::SystemView::Tree(v) = cx.view else { return Err("noether observes refinement boxes".into()) };
         let r = &v.r;
         Ok(Some(if self.proca {
@@ -275,7 +282,7 @@ impl crate::run::Observer for Noether {
     }
 }
 
-fn noether(a: &super::ObserverArgs) -> Result<super::BuiltObserver, String> {
+fn noether(a: &super::ObserverArgs) -> crate::Result<super::BuiltObserver> {
     let proca = matches!(&a.rf.initial_data, crate::run::runfile::InitialDataSpec::Other { kind, .. } if kind == "proca_star");
     let columns = if proca { ["t", "Q", "max_abs_Phi"] } else { ["t", "N", "max_abs_phi"] };
     Ok(super::BuiltObserver { columns: columns.iter().map(|c| c.to_string()).collect(), observer: Box::new(Noether { proca }) })

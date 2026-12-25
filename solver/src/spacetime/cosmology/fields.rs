@@ -156,7 +156,7 @@ fn component(f: &str) -> Option<usize> {
 }
 
 impl Observer for Fields {
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let sys: &CosmoSystem = match cx.view {
             SystemView::Cosmology(c) => c,
             _ => return Err("observes cosmological runs only".into()),
@@ -165,9 +165,9 @@ impl Observer for Fields {
         self.writer.write(cx.out, cx.t, &[block])?;
         Ok(None)
     }
-    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
+    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> crate::Result<bool> {
         let t_end = self.t_end;
-        super::run::at_step_or_end(self, t_end, next, every, cx)
+        super::run::at_step_or_end(self, t_end, next, every, cx).map_err(Into::into)
     }
 }
 

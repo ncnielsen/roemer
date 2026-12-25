@@ -16,6 +16,7 @@
 //! padded point (a vacuum grid: 4 × 22 + 1 = 89). 256³ (262³ padded) takes 15.7 GB, which a 24 GB card holds;
 //! 512³ (518³ padded) 121 GB, which needs a card of more than 128 GB (H200).
 
+use crate::algebraic::Region;
 use crate::device::{self, CudaFunction, CudaSlice, PushKernelArg};
 use crate::{blocks, Gpu, GpuMatter, GpuZ4c, Storage};
 use numerical_relativity::spacetime::cosmology::fluid::Radiation;
@@ -67,6 +68,13 @@ fn rad_common() -> &'static str {
     let a = s.find("// ---- RAD_COMMON begin ----").expect("marker");
     let b = s.find("// ---- RAD_COMMON end ----").expect("marker");
     &s[a..b]
+}
+
+/// The kernel source of blocks (`multi::periodic`): the Z4c kernels with the radiation fluid, then `cosmology.cu`'s functions.
+pub(crate) fn block_source() -> String {
+    use numerical_relativity::spacetime::matter::Matter;
+    let (own, common) = (COSMOLOGY_SRC, rad_common());
+    format!("{}\n{}{}", crate::z4c_source(&Radiation.cuda_source(), Radiation.field_names().len()), offsets(), own.replacen(common, "", 1))
 }
 
 /// The radiation fluid's matter functions for the Z4c kernels: its stress-energy (`cosmology::fluid::stress_energy`)
@@ -187,7 +195,7 @@ impl GpuPeriodic {
 
     /// Replace the state by point-major data of the n³ box.
     pub(crate) fn upload(&mut self, data: &[f64]) -> Result<(), String> {
-        self.z.upload_state(&pad(data, self.n, self.nf))
+        self.z.upload_state(&pad(data, self.n, self.nf)).map_err(Into::into)
     }
 
     /// A cosmological evolver's state on the GPU.
@@ -239,17 +247,19 @@ impl GpuPeriodic {
             unsafe { b.launch(blocks(npts)) }.map_err(err)?;
         }
         let fluid = self.fluid as i32;
+        let floor = self.gauge.map(|g| g.chi_floor(tau));
+        let floor_or_0 = floor.unwrap_or(0.0);
         if fluid == 1 {
             let mut b = self.z.gpu.stream.launch_builder(&self.f_prim);
-            b.arg(&self.z.u).arg(&mut self.q).arg(&ni);
+            b.arg(&self.z.u).arg(&mut self.q).arg(&ni).arg(&floor_or_0);
             unsafe { b.launch(blocks(npts)) }.map_err(err)?;
         }
-        self.z.rhs_interior(&self.params, self.eps_ko)?;
+        self.z.rhs_interior_with_floor(&self.params, self.eps_ko, floor)?;
         if let Some(g) = self.gauge {
             let c = g.lapse_coefficients(tau);
             let lapse = 1i32;
             let mut b = self.z.gpu.stream.launch_builder(&self.f_rhs);
-            b.arg(&self.z.u).arg(&self.q).arg(&mut self.z.r).arg(&ni).arg(&self.h).arg(&fluid).arg(&lapse).arg(&c[0]).arg(&c[1]).arg(&c[2]);
+            b.arg(&self.z.u).arg(&self.q).arg(&mut self.z.r).arg(&ni).arg(&self.h).arg(&fluid).arg(&lapse).arg(&c[0]).arg(&c[1]).arg(&c[2]).arg(&floor_or_0);
             unsafe { b.launch(blocks(self.n * self.n * self.n)) }.map_err(err)?;
         }
         Ok(())
@@ -297,7 +307,11 @@ impl GpuPeriodic {
         self.axpy_to(false, dt)?;
         self.rhs(tau + dt)?;
         self.acc_add(1.0)?;
-        self.axpy_to(true, dt / 6.0)
+        self.axpy_to(true, dt / 6.0)?;
+        // (the ghost layers are filled before they are read)
+        let np = self.n + 2 * GHOST;
+        let own = Region { first: (GHOST * np + GHOST) * np + GHOST, across: [np; 2], points: np.pow(3), size: [self.n; 3] };
+        self.z.end_step_in(&self.params, own)
     }
 
     /// The state, point-major on the n³ box (as `Z4cGrid::raw`).

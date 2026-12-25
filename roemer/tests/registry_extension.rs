@@ -2,14 +2,12 @@
 //! table that puts matter on the boxes (its own matter type, or the built-in `Maxwell`), an initial-data kind (a
 //! toroidal electric field in flat space) and an observer (the field's energy and the divergence of E), and runs an
 //! ordinary format-2 file through `roemer`'s own program (`cli::main_with`): checked, run, stopped and resumed.
-//! This is the shape of an extension with new physics (a light pulse as initial data, the light budget as an
-//! observer, Maxwell matter on the tree).
 #![cfg(feature = "cli")]
 
 use roemer::cli::{extensions_listing, main_with, Extension, Registry};
 use roemer::spacetime::matter::{Matter, MatterDerivs, MatterPoint, Maxwell, StressEnergy};
 use roemer::mesh::refinement_tree::RefinedTree;
-use roemer::run::registry::{BuiltObserver, FillCx, InitialData, InitialDataEntry, KeySpec, KeyType, ObserverArgs, ObserverEntry, Physics, SectionEntry, SystemKind};
+use roemer::run::registry::{BuiltObserver, FillCx, InitialData, InitialDataEntry, KeySpec, KeyType, ObserverArgs, ObserverEntry, Physics, SectionEntry};
 use roemer::run::{ObserveCx, Observer, SystemView};
 use roemer::spacetime::z4c_grid::{Z_B, Z_E};
 use std::path::{Path, PathBuf};
@@ -42,15 +40,15 @@ impl Physics for Light {
     fn matter(&self) -> Option<Arc<dyn Matter>> {
         Some(if self.0 { Arc::new(OwnLight) } else { Arc::new(Maxwell) })
     }
-    fn setup_tree(&self, _r: &mut RefinedTree, _rf: &roemer::run::runfile::RunFile) -> Result<Option<String>, String> {
+    fn setup_tree(&self, _r: &mut RefinedTree, _rf: &roemer::run::runfile::RunFile) -> numerical_relativity::Result<Option<String>> {
         Ok(Some(self.describe()))
     }
 }
-fn light(t: &toml::Table) -> Result<Box<dyn Physics>, String> {
+fn light(t: &toml::Table) -> numerical_relativity::Result<Box<dyn Physics>> {
     match t.get("matter").and_then(|v| v.as_str()).unwrap_or("maxwell") {
         "maxwell" => Ok(Box::new(Light(false))),
         "own" => Ok(Box::new(Light(true))),
-        m => Err(format!("matter = \"{m}\": \"maxwell\" or \"own\"")),
+        m => Err(format!("matter = \"{m}\": \"maxwell\" or \"own\"").into()),
     }
 }
 
@@ -67,7 +65,7 @@ impl InitialData for Pulse {
     fn positions(&self) -> Vec<[f64; 3]> {
         vec![self.centre]
     }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> Result<(), String> {
+    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> numerical_relativity::Result<()> {
         if r.levels[0][0].grid.matter().is_none() {
             return Err("the boxes carry no electromagnetic field: add a [light] table".into());
         }
@@ -89,15 +87,15 @@ impl InitialData for Pulse {
     }
 }
 const PULSE_KEYS: &[KeySpec] = &[
-    KeySpec { name: "amplitude", ty: KeyType::Number, doc: "A" },
-    KeySpec { name: "width", ty: KeyType::Number, doc: "w" },
-    KeySpec { name: "centre", ty: KeyType::Vec3, doc: "centre of the field" },
+    KeySpec::new("amplitude", KeyType::Number).doc("A"),
+    KeySpec::new("width", KeyType::Number).doc("w"),
+    KeySpec::new("centre", KeyType::Vec3).doc("centre of the field"),
 ];
-fn pulse(t: &toml::Table) -> Result<Box<dyn InitialData>, String> {
+fn pulse(t: &toml::Table) -> numerical_relativity::Result<Box<dyn InitialData>> {
     let num = |k: &str, d: f64| t.get(k).map_or(Some(d), |v| v.as_float().or(v.as_integer().map(|i| i as f64)));
     let (amplitude, width) = (num("amplitude", 1e-3).unwrap(), num("width", 1.0).unwrap());
     if width <= 0.0 {
-        return Err(format!("width = {width}: use a positive width"));
+        return Err(format!("width = {width}: use a positive width").into());
     }
     let centre = match t.get("centre").and_then(|v| v.as_array()) {
         Some(a) => [0, 1, 2].map(|i| a[i].as_float().or(a[i].as_integer().map(|x| x as f64)).unwrap()),
@@ -113,7 +111,7 @@ struct Budget {
     rows: f64,
 }
 impl Observer for Budget {
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> numerical_relativity::Result<Option<Vec<f64>>> {
         let SystemView::Tree(v) = cx.view else { return Err("em_budget observes refinement boxes".into()) };
         let g = &v.r.levels[0][0].grid;
         let [nx, ny, nz] = g.dims();
@@ -135,18 +133,18 @@ impl Observer for Budget {
     fn save(&self) -> Vec<f64> {
         vec![self.rows]
     }
-    fn restore(&mut self, v: &[f64], _mode: roemer::run::Restore) -> Result<(), String> {
+    fn restore(&mut self, v: &[f64], _mode: roemer::run::Restore) -> numerical_relativity::Result<()> {
         self.rows = *v.first().ok_or("em_budget: no state")?;
         Ok(())
     }
 }
-fn budget(a: &ObserverArgs) -> Result<BuiltObserver, String> {
+fn budget(a: &ObserverArgs) -> numerical_relativity::Result<BuiltObserver> {
     // the run's initial data are the extension's (the entry requires them); an observer could read their values
     if a.initial_data.is_none() {
         return Err("needs the extension's initial data".into());
     }
     let radius = a.spec.number("radius").unwrap_or(4.0);
-    Ok(BuiltObserver { columns: ["t", "U", "div_e_rms", "rows"].map(String::from).to_vec(), observer: Box::new(Budget { radius, rows: 0.0 }) })
+    Ok(BuiltObserver::new(["t", "U", "div_e_rms", "rows"], Budget { radius, rows: 0.0 }))
 }
 
 struct LightTest;
@@ -158,17 +156,11 @@ impl Extension for LightTest {
         "test: light on the boxes of a format-2 run"
     }
     fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
-        const VACUUM: &[SystemKind] = &[SystemKind::VacuumTree];
-        r.section(SectionEntry { table: "light", keys: &[KeySpec { name: "matter", ty: KeyType::Text, doc: "\"maxwell\" or \"own\"" }], systems: VACUUM, gpu: false, doc: "electromagnetic field on every box", build: Some(light) })?;
-        r.initial_data(InitialDataEntry { kind: "toroidal_pulse", keys: PULSE_KEYS, systems: VACUUM, gpu: false, doc: "a weak toroidal electric field", build: Some(pulse) })?;
-        r.observer(ObserverEntry {
-            kind: "em_budget",
-            keys: &[KeySpec { name: "radius", ty: KeyType::Number, doc: "the ball of the divergence" }],
-            systems: VACUUM,
-            requires: &["toroidal_pulse"],
-            doc: "energy of the field, div E",
-            build: Some(budget),
-        })
+        const LIGHT_KEYS: &[KeySpec] = &[KeySpec::new("matter", KeyType::Text).doc("\"maxwell\" or \"own\"")];
+        const BUDGET_KEYS: &[KeySpec] = &[KeySpec::new("radius", KeyType::Number).doc("the ball of the divergence")];
+        r.section(SectionEntry::new("light", light).keys(LIGHT_KEYS).doc("electromagnetic field on every box"))?;
+        r.initial_data(InitialDataEntry::new("toroidal_pulse", pulse).keys(PULSE_KEYS).doc("a weak toroidal electric field"))?;
+        r.observer(ObserverEntry::new("em_budget", budget).keys(BUDGET_KEYS).requires(&["toroidal_pulse"]).doc("energy of the field, div E"))
     }
 }
 
@@ -182,7 +174,7 @@ impl Extension for Clash {
         ""
     }
     fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
-        r.initial_data(InitialDataEntry { kind: "toroidal_pulse", keys: &[], systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: Some(pulse) })
+        r.initial_data(InitialDataEntry::new("toroidal_pulse", pulse))
     }
 }
 

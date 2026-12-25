@@ -31,6 +31,7 @@ pub(crate) fn checkpoint_error(m: impl std::fmt::Display) -> Error {
 }
 
 /// A backend error (the GPU driver, memory, kernel compilation): `backend: <m>`.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn backend_error(m: impl std::fmt::Display) -> Error {
     Error::device(format!("backend: {m}"))
 }
@@ -40,6 +41,7 @@ pub use crate::spacetime::z4c::{Gauge, Lapse, Shift};
 
 /// Time integrator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Integrator {
     /// Classical 4th-order Runge–Kutta.
     Rk4,
@@ -47,7 +49,19 @@ pub enum Integrator {
     LowStorageRk4,
 }
 
+impl Integrator {
+    /// What it can damp in one step.
+    pub fn damping_limit(self) -> crate::spacetime::damping::DampingLimit {
+        use crate::spacetime::damping::DampingLimit;
+        match self {
+            Integrator::Rk4 => DampingLimit::Rk4,
+            Integrator::LowStorageRk4 => DampingLimit::LowStorageRk4,
+        }
+    }
+}
+
 /// Carpenter & Kennedy (1994), 5-stage 4th-order 2N-storage RK: du = A_i du + dt f(u); u += B_i du.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const LSRK_A: [f64; 5] = [
     0.0,
     -567301805773.0 / 1357537059087.0,
@@ -55,6 +69,7 @@ pub const LSRK_A: [f64; 5] = [
     -3550918686646.0 / 2091501179385.0,
     -1275806237668.0 / 842570457699.0,
 ];
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const LSRK_B: [f64; 5] = [
     1432997174477.0 / 9575080441755.0,
     5161836677717.0 / 13612068292357.0,
@@ -78,6 +93,11 @@ pub trait Evolver {
     fn before_observe(&mut self, step: usize, sample_step: bool) -> Result<()>;
     /// Ψ₄ at the nodes of a registered sphere, after [`Self::before_observe`].
     fn psi4(&mut self, sphere: &SphereQuadrature) -> Result<Vec<[f64; 2]>>;
+    /// The constraint damping it evolves with and its integrator's limit, for the warning of a damping too strong for the
+    /// time step; `None` (default): not compared.
+    fn damping(&self) -> Option<(crate::spacetime::damping::Damping, crate::spacetime::damping::DampingLimit)> {
+        None
+    }
     /// Advance by dt from time t.
     fn step(&mut self, t: f64, dt: f64) -> Result<()>;
     /// The evolved state for a checkpoint (downloaded from the GPU if needed).
@@ -88,6 +108,7 @@ pub trait Evolver {
 
 /// Identifies a sphere by its nodes (count and coordinates), so observers may register
 /// copies of the spheres they sample.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn sphere_key(s: &SphereQuadrature) -> u64 {
     let mut k = s.nodes.len() as u64;
     for q in &s.nodes {
@@ -119,6 +140,7 @@ pub trait Observer {
 }
 
 /// What an observer sees at one step.
+#[non_exhaustive]
 pub struct View<'a> {
     pub grid: &'a Z4cGrid,
     pub em: &'a dyn Fn(usize, usize, usize) -> ([f64; 3], [f64; 3]),
@@ -132,6 +154,7 @@ pub struct View<'a> {
 
 /// Records the Hamiltonian and momentum constraints inside a sphere on sample steps
 /// (see [`Z4cGrid::constraints`]): (t, H_rms, |M|_rms, (1/8π)∫√γ φ·M).
+#[non_exhaustive]
 pub struct ConstraintNorms {
     pub radius: f64,
     pub samples: Vec<[f64; 4]>,
@@ -204,7 +227,10 @@ impl Evolver for CpuZ4c {
         Ok(())
     }
     fn psi4(&mut self, sphere: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
-        Ok(sample_psi4(&self.weyl, self.grid.n(), self.grid.h(), sphere))
+        Ok(sample_psi4(&self.weyl, self.grid.metric_fields(), self.grid.n(), self.grid.h(), sphere))
+    }
+    fn damping(&self) -> Option<(crate::spacetime::damping::Damping, crate::spacetime::damping::DampingLimit)> {
+        Some((self.params.damping, self.integrator.damping_limit()))
     }
     fn step(&mut self, _t: f64, dt: f64) -> Result<()> {
         match self.integrator {
@@ -222,6 +248,7 @@ impl Evolver for CpuZ4c {
                         *u = *u + b * d;
                     }
                 }
+                self.grid.end_step(&self.params);
             }
         }
         Ok(())
@@ -239,6 +266,7 @@ impl Evolver for CpuZ4c {
 }
 
 /// Maxwell plus linearised gravity (Lorenz gauge) on the CPU, observed through its Z4c image.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct CpuLinear {
     lin: LinearGrid,
     eps_ko: f64,
@@ -273,7 +301,7 @@ impl Evolver for CpuLinear {
         Ok(())
     }
     fn psi4(&mut self, sphere: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {
-        Ok(sample_psi4(&self.weyl, self.image.n(), self.image.h(), sphere))
+        Ok(sample_psi4(&self.weyl, self.image.metric_fields(), self.image.n(), self.image.h(), sphere))
     }
     fn step(&mut self, t: f64, dt: f64) -> Result<()> {
         let cfg = LinearConfig { source: GravitySource::Electromagnetic, current: None, eps_ko: self.eps_ko };
@@ -294,6 +322,7 @@ impl Evolver for CpuLinear {
 
 /// Where and how often to save checkpoints.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct CheckpointConfig {
     pub path: PathBuf,
     pub minutes: f64,
@@ -302,6 +331,19 @@ pub struct CheckpointConfig {
     pub config: String,
     /// Extra numbers to keep with the checkpoint (e.g. results of the initial-data solve).
     pub meta: Vec<f64>,
+}
+
+impl CheckpointConfig {
+    /// Save to `path` every `minutes`; `config` identifies the run. No extra numbers.
+    pub fn new(path: impl Into<PathBuf>, minutes: f64, config: impl Into<String>) -> Self {
+        Self { path: path.into(), minutes, config: config.into(), meta: Vec::new() }
+    }
+
+    /// With extra numbers to keep in the checkpoint.
+    pub fn meta(mut self, meta: Vec<f64>) -> Self {
+        self.meta = meta;
+        self
+    }
 }
 
 /// An evolver, observers, the time grid and checkpoints.
@@ -403,6 +445,15 @@ impl Simulation {
         for o in &self.observers {
             for s in o.spheres() {
                 if !spheres.iter().any(|x| sphere_key(x) == sphere_key(&s)) {
+                    let (n, h) = (self.evolver.host().n(), self.evolver.host().h());
+                    let most = ((n - 1) as f64 / 2.0 - crate::spacetime::z4c_grid::PSI4_MARGIN) * h;
+                    if s.radius > most + 1e-9 * h {
+                        log(&format!(
+                            "warning: Ψ₄ on the sphere of radius {} is wrong: nearer than {} cells to the grid's face there is no Ψ₄, and it is taken as zero; the largest radius here is {most}",
+                            s.radius,
+                            crate::spacetime::z4c_grid::PSI4_MARGIN
+                        ));
+                    }
                     self.evolver.register_sphere(&s)?;
                     spheres.push(s);
                 }
@@ -471,7 +522,7 @@ mod tests {
         s
     }
 
-    /// Checkpoint rotation and guards (moved from an earlier runner; since 0.10 on the container of
+    /// Checkpoint rotation and guards (on the container of
     /// [`crate::run::checkpoint`]): the previous checkpoint kept, a damaged or missing current one replaced by it, a
     /// blown-up state refused with both good files kept.
     #[test]

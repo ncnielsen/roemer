@@ -167,7 +167,7 @@ pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&Imported>) -> 
         w_max: if spec.w_max > 0.0 { spec.w_max } else { f64::INFINITY },
         p_limits: spec.p_limits,
         k_cold,
-        outer_extrapolate: spec.outer_extrapolate,
+        outer: spec.outer,
     };
     let field = spec.field;
     let magnetise = |ft: &mut FluidTree, a_b: f64| -> Result<(), String> {
@@ -239,7 +239,7 @@ fn build_hydro_tree(rf: &RunFile, lorene: Option<&Imported>) -> Result<FluidTree
             d.check_covers(crate::initial_data::lorene::cell_centres(node.grid.n() - 1, node.grid.h(), node.origin))
                 .map_err(|e| format!("{e} (the cell centres of a refined fluid run: write the points again with this version's roemer {}-points)", spec.kind()))?;
         }
-        return FluidTree::new(r, rf.evolution.fluid_options(eos, rho_atm), |x| d.primitive(x), rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling);
+        return FluidTree::new(r, rf.evolution.fluid_options(eos, rho_atm), |x| d.primitive(x), rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling).map_err(Into::into);
     }
     r.fill_from_adm(|x| superposed(&stars, x).0);
     let radius = stars[0].tov.radius_isotropic;
@@ -259,7 +259,7 @@ fn build_hydro_tree(rf: &RunFile, lorene: Option<&Imported>) -> Result<FluidTree
         }
         q
     };
-    FluidTree::new(r, rf.evolution.fluid_options(eos, rho_atm), prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling)
+    FluidTree::new(r, rf.evolution.fluid_options(eos, rho_atm), prim, rf.gauge.params, rf.evolution.dissipation, rf.evolution.cowling).map_err(Into::into)
 }
 
 /// The stars the run tracks: the TOV stars of `kind = "tov"` and `"stars"`; for imported data the centres of the
@@ -293,6 +293,8 @@ pub(super) fn run_refined_fluid(rf: &RunFile, name: &str, out_dir: &Path, attrs:
 
 #[cfg(test)]
 mod emag_diagnosis;
+#[cfg(test)]
+mod magnetised_star;
 #[cfg(test)]
 mod tests;
 
@@ -344,11 +346,10 @@ pub(crate) const HORIZON_CENTRES: &str = "horizon_centres";
 pub(crate) const EXCISION_RADIUS: &str = "excision_radius";
 
 /// The excised radius of a resumed run: the largest of `from_horizons` (the horizons last found) and the radius
-/// kept in [`EXCISION_RADIUS`] (`kept`); `from_horizons` alone when no horizon has been found (or the excision is
-/// off) or nothing readable was kept.
-pub(crate) fn resumed_excision_radius(from_horizons: f64, kept: Option<&str>) -> f64 {
-    match kept.and_then(|v| v.parse::<f64>().ok()) {
-        Some(r) if from_horizons > 0.0 && r.is_finite() => from_horizons.max(r),
+/// `kept`; `from_horizons` alone when no horizon has been found (or the excision is off) or nothing was kept.
+pub(crate) fn resumed_excision_radius(from_horizons: f64, kept: Option<f64>) -> f64 {
+    match kept {
+        Some(r) if from_horizons > 0.0 => from_horizons.max(r),
         _ => from_horizons,
     }
 }

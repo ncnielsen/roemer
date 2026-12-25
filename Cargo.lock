@@ -248,7 +248,7 @@ dependencies = [
 
 [[package]]
 name = "moving-excision"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "rayon",
 ]
@@ -297,10 +297,11 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "hdf5-pure",
  "mimalloc",
+ "numerical-relativity",
  "rayon",
  "rustfft",
  "toml",
@@ -309,7 +310,7 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity-cluster"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "hdf5-pure",
  "serde",
@@ -318,17 +319,18 @@ dependencies = [
 
 [[package]]
 name = "numerical-relativity-gpu"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "cudarc",
  "libloading 0.8.9",
  "numerical-relativity",
+ "numerical-relativity-gpu",
  "rayon",
 ]
 
 [[package]]
 name = "numerical-relativity-python"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "numerical-relativity",
  "numerical-relativity-gpu",
@@ -487,7 +489,7 @@ dependencies = [
 
 [[package]]
 name = "roemer"
-version = "0.14.0"
+version = "0.15.0"
 dependencies = [
  "hdf5-pure",
  "numerical-relativity",

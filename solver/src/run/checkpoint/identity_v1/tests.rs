@@ -57,9 +57,9 @@ fn the_printers_equal_the_0_9_debug_form() {
         let sha = |t: &str| crate::run::checkpoint::sha256::hex(&crate::run::checkpoint::sha256::sha256(t.as_bytes()));
         assert_eq!(sha(&run_file(&rf)), RECORDED[i], "{text}\n{}", run_file(&rf));
         let mut c = rf.clone();
-        c.evolution.device = "cpu".into();
+        c.device.kind = DeviceKind::Cpu;
         let mut g = rf.clone();
-        g.evolution.device = "gpu".into();
+        g.device.kind = DeviceKind::Gpu;
         assert_eq!(forms(&rf), [run_file(&c), run_file(&g)]);
         for o in &rf.observe {
             assert_eq!(observe(o), format!("{o:?}"));

@@ -1,0 +1,16 @@
+# golden digests of case cosmology (solver/tests/golden/mod.rs); summary lines are not compared
+output bca9ca5be6c298e1fc2e5e30ecc6f9a0409d32f1cc5b569f0367c1ca9d0cd596
+files bb32140ee85f9afb99e96a94c85e29a2365a517a240219e67b7979e53f8b6175
+result completed
+# attr result = completed to t = 0.26
+# series constraints: 3 rows x 3 columns; last row (first 6) 2.600000e-1 4.719505e-3 1.474080e-3
+# series fields: 3 rows x 2 columns; last row (first 6) 2.600000e-1 1.000000e0
+# series fields_blocks: 3 rows x 10 columns; last row (first 6) 2.000000e0 1.000000e0 1.000000e0 0.000000e0 0.000000e0 3.141593e0
+# series flrw: 7 rows x 8 columns; last row (first 6) 2.600000e-1 1.301582e0 2.958563e0 1.299966e0 1.044911e0 1.300000e0
+# series gw_spectrum: 3 rows x 11 columns; last row (first 6) 2.600000e-1 1.301582e0 2.958563e0 4.113858e-11 2.188393e-10 3.303831e-10
+# series gw_spectrum_at: 3 rows x 11 columns; last row (first 6) 2.600000e-1 1.301582e0 2.958563e0 7.359074e-11 3.675947e-10 4.736999e-10
+# series gw_spectrum_k: 1 rows x 8 columns; last row (first 6) 1.000000e0 2.000000e0 3.000000e0 4.000000e0 5.000000e0 6.000000e0
+# file cosmology_fields/000000.h5 (6192 bytes)
+# file cosmology_fields/000001.h5 (6192 bytes)
+# file cosmology_fields/000002.h5 (6192 bytes)
+# file cosmology_fields.xmf (3355 bytes)

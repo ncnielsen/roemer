@@ -5,6 +5,7 @@ use crate::run::checkpoint::{Checkpoint, Section};
 
 /// The kinds of system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SystemKind {
     /// Vacuum spacetime on refinement boxes (black holes): `RefinedTree`.
     VacuumTree,
@@ -36,6 +37,7 @@ impl SystemKind {
 
 /// What an observer or a controller needs copied back from the GPU (nothing on the processor).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Need {
     Nothing,
     All,
@@ -58,8 +60,8 @@ impl Need {
     }
 }
 
-/// A step or a controller that failed. `result`, when given, is written as the output's `result` attribute (and
-/// the output written) before the loop returns `error`; without it the error is returned as it is.
+/// A step or a controller that failed. The loop writes the output with the `result` attribute "failed at t = …: <the
+/// error>", or `result` where it is given, and returns `error`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StepFailure {
     pub error: crate::Error,
@@ -70,13 +72,13 @@ pub struct StepFailure {
 }
 
 impl StepFailure {
-    /// An error returned as it is (no `result` attribute, the output not written).
+    /// An error, with the loop's text as `result`.
     pub fn raw(error: impl Into<crate::Error>) -> Self {
         let error = error.into();
         Self { offending_box: error.offending_box(), error, result: None }
     }
 
-    /// An error recorded in the output's `result` attribute.
+    /// An error with a text of its own for the output's `result` attribute.
     pub fn recorded(error: impl Into<crate::Error>, result: impl Into<String>) -> Self {
         let error = error.into();
         Self { offending_box: error.offending_box(), error, result: Some(result.into()) }
@@ -97,6 +99,7 @@ impl From<crate::Error> for StepFailure {
 
 /// How a checkpoint's state is taken over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Restore {
     /// The same run continues.
     Resume,
@@ -141,6 +144,7 @@ pub struct Policy {
 
 /// What observers see.
 #[derive(Clone, Copy)]
+#[non_exhaustive]
 pub enum SystemView<'a> {
     Tree(&'a super::systems::vacuum_tree::VacuumTree),
     Star(&'a super::systems::point_star::PointStar),
@@ -173,8 +177,22 @@ pub trait System {
     fn sync(&mut self, s: usize, fresh: bool, need: Need) -> Result<(), String>;
     /// The per-step check (each system's own, as before).
     fn quick_finite(&self) -> bool;
+    /// What the constraint damping asks of the time step from here (`dt`: the clock's), with the largest lapse of the
+    /// processor's copy, which the loop has just brought up to date; `None` for a system without such damping.
+    fn damping_load(&self, _dt: f64) -> Option<crate::spacetime::damping::DampingLoad> {
+        None
+    }
+    /// The points at which the floor of χ acts, in the processor's copy that the loop has just brought up to date; `None`
+    /// for a system without that floor in its evolution, or when the copy is not up to date.
+    fn chi_floor(&self) -> Option<crate::spacetime::chi_floor::FloorCount> {
+        None
+    }
     /// Where the state a checkpoint holds is not finite: `Some(where)` (may be empty), else `None`.
     fn non_finite(&self) -> Option<String>;
+    /// Bring up to date what only a checkpoint before step `s` reads (after [`Self::sync`], before [`Self::non_finite`]).
+    fn before_checkpoint(&mut self, _s: usize) -> Result<(), String> {
+        Ok(())
+    }
     /// The error (its message also the output's `result`) when [`Self::quick_finite`] fails, after anything the system records
     /// for it (a failure snapshot).
     fn on_non_finite(&mut self, env: &mut Env) -> crate::Error {
@@ -183,7 +201,7 @@ pub trait System {
     /// The checkpoint sections of the state (`tree.*`, `fluid.*`, `grid.*`).
     fn save(&mut self) -> Result<Vec<Section>, String>;
     /// Take the state over from a checkpoint (its own system's sections).
-    fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> Result<(), String>;
+    fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> crate::Result<()>;
     fn view(&self) -> SystemView<'_>;
     /// One step from `env.t` (and what belongs to it: notes in the output and the log).
     fn step(&mut self, env: &mut Env) -> Result<(), StepFailure>;

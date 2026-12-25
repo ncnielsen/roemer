@@ -1,0 +1,52 @@
+# Test (a), on the card: the R1 binary of Brügmann et al. 2008 at a finest spacing of 1/32, ../../orbiting-binary/runs/binary_r1.toml with the key ricci_gamma (../PLAN.md)
+format = 3
+[grid]
+spacing = 2.0
+points = 81
+levels = 7
+[grid.chains]
+from = 4
+points = 45
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.483
+position = [3.257, 0.0, 0.0]
+momentum = [0.0, 0.133, 0.0]
+[[initial_data.puncture]]
+mass = 0.483
+position = [-3.257, 0.0, 0.0]
+momentum = [0.0, -0.133, 0.0]
+[gauge]
+initial = "pre-collapsed"
+[evolution]
+ricci_gamma = "from-metric"
+t_end = 250.0
+[device]
+kind = "gpu"
+[[observe]]
+kind = "track"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 2.0
+puncture = 1
+level = 6
+r0 = 0.3
+[[observe]]
+kind = "horizon"
+every = 2.0
+level = 5
+r0 = 1.0
+l_max = 8
+[[observe]]
+kind = "waves"
+every = 1.0
+radii = [30.0, 40.0, 50.0]
+l_max = 4
+[[observe]]
+kind = "constraints"
+every = 10.0
+level = 4
+r_in = 5.0
+r_out = 8.0

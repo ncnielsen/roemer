@@ -1,0 +1,26 @@
+# The saved set "rtx-4090": for the planner's tests, and for `roemer check` where the cards asked for are not there. A run
+# uses its speeds only for a card of exactly this name whose own timings scatter too much, and says so.
+#
+# launch, point, halo and band: fitted to an RTX 4090's times of uniform grids and of a binary's boxes in blocks, 22 fields
+# (plan_multi_gpu.md, S0). The links are assumed. Memory: the card's nominal 24 GB.
+
+[[card]]
+name = "NVIDIA GeForce RTX 4090"
+free_memory_gb = 24.0
+launch_us = 83.0
+point_ns = 13.7
+halo_point_ns = 2.2
+band_point_ns = 20.6
+# fitted to six times of uniform grids of 97 and 193 points with NewRad, whole and in blocks (section 4s)
+outer_point_ns = 25.8
+
+[[link]]
+between = "cards"
+delay_us = 40.0
+gb_per_s = 15.0
+
+# assumed: a cable of 2.5 Gb/s
+[[link]]
+between = "computers"
+delay_us = 100.0
+gb_per_s = 0.3

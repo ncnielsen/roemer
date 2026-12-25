@@ -15,7 +15,7 @@
 use crate::hydro::fluid3d::{Atmosphere, FailedRecovery};
 use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
 use crate::mesh::refinement_tree::{RefineCriterion, RegridSettings};
-use crate::run::runfile::{AdaptiveSpec, EosSpec, EvolutionSpec, Follow, GaugeSpec, GridSpec, InitialDataSpec, LoreneSpec, ObserveSpec, PunctureSolver, PunctureSpec, RunFile, StarSpec, XctsSpec, XctsStarSpec};
+use crate::run::runfile::{AdaptiveSpec, DeviceKind, EosSpec, EvolutionSpec, Follow, GaugeSpec, GridSpec, InitialDataSpec, LoreneSpec, ObserveSpec, PunctureSolver, PunctureSpec, RunFile, StarSpec, XctsSpec, XctsStarSpec};
 use crate::spacetime::z4c::{DriverCoefficient, Formulation, Gauge, Lapse, Shift, Z4cParams};
 
 /// A run's version-1 identities: the run file's form with `[evolution] device = "cpu"` (written, and accepted on
@@ -24,9 +24,9 @@ use crate::spacetime::z4c::{DriverCoefficient, Formulation, Gauge, Lapse, Shift,
 /// `runner::checkpoint_identities` returns.
 pub fn forms(rf: &RunFile) -> [String; 2] {
     let mut r = rf.clone();
-    r.evolution.device = "cpu".into();
+    r.device.kind = DeviceKind::Cpu;
     let cpu = run_file(&r);
-    r.evolution.device = "gpu".into();
+    r.device.kind = DeviceKind::Gpu;
     [cpu, run_file(&r)]
 }
 
@@ -41,7 +41,7 @@ pub fn run_file(rf: &RunFile) -> String {
         .field("grid", grid(&rf.grid))
         .field("initial_data", initial_data(&rf.initial_data))
         .field("gauge", gauge(&rf.gauge))
-        .field("evolution", evolution(&rf.evolution))
+        .field("evolution", evolution(&rf.evolution, rf.device.kind))
         .field("observe", list(rf.observe.iter().map(observe)))
         .finish()
 }
@@ -204,7 +204,7 @@ pub(crate) fn gauge_flags(g: &Gauge) -> [bool; 5] {
 }
 
 /// The parameters' `Debug` form of roemer 0.9, with η printed as `eta` (for a run file [`GaugeSpec::identity_eta`]). The
-/// older runner's checkpoint identity (the `Debug` form of its configuration) prints its parameters with it too.
+/// identities of version-3 checkpoints of `Simulation` print their parameters with it too.
 pub fn z4c_params_form(p: &Z4cParams, eta: f64) -> String {
     let [evolve_lapse, harmonic, evolve_shift, harmonic_shift, driver_unit] = gauge_flags(&p.gauge);
     let mut s = Struct::new("Z4cParams")
@@ -220,6 +220,19 @@ pub fn z4c_params_form(p: &Z4cParams, eta: f64) -> String {
     // (only when not 0, as the hand-written Debug of 0.10; earlier releases had no such field)
     if p.ko_shift_weight != 0.0 {
         s = s.field("ko_shift_weight", f(p.ko_shift_weight));
+    }
+    if p.damping.divide_by_lapse {
+        s = s.field("divide_by_lapse", b(true));
+    }
+    // (the same: only when on)
+    if p.impose_algebraic_constraints {
+        s = s.field("impose_algebraic_constraints", b(true));
+    }
+    if p.ricci_gamma != crate::spacetime::z4c::RicciGamma::Evolved {
+        s = s.field("ricci_gamma", format!("{:?}", p.ricci_gamma));
+    }
+    if p.dissipation_weight != Default::default() {
+        s = s.field("dissipation_weight", format!("{:?}", p.dissipation_weight));
     }
     s.finish()
 }
@@ -267,8 +280,8 @@ fn atmosphere(a: &Atmosphere) -> String {
     s.finish()
 }
 
-fn evolution(e: &EvolutionSpec) -> String {
-    let mut s = Struct::new("EvolutionSpec").field("t_end", f(e.t_end)).field("courant", f(e.courant)).field("dissipation", f(e.dissipation)).field("cowling", b(e.cowling)).field("device", string(&e.device));
+fn evolution(e: &EvolutionSpec, device: DeviceKind) -> String {
+    let mut s = Struct::new("EvolutionSpec").field("t_end", f(e.t_end)).field("courant", f(e.courant)).field("dissipation", f(e.dissipation)).field("cowling", b(e.cowling)).field("device", string(device.name()));
     if let Some(a) = e.fluid_excision_lapse {
         s = s.field("fluid_excision_lapse", f(a));
     }
@@ -438,6 +451,12 @@ pub struct Original {
     pub observe: Vec<String>,
 }
 
+/// Whether the checkpoint of identity `original` has a periodic box that went from `[grid] centre` on, where the same run
+/// file now lays it about the centre.
+pub(crate) fn box_moved(original: &str, rf: &RunFile) -> bool {
+    original.contains("periodic: true") && rf.grid.periodic && !crate::spacetime::cosmology::run::is_cosmological(rf)
+}
+
 impl Original {
     /// Whether observer `i` of the branch is the original's observer `i`, unchanged.
     pub fn same_observer(&self, i: usize, o: &ObserveSpec) -> bool {
@@ -455,6 +474,9 @@ impl Original {
 /// `[evolution] cowling` and the fluid's ghost cells, 2 for MC and 4 for the other reconstructions); the numerics
 /// may differ. The error names the sections and keys that differ.
 pub fn check_branch(original: &str, rf: &RunFile) -> Result<Original, String> {
+    if box_moved(original, rf) {
+        return Err(format!("cannot branch from this checkpoint: {}", super::identity::BOX_MOVED));
+    }
     let bad = || "the checkpoint's run-file identity could not be read".to_string();
     let mine = run_file(rf);
     let (fo, fm) = (fields(original).ok_or_else(bad)?, fields(&mine).ok_or_else(bad)?);

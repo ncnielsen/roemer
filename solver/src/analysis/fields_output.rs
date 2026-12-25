@@ -383,6 +383,7 @@ impl FieldsObserver {
     fn h5_bytes(&self, t: f64, blocks: &[Block]) -> Result<Vec<u8>, String> {
         use hdf5_pure::{AttrValue, FileBuilder};
         let mut fb = FileBuilder::new();
+        fb.set_attr(crate::run::output::FORMAT_KEY, AttrValue::I64(crate::run::output::OUTPUT_FORMAT));
         fb.set_attr("time", AttrValue::F64(t));
         for b in blocks {
             let mut g = fb.create_group(&block_name(b.level, b.index));
@@ -450,7 +451,7 @@ impl FieldsObserver {
 /// computationally equivalent, identical to the last bit).
 pub fn psi4_at(g: &Z4cGrid, p: [usize; 3], rel: [f64; 3]) -> [f64; 2] {
     let (e, b) = g.weyl_at(p[0], p[1], p[2]);
-    crate::analysis::psi4::psi4_from_eb(&e, &b, std::array::from_fn(|a| rel[a] + g.coord(p[a])))
+    crate::analysis::psi4::psi4_from_eb(&e, &b, &g.physical_metric_at(p[0], p[1], p[2]), std::array::from_fn(|a| rel[a] + g.coord(p[a])))
 }
 
 /// The group of a block: `level<L>_box<B>`, counted from 1.
@@ -553,6 +554,7 @@ mod tests {
     fn read_item(dir: &Path, item: &El) -> (Vec<u64>, Vec<f64>) {
         let (file, path) = item.text.split_once(':').unwrap();
         let f = hdf5_pure::File::open(dir.join(file)).unwrap();
+        assert!(matches!(f.root().attrs().unwrap()["output_format"], hdf5_pure::AttrValue::I64(1)));
         let d = f.dataset(path.trim_start_matches('/')).unwrap();
         let v = match item.attr("Precision") {
             "8" => d.read_f64().unwrap(),
@@ -673,7 +675,7 @@ precision = "single"
                                             let e: [f64; 6] = std::array::from_fn(|c| weyl[12 * p + c]);
                                             let bw: [f64; 6] = std::array::from_fn(|c| weyl[12 * p + 6 + c]);
                                             let xl = [node.origin[0] + node.grid.coord(ix), node.origin[1] + node.grid.coord(iy), node.origin[2] + node.grid.coord(iz)];
-                                            let q = crate::analysis::psi4::psi4_from_eb(&e, &bw, xl);
+                                            let q = crate::analysis::psi4::psi4_from_eb(&e, &bw, &node.grid.physical_metric_at(ix, iy, iz), xl);
                                             (q[0] * q[0] + q[1] * q[1]).sqrt()
                                         } else {
                                             f64::NAN
@@ -825,7 +827,7 @@ precision = "single"
                                 let bw: [f64; 6] = std::array::from_fn(|c| weyl[12 * p + 6 + c]);
                                 let x = [node.origin[0] + g.coord(ix), node.origin[1] + g.coord(iy), node.origin[2] + g.coord(kz)];
                                 finite_psi4 += 1;
-                                crate::analysis::psi4::psi4_from_eb(&e, &bw, x)[if f == "psi4_re" { 0 } else { 1 }]
+                                crate::analysis::psi4::psi4_from_eb(&e, &bw, &g.physical_metric_at(ix, iy, kz), x)[if f == "psi4_re" { 0 } else { 1 }]
                             }
                             _ => f64::NAN,
                         };
@@ -855,6 +857,8 @@ precision = "single"
         assert!(err("plane = \"z\"").contains("plane must be"));
         assert!(err("plane_at = 1.0").contains("plane_at needs plane"));
         assert!(validate(&crate::run::runfile::parse(&BINARY.replace("stride = 2", "stride = 2\nplane = \"xz\"\nplane_at = 0.5")).unwrap()).is_ok());
+        // a plane beside the grid: outputs without a point
+        assert!(err("plane = \"xz\"\nplane_at = 1000.0").contains("plane_at = 1000 lies outside the levels to write"));
         let rf = crate::run::runfile::parse(&BINARY.replace("levels = [1, 3]", "levels = \"all\"")).unwrap();
         assert!(validate(&rf).is_ok());
     }

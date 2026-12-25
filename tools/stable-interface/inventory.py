@@ -3,6 +3,11 @@
 
     python3 tools/stable-interface/inventory.py [--root DIR] [--out DIR] [--rust] [--jobs 2]
     diff DIR_A/rust.txt DIR_B/rust.txt
+    python3 tools/stable-interface/inventory.py --check [--rust]     compare with the lists kept in recorded/
+    python3 tools/stable-interface/inventory.py --record [--rust]    keep the present lists there
+
+--check names every line that went or changed "breaking" and every other one "new", and ends with 1 if there is any. A
+changed list is recorded with --record and committed together with its line in CHANGELOG.md.
 
 Written into --out (default target/stable-interface):
   runfiles.txt    run files: every table's keys, every key read with its default, the registry's kinds and types
@@ -16,7 +21,8 @@ Written into --out (default target/stable-interface):
 The first four are read from the source text (no build). They find what is written in the usual forms (`check_keys(…)`,
 `num(…)`, `k("name", Type, "…")`, `Section::f64(…)`, `set_attr(…)`); a key read in another way is not seen, so a new
 form of reading keys needs a line here. rust.txt needs cargo; rustdoc's JSON is an unstable output of the stable
-compiler (RUSTC_BOOTSTRAP=1), so its format changes with the compiler: compare lists made with one compiler.
+compiler (RUSTC_BOOTSTRAP=1), so its format changes with the compiler: compare lists made with one compiler. It is made with
+the compiler of recorded/compiler.txt; where another one is active, `rustup` provides it.
 """
 import argparse
 import ast
@@ -25,6 +31,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 CRATES = [
@@ -38,7 +45,7 @@ STR = r'"((?:[^"\\]|\\.)*)"'
 
 def without_tests(text):
     """The source without what follows a top-level `#[cfg(test)] mod` (the repository keeps tests at the end)."""
-    m = re.search(r"^#\[cfg\(test\)\]\s*\n(?:#\[[^\n]*\]\s*\n)*mod \w+", text, re.M)
+    m = re.search(r"^#\[cfg\(test\)\]\s*\n(?:#\[[^\n]*\]\s*\n)*mod \w+ \{", text, re.M)
     return text[: m.start()] if m else text
 
 
@@ -46,7 +53,7 @@ def sources(root, *folders):
     for folder in folders:
         for p in sorted((root / folder).rglob("*.rs")):
             rel = p.relative_to(root).as_posix()
-            if re.search(r"(^|/)(tests?|examples|target)(/|\.rs$)|_tests?(_\w+)?\.rs$|emag_diagnosis|_tests/", rel):
+            if re.search(r"(^|/)(tests?|examples|target)(/|\.rs$)|_tests?(_\w+)?\.rs$|emag_diagnosis|refined_fluid/magnetised_star|_tests/|every_key", rel):
                 continue
             yield rel, without_tests(p.read_text())
 
@@ -66,7 +73,7 @@ def run_files(root):
     """(lines, keys the parsers accept by table, keys the registry lists by constant)."""
     lines, parsed, listed, shared = set(), collections.defaultdict(set), {}, {}
     for _, text in sources(root, "solver/src"):
-        shared.update(re.findall(r"const ([A-Z_]+): &str = " + STR, text))
+        shared.update(re.findall(r"const ([A-Z0-9_]+): &str = " + STR, text))
     for rel, text in sources(root, "solver/src"):
         reader = {"solver/src/spacetime/gh/runfile.rs": "gh", "solver/src/spacetime/sgb/runfile.rs": "sgb"}.get(rel, "main")
         const = {}
@@ -96,7 +103,7 @@ def run_files(root):
             listed[f"{rel}:{m[1]}"] = {k for k, _ in ks}
             for k, ty in ks:
                 lines.add(f"registry {Path(rel).stem if Path(rel).stem != 'piece' else Path(rel).parent.name}.{m[1]} {k}: {ty}")
-        for m in re.finditer(r"\b(InitialData|Observer|Section)Entry \{\s*(?:kind|table): (?:" + STR + r"|([\w:]+))\s*,", text):
+        for m in re.finditer(r"\b(InitialData|Observer|Section)Entry(?: \{\s*(?:kind|table): |::new\(\s*)(?:" + STR + r"|([\w:]+))\s*,", text):
             n = m[2] or shared.get((m[3] or "").split("::")[-1])
             if n:
                 lines.add("piece    " + {"InitialData": "[initial_data] kind = {}", "Observer": "[[observe]] {}", "Section": "[{}]"}[m[1]].format(n))
@@ -138,11 +145,11 @@ def program(root):
 def formats(root):
     lines, const = set(), {}
     for _, text in sources(root, "solver/src"):
-        const.update(re.findall(r"const ([A-Z_]+): &str = " + STR, text))
+        const.update(re.findall(r"const ([A-Z0-9_]+): &str = " + STR, text))
     for rel, text in sources(root, "solver/src"):
         for m in re.finditer(r"Section::(f64|bytes)\((?:format!\()?" + STR + r"[^;]*?, (\d+), ", text):
             lines.add(f"section  {m[2]} {m[1]} v{m[3]}")
-        for m in re.finditer(r"set_attr\((?:&format!\()?(?:" + STR + r"|([A-Z_]+))", text):
+        for m in re.finditer(r"set_attr\((?:&format!\()?(?:" + STR + r"|([A-Z0-9_]+))", text):
             lines.add(f"attr     {m[1] or const.get(m[2], m[2])} ({rel})")
         if rel.endswith("run/checkpoint/mod.rs"):
             for n, v in re.findall(r"pub const (MAGIC|CONTAINER_VERSION|END): [^=]+= ([^;]+);", text):
@@ -182,6 +189,7 @@ def python(root):
 class Doc:
     def __init__(self, data):
         self.index, self.paths, self.root = data["index"], data["paths"], str(data["root"])
+        self.uses, self.walked = [], set()
         self.lines, self.stats, self.lib = set(), collections.Counter(), self.index[str(data["root"])]["name"]
 
     def ty(self, t):
@@ -251,11 +259,19 @@ class Doc:
             elif k in ("assoc_const", "assoc_type"):
                 self.add(f"{k:6} {where}::{it['name']}", it)
 
+    def shown_by_use(self):
+        """Items that a public `use` shows from a module that is not public itself, with their contents."""
+        for i, at, name in self.uses:
+            if i not in self.walked:
+                self.index[str(i)]["name"] = name
+                self.walk(i, at, frozenset())
+
     def walk(self, i, at, seen):
         it = self.index.get(str(i))
         if not it or (i, at) in seen:
             return
         seen = seen | {(i, at)}
+        self.walked.add(i)
         (k, v), = it["inner"].items()
         name = f"{at}::{it['name']}" if at else it["name"]
         if k == "use":
@@ -267,6 +283,8 @@ class Doc:
                         self.walk(c, at, seen)
             else:
                 self.add(f"use    {at}::{v['name']} = {v['source']}")
+                if target:
+                    self.uses.append((v["id"], at, v["name"]))
             return
         if it["visibility"] not in ("public", "default"):
             return
@@ -348,7 +366,7 @@ class Doc:
 
 
 def rust(root, jobs):
-    env = dict(os.environ, RUSTC_BOOTSTRAP="1")
+    env = dict(os.environ, RUSTC_BOOTSTRAP="1", **compiler_env(root))
     target = Path(env.get("CARGO_TARGET_DIR", root / "target"))
     lines, summary = [], []
     for crate, folder, features in CRATES:
@@ -358,10 +376,98 @@ def rust(root, jobs):
         subprocess.run(cmd, cwd=root, env=env, check=True)
         doc = Doc(json.loads((target / "doc" / (crate.replace("-", "_") + ".json")).read_text()))
         doc.walk(int(doc.root), "", frozenset())
+        doc.shown_by_use()
         lines += [f"{crate}: {x}" for x in sorted(doc.lines)]
         lines += [f"{crate}: foreign {p}" for p in sorted(doc.foreign())]
         summary.append(f"{crate}: {len(doc.lines)} lines; " + ", ".join(f"{k} {n}" for k, n in sorted(doc.stats.items())))
     return lines, summary
+
+
+RECORDED = Path("tools/stable-interface/recorded")
+
+
+def compiler_env(root):
+    """The environment that selects the recorded compiler, if another one is active."""
+    kept = root / RECORDED / "compiler.txt"
+    want = kept.read_text().strip() if kept.exists() else None
+    have = subprocess.run(["rustc", "--version"], capture_output=True, text=True, check=True).stdout.split()[1]
+    return {"RUSTUP_TOOLCHAIN": want} if want and want != have else {}
+
+
+def changes(old, new):
+    """What makes `new` differ from `old`: (breaking, new). A line that went is breaking; so is a new line that asks more of its user."""
+    gone, more = collections.Counter(old) - collections.Counter(new), collections.Counter(new) - collections.Counter(old)
+    asks = [x for x in more if x.endswith("{required}") or x.startswith("default ") and x.endswith("= required")]
+    breaking = ["- " + x for x in gone] + ["+ " + x for x in asks]
+    return sorted(breaking, key=lambda x: x[2:]), ["+ " + x for x in sorted(more) if x not in asks]
+
+
+def guide_paths(root):
+    """The library paths in the guide's Rust examples: {path: chapter}."""
+    out = {}
+
+    def each(prefix, tree):
+        """The paths of a `use` tree: a::{b, c::d}."""
+        m = re.match(r"(.*?)\{(.*)\}$", tree, re.S)
+        if not m:
+            yield prefix + tree.split(" as ")[0].strip()
+            return
+        depth, start = 0, 0
+        for i, c in enumerate(m[2] + ","):
+            depth += {"{": 1, "}": -1}.get(c, 0)
+            if c == "," and depth == 0:
+                if m[2][start:i].strip():
+                    yield from each(prefix + m[1].strip(), m[2][start:i].strip())
+                start = i + 1
+
+    for chapter in sorted((root / "docs/guide/src").glob("*.md")):
+        for block in re.findall(r"^```rust.*?\n(.*?)^```", chapter.read_text(), re.S | re.M):
+            block = re.sub(r"^# ", "", block, flags=re.M)
+            block = re.sub(r"//.*", "", block)
+            uses = re.findall(r"^\s*use ([\w:]+(?:\{.*?\})?(?:\*)?);", block, re.S | re.M)
+            for u in uses + re.findall(r"\b((?:numerical_relativity|numerical_relativity_gpu|roemer)::[\w:]+)", block):
+                for path in each("", u):
+                    if path.split("::")[0] in ("numerical_relativity", "numerical_relativity_gpu", "roemer"):
+                        out.setdefault(path, chapter.name)
+    return out
+
+
+def not_promised(root, rust):
+    """The guide's paths that the list of public Rust items does not hold."""
+    items = set()
+    for x in rust:
+        word, _, rest = x.split(": ", 1)[1].partition(" ")
+        rest = rest.strip()
+        if word == "use" and " = " in rest:
+            items.add(rest.split(" = ")[0])
+        elif word not in ("impl", "open", "foreign"):
+            items.add(re.match(r"\w+(?:::\w+)*", rest)[0])
+
+    def known(path):
+        path = re.sub(r"::(\*|self)?$", "", path)
+        return path in items or path.startswith("roemer::") and "numerical_relativity::" + path[8:] in items
+
+    return {p: c for p, c in guide_paths(root).items() if not known(p)}
+
+
+def check(root, lists):
+    """Compare with the recorded lists; the number of differences."""
+    total = 0
+    recorded = lists.get("rust") or (root / RECORDED / "rust.txt").read_text().splitlines()
+    for path, chapter in not_promised(root, recorded).items():
+        total += 1
+        print(f"guide: {chapter} uses {path}, which the list of public Rust items does not hold")
+    for k, new in lists.items():
+        kept = root / RECORDED / f"{k}.txt"
+        breaking, more = changes(kept.read_text().splitlines(), new)
+        total += len(breaking) + len(more)
+        for word, found in (("breaking", breaking), ("new", more)):
+            for x in found:
+                print(f"{k}: {word}: {x}")
+    if total:
+        print(f"\n{total} differences from {RECORDED}. If they are meant: name them in CHANGELOG.md (those called breaking under Breaking), then")
+        print("    python3 tools/stable-interface/inventory.py --record" + (" --rust" if "rust" in lists else ""))
+    return total
 
 
 def main():
@@ -369,17 +475,31 @@ def main():
     a.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
     a.add_argument("--out", type=Path)
     a.add_argument("--rust", action="store_true", help="also the public Rust items (needs cargo)")
+    a.add_argument("--check", action="store_true", help="compare with the recorded lists; 1 if they differ")
+    a.add_argument("--record", action="store_true", help="keep the present lists")
     a.add_argument("--jobs", type=int, default=2)
     a = a.parse_args()
     root = a.root.resolve()
     out = a.out or root / "target/stable-interface"
-    out.mkdir(parents=True, exist_ok=True)
     runs, parsed, listed = run_files(root)
     lists = {"runfiles": runs, "program": program(root), "formats": formats(root), "python": python(root)}
     summary = [f"{k}: {len(v)} lines" for k, v in lists.items()]
     if a.rust:
         lists["rust"], s = rust(root, a.jobs)
         summary += s
+    if a.record:
+        (root / RECORDED).mkdir(exist_ok=True)
+        for k, v in lists.items():
+            (root / RECORDED / f"{k}.txt").write_text("\n".join(v) + "\n")
+        if a.rust and not (root / RECORDED / "compiler.txt").exists():
+            (root / RECORDED / "compiler.txt").write_text(subprocess.run(["rustc", "--version"], capture_output=True, text=True, check=True).stdout.split()[1] + "\n")
+        print(f"recorded: {', '.join(lists)}")
+        return 0
+    if a.check:
+        found = check(root, lists)
+        if not found:
+            print(f"as recorded: {', '.join(f'{k} ({len(v)} lines)' for k, v in lists.items())}")
+        return 1 if found else 0
     differences = []
     builtin = "solver/src/run/registry/builtin.rs:"
     for table, const in (("grid", "GRID"), ("gauge", "GAUGE"), ("evolution", "EVOLUTION"), ("device", "DEVICE"), ("checkpoint", "CHECKPOINT"), ("fluid", "FLUID")):
@@ -389,11 +509,13 @@ def main():
         for k in sorted(known - accepted):
             differences.append(f"[{table}] {k}: listed by the registry, refused by the parser")
     lists["differences"], lists["summary"] = differences, summary
+    out.mkdir(parents=True, exist_ok=True)
     for k, v in lists.items():
         (out / f"{k}.txt").write_text("\n".join(v) + "\n")
     print("\n".join(summary + differences))
     print(f"written to {out}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

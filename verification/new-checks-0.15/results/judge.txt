@@ -1,0 +1,302 @@
+commit: 40c33a5c7ef76a819780946ae7e3c695bb44c922 2026-12-24T07:59:38+01:00
+started: 2026-12-24T08:00:27+01:00
+ended: 2026-12-24T09:26:17+01:00
+
+== 1  Robust stability, noise on flat space, with the option impose_algebraic_constraints
+1c   sample 0 z4c kappa 0 rho 1: E(10)/E(1)                                                      1.327  <= 1.5                   PASS
+1c   sample 0 z4c kappa 0 rho 2: E(10)/E(1)                                                      1.158  <= 1.5                   PASS
+1c   sample 0 z4c kappa 0 rho 4: E(10)/E(1)                                                      1.046  <= 1.5                   PASS
+1b   sample 0 z4c kappa 0: E(rho 1)/E(rho 2) at T = 10                                           3.515  2.5 to 7                 PASS
+1b   sample 0 z4c kappa 0: E(rho 2)/E(rho 4) at T = 10                                           4.159  2.5 to 7                 PASS
+1c   sample 0 z4c kappa 1 rho 1: E(10)/E(1)                                                       1.01  <= 2.6                   PASS
+1c   sample 0 z4c kappa 1 rho 2: E(10)/E(1)                                                     0.9294  <= 2.6                   PASS
+1c   sample 0 z4c kappa 1 rho 4: E(10)/E(1)                                                     0.7395  <= 2.6                   PASS
+1b   sample 0 z4c kappa 1: E(rho 1)/E(rho 2) at T = 10                                           3.253  2.5 to 7                 PASS
+1b   sample 0 z4c kappa 1: E(rho 2)/E(rho 4) at T = 10                                           4.954  2.5 to 7                 PASS
+1d   sample 0 z4c undamped rho 1                                                                  1000  finite to 1000           PASS
+1d   sample 0 z4c undamped rho 1: E(1000)/E(500)                                                 1.986  <= 3                     PASS
+1d   sample 0 z4c undamped rho 2                                                                  1000  finite to 1000           PASS
+1d   sample 0 z4c undamped rho 2: E(1000)/E(500)                                                  1.95  <= 3                     PASS
+1d   sample 0 z4c undamped rho 4                                                                  1000  finite to 1000           PASS
+1d   sample 0 z4c undamped rho 4: E(1000)/E(500)                                                0.7749  <= 3                     PASS
+1a   sample 0 ccz4 kappa 0 rho 1: error of g_xx at T = 9.5 to 10                              1.05e-09  <= 1.976e-09             PASS
+1c   sample 0 ccz4 kappa 0 rho 1: E(10)/E(1)                                                     1.327  <= 1.5                   PASS
+1a   sample 0 ccz4 kappa 0 rho 2: error of g_xx at T = 9.5 to 10                             2.986e-10  <= 5.16e-10              PASS
+1c   sample 0 ccz4 kappa 0 rho 2: E(10)/E(1)                                                     1.158  <= 1.5                   PASS
+1a   sample 0 ccz4 kappa 0 rho 4: error of g_xx at T = 9.5 to 10                             7.179e-11  <= 1.328e-10             PASS
+1c   sample 0 ccz4 kappa 0 rho 4: E(10)/E(1)                                                     1.046  <= 1.5                   PASS
+1b   sample 0 ccz4 kappa 0: E(rho 1)/E(rho 2) at T = 10                                          3.516  2.5 to 7                 PASS
+1b   sample 0 ccz4 kappa 0: E(rho 2)/E(rho 4) at T = 10                                           4.16  2.5 to 7                 PASS
+1a   sample 0 ccz4 kappa 1 rho 1: error of g_xx at T = 9.5 to 10                             5.969e-10  <= 2.2e-09               PASS
+1c   sample 0 ccz4 kappa 1 rho 1: E(10)/E(1)                                                    0.9814  <= 2.6                   PASS
+1a   sample 0 ccz4 kappa 1 rho 2: error of g_xx at T = 9.5 to 10                             1.801e-10  <= 5.78e-10              PASS
+1c   sample 0 ccz4 kappa 1 rho 2: E(10)/E(1)                                                    0.8325  <= 2.6                   PASS
+1a   sample 0 ccz4 kappa 1 rho 4: error of g_xx at T = 9.5 to 10                             3.713e-11  <= 1.466e-10             PASS
+1c   sample 0 ccz4 kappa 1 rho 4: E(10)/E(1)                                                    0.7079  <= 2.6                   PASS
+1b   sample 0 ccz4 kappa 1: E(rho 1)/E(rho 2) at T = 10                                          3.315  2.5 to 7                 PASS
+1b   sample 0 ccz4 kappa 1: E(rho 2)/E(rho 4) at T = 10                                           4.85  2.5 to 7                 PASS
+1d   sample 0 ccz4 undamped rho 1                                                                 1000  finite to 1000           PASS
+1d   sample 0 ccz4 undamped rho 1: E(1000)/E(500)                                                1.985  <= 3                     PASS
+1d   sample 0 ccz4 undamped rho 2                                                                 1000  finite to 1000           PASS
+1d   sample 0 ccz4 undamped rho 2: E(1000)/E(500)                                                1.986  <= 3                     PASS
+1d   sample 0 ccz4 undamped rho 4                                                                 1000  finite to 1000           PASS
+1d   sample 0 ccz4 undamped rho 4: E(1000)/E(500)                                                1.396  <= 3                     PASS
+1d   sample 0 z4c puncture gauge rho 1                                                            1000  finite to 1000           PASS
+1d   sample 0 z4c puncture gauge rho 1: H(1000)/H(10)                                        0.0008164  <= 1                     PASS
+1d   sample 0 z4c puncture gauge rho 2                                                            1000  finite to 1000           PASS
+1d   sample 0 z4c puncture gauge rho 2: H(1000)/H(10)                                         0.001029  <= 1                     PASS
+1d   sample 0 z4c puncture gauge rho 4                                                            1000  finite to 1000           PASS
+1d   sample 0 z4c puncture gauge rho 4: H(1000)/H(10)                                         0.003486  <= 1                     PASS
+1c   sample 1 z4c kappa 0 rho 1: E(10)/E(1)                                                        1.2  <= 1.5                   PASS
+1c   sample 1 z4c kappa 0 rho 2: E(10)/E(1)                                                      1.079  <= 1.5                   PASS
+1c   sample 1 z4c kappa 0 rho 4: E(10)/E(1)                                                      1.129  <= 1.5                   PASS
+1b   sample 1 z4c kappa 0: E(rho 1)/E(rho 2) at T = 10                                           3.235  2.5 to 7                 PASS
+1b   sample 1 z4c kappa 0: E(rho 2)/E(rho 4) at T = 10                                           4.367  2.5 to 7                 PASS
+1c   sample 1 z4c kappa 1 rho 1: E(10)/E(1)                                                     0.8085  <= 2.6                   PASS
+1c   sample 1 z4c kappa 1 rho 2: E(10)/E(1)                                                     0.8367  <= 2.6                   PASS
+1c   sample 1 z4c kappa 1 rho 4: E(10)/E(1)                                                     0.7906  <= 2.6                   PASS
+1b   sample 1 z4c kappa 1: E(rho 1)/E(rho 2) at T = 10                                           3.112  2.5 to 7                 PASS
+1b   sample 1 z4c kappa 1: E(rho 2)/E(rho 4) at T = 10                                           4.491  2.5 to 7                 PASS
+1d   sample 1 z4c undamped rho 1                                                                  1000  finite to 1000           PASS
+1d   sample 1 z4c undamped rho 1: E(1000)/E(500)                                                 1.919  <= 3                     PASS
+1d   sample 1 z4c undamped rho 2                                                                  1000  finite to 1000           PASS
+1d   sample 1 z4c undamped rho 2: E(1000)/E(500)                                                 1.963  <= 3                     PASS
+1d   sample 1 z4c undamped rho 4                                                                  1000  finite to 1000           PASS
+1d   sample 1 z4c undamped rho 4: E(1000)/E(500)                                                 1.542  <= 3                     PASS
+1a   sample 1 ccz4 kappa 0 rho 1: error of g_xx at T = 9.5 to 10                             1.035e-09  <= 1.976e-09             PASS
+1c   sample 1 ccz4 kappa 0 rho 1: E(10)/E(1)                                                       1.2  <= 1.5                   PASS
+1a   sample 1 ccz4 kappa 0 rho 2: error of g_xx at T = 9.5 to 10                             3.199e-10  <= 5.16e-10              PASS
+1c   sample 1 ccz4 kappa 0 rho 2: E(10)/E(1)                                                     1.079  <= 1.5                   PASS
+1a   sample 1 ccz4 kappa 0 rho 4: error of g_xx at T = 9.5 to 10                             7.364e-11  <= 1.328e-10             PASS
+1c   sample 1 ccz4 kappa 0 rho 4: E(10)/E(1)                                                     1.135  <= 1.5                   PASS
+1b   sample 1 ccz4 kappa 0: E(rho 1)/E(rho 2) at T = 10                                          3.236  2.5 to 7                 PASS
+1b   sample 1 ccz4 kappa 0: E(rho 2)/E(rho 4) at T = 10                                          4.344  2.5 to 7                 PASS
+1a   sample 1 ccz4 kappa 1 rho 1: error of g_xx at T = 9.5 to 10                             5.354e-10  <= 2.2e-09               PASS
+1c   sample 1 ccz4 kappa 1 rho 1: E(10)/E(1)                                                    0.7645  <= 2.6                   PASS
+1a   sample 1 ccz4 kappa 1 rho 2: error of g_xx at T = 9.5 to 10                             1.773e-10  <= 5.78e-10              PASS
+1c   sample 1 ccz4 kappa 1 rho 2: E(10)/E(1)                                                    0.7928  <= 2.6                   PASS
+1a   sample 1 ccz4 kappa 1 rho 4: error of g_xx at T = 9.5 to 10                             4.041e-11  <= 1.466e-10             PASS
+1c   sample 1 ccz4 kappa 1 rho 4: E(10)/E(1)                                                    0.7981  <= 2.6                   PASS
+1b   sample 1 ccz4 kappa 1: E(rho 1)/E(rho 2) at T = 10                                           3.02  2.5 to 7                 PASS
+1b   sample 1 ccz4 kappa 1: E(rho 2)/E(rho 4) at T = 10                                          4.387  2.5 to 7                 PASS
+1d   sample 1 ccz4 undamped rho 1                                                                 1000  finite to 1000           PASS
+1d   sample 1 ccz4 undamped rho 1: E(1000)/E(500)                                                1.926  <= 3                     PASS
+1d   sample 1 ccz4 undamped rho 2                                                                 1000  finite to 1000           PASS
+1d   sample 1 ccz4 undamped rho 2: E(1000)/E(500)                                                1.972  <= 3                     PASS
+1d   sample 1 ccz4 undamped rho 4                                                                 1000  finite to 1000           PASS
+1d   sample 1 ccz4 undamped rho 4: E(1000)/E(500)                                                2.241  <= 3                     PASS
+1d   sample 1 z4c puncture gauge rho 1                                                            1000  finite to 1000           PASS
+1d   sample 1 z4c puncture gauge rho 1: H(1000)/H(10)                                         0.001606  <= 1                     PASS
+1d   sample 1 z4c puncture gauge rho 2                                                            1000  finite to 1000           PASS
+1d   sample 1 z4c puncture gauge rho 2: H(1000)/H(10)                                         0.001728  <= 1                     PASS
+1d   sample 1 z4c puncture gauge rho 4                                                            1000  finite to 1000           PASS
+1d   sample 1 z4c puncture gauge rho 4: H(1000)/H(10)                                         0.004608  <= 1                     PASS
+1c   sample 2 z4c kappa 0 rho 1: E(10)/E(1)                                                      1.408  <= 1.5                   PASS
+1c   sample 2 z4c kappa 0 rho 2: E(10)/E(1)                                                      1.176  <= 1.5                   PASS
+1c   sample 2 z4c kappa 0 rho 4: E(10)/E(1)                                                      1.197  <= 1.5                   PASS
+1b   sample 2 z4c kappa 0: E(rho 1)/E(rho 2) at T = 10                                           4.212  2.5 to 7                 PASS
+1b   sample 2 z4c kappa 0: E(rho 2)/E(rho 4) at T = 10                                           3.473  2.5 to 7                 PASS
+1c   sample 2 z4c kappa 1 rho 1: E(10)/E(1)                                                     0.9921  <= 2.6                   PASS
+1c   sample 2 z4c kappa 1 rho 2: E(10)/E(1)                                                     0.7413  <= 2.6                   PASS
+1c   sample 2 z4c kappa 1 rho 4: E(10)/E(1)                                                     0.7516  <= 2.6                   PASS
+1b   sample 2 z4c kappa 1: E(rho 1)/E(rho 2) at T = 10                                           4.755  2.5 to 7                 PASS
+1b   sample 2 z4c kappa 1: E(rho 2)/E(rho 4) at T = 10                                           3.507  2.5 to 7                 PASS
+1d   sample 2 z4c undamped rho 1                                                                  1000  finite to 1000           PASS
+1d   sample 2 z4c undamped rho 1: E(1000)/E(500)                                                 1.977  <= 3                     PASS
+1d   sample 2 z4c undamped rho 2                                                                  1000  finite to 1000           PASS
+1d   sample 2 z4c undamped rho 2: E(1000)/E(500)                                                 1.888  <= 3                     PASS
+1d   sample 2 z4c undamped rho 4                                                                  1000  finite to 1000           PASS
+1d   sample 2 z4c undamped rho 4: E(1000)/E(500)                                                 2.018  <= 3                     PASS
+1a   sample 2 ccz4 kappa 0 rho 1: error of g_xx at T = 9.5 to 10                             1.165e-09  <= 1.976e-09             PASS
+1c   sample 2 ccz4 kappa 0 rho 1: E(10)/E(1)                                                     1.408  <= 1.5                   PASS
+1a   sample 2 ccz4 kappa 0 rho 2: error of g_xx at T = 9.5 to 10                             2.765e-10  <= 5.16e-10              PASS
+1c   sample 2 ccz4 kappa 0 rho 2: E(10)/E(1)                                                     1.175  <= 1.5                   PASS
+1a   sample 2 ccz4 kappa 0 rho 4: error of g_xx at T = 9.5 to 10                             7.978e-11  <= 1.328e-10             PASS
+1c   sample 2 ccz4 kappa 0 rho 4: E(10)/E(1)                                                     1.199  <= 1.5                   PASS
+1b   sample 2 ccz4 kappa 0: E(rho 1)/E(rho 2) at T = 10                                          4.213  2.5 to 7                 PASS
+1b   sample 2 ccz4 kappa 0: E(rho 2)/E(rho 4) at T = 10                                          3.466  2.5 to 7                 PASS
+1a   sample 2 ccz4 kappa 1 rho 1: error of g_xx at T = 9.5 to 10                               6.1e-10  <= 2.2e-09               PASS
+1c   sample 2 ccz4 kappa 1 rho 1: E(10)/E(1)                                                     0.908  <= 2.6                   PASS
+1a   sample 2 ccz4 kappa 1 rho 2: error of g_xx at T = 9.5 to 10                              1.33e-10  <= 5.78e-10              PASS
+1c   sample 2 ccz4 kappa 1 rho 2: E(10)/E(1)                                                    0.7004  <= 2.6                   PASS
+1a   sample 2 ccz4 kappa 1 rho 4: error of g_xx at T = 9.5 to 10                             3.977e-11  <= 1.466e-10             PASS
+1c   sample 2 ccz4 kappa 1 rho 4: E(10)/E(1)                                                    0.7617  <= 2.6                   PASS
+1b   sample 2 ccz4 kappa 1: E(rho 1)/E(rho 2) at T = 10                                          4.586  2.5 to 7                 PASS
+1b   sample 2 ccz4 kappa 1: E(rho 2)/E(rho 4) at T = 10                                          3.344  2.5 to 7                 PASS
+1d   sample 2 ccz4 undamped rho 1                                                                 1000  finite to 1000           PASS
+1d   sample 2 ccz4 undamped rho 1: E(1000)/E(500)                                                1.973  <= 3                     PASS
+1d   sample 2 ccz4 undamped rho 2                                                                 1000  finite to 1000           PASS
+1d   sample 2 ccz4 undamped rho 2: E(1000)/E(500)                                                2.002  <= 3                     PASS
+1d   sample 2 ccz4 undamped rho 4                                                                 1000  finite to 1000           PASS
+1d   sample 2 ccz4 undamped rho 4: E(1000)/E(500)                                                2.388  <= 3                     PASS
+1d   sample 2 z4c puncture gauge rho 1                                                            1000  finite to 1000           PASS
+1d   sample 2 z4c puncture gauge rho 1: H(1000)/H(10)                                         0.001543  <= 1                     PASS
+1d   sample 2 z4c puncture gauge rho 2                                                            1000  finite to 1000           PASS
+1d   sample 2 z4c puncture gauge rho 2: H(1000)/H(10)                                         0.001318  <= 1                     PASS
+1d   sample 2 z4c puncture gauge rho 4                                                            1000  finite to 1000           PASS
+1d   sample 2 z4c puncture gauge rho 4: H(1000)/H(10)                                         0.006386  <= 1                     PASS
+  -> PASSED WITH THIS OPTION (impose_algebraic_constraints; off by default)
+
+== 1' The same without the option, sample 0: the old check with this code, reported
+1c   default z4c kappa 0 rho 1: E(10)/E(1)                                                       1.628  <= 1.5                   (missed; reported, not counted)
+1c   default z4c kappa 0 rho 2: E(10)/E(1)                                                       1.327  <= 1.5                   (pass; reported, not counted)
+1c   default z4c kappa 0 rho 4: E(10)/E(1)                                                       1.245  <= 1.5                   (pass; reported, not counted)
+1b   default z4c kappa 0: E(rho 1)/E(rho 2) at T = 10                                            3.697  2.5 to 7                 (pass; reported, not counted)
+1b   default z4c kappa 0: E(rho 2)/E(rho 4) at T = 10                                            4.325  2.5 to 7                 (pass; reported, not counted)
+1c   default z4c kappa 1 rho 1: E(10)/E(1)                                                       2.442  <= 2.6                   (pass; reported, not counted)
+1c   default z4c kappa 1 rho 2: E(10)/E(1)                                                       1.719  <= 2.6                   (pass; reported, not counted)
+1c   default z4c kappa 1 rho 4: E(10)/E(1)                                                       1.403  <= 2.6                   (pass; reported, not counted)
+1b   default z4c kappa 1: E(rho 1)/E(rho 2) at T = 10                                            4.492  2.5 to 7                 (pass; reported, not counted)
+1b   default z4c kappa 1: E(rho 2)/E(rho 4) at T = 10                                            4.807  2.5 to 7                 (pass; reported, not counted)
+1d   default z4c undamped rho 1                                                                   1000  finite to 1000           (pass; reported, not counted)
+1d   default z4c undamped rho 1: E(1000)/E(500)                                                  10.69  <= 3                     (missed; reported, not counted)
+1d   default z4c undamped rho 2                                                                   1000  finite to 1000           (pass; reported, not counted)
+1d   default z4c undamped rho 2: E(1000)/E(500)                                                   11.5  <= 3                     (missed; reported, not counted)
+1d   default z4c undamped rho 4                                                                   1000  finite to 1000           (pass; reported, not counted)
+1d   default z4c undamped rho 4: E(1000)/E(500)                                                  10.59  <= 3                     (missed; reported, not counted)
+1a   default ccz4 kappa 0 rho 1: error of g_xx at T = 9.5 to 10                              1.361e-09  <= 1.976e-09             (pass; reported, not counted)
+1c   default ccz4 kappa 0 rho 1: E(10)/E(1)                                                      1.628  <= 1.5                   (missed; reported, not counted)
+1a   default ccz4 kappa 0 rho 2: error of g_xx at T = 9.5 to 10                              3.681e-10  <= 5.16e-10              (pass; reported, not counted)
+1c   default ccz4 kappa 0 rho 2: E(10)/E(1)                                                      1.326  <= 1.5                   (pass; reported, not counted)
+1a   default ccz4 kappa 0 rho 4: error of g_xx at T = 9.5 to 10                              8.525e-11  <= 1.328e-10             (pass; reported, not counted)
+1c   default ccz4 kappa 0 rho 4: E(10)/E(1)                                                      1.247  <= 1.5                   (pass; reported, not counted)
+1b   default ccz4 kappa 0: E(rho 1)/E(rho 2) at T = 10                                           3.698  2.5 to 7                 (pass; reported, not counted)
+1b   default ccz4 kappa 0: E(rho 2)/E(rho 4) at T = 10                                           4.318  2.5 to 7                 (pass; reported, not counted)
+1a   default ccz4 kappa 1 rho 1: error of g_xx at T = 9.5 to 10                              1.372e-09  <= 2.2e-09               (pass; reported, not counted)
+1c   default ccz4 kappa 1 rho 1: E(10)/E(1)                                                      2.116  <= 2.6                   (pass; reported, not counted)
+1a   default ccz4 kappa 1 rho 2: error of g_xx at T = 9.5 to 10                              3.037e-10  <= 5.78e-10              (pass; reported, not counted)
+1c   default ccz4 kappa 1 rho 2: E(10)/E(1)                                                      1.414  <= 2.6                   (pass; reported, not counted)
+1a   default ccz4 kappa 1 rho 4: error of g_xx at T = 9.5 to 10                               6.62e-11  <= 1.466e-10             (pass; reported, not counted)
+1c   default ccz4 kappa 1 rho 4: E(10)/E(1)                                                      1.258  <= 2.6                   (pass; reported, not counted)
+1b   default ccz4 kappa 1: E(rho 1)/E(rho 2) at T = 10                                           4.517  2.5 to 7                 (pass; reported, not counted)
+1b   default ccz4 kappa 1: E(rho 2)/E(rho 4) at T = 10                                           4.588  2.5 to 7                 (pass; reported, not counted)
+1d   default ccz4 undamped rho 1                                                                  1000  finite to 1000           (pass; reported, not counted)
+1d   default ccz4 undamped rho 1: E(1000)/E(500)                                                 10.93  <= 3                     (missed; reported, not counted)
+1d   default ccz4 undamped rho 2                                                                  1000  finite to 1000           (pass; reported, not counted)
+1d   default ccz4 undamped rho 2: E(1000)/E(500)                                                  11.9  <= 3                     (missed; reported, not counted)
+1d   default ccz4 undamped rho 4                                                                  1000  finite to 1000           (pass; reported, not counted)
+1d   default ccz4 undamped rho 4: E(1000)/E(500)                                                 10.78  <= 3                     (missed; reported, not counted)
+1d   default z4c puncture gauge rho 1                                                             1000  finite to 1000           (pass; reported, not counted)
+1d   default z4c puncture gauge rho 1: H(1000)/H(10)                                          0.001572  <= 1                     (pass; reported, not counted)
+1d   default z4c puncture gauge rho 2                                                             1000  finite to 1000           (pass; reported, not counted)
+1d   default z4c puncture gauge rho 2: H(1000)/H(10)                                         0.0009516  <= 1                     (pass; reported, not counted)
+1d   default z4c puncture gauge rho 4                                                             1000  finite to 1000           (pass; reported, not counted)
+1d   default z4c puncture gauge rho 4: H(1000)/H(10)                                          0.003191  <= 1                     (pass; reported, not counted)
+
+== 2  Gowdy, collapsing, old marks for the solver's Z4c and CCZ4; the paper's own system as an explanation
+2a   solver's z4c rho 1                                                                           1000  finite to 1000           PASS
+2a   solver's z4c rho 2                                                                           1000  finite to 1000           PASS
+2a   solver's z4c rho 4                                                                           1000  finite to 1000           PASS
+2b   solver's z4c rho 1: error of g_xx / paper's, late maximum                                   2.212  <= 2                     MISSED
+2b   solver's z4c rho 2: error of g_xx / paper's, late maximum                                   2.407  <= 2                     MISSED
+2b   solver's z4c rho 4: error of g_xx / paper's, late maximum                                   2.396  <= 2                     MISSED
+2c   solver's z4c: order of the late maximum, rho 2 to 4                                         3.977  3.5 to 4.5               (pass; explanation, not counted)
+2b   solver's z4c rho 1: error of g_xx / paper's, whole maximum                                   1.98  <= 2                     PASS
+2b   solver's z4c rho 2: error of g_xx / paper's, whole maximum                                  2.365  <= 2                     MISSED
+2b   solver's z4c rho 4: error of g_xx / paper's, whole maximum                                  2.572  <= 2                     MISSED
+2a   solver's ccz4 rho 1                                                                          1000  finite to 1000           PASS
+2a   solver's ccz4 rho 2                                                                          1000  finite to 1000           PASS
+2a   solver's ccz4 rho 4                                                                          1000  finite to 1000           PASS
+2b   solver's ccz4 rho 1: error of g_xx / paper's, late maximum                                  1.379  <= 2                     PASS
+2b   solver's ccz4 rho 2: error of g_xx / paper's, late maximum                                  1.355  <= 2                     PASS
+2b   solver's ccz4 rho 4: error of g_xx / paper's, late maximum                                  1.338  <= 2                     PASS
+2c   solver's ccz4: order of the late maximum, rho 2 to 4                                        3.974  3.5 to 4.5               PASS
+2b   solver's ccz4 rho 1: error of g_xx / paper's, whole maximum                                 1.315  <= 2                     PASS
+2b   solver's ccz4 rho 2: error of g_xx / paper's, whole maximum                                 1.292  <= 2                     PASS
+2b   solver's ccz4 rho 4: error of g_xx / paper's, whole maximum                                 1.278  <= 2                     PASS
+2a   paper's Z4c, Theta damped at 2 kappa alpha rho 1                                             1000  finite to 1000           (pass; explanation, not counted)
+2a   paper's Z4c, Theta damped at 2 kappa alpha rho 2                                             1000  finite to 1000           (pass; explanation, not counted)
+2a   paper's Z4c, Theta damped at 2 kappa alpha rho 4                                             1000  finite to 1000           (pass; explanation, not counted)
+2b   paper's Z4c, Theta damped at 2 kappa alpha rho 1: error of g_xx / paper's, late maximum        1.317  <= 2                     (pass; explanation, not counted)
+2b   paper's Z4c, Theta damped at 2 kappa alpha rho 2: error of g_xx / paper's, late maximum        1.299  <= 2                     (pass; explanation, not counted)
+2b   paper's Z4c, Theta damped at 2 kappa alpha rho 4: error of g_xx / paper's, late maximum        1.351  <= 2                     (pass; explanation, not counted)
+2c   paper's Z4c, Theta damped at 2 kappa alpha: order of the late maximum, rho 2 to 4           3.914  3.5 to 4.5               (pass; explanation, not counted)
+2b   paper's Z4c, Theta damped at 2 kappa alpha rho 1: error of g_xx / paper's, whole maximum        1.274  <= 2                     (pass; explanation, not counted)
+2b   paper's Z4c, Theta damped at 2 kappa alpha rho 2: error of g_xx / paper's, whole maximum        1.227  <= 2                     (pass; explanation, not counted)
+2b   paper's Z4c, Theta damped at 2 kappa alpha rho 4: error of g_xx / paper's, whole maximum        1.195  <= 2                     (pass; explanation, not counted)
+2a   paper's Z4c, Theta damped at 1 kappa alpha rho 1                                             1000  finite to 1000           (pass; explanation, not counted)
+2a   paper's Z4c, Theta damped at 1 kappa alpha rho 2                                             1000  finite to 1000           (pass; explanation, not counted)
+2a   paper's Z4c, Theta damped at 1 kappa alpha rho 4                                             1000  finite to 1000           (pass; explanation, not counted)
+2b   paper's Z4c, Theta damped at 1 kappa alpha rho 1: error of g_xx / paper's, late maximum        1.643  <= 2                     (pass; explanation, not counted)
+2b   paper's Z4c, Theta damped at 1 kappa alpha rho 2: error of g_xx / paper's, late maximum        1.671  <= 2                     (pass; explanation, not counted)
+2b   paper's Z4c, Theta damped at 1 kappa alpha rho 4: error of g_xx / paper's, late maximum        1.655  <= 2                     (pass; explanation, not counted)
+2c   paper's Z4c, Theta damped at 1 kappa alpha: order of the late maximum, rho 2 to 4           3.984  3.5 to 4.5               (pass; explanation, not counted)
+2b   paper's Z4c, Theta damped at 1 kappa alpha rho 1: error of g_xx / paper's, whole maximum        1.397  <= 2                     (pass; explanation, not counted)
+2b   paper's Z4c, Theta damped at 1 kappa alpha rho 2: error of g_xx / paper's, whole maximum        1.362  <= 2                     (pass; explanation, not counted)
+2b   paper's Z4c, Theta damped at 1 kappa alpha rho 4: error of g_xx / paper's, whole maximum        1.336  <= 2                     (pass; explanation, not counted)
+  -> FAILED (5 of 19 marks missed)
+
+== 3  Gowdy, expanding, with the option divide_by_lapse, old marks
+3a   solver's z4c rho 2: error of g_xx at t = 5 / paper's                                       0.4443  <= 2                     PASS
+3a   solver's z4c rho 4: error of g_xx at t = 5 / paper's                                       0.4596  <= 2                     PASS
+3a   solver's z4c rho 2: error of g_xx at t = 10 / paper's                                      0.1168  <= 2                     PASS
+3a   solver's z4c rho 4: error of g_xx at t = 10 / paper's                                      0.1086  <= 2                     PASS
+3b   solver's z4c: order at t = 5, rho 2 to 4                                                    3.975  3.5 to 4.5               PASS
+3c   solver's z4c rho 1: ends at t                                                                  37  >= 18                    PASS
+3c   solver's z4c rho 2: ends at t                                                                  37  >= 23                    PASS
+3c   solver's z4c rho 4: ends at t                                                                  38  >= 24                    PASS
+3a   solver's ccz4 rho 2: error of g_xx at t = 5 / paper's                                       1.537  <= 2                     PASS
+3a   solver's ccz4 rho 4: error of g_xx at t = 5 / paper's                                       1.605  <= 2                     PASS
+3a   solver's ccz4 rho 2: error of g_xx at t = 10 / paper's                                      1.462  <= 2                     PASS
+3a   solver's ccz4 rho 4: error of g_xx at t = 10 / paper's                                      1.277  <= 2                     PASS
+3b   solver's ccz4: order at t = 5, rho 2 to 4                                                   3.964  3.5 to 4.5               PASS
+3c   solver's ccz4 rho 1: ends at t                                                                 33  >= 36                    MISSED
+3c   solver's ccz4 rho 2: ends at t                                                                 30  >= 23                    PASS
+3c   solver's ccz4 rho 4: ends at t                                                                 35  >= 25                    PASS
+3a   paper's Z4c, Theta damped at 2 kappa alpha rho 2: error of g_xx at t = 5 / paper's           1.54  <= 2                     PASS
+3a   paper's Z4c, Theta damped at 2 kappa alpha rho 4: error of g_xx at t = 5 / paper's          1.612  <= 2                     PASS
+3a   paper's Z4c, Theta damped at 2 kappa alpha rho 2: error of g_xx at t = 10 / paper's         1.545  <= 2                     PASS
+3a   paper's Z4c, Theta damped at 2 kappa alpha rho 4: error of g_xx at t = 10 / paper's         1.543  <= 2                     PASS
+3b   paper's Z4c, Theta damped at 2 kappa alpha: order at t = 5, rho 2 to 4                      3.958  3.5 to 4.5               PASS
+3c   paper's Z4c, Theta damped at 2 kappa alpha rho 1: ends at t                                    20  >= 18                    PASS
+3c   paper's Z4c, Theta damped at 2 kappa alpha rho 2: ends at t                                    25  >= 23                    PASS
+3c   paper's Z4c, Theta damped at 2 kappa alpha rho 4: ends at t                                    30  >= 24                    PASS
+3a   paper's Z4c, Theta damped at 1 kappa alpha rho 2: error of g_xx at t = 5 / paper's          1.745  <= 2                     PASS
+3a   paper's Z4c, Theta damped at 1 kappa alpha rho 4: error of g_xx at t = 5 / paper's          1.829  <= 2                     PASS
+3a   paper's Z4c, Theta damped at 1 kappa alpha rho 2: error of g_xx at t = 10 / paper's          1.95  <= 2                     PASS
+3a   paper's Z4c, Theta damped at 1 kappa alpha rho 4: error of g_xx at t = 10 / paper's         1.971  <= 2                     PASS
+3b   paper's Z4c, Theta damped at 1 kappa alpha: order at t = 5, rho 2 to 4                      3.955  3.5 to 4.5               PASS
+3c   paper's Z4c, Theta damped at 1 kappa alpha rho 1: ends at t                                    16  >= 18                    MISSED
+3c   paper's Z4c, Theta damped at 1 kappa alpha rho 2: ends at t                                    23  >= 23                    PASS
+3c   paper's Z4c, Theta damped at 1 kappa alpha rho 4: ends at t                                    27  >= 24                    PASS
+  -> FAILED (2 of 32 marks missed)
+
+== 4  Gauge wave in the puncture gauge against the independent solution, plain wave
+4a   A = 0.07: reference, N against 2N points, of the wave                                   2.167e-07  <= 0.001                 PASS
+4a   A = 0.07: reference, change of its conserved integral                                    4.36e-11  <= 1e-06                 PASS
+4b   A = 0.07: difference of the lapse at rho 4 to T = 120, of the wave                        0.01615  <= 0.02                  PASS
+4c   A = 0.07: order of that difference, rho 2 to 4                                              3.747  3.5 to 4.5               PASS
+4b   A = 0.07: the same at rho 1                                                                0.5859  <= 0.02                  (missed; reported, not counted)
+4a   A = 0.06: reference, N against 2N points, of the wave                                   2.253e-07  <= 0.001                 PASS
+4a   A = 0.06: reference, change of its conserved integral                                   4.359e-11  <= 1e-06                 PASS
+4b   A = 0.06: difference of the lapse at rho 4 to T = 166, of the wave                        0.03233  <= 0.02                  MISSED
+4c   A = 0.06: order of that difference, rho 2 to 4                                              3.469  3.5 to 4.5               MISSED
+4b   A = 0.06: the same at rho 1                                                                0.7862  <= 0.02                  (missed; reported, not counted)
+4a   A = 0.08: reference, N against 2N points, of the wave                                   1.323e-07  <= 0.001                 PASS
+4a   A = 0.08: reference, change of its conserved integral                                   3.998e-11  <= 1e-06                 PASS
+4b   A = 0.08: difference of the lapse at rho 4 to T = 92, of the wave                         0.01146  <= 0.02                  PASS
+4c   A = 0.08: order of that difference, rho 2 to 4                                              3.707  3.5 to 4.5               PASS
+4b   A = 0.08: the same at rho 1                                                                0.4133  <= 0.02                  (missed; reported, not counted)
+  -> FAILED (2 of 12 marks missed)
+     by amplitude: 0.07: passed, 0.06: failed, 0.08: passed (all three decide together)
+
+== 4  Gauge wave in the puncture gauge against the independent solution, shifted wave
+4a   A = 0.07: reference, N against 2N points, of the wave                                   1.901e-07  <= 0.001                 PASS
+4a   A = 0.07: reference, change of its conserved integral                                    8.72e-11  <= 1e-06                 PASS
+4b   A = 0.07: difference of the lapse at rho 4 to T = 120, of the wave                        0.02398  <= 0.02                  MISSED
+4c   A = 0.07: order of that difference, rho 2 to 4                                              3.842  3.5 to 4.5               PASS
+4b   A = 0.07: the same at rho 1                                                                 1.068  <= 0.02                  (missed; reported, not counted)
+4a   A = 0.06: reference, N against 2N points, of the wave                                   3.634e-07  <= 0.001                 PASS
+4a   A = 0.06: reference, change of its conserved integral                                   9.081e-11  <= 1e-06                 PASS
+4b   A = 0.06: difference of the lapse at rho 4 to T = 166, of the wave                        0.04347  <= 0.02                  MISSED
+4c   A = 0.06: order of that difference, rho 2 to 4                                              3.572  3.5 to 4.5               PASS
+4b   A = 0.06: the same at rho 1                                                                 1.418  <= 0.02                  (missed; reported, not counted)
+4a   A = 0.08: reference, N against 2N points, of the wave                                   1.938e-07  <= 0.001                 PASS
+4a   A = 0.08: reference, change of its conserved integral                                   9.086e-11  <= 1e-06                 PASS
+4b   A = 0.08: difference of the lapse at rho 4 to T = 92, of the wave                         0.01843  <= 0.02                  PASS
+4c   A = 0.08: order of that difference, rho 2 to 4                                              3.826  3.5 to 4.5               PASS
+4b   A = 0.08: the same at rho 1                                                                 1.045  <= 0.02                  (missed; reported, not counted)
+  -> FAILED (2 of 12 marks missed)
+     by amplitude: 0.07: failed, 0.06: failed, 0.08: passed (all three decide together)
+
+The old checks stay failed beside these. PLAN.md says what each new verdict may be called.

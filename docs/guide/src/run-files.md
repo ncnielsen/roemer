@@ -24,7 +24,8 @@ spacing = 0.5            # coarsest spacing
 points = 49              # per side; n ≡ 1 (mod 4) when levels > 1
 levels = 3               # nested boxes, spacing halved each
 centre = [0.0, 0.0, 0.0] # all levels are centred here
-boundary = "radiative"   # or "periodic": for cosmology, and for one grid without stars of fluid
+boundary = "radiative"   # or "periodic": for cosmology, and for one grid without stars of fluid; it repeats after
+                         # points × spacing along each axis, and lies about `centre` (in cosmology it goes from 0 on)
 follow = 1               # optional: refined boxes follow puncture 1, or "mean" (the punctures' mean)
 follow_from = 1          # refined levels from this one on move (1 = every refined level; the coarsest never moves)
 # or, for several black holes: one chain of boxes per puncture (instead of follow)
@@ -71,15 +72,22 @@ courant = 0.25           # dt = courant × spacing (coarsest level)
 dissipation = 0.1        # a black hole needs at least 10 cells per mass, or it can start to move by itself (below)
 # dissipation_shift_weight = "8/3"   # optional: dissipation σ₀ + c_p|βⁱ| along xⁱ (below); off when not given
 formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc" or "bssn"
+# dissipation_weight = "sqrt-chi"      # optional: the dissipation times √χ at each point (below); "one" when not given
+# impose_algebraic_constraints = true   # optional: det γ̃ = 1 and tr Ã = 0 after every step (below); false when not given
+# ricci_gamma = "from-metric"   # optional, z4c only: the published form of one term of the Ricci tensor (below); "evolved" when not given
 
 [evolution.damping]      # the Z4 formulations' constraint damping (none with bssn)
 kappa1 = 0.02
 kappa2 = 0.0
+divide_by_lapse = false  # true: κ₁/α in the place of κ₁ (below)
 
 [device]                 # where the run is computed; not part of the run's identity: a checkpoint resumes on either
 kind = "cpu"             # or "gpu": computationally equivalent results, through roemer
 # ram_expansion = "auto"   # RAM expansion (gpu, stars on refinement trees): work arrays pooled, coarse boxes in host memory if needed
 # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
+# gpus = 2               # black holes, boson and Proca stars, light, cosmology, stars on refinement trees: the first two cards; "all"; or a list, [0, 1]; default 1
+# computers = ["192.168.1.2:4040"] # ... and the cards of another computer, where `roemer assist` listens
+# machine = "ours.toml"  # ... numbers of the cards given instead of measured (see GPU and RAM expansion)
 
 [checkpoint]             # optional; not part of the run's identity either
 keep_last = false        # true: a completed run keeps a checkpoint at t_end, to continue it later (below)
@@ -99,16 +107,16 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 
 | Observer | Keys (defaults) | Columns |
 |---|---|---|
-| `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms; [exactly 0 means that the shell held no point](validation.md#constraints-exactly-zero), as the default shell does with two stars |
-| `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z; for two boson stars in the adjusted superposition also M_ADM_f, the mass with respect to the constant (not δ) to which their metric tends far away. Both carry a finite-radius error O(M/R). Keep the sphere [at least 4 cells from the face](validation.md#spheres-near-a-face) |
+| `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms over the points of that one level with r_in < r ≤ r_out, four points or more from its faces: an `r_out` beyond them covers only the part inside, and the log says so. A shell without a point is refused. In a periodic box (without cosmology) the norms are over every point, and there are no `r_in` and `r_out`; the observers of the field far away (`adm`, `psi4`, `waves`) are refused there, since the box's sources repeat in every direction, and a tracked hole or star is not followed across a face. The shell lies about the middle of the level's first box and moves with it: on a level with one box per hole or star that is the first one's in the run file (star 1; the log says so), and the merged box once they have merged. In a run of one star of fluid it does so where the star's box follows it (`[grid] follow` or `[grid.chains]`); where the boxes stand still it lies about the grid's `centre` |
+| `adm` | `radius` (0.8 × the coarsest half-width; at most, and by default no more than, 4 cells from its face), `n_theta` (16) | t, M_ADM, J_z; for two boson stars in the adjusted superposition also M_ADM_f, the mass with respect to the constant (not δ) to which their metric tends far away. Both carry a finite-radius error O(M/R) |
 | `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6); for a common horizon also `max_separation` (3 total masses), `retry_shrink` (off); for stars on refined levels `fast_below_lapse` (0.3) and `fast_every` (`every`/4, at least one coarse step): the cadence once the lapse at the centre is below the first | t, M_irr, mean_radius, residual, J_x, J_y, J_z (quasi-local angular momentum with the coordinate rotation vectors), M_H (Christodoulou mass), chi (dimensionless spin), J_akv (angular momentum with the approximate Killing vector, valid also for distorted horizons and coordinates), lambda_akv (the AKV's eigenvalue times R²: 0 for an exact Killing vector, 4 for the first non-Killing mode of a round sphere), M_2, M_3, M_4, J_2, J_3, J_4 (the horizon's mass and spin multipoles, Ashtekar et al. 2004; for Kerr these are the horizon's, not the field multipoles M(ia)ⁿ); in a star run instead t, M_irr, mean_radius, residual, rest_mass_outside |
 | `track` | — | t, x, y, z of each puncture (moved along −β); in a run of stars on refined levels, of each star (its centre of rest mass) |
-| `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad; Ψ₄ is [too large by (1 + M/2r)⁴](validation.md#psi4-finite-radius), E_rad by the square of that. Keep the sphere [at least 6 cells from the face](validation.md#spheres-near-a-face) |
-| `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it; they are [too large by (1 + M/2r)⁴](validation.md#psi4-finite-radius). Keep each sphere [at least 6 cells inside its box](validation.md#spheres-near-a-face) |
+| `psi4` | `radius` (0.8 × the coarsest half-width; at most, and by default no more than, 6 cells from its face), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad, all at [finite radius](validation.md#psi4-finite-radius) |
+| `waves` | `radii` (one, as `psi4`), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it with 6 cells to spare (nearer to a box's face there is no Ψ₄), at [finite radius](validation.md#psi4-finite-radius) |
 | `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c (ρ and α at the grid centre; on refined levels from the finest box there, the rest mass summed over all levels) |
 | `tracers` | (star runs) one of `count` (tracers placed by rest mass, among cells with ρ > `rho_min`, default 100 ρ_atm), `points` with `box_min` and `box_max` (a lattice, optionally only where ρ > `rho_min`) or `positions` ([[x, y, z], …]); `integrate_every` (1: every coarse step), `unbound` ("bernoulli": −h u_t > 1, or "geodesic": −u_t > 1) | series `tracers`: t, moving, left, excised, unbound, unbound_mass (the count unbound times each tracer's rest mass, when placed by mass); and one series per tracer, `tracers_0001`, …: t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status (0 moving, 1 left the grid, 2 excised). [Neutron stars](fluids.md#tracer-particles) explains them |
 | `magnetic` | (star runs with `[fluid] mhd = true`) none | series `magnetic`: t, E_mag (½∫ W b² √γ d³x), divB_max and divB_L2 (the discrete ∇·B̃ over the composite grid), B_max (largest √(B_i B^i)). [Magnetic fields](magnetic-fields.md) |
-| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`; with `[fluid] mhd = true` the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells' ∇·B̃); boson and Proca stars `phi_re`, `phi_im`, `abs_phi`; scalar–Gauss–Bonnet runs `phi` and `alpha` only), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView and VisIt, or a plane for visualisations: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a visualisation: [Output reference](outputs.md#3d-output-and-visualisations-the-fields-observer); `roemer check` reports the disk space |
+| `fields` | `fields` (["alpha", "chi", "K", "H"], star runs also "rho"; also Ψ₄ as `psi4_re`, `psi4_im`; with `[fluid] mhd = true` the field as `B` (B^i), `b2` (b², twice the magnetic pressure) and `divB` (the cells' ∇·B̃); boson and Proca stars `phi_re`, `phi_im`, `abs_phi`; scalar–Gauss–Bonnet runs `phi` and `alpha` only), `levels` ("all", or a list such as [1, 3]), `stride` (1: every point), `precision` ("double" or "single"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre; it must meet one of the levels) | 3D data for ParaView and VisIt, or a plane for visualisations: `<name>_fields.xmf` (XDMF) and one HDF5 file per output in `<name>_fields/`, every refinement box a block of its own; in `<name>.h5` the series t, blocks and `fields_blocks`. Fields, files, how to open them and how to make a visualisation: [Output reference](outputs.md#3d-output-and-visualisations-the-fields-observer); `roemer check` reports the disk space |
 | `noether` | — (boson-star and Proca-star runs) | boson stars: t, N (the boson number, the Noether charge of the complex scalar field, summed over all boxes), max_abs_phi (the largest \|φ\| on the finest level); Proca stars: t, Q (the Noether charge of the Proca field), max_abs_Phi (the largest \|Φ\|, the scalar potential, on the finest level) |
 
 **A neutron star** (`kind = "tov"`, one level) is a polytropic TOV star p = K ρ^Γ, evolved as a Γ-law perfect
@@ -176,8 +184,8 @@ p_cut = 0.4              # P_cut as a fraction of the star's central pressure (d
 xi = 6.0                 # the generalized Lorenz gauge's damping, 1/length (default 1.5/Δt of the coarsest level)
 w_max = 10.0             # IllinoisGRMHD's Lorentz factor cap after the recovery (default 10; 0: none)
 p_limits = true          # IllinoisGRMHD's 0.9 P_cold <= p (and p <= 100 P_cold at low density; default true)
-a_outer = "extrapolate"  # level 0's ghost A_i, Φ̃: "extrapolate" linearly (default, as IllinoisGRMHD) or "fixed";
-                         # both leave a spurious field there: keep the matter far from the boundary (Magnetic fields)
+a_outer = "extrapolate"  # level 0's ghost A_i, Φ̃: "extrapolate" linearly (default, as IllinoisGRMHD), "gradient" or "fixed";
+                         # all but "gradient" leave a spurious field there (Magnetic fields)
 ```
 
 `[fluid] mhd = true` adds a magnetic field kept divergence-free to round-off: the vector potential on
@@ -247,8 +255,8 @@ weak_equilibrium = true  # where equilibration is faster than the step, the blac
 [[observe]]
 kind = "neutrinos"       # t, then per radius r: r<r>_L_nue, _L_anue, _L_nux (erg/s), _N_… (1/s), _E_… (MeV); m1_fallbacks, m1_failures
 every = 1.0
-radii = [50.0, 100.0]    # default: 0.8 of the coarsest half-width
-n_theta = 16             # rings of the sphere's quadrature (default 16)
+radii = [50.0, 100.0]    # inside the coarsest level (default: 0.8 of its half-width); not with the leakage
+n_theta = 16             # rings of the sphere's quadrature (default 16); not with the leakage
 ```
 
 With M1 the `fields` observer can also write `nu_E` and `nu_flux_factor`. `roemer check` describes the scheme and
@@ -381,7 +389,7 @@ k_star = 20.0                    # its peak k⋆
 seed = 1                         # the realization (default 1)
 [cosmology]                      # optional
 mu_l = 4.0                       # μ_L of ∂_τα = ℋ_ref α − μ_L a_ref α (K − K_ref) (default 4)
-hubble_courant = 0.01            # C_H of Δτ = min(C_CFL Δx, C_H/ℋ_ref) (default 0.01)
+hubble_courant = 0.01            # C_H of Δτ = min(C_CFL Δx, C_H/ℋ_ref) (default 0.01); `roemer check` warns when it is too large
 exterior = "periodic"            # or "flrw": the outer three layers held at the exact background (processor only)
 [evolution]
 t_end = 6.283185307179586        # the final conformal time τ
@@ -428,7 +436,7 @@ rho_atm = 1e-11
 **The formulation:** `[evolution] formulation` = `"z4c"` (default), `"ccz4"`, `"z4cc"` or `"bssn"`, as in the
 [benchmarks](benchmarks.md), with the constraint damping `[evolution.damping] kappa1` (0.02) and `kappa2` (0). BSSN is
 there to compare with published runs that used it (see [black holes](black-holes.md#bssn)). It has no Θ and so no
-constraint damping, which is why a run file with `formulation = "bssn"` can't also set `kappa1` or `kappa2`: you'd
+constraint damping, which is why a run file with `formulation = "bssn"` can't also set `kappa1`, `kappa2` or `divide_by_lapse`, nor `ricci_gamma`: you'd
 get an error rather than a setting that silently does nothing. Two more values are systems of their own, with their own
 tables and an excised black hole: `"gh"` ([the generalized harmonic formulation](generalized-harmonic.md)) and `"sgb"`
 ([scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md)).
@@ -472,7 +480,7 @@ moved); without it, a binary gets boxes around both black holes from the χ crit
 On the GPU the regrid goes through the processor (the state is copied to the processor at every regrid and back
 when the boxes changed); stepping stays on the GPU and the results are computationally equivalent to the processor's.
 
-**GPU.** `[device] kind = "gpu"` runs flat, puncture, neutron-star, XCTS, boson-star, Proca-star, generalized harmonic, scalar–Gauss–Bonnet and cosmological runs on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; the golden runs on the card include XCTS black holes, an XCTS star has no test there).
+**GPU.** `[device] kind = "gpu"` runs flat, puncture, neutron-star, XCTS, boson-star, Proca-star, generalized harmonic, scalar–Gauss–Bonnet and cosmological runs on the graphics card, CUDA or HIP (XCTS data are solved on the processor first; the [regression tests](validation.md#the-regression-tests) on the card, which repeat saved runs and must give exactly the same numbers, include XCTS black holes; an XCTS star has no test there).
 Every observer, checkpoint and resume gives results computationally equivalent to the processor's. An extension's initial-data
 kinds run on the processor unless their entry declares GPU support. For stars on refinement trees, RAM expansion (`ram_expansion = "auto"`) pools
 the work arrays and lets a tree that is larger than the card keep its coarse boxes in host memory, with the same
@@ -488,21 +496,37 @@ keys are part of the checkpoint's identity. A kind, table or key that no piece o
 when the file is read, with the nearest name: `kind = "puncture"` gives "did you mean 'punctures'?".
 
 **Waveforms.** Once a run has recorded a `waves` series, you can analyse it with
-`roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--out FILE.csv]`. It gives you
-the radiated energy and angular momentum at each radius, the modes extrapolated to infinity in retarded
-time (a fit in 1/R of the given order across the radii; use radii spread over a factor of two or more), and with
-`--out` a CSV of R ψ_lm and the strain R h_lm at infinity. The cut-off ω₀ of the fixed-frequency integration should
-be below the signal's lowest frequency (default: a quarter of the (2,2) mode's mean frequency; for a head-on
-collision, where only m = 0 radiates, give it: the default then loses [much of the energy](validation.md#head-on-cut-off)).
+`roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--method polynomial|formula] [--out FILE.csv]`. It gives you the radiated
+energy and angular momentum
 
-**Counting levels.** `levels` and `observe.level` count from 1 (the coarsest). `roemer check` refuses a file
+- through each sphere as recorded. At finite radius Ψ₄ is too strong: the grid's observers do not use the standard (Kinnersley's) tetrad, which makes
+  Ψ₄ larger by 1/(1 − 2M/R), and the near zone adds terms in 1/(ωR). This holds for every code that reads Ψ₄ at finite radius;
+- at infinity from each sphere alone, by the published formula that corrects both (Nakano et al. 2015, arXiv:1503.00718, for a hole without spin), at orders 1 and 2.
+  Take the outermost sphere at order 2; the other spheres and order 1 show how far to trust it. The error grows with l and with the wavelength over R;
+- at infinity by a polynomial in 1/R of the given order, fitted across the radii at equal retarded time. Use radii spread over a factor of two or more and 20 or more
+  samples per period; a fit of order 2 enlarges every small error of the spheres. **The default is order 2. For spheres as close as r = 30 to 50M and about 13 samples per period, `--order 1` is the safer choice for the waveform;** a `note:` says when
+  the samples are too few for order 2. On our equal-mass binary, recorded so, the (2,2) mode of Ψ₄ misses the catalogue's by 0.0008 at order 1 and by 0.0095 at order 2 (mismatch; read from an output of an older version, corrected as described below). The formula above does better than either.
+
+With `--out` you get a CSV of R ψ_lm and the strain R h_lm at infinity, by the polynomial, or with `--method formula` from the outermost sphere at order 2.
+Lines that begin with `note:` say what makes the numbers less certain: a wave that has not come and gone within the run (the integration takes
+the series as periodic), spheres that disagree at infinity, radii less than a factor of two apart, samples too coarse for the wave or for a fit of order 2, a gap in the samples, an ω₀ that lies
+high for the mode's spectrum, or a run too short for its radii, which then has no value by the polynomial. A sample that is not a number, a negative mass and a sphere inside the horizon are errors. The initial burst of the initial data is part of the energy. The output's attribute
+`psi4_vectors` names the angular vectors of its Ψ₄: `orthonormal` in the grid's metric. In an output without it they have unit length in the flat metric, and
+`roemer waves` divides by (1 + M/2r)⁴. That factor, and the areal radius r (1 + M/2r)² used for every output, hold in isotropic coordinates; in the gauge of an evolved binary
+they are [about 1 % off at r = 30M](validation.md#psi4-finite-radius). The cut-off ω₀ of the fixed-frequency integration should
+be below the signal's lowest frequency. By default it is a quarter of the (2,2) mode's mean frequency, or, when that
+mode stays below a tenth of the strongest one (a head-on collision along z, where only m = 0 radiates), a quarter of
+the strongest mode's.
+
+**Counting levels.** `levels` and `observe.level` count from 1 (the coarsest). `roemer check` prints what the run's log
+says before the first step, such as about which star's box a shell lies, and refuses a file
 whose horizon search cannot fit its level, or a puncture on a grid point. With the initial lapse 1
 (`[gauge] initial = "one"`) it also refuses a puncture closer than half a cell (of the finest box holding it) to a grid
 point: the huge values next to it blow the gauge up in the first steps (a puncture of mass 1 at 0.30 or 0.45 cells
 from a point, h = 0.125, crashed by t = 0.375; from 0.5 cells on it ran); the pre-collapsed lapse has no such limit.
 
 **Keys that would change nothing** are refused by name when a format-3 file is read: `follow_from` without `follow`; `eta`
-without the Gamma driver; the gauge, `formulation`, `damping` and the dissipation with `cowling = true`; `[gauge] initial` for
+without the Gamma driver; the gauge, `formulation`, `damping`, the dissipation and its weights, `impose_algebraic_constraints` and `ricci_gamma` with `cowling = true`; `dissipation_weight = "sqrt-chi"` without a dissipation; `[gauge] initial` for
 `tov`, `stars`, `boson_star` and `proca_star`, which bring their own lapse and shift; a grid `centre` other than the origin and
 `prolongation` for a star on one level; `lapse_at_puncture` with an `xcts` star, or without the solve's own lapse; `p_cut` and `n_s` without an initial magnetic
 field; `threshold` with `criterion = "none"`; an observer's `level` that the grid does not have; the `horizon` observer's
@@ -526,6 +550,20 @@ is not a whole number of steps, the run ends up to half a step before or after i
 output's attribute `result` give the time reached, e.g. `completed to t = 0.25 (t_end = 0.3 is not a whole number of steps of
 0.125)`. Cosmological runs shorten their last step and end at `t_end` exactly.
 
+**Constraint damping and the time step.** The damping terms decay at the rate 2κ₁α (κ₁(2+κ₂)α for κ₂ > 0), α being the lapse. The time
+integrator can only follow a decay whose rate times the time step stays below a limit: 2.785 for black holes, light and
+cosmological runs (fourth-order Runge–Kutta), 2.512 for stars (third order). Above it the damping itself grows. `roemer check` warns when the number is above 0.8 of the limit, for a lapse of 1 (isolated bodies) or the lapse of the homogeneous universe
+(cosmological runs), and the run warns once in its log when the lapse it finds brings it there. When the number passes the limit
+itself, the run stops and gives this as its reason, in the message and in the output's `result`. (On a GPU the lapse is looked at when an observer
+or a checkpoint is due, so there the warning and the stop can come later.) A smaller `kappa1` or `courant` cures it.
+
+`divide_by_lapse = true` puts κ₁/α in the place of κ₁ in every damping term, as Alic, Kastaun & Rezzolla 2013
+(arXiv:1307.7391) do for CCZ4. The rate is then 2κ₁ everywhere. Two cases ask for it: a lapse that grows without bound, as in the
+expanding [Gowdy test](benchmarks.md), where the constant κ₁ always ends the run; and a black hole's inside,
+where α → 0 switches the usual damping off. The program never divides by α, so α = 0 is harmless, and the
+limit on the time step inside a hole is the same as far outside. The terms then depend on the slicing (they are no longer covariant in four dimensions). It works with
+`z4c`, `ccz4` and `z4cc`, for every kind of run, on the processor and the GPU.
+
 **Shift-weighted dissipation** (`[evolution] dissipation_shift_weight`, off by default): the
 Kreiss–Oliger strength along each axis xⁱ becomes σᵢ = σ₀ + c_p |βⁱ| at every point and Runge–Kutta stage, with σ₀
 the `dissipation` and βⁱ the shift of that stage. It is the dissipation of Carroll, Garey, Hirschmann, Neilsen et
@@ -538,6 +576,47 @@ stencil carries; the paper's runs with the weight used centred (compact) advecti
 weight did not lower the constraints near the horizon: H_rms in the shell 1 ≤ r ≤ 1.8 stayed within 4 % up to t = 5
 and was 2–18 % higher at t = 6–8. The key is part of the numerics, so a branch
 may switch it on or off.
+
+**Less dissipation inside a black hole** (`[evolution] dissipation_weight = "sqrt-chi"`; `"one"`, the default, is the plain dissipation): the strength
+of the Kreiss–Oliger dissipation is multiplied by √χ at every point and Runge–Kutta stage, and is 0 where χ is not positive. √χ goes to 0 at a puncture and to 1
+far away (it is the W of arXiv:2404.01137, whose Eq. 20 weights the dissipation in the same way). It is meant for a black hole with few cells, which the plain
+dissipation can set in motion ([Resolution of a black hole](black-holes.md#resolution-of-a-black-hole)). What to know:
+- With `dissipation_shift_weight` the whole σᵢ = σ₀ + c_p |βⁱ| is multiplied.
+- It acts on all variables of the spacetime and on matter fields on the same points (electromagnetic, scalar and Proca fields), which get the same
+  dissipation as the spacetime. The fluid of stars and of cosmological runs has no such dissipation and is not touched.
+- The outer band of the grid has no dissipation, with or without the key.
+- In a cosmological run χ falls as 1/a², so the dissipation falls as 1/a everywhere, not only in a collapsing region. Where χ > 1 it is stronger than the plain one.
+- It works with all four formulations and every kind of run on the processor and the GPU (several cards and RAM expansion included; on cards tested in
+  emulation only). `formulation = "gh"` and `"sgb"` have no χ and refuse the key, and so does `cowling = true`.
+- **Not measured yet:** its effect on gravitational waves, on the noise at the edges of refinement boxes, and on a binary.
+- The key is part of the numerics: a checkpoint of a run without it does not resume with it, but a branch may switch it on or off.
+
+**The algebraic constraints** (`[evolution] impose_algebraic_constraints`, `false` by default): the conformal metric has det γ̃ = 1 and
+the conformal extrinsic curvature is trace-free by definition, but the discretised equations keep that only up to truncation error, and
+nothing takes a violation away again. With `true` both are imposed after every step: γ̃ᵢⱼ is multiplied by (det γ̃)^(−1/3), then
+⅓ γ̃ᵢⱼ γ̃ᵏˡÃₖₗ is subtracted from Ãᵢⱼ. χ, K̂ and all other variables stay as they are, so the volume element and the trace of the extrinsic
+curvature are those of the plain step; the physical metric γ̃ᵢⱼ/χ changes by the violation that is removed. What to know:
+- It works with all four formulations, on one grid and on refined levels, with every kind of matter, on the processor and the
+  GPU (also on several cards and with RAM expansion). `formulation = "gh"` and `"sgb"` have no such variables and refuse the key, and so
+  does `cowling = true`.
+- It is done once per step of each box, after its boundary band is filled and before finer boxes, the parent or the fluid read the box.
+  Some codes do it after every Runge–Kutta substep instead (Hilditch et al. 2013, arXiv:1212.2901, name one of each kind). For the fluids'
+  integrator, whose stages enter its later sums, that would lower the order in time from 3 to 2.
+- Points that a box takes from its parent when it moves are interpolated; they satisfy the two constraints again after the box's next step.
+- When it helps: noise that violates them grows without limit otherwise ([benchmarks](benchmarks.md#with-the-algebraic-constraints-imposed)).
+- The key is part of the numerics: a checkpoint of a run without it does not resume with it, but a branch may switch it on or off.
+
+**The Γ̃ᵏ of the Ricci tensor** (`[evolution] ricci_gamma`, `"evolved"` by default; `formulation = "z4c"` only): the conformal Ricci tensor contains
+Γ̃ᵏ once without a derivative, in the term Γ̃ᵏ Γ̃₍ᵢⱼ₎ₖ. The solver's Z4c takes the evolved Γ̃ᵏ there. `"from-metric"` takes γ̃ˡᵐ Γ̃ᵏₗₘ, computed from the conformal
+metric, which is what the papers on Z4c print (Bernuzzi & Hilditch 2010, arXiv:0912.2920; Cao & Hilditch 2012, arXiv:1111.2177; Hilditch et al. 2013,
+arXiv:1212.2901). The two are the same where the constraint Γ̃ᵏ = γ̃ˡᵐ Γ̃ᵏₗₘ holds. What to know:
+- Choose `"from-metric"` to compare with a code that evolves the published equations. The choice can matter: for the gauge wave of amplitude 0.1 with κ₁ = 1 the largest error of γ_xx
+  after 50 crossing times is about seven times larger with `"from-metric"` (`verification/published-ricci/PLAN.md`).
+- The other formulations have no such choice and refuse the key: BSSN always computes it from the metric, and CCZ4 and Z4cc take the evolved one, which is their published form. So do
+  `formulation = "gh"` and `"sgb"`, and `cowling = true`.
+- It works with every kind of matter, on one grid and refined levels, on the processor and the GPU (also on several cards and with RAM expansion).
+- The `constraints` and `waves` observers measure both forms in the same way, with the evolved Γ̃ᵏ.
+- The key is part of the numerics: a checkpoint of a run without it does not resume with it, but a branch may change it.
 
 **Output:** one HDF5 file, `<name>.h5`:
 - root attributes: format, version, git commit, the run file, the result;
@@ -554,7 +633,8 @@ a different run file is refused, and so is one whose input files changed (a LORE
 at the same path, say): the checkpoint records each input file's size and SHA-256. The output keeps the program that
 started the run in `version` and `git_commit`; each program that resumed it adds its version, commit, the time and
 the run's time to `resumed_by`. Once a run has completed, running the same command again skips it (its output says
-`completed` and holds the same run file); `roemer run --rerun` computes it again.
+`completed` and holds the same run file); `roemer run --rerun` computes it again. The line names the version that computed it, if that is another one. A completed output of
+another run file, or one that cannot be read, is replaced, and `roemer run` says so.
 
 A completed run removes its checkpoints, unless the run file says `[checkpoint] keep_last = true`: then it keeps one
 checkpoint, of its last step (at `t_end`), as `checkpoints/<name>.ckpt`, and removes the earlier ones. Continue it to a
@@ -598,9 +678,9 @@ The branch starts from the checkpoint's state at its time and evolves with the n
 available for every kind of run: black holes (vacuum runs), stars on one level and stars on refined levels, on the
 processor and the GPU alike.
 
-- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `courant` and `t_end`, and `[device]`; the
+- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `dissipation_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `courant` and `t_end`, and `[device]`; the
   `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
-  `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`). Observers
+  `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`, `divide_by_lapse`). Observers
   may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on
   the processor and the other way round.
 - **What must be the same:** everything that defines the state and its layout. That is `[grid]`, `[initial_data]`

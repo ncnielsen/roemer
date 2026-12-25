@@ -21,6 +21,7 @@ src/
 ├── adm_rhs.rs      — ADM evolution equations
 ├── solver.rs       — Newton-Raphson, linear algebra
 └── bin/
+    └── main.rs     — binary entry points
 ```
 
 ## General Rules

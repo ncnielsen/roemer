@@ -1,0 +1,29 @@
+What ends the expanding Gowdy runs of CCZ4 and D18's system with kappa/alpha (kappa = 1, output every 1): the first output that is not finite,
+and the numbers of the last finite one. Runs: scripts/diagnosis/jobs_theta.txt, plan and marks: plan_repairs.md, F1 to F5.
+scheme rho switches                          end alpha |Theta| relative error (rel_g)
+ccz4   1   none                               33       3.1e-01                2.6e+00
+ccz4   1   ktheta=20                          39       1.8e-03                1.0e+00
+ccz4   1   time step halved                   39       8.7e-02                9.6e-01
+ccz4   1   theta=zero                         39       0.0e+00                9.7e-01
+ccz4   2   none                               30       1.9e-01                1.4e+00
+ccz4   2   ktheta=20                          39       5.7e-03                9.2e-01
+ccz4   2   time step halved                   30       1.8e-01                1.3e+00
+ccz4   2   theta=zero                         39       0.0e+00                9.4e-01
+d18    1   none                               21       1.5e+00                1.2e+00
+d18    1   ktheta=20                          20       1.1e+00                3.9e+00
+d18    1   time step halved                   21       1.5e+00                1.2e+00
+d18    1   theta=zero                         38       0.0e+00                7.7e-01
+d18    1   ktheta=100                         19       1.2e+01                1.9e+01
+d18    1   ktheta=400                         17       4.7e-02                1.3e+00
+d18    1   theta=zero-khat                    17       0.0e+00                1.3e+00
+d18    1   ktheta=20 kkeep=1                  39       1.7e-03                2.7e+00
+d18    1   ktheta=400 kkeep=1                 38       1.2e-02                7.6e-01
+d18    2   none                               25       6.9e-01                6.7e-01
+d18    2   ktheta=20                          28       4.8e-01                1.1e+00
+d18    2   time step halved                   25       6.9e-01                6.7e-01
+d18    2   theta=zero                         39       0.0e+00                1.1e+00
+d18    2   ktheta=100                         26       1.8e-01                9.9e-01
+d18    2   ktheta=400                         24       7.4e-02                1.2e+00
+d18    2   theta=zero-khat                    23       0.0e+00                1.5e+00
+d18    2   ktheta=20 kkeep=1                  39       3.5e-03                8.7e-01
+d18    2   ktheta=400 kkeep=1                 39       3.6e-03                1.1e+00

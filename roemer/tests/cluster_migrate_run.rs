@@ -29,6 +29,7 @@ keep_last = true
 [[observe]]
 kind = "constraints"
 every = 0.5
+level = 1
 r_in = 1.5
 r_out = 2.2
 [[observe]]

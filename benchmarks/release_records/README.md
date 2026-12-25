@@ -20,7 +20,8 @@ python3 $R check 0.13.0                                       # complete, and ev
 `add` puts one suite into the record and replaces a suite of the same name. It reads the output of `cargo test` and of pytest, and
 the logs of `benchmarks/regression/run.sh`. `--log` takes several files when a suite was run in parts. For a log without a `# git`
 or `# GPU:` line, give `--commit` and `--card`. `check` wants six suites, by these names: Processor suite; GPU suite, emulated; GPU
-suite on the card; Golden runs on the card; Release integration test; Python packages. Others may be added.
+suite on the card; Golden runs on the card; Release integration test; Python packages. Others may be added. "Golden runs" is the name of the
+regression tests in the records and the code; the website shows it as "Regression tests on the card".
 
 For an earlier release whose logs were not all kept, say so for each missing suite:
 

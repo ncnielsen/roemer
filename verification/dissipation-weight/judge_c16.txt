@@ -1,0 +1,12 @@
+result: [np.bytes_(b'completed to t = 40'), np.bytes_(b'completed to t = 40')]
+constraints_3 H_rms: mean over t = 20 to 40: 3.2093e-05 without, 3.3261e-05 with, ratio 1.036; predicted 0.7 to 1.3: True; speaks against: False
+constraints_3 M_rms: mean over t = 20 to 40: 1.4661e-05 without, 1.4968e-05 with, ratio 1.021; predicted 0.7 to 1.3: True; speaks against: False
+constraints_4 H_rms: mean over t = 20 to 40: 3.6612e-05 without, 3.6701e-05 with, ratio 1.002; predicted 0.7 to 1.3: True; speaks against: False
+constraints_4 M_rms: mean over t = 20 to 40: 3.7373e-05 without, 3.7431e-05 with, ratio 1.002; predicted 0.7 to 1.3: True; speaks against: False
+without horizon [(0.0, 1.069113), (2.0, 1.069145), (4.0, 1.069335), (6.0, 1.069457), (8.0, 1.069459), (10.0, 1.069475), (12.0, 1.069486), (14.0, 1.069488), (16.0, 1.069481), (18.0, 1.069472), (20.0, 1.069467), (22.0, 1.069463), (24.0, 1.069456), (26.0, 1.069447), (28.0, 1.069441), (30.0, 1.069436), (32.0, 1.069431), (34.0, 1.069428), (36.0, 1.069424), (38.0, 1.069422), (40.0, 1.069419)]
+with horizon [(0.0, 1.069113), (2.0, 1.069144), (4.0, 1.069335), (6.0, 1.069456), (8.0, 1.069458), (10.0, 1.069475), (12.0, 1.069485), (14.0, 1.069488), (16.0, 1.06948), (18.0, 1.069471), (20.0, 1.069466), (22.0, 1.069461), (24.0, 1.069454), (26.0, 1.069445), (28.0, 1.069438), (30.0, 1.069434), (32.0, 1.069428), (34.0, 1.069424), (36.0, 1.069421), (38.0, 1.069419), (40.0, 1.069416)]
+times with both horizons: [20.0, 22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 34.0, 36.0, 38.0, 40.0]
+largest relative difference of M_irr: 3.162e-06 (predicted < 2e-3)
+drift of M_irr from 20.0 to 40.0: -4.448e-05 without, -4.632e-05 with; speaks against: False
+without distance from the start at the end 9.421289745532981e-06
+with distance from the start at the end 2.2898379398590757e-05

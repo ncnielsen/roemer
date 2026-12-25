@@ -106,6 +106,87 @@ fn two_stars_with_chains_from_a_run_file() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The constraints of the finest level taken directly from a run's boxes: about the middle of the box that holds star 1,
+/// or of the box at a given point, about that point; with the box's place and the number of points in the shell.
+struct Direct(Option<[f64; 3]>);
+
+/// The grid's centre in the runs of one star.
+const ABOUT: [f64; 3] = [1.0, 0.0, 0.0];
+
+impl crate::run::observer::Observer for Direct {
+    fn observe(&mut self, cx: &mut crate::run::observer::ObserveCx) -> crate::Result<Option<Vec<f64>>> {
+        let crate::run::system::SystemView::FluidTree(v) = cx.view else { unreachable!() };
+        let l = v.ft.tree.levels.len() - 1;
+        let at = self.0.unwrap_or(cx.shared.tracked[0]);
+        let bi = v.ft.tree.levels[l].iter().position(|n| n.contains(at)).unwrap();
+        let nd = &v.ft.tree.levels[l][bi];
+        let (w, n) = (super::point_source(&v.ft.fluids[l][bi]), nd.grid.n());
+        let src = move |ix: usize, iy: usize, iz: usize, sg: f64| {
+            let w = w[(ix * n + iy) * n + iz];
+            ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
+        };
+        let about = self.0.map_or([0.0; 3], |c| std::array::from_fn(|a| c[a] - nd.origin[a]));
+        let c = nd.grid.constraints_in_shell_with(about, 0.0, 0.8 * nd.half_width(), Some(&src));
+        Ok(Some(vec![cx.t, c.hamiltonian_rms, c.momentum_rms, nd.origin[1], c.points as f64]))
+    }
+}
+
+/// Run `text` (to t = 4, `constraints` every 0.5 on the finest level) straight through and stopped at step 9 and resumed:
+/// every row of `constraints` is that of [`Direct`] about `about`, to the last bit. Returns how far the box moved along
+/// y, and the log.
+fn shell_against_direct(tag: &str, text: &str, about: Option<[f64; 3]>) -> (f64, Vec<String>) {
+    use crate::run::registry::{BuiltObserver, ObserverEntry, Registry};
+    let mut reg = Registry::builtin().clone();
+    fn built(at: Option<[f64; 3]>) -> crate::Result<BuiltObserver> {
+        Ok(BuiltObserver::new(["t", "H", "M", "y", "points"].map(String::from).to_vec(), Direct(at)))
+    }
+    assert!(about.is_none_or(|c| c == ABOUT));
+    reg.as_owner("test", |r| r.observer(if about.is_some() { ObserverEntry::new("direct", |_| built(Some(ABOUT))) } else { ObserverEntry::new("direct", |_| built(None)) }.systems(&[crate::run::SystemKind::FluidTree]))).unwrap();
+    let reg = std::sync::Arc::new(reg);
+    let rf = crate::run::runfile::parse_with(&format!("{text}[[observe]]\nkind = \"direct\"\nevery = 0.5\n"), &reg).unwrap();
+    let dir = std::env::temp_dir().join(format!("nr_shell_{tag}_{}", std::process::id()));
+    let mut log = Vec::new();
+    let mut go = |d: &str, stop: Option<usize>| run_with(&rf, "star", &dir.join(d), &[], &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(stop).registry(reg.clone()), |l| log.push(l.to_string())).unwrap();
+    go("a", None);
+    go("b", Some(9));
+    go("b", None);
+    let read = |d: &str| RunOutput::read(&dir.join(d).join("star.h5")).unwrap();
+    let (a, b) = (read("a"), read("b"));
+    let (rows, direct) = (&a.series("constraints").unwrap().rows, &a.series("direct").unwrap().rows);
+    println!("{tag}: {rows:?}\n{direct:?}");
+    assert_eq!((rows.len(), direct.len()), (9, 9));
+    for (r, d) in rows.iter().zip(direct) {
+        assert!(r[1] > 0.0 && r[2] > 0.0 && d[4] > 0.0 && r[..] == d[..3], "{r:?} vs {d:?}");
+    }
+    assert_eq!(rows, &b.series("constraints").unwrap().rows, "resumed");
+    std::fs::remove_dir_all(&dir).ok();
+    (direct.last().unwrap()[3] - direct[0][3], log)
+}
+
+/// The `constraints` shell of two stars with a box each lies about star 1's box and moves with it (it lay about the grid's
+/// centre, where neither box has a point).
+#[test]
+fn the_constraint_shell_of_two_stars_moves_with_the_first() {
+    let text = TWO_STARS.replace("0.05, 0.0]", "0.3, 0.0]").replace("cowling = true\n", "").replace("t_end = 1.0", "t_end = 4.0");
+    let (moved, log) = shell_against_direct("two", &text, None);
+    assert!(log.iter().any(|l| l.contains("the shell lies about the middle of star 1's box")) && !log.iter().any(|l| l.contains("NaN")), "{log:?}");
+    assert!(moved.abs() >= 1.0, "the box did not move");
+}
+
+/// So does the shell of one star whose box follows it, with `follow` and with a chain of its own; that of a star whose
+/// boxes stand still lies about the grid's centre.
+#[test]
+fn the_constraint_shell_of_one_star_moves_with_its_box() {
+    let one = |grid: &str| format!("format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\ncentre = [1.0, 0.0, 0.0]\n{grid}\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [0.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\n[evolution]\nt_end = 4.0\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\n");
+    let (moved, log) = shell_against_direct("follow", &one("follow = 1"), None);
+    assert!(log.iter().any(|l| l.contains("the box of level 2 follows the star")), "{log:?}");
+    assert!(moved.abs() >= 1.0, "the box did not move");
+    let (moved, _) = shell_against_direct("chain", &one("[grid.chains]\nfrom = 1\npoints = 41"), None);
+    assert!(moved.abs() >= 1.0, "the box did not move");
+    let (moved, log) = shell_against_direct("still", &one(""), Some(ABOUT));
+    assert!(moved == 0.0 && !log.iter().any(|l| l.contains("follows the star")), "{log:?}");
+}
+
 /// Test 5: a refined fluid run (a TOV star on two levels, coupled to Z4c, the finer box following it) stopped
 /// with a checkpoint and resumed gives the same output as the run straight through, computationally equivalent,
 /// identical to the last bit (the series and the 3D output files).
@@ -175,6 +256,65 @@ fields = ["rho", "alpha", "H"]
     let fl = oa.series("fluid").unwrap();
     println!("refined star (2 levels, coupled): rho_c {:.6e} → {:.6e}, rest mass {:.6} → {:.6}", fl.rows[0][1], fl.rows.last().unwrap()[1], fl.rows[0][3], fl.rows.last().unwrap()[3]);
     assert!((fl.rows.last().unwrap()[1] / fl.rows[0][1] - 1.0).abs() < 0.02);
+    std::fs::remove_dir_all(&base).ok();
+}
+
+/// What a refined star's log and checkpoints must not leave unsaid: a run that was on several cards for a time says
+/// since when it counts the ghost cells that fall back; an excised radius that cannot be read is refused; a checkpoint
+/// written under an earlier default is recognised from its `.prev` when the newest file is damaged; a star in which no
+/// matter is found is named.
+#[test]
+fn a_refined_star_leaves_nothing_unsaid() {
+    use crate::run::checkpoint::{read, save, Section};
+    let file = |more: &str, atm: f64| {
+        let text = format!("format = 3\n[grid]\nspacing = 1.0\npoints = 21\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[fluid.atmosphere]\nrho_atm = {atm:e}\n{more}[evolution]\nt_end = 1.0\ncowling = true\n[[observe]]\nkind = \"track\"\nevery = 0.5\n");
+        crate::run::runfile::parse(&text).unwrap()
+    };
+    let (rf, old) = (file("", 1e-10), file("failed_recovery = \"atmosphere\"\n", 1e-10));
+    let base = std::env::temp_dir().join(format!("nr_unsaid_{}", std::process::id()));
+    let go = |rf: &crate::run::runfile::RunFile, dir: &str, stop: Option<usize>| {
+        let mut log = Vec::new();
+        let r = run_with(rf, "star", &base.join(dir), &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: stop, ..Default::default() }, |l| log.push(l.to_string()));
+        (r, log)
+    };
+    let end = |log: &[String]| log.iter().find(|l| l.contains(": fall-back to t = ")).cloned().unwrap_or_default();
+    // straight through: nothing about cards, no star lost
+    let (r, log) = go(&rf, "straight", None);
+    r.unwrap();
+    assert!(!end(&log).is_empty() && !end(&log).contains("several cards") && !log.iter().any(|l| l.contains("is not found")), "{log:?}");
+    let ck = |dir: &str| base.join(dir).join("checkpoints/star.ckpt");
+    let with = |dir: &str, section: Section| {
+        go(&rf, dir, Some(2)).0.unwrap();
+        let mut c = read(&ck(dir), &|_| true).unwrap();
+        c.sections.retain(|s| s.name != section.name);
+        c.sections.push(section);
+        save(&c, &ck(dir)).unwrap();
+    };
+    // the checkpoint of a run on several cards; resumed twice on the processor: the time stays
+    with("cards", Section::f64("fluid.fall_back_uncounted", 1, Vec::new()));
+    go(&rf, "cards", Some(3)).0.unwrap();
+    let (r, log) = go(&rf, "cards", None);
+    r.unwrap();
+    assert!(end(&log).contains("since t = 0.500 (before, on several cards, the ghost cells were not counted)"), "{log:?}");
+    // the excised radius cannot be read (one that is not a number is not even written)
+    for (version, v) in [(2, vec![0.5, 0.0, 0.0]), (1, vec![])] {
+        std::fs::remove_dir_all(base.join("excision")).ok();
+        with("excision", Section::f64("controller/excision", version, v));
+        let e = go(&rf, "excision", None).0.unwrap_err();
+        assert!(e.contains("controller/excision is damaged"), "{e}");
+    }
+    // started with the earlier default, the newest checkpoint damaged
+    go(&old, "default", Some(2)).0.unwrap();
+    go(&old, "default", Some(3)).0.unwrap();
+    std::fs::write(ck("default"), b"not a checkpoint").unwrap();
+    let (r, log) = go(&rf, "default", None);
+    r.unwrap();
+    assert!(log.iter().any(|l| l.contains("started with [fluid.atmosphere] failed_recovery = \"atmosphere\"")), "{log:?}");
+    // an atmosphere so dense that no matter counts as the star's
+    let (r, log) = go(&file("", 2.56e-5), "lost", None);
+    r.unwrap();
+    let lost: Vec<&String> = log.iter().filter(|l| l.contains("is not found")).collect();
+    assert!(lost.len() == 1 && lost[0].contains("t = 0.250: star 1 is not found: no matter above 2.6e-3 lies within"), "{log:?}");
     std::fs::remove_dir_all(&base).ok();
 }
 
@@ -427,13 +567,11 @@ fn the_ignored_tests_run_files_are_accepted() {
 #[test]
 fn the_excised_radius_survives_a_resume() {
     let largest = 1.8000000000000003_f64;
-    let kept = format!("{largest:?}");
-    let r = super::resumed_excision_radius(0.86, Some(&kept));
+    let r = super::resumed_excision_radius(0.86, Some(largest));
     assert_eq!(r.to_bits(), largest.to_bits());
-    assert_eq!(super::resumed_excision_radius(1.9, Some(&kept)), 1.9);
+    assert_eq!(super::resumed_excision_radius(1.9, Some(largest)), 1.9);
     assert_eq!(super::resumed_excision_radius(0.86, None), 0.86);
-    assert_eq!(super::resumed_excision_radius(0.0, Some(&kept)), 0.0, "no horizon (or the excision off): nothing excised");
-    assert_eq!(super::resumed_excision_radius(0.86, Some("garbage")), 0.86);
+    assert_eq!(super::resumed_excision_radius(0.0, Some(largest)), 0.0, "no horizon (or the excision off): nothing excised");
 }
 
 /// The horizons' centres travel in the output attribute `horizon_centres` (so in checkpoints), computationally
@@ -600,6 +738,8 @@ every = 0.4
         (text.replace("sweeps = 1", "processes = [\"urca\"]"), "'\"urca\"'"),
         (text.replace("sweeps = 1", "foo = 1"), "unknown key 'foo'"),
         (text.replace("[neutrinos]\nscheme = \"leakage\"\nsweeps = 1\n", ""), "neutrinos: needs [neutrinos]"),
+        (text.replace("kind = \"neutrinos\"", "kind = \"neutrinos\"\nradii = [6.0]"), "radii has no effect with [neutrinos] scheme = \"leakage\""),
+        (text.replace("kind = \"neutrinos\"", "kind = \"neutrinos\"\nn_theta = 8"), "n_theta has no effect"),
     ] {
         let e = crate::run::runfile::parse(&bad).unwrap_err();
         assert!(e.contains(want), "{e}");
@@ -631,6 +771,16 @@ every = 0.4
         assert!(r.iter().all(|v| v.is_finite()) && r[1] > 0.0 && r[3] > 0.0);
     }
     assert!(oa.attr("neutrinos").is_some_and(|s| s.contains("initial optical depths")));
+    // depths that the sweeps at the start left unconverged: said
+    let said = |keys: &str| {
+        let short = crate::run::runfile::parse(&text.replace("sweeps = 1", &format!("sweeps = 1\n{keys}")).replace("t_end = 1.2", "t_end = 0.1")).unwrap();
+        run(&short, "short", &a, &[], |_| {}).unwrap();
+        RunOutput::read(&a.join("short.h5")).unwrap().attr("neutrinos").unwrap().to_string()
+    };
+    let (open, done) = (said("initial_sweeps = 2"), said("initial_tolerance = 0.01"));
+    println!("{open}\n{done}");
+    assert!(open.contains("after 2 sweeps") && open.contains("warning: not converged"), "{open}");
+    assert!(!done.contains("warning"), "{done}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -697,6 +847,8 @@ levels = [2]
         (text.replace("initial = \"equilibrium\"", "closure = \"levermore\""), "\"minerbo\" or \"eddington\""),
         (text.replace("initial = \"equilibrium\"", "tolerance = 0.5"), "tolerance must lie"),
         (text.replace("initial = \"equilibrium\"", "opacity_correction = 1"), "true or false"),
+        (text.replace("initial = \"equilibrium\"", "opacity_correction = false\ncorrection_max = 10.0"), "correction_max has no effect"),
+        (text.replace("radii = [6.0, 9.0]", "radii = [6.0, 12.5]"), "the sphere of radius 12.5 does not lie inside"),
     ] {
         let e = crate::run::runfile::parse(&bad).unwrap_err();
         assert!(e.contains(want), "{e}");

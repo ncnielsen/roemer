@@ -33,8 +33,7 @@ use rayon::prelude::*;
 /// relative residual, so their solutions differ only at the level of the tolerance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PoissonMethod {
-    /// Plain conjugate gradients. Data recorded with it (run-file
-    /// format 1) uses this, so its results stay byte-identical.
+    /// Plain conjugate gradients.
     ConjugateGradient,
     /// Conjugate gradients preconditioned with one multigrid V-cycle of the
     /// 2nd-order Laplacian ([`crate::initial_data::multigrid`]); far fewer iterations. The default.
@@ -53,6 +52,23 @@ pub struct PoissonSolution {
     pub iterations: usize,
     /// Final residual ‖∇²φ − f‖₂ / ‖f‖₂ over the unknowns.
     pub relative_residual: f64,
+}
+
+/// The largest relative residual at which a solve inside a constraint solver ([`crate::initial_data::einstein_maxwell`],
+/// the punctures' nested boxes) is accepted: far above what a converged solve leaves (they are asked for 10⁻¹³), far
+/// below the discretisation's error.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub const RESIDUAL_ACCEPTED: f64 = 1e-10;
+
+impl PoissonSolution {
+    /// φ, if the relative residual is at most `most`: a solve that stopped at its largest number of iterations is not a
+    /// solution, and nothing else says so.
+    pub fn reached(self, most: f64) -> Result<Vec<f64>, String> {
+        match self.relative_residual <= most {
+            true => Ok(self.phi),
+            false => Err(format!("the Poisson solve stopped after {} iterations at a relative residual of {:e} (at most {most:e} is needed)", self.iterations, self.relative_residual)),
+        }
+    }
 }
 
 #[inline]
@@ -330,6 +346,10 @@ mod tests {
         }
         let sol = solve_dirichlet(&f, n, h, exact, 1e-12, 5000, PoissonMethod::ConjugateGradient);
         assert!(sol.relative_residual < 1e-12, "CG did not converge: {:e}", sol.relative_residual);
+        assert!(sol.clone().reached(1e-10).is_ok());
+        // stopped at its largest number of iterations: said, and no solution
+        let e = solve_dirichlet(&f, n, h, exact, 1e-12, 3, PoissonMethod::ConjugateGradient).reached(1e-10).unwrap_err();
+        assert!(e.contains("stopped after 3 iterations"), "{e}");
         let mut err: f64 = 0.0;
         for ix in 0..n {
             for iy in 0..n {

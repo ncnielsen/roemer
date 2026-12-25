@@ -1,0 +1,30 @@
+gauge-wave-0.1 1 z4c 0.02 0 0.25 200 puncture-ch every=2
+gauge-wave-0.1 2 z4c 0.02 0 0.25 200 puncture-ch every=2
+gauge-wave-0.1 2 z4c 0.02 0 0.25 200 log-zero every=2
+gauge-wave-0.1 2 z4c 0.02 0 0.25 200 puncture-ch every=2 eta=0
+gauge-wave-0.1 2 z4c 0.02 1 0.25 200 puncture-ch every=2
+gauge-wave-0.1 1 z4c 0.02 0 0.5 1000 puncture-ch order=2 diss=4 project=step dump=0,2,4,6,14,60,1000
+gauge-wave-0.1 1 z4c 0.02 0 0.5 1000 log-zero order=2 diss=4 project=step dump=0,2,4,6,14,60,600,1000
+gauge-wave-0.1 1 z4c 0.02 0 0.5 20 puncture-ch order=2 diss=4 project=step eta=0 every=0.1 dump=0,2,4,6,7
+gauge-wave-0.1 2 z4c 0.02 0 0.5 1000 puncture-ch order=2 diss=4 project=step dump=0,2,4,6,14,60,1000
+gauge-wave-0.1 2 z4c 0.02 0 0.5 1000 log-zero order=2 diss=4 project=step dump=0,2,4,6,14,60,1000
+gauge-wave-0.01 1 z4c 0.02 0 0.5 1000 puncture-ch order=2 diss=4 project=step dump=0,2,4,6,14,60,1000
+gauge-wave-0.01 2 z4c 0.02 0 0.5 1000 puncture-ch order=2 diss=4 project=step dump=0,2,4,6,14,60,1000
+gauge-wave-0.1 1 z4c 0.02 0 0.5 70 log-zero order=2 diss=4 project=step every=0.1 dump=ALL
+gauge-wave-0.1 1 z4c 0.02 0 0.5 20 puncture-ch order=2 diss=4 project=step every=0.1 dump=ALL
+gauge-wave-0.1 1 z4c 0.02 0 0.5 12 puncture-ch order=2 diss=4 project=step eta=0 every=0.1 dump=ALL
+gauge-wave-0.1 2 z4c 0.02 0 0.25 200 puncture-ch every=2 project=step
+gauge-wave-0.1 2 z4c 0.02 1 0.25 200 puncture-ch every=2
+gauge-wave-0.1 2 z4c 0.02 1 0.25 200 puncture-ch every=2 project=step
+gauge-wave-0.1 2 ccz4 0.02 1 0.25 200 puncture-ch every=2 project=step
+gauge-wave-0.1 2 z4c 1 0 0.25 200 puncture-ch every=2
+gauge-wave-0.1 2 z4c 1 1 0.25 200 puncture-ch every=2 project=step
+gauge-wave-0.1 4 z4c 0.02 0 0.25 200 puncture-ch every=2
+gauge-wave-0.1 4 z4c 1 1 0.25 200 puncture-ch every=2 project=step
+gauge-wave-0.05 2 z4c 0.02 0 0.25 1000 puncture-ch every=10
+gauge-wave-0.01 1 z4c 0.02 0 0.25 1000 puncture-ch every=10
+gauge-wave-0.01 2 z4c 0.02 0 0.25 1000 puncture-ch every=10
+gauge-wave-0.01 4 z4c 0.02 0 0.25 1000 puncture-ch every=10
+gauge-wave-0.01 1 z4c 0.02 0 0.25 1000 puncture-ch every=10 eta=8
+gauge-wave-0.01 1 z4c 0.02 0 0.25 1000 log-zero every=10
+gauge-wave-0.1 8 z4c 0.02 0 0.25 160 puncture-ch every=2

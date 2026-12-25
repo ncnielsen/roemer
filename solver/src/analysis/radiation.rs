@@ -39,6 +39,13 @@ pub struct RadiationIntegral {
     t_first: f64,
     t_last: f64,
     r_max: f64,
+    /// Per direction Σ|T_kl| over the deposits inside the bins, and over those outside, which are left out.
+    placed: Vec<[f64; 2]>,
+}
+
+/// |T_kl| of a deposit (the sum over the six components).
+fn size(t_kl: &[f64; 6]) -> f64 {
+    t_kl.iter().map(|v| v.abs()).sum()
 }
 
 impl RadiationIntegral {
@@ -47,7 +54,14 @@ impl RadiationIntegral {
     pub fn new(n_theta: usize, u0: f64, du: f64, nbins: usize) -> Self {
         let dirs = SphereQuadrature::new(1.0, n_theta);
         let s = vec![vec![[0.0; 6]; nbins]; dirs.nodes.len()];
-        Self { dirs, u0, du, nbins, s, t_first: f64::INFINITY, t_last: f64::NEG_INFINITY, r_max: 0.0 }
+        let placed = vec![[0.0; 2]; dirs.nodes.len()];
+        Self { dirs, u0, du, nbins, s, t_first: f64::INFINITY, t_last: f64::NEG_INFINITY, r_max: 0.0, placed }
+    }
+
+    /// The share of the source (by Σ|T_kl| over the deposits) whose retarded time lies outside the bins, in the direction
+    /// where it is largest: it is left out of the energy and the angular momentum. 0 when the bins hold everything.
+    pub fn outside_bins(&self) -> f64 {
+        self.placed.iter().map(|[kept, lost]| if *lost > 0.0 { lost / (kept + lost) } else { 0.0 }).fold(0.0, f64::max)
     }
 
     /// Range of retarded time in which every deposited source point has
@@ -71,13 +85,12 @@ impl RadiationIntegral {
         for (d, node) in self.dirs.nodes.iter().enumerate() {
             let u = t - (node.x[0] * x[0] + node.x[1] * x[1] + node.x[2] * x[2]);
             let f = (u - self.u0) / self.du;
-            if f < 0.0 {
-                continue;
-            }
             let i = f.floor() as usize;
-            if i + 1 >= self.nbins {
+            if f < 0.0 || i + 1 >= self.nbins {
+                self.placed[d][1] += size(t_kl);
                 continue;
             }
+            self.placed[d][0] += size(t_kl);
             let a = f - i as f64;
             let bins = &mut self.s[d];
             for c in 0..6 {
@@ -101,17 +114,16 @@ impl RadiationIntegral {
             self.r_max = self.r_max.max((x[0] * x[0] + x[1] * x[1] + x[2] * x[2]).sqrt());
         }
         let (u0, du, nbins) = (self.u0, self.du, self.nbins);
-        self.s.par_iter_mut().zip(self.dirs.nodes.par_iter()).for_each(|(bins, node)| {
+        self.s.par_iter_mut().zip(self.placed.par_iter_mut()).zip(self.dirs.nodes.par_iter()).for_each(|((bins, placed), node)| {
             for (x, t_kl) in points {
                 let u = t - (node.x[0] * x[0] + node.x[1] * x[1] + node.x[2] * x[2]);
                 let f = (u - u0) / du;
-                if f < 0.0 {
-                    continue;
-                }
                 let i = f.floor() as usize;
-                if i + 1 >= nbins {
+                if f < 0.0 || i + 1 >= nbins {
+                    placed[1] += size(t_kl);
                     continue;
                 }
+                placed[0] += size(t_kl);
                 let a = f - i as f64;
                 for c in 0..6 {
                     bins[i][c] += (1.0 - a) * w * t_kl[c];
@@ -237,6 +249,24 @@ impl RadiationIntegral {
 mod tests {
     use super::*;
     use crate::spacetime::linear::{sym_index, RotatingQuadrupole};
+
+    /// Deposits outside the bins of retarded time are left out of the energy; their share is told, the same for one point
+    /// at a time and for many.
+    #[test]
+    fn deposits_outside_the_bins_are_told() {
+        let points = [([0.0; 3], [1.0, 0.0, 0.0, -1.0, 0.0, 0.0]), ([0.0, 0.0, 0.3], [0.0, 1.0, 0.0, 0.0, 0.0, 0.0])];
+        for (nbins, lost) in [(50, 0.0), (21, 0.5)] {
+            let (mut one, mut many) = (RadiationIntegral::new(4, -2.0, 0.1, nbins), RadiationIntegral::new(4, -2.0, 0.1, nbins));
+            for k in 0..20 {
+                let t = 0.1 * k as f64 + 0.05;
+                points.iter().for_each(|(x, s)| one.deposit(t - 0.95, *x, s, 1.0, 1.0));
+                many.deposit_many(t - 0.95, &points, 1.0, 1.0);
+            }
+            println!("{nbins} bins: {:.3} of the source outside", one.outside_bins());
+            assert_eq!(one.outside_bins().to_bits(), many.outside_bins().to_bits());
+            assert!(if lost == 0.0 { one.outside_bins() == 0.0 } else { (one.outside_bins() - lost).abs() < 0.2 }, "{}", one.outside_bins());
+        }
+    }
 
     /// The rotating mass quadrupole (conserved, analytic T_μν) radiates the
     /// power and angular momentum of the quadrupole formula with its finite-size

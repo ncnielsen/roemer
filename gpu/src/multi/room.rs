@@ -1,0 +1,230 @@
+//! What a run needs of the cards' memory and of the processors', from its run file alone, against what is free: said before the
+//! initial data, which may take hours ([`before`]), and by `roemer check`. A run is stopped only if it cannot fit; where it may not
+//! fit (no plan found with the saved speeds, boxes that will have merged, adaptive boxes) it is warned of and goes on.
+
+use super::layout::{BoxAt, Options};
+use super::machine::{Layer, Machine};
+use super::pair::ONE_COMPUTER;
+use super::periodic::PeriodicPlan;
+use super::run::{boxes_at, size};
+use super::{link, measure, planner, star};
+use crate::cosmology::GHOST;
+use crate::{Gpu, BAND};
+use numerical_relativity::mesh::refinement_tree::Cube;
+use numerical_relativity::run::machine::{self as set, Machine as Set};
+use numerical_relativity::run::registry::Registry;
+use numerical_relativity::run::runfile::RunFile;
+use numerical_relativity::run::runner::{fluid_card_bytes, refined_fluid_run};
+use numerical_relativity::spacetime::cosmology::{run::is_cosmological, COSMO_FIELDS};
+use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+
+const F64: u64 = 8;
+
+type Res<T> = numerical_relativity::Result<T>;
+
+/// Fields per point of a run without a fluid; an error if its matter cannot use the computers asked for.
+pub(super) fn fields(rf: &RunFile, registry: &Registry) -> Res<usize> {
+    let matter = registry.matter_of(rf)?;
+    if !rf.device.cards.computers.is_empty() && matter.as_deref().is_some_and(|m| crate::builtin_gpu_matter(m).is_some()) {
+        return Err(ONE_COMPUTER.into());
+    }
+    Ok(Z4C_FIELDS + matter.as_ref().map_or(0, |m| m.field_names().len()))
+}
+
+/// What the first computer's processor holds of a run on cards: the boxes' state, and the time histories (each box's parent's state).
+pub(super) fn tree_bytes(boxes: &[Vec<BoxAt>], nf: usize) -> u64 {
+    let histories = (1..boxes.len()).flat_map(|l| boxes[l].iter().map(move |b| (l - 1, b.parent))).map(|(l, p)| boxes[l][p].n.pow(3));
+    let points: usize = boxes.iter().flatten().map(|b| b.n.pow(3)).chain(histories).sum();
+    F64 * (nf * points) as u64
+}
+
+/// Bytes [`crate::GpuRefinedTree`] holds once it has stepped: per box its state, the stage, the start, the sum, the states before and
+/// after its step and the outer weights, a state of its parent's and the band's stencils; and the coarsest level's faces.
+fn one_card_tree(boxes: &[Vec<Cube>], nf: usize) -> u64 {
+    let boxes = boxes_at(boxes);
+    let mut values = nf * 6 * (boxes[0][0].n - 2 * BAND).pow(2);
+    for (l, level) in boxes.iter().enumerate() {
+        for b in level {
+            let parent = l.checked_sub(1).map_or(0, |up| boxes[up][b.parent].n.pow(3));
+            values += (6 * nf + 1) * b.n.pow(3) + nf * parent;
+        }
+    }
+    F64 * values as u64
+}
+
+/// Bytes [`crate::cosmology::GpuPeriodic`] holds for n points per side: state, right-hand side, start and sum, the outer weights it
+/// does not use, and the `fluid`'s primitives.
+fn one_card_periodic(n: usize, nf: usize, fluid: bool) -> u64 {
+    F64 * ((4 * nf + 1 + if fluid { 4 } else { 0 }) * (n + 2 * GHOST).pow(3)) as u64
+}
+
+/// What the run needs of the free memory of the first card, without cutting its boxes: when, and how many bytes.
+fn on_one_card(rf: &RunFile, registry: &Registry) -> Res<Vec<(&'static str, u64)>> {
+    let (g, start) = (&rf.grid, "at the start");
+    if is_cosmological(rf) {
+        return Ok(vec![(start, one_card_periodic(g.points, COSMO_FIELDS, true))]);
+    }
+    if refined_fluid_run(rf) {
+        return Ok(fluid_card_bytes(rf, registry));
+    }
+    if rf.initial_data.is_star() {
+        return Ok(vec![(start, crate::fluid::bytes(g.points, rf.evolution.cowling))]);
+    }
+    let nf = fields(rf, registry)?;
+    if g.periodic {
+        return Ok(vec![(start, one_card_periodic(g.points, nf, false))]);
+    }
+    let layouts = registry.box_layouts(rf)?;
+    Ok(layouts.iter().map(|(when, boxes)| (*when, one_card_tree(boxes, nf))).collect())
+}
+
+fn vacuum_tree(rf: &RunFile) -> bool {
+    !is_cosmological(rf) && !rf.initial_data.is_star() && !rf.grid.periodic
+}
+
+fn too_little(when: &str, need: u64, free: u64) -> String {
+    format!("not enough GPU memory: the run needs {} of the card {when} and {} are free (measured)", size(need), size(free))
+}
+
+/// What the way out is if the boxes `k` of a run do not fit one card whole, but do in blocks, which share their work arrays.
+fn in_blocks(rf: &RunFile, registry: &Registry, k: usize, free: u64) -> Option<String> {
+    let (_, boxes) = registry.box_layouts(rf).ok().filter(|_| vacuum_tree(rf))?.into_iter().nth(k)?;
+    let largest = boxes.iter().flatten().map(|b| b.n).max()?;
+    let mut m = Machine::of_saved(fields(rf, registry).ok()?, 1);
+    m.cards[0].values[0].value = free as f64 / 1e9;
+    let plan = planner::plan(&boxes_at(&boxes), &Options { block_points: Some(largest), ..Options::default() }, &m, true).ok()?;
+    Some(format!("; with [device] block_points = {largest} it needs about {}", size(plan.bytes[0])))
+}
+
+/// The boxes at the start are known, so that they must fit.
+fn certain(rf: &RunFile, layout: usize) -> bool {
+    layout == 0 && rf.grid.adaptive.is_none()
+}
+
+/// `roemer check`'s lines on the memory of a run on one card, its boxes whole.
+pub(super) fn check_one_card(rf: &RunFile, registry: &Registry) -> Res<Vec<String>> {
+    // (without a driver opening a card would panic)
+    let free = (crate::device::card_count() > 0).then(|| Gpu::new().ok().and_then(|g| measure::free_memory(&g).ok())).flatten();
+    let needs = on_one_card(rf, registry)?;
+    let known = free.map_or("no card here says what is free".into(), |f| format!("{} are free (measured)", size(f)));
+    let each: Vec<String> = needs.iter().map(|(when, need)| format!("{} {when}", size(*need))).collect();
+    let mut lines = vec![format!("memory of the card: {}; {known}", each.join(", "))];
+    for (k, (when, need)) in needs.iter().enumerate() {
+        if let Some(free) = free.filter(|f| need > f) {
+            lines.push(format!("warning: {}; roemer run {}", too_little(when, *need, free) + &in_blocks(rf, registry, k, free).unwrap_or_default(), if certain(rf, k) { "stops before the initial data" } else { "may stop there" }));
+        }
+    }
+    Ok(lines)
+}
+
+/// What another computer says is free: of its cards (GB each) and of its processor.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Free {
+    pub cards: Vec<f64>,
+    pub processor: Option<f64>,
+}
+
+/// Before the initial data of `rf`: an error if the run cannot fit, a line to `log` if it may not. `theirs`: the names and the free
+/// memory of the other computer's cards.
+pub(super) fn before(rf: &RunFile, registry: &Registry, theirs: Option<(&[(usize, String)], &Free)>, log: &mut dyn FnMut(&str)) -> Res<()> {
+    let cards = &rf.device.cards;
+    // (a machine with too few cards says so)
+    super::run::numbers(cards)?;
+    if cards.first_card_only() {
+        let free = measure::free_memory(&Gpu::new()?)?;
+        // (what the file gets wrong is said by those who read it)
+        for (k, (when, need)) in on_one_card(rf, registry).unwrap_or_default().into_iter().enumerate().filter(|(_, n)| n.1 > free) {
+            let e = too_little(when, need, free) + &in_blocks(rf, registry, k, free).unwrap_or_default();
+            if certain(rf, k) {
+                return Err(e.into());
+            }
+            log(&format!("warning: {e}; the run may stop there"));
+        }
+        // (swap may help the processor: only a warning)
+        if vacuum_tree(rf) && let (Ok(layouts), Ok(nf), Some(gb)) = (registry.box_layouts(rf), fields(rf, registry), measure::free_processor_memory_gb()) {
+            let need = tree_bytes(&boxes_at(&layouts[0].1), nf);
+            if need as f64 > gb * 1e9 {
+                log(&format!("warning: not enough processor memory: the run needs {} and {} are free (measured)", size(need), size((gb * 1e9) as u64)));
+            }
+        }
+        return Ok(());
+    }
+    let own = super::run::open(cards)?;
+    let mut names = Vec::new();
+    let mut found = Set { computers: vec![[measure::free_processor_memory_gb(), None, None]], ..Set::default() };
+    let card = |computer: usize, free: f64| set::Card { computer, name: None, values: [Some(free), None, None, None, None, None], scatter: None };
+    for gpu in &own {
+        names.push((0, crate::device::card_name(&gpu.ctx).1));
+        found.cards.push(card(0, measure::free_memory(gpu)? as f64 / 1e9));
+    }
+    if let Some((cards, free)) = theirs {
+        names.extend(cards.iter().map(|c| (1, c.1.clone())));
+        found.cards.extend(free.cards.iter().map(|f| card(1, *f)));
+        found.computers.push([free.processor, None, None]);
+    }
+    // the speeds are measured later: they hardly matter for what fits
+    let mut saved = Machine::saved();
+    saved.set.cards = vec![saved.set.cards[0].clone(); names.len()];
+    let layers: Vec<Layer> = super::run::given(cards)?.into_iter().chain([Layer::new("measured", found), saved]).collect();
+    let options = Options { block_points: cards.block_points, ..Options::default() };
+    let mut may = |when: &str, e: String| log(&format!("warning: {when}: {e}; the run may stop there"));
+    if is_cosmological(rf) {
+        let m = Machine::complete(COSMO_FIELDS, &names, &layers)?;
+        let bytes = |options: &Options, m: &Machine| Ok::<_, String>(PeriodicPlan::new(rf.grid.points, options, m)?.bytes(COSMO_FIELDS, m.cards.len()));
+        if let Err(e) = planner::check_cards(&bytes(&options, &m)?, &m) {
+            // (whole on one card it takes least)
+            let least = bytes(&Options { block_points: Some(rf.grid.points), ..Options::default() }, &Machine::of_saved(COSMO_FIELDS, 1))?[0];
+            if least as f64 > planner::usable(&m) {
+                return Err(e.into());
+            }
+            may("at the start", e);
+        }
+        return Ok(());
+    }
+    if let Some(run) = super::run::star_physics(rf) {
+        let m = Machine::complete(crate::fluid_tree::NF, &names, &layers)?;
+        let Ok(layouts) = registry.box_layouts(rf) else { return Ok(()) };
+        for (k, (when, boxes)) in layouts.iter().enumerate() {
+            let boxes = boxes_at(boxes);
+            // (the shares follow the cards' speeds, which are measured later; whole on one card the boxes take least)
+            if let Err(e) = planner::check_cards(&star::bytes(&boxes, run, &options, &m.speeds())?.1, &m) {
+                let whole = Options { block_points: boxes.iter().flatten().map(|b| b.n).max(), ..Options::default() };
+                if certain(rf, k) && star::bytes(&boxes, run, &whole, &[1.0])?.1[0] as f64 > planner::usable(&m) {
+                    return Err(e.into());
+                }
+                may(when, e);
+            }
+        }
+        return Ok(());
+    }
+    let nf = fields(rf, registry)?;
+    let m = Machine::complete(nf, &names, &layers)?;
+    let Ok(layouts) = registry.box_layouts(rf) else { return Ok(()) };
+    for (k, (when, boxes)) in layouts.iter().enumerate() {
+        let (boxes, certain) = (boxes_at(boxes), certain(rf, k));
+        let tree = tree_bytes(&boxes, nf);
+        // what the processors need whatever the plan
+        let least: Vec<u64> = (0..m.computers.len()).map(|i| if i == 0 { tree } else { 0 } + if m.has_two_computers() { link::most_buffered() } else { 0 }).collect();
+        if certain {
+            planner::check_processors(&least, &m)?;
+        }
+        match planner::plan(&boxes, &options, &m, true) {
+            Err(e) if certain && planner::cannot_fit(&boxes, &m, true) => return Err(e.into()),
+            Err(e) => may(when, e),
+            Ok(plan) => {
+                if let Err(e) = planner::check_processors(&planner::processor_bytes(&plan, &m, first_needs(&boxes, &plan, nf)), &m) {
+                    may(when, e);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Bytes the first computer's processor needs: the tree with its time histories, and a block on its way.
+pub(super) fn first_needs(boxes: &[Vec<BoxAt>], plan: &planner::Plan, nf: usize) -> u64 {
+    tree_bytes(boxes, nf) + F64 * (2 * nf * planner::largest_block(&plan.levels)) as u64
+}
+
+#[cfg(test)]
+mod tests;

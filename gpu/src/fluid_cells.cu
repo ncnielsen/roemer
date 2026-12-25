@@ -28,6 +28,44 @@
 #define FP_LEN (FP_STRONG + 1)
 #define NEAR_HORIZON 1.2 // fluid_cells.rs NEAR_HORIZON
 
+// Where the values of a box of n cells (or points) per side are: all of them, or, with FLUID_BLOCKS (multi/star.rs), a brick of
+// them. Then the host puts the brick's numbers after n where BRICK stands: the first index and the size of what is stored (s, m)
+// and of what the block owns (l, p); and where PATCH stands, those of the patch of the parent's cells that it holds (q, r).
+// Coordinates are the box's in both cases.
+#ifndef FLUID_BLOCKS
+#define BRICK
+#define FC_STORED(n) ((long)n * n * n)                   // how many
+#define FC_SIDE(a, n) n                                  // owned along axis a
+#define FC_OWN(i, j, k, n) (((long)i * n + j) * n + k)   // the place of owned (i, j, k), counted from 0
+#define FC_COORDS(p, n) {(int)(p / ((long)n * n)), (int)((p / n) % n), (int)(p % n)}
+#define FC_STRIDES(n) {(long)n * n, (long)n, 1}
+#define FC_IN_BOX(p, n) (p)                              // the box's index of the one at place p
+#define FC_OWNED(p) true
+#define FC_RECOVERED(p) true                             // whether a recovery launch computes cell p
+#define FC_OWN_FACE(c, ax) true                          // whether a rate of an owned cell needs the low face of cell c
+#define FC_REACH(c, d) true                              // whether what lies d away along each axis is stored
+#define FC_NEAR(c, d) true                               // whether cell c is owned or at most d cells from such a one
+#define PATCH
+#define FC_IN_PARENT(x, n) (((long)(x)[0] * n + (x)[1]) * n + (x)[2]) // the place of the parent's cell x
+#else
+#define FC_STORED(n) ((long)mx * my * mz)
+#define FC_SIDE(a, n) (a == 0 ? px : a == 1 ? py : pz)
+#define FC_OWN(i, j, k, n) (((long)(i + lx - sx) * my + j + ly - sy) * mz + k + lz - sz)
+#define FC_COORDS(p, n) {(int)(p / ((long)my * mz)) + sx, (int)((p / mz) % my) + sy, (int)(p % mz) + sz}
+#define FC_STRIDES(n) {(long)my * mz, (long)mz, 1}
+#define FC_IN_BOX(p, n) ((((p) / ((long)my * mz) + sx) * n + ((p) / mz) % my + sy) * n + (p) % mz + sz)
+#define FC_OWNED(p) fc_within((p) / ((long)my * mz) + sx, ((p) / mz) % my + sy, (p) % mz + sz, 0, lx, ly, lz, px, py, pz)
+#define FC_RECOVERED(p) true
+#define FC_OWN_FACE(c, ax) fc_within(c[0], c[1], c[2], 0, lx, ly, lz, px + (ax == 0), py + (ax == 1), pz + (ax == 2))
+#define FC_REACH(c, d) fc_within(c[0], c[1], c[2], d, sx, sy, sz, mx, my, mz)
+#define FC_NEAR(c, d) fc_within(c[0], c[1], c[2], -(d), lx, ly, lz, px, py, pz)
+#define FC_IN_PARENT(x, n) (((long)((x)[0] - qx) * ry + (x)[1] - qy) * rz + (x)[2] - qz)
+// Whether (x, y, z) is in the brick from l of size p, at least d from its faces
+__device__ __forceinline__ bool fc_within(long x, long y, long z, int d, int lx, int ly, int lz, int px, int py, int pz) {
+    return x >= lx + d && x + d < lx + px && y >= ly + d && y + d < ly + py && z >= lz + d && z + d < lz + pz;
+}
+#endif
+
 // CellFluid::rho_atm_at: the floor at cell p (its centre as CellFluid::centre_of)
 __device__ __forceinline__ double fc_atm_rho(long p, int nc, double h, double ox, double oy, double oz, const double* fp) {
     const double* atm = fp + FP_ATM;
@@ -53,11 +91,12 @@ __device__ __forceinline__ double fc_atm_lt(long p, int nc, double h, double ox,
 // CellFluid::metric_from, first half: the vertex quantities at every point of the box (Z4cGrid::adm_gauge_at
 // everywhere; the derivatives of adm_with_derivatives and gauge_with_derivatives at points two or more from the
 // edge, zero elsewhere).
-extern "C" __global__ void fc_vertex(const double* __restrict__ zu, double* __restrict__ vert, int n, double h) {
-    long npts = (long)n * n * n;
+extern "C" __global__ void fc_vertex(const double* __restrict__ zu, double* __restrict__ vert, BRICK int n, double h) {
+    long npts = FC_STORED(n);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
-    int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
+    int c[3] = FC_COORDS(p, n);
+    int ix = c[0], iy = c[1], iz = c[2];
     double* v = vert + p * VSZ;
 #define Z(f, off) zu[(long)(f) * npts + p + (off)]
     double chi = Z(F_CHI, 0) < 1e-6 ? 1e-6 : Z(F_CHI, 0);  // z4c_grid::floored_chi (z4c::CHI_FLOOR)
@@ -67,8 +106,8 @@ extern "C" __global__ void fc_vertex(const double* __restrict__ zu, double* __re
     v[VAL] = Z(F_ALPHA, 0);
     for (int i = 0; i < 3; i++) v[VBE + i] = Z(F_BETA + i, 0);
     bool inner = ix >= 2 && ix + 2 < n && iy >= 2 && iy + 2 < n && iz >= 2 && iz + 2 < n;
-    if (inner) {
-        long st[3] = {(long)n * n, (long)n, 1};
+    if (inner && FC_REACH(c, 2)) {
+        long st[3] = FC_STRIDES(n);
 #define D1(f, a) ((-Z(f, 2 * st[a]) + 8.0 * Z(f, st[a]) - 8.0 * Z(f, -st[a]) + Z(f, -2 * st[a])) / (12.0 * h))
         for (int a = 0; a < 3; a++) {
             double dchi = D1(F_CHI, a);
@@ -78,7 +117,7 @@ extern "C" __global__ void fc_vertex(const double* __restrict__ zu, double* __re
         for (int j = 0; j < 3; j++)
             for (int i = 0; i < 3; i++) v[VDB + 3 * j + i] = D1(F_BETA + i, j);
 #undef D1
-    } else {
+    } else if (!inner) {
         for (int k = VDA; k < VSZ; k++) v[k] = 0.0;
     }
 #undef Z
@@ -86,16 +125,18 @@ extern "C" __global__ void fc_vertex(const double* __restrict__ zu, double* __re
 
 // CellFluid::metric_from, second half: each cell's metric the mean of its eight corners (each quantity summed
 // from +0.0 over the corners in the order d = 0..7, then times 0.125); γ^ij and √γ from the mean γ_ij.
-extern "C" __global__ void fc_metric(const double* __restrict__ vert, double* __restrict__ met, int nc) {
-    long ncells = (long)nc * nc * nc;
+extern "C" __global__ void fc_metric(const double* __restrict__ vert, double* __restrict__ met, BRICK int nc) {
+    long ncells = FC_STORED(nc);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
-    int n = nc + 1;
-    int i = p / ((long)nc * nc), j = (p / nc) % nc, k = p % nc;
+    // a cell and its lowest corner have the same indices; the points stored are one more per axis than the cells
+    const long cells[3] = FC_STRIDES(nc);
+    long across = cells[1] + 1, plane = (cells[0] / cells[1] + 1) * across;
+    long at = p / cells[0] * plane + p / cells[1] % (cells[0] / cells[1]) * across + p % cells[1];
     double s[VSZ];
     for (int c = 0; c < VSZ; c++) s[c] = 0.0;
     for (int d = 0; d < 8; d++) {
-        const double* v = vert + (((long)(i + (d >> 2)) * n + j + ((d >> 1) & 1)) * n + k + (d & 1)) * VSZ;
+        const double* v = vert + (at + (d >> 2) * plane + ((d >> 1) & 1) * across + (d & 1)) * VSZ;
         for (int c = 0; c < VSZ; c++) s[c] += v[c];
     }
     double e = 0.125;
@@ -117,8 +158,9 @@ extern "C" __global__ void fc_metric(const double* __restrict__ vert, double* __
 // CellFluid::recover_path: hydro-excision about the global excision centre (the cell's centre within the radius,
 // the same operations as CellFluid::centre_of and inside_horizon), else to_prim. Returns 0, 1 for a failed
 // recovery in the matter outside the excised region, 2 when the excision acted (q is the atmosphere), 3 for a
-// failed recovery in a covered cell (cov[p] != 0, CellFluid::covered; q is the atmosphere), 4 for one in the strong
+// failed recovery in a covered cell (cov != 0, CellFluid::covered; q is the atmosphere), 4 for one in the strong
 // field near a horizon (CellFluid::strong_field; q is the atmosphere).
+// p is the cell's index in its box, cov its own flag.
 // *why: the path of the rest-mass budget (PATH_.., fluid.cu; CellFluid::recover_path). With a table (tab = 1) the
 // recovery at Y_e = D Y_e / D clamped to the table (`dye` the cell's D Y_e), and *ye_out, *lt_out the cell's
 // primitive Y_e and ln T (the atmosphere's where it became atmosphere).
@@ -154,7 +196,7 @@ __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, d
     *capped = fl_momentum_capped(rho_atm, fp + FP_ATM, m, u);
     if (fl_to_prim_why_t(gamma, rho_atm, atm_lt, fp + FP_ATM, m, u, guess, q, why) != 0) {
         if (inside) { *why = PATH_EXCISED; fl_atm_t(gamma, rho_atm, atm_lt, q); return 2; }
-        if (cov[p] != 0) { *why = PATH_COVERED; fl_atm_t(gamma, rho_atm, atm_lt, q); return 3; }
+        if (*cov != 0) { *why = PATH_COVERED; fl_atm_t(gamma, rho_atm, atm_lt, q); return 3; }
         // CellFluid::strong_field
         if (fp[FP_EX_LAPSE] > 0.0 && (m[MSQ] > fp[FP_STRONG] || near)) { *why = PATH_STRONG; fl_atm_t(gamma, rho_atm, atm_lt, q); return 4; }
         return 1;
@@ -174,24 +216,24 @@ __device__ __forceinline__ int fc_recover(long p, int nc, double h, double ox, d
 // failing cell of this launch (fl_note_failure; fc_fold_failure moves it to err[0]), err[1] = 1 once the excision has acted (CellFluid::excised), err[2] counts the covered cells
 // reset to the atmosphere (CellFluid::covered_resets), err[3] the strong-field ones (CellFluid::strong_resets); cov the box's covered cells (CellFluid::covered)
 // (with a table, tab = 1: the cells' D Y_e `dye` and their primitive Y_e `ye` and ln T `lt`; otherwise none is read)
-extern "C" __global__ void fc_to_prim(const double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, int nc,
+extern "C" __global__ void fc_to_prim(const double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, BRICK int nc,
                                       double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
                                       const int* __restrict__ cov, const double* __restrict__ dye, double* __restrict__ ye, double* __restrict__ lt, int tab) {
-    long ncells = (long)nc * nc * nc;
+    long ncells = FC_STORED(nc);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= ncells) return;
+    if (p >= ncells || !FC_RECOVERED(p)) return;
     double guess[5], out[5], y = 0.0, t = 0.0;
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
     int why;
     bool capped;
-    int r = fc_recover(p, nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, guess, out, cov, &why, &capped, tab, tab ? dye[p] : 0.0, &y, &t);
+    int r = fc_recover(FC_IN_BOX(p, nc), nc, h, ox, oy, oz, fp, met + p * MSZ, u + p * 5, guess, out, cov + p, &why, &capped, tab, tab ? dye[p] : 0.0, &y, &t);
     if (r == 1) {
-        fl_note_failure(err + 6, p);
+        if (FC_OWNED(p)) fl_note_failure(err + 6, FC_IN_BOX(p, nc));
         return;
     }
-    if (r == 2) err[1] = 1;
-    if (r == 3) atomicAdd(err + 2, 1);
-    if (r == 4) atomicAdd(err + 3, 1);
+    if (r == 2 && FC_OWNED(p)) err[1] = 1;
+    if (r == 3 && FC_OWNED(p)) atomicAdd(err + 2, 1);
+    if (r == 4 && FC_OWNED(p)) atomicAdd(err + 3, 1);
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
     if (tab) {
         ye[p] = y;
@@ -214,13 +256,13 @@ __device__ __forceinline__ bool fc_resets(int why) { return why != 0 && why != P
 
 // CellFluid::update_primitives: q from u at every cell; atmosphere cells made consistent; per cell the path of the
 // rest-mass budget (code, counted as there: a reset when it changed the cell) and the change of D (dm)
-extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, int nc,
+extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met, BRICK int nc,
                                           double h, double ox, double oy, double oz, const double* __restrict__ fp, int* err,
                                           const int* __restrict__ cov, int* __restrict__ code, double* __restrict__ dm,
                                           double* __restrict__ dye, double* __restrict__ ye, double* __restrict__ lt, int tab) {
-    long ncells = (long)nc * nc * nc;
+    long ncells = FC_STORED(nc);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= ncells) return;
+    if (p >= ncells || !FC_RECOVERED(p)) return;
     const double* m = met + p * MSZ;
     double guess[5], out[7], y = 0.0, t = 0.0;
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
@@ -228,14 +270,14 @@ extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __rest
     dm[p] = 0.0;
     int why;
     bool capped;
-    int r = fc_recover(p, nc, h, ox, oy, oz, fp, m, u + p * 5, guess, out, cov, &why, &capped, tab, tab ? dye[p] : 0.0, &y, &t);
+    int r = fc_recover(FC_IN_BOX(p, nc), nc, h, ox, oy, oz, fp, m, u + p * 5, guess, out, cov + p, &why, &capped, tab, tab ? dye[p] : 0.0, &y, &t);
     if (r == 1) {
-        fl_note_failure(err + 6, p);
+        if (FC_OWNED(p)) fl_note_failure(err + 6, FC_IN_BOX(p, nc));
         return;
     }
-    if (r == 2) err[1] = 1;
-    if (r == 3) atomicAdd(err + 2, 1);
-    if (r == 4) atomicAdd(err + 3, 1);
+    if (r == 2 && FC_OWNED(p)) err[1] = 1;
+    if (r == 3 && FC_OWNED(p)) atomicAdd(err + 2, 1);
+    if (r == 4 && FC_OWNED(p)) atomicAdd(err + 3, 1);
     for (int k = 0; k < 5; k++) q[p * 5 + k] = out[k];
     if (tab) {
         ye[p] = y;
@@ -243,7 +285,7 @@ extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __rest
         out[5] = y;
         out[6] = t;
     }
-    if (out[0] <= fc_atm_rho(p, nc, h, ox, oy, oz, fp) && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0) {
+    if (out[0] <= fc_atm_rho(FC_IN_BOX(p, nc), nc, h, ox, oy, oz, fp) && out[1] == 0.0 && out[2] == 0.0 && out[3] == 0.0) {
         double old[5], nu[5];
         for (int k = 0; k < 5; k++) old[k] = u[p * 5 + k];
         fl_to_cons(fp[FP_GAMMA], m, out, nu);
@@ -268,16 +310,17 @@ extern "C" __global__ void fc_update_prim(double* __restrict__ u, double* __rest
     code[p] = why | (capped ? CAPPED : 0);
 }
 
-// The rest-mass budget's rows (fluid_budget::reduce_box): thread t = (P·nc + i)·nc + j sums over k the cells with
+// The rest-mass budget's rows (fluid_budget::reduce_box): thread t = (P·nc + i)·nc + j (i, j of the owned cells) sums over k the cells with
 // code P + 1 (Path::matches), counted where comp (or for covered cells everywhere), their dm where comp; rows[2t] the rest mass,
 // rows[2t + 1] the count, each from +0.0 with the cells skipped
-extern "C" __global__ void fc_budget_rows(const int* __restrict__ code, const double* __restrict__ dm, const int* __restrict__ comp, double* __restrict__ rows, int nc) {
+extern "C" __global__ void fc_budget_rows(const int* __restrict__ code, const double* __restrict__ dm, const int* __restrict__ comp, double* __restrict__ rows, BRICK int nc) {
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= (long)PATHS * nc * nc) return;
-    int path = t / ((long)nc * nc) + 1, i = (t / nc) % nc, j = t % nc;
+    const int ni = FC_SIDE(0, nc), nj = FC_SIDE(1, nc), nk = FC_SIDE(2, nc);
+    if (t >= (long)PATHS * ni * nj) return;
+    int path = t / ((long)ni * nj) + 1, i = (t / nj) % ni, j = t % nj;
     double rm = 0.0, rc = 0.0;
-    for (int k = 0; k < nc; k++) {
-        long p = ((long)i * nc + j) * nc + k;
+    for (int k = 0; k < nk; k++) {
+        long p = FC_OWN(i, j, k, nc);
         // fluid_budget::Path::matches: the cap by its bit, the other paths by the low bits
         if (path == PATH_MCAP ? (code[p] & CAPPED) == 0 : (code[p] & (CAPPED - 1)) != path) continue;
         bool c = comp[p] != 0;
@@ -325,17 +368,18 @@ extern "C" __global__ void fc_boundary_rows(const double* __restrict__ faces, do
 // computes the flux through the low face of cell p along the axis (the scheme's reconstruction from cells p − 3e ..
 // p + 2e, MC p − 2e .. p + e; the metric averaged to the face; its Riemann solver and positivity limiter:
 // fl_face_flux), zero for the other faces; `ghost` the box's ghost layers, λ = Δt/h
-// A zeroed flux (not finite) is counted in err[4], and err[5] keeps the largest 3·ncells − t (the lowest face index t)
+// A zeroed flux (not finite) is counted in err[4], and err[5] keeps the largest 3·nc³ − t (the lowest face
+// index t in the box)
 // (with a table, tab = 1: also the flux of D Y_e into faces_ye, [axis][cell], from the cells' Y_e `ye`)
 extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ faces,
-                                    int nc, double gamma, int ghost, int rec, int riemann, int pp, double lambda, int* err,
+                                    BRICK int nc, double gamma, int ghost, int rec, int riemann, int pp, double lambda, int* err,
                                     const double* __restrict__ ye, const double* __restrict__ lt, double* __restrict__ faces_ye, int tab) {
-    long ncells = (long)nc * nc * nc;
+    long ncells = FC_STORED(nc);
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= 3 * ncells) return;
     int ax = t / ncells;
     long p = t % ncells;
-    int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
+    int c[3] = FC_COORDS(p, nc);
     int lo = ghost, hi = nc - ghost;
     bool ok = true;
     for (int a = 0; a < 3; a++) ok = ok && (a == ax ? (c[a] >= lo && c[a] <= hi) : (c[a] >= lo && c[a] < hi));
@@ -345,7 +389,8 @@ extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* 
         if (tab) faces_ye[t] = 0.0;
         return;
     }
-    long st[3] = {(long)nc * nc, (long)nc, 1};
+    if (!FC_OWN_FACE(c, ax)) return;
+    long st[3] = FC_STRIDES(nc);
     long idx[6];
     for (int kk = 0; kk < 6; kk++) {
         int k = rec == REC_MC ? (kk < 1 ? 1 : (kk > 4 ? 4 : kk)) : kk;
@@ -359,9 +404,9 @@ extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* 
         ts[kk] = tab ? lt[idx[kk]] : 0.0;
     }
     double fy = 0.0;
-    if (fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, tab ? ys : 0, tab ? ts : 0, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, out, &fy)) {
+    if (fl_face_flux(gamma, rec, riemann, pp, met + idx[2] * MSZ, met + idx[3] * MSZ, s, tab ? ys : 0, tab ? ts : 0, u + idx[2] * 5, u + idx[3] * 5, ax, lambda, out, &fy) && FC_OWNED(p)) {
         atomicAdd(err + 4, 1);
-        atomicMax(err + 5, (int)(3 * ncells - t));
+        atomicMax(err + 5, (int)((long)(3 - ax) * nc * nc * nc - FC_IN_BOX(p, nc)));
     }
     if (tab) faces_ye[t] = fy;
 }
@@ -370,17 +415,17 @@ extern "C" __global__ void fc_faces(const double* __restrict__ u, const double* 
 // the ghost cells
 // (with a table, tab = 1: also d(D Y_e)/dt into kye from faces_ye, no source; the sources at the cell's Y_e)
 extern "C" __global__ void fc_rhs(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met,
-                                  const double* __restrict__ faces, double* __restrict__ k, int nc, double h, double gamma, int ghost,
+                                  const double* __restrict__ faces, double* __restrict__ k, BRICK int nc, double h, double gamma, int ghost,
                                   const double* __restrict__ ye, const double* __restrict__ lt, const double* __restrict__ faces_ye, double* __restrict__ kye, int tab) {
-    long ncells = (long)nc * nc * nc;
+    long ncells = FC_STORED(nc);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= ncells) return;
-    int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
+    if (p >= ncells || !FC_OWNED(p)) return;
+    int c[3] = FC_COORDS(p, nc);
     int lo = ghost, hi = nc - ghost;
     double o[5] = {0.0, 0.0, 0.0, 0.0, 0.0};
     double oy = 0.0;
     if (c[0] >= lo && c[0] < hi && c[1] >= lo && c[1] < hi && c[2] >= lo && c[2] < hi) {
-        long st[3] = {(long)nc * nc, (long)nc, 1};
+        long st[3] = FC_STRIDES(nc);
         for (int ax = 0; ax < 3; ax++) {
             const double* f0 = faces + ((long)ax * ncells + p) * 5;
             const double* f1 = faces + ((long)ax * ncells + p + st[ax]) * 5;
@@ -406,9 +451,9 @@ extern "C" __global__ void fc_acc(double* __restrict__ acc, const double* __rest
 }
 
 // CellFluid::stress_energy_points, first half: ρ, S_i, S_ij, S at every cell (11 per cell)
-extern "C" __global__ void fc_stress_cells(const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ cs, int nc, double gamma,
+extern "C" __global__ void fc_stress_cells(const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ cs, BRICK int nc, double gamma,
                                            const double* __restrict__ ye, const double* __restrict__ lt, int tab) {
-    long ncells = (long)nc * nc * nc;
+    long ncells = FC_STORED(nc);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     const double* m = met + p * MSZ;
@@ -430,59 +475,82 @@ extern "C" __global__ void fc_stress_cells(const double* __restrict__ q, const d
 
 // CellFluid::stress_energy_points, second half: at every point the mean of its eight neighbouring cells (the
 // nearest inside the box on its faces), into the Z4c state's source fields src, src + 1, … (field-major)
-extern "C" __global__ void fc_stress_points(const double* __restrict__ cs, double* __restrict__ zu, int nc, int src) {
-    int n = nc + 1;
-    long npts = (long)n * n * n;
+extern "C" __global__ void fc_stress_points(const double* __restrict__ cs, double* __restrict__ zu, BRICK int nc, int src) {
+    const long cells[3] = FC_STRIDES(nc);
+    // the cells stored per axis; the points are one more (in a brick the outermost ones lack a cell: no rate reads them)
+    const long mc[3] = {FC_STORED(nc) / cells[0], cells[0] / cells[1], cells[1]};
+    long ny = mc[1] + 1, nz = mc[2] + 1, npts = (mc[0] + 1) * ny * nz;
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
-    int ix = p / ((long)n * n), iy = (p / n) % n, iz = p % n;
+    int ix = p / (ny * nz), iy = (p / nz) % ny, iz = p % nz;
     // (i + d).saturating_sub(1).min(nc − 1)
-#define CL(i, d) ((i) + (d) < 1 ? 0 : ((i) + (d) - 1 > nc - 1 ? nc - 1 : (i) + (d) - 1))
+#define CL(i, d, a) ((i) + (d) < 1 ? 0 : ((i) + (d) - 1 > mc[a] - 1 ? mc[a] - 1 : (i) + (d) - 1))
     double s[11];
     for (int k = 0; k < 11; k++) s[k] = 0.0;
     for (int d = 0; d < 8; d++) {
-        const double* c = cs + (((long)CL(ix, d >> 2) * nc + CL(iy, (d >> 1) & 1)) * nc + CL(iz, d & 1)) * 11;
+        const double* c = cs + (CL(ix, d >> 2, 0) * cells[0] + CL(iy, (d >> 1) & 1, 1) * cells[1] + CL(iz, d & 1, 2)) * 11;
         for (int k = 0; k < 11; k++) s[k] += c[k];
     }
 #undef CL
     for (int k = 0; k < 11; k++) zu[(long)(src + k) * npts + p] = 0.125 * s[k];
 }
 
-// Whether one of the eight children of cell c's parent cell has `bit` in `code` (solver::prolong_fallback's groups)
-__device__ __forceinline__ bool fc_group_has(const int* code, const int* c, int nc, int bit) {
+// Whether one of the eight children of cell c's parent cell has `bit` in `code` (solver::prolong_fallback's groups); p: the place
+// of c, st: from a cell to the next along each axis
+__device__ __forceinline__ bool fc_group_has(const int* code, long p, const int* c, const long* st, int bit) {
+    long first = p - c[0] % 2 * st[0] - c[1] % 2 * st[1] - c[2] % 2 * st[2];
     for (int d = 0; d < 8; d++) {
-        long q = ((long)(c[0] / 2 * 2 + (d >> 2)) * nc + c[1] / 2 * 2 + ((d >> 1) & 1)) * nc + c[2] / 2 * 2 + (d & 1);
-        if ((code[q] & bit) != 0) return true;
+        if ((code[first + (d >> 2) * st[0] + ((d >> 1) & 1) * st[1] + (d & 1) * st[2]] & bit) != 0) return true;
     }
     return false;
 }
 
-// The ghost cell c of this thread (one thread per ghost cell of the box, band.cu) and its index; −1 without one
+// The ghost cell c of this thread and its place; −1 without one. The whole box: one thread per ghost cell (band.cu)
+#ifndef FLUID_BLOCKS
+#define FC_BOX(n) n                                      // the box as the argument of a function
+#define FC_NEW_CODE(code, bit)                           // `code` is zero before bit 1
 __device__ __forceinline__ long fc_ghost_cell(int nc, int ghost, int* c) {
     long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= band_count(nc, nc, nc, ghost)) return -1;
     band_point(t, nc, nc, nc, ghost, c);
     return ((long)c[0] * nc + c[1]) * nc + c[2];
 }
+#else // a block: one thread per stored cell
+#define FC_BOX(n) n, sx, sy, sz, mx, my, mz, lx, ly, lz, px, py, pz
+#define FC_NEW_CODE(code, bit) { long t = (long)blockIdx.x * blockDim.x + threadIdx.x; if (bit == 1 && t < FC_STORED(nc)) code[t] = 0; }
+__device__ __forceinline__ long fc_ghost_cell(BRICK int nc, int ghost, int* c) {
+    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (p >= FC_STORED(nc) || !FC_OWNED(p)) return -1;
+    const int at[3] = FC_COORDS(p, nc);
+    bool active = true;
+    for (int a = 0; a < 3; a++) {
+        c[a] = at[a];
+        active = active && at[a] >= ghost && at[a] < nc - ghost;
+    }
+    return active ? -1 : p;
+}
+#endif
 
-// Whether ghost cell c is to be tried for `bit` (1: every ghost cell; 2: the ghost cells of the parent cells that fell
-// back to minmod; 4: those that took the parent's value)
-__device__ __forceinline__ bool fc_try_ghost(const int* c, int nc, const int* code, int bit) {
-    return bit == 1 || fc_group_has(code, c, nc, bit >> 1);
+// Whether ghost cell c, at place p, is to be tried for `bit` (1: every ghost cell; 2: the ghost cells of the parent cells
+// that fell back to minmod; 4: those that took the parent's value)
+__device__ __forceinline__ bool fc_try_ghost(const int* code, long p, const int* c, const long* st, int bit) {
+    return bit == 1 || fc_group_has(code, p, c, st, bit >> 1);
 }
 
 // solver::prolong_fallback, first half: sets `bit` in code[p] for a ghost cell that has no primitives without a repair
-// (CellFluid::val_for, Valencia::recovers; the pressure's first guess the cell's); `code` is zero before bit 1
-extern "C" __global__ void fc_ghost_check(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, int nc,
+// (CellFluid::val_for, Valencia::recovers; the pressure's first guess the cell's)
+extern "C" __global__ void fc_ghost_check(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met, BRICK int nc,
                                           double h, double ox, double oy, double oz, const double* __restrict__ fp, int ghost,
                                           const double* __restrict__ dye, int tab, int* code, int bit) {
+    FC_NEW_CODE(code, bit)
     int c[3];
-    long p = fc_ghost_cell(nc, ghost, c);
+    long p = fc_ghost_cell(FC_BOX(nc), ghost, c);
     if (p < 0) return;
-    if (!fc_try_ghost(c, nc, code, bit)) return;
+    const long st[3] = FC_STRIDES(nc);
+    if (!fc_try_ghost(code, p, c, st, bit)) return;
     const double* up = u + p * 5;
     double gamma = tab ? eos_clamp_ye(up[0] > 0.0 ? dye[p] / up[0] : 0.0) : fp[FP_GAMMA];
-    if (!fl_recovers(gamma, fc_atm_rho(p, nc, h, ox, oy, oz, fp), fp + FP_ATM, met + p * MSZ, up, q[p * 5 + 4])) code[p] |= bit;
+    if (!fl_recovers(gamma, fc_atm_rho(FC_IN_BOX(p, nc), nc, h, ox, oy, oz, fp), fp + FP_ATM, met + p * MSZ, up, q[p * 5 + 4])) code[p] |= bit;
 }
 
 // FluidTree::fill_ghosts: every ghost cell of a refined box from its parent's cells at the time weights
@@ -495,16 +563,17 @@ extern "C" __global__ void fc_ghost_check(const double* __restrict__ u, const do
 // leakage, with w_old = 1, w_new = 0: the parent's values as they are) or 15 (the M1 radiation; at most 15).
 // bit 0: every ghost cell. Else the fall-back of solver::prolong_fallback: only the ghost cells of a parent cell one of
 // whose children has `bit` in `code` (fc_ghost_check, mh_ghost_check); mode 2 gives the parent's value.
-extern "C" __global__ void fc_ghosts(double* __restrict__ u, int nc, const double* __restrict__ u_old, const double* __restrict__ u_new,
-                                     int pnc, int offx, int offy, int offz, double w_old, double w_new, int ghost, int nv, int mode, const int* __restrict__ code, int bit) {
+extern "C" __global__ void fc_ghosts(double* __restrict__ u, BRICK int nc, const double* __restrict__ u_old, const double* __restrict__ u_new,
+                                     PATCH int pnc, int offx, int offy, int offz, double w_old, double w_new, int ghost, int nv, int mode, const int* __restrict__ code, int bit) {
     int c[3];
-    long p = fc_ghost_cell(nc, ghost, c);
+    long p = fc_ghost_cell(FC_BOX(nc), ghost, c);
     if (p < 0) return;
-    if (bit != 0 && !fc_group_has(code, c, nc, bit)) return;
+    const long st[3] = FC_STRIDES(nc);
+    if (bit != 0 && !fc_group_has(code, p, c, st, bit)) return;
     int off[3] = {offx, offy, offz};
     int pc[3];
     for (int a = 0; a < 3; a++) pc[a] = off[a] + c[a] / 2;
-#define PIDX(x) ((((long)(x)[0] * pnc + (x)[1]) * pnc + (x)[2]) * nv)
+#define PIDX(x) (FC_IN_PARENT(x, pnc) * nv)
 #define PAT(x, v) (w_old * u_old[PIDX(x) + (v)] + w_new * u_new[PIDX(x) + (v)])
     double out[15];
     for (int v = 0; v < nv; v++) {

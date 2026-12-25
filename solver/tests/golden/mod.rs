@@ -118,11 +118,45 @@ pub fn cases() -> Vec<Case> {
         // a refined collapse that fails in its first step: the failure snapshot (one thread: which of several failing
         // cells is reported first depends on the threads)
         case("failure_snapshot", FAILURE).serial().gpu_own_digest(),
+        // a radiation-filled periodic universe with a curvature perturbation, every cosmological observer
+        case("cosmology", COSMOLOGY),
     ]
 }
 
 /// The step of `refined_collapse`'s fixture: after its horizon formed (so the checkpoint holds the excision).
 pub const REFINED_COLLAPSE_FIXTURE_STEP: usize = 102;
+
+const COSMOLOGY: &str = r#"
+format = 3
+[grid]
+points = 16
+spacing = 0.39269908169872414
+boundary = "periodic"
+[initial_data]
+kind = "curvature_perturbation"
+a_zeta = 1e-3
+sigma = 0.3
+k_star = 2.0
+h0 = 5.0
+seed = 4
+[evolution]
+t_end = 0.26
+dissipation = 0.02
+formulation = "z4c"
+[[observe]]
+kind = "gw_spectrum"
+every = 0.03
+[[observe]]
+kind = "flrw"
+every = 0.01
+[[observe]]
+kind = "constraints"
+every = 0.03
+[[observe]]
+kind = "fields"
+every = 0.03
+plane = "xy"
+"#;
 
 const BL_SINGLE: &str = r#"
 format = 2
@@ -142,6 +176,7 @@ t_end = 0.4
 [[observe]]
 kind = "constraints"
 every = 0.2
+level = 2
 r_in = 1.5
 r_out = 2.2
 [[observe]]
@@ -155,15 +190,15 @@ every = 0.1
 [[observe]]
 kind = "adm"
 every = 0.4
-radius = 3.5
+radius = 3.0
 [[observe]]
 kind = "psi4"
 every = 0.2
-radius = 3.5
+radius = 2.4
 [[observe]]
 kind = "waves"
 every = 0.2
-radii = [3.0, 3.5]
+radii = [2.0, 2.4]
 l_max = 2
 "#;
 
@@ -657,9 +692,12 @@ pub fn scratch(tag: &str) -> PathBuf {
     d
 }
 
-/// The case's run file on the GPU (`[evolution] device = "gpu"`: the corpus is format 2, read through its upgrade) or as
-/// it is.
+/// The case's run file on the GPU (`[evolution] device = "gpu"` in format 2, which is read through its upgrade; `[device]`
+/// in format 3) or as it is.
 pub fn text_for(c: &Case, gpu: bool) -> String {
+    if gpu && c.text.starts_with("format = 3\n") {
+        return format!("{}\n[device]\nkind = \"gpu\"\n", c.text);
+    }
     if gpu { c.text.replace("[evolution]\n", "[evolution]\ndevice = \"gpu\"\n") } else { c.text.clone() }
 }
 
@@ -676,7 +714,8 @@ pub struct Digest {
     pub summary: Vec<String>,
 }
 
-const SKIPPED_ATTRS: [&str; 5] = ["timing", "time", "version", "git_commit", "resumed_by"];
+/// (`chi_floor`, a count of 0.15, is not in the digests recorded before: `tests/chi_floor.rs` compares it.)
+const SKIPPED_ATTRS: [&str; 6] = ["timing", "time", "version", "git_commit", "resumed_by", "chi_floor"];
 const PATH_ATTRS: [&str; 2] = ["branch_from", "failure_snapshot"];
 const CANONICAL_NAN: u64 = 0x7ff8_0000_0000_0000;
 

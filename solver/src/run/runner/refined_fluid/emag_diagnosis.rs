@@ -78,7 +78,7 @@ fn emag_diagnosis() {
     let rec = std::env::var("EMD_REC").unwrap_or("ppm".into());
     let extra = std::env::var("EMD_EXTRA").unwrap_or_default();
     let text = format!(
-        "format = 3\n[grid]\nspacing = {h}\npoints = {n}\n[initial_data]\nkind = \"tov\"\nrho_c = 1.173917e-3\n[gauge]\neta = 0.2\n[evolution]\ndissipation = 0.5\nt_end = {t_end}\ncowling = true\n\
+        "format = 3\n[grid]\nspacing = {h}\npoints = {n}\n[initial_data]\nkind = \"tov\"\nrho_c = 1.173917e-3\n[evolution]\nt_end = {t_end}\ncowling = true\n\
          [fluid]\nreconstruction = \"{rec}\"\nriemann = \"hlle\"\nmhd = true\nxi = 0.1875\ne_mag = {:e}\nn_s = {}\np_cut = {}\n{extra}\n\
          [fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.01\natm_temperature = 0.01\n\
          [fluid.atmosphere]\nrho_atm = 9.99e-14\nprofile = {{ r0 = 50.11, power = 6.0 }}\nrho_floor = \"table\"\ntemperature_power = 0.4\n",

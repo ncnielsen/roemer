@@ -44,7 +44,7 @@ were checked against the thorns' `interface.ccl` files (McLachlan `ML_BSSN` and 
 | γ_ij, K_ij | `Z4cGrid::adm_with_derivatives` (derived) | physical metric, extrinsic curvature | `gxx … gzz`, `kxx … kzz` (ADMBase) |
 | ρ, S_i, S_ij, S | `StressEnergy { rho, s_i, s_ij, s }` | matter's stress-energy in the 3+1 split | `eTtt eTtx … eTzz` (TmunuBase, the 4-tensor) |
 | H, M_i | `ConstraintReport { hamiltonian_rms, momentum_rms }` | Hamiltonian, momentum constraints | `H`, `M1 M2 M3` |
-| Ψ₄ | `psi4::sample_psi4` | Weyl scalar on a sphere, [too large by (1 + M/2r)⁴](validation.md#psi4-finite-radius) | `Psi4r`, `Psi4i` (WeylScal4) |
+| Ψ₄ | `psi4::sample_psi4` | Weyl scalar on a sphere: normal observers, angular vectors orthonormal in γ_ij ([at finite radius](validation.md#psi4-finite-radius)) | `Psi4r`, `Psi4i` (WeylScal4) |
 
 ## Grid
 

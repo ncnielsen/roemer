@@ -69,6 +69,8 @@ fn gauges() -> Vec<(String, String, &'static str)> {
     out.push(("gauge:pre-collapsed".into(), "initial_lapse = \"pre-collapsed\"\n".into(), ""));
     out.push(("gauge:ko-shift-weight".into(), "eta = 1.0\n".into(), "dissipation_shift_weight = \"8/3\"\n"));
     out.push(("gauge:ko-shift-weight/frozen".into(), "shift = \"frozen\"\n".into(), "dissipation_shift_weight = 1.5\n"));
+    out.push(("gauge:algebraic-constraints".into(), "eta = 1.0\n".into(), "impose_algebraic_constraints = true\n"));
+    out.push(("gauge:dissipation-weight".into(), "eta = 1.0\n".into(), "dissipation_weight = \"sqrt-chi\"\n"));
     out
 }
 
@@ -100,6 +102,7 @@ fn fluids() -> Vec<(String, String)> {
     out.push(("fluid:eos/piecewise".into(), "[fluid]\nriemann = \"hllc\"\n[fluid.eos]\nkind = \"piecewise\"\nk0 = 100.0\ngammas = [2.0]\ndensities = []\n".into()));
     out.push(("fluid:mhd".into(), "[fluid]\nmhd = true\nb_max = 1e-4\n".into()));
     out.push(("fluid:mhd/all".into(), "[fluid]\nmhd = true\na_b = 0.5\np_cut = 0.04\nn_s = 1\nxi = 0.3\nw_max = 20\np_limits = false\na_outer = \"fixed\"\nreconstruction = \"ppm\"\n[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n".into()));
+    out.push(("fluid:mhd/gradient".into(), "[fluid]\nmhd = true\nb_max = 1e-4\na_outer = \"gradient\"\n".into()));
     out.push(("fluid:cowling".into(), "[fluid]\npositivity = true\n".into()));
     // (0.10: the refined fluid's prolongation; without the key "mc", named in the identity of these two-level files)
     for p in ["minmod", "mc"] {

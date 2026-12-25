@@ -242,6 +242,9 @@ impl<'a> Cce<'a> {
     /// (1 − y)² part, so no logarithms arise).
     pub fn new(params: CceParams, source: &'a dyn WorldtubeSource) -> Result<Self, String> {
         let (t0, t1) = source.time_range();
+        if !(params.dt.is_finite() && params.dt > 0.0) {
+            return Err(format!("the time step du = {} must be positive", params.dt));
+        }
         if params.t_start < t0 - 1e-12 || params.t_end > t1 + 1e-12 {
             return Err(format!("the evolution [{}, {}] lies outside the worldtube data [{t0}, {t1}]", params.t_start, params.t_end));
         }

@@ -1,0 +1,5 @@
+judge.py star-trial, 24 December 2026, runs at 27d69587 on the processor (half-width 12, spacing 0.5)
+                                                                evolved  from metric
+5a largest |rho_c/rho_c(0) - 1| to t = 20                    0.00646732    0.0064673   does not separate the forms
+5b the same to 4.9 ms                                          0.307966     0.307984   does not separate the forms
+5c |mean deviation| over 3.5 to 4.9 ms                         0.226285     0.226215   does not separate the forms

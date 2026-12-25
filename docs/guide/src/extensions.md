@@ -66,6 +66,7 @@ connects them to `roemer`:
 #     pub fn run(_spec: &Spec, _out: &std::path::Path, _name: &str, _log: impl FnMut(&str)) -> Result<(), String> { todo!() }
 # }
 use numerical_relativity::run::extension::Extension;
+use numerical_relativity::Result;
 use std::path::Path;
 
 pub struct MyProject;
@@ -74,13 +75,14 @@ impl Extension for MyProject {
     fn name(&self) -> &'static str { "my-project" }
     fn about(&self) -> &'static str { "my project: its run files (format my-1)" }
     fn claims(&self, text: &str) -> bool { text.contains("format = \"my-1\"") }
-    fn check(&self, _name: &str, text: &str) -> Result<String, String> {
+    fn check(&self, _name: &str, text: &str) -> Result<String> {
         let spec = my_project::parse(text)?;           // your parser
         Ok(format!("{} points, to t = {}", spec.points, spec.t_end))
     }
-    fn run(&self, name: &str, text: &str, out: &Path, log: &mut dyn FnMut(&str)) -> Result<(), String> {
+    fn run(&self, name: &str, text: &str, out: &Path, log: &mut dyn FnMut(&str)) -> Result<()> {
         let spec = my_project::parse(text)?;
-        my_project::run(&spec, out, name, |line| log(line)) // your runner, built on the library
+        my_project::run(&spec, out, name, |line| log(line))?; // your runner, built on the library
+        Ok(())
     }
 }
 ```
@@ -100,8 +102,8 @@ To use your extension, you build your own copy of `roemer` with it. That's easie
 #         fn name(&self) -> &'static str { "my-project" }
 #         fn about(&self) -> &'static str { "" }
 #         fn claims(&self, _text: &str) -> bool { false }
-#         fn check(&self, _name: &str, _text: &str) -> Result<String, String> { todo!() }
-#         fn run(&self, _name: &str, _text: &str, _out: &std::path::Path, _log: &mut dyn FnMut(&str)) -> Result<(), String> { todo!() }
+#         fn check(&self, _name: &str, _text: &str) -> numerical_relativity::Result<String> { todo!() }
+#         fn run(&self, _name: &str, _text: &str, _out: &std::path::Path, _log: &mut dyn FnMut(&str)) -> numerical_relativity::Result<()> { todo!() }
 #     }
 # }
 // src/main.rs
@@ -152,6 +154,11 @@ Three kinds of entry:
 | `SectionEntry` | a top-level table `[…]` | `Physics` | supplies the boxes' matter (`matter`), adjusts the tree after the initial data (`setup_tree`, its note stored in the output); checks the whole file (`check`), adds to the memory estimate (`memory_doubles_per_point`); for stars on refinement boxes switches its physics on in the fluid tree (`setup_fluid`) and keeps its state in named checkpoint sections (`save_fluid`, `restore_fluid`, `note_fluid`, `fields`) |
 | `ObserverEntry` | `[[observe]] kind = "…"` | `BuiltObserver` | the columns of its series and an `Observer` of the run loop; its state goes into checkpoints (`save`, `restore`) |
 
+An entry is made with `new` (its name and its build function) and what differs from the defaults: `keys`, `doc`, `gpu` (default: not on the GPU),
+`systems` (default: vacuum spacetime on refinement boxes) and, for observers, `requires`. Entries can therefore gain settings without breaking an extension. The
+methods for stars (`setup_fluid`, `save_fluid`, `restore_fluid`, `note_fluid`, `fields`) and `memory_doubles_per_point` need the feature `internals` and
+[carry no promise](library.md#what-you-can-rely-on).
+
 Every entry lists its keys with their types (`KeySpec`, `KeyType`), so a misspelt or mistyped key is refused when
 the file is read, with the nearest name suggested. The entry's build function then checks the values; it runs when
 the file is read, so it must only check, not solve: solving belongs in `fill_tree`. An observer entry names the
@@ -179,7 +186,7 @@ impl Physics for Light {
 struct Pulse { amplitude: f64 }
 impl InitialData for Pulse {
     fn describe(&self) -> String { format!("a toroidal electric field, A = {}", self.amplitude) }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> Result<(), String> {
+    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> numerical_relativity::Result<()> {
         r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
         let a = self.amplitude;
         r.fill_em(|x| {
@@ -193,45 +200,33 @@ impl InitialData for Pulse {
 /// `kind = "div_e"`: the divergence of E inside a ball, on the coarsest box.
 struct DivE { radius: f64 }
 impl Observer for DivE {
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> numerical_relativity::Result<Option<Vec<f64>>> {
         let SystemView::Tree(v) = cx.view else { return Err("div_e observes refinement boxes".into()) };
         let c = numerical_relativity::fields::maxwell::em_constraints(&v.r.levels[0][0].grid, [0.0; 3], self.radius);
         Ok(Some(vec![cx.t, c.div_e_rms, c.div_e_max]))
     }
 }
 
-const VACUUM: &[SystemKind] = &[SystemKind::VacuumTree];
+const PULSE_KEYS: &[KeySpec] = &[KeySpec::new("amplitude", KeyType::Number).doc("A")];
+fn pulse(t: &toml::Table) -> numerical_relativity::Result<Box<dyn InitialData>> {
+    let amplitude = t.get("amplitude").and_then(|v| v.as_float()).unwrap_or(1e-3);
+    if amplitude < 0.0 { return Err(format!("amplitude = {amplitude}: use A ≥ 0").into()); }
+    Ok(Box::new(Pulse { amplitude }))
+}
+
+const DIV_E_KEYS: &[KeySpec] = &[KeySpec::new("radius", KeyType::Number).doc("the ball")];
+fn div_e(a: &ObserverArgs) -> numerical_relativity::Result<BuiltObserver> {
+    Ok(BuiltObserver::new(["t", "div_e_rms", "div_e_max"], DivE { radius: a.spec.number("radius").unwrap_or(4.0) }))
+}
 
 pub struct MyLight;
 impl Extension for MyLight {
     fn name(&self) -> &'static str { "my-light" }
     fn about(&self) -> &'static str { "light on the boxes of format-3 runs" }
     fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
-        r.section(SectionEntry { table: "light", keys: &[], systems: VACUUM, gpu: true, doc: "Maxwell on every box",
-                                 build: Some(|_t| Ok(Box::new(Light))) })?;
-        r.initial_data(InitialDataEntry {
-            kind: "toroidal_pulse",
-            keys: &[KeySpec { name: "amplitude", ty: KeyType::Number, doc: "A" }],
-            systems: VACUUM,
-            gpu: false,
-            doc: "a toroidal electric field",
-            build: Some(|t| {
-                let amplitude = t.get("amplitude").and_then(|v| v.as_float()).unwrap_or(1e-3);
-                if amplitude < 0.0 { return Err(format!("amplitude = {amplitude}: use A ≥ 0")); }
-                Ok(Box::new(Pulse { amplitude }))
-            }),
-        })?;
-        r.observer(ObserverEntry {
-            kind: "div_e",
-            keys: &[KeySpec { name: "radius", ty: KeyType::Number, doc: "the ball" }],
-            systems: VACUUM,
-            requires: &[],
-            doc: "div E inside a ball",
-            build: Some(|a| Ok(BuiltObserver {
-                columns: vec!["t".into(), "div_e_rms".into(), "div_e_max".into()],
-                observer: Box::new(DivE { radius: a.spec.number("radius").unwrap_or(4.0) }),
-            })),
-        })
+        r.section(SectionEntry::new("light", |_t| Ok(Box::new(Light))).gpu(true).doc("Maxwell on every box"))?;
+        r.initial_data(InitialDataEntry::new("toroidal_pulse", pulse).keys(PULSE_KEYS).doc("a toroidal electric field"))?;
+        r.observer(ObserverEntry::new("div_e", div_e).keys(DIV_E_KEYS).doc("div E inside a ball"))
     }
 }
 
@@ -275,7 +270,8 @@ its times:
 | `stop_request` | asked after the observations at every step: a reason ends the run cleanly, with `result` = "stopped at t = …: reason", the output written and the checkpoint removed |
 
 A stop condition (a lapse below zero outside every horizon, a constraint over its limit) is an observer whose
-`stop_request` returns its reason; an error returned from `observe` instead fails the run, without a `result`.
+`stop_request` returns its reason; an error returned from `observe` instead fails the run, with
+`result` = "failed at t = …: the error" and the rows until then in the output.
 
 Test an extension's pieces like this: the checks of their keys, the observers against exact solutions, and that a
 resumed run and a run on the GPU give computationally equivalent results.
@@ -296,6 +292,21 @@ run_with(&rf, "run", std::path::Path::new("results"), &[], &RunOptions::default(
 
 `runfile::parse` and the runner's functions without a registry know the built-in pieces only, and so do the Python
 packages on PyPI.
+
+### Errors of an extension
+
+The functions of an extension return `numerical_relativity::Result`. `Err("a text".into())` is enough: the error gets the kind
+of the place that called the function.
+
+| Function | Kind of an error made from a text |
+|---|---|
+| a build function, `check` | `RunFile` |
+| `fill_tree`, `setup_tree`, `setup_fluid` | `InitialData` |
+| `every_step`, `observe` | `Numerics` |
+| `restore`, `restore_fluid` | `Checkpoint` |
+
+To say another kind, name it: `Err(Error::device("…"))`. It arrives with the caller of the run as you gave it (in Python as the
+class of that kind), with the name of the table, the kind or the run put before its message.
 
 ### Built-in pieces with build functions: boson and Proca stars
 

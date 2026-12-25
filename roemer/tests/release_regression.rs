@@ -118,7 +118,7 @@ impl RunKind {
 
     fn device(&self) -> &str {
         match self {
-            RunKind::Main(rf) => &rf.evolution.device,
+            RunKind::Main(rf) => rf.device.kind.name(),
             RunKind::Gh(d) | RunKind::Sgb(d) => d,
         }
     }
@@ -397,8 +397,8 @@ fn measure(o: &RunOutput, q: &Quantity, cx: &mut Cx) -> Result<f64, String> {
             if let Some(t) = t_max {
                 sr.rows.retain(|r| r[0] <= t + 1e-9);
             }
-            let a = numerical_relativity::analysis::waveforms::analyse(&sr, f("mass")?, order, None)?;
-            let x = a.extrapolated.ok_or(format!("{}: extrapolation of order {order} needs more radii", q.name))?;
+            let a = numerical_relativity::analysis::waveforms::analyse(&sr, numerical_relativity::analysis::psi4::Psi4Vectors::of(o)?, f("mass")?, order, None)?;
+            let x = a.extrapolated.ok_or(format!("{}: no extrapolation of order {order} from {} radii; {}", q.name, a.radii.len(), a.notes.join("; ")))?;
             Ok(if q.measure == "waves_extrapolated_energy" { x.e_rad } else { x.j_z })
         }
         // a number stored as an attribute of the output (e.g. `memory.dh20` of `roemer cce`)
@@ -570,9 +570,9 @@ fn evaluate(cases: &[Case], base: &Path, out_dir: &Path, outputs: &[PathBuf], lo
                 }
                 log(&format!("== {}: running {} into {}", c.name, run_file.display(), dir.display()));
                 let r = match &kind {
-                    RunKind::Main(rf) => roemer::cli::run_format_2(rf, &text, &stem, &dir, |l| log(l)).map_err(|e| e.message().to_string()),
-                    RunKind::Sgb(_) => roemer::cli::run_sgb(&text, &stem, &dir, |l| log(l)),
-                    RunKind::Gh(_) => roemer::cli::run_gh(&text, &stem, &dir, |l| log(l)),
+                    RunKind::Main(rf) => roemer::cli::run_file(rf, &text, &stem, &dir, |l| log(l)).map_err(|e| e.message().to_string()),
+                    RunKind::Sgb(_) => roemer::cli::run_sgb(&text, &stem, &dir, |l| log(l)).map_err(Into::into),
+                    RunKind::Gh(_) => roemer::cli::run_gh(&text, &stem, &dir, |l| log(l)).map_err(Into::into),
                 };
                 match (r, c.end.as_str()) {
                     (Ok(()), "completed") => {}
@@ -645,6 +645,42 @@ fn verdict(rows: &[Row], reference_path: &Path, record_values: bool) -> Result<(
     if why.is_empty() { Ok(()) } else { Err(why.join("\n")) }
 }
 
+/// The quantities that 0.15 changes on purpose (keys `expected_0_15` and `expected_0_15_tolerance`, relative) against their
+/// predictions: a line for each, and the names of those measured outside.
+fn predictions(cases: &[Case], rows: &[Row]) -> (Vec<String>, Vec<String>) {
+    let (mut lines, mut outside) = (Vec::new(), Vec::new());
+    for (c, q) in cases.iter().flat_map(|c| c.quantities.iter().map(move |q| (c, q))) {
+        let num = |k: &str| q.table.get(k).and_then(|v| v.as_float());
+        let Some(want) = num("expected_0_15") else { continue };
+        let tolerance = num("expected_0_15_tolerance").unwrap_or_else(|| panic!("{}.{}: expected_0_15 without its tolerance", c.name, q.name));
+        let Some(Ok(v)) = rows.iter().find(|r| r.case == c.name && r.quantity == q.name).map(|r| &r.value) else { continue };
+        let inside = (v / want - 1.0).abs() <= tolerance;
+        lines.push(format!("{}.{}: {v:e}, predicted for 0.15 {want:e} ± {} %: {}", c.name, q.name, 100.0 * tolerance, if inside { "inside" } else { "OUTSIDE" }));
+        if !inside {
+            outside.push(format!("{}.{}", c.name, q.name));
+        }
+    }
+    (lines, outside)
+}
+
+/// The predictions in the reference file are read, and a value beside its prediction is named.
+#[test]
+fn predictions_name_what_lies_outside() {
+    let cases = parse_reference(&std::fs::read_to_string(repo().join("benchmarks/regression/reference.toml")).unwrap()).unwrap();
+    let rows = |factor: f64| -> Vec<Row> {
+        let mut out = Vec::new();
+        for (c, q) in cases.iter().flat_map(|c| c.quantities.iter().map(move |q| (c, q))) {
+            let Some(want) = q.table.get("expected_0_15").and_then(|v| v.as_float()) else { continue };
+            out.push(Row { case: c.name.clone(), quantity: q.name.clone(), reference: q.reference, proposed: q.proposed, value: Ok(want * factor), tolerance: q.tolerance, relative: q.relative, paper: false });
+        }
+        out
+    };
+    let n = rows(1.0).len();
+    let (lines, outside) = predictions(&cases, &rows(1.0));
+    assert!(lines.len() == n && outside.is_empty());
+    assert_eq!(predictions(&cases, &rows(1.05)).1.len(), n);
+}
+
 #[test]
 #[ignore = "release integration test: about 4 hours on an RTX 4090; see benchmarks/regression/run.sh"]
 fn release_regression() {
@@ -673,6 +709,9 @@ fn release_regression() {
     println!("release integration test: cases {}; {}", cases.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join(", "), if outputs.is_empty() { format!("outputs into {}", out_dir.display()) } else { "measuring existing outputs".into() });
     let rows = evaluate(&cases, &base, &out_dir, &outputs, &mut |l| println!("{l}"));
     println!("\n{}", table(&rows));
+    let (lines, outside) = predictions(&cases, &rows);
+    lines.iter().for_each(|l| println!("{l}"));
+    assert!(!record_values || outside.is_empty(), "nothing recorded: outside their predictions for 0.15, for the Author to decide: {}", outside.join(", "));
     if let Err(e) = verdict(&rows, &reference_path, record_values) {
         panic!("release integration test failed:\n{e}");
     }
@@ -687,7 +726,7 @@ fn plumbing_on_a_tiny_cpu_run() {
     let dir = std::env::temp_dir().join(format!("nr_release_regression_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let run = "format = 2\n[grid]\nspacing = 0.4\npoints = 17\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.05, 0.05, 0.05]\n[evolution]\nt_end = 1.6\n\
+    let run = "format = 2\n[grid]\nspacing = 0.4\npoints = 17\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.05, 0.05, 0.05]\n[evolution]\nt_end = 2.4\n\
         [[observe]]\nkind = \"horizon\"\nevery = 0.4\npuncture = 1\nlevel = 2\nr0 = 0.55\nl_max = 2\n[[observe]]\nkind = \"track\"\nevery = 0.2\n[[observe]]\nkind = \"waves\"\nevery = 0.1\nradii = [1.5, 1.8]\nl_max = 2\n";
     std::fs::write(dir.join("tiny.toml"), run).unwrap();
     let q = |name: &str, measure: &str, keys: &str| format!("[[case.quantity]]\nname = \"{name}\"\nmeasure = \"{measure}\"\n{keys}\n# the value\nreference = \"to be recorded\"\ntolerance = 1e-12\n\n");
@@ -715,12 +754,12 @@ fn plumbing_on_a_tiny_cpu_run() {
     }
     let v = |name: &str| rows.iter().find(|r| r.quantity == name).unwrap().value.clone().unwrap();
     // the horizon observer samples every 0.4
-    assert!(v("first") >= 0.0 && v("first") < 1.6 && (v("first") / 0.4 - (v("first") / 0.4).round()).abs() < 1e-9);
-    assert!((v("end") - 1.6).abs() < 1e-9);
+    assert!(v("first") >= 0.0 && v("first") < 2.4 && (v("first") / 0.4 - (v("first") / 0.4).round()).abs() < 1e-9);
+    assert!((v("end") - 2.4).abs() < 1e-9);
     assert!(v("m_mean") > 0.5 && v("m_mean") < 1.5 && v("m_last") > 0.5);
     // the waves measures are `roemer waves`: the same numbers as the library function on the same file
     let o = RunOutput::read(&dir.join("out1/tiny/tiny.h5")).unwrap();
-    let a = numerical_relativity::analysis::waveforms::analyse(o.series("waves").unwrap(), 1.0, 1, None).unwrap();
+    let a = numerical_relativity::analysis::waveforms::analyse(o.series("waves").unwrap(), numerical_relativity::analysis::psi4::Psi4Vectors::of(&o).unwrap(), 1.0, 1, None).unwrap();
     assert_eq!(v("e_rad"), a.extrapolated.as_ref().unwrap().e_rad);
     assert_eq!(v("j_rad"), a.extrapolated.as_ref().unwrap().j_z);
     let e = verdict(&rows, &ref_path, false).unwrap_err();

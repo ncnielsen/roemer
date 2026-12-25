@@ -21,6 +21,7 @@ pub const MAX_MATTER_FIELDS: usize = 32;
 
 /// What matter sees at one grid point.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct MatterPoint<'a> {
     /// This matter's fields at the point, in the order of [`Matter::field_names`].
     pub fields: &'a [f64],
@@ -36,8 +37,16 @@ pub struct MatterPoint<'a> {
     pub x: [f64; 3],
 }
 
+impl<'a> MatterPoint<'a> {
+    /// A point of flat space at the origin (γ_ij = δ_ij, α = 1, β^i = 0, K = 0) with these matter fields: to try a model by hand, set the other fields after.
+    pub fn flat(fields: &'a [f64]) -> Self {
+        Self { fields, gamma: [1.0, 0.0, 0.0, 1.0, 0.0, 1.0], alpha: 1.0, beta: [0.0; 3], ktr: 0.0, x: [0.0; 3] }
+    }
+}
+
 /// First derivatives at the point: of the geometry and of the matter fields.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct MatterDerivs<'a> {
     /// ∂_k γ_ij, index `[k][ij]`.
     pub dgamma: [[f64; 6]; 3],
@@ -47,6 +56,13 @@ pub struct MatterDerivs<'a> {
     pub dbeta: [[f64; 3]; 3],
     /// ∂_k of each matter field, index `[field][k]`.
     pub dfields: &'a [[f64; 3]],
+}
+
+impl<'a> MatterDerivs<'a> {
+    /// The derivatives in flat space (those of the geometry are zero) with these of the matter fields.
+    pub fn flat(dfields: &'a [[f64; 3]]) -> Self {
+        Self { dgamma: [[0.0; 6]; 3], dalpha: [0.0; 3], dbeta: [[0.0; 3]; 3], dfields }
+    }
 }
 
 /// Matter coupled to gravity through its stress-energy.
@@ -115,9 +131,17 @@ impl Matter for Maxwell {
 /// Ψ = φ = 0 and constraint-satisfying data the solution is Maxwell's. An option: [`Maxwell`] stays the
 /// default and is unchanged.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct MaxwellCleaning {
     /// Damping rate κ ≥ 0.
     pub kappa: f64,
+}
+
+impl MaxwellCleaning {
+    /// With the damping rate `kappa` ≥ 0.
+    pub const fn new(kappa: f64) -> Self {
+        Self { kappa }
+    }
 }
 
 impl Matter for MaxwellCleaning {

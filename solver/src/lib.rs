@@ -1,4 +1,6 @@
 #![doc(html_logo_url = "https://numericalsolution.com/img/roemer/roemer-mark.svg", html_favicon_url = "https://numericalsolution.com/img/roemer/roemer-mark.ico")]
+// (without the feature, internal functions that only other crates use look unused, and the documentation names internal modules)
+#![cfg_attr(not(feature = "internals"), allow(dead_code, unused_imports, rustdoc::private_intra_doc_links))]
 //! # Roemer
 //!
 //! Roemer is open numerical-relativity software in Rust; this crate, `numerical-relativity`, is its core (the
@@ -52,8 +54,6 @@
 //! | [`spacetime::matter::StressEnergy`] | ρ, S_i, S_ij, S | `eTtt eTtx … eTzz` (TmunuBase, the 4-tensor) |
 //! | [`spacetime::z4c_grid::ConstraintReport`] | Hamiltonian, momentum constraints | `H`, `M1 M2 M3` |
 //!
-//! A run uses one GPU at most; one run across several GPUs is not available.
-
 //!
 //! ## The modules
 //!
@@ -62,27 +62,46 @@
 //!
 //! | Module | What is in it |
 //! |---|---|
-//! | [`spacetime`] | the Z4c formulation and gauge ([`spacetime::z4c`]), the grid ([`spacetime::z4c_grid`]), matter coupling ([`spacetime::matter`]), boundaries, linear partner, testbeds; the generalized harmonic formulation with excised black holes ([`spacetime::gh`]), scalar–Gauss–Bonnet gravity ([`spacetime::sgb`]), cosmology ([`spacetime::cosmology`]; its FLRW exterior, [`spacetime::cosmology::FlrwShell`], *experimental*), hyperboloidal slices ([`spacetime::hyperboloidal`], *experimental*) |
-//! | [`mesh`] | refinement boxes ([`mesh::refinement_tree`], adaptive regridding), fixed nested boxes ([`mesh::refinement`]) |
-//! | [`hydro`] | fluids on one level and on boxes, equations of state, MHD, neutrinos (leakage, M1), tracers, the rest-mass budget, failure snapshots |
-//! | [`fields`] | Maxwell on a curved slice, the complex scalar field, the Proca field and Proca stars; a Proca field round a Kerr hole ([`fields::superradiance`], validated at one configuration) |
-//! | [`initial_data`] | punctures, TwoPunctures, XCTS, boson stars, LORENE and FUKA imports, Einstein–Maxwell data, the Poisson and multigrid solvers |
-//! | [`analysis`] | horizons, Ψ₄, spheres, waveforms, fluxes, wave-zone radiation, 3D output |
-//! | [`cce`] | Cauchy-characteristic extraction to null infinity: the `cce_worldtube` observer ([`cce::observer`]), the characteristic evolution ([`cce::evolve`]), its test spacetimes ([`cce::analytic`]), `roemer cce` ([`cce::cli`]); the memory output ([`cce::memory`]) |
-//! | [`convergence`] | problems with known answers for the convergence tests ([`convergence::EntropyWave`], [`convergence::Michel`], [`convergence::AlfvenWave`]), shared by the processor's and the GPU's tests |
-//! | [`run`] | the run loop ([`run::drive::drive`], [`run::System`], observers, controllers), run files, the runner and its GPU-facing traits ([`run::runner::Backend`] and the steppers), the registry and extensions, checkpoints and resuming, the output file, [`run::simulation`] |
-//! | [`error`] | the crate's [`Error`] and [`Result`] |
 //! | [`prelude`] | the common types in one import |
+//! | [`error`] | the crate's [`Error`] and [`Result`] |
+//! | [`run`] | run files ([`run::runfile`]) and running them ([`run::runner`]), the registry and extensions ([`run::registry`], [`run::extension`]), the output file ([`run::output`]), your own loop ([`run::simulation`]), observers of run files ([`run::Observer`]) |
+//! | [`spacetime`] | the Z4c formulation and gauge ([`spacetime::z4c`]), the grid ([`spacetime::z4c_grid`]), matter coupling ([`spacetime::matter`]), hyperboloidal slices ([`spacetime::hyperboloidal`], *experimental*) |
+//! | [`mesh`] | refinement boxes ([`mesh::refinement_tree`], adaptive regridding), fixed nested boxes ([`mesh::refinement`]) |
+//! | [`hydro`] | fluids on one level and on boxes, equations of state |
+//! | [`fields`] | Maxwell on a curved slice, the complex scalar field, the Proca field and Proca stars |
+//! | [`initial_data`] | punctures, TwoPunctures, XCTS, boson stars |
+//! | [`analysis`] | horizons, Ψ₄, spheres, waveforms |
+//!
+//! ## What is promised
+//!
+//! What this documentation shows without the feature `internals` is what programs are meant to build on. The feature opens the rest: the kernels, the run
+//! loop, checkpoints, the imports of LORENE and FUKA, generalized harmonic and scalar–Gauss–Bonnet evolution (`spacetime::gh`, `spacetime::sgb`), cosmology, neutrinos and
+//! magnetic fields (`hydro::neutrinos`, `hydro::m1`, `hydro::mhd`), extraction to null infinity (`cce`) and the testbeds. Those change without notice. All of them are
+//! reached through run files without it.
 //!
 //! Parts marked *experimental* run but are not yet validated against their published references.
 
+/// Modules without a promise: public with the feature `internals`, else for this crate alone.
+macro_rules! internals {
+    ($($(#[$a:meta])* mod $m:ident;)*) => { $(
+        #[cfg(feature = "internals")]
+        $(#[$a])*
+        pub mod $m;
+        #[cfg(not(feature = "internals"))]
+        $(#[$a])*
+        pub(crate) mod $m;
+    )* };
+}
+
 pub mod analysis;
-/// Cauchy-characteristic extraction: the worldtube observer and the characteristic evolution to null infinity.
-pub mod cce;
 pub mod error;
 pub mod fields;
 pub mod hydro;
-pub mod convergence;
+internals! {
+    /// Cauchy-characteristic extraction: the worldtube observer and the characteristic evolution to null infinity.
+    mod cce;
+    mod convergence;
+}
 pub mod initial_data;
 pub mod mesh;
 pub mod prelude;

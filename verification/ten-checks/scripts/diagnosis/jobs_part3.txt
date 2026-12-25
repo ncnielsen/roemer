@@ -1,0 +1,21 @@
+gowdy-collapsing 1 z4c 0.05 1 0.25 1000 specified
+gowdy-collapsing 1 d18 0.05 1 0.25 1000 specified
+gowdy-collapsing 1 d18 0.05 1 0.25 1000 specified ktheta=1
+gauge-wave-0.1 1 d18 1 1 0.25 400 specified every=1
+gowdy-expanding 1 z4c 0.05 1 0.25 45 algebraic kscale=option
+gowdy-expanding 1 ccz4 0.05 1 0.25 45 algebraic kscale=option
+gowdy-expanding 1 d18 0.05 1 0.25 45 algebraic kscale=option
+gowdy-collapsing 2 z4c 0.05 1 0.25 1000 specified
+gowdy-collapsing 2 d18 0.05 1 0.25 1000 specified
+gowdy-collapsing 2 d18 0.05 1 0.25 1000 specified ktheta=1
+gauge-wave-0.1 2 d18 1 1 0.25 400 specified every=1
+gowdy-expanding 2 z4c 0.05 1 0.25 45 algebraic kscale=option
+gowdy-expanding 2 ccz4 0.05 1 0.25 45 algebraic kscale=option
+gowdy-expanding 2 d18 0.05 1 0.25 45 algebraic kscale=option
+gowdy-collapsing 4 z4c 0.05 1 0.25 1000 specified
+gowdy-collapsing 4 d18 0.05 1 0.25 1000 specified
+gowdy-collapsing 4 d18 0.05 1 0.25 1000 specified ktheta=1
+gauge-wave-0.1 4 d18 1 1 0.25 400 specified every=1
+gowdy-expanding 4 z4c 0.05 1 0.25 45 algebraic kscale=option
+gowdy-expanding 4 ccz4 0.05 1 0.25 45 algebraic kscale=option
+gowdy-expanding 4 d18 0.05 1 0.25 45 algebraic kscale=option

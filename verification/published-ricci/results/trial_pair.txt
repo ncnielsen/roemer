@@ -1,0 +1,9 @@
+judge.py pair, 24 December 2026, runs at 27d69587 on the processor (about 9030 s each, side by side)
+                                                                evolved  from metric
+A1 evolved: to t = 60, common horizon from 18: met
+A1 from the metric: to t = 60, common horizon from 18: met
+A2 H_rms outside, mean from the common horizon on            0.00111911   0.00110207   does not separate the forms
+A2' the same at the end                                      0.00108221   0.00109315   does not separate the forms
+A3 horizon mass M_H at the end                                 0.999312     0.999327   no reference
+A3 spin chi at the end                                         0.545594     0.550313   no reference
+A3 J at the end                                                0.544826     0.549553   no reference

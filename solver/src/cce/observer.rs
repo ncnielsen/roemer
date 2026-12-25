@@ -43,21 +43,21 @@ fn number(v: &toml::Value) -> Option<f64> {
     v.as_float().or(v.as_integer().map(|i| i as f64))
 }
 
-fn build(a: &ObserverArgs) -> Result<BuiltObserver, String> {
+fn build(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
     let radius = a.spec.keys.get("radius").and_then(number).ok_or("radius (the worldtube's coordinate radius) is required")?;
     if radius <= 0.0 {
-        return Err(format!("radius = {radius}: must be positive"));
+        return Err(format!("radius = {radius}: must be positive").into());
     }
     let l_max = a.spec.keys.get("l_max").and_then(|v| v.as_integer()).unwrap_or(16) as usize;
     if !(4..=48).contains(&l_max) {
-        return Err(format!("l_max = {l_max}: 4 … 48"));
+        return Err(format!("l_max = {l_max}: 4 … 48").into());
     }
     let centre = a.spec.keys.get("centre").and_then(|v| v.as_array()).map(|v| std::array::from_fn(|i| number(&v[i]).unwrap_or(0.0)));
     Ok(BuiltObserver { columns: columns(l_max), observer: Box::new(CceWorldtube { radius, centre, grid: Grid::new(l_max), noted: false }) })
 }
 
 impl Observer for CceWorldtube {
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let (tree, centre) = match cx.view {
             SystemView::Tree(v) => (&v.r, self.centre.unwrap_or(v.grid_centre)),
             SystemView::FluidTree(f) => (&f.ft.tree, self.centre.unwrap_or(f.centre)),

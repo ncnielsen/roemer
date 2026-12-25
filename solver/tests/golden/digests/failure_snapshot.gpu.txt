@@ -1,6 +1,6 @@
 # golden digests of case failure_snapshot.gpu (solver/tests/golden/mod.rs); summary lines are not compared
 output a370f8d4f6734c5f7b90ab7eb0e2d217aaa1f61b4fff6777c7ce84aa9b5229f5
-files 4268a14590d4b47dc6d070b22d17533fe9c096de1ada1e882fcf94a63d3d9923
+files 178f39b0861f480f26a5c15f7aac4b3157845f07e397100eac694f17be61c6ce
 result error: t = 0: box (1, 0): con2prim failed inside the matter in box (1, 0), first at (-3.750, -1.750, -0.750): D = 2.7706e-4, tau = 2.9420e-5 (densitized; sqrt(gamma) = 2.5949), lapse 0.7064
 # attr failure_snapshot = failure_failure_snapshot_t0.000.h5
 # attr fluid_interventions = outflow -4.286e-27, regrid +0.000e0
@@ -17,5 +17,5 @@ result error: t = 0: box (1, 0): con2prim failed inside the matter in box (1, 0)
 # series tracers_0004: 1 rows x 13 columns; last row (first 6) 0.000000e0 5.672517e-2 -1.312409e-1 -3.350890e-1 6.825033e-3 6.878912e-1
 # series tracers_0005: 1 rows x 13 columns; last row (first 6) 0.000000e0 7.157279e-1 -1.868401e-1 1.227030e0 3.320345e-3 3.347911e-1
 # series tracers_0006: 1 rows x 13 columns; last row (first 6) 0.000000e0 1.693384e0 -5.100793e-1 -6.736936e-1 2.229258e-3 2.283705e-1
-# file failure_failure_snapshot_t0.000.h5 (2395610 bytes)
+# file failure_failure_snapshot_t0.000.h5 (2395660 bytes)
 # file failure_failure_snapshot_t0.000.xmf (16788 bytes)

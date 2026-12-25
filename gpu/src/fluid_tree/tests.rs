@@ -11,7 +11,7 @@ type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
 pub(crate) const FLAT: Adm = ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]);
 
 /// A tree of boxes (per level: points, spacing, centre), its spacetime from `adm` (as the processor's tests).
-fn tree(boxes: &[Vec<(usize, f64, [f64; 3])>], adm: impl Fn([f64; 3]) -> Adm + Sync) -> RefinedTree {
+pub(crate) fn tree(boxes: &[Vec<(usize, f64, [f64; 3])>], adm: impl Fn([f64; 3]) -> Adm + Sync) -> RefinedTree {
     let mut t = RefinedTree::new(boxes.iter().map(|lv| lv.iter().map(|&(n, h, o)| (Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), o)).collect()).collect()).unwrap();
     t.fill_from_adm(adm);
     t
@@ -19,7 +19,7 @@ fn tree(boxes: &[Vec<(usize, f64, [f64; 3])>], adm: impl Fn([f64; 3]) -> Adm + S
 
 /// The number of values of `a` and `b` whose bits differ (every box's spacetime, time history, conserved and
 /// primitive variables), the number compared and the largest difference; panics when the layouts or times differ.
-fn differing(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
+pub(crate) fn differing(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
     assert_eq!(a.tree.t.to_bits(), b.tree.t.to_bits(), "times differ");
     let (mut diff, mut total, mut max) = (0usize, 0usize, 0.0f64);
     let mut count = |u: &[f64], v: &[f64]| {
@@ -63,7 +63,7 @@ fn differing(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
 }
 
 /// Download the GPU state into `mirror` and assert that every value equals the processor's.
-fn assert_equal(what: &str, cpu: &FluidTree, gpu: &GpuFluidTree, mirror: &mut FluidTree) -> usize {
+pub(crate) fn assert_equal(what: &str, cpu: &FluidTree, gpu: &GpuFluidTree, mirror: &mut FluidTree) -> usize {
     gpu.download_into(mirror).unwrap();
     let (diff, total, max) = differing(cpu, mirror);
     assert_eq!(diff, 0, "{what}: {diff} of {total} values differ (max |Δ| {max:.1e})");
@@ -323,25 +323,25 @@ fn gpu_refined_excision_matches_cpu() {
     println!("GF9 excision on 2 levels, coupled: 0 of {total} values differ over 5 coarse steps; {held} cells at the atmosphere");
 }
 
-mod run_file_tests {
+pub(crate) mod run_file_tests {
     use crate::gpu_available;
     use numerical_relativity::run::output::RunOutput;
     use numerical_relativity::run::runner::{run_with, RunOptions};
     use std::path::Path;
 
-    fn bits(x: &[Vec<f64>]) -> Vec<u64> {
+    pub(crate) fn bits(x: &[Vec<f64>]) -> Vec<u64> {
         x.iter().flatten().map(|v| v.to_bits()).collect()
     }
 
-    /// Run `text` on the processor and on the GPU into `base`/cpu and `base`/gpu, and (with `stop`) on the GPU
-    /// stopped after `stop` steps and resumed into `base`/resumed; assert that every series of `series` and every
-    /// file of `files` is computationally equivalent.
     /// The log's lines of fall-backs and resets (`FluidTreeSystem::log_fall_back`).
     fn fall_back_lines(log: &[String]) -> Vec<String> {
         log.iter().filter(|l| l.contains(": since t = ") || l.contains(": fall-back to t = ")).cloned().collect()
     }
 
-    pub(super) fn compare_runs(text: &str, base: &Path, series: &[&str], files: &[&str], stop: Option<usize>) -> RunOutput {
+    /// Run `text` on the processor and on the GPU into `base`/cpu and `base`/gpu, and (with `stop`) on the GPU
+    /// stopped after `stop` steps and resumed into `base`/resumed; assert that every series of `series` and every
+    /// file of `files` is computationally equivalent.
+    pub(crate) fn compare_runs(text: &str, base: &Path, series: &[&str], files: &[&str], stop: Option<usize>) -> RunOutput {
         let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
         let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap();
         let opts = crate::gpu_options();
@@ -888,7 +888,7 @@ r_out = 4.0
                 Some(b) => format!("ram_expansion = \"auto\"\nmemory_budget_gb = {:?}", b as f64 / 1e9),
             };
             let rf = numerical_relativity::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\n{keys}"))).unwrap();
-            assert!(rf.evolution.gpu_memory.ram_expansion);
+            assert!(rf.device.memory.ram_expansion);
             let opts = crate::gpu_options();
             let (dg, dr) = (base.join(format!("gpu{k}")), base.join(format!("resumed{k}")));
             let mut lines = Vec::new();
@@ -1074,7 +1074,7 @@ r_out = 4.0
             let gb = least_budget(&bytes, shared) as f64 / 1e9;
             let f3 = numerical_relativity::run::runfile::upgrade::upgrade_2_to_3(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap().text;
             let rf = numerical_relativity::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\nram_expansion = \"auto\"\nmemory_budget_gb = {gb:?}"))).unwrap();
-            assert!(rf.evolution.gpu_memory.ram_expansion);
+            assert!(rf.device.memory.ram_expansion);
             let mut log = Vec::new();
             run_with(&rf, "star", &dir.join("host"), &[], &crate::gpu_options(), |l| log.push(l.to_string())).unwrap();
             assert!(log.iter().any(|l| l.contains("RAM expansion:")), "{name}: nothing was streamed");
@@ -1574,26 +1574,9 @@ fn gpu_ye_refluxing_matches_cpu() {
         println!("GR23 skipped: no GPU device");
         return;
     }
-    let t: &'static numerical_relativity::hydro::eos::tabulated::Table = Box::leak(Box::new(numerical_relativity::hydro::eos::tabulated::ideal_gas(5.0 / 3.0, 1e-2, [61, 41, 13])));
-    let eos = numerical_relativity::hydro::eos::Eos::Tabulated(numerical_relativity::hydro::eos::Tabulated::new(t, 1e-3, -1.0));
-    let b = blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]);
-    let prim = move |x: [f64; 3]| {
-        let q = b(x);
-        [1e-3 * q[0], q[1], q[2], q[3], 1e-4]
-    };
-    let ye = |x: [f64; 3]| {
-        let r: f64 = (0..3).map(|a| (x[a] - [-0.4, 0.0, 0.0][a]).powi(2)).sum::<f64>().sqrt();
-        0.1 + if r < 0.3 { 0.35 * (std::f64::consts::FRAC_PI_2 * r / 0.3).cos().powi(2) } else { 0.0 }
-    };
     // (the second with the MC prolongation: D Y_e's ghost cells through fc_ghosts' mode 1)
     for (scheme, how) in [(FluidScheme::default(), Prolongation::Minmod), (FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true }, Prolongation::Mc)] {
-        let n = if scheme.ghost() > 2 { 21 } else { 17 };
-        let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(n, 0.05, [0.2, 0.0, 0.0])]];
-        let make = || {
-            let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10).with_scheme(scheme).with_prolongation(how), &prim, Z4cParams::default(), 0.1, true).unwrap();
-            f.set_ye(ye).unwrap();
-            f
-        };
+        let make = || ye_blob(scheme, how);
         let (mut cpu, mut mirror) = (make(), make());
         let mut gpu = GpuFluidTree::new(&mirror).unwrap();
         let y0 = cpu.total_ye();
@@ -1610,12 +1593,32 @@ fn gpu_ye_refluxing_matches_cpu() {
     }
 }
 
+/// Its start.
+pub(crate) fn ye_blob(scheme: numerical_relativity::hydro::fluid_scheme::FluidScheme, how: Prolongation) -> FluidTree {
+    let t: &'static numerical_relativity::hydro::eos::tabulated::Table = Box::leak(Box::new(numerical_relativity::hydro::eos::tabulated::ideal_gas(5.0 / 3.0, 1e-2, [61, 41, 13])));
+    let eos = numerical_relativity::hydro::eos::Eos::Tabulated(numerical_relativity::hydro::eos::Tabulated::new(t, 1e-3, -1.0));
+    let b = blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]);
+    let prim = move |x: [f64; 3]| {
+        let q = b(x);
+        [1e-3 * q[0], q[1], q[2], q[3], 1e-4]
+    };
+    let ye = |x: [f64; 3]| {
+        let r: f64 = (0..3).map(|a| (x[a] - [-0.4, 0.0, 0.0][a]).powi(2)).sum::<f64>().sqrt();
+        0.1 + if r < 0.3 { 0.35 * (std::f64::consts::FRAC_PI_2 * r / 0.3).cos().powi(2) } else { 0.0 }
+    };
+    let n = if scheme.ghost() > 2 { 21 } else { 17 };
+    let boxes = vec![vec![(33, 0.1, [0.0; 3])], vec![(n, 0.05, [0.2, 0.0, 0.0])]];
+    let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(eos, 1e-10).with_scheme(scheme).with_prolongation(how), &prim, Z4cParams::default(), 0.1, true).unwrap();
+    f.set_ye(ye).unwrap();
+    f
+}
+
 /// A hot star with neutrino leakage (roadmap 0.10): a TOV star of the leakage tests' synthetic table (the ideal
 /// model with the closed-form composition, `numerical_relativity::hydro::neutrinos::model_composition`) heated by raising
 /// its pressure 10 % (T from the pressure), Y_e in the composition's β-equilibrium at each cell's ρ and T, the
 /// optical depths swept to convergence; `boxes`
 /// as in the other tests.
-fn hot_leaking_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, leakage: numerical_relativity::hydro::neutrinos::Leakage) -> FluidTree {
+pub(crate) fn hot_leaking_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, leakage: numerical_relativity::hydro::neutrinos::Leakage) -> FluidTree {
     let eos = crate::leakage::tests::leak_eos();
     let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
     // (Cowling with the MC prolongation: the optical depths' ghost cells through fc_ghosts' mode 1)
@@ -1735,7 +1738,7 @@ fn gpu_leakage_refined_matches_cpu() {
 }
 
 /// The hot star of `hot_leaking_star` with the M1 transport instead of leakage (radiation `initial`).
-fn hot_m1_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, m1: numerical_relativity::hydro::m1::M1) -> FluidTree {
+pub(crate) fn hot_m1_star(boxes: &[Vec<(usize, f64, [f64; 3])>], cowling: bool, m1: numerical_relativity::hydro::m1::M1) -> FluidTree {
     let eos = crate::leakage::tests::leak_eos();
     let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
     // (Cowling with the MC prolongation: the radiation's ghost cells through fc_ghosts' mode 1)
@@ -1872,7 +1875,7 @@ fn the_kernel_lists_name_each_kernel_once() {
 }
 
 /// Roadmap 0.10, the magnetic field on the GPU: `differing` with every box's magnetic state.
-fn differing_mhd(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
+pub(crate) fn differing_mhd(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
     let (mut diff, mut total, mut max) = differing(a, b);
     for l in 0..a.fluids.len() {
         for i in 0..a.fluids[l].len() {
@@ -1890,7 +1893,7 @@ fn differing_mhd(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
     (diff, total, max)
 }
 
-fn assert_equal_mhd(what: &str, cpu: &FluidTree, gpu: &GpuFluidTree, mirror: &mut FluidTree) -> usize {
+pub(crate) fn assert_equal_mhd(what: &str, cpu: &FluidTree, gpu: &GpuFluidTree, mirror: &mut FluidTree) -> usize {
     gpu.download_into(mirror).unwrap();
     let (diff, total, max) = differing_mhd(cpu, mirror);
     assert_eq!(diff, 0, "{what}: {diff} of {total} values differ (max |Δ| {max:.1e})");
@@ -1898,7 +1901,7 @@ fn assert_equal_mhd(what: &str, cpu: &FluidTree, gpu: &GpuFluidTree, mirror: &mu
 }
 
 /// A compact twisted vector potential about `centre` (all three components; radius 0.35), as the processor's test.
-fn twisted(centre: [f64; 3], a0: f64) -> impl Fn([f64; 3], f64) -> [f64; 3] + Sync {
+pub(crate) fn twisted(centre: [f64; 3], a0: f64) -> impl Fn([f64; 3], f64) -> [f64; 3] + Sync {
     move |x: [f64; 3], _p: f64| {
         let d: [f64; 3] = std::array::from_fn(|a| x[a] - centre[a]);
         let r = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
@@ -1908,7 +1911,7 @@ fn twisted(centre: [f64; 3], a0: f64) -> impl Fn([f64; 3], f64) -> [f64; 3] + Sy
 }
 
 /// The poloidal field of a star at the origin (IllinoisGRMHD's, n_s = 1, P_cut 4% of `pc`), amplitude `a_b`.
-fn star_field(pc: f64, a_b: f64) -> impl Fn([f64; 3], f64) -> [f64; 3] + Sync {
+pub(crate) fn star_field(pc: f64, a_b: f64) -> impl Fn([f64; 3], f64) -> [f64; 3] + Sync {
     move |x: [f64; 3], p: f64| {
         let (ax, ay) = numerical_relativity::hydro::mhd::star_potential(x, [0.0; 3], p, 0.04 * pc, 1.0, a_b);
         [ax, ay, 0.0]
@@ -1950,7 +1953,8 @@ fn gpu_magnetised_blob_matches_cpu() {
 
 /// GF19: a magnetised TOV star (the field of IllinoisGRMHD's test, max b²/2p ≈ 10⁻³) on two levels coupled to Z4c,
 /// with the paper's PPM reconstruction (Wen et al. 2026): after every coarse step every value (spacetime, time
-/// history, fluid, magnetic state) is computationally equivalent to the processor's.
+/// history, fluid, magnetic state) is computationally equivalent to the processor's; with both extrapolating outer
+/// boundaries of the vector potential.
 #[test]
 fn gpu_magnetised_tov_matches_cpu() {
     if !gpu_available() {
@@ -1962,21 +1966,23 @@ fn gpu_magnetised_tov_matches_cpu() {
     let o = [0.0; 3];
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)]];
     let scheme = numerical_relativity::hydro::fluid_scheme::FluidScheme { reconstruction: numerical_relativity::hydro::fluid_scheme::Reconstruction::Ppm, ..Default::default() };
-    let make = || {
+    let make = |outer| {
         let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
-        f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams::new(1.5 / 0.25), star_field(pc, 4.0)).unwrap();
+        f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams { outer, ..numerical_relativity::hydro::mhd::MhdParams::new(1.5 / 0.25) }, star_field(pc, 4.0)).unwrap();
         f
     };
-    let (mut cpu, mut mirror) = (make(), make());
-    let mut gpu = GpuFluidTree::new(&mirror).unwrap();
-    let mut total = 0;
-    for step in 0..3 {
-        cpu.step(0.25).unwrap();
-        gpu.step(0.25).unwrap();
-        total = assert_equal_mhd(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+    for outer in [numerical_relativity::hydro::mhd::OuterPotential::Extrapolate, numerical_relativity::hydro::mhd::OuterPotential::Gradient] {
+        let (mut cpu, mut mirror) = (make(outer), make(outer));
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..3 {
+            cpu.step(0.25).unwrap();
+            gpu.step(0.25).unwrap();
+            total = assert_equal_mhd(&format!("step {step}"), &cpu, &gpu, &mut mirror);
+        }
+        let (e, d, _, bmax) = cpu.magnetic_diagnostics();
+        println!("GF19 magnetised TOV on 2 levels, coupled to Z4c, PPM, outer boundary {}, 3 coarse steps: 0 of {total} values differ; ρ_c {:.6e}, E_mag {e:.4e}, max|div B| {d:.1e}, max|B| {bmax:.3e}", outer.name(), cpu.density_at(o));
     }
-    let (e, d, _, bmax) = cpu.magnetic_diagnostics();
-    println!("GF19 magnetised TOV on 2 levels, coupled to Z4c, PPM, 3 coarse steps: 0 of {total} values differ; ρ_c {:.6e}, E_mag {e:.4e}, max|div B| {d:.1e}, max|B| {bmax:.3e}", cpu.density_at(o));
 }
 
 /// GF20: the recovery and the faces in strong fields with the other options: a SLy star (piecewise polytrope with a
@@ -2028,18 +2034,8 @@ fn gpu_strongly_magnetised_sly_star_matches_cpu() {
     }
 }
 
-/// GR24: a magnetised refined run from a run file with `device = "gpu"` (roadmap 0.10): a TOV star on two levels
-/// coupled to Z4c, the finer box following it (the magnetic state carried through the boxes' moves, which run on
-/// the processor between download and upload), `[fluid] mhd = true` with `b_max`, the `magnetic` observer: the GPU
-/// run and the GPU run stopped with a checkpoint and resumed write output computationally equivalent to the processor's.
-#[test]
-fn gpu_magnetised_run_file_matches_cpu() {
-    if !gpu_available() {
-        println!("GR24 skipped: no GPU device");
-        return;
-    }
-    let base = std::env::temp_dir().join(format!("nr_gpu_mhd_star_{}", std::process::id()));
-    let text = r#"
+/// GR24's run file.
+pub(crate) const MAGNETISED_RUN: &str = r#"
 format = 2
 [grid]
 spacing = 1.0
@@ -2066,6 +2062,19 @@ r_out = 4.0
 kind = "magnetic"
 every = 0.25
 "#;
+
+/// GR24: a magnetised refined run from a run file with `device = "gpu"` (roadmap 0.10): a TOV star on two levels
+/// coupled to Z4c, the finer box following it (the magnetic state carried through the boxes' moves, which run on
+/// the processor between download and upload), `[fluid] mhd = true` with `b_max`, the `magnetic` observer: the GPU
+/// run and the GPU run stopped with a checkpoint and resumed write output computationally equivalent to the processor's.
+#[test]
+fn gpu_magnetised_run_file_matches_cpu() {
+    if !gpu_available() {
+        println!("GR24 skipped: no GPU device");
+        return;
+    }
+    let base = std::env::temp_dir().join(format!("nr_gpu_mhd_star_{}", std::process::id()));
+    let text = MAGNETISED_RUN;
     let o = run_file_tests::compare_runs(text, &base, &["fluid", "constraints", "magnetic"], &[], Some(3));
     let m = &o.series("magnetic").unwrap().rows;
     println!(
@@ -2278,13 +2287,20 @@ fn gpu_magnetised_recovery_resets_match_cpu() {
 /// EOS (D Y_e, Y_e, T), the M1 radiation and a magnetic field, coupled to Z4c, on a coarse box, a common region and
 /// two chain boxes of 13³ (h = 0.175) at x = ±2.1, which `chains_meet` moves toward each other until they merge.
 fn frontier_tree() -> FluidTree {
+    let mut f = hot_star(&[vec![(25, 0.7, [0.0; 3])], vec![(33, 0.35, [0.0; 3])], vec![(13, 0.175, [-2.1, 0.0, 0.0]), (13, 0.175, [2.1, 0.0, 0.0])]], Prolongation::default());
+    let pc = Tov::solve_eos(&crate::leakage::tests::leak_eos(), 0.0, 1.28e-3).at([0.0; 3]).1[4];
+    f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams::new(1.5 / 0.175), star_field(pc, 4.0)).unwrap();
+    f.enable_m1(numerical_relativity::hydro::m1::M1::default()).unwrap();
+    f
+}
+
+/// Its star alone, in these boxes.
+pub(crate) fn hot_star(boxes: &[Vec<(usize, f64, [f64; 3])>], prolongation: Prolongation) -> FluidTree {
     let eos = crate::leakage::tests::leak_eos();
     let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
-    let pc = tov.at([0.0; 3]).1[4];
-    let boxes = vec![vec![(25, 0.7, [0.0; 3])], vec![(33, 0.35, [0.0; 3])], vec![(13, 0.175, [-2.1, 0.0, 0.0]), (13, 0.175, [2.1, 0.0, 0.0])]];
     let mut f = FluidTree::new(
-        tree(&boxes, |x| tov.at(x).0),
-        FluidOptions::new(eos, 1e-10),
+        tree(boxes, |x| tov.at(x).0),
+        FluidOptions::new(eos, 1e-10).with_prolongation(prolongation),
         |x| {
             let mut q = tov.at(x).1;
             q[4] *= 1.1;
@@ -2296,8 +2312,6 @@ fn frontier_tree() -> FluidTree {
     )
     .unwrap();
     f.set_ye_with(|_, rho, lt| numerical_relativity::hydro::neutrinos::model_beta_ye(rho, lt.exp())).unwrap();
-    f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams::new(1.5 / 0.175), star_field(pc, 4.0)).unwrap();
-    f.enable_m1(numerical_relativity::hydro::m1::M1::default()).unwrap();
     f
 }
 
@@ -2506,11 +2520,11 @@ fn band_speed_stars() {
         };
         let minmod = time(&mut |g| {
             g.prolong_mode = 0;
-            g.fill(1, 0, 0.5, false).unwrap();
+            g.fill(1, 0, 0.5, false, false).unwrap();
         });
         let mc = time(&mut |g| {
             g.prolong_mode = 1;
-            g.fill(1, 0, 0.5, false).unwrap();
+            g.fill(1, 0, 0.5, false, false).unwrap();
         });
         let rad = if m1 { time(&mut |g| g.fill_rad(1, 0, false, 0.5, 0.0, 1.0).unwrap()) } else { 0.0 };
         println!("band speed, star, {name}, {n0} and {n1} points: a coarse step {step:.2} ms; one fill of level 1: minmod {minmod:.3} ms, MC with its fall-back {mc:.3} ms, radiation {rad:.3} ms; digest {digest:016x}");

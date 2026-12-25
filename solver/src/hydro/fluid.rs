@@ -33,21 +33,25 @@ pub struct Cons {
 /// The one-dimensional fluid's physics with a Γ-law.
 impl crate::hydro::eos::GammaLaw {
     /// Conserved from primitive variables.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn to_cons(&self, q: &Prim) -> Cons {
         Eos::GammaLaw(*self).to_cons(q)
     }
 
     /// Flux of the conserved variables.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn flux(&self, q: &Prim) -> Cons {
         Eos::GammaLaw(*self).flux(q)
     }
 
     /// Largest left- and right-going characteristic speeds (λ₋, λ₊).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn speeds(&self, q: &Prim) -> (f64, f64) {
         Eos::GammaLaw(*self).speeds(q)
     }
 
     /// Primitive from conserved variables: Newton–Raphson on the pressure, starting from `p_guess`.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn to_prim(&self, u: &Cons, p_guess: f64) -> Result<Prim, String> {
         Eos::GammaLaw(*self).to_prim(u, p_guess)
     }

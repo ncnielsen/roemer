@@ -1,0 +1,5 @@
+star,quantity,printed,ours,units,units_half_step
+compact-PS1,omega,0.889,0.889031772,0.3177,0.3177
+compact-PS1,M,0.5666,0.566566015,-0.3399,-0.3399
+compact-PS1,Q,0.4899,0.489933940,0.3394,0.3394
+# R99 = 7.629688, solver's central amplitude 26.966279742401

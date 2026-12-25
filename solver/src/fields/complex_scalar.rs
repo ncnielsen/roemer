@@ -78,12 +78,17 @@ pub struct ComplexScalarField {
 }
 
 /// Field names: φ_R, φ_I, Π_R, Π_I, Ψ_R (x, y, z), Ψ_I (x, y, z).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const FIELD_NAMES: [&str; 10] = ["phi_re", "phi_im", "pi_re", "pi_im", "psi_re_x", "psi_re_y", "psi_re_z", "psi_im_x", "psi_im_y", "psi_im_z"];
 /// Offsets of the fields among the matter fields.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const CS_PHI: usize = 0;
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const CS_PI: usize = 2;
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const CS_PSI: usize = 4;
 /// Number of matter fields.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const CS_FIELDS: usize = 10;
 
 fn cs_sym(i: usize, j: usize) -> usize {
@@ -279,6 +284,7 @@ pub(crate) fn volume_sum_tree(r: &RefinedTree, density: fn(&[f64]) -> f64) -> f6
 }
 
 /// The largest |φ| on the finest level (a star's central amplitude).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn max_amplitude_tree(r: &RefinedTree) -> f64 {
     let level = r.levels.last().unwrap();
     let mut m = 0.0f64;

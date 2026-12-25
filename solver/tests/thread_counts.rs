@@ -1,7 +1,8 @@
 //! Results do not depend on the number of threads: run files of the systems whose golden records are not compared at several
 //! thread counts (magnetic fields, neutrinos, generalized harmonic, scalar–Gauss–Bonnet, cosmology), each run in a
 //! rayon pool of one thread and in one of seven: every row of every series and the whole state at the end are identical in
-//! every bit.
+//! every bit. The measurements that no run of these makes are compared by themselves, on 1, 2, 3 and 7 threads. `parallel_sums.rs`
+//! reads the sources for sums whose order depends on the threads.
 
 #[path = "common/equality.rs"]
 mod equality;
@@ -171,4 +172,75 @@ every = 0.1
         ),
     );
     assert!(e.rows("gw_spectrum").last().unwrap()[1..].iter().any(|v| *v > 0.0));
+}
+
+/// `f` in pools of 1, 2, 3 and 7 threads, several times each: where the bits are not those of one thread.
+fn other_bits(name: &str, f: impl Fn() -> Vec<f64> + Sync) -> Option<String> {
+    let on = |n: usize| rayon::ThreadPoolBuilder::new().num_threads(n).build().unwrap().install(|| f().iter().map(|v| v.to_bits()).collect::<Vec<_>>());
+    let one = on(1);
+    assert!(one.iter().all(|&b| f64::from_bits(b).is_finite() && f64::from_bits(b) != 0.0), "{name}: nothing measured");
+    let differ: Vec<_> = [1, 2, 3, 7].into_iter().flat_map(|n| (0..5).map(move |k| (n, k))).filter(|&(n, _)| on(n) != one).collect();
+    (!differ.is_empty()).then(|| format!("{name}: other bits than on one thread in (threads, repeat) {differ:?}"))
+}
+
+fn assert_none(found: impl IntoIterator<Item = Option<String>>) {
+    let found: Vec<_> = found.into_iter().flatten().collect();
+    assert!(found.is_empty(), "{}", found.join("\n"));
+}
+
+/// A number in −1..1 without a pattern, for point `x` and field `f`.
+fn rough(x: [f64; 3], f: usize) -> f64 {
+    let v = (x[0] * 12.9898 + x[1] * 78.233 + x[2] * 37.719 + f as f64 * 4.581).sin() * 43758.5453;
+    2.0 * (v - v.floor()) - 1.0
+}
+
+/// The norms of the light's constraints, over a ball and over all points.
+#[test]
+fn sums_of_the_maxwell_constraints() {
+    use numerical_relativity::fields::maxwell::em_constraints;
+    use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid, Z_B, Z_E};
+    let n = 24;
+    let mut g = Z4cGrid::new_with_maxwell(n, 0.5, Z4cBoundary::Periodic);
+    g.fill_from_adm(|x| ([1.0 + 0.1 * rough(x, 0), 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
+    for p in 0..n * n * n {
+        let (ix, iy, iz) = (p / (n * n), p / n % n, p % n);
+        let (x, b) = (g.point(ix, iy, iz), g.index(ix, iy, iz));
+        for i in 0..3 {
+            g.raw_mut()[b + Z_E + i] = rough(x, 1 + i);
+            g.raw_mut()[b + Z_B + i] = rough(x, 4 + i);
+        }
+    }
+    assert_none([4.0, 1e9].map(|radius| {
+        other_bits(&format!("em_constraints, radius {radius}"), || {
+            let c = em_constraints(&g, [0.0; 3], radius);
+            vec![c.points as f64, c.div_e_rms, c.div_e_max, c.div_b_rms, c.div_b_max, c.e_rms, c.e_max, c.b_rms, c.b_max]
+        })
+    }));
+}
+
+/// The norms and the energy of the linear fields.
+#[test]
+fn sums_of_the_linear_fields() {
+    use numerical_relativity::spacetime::linear::*;
+    assert_none([(LinearBoundary::Periodic, 25), (LinearBoundary::Sommerfeld, 25), (LinearBoundary::Periodic, 40), (LinearBoundary::Sommerfeld, 40)].into_iter().flat_map(|(boundary, n)| {
+        let mut g = LinearGrid::new(n, 0.5, boundary);
+        g.fill(|x| std::array::from_fn(|f| rough(x, f)));
+        [
+            other_bits(&format!("divergence_l2, {boundary:?}, {n} points"), || <[f64; 2]>::from(divergence_l2(&g)).to_vec()),
+            other_bits(&format!("lorenz_constraint_l2, {boundary:?}, {n} points"), || vec![lorenz_constraint_l2(&g)]),
+            other_bits(&format!("em_energy, {boundary:?}, {n} points"), || vec![em_energy(&g)]),
+        ]
+    }));
+}
+
+/// The Killing-defect term where the geometry is not axisymmetric.
+#[test]
+fn sums_of_the_killing_defect() {
+    use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+    let mut g = Z4cGrid::new(25, 0.5, Z4cBoundary::Sommerfeld);
+    g.fill_from_adm(|x| {
+        let r = |f| 0.1 * rough(x, f);
+        ([1.0 + r(0), r(1), r(2), 1.0 + r(3), r(4), 1.0 + r(5)], std::array::from_fn(|c| r(6 + c)), 1.0, [0.0; 3])
+    });
+    assert_none([other_bits("killing_defect_storage", || g.killing_defect_storage(&[2.0, 3.5, 5.0]))]);
 }

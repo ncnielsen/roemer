@@ -5,7 +5,7 @@ dominant modes, but it assumes things about the gauge far out, and it loses the 
 (the memory). Cauchy-characteristic extraction (CCE) avoids both: it takes the metric on one sphere, the
 *worldtube*, and solves Einstein's equations again on outgoing null cones from that sphere out to future null
 infinity, where the waveform is defined without ambiguity (up to the BMS freedom). It is also free of the
-[error of Ψ₄ at finite radius](validation.md#psi4-finite-radius) that the `waves` observer has. Roemer does this in two steps.
+[difference between a finite radius and infinity](validation.md#psi4-finite-radius) that Ψ₄ of the `waves` observer has. Roemer does this in two steps.
 
 1. During the run, the observer `cce_worldtube` records the metric and its radial derivatives on the worldtube.
 2. Afterwards, `roemer cce RUN.h5` runs the characteristic evolution and writes the strain h, the news N and Ψ₄
@@ -28,7 +28,8 @@ takes the finest level that has one box holding the whole sphere with the margin
 coefficients of twenty functions per sample: γ_ij, ∂_r γ_ij, β^i, ∂_r β^i, α and ∂_r α. Time derivatives are not
 recorded: `roemer cce` interpolates the coefficients in time (an 8-point Lagrange polynomial) and differentiates
 that polynomial, so any gauge and any formulation can supply data. Sample often enough to resolve the waves in
-time: `every` at most about a tenth of the shortest period you care about.
+time: `every` at most about a tenth of the shortest period you care about. `roemer cce` warns of a gap in the samples, which it
+interpolates across.
 
 Choose a radius that is outside the strong field and well inside the outer boundary, with a few cells of margin
 on the level that holds it. Larger is not always better: the level holding a large sphere is coarse. For the R1

@@ -24,9 +24,11 @@
 //! stable; see [`advect_upwind4`].
 
 /// Index pairs of the 6 stored components of a symmetric 3×3 tensor.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const SYM6: [(usize, usize); 6] = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)];
 
 /// Position of (i, j) in the 6-component storage.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const fn sym6(i: usize, j: usize) -> usize {
     let (a, b) = if i <= j { (i, j) } else { (j, i) };
     match (a, b) {
@@ -40,6 +42,7 @@ pub const fn sym6(i: usize, j: usize) -> usize {
 }
 
 /// Expand 6 components to a full row-major 3×3 matrix.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn full(s: &[f64; 6]) -> [f64; 9] {
     let mut m = [0.0; 9];
     for i in 0..3 {
@@ -51,6 +54,7 @@ pub fn full(s: &[f64; 6]) -> [f64; 9] {
 }
 
 /// Pack the symmetric part of a row-major 3×3 matrix into 6 components.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn pack(m: &[f64; 9]) -> [f64; 6] {
     let mut s = [0.0; 6];
     for (k, &(i, j)) in SYM6.iter().enumerate() {
@@ -60,12 +64,14 @@ pub fn pack(m: &[f64; 9]) -> [f64; 6] {
 }
 
 /// Determinant of a symmetric 3×3 tensor (6 components).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn det(s: &[f64; 6]) -> f64 {
     let (xx, xy, xz, yy, yz, zz) = (s[0], s[1], s[2], s[3], s[4], s[5]);
     xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz)
 }
 
 /// Inverse of a symmetric 3×3 tensor (6 components), via the adjugate.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn inverse(s: &[f64; 6]) -> [f64; 6] {
     let (xx, xy, xz, yy, yz, zz) = (s[0], s[1], s[2], s[3], s[4], s[5]);
     let d = det(s);
@@ -82,6 +88,7 @@ pub fn inverse(s: &[f64; 6]) -> [f64; 6] {
 /// The pointwise Z4c variables (everything except Γ̃^i, which needs
 /// derivatives, and the gauge, which is unchanged).
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct Z4cPoint {
     pub chi: f64,
     pub gamma_t: [f64; 6],
@@ -92,6 +99,7 @@ pub struct Z4cPoint {
 
 /// ADM (γ_ij, K_ij) → Z4c, with Θ = 0 (initial data satisfying the Z4
 /// constraint Θ = 0).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn from_adm(gamma: &[f64; 6], k: &[f64; 6]) -> Z4cPoint {
     let chi = det(gamma).powf(-1.0 / 3.0);
     let ginv = inverse(gamma);
@@ -106,6 +114,7 @@ pub fn from_adm(gamma: &[f64; 6], k: &[f64; 6]) -> Z4cPoint {
 }
 
 /// Z4c → ADM (γ_ij, K_ij).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn to_adm(z: &Z4cPoint) -> ([f64; 6], [f64; 6]) {
     let ktr = z.k_hat + 2.0 * z.theta;
     let mut gamma = [0.0; 6];
@@ -120,6 +129,7 @@ pub fn to_adm(z: &Z4cPoint) -> ([f64; 6], [f64; 6]) {
 /// Γ̃^i = −∂_j γ̃^ij on an n³ grid of conformal metrics (6 components per
 /// point, `gamma_t[p]`), with 4th-order central differences; zero on the two
 /// outermost layers where the stencil does not fit.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn conformal_connection(gamma_t: &[[f64; 6]], n: usize, h: f64) -> Vec<[f64; 3]> {
     assert_eq!(gamma_t.len(), n * n * n);
     let inv: Vec<[f64; 6]> = gamma_t.iter().map(inverse).collect();
@@ -155,6 +165,7 @@ pub fn conformal_connection(gamma_t: &[[f64; 6]], n: usize, h: f64) -> Vec<[f64;
 /// `u(k)` returns the field k points away along the axis. For β > 0 the
 /// stencil (−3u₋₁ − 10u₀ + 18u₁ − 6u₂ + u₃)/12h leans in the +direction;
 /// for β < 0 it is mirrored. Exact for polynomials of degree ≤ 4; reach 3.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn advect_upwind4(u: impl Fn(isize) -> f64, beta: f64, h: f64) -> f64 {
     let d = if beta >= 0.0 {
         (-3.0 * u(-1) - 10.0 * u(0) + 18.0 * u(1) - 6.0 * u(2) + u(3)) / (12.0 * h)
@@ -173,12 +184,13 @@ pub fn advect_upwind4(u: impl Fn(isize) -> f64, beta: f64, h: f64) -> f64 {
 /// ```
 /// where Γ̃_kij = γ̃_kl Γ̃^l_ij and D̃ is the covariant derivative of γ̃.
 /// The second form follows from the conformal-transformation identity with
-/// ψ⁴ = 1/χ. `gam` is the evolved Γ̃^i, used in the 2nd and 3rd terms; when
-/// the constraint Γ̃^i = γ̃^jk Γ̃^i_jk holds the result is the Ricci tensor of γ.
+/// ψ⁴ = 1/χ. `dgam` are derivatives of the evolved Γ̃^i; `gam`, in the 3rd term, is the evolved
+/// Γ̃^i or the one computed from γ̃ ([`RicciGamma`]); when the constraint Γ̃^i = γ̃^jk Γ̃^i_jk holds the result is the Ricci tensor of γ.
 ///
 /// Arguments: `dchi[k]` = ∂_kχ, `ddchi[k*3+l]` = ∂_k∂_lχ, `dgt[k]` = ∂_k γ̃
 /// (6 components), `ddgt[k*3+l]` = ∂_k∂_l γ̃, `dgam[j][i]` = ∂_j Γ̃^i.
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn ricci_conformal(
     chi: f64,
     dchi: &[f64; 3],
@@ -260,6 +272,7 @@ pub fn ricci_conformal(
 /// Number of evolved Z4c fields per point.
 /// Smallest χ the right-hand side uses ([`z4c_rhs`]): χ = ψ⁻⁴ vanishes at a black-hole
 /// puncture. Above it the right-hand side is unchanged; the GPU kernel uses the same value.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const CHI_FLOOR: f64 = 1e-6;
 
 pub const Z4C_FIELDS: usize = 22;
@@ -320,27 +333,11 @@ impl Formulation {
 
 /// Use [`Formulation`].
 #[deprecated(since = "0.10.0", note = "use `Formulation`")]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub type Scheme = Formulation;
 
-/// Constraint damping of the Z4 formulations (Gundlach et al. 2005; run-file keys `[evolution.damping] kappa1`, `kappa2`):
-/// κ₁ ≥ 0 damps the constraints at the rate of about κ₁, κ₂ adjusts the Θ equation. BSSN has none (both 0).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Damping {
-    pub kappa1: f64,
-    pub kappa2: f64,
-}
-
-impl Damping {
-    /// No damping (κ₁ = κ₂ = 0), as BSSN.
-    pub const NONE: Damping = Damping { kappa1: 0.0, kappa2: 0.0 };
-}
-
-impl Default for Damping {
-    /// κ₁ = 0.02, κ₂ = 0.
-    fn default() -> Self {
-        Damping { kappa1: 0.02, kappa2: 0.0 }
-    }
-}
+pub use super::damping::{Damping, DampingLimit, DampingLoad};
+pub use super::dissipation_weight::DissipationWeight;
 
 /// The lapse condition (run-file key `[gauge] lapse`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -381,7 +378,46 @@ pub enum DriverCoefficient {
     One,
 }
 
+/// Which Γ^k stands in the term Γ^k Γ̃_(ij)k of the conformal Ricci tensor of Z4c ([`ricci_conformal`]), the only place
+/// where Γ^k appears without a derivative there (run-file key `[evolution] ricci_gamma`). Both agree where the constraint
+/// Γ̃^k = γ̃^lm Γ̃^k_lm holds. BSSN always takes the metric's, CCZ4 and Z4cc the evolved one, as they are published.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RicciGamma {
+    /// The evolved Γ̃^k. The default.
+    #[default]
+    Evolved,
+    /// γ̃^lm Γ̃^k_lm, computed from the conformal metric: Z4c as published (Bernuzzi & Hilditch 2010, arXiv:0912.2920;
+    /// Cao & Hilditch 2012, arXiv:1111.2177; Hilditch et al. 2013, arXiv:1212.2901).
+    FromMetric,
+}
+
+impl RicciGamma {
+    /// The run-file name: "evolved", "from-metric".
+    pub fn name(self) -> &'static str {
+        match self {
+            RicciGamma::Evolved => "evolved",
+            RicciGamma::FromMetric => "from-metric",
+        }
+    }
+
+    /// The choice of a run-file name ([`Self::name`]).
+    pub fn parse(s: &str) -> Option<Self> {
+        [RicciGamma::Evolved, RicciGamma::FromMetric].into_iter().find(|g| g.name() == s)
+    }
+
+    /// Why `formulation` has no such choice; `None` for Z4c.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn refused_with(formulation: Formulation) -> Option<&'static str> {
+        match formulation {
+            Formulation::Z4c => None,
+            Formulation::Bssn => Some("BSSN always takes the one computed from the metric"),
+            Formulation::Ccz4 | Formulation::Z4cc => Some("CCZ4 and Z4cc take the evolved one, which is their published form"),
+        }
+    }
+}
+
 /// The default Gamma-driver damping η.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const DEFAULT_ETA: f64 = 2.0;
 
 /// The shift condition (run-file keys `[gauge] shift`, `eta`).
@@ -452,15 +488,16 @@ impl Gauge {
 }
 
 /// Parameters of the Einstein evolution: formulation, constraint damping, gauge, and the shift-weighted dissipation.
-/// The default: Z4c, κ₁ = 0.02, κ₂ = 0, the moving-puncture gauge, no shift weight.
+/// The default: Z4c, κ₁ = 0.02, κ₂ = 0, the moving-puncture gauge, no weights of the dissipation, the algebraic
+/// constraints not imposed.
 ///
 /// `Debug` prints these fields; the checkpoint identities print the gauge with five booleans, from
 /// hand-written printers ([`crate::run::checkpoint::identity_v1`], [`crate::run::checkpoint::identity`]).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Clone, Copy, PartialEq, Default)]
 pub struct Z4cParams {
     /// Z4c (default), CCZ4, Z4cc or BSSN.
     pub formulation: Formulation,
-    /// κ₁, κ₂ (BSSN ignores them; the run-file reader sets 0 for it).
+    /// κ₁, κ₂, and whether κ₁ is divided by the lapse (BSSN ignores them; the run-file reader sets 0 for it).
     pub damping: Damping,
     /// Lapse and shift conditions.
     pub gauge: Gauge,
@@ -471,6 +508,35 @@ pub struct Z4cParams {
     /// dissipation of fourth-order operators). 0 (default): the plain dissipation σ₀, computationally equivalent
     /// (identical to the last bit) to before.
     pub ko_shift_weight: f64,
+    /// Impose det γ̃ = 1 and tr Ã = 0 after each step of each box (run-file key `[evolution]
+    /// impose_algebraic_constraints`; [`crate::spacetime::algebraic`]). `false` (default): neither is imposed.
+    pub impose_algebraic_constraints: bool,
+    /// Γ^k in the undifferentiated term of Z4c's conformal Ricci tensor (run-file key `[evolution] ricci_gamma`): the evolved
+    /// one (default) or the metric's. The other formulations ignore it ([`RicciGamma::refused_with`]).
+    pub ricci_gamma: RicciGamma,
+    /// What the dissipation's strength is multiplied by at each point (run-file key `[evolution] dissipation_weight`;
+    /// [`crate::spacetime::dissipation_weight`]): 1 (default) or √χ.
+    pub dissipation_weight: DissipationWeight,
+}
+
+/// As derived, with `impose_algebraic_constraints`, `ricci_gamma` and `dissipation_weight` only when they are not the default: texts and records of runs without it are those of
+/// earlier releases.
+impl std::fmt::Debug for Z4cParams {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self { formulation, damping, gauge, ko_shift_weight, impose_algebraic_constraints, ricci_gamma, dissipation_weight } = self;
+        let mut s = f.debug_struct("Z4cParams");
+        s.field("formulation", formulation).field("damping", damping).field("gauge", gauge).field("ko_shift_weight", ko_shift_weight);
+        if *impose_algebraic_constraints {
+            s.field("impose_algebraic_constraints", impose_algebraic_constraints);
+        }
+        if *ricci_gamma != RicciGamma::Evolved {
+            s.field("ricci_gamma", ricci_gamma);
+        }
+        if *dissipation_weight != DissipationWeight::One {
+            s.field("dissipation_weight", dissipation_weight);
+        }
+        s.finish()
+    }
 }
 
 impl Z4cParams {
@@ -481,7 +547,12 @@ impl Z4cParams {
 
     /// With the damping κ₁, κ₂.
     pub fn with_damping(self, kappa1: f64, kappa2: f64) -> Self {
-        Self { damping: Damping { kappa1, kappa2 }, ..self }
+        Self { damping: Damping { kappa1, kappa2, ..self.damping }, ..self }
+    }
+
+    /// With κ₁/α in the place of κ₁ ([`Damping::divide_by_lapse`]).
+    pub fn with_damping_divided_by_lapse(self, divide_by_lapse: bool) -> Self {
+        Self { damping: Damping { divide_by_lapse, ..self.damping }, ..self }
     }
 
     /// With this gauge.
@@ -504,6 +575,26 @@ impl Z4cParams {
         Self { ko_shift_weight, ..self }
     }
 
+    /// With det γ̃ = 1 and tr Ã = 0 imposed after every step, or not.
+    pub fn with_impose_algebraic_constraints(self, impose_algebraic_constraints: bool) -> Self {
+        Self { impose_algebraic_constraints, ..self }
+    }
+
+    /// With this Γ^k in the undifferentiated term of Z4c's conformal Ricci tensor.
+    pub fn with_ricci_gamma(self, ricci_gamma: RicciGamma) -> Self {
+        Self { ricci_gamma, ..self }
+    }
+
+    /// Whether that term takes the Γ^k computed from the metric: BSSN, and Z4c with [`RicciGamma::FromMetric`].
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn ricci_gamma_from_metric(&self) -> bool {
+        self.formulation == Formulation::Bssn || (self.formulation == Formulation::Z4c && self.ricci_gamma == RicciGamma::FromMetric)
+    }
+    /// With this weight of the dissipation.
+    pub fn with_dissipation_weight(self, dissipation_weight: DissipationWeight) -> Self {
+        Self { dissipation_weight, ..self }
+    }
+
     /// The Gamma driver's η, or [`DEFAULT_ETA`] for a shift that has none (the kernels take a number either way and
     /// use it only for the Gamma driver).
     pub fn eta_or_default(&self) -> f64 {
@@ -524,6 +615,7 @@ pub struct Z4cMatter {
 /// Conventions: `d*[k]` = ∂_k, `dd*[k*3+l]` = ∂_k∂_l, `dgam[j][i]` = ∂_j Γ̃^i,
 /// `dbeta[j][i]` = ∂_j β^i, `ddbeta[j*3+k][i]` = ∂_j∂_k β^i.
 #[derive(Debug, Clone, Copy, Default)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct Z4cDerivs {
     pub dchi: [f64; 3],
     pub ddchi: [f64; 9],
@@ -555,7 +647,7 @@ pub struct Z4cDerivs {
 ///             + ⅔Γ̃^i_d ∂_kβ^k − Γ̃^k_d ∂_kβ^i − 2ακ₁(Γ̃^i − Γ̃^i_d)
 /// ```
 /// plus advection on every field. Γ̃^i_d = γ̃^jk Γ̃^i_jk; R_ij from
-/// [`ricci_conformal`] with the evolved Γ̃^i; R = χ γ̃^ij R_ij.
+/// [`ricci_conformal`] with the evolved Γ̃^i (in the undifferentiated term: [`Z4cParams::ricci_gamma`]); R = χ γ̃^ij R_ij.
 ///
 /// With `formulation = Formulation::Bssn` the same function gives BSSN in the χ form of Brügmann et al. 2008 (Phys. Rev. D
 /// 77, 024027, Eqs. 14–20 and 24, "BAMχ"): Θ is taken as 0 and not evolved (∂_t Θ = 0, so K̂ = K), κ₁ = κ₂ = 0,
@@ -566,22 +658,33 @@ pub struct Z4cDerivs {
 /// ∂_jΘ in the Γ̃^i equation, (b) no damping terms, (c) Γ̃^k_d for Γ̃^k in R_ij, which enters ∂_t Ã_ij; the
 /// `bssn_differs_from_z4c_only_in_theta_damping_and_ricci` test checks exactly that. Γ̃^i_d is γ̃^jk Γ̃^i_jk,
 /// which is −∂_j γ̃^ij when det γ̃ = 1.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams) -> [f64; Z4C_FIELDS] {
+    z4c_rhs_with_floor(u, d, adv, m, p, CHI_FLOOR)
+}
+
+/// [`z4c_rhs`] with χ taken no smaller than `chi_floor` in place of [`CHI_FLOOR`] (a cosmological run's follows the expansion,
+/// [`crate::spacetime::cosmology::CosmoGauge::chi_floor`]).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn z4c_rhs_with_floor(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams, chi_floor: f64) -> [f64; Z4C_FIELDS] {
     if p.formulation == Formulation::Ccz4 || p.formulation == Formulation::Z4cc {
-        return z4_sc_rhs(u, d, adv, m, p);
+        let s = if p.formulation == Formulation::Ccz4 { 0.0 } else { 1.0 };
+        return z4_sc_rhs_with(u, d, adv, m, p, s, 1.0, chi_floor);
     }
     // BSSN: Θ = 0, κ₁ = 0 and Γ̃_d in the Ricci tensor; for Z4c these are the stored values, so Z4c is unchanged
     let bssn = p.formulation == Formulation::Bssn;
     use std::f64::consts::PI;
     // the floor matters only next to a black-hole puncture, where χ = ψ⁻⁴ → 0 (and a
     // finite-difference undershoot could make it negative); above it nothing changes
-    let chi = u[Z_CHI].max(CHI_FLOOR);
+    let chi = u[Z_CHI].max(chi_floor);
     let mut gt = [0.0; 6];
     let mut at = [0.0; 6];
     gt.copy_from_slice(&u[Z_GT..Z_GT + 6]);
     at.copy_from_slice(&u[Z_AT..Z_AT + 6]);
     let (khat, theta, alpha) = (u[Z_KHAT], if bssn { 0.0 } else { u[Z_THETA] }, u[Z_ALPHA]);
     let (kappa1, dtheta) = if bssn { (0.0, [0.0; 3]) } else { (p.damping.kappa1, d.dtheta) };
+    // (with κ₁/α the product with the lapse is κ₁: `Damping::split`)
+    let (k_in, k_alpha, k_out) = Damping { kappa1, ..p.damping }.split(alpha);
     let gam = [u[Z_GAM], u[Z_GAM + 1], u[Z_GAM + 2]];
     let beta = [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]];
     let ktr = khat + 2.0 * theta;
@@ -642,7 +745,7 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
     }
     let aa: f64 = (0..3).map(|i| (0..3).map(|j| a(i, j) * a_up[i][j]).sum::<f64>()).sum();
     // Ricci
-    let ric = ricci_conformal(chi, &dchi, &d.ddchi, &gt, &d.dgt, &d.ddgt, if bssn { &gam_d } else { &gam }, &d.dgam);
+    let ric = ricci_conformal(chi, &dchi, &d.ddchi, &gt, &d.dgt, &d.ddgt, if p.ricci_gamma_from_metric() { &gam_d } else { &gam }, &d.dgam);
     let rscalar: f64 = chi * (0..3).map(|i| (0..3).map(|j| ginv(i, j) * ric[sym6(i, j)]).sum::<f64>()).sum::<f64>();
     let div_beta = d.dbeta[0][0] + d.dbeta[1][1] + d.dbeta[2][2];
 
@@ -662,10 +765,13 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
         r[Z_AT + c] = chi * (x[c] - g(i, j) * x_tr / 3.0) + alpha * (ktr * a(i, j) - 2.0 * aak) + lie_a
             - 2.0 / 3.0 * a(i, j) * div_beta;
     }
-    r[Z_KHAT] = -lap_alpha + alpha * (aa + ktr * ktr / 3.0) + kappa1 * (1.0 - p.damping.kappa2) * alpha * theta
+    r[Z_KHAT] = -lap_alpha + alpha * (aa + ktr * ktr / 3.0) + kappa1 * (1.0 - p.damping.kappa2) * k_alpha * theta
         + 4.0 * PI * alpha * (m.s + m.rho);
     if !bssn {
-        r[Z_THETA] = 0.5 * alpha * (rscalar - aa + 2.0 / 3.0 * ktr * ktr - 2.0 * kappa1 * (2.0 + p.damping.kappa2) * theta - 16.0 * PI * m.rho);
+        r[Z_THETA] = 0.5 * alpha * (rscalar - aa + 2.0 / 3.0 * ktr * ktr - 2.0 * k_in * (2.0 + p.damping.kappa2) * theta - 16.0 * PI * m.rho);
+        if p.damping.divide_by_lapse {
+            r[Z_THETA] -= k_out * (2.0 + p.damping.kappa2) * theta;
+        }
     }
     for i in 0..3 {
         let mut v = 0.0;
@@ -680,7 +786,7 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
         }
         v += 2.0 / 3.0 * gam_d[i] * div_beta;
         v -= (0..3).map(|k| gam_d[k] * d.dbeta[k][i]).sum::<f64>();
-        v -= 2.0 * alpha * kappa1 * (gam[i] - gam_d[i]);
+        v -= 2.0 * k_alpha * kappa1 * (gam[i] - gam_d[i]);
         r[Z_GAM + i] = v;
     }
     match p.gauge.lapse {
@@ -727,6 +833,7 @@ pub fn z4c_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m:
 ///
 /// With Θ = 0 and Γ̂ = Γ̃ (the Z4 constraints) it equals [`z4c_rhs`] for every scheme; the unit test
 /// `schemes_agree_where_the_z4_constraints_hold` checks that at a generic point.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn z4_sc_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams) -> [f64; Z4C_FIELDS] {
     let (s, c) = match p.formulation {
         Formulation::Ccz4 => (0.0, 1.0),
@@ -734,13 +841,13 @@ pub fn z4_sc_rhs(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], 
         Formulation::Z4c => (1.0, 0.0),
         Formulation::Bssn => panic!("z4_sc_rhs: BSSN is z4c_rhs"),
     };
-    z4_sc_rhs_with(u, d, adv, m, p, s, c)
+    z4_sc_rhs_with(u, d, adv, m, p, s, c, CHI_FLOOR)
 }
 
-#[allow(clippy::needless_range_loop)]
-fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams, s: f64, c: f64) -> [f64; Z4C_FIELDS] {
+#[allow(clippy::needless_range_loop, clippy::too_many_arguments)]
+fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS], m: &Z4cMatter, p: &Z4cParams, s: f64, c: f64, chi_floor: f64) -> [f64; Z4C_FIELDS] {
     use std::f64::consts::PI;
-    let chi = u[Z_CHI].max(CHI_FLOOR);
+    let chi = u[Z_CHI].max(chi_floor);
     let mut gt = [0.0; 6];
     let mut at = [0.0; 6];
     gt.copy_from_slice(&u[Z_GT..Z_GT + 6]);
@@ -829,18 +936,21 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
     }
     let aa: f64 = (0..3).map(|i| (0..3).map(|j| a(i, j) * a_up[i][j]).sum::<f64>()).sum();
     let div_beta = d.dbeta[0][0] + d.dbeta[1][1] + d.dbeta[2][2];
-    let (k1, k2) = (p.damping.kappa1, p.damping.kappa2);
+    let k2 = p.damping.kappa2;
+    // k1: inside the brackets that α multiplies; k_out: κ₁/α's own terms, already multiplied (`Damping::split`)
+    let (k1, _, k_out) = p.damping.split(alpha);
 
     let mut r = [0.0; Z4C_FIELDS];
     r[Z_CHI] = 2.0 / 3.0 * chi * (alpha * (kd + 2.0 * s * theta) - div_beta);
     // Θ
     let zt_term: f64 = (0..3).map(|i| zt[i] * (alpha * dchi[i] - chi * dal[i])).sum();
-    let dtheta = alpha
+    let mut dtheta = alpha
         * (kd * kd / 3.0 - (1.0 - 4.0 / 3.0 * s) * kd * theta - k1 * (2.0 + k2) * theta - 2.0 / 3.0 * s * theta * theta - 0.5 * aa + 0.5 * tr_rhat)
         + zt_term
         - 8.0 * PI * alpha * m.rho;
     // the paper's K
-    let damp_k = if s == 0.0 { -3.0 * k1 * (1.0 + k2) } else { k1 * (1.0 - k2) };
+    let damp_k_of = |k: f64| if s == 0.0 { -3.0 * k * (1.0 + k2) } else { k * (1.0 - k2) };
+    let damp_k = damp_k_of(k1);
     let zt_dchi: f64 = (0..3).map(|i| zt[i] * dchi[i]).sum();
     let mut lap = 0.0;
     for i in 0..3 {
@@ -849,11 +959,15 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
             lap += ginv(i, j) * (-chi * ddal(i, j) + 0.5 * dchi[i] * dal[j] + alpha * (1.0 - s) * rhat[i][j]);
         }
     }
-    let dk = alpha
+    let mut dk = alpha
         * ((1.0 - 2.0 / 3.0 * s) * kd * kd - 2.0 * (1.0 - 5.0 / 3.0 * s) * kd * theta + damp_k * theta + 4.0 / 3.0 * s * theta * theta + s * aa
             + 2.0 * (1.0 - s) * c * zt_dchi)
         + lap
         + 4.0 * PI * alpha * (m.s + m.rho - 4.0 * (1.0 - s) * m.rho);
+    if p.damping.divide_by_lapse {
+        dtheta -= k_out * (2.0 + k2) * theta;
+        dk += damp_k_of(k_out) * theta;
+    }
     r[Z_THETA] = dtheta;
     r[Z_KHAT] = dk - 2.0 * (1.0 - s) * dtheta;
     // γ̃ and Ã
@@ -889,6 +1003,9 @@ fn z4_sc_rhs_with(u: &[f64; Z4C_FIELDS], d: &Z4cDerivs, adv: &[f64; Z4C_FIELDS],
             v -= ghat_c[j] * d.dbeta[j][i];
         }
         v -= 2.0 * alpha * c * (2.0 / 3.0 * kd + 4.0 / 3.0 * s * theta + k1) * zt[i];
+        if p.damping.divide_by_lapse {
+            v -= 2.0 * c * k_out * zt[i];
+        }
         v -= (0..3).map(|j| 16.0 * PI * alpha * ginv(i, j) * m.s_i[j]).sum::<f64>();
         v += 2.0 / 3.0 * ghat_c[i] * div_beta;
         r[Z_GAM + i] = v;
@@ -951,6 +1068,42 @@ mod tests {
         u[Z_BETA + 1] = 0.02 * x[0] * x[2];
         u[Z_BETA + 2] = -0.03 * (0.5 * x[0]).sin();
         u
+    }
+
+    /// κ₁/α (`Damping::divide_by_lapse`): the right-hand side is that of the constant κ₁' = κ₁/α at the point (Alic et al.
+    /// 2013), for every formulation with damping, with Θ ≠ 0 and Γ̂ ≠ Γ̃; without the option κ₁/α = κ₁ only where α = 1.
+    #[test]
+    fn damping_divided_by_the_lapse_is_the_damping_with_kappa1_over_alpha() {
+        let (mut u, mut d) = generic_point();
+        u[Z_THETA] = 0.07;
+        d.dtheta = [0.02, -0.05, 0.03];
+        (0..3).for_each(|i| u[Z_GAM + i] += [0.11, -0.06, 0.04][i]);
+        let adv = [0.0; Z4C_FIELDS];
+        for f in Formulation::ALL.into_iter().filter(|f| f.has_damping()) {
+            for alpha in [1.0, 0.3, 1e-6, 40.0] {
+                u[Z_ALPHA] = alpha;
+                let base = Z4cParams::default().with_formulation(f);
+                let on = z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &base.with_damping(0.4, 0.3).with_damping_divided_by_lapse(true));
+                let equal = z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &base.with_damping(0.4 / alpha, 0.3));
+                let off = z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &base.with_damping(0.4, 0.3));
+                let largest = equal.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+                let far = |a: &[f64; Z4C_FIELDS]| a.iter().zip(&equal).fold(0.0f64, |m, (a, b)| m.max((a - b).abs())) / largest;
+                println!("{f:?}, lapse {alpha}: divided by the lapse {:.1e}, without {:.1e} of the largest value", far(&on), far(&off));
+                assert!(far(&on) < 1e-13 && (alpha == 1.0 || far(&off) > 1e-3), "{f:?}, lapse {alpha}: {:e}", far(&on));
+            }
+            // where the lapse is zero nothing is divided by it, and Θ and Γ̃ⁱ decay at their full rates
+            u[Z_ALPHA] = 0.0;
+            let p = Z4cParams::default().with_formulation(f).with_damping(0.4, 0.3).with_damping_divided_by_lapse(true);
+            let on = z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &p);
+            let none = z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &p.with_damping(0.0, 0.0));
+            assert!(on.iter().all(|v| v.is_finite()), "{f:?}: not finite at zero lapse");
+            assert!((on[Z_THETA] - none[Z_THETA] + 0.4 * 2.3 * u[Z_THETA]).abs() < 1e-15, "{f:?}: Θ at zero lapse");
+            assert!((0..3).all(|i| on[Z_GAM + i] != none[Z_GAM + i]), "{f:?}: Γ̃ at zero lapse");
+        }
+        // BSSN has nothing to divide
+        let b = Z4cParams::default().with_formulation(Formulation::Bssn);
+        u[Z_ALPHA] = 0.3;
+        assert_eq!(z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &b), z4c_rhs(&u, &d, &adv, &Z4cMatter::default(), &b.with_damping_divided_by_lapse(true)));
     }
 
     /// The fields of [`generic_fields`] at a point x0 with their derivatives (central differences of the smooth
@@ -1046,7 +1199,7 @@ mod tests {
                 println!("{name} vs Z4c where the Z4 constraints hold (ρ = {}): max |Δ| = {diff:.2e} (scale {scale:.2e})", m.rho);
                 assert!(diff < 1e-6 * scale, "{name}: {diff:e} (scale {scale:e}); field-wise {:?}", r.iter().zip(&reference).map(|(a, b)| a - b).collect::<Vec<_>>());
             }
-            let r = z4_sc_rhs_with(&u, &d, &adv, &m, &base, 1.0, 0.0);
+            let r = z4_sc_rhs_with(&u, &d, &adv, &m, &base, 1.0, 0.0, CHI_FLOOR);
             let diff = r.iter().zip(&reference).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
             assert!(diff < 1e-6 * scale, "(s, c) = (1, 0): {diff:e}");
             // away from the constraints the schemes must differ (the constraint terms are active)
@@ -1129,6 +1282,65 @@ mod tests {
             let scale = z.iter().fold(0.0f64, |a, v| a.max(v.abs()));
             for f in (0..Z4C_FIELDS).filter(|f| *f != Z_THETA) {
                 assert!((b[f] - z[f]).abs() < 1e-13 * scale, "Γ̂ = Γ̃_d, field {f}: {} vs {}", b[f], z[f]);
+            }
+        }
+    }
+
+    /// [`RicciGamma::FromMetric`] (marks P2 and P3 of `verification/published-ricci/PLAN.md`): at a generic point off the constraints
+    /// Z4c changes by the exchanged term and nothing else, ΔR_ij = (Γ̃^k_d − Γ̃^k) Γ̃_(ij)k: in Ã_ij by its trace-free part, in Θ by half its
+    /// trace. Where the stored Γ̃^i is the metric's, nothing changes to the last bit. The other formulations ignore the choice.
+    #[test]
+    fn the_metrics_gamma_in_the_ricci_tensor_changes_only_that_term() {
+        let (u0, mut d) = generic_point();
+        // (the trace of the exchanged term is (Γ̃^k_d − Γ̃^k) ½ ∂_k ln det γ̃: it reaches Θ only where det γ̃ = 1 is violated)
+        d.dgt[0][0] += 0.03;
+        d.dgt[1][3] -= 0.02;
+        let mut u = u0;
+        u[Z_THETA] = 0.04;
+        u[Z_GAM] += 0.02;
+        u[Z_GAM + 1] -= 0.01;
+        u[Z_GAM + 2] += 0.015;
+        let adv: [f64; Z4C_FIELDS] = std::array::from_fn(|f| 1e-3 * (f as f64 + 1.0).sin());
+        let fluid = Z4cMatter { rho: 0.03, s_i: [0.004, -0.002, 0.001], s_ij: [0.01, 0.001, -0.002, 0.012, 0.0005, 0.009], s: 0.031 };
+        let gt: [f64; 6] = u[Z_GT..Z_GT + 6].try_into().unwrap();
+        let gim = full(&inverse(&gt));
+        let ginv = |i: usize, j: usize| gim[3 * i + j];
+        let dg = |k: usize, i: usize, j: usize| d.dgt[k][sym6(i, j)];
+        let cl = |k: usize, i: usize, j: usize| 0.5 * (dg(i, k, j) + dg(j, k, i) - dg(k, i, j));
+        // Γ̃^i_d in the order of `z4c_rhs`, so that it is the same number
+        let cu = |k: usize, i: usize, j: usize| (0..3).map(|l| 0.5 * ginv(k, l) * (dg(i, l, j) + dg(j, l, i) - dg(l, i, j))).sum::<f64>();
+        let gd: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| (0..3).map(|k| ginv(j, k) * cu(i, j, k)).sum::<f64>()).sum());
+        let (chi, alpha) = (u[Z_CHI], u[Z_ALPHA]);
+        for off in [
+            Z4cParams::default().with_damping(0.3, 0.1),
+            Z4cParams::default().with_gauge(Gauge::harmonic()).with_damping(0.02, 0.0).with_damping_divided_by_lapse(true),
+            Z4cParams::default().with_gauge(Gauge::frozen()),
+        ] {
+            let on = off.with_ricci_gamma(RicciGamma::FromMetric);
+            let (a, b) = (z4c_rhs(&u, &d, &adv, &fluid, &off), z4c_rhs(&u, &d, &adv, &fluid, &on));
+            let scale = a.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            let dr: [f64; 6] = std::array::from_fn(|c| {
+                let (i, j) = SYM6[c];
+                (0..3).map(|k| (gd[k] - u[Z_GAM + k]) * 0.5 * (cl(i, j, k) + cl(j, i, k))).sum()
+            });
+            let tr: f64 = (0..3).map(|k| (0..3).map(|l| ginv(k, l) * dr[sym6(k, l)]).sum::<f64>()).sum();
+            for f in 0..Z4C_FIELDS {
+                let want = match f {
+                    Z_THETA => 0.5 * alpha * chi * tr,
+                    _ if (Z_AT..Z_AT + 6).contains(&f) => chi * alpha * (dr[f - Z_AT] - gt[f - Z_AT] * tr / 3.0),
+                    _ => {
+                        assert_eq!(a[f].to_bits(), b[f].to_bits(), "field {f} changed");
+                        continue;
+                    }
+                };
+                assert!(want.abs() > 1e-6 && (b[f] - a[f] - want).abs() < 1e-13 * scale, "field {f}: {:e} vs {want:e}", b[f] - a[f]);
+            }
+            let mut v = u;
+            v[Z_GAM..Z_GAM + 3].copy_from_slice(&gd);
+            let same = |x: [f64; Z4C_FIELDS], y: [f64; Z4C_FIELDS]| x.iter().zip(&y).all(|(x, y)| x.to_bits() == y.to_bits());
+            assert!(same(z4c_rhs(&v, &d, &adv, &fluid, &off), z4c_rhs(&v, &d, &adv, &fluid, &on)), "with the metric's Γ stored");
+            for f in [Formulation::Bssn, Formulation::Ccz4, Formulation::Z4cc] {
+                assert!(same(z4c_rhs(&u, &d, &adv, &fluid, &off.with_formulation(f)), z4c_rhs(&u, &d, &adv, &fluid, &on.with_formulation(f))), "{f:?}");
             }
         }
     }
@@ -1561,7 +1773,7 @@ mod tests {
         for f in 0..Z4C_FIELDS {
             adv[f] = (0..3).map(|k| u[Z_BETA + k] * du[k][f]).sum();
         }
-        let params = Z4cParams { formulation: Formulation::Z4c, damping: Damping::NONE, gauge: Gauge::frozen(), ko_shift_weight: 0.0 };
+        let params = Z4cParams { formulation: Formulation::Z4c, damping: Damping::NONE, gauge: Gauge::frozen(), ko_shift_weight: 0.0, impose_algebraic_constraints: false, ricci_gamma: RicciGamma::Evolved, dissipation_weight: DissipationWeight::One };
         let rz = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params);
         let rb = z4c_rhs(&u, &dv, &adv, &Z4cMatter::default(), &params.with_formulation(Formulation::Bssn));
 

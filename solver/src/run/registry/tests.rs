@@ -68,7 +68,7 @@ impl InitialData for Dust {
     fn describe(&self) -> String {
         "flat space, by an extension".into()
     }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> Result<(), String> {
+    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> crate::Result<()> {
         r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
         Ok(())
     }
@@ -76,9 +76,9 @@ impl InitialData for Dust {
         vec![[0.0; 3]]
     }
 }
-fn dust(t: &toml::Table) -> Result<Box<dyn InitialData>, String> {
+fn dust(t: &toml::Table) -> crate::Result<Box<dyn InitialData>> {
     match t.get("amount").and_then(|v| v.as_float()) {
-        Some(a) if a < 0.0 => Err(format!("amount = {a}: use a non-negative amount")),
+        Some(a) if a < 0.0 => Err(format!("amount = {a}: use a non-negative amount").into()),
         _ => Ok(Box::new(Dust)),
     }
 }
@@ -234,4 +234,125 @@ every = 0.3
     }
     assert_eq!(x.series("noether").unwrap().columns, ["t", "N", "max_abs_phi"]);
     let _ = std::fs::remove_dir_all(&base);
+}
+
+/// An extension's error of a kind arrives with it, at the reader's and at the runner's caller; one made from a text
+/// gets the kind of the place that called the function. The messages are the same.
+#[test]
+fn an_extensions_errors_keep_their_kind() {
+    use crate::Error;
+    /// Fails at `at` (a build function "build", "fill", "observe", "every_step", "restore"), with a kind or without.
+    #[derive(Clone)]
+    struct Fails {
+        at: String,
+        named: bool,
+    }
+    impl Fails {
+        fn of(t: &toml::Table) -> Self {
+            Fails { at: t["at"].as_str().unwrap().into(), named: t["named"].as_bool().unwrap() }
+        }
+        fn here(&self, at: &str) -> crate::Result<()> {
+            match (self.at == at, self.named) {
+                (false, _) => Ok(()),
+                (true, true) => Err(Error::eos("broken")),
+                (true, false) => Err("broken".into()),
+            }
+        }
+    }
+    impl InitialData for Fails {
+        fn describe(&self) -> String {
+            "fails".into()
+        }
+        fn fill_tree(&self, r: &mut RefinedTree, cx: &FillCx) -> crate::Result<()> {
+            self.here("fill")?;
+            Dust.fill_tree(r, cx)
+        }
+    }
+    impl crate::run::Observer for Fails {
+        fn has_every_step(&self) -> bool {
+            true
+        }
+        fn every_step(&mut self, _cx: &mut crate::run::ObserveCx) -> crate::Result<()> {
+            self.here("every_step")
+        }
+        fn observe(&mut self, _cx: &mut crate::run::ObserveCx) -> crate::Result<Option<Vec<f64>>> {
+            self.here("observe").map(|_| None)
+        }
+        fn restore(&mut self, _v: &[f64], _mode: crate::run::Restore) -> crate::Result<()> {
+            self.here("restore")
+        }
+    }
+    const KEYS: &[KeySpec] = &[KeySpec { name: "at", ty: KeyType::Text, doc: "" }, KeySpec { name: "named", ty: KeyType::Bool, doc: "" }];
+    fn data(t: &toml::Table) -> crate::Result<Box<dyn InitialData>> {
+        let f = Fails::of(t);
+        f.here("build")?;
+        Ok(Box::new(f))
+    }
+    fn watch(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
+        let f = Fails::of(&a.spec.keys.clone().into_iter().collect());
+        f.here("build observer")?;
+        Ok(BuiltObserver { columns: vec!["t".into()], observer: Box::new(f) })
+    }
+    let mut r = Registry::builtin().clone();
+    r.as_owner("ext", |r| {
+        r.initial_data(InitialDataEntry { kind: "fails", keys: KEYS, systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: Some(data) })?;
+        r.observer(ObserverEntry { kind: "watch", keys: KEYS, systems: &[SystemKind::VacuumTree], requires: &[], doc: "", build: Some(watch) })
+    })
+    .unwrap();
+    let reg = std::sync::Arc::new(r);
+    let dir = std::env::temp_dir().join(format!("nr_registry_kinds_{}", std::process::id()));
+    let run = |at: &str, named: bool, stop: Option<usize>| -> crate::Result<()> {
+        let keys = format!("at = \"{at}\"\nnamed = {named}\n");
+        let text = format!("{}[[observe]]\nkind = \"watch\"\nevery = 0.25\n{keys}", FLAT.replace("kind = \"flat\"\n", &format!("kind = \"fails\"\n{keys}")));
+        let rf = parse_with(&text, &reg)?;
+        crate::run::runner::run_with(&rf, "k", &dir, &[], &crate::run::runner::RunOptions::default().registry(reg.clone()).stop_after_steps(stop), |_| {})
+    };
+    for (at, text, place) in [
+        ("build", "[initial_data] fails: broken", Error::run_file as fn(String) -> Error),
+        ("fill", "[initial_data] fails: broken", Error::initial_data),
+        ("build observer", "[[observe 1]] watch: broken", Error::run_file),
+        ("every_step", "broken", Error::numerics),
+        ("observe", "broken", Error::numerics),
+        ("restore", "broken", Error::checkpoint),
+    ] {
+        for named in [true, false] {
+            let _ = std::fs::remove_dir_all(&dir);
+            if at == "restore" {
+                // (the checkpoint's identity holds the keys, so both runs have these)
+                run(at, named, Some(1)).unwrap();
+            }
+            let e = run(at, named, None).unwrap_err();
+            let kind = if named { Error::eos } else { place };
+            assert!(e.message().ends_with(text), "{at}: {e}");
+            assert_eq!(e, kind(e.message().to_string()), "{at}, named: {named}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An observer's columns that a file cannot give back stop the run before its first step.
+#[test]
+fn columns_that_a_file_cannot_hold_stop_the_run_before_its_first_step() {
+    struct Never;
+    impl crate::run::Observer for Never {
+        fn observe(&mut self, _cx: &mut crate::run::ObserveCx) -> crate::Result<Option<Vec<f64>>> {
+            panic!("a step was taken")
+        }
+    }
+    fn watch(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
+        let names = a.spec.keys["columns"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect();
+        Ok(BuiltObserver { columns: names, observer: Box::new(Never) })
+    }
+    const KEYS: &[KeySpec] = &[KeySpec { name: "columns", ty: KeyType::Texts, doc: "" }];
+    let mut r = Registry::builtin().clone();
+    r.as_owner("ext", |r| r.observer(ObserverEntry { kind: "watch", keys: KEYS, systems: &[SystemKind::VacuumTree], requires: &[], doc: "", build: Some(watch) })).unwrap();
+    let reg = std::sync::Arc::new(r);
+    let dir = std::env::temp_dir().join(format!("nr_registry_columns_{}", std::process::id()));
+    for (columns, says) in [("[\"t\", \"x,y\"]", "series 'watch': the column 'x,y'"), ("[\"t\", \"x/y\"]", "'x/y'"), ("[\"t\", \"x\", \"x\"]", "two columns are named 'x'")] {
+        let rf = parse_with(&format!("{FLAT}[[observe]]\nkind = \"watch\"\ncolumns = {columns}\n"), &reg).unwrap();
+        let e = crate::run::runner::run_with(&rf, "c", &dir, &[], &crate::run::runner::RunOptions::default().registry(reg.clone()), |_| {}).unwrap_err();
+        assert!(matches!(&e, crate::Error::Output { message } if message.contains(says)), "{e}");
+        assert!(!dir.join("c.h5").exists());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }

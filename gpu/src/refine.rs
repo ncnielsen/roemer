@@ -55,7 +55,11 @@ pub struct GpuRefined {
 
 impl GpuRefined {
     /// The hierarchy `r` (its levels' fields, time, origins and time history) on the GPU.
-    pub fn new(r: &Refined) -> Result<Self, String> {
+    pub fn new(r: &Refined) -> numerical_relativity::Result<Self> {
+        Self::new_s(r).map_err(numerical_relativity::Error::device)
+    }
+
+    fn new_s(r: &Refined) -> Result<Self, String> {
         let g0 = &r.levels[0];
         let mut l0 = GpuZ4c::for_grid(g0, Storage::Rk4)?;
         l0.set_radpower(g0.radpower())?;
@@ -85,7 +89,11 @@ impl GpuRefined {
 
     /// Replace the GPU state by `r`'s (after a move or a restart from a checkpoint): fields, time,
     /// origins and time history; the band stencils are recomputed.
-    pub fn upload_from(&mut self, r: &Refined) -> Result<(), String> {
+    pub fn upload_from(&mut self, r: &Refined) -> numerical_relativity::Result<()> {
+        self.upload_from_s(r).map_err(numerical_relativity::Error::device)
+    }
+
+    fn upload_from_s(&mut self, r: &Refined) -> Result<(), String> {
         assert_eq!(r.levels.len(), self.levels.len(), "the number of levels is fixed");
         let (t, origins, older) = r.checkpoint_state();
         for (z, g) in self.levels.iter_mut().zip(&r.levels) {
@@ -128,7 +136,11 @@ impl GpuRefined {
 
     /// Copy the GPU state into `r` (fields, time, origins, time history), e.g. for observers or a
     /// checkpoint.
-    pub fn download_into(&self, r: &mut Refined) -> Result<(), String> {
+    pub fn download_into(&self, r: &mut Refined) -> numerical_relativity::Result<()> {
+        self.download_into_s(r).map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_into_s(&self, r: &mut Refined) -> Result<(), String> {
         for (z, g) in self.levels.iter().zip(r.levels.iter_mut()) {
             z.download_state(g.raw_mut())?;
         }
@@ -174,7 +186,8 @@ impl GpuRefined {
         self.levels[l].rk4_stage(Middle, dt, 2.0, with_band, params, eps_ko)?;
         fill(self, 1.0)?;
         self.levels[l].rk4_stage(Last, dt / 6.0, 1.0, with_band, params, eps_ko)?;
-        fill(self, 1.0)
+        fill(self, 1.0)?;
+        self.levels[l].end_step(params)
     }
 
     /// Refined::advance: level l and all finer levels by dt.
@@ -216,7 +229,11 @@ impl GpuRefined {
     }
 
     /// One step of the coarsest level by dt (level l takes 2^l steps), as `Refined::step`.
-    pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
+        self.step_s(dt, params, eps_ko).map_err(numerical_relativity::Error::device)
+    }
+
+    fn step_s(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
         self.advance(0, dt, params, eps_ko, 0.0, 0.0)?;
         self.t += dt;
         Ok(())
@@ -437,6 +454,7 @@ t_end = 0.8
 [[observe]]
 kind = "constraints"
 every = 0.2
+level = 2
 r_in = 1.5
 r_out = 2.2
 [[observe]]
@@ -450,11 +468,11 @@ every = 0.2
 [[observe]]
 kind = "adm"
 every = 0.4
-radius = 3.5
+radius = 3.0
 [[observe]]
 kind = "psi4"
 every = 0.2
-radius = 3.0
+radius = 2.4
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_bh_{}", std::process::id()));
         let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
@@ -529,6 +547,7 @@ every = 0.2
 [[observe]]
 kind = "constraints"
 every = 0.3
+level = 2
 r_in = 1.5
 r_out = 2.2
 "#;

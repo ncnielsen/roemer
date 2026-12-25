@@ -6,11 +6,11 @@
 //! | kind | keys (defaults) | columns |
 //! |---|---|---|
 //! | `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width), `centre` (grid centre) | t, H_rms, M_rms |
-//! | `adm` | `radius` (0.8 × the coarsest half-width), `n_theta` (16) | t, M_ADM, J_z |
+//! | `adm` | `radius` (0.8 × the coarsest half-width, at most 4 cells from its face), `n_theta` (16) | t, M_ADM, J_z |
 //! | `horizon` | `puncture` (1-based) or `centre`, `level` (finest), `r0` (1.0), `l_max` (6); without `puncture`: the common horizon, searched once the punctures are within `max_separation` (3 total masses), and after a failed search only once their separation is below `retry_shrink` (0.9) times that of the failed search | t, M_irr, mean_radius, residual, J_x, J_y, J_z, M_H, chi, J_akv, lambda_akv, M_2, M_3, M_4, J_2, J_3, J_4 |
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
-//! | `psi4` | `radius` (0.8 × the coarsest half-width), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
-//! | `waves` | `radii` ([0.8 × the coarsest half-width]), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::analysis::waveforms`], each sphere on the finest level that holds it) |
+//! | `psi4` | `radius` (0.8 × the coarsest half-width, at most 6 cells from its face), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
+//! | `waves` | `radii` (as `psi4`), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::analysis::waveforms`], each sphere on the finest level that holds it) |
 //! | `neutrinos` (stars with `[neutrinos]`) | leakage: —; M1: `radii` ([0.8 × the coarsest half-width]), `n_theta` (16) | leakage: t, L_nue, L_anue, L_nux (erg/s, emitted by the matter), N_nue, N_anue, N_nux (1/s), E_nue, E_anue, E_nux (mean energies, MeV); M1: t, then per radius r the same nine as `r<r>_L_nue` … (through the sphere) |
 //! | `fields` | `fields` (alpha, chi, K, H; + rho for stars; + nu_E, nu_flux_factor with M1), `levels` ("all"), `stride` (1), `precision` ("double"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView/VisIt: `<name>_<series>.xmf` and one HDF5 file per output ([`crate::analysis::fields_output`]); in `<name>.h5` the series t, blocks and `<series>_blocks` |
 //!
@@ -18,6 +18,7 @@
 //! ([`RunOptions`]). On the GPU with `[device] kind = "gpu"` through a program that supplies
 //! the steppers (roemer), computationally equivalent (identical to the last bit).
 
+use crate::error::ResultExt;
 #[cfg(test)]
 use crate::run::output::RunOutput;
 use crate::initial_data::punctures::{brill_lindquist, psi, BowenYork, BowenYorkData, InitialLapse, Puncture};
@@ -27,6 +28,7 @@ use crate::run::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::Path;
 
+pub(crate) mod reach;
 pub(crate) mod refined_fluid;
 
 /// An observer's number key, `d` when not given (its type checked when the run file was read,
@@ -46,6 +48,7 @@ pub(crate) fn key_usize(o: &ObserveSpec, k: &str, d: usize) -> usize {
 ///
 /// Written by the frozen printers of [`crate::run::checkpoint::identity_v1`]: the strings of roemer 0.9's run-file
 /// `Debug` form, independent of the types' `Debug` now.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn checkpoint_identities(rf: &RunFile) -> [String; 2] {
     crate::run::checkpoint::identity_v1::forms(rf)
 }
@@ -63,11 +66,11 @@ pub(crate) fn half_width(r: &RefinedTree, l: usize) -> f64 {
     r.levels[l][0].half_width()
 }
 
-/// The extraction radii of a `waves` observer: `radii`, else 0.8 × the coarsest half-width.
+/// The extraction radii of a `waves` observer: `radii`, else [`reach::psi4_radius`] of the coarsest level.
 pub(crate) fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
     match o.keys.get("radii").and_then(|v| v.as_array()) {
         Some(a) => a.iter().map(|v| v.as_float().or(v.as_integer().map(|i| i as f64)).expect("radii: numbers, checked when the run file was read")).collect(),
-        None => vec![0.8 * half_width(r, 0)],
+        None => vec![reach::psi4_radius(half_width(r, 0), r.levels[0][0].grid.h())],
     }
 }
 
@@ -85,7 +88,7 @@ pub(crate) fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
 }
 
 /// A row of a `waves` observer at time `t`: each sphere on the finest level whose first box holds it (centred like
-/// level 0, with the interpolation's margin). Ψ₄ is taken from the vacuum Weyl tensor: for stars the spheres lie
+/// level 0, with the margin of Ψ₄ and of the interpolation, [`reach`]). Ψ₄ is taken from the vacuum Weyl tensor: for stars the spheres lie
 /// outside the matter (the atmosphere's contribution is negligible).
 pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, t: f64) -> Vec<f64> {
     let l_max = key_usize(o, "l_max", 4);
@@ -93,11 +96,11 @@ pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, t: f64) -> Vec<f64> {
     let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
     let mut row = vec![t];
     for rad in wave_radii(o, r) {
-        let l = (0..r.levels.len()).rev().find(|&l| rad < half_width(r, l) - 3.0 * r.levels[l][0].grid.h() && r.levels[l][0].origin == r.levels[0][0].origin).unwrap_or(0);
+        let l = reach::waves_level(r, rad);
         let c = &r.levels[l][0].grid;
         let w = weyl[l].get_or_insert_with(|| c.weyl_fields());
         let sphere = crate::analysis::sphere::SphereQuadrature::new(rad, nt);
-        let psi4 = crate::analysis::psi4::sample_psi4(w, c.n(), c.h(), &sphere);
+        let psi4 = crate::analysis::psi4::sample_psi4(w, c.metric_fields(), c.n(), c.h(), &sphere);
         for v in crate::analysis::waveforms::modes(&sphere, &psi4, l_max as i64) {
             row.extend(v);
         }
@@ -114,6 +117,7 @@ pub(crate) fn box_at(r: &RefinedTree, l: usize, x: [f64; 3]) -> usize {
 /// a magnetised star (`[fluid] mhd = true`: the field lives on the cell-centred fluid's boxes, one
 /// level included), or a star with a tabulated EOS (D Y_e is evolved by the cell-centred fluid only, so
 /// a table runs there on one level too).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn refined_fluid_run(rf: &RunFile) -> bool {
     // (FUKA data with a table too: their Y_e is evolved by the cell-centred fluid)
     let fuka_table = rf.initial_data.imported().and_then(|l| l.fuka).and_then(|f| f.eos).is_some_and(|e| e.table.is_some());
@@ -128,22 +132,24 @@ pub(crate) fn check_refined_stars(rf: &RunFile) -> Result<(), String> {
 }
 
 /// The boxes of a refined fluid run (`refined_fluid_run`) with the stars' spacetime and fluid on every box.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn build_fluid_tree(rf: &RunFile) -> crate::Result<crate::hydro::fluid_tree::FluidTree> {
-    build_fluid_tree_s(rf).map_err(crate::Error::initial_data)
+    build_fluid_tree_s(rf).or_kind(crate::Error::initial_data)
 }
 
-fn build_fluid_tree_s(rf: &RunFile) -> Result<crate::hydro::fluid_tree::FluidTree, String> {
+fn build_fluid_tree_s(rf: &RunFile) -> crate::Result<crate::hydro::fluid_tree::FluidTree> {
     refined_fluid::check_stars(rf)?;
     let mut ft = refined_fluid::build_fluid_tree(rf)?;
     // the physics of the built-in registry tables (`[neutrinos]`), as a run sets them up
     for (table, p) in builtin().physics_of(rf)? {
-        p.setup_fluid(&mut ft, rf).map_err(|e| format!("[{table}] {e}"))?;
+        p.setup_fluid(&mut ft, rf).map_err(|e| e.map_message(|m| format!("[{table}] {m}")))?;
     }
     Ok(ft)
 }
 
 /// The levels of `rf` with their initial data: one box per level centred on `[grid] centre`, or with
 /// `chains_from`, single boxes down to that level and one box per puncture below.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn build(rf: &RunFile) -> crate::Result<RefinedTree> {
     build_with(rf, None)
 }
@@ -156,12 +162,13 @@ fn builtin() -> &'static Registry {
 /// [`build`], with the tags of `tagger` (users, matter models) for an adaptive run: the boxes are
 /// regridded on the initial data (up to four passes, until the layout settles) and the data are then set up
 /// again on the final boxes.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn build_with(rf: &RunFile, tagger: Option<&dyn RefinementTagger>) -> crate::Result<RefinedTree> {
-    build_in(rf, tagger, builtin()).map_err(crate::Error::initial_data)
+    build_in(rf, tagger, builtin()).or_kind(crate::Error::initial_data)
 }
 
 /// [`build_with`] with the pieces of `reg` (an extension's initial data and tables).
-pub(crate) fn build_in(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg: &Registry) -> Result<RefinedTree, String> {
+pub(crate) fn build_in(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg: &Registry) -> crate::Result<RefinedTree> {
     if refined_fluid_run(rf) {
         refined_fluid::check_stars(rf)?;
     }
@@ -200,7 +207,7 @@ fn initial_punctures(rf: &RunFile) -> Vec<[f64; 3]> {
 
 /// One regrid of an adaptive run: the criterion, the punctures' tags (`puncture_points`) at `punctures`, and
 /// `tagger`'s.
-pub(crate) fn regrid_run(a: &crate::run::runfile::AdaptiveSpec, r: &mut RefinedTree, punctures: &[[f64; 3]], tagger: Option<&dyn RefinementTagger>) -> Result<crate::mesh::refinement_tree::RegridReport, String> {
+pub(crate) fn regrid_run(a: &crate::run::runfile::AdaptiveSpec, r: &mut RefinedTree, punctures: &[[f64; 3]], tagger: Option<&dyn RefinementTagger>) -> crate::Result<crate::mesh::refinement_tree::RegridReport> {
     let pt = PunctureTags { positions: punctures.to_vec(), points: a.puncture_points };
     let mut all: Vec<&dyn RefinementTagger> = Vec::new();
     if a.puncture_points > 0 {
@@ -249,14 +256,16 @@ pub(crate) fn layout_in(rf: &RunFile, reg: &Registry) -> Result<RefinedTree, Str
         None => layout,
     };
     let mut r = RefinedTree::new(layout)?;
-    if !g.periodic {
-        r.levels[0][0].grid.set_radpower(Some(1.0));
+    // (a periodic box is one level; the cosmological system lays out its own grid)
+    match g.periodic {
+        true => r.levels[0][0].grid.set_centred(),
+        false => r.levels[0][0].grid.set_radpower(Some(1.0)),
     }
     Ok(r)
 }
 
 /// Set the initial data of `rf` on every box of `r` (`ext`: an extension's, built from `rf`).
-fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::registry::InitialData>) -> Result<(), String> {
+fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::registry::InitialData>) -> crate::Result<()> {
     let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
     match &rf.initial_data {
         InitialDataSpec::Flat => r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3])),
@@ -297,7 +306,7 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::
                             BowenYorkData::solve_with_boundary(local, n, h, 1e-10, Some(&from_parent))?
                         };
                         if data.u.iter().any(|v| !v.is_finite()) {
-                            return Err(format!("Bowen–York data on level {}: a box's boundary lies outside its parent", l + 1));
+                            return Err(format!("Bowen–York data on level {}: a box's boundary lies outside its parent", l + 1).into());
                         }
                         node.grid.fill_from_adm(data.adm(lapse));
                         this_level.push(data);
@@ -350,8 +359,8 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::
             }
         }
         InitialDataSpec::Other { kind, .. } => match ext {
-            Some(d) => d.fill_tree(r, &crate::run::registry::FillCx { rf, lapse }).map_err(|e| format!("[initial_data] {kind}: {e}"))?,
-            None => return Err(format!("initial data kind '{kind}' is provided by an extension, which this program does not have")),
+            Some(d) => d.fill_tree(r, &crate::run::registry::FillCx { rf, lapse }).map_err(|e| e.prefixed(format!("[initial_data] {kind}")))?,
+            None => return Err(format!("initial data kind '{kind}' is provided by an extension, which this program does not have").into()),
         },
     }
     let _ = psi;
@@ -375,6 +384,7 @@ pub(crate) fn fill_lorene(grid: &mut Z4cGrid, origin: [f64; 3], data: &crate::in
 /// moved from the point at the origin along (3, 2, 1): at 0.30 cells (an offset of (0.03, 0.02, 0.01)) and 0.45 cells
 /// the shift blew up by t = 0.375; at 0.5, 0.55, 0.6, 0.75 and 0.87 cells (half a cell along each axis) the run went
 /// to t = 10. So the limit is the smallest distance that ran. The pre-collapsed lapse α = ψ⁻² has no such limit.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const NEAR_POINT_CELLS: f64 = 0.5;
 
 /// No puncture on a grid point of any box (the data would not be finite there); with `lapse` =
@@ -477,13 +487,16 @@ fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::run::runfile::XctsS
 /// Checks that need the levels' geometry: every horizon search must start inside its level, with
 /// the four cells of margin the finder's stencils need (the start is 1.3 × r0 about its centre).
 pub fn validate(rf: &RunFile) -> crate::Result<()> {
-    validate_in(rf, builtin()).map_err(crate::Error::run_file)
+    validate_in(rf, builtin()).or_kind(crate::Error::run_file)
 }
 
 /// [`validate`] with the pieces of `reg` (an extension's observers, initial data and tables).
-pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
+pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
     let g = &rf.grid;
-    if rf.evolution.gpu_memory.ram_expansion && !refined_fluid_run(rf) {
+    if let Some(e) = crate::run::cards::refusal(rf) {
+        return Err(e.into());
+    }
+    if rf.device.memory.ram_expansion && !refined_fluid_run(rf) {
         return Err("[device] ram_expansion applies to stars on refinement trees on the GPU (initial_data kind = \"stars\", \"fuka\", or a star with [grid] levels > 1); vacuum trees and stars on one level evolve in the card's memory".into());
     }
     // the observers' keys and their types (as when read; again here for run files built in code)
@@ -493,7 +506,6 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
         reg.check_observer(o, &format!("observe {}", i + 1))?;
     }
     let punctures = rf.initial_data.puncture_positions();
-    // extraction spheres must lie inside the coarsest level with the interpolation's margin
     let half0 = (g.points - 1) as f64 / 2.0 * g.spacing;
     // every black hole must fit: its horizon (radius m/2 in these coordinates for a single puncture of bare mass m)
     // inside the domain, and not larger than the finest box around it (else no level resolves it)
@@ -506,46 +518,29 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
         let r_h = 0.5 * m;
         let off = |c: [f64; 3]| (0..3).map(|a| (p[a] - c[a]).abs()).fold(0.0f64, f64::max);
         if m.is_nan() || *m <= 0.0 {
-            return Err(format!("puncture {}: mass {m} must be positive", i + 1));
+            return Err(format!("puncture {}: mass {m} must be positive", i + 1).into());
         }
         if off(g.centre) + r_h >= half0 {
             return Err(format!(
                 "puncture {} (mass {m} at {p:?}): its horizon (radius about m/2 = {r_h:.3}) does not fit in the domain (half-width {half0:.3} about {:?}); make the domain larger or the mass smaller",
                 i + 1,
                 g.centre
-            ));
+            ).into());
         }
         // the finest level whose box holds the puncture (levels of chains: one box on each puncture); adaptive
         // levels are laid out at run time and not checked here
         let fixed = g.adaptive.as_ref().map_or(g.levels, |a| a.settings.from.max(1).min(g.levels));
-        let finest = (0..fixed).rev().find_map(|l| {
-            let h = g.spacing / (1u64 << l) as f64;
-            let chain = g.chains_from.is_some_and(|c| l >= c);
-            let half = (if chain { g.chain_points } else { g.points_of_level(l) } - 1) as f64 / 2.0 * h;
-            (chain || off(g.centre) < half).then_some((l, half))
-        });
-        if let Some((l, half)) = finest
+        if let Some((l, half)) = crate::run::coarse_holes::finest_box(g, *p, fixed)
             && r_h > half
         {
             return Err(format!(
                 "puncture {} (mass {m} at {p:?}): its horizon (radius about m/2 = {r_h:.3}) is larger than the finest box around it (level {}, half-width {half:.3}); use fewer levels or more points per box",
                 i + 1,
                 l + 1
-            ));
+            ).into());
         }
     }
-    for (i, o) in rf.observe.iter().enumerate() {
-        if o.kind == "waves" {
-            if let Some(a) = o.keys.get("radii").and_then(|v| v.as_array()) {
-                for v in a {
-                    let rad = v.as_float().or(v.as_integer().map(|x| x as f64)).unwrap_or(-1.0);
-                    if !(rad > 0.0 && rad < half0 - 3.0 * g.spacing) {
-                        return Err(format!("[[observe {}]] waves: radius {rad} must lie inside the coarsest level (half-width {half0}) by three cells", i + 1));
-                    }
-                }
-            }
-        }
-    }
+    reach::check(rf)?;
     let star = rf.initial_data.is_star();
     for (i, o) in rf.observe.iter().enumerate() {
         // (a cosmological run's fields are its own: cosmology::run checks them)
@@ -554,14 +549,23 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
             if rf.evolution.mhd.is_none()
                 && let Some(f) = spec.fields.iter().find(|f| crate::analysis::fields_output::MAGNETIC_FIELDS.contains(&f.as_str()))
             {
-                return Err(format!("[[observe {}]] fields observer: '{f}' needs the magnetic field ([fluid] mhd = true)", i + 1));
+                return Err(format!("[[observe {}]] fields observer: '{f}' needs the magnetic field ([fluid] mhd = true)", i + 1).into());
+            }
+            // a plane that misses every chosen level would give outputs without a point (levels whose boxes move or are
+            // adaptive are not looked at: only level 1 is known to stay)
+            if let Some((a, Some(at))) = spec.plane {
+                let fixed = |l: usize| l == 0 || (g.adaptive.is_none() && g.follow.is_none() && g.chains_from.is_none_or(|c| l < c));
+                let holds = |l: usize| (at - g.centre[a]).abs() <= (g.points_of_level(l) as f64 / 2.0) * g.spacing / (1u64 << l) as f64;
+                if !holds(0) || spec.levels.iter().all(|&l| fixed(l) && !holds(l)) {
+                    return Err(format!("[[observe {}]] fields observer: plane_at = {at} lies outside the levels to write: no point would be written", i + 1).into());
+                }
             }
         }
     }
     for (i, o) in rf.observe.iter().enumerate() {
         if o.kind == "tracers" {
             if !star {
-                return Err(format!("[[observe {}]] tracers ride on a fluid (initial_data kind = \"tov\", \"stars\" or \"xcts\" with a star)", i + 1));
+                return Err(format!("[[observe {}]] tracers ride on a fluid (initial_data kind = \"tov\", \"stars\" or \"xcts\" with a star)", i + 1).into());
             }
             crate::hydro::tracers::TracerSpec::parse(o).map_err(|e| format!("[[observe {}]] {e}", i + 1))?;
         }
@@ -580,7 +584,7 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
         let half = (if chain { g.chain_points } else { g.points_of_level(l) } - 1) as f64 / 2.0 * h;
         let centre = match o.integer("puncture") {
             Some(k) if k >= 1 && k <= punctures.len() => punctures[k - 1],
-            Some(k) => return Err(format!("[[observe {}]] puncture = {k}: there are {} punctures", i + 1, punctures.len())),
+            Some(k) => return Err(format!("[[observe {}]] puncture = {k}: there are {} punctures", i + 1, punctures.len()).into()),
             // a common horizon on a level of chains is searched once the chains have merged
             None if chain => continue,
             None => g.centre,
@@ -595,7 +599,7 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
                 1.3 * key_f64(o, "r0", 1.0),
                 reach + 4.0 * h,
                 l + 1
-            ));
+            ).into());
         }
     }
     Ok(())
@@ -614,6 +618,7 @@ fn total_points(rf: &RunFile, reg: &Registry) -> usize {
 /// The processor memory a run of `rf` needs, in GB, as [`describe`] reports it: the spacetime (about nine copies
 /// of its 22 fields per point) and, for stars on refined levels, the fluid on every cell. (Runs on the GPU keep the
 /// state on the processor too.)
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn memory_estimate_gb(rf: &RunFile) -> f64 {
     memory_estimate_gb_in(rf, builtin())
 }
@@ -661,11 +666,58 @@ fn fluid_physics(rf: &RunFile) -> crate::run::residency::FluidPhysics {
 }
 
 /// The tabulated equation of state of `rf`'s stars, if any (`[fluid.eos] kind = "tabulated"`, also with FUKA data).
-fn table_spec(rf: &RunFile) -> Option<crate::run::runfile::EosSpec> {
+pub(crate) fn table_spec(rf: &RunFile) -> Option<crate::run::runfile::EosSpec> {
     match &rf.initial_data {
         InitialDataSpec::Tov { eos: Some(e), .. } | InitialDataSpec::Stars { eos: Some(e), .. } if e.table.is_some() => Some(e.clone()),
         d => d.imported().and_then(|x| x.fuka).and_then(|f| f.eos).filter(|e| e.table.is_some()),
     }
+}
+
+/// The buffers of a refined fluid run of `rf` on the GPU.
+struct FluidBuffers {
+    /// Of the boxes and shared, at the start and, with a chain of boxes per star, once those have merged into the largest box the tree makes of two.
+    bytes: Vec<(Vec<Vec<crate::run::residency::BoxBytes>>, u64)>,
+    /// The equation of state's table.
+    table: u64,
+    /// While the boxes merge, without RAM expansion.
+    peak: Option<u64>,
+}
+
+fn fluid_buffers(rf: &RunFile, n_punct: usize) -> FluidBuffers {
+    use crate::run::residency::{bytes_without_expansion, fluid_bytes, largest_shared_buffer};
+    let (g, ph) = (&rf.grid, fluid_physics(rf));
+    let table = table_spec(rf).and_then(|e| e.build().ok()).map_or(0, |e| match e {
+        crate::hydro::eos::Eos::Tabulated(t) => 8 * t.table.data.len() as u64,
+        _ => 0,
+    });
+    let chains = g.chains_from.filter(|&c| c < g.levels && n_punct > 1);
+    let layouts = match chains {
+        Some(_) => vec![grid_layout(rf, n_punct, false), grid_layout(rf, n_punct, true)],
+        None => vec![grid_layout(rf, n_punct.max(1), false)],
+    };
+    let bytes: Vec<_> = layouts.iter().map(|l| fluid_bytes(l, &ph)).collect();
+    let peak = chains.map(|c| {
+        let merged = bytes_without_expansion(&bytes[1].0, bytes[1].1);
+        let old: u64 = bytes[0].0[c..].iter().flatten().map(|b| b.without_expansion).sum();
+        let largest_old = layouts[0].iter().flatten().map(|b| b.0).max().unwrap_or(2);
+        (merged - bytes[1].1 + old + bytes[0].1).max(merged + largest_shared_buffer(largest_old, &ph))
+    });
+    FluidBuffers { bytes, table, peak }
+}
+
+/// The least that a refined fluid run of `rf` needs of the card's free memory: at the start, and at the merger if its stars have boxes of
+/// their own. With RAM expansion: with every box in the computer's main memory.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn fluid_card_bytes(rf: &RunFile, reg: &Registry) -> Vec<(&'static str, u64)> {
+    use crate::run::residency::{bytes_without_expansion, least_budget};
+    let FluidBuffers { bytes, table, peak } = fluid_buffers(rf, follow_positions_in(rf, reg).map_or(0, |p| p.len()));
+    let ram = rf.device.memory.ram_expansion;
+    let needs = bytes.iter().map(|(boxes, shared)| if ram { least_budget(boxes, *shared) } else { bytes_without_expansion(boxes, *shared) });
+    let mut all: Vec<_> = ["at the start", "when the stars' boxes merge"].into_iter().zip(needs.map(|b| b + table)).collect();
+    if let (false, Some(peak), Some(last)) = (ram, peak, all.get_mut(1)) {
+        last.1 = peak + table;
+    }
+    all
 }
 
 /// `roemer check`'s line on the card's memory of a refined fluid run on the GPU ([`crate::run::residency`]): every buffer
@@ -673,19 +725,10 @@ fn table_spec(rf: &RunFile) -> Option<crate::run::runfile::EosSpec> {
 /// chain level, and the shared work arrays sized for it), the table, the driver's context; the failure ring once a
 /// horizon exists; with `[device] ram_expansion = "auto"` the plan for both layouts.
 fn gpu_memory_line(rf: &RunFile, _reg: &Registry, n_punct: usize) -> String {
-    use crate::run::residency::{bytes_without_expansion, fluid_bytes, plan, CONTEXT_BYTES};
+    use crate::run::residency::{bytes_without_expansion, plan, CONTEXT_BYTES};
     let g = &rf.grid;
-    let ph = fluid_physics(rf);
     let gb = |b: u64| b as f64 / 1e9;
-    let table = table_spec(rf).and_then(|e| e.build().ok()).map_or(0, |e| match e {
-        crate::hydro::eos::Eos::Tabulated(t) => 8 * t.table.data.len() as u64,
-        _ => 0,
-    });
-    let layouts = match g.chains_from {
-        Some(c) if c < g.levels && n_punct > 1 => vec![grid_layout(rf, n_punct, false), grid_layout(rf, n_punct, true)],
-        _ => vec![grid_layout(rf, n_punct.max(1), false)],
-    };
-    let bytes: Vec<_> = layouts.iter().map(|l| fluid_bytes(l, &ph)).collect();
+    let FluidBuffers { bytes, table, peak } = fluid_buffers(rf, n_punct);
     let without_expansion: Vec<u64> = bytes.iter().map(|(b, sh)| bytes_without_expansion(b, *sh)).collect();
     let extra = table + CONTEXT_BYTES;
     let mut s = format!(
@@ -698,16 +741,11 @@ fn gpu_memory_line(rf: &RunFile, _reg: &Registry, n_punct: usize) -> String {
     if let Some(&m) = without_expansion.get(1) {
         // without RAM expansion the merged boxes are made while the old ones still exist (with the old work arrays), then each work
         // array grows for the merged box while its old one still exists
-        let c = g.chains_from.unwrap();
-        let old: u64 = bytes[0].0[c..].iter().flatten().map(|b| b.without_expansion).sum();
-        let new_boxes = m - bytes[1].1;
-        let largest_old = layouts[0].iter().flatten().map(|b| b.0).max().unwrap_or(2);
-        let peak = (new_boxes + old + bytes[0].1).max(m + crate::run::residency::largest_shared_buffer(largest_old, &ph));
         s += &format!(
             ", {:.2} GB after the stars' finest boxes merge into one of {}³ (about {:.2} GB at the merger itself, while the old boxes still exist)",
             gb(m + extra),
             crate::mesh::refinement_tree::merged_points_at_most(g.chain_points),
-            gb(peak + extra)
+            gb(peak.unwrap_or(m) + extra)
         );
     }
     // the failure ring, once a horizon exists: the finest boxes (one per star with chains, before they merge)
@@ -717,7 +755,7 @@ fn gpu_memory_line(rf: &RunFile, _reg: &Registry, n_punct: usize) -> String {
     };
     let ring = (refined_fluid::gpu_ring_doubles(rf.evolution.cowling, fine_n, fine_boxes) * 8.0) as u64;
     s += &format!("; {:.2} GB more with the failure ring kept once a horizon exists (switched off, with a line in the log, if the card lacks it)", gb(ring));
-    let mem = &rf.evolution.gpu_memory;
+    let mem = &rf.device.memory;
     if mem.ram_expansion {
         let (budget, whose) = match mem.budget {
             Some(b) => (b, "the run file's memory_budget_gb".to_string()),
@@ -738,16 +776,16 @@ const CARD_BYTES: u64 = 24 * 1024 * 1024 * 1024;
 /// layout (allocated, not filled: call it only when [`memory_estimate_gb`] fits the machine) and the punctures'
 /// places relative to the grid points. [`build`] checks all of that and the initial data themselves.
 pub fn check_layout(rf: &RunFile) -> crate::Result<()> {
-    check_layout_in(rf, builtin()).map_err(crate::Error::run_file)
+    check_layout_in(rf, builtin()).or_kind(crate::Error::run_file)
 }
 
 /// [`check_layout`] with the pieces of `reg`.
-pub(crate) fn check_layout_in(rf: &RunFile, reg: &Registry) -> Result<(), String> {
+pub(crate) fn check_layout_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
     validate_in(rf, reg)?;
     if refined_fluid_run(rf) {
         refined_fluid::check_stars(rf)?;
     }
-    punctures_placed(rf, &layout_in(rf, reg)?)
+    punctures_placed(rf, &layout_in(rf, reg)?).map_err(Into::into)
 }
 
 /// The punctures' places on the boxes of `r` for a run of `rf` ([`punctures_off_grid`], with the near-point limit
@@ -762,6 +800,7 @@ pub(crate) fn punctures_placed(rf: &RunFile, r: &RefinedTree) -> Result<(), Stri
 }
 
 /// What `roemer check` reports: levels, points, memory, observers.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn describe(rf: &RunFile) -> String {
     describe_in(rf, builtin())
 }
@@ -805,7 +844,7 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
         if rf.evolution.mhd.is_some() {
             s += &format!("; magnetic field about {:.2} GB more", pts as f64 * refined_fluid::MHD_DOUBLES_PER_POINT * 8.0 / 1e9);
         }
-        if rf.evolution.device == "gpu" {
+        if rf.device.is_gpu() {
             s += &gpu_memory_line(rf, reg, n_punct);
         }
     }
@@ -837,6 +876,18 @@ pub(crate) fn describe_in(rf: &RunFile, reg: &Registry) -> String {
             "; magnetic field (ideal GRMHD, vector potential on staggered edges, generalized Lorenz gauge xi = {xi:.4}, HLLE): A_phi = A_b varpi^2 max(P - P_cut, 0)^{} about each star, P_cut = {} of the central pressure, {amp}",
             f.n_s, f.p_cut
         );
+        if m.outer == crate::hydro::mhd::OuterPotential::Gradient {
+            s += "; outer boundary of the vector potential continued as a gradient (a_outer = \"gradient\")";
+        }
+    }
+    if rf.gauge.params.impose_algebraic_constraints {
+        s += "; det(conformal metric) = 1 and trace(conformal A) = 0 imposed after every step";
+    }
+    if rf.gauge.params.ricci_gamma == crate::spacetime::z4c::RicciGamma::FromMetric {
+        s += "; conformal Ricci tensor with the Gamma computed from the metric (ricci_gamma = \"from-metric\")";
+    }
+    if rf.gauge.params.dissipation_weight == crate::spacetime::dissipation_weight::DissipationWeight::SqrtChi {
+        s += "; dissipation times sqrt(chi) at each point";
     }
     let dt = rf.evolution.courant * g.spacing;
     let end = crate::run::clock::end_beside(rf.evolution.t_end, 0.0, dt).map_or(String::new(), |e| format!("; the run ends at t = {e}"));
@@ -928,7 +979,8 @@ pub struct RunOptions {
     /// Minutes between checkpoints (written atomically to `<out>/checkpoints/<name>.ckpt`, the
     /// previous one kept as `.prev`); a run started again resumes from it.
     pub checkpoint_minutes: f64,
-    /// Stop (with a checkpoint) after this many coarse steps: for tests of stop and resume.
+    /// Stop (with a checkpoint) after this many coarse steps, counted from the start of the run also when it resumes:
+    /// for tests of stop and resume.
     pub stop_after_steps: Option<usize>,
     /// The GPU backend for `[device] kind = "gpu"` ([`Backend`]), supplied by a program that links the GPU
     /// crate (`roemer`: `numerical_relativity_gpu::GpuBackend`).
@@ -985,6 +1037,7 @@ impl RunOptions {
     }
 
     /// The registry the run uses: [`Self::registry`], else the built-in one.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn pieces(&self) -> &Registry {
         self.registry.as_deref().unwrap_or_else(|| Registry::builtin())
     }
@@ -999,14 +1052,29 @@ impl RunOptions {
 /// (the state to start from) and the run file. A program that links a GPU crate passes one in
 /// [`RunOptions::backend`]; the results are computationally equivalent to the processor's.
 pub trait Backend: Send + Sync + std::fmt::Debug {
+    /// Called before the initial data are computed: a backend for this run alone, if it needs one (cards of another
+    /// computer, which must answer before hours are spent on the data); it is dropped when the run ends.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    fn for_run(&self, _rf: &RunFile, _log: &mut dyn FnMut(&str)) -> crate::Result<Option<std::sync::Arc<dyn Backend>>> {
+        Ok(None)
+    }
+    /// Called next, still before the initial data: an error if the run cannot fit the memory there is, with what it needs and what is
+    /// free; through `log`, a warning if it may not fit. `reg`: the pieces of the run.
+    fn room_for(&self, _rf: &RunFile, _reg: &Registry, _log: &mut dyn FnMut(&str)) -> crate::Result<()> {
+        Ok(())
+    }
     /// A star on one level: the fluid alone on the fixed spacetime (`[evolution] cowling`) or coupled to Z4c.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     fn star(&self, fz: &crate::hydro::fluid3d::FluidZ4c, rf: &RunFile) -> crate::Result<Box<dyn StarStepper>>;
     /// A vacuum tree (black holes, flat runs): one box per level or chains of boxes.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     fn tree(&self, r: &RefinedTree, rf: &RunFile) -> crate::Result<Box<dyn RefinedStepper>>;
     /// Stars on refined levels.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     fn fluid_tree(&self, ft: &crate::hydro::fluid_tree::FluidTree, rf: &RunFile) -> crate::Result<Box<dyn RefinedFluidStepper>>;
     /// A radiation universe on a periodic box.
-    fn cosmology(&self, _ev: &crate::spacetime::cosmology::CosmoEvolver) -> crate::Result<Box<dyn crate::spacetime::cosmology::CosmoStepper>> {
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    fn cosmology(&self, _ev: &crate::spacetime::cosmology::CosmoEvolver, _rf: &RunFile) -> crate::Result<Box<dyn crate::spacetime::cosmology::CosmoStepper>> {
         Err(crate::Error::device("[device] kind = \"gpu\": this GPU backend has no cosmological stepper"))
     }
 }
@@ -1022,6 +1090,7 @@ impl std::fmt::Debug for SharedTagger {
 }
 
 /// A star evolved elsewhere than in the processor objects (on the GPU), computationally equivalent to them.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub trait StarStepper {
     /// One TVD RK3 step (coupled, or the fluid alone for a Cowling run).
     fn step(&mut self, dt: f64) -> crate::Result<()>;
@@ -1037,6 +1106,7 @@ pub trait StarStepper {
 /// A refined hierarchy evolved elsewhere than in the processor objects (on the GPU), computationally equivalent
 /// to them. The runner copies back only what it needs: the shift for puncture tracking at every step,
 /// level 0 at every step when a Ψ₄ flux is accumulated, everything for observers and checkpoints.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub trait RefinedStepper {
     /// One coarse step (finer levels take 2^l steps), as `RefinedTree::step`.
     fn step(&mut self, dt: f64, params: &crate::spacetime::z4c::Z4cParams, eps_ko: f64) -> crate::Result<()>;
@@ -1046,6 +1116,24 @@ pub trait RefinedStepper {
     fn download_level(&mut self, l: usize, r: &mut RefinedTree) -> crate::Result<()>;
     /// Copy the shift β^i of every box into `r` (the other fields stay as they are).
     fn download_shift(&mut self, r: &mut RefinedTree) -> crate::Result<()>;
+    /// [`Self::download_into`] for observers, which do not read the time histories: they may be left stale until
+    /// [`Self::download_history`].
+    fn download_state(&mut self, r: &mut RefinedTree) -> crate::Result<()> {
+        self.download_into(r)
+    }
+    /// The time histories into `r`, if [`Self::download_state`] leaves them out.
+    fn download_history(&mut self, _r: &mut RefinedTree) -> crate::Result<()> {
+        Ok(())
+    }
+    /// Copy what [`RefinedTree::try_track`] reads of the shift for each of `points` into `r`; every other value of the shift in
+    /// `r` may be left without meaning.
+    fn download_shift_near(&mut self, r: &mut RefinedTree, _points: &[[f64; 3]]) -> crate::Result<()> {
+        self.download_shift(r)
+    }
+    /// What the run's log says of the cards and the boxes on them; None: nothing beyond "on the GPU".
+    fn describe(&self) -> Option<String> {
+        None
+    }
     /// Replace the state by `r`'s (after moving or merging boxes on the processor).
     fn upload_from(&mut self, r: &RefinedTree) -> crate::Result<()>;
     /// Move the boxes of levels `from`.. toward `target` as `r.follow_to(from, target)` would, keeping `r`'s
@@ -1062,7 +1150,7 @@ pub trait RefinedStepper {
     /// download everything, regrid `r`, upload when the layout changed. The default goes through the
     /// processor, so the result is computationally equivalent to the processor's; it costs a whole-state download every
     /// regrid and an upload when the boxes change.
-    fn regrid(&mut self, r: &mut RefinedTree, regrid: &mut dyn FnMut(&mut RefinedTree) -> Result<crate::mesh::refinement_tree::RegridReport, String>) -> crate::Result<crate::mesh::refinement_tree::RegridReport> {
+    fn regrid(&mut self, r: &mut RefinedTree, regrid: &mut dyn FnMut(&mut RefinedTree) -> crate::Result<crate::mesh::refinement_tree::RegridReport>) -> crate::Result<crate::mesh::refinement_tree::RegridReport> {
         self.download_into(r)?;
         let report = regrid(r)?;
         if report.changed {
@@ -1077,7 +1165,12 @@ pub trait RefinedStepper {
 /// objects (on the GPU), computationally equivalent to them. The runner copies back what it needs: every cell's D and ρ
 /// after every step when the stars are tracked (their centres of rest mass are summed on the processor, in its
 /// order), everything for observers and checkpoints; box moves go through the processor objects.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub trait RefinedFluidStepper {
+    /// A line for the run's log on the cards it uses, if there is something to say.
+    fn describe(&self) -> Option<String> {
+        None
+    }
     /// One coarse step (finer levels take 2^l steps), as `FluidTree::step`.
     fn step(&mut self, dt: f64) -> crate::Result<()>;
     /// Copy the whole state into `ft` (every box's spacetime, time history, conserved and primitive variables, the
@@ -1141,9 +1234,32 @@ pub trait RefinedFluidStepper {
 }
 
 
+/// Whether `rf` runs on a tree of vacuum boxes (or with matter fields on them): neither a universe nor a star.
+fn vacuum_tree_run(rf: &RunFile) -> bool {
+    !crate::spacetime::cosmology::run::is_cosmological(rf) && !rf.initial_data.is_star()
+}
+
 /// Run `rf` with checkpoints every 15 minutes; see [`run_with`].
 pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log: impl FnMut(&str)) -> crate::Result<()> {
     run_with(rf, name, out_dir, attrs, &RunOptions::default(), log)
+}
+
+/// What is said of a run before its first step, in its log and by `roemer check`: spheres too near the coarsest level's
+/// face, where the shells of `constraints` lie, and what a tabulated equation of state lacks.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn notes_before(rf: &RunFile) -> Vec<String> {
+    let mut all: Vec<String> = reach::too_near(rf).into_iter().map(|w| format!("warning: {w}")).collect();
+    if !crate::spacetime::cosmology::run::is_cosmological(rf) {
+        all.extend(reach::cut_shells(rf).into_iter().map(|w| format!("note: {w}")));
+    }
+    let eos = match &rf.initial_data {
+        InitialDataSpec::Tov { eos, .. } | InitialDataSpec::Stars { eos, .. } => eos.clone(),
+        d => d.imported().and_then(|x| x.fuka).and_then(|f| f.eos),
+    };
+    if let Some(crate::hydro::eos::Eos::Tabulated(t)) = eos.filter(|e| e.table.is_some()).and_then(|e| e.build().ok()) {
+        all.extend(t.table.without_equilibrium().map(|w| format!("warning: {w}")));
+    }
+    all
 }
 
 /// Run `rf`, writing `out_dir/<name>.h5`; resumes from `out_dir/checkpoints/<name>.ckpt` if a
@@ -1162,8 +1278,25 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
         }
         None => rf,
     };
+    if let Some(e) = crate::run::cards::refusal(rf) {
+        return Err(crate::Error::run_file(e));
+    }
+    crate::run::coarse_holes::warnings(rf).iter().for_each(|w| log(&format!("{name}: {w}")));
+    let mut own = None;
+    if rf.device.is_gpu() {
+        let note = &mut |l: &str| log(&format!("{name}: {l}"));
+        if vacuum_tree_run(rf) {
+            own = opts.gpu()?.for_run(rf, note)?;
+        }
+        if let Some(b) = own.as_deref().or(opts.backend.as_deref()) {
+            b.room_for(rf, opts.pieces(), note)?;
+        }
+    }
     if crate::spacetime::cosmology::run::is_cosmological(rf) {
-        return Ok(crate::spacetime::cosmology::run::run(rf, name, out_dir, attrs, opts, &mut log)?);
+        return crate::spacetime::cosmology::run::run(rf, name, out_dir, attrs, opts, &mut log);
+    }
+    for w in notes_before(rf) {
+        log(&format!("{name}: {w}"));
     }
     if rf.initial_data.is_star() {
         // one level (`tov`, `xcts` with a star): the vertex-centred fluid; refined levels or `stars`: the cell-centred
@@ -1172,6 +1305,9 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
             return refined_fluid::run_refined_fluid(rf, name, out_dir, attrs, opts, log);
         }
         return crate::run::systems::point_star::run(rf, name, out_dir, attrs, opts, &mut log);
+    }
+    if let Some(own) = own {
+        return crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, &opts.clone().backend(own), &mut log);
     }
     crate::run::systems::vacuum_tree::run(rf, name, out_dir, attrs, opts, &mut log)
 }
@@ -1217,6 +1353,7 @@ t_end = 0.4
 [[observe]]
 kind = "constraints"
 every = 0.2
+level = 2
 r_in = 1.5
 r_out = 2.2
 [[observe]]
@@ -1230,7 +1367,7 @@ every = 0.2
 [[observe]]
 kind = "adm"
 every = 0.4
-radius = 3.5
+radius = 3.0
 "#;
         let rf = crate::run::runfile::parse(text).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_runner_{}", std::process::id()));
@@ -1694,6 +1831,7 @@ t_end = 0.8
 [[observe]]
 kind = "constraints"
 every = 0.2
+level = 2
 r_in = 1.5
 r_out = 2.2
 [[observe]]
@@ -1702,7 +1840,7 @@ every = 0.1
 [[observe]]
 kind = "psi4"
 every = 0.2
-radius = 3.5
+radius = 2.4
 "#;
         let rf = crate::run::runfile::parse(text).unwrap();
         let base = std::env::temp_dir().join(format!("nr_resume_{}", std::process::id()));

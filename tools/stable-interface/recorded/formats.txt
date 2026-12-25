@@ -1,0 +1,179 @@
+attr     background_error (solver/src/spacetime/cosmology/run.rs)
+attr     box (solver/src/hydro/failure.rs)
+attr     branch_from (solver/src/run/resume.rs)
+attr     branch_observers_continued (solver/src/run/resume.rs)
+attr     branch_original_run_file (solver/src/run/resume.rs)
+attr     branch_original_{k} (solver/src/run/resume.rs)
+attr     branch_step (solver/src/run/resume.rs)
+attr     branch_t0 (solver/src/run/resume.rs)
+attr     branch_time (solver/src/run/resume.rs)
+attr     cce (solver/src/cce/cli.rs)
+attr     cell_origin_xyz (solver/src/hydro/failure.rs)
+attr     chi_floor (solver/src/run/drive.rs)
+attr     columns (solver/src/run/output.rs)
+attr     conventions (solver/src/cce/cli.rs)
+attr     covered_resets (solver/src/run/systems/fluid_tree.rs)
+attr     energy.l{} (solver/src/cce/cli.rs)
+attr     excision_radius (solver/src/run/systems/fluid_tree.rs)
+attr     failure_ring (solver/src/run/systems/fluid_tree.rs)
+attr     failure_snapshot (solver/src/run/systems/fluid_tree.rs)
+attr     fluid_excision (solver/src/run/systems/fluid_tree.rs)
+attr     fluid_excision (solver/src/run/systems/point_star.rs)
+attr     fluid_interventions (solver/src/run/systems/fluid_tree.rs)
+attr     formulation (solver/src/spacetime/gh/run.rs)
+attr     formulation (solver/src/spacetime/sgb/run.rs)
+attr     horizon_centres (solver/src/run/systems/fluid_tree.rs)
+attr     level (solver/src/hydro/failure.rs)
+attr     m1_failures (solver/src/hydro/neutrinos/piece.rs)
+attr     m1_fallbacks (solver/src/hydro/neutrinos/piece.rs)
+attr     memory.{k} (solver/src/cce/cli.rs)
+attr     message (solver/src/hydro/failure.rs)
+attr     origin_xyz (solver/src/analysis/fields_output.rs)
+attr     origin_xyz (solver/src/hydro/failure.rs)
+attr     output_format (solver/src/run/output.rs)
+attr     psi4_vectors (solver/src/analysis/psi4.rs)
+attr     result (solver/src/run/drive.rs)
+attr     resumed_by (solver/src/run/mod.rs)
+attr     source (solver/src/cce/cli.rs)
+attr     spacing (solver/src/analysis/fields_output.rs)
+attr     spacing (solver/src/hydro/failure.rs)
+attr     star (solver/src/run/systems/fluid_tree.rs)
+attr     star (solver/src/run/systems/point_star.rs)
+attr     strong_field_resets (solver/src/run/systems/fluid_tree.rs)
+attr     time (solver/src/analysis/fields_output.rs)
+attr     time (solver/src/hydro/failure.rs)
+attr     timing (solver/src/run/drive.rs)
+attr     warning (solver/src/cce/cli.rs)
+attr     worldtube_radius (solver/src/cce/cli.rs)
+attr     {}.radius (solver/src/cce/observer.rs)
+checkpoint CONTAINER_VERSION = 1
+checkpoint END = b"END."
+checkpoint MAGIC = b"ROEMERCK"
+identity key a_b
+identity key a_outer
+identity key adaptive
+identity key atm_temperature
+identity key atm_ye
+identity key b_max
+identity key buffer
+identity key centre
+identity key chain_points
+identity key chains_from
+identity key cold_below
+identity key cold_temperature
+identity key common_points
+identity key courant
+identity key cowling
+identity key criterion
+identity key densities
+identity key dissipation
+identity key dissipation_shift_weight
+identity key dissipation_weight
+identity key divide_by_lapse
+identity key driver_unit
+identity key e_mag
+identity key efficiency
+identity key eta
+identity key evolve_lapse
+identity key evolve_shift
+identity key excision_lapse
+identity key failed_recovery
+identity key file
+identity key fluid
+identity key fluid_ghost_cells
+identity key follow
+identity key follow_from
+identity key gamma
+identity key gamma_th
+identity key gammas
+identity key gauge_from_data
+identity key harmonic
+identity key harmonic_shift
+identity key impose_algebraic_constraints
+identity key initial_lapse
+identity key k
+identity key k0
+identity key kappa1
+identity key kappa2
+identity key kind
+identity key lapse_at_puncture
+identity key levels
+identity key mass
+identity key max_box
+identity key max_boxes
+identity key min_box
+identity key momentum
+identity key n_a
+identity key n_b
+identity key n_phi
+identity key n_s
+identity key name
+identity key omega
+identity key p_cut
+identity key p_limits
+identity key periodic
+identity key points
+identity key position
+identity key positivity
+identity key pressure_factor
+identity key pressure_floor
+identity key profile
+identity key prolongation
+identity key puncture_points
+identity key reconstruction
+identity key regrid_every
+identity key regrid_from
+identity key reset_below
+identity key rho_atm
+identity key rho_c
+identity key rho_floor
+identity key ricci_gamma
+identity key riemann
+identity key scheme
+identity key solved_gauge
+identity key solver
+identity key spacing
+identity key spin
+identity key t_end
+identity key table
+identity key temperature_power
+identity key threshold
+identity key tolerance
+identity key velocity
+identity key w_max
+identity key xi
+identity version 2
+run-file format 3
+section  controller/budget bytes v1
+section  controller/excision f64 v1
+section  controller/excision f64 v2
+section  controller/gh_follow f64 v1
+section  controller/horizon_centres f64 v1
+section  controller/tracking f64 v1
+section  fluid.budget bytes v1
+section  fluid.dye f64 v1
+section  fluid.fall_back_told bytes v1
+section  fluid.q f64 v1
+section  fluid.temp f64 v1
+section  fluid.u f64 v1
+section  fluid.ye f64 v1
+section  gh.box/{l}/{i} f64 v1
+section  gh.excision f64 v1
+section  gh.layout f64 v1
+section  gh.older/{l}/{i} f64 v1
+section  grid.data f64 v1
+section  grid.fields f64 v1
+section  leakage.tau f64 v1
+section  m1.boundary f64 v1
+section  m1.chi f64 v1
+section  m1.counters f64 v1
+section  m1.rad f64 v1
+section  mhd.mag f64 v1
+section  observer/{i}/simulation f64 v1
+section  output bytes v1
+section  simulation.meta f64 v1
+section  tree.fields f64 v1
+section  tree.layout bytes v1
+section  tree.older f64 v1
+section  tree.older.present bytes v1
+section  tree.time f64 v1

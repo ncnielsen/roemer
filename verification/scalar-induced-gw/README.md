@@ -10,6 +10,14 @@ at N = 256 (15.7 GB, on a 24 GB card) and N = 512 (121 GB on the GPU: an H200).
 The spectra are the series `gw_spectrum` (metric estimator), `gw_spectrum_at` (Ã_ij) and `gw_spectrum_k` in the
 output file. The realization-matched second-order reference is `numerical_relativity::spacetime::cosmology::second_order`.
 
+**The comparison with the paper is in progress** (the Author, 24 December 2026, D90): after a miss against the paper's curves for the
+same grid the criterion was changed to its finest curves, with the first results known. It was called passed from 20 to 24 December. A
+run at an amplitude nobody here has computed decides, its method and criteria fixed before the run.
+
+In order: the first runs (19 December) passed against the same-grid curves. A correction of our code then moved the weak waves nearer to
+second-order theory and both amplitudes nearer to the finest curves, and at 10⁻³ made the peak miss the same-grid curve. Two new runs
+meet the new criterion.
+
 ## Comparison with the paper at N = 256 (D33)
 
 Fig. S2 of the Letter's Supplemental Material shows full-GR spectra at N = 256, 512 and 1024 for A_ζ = 10⁻⁶ and 10⁻³,
@@ -63,12 +71,12 @@ best published ones.
 - The runs with seed 1 do not count for it. They were known to lie 0.7 % and 3.3 % below these curves when the criterion was chosen. Their miss
   against the N = 256 curve stays.
 
-**Result: both runs passed** (20 December 2026, RTX 4090, git 52fe2fb, about 65 minutes each; peaks in the shell k/k⋆ = 1.15).
+**Result: both runs meet the new criterion; in progress (D90)** (20 December 2026, RTX 4090, git 52fe2fb, about 65 minutes each; peaks in the shell k/k⋆ = 1.15).
 
 | A_ζ | Peak (seed 2) | Paper, N = 1024 | Difference | Allowed | | Against the paper's N = 256 (old criterion) |
 |---|---|---|---|---|---|---|
-| 10⁻⁶ | 2.539 | 2.591 | −2.0 % | 10.1 % | **passed** | 2.853: −11.0 %, would miss |
-| 10⁻³ | 2.209 | 2.316 | −4.6 % | 7.5 % | **passed** | 2.490: −11.3 %, would miss |
+| 10⁻⁶ | 2.539 | 2.591 | −2.0 % | 10.1 % | met | 2.853: −11.0 %, would miss |
+| 10⁻³ | 2.209 | 2.316 | −4.6 % | 7.5 % | met | 2.490: −11.3 %, would miss |
 
 All four runs (seed 1: −0.7 % and −3.3 %) lie below the finest curves; whether that is chance, our grid or a small bias is open.
 

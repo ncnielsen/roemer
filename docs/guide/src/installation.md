@@ -19,8 +19,8 @@ To use the software from your own program, add it to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-numerical-relativity = "0.14"
-numerical-relativity-gpu = "0.14"     # optional: GPU backend (CUDA and HIP)
+numerical-relativity = "0.15"
+numerical-relativity-gpu = "0.15"     # optional: GPU backend (CUDA and HIP)
 ```
 
 The core crate is also available under the software's name, **Roemer**: the crate `roemer` (the program's
@@ -29,7 +29,7 @@ feature `cli` it is the bare library, without the program and the GPU crate:
 
 ```toml
 [dependencies]
-roemer = { version = "0.14", default-features = false }
+roemer = { version = "0.15", default-features = false }
 ```
 
 With the feature (the default), `roemer::cli::main_with` is the whole program, for building your own copy with
@@ -38,7 +38,7 @@ itself, let Cargo rename it:
 
 ```toml
 [dependencies]
-roemer = { package = "numerical-relativity", version = "0.14" }
+roemer = { package = "numerical-relativity", version = "0.15" }
 ```
 
 ## GPU requirements

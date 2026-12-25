@@ -25,7 +25,7 @@ n_s = 2.0
 xi = 6.0
 w_max = 10.0
 p_limits = true
-a_outer = "extrapolate"
+a_outer = "gradient"
 [fluid.atmosphere]
 rho_atm = 1e-10
 threshold = 100.0

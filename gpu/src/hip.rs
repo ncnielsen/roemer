@@ -276,6 +276,16 @@ unsafe impl Sync for CudaStream {}
 /// A recorded point in a stream; with one stream nothing has to wait for it.
 pub struct CudaEvent;
 
+impl CudaEvent {
+    /// Copies are done on return, so nothing is left to wait for.
+    pub fn synchronize(&self) -> Result<(), DriverError> {
+        Ok(())
+    }
+    pub fn is_complete(&self) -> bool {
+        true
+    }
+}
+
 /// Device memory of `len` values.
 pub struct CudaSlice<T> {
     ptr: *mut c_void,
@@ -325,6 +335,9 @@ impl<T> CudaSlice<T> {
     }
     pub fn slice_mut(&mut self, r: Range<usize>) -> CudaViewMut<'_, T> {
         CudaViewMut { ptr: at::<T>(self.ptr, &r, self.len), len: r.end - r.start, _t: PhantomData }
+    }
+    pub fn as_view_mut(&mut self) -> CudaViewMut<'_, T> {
+        CudaViewMut { ptr: self.ptr, len: self.len, _t: PhantomData }
     }
     pub fn as_view(&self) -> CudaView<'_, T> {
         self.slice(0..self.len)
@@ -419,6 +432,10 @@ impl<T> PinnedHostSlice<T> {
     pub fn as_mut_slice(&mut self) -> Result<&mut [T], DriverError> {
         self.stream.synchronize()?;
         Ok(unsafe { std::slice::from_raw_parts_mut(self.ptr, self.len) })
+    }
+    /// The same without waiting for the card, which must not use it: every copy of [`CudaStream`] is done on return.
+    pub(crate) fn settled(&mut self) -> &mut [T] {
+        unsafe { std::slice::from_raw_parts_mut(self.ptr, self.len) }
     }
 }
 
@@ -552,14 +569,15 @@ impl<T> KernelArg for CudaViewMut<'_, T> {
 pub trait PushKernelArg<A> {
     fn arg(&mut self, a: A) -> &mut Self;
 }
-impl<T: KernelArg + ?Sized> PushKernelArg<&T> for LaunchArgs<'_> {
-    fn arg(&mut self, a: &T) -> &mut Self {
+// (an argument stays borrowed until the launch, as with CUDA's builder)
+impl<'a, T: KernelArg + ?Sized> PushKernelArg<&'a T> for LaunchArgs<'a> {
+    fn arg(&mut self, a: &'a T) -> &mut Self {
         self.args.push(a.bits());
         self
     }
 }
-impl<T: KernelArg + ?Sized> PushKernelArg<&mut T> for LaunchArgs<'_> {
-    fn arg(&mut self, a: &mut T) -> &mut Self {
+impl<'a, T: KernelArg + ?Sized> PushKernelArg<&'a mut T> for LaunchArgs<'a> {
+    fn arg(&mut self, a: &'a mut T) -> &mut Self {
         self.args.push(a.bits());
         self
     }

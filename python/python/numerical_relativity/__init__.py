@@ -55,6 +55,7 @@ __all__ = [
     "RunError",
     "OutputError",
     "WaveformError",
+    "ExtensionError",
 ]
 
 __version__ = _core.version()
@@ -100,9 +101,13 @@ class WaveformError(RoemerError, ValueError):
     """A ``waves`` series that cannot be analysed."""
 
 
+class ExtensionError(RoemerError, RuntimeError):
+    """An extension built into the module that cannot be registered (two of them claim one kind or table)."""
+
+
 # The compiled core raises one exception, _core.CoreError(kind, message); the kind is that of the core's error
 # (numerical_relativity::Error, one per variant: RunFile and Eos "run_file", InitialData, Checkpoint, Device, Output,
-# Waveform, Extension "extensions"; Numerics and the rest "run"). Kinds without a class here raise RoemerError.
+# Waveform, Extension "extensions"; Numerics and the rest "run").
 _ERRORS = {
     "run_file": RunFileError,
     "device": DeviceError,
@@ -111,6 +116,7 @@ _ERRORS = {
     "run": RunError,
     "output": OutputError,
     "waveform": WaveformError,
+    "extensions": ExtensionError,
 }
 
 
@@ -127,14 +133,15 @@ def _errors() -> Iterator[None]:
 
 
 def version() -> str:
-    """The software's version, e.g. ``"0.14.0"``."""
+    """The software's version, e.g. ``"0.15.0"``."""
     return _core.version()
 
 
 def extensions() -> list:
     """The extensions built in, as a list of ``(name, description)`` pairs.
 
-    Extensions add pieces to format-3 run files or read run files of other formats (another program's); the Python module is built without them unless built with their cargo features. Boson and Proca stars, FUKA data, tabulated equations of state and ``[neutrinos]`` are
+    Extensions add pieces to format-3 run files or read run files of other formats. They are compiled in; the Python
+    module has none. Boson and Proca stars, FUKA data, tabulated equations of state and ``[neutrinos]`` are
     built in and need none.
     """
     return _core.extensions()
@@ -287,11 +294,11 @@ def check(
 
 def run(
     path: Optional[PathLike] = None,
+    *,
     out: PathLike = "results",
     device: Optional[str] = None,
     progress: Optional[Callable[[str], None]] = None,
     name: Optional[str] = None,
-    *,
     text: Optional[str] = None,
 ) -> Path:
     """Run a run file (format 3, or format 2), as ``roemer run`` does, and return the path of its HDF5 output.
@@ -327,7 +334,7 @@ def run(
         return Path(_core.run(t, n, str(out), device, progress))
 
 
-@dataclass
+@dataclass(frozen=True)
 class Results:
     """The output of one run (one HDF5 file), as returned by :func:`load`.
 
@@ -385,13 +392,16 @@ def load(path: PathLike) -> Results:
     return Results(p, series, attrs)
 
 
-@dataclass
+@dataclass(frozen=True)
 class Waves:
     """The waveform analysis of a ``waves`` observer, as returned by :func:`waves`.
 
     Per extraction radius: ``radii``, ``e_rad`` and ``j_z`` (radiated energy and z-angular momentum, NumPy
-    arrays in the order of ``radii``). Extrapolated to null infinity (``None`` when there are not more radii than
-    ``order``): ``e_rad_inf``, ``j_z_inf``, the retarded time ``u`` and ``psi4`` / ``strain``: ``dict``
+    arrays in the order of ``radii``), and ``e_rad_formula`` and ``j_z_formula``: the same at null infinity from that
+    sphere alone, by the published formula at order 2. ``vectors`` names the angular vectors of the record's Ψ₄ (flat
+    ones are corrected here); ``notes`` says in words what makes the numbers less certain, such as a run that ends in
+    the middle of the wave. Extrapolated to null infinity (``None`` when there are not more radii than
+    ``order``, or when they have too few retarded times in common): ``e_rad_inf``, ``j_z_inf``, the retarded time ``u`` and ``psi4`` / ``strain``: ``dict``
     ``(l, m)`` → complex NumPy array of R ψ₄,lm and R h_lm (h = h₊ − i h×) at the times ``u``.
     """
 
@@ -403,6 +413,10 @@ class Waves:
     resampled: bool
     e_rad: np.ndarray
     j_z: np.ndarray
+    vectors: str
+    e_rad_formula: np.ndarray
+    j_z_formula: np.ndarray
+    notes: list = field(repr=False)
     order: int
     e_rad_inf: Optional[float] = None
     j_z_inf: Optional[float] = None
@@ -413,6 +427,7 @@ class Waves:
 
 def waves(
     results: Union[Results, PathLike, None] = None,
+    *,
     mass: Optional[float] = None,
     order: int = 2,
     series: str = "waves",
@@ -432,7 +447,7 @@ def waves(
         The series to read (``"waves"``; ``"waves_3"`` etc. when a run file has several ``waves`` observers).
     omega0:
         The cut-off frequency of the fixed-frequency integration; default a quarter of the (2,2) mode's mean
-        frequency at the outermost radius.
+        frequency at the outermost radius (of the strongest mode's, when the (2,2) mode is below a tenth of it).
 
     The analysis reads the series from the file (``results.path`` for a :class:`Results`). Raises
     :class:`FileNotFoundError` when there is no such file, :class:`OutputError` when it cannot be read or has no

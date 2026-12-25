@@ -42,23 +42,32 @@ impl GammaLaw {
     }
 }
 
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod isentrope;
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod tabulated;
 
 /// Largest number of polytropic pieces (the SLy crust's four and three in the core: seven).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const MAX_PIECES: usize = 8;
 
 /// c in cm/s.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const C_CGS: f64 = 2.99792458e10;
 /// G in cm³ g⁻¹ s⁻² (CODATA 2018).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const G_CGS: f64 = 6.67430e-8;
 /// G M_sun in cm³/s² (IAU 2015 Resolution B3, the nominal solar mass parameter).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const GM_SUN_CGS: f64 = 1.3271244e26;
 /// The solar mass in g: G M_sun / G.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const M_SUN_CGS: f64 = GM_SUN_CGS / G_CGS;
 /// The unit of length, G M_sun/c², in cm (1.4766 km).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const LENGTH_UNIT_CGS: f64 = GM_SUN_CGS / (C_CGS * C_CGS);
 /// The unit of (rest-mass and energy) density, M_sun / (G M_sun/c²)³, in g/cm³.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const DENSITY_UNIT_CGS: f64 = M_SUN_CGS / (LENGTH_UNIT_CGS * LENGTH_UNIT_CGS * LENGTH_UNIT_CGS);
 
 /// ln 2 split in two (fdlibm): the high part has 32 significant bits, so k · LN2_HI is exact.
@@ -70,6 +79,7 @@ const SQRT2: f64 = std::f64::consts::SQRT_2;
 const MIN_NORMAL: f64 = 2.225_073_858_507_201_4e-308;
 
 /// ln x for a positive normal x, with the operations of `eos_ln` in `gpu/src/eos.cu`.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn ln(x: f64) -> f64 {
     let bits = x.to_bits();
     let mut e = ((bits >> 52) & 0x7ff) as i64 - 1023;
@@ -93,6 +103,7 @@ pub fn ln(x: f64) -> f64 {
 
 /// e^y, with the operations of `eos_exp` in `gpu/src/eos.cu`: y = k ln 2 + r with |r| ≤ ½ ln 2, e^r by its Taylor
 /// series to r¹⁷ (the rest below 10⁻²⁰), times 2^k built from its bits.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn exp(y: f64) -> f64 {
     if y < -708.0 {
         return 0.0;
@@ -112,6 +123,7 @@ pub fn exp(y: f64) -> f64 {
 }
 
 /// x^y for x ≥ 0 (0 for x below the smallest normal double), with the operations of `eos_pow` in `gpu/src/eos.cu`.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn pow(x: f64, y: f64) -> f64 {
     if x < MIN_NORMAL {
         return 0.0;
@@ -135,6 +147,7 @@ pub struct PiecewisePolytrope {
 
 /// The SLy crust of Read et al. 2009, their Table II: (K_i in cgs, p/c² in g/cm³; Γ_i; upper dividing density in
 /// g/cm³). The last piece ends where it meets the core's first piece.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const SLY_CRUST: [(f64, f64, f64); 4] = [
     (6.80110e-09, 1.58425, 2.44034e+07),
     (1.06186e-06, 1.28733, 3.78358e+11),
@@ -144,12 +157,15 @@ pub const SLY_CRUST: [(f64, f64, f64); 4] = [
 
 /// The fixed dividing densities of the core in the fits of Read et al. 2009 (sec. IV): ρ₁ = 10^14.7 and
 /// ρ₂ = 10^15.0 g/cm³.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const READ_RHO1_CGS: f64 = 5.011_872_336_272_715e14;
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const READ_RHO2_CGS: f64 = 1.0e15;
 
 /// One core fit of Read et al. 2009, Table III, and the table's maximum mass and radius of a 1.4 M_sun star for the
 /// tabulated EOS with the per-cent difference of the fit (their columns M_max, %, R_1.4, %).
 #[derive(Clone, Copy, Debug)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct ReadFit {
     pub name: &'static str,
     /// log₁₀(p₁ / dyne cm⁻²) at ρ₁ = 10^14.7 g/cm³.
@@ -162,6 +178,7 @@ pub struct ReadFit {
 }
 
 /// The built-in core fits (Read et al. 2009, Table III).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const READ_FITS: [ReadFit; 10] = [
     ReadFit { name: "sly", log_p1: 34.384, gammas: [3.005, 2.988, 2.851], m_max: 2.049, m_max_fit_pc: 0.02, r14_km: 11.736, r14_fit_pc: -0.21 },
     ReadFit { name: "apr4", log_p1: 34.269, gammas: [2.830, 3.445, 3.348], m_max: 2.213, m_max_fit_pc: -1.08, r14_km: 11.428, r14_fit_pc: -0.90 },
@@ -186,7 +203,11 @@ impl PiecewisePolytrope {
     /// Pieces with indices `gammas` (at least one, at most [`MAX_PIECES`]), the first with coefficient `k0`, divided at
     /// the increasing densities `densities` (one fewer than the indices); the other K_i by continuity of the pressure
     /// and the a_i by continuity of ε (a_0 = 0). G = c = M_sun = 1.
-    pub fn new(k0: f64, gammas: &[f64], densities: &[f64]) -> Result<Self, String> {
+    pub fn new(k0: f64, gammas: &[f64], densities: &[f64]) -> crate::Result<Self> {
+        Self::new_s(k0, gammas, densities).map_err(crate::Error::eos)
+    }
+
+    fn new_s(k0: f64, gammas: &[f64], densities: &[f64]) -> Result<Self, String> {
         let n = gammas.len();
         if n == 0 || n > MAX_PIECES || densities.len() + 1 != n {
             return Err(format!("a piecewise polytrope needs 1 to {MAX_PIECES} indices and one dividing density fewer (got {} and {})", n, densities.len()));
@@ -218,7 +239,11 @@ impl PiecewisePolytrope {
     /// The SLy crust of Read et al. (Table II) joined to a three-piece core with log₁₀(p₁ / dyne cm⁻²) at ρ₁ =
     /// 10^14.7 g/cm³ and indices Γ₁, Γ₂, Γ₃ (dividing density ρ₂ = 10^15 g/cm³), as in their sec. IV: the core's first
     /// piece extended to lower densities until it meets the crust. Converted to G = c = M_sun = 1.
-    pub fn read_fit(log_p1: f64, g1: f64, g2: f64, g3: f64) -> Result<Self, String> {
+    pub fn read_fit(log_p1: f64, g1: f64, g2: f64, g3: f64) -> crate::Result<Self> {
+        Self::read_fit_s(log_p1, g1, g2, g3).map_err(crate::Error::eos)
+    }
+
+    fn read_fit_s(log_p1: f64, g1: f64, g2: f64, g3: f64) -> Result<Self, String> {
         // the core's first piece in cgs: K₁ = (p₁/c²)/ρ₁^Γ₁
         let p1 = 10f64.powf(log_p1) / (C_CGS * C_CGS);
         let k1 = p1 / READ_RHO1_CGS.powf(g1);
@@ -238,7 +263,7 @@ impl PiecewisePolytrope {
         let k0 = SLY_CRUST[0].0 * u.powf(SLY_CRUST[0].1 - 1.0);
         let gammas = [SLY_CRUST[0].1, SLY_CRUST[1].1, SLY_CRUST[2].1, g4, g1, g2, g3];
         let densities = [SLY_CRUST[0].2 / u, SLY_CRUST[1].2 / u, SLY_CRUST[2].2 / u, rho0 / u, READ_RHO1_CGS / u, READ_RHO2_CGS / u];
-        Self::new(k0, &gammas, &densities)
+        Self::new(k0, &gammas, &densities).map_err(Into::into)
     }
 
     /// A built-in EOS by name ([`builtin_names`]): the fits of Read et al. 2009 (Table III, with the SLy crust), and
@@ -250,15 +275,16 @@ impl PiecewisePolytrope {
 
     fn builtin_s(name: &str) -> Result<Self, String> {
         if name == "gamma2" {
-            return Self::new(100.0, &[2.0], &[]);
+            return Self::new(100.0, &[2.0], &[]).map_err(Into::into);
         }
         match READ_FITS.iter().find(|f| f.name == name) {
-            Some(f) => Self::read_fit(f.log_p1, f.gammas[0], f.gammas[1], f.gammas[2]),
+            Some(f) => Self::read_fit(f.log_p1, f.gammas[0], f.gammas[1], f.gammas[2]).map_err(Into::into),
             None => Err(format!("unknown equation of state '{name}' (built in: {})", builtin_names().join(", "))),
         }
     }
 
     /// The piece of density ρ: the first i with ρ ≤ rho[i], else the last (as `eos_piece` in `gpu/src/eos.cu`).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn piece(&self, rho: f64) -> usize {
         let mut i = 0;
         while i + 1 < self.n && rho > self.rho[i] {
@@ -268,6 +294,7 @@ impl PiecewisePolytrope {
     }
 
     /// The cold pressure and specific internal energy at ρ, and the piece.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn cold(&self, rho: f64) -> (f64, f64, usize) {
         let i = self.piece(rho);
         let p = self.k[i] * pow(rho, self.gamma[i]);
@@ -279,6 +306,7 @@ impl PiecewisePolytrope {
     }
 
     /// The density of the cold pressure p (the inverse of [`PiecewisePolytrope::pressure`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn rho_of_p(&self, p: f64) -> f64 {
         let mut i = 0;
         while i + 1 < self.n && p > self.p_div[i] {
@@ -288,6 +316,7 @@ impl PiecewisePolytrope {
     }
 
     /// The total energy density e = ρ(1 + ε) at the cold pressure p (for the TOV equations).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn energy_density_of_p(&self, p: f64) -> f64 {
         let rho = self.rho_of_p(p);
         rho * (1.0 + self.cold(rho).1)
@@ -296,6 +325,7 @@ impl PiecewisePolytrope {
 
 /// A piecewise polytrope with a thermal Γ-law part: p = p_cold(ρ) + (Γ_th − 1) ρ (ε − ε_cold(ρ)).
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct Hybrid {
     pub cold: PiecewisePolytrope,
     pub gamma_th: f64,
@@ -328,6 +358,7 @@ impl Hybrid {
 /// A tabulated nuclear equation of state ([`tabulated`]) with the atmosphere's temperature and electron fraction.
 /// The table is loaded once and shared (`&'static`), so that the EOS stays `Copy` like the others.
 #[derive(Clone, Copy)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct Tabulated {
     pub table: &'static tabulated::Table,
     /// The atmosphere's temperature in MeV, and y = ln T of it (computed with [`ln`], the GPU's operations).
@@ -405,6 +436,7 @@ impl From<Hybrid> for Eos {
 }
 
 /// Length of the table of [`Eos::table`] (the GPU's `EOS_TAB`).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const EOS_TABLE_LEN: usize = 3 + (MAX_PIECES - 1) + 3 * MAX_PIECES;
 
 impl Eos {
@@ -432,6 +464,7 @@ impl Eos {
 
     /// ε at (ρ, p, Y_e) (Y_e used by a table only).
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn eps_y(&self, rho: f64, p: f64, ye: f64) -> f64 {
         match self {
             Eos::GammaLaw(g) => p / ((g.gamma - 1.0) * rho),
@@ -448,6 +481,7 @@ impl Eos {
 
     /// h at (ρ, p, Y_e).
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn enthalpy_y(&self, rho: f64, p: f64, ye: f64) -> f64 {
         match self {
             Eos::GammaLaw(g) => 1.0 + g.gamma / (g.gamma - 1.0) * p / rho,
@@ -464,6 +498,7 @@ impl Eos {
 
     /// c_s² at (ρ, p, Y_e) with enthalpy `h`; for a table (χ + p κ/ρ²)/h.
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn cs2_y(&self, rho: f64, p: f64, h: f64, ye: f64) -> f64 {
         match self {
             Eos::GammaLaw(g) => g.gamma * p / (rho * h),
@@ -478,6 +513,7 @@ impl Eos {
     /// h and c_s² at (ρ, p, Y_e) together: for a table one temperature inversion instead of two (`eos_h_cs2`); for
     /// the others exactly [`Eos::enthalpy_y`] then [`Eos::cs2_y`].
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn enthalpy_cs2_y(&self, rho: f64, p: f64, ye: f64) -> (f64, f64) {
         match self {
             Eos::Tabulated(t) => {
@@ -495,6 +531,7 @@ impl Eos {
     /// h at (ρ, p, Y_e, y = ln T): a table's ε at (ρ, T, Y_e) without an inversion (the fluid's states carry T);
     /// the others exactly [`Eos::enthalpy_y`].
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn enthalpy_t(&self, rho: f64, p: f64, ye: f64, lt: f64) -> f64 {
         match self {
             Eos::Tabulated(t) => 1.0 + t.table.state_t(rho, lt, ye).0 + p / rho,
@@ -504,6 +541,7 @@ impl Eos {
 
     /// h and c_s² at (ρ, p, Y_e, y = ln T) (`eos_h_cs2_t`); the others exactly [`Eos::enthalpy_cs2_y`].
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn enthalpy_cs2_t(&self, rho: f64, p: f64, ye: f64, lt: f64) -> (f64, f64) {
         match self {
             Eos::Tabulated(t) => {
@@ -517,6 +555,7 @@ impl Eos {
 
     /// y = ln T of a state (ρ, p, Y_e) by inverting p (a table; 0 for the others): for initial data given by the
     /// pressure. Unique where p increases with T.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn lt_of_p(&self, rho: f64, p: f64, ye: f64) -> f64 {
         match self {
             Eos::Tabulated(t) => t.table.y_of_p(rho, p, ye),
@@ -527,6 +566,7 @@ impl Eos {
     /// The atmosphere's pressure at density ρ_atm: the Γ-law's tiny fixed specific energy (10⁻⁶), or the cold
     /// pressure; for a table p(ρ_atm, T_atm, Y_e^atm).
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn atm_pressure(&self, rho_atm: f64) -> f64 {
         self.atm_pressure_lt(rho_atm, self.atm_lt())
     }
@@ -534,6 +574,7 @@ impl Eos {
     /// [`Eos::atm_pressure`] with the atmosphere at y = ln T `lt` (a table's local T_atm(x),
     /// [`crate::hydro::fluid3d::Atmosphere::lt_at`]; unused by the others).
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn atm_pressure_lt(&self, rho_atm: f64, lt: f64) -> f64 {
         match self {
             Eos::GammaLaw(g) => (g.gamma - 1.0) * rho_atm * 1e-6,
@@ -544,6 +585,7 @@ impl Eos {
 
     /// The atmosphere's y = ln T (a table's; 0 for the others).
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn atm_lt(&self) -> f64 {
         match self {
             Eos::Tabulated(t) => t.y_atm,
@@ -553,6 +595,7 @@ impl Eos {
 
     /// The atmosphere's Y_e at the floor density ρ_atm (a table's; 0 for the others, which carry no Y_e).
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn atm_ye(&self, rho_atm: f64) -> f64 {
         match self {
             Eos::Tabulated(t) => t.atm_ye(rho_atm),
@@ -563,12 +606,14 @@ impl Eos {
     /// The pressure of the cold recovery of a cell with conserved density `d` (the atmosphere's specific energy, or
     /// the cold pressure at ρ = D).
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn cold_recovery_pressure(&self, d: f64) -> f64 {
         self.cold_recovery_pressure_y(d, self.default_ye(d))
     }
 
     /// The cold recovery's pressure at (D, Y_e): for a table p(D, T_atm, Y_e).
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn cold_recovery_pressure_y(&self, d: f64, ye: f64) -> f64 {
         self.cold_recovery_pressure_lt(d, ye, self.atm_lt())
     }
@@ -576,6 +621,7 @@ impl Eos {
     /// [`Eos::cold_recovery_pressure_y`] at the atmosphere's y = ln T `lt` (a table's local T_atm(x); unused by the
     /// others).
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn cold_recovery_pressure_lt(&self, d: f64, ye: f64, lt: f64) -> f64 {
         match self {
             Eos::GammaLaw(g) => (g.gamma - 1.0) * d * 1e-6,
@@ -589,12 +635,14 @@ impl Eos {
     /// [`Eos::cold_recovery_eps_y`]); for the others exactly [`Eos::enthalpy_y`] (their Y_e unused). The
     /// keep-density correction's h (`fluid3d::Valencia::kept_density`; the GPU's `eos_cold_recovery_enthalpy`).
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn cold_recovery_enthalpy_y(&self, rho: f64, ye: f64) -> f64 {
         self.cold_recovery_enthalpy_lt(rho, ye, self.atm_lt())
     }
 
     /// [`Eos::cold_recovery_enthalpy_y`] at the atmosphere's y = ln T `lt` (a table's local T_atm(x)).
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn cold_recovery_enthalpy_lt(&self, rho: f64, ye: f64, lt: f64) -> f64 {
         let p = self.cold_recovery_pressure_lt(rho, ye, lt);
         match self {
@@ -625,6 +673,7 @@ impl Eos {
     /// 10⁻¹² for the piecewise polytrope, whose powers carry a rounding of a few 10⁻¹⁴ that the
     /// iteration amplifies by 1/(1 − v²c_s²) at high velocity (it would wander in the last bits instead of stopping).
     #[inline]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn recovery_tolerance(&self) -> f64 {
         match self {
             Eos::GammaLaw(_) => 1e-14,
@@ -635,6 +684,7 @@ impl Eos {
     /// The table the GPU's EOS device functions read (`EOS_TAB` in `gpu/src/eos.cu`): kind (0 Γ-law, 1 hybrid),
     /// pieces, Γ_th, the dividing densities, K_i, Γ_i, a_i; for a tabulated EOS kind 2, y = ln T of the atmosphere
     /// and its Y_e (negative: β-equilibrium), the table's data in a device array of its own.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn table(&self) -> [f64; EOS_TABLE_LEN] {
         let mut t = [0.0; EOS_TABLE_LEN];
         if let Eos::Hybrid(h) = self {
@@ -657,6 +707,7 @@ impl Eos {
     }
 
     /// The Γ the GPU kernels take as their `gamma` argument (the Γ-law's; for a hybrid EOS, unused, Γ_th).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn gamma_arg(&self) -> f64 {
         match self {
             Eos::GammaLaw(g) => g.gamma,
@@ -706,6 +757,7 @@ impl Eos {
     }
 
     /// Conserved from primitive variables (special relativity, 1D).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn to_cons(&self, q: &crate::hydro::fluid::Prim) -> crate::hydro::fluid::Cons {
         let w2 = 1.0 / (1.0 - q.v * q.v);
         let rhw2 = q.rho * self.enthalpy(q.rho, q.p) * w2;
@@ -713,12 +765,14 @@ impl Eos {
     }
 
     /// Flux of the conserved variables (1D).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn flux(&self, q: &crate::hydro::fluid::Prim) -> crate::hydro::fluid::Cons {
         let u = self.to_cons(q);
         crate::hydro::fluid::Cons { d: u.d * q.v, s: u.s * q.v + q.p, tau: (u.tau + q.p) * q.v }
     }
 
     /// Largest left- and right-going characteristic speeds (λ₋, λ₊) (1D).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn speeds(&self, q: &crate::hydro::fluid::Prim) -> (f64, f64) {
         let cs2 = self.cs2(q.rho, q.p, self.enthalpy(q.rho, q.p)).min(1.0);
         let v = q.v;
@@ -731,12 +785,14 @@ impl Eos {
     /// Primitive from conserved variables (1D): Newton–Raphson on the pressure, starting from `p_guess`; the
     /// derivative of the residual is v² c_s² − 1 (exact for any EOS; for the Γ-law written with c_s² = Γp/(ρh) at the
     /// iterate).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn to_prim(&self, u: &crate::hydro::fluid::Cons, p_guess: f64) -> Result<crate::hydro::fluid::Prim, String> {
         self.to_prim_with_floor(u, p_guess, 1e-16)
     }
 
     /// [`Eos::to_prim`] with the iteration's lowest pressure `p_min` (there 10⁻¹⁶; the run-file key
     /// `[fluid.atmosphere] pressure_floor`, [`crate::hydro::fluid3d::Atmosphere::pressure_floor`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn to_prim_with_floor(&self, u: &crate::hydro::fluid::Cons, p_guess: f64, p_min: f64) -> Result<crate::hydro::fluid::Prim, String> {
         self.to_prim_with_floor_y(u, p_guess, p_min, self.default_ye(u.d))
     }
@@ -749,6 +805,7 @@ impl Eos {
     /// Y_e) by the table's inversion, p from the table, and the residual x − hW. Its root lies above x = 1 + q (p ≥ 0)
     /// and is bracketed from 2(1 + q) upward (doubled until the residual changes sign); Brent's method to 10⁻¹⁴
     /// relative ([`tabulated::brent`]). `p_guess` and `p_min` are not used (no Newton iteration on p).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn to_prim_with_floor_y(&self, u: &crate::hydro::fluid::Cons, p_guess: f64, p_min: f64, ye: f64) -> Result<crate::hydro::fluid::Prim, String> {
         if let Eos::Tabulated(t) = self {
             let (rho, v, p) = t.table.recover(u.d, u.s, u.tau, ye)?;

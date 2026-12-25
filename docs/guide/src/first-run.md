@@ -47,7 +47,7 @@ roemer check first.toml
 This parses the file and prints the grid, its memory and the observers, and lays out the boxes, without setting
 up the initial data, so a file meant for a larger computer can be checked on a laptop. It warns when the memory
 estimate exceeds what this machine has available (and then doesn't lay out the boxes either), and when the file
-asks for the GPU (`[device] kind = "gpu"`) and no usable card is found. It exits non-zero if anything is wrong, such as a
+asks for the GPU (`[device] kind = "gpu"`) and no usable card is found, with the driver's reason. It ends with exit code 1 if anything is wrong, such as a
 box too small for the star. `roemer check --data first.toml` also sets up the initial data, as the run will.
 
 ## 3. Run it
@@ -63,6 +63,12 @@ goes, progress lines report the time and the wall-clock time.
 continues from the last checkpoint (written every 15 minutes by default). A run whose output says it completed,
 made from the same run file, is skipped with a message; `roemer run --rerun` computes it again and replaces its
 output.
+
+**In scripts:** `roemer` says how it ended with its exit code. 0: done. 1: refused before anything ran (a run file with a
+mistake), or a command other than `run` and `testbed` failed. 2: the command line is not understood; an option that the
+command does not know is refused by name. 3: a run failed; the other files given were still run. What went wrong is on
+standard error.
+
 A resumed run gives a result computationally equivalent (identical to the last bit) to an uninterrupted one's.
 
 ## 4. The results

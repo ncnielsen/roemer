@@ -21,6 +21,7 @@
 //!
 //! Units G = c = 1; the coordinate time τ is conformal time in the homogeneous limit (where α = a_ref).
 
+pub mod background;
 pub mod fields;
 pub mod fluid;
 pub mod gw;
@@ -34,7 +35,7 @@ mod convergence;
 #[cfg(test)]
 mod tests;
 
-use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, Shift, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_KHAT, Z_THETA};
+use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, Shift, Z4cParams, CHI_FLOOR, Z4C_FIELDS, Z_ALPHA, Z_KHAT, Z_THETA};
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use fluid::{PeriodicLayout, Radiation, RAD_FIELDS};
 
@@ -71,6 +72,12 @@ impl CosmoGauge {
     pub fn k_ref(&self, tau: f64) -> f64 {
         -3.0 * self.hubble(tau)
     }
+    /// The smallest χ the evolution uses at time τ, for the spacetime and the fluid: [`CHI_FLOOR`]/a_ref², a millionth of the
+    /// homogeneous background's.
+    pub fn chi_floor(&self, tau: f64) -> f64 {
+        let a = self.a_ref(tau);
+        CHI_FLOOR / (a * a)
+    }
     /// The three numbers the lapse's right-hand side takes at time τ: (ℋ_ref, μ_L a_ref, K_ref); the right-hand
     /// side is then ℋ_ref α − (μ_L a_ref) α (K − K_ref) ([`lapse_rhs`]).
     pub fn lapse_coefficients(&self, tau: f64) -> [f64; 3] {
@@ -95,7 +102,7 @@ pub fn lapse_rhs(alpha: f64, ktr: f64, c: &[f64; 3]) -> f64 {
 /// The Z4c parameters of a cosmological run: the lapse and the shift are not evolved by the Z4c right-hand side (the
 /// shift stays zero; [`CosmoEvolver`] adds the cosmological lapse), the formulation and damping as given.
 pub fn cosmo_params(formulation: Formulation, kappa1: f64, kappa2: f64) -> Z4cParams {
-    Z4cParams { formulation, damping: Damping { kappa1, kappa2 }, gauge: Gauge { lapse: Lapse::Frozen, shift: Shift::Frozen }, ko_shift_weight: 0.0 }
+    Z4cParams { formulation, damping: Damping { kappa1, kappa2, divide_by_lapse: false }, gauge: Gauge { lapse: Lapse::Frozen, shift: Shift::Frozen }, ..Z4cParams::default() }
 }
 
 /// A radiation-filled periodic universe evolved in full GR: Z4c (or BSSN, the papers' choice) with zero shift and
@@ -175,10 +182,11 @@ impl CosmoEvolver {
     /// The full right-hand side of state `g` at time τ: the Z4c equations with the fluid's stress-energy, the
     /// cosmological lapse added to α's, and the fluid's flux form written over its rows.
     pub fn rhs_of(&self, g: &Z4cGrid, tau: f64) -> Vec<f64> {
-        let mut r = g.rhs(&self.params, self.eps_ko);
+        let floor = self.gauge.chi_floor(tau);
+        let mut r = g.rhs_with_floor(&self.params, self.eps_ko, Some(floor));
         let lay = self.layout();
         let st = COSMO_FIELDS;
-        fluid::fluid_rhs(&lay, g.raw(), st, g.raw(), st, Z4C_FIELDS, &mut r, st, Z4C_FIELDS);
+        fluid::fluid_rhs(&lay, g.raw(), st, g.raw(), st, Z4C_FIELDS, &mut r, st, Z4C_FIELDS, floor);
         let c = self.gauge.lapse_coefficients(tau);
         let d = g.raw();
         for p in 0..lay.points() {
@@ -217,6 +225,7 @@ impl CosmoEvolver {
         acc.iter_mut().zip(&k4).for_each(|(a, k)| *a += k);
         self.grid.raw_mut().iter_mut().zip(&acc).for_each(|(v, a)| *v += dt / 6.0 * a);
         hold(&mut self.grid, tau + dt);
+        self.grid.end_step(&self.params);
         self.tau = tau + dt;
         self.steps += 1;
     }
@@ -230,12 +239,13 @@ impl CosmoEvolver {
     /// The primitive states (ρ, v^i) of every point.
     pub fn primitives(&self) -> Vec<fluid::RadPrim> {
         let d = self.grid.raw();
+        let floor = self.gauge.chi_floor(self.tau);
         (0..self.layout().points())
             .map(|p| {
                 let b = p * COSMO_FIELDS;
                 let mut gt = [0.0; 6];
                 gt.copy_from_slice(&d[b + crate::spacetime::z4c::Z_GT..b + crate::spacetime::z4c::Z_GT + 6]);
-                let (_, gi, sqrtg) = fluid::metric(d[b + crate::spacetime::z4c::Z_CHI], &gt);
+                let (_, gi, sqrtg) = fluid::metric(crate::spacetime::z4c_grid::at_least(d[b + crate::spacetime::z4c::Z_CHI], floor), &gt);
                 fluid::con2prim(&d[b + Z4C_FIELDS..b + COSMO_FIELDS], &gi, sqrtg)
             })
             .collect()
@@ -249,6 +259,10 @@ pub trait CosmoStepper {
     fn step(&mut self, dt: f64, tau: f64) -> Result<(), String>;
     /// Copy the state into `ev.grid` (time and step count are the caller's).
     fn download_into(&mut self, ev: &mut CosmoEvolver) -> Result<(), String>;
+    /// What it evolves on, for the run's log (several cards).
+    fn describe(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Makes a [`CosmoStepper`] for an evolver (`roemer`: `numerical_relativity_gpu::cosmology::cosmo_stepper`).

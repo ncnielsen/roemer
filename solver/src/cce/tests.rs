@@ -210,7 +210,7 @@ fn teukolsky_cauchy_pipeline(h: f64) -> (f64, f64, f64) {
         if s % 2 == 0 {
             times.push(s as f64 * dt);
             rows.push(super::worldtube::pack(&rec, &super::observer::sample_grid(&z, [0.0; 3], [0.0; 3], rad, &rec)));
-            let p4 = crate::analysis::psi4::sample_psi4(&z.weyl_fields(), n, h, &sphere);
+            let p4 = crate::analysis::psi4::sample_psi4(&z.weyl_fields(), z.metric_fields(), n, h, &sphere);
             waves.push(rad * crate::analysis::psi4::psi4_mode(&sphere, &p4, 2, 0)[0]);
         }
         if s < steps {
@@ -1216,5 +1216,22 @@ fn record_content_diagnostic() {
             println!("  [{w0:5.1}, +20): R/R00 {} | rJ {} | r∂uJ {} | β {} | rms r∂uJ {}", f(&acc[0]), f(&acc[1]), f(&acc[2]), f(&acc[3]), rms);
             w0 += 20.0;
         }
+    }
+}
+
+/// A recorded value that is not a number, and a time step that is not positive, are refused (the first went into the
+/// strain at infinity).
+#[test]
+fn nonsense_is_refused() {
+    let columns = super::worldtube::columns(2);
+    let rows: Vec<Vec<f64>> = (0..12).map(|k| std::iter::once(k as f64).chain(std::iter::repeat_n(0.0, columns.len() - 1)).collect()).collect();
+    let mut s = crate::run::output::Series { columns, rows };
+    super::worldtube::ModalWorldtube::from_series(&s, 50.0).unwrap();
+    s.rows[5][7] = f64::NAN;
+    let e = super::worldtube::ModalWorldtube::from_series(&s, 50.0).err().unwrap();
+    assert!(e.contains("t = 5 "), "{e}");
+    let src = AnalyticWorldtube { radius: 10.0, metric: schwarzschild(1.0, 0.0), t_range: (0.0, 5.0), fd: 0.01 };
+    for dt in [0.0, -0.1, f64::NAN] {
+        assert!(Cce::new(CceParams::new(8, 8, dt, 0.0, 2.0), &src).err().unwrap().contains("must be positive"));
     }
 }

@@ -459,6 +459,12 @@ pub fn eos_mismatch_raw(d: &LoreneData, eos: &Eos) -> (f64, f64, f64) {
     mismatch(d, eos, false)
 }
 
+/// The larger of the two, or NaN if either is (`f64::max` passes over it: a comparison that gives no number would count
+/// as agreement).
+fn larger(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() { f64::NAN } else { a.max(b) }
+}
+
 fn mismatch(d: &LoreneData, eos: &Eos, grhayl: bool) -> (f64, f64, f64) {
     let rho_max = d.rho_max();
     let (mut dp, mut de, mut dy) = (0.0f64, 0.0f64, 0.0f64);
@@ -480,10 +486,10 @@ fn mismatch(d: &LoreneData, eos: &Eos, grhayl: bool) -> (f64, f64, f64) {
                 }
             },
         };
-        dp = dp.max(((s.p - p) / p).abs());
-        de = de.max((s.eps - e).abs());
+        dp = larger(dp, ((s.p - p) / p).abs());
+        de = larger(de, (s.eps - e).abs());
         if let (Some(ye), true) = (ye, s.ye.is_finite()) {
-            dy = dy.max((s.ye - ye).abs());
+            dy = larger(dy, (s.ye - ye).abs());
         }
     }
     (dp, de, dy)
@@ -537,6 +543,9 @@ pub fn adopt_eos(d: &mut LoreneData, spec: &crate::run::runfile::FukaSpec) -> Re
     if dp.is_nan() || dp > spec.eos_tolerance {
         return Err(format!("{check}: above eos_tolerance = {} — not the same equation of state", spec.eos_tolerance));
     }
+    // (the fluid starts on its own equation of state, so ε and Y_e then differ from the data's: said, not refused)
+    let beyond: Vec<String> = [("epsilon", de), ("Ye", dy)].iter().filter(|(_, v)| v.is_nan() || *v > spec.eos_tolerance).map(|(n, v)| format!("{n} by {v:.2e}")).collect();
+    let check = if beyond.is_empty() { check } else { format!("{check}; warning: beyond eos_tolerance = {}: {}", spec.eos_tolerance, beyond.join(" and ")) };
     for s in d.samples.iter_mut() {
         if s.rho > 0.0
             && let Some((p, _)) = cold_of(&eos, s.rho)
@@ -633,7 +642,7 @@ impl crate::run::registry::InitialData for FukaImport {
     fn positions(&self) -> Vec<[f64; 3]> {
         self.0.star_centres.clone()
     }
-    fn fill_tree(&self, _r: &mut crate::mesh::refinement_tree::RefinedTree, _cx: &crate::run::registry::FillCx) -> Result<(), String> {
+    fn fill_tree(&self, _r: &mut crate::mesh::refinement_tree::RefinedTree, _cx: &crate::run::registry::FillCx) -> crate::Result<()> {
         Err("FUKA's data are a fluid's: the fluid systems set them up (as LORENE's), not a vacuum tree".into())
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> {

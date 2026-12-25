@@ -24,6 +24,7 @@ impl FluidTree {
     /// Switch on the M1 transport ([`crate::hydro::m1`]; a tabulated EOS): every cell gets radiation, zero or in
     /// equilibrium with the matter ([`crate::hydro::m1::Initial`]), the coarse cells under finer boxes the mean of their
     /// children.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn enable_m1(&mut self, settings: M1) -> Result<(), String> {
         if !self.has_ye() {
             return Err("[neutrinos] m1 needs a tabulated equation of state ([fluid.eos] kind = \"tabulated\")".into());
@@ -160,6 +161,7 @@ impl FluidTree {
 
     /// Variable `v` of the radiation (species s: 5s = √γ N, 5s + 1 = √γ E, 5s + 2.. = √γ F_i) integrated over the
     /// composite grid without level 0's ghost layers (the outer boundary's copies; 0 without M1).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn radiation_total(&self, v: usize) -> f64 {
         if self.m1.is_none() {
             return 0.0;
@@ -174,6 +176,7 @@ impl FluidTree {
     /// Energy, momentum and lepton number of fluid and radiation together over the composite grid: [τ + Σ E,
     /// S_x + Σ F_x, S_y + Σ F_y, S_z + Σ F_z, D Y_e + N_νe − N_ν̄e] (the quantities the coupling conserves; the
     /// radiation that left through the outer boundary is in [`FluidTree::m1_left`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn conserved_with_radiation(&self) -> [f64; 5] {
         let mut o = [self.total(4), self.total(1), self.total(2), self.total(3), self.total_ye()];
         if self.m1.is_some() {
@@ -193,6 +196,7 @@ impl FluidTree {
     /// containing the nodes of an `n_theta`-ring Gauss–Legendre quadrature on the finest box there: [L_νe, L_ν̄e,
     /// L_νx, Ṅ_νe, Ṅ_ν̄e, Ṅ_νx], ν_x the four heavy species together; zeros without M1. With `refresh` the cells'
     /// metric is first taken from the spacetime (a run evolved on the GPU).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn m1_luminosities(&mut self, centre: [f64; 3], r: f64, n_theta: usize, refresh: bool) -> [f64; 6] {
         if self.m1.is_none() {
             return [0.0; 6];
@@ -209,6 +213,7 @@ impl FluidTree {
 
     /// [`FluidTree::m1_luminosities`] with the cells' metric as it is (the `neutrinos` observer: a run on the GPU
     /// refreshes it when the state is downloaded).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn m1_crossing(&self, centre: [f64; 3], r: f64, n_theta: usize) -> [f64; 6] {
         let Some((settings, _)) = &self.m1 else { return [0.0; 6] };
         let eddington = settings.closure == m1::ClosureKind::Eddington;

@@ -91,7 +91,7 @@ impl Observer for Fields {
     fn needs(&self) -> Need {
         Need::All
     }
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let sys: &SgbSystem = match cx.view {
             SystemView::Ext(a) => a.downcast_ref::<SgbSystem>().ok_or("a scalar–Gauss–Bonnet observer on another system")?,
             _ => return Err("observes scalar–Gauss–Bonnet runs only".into()),

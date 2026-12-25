@@ -66,7 +66,7 @@ macro_rules! fixture {
     ($($test:ident => $name:ident),* $(,)?) => { $( #[test] fn $test() { resumed(stringify!($name)); } )* };
 }
 
-golden!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum, tov_collapse, tov_tracers_fields, refined_tov, refined_stars, refined_collapse, branch_courant, failure_snapshot);
+golden!(bl_single, chains_common, adaptive, bssn, spectral, xcts_bh, fx_vacuum, tov_collapse, tov_tracers_fields, refined_tov, refined_stars, refined_collapse, branch_courant, failure_snapshot, cosmology);
 fixture!(
     fixture_nrckpt05_vacuum => fx_vacuum,
     fixture_nrckfl01_star => tov_tracers_fields,
@@ -101,7 +101,7 @@ fn keep_last_refined_star() {
 /// Every GPU case of the corpus has a test above.
 #[test]
 fn every_gpu_case_has_a_test() {
-    let names = ["bl_single", "chains_common", "adaptive", "bssn", "spectral", "xcts_bh", "fx_vacuum", "tov_collapse", "tov_tracers_fields", "refined_tov", "refined_stars", "refined_collapse", "branch_courant", "failure_snapshot"];
+    let names = ["bl_single", "chains_common", "adaptive", "bssn", "spectral", "xcts_bh", "fx_vacuum", "tov_collapse", "tov_tracers_fields", "refined_tov", "refined_stars", "refined_collapse", "branch_courant", "failure_snapshot", "cosmology"];
     let gpu: Vec<&str> = cases().iter().filter(|c| c.gpu).map(|c| c.name).collect();
     assert_eq!(gpu, names);
 }

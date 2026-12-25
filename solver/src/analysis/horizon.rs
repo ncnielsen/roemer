@@ -867,10 +867,12 @@ fn legendre_and_derivative(n: usize, x: f64) -> (f64, f64) {
 /// Eigenvalues (times R²) closer than this to the smallest are treated as degenerate by [`horizon_akv`]. Their
 /// numerical error is ~1e-4 at the tested resolutions; the l = 1 splitting is 0.027 for Kerr with a = 0.6 M and
 /// of order 1e-4 for χ = 0.19 (Bowen–York, S = 0.2).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const AKV_DEGENERACY: f64 = 0.01;
 
 /// Spin and multipoles of a horizon from its approximate Killing vector.
 #[derive(Clone, Debug)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct HorizonAkv {
     /// Eigenvalues scaled by R_areal² (dimensionless): the AKV's (its Rayleigh quotient c·Ac / c·Bc), then the
     /// second and third smallest |λ|. 0 for an exact Killing vector (all three l = 1 modes of a round sphere), 4
@@ -913,6 +915,7 @@ pub struct HorizonAkv {
 /// `n_theta` should exceed `l_akv` + `h.l_max`. `n_max` is the highest multipole. Accuracy: see the tests
 /// (Schwarzschild, Bowen–York, Kerr–Schild with and without distorted coordinates). None if the surface leaves
 /// the grid or the eigenproblem fails.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn horizon_akv(g: &Z4cGrid, h: &Horizon, n_theta: usize, l_akv: usize, n_max: usize) -> Option<HorizonAkv> {
     assert!(l_akv >= 1);
     let nodes = surface_nodes(g, h, n_theta)?;
@@ -1100,7 +1103,7 @@ fn solve_dense(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
 /// start `coef` is near the horizon (a sphere about its size is enough there).
 fn newton_horizon(sampler: &mut GridSampler, centre: [f64; 3], mut coef: Vec<f64>, s: &HorizonSettings, nodes: &[Node]) -> Option<(Vec<f64>, f64, usize)> {
     let norm = |p: &[f64]| p.iter().map(|v| v * v).sum::<f64>().sqrt() / (4.0 * std::f64::consts::PI).sqrt();
-    let debug = std::env::var_os("NR_HORIZON_DEBUG").is_some();
+    let debug = std::env::var_os("ROEMER_HORIZON_DEBUG").is_some();
     let (mut p, mut max) = projections(sampler, centre, &coef, s.l_max, nodes)?;
     let first = norm(&p);
     for it in 1..=40 {
@@ -1172,6 +1175,7 @@ pub fn find_horizon(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings)
 /// Correct surfaces with l ≤ 8 reach 0.34 for the most pinched common horizon (two Brill–Lindquist holes
 /// at separation 0.7 M, grid spacing 0.03) and 1.6e-4 for a round one; a spurious surface accepted in a
 /// head-on evolution had 1.87.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const MAX_EXPANSION: f64 = 1.0;
 
 fn quadrature_nodes(n_theta: usize) -> Vec<(f64, f64, f64)> {
@@ -1184,6 +1188,7 @@ fn quadrature_nodes(n_theta: usize) -> Vec<(f64, f64, f64)> {
 /// The spherical-harmonic coefficients (real Y_lm up to `l_max`) of the ellipsoid of revolution about
 /// `axis` (a unit vector) with half-length `a` along it and `b` across, centred on the expansion centre.
 /// A starting surface for a common horizon, which is elongated along the line through the punctures.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn ellipsoid_coefficients(axis: [f64; 3], a: f64, b: f64, l_max: usize, n_theta: usize) -> Vec<f64> {
     let nodes = quadrature_nodes(n_theta);
     let mut coef = vec![0.0; (l_max + 1) * (l_max + 1)];
@@ -1261,13 +1266,13 @@ fn find_horizon_flow(sampler: &mut GridSampler, centre: [f64; 3], r0: f64, s: &H
     coef[0] = r0 * (4.0 * std::f64::consts::PI).sqrt(); // Y_00 = 1/√(4π)
     for it in 1..=s.max_iter {
         let Some((projs, max_theta)) = projections(sampler, centre, &coef, s.l_max, nodes) else {
-            if std::env::var_os("NR_HORIZON_DEBUG").is_some() { eprintln!("horizon it {it}: surface left the grid"); }
+            if std::env::var_os("ROEMER_HORIZON_DEBUG").is_some() { eprintln!("horizon it {it}: surface left the grid"); }
             return None;
         };
         let rbar = coef[0] / (4.0 * std::f64::consts::PI).sqrt();
         // the part of Θ the surface can represent: its projection on the harmonics up to l_max
         let resolved = projs.iter().map(|p| p * p).sum::<f64>().sqrt() / (4.0 * std::f64::consts::PI).sqrt();
-        if std::env::var_os("NR_HORIZON_DEBUG").is_some() && (it < 10 || it % 100 == 0) {
+        if std::env::var_os("ROEMER_HORIZON_DEBUG").is_some() && (it < 10 || it % 100 == 0) {
             eprintln!("horizon it {it}: mean r {rbar:.6}, resolved Θ {resolved:.3e}, max |Θ| {max_theta:.3e}");
         }
         if resolved < s.tol {

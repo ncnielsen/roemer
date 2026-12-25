@@ -1,0 +1,5 @@
+star,quantity,printed,ours,units,units_half_step
+compact-BS1,omega,0.8397,0.839687762,-0.1224,-0.1224
+compact-BS1,M,0.38,0.380012101,0.1210,0.1210
+compact-BS1,Q,0.3274,0.327410619,0.1062,0.1062
+# R99 = 5.101523, solver's central amplitude 0.495574509331

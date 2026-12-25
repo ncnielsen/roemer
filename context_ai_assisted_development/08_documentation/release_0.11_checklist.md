@@ -93,6 +93,11 @@ git tag -a v0.11.0 -m "Roemer 0.11.0: excision, scalar-Gauss-Bonnet gravity and 
 
 Once more before the first real one, all six verified against each other without uploading:
 
+```sh
+cargo publish --dry-run -p numerical-relativity -p numerical-relativity-gpu \
+    -p numerical-relativity-cluster -p roemer
+```
+
 Passed on 20 Dec on the laptop (cargo 1.92, no upload). The same commands built the workspace without warnings from our crates.
 
 Crates, **in this order** (each needs the ones before it on the index; `cargo publish` waits until a crate is there). All six names exist
@@ -101,7 +106,6 @@ on crates.io since 0.10.0:
 ```sh
 cargo publish -p numerical-relativity
 cargo publish -p numerical-relativity-gpu
-cargo publish -p numerical-relativity-light
 cargo publish -p numerical-relativity-cluster
 cargo publish -p roemer
 ```
@@ -141,6 +145,8 @@ holds Study 6's page for 0.11:
 ## 6. After publishing
 
 - [ ] `cargo search numerical-relativity` and each crate's page show 0.11.0; docs.rs has built all six.
+- [ ] In an empty folder: `cargo install roemer --root /tmp/r011`, then `cargo install --list --root /tmp/r011` (0.11.0),
+      `roemer extensions`, `roemer check` and `roemer run` of the README's `first.toml`.
 - [ ] In a fresh virtual environment: `pip install roemer==0.11.0`, then `python -c "import roemer; print(roemer.version())"`.
 - [ ] releases.html, roadmap.html, software.html and docs/validation.html look right; the CI run of the tag is green, **Clippy too** (it
       failed at v0.10.0 on one deny-level lint in a test, fixed here).

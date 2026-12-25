@@ -233,6 +233,13 @@ fn lin(gpu: &Gpu, f: &CudaFunction, out: &mut CudaSlice<f64>, x: &CudaSlice<f64>
     unsafe { kb.launch(blocks(len)) }.map(|_| ()).map_err(err)
 }
 
+/// Bytes on the card of a star on one level of n points per side: the fluid's state, primitives, rates and two earlier states, and the
+/// metric; coupled also the spacetime with the fluid's source: state, rates, two earlier states and the outer weights.
+pub(crate) fn bytes(n: usize, cowling: bool) -> u64 {
+    let spacetime = if cowling { Z4C_FIELDS } else { 4 * (Z4C_FIELDS + SOURCE_FIELDS) + 1 };
+    (8 * (25 + MSZ + spacetime) * n.pow(3)) as u64
+}
+
 /// The fluid on a fixed spacetime (Cowling), as [`Fluid3d`].
 pub struct GpuFluid {
     core: FluidCore,
@@ -240,7 +247,11 @@ pub struct GpuFluid {
 
 impl GpuFluid {
     /// The fluid `f` on the (fixed) metric of `grid`, the grid `f` was made on.
-    pub fn new(f: &Fluid3d, grid: &Z4cGrid) -> Result<Self, String> {
+    pub fn new(f: &Fluid3d, grid: &Z4cGrid) -> numerical_relativity::Result<Self> {
+        Self::new_s(f, grid).map_err(numerical_relativity::Error::device)
+    }
+
+    fn new_s(f: &Fluid3d, grid: &Z4cGrid) -> Result<Self, String> {
         let gpu = Gpu::new()?;
         let mut core = FluidCore::new(gpu, f)?;
         let zu = core.gpu.stream.clone_htod(&crate::to_field_major(grid.raw(), Z4C_FIELDS)).map_err(err)?;
@@ -249,7 +260,11 @@ impl GpuFluid {
     }
 
     /// One TVD RK3 step (Fluid3d::step).
-    pub fn step(&mut self, dt: f64) -> Result<(), String> {
+    pub fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+        self.step_s(dt).map_err(numerical_relativity::Error::numerics)
+    }
+
+    fn step_s(&mut self, dt: f64) -> Result<(), String> {
         let c = &mut self.core;
         let len = 5 * c.npts();
         c.gpu.stream.memcpy_dtod(&c.u, &mut c.u0).map_err(err)?;
@@ -265,7 +280,11 @@ impl GpuFluid {
     }
 
     /// (u, q), point-major, as `Fluid3d::u` and `Fluid3d::q`.
-    pub fn download(&self) -> Result<(Vec<Cons5>, Vec<Prim5>), String> {
+    pub fn download(&self) -> numerical_relativity::Result<(Vec<Cons5>, Vec<Prim5>)> {
+        self.download_s().map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_s(&self) -> Result<(Vec<Cons5>, Vec<Prim5>), String> {
         self.core.download()
     }
 }
@@ -282,7 +301,11 @@ pub struct GpuFluidZ4c {
 }
 
 impl GpuFluidZ4c {
-    pub fn new(fz: &FluidZ4c) -> Result<Self, String> {
+    pub fn new(fz: &FluidZ4c) -> numerical_relativity::Result<Self> {
+        Self::new_s(fz).map_err(numerical_relativity::Error::device)
+    }
+
+    fn new_s(fz: &FluidZ4c) -> Result<Self, String> {
         let grid = &fz.grid;
         let (n, nf) = (grid.n(), Z4C_FIELDS + SOURCE_FIELDS);
         let npts = n * n * n;
@@ -306,11 +329,15 @@ impl GpuFluidZ4c {
         self.core.metric(&self.z.u)?;
         self.core.rhs(dt)?;
         self.core.stress_into(&mut self.z.u, Z4C_FIELDS)?;
-        self.z.rhs(&self.params, self.eps_ko)
+        self.z.rhs(&self.params, self.eps_ko).map_err(Into::into)
     }
 
     /// One TVD RK3 step of both (FluidZ4c::step).
-    pub fn step(&mut self, dt: f64) -> Result<(), String> {
+    pub fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
+        self.step_s(dt).map_err(numerical_relativity::Error::numerics)
+    }
+
+    fn step_s(&mut self, dt: f64) -> Result<(), String> {
         let zlen = self.z.nf * self.core.npts();
         let flen = 5 * self.core.npts();
         let s = self.z.gpu.stream.clone();
@@ -332,17 +359,26 @@ impl GpuFluidZ4c {
         let g = &self.core.gpu;
         lin(g, &fl, &mut self.z.u, &self.z0, 1.0 / 3.0, &self.z1, 2.0 / 3.0, &self.z.r, 2.0 / 3.0 * dt, zlen)?;
         lin(g, &fl, &mut self.core.u, &self.core.u0, 1.0 / 3.0, &self.core.u1, 2.0 / 3.0, &self.core.k, 2.0 / 3.0 * dt, flen)?;
+        self.z.end_step(&self.params)?;
         self.core.metric(&self.z.u)?;
         self.core.update_primitives()
     }
 
     /// The fluid's (u, q), point-major.
-    pub fn download_fluid(&self) -> Result<(Vec<Cons5>, Vec<Prim5>), String> {
+    pub fn download_fluid(&self) -> numerical_relativity::Result<(Vec<Cons5>, Vec<Prim5>)> {
+        self.download_fluid_s().map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_fluid_s(&self) -> Result<(Vec<Cons5>, Vec<Prim5>), String> {
         self.core.download()
     }
 
     /// The Z4c state, point-major with the 22 Z4c fields per point (as `Z4cGrid::raw`).
-    pub fn download_z4c(&self) -> Result<Vec<f64>, String> {
+    pub fn download_z4c(&self) -> numerical_relativity::Result<Vec<f64>> {
+        self.download_z4c_s().map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_z4c_s(&self) -> Result<Vec<f64>, String> {
         let nf = self.z.nf;
         let mut all = vec![0.0; nf * self.core.npts()];
         self.z.download_state(&mut all)?;
@@ -448,23 +484,26 @@ mod tests {
             println!("GF2 skipped: no GPU device");
             return;
         }
-        let (n, h, steps) = (25, 0.8, 4);
-        let (g, f) = star(n, h);
-        let mut fz = FluidZ4c { grid: g, fluid: f, params: Z4cParams::default(), eps_ko: 0.1 };
-        let mut gz = GpuFluidZ4c::new(&fz).unwrap();
-        let dt = 0.25 * h;
-        for _ in 0..steps {
-            fz.step(dt).unwrap();
-            gz.step(dt).unwrap();
+        // (and with the constraint damping κ₁/α)
+        for params in [Z4cParams::default(), Z4cParams::default().with_damping_divided_by_lapse(true)] {
+            let (n, h, steps) = (25, 0.8, 4);
+            let (g, f) = star(n, h);
+            let mut fz = FluidZ4c { grid: g, fluid: f, params, eps_ko: 0.1 };
+            let mut gz = GpuFluidZ4c::new(&fz).unwrap();
+            let dt = 0.25 * h;
+            for _ in 0..steps {
+                fz.step(dt).unwrap();
+                gz.step(dt).unwrap();
+            }
+            let (u, q) = gz.download_fluid().unwrap();
+            let (du, mu) = count_diff(&fz.fluid.u, &u);
+            let (dq, mq) = count_diff(&fz.fluid.q, &q);
+            let z = gz.download_z4c().unwrap();
+            let dz = fz.grid.raw().iter().zip(&z).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
+            let mz = fz.grid.raw().iter().zip(&z).fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
+            println!("GF2 fluid + Z4c, n = {n}, {steps} steps: fluid u {du} differ (max {mu:.1e}), q {dq} (max {mq:.1e}); Z4c {dz} of {} differ (max {mz:.1e})", z.len());
+            assert_eq!((du, dq, dz), (0, 0, 0));
         }
-        let (u, q) = gz.download_fluid().unwrap();
-        let (du, mu) = count_diff(&fz.fluid.u, &u);
-        let (dq, mq) = count_diff(&fz.fluid.q, &q);
-        let z = gz.download_z4c().unwrap();
-        let dz = fz.grid.raw().iter().zip(&z).filter(|(a, b)| a.to_bits() != b.to_bits()).count();
-        let mz = fz.grid.raw().iter().zip(&z).fold(0.0f64, |m, (a, b)| m.max((a - b).abs()));
-        println!("GF2 fluid + Z4c, n = {n}, {steps} steps: fluid u {du} differ (max {mu:.1e}), q {dq} (max {mq:.1e}); Z4c {dz} of {} differ (max {mz:.1e})", z.len());
-        assert_eq!((du, dq, dz), (0, 0, 0));
     }
     /// GF4: hydro-excision (the fluid held at the atmosphere where the lapse is low inside a radius), GPU against
     /// the processor, computationally equivalent, coupled to Z4c and on a fixed spacetime: the unstable star (central lapse 0.27)

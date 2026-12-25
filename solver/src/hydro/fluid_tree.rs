@@ -61,6 +61,7 @@ use crate::hydro::fluid_options::FluidOptions;
 use crate::hydro::prolong_fallback::ParentCells;
 use crate::hydro::fluid_cells::{prolong, prolong_scalar, CellFluid, Faces, FacesYe, Prolongation};
 use crate::hydro::fluid_scheme::FluidScheme;
+use crate::hydro::mhd::OuterPotential;
 use crate::mesh::refinement::Refined;
 use crate::mesh::refinement_tree::{FollowTarget, RefinedTree};
 use crate::spacetime::z4c::Z4cParams;
@@ -69,12 +70,14 @@ use crate::spacetime::z4c::Z4cParams;
 /// prolongation of the child's ghost cells (its limited slope reads the neighbouring parent cell) and three for the
 /// widest reconstruction (WENO-Z, cells c − 3 .. c + 2), so that an atmosphere reset in a covered cell changes no
 /// parent value the child reads in the stage it happens.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const COVERED_MARGIN: usize = 4;
 
 /// The fluid on every box of a refinement tree, with the tree's spacetime.
 pub struct FluidTree {
     pub tree: RefinedTree,
     /// One fluid per box, `fluids[l][i]` on `tree.levels[l][i]`.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fluids: Vec<Vec<CellFluid>>,
     pub params: Z4cParams,
     pub eps_ko: f64,
@@ -88,36 +91,45 @@ pub struct FluidTree {
     up: Vec<Vec<Option<Faces>>>,
     /// Failed recoveries in covered cells reset to the atmosphere in the steps so far (of this object: not kept in
     /// checkpoints), [`FluidTree::covered_resets`].
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub resets_covered: u64,
     /// Failed recoveries in the strong field near a horizon reset to the atmosphere in the steps so far (not kept
     /// in checkpoints), [`FluidTree::strong_field_resets`].
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub resets_strong: u64,
     /// The finest boxes' states after each of their last fine steps, for the failure snapshot
     /// ([`crate::hydro::failure`]); None (the default): not kept. Not in checkpoints.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub ring: Option<crate::hydro::failure::FailureRing>,
     /// Fine steps of each finest box in the current coarse step (the ring's times).
     ring_steps: Vec<usize>,
     /// The rest-mass budget since the start of the run ([`crate::hydro::fluid_budget`]): the interventions per path, the
     /// outflow, the regrids. Observing only. Kept in checkpoints through the output (`fluid_budget_pending`).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub budget: FluidBudget,
     /// The same for the flux of D Y_e (a tabulated EOS).
     own_ye: Vec<Vec<Option<FacesYe>>>,
     up_ye: Vec<Vec<Option<FacesYe>>>,
     /// Neutrino leakage ([`crate::hydro::neutrinos`]; set by [`FluidTree::enable_leakage`]): its settings and constants.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub leakage: Option<(crate::hydro::neutrinos::Leakage, [f64; crate::hydro::neutrinos::NP])>,
     /// The M1 transport ([`crate::hydro::m1`]; set by [`FluidTree::enable_m1`]): its settings and constants.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub m1: Option<(crate::hydro::m1::M1, Vec<f64>)>,
     /// The flux registers of the radiation (as `own`, `up`).
     own_rad: Vec<Vec<Option<crate::hydro::m1::RadFaces>>>,
     up_rad: Vec<Vec<Option<crate::hydro::m1::RadFaces>>>,
     /// Cell-species where the implicit solve fell back to χ = 1/3 (a count over the run).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub m1_fallbacks: usize,
     /// Cell updates where the implicit solve failed with χ = 1/3 too and took the fluid-frame estimate
     /// ([`crate::hydro::m1::FAILED`]; a count over the run: in the M1 `neutrinos` series and, through the output's attribute
     /// `m1_failures`, in checkpoints).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub m1_failures: usize,
     /// The radiation that left through level 0's outer boundary since M1 was switched on (code units): energy Σ E,
     /// momentum Σ F_i, lepton number N_νe − N_ν̄e.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub m1_left: [f64; 5],
     /// Tests only: the fluid's own step skipped (the matter changes only by the neutrinos' exchange), so that the
     /// coupling's budget can be checked without the fluid's flow through the outer boundary.
@@ -152,6 +164,7 @@ struct Parent<'a> {
 }
 
 /// The parent cell index of box `c`'s cell 0 (per axis), `c` lying in `p` with edges on `p`'s points.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn cell_offset(p: &CellFluid, c: &CellFluid) -> [usize; 3] {
     std::array::from_fn(|a| {
         let lo_c = c.origin[a] - 0.5 * c.nc as f64 * c.h;
@@ -236,8 +249,9 @@ fn prolong_mag(pm: &[f64], pn: usize, off: [usize; 3], c: [usize; 3], k: usize) 
 /// box: every component's ghost layers extrapolated linearly from inside, E_{i+1} = 2E_i − E_{i−1}, the innermost
 /// ghost layer first in +x, +y, +z, then −x, −y, −z, then the next layer outward, each over the whole face of the
 /// lattice (so that edges and corners take the values just set). Along A_k's own axis the entries are the edge
-/// centres (`nc` of them), along the others the vertices (`nc + 1`).
-pub(crate) fn extrapolate_mag(mag: &mut [f64], nc: usize, g: usize) {
+/// centres (`nc` of them), along the others the vertices (`nc + 1`). With `gradient` A's component along the normal is
+/// constant instead ([`OuterPotential::Gradient`]).
+pub(crate) fn extrapolate_mag(mag: &mut [f64], nc: usize, g: usize, gradient: bool) {
     let n = nc + 1;
     let nv = n * n * n;
     for m in 1..=g {
@@ -262,7 +276,7 @@ pub(crate) fn extrapolate_mag(mag: &mut [f64], nc: usize, g: usize) {
                                 x[c] = jc;
                                 k * nv + (x[0] * n + x[1]) * n + x[2]
                             };
-                            mag[at(dst)] = 2.0 * mag[at(i1)] - mag[at(i2)];
+                            mag[at(dst)] = if gradient && k == a { mag[at(i1)] } else { 2.0 * mag[at(i1)] - mag[at(i2)] };
                         }
                     }
                 }
@@ -325,7 +339,11 @@ impl FluidTree {
     /// atmosphere, scheme and its ghost layers), primitives from `prim` (global coordinates) at the cells' centres; the
     /// coarse cells under finer boxes then take their children's mean, so that the levels agree from the start. The
     /// spacetime evolves with the Z4c parameters `params` and the dissipation `eps_ko`, or stays fixed (`cowling`).
-    pub fn new(tree: RefinedTree, opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> Result<Self, String> {
+    pub fn new(tree: RefinedTree, opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> crate::Result<Self> {
+        Self::new_s(tree, opts, prim, params, eps_ko, cowling).map_err(crate::Error::initial_data)
+    }
+
+    fn new_s(tree: RefinedTree, opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> Result<Self, String> {
         let scheme = opts.scheme;
         let g = scheme.ghost();
         for (l, lv) in tree.levels.iter().enumerate() {
@@ -359,15 +377,17 @@ impl FluidTree {
     /// As [`FluidTree::new`] with the numerical scheme `scheme`.
     #[deprecated(since = "0.10.0", note = "use FluidTree::new(tree, FluidOptions::new(eos, rho_atm).with_scheme(scheme), prim, params, eps_ko, cowling)")]
     #[allow(clippy::too_many_arguments)]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn with_scheme(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool, scheme: FluidScheme) -> Result<Self, String> {
-        Self::new(tree, FluidOptions::new(eos, rho_atm).with_scheme(scheme), prim, params, eps_ko, cowling)
+        Self::new(tree, FluidOptions::new(eos, rho_atm).with_scheme(scheme), prim, params, eps_ko, cowling).map_err(Into::into)
     }
 
     /// As [`FluidTree::new`] with the atmosphere's treatment `atm` and the numerical scheme `scheme`.
     #[deprecated(since = "0.10.0", note = "use FluidTree::new(tree, FluidOptions::new(eos, rho_atm).with_atmosphere(atm).with_scheme(scheme), prim, params, eps_ko, cowling)")]
     #[allow(clippy::too_many_arguments)]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn with_atmosphere(tree: RefinedTree, eos: impl Into<Eos>, rho_atm: f64, atm: Atmosphere, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool, scheme: FluidScheme) -> Result<Self, String> {
-        Self::new(tree, FluidOptions::new(eos, rho_atm).with_atmosphere(atm).with_scheme(scheme), prim, params, eps_ko, cowling)
+        Self::new(tree, FluidOptions::new(eos, rho_atm).with_atmosphere(atm).with_scheme(scheme), prim, params, eps_ko, cowling).map_err(Into::into)
     }
 
     /// The fluid's options (those of its coarsest box; every box has the same).
@@ -387,11 +407,16 @@ impl FluidTree {
     /// Set Y_e of every cell from `ye(x)` (global cell centres; a tabulated EOS), the conserved variables from the
     /// primitives, then the coarse cells under finer boxes from their children, as at the start: for initial data
     /// whose Y_e is not the cold slice's β-equilibrium (tests).
-    pub fn set_ye(&mut self, ye: impl Fn([f64; 3]) -> f64) -> Result<(), String> {
+    pub fn set_ye(&mut self, ye: impl Fn([f64; 3]) -> f64) -> crate::Result<()> {
+        self.set_ye_s(ye).map_err(crate::Error::initial_data)
+    }
+
+    fn set_ye_s(&mut self, ye: impl Fn([f64; 3]) -> f64) -> Result<(), String> {
         self.set_ye_with(|x, _, _| ye(x))
     }
 
     /// [`FluidTree::set_ye`] with Y_e from `ye(x, ρ, y = ln T)` of each cell.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn set_ye_with(&mut self, ye: impl Fn([f64; 3], f64, f64) -> f64) -> Result<(), String> {
         if !self.has_ye() {
             return Err("Y_e needs a tabulated equation of state".into());
@@ -452,6 +477,7 @@ impl FluidTree {
 
     /// The cells of box (l, i) that lie at least [`COVERED_MARGIN`] cells inside the parent cells covered by a
     /// child's active cells ([`CellFluid::covered`]; empty when there are none).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn covered_mask(&self, l: usize, i: usize) -> Vec<bool> {
         let kids = self.children(l, i);
         let nc = self.fluids[l][i].nc;
@@ -475,6 +501,7 @@ impl FluidTree {
     }
 
     /// Set every box's [`CellFluid::covered`] and [`CellFluid::composite`] for the current layout.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn refresh_covered(&mut self) {
         for l in 0..self.fluids.len() {
             for i in 0..self.fluids[l].len() {
@@ -488,6 +515,7 @@ impl FluidTree {
 
     /// The cells of box (l, i) on the composite grid ([`FluidTree::composite_sum`]'s): on level 0 every cell, on
     /// finer levels the active ones; without the cells under a child's active cells.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn composite_mask(&self, l: usize, i: usize) -> Vec<bool> {
         let fl = &self.fluids[l][i];
         let nc = fl.nc;
@@ -647,18 +675,27 @@ impl FluidTree {
             [0.0; 3]
         };
         let cowling = self.cowling;
-        let fill = |ft: &mut Self, frac: f64| -> Result<(), String> {
+        // `ends`: the box's step ends here (its spacetime then: Z4cGrid::end_step, before the matter takes the metric)
+        let fill = |ft: &mut Self, frac: f64, ends: bool| -> Result<(), String> {
             if let Some(p) = parent {
                 let s = p.s0 + frac * p.ds;
                 if !cowling {
                     Refined::fill_band(&mut ft.tree.levels[l][i].grid, p.pn, p.ph, offset, p.z_old, p.z_new, p.z_older, s);
+                    if ends {
+                        ft.tree.levels[l][i].grid.end_step(&ft.params);
+                    }
                 }
                 ft.metric_for_fill(l, i);
                 Self::fill_ghosts(&mut ft.fluids[l][i], p, s)?;
-            } else if ft.fluids[l][i].mhd.is_some_and(|m| m.outer_extrapolate) {
-                let f = &mut ft.fluids[l][i];
-                let (nc, g) = (f.nc, f.ghost());
-                extrapolate_mag(&mut f.mag, nc, g);
+            } else {
+                if ends && !cowling {
+                    ft.tree.levels[l][i].grid.end_step(&ft.params);
+                }
+                if let Some(outer) = ft.fluids[l][i].mhd.map(|m| m.outer).filter(|&o| o != OuterPotential::Fixed) {
+                    let f = &mut ft.fluids[l][i];
+                    let (nc, g) = (f.nc, f.ghost());
+                    extrapolate_mag(&mut f.mag, nc, g, outer == OuterPotential::Gradient);
+                }
             }
             Ok(())
         };
@@ -715,7 +752,7 @@ impl FluidTree {
                     if tab {
                         comb(1.0, &y0, 0.0, &y0, dt, &ky, &mut f.dye);
                     }
-                    fill(self, 1.0)?;
+                    fill(self, 1.0, false)?;
                     u1 = self.fluids[l][i].u.clone();
                     m1 = self.fluids[l][i].mag.clone();
                     y1 = self.fluids[l][i].dye.clone();
@@ -734,7 +771,7 @@ impl FluidTree {
                     if tab {
                         comb(0.75, &y0, 0.25, &y1, 0.25 * dt, &ky, &mut f.dye);
                     }
-                    fill(self, 0.5)?;
+                    fill(self, 0.5, false)?;
                     u2 = self.fluids[l][i].u.clone();
                     m2 = self.fluids[l][i].mag.clone();
                     y2 = self.fluids[l][i].dye.clone();
@@ -753,7 +790,7 @@ impl FluidTree {
                     if tab {
                         comb(1.0 / 3.0, &y0, 2.0 / 3.0, &y2, 2.0 / 3.0 * dt, &ky, &mut f.dye);
                     }
-                    fill(self, 1.0)?;
+                    fill(self, 1.0, true)?;
                 }
             }
         }
@@ -1063,11 +1100,13 @@ impl FluidTree {
     /// Sum of `f(cell values, cell volume, global centre)` over the composite grid: every cell of level 0 (its ghost
     /// layers included, as the one-level fluid's rest mass includes its outer layers) and the active cells of the
     /// finer boxes, without the cells under a finer box. In a fixed order (levels, boxes, cells).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn composite_sum(&self, f: impl Fn(&CellFluid, usize, f64) -> f64) -> f64 {
         self.composite_sum_at(|l, i, q, vol| f(&self.fluids[l][i], q, vol))
     }
 
     /// [`FluidTree::composite_sum`] with the box's level and index: `f(l, i, cell, volume)`.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn composite_sum_at(&self, f: impl Fn(usize, usize, usize, f64) -> f64) -> f64 {
         let mut total = 0.0;
         for l in 0..self.fluids.len() {
@@ -1100,6 +1139,7 @@ impl FluidTree {
     }
 
     /// ∫ D Y_e d³x over the composite grid (0 without a tabulated EOS).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn total_ye(&self) -> f64 {
         if !self.has_ye() {
             return 0.0;
@@ -1108,6 +1148,7 @@ impl FluidTree {
     }
 
     /// Component `v` (0: D, 1–3: S_i, 4: τ) of the conserved variables integrated over the composite grid.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn total(&self, v: usize) -> f64 {
         self.composite_sum(|f, q, vol| f.u[q][v] * vol)
     }
@@ -1139,6 +1180,7 @@ impl FluidTree {
     }
 
     /// The finest box containing the global point `x`: (level, index).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn finest_at(&self, x: [f64; 3]) -> (usize, usize) {
         self.tree.finest_at(x)
     }
@@ -1174,7 +1216,11 @@ impl FluidTree {
 
     /// Move the boxes of levels `from`.. toward `target` ([`RefinedTree::follow_to`]: whole parent cells, merged
     /// when they meet) and rebuild the fluids of the boxes that changed. Returns whether anything moved.
-    pub fn follow_to(&mut self, from: usize, target: FollowTarget) -> Result<bool, String> {
+    pub fn follow_to(&mut self, from: usize, target: FollowTarget) -> crate::Result<bool> {
+        self.follow_to_s(from, target).map_err(crate::Error::numerics)
+    }
+
+    fn follow_to_s(&mut self, from: usize, target: FollowTarget) -> Result<bool, String> {
         if !self.tree.needs_follow_to(from, target) {
             return Ok(false);
         }
@@ -1190,6 +1236,7 @@ impl FluidTree {
     /// Switch on neutrino leakage ([`crate::hydro::neutrinos`]; a tabulated EOS): every cell gets optical depths, found by
     /// sweeps over all levels (coarsest first, then the restrictions) until their relative change is below the
     /// settings' `initial_tolerance` or `initial_sweeps` are done. Returns the sweeps done and the last change.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn enable_leakage(&mut self, lk: crate::hydro::neutrinos::Leakage) -> Result<(usize, f64), String> {
         use crate::hydro::neutrinos::{opacities, sweep, NTAU};
         if !self.has_ye() {
@@ -1310,6 +1357,7 @@ impl FluidTree {
     /// and the number (1/s) the matter emits per coordinate time, ν_x the four heavy species together
     /// ([`crate::hydro::neutrinos::emission`]); zero without leakage. With `refresh` (a run evolved on the GPU, whose cells'
     /// metric the processor has not kept) the cells' metric is first taken from the spacetime.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn luminosities(&mut self, refresh: bool) -> [f64; 6] {
         if self.leakage.is_none() {
             return [0.0; 6];
@@ -1326,6 +1374,7 @@ impl FluidTree {
 
     /// [`FluidTree::luminosities`] with the cells' metric as it is (the `neutrinos` observer: a run on the GPU
     /// refreshes it when the state is downloaded).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn emitted(&self) -> [f64; 6] {
         let Some((_, params)) = self.leakage else { return [0.0; 6] };
         let em: Vec<Vec<Vec<[f64; 6]>>> = self.fluids.iter().map(|lv| lv.iter().map(|f| crate::hydro::neutrinos::emission(f, &params)).collect()).collect();
@@ -1335,6 +1384,7 @@ impl FluidTree {
     /// Turn the magnetic field on in every box ([`crate::hydro::mhd`]): the vector potential `pot(x, p)` (x
     /// global, p the pressure at the edge, [`CellFluid::enable_mhd`]) at every box's edges, Φ̃ = 0, the conserved variables recomputed with the field; then, finest
     /// level first, the parents take their children's values where these cover them (as [`FluidTree::new`] does).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn enable_mhd(&mut self, params: crate::hydro::mhd::MhdParams, pot: impl Fn([f64; 3], f64) -> [f64; 3] + Sync) -> Result<(), String> {
         for l in 0..self.fluids.len() {
             for i in 0..self.fluids[l].len() {
@@ -1354,6 +1404,7 @@ impl FluidTree {
     }
 
     /// Whether the fluid carries a magnetic field.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn mhd(&self) -> bool {
         self.fluids[0][0].mhd.is_some()
     }
@@ -1361,6 +1412,7 @@ impl FluidTree {
     /// The magnetic diagnostics over the composite grid: (E_mag = ½ ∫ W b² √γ d³x, max |∇·B̃|, its L2 norm
     /// √(Σ (∇·B̃)² h³), max |B| = √(B_i B^i)) — the active cells of every box not covered by a finer one (level 0
     /// without its ghost layers).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn magnetic_diagnostics(&self) -> (f64, f64, f64, f64) {
         let (mut e, mut dmax, mut d2, mut bmax) = (0.0, 0.0f64, 0.0, 0.0f64);
         for l in 0..self.fluids.len() {
@@ -1392,6 +1444,7 @@ impl FluidTree {
     }
 
     /// The fluids' state with their boxes' positions, before the boxes change.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn snapshot(&self) -> Vec<Vec<CellFluid>> {
         self.fluids.clone()
     }
@@ -1399,6 +1452,7 @@ impl FluidTree {
     /// Rebuild the fluids after the tree's boxes changed (followed, merged or regridded), `old` the fluids before:
     /// coarsest level first, a box unchanged in place keeps its fluid, other cells take the values of a box of the
     /// same level whose active cells held them, else the prolongation of the new parent.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn rebuild(&mut self, old: Vec<Vec<CellFluid>>) -> Result<(), String> {
         let template = &old[0][0];
         let opts = template.options();
@@ -1535,6 +1589,7 @@ impl FluidTree {
 }
 
 mod centres;
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod stars;
 mod transport;
 
@@ -1543,3 +1598,5 @@ mod tests;
 
 #[cfg(test)]
 mod mhd_tests;
+#[cfg(test)]
+mod outer_boundary_tests;
