@@ -235,6 +235,22 @@ puncture away from the search centre. For two Brill–Lindquist holes it finds t
 agrees with an independent axisymmetric solver (`benchmarks/tools/bl_common_horizon.py`) to 10⁻⁴ in
 shape.
 
+**Give the horizon at least 5 cells to its radius**, better 8 or more. These are the errors of M_irr on known horizons of mass 1 (`l_max` = 6, the
+worst of three places between the grid points):
+
+| Cells to the mean radius | Schwarzschild, isotropic | Kerr, a = 0.6 | Kerr, a = 0.9 | Largest residual × 2 M_irr |
+|---|---|---|---|---|
+| 2.7 | not found, or a smaller surface | 4 × 10⁻² | 9 × 10⁻² | 0.8 |
+| 4 | 2 × 10⁻³ | 4 × 10⁻³ | 4 × 10⁻² | 0.13 |
+| 5.3 | 5 × 10⁻⁴ | 1 × 10⁻³ | 8 × 10⁻³ | 0.07 |
+| 8 | 8 × 10⁻⁵ | 1 × 10⁻⁴ | 5 × 10⁻⁴ | 0.008 |
+| 10.7 | 3 × 10⁻⁵ | 4 × 10⁻⁵ | 3 × 10⁻⁴ | 0.003 |
+
+(Kerr in Kerr–Schild coordinates.) A run warns of a horizon with fewer than 5 cells and of a surface whose residual times 2 M_irr is above 0.1, and marks them in the
+[output](outputs.md); in Rust ask `Horizon::cells` and `Horizon::keeps_expansion`. The second can also be a correct common horizon that is deeply
+waisted, just after it forms: its harmonics up to `l_max` do not represent it. The horizon of a puncture that does not spin has a radius of half its mass at the
+start and of about 0.8 of its mass once the gauge has settled, so a hole with 10 cells per mass can be warned of in the first moments only: the attribute gives the last time.
+
 Mind the units if you compare with the literature: a common horizon exists for equal bare
 masses m only below a separation of 1.532 m, that is 0.766 for a total mass of 1. Near that separation
 the common horizon is deeply waisted. `horizon::find_common_horizon` starts

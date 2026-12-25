@@ -522,7 +522,8 @@ the strongest mode's.
 
 **Counting levels.** `levels` and `observe.level` count from 1 (the coarsest). `roemer check` prints what the run's log
 says before the first step, such as about which star's box a shell lies, and refuses a file
-whose horizon search cannot fit its level, or a puncture on a grid point. With the initial lapse 1
+whose horizon search cannot fit its level, or a puncture on a grid point. It warns of a `horizon` observer whose `level` leaves the hole fewer than 5 cells to the
+horizon's radius, estimated as 0.8 of the hole's mass (for a common horizon, of the sum of the masses); without `level` the finest is taken. With the initial lapse 1
 (`[gauge] initial = "one"`) it also refuses a puncture closer than half a cell (of the finest box holding it) to a grid
 point: the huge values next to it blow the gauge up in the first steps (a puncture of mass 1 at 0.30 or 0.45 cells
 from a point, h = 0.125, crashed by t = 0.375; from 0.5 cells on it ran); the pre-collapsed lapse has no such limit.

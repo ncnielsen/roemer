@@ -21,6 +21,13 @@ All notable changes are recorded here. The format follows
   - *What to do with older runs:* read a path from `track` as that of about one coarsest step later. Its shape is right to that extent; repeat a run only if its paths or phases are needed more precisely than that.
     A checkpoint of an older version resumes and goes on with the new rule from the old place.
   - *Library:* `RefinedTree::shift_at` before a step and `RefinedTree::track_from` after it (the same for `Refined`); `track` with one state alone stays first order.
+- **A horizon read on too coarse a grid is reported with a warning.** With 2.7 cells to its radius a horizon's mass came out 0.6 to 2 % too small, and nothing said so.
+  - *While running:* the log warns once per `horizon` observer when the mean radius has fewer than 5 cells of the level it is read from, with the level, the cells and what to do; and when the surface keeps a large
+    expansion (its largest value times 2 M_irr above 0.1). The rows are written as before. The attributes `<series>_too_coarse` and `<series>_large_expansion` of the output count them, with the first, the last and the worst.
+  - *Before:* `roemer check` warns of a `horizon` observer whose `level` is too coarse for the hole's mass (an estimate).
+  - *What changes:* no value; only the new attributes. On known horizons the mass is wrong by up to 9 % with 2.7 cells, 0.05 to 0.8 % with 5.3 and at most 0.05 % with 8; the larger ones are for a spin of 0.9.
+  - *What to do with older runs:* divide `mean_radius` by the spacing of the observer's level. Below 5, read the masses with that error in mind.
+  - *Library:* `Horizon::cells`, `Horizon::scaled_expansion`, `Horizon::keeps_expansion`, and `Shared::notes` for an observer's lines in the log.
 - **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
 
 ### Changed

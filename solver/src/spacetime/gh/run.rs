@@ -12,6 +12,7 @@ use super::grid::GhGrid;
 use super::runfile::{ExcisionSpec, GhRunFile};
 use super::tree::GhTree;
 use crate::run::checkpoint::{Checkpoint, Section};
+use crate::run::horizon_marks::{look_at, ReadFrom};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::{Controller, Env};
@@ -102,9 +103,13 @@ impl GhSystem {
 
     /// The box observed around the black hole (the finest containing its excision centre, else level 0).
     pub fn observed_box(&self) -> &GhGrid {
-        let c = self.tree.excision().map_or(self.rf.centre, |e| e.centre);
-        let (l, i) = self.tree.finest_at(c);
+        let (l, i) = self.observed();
         &self.tree.levels[l][i].grid
+    }
+
+    /// Its level and its number there.
+    fn observed(&self) -> (usize, usize) {
+        self.tree.finest_at(self.tree.excision().map_or(self.rf.centre, |e| e.centre))
     }
 }
 
@@ -266,6 +271,8 @@ impl Observer for HorizonObs {
         Ok(Some(match found {
             Some(h) => {
                 self.last_r = h.mean_radius;
+                let finest = sys.tree.levels.len();
+                look_at(cx, &h, &ReadFrom { level: sys.observed().0 + 1, finest, spacing: g.h() });
                 let c = h.centroid();
                 let cg = [c[0] + g.origin[0], c[1] + g.origin[1], c[2] + g.origin[2]];
                 if let (Some(r), Some(cc)) = (cx.shared.horizon_r.get_mut(cx.index), cx.shared.horizon_centre.get_mut(cx.index)) {

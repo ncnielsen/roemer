@@ -32,6 +32,7 @@ internals! {
     mod coarse_holes;
     mod controller;
     mod drive;
+    mod horizon_marks;
     mod machine;
     mod observer;
     mod residency;

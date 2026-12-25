@@ -17,6 +17,7 @@ use crate::analysis::horizon::{find_horizon, HorizonSettings};
 use crate::mesh::refinement::predicted;
 use crate::mesh::refinement_tree::{FollowTarget, RefinedTree};
 use crate::run::controller::Controller;
+use crate::run::horizon_marks::{look_at, ReadFrom};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
@@ -374,6 +375,7 @@ impl VacObserver {
         match found {
             Some(h) => {
                 self.st.guess = h.mean_radius;
+                look_at(cx, &h, &ReadFrom { level: l + 1, finest: fine + 1, spacing: grid_l.h() });
                 // for other observers (an extension's light budget or stop condition): the last horizon found
                 if let Some(r) = cx.shared.horizon_r.get_mut(cx.index) {
                     *r = h.mean_radius;

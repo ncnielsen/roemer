@@ -37,7 +37,34 @@ pub struct Horizon {
     pub iterations: usize,
 }
 
+/// Fewer cells than this from the centre to a horizon's mean radius ([`Horizon::cells`]) are too few. On known horizons (Schwarzschild in
+/// isotropic coordinates, Kerr with a = 0, 0.6 and 0.9 in Kerr–Schild coordinates) the irreducible mass was wrong by at most 9 × 10⁻² with
+/// 2.7 cells, 4 × 10⁻² with 4, 8 × 10⁻³ with 5.3 (1.3 × 10⁻³ without a = 0.9), 5 × 10⁻⁴ with 8 and 3 × 10⁻⁴ with 10.7.
+pub const MIN_CELLS: f64 = 5.0;
+
+/// A surface whose largest expansion times its areal radius ([`Horizon::scaled_expansion`]) is above this is not a resolved horizon. On the
+/// horizons of [`MIN_CELLS`] it was at most 0.07 with 5.3 cells to the radius (0.02 without a = 0.9) and 0.008 with 8; with 2.7 cells
+/// it was 0.05 to 0.8. A correct common horizon that is deeply waisted, as just after it forms, can be above it too: its `l_max` does not
+/// represent it.
+pub const LARGE_EXPANSION: f64 = 0.1;
+
 impl Horizon {
+    /// The mean radius in cells of a grid of `spacing`: below [`MIN_CELLS`] the mass can be wrong by some per cent.
+    pub fn cells(&self, spacing: f64) -> f64 {
+        self.mean_radius / spacing
+    }
+
+    /// The largest expansion left on the surface times its areal radius 2 M_irr: a number without units. The search ends when the part of
+    /// the expansion that the surface's harmonics can represent vanishes; this is what is left of the rest.
+    pub fn scaled_expansion(&self) -> f64 {
+        self.max_expansion * 2.0 * self.irreducible_mass
+    }
+
+    /// Whether the surface keeps a large expansion (above [`LARGE_EXPANSION`]): do not rely on it.
+    pub fn keeps_expansion(&self) -> bool {
+        !(self.scaled_expansion() <= LARGE_EXPANSION)
+    }
+
     /// The coordinate centroid of the region the surface encloses (in the coordinates of `centre`): for the
     /// star-shaped region r < r(θ, φ), c = centre + ∫ (r⁴/4) n dΩ / ∫ (r³/3) dΩ (exact for any such region; 32 × 64
     /// Gauss–Legendre nodes). Where the black hole moves on the grid, the next search and the fluid's excision
@@ -1156,7 +1183,8 @@ fn newton_horizon(sampler: &mut GridSampler, centre: [f64; 3], mut coef: Vec<f64
 
 /// Find an apparent horizon around `centre`, starting from a sphere of coordinate radius
 /// `r0` outside it: first the flow, and if the flow does not converge, Newton's method from the
-/// same sphere. Returns None if the surface leaves the grid or neither converges.
+/// same sphere. Returns None if the surface leaves the grid or neither converges. A surface that is found on too coarse a grid can be
+/// wrong: look at [`Horizon::cells`] and [`Horizon::keeps_expansion`].
 pub fn find_horizon(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings) -> Option<Horizon> {
     let mut sampler = GridSampler::new(g);
     let nodes = finder_nodes(s.n_theta, s.l_max);
@@ -1793,5 +1821,64 @@ mod tests {
         assert!((b.angular_momentum[2] - 0.2).abs() < 2e-3, "J_z = {}", b.angular_momentum[2]);
         assert!(b.angular_momentum[0].abs() < 1e-3 && b.angular_momentum[1].abs() < 1e-3);
         assert!(b.mass > mi);
+    }
+
+    const ONE: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+
+    /// The horizon of a hole of mass 1 at `off` cells from a grid point, with `cells` cells to its radius, and the relative error of its
+    /// irreducible mass: Schwarzschild in isotropic coordinates (`spin` None) or Kerr in Kerr–Schild coordinates.
+    fn coarse(spin: Option<f64>, cells: f64, off: [f64; 3]) -> Option<(Horizon, f64, f64)> {
+        let rp = spin.map_or(0.5, |a| 1.0 + (1.0 - a * a).sqrt());
+        let radius = rp * (1.0 + 0.35 * (spin.unwrap_or(0.0) / rp).powi(2));
+        let h = radius / cells;
+        let c = off.map(|o| o * h);
+        let mut g = Z4cGrid::new(2 * (1.6 * cells + 7.0) as usize + 1, h, Z4cBoundary::Sommerfeld);
+        match spin {
+            None => g.fill_from_adm(brill_lindquist(vec![Puncture { mass: 1.0, position: c }], InitialLapse::One)),
+            Some(a) => g.fill_from_adm(kerr_schild(1.0, a, c, ONE)),
+        }
+        let exact = if spin.is_none() { 1.0 } else { (0.5 * rp).sqrt() };
+        let z = find_horizon(&g, c, 1.3 * radius, &HorizonSettings { l_max: 6, n_theta: 14, tol: 1e-7, ..Default::default() })?;
+        let error = z.irreducible_mass / exact - 1.0;
+        Some((z, h, error))
+    }
+
+    /// What [`MIN_CELLS`] and [`LARGE_EXPANSION`] rest on: known horizons read with 2.7 to 10.7 cells to the radius, at three places
+    /// between the grid points.
+    #[test]
+    fn what_a_coarse_grid_does_to_a_horizon() {
+        for spin in [None, Some(0.0), Some(0.6), Some(0.9)] {
+            for cells in [2.7, 4.0, 5.3, 8.0, 10.7] {
+                let (mut error, mut left, mut lost) = (0.0f64, 0.0f64, 0);
+                for off in [[0.31, 0.27, 0.23], [0.5, 0.5, 0.5], [0.05, 0.02, 0.45]] {
+                    let Some((z, h, e)) = coarse(spin, cells, off) else {
+                        lost += 1;
+                        continue;
+                    };
+                    (error, left) = (error.max(e.abs()), left.max(z.scaled_expansion()));
+                    assert_eq!(z.cells(h) < MIN_CELLS, cells < MIN_CELLS, "{spin:?}, {cells} cells: {}", z.cells(h));
+                    assert!(cells < MIN_CELLS || !z.keeps_expansion(), "{spin:?}, {cells} cells");
+                }
+                println!("spin {spin:?}, {cells} cells: M_irr wrong by {error:.1e}, largest expansion x 2 M_irr {left:.1e}, not found {lost} of 3");
+                assert!(cells < MIN_CELLS || (lost == 0 && error < 1e-2), "{spin:?}, {cells} cells: {error}");
+                assert!(cells < 8.0 || error < 1e-3, "{spin:?}, {cells} cells: {error}");
+            }
+        }
+        // the surface that is found where the horizon has 2.7 cells is another one, and says so
+        let (z, _, error) = coarse(None, 2.7, [0.5; 3]).unwrap();
+        assert!(z.keeps_expansion() && z.mean_radius < 0.4 && error.abs() > 5e-3, "{} {} {error}", z.scaled_expansion(), z.mean_radius);
+    }
+
+    /// A common horizon that is not far from round is not taken for a bad surface.
+    #[test]
+    fn a_common_horizon_keeps_no_large_expansion() {
+        let h = 0.05;
+        let c = [0.31 * h, 0.27 * h, 0.23 * h];
+        let p = [0.2, -0.2].map(|z| [c[0], c[1], c[2] + z]);
+        let mut g = Z4cGrid::new(49, h, Z4cBoundary::Sommerfeld);
+        g.fill_from_adm(brill_lindquist(p.iter().map(|&position| Puncture { mass: 0.5, position }).collect(), InitialLapse::One));
+        let z = find_common_horizon(&g, c, &p, 1.0, &HorizonSettings { l_max: 6, n_theta: 14, tol: 1e-7, ..Default::default() }).unwrap();
+        println!("common horizon at separation 0.4: {:.1} cells, largest expansion x 2 M_irr {:.1e}", z.cells(h), z.scaled_expansion());
+        assert!(!z.keeps_expansion());
     }
 }
