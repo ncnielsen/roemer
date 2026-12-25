@@ -20,7 +20,7 @@ a test that did not skip itself on a computer without a card (repaired in 2669d9
 | Golden runs on the card (public name: regression tests) | `cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | 22 / 0 / 0 | 23 passed, 0 failed (24 December, 71238d3d); 1178 s |
 | Run files on both devices | `cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1` | RTX 4090 | 6 / 0 / 0 | 6 passed, 0 failed (24 December, 71238d3d); 344 s |
 | **New:** Options on the card | `cargo test --release -p numerical-relativity-gpu --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1` | RTX 4090 | – | 24 December, 71238d3d: constraints and Ricci term 19 passed (1588 s); χ floor 1 passed (19 s); dissipation's weight 2 passed, **10 failed**, see below. That file again with the repaired test, 068228bf, done on 25 December at 02:47:23: 12 of 12 passed (829 s) |
-| Release integration test | `benchmarks/regression/run.sh` | RTX 4090 | 37 of 37 quantities | 24 December: 34 of 37, the three of section 2 outside their predictions, nothing recorded. Since 25 December, 03:18, again with the three new references, on the branch `propose/references-0.15` (666e3fc9) only: TO FILL |
+| Release integration test | `benchmarks/regression/run.sh` | RTX 4090 | 37 of 37 quantities | 24 December: 34 of 37, the three of section 2 outside their predictions, nothing recorded. Since 25 December, 03:18, again with the three new references (666e3fc9): **37 of 37**, exit status 0 at 07:25, 14654 s; log `benchmarks/regression/logs/release_0.15.0.log` |
 | Python packages | `python -m pytest python/tests` | laptop | 17 / 0 / 0 | TO FILL on the release commit. On 25 December, built from this branch (the code of b13a2212): both packages built (the wheel for `manylinux_2_28`, see below), `twine check` passed, both installed in a new environment and imported, both say 0.15.0; 20 / 0 / 0 |
 | GPU suite on an AMD card | all test programs of the GPU crate; then each left-out test by itself | RX 9070 XT | 156 / 0 / 0 | **377 / 0 / 0** on c144b06e: 343 in the suite (24 December, 16:19 to 18:38), and the 34 it leaves out, one after another (22:23 to 00:17) |
 | **New:** long tests of the processor | those that the processor suite leaves out and that a merge needs | Ryzen 9 7950X3D | – | 22 of 22 passed (71238d3d, done on 24 December at 21:03) |
@@ -66,14 +66,14 @@ a test that did not skip itself on a computer without a card (repaired in 2669d9
   - **The Author's decision (D102, 25 December, 04:44): yes,** the three references are recorded for 0.15 if the integration test passes with them. Before it, D100 (24 December, 18:26) was: if the run with the metric on r = 10 explains the third number, all three are recorded; if not, the release waits. That check missed, so D100 does not allow the recording, and the blind check does not replace the Author's answer.
     Until the test has passed, the three new references stand only on `propose/references-0.15` (666e3fc9). The integration test runs there meanwhile, so that no time is lost.
 - **If the test passes,** the log of the run on `propose/references-0.15` goes into the record. The other 34 quantities must meet their references in both runs.
-- Quantities within tolerance in that run: TO FILL of 37.
+- Quantities within tolerance in that run: **37 of 37** (07:25). The three new references came out again to the last bit; of our own stored numbers only four of `r1` differ at all, by at most 2e-6 of their value.
 
 ## 3. The lists of the interface
 
 | Check | Command | Result |
 |---|---|---|
-| Lists of run files, program, formats, Python, Rust items | `python3 tools/stable-interface/inventory.py --check --rust` (the compiler of `tools/stable-interface/recorded/compiler.txt`) | TO FILL |
-| The core and the facade without `internals` | the job "Without the feature internals" of the automatic checks | TO FILL |
+| Lists of run files, program, formats, Python, Rust items | `python3 tools/stable-interface/inventory.py --check --rust` (the compiler of `tools/stable-interface/recorded/compiler.txt`) | 25 December, on the release branch: all five lists as recorded, exit status 0 |
+| The core and the facade without `internals` | the job "Without the feature internals" of the automatic checks | runs on the tag |
 
 They are not in the record: its tool reads logs of `cargo test`, of pytest and of the integration test. Their result goes into the release gate.
 
@@ -93,7 +93,7 @@ RTX 4090 in the first computer, RX 9070 XT in the second, a network cable betwee
 
 All times are rough: the first computer's processor was busy with other work.
 **Open:** 289³ on the RX 9070 XT alone; the peak memory of 289³ in blocks (17.19 GB is calculated); times with both computers idle; `roemer assist --again` after a pulled cable (tested with a stand-in).
-**On the release commit:** one run on both computers against the RTX 4090 alone (N-r2's file): TO FILL. Without it the release says that the comparison was made on 40be1a0d and b1199900.
+**On the release commit:** one run on both computers against the RTX 4090 alone (N-r2's file), 25 December 07:25 to 07:29, both programs built from b13a2212: **0 values differ.** The final checkpoints (1.18 GB) differ in 8 bytes, the time in the header and the checksum; the 7 data sets of the output are equal. The boxes merged at t = 0.5. Whole runs: 57 s alone, 52 s on both, both computers busy with other work.
 **Not run on real cards at all:** several cards in one computer, and stars, boson and Proca stars, light and cosmology on several cards.
 
 ## 5. Checks against papers
@@ -134,7 +134,7 @@ The judged runs were made with 40c33a5c. All 138 were made again with the candid
 
 On the website: other codes 2 (1 passed, 1 failed), all checks 111 in place of 110.
 
-Others by the day of the release: TO FILL.
+No others by the day of the release.
 
 ## 6. Commands for the record
 

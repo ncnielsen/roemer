@@ -1,7 +1,7 @@
 {
  "_about": "The one source of the table 'evolver × strategy' on the website's Scalability page and in the guide (D57). status: 'works today' only with a test that shows it (test); 'planned' and 'research' name a roadmap item (item) and its proposed version; 'not useful' says why in the note. partly: true = works for part of the row, see the note. implemented: true = the code is there but no test on this hardware shows it. AMD: tested on a Radeon RX 9070 XT, 23 December 2026 (0.14). Two computers: an RTX 4090 and an RX 9070 XT over a cable, 23 and 24 December 2026 (plan_multi_gpu.md, 4k and 4u). Versions are proposals until the Author decides. agent_hours: [low, high], without computing on cards. Evidence and reasons: plan_scaling_matrix.md.",
- "as_of": "2026-12-24",
- "code": "text/release-0.15 (from integration/interface-0.15 at 25378b9a)",
+ "as_of": "2026-12-25",
+ "code": "release/0.15.0",
  "statuses": [
   "works today",
   "planned",
