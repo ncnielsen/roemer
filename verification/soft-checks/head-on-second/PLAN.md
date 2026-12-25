@@ -59,3 +59,16 @@ The start of the record is cut as in the first judgement; what is left of the in
 
 The judge was tried on a made-up wave with exactly the published energy (`tools/test_judge.py`): b gives it to 0.01 %; a gives 1.3 % too little, because the
 time integration holds back the lowest frequencies. The size of this for the real wave is not known; it is not corrected for.
+
+## 5. Run A, 25 December 2026, 20:20: not repeated, looked into, and the other runs go on
+
+With the old tool A gives **1.0519**, not 1.0821 ± 0.005, so the queue stopped as section 2 says. The changes since 0.13 were looked into before any other run was started:
+
+- **The evolution is the same.** The paths of both holes and every number of the final horizon agree with the first judgement's file to rounding, processor with 0.13.0 against card with 0.15.
+- **Only Ψ₄ differs, by one factor per sphere:** 0.942, 0.948, 0.953, 0.958 and 0.961 at r = 25, 30, 35, 40 and 45; what is left after the factor is 0.4 to 0.05 % of the wave. This is the repair of 0.15 (angular vectors
+  of unit length in the grid's metric), and the factors at r = 30 and 45 fit those the CHANGELOG gives for an evolved binary at 30 and 50 M. The condition of section 2 was written without thinking of this repair: my mistake.
+- **A correction to the first judgement's report.** It says that the repair of Ψ₄ does not explain anything of the 8 %, because the formula (1 + M/2r)⁴ gives 1.082 again. With the repair itself the number is 1.052: the formula, which holds
+  in other coordinates, over-corrects most at the smallest sphere, and the straight line to infinity turns that into a larger value. About 3 of the 8 points came from Ψ₄. **The check stays failed:** 1.052 is still outside 3 %.
+
+Nothing is changed in the criteria of sections 2 and 3, the run files or the judge. B and C are compared with this A, which was made by the same program, so the causes can still be told apart; `judge.py --causes` will print that A does
+not repeat 1.082, which is the statement above. What B and C are now asked to explain is 5 %, not 8.
