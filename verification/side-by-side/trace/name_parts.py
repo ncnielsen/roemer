@@ -25,15 +25,52 @@ PARTS = {
     "lapse_power": (0.01, "power of the lapse in the slicing (1 is 1+log)", lambda s, x: 1 + x),
     "lapse_advection": (0.1, "advection of the lapse", lambda s, x: 1 + x),
     "shift_advection": (0.1, "advection of the shift", lambda s, x: 1 + x),
-    "rk3": (None, "time integration of third order", lambda s, x: 3),
-    "rk2": (None, "time integration of second order", lambda s, x: 2),
 }
+# Time integration is one kind of setting with several forms: the methods in use, by their tables (rows from the second on, then the weights). Sources: PLAN_FORMS.md
+FORMS = {
+    "rk3 Kutta": [[1 / 2], [-1, 2], [1 / 6, 2 / 3, 1 / 6]],
+    "rk3 Heun": [[1 / 3], [0, 2 / 3], [1 / 4, 0, 3 / 4]],
+    "rk3 Ralston": [[1 / 2], [0, 3 / 4], [2 / 9, 1 / 3, 4 / 9]],
+    "rk3 Shu-Osher": [[1], [1 / 4, 1 / 4], [1 / 6, 1 / 6, 2 / 3]],
+    "rk3 SSP(4,3)": [[1 / 2], [1 / 2, 1 / 2], [1 / 6, 1 / 6, 1 / 6], [1 / 6, 1 / 6, 1 / 6, 1 / 2]],
+    "rk2 midpoint": [[1 / 2], [0, 1]],
+    "rk2 Heun": [[1], [1 / 2, 1 / 2]],
+    "rk2 Ralston": [[2 / 3], [1 / 4, 3 / 4]],
+}
+CLASSICAL = [[1 / 2], [0, 1 / 2], [0, 0, 1], [1 / 6, 1 / 3, 1 / 3, 1 / 6]]
+# Any other method of that order: its error is a sum of four terms (order 3) or two (order 2), so a mixture of the classical method and as many
+# others with free weights, which is again a method of that order, does what it does.
+FREE = {"rk3 other": ("rk3 Kutta", "rk3 Heun", "rk3 Ralston", "rk3 SSP(4,3)"), "rk2 other": ("rk2 midpoint", "rk2 Heun")}
+ALL = [*PARTS, *FORMS]
+ORDER = {"rk3": "third", "rk2": "second"}
 STEPS = (1, 2, 5, 10, 20)
 MEAN, WORST, APART = 0.05, 0.10, 3.0                 # what one or two parts may leave; how much worse the next best must be
 START = 1e-13                                        # of a field's size: a start that differs by more is another start
 SHOWS = 1e-12                                        # above this a difference counts, whatever its shape
 SURE = 0.3                                           # a further part is sure to be noticed if somewhere it makes this share of the difference
+WEIGHT = 15.0                                        # the largest weight of a listed method in a mixture that is still taken for a method in time
 MATTERS = 0.05                                       # what a second part must take away from the mean
+
+
+def kind(n):
+    """A setting itself, or the order of a method in time."""
+    return n.split()[0]
+
+
+def kinds(r):
+    return {kind(n) for n in r["parts"]}
+
+
+def mixture(weights):
+    """One table for the classical method and others, each with its weight: their stages side by side."""
+    if list(weights.values()) == [1.0]:
+        return FORMS[list(weights)[0]]
+    rows, last = [], []
+    for table, w in [(CLASSICAL, 1 - sum(weights.values())), *((FORMS[n], w) for n, w in weights.items())]:
+        there = len(rows)
+        rows += [[0.0] * there + list(r) for r in ([], *table[:-1])]
+        last += [w * b for b in table[-1]]
+    return [*rows[1:], last]
 
 
 class Model:
@@ -49,7 +86,10 @@ class Model:
         key = tuple(sorted((k, v) for k, v in x.items() if v != 0))
         if key not in self.known:
             shutil.rmtree(self.work, ignore_errors=True)
-            words = ["plant=" + ":".join(["parts"] + [f"{k}:{float(v)!r}" for k, v in key])]
+            words = ["plant=" + ":".join(["parts"] + [f"{k}:{float(v)!r}" for k, v in key if k in PARTS])]
+            weights = {k: v for k, v in key if k in FORMS}
+            if weights:
+                words.append("method=" + ";".join(",".join(repr(float(v)) for v in r) for r in mixture(weights)))
             done = subprocess.run([self.program, "evolve", self.work, f"from={self.start}", f"dt={self.dt!r}", f"t_end={self.steps[-1] * self.dt!r}", f"trace_free={int(self.trace_free)}", *words],
                                   env=self.env, capture_output=True, text=True)
             if done.returncode:
@@ -93,31 +133,41 @@ class Fit:
         return np.linalg.lstsq(a, (y[self.live] * w).ravel(), rcond=None)[0]
 
     def solve(self, names, rounds=4):
-        """The numbers of these parts by repeated straight lines, each from Roemer's own run at the last ones."""
-        fixed = {n: 1.0 for n in names if PARTS[n][0] is None}
-        free = [n for n in names if n not in fixed]
-        x = {**fixed, **{n: 0.0 for n in free}}
+        """The numbers of these parts by repeated straight lines, each from Roemer's own run at the last ones.
+        NAMES: settings (one number each), methods in time (no number) and "other" methods (a weight for each of the mixture)."""
+        x = {n: 1.0 for n in names if n in FORMS}
+        free = [m for n in names if n not in FORMS for m in FREE.get(n, (n,))]
+        width = {n: PARTS[n][0] if n in PARTS else 1.0 for n in free}
+        x.update({n: 0.0 for n in free})
         for _ in range(rounds if free else 0):
             here = self.model.effect(x)
-            columns = [(self.model.effect({**x, n: x[n] + PARTS[n][0]}) - here) / PARTS[n][0] for n in free]
+            # (a method's weight acts in a straight line: its effect is the method's own)
+            columns = [self.model.effect({n: 1.0}) if n in FORMS else (self.model.effect({**x, n: x[n] + width[n]}) - here) / width[n] for n in free]
             if any(not np.abs(c[self.live]).any() for c in columns):
                 break
             step = self.line(columns, self.y - here)
-            x.update({n: float(np.clip(x[n] + s, -20, 20)) for n, s in zip(free, step)})
+            x.update({n: float(np.clip(x[n] + s, *((-20, 20) if n in PARTS else (-2 * WEIGHT, 2 * WEIGHT)))) for n, s in zip(free, step)})
             if all(abs(s) <= 1e-6 * max(abs(x[n]), 1e-6) for n, s in zip(free, step)):
                 break
         mean, worst = self.left(self.model.effect(x))
-        return {"parts": x, "mean": mean, "worst": worst}
+        if any(abs(x[n]) > WEIGHT for n in free if n in FORMS):     # no method in use: the mixture stands in for something else
+            mean = worst = np.inf
+        return {"parts": {n: x.get(n, 1.0) for n in names}, "mean": mean, "worst": worst, **({"weights": {n: x[n] for n in free if n in FORMS}} if any(n in FREE for n in names) else {})}
 
 
-def hints(fit, best):
+def hints(fit, best, unit):
     """Further parts under the ones that are named, one after the other, at most three: each must take away two thirds of what is left before it,
-    and twice as much as any other."""
+    and twice as much as any other kind."""
     out = []
     while best["mean"] >= 1e-4 and len(out) < 3:
-        there = [n for n in best["parts"] if PARTS[n][0] is None]
-        more = sorted((fit.solve([*best["parts"], n]) for n in PARTS if n not in best["parts"] and not (there and PARTS[n][0] is None)), key=lambda r: r["mean"])
-        if not (more[0]["mean"] <= best["mean"] / 3 and more[1]["mean"] >= 2 * more[0]["mean"]):
+        timed = any(n in FORMS for n in best["parts"])
+        here = fit.model.effect(best["parts"])
+        add = [n for n in ALL if n not in best["parts"] and not (timed and n in FORMS)]
+        add.sort(key=lambda n: fit.left(here + (unit[n] if n in FORMS else fit.line([unit[n]], fit.y - here)[0] * unit[n]))[0])
+        few = [n for n in add if kind(n) in list(dict.fromkeys(map(kind, add)))[:3]]      # the three best kinds by a straight line
+        more = sorted((fit.solve([*best["parts"], n]) for n in few), key=lambda r: r["mean"])
+        others = [r for r in more if kinds(r) != kinds(more[0])]
+        if not (more[0]["mean"] <= best["mean"] / 3 and others[0]["mean"] >= 2 * more[0]["mean"]):
             break
         out.append(next(n for n in more[0]["parts"] if n not in best["parts"]))
         best = more[0]
@@ -125,9 +175,57 @@ def hints(fit, best):
 
 
 def hidden(fit, best, unit):
-    """For each part that is not named: how large its number could be without being noticed."""
+    """For each kind that is not named: how large its number could be without being noticed."""
     share = lambda n: float((np.sqrt((unit[n]**2).mean(-1))[fit.live] / fit.rms[fit.live]).max())
-    return {n: SURE / max(share(n), 1e-300) for n in PARTS if n not in best["parts"]}
+    out = {}
+    for n in ALL:
+        if kind(n) not in kinds(best):
+            out[kind(n)] = min(out.get(kind(n), np.inf), SURE / max(share(n), 1e-300))
+    return out
+
+
+def good(r):
+    return r["mean"] <= MEAN and r["worst"] <= WORST
+
+
+def close(best, others):
+    """Those of the others that do nearly as well."""
+    return [r for r in others if r is not best and r["mean"] <= APART * max(best["mean"], MEAN / APART)]
+
+
+def decide(ones, twos, frees, free_twos):
+    """The answer, from what is left by one part, by two, by an unlisted method in time, and by that with one part."""
+    no = lambda text: {"answer": "not decided", "text": text}
+
+    def yes(best, rivals):
+        forms = sorted({n for r in [best, *rivals] for n in r["parts"] if n in FORMS})
+        return {"answer": "one part" if len(best["parts"]) == 1 else "two parts", "parts": best["parts"], "forms": forms, "best": best}
+
+    def needed(best, alone):
+        return min(r["mean"] for r in alone if set(r["parts"]) < set(best["parts"])) - best["mean"] >= MATTERS
+
+    one = ones[0]
+    if good(one):
+        rivals = close(one, ones)
+        return no("two single parts do nearly as well") if any(kinds(r) != kinds(one) for r in rivals) else yes(one, rivals)
+    two, free = twos[0], frees[0]
+    if good(two) and good(free):
+        if two["mean"] > free["mean"] / APART and free["mean"] > two["mean"] / APART:
+            return no("two parts, and one unlisted method in time, do nearly as well")
+        two, free = (two, None) if two["mean"] <= free["mean"] else (None, free)
+    if free and good(free):
+        return no("unlisted methods in time of two orders do nearly as well") if close(free, frees) else yes(free, [])
+    if two and good(two):
+        rivals = close(two, twos)
+        if any(kinds(r) != kinds(two) for r in rivals):
+            return no("two pairs do nearly as well")
+        return yes(two, rivals) if needed(two, ones) else no("one part leaves too much, and a second takes too little of it away")
+    both = free_twos[0]
+    if good(both):
+        if close(both, free_twos) or close(both, twos):
+            return no("two pairs do nearly as well")
+        return yes(both, []) if needed(both, [*ones, *frees]) else no("one part leaves too much, and a second takes too little of it away")
+    return no("no part of the list and no pair of them gives the difference: something that is not in the list, or more than two")
 
 
 def name(program, a, b, work):
@@ -167,35 +265,38 @@ def name(program, a, b, work):
     out["live"] = sorted({f for k in range(len(steps)) for f, on in zip(names, fit.live[k]) if on})
     if not fit.live.any():
         least = {}
-        for n, (h, _, _) in PARTS.items():
+        for n in ALL:
+            h = PARTS[n][0] if n in PARTS else 1.0
             e = model.effect({n: h or 1.0}) / (h or 1.0)
             least[n] = float(1 / max((np.sqrt((e**2).mean(-1)) / np.maximum(5 * fit.noise, 1e-16 * size)).max(), 1e-300))
         return {**out, "answer": "nothing", "text": "only rounding", "least": least}
-    ones = sorted((fit.solve([n]) for n in PARTS), key=lambda r: r["mean"])
-    unit = {n: model.effect({n: (h if h and h < 1 else 1.0)}) / (h if h and h < 1 else 1.0) for n, (h, _, _) in PARTS.items()}
-    rough = []
-    for pair in itertools.combinations(PARTS, 2):
-        if all(PARTS[n][0] is None for n in pair):
-            continue
-        fixed = sum((unit[n] for n in pair if PARTS[n][0] is None), 0 * y)
-        free = [n for n in pair if PARTS[n][0] is not None]
-        c = fit.line([unit[n] for n in free], y - fixed)
-        rough.append((fit.left(fixed + sum(v * unit[n] for v, n in zip(c, free)))[0], pair))
-    twos = sorted((fit.solve(pair) for _, pair in sorted(rough)[:8]), key=lambda r: r["mean"])
-    out.update(ones=ones[:4], twos=twos[:4])
-    good = lambda r: r["mean"] <= MEAN and r["worst"] <= WORST
-    if good(ones[0]):
-        if ones[1]["mean"] > APART * max(ones[0]["mean"], MEAN / APART):
-            return {**out, "answer": "one part", "parts": ones[0]["parts"], "hint": hints(fit, ones[0]), "hidden": hidden(fit, ones[0], unit)}
-        return {**out, "answer": "not decided", "text": "two single parts do nearly as well"}
-    if good(twos[0]):
-        rest = min(r["mean"] for r in ones if list(r["parts"])[0] in twos[0]["parts"])
-        if twos[1]["mean"] <= APART * max(twos[0]["mean"], MEAN / APART):
-            return {**out, "answer": "not decided", "text": "two pairs do nearly as well"}
-        if rest - twos[0]["mean"] < MATTERS:
-            return {**out, "answer": "not decided", "text": "one part leaves too much, and a second takes too little of it away"}
-        return {**out, "answer": "two parts", "parts": twos[0]["parts"], "hint": hints(fit, twos[0]), "hidden": hidden(fit, twos[0], unit)}
-    return {**out, "answer": "not decided", "text": "no part of the list and no pair of them gives the difference: something that is not in the list, or more than two"}
+    ones = sorted((fit.solve([n]) for n in ALL), key=lambda r: r["mean"])
+    width = {n: min(PARTS[n][0], 1.0) if n in PARTS else 1.0 for n in ALL}
+    unit = {n: model.effect({n: h}) / h for n, h in width.items()}
+
+    def rough(pair):
+        fixed = sum((unit[n] for n in pair if n in FORMS), 0 * y)
+        columns = [unit[m] for n in pair if n not in FORMS for m in FREE.get(n, (n,))]
+        c = fit.line(columns, y - fixed)
+        return fit.left(fixed + sum(v * u for v, u in zip(c, columns)))[0]
+
+    def best(pairs, many):
+        return sorted((fit.solve(p) for _, p in sorted((rough(p), p) for p in pairs)[:many]), key=lambda r: r["mean"])
+
+    out["ones"], twos, frees, free_twos = ones[:4], None, None, None
+    if not good(ones[0]):                                          # what is more than one part is looked for only then
+        twos = best([p for p in itertools.combinations(ALL, 2) if p[0] in PARTS], 8)
+        frees = best([(n,) for n in FREE], 2)
+        out.update(twos=twos[:4], frees=frees)
+        if not (good(twos[0]) or good(frees[0])):
+            free_twos = best(list(itertools.product(PARTS, FREE)), 3)
+            out.update(free_twos=free_twos)
+    r = decide(ones, twos, frees, free_twos)
+    if "best" in r:
+        named = r.pop("best")
+        r["hidden"] = hidden(fit, named, unit)
+        r["hint"] = None if "weights" in named else hints(fit, named, unit)
+    return {**out, **r}
 
 
 def largest_trace(v, fields):
@@ -204,21 +305,31 @@ def largest_trace(v, fields):
 
 
 def page(r, settings):
-    value = lambda n, x: f"{n} ({PARTS[n][1]}): " + (f"x = {x:+.5g}, value {PARTS[n][2](settings, x):.6g}" if PARTS[n][0] else f"order {PARTS[n][2](settings, x)}")
+    def value(n, x):
+        if n in PARTS:
+            return f"{n} ({PARTS[n][1]}): x = {x:+.5g}, value {PARTS[n][2](settings, x):.6g}"
+        order = f"time integration of {ORDER[kind(n)]} order"
+        same = [m for m in r.get("forms", []) if kind(m) == kind(n)]
+        if len(r["parts"]) == 2:
+            return f"{order}, form not certain beside another setting" + ("" if n in FREE else f" (nearest: {', '.join(m.split(' ', 1)[1] for m in same)})")
+        if n in FREE:
+            return f"{order}, another form than the listed ones"
+        return f"{order}, " + (f"form {n.split(' ', 1)[1]}, or one that does the same" if len(same) < 2 else "form not told apart: " + ", ".join(m.split(" ", 1)[1] for m in same) + ", or one like them")
+
     out = [f"ANSWER  {r['answer']}" + (f": {r['text']}" if r.get("text") else "")]
     out += [f"        {value(n, x)}" for n, x in r.get("parts", {}).items()]
     if r.get("hint"):
-        out += [f"HINT    further, smaller, not counted in the answer: {value(n, x)}" for n, x in r["hint"]["parts"].items()] + [f"        with this {100 * r['hint']['mean']:.2g} % is left"]
+        out += [f"HINT    further, smaller, not counted in the answer: {value(n, x) if n in PARTS else 'time integration of ' + ORDER[kind(n)] + ' order, form not certain'}" for n, x in r["hint"]["parts"].items()] + [f"        with this {100 * r['hint']['mean']:.2g} % is left"]
     if "hidden" in r:
-        out += ["Could be there unnoticed, |x| up to: " + "; ".join(f"{n} {v:.2g}" if PARTS[n][0] else f"{n} {'yes' if v >= 1 else 'no'}" for n, v in r["hidden"].items())]
+        out += ["Could be there unnoticed, |x| up to: " + "; ".join(f"{n} {v:.2g}" if n in PARTS else f"{n} {'yes' if v >= 1 else 'no'}" for n, v in r["hidden"].items())]
     if "largest" in r:
         out += ["", f"Largest difference {r['largest']:.3g} of the field's size; A against Roemer {r['gap']:.3g}; trace of At in A {r['trace']:.1e}, so Roemer's is {'taken out after every step' if r['trace'] < 1e-14 else 'left'}",
                 f"Fields above rounding: {', '.join(r['live']) or 'none'}"]
     if "least" in r:
         out += ["What would have been seen, |x| above: " + "; ".join(f"{n} {v:.1g}" for n, v in r["least"].items())]
-    for title, k in (("One part", "ones"), ("Two parts", "twos")):
-        if k in r:
-            out += [f"{title}, what is left (mean, largest):"] + [f"  {100 * q['mean']:7.3g} % {100 * q['worst']:7.3g} %  " + ", ".join(f"{n} {x:+.4g}" for n, x in q["parts"].items()) for q in r[k]]
+    for title, k in (("One part", "ones"), ("An unlisted method in time", "frees"), ("Two parts", "twos"), ("One part and an unlisted method in time", "free_twos")):
+        if r.get(k):
+            out += [f"{title}, what is left (mean, largest):"] + [f"  {100 * q['mean']:7.3g} % {100 * q['worst']:7.3g} %  " + ", ".join(f"{n} {x:+.4g}" if n in PARTS else n for n, x in q["parts"].items()) for q in r[k]]
     return out
 
 

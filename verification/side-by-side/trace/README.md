@@ -10,8 +10,24 @@
 | `look_known_planted.py` | what was looked at after the first answer on another code |
 | `prove.py`, `blind.py` | the proof of PLAN.md and the blind one of PLAN_BLIND.md |
 | `read_einstein_toolkit.py`, `test_reader.py` | reads that code's one-dimensional ASCII output (a line along x, periodic); its tests |
-| `name_parts.py`, `try_parts.py` | which *setting* parts two runs of another code: none, one, two; the rule in [RULE.md](RULE.md), its proofs in [PLAN_PARTS.md](PLAN_PARTS.md) |
+| `name_parts.py`, `try_parts.py` | which *setting* parts two runs of another code: none, one, two; the rule in [RULE.md](RULE.md), its proofs in [PLAN_PARTS.md](PLAN_PARTS.md) and [PLAN_FORMS.md](PLAN_FORMS.md) |
+| `test_name_parts.py` | the tables of the methods in time against the conditions for their order |
+| `look_hidden2_forms.py` | what was looked at after the second hidden trial |
 | `step_terms.py` | for a code that writes states but no rates: the effect of each term on k whole steps, for `tracer.py rates` |
+
+## What it can do today
+
+- **It says when and where two codes part,** how the difference grows and, for vacuum, in which part of the equations. That passed a blind proof with Roemer against itself, 31 of 31.
+- **It names a cause only inside its own 5 %:** Roemer's own run with that setting must give the difference between the two runs to 5 % in the mean. Otherwise the answer is "not decided". It then lists the nearest ones, and those are not an answer.
+- **In the other code it has not yet found a hidden setting. Both hidden trials were missed:**
+
+| Hidden in the other code | Answer | |
+|---|---|---|
+| dissipation 0.0102 in place of 0.02 | not named; the value was found afterwards | missed ([RESULTS_READ_ET.md](RESULTS_READ_ET.md)) |
+| time integration of order 3 in place of 4 | not decided, with the right one nearest | missed ([RESULTS_PARTS.md](RESULTS_PARTS.md)) |
+
+  In neither did it name a wrong cause.
+- **It may be used so for the star at rest:** to say when and where the codes part, and to list what could be behind it. A cause it names there is a lead that a run must confirm. The naming of settings and the split by terms are made for vacuum; a star's matter has not been tried.
 
 ## Use
 
