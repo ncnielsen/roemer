@@ -8,7 +8,7 @@ Companion files of the same day: `REVIEW_2026-12-24_code.md` and `REVIEW_2026-12
 1. **Nothing in this file is approved. Do not change the website, its data files, its build script or the guide without asking the Author first.** Ask per ID (W-1, W-2, …). An ID the Author has not accepted by name is rejected. Silence is a rejection.
 2. The review was made read-only; the only file it created is this one. Nothing was built and nothing was deployed. Deploying is the Author's, always.
 3. The texts proposed here (§2) are proposals for the Author's own voice. Do not put them on the site as they stand; show them to the Author, who decides the words.
-4. Re-check before acting. The site was read at commit **fc7a0a8 of the website repository (23 December 2026, "Release 0.14.0")**, in a scratch clone; places are `file:line` in that commit. The Author's own clone was older (18 December) and was not touched. The live site was not fetched, so nothing here is a statement about what is served.
+4. Re-check before acting. The site was read at commit **5ac8bcc of the website repository (23 December 2026, "Release 0.14.0")**, in a scratch clone; places are `file:line` in that commit. The Author's own clone was older (18 December) and was not touched. The live site was not fetched, so nothing here is a statement about what is served.
 5. Marks: **[checked]** I read the place; **[reported]** a reader agent read it and I did not. Counts made by a reader are the reader's.
 6. The site's own rule stands and this review is built on it: "One source for every piece of information" (the site's `README.md`). Most findings below are places where that rule is not yet kept.
 7. The judge is the Author's: **simplicity, with enough detail to be scientifically valid.** Where the two pull apart, validity wins, and the detail goes one click down, not away.
@@ -274,7 +274,7 @@ Steps 1 and 2 change no structure and remove every place where a careful reader 
 
 ## 9. Yesterday's IDs
 
-| Yesterday | State at fc7a0a8 |
+| Yesterday | State at 5ac8bcc |
 |---|---|
 | WEB-1 one generated verification table | generated now (build/build.py:1200); three tallies remain: W-8 |
 | WEB-2 one test count | open: W-7 |

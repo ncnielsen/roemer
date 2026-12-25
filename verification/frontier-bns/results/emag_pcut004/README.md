@@ -1,6 +1,6 @@
 # Magnetised star at rest with p_cut = 0.04
 
-Run on 20 December 2026 on a rented RTX 4090 (program a831923), run files `runs/emag_star_{coarse,medium}_pcut004.toml`:
+Run on 20 December 2026 on a rented RTX 4090 (program 0cb64f7), run files `runs/emag_star_{coarse,medium}_pcut004.toml`:
 the star of `emag_star_*.toml` with the field's cut-off at 0.04 of the central pressure instead of 0.4. Stopped by us
 once they had covered what the condition below needs (coarse at t = 624, medium at t = 509).
 
