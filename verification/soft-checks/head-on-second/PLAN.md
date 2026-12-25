@@ -86,3 +86,22 @@ not repeat 1.082, which is the statement above. What B and C are now asked to ex
 - **Predictions:** B was expected to move the energy by 0.01 to 0.05: wrong. C by less than 0.02: right. C was expected to repair the mass of the hole: only in part, it still falls and rises by 0.9 %.
 - **What is left is the third suspect, the spheres.** Not judged, reported: the same record of A gives 1.061 with all five spheres, 1.123 with the inner three and 1.147 with the outer three; B gives 1.055, 1.084 and 1.079. So where the spheres
   lie and how the line is drawn moves the result by several times the 0.02, and the far boundary makes this scatter smaller. The runs of section 3 have farther spheres and the extraction at infinity.
+
+## 7. The verdict, 25 December, 23:24: not resolved, which is not a pass
+
+[results/verdict.txt](results/verdict.txt), judged once by `tools/judge.py` as committed; figure [results/verdict.png](results/verdict.png).
+
+| | Result | |
+|---|---|---|
+| a | 1.0502 of the published energy; its own error by the paper's estimate is 169 % | not judged, as predicted |
+| b | 1.3564 from the worldtube at r = 60 (fine); 1.8700 in the coarse run, 1.4961 from r = 40 | **outside, and not resolved** |
+| c | no horizon found at any of the 21 outputs from t = 100 to 180 | **missed** |
+
+**Why, looked at after the verdict; it changes nothing in it** ([results/after_the_verdict.txt](results/after_the_verdict.txt)):
+
+- **b is spoilt by noise.** Of the 1.3564 the wave itself (l = 2) is 1.043; l = 3, which vanishes by symmetry, gives 0.056 and l = 4 0.258, and they change wildly with the spacing and the sphere. `roemer cce` said so: the modes above l = 4 hold up to 12 times the energy of the rest. The spacing at the spheres is 1 M (fine), which is too wide for the small high modes, and the criterion summed l = 2 to 4.
+- **The wave itself carries too much in every reading:** l = 2 alone gives 1.043 (r = 60) and 1.072 (r = 40) in the fine run, 1.049 and 1.052 in the coarse one; the line through the spheres 1.050. So the excess of about 5 % is neither the edge, nor the spacing at the holes, nor the way to infinity. Its cause is not known.
+- **c is a mistake in my run files.** The horizon was read on level 4 with a spacing of 0.5, 2.7 cells to its radius of 1.3. A hole at rest of known mass (`results/one_hole.toml`), read in the same way: at 2.7 cells to the radius no horizon is found; at 5.3 the mass is right to 3·10⁻⁴, at 10.7 to 2·10⁻⁵. **The final masses of the first judgement and of A, B and C (0.6 to 2 % too light) were read at the same 2.7 cells and say nothing about the evolution** until read again on a finer level. The program reported these masses without a word, with an expansion of 0.6 left on a surface where it should vanish.
+- *Predictions:* b within 3 %: wrong. c inside in the fine run: wrong. a not judged: right.
+
+**No third judgement without a new plan** (section 4). What comes first is the same collision beside another code (`side-by-side/head-on`, D109); its runs of ours read the horizon on the levels that resolve it.
