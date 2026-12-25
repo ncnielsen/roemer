@@ -72,3 +72,17 @@ With the old tool A gives **1.0519**, not 1.0821 ± 0.005, so the queue stopped 
 
 Nothing is changed in the criteria of sections 2 and 3, the run files or the judge. B and C are compared with this A, which was made by the same program, so the causes can still be told apart; `judge.py --causes` will print that A does
 not repeat 1.082, which is the statement above. What B and C are now asked to explain is 5 %, not 8.
+
+## 6. The cause, 25 December 2026, 21:25: neither the boundary nor the spacing at the holes
+
+[results/causes.txt](results/causes.txt); energy over the published one, r = 25 to 45, splines. A change counts from 0.02 on.
+
+| Run | Energy | Against A | Irreducible mass of the final hole, t = 100 to 180 (0.99946 expected) |
+|---|---|---|---|
+| A, as before | 1.0607 | | 0.9807 to 0.9859 |
+| B, boundary at 256 M instead of 96 | 1.0551 | −0.006: **does not count** | 0.9807 to 0.9857 |
+| C, spacing at the holes halved | 1.0681 | +0.007: **does not count** | 0.9848 to 0.9937 |
+
+- **Predictions:** B was expected to move the energy by 0.01 to 0.05: wrong. C by less than 0.02: right. C was expected to repair the mass of the hole: only in part, it still falls and rises by 0.9 %.
+- **What is left is the third suspect, the spheres.** Not judged, reported: the same record of A gives 1.061 with all five spheres, 1.123 with the inner three and 1.147 with the outer three; B gives 1.055, 1.084 and 1.079. So where the spheres
+  lie and how the line is drawn moves the result by several times the 0.02, and the far boundary makes this scatter smaller. The runs of section 3 have farther spheres and the extraction at infinity.
