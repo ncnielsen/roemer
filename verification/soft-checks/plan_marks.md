@@ -178,7 +178,7 @@ answer. *Known when written:* order 1: 3.59 % of M = 0.0363 and 0.2554: **both a
 # Amendment, 23 December 2026: a second judgement of checks 5 and 6 on larger grids
 
 Written and committed before the four runs below were started. **The marks are the same**, to the digit. The first judgement of both checks
-(failed, commit 2ae81958) stays on record beside the second, whatever the second says.
+(failed, commit a372e68f) stays on record beside the second, whatever the second says.
 
 ## What changes, and why
 

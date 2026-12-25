@@ -1,6 +1,6 @@
 # Plan: a stable interface at 1.0
 
-Written 23 December 2026 on `plan/stable-interface`, from main at a707933 (0.13.0 plus the unreleased 0.14 work). A review and a plan: no code of the
+Written 23 December 2026 on `plan/stable-interface`, from main at e652eee (0.13.0 plus the unreleased 0.14 work). A review and a plan: no code of the
 software was changed. **[run]** marks what was tried with a program built from that commit, on the processor, two threads; everything else is read
 from the code at the lines given. Brought into line with decision D65 (the Author, 23 December) and with the first repairs, made for 0.14. The several-GPU work is read on `feat/multi-gpu-all`, `-stars` and `-matter`. Nothing here was tried on a real card.
 

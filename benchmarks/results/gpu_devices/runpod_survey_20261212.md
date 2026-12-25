@@ -1,4 +1,4 @@
-# GPU survey on RunPod, 12 Dec 2026 (commit 7126b56, release 0.4.0)
+# GPU survey on RunPod, 12 Dec 2026 (commit db30de6, release 0.4.0)
 
 `gpu/test_on_cuda.sh` with NR_NVRTC_FROM_PYPI=1 (NVRTC 12.4.127 from PyPI) in the image
 runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04, one card per pod. 16 tests: the GP suite (every result
@@ -46,7 +46,7 @@ Cost of the survey: about $10 (RunPod balance 18.45 → 8.89 including the last 
 new test GR4 (two chains of refinement boxes, followed and merged): 20 tests, bit for bit. Still out of stock on
 RunPod that day: RTX PRO 5000 Blackwell, RTX 3090 Ti, RTX 4080, RTX 3080 Ti, RTX 4070 Ti; the B300 could not be created.
 
-13 December 2026, afternoon (commit 558e1f5, 20 tests incl. GR1-GR4; three pods in parallel, $3.88 in all):
+13 December 2026, afternoon (commit 4b6c299, 20 tests incl. GR1-GR4; three pods in parallel, $3.88 in all):
 | Card | Arch | Result | GP2 ns | GP4 ns | Test time |
 |---|---|---|---|---|---|
 | B300 SXM6 | Blackwell Ultra (10.3), secure cloud $9.29/h | 20/20, bit for bit (NVRTC 12.4: sm_90, translated) | 0.27 | 16.0 | 860 s |
