@@ -67,7 +67,7 @@ Judged once, by the check's own judge ([`blind.txt`](blind.txt); series `series/
 - At h = 0.25 the energy outside passes 10⁻⁶ of E_α at t = 444, 10⁻⁴ at 528 and 10⁻³ at 540. At h = 0.20 it passes 10⁻⁶ at 462 and is at 5.6·10⁻⁵ at the end, still growing.
 - At t = 560 it lies in the outermost cells of the evolved region: 96 % within three cells of the edge at h = 0.25, 98 % within two at 0.20. The edge is at 7.5 and 7.6, the star's radius is 6.42.
 - **The 1.35 M☉ star, which passes, shows the same growth later:** 4·10⁻⁷ and 6·10⁻⁷ at t = 560, from below 10⁻⁸ at t = 510. It passes because the run ends there. Its verdict stays, with this said beside it.
-- In the window of the loss (t = 507) at most 2·10⁻⁵ is outside: the order is not touched by it.
+- ~~In the window of the loss (t = 507) at most 2·10⁻⁵ is outside: the order is not touched by it.~~ **Corrected on 25 December:** that is the value at t = 507. The window is ± 0.25 ms and reaches from t = 458 to 556, where up to 1.0·10⁻² (h = 0.25) and 4.7·10⁻⁵ (0.20) is outside. It lowers the mean at h = 0.25 by 0.0016 and the order from 3.21 to 3.17: little, but not nothing.
 
 **Most likely the known fault of the outer edge** (`PLAN.md`, amendment 4; the CHANGELOG of 0.14 and the guide name it): with `a_outer = "extrapolate"`, the default, waves of the gauge that reach the edge leave a field there. `"gradient"` does not. That was shown for a weak field at h = 0.5, not for this star.
 
@@ -78,3 +78,21 @@ Both runs again with **`EMS_OUTER=gradient` and nothing else changed** (same pro
 - Not shown, if the energy outside passes 10⁻⁶ at either spacing: then something else makes or feeds it, and that is looked for.
 - *Prediction:* outside below 10⁻⁷; loss − work the same to 0.0005.
 - Each run once. **This repairs no verdict:** the blind check with the default setting stays failed. Whether `"gradient"` becomes the default is a question for the Author; it needs a run on a card and one of a binary first.
+
+### Result (25 December 2026, 12:20): the fault of the outer edge is the cause
+
+Judged once; output of the judge in [`blind_gradient.txt`](blind_gradient.txt), series in `series/blind_gradient_h*.csv`.
+
+| with `"gradient"` | predicted | measured | condition | |
+|---|---|---|---|---|
+| energy outside, h = 0.25 | below 10⁻⁷ | **1.5·10⁻¹⁶ of E_α** (default: 1.5·10⁻²) | < 10⁻⁶ | met |
+| energy outside, h = 0.20 | below 10⁻⁷ | **2.2·10⁻¹⁷** (default: 5.6·10⁻⁵) | < 10⁻⁶ | met |
+| loss − work, h = 0.25 | the same to 0.0005 | 0.17292, differs by 0.0016 | < 0.002 | met, **prediction wrong** |
+| loss − work, h = 0.20 | the same to 0.0005 | 0.08445, differs by 0.00001 | < 0.002 | met |
+
+![energy outside the star with both edges](blind_edge.png)
+
+- What is outside now is rounding.
+- The prediction for h = 0.25 was wrong because the window of the mean reaches to t = 556, when the default edge had already put 1 % of the energy outside. Up to t = 520 the two runs differ by less than 6·10⁻⁵ in loss − work.
+- With `"gradient"` every condition of the blind check would be met (order 3.21). **Its verdict stays failed:** it was asked of the default setting.
+- Next: one run on a card and one of a binary with `"gradient"`, then the Author decides on the default.

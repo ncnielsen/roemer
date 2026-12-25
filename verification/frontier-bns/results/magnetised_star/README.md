@@ -19,7 +19,7 @@ All six processor runs are through (24 December). By the plan's own rule the cau
 ## A second star, tried blind (D84): **failed** on 25 December 2026
 
 A star of 1.755 M☉, with the plan committed before its runs ([`PLAN_blind.md`](PLAN_blind.md)), code of 0.15. The scheme's own loss converges as predicted (order 3.17, 1.5 required). **But a magnetic field grows at the outer edge of the grid, outside the star:** at h = 0.25 up to 1.5 % of the star's magnetic energy, 0.01 % allowed. No message tells of it.
-Most likely it is the known fault of the default `a_outer = "extrapolate"`; two runs with `"gradient"` are to show it. The 1.35 M☉ star below passes, but shows the same growth later, so its pass holds for t ≤ 560 (2.76 ms) only.
+**The cause is found:** the known fault of the default `a_outer = "extrapolate"`. Two runs with `"gradient"` and nothing else changed keep the energy outside below 2 × 10⁻¹⁶, with order 3.21. The verdict stays failed, as it was asked of the default. The 1.35 M☉ star below passes, but shows the same growth later, so its pass holds for t ≤ 560 (2.76 ms) only.
 
 ## The new check (D68): passed on 24 December 2026; the old one stays failed
 

@@ -1,0 +1,12 @@
+# the blind star again with EMS_OUTER=gradient (PLAN_blind.md, amendment 1), same program, judged once on 25 December 2026, 12:07
+  h = 0.25, t = 96: loss 0.08645, work 0.00637, loss − work 0.08008
+  h = 0.25, t = 211: loss 0.14317, work 0.02093, loss − work 0.12223
+  h = 0.25, t = 300: loss 0.17533, work 0.03216, loss − work 0.14317
+  h = 0.25, t = 400: loss 0.20198, work 0.04287, loss − work 0.15911
+  h = 0.25, t = 507: loss 0.22483, work 0.05184, loss − work 0.17299
+  h = 0.2, t = 96: loss 0.04336, work 0.00727, loss − work 0.03609
+  h = 0.2, t = 211: loss 0.07970, work 0.02545, loss − work 0.05426
+  h = 0.2, t = 300: loss 0.10603, work 0.04108, loss − work 0.06495
+  h = 0.2, t = 400: loss 0.13274, work 0.05745, loss − work 0.07529
+  h = 0.2, t = 507: loss 0.15632, work 0.07185, loss − work 0.08447
+loss − work at full strength: 0.17292 (h = 0.25), 0.08445 (h = 0.2), order 3.21, mark >= 1.5; h = 0.25: outside the star at most 1.5e-16 (< 1e-4), interventions 0 (0); h = 0.2: outside the star at most 2.2e-17 (< 1e-4), interventions 0 (0): PASS
