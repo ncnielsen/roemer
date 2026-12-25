@@ -19,7 +19,7 @@ the inner edge (`../PLAN.md`), so the comparison is not of the schemes alone.
 In run C the gas variables could not be recovered in 67 cells inside the horizon, which were reset to the atmosphere; in D and F in none.
 
 **Check 7.** The finest run was made twice: the first ended just before its last output, by a mistake in the run file, and gave no verdict; no value of it was looked at (`../PLAN.md`). The judge read the second.
-The error of the lapse is below 0.01 % from t = 60M on. The orders from the coarsest to the finest grid, 6.6 for the lapse and 1.1 for K, mean little: on all three grids the errors are far below a tenth of the tolerance, where the plan asks for no order.
+On the two finer grids the error of the lapse is below 0.01 % from t = 60M on. The orders from the coarsest to the finest grid, 6.6 for the lapse and 1.1 for K, mean little: on all three grids the errors are far below a tenth of the tolerance, where the plan asks for no order.
 The throat stays 0.13 % low and hardly moves from the medium to the finest grid. On the exact slice the way of reading it is itself good to about 0.1 %, so this check cannot tell a smaller error there.
 
 **Check 10.** What sets the floor of a few 10⁻⁹ at A = 0.01 is not known.
