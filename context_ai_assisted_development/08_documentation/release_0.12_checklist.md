@@ -1,11 +1,11 @@
 # Release 0.12.0: checklist and exact commands
 
-Prepared 21 December 2026 on branch `release/0.12` (from `origin/main` 739406a). Nothing here has been published, tagged,
+Prepared 21 December 2026 on branch `release/0.12` (from `origin/main` 8c2157d). Nothing here has been published, tagged,
 uploaded or pushed. Tokens are never written down here: `cargo` and `twine` read their own stored credentials.
 
 **Do not start section 4 before all three hold:**
 
-1. the card tests of section 2 (run on main 62452c1) have passed and their numbers are filled in;
+1. the card tests of section 2 (run on main 14c5c29) have passed and their numbers are filled in;
 2. every release test of section 2 has passed;
 3. the gate's other items are met (`release_gate_0.12.md`, "Release tests").
 
@@ -17,7 +17,7 @@ uploaded or pushed. Tokens are never written down here: `cargo` and `twine` read
       section 2 gave, with the number of tests, the commit and the date; the integration test's log.
 - [ ] `release_gate_0.12.md`: every `TO FILL`.
 - [ ] The release date: `CHANGELOG.md` (`## [0.12.0] — 2026-12-XX`) and `date-released` in `CITATION.cff` (`2026-12-XX`).
-- [ ] Merge what has come to `origin/main` since 739406a, if it belongs in 0.12 (in particular `feat/boson-head-on`'s run file, plan
+- [ ] Merge what has come to `origin/main` since 8c2157d, if it belongs in 0.12 (in particular `feat/boson-head-on`'s run file, plan
       and text). Conflicts in `coordination.md`: keep both.
 - [ ] This prints nothing: `git grep -nE "TO FILL|2026-12-XX" -- . ':!context_ai_assisted_development'`
 

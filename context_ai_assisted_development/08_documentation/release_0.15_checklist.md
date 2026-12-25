@@ -3,7 +3,7 @@
 One list, in order: what is executed, what it needs, and how to see that it worked. The numbers and their places are in [`release_0.15_test_record.md`](release_0.15_test_record.md). Set the variables of step 0 again in every new terminal.
 **Stop at the first line that does not give what is written behind it.** Steps 1 to 9 can be undone; from step 10 on nothing can: a published version cannot be replaced, only yanked, and a mistake after that point means 0.15.1.
 
-Prepared on 24 December 2026, from the candidate 71238d3d (`integration/0.15-b`). Nothing has been tagged, pushed or uploaded. **Rehearsed** in copies of both repositories, with an invented record: steps 4 and 8.
+Prepared on 24 December 2026, from the candidate a94cb007 (`integration/0.15-b`). Nothing has been tagged, pushed or uploaded. **Rehearsed** in copies of both repositories, with an invented record: steps 4 and 8.
 Not rehearsed: everything from step 9 on; it follows what was done for 0.14.0, but for the release page on GitHub (step 11b), which 0.14.0 did not have.
 
 Never print a token or its file. `cargo` reads its own (`~/.cargo/credentials.toml`), `twine` reads `~/.pypirc`, `gh`, `git` and `aws` use their own stored logins.
@@ -14,18 +14,18 @@ Never print a token or its file. `cargo` reads its own (`~/.cargo/credentials.to
 
 | | Condition | Where to look |
 |---|---|---|
-| a | processor suite, emulated GPU suite and the Python tests beside them (last section): 0 failed | the two suites: **met** on b13a2212 (1101 and 372 passed); the Python tests: 20 passed on 25 December with the packages built from this code. The logs on the 32-thread machine |
+| a | processor suite, emulated GPU suite and the Python tests beside them (last section): 0 failed | the two suites: **met** on def868be (1101 and 372 passed); the Python tests: 20 passed on 25 December with the packages built from this code. The logs on the 32-thread machine |
 | b | RTX 4090: GPU suite with its ignored tests, regression tests ("golden" in the code and in the record), run files on both devices, options on the card: 0 failed | **met**, `cost_of_matter` in its one repeat (test record, section 1); `~/runs/card015_*.log` there |
 | c | RTX 4090: the integration test with the three new references: 37 of 37 `ok`, which the Author has allowed (D102; step 3) | the run on `propose/references-0.15`, since 25 December, 03:18 |
-| d | RX 9070 XT: **all** GPU tests passed; not a part, and none "without a result yet" | **met** on c144b06e: 377 passed, 343 in the suite and 34 by themselves (`~/.cache/roemer-release-015` on the laptop) |
+| d | RX 9070 XT: **all** GPU tests passed; not a part, and none "without a result yet" | **met** on fadc0a1d: 377 passed, 343 in the suite and 34 by themselves (`~/.cache/roemer-release-015` on the laptop) |
 | e | one run on both computers with this code against the RTX 4090 alone (file of N-r2): 0 values differ. Without it, say so in `TWO` below | the coordination file |
 | f | the lists of the interface agree (step 5) | here |
 
-**The tested commit calls itself 0.14.0.** The candidate has the old version number; this branch raises it. The number changes no result: the program writes it into outputs and checkpoints and prints it, and two computers in one run compare it. So the tests of 71238d3d count, if step 1 shows that nothing else changed.
+**The tested commit calls itself 0.14.0.** The candidate has the old version number; this branch raises it. The number changes no result: the program writes it into outputs and checkpoints and prints it, and two computers in one run compare it. So the tests of a94cb007 count, if step 1 shows that nothing else changed.
 Two consequences: a program built from the candidate refuses to work with one built from the release, so both computers need the same one; and the candidate's output files say 0.14.0.
 
 If a fault is mended, `TESTED` is the new commit and a to e start again on it.
-**Two commits, then:** the processor suite and the emulated GPU suite run on the release commit itself (`SUITE`). The candidate's processor suite had one failure: a test that did not skip itself on a computer without a card; it is repaired (2669d90d, only that test).
+**Two commits, then:** the processor suite and the emulated GPU suite run on the release commit itself (`SUITE`). The candidate's processor suite had one failure: a test that did not skip itself on a computer without a card; it is repaired (a90ad0d0, only that test).
 The suites on the cards ran on the candidate (`TESTED`). Only texts may change after `SUITE`.
 
 ## 0. Variables
@@ -34,9 +34,9 @@ The suites on the cards ran on the candidate (`TESTED`). Only texts may change a
 export MAIN=/home/ncn/git/tensor GUIDE=/home/ncn/git/tensor-guide WWW=/home/ncn/git/NumericalSolutionWWW
 export REL=$(git -C $MAIN worktree list | awk '$3=="[release/0.15.0-core]"{print $1}'); echo $REL    # the folder that has the branch checked out
 export DOC=context_ai_assisted_development/08_documentation R="python3 benchmarks/tools/release_record.py"
-export TESTED=71238d3d7af919552909a84e0bfa7c1ea80572e4          # the suites on the RTX 4090
-export TESTED_AMD=c144b06e837b825447aece314cdd2fadc4c1a033      # the suite on the RX 9070 XT
-export SUITE=b13a2212e242b573c77fa3f1717ecb560448aea1           # the two processor suites, 25 December: 1101 and 372 passed, 0 failed
+export TESTED=a94cb007eacc5338d0df77ebaa3b8da8698e369b          # the suites on the RTX 4090
+export TESTED_AMD=fadc0a1d70a7ab671a78d0096bf75ffc0dfcbeea      # the suite on the RX 9070 XT
+export SUITE=def868be421e88f082ae9bd45f42c099354eb0c6           # the two processor suites, 25 December: 1101 and 372 passed, 0 failed
 export DAY=TO_FILL                  # the day of the release in December 2026, two digits
 export THREADS=12                   # the two processor suites: RAYON_NUM_THREADS=12, NR_EMULATE_THREADS=12, cargo test -j 24, nice 19, on 32 threads
 export HIP=7.1.52801-9999           # HIP's version on the AMD computer
@@ -53,7 +53,7 @@ git diff $TESTED HEAD -- '*.rs' '*.cu' '*.toml' '*.py' '*.sh' Cargo.lock | grep 
 git diff $SUITE HEAD --stat -- '*.rs' '*.cu' '*.toml' '*.py' '*.sh' Cargo.lock            # nothing, but reference.toml after step 3
 ```
 
-The command before the last is long, because two research crates and their features left the workspace. Without comments, and outside `research/`, it was read on 25 December for b13a2212: two repaired tests (`gpu/src/multi/stage.rs`, `gpu/tests/dissipation_weight_on_the_card.rs`), version numbers, the extensions and the message for old run files in `roemer/src/cli.rs` and `python/src/lib.rs`,
+The command before the last is long, because two research crates and their features left the workspace. Without comments, and outside `research/`, it was read on 25 December for def868be: two repaired tests (`gpu/src/multi/stage.rs`, `gpu/tests/dissipation_weight_on_the_card.rs`), version numbers, the extensions and the message for old run files in `roemer/src/cli.rs` and `python/src/lib.rs`,
 names in tests, a new example, new tools and judging programs. No line of `solver/src` or `gpu/src` that computes a result. The last command must show nothing but `release_0.15_fill.py`, and after step 3 `reference.toml`.
 
 ## 2. The logs
@@ -81,10 +81,10 @@ cat $LOGS/amd/suite_out.txt $LOGS/amd/left_out/*.log | awk '/^test result/ {p +=
 A blind check with another collision then confirmed the cause (0.83 %, 1 % allowed); `r1` is explained within 0.2 %, not blind (test record, section 2).
 
 - **A quantity fails:** record nothing. The release waits; steps 4 to the end are not begun, and the Author is told.
-- **It passes:** the new references are those of `propose/references-0.15` (666e3fc9, on top of c2fc58e5; `reference.toml` without the keys `expected_0_15`). The integration test has run on that commit, so its log names it: join the branch, do not copy the change.
+- **It passes:** the new references are those of `propose/references-0.15` (90c5218a, on top of 94d9f3fc; `reference.toml` without the keys `expected_0_15`). The integration test has run on that commit, so its log names it: join the branch, do not copy the change.
 
 ```sh
-cd $REL && git diff c2fc58e5 origin/propose/references-0.15 --stat     # reference.toml, nothing else
+cd $REL && git diff 94d9f3fc origin/propose/references-0.15 --stat     # reference.toml, nothing else
 git merge --no-ff origin/propose/references-0.15 -m "Release integration test: three references of 0.15, allowed by the Author"
 git merge --no-ff origin/diag/head-on-energy-0.15                      # the folders headon_energy and r1_energy, which the changelog names; read its diff first
 # the run's log, 37 of 37 ok and exit status 0, as benchmarks/regression/logs/release_0.15.0.log
@@ -105,7 +105,7 @@ $R add 0.15.0 --name "GPU suite on the card" --command "$G --lib -- --include-ig
 $R add 0.15.0 --name "Golden runs on the card" --command "$G --test golden_gpu -- --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/golden.log
 $R add 0.15.0 --name "Run files on both devices" --command "$G --test run_files_on_both_devices -- --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/both.log
 OPT=(); for x in adaptive boson_star chains cosmology hole hole_with_the_metrics_gamma hole_with_the_shift_weight star_magnetised star_mc star_minmod; do
-    OPT+=(--repeat "$x in tests/dissipation_weight_on_the_card.rs" $LOGS/weight.log "The test did not skip its part for two cards on a computer with one; the test was repaired (068228bf, the test file only) and run again"); done
+    OPT+=(--repeat "$x in tests/dissipation_weight_on_the_card.rs" $LOGS/weight.log "The test did not skip its part for two cards on a computer with one; the test was repaired (61e61923, the test file only) and run again"); done
 $R add 0.15.0 --name "Options on the card" --command "$G --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/options.log "${OPT[@]}"
 $R add 0.15.0 --name "Release integration test" --command "benchmarks/regression/run.sh" --log benchmarks/regression/logs/release_0.15.0.log
 $R add 0.15.0 --name "GPU suite on an AMD card" --command "$G -- --test-threads 1, then each ignored test by itself" --card "AMD Radeon RX 9070 XT" --commit $TESTED_AMD --log $LOGS/amd/suite_out.txt $LOGS/amd/left_out/*.log \
@@ -181,12 +181,12 @@ The folder must be new for each commit. Cargo keeps the unpacked 0.15.0 of an ea
 
 ## 8. The website, prepared *(rehearsed)*
 
-Needs the draft `site_015.md`, kept outside this repository; copy the newest to `$LOGS/site/`. On 25 December all its 171 edits found their places in the site at ff50213.
+Needs the draft `site_015.md`, kept outside this repository; copy the newest to `$LOGS/site/`. On 25 December all its 171 edits found their places in the site at 0af3e61.
 **First by hand in the draft:** Edit 114 (`TO FILL-8`: is the paragraph on moving excision still true, and does the Author agree to it?), Edits 28 and 30 (CHECK: the version of two older times), Edits 82, 108 and 109 (the magnetised star, if its new check has been judged).
 
 ```sh
 cd $WWW && git status --short && git branch --show-current       # nothing; main
-git log --oneline ff50213..HEAD                                  # nothing; else an edit may not find its place, and the script then writes nothing
+git log --oneline 0af3e61..HEAD                                  # nothing; else an edit may not find its place, and the script then writes nothing
 python3 $REL/$DOC/release_0.15_fill.py site $LOGS/site/site_015.md $WWW --day $DAY --two-computers "$TWO" --notes $LOGS/release_notes.md
 CODE_REPO=$REL GUIDE_REPO=$REL ./deploy.sh --dry-run             # "0 problems", no place waits for a value, "dry run: nothing uploaded"
 ```
@@ -296,5 +296,5 @@ tools/memory-check.sh FOLDER COMMIT          # a new folder; JOBS, THREADS, BUIL
 $R add VERSION --name "GPU suite, emulated, with the address checker" --command "tools/memory-check.sh" --processor "$CPU" --threads N --commit COMMIT --log FOLDER/summary.log
 ```
 
-Exit code 0 and "0 failed, 0 reports". Exit code 2 means that nothing was checked. For 0.15 the check was made on 24 December by the script this one was made from, on 25378b9a with the repair of 0c467cbc: 363 passed, 0 failed. **It has not run on the release commit;** the kernels' code has changed a little since (`gpu/src/mhd.cu` and the blocks).
+Exit code 0 and "0 failed, 0 reports". Exit code 2 means that nothing was checked. For 0.15 the check was made on 24 December by the script this one was made from, on ece707ef with the repair of d1d166bd: 363 passed, 0 failed. **It has not run on the release commit;** the kernels' code has changed a little since (`gpu/src/mhd.cu` and the blocks).
 Running it once more on `SUITE` beside the other tests would close that; D85 does not ask for it by name.
