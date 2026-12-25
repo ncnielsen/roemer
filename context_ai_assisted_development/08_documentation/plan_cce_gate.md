@@ -171,11 +171,11 @@ RUN.h5` for each worldtube (l_max 16, radial 12, dt 0.2: the settings of the fir
 ## 6. After the first comparison (written 20 Dec 2026, 22:41 CET, after it; sections 1–5 unchanged)
 
 A correction of times only: the clock times written into sections 1 and 5 ("22:32–22:50", "22:45", "22:30") were
-estimates written ahead; the file was committed at 22:34:00 CET (f9f1deb), the `roemer check`s ran just before that,
+estimates written ahead; the file was committed at 22:34:00 CET (431dca5), the `roemer check`s ran just before that,
 the reference-only numbers of section 1 at about 22:26. The commit time is the authority.
 
 The comparison (`verification/orbiting-binary/results/cce/README.md`, computed 22:37 with the criterion as committed in
-f9f1deb at 22:34) was **provisional** (records end 62 M and 41 M after the peak; window [−50, +36] M) and **failed as
+431dca5 at 22:34) was **provisional** (records end 62 M and 41 M after the peak; window [−50, +36] M) and **failed as
 written**: G1 0.30 / 0.25, G4 0.11 at r = 30. Diagnosis (reported, not judged): both strains carry a slow,
 non-oscillating part in h₂₂: the reference a constant of about 0.03 (its BMS frame), ours 0.1–0.2 with a drift
 (largest at r = 30, also in h₂₀); the peak alignment breaks on it. The news agrees to 1.1e-4 / 1.4e-4, and strains
@@ -209,7 +209,7 @@ first, then stage A on our own RTX 4090 when the card is free, stage B only if s
 
 ## 8. Stage 0 result and proposal (20 Dec 2026, 23:11 CET)
 
-Stage 0 ran on the 32-thread machine (4c27b50; T = 40, 60, 80 at r = 30 and 50; T = 60 at r = 30 stopped at u =
+Stage 0 ran on the 32-thread machine (560d662; T = 40, 60, 80 at r = 30 and 50; T = 60 at r = 30 stopped at u =
 243.2, not finite). **By section 6's rule no start time passes** (table and numbers:
 `verification/orbiting-binary/results/cce/README.md`, "Stage 0"): **stop, look for the drift in the code, no run.**
 
@@ -473,7 +473,7 @@ u = 240 it is 0.10–0.13 at r = 30 and 0.02–0.11 at r = 50, not below 1e-2: t
 (observer interpolation, about 1e-4 absolute in γ_ij and α) carries through.
 
 Time correction for this section: the clock times written in its headings ("01:00–01:15", "01:05", "01:20") were
-estimates written ahead; the commits bab98a7 (00:56), the next one (about 01:02) and e283799 (01:11) are the
+estimates written ahead; the commits e082864 (00:56), the next one (about 01:02) and dba4da0 (01:11) are the
 authority.
 
 **Proposal (not decided):** no stage A yet. The next step, on the processor at $0, is candidate (1) of the list above,
@@ -613,7 +613,7 @@ boundary-shell and I⁺ derivatives are unaffected, (1 − y) = 0 at I⁺). Resu
 over [80, 99] (0.09 %, was 3.5 %); the l ≥ 2 part of ů − û now settles too (5.4e-5 over [80, 100], was 2.8e-3), so my
 section 11 statement that it must grow in the boosted frame was also wrong: the growth came from the same defect.
 All 18 CCE tests pass in release. CPU only (CCE has no GPU path). (The clock times "01:42" and "02:00" above were
-written ahead; the commits c604821 (01:49) and the next one are the authority.)
+written ahead; the commits 753a947 (01:49) and the next one are the authority.)
 
 **Stage 0 predictions (written before the runs):** the late |h22| level falls towards the reference's and G4 at
 r = 30 rises: at least one start time passes the rule at both radii (most likely t = 0 or 40).
@@ -633,7 +633,7 @@ rule (late level, G4) may need the Author's decision on whether they can be met 
 
 ## 13. Option (B) on the new stage 0 outputs, and the record's share (decided 21 Dec 2026). Predictions first
 
-Data: stage 0 after d776d14, start t = 0 (the gate's extraction), r = 30 and 50. Option (B) as section 6 states it:
+Data: stage 0 after 80bbaba, start t = 0 (the gate's extraction), r = 30 and 50. Option (B) as section 6 states it:
 G1 on strains rebuilt from each side's (2,2) news by fixed-frequency integration (ω₀ = 0.067), aligned at their
 peaks, and the (2,2) news aligned at its own peak, both with G1's marks (≤ 1.0e-2 pass, > 2.3e-2 fail); G2 on the
 rebuilt strains; G3 on the rebuilt strain's ringdown (judged only if both records reach +45 M); G4 on the raw h₂₀;
@@ -651,7 +651,7 @@ the record's low-l content at r = 30 (junk, gauge, outer boundary) and the frame
 
 ### Results (02:20)
 
-**Option (B) on stage 0 (d776d14, t = 0), window [−50, 23] M (provisional):** G1 **pass**: rebuilt strain 8.6e-4
+**Option (B) on stage 0 (80bbaba, t = 0), window [−50, 23] M (provisional):** G1 **pass**: rebuilt strain 8.6e-4
 (r = 30) and 5.4e-4 (r = 50), news 7.0e-5 and 1.3e-4; G2 **pass**: rebuilt strains r = 30 against 50 5.8e-4, news
 8.4e-5; G3 reported only (r = 50's record too short): ω +1.1 % / −2.8 %, γ −9.3 % / −2.7 % (r = 30 / 50; r = 50's fit
 ends at +33 M), would fail on ω at r = 50; G4 **fail**: 0.35 (r = 30), 0.92 (r = 50). As predicted, except that G3 would
@@ -711,7 +711,7 @@ news at r = 50 was already worse at the late times).
 ## 14. Decision for stage A (2026-12-21 02:33 CET, before stage A runs; the Author pre-accepted the main session's recommendations)
 
 Stage A: `verification/orbiting-binary/runs/binary_r1_cce_long.toml` on our RTX 4090, then `roemer cce` from t = 0 with the
-defaults of 33814b5 (record up to the filter's l, even phi grid), at both worldtubes. Judged by option (B) as in section 7,
+defaults of 45ce498 (record up to the filter's l, even phi grid), at both worldtubes. Judged by option (B) as in section 7,
 on the full window [-50, +80] M, G3 on [+10, +40] M. The late |h22| level is REPORTED ONLY, no longer a pass mark: it is a
 constant set by the BMS frame (a supertranslation), which our CCE does not fix (section 13 (b)). G4 stays a pass mark (a
 fixed frame cancels in its growth). If G3 fails at r = 50 only, 0.12 makes the reduced claim of section 13 (c): CCE

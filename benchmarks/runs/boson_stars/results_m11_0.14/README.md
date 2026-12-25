@@ -1,7 +1,7 @@
 # Boson-star head-on at M/11.5 with dissipation 0.5: result of 23 December 2026
 
 Plan, marks and stop rules, fixed before the run: `../plan_head_on_m11_0.14.md`. Run file `../head_on_soli_adjusted_m11.toml`,
-program 799c6ab, RTX 4090, t = 400 in 7473 s (18.7 s per unit). No stop rule fired. Output: `head_on_soli_adjusted_m11.h5`.
+program 6a28fe6, RTX 4090, t = 400 in 7473 s (18.7 s per unit). No stop rule fired. Output: `head_on_soli_adjusted_m11.h5`.
 
 This is a step, **not** the published test: the paper's coarsest resolution is M/22.9 (Helfer et al., arXiv:2108.11995).
 

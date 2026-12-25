@@ -26,7 +26,7 @@ t = 15 the two agree to 0.015 % of ρ_c; the small box's star is then disturbed,
 in the small box the oscillation grows (from about 4 % in the first half millisecond to 9.5 % at 4.5 ms at spacing 0.375, where Font et al.'s decays), and the larger box was run only to t = 25.
 The first judgement stays: failed.
 
-**Second judgement of check 5** (23 December 2026, the same marks, half-width 24, on the RTX 4090; what decides and the predictions were committed before the runs, 6a726282; `tools/judge_second.py`, `results/second_judgement/`): **failed again, 5a now inside.**
+**Second judgement of check 5** (23 December 2026, the same marks, half-width 24, on the RTX 4090; what decides and the predictions were committed before the runs, 0ed17a64; `tools/judge_second.py`, `results/second_judgement/`): **failed again, 5a now inside.**
 
 | | Mark | First (half-width 12) | Second (half-width 24) | Predicted |
 |---|---|---|---|---|
