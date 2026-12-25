@@ -104,15 +104,15 @@ E2 above E1 by more than N = 64 lies above N = 128 (0.3 to 0.4 %): **E holds**; 
 started again from the beginning with the new end; nothing was judged from them.)
 
 # Amendment 4 (23 December 2026, 06:25, by the lead session; E1 and E2 had run 5 minutes on the processor and no result had been seen)
-- E1 to E5 move to the RTX 4090, one after the other, and go to **t = 2496**, past the merger, as amendment 1 first wanted: about an hour each at most. Nothing else in the files changes, and the program is the same (075aa64f). The processor runs are stopped and not used.
+- E1 to E5 move to the RTX 4090, one after the other, and go to **t = 2496**, past the merger, as amendment 1 first wanted: about an hour each at most. Nothing else in the files changes, and the program is the same (9e6e8227). The processor runs are stopped and not used.
 - **Judged first is the merger time** (amendment 1): E2 later than E1 by 0.48 ms (p = 2) or more is what E predicts; below 0.15 ms or negative, **E is refuted**; between 0.15 and 0.48 ms, **not shown**. The rule for r²ω at t = 600 is reported beside it; if the two rules disagree the answer is "not shown".
 - The time: peak of |h₂₂| at r = 300 with the ramp of `tools/merger_marks.py` over the last 150 of the record, the record ended at the same t for all five; the range over ends 100 and 200 earlier is given. No mark of check 7 is judged from these runs.
 - No N = 48 run: at that spacing the boxes of the series cannot be reproduced (points must be 1 more than a multiple of 4), so it would not be the same series.
 - Order on the card: E1, E2, then other work, then E4, E5, E3.
 
 # Amendment 5 (23 December 2026, 17:30, before E2 has started; E1 has ended, its waves have not been read)
-- **The merger time is taken at r = 200, not r = 300, in all five runs.** Ψ₄ exists only up to 5 points from a box's face, and the program (075aa64f) takes a sphere on the finest box with 3 cells to spare; the interpolation then mixes in zeros (found on
-  feat/stable-interface-0.15, bccb4886; harmless from 6 cells on). In E2 and E5 r = 300 lies 3.5 cells of 24 from the face at 384; r = 200 has 7.7 cells there and 15.3 in E1, E3, E4. The run files stay as they are.
+- **The merger time is taken at r = 200, not r = 300, in all five runs.** Ψ₄ exists only up to 5 points from a box's face, and the program (9e6e8227) takes a sphere on the finest box with 3 cells to spare; the interpolation then mixes in zeros (found on
+  feat/stable-interface-0.15, f9685449; harmless from 6 cells on). In E2 and E5 r = 300 lies 3.5 cells of 24 from the face at 384; r = 200 has 7.7 cells there and 15.3 in E1, E3, E4. The run files stay as they are.
 - r = 100 (7.7 and 15.3 cells) is given beside it; r = 300 is reported for E1, E3, E4 only. If r = 100 and r = 200 differ in E2 − E1 by more than 0.15 ms the answer is "not shown".
 - The sphere at 200 lies on spacing 12 in E1 and 24 in E2. The waves are resolved worse in E2, which can move the time measured by itself; the difference between the two radii is the only check of that here, and it is said beside the answer.
 - Everything else of amendment 4 stays: 0.48 and 0.15 ms, the ramp, the ends. Tool: `tools/judge_time.py`, committed with this.
@@ -121,7 +121,7 @@ started again from the beginning with the new end; nothing was judged from them.
 # Amendment 6 (24 December 2026, 08:00; D83, step 0 of S-9; E3 and E4 are judged, neither new run has started)
 **Question.** At a finest spacing of 0.75 the merger comes 0.257 ms later with η = 0.25 (E3) than with 0.05 (E4). η is a choice of coordinates. Does this spread vanish with the spacing, as an error of the grid must?
 
-**Runs.** E6 is E4 (η = 0.05) and E7 is E3 (η = 0.25), each with *every* level refined by 1.5, on the graphics card with the same program (075aa64f), to t = 2496.
+**Runs.** E6 is E4 (η = 0.05) and E7 is E3 (η = 0.25), each with *every* level refined by 1.5, on the graphics card with the same program (9e6e8227), to t = 2496.
 - Outer spacing 16, finest 0.5; 6 levels of 97³ at the half-widths of E3 and E4 (768 … 24); steps smaller by the same 1.5. LORENE's data are evaluated anew at the new points.
 - The stars' boxes have 53³ points, half-width 13.0 instead of 13.5: 55 points, which would keep 13.5, are refused (the count must be 1 more than a multiple of 4). It is the same in E6 and E7.
 - The track, the fluid and the waves are written every 4 instead of 6, because the coarsest step is 4 instead of 6.
@@ -156,7 +156,7 @@ stars' boxes are 13.0 instead of 13.5). Written every 3. Between them only η di
 - **Memory**, from `roemer check` on the same grid with two polytropes in the place of LORENE's stars: 32.5 GB at the start and **up to 43.4 GB when the stars' boxes merge**. The 35 GB of amendment 6 are the start only. A card of 48 GB, with about 4 GB to spare; not one of 40.
 - **Time:** 2690 s for E3 on the RTX 4090, times 2⁴: **about 12 hours each at that card's speed, 24 for both** (an estimate; the cards' speeds differ). E7's measured time will correct it.
 - LORENE's values at the new points are evaluated here first (E6's took 5 minutes with 6 processes; 2.4 times the points, about 4 GB to send).
-- The same program as E3 to E7 (075aa64f), so that the spacing is the only difference.
+- The same program as E3 to E7 (9e6e8227), so that the spacing is the only difference.
 
 **When it is worth its price.** Outcome A or C of amendment 6: yes. Outcome B: **no**; amendment 6 says that the cause is looked for first, and that stays. If E6 or E7 is not measured: not before that is understood.
 

@@ -1,9 +1,9 @@
 # CCE gate, stage A: PASSED (21 December 2026)
 
 Run `verification/orbiting-binary/runs/binary_r1_cce_long.toml` (R1 binary at M/32, to t = 320, worldtubes r = 30 and 50) on the
-RTX 4090 (5278 s, program of feat/cce-gate 9df6c09), then `roemer cce` from t = 0 with the defaults of 33814b5 at both
+RTX 4090 (5278 s, program of feat/cce-gate cb57bc7), then `roemer cce` from t = 0 with the defaults of 45ce498 at both
 worldtubes. Judged with `benchmarks/tools/cce_gate_b.py` against SXS:BBH_ExtCCE:0001 (Lev5, R = 292) by the criterion of
-`context_ai_assisted_development/08_documentation/plan_cce_gate.md` section 14, committed (9df6c09) before this run.
+`context_ai_assisted_development/08_documentation/plan_cce_gate.md` section 14, committed (cb57bc7) before this run.
 Full window [-50, +80] M about the |h22| peak: not provisional.
 
 | Test | r = 30 | r = 50 | Mark | Result |
