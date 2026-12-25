@@ -1,0 +1,37 @@
+# The blind check of README.md: separation 3 in place of 2, sphere r = 12 in place of 10.
+format = 3
+[grid]
+spacing = 0.5
+points = 65
+levels = 4
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.03125, 0.03125, 1.53125]
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.03125, 0.03125, -1.46875]
+[gauge]
+initial = "pre-collapsed"
+[evolution]
+t_end = 26.0
+[device]
+kind = "gpu"
+[[observe]]
+kind = "horizon"
+every = 0.5
+r0 = 0.9
+l_max = 8
+[[observe]]
+kind = "track"
+every = 0.5
+[[observe]]
+kind = "psi4"
+every = 0.25
+radius = 12.0
+[[observe]]
+kind = "cce_worldtube"
+every = 0.25
+radius = 12.0
+l_max = 8
