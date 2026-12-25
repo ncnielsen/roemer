@@ -508,7 +508,7 @@ impl BlockedFluidTree {
             kernels.push(k);
         }
         let names: Vec<_> = all.iter().map(|c| (c.number, c.name.clone())).collect();
-        let cards = Here::new(0, all);
+        let cards = Card::together(0, all);
         let machine = measure::machine(&cards, &names, NF, given, None)?;
         let problem = Problem {
             ghost: f.ghost(),
