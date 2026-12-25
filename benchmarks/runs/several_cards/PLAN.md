@@ -9,7 +9,7 @@ quicker are they?** The rest follows from the answer: without equal values no ti
 
 **The computer:** RunPod community, 4 × A100 SXM 80 GB, 128 processor threads, about 1 TB of memory, 5.56 dollars an hour on 24 December (read again before the start).
 **The limit:** 30 dollars = 5.4 hours. Planned: 4 hours for the script, 1 hour in reserve (27.80 dollars in all).
-**The code:** `integration/0.15-b` at 71238d3d; this branch adds tests and measuring programs only, no change to a kernel or to how a run is planned.
+**The code:** `integration/0.15-b` at a94cb007; this branch adds tests and measuring programs only, no change to a kernel or to how a run is planned.
 
 ## Marks
 
