@@ -122,6 +122,10 @@ Checked by a second hand (`reference/trumpet.py`): 1.312408, 0.376179, 0.066811.
 
 **A miss would mean** that the hole of every binary has a slightly wrong mass or gauge at the horizon. All three numbers off in the same sense points at the mass; the lapse alone, at the gauge.
 
+**The run "high" is repeated (25 December 2026, 16:18).** The judge gave no verdict, as this plan says for a run that ends early: a step of "high" is 0.75M, 100M is not a whole number of steps, and
+the run ended at 99.75M with its last fields at 90M. That was a mistake in the run file, not a result. No value of it has been looked at. `runs/trumpet_high_100.toml` is the same run to 100.5M, so its last
+fields are at the first step after 100M. Criteria, judge, program and the runs "low" and "medium" stay as they are, and the check is judged once, with the new run in place of the old.
+
 **Files.** `judge.py 7`. Time: an estimate of 1 h on the RTX 4090. Run "high" needs 20.9 of its 24 GB, so nothing else may use the card.
 
 ## 10. Robinson–Trautman waves at infinity
