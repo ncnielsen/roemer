@@ -54,7 +54,38 @@ fn runs() -> Vec<Run> {
     let binaries = LAYOUTS.iter().filter(|l| ["A", "B"].contains(&l.name));
     let mut all: Vec<Run> = binaries.map(|l| Run { name: l.name, h0: l.h0, phases: (0..l.phases()).map(|merged| l.boxes(merged).0).collect() }).collect();
     let level = |l: usize| vec![Cube { n: if l < 6 { 225 } else { 353 }, h: 1.0 / (1u64 << l) as f64, origin: [0.0; 3] }];
-    all.push(Run { name: "C", h0: 1.0, phases: vec![(0..9).map(level).collect()] });
+    let _ = &level;
+    all.clear();
+    let h = |l: usize| 1.0 / (1u64 << l) as f64;
+    // C2: the same finest box, smaller outer ones
+    all.push(Run { name: "C2", h0: 1.0, phases: vec![(0..9).map(|l| vec![Cube { n: if l < 8 { 201 } else { 353 }, h: h(l), origin: [0.0; 3] }]).collect()] });
+    // pairs: 161 points on the four common levels, then a size per level
+    let pair = |name: &'static str, sizes: [usize; 5], both: usize, phases: &[usize]| {
+        let make = |merged: usize| {
+            let hw = |l: usize| (sizes[l - 4] - 1) as f64 / 2.0 * h(l);
+            let d = |l: usize| (1.18 * 2.0 * hw(l)).min(6.5);
+            let next = (4 + merged).min(8);
+            (0..9)
+                .map(|l| {
+                    if l < 4 {
+                        return vec![Cube { n: 161, h: h(l), origin: [0.0; 3] }];
+                    }
+                    let at = |x: f64| Cube { n: sizes[l - 4], h: h(l), origin: [(x / (2.0 * h(l))).round() * 2.0 * h(l), 0.0, 0.0] };
+                    if l - 4 < merged {
+                        vec![at(-d(l) / 2.0).merged(&at(d(l) / 2.0), [0.0; 3], 2.0 * h(l))]
+                    } else if l < 4 + both {
+                        vec![at(-d(next) / 2.0), at(d(next) / 2.0)]
+                    } else {
+                        vec![at(d(next.min(3 + both)) / 2.0)]
+                    }
+                })
+                .collect::<Vec<_>>()
+        };
+        Run { name, h0: 1.0, phases: phases.iter().map(|&m| make(m)).collect() }
+    };
+    all.push(pair("D", [89, 89, 117, 201, 353], 5, &[0, 1, 2, 5]));
+    all.push(pair("E", [89, 89, 89, 89, 89], 2, &[0, 1]));
+    for r in &all { for p in &r.phases { eprintln!("{} {:?} points {}", r.name, p.iter().map(|l| l.iter().map(|b| b.n).collect::<Vec<_>>()).collect::<Vec<_>>(), p.iter().flatten().map(|b| b.n.pow(3)).sum::<usize>()); } }
     all
 }
 
@@ -89,25 +120,10 @@ struct Setup {
 
 fn setups() -> Vec<Setup> {
     let mut all = Vec::new();
-    let mut add = |cards: &[Kind], speeds: &[f64], network: bool| {
-        all.extend(speeds.iter().map(|&gbit| Setup { cards: cards.to_vec(), gbit, network, figure: false }));
-    };
-    add(&[RTX], &[PCIE], false);
-    add(&[RTX, RX], &[1.0, 2.5, 10.0, f64::INFINITY], true);
-    add(&[RTX; 2], &[1.0, 2.5, 5.0, 10.0, 25.0, f64::INFINITY], true);
-    add(&[RTX; 2], &[PCIE], false);
-    add(&[RTX; 4], &[PCIE, f64::INFINITY], false);
-    add(&[H100], &[PCIE], false);
-    for n in [2, 4] {
-        add(&vec![H100; n], &[2.5, 10.0, 25.0, 100.0, f64::INFINITY], true);
-        add(&vec![H100; n], &[PCIE, NVLINK], false);
-    }
-    add(&[H100; 8], &[NVLINK, f64::INFINITY], false);
-    // the points in between, 20 for a factor of ten
-    for card in [RTX, H100] {
-        let have: Vec<f64> = all.iter().filter(|s| s.cards == [card; 2]).map(|s| s.gbit).collect();
-        let between = (0..=40).map(|i| 10f64.powf(i as f64 / 20.0)).filter(|g| have.iter().all(|h| (h / g - 1.0).abs() > 1e-9));
-        all.extend(between.map(|gbit| Setup { cards: vec![card; 2], gbit, network: true, figure: true }).collect::<Vec<_>>());
+    let a100: Kind = ("A100", 13.3 / 8.8, 80.0);
+    all.push(Setup { cards: vec![RTX], gbit: PCIE, network: false, figure: false });
+    for n in [1, 2, 4, 8] {
+        all.push(Setup { cards: vec![a100; n], gbit: PCIE, network: false, figure: false });
     }
     all
 }
