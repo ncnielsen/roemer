@@ -21,6 +21,8 @@ use crate::run::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::run::runner::{key_f64, key_usize, Backend, StarStepper};
 use crate::initial_data::punctures::InitialLapse;
 use crate::spacetime::z4c_grid::Z4cGrid;
+use crate::spacetime::chi_floor::FloorCount;
+use crate::spacetime::damping::{DampingLimit, DampingLoad};
 use std::path::Path;
 
 /// The system.
@@ -85,6 +87,13 @@ impl System for PointStar {
     fn quick_finite(&self) -> bool {
         self.fz.grid.raw().iter().all(|v| v.is_finite()) && self.fz.fluid.u.iter().flatten().all(|v| v.is_finite())
     }
+    fn damping_load(&self, dt: f64) -> Option<DampingLoad> {
+        let damping = if self.cowling { return None } else { self.fz.params.damping };
+        DampingLoad::of(damping, dt, DampingLimit::Rk3, || self.fz.grid.largest_lapse())
+    }
+    fn chi_floor(&self) -> Option<FloorCount> {
+        Some(self.fz.grid.chi_floor())
+    }
     fn non_finite(&self) -> Option<String> {
         let ok = self.fz.grid.raw().iter().all(|v| v.is_finite()) && self.fz.fluid.u.iter().chain(&self.fz.fluid.q).flatten().all(|v| v.is_finite());
         (!ok).then(String::new)
@@ -96,7 +105,7 @@ impl System for PointStar {
             Section::f64("fluid.q", 1, self.fz.fluid.q.iter().flatten().copied().collect()),
         ])
     }
-    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> crate::Result<()> {
         let get = |n: &str| ck.section(n).and_then(|s| s.as_f64()).ok_or(format!("checkpoint: no section {n}"));
         let raw = get("grid.fields")?;
         if raw.len() != self.fz.grid.raw().len() {
@@ -150,7 +159,7 @@ struct StarObserver {
 }
 
 impl Observer for StarObserver {
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let v = star_of(cx);
         let (o, fz, t, hw) = (&self.spec, &v.fz, cx.t, v.half);
         Ok(Some(match o.kind.as_str() {
@@ -166,7 +175,7 @@ impl Observer for StarObserver {
                 vec![t, cs.hamiltonian_rms, cs.momentum_rms]
             }
             "adm" => {
-                let (rad, nt) = (key_f64(o, "radius", 0.8 * hw), key_usize(o, "n_theta", 16));
+                let (rad, nt) = (crate::run::runner::reach::adm_radius(o, hw, fz.grid.h()), key_usize(o, "n_theta", 16));
                 vec![t, fz.grid.adm_mass(rad, nt), fz.grid.adm_angular_momentum_z(rad, nt)]
             }
             "fields" => {
@@ -221,18 +230,18 @@ impl Observer for Tracers {
         // that their histories equal the processor run's bit for bit)
         t + 1e-9 >= next || self.0.is_step(s)
     }
-    fn observe(&mut self, _cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, _cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         unreachable!("tracers step through at_step")
     }
-    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool, String> {
+    fn at_step(&mut self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> crate::Result<bool> {
         match cx.view {
             SystemView::Star(v) => {
                 let field = crate::hydro::tracers::PointFluid { grid: &v.fz.grid, fluid: &v.fz.fluid };
-                self.step_on(&field, next, every, cx)
+                self.step_on(&field, next, every, cx).map_err(Into::into)
             }
             SystemView::FluidTree(v) => {
                 let ft = &v.ft;
-                self.step_on(ft, next, every, cx)
+                self.step_on(ft, next, every, cx).map_err(Into::into)
             }
             _ => unreachable!("tracers ride on a fluid"),
         }
@@ -244,8 +253,8 @@ impl Observer for Tracers {
     fn save(&self) -> Vec<f64> {
         self.0.to_f64s()
     }
-    fn restore(&mut self, v: &[f64], _mode: Restore) -> Result<(), String> {
-        self.0.restore(v)
+    fn restore(&mut self, v: &[f64], _mode: Restore) -> crate::Result<()> {
+        self.0.restore(v).map_err(Into::into)
     }
 }
 
@@ -315,7 +324,7 @@ fn build(rf: &RunFile, name: &str, reg: &crate::run::registry::Registry, log: &m
             return Err(format!("observer '{}' is not available for a star (constraints, adm, fluid, horizon, fields, tracers)", o.kind));
         }
     }
-    crate::run::runner::validate_in(rf, reg)?;
+    crate::run::runner::validate_in(rf, reg).map_err(|e| e.or_kind(crate::Error::run_file))?;
     let g = &rf.grid;
     let tov = Tov::solve_eos(&eos, k, rho_c);
     let half = (g.points - 1) as f64 / 2.0 * g.spacing;
@@ -461,8 +470,9 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     for (k, v) in attrs {
         out.set_attr(k, v);
     }
+    crate::analysis::psi4::note_vectors(rf, &mut out);
     out.set_attr("star", &star);
-    let ext = reg.ext_observers(rf, SystemKind::PointStar, name, out_dir, None)?;
+    let ext = reg.ext_observers(rf, SystemKind::PointStar, name, out_dir, None).or_kind(crate::Error::run_file)?;
     let mut slots = observers(rf, name, out_dir, &mut out, ext)?;
     let excision_lapse = fz.fluid.excision_lapse;
     let mut sys = PointStar { centre: (rf.grid.points - 1) / 2, fz, gpu: None, make_gpu: None, cowling: rf.evolution.cowling, first: 0, half, excision_lapse, name: name.to_string() };
@@ -489,13 +499,14 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
                 let (first, t0) = (op.clock.step, op.clock.t0.unwrap_or(0.0));
                 env.out = op.output()?;
                 crate::run::note_resume(&mut env.out, attrs, t0 + first as f64 * dt);
+                crate::analysis::psi4::note_vectors_resumed(rf, &mut env.out, t0 + first as f64 * dt);
                 env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
                 env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
                 lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
             }
         }
     }
-    if rf.evolution.device == "gpu" {
+    if rf.device.is_gpu() {
         opts.gpu()?;
         sys.make_gpu = opts.backend.clone().map(|b| (b, rf.clone()));
     }

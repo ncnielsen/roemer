@@ -85,6 +85,7 @@ impl Reconstruction {
     }
 
     /// The code the GPU kernels take (`fluid.cu`'s `REC_` values).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn code(self) -> i32 {
         match self {
             Self::Mc => 0,
@@ -118,6 +119,7 @@ impl Riemann {
     }
 
     /// The code the GPU kernels take.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn code(self) -> i32 {
         match self {
             Self::Hlle => 0,
@@ -144,6 +146,7 @@ impl FluidScheme {
     }
 
     /// Whether this is the default scheme.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn is_default(&self) -> bool {
         *self == Self::default()
     }

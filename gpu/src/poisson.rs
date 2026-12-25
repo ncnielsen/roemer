@@ -18,13 +18,13 @@
 //!   processor's own function;
 //! - the scalars α and β, and the stopping test, are computed on the host as on the processor.
 //!
-//! Only plain conjugate gradients ([`numerical_relativity::initial_data::poisson::PoissonMethod::ConjugateGradient`], which
-//! older results use) is on the card; the multigrid-preconditioned method stays on the processor.
+//! Only plain conjugate gradients ([`numerical_relativity::initial_data::poisson::PoissonMethod::ConjugateGradient`])
+//! is on the card; the multigrid-preconditioned method stays on the processor.
 
 use crate::device::{self, CudaFunction, CudaSlice, LaunchConfig, PushKernelArg};
 use crate::Gpu;
 use numerical_relativity::initial_data::einstein_maxwell::{solve_with_momentum_using, MomentumData};
-use numerical_relativity::initial_data::poisson::{free_space_boundary, laplacian_scale, sum_partials, DirichletSystem, PoissonSolution, DOT_PARTIALS};
+use numerical_relativity::initial_data::poisson::{free_space_boundary, laplacian_scale, sum_partials, DirichletSystem, PoissonSolution, DOT_PARTIALS, RESIDUAL_ACCEPTED};
 
 /// The kernel source.
 pub(crate) const POISSON_SRC: &str = include_str!("poisson.cu");
@@ -164,11 +164,12 @@ impl GpuPoisson {
 
 /// The CTT solve with its Poisson iterations on the GPU: computationally equivalent to
 /// [`numerical_relativity::initial_data::einstein_maxwell::solve_with_momentum`] with
-/// [`numerical_relativity::initial_data::poisson::PoissonMethod::ConjugateGradient`].
+/// [`numerical_relativity::initial_data::poisson::PoissonMethod::ConjugateGradient`]; a
+/// linear solve that does not converge is an error there too.
 pub fn solve_with_momentum(n: usize, h: f64, em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]), tol: f64, max_iter: usize) -> Result<MomentumData, String> {
     let mut gpu = GpuPoisson::new(n, h)?;
     // The tolerance and iteration limit of every linear solve, as in initial_data.
-    solve_with_momentum_using(n, h, em, tol, max_iter, |f| gpu.solve_free_space(f, 1e-13, 20_000).map(|s| s.phi))
+    solve_with_momentum_using(n, h, em, tol, max_iter, |f| gpu.solve_free_space(f, 1e-13, 20_000)?.reached(RESIDUAL_ACCEPTED))
 }
 
 #[cfg(test)]
@@ -227,7 +228,7 @@ mod tests {
     fn ctt_both(n: usize) -> (MomentumData, MomentumData, f64, f64) {
         let h = 12.0 / (n - 1) as f64;
         let t = std::time::Instant::now();
-        let cpu = numerical_relativity::initial_data::einstein_maxwell::solve_with_momentum(n, h, moving_pulse, 1e-12, 100, PoissonMethod::ConjugateGradient);
+        let cpu = numerical_relativity::initial_data::einstein_maxwell::solve_with_momentum(n, h, moving_pulse, 1e-12, 100, PoissonMethod::ConjugateGradient).unwrap();
         let t_cpu = t.elapsed().as_secs_f64();
         let t = std::time::Instant::now();
         let gpu = solve_with_momentum(n, h, moving_pulse, 1e-12, 100).unwrap();
@@ -246,6 +247,18 @@ mod tests {
         assert_eq!(gpu.iterations, cpu.iterations);
         assert_eq!(gpu.adm_mass.to_bits(), cpu.adm_mass.to_bits());
         assert_eq!((dpsi, da), (0, 0), "the GPU CTT data differ from the processor's");
+    }
+
+    /// A linear solve on the card that does not converge ends the constraint solve with its residual.
+    #[test]
+    fn a_linear_solve_that_fails_ends_the_constraint_solve() {
+        if !gpu_available() {
+            println!("skipped: no GPU device");
+            return;
+        }
+        let em = |x: [f64; 3]| if x == [0.0; 3] { ([f64::NAN; 3], [0.0; 3]) } else { moving_pulse(x) };
+        let e = solve_with_momentum(17, 0.75, em, 1e-10, 100).unwrap_err();
+        assert!(e.contains("relative residual of NaN"), "{e}");
     }
 
     /// GP16: the CTT solve with its Poisson iterations on the GPU is computationally equivalent to the processor's:

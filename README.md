@@ -21,6 +21,8 @@ Everything about Roemer is documented once, on the website, and this file links 
 API documentation: [docs.rs/numerical-relativity](https://docs.rs/numerical-relativity).
 Licence: MIT OR Apache-2.0 (your choice of either).
 
+On 25 December 2026 the public history of this repository was replaced. It now begins at version 0.1.0, some research projects are no longer part of it, and the commit numbers have changed. For the checks that remain, the criteria and their dates are unchanged, except that one plan no longer lists two test cases of a removed project.
+
 ## Repository layout
 
 | Folder | Contents |

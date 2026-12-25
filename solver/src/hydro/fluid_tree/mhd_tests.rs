@@ -429,7 +429,7 @@ fn the_magnetic_prolongation_is_third_order_and_the_extrapolation_linear() {
             }
         }
     }
-    extrapolate_mag(&mut mag, nc, g);
+    extrapolate_mag(&mut mag, nc, g, false);
     let mut bad = 0.0f64;
     for k in 0..4 {
         for p in 0..nv {

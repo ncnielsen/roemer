@@ -44,18 +44,25 @@ use crate::spacetime::z4c_grid::Z4cGrid;
 pub mod star;
 
 /// Field names: Φ (re, im), a_i (re x, y, z; im x, y, z), E^i (re, im), b^i (re, im), Z (re, im).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const FIELD_NAMES: [&str; 22] = [
     "phi_re", "phi_im", "a_re_x", "a_re_y", "a_re_z", "a_im_x", "a_im_y", "a_im_z", "e_re_x", "e_re_y", "e_re_z", "e_im_x", "e_im_y", "e_im_z", "b_re_x", "b_re_y", "b_re_z", "b_im_x", "b_im_y",
     "b_im_z", "z_re", "z_im",
 ];
 /// Offsets among the matter fields: Φ at `P_PHI + c`, a_i at `P_A + 3c + i`, E^i at `P_E + 3c + i`, b^i at
 /// `P_B + 3c + i`, Z at `P_Z + c`, for the real (c = 0) and imaginary (c = 1) parts.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const P_PHI: usize = 0;
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const P_A: usize = 2;
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const P_E: usize = 8;
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const P_B: usize = 14;
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const P_Z: usize = 20;
 /// Number of matter fields.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const P_FIELDS: usize = 22;
 
 /// The complex Proca field of mass `mu` with Gauss-constraint damping `kappa` (22 evolved fields per point, in the
@@ -316,6 +323,7 @@ pub fn noether_charge_tree(r: &RefinedTree) -> f64 {
 }
 
 /// The largest |Φ| on the finest level (a star's central scalar potential).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn max_abs_phi_tree(r: &RefinedTree) -> f64 {
     let level = r.levels.last().unwrap();
     let mut m = 0.0f64;
@@ -332,6 +340,7 @@ pub fn max_abs_phi_tree(r: &RefinedTree) -> f64 {
 /// The Gauss constraint D_i E^i + μ² Φ of both parts at the interior points of a grid (fourth-order centred
 /// differences of √γ E^i), as the root mean square over the points within `r_out` of the grid's centre:
 /// (re, im).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn gauss_constraint_rms(g: &Z4cGrid, mu: f64, r_out: f64) -> [f64; 2] {
     check_grid(g);
     let (n, h, st) = (g.n(), g.h(), g.raw().len() / g.n().pow(3));

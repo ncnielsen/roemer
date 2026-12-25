@@ -5,7 +5,7 @@ dominant modes, but it assumes things about the gauge far out, and it loses the 
 (the memory). Cauchy-characteristic extraction (CCE) avoids both: it takes the metric on one sphere, the
 *worldtube*, and solves Einstein's equations again on outgoing null cones from that sphere out to future null
 infinity, where the waveform is defined without ambiguity (up to the BMS freedom). It is also free of the
-[error of Ψ₄ at finite radius](validation.md#psi4-finite-radius) that the `waves` observer has. Roemer does this in two steps.
+[difference between a finite radius and infinity](validation.md#psi4-finite-radius) that Ψ₄ of the `waves` observer has. Roemer does this in two steps.
 
 1. During the run, the observer `cce_worldtube` records the metric and its radial derivatives on the worldtube.
 2. Afterwards, `roemer cce RUN.h5` runs the characteristic evolution and writes the strain h, the news N and Ψ₄
@@ -28,12 +28,13 @@ takes the finest level that has one box holding the whole sphere with the margin
 coefficients of twenty functions per sample: γ_ij, ∂_r γ_ij, β^i, ∂_r β^i, α and ∂_r α. Time derivatives are not
 recorded: `roemer cce` interpolates the coefficients in time (an 8-point Lagrange polynomial) and differentiates
 that polynomial, so any gauge and any formulation can supply data. Sample often enough to resolve the waves in
-time: `every` at most about a tenth of the shortest period you care about.
+time: `every` at most about a tenth of the shortest period you care about. `roemer cce` warns of a gap in the samples, which it
+interpolates across.
 
 Choose a radius that is outside the strong field and well inside the outer boundary, with a few cells of margin
 on the level that holds it. Larger is not always better: the level holding a large sphere is coarse. For the R1
-binary (outer boundary at 80 M), radii of 30–50 M on levels 0–1 are reasonable; record two radii (two observers)
-to check that the result does not depend on the choice.
+binary (outer boundary at 80 M), record two radii (two observers), 30 and 50 M on levels 0–1, to check that the result does not depend on the choice, and take the waveform from the outer one.
+**r = 30 is too near for a strain good to 10⁻³:** there finer settings of `roemer cce` change the strain by 2 % of its largest value, at r = 50 by 0.14 % (R1 at M/32, l = 2 to 4; [the numbers](https://github.com/ncnielsen/roemer/blob/1ab53372/verification/side-by-side/waves-at-infinity/README.md)).
 
 ## Running the extraction
 
@@ -185,7 +186,9 @@ need the inertial coordinates at null infinity reconstructed afterwards.
 
 Compared with the catalogue waveform SXS:BBH_ExtCCE:0001 (merger and ringdown of the R1 binary): in progress. It meets
 every criterion, but the measure was changed after a first miss, with that result known. The tests of Barkett et al. 2019
-with exact answers: passed. The memory: passed at the worldtube r = 30 only. Results and pass marks:
+with exact answers: passed. The memory: passed at the worldtube r = 30 only. Beside SpECTRE (release v2026.11.17) on the same recorded spheres, within 10⁻³ in news and strain: failed, because both spheres were asked for.
+From r = 50 the two agree in the default settings (news 1.3 × 10⁻⁴, strain 5.4 × 10⁻⁴); from r = 30 they do not, and there SpECTRE's own two resolutions differ by as much as the wave is high ([the numbers](https://github.com/ncnielsen/roemer/blob/1ab53372/verification/side-by-side/waves-at-infinity/README.md)).
+Both programs use the same method, so this says nothing about the method. Results and pass marks:
 [Waves and null infinity](https://numericalsolution.com/verification/waves.html). The tests are in
 `solver/src/cce/tests.rs` (`cargo test --release -p numerical-relativity cce::`).
 

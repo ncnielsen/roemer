@@ -17,8 +17,8 @@ Output: `migration_h025.h5` (series `fluid` every 1, `constraints` every 10), th
   far beyond the stable radius (ρ_c falls to 2.3·10⁻⁴ at t = 166), then oscillates with a period of about
   180–200 and decreasing amplitude: maxima 1.85·10⁻³ (t = 285), 1.04·10⁻³ (488), 8.5·10⁻⁴ (664), 8.0·10⁻⁴ (837).
   It does not collapse. This is the behaviour reported for this test in the literature.
-- **But the box is too small.** 27% of the rest mass left through the outer boundary (half-width 12) while
-  the star overshot. The star settles about the stable star of the rest mass that stayed: 1.116 corresponds to
+- **But the box is too small.** 27% of the rest mass was lost (box half-width 12) while
+  the star overshot; where it went was not recorded (a run on one level writes no rest-mass budget). The star settles about the stable star of the rest mass that stayed: 1.116 corresponds to
   ρ_c ≈ 7.0·10⁻⁴ on the sequence, and the mean of ρ_c after t = 800 is 6.86·10⁻⁴. The oscillation about the
   stable partner of the *full* mass (1.347·10⁻³) is therefore not tested by this run.
 - **Next:** the same run in a box of half-width 24 (`runs/migration_h025_box24.toml`, 193³ points, started
@@ -161,9 +161,9 @@ Output: `migration_h025_box24.h5`, the fluid series also as `migration_h025_box2
 - The star migrates as in the smaller box: ρ_c falls to 3.1·10⁻⁴ at t = 127, then oscillates; maxima at
   t = 233, 400, 534, 668, 797, 926 (2.60, 1.57, 1.35, 1.25, 1.18, 1.15 ·10⁻³), so the period settles at about
   130 and the amplitude decays slowly (shock heating at the surface).
-- 11% of the rest mass leaves through the boundary at r = 24 (27% at r = 12), mostly in bursts after the
-  maxima (5% between t = 300 and 400): outer layers thrown out by the oscillation. Whether that matter is
-  unbound is not measured yet (needs u_t in the fluid observer).
+- 11% of the rest mass is lost in the box of half-width 24 (27% in that of 12), mostly in bursts after the
+  maxima (5% between t = 300 and 400). Whether it crossed the boundary or was removed at the floor of the density was
+  not recorded; on refined grids with the boundary at 96 it was the floor (`../../soft-checks/README.md`, check 6).
 - The remaining rest mass 1.368 belongs on the stable branch to ρ_c ≈ 1.02·10⁻³; the mean of ρ_c after t = 800
   is 0.89·10⁻³, still below it while the oscillation is large and asymmetric.
 - A resolution study in a box this large needs fluids with mesh refinement (roadmap 5f): spacing 0.125 would

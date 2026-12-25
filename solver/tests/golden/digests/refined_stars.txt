@@ -1,12 +1,12 @@
 # golden digests of case refined_stars (solver/tests/golden/mod.rs); summary lines are not compared
-output d1c21b64e0e0b1b9a2382a460b9cc23fede789be8b46b2527f21dfc84b0b3166
+output f63bd1d05b0e73a66902409f6e0f11782d4dde980cd88f31b1490ce22911ef63
 files e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 result completed
 # attr fluid_interventions = reset_below 928 cells (-2.686e-4), floor 188020 cells (-2.877e-6), outflow 1.300e-8, regrid +0.000e0
 # attr result = completed to t = 1
 # attr star = TOV K = 100, Gamma = 2, rho_c: M = 1.400160, R = 9.5856 (areal) at [-10.0, 0.0, 0.0] moving with [0.
 # attr tracers_tracers = 10 tracers placed by rest mass, 3.407318e-1 each; Heun every 1 step(s), trilinear interpolation; unb
-# series constraints: 3 rows x 3 columns; last row (first 6) 1.000000e0 0.000000e0 0.000000e0
+# series constraints: 3 rows x 3 columns; last row (first 6) 1.000000e0 7.075794e-3 9.286039e-4
 # series fluid: 3 rows x 5 columns; last row (first 6) 1.000000e0 1.000000e-10 1.269383e-3 3.407056e0 7.373676e-1
 # series fluid_interventions: 3 rows x 25 columns; last row (first 6) 1.000000e0 3.407056e0 -1.402714e-4 9.781391e-11 0.000000e0 0.000000e0
 # series tracers: 3 rows x 6 columns; last row (first 6) 1.000000e0 1.000000e1 0.000000e0 0.000000e0 0.000000e0 0.000000e0

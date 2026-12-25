@@ -1,7 +1,7 @@
 # Plan: every evolver at every level of scaling (D57)
 
-Written 22 December 2026 on `docs/scaling-matrix`, from `release/0.13` (4cb666d) read as code, not from memory. The several-GPU work is read on
-`feat/multi-gpu` (feefc5c); its plan is `plan_multi_gpu.md` there. The short table for the website and the guide is
+Written 22 December 2026 on `docs/scaling-matrix`, from `release/0.13` (600e5f7) read as code, not from memory. The several-GPU work is read on
+`feat/multi-gpu` (8d795b8); its plan is `plan_multi_gpu.md` there. The short table for the website and the guide is
 [scaling_matrix.json](scaling_matrix.json), the one source of the Scalability page.
 
 Numbers are marked **[measured]** (the repository's records), **[model]** (computed here from measured numbers) or **[assumed]**.
@@ -28,7 +28,7 @@ Numbers are marked **[measured]** (the repository's records), **[model]** (compu
 | Z4c, CCZ4, Z4cc, BSSN on trees | yes RF | yes RF | 13 Dec; BSSN code | no | yes RF | no |
 | The same on one grid | yes RF | yes RF | 13 Dec; BSSN code | yes: format 1 and lib; refused in format 3 | yes RF | branch, lib, emulated: yes |
 | Linear code | yes RF (format 1) | yes RF (format 1) | yes (kernels unchanged since) | yes RF (format 1) | yes | no |
-| Maxwell | yes RF (`light`), lib | yes RF (`light`) | one grid 13 Dec; tree code | one grid yes; tree no | yes | branch, as vacuum |
+| Maxwell | yes, library | yes, library | one grid 13 Dec; tree code | one grid yes; tree no | yes | branch, as vacuum |
 | Real scalar, user matter | yes lib | yes, one grid, lib; tree no (not a known model) | 13 Dec | yes, one grid, lib | with the user's program | no |
 | Complex scalar, Proca | yes RF | yes RF | code | tree no; one grid lib: code | yes RF | no |
 | Generalized harmonic + excision | yes RF | yes (steppers); run-file layer: code | code | no | yes RF | no |
@@ -49,7 +49,7 @@ Numbers are marked **[measured]** (the repository's records), **[model]** (compu
 | Bowen–York (multigrid) | yes RF | processor | processor | – | with the run | – |
 | Spectral punctures | yes RF | processor | processor | – | with the run | – |
 | XCTS | yes RF (since A2) | processor | processor | – | with the run | – |
-| CTT | yes RF | yes RF, plain conjugate gradients | code | no | with the run | no |
+| CTT | yes, library | yes, library, plain conjugate gradients | code | no | with the run | no |
 | Horizon finder | yes RF | processor, from a copied state: yes | code | as the run | – | no |
 | Ψ₄, waves | yes RF | on the card for one grid (lib, format 1); processor for trees | one grid 13 Dec | as the run | – | no |
 | 3D output, checkpoints | yes RF | from a copied state: yes RF | code | yes RF | moves runs | no |
@@ -63,11 +63,11 @@ Magnetic fields, M1, leakage, GH (both ways of excision), sGB and cosmology: `so
 |---|---|---|
 | Z4c family, one grid | `solver/src/spacetime/z4c_grid.rs:701`; GPU `gpu/src/lib.rs:733` | `gpu_z4c_rhs_matches_cpu`, `gpu_rk4_matches_cpu`, `gpu_bssn_matches_cpu` (`lib.rs:2156, 2246, 2743`) |
 | trees | `mesh/refinement_tree.rs:298`; `gpu/src/refine_tree.rs:50`; run files `gpu/src/lib.rs:76` | `gpu_tree_matches_cpu`, `gpu_follow_with_merges_matches_cpu`, `gpu_adaptive_regrid_matches_cpu`, `gpu_tree_bssn_matches_cpu` (`refine_tree.rs:452, 639, 586, 767`); `gpu_puncture_run_file_matches_cpu` (`refine.rs:367`); golden runs on the card (`gpu/tests/golden_gpu.rs`) |
-| Out-of-core, one grid | `gpu/src/lib.rs:1268`; linear `:1593`; evolvers `:1921, :2044` | `gpu_out_of_core_equals_in_core` (`:2433`), `gpu_linear_out_of_core_equals_in_core` (`:3273`), `out_of_core_matches_in_core_and_resumes` |
+| Out-of-core, one grid | `gpu/src/lib.rs:1268`; linear `:1593`; evolvers `:1921, :2044` | `gpu_out_of_core_equals_in_core` (`:2433`), `gpu_linear_out_of_core_equals_in_core` (`:3273`) |
 | Out-of-core refused in format 3 | `solver/src/run/runner.rs:486` | `out_of_core_keys` |
 | Out-of-core, star trees | `gpu/src/tiers.rs`, plan `solver/src/run/residency.rs:275` | `gpu_out_of_core_run_file_matches_cpu`, `gpu_out_of_core_frontier_physics_matches_cpu`, `fluid_memory_is_the_allocations` (`fluid_tree/tests.rs:846, 2253, 2310`), `planner_keeps_the_finest_boxes` |
 | **No disk tier** | `gpu/src/tiers.rs:64`: `Home` has one variant, `Ram` | – |
-| Maxwell on trees | `lib.rs:694`, `:683` | `gpu_tree_maxwell_matches_cpu`, `gpu_tree_maxwell_cleaning_matches_cpu` (`refine_tree.rs:686, 697`), `gpu_equals_processor` |
+| Maxwell on trees | `lib.rs:694`, `:683` | `gpu_tree_maxwell_matches_cpu`, `gpu_tree_maxwell_cleaning_matches_cpu` (`refine_tree.rs:686, 697`) |
 | User matter | `trait GpuMatter` `lib.rs:661` | `gpu_user_matter_scalar_field` (`:2530`; in-core and out-of-core) |
 | Boson, Proca stars | `gpu/src/complex_scalar.rs`, `proca.rs` | `gpu_boson_star_run_file_matches_cpu`, `gpu_proca_star_run_file_matches_cpu` |
 | GH | `gpu/src/gh.rs:249, 313`; run files `:535` | `gh1`–`gh4_…_bit_for_bit` (`:559–647`): steppers; run files with following boxes and both ways of excision, also resumed on the other device: `gh_run_file_with_following_boxes_…` (`gpu/tests/run_files_on_both_devices.rs`, emulated; A3) |
@@ -160,13 +160,13 @@ Emulated first, then several contexts on our own card (free), then rented cards 
 | Item | Work | Test, pass mark | Agent time | Needs |
 |---|---|---|---|---|
 | **A1** AMD again | the whole GPU suite and golden runs with HIP; fix what fails; device table and guide corrected, tests and date per card | all identical; else the part is listed as not working on AMD | 0.5–1 h + 5–8 h of the card [model: 4.2 h × 22.2/13.3] | our RX 9070 XT at the second site, $0; or a rented card, price asked first |
-| **A2** XCTS in a fixed order — **done 23 Dec** (dcb3a5ea) | `poisson::dot` in `xcts.rs` | 1, 2 and 7 threads identical; the golden case recorded anew once (last bits change: changelog) | 0.5 h | – |
-| **A3** missing tests — **done 23 Dec with the emulator** (81ada24b); found and fixed: GH and sGB runs refused on the other device, stars' centres in the GPU's checkpoints; passed on the RTX 4090 the same day (5 tests) | GH and sGB run files on the card against the processor, with a following box, stopped on one and resumed on the other; an XCTS star; two thread counts for magnetic fields, M1, GH, sGB, cosmology; a leakage run out-of-core; `migrate` with a real run | identical | 1–1.5 h | – |
+| **A2** XCTS in a fixed order — **done 23 Dec** (6782db3a) | `poisson::dot` in `xcts.rs` | 1, 2 and 7 threads identical; the golden case recorded anew once (last bits change: changelog) | 0.5 h | – |
+| **A3** missing tests — **done 23 Dec with the emulator** (533d92dd); found and fixed: GH and sGB runs refused on the other device, stars' centres in the GPU's checkpoints; passed on the RTX 4090 the same day (5 tests) | GH and sGB run files on the card against the processor, with a following box, stopped on one and resumed on the other; an XCTS star; two thread counts for magnetic fields, M1, GH, sGB, cosmology; a leakage run out-of-core; `migrate` with a real run | identical | 1–1.5 h | – |
 | **A4** unknown matter refused by name (done, 3a) | the check asks the model, not the number of fields; a tree can take a user's `GpuMatter` | a six-field model is refused; the scalar field on a tree identical | 0.5–1 h | – |
 
 ### 3a. A4: what was already there, and the marks for the rest (fixed 23 December, before the code)
 
-Most of A4 was merged into main on 22 December (6560f6f): the model is asked what it is, `GpuRefinedTree::with_matter` takes a user's `GpuMatter`, and the tests
+Most of A4 was merged into main on 22 December (ef86a22): the model is asked what it is, `GpuRefinedTree::with_matter` takes a user's `GpuMatter`, and the tests
 `six_fields_are_not_taken_for_maxwell` and `a_users_matter_on_a_tree_equals_the_processors` exist. Two silent cases are left, found by reading `grid_source`:
 a given `GpuMatter` is compared by name and field names only, so the same model with **other parameters** (another damping rate or potential) is evolved without a message; and only the **root box** of a tree is asked for its model.
 
@@ -206,8 +206,10 @@ The kernels are compiled for the RX 9070 XT (gfx1201) with AMD's run-time compil
 - **A1-e met:** no kernel text changed; 11 emulated tests of the programs whose assembly moved pass, 0 values differ.
 - **A1-f met** with the emulator: stopped by a signal and by the clock, gone on, a second runner refused, a deliberately wrong test reported as failed and run again.
 - **A1-g met after a change:** `z4c_rhs_point` (Proca stars) and `lin_to_z4c_point` (linear code) were separate functions; the option `-amdgpu-function-calls=false` inlines all.
-- **The kernels for several cards** (feat/multi-gpu-all, 415250cb) compile too, the block kernels with six kinds of matter. That branch lacks the option: there
-  `z4c_rhs_point` is separate in the Proca field's block kernels until this work is merged. Its HIP side opens one card only.
+- **The kernels for several cards** (feat/multi-gpu-all, 415250cb) compile too, the block kernels with six kinds of matter. That branch lacked the option: there
+  `z4c_rhs_point` was separate in the Proca field's block kernels. Its HIP side opens one card only.
+  Joined on 23 December: the block kernels with five kinds of matter and those of the periodic box are in the test's list, and no function is left separate
+  (ROCm 10.2.0; largest stack 4544 bytes, Proca field). Still not run on a card.
 - **Ubuntu 26.04's own packages** (`libamdhip64-7`, `libhiprtc7` 7.1.0, `libamd-comgr3` 7.1.1; the test machine's system, 16 GB of memory, 16 GB card): all 24 programs
   compile, no separate function, rounding and denormals as wanted, largest stack 17.1 kB, every fused operation of the spacetime kernels explained as above; no fused
   operation in the intermediate code of the magnetised star's, superradiance and sGB programs. Memory, by emulation and from the arrays: 16 GB should be enough for every test (90 of 153 were measured for 15 seconds only);
@@ -215,14 +217,20 @@ The kernels are compiled for the RX 9070 XT (gfx1201) with AMD's run-time compil
 
 ### 0.15: vacuum on several cards
 
+*State, 24 December 2026.* V1 and M1 are in 0.15: black holes on several cards, and on two computers. On real cards only in two computers (an RTX 4090 and an RX 9070 XT, `plan_multi_gpu.md` 4k and 4u): the values of the RTX 4090 alone, 1.5 to 1.6 times as
+fast for large grids. Several cards in one computer have run in emulation only, so V1's marks for two and four cards (≥ 1.6×, ≥ 2.8×) are not judged. V2 is in 0.15 in emulation. What is left of both, runs on real cards, has no version yet (V3 and V2 in `scaling_matrix.json`).
+
 | Item | Work | Test, pass mark | Agent time | Needs |
 |---|---|---|---|---|
 | **V1** | S0, S3–S10 of `plan_multi_gpu.md`, unchanged, with its marks (≥ 1.6× on two, ≥ 2.8× on four cards) | there | 9–13 h | two rentals, asked for one by one |
-| **V2** | boson and Proca stars, Maxwell, user matter in blocks | GR28's boson-star and the Proca-star run file with 2 emulated cards: identical | 0.5 h | V1's S5, A4 |
+| **V2** (done in emulation, `plan_multi_gpu.md` 4q) | boson and Proca stars, Maxwell, user matter in blocks | GR28's boson-star and the Proca-star run file with 2 emulated cards: identical | 0.5 h | V1's S5, A4 |
 
 If V1 is ready with 0.14, both move there.
 
 ### 0.16: neutron stars and cosmology (moved from 1.0, D63; O1 stays in 1.0)
+
+*State, 24 December 2026.* The code of F1 to F6 and C1 is in 0.15, for several cards of one computer, and changes no value in emulation. Left for 0.16: runs on real cards with measured times (F6 waits for the cost of matter, `plan_stars_many_gpus.md`, section 17), and two computers,
+which refuse stars and cosmology by name. Before that come the failed checks (D70, D77).
 
 | Item | Work | Test, pass mark | Agent time | Needs |
 |---|---|---|---|---|

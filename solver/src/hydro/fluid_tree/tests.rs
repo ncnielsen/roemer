@@ -537,6 +537,7 @@ fn a_failure_snapshot_holds_the_box_its_parent_and_the_last_fine_steps() {
     println!("{msg}\n{}", lines.join("\n"));
     assert!(lines.iter().any(|l| l.contains("box (1, 0)") && l.contains("min alpha")), "{lines:?}");
     let h = hdf5_pure::File::open(&path).unwrap();
+    assert!(matches!(h.root().attrs().unwrap()["output_format"], hdf5_pure::AttrValue::I64(1)));
     let alpha = h.dataset("failed_level2_box1/alpha").unwrap();
     assert_eq!(alpha.shape().unwrap(), vec![n as u64; 3]);
     let a = alpha.read_f64().unwrap();

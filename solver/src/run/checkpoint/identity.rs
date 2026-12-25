@@ -6,7 +6,7 @@
 //! - **state**: what defines the evolved state and its layout: `[grid]`, `[initial_data]`, the formulation (`[gauge]
 //!   scheme` and the initial lapse), `cowling`, the fluid's ghost cells, and which physics is present (the fluid
 //!   and its equation of state). Resume and branch both need it equal.
-//! - **numerics**: `[evolution]` t_end, courant, dissipation (and dissipation_shift_weight when given); the fluid's numerics (reconstruction, Riemann solver,
+//! - **numerics**: `[evolution]` t_end, courant, dissipation (dissipation_shift_weight, impose_algebraic_constraints, ricci_gamma and dissipation_weight when given); the fluid's numerics (reconstruction, Riemann solver,
 //!   positivity, excision lapse, atmosphere); the gauge's parameters. Resume needs it equal; a branch may change it.
 //! - **observers**: one line per `[[observe]]` (kind, every, its keys sorted, typed). Resume needs them equal; a
 //!   branch carries observers over by their text.
@@ -63,7 +63,9 @@ impl Identity {
     /// The error names what differs.
     pub fn may_resume(&self, saved: &Identity) -> Result<(), String> {
         let mut problems = Vec::new();
-        if self.state != saved.state {
+        if box_moved(&saved.state, &self.state) {
+            problems.push(BOX_MOVED.into());
+        } else if self.state != saved.state {
             problems.push(format!("the state differs ({})", differing_lines(&saved.state, &self.state)));
         }
         if self.numerics != saved.numerics {
@@ -80,7 +82,9 @@ impl Identity {
     /// input files equal (the numerics and the observers may differ).
     pub fn may_branch(&self, saved: &Identity) -> Result<(), String> {
         let mut problems = Vec::new();
-        if self.state != saved.state {
+        if box_moved(&saved.state, &self.state) {
+            problems.push(BOX_MOVED.into());
+        } else if self.state != saved.state {
             let keys = differing_lines(&saved.state, &self.state);
             // per section first, as the version-1 check words it ("[grid] differs (points)"), then each key
             problems.push(format!("{}; the state differs ({keys})", by_section(&keys)));
@@ -188,25 +192,36 @@ fn by_section(keys: &str) -> String {
     groups.iter().map(|(s, v)| format!("{s} differs ({})", v.join(", "))).collect::<Vec<_>>().join("; ")
 }
 
-/// The `key` parts of the lines of `a` and `b` that differ (for messages).
+/// The `key` parts of the lines that only `a` or only `b` has, each with its section (for messages). A key that one of them does
+/// not have at all names itself, not the lines after it.
 fn differing_lines(a: &str, b: &str) -> String {
-    let mut section = "";
-    let mut keys = Vec::new();
-    let la: Vec<&str> = a.lines().collect();
-    let lb: Vec<&str> = b.lines().collect();
-    for (i, l) in la.iter().enumerate() {
-        if l.starts_with('[') {
-            section = l;
+    let lines = |text: &str| -> Vec<(String, String)> {
+        let mut section = "";
+        let mut out = Vec::new();
+        for l in text.lines() {
+            if l.starts_with('[') {
+                section = l;
+            }
+            out.push((section.to_string(), l.to_string()));
         }
-        if lb.get(i) != Some(l) {
-            let key = l.split(" = ").next().unwrap_or(l);
-            keys.push(format!("{section} {key}"));
+        out
+    };
+    let (mut only_a, mut only_b) = (Vec::new(), lines(b));
+    for l in lines(a) {
+        match only_b.iter().position(|q| *q == l) {
+            Some(i) => {
+                only_b.remove(i);
+            }
+            None => only_a.push(l),
         }
     }
-    if lb.len() > la.len() {
-        keys.push("(lines added)".into());
+    let mut keys: Vec<String> = Vec::new();
+    for (section, l) in only_a.into_iter().chain(only_b) {
+        let k = format!("{section} {}", l.split(" = ").next().unwrap_or(&l));
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
     }
-    keys.dedup();
     keys.join(", ")
 }
 
@@ -270,6 +285,17 @@ impl Text {
     }
 }
 
+/// The value of `periodic` for a periodic box without cosmology.
+const ABOUT_CENTRE: &str = "about centre";
+
+/// Why a checkpoint of a periodic box from before 0.15 does not go on.
+pub(crate) const BOX_MOVED: &str = "a periodic box now lies about [grid] centre, and the checkpoint's went from it on";
+
+/// Whether `saved` and `now` differ in the place of a periodic box.
+fn box_moved(saved: &str, now: &str) -> bool {
+    saved.contains("\nperiodic = true\n") && now.contains(&format!("\nperiodic = {}\n", q(ABOUT_CENTRE)))
+}
+
 /// The state part (see the module's description).
 pub fn state(rf: &RunFile) -> String {
     let mut t = Text(String::new());
@@ -279,7 +305,12 @@ pub fn state(rf: &RunFile) -> String {
     t.kv("points", g.points);
     t.kv("levels", g.levels);
     t.kv("centre", v3(&g.centre));
-    t.kv("periodic", g.periodic);
+    // (a periodic box without cosmology lies about `centre`; it went from `centre` on until 0.14, and a checkpoint of
+    // then, with `periodic = true`, has its data in another place)
+    match g.periodic && !crate::spacetime::cosmology::run::is_cosmological(rf) {
+        true => t.kv("periodic", q(ABOUT_CENTRE)),
+        false => t.kv("periodic", g.periodic),
+    }
     t.kv(
         "follow",
         match g.follow {
@@ -493,12 +524,25 @@ pub fn numerics(rf: &RunFile) -> String {
     if rf.gauge.params.ko_shift_weight != 0.0 {
         t.kv("dissipation_shift_weight", f(rf.gauge.params.ko_shift_weight));
     }
+    if rf.gauge.params.impose_algebraic_constraints {
+        t.kv("impose_algebraic_constraints", true);
+    }
+    if rf.gauge.params.ricci_gamma != crate::spacetime::z4c::RicciGamma::Evolved {
+        t.kv("ricci_gamma", format!("{:?}", rf.gauge.params.ricci_gamma.name()));
+    }
+    if rf.gauge.params.dissipation_weight != Default::default() {
+        t.kv("dissipation_weight", q(rf.gauge.params.dissipation_weight.name()));
+    }
     t.section("gauge");
     // the gauge as the booleans of 0.9 (cleanup B6 changed the types, not the identity)
     let p = &rf.gauge.params;
     let [evolve_lapse, harmonic, evolve_shift, harmonic_shift, driver_unit] = crate::run::checkpoint::identity_v1::gauge_flags(&p.gauge);
     t.kv("kappa1", f(p.damping.kappa1));
     t.kv("kappa2", f(p.damping.kappa2));
+    // only when on, so that identities of runs without it are unchanged
+    if p.damping.divide_by_lapse {
+        t.kv("divide_by_lapse", true);
+    }
     t.kv("eta", f(rf.gauge.identity_eta()));
     t.kv("evolve_lapse", evolve_lapse);
     t.kv("harmonic", harmonic);
@@ -539,7 +583,7 @@ pub fn numerics(rf: &RunFile) -> String {
             t.kv("xi", m.xi.map_or(q("default"), f));
             t.kv("w_max", f(m.w_max));
             t.kv("p_limits", m.p_limits);
-            t.kv("a_outer", q(if m.outer_extrapolate { "extrapolate" } else { "fixed" }));
+            t.kv("a_outer", q(m.outer.name()));
         }
     }
     t.0

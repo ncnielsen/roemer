@@ -187,7 +187,7 @@ impl System for GhSystem {
         self.bring_back()?;
         Ok(tree_sections(&self.tree))
     }
-    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> crate::Result<()> {
         restore_tree(&mut self.tree, ck)?;
         self.synced = true;
         Ok(())
@@ -224,7 +224,7 @@ impl Observer for Constraints {
     fn needs(&self) -> Need {
         Need::All
     }
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let sys = sys_of(cx);
         let g = sys.observed_box();
         let (centre, r_in) = match (sys.tree.excision(), sys.rf.data.black_hole()) {
@@ -253,7 +253,7 @@ impl Observer for HorizonObs {
     fn needs(&self) -> Need {
         Need::All
     }
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let sys = sys_of(cx);
         let Some(ks) = sys.rf.data.black_hole() else { return Ok(Some(vec![cx.t, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])) };
         let g = sys.observed_box();
@@ -280,7 +280,7 @@ impl Observer for HorizonObs {
     fn save(&self) -> Vec<f64> {
         vec![self.last_r]
     }
-    fn restore(&mut self, v: &[f64], _mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, v: &[f64], _mode: Restore) -> crate::Result<()> {
         self.last_r = v.first().copied().unwrap_or(0.0);
         Ok(())
     }
@@ -344,8 +344,8 @@ impl Controller<GhSystem> for Follow {
 /// Run the GH run file `text` (already checked with [`super::runfile::parse`]) as `name` in `out_dir`: output
 /// `<name>.h5`, checkpoint `checkpoints/<name>.ckpt` (resumed when it exists and was written for the same run
 /// file, on either device). `device`: the GPU, when `[device] kind = "gpu"`.
-pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn GhDevice>>, checkpoint_minutes: f64, log: &mut dyn FnMut(&str)) -> Result<(), String> {
-    run_until(text, name, out_dir, attrs, device, checkpoint_minutes, None, log)
+pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn GhDevice>>, checkpoint_minutes: f64, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
+    run_until(text, name, out_dir, attrs, device, checkpoint_minutes, None, log).map_err(Into::into)
 }
 
 /// The `[identity]` of these runs' checkpoints: the run file's text, as the state, in the tables the common reader expects.

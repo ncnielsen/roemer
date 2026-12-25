@@ -1,0 +1,24 @@
+The calculation that is judged
+  the measured metric                                  E 0.033535 (-0.11% from 0.15, 106% of the change)   J 0.241012 (-0.16%, 108%)
+  E_rad: passed; J_z,rad: passed: EXPLAINED (1 %, and nearer than half of the change)
+Beside it, not judged
+  r = 40 at equal time                                 E 0.033552 (-0.06% from 0.15, 104% of the change)   J 0.241102 (-0.12%, 106%)
+  the mean of p^2 over each sphere                     E 0.033533 (-0.12% from 0.15, 107% of the change)   J 0.241003 (-0.16%, 108%)
+  the holes' own field taken out first                 E 0.033569 (-0.01% from 0.15, 101% of the change)   J 0.241387 (-0.00%, 100%)
+  the measured areal radius in R psi as well           E 0.033939 (+1.09% from 0.15, 36% of the change)   J 0.243457 (+0.86%, 54%)
+
+The sphere's mean of p^-2 (the angular metric), and R/r, against one hole at rest
+  r = 30, t =     0: 1.06783 (one hole 1.06905);  R/r 1.03336 (1.03395)
+  r = 30, t =    50: 1.06441 (one hole 1.06905);  R/r 1.03170 (1.03395)
+  r = 30, t =   100: 1.06122 (one hole 1.06905);  R/r 1.03016 (1.03395)
+  r = 30, t =   150: 1.05840 (one hole 1.06905);  R/r 1.02879 (1.03395)
+  r = 30, t =   200: 1.05608 (one hole 1.06905);  R/r 1.02766 (1.03395)
+  r = 30, t =   225: 1.05500 (one hole 1.06905);  R/r 1.02713 (1.03395)
+  r = 30, t =   250: 1.05380 (one hole 1.06905);  R/r 1.02655 (1.03395)
+  r = 50, t =     0: 1.04025 (one hole 1.04102);  R/r 1.01992 (1.02030)
+  r = 50, t =    50: 1.03942 (one hole 1.04102);  R/r 1.01952 (1.02030)
+  r = 50, t =   100: 1.03881 (one hole 1.04102);  R/r 1.01922 (1.02030)
+  r = 50, t =   150: 1.03830 (one hole 1.04102);  R/r 1.01897 (1.02030)
+  r = 50, t =   200: 1.03807 (one hole 1.04102);  R/r 1.01886 (1.02030)
+  r = 50, t =   225: 1.03828 (one hole 1.04102);  R/r 1.01896 (1.02030)
+  r = 50, t =   250: 1.03841 (one hole 1.04102);  R/r 1.01902 (1.02030)

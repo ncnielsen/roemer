@@ -1,6 +1,6 @@
 # golden digests of case tov_tracers_fields (solver/tests/golden/mod.rs); summary lines are not compared
 output b0103eb5130beb73b2cda8e37df57240c2e45f793af7a927f246b5f262bcb303
-files 34f6bd486c6628922bff8ea2bfc2e30a25787fcd2bdaef0e0112e70cd9e05469
+files aa7db62fcb4510cf1e4beb56614278786b2db489ce46344b582f78362c840e65
 result completed
 # attr result = completed to t = 1
 # attr star = TOV K = 100, Gamma = 2, rho_c = 0.00128: M = 1.400160, R = 9.5856 (areal), coupled to Z4c

@@ -36,12 +36,40 @@ t_end = 1.0
 courant = 0.25
 dissipation = 0.2
 dissipation_shift_weight = 0.5
+impose_algebraic_constraints = true
+ricci_gamma = "from-metric"
+dissipation_weight = "sqrt-chi"
 formulation = "z4c"
 [evolution.damping]
 kappa1 = 0.02
 kappa2 = 0.0
+divide_by_lapse = true
 [device]
-kind = "cpu"
+kind = "gpu"
+gpus = 2
+block_points = 48
+computers = ["10.0.0.2:4040"]
+[device.machine]
+fields = 22
+[[device.machine.card]]
+computer = 0
+name = "a card"
+free_memory_gb = 20.0
+launch_us = 83.0
+point_ns = 13.7
+halo_point_ns = 2.2
+band_point_ns = 20.6
+outer_point_ns = 25.8
+scatter = 0.1
+[[device.machine.link]]
+between = [0, 1]
+delay_us = 40.0
+gb_per_s = 15.0
+scatter = 0.1
+[[device.machine.computer]]
+free_memory_gb = 24.0
+cores = 8
+threads = 16
 [checkpoint]
 keep_last = true
 [[observe]]

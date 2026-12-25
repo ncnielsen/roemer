@@ -111,7 +111,7 @@ impl System for SgbSystem {
         self.bring_back()?;
         Ok(tree_sections(&self.tree))
     }
-    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> crate::Result<()> {
         restore_tree(&mut self.tree, ck)?;
         self.synced = true;
         Ok(())
@@ -146,7 +146,7 @@ impl Observer for ConstraintObs {
     fn needs(&self) -> Need {
         Need::All
     }
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let sys = sys_of(cx);
         let g = sys.finest();
         let n = g.n();
@@ -165,7 +165,7 @@ impl Observer for ConstraintObs {
                 }
             }
         }
-        Ok(Some(vec![cx.t, (s / count.max(1) as f64).sqrt()]))
+        Ok(Some(vec![cx.t, (s / count as f64).sqrt()]))
     }
 }
 
@@ -179,7 +179,7 @@ impl Observer for HorizonObs {
     fn needs(&self) -> Need {
         Need::All
     }
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let sys = sys_of(cx);
         let g = sys.finest();
         let z = grid::gh_view(g)?.to_z4c();
@@ -196,7 +196,7 @@ impl Observer for HorizonObs {
     fn save(&self) -> Vec<f64> {
         vec![self.last_r]
     }
-    fn restore(&mut self, v: &[f64], _mode: Restore) -> Result<(), String> {
+    fn restore(&mut self, v: &[f64], _mode: Restore) -> crate::Result<()> {
         self.last_r = v.first().copied().unwrap_or(0.0);
         Ok(())
     }
@@ -204,8 +204,8 @@ impl Observer for HorizonObs {
 
 /// Run the file `text` as `name` in `out_dir`: output `<name>.h5`, checkpoint `checkpoints/<name>.ckpt` (resumed when it
 /// exists and was written for the same run file, on either device). `device`: the GPU, when `[device] kind = "gpu"`.
-pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn SgbDevice>>, checkpoint_minutes: f64, log: &mut dyn FnMut(&str)) -> Result<(), String> {
-    run_until(text, name, out_dir, attrs, device, checkpoint_minutes, None, log)
+pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn SgbDevice>>, checkpoint_minutes: f64, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
+    run_until(text, name, out_dir, attrs, device, checkpoint_minutes, None, log).map_err(Into::into)
 }
 
 /// [`run`], stopped with a checkpoint before step `stop_after` when given (for the tests of the resume).

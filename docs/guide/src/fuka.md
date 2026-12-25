@@ -82,7 +82,8 @@ between `dd2.lorene` and `dd2.stellarcollapse` data.
 When the run starts (and in `roemer check`), the import compares the data with the evolution's equation of state
 at every point above 10⁻³ of the largest density: the pressure, ε, and Y_e where FUKA states it. It refuses a
 relative difference of the pressure above `eos_tolerance` (default 10⁻²), and (with a table) a cold slice that
-isn't at FUKA's `T_beta`. It reports the differences in the run's log and attributes. The fluid then starts on the
+isn't at FUKA's `T_beta`. It reports the differences in the run's log and attributes, with a warning where ε or Y_e
+differs by more than `eos_tolerance` (absolute). The fluid then starts on the
 evolution's own cold pressure at FUKA's density: a piecewise polytrope's cold part (a Γ-law keeps FUKA's pressure);
 with a table, its cold, β-equilibrated slice, so each cell starts with Y_e of the β-equilibrium and T from that
 pressure (T_cold), as the TOV stars of a table do. Starting from FUKA's pressure instead would put the stars

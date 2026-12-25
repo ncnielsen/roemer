@@ -2,7 +2,7 @@
 
 **What is executed on the day, line by line, is [`release_0.14_run_list.md`](release_0.14_run_list.md).** This file holds the reasons and what has been ticked off; where the two differ, the run list holds.
 
-Prepared 23 December 2026 on branch `release/0.14` (from `integration/0.14-b`, dd2d1cb). Nothing here has been published, tagged, uploaded or
+Prepared 23 December 2026 on branch `release/0.14` (from `integration/0.14-b`, d0b7280). Nothing here has been published, tagged, uploaded or
 pushed. Tokens are never written down here: `cargo` and `twine` read their own stored credentials.
 
 **Do not start section 4 before all four hold:**
@@ -21,14 +21,14 @@ Several GPUs in one run (domain decomposition) are 0.15 (D60) and not in this re
 `release/0.14` carries `## [0.14.0]` where the other branches have `## [Unreleased]`; their entries go under 0.14.0's headings.
 
 - [x] `integration/0.14-b`: 791 processor and 154 emulated GPU tests passed, 0 failed (23 December, 05:10); it is in `main`.
-- [x] `integration/0.14-c` (8371c149): `fix/cce-high-modes-0.14`, `verify/soft-checks-0.14`, `plan/merger-build-0.14`, the diagnosis of the merger's missed mark, `verify/amd-ready-0.14` up to 2c8ee73b and
+- [x] `integration/0.14-c` (52b56a82): `fix/cce-high-modes-0.14`, `verify/soft-checks-0.14`, `plan/merger-build-0.14`, the diagnosis of the merger's missed mark, `verify/amd-ready-0.14` up to b10fa584 and
       `fix/run-file-refusals-0.14`. Conflicts in `INDEX.md`, `validation.md`, `fluid_tree.rs`, `cli.rs`, resolved. Its suite: 807 processor and 155 emulated GPU tests passed, 0 failed.
-- [x] `verify/amd-ready-0.14` (finished, 2d11e3bd) and `main` at 32e10b9f. Again before the release, if they moved.
+- [x] `verify/amd-ready-0.14` (finished, 6efed5bc) and `main` at 292b1755. Again before the release, if they moved.
 - [x] After the refusals: `roemer check` on every run file and every complete block of the guide again: see the gate.
-- [x] The band kernel (`perf/band-kernel`, 2246c26d): its marks B6 to B9 are met on the RTX 4090 (`plan_band_kernel.md`), so it is in the release.
-- [x] `fix/ten-checks-texts-0.14` (0831a82f): what the ten checks found, in the guide, the changelog and three test comments.
+- [x] The band kernel (`perf/band-kernel`, 3acb48e5): its marks B6 to B9 are met on the RTX 4090 (`plan_band_kernel.md`), so it is in the release.
+- [x] `fix/ten-checks-texts-0.14` (ec829ed2): what the ten checks found, in the guide, the changelog and three test comments.
 - [x] Identity lists (`solver/tests/golden/identity_v1.txt`, `identity_v2.txt`): the four run files of `research/outer-boundaries` added; no recorded string changed; both tests pass.
-- [x] **The code is frozen at 882b7e78** (23 December, 09:29). After it only texts, or the mending of a fault a test finds. `a_outer = "gradient"` (`origin/diag/magnetised-star-0.14`) goes to 0.15; its finding comes into 0.14 as text.
+- [x] **The code is frozen at 3dbdbdc8** (23 December, 09:29). After it only texts, or the mending of a fault a test finds. `a_outer = "gradient"` (`origin/diag/magnetised-star-0.14`) goes to 0.15; its finding comes into 0.14 as text.
 
 ### 1b. The open results
 
@@ -57,6 +57,10 @@ The head-on collision and the migration's second judgement are named as open; th
 The patch changes `README.md`, `roemer/README.md`, `paper/paper.md`, `CHANGELOG.md`, `docs/guide/src/` (`validation.md`, `cosmology.md`, `fluids.md`) and `scaling_matrix.json`. The website's two wordings are in section 5, under Scalability.
 
 ### 1c. Version numbers (done on this branch)
+
+`Cargo.toml` (workspace), `Cargo.lock`, the inter-crate dependencies in `gpu/`, `roemer/`, `python/` `Cargo.toml`; `python/Cargo.toml` (own version);
+`packaging/pypi-roemer/pyproject.toml` (twice); `python/python/numerical_relativity/__init__.py` (the example); `CITATION.cff`; `docs/guide/src/installation.md` (four places); `roemer/README.md`; `roemer/src/lib.rs`.
+The Python package takes its version from `python/Cargo.toml`. `cluster/` and `research/moving-excision/` follow the workspace. Check: `git grep -nF '"0.13' -- '*.toml' '*.md' '*.rs' '*.cff'` finds history only.
 
 ## 2. Release tests
 
@@ -181,6 +185,8 @@ In `/home/ncn/git/NumericalSolutionWWW` (never edit inside `<!-- gen:… -->`; t
 ## 6. After publishing
 
 - [ ] `cargo search numerical-relativity` and each crate's page show 0.14.0; docs.rs has built all six.
+- [ ] In an empty folder: `cargo install roemer --root target/r014`, then `roemer extensions`, `roemer check` and `roemer run` of the README's `first.toml`; a copy with `[device] out_of_core = false` is refused with the new
+      name, and `roemer upgrade` repairs it.
 - [ ] In a fresh virtual environment: `pip install roemer==0.14.0`, then `python -c "import roemer; print(roemer.version())"`.
 - [ ] The CI run of the tag is green, Clippy too (its first run in nine jobs).
 - [ ] The live Verification pages checked (D51): version, no "in 0.14" markers left, 0.14's results and limitations present, counts adding up, statuses right, links working (the test record's page too).

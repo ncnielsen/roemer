@@ -1,0 +1,1787 @@
+numerical-relativity: assoc_const numerical_relativity::spacetime::z4c::Damping::NONE
+numerical-relativity: assoc_const numerical_relativity::spacetime::z4c::Formulation::ALL
+numerical-relativity: const  numerical_relativity::analysis::psi4::FLAT: [f64; 6]
+numerical-relativity: const  numerical_relativity::analysis::psi4::PSI4_VECTORS: &str
+numerical-relativity: const  numerical_relativity::hydro::fluid3d::DEFAULT_EXCISION_LAPSE: f64
+numerical-relativity: const  numerical_relativity::run::output::OUTPUT_FORMAT: i64
+numerical-relativity: const  numerical_relativity::run::runfile::FORMAT: i64
+numerical-relativity: const  numerical_relativity::spacetime::matter::MAX_MATTER_FIELDS: usize
+numerical-relativity: const  numerical_relativity::spacetime::z4c::Z4C_FIELDS: usize
+numerical-relativity: const  numerical_relativity::spacetime::z4c::Z_ALPHA: usize
+numerical-relativity: const  numerical_relativity::spacetime::z4c::Z_AT: usize
+numerical-relativity: const  numerical_relativity::spacetime::z4c::Z_BETA: usize
+numerical-relativity: const  numerical_relativity::spacetime::z4c::Z_CHI: usize
+numerical-relativity: const  numerical_relativity::spacetime::z4c::Z_GAM: usize
+numerical-relativity: const  numerical_relativity::spacetime::z4c::Z_GT: usize
+numerical-relativity: const  numerical_relativity::spacetime::z4c::Z_KHAT: usize
+numerical-relativity: const  numerical_relativity::spacetime::z4c::Z_THETA: usize
+numerical-relativity: const  numerical_relativity::spacetime::z4c_grid::Z_B: usize
+numerical-relativity: const  numerical_relativity::spacetime::z4c_grid::Z_E: usize
+numerical-relativity: enum   numerical_relativity::analysis::psi4::Psi4Vectors
+numerical-relativity: enum   numerical_relativity::error::Error #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::fields::complex_scalar::Potential
+numerical-relativity: enum   numerical_relativity::hydro::eos::Eos
+numerical-relativity: enum   numerical_relativity::hydro::fluid3d::FailedRecovery
+numerical-relativity: enum   numerical_relativity::hydro::fluid_options::Prolongation
+numerical-relativity: enum   numerical_relativity::hydro::fluid_scheme::Reconstruction
+numerical-relativity: enum   numerical_relativity::hydro::fluid_scheme::Riemann
+numerical-relativity: enum   numerical_relativity::initial_data::boson_star::Superposition
+numerical-relativity: enum   numerical_relativity::initial_data::punctures::InitialLapse
+numerical-relativity: enum   numerical_relativity::mesh::refinement_tree::FollowTarget
+numerical-relativity: enum   numerical_relativity::run::Need #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::Restore #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::SystemView #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::registry::KeyType #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::registry::SystemKind #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::runfile::DeviceKind #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::runfile::Follow #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::runfile::InitialDataSpec #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::runfile::PunctureSolver #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::run::simulation::Integrator #[non_exhaustive]
+numerical-relativity: enum   numerical_relativity::spacetime::z4c::DampingLimit
+numerical-relativity: enum   numerical_relativity::spacetime::z4c::DissipationWeight
+numerical-relativity: enum   numerical_relativity::spacetime::z4c::DriverCoefficient
+numerical-relativity: enum   numerical_relativity::spacetime::z4c::Formulation
+numerical-relativity: enum   numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: enum   numerical_relativity::spacetime::z4c::RicciGamma
+numerical-relativity: enum   numerical_relativity::spacetime::z4c::Shift
+numerical-relativity: enum   numerical_relativity::spacetime::z4c_grid::Z4cBoundary
+numerical-relativity: field  numerical_relativity::analysis::horizon::Horizon.area: f64
+numerical-relativity: field  numerical_relativity::analysis::horizon::Horizon.centre: [f64; 3]
+numerical-relativity: field  numerical_relativity::analysis::horizon::Horizon.coefficients: Vec<f64>
+numerical-relativity: field  numerical_relativity::analysis::horizon::Horizon.irreducible_mass: f64
+numerical-relativity: field  numerical_relativity::analysis::horizon::Horizon.iterations: usize
+numerical-relativity: field  numerical_relativity::analysis::horizon::Horizon.l_max: usize
+numerical-relativity: field  numerical_relativity::analysis::horizon::Horizon.max_expansion: f64
+numerical-relativity: field  numerical_relativity::analysis::horizon::Horizon.mean_radius: f64
+numerical-relativity: field  numerical_relativity::analysis::horizon::HorizonSettings.l_damp: f64
+numerical-relativity: field  numerical_relativity::analysis::horizon::HorizonSettings.l_max: usize
+numerical-relativity: field  numerical_relativity::analysis::horizon::HorizonSettings.max_iter: usize
+numerical-relativity: field  numerical_relativity::analysis::horizon::HorizonSettings.n_theta: usize
+numerical-relativity: field  numerical_relativity::analysis::horizon::HorizonSettings.step: f64
+numerical-relativity: field  numerical_relativity::analysis::horizon::HorizonSettings.tol: f64
+numerical-relativity: field  numerical_relativity::analysis::horizon::HorizonSpin.angular_momentum: [f64; 3]
+numerical-relativity: field  numerical_relativity::analysis::horizon::HorizonSpin.chi: f64
+numerical-relativity: field  numerical_relativity::analysis::horizon::HorizonSpin.mass: f64
+numerical-relativity: field  numerical_relativity::analysis::psi4::FfiFlux.angular_momentum: f64
+numerical-relativity: field  numerical_relativity::analysis::psi4::FfiFlux.energy: f64
+numerical-relativity: field  numerical_relativity::analysis::psi4::FfiFlux.power: Vec<f64>
+numerical-relativity: field  numerical_relativity::analysis::psi4::FfiFlux.torque: Vec<f64>
+numerical-relativity: field  numerical_relativity::analysis::psi4::Psi4Flux.angular_momentum: f64
+numerical-relativity: field  numerical_relativity::analysis::psi4::Psi4Flux.energy: f64
+numerical-relativity: field  numerical_relativity::analysis::psi4::Psi4Flux.sphere: SphereQuadrature
+numerical-relativity: field  numerical_relativity::analysis::sphere::SphereNode.phi: f64
+numerical-relativity: field  numerical_relativity::analysis::sphere::SphereNode.theta: f64
+numerical-relativity: field  numerical_relativity::analysis::sphere::SphereNode.weight: f64
+numerical-relativity: field  numerical_relativity::analysis::sphere::SphereNode.x: [f64; 3]
+numerical-relativity: field  numerical_relativity::analysis::sphere::SphereQuadrature.n_phi: usize
+numerical-relativity: field  numerical_relativity::analysis::sphere::SphereQuadrature.n_theta: usize
+numerical-relativity: field  numerical_relativity::analysis::sphere::SphereQuadrature.nodes: Vec<SphereNode>
+numerical-relativity: field  numerical_relativity::analysis::sphere::SphereQuadrature.radius: f64
+numerical-relativity: field  numerical_relativity::analysis::waveforms::Extrapolated.e_rad: f64
+numerical-relativity: field  numerical_relativity::analysis::waveforms::Extrapolated.j_z: f64
+numerical-relativity: field  numerical_relativity::analysis::waveforms::Extrapolated.order: usize
+numerical-relativity: field  numerical_relativity::analysis::waveforms::Extrapolated.psi4: Vec<Vec<[f64; 2]>>
+numerical-relativity: field  numerical_relativity::analysis::waveforms::Extrapolated.strain: Vec<Vec<[f64; 2]>>
+numerical-relativity: field  numerical_relativity::analysis::waveforms::Extrapolated.u: Vec<f64>
+numerical-relativity: field  numerical_relativity::analysis::waveforms::FromOneSphere.e_rad: [Vec<f64>; 2]
+numerical-relativity: field  numerical_relativity::analysis::waveforms::FromOneSphere.j_z: [Vec<f64>; 2]
+numerical-relativity: field  numerical_relativity::analysis::waveforms::FromOneSphere.psi4: Vec<Vec<[f64; 2]>>
+numerical-relativity: field  numerical_relativity::analysis::waveforms::FromOneSphere.radius: f64
+numerical-relativity: field  numerical_relativity::analysis::waveforms::FromOneSphere.strain: Vec<Vec<[f64; 2]>>
+numerical-relativity: field  numerical_relativity::analysis::waveforms::FromOneSphere.u: Vec<f64>
+numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.dt: f64
+numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.e_rad: Vec<f64>
+numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.extrapolated: Option<Extrapolated>
+numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.j_z: Vec<f64>
+numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.l_max: i64
+numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.modes: Vec<(i64, i64)>
+numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.notes: Vec<String>
+numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.omega0: f64
+numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.one_sphere: FromOneSphere
+numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.radii: Vec<f64>
+numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.resampled: bool
+numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.times: Vec<f64>
+numerical-relativity: field  numerical_relativity::analysis::waveforms::WaveAnalysis.vectors: Psi4Vectors
+numerical-relativity: field  numerical_relativity::fields::complex_scalar::ComplexScalarField.potential: Potential
+numerical-relativity: field  numerical_relativity::fields::maxwell::EmConstraints.b_max: f64
+numerical-relativity: field  numerical_relativity::fields::maxwell::EmConstraints.b_rms: f64
+numerical-relativity: field  numerical_relativity::fields::maxwell::EmConstraints.div_b_max: f64
+numerical-relativity: field  numerical_relativity::fields::maxwell::EmConstraints.div_b_rms: f64
+numerical-relativity: field  numerical_relativity::fields::maxwell::EmConstraints.div_e_max: f64
+numerical-relativity: field  numerical_relativity::fields::maxwell::EmConstraints.div_e_rms: f64
+numerical-relativity: field  numerical_relativity::fields::maxwell::EmConstraints.e_max: f64
+numerical-relativity: field  numerical_relativity::fields::maxwell::EmConstraints.e_rms: f64
+numerical-relativity: field  numerical_relativity::fields::maxwell::EmConstraints.points: usize
+numerical-relativity: field  numerical_relativity::fields::proca::ProcaField.kappa: f64
+numerical-relativity: field  numerical_relativity::fields::proca::ProcaField.mu: f64
+numerical-relativity: field  numerical_relativity::fields::proca::star::PlacedStar.phase: f64
+numerical-relativity: field  numerical_relativity::fields::proca::star::PlacedStar.position: [f64; 3]
+numerical-relativity: field  numerical_relativity::fields::proca::star::PlacedStar.star: Arc<ProcaStar>
+numerical-relativity: field  numerical_relativity::fields::proca::star::PlacedStar.velocity: [f64; 3]
+numerical-relativity: field  numerical_relativity::fields::proca::star::ProcaStar.areal: Vec<[f64; 7]>
+numerical-relativity: field  numerical_relativity::fields::proca::star::ProcaStar.charge: f64
+numerical-relativity: field  numerical_relativity::fields::proca::star::ProcaStar.compactness: f64
+numerical-relativity: field  numerical_relativity::fields::proca::star::ProcaStar.d_iso: f64
+numerical-relativity: field  numerical_relativity::fields::proca::star::ProcaStar.dr: f64
+numerical-relativity: field  numerical_relativity::fields::proca::star::ProcaStar.iso: Vec<[f64; 8]>
+numerical-relativity: field  numerical_relativity::fields::proca::star::ProcaStar.mass: f64
+numerical-relativity: field  numerical_relativity::fields::proca::star::ProcaStar.omega: f64
+numerical-relativity: field  numerical_relativity::fields::proca::star::ProcaStar.phi_c: f64
+numerical-relativity: field  numerical_relativity::fields::proca::star::ProcaStar.r99: f64
+numerical-relativity: field  numerical_relativity::fields::proca::star::ProcaStar.r_match: f64
+numerical-relativity: field  numerical_relativity::fields::proca::star::ProcaStarData.stars: Vec<PlacedStar>
+numerical-relativity: field  numerical_relativity::fields::proca::star::SolveOptions.dr: f64
+numerical-relativity: field  numerical_relativity::fields::proca::star::SolveOptions.r_max: f64
+numerical-relativity: field  numerical_relativity::hydro::eos::GammaLaw.gamma: f64
+numerical-relativity: field  numerical_relativity::hydro::eos::PiecewisePolytrope.a: [f64; 8]
+numerical-relativity: field  numerical_relativity::hydro::eos::PiecewisePolytrope.gamma: [f64; 8]
+numerical-relativity: field  numerical_relativity::hydro::eos::PiecewisePolytrope.k: [f64; 8]
+numerical-relativity: field  numerical_relativity::hydro::eos::PiecewisePolytrope.n: usize
+numerical-relativity: field  numerical_relativity::hydro::eos::PiecewisePolytrope.p_div: [f64; 7]
+numerical-relativity: field  numerical_relativity::hydro::eos::PiecewisePolytrope.rho: [f64; 7]
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Atmosphere.cold_below: Option<f64>
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Atmosphere.failed_recovery: FailedRecovery
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Atmosphere.pressure_floor: Option<f64>
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Atmosphere.profile: Option<(f64, f64)>
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Atmosphere.reset_below: Option<f64>
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Atmosphere.rho_floor: Option<f64>
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Atmosphere.temperature_power: Option<f64>
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Atmosphere.threshold: f64
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Fluid3d.atm: Atmosphere
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Fluid3d.eos: Eos
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Fluid3d.excised: bool
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Fluid3d.excision_lapse: f64
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Fluid3d.excision_radius: f64
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Fluid3d.h: f64
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Fluid3d.n: usize
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Fluid3d.prolongation: Prolongation
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Fluid3d.q: Vec<Prim5>
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Fluid3d.rho_atm: f64
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Fluid3d.scheme: FluidScheme
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Fluid3d.u: Vec<Cons5>
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::FluidZ4c.eps_ko: f64
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::FluidZ4c.fluid: Fluid3d
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::FluidZ4c.grid: Z4cGrid
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::FluidZ4c.params: Z4cParams
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Tov.gamma: f64
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Tov.k: f64
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Tov.mass: f64
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Tov.radius: f64
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Tov.radius_isotropic: f64
+numerical-relativity: field  numerical_relativity::hydro::fluid3d::Tov.rest_mass: f64
+numerical-relativity: field  numerical_relativity::hydro::fluid_options::FluidOptions.atmosphere: Atmosphere
+numerical-relativity: field  numerical_relativity::hydro::fluid_options::FluidOptions.eos: Eos
+numerical-relativity: field  numerical_relativity::hydro::fluid_options::FluidOptions.prolongation: Prolongation
+numerical-relativity: field  numerical_relativity::hydro::fluid_options::FluidOptions.rho_atm: f64
+numerical-relativity: field  numerical_relativity::hydro::fluid_options::FluidOptions.scheme: FluidScheme
+numerical-relativity: field  numerical_relativity::hydro::fluid_scheme::FluidScheme.positivity: bool
+numerical-relativity: field  numerical_relativity::hydro::fluid_scheme::FluidScheme.reconstruction: Reconstruction
+numerical-relativity: field  numerical_relativity::hydro::fluid_scheme::FluidScheme.riemann: Riemann
+numerical-relativity: field  numerical_relativity::hydro::fluid_tree::FluidTree.cowling: bool
+numerical-relativity: field  numerical_relativity::hydro::fluid_tree::FluidTree.eps_ko: f64
+numerical-relativity: field  numerical_relativity::hydro::fluid_tree::FluidTree.params: Z4cParams
+numerical-relativity: field  numerical_relativity::hydro::fluid_tree::FluidTree.reflux: bool
+numerical-relativity: field  numerical_relativity::hydro::fluid_tree::FluidTree.tree: RefinedTree
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::BosonStar.a_ctr: f64
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::BosonStar.areal: Vec<[f64; 5]>
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::BosonStar.compactness: f64
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::BosonStar.d_iso: f64
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::BosonStar.dr: f64
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::BosonStar.iso: Vec<[f64; 6]>
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::BosonStar.mass: f64
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::BosonStar.number: f64
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::BosonStar.omega: f64
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::BosonStar.potential: Potential
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::BosonStar.r99: f64
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::BosonStar.r_match: f64
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::BosonStarData.stars: Vec<PlacedStar>
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::BosonStarData.superposition: Superposition
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::PlacedStar.phase: f64
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::PlacedStar.position: [f64; 3]
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::PlacedStar.star: Arc<BosonStar>
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::PlacedStar.velocity: [f64; 3]
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::SolveOptions.dr: f64
+numerical-relativity: field  numerical_relativity::initial_data::boson_star::SolveOptions.r_max: f64
+numerical-relativity: field  numerical_relativity::initial_data::punctures::BowenYork.mass: f64
+numerical-relativity: field  numerical_relativity::initial_data::punctures::BowenYork.momentum: [f64; 3]
+numerical-relativity: field  numerical_relativity::initial_data::punctures::BowenYork.position: [f64; 3]
+numerical-relativity: field  numerical_relativity::initial_data::punctures::BowenYork.spin: [f64; 3]
+numerical-relativity: field  numerical_relativity::initial_data::punctures::BowenYorkData.iterations: usize
+numerical-relativity: field  numerical_relativity::initial_data::punctures::BowenYorkData.u: Vec<f64>
+numerical-relativity: field  numerical_relativity::initial_data::punctures::Puncture.mass: f64
+numerical-relativity: field  numerical_relativity::initial_data::punctures::Puncture.position: [f64; 3]
+numerical-relativity: field  numerical_relativity::initial_data::two_punctures::SpectralResolution.n_a: usize
+numerical-relativity: field  numerical_relativity::initial_data::two_punctures::SpectralResolution.n_b: usize
+numerical-relativity: field  numerical_relativity::initial_data::two_punctures::SpectralResolution.n_phi: usize
+numerical-relativity: field  numerical_relativity::initial_data::two_punctures::TwoPunctures.newton_iterations: usize
+numerical-relativity: field  numerical_relativity::initial_data::two_punctures::TwoPunctures.punctures: Vec<BowenYork>
+numerical-relativity: field  numerical_relativity::initial_data::two_punctures::TwoPunctures.residual: f64
+numerical-relativity: field  numerical_relativity::initial_data::two_punctures::TwoPunctures.resolution: SpectralResolution
+numerical-relativity: field  numerical_relativity::initial_data::xcts::TovMatter.0: &Tov
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsGrid.boundary: Option<RegularField>
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsGrid.fixed: Option<RegularField>
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsGrid.h: f64
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsGrid.initial: Option<RegularField>
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsGrid.n: usize
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsGrid.origin: [f64; 3]
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsOptions.linear_tolerance: f64
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsOptions.max_linear: usize
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsOptions.max_newton: usize
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsOptions.tolerance: f64
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsPoint.abar: [f64; 6]
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsPoint.conformal_metric: [f64; 6]
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsPoint.k: f64
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsPoint.lapse: f64
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsPoint.psi: f64
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsPoint.shift: [f64; 3]
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsProblem.black_holes: Vec<BowenYork>
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsProblem.conformal_metric: Option<TensorField>
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsProblem.conformal_metric_dot: Option<TensorField>
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsProblem.lapse_at_puncture: f64
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsProblem.matter: Option<&dyn XctsMatter>
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsProblem.mean_curvature: Option<ScalarFn>
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsProblem.mean_curvature_dot: Option<ScalarFn>
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsProblem.omega: [f64; 3]
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsSolution.h: f64
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsSolution.linear_iterations: usize
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsSolution.n: usize
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsSolution.newton_iterations: usize
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsSolution.origin: [f64; 3]
+numerical-relativity: field  numerical_relativity::initial_data::xcts::XctsSolution.residual: f64
+numerical-relativity: field  numerical_relativity::mesh::refinement::Refined.levels: Vec<Z4cGrid>
+numerical-relativity: field  numerical_relativity::mesh::refinement::Refined.t: f64
+numerical-relativity: field  numerical_relativity::mesh::refinement_tree::Cube.h: f64
+numerical-relativity: field  numerical_relativity::mesh::refinement_tree::Cube.n: usize
+numerical-relativity: field  numerical_relativity::mesh::refinement_tree::Cube.origin: [f64; 3]
+numerical-relativity: field  numerical_relativity::mesh::refinement_tree::Node.grid: Z4cGrid
+numerical-relativity: field  numerical_relativity::mesh::refinement_tree::Node.origin: [f64; 3]
+numerical-relativity: field  numerical_relativity::mesh::refinement_tree::Node.parent: usize
+numerical-relativity: field  numerical_relativity::mesh::refinement_tree::RefinedTree.levels: Vec<Vec<Node>>
+numerical-relativity: field  numerical_relativity::mesh::refinement_tree::RefinedTree.t: f64
+numerical-relativity: field  numerical_relativity::run::FluidTreeSystem.centre: [f64; 3]
+numerical-relativity: field  numerical_relativity::run::FluidTreeSystem.ft: FluidTree
+numerical-relativity: field  numerical_relativity::run::GridView.evolver: &dyn Evolver
+numerical-relativity: field  numerical_relativity::run::GridView.sample_step: bool
+numerical-relativity: field  numerical_relativity::run::GridView.samples: &[(u64, Vec<[f64; 2]>)]
+numerical-relativity: field  numerical_relativity::run::GridView.step: usize
+numerical-relativity: field  numerical_relativity::run::GridView.steps: usize
+numerical-relativity: field  numerical_relativity::run::ObserveCx.dt: f64
+numerical-relativity: field  numerical_relativity::run::ObserveCx.index: usize
+numerical-relativity: field  numerical_relativity::run::ObserveCx.out: &mut RunOutput
+numerical-relativity: field  numerical_relativity::run::ObserveCx.s: usize
+numerical-relativity: field  numerical_relativity::run::ObserveCx.series: &str
+numerical-relativity: field  numerical_relativity::run::ObserveCx.shared: &mut Shared
+numerical-relativity: field  numerical_relativity::run::ObserveCx.t: f64
+numerical-relativity: field  numerical_relativity::run::ObserveCx.view: SystemView
+numerical-relativity: field  numerical_relativity::run::PointStar.centre: usize
+numerical-relativity: field  numerical_relativity::run::PointStar.fz: FluidZ4c
+numerical-relativity: field  numerical_relativity::run::PointStar.half: f64
+numerical-relativity: field  numerical_relativity::run::Shared.budget_rows: Option<(FluidBudget, Option<f64>)>
+numerical-relativity: field  numerical_relativity::run::Shared.horizon_centre: Vec<[f64; 3]>
+numerical-relativity: field  numerical_relativity::run::Shared.horizon_r: Vec<f64>
+numerical-relativity: field  numerical_relativity::run::Shared.tracked: Vec<[f64; 3]>
+numerical-relativity: field  numerical_relativity::run::VacuumTree.far_metric: Option<[f64; 6]>
+numerical-relativity: field  numerical_relativity::run::VacuumTree.grid_centre: [f64; 3]
+numerical-relativity: field  numerical_relativity::run::VacuumTree.r: RefinedTree
+numerical-relativity: field  numerical_relativity::run::VacuumTree.total_mass: f64
+numerical-relativity: field  numerical_relativity::run::output::Series.columns: Vec<String>
+numerical-relativity: field  numerical_relativity::run::output::Series.rows: Vec<Vec<f64>>
+numerical-relativity: field  numerical_relativity::run::registry::BuiltObserver.columns: Vec<String>
+numerical-relativity: field  numerical_relativity::run::registry::BuiltObserver.observer: Box<dyn Observer>
+numerical-relativity: field  numerical_relativity::run::registry::FillCx.lapse: InitialLapse
+numerical-relativity: field  numerical_relativity::run::registry::FillCx.rf: &RunFile
+numerical-relativity: field  numerical_relativity::run::registry::InitialDataEntry.build: Option<InitialDataBuild>
+numerical-relativity: field  numerical_relativity::run::registry::InitialDataEntry.doc: &str
+numerical-relativity: field  numerical_relativity::run::registry::InitialDataEntry.gpu: bool
+numerical-relativity: field  numerical_relativity::run::registry::InitialDataEntry.keys: &[KeySpec]
+numerical-relativity: field  numerical_relativity::run::registry::InitialDataEntry.kind: &str
+numerical-relativity: field  numerical_relativity::run::registry::InitialDataEntry.systems: &[SystemKind]
+numerical-relativity: field  numerical_relativity::run::registry::KeySpec.doc: &str
+numerical-relativity: field  numerical_relativity::run::registry::KeySpec.name: &str
+numerical-relativity: field  numerical_relativity::run::registry::KeySpec.ty: KeyType
+numerical-relativity: field  numerical_relativity::run::registry::ObserverArgs.initial_data: Option<&dyn InitialData>
+numerical-relativity: field  numerical_relativity::run::registry::ObserverArgs.name: &str
+numerical-relativity: field  numerical_relativity::run::registry::ObserverArgs.out_dir: &Path
+numerical-relativity: field  numerical_relativity::run::registry::ObserverArgs.rf: &RunFile
+numerical-relativity: field  numerical_relativity::run::registry::ObserverArgs.series: &str
+numerical-relativity: field  numerical_relativity::run::registry::ObserverArgs.spec: &ObserveSpec
+numerical-relativity: field  numerical_relativity::run::registry::ObserverArgs.system: SystemKind
+numerical-relativity: field  numerical_relativity::run::registry::ObserverEntry.build: Option<ObserverBuild>
+numerical-relativity: field  numerical_relativity::run::registry::ObserverEntry.doc: &str
+numerical-relativity: field  numerical_relativity::run::registry::ObserverEntry.keys: &[KeySpec]
+numerical-relativity: field  numerical_relativity::run::registry::ObserverEntry.kind: &str
+numerical-relativity: field  numerical_relativity::run::registry::ObserverEntry.requires: &[&str]
+numerical-relativity: field  numerical_relativity::run::registry::ObserverEntry.systems: &[SystemKind]
+numerical-relativity: field  numerical_relativity::run::registry::SectionEntry.build: Option<SectionBuild>
+numerical-relativity: field  numerical_relativity::run::registry::SectionEntry.doc: &str
+numerical-relativity: field  numerical_relativity::run::registry::SectionEntry.gpu: bool
+numerical-relativity: field  numerical_relativity::run::registry::SectionEntry.keys: &[KeySpec]
+numerical-relativity: field  numerical_relativity::run::registry::SectionEntry.systems: &[SystemKind]
+numerical-relativity: field  numerical_relativity::run::registry::SectionEntry.table: &str
+numerical-relativity: field  numerical_relativity::run::runfile::AdaptiveSpec.puncture_points: usize
+numerical-relativity: field  numerical_relativity::run::runfile::AdaptiveSpec.regrid_every: usize
+numerical-relativity: field  numerical_relativity::run::runfile::AdaptiveSpec.settings: RegridSettings
+numerical-relativity: field  numerical_relativity::run::runfile::DeviceSpec.cards: Cards
+numerical-relativity: field  numerical_relativity::run::runfile::DeviceSpec.kind: DeviceKind
+numerical-relativity: field  numerical_relativity::run::runfile::DeviceSpec.memory: GpuMemory
+numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.densities: Vec<f64>
+numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.gamma_th: f64
+numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.gammas: Vec<f64>
+numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.k0: f64
+numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.name: String
+numerical-relativity: field  numerical_relativity::run::runfile::EosSpec.table: Option<TableSpec>
+numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.atmosphere: Atmosphere
+numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.courant: f64
+numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.cowling: bool
+numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.dissipation: f64
+numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.fluid_excision_lapse: Option<f64>
+numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.fluid_scheme: FluidScheme
+numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.keep_last_checkpoint: bool
+numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.mhd: Option<MhdSpec>
+numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.prolongation: Prolongation
+numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.t_end: f64
+numerical-relativity: field  numerical_relativity::run::runfile::FukaSpec.eos: Option<EosSpec>
+numerical-relativity: field  numerical_relativity::run::runfile::FukaSpec.eos_tolerance: f64
+numerical-relativity: field  numerical_relativity::run::runfile::FukaSpec.gamma: f64
+numerical-relativity: field  numerical_relativity::run::runfile::GaugeSpec.params: Z4cParams
+numerical-relativity: field  numerical_relativity::run::runfile::GaugeSpec.pre_collapsed_lapse: bool
+numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.adaptive: Option<AdaptiveSpec>
+numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.centre: [f64; 3]
+numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.chain_points: usize
+numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.chains_from: Option<usize>
+numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.common_points: usize
+numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.follow: Option<Follow>
+numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.follow_from: usize
+numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.levels: usize
+numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.periodic: bool
+numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.points: usize
+numerical-relativity: field  numerical_relativity::run::runfile::GridSpec.spacing: f64
+numerical-relativity: field  numerical_relativity::run::runfile::LoreneSpec.file: String
+numerical-relativity: field  numerical_relativity::run::runfile::LoreneSpec.fuka: Option<FukaSpec>
+numerical-relativity: field  numerical_relativity::run::runfile::LoreneSpec.gauge_from_data: bool
+numerical-relativity: field  numerical_relativity::run::runfile::LoreneSpec.rho_atm: f64
+numerical-relativity: field  numerical_relativity::run::runfile::LoreneSpec.star_centres: Vec<[f64; 3]>
+numerical-relativity: field  numerical_relativity::run::runfile::ObserveSpec.every: f64
+numerical-relativity: field  numerical_relativity::run::runfile::ObserveSpec.keys: BTreeMap<String, Value>
+numerical-relativity: field  numerical_relativity::run::runfile::ObserveSpec.kind: String
+numerical-relativity: field  numerical_relativity::run::runfile::PunctureSpec.mass: f64
+numerical-relativity: field  numerical_relativity::run::runfile::PunctureSpec.momentum: [f64; 3]
+numerical-relativity: field  numerical_relativity::run::runfile::PunctureSpec.position: [f64; 3]
+numerical-relativity: field  numerical_relativity::run::runfile::PunctureSpec.spin: [f64; 3]
+numerical-relativity: field  numerical_relativity::run::runfile::RunFile.device: DeviceSpec
+numerical-relativity: field  numerical_relativity::run::runfile::RunFile.evolution: EvolutionSpec
+numerical-relativity: field  numerical_relativity::run::runfile::RunFile.gauge: GaugeSpec
+numerical-relativity: field  numerical_relativity::run::runfile::RunFile.grid: GridSpec
+numerical-relativity: field  numerical_relativity::run::runfile::RunFile.initial_data: InitialDataSpec
+numerical-relativity: field  numerical_relativity::run::runfile::RunFile.observe: Vec<ObserveSpec>
+numerical-relativity: field  numerical_relativity::run::runfile::RunFile.sections: BTreeMap<String, Table>
+numerical-relativity: field  numerical_relativity::run::runfile::StarSpec.k: f64
+numerical-relativity: field  numerical_relativity::run::runfile::StarSpec.position: [f64; 3]
+numerical-relativity: field  numerical_relativity::run::runfile::StarSpec.rho_c: f64
+numerical-relativity: field  numerical_relativity::run::runfile::StarSpec.velocity: [f64; 3]
+numerical-relativity: field  numerical_relativity::run::runfile::TableSpec.atm_temperature: f64
+numerical-relativity: field  numerical_relativity::run::runfile::TableSpec.atm_ye: Option<f64>
+numerical-relativity: field  numerical_relativity::run::runfile::TableSpec.cold_temperature: f64
+numerical-relativity: field  numerical_relativity::run::runfile::TableSpec.path: String
+numerical-relativity: field  numerical_relativity::run::runfile::XctsSpec.black_holes: Vec<PunctureSpec>
+numerical-relativity: field  numerical_relativity::run::runfile::XctsSpec.lapse_at_puncture: f64
+numerical-relativity: field  numerical_relativity::run::runfile::XctsSpec.omega: [f64; 3]
+numerical-relativity: field  numerical_relativity::run::runfile::XctsSpec.solved_gauge: bool
+numerical-relativity: field  numerical_relativity::run::runfile::XctsSpec.star: Option<XctsStarSpec>
+numerical-relativity: field  numerical_relativity::run::runfile::XctsSpec.tolerance: f64
+numerical-relativity: field  numerical_relativity::run::runfile::XctsStarSpec.eos: Option<EosSpec>
+numerical-relativity: field  numerical_relativity::run::runfile::XctsStarSpec.gamma: f64
+numerical-relativity: field  numerical_relativity::run::runfile::XctsStarSpec.k: f64
+numerical-relativity: field  numerical_relativity::run::runfile::XctsStarSpec.rho_atm: f64
+numerical-relativity: field  numerical_relativity::run::runfile::XctsStarSpec.rho_c: f64
+numerical-relativity: field  numerical_relativity::run::runner::RunOptions.backend: Option<Arc<dyn Backend>>
+numerical-relativity: field  numerical_relativity::run::runner::RunOptions.branch_from: Option<PathBuf>
+numerical-relativity: field  numerical_relativity::run::runner::RunOptions.checkpoint_minutes: f64
+numerical-relativity: field  numerical_relativity::run::runner::RunOptions.registry: Option<Arc<Registry>>
+numerical-relativity: field  numerical_relativity::run::runner::RunOptions.stop_after_steps: Option<usize>
+numerical-relativity: field  numerical_relativity::run::runner::RunOptions.tagger: Option<SharedTagger>
+numerical-relativity: field  numerical_relativity::run::runner::SharedTagger.0: Arc<dyn RefinementTagger>
+numerical-relativity: field  numerical_relativity::run::simulation::CheckpointConfig.config: String
+numerical-relativity: field  numerical_relativity::run::simulation::CheckpointConfig.meta: Vec<f64>
+numerical-relativity: field  numerical_relativity::run::simulation::CheckpointConfig.minutes: f64
+numerical-relativity: field  numerical_relativity::run::simulation::CheckpointConfig.path: PathBuf
+numerical-relativity: field  numerical_relativity::run::simulation::ConstraintNorms.radius: f64
+numerical-relativity: field  numerical_relativity::run::simulation::ConstraintNorms.samples: Vec<[f64; 4]>
+numerical-relativity: field  numerical_relativity::run::simulation::View.dt: f64
+numerical-relativity: field  numerical_relativity::run::simulation::View.em: &dyn Fn(usize, usize, usize) -> ([f64; 3], [f64; 3])
+numerical-relativity: field  numerical_relativity::run::simulation::View.grid: &Z4cGrid
+numerical-relativity: field  numerical_relativity::run::simulation::View.sample_step: bool
+numerical-relativity: field  numerical_relativity::run::simulation::View.step: usize
+numerical-relativity: field  numerical_relativity::run::simulation::View.steps: usize
+numerical-relativity: field  numerical_relativity::run::simulation::View.t: f64
+numerical-relativity: field  numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave.n: usize
+numerical-relativity: field  numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave.pi: Vec<f64>
+numerical-relativity: field  numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave.psi: Vec<f64>
+numerical-relativity: field  numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave.tau: f64
+numerical-relativity: field  numerical_relativity::spacetime::matter::MatterDerivs.dalpha: [f64; 3]
+numerical-relativity: field  numerical_relativity::spacetime::matter::MatterDerivs.dbeta: [[f64; 3]; 3]
+numerical-relativity: field  numerical_relativity::spacetime::matter::MatterDerivs.dfields: &[[f64; 3]]
+numerical-relativity: field  numerical_relativity::spacetime::matter::MatterDerivs.dgamma: [[f64; 6]; 3]
+numerical-relativity: field  numerical_relativity::spacetime::matter::MatterPoint.alpha: f64
+numerical-relativity: field  numerical_relativity::spacetime::matter::MatterPoint.beta: [f64; 3]
+numerical-relativity: field  numerical_relativity::spacetime::matter::MatterPoint.fields: &[f64]
+numerical-relativity: field  numerical_relativity::spacetime::matter::MatterPoint.gamma: [f64; 6]
+numerical-relativity: field  numerical_relativity::spacetime::matter::MatterPoint.ktr: f64
+numerical-relativity: field  numerical_relativity::spacetime::matter::MatterPoint.x: [f64; 3]
+numerical-relativity: field  numerical_relativity::spacetime::matter::MaxwellCleaning.kappa: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Damping.divide_by_lapse: bool
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Damping.kappa1: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Damping.kappa2: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c::DampingLoad.alpha_max: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c::DampingLoad.damping: Damping
+numerical-relativity: field  numerical_relativity::spacetime::z4c::DampingLoad.dt: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c::DampingLoad.limit: DampingLimit
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Gauge.lapse: Lapse
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Gauge.shift: Shift
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cMatter.rho: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cMatter.s: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cMatter.s_i: [f64; 3]
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cMatter.s_ij: [f64; 6]
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.damping: Damping
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.dissipation_weight: DissipationWeight
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.formulation: Formulation
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.gauge: Gauge
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.impose_algebraic_constraints: bool
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.ko_shift_weight: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c::Z4cParams.ricci_gamma: RicciGamma
+numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::ConstraintReport.hamiltonian_rms: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::ConstraintReport.momentum_rms: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::ConstraintReport.phi_momentum: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::ConstraintReport.points: usize
+numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::PeriodicConstraints.hamiltonian_l2: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::PeriodicConstraints.hamiltonian_linf: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::PeriodicConstraints.momentum_l2: f64
+numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::PeriodicConstraints.momentum_linf: f64
+numerical-relativity: fn     numerical_relativity::analysis::horizon::Horizon::centroid(self: &Self) -> [f64; 3]
+numerical-relativity: fn     numerical_relativity::analysis::horizon::find_common_horizon(g: &Z4cGrid, centre: [f64; 3], punctures: &[[f64; 3]], mass: f64, s: &HorizonSettings) -> Option<Horizon>
+numerical-relativity: fn     numerical_relativity::analysis::horizon::find_horizon(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings) -> Option<Horizon>
+numerical-relativity: fn     numerical_relativity::analysis::horizon::find_horizon_from(g: &Z4cGrid, centre: [f64; 3], coef: Vec<f64>, s: &HorizonSettings) -> Option<Horizon>
+numerical-relativity: fn     numerical_relativity::analysis::horizon::horizon_spin(g: &Z4cGrid, h: &Horizon, n_theta: usize) -> Option<HorizonSpin>
+numerical-relativity: fn     numerical_relativity::analysis::psi4::MetricFields::field_major(data: &[f64], npts: usize) -> Self
+numerical-relativity: fn     numerical_relativity::analysis::psi4::MetricFields::point_major(data: &[f64], nf: usize) -> Self
+numerical-relativity: fn     numerical_relativity::analysis::psi4::Psi4Flux::add(self: &mut Self, psi4: &[[f64; 2]], dt: f64) -> (f64, f64)
+numerical-relativity: fn     numerical_relativity::analysis::psi4::Psi4Flux::checkpoint_state(self: &Self) -> Vec<f64>
+numerical-relativity: fn     numerical_relativity::analysis::psi4::Psi4Flux::new(sphere: SphereQuadrature) -> Self
+numerical-relativity: fn     numerical_relativity::analysis::psi4::Psi4Flux::restore_state(self: &mut Self, v: &[f64])
+numerical-relativity: fn     numerical_relativity::analysis::psi4::Psi4Vectors::correction(self: &Self, t: f64, r: f64, m: f64) -> f64
+numerical-relativity: fn     numerical_relativity::analysis::psi4::Psi4Vectors::of(o: &RunOutput) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::analysis::psi4::angular_vectors(g: &[f64; 6], x: [f64; 3]) -> ([f64; 3], [f64; 3])
+numerical-relativity: fn     numerical_relativity::analysis::psi4::electric_part(e: &[f64; 6], g: &[f64; 6], x: [f64; 3]) -> [f64; 2]
+numerical-relativity: fn     numerical_relativity::analysis::psi4::ffi_flux(sphere: &SphereQuadrature, series: &[Vec<[f64; 2]>], dt: f64, omega0: f64) -> FfiFlux
+numerical-relativity: fn     numerical_relativity::analysis::psi4::ffi_integrals(series: &[[f64; 2]], dt: f64, omega0: f64) -> (Vec<[f64; 2]>, Vec<[f64; 2]>)
+numerical-relativity: fn     numerical_relativity::analysis::psi4::flux_from_integrals(sphere: &SphereQuadrature, int1: &[[f64; 2]], int2: &[[f64; 2]]) -> (f64, f64)
+numerical-relativity: fn     numerical_relativity::analysis::psi4::physical_metric(u: &[f64; 7]) -> [f64; 6]
+numerical-relativity: fn     numerical_relativity::analysis::psi4::psi4_from_eb(e: &[f64; 6], b: &[f64; 6], g: &[f64; 6], x: [f64; 3]) -> [f64; 2]
+numerical-relativity: fn     numerical_relativity::analysis::psi4::psi4_mode(sphere: &SphereQuadrature, psi4: &[[f64; 2]], l: i64, m: i64) -> [f64; 2]
+numerical-relativity: fn     numerical_relativity::analysis::psi4::sample_psi4(w: &[f64], metric: MetricFields, n: usize, h: f64, sphere: &SphereQuadrature) -> Vec<[f64; 2]>
+numerical-relativity: fn     numerical_relativity::analysis::psi4::spin_weighted_ylm(s: i64, l: i64, m: i64, theta: f64, phi: f64) -> [f64; 2]
+numerical-relativity: fn     numerical_relativity::analysis::psi4::weyl_eb(gamma: &[f64; 6], dgamma: &[[f64; 6]; 3], ricci: &[f64; 6], k: &[f64; 6], dk: &[[f64; 6]; 3]) -> ([f64; 6], [f64; 6])
+numerical-relativity: fn     numerical_relativity::analysis::sphere::SphereQuadrature::integrate(self: &Self, f: impl Fn(f64, f64) -> f64) -> f64
+numerical-relativity: fn     numerical_relativity::analysis::sphere::SphereQuadrature::new(radius: f64, n_theta: usize) -> Self
+numerical-relativity: fn     numerical_relativity::analysis::sphere::SphereQuadrature::project(self: &Self, values: &[f64], l: usize, m: i64) -> [f64; 2]
+numerical-relativity: fn     numerical_relativity::analysis::sphere::max_sphere_radius(n: usize, h: f64) -> f64
+numerical-relativity: fn     numerical_relativity::analysis::sphere::ylm(l: usize, m: i64, theta: f64, phi: f64) -> [f64; 2]
+numerical-relativity: fn     numerical_relativity::analysis::waveforms::analyse(s: &Series, vectors: Psi4Vectors, mass: f64, order: usize, omega0: Option<f64>) -> Result<WaveAnalysis>
+numerical-relativity: fn     numerical_relativity::analysis::waveforms::at_infinity(rpsi: &[[f64; 2]], l: i64, areal: f64, mass: f64, dt: f64, omega0: f64, order: usize) -> Vec<[f64; 2]>
+numerical-relativity: fn     numerical_relativity::error::Error::checkpoint(m: impl Into<String>) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::config(m: impl Display) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::contains(self: &Self, pat: &str) -> bool
+numerical-relativity: fn     numerical_relativity::error::Error::device(m: impl Into<String>) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::eos(m: impl Into<String>) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::extension(m: impl Into<String>) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::in_box(l: usize, i: usize, e: impl Display) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::initial_data(m: impl Into<String>) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::io(what: impl Display, e: &Error) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::map_message(self: Self, f: impl FnOnce(&str) -> String) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::message(self: &Self) -> &str
+numerical-relativity: fn     numerical_relativity::error::Error::numerics(m: impl Into<String>) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::numerics_in(l: usize, i: usize, m: impl Into<String>) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::offending_box(self: &Self) -> Option<(usize, usize)>
+numerical-relativity: fn     numerical_relativity::error::Error::or_kind(self: Self, kind: fn(String) -> Error) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::other(m: impl Into<String>) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::output(m: impl Into<String>) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::prefixed(self: Self, prefix: impl Display) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::run_file(m: impl Into<String>) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::unsupported(m: impl Display) -> Self
+numerical-relativity: fn     numerical_relativity::error::Error::waveform(m: impl Into<String>) -> Self
+numerical-relativity: fn     numerical_relativity::error::ResultExt::or_kind(self: Self, kind: fn(String) -> Error) -> Result<T> {required}
+numerical-relativity: fn     numerical_relativity::fields::complex_scalar::ComplexScalarField::new(potential: Potential) -> Self
+numerical-relativity: fn     numerical_relativity::fields::complex_scalar::Potential::eval(self: &Self, a2: f64) -> (f64, f64)
+numerical-relativity: fn     numerical_relativity::fields::complex_scalar::Potential::name(self: &Self) -> &str
+numerical-relativity: fn     numerical_relativity::fields::complex_scalar::noether_charge(g: &Z4cGrid) -> f64
+numerical-relativity: fn     numerical_relativity::fields::complex_scalar::noether_charge_tree(r: &RefinedTree) -> f64
+numerical-relativity: fn     numerical_relativity::fields::maxwell::EmConstraints::relative_to(self: &Self, sigma: f64) -> f64
+numerical-relativity: fn     numerical_relativity::fields::maxwell::em_constraints(grid: &Z4cGrid, centre: [f64; 3], radius: f64) -> EmConstraints
+numerical-relativity: fn     numerical_relativity::fields::proca::ProcaField::new(mu: f64, kappa: f64) -> Self
+numerical-relativity: fn     numerical_relativity::fields::proca::noether_charge(g: &Z4cGrid) -> f64
+numerical-relativity: fn     numerical_relativity::fields::proca::noether_charge_tree(r: &RefinedTree) -> f64
+numerical-relativity: fn     numerical_relativity::fields::proca::star::ProcaStar::isotropic(self: &Self, big_r: f64) -> [f64; 8]
+numerical-relativity: fn     numerical_relativity::fields::proca::star::ProcaStar::solve(phi_c: f64, o: SolveOptions) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::fields::proca::star::ProcaStar::with_frequency(omega: f64, o: SolveOptions) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::fields::proca::star::ProcaStarData::fill_grid(self: &Self, g: &mut Z4cGrid, origin: [f64; 3])
+numerical-relativity: fn     numerical_relativity::fields::proca::star::ProcaStarData::fill_tree(self: &Self, r: &mut RefinedTree)
+numerical-relativity: fn     numerical_relativity::fields::proca::star::ProcaStarData::new(stars: Vec<PlacedStar>) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::hydro::eos::Eos::cs2(self: &Self, rho: f64, p: f64, h: f64) -> f64
+numerical-relativity: fn     numerical_relativity::hydro::eos::Eos::describe(self: &Self) -> String
+numerical-relativity: fn     numerical_relativity::hydro::eos::Eos::enthalpy(self: &Self, rho: f64, p: f64) -> f64
+numerical-relativity: fn     numerical_relativity::hydro::eos::Eos::eps(self: &Self, rho: f64, p: f64) -> f64
+numerical-relativity: fn     numerical_relativity::hydro::eos::Eos::is_tabulated(self: &Self) -> bool
+numerical-relativity: fn     numerical_relativity::hydro::eos::Eos::pressure(self: &Self, rho: f64, eps: f64) -> f64
+numerical-relativity: fn     numerical_relativity::hydro::eos::GammaLaw::new(gamma: f64) -> Self
+numerical-relativity: fn     numerical_relativity::hydro::eos::PiecewisePolytrope::builtin(name: &str) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::hydro::eos::PiecewisePolytrope::new(k0: f64, gammas: &[f64], densities: &[f64]) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::hydro::eos::PiecewisePolytrope::pressure(self: &Self, rho: f64) -> f64
+numerical-relativity: fn     numerical_relativity::hydro::eos::PiecewisePolytrope::read_fit(log_p1: f64, g1: f64, g2: f64, g3: f64) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::hydro::eos::builtin_names() -> Vec<&str>
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::FailedRecovery::name(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::FailedRecovery::parse(s: &str) -> Option<Self>
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Fluid3d::central_density(self: &Self) -> f64
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Fluid3d::new(grid: &Z4cGrid, opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5) -> Self
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Fluid3d::options(self: &Self) -> FluidOptions
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Fluid3d::rest_mass(self: &Self) -> f64
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Fluid3d::rest_mass_outside(self: &Self, r: f64) -> f64
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Fluid3d::step(self: &mut Self, dt: f64) -> Result<()>
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::FluidZ4c::step(self: &mut Self, dt: f64) -> Result<()>
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Tov::at(self: &Self, x: [f64; 3]) -> (([f64; 6], [f64; 6], f64, [f64; 3]), Prim5)
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Tov::solve(k: f64, gamma: f64, rho_c: f64) -> Self
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Tov::solve_eos(eos: &Eos, k: f64, rho_c: f64) -> Self
+numerical-relativity: fn     numerical_relativity::hydro::fluid3d::Tov::surface_tags(self: &Self, width: f64) -> impl RefinementTagger
+numerical-relativity: fn     numerical_relativity::hydro::fluid_options::FluidOptions::new(eos: impl Into<Eos>, rho_atm: f64) -> Self
+numerical-relativity: fn     numerical_relativity::hydro::fluid_options::FluidOptions::with_atmosphere(self: Self, atmosphere: Atmosphere) -> Self
+numerical-relativity: fn     numerical_relativity::hydro::fluid_options::FluidOptions::with_eos(self: Self, eos: impl Into<Eos>) -> Self
+numerical-relativity: fn     numerical_relativity::hydro::fluid_options::FluidOptions::with_failed_recovery(self: Self, failed_recovery: FailedRecovery) -> Self
+numerical-relativity: fn     numerical_relativity::hydro::fluid_options::FluidOptions::with_positivity(self: Self, positivity: bool) -> Self
+numerical-relativity: fn     numerical_relativity::hydro::fluid_options::FluidOptions::with_prolongation(self: Self, prolongation: Prolongation) -> Self
+numerical-relativity: fn     numerical_relativity::hydro::fluid_options::FluidOptions::with_reconstruction(self: Self, reconstruction: Reconstruction) -> Self
+numerical-relativity: fn     numerical_relativity::hydro::fluid_options::FluidOptions::with_rho_atm(self: Self, rho_atm: f64) -> Self
+numerical-relativity: fn     numerical_relativity::hydro::fluid_options::FluidOptions::with_riemann(self: Self, riemann: Riemann) -> Self
+numerical-relativity: fn     numerical_relativity::hydro::fluid_options::FluidOptions::with_scheme(self: Self, scheme: FluidScheme) -> Self
+numerical-relativity: fn     numerical_relativity::hydro::fluid_options::Prolongation::name(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::hydro::fluid_options::Prolongation::parse(s: &str) -> Option<Self>
+numerical-relativity: fn     numerical_relativity::hydro::fluid_scheme::FluidScheme::ghost(self: &Self) -> usize
+numerical-relativity: fn     numerical_relativity::hydro::fluid_scheme::Reconstruction::name(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::hydro::fluid_scheme::Reconstruction::parse(s: &str) -> Option<Self>
+numerical-relativity: fn     numerical_relativity::hydro::fluid_scheme::Riemann::name(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::hydro::fluid_scheme::Riemann::parse(s: &str) -> Option<Self>
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::centre_of_mass(self: &Self, near: [f64; 3], radius: f64, rho_min: f64) -> Option<[f64; 3]>
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::covered_resets(self: &Self) -> u64
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::density_at(self: &Self, x: [f64; 3]) -> f64
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::excised(self: &Self) -> bool
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::follow_to(self: &mut Self, from: usize, target: FollowTarget) -> Result<bool>
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::has_ye(self: &Self) -> bool
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::lapse_at(self: &Self, x: [f64; 3]) -> f64
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::max_density(self: &Self) -> f64
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::new(tree: RefinedTree, opts: FluidOptions, prim: impl Fn([f64; 3]) -> Prim5 + Sync, params: Z4cParams, eps_ko: f64, cowling: bool) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::options(self: &Self) -> FluidOptions
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::rest_mass(self: &Self) -> f64
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::rest_mass_outside(self: &Self, centre: [f64; 3], r: f64) -> f64
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::set_excision(self: &mut Self, lapse: f64, radius: f64, centre: [f64; 3])
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::set_ye(self: &mut Self, ye: impl Fn([f64; 3]) -> f64) -> Result<()>
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::step(self: &mut Self, dt: f64) -> Result<()>
+numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::strong_field_resets(self: &Self) -> u64
+numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStar::isotropic(self: &Self, big_r: f64) -> [f64; 6]
+numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStar::solve(potential: Potential, a_ctr: f64, o: SolveOptions) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStarData::fill_grid(self: &Self, g: &mut Z4cGrid, origin: [f64; 3])
+numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStarData::fill_tree(self: &Self, r: &mut RefinedTree)
+numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStarData::new(stars: Vec<PlacedStar>, superposition: Superposition) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::initial_data::punctures::BowenYorkData::adm(self: &Self, lapse: InitialLapse) -> impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync
+numerical-relativity: fn     numerical_relativity::initial_data::punctures::BowenYorkData::psi_at(self: &Self, ix: usize, iy: usize, iz: usize) -> f64
+numerical-relativity: fn     numerical_relativity::initial_data::punctures::BowenYorkData::solve(punctures: Vec<BowenYork>, n: usize, h: f64, tol: f64) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::initial_data::punctures::BowenYorkData::solve_with_boundary(punctures: Vec<BowenYork>, n: usize, h: f64, tol: f64, boundary: Option<&dyn Fn([f64; 3]) -> f64 + Sync>) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::initial_data::punctures::BowenYorkData::u_at(self: &Self, x: [f64; 3]) -> Option<f64>
+numerical-relativity: fn     numerical_relativity::initial_data::punctures::brill_lindquist(punctures: Vec<Puncture>, lapse: InitialLapse) -> impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync
+numerical-relativity: fn     numerical_relativity::initial_data::punctures::psi(punctures: &[Puncture], x: [f64; 3]) -> f64
+numerical-relativity: fn     numerical_relativity::initial_data::punctures::staggered(x: [f64; 3], h: f64) -> [f64; 3]
+numerical-relativity: fn     numerical_relativity::initial_data::two_punctures::SpectralResolution::check(self: &Self) -> Result<()>
+numerical-relativity: fn     numerical_relativity::initial_data::two_punctures::TwoPunctures::adm(self: &Self, lapse: InitialLapse) -> impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync
+numerical-relativity: fn     numerical_relativity::initial_data::two_punctures::TwoPunctures::adm_mass(self: &Self) -> f64
+numerical-relativity: fn     numerical_relativity::initial_data::two_punctures::TwoPunctures::psi(self: &Self, x: [f64; 3]) -> f64
+numerical-relativity: fn     numerical_relativity::initial_data::two_punctures::TwoPunctures::puncture_masses(self: &Self) -> Vec<f64>
+numerical-relativity: fn     numerical_relativity::initial_data::two_punctures::TwoPunctures::solve(punctures: &[BowenYork], res: SpectralResolution) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::initial_data::xcts::XctsGrid::new(n: usize, h: f64, origin: [f64; 3]) -> Self
+numerical-relativity: fn     numerical_relativity::initial_data::xcts::XctsMatter::psi_power(self: &Self) -> i32 {default}
+numerical-relativity: fn     numerical_relativity::initial_data::xcts::XctsMatter::sources(self: &Self, x: [f64; 3]) -> [f64; 5] {required}
+numerical-relativity: fn     numerical_relativity::initial_data::xcts::XctsPoint::adm(self: &Self) -> ([f64; 6], [f64; 6], f64, [f64; 3])
+numerical-relativity: fn     numerical_relativity::initial_data::xcts::XctsSolution::adm(self: &Self, standard_gauge: Option<InitialLapse>) -> impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync
+numerical-relativity: fn     numerical_relativity::initial_data::xcts::XctsSolution::at(self: &Self, xg: [f64; 3]) -> Option<XctsPoint>
+numerical-relativity: fn     numerical_relativity::initial_data::xcts::solve(problem: &XctsProblem, grid: &XctsGrid, opts: &XctsOptions) -> Result<XctsSolution>
+numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::fill_from_adm(self: &mut Self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync)
+numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::follow(self: &mut Self, from: usize, centre: [f64; 3])
+numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::needs_follow(self: &Self, from: usize, centre: [f64; 3]) -> bool
+numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::new(levels: Vec<Z4cGrid>) -> Self
+numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::origin(self: &Self, l: usize) -> [f64; 3]
+numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64)
+numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::track(self: &Self, x: [f64; 3], dt: f64) -> [f64; 3]
+numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::try_follow(self: &mut Self, from: usize, centre: [f64; 3]) -> Result<bool>
+numerical-relativity: fn     numerical_relativity::mesh::refinement::nested_cubes(n: usize, h0: f64, n_levels: usize) -> Vec<Z4cGrid>
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::Cube::half_width(self: &Self) -> f64
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::Cube::overlaps(self: &Self, other: &Cube) -> bool
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::Node::contains(self: &Self, x: [f64; 3]) -> bool
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::Node::half_width(self: &Self) -> f64
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::fill_em(self: &mut Self, em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]) + Sync)
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::fill_from_adm(self: &mut Self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync)
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::finest_at(self: &Self, x: [f64; 3]) -> (usize, usize)
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::follow(self: &mut Self, from: usize, punctures: &[[f64; 3]]) -> Result<bool>
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::follow_to(self: &mut Self, from: usize, target: FollowTarget) -> Result<bool>
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::needs_follow(self: &Self, from: usize, punctures: &[[f64; 3]]) -> bool
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::needs_follow_to(self: &Self, from: usize, target: FollowTarget) -> bool
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::new(levels: Vec<Vec<(Z4cGrid, [f64; 3])>>) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::puncture_cubes(n: usize, n_chain: usize, h0: f64, n_levels: usize, split: usize, centre: [f64; 3], punctures: &[[f64; 3]]) -> Vec<Vec<Cube>>
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::regrid(self: &mut Self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Result<RegridReport>
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64)
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::track(self: &Self, x: [f64; 3], dt: f64) -> [f64; 3]
+numerical-relativity: fn     numerical_relativity::run::FluidTreeSystem::budget(self: &Self) -> FluidBudget
+numerical-relativity: fn     numerical_relativity::run::FluidTreeSystem::on_gpu(self: &Self) -> bool
+numerical-relativity: fn     numerical_relativity::run::FluidTreeSystem::physics(self: &Self) -> impl Iterator<Item = (&str, &dyn Physics)>
+numerical-relativity: fn     numerical_relativity::run::FluidTreeSystem::set_excision(self: &mut Self, radius: f64, centre: [f64; 3])
+numerical-relativity: fn     numerical_relativity::run::Need::or(self: Self, other: Need) -> Need
+numerical-relativity: fn     numerical_relativity::run::Observer::at_step(self: &mut Self, next: &mut f64, every: f64, cx: &mut ObserveCx) -> Result<bool> {default}
+numerical-relativity: fn     numerical_relativity::run::Observer::carry_key(self: &Self) -> Option<String> {default}
+numerical-relativity: fn     numerical_relativity::run::Observer::every_step(self: &mut Self, _cx: &mut ObserveCx) -> Result<()> {default}
+numerical-relativity: fn     numerical_relativity::run::Observer::has_every_step(self: &Self) -> bool {default}
+numerical-relativity: fn     numerical_relativity::run::Observer::is_due(self: &Self, next: f64, t: f64, _s: usize) -> bool {default}
+numerical-relativity: fn     numerical_relativity::run::Observer::log_line(self: &Self, _cx: &ObserveCx) -> Option<String> {default}
+numerical-relativity: fn     numerical_relativity::run::Observer::needs(self: &Self) -> Need {default}
+numerical-relativity: fn     numerical_relativity::run::Observer::next_after(self: &Self, next: f64, _cx: &ObserveCx) -> f64 {default}
+numerical-relativity: fn     numerical_relativity::run::Observer::observe(self: &mut Self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>> {required}
+numerical-relativity: fn     numerical_relativity::run::Observer::on_branch_kept(self: &mut Self, _out: &mut RunOutput) {default}
+numerical-relativity: fn     numerical_relativity::run::Observer::restore(self: &mut Self, _v: &[f64], _mode: Restore) -> Result<()> {default}
+numerical-relativity: fn     numerical_relativity::run::Observer::save(self: &Self) -> Vec<f64> {default}
+numerical-relativity: fn     numerical_relativity::run::Observer::stop_request(self: &mut Self) -> Option<String> {default}
+numerical-relativity: fn     numerical_relativity::run::PointStar::set_excision_radius(self: &mut Self, r: f64)
+numerical-relativity: fn     numerical_relativity::run::VacuumTree::new(rf: &RunFile, r: RefinedTree, make_gpu: Option<(Arc<dyn Backend>, RunFile)>, name: &str) -> Self
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::about(self: &Self) -> &str {required}
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::check(self: &Self, _name: &str, _text: &str) -> Result<String> {default}
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::claims(self: &Self, _text: &str) -> bool {default}
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::convert(self: &Self, _text: &str) -> Option<Result<String>> {default}
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::evolves_on_gpu(self: &Self, _text: &str) -> bool {default}
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::name(self: &Self) -> &str {required}
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::prepare(self: &Self, _name: &str, _text: &str, _out: &Path) -> Option<Result<Prepared>> {default}
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::register(self: &Self, _r: &mut Registry) -> Result<()> {default}
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::run(self: &Self, _name: &str, _text: &str, _out: &Path, _log: &mut dyn FnMut(&str)) -> Result<()> {default}
+numerical-relativity: fn     numerical_relativity::run::extension::Extension::run_prepared(self: &Self, name: &str, text: &str, out: &Path, _prepared: Prepared, log: &mut dyn FnMut(&str)) -> Result<()> {default}
+numerical-relativity: fn     numerical_relativity::run::extension::claimant(extensions: &[&dyn Extension], text: &str) -> Result<Option<&dyn Extension>>
+numerical-relativity: fn     numerical_relativity::run::output::RunOutput::all_series(self: &Self) -> impl Iterator<Item = (&str, &Series)>
+numerical-relativity: fn     numerical_relativity::run::output::RunOutput::attr(self: &Self, key: &str) -> Option<&str>
+numerical-relativity: fn     numerical_relativity::run::output::RunOutput::attrs(self: &Self) -> impl Iterator<Item = (&str, &str)>
+numerical-relativity: fn     numerical_relativity::run::output::RunOutput::declare(self: &mut Self, name: &str, columns: &[&str])
+numerical-relativity: fn     numerical_relativity::run::output::RunOutput::from_bytes(bytes: Vec<u8>) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::run::output::RunOutput::new() -> Self
+numerical-relativity: fn     numerical_relativity::run::output::RunOutput::push(self: &mut Self, name: &str, row: &[f64])
+numerical-relativity: fn     numerical_relativity::run::output::RunOutput::read(path: &Path) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::run::output::RunOutput::series(self: &Self, name: &str) -> Option<&Series>
+numerical-relativity: fn     numerical_relativity::run::output::RunOutput::set_attr(self: &mut Self, key: &str, value: &str)
+numerical-relativity: fn     numerical_relativity::run::output::RunOutput::to_bytes(self: &Self) -> Result<Vec<u8>>
+numerical-relativity: fn     numerical_relativity::run::output::RunOutput::write(self: &Self, path: &Path) -> Result<()>
+numerical-relativity: fn     numerical_relativity::run::registry::BuiltObserver::new(columns: impl IntoIterator<Item = C>, observer: impl Observer) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::InitialData::as_any(self: &Self) -> Option<&dyn Any> {default}
+numerical-relativity: fn     numerical_relativity::run::registry::InitialData::describe(self: &Self) -> String {required}
+numerical-relativity: fn     numerical_relativity::run::registry::InitialData::far_metric(self: &Self) -> Option<[f64; 6]> {default}
+numerical-relativity: fn     numerical_relativity::run::registry::InitialData::fill_tree(self: &Self, r: &mut RefinedTree, cx: &FillCx) -> Result<()> {required}
+numerical-relativity: fn     numerical_relativity::run::registry::InitialData::matter(self: &Self) -> Option<Arc<dyn Matter>> {default}
+numerical-relativity: fn     numerical_relativity::run::registry::InitialData::positions(self: &Self) -> Vec<[f64; 3]> {default}
+numerical-relativity: fn     numerical_relativity::run::registry::InitialData::tracking_density(self: &Self, _matter: &[f64]) -> Option<f64> {default}
+numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::doc(self: Self, doc: &str) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::gpu(self: Self, gpu: bool) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::keys(self: Self, keys: &[KeySpec]) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::new(kind: &str, build: InitialDataBuild) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::systems(self: Self, systems: &[SystemKind]) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::doc(self: Self, doc: &str) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::new(name: &str, ty: KeyType) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeyType::admits(self: Self, v: &Value) -> bool
+numerical-relativity: fn     numerical_relativity::run::registry::KeyType::describe(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::run::registry::ObserverEntry::doc(self: Self, doc: &str) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::ObserverEntry::keys(self: Self, keys: &[KeySpec]) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::ObserverEntry::new(kind: &str, build: ObserverBuild) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::ObserverEntry::requires(self: Self, requires: &[&str]) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::ObserverEntry::systems(self: Self, systems: &[SystemKind]) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::Physics::as_any(self: &Self) -> Option<&dyn Any> {default}
+numerical-relativity: fn     numerical_relativity::run::registry::Physics::check(self: &Self, _rf: &RunFile) -> Result<()> {default}
+numerical-relativity: fn     numerical_relativity::run::registry::Physics::describe(self: &Self) -> String {required}
+numerical-relativity: fn     numerical_relativity::run::registry::Physics::matter(self: &Self) -> Option<Arc<dyn Matter>> {default}
+numerical-relativity: fn     numerical_relativity::run::registry::Physics::setup_tree(self: &Self, _r: &mut RefinedTree, _rf: &RunFile) -> Result<Option<String>> {default}
+numerical-relativity: fn     numerical_relativity::run::registry::Registry::builtin() -> &Registry
+numerical-relativity: fn     numerical_relativity::run::registry::Registry::describe(self: &Self, rf: &RunFile) -> String
+numerical-relativity: fn     numerical_relativity::run::registry::Registry::initial_data(self: &mut Self, e: InitialDataEntry) -> Result<()>
+numerical-relativity: fn     numerical_relativity::run::registry::Registry::initial_data_entry(self: &Self, kind: &str) -> Option<&InitialDataEntry>
+numerical-relativity: fn     numerical_relativity::run::registry::Registry::initial_data_kinds(self: &Self) -> Vec<&str>
+numerical-relativity: fn     numerical_relativity::run::registry::Registry::observer(self: &mut Self, e: ObserverEntry) -> Result<()>
+numerical-relativity: fn     numerical_relativity::run::registry::Registry::observer_entry(self: &Self, kind: &str) -> Option<&ObserverEntry>
+numerical-relativity: fn     numerical_relativity::run::registry::Registry::observer_kinds(self: &Self) -> Vec<&str>
+numerical-relativity: fn     numerical_relativity::run::registry::Registry::pieces_of(self: &Self, owner: &str) -> Vec<String>
+numerical-relativity: fn     numerical_relativity::run::registry::Registry::section(self: &mut Self, e: SectionEntry) -> Result<()>
+numerical-relativity: fn     numerical_relativity::run::registry::Registry::section_entry(self: &Self, table: &str) -> Option<&SectionEntry>
+numerical-relativity: fn     numerical_relativity::run::registry::Registry::section_tables(self: &Self) -> Vec<&str>
+numerical-relativity: fn     numerical_relativity::run::registry::Registry::validate(self: &Self, rf: &RunFile) -> Result<()>
+numerical-relativity: fn     numerical_relativity::run::registry::Registry::with(exts: &[&dyn Extension]) -> Result<Registry>
+numerical-relativity: fn     numerical_relativity::run::registry::SectionEntry::doc(self: Self, doc: &str) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::SectionEntry::gpu(self: Self, gpu: bool) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::SectionEntry::keys(self: Self, keys: &[KeySpec]) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::SectionEntry::new(table: &str, build: SectionBuild) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::SectionEntry::systems(self: Self, systems: &[SystemKind]) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::SystemKind::name(self: &Self) -> String
+numerical-relativity: fn     numerical_relativity::run::runfile::DeviceKind::name(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::run::runfile::DeviceSpec::is_gpu(self: &Self) -> bool
+numerical-relativity: fn     numerical_relativity::run::runfile::EosSpec::build(self: &Self) -> Result<Eos>
+numerical-relativity: fn     numerical_relativity::run::runfile::GridSpec::points_of_level(self: &Self, l: usize) -> usize
+numerical-relativity: fn     numerical_relativity::run::runfile::ObserveSpec::integer(self: &Self, key: &str) -> Option<usize>
+numerical-relativity: fn     numerical_relativity::run::runfile::ObserveSpec::number(self: &Self, key: &str) -> Option<f64>
+numerical-relativity: fn     numerical_relativity::run::runfile::RunFile::warnings(self: &Self) -> Vec<String>
+numerical-relativity: fn     numerical_relativity::run::runfile::format_of(text_in: &str) -> Option<i64>
+numerical-relativity: fn     numerical_relativity::run::runfile::is_run_file(text_in: &str) -> bool
+numerical-relativity: fn     numerical_relativity::run::runfile::notes(text_in: &str) -> Vec<String>
+numerical-relativity: fn     numerical_relativity::run::runfile::parse(text_in: &str) -> Result<RunFile>
+numerical-relativity: fn     numerical_relativity::run::runfile::parse_with(text_in: &str, reg: &Registry) -> Result<RunFile>
+numerical-relativity: fn     numerical_relativity::run::runner::Backend::room_for(self: &Self, _rf: &RunFile, _reg: &Registry, _log: &mut dyn FnMut(&str)) -> Result<()> {default}
+numerical-relativity: fn     numerical_relativity::run::runner::RunOptions::backend(self: Self, b: Arc<dyn Backend>) -> Self
+numerical-relativity: fn     numerical_relativity::run::runner::RunOptions::branch_from(self: Self, p: Option<PathBuf>) -> Self
+numerical-relativity: fn     numerical_relativity::run::runner::RunOptions::checkpoint_minutes(self: Self, m: f64) -> Self
+numerical-relativity: fn     numerical_relativity::run::runner::RunOptions::registry(self: Self, r: Arc<Registry>) -> Self
+numerical-relativity: fn     numerical_relativity::run::runner::RunOptions::stop_after_steps(self: Self, k: Option<usize>) -> Self
+numerical-relativity: fn     numerical_relativity::run::runner::RunOptions::tagger(self: Self, t: SharedTagger) -> Self
+numerical-relativity: fn     numerical_relativity::run::runner::check_layout(rf: &RunFile) -> Result<()>
+numerical-relativity: fn     numerical_relativity::run::runner::run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], log: impl FnMut(&str)) -> Result<()>
+numerical-relativity: fn     numerical_relativity::run::runner::run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &RunOptions, log: impl FnMut(&str)) -> Result<()>
+numerical-relativity: fn     numerical_relativity::run::runner::validate(rf: &RunFile) -> Result<()>
+numerical-relativity: fn     numerical_relativity::run::simulation::CheckpointConfig::meta(self: Self, meta: Vec<f64>) -> Self
+numerical-relativity: fn     numerical_relativity::run::simulation::CheckpointConfig::new(path: impl Into<PathBuf>, minutes: f64, config: impl Into<String>) -> Self
+numerical-relativity: fn     numerical_relativity::run::simulation::ConstraintNorms::new(radius: f64) -> Self
+numerical-relativity: fn     numerical_relativity::run::simulation::CpuZ4c::from_params(grid: Z4cGrid, params: Z4cParams, integrator: Integrator, eps_ko: f64) -> Self
+numerical-relativity: fn     numerical_relativity::run::simulation::CpuZ4c::new(grid: Z4cGrid, gauge: Gauge, integrator: Integrator, eps_ko: f64) -> Self
+numerical-relativity: fn     numerical_relativity::run::simulation::Evolver::before_observe(self: &mut Self, step: usize, sample_step: bool) -> Result<()> {required}
+numerical-relativity: fn     numerical_relativity::run::simulation::Evolver::checkpoint_data(self: &mut Self) -> Result<Vec<f64>> {required}
+numerical-relativity: fn     numerical_relativity::run::simulation::Evolver::damping(self: &Self) -> Option<(Damping, DampingLimit)> {default}
+numerical-relativity: fn     numerical_relativity::run::simulation::Evolver::describe(self: &Self) -> String {required}
+numerical-relativity: fn     numerical_relativity::run::simulation::Evolver::em(self: &Self, ix: usize, iy: usize, iz: usize) -> ([f64; 3], [f64; 3]) {required}
+numerical-relativity: fn     numerical_relativity::run::simulation::Evolver::host(self: &Self) -> &Z4cGrid {required}
+numerical-relativity: fn     numerical_relativity::run::simulation::Evolver::psi4(self: &mut Self, sphere: &SphereQuadrature) -> Result<Vec<[f64; 2]>> {required}
+numerical-relativity: fn     numerical_relativity::run::simulation::Evolver::register_sphere(self: &mut Self, sphere: &SphereQuadrature) -> Result<()> {required}
+numerical-relativity: fn     numerical_relativity::run::simulation::Evolver::restore(self: &mut Self, data: &[f64]) -> Result<()> {required}
+numerical-relativity: fn     numerical_relativity::run::simulation::Evolver::step(self: &mut Self, t: f64, dt: f64) -> Result<()> {required}
+numerical-relativity: fn     numerical_relativity::run::simulation::Integrator::damping_limit(self: Self) -> DampingLimit
+numerical-relativity: fn     numerical_relativity::run::simulation::Observer::checkpoint_state(self: &Self) -> Vec<f64> {default}
+numerical-relativity: fn     numerical_relativity::run::simulation::Observer::log_line(self: &Self, _view: &View) -> Option<String> {default}
+numerical-relativity: fn     numerical_relativity::run::simulation::Observer::observe(self: &mut Self, view: &View, psi4: &mut dyn FnMut(&SphereQuadrature) -> Vec<[f64; 2]>) {required}
+numerical-relativity: fn     numerical_relativity::run::simulation::Observer::restore(self: &mut Self, _state: &[f64]) {default}
+numerical-relativity: fn     numerical_relativity::run::simulation::Observer::spheres(self: &Self) -> Vec<SphereQuadrature> {default}
+numerical-relativity: fn     numerical_relativity::run::simulation::Simulation::checkpoint(self: &mut Self, cfg: CheckpointConfig, log: &mut dyn FnMut(&str)) -> Result<&mut Self>
+numerical-relativity: fn     numerical_relativity::run::simulation::Simulation::dt(self: &Self) -> f64
+numerical-relativity: fn     numerical_relativity::run::simulation::Simulation::evolver(self: &Self) -> &dyn Evolver
+numerical-relativity: fn     numerical_relativity::run::simulation::Simulation::into_observers(self: Self) -> Vec<Box<dyn Observer>>
+numerical-relativity: fn     numerical_relativity::run::simulation::Simulation::new(evolver: Box<dyn Evolver>, t_end: f64, dt_factor: f64) -> Self
+numerical-relativity: fn     numerical_relativity::run::simulation::Simulation::observe(self: &mut Self, o: Box<dyn Observer>) -> &mut Self
+numerical-relativity: fn     numerical_relativity::run::simulation::Simulation::observers(self: &Self) -> &[Box<dyn Observer>]
+numerical-relativity: fn     numerical_relativity::run::simulation::Simulation::resumed_meta(self: &Self) -> Option<&[f64]>
+numerical-relativity: fn     numerical_relativity::run::simulation::Simulation::run(self: &mut Self, log: impl FnMut(&str)) -> Result<()>
+numerical-relativity: fn     numerical_relativity::run::simulation::Simulation::run_until(self: &mut Self, log: impl FnMut(&str), halt_at: Option<usize>) -> Result<bool>
+numerical-relativity: fn     numerical_relativity::run::simulation::Simulation::sample_every(self: &mut Self, k: usize) -> &mut Self
+numerical-relativity: fn     numerical_relativity::run::simulation::Simulation::steps(self: &Self) -> usize
+numerical-relativity: fn     numerical_relativity::run::simulation::remove_checkpoint(path: &Path)
+numerical-relativity: fn     numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave::at_scri(self: &Self) -> f64
+numerical-relativity: fn     numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave::from_exact(n: usize, tau: f64, f: &dyn Fn(f64) -> f64, df: &dyn Fn(f64) -> f64) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave::step(self: &mut Self, dt: f64)
+numerical-relativity: fn     numerical_relativity::spacetime::hyperboloidal::exact(f: &dyn Fn(f64) -> f64, df: &dyn Fn(f64) -> f64, tau: f64, rho: f64) -> (f64, f64)
+numerical-relativity: fn     numerical_relativity::spacetime::hyperboloidal::minkowski(tau: f64, rho: f64) -> (f64, f64)
+numerical-relativity: fn     numerical_relativity::spacetime::matter::Matter::as_any(self: &Self) -> Option<&dyn Any> {default}
+numerical-relativity: fn     numerical_relativity::spacetime::matter::Matter::field_names(self: &Self) -> &[&str] {required}
+numerical-relativity: fn     numerical_relativity::spacetime::matter::Matter::name(self: &Self) -> &str {required}
+numerical-relativity: fn     numerical_relativity::spacetime::matter::Matter::radiative(self: &Self, _f: usize) -> (f64, f64) {default}
+numerical-relativity: fn     numerical_relativity::spacetime::matter::Matter::rhs(self: &Self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {required}
+numerical-relativity: fn     numerical_relativity::spacetime::matter::Matter::stress_energy(self: &Self, p: &MatterPoint) -> StressEnergy {required}
+numerical-relativity: fn     numerical_relativity::spacetime::matter::MatterDerivs::flat(dfields: &[[f64; 3]]) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::matter::MatterPoint::flat(fields: &[f64]) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::matter::MaxwellCleaning::new(kappa: f64) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Damping::fastest_rate(self: &Self, alpha: f64) -> f64
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::DampingLimit::value(self: Self) -> f64
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::DampingLoad::number(self: &Self) -> f64
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::DampingLoad::of(damping: Damping, dt: f64, limit: DampingLimit, alpha_max: impl FnOnce() -> f64) -> Option<Self>
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::DampingLoad::stop(self: &Self) -> Option<String>
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::DampingLoad::unstable(self: &Self) -> bool
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::DampingLoad::warning(self: &Self) -> Option<String>
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::DissipationWeight::name(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::DissipationWeight::parse(name: &str) -> Option<Self>
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Formulation::has_damping(self: Self) -> bool
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Formulation::name(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Formulation::parse(s: &str) -> Option<Self>
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Gauge::frozen() -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Gauge::harmonic() -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Gauge::moving_puncture() -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Lapse::name(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Lapse::parse(s: &str) -> Option<Self>
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::RicciGamma::name(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::RicciGamma::parse(s: &str) -> Option<Self>
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Shift::eta(self: &Self) -> Option<f64>
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Shift::gamma_driver(eta: f64) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Shift::name(self: &Self) -> &str
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::eta_or_default(self: &Self) -> f64
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_damping(self: Self, kappa1: f64, kappa2: f64) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_damping_divided_by_lapse(self: Self, divide_by_lapse: bool) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_dissipation_weight(self: Self, dissipation_weight: DissipationWeight) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_formulation(self: Self, formulation: Formulation) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_gauge(self: Self, gauge: Gauge) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_impose_algebraic_constraints(self: Self, impose_algebraic_constraints: bool) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_ko_shift_weight(self: Self, ko_shift_weight: f64) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_lapse(self: Self, lapse: Lapse) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_ricci_gamma(self: Self, ricci_gamma: RicciGamma) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_shift(self: Self, shift: Shift) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::adm_angular_momentum_z(self: &Self, radius: f64, n_theta: usize) -> f64
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::adm_mass(self: &Self, radius: f64, n_theta: usize) -> f64
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::adm_mass_far(self: &Self, radius: f64, n_theta: usize, far: &[f64; 6]) -> f64
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::boundary(self: &Self) -> Z4cBoundary
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::constraints(self: &Self, radius: f64) -> ConstraintReport
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::constraints_in_shell(self: &Self, centre: [f64; 3], r_in: f64, r_out: f64) -> ConstraintReport
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::coord(self: &Self, i: usize) -> f64
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::dims(self: &Self) -> [usize; 3]
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::fill_em(self: &mut Self, em: impl Fn([f64; 3]) -> ([f64; 3], [f64; 3]) + Sync)
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::fill_from_adm(self: &mut Self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync)
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::get(self: &Self, ix: usize, iy: usize, iz: usize, f: usize) -> f64
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::h(self: &Self) -> f64
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::has_maxwell(self: &Self) -> bool
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::impose_algebraic_constraints(self: &mut Self)
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::killing_defect_storage(self: &Self, radii: &[f64]) -> Vec<f64>
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::komar_angular_momentum_z(self: &Self, radius: f64, n_theta: usize) -> f64
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::matter(self: &Self) -> Option<&dyn Matter>
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::metric_fields(self: &Self) -> MetricFields
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::n(self: &Self) -> usize
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::new(n: usize, h: f64, boundary: Z4cBoundary) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::new_with_matter(n: usize, h: f64, boundary: Z4cBoundary, matter: Arc<dyn Matter>) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::new_with_maxwell(n: usize, h: f64, boundary: Z4cBoundary) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::periodic_constraints(self: &Self) -> PeriodicConstraints
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::physical_metric_at(self: &Self, ix: usize, iy: usize, iz: usize) -> [f64; 6]
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::point(self: &Self, ix: usize, iy: usize, iz: usize) -> [f64; 3]
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::raw(self: &Self) -> &[f64]
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::raw_mut(self: &mut Self) -> &mut [f64]
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::set_radpower(self: &mut Self, power: Option<f64>)
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::step_rk4(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64)
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::weyl_fields(self: &Self) -> Vec<f64>
+numerical-relativity: impl   Clone for numerical_relativity::analysis::horizon::Horizon
+numerical-relativity: impl   Clone for numerical_relativity::analysis::horizon::HorizonSettings
+numerical-relativity: impl   Clone for numerical_relativity::analysis::horizon::HorizonSpin
+numerical-relativity: impl   Clone for numerical_relativity::analysis::psi4::FfiFlux
+numerical-relativity: impl   Clone for numerical_relativity::analysis::psi4::MetricFields
+numerical-relativity: impl   Clone for numerical_relativity::analysis::psi4::Psi4Flux
+numerical-relativity: impl   Clone for numerical_relativity::analysis::psi4::Psi4Vectors
+numerical-relativity: impl   Clone for numerical_relativity::analysis::sphere::SphereNode
+numerical-relativity: impl   Clone for numerical_relativity::analysis::sphere::SphereQuadrature
+numerical-relativity: impl   Clone for numerical_relativity::analysis::waveforms::Extrapolated
+numerical-relativity: impl   Clone for numerical_relativity::analysis::waveforms::FromOneSphere
+numerical-relativity: impl   Clone for numerical_relativity::analysis::waveforms::WaveAnalysis
+numerical-relativity: impl   Clone for numerical_relativity::error::Error
+numerical-relativity: impl   Clone for numerical_relativity::fields::complex_scalar::ComplexScalarField
+numerical-relativity: impl   Clone for numerical_relativity::fields::complex_scalar::Potential
+numerical-relativity: impl   Clone for numerical_relativity::fields::maxwell::EmConstraints
+numerical-relativity: impl   Clone for numerical_relativity::fields::proca::ProcaField
+numerical-relativity: impl   Clone for numerical_relativity::fields::proca::star::PlacedStar
+numerical-relativity: impl   Clone for numerical_relativity::fields::proca::star::ProcaStar
+numerical-relativity: impl   Clone for numerical_relativity::fields::proca::star::ProcaStarData
+numerical-relativity: impl   Clone for numerical_relativity::fields::proca::star::SolveOptions
+numerical-relativity: impl   Clone for numerical_relativity::hydro::eos::Eos
+numerical-relativity: impl   Clone for numerical_relativity::hydro::eos::GammaLaw
+numerical-relativity: impl   Clone for numerical_relativity::hydro::eos::PiecewisePolytrope
+numerical-relativity: impl   Clone for numerical_relativity::hydro::fluid3d::Atmosphere
+numerical-relativity: impl   Clone for numerical_relativity::hydro::fluid3d::FailedRecovery
+numerical-relativity: impl   Clone for numerical_relativity::hydro::fluid_options::FluidOptions
+numerical-relativity: impl   Clone for numerical_relativity::hydro::fluid_options::Prolongation
+numerical-relativity: impl   Clone for numerical_relativity::hydro::fluid_scheme::FluidScheme
+numerical-relativity: impl   Clone for numerical_relativity::hydro::fluid_scheme::Reconstruction
+numerical-relativity: impl   Clone for numerical_relativity::hydro::fluid_scheme::Riemann
+numerical-relativity: impl   Clone for numerical_relativity::initial_data::boson_star::BosonStar
+numerical-relativity: impl   Clone for numerical_relativity::initial_data::boson_star::BosonStarData
+numerical-relativity: impl   Clone for numerical_relativity::initial_data::boson_star::PlacedStar
+numerical-relativity: impl   Clone for numerical_relativity::initial_data::boson_star::SolveOptions
+numerical-relativity: impl   Clone for numerical_relativity::initial_data::boson_star::Superposition
+numerical-relativity: impl   Clone for numerical_relativity::initial_data::punctures::BowenYork
+numerical-relativity: impl   Clone for numerical_relativity::initial_data::punctures::InitialLapse
+numerical-relativity: impl   Clone for numerical_relativity::initial_data::punctures::Puncture
+numerical-relativity: impl   Clone for numerical_relativity::initial_data::two_punctures::SpectralResolution
+numerical-relativity: impl   Clone for numerical_relativity::initial_data::xcts::XctsOptions
+numerical-relativity: impl   Clone for numerical_relativity::initial_data::xcts::XctsPoint
+numerical-relativity: impl   Clone for numerical_relativity::mesh::refinement_tree::Cube
+numerical-relativity: impl   Clone for numerical_relativity::mesh::refinement_tree::FollowTarget
+numerical-relativity: impl   Clone for numerical_relativity::run::GridView
+numerical-relativity: impl   Clone for numerical_relativity::run::Need
+numerical-relativity: impl   Clone for numerical_relativity::run::Restore
+numerical-relativity: impl   Clone for numerical_relativity::run::Shared
+numerical-relativity: impl   Clone for numerical_relativity::run::SystemView
+numerical-relativity: impl   Clone for numerical_relativity::run::output::RunOutput
+numerical-relativity: impl   Clone for numerical_relativity::run::output::Series
+numerical-relativity: impl   Clone for numerical_relativity::run::registry::InitialDataEntry
+numerical-relativity: impl   Clone for numerical_relativity::run::registry::KeySpec
+numerical-relativity: impl   Clone for numerical_relativity::run::registry::KeyType
+numerical-relativity: impl   Clone for numerical_relativity::run::registry::ObserverEntry
+numerical-relativity: impl   Clone for numerical_relativity::run::registry::Registry
+numerical-relativity: impl   Clone for numerical_relativity::run::registry::SectionEntry
+numerical-relativity: impl   Clone for numerical_relativity::run::registry::SystemKind
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::AdaptiveSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::DeviceKind
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::DeviceSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::EosSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::EvolutionSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::Follow
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::FukaSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::GaugeSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::GridSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::InitialDataSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::LoreneSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::ObserveSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::PunctureSolver
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::PunctureSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::RunFile
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::StarSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::TableSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::XctsSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runfile::XctsStarSpec
+numerical-relativity: impl   Clone for numerical_relativity::run::runner::RunOptions
+numerical-relativity: impl   Clone for numerical_relativity::run::runner::SharedTagger
+numerical-relativity: impl   Clone for numerical_relativity::run::simulation::CheckpointConfig
+numerical-relativity: impl   Clone for numerical_relativity::run::simulation::Integrator
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::matter::MatterDerivs
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::matter::MatterPoint
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::matter::Maxwell
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::matter::MaxwellCleaning
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Damping
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::DampingLimit
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::DampingLoad
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::DissipationWeight
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::DriverCoefficient
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Formulation
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Gauge
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::RicciGamma
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Shift
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Z4cMatter
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Z4cParams
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c_grid::Z4cGrid
+numerical-relativity: impl   Copy for numerical_relativity::analysis::horizon::HorizonSettings
+numerical-relativity: impl   Copy for numerical_relativity::analysis::horizon::HorizonSpin
+numerical-relativity: impl   Copy for numerical_relativity::analysis::psi4::MetricFields
+numerical-relativity: impl   Copy for numerical_relativity::analysis::psi4::Psi4Vectors
+numerical-relativity: impl   Copy for numerical_relativity::analysis::sphere::SphereNode
+numerical-relativity: impl   Copy for numerical_relativity::fields::complex_scalar::ComplexScalarField
+numerical-relativity: impl   Copy for numerical_relativity::fields::complex_scalar::Potential
+numerical-relativity: impl   Copy for numerical_relativity::fields::maxwell::EmConstraints
+numerical-relativity: impl   Copy for numerical_relativity::fields::proca::ProcaField
+numerical-relativity: impl   Copy for numerical_relativity::fields::proca::star::SolveOptions
+numerical-relativity: impl   Copy for numerical_relativity::hydro::eos::Eos
+numerical-relativity: impl   Copy for numerical_relativity::hydro::eos::GammaLaw
+numerical-relativity: impl   Copy for numerical_relativity::hydro::eos::PiecewisePolytrope
+numerical-relativity: impl   Copy for numerical_relativity::hydro::fluid3d::Atmosphere
+numerical-relativity: impl   Copy for numerical_relativity::hydro::fluid3d::FailedRecovery
+numerical-relativity: impl   Copy for numerical_relativity::hydro::fluid_options::FluidOptions
+numerical-relativity: impl   Copy for numerical_relativity::hydro::fluid_options::Prolongation
+numerical-relativity: impl   Copy for numerical_relativity::hydro::fluid_scheme::FluidScheme
+numerical-relativity: impl   Copy for numerical_relativity::hydro::fluid_scheme::Reconstruction
+numerical-relativity: impl   Copy for numerical_relativity::hydro::fluid_scheme::Riemann
+numerical-relativity: impl   Copy for numerical_relativity::initial_data::boson_star::SolveOptions
+numerical-relativity: impl   Copy for numerical_relativity::initial_data::boson_star::Superposition
+numerical-relativity: impl   Copy for numerical_relativity::initial_data::punctures::BowenYork
+numerical-relativity: impl   Copy for numerical_relativity::initial_data::punctures::InitialLapse
+numerical-relativity: impl   Copy for numerical_relativity::initial_data::punctures::Puncture
+numerical-relativity: impl   Copy for numerical_relativity::initial_data::two_punctures::SpectralResolution
+numerical-relativity: impl   Copy for numerical_relativity::initial_data::xcts::XctsOptions
+numerical-relativity: impl   Copy for numerical_relativity::initial_data::xcts::XctsPoint
+numerical-relativity: impl   Copy for numerical_relativity::mesh::refinement_tree::Cube
+numerical-relativity: impl   Copy for numerical_relativity::mesh::refinement_tree::FollowTarget
+numerical-relativity: impl   Copy for numerical_relativity::run::GridView
+numerical-relativity: impl   Copy for numerical_relativity::run::Need
+numerical-relativity: impl   Copy for numerical_relativity::run::Restore
+numerical-relativity: impl   Copy for numerical_relativity::run::SystemView
+numerical-relativity: impl   Copy for numerical_relativity::run::registry::InitialDataEntry
+numerical-relativity: impl   Copy for numerical_relativity::run::registry::KeySpec
+numerical-relativity: impl   Copy for numerical_relativity::run::registry::KeyType
+numerical-relativity: impl   Copy for numerical_relativity::run::registry::ObserverEntry
+numerical-relativity: impl   Copy for numerical_relativity::run::registry::SectionEntry
+numerical-relativity: impl   Copy for numerical_relativity::run::registry::SystemKind
+numerical-relativity: impl   Copy for numerical_relativity::run::runfile::DeviceKind
+numerical-relativity: impl   Copy for numerical_relativity::run::runfile::Follow
+numerical-relativity: impl   Copy for numerical_relativity::run::runfile::PunctureSolver
+numerical-relativity: impl   Copy for numerical_relativity::run::simulation::Integrator
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::matter::MatterDerivs
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::matter::MatterPoint
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::matter::Maxwell
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::matter::MaxwellCleaning
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Damping
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::DampingLimit
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::DampingLoad
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::DissipationWeight
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::DriverCoefficient
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Formulation
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Gauge
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::RicciGamma
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Shift
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Z4cMatter
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Z4cParams
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
+numerical-relativity: impl   Debug for numerical_relativity::analysis::horizon::Horizon
+numerical-relativity: impl   Debug for numerical_relativity::analysis::horizon::HorizonSettings
+numerical-relativity: impl   Debug for numerical_relativity::analysis::horizon::HorizonSpin
+numerical-relativity: impl   Debug for numerical_relativity::analysis::psi4::FfiFlux
+numerical-relativity: impl   Debug for numerical_relativity::analysis::psi4::Psi4Flux
+numerical-relativity: impl   Debug for numerical_relativity::analysis::psi4::Psi4Vectors
+numerical-relativity: impl   Debug for numerical_relativity::analysis::sphere::SphereNode
+numerical-relativity: impl   Debug for numerical_relativity::analysis::sphere::SphereQuadrature
+numerical-relativity: impl   Debug for numerical_relativity::analysis::waveforms::Extrapolated
+numerical-relativity: impl   Debug for numerical_relativity::analysis::waveforms::FromOneSphere
+numerical-relativity: impl   Debug for numerical_relativity::analysis::waveforms::WaveAnalysis
+numerical-relativity: impl   Debug for numerical_relativity::error::Error
+numerical-relativity: impl   Debug for numerical_relativity::fields::complex_scalar::ComplexScalarField
+numerical-relativity: impl   Debug for numerical_relativity::fields::complex_scalar::Potential
+numerical-relativity: impl   Debug for numerical_relativity::fields::maxwell::EmConstraints
+numerical-relativity: impl   Debug for numerical_relativity::fields::proca::ProcaField
+numerical-relativity: impl   Debug for numerical_relativity::fields::proca::star::PlacedStar
+numerical-relativity: impl   Debug for numerical_relativity::fields::proca::star::ProcaStar
+numerical-relativity: impl   Debug for numerical_relativity::fields::proca::star::ProcaStarData
+numerical-relativity: impl   Debug for numerical_relativity::fields::proca::star::SolveOptions
+numerical-relativity: impl   Debug for numerical_relativity::hydro::eos::Eos
+numerical-relativity: impl   Debug for numerical_relativity::hydro::eos::GammaLaw
+numerical-relativity: impl   Debug for numerical_relativity::hydro::eos::PiecewisePolytrope
+numerical-relativity: impl   Debug for numerical_relativity::hydro::fluid3d::Atmosphere
+numerical-relativity: impl   Debug for numerical_relativity::hydro::fluid3d::FailedRecovery
+numerical-relativity: impl   Debug for numerical_relativity::hydro::fluid_options::FluidOptions
+numerical-relativity: impl   Debug for numerical_relativity::hydro::fluid_options::Prolongation
+numerical-relativity: impl   Debug for numerical_relativity::hydro::fluid_scheme::FluidScheme
+numerical-relativity: impl   Debug for numerical_relativity::hydro::fluid_scheme::Reconstruction
+numerical-relativity: impl   Debug for numerical_relativity::hydro::fluid_scheme::Riemann
+numerical-relativity: impl   Debug for numerical_relativity::initial_data::boson_star::BosonStar
+numerical-relativity: impl   Debug for numerical_relativity::initial_data::boson_star::BosonStarData
+numerical-relativity: impl   Debug for numerical_relativity::initial_data::boson_star::PlacedStar
+numerical-relativity: impl   Debug for numerical_relativity::initial_data::boson_star::SolveOptions
+numerical-relativity: impl   Debug for numerical_relativity::initial_data::boson_star::Superposition
+numerical-relativity: impl   Debug for numerical_relativity::initial_data::punctures::BowenYork
+numerical-relativity: impl   Debug for numerical_relativity::initial_data::punctures::InitialLapse
+numerical-relativity: impl   Debug for numerical_relativity::initial_data::punctures::Puncture
+numerical-relativity: impl   Debug for numerical_relativity::initial_data::two_punctures::SpectralResolution
+numerical-relativity: impl   Debug for numerical_relativity::initial_data::xcts::XctsOptions
+numerical-relativity: impl   Debug for numerical_relativity::initial_data::xcts::XctsPoint
+numerical-relativity: impl   Debug for numerical_relativity::mesh::refinement_tree::Cube
+numerical-relativity: impl   Debug for numerical_relativity::mesh::refinement_tree::FollowTarget
+numerical-relativity: impl   Debug for numerical_relativity::run::Need
+numerical-relativity: impl   Debug for numerical_relativity::run::Restore
+numerical-relativity: impl   Debug for numerical_relativity::run::Shared
+numerical-relativity: impl   Debug for numerical_relativity::run::output::RunOutput
+numerical-relativity: impl   Debug for numerical_relativity::run::output::Series
+numerical-relativity: impl   Debug for numerical_relativity::run::registry::InitialDataEntry
+numerical-relativity: impl   Debug for numerical_relativity::run::registry::KeySpec
+numerical-relativity: impl   Debug for numerical_relativity::run::registry::KeyType
+numerical-relativity: impl   Debug for numerical_relativity::run::registry::ObserverEntry
+numerical-relativity: impl   Debug for numerical_relativity::run::registry::Registry
+numerical-relativity: impl   Debug for numerical_relativity::run::registry::SectionEntry
+numerical-relativity: impl   Debug for numerical_relativity::run::registry::SystemKind
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::AdaptiveSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::DeviceKind
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::DeviceSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::EosSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::EvolutionSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::Follow
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::FukaSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::GaugeSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::GridSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::InitialDataSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::LoreneSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::ObserveSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::PunctureSolver
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::PunctureSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::RunFile
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::StarSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::TableSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::XctsSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runfile::XctsStarSpec
+numerical-relativity: impl   Debug for numerical_relativity::run::runner::RunOptions
+numerical-relativity: impl   Debug for numerical_relativity::run::runner::SharedTagger
+numerical-relativity: impl   Debug for numerical_relativity::run::simulation::CheckpointConfig
+numerical-relativity: impl   Debug for numerical_relativity::run::simulation::Integrator
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::matter::MatterDerivs
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::matter::MatterPoint
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::matter::Maxwell
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::matter::MaxwellCleaning
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Damping
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::DampingLimit
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::DampingLoad
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::DissipationWeight
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::DriverCoefficient
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Formulation
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Gauge
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::RicciGamma
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Shift
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Z4cMatter
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Z4cParams
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
+numerical-relativity: impl   Default for numerical_relativity::analysis::horizon::HorizonSettings
+numerical-relativity: impl   Default for numerical_relativity::fields::maxwell::EmConstraints
+numerical-relativity: impl   Default for numerical_relativity::fields::proca::star::SolveOptions
+numerical-relativity: impl   Default for numerical_relativity::hydro::fluid3d::Atmosphere
+numerical-relativity: impl   Default for numerical_relativity::hydro::fluid3d::FailedRecovery
+numerical-relativity: impl   Default for numerical_relativity::hydro::fluid_options::Prolongation
+numerical-relativity: impl   Default for numerical_relativity::hydro::fluid_scheme::FluidScheme
+numerical-relativity: impl   Default for numerical_relativity::hydro::fluid_scheme::Reconstruction
+numerical-relativity: impl   Default for numerical_relativity::hydro::fluid_scheme::Riemann
+numerical-relativity: impl   Default for numerical_relativity::initial_data::boson_star::SolveOptions
+numerical-relativity: impl   Default for numerical_relativity::initial_data::two_punctures::SpectralResolution
+numerical-relativity: impl   Default for numerical_relativity::initial_data::xcts::XctsOptions
+numerical-relativity: impl   Default for numerical_relativity::initial_data::xcts::XctsProblem
+numerical-relativity: impl   Default for numerical_relativity::run::Shared
+numerical-relativity: impl   Default for numerical_relativity::run::output::RunOutput
+numerical-relativity: impl   Default for numerical_relativity::run::output::Series
+numerical-relativity: impl   Default for numerical_relativity::run::runfile::DeviceKind
+numerical-relativity: impl   Default for numerical_relativity::run::runfile::DeviceSpec
+numerical-relativity: impl   Default for numerical_relativity::run::runfile::PunctureSolver
+numerical-relativity: impl   Default for numerical_relativity::run::runner::RunOptions
+numerical-relativity: impl   Default for numerical_relativity::spacetime::matter::Maxwell
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Damping
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::DissipationWeight
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::DriverCoefficient
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Formulation
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Gauge
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::RicciGamma
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Shift
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Z4cMatter
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Z4cParams
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
+numerical-relativity: impl   Display for numerical_relativity::analysis::psi4::Psi4Vectors
+numerical-relativity: impl   Display for numerical_relativity::error::Error
+numerical-relativity: impl   Display for numerical_relativity::run::runfile::DeviceKind
+numerical-relativity: impl   Eq for numerical_relativity::error::Error
+numerical-relativity: impl   Eq for numerical_relativity::hydro::fluid3d::FailedRecovery
+numerical-relativity: impl   Eq for numerical_relativity::hydro::fluid_options::Prolongation
+numerical-relativity: impl   Eq for numerical_relativity::hydro::fluid_scheme::FluidScheme
+numerical-relativity: impl   Eq for numerical_relativity::hydro::fluid_scheme::Reconstruction
+numerical-relativity: impl   Eq for numerical_relativity::hydro::fluid_scheme::Riemann
+numerical-relativity: impl   Eq for numerical_relativity::initial_data::boson_star::Superposition
+numerical-relativity: impl   Eq for numerical_relativity::initial_data::punctures::InitialLapse
+numerical-relativity: impl   Eq for numerical_relativity::initial_data::two_punctures::SpectralResolution
+numerical-relativity: impl   Eq for numerical_relativity::run::Need
+numerical-relativity: impl   Eq for numerical_relativity::run::Restore
+numerical-relativity: impl   Eq for numerical_relativity::run::registry::KeySpec
+numerical-relativity: impl   Eq for numerical_relativity::run::registry::KeyType
+numerical-relativity: impl   Eq for numerical_relativity::run::registry::SystemKind
+numerical-relativity: impl   Eq for numerical_relativity::run::runfile::DeviceKind
+numerical-relativity: impl   Eq for numerical_relativity::run::runfile::PunctureSolver
+numerical-relativity: impl   Eq for numerical_relativity::run::simulation::Integrator
+numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::DampingLimit
+numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::DissipationWeight
+numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::DriverCoefficient
+numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::Formulation
+numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::RicciGamma
+numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
+numerical-relativity: impl   Error for numerical_relativity::error::Error
+numerical-relativity: impl   Evolver for numerical_relativity::run::simulation::CpuZ4c
+numerical-relativity: impl   From<&str> for numerical_relativity::error::Error
+numerical-relativity: impl   From<Error> for numerical_relativity::error::Error
+numerical-relativity: impl   From<GammaLaw> for numerical_relativity::hydro::eos::Eos
+numerical-relativity: impl   From<GammaLaw> for numerical_relativity::hydro::eos::GammaLaw
+numerical-relativity: impl   From<String> for numerical_relativity::error::Error
+numerical-relativity: impl   Matter for numerical_relativity::fields::complex_scalar::ComplexScalarField
+numerical-relativity: impl   Matter for numerical_relativity::fields::proca::ProcaField
+numerical-relativity: impl   Matter for numerical_relativity::spacetime::matter::Maxwell
+numerical-relativity: impl   Matter for numerical_relativity::spacetime::matter::MaxwellCleaning
+numerical-relativity: impl   Matter for numerical_relativity::spacetime::matter::ScalarField
+numerical-relativity: impl   Observer for numerical_relativity::run::simulation::ConstraintNorms
+numerical-relativity: impl   PartialEq for numerical_relativity::analysis::psi4::Psi4Vectors
+numerical-relativity: impl   PartialEq for numerical_relativity::analysis::waveforms::Extrapolated
+numerical-relativity: impl   PartialEq for numerical_relativity::analysis::waveforms::FromOneSphere
+numerical-relativity: impl   PartialEq for numerical_relativity::analysis::waveforms::WaveAnalysis
+numerical-relativity: impl   PartialEq for numerical_relativity::error::Error
+numerical-relativity: impl   PartialEq for numerical_relativity::fields::complex_scalar::ComplexScalarField
+numerical-relativity: impl   PartialEq for numerical_relativity::fields::complex_scalar::Potential
+numerical-relativity: impl   PartialEq for numerical_relativity::fields::maxwell::EmConstraints
+numerical-relativity: impl   PartialEq for numerical_relativity::fields::proca::ProcaField
+numerical-relativity: impl   PartialEq for numerical_relativity::hydro::eos::Eos
+numerical-relativity: impl   PartialEq for numerical_relativity::hydro::eos::GammaLaw
+numerical-relativity: impl   PartialEq for numerical_relativity::hydro::eos::PiecewisePolytrope
+numerical-relativity: impl   PartialEq for numerical_relativity::hydro::fluid3d::Atmosphere
+numerical-relativity: impl   PartialEq for numerical_relativity::hydro::fluid3d::FailedRecovery
+numerical-relativity: impl   PartialEq for numerical_relativity::hydro::fluid_options::FluidOptions
+numerical-relativity: impl   PartialEq for numerical_relativity::hydro::fluid_options::Prolongation
+numerical-relativity: impl   PartialEq for numerical_relativity::hydro::fluid_scheme::FluidScheme
+numerical-relativity: impl   PartialEq for numerical_relativity::hydro::fluid_scheme::Reconstruction
+numerical-relativity: impl   PartialEq for numerical_relativity::hydro::fluid_scheme::Riemann
+numerical-relativity: impl   PartialEq for numerical_relativity::initial_data::boson_star::Superposition
+numerical-relativity: impl   PartialEq for numerical_relativity::initial_data::punctures::BowenYork
+numerical-relativity: impl   PartialEq for numerical_relativity::initial_data::punctures::InitialLapse
+numerical-relativity: impl   PartialEq for numerical_relativity::initial_data::punctures::Puncture
+numerical-relativity: impl   PartialEq for numerical_relativity::initial_data::two_punctures::SpectralResolution
+numerical-relativity: impl   PartialEq for numerical_relativity::initial_data::xcts::XctsOptions
+numerical-relativity: impl   PartialEq for numerical_relativity::mesh::refinement_tree::Cube
+numerical-relativity: impl   PartialEq for numerical_relativity::run::Need
+numerical-relativity: impl   PartialEq for numerical_relativity::run::Restore
+numerical-relativity: impl   PartialEq for numerical_relativity::run::Shared
+numerical-relativity: impl   PartialEq for numerical_relativity::run::output::RunOutput
+numerical-relativity: impl   PartialEq for numerical_relativity::run::output::Series
+numerical-relativity: impl   PartialEq for numerical_relativity::run::registry::KeySpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::registry::KeyType
+numerical-relativity: impl   PartialEq for numerical_relativity::run::registry::SystemKind
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::AdaptiveSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::DeviceKind
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::DeviceSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::EosSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::EvolutionSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::Follow
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::FukaSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::GaugeSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::GridSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::InitialDataSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::LoreneSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::ObserveSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::PunctureSolver
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::PunctureSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::RunFile
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::StarSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::TableSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::XctsSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::runfile::XctsStarSpec
+numerical-relativity: impl   PartialEq for numerical_relativity::run::simulation::Integrator
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Damping
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::DampingLimit
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::DampingLoad
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::DissipationWeight
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::DriverCoefficient
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Formulation
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Gauge
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::RicciGamma
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Shift
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Z4cParams
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
+numerical-relativity: impl   PartialEq<&str> for numerical_relativity::error::Error
+numerical-relativity: impl   PartialEq<String> for numerical_relativity::error::Error
+numerical-relativity: impl   PartialEq<str> for numerical_relativity::error::Error
+numerical-relativity: impl   XctsMatter for numerical_relativity::initial_data::xcts::TovMatter
+numerical-relativity: mod    numerical_relativity
+numerical-relativity: mod    numerical_relativity::analysis
+numerical-relativity: mod    numerical_relativity::analysis::horizon
+numerical-relativity: mod    numerical_relativity::analysis::psi4
+numerical-relativity: mod    numerical_relativity::analysis::sphere
+numerical-relativity: mod    numerical_relativity::analysis::waveforms
+numerical-relativity: mod    numerical_relativity::error
+numerical-relativity: mod    numerical_relativity::fields
+numerical-relativity: mod    numerical_relativity::fields::complex_scalar
+numerical-relativity: mod    numerical_relativity::fields::maxwell
+numerical-relativity: mod    numerical_relativity::fields::proca
+numerical-relativity: mod    numerical_relativity::fields::proca::star
+numerical-relativity: mod    numerical_relativity::hydro
+numerical-relativity: mod    numerical_relativity::hydro::eos
+numerical-relativity: mod    numerical_relativity::hydro::fluid3d
+numerical-relativity: mod    numerical_relativity::hydro::fluid_options
+numerical-relativity: mod    numerical_relativity::hydro::fluid_scheme
+numerical-relativity: mod    numerical_relativity::hydro::fluid_tree
+numerical-relativity: mod    numerical_relativity::initial_data
+numerical-relativity: mod    numerical_relativity::initial_data::boson_star
+numerical-relativity: mod    numerical_relativity::initial_data::punctures
+numerical-relativity: mod    numerical_relativity::initial_data::two_punctures
+numerical-relativity: mod    numerical_relativity::initial_data::xcts
+numerical-relativity: mod    numerical_relativity::mesh
+numerical-relativity: mod    numerical_relativity::mesh::refinement
+numerical-relativity: mod    numerical_relativity::mesh::refinement_tree
+numerical-relativity: mod    numerical_relativity::prelude
+numerical-relativity: mod    numerical_relativity::run
+numerical-relativity: mod    numerical_relativity::run::extension
+numerical-relativity: mod    numerical_relativity::run::output
+numerical-relativity: mod    numerical_relativity::run::registry
+numerical-relativity: mod    numerical_relativity::run::runfile
+numerical-relativity: mod    numerical_relativity::run::runner
+numerical-relativity: mod    numerical_relativity::run::simulation
+numerical-relativity: mod    numerical_relativity::spacetime
+numerical-relativity: mod    numerical_relativity::spacetime::hyperboloidal
+numerical-relativity: mod    numerical_relativity::spacetime::matter
+numerical-relativity: mod    numerical_relativity::spacetime::z4c
+numerical-relativity: mod    numerical_relativity::spacetime::z4c_grid
+numerical-relativity: open   enum numerical_relativity::analysis::psi4::Psi4Vectors
+numerical-relativity: open   enum numerical_relativity::fields::complex_scalar::Potential
+numerical-relativity: open   enum numerical_relativity::hydro::eos::Eos
+numerical-relativity: open   enum numerical_relativity::hydro::fluid3d::FailedRecovery
+numerical-relativity: open   enum numerical_relativity::hydro::fluid_options::Prolongation
+numerical-relativity: open   enum numerical_relativity::hydro::fluid_scheme::Reconstruction
+numerical-relativity: open   enum numerical_relativity::hydro::fluid_scheme::Riemann
+numerical-relativity: open   enum numerical_relativity::initial_data::boson_star::Superposition
+numerical-relativity: open   enum numerical_relativity::initial_data::punctures::InitialLapse
+numerical-relativity: open   enum numerical_relativity::mesh::refinement_tree::FollowTarget
+numerical-relativity: open   enum numerical_relativity::spacetime::z4c::DampingLimit
+numerical-relativity: open   enum numerical_relativity::spacetime::z4c::DissipationWeight
+numerical-relativity: open   enum numerical_relativity::spacetime::z4c::DriverCoefficient
+numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Formulation
+numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Lapse
+numerical-relativity: open   enum numerical_relativity::spacetime::z4c::RicciGamma
+numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Shift
+numerical-relativity: open   enum numerical_relativity::spacetime::z4c_grid::Z4cBoundary
+numerical-relativity: open   struct numerical_relativity::analysis::horizon::Horizon (8 fields)
+numerical-relativity: open   struct numerical_relativity::analysis::horizon::HorizonSettings (6 fields)
+numerical-relativity: open   struct numerical_relativity::analysis::horizon::HorizonSpin (3 fields)
+numerical-relativity: open   struct numerical_relativity::analysis::psi4::FfiFlux (4 fields)
+numerical-relativity: open   struct numerical_relativity::analysis::sphere::SphereNode (4 fields)
+numerical-relativity: open   struct numerical_relativity::analysis::sphere::SphereQuadrature (4 fields)
+numerical-relativity: open   struct numerical_relativity::analysis::waveforms::Extrapolated (6 fields)
+numerical-relativity: open   struct numerical_relativity::analysis::waveforms::FromOneSphere (6 fields)
+numerical-relativity: open   struct numerical_relativity::fields::complex_scalar::ComplexScalarField (1 fields)
+numerical-relativity: open   struct numerical_relativity::fields::maxwell::EmConstraints (9 fields)
+numerical-relativity: open   struct numerical_relativity::fields::proca::ProcaField (2 fields)
+numerical-relativity: open   struct numerical_relativity::fields::proca::star::PlacedStar (4 fields)
+numerical-relativity: open   struct numerical_relativity::fields::proca::star::ProcaStarData (1 fields)
+numerical-relativity: open   struct numerical_relativity::fields::proca::star::SolveOptions (2 fields)
+numerical-relativity: open   struct numerical_relativity::hydro::eos::GammaLaw (1 fields)
+numerical-relativity: open   struct numerical_relativity::hydro::eos::PiecewisePolytrope (6 fields)
+numerical-relativity: open   struct numerical_relativity::hydro::fluid3d::Atmosphere (8 fields)
+numerical-relativity: open   struct numerical_relativity::hydro::fluid3d::FluidZ4c (4 fields)
+numerical-relativity: open   struct numerical_relativity::hydro::fluid_options::FluidOptions (5 fields)
+numerical-relativity: open   struct numerical_relativity::hydro::fluid_scheme::FluidScheme (3 fields)
+numerical-relativity: open   struct numerical_relativity::initial_data::boson_star::PlacedStar (4 fields)
+numerical-relativity: open   struct numerical_relativity::initial_data::boson_star::SolveOptions (2 fields)
+numerical-relativity: open   struct numerical_relativity::initial_data::punctures::BowenYork (4 fields)
+numerical-relativity: open   struct numerical_relativity::initial_data::punctures::Puncture (2 fields)
+numerical-relativity: open   struct numerical_relativity::initial_data::two_punctures::SpectralResolution (3 fields)
+numerical-relativity: open   struct numerical_relativity::initial_data::xcts::TovMatter (1 fields)
+numerical-relativity: open   struct numerical_relativity::initial_data::xcts::XctsGrid (6 fields)
+numerical-relativity: open   struct numerical_relativity::initial_data::xcts::XctsOptions (4 fields)
+numerical-relativity: open   struct numerical_relativity::initial_data::xcts::XctsPoint (6 fields)
+numerical-relativity: open   struct numerical_relativity::initial_data::xcts::XctsProblem (8 fields)
+numerical-relativity: open   struct numerical_relativity::mesh::refinement_tree::Cube (3 fields)
+numerical-relativity: open   struct numerical_relativity::mesh::refinement_tree::RefinedTree (2 fields)
+numerical-relativity: open   struct numerical_relativity::run::runner::SharedTagger (1 fields)
+numerical-relativity: open   struct numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave (4 fields)
+numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Damping (3 fields)
+numerical-relativity: open   struct numerical_relativity::spacetime::z4c::DampingLoad (4 fields)
+numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Gauge (2 fields)
+numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Z4cMatter (4 fields)
+numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Z4cParams (7 fields)
+numerical-relativity: open   struct numerical_relativity::spacetime::z4c_grid::ConstraintReport (4 fields)
+numerical-relativity: open   struct numerical_relativity::spacetime::z4c_grid::PeriodicConstraints (4 fields)
+numerical-relativity: struct numerical_relativity::analysis::horizon::Horizon
+numerical-relativity: struct numerical_relativity::analysis::horizon::HorizonSettings
+numerical-relativity: struct numerical_relativity::analysis::horizon::HorizonSpin
+numerical-relativity: struct numerical_relativity::analysis::psi4::FfiFlux
+numerical-relativity: struct numerical_relativity::analysis::psi4::MetricFields
+numerical-relativity: struct numerical_relativity::analysis::psi4::Psi4Flux
+numerical-relativity: struct numerical_relativity::analysis::sphere::SphereNode
+numerical-relativity: struct numerical_relativity::analysis::sphere::SphereQuadrature
+numerical-relativity: struct numerical_relativity::analysis::waveforms::Extrapolated
+numerical-relativity: struct numerical_relativity::analysis::waveforms::FromOneSphere
+numerical-relativity: struct numerical_relativity::analysis::waveforms::WaveAnalysis #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::fields::complex_scalar::ComplexScalarField
+numerical-relativity: struct numerical_relativity::fields::maxwell::EmConstraints
+numerical-relativity: struct numerical_relativity::fields::proca::ProcaField
+numerical-relativity: struct numerical_relativity::fields::proca::star::PlacedStar
+numerical-relativity: struct numerical_relativity::fields::proca::star::ProcaStar
+numerical-relativity: struct numerical_relativity::fields::proca::star::ProcaStarData
+numerical-relativity: struct numerical_relativity::fields::proca::star::SolveOptions
+numerical-relativity: struct numerical_relativity::hydro::eos::GammaLaw
+numerical-relativity: struct numerical_relativity::hydro::eos::PiecewisePolytrope
+numerical-relativity: struct numerical_relativity::hydro::fluid3d::Atmosphere
+numerical-relativity: struct numerical_relativity::hydro::fluid3d::Fluid3d
+numerical-relativity: struct numerical_relativity::hydro::fluid3d::FluidZ4c
+numerical-relativity: struct numerical_relativity::hydro::fluid3d::Tov
+numerical-relativity: struct numerical_relativity::hydro::fluid_options::FluidOptions
+numerical-relativity: struct numerical_relativity::hydro::fluid_scheme::FluidScheme
+numerical-relativity: struct numerical_relativity::hydro::fluid_tree::FluidTree
+numerical-relativity: struct numerical_relativity::initial_data::boson_star::BosonStar
+numerical-relativity: struct numerical_relativity::initial_data::boson_star::BosonStarData
+numerical-relativity: struct numerical_relativity::initial_data::boson_star::PlacedStar
+numerical-relativity: struct numerical_relativity::initial_data::boson_star::SolveOptions
+numerical-relativity: struct numerical_relativity::initial_data::punctures::BowenYork
+numerical-relativity: struct numerical_relativity::initial_data::punctures::BowenYorkData
+numerical-relativity: struct numerical_relativity::initial_data::punctures::Puncture
+numerical-relativity: struct numerical_relativity::initial_data::two_punctures::SpectralResolution
+numerical-relativity: struct numerical_relativity::initial_data::two_punctures::TwoPunctures
+numerical-relativity: struct numerical_relativity::initial_data::xcts::TovMatter
+numerical-relativity: struct numerical_relativity::initial_data::xcts::XctsGrid
+numerical-relativity: struct numerical_relativity::initial_data::xcts::XctsOptions
+numerical-relativity: struct numerical_relativity::initial_data::xcts::XctsPoint
+numerical-relativity: struct numerical_relativity::initial_data::xcts::XctsProblem
+numerical-relativity: struct numerical_relativity::initial_data::xcts::XctsSolution
+numerical-relativity: struct numerical_relativity::mesh::refinement::Refined
+numerical-relativity: struct numerical_relativity::mesh::refinement_tree::Cube
+numerical-relativity: struct numerical_relativity::mesh::refinement_tree::Node
+numerical-relativity: struct numerical_relativity::mesh::refinement_tree::RefinedTree
+numerical-relativity: struct numerical_relativity::run::FluidTreeSystem
+numerical-relativity: struct numerical_relativity::run::GridView #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::ObserveCx #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::PointStar
+numerical-relativity: struct numerical_relativity::run::Shared #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::VacuumTree
+numerical-relativity: struct numerical_relativity::run::output::RunOutput
+numerical-relativity: struct numerical_relativity::run::output::Series #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::registry::BuiltObserver #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::registry::FillCx #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::registry::InitialDataEntry #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::registry::KeySpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::registry::ObserverArgs #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::registry::ObserverEntry #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::registry::Registry
+numerical-relativity: struct numerical_relativity::run::registry::SectionEntry #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::AdaptiveSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::DeviceSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::EosSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::EvolutionSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::FukaSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::GaugeSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::GridSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::LoreneSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::ObserveSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::PunctureSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::RunFile #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::StarSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::TableSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::XctsSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runfile::XctsStarSpec #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runner::RunOptions #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::runner::SharedTagger
+numerical-relativity: struct numerical_relativity::run::simulation::CheckpointConfig #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::simulation::ConstraintNorms #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::run::simulation::CpuZ4c
+numerical-relativity: struct numerical_relativity::run::simulation::Simulation
+numerical-relativity: struct numerical_relativity::run::simulation::View #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave
+numerical-relativity: struct numerical_relativity::spacetime::matter::MatterDerivs #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::spacetime::matter::MatterPoint #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::spacetime::matter::Maxwell
+numerical-relativity: struct numerical_relativity::spacetime::matter::MaxwellCleaning #[non_exhaustive]
+numerical-relativity: struct numerical_relativity::spacetime::matter::ScalarField
+numerical-relativity: struct numerical_relativity::spacetime::z4c::Damping
+numerical-relativity: struct numerical_relativity::spacetime::z4c::DampingLoad
+numerical-relativity: struct numerical_relativity::spacetime::z4c::Gauge
+numerical-relativity: struct numerical_relativity::spacetime::z4c::Z4cMatter
+numerical-relativity: struct numerical_relativity::spacetime::z4c::Z4cParams
+numerical-relativity: struct numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: struct numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
+numerical-relativity: struct numerical_relativity::spacetime::z4c_grid::Z4cGrid
+numerical-relativity: trait  numerical_relativity::error::ResultExt: 
+numerical-relativity: trait  numerical_relativity::initial_data::xcts::XctsMatter: Sync
+numerical-relativity: trait  numerical_relativity::run::Observer: 
+numerical-relativity: trait  numerical_relativity::run::extension::Extension: Sync
+numerical-relativity: trait  numerical_relativity::run::registry::InitialData: Send + Sync
+numerical-relativity: trait  numerical_relativity::run::registry::Physics: Send + Sync
+numerical-relativity: trait  numerical_relativity::run::runner::Backend: Send + Sync + Debug
+numerical-relativity: trait  numerical_relativity::run::simulation::Evolver: 
+numerical-relativity: trait  numerical_relativity::run::simulation::Observer: 
+numerical-relativity: trait  numerical_relativity::spacetime::matter::Matter: Send + Sync
+numerical-relativity: type   numerical_relativity::error::Result: Result<T, E>
+numerical-relativity: type   numerical_relativity::hydro::fluid3d::Cons5: [f64; 5]
+numerical-relativity: type   numerical_relativity::hydro::fluid3d::Prim5: [f64; 5]
+numerical-relativity: type   numerical_relativity::initial_data::xcts::RegularField: &dyn Fn([f64; 3]) -> Option<[f64; 5]> + Sync
+numerical-relativity: type   numerical_relativity::initial_data::xcts::ScalarFn: &dyn Fn([f64; 3]) -> f64 + Sync
+numerical-relativity: type   numerical_relativity::initial_data::xcts::TensorField: &dyn Fn([f64; 3]) -> [f64; 6] + Sync
+numerical-relativity: type   numerical_relativity::run::extension::Prepared: Box<dyn Any + Send>
+numerical-relativity: type   numerical_relativity::run::registry::InitialDataBuild: fn(&Table) -> Result<Box<dyn InitialData>>
+numerical-relativity: type   numerical_relativity::run::registry::ObserverBuild: fn(&ObserverArgs) -> Result<BuiltObserver>
+numerical-relativity: type   numerical_relativity::run::registry::SectionBuild: fn(&Table) -> Result<Box<dyn Physics>>
+numerical-relativity: type   numerical_relativity::spacetime::matter::StressEnergy: Z4cMatter
+numerical-relativity: use    numerical_relativity::Error = error::Error
+numerical-relativity: use    numerical_relativity::Result = error::Result
+numerical-relativity: use    numerical_relativity::hydro::fluid_options::Prolongation = crate::hydro::fluid_cells::Prolongation
+numerical-relativity: use    numerical_relativity::mesh::refinement_tree::PunctureTags = adaptive::PunctureTags
+numerical-relativity: use    numerical_relativity::mesh::refinement_tree::RefineCriterion = adaptive::RefineCriterion
+numerical-relativity: use    numerical_relativity::mesh::refinement_tree::RefinementTagger = adaptive::RefinementTagger
+numerical-relativity: use    numerical_relativity::mesh::refinement_tree::RegridReport = adaptive::RegridReport
+numerical-relativity: use    numerical_relativity::mesh::refinement_tree::RegridSettings = adaptive::RegridSettings
+numerical-relativity: use    numerical_relativity::prelude::BowenYork = crate::initial_data::punctures::BowenYork
+numerical-relativity: use    numerical_relativity::prelude::CheckpointConfig = crate::run::simulation::CheckpointConfig
+numerical-relativity: use    numerical_relativity::prelude::Eos = crate::hydro::eos::Eos
+numerical-relativity: use    numerical_relativity::prelude::Error = crate::error::Error
+numerical-relativity: use    numerical_relativity::prelude::Evolver = crate::run::simulation::Evolver
+numerical-relativity: use    numerical_relativity::prelude::Extension = crate::run::extension::Extension
+numerical-relativity: use    numerical_relativity::prelude::Fluid3d = crate::hydro::fluid3d::Fluid3d
+numerical-relativity: use    numerical_relativity::prelude::FluidOptions = crate::hydro::fluid_options::FluidOptions
+numerical-relativity: use    numerical_relativity::prelude::FluidTree = crate::hydro::fluid_tree::FluidTree
+numerical-relativity: use    numerical_relativity::prelude::Formulation = crate::spacetime::z4c::Formulation
+numerical-relativity: use    numerical_relativity::prelude::Gauge = crate::spacetime::z4c::Gauge
+numerical-relativity: use    numerical_relativity::prelude::Lapse = crate::spacetime::z4c::Lapse
+numerical-relativity: use    numerical_relativity::prelude::Matter = crate::spacetime::matter::Matter
+numerical-relativity: use    numerical_relativity::prelude::Puncture = crate::initial_data::punctures::Puncture
+numerical-relativity: use    numerical_relativity::prelude::RefinedTree = crate::mesh::refinement_tree::RefinedTree
+numerical-relativity: use    numerical_relativity::prelude::Registry = crate::run::registry::Registry
+numerical-relativity: use    numerical_relativity::prelude::Result = crate::error::Result
+numerical-relativity: use    numerical_relativity::prelude::RunFile = crate::run::runfile::RunFile
+numerical-relativity: use    numerical_relativity::prelude::RunOptions = crate::run::runner::RunOptions
+numerical-relativity: use    numerical_relativity::prelude::RunOutput = crate::run::output::RunOutput
+numerical-relativity: use    numerical_relativity::prelude::Shift = crate::spacetime::z4c::Shift
+numerical-relativity: use    numerical_relativity::prelude::Simulation = crate::run::simulation::Simulation
+numerical-relativity: use    numerical_relativity::prelude::StressEnergy = crate::spacetime::matter::StressEnergy
+numerical-relativity: use    numerical_relativity::prelude::Tov = crate::hydro::fluid3d::Tov
+numerical-relativity: use    numerical_relativity::prelude::Z4cBoundary = crate::spacetime::z4c_grid::Z4cBoundary
+numerical-relativity: use    numerical_relativity::prelude::Z4cGrid = crate::spacetime::z4c_grid::Z4cGrid
+numerical-relativity: use    numerical_relativity::prelude::Z4cParams = crate::spacetime::z4c::Z4cParams
+numerical-relativity: use    numerical_relativity::run::FluidTreeSystem = systems::fluid_tree::FluidTreeSystem
+numerical-relativity: use    numerical_relativity::run::GridView = systems::single_grid::GridView
+numerical-relativity: use    numerical_relativity::run::Need = system::Need
+numerical-relativity: use    numerical_relativity::run::ObserveCx = observer::ObserveCx
+numerical-relativity: use    numerical_relativity::run::Observer = observer::Observer
+numerical-relativity: use    numerical_relativity::run::PointStar = systems::point_star::PointStar
+numerical-relativity: use    numerical_relativity::run::Restore = system::Restore
+numerical-relativity: use    numerical_relativity::run::Shared = observer::Shared
+numerical-relativity: use    numerical_relativity::run::SystemKind = system::SystemKind
+numerical-relativity: use    numerical_relativity::run::SystemView = system::SystemView
+numerical-relativity: use    numerical_relativity::run::VacuumTree = systems::vacuum_tree::VacuumTree
+numerical-relativity: use    numerical_relativity::run::registry::SystemKind = crate::run::SystemKind
+numerical-relativity: use    numerical_relativity::run::registry::toml = toml
+numerical-relativity: use    numerical_relativity::run::runfile::KeyType = crate::run::registry::KeyType
+numerical-relativity: use    numerical_relativity::run::simulation::Error = crate::error::Error
+numerical-relativity: use    numerical_relativity::run::simulation::Gauge = crate::spacetime::z4c::Gauge
+numerical-relativity: use    numerical_relativity::run::simulation::Lapse = crate::spacetime::z4c::Lapse
+numerical-relativity: use    numerical_relativity::run::simulation::Result = crate::error::Result
+numerical-relativity: use    numerical_relativity::run::simulation::Shift = crate::spacetime::z4c::Shift
+numerical-relativity: use    numerical_relativity::spacetime::z4c::Damping = super::damping::Damping
+numerical-relativity: use    numerical_relativity::spacetime::z4c::DampingLimit = super::damping::DampingLimit
+numerical-relativity: use    numerical_relativity::spacetime::z4c::DampingLoad = super::damping::DampingLoad
+numerical-relativity: use    numerical_relativity::spacetime::z4c::DissipationWeight = super::dissipation_weight::DissipationWeight
+numerical-relativity: variant numerical_relativity::analysis::psi4::Psi4Vectors::Flat
+numerical-relativity: variant numerical_relativity::analysis::psi4::Psi4Vectors::Orthonormal
+numerical-relativity: variant numerical_relativity::analysis::psi4::Psi4Vectors::OrthonormalFrom(f64)
+numerical-relativity: variant numerical_relativity::error::Error::Checkpoint(message: String)
+numerical-relativity: variant numerical_relativity::error::Error::Config(message: String)
+numerical-relativity: variant numerical_relativity::error::Error::Device(message: String)
+numerical-relativity: variant numerical_relativity::error::Error::Eos(message: String)
+numerical-relativity: variant numerical_relativity::error::Error::Extension(message: String)
+numerical-relativity: variant numerical_relativity::error::Error::InitialData(message: String)
+numerical-relativity: variant numerical_relativity::error::Error::Io(message: String, kind: ErrorKind)
+numerical-relativity: variant numerical_relativity::error::Error::Numerics(message: String, offending_box: Option<(usize, usize)>)
+numerical-relativity: variant numerical_relativity::error::Error::Other(String)
+numerical-relativity: variant numerical_relativity::error::Error::Output(message: String)
+numerical-relativity: variant numerical_relativity::error::Error::RunFile(message: String)
+numerical-relativity: variant numerical_relativity::error::Error::Unsupported(message: String)
+numerical-relativity: variant numerical_relativity::error::Error::Waveform(message: String)
+numerical-relativity: variant numerical_relativity::fields::complex_scalar::Potential::Mini
+numerical-relativity: variant numerical_relativity::fields::complex_scalar::Potential::SelfInteracting(lambda: f64)
+numerical-relativity: variant numerical_relativity::fields::complex_scalar::Potential::Solitonic(sigma0: f64)
+numerical-relativity: variant numerical_relativity::hydro::eos::Eos::GammaLaw(GammaLaw)
+numerical-relativity: variant numerical_relativity::hydro::eos::Eos::Hybrid(Hybrid)
+numerical-relativity: variant numerical_relativity::hydro::eos::Eos::Tabulated(Tabulated)
+numerical-relativity: variant numerical_relativity::hydro::fluid3d::FailedRecovery::Atmosphere
+numerical-relativity: variant numerical_relativity::hydro::fluid3d::FailedRecovery::KeepDensity
+numerical-relativity: variant numerical_relativity::hydro::fluid_options::Prolongation::Mc
+numerical-relativity: variant numerical_relativity::hydro::fluid_options::Prolongation::Minmod
+numerical-relativity: variant numerical_relativity::hydro::fluid_scheme::Reconstruction::Mc
+numerical-relativity: variant numerical_relativity::hydro::fluid_scheme::Reconstruction::Mp5
+numerical-relativity: variant numerical_relativity::hydro::fluid_scheme::Reconstruction::Ppm
+numerical-relativity: variant numerical_relativity::hydro::fluid_scheme::Reconstruction::WenoZ
+numerical-relativity: variant numerical_relativity::hydro::fluid_scheme::Riemann::Hllc
+numerical-relativity: variant numerical_relativity::hydro::fluid_scheme::Riemann::Hlle
+numerical-relativity: variant numerical_relativity::initial_data::boson_star::Superposition::Adjusted
+numerical-relativity: variant numerical_relativity::initial_data::boson_star::Superposition::Plain
+numerical-relativity: variant numerical_relativity::initial_data::punctures::InitialLapse::One
+numerical-relativity: variant numerical_relativity::initial_data::punctures::InitialLapse::PreCollapsed
+numerical-relativity: variant numerical_relativity::mesh::refinement_tree::FollowTarget::Point([f64; 3])
+numerical-relativity: variant numerical_relativity::mesh::refinement_tree::FollowTarget::Punctures(&[[f64; 3]])
+numerical-relativity: variant numerical_relativity::run::Need::All
+numerical-relativity: variant numerical_relativity::run::Need::Density
+numerical-relativity: variant numerical_relativity::run::Need::Level(usize)
+numerical-relativity: variant numerical_relativity::run::Need::Nothing
+numerical-relativity: variant numerical_relativity::run::Need::Shift
+numerical-relativity: variant numerical_relativity::run::Restore::Branch(same_step: bool)
+numerical-relativity: variant numerical_relativity::run::Restore::Resume
+numerical-relativity: variant numerical_relativity::run::SystemView::Cosmology(&CosmoSystem)
+numerical-relativity: variant numerical_relativity::run::SystemView::Ext(&dyn Any)
+numerical-relativity: variant numerical_relativity::run::SystemView::FluidTree(&FluidTreeSystem)
+numerical-relativity: variant numerical_relativity::run::SystemView::Grid(GridView)
+numerical-relativity: variant numerical_relativity::run::SystemView::Star(&PointStar)
+numerical-relativity: variant numerical_relativity::run::SystemView::Tree(&VacuumTree)
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::AllOrIntegers
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::Any
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::Bool
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::Integer
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::IntegerOrVec3
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::Number
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::Numbers
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::Table
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::Tables
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::Text
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::Texts
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::Vec3
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::Vec3s
+numerical-relativity: variant numerical_relativity::run::registry::SystemKind::Cosmology
+numerical-relativity: variant numerical_relativity::run::registry::SystemKind::Ext(&str)
+numerical-relativity: variant numerical_relativity::run::registry::SystemKind::FluidTree
+numerical-relativity: variant numerical_relativity::run::registry::SystemKind::PointStar
+numerical-relativity: variant numerical_relativity::run::registry::SystemKind::SingleGrid
+numerical-relativity: variant numerical_relativity::run::registry::SystemKind::VacuumTree
+numerical-relativity: variant numerical_relativity::run::runfile::DeviceKind::Cpu
+numerical-relativity: variant numerical_relativity::run::runfile::DeviceKind::Gpu
+numerical-relativity: variant numerical_relativity::run::runfile::Follow::Mean
+numerical-relativity: variant numerical_relativity::run::runfile::Follow::Puncture(usize)
+numerical-relativity: variant numerical_relativity::run::runfile::InitialDataSpec::Flat
+numerical-relativity: variant numerical_relativity::run::runfile::InitialDataSpec::Lorene(LoreneSpec)
+numerical-relativity: variant numerical_relativity::run::runfile::InitialDataSpec::Other(kind: String, table: Table)
+numerical-relativity: variant numerical_relativity::run::runfile::InitialDataSpec::Punctures(Vec<PunctureSpec>, PunctureSolver)
+numerical-relativity: variant numerical_relativity::run::runfile::InitialDataSpec::Stars(gamma: f64, rho_atm: f64, stars: Vec<StarSpec>, eos: Option<EosSpec>)
+numerical-relativity: variant numerical_relativity::run::runfile::InitialDataSpec::Tov(k: f64, gamma: f64, rho_c: f64, rho_atm: f64, pressure_factor: f64, velocity: f64, eos: Option<EosSpec>)
+numerical-relativity: variant numerical_relativity::run::runfile::InitialDataSpec::Xcts(XctsSpec)
+numerical-relativity: variant numerical_relativity::run::runfile::PunctureSolver::FiniteDifference
+numerical-relativity: variant numerical_relativity::run::runfile::PunctureSolver::Spectral(SpectralResolution)
+numerical-relativity: variant numerical_relativity::run::simulation::Integrator::LowStorageRk4
+numerical-relativity: variant numerical_relativity::run::simulation::Integrator::Rk4
+numerical-relativity: variant numerical_relativity::spacetime::z4c::DampingLimit::LowStorageRk4
+numerical-relativity: variant numerical_relativity::spacetime::z4c::DampingLimit::Rk3
+numerical-relativity: variant numerical_relativity::spacetime::z4c::DampingLimit::Rk4
+numerical-relativity: variant numerical_relativity::spacetime::z4c::DissipationWeight::One
+numerical-relativity: variant numerical_relativity::spacetime::z4c::DissipationWeight::SqrtChi
+numerical-relativity: variant numerical_relativity::spacetime::z4c::DriverCoefficient::One
+numerical-relativity: variant numerical_relativity::spacetime::z4c::DriverCoefficient::ThreeQuarters
+numerical-relativity: variant numerical_relativity::spacetime::z4c::Formulation::Bssn
+numerical-relativity: variant numerical_relativity::spacetime::z4c::Formulation::Ccz4
+numerical-relativity: variant numerical_relativity::spacetime::z4c::Formulation::Z4c
+numerical-relativity: variant numerical_relativity::spacetime::z4c::Formulation::Z4cc
+numerical-relativity: variant numerical_relativity::spacetime::z4c::Lapse::Frozen
+numerical-relativity: variant numerical_relativity::spacetime::z4c::Lapse::Harmonic
+numerical-relativity: variant numerical_relativity::spacetime::z4c::Lapse::OnePlusLog
+numerical-relativity: variant numerical_relativity::spacetime::z4c::RicciGamma::Evolved
+numerical-relativity: variant numerical_relativity::spacetime::z4c::RicciGamma::FromMetric
+numerical-relativity: variant numerical_relativity::spacetime::z4c::Shift::Frozen
+numerical-relativity: variant numerical_relativity::spacetime::z4c::Shift::GammaDriver(eta: f64, coefficient: DriverCoefficient)
+numerical-relativity: variant numerical_relativity::spacetime::z4c::Shift::Harmonic
+numerical-relativity: variant numerical_relativity::spacetime::z4c_grid::Z4cBoundary::Periodic
+numerical-relativity: variant numerical_relativity::spacetime::z4c_grid::Z4cBoundary::Sommerfeld
+numerical-relativity: foreign toml::table::Table
+numerical-relativity: foreign toml::value::Value
+numerical-relativity-gpu: enum   numerical_relativity_gpu::Storage
+numerical-relativity-gpu: field  numerical_relativity_gpu::GpuFluidTree.t: f64
+numerical-relativity-gpu: field  numerical_relativity_gpu::GpuRefined.t: f64
+numerical-relativity-gpu: field  numerical_relativity_gpu::GpuRefinedTree.t: f64
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluid::download(self: &Self) -> Result<(Vec<Cons5>, Vec<Prim5>)>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluid::new(f: &Fluid3d, grid: &Z4cGrid) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluid::step(self: &mut Self, dt: f64) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::covered_resets(self: &Self) -> u64
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::download_density(self: &mut Self, ft: &mut FluidTree) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::download_into(self: &Self, ft: &mut FluidTree) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::excised(self: &Self) -> bool
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::new(ft: &FluidTree) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::set_excision(self: &mut Self, lapse: f64, radius: f64, centre: [f64; 3])
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::set_failure_ring(self: &mut Self, depth: usize)
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::step(self: &mut Self, dt: f64) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidTree::upload_from(self: &mut Self, ft: &FluidTree) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::download_fluid(self: &Self) -> Result<(Vec<Cons5>, Vec<Prim5>)>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::download_z4c(self: &Self) -> Result<Vec<f64>>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::new(fz: &FluidZ4c) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuFluidZ4c::step(self: &mut Self, dt: f64) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuMatter::cuda_source(self: &Self) -> String {required}
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefined::download_into(self: &Self, r: &mut Refined) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefined::new(r: &Refined) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefined::origin(self: &Self, l: usize) -> [f64; 3]
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefined::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefined::upload_from(self: &mut Self, r: &Refined) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::download_into(self: &Self, r: &mut RefinedTree) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::follow(self: &mut Self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::new(r: &RefinedTree) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::upload_from(self: &mut Self, r: &RefinedTree) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuRefinedTree::with_matter(r: &RefinedTree, matter: &dyn GpuMatter) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::download_rhs(self: &Self) -> Result<Vec<f64>>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::download_state(self: &Self, out: &mut [f64]) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::download_weyl(self: &Self) -> Result<Vec<f64>>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::for_grid(g: &Z4cGrid, storage: Storage) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::for_grid_with(g: &Z4cGrid, storage: Storage, matter: Option<&dyn GpuMatter>) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::new(n: usize, h: f64, nf: usize, point_major: &[f64]) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::register_sphere(self: &mut Self, nodes: &[[f64; 3]]) -> Result<usize>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::rhs(self: &mut Self, p: &Z4cParams, eps_ko: f64) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::sample_sphere(self: &mut Self, id: usize) -> Result<Vec<[f64; 12]>>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::set_radpower(self: &mut Self, power: Option<f64>) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::step_lsrk(self: &mut Self, dt: f64, p: &Z4cParams, eps_ko: f64) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::step_rk4(self: &mut Self, dt: f64, p: &Z4cParams, eps_ko: f64) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::upload_state(self: &mut Self, point_major: &[f64]) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::weyl(self: &mut Self) -> Result<()>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::with_matter(n: usize, h: f64, point_major: &[f64], storage: Storage, matter: &dyn GpuMatter) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::GpuZ4c::with_storage(n: usize, h: f64, nf: usize, point_major: &[f64], storage: Storage) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::evolvers::GpuLinearEvolver::new(lin: LinearGrid, low_storage: bool, eps_ko: f64, radpower: Option<f64>) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::evolvers::GpuZ4cEvolver::new(host: Z4cGrid, params: Z4cParams, integrator: Integrator, eps_ko: f64, matter: Option<&dyn GpuMatter>) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::evolvers::RamExpansionLinearEvolver::new(lin: LinearGrid, eps_ko: f64, radpower: Option<f64>, slab: usize) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::evolvers::RamExpansionZ4cEvolver::new(host: Z4cGrid, params: Z4cParams, eps_ko: f64, slab: usize, matter: Option<&dyn GpuMatter>) -> Result<Self>
+numerical-relativity-gpu: fn     numerical_relativity_gpu::gpu_available() -> bool
+numerical-relativity-gpu: fn     numerical_relativity_gpu::gpu_options() -> RunOptions
+numerical-relativity-gpu: fn     numerical_relativity_gpu::proca::proca_cuda(field: &ProcaField) -> String
+numerical-relativity-gpu: fn     numerical_relativity_gpu::verify_matter(matter: &dyn GpuMatter, grid: &Z4cGrid, params: &Z4cParams, eps_ko: f64) -> Result<(f64, f64)>
+numerical-relativity-gpu: impl   Clone for numerical_relativity_gpu::GpuBackend
+numerical-relativity-gpu: impl   Clone for numerical_relativity_gpu::Storage
+numerical-relativity-gpu: impl   Copy for numerical_relativity_gpu::GpuBackend
+numerical-relativity-gpu: impl   Copy for numerical_relativity_gpu::Storage
+numerical-relativity-gpu: impl   Debug for numerical_relativity_gpu::GpuBackend
+numerical-relativity-gpu: impl   Debug for numerical_relativity_gpu::Storage
+numerical-relativity-gpu: impl   Default for numerical_relativity_gpu::GpuBackend
+numerical-relativity-gpu: impl   Drop for numerical_relativity_gpu::GpuFluidTree
+numerical-relativity-gpu: impl   Eq for numerical_relativity_gpu::Storage
+numerical-relativity-gpu: impl   PartialEq for numerical_relativity_gpu::Storage
+numerical-relativity-gpu: mod    numerical_relativity_gpu
+numerical-relativity-gpu: mod    numerical_relativity_gpu::evolvers
+numerical-relativity-gpu: mod    numerical_relativity_gpu::proca
+numerical-relativity-gpu: open   enum numerical_relativity_gpu::Storage
+numerical-relativity-gpu: struct numerical_relativity_gpu::GpuBackend
+numerical-relativity-gpu: struct numerical_relativity_gpu::GpuFluid
+numerical-relativity-gpu: struct numerical_relativity_gpu::GpuFluidTree
+numerical-relativity-gpu: struct numerical_relativity_gpu::GpuFluidZ4c
+numerical-relativity-gpu: struct numerical_relativity_gpu::GpuRefined
+numerical-relativity-gpu: struct numerical_relativity_gpu::GpuRefinedTree
+numerical-relativity-gpu: struct numerical_relativity_gpu::GpuZ4c
+numerical-relativity-gpu: struct numerical_relativity_gpu::evolvers::GpuLinearEvolver
+numerical-relativity-gpu: struct numerical_relativity_gpu::evolvers::GpuZ4cEvolver
+numerical-relativity-gpu: struct numerical_relativity_gpu::evolvers::RamExpansionLinearEvolver
+numerical-relativity-gpu: struct numerical_relativity_gpu::evolvers::RamExpansionZ4cEvolver
+numerical-relativity-gpu: trait  numerical_relativity_gpu::GpuMatter: Matter
+numerical-relativity-gpu: use    numerical_relativity_gpu::GpuFluid = fluid::GpuFluid
+numerical-relativity-gpu: use    numerical_relativity_gpu::GpuFluidTree = fluid_tree::GpuFluidTree
+numerical-relativity-gpu: use    numerical_relativity_gpu::GpuFluidZ4c = fluid::GpuFluidZ4c
+numerical-relativity-gpu: use    numerical_relativity_gpu::GpuRefined = refine::GpuRefined
+numerical-relativity-gpu: use    numerical_relativity_gpu::GpuRefinedTree = refine_tree::GpuRefinedTree
+numerical-relativity-gpu: variant numerical_relativity_gpu::Storage::LowStorage
+numerical-relativity-gpu: variant numerical_relativity_gpu::Storage::Rk4
+numerical-relativity-gpu: variant numerical_relativity_gpu::Storage::StateOnly
+numerical-relativity-gpu: foreign numerical_relativity::analysis::sphere::SphereQuadrature
+numerical-relativity-gpu: foreign numerical_relativity::error::Result
+numerical-relativity-gpu: foreign numerical_relativity::fields::proca::ProcaField
+numerical-relativity-gpu: foreign numerical_relativity::hydro::failure::BoxState
+numerical-relativity-gpu: foreign numerical_relativity::hydro::fluid3d::Cons5
+numerical-relativity-gpu: foreign numerical_relativity::hydro::fluid3d::Fluid3d
+numerical-relativity-gpu: foreign numerical_relativity::hydro::fluid3d::FluidZ4c
+numerical-relativity-gpu: foreign numerical_relativity::hydro::fluid3d::Prim5
+numerical-relativity-gpu: foreign numerical_relativity::hydro::fluid_budget::FluidBudget
+numerical-relativity-gpu: foreign numerical_relativity::hydro::fluid_tree::FluidTree
+numerical-relativity-gpu: foreign numerical_relativity::mesh::refinement::Refined
+numerical-relativity-gpu: foreign numerical_relativity::mesh::refinement_tree::FollowTarget
+numerical-relativity-gpu: foreign numerical_relativity::mesh::refinement_tree::RefinedTree
+numerical-relativity-gpu: foreign numerical_relativity::run::registry::Registry
+numerical-relativity-gpu: foreign numerical_relativity::run::runfile::RunFile
+numerical-relativity-gpu: foreign numerical_relativity::run::runner::RunOptions
+numerical-relativity-gpu: foreign numerical_relativity::run::simulation::Integrator
+numerical-relativity-gpu: foreign numerical_relativity::spacetime::cosmology::CosmoEvolver
+numerical-relativity-gpu: foreign numerical_relativity::spacetime::damping::Damping
+numerical-relativity-gpu: foreign numerical_relativity::spacetime::damping::DampingLimit
+numerical-relativity-gpu: foreign numerical_relativity::spacetime::linear::LinearGrid
+numerical-relativity-gpu: foreign numerical_relativity::spacetime::z4c::Z4cParams
+numerical-relativity-gpu: foreign numerical_relativity::spacetime::z4c_grid::Z4cGrid
+roemer: const  roemer::cli::GIT_COMMIT: &str
+roemer: const  roemer::cli::UNKNOWN_COMMIT: &str
+roemer: fn     roemer::cli::builtin_extensions() -> Vec<&dyn Extension>
+roemer: fn     roemer::cli::extensions_listing(extensions: &[&dyn Extension], registry: &Registry) -> String
+roemer: fn     roemer::cli::gpu_usable() -> bool
+roemer: fn     roemer::cli::main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode
+roemer: fn     roemer::cli::run_file(rf: &RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<()>
+roemer: fn     roemer::cli::run_file_with(rf: &RunFile, text: &str, name: &str, out: &Path, from: Option<&Path>, registry: Option<Arc<Registry>>, log: impl FnMut(&str)) -> Result<()>
+roemer: fn     roemer::cli::run_gh(text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<()>
+roemer: fn     roemer::cli::run_sgb(text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> Result<()>
+roemer: mod    roemer
+roemer: mod    roemer::cli
+roemer: use    roemer::* = numerical_relativity
+roemer: use    roemer::cli::Extension = numerical_relativity::run::extension::Extension
+roemer: use    roemer::cli::Prepared = numerical_relativity::run::extension::Prepared
+roemer: use    roemer::cli::Registry = numerical_relativity::run::registry::Registry
+roemer: foreign numerical_relativity::error::Result
+roemer: foreign numerical_relativity::run::registry::Registry
+roemer: foreign numerical_relativity::run::runfile::RunFile
+numerical-relativity-cluster: fn     numerical_relativity_cluster::main_with(args: Vec<String>) -> ExitCode
+numerical-relativity-cluster: mod    numerical_relativity_cluster

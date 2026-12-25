@@ -6,15 +6,26 @@
 //! |v^z − v^z_exact| falls at second order. (The periodic two-dimensional version over a whole period is
 //! `mhd::tests::oblique`.)
 use numerical_relativity::convergence;
+use numerical_relativity::hydro::mhd::OuterPotential;
 use std::time::Instant;
 
 #[test]
 fn tree_oblique_alfven_wave_converges_at_second_order() {
+    converges(OuterPotential::Extrapolate);
+}
+
+/// The same with the outer boundary `a_outer = "gradient"`.
+#[test]
+fn tree_oblique_alfven_wave_converges_with_the_gradient_boundary() {
+    converges(OuterPotential::Gradient);
+}
+
+fn converges(outer: OuterPotential) {
     let t_end = convergence::ALFVEN_TREE_TIME;
     let mut errs = Vec::new();
     for n in [17usize, 33, 65] {
         let t0 = Instant::now();
-        let mut f = convergence::alfven_tree(n);
+        let mut f = convergence::alfven_tree_outer(n, outer);
         let h = 2.0 / (n - 1) as f64;
         let steps = (t_end / (0.25 * h)).ceil() as usize;
         for _ in 0..steps {
@@ -22,7 +33,7 @@ fn tree_oblique_alfven_wave_converges_at_second_order() {
         }
         let e = convergence::alfven_error_tree(&f, t_end);
         let (_, div, _, bmax) = f.magnetic_diagnostics();
-        println!("oblique Alfven wave on the tree, n = {n}: L1(v_z) {e:.3e}, max|div B| {div:.1e} (|B| {bmax:.2}), {:.1} s", t0.elapsed().as_secs_f64());
+        println!("oblique Alfven wave on the tree, {}, n = {n}: L1(v_z) {e:.3e}, max|div B| {div:.1e} (|B| {bmax:.2}), {:.1} s", outer.name(), t0.elapsed().as_secs_f64());
         errs.push(e);
     }
     let o: Vec<f64> = errs.windows(2).map(|w| (w[0] / w[1]).log2()).collect();

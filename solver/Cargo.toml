@@ -12,7 +12,7 @@ rust-version.workspace = true
 keywords.workspace = true
 categories.workspace = true
 # the golden corpus and its fixture checkpoints (megabytes) are repository tests, not part of the published crate
-exclude = ["tests/golden/", "tests/fixtures/", "tests/golden_runs.rs", "tests/run_loop.rs", "tests/legacy_fixtures.rs", "tests/identity_v1_golden.rs", "tests/identity_v2_golden.rs", "tests/fluid_options_golden.rs"]
+exclude = ["tests/golden/", "tests/fixtures/", "tests/golden_runs.rs", "tests/run_loop.rs", "tests/legacy_fixtures.rs", "tests/identity_v1_golden.rs", "tests/identity_v2_golden.rs", "tests/fluid_options_golden.rs", "tests/stable_interface.rs", "tests/parallel_sums.rs"]
 
 [dependencies]
 rayon = "1"
@@ -27,10 +27,15 @@ rustfft = "6"
 
 [dev-dependencies]
 mimalloc = "0.1"
+# the crate's own tests and examples use its internals
+numerical-relativity = { path = ".", features = ["internals"] }
 
 [[example]]
 name = "tov_oscillation"
+
 [features]
+# opens the modules and items that carry no promise (the documentation shows what does)
+internals = []
 # work in progress for release 0.3, not part of 0.2: the relativistic perfect fluid (modules fluid, fluid3d)
 # Former gate of the fluid code (until 0.3); kept so that old build commands still work.
 unstable-fluids = []

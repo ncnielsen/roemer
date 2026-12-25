@@ -28,12 +28,14 @@ use numerical_relativity::spacetime::z4c::Z4cParams;
 
 const BAND: usize = 3;
 
+pub(crate) mod parts;
+
 fn err(e: device::DriverError) -> String {
     format!("{e:?}")
 }
 
 /// The kernels are compiled once, for the root's matter: a box with another model is refused by name.
-fn one_matter(r: &RefinedTree, given: Option<&dyn GpuMatter>) -> Result<(), String> {
+pub(crate) fn one_matter(r: &RefinedTree, given: Option<&dyn GpuMatter>) -> Result<(), String> {
     let root = crate::grid_source(&r.levels[0][0].grid, given)?;
     let name = |g: &numerical_relativity::spacetime::z4c_grid::Z4cGrid| g.matter().map_or("vacuum".to_string(), |m| format!("the matter '{}'", m.name()));
     for (l, boxes) in r.levels.iter().enumerate() {
@@ -75,12 +77,20 @@ pub struct GpuRefinedTree {
 impl GpuRefinedTree {
     /// The tree `r` (fields, time, layout, time history) on the GPU: vacuum, or a built-in matter model on its boxes
     /// ([`GpuZ4c::for_grid`]; another is refused by its name).
-    pub fn new(r: &RefinedTree) -> Result<Self, String> {
+    pub fn new(r: &RefinedTree) -> numerical_relativity::Result<Self> {
+        Self::new_s(r).map_err(numerical_relativity::Error::device)
+    }
+
+    fn new_s(r: &RefinedTree) -> Result<Self, String> {
         Self::with(r, None)
     }
 
     /// As [`Self::new`] for boxes with a matter model of your own, given with its device functions.
-    pub fn with_matter(r: &RefinedTree, matter: &dyn GpuMatter) -> Result<Self, String> {
+    pub fn with_matter(r: &RefinedTree, matter: &dyn GpuMatter) -> numerical_relativity::Result<Self> {
+        Self::with_matter_s(r, matter).map_err(numerical_relativity::Error::device)
+    }
+
+    fn with_matter_s(r: &RefinedTree, matter: &dyn GpuMatter) -> Result<Self, String> {
         Self::with(r, Some(matter))
     }
 
@@ -123,7 +133,11 @@ impl GpuRefinedTree {
 
     /// Replace the GPU state by `r`'s: fields, time, time history and layout (boxes created or dropped when
     /// it changed); the band stencils are recomputed.
-    pub fn upload_from(&mut self, r: &RefinedTree) -> Result<(), String> {
+    pub fn upload_from(&mut self, r: &RefinedTree) -> numerical_relativity::Result<()> {
+        self.upload_from_s(r).map_err(numerical_relativity::Error::device)
+    }
+
+    fn upload_from_s(&mut self, r: &RefinedTree) -> Result<(), String> {
         // rebuild the levels ≥ 1 whose layout changed
         for l in 1..r.levels.len() {
             let same = self.levels.get(l).is_some_and(|lv| {
@@ -196,6 +210,7 @@ impl GpuRefinedTree {
 
     /// Whole-state transfers between processor and GPU so far: (downloads with
     /// [`GpuRefinedTree::download_into`], uploads with [`GpuRefinedTree::upload_from`], the first in `new`).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn full_transfers(&self) -> (usize, usize) {
         self.transfers.get()
     }
@@ -204,7 +219,11 @@ impl GpuRefinedTree {
     /// equivalent to it. When boxes only shift (the common case), the data moves on the GPU (`shift_box`) and
     /// `r` gets the new layout only (its fields are left stale; download before reading them). When boxes
     /// merge, everything goes through `r`: download, follow, upload. Returns whether anything moved.
-    pub fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool, String> {
+    pub fn follow(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> numerical_relativity::Result<bool> {
+        self.follow_s(r, from, target).map_err(numerical_relativity::Error::device)
+    }
+
+    fn follow_s(&mut self, r: &mut RefinedTree, from: usize, target: FollowTarget) -> Result<bool, String> {
         let Some(shifts) = r.plan_follow(from, target) else {
             self.download_into(r)?;
             let changed = r.follow_to(from, target)?;
@@ -256,7 +275,11 @@ impl GpuRefinedTree {
     }
 
     /// Copy the GPU state into `r` (fields, time, time history); `r` must have the same layout.
-    pub fn download_into(&self, r: &mut RefinedTree) -> Result<(), String> {
+    pub fn download_into(&self, r: &mut RefinedTree) -> numerical_relativity::Result<()> {
+        self.download_into_s(r).map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_into_s(&self, r: &mut RefinedTree) -> Result<(), String> {
         let (d, u) = self.transfers.get();
         self.transfers.set((d + 1, u));
         let s = &self.levels[0][0].z.gpu.stream;
@@ -304,7 +327,8 @@ impl GpuRefinedTree {
         stage(self, Middle, dt, 2.0)?;
         fill(self, 1.0)?;
         stage(self, Last, dt / 6.0, 1.0)?;
-        fill(self, 1.0)
+        fill(self, 1.0)?;
+        self.levels[l][i].z.end_step(params)
     }
 
     /// `RefinedTree::advance`: box (l, i) and its subtree by dt.
@@ -346,8 +370,18 @@ impl GpuRefinedTree {
         restrict_into(&self.f_restrict, &mut p.z, p.origin, &ch.z, ch.origin)
     }
 
+    /// Wait until the card has finished.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn synchronize(&self) -> Result<(), String> {
+        self.levels[0][0].z.synchronize()
+    }
+
     /// One step of the coarsest level by dt, as `RefinedTree::step`.
-    pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
+    pub fn step(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> numerical_relativity::Result<()> {
+        self.step_s(dt, params, eps_ko).map_err(numerical_relativity::Error::device)
+    }
+
+    fn step_s(&mut self, dt: f64, params: &Z4cParams, eps_ko: f64) -> Result<(), String> {
         self.advance(0, 0, dt, params, eps_ko, 0.0, 0.0)?;
         self.t += dt;
         Ok(())
@@ -355,11 +389,17 @@ impl GpuRefinedTree {
 }
 
 /// Box (n points, spacing h, centre `origin`)'s interpolation stencils in its parent (pn points, spacing ph,
-/// centre `porigin`), uploaded: per axis and index the base and weights of `sphere::axis_stencil` at the point's
-/// offset from the parent's centre, as `Refined::fill_band` and `RefinedTree::shift_box` compute them. Every band
-/// point must have one; with `all`, every point.
+/// centre `porigin`), uploaded ([`stencil_values`]).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn band_stencil(s: &std::sync::Arc<device::CudaStream>, n: usize, h: f64, origin: [f64; 3], pn: usize, ph: f64, porigin: [f64; 3], all: bool) -> Result<(CudaSlice<i32>, CudaSlice<f64>), String> {
+    let (base, wt) = stencil_values(n, h, origin, pn, ph, porigin, all)?;
+    Ok((s.clone_htod(&base).map_err(err)?, s.clone_htod(&wt).map_err(err)?))
+}
+
+/// The stencils of [`band_stencil`]: per axis and index the base and weights of `sphere::axis_stencil` at the point's
+/// offset from the parent's centre, as `Refined::fill_band` and `RefinedTree::shift_box` compute them. Every band
+/// point must have one; with `all`, every point.
+pub(crate) fn stencil_values(n: usize, h: f64, origin: [f64; 3], pn: usize, ph: f64, porigin: [f64; 3], all: bool) -> Result<(Vec<i32>, Vec<f64>), String> {
     let off: [f64; 3] = std::array::from_fn(|a| origin[a] - porigin[a]);
     let coord = |k: usize| (k as f64 - (n - 1) as f64 / 2.0) * h;
     let mut base = vec![0i32; 3 * n];
@@ -375,7 +415,13 @@ pub(crate) fn band_stencil(s: &std::sync::Arc<device::CudaStream>, n: usize, h: 
             }
         }
     }
-    Ok((s.clone_htod(&base).map_err(err)?, s.clone_htod(&wt).map_err(err)?))
+    Ok((base, wt))
+}
+
+/// The weights of the parent's states (older, before, after its step) at parent-step fraction s: quadratic in time
+/// with an older state, else linear.
+pub(crate) fn band_weights(has_older: bool, s: f64) -> (f64, f64, f64) {
+    if has_older { (0.5 * s * (s - 1.0), 1.0 - s * s, 0.5 * s * (s + 1.0)) } else { (0.0, 1.0 - s, s) }
 }
 
 /// `Refined::fill_band` (kernel `rf_fill_band`): the band of `child` from its parent's states before and after
@@ -384,7 +430,7 @@ pub(crate) fn band_stencil(s: &std::sync::Arc<device::CudaStream>, n: usize, h: 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn fill_band(f: &CudaFunction, child: &mut GpuZ4c, old: &CudaSlice<f64>, new: &CudaSlice<f64>, older: (&CudaSlice<f64>, bool), np: usize, stencil: &(CudaSlice<i32>, CudaSlice<f64>), s: f64) -> Result<(), String> {
     let (older, has) = older;
-    let (w_older, w_old, w_new) = if has { (0.5 * s * (s - 1.0), 1.0 - s * s, 0.5 * s * (s + 1.0)) } else { (0.0, 1.0 - s, s) };
+    let (w_older, w_old, w_new) = band_weights(has, s);
     let (nc, nf, band, np, has_i) = (child.n as i32, child.nf as i32, BAND as i32, np as i32, has as i32);
     let (base, wt) = stencil;
     let points = band_points([child.n; 3], BAND);
@@ -394,15 +440,23 @@ pub(crate) fn fill_band(f: &CudaFunction, child: &mut GpuZ4c, old: &CudaSlice<f6
     unsafe { k.launch(blocks(child.nf * points)) }.map(|_| ()).map_err(err)
 }
 
+/// The first child index restricted (even, as `Refined::restrict` has it).
+pub(crate) const RESTRICT_FROM: usize = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
+
+/// The parent index (np points, spacing `h`) that coincides with the child's index 0 (nc points), per axis.
+pub(crate) fn restrict_offset(np: usize, h: f64, porigin: [f64; 3], nc: usize, corigin: [f64; 3]) -> [i32; 3] {
+    std::array::from_fn(|a| {
+        let d = corigin[a] - porigin[a];
+        (((np - 1) / 2) as i64 + (d / h).round() as i64 - ((nc - 1) / 4) as i64) as i32
+    })
+}
+
 /// `Refined::restrict` (kernel `rf_restrict`): the child's values at the parent's points inside the child's
 /// interior copied into the parent (centres `porigin`, `corigin`).
 pub(crate) fn restrict_into(f: &CudaFunction, p: &mut GpuZ4c, porigin: [f64; 3], ch: &GpuZ4c, corigin: [f64; 3]) -> Result<(), String> {
     let (np, nc) = (p.n, ch.n);
-    let off: [i32; 3] = std::array::from_fn(|a| {
-        let d = corigin[a] - porigin[a];
-        (((np - 1) / 2) as i64 + (d / p.h).round() as i64 - ((nc - 1) / 4) as i64) as i32
-    });
-    let lo = RESTRICT_MARGIN + (RESTRICT_MARGIN % 2);
+    let off = restrict_offset(np, p.h, porigin, nc, corigin);
+    let lo = RESTRICT_FROM;
     // a box no wider than its margins has no interior to restrict (as on the processor)
     if nc <= 2 * lo {
         return Ok(());
@@ -772,7 +826,7 @@ mod tests {
             println!("GR11 (cleaning) skipped: no GPU device");
             return;
         }
-        tree_with_light_matches_cpu(std::sync::Arc::new(numerical_relativity::spacetime::matter::MaxwellCleaning { kappa: 1.0 }));
+        tree_with_light_matches_cpu(std::sync::Arc::new(numerical_relativity::spacetime::matter::MaxwellCleaning::new(1.0)));
     }
 
     fn tree_with_light_matches_cpu(m: std::sync::Arc<dyn numerical_relativity::spacetime::matter::Matter>) {
@@ -903,6 +957,55 @@ mod tests {
         let (changed, total) = differing(&cpu, &plain);
         println!("GR11: 0 values differ over 16 steps; the weight changed {changed} of {total} values");
         assert!(changed > total / 4, "the weight changed only {changed} of {total} values");
+    }
+
+    /// GR12: as GR11 with the constraint damping κ₁/α (`Damping::divide_by_lapse`), Z4c and CCZ4.
+    #[test]
+    fn gpu_tree_damping_divided_by_the_lapse_matches_cpu() {
+        if !gpu_available() {
+            println!("GR12 skipped: no GPU device");
+            return;
+        }
+        for formulation in [numerical_relativity::spacetime::z4c::Formulation::Z4c, numerical_relativity::spacetime::z4c::Formulation::Ccz4] {
+            let off = Z4cParams::default().with_formulation(formulation).with_damping(0.5, 0.0);
+            let params = off.with_damping_divided_by_lapse(true);
+            let (mut cpu, mut plain, mut mirror) = (two_chains(), two_chains(), two_chains());
+            let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
+            for step in 0..8 {
+                cpu.step(0.2, &params, 0.1);
+                plain.step(0.2, &off, 0.1);
+                gpu.step(0.2, &params, 0.1).unwrap();
+                gpu.download_into(&mut mirror).unwrap();
+                let (diff, total) = differing(&cpu, &mirror);
+                assert_eq!(diff, 0, "{formulation:?}, step {step}: {diff} of {total} values differ");
+            }
+            let (changed, total) = differing(&cpu, &plain);
+            println!("GR12 {formulation:?}: 0 values differ over 8 steps; the option changed {changed} of {total} values");
+            assert!(changed > total / 4, "the option changed only {changed} of {total} values");
+        }
+    }
+
+    /// GR13: as GR11 with the metric's Γ in Z4c's Ricci tensor (`Z4cParams::ricci_gamma`).
+    #[test]
+    fn gpu_tree_metrics_gamma_in_the_ricci_tensor_matches_cpu() {
+        if !gpu_available() {
+            println!("GR13 skipped: no GPU device");
+            return;
+        }
+        let params = Z4cParams::default().with_ricci_gamma(numerical_relativity::spacetime::z4c::RicciGamma::FromMetric);
+        let (mut cpu, mut plain, mut mirror) = (two_chains(), two_chains(), two_chains());
+        let mut gpu = GpuRefinedTree::new(&mirror).unwrap();
+        for step in 0..8 {
+            cpu.step(0.2, &params, 0.1);
+            plain.step(0.2, &Z4cParams::default(), 0.1);
+            gpu.step(0.2, &params, 0.1).unwrap();
+            gpu.download_into(&mut mirror).unwrap();
+            let (diff, total) = differing(&cpu, &mirror);
+            assert_eq!(diff, 0, "step {step}: {diff} of {total} values differ");
+        }
+        let (changed, total) = differing(&cpu, &plain);
+        println!("GR13: 0 values differ over 8 steps; the option changed {changed} of {total} values");
+        assert!(changed > total / 4, "the option changed only {changed} of {total} values");
     }
 
     /// The time of the bands' fills and of a coarse step (`plan_band_kernel.md`, marks B6, B7 and B9): R1 merged at

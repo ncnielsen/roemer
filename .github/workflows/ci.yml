@@ -4,7 +4,7 @@
 #   built with maturin; packaging/ tests it at release). GPU tests skip themselves when no card can be opened,
 #   and nothing here needs the network beyond fetching crates. Tests marked #[ignore] (long runs, the release
 #   integration test on the RTX 4090) are not run. The suite takes about 55 minutes on four cores (the core
-#   crate's unit tests about 35), so it is split into seven jobs that run side by side:
+#   crate's unit tests about 35), so it is split into seven jobs that run side by side,
 #   by test name with filters that pick each test by the first keyword its name
 #   contains (`fluid`; `runner`; `tree`, `horizon`, `xcts` or `z4c`; none of these: unit tests in two jobs, integration and doc tests in one each), so every test runs exactly
 #   once (checked with `--list`: the lists add up to the whole suite, no test twice). Doctests are filtered
@@ -14,11 +14,15 @@
 #   by name would break whenever a new Rust release adds a lint. So clippy runs with its default levels: real
 #   errors (the deny-by-default `clippy::correctness` group, and compile errors) fail the job, warnings are
 #   listed in the log and counted in the job summary, so a rise is visible in review.
+# - Interface: the lists of what users can depend on (tools/stable-interface/recorded), made again and compared, with the
+#   public Rust items, which need one fixed compiler. The other lists are also compared by a test of the core crate.
+# - Without `internals`: the core and the facade as a program that depends on them alone gets them. Every other job switches the
+#   feature `internals` on (the GPU crate, the program and the core's own tests need it), where every module is public.
 # - Guide: `mdbook build` of docs/guide (the version used to build the website).
 name: CI
 
 on:
-  # Not on every push (owner, 17 Dec 2026: mind GitHub's Actions limits; a run uses about 2 h of runner time in nine
+  # Not on every push (owner, 17 Dec 2026: mind GitHub's Actions limits; a run uses about 2 h of runner time in seven
   # jobs). It runs for version tags (a release), for pull requests, once a week, and by hand
   # (Actions tab → CI → Run workflow, or `gh workflow run CI`).
   push:
@@ -99,6 +103,43 @@ jobs:
           cargo clippy --workspace --exclude numerical-relativity-python --all-targets --message-format=short 2>&1 | tee clippy.log
           n=$(grep -c ': warning: ' clippy.log || true)
           echo "clippy: $n warnings (report-only; errors fail this job)" >> "$GITHUB_STEP_SUMMARY"
+
+  interface:
+    name: What users depend on (the recorded lists)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: The recorded compiler
+        run: rustup toolchain install "$(cat tools/stable-interface/recorded/compiler.txt)" --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: interface
+      - name: Compare
+        run: python3 tools/stable-interface/inventory.py --check --rust
+
+  without-internals:
+    name: Without the feature internals
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: without-internals
+      - name: The feature is off
+        run: |
+          for p in numerical-relativity roemer; do
+            # without the development dependencies: the core's tests switch the feature on, `cargo check` of the library does not
+            cargo tree -p $p --no-default-features -e normal,build -f '{p} [{f}]' > tree.txt
+            grep -q '^[^a-z]*numerical-relativity v' tree.txt
+            if grep '\[.*internals.*\]' tree.txt; then echo "$p: internals is on"; exit 1; fi
+          done
+      - name: Core
+        run: cargo check -p numerical-relativity --no-default-features
+      - name: Facade
+        run: cargo check -p roemer --no-default-features
 
   guide:
     name: User guide (mdbook)

@@ -102,8 +102,8 @@ moving-puncture gauge:
 The conformal factor χ = ψ⁻⁴ vanishes at a puncture, so the right-hand side uses
 max(χ, `CHI_FLOOR` = 10⁻⁶), which leaves everything above that unchanged.
 
-**Resolution.** Give each hole at least 10 cells of the finest spacing per mass (mass ÷ spacing; for a binary, each hole's own mass). A hole with fewer can start to move by itself,
-without a warning: in our tests spinning holes at rest with 12 cells drift by 0.0006 to t = 100, with 10 by 0.01 to 0.02, with 8 by 0.18,
+**Resolution.** Give each hole at least 10 cells of the finest spacing per mass (mass ÷ spacing; for a binary, each hole's own mass). A hole with fewer can start to move by itself
+(`roemer check` and the run's log warn of it): in our tests spinning holes at rest with 12 cells drift by 0.0006 to t = 100, with 10 by 0.01 to 0.02, with 8 by 0.18,
 and with 5.7 or fewer they run away. Take more for long runs. The cure is more cells, not less dissipation; more dissipation makes it worse. Look at the `track` of a hole that should be at rest
 ([Validation](validation.md#cells-per-mass)). Put a single hole at the middle of the grid: one off the centre [moves towards it](validation.md#off-centre-hole).
 
@@ -114,6 +114,15 @@ three dimensions), which adds dissipation where the shift is large, around the h
 where β falls off, as it was. It is off by default; see [Run files](run-files.md) for the details, and note there
 that our upwinded advection already carries an equal amount of the same kind of dissipation.
 
+### Resolution of a black hole
+
+Give each hole at least 10 cells of the finest spacing per mass (mass ÷ spacing; for a binary, each hole's own mass), and look at its `track`. A hole with fewer can start to move by itself: in our tests with the
+default dissipation, spinning holes at rest with 8 cells drifted by 0.18 in t = 100, and with 5.7 or fewer they ran away. More dissipation makes it worse: with 0.5 a hole with 10 cells drifted by 0.22.
+The dissipation of χ and γ̃ᵢⱼ inside the hole drives this. `[evolution] dissipation_weight = "sqrt-chi"` takes most of it away there ([Run files](run-files.md)): in the same tests the
+hole with 8 cells then moved by 0.004 in t = 100, the one with 10 cells and dissipation 0.5 by 0.014, and one with 6.4 cells and 0.5, which had moved by 1.8 at t = 40, by 0.006. It weakens the
+drive and does not remove the instability: with 4 cells the hole still starts (0.07 at t = 40). So the advice of at least 10 cells stays, with the key too. What the key does to the waves, to the noise at the edges of the boxes and
+to a binary is not measured yet, so it is off by default. `roemer check`, and the log of a run at its start, warn of a hole with fewer than 10 cells per mass, and of a dissipation above 0.1 without the key.
+
 ## BSSN
 
 Our black holes are evolved with Z4c, but much of the published work on binaries used BSSN, and when you compare
@@ -122,12 +131,13 @@ with such a paper it can help to run its own formulation. So BSSN is there as an
 BSSN with the conformal factor χ = ψ⁻⁴ of Brügmann et al. 2008 (Phys. Rev. D 77, 024027, Sec. II.B–C):
 - Θ is not evolved. It stays zero in the state, so K̂ is K, and initial data, output, checkpoints and the GPU work
   as with Z4c.
-- There's no constraint damping, so a BSSN run file can't set `kappa1` or `kappa2`.
+- There's no constraint damping, so a BSSN run file can't set `kappa1`, `kappa2` or `divide_by_lapse`.
 - As in their code, where Γ̃ⁱ appears undifferentiated, the one computed from γ̃ is used. In our equations that
   touches a single term of the Ricci tensor; the Γ̃ⁱ equation already takes the computed Γ̃ⁱ in its shift terms.
+  (With Z4c, `[evolution] ricci_gamma = "from-metric"` does the same to that term, see [Run files](run-files.md).)
 
 The gauge is the same moving-puncture gauge as above. Brügmann et al. imposed det γ̃ = 1 and a trace-free Ã at
-every step; we don't, in BSSN as in Z4c.
+every step; we do so only on request, in BSSN as in Z4c (`[evolution] impose_algebraic_constraints`, see [Run files](run-files.md)).
 
 What should you expect? A single black hole (m = 1, five levels, finest spacing M/10) settles to the trumpet as
 with Z4c, with M_irr = 1.0017 at t = 60 (Z4c: 0.9954). The constraints in a shell just outside the horizon are
@@ -161,7 +171,7 @@ for _ in 0..400 {
 
 How well does it work? A pulse crossing a refinement interface agrees with a uniform fine grid, converging
 at 4th order. Refinement also runs on the GPU (`[device] kind = "gpu"` in run files, or
-`numerical_relativity_gpu::refine::GpuRefined` in code), computationally equivalent (identical to the last bit) to the processor and 40–50 times
+`numerical_relativity_gpu::GpuRefined` in code), computationally equivalent (identical to the last bit) to the processor and 40–50 times
 faster than eight processor threads on an RTX 4090.
 
 For several black holes, you'll want boxes around each one, and that's what
@@ -252,10 +262,10 @@ cargo run --release -p numerical-relativity --example head_on -- 65 0.5 4 2.0 60
 
 Here's what `head_on` gives with separation 2, n = 65, 4 levels, to t = 60 (8 cells per mass of each hole, fewer than the 10 we advise; the pair's centre stays within 3 × 10⁻⁵ to t = 20). The common horizon appears at
 t ≈ 6 and settles to an irreducible mass of 0.9987 by t ≈ 15. Ψ₄₂₀ peaks about 10M after the start at the
-extraction radius 10, and the radiated energy is 9.1 × 10⁻⁴ M at that radius; but R = 10 is too close to the
-holes, and this near value is too large by about half from the [length of the angular vectors](validation.md#psi4-finite-radius) alone. Extrapolated to infinity from several radii the energy is 5.6–5.9 × 10⁻⁴ M
+extraction radius 10, and the radiated energy is 9.1 × 10⁻⁴ M at that radius in the stored output, whose Ψ₄ has flat angular vectors (about 6.2 × 10⁻⁴ M
+[with that taken off](validation.md#psi4-finite-radius)); but R = 10 is too close to the holes. Extrapolated to infinity from several radii the energy is 5.6–5.9 × 10⁻⁴ M
 (`benchmarks/results/black_holes/head_on_waves.md`), so 1 − E_rad = 0.9994 against the horizon's 0.9987. The
 published 5.56 × 10⁻⁴ M (Sperhake et al. 2011) is close, but the runs start differently (a close start carries
-spurious initial radiation and less infall), so that comparison is a plausibility check, not a validation. One thing to be aware of: after
+spurious initial radiation and less infall), so that comparison is a plausibility check, not a validation. The run from the published separation of 12.74M [fails](validation.md#known-limitations): 8.2 % too much energy. One thing to be aware of: after
 t ≈ 20 the horizon mass drifts down slowly (0.5% by t = 60), as for a single black hole on this grid; the
 outer boundary is the suspected cause.

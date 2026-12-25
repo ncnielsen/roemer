@@ -97,3 +97,9 @@ In curved spacetime, the covariant divergence involves Christoffel symbols:
 ```
 
 For source-free regions: J^μ = 0, so ∇_μ F^{μν} = 0.
+
+## 3+1 Projection
+
+The 4D T^{EM}_{μν} is projected onto the spatial slice using the matter
+projection formulas from adm_decomposition.md to obtain ρ, j_i, S_{ij} for
+the ADM evolution equations.

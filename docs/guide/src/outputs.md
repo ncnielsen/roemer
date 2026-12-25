@@ -1,67 +1,21 @@
 # Output reference
 
 These are the files a run writes to its output folder: the time series of what was
-measured, the summaries of radiated energy and angular momentum, and a record of exactly what ran. This
-chapter says what each file and column means, so you can turn the numbers into results.
+measured, checkpoints, fields for pictures, and a record of exactly what ran. This
+chapter says what they hold, so you can turn the numbers into results.
 
-## The time series: `<name>.csv` and `lin_<name>.csv`
+**The format of the HDF5 files.** Every HDF5 file the program writes has the integer attribute `output_format` at its
+root, now 1. It grows when a program that reads the present files would misunderstand the new ones; new attributes, series
+and columns do not change it, so read what you need by name. `roemer` and the Python package refuse a file whose number is
+higher than the one they know. A file without this attribute is read as `output_format` 1. The names of an
+observer's columns hold no comma and no slash, and no two are the same: a run with others stops before its first step.
 
-There's one row per sample (every `sample_every` steps). The linear partner's file has the same
-columns; for it, the geometry is the Z4c image of the linearised metric.
+## What exactly ran
 
-| Column | Meaning |
-|---|---|
-| `t` | Time |
-| `adm_mass`, `adm_jz` | ADM mass and angular momentum about z, on the ADM sphere |
-| `theta_rms` | RMS of the Z4c constraint variable Θ inside the ADM sphere |
-| `alpha_min` | Smallest lapse on the grid (1 = flat; small values mean strong gravity) |
-| `em_energy` | Electromagnetic energy inside the ADM sphere, (1/8π)∫(E² + B²) |
-| `jz_r<r>` | Angular momentum about z on the inner sphere r (ADM form, flat measure) |
-| `P_R<R>`, `T_R<R>` | Radiated power dE/dt and torque dJ_z/dt on extraction sphere R |
-| `Pcap_R<R>`, `Tcap_R<R>` | The same over the polar caps only |
-| `lz_r<r>` | The light's own angular momentum inside r (inner spheres, then the ADM sphere) |
-| `S_r<r>` | Difference of the two, S = J_z − L_z |
-| `jk_r<r>` | (`komar = true`) Komar angular momentum, with the curved normal and area |
-| `SK_r<r>` | (`komar`) The same difference with the Komar integral, J_K − L_z |
-| `SV_r<r>` | (`komar`) Killing-defect term of the Komar integral: a volume integral, zero in axisymmetry |
-
-The last three are linked by the identity J_K = L_z + S_V + (constraint residual), so S_K − S_V is
-the constraint residual plus quadrature effects.
-
-## `summary.csv`
-
-This is the short version of a run: one line per run and extraction radius.
-
-```
-name, n, h, amplitude, M_ctt, radius, E_rad, J_rad, E_caps, J_caps, seconds
-```
-
-- `M_ctt`: the ADM mass of the initial data.
-- `E_rad`, `J_rad`: radiated energy and angular momentum (time-domain integration of Ψ₄; at one radius
-  [too large](validation.md#psi4-finite-radius)).
-- `E_caps`, `J_caps`: the same over the polar caps only.
-- `seconds`: wall time.
-
-## `ffi_summary.csv`
-
-This file gives the radiated energy and angular momentum from fixed-frequency integration of the stored Ψ₄
-series, which is more robust against slow drifts than the time-domain sums. It has one line per run,
-cut-off frequency ω₀ and radius:
-
-```
-name, omega0, radius, E_ffi, J_ffi, E_caps_ffi, J_caps_ffi
-```
-
-## `<name>.toml` and `<name>.provenance.txt`
-
-These two files let you tell, long afterwards, exactly what produced a result.
-
-- `<name>.toml` is the run file as read, with every value explicit (format 1).
-- `<name>.provenance.txt` records the program version, the git commit it was built from
-  (`-modified` if the source had uncommitted changes) and the run file.
-  The HDF5 outputs of format-3 (and format-2) runs keep the same in their attributes `version` and `git_commit`. A program built
-  from a copy without git (a rented machine) does not know its commit: build it with `ROEMER_GIT_COMMIT=<commit>`
-  set, else `git_commit` is "unknown" and `roemer run` warns when the run starts.
+The HDF5 file records it in its attributes: `run_file` is the run file as read, `version` the program's version and `git_commit` the commit it was
+built from (`-modified` if the source had uncommitted changes). A program built
+from a copy without git (a rented machine) does not know its commit: build it with `ROEMER_GIT_COMMIT=<commit>`
+set, else `git_commit` is "unknown" and `roemer run` warns when the run starts.
 
 Every file is written atomically: it is complete or absent, never half-written, so a run that's interrupted
 never leaves you a truncated file.
@@ -94,6 +48,24 @@ At the end the attribute `fluid_interventions` sums up the whole run (cells and 
 regrids, the zeroed fluxes and where the first one was), and the log has the same line. While the run goes on, the
 attribute `fluid_budget_pending` holds the counters of the last checkpoint, for a resume.
 
+## Where the floor of χ acts: the `chi_floor` attribute
+
+The evolution uses χ = 10⁻⁶ wherever χ is smaller. This is meant for the few points next to a black hole's puncture, where χ = ψ⁻⁴
+goes to 0. In a [cosmological run](cosmology.md) the floor is 10⁻⁶/a_ref² and follows the expansion.
+When a point is below the floor the log says so once, and the output has the attribute `chi_floor`: the floor, when it was first seen to act, at how many of
+the grid points at most (all boxes, their ghost points included) and when, and the smallest χ and when. A run without the
+attribute never met the floor when it was looked at: at the start, at the end and whenever an observer is due.
+
+A few points at a puncture are normal. Many points, or any in a spacetime without a black hole, mean that the run no longer solves the
+equations from the first time given. `roemer testbed` writes the
+same line to its provenance file.
+
+## The time step of a universe: the `background_error` attribute
+
+Only in a cosmological run whose time steps do not follow the expansion: when a homogeneous universe stepped as the run passes a
+relative error of 10⁻³ in the scale factor or the Hubble rate, the largest error, and the errors at the end
+([cosmology](cosmology.md)).
+
 ## 3D output and visualisations: the `fields` observer
 
 Numbers tell you what happened; pictures let you see it. A `fields` observer in a
@@ -120,9 +92,9 @@ plane_at = 0.0                         # optional, with plane: where the plane l
   curvature);
 - `H` (the Hamiltonian constraint) and `M` (|M| = (γ^ij M_i M_j)^½, the momentum constraint);
 - `psi4_re`, `psi4_im` and `abs_psi4`: the Weyl scalar Ψ₄, computed at each point exactly as the `waves`
-  observer computes it (the same Weyl parts and the same tetrad, centred on `[grid] centre`), so at a grid
+  observer computes it (the same Weyl parts and the same tetrad, with angular vectors orthonormal in the grid's metric, centred on `[grid] centre`), so at a grid
   point the field is computationally equivalent (identical to the last bit) to what the wave extraction finds there. It is radiation only in the wave zone; near the black holes it is
-  just a curvature component. At finite radius it is [too large by (1 + M/2r)⁴](validation.md#psi4-finite-radius), 7 % at r = 30M;
+  just a curvature component. On a sphere it differs from its [value at infinity](validation.md#psi4-finite-radius);
 - in star runs, `rho`, `press` (the pressure) and `vel` (v^i, a vector);
 - with the M1 neutrino transport, `nu_E` (the radiation's energy density E of ν_e, ν̄_e, ν_x, code units, three
   components) and `nu_flux_factor` (|F|/E of each: 0 for trapped radiation at rest, 1 for free streaming).
@@ -237,7 +209,13 @@ t, x, unbound = (f["tracers_0007"][c][...] for c in ("t", "x", "unbound"))
 The tracers' state travels in the checkpoints, so a resumed run writes histories computationally equivalent to one
 that ran straight through, and a GPU run the same as the processor's.
 
-## When a run fails: the failure snapshot
+## When a run fails: what the output says
+
+A run that ends with an error after its first step has begun, whatever the error is, still writes its output: every
+row observed until then, and the attribute `result` = "failed at t = …: the error". Its last checkpoint stays, so
+the run can go on from there when the cause is gone; `result` is then that of the whole run.
+
+## The failure snapshot
 
 *For stars on refined grids, on the processor and the GPU.*
 

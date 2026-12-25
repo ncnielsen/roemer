@@ -1,7 +1,7 @@
 {
- "_about": "The one source of the table 'evolver × strategy' on the website's Scalability page and in the guide (D57). status: 'works today' only with a test that shows it (test); 'planned' and 'research' name a roadmap item (item) and its proposed version; 'not useful' says why in the note. partly: true = works for part of the row, see the note. implemented: true = the code is there but no test on this hardware shows it. AMD: tested on a Radeon RX 9070 XT, 23 December 2026. Versions are proposals until the Author decides. agent_hours: [low, high], without computing on cards. Evidence and reasons: plan_scaling_matrix.md.",
- "as_of": "2026-12-23",
- "code": "release/0.14",
+ "_about": "The one source of the table 'evolver × strategy' on the website's Scalability page and in the guide (D57). status: 'works today' only with a test that shows it (test); 'planned' and 'research' name a roadmap item (item) and its proposed version; 'not useful' says why in the note. partly: true = works for part of the row, see the note. implemented: true = the code is there but no test on this hardware shows it. AMD: tested on a Radeon RX 9070 XT, 23 December 2026 (0.14). Two computers: an RTX 4090 and an RX 9070 XT over a cable, 23 and 24 December 2026 (plan_multi_gpu.md, 4k and 4u). Versions are proposals until the Author decides. agent_hours: [low, high], without computing on cards. Evidence and reasons: plan_scaling_matrix.md.",
+ "as_of": "2026-12-25",
+ "code": "release/0.15.0",
  "statuses": [
   "works today",
   "planned",
@@ -70,15 +70,15 @@
    },
    "multi_gpu": {
     "status": "planned",
-    "version": "0.15",
-    "item": "V1",
-    "note": "One uniform grid already works in tests that emulate several cards."
+    "version": "open",
+    "item": "V3",
+    "note": "The code is there and changes no value in tests that emulate two and three cards. It has not run on several real cards in one computer.",
+    "implemented": true
    },
    "multi_machine": {
-    "status": "planned",
-    "version": "0.15",
-    "item": "M1",
-    "note": "Same results; how much time a network costs is measured."
+    "status": "works today",
+    "test": "golden_computers: bl_single, chains_common, adaptive, bssn, spectral, xcts_bh",
+    "note": "On an RTX 4090 and an RX 9070 XT in two computers, joined by a cable: every value as on the RTX 4090 alone, also where boxes move and merge. About 1.6 times as fast as the RTX 4090 alone for a small binary; the times are rough."
    }
   },
   {
@@ -112,15 +112,15 @@
    },
    "multi_gpu": {
     "status": "planned",
-    "version": "0.15",
-    "item": "V1",
-    "note": "Works in tests that emulate several cards, on a development branch."
+    "version": "open",
+    "item": "V3",
+    "note": "The code is there and changes no value in tests that emulate two and three cards. It has not run on several real cards in one computer.",
+    "implemented": true
    },
    "multi_machine": {
-    "status": "planned",
-    "version": "0.15",
-    "item": "M1",
-    "note": "Same results; how much time a network costs is measured."
+    "status": "works today",
+    "test": "golden_computers: fx_vacuum",
+    "note": "On an RTX 4090 and an RX 9070 XT in two computers, joined by a cable: every value as on the RTX 4090 alone with 289 points per side, 1.6 times as fast; slower than one card with 97."
    }
   },
   {
@@ -154,15 +154,16 @@
    },
    "multi_gpu": {
     "status": "planned",
-    "version": "0.15",
+    "version": "open",
     "item": "V2",
-    "note": "Follows black holes at once: the same method with more fields."
+    "note": "The code is there and changes no value in tests that emulate several cards. It has not run on several real cards in one computer.",
+    "implemented": true
    },
    "multi_machine": {
     "status": "planned",
-    "version": "0.15",
-    "item": "M1",
-    "note": "Same results; how much time a network costs is measured."
+    "version": "open",
+    "item": "V2",
+    "note": "Light and other Maxwell fields are accepted on two computers but have not run on two real ones. Boson and Proca stars are refused by name."
    }
   },
   {
@@ -196,15 +197,16 @@
    },
    "multi_gpu": {
     "status": "planned",
-    "version": "0.15",
+    "version": "open",
     "item": "V2",
-    "note": "The same method as for black holes, with the matter model's own fields."
+    "note": "Through the library (BlockedTree::with_matter). The code is there and changes no value in tests that emulate several cards. It has not run on several real cards in one computer.",
+    "implemented": true
    },
    "multi_machine": {
     "status": "planned",
-    "version": "0.15",
-    "item": "M1",
-    "note": "Same results; how much time a network costs is measured."
+    "version": "open",
+    "item": "V2",
+    "note": "Refused by name today."
    }
   },
   {
@@ -239,13 +241,14 @@
     "status": "planned",
     "version": "0.16",
     "item": "F1-F3",
-    "note": "The first step after black holes."
+    "note": "The code is there and changes no value in tests that emulate one to three cards. It has not run on several real cards in one computer. Stars on one level need one card, unless they have a magnetic field or a table.",
+    "implemented": true
    },
    "multi_machine": {
     "status": "planned",
     "version": "0.16",
     "item": "F1-F3",
-    "note": "Same results; how much time a network costs is measured."
+    "note": "Refused by name today."
    }
   },
   {
@@ -280,13 +283,14 @@
     "status": "planned",
     "version": "0.16",
     "item": "F4",
-    "note": "After neutron stars."
+    "note": "The code is there and changes no value in tests that emulate one to three cards. It has not run on several real cards in one computer.",
+    "implemented": true
    },
    "multi_machine": {
     "status": "planned",
     "version": "0.16",
     "item": "F4",
-    "note": "Same results; how much time a network costs is measured."
+    "note": "Refused by name today."
    }
   },
   {
@@ -321,13 +325,14 @@
     "status": "planned",
     "version": "0.16",
     "item": "F5",
-    "note": "The implicit step stays inside each cell, so nothing has to be solved across cards."
+    "note": "The code is there and changes no value in tests that emulate one to three cards. It has not run on several real cards in one computer.",
+    "implemented": true
    },
    "multi_machine": {
     "status": "planned",
     "version": "0.16",
     "item": "F5",
-    "note": "Same results; how much time a network costs is measured."
+    "note": "Refused by name today."
    }
   },
   {
@@ -442,13 +447,14 @@
     "status": "planned",
     "version": "0.16",
     "item": "C1",
-    "note": "A step needs no sum over the whole box, so the method carries over directly."
+    "note": "The code is there and changes no value in tests that emulate one to four cards. It has not run on several real cards in one computer.",
+    "implemented": true
    },
    "multi_machine": {
     "status": "planned",
     "version": "0.16",
     "item": "C1",
-    "note": "Same results; how much time a network costs is measured."
+    "note": "Refused by name today."
    }
   },
   {
@@ -550,15 +556,15 @@
    },
    "multi_gpu": {
     "status": "planned",
-    "version": "0.15",
-    "item": "V1",
-    "note": "A checkpoint will continue on any number of cards. Only what a measurement needs is copied."
+    "version": "open",
+    "item": "V3",
+    "note": "A checkpoint continues on any number of cards. The code is there and changes no value in tests that emulate several cards. It has not run on several real cards in one computer.",
+    "implemented": true
    },
    "multi_machine": {
-    "status": "planned",
-    "version": "0.15",
-    "item": "M1",
-    "note": "Same results; how much time a network costs is measured."
+    "status": "works today",
+    "test": "golden_computers: bl_single, from_one_computer_to_two_and_back",
+    "note": "The first computer measures and writes everything. A run whose cable was pulled out went on from its checkpoint on the RTX 4090 alone, to the same values."
    }
   },
   {
@@ -573,13 +579,13 @@
    "gpu_nvidia": {
     "status": "works today",
     "test": "gpu_ctt_matches_cpu",
-    "note": "For electromagnetic data. Other data are solved on the processor, once per run.",
+    "note": "For electromagnetic initial data, in the library. Other data are solved on the processor, once per run.",
     "partly": true
    },
    "gpu_amd": {
     "status": "works today",
     "test": "gpu_ctt_matches_cpu",
-    "note": "On a Radeon RX 9070 XT, December 2026. For electromagnetic data. Other data are solved on the processor, once per run.",
+    "note": "On a Radeon RX 9070 XT, December 2026. For electromagnetic initial data, in the library. Other data are solved on the processor, once per run.",
     "partly": true
    },
    "out_of_core": {
@@ -606,27 +612,17 @@
    "item": "V1",
    "version": "0.15",
    "title": "Domain decomposition: black holes",
-   "roadmap": "Cut one black-hole run into blocks spread over many GPUs, with the same results as on one card.",
+   "roadmap": "In 0.15: one black-hole run is cut into blocks spread over several GPUs, with the same results as on one card.",
    "agent_hours": [
     9,
     13
    ]
   },
   {
-   "item": "V2",
-   "version": "0.15",
-   "title": "Domain decomposition: boson stars, Proca stars and light",
-   "roadmap": "Use the same blocks for black-hole runs that carry extra fields.",
-   "agent_hours": [
-    0.5,
-    0.5
-   ]
-  },
-  {
    "item": "M1",
    "version": "0.15",
    "title": "Domain decomposition: over a network",
-   "roadmap": "Let one black-hole run use the GPUs of two computers over a network cable, NVIDIA and AMD together, with the same results as on one card; measure how much time the network costs.",
+   "roadmap": "In 0.15: one black-hole run uses the GPUs of two computers over a network cable, NVIDIA and AMD together, with the same results as on one card. Large grids run about 1.5 to 1.6 times as fast as on the faster card alone, small ones slower.",
    "agent_hours": [
     3.5,
     6
@@ -635,8 +631,8 @@
   {
    "item": "F1-F3",
    "version": "0.16",
-   "title": "Domain decomposition: neutron stars",
-   "roadmap": "Spread stars on refined grids over many GPUs, with mass conserved exactly as on one card.",
+   "title": "Domain decomposition: neutron stars on real cards",
+   "roadmap": "Stars on refined grids over several GPUs, with mass conserved exactly as on one card. The code is in 0.15 and tested with emulated cards; 0.16 runs it on real cards and measures it.",
    "agent_hours": [
     3.5,
     5
@@ -646,7 +642,7 @@
    "item": "F4",
    "version": "0.16",
    "title": "Domain decomposition: magnetic fields",
-   "roadmap": "Carry the magnetic field across the blocks without creating magnetic charge.",
+   "roadmap": "Carry the magnetic field across the blocks without creating magnetic charge. In 0.15 with emulated cards; on real cards in 0.16.",
    "agent_hours": [
     1,
     1.5
@@ -656,7 +652,7 @@
    "item": "F5",
    "version": "0.16",
    "title": "Domain decomposition: neutrinos",
-   "roadmap": "Carry neutrino cooling and transport across the blocks.",
+   "roadmap": "Carry neutrino cooling and transport across the blocks. In 0.15 with emulated cards; on real cards in 0.16.",
    "agent_hours": [
     1,
     1.5
@@ -666,7 +662,7 @@
    "item": "F6",
    "version": "0.16",
    "title": "Balanced work for stars",
-   "roadmap": "Measure how uneven the work inside stars is, and share it out evenly among the cards.",
+   "roadmap": "Share the uneven work inside stars out evenly among the cards. Built and off: it needs the cost of matter, measured on a real card.",
    "agent_hours": [
     1,
     1
@@ -676,7 +672,7 @@
    "item": "C1",
    "version": "0.16",
    "title": "Domain decomposition: cosmology",
-   "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones.",
+   "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones. In 0.15 with emulated cards; on real cards in 0.16.",
    "agent_hours": [
     1,
     1.5
@@ -700,6 +696,22 @@
    "agent_hours": [
     1.5,
     2
+   ]
+  },
+  {
+   "item": "V3",
+   "version": "open",
+   "title": "Domain decomposition: several cards in one computer",
+   "roadmap": "The code is in 0.15 and tested with emulated cards. It still has to run on a computer with several real cards."
+  },
+  {
+   "item": "V2",
+   "version": "open",
+   "title": "Domain decomposition: boson stars, Proca stars and light on real cards",
+   "roadmap": "The code is in 0.15 and tested with emulated cards. Still to do: run it on several real cards, and boson and Proca stars on two computers.",
+   "agent_hours": [
+    0.5,
+    0.5
    ]
   },
   {

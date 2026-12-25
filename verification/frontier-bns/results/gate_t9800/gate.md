@@ -22,6 +22,6 @@
 | G4 | **FAIL** |
 | G5 | **PASS** |
 
-- File `bns_apr_0000_coarse.h5`, version 0.9.3 (git 381255d); data to t = 9800 (48.27 ms, 29.42 ms after the merger); window end t_end = 9800 (48.27 ms, 29.42 ms after the merger).
+- File `bns_apr_0000_coarse.h5`, version 0.9.3 (git 12d0e6d); data to t = 9800 (48.27 ms, 29.42 ms after the merger); window end t_end = 9800 (48.27 ms, 29.42 ms after the merger).
 - Merger t_m = 3828 = 18.85 ms (largest |R h22| = 0.692, extrapolated, M = 2.67504, ω0 = 0.01).
 - M1: 39 failures and 461 fallbacks (cumulative, last sample).

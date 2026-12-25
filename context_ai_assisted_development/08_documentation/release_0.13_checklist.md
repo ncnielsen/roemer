@@ -1,6 +1,6 @@
 # Release 0.13.0: checklist and exact commands
 
-Prepared 22 December 2026 on branch `release/0.13` (from `origin/main` bd2c334). Nothing here has been published, tagged, uploaded or
+Prepared 22 December 2026 on branch `release/0.13` (from `origin/main` b62a579). Nothing here has been published, tagged, uploaded or
 pushed. Tokens are never written down here: `cargo` and `twine` read their own stored credentials.
 
 **Do not start section 4 before all four hold:**
@@ -25,7 +25,7 @@ pushed. Tokens are never written down here: `cargo` and `twine` read their own s
 - [ ] `release_gate_0.13.md`: every `TO FILL`.
 - [ ] The release date: `CHANGELOG.md` (`## [0.13.0] — 2026-12-XX`), `date-released` in `CITATION.cff` (`2026-12-XX`), and
       `python3 benchmarks/tools/release_record.py released 0.13.0 YYYY-MM-DD`.
-- [ ] Merge what has come to `origin/main` since bd2c334, if it belongs in 0.13. Conflicts in `coordination.md`: keep both.
+- [ ] Merge what has come to `origin/main` since b62a579, if it belongs in 0.13. Conflicts in `coordination.md`: keep both.
 - [ ] This prints nothing: `git grep -nE "TO FILL|2026-12-XX" -- . ':!context_ai_assisted_development'`
 
 ## 2. Release tests
@@ -85,7 +85,7 @@ $R released 0.13.0 YYYY-MM-DD
 $R check 0.13.0
 ```
 
-The record holds the laptop's processor suite and Python packages (commit 5adb8ff); the runs on the release commit replace them.
+The record holds the laptop's processor suite and Python packages (commit 103d097); the runs on the release commit replace them.
 
 - [ ] The six suites are in the record, `check` passes, and the record is committed.
 
@@ -123,12 +123,16 @@ git tag -a v0.13.0 -m "Roemer 0.13.0: memory at null infinity, boson-star tracki
 
 Once more before the first real one, all six verified against each other without uploading:
 
+```sh
+cargo publish --dry-run -p numerical-relativity -p numerical-relativity-gpu \
+    -p numerical-relativity-cluster -p roemer
+```
+
 Crates, **in this order** (each needs the ones before it on the index):
 
 ```sh
 cargo publish -p numerical-relativity
 cargo publish -p numerical-relativity-gpu
-cargo publish -p numerical-relativity-light
 cargo publish -p numerical-relativity-cluster
 cargo publish -p roemer
 ```
@@ -167,6 +171,8 @@ In `/home/ncn/git/NumericalSolutionWWW` (never edit inside `<!-- gen:… -->`):
 ## 6. After publishing
 
 - [ ] `cargo search numerical-relativity` and each crate's page show 0.13.0; docs.rs has built all six.
+- [ ] In an empty folder: `cargo install roemer --root target/r013`, then `roemer extensions`, `roemer check` and
+      `roemer run` of the README's `first.toml`; `roemer cce` without arguments names `--l-max 24`.
 - [ ] In a fresh virtual environment: `pip install roemer==0.13.0`, then `python -c "import roemer; print(roemer.version())"`.
 - [ ] The CI run of the tag is green, Clippy too.
 - [ ] The live Verification pages checked (D51): version, no 'on the main branch, for 0.13' markers, 0.13's results and limitations present,

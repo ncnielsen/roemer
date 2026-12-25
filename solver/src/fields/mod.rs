@@ -5,5 +5,7 @@
 pub mod complex_scalar;
 pub mod maxwell;
 pub mod proca;
-pub mod superradiance;
-pub mod superradiance_layout;
+internals! {
+    mod superradiance;
+    mod superradiance_layout;
+}

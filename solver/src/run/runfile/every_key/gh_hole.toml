@@ -31,7 +31,10 @@ from_horizon = true
 buffer = 0.7
 scheme = "copy"
 [device]
-kind = "cpu"
+kind = "gpu"
+gpus = 1
+computers = []
+machine = "machine.toml"
 [[observe]]
 kind = "constraints"
 every = 0.5

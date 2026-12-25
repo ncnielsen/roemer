@@ -23,7 +23,10 @@ shift_term = true
 radius = 1.1
 switch_off = [1.4, 1.9]
 [device]
-kind = "cpu"
+kind = "gpu"
+gpus = 1
+computers = []
+machine = "machine.toml"
 [[observe]]
 kind = "horizon"
 every = 0.5

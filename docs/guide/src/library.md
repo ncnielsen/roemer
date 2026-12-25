@@ -34,7 +34,7 @@ fn main() -> numerical_relativity::Result<()> {
 
 ## The crates
 
-The software is six crates. Most programs need only the core, or `roemer`, which re-exports it:
+The software is four crates. Most programs need only the core, or `roemer`, which re-exports it:
 
 | Crate | What it is | Main entry points | API |
 |---|---|---|---|
@@ -50,7 +50,7 @@ The program's commands (`roemer --help` shows their options, as does the documen
 | `roemer run FILE...` | run each run file; resumable (finished runs are skipped, interrupted ones continue from their checkpoint); `--from CHECKPOINT` branches from another run |
 | `roemer check [--data] FILE...` | read each file and report the grid, the boxes and the memory, without running it; it says where the run ends when `t_end` is not a whole number of steps |
 | `roemer testbed TEST` | a standard "Apples with Apples" testbed |
-| `roemer waves FILE.h5 --mass M` | the Ψ₄ modes of a `waves` observer: radiated energy and angular momentum, extrapolation to infinity, the strain; values at one radius are [too large by (1 + M/2r)⁴](validation.md#psi4-finite-radius) |
+| `roemer waves FILE.h5 --mass M` | the Ψ₄ modes of a `waves` observer: radiated energy and angular momentum through each sphere, at infinity from each sphere and by extrapolation, the strain |
 | `roemer cce RUN.h5` | Cauchy-characteristic extraction: the strain, news and Ψ₄ at null infinity from a `cce_worldtube` record |
 | `roemer cce memory CCE.h5` | the displacement memory and the balance-law report of a `roemer cce` output |
 | `roemer fuka-points FILE.toml`, `roemer lorene-points FILE.toml` | the grid points at which FUKA's or LORENE's exporter evaluates a binary-neutron-star data set |
@@ -71,17 +71,30 @@ pages show which comparisons passed and which failed:
 
 | Module | What is in it |
 |---|---|
-| `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `boundary`, `linear`, `testbeds`, `gh` (generalized harmonic, excision), `sgb` (scalar–Gauss–Bonnet), `cosmology` (its FLRW exterior, `FlrwShell`, *experimental*), `hyperboloidal` (hyperboloidal slices, *experimental*) |
-| `mesh` | `refinement_tree` (boxes, moving boxes, `adaptive` regridding), `refinement` |
-| `hydro` | `fluid3d`, `fluid_cells`, `fluid_tree`, `fluid_options`, `fluid_scheme`, `eos`, `mhd`, `neutrinos`, `m1`, `tracers`, `fluid_budget`, `failure`, `fluid` |
-| `fields` | `maxwell`, `complex_scalar`, `proca`, `superradiance` (a Proca field round a Kerr hole; compared with a paper at one configuration: passed, narrowly) |
-| `initial_data` | `punctures`, `two_punctures`, `xcts`, `boson_star`, `lorene`, `fuka`, `einstein_maxwell`, `poisson`, `multigrid` |
-| `analysis` | `horizon`, `psi4`, `sphere`, `waveforms`, `flux`, `radiation`, `fields_output` |
-| `cce` | Cauchy-characteristic extraction to null infinity: `observer` (the `cce_worldtube` observer), `worldtube`, `boundary`, `equations`, `radial`, `swsh`, `evolve`, `analytic` (test spacetimes), `cli` (`roemer cce`), `memory` (the memory output), `complex` |
-| `convergence` | problems with known answers for the convergence tests (`EntropyWave`, `Michel`, `AlfvenWave`), shared by the processor's and the GPU's tests |
-| `run` | the run loop (`drive`, `system`, `systems`, `observer`, `controller`, `clock`), `runfile`, `runner`, `registry`, `extension`, `checkpoint`, `resume`, `residency`, `output`, `simulation` |
-| `error` | the crate's `Error` and `Result` (also at the crate's root) |
 | `prelude` | the common types in one import |
+| `error` | the crate's `Error` and `Result` (also at the crate's root) |
+| `run` | `runfile`, `runner` (`run`, `run_with`, `RunOptions`, `validate`, `check_layout`), `registry` and `extension`, `output`, `simulation`; at its root the observers of run files (`Observer`, `ObserveCx`) and what they see (`SystemView`) |
+| `spacetime` | `z4c` (variables, formulation, gauge), `z4c_grid` (the grid), `matter` (the `Matter` trait), `hyperboloidal` (hyperboloidal slices, *experimental*) |
+| `mesh` | `refinement_tree` (boxes, moving boxes, adaptive regridding), `refinement` |
+| `hydro` | `fluid3d` (stars on one grid), `fluid_tree` (on refined boxes), `fluid_options`, `fluid_scheme`, `eos` |
+| `fields` | `maxwell`, `complex_scalar`, `proca` |
+| `initial_data` | `punctures`, `two_punctures`, `xcts`, `boson_star` |
+| `analysis` | `horizon`, `psi4`, `sphere`, `waveforms` |
+
+### What you can rely on
+
+What [docs.rs](https://docs.rs/numerical-relativity) shows is what programs are meant to build on; the table above lists its modules. Until 1.0 it can still
+change between versions, and the changelog marks each such change as breaking. Everything else is internal: the kernels, the run loop, checkpoints, the imports of
+LORENE and FUKA (reached through run files), generalized harmonic and scalar–Gauss–Bonnet evolution, cosmology, neutrinos, extraction to null infinity and the testbeds. It
+changes without notice, and only the cargo feature `internals` opens it:
+
+```toml
+[dependencies]
+numerical-relativity = { version = "0.15", features = ["internals"] }
+```
+
+The GPU crate and the program `roemer` switch this feature on for themselves. Cargo builds the core once for a whole program, so a program that uses them can reach
+internal modules too: go by the documentation, not by what compiles.
 
 The common types come in one import, the prelude:
 
@@ -96,8 +109,11 @@ let grid = Z4cGrid::new(17, 0.5, Z4cBoundary::Sommerfeld);
 ## Parameters of the Einstein evolution
 
 `z4c::Z4cParams` holds what the right-hand side needs besides the state: the **formulation** (`Formulation::Z4c`,
-the default, `Ccz4`, `Z4cc` or `Bssn`), the constraint **damping** (`Damping { kappa1, kappa2 }`, default 0.02 and
-0; BSSN has none), the **gauge** (`Gauge { lapse, shift }`), and the shift weight of the dissipation. The lapse is
+the default, `Ccz4`, `Z4cc` or `Bssn`), the constraint **damping** (`Damping { kappa1, kappa2, divide_by_lapse }`, default 0.02,
+0 and false; BSSN has none), the **gauge** (`Gauge { lapse, shift }`), the shift weight of the dissipation,
+`dissipation_weight` (`DissipationWeight::One`, the default, or `SqrtChi`: its strength times √χ at each point),
+`impose_algebraic_constraints` (off by default: det γ̃ = 1 and tr Ã = 0 after every step), and `ricci_gamma` (Z4c only: `RicciGamma::Evolved`, the default, or `FromMetric`, the published form
+of one term of the Ricci tensor). The lapse is
 `Lapse::OnePlusLog` (the default), `Harmonic` or `Frozen`; the shift is `Shift::GammaDriver { eta, coefficient }`
 (the default: η = 2 and the coefficient ¾, `Shift::gamma_driver(eta)`; `DriverCoefficient::One` gives
 ∂ₜβⁱ = Γ̃ⁱ − ηβⁱ), `Harmonic` or `Frozen`. The `with_*` methods change one part:
@@ -112,8 +128,8 @@ let slow_driver = Z4cParams::default().with_shift(Shift::gamma_driver(0.5));
 # let _ = (moving_puncture, ccz4, gauge_wave, slow_driver);
 ```
 
-In a run file these are `[gauge] lapse`, `shift`, `eta`, `[evolution] formulation` and `[evolution.damping] kappa1`,
-`kappa2`. `z4c::Scheme` is deprecated: use `Formulation`.
+In a run file these are `[gauge] lapse`, `shift`, `eta`, `[evolution] formulation`, `ricci_gamma` and `[evolution.damping] kappa1`,
+`kappa2`, `divide_by_lapse`.
 
 ## Fluids
 
@@ -196,9 +212,7 @@ An observer is how you measure something during a run. To write your own, implem
   with RAM expansion on the processor.
 - **`checkpoint_state`** and **`restore`** make your observer resumable.
 
-Two are built in:
-
-- `ConstraintNorms`: the Hamiltonian and momentum constraints.
+One is built in: `ConstraintNorms`, the Hamiltonian and momentum constraints.
 
 ## Checkpoints
 
@@ -208,12 +222,8 @@ stopped:
 ```rust
 # fn resume(mut sim: numerical_relativity::run::simulation::Simulation, my_config_text: String) -> numerical_relativity::Result<()> {
 use numerical_relativity::run::simulation::CheckpointConfig;
-sim.checkpoint(CheckpointConfig {
-    path: "run.ckpt".into(),
-    minutes: 15.0,
-    config: my_config_text,   // a resume under a different configuration is refused
-    meta: vec![],
-}, &mut |l| println!("{l}"))?;
+// every 15 minutes; a resume under a different configuration is refused
+sim.checkpoint(CheckpointConfig::new("run.ckpt", 15.0, my_config_text), &mut |l| println!("{l}"))?;
 sim.run(|l| println!("{l}"))?;
 // write your results, then:
 numerical_relativity::run::simulation::remove_checkpoint(std::path::Path::new("run.ckpt"));
@@ -254,19 +264,20 @@ with a variant for each kind of problem:
 | Variant | When |
 |---|---|
 | `RunFile` | a run file that cannot be read or fails its checks (`runfile::parse`, `runner::validate`, `check_layout`, the registry's checks) |
-| `InitialData` | initial data that cannot be set up (`runner::build`, `registry.build`, the solvers `punctures`, `two_punctures`, `xcts`, boson and Proca stars, LORENE and FUKA data) |
+| `InitialData` | initial data that cannot be set up (building the boxes, the solvers `punctures`, `two_punctures`, `xcts`, boson and Proca stars, LORENE and FUKA data) |
 | `Eos` | an equation of state that cannot be built or read (a table, piecewise-polytropic parameters) |
 | `Checkpoint` | a checkpoint that cannot be read, resumed, branched from or written |
 | `Device` | a GPU that cannot be used (none, the driver, memory, the backend's steppers) |
 | `Output`, `Waveform` | an output that cannot be read or written; a `waves` series that cannot be analysed |
 | `Numerics` | a run that failed while evolving (a failed recovery, a state that is not finite), with the box `(level, index)` where it failed when known (`offending_box()`) |
 | `Extension` | an extension that cannot be registered (a kind registered twice) |
-| `Io`, `Config`, `Unsupported`, `Other` | the operating system; a library `Simulation`'s configuration; a system a backend cannot run; code that returns `String` |
+| `Io`, `Config`, `Unsupported`, `Other` | the operating system; a library `Simulation`'s configuration or a layout of boxes that cannot work; a system a backend cannot run; an error made from a text alone |
 
 The enum is `#[non_exhaustive]`: match it with a `_` arm. `Display` gives the message
 (`e.to_string()`, also `e.message()`); `e.prefixed("name")` puts `name: ` before it and keeps the kind. `From`
 conversions go both ways with `String`, so code that uses `Result<_, String>` can call the functions with `?`
-(an `Error` that passes through a `String` loses its kind; a `String` becomes `Error::Other`). `roemer run` prints the
+(an `Error` that passes through a `String` loses its kind; a `String` becomes `Error::Other`). The functions of an extension
+return the same type, and the kind they name arrives with the caller of the run ([Extending the software](extensions.md#errors-of-an-extension)). `roemer run` prints the
 message; the Python package maps each kind to an exception class.
 
 ```rust,no_run
@@ -291,7 +302,7 @@ When you write an observer, you'll often want these ready-made measurements. The
 | `constraints(r)` | Hamiltonian and momentum constraints, and the Komar residual |
 | `weyl_fields()` | The Weyl fields E_ij, B_ij |
 
-`psi4::sample_psi4` gives Ψ₄ on a sphere; `psi4::Psi4Flux` and `psi4::ffi_flux` give the
+`psi4::sample_psi4` gives Ψ₄ on a sphere from `weyl_fields()` and `metric_fields()`; `psi4::Psi4Flux` and `psi4::ffi_flux` give the
 radiated energy and angular momentum. The full API is on
 [docs.rs](https://docs.rs/numerical-relativity).
 

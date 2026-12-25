@@ -1,6 +1,7 @@
 //! Opening a checkpoint to resume or branch from (the container of [`crate::run::checkpoint`], or a format of roemer 0.9 through
 //! [`crate::run::checkpoint::legacy`]), and the header the loop writes.
 
+use crate::error::ResultExt;
 use super::clock::SavedClock;
 use super::system::SystemKind;
 use crate::run::checkpoint::identity::Identity;
@@ -241,6 +242,9 @@ pub fn check_resume(opened: &Opened, rf: &RunFile, identity: &Identity) -> crate
 fn check_resume_s(opened: &Opened, rf: &RunFile, identity: &Identity) -> Result<(), String> {
     match &opened.identity {
         SavedIdentity::V2(saved) => identity.may_resume(saved).map_err(|e| format!("{}: {e}", opened.path.display())),
+        SavedIdentity::V1(text) if crate::run::checkpoint::identity_v1::box_moved(text, rf) => {
+            Err(format!("{}: {}; remove it to start again", opened.path.display(), crate::run::checkpoint::identity::BOX_MOVED))
+        }
         SavedIdentity::V1(text) => {
             if crate::run::checkpoint::identity_v1::matches(text.as_bytes(), rf) {
                 Ok(())
@@ -253,13 +257,15 @@ fn check_resume_s(opened: &Opened, rf: &RunFile, identity: &Identity) -> Result<
 }
 
 /// The identity a checkpoint at `path` (or its `.prev`) holds, from its header alone (the container's header, or a
-/// 0.9 runner format's identity text after its magic): None when there is none or it cannot be read (the resume
-/// itself then reports why).
+/// 0.9 runner format's identity text after its magic): of the first of the two that can be read, as the resume takes
+/// them; None when there is none (a resume then says why neither can be read).
 pub fn peek_identity(path: &Path) -> Option<SavedIdentity> {
+    identity_in(path).or_else(|| identity_in(&checkpoint::prev_path(path)))
+}
+
+fn identity_in(file: &Path) -> Option<SavedIdentity> {
     use std::io::Read;
-    let prev = checkpoint::prev_path(path);
-    let file = if path.exists() { path.to_path_buf() } else if prev.exists() { prev } else { return None };
-    let mut f = std::fs::File::open(&file).ok()?;
+    let mut f = std::fs::File::open(file).ok()?;
     let size = f.metadata().ok()?.len();
     let mut head = [0u8; 8];
     f.read_exact(&mut head).ok()?;
@@ -277,7 +283,7 @@ pub fn peek_identity(path: &Path) -> Option<SavedIdentity> {
     if &head == checkpoint::MAGIC {
         // u32 container version, u64 length, the TOML header
         let header: toml::Table = text(4)?.parse().ok()?;
-        return identity_of(&header, &file).ok();
+        return identity_of(&header, file).ok();
     }
     match legacy::detect(&head) {
         Some(Format::SimulationV3) | None => None,
@@ -349,11 +355,11 @@ pub fn as_started(rf: &RunFile, ck_path: &Path) -> Option<(RunFile, String)> {
 
 /// Take a checkpoint over: the system's sections, each observer's (`observer/<i>/<kind>`) and each controller's.
 pub fn restore_all<S: super::System + ?Sized>(op: &Opened, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, mode: super::Restore) -> crate::Result<()> {
-    restore_all_s(op, sys, slots, ctrls, env, mode).map_err(crate::Error::checkpoint)
+    restore_all_s(op, sys, slots, ctrls, env, mode).or_kind(crate::Error::checkpoint)
 }
 
-fn restore_all_s<S: super::System + ?Sized>(op: &Opened, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, mode: super::Restore) -> Result<(), String> {
-    sys.restore(&op.ck, mode).map_err(|e| format!("{}: {e}", op.path.display()))?;
+fn restore_all_s<S: super::System + ?Sized>(op: &Opened, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, mode: super::Restore) -> crate::Result<()> {
+    sys.restore(&op.ck, mode).map_err(|e| e.prefixed(op.path.display()))?;
     for (i, sl) in slots.iter_mut().enumerate() {
         let v = op.f64s(&sl.section_name(i)).map_err(|_| format!("{}: the observers differ from the run file's (no section {})", op.path.display(), sl.section_name(i)))?;
         sl.decode(v, &mut env.shared, i, mode, true)?;
@@ -390,15 +396,15 @@ impl Original {
 /// An error is a [`crate::Error::Checkpoint`].
 #[allow(clippy::too_many_arguments)]
 pub fn branch<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Path, identity: &Identity, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, attrs: &[(&str, &str)]) -> crate::Result<(f64, usize, toml::Table)> {
-    branch_s(kind, rf, from, identity, sys, slots, ctrls, env, attrs).map_err(crate::Error::checkpoint)
+    branch_s(kind, rf, from, identity, sys, slots, ctrls, env, attrs).or_kind(crate::Error::checkpoint)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn branch_s<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Path, identity: &Identity, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, attrs: &[(&str, &str)]) -> Result<(f64, usize, toml::Table), String> {
+fn branch_s<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Path, identity: &Identity, sys: &mut S, slots: &mut [super::ObserverSlot], ctrls: &mut [Box<dyn super::Controller<S> + '_>], env: &mut super::Env, attrs: &[(&str, &str)]) -> crate::Result<(f64, usize, toml::Table)> {
     use super::Restore;
     use crate::run::runfile::ObserveSpec;
     if !from.exists() {
-        return Err(format!("--from {}: no such checkpoint", from.display()));
+        return Err(format!("--from {}: no such checkpoint", from.display()).into());
     }
     // a 0.9 checkpoint is read with the original's observers and time step (from its identity)
     let legacy_rf = match crate::run::checkpoint::legacy::detect(&std::fs::read(from).map_err(|e| format!("--from {}: {e}", from.display()))?) {
@@ -427,13 +433,13 @@ fn branch_s<S: super::System + ?Sized>(kind: SystemKind, rf: &RunFile, from: &Pa
             let text = op.ck.header.get("identity").and_then(|i| i.get("v1_text")).and_then(|v| v.as_str()).map_or_else(|| format!("{}{}", saved.state, saved.numerics), str::to_string);
             (Original { dt, t0: op.clock.t0.unwrap_or(0.0), step: op.clock.step, observers: saved.observers.clone(), v1: false }, text)
         }
-        SavedIdentity::Config(_) => return Err(format!("--from {}: a checkpoint of a library Simulation", from.display())),
+        SavedIdentity::Config(_) => return Err(format!("--from {}: a checkpoint of a library Simulation", from.display()).into()),
     };
     let dt = env.clock.dt;
     let t_ck = original.t0 + original.step as f64 * original.dt;
     let same_step = original.dt.to_bits() == dt.to_bits();
     let (t0, first) = if same_step { (original.t0, original.step) } else { (t_ck, 0) };
-    sys.restore(&op.ck, Restore::Branch { same_step }).map_err(|e| format!("{}: {e}", from.display()))?;
+    sys.restore(&op.ck, Restore::Branch { same_step }).map_err(|e| e.prefixed(from.display()))?;
     let mode = Restore::Branch { same_step };
     let saved_out = op.output()?;
     let saved_centres: Option<Vec<[f64; 3]>> = op.ck.section("controller/horizon_centres").and_then(|s| s.as_f64()).map(|v| v.chunks(3).map(|c| [c[0], c[1], c[2]]).collect());

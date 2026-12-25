@@ -24,16 +24,16 @@ use std::time::Instant;
 pub const CUT: f64 = 1e-4;
 
 /// The stars' new positions: for each star the centroid of `density` over the points of level `l` nearest to it
-/// (among `previous`), the points with density below [`CUT`] of the largest left out. A star without any point
-/// keeps its position.
-pub fn centroids(r: &RefinedTree, l: usize, previous: &[[f64; 3]], density: &dyn Fn(&[f64]) -> Option<f64>) -> Vec<[f64; 3]> {
+/// (among `previous`), the points with density below [`CUT`] of the largest left out; None for a star without any
+/// point.
+pub fn centroids(r: &RefinedTree, l: usize, previous: &[[f64; 3]], density: &dyn Fn(&[f64]) -> Option<f64>) -> Vec<Option<[f64; 3]>> {
     let mut points: Vec<([f64; 3], f64)> = Vec::new();
     for node in &r.levels[l] {
         let g = &node.grid;
         let n = g.n();
         let st = g.raw().len() / n.pow(3);
         for (p, row) in g.raw().chunks(st).enumerate() {
-            let Some(w) = density(&row[Z4C_FIELDS..]) else { return previous.to_vec() };
+            let Some(w) = density(&row[Z4C_FIELDS..]) else { return vec![None; previous.len()] };
             let x = g.point(p / (n * n), (p / n) % n, p % n);
             points.push(([x[0] + node.origin[0], x[1] + node.origin[1], x[2] + node.origin[2]], w));
         }
@@ -48,13 +48,37 @@ pub fn centroids(r: &RefinedTree, l: usize, previous: &[[f64; 3]], density: &dyn
             sum[k].1[a] += w * x[a];
         }
     }
-    sum.iter().zip(previous).map(|((w, wx), p)| if *w > 0.0 { std::array::from_fn(|a| wx[a] / w) } else { *p }).collect()
+    sum.iter().map(|(w, wx)| (*w > 0.0).then(|| std::array::from_fn(|a| wx[a] / w))).collect()
+}
+
+/// The log's lines on stars that are no longer found: a star keeps its last place then, and the boxes that follow it
+/// stay there. Each star's first loss and first return are said.
+#[derive(Default)]
+pub struct Lost(Vec<(bool, bool)>);
+
+impl Lost {
+    /// Star `k` (from 0) was `found` at the end of this step, or not: `why`, before the words "its last place".
+    pub fn note(&mut self, env: &mut Env, k: usize, found: bool, why: &str) {
+        if self.0.len() <= k {
+            self.0.resize(k + 1, (false, false));
+        }
+        let t = env.clock.t(env.s + 1);
+        let (name, p, said) = (env.name.clone(), env.shared.tracked[k], &mut self.0[k]);
+        if !found && !said.0 {
+            said.0 = true;
+            env.log(&format!("{name}: t = {t:.3}: star {} is not found: {why} its last place ({:.3}, {:.3}, {:.3}), which it keeps; boxes that follow it stay there", k + 1, p[0], p[1], p[2]));
+        } else if found && said.0 && !said.1 {
+            said.1 = true;
+            env.log(&format!("{name}: t = {t:.3}: star {} is found again, at ({:.3}, {:.3}, {:.3}) (later losses are not said)", k + 1, p[0], p[1], p[2]));
+        }
+    }
 }
 
 /// The controller: after every step the stars move to the centroids on level `level`.
 pub struct TrackStars {
     pub level: usize,
     pub data: Box<dyn InitialData>,
+    pub lost: Lost,
 }
 
 impl Controller<VacuumTree> for TrackStars {
@@ -65,7 +89,13 @@ impl Controller<VacuumTree> for TrackStars {
         let t0 = Instant::now();
         sys.fresh_level(self.level).map_err(|e| StepFailure::raw(crate::Error::other(e)))?;
         let data = &self.data;
-        env.shared.tracked = centroids(&sys.r, self.level, &env.shared.tracked, &|m| data.tracking_density(m));
+        let at = centroids(&sys.r, self.level, &env.shared.tracked, &|m| data.tracking_density(m));
+        for (k, c) in at.into_iter().enumerate() {
+            if let Some(c) = c {
+                env.shared.tracked[k] = c;
+            }
+            self.lost.note(env, k, c.is_some(), &format!("no point of level {} with a density above {CUT:.0e} of the largest is nearest to", self.level));
+        }
         env.times.add("tracking and moving boxes", t0);
         Ok(())
     }

@@ -73,6 +73,7 @@ pub struct BowenYork {
 /// Â_ij = 3/(2r²) [P_i n_j + P_j n_i − (δ_ij − n_i n_j) P·n] + 3/r³ [ε_kil S^l n^k n_j + ε_kjl S^l n^k n_i].
 /// It is traceless and divergence-free in flat space, so K_ij = ψ⁻² Â_ij satisfies the
 /// momentum constraint for any conformal factor ψ.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn bowen_york_curvature(punctures: &[BowenYork], x: [f64; 3]) -> [f64; 6] {
     let mut a = [0.0; 6];
     let pairs = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)];
@@ -162,9 +163,11 @@ impl BowenYorkData {
             let f: Vec<f64> = (0..npts).map(|p| -b[p] * (1.0 + (1.0 + u[p]) / inv_a[p]).powi(-7)).collect();
             let method = crate::initial_data::poisson::PoissonMethod::Multigrid;
             let next = match boundary {
-                None => crate::initial_data::poisson::solve_free_space(&f, n, h, 1e-13, 20_000, method).phi,
-                Some(b) => crate::initial_data::poisson::solve_dirichlet(&f, n, h, b, 1e-13, 20_000, method).phi,
-            };
+                None => crate::initial_data::poisson::solve_free_space(&f, n, h, 1e-13, 20_000, method),
+                Some(b) => crate::initial_data::poisson::solve_dirichlet(&f, n, h, b, 1e-13, 20_000, method),
+            }
+            .reached(crate::initial_data::poisson::RESIDUAL_ACCEPTED)
+            .map_err(|e| format!("Bowen–York solve: {e}"))?;
             let change = next.iter().zip(&u).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
             u = next;
             if !change.is_finite() {

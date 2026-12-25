@@ -22,6 +22,7 @@
 //!
 //! Not yet: boxes that are not cubes.
 
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod adaptive;
 pub use adaptive::{RefineCriterion, PunctureTags, RefinementTagger, RegridReport, RegridSettings};
 
@@ -75,6 +76,7 @@ impl FollowTarget<'_> {
 
 /// One move of [`RefinedTree::follow`]: box `index` of `level` by `cells` of its parent's spacing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct BoxMove {
     pub level: usize,
     pub index: usize,
@@ -100,6 +102,7 @@ fn half_width(g: &Z4cGrid) -> f64 {
 /// Points per side of the box two equal boxes of `n` points per side merge into when they meet on a diagonal of their
 /// orbital plane, the largest that [`RefinedTree`]'s merge makes for a pair in one plane: it leaves room for both at any
 /// orientation, so its half-width is (1 + √2) times theirs, rounded up to a whole parent cell. For estimates (`check`'s memory).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn merged_points_at_most(n: usize) -> usize {
     let half_cells = (n - 1) as f64 / 2.0;
     let parent_cells = (half_cells * (1.0 + std::f64::consts::SQRT_2) / 2.0 - 1e-9).ceil() as usize;
@@ -110,6 +113,53 @@ pub fn merged_points_at_most(n: usize) -> usize {
 /// `hp_half`, spacing `hp`) with the stencils' margin (as [`Refined`]).
 fn fits(hc: f64, d: [f64; 3], hp_half: f64, hp: f64) -> bool {
     d.iter().all(|x| x.abs() + hc <= hp_half - 4.0 * hp + 1e-12)
+}
+
+/// A box's size and place: points per side, spacing, centre.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cube {
+    pub n: usize,
+    pub h: f64,
+    pub origin: [f64; 3],
+}
+
+impl Cube {
+    pub fn half_width(&self) -> f64 {
+        (self.n - 1) as f64 / 2.0 * self.h
+    }
+
+    fn of(n: &Node) -> Self {
+        Self { n: n.grid.n(), h: n.grid.h(), origin: n.origin }
+    }
+
+    /// Whether the two (closed) overlap.
+    pub fn overlaps(&self, other: &Cube) -> bool {
+        cubes_overlap(self.origin, self.half_width(), other.origin, other.half_width())
+    }
+
+    /// The cube that replaces `self` and `other` when they merge, on the grid of their parent (spacing `hp`, centre
+    /// `parent`).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn merged(&self, other: &Cube, parent: [f64; 3], hp: f64) -> Cube {
+        let (na, nb, hc) = (self, other, self.h);
+        let (lo, hi): ([f64; 3], [f64; 3]) = (
+            std::array::from_fn(|k| (na.origin[k] - na.half_width()).min(nb.origin[k] - nb.half_width())),
+            std::array::from_fn(|k| (na.origin[k] + na.half_width()).max(nb.origin[k] + nb.half_width())),
+        );
+        // centre on the parent's grid, half-width a multiple of 2 hc (n ≡ 1 mod 4) covering both
+        let origin: [f64; 3] = std::array::from_fn(|k| parent[k] + ((0.5 * (lo[k] + hi[k]) - parent[k]) / hp).round() * hp);
+        // large enough for both boxes at any orientation about the new centre: the boxes merge while their
+        // black holes orbit, and a cube that only just covers them on a diagonal is too small a quarter orbit
+        // later, when the same separation lies along an axis (R1 with wide boxes, 14 Dec 2026)
+        let reach = |n: &Cube| {
+            let d = (0..3).map(|k| (n.origin[k] - origin[k]).powi(2)).sum::<f64>().sqrt();
+            d + n.half_width()
+        };
+        let cover = (0..3).map(|k| (hi[k] - origin[k]).max(origin[k] - lo[k])).fold(0.0f64, f64::max);
+        let need = cover.max(reach(na)).max(reach(nb));
+        let half = (need / (2.0 * hc) - 1e-9).ceil() * 2.0 * hc;
+        Cube { n: (2.0 * half / hc).round() as usize + 1, h: hc, origin }
+    }
 }
 
 /// Whether two boxes (closed cubes) overlap.
@@ -134,7 +184,11 @@ impl RefinedTree {
     /// centre. Level 0 must be one box; every finer box needs n ≡ 1 (mod 4), half the spacing of the level
     /// above, a centre on that level's grid, and a parent there that contains it. Overlapping boxes of a
     /// level are merged.
-    pub fn new(levels: Vec<Vec<(Z4cGrid, [f64; 3])>>) -> Result<Self, String> {
+    pub fn new(levels: Vec<Vec<(Z4cGrid, [f64; 3])>>) -> crate::Result<Self> {
+        Self::new_s(levels).map_err(|message| crate::Error::Config { message })
+    }
+
+    fn new_s(levels: Vec<Vec<(Z4cGrid, [f64; 3])>>) -> Result<Self, String> {
         if levels.is_empty() || levels[0].len() != 1 {
             return Err("level 0 must be exactly one box".into());
         }
@@ -175,6 +229,7 @@ impl RefinedTree {
     /// side centred on `centre` (snapped to the grid of the level above), levels `split`.. one box of `n_chain`
     /// points per puncture, centred on it (snapped); level l has spacing `h0 / 2^l`. Pass to
     /// [`RefinedTree::new`], which merges boxes that overlap.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn puncture_layout(n: usize, n_chain: usize, h0: f64, n_levels: usize, split: usize, centre: [f64; 3], punctures: &[[f64; 3]]) -> Vec<Vec<(Z4cGrid, [f64; 3])>> {
         Self::puncture_layout_with(n, n_chain, h0, n_levels, split, centre, punctures, None)
     }
@@ -183,12 +238,19 @@ impl RefinedTree {
     /// [`crate::spacetime::matter::Maxwell`] for electromagnetic fields on the tree; boxes created later (moved, merged,
     /// regridded) keep it.
     #[allow(clippy::too_many_arguments)]
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn puncture_layout_with(n: usize, n_chain: usize, h0: f64, n_levels: usize, split: usize, centre: [f64; 3], punctures: &[[f64; 3]], matter: Option<Arc<dyn Matter>>) -> Vec<Vec<(Z4cGrid, [f64; 3])>> {
         let grid = |n: usize, h: f64| match &matter {
             Some(m) => Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, m.clone()),
             None => Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld),
         };
-        let mut out: Vec<Vec<(Z4cGrid, [f64; 3])>> = Vec::new();
+        let places = Self::puncture_cubes(n, n_chain, h0, n_levels, split, centre, punctures);
+        places.into_iter().map(|level| level.into_iter().map(|c| (grid(c.n, c.h), c.origin)).collect()).collect()
+    }
+
+    /// The sizes and places of [`RefinedTree::puncture_layout`]'s boxes, without the grids.
+    pub fn puncture_cubes(n: usize, n_chain: usize, h0: f64, n_levels: usize, split: usize, centre: [f64; 3], punctures: &[[f64; 3]]) -> Vec<Vec<Cube>> {
+        let mut out: Vec<Vec<Cube>> = Vec::new();
         let mut trunk = centre;
         for l in 0..n_levels {
             let h = h0 / (1u64 << l) as f64;
@@ -202,7 +264,7 @@ impl RefinedTree {
             };
             if l < split.max(1) {
                 trunk = snap(centre, trunk);
-                out.push(vec![(grid(n, h), trunk)]);
+                out.push(vec![Cube { n, h, origin: trunk }]);
             } else {
                 // each puncture's box snaps to the parent box it came from (its own chain, or the trunk)
                 let prev = &out[l - 1];
@@ -210,8 +272,8 @@ impl RefinedTree {
                     punctures
                         .iter()
                         .map(|p| {
-                            let base = prev.iter().find(|(g, o)| (0..3).all(|a| (p[a] - o[a]).abs() <= half_width(g))).map(|b| b.1).unwrap_or(trunk);
-                            (grid(n_chain, h), snap(*p, base))
+                            let base = prev.iter().find(|c| (0..3).all(|a| (p[a] - c.origin[a]).abs() <= c.half_width())).map_or(trunk, |c| c.origin);
+                            Cube { n: n_chain, h, origin: snap(*p, base) }
                         })
                         .collect(),
                 );
@@ -222,6 +284,7 @@ impl RefinedTree {
 
     /// Every box of `layout` (as [`RefinedTree::new`] takes it) replaced by an empty one of the same size coupled
     /// to `matter`: e.g. [`crate::mesh::refinement::nested_cubes`] with electromagnetic fields.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn layout_with_matter(layout: Vec<Vec<(Z4cGrid, [f64; 3])>>, matter: Arc<dyn Matter>) -> Vec<Vec<(Z4cGrid, [f64; 3])>> {
         layout.into_iter().map(|level| level.into_iter().map(|(g, o)| (g.empty_like_with(Some(matter.clone())), o)).collect()).collect()
     }
@@ -279,6 +342,7 @@ impl RefinedTree {
         let k4 = g.rhs(params, eps_ko);
         g.raw_mut().iter_mut().enumerate().for_each(|(i, v)| *v = y0[i] + dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]));
         fill(g, 1.0);
+        g.end_step(params);
     }
 
     /// Advance box (l, i) and its subtree by `dt`.
@@ -317,6 +381,7 @@ impl RefinedTree {
 
     /// [`RefinedTree::track`], None if `x` lies outside every box (e.g. after a shift that has blown up moved it
     /// far away).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn try_track(&self, x: [f64; 3], dt: f64) -> Option<[f64; 3]> {
         use crate::spacetime::z4c::Z_BETA;
         for level in self.levels.iter().rev() {
@@ -333,6 +398,16 @@ impl RefinedTree {
         None
     }
 
+    /// The points [`RefinedTree::try_track`] reads for `x`: (level, box, first point of 4 on each axis).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn stencil_at(&self, x: [f64; 3]) -> Option<(usize, usize, [usize; 3])> {
+        let boxes = self.levels.iter().enumerate().rev().flat_map(|(l, level)| level.iter().enumerate().map(move |(i, b)| (l, i, b)));
+        boxes.into_iter().find_map(|(l, i, b)| {
+            let axis = |a: usize| crate::analysis::sphere::axis_stencil(x[a] - b.origin[a], b.grid.n(), b.grid.h()).map(|s| s.0);
+            Some((l, i, [axis(0)?, axis(1)?, axis(2)?]))
+        })
+    }
+
     /// The finest box containing `x`: (level, index).
     pub fn finest_at(&self, x: [f64; 3]) -> (usize, usize) {
         for l in (0..self.levels.len()).rev() {
@@ -346,14 +421,19 @@ impl RefinedTree {
     /// Move the boxes of levels `from`.. toward the punctures they contain (the mean of those, after a merge),
     /// each by whole cells of its parent, coarsest level first; boxes that would overlap are merged. Returns
     /// whether anything changed, or an error when a box would leave its parent.
-    pub fn follow(&mut self, from: usize, punctures: &[[f64; 3]]) -> Result<bool, String> {
-        self.follow_to(from, FollowTarget::Punctures(punctures))
+    pub fn follow(&mut self, from: usize, punctures: &[[f64; 3]]) -> crate::Result<bool> {
+        self.follow_s(from, punctures).map_err(crate::Error::numerics)
+    }
+
+    fn follow_s(&mut self, from: usize, punctures: &[[f64; 3]]) -> Result<bool, String> {
+        self.follow_to(from, FollowTarget::Punctures(punctures)).map_err(Into::into)
     }
 
     /// Move every box of levels `from`.. toward one `target` (the chain behaviour of [`Refined::follow`]:
     /// `[grid] follow` in run files).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn follow_target(&mut self, from: usize, target: [f64; 3]) -> Result<bool, String> {
-        self.follow_to(from, FollowTarget::Point(target))
+        self.follow_to(from, FollowTarget::Point(target)).map_err(Into::into)
     }
 
     /// Whether [`RefinedTree::follow`] would move anything.
@@ -362,6 +442,7 @@ impl RefinedTree {
     }
 
     /// Whether [`RefinedTree::follow_target`] would move anything.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn needs_follow_target(&self, from: usize, target: [f64; 3]) -> bool {
         self.needs_follow_to(from, FollowTarget::Point(target))
     }
@@ -376,6 +457,7 @@ impl RefinedTree {
 
     /// The moves [`RefinedTree::follow_to`] would make, in its order (coarsest level first, then by index),
     /// when it would only shift boxes; `None` when boxes would merge. Reads the layout only, not the fields.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn plan_follow(&self, from: usize, target: FollowTarget) -> Option<Vec<BoxMove>> {
         let mut shifts = Vec::new();
         for l in from.max(1)..self.levels.len() {
@@ -404,6 +486,7 @@ impl RefinedTree {
     /// Apply `shifts` (from [`RefinedTree::plan_follow`]) to the layout only: centres and time history end as
     /// [`RefinedTree::follow_to`] leaves them, with the same checks; the fields are not touched (the device that
     /// holds them moves the data).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn move_layout(&mut self, shifts: &[BoxMove]) -> Result<(), String> {
         for s in shifts {
             self.move_box(s.level, s.index, s.cells)?;
@@ -413,20 +496,27 @@ impl RefinedTree {
 
     /// Move the boxes of levels `from`.. toward `target`: [`RefinedTree::follow`] or
     /// [`RefinedTree::follow_target`].
-    pub fn follow_to(&mut self, from: usize, target: FollowTarget) -> Result<bool, String> {
+    pub fn follow_to(&mut self, from: usize, target: FollowTarget) -> crate::Result<bool> {
+        self.follow_to_s(from, target).map_err(crate::Error::numerics)
+    }
+
+    fn follow_to_s(&mut self, from: usize, target: FollowTarget) -> Result<bool, String> {
         self.follow_with(from, |n| target.of(n))
     }
 
     /// Whether every level holds one box (a [`Refined`] chain).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn is_chain(&self) -> bool {
         self.levels.iter().all(|l| l.len() == 1)
     }
 
     /// Box (l, i)'s time history: its parent's state at the previous parent time.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn older(&self, l: usize, i: usize) -> Option<&[f64]> {
         self.levels[l][i].older.as_deref()
     }
 
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn set_older(&mut self, l: usize, i: usize, v: Option<Vec<f64>>) {
         self.levels[l][i].older = v;
     }
@@ -434,6 +524,7 @@ impl RefinedTree {
     /// Make the boxes of levels ≥ 1 match `layout` (per level: points per side, centre, parent), keeping the
     /// boxes that already match and creating the others empty (for restoring a checkpoint whose boxes moved
     /// or merged; the caller fills the fields).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn set_layout(&mut self, layout: &[Vec<(usize, [f64; 3], usize)>]) -> Result<(), String> {
         if layout.len() != self.levels.len() || layout[0].len() != 1 {
             return Err("checkpoint: the levels differ from the run file".into());
@@ -575,23 +666,10 @@ impl RefinedTree {
         let p = na.parent;
         let (hc, st) = (na.grid.h(), na.grid.raw().len() / na.grid.n().pow(3));
         let (pnode, hp) = (&self.levels[l - 1][p], self.levels[l - 1][p].grid.h());
-        let (lo, hi): ([f64; 3], [f64; 3]) = (
-            std::array::from_fn(|k| (na.origin[k] - na.half_width()).min(nb.origin[k] - nb.half_width())),
-            std::array::from_fn(|k| (na.origin[k] + na.half_width()).max(nb.origin[k] + nb.half_width())),
-        );
-        // centre on the parent's grid, half-width a multiple of 2 hc (n ≡ 1 mod 4) covering both
-        let origin: [f64; 3] = std::array::from_fn(|k| pnode.origin[k] + ((0.5 * (lo[k] + hi[k]) - pnode.origin[k]) / hp).round() * hp);
-        // large enough for both boxes at any orientation about the new centre: the boxes merge while their
-        // black holes orbit, and a cube that only just covers them on a diagonal is too small a quarter orbit
-        // later, when the same separation lies along an axis (R1 with wide boxes, 14 Dec 2026)
-        let reach = |n: &Node| {
-            let d = (0..3).map(|k| (n.origin[k] - origin[k]).powi(2)).sum::<f64>().sqrt();
-            d + n.half_width()
-        };
-        let cover = (0..3).map(|k| (hi[k] - origin[k]).max(origin[k] - lo[k])).fold(0.0f64, f64::max);
-        let need = cover.max(reach(na)).max(reach(nb));
-        let half = (need / (2.0 * hc) - 1e-9).ceil() * 2.0 * hc;
-        let n = (2.0 * half / hc).round() as usize + 1;
+        let cube = Cube::of(na).merged(&Cube::of(nb), pnode.origin, hp);
+        let (n, origin) = (cube.n, cube.origin);
+        // (as `merged` computes it: a multiple of 2 hc)
+        let half = (n - 1) as f64 / 2.0 * hc;
         let d: [f64; 3] = std::array::from_fn(|k| origin[k] - pnode.origin[k]);
         if !fits(half, d, pnode.half_width(), hp) {
             return Err(format!("level {l}: merged box (half-width {half}) does not fit its parent: enlarge level {}", l - 1));

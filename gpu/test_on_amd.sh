@@ -54,9 +54,9 @@ fi
 if command -v rocminfo >/dev/null; then
     rocminfo | grep -E "Marketing Name|^ *Name: +gfx" | head -6
     arch=$(rocminfo | grep -o -m1 "gfx[0-9a-f]*" || true)
-    [ -n "$arch" ] && export NR_HIP_ARCH="${NR_HIP_ARCH:-$arch}"
+    [ -n "$arch" ] && export ROEMER_HIP_ARCH="${ROEMER_HIP_ARCH:-$arch}"
 fi
-echo "target architecture: ${NR_HIP_ARCH:-default of the current device}"
+echo "target architecture: ${ROEMER_HIP_ARCH:-default of the current device}"
 
 step "Rust"
 if ! command -v cargo >/dev/null; then

@@ -1,0 +1,35 @@
+waves ref 0.03 800 666 2 plain
+waves ref 0.03 800 666 2 shifted
+collapsing dg gowdy-collapsing 8 z4c 0.05 1 0.25 1000 specified
+collapsing dg gowdy-collapsing 8 ccz4 0.05 1 0.25 1000 specified
+stars st compact-BS1
+stars st compact-BS2
+stars st compact-BS3
+stars st compact-PS1
+stars st compact-PS2
+stars st compact-PS3
+waves ref 0.04 800 374 2 plain
+waves ref 0.04 800 374 2 shifted
+waves dg gauge-wave-0.03 8 z4c 0.02 0 0.25 666 puncture-ch every=2
+waves dg shifted-gauge-wave-0.03 8 z4c 0.02 0 0.25 666 puncture-ch every=2
+collapsing dg gowdy-collapsing 6 z4c 0.05 1 0.25 1000 specified
+collapsing dg gowdy-collapsing 6 ccz4 0.05 1 0.25 1000 specified
+waves dg gauge-wave-0.04 8 z4c 0.02 0 0.25 374 puncture-ch every=2
+waves dg shifted-gauge-wave-0.04 8 z4c 0.02 0 0.25 374 puncture-ch every=2
+waves ref 0.03 400 666 2 plain
+waves ref 0.03 400 666 2 shifted
+waves ref 0.04 400 374 2 plain
+waves ref 0.04 400 374 2 shifted
+waves dg gauge-wave-0.03 4 z4c 0.02 0 0.25 666 puncture-ch every=2
+waves dg shifted-gauge-wave-0.03 4 z4c 0.02 0 0.25 666 puncture-ch every=2
+stars st mini-II
+stars st massive-I
+stars st massive-II
+stars st solitonic-I
+stars st solitonic-II
+stars st PS00
+stars st PS0
+collapsing dg gowdy-collapsing 3 z4c 0.05 1 0.25 1000 specified
+collapsing dg gowdy-collapsing 3 ccz4 0.05 1 0.25 1000 specified
+waves dg gauge-wave-0.04 4 z4c 0.02 0 0.25 374 puncture-ch every=2
+waves dg shifted-gauge-wave-0.04 4 z4c 0.02 0 0.25 374 puncture-ch every=2

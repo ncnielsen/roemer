@@ -1,0 +1,527 @@
+default  gh   [device] kind: text = "cpu"
+default  gh   [evolution.gh] exponent: num = 0.5
+default  gh   [evolution.gh] gamma0: num = 0.0
+default  gh   [evolution.gh] gauge_source: text = "initial"
+default  gh   [evolution.gh] mu_l: num = 0.0
+default  gh   [evolution.gh] mu_s: num = 0.0
+default  gh   [evolution.gh] shift_term: boolean = false
+default  gh   [evolution] courant: num = 0.25
+default  gh   [evolution] dissipation: num = default_dissipation
+default  gh   [evolution] t_end: num = required
+default  gh   [excision] buffer: num = 0.75
+default  gh   [excision] from_horizon: boolean = false
+default  gh   [excision] radius: num = required
+default  gh   [excision] scheme: text = "copy"
+default  gh   [grid] boundary: text = "radiative"
+default  gh   [grid] centre: vec3 = [0, 0, 0]
+default  gh   [grid] follow: boolean = false
+default  gh   [grid] levels: num = 1.0
+default  gh   [grid] points: num = required
+default  gh   [grid] spacing: num = required
+default  gh   [initial_data] amplitude: num = required
+default  gh   [initial_data] kind: text = ""
+default  gh   [initial_data] mass: num = required
+default  gh   [initial_data] position: vec3 = [0, 0, 0]
+default  gh   [initial_data] spin: num = 0.0
+default  gh   [initial_data] velocity: vec3 = [0, 0, 0]
+default  gh   [observe] every: num = required
+default  gh   [observe] kind: text = ""
+default  main [cosmology] hubble_courant: num = 0.01
+default  main [cosmology] mu_l: num = 4.0
+default  main [device] memory_budget_gb: num = required
+default  main [evolution.damping] kappa1: num = d.kappa1
+default  main [evolution.damping] kappa2: num = d.kappa2
+default  main [evolution] courant: num = 0.25
+default  main [evolution] dissipation: num = 0.1
+default  main [evolution] dissipation_shift_weight: num = 0.0
+default  main [evolution] dissipation_weight: text = "one"
+default  main [evolution] formulation: text = "z4c"
+default  main [evolution] t_end: num = required
+default  main [fluid.atmosphere.profile] power: num = required
+default  main [fluid.atmosphere.profile] r0: num = required
+default  main [fluid.atmosphere] rho_atm: num = required
+default  main [fluid.atmosphere] temperature_power: num = required
+default  main [fluid.atmosphere] threshold: num = d.threshold
+default  main [fluid.eos] atm_temperature: num = 0.01
+default  main [fluid.eos] atm_ye: num = required
+default  main [fluid.eos] cold_temperature: num = 0.01
+default  main [fluid.eos] k0: num = required
+default  main [fluid.eos] kind: text = ""
+default  main [fluid.eos] table: text = ""
+default  main [fluid] excision_lapse: num = required
+default  main [fluid] gamma_th: num = 1.75
+default  main [fluid] n_s: num = 2.0
+default  main [fluid] p_cut: num = 0.04
+default  main [fluid] w_max: num = 10.0
+default  main [gauge] eta: num = DEFAULT_ETA
+default  main [gauge] initial: text = ""
+default  main [gauge] lapse: text = "1+log"
+default  main [gauge] shift: text = "gamma-driver"
+default  main [grid.adaptive] buffer: int = 2
+default  main [grid.adaptive] criterion: text = "chi_gradient"
+default  main [grid.adaptive] efficiency: num = 0.7
+default  main [grid.adaptive] every: int = 4
+default  main [grid.adaptive] max_box: int = 0
+default  main [grid.adaptive] max_boxes: int = 8
+default  main [grid.adaptive] min_box: int = 9
+default  main [grid.adaptive] threshold: num = 0.02
+default  main [grid.chains] common_points: int = grid.points
+default  main [grid.chains] from: int = required
+default  main [grid.chains] points: int = grid.points
+default  main [grid] boundary: text = "radiative"
+default  main [grid] centre: vec3 = [0, 0, 0]
+default  main [grid] follow_from: int = 1
+default  main [grid] levels: int = 1
+default  main [grid] points: int = required
+default  main [grid] spacing: num = required
+default  main [initial_data.puncture] mass: num = required
+default  main [initial_data.puncture] momentum: vec3 = [0, 0, 0]
+default  main [initial_data.puncture] position: vec3 = [0, 0, 0]
+default  main [initial_data.puncture] spin: vec3 = [0, 0, 0]
+default  main [initial_data.star] central_amplitude: num = required
+default  main [initial_data.star] central_potential: num = required
+default  main [initial_data.star] dr: num = 1e-3
+default  main [initial_data.star] frequency: num = required
+default  main [initial_data.star] gamma: num = 2.0
+default  main [initial_data.star] k: num = 100.0
+default  main [initial_data.star] phase: num = 0.0
+default  main [initial_data.star] position: vec3 = [0, 0, 0]
+default  main [initial_data.star] rho_c: num = required
+default  main [initial_data.star] superposition: text = if stars.len() == 2 { "adjusted" } else { "plain" }
+default  main [initial_data.star] velocity: vec3 = [0, 0, 0]
+default  main [initial_data.star_centre] position: vec3 = [0, 0, 0]
+default  main [initial_data] a_zeta: num = required
+default  main [initial_data] amplitude: num = required
+default  main [initial_data] dr: num = 1e-3
+default  main [initial_data] eos_tolerance: num = 0.01
+default  main [initial_data] file: text = ""
+default  main [initial_data] gamma: num = 0.0
+default  main [initial_data] gamma: num = 2.0
+default  main [initial_data] h0: num = required
+default  main [initial_data] initial_gauge: text = kind
+default  main [initial_data] k: num = 100.0
+default  main [initial_data] k_star: num = required
+default  main [initial_data] kappa: num = 1.0
+default  main [initial_data] kind: text = ""
+default  main [initial_data] lambda: num = required
+default  main [initial_data] lapse_at_puncture: num = 0.0
+default  main [initial_data] n_a: int = d.n_a
+default  main [initial_data] n_b: int = d.n_b
+default  main [initial_data] n_phi: int = d.n_phi
+default  main [initial_data] omega: vec3 = [0, 0, 0]
+default  main [initial_data] potential: text = "mini"
+default  main [initial_data] pressure_factor: num = 1.0
+default  main [initial_data] radial_velocity: num = 0.0
+default  main [initial_data] rho_atm: num = 1e-10
+default  main [initial_data] rho_c: num = required
+default  main [initial_data] sigma0: num = required
+default  main [initial_data] sigma: num = 0.05
+default  main [initial_data] solver: text = "finite-difference"
+default  main [initial_data] tolerance: num = 1e-10
+default  main [initial_data] width: num = required
+default  main [observe] every: num = 1.0
+default  main [observe] kind: text = ""
+default  sgb  [device] kind: text = "cpu"
+default  sgb  [evolution.sgb] a_hat: num = d.a_hat
+default  sgb  [evolution.sgb] a_tilde: num = d.a_tilde
+default  sgb  [evolution.sgb] kappa: num = -1.0 / hole.mass
+default  sgb  [evolution.sgb] lambda: num = required
+default  sgb  [evolution.sgb] shift_term: boolean = true
+default  sgb  [excision] radius: num = required
+default  sgb  [grid] levels: num = 1.0
+default  sgb  [grid] points: num = required
+default  sgb  [initial_data] kind: text = ""
+default  sgb  [initial_data] mass: num = required
+default  sgb  [initial_data] spin: num = 0.0
+default  sgb  [observe] every: num = required
+default  sgb  [observe] kind: text = ""
+key      gh   [device] block_points
+key      gh   [device] computers
+key      gh   [device] gpus
+key      gh   [device] kind
+key      gh   [device] machine
+key      gh   [evolution.gh] exponent
+key      gh   [evolution.gh] gamma0
+key      gh   [evolution.gh] gauge_source
+key      gh   [evolution.gh] mu_l
+key      gh   [evolution.gh] mu_s
+key      gh   [evolution.gh] shift_term
+key      gh   [evolution] courant
+key      gh   [evolution] dissipation
+key      gh   [evolution] formulation
+key      gh   [evolution] gh
+key      gh   [evolution] t_end
+key      gh   [excision] buffer
+key      gh   [excision] from_horizon
+key      gh   [excision] radius
+key      gh   [excision] scheme
+key      gh   [grid] boundary
+key      gh   [grid] centre
+key      gh   [grid] follow
+key      gh   [grid] levels
+key      gh   [grid] points
+key      gh   [grid] spacing
+key      gh   [initial_data] amplitude
+key      gh   [initial_data] kind
+key      gh   [initial_data] mass
+key      gh   [initial_data] position
+key      gh   [initial_data] spin
+key      gh   [initial_data] velocity
+key      gh   [observe] every
+key      gh   [observe] kind
+key      gh   [run file] device
+key      gh   [run file] evolution
+key      gh   [run file] excision
+key      gh   [run file] format
+key      gh   [run file] grid
+key      gh   [run file] initial_data
+key      gh   [run file] observe
+key      main [[observe]] adm.n_theta: Integer
+key      main [[observe]] adm.radius: Number
+key      main [[observe]] constraints.level: Integer
+key      main [[observe]] constraints.r_in: Number
+key      main [[observe]] constraints.r_out: Number
+key      main [[observe]] fields.fields: Texts
+key      main [[observe]] fields.levels: AllOrIntegers
+key      main [[observe]] fields.plane: Text
+key      main [[observe]] fields.plane_at: Number
+key      main [[observe]] fields.precision: Text
+key      main [[observe]] fields.stride: Integer
+key      main [[observe]] horizon.centre: Vec3
+key      main [[observe]] horizon.fast_below_lapse: Number
+key      main [[observe]] horizon.fast_every: Number
+key      main [[observe]] horizon.l_max: Integer
+key      main [[observe]] horizon.level: Integer
+key      main [[observe]] horizon.max_separation: Number
+key      main [[observe]] horizon.puncture: Integer
+key      main [[observe]] horizon.r0: Number
+key      main [[observe]] horizon.retry_shrink: Number
+key      main [[observe]] psi4.n_theta: Integer
+key      main [[observe]] psi4.radius: Number
+key      main [[observe]] tracers.box_max: Vec3
+key      main [[observe]] tracers.box_min: Vec3
+key      main [[observe]] tracers.count: Integer
+key      main [[observe]] tracers.integrate_every: Integer
+key      main [[observe]] tracers.placement: Text
+key      main [[observe]] tracers.points: IntegerOrVec3
+key      main [[observe]] tracers.positions: Vec3s
+key      main [[observe]] tracers.rho_min: Number
+key      main [[observe]] tracers.unbound: Text
+key      main [[observe]] waves.l_max: Integer
+key      main [[observe]] waves.n_theta: Integer
+key      main [[observe]] waves.radii: Numbers
+key      main [checkpoint] keep_last
+key      main [device] block_points
+key      main [device] computers
+key      main [device] gpus
+key      main [device] kind
+key      main [device] machine
+key      main [device] memory_budget_gb
+key      main [device] ram_expansion
+key      main [evolution.damping] divide_by_lapse
+key      main [evolution.damping] kappa1
+key      main [evolution.damping] kappa2
+key      main [evolution] courant
+key      main [evolution] cowling
+key      main [evolution] damping
+key      main [evolution] dissipation
+key      main [evolution] dissipation_shift_weight
+key      main [evolution] dissipation_weight
+key      main [evolution] formulation
+key      main [evolution] impose_algebraic_constraints
+key      main [evolution] ricci_gamma
+key      main [evolution] t_end
+key      main [fluid.atmosphere.profile] power
+key      main [fluid.atmosphere.profile] r0
+key      main [fluid.atmosphere] cold_below
+key      main [fluid.atmosphere] failed_recovery
+key      main [fluid.atmosphere] pressure_floor
+key      main [fluid.atmosphere] profile
+key      main [fluid.atmosphere] reset_below
+key      main [fluid.atmosphere] rho_atm
+key      main [fluid.atmosphere] rho_floor
+key      main [fluid.atmosphere] temperature_power
+key      main [fluid.atmosphere] threshold
+key      main [fluid.eos] atm_temperature
+key      main [fluid.eos] atm_ye
+key      main [fluid.eos] cold_temperature
+key      main [fluid.eos] densities
+key      main [fluid.eos] gammas
+key      main [fluid.eos] k0
+key      main [fluid.eos] kind
+key      main [fluid.eos] table
+key      main [fluid] a_b
+key      main [fluid] a_outer
+key      main [fluid] atmosphere
+key      main [fluid] b_max
+key      main [fluid] e_mag
+key      main [fluid] eos
+key      main [fluid] excision_lapse
+key      main [fluid] gamma_th
+key      main [fluid] mhd
+key      main [fluid] n_s
+key      main [fluid] p_cut
+key      main [fluid] p_limits
+key      main [fluid] positivity
+key      main [fluid] prolongation
+key      main [fluid] reconstruction
+key      main [fluid] riemann
+key      main [fluid] w_max
+key      main [fluid] xi
+key      main [format!("{section}.card")] computer
+key      main [format!("{section}.card")] name
+key      main [format!("{section}.card")] scatter
+key      main [format!("{section}.link")] between
+key      main [format!("{section}.link")] scatter
+key      main [gauge] eta
+key      main [gauge] initial
+key      main [gauge] lapse
+key      main [gauge] shift
+key      main [grid.adaptive] buffer
+key      main [grid.adaptive] criterion
+key      main [grid.adaptive] efficiency
+key      main [grid.adaptive] every
+key      main [grid.adaptive] from
+key      main [grid.adaptive] max_box
+key      main [grid.adaptive] max_boxes
+key      main [grid.adaptive] min_box
+key      main [grid.adaptive] puncture_points
+key      main [grid.adaptive] threshold
+key      main [grid.chains] common_points
+key      main [grid.chains] from
+key      main [grid.chains] points
+key      main [grid] adaptive
+key      main [grid] boundary
+key      main [grid] centre
+key      main [grid] chains
+key      main [grid] follow
+key      main [grid] follow_from
+key      main [grid] levels
+key      main [grid] points
+key      main [grid] spacing
+key      main [initial_data.puncture] mass
+key      main [initial_data.puncture] momentum
+key      main [initial_data.puncture] position
+key      main [initial_data.puncture] spin
+key      main [initial_data.star] central_amplitude
+key      main [initial_data.star] central_potential
+key      main [initial_data.star] frequency
+key      main [initial_data.star] gamma
+key      main [initial_data.star] k
+key      main [initial_data.star] phase
+key      main [initial_data.star] position
+key      main [initial_data.star] rho_c
+key      main [initial_data.star] velocity
+key      main [initial_data.star_centre] position
+key      main [initial_data] eos
+key      main [initial_data] eos_tolerance
+key      main [initial_data] file
+key      main [initial_data] gamma
+key      main [initial_data] gamma_th
+key      main [initial_data] initial_gauge
+key      main [initial_data] k
+key      main [initial_data] kind
+key      main [initial_data] lapse_at_puncture
+key      main [initial_data] n_a
+key      main [initial_data] n_b
+key      main [initial_data] n_phi
+key      main [initial_data] omega
+key      main [initial_data] pressure_factor
+key      main [initial_data] puncture
+key      main [initial_data] radial_velocity
+key      main [initial_data] rho_atm
+key      main [initial_data] rho_c
+key      main [initial_data] solver
+key      main [initial_data] star
+key      main [initial_data] star_centre
+key      main [initial_data] tolerance
+key      main [{section}] card
+key      main [{section}] computer
+key      main [{section}] fields
+key      main [{section}] link
+key      sgb  [device] block_points
+key      sgb  [device] computers
+key      sgb  [device] gpus
+key      sgb  [device] kind
+key      sgb  [device] machine
+key      sgb  [evolution.sgb] a_hat
+key      sgb  [evolution.sgb] a_tilde
+key      sgb  [evolution.sgb] kappa
+key      sgb  [evolution.sgb] lambda
+key      sgb  [evolution.sgb] shift_term
+key      sgb  [evolution] courant
+key      sgb  [evolution] dissipation
+key      sgb  [evolution] formulation
+key      sgb  [evolution] sgb
+key      sgb  [evolution] t_end
+key      sgb  [excision] radius
+key      sgb  [excision] switch_off
+key      sgb  [grid] levels
+key      sgb  [grid] points
+key      sgb  [grid] spacing
+key      sgb  [initial_data] kind
+key      sgb  [initial_data] mass
+key      sgb  [initial_data] spin
+key      sgb  [observe] every
+key      sgb  [observe] kind
+key      sgb  [run file] device
+key      sgb  [run file] evolution
+key      sgb  [run file] excision
+key      sgb  [run file] format
+key      sgb  [run file] grid
+key      sgb  [run file] initial_data
+key      sgb  [run file] observe
+piece    [[observe]] adm
+piece    [[observe]] cce_worldtube
+piece    [[observe]] constraints
+piece    [[observe]] fields
+piece    [[observe]] flrw
+piece    [[observe]] fluid
+piece    [[observe]] gw_spectrum
+piece    [[observe]] horizon
+piece    [[observe]] magnetic
+piece    [[observe]] neutrinos
+piece    [[observe]] noether
+piece    [[observe]] psi4
+piece    [[observe]] tracers
+piece    [[observe]] track
+piece    [[observe]] waves
+piece    [checkpoint]
+piece    [cosmology]
+piece    [device]
+piece    [evolution]
+piece    [fluid]
+piece    [gauge]
+piece    [grid]
+piece    [initial_data]
+piece    [initial_data] kind = boson_star
+piece    [initial_data] kind = curvature_bump
+piece    [initial_data] kind = curvature_perturbation
+piece    [initial_data] kind = flat
+piece    [initial_data] kind = flrw
+piece    [initial_data] kind = fuka
+piece    [initial_data] kind = lorene
+piece    [initial_data] kind = proca_star
+piece    [initial_data] kind = punctures
+piece    [initial_data] kind = stars
+piece    [initial_data] kind = tov
+piece    [initial_data] kind = xcts
+piece    [neutrinos]
+piece    [observe]
+registry builtin.BOSON_STAR dr: Number
+registry builtin.BOSON_STAR lambda: Number
+registry builtin.BOSON_STAR potential: Text
+registry builtin.BOSON_STAR sigma0: Number
+registry builtin.BOSON_STAR star: Tables
+registry builtin.BOSON_STAR superposition: Text
+registry builtin.CHECKPOINT keep_last: Bool
+registry builtin.DEVICE block_points: Integer
+registry builtin.DEVICE computers: Any
+registry builtin.DEVICE gpus: Any
+registry builtin.DEVICE kind: Text
+registry builtin.DEVICE machine: Any
+registry builtin.DEVICE memory_budget_gb: Number
+registry builtin.DEVICE ram_expansion: Text
+registry builtin.EVOLUTION courant: Number
+registry builtin.EVOLUTION cowling: Bool
+registry builtin.EVOLUTION damping: Table
+registry builtin.EVOLUTION dissipation: Number
+registry builtin.EVOLUTION dissipation_shift_weight: Number
+registry builtin.EVOLUTION dissipation_weight: Text
+registry builtin.EVOLUTION formulation: Text
+registry builtin.EVOLUTION impose_algebraic_constraints: Bool
+registry builtin.EVOLUTION ricci_gamma: Text
+registry builtin.EVOLUTION t_end: Number
+registry builtin.FLUID a_b: Number
+registry builtin.FLUID a_outer: Text
+registry builtin.FLUID atmosphere: Table
+registry builtin.FLUID b_max: Number
+registry builtin.FLUID e_mag: Number
+registry builtin.FLUID eos: Text
+registry builtin.FLUID excision_lapse: Number
+registry builtin.FLUID gamma_th: Number
+registry builtin.FLUID mhd: Bool
+registry builtin.FLUID n_s: Number
+registry builtin.FLUID p_cut: Number
+registry builtin.FLUID p_limits: Bool
+registry builtin.FLUID positivity: Bool
+registry builtin.FLUID reconstruction: Text
+registry builtin.FLUID riemann: Text
+registry builtin.FLUID w_max: Number
+registry builtin.FLUID xi: Number
+registry builtin.GAUGE eta: Number
+registry builtin.GAUGE initial: Text
+registry builtin.GAUGE lapse: Text
+registry builtin.GAUGE shift: Text
+registry builtin.GRID adaptive: Table
+registry builtin.GRID boundary: Text
+registry builtin.GRID centre: Vec3
+registry builtin.GRID chains: Table
+registry builtin.GRID follow: Text
+registry builtin.GRID follow_from: Integer
+registry builtin.GRID levels: Integer
+registry builtin.GRID points: Integer
+registry builtin.GRID spacing: Number
+registry builtin.ID_TABLE kind: Text
+registry builtin.LORENE file: Text
+registry builtin.LORENE star_centre: Tables
+registry builtin.OBSERVE every: Number
+registry builtin.OBSERVE kind: Text
+registry builtin.PROCA_STAR dr: Number
+registry builtin.PROCA_STAR kappa: Number
+registry builtin.PROCA_STAR star: Tables
+registry builtin.PUNCTURES n_a: Integer
+registry builtin.PUNCTURES n_b: Integer
+registry builtin.PUNCTURES n_phi: Integer
+registry builtin.PUNCTURES puncture: Tables
+registry builtin.PUNCTURES solver: Text
+registry builtin.STARS gamma: Number
+registry builtin.STARS star: Tables
+registry builtin.TOV gamma: Number
+registry builtin.TOV k: Number
+registry builtin.TOV pressure_factor: Number
+registry builtin.TOV radial_velocity: Number
+registry builtin.TOV rho_c: Number
+registry builtin.XCTS lapse_at_puncture: Number
+registry builtin.XCTS omega: Vec3
+registry builtin.XCTS puncture: Tables
+registry builtin.XCTS star: Table
+registry builtin.XCTS tolerance: Number
+registry cosmology.BUMP amplitude: Number
+registry cosmology.BUMP h0: Number
+registry cosmology.BUMP width: Number
+registry cosmology.CURVATURE a_zeta: Number
+registry cosmology.CURVATURE h0: Number
+registry cosmology.CURVATURE k_star: Number
+registry cosmology.CURVATURE seed: Integer
+registry cosmology.CURVATURE sigma: Number
+registry cosmology.FLRW h0: Number
+registry cosmology.TABLE exterior: Text
+registry cosmology.TABLE hubble_courant: Number
+registry cosmology.TABLE mu_l: Number
+registry fuka.KEYS eos_tolerance: Number
+registry fuka.KEYS file: Text
+registry fuka.KEYS gamma: Number
+registry fuka.KEYS star_centre: Tables
+registry mod.ANY amplitude: Any
+registry mod.ANY list: Any
+registry mod.ANY name: Any
+registry mod.ANY nested: Any
+registry neutrinos.KEYS closure: Any
+registry neutrinos.KEYS correction_max: Any
+registry neutrinos.KEYS diffusion_factor: Any
+registry neutrinos.KEYS initial: Any
+registry neutrinos.KEYS initial_sweeps: Any
+registry neutrinos.KEYS initial_tolerance: Any
+registry neutrinos.KEYS iterations: Any
+registry neutrinos.KEYS opacity_correction: Any
+registry neutrinos.KEYS processes: Texts
+registry neutrinos.KEYS scheme: Text
+registry neutrinos.KEYS sweeps: Any
+registry neutrinos.KEYS tolerance: Any
+registry neutrinos.KEYS weak_equilibrium: Any
+registry neutrinos.OBSERVER_KEYS n_theta: Integer
+registry neutrinos.OBSERVER_KEYS radii: Numbers
+registry observer.KEYS centre: Vec3
+registry observer.KEYS l_max: Integer
+registry observer.KEYS radius: Number

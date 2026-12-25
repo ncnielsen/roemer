@@ -106,6 +106,8 @@ pub struct Table {
     /// The specific entropy s in k_B per baryon at the nodes (processor only: isentropic stars,
     /// [`crate::hydro::eos::isentrope`]); empty if the table has none.
     entropy: Vec<f64>,
+    /// The density nodes at which μ_ν(Y_e) has no zero in the table: how many, the lowest and the highest.
+    no_root: Option<(usize, usize, usize)>,
 }
 
 impl std::fmt::Debug for Table {
@@ -207,7 +209,7 @@ impl Table {
                 }
             }
         }
-        let mut t = Self { data, nr, nt, ny, mu, source: source.to_string(), t_cold: tc.exp(), entropy: Vec::new() };
+        let mut t = Self { data, nr, nt, ny, mu, source: source.to_string(), t_cold: tc.exp(), entropy: Vec::new(), no_root: None };
         t.beta_equilibrium();
         Ok(t)
     }
@@ -662,6 +664,16 @@ impl Table {
         [(self.data[H_X0].exp(), self.data[H_XL].exp()), (self.data[H_Y0].exp(), self.data[H_YL].exp()), (self.data[H_Z0], self.data[H_ZL])]
     }
 
+    /// Whether the cold slice has densities at which the table holds no Y_e in β-equilibrium, in words: the slice (and
+    /// so a star's Y_e there) takes the nearest Y_e of the table.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub fn without_equilibrium(&self) -> Option<String> {
+        self.no_root.map(|(n, lo, hi)| {
+            let cgs = |i: usize| self.axis(0, i).exp() * DENSITY_UNIT_CGS;
+            format!("{}: no Y_e of the table is in beta-equilibrium at T = {} MeV for {n} of its {} densities, between {:.3e} and {:.3e} g/cm^3: the cold slice takes the Y_e nearest to it there", self.source, self.t_cold, self.nr, cgs(lo), cgs(hi))
+        })
+    }
+
     /// Y_e^β at every density node at T_cold (module notes).
     fn beta_equilibrium(&mut self) {
         let (nr, nt, ny) = (self.nr, self.nt, self.ny);
@@ -674,6 +686,7 @@ impl Table {
                 Some(k) if m[k] == 0.0 => zs[k],
                 Some(k) => zs[k] + m[k] / (m[k] - m[k + 1]) * (zs[k + 1] - zs[k]),
                 None => {
+                    self.no_root = Some(self.no_root.map_or((1, i, i), |(n, lo, _)| (n + 1, lo, i)));
                     let k = (0..ny).min_by(|&a, &b| m[a].abs().total_cmp(&m[b].abs())).unwrap();
                     zs[k]
                 }
@@ -1093,6 +1106,25 @@ mod tests {
             let (pm, em) = m.p_eps(rho, 1e-3, t.cold_ye(rho));
             assert!((p / pm - 1.0).abs() < 1e-3 && (t.cold_eps(rho) / em - 1.0).abs() < 1e-3, "{p} {pm}");
         }
+    }
+
+    /// Densities at which no Y_e of the table is in β-equilibrium are counted and said; the slice takes the nearest Y_e.
+    #[test]
+    fn a_table_without_equilibrium_says_so() {
+        let axes = [((1e-14f64).ln(), (1e-2f64).ln(), 13), ((1e-3f64).ln(), (100f64).ln(), 5), (0.01, 0.6, 7)];
+        let m = model::IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 };
+        let table = |low: f64| {
+            Table::from_fn(axes, 0.0, 1e-3, "synthetic", |rho, t, ye| {
+                let ((p, eps), (chi, kappa)) = (m.p_eps(rho, t, ye), m.chi_kappa(rho, t, ye));
+                NodeValues { p, eps, chi, kappa, mu_nu: if rho < low { 0.7 - ye } else { m.mu_nu(rho, ye) } }
+            })
+            .unwrap()
+        };
+        assert_eq!(table(0.0).without_equilibrium(), None);
+        let t = table(3e-12);
+        let said = t.without_equilibrium().unwrap();
+        println!("{said}");
+        assert!(said.contains("for 3 of its 13 densities") && t.cold_ye(1e-13) == 0.6, "{said}");
     }
 
     /// Brent's method finds a root to the tolerance.

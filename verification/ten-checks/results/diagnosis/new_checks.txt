@@ -1,0 +1,115 @@
+== judge_part2.py
+plain A=0.02: 2a reference: largest N/2N difference 1.8e-05 of the wave, used to T=1000 of 1000, integral 1.6e-10 -> PASS
+   rho=1: largest difference 5.384e-02 = 538.44 % of the wave, at T=1000; lapse range at the end 1.143 (reference 1.400) of the wave; gtyy-1 -0.0560 .. -0.0300
+   rho=2: largest difference 7.208e-03 = 72.08 % of the wave, at T=1000; lapse range at the end 0.990 (reference 1.400) of the wave; gtyy-1 -0.0114 .. 0.0058
+   rho=4: largest difference 3.266e-03 = 32.66 % of the wave, at T=1000; lapse range at the end 1.098 (reference 1.400) of the wave; gtyy-1 -0.0103 .. 0.0101
+   2b rho=4 32.66 % (limit 5 %) -> FAIL | 2d order 1.14 -> FAIL
+shifted A=0.02: 2a reference: largest N/2N difference 2.1e-05 of the wave, used to T=1000 of 1000, integral 3.6e-10 -> PASS
+   rho=1: largest difference 6.195e-02 = 619.54 % of the wave, at T=1000; lapse range at the end 1.303 (reference 1.400) of the wave; gtyy-1 -0.0569 .. -0.0314
+   rho=2: largest difference 7.868e-03 = 78.68 % of the wave, at T=1000; lapse range at the end 1.004 (reference 1.400) of the wave; gtyy-1 -0.0108 .. 0.0054
+   rho=4: largest difference 3.342e-03 = 33.42 % of the wave, at T=1000; lapse range at the end 1.093 (reference 1.400) of the wave; gtyy-1 -0.0103 .. 0.0099
+   2b rho=4 33.42 % (limit 5 %) -> FAIL | 2d order 1.24 -> FAIL
+plain A=0.07: 2a reference: largest N/2N difference 2.2e-07 of the wave, used to T=120 of 120, integral 4.4e-11 -> PASS
+   rho=1: largest difference 2.051e-02 = 58.59 % of the wave, at T=108; lapse range at the end 1.066 (reference 1.396) of the wave; gtyy-1 -0.0501 .. 0.0193
+   rho=2: largest difference 7.590e-03 = 21.68 % of the wave, at T=120; lapse range at the end 1.206 (reference 1.396) of the wave; gtyy-1 -0.0381 .. 0.0366
+   rho=4: largest difference 5.654e-04 = 1.62 % of the wave, at T=118; lapse range at the end 1.389 (reference 1.396) of the wave; gtyy-1 -0.0373 .. 0.0392
+   2c rho=4 1.62 % (limit 2 %) -> PASS | 2d order 3.75 -> PASS
+shifted A=0.07: 2a reference: largest N/2N difference 1.9e-07 of the wave, used to T=120 of 120, integral 8.7e-11 -> PASS
+   rho=1: largest difference 3.739e-02 = 106.82 % of the wave, at T=120; lapse range at the end 1.149 (reference 1.397) of the wave; gtyy-1 -0.0397 .. 0.0156
+   rho=2: largest difference 1.204e-02 = 34.39 % of the wave, at T=120; lapse range at the end 1.150 (reference 1.398) of the wave; gtyy-1 -0.0378 .. 0.0349
+   rho=4: largest difference 8.395e-04 = 2.40 % of the wave, at T=118; lapse range at the end 1.389 (reference 1.398) of the wave; gtyy-1 -0.0386 .. 0.0379
+   2c rho=4 2.40 % (limit 2 %) -> FAIL | 2d order 3.84 -> PASS
+
+== judge_rho8.py
+largest difference of the lapse up to T, % of the wave, rho = 1, 2, 4, 8; ratio 2:4, 4:8; order 4:8
+100 6.593 0.437 0.023 0.011 18.7 2.1 1.06
+200 38.950 2.576 0.172 0.017 15.0 9.8 3.29
+300 51.422 9.453 0.598 0.033 15.8 18.2 4.18
+400 69.011 22.902 1.318 0.088 17.4 14.9 3.90
+500 85.853 39.679 3.235 0.200 12.3 16.2 4.02
+600 119.748 43.644 5.468 0.358 8.0 15.3 3.93
+700 170.400 43.644 8.313 0.513 5.3 16.2 4.02
+800 236.097 48.594 13.920 1.006 3.5 13.8 3.79
+900 380.520 60.593 23.666 1.379 2.6 17.2 4.10
+1000 538.438 72.082 32.663 2.119 2.2 15.4 3.95
+to T=1000: 2.12 %, 1/15.4 of rho=4 -> as predicted for truncation error (at most 1/8)
+
+== judge_part3.py
+3a our Z4c, collapsing (ratio: not a verdict, another system)
+   rho=1: whole 2.197e-01 late 6.967e-03  ratio to D18 1.98 / 2.21  to T=1000
+   rho=2: whole 1.474e-02 late 4.717e-04  ratio to D18 2.37 / 2.41  to T=1000
+   rho=4: whole 9.360e-04 late 2.995e-05  ratio to D18 2.57 / 2.40  to T=1000
+   order whole 3.98 late 3.98
+   3a -> PASS
+3b, 3c D18 system, Theta damped at 2 kappa alpha
+   rho=1: whole 1.402e-01 late 4.093e-03  ratio to D18 1.26 / 1.30  to T=1000
+   rho=2: whole 7.604e-03 late 2.572e-04  ratio to D18 1.22 / 1.31  to T=1000
+   rho=4: whole 4.339e-04 late 1.686e-05  ratio to D18 1.19 / 1.35  to T=1000
+   order whole 4.13 late 3.93
+   3b -> PASS  3c -> PASS
+3d D18 system, Theta damped at kappa alpha as printed (reported)
+   rho=1: whole 1.555e-01 late 5.105e-03  ratio to D18 1.40 / 1.62  to T=1000
+   rho=2: whole 8.494e-03 late 3.250e-04  ratio to D18 1.36 / 1.66  to T=1000
+   rho=4: whole 4.868e-04 late 2.060e-05  ratio to D18 1.34 / 1.65  to T=1000
+   order whole 4.13 late 3.98
+3e D18 system, gauge wave 0.1
+   rho=1 T=50: 1.970e-01, D18 2.410e-01, ratio 0.82 (no mark)
+   rho=1 T=100: 3.452e-01, D18 3.930e-01, ratio 0.88 (no mark)
+   rho=1: error above 1 or last output at T=158, asked 145 -> PASS # crash: non-finite at T = 248
+   rho=2 T=50: 1.258e-02, D18 1.540e-02, ratio 0.82 PASS
+   rho=2 T=100: 1.243e-01, D18 1.420e-01, ratio 0.88 (no mark)
+   rho=2: error above 1 or last output at T=215, asked 190 -> PASS # crash: non-finite at T = 219
+   rho=4 T=50: 7.854e-04, D18 1.020e-03, ratio 0.77 PASS
+   rho=4 T=100: 7.809e-03, D18 9.820e-03, ratio 0.80 PASS
+   rho=4: error above 1 or last output at T=335, asked 300 -> PASS # crash: non-finite at T = 369
+3g, 3h, 3i expanding Gowdy with kappa/alpha (t = T + 1)
+   z4c rho=1: relative error above 1 or last output at t=37; last output t=37 3h asked 18 -> PASS
+   z4c rho=2: relative error above 1 or last output at t=37; last output t=37 3h asked 23 -> PASS
+   z4c rho=4: relative error above 1 or last output at t=38; last output t=38 3h asked 24 -> PASS
+   z4c: 3g order at t=5 3.97 PASS
+   ccz4 rho=1: relative error above 1 or last output at t=33; last output t=33 3h asked 36 -> FAIL
+   ccz4 rho=2: relative error above 1 or last output at t=30; last output t=30 3h asked 23 -> PASS
+      3i t=5: 9.716e-03, D18 6.320e-03, ratio 1.54 -> PASS
+      3i t=10: 4.329e+00, D18 2.960e+00, ratio 1.46 -> PASS
+   ccz4 rho=4: relative error above 1 or last output at t=35; last output t=35 3h asked 25 -> PASS
+      3i t=5: 6.228e-04, D18 3.880e-04, ratio 1.61 -> PASS
+      3i t=10: 2.949e-01, D18 2.310e-01, ratio 1.28 -> PASS
+   ccz4: 3g order at t=5 3.96 PASS
+   d18 rho=1: relative error above 1 or last output at t=17; last output t=21 
+   d18 rho=2: relative error above 1 or last output at t=25; last output t=25 
+      3i t=5: 1.411e-02, D18 9.220e-03, ratio 1.53 -> PASS
+      3i t=10: 1.392e+01, D18 8.950e+00, ratio 1.56 -> PASS
+   d18 rho=4: relative error above 1 or last output at t=30; last output t=30 
+      3i t=5: 9.082e-04, D18 5.670e-04, ratio 1.60 -> PASS
+      3i t=10: 9.747e-01, D18 6.280e-01, ratio 1.55 -> PASS
+   d18: 3g order at t=5 3.96 (no mark)
+
+== judge_damping.py
+hole kappa1=0.1: to t=20, finite True; H_rms at the end 6.574e-02 plain, 6.906e-02 divided; ratio at the outputs 0.938 (t=5) .. 1.099 (t=1)
+   horizon plain first [0.0, nan, nan, nan, nan, nan] last [20.0, 0.9988047, 1.191677, 0.0035093, 1.39909e-06, -1.399098e-06]
+   horizon divided first [0.0, nan, nan, nan, nan, nan] last [20.0, 0.9990952, 1.192123, 0.003465565, 1.032666e-06, -1.032652e-06]
+   -> PASS
+star kappa1=0.1: to t=200, finite True; H_rms at the end 3.374e-04 plain, 2.790e-04 divided; ratio at the outputs 0.764 (t=180) .. 1.252 (t=100)
+   largest change of the central density 1.5902e-01 plain, 1.5605e-01 divided, ratio 0.981
+   -> PASS
+hole kappa1=0.02: to t=20, finite True; H_rms at the end 6.242e-02 plain, 6.385e-02 divided; ratio at the outputs 0.987 (t=6) .. 1.030 (t=2)
+   horizon plain first [0.0, nan, nan, nan, nan, nan] last [20.0, 0.9982015, 1.190386, 0.003580815, 2.485335e-06, -2.485354e-06]
+   horizon divided first [0.0, nan, nan, nan, nan, nan] last [20.0, 0.9983419, 1.190573, 0.003560908, 2.447675e-06, -2.447674e-06]
+   -> PASS
+star kappa1=0.02: to t=200, finite True; H_rms at the end 1.678e-04 plain, 1.813e-04 divided; ratio at the outputs 0.993 (t=10) .. 2.121 (t=130)
+   largest change of the central density 1.5539e-01 plain, 1.5364e-01 divided, ratio 0.989
+   -> PASS
+
+== judge_rho8.py, shifted (marks 4a, 4b)
+largest difference of the lapse up to T, % of the wave, rho = 1, 2, 4, 8; ratio 2:4, 4:8; order 4:8
+100 7.196 0.463 0.027 0.015 16.9 1.8 0.87
+200 41.563 2.834 0.182 0.019 15.5 9.8 3.30
+300 55.237 9.949 0.604 0.031 16.5 19.2 4.26
+400 78.887 23.533 1.341 0.083 17.6 16.1 4.01
+500 108.086 41.044 3.330 0.197 12.3 16.9 4.08
+600 144.911 43.496 5.674 0.356 7.7 15.9 3.99
+700 209.155 43.496 8.227 0.529 5.3 15.5 3.96
+800 286.320 53.787 14.772 1.053 3.6 14.0 3.81
+900 394.351 64.823 24.339 1.431 2.7 17.0 4.09
+1000 619.538 78.678 33.419 2.216 2.4 15.1 3.91
+4a to T=1000: 2.22 % (mark 5 %) -> PASS | 4b order 3.91 (mark 3.5 to 4.5) -> PASS

@@ -19,7 +19,7 @@
 //! ψ ≈ 1 + M/2r.
 
 use crate::spacetime::boundary::coord;
-use crate::initial_data::poisson::{solve_free_space, PoissonMethod};
+use crate::initial_data::poisson::{solve_free_space, PoissonMethod, RESIDUAL_ACCEPTED};
 use std::f64::consts::PI;
 
 /// Result of the time-symmetric Hamiltonian-constraint solve.
@@ -35,24 +35,40 @@ pub struct TimeSymmetricData {
     pub last_change: f64,
 }
 
+impl TimeSymmetricData {
+    /// The data, if the fixed-point iteration reached `tol`.
+    pub fn converged(self, tol: f64) -> Result<Self, String> {
+        reached(self.last_change, tol, self.iterations).map(|_| self)
+    }
+}
+
+/// An error when a fixed-point iteration for ψ stopped above its tolerance.
+fn reached(last_change: f64, tol: f64, iterations: usize) -> Result<(), String> {
+    match last_change <= tol {
+        true => Ok(()),
+        false => Err(format!("the constraint solve did not converge: after {iterations} iterations ψ still changes by {last_change:e} (tolerance {tol:e})")),
+    }
+}
+
 /// Solve ∇²ψ = −2π ψ⁻³ ρ̄ for a conformal energy density `rho_bar` on the
-/// n³ grid (grid-centred coordinates, spacing h). `method` solves each linear step.
-pub fn solve_time_symmetric(rho_bar: &[f64], n: usize, h: f64, tol: f64, max_iter: usize, method: PoissonMethod) -> TimeSymmetricData {
+/// n³ grid (grid-centred coordinates, spacing h). `method` solves each linear step; one that does not reach
+/// [`RESIDUAL_ACCEPTED`] is an error. Whether the iteration over ψ reached `tol`: [`TimeSymmetricData::converged`].
+pub fn solve_time_symmetric(rho_bar: &[f64], n: usize, h: f64, tol: f64, max_iter: usize, method: PoissonMethod) -> Result<TimeSymmetricData, String> {
     assert_eq!(rho_bar.len(), n * n * n);
     let mut psi = vec![1.0; rho_bar.len()];
     let mut iterations = 0;
     let mut change = f64::INFINITY;
     while iterations < max_iter && change > tol {
         let f: Vec<f64> = rho_bar.iter().zip(&psi).map(|(r, p)| -2.0 * PI * r / (p * p * p)).collect();
-        let sol = solve_free_space(&f, n, h, 1e-13, 20_000, method);
-        let new: Vec<f64> = sol.phi.iter().map(|u| 1.0 + u).collect();
+        let phi = solve_free_space(&f, n, h, 1e-13, 20_000, method).reached(RESIDUAL_ACCEPTED)?;
+        let new: Vec<f64> = phi.iter().map(|u| 1.0 + u).collect();
         change = new.iter().zip(&psi).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
         psi = new;
         iterations += 1;
     }
     let h3 = h * h * h;
     let adm_mass = rho_bar.iter().zip(&psi).map(|(r, p)| r / (p * p * p)).sum::<f64>() * h3;
-    TimeSymmetricData { psi, adm_mass, iterations, last_change: change }
+    Ok(TimeSymmetricData { psi, adm_mass, iterations, last_change: change })
 }
 
 /// Conformal energy density ρ̄ = (Ē² + B̄²)/8π of conformal fields on the grid.
@@ -101,6 +117,15 @@ pub struct MomentumData {
     pub a_bar: Vec<[f64; 6]>,
     pub adm_mass: f64,
     pub iterations: usize,
+    /// The last max |ψ_{k+1} − ψ_k|: above the tolerance when the iteration stopped at its largest number.
+    pub last_change: f64,
+}
+
+impl MomentumData {
+    /// The data, if the fixed-point iteration reached `tol`.
+    pub fn converged(self, tol: f64) -> Result<Self, String> {
+        reached(self.last_change, tol, self.iterations).map(|_| self)
+    }
 }
 
 /// Conformally flat, maximal-slice (K = 0) Einstein–Maxwell data for
@@ -113,8 +138,8 @@ pub struct MomentumData {
 /// ```
 /// solved as W = V − ¼∇U with ∇²V^i = 8πS̄^i and ∇²U = ∂_iV^i. Then the
 /// Hamiltonian constraint ∇²ψ = −2πψ⁻³ρ̄ − ⅛ψ⁻⁷ Ā_ij Ā^ij is solved by
-/// fixed-point iteration. `method` solves the linear Poisson problems; the
-/// results recorded with it pass [`PoissonMethod::ConjugateGradient`] (its frozen results).
+/// fixed-point iteration. `method` solves the linear Poisson problems; one that does not
+/// reach [`RESIDUAL_ACCEPTED`] is an error. Whether the iteration over ψ reached `tol`: [`MomentumData::converged`].
 pub fn solve_with_momentum(
     n: usize,
     h: f64,
@@ -122,14 +147,13 @@ pub fn solve_with_momentum(
     tol: f64,
     max_iter: usize,
     method: PoissonMethod,
-) -> MomentumData {
-    let poisson = |f: &[f64]| Ok::<_, std::convert::Infallible>(solve_free_space(f, n, h, 1e-13, 20_000, method).phi);
-    solve_with_momentum_using(n, h, em, tol, max_iter, poisson).unwrap_or_else(|e| match e {})
+) -> Result<MomentumData, String> {
+    solve_with_momentum_using(n, h, em, tol, max_iter, |f| solve_free_space(f, n, h, 1e-13, 20_000, method).reached(RESIDUAL_ACCEPTED))
 }
 
 /// [`solve_with_momentum`] with the free-space Poisson solves (∇²φ = f, f on all n³ points, φ
 /// returned) done by `poisson`, for example on the GPU (crate `numerical-relativity-gpu`). Everything else is computed here, on the processor; the first error of
-/// `poisson` is returned.
+/// `poisson` is returned (it looks at the solve's residual itself: [`crate::initial_data::poisson::PoissonSolution::reached`]).
 pub fn solve_with_momentum_using<E>(
     n: usize,
     h: f64,
@@ -220,7 +244,7 @@ pub fn solve_with_momentum_using<E>(
     }
     // M = −(1/2π)∮∂_rψ = −(1/2π)∫∇²ψ
     let adm_mass = (0..npts).map(|p| 2.0 * PI * rho_bar[p] / psi[p].powi(3) + a2[p] / (8.0 * psi[p].powi(7))).sum::<f64>() * h * h * h / (2.0 * PI);
-    Ok(MomentumData { psi, a_bar, adm_mass, iterations })
+    Ok(MomentumData { psi, a_bar, adm_mass, iterations, last_change: change })
 }
 
 #[cfg(test)]
@@ -246,7 +270,7 @@ mod tests {
         let h = 2.0 * half / (n - 1) as f64;
         let em = pulse(amp, s);
         let rho_bar = conformal_energy_density(n, h, em);
-        let data = solve_time_symmetric(&rho_bar, n, h, 1e-13, 100, PoissonMethod::default());
+        let data = solve_time_symmetric(&rho_bar, n, h, 1e-13, 100, PoissonMethod::default()).unwrap();
         let psi = data.psi.clone();
         let idx = |x: [f64; 3]| {
             let i = |c: f64| ((c / h) + 0.5 * (n as f64 - 1.0)).round() as usize;
@@ -311,7 +335,7 @@ mod tests {
         let h = 2.0 * half / (n - 1) as f64;
         for amp in [0.3, 0.01] {
             let rho_bar = conformal_energy_density(n, h, pulse(amp, s));
-            let data = solve_time_symmetric(&rho_bar, n, h, 1e-13, 100, PoissonMethod::default());
+            let data = solve_time_symmetric(&rho_bar, n, h, 1e-13, 100, PoissonMethod::default()).unwrap();
             let m = data.adm_mass;
             let int_rho: f64 = rho_bar.iter().sum::<f64>() * h * h * h;
             // ψ on the x-axis at r = 5
@@ -338,6 +362,35 @@ mod tests {
         }
     }
 
+    /// An iteration stopped at its largest number is not taken for a solution.
+    #[test]
+    fn a_solve_that_did_not_converge_says_so() {
+        let solve = |most: usize| solve_with_momentum(17, 0.75, moving_pulse(0.3, 1.0), 1e-10, most, PoissonMethod::default()).unwrap();
+        assert!(solve(100).converged(1e-10).is_ok());
+        let e = solve(2).converged(1e-10).unwrap_err();
+        assert!(e.contains("after 2 iterations"), "{e}");
+    }
+
+    /// A linear solve that does not converge ends the constraint solve with its reason. A field that is not a number at
+    /// one point used to go through: the largest change of ψ, a maximum that passes over NaN, was 0, which counted as
+    /// converged.
+    #[test]
+    fn a_linear_solve_that_fails_ends_the_constraint_solve() {
+        let em = |x: [f64; 3]| if x == [0.0; 3] { ([f64::NAN; 3], [0.0; 3]) } else { moving_pulse(0.3, 1.0)(x) };
+        let e = solve_with_momentum(17, 0.75, em, 1e-10, 100, PoissonMethod::default()).unwrap_err();
+        assert!(e.contains("relative residual of NaN"), "{e}");
+        let rho = conformal_energy_density(17, 0.75, em);
+        let e = solve_time_symmetric(&rho, 17, 0.75, 1e-10, 100, PoissonMethod::default()).unwrap_err();
+        assert!(e.contains("relative residual of NaN"), "{e}");
+        // stopped at its largest number of iterations
+        let few = |f: &[f64]| solve_free_space(f, 17, 0.75, 1e-13, 3, PoissonMethod::ConjugateGradient).reached(RESIDUAL_ACCEPTED);
+        let e = solve_with_momentum_using(17, 0.75, moving_pulse(0.3, 1.0), 1e-10, 100, few).unwrap_err();
+        assert!(e.contains("stopped after 3 iterations"), "{e}");
+        let rho = conformal_energy_density(17, 0.75, moving_pulse(0.3, 1.0));
+        let d = solve_time_symmetric(&rho, 17, 0.75, 1e-10, 1, PoissonMethod::default()).unwrap();
+        assert!(d.converged(1e-10).unwrap_err().contains("after 1 iterations"));
+    }
+
     /// Test I3: data with momentum satisfies both constraints. The
     /// conformal momentum constraint ∂_jĀ^ij − 8πS̄^i and the Hamiltonian
     /// residual (Z4c Θ̇) both converge with resolution in |x| ≤ 2.
@@ -347,7 +400,7 @@ mod tests {
         let check = |n: usize| {
             let h = 2.0 * half / (n - 1) as f64;
             let em = moving_pulse(amp, s);
-            let d = solve_with_momentum(n, h, em, 1e-13, 100, PoissonMethod::default());
+            let d = solve_with_momentum(n, h, em, 1e-13, 100, PoissonMethod::default()).unwrap();
             // Momentum residual (flat, conformal)
             let (mut mom, mut cnt) = (0.0, 0usize);
             let comp = |c: usize| -> Vec<f64> { d.a_bar.iter().map(|a| a[c]).collect() };
@@ -425,7 +478,7 @@ mod tests {
         let rel = |amp: f64| {
             let em = pulse(amp, s);
             let rho_bar = conformal_energy_density(n, h, em);
-            let data = solve_time_symmetric(&rho_bar, n, h, 1e-14, 100, PoissonMethod::default());
+            let data = solve_time_symmetric(&rho_bar, n, h, 1e-14, 100, PoissonMethod::default()).unwrap();
             let mut lin = LinearGrid::new(n, h, LinearBoundary::Sommerfeld);
             lin.fill(|x| {
                 let (e, _) = em(x);
@@ -520,7 +573,7 @@ mod tests {
         let steps = (t_end / dt).round() as usize;
         // nonlinear
         let rho_bar = conformal_energy_density(n, h, em);
-        let data = solve_time_symmetric(&rho_bar, n, h, 1e-14, 100, PoissonMethod::default());
+        let data = solve_time_symmetric(&rho_bar, n, h, 1e-14, 100, PoissonMethod::default()).unwrap();
         let psi = data.psi.clone();
         let idx = move |x: [f64; 3]| {
             let i = |c: f64| ((c / h) + 0.5 * (n as f64 - 1.0)).round() as usize;

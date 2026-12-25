@@ -5,9 +5,10 @@
 //! - **The text:** every variant holds its whole message, and `Display` prints exactly it (outputs' `result`
 //!   attributes and logs depend on that).
 //! - **Kinds by origin:** the run loop, the run-file reader, the registry, the checkpoint code, the initial-data
-//!   solvers and the GPU backend say what kind their errors are. Code that returns `String` converts through
-//!   [`Error::Other`] (`From<String>`), and an [`Error`] passed through such code becomes its text
-//!   (`From<Error> for String`), losing its kind; [`Error::or_kind`] gives a kind to errors that have none.
+//!   solvers and the GPU backend say what kind their errors are. An extension's functions may name the kind too
+//!   (`Err(Error::initial_data("…"))`); it arrives with the caller of the run. An error made from a text
+//!   (`Err("…".into())`, [`Error::Other`]) gets the kind of the place that called the function ([`Error::or_kind`]).
+//!   Code of your own that returns `String` can use `?` on both sides; an [`Error`] passed through it loses its kind.
 //! - **Failures in a box:** [`Error::Numerics`] names the box `(level, index)` where a step failed, when known
 //!   ([`Error::in_box`]); the failure snapshot of a refined fluid run uses it.
 
@@ -40,11 +41,12 @@ pub enum Error {
     Numerics { message: String, offending_box: Option<(usize, usize)> },
     /// The operating system refused (a file or folder that cannot be made, read or written).
     Io { message: String, kind: std::io::ErrorKind },
-    /// An inconsistent configuration of a library [`crate::run::simulation::Simulation`] (`configuration: …`).
+    /// An inconsistent configuration of a library [`crate::run::simulation::Simulation`] (`configuration: …`), or a
+    /// layout of boxes that cannot work ([`crate::mesh::refinement_tree::RefinedTree::new`]).
     Config { message: String },
     /// A system or matter the chosen backend cannot run (`unsupported: …`).
     Unsupported { message: String },
-    /// Anything else (code that still returns `String`).
+    /// Anything else, also an error made from a text alone.
     Other(String),
 }
 
@@ -228,7 +230,7 @@ impl From<crate::run::checkpoint::Error> for Error {
     }
 }
 
-/// The text of an error, for code that still returns `String` (its kind is lost).
+/// The text of an error, for code of your own that returns `String` (its kind is lost).
 impl From<Error> for String {
     fn from(e: Error) -> Self {
         match e {

@@ -40,7 +40,7 @@ fn differing(a: &Z4cGrid, b: &Z4cGrid) -> usize {
 
 /// A run file on the processor, on the GPU, and stopped and resumed on the GPU: every series and every 3D output of
 /// the same bits.
-fn run_file_on_both(tag: &str, text: &str, series: &[&str]) {
+pub(crate) fn run_file_on_both(tag: &str, text: &str, series: &[&str]) {
     use numerical_relativity::run::output::RunOutput;
     use numerical_relativity::run::runner::{run_with, RunOptions};
     let base = std::env::temp_dir().join(format!("nr_gpu_{tag}_{}", std::process::id()));
@@ -63,7 +63,8 @@ fn run_file_on_both(tag: &str, text: &str, series: &[&str]) {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// `[grid] boundary = "periodic"` of a vacuum run (a black hole on one grid) on the GPU: the processor's values.
+/// `[grid] boundary = "periodic"` of a vacuum run (a moving black hole on one grid, about a centre of its own) on the GPU:
+/// the processor's values.
 #[test]
 fn a_periodic_run_file_equals_the_processors() {
     if !gpu_available() {
@@ -75,12 +76,14 @@ format = 3
 [grid]
 spacing = 0.2
 points = 17
+centre = [1.0, -0.4, 0.2]
 boundary = "periodic"
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
 mass = 0.5
-position = [0.05, 0.05, 0.05]
+position = [1.05, -0.35, 0.25]
+momentum = [0.1, 0.0, 0.0]
 [gauge]
 initial = "pre-collapsed"
 [evolution]
@@ -151,9 +154,9 @@ fn six_fields_are_not_taken_for_maxwell() {
         println!("{what}: {e}");
     };
     let six = || -> Arc<dyn Matter> { Arc::new(SixDecayingFields) };
-    refused("GpuZ4c::for_grid", GpuZ4c::for_grid(&grid(six()), Storage::Rk4).map(|_| ()));
-    refused("GpuRefinedTree::new", GpuRefinedTree::new(&tree(six())).map(|_| ()));
-    refused("GpuRefined::new", crate::GpuRefined::new(&numerical_relativity::mesh::refinement::Refined::new(vec![grid(six())])).map(|_| ()));
+    refused("GpuZ4c::for_grid", GpuZ4c::for_grid(&grid(six()), Storage::Rk4).map(|_| ()).map_err(Into::into));
+    refused("GpuRefinedTree::new", GpuRefinedTree::new(&tree(six())).map(|_| ()).map_err(Into::into));
+    refused("GpuRefined::new", crate::GpuRefined::new(&numerical_relativity::mesh::refinement::Refined::new(vec![grid(six())])).map(|_| ()).map_err(Into::into));
     let periodic = Z4cGrid::new_with_matter(13, 0.4, Z4cBoundary::Periodic, six());
     refused("GpuPeriodic::of_grid", crate::cosmology::GpuPeriodic::of_grid(&periodic, p, 0.1).map(|_| ()));
     refused("GpuZ4cEvolver::new", GpuZ4cEvolver::new(grid(six()), p, Integrator::Rk4, 0.1, None).map(|_| ()).map_err(|e| e.to_string()));
@@ -289,7 +292,7 @@ fn other_parameters_and_mixed_trees_are_refused() {
         return;
     }
     let grid = |n, h, m: Arc<dyn Matter>| Z4cGrid::new_with_matter(n, h, Z4cBoundary::Sommerfeld, m);
-    let clean = |kappa| MaxwellCleaning { kappa };
+    let clean = |kappa| MaxwellCleaning::new(kappa);
     let g = grid(17, 0.4, Arc::new(clean(1.0)));
     GpuZ4c::for_grid_with(&g, Storage::Rk4, Some(&clean(1.0))).unwrap();
     let e = GpuZ4c::for_grid_with(&g, Storage::Rk4, Some(&clean(0.5))).map(|_| ()).expect_err("another κ");
@@ -318,8 +321,39 @@ fn radiative_evolvers_refuse_a_periodic_grid() {
         let e = r.expect_err(what);
         assert!(e.contains("[grid] boundary = \"periodic\""), "{what}: {e}");
     };
-    refused("GpuZ4c::for_grid", GpuZ4c::for_grid(&grid(), Storage::Rk4).map(|_| ()));
-    refused("GpuRefinedTree::new", GpuRefinedTree::new(&RefinedTree::new(vec![vec![(grid(), [0.0; 3])]]).unwrap()).map(|_| ()));
+    refused("GpuZ4c::for_grid", GpuZ4c::for_grid(&grid(), Storage::Rk4).map(|_| ()).map_err(Into::into));
+    refused("GpuRefinedTree::new", GpuRefinedTree::new(&RefinedTree::new(vec![vec![(grid(), [0.0; 3])]]).unwrap()).map(|_| ()).map_err(Into::into));
     refused("GpuZ4cEvolver::new", GpuZ4cEvolver::new(grid(), p, Integrator::Rk4, 0.1, None).map(|_| ()).map_err(|e| e.to_string()));
     refused("RamExpansionZ4cEvolver::new", RamExpansionZ4cEvolver::new(grid(), p, 0.1, 6, None).map(|_| ()).map_err(|e| e.to_string()));
+}
+
+/// `roemer check` of a run on several cards: an extension's error keeps its kind (it arrived as a text, and counted as
+/// the device's). Needs no card.
+#[test]
+fn a_check_of_several_cards_keeps_the_kind_of_an_error() {
+    use numerical_relativity::run::registry::{InitialData, InitialDataEntry, Registry};
+    use numerical_relativity::Error;
+    use numerical_relativity::run::registry::{toml::Table, FillCx};
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    // (as a table on disk that is damaged after the file was read)
+    static DAMAGED: AtomicBool = AtomicBool::new(false);
+    struct Data;
+    impl InitialData for Data {
+        fn describe(&self) -> String {
+            "data".into()
+        }
+        fn fill_tree(&self, _: &mut numerical_relativity::mesh::refinement_tree::RefinedTree, _: &FillCx) -> numerical_relativity::Result<()> {
+            Ok(())
+        }
+    }
+    fn broken(_: &Table) -> numerical_relativity::Result<Box<dyn InitialData>> {
+        if DAMAGED.load(Relaxed) { Err(Error::eos("the table is broken")) } else { Ok(Box::new(Data)) }
+    }
+    let mut r = Registry::builtin().clone();
+    r.as_owner("ext", |r| r.initial_data(InitialDataEntry::new("broken", broken).gpu(true))).unwrap();
+    let text = "format = 3\n[grid]\nspacing = 0.5\npoints = 33\n[initial_data]\nkind = \"broken\"\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\ngpus = 2\n";
+    let rf = numerical_relativity::run::runfile::parse_with(text, &r).unwrap();
+    DAMAGED.store(true, Relaxed);
+    let e = crate::multi::run::check(&rf, &r).unwrap_err();
+    assert!(matches!(e, Error::Eos { .. }), "{e:?}");
 }

@@ -34,6 +34,7 @@ fn lower(gamma: &[f64; 6], v: &[f64; 3]) -> [f64; 3] {
 /// `dalpha[k]` = ∂_k α, `dbeta[j][i]` = ∂_j β^i, `de[j][i]` = ∂_j E^i,
 /// `db[j][i]` = ∂_j B^i.
 #[derive(Debug, Clone, Copy, Default)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub struct MaxwellDerivs {
     pub dgamma: [[f64; 6]; 3],
     pub dalpha: [f64; 3],
@@ -61,6 +62,7 @@ fn curl_alpha(gamma: &[f64; 6], alpha: f64, v: &[f64; 3], dv: &[[f64; 3]; 3], d:
 /// Right-hand side (∂_t E^i, ∂_t B^i) at one point. `ktr` = K (trace of the
 /// extrinsic curvature), `current` = J^i.
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn maxwell_rhs(
     e: &[f64; 3],
     b: &[f64; 3],
@@ -103,6 +105,7 @@ pub fn maxwell_rhs(
 /// Returns the terms added to (∂_t E^i, ∂_t B^i) and the right-hand sides (∂_tΨ, ∂_tφ). `dpsi[k]` = ∂_kΨ,
 /// `dphi[k]` = ∂_kφ. Every sum starts at 0.0 and runs in index order (the GPU code does the same).
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn cleaning_terms(
     e: &[f64; 3],
     b: &[f64; 3],
@@ -171,8 +174,8 @@ pub struct EmConstraints {
 }
 
 impl EmConstraints {
-    /// max(div_e_max, div_b_max) / (e_max / σ): the measure of a clean field (at most
-    /// 10⁻² for a pulse of width σ). Infinite if the field vanishes while a divergence does not.
+    /// max(div_e_max, div_b_max) / (e_max / σ): how large the divergences are beside the field (at most
+    /// 10⁻² is good for a pulse of width σ). Infinite if the field vanishes while a divergence does not.
     pub fn relative_to(&self, sigma: f64) -> f64 {
         let d = self.div_e_max.max(self.div_b_max);
         if d == 0.0 { 0.0 } else { d * sigma / self.e_max }
@@ -182,13 +185,15 @@ impl EmConstraints {
 /// The constraint violations D_iE^i and D_iB^i of the electromagnetic field of `grid` (Maxwell matter, plain
 /// or with cleaning: E^i, B^i follow the 22 Z4c fields) over the points with |x − centre| ≤ `radius`, the
 /// grid's two outermost layers left out (the stencil). D_iV^i = γ^{-1/2} ∂_i(√γ V^i) with fourth-order centred
-/// differences of √γ V^i, √γ = (det γ̃_ij/χ³)^{1/2}. Cheap (one pass, no allocation); runs in parallel over x.
+/// differences of √γ V^i, √γ = (det γ̃_ij/χ³)^{1/2}. Cheap (one pass);
+/// runs in parallel over x, and the partial sums of the planes are added in order: the same bits on any number of threads.
 pub fn em_constraints(grid: &crate::spacetime::z4c_grid::Z4cGrid, centre: [f64; 3], radius: f64) -> EmConstraints {
     em_constraints_where(grid, centre, radius, &|_| true)
 }
 
 /// [`em_constraints`] over the points of the ball for which `keep(x)` holds (`x` in the grid's own coordinates):
 /// on a hierarchy of boxes, each point measured once, on the finest box that holds its stencil.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn em_constraints_where(grid: &crate::spacetime::z4c_grid::Z4cGrid, centre: [f64; 3], radius: f64, keep: &(dyn Fn([f64; 3]) -> bool + Sync)) -> EmConstraints {
     use crate::spacetime::z4c::{Z_CHI, Z_GT};
     use crate::spacetime::z4c_grid::{Z_B, Z_E};
@@ -211,7 +216,7 @@ pub fn em_constraints_where(grid: &crate::spacetime::z4c_grid::Z4cGrid, centre: 
     type Acc = (usize, f64, f64, f64, f64, f64, f64, f64, f64);
     let zero: Acc = (0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     let r2max = radius * radius;
-    let acc = (2..nx.saturating_sub(2))
+    let planes: Vec<Acc> = (2..nx.saturating_sub(2))
         .into_par_iter()
         .map(|ix| {
             let mut a = zero;
@@ -254,7 +259,8 @@ pub fn em_constraints_where(grid: &crate::spacetime::z4c_grid::Z4cGrid, centre: 
             }
             a
         })
-        .reduce(|| zero, |p, q| (p.0 + q.0, p.1 + q.1, p.2.max(q.2), p.3 + q.3, p.4.max(q.4), p.5 + q.5, p.6.max(q.6), p.7 + q.7, p.8.max(q.8)));
+        .collect();
+    let acc = planes.iter().fold(zero, |p, q| (p.0 + q.0, p.1 + q.1, p.2.max(q.2), p.3 + q.3, p.4.max(q.4), p.5 + q.5, p.6.max(q.6), p.7 + q.7, p.8.max(q.8)));
     if acc.0 == 0 {
         return EmConstraints::default();
     }
@@ -276,6 +282,7 @@ pub fn em_constraints_where(grid: &crate::spacetime::z4c_grid::Z4cGrid, centre: 
 /// indices; same conventions as `AdmMatter` (legacy feature)):
 /// ρ = (E² + B²)/8π, S_i = ε_ijk E^j B^k/4π (ε_ijk = √γ `[ijk]`),
 /// S_ij = [−E_iE_j − B_iB_j + ½ γ_ij (E² + B²)]/4π, S = γ^ij S_ij = ρ.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn em_matter(e: &[f64; 3], b: &[f64; 3], gamma: &[f64; 6]) -> (f64, [f64; 3], [f64; 6], f64) {
     let el = lower(gamma, e);
     let bl = lower(gamma, b);

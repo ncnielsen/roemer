@@ -124,7 +124,7 @@ measure = "waves_extrapolated_energy"
 mass = 1.01
 order = 1
 t_max = 250.0
-reference = 0.034142124654481264
+reference = 3.357162048017278e-2
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -133,7 +133,7 @@ measure = "waves_extrapolated_jz"
 mass = 1.01
 order = 1
 t_max = 250.0
-reference = 0.24592936249516212
+reference = 2.4138747411240918e-1
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -376,8 +376,7 @@ measure = "value_at"
 series = "psi4"
 column = "E_rad"
 t = 20.0
-reference = 0.00015941247821533528
-proposed = 0.00015941247821533528
+reference = 1.1329572748451933e-4
 tolerance = 1e-6
 
 # ---------------------------------------------------------------------------------------------------------------

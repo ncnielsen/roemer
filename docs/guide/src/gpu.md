@@ -9,12 +9,13 @@ choose between them.
 
 This is the simple case: the whole state lives in GPU memory, and it is copied back only for the
 measurements that need it. In format 3 run files the measurements, Ψ₄ included, are made on the processor from that copy.
-
+The library's evolvers of one uniform grid compute the Weyl fields and their values
+on the extraction spheres on the card every step.
 
 The figures below are for one uniform grid:
 
 - **Classical RK4:** about 1 kB per grid point.
-- **Low-storage RK** (`integrator = "lsrk"`): the 5-stage 4th-order scheme of Carpenter and
+- **Low-storage RK** (LSRK): the 5-stage 4th-order scheme of Carpenter and
   Kennedy, using half the memory.
 
 Each RK stage computes the right-hand side at a point and updates that point's stage state at
@@ -35,7 +36,7 @@ thread for each point of that band and none for the points inside. For a binary 
 With RAM expansion, one run on one graphics card can have a grid larger than the card's own memory: the computer's main
 memory (RAM) holds the whole grid, and parts of it move to the card in turn. The usual technical term is *out-of-core*.
 
-One uniform grid can use it in the library (`RamExpansionZ4cEvolver`) and in format 1 run files.
+One uniform grid can use it in the library (`RamExpansionZ4cEvolver`).
 Format 3 has it for stars on refinement trees ([below](#refinement-trees-larger-than-the-card)) and refuses the key for other runs.
 The state stays in pinned host memory and streams through the GPU in slabs of x-planes:
 - each slab carries a halo of 3 planes for the stencils;
@@ -110,7 +111,7 @@ memory_budget_gb = 16
 
 What does streaming cost? It depends on how many levels go to the host, because each level down steps twice as
 often. `roemer check` estimates the bytes per coarse step (on the high side: every buffer a box brings for an
-operation counts in full). For the frontier run with a merged box of 137³ (what `check` assumed before 0.14; stars that meet on a
+operation counts in full). For the frontier run with a merged box of 137³ (stars that meet on a
 diagonal give up to 169³, and more is streamed):
 
 | Budget for the tree | On the host | Streamed per coarse step (to the card, back) | Copy time per coarse step (PCIe 4, PCIe 3) |
@@ -130,19 +131,138 @@ If the budget is too small even for streaming every box (it needs room for the s
 arrays of a step and two boxes at a time), the plan says so and every box streams; the run goes on. Vacuum trees
 (black holes) don't take the key yet.
 
+## Several cards and two computers
+
+A run with black holes, boson stars, Proca stars or light, with [stars of fluid on refined grids](fluids.md#refined-stars-on-the-gpu), or a [cosmological run](cosmology.md), can spread its boxes over several cards. The boxes are cut
+into blocks, each card computes its own blocks, and at every stage of a step the cards exchange the three layers of
+points along the cuts (stars of fluid also cells, and a fourth layer). The results are computationally equivalent (identical to the last bit) to one card's, whatever
+the number of cards, so a checkpoint continues on any other number of them, or on the processor.
+
+```toml
+[device]
+kind = "gpu"
+gpus = 2                             # the first two cards; "all"; or a list of card numbers, [0, 1]
+computers = ["192.168.1.2:4040"]     # and the cards of this other computer
+```
+
+`roemer run --gpus 2 --computers 192.168.1.2:4040 FILE` says the same on the command line. A second computer takes part in
+runs with black holes and Maxwell fields only. Every other kind of run (stars of fluid on one level, the generalized harmonic system) uses the
+first card, and a file that asks for more is refused. In a program of your own, `BlockedTree::with_matter` takes a matter model with its device functions.
+
+For two computers, start the helper on the second one first:
+
+```text
+roemer assist --listen 192.168.1.2:4040 --from 192.168.1.1
+```
+
+`--listen` is the second computer's own address on the cable between the two, `--from` the address of the one with the
+run. The second needs the same version of Roemer, but no run file and no disk: it keeps only its blocks on its card, and
+the first computer writes all output and checkpoints. The first computer calls before it computes the initial data, so
+a wrong address or another version shows at once. `roemer assist` serves one run; with `--again` it then waits
+for the next, also after the cable was out: if its address went away with the cable, it says so and listens again when the address is back. The two cards may differ, in speed and in memory: both are taken into account when the blocks are shared.
+
+> **The connection is neither encrypted nor signed.** Use a direct cable or a network you trust. The helper listens
+> on the one address you give, takes one connection, and only from the address given with `--from`.
+
+If one computer stops, or the cable passes nothing for 10 seconds, the other ends its run with an error that says what it
+was waiting for. The last checkpoint stays; start the run again, on one computer or on two, and it continues from there.
+(While the first computes the initial data or searches for horizons it notices a lost partner only afterwards.)
+
+Tested on real cards: a run with black holes on an RTX 4090 and, in a second computer, an RX 9070 XT gave the RTX 4090's results to the last bit, also where boxes moved and merged. When the cable was pulled out by hand, both ended after 10 seconds, and the run
+went on from its checkpoint on the RTX 4090 alone, to the same values as without the interruption. Several cards in one computer, and stars of fluid, boson and Proca stars, light and cosmological runs on several cards, are tested in emulation only. That `--again` listens again after the cable was out is tested with a stand-in for the cable only.
+
+### What the program measures, and what limits a run
+
+At the start of a run on several cards, and again when it resumes, every computer times its cards and the copies between them, and the two time their cable
+(about 3 seconds, plus compiling):
+
+| Number | Key in `machine` |
+|---|---|
+| Free memory of each card, as the driver reports it | `free_memory_gb` |
+| Time a launch takes beyond that of its points | `launch_us` |
+| Time per point and Runge–Kutta stage | `point_ns` |
+| Time per border point, packed and unpacked | `halo_point_ns` |
+| Time per point of a box's outer band, filled from the coarser level | `band_point_ns` |
+| Time more per point where a group of 32 threads holds a point of the outer boundary | `outer_point_ns` |
+| Delay and speed of the copies between two cards, in one computer or over the cable | `delay_us`, `gb_per_s` |
+| Free processor memory, cores and threads | `free_memory_gb`, `cores`, `threads` |
+
+Everything is timed several times, and the smallest time counts, because other programs can only slow a card down. If the middle one of the timings
+takes more than 1.25 times the smallest, other work is probably using the card, and the log warns. For an RTX 4090 the program then uses its saved numbers
+(for 22 fields per point, that is without matter); for any other card it goes on with the smallest times. A card that is slowed evenly all the while is not noticed.
+
+Stars of fluid take only each card's share from these numbers: their boxes are cut into about as many blocks as there are cards, and every level is on every card.
+For every other run the program chooses the cuts and each card's share from them. It leaves a level whole on one card where sending would cost more than sharing saves, and
+gives a card less if its memory is too small. A card gets nothing at all only if every plan found with a part for it takes over 10 % longer; the log then says by how much. If nothing fits, the run stops with an error that says what is
+needed and what is free ([when](#is-there-enough-memory)). The measurements change how long a run takes, never a value in it.
+
+**What limits a run.** The log lists every number with its source, the predicted time of a coarse step, and one line such as
+`limited by GPU speed`, `limited by GPU memory`, `limited by the copies between cards`, `limited by the network` or `limited by processor memory`.
+`roemer check` prints the same without starting the run. It times the cards for this, so run it when they are idle.
+
+**How good is the prediction?** It was compared with measured steps on one card at a time, without matter. For the boxes of a black-hole binary it was within 3 %, on an
+RTX 4090 and on an RX 9070 XT. For a single large box on the RTX 4090 it was too short: by 10 % with 97 points per side, by 13 % with 193. Why is not known.
+On those two cards together, in two computers, a binary's boxes with 62 million points took 4 % longer than predicted, single boxes with 193 and 289 points per
+side 4 % and 3 % longer, and one with 97 points 35 % longer (0.088 s a step instead of 0.065). These are rough times, taken while the first computer's processor was busy with other work.
+Several cards in one computer, or matter, have not been compared.
+
+**What does a second card bring?** With the RX 9070 XT beside it, the RTX 4090 was about 1.5 times as fast as alone for a box with 193 points per side (0.38 s a step
+instead of 0.56), and about 1.6 times for one with 289 points and for the boxes of a small binary. The two together also ran the 62 million points, which neither card holds alone. A box with 97 points was slower on both than on one, because the cable costs more than the second card saves.
+
+### Is there enough memory?
+
+Initial data can take minutes or hours, so `roemer run` first works out from the run file what the run needs, on one card, on several or on two computers, and
+compares it with what is free. If the run cannot fit, it stops there, and the error names the bytes needed and the bytes free:
+
+```text
+not enough GPU memory: the run needs 25.77 GB of the card at the start and 24.00 GB are free (measured); with [device] block_points = 289 it needs about 17.19 GB
+```
+
+As here, the error says when the same boxes would fit in blocks: a run in blocks shares its work arrays between the boxes, so it needs less memory, and its results
+are the same to the last bit. This one then ran on the RTX 4090; 17.19 GB is calculated, its use was not measured.
+
+If the run may not fit, it logs a warning and goes on. This is so for the boxes of a binary once they have merged, which are taken as large as they can get, and
+for adaptive boxes, which the file does not fix. `roemer check` prints the same without running anything. For two computers it also says what each processor needs: the first
+holds the whole grid, the second only the buffers of the cable (under 0.5 GB). Since `roemer check` does not ask the other computer, only `roemer run` compares that with what
+is free there.
+
+The generalized harmonic system and scalar–Gauss–Bonnet runs are not checked this way.
+
+**Setting numbers yourself.** Any number can be given in the run file; the rest is measured:
+
+```toml
+[device]
+kind = "gpu"
+gpus = 2
+[[device.machine.card]]        # card 0: leave some memory to other programs
+free_memory_gb = 16
+[[device.machine.card]]        # card 1: as measured
+[[device.machine.link]]
+between = "cards"              # any two cards of one computer; "computers": over the cable; or [0, 1]
+gb_per_s = 12
+```
+
+**Planning for cards you don't have.** `roemer check --measure ours.toml` writes the numbers of this computer's cards to a file, which
+`machine = "ours.toml"` under `[device]` reads instead. Copy a `[[card]]` table to add a card, or change its numbers, and `roemer check` plans for that machine.
+The file is measured with vacuum's 22 fields per point (`fields = 22`). For a run with matter the times per point are scaled by the number of fields, and the log says so;
+this is a guess, because matter's own equations take time too.
+Without such a file `roemer check` takes a card that is missing to be like the first one here, and assumes saved numbers for its
+connections. With no card at all every number is a saved one, from an RTX 4090. The other computer of `computers` is not asked: its card is taken to be like the first
+one here and the cable to be 2.5 Gb/s. Each line says where its numbers come from. `roemer run` stops if the computer has fewer cards than asked for.
+
 ## Choosing
 
 In practice, choosing is a matter of a key or two. In format 3 run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#format-3)).
-
+For one uniform grid evolved through the library:
 
 | Grid | Use |
 |---|---|
-| Fits the GPU with RK4 | `gpu = true` |
-| Fits only with half the memory | `gpu = true`, `integrator = "lsrk"` |
-| Larger than the GPU | `gpu = true`, `integrator = "lsrk"`, `out_of_core = "auto"` |
+| Fits the GPU with RK4 | the grid on the card, RK4 |
+| Fits only with half the memory | the grid on the card, LSRK |
+| Larger than the GPU | RAM expansion, LSRK |
 
-If you're not sure which row you're in, `roemer check` prints the grid size, so you can estimate the memory
-before running. For stars on refined grids with `[device] kind = "gpu"` it also prints the card's memory the run needs
+`roemer check` prints the grid size, so you can estimate the memory before running. For stars on refined grids with
+`[device] kind = "gpu"` it also prints the card's memory the run needs
 (see [Refined stars on the GPU](fluids.md#refined-stars-on-the-gpu)).
 
 ## Checking kernels without a card
@@ -165,28 +285,22 @@ the tests then fail at the first step.
 
 ## Initial data on the GPU
 
-You don't need to change anything in your run files, and the results don't change either: the GPU solve
-gives numbers computationally equivalent to the processor's. The card does the iterations with the same
+Initial data with electromagnetic fields need a constraint solve (CTT)
+made of a dozen Poisson problems, each taking hundreds of conjugate-gradient iterations over the whole
+grid. In the library, `numerical_relativity_gpu::poisson::solve_with_momentum` does it on the card.
+
+It gives numbers computationally equivalent to the processor's. The card does the iterations with the same
 operations in the same order, and the dot products are added up in one fixed order that both follow. The
 setting up around the iterations (sources, boundary values, the extrinsic curvature) stays on the processor.
 
-A few things worth knowing:
-
-- The log says `initial data solved on the GPU` when it happened there.
-- If you'd rather keep the GPU out of it, set the environment variable `NR_CTT_ON_CPU` (any value) and the
-  run solves its initial data on the processor:
-  ```sh
-  NR_CTT_ON_CPU=1 roemer run --out results a.toml
-  ```
-- If the GPU solve fails, for example because the card is short of memory (it needs 32 bytes per grid point,
-  about 1.3 GB for 339³), the run says so in its log and solves on the processor instead, with the same result.
+- It needs 32 bytes of the card's memory per grid point, about 1.3 GB for 339³.
+- It uses plain conjugate gradients; the multigrid-preconditioned method of the solver library runs on the processor only.
 
 ## Several runs in a row: initial data prepared ahead
 
-If you queue up several runs, there's a way to keep the graphics card from waiting even for those minutes.
+If you queue up several runs, there's a way to keep the graphics card from waiting for the initial data.
 When `roemer run` is given several files, it solves the **next** file's initial data on the processor while
-the GPU evolves the current one (the card is busy, so these stay on the processor; the first file, with
-nothing to overlap, solves its own on the GPU as above):
+the GPU evolves the current one (the card is busy, so these stay on the processor):
 
 ```sh
 roemer run --out results a.toml b.toml c.toml     # b's initial data are solved while a evolves, and so on

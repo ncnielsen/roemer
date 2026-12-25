@@ -1,0 +1,30 @@
+gowdy-collapsing 1 z4c 0.05 0 0.25 1000 specified
+gowdy-collapsing 1 z4c 0.05 1 0.25 1000 specified
+gowdy-collapsing 1 z4c 0.05 1 0.25 1000 specified kgam=0
+gowdy-collapsing 1 z4c 0.05 1 0.25 1000 specified kgam=0.5
+gowdy-collapsing 1 z4c 0.05 1 0.25 1000 specified ktheta=1
+gowdy-collapsing 1 z4c 0.05 1 0.25 1000 specified project=trace
+gowdy-collapsing 1 z4c 0.05 1 0.25 1000 specified gam=exact
+gowdy-collapsing 1 z4c 0.05 0 0.25 1000 specified gam=exact
+gowdy-collapsing 1 z4c 0.05 1 0.25 1000 specified kscale=none
+gowdy-collapsing 1 d18 0.05 0 0.25 1000 specified
+gowdy-collapsing 1 d18 0.05 0 0.25 1000 specified gam=exact
+gowdy-collapsing 1 d18 0.05 1 0.25 1000 specified
+gowdy-collapsing 1 d18 0.05 1 0.25 1000 specified gam=exact
+gowdy-collapsing 1 d18 0.05 1 0.25 1000 specified ktheta=1
+gowdy-collapsing 1 d18 0.05 1 0.25 1000 specified project=trace
+gowdy-collapsing 1 d18 0.05 1 0.25 1000 specified ktheta=1 project=trace gam=exact
+gowdy-collapsing 1 ccz4 0.05 0 0.25 1000 specified
+gowdy-collapsing 1 ccz4 0.05 0 0.25 1000 specified gam=exact
+gowdy-collapsing 1 ccz4 0.05 1 0.25 1000 specified
+gowdy-collapsing 1 ccz4 0.05 1 0.25 1000 specified ktheta=1
+gowdy-collapsing 1 ccz4 0.05 1 0.25 1000 specified ktheta=1 project=trace gam=exact
+gowdy-collapsing 1 d18 0.05 1 0.25 1000 specified kscale=none
+gowdy-collapsing 1 ccz4 0.05 1 0.25 1000 specified kscale=none
+gowdy-collapsing 1 d18 0 1 0.25 1000 specified
+gowdy-collapsing 1 d18 0.05 1 0.05 1000 specified
+gowdy-collapsing 2 d18 0.05 1 0.25 1000 specified
+gowdy-collapsing 2 ccz4 0.05 1 0.25 1000 specified
+gowdy-collapsing 2 d18 0.05 0 0.25 1000 specified
+gowdy-collapsing 2 z4c 0.05 1 0.25 1000 specified
+gowdy-collapsing 2 z4c 0.05 1 0.25 1000 specified kgam=0

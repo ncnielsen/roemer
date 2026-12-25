@@ -1,0 +1,39 @@
+M=1: r, vectors, tetrad, both; E
+30.0 0.1 near 0.8959 total amp 1.0231 E 1.0467 | vectors amp 1.0684 E 1.1414 | psi4 observer (coordinate r) E 0.9798
+30.0 0.2 near 0.9750 total amp 1.1134 E 1.2398 | vectors amp 1.0684 E 1.1414 | psi4 observer (coordinate r) E 1.1604
+30.0 0.55 near 0.9967 total amp 1.1383 E 1.2957 | vectors amp 1.0684 E 1.1414 | psi4 observer (coordinate r) E 1.2128
+50.0 0.1 near 0.9620 total amp 1.0419 E 1.0856 | vectors amp 1.0406 E 1.0829 | psi4 observer (coordinate r) E 1.0432
+50.0 0.2 near 0.9906 total amp 1.0729 E 1.1512 | vectors amp 1.0406 E 1.0829 | psi4 observer (coordinate r) E 1.1063
+50.0 0.55 near 0.9988 total amp 1.0817 E 1.1702 | vectors amp 1.0406 E 1.0829 | psi4 observer (coordinate r) E 1.1245
+100.0 0.1 near 0.9903 total amp 1.0307 E 1.0623 | vectors amp 1.0202 E 1.0407 | psi4 observer (coordinate r) E 1.0413
+100.0 0.2 near 0.9976 total amp 1.0382 E 1.0780 | vectors amp 1.0202 E 1.0407 | psi4 observer (coordinate r) E 1.0567
+100.0 0.55 near 0.9997 total amp 1.0404 E 1.0825 | vectors amp 1.0202 E 1.0407 | psi4 observer (coordinate r) E 1.0611
+R1 w 0.1 order 1: E 1.4840 (vectors right 1.4448) order 2: E 0.9950 (vectors right 1.0151)
+R1 w 0.2 order 1: E 1.1077 (vectors right 1.1066) order 2: E 0.9906 (vectors right 0.9960)
+R1 w 0.55 order 1: E 0.9990 (vectors right 1.0089) order 2: E 0.9994 (vectors right 0.9994)
+head-on 12.74 w 0.1 order 1: E 1.6695 (vectors right 1.6049) order 2: E 1.0105 (vectors right 1.0414)
+head-on 12.74 w 0.2 order 1: E 1.1493 (vectors right 1.1449) order 2: E 0.9850 (vectors right 0.9941)
+head-on 12.74 w 0.55 order 1: E 0.9995 (vectors right 1.0123) order 2: E 0.9990 (vectors right 0.9991)
+head-on far w 0.1 order 1: E 5.3008 (vectors right 4.2749) order 2: E 3.0883 (vectors right 2.7074)
+head-on far w 0.2 order 1: E 1.7894 (vectors right 1.6540) order 2: E 0.9201 (vectors right 0.9949)
+head-on far w 0.55 order 1: E 1.0142 (vectors right 1.0580) order 2: E 0.9901 (vectors right 0.9927)
+head-on big w 0.1 order 1: E 10.9808 (vectors right 8.2164) order 2: E 8.1454 (vectors right 6.0930)
+head-on big w 0.2 order 1: E 2.3271 (vectors right 2.0545) order 2: E 0.8901 (vectors right 1.0203)
+head-on big w 0.55 order 1: E 1.0314 (vectors right 1.0914) order 2: E 0.9810 (vectors right 0.9865)
+p13808  w 0.1 order 1: E 1.4834 (vectors right 1.4445) order 2: E 0.9955 (vectors right 1.0154)
+p13808  w 0.2 order 1: E 1.1078 (vectors right 1.1067) order 2: E 0.9907 (vectors right 0.9960)
+p13808  w 0.55 order 1: E 0.9993 (vectors right 1.0091) order 2: E 0.9994 (vectors right 0.9994)
+BNS bench w 0.018 order 1: E 1.6253 (vectors right 1.5817) order 2: E 1.0405 (vectors right 1.0516)
+BNS bench w 0.04 order 1: E 1.1265 (vectors right 1.1210) order 2: E 0.9959 (vectors right 0.9989)
+APR w 0.018 order 1: E 1.8038 (vectors right 1.7493) order 2: E 1.0934 (vectors right 1.1072)
+APR w 0.04 order 1: E 1.1604 (vectors right 1.1529) order 2: E 0.9949 (vectors right 0.9994)
+BNS r=400 1.0150845861352535 1.0151131359914611 1.0304256975283517 [0.98899098+0.12105247j]
+APR 100.0 1.0551033747150629 1.0554880650566736 1.1136490194127682
+APR 150.0 1.0364889225609997 1.03665685416987 1.074483345844004
+APR 200.0 1.0272746072634416 1.0273682240601028 1.0553892888862815
+APR 300.0 1.0181218649100623 1.018163100098106 1.036614114254494
+headon w=.37 [(1, np.float64(1.0271265222193071), np.float64(1.0367985050639645)), (2, np.float64(0.9957335760365246), np.float64(0.997579186509264))]
+r=10 w=.37 vectors^2 1.477455443789063 tet^2 1.4923228029250852 near^2 0.8976607047474019
+boson 60.0 vectors^2 1.1001 all^2 (coord r) 1.1546
+boson 90.0 vectors^2 1.0658 all^2 (coord r) 1.1006
+boson 120.0 vectors^2 1.0490 all^2 (coord r) 1.0746

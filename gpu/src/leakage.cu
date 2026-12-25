@@ -184,10 +184,12 @@ EOS_FN double lk_advance(double u, double f, double dt) { return (f < 0.0 && u >
 #ifndef EOS_HOST
 // neutrinos::opacities: κ of every cell from its primitives, Y_e, ln T and optical depths (6 per cell)
 extern "C" __global__ void lk_kappa(const double* __restrict__ q, const double* __restrict__ ye, const double* __restrict__ lt, const double* __restrict__ tau,
-                                    double* __restrict__ kap, int nc, const double* __restrict__ lp) {
-    long ncells = (long)nc * nc * nc;
+                                    double* __restrict__ kap, BRICK int nc, const double* __restrict__ lp) {
+    long ncells = FC_STORED(nc);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
+    int c[3] = FC_COORDS(p, nc);
+    if (!FC_NEAR(c, 1)) return;
     double comp[5], out[LK_OUT];
     eos_tb_comp(q[p * 5], lt[p], ye[p], comp);
     lk_rates(lp, q[p * 5], lt[p], ye[p], comp, tau + p * LK_NTAU, 1, out);
@@ -197,18 +199,18 @@ extern "C" __global__ void lk_kappa(const double* __restrict__ q, const double* 
 // neutrinos::sweep: the new optical depths (out) of every active cell, the least over the six face neighbours of
 // τ_neighbour + h [½(γ_aa + γ_aa,neighbour)]^½ ½(κ + κ_neighbour); the ghost cells copied
 extern "C" __global__ void lk_sweep(const double* __restrict__ tau, const double* __restrict__ kap, const double* __restrict__ met, double* __restrict__ out,
-                                    int nc, double h, int ghost) {
-    long ncells = (long)nc * nc * nc;
+                                    BRICK int nc, double h, int ghost) {
+    long ncells = FC_STORED(nc);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
-    int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
+    int c[3] = FC_COORDS(p, nc);
     bool active = true;
     for (int a = 0; a < 3; a++) active = active && c[a] >= ghost && c[a] < nc - ghost;
-    if (!active) {
+    if (!active || !FC_OWNED(p)) {
         for (int j = 0; j < LK_NTAU; j++) out[p * LK_NTAU + j] = tau[p * LK_NTAU + j];
         return;
     }
-    long st[3] = {(long)nc * nc, (long)nc, 1};
+    long st[3] = FC_STRIDES(nc);
     const int gi[3] = {0, 3, 5};
     double best[LK_NTAU];
     for (int j = 0; j < LK_NTAU; j++) best[j] = EOS_DOUBLE(0x7ff0000000000000LL);
@@ -229,17 +231,17 @@ extern "C" __global__ void lk_sweep(const double* __restrict__ tau, const double
 // neutrinos::apply_sources: the leakage's sources over dt on the active cells above the atmosphere; with mag the cells'
 // field bc (3 per cell) and the positivity of the fluid's part of τ (fl_tau_em)
 extern "C" __global__ void lk_source(double* __restrict__ u, double* __restrict__ dye, const double* __restrict__ q, const double* __restrict__ ye,
-                                     const double* __restrict__ lt, const double* __restrict__ tau, const double* __restrict__ met, int nc, double h,
+                                     const double* __restrict__ lt, const double* __restrict__ tau, const double* __restrict__ met, BRICK int nc, double h,
                                      double ox, double oy, double oz, const double* __restrict__ fp, const double* __restrict__ lp, double dt, int ghost,
                                      const double* __restrict__ bc, int mag) {
-    long ncells = (long)nc * nc * nc;
+    long ncells = FC_STORED(nc);
     long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (p >= ncells) return;
-    int c[3] = {(int)(p / ((long)nc * nc)), (int)((p / nc) % nc), (int)(p % nc)};
+    if (p >= ncells || !FC_OWNED(p)) return;
+    int c[3] = FC_COORDS(p, nc);
     bool active = true;
     for (int a = 0; a < 3; a++) active = active && c[a] >= ghost && c[a] < nc - ghost;
     const double* qq = q + p * 5;
-    if (!active || !(qq[0] > fc_atm_rho(p, nc, h, ox, oy, oz, fp))) return;
+    if (!active || !(qq[0] > fc_atm_rho(FC_IN_BOX(p, nc), nc, h, ox, oy, oz, fp))) return;
     double comp[5], out[LK_OUT];
     eos_tb_comp(qq[0], lt[p], ye[p], comp);
     lk_rates(lp, qq[0], lt[p], ye[p], comp, tau + p * LK_NTAU, 0, out);

@@ -13,26 +13,14 @@ cargo install roemer
 You'll need [Rust](https://rustup.rs) (stable, 1.88 or newer). `roemer` runs on the CPU anywhere; for the
 GPU, see below.
 
-### Optional extensions
-
-Two extensions are not part of the plain installation. Each is switched on by a feature when you install:
-
-| Extension | Command | You need it for |
-|---|---|---|
-
-Everything else, including magnetic fields, neutrinos and neutron stars, needs no feature. `roemer extensions` lists what
-your installation has. To add an extension later, run the command again with all the features you want: the
-program just built replaces the installed one. The Python packages on PyPI come without the extensions
-([Python](python.md)).
-
 ## The libraries
 
 To use the software from your own program, add it to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-numerical-relativity = "0.14"
-numerical-relativity-gpu = "0.14"     # optional: GPU backend (CUDA and HIP)
+numerical-relativity = "0.15"
+numerical-relativity-gpu = "0.15"     # optional: GPU backend (CUDA and HIP)
 ```
 
 The core crate is also available under the software's name, **Roemer**: the crate `roemer` (the program's
@@ -41,7 +29,7 @@ feature `cli` it is the bare library, without the program and the GPU crate:
 
 ```toml
 [dependencies]
-roemer = { version = "0.14", default-features = false }
+roemer = { version = "0.15", default-features = false }
 ```
 
 With the feature (the default), `roemer::cli::main_with` is the whole program, for building your own copy with
@@ -50,7 +38,7 @@ itself, let Cargo rename it:
 
 ```toml
 [dependencies]
-roemer = { package = "numerical-relativity", version = "0.14" }
+roemer = { package = "numerical-relativity", version = "0.15" }
 ```
 
 ## GPU requirements

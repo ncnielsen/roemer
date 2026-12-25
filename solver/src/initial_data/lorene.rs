@@ -430,6 +430,35 @@ impl RawValues {
     }
 }
 
+/// Refuse imported values that no star can have, with the first point where they are: numbers that are none, a density
+/// below 0, a lapse or a determinant of the metric that is not positive, a speed at or above that of light; and a set
+/// without points or without matter.
+fn check_values(points: &[[f64; 3]], samples: &[ImportedPoint]) -> Result<(), String> {
+    for (x, s) in points.iter().zip(samples) {
+        let g = &s.g;
+        let v2 = g[0] * s.v[0] * s.v[0] + g[3] * s.v[1] * s.v[1] + g[5] * s.v[2] * s.v[2] + 2.0 * (g[1] * s.v[0] * s.v[1] + g[2] * s.v[0] * s.v[2] + g[4] * s.v[1] * s.v[2]);
+        let numbers = [s.alpha, s.rho, s.eps, s.p].iter().chain(g).chain(&s.k).chain(&s.beta).chain(&s.v).all(|v| v.is_finite());
+        let what = if !numbers {
+            "non-finite values".to_string()
+        } else if s.rho < 0.0 {
+            format!("the density {:e} is negative", s.rho)
+        } else if s.alpha <= 0.0 {
+            format!("the lapse {} is not positive", s.alpha)
+        } else if crate::spacetime::z4c::det(g) <= 0.0 {
+            format!("the metric's determinant {} is not positive", crate::spacetime::z4c::det(g))
+        } else if v2 >= 1.0 {
+            format!("the fluid's speed {} is not below that of light", v2.sqrt())
+        } else {
+            continue;
+        };
+        return Err(format!("{what} at {x:?}: not the data of a star"));
+    }
+    match samples.iter().any(|s| s.rho > 0.0) {
+        true => Ok(()),
+        false => Err(format!("none of the {} points holds matter: the grid they were made for does not reach the stars, or the values are empty", samples.len())),
+    }
+}
+
 impl LoreneData {
     /// Read a values file of `lorene-export` (or of `fuka-export`: [`crate::initial_data::fuka`]) and convert it to
     /// G = c = M_sun = 1.
@@ -477,9 +506,7 @@ impl LoreneData {
                 return Err(format!("the point {x:?} appears twice"));
             }
         }
-        if samples.iter().any(|s| !(s.alpha.is_finite() && s.g.iter().chain(&s.k).chain(&s.beta).chain(&s.v).all(|v| v.is_finite()) && s.rho.is_finite() && s.eps.is_finite() && s.p.is_finite())) {
-            return Err("non-finite values".into());
-        }
+        check_values(points, &samples)?;
         Ok(Self { info, samples, index })
     }
 
@@ -524,8 +551,10 @@ impl LoreneData {
         let rho_unit = units::density_si();
         let mut samples = Vec::with_capacity(n);
         let mut index = HashMap::with_capacity(n);
+        let mut points = Vec::with_capacity(n);
         for p in 0..n {
             let x = [a[0][p] / km, a[1][p] / km, a[2][p] / km];
+            points.push(x);
             if index.insert(key(x), p).is_some() {
                 return Err(format!("the point {x:?} appears twice"));
             }
@@ -541,9 +570,7 @@ impl LoreneData {
                 ye: f64::NAN,
             });
         }
-        if samples.iter().any(|s| !(s.alpha.is_finite() && s.g.iter().chain(&s.k).chain(&s.beta).chain(&s.v).all(|v| v.is_finite()) && s.rho.is_finite() && s.eps.is_finite())) {
-            return Err("non-finite values".into());
-        }
+        check_values(&points, &samples)?;
         Ok(Self { info, samples, index })
     }
 
@@ -649,6 +676,7 @@ impl LoreneData {
             x
         };
         let mut used = Vec::new();
+        let mut places: Vec<[f64; 3]> = Vec::new();
         let mut out = Vec::new();
         for (i, &c) in given.iter().enumerate() {
             let (k, radius) = match self.info.centres {
@@ -678,12 +706,12 @@ impl LoreneData {
                     if self.info.fuka.is_some() { "fuka" } else { "lorene" }
                 ));
             }
-            if let Some(k) = k {
-                if used.contains(&k) {
-                    return Err(format!("[[initial_data.star_centre]] {}: the same star as an earlier entry", i + 1));
-                }
-                used.push(k);
+            // (without the data set's centres two entries that lead to one density maximum are one star)
+            if k.is_some_and(|k| used.contains(&k)) || (k.is_none() && places.iter().any(|&p| dist(p, centre) <= tolerance)) {
+                return Err(format!("[[initial_data.star_centre]] {}: the same star as an earlier entry", i + 1));
             }
+            used.extend(k);
+            places.push(centre);
             out.push(crate::hydro::fluid_tree::stars::TrackedStar { position: c, radius, rho_c });
         }
         Ok(out)
@@ -1022,6 +1050,12 @@ mod tests {
         let e = crate::run::runner::build_fluid_tree(&far).err().unwrap();
         assert!(e.contains("more than a cell"), "{e}");
         assert!(d.stars_at(&[[9.0, 0.0, 0.0], [9.2, 0.0, 0.0]], 0.5).unwrap_err().contains("same star"));
+        // (files without the centres: the density's maxima, which must be two)
+        let mut old = RawValues::synthetic_binary(&pp, &stars).unwrap();
+        old.centres = None;
+        let old = LoreneData::from_raw(old).unwrap();
+        assert_eq!(old.stars_at(&[[-9.0, 0.0, 0.0], [9.0, 0.0, 0.0]], 0.5).unwrap().len(), 2);
+        assert!(old.stars_at(&[[9.0, 0.0, 0.0], [9.2, 0.0, 0.0]], 0.5).unwrap_err().contains("same star"));
         // the same stars as kind = "stars"
         let st = format!(
             "{grid}[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.3, 0.0]\n{rest}"
@@ -1093,6 +1127,37 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+    /// Values that no star can have are refused with their place: they went through to the evolution.
+    #[test]
+    fn refuses_values_that_no_star_has() {
+        let dir = std::env::temp_dir().join(format!("nr-lorene-values-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let tov = Tov::solve(100.0, 2.0, 1.28e-3);
+        synthetic(&dir, 21, 1.0, &tov);
+        let with = |change: &dyn Fn(&mut Vec<Vec<f64>>)| {
+            let mut raw = RawValues::synthetic_tov(&dir.join("points.bin"), &tov).unwrap();
+            change(&mut raw.arrays);
+            LoreneData::from_raw(raw).map(|_| ())
+        };
+        with(&|_| ()).unwrap();
+        // (the point in the middle of 21³)
+        let mid = (10 * 21 + 10) * 21 + 10;
+        let cases: [(&dyn Fn(&mut Vec<Vec<f64>>), &str); 7] = [
+            (&|a| a[19][mid] = -1.0, "is negative at [0.0, 0.0, 0.0]"),
+            (&|a| a[3][mid] = 0.0, "the lapse 0 is not positive"),
+            (&|a| a[7][mid] = -1.0, "determinant"),
+            (&|a| a[21][mid] = 0.9, "speed"),
+            (&|a| a[13][mid] = f64::NAN, "non-finite values at [0.0, 0.0, 0.0]"),
+            (&|a| a[19].fill(0.0), "none of the 9261 points holds matter"),
+            (&|a| a.iter_mut().for_each(|v| v.clear()), "none of the 0 points holds matter"),
+        ];
+        for (change, what) in cases {
+            let e = with(change).unwrap_err();
+            assert!(e.contains(what), "{what}: {e}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     #[test]
     fn refuses_other_constants_and_mixed_stars() {
         let n = 2;
@@ -1102,7 +1167,7 @@ mod tests {
             centres: None,
             eos_names: ["a".into(), "b".into()],
             data_file: "x".into(),
-            arrays: (0..N_ARRAYS).map(|a| (0..n).map(|p| if a == 0 { p as f64 } else { 1.0 }).collect()).collect(),
+            arrays: (0..N_ARRAYS).map(|a| (0..n).map(|p| match a { 0 => p as f64, 3 | 7 | 10 | 12 | 19 | 20 => 1.0, _ => 0.0 }).collect()).collect(),
         };
         let ok = [units::G_SI, units::C_SI, units::MSOL_SI, units::RHONUC_SI];
         assert!(LoreneData::from_raw(mk(ok, 0.03)).is_ok());

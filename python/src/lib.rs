@@ -14,7 +14,7 @@
 use numerical_relativity::Error;
 use numerical_relativity::run::output::RunOutput;
 use numerical_relativity::run::registry::Registry;
-use numerical_relativity::run::runfile::{RunFile, is_run_file, notes, parse_with};
+use numerical_relativity::run::runfile::{DeviceKind, RunFile, is_run_file, notes, parse_with};
 use numerical_relativity::analysis::waveforms::analyse;
 use numpy::{Complex64, PyArray1};
 use pyo3::create_exception;
@@ -119,20 +119,20 @@ fn initial_data_kind(text: &str) -> Option<String> {
 }
 
 /// What `roemer check` reports for one run file's text, as a structure: parsed with [`registry`], described, the
-/// layout checked (when the memory fits `available`) and, with `data`, the initial data set up. `gpu_present` is
+/// layout checked (when the memory fits `available`) and, with `data`, the initial data set up. `why_no_gpu` is
 /// asked only for a file that says `device = "gpu"`.
-pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gpu_present: impl FnOnce() -> bool) -> Result<CheckInfo, Failure> {
+pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, why_no_gpu: impl FnOnce() -> Option<String>) -> Result<CheckInfo, Failure> {
     let reg = registry().map_err(with_kind)?;
     if is_run_file(text) {
         let rf = parse_with(text, &reg).map_err(with_kind)?;
         let need = reg.memory_estimate_gb(&rf);
         let fits = available.is_none_or(|a| need <= a);
-        let mut warnings = Vec::new();
+        let mut warnings: Vec<String> = rf.warnings().iter().map(|w| w.trim_start_matches("warning: ").to_string()).collect();
         if let (false, Some(a)) = (fits, available) {
             warnings.push(format!("the run needs about {need:.1} GB, this machine has {a:.1} GB available: checked without laying out its boxes{}", if data { " (and without its initial data)" } else { "" }));
         }
-        if rf.evolution.device == "gpu" && !gpu_present() {
-            warnings.push("[device] kind = \"gpu\": no usable graphics card here; nr.run runs it on the processor (same results, slower), roemer run stops".to_string());
+        if let Some(why) = rf.device.is_gpu().then(why_no_gpu).flatten() {
+            warnings.push(format!("[device] kind = \"gpu\": no usable graphics card here ({why}); nr.run runs it on the processor (same results, slower), roemer run stops"));
         }
         match (fits, data) {
             (false, _) => reg.validate(&rf).map_err(with_kind)?,
@@ -160,7 +160,7 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
             }),
             memory_gb: Some(need),
             available_gb: available,
-            device: Some(rf.evolution.device.clone()),
+            device: Some(rf.device.kind.to_string()),
             observers: rf.observe.iter().map(|o| o.kind.clone()).collect(),
             sections: rf.sections.keys().cloned().collect(),
             warnings,
@@ -170,9 +170,9 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
         });
     }
     let extensions = roemer::cli::builtin_extensions();
-    match numerical_relativity::run::extension::claimant(&extensions, text).map_err(|e| ("run_file", e))? {
+    match numerical_relativity::run::extension::claimant(&extensions, text).map_err(|e| with_kind(e.or_kind(Error::run_file)))? {
         Some(p) => {
-            let d = p.check(name, text).map_err(|e| ("run_file", e))?;
+            let d = p.check(name, text).map_err(|e| with_kind(e.or_kind(Error::run_file)))?;
             Ok(CheckInfo {
                 format: p.name().to_string(),
                 kind: None,
@@ -189,26 +189,17 @@ pub fn check_info(text: &str, name: &str, data: bool, available: Option<f64>, gp
                 data_checked: false,
             })
         }
-        None => Err(("run_file", not_format_2(text, extensions.is_empty()))),
+        None => Err(("run_file", not_format_2(text))),
     }
 }
 
 /// The text `roemer check` prints for the file: "format 3: …" (or "format 2: …") or "EXTENSION: …".
 pub fn check_text(text: &str, name: &str) -> Result<String, String> {
-    check_info(text, name, false, available_memory_gb(), gpu_present).map(|c| format!("{}: {}", c.format, c.description)).map_err(|(_, e)| e)
+    check_info(text, name, false, available_memory_gb(), roemer::cli::why_no_gpu).map(|c| format!("{}: {}", c.format, c.description)).map_err(|(_, e)| e)
 }
 
-fn not_format_2(text: &str, no_extensions: bool) -> String {
-    format!(
-        "not a run file of format 3 or 2 (`format = 3`), and no extension reads it{}",
-        if !text.lines().any(|l| l.trim_start().starts_with("format")) && text.lines().any(|l| l.contains('=')) {
-            ". A file without `format = …` is not a run file of this program"
-        } else if no_extensions {
-            ". Run files of format 1 are not read"
-        } else {
-            ""
-        }
-    )
+fn not_format_2(text: &str) -> String {
+    format!("not a run file of format 3 or 2 (`format = 3`), and no extension reads it{}", roemer::cli::older_format(text))
 }
 
 /// The device a run uses: `requested` (None: the run file's `[device] kind`), with "gpu" from the file
@@ -270,7 +261,7 @@ fn gpu_present() -> bool {
 #[pyfunction]
 #[pyo3(signature = (text, name, data))]
 fn check<'py>(py: Python<'py>, text: String, name: String, data: bool) -> PyResult<Bound<'py, PyDict>> {
-    let c = py.detach(|| check_info(&text, &name, data, available_memory_gb(), gpu_present)).map_err(core_err)?;
+    let c = py.detach(|| check_info(&text, &name, data, available_memory_gb(), roemer::cli::why_no_gpu)).map_err(core_err)?;
     let d = PyDict::new(py);
     d.set_item("format", &c.format)?;
     d.set_item("kind", &c.kind)?;
@@ -315,7 +306,7 @@ pub fn run_file_of(text: &str, name: &str) -> Result<(RunFile, Arc<Registry>), F
             "run_file",
             format!(
                 "{name}: {}; run files of extensions are run with the roemer program",
-                if ext.iter().any(|p| p.claims(text)) { "an extension's run file, not format 3 or 2".to_string() } else { not_format_2(text, ext.is_empty()) }
+                if ext.iter().any(|p| p.claims(text)) { "an extension's run file, not format 3 or 2".to_string() } else { not_format_2(text) }
             ),
         ));
     }
@@ -329,11 +320,11 @@ pub fn run_file_of(text: &str, name: &str) -> Result<(RunFile, Arc<Registry>), F
 #[pyo3(signature = (text, name, out, device, progress))]
 fn run(py: Python<'_>, text: String, name: String, out: PathBuf, device: Option<String>, progress: Py<PyAny>) -> PyResult<PathBuf> {
     let (mut rf, reg) = run_file_of(&text, &name).map_err(core_err)?;
-    let used = resolve_device(&rf.evolution.device, device.as_deref(), gpu_present).map_err(|e| core_err(("device", e)))?;
+    let used = resolve_device(rf.device.kind.name(), device.as_deref(), gpu_present).map_err(|e| core_err(("device", e)))?;
     let mut first: Vec<String> = notes(&text).into_iter().map(|n| format!("{name}: note: {n}")).collect();
-    first.extend(device_note(&name, &rf.evolution.device, &used));
+    first.extend(device_note(&name, rf.device.kind.name(), &used));
     // the checkpoint identity holds no device (runner::checkpoint_identities), so a run resumes on whichever it gets
-    rf.evolution.device = used;
+    rf.device.kind = if used == "gpu" { DeviceKind::Gpu } else { DeviceKind::Cpu };
     let mut failure: Option<PyErr> = None;
     let mut log = |line: &str| {
         let r = Python::attach(|py| py.check_signals().and_then(|_| progress.call1(py, (line,)).map(|_| ())));
@@ -347,7 +338,7 @@ fn run(py: Python<'_>, text: String, name: String, out: PathBuf, device: Option<
             for l in &first {
                 log(l);
             }
-            roemer::cli::run_format_2_with(&rf, &text, &name, &out, None, Some(reg), &mut log)
+            roemer::cli::run_file_with(&rf, &text, &name, &out, None, Some(reg), &mut log)
         }))
     });
     match result {
@@ -387,7 +378,8 @@ fn complex<'py>(py: Python<'py>, v: &[[f64; 2]]) -> Bound<'py, PyArray1<Complex6
 }
 
 /// Analyse the `series` (a `waves` observer) of a run's output: a dict with radii, l_max, omega0, dt, resampled,
-/// e_rad and j_z per radius (arrays), and, when there are more radii than `order`, order, e_rad_inf, j_z_inf, u
+/// e_rad and j_z per radius (arrays), vectors (the angular vectors of the record), e_rad_formula and j_z_formula (at
+/// infinity from each radius, order 2), notes, and, when there are more radii than `order`, order, e_rad_inf, j_z_inf, u
 /// and psi4 / strain (dicts (l, m) → complex array of R ψ_lm, R h_lm at infinity).
 #[pyfunction]
 #[pyo3(signature = (path, mass, order, series, omega0))]
@@ -396,7 +388,8 @@ fn waves<'py>(py: Python<'py>, path: PathBuf, mass: f64, order: usize, series: S
         .detach(|| -> Result<_, Failure> {
             let o = RunOutput::read(&path).map_err(with_kind)?;
             let s = o.series(&series).ok_or(("output", format!("{}: no series '{series}'", path.display())))?;
-            analyse(s, mass, order, omega0).map_err(|e| with_kind(e.prefixed(path.display())))
+            let vectors = numerical_relativity::analysis::psi4::Psi4Vectors::of(&o).map_err(|e| ("output", format!("{}: {e}", path.display())))?;
+            analyse(s, vectors, mass, order, omega0).map_err(|e| with_kind(e.prefixed(path.display())))
         })
         .map_err(core_err)?;
     let d = PyDict::new(py);
@@ -406,8 +399,13 @@ fn waves<'py>(py: Python<'py>, path: PathBuf, mass: f64, order: usize, series: S
     d.set_item("omega0", w.omega0)?;
     d.set_item("dt", w.dt)?;
     d.set_item("resampled", w.resampled)?;
+    d.set_item("notes", &w.notes)?;
     d.set_item("e_rad", PyArray1::from_slice(py, &w.e_rad))?;
     d.set_item("j_z", PyArray1::from_slice(py, &w.j_z))?;
+    d.set_item("vectors", w.vectors.to_string())?;
+    d.set_item("e_rad_formula", PyArray1::from_slice(py, &w.one_sphere.e_rad[1]))?;
+    d.set_item("j_z_formula", PyArray1::from_slice(py, &w.one_sphere.j_z[1]))?;
+    d.set_item("notes", &w.notes)?;
     if let Some(x) = &w.extrapolated {
         d.set_item("order", x.order)?;
         d.set_item("e_rad_inf", x.e_rad)?;
@@ -459,16 +457,17 @@ mod tests {
     /// file without a GPU too.
     #[test]
     fn check_info_fields() {
-        let c = check_info(STAR, "star", false, Some(1e6), || false).unwrap();
+        let c = check_info(STAR, "star", false, Some(1e6), || None).unwrap();
         assert_eq!((c.format.as_str(), c.kind.as_deref(), c.device.as_deref()), ("format 2", Some("tov"), Some("cpu")));
         let g = c.grid.unwrap();
         assert_eq!((g.levels, g.points, g.spacing, g.finest_spacing), (1, 21, 1.0, 1.0));
         assert_eq!(c.observers, ["fluid"]);
         assert!(c.memory_gb.unwrap() > 0.0 && c.warnings.is_empty() && c.layout_checked && !c.data_checked);
-        let c = check_info(&STAR.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\""), "star", false, Some(1e-9), || false).unwrap();
+        let c = check_info(&STAR.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\""), "star", false, Some(1e-9), || Some("no driver".into())).unwrap();
         assert_eq!(c.warnings.len(), 2, "{:?}", c.warnings);
+        assert!(c.warnings.iter().any(|w| w.contains("no usable graphics card here (no driver)")), "{:?}", c.warnings);
         assert!(!c.layout_checked);
-        assert_eq!(check_info("hello", "x", false, None, || false).unwrap_err().0, "run_file");
+        assert_eq!(check_info("hello", "x", false, None, || None).unwrap_err().0, "run_file");
     }
 
     /// The kinds of the core's errors: one per variant, whatever the message says.

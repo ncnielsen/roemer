@@ -1,0 +1,6 @@
+star,quantity,printed,ours,units,units_half_step
+PS0,centre,0.0087,0.009156087,4.5609,4.5609
+PS0,omega,0.97,0.970004561,4.5609,4.5609
+PS0,M,0.693,0.692752837,-0.2472,-0.2472
+PS0,Q,0.702,0.699380302,-2.6197,-2.6197
+# R99 = 31.141456, solver's central amplitude 0.002582884565

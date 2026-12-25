@@ -164,6 +164,9 @@ pub fn parse(n: &toml::Table) -> Result<Option<NeutrinoSpec>, String> {
         initial,
         weak_equilibrium: flag("weak_equilibrium", dm.weak_equilibrium)?,
     };
+    if !m.opacity_correction && n.contains_key("correction_max") {
+        return Err("[neutrinos] correction_max has no effect with opacity_correction = false: leave one of the two out".into());
+    }
     if m.correction_max.is_nan() || m.correction_max < 1.0 {
         return Err("[neutrinos] correction_max must be at least 1".into());
     }
@@ -225,7 +228,7 @@ impl Physics for Neutrinos {
             ),
         }
     }
-    fn check(&self, rf: &RunFile) -> Result<(), String> {
+    fn check(&self, rf: &RunFile) -> crate::Result<()> {
         let Some(spec) = &self.spec else { return Ok(()) };
         // the stars of `tov` and `stars` from the table, or imported data whose evolution EOS is the table (FUKA's,
         // checked against it when read: Y_e of the cold slice's β-equilibrium, T = cold_temperature; the cells start
@@ -239,7 +242,18 @@ impl Physics for Neutrinos {
                 NeutrinoSpec::Leakage(_) => "leakage",
                 NeutrinoSpec::M1(_) => "m1",
             };
-            return Err(format!("[neutrinos] {scheme} needs a tabulated equation of state: [fluid.eos] kind = \"tabulated\" (with initial_data kind = \"tov\", \"stars\" or \"fuka\")"));
+            return Err(format!("[neutrinos] {scheme} needs a tabulated equation of state: [fluid.eos] kind = \"tabulated\" (with initial_data kind = \"tov\", \"stars\" or \"fuka\")").into());
+        }
+        // the observer's keys: spheres are M1's, and must lie in the grid (its points outside would add nothing)
+        let half = (rf.grid.points - 1) as f64 / 2.0 * rf.grid.spacing;
+        for (i, o) in rf.observe.iter().enumerate().filter(|(_, o)| o.kind == "neutrinos") {
+            if let (NeutrinoSpec::Leakage(_), Some(k)) = (spec, ["radii", "n_theta"].into_iter().find(|k| o.keys.contains_key(*k))) {
+                return Err(format!("[[observe {}]] neutrinos: {k} has no effect with [neutrinos] scheme = \"leakage\" (it reports what the matter emits, not what crosses a sphere): leave it out", i + 1).into());
+            }
+            let radii = o.keys.get("radii").and_then(|v| v.as_array()).map(|a| a.iter().map(|v| v.as_float().or(v.as_integer().map(|x| x as f64)).unwrap_or(f64::NAN)).collect::<Vec<_>>());
+            if let Some(r) = radii.unwrap_or_default().iter().find(|r| !(**r > 0.0 && **r <= half)) {
+                return Err(format!("[[observe {}]] neutrinos: the sphere of radius {r} does not lie inside the coarsest level (half-width {half})", i + 1).into());
+            }
         }
         Ok(())
     }
@@ -250,12 +264,13 @@ impl Physics for Neutrinos {
             Some(NeutrinoSpec::M1(_)) => 33.0,
         }
     }
-    fn setup_fluid(&self, ft: &mut FluidTree, _rf: &RunFile) -> Result<Option<String>, String> {
+    fn setup_fluid(&self, ft: &mut FluidTree, _rf: &RunFile) -> crate::Result<Option<String>> {
         match self.spec {
             None => Ok(None),
             Some(NeutrinoSpec::Leakage(lk)) => {
                 let (its, change) = ft.enable_leakage(lk)?;
-                Ok(Some(format!("neutrino leakage (crate::hydro::neutrinos): initial optical depths after {its} sweeps, relative change {change:.1e}")))
+                let open = if change < lk.initial_tolerance { String::new() } else { format!(": warning: not converged, the change is above initial_tolerance = {:e}", lk.initial_tolerance) };
+                Ok(Some(format!("neutrino leakage (crate::hydro::neutrinos): initial optical depths after {its} sweeps, relative change {change:.1e}{open}")))
             }
             Some(NeutrinoSpec::M1(m)) => {
                 ft.enable_m1(m)?;
@@ -276,7 +291,7 @@ impl Physics for Neutrinos {
             None => Vec::new(),
         }
     }
-    fn restore_fluid(&self, ft: &mut FluidTree, ck: &Checkpoint) -> Result<(), String> {
+    fn restore_fluid(&self, ft: &mut FluidTree, ck: &Checkpoint) -> crate::Result<()> {
         if let Some(NeutrinoSpec::Leakage(_)) = self.spec {
             let tau = ck.section("leakage.tau").and_then(|s| s.as_f64()).ok_or("checkpoint: no section leakage.tau")?;
             let mut at = 0;
@@ -346,7 +361,7 @@ enum Luminosities {
 }
 
 impl Observer for Luminosities {
-    fn observe(&mut self, cx: &mut ObserveCx) -> Result<Option<Vec<f64>>, String> {
+    fn observe(&mut self, cx: &mut ObserveCx) -> crate::Result<Option<Vec<f64>>> {
         let SystemView::FluidTree(v) = cx.view else { return Err("neutrinos observes stars on refinement boxes".into()) };
         let row = |t: f64, l: [f64; 6]| {
             let e = |k: usize| if l[3 + k] > 0.0 { l[k] / l[3 + k] / MEV_ERG } else { 0.0 };
@@ -368,7 +383,7 @@ impl Observer for Luminosities {
 
 const COLUMNS: [&str; 9] = ["L_nue", "L_anue", "L_nux", "N_nue", "N_anue", "N_nux", "E_nue", "E_anue", "E_nux"];
 
-fn observer(a: &ObserverArgs) -> Result<BuiltObserver, String> {
+fn observer(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
     match of(a.rf)? {
         Some(NeutrinoSpec::Leakage(_)) => {
             Ok(BuiltObserver { columns: std::iter::once("t").chain(COLUMNS).map(String::from).collect(), observer: Box::new(Luminosities::Leakage) })

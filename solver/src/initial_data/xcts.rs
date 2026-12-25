@@ -801,6 +801,7 @@ pub struct XctsSolution {
     black_holes: Vec<BowenYork>,
     lapse_at_puncture: f64,
     /// The regular parts (u, v, β^x, β^y, β^z), component after component, n³ values each.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fields: Vec<f64>,
     /// Ā^ij of the shift, (L̄β − ū)^ij/(2ᾱ), at every point (6 per point).
     a_shift: Vec<f64>,
@@ -1141,10 +1142,12 @@ fn solve_s(problem: &XctsProblem, grid: &XctsGrid, opts: &XctsOptions) -> Result
         }
         axpy(&mut x, step, &delta);
         let change = delta.par_iter().map(|d| (step * d).abs()).reduce(|| 0.0, f64::max);
-        if !change.is_finite() {
+        // (the maximum passes over what is not a number)
+        if !change.is_finite() || delta.iter().any(|d| !d.is_finite()) {
             return Err(format!("XCTS: the Newton iteration diverged (iteration {newton})"));
         }
-        if change < opts.tolerance && bchange < opts.tolerance {
+        // (a linear solve that got nowhere leaves a small change too)
+        if change < opts.tolerance && bchange < opts.tolerance && rel <= 0.5 {
             let residual = ops.residual(&x).0.iter().fold(0.0f64, |m, v| m.max(v.abs()));
             return Ok(finish(problem, &bg, x, newton, linear_iterations, residual));
         }
@@ -1228,6 +1231,7 @@ impl XctsSolution {
     }
 
     /// The data at grid point p (flat index).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn at_index(&self, p: usize) -> XctsPoint {
         let (n, h) = (self.n, self.h);
         let big = n * n * n;
@@ -1240,6 +1244,7 @@ impl XctsSolution {
 
     /// The regular parts (u, v, β) at a global position by 4-point Lagrange interpolation per axis; None
     /// outside the grid's interpolation range.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn regular_at(&self, xg: [f64; 3]) -> Option<[f64; 5]> {
         let xl = [xg[0] - self.origin[0], xg[1] - self.origin[1], xg[2] - self.origin[2]];
         let big = self.n.pow(3);
@@ -1288,6 +1293,7 @@ impl XctsSolution {
     /// `centre` (global): P^i = (1/8π)∮Ā^ij n_j dS and J_i = (1/8π)∮ε_ijk x^j Ā^kl n_l dS (x from `centre`).
     /// With K = 0 in vacuum they do not depend on the sphere, and they are the ADM momentum and angular
     /// momentum (ψ → 1 at infinity).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn momentum_fluxes(&self, centre: [f64; 3], radius: f64, n_theta: usize) -> Option<([f64; 3], [f64; 3])> {
         let sphere = crate::analysis::sphere::SphereQuadrature::new(radius, n_theta);
         let (mut pm, mut jm) = ([0.0; 3], [0.0; 3]);

@@ -1,0 +1,6 @@
+star,quantity,printed,ours,units,units_half_step
+massive-II,centre,0.155,0.155001048,0.0010,0.0010
+massive-II,omega,0.795451,0.795450612,-0.3883,-0.4233
+massive-II,M,1.92839,1.928391503,0.1503,0.2535
+massive-II,R99,11.3739,11.373861179,-0.3882,0.2420
+# R99 = 11.373861, solver's central amplitude 0.043724988486

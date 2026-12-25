@@ -1,5 +1,10 @@
 # Evolution Formulations — ADM vs Alternatives
 
+How to evolve the Einstein equations in time, and why the current ADM +
+geodesic slicing setup will not survive a sustained run. Two axes get
+conflated as "stability" — they are independent and **both** affect this
+project.
+
 See also: [adm_decomposition.md](adm_decomposition.md) (the 3+1 split itself),
 [einstein_equations.md](einstein_equations.md) (gauge freedom).
 
@@ -24,7 +29,9 @@ Is the evolution PDE system well-posed? Do constraint violations grow?
   into 1st-order propagated quantities → strongly hyperbolic. Violations only
   *propagate away*, not actively killed.
 - **Z4/CCZ4:** add auxiliary constraint fields + damping parameters →
-  violations **decay**.
+  violations **decay**. Strictly better than BSSN when constraints get
+  continuously kicked — exactly the matter-sourced (EM) case, where the
+  source injects constraint-violating perturbations every step.
 
 ## Axis 2 — Gauge (the trap we are already in)
 
@@ -46,6 +53,19 @@ Real codes never use it for evolution. They use:
 `adm_rhs_vacuum` already accepts general α, β^i + gauge derivatives, so the
 *plumbing* for a live gauge exists. The missing piece is a gauge **evolution
 equation** (currently α, β are inputs, not evolved).
+
+## What this means in practice
+
+**The deciding unknown is field strength** (target peak metric deviation |h|):
+
+- **Weak field** (small |h|): curvature small, caustics + constraint growth slow. ADM + geodesic
+  *might* survive a short run (cheap experiment worth trying). A **linearized /
+  post-Minkowski** approach (g = η + h, evolve h) would be far simpler, stable,
+  and probably capture the physics — a strong candidate not yet considered.
+- **Moderate/strong field** (sustained, long runs): ADM dies, geodesic slicing
+  dies faster. Minimum viable = **BSSN + 1+log + Gamma-driver**. Better for
+  matter-sourced = **Z4c** (damping counteracts the EM source's per-step
+  constraint kicks; small increment over BSSN).
 
 ## Cost — what actually changes
 

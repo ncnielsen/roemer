@@ -375,6 +375,7 @@ impl RefinedTree {
 
     /// The points of level l − 1 that need level l over them (lattice of level l − 1): the indicator above the
     /// threshold, or a tagger's tag. Exposed for tests and diagnostics.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn tags(&self, l: usize, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Vec<[i64; 3]> {
         use rayon::prelude::*;
         let c0 = self.levels[0][0].origin;
@@ -425,6 +426,7 @@ impl RefinedTree {
 
     /// The boxes [`RefinedTree::regrid`] would make (per level from `s.from` on: cube in the parent's lattice and
     /// the parent's index), and how many were clipped. Reads the fields (for the indicator) but changes nothing.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn plan_regrid(&self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Result<RegridPlan, String> {
         let n_levels = self.levels.len();
         if s.from < 1 || s.from >= n_levels {
@@ -495,7 +497,11 @@ impl RefinedTree {
     /// Rebuild the boxes of levels `s.from`.. from the indicator and the tags of `tagger` (see the module
     /// documentation): new boxes are filled from the old boxes where they cover them and from their parents
     /// elsewhere. Nothing changes when the layout stays the same.
-    pub fn regrid(&mut self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Result<RegridReport, String> {
+    pub fn regrid(&mut self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> crate::Result<RegridReport> {
+        self.regrid_s(s, tagger).map_err(crate::Error::numerics)
+    }
+
+    fn regrid_s(&mut self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Result<RegridReport, String> {
         let (plan, clipped) = self.plan_regrid(s, tagger)?;
         let n_levels = self.levels.len();
         // the layout as lattice indices: (points, centre index, parent) per box, before and after

@@ -26,13 +26,24 @@ fn programs() -> Vec<(String, String)> {
     add("wave", crate::WAVE_SRC.to_string());
     add("z4c_maxwell", crate::default_z4c_source());
     add("z4c_scalar", with(&ScalarField));
-    add("z4c_cleaning", with(&MaxwellCleaning { kappa: 0.1 }));
+    add("z4c_cleaning", with(&MaxwellCleaning::new(0.1)));
     add("z4c_proca", with(&ProcaField::new(0.4, 1.0)));
     for (name, q) in [("mini", Potential::Mini), ("self_interacting", Potential::SelfInteracting { lambda: 100.0 }), ("solitonic", Potential::Solitonic { sigma0: 0.2 })] {
         add(&format!("z4c_complex_scalar_{name}"), with(&ComplexScalarField { potential: q }));
     }
     add("z4c_fluid_sources", with(&crate::fluid::SourceFields));
     add("z4c_radiation", with(&Radiation));
+    let blocks = |z4c: String| crate::multi::blocks_source(&z4c);
+    add("blocks_maxwell", blocks(crate::default_z4c_source()));
+    add("blocks_scalar", blocks(with(&ScalarField)));
+    add("blocks_cleaning", blocks(with(&MaxwellCleaning::new(0.1))));
+    add("blocks_proca", blocks(with(&ProcaField::new(0.4, 1.0))));
+    add("blocks_complex_scalar", blocks(with(&ComplexScalarField { potential: Potential::Solitonic { sigma0: 0.2 } })));
+    add("blocks_periodic", blocks(crate::multi::periodic::kernels_source()));
+    add("blocks_star", blocks(crate::multi::star::z4c_source()));
+    for (name, field, neutrinos) in [("", false, false), ("_mhd", true, false), ("_neutrinos", false, true), ("_mhd_neutrinos", true, true)] {
+        add(&format!("blocks_star_fluid{name}"), crate::multi::star::fluid_program(field, neutrinos));
+    }
     add("linear", crate::linear_source());
     add("gh", crate::gh::GH_SRC.to_string());
     add("sgb", crate::sgb::SGB_SRC.to_string());

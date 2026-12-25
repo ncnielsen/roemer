@@ -64,13 +64,13 @@ pub(crate) fn tree_source(magnetised: bool) -> String {
     if magnetised { format!("{s}\n{MHD_SRC}") } else { s }
 }
 /// mhd.cu's VMSZ (the vertex metric per point) and FDSZ (the face data after the flux).
-const VMSZ: usize = 11;
-const FDSZ: usize = 8;
+pub(crate) const VMSZ: usize = 11;
+pub(crate) const FDSZ: usize = 8;
 /// Metric values per cell (fluid.cu's MSZ) and vertex quantities per point (fluid_cells.cu's VSZ).
-const MSZ: usize = 53;
-const VSZ: usize = 46;
+pub(crate) const MSZ: usize = 53;
+pub(crate) const VSZ: usize = 46;
 /// Fields of a box's spacetime on the GPU: Z4c and the fluid's stress-energy.
-const NF: usize = Z4C_FIELDS + SOURCE_FIELDS;
+pub(crate) const NF: usize = Z4C_FIELDS + SOURCE_FIELDS;
 
 fn err(e: device::DriverError) -> String {
     format!("{e:?}")
@@ -316,6 +316,8 @@ macro_rules! kernel_set {
     };
 }
 
+pub(crate) use kernel_set;
+
 kernel_set! {
     /// The compiled kernels.
     struct Kernels {
@@ -400,7 +402,7 @@ struct MhdWork {
     /// IllinoisGRMHD's limits for the recovery kernels [w_max, p_limits, k_cold] (MhdParams), and the level-0 outer
     /// boundary of the magnetic state (extrapolated or held).
     lim: CudaSlice<f64>,
-    outer_extrapolate: bool,
+    outer: numerical_relativity::hydro::mhd::OuterPotential,
 }
 
 /// Work arrays shared by all boxes (sized for the largest), and the fluid's parameters.
@@ -594,7 +596,11 @@ fn cell_metric(s: &Arc<device::CudaStream>, k: &Kernels, vert: &mut CudaSlice<f6
 
 impl GpuFluidTree {
     /// The state of `ft` (every box's spacetime, time history and fluid, its flags and parameters) on the GPU, without RAM expansion.
-    pub fn new(ft: &FluidTree) -> Result<Self, String> {
+    pub fn new(ft: &FluidTree) -> numerical_relativity::Result<Self> {
+        Self::new_s(ft).map_err(numerical_relativity::Error::device)
+    }
+
+    fn new_s(ft: &FluidTree) -> Result<Self, String> {
         Self::with_memory(ft, GpuMemory::default())
     }
 
@@ -611,6 +617,7 @@ impl GpuFluidTree {
 
     /// The state of `ft` on the GPU, with RAM expansion when `mem` asks for it ([`crate::tiers`]): the work arrays pooled, and
     /// the coarse boxes in pinned host memory when the tree does not fit the budget.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn with_memory(ft: &FluidTree, mem: GpuMemory) -> Result<Self, String> {
         let f0 = &ft.fluids[0][0];
         let g0 = &ft.tree.levels[0][0].grid;
@@ -667,7 +674,7 @@ impl GpuFluidTree {
                     kmag: s.alloc_zeros::<f64>(1).map_err(err)?,
                     xi: m.xi,
                     lim: s.clone_htod(&[m.w_max, if m.p_limits { 1.0 } else { 0.0 }, m.k_cold]).map_err(err)?,
-                    outer_extrapolate: m.outer_extrapolate,
+                    outer: m.outer,
                 }),
                 None => None,
             },
@@ -738,16 +745,19 @@ impl GpuFluidTree {
     }
 
     /// What the tiers did so far (None without RAM expansion).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn tier_stats(&self) -> Option<TierStats> {
         self.tiers.as_ref().map(|t| t.stats)
     }
 
     /// The plan of RAM expansion for the current layout (None without RAM expansion).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn plan(&self) -> Option<&residency::Plan> {
         self.tiers.as_ref().map(|t| &t.plan)
     }
 
     /// For the run's log: the plan, and with `traffic` what was streamed so far (None without RAM expansion).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn memory_report(&self, traffic: bool) -> Option<String> {
         let t = self.tiers.as_ref()?;
         let gb = |b: u64| b as f64 / 1e9;
@@ -1105,7 +1115,11 @@ impl GpuFluidTree {
     /// Replace the GPU state by `ft`'s: every box's spacetime and time history, fluid, the time and the layout
     /// (the boxes of a level whose layout changed are made anew), the excision; the cells' metric from the
     /// spacetime (in a Cowling run the one the processor holds; otherwise it is recomputed before it is used).
-    pub fn upload_from(&mut self, ft: &FluidTree) -> Result<(), String> {
+    pub fn upload_from(&mut self, ft: &FluidTree) -> numerical_relativity::Result<()> {
+        self.upload_from_s(ft).map_err(numerical_relativity::Error::device)
+    }
+
+    fn upload_from_s(&mut self, ft: &FluidTree) -> Result<(), String> {
         if self.tiers.is_some() {
             // boxes about to be rebuilt may own host copies that a copy still uses (pinned copies are asynchronous)
             self.gpu.stream.synchronize().map_err(err)?;
@@ -1307,7 +1321,11 @@ impl GpuFluidTree {
     /// (on the processor it is recomputed from the spacetime before it is next used; Cowling: it does not change),
     /// except with neutrinos or a magnetic field, whose observers on the processor read it: then it is the metric
     /// of the downloaded spacetime.
-    pub fn download_into(&self, ft: &mut FluidTree) -> Result<(), String> {
+    pub fn download_into(&self, ft: &mut FluidTree) -> numerical_relativity::Result<()> {
+        self.download_into_s(ft).map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_into_s(&self, ft: &mut FluidTree) -> Result<(), String> {
         let s = self.stream();
         for (l, level) in self.boxes.iter().enumerate() {
             for (i, b) in level.iter().enumerate() {
@@ -1383,7 +1401,11 @@ impl GpuFluidTree {
     }
 
     /// Copy D and ρ of every cell into `ft` (`u[·][0]`, `q[·][0]`; nothing else).
-    pub fn download_density(&mut self, ft: &mut FluidTree) -> Result<(), String> {
+    pub fn download_density(&mut self, ft: &mut FluidTree) -> numerical_relativity::Result<()> {
+        self.download_density_s(ft).map_err(numerical_relativity::Error::device)
+    }
+
+    fn download_density_s(&mut self, ft: &mut FluidTree) -> Result<(), String> {
         let s = self.stream();
         for (l, level) in self.boxes.iter().enumerate() {
             for (i, b) in level.iter().enumerate() {
@@ -1414,6 +1436,7 @@ impl GpuFluidTree {
     }
 
     /// Whole-state transfers so far: (downloads, uploads; the first upload in `new`).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn full_transfers(&self) -> (usize, usize) {
         self.transfers.get()
     }
@@ -1483,6 +1506,7 @@ impl GpuFluidTree {
     }
 
     /// The ring's states, downloaded (oldest first; the spacetime without the source fields, no primitives).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn failure_ring(&self) -> Result<Vec<numerical_relativity::hydro::failure::BoxState>, String> {
         let s = self.stream();
         let mut v = Vec::new();
@@ -1508,6 +1532,7 @@ impl GpuFluidTree {
     }
 
     /// The rest-mass budget since the start of the run, as `FluidTree::budget`.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn budget(&self) -> FluidBudget {
         self.budget.clone()
     }
@@ -1571,13 +1596,9 @@ impl GpuFluidTree {
             let b = &self.boxes[l][i];
             let nc = b.nc;
             let c = [p / (nc * nc), (p / nc) % nc, p % nc];
-            let x: [f64; 3] = std::array::from_fn(|a| b.origin[a] + (c[a] as f64 + 0.5 - 0.5 * nc as f64) * b.h);
             let u = s.clone_dtoh(&b.u.slice(5 * p..5 * p + 5)).map_err(err)?;
             let m = s.clone_dtoh(&b.met.slice(MSZ * p..MSZ * p + MSZ)).map_err(err)?;
-            return Err(format!(
-                "con2prim failed inside the matter in box ({l}, {i}), first at ({:.3}, {:.3}, {:.3}): D = {:.4e}, tau = {:.4e} (densitized; sqrt(gamma) = {:.4}), lapse {:.4}",
-                x[0], x[1], x[2], u[0], u[4], m[12], m[19]
-            ));
+            return Err(failure(l, i, c, nc, b.h, b.origin, &u, &m));
         }
         Ok(())
     }
@@ -1707,7 +1728,7 @@ impl GpuFluidTree {
 
     /// Box (l, i)'s band (unless Cowling) and ghost cells from its parent at parent-step fraction `sp` (its
     /// ghost cells only with `band` false), as `FluidTree`'s `fill` and `fill_ghosts`.
-    fn fill(&mut self, l: usize, i: usize, sp: f64, band: bool) -> Result<(), String> {
+    fn fill(&mut self, l: usize, i: usize, sp: f64, band: bool, ends: bool) -> Result<(), String> {
         let s = self.stream();
         let (lo, hi) = self.boxes.split_at_mut(l);
         let c = &mut hi[0][i];
@@ -1715,6 +1736,9 @@ impl GpuFluidTree {
         if let (true, Some(cs), Some(ps), Some((f_fill, _))) = (band, c.space.as_mut(), p.space.as_ref(), self.k.band.as_ref()) {
             let older = (cs.older.as_ref().unwrap(), cs.has_older);
             fill_band(f_fill, &mut cs.z, ps.old.as_ref().unwrap(), ps.new.as_ref().unwrap(), older, p.n, cs.stencil.as_ref().unwrap(), sp)?;
+            if ends {
+                cs.z.end_step(&self.params)?;
+            }
         }
         let (w_old, w_new) = (1.0 - sp, sp);
         let (nc, pnc, ghost) = (c.nc as i32, p.nc as i32, c.ghost as i32);
@@ -1792,7 +1816,7 @@ impl GpuFluidTree {
         let s = self.stream();
         // the ghosts at the start of the step (the parent may have been corrected since the last fill)
         if l > 0 {
-            self.fill(l, i, s0, false)?;
+            self.fill(l, i, s0, false, false)?;
         }
         {
             let b = &mut self.boxes[l][i];
@@ -1863,11 +1887,15 @@ impl GpuFluidTree {
                 lin(&s, &k.lin, &mut b.dye, &b.y0, a, yy, bw, &w.kye, c, cells)?;
             }
             if l > 0 {
-                self.fill(l, i, s0 + frac * ds, true)?;
-            } else if let (Some(mk), Some(mw)) = (self.k.mhd.as_ref(), self.w.mhd.as_ref()) {
+                self.fill(l, i, s0 + frac * ds, true, stage == 2)?;
+            } else if let Some(sp) = self.boxes[l][i].space.as_mut().filter(|_| stage == 2) {
+                sp.z.end_step(&self.params)?;
+            }
+            if let (true, Some(mk), Some(mw)) = (l == 0, self.k.mhd.as_ref(), self.w.mhd.as_ref()) {
                 // IllinoisGRMHD's outer boundary for A_i and Φ̃ (fluid_tree::extrapolate_mag): layer by layer, +x, +y,
                 // +z, then −x, −y, −z, one launch each (in stream order)
-                if mw.outer_extrapolate {
+                if mw.outer != numerical_relativity::hydro::mhd::OuterPotential::Fixed {
+                    let gradient = (mw.outer == numerical_relativity::hydro::mhd::OuterPotential::Gradient) as i32;
                     let b = &mut self.boxes[l][i];
                     let mb = b.mag.as_mut().unwrap();
                     let (nc, g) = (b.nc as i32, b.ghost as i32);
@@ -1876,7 +1904,7 @@ impl GpuFluidTree {
                         for side in 0..2i32 {
                             for ax in 0..3i32 {
                                 let mut kb = s.launch_builder(&mk.extrapolate);
-                                kb.arg(&mut mb.mag).arg(&nc).arg(&g).arg(&m).arg(&side).arg(&ax);
+                                kb.arg(&mut mb.mag).arg(&nc).arg(&g).arg(&m).arg(&side).arg(&ax).arg(&gradient);
                                 unsafe { kb.launch(blocks(face)) }.map_err(err)?;
                             }
                         }
@@ -2359,6 +2387,16 @@ impl GpuFluidTree {
     }
 }
 
+/// The message of a recovery that failed in cell `c` of box (l, i) (`nc` cells per side), with its conserved variables and metric.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn failure(l: usize, i: usize, c: [usize; 3], nc: usize, h: f64, origin: [f64; 3], u: &[f64], m: &[f64]) -> String {
+    let x: [f64; 3] = std::array::from_fn(|a| origin[a] + (c[a] as f64 + 0.5 - 0.5 * nc as f64) * h);
+    format!(
+        "con2prim failed inside the matter in box ({l}, {i}), first at ({:.3}, {:.3}, {:.3}): D = {:.4e}, tau = {:.4e} (densitized; sqrt(gamma) = {:.4}), lapse {:.4}",
+        x[0], x[1], x[2], u[0], u[4], m[12], m[19]
+    )
+}
+
 impl RefinedFluidStepper for GpuFluidTree {
     fn step(&mut self, dt: f64) -> numerical_relativity::Result<()> {
         GpuFluidTree::step(self, dt)
@@ -2421,4 +2459,4 @@ pub(crate) fn fluid_tree_stepper(ft: &FluidTree, mem: &GpuMemory) -> Result<Box<
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

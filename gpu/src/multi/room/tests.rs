@@ -1,0 +1,95 @@
+//! V-a and V-c of `plan_multi_gpu.md` (4u).
+
+use super::super::cuts::Cuts;
+use super::super::layout::LevelPlan;
+use super::*;
+use numerical_relativity::run::runfile::parse;
+
+fn hole(x: f64, mass: f64) -> String {
+    format!("[[initial_data.puncture]]\nmass = {mass:?}\nposition = [{x:?}, 0.05, 0.05]\n")
+}
+
+/// The binary that was refused: 62.3 M points.
+fn large(device: &str) -> RunFile {
+    let text = format!("format = 3\n[grid]\nspacing = 1.0\npoints = 233\nlevels = 7\n[grid.chains]\nfrom = 3\npoints = 145\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\n{device}", hole(-20.0, 0.5), hole(20.0, 0.5));
+    parse(&text).unwrap()
+}
+
+/// V-a: the second computer needs the cable's buffers only, whatever the first one needs.
+#[test]
+fn the_second_computer_needs_its_buffers_only() {
+    let boxes = boxes_at(&Registry::builtin().box_layouts(&large("")).unwrap()[0].1);
+    let points: usize = boxes.iter().flatten().map(|b| b.n.pow(3)).sum();
+    assert_eq!((points + 50_000) / 100_000, 623);
+    let mut m = Machine::of_saved(22, 2);
+    let mut set = m.as_set();
+    set.cards[1].computer = 1;
+    set.links = Machine::saved().set.links;
+    let names: Vec<_> = set.cards.iter().map(|c| (c.computer, c.name.clone().unwrap())).collect();
+    m = Machine::complete(22, &names, &[Layer::new("a test", set)]).unwrap();
+    // (each level's boxes cut across, one half on each card: more borders than a plan has)
+    let halves = boxes.iter().map(|b| LevelPlan::on_cards(b.clone(), b.iter().map(|b| Cuts::in_pieces(b.n, [2, 1, 1])).collect(), |own| (0..own.len()).map(|k| k % 2).collect())).collect();
+    let plan = planner::Plan { levels: halves, bytes: vec![0; 2], too_small: None };
+    let first = first_needs(&boxes, &plan, 22);
+    let [none, all] = [0, first].map(|first| planner::processor_bytes(&plan, &m, first));
+    println!("the first needs {}, the second {}", size(all[0]), size(all[1]));
+    assert_eq!(all[1], none[1]);
+    assert!(all[1] < 500_000_000 && all[1] >= link::most_buffered() && all[0] == first + none[0]);
+}
+
+/// V-e: `roemer check` says for the refused binary and for a grid of 289³ points what is needed and what is free, on one card and on two
+/// computers, and warns where that is too little.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn check_says_what_is_needed_and_free() {
+    let check = |rf: &RunFile| {
+        let lines = super::super::run::check(rf, Registry::builtin()).unwrap();
+        lines.iter().for_each(|l| println!("  {l}"));
+        lines
+    };
+    let has = |lines: &[String], parts: &[&str]| assert!(lines.iter().any(|l| parts.iter().all(|p| l.contains(p))), "no line with {parts:?}");
+    println!("the binary on one card:");
+    let lines = check(&large(""));
+    has(&lines, &["memory of the card: 78.5", "at the start", "once the boxes have merged", "24.00 GB are free (measured)"]);
+    has(&lines, &["warning: not enough GPU memory: the run needs 78.5", "at the start", "stops before the initial data"]);
+    println!("289³ on one card:");
+    let grid = parse(&format!("format = 3\n[grid]\nspacing = 0.5\npoints = 289\n[initial_data]\nkind = \"punctures\"\n{}[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\n", hole(0.05, 1.0))).unwrap();
+    has(&check(&grid), &["warning: not enough GPU memory: the run needs 25.77 GB of the card at the start and 24.00 GB are free (measured); with [device] block_points = 289 it needs about ", "roemer run stops before the initial data"]);
+    println!("the binary on two computers:");
+    let mut rf = large("computers = [\"192.168.1.2:4040\"]\n");
+    let mut lines = check(&rf);
+    has(&lines, &["memory of the processors: ", "on this computer; ", "MB on the other one, for the cable's buffers alone, which is not asked what it has free"]);
+    println!("the same, the other computer's memory given:");
+    rf = large("computers = [\"192.168.1.2:4040\"]\n[[device.machine.computer]]\n[[device.machine.computer]]\nfree_memory_gb = 0.1\n");
+    lines = check(&rf);
+    has(&lines, &["warning: not enough processor memory on the other computer: the run needs ", "100.0 MB are free"]);
+}
+
+/// V-c: the estimate for one card against the most that the emulated card holds in a run of two steps, within 2 %.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn one_card_holds_what_is_estimated() {
+    use crate::device::{card_bytes, reset_device_peak};
+    let holes = |x: f64| format!("[grid]\nspacing = 0.8\npoints = 41\nlevels = 3\n[grid.chains]\nfrom = 2\npoints = 21\ncommon_points = 41\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 0.4\n", hole(-x, 0.5), hole(x, 0.5));
+    let star = |evolution: &str| format!("[grid]\nspacing = 0.8\npoints = 33\n[initial_data]\nkind = \"tov\"\nk = 100.0\ngamma = 2.0\nrho_c = 1.28e-3\n[evolution]\nt_end = 0.4\n{evolution}");
+    let cases = [
+        ("a tree with its boxes apart", holes(2.4)),
+        ("a tree with its boxes merged", holes(1.2)),
+        ("a periodic grid", format!("[grid]\nspacing = 0.8\npoints = 33\nboundary = \"periodic\"\n[initial_data]\nkind = \"punctures\"\n{}[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 0.4\n", hole(0.05, 0.5))),
+        ("a universe", "[grid]\npoints = 32\nspacing = 0.2\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n".into()),
+        ("a star", star("")),
+        ("a star on a fixed spacetime", star("cowling = true\n")),
+    ];
+    for (name, body) in cases {
+        let rf = parse(&format!("format = 3\n{body}[device]\nkind = \"gpu\"\n")).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let need = on_one_card(&rf, Registry::builtin()).unwrap()[0].1;
+        let dir = std::env::temp_dir().join(format!("nr_room_{}", std::process::id()));
+        reset_device_peak();
+        let before = card_bytes(0).0;
+        numerical_relativity::run::runner::run_with(&rf, "x", &dir, &[], &crate::gpu_options().stop_after_steps(Some(2)), |_| ()).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        let held = card_bytes(0).1 - before;
+        println!("V-c {name}: {} estimated, {} held, {:+.2} %", size(need), size(held), 100.0 * (need as f64 / held as f64 - 1.0));
+        assert!((need as f64 / held as f64 - 1.0).abs() < 0.02, "{name}: {need} and {held}");
+    }
+}

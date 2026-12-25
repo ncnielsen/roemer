@@ -9,8 +9,8 @@ Blocks marked *(rehearsed)* were run on 23 December in copies of both repositori
 
 | | Condition | Where to look |
 |---|---|---|
-| a | processor suite and emulated GPU suite of 882b7e78: 0 failed | **met**, 23 December, 11:27: 810 and 157 passed |
-| b | the four card tests of 882b7e78: 0 failed, 37 of 37 quantities `ok` | golden 22 of 22, run files 6 of 6, integration 37 of 37: **met**, and in the record. Open: the GPU suite, `~/runs/card014_gpu.log` on the GPU machine |
+| a | processor suite and emulated GPU suite of 3dbdbdc8: 0 failed | **met**, 23 December, 11:27: 810 and 157 passed |
+| b | the four card tests of 3dbdbdc8: 0 failed, 37 of 37 quantities `ok` | golden 22 of 22, run files 6 of 6, integration 37 of 37: **met**, and in the record. Open: the GPU suite, `~/runs/card014_gpu.log` on the GPU machine |
 | c | no code has changed since; only doc comments (`//!`) at the head of `solver/src/run/runfile.rs` may differ: the check at the end of step 1 prints nothing | here |
 | d | the AMD tests: **passed** (all) or **not run**; after Thursday 24 December, afternoon, "not run". If only a part has passed, neither wording fits: write which tests passed and which failed | `~/roemer-amd/` of that computer |
 
@@ -22,7 +22,7 @@ If a fault was mended, a to c start again on the new commit, and `TESTED` below 
 export REL=/home/ncn/git/tensor/.claude/worktrees/release-014   # release/0.14 is checked out here, so not in the main folder
 export MAIN=/home/ncn/git/tensor GUIDE=/home/ncn/git/tensor-guide WWW=/home/ncn/git/NumericalSolutionWWW
 export DOC=context_ai_assisted_development/08_documentation R="python3 benchmarks/tools/release_record.py"
-export TESTED=882b7e782d609c8d64171d810fde022e25b76f43
+export TESTED=3dbdbdc8f843209fa17ec623503a8a0f81531a91
 export DAY=24                       # the day of the release in December 2026, two digits
 export THREADS=12                   # the threads of the two processor suites, as they were run
 export AMD=no                       # yes only if ALL tests passed on the RX 9070 XT
@@ -149,6 +149,11 @@ git add benchmarks/release_records && git commit -m "Release 0.14.0: the Python 
 
 ## 7. The crates, without uploading
 
+```sh
+cd $REL && cargo publish --dry-run --target-dir target/dry-$(git rev-parse --short HEAD) -p numerical-relativity -p numerical-relativity-gpu \
+    -p numerical-relativity-cluster -p roemer       # four times "aborting upload due to dry run"
+```
+
 The folder must be new for each commit. Cargo keeps the unpacked 0.14.0 of an earlier dry run in `~/.cargo/registry/src` and compiles the next crate against that old copy: on 23 December this gave three false errors in the GPU crate
 (`fell_back`, `parents_value`, `counts_fall_back`). The real upload is not touched by it. Delete `target/dry-*` afterwards.
 
@@ -198,7 +203,6 @@ Each crate needs the ones before it on the index. If a line fails, stop, mend, a
 cd $REL
 cargo publish -p numerical-relativity
 cargo publish -p numerical-relativity-gpu
-cargo publish -p numerical-relativity-light
 cargo publish -p numerical-relativity-cluster
 cargo publish -p roemer
 twine upload target/wheels014/numerical_relativity-0.14.0*
@@ -226,14 +230,16 @@ git push origin main
 ## 13. After it
 
 ```sh
+for c in numerical-relativity numerical-relativity-gpu numerical-relativity-cluster roemer; do cargo search $c --limit 1; done    # 0.14.0, four times
 gh run list --limit 3                                            # the tag's run: green, Clippy too
 mkdir -p $REL/target/after && cd $REL/target/after && export TMPDIR=$REL/target/tmp
+cargo install roemer --version 0.14.0 --root . && bin/roemer --version && bin/roemer extensions
 python3 -m venv --without-pip venv && /usr/bin/python3 -m pip --python venv/bin/python install roemer==0.14.0 && venv/bin/python -c "import roemer; print(roemer.version())"
 ```
 
 By hand:
 - the README's `first.toml`: `roemer check` and `roemer run`; a copy with `[device] out_of_core = false` is refused with the new name, and `roemer upgrade` repairs it;
-- docs.rs has built all six crates;
+- docs.rs has built all four crates;
 - the live Verification pages (D51): version, the record's page, no "in 0.14" left, counts, statuses, links;
 - `HANDOVER.md`, `roadmap_progress.md`, `plan_verification_100.md`, on main; `## [Unreleased]` again at the top of the changelog there;
 - with `AMD=no`: 0.14.1 is next, as soon as the AMD tests have run.

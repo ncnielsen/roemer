@@ -85,7 +85,11 @@ impl SpectralResolution {
     /// The allowed range: n_a, n_b in 4..=64, n_φ in 1..=64. The preconditioner holds one dense
     /// (n_a n_b)² matrix per wavenumber, 8 (n_a n_b)² (n_φ/2 + 1) bytes (180 MB at the default,
     /// 1.2 GB at 64 × 64 × 16), which sets the upper limits.
-    pub fn check(&self) -> Result<(), String> {
+    pub fn check(&self) -> crate::Result<()> {
+        self.check_s().map_err(crate::Error::initial_data)
+    }
+
+    fn check_s(&self) -> Result<(), String> {
         if !(4..=64).contains(&self.n_a) || !(4..=64).contains(&self.n_b) || !(1..=64).contains(&self.n_phi) {
             return Err(format!(
                 "spectral resolution n_a = {}, n_b = {}, n_phi = {}: use n_a, n_b in 4..=64 and n_phi in 1..=64",
@@ -453,6 +457,7 @@ pub struct TwoPunctures {
     frame: Frame,
     pub resolution: SpectralResolution,
     /// u at the collocation points, index (i_A n_B + i_B) n_φ + i_φ
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub u_nodes: Vec<f64>,
     /// Chebyshev × Chebyshev × Fourier coefficients of U = u/(A − 1)
     coef: Vec<f64>,
@@ -511,8 +516,13 @@ impl TwoPunctures {
             f.par_iter_mut().enumerate().for_each(|(p, f)| *f += src[p] * (psi0[p] + u[p]).powi(-7));
             f
         };
+        // (NaN if any value is: `f64::max` alone passes over it, and a field of NaN would count as solved)
+        let largest = |f: &[f64]| f.iter().fold(0.0f64, |m, v| if v.is_nan() || m.is_nan() { f64::NAN } else { m.max(v.abs()) });
         let mut f = residual_of(&u);
-        let mut res_max = f.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        let mut res_max = largest(&f);
+        if !res_max.is_finite() {
+            return Err("two punctures: the equation's source is not finite: check the masses, positions, momenta and spins".into());
+        }
         let mut it = 0;
         let fa = fourier_analysis(np);
         let modes = fourier_modes(np);
@@ -584,11 +594,14 @@ impl TwoPunctures {
                 o
             };
             let rhs: Vec<f64> = f.iter().map(|v| -v).collect();
-            let (du, _, _) = bicgstab(&jac, &precond, &rhs, 1e-11, 200);
-            let du_max = du.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            let (du, _, rel) = bicgstab(&jac, &precond, &rhs, 1e-11, 200);
+            if !(rel <= SOLVED) {
+                return Err(format!("two punctures: the linear solve failed (relative residual {rel:e}, Newton iteration {it})"));
+            }
+            let du_max = largest(&du);
             u.iter_mut().zip(&du).for_each(|(u, d)| *u += d);
             f = residual_of(&u);
-            let new_res = f.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            let new_res = largest(&f);
             if !new_res.is_finite() {
                 return Err("two punctures: Newton diverged".into());
             }
@@ -654,6 +667,7 @@ impl TwoPunctures {
     }
 
     /// The regular part u of the conformal factor at a point (any point but infinity).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn u(&self, x: [f64; 3]) -> f64 {
         let (a, one_minus_a, b, phi) = self.frame.spectral(x);
         -one_minus_a * self.big_u(2.0 * a - 1.0, b, phi)
@@ -665,18 +679,21 @@ impl TwoPunctures {
     }
 
     /// The spectral coordinates (A, B, φ) of a point (A ∈ [0, 1], B ∈ [−1, 1]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn spectral_coordinates(&self, x: [f64; 3]) -> (f64, f64, f64) {
         let (a, _, b, phi) = self.frame.spectral(x);
         (a, b, phi)
     }
 
     /// The point with spectral coordinates (A, B, φ).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn point(&self, a: f64, b: f64, phi: f64) -> [f64; 3] {
         self.frame.point(a, b, phi)
     }
 
     /// ADM mass M = Σ m_i − 2b ⟨U(A = 1)⟩ (u → (M − Σm)/(2r), 1 − A → b/r), U averaged over directions
     /// at infinity; also the spread of U(1, B, φ) over those directions (zero up to truncation).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn adm_mass_and_spread(&self) -> (f64, f64) {
         let mut vals = Vec::new();
         for j in 0..=8 {
@@ -696,6 +713,7 @@ impl TwoPunctures {
     }
 
     /// u at each puncture.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn u_at_punctures(&self) -> Vec<f64> {
         // puncture 1 is (A, B) = (0, −1), puncture 2 (0, +1): s = −1, u = −U
         let b_of = [-1.0, 1.0];
@@ -730,6 +748,10 @@ impl TwoPunctures {
         }
     }
 }
+
+/// A linear solve that leaves more than this part of its right-hand side has done nothing (its small correction would
+/// pass for convergence).
+const SOLVED: f64 = 0.5;
 
 /// Right-preconditioned BiCGStab for J x = b, from x = 0; stops at ‖r‖ ≤ tol ‖b‖.
 fn bicgstab(j: &dyn Fn(&[f64]) -> Vec<f64>, m: &dyn Fn(&[f64]) -> Vec<f64>, b: &[f64], tol: f64, max_iter: usize) -> (Vec<f64>, usize, f64) {
@@ -793,6 +815,15 @@ mod tests {
     }
 
     /// Points near and between the punctures, far away, and next to a puncture.
+    /// A source that is not a number was "solved" by u = 0, with a residual of 0.
+    #[test]
+    fn a_source_that_is_not_a_number_is_refused() {
+        let mut p = r1();
+        p[0].momentum[1] = f64::NAN;
+        let e = TwoPunctures::solve(&p, SpectralResolution { n_a: 12, n_b: 12, n_phi: 4 }).err().unwrap();
+        assert!(e.contains("not finite"), "{e:?}");
+    }
+
     fn sample_points() -> Vec<[f64; 3]> {
         vec![[0.0, 0.0, 0.0], [3.0, 0.5, 0.2], [-3.5, -0.3, 0.4], [1.0, 2.0, -1.5], [10.0, -7.0, 3.0], [0.3, 0.1, 50.0], [3.257, 0.01, 0.02]]
     }

@@ -39,6 +39,17 @@ resolves the rapid early expansion: it keeps Δ ln a_ref = 0.01 per step until t
 dissipation make no assumption about K: with BSSN there is no damping at all, and Z4c's damping terms scale with
 the lapse.
 
+**The error of the time step.** The error of the scale factor goes as C_H⁴ and grows as a_ref²: with C_H = 0.01 it is 3.5·10⁻⁶ at a_ref = 100
+and 1.4·10⁻⁴ at the 628 of the papers' runs, but with C_H = 0.1 it is 3 % at 100 and 54 % at 600. `roemer check`, and the run when it starts,
+step one point of a homogeneous universe with the run's own time steps, and compare it with the exact solution. If the scale factor or the
+Hubble rate is off by more than 10⁻³ at any time, they warn and name a `hubble_courant` that is good, and the output has the attribute `background_error`.
+In a perturbed universe (A_ζ = 10⁻²) the proper-volume scale factor changed with the time step as this estimate says, to 1 %. It does not see the error of the grid
+spacing, nor that of waves and sound, which `courant` limits.
+
+**No largest scale factor.** The homogeneous χ is 1/a_ref². The smallest χ the evolution uses, for the spacetime and for the fluid, follows it: 10⁻⁶/a_ref², a millionth of
+the background's ([outputs](outputs.md)). A homogeneous test universe grows to a_ref = 10⁴ with the scale factor right to 2.8·10⁻⁴ (`hubble_courant` = 0.003). What limits a long run is
+the time step: with 0.01 its error passes 10⁻³ at a_ref of about 1700, and the warning above says so.
+
 ## Initial data
 
 The curvature perturbation ζ(x) is a Gaussian random field with the lognormal spectrum (Letter Eq. 1)
@@ -140,6 +151,15 @@ steps and the memory. The observers write:
 periodic boundary) and needs 872 bytes per padded point: 256³ takes 15.7 GB (an RTX 4090 holds it), the papers'
 512³ takes 121 GB, more than an H100's 80 GB; an H200 (141 GB) holds it. The papers' production runs take about
 2300 steps at 512³.
+
+**Several cards.** `gpus` under `[device]`, or `roemer run --gpus`, spreads the box over several cards of one computer: a number of
+cards, `"all"`, or a list such as `[0, 1]`. The box is cut into blocks, and each block exchanges three layers of points with its neighbours
+before every stage of a step, across the faces of the periodic box too. The results are computationally equivalent to one card's, and a
+checkpoint resumes on any number of cards or on the processor. `roemer check --gpus 8 FILE` prints the blocks and the memory on each card,
+also on a computer without those cards. For the papers' 512³ it gives 31.1 GB per card on four cards, 21.3 GB on six and 15.8 GB on eight.
+The spectra and averages are computed on the processor, which holds the whole box as well (`roemer check` prints how much: about 195 GB
+for 512³). So far this is tested with emulated cards only:
+its speed on real ones has not been measured. The FLRW exterior does not run on the GPU.
 
 ## What to check in your own run
 

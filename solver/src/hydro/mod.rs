@@ -6,16 +6,18 @@
 //! Riemann-problem tests.
 
 pub mod eos;
-pub mod failure;
-pub mod fluid;
 pub mod fluid3d;
-pub mod fluid_budget;
-pub mod fluid_cells;
 pub mod fluid_options;
 pub mod fluid_scheme;
 pub mod fluid_tree;
-pub mod m1;
-pub mod mhd;
-pub mod neutrinos;
+internals! {
+    mod failure;
+    mod fluid;
+    mod fluid_budget;
+    mod fluid_cells;
+    mod m1;
+    mod mhd;
+    mod neutrinos;
+    mod tracers;
+}
 mod prolong_fallback;
-pub mod tracers;

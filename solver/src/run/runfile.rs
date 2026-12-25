@@ -46,13 +46,19 @@
 //! courant = 0.25
 //! dissipation = 0.1
 //! formulation = "z4c"      # "z4c", "ccz4", "z4cc", "bssn"
+//! # ricci_gamma = "from-metric"  # z4c only: the published form of one term of the Ricci tensor ("evolved" when not given)
 //! [evolution.damping]      # the Z4 formulations' constraint damping (not with bssn)
 //! kappa1 = 0.02
 //! kappa2 = 0.0
+//! divide_by_lapse = false    # true: κ₁/α in the place of κ₁
 //! [device]                 # where the run is computed: not part of the checkpoint identity
 //! kind = "cpu"             # "gpu": evolve on the graphics card (through roemer), computationally equivalent
 //! # ram_expansion = "auto"   # RAM expansion (gpu, stars on refinement trees): work arrays pooled, coarse boxes in host memory if needed
 //! # memory_budget_gb = 16  # ... planning the tree for this much of the card instead of its free memory less 1 GB
+//! # gpus = 2               # black holes, boson and Proca stars, light, universes: the first two cards; "all"; or a list, [0, 1]; default 1
+//! # computers = ["192.168.1.2:4040"] # ... and the cards of another computer, where `roemer assist` listens
+//! # block_points = 48      # ... in blocks of about this many points per side (default: chosen)
+//! # machine = "ours.toml"  # ... numbers of the cards given instead of measured ([`crate::run::machine`])
 //! [checkpoint]             # optional; not part of the checkpoint identity
 //! keep_last = false        # true: a completed run keeps a checkpoint at t_end, which a run file with a later
 //!                          # t_end continues (`roemer run --from`); false (default): the checkpoints are removed
@@ -193,10 +199,12 @@
 //! ```
 //!
 //! Format 2 files are read through their upgrade to format 3 ([`upgrade`]: the same parsed file, the same checkpoint
-//! identities); `roemer upgrade` rewrites them. Format 1 files are not read.
+//! identities); `roemer upgrade` rewrites them. Files of formats 0 and 1 belong to older versions and are
+//! not read any more.
 //! Refinement boxes are centred on `centre`; with `follow` they move with the punctures (whole cells
 //! of their parent at a time).
 
+use crate::error::ResultExt;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -207,11 +215,13 @@ pub(crate) mod checks;
 #[cfg(test)]
 mod every_key;
 mod no_effect;
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod upgrade;
 
 /// The `[grid]` section. Its `Debug` form is part of a run's checkpoint identity, so it is written by hand:
 /// without `adaptive` it prints as before 3d.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct GridSpec {
     pub spacing: f64,
     pub points: usize,
@@ -269,6 +279,7 @@ impl std::fmt::Debug for GridSpec {
 /// `[grid.adaptive]`: every `every` coarse steps the boxes of levels `settings.from`.. are
 /// rebuilt ([`crate::mesh::refinement_tree::RefinedTree::regrid`]).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct AdaptiveSpec {
     pub regrid_every: usize,
     pub settings: crate::mesh::refinement_tree::RegridSettings,
@@ -278,6 +289,7 @@ pub struct AdaptiveSpec {
 
 /// What moving refinement boxes follow.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Follow {
     /// Puncture number k (1-based), as tracked along −β.
     Puncture(usize),
@@ -287,6 +299,7 @@ pub enum Follow {
 
 /// One puncture of `kind = "punctures"`.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct PunctureSpec {
     pub mass: f64,
     pub position: [f64; 3],
@@ -296,6 +309,7 @@ pub struct PunctureSpec {
 
 /// How Bowen–York puncture data (any momentum or spin) are solved; Brill–Lindquist data need no solve.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum PunctureSolver {
     /// 4th-order finite differences on every box of every level ([`crate::initial_data::punctures::BowenYorkData`]).
     #[default]
@@ -309,6 +323,7 @@ pub enum PunctureSolver {
 /// Its `Debug` form is part of a run's checkpoint identity, so it is written by hand: without `eos` it prints
 /// as the polytrope alone.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct XctsStarSpec {
     pub k: f64,
     pub gamma: f64,
@@ -337,6 +352,7 @@ impl std::fmt::Debug for XctsStarSpec {
 /// A tabulated nuclear EOS is given in its own section, `[fluid.eos]` with `kind = "tabulated"`
 /// ([`TableSpec`]); it is then this spec with the name "tabulated".
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct EosSpec {
     /// A built-in name, or empty for explicit pieces, or "tabulated" (then `table` is set).
     pub name: String,
@@ -349,6 +365,7 @@ pub struct EosSpec {
 
 /// `[fluid.eos]` with `kind = "tabulated"`: a stellarcollapse.org table ([`crate::hydro::eos::tabulated`]).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct TableSpec {
     /// The HDF5 file (relative to where nr-run runs).
     pub path: String,
@@ -392,6 +409,7 @@ impl EosSpec {
 
 /// The fluid's equation of state: the Γ-law of `gamma` without `eos`, else the piecewise polytrope with its thermal
 /// part (validated when the run file was read).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn star_eos(gamma: f64, eos: &Option<EosSpec>) -> crate::hydro::eos::Eos {
     match eos {
         None => crate::hydro::eos::Eos::GammaLaw(crate::hydro::eos::GammaLaw { gamma }),
@@ -401,6 +419,7 @@ pub fn star_eos(gamma: f64, eos: &Option<EosSpec>) -> crate::hydro::eos::Eos {
 
 impl InitialDataSpec {
     /// The fluid's equation of state of a star (`tov`, `stars`, `xcts` with a star); None for other kinds.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn fluid_eos(&self) -> Option<crate::hydro::eos::Eos> {
         match self {
             Self::Tov { gamma, eos, .. } | Self::Stars { gamma, eos, .. } => Some(star_eos(*gamma, eos)),
@@ -558,6 +577,7 @@ fn no_polytrope_keys(t: &toml::Table, sec: &str, keys: &[&str], eos: &Option<Eos
 /// a flat conformal metric, K = 0, ∂_tK = 0, ∂_tγ̄_ij = 0, for black holes (punctures with Bowen–York momenta
 /// and spins) or a star.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct XctsSpec {
     pub black_holes: Vec<PunctureSpec>,
     pub star: Option<XctsStarSpec>,
@@ -575,6 +595,7 @@ pub struct XctsSpec {
 /// One star of `kind = "stars"`: a polytrope p = K ρ^Γ (Γ shared by all stars) with central density `rho_c`, at
 /// `position`, moving with `velocity` (a Lorentz-boosted TOV star, [`crate::hydro::fluid_tree::stars`]).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct StarSpec {
     pub k: f64,
     pub rho_c: f64,
@@ -586,6 +607,7 @@ pub struct StarSpec {
 /// `kind = "fuka"` ([`crate::initial_data::fuka`]: the same three steps with FUKA's exporter, `fuka` set), which the run file keeps
 /// as the registry's [`InitialDataSpec::Other`] and [`InitialDataSpec::imported`] reads.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct LoreneSpec {
     /// The values file of `lorene-export` (or `fuka-export`).
     pub file: String,
@@ -603,11 +625,13 @@ pub struct LoreneSpec {
 
 impl LoreneSpec {
     /// The run file's kind: "lorene" or "fuka".
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn kind(&self) -> &'static str {
         if self.fuka.is_some() { crate::initial_data::fuka::KIND } else { "lorene" }
     }
 
     /// The command that prints the stars' centres, for messages.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn centres_command(&self) -> &'static str {
         if self.fuka.is_some() { "fuka-export --centres ID.info" } else { "lorene-export --centres RESU.d" }
     }
@@ -630,6 +654,7 @@ impl std::fmt::Debug for LoreneSpec {
 /// gives the evolution's: a piecewise polytrope (`[fluid] eos`, `gamma_th`), or a single polytrope evolved as the
 /// Γ-law gas of `[initial_data] gamma` (with the tabulated EOS, ported separately: `[fluid.eos] kind = "tabulated"`).
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct FukaSpec {
     /// The evolution's EOS from `[fluid]`; None: the Γ-law of `gamma`.
     pub eos: Option<EosSpec>,
@@ -643,6 +668,7 @@ pub struct FukaSpec {
 /// (`format!("{rf:?}")` in [`crate::run::runner`]), so it is written by hand: the default solver prints
 /// as before 2l (`Punctures([..])`) and checkpoints of existing runs stay valid.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub enum InitialDataSpec {
     Flat,
     /// The punctures and, for Bowen–York data, how the puncture equation is solved.
@@ -663,6 +689,7 @@ pub enum InitialDataSpec {
 
 impl InitialDataSpec {
     /// The positions of the punctures (black holes of `punctures` or `xcts`), in order; none for other kinds.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn puncture_positions(&self) -> Vec<[f64; 3]> {
         match self {
             Self::Punctures(ps, _) => ps.iter().map(|p| p.position).collect(),
@@ -672,6 +699,7 @@ impl InitialDataSpec {
     }
 
     /// The sum of the punctures' (bare) masses; zero for other kinds.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn puncture_mass(&self) -> f64 {
         match self {
             Self::Punctures(ps, _) => ps.iter().map(|p| p.mass).sum(),
@@ -681,17 +709,20 @@ impl InitialDataSpec {
     }
 
     /// A star whose fluid is evolved (`tov`, `stars`, `lorene`, `fuka`, or `xcts` with a star).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn is_star(&self) -> bool {
         matches!(self, Self::Tov { .. } | Self::Stars { .. } | Self::Lorene(_)) || matches!(self, Self::Xcts(x) if x.star.is_some()) || self.is_fuka()
     }
 
     /// `kind = "fuka"` (kept as the registry's [`Self::Other`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn is_fuka(&self) -> bool {
         matches!(self, Self::Other { kind, .. } if kind == crate::initial_data::fuka::KIND)
     }
 
     /// Imported binary-neutron-star data: `kind = "lorene"`, or `kind = "fuka"` read from its table (checked when
     /// the run file was read) with the `fuka` part set; None for other kinds.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn imported(&self) -> Option<LoreneSpec> {
         match self {
             Self::Lorene(l) => Some(l.clone()),
@@ -702,6 +733,7 @@ impl InitialDataSpec {
 
     /// The stars' initial positions (`tov`: the origin; `stars`: each star's; `lorene`: the centres given in the
     /// run file), none for other kinds.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn star_positions(&self) -> Vec<[f64; 3]> {
         match self {
             Self::Tov { .. } => vec![[0.0; 3]],
@@ -713,6 +745,7 @@ impl InitialDataSpec {
     }
 
     /// What refinement boxes follow (`[grid] follow`, `chains_from`): the punctures, else the stars.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn follow_positions(&self) -> Vec<[f64; 3]> {
         let p = self.puncture_positions();
         if p.is_empty() { self.star_positions() } else { p }
@@ -750,34 +783,103 @@ impl std::fmt::Debug for InitialDataSpec {
 
 /// The `[gauge]` section.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct GaugeSpec {
     /// Formulation, damping, gauge (and the shift weight of `[evolution] dissipation_shift_weight`).
     pub params: crate::spacetime::z4c::Z4cParams,
     pub pre_collapsed_lapse: bool,
     /// `eta` given with a shift that has none (harmonic, frozen): not used by the evolution, kept only because the
     /// checkpoint identities (v1 and v2) print η for every shift, so that those of such runs stay as they were.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub unused_eta: Option<f64>,
+}
+
+impl RunFile {
+    /// What a user should know before running the file: a constraint damping too strong for the time step, with the largest
+    /// lapse the run is expected to reach (1 around isolated bodies, the homogeneous universe's in a cosmological run).
+    /// The run itself compares again with the lapse it finds. And a universe whose time step does not follow its expansion, or that grows until the floor of χ acts,
+    /// and a black hole that may start to move by itself (the run says it too).
+    pub fn warnings(&self) -> Vec<String> {
+        use crate::spacetime::damping::{DampingLimit, DampingLoad};
+        let e = &self.evolution;
+        if e.cowling {
+            return Vec::new();
+        }
+        let load = if crate::spacetime::cosmology::run::is_cosmological(self) {
+            crate::spacetime::cosmology::run::expected_damping_load(self)
+        } else {
+            let limit = if self.initial_data.is_star() { DampingLimit::Rk3 } else { DampingLimit::Rk4 };
+            DampingLoad::of(self.gauge.params.damping, e.courant * self.grid.spacing, limit, || 1.0)
+        };
+        load.and_then(|l| l.warning()).into_iter().chain(crate::spacetime::cosmology::run::expected_background_error(self).map(|(w, _)| w)).chain(crate::run::coarse_holes::warnings(self)).collect()
+    }
 }
 
 impl GaugeSpec {
     /// The η the checkpoint identities print: the Gamma driver's, else the `eta` given, else the default.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn identity_eta(&self) -> f64 {
         self.params.gauge.shift.eta().or(self.unused_eta).unwrap_or(crate::spacetime::z4c::DEFAULT_ETA)
+    }
+}
+
+/// Where a run is computed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum DeviceKind {
+    /// The processor.
+    #[default]
+    Cpu,
+    /// Graphics cards, through a program that supplies the GPU steppers (`roemer`; see [`crate::run::runner::RunOptions`]).
+    Gpu,
+}
+
+impl DeviceKind {
+    /// The name in run files: "cpu" or "gpu".
+    pub fn name(self) -> &'static str {
+        match self {
+            DeviceKind::Cpu => "cpu",
+            DeviceKind::Gpu => "gpu",
+        }
+    }
+}
+
+impl std::fmt::Display for DeviceKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// The `[device]` section: where the run is computed, not what it computes. No part of the checkpoint identity: the results are
+/// computationally equivalent (identical to the last bit) on every device, so a run may resume on another one.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
+pub struct DeviceSpec {
+    pub kind: DeviceKind,
+    /// The graphics cards of the run (`gpus`, `block_points`, `computers`, `machine`; [`crate::run::cards`]).
+    pub cards: crate::run::cards::Cards,
+    /// GPU runs of stars on refinement trees (`ram_expansion = "auto"`, `memory_budget_gb`): the work arrays pooled and the coarse
+    /// boxes in host memory when the tree does not fit the card ([`crate::run::residency`]).
+    pub memory: crate::run::residency::GpuMemory,
+}
+
+impl DeviceSpec {
+    /// Whether the run is computed on graphics cards.
+    pub fn is_gpu(&self) -> bool {
+        self.kind == DeviceKind::Gpu
     }
 }
 
 /// The `[evolution]` section. Its `Debug` form is part of a run's checkpoint identity, so it is written by
 /// hand: `fluid_excision_lapse` prints only when given, and checkpoints of earlier runs stay valid.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct EvolutionSpec {
     pub t_end: f64,
     pub courant: f64,
     pub dissipation: f64,
     /// Fluids only: keep the spacetime fixed (Cowling approximation).
     pub cowling: bool,
-    /// "cpu" (default) or "gpu", through a program that supplies the GPU steppers (`roemer`; see
-    /// [`crate::run::runner::RunOptions`]).
-    pub device: String,
     /// Fluids only (`[fluid] excision_lapse`, or its older name `[evolution] fluid_excision_lapse`): where the lapse
     /// is below this, the fluid is held at the atmosphere (inside a black hole formed by collapse;
     /// [`crate::hydro::fluid3d::Fluid3d::excision_lapse`]). `None`: not given, i.e.
@@ -794,6 +896,7 @@ pub struct EvolutionSpec {
     /// `"atmosphere"` (one of roemer 0.9, or one whose identity names `"atmosphere"`) continues with the treatment it
     /// was started with ([`crate::run::resume::as_started`]). The checkpoint identity of version 1 and this type's
     /// `Debug` read the file as roemer 0.9 does ([`EvolutionSpec::atmosphere_0_9`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub failed_recovery_given: bool,
     /// Fluids only: the magnetic field (`[fluid] mhd = true` and its keys; [`crate::hydro::mhd`]). None: hydrodynamics.
     pub mhd: Option<crate::hydro::mhd::MhdSpec>,
@@ -805,12 +908,8 @@ pub struct EvolutionSpec {
     /// resume of a checkpoint started with "minmod" (one of roemer 0.9, or one whose identity has no `prolongation`)
     /// continues with "minmod" ([`crate::run::resume::as_started`]). The checkpoint identity of version 1 and this
     /// type's `Debug` read the file as roemer 0.9 does (without the key: minmod).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub prolongation_given: bool,
-    /// GPU runs of stars on refinement trees (`[device] ram_expansion = "auto"`, `memory_budget_gb`): the work arrays
-    /// pooled and the coarse boxes in host memory when the tree does not fit the card ([`crate::run::residency`]). Not
-    /// part of the checkpoint identity (nor of this type's `Debug`): the results are computationally equivalent
-    /// (identical to the last bit) either way, so a run may resume with or without it.
-    pub gpu_memory: crate::run::residency::GpuMemory,
     /// `[checkpoint] keep_last`: a completed run keeps a checkpoint of its last step (at `t_end`), which a run file
     /// with a later `t_end` continues (`roemer run --from`; [`crate::run::drive::CkSpec::keep_last`]). Default false:
     /// the checkpoints are removed at the end. Not part of the checkpoint identity (nor of this type's `Debug`): the
@@ -821,12 +920,14 @@ pub struct EvolutionSpec {
 impl EvolutionSpec {
     /// The fluid's options of this run: the equation of state `eos` and the atmosphere's density `rho_atm` (of
     /// `[initial_data]` and `[fluid]`), the atmosphere's treatment of `[fluid.atmosphere]` and the scheme of `[fluid]`.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn fluid_options(&self, eos: impl Into<crate::hydro::eos::Eos>, rho_atm: f64) -> crate::hydro::fluid_options::FluidOptions {
         crate::hydro::fluid_options::FluidOptions::new(eos, rho_atm).with_atmosphere(self.atmosphere).with_scheme(self.fluid_scheme).with_prolongation(self.prolongation)
     }
 
     /// The prolongation as roemer 0.9 reads the run file: minmod unless the file names "mc" (what the checkpoint
     /// identity of version 1 and this type's `Debug` print).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn prolongation_0_9(&self) -> crate::hydro::fluid_cells::Prolongation {
         if self.prolongation_given { self.prolongation } else { crate::hydro::fluid_cells::Prolongation::Minmod }
     }
@@ -834,6 +935,7 @@ impl EvolutionSpec {
     /// The atmosphere's treatment as roemer 0.9 reads the run file: without `failed_recovery`, `"atmosphere"`. What
     /// the checkpoint identity of version 1 and this type's `Debug` print, so that every run file's identity string
     /// is that of roemer 0.9.
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn atmosphere_0_9(&self) -> crate::hydro::fluid3d::Atmosphere {
         if self.failed_recovery_given { self.atmosphere } else { crate::hydro::fluid3d::Atmosphere { failed_recovery: crate::hydro::fluid3d::FailedRecovery::Atmosphere, ..self.atmosphere } }
     }
@@ -841,8 +943,27 @@ impl EvolutionSpec {
 
 impl std::fmt::Debug for EvolutionSpec {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.debug(None, f)
+    }
+}
+
+/// `[evolution]` as a run file's `Debug` form prints it: with the device's kind among its fields, as before `[device]` had a type of
+/// its own.
+struct EvolutionAndDevice<'a>(&'a EvolutionSpec, DeviceKind);
+
+impl std::fmt::Debug for EvolutionAndDevice<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.debug(Some(self.1), f)
+    }
+}
+
+impl EvolutionSpec {
+    fn debug(&self, device: Option<DeviceKind>, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut d = f.debug_struct("EvolutionSpec");
-        d.field("t_end", &self.t_end).field("courant", &self.courant).field("dissipation", &self.dissipation).field("cowling", &self.cowling).field("device", &self.device);
+        d.field("t_end", &self.t_end).field("courant", &self.courant).field("dissipation", &self.dissipation).field("cowling", &self.cowling);
+        if let Some(k) = device {
+            d.field("device", &k.name());
+        }
         if let Some(a) = self.fluid_excision_lapse {
             d.field("fluid_excision_lapse", &a);
         }
@@ -867,6 +988,7 @@ impl std::fmt::Debug for EvolutionSpec {
 
 /// One `[[observe]]` entry: its kind, output interval and kind-specific keys.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct ObserveSpec {
     pub kind: String,
     pub every: f64,
@@ -875,11 +997,13 @@ pub struct ObserveSpec {
 
 /// A parsed run file (format 3, or format 2 read through its upgrade).
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct RunFile {
     pub grid: GridSpec,
     pub initial_data: InitialDataSpec,
     pub gauge: GaugeSpec,
     pub evolution: EvolutionSpec,
+    pub device: DeviceSpec,
     pub observe: Vec<ObserveSpec>,
     /// The extensions' top-level tables ([`crate::run::registry::SectionEntry`]), by name, unparsed (checked when the
     /// file was read; built by [`crate::run::registry::Registry::physics_of`]). Empty without extensions.
@@ -891,7 +1015,7 @@ pub struct RunFile {
 impl std::fmt::Debug for RunFile {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut d = f.debug_struct("RunFile");
-        d.field("grid", &self.grid).field("initial_data", &self.initial_data).field("gauge", &self.gauge).field("evolution", &self.evolution).field("observe", &self.observe);
+        d.field("grid", &self.grid).field("initial_data", &self.initial_data).field("gauge", &self.gauge).field("evolution", &EvolutionAndDevice(&self.evolution, self.device.kind)).field("observe", &self.observe);
         if !self.sections.is_empty() {
             d.field("sections", &self.sections);
         }
@@ -899,6 +1023,7 @@ impl std::fmt::Debug for RunFile {
     }
 }
 
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const OBSERVER_KINDS: [&str; 10] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic"];
 
 /// The type of a run-file key ([`crate::run::registry::KeyType`], re-exported here).
@@ -906,6 +1031,7 @@ pub use crate::run::registry::KeyType;
 
 /// The keys each observer kind takes besides `kind` and `every`, with their types (the same order as
 /// [`OBSERVER_KINDS`]). A key not listed, or of another type, is refused when the run file is read.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 10] = {
     use KeyType::*;
     [
@@ -937,6 +1063,7 @@ pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 10] = {
 
 /// Check an observer's keys against the built-in registry's entries ([`OBSERVER_KEYS`]; see
 /// [`crate::run::registry::Registry::check_observer`] for a program's registry): `sec` names it in errors (e.g. "observe 2").
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn check_observer(o: &ObserveSpec, sec: &str) -> crate::Result<()> {
     crate::run::registry::Registry::builtin().check_observer(o, sec)
 }
@@ -1177,8 +1304,9 @@ const MHD_KEYS: [&str; 10] = ["mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "x
 /// `a_b`, `b_max` or `e_mag` (none: B = 0), `p_cut` (fraction of the central pressure, default 0.04), `n_s` (default
 /// 2), the gauge damping `xi` (default 1.5/Δt of the coarsest level), the recovery's Lorentz-factor cap `w_max`
 /// (default 10; 0: none), `p_limits` (IllinoisGRMHD's pressure limits, default true) and `a_outer` (the vector
-/// potential's outer boundary, "extrapolate" or "fixed").
+/// potential's outer boundary, "extrapolate", "gradient" or "fixed").
 fn fluid_mhd(t: &toml::Table) -> Result<Option<crate::hydro::mhd::MhdSpec>, String> {
+    use crate::hydro::mhd::OuterPotential;
     let mhd = match t.get("mhd") {
         None => false,
         Some(v) => v.as_bool().ok_or("[fluid] mhd: true or false")?,
@@ -1216,12 +1344,13 @@ fn fluid_mhd(t: &toml::Table) -> Result<Option<crate::hydro::mhd::MhdSpec>, Stri
         None => true,
         Some(v) => v.as_bool().ok_or("[fluid] p_limits: true or false")?,
     };
-    let outer_extrapolate = match t.get("a_outer").map(|v| v.as_str()) {
-        None | Some(Some("extrapolate")) => true,
-        Some(Some("fixed")) => false,
-        _ => return Err("[fluid] a_outer: \"extrapolate\" (linear, as IllinoisGRMHD) or \"fixed\" (the initial values)".into()),
+    let outer = match t.get("a_outer") {
+        None => OuterPotential::Extrapolate,
+        Some(v) => v.as_str().and_then(OuterPotential::parse).ok_or(
+            "[fluid] a_outer: \"extrapolate\" (linear, as IllinoisGRMHD), \"gradient\" (the same, but A's component along the normal constant) or \"fixed\" (the initial values)",
+        )?,
     };
-    Ok(Some(crate::hydro::mhd::MhdSpec { field: crate::hydro::mhd::InitialField { a_b, b_max, e_mag, p_cut, n_s }, xi: opt("xi")?, w_max, p_limits, outer_extrapolate }))
+    Ok(Some(crate::hydro::mhd::MhdSpec { field: crate::hydro::mhd::InitialField { a_b, b_max, e_mag, p_cut, n_s }, xi: opt("xi")?, w_max, p_limits, outer }))
 }
 
 /// Notes on a run file that parses (each a line for the user): a format-2 file is read as its upgrade to format 3,
@@ -1321,12 +1450,12 @@ pub fn parse(text_in: &str) -> crate::Result<RunFile> {
 /// kinds, top-level tables, observers; [`crate::run::registry`]). A file without an extension's pieces reads the same as
 /// with [`parse`]. Format 3 is read as it is; format 2 is first upgraded to format 3 ([`upgrade::upgrade_2_to_3`]),
 /// and gives the same parsed file, and so the same checkpoint identities, as before.
-/// An error is a [`crate::Error::RunFile`].
+/// An error is a [`crate::Error::RunFile`], or of the kind that an extension's function named.
 pub fn parse_with(text_in: &str, reg: &crate::run::registry::Registry) -> crate::Result<RunFile> {
-    parse_with_s(text_in, reg).map_err(crate::Error::run_file)
+    parse_with_s(text_in, reg).or_kind(crate::Error::run_file)
 }
 
-fn parse_with_s(text_in: &str, reg: &crate::run::registry::Registry) -> Result<RunFile, String> {
+fn parse_with_s(text_in: &str, reg: &crate::run::registry::Registry) -> crate::Result<RunFile> {
     let root: toml::Table = text_in.parse().map_err(|e| format!("TOML: {e}"))?;
     match root.get("format") {
         Some(toml::Value::Integer(3)) => {
@@ -1340,8 +1469,8 @@ fn parse_with_s(text_in: &str, reg: &crate::run::registry::Registry) -> Result<R
             let root: toml::Table = up.text.parse().map_err(|e| format!("TOML (format 2 upgraded to 3): {e}"))?;
             parse_table(&root, reg, &up.compat)
         }
-        Some(v) => Err(format!("format = {v}: this reader handles format 3 and format 2 (upgraded as it is read)")),
-        None => Err(format!("format = {FORMAT} is missing")),
+        Some(v) => Err(format!("format = {v}: this reader handles format 3 and format 2 (upgraded as it is read)").into()),
+        None => Err(format!("format = {FORMAT} is missing").into()),
     }
 }
 
@@ -1351,7 +1480,7 @@ pub fn format_of(text_in: &str) -> Option<i64> {
 }
 
 /// A format-3 file's table, read (`compat`: what its format-2 original said that format 3 cannot).
-fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat: &upgrade::Compat) -> Result<RunFile, String> {
+fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat: &upgrade::Compat) -> crate::Result<RunFile> {
     // the extensions' tables: checked against their keys and built (checks only), kept unparsed
     let mut sections = BTreeMap::new();
     for (k, v) in root {
@@ -1362,10 +1491,10 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             Some((e, build)) => {
                 let t = v.as_table().ok_or_else(|| format!("[{k}] must be a table"))?;
                 crate::run::registry::check_keys(t, k, "", e.keys, &[])?;
-                build(t).map_err(|err| format!("[{k}] {err}"))?;
+                build(t).map_err(|e| e.map_message(|m| format!("[{k}] {m}")))?;
                 sections.insert(k.clone(), t.clone());
             }
-            None => return Err(reg.unknown_section(k)),
+            None => return Err(reg.unknown_section(k).into()),
         }
     }
     // the fluid (read first: its equation of state goes into the stars of [initial_data])
@@ -1414,7 +1543,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     let periodic = match boundary {
         "radiative" => false,
         "periodic" => true,
-        b => return Err(format!("[grid] boundary: '{b}' (radiative or periodic)")),
+        b => return Err(format!("[grid] boundary: '{b}' (radiative or periodic)").into()),
     };
     let grid = GridSpec {
         spacing: num(g, "grid", "spacing", None)?,
@@ -1448,7 +1577,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             _ => return Err("[grid.chains] common_points applies to from ≥ 2 (the last single box above the chains; with from = 1 that is level 1: use [grid] points)".into()),
         }
         if grid.common_points < 9 || grid.common_points % 4 != 1 {
-            return Err(format!("[grid.chains] common_points = {}: use at least 9 and ≡ 1 (mod 4)", grid.common_points));
+            return Err(format!("[grid.chains] common_points = {}: use at least 9 and ≡ 1 (mod 4)", grid.common_points).into());
         }
     }
     if let Some(c) = grid.chains_from {
@@ -1456,10 +1585,10 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             return Err("[grid.chains]: the chains follow their punctures; leave out [grid] follow".into());
         }
         if c < 1 || c >= grid.levels {
-            return Err(format!("[grid.chains] from = {c}: use 1 ≤ from < levels (levels = {})", grid.levels));
+            return Err(format!("[grid.chains] from = {c}: use 1 ≤ from < levels (levels = {})", grid.levels).into());
         }
         if grid.chain_points < 9 || grid.chain_points % 4 != 1 {
-            return Err(format!("[grid.chains] points = {}: use at least 9 and ≡ 1 (mod 4)", grid.chain_points));
+            return Err(format!("[grid.chains] points = {}: use at least 9 and ≡ 1 (mod 4)", grid.chain_points).into());
         }
     }
     if let Some(a) = adaptive {
@@ -1473,7 +1602,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
         let from = int(a, SEC, "from", Some(grid.chains_from.unwrap_or(1)))?;
         if from < 1 || from >= grid.levels {
-            return Err(format!("[grid.adaptive] from = {from}: use 1 ≤ from < levels (levels = {})", grid.levels));
+            return Err(format!("[grid.adaptive] from = {from}: use 1 ≤ from < levels (levels = {})", grid.levels).into());
         }
         let criterion = crate::mesh::refinement_tree::RefineCriterion::parse(text(a, SEC, "criterion", "chi_gradient")?).map_err(|e| format!("[grid.adaptive] {e}"))?;
         let settings = crate::mesh::refinement_tree::RegridSettings {
@@ -1500,22 +1629,22 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
         for (k, v) in [("min_box", s.min_box), ("puncture_points", spec.puncture_points)] {
             if (k == "min_box" || v > 0) && (v < 9 || v % 4 != 1) {
-                return Err(format!("[grid.adaptive] {k} = {v}: use at least 9 and ≡ 1 (mod 4)"));
+                return Err(format!("[grid.adaptive] {k} = {v}: use at least 9 and ≡ 1 (mod 4)").into());
             }
         }
         if s.max_box > 0 && s.max_box < s.min_box {
-            return Err(format!("[grid.adaptive] max_box = {} is below min_box = {}", s.max_box, s.min_box));
+            return Err(format!("[grid.adaptive] max_box = {} is below min_box = {}", s.max_box, s.min_box).into());
         }
         grid.adaptive = Some(spec);
     }
     if grid.follow.is_some() && (grid.levels < 2 || grid.follow_from < 1 || grid.follow_from >= grid.levels) {
-        return Err(format!("[grid] follow needs refined levels and 1 ≤ follow_from < levels (levels = {}, follow_from = {})", grid.levels, grid.follow_from));
+        return Err(format!("[grid] follow needs refined levels and 1 ≤ follow_from < levels (levels = {}, follow_from = {})", grid.levels, grid.follow_from).into());
     }
     if grid.spacing <= 0.0 || grid.points < 9 || grid.levels == 0 {
         return Err("[grid] needs spacing > 0, points ≥ 9 and levels ≥ 1".into());
     }
     if grid.levels > 1 && grid.points % 4 != 1 {
-        return Err(format!("[grid] points = {}: refined levels need points ≡ 1 (mod 4)", grid.points));
+        return Err(format!("[grid] points = {}: refined levels need points ≡ 1 (mod 4)", grid.points).into());
     }
     if grid.levels > 1 && periodic {
         return Err("[grid] refinement needs the radiative boundary".into());
@@ -1527,7 +1656,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     if reg.initial_data_entry(kind).is_some_and(|e| e.build.is_none()) || kind == crate::initial_data::fuka::KIND {
         for k in ["rho_atm", "initial_gauge"].into_iter().chain((kind == "tov").then_some("velocity")).chain((kind == "xcts").then_some("black_hole")) {
             if id.contains_key(k) {
-                return Err(format!("[initial_data] kind = \"{kind}\": unknown key '{k}'{}", upgrade::hint("initial_data", k)));
+                return Err(format!("[initial_data] kind = \"{kind}\": unknown key '{k}'{}", upgrade::hint("initial_data", k)).into());
             }
         }
     }
@@ -1537,10 +1666,10 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     let (gauge_from_data, pre_collapsed) = match text(ga, "gauge", "initial", "")? {
         "" => (data_gauge, false),
         "from-data" if data_gauge => (true, false),
-        "from-data" => return Err(format!("[gauge] initial = \"from-data\": the initial data of kind = \"{kind}\" have no lapse and shift of their own; use \"one\" or \"pre-collapsed\"")),
+        "from-data" => return Err(format!("[gauge] initial = \"from-data\": the initial data of kind = \"{kind}\" have no lapse and shift of their own; use \"one\" or \"pre-collapsed\"").into()),
         "one" => (false, false),
         "pre-collapsed" => (false, true),
-        v => return Err(format!("[gauge] initial: '{v}' (\"one\", \"pre-collapsed\"{})", if data_gauge { ", or \"from-data\": the data's lapse and shift, the default here" } else { "" })),
+        v => return Err(format!("[gauge] initial: '{v}' (\"one\", \"pre-collapsed\"{})", if data_gauge { ", or \"from-data\": the data's lapse and shift, the default here" } else { "" }).into()),
     };
     // a format-2 file's initial_lapse = "pre-collapsed" with the data's gauge (no effect; part of the identity)
     let pre_collapsed = pre_collapsed || compat.pre_collapsed_with_data_gauge;
@@ -1568,7 +1697,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             let solver = match text(id, "initial_data", "solver", "finite-difference")? {
                 "finite-difference" => {
                     if let Some(k) = ["n_a", "n_b", "n_phi"].iter().find(|k| id.contains_key(**k)) {
-                        return Err(format!("[initial_data] {k} applies to solver = \"spectral\" only"));
+                        return Err(format!("[initial_data] {k} applies to solver = \"spectral\" only").into());
                     }
                     PunctureSolver::FiniteDifference
                 }
@@ -1582,7 +1711,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                     r.check().map_err(|e| format!("[initial_data] {e}"))?;
                     PunctureSolver::Spectral(r)
                 }
-                other => return Err(format!("[initial_data] solver = \"{other}\": use \"finite-difference\" or \"spectral\"")),
+                other => return Err(format!("[initial_data] solver = \"{other}\": use \"finite-difference\" or \"spectral\"").into()),
             };
             let list = match id.get("puncture") {
                 Some(toml::Value::Array(a)) if !a.is_empty() => a,
@@ -1590,7 +1719,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             };
             let ps = puncture_list(list, "puncture")?;
             if matches!(solver, PunctureSolver::Spectral(_)) && ps.len() > 2 {
-                return Err(format!("[initial_data] solver = \"spectral\" takes one or two punctures, not {}", ps.len()));
+                return Err(format!("[initial_data] solver = \"spectral\" takes one or two punctures, not {}", ps.len()).into());
             }
             InitialDataSpec::Punctures(ps, solver)
         }
@@ -1608,13 +1737,13 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             };
             if let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity, .. } = t {
                 if velocity.abs() >= 0.5 {
-                    return Err(format!("[initial_data] tov: radial_velocity = {velocity}: use |radial_velocity| < 0.5"));
+                    return Err(format!("[initial_data] tov: radial_velocity = {velocity}: use |radial_velocity| < 0.5").into());
                 }
                 if !(pressure_factor > 0.5 && pressure_factor < 1.5) {
-                    return Err(format!("[initial_data] tov: pressure_factor = {pressure_factor}: use a value near 1 (0.5 to 1.5)"));
+                    return Err(format!("[initial_data] tov: pressure_factor = {pressure_factor}: use a value near 1 (0.5 to 1.5)").into());
                 }
                 if !(k > 0.0 && gamma > 1.0 && rho_c > 0.0 && rho_atm > 0.0 && rho_atm < rho_c) {
-                    return Err(format!("[initial_data] tov: need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {k}, gamma = {gamma}, rho_c = {rho_c}, [fluid.atmosphere] rho_atm = {rho_atm})"));
+                    return Err(format!("[initial_data] tov: need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {k}, gamma = {gamma}, rho_c = {rho_c}, [fluid.atmosphere] rho_atm = {rho_atm})").into());
                 }
             }
             t
@@ -1641,17 +1770,17 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                     velocity: if t.contains_key("velocity") { vec3(t, &sec, "velocity")? } else { [0.0; 3] },
                 };
                 if !(st.k > 0.0 && st.rho_c > rho_atm) {
-                    return Err(format!("[[{sec}]] need k > 0 and rho_c > rho_atm (got k = {}, rho_c = {})", st.k, st.rho_c));
+                    return Err(format!("[[{sec}]] need k > 0 and rho_c > rho_atm (got k = {}, rho_c = {})", st.k, st.rho_c).into());
                 }
                 let v2: f64 = st.velocity.iter().map(|v| v * v).sum();
                 if v2 >= 0.81 {
-                    return Err(format!("[[{sec}]] velocity {:?}: use a speed below 0.9", st.velocity));
+                    return Err(format!("[[{sec}]] velocity {:?}: use a speed below 0.9", st.velocity).into());
                 }
                 stars.push(st);
             }
             checks::bodies(list, "star")?;
             if !(gamma > 1.0 && rho_atm > 0.0) {
-                return Err(format!("[initial_data] stars: need gamma > 1 and [fluid.atmosphere] rho_atm > 0 (got gamma = {gamma}, rho_atm = {rho_atm})"));
+                return Err(format!("[initial_data] stars: need gamma > 1 and [fluid.atmosphere] rho_atm > 0 (got gamma = {gamma}, rho_atm = {rho_atm})").into());
             }
             InitialDataSpec::Stars { gamma, rho_atm, stars, eos: eos.clone() }
         }
@@ -1666,7 +1795,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                 None => None,
                 Some(toml::Value::Table(t)) => {
                     if t.contains_key("rho_atm") {
-                        return Err(format!("[initial_data.star]: unknown key 'rho_atm'{}", upgrade::hint("initial_data.star", "rho_atm")));
+                        return Err(format!("[initial_data.star]: unknown key 'rho_atm'{}", upgrade::hint("initial_data.star", "rho_atm")).into());
                     }
                     check_keys(t, "initial_data.star", &["k", "gamma", "rho_c"])?;
                     no_polytrope_keys(t, "initial_data.star", &["k", "gamma"], &eos)?;
@@ -1678,7 +1807,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                         rho_atm: atm,
                     };
                     if !(st.k > 0.0 && st.gamma > 1.0 && st.rho_c > 0.0 && st.rho_atm > 0.0 && st.rho_atm < st.rho_c) {
-                        return Err(format!("[initial_data.star] need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {}, gamma = {}, rho_c = {}, [fluid.atmosphere] rho_atm = {})", st.k, st.gamma, st.rho_c, st.rho_atm));
+                        return Err(format!("[initial_data.star] need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {}, gamma = {}, rho_c = {}, [fluid.atmosphere] rho_atm = {})", st.k, st.gamma, st.rho_c, st.rho_atm).into());
                     }
                     Some(st)
                 }
@@ -1691,11 +1820,11 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             }
             let lapse_at_puncture = num(id, "initial_data", "lapse_at_puncture", Some(0.0))?;
             if !(0.0..=1.0).contains(&lapse_at_puncture) {
-                return Err(format!("[initial_data] lapse_at_puncture = {lapse_at_puncture}: use 0 to 1"));
+                return Err(format!("[initial_data] lapse_at_puncture = {lapse_at_puncture}: use 0 to 1").into());
             }
             let tolerance = num(id, "initial_data", "tolerance", Some(1e-10))?;
             if !(tolerance > 0.0 && tolerance < 1e-3) {
-                return Err(format!("[initial_data] tolerance = {tolerance}: use 0 < tolerance < 1e-3"));
+                return Err(format!("[initial_data] tolerance = {tolerance}: use 0 < tolerance < 1e-3").into());
             }
             InitialDataSpec::Xcts(XctsSpec { black_holes, star, omega: vec3(id, "initial_data", "omega")?, lapse_at_puncture, tolerance, solved_gauge: gauge_from_data })
         }
@@ -1716,22 +1845,22 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                     }
                 }
             }
-            build(&t).map_err(|err| format!("[initial_data] {other}: {err}"))?;
+            build(&t).map_err(|e| e.prefixed(format!("[initial_data] {other}")))?;
             InitialDataSpec::Other { kind: other.to_string(), table: t }
         }
     };
     // gauge, and the formulation of [evolution]
     check_keys(ga, "gauge", &["lapse", "shift", "eta", "initial"])?;
     let ev = table(root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping"])?;
-    use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, Shift, Z4cParams, DEFAULT_ETA};
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight"])?;
+    use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, RicciGamma, Shift, Z4cParams, DEFAULT_ETA};
     let lapse = text(ga, "gauge", "lapse", "1+log")?;
     let lapse = Lapse::parse(lapse).ok_or_else(|| format!("[gauge] lapse: '{lapse}' (1+log, harmonic, frozen)"))?;
     let shift = match text(ga, "gauge", "shift", "gamma-driver")? {
         "gamma-driver" => Shift::gamma_driver(DEFAULT_ETA),
         "harmonic" => Shift::Harmonic,
         "frozen" => Shift::Frozen,
-        s => return Err(format!("[gauge] shift: '{s}' (gamma-driver, harmonic, frozen)")),
+        s => return Err(format!("[gauge] shift: '{s}' (gamma-driver, harmonic, frozen)").into()),
     };
     let pre = pre_collapsed;
     let formulation = text(ev, "evolution", "formulation", "z4c")?;
@@ -1739,16 +1868,20 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     let dt = match ev.get("damping") {
         None => &empty,
         Some(toml::Value::Table(t)) => t,
-        Some(_) => return Err("[evolution.damping] must be a table (kappa1, kappa2)".into()),
+        Some(_) => return Err("[evolution.damping] must be a table (kappa1, kappa2, divide_by_lapse)".into()),
     };
-    check_keys(dt, "evolution.damping", &["kappa1", "kappa2"])?;
+    check_keys(dt, "evolution.damping", &["kappa1", "kappa2", "divide_by_lapse"])?;
     let damping = if formulation.has_damping() {
         let d = Damping::default();
-        Damping { kappa1: num(dt, "evolution.damping", "kappa1", Some(d.kappa1))?, kappa2: num(dt, "evolution.damping", "kappa2", Some(d.kappa2))? }
+        let divide_by_lapse = match dt.get("divide_by_lapse") {
+            None => d.divide_by_lapse,
+            Some(v) => v.as_bool().ok_or("[evolution.damping] divide_by_lapse: true or false")?,
+        };
+        Damping { kappa1: num(dt, "evolution.damping", "kappa1", Some(d.kappa1))?, kappa2: num(dt, "evolution.damping", "kappa2", Some(d.kappa2))?, divide_by_lapse }
     } else {
         // BSSN has no Θ and so no constraint damping: a κ would be silently ignored
-        if let Some(k) = ["kappa1", "kappa2"].into_iter().find(|k| dt.contains_key(*k)) {
-            return Err(format!("[evolution.damping] {k}: BSSN (formulation = \"bssn\") has no constraint damping"));
+        if let Some(k) = ["kappa1", "kappa2", "divide_by_lapse"].into_iter().find(|k| dt.contains_key(*k)) {
+            return Err(format!("[evolution.damping] {k}: BSSN (formulation = \"bssn\") has no constraint damping").into());
         }
         Damping::NONE
     };
@@ -1758,7 +1891,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         other => (other, ga.contains_key("eta").then_some(eta)),
     };
     let mut gauge = GaugeSpec {
-        params: Z4cParams { formulation, damping, gauge: Gauge { lapse, shift }, ko_shift_weight: 0.0 },
+        params: Z4cParams { formulation, damping, gauge: Gauge { lapse, shift }, ..Z4cParams::default() },
         pre_collapsed_lapse: pre,
         unused_eta,
     };
@@ -1766,6 +1899,22 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     // the shift-weighted dissipation σ_a = σ₀ + c_p |β^a| (arXiv:2612.25040); it lives in the gauge parameters, which
     // every right-hand side receives, so the steppers need no new argument
     gauge.params.ko_shift_weight = dissipation_shift_weight(ev)?;
+    // det γ̃ = 1 and tr Ã = 0 after every step (spacetime::algebraic), beside it for the same reason
+    gauge.params.impose_algebraic_constraints = match ev.get("impose_algebraic_constraints") {
+        None => false,
+        Some(v) => v.as_bool().ok_or("[evolution] impose_algebraic_constraints: true or false")?,
+    };
+    // Γ^k in the undifferentiated term of Z4c's Ricci tensor; the other formulations have no such choice
+    if let Some(v) = ev.get("ricci_gamma") {
+        if let Some(why) = RicciGamma::refused_with(formulation) {
+            return Err(format!("[evolution] ricci_gamma is a choice of formulation = \"z4c\" only ({why}): leave it out").into());
+        }
+        gauge.params.ricci_gamma = v.as_str().and_then(RicciGamma::parse).ok_or("[evolution] ricci_gamma: \"evolved\" or \"from-metric\"")?;
+    }
+    // the strength of the dissipation times √χ (spacetime::dissipation_weight), beside them too
+    let weight = text(ev, "evolution", "dissipation_weight", "one")?;
+    gauge.params.dissipation_weight =
+        crate::spacetime::dissipation_weight::DissipationWeight::parse(weight).ok_or_else(|| format!("[evolution] dissipation_weight: '{weight}' (one, sqrt-chi)"))?;
     let fluid_scheme = {
         use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
         let reconstruction = match fl.get("reconstruction") {
@@ -1806,20 +1955,22 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     // [device]: where the run is computed, not what it computes (outside the checkpoint identity: a checkpoint resumes
     // on either device)
     let device = match root.get("device") {
-        None => "cpu".to_string(),
+        None => DeviceKind::Cpu,
         Some(toml::Value::Table(d)) => {
-            check_keys(d, "device", &["kind", "ram_expansion", "memory_budget_gb"])?;
+            check_keys(d, "device", &["kind", "ram_expansion", "memory_budget_gb", "gpus", "block_points", "computers", "machine"])?;
             match d.get("kind") {
-                None => "cpu".to_string(),
+                None => DeviceKind::Cpu,
                 Some(v) => match v.as_str() {
-                    Some(d @ ("cpu" | "gpu")) => d.to_string(),
+                    Some("cpu") => DeviceKind::Cpu,
+                    Some("gpu") => DeviceKind::Gpu,
                     _ => return Err("[device] kind: \"cpu\" or \"gpu\"".into()),
                 },
             }
         }
         Some(_) => return Err("[device] must be a table (kind = \"cpu\" or \"gpu\")".into()),
     };
-    let gpu_memory = gpu_memory(root.get("device").and_then(|d| d.as_table()), &device)?;
+    let memory = gpu_memory(root.get("device").and_then(|d| d.as_table()), device.name())?;
+    let cards = crate::run::cards::Cards::parse(root.get("device").and_then(|d| d.as_table()), device.name())?;
     // [checkpoint]: what happens to the checkpoints, not what the run computes (outside the checkpoint identity)
     let keep_last_checkpoint = match root.get("checkpoint") {
         None => false,
@@ -1841,7 +1992,6 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         courant: num(ev, "evolution", "courant", Some(0.25))?,
         dissipation: num(ev, "evolution", "dissipation", Some(0.1))?,
         cowling,
-        device,
         fluid_excision_lapse: excision_lapse,
         fluid_scheme,
         atmosphere,
@@ -1849,7 +1999,6 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         mhd,
         prolongation,
         prolongation_given,
-        gpu_memory,
         keep_last_checkpoint,
     };
     // the Gamma driver's damping −η β^i is stiff: with the explicit Runge–Kutta schemes (third order for fluids on
@@ -1863,11 +2012,11 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             evolution.courant * grid.spacing,
             eta * evolution.courant * grid.spacing,
             2.0 / (evolution.courant * grid.spacing)
-        ));
+        ).into());
     }
     if !initial_data.is_star() {
         if let Some(k) = fl.keys().next() {
-            return Err(format!("[fluid] {k}: the [fluid] table applies to fluids (initial_data kind = \"tov\", \"stars\", \"lorene\", or \"xcts\" with a star) only"));
+            return Err(format!("[fluid] {k}: the [fluid] table applies to fluids (initial_data kind = \"tov\", \"stars\", \"lorene\", or \"xcts\" with a star) only").into());
         }
     }
     if let Some(m) = &evolution.mhd {
@@ -1893,7 +2042,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             _ if initial_data.imported().is_some() => {
                 let x = initial_data.imported().expect("imported data");
                 if x.star_centres.is_empty() {
-                    return Err(format!("[grid] follow with kind = \"{}\" needs the stars' centres: two [[initial_data.star_centre]] entries ({} prints them)", x.kind(), x.centres_command()));
+                    return Err(format!("[grid] follow with kind = \"{}\" needs the stars' centres: two [[initial_data.star_centre]] entries ({} prints them)", x.kind(), x.centres_command()).into());
                 }
                 x.star_centres.len()
             }
@@ -1902,7 +2051,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         if let Follow::Puncture(k) = f {
             if k > n {
                 let what = if initial_data.is_star() { "stars" } else { "punctures" };
-                return Err(format!("[grid] follow = {k}, but there are {n} {what}"));
+                return Err(format!("[grid] follow = {k}, but there are {n} {what}").into());
             }
         }
     }
@@ -1920,11 +2069,11 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     if let Some(a) = evolution.fluid_excision_lapse
         && !(0.0..1.0).contains(&a)
     {
-        return Err(format!("[fluid] excision_lapse = {a}: use 0 (off) up to below 1 (0.2 is the usual choice)"));
+        return Err(format!("[fluid] excision_lapse = {a}: use 0 (off) up to below 1 (0.2 is the usual choice)").into());
     }
     if initial_data.is_star() && grid.levels != 1 {
         if matches!(initial_data, InitialDataSpec::Xcts(_)) {
-            return Err(format!("[grid] levels = {}: an XCTS star runs on one level (its solve is on one grid); kind = \"tov\" or \"stars\" run on refined levels", grid.levels));
+            return Err(format!("[grid] levels = {}: an XCTS star runs on one level (its solve is on one grid); kind = \"tov\" or \"stars\" run on refined levels", grid.levels).into());
         }
         if grid.adaptive.is_some() {
             return Err("[grid.adaptive]: adaptive refinement is not available with fluids; use fixed or moving boxes ([grid] follow, [grid.chains])".into());
@@ -1943,7 +2092,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                 let kind = text(t, &sec, "kind", "")?;
                 if reg.observer_entry(kind).is_none() {
                     let kinds = reg.observer_kinds();
-                    return Err(format!("[[{sec}]] kind: '{kind}'{} (one of {})", crate::run::registry::suggestion(kind, kinds.iter().copied()), kinds.join(", ")));
+                    return Err(format!("[[{sec}]] kind: '{kind}'{} (one of {})", crate::run::registry::suggestion(kind, kinds.iter().copied()), kinds.join(", ")).into());
                 }
                 let every = num(t, &sec, "every", Some(1.0))?;
                 let keys = t.iter().filter(|(k, _)| k.as_str() != "kind" && k.as_str() != "every").map(|(k, v)| (k.clone(), v.clone())).collect();
@@ -1954,7 +2103,10 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
         Some(_) => return Err("observe must be [[observe]] tables".into()),
     }
-    let rf = RunFile { grid, initial_data, gauge, evolution, observe, sections };
+    let rf = RunFile { grid, initial_data, gauge, evolution, device: DeviceSpec { kind: device, cards, memory }, observe, sections };
+    if let Some(e) = crate::run::cards::refusal(&rf) {
+        return Err(e.into());
+    }
     reg.check_pieces(&rf)?;
     Ok(rf)
 }
@@ -1964,6 +2116,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
 /// choices are 0.1 to 0.5, and at ε = 1 the shortest wave on the grid is already damped at a rate of 3/h. (Above
 /// about 0.93/courant the fourth-order Runge–Kutta step itself is unstable for that wave, 0.84/courant with the
 /// third-order one of refined fluids.)
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn check_evolution(e: &EvolutionSpec) -> crate::Result<()> {
     check_evolution_s(e).map_err(crate::Error::run_file)
 }
@@ -1981,7 +2134,7 @@ fn check_evolution_s(e: &EvolutionSpec) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether `text` is a run file of this reader's formats, 3 or 2 (so callers can dispatch format 1 to a research project's
+/// Whether `text` is a run file of this reader's formats, 3 or 2 (so callers can dispatch another format to an extension's
 /// reader).
 pub fn is_run_file(text_in: &str) -> bool {
     matches!(format_of(text_in), Some(2 | 3))
@@ -1989,6 +2142,7 @@ pub fn is_run_file(text_in: &str) -> bool {
 
 /// Use [`is_run_file`] (which also accepts format 3).
 #[deprecated(since = "0.10.0", note = "use is_run_file: format 3 and format 2")]
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn is_format_2(text_in: &str) -> bool {
     is_run_file(text_in)
 }
@@ -2021,7 +2175,7 @@ every = 1.0
 level = 3
 [[observe]]
 kind = "psi4"
-radius = 10.0
+radius = 9.0
 "#;
 
     /// `[device] ram_expansion = "auto"` and `memory_budget_gb` (roadmap 0.10): parsed, checked, and left out of the
@@ -2032,12 +2186,12 @@ radius = 10.0
         let f3 = upgrade::upgrade_2_to_3(EXAMPLE).unwrap().text;
         let with = |keys: &str| parse(&format!("{f3}\n[device]\n{keys}\n"));
         let r = with("kind = \"gpu\"\nram_expansion = \"auto\"\nmemory_budget_gb = 1.5").unwrap();
-        assert_eq!(r.evolution.gpu_memory, crate::run::residency::GpuMemory { ram_expansion: true, budget: Some(1_500_000_000) });
+        assert_eq!(r.device.memory, crate::run::residency::GpuMemory { ram_expansion: true, budget: Some(1_500_000_000) });
         let plain = with("kind = \"gpu\"").unwrap();
-        assert_eq!(plain.evolution.gpu_memory, Default::default());
+        assert_eq!(plain.device.memory, Default::default());
         assert_eq!(format!("{:?}", r.evolution), format!("{:?}", plain.evolution));
         assert_eq!(crate::run::checkpoint::identity::Identity::without_inputs(&r), crate::run::checkpoint::identity::Identity::without_inputs(&plain));
-        assert_eq!(with("kind = \"gpu\"\nram_expansion = false").unwrap().evolution.gpu_memory, Default::default());
+        assert_eq!(with("kind = \"gpu\"\nram_expansion = false").unwrap().device.memory, Default::default());
         assert!(with("kind = \"gpu\"\nram_expansion = true").unwrap_err().contains("ram_expansion: \"auto\""));
         assert!(with("ram_expansion = \"auto\"").unwrap_err().contains("needs kind = \"gpu\""));
         assert!(with("kind = \"gpu\"\nmemory_budget_gb = 2").unwrap_err().contains("needs ram_expansion"));
@@ -2047,6 +2201,18 @@ radius = 10.0
             let e = with(old).unwrap_err().to_string();
             assert!(e.contains("[device] out_of_core is now called ram_expansion"), "{e}");
         }
+    }
+
+    /// `[device] gpus` and `block_points` change neither the checkpoint identities (v1 and v2) nor `EvolutionSpec`'s `Debug`.
+    #[test]
+    fn cards_are_not_part_of_the_identity() {
+        let f3 = upgrade::upgrade_2_to_3(EXAMPLE).unwrap().text;
+        let with = |keys: &str| parse(&format!("{f3}\n[device]\nkind = \"gpu\"\n{keys}\n")).unwrap();
+        let (plain, two) = (with(""), with("gpus = 2\nblock_points = 16\nmachine = \"a.toml\""));
+        assert!(plain.device.cards.first_card_only() && !two.device.cards.first_card_only());
+        assert_eq!(format!("{:?}", plain.evolution), format!("{:?}", two.evolution));
+        assert_eq!(crate::run::checkpoint::identity::Identity::without_inputs(&plain), crate::run::checkpoint::identity::Identity::without_inputs(&two));
+        assert_eq!(crate::run::checkpoint::identity_v1::forms(&plain), crate::run::checkpoint::identity_v1::forms(&two));
     }
 
     /// `[checkpoint] keep_last`: parsed (default false), checked, and left out of the checkpoint identities (v1 and
@@ -2125,6 +2291,76 @@ radius = 10.0
         assert!(with("\"third\"").unwrap_err().contains("a number, or \"8/3\""));
     }
 
+    /// `[evolution.damping] divide_by_lapse`: off when not given; a file without it keeps its checkpoint identities, one with
+    /// it has others; refused by name with BSSN, with kappa1 = 0, and when it is not true or false.
+    #[test]
+    fn damping_divided_by_the_lapse_is_read() {
+        let v3 = upgrade::upgrade_2_to_3(EXAMPLE).unwrap().text;
+        let with = |formulation: &str, keys: &str| {
+            let mut t: toml::Table = v3.parse().unwrap();
+            let ev = t["evolution"].as_table_mut().unwrap();
+            ev.insert("formulation".into(), formulation.into());
+            ev.insert("damping".into(), toml::Value::Table(keys.parse().unwrap()));
+            parse(&t.to_string())
+        };
+        let base = with("z4c", "kappa1 = 0.05").unwrap();
+        assert!(!base.gauge.params.damping.divide_by_lapse && !format!("{base:?}").contains("divide_by_lapse"));
+        assert_eq!(with("z4c", "kappa1 = 0.05\ndivide_by_lapse = false").unwrap(), base);
+        use crate::run::checkpoint::{identity, identity_v1};
+        for f in ["z4c", "ccz4", "z4cc"] {
+            let (off, on) = (with(f, "kappa1 = 0.05").unwrap(), with(f, "kappa1 = 0.05\ndivide_by_lapse = true").unwrap());
+            assert!(on.gauge.params.damping.divide_by_lapse && on.gauge.params.damping.kappa1 == 0.05);
+            assert_eq!(identity::numerics(&on), identity::numerics(&off).replace("kappa2 = 0.0\n", "kappa2 = 0.0\ndivide_by_lapse = true\n"));
+            assert_ne!(identity_v1::run_file(&on), identity_v1::run_file(&off));
+            let (on, off) = (identity::Identity::without_inputs(&on), identity::Identity::without_inputs(&off));
+            for e in [on.may_resume(&off).unwrap_err(), off.may_resume(&on).unwrap_err()] {
+                assert!(e.contains("the numerics differ (") && e.contains(" divide_by_lapse)") && !e.contains("kappa") && !e.contains("eta"), "{e}");
+            }
+            on.may_branch(&off).unwrap();
+        }
+        assert!(with("bssn", "divide_by_lapse = true").unwrap_err().contains("[evolution.damping] divide_by_lapse: BSSN"));
+        assert!(with("z4c", "kappa1 = 0.0\ndivide_by_lapse = true").unwrap_err().contains("divide_by_lapse has no effect with kappa1 = 0"));
+        assert!(with("z4c", "divide_by_lapse = 1").unwrap_err().contains("divide_by_lapse: true or false"));
+    }
+
+    /// `[evolution] ricci_gamma`: the evolved one when not given; a file without it, or with the default, keeps its checkpoint
+    /// identities; "from-metric" has others; refused by name with every formulation but Z4c.
+    #[test]
+    fn the_gamma_of_the_ricci_tensor_is_read() {
+        use crate::run::checkpoint::{identity, identity_v1};
+        use crate::spacetime::z4c::RicciGamma;
+        let v3 = upgrade::upgrade_2_to_3(EXAMPLE).unwrap().text;
+        let with = |formulation: &str, value: Option<toml::Value>| {
+            let mut t: toml::Table = v3.parse().unwrap();
+            let ev = t["evolution"].as_table_mut().unwrap();
+            ev.insert("formulation".into(), formulation.into());
+            value.map(|v| ev.insert("ricci_gamma".into(), v));
+            parse(&t.to_string())
+        };
+        let base = with("z4c", None).unwrap();
+        assert!(base.gauge.params.ricci_gamma == RicciGamma::Evolved && !format!("{base:?}").contains("ricci_gamma"));
+        assert_eq!(with("z4c", Some("evolved".into())).unwrap(), base);
+        let on = with("z4c", Some("from-metric".into())).unwrap();
+        assert_eq!(on.gauge.params.ricci_gamma, RicciGamma::FromMetric);
+        assert!(!identity::numerics(&base).contains("ricci_gamma") && !identity_v1::run_file(&base).contains("ricci_gamma"));
+        assert_eq!(identity::numerics(&on).replace("ricci_gamma = \"from-metric\"\n", ""), identity::numerics(&base));
+        assert_ne!(identity_v1::run_file(&on), identity_v1::run_file(&base));
+        let (on, off) = (identity::Identity::without_inputs(&on), identity::Identity::without_inputs(&base));
+        for e in [on.may_resume(&off).unwrap_err(), off.may_resume(&on).unwrap_err()] {
+            assert!(e.contains("the numerics differ (") && e.contains("ricci_gamma"), "{e}");
+        }
+        on.may_branch(&off).unwrap();
+        for f in ["bssn", "ccz4", "z4cc"] {
+            for v in ["evolved", "from-metric"] {
+                let e = with(f, Some(v.into())).unwrap_err();
+                assert!(e.contains("[evolution] ricci_gamma is a choice of formulation = \"z4c\" only"), "{f}: {e}");
+            }
+        }
+        for v in [toml::Value::from("metric"), true.into()] {
+            assert!(with("z4c", Some(v)).unwrap_err().contains("ricci_gamma: \"evolved\" or \"from-metric\""));
+        }
+    }
+
     #[test]
     fn errors_name_the_section() {
         let bad = |from: &str, to: &str| parse(&EXAMPLE.replacen(from, to, 1)).unwrap_err();
@@ -2165,7 +2401,7 @@ radius = 10.0
         let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
         let r = parse(star).unwrap();
         assert_eq!(r.evolution.fluid_excision_lapse, None);
-        assert_eq!(format!("{:?}", r.evolution), "EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false, device: \"cpu\" }");
+        assert_eq!(format!("{:?}", r.evolution), "EvolutionSpec { t_end: 1.0, courant: 0.25, dissipation: 0.1, cowling: false }");
         // a format-2 file has the note that it is read as its upgrade; format 3 none
         assert_eq!(notes(star).len(), 1);
         assert!(notes(star)[0].contains("roemer upgrade"));
@@ -2571,11 +2807,11 @@ threshold = 10
     /// An extension's kind is checked against its entry and kept unparsed for the extension to build.
     #[test]
     fn study_kinds_are_passed_through() {
-        let t = EXAMPLE.replace("kind = \"punctures\"", "kind = \"wave-train\"\namplitude = 0.04\n#").replace("[[initial_data.puncture]]", "#").replace("mass = 0.5", "#").replace("position = [0.0, 0.0, 1.0]", "#").replace("position = [0.0, 0.0, -1.0]", "#");
-        assert!(parse(&t).unwrap_err().contains("kind = \"wave-train\": not a kind this program knows"));
+        let t = EXAMPLE.replace("kind = \"punctures\"", "kind = \"my-kind\"\namplitude = 0.04\n#").replace("[[initial_data.puncture]]", "#").replace("mass = 0.5", "#").replace("position = [0.0, 0.0, 1.0]", "#").replace("position = [0.0, 0.0, -1.0]", "#");
+        assert!(parse(&t).unwrap_err().contains("kind = \"my-kind\": not a kind this program knows"));
         match parse_with(&t, &crate::run::registry::for_tests()).unwrap().initial_data {
             InitialDataSpec::Other { kind, table } => {
-                assert_eq!(kind, "wave-train");
+                assert_eq!(kind, "my-kind");
                 assert_eq!(table.get("amplitude").and_then(|v| v.as_float()), Some(0.04));
             }
             other => panic!("{other:?}"),

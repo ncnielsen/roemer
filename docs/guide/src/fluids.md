@@ -126,6 +126,9 @@ atm_temperature = 0.01   # MeV: the atmosphere's temperature (default 0.01)
 # atm_ye = 0.4           # the atmosphere's Y_e (default: β-equilibrium of the cold slice at its density)
 ```
 
+Where the table holds no Y_e in β-equilibrium at a density of the cold slice, the slice takes the Y_e nearest to it; the log and
+`roemer check` then say for which densities.
+
 **What happens with the table.**
 
 - *Interpolation*: trilinear in (ln ρ, ln T, Y_e) of ln p, ln(ε + shift), ∂p/∂ρ|_ε and ∂p/∂ε|_ρ, as GRHayL's and the
@@ -597,6 +600,20 @@ finer box. The recoveries at the Runge–Kutta stages are not counted (the attri
 `strong_field_resets` count those). Face fluxes set to zero (above) are counted at every stage in
 `zero_fluxes`; both cells see the same zero, so they change no rest mass, and the log names the first one's position.
 
+<a id="rest-mass-at-the-floor"></a>**A star loses rest mass where thin matter is reset to the atmosphere.** Each step carries a little matter from the star's surface into the cells outside. Where D is still at or below `threshold` × `rho_atm` at the end
+of the step, the cell becomes atmosphere and that matter is gone. What counts is this product, not the density of the atmosphere alone. The loss of a star at rest at spacing 0.5, by t = 100:
+
+| Settings | `threshold` × `rho_atm` | Rest mass lost |
+|---|---|---|
+| the defaults (MC, `rho_atm = 1e-10`, `threshold = 100`) | 10⁻⁸ | 0.01 % |
+| WENO-Z | 10⁻⁸ | 0.1 % |
+| `rho_atm = 1e-8` | 10⁻⁶ | 1.5 to 2.6 % on one level, 6.4 % on two |
+
+A finer grid did not help: at spacing 0.375 the losses with the default `rho_atm` were nearly the same. A smaller `threshold` or `rho_atm` avoided the loss in these tests. It is not tried on a star that collapses, expands or merges, nor beyond t = 100.
+An unstable star that throws off matter lost 7.7 % by t = 900 with the defaults at spacing 0.2, and 7.9 % at 0.25, all of it in the term `floor` and nothing through the outer boundary.
+
+**No warning is given.** The column `rest_mass` of the series `fluid` shows the loss: compare its start and its end. On refined grids the series `fluid_interventions` and the summary at the end of the run also show it, as `floor`.
+
 **The fall-back of the prolongation in the log.** Where the `"mc"` prolongation leaves a child cell without primitives, its
 parent's children take a lower order ("Stars on refined grids" below). That moves no rest mass between the budget's terms, so it has
 no column; the log counts it. Every tenth coarse step, when there is something to tell since the line before, and at the end for the whole run:
@@ -609,7 +626,8 @@ star: fall-back to t = 1.120: 117440 ghost cells fell back to a lower order (801
 
 A ghost cell counts each time it is filled, several times per step (a cell that a moving box gains counts once), so the numbers are
 much larger than the number of cells concerned. The reset recoveries are the paths `covered`, `strong_field`, `tau_nonpositive` and `reset_below` of the table above. A resumed
-run goes on counting where its checkpoint stood. Not counted: resets in a run with a magnetic field (the log says so), and faces where
+run goes on counting where its checkpoint stood. Not counted: ghost cells while a run is on several cards and
+resets in a run with a magnetic field (the log says both), and faces where
 the positivity limiter takes the first-order flux. A step that fails is not in the counts.
 
 The restriction and the refluxing move rest mass between levels and keep it on the composite grid, so they have no
@@ -818,6 +836,19 @@ per cell with its registers and work arrays); `roemer check` counts each of them
 context, at the start and after the chains' boxes merge. RAM expansion (`[device] ram_expansion = "auto"`) shares the work arrays
 between the boxes and, if that is not enough, keeps the coarse boxes in host memory (see
 [GPU and RAM expansion](gpu.md#refinement-trees-larger-than-the-card)).
+
+**Several cards.** `gpus` under `[device]`, or `roemer run --gpus`, spreads stars on refinement trees over several cards of one
+computer: a number of cards, `"all"`, or a list such as `[0, 1]`. Every box is cut into blocks along x and y, and blocks exchange
+two to four layers of cells and points with their neighbours in every stage of a step. When boxes move or merge, the state goes
+through the processor, as on one card. The results are computationally equivalent to one card's, with moving boxes, tables, a
+magnetic field, neutrinos, excision and the rest-mass budget, and a checkpoint resumes on any number of cards or on the processor.
+`roemer check --gpus 4 FILE` prints the blocks and the memory on each card. Three limits:
+
+- RAM expansion (`ram_expansion`) runs on one card only, and so do stars on one level (`levels = 1`) with neither a magnetic field nor a
+  table, which another code evolves. `roemer` says so by name.
+- A failed recovery is reported in the same cell as on one card. The failure snapshot is the same too unless the box that fails has a
+  sibling that one card would have stepped before it: then the snapshot shows a somewhat later state.
+- So far this is tested with emulated cards only; its speed on real ones has not been measured.
 
 These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing every value with the processor:
 

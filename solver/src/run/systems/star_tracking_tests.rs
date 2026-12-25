@@ -105,3 +105,26 @@ t_end = 1.2
     let _ = std::fs::remove_dir_all(&dir);
     assert!(e.contains("positions of 0 stars") && e.contains("the run file has 2") && e.contains("from the run file"), "{e}");
 }
+
+/// A star with no point nearest to it is not found (it used to come back with its last place, as if found there), and
+/// the log says it once.
+#[test]
+fn a_star_that_is_lost_is_said() {
+    use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+    let mut r = crate::mesh::refinement_tree::RefinedTree::new(vec![vec![(Z4cGrid::new(9, 1.0, Z4cBoundary::Sommerfeld), [0.0; 3])]]).unwrap();
+    r.levels[0][0].grid.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3]));
+    let places = [[1.0, 0.0, 0.0], [90.0, 0.0, 0.0]];
+    assert_eq!(super::centroids(&r, 0, &places, &|_| Some(1.0)), [Some([0.0; 3]), None]);
+    assert_eq!(super::centroids(&r, 0, &places, &|_| None), [None, None]);
+    let mut lines = Vec::new();
+    let mut log = |l: &str| lines.push(l.to_string());
+    let mut env = crate::run::Env::new("x", None, crate::run::Clock { t0: 0.0, dt: 0.5, first: 0, steps: 9 }, &mut log);
+    env.shared.tracked = places.to_vec();
+    let mut lost = super::Lost::default();
+    for found in [true, false, false, true, false, true] {
+        lost.note(&mut env, 1, found, "nothing lies near");
+    }
+    drop(env);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines[0].contains("star 2 is not found: nothing lies near its last place (90.000, 0.000, 0.000)") && lines[1].contains("star 2 is found again"), "{lines:?}");
+}

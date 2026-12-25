@@ -6,7 +6,7 @@
   {
    "name": "Release integration test",
    "command": "benchmarks/regression/run.sh",
-   "commit": "c4450dc605cfc3a661704b98d2e953e312dc16cb",
+   "commit": "2934628ca4485472fc8016f0ca39efe8922a6387",
    "hardware": {
     "card": "NVIDIA GeForce RTX 4090",
     "driver": "580.196.07"
@@ -185,7 +185,7 @@
      "verdict": "passed"
     }
    ],
-   "note": "By its log, built from a copy of this commit with documentation changes of e32ddcc."
+   "note": "By its log, built from a copy of this commit with documentation changes of aae715d."
   }
  ],
  "not_recorded": [

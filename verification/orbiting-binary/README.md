@@ -10,11 +10,12 @@ punctures with mass parameters m = 0.483 at ±3.257, momenta ∓0.133, M₁ = M�
 orbits. The catalogue reference for the final black hole and the waveform is SXS:BBH:1132.
 
 **Status.** The final black hole agrees with the catalogue (mass 0.9515 against 0.9516, spin 0.6875 against
-0.6864); the Ψ₄ (2,2) waveform converges to the catalogue's (mismatch 8.5·10⁻⁴ at the finest resolution). The
+0.6864); the Ψ₄ (2,2) waveform converges to the catalogue's (mismatch 8.5·10⁻⁴ at the finest resolution, extrapolated to infinity at order 1).
+**The comparison with the catalogue is in progress** (D89, 24 Dec 2026): the criterion for the waveform (10⁻³) was set with the result known, and at order 2 the mismatch is 9.5·10⁻³ (`results/README.md`, "The order of the extrapolation"). The
 merger time agrees with the paper to 0.4 M when both are measured at the same radius (r = 30): the paper's text gives
 the radius as 40, but its figures show 30 (roadmap 2g-b, closed 17 Dec 2026 by a review by the author with the
 assistance of an AI; `results/README.md`, "The merger time against the paper"). The orbits agree with the paper's to
-0.5–0.7 M without any waves. The reproduction is completed (17 Dec 2026). Known limitations of the analysis: the angular-momentum balance is 2.8% over, and the strain from double
+0.5–0.7 M without any waves. The runs and their analysis are completed (17 Dec 2026). Known limitations of the analysis: the angular-momentum balance is 2.8% over, and the strain from double
 integration does not converge.
 
 ## Layout

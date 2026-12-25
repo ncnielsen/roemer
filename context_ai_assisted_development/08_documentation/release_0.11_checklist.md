@@ -1,6 +1,6 @@
 # Release 0.11.0: checklist and exact commands
 
-Prepared 20 December 2026 on branch `release-0.11` (from `release-0.11-rc`, e832a93), for publication probably on Monday 21
+Prepared 20 December 2026 on branch `release-0.11` (from `release-0.11-rc`, 88ff0f0), for publication probably on Monday 21
 December 2026. Nothing here has been published, tagged, uploaded or pushed. Tokens are never written down here:
 `cargo` and `twine` read their own stored credentials.
 
@@ -23,8 +23,8 @@ December 2026. Nothing here has been published, tagged, uploaded or pushed. Toke
       the point on 0.10's merger. Otherwise the text "has no result yet" stays.
 - [ ] `studies/README.md`, Study 6: the result. `release_gate_0.11.md`: the result and the gate's status.
 - [ ] If the release goes out on another day: the date in `CHANGELOG.md` (`## [0.11.0] — …`) and `date-released` in `CITATION.cff`.
-- [ ] Merge what has come to `origin/main` and `origin/release-0.11-rc` since e832a93, if it belongs in 0.11 (0.12's code stays out, D29).
-      `main` had two more commits on 20 Dec, 16:06 (7aedefe, 169a7e3: coordination lines only). Conflicts in
+- [ ] Merge what has come to `origin/main` and `origin/release-0.11-rc` since 88ff0f0, if it belongs in 0.11 (0.12's code stays out, D29).
+      `main` had two more commits on 20 Dec, 16:06 (4520543, 759250a: coordination lines only). Conflicts in
       `coordination.md`: keep both.
 - [ ] This prints nothing: `git grep -nE "TODO-(COSMO|CARD)11" -- . ':!context_ai_assisted_development'`
 
@@ -36,10 +36,10 @@ On the 32-thread machine (no card needed; the GPU hidden):
 |---|---|---|
 | CPU suite and emulated GPU suite | `~/runs/suite.sh release-0.11` | about 45 min |
 
-They passed on e832a93 (702 and 134, 20 Dec, 16:05). **Run them again on the release commit**: it removes the module aliases of 0.9 and so
+They passed on 88ff0f0 (702 and 134, 20 Dec, 16:05). **Run them again on the release commit**: it removes the module aliases of 0.9 and so
 touches the sources (no numerics).
 
-On the RTX 4090, with nothing else on the card. In its queue for the night of 20 December, on e832a93, after the cosmology runs and GF34
+On the RTX 4090, with nothing else on the card. In its queue for the night of 20 December, on 88ff0f0, after the cosmology runs and GF34
 (`~/runs/rc011/status`):
 
 | What | Command | Time |
@@ -48,9 +48,9 @@ On the RTX 4090, with nothing else on the card. In its queue for the night of 20
 | GPU suite on the card, with the ignored tests (GF34, GH1–GH4, SG1, SG2, GF31–GF33 among them) | `NR_REQUIRE_GPU=1 cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | not measured for this set: allow 1.5 h |
 | Release integration test (17 quantities: binary R1, star collapse, head-on) | `benchmarks/regression/run.sh` | 69 min at 0.9.3, plus the build |
 
-- The kernels (`gpu/src/*.cu`) of `release-0.11` are byte for byte those of e832a93:
-  `git diff --stat e832a93 release-0.11 -- 'gpu/src/*.cu'` prints nothing. The Rust code differs in paths, aliases and
-  versions only (`git diff e832a93 release-0.11 -- '*.rs'`). Whether the card's results on e832a93 stand for the release commit is the
+- The kernels (`gpu/src/*.cu`) of `release-0.11` are byte for byte those of 88ff0f0:
+  `git diff --stat 88ff0f0 release-0.11 -- 'gpu/src/*.cu'` prints nothing. The Rust code differs in paths, aliases and
+  versions only (`git diff 88ff0f0 release-0.11 -- '*.rs'`). Whether the card's results on 88ff0f0 stand for the release commit is the
   main session's decision; at 0.10 the fix's card tests were not repeated after a merge of texts.
 - No changed default touches the integration test's references: **all 17 must pass without recording**. A deviation goes to
   the Author.
@@ -93,6 +93,11 @@ git tag -a v0.11.0 -m "Roemer 0.11.0: excision, scalar-Gauss-Bonnet gravity and 
 
 Once more before the first real one, all six verified against each other without uploading:
 
+```sh
+cargo publish --dry-run -p numerical-relativity -p numerical-relativity-gpu \
+    -p numerical-relativity-cluster -p roemer
+```
+
 Passed on 20 Dec on the laptop (cargo 1.92, no upload). The same commands built the workspace without warnings from our crates.
 
 Crates, **in this order** (each needs the ones before it on the index; `cargo publish` waits until a crate is there). All six names exist
@@ -101,7 +106,6 @@ on crates.io since 0.10.0:
 ```sh
 cargo publish -p numerical-relativity
 cargo publish -p numerical-relativity-gpu
-cargo publish -p numerical-relativity-light
 cargo publish -p numerical-relativity-cluster
 cargo publish -p roemer
 ```
@@ -141,6 +145,8 @@ holds Study 6's page for 0.11:
 ## 6. After publishing
 
 - [ ] `cargo search numerical-relativity` and each crate's page show 0.11.0; docs.rs has built all six.
+- [ ] In an empty folder: `cargo install roemer --root /tmp/r011`, then `cargo install --list --root /tmp/r011` (0.11.0),
+      `roemer extensions`, `roemer check` and `roemer run` of the README's `first.toml`.
 - [ ] In a fresh virtual environment: `pip install roemer==0.11.0`, then `python -c "import roemer; print(roemer.version())"`.
 - [ ] releases.html, roadmap.html, software.html and docs/validation.html look right; the CI run of the tag is green, **Clippy too** (it
       failed at v0.10.0 on one deny-level lint in a test, fixed here).

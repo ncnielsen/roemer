@@ -36,13 +36,21 @@ fn the_canonical_text_of_a_star() {
 fn each_key_lands_in_its_part() {
     let base = id(STAR);
     assert_eq!(id(&STAR.replace("t_end = 1.5", "t_end = 1.5\ndevice = \"gpu\"")), base, "the device");
-    for numerics in ["t_end = 3.0", "t_end = 1.5\ncourant = 0.2", "t_end = 1.5\ndissipation = 0.3", "t_end = 1.5\ndissipation_shift_weight = \"8/3\"", "t_end = 1.5\n[fluid]\nriemann = \"hllc\"", "t_end = 1.5\n[fluid]\nexcision_lapse = 0.3", "t_end = 1.5\n[fluid.atmosphere]\nthreshold = 10.0"] {
+    for numerics in ["t_end = 3.0", "t_end = 1.5\ncourant = 0.2", "t_end = 1.5\ndissipation = 0.3", "t_end = 1.5\ndissipation_shift_weight = \"8/3\"", "t_end = 1.5\nimpose_algebraic_constraints = true", "t_end = 1.5\nricci_gamma = \"from-metric\"", "t_end = 1.5\ndissipation_weight = \"sqrt-chi\"", "t_end = 1.5\nricci_gamma = \"from-metric\"\ndissipation_weight = \"sqrt-chi\"", "t_end = 1.5\n[fluid]\nriemann = \"hllc\"", "t_end = 1.5\n[fluid]\nexcision_lapse = 0.3", "t_end = 1.5\n[fluid.atmosphere]\nthreshold = 10.0"] {
         let i = id(&STAR.replace("t_end = 1.5", numerics));
         assert_eq!(i.state, base.state, "{numerics}");
         assert_ne!(i.numerics, base.numerics, "{numerics}");
         assert_eq!(i.observers, base.observers, "{numerics}");
         i.may_branch(&base).unwrap();
         assert!(i.may_resume(&base).unwrap_err().contains("the numerics differ"), "{numerics}");
+    }
+    // the defaults written out are the file without them, and the two keys together are neither of them alone
+    let with = |keys: &str| id(&STAR.replace("t_end = 1.5", &format!("t_end = 1.5\n{keys}")));
+    let (ricci, weight) = ("ricci_gamma = \"from-metric\"\n", "dissipation_weight = \"sqrt-chi\"\n");
+    assert_eq!(with("ricci_gamma = \"evolved\"\ndissipation_weight = \"one\""), base);
+    let both = with(&format!("{ricci}{weight}"));
+    for one in [with(ricci), with(weight)] {
+        assert!(both.may_resume(&one).unwrap_err().contains("the numerics differ"));
     }
     let g = id(&STAR.replace("[initial_data]", "[gauge]\neta = 1.0\n[initial_data]"));
     assert!(g.state == base.state && g.numerics != base.numerics);
@@ -162,4 +170,25 @@ fn a_changed_input_file_is_named() {
     assert!(b.may_branch(&a).unwrap_err().contains("changed since the checkpoint"));
     assert!(Identity::without_inputs(&r).may_resume(&a).unwrap_err().contains("is not read by this run file"));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A checkpoint of a periodic box without cosmology from when the box went from `[grid] centre` on is refused, with the
+/// reason, for a resume and for a branch, in both versions; a cosmological run's identity still says `periodic = true`.
+#[test]
+fn a_periodic_box_of_before_is_refused() {
+    let r = rf("format = 3\n[grid]\nspacing = 0.5\npoints = 25\nboundary = \"periodic\"\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n");
+    let now = Identity::without_inputs(&r);
+    let before = Identity { state: now.state.replace("periodic = \"about centre\"", "periodic = true"), ..now.clone() };
+    assert_ne!(now, before);
+    now.may_resume(&now).unwrap();
+    now.may_branch(&now).unwrap();
+    for e in [now.may_resume(&before).unwrap_err(), now.may_branch(&before).unwrap_err()] {
+        assert!(e.contains("now lies about [grid] centre"), "{e}");
+    }
+    let v1 = &crate::run::checkpoint::identity_v1::forms(&r)[0];
+    assert!(crate::run::checkpoint::identity_v1::box_moved(v1, &r));
+    assert!(crate::run::checkpoint::identity_v1::check_branch(v1, &r).map(|_| ()).unwrap_err().contains("now lies about [grid] centre"));
+    let universe = rf("format = 3\n[grid]\npoints = 32\nspacing = 0.2\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n");
+    assert!(Identity::without_inputs(&universe).state.contains("\nperiodic = true\n"));
+    assert!(!crate::run::checkpoint::identity_v1::box_moved(&crate::run::checkpoint::identity_v1::forms(&universe)[0], &universe));
 }
