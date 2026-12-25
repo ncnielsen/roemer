@@ -1,6 +1,6 @@
 # Results of checks 3 and 10
 
-Each made and judged once on 24 December 2026, by the criteria of 7f71fdf4 (a development build of 0.15). The judge's words are in `check*/verdict.txt`. Checks 4 and 7 wait for the graphics card.
+Each made and judged once on 24 December 2026, by the criteria of f0196c9c (a development build of 0.15). The judge's words are in `check*/verdict.txt`. Checks 4 and 7 wait for the graphics card.
 
 | Check | Verdict | In short |
 |---|---|---|

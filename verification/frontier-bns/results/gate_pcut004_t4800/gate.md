@@ -21,6 +21,6 @@
 | G4 | **FAIL** |
 | G5 | **INCOMPLETE** |
 
-- File `bns_apr_0000_coarse_pcut004.h5`, version 0.10.0 (git 9e8ee20); data to t = 4800 (23.64 ms, 4.75 ms after the merger); window end t_end = 4800 (23.64 ms, 4.75 ms after the merger).
+- File `bns_apr_0000_coarse_pcut004.h5`, version 0.10.0 (git 3acd32a); data to t = 4800 (23.64 ms, 4.75 ms after the merger); window end t_end = 4800 (23.64 ms, 4.75 ms after the merger).
 - Merger t_m = 3836 = 18.89 ms (largest |R h22| = 0.718, extrapolated, M = 2.67504, ω0 = 0.01).
 - M1: 42 failures and 351 fallbacks (cumulative, last sample).
