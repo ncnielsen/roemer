@@ -13,7 +13,8 @@ Decided by the Author on 25 December 2026 (D103). It applies whenever a comparis
 3. **A win through the votes alone is undecided.** If the loser has more points from numbers and theory together, or within 5 points of the winner's, no change is proposed; what would settle it is said.
 4. What the score leaves out is told beside it: cost, where it runs (processor, cards, several cards), new failures.
 5. How another code does it is taken from its papers or read off its numbers. The rules on tracing and on reading other codes (D101) are unchanged: nothing is copied.
-6. The default changes only after the Author's yes, and is marked in the changelog.
+6. Nothing changes without the Author's yes, and every change is marked in the changelog.
+7. **An improvement is not an option** (the Author, 25 December). While it is tested, a method is a *candidate improvement*, with a switch that serves the comparison only. It is called an *improvement* once it is clearly better where it matters and the Author has seen and accepted every drawback that is left. Then it is simply how Roemer works: the old way and the switch go away. A setting stays only where users have a real choice to make, as each way is the better one for some problems.
 
 ## First use: gravity at the faces of the cells, for a star at rest (25 December 2026)
 Weights and shares were chosen **after** the numbers had been seen, so this first use is not blind. Sources of the numbers: `verification/side-by-side/star-at-rest/balance` on `feat/star-balance-0.16`.
