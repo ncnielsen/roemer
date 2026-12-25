@@ -1,0 +1,42 @@
+# The blind star on one level, on a card, new outer edge
+format = 3
+[grid]
+spacing = 0.25
+points = 69             # half-width 8.5
+[initial_data]
+kind = "tov"
+rho_c = 1.5e-3          # 1.755 M☉, isotropic radius 6.419 (../../PLAN_blind.md)
+[evolution]
+t_end = 560.0
+cowling = true
+[device]
+kind = "gpu"
+[fluid]
+reconstruction = "ppm"
+riemann = "hlle"
+mhd = true
+xi = 0.1875
+a_outer = "gradient"
+e_mag = 6.995e-6
+n_s = 2
+p_cut = 0.4
+[fluid.eos]
+kind = "tabulated"
+table = "data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5"
+cold_temperature = 0.01
+atm_temperature = 0.01
+[fluid.atmosphere]
+rho_atm = 9.99e-14
+profile = { r0 = 50.11, power = 6.0 }
+rho_floor = "table"
+temperature_power = 0.4
+[[observe]]
+kind = "magnetic"
+every = 2.0
+[[observe]]
+kind = "fluid"
+every = 2.0
+[[observe]]
+kind = "fields"         # the volume: the energy outside the star is summed from it
+every = 20.0
+fields = ["chi", "b2"]
