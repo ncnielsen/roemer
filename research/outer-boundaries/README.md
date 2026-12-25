@@ -12,6 +12,7 @@ sections 8 and 9. The model is Z4c linearised about flat space; nothing in the s
 | `scan.py`, `where.py` | noise in every field; where a growing mode sits |
 | `face.py`, `edge.py` | eigenvalues for one flat face and for one edge |
 | `gauge_sphere.py` | the violation that a clean pulse in the lapse makes at the boundary (no mark) |
+| `render_film.py` | the animation of a clean wave at the edge, with today's condition (numbers: `results/film_today_40.txt`) |
 | `plane_wave.py`, `face_scan.py` | constraint damping without a boundary; C3 on one flat face |
 | `run_all.sh` | the judged runs as queued |
 | `figure.py` | the website's figure, from `results/noise_series.json` (the scans of today's condition and C3e5 repeated to 40 L with the series kept; same values) |
