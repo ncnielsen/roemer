@@ -1,0 +1,13 @@
+from 20 to 319.0
+our own error: news 2.14e-03 (4, -4), strain 1.92e-02 (4, 4); growth of h20 0.01081 and 0.00634 (+70.67%)
+the other code's own error: news 8.39e-02 (4, 0), strain 1.01e+00 (4, 0); growth of h20 -0.05276 and -0.33687 (-84.34%)
+OURS AGAINST THEIRS: news 3.83e-02 (4, -3), strain 3.53e-01 (3, -3); growth of h20 0.01081 and -0.05276 (-120.50%)
+    OUTSIDE A MARK
+OURS AGAINST THEIRS, both finer: news 8.46e-02 (4, 0), strain 1.15e+00 (4, 0); growth of h20 0.00634 and -0.33687 (-101.88%)
+    OUTSIDE A MARK
+their own first hypersurface (not judged): news 3.86e-02 (4, -3), strain 5.19e-01 (2, -2); growth of h20 0.01081 and 0.00762 (+41.96%)
+ours: strain (2,2) at the end 0.11303+0.06489j, mean of the last 20 0.11550+0.06445j, of all 0.10413+0.06127j; largest 0.5204
+ours-fine: strain (2,2) at the end 0.11284+0.06466j, mean of the last 20 0.11537+0.06425j, of all 0.10412+0.06124j; largest 0.5204
+T1: strain (2,2) at the end 0.10872+0.06511j, mean of the last 20 0.11209+0.06457j, of all 0.10359+0.06123j; largest 0.5204
+T2: strain (2,2) at the end 0.24631+0.07624j, mean of the last 20 0.22509+0.07357j, of all 0.12381+0.06283j; largest 0.5251
+T3: strain (2,2) at the end -0.06954-0.13427j, mean of the last 20 -0.06622-0.13488j, of all -0.06382-0.12604j; largest 0.5448
