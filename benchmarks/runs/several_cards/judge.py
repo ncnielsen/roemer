@@ -92,7 +92,7 @@ def black_holes(folder, all_lines, b, row):
         if name == "known":
             row("K1", f"{layouts[0] if layouts else 'R1'} on {cards} card(s): {what}", None if found is None else abs(found[2]) <= whole.R1_MARK)
         elif found:
-            row("K1", f"beside it, without a mark: {layouts[0]} with its horizon on {cards} cards: {what}", abs(found[2]) <= whole.R1_MARK)
+            row("K1", f"beside it: {layouts[0]} with its horizon on {cards} cards: {what}", "no mark")
     timed = [(k, w, l) for k, r in b.items() for w, l in r.items()]
     bad = [f"{k[0]} {k[1]} merged, {way} on {cards}: {why}" for k, (way, cards), l in timed if (why := whole.not_valid(l))]
     row("K2", f"{len(timed)} times; not valid: {'; '.join(bad) or 'none'}", None if not timed else not bad)
@@ -104,7 +104,7 @@ def black_holes(folder, all_lines, b, row):
     for k, (way, cards), l in timed:
         if h := l.get("horizon"):
             row("horizon", f"{k[0]} {k[1]} merged, {way} on {cards}: state read in {h['read_s']:.2f} s, horizon found in {h['find_s']:.2f} s, spin in {h['spin_s']:.2f} s, beside {l['counted_s']:.2f} s per coarse step; "
-                f"mass {h['irreducible_mass']:.4f} at spacing 1/{1 / h['spacing']:.0f}", abs(h["irreducible_mass"] - 1) <= 0.01 if k[0].startswith("C2") else True)
+                f"mass {h['irreducible_mass']:.4f} at spacing 1/{1 / h['spacing']:.0f}", abs(h["irreducible_mass"] - 1) <= 0.01 if k[0].startswith("C2") else "no mark")
 
 
 def table(folder):
@@ -113,7 +113,7 @@ def table(folder):
     out = ["| Mark | Found | |", "|---|---|---|"]
 
     def row(mark, what, met):
-        out.append(f"| {mark} | {what} | {'not run' if met is None else 'met' if met else 'MISSED'} |")
+        out.append(f"| {mark} | {what} | {met if isinstance(met, str) else 'not run' if met is None else 'met' if met else 'MISSED'} |")
 
     for s, name in [*SETS.items(), ("idle", "the cuts in 50 ms (R-e, C-g)")]:
         v = list(found[s].values())

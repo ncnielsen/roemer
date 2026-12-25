@@ -149,5 +149,8 @@ In emulation on a laptop, 24 December: W1 to W4 and W6 on one to four cards (0 v
 outside and started again, and rule 3 with a difference put in by hand. The first trials found four faults of the package, now mended: a stop left a test running; the diagnosis of rule 3 did
 nothing; the cosmological steps in blocks were timed before the cards had finished; and the comparison of stars counted the ghost cells that fell back in the prolongation, which several cards do not count by design.
 
-Not tried: anything on a real card, so also the steps that a trial leaves out (`numbers`, `matter`, `large`, `stars64`, `phases`, `more`, `stars128`), most of W7, the installing on a bare computer, NVIDIA's
+On 25 December the same with the steps for black holes at 0.0039 M (31 minutes, small boxes on one to four emulated cards): 25 runs compared, 0 values differ. The times of a trial mean nothing: the
+laptop had other work, and most of them were rightly found not valid (K2).
+
+Not tried: anything on a real card, so also the steps that a trial leaves out (`numbers`, `matter`, `large`, C2 itself, K1 with R1, `stars64`, `phases`, `more`, `stars128`), most of W7, the installing on a bare computer, NVIDIA's
 compiler with this driver, `fetch.sh` over SSH (it was tried on one computer), and copies between cards over NVLink.
