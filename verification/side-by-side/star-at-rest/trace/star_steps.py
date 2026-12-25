@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Where and when the two codes part (PLAN.md): python3 star_steps.py check|steps|runs PROGRAM OURS.all THEIRS.all WORK
-PROGRAM: the example star_side_by_side. WORK: a folder for its files."""
+"""Where and when the two codes part (PLAN.md): python3 star_steps.py check|state|steps|runs PROGRAM OURS.all THEIRS.all WORK [key=value ...]
+The keys go to the program's steps (gamma=2.00001). PROGRAM: the example star_side_by_side. WORK: a folder for its files."""
 import os
 import shutil
 import subprocess
@@ -128,10 +128,25 @@ def check(program, ours, theirs, work):
     print("all passed" if all(ok) else "NOT all passed")
 
 
-def steps(program, ours, theirs, work):
+def state(program, ours, theirs, work):
+    """What the law of the gas is, from the numbers alone"""
+    for name, path in (("ours", ours), ("theirs", theirs)):
+        t, v = states(path)
+        for k in (0, len(t) - 1):
+            q = v[k]
+            g = matrix(q, 1) / q[0][..., None, None]
+            sg, u = np.sqrt(np.linalg.det(g)), np.moveaxis(q[28:31], 0, -1)
+            e = (q[26] / sg + q[22] / sg + q[31]) * (1 - np.einsum("...i,...ij,...j", u, g, u)) - q[27] - q[31]                  # rho eps
+            print(f"{name}, t = {t[k]:g}")
+            for zone, w in (("r < 6", R < 6), ("r > 6, rho > 1e-7", (R >= 6) & (q[27] > 1e-7)), ("the thin gas around", q[27] < 1.5e-10)):
+                a, b = 1 + q[31][w] / e[w], q[31][w] / (100 * q[27][w] ** 2)
+                print(f"  {zone:20} 1 + p/(rho eps): {a.min():.9f} to {a.max():.9f}    p/(K rho^2): {b.min():.8f} to {b.max():.8f}")
+
+
+def steps(program, ours, theirs, work, *words):
     _, b = states(theirs)
     for k in range(4):
-        r, t = step(program, work, b[k]), b[k + 1]
+        r, t = step(program, work, b[k], *words), b[k + 1]
         raw, e = t - r, projected(t) - projected(r)
         own = projected(r) - projected(b[k])
         print(f"\nSTEP {k + 1}: the other code's state after it, less Roemer's step from the same state (both with det gt = 1, tr At = 0)")
@@ -176,4 +191,4 @@ def runs(program, ours, theirs, work):
 
 
 if __name__ == "__main__":
-    {"check": check, "steps": steps, "runs": runs}[sys.argv[1]](*sys.argv[2:])
+    {"check": check, "state": state, "steps": steps, "runs": runs}[sys.argv[1]](*sys.argv[2:])

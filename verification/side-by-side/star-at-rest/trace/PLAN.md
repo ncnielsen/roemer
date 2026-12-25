@@ -58,3 +58,13 @@ If 1 or 2 fails, nothing further is looked at.
 **Prediction.** Inside and outside the spacetime parts at first only by the constraints that are imposed; the first real parting is in the fluid at the surface, by the reset.
 
 *The tools' checks, before anything else was looked at* ([check.txt](check.txt)): 1 and 2 passed, to the last bit. Of 3, two of three passed; **the dissipation missed**: D differs by 3·10⁻¹¹ and not by less than 10⁻¹³. The criterion was wrong, not the tool: in the second stage the fluid already feels the changed spacetime. It stays on record as missed. It also says how to read the results: a small difference in the fluid can come from the spacetime within one step.
+
+---
+
+# After the first look: Γ
+
+*Seen* ([steps.txt](steps.txt), [state.txt](state.txt)): inside the star the pressure differs by the same 1.0·10⁻⁵ of itself everywhere, already in the start. From the other code's own ρ, p, D, S_i and τ follows **Γ = 2.00001** at every point and time. Its input file, which we wrote, says 2.0.
+
+**Question.** Is that what parts the two inside? **Roemer's step from the same states with `gamma=2.00001`** (a new key of the example; the solver is unchanged, and the default stays 2).
+**Explained** by the rule above: inside, in the box, at most 5 % (root mean square) is left in D, S, τ, p and K̂, in each of the four steps. Written before that run.
+What is left then, inside and at the surface, is the next thing to look at.

@@ -11,6 +11,7 @@
 //! fine=0.5 until=20 coarse=25 (the fields are written at the first step at or after each multiple of `fine` up to `until`, then of `coarse`).
 //!
 //! Writes OUT.txt (a row per `every`; "c" is the point nearest the centre), OUT.snap and OUT.ck, from which it goes on.
+//! gamma=2 is the Γ of the evolution alone; the star at the start is always made with 2.
 //! OUT.snap: f64, little-endian; per time t, then for each point of the octant (x slowest, z fastest; first point at
 //! h/2) ρ, p, v^x, v^y, v^z, α, χ, D: 1 + 8 m³ numbers, m = half/h.
 //! all=1 (default 0) also writes OUT.all at the same steps, for tracing: t, then for each of the same points the
@@ -200,7 +201,7 @@ fn isentropic(fz: &mut FluidZ4c) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let out = args.first().expect("OUT").clone();
-    let known = ["h", "half", "t", "every", "fine", "until", "coarse", "courant", "bc", "kappa1", "ko", "eta", "rec", "riemann", "atm", "mode", "entropy", "ck", "sym", "recovery", "all"];
+    let known = ["h", "half", "t", "every", "fine", "until", "coarse", "courant", "bc", "kappa1", "ko", "eta", "rec", "riemann", "atm", "mode", "entropy", "ck", "sym", "recovery", "all", "gamma"];
     for a in &args[1..] {
         assert!(a.split_once('=').is_some_and(|(k, _)| known.contains(&k)), "unknown argument {a}");
     }
@@ -234,7 +235,7 @@ fn main() {
         "hllc" => Riemann::Hllc,
         r => panic!("riemann {r}"),
     };
-    let opts = FluidOptions::new(GammaLaw { gamma: 2.0 }, num("atm", "1e-10")).with_reconstruction(rec).with_riemann(rie).with_failed_recovery(match get("recovery", "atmosphere").as_str() {
+    let opts = FluidOptions::new(GammaLaw { gamma: num("gamma", "2") }, num("atm", "1e-10")).with_reconstruction(rec).with_riemann(rie).with_failed_recovery(match get("recovery", "atmosphere").as_str() {
         "atmosphere" => FailedRecovery::Atmosphere,
         "keep_density" => FailedRecovery::KeepDensity,
         r => panic!("recovery {r}"),
