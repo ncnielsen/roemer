@@ -13,6 +13,9 @@
 //! Writes OUT.txt (a row per `every`; "c" is the point nearest the centre), OUT.snap and OUT.ck, from which it goes on.
 //! OUT.snap: f64, little-endian; per time t, then for each point of the octant (x slowest, z fastest; first point at
 //! h/2) ρ, p, v^x, v^y, v^z, α, χ, D: 1 + 8 m³ numbers, m = half/h.
+//! all=1 (default 0) also writes OUT.all at the same steps, for tracing: t, then for each of the same points the
+//! whole state, the fields of `Z4cGrid` in their order, then D, S_x, S_y, S_z, τ (times √γ), ρ, v^x, v^y, v^z, p:
+//! 1 + (Z4C_FIELDS + 10) m³ numbers. With fine=0 every step up to `until` is written.
 use numerical_relativity::hydro::eos::GammaLaw;
 use numerical_relativity::hydro::fluid3d::{FailedRecovery, Fluid3d, FluidZ4c, Tov};
 use numerical_relativity::hydro::fluid_options::FluidOptions;
@@ -197,7 +200,7 @@ fn isentropic(fz: &mut FluidZ4c) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let out = args.first().expect("OUT").clone();
-    let known = ["h", "half", "t", "every", "fine", "until", "coarse", "courant", "bc", "kappa1", "ko", "eta", "rec", "riemann", "atm", "mode", "entropy", "ck", "sym", "recovery"];
+    let known = ["h", "half", "t", "every", "fine", "until", "coarse", "courant", "bc", "kappa1", "ko", "eta", "rec", "riemann", "atm", "mode", "entropy", "ck", "sym", "recovery", "all"];
     for a in &args[1..] {
         assert!(a.split_once('=').is_some_and(|(k, _)| known.contains(&k)), "unknown argument {a}");
     }
@@ -245,7 +248,7 @@ fn main() {
     let every = ((num("every", "1") / dt).round() as usize).max(1);
     let (fine, until, coarse) = (num("fine", "0.5"), num("until", "20"), num("coarse", "25"));
     // the first step at or after each multiple of `every`, the other code's rule: the same steps in both
-    let passed = |s: usize, every: f64| (s as f64 * dt / every + 1e-9).floor();
+    let passed = |s: usize, every: f64| if every > 0.0 { (s as f64 * dt / every + 1e-9).floor() } else { s as f64 };
     let due = |s: usize, every: f64| s == 0 || passed(s, every) > passed(s - 1, every);
     let oct = octant.then(|| {
         mirror(fz.grid.raw_mut(), n, Z4C_FIELDS, &[Z_GAM, Z_BETA], &[Z_GT, Z_AT]);
@@ -256,6 +259,7 @@ fn main() {
         Octant { bc, n, h }
     });
     let (ftxt, fprof, fck) = (format!("{out}.txt"), format!("{out}.snap"), format!("{out}.ck"));
+    let (fall, all) = (format!("{out}.all"), get("all", "0") == "1");
     let mut first = 0;
     if let Ok(b) = std::fs::read(&fck) {
         let v: Vec<f64> = b.chunks(8).map(|x| f64::from_le_bytes(x.try_into().unwrap())).collect();
@@ -274,9 +278,13 @@ fn main() {
     } else {
         std::fs::write(&ftxt, format!("# {} n={n}\n# t rho_c alpha_c K_c chi_c Theta_c p/(K rho^2)_c rest_mass <p/(K rho^2)>_D E_kin Theta_max H_rms(r<7) H_rms(9..18) M_rms(r<18)\n", args.join(" "))).unwrap();
         std::fs::write(&fprof, []).unwrap();
+        if all {
+            std::fs::write(&fall, []).unwrap();
+        }
     }
     let mut txt = std::fs::OpenOptions::new().append(true).open(&ftxt).unwrap();
     let mut pf = std::fs::OpenOptions::new().append(true).open(&fprof).unwrap();
+    let mut af = all.then(|| std::fs::OpenOptions::new().append(true).create(true).open(&fall).unwrap());
     if mode == "matter" {
         fz.grid.set_source(Some(std::sync::Arc::new(fz.fluid.stress_energy())));
     }
@@ -324,6 +332,16 @@ fn main() {
                 v.extend([q[0], q[4], q[1], q[2], q[3], z[Z_ALPHA], z[Z_CHI], fz.fluid.u[i][0]]);
             }
             pf.write_all(&v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+            if let Some(af) = &mut af {
+                let mut v = vec![t];
+                for (ix, iy, iz) in (c..n).flat_map(|i| (c..n).flat_map(move |j| (c..n).map(move |k| (i, j, k)))) {
+                    let i = (ix * n + iy) * n + iz;
+                    v.extend_from_slice(&fz.grid.raw()[i * Z4C_FIELDS..(i + 1) * Z4C_FIELDS]);
+                    v.extend(fz.fluid.u[i]);
+                    v.extend(fz.fluid.q[i]);
+                }
+                af.write_all(&v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+            }
         }
         if s > first && (last.elapsed().as_secs_f64() > 60.0 * ck_min || s == steps) {
             let mut v = vec![s as f64];
