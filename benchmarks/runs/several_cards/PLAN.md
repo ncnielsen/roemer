@@ -154,3 +154,7 @@ laptop had other work, and most of them were rightly found not valid (K2).
 
 Not tried: anything on a real card, so also the steps that a trial leaves out (`numbers`, `matter`, `large`, C2 itself, K1 with R1, `stars64`, `phases`, `more`, `stars128`), most of W7, the installing on a bare computer, NVIDIA's
 compiler with this driver, `fetch.sh` over SSH (it was tried on one computer), and copies between cards over NVLink.
+
+The first rented computer, 25 December 08:51 to 08:59: its four cards were listed, but no program could use them (the driver answered 802, "system not yet initialized", to this
+code and to another library alike; the direct links between the cards were switched off too). Nothing was computed there, so nothing was learned about the code; the computer was given back after
+about 0.8 dollars. `run.sh` now asks the driver before it builds anything.

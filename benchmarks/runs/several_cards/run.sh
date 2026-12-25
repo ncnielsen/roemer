@@ -78,6 +78,8 @@ look() {
             nvidia-smi topo -m; nvidia-smi nvlink --status | head -60; nvidia-smi topo -p2p r
             [ "$(nvidia-smi -L | wc -l)" -ge 4 ] || { echo "fewer than four cards"; exit 1; }
             nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | awk '$1>1500{exit 1}' || { echo "a card is in use"; exit 1; }
+            # nvidia-smi can list cards that no program can use (25 December: every one answered 802, "system not yet initialized")
+            python3 -c 'import ctypes, sys; e = ctypes.CDLL("libcuda.so.1").cuInit(0); print("cuInit", e); sys.exit(e != 0)' || { echo "the cards cannot be used"; exit 1; }
             [ "$(free -g | awk '/Mem:/{print $7}')" -ge 200 ] || echo "WARNING: less than 200 GB of memory are free: 512³ will not run"
         fi
         cat "$root/COMMIT" 2>/dev/null || git -C "$root" rev-parse HEAD
