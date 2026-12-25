@@ -187,6 +187,27 @@ Judged once, each of ours; [results/F1.txt](results/F1.txt), [F1-four.txt](resul
 Prediction: E1 drifts as well, by more than 1 % at r = 22, since plain Sommerfeld holds the lapse to a wrong constant (in G2 it moved by +5·10⁻⁴ by t = 20, ours by −3·10⁻⁴). E2: the lapse at its own edge (r = 34) moves by less than half of C1's 2.6 % at t = 400.
 If E1 stays below a fifth of C1's drift, the interior's rate is the cause. The repair is not written by the author of these comparisons (CLEAN_ROOM.md).
 
+### Result of E1 (25 December 2026, 20:55): the interior's rate is the cause
+[results/E1.txt](results/E1.txt), compared with GR-Athena++'s C1. Changes from t = 0 to the mean over t = 800 to 1000:
+
+| | ours, C1 | ours, **E1** (plain Sommerfeld) | GR-Athena++ |
+|---|---|---|---|
+| lapse near the edge (r = 22) | +8.5 % | **+0.097 %** | −0.009 % |
+| lapse at the centre | +12.4 % | **+3.69 %** | +3.60 % |
+| ρ at the centre | −15.5 % | **−11.8 %** | −12.0 % |
+| p/(Kρ²) at the centre | −4.13 % | −5.06 % | −4.97 % |
+| rest mass | −3.8·10⁻⁴ | −8.6·10⁻⁴ | −1.4·10⁻³ |
+
+![E1](results/E1.png)
+
+- **The cause is found, by the rule above:** without the interior's rate the lapse near the edge moves by an 88th of C1's drift (a fifth asked for). The lapse there jumps by 0.1 % in the first 100 units of time and then stays.
+- **My prediction was wrong:** I expected more than 1 % with plain Sommerfeld as well.
+- The star swings a little more in E1 than in either other run (the density at the centre, up to t = 500).
+- **It also shows what F1 left open:** our extra fall of the density came from the edge. With this one part exchanged both codes lose about 12 %, and that remainder is the method's or the spacing's in both.
+- **The interior's rate ("NewRad", power 1) is on in every run file with an open boundary,** and no key turns it off. So the drift can be in every long run whose edge is near, without a message. How large it is in a run with black holes has not been measured.
+- **This does not yet make plain Sommerfeld the better choice.** It is one star, one spacing, one distance of the edge. The correction was added for fields that fall off as a power of r and do not radiate, as those of a black hole do; what is lost without it there is not known.
+
+
 ## 9. Stopping rules
 Each run once; a crash is reported, and repeated only if it came from outside. A change of > 30 % in ρ_c ends a run. No setting is tuned after the gate. If the other code gets a new version before the runs, that one is built and the gate is run with it; after the gate the version stays. 16 threads at most, nice 19, checkpoints every hour;
 not before 0.15 is out.
