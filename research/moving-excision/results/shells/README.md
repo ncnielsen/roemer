@@ -1,6 +1,6 @@
 # Stage S2: a comoving spherical shell overlapping the Cartesian grid
 
-Plan, marks, stopping rules and predictions: `docs/plan_shells.md`, Section 6 (commit eddf45b, before the code). Code `src/shell.rs`,
+Plan, marks, stopping rules and predictions: `docs/plan_shells.md`, Section 6 (commit 06e0868, before the code). Code `src/shell.rs`,
 runner `examples/shells.rs`, analysis `tools/shell_orders.py`, runs in `runs/`.
 
 ## Fixed after the plan, before the judged runs

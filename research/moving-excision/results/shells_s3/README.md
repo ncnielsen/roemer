@@ -113,7 +113,7 @@ On the same points on both grids (symmetric part, M/12 against M/16; "late" is 3
 
 ## E3 on two finer grids (24 Dec 2026): missed on four grids, met on six
 
-Step B of [`docs/decision_s3_e3.md`](../../docs/decision_s3_e3.md): M/28 and M/32, nothing else changed, 100M, on the 32-thread machine, from commit 833c461d (solver and program the same as in d6fbf85e). The miss on four grids stands. Judged by `tools/shell_s3_judge.py`.
+Step B of [`docs/decision_s3_e3.md`](../../docs/decision_s3_e3.md): M/28 and M/32, nothing else changed, 100M, on the 32-thread machine, from commit a448e561 (solver and program the same as in 7aa179a2). The miss on four grids stands. Judged by `tools/shell_s3_judge.py`.
 
 | | mark of B | metric error | constraint |
 |---|---|---|---|

@@ -111,7 +111,7 @@ real problem has neither.
 
 **E3: missed on four grids, met on six.** Order 2.67 from the coarsest to the finest of the plan's four grids; 3.32 with M/28 and M/32 added by the Author's decision ([`decision_s3_e3.md`](decision_s3_e3.md)). The same decision starts E5 and then E6, although E3 has not passed by the letter of this plan.
 
-`results/shells_s3/run_C.sh` runs them with the code that ran E3 (commit d6fbf85e; M/28 and M/32 ran from 833c461d, which differs from it only in result files, the judge and a start script, not in the solver or the program). Where the plan can be read in two ways, the script takes the stricter:
+`results/shells_s3/run_C.sh` runs them with the code that ran E3 (commit 7aa179a2; M/28 and M/32 ran from a448e561, which differs from it only in result files, the judge and a start script, not in the solver or the program). Where the plan can be read in two ways, the script takes the stricter:
 
 | The plan says | Read as |
 |---|---|
