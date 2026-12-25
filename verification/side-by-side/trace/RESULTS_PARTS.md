@@ -42,3 +42,19 @@ The setting was drawn by a computer (nothing, one, two, or one outside the list)
 
 **A likely reason, not tested when this was written; it was the reason ([RESULTS_FORMS.md](RESULTS_FORMS.md), part 0):** "order 3" is not one method. All three-stage methods of third order do the same to a linear equation, but differ in the nonlinear terms at the size of their own error, and that error is just what is compared here. If the other code's method is another one than ours, ours cannot give the difference to 5 %. The dissipation's 0.0102 was named because there both codes do the same thing.
 What the rule lacks, then, is that a *kind* of setting may have several forms. Whether to try several methods of order 3, or to answer "time integration, another form than ours", is for a new rule, written before a new hidden setting.
+
+## The third hidden trial, in the other code, 25 December 2026: **met**
+
+The tool frozen in 55ce4d1c, run once. Its answer ([answer_hidden3.txt](answer_hidden3.txt)) was committed at 02:28 (ab06716d); the seal was opened at 02:30. The kind and the settings were drawn by a computer, and the one who planted them had not looked.
+
+| Planted: two settings | Answer | By PLAN_PARTS.md and PLAN_FORMS.md, part 2 |
+|---|---|---|
+| no advection of the lapse (`ML_BSSN::advectLapse` 1 → 0, a change of −1) | advection of the lapse, change **−1.003** | right, 0.3 % off (10 % allowed) |
+| time integration of order 2 in place of 4 (`MoL::ODE_Method = "RK2"`, 2 steps) | **order 2**; nearest form Heun | right; beside another setting the order is enough |
+
+With both, 1.5 % of the difference is left. No wrong name.
+
+**For the record**
+- A first draw was thrown away before anyone saw its fields: order 6 of the differences made the other code stop. It was replaced by a new draw, after each choice had been tried by itself. Order 6 could therefore not be drawn any more.
+- The toolkit's `RK3` could not be drawn, because the tool had learnt its form from the second trial.
+- Three hidden trials in all: the first (dissipation) was opened before this tool existed, the second was missed, the third is met. One trial met shows that the tool *can* name two parts in the other code, not how often it will.
