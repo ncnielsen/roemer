@@ -1,0 +1,3236 @@
+{
+ "seed": 20261224,
+ "verdict": "NOT PASSED: missed a2, a4, a5, b2_5",
+ "plants": {
+  "a": [
+   0.001694407511504252,
+   0.00610041709621061,
+   0.09340378545529471,
+   0.009714203598797565,
+   0.010778414571224287
+  ],
+  "b2": [
+   [
+    "lapse_derivatives",
+    4.224737341933969e-09
+   ],
+   [
+    "no_derivatives",
+    2.1849607456739696e-09
+   ],
+   [
+    "no_derivatives",
+    5.414573552515015e-08
+   ],
+   [
+    "gradient_K",
+    1.4624801922321369e-09
+   ],
+   [
+    "gradient_K",
+    2.7764178478893982e-08
+   ]
+  ],
+  "d": [
+   {
+    "step": 218,
+    "point": 9,
+    "field": 9,
+    "size": -8.03849824802628e-05
+   },
+   {
+    "step": 203,
+    "point": 19,
+    "field": 17,
+    "size": -1.65269653595767e-05
+   },
+   {
+    "step": 151,
+    "point": 10,
+    "field": 4,
+    "size": -2.396715862123405e-06
+   },
+   {
+    "step": 173,
+    "point": 19,
+    "field": 1,
+    "size": -8.9364899137019e-07
+   },
+   {
+    "step": 177,
+    "point": 1,
+    "field": 7,
+    "size": -1.0657604346405915e-05
+   }
+  ],
+  "e": [
+   {
+    "step": 122,
+    "point": 12,
+    "field": 2,
+    "size": -1.305585749228208e-05
+   },
+   {
+    "step": 90,
+    "point": 2,
+    "field": 13,
+    "size": -5.019840240501112e-05
+   },
+   {
+    "step": 234,
+    "point": 5,
+    "field": 16,
+    "size": 3.020892259657619e-05
+   }
+  ]
+ },
+ "results": [
+  {
+   "run": "none",
+   "met": true,
+   "checks": [
+    [
+     "same in every bit",
+     true,
+     true
+    ],
+    [
+     "no time, place, shape",
+     true,
+     "none given"
+    ]
+   ],
+   "answer": {
+    "identical": true,
+    "largest": 0.0,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [],
+    "jumps": [],
+    "place": null,
+    "shape": null
+   }
+  },
+  {
+   "run": "noise",
+   "met": true,
+   "checks": [
+    [
+     "a difference",
+     true,
+     "1.1e-12"
+    ],
+    [
+     "none above 1e-10",
+     true,
+     null
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 1.1354604620385846e-12,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [],
+    "jumps": [],
+    "place": null,
+    "shape": null,
+    "largest_at": {
+     "t": 0.35000000000000003,
+     "field": "Gamt_x",
+     "point": {
+      "index": [
+       4,
+       0,
+       0
+      ],
+      "x": [
+       0.2,
+       0.0,
+       0.0
+      ]
+     }
+    }
+   }
+  },
+  {
+   "run": "a1",
+   "met": true,
+   "checks": [
+    [
+     "time of 1e-10",
+     true,
+     "0.0125 (expected 0.0026)"
+    ],
+    [
+     "added: times against a tenth of the plant",
+     true,
+     "1e-10: 0.0125 and 0.0125, 1e-08: 0.21250000000000002 and 0.21250000000000002"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.91"
+    ],
+    [
+     "part",
+     true,
+     "dissipation x 0.0016944 (planted dissipation x 0.0016944)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 5.553318295866187e-07,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "Gamt_x",
+      "fields": [
+       "K_hat",
+       "At_xx",
+       "At_yy",
+       "At_zz",
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        17,
+        0,
+        0
+       ],
+       "x": [
+        0.85,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-08,
+      "after": 0.2,
+      "t": 0.21250000000000002,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        0,
+        0,
+        0
+       ],
+       "x": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     }
+    ],
+    "jumps": [],
+    "place": "spread over the grid",
+    "shape": {
+     "power": 0.7317098571486139,
+     "rate": 18.005962161308265,
+     "left_power": 0.068766610262572,
+     "left_exponential": 0.19389900531876128,
+     "from": 0.0125,
+     "to": 0.1,
+     "shape": "power of time",
+     "leading_power": 0.9061437763135888,
+     "whole": {
+      "power": 1.1975925454266332,
+      "rate": 1.8466055346992605,
+      "left_power": 0.27094539880898905,
+      "left_exponential": 1.2109126197578872,
+      "from": 0.0125,
+      "to": 4.0,
+      "shape": "power of time",
+      "leading_power": 1.1680379962651732
+     }
+    },
+    "largest_at": {
+     "t": 3.975,
+     "field": "Gamt_x",
+     "point": {
+      "index": [
+       4,
+       0,
+       0
+      ],
+      "x": [
+       0.2,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 16
+   }
+  },
+  {
+   "run": "a2",
+   "met": false,
+   "checks": [
+    [
+     "time of 1e-10",
+     true,
+     "0.0125 (expected 0.000721)"
+    ],
+    [
+     "time of 1e-08",
+     false,
+     "0.1125 (expected 0.0721)"
+    ],
+    [
+     "added: times against a tenth of the plant",
+     true,
+     "1e-10: 0.0125 and 0.0125, 1e-08: 0.1125 and 0.1125, 1e-06: 2.5500000000000003 and 2.5500000000000003"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.91"
+    ],
+    [
+     "part",
+     true,
+     "dissipation x 0.0061004 (planted dissipation x 0.0061004)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 1.9993365447079002e-06,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "Gamt_x",
+      "fields": [
+       "K_hat",
+       "At_xx",
+       "At_yy",
+       "At_zz",
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        17,
+        0,
+        0
+       ],
+       "x": [
+        0.85,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-08,
+      "after": 0.1,
+      "t": 0.1125,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        17,
+        0,
+        0
+       ],
+       "x": [
+        0.85,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-06,
+      "after": 2.5375,
+      "t": 2.5500000000000003,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        4,
+        0,
+        0
+       ],
+       "x": [
+        0.2,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     }
+    ],
+    "jumps": [],
+    "place": "spread over the grid",
+    "shape": {
+     "power": 0.7317096701050463,
+     "rate": 18.00595549939169,
+     "left_power": 0.06876671992951092,
+     "left_exponential": 0.19389913814498363,
+     "from": 0.0125,
+     "to": 0.1,
+     "shape": "power of time",
+     "leading_power": 0.9061444361143298,
+     "whole": {
+      "power": 1.1975887555364277,
+      "rate": 1.8465968075712602,
+      "left_power": 0.27094501449248626,
+      "left_exponential": 1.2109127831936295,
+      "from": 0.0125,
+      "to": 4.0,
+      "shape": "power of time",
+      "leading_power": 1.1680381016717394
+     }
+    },
+    "largest_at": {
+     "t": 3.975,
+     "field": "Gamt_x",
+     "point": {
+      "index": [
+       4,
+       0,
+       0
+      ],
+      "x": [
+       0.2,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 16
+   }
+  },
+  {
+   "run": "a3",
+   "met": true,
+   "checks": [
+    [
+     "time of 1e-10",
+     true,
+     "0.0125 (expected 4.71e-05)"
+    ],
+    [
+     "time of 1e-08",
+     true,
+     "0.0125 (expected 0.00471)"
+    ],
+    [
+     "added: times against a tenth of the plant",
+     true,
+     "1e-10: 0.0125 and 0.0125, 1e-08: 0.0125 and 0.0125, 1e-06: 0.30000000000000004 and 0.30000000000000004"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.91"
+    ],
+    [
+     "part",
+     true,
+     "dissipation x 0.093404 (planted dissipation x 0.093404)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 3.060029331125589e-05,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "Gamt_x",
+      "fields": [
+       "chi",
+       "gt_xx",
+       "gt_yy",
+       "gt_zz",
+       "K_hat",
+       "At_xx",
+       "At_yy",
+       "At_zz",
+       "Theta",
+       "Gamt_x",
+       "alpha",
+       "beta_x"
+      ],
+      "point": {
+       "index": [
+        17,
+        0,
+        0
+       ],
+       "x": [
+        0.85,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-08,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "Gamt_x",
+      "fields": [
+       "K_hat",
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        17,
+        0,
+        0
+       ],
+       "x": [
+        0.85,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-06,
+      "after": 0.28750000000000003,
+      "t": 0.30000000000000004,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        2,
+        0,
+        0
+       ],
+       "x": [
+        0.1,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     }
+    ],
+    "jumps": [],
+    "place": "spread over the grid",
+    "shape": {
+     "power": 0.7317059249063638,
+     "rate": 18.0058390388815,
+     "left_power": 0.06876707090090203,
+     "left_exponential": 0.1939000147351795,
+     "from": 0.0125,
+     "to": 0.1,
+     "shape": "power of time",
+     "leading_power": 0.9061503172755698,
+     "whole": {
+      "power": 1.1975139305308,
+      "rate": 1.8464246059957765,
+      "left_power": 0.2709371199921105,
+      "left_exponential": 1.2109158013255559,
+      "from": 0.0125,
+      "to": 4.0,
+      "shape": "power of time",
+      "leading_power": 1.1680400497300099
+     }
+    },
+    "largest_at": {
+     "t": 3.975,
+     "field": "Gamt_x",
+     "point": {
+      "index": [
+       4,
+       0,
+       0
+      ],
+      "x": [
+       0.2,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 16
+   }
+  },
+  {
+   "run": "a4",
+   "met": false,
+   "checks": [
+    [
+     "time of 1e-10",
+     true,
+     "0.0125 (expected 0.000453)"
+    ],
+    [
+     "time of 1e-08",
+     false,
+     "0.075 (expected 0.0453)"
+    ],
+    [
+     "added: times against a tenth of the plant",
+     true,
+     "1e-10: 0.0125 and 0.0125, 1e-08: 0.07500000000000001 and 0.07500000000000001, 1e-06: 1.1375 and 1.1375"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.91"
+    ],
+    [
+     "part",
+     true,
+     "dissipation x 0.0097142 (planted dissipation x 0.0097142)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 3.183660486129345e-06,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "Gamt_x",
+      "fields": [
+       "K_hat",
+       "At_xx",
+       "At_yy",
+       "At_zz",
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        17,
+        0,
+        0
+       ],
+       "x": [
+        0.85,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-08,
+      "after": 0.0625,
+      "t": 0.07500000000000001,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        19,
+        0,
+        0
+       ],
+       "x": [
+        0.95,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-06,
+      "after": 1.125,
+      "t": 1.1375,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        4,
+        0,
+        0
+       ],
+       "x": [
+        0.2,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     }
+    ],
+    "jumps": [],
+    "place": "spread over the grid",
+    "shape": {
+     "power": 0.7317094999442477,
+     "rate": 18.005949949913283,
+     "left_power": 0.06876674137005583,
+     "left_exponential": 0.193899197130896,
+     "from": 0.0125,
+     "to": 0.1,
+     "shape": "power of time",
+     "leading_power": 0.9061448150858616,
+     "whole": {
+      "power": 1.1975856425655493,
+      "rate": 1.846589651706629,
+      "left_power": 0.27094468973225466,
+      "left_exponential": 1.2109128985350448,
+      "from": 0.0125,
+      "to": 4.0,
+      "shape": "power of time",
+      "leading_power": 1.16803817177681
+     }
+    },
+    "largest_at": {
+     "t": 3.975,
+     "field": "Gamt_x",
+     "point": {
+      "index": [
+       4,
+       0,
+       0
+      ],
+      "x": [
+       0.2,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 16
+   }
+  },
+  {
+   "run": "a5",
+   "met": false,
+   "checks": [
+    [
+     "time of 1e-10",
+     true,
+     "0.0125 (expected 0.000408)"
+    ],
+    [
+     "time of 1e-08",
+     false,
+     "0.0625 (expected 0.0408)"
+    ],
+    [
+     "added: times against a tenth of the plant",
+     true,
+     "1e-10: 0.0125 and 0.0125, 1e-08: 0.0625 and 0.0625, 1e-06: 1.125 and 1.125"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.91"
+    ],
+    [
+     "part",
+     true,
+     "dissipation x 0.010778 (planted dissipation x 0.010778)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 3.53242065130572e-06,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "Gamt_x",
+      "fields": [
+       "K_hat",
+       "At_xx",
+       "At_yy",
+       "At_zz",
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        17,
+        0,
+        0
+       ],
+       "x": [
+        0.85,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-08,
+      "after": 0.05,
+      "t": 0.0625,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        19,
+        0,
+        0
+       ],
+       "x": [
+        0.95,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-06,
+      "after": 1.1125,
+      "t": 1.125,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        4,
+        0,
+        0
+       ],
+       "x": [
+        0.2,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     }
+    ],
+    "jumps": [],
+    "place": "spread over the grid",
+    "shape": {
+     "power": 0.7317093918392905,
+     "rate": 18.005947066866824,
+     "left_power": 0.0687667532628586,
+     "left_exponential": 0.19389919115622517,
+     "from": 0.0125,
+     "to": 0.1,
+     "shape": "power of time",
+     "leading_power": 0.9061447776601274,
+     "whole": {
+      "power": 1.1975847378511446,
+      "rate": 1.8465875699702945,
+      "left_power": 0.27094462275296266,
+      "left_exponential": 1.2109129409466524,
+      "from": 0.0125,
+      "to": 4.0,
+      "shape": "power of time",
+      "leading_power": 1.1680381948496406
+     }
+    },
+    "largest_at": {
+     "t": 3.975,
+     "field": "Gamt_x",
+     "point": {
+      "index": [
+       4,
+       0,
+       0
+      ],
+      "x": [
+       0.2,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 16
+   }
+  },
+  {
+   "run": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "dissipation x 0.001 (planted dissipation x 0.001)"
+    ]
+   ],
+   "answer": null
+  },
+  {
+   "run": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "damping x 0.001 (planted damping x 0.001)"
+    ]
+   ],
+   "answer": null
+  },
+  {
+   "run": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "advection x 0.001 (planted advection x 0.001)"
+    ]
+   ],
+   "answer": null
+  },
+  {
+   "run": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "lapse_derivatives x 0.001 (planted lapse_derivatives x 0.001)"
+    ]
+   ],
+   "answer": null
+  },
+  {
+   "run": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "shift_derivatives x 0.001 (planted shift_derivatives x 0.001)"
+    ]
+   ],
+   "answer": null
+  },
+  {
+   "run": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "gradient_K x 0.001 (planted gradient_K x 0.001)"
+    ]
+   ],
+   "answer": null
+  },
+  {
+   "run": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "metric_second x 0.001 (planted metric_second x 0.001)"
+    ]
+   ],
+   "answer": null
+  },
+  {
+   "run": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "metric_first x 0.001 (planted metric_first x 0.001)"
+    ]
+   ],
+   "answer": null
+  },
+  {
+   "run": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "no_derivatives x 0.001 (planted no_derivatives x 0.001)"
+    ]
+   ],
+   "answer": null
+  },
+  {
+   "run": "b2_1",
+   "met": true,
+   "checks": [
+    [
+     "time of 1e-10",
+     true,
+     "0.0125 (expected 0.0099)"
+    ],
+    [
+     "added: times against a tenth of the plant",
+     true,
+     "1e-10: 0.0125 and 0.0125, 1e-08: 0.925 and 0.925"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 1.01"
+    ],
+    [
+     "part",
+     true,
+     "lapse_derivatives x 4.2247e-09 (planted lapse_derivatives x 4.2247e-09)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 6.376464145812784e-08,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "K_hat",
+      "fields": [
+       "K_hat"
+      ],
+      "point": {
+       "index": [
+        15,
+        0,
+        0
+       ],
+       "x": [
+        0.75,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-08,
+      "after": 0.9125000000000001,
+      "t": 0.925,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        3,
+        0,
+        0
+       ],
+       "x": [
+        0.15,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     }
+    ],
+    "jumps": [],
+    "place": "spread over the grid",
+    "shape": {
+     "power": 0.9945089923471215,
+     "rate": 24.985368467254254,
+     "left_power": 0.003464322785556709,
+     "left_exponential": 0.20624346519513176,
+     "from": 0.0125,
+     "to": 0.1,
+     "shape": "power of time",
+     "leading_power": 1.009753418315577,
+     "whole": {
+      "power": 1.027726009668029,
+      "rate": 1.6395428229124103,
+      "left_power": 0.16958518966001013,
+      "left_exponential": 0.9476682363372052,
+      "from": 0.0125,
+      "to": 4.0,
+      "shape": "power of time",
+      "leading_power": 0.9300301119777182
+     }
+    },
+    "largest_at": {
+     "t": 3.875,
+     "field": "Gamt_x",
+     "point": {
+      "index": [
+       5,
+       0,
+       0
+      ],
+      "x": [
+       0.25,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 20
+   }
+  },
+  {
+   "run": "b2_2",
+   "met": true,
+   "checks": [
+    [
+     "time of 1e-10",
+     true,
+     "0.0625 (expected 0.078)"
+    ],
+    [
+     "added: times against a tenth of the plant",
+     true,
+     "1e-10: 0.0625 and 0.0625, 1e-08: 1.0 and 1.0"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 1.09"
+    ],
+    [
+     "part",
+     true,
+     "no_derivatives x 2.185e-09 (planted no_derivatives x 2.185e-09)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 3.970683945147349e-08,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 0.05,
+      "t": 0.0625,
+      "field": "K_hat",
+      "fields": [
+       "K_hat",
+       "At_xx",
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        12,
+        0,
+        0
+       ],
+       "x": [
+        0.6,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-08,
+      "after": 0.9875,
+      "t": 1.0,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        5,
+        0,
+        0
+       ],
+       "x": [
+        0.25,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     }
+    ],
+    "jumps": [],
+    "place": "spread over the grid",
+    "shape": {
+     "power": 1.4313879641695815,
+     "rate": 36.79486152631049,
+     "left_power": 0.07478460405989495,
+     "left_exponential": 0.22393154985188785,
+     "from": 0.0125,
+     "to": 0.1,
+     "shape": "power of time",
+     "leading_power": 1.0924316531241574,
+     "whole": {
+      "power": 1.2895563545695072,
+      "rate": 1.8751484897738906,
+      "left_power": 0.1965456280278044,
+      "left_exponential": 1.428547604920377,
+      "from": 0.0125,
+      "to": 4.0,
+      "shape": "power of time",
+      "leading_power": 1.4070655929861862
+     }
+    },
+    "largest_at": {
+     "t": 3.875,
+     "field": "Gamt_x",
+     "point": {
+      "index": [
+       5,
+       0,
+       0
+      ],
+      "x": [
+       0.25,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 19
+   }
+  },
+  {
+   "run": "b2_3",
+   "met": true,
+   "checks": [
+    [
+     "time of 1e-10",
+     true,
+     "0.0125 (expected 0.00315)"
+    ],
+    [
+     "added: times against a tenth of the plant",
+     true,
+     "1e-10: 0.0125 and 0.0125, 1e-08: 0.125 and 0.125"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 1.09"
+    ],
+    [
+     "part",
+     true,
+     "no_derivatives x 5.4146e-08 (planted no_derivatives x 5.4146e-08)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 9.83981097508816e-07,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "alpha",
+      "fields": [
+       "chi",
+       "gt_xx",
+       "gt_yy",
+       "gt_zz",
+       "K_hat",
+       "At_xx",
+       "At_yy",
+       "At_zz",
+       "Gamt_x",
+       "alpha",
+       "beta_x"
+      ],
+      "point": {
+       "index": [
+        10,
+        0,
+        0
+       ],
+       "x": [
+        0.5,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-08,
+      "after": 0.1125,
+      "t": 0.125,
+      "field": "At_xx",
+      "fields": [
+       "At_xx"
+      ],
+      "point": {
+       "index": [
+        12,
+        0,
+        0
+       ],
+       "x": [
+        0.6,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     }
+    ],
+    "jumps": [],
+    "place": "spread over the grid",
+    "shape": {
+     "power": 1.4313888248970694,
+     "rate": 36.79488133560082,
+     "left_power": 0.07478446476401507,
+     "left_exponential": 0.22393189618362996,
+     "from": 0.0125,
+     "to": 0.1,
+     "shape": "power of time",
+     "leading_power": 1.0924333128069468,
+     "whole": {
+      "power": 1.2895565226526584,
+      "rate": 1.8751486735219771,
+      "left_power": 0.19654567242534196,
+      "left_exponential": 1.4285478641412164,
+      "from": 0.0125,
+      "to": 4.0,
+      "shape": "power of time",
+      "leading_power": 1.4070658563695875
+     }
+    },
+    "largest_at": {
+     "t": 3.875,
+     "field": "Gamt_x",
+     "point": {
+      "index": [
+       5,
+       0,
+       0
+      ],
+      "x": [
+       0.25,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 18
+   }
+  },
+  {
+   "run": "b2_4",
+   "met": true,
+   "checks": [
+    [
+     "time of 1e-10",
+     true,
+     "0.025 (expected 0.0211)"
+    ],
+    [
+     "added: times against a tenth of the plant",
+     true,
+     "1e-10: 0.025 and 0.025"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 1.03"
+    ],
+    [
+     "part",
+     true,
+     "gradient_K x 1.4625e-09 (planted gradient_K x 1.4625e-09)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 3.891551436924296e-09,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 0.0125,
+      "t": 0.025,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        15,
+        0,
+        0
+       ],
+       "x": [
+        0.75,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     }
+    ],
+    "jumps": [],
+    "place": "spread over the grid",
+    "shape": {
+     "power": 0.9616915966905368,
+     "rate": 24.03494921081158,
+     "left_power": 0.014920956703576975,
+     "left_exponential": 0.21057988124710816,
+     "from": 0.0125,
+     "to": 0.1,
+     "shape": "power of time",
+     "leading_power": 1.0309532949819478,
+     "whole": {
+      "power": 0.7055279047474621,
+      "rate": 0.9959301170806382,
+      "left_power": 0.1787086443077055,
+      "left_exponential": 0.8275553640779081,
+      "from": 0.0125,
+      "to": 4.0,
+      "shape": "power of time",
+      "leading_power": 0.8093479585043635
+     }
+    },
+    "largest_at": {
+     "t": 3.825,
+     "field": "Gamt_x",
+     "point": {
+      "index": [
+       4,
+       0,
+       0
+      ],
+      "x": [
+       0.2,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 18
+   }
+  },
+  {
+   "run": "b2_5",
+   "met": false,
+   "checks": [
+    [
+     "time of 1e-10",
+     true,
+     "0.0125 (expected 0.00111)"
+    ],
+    [
+     "time of 1e-08",
+     false,
+     "0.325 (expected 0.111)"
+    ],
+    [
+     "added: times against a tenth of the plant",
+     true,
+     "1e-10: 0.0125 and 0.0125, 1e-08: 0.325 and 0.325"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 1.03"
+    ],
+    [
+     "part",
+     true,
+     "gradient_K x 2.7764e-08 (planted gradient_K x 2.7764e-08)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 7.388043078738611e-08,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        15,
+        0,
+        0
+       ],
+       "x": [
+        0.75,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-08,
+      "after": 0.3125,
+      "t": 0.325,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        2,
+        0,
+        0
+       ],
+       "x": [
+        0.1,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     }
+    ],
+    "jumps": [],
+    "place": "spread over the grid",
+    "shape": {
+     "power": 0.9616914680387866,
+     "rate": 24.034943020593577,
+     "left_power": 0.014921232171309447,
+     "left_exponential": 0.21058011647850886,
+     "from": 0.0125,
+     "to": 0.1,
+     "shape": "power of time",
+     "leading_power": 1.0309544449502859,
+     "whole": {
+      "power": 0.705528844680319,
+      "rate": 0.9959324103130058,
+      "left_power": 0.17870743894123203,
+      "left_exponential": 0.8275551260490749,
+      "from": 0.0125,
+      "to": 4.0,
+      "shape": "power of time",
+      "leading_power": 0.8093477625217977
+     }
+    },
+    "largest_at": {
+     "t": 3.825,
+     "field": "Gamt_x",
+     "point": {
+      "index": [
+       4,
+       0,
+       0
+      ],
+      "x": [
+       0.2,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 19
+   }
+  },
+  {
+   "run": "c",
+   "met": true,
+   "checks": [
+    [
+     "place",
+     true,
+     "the outer edge"
+    ],
+    [
+     "shape",
+     true,
+     "inward from the edge, speed 0.982"
+    ],
+    [
+     "time",
+     true,
+     "by 0.25"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 0.00016083373684038537,
+    "times": [
+     0.0,
+     6.0,
+     25
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 0.0,
+      "t": 0.25,
+      "field": "K_hat",
+      "fields": [
+       "chi",
+       "gt_xx",
+       "gt_xy",
+       "gt_xz",
+       "gt_yy",
+       "gt_yz",
+       "gt_zz",
+       "K_hat",
+       "At_xx",
+       "At_xy",
+       "At_xz",
+       "At_yy",
+       "At_yz",
+       "At_zz",
+       "Theta",
+       "Gamt_x",
+       "Gamt_y",
+       "Gamt_z",
+       "alpha"
+      ],
+      "point": {
+       "index": [
+        25,
+        25,
+        25
+       ],
+       "x": [
+        5.5,
+        5.5,
+        5.5
+       ]
+      },
+      "place": "the outer edge"
+     },
+     {
+      "level": 1e-08,
+      "after": 0.0,
+      "t": 0.25,
+      "field": "K_hat",
+      "fields": [
+       "chi",
+       "gt_xx",
+       "gt_yy",
+       "gt_zz",
+       "K_hat",
+       "At_xx",
+       "At_xy",
+       "At_xz",
+       "At_yy",
+       "At_yz",
+       "At_zz",
+       "Theta",
+       "Gamt_x",
+       "Gamt_y",
+       "Gamt_z",
+       "alpha"
+      ],
+      "point": {
+       "index": [
+        25,
+        25,
+        25
+       ],
+       "x": [
+        5.5,
+        5.5,
+        5.5
+       ]
+      },
+      "place": "the outer edge"
+     },
+     {
+      "level": 1e-06,
+      "after": 0.0,
+      "t": 0.25,
+      "field": "K_hat",
+      "fields": [
+       "K_hat",
+       "At_xx",
+       "At_xy",
+       "At_xz",
+       "At_yy",
+       "At_yz",
+       "At_zz",
+       "Theta",
+       "Gamt_x",
+       "Gamt_y",
+       "Gamt_z"
+      ],
+      "point": {
+       "index": [
+        25,
+        25,
+        25
+       ],
+       "x": [
+        5.5,
+        5.5,
+        5.5
+       ]
+      },
+      "place": "the outer edge"
+     },
+     {
+      "level": 0.0001,
+      "after": 0.5,
+      "t": 0.75,
+      "field": "K_hat",
+      "fields": [
+       "K_hat"
+      ],
+      "point": {
+       "index": [
+        3,
+        25,
+        25
+       ],
+       "x": [
+        -5.5,
+        5.5,
+        5.5
+       ]
+      },
+      "place": "the outer edge"
+     }
+    ],
+    "jumps": [],
+    "place": "the outer edge",
+    "shape": {
+     "shape": "inward from the edge",
+     "speed": 0.9821428571428572,
+     "level": 0.0001,
+     "layers": 11,
+     "fit": 0.9955555555555559
+    },
+    "largest_at": {
+     "t": 3.0,
+     "field": "K_hat",
+     "point": {
+      "index": [
+       21,
+       21,
+       21
+      ],
+      "x": [
+       3.5,
+       3.5,
+       3.5
+      ]
+     }
+    },
+    "points": 2906
+   }
+  },
+  {
+   "run": "d1",
+   "met": true,
+   "checks": [
+    [
+     "shape",
+     true,
+     "jump"
+    ],
+    [
+     "place",
+     true,
+     "one point"
+    ],
+    [
+     "time",
+     true,
+     "2.7125 to 2.7250 (planted at 2.7250)"
+    ],
+    [
+     "point",
+     true,
+     "9, one point"
+    ],
+    [
+     "field",
+     true,
+     "At_xy"
+    ],
+    [
+     "size",
+     true,
+     "-8.038e-05 (planted -8.038e-05)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 8.03849824802628e-05,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 2.7125000000000004,
+      "t": 2.725,
+      "field": "At_xy",
+      "fields": [
+       "At_xy"
+      ],
+      "point": {
+       "index": [
+        9,
+        0,
+        0
+       ],
+       "x": [
+        0.45,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "one point"
+     },
+     {
+      "level": 1e-08,
+      "after": 2.7125000000000004,
+      "t": 2.725,
+      "field": "At_xy",
+      "fields": [
+       "At_xy"
+      ],
+      "point": {
+       "index": [
+        9,
+        0,
+        0
+       ],
+       "x": [
+        0.45,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "one point"
+     },
+     {
+      "level": 1e-06,
+      "after": 2.7125000000000004,
+      "t": 2.725,
+      "field": "At_xy",
+      "fields": [
+       "At_xy"
+      ],
+      "point": {
+       "index": [
+        9,
+        0,
+        0
+       ],
+       "x": [
+        0.45,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "one point"
+     }
+    ],
+    "jumps": [
+     {
+      "after": 2.7125000000000004,
+      "until": 2.725,
+      "field": "At_xy",
+      "point": {
+       "index": [
+        9,
+        0,
+        0
+       ],
+       "x": [
+        0.45,
+        0.0,
+        0.0
+       ]
+      },
+      "size": -8.03849824802628e-05,
+      "k": 218,
+      "place": "one point",
+      "kind": "jump"
+     }
+    ],
+    "place": "one point",
+    "shape": {
+     "shape": "jump"
+    },
+    "largest_at": {
+     "t": 2.725,
+     "field": "At_xy",
+     "point": {
+      "index": [
+       9,
+       0,
+       0
+      ],
+      "x": [
+       0.45,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 1
+   }
+  },
+  {
+   "run": "d2",
+   "met": true,
+   "checks": [
+    [
+     "shape",
+     true,
+     "jump"
+    ],
+    [
+     "place",
+     true,
+     "one point"
+    ],
+    [
+     "time",
+     true,
+     "2.5250 to 2.5375 (planted at 2.5375)"
+    ],
+    [
+     "point",
+     true,
+     "19, one point"
+    ],
+    [
+     "field",
+     true,
+     "Gamt_z"
+    ],
+    [
+     "size",
+     true,
+     "-1.653e-05 (planted -1.653e-05)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 1.65269653595767e-05,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 2.5250000000000004,
+      "t": 2.5375,
+      "field": "Gamt_z",
+      "fields": [
+       "Gamt_z"
+      ],
+      "point": {
+       "index": [
+        19,
+        0,
+        0
+       ],
+       "x": [
+        0.95,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "one point"
+     },
+     {
+      "level": 1e-08,
+      "after": 2.5250000000000004,
+      "t": 2.5375,
+      "field": "Gamt_z",
+      "fields": [
+       "Gamt_z"
+      ],
+      "point": {
+       "index": [
+        19,
+        0,
+        0
+       ],
+       "x": [
+        0.95,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "one point"
+     },
+     {
+      "level": 1e-06,
+      "after": 2.5250000000000004,
+      "t": 2.5375,
+      "field": "Gamt_z",
+      "fields": [
+       "Gamt_z"
+      ],
+      "point": {
+       "index": [
+        19,
+        0,
+        0
+       ],
+       "x": [
+        0.95,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "one point"
+     }
+    ],
+    "jumps": [
+     {
+      "after": 2.5250000000000004,
+      "until": 2.5375,
+      "field": "Gamt_z",
+      "point": {
+       "index": [
+        19,
+        0,
+        0
+       ],
+       "x": [
+        0.95,
+        0.0,
+        0.0
+       ]
+      },
+      "size": -1.65269653595767e-05,
+      "k": 203,
+      "place": "one point",
+      "kind": "jump"
+     }
+    ],
+    "place": "one point",
+    "shape": {
+     "shape": "jump"
+    },
+    "largest_at": {
+     "t": 2.5375,
+     "field": "Gamt_z",
+     "point": {
+      "index": [
+       19,
+       0,
+       0
+      ],
+      "x": [
+       0.95,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 1
+   }
+  },
+  {
+   "run": "d3",
+   "met": true,
+   "checks": [
+    [
+     "shape",
+     true,
+     "jump"
+    ],
+    [
+     "place",
+     true,
+     "one point"
+    ],
+    [
+     "time",
+     true,
+     "1.8750 to 1.8875 (planted at 1.8875)"
+    ],
+    [
+     "point",
+     true,
+     "10, one point"
+    ],
+    [
+     "field",
+     true,
+     "gt_yy"
+    ],
+    [
+     "size",
+     true,
+     "-2.397e-06 (planted -2.397e-06)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 2.6114421826805014e-05,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 1.875,
+      "t": 1.8875000000000002,
+      "field": "gt_yy",
+      "fields": [
+       "gt_yy"
+      ],
+      "point": {
+       "index": [
+        10,
+        0,
+        0
+       ],
+       "x": [
+        0.5,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "one point"
+     },
+     {
+      "level": 1e-08,
+      "after": 1.875,
+      "t": 1.8875000000000002,
+      "field": "gt_yy",
+      "fields": [
+       "gt_yy"
+      ],
+      "point": {
+       "index": [
+        10,
+        0,
+        0
+       ],
+       "x": [
+        0.5,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "one point"
+     },
+     {
+      "level": 1e-06,
+      "after": 1.875,
+      "t": 1.8875000000000002,
+      "field": "gt_yy",
+      "fields": [
+       "gt_yy"
+      ],
+      "point": {
+       "index": [
+        10,
+        0,
+        0
+       ],
+       "x": [
+        0.5,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "one point"
+     }
+    ],
+    "jumps": [
+     {
+      "after": 1.875,
+      "until": 1.8875000000000002,
+      "field": "gt_yy",
+      "point": {
+       "index": [
+        10,
+        0,
+        0
+       ],
+       "x": [
+        0.5,
+        0.0,
+        0.0
+       ]
+      },
+      "size": -2.396715862078054e-06,
+      "k": 151,
+      "place": "one point",
+      "kind": "jump"
+     }
+    ],
+    "place": "one point",
+    "shape": {
+     "shape": "jump"
+    },
+    "largest_at": {
+     "t": 1.925,
+     "field": "At_yy",
+     "point": {
+      "index": [
+       10,
+       0,
+       0
+      ],
+      "x": [
+       0.5,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 1
+   }
+  },
+  {
+   "run": "d4",
+   "met": true,
+   "checks": [
+    [
+     "shape",
+     true,
+     "jump"
+    ],
+    [
+     "place",
+     true,
+     "one point"
+    ],
+    [
+     "time",
+     true,
+     "2.1500 to 2.1625 (planted at 2.1625)"
+    ],
+    [
+     "point",
+     true,
+     "19, one point"
+    ],
+    [
+     "field",
+     true,
+     "gt_xx"
+    ],
+    [
+     "size",
+     true,
+     "-8.936e-07 (planted -8.936e-07)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 8.107188578147642e-06,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 2.15,
+      "t": 2.1625,
+      "field": "gt_xx",
+      "fields": [
+       "gt_xx"
+      ],
+      "point": {
+       "index": [
+        19,
+        0,
+        0
+       ],
+       "x": [
+        0.95,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "one point"
+     },
+     {
+      "level": 1e-08,
+      "after": 2.15,
+      "t": 2.1625,
+      "field": "gt_xx",
+      "fields": [
+       "gt_xx"
+      ],
+      "point": {
+       "index": [
+        19,
+        0,
+        0
+       ],
+       "x": [
+        0.95,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "one point"
+     },
+     {
+      "level": 1e-06,
+      "after": 2.1625,
+      "t": 2.1750000000000003,
+      "field": "At_xx",
+      "fields": [
+       "At_xx",
+       "At_yy",
+       "At_zz",
+       "Theta"
+      ],
+      "point": {
+       "index": [
+        19,
+        0,
+        0
+       ],
+       "x": [
+        0.95,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "a part of the grid"
+     }
+    ],
+    "jumps": [
+     {
+      "after": 2.15,
+      "until": 2.1625,
+      "field": "gt_xx",
+      "point": {
+       "index": [
+        19,
+        0,
+        0
+       ],
+       "x": [
+        0.95,
+        0.0,
+        0.0
+       ]
+      },
+      "size": -8.936489913339439e-07,
+      "k": 173,
+      "place": "one point",
+      "kind": "jump"
+     }
+    ],
+    "place": "one point",
+    "shape": {
+     "shape": "jump"
+    },
+    "largest_at": {
+     "t": 2.6875,
+     "field": "Gamt_x",
+     "point": {
+      "index": [
+       8,
+       0,
+       0
+      ],
+      "x": [
+       0.4,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 1
+   }
+  },
+  {
+   "run": "d5",
+   "met": true,
+   "checks": [
+    [
+     "shape",
+     true,
+     "jump"
+    ],
+    [
+     "place",
+     true,
+     "one point"
+    ],
+    [
+     "time",
+     true,
+     "2.2000 to 2.2125 (planted at 2.2125)"
+    ],
+    [
+     "point",
+     true,
+     "1, one point"
+    ],
+    [
+     "field",
+     true,
+     "K_hat"
+    ],
+    [
+     "size",
+     true,
+     "-1.066e-05 (planted -1.066e-05)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 1.5278963278443226e-05,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 2.2,
+      "t": 2.2125,
+      "field": "K_hat",
+      "fields": [
+       "K_hat"
+      ],
+      "point": {
+       "index": [
+        1,
+        0,
+        0
+       ],
+       "x": [
+        0.05,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "one point"
+     },
+     {
+      "level": 1e-08,
+      "after": 2.2,
+      "t": 2.2125,
+      "field": "K_hat",
+      "fields": [
+       "K_hat"
+      ],
+      "point": {
+       "index": [
+        1,
+        0,
+        0
+       ],
+       "x": [
+        0.05,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "one point"
+     },
+     {
+      "level": 1e-06,
+      "after": 2.2,
+      "t": 2.2125,
+      "field": "K_hat",
+      "fields": [
+       "K_hat"
+      ],
+      "point": {
+       "index": [
+        1,
+        0,
+        0
+       ],
+       "x": [
+        0.05,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "one point"
+     }
+    ],
+    "jumps": [
+     {
+      "after": 2.2,
+      "until": 2.2125,
+      "field": "K_hat",
+      "point": {
+       "index": [
+        1,
+        0,
+        0
+       ],
+       "x": [
+        0.05,
+        0.0,
+        0.0
+       ]
+      },
+      "size": -1.0657604346431758e-05,
+      "k": 177,
+      "place": "one point",
+      "kind": "jump"
+     }
+    ],
+    "place": "one point",
+    "shape": {
+     "shape": "jump"
+    },
+    "largest_at": {
+     "t": 2.6125000000000003,
+     "field": "Gamt_x",
+     "point": {
+      "index": [
+       12,
+       0,
+       0
+      ],
+      "x": [
+       0.6,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 1
+   }
+  },
+  {
+   "run": "e1",
+   "met": true,
+   "checks": [
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.91"
+    ],
+    [
+     "time",
+     true,
+     "1.5125 to 1.5250 (planted at 1.5250)"
+    ],
+    [
+     "point",
+     true,
+     "12, one point"
+    ],
+    [
+     "field",
+     true,
+     "gt_xy"
+    ],
+    [
+     "size",
+     true,
+     "-1.306e-05 (planted -1.306e-05)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 0.000163724744931973,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "Gamt_x",
+      "fields": [
+       "chi",
+       "gt_xx",
+       "gt_yy",
+       "gt_zz",
+       "K_hat",
+       "At_xx",
+       "At_yy",
+       "At_zz",
+       "Theta",
+       "Gamt_x",
+       "alpha",
+       "beta_x"
+      ],
+      "point": {
+       "index": [
+        17,
+        0,
+        0
+       ],
+       "x": [
+        0.85,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-08,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "Gamt_x",
+      "fields": [
+       "K_hat",
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        17,
+        0,
+        0
+       ],
+       "x": [
+        0.85,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-06,
+      "after": 0.275,
+      "t": 0.28750000000000003,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        2,
+        0,
+        0
+       ],
+       "x": [
+        0.1,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 0.0001,
+      "after": 1.5375,
+      "t": 1.55,
+      "field": "At_xy",
+      "fields": [
+       "At_xy"
+      ],
+      "point": {
+       "index": [
+        12,
+        0,
+        0
+       ],
+       "x": [
+        0.6,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "a part of the grid"
+     }
+    ],
+    "jumps": [
+     {
+      "after": 1.5125000000000002,
+      "until": 1.5250000000000001,
+      "field": "gt_xy",
+      "point": {
+       "index": [
+        12,
+        0,
+        0
+       ],
+       "x": [
+        0.6,
+        0.0,
+        0.0
+       ]
+      },
+      "size": -1.3055857492281966e-05,
+      "k": 122,
+      "place": "one point",
+      "kind": "jump"
+     }
+    ],
+    "place": "spread over the grid",
+    "shape": {
+     "power": 0.7317056456947112,
+     "rate": 18.00583037202274,
+     "left_power": 0.06876709606958165,
+     "left_exponential": 0.19390007869962736,
+     "from": 0.0125,
+     "to": 0.1,
+     "shape": "power of time",
+     "leading_power": 0.9061507490201941,
+     "whole": {
+      "power": 1.212039305304591,
+      "rate": 4.350198157781416,
+      "left_power": 0.29020846132516154,
+      "left_exponential": 0.8115946931724599,
+      "from": 0.0125,
+      "to": 1.5125000000000002,
+      "shape": "power of time",
+      "leading_power": 1.0165735838782526
+     }
+    },
+    "largest_at": {
+     "t": 1.5625,
+     "field": "At_xy",
+     "point": {
+      "index": [
+       12,
+       0,
+       0
+      ],
+      "x": [
+       0.6,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 16
+   }
+  },
+  {
+   "run": "e2",
+   "met": true,
+   "checks": [
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.91"
+    ],
+    [
+     "time",
+     true,
+     "1.1125 to 1.1250 (planted at 1.1250)"
+    ],
+    [
+     "point",
+     true,
+     "2, one point"
+    ],
+    [
+     "field",
+     true,
+     "At_zz"
+    ],
+    [
+     "size",
+     true,
+     "-5.025e-05 (planted -5.02e-05)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 6.194448801551935e-05,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "Gamt_x",
+      "fields": [
+       "chi",
+       "gt_xx",
+       "gt_yy",
+       "gt_zz",
+       "K_hat",
+       "At_xx",
+       "At_yy",
+       "At_zz",
+       "Theta",
+       "Gamt_x",
+       "alpha",
+       "beta_x"
+      ],
+      "point": {
+       "index": [
+        17,
+        0,
+        0
+       ],
+       "x": [
+        0.85,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-08,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "Gamt_x",
+      "fields": [
+       "K_hat",
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        17,
+        0,
+        0
+       ],
+       "x": [
+        0.85,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-06,
+      "after": 0.275,
+      "t": 0.28750000000000003,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        2,
+        0,
+        0
+       ],
+       "x": [
+        0.1,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     }
+    ],
+    "jumps": [
+     {
+      "after": 1.1125,
+      "until": 1.125,
+      "field": "At_zz",
+      "point": {
+       "index": [
+        2,
+        0,
+        0
+       ],
+       "x": [
+        0.1,
+        0.0,
+        0.0
+       ]
+      },
+      "size": -5.0245299564336245e-05,
+      "k": 90,
+      "place": "one point",
+      "kind": "jump"
+     }
+    ],
+    "place": "spread over the grid",
+    "shape": {
+     "power": 0.7317056456947141,
+     "rate": 18.00583037202276,
+     "left_power": 0.06876709606958348,
+     "left_exponential": 0.19390007869962916,
+     "from": 0.0125,
+     "to": 0.1,
+     "shape": "power of time",
+     "leading_power": 0.9061507490201937,
+     "whole": {
+      "power": 1.2001996964904837,
+      "rate": 5.599537215712713,
+      "left_power": 0.29512632836919384,
+      "left_exponential": 0.6653172141452447,
+      "from": 0.0125,
+      "to": 1.1125,
+      "shape": "power of time",
+      "leading_power": 0.9210996636065958
+     }
+    },
+    "largest_at": {
+     "t": 4.0,
+     "field": "gt_xx",
+     "point": {
+      "index": [
+       2,
+       0,
+       0
+      ],
+      "x": [
+       0.1,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 16
+   }
+  },
+  {
+   "run": "e3",
+   "met": true,
+   "checks": [
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.91"
+    ],
+    [
+     "time",
+     true,
+     "2.9125 to 2.9250 (planted at 2.9250)"
+    ],
+    [
+     "point",
+     true,
+     "5, one point"
+    ],
+    [
+     "field",
+     true,
+     "Gamt_y"
+    ],
+    [
+     "size",
+     true,
+     "3.021e-05 (planted 3.021e-05)"
+    ]
+   ],
+   "answer": {
+    "identical": false,
+    "largest": 3.276034989989131e-05,
+    "times": [
+     0.0,
+     4.0,
+     321
+    ],
+    "left_out": [],
+    "missed": 0,
+    "levels": [
+     {
+      "level": 1e-10,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "Gamt_x",
+      "fields": [
+       "chi",
+       "gt_xx",
+       "gt_yy",
+       "gt_zz",
+       "K_hat",
+       "At_xx",
+       "At_yy",
+       "At_zz",
+       "Theta",
+       "Gamt_x",
+       "alpha",
+       "beta_x"
+      ],
+      "point": {
+       "index": [
+        17,
+        0,
+        0
+       ],
+       "x": [
+        0.85,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-08,
+      "after": 0.0,
+      "t": 0.0125,
+      "field": "Gamt_x",
+      "fields": [
+       "K_hat",
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        17,
+        0,
+        0
+       ],
+       "x": [
+        0.85,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     },
+     {
+      "level": 1e-06,
+      "after": 0.275,
+      "t": 0.28750000000000003,
+      "field": "Gamt_x",
+      "fields": [
+       "Gamt_x"
+      ],
+      "point": {
+       "index": [
+        2,
+        0,
+        0
+       ],
+       "x": [
+        0.1,
+        0.0,
+        0.0
+       ]
+      },
+      "place": "spread over the grid"
+     }
+    ],
+    "jumps": [
+     {
+      "after": 2.9125,
+      "until": 2.9250000000000003,
+      "field": "Gamt_y",
+      "point": {
+       "index": [
+        5,
+        0,
+        0
+       ],
+       "x": [
+        0.25,
+        0.0,
+        0.0
+       ]
+      },
+      "size": 3.020892259657875e-05,
+      "k": 234,
+      "place": "one point",
+      "kind": "jump"
+     }
+    ],
+    "place": "spread over the grid",
+    "shape": {
+     "power": 0.7317056456947134,
+     "rate": 18.005830372022622,
+     "left_power": 0.06876709606958159,
+     "left_exponential": 0.19390007869962805,
+     "from": 0.0125,
+     "to": 0.1,
+     "shape": "power of time",
+     "leading_power": 0.9061507490201911,
+     "whole": {
+      "power": 1.1961843954507674,
+      "rate": 2.4099821311507865,
+      "left_power": 0.2778800696014557,
+      "left_exponential": 1.1069687575497784,
+      "from": 0.0125,
+      "to": 2.9125,
+      "shape": "power of time",
+      "leading_power": 1.1542571627118168
+     }
+    },
+    "largest_at": {
+     "t": 3.975,
+     "field": "Gamt_x",
+     "point": {
+      "index": [
+       4,
+       0,
+       0
+      ],
+      "x": [
+       0.2,
+       0.0,
+       0.0
+      ]
+     }
+    },
+    "points": 16
+   }
+  }
+ ]
+}

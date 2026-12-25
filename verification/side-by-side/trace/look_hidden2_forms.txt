@@ -1,0 +1,5 @@
+method of third order: what it leaves of hidden - known (mean, largest over fields and times)
+  Kutta (the tool's)     31.87%   51.90%  not
+  Heun                   28.19%   47.27%  not
+  Ralston                24.74%   41.02%  not
+  Shu and Osher           2.74%    4.54%  below 5 % and 10 %

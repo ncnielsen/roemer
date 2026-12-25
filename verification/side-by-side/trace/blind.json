@@ -1,0 +1,1495 @@
+{
+ "verdict": "31 of 31 pairs met: PASSED",
+ "draws_sha256": "1a5f6353033c561e8f4d11c620d6c21ca84fcb61212457ddc42f272c11152ab8",
+ "answers_sha256": "75c0a5d5bab0667e9341e3f82b23e1fbb82ef6bc40daf7247ade2e71b1ea6222",
+ "draws": [
+  {
+   "kind": "b1",
+   "case": "wave2",
+   "points": 30,
+   "length": 0.5695448203257674,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.037524057275372995",
+    "wavelength=0.5695448203257674",
+    "points=30",
+    "shifted=1"
+   ],
+   "dt": 0.004746206836048062,
+   "steps": 240,
+   "every": 1,
+   "look": 214,
+   "term": "metric_first",
+   "factor": 0.00038489954512068884
+  },
+  {
+   "kind": "d",
+   "case": "wave2",
+   "points": 51,
+   "length": 0.5694788653034059,
+   "eps": 0.03,
+   "shifted": 0,
+   "words": [
+    "case=wave2",
+    "amplitude=0.041521352023890644",
+    "wavelength=0.5694788653034059",
+    "points=51",
+    "shifted=0"
+   ],
+   "dt": 0.002791563065212774,
+   "steps": 408,
+   "every": 1,
+   "look": 244,
+   "at": 217,
+   "point": 16,
+   "field": 4,
+   "size": -4.985689585579482e-06
+  },
+  {
+   "kind": "d",
+   "case": "wave2",
+   "points": 30,
+   "length": 0.6439304152208806,
+   "eps": 0.03,
+   "shifted": 0,
+   "words": [
+    "case=wave2",
+    "amplitude=0.07766337977802307",
+    "wavelength=0.6439304152208806",
+    "points=30",
+    "shifted=0"
+   ],
+   "dt": 0.005366086793507338,
+   "steps": 240,
+   "every": 1,
+   "look": 158,
+   "at": 65,
+   "point": 19,
+   "field": 14,
+   "size": 6.171052028340194e-06
+  },
+  {
+   "kind": "e",
+   "case": "wave2",
+   "points": 37,
+   "length": 0.8226226589261144,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.056612549225338385",
+    "wavelength=0.8226226589261144",
+    "points=37",
+    "shifted=1"
+   ],
+   "dt": 0.005558261208960233,
+   "steps": 296,
+   "every": 1,
+   "look": 139,
+   "term": "dissipation",
+   "factor": 0.2001017035834015,
+   "at": 195,
+   "point": 9,
+   "field": 4,
+   "size": 1.7310782925235834e-05
+  },
+  {
+   "kind": "d",
+   "case": "wave2",
+   "points": 56,
+   "length": 1.995293141421065,
+   "eps": 0.03,
+   "shifted": 0,
+   "words": [
+    "case=wave2",
+    "amplitude=0.06211571410296279",
+    "wavelength=1.995293141421065",
+    "points=56",
+    "shifted=0"
+   ],
+   "dt": 0.008907558667058326,
+   "steps": 448,
+   "every": 1,
+   "look": 208,
+   "at": 327,
+   "point": 8,
+   "field": 21,
+   "size": 1.494523320137927e-06
+  },
+  {
+   "kind": "b1",
+   "case": "wave2",
+   "points": 56,
+   "length": 0.9541083381053538,
+   "eps": 0.03,
+   "shifted": 0,
+   "words": [
+    "case=wave2",
+    "amplitude=0.053597106186367025",
+    "wavelength=0.9541083381053538",
+    "points=56",
+    "shifted=0"
+   ],
+   "dt": 0.004259412223684615,
+   "steps": 448,
+   "every": 1,
+   "look": 318,
+   "term": "shift_derivatives",
+   "factor": 0.001010273001318901
+  },
+  {
+   "kind": "e",
+   "case": "wave2",
+   "points": 39,
+   "length": 2.253967719427403,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.037809399620939724",
+    "wavelength=2.253967719427403",
+    "points=39",
+    "shifted=1"
+   ],
+   "dt": 0.01444851102197053,
+   "steps": 312,
+   "every": 1,
+   "look": 269,
+   "term": "dissipation",
+   "factor": 0.2518342142596143,
+   "at": 234,
+   "point": 33,
+   "field": 14,
+   "size": -1.671498206773447e-05
+  },
+  {
+   "kind": "b1",
+   "case": "wave2",
+   "points": 51,
+   "length": 0.7185897687887914,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.043409463236445796",
+    "wavelength=0.7185897687887914",
+    "points=51",
+    "shifted=1"
+   ],
+   "dt": 0.0035224988666117227,
+   "steps": 408,
+   "every": 1,
+   "look": 385,
+   "term": "dissipation",
+   "factor": 0.0004918776672383611
+  },
+  {
+   "kind": "a",
+   "case": "wave2",
+   "points": 50,
+   "length": 1.922973871988134,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.1266400778186311",
+    "wavelength=1.922973871988134",
+    "points=50",
+    "shifted=1"
+   ],
+   "dt": 0.009614869359940669,
+   "steps": 400,
+   "every": 1,
+   "look": 381,
+   "term": "dissipation",
+   "factor": 0.14198876171627076
+  },
+  {
+   "kind": "a",
+   "case": "wave2",
+   "points": 33,
+   "length": 0.8026264629446135,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.11751993767904276",
+    "wavelength=0.8026264629446135",
+    "points=33",
+    "shifted=1"
+   ],
+   "dt": 0.006080503507156163,
+   "steps": 264,
+   "every": 1,
+   "look": 220,
+   "term": "dissipation",
+   "factor": 0.20556254121135503
+  },
+  {
+   "kind": "a",
+   "case": "wave2",
+   "points": 58,
+   "length": 0.9807778535610322,
+   "eps": 0.03,
+   "shifted": 0,
+   "words": [
+    "case=wave2",
+    "amplitude=0.1483689249027494",
+    "wavelength=0.9807778535610322",
+    "points=58",
+    "shifted=0"
+   ],
+   "dt": 0.004227490748107897,
+   "steps": 464,
+   "every": 1,
+   "look": 122,
+   "term": "dissipation",
+   "factor": 0.6967638870064434
+  },
+  {
+   "kind": "b1",
+   "case": "wave2",
+   "points": 53,
+   "length": 2.8787916310116763,
+   "eps": 0.03,
+   "shifted": 0,
+   "words": [
+    "case=wave2",
+    "amplitude=0.10497649323776737",
+    "wavelength=2.8787916310116763",
+    "points=53",
+    "shifted=0"
+   ],
+   "dt": 0.013579205806658851,
+   "steps": 424,
+   "every": 1,
+   "look": 353,
+   "term": "gradient_K",
+   "factor": 0.0001311240936475916
+  },
+  {
+   "kind": "b2",
+   "case": "wave2",
+   "points": 57,
+   "length": 0.6948114492727625,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.05702236434688742",
+    "wavelength=0.6948114492727625",
+    "points=57",
+    "shifted=1"
+   ],
+   "dt": 0.0030474186371612392,
+   "steps": 456,
+   "every": 1,
+   "look": 339,
+   "term": "metric_first",
+   "factor": 1.8236826787539457e-07
+  },
+  {
+   "kind": "e",
+   "case": "wave2",
+   "points": 30,
+   "length": 1.7569905045380187,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.09993064005178702",
+    "wavelength=1.7569905045380187",
+    "points=30",
+    "shifted=1"
+   ],
+   "dt": 0.014641587537816823,
+   "steps": 240,
+   "every": 1,
+   "look": 150,
+   "term": "dissipation",
+   "factor": 0.27203085774897745,
+   "at": 214,
+   "point": 20,
+   "field": 5,
+   "size": 2.175943253661544e-05
+  },
+  {
+   "kind": "d",
+   "case": "wave2",
+   "points": 36,
+   "length": 0.7982181707148783,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.07416180561795442",
+    "wavelength=0.7982181707148783",
+    "points=36",
+    "shifted=1"
+   ],
+   "dt": 0.005543181741075544,
+   "steps": 288,
+   "every": 1,
+   "look": 88,
+   "at": 65,
+   "point": 34,
+   "field": 0,
+   "size": 2.3368984071531523e-06
+  },
+  {
+   "kind": "none",
+   "case": "wave2",
+   "points": 30,
+   "length": 2.7301300773800774,
+   "eps": 0.03,
+   "shifted": 0,
+   "words": [
+    "case=wave2",
+    "amplitude=0.03413735685191919",
+    "wavelength=2.7301300773800774",
+    "points=30",
+    "shifted=0"
+   ],
+   "dt": 0.022751083978167313,
+   "steps": 240,
+   "every": 1,
+   "look": 101
+  },
+  {
+   "kind": "d",
+   "case": "wave2",
+   "points": 38,
+   "length": 2.490903124979407,
+   "eps": 0.03,
+   "shifted": 0,
+   "words": [
+    "case=wave2",
+    "amplitude=0.08624108439638328",
+    "wavelength=2.490903124979407",
+    "points=38",
+    "shifted=0"
+   ],
+   "dt": 0.016387520559075046,
+   "steps": 304,
+   "every": 1,
+   "look": 91,
+   "at": 68,
+   "point": 17,
+   "field": 11,
+   "size": -7.323121039738642e-05
+  },
+  {
+   "kind": "b2",
+   "case": "wave2",
+   "points": 54,
+   "length": 2.190326851315847,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.054576939934650674",
+    "wavelength=2.190326851315847",
+    "points=54",
+    "shifted=1"
+   ],
+   "dt": 0.010140402089425217,
+   "steps": 432,
+   "every": 1,
+   "look": 399,
+   "term": "no_derivatives",
+   "factor": 2.798957370727248e-07
+  },
+  {
+   "kind": "b1",
+   "case": "wave2",
+   "points": 48,
+   "length": 1.1924088022944042,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.10330343128021835",
+    "wavelength=1.1924088022944042",
+    "points=48",
+    "shifted=1"
+   ],
+   "dt": 0.006210462511950021,
+   "steps": 384,
+   "every": 1,
+   "look": 108,
+   "term": "metric_second",
+   "factor": 0.00013325793635990648
+  },
+  {
+   "kind": "b1",
+   "case": "wave2",
+   "points": 60,
+   "length": 2.0442921430921803,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.09148175464968365",
+    "wavelength=2.0442921430921803",
+    "points=60",
+    "shifted=1"
+   ],
+   "dt": 0.008517883929550751,
+   "steps": 480,
+   "every": 1,
+   "look": 176,
+   "term": "damping",
+   "factor": 0.00019751665084409375
+  },
+  {
+   "kind": "a",
+   "case": "wave2",
+   "points": 59,
+   "length": 0.9168854175484888,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.09714682246969152",
+    "wavelength=0.9168854175484888",
+    "points=59",
+    "shifted=1"
+   ],
+   "dt": 0.0038851077014766477,
+   "steps": 472,
+   "every": 1,
+   "look": 145,
+   "term": "dissipation",
+   "factor": 0.2451472479027964
+  },
+  {
+   "kind": "b1",
+   "case": "wave2",
+   "points": 33,
+   "length": 2.8660517696338443,
+   "eps": 0.03,
+   "shifted": 0,
+   "words": [
+    "case=wave2",
+    "amplitude=0.07912503739468171",
+    "wavelength=2.8660517696338443",
+    "points=33",
+    "shifted=0"
+   ],
+   "dt": 0.021712513406317004,
+   "steps": 264,
+   "every": 1,
+   "look": 226,
+   "term": "lapse_derivatives",
+   "factor": 0.0007580513240053699
+  },
+  {
+   "kind": "c",
+   "case": "box2",
+   "points": 29,
+   "dt": 0.17086752065111618,
+   "words": [
+    "case=box2",
+    "amplitude=0.014467053792694001",
+    "width=3.2074678525942457",
+    "spacing=0.6834700826044647"
+   ],
+   "eps": 0.03,
+   "steps": 48,
+   "every": 2,
+   "look": 44,
+   "rate": 2.4406111972067073e-07
+  },
+  {
+   "kind": "noise",
+   "case": "wave2",
+   "points": 35,
+   "length": 0.8165110897993474,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.08796099774033865",
+    "wavelength=0.8165110897993474",
+    "points=35",
+    "shifted=1"
+   ],
+   "dt": 0.005832222069995338,
+   "steps": 280,
+   "every": 1,
+   "look": 191,
+   "noise": 3e-15
+  },
+  {
+   "kind": "b2",
+   "case": "wave2",
+   "points": 38,
+   "length": 0.7595510279707302,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.04918407311465521",
+    "wavelength=0.7595510279707302",
+    "points=38",
+    "shifted=1"
+   ],
+   "dt": 0.004997046236649541,
+   "steps": 304,
+   "every": 1,
+   "look": 164,
+   "term": "gradient_K",
+   "factor": 9.989787248304247e-06
+  },
+  {
+   "kind": "c",
+   "case": "box2",
+   "points": 29,
+   "dt": 0.09940131018603089,
+   "words": [
+    "case=box2",
+    "amplitude=0.0057942327663531214",
+    "width=1.3172052352768528",
+    "spacing=0.39760524074412357"
+   ],
+   "eps": 0.03,
+   "steps": 48,
+   "every": 2,
+   "look": 20,
+   "rate": 7.595088826366182e-07
+  },
+  {
+   "kind": "b2",
+   "case": "wave2",
+   "points": 57,
+   "length": 2.019440867938726,
+   "eps": 0.03,
+   "shifted": 0,
+   "words": [
+    "case=wave2",
+    "amplitude=0.09539761017816854",
+    "wavelength=2.019440867938726",
+    "points=57",
+    "shifted=0"
+   ],
+   "dt": 0.008857196789204939,
+   "steps": 456,
+   "every": 1,
+   "look": 210,
+   "term": "shift_derivatives",
+   "factor": 1.345595609882986e-07
+  },
+  {
+   "kind": "b2",
+   "case": "wave2",
+   "points": 58,
+   "length": 2.986680423569119,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.05493012955634398",
+    "wavelength=2.986680423569119",
+    "points=58",
+    "shifted=1"
+   ],
+   "dt": 0.012873622515384134,
+   "steps": 464,
+   "every": 1,
+   "look": 150,
+   "term": "shift_derivatives",
+   "factor": 3.7746674546193407e-06
+  },
+  {
+   "kind": "a",
+   "case": "wave2",
+   "points": 30,
+   "length": 0.8337572004602282,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.06322943148997028",
+    "wavelength=0.8337572004602282",
+    "points=30",
+    "shifted=1"
+   ],
+   "dt": 0.006947976670501901,
+   "steps": 240,
+   "every": 1,
+   "look": 154,
+   "term": "dissipation",
+   "factor": 0.3466610982431677
+  },
+  {
+   "kind": "b1",
+   "case": "wave2",
+   "points": 34,
+   "length": 2.4992319762476027,
+   "eps": 0.03,
+   "shifted": 0,
+   "words": [
+    "case=wave2",
+    "amplitude=0.03142609225405165",
+    "wavelength=2.4992319762476027",
+    "points=34",
+    "shifted=0"
+   ],
+   "dt": 0.018376705707702962,
+   "steps": 272,
+   "every": 1,
+   "look": 238,
+   "term": "no_derivatives",
+   "factor": 0.006991744871989121
+  },
+  {
+   "kind": "b1",
+   "case": "wave2",
+   "points": 34,
+   "length": 0.655371504681935,
+   "eps": 0.03,
+   "shifted": 1,
+   "words": [
+    "case=wave2",
+    "amplitude=0.08809163662401538",
+    "wavelength=0.655371504681935",
+    "points=34",
+    "shifted=1"
+   ],
+   "dt": 0.004818908122661287,
+   "steps": 272,
+   "every": 1,
+   "look": 110,
+   "term": "advection",
+   "factor": 0.00011771432828533933
+  }
+ ],
+ "times_without_the_tracer": {
+  "pair_09": {
+   "1e-10": 0.009614869359940669,
+   "1e-08": 0.0961486935994067,
+   "1e-06": 1.740291354149261,
+   "1e-04": null
+  },
+  "pair_10": {
+   "1e-10": 0.006080503507156163,
+   "1e-08": 0.01824151052146849,
+   "1e-06": 0.32226668587927665,
+   "1e-04": 1.3741937926172927
+  },
+  "pair_11": {
+   "1e-10": 0.004227490748107897,
+   "1e-08": 0.04227490748107897,
+   "1e-06": 1.3654795116388507,
+   "1e-04": null
+  },
+  "pair_13": {
+   "1e-10": 0.0060948372743224784,
+   "1e-08": 0.31388411962760765,
+   "1e-06": null,
+   "1e-04": null
+  },
+  "pair_18": {
+   "1e-10": 0.010140402089425217,
+   "1e-08": 0.1115444229836774,
+   "1e-06": 2.017940015795618,
+   "1e-04": null
+  },
+  "pair_21": {
+   "1e-10": 0.0038851077014766477,
+   "1e-08": 0.10101280023839283,
+   "1e-06": 1.126681233428228,
+   "1e-04": null
+  },
+  "pair_25": {
+   "1e-10": 0.004997046236649541,
+   "1e-08": 0.004997046236649541,
+   "1e-06": 0.03997636989319633,
+   "1e-04": null
+  },
+  "pair_27": {
+   "1e-10": 0.017714393578409877,
+   "1e-08": 0.1594295422056889,
+   "1e-06": null,
+   "1e-04": null
+  },
+  "pair_28": {
+   "1e-10": 0.012873622515384134,
+   "1e-08": 0.012873622515384134,
+   "1e-06": 0.12873622515384134,
+   "1e-04": null
+  },
+  "pair_29": {
+   "1e-10": 0.006947976670501901,
+   "1e-08": 0.013895953341003802,
+   "1e-06": 0.34045085685459314,
+   "1e-04": null
+  }
+ },
+ "results": [
+  {
+   "pair": "pair_24",
+   "kind": "noise",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "the rates are the same, bit for bit"
+    ],
+    [
+     "nothing named",
+     true,
+     "largest 7.9e-13"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_16",
+   "kind": "none",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "the rates are the same, bit for bit"
+    ],
+    [
+     "the same",
+     true,
+     "True"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_09",
+   "kind": "a",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "dissipation x 0.14199 (planted dissipation x 0.14199)"
+    ],
+    [
+     "time",
+     true,
+     "1e-10: 0.0096149 and 0.0096149; 1e-08: 0.096149 and 0.096149; 1e-06: 1.7403 and 1.7403"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.89 (due 1)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_10",
+   "kind": "a",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "dissipation x 0.20556 (planted dissipation x 0.20556)"
+    ],
+    [
+     "time",
+     true,
+     "1e-10: 0.0060805 and 0.0060805; 1e-08: 0.018242 and 0.018242; 1e-06: 0.32227 and 0.32227; 1e-04: 1.3742 and 1.3742"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.88 (due 1)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_11",
+   "kind": "a",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "dissipation x 0.69676 (planted dissipation x 0.69676)"
+    ],
+    [
+     "time",
+     true,
+     "1e-10: 0.0042275 and 0.0042275; 1e-08: 0.042275 and 0.042275; 1e-06: 1.3655 and 1.3655"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 1.06 (due 1)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_21",
+   "kind": "a",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "dissipation x 0.24515 (planted dissipation x 0.24515)"
+    ],
+    [
+     "time",
+     true,
+     "1e-10: 0.0038851 and 0.0038851; 1e-08: 0.10101 and 0.10101; 1e-06: 1.1267 and 1.1267"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.93 (due 1)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_29",
+   "kind": "a",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "dissipation x 0.34666 (planted dissipation x 0.34666)"
+    ],
+    [
+     "time",
+     true,
+     "1e-10: 0.006948 and 0.006948; 1e-08: 0.013896 and 0.013896; 1e-06: 0.34045 and 0.34045"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.88 (due 1)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_01",
+   "kind": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "metric_first x 0.0003849 (planted metric_first x 0.0003849)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_06",
+   "kind": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "shift_derivatives x 0.0010103 (planted shift_derivatives x 0.0010103)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_08",
+   "kind": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "dissipation x 0.00049188 (planted dissipation x 0.00049188)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_12",
+   "kind": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "gradient_K x 0.00013112 (planted gradient_K x 0.00013112)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_19",
+   "kind": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "metric_second x 0.00013326 (planted metric_second x 0.00013326)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_20",
+   "kind": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "damping x 0.00019752 (planted damping x 0.00019752)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_22",
+   "kind": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "lapse_derivatives x 0.00075805 (planted lapse_derivatives x 0.00075805)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_30",
+   "kind": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "no_derivatives x 0.0069917 (planted no_derivatives x 0.0069917)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_31",
+   "kind": "b1",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "advection x 0.00011771 (planted advection x 0.00011771)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_13",
+   "kind": "b2",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "metric_first x 1.8237e-07 (planted metric_first x 1.8237e-07)"
+    ],
+    [
+     "time",
+     true,
+     "1e-10: 0.0060948 and 0.0060948; 1e-08: 0.31388 and 0.31388"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 1.00 (due 1)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_18",
+   "kind": "b2",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "no_derivatives x 2.799e-07 (planted no_derivatives x 2.799e-07)"
+    ],
+    [
+     "time",
+     true,
+     "1e-10: 0.01014 and 0.01014; 1e-08: 0.11154 and 0.11154; 1e-06: 2.0179 and 2.0179"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.95 (due 1)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_25",
+   "kind": "b2",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "gradient_K x 9.9898e-06 (planted gradient_K x 9.9898e-06)"
+    ],
+    [
+     "time",
+     true,
+     "1e-10: 0.004997 and 0.004997; 1e-08: 0.004997 and 0.004997; 1e-06: 0.039976 and 0.039976"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 1.01 (due 1)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_27",
+   "kind": "b2",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "shift_derivatives x 1.3456e-07 (planted shift_derivatives x 1.3456e-07)"
+    ],
+    [
+     "time",
+     true,
+     "1e-10: 0.017714 and 0.017714; 1e-08: 0.15943 and 0.15943"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 2.00 (due 2)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_28",
+   "kind": "b2",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "shift_derivatives x 3.7747e-06 (planted shift_derivatives x 3.7747e-06)"
+    ],
+    [
+     "time",
+     true,
+     "1e-10: 0.012874 and 0.012874; 1e-08: 0.012874 and 0.012874; 1e-06: 0.12874 and 0.12874"
+    ],
+    [
+     "place",
+     true,
+     "spread over the grid"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 1.00 (due 1)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_23",
+   "kind": "c",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "only in the outer layers: the boundary condition"
+    ],
+    [
+     "time",
+     true,
+     "0.34173504130223237"
+    ],
+    [
+     "place",
+     true,
+     "the outer edge"
+    ],
+    [
+     "shape",
+     true,
+     "inward from the edge, speed 1.007"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_26",
+   "kind": "c",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "only in the outer layers: the boundary condition"
+    ],
+    [
+     "time",
+     true,
+     "0.19880262037206178"
+    ],
+    [
+     "place",
+     true,
+     "the outer edge"
+    ],
+    [
+     "shape",
+     true,
+     "inward from the edge, speed 1.007"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_02",
+   "kind": "d",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "the rates are the same, bit for bit"
+    ],
+    [
+     "shape",
+     true,
+     "jump"
+    ],
+    [
+     "time",
+     true,
+     "0.60298 to 0.60577 (planted at 0.60577)"
+    ],
+    [
+     "point",
+     true,
+     "16, one point (planted 16)"
+    ],
+    [
+     "field",
+     true,
+     "gt_yy (planted gt_yy)"
+    ],
+    [
+     "size",
+     true,
+     "-4.986e-06 (planted -4.986e-06)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_03",
+   "kind": "d",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "the rates are the same, bit for bit"
+    ],
+    [
+     "shape",
+     true,
+     "jump"
+    ],
+    [
+     "time",
+     true,
+     "0.34343 to 0.3488 (planted at 0.3488)"
+    ],
+    [
+     "point",
+     true,
+     "19, one point (planted 19)"
+    ],
+    [
+     "field",
+     true,
+     "Theta (planted Theta)"
+    ],
+    [
+     "size",
+     true,
+     "6.171e-06 (planted 6.171e-06)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_05",
+   "kind": "d",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "the rates are the same, bit for bit"
+    ],
+    [
+     "shape",
+     true,
+     "jump"
+    ],
+    [
+     "time",
+     true,
+     "2.9039 to 2.9128 (planted at 2.9128)"
+    ],
+    [
+     "point",
+     true,
+     "8, one point (planted 8)"
+    ],
+    [
+     "field",
+     true,
+     "beta_z (planted beta_z)"
+    ],
+    [
+     "size",
+     true,
+     "1.495e-06 (planted 1.495e-06)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_15",
+   "kind": "d",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "the rates are the same, bit for bit"
+    ],
+    [
+     "shape",
+     true,
+     "jump"
+    ],
+    [
+     "time",
+     true,
+     "0.35476 to 0.36031 (planted at 0.36031)"
+    ],
+    [
+     "point",
+     true,
+     "34, one point (planted 34)"
+    ],
+    [
+     "field",
+     true,
+     "chi (planted chi)"
+    ],
+    [
+     "size",
+     true,
+     "2.337e-06 (planted 2.337e-06)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_17",
+   "kind": "d",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "the rates are the same, bit for bit"
+    ],
+    [
+     "shape",
+     true,
+     "jump"
+    ],
+    [
+     "time",
+     true,
+     "1.098 to 1.1144 (planted at 1.1144)"
+    ],
+    [
+     "point",
+     true,
+     "17, one point (planted 17)"
+    ],
+    [
+     "field",
+     true,
+     "At_yy (planted At_yy)"
+    ],
+    [
+     "size",
+     true,
+     "-7.323e-05 (planted -7.323e-05)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_04",
+   "kind": "e",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "dissipation x 0.2001 (planted dissipation x 0.2001)"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.91 (due 1)"
+    ],
+    [
+     "time",
+     true,
+     "1.0783 to 1.0839 (planted at 1.0839)"
+    ],
+    [
+     "point",
+     true,
+     "9, one point (planted 9)"
+    ],
+    [
+     "field",
+     true,
+     "gt_yy (planted gt_yy)"
+    ],
+    [
+     "size",
+     true,
+     "1.731e-05 (planted 1.731e-05)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_07",
+   "kind": "e",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "dissipation x 0.25183 (planted dissipation x 0.25183)"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.94 (due 1)"
+    ],
+    [
+     "time",
+     true,
+     "3.3665 to 3.381 (planted at 3.381)"
+    ],
+    [
+     "point",
+     true,
+     "33, one point (planted 33)"
+    ],
+    [
+     "field",
+     true,
+     "Theta (planted Theta)"
+    ],
+    [
+     "size",
+     true,
+     "-1.671e-05 (planted -1.671e-05)"
+    ]
+   ]
+  },
+  {
+   "pair": "pair_14",
+   "kind": "e",
+   "met": true,
+   "checks": [
+    [
+     "part",
+     true,
+     "dissipation x 0.27203 (planted dissipation x 0.27203)"
+    ],
+    [
+     "shape",
+     true,
+     "power of time, leading power 0.89 (due 1)"
+    ],
+    [
+     "time",
+     true,
+     "3.1187 to 3.1333 (planted at 3.1333)"
+    ],
+    [
+     "point",
+     true,
+     "20, one point (planted 20)"
+    ],
+    [
+     "field",
+     true,
+     "gt_yz (planted gt_yz)"
+    ],
+    [
+     "size",
+     true,
+     "2.176e-05 (planted 2.176e-05)"
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+the copy against Roemer's own step, inside: D 6.5%, S 4.6% off
+left of the difference (root mean square), no number fitted      inside D       S    surface D       S
+  mean of alpha, gamma_ij (ours)   derivatives of order 4     100.0%    100.0%    100.0%    100.0%
+  mean of alpha, gamma_ij (ours)   derivatives of order 2     100.0%    621.6%    100.0%   1540.7%
+  mean of alpha, gamma_ij (ours)   derivatives of order 6     100.0%    110.0%    100.0%     79.5%
+  mean of alpha, chi, gt           derivatives of order 4     101.7%     85.7%    100.1%     51.5%
+  mean of alpha, chi, gt           derivatives of order 2     101.7%    628.9%    100.1%   1491.4%
+  mean of alpha, chi, gt           derivatives of order 6     101.7%     95.4%    100.1%     57.1%
+  4 points of alpha, gamma_ij      derivatives of order 4      83.8%      1.6%    100.1%      4.2%
+  4 points of alpha, gamma_ij      derivatives of order 2      83.8%    712.6%    100.1%   1518.7%
+  4 points of alpha, gamma_ij      derivatives of order 6      83.8%     11.3%    100.1%     35.8%
+  4 points of alpha, chi, gt       derivatives of order 4      83.8%      0.5%    100.1%      4.1%
+  4 points of alpha, chi, gt       derivatives of order 2      83.8%    713.7%    100.1%   1518.2%
+  4 points of alpha, chi, gt       derivatives of order 6      83.8%      9.9%    100.1%     36.2%
+the thin gas's pressure 1e-18 for 1e-16: D changes by at most 0.0e+00 inside, 6.8e-09 at the surface (the difference: 6.4e-09)

@@ -1,0 +1,88 @@
+21 states of 100 points, t = 0 to 0.05
+21 states of 100 points, t = 0 to 0.05
+A: known
+B: planted
+Common times: 21 from 0 to 0.05
+Largest difference: 3.51e-10 of the field's size, Gamt_x, t = 0.05 at x = (-0.09, 0, 0), point (40, 0, 0)
+
+First time above
+  1e-10  after t = 0.01, by 0.0125        Gamt_x at x = (-0.15, 0, 0), point (34, 0, 0); spread over the grid
+
+PLACE   spread over the grid
+SHAPE   at first power of time, t^0.98, leading power 1.02 (from 0.0025 to 0.02 after the start)
+        the whole: power of time, t^0.92, leading power 1.06 (from 0.0025 to 0.05 after the start)
+
+--- 1 steps
+A: st
+B: st/other.state
+Rates of one state, t = 0.0025. Largest difference 2.45e-11 of the size of the rates.
+
+PART    not decided: no single term gives the difference
+  dissipation        best factor -4.7816e-01, left over 14.5 %
+  advection          best factor +3.0368e-06, left over 48.9 %
+  shift_derivatives  best factor -3.9966e-08, left over 93.8 %
+  no_derivatives     best factor -5.2607e-10, left over 99.8 %
+  metric_first       best factor +6.7862e-11, left over 100 %
+  lapse_derivatives  best factor -5.4164e-12, left over 100 %
+  gradient_K         best factor +4.5946e-12, left over 100 %
+  metric_second      best factor +3.3480e-11, left over 100 %
+
+--- 2 steps
+A: st
+B: st/other.state
+Rates of one state, t = 0.005. Largest difference 4.89e-11 of the size of the rates.
+
+PART    not decided: no single term gives the difference
+  dissipation        best factor -4.7811e-01, left over 14.5 %
+  advection          best factor +1.5167e-06, left over 49 %
+  shift_derivatives  best factor -1.9972e-08, left over 93.8 %
+  no_derivatives     best factor -9.7707e-10, left over 99.3 %
+  metric_first       best factor +1.3493e-10, left over 100 %
+  lapse_derivatives  best factor -1.1061e-11, left over 100 %
+  gradient_K         best factor +9.1751e-12, left over 100 %
+  metric_second      best factor +6.7924e-11, left over 100 %
+
+--- 5 steps
+A: st
+B: st/other.state
+Rates of one state, t = 0.0125. Largest difference 1.2e-10 of the size of the rates.
+
+PART    not decided: no single term gives the difference
+  dissipation        best factor -4.7782e-01, left over 14.7 %
+  advection          best factor +5.9821e-07, left over 49.6 %
+  shift_derivatives  best factor -7.9050e-09, left over 93.8 %
+  no_derivatives     best factor -1.6173e-09, left over 97.2 %
+  metric_first       best factor +3.3534e-10, left over 100 %
+  lapse_derivatives  best factor -2.7027e-11, left over 100 %
+  gradient_K         best factor +2.2677e-11, left over 100 %
+  metric_second      best factor +1.6381e-10, left over 100 %
+
+--- 10 steps
+A: st
+B: st/other.state
+Rates of one state, t = 0.025. Largest difference 2.24e-10 of the size of the rates.
+
+PART    not decided: no single term gives the difference
+  dissipation        best factor -4.7680e-01, left over 15.5 %
+  advection          best factor +2.8140e-07, left over 51.7 %
+  shift_derivatives  best factor -3.7689e-09, left over 93.6 %
+  no_derivatives     best factor -1.4186e-09, left over 94.6 %
+  metric_first       best factor +6.4970e-10, left over 99.9 %
+  lapse_derivatives  best factor -4.9940e-11, left over 99.9 %
+  gradient_K         best factor +4.3535e-11, left over 99.9 %
+  metric_second      best factor +2.9970e-10, left over 100 %
+
+--- 20 steps
+A: st
+B: st/other.state
+Rates of one state, t = 0.05. Largest difference 3.74e-10 of the size of the rates.
+
+PART    not decided: no single term gives the difference
+  dissipation        best factor -4.7206e-01, left over 18.8 %
+  advection          best factor +1.0683e-07, left over 60.4 %
+  no_derivatives     best factor -7.4348e-10, left over 92.1 %
+  shift_derivatives  best factor -1.5163e-09, left over 93.4 %
+  metric_first       best factor +1.1496e-09, left over 99.5 %
+  gradient_K         best factor +7.4595e-11, left over 99.7 %
+  lapse_derivatives  best factor -7.0947e-11, left over 99.7 %
+  metric_second      best factor +3.9226e-10, left over 100 %

@@ -1,0 +1,22 @@
+off, Z4c, 100 points against the stored run to t = 60: equal in all printed digits
+off, Z4c, 200 points against the stored run to t = 60: equal in all printed digits
+
+z4c
+  100 points, off: collapse 160.00; H 20 to 60: 3.149e-05; growth 60 to 100: 0.0455; to t = 60 at most det - 1 2.6e-04, trace 1.1e-05; ends 169.25
+  100 points, on : collapse 158.75; H 20 to 60: 5.627e-05; growth 60 to 100: 0.0432; to t = 60 at most det - 1 8.9e-16, trace 1.1e-16; ends 167.75
+  200 points, off: collapse 146.25; H 20 to 60: 2.519e-06; growth 60 to 100: 0.0820; to t = 60 at most det - 1 1.2e-05, trace 7.3e-07; ends 148.5
+  200 points, on : collapse 146.00; H 20 to 60: 4.477e-06; growth 60 to 100: 0.0846; to t = 60 at most det - 1 8.9e-16, trace 1.1e-16; ends 148.25
+  collapse: on - off -1.25, -0.25; between the grids 13.75: no effect
+  size of the error: on/off 1.787, 1.778; between the grids a factor 12.5: small effect
+  growth of the error: on - off -0.0023, +0.0026; between the grids 0.0365: no effect
+  range of the lapse to t = 60: on - off at most 8.96e-06; between the grids 4.92e-03: no effect
+
+bssn
+  100 points, off: collapse 144.25; H 20 to 60: 4.097e-03; growth 60 to 100: 0.0621; to t = 60 at most det - 1 2.6e-04, trace 1.1e-05; ends 148
+  100 points, on : collapse 142.50; H 20 to 60: 1.490e-03; growth 60 to 100: 0.0358; to t = 60 at most det - 1 8.9e-16, trace 1.1e-16; ends 146.25
+  200 points, off: collapse 142.50; H 20 to 60: 3.491e-04; growth 60 to 100: 0.0853; to t = 60 at most det - 1 1.2e-05, trace 7.3e-07; ends 144.5
+  200 points, on : collapse 142.00; H 20 to 60: 1.789e-04; growth 60 to 100: 0.0732; to t = 60 at most det - 1 8.9e-16, trace 1.1e-16; ends 144
+  collapse: on - off -1.75, -0.50; between the grids 1.75: no effect
+  size of the error: on/off 0.364, 0.513; between the grids a factor 11.7: small effect
+  growth of the error: on - off -0.0263, -0.0122; between the grids 0.0232: no effect
+  range of the lapse to t = 60: on - off at most 2.50e-05; between the grids 6.12e-03: no effect

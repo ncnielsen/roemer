@@ -1,0 +1,20 @@
+after 1 step(s): largest difference from the other code, and as a part of the first line
+  chi, as the solver    At_xx 1.60e-10 (100.00%)  At_yy 8.71e-11 (100.00%)  K_hat 1.03e-11 (100.00%)  Gamt_x 4.07e-11 (100.00%)
+                        all others at most 8.7e-11
+  chi, trace out        At_xx 1.59e-10 ( 99.44%)  At_yy 8.81e-11 (101.14%)  K_hat 1.03e-11 (100.00%)  Gamt_x 4.07e-11 (100.00%)
+                        all others at most 8.8e-11
+  phi                   At_xx 2.79e-12 (  1.75%)  At_yy 2.84e-12 (  3.25%)  K_hat 3.35e-13 (  3.26%)  Gamt_x 4.31e-13 (  1.06%)
+                        all others at most 2.8e-12
+  phi, trace out        At_xx 1.06e-13 (  0.07%)  At_yy 5.66e-14 (  0.06%)  K_hat 3.35e-13 (  3.26%)  Gamt_x 4.31e-13 (  1.06%)
+                        all others at most 3.5e-13
+  phi, trace out: at most 3.26% is left: EXPLAINED (limit 5 %)
+after 20 step(s): largest difference from the other code, and as a part of the first line
+  chi, as the solver    At_xx 2.50e-09 (100.00%)  At_yy 1.38e-09 (100.00%)  K_hat 1.79e-10 (100.00%)  Gamt_x 6.07e-10 (100.00%)
+                        all others at most 1.4e-09
+  chi, trace out        At_xx 2.49e-09 ( 99.86%)  At_yy 1.37e-09 ( 99.06%)  K_hat 1.80e-10 (100.11%)  Gamt_x 6.10e-10 (100.39%)
+                        all others at most 1.4e-09
+  phi                   At_xx 2.97e-10 ( 11.91%)  At_yy 3.01e-10 ( 21.80%)  K_hat 6.98e-12 (  3.89%)  Gamt_x 1.18e-11 (  1.94%)
+                        all others at most 3.0e-10
+  phi, trace out        At_xx 4.26e-12 (  0.17%)  At_yy 2.26e-12 (  0.16%)  K_hat 6.99e-12 (  3.90%)  Gamt_x 1.17e-11 (  1.93%)
+                        all others at most 6.4e-12
+  phi, trace out: at most 3.90% is left: EXPLAINED (limit 5 %)

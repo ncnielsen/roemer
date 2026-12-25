@@ -1,0 +1,92 @@
+# Clean room: who has read what of other codes
+
+Begun 24 December 2026, by section 6 of [the plan of tracing](https://github.com/ncnielsen/roemer/blob/plan/trace-other-codes-0.16/context_ai_assisted_development/08_documentation/plan_trace_other_codes.md).
+
+**The rule.** Whoever has read a part of another code (the *reader*) does not write that part of Roemer. Only a note in words, equations and papers passes to the *writer*. The note is committed before the writing begins, and a third party checks it. Every new reading is entered here on the same day, *before* anything is written from it.
+
+*Read* means: lines of the program were on the screen. *Names* means: only file names, option names or defaults were listed. Settings and guides are open to all and are listed for completeness.
+
+## Reader: the iconia session
+
+Taken from the session's own record of its commands on 24 December (local time), not from memory. The record shows what was asked for; where output was cut, less was seen than is listed.
+
+### GR-Athena++ f534ca0f
+
+| Time | Part | How much |
+|---|---|---|
+| 13:20 | README, `configure.py` options, names and defaults of the run-file parameters in all of `src`, names of the reconstructions and Riemann solvers | names |
+| 13:22 | names of integrators, boundaries, output variables; an example input for one puncture | names |
+| 13:23 | `src/pgen/gr_tov.cpp`: the star's initial data, end of the radial table, interpolation (about lines 815–905, 964–1030, and up to 90 lines before the messages "not finite") | **read** |
+| 13:38 | **`src/z4c/boundary_conditions.cpp`, lines 66–175: the outer boundary.** A search showed up to 30 lines, those with speeds, lapse and rates | **read in part** |
+| 13:38–13:43 | `src/z4c/z4c.cpp`, `calculate_z4c_rhs.cpp`, `src/utils/finite_differencing.*`: lines on dissipation, its factor and sign, and the damping κ₁; stencil widths | **read in part** (some 40 lines) |
+| 13:42 | task list and `z4c.hpp`: where the algebraic conditions are imposed | a few lines of search results |
+| 14:04 | `configure.py` lines 868–892; lines of `gr_tov.cpp` that name vertices or ghost cells | read in part |
+| 14:07 | list of `src/eos` | names |
+
+**Not opened:** the reconstruction (`src/reconstruct`; only lines with option names), Riemann solvers, recovery of the primitives, floors, the matter equations, the rest of the Z4c equations, refinement, wave extraction.
+
+### Einstein Toolkit ET_2026_05
+
+| Time | Part | How much |
+|---|---|---|
+| 14:20–14:58 | component list, build options, its example of a static star (settings) | names, settings |
+| 15:01 | `Exact`: the start data of the gauge wave and of the Gowdy universe | **read** |
+| 15:01, 22:25 | `McLachlan/ML_BSSN` and `ML_ADMConstraints`: `param.ccl`, `interface.ccl` (settings, names of fields); settings of the dissipation module | names |
+| 25 Dec, 02:25 | `MoL`, the time integration: names of its methods and settings in `param.ccl` | names |
+
+**Not opened:** the generated equations of McLachlan, GRHydro, Carpet, AsterX.
+
+### NRPy d7cc9441, with its library GRHayL
+
+| Time | Part | How much |
+|---|---|---|
+| 14:20 | `nrpy/examples/groovy_TOV_BSSN.py`, lines 35–560: how the star's program is put together | **read** |
+| 14:25 | generated `initial_data.c` and star files: lines on pressure, velocity and the least density | read in part |
+| 14:25 | GRHayL `Con2Prim/enforce_primitive_limits_and_compute_u0.c`, lines 15–60: **limits on density and pressure, the treatment of thin matter** | **read** |
+| 14:25 | reconstruction: 5 lines of the loop, and which of WENO-Z and PPM is named | names |
+
+**Not opened:** the recovery of the primitives itself, the fluxes, the reconstruction formulas, the generated BSSN equations.
+
+### SpECTRE v2026.11.17 (programs as released) and its repository c05896b7
+
+| Time | Part | How much |
+|---|---|---|
+| 14:36 | input files of the wave extraction; guide `docs/Tutorials/CCE.md` from line 420 on (conventions, formats) | guide, settings |
+| 14:37 | `CheckCceOutput.py`, first 60 lines | read |
+| 14:03 | lines of two example inputs (a hole, a gauge wave) | settings |
+
+**Not opened:** any C++ source.
+
+### Others, 13:44–14:07
+
+GRChombo, GRTeclyn, ExoZvezda, GRDzhadzha, GRFolres, AthenaK, AsterX, engrenage, GR1D, SIGWAY, superrad, sxs: README files and lists of file names. kuibit: up to 8 lines found by the word "extrapolate". `grathena-simulations`: file names and settings.
+
+### What this session therefore does not write for Roemer
+
+1. **The outer boundary of the spacetime.** One thing is older: the test with power 3 in place of 1 and its patch (branch `diag/star-drift-0.14`, commit 7f441b1b, 24 December 08:09) came from our own analysis, about five hours before the other code was fetched. It may be used as it stands; anything further is for another writer.
+2. **Dissipation, damping and the imposing of the algebraic conditions** in the Z4c step.
+3. **Floors and the treatment of thin matter at a star's surface**, and limits on the recovered variables.
+4. **Initial data of a star** and its interpolation to the grid.
+
+**The reconstruction** has not been read in any of the codes. This session will be its reader if the trace leads there, so it does not write that either.
+
+### What cannot be said
+
+- Which lines of a long, cut-off output were taken in. All that was asked for counts as read.
+- What an AI assistant met of public codes in its training. The comparison of the two texts before a merge is there for that.
+- Two helpers of this session read the method papers of GR-Athena++ on 24 December, not the code, as far as their orders say.
+
+## Reader: others
+
+Entered at the laptop session's word, 24 December, 22:45.
+
+| Who | Read | Does not write |
+|---|---|---|
+| The laptop session | GR-Athena++: took part on 23 December in comparing one term of its Ricci tensor with ours (commit 0b0db7b7); planned with the notes of the iconia session | that term, the outer boundary, the reconstruction |
+| The helper who wrote the tracing tools (20810499) | no other code's source | – |
+
+The third party who checks the table of differences will be a new helper who has read no other code; named when a writer is needed.
+
+## Notes passed to writers
+
+None yet. Two texts written before this register describe other codes in words: the table of differences in [star-at-rest/PLAN.md](star-at-rest/PLAN.md), section 4, and [gauge-wave/PLAN.md](gauge-wave/PLAN.md). A writer may read them after a third party has checked them.

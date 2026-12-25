@@ -1,0 +1,24 @@
+known, start  after one step: trace of At 5.6e-17, det - 1 4.4e-16
+known         after one step: trace of At 5.6e-17, det - 1 1.4e-12
+planted       after one step: trace of At 8.3e-17, det - 1 1.2e-12
+Roemer        after one step: trace of At 8.5e-12, det - 1 9.1e-13
+
+planted - known, in units of Roemer's dissipation: factor and what is left | with the trace of At taken out
+  gt_xx   -0.4901 0.0098 | -0.4901 0.0098
+  gt_yy   -0.4899 0.0090 | -0.4899 0.0090
+  K_hat   -0.4901 0.0016 | -0.4901 0.0016
+  At_xx   -0.6824 0.1514 | -0.4901 0.0032
+  At_yy   -0.3031 0.1210 | -0.4900 0.0030
+  Gamt_x  -0.4900 0.0002 | -0.4900 0.0002
+  alpha   -0.4899 0.0029 | -0.4899 0.0029
+  beta_x  -0.4900 0.0001 | -0.4900 0.0001
+
+(Roemer - known) / dt after one step: largest; expected from differences of chi instead of phi; best factor and what it leaves
+  bssn At_xx   6.38e-08 6.30e-08  1.017 0.035
+  bssn At_yy   3.49e-08 3.50e-08  0.993 0.018
+  bssn K_hat   4.12e-09 4.03e-09  1.008 0.028
+  bssn Gamt_x  1.63e-08 1.63e-08  0.999 0.014
+  z4c  At_xx   6.39e-08 6.30e-08  1.017 0.032
+  z4c  At_yy   3.49e-08 3.50e-08  0.994 0.027
+  z4c  K_hat   4.32e-09 4.03e-09  1.006 0.281
+  z4c  Gamt_x  6.41e-08 1.63e-08  1.007 0.929

@@ -1,0 +1,330 @@
+
+STEP 1: the other code's state after it, less Roemer's step from the same state (both with det gt = 1, tr At = 0)
+  inside, in the edge-free box (1520 points)
+    v      1.4e-06  share  1.2e-02  v_x at r = 1.79 (1.75, 0.25, 0.25)
+    Gamt   8.3e-09  share  1.0e-02  Gamt_y at r = 1.79 (0.25, 1.75, 0.25)
+    beta   2.6e-10  share  9.9e-03  beta_z at r = 1.79 (0.25, 0.25, 1.75)
+    S      8.2e-06  share  9.6e-03  S_x at r = 1.79 (1.75, 0.25, 0.25)
+    At     7.8e-11  share  2.7e-03  At_zz at r = 2.77 (0.25, 0.25, 2.75); imposing leaves 100.0% of 7.8e-11
+    D      6.5e-07  share  5.6e-04  D at r = 0.43 (0.25, 0.25, 0.25)
+    rho    2.3e-07  share  5.6e-04  rho at r = 0.43 (0.25, 0.25, 0.25)
+    tau    1.7e-07  share  5.5e-04  tau at r = 0.43 (0.25, 0.25, 0.25)
+    p      4.5e-07  share  5.5e-04  p at r = 0.43 (0.25, 0.25, 0.25)
+    K_hat  2.5e-10  share  4.8e-04  K_hat at r = 0.43 (0.25, 0.25, 0.25)
+    Theta  1.6e-10  share  2.5e-04  Theta at r = 0.43 (0.25, 0.25, 0.25)
+    alpha  7.8e-12  share  2.0e-04  alpha at r = 0.43 (0.25, 0.25, 0.25)
+    chi    1.9e-12  share  1.2e-04  chi at r = 0.43 (0.25, 0.25, 0.25)
+    gt     2.7e-14  share  1.1e-05  gt_xy at r = 1.79 (0.25, 1.75, 0.25)  (rounding); imposing leaves 0.7% of 6.3e-13
+    the same to rounding: none
+  surface, in the edge-free box (1242 points)
+    D      5.0e-06  share  3.4e-02  D at r = 7.79 (0.25, 5.25, 5.75)
+    rho    3.0e-06  share  3.3e-02  rho at r = 7.79 (0.25, 5.25, 5.75)
+    v      1.8e-05  share  5.7e-03  v_x at r = 8.14 (3.25, 4.75, 5.75)
+    S      1.4e-07  share  4.4e-03  S_x at r = 7.26 (7.25, 0.25, 0.25)
+    Gamt   2.7e-10  share  4.3e-03  Gamt_z at r = 7.26 (0.25, 0.25, 7.25)
+    beta   8.4e-12  share  4.3e-03  beta_y at r = 7.26 (0.25, 7.25, 0.25)
+    K_hat  2.5e-09  share  5.2e-04  K_hat at r = 7.79 (5.25, 5.75, 0.25)
+    Theta  5.0e-09  share  4.9e-04  Theta at r = 7.79 (5.25, 5.75, 0.25)
+    chi    1.3e-10  share  4.2e-04  chi at r = 7.79 (0.25, 5.25, 5.75)
+    alpha  1.8e-10  share  3.6e-04  alpha at r = 7.79 (0.25, 5.25, 5.75)
+    At     6.2e-12  share  1.1e-04  At_yy at r = 7.26 (0.25, 7.25, 0.25); imposing leaves 100.0% of 6.2e-12
+    p      9.6e-10  share  8.3e-05  p at r = 7.33 (0.75, 0.75, 7.25)
+    tau    2.1e-10  share  8.1e-05  tau at r = 7.33 (0.75, 0.75, 7.25)
+    gt     2.0e-14  share  3.9e-06  gt_xx at r = 8.14 (3.25, 4.75, 5.75)  (rounding); imposing leaves 0.2% of 6.2e-13
+    the same to rounding: none
+  outside, in the edge-free box (613 points)
+    p      6.0e-13  share  1.0e+00  p at r = 9.26 (0.25, 5.75, 7.25)
+    tau    1.2e-13  share  1.0e+00  tau at r = 9.15 (3.25, 5.25, 6.75)
+    Theta  6.5e-13  share  5.8e-05  Theta at r = 9.26 (4.75, 7.25, 3.25)
+    K_hat  3.2e-13  share  5.1e-05  K_hat at r = 9.26 (3.25, 7.25, 4.75)
+    gt     2.2e-16  share  5.2e-07  gt_xx at r = 10.62 (2.75, 7.25, 7.25)  (rounding); imposing leaves 0.0% of 6.1e-13
+    the same to rounding: chi, At, Gamt, alpha, beta, D, S, rho, v
+  surface, beyond it (435 points)
+    D      1.8e-06  share  2.1e-02  D at r = 7.76 (0.25, 0.25, 7.75)
+    rho    1.1e-06  share  2.1e-02  rho at r = 7.76 (0.25, 0.25, 7.75)
+    Gamt   8.9e-10  share  1.2e-02  Gamt_x at r = 8.76 (8.75, 0.25, 0.25)
+    At     4.0e-10  share  5.8e-03  At_zz at r = 8.76 (0.25, 0.25, 8.75); imposing leaves 100.0% of 4.0e-10
+    v      1.1e-05  share  5.3e-03  v_z at r = 8.14 (1.75, 1.75, 7.75)
+    S      3.8e-08  share  9.8e-04  S_y at r = 7.76 (0.25, 7.75, 0.25)
+    beta   2.2e-12  share  9.2e-04  beta_z at r = 7.76 (0.25, 0.25, 7.75)
+    chi    9.4e-11  share  2.7e-04  chi at r = 8.14 (1.75, 1.75, 7.75)
+    Theta  3.1e-09  share  2.6e-04  Theta at r = 8.76 (8.75, 0.25, 0.25)
+    alpha  1.3e-10  share  2.3e-04  alpha at r = 8.14 (1.75, 1.75, 7.75)
+    p      4.6e-10  share  2.2e-04  p at r = 7.76 (7.75, 0.25, 0.25)
+    tau    8.1e-11  share  1.8e-04  tau at r = 7.76 (0.25, 0.25, 7.75)
+    K_hat  9.7e-10  share  1.7e-04  K_hat at r = 7.76 (0.25, 7.75, 0.25)
+    gt     9.7e-15  share  2.2e-06  gt_xy at r = 8.14 (1.75, 1.75, 7.75)  (rounding); imposing leaves 0.1% of 6.2e-13
+    the same to rounding: none
+  outside, beyond it (10014 points)
+    beta   2.8e-10  share  1.4e+01  beta_z at r = 10.76 (0.25, 0.25, 10.75)
+    Gamt   1.0e-07  share  1.0e+00  Gamt_z at r = 10.76 (0.25, 0.25, 10.75)
+    At     1.1e-06  share  1.0e+00  At_yy at r = 10.76 (0.25, 10.75, 0.25); imposing leaves 100.0% of 1.1e-06
+    D      3.4e-08  share  1.0e+00  D at r = 11.26 (0.25, 0.25, 11.25)
+    tau    1.2e-13  share  1.0e+00  tau at r = 9.15 (2.25, 3.25, 8.25)
+    p      6.0e-13  share  1.0e+00  p at r = 9.26 (0.25, 0.25, 9.25)
+    chi    8.0e-05  share  1.0e+00  chi at r = 11.76 (0.25, 0.25, 11.75)
+    alpha  2.7e-05  share  1.0e+00  alpha at r = 11.76 (0.25, 0.25, 11.75)
+    gt     7.9e-08  share  1.0e+00  gt_xx at r = 11.26 (11.25, 0.25, 0.25); imposing leaves 100.0% of 7.9e-08
+    Theta  8.2e-06  share  1.0e+00  Theta at r = 10.76 (0.25, 0.25, 10.75)
+    K_hat  2.4e-06  share  1.0e+00  K_hat at r = 10.76 (10.75, 0.25, 0.25)
+    the same to rounding: S, rho, v
+  layers in the box, largest:      chi        gt     K_hat        At     Theta      Gamt     alpha      beta         D         S       tau       rho         v         p
+    r =  0 to  1 (   4)         1.9e-12   1.8e-14   2.5e-10   4.1e-12   1.6e-10   5.7e-09   7.8e-12   1.8e-10   6.5e-07   6.0e-06   1.7e-07   2.3e-07   8.6e-07   4.5e-07
+    r =  1 to  2 (  31)         1.6e-12   2.7e-14   1.6e-10   5.8e-11   1.3e-10   8.3e-09   6.3e-12   2.6e-10   4.4e-07   8.2e-06   1.1e-07   1.6e-07   1.4e-06   3.0e-07
+    r =  2 to  3 (  79)         1.0e-12   2.4e-14   9.4e-11   7.8e-11   8.0e-11   7.5e-09   3.6e-12   2.4e-10   2.3e-07   7.3e-06   4.9e-08   8.8e-08   1.4e-06   1.4e-07
+    r =  3 to  4 ( 158)         7.8e-13   1.5e-14   4.5e-11   7.1e-11   5.4e-11   4.9e-09   2.4e-12   1.5e-10   9.4e-08   4.3e-06   1.6e-08   3.8e-08   1.1e-06   5.2e-08
+    r =  4 to  5 ( 256)         5.7e-13   5.9e-15   2.5e-11   4.4e-11   3.3e-11   2.6e-09   1.5e-12   8.1e-11   6.5e-08   2.0e-06   9.0e-09   2.8e-08   8.3e-07   3.1e-08
+    r =  5 to  6 ( 373)         3.7e-13   2.6e-15   1.7e-11   2.2e-11   1.9e-11   1.1e-09   8.0e-13   3.4e-11   4.5e-08   7.3e-07   4.3e-09   2.2e-08   5.7e-07   1.6e-08
+    r =  6 to  7 ( 541)         2.0e-13   1.3e-15   8.8e-12   8.8e-12   9.7e-12   6.6e-10   3.5e-13   2.1e-11   2.1e-08   3.9e-07   1.2e-09   1.1e-08   6.8e-07   4.8e-09
+    r =  7 to  8 ( 676)         1.3e-10   1.0e-15   2.5e-09   6.2e-12   5.0e-09   3.0e-10   1.8e-10   9.3e-12   5.0e-06   1.6e-07   2.1e-10   3.0e-06   6.8e-07   9.6e-10
+    r =  8 to  9 ( 586)         1.3e-10   2.0e-14   6.9e-10   1.6e-12   1.4e-09   1.6e-11   1.7e-10   1.5e-13   5.9e-07   3.7e-09   5.3e-11   3.6e-07   1.8e-05   2.2e-10
+    r =  9 to 10 ( 416)         3.9e-15   2.2e-16   3.2e-13   4.0e-16   6.5e-13   3.4e-15   2.2e-16   1.4e-16   1.2e-19   0.0e+00   1.2e-13   0.0e+00   0.0e+00   6.0e-13
+    r = 10 to 11 ( 196)         3.9e-15   2.2e-16   9.2e-16   4.3e-16   1.7e-14   3.5e-15   2.2e-16   1.5e-16   1.2e-19   0.0e+00   1.2e-13   0.0e+00   0.0e+00   6.0e-13
+    r = 11 to 12 (  52)         1.1e-16   1.1e-16   8.3e-16   1.7e-16   6.5e-16   2.4e-17   1.1e-16   1.1e-18   1.1e-19   0.0e+00   1.1e-13   0.0e+00   0.0e+00   6.0e-13
+    r = 12 to 13 (   7)         0.0e+00   2.5e-18   6.1e-16   3.1e-17   5.2e-16   1.8e-17   2.2e-16   1.1e-18   1.1e-19   0.0e+00   1.1e-13   0.0e+00   0.0e+00   6.0e-13
+
+STEP 2: the other code's state after it, less Roemer's step from the same state (both with det gt = 1, tr At = 0)
+  inside, in the edge-free box (1520 points)
+    v      1.4e-06  share  1.3e-02  v_z at r = 1.79 (0.25, 0.25, 1.75)
+    S      8.2e-06  share  1.0e-02  S_z at r = 1.79 (0.25, 0.25, 1.75)
+    Gamt   8.3e-09  share  4.0e-03  Gamt_z at r = 1.79 (0.25, 0.25, 1.75)
+    beta   2.6e-10  share  1.8e-03  beta_z at r = 1.79 (0.25, 0.25, 1.75)
+    D      5.9e-07  share  5.6e-04  D at r = 0.43 (0.25, 0.25, 0.25)
+    rho    2.0e-07  share  5.6e-04  rho at r = 0.43 (0.25, 0.25, 0.25)
+    tau    1.6e-07  share  5.5e-04  tau at r = 0.43 (0.25, 0.25, 0.25)
+    p      4.2e-07  share  5.5e-04  p at r = 0.43 (0.25, 0.25, 0.25)
+    At     7.8e-11  share  5.1e-04  At_xx at r = 2.77 (2.75, 0.25, 0.25); imposing leaves 100.0% of 7.8e-11
+    K_hat  2.3e-10  share  1.6e-04  K_hat at r = 0.43 (0.25, 0.25, 0.25)
+    Theta  1.3e-10  share  6.3e-05  Theta at r = 0.43 (0.25, 0.25, 0.25)
+    alpha  6.5e-12  share  3.2e-05  alpha at r = 0.43 (0.25, 0.25, 0.25)
+    chi    1.5e-12  share  2.9e-05  chi at r = 0.43 (0.25, 0.25, 0.25)
+    gt     5.2e-14  share  2.6e-06  gt_xz at r = 1.79 (0.25, 0.25, 1.75)  (rounding); imposing leaves 1.3% of 6.4e-13
+    the same to rounding: none
+  surface, in the edge-free box (1242 points)
+    D      4.7e-06  share  3.3e-02  D at r = 7.79 (0.25, 5.25, 5.75)
+    rho    2.8e-06  share  3.2e-02  rho at r = 7.79 (0.25, 5.25, 5.75)
+    S      1.4e-07  share  4.4e-03  S_z at r = 7.26 (0.25, 0.25, 7.25)
+    Gamt   2.7e-10  share  1.3e-03  Gamt_x at r = 7.26 (7.25, 0.25, 0.25)
+    K_hat  2.4e-09  share  9.3e-04  K_hat at r = 7.79 (5.75, 0.25, 5.25)
+    beta   8.4e-12  share  6.7e-04  beta_z at r = 7.26 (0.25, 0.25, 7.25)
+    Theta  4.7e-09  share  6.1e-04  Theta at r = 7.79 (0.25, 5.75, 5.25)
+    v      6.8e-07  share  5.3e-04  v_z at r = 7.26 (0.25, 0.25, 7.25)
+    alpha  1.7e-10  share  1.4e-04  alpha at r = 7.79 (0.25, 5.25, 5.75)
+    chi    1.2e-10  share  1.2e-04  chi at r = 7.79 (0.25, 5.25, 5.75)
+    p      8.6e-10  share  7.7e-05  p at r = 7.33 (0.75, 0.75, 7.25)
+    tau    1.8e-10  share  7.3e-05  tau at r = 7.33 (0.75, 0.75, 7.25)
+    At     6.1e-12  share  1.9e-05  At_yy at r = 7.26 (0.25, 7.25, 0.25); imposing leaves 100.0% of 6.1e-12
+    gt     1.9e-15  share  4.8e-08  gt_xx at r = 7.79 (7.25, 1.75, 2.25)  (rounding); imposing leaves 0.1% of 6.1e-13
+    the same to rounding: none
+  outside, in the edge-free box (613 points)
+    tau    1.2e-13  share  1.0e+00  tau at r = 9.15 (3.25, 5.25, 6.75)
+    p      6.0e-13  share  1.0e+00  p at r = 9.26 (0.25, 5.75, 7.25)
+    gt     3.3e-16  share  7.9e-08  gt_xx at r = 9.55 (0.25, 6.75, 6.75)  (rounding); imposing leaves 0.0% of 6.1e-13
+    the same to rounding: chi, K_hat, At, Theta, Gamt, alpha, beta, D, S, rho, v
+  surface, beyond it (435 points)
+    D      9.5e-07  share  1.1e-02  D at r = 7.76 (0.25, 0.25, 7.75)
+    rho    5.7e-07  share  1.1e-02  rho at r = 7.76 (0.25, 0.25, 7.75)
+    Gamt   9.0e-10  share  4.0e-03  Gamt_x at r = 8.76 (8.75, 0.25, 0.25)
+    At     4.0e-10  share  1.1e-03  At_xx at r = 8.76 (8.75, 0.25, 0.25); imposing leaves 100.0% of 4.0e-10
+    S      3.7e-08  share  9.8e-04  S_x at r = 7.76 (7.75, 0.25, 0.25)
+    Theta  3.1e-09  share  3.3e-04  Theta at r = 8.76 (0.25, 8.75, 0.25)
+    v      4.7e-07  share  3.2e-04  v_x at r = 7.76 (7.75, 0.25, 0.25)
+    K_hat  9.3e-10  share  3.1e-04  K_hat at r = 8.76 (8.75, 0.25, 0.25)
+    p      4.5e-10  share  2.3e-04  p at r = 7.76 (0.25, 0.25, 7.75)
+    beta   2.2e-12  share  1.6e-04  beta_x at r = 7.76 (7.75, 0.25, 0.25)
+    tau    6.3e-11  share  1.4e-04  tau at r = 7.76 (0.25, 0.25, 7.75)
+    chi    4.0e-11  share  3.3e-05  chi at r = 8.76 (0.25, 0.25, 8.75)
+    alpha  4.9e-11  share  3.3e-05  alpha at r = 7.76 (0.25, 0.25, 7.75)
+    gt     3.6e-14  share  8.3e-07  gt_xx at r = 8.76 (8.75, 0.25, 0.25)  (rounding); imposing leaves 1.4% of 6.5e-13
+    the same to rounding: none
+  outside, beyond it (10014 points)
+    beta   1.8e-09  share  3.8e+00  beta_z at r = 11.26 (0.25, 0.25, 11.25)
+    gt     9.3e-08  share  1.2e+00  gt_xx at r = 11.26 (11.25, 0.25, 0.25); imposing leaves 100.0% of 9.3e-08
+    Gamt   1.2e-07  share  1.2e+00  Gamt_z at r = 10.76 (0.25, 0.25, 10.75)
+    At     1.1e-06  share  1.0e+00  At_yy at r = 10.76 (0.25, 10.75, 0.25); imposing leaves 100.0% of 1.1e-06
+    D      3.4e-08  share  1.0e+00  D at r = 11.26 (0.25, 0.25, 11.25)
+    tau    1.2e-13  share  1.0e+00  tau at r = 9.15 (2.25, 3.25, 8.25)
+    p      6.0e-13  share  1.0e+00  p at r = 9.26 (0.25, 0.25, 9.25)
+    chi    8.0e-05  share  1.0e+00  chi at r = 11.76 (0.25, 0.25, 11.75)
+    K_hat  2.4e-06  share  1.0e+00  K_hat at r = 10.26 (10.25, 0.25, 0.25)
+    alpha  2.7e-05  share  1.0e+00  alpha at r = 11.76 (0.25, 0.25, 11.75)
+    Theta  8.1e-06  share  1.0e+00  Theta at r = 10.76 (0.25, 0.25, 10.75)
+    the same to rounding: S, rho, v
+  layers in the box, largest:      chi        gt     K_hat        At     Theta      Gamt     alpha      beta         D         S       tau       rho         v         p
+    r =  0 to  1 (   4)         1.5e-12   3.4e-14   2.3e-10   4.4e-12   1.3e-10   5.7e-09   6.5e-12   1.8e-10   5.9e-07   6.0e-06   1.6e-07   2.0e-07   8.6e-07   4.2e-07
+    r =  1 to  2 (  31)         1.1e-12   5.2e-14   1.5e-10   5.8e-11   1.1e-10   8.3e-09   4.4e-12   2.6e-10   4.1e-07   8.2e-06   1.0e-07   1.5e-07   1.4e-06   2.8e-07
+    r =  2 to  3 (  79)         8.1e-13   4.5e-14   8.5e-11   7.8e-11   7.2e-11   7.5e-09   2.9e-12   2.4e-10   2.1e-07   7.3e-06   4.4e-08   7.9e-08   1.4e-06   1.3e-07
+    r =  3 to  4 ( 158)         6.5e-13   2.8e-14   3.8e-11   7.1e-11   4.5e-11   4.9e-09   2.0e-12   1.5e-10   8.0e-08   4.3e-06   1.4e-08   3.5e-08   1.1e-06   4.5e-08
+    r =  4 to  5 ( 256)         4.9e-13   1.1e-14   2.4e-11   4.4e-11   2.8e-11   2.6e-09   1.3e-12   8.1e-11   6.0e-08   2.0e-06   8.5e-09   2.7e-08   8.3e-07   2.9e-08
+    r =  5 to  6 ( 373)         3.2e-13   5.0e-15   1.6e-11   2.1e-11   1.6e-11   1.1e-09   7.1e-13   3.4e-11   4.4e-08   7.3e-07   4.2e-09   2.1e-08   5.7e-07   1.6e-08
+    r =  6 to  7 ( 541)         1.8e-13   2.5e-15   8.4e-12   8.8e-12   7.9e-12   6.6e-10   3.2e-13   2.1e-11   2.0e-08   3.9e-07   1.2e-09   1.1e-08   6.8e-07   4.8e-09
+    r =  7 to  8 ( 676)         1.2e-10   1.9e-15   2.4e-09   6.1e-12   4.7e-09   3.0e-10   1.7e-10   9.3e-12   4.7e-06   1.6e-07   1.8e-10   2.8e-06   6.8e-07   8.6e-10
+    r =  8 to  9 ( 586)         1.5e-11   4.4e-16   3.0e-10   1.6e-12   6.0e-10   5.8e-12   2.1e-11   1.7e-13   5.9e-07   2.9e-09   1.3e-11   3.6e-07   2.0e-07   8.5e-11
+    r =  9 to 10 ( 416)         1.1e-16   3.3e-16   1.5e-13   2.6e-16   2.9e-13   1.6e-15   3.3e-16   1.4e-18   2.3e-19   0.0e+00   1.2e-13   0.0e+00   0.0e+00   6.0e-13
+    r = 10 to 11 ( 196)         1.1e-16   2.2e-16   1.0e-15   2.4e-16   6.0e-16   3.1e-17   3.3e-16   1.3e-18   2.2e-19   0.0e+00   1.2e-13   0.0e+00   0.0e+00   6.0e-13
+    r = 11 to 12 (  52)         2.2e-16   2.2e-16   9.6e-16   2.1e-16   5.8e-16   2.4e-17   2.2e-16   1.2e-18   2.2e-19   0.0e+00   1.1e-13   0.0e+00   0.0e+00   6.0e-13
+    r = 12 to 13 (   7)         0.0e+00   1.1e-16   7.7e-16   1.7e-16   3.8e-16   2.2e-17   1.1e-16   7.0e-19   2.1e-19   0.0e+00   1.1e-13   0.0e+00   0.0e+00   6.0e-13
+
+STEP 3: the other code's state after it, less Roemer's step from the same state (both with det gt = 1, tr At = 0)
+  inside, in the edge-free box (1520 points)
+    v      1.4e-06  share  1.4e-02  v_x at r = 1.79 (1.75, 0.25, 0.25)
+    S      8.2e-06  share  1.1e-02  S_x at r = 1.79 (1.75, 0.25, 0.25)
+    Gamt   8.3e-09  share  3.0e-03  Gamt_z at r = 1.79 (0.25, 0.25, 1.75)
+    beta   2.6e-10  share  8.3e-04  beta_z at r = 1.79 (0.25, 0.25, 1.75)
+    tau    1.4e-07  share  5.4e-04  tau at r = 0.43 (0.25, 0.25, 0.25)
+    p      3.7e-07  share  5.3e-04  p at r = 0.43 (0.25, 0.25, 0.25)
+    D      5.0e-07  share  5.2e-04  D at r = 0.43 (0.25, 0.25, 0.25)
+    rho    1.7e-07  share  5.2e-04  rho at r = 0.43 (0.25, 0.25, 0.25)
+    At     7.8e-11  share  1.8e-04  At_xx at r = 2.77 (2.75, 0.25, 0.25); imposing leaves 100.0% of 7.8e-11
+    K_hat  1.9e-10  share  8.8e-05  K_hat at r = 0.43 (0.25, 0.25, 0.25)
+    Theta  7.9e-11  share  2.4e-05  Theta at r = 0.43 (0.25, 0.25, 0.25)
+    alpha  4.7e-12  share  9.2e-06  alpha at r = 0.43 (0.25, 0.25, 0.25)
+    chi    1.1e-12  share  8.6e-06  chi at r = 0.43 (0.25, 0.25, 0.25)
+    gt     7.4e-14  share  1.1e-06  gt_xy at r = 1.79 (1.75, 0.25, 0.25)  (rounding); imposing leaves 1.9% of 6.5e-13
+    the same to rounding: none
+  surface, in the edge-free box (1242 points)
+    D      4.3e-06  share  3.2e-02  D at r = 7.79 (0.25, 5.25, 5.75)
+    rho    2.6e-06  share  3.1e-02  rho at r = 7.79 (0.25, 5.25, 5.75)
+    S      1.4e-07  share  4.4e-03  S_y at r = 7.26 (0.25, 7.25, 0.25)
+    K_hat  2.2e-09  share  1.6e-03  K_hat at r = 7.79 (5.25, 5.75, 0.25)
+    Theta  4.4e-09  share  9.7e-04  Theta at r = 7.79 (5.75, 5.25, 0.25)
+    v      6.7e-07  share  5.3e-04  v_y at r = 7.26 (0.25, 7.25, 0.25)
+    Gamt   2.7e-10  share  3.8e-04  Gamt_z at r = 7.26 (0.25, 0.25, 7.25)
+    beta   8.4e-12  share  2.0e-04  beta_y at r = 7.26 (0.25, 7.25, 0.25)
+    alpha  1.6e-10  share  1.1e-04  alpha at r = 7.79 (0.25, 5.25, 5.75)
+    chi    1.1e-10  share  7.3e-05  chi at r = 7.79 (0.25, 5.25, 5.75)
+    p      7.7e-10  share  7.1e-05  p at r = 7.33 (0.75, 0.75, 7.25)
+    tau    1.6e-10  share  6.6e-05  tau at r = 7.33 (0.75, 0.75, 7.25)
+    At     6.1e-12  share  1.2e-05  At_yy at r = 7.26 (0.25, 7.25, 0.25); imposing leaves 100.0% of 6.1e-12
+    gt     3.1e-15  share  2.4e-08  gt_yy at r = 7.79 (1.75, 7.25, 2.25)  (rounding); imposing leaves 0.1% of 6.1e-13
+    the same to rounding: none
+  outside, in the edge-free box (613 points)
+    tau    1.2e-13  share  1.0e+00  tau at r = 9.15 (3.25, 5.25, 6.75)
+    p      6.0e-13  share  1.0e+00  p at r = 9.26 (0.25, 5.75, 7.25)
+    gt     2.2e-16  share  2.4e-08  gt_xx at r = 9.23 (2.25, 5.25, 7.25)  (rounding); imposing leaves 0.0% of 6.1e-13
+    the same to rounding: chi, K_hat, At, Theta, Gamt, alpha, beta, D, S, rho, v
+  surface, beyond it (435 points)
+    D      5.6e-07  share  6.9e-03  D at r = 8.04 (1.25, 1.75, 7.75)
+    rho    3.4e-07  share  6.9e-03  rho at r = 8.04 (1.25, 1.75, 7.75)
+    Gamt   9.0e-10  share  1.3e-03  Gamt_x at r = 8.76 (8.75, 0.25, 0.25)
+    K_hat  9.3e-10  share  1.1e-03  K_hat at r = 8.76 (0.25, 8.75, 0.25)
+    S      3.6e-08  share  9.5e-04  S_x at r = 7.76 (7.75, 0.25, 0.25)
+    Theta  3.1e-09  share  5.9e-04  Theta at r = 8.76 (8.75, 0.25, 0.25)
+    At     4.0e-10  share  5.5e-04  At_zz at r = 8.76 (0.25, 0.25, 8.75); imposing leaves 100.0% of 4.0e-10
+    v      4.6e-07  share  3.3e-04  v_x at r = 7.76 (7.75, 0.25, 0.25)
+    p      4.5e-10  share  2.3e-04  p at r = 7.76 (7.75, 0.25, 0.25)
+    tau    4.6e-11  share  9.8e-05  tau at r = 7.76 (7.75, 0.25, 0.25)
+    beta   2.2e-12  share  5.5e-05  beta_z at r = 7.76 (0.25, 0.25, 7.75)
+    chi    4.0e-11  share  2.2e-05  chi at r = 8.76 (0.25, 0.25, 8.75)
+    alpha  2.0e-11  share  1.2e-05  alpha at r = 8.04 (1.25, 1.75, 7.75)
+    gt     1.1e-13  share  7.4e-07  gt_xx at r = 8.76 (8.75, 0.25, 0.25); imposing leaves 4.4% of 7.2e-13
+    the same to rounding: none
+  outside, beyond it (10014 points)
+    gt     1.0e-07  share  1.3e+00  gt_xx at r = 11.26 (11.25, 0.25, 0.25); imposing leaves 100.0% of 1.0e-07
+    Gamt   1.2e-07  share  1.1e+00  Gamt_z at r = 10.76 (0.25, 0.25, 10.75)
+    At     1.1e-06  share  1.0e+00  At_yy at r = 10.76 (0.25, 10.75, 0.25); imposing leaves 100.0% of 1.1e-06
+    D      3.4e-08  share  1.0e+00  D at r = 11.26 (0.25, 0.25, 11.25)
+    tau    1.2e-13  share  1.0e+00  tau at r = 9.15 (2.25, 3.25, 8.25)
+    p      6.0e-13  share  1.0e+00  p at r = 9.26 (0.25, 0.25, 9.25)
+    chi    8.0e-05  share  1.0e+00  chi at r = 11.76 (0.25, 0.25, 11.75)
+    Theta  8.0e-06  share  1.0e+00  Theta at r = 10.26 (10.25, 0.25, 0.25)
+    alpha  2.7e-05  share  1.0e+00  alpha at r = 11.76 (0.25, 0.25, 11.75)
+    K_hat  2.4e-06  share  9.8e-01  K_hat at r = 10.26 (0.25, 0.25, 10.25)
+    beta   3.1e-09  share  9.5e-01  beta_y at r = 11.26 (0.25, 11.25, 0.25)
+    the same to rounding: S, rho, v
+  layers in the box, largest:      chi        gt     K_hat        At     Theta      Gamt     alpha      beta         D         S       tau       rho         v         p
+    r =  0 to  1 (   4)         1.1e-12   4.8e-14   1.9e-10   4.6e-12   7.9e-11   5.7e-09   4.7e-12   1.8e-10   5.0e-07   6.0e-06   1.4e-07   1.7e-07   8.5e-07   3.7e-07
+    r =  1 to  2 (  31)         6.4e-13   7.4e-14   1.3e-10   5.8e-11   4.7e-11   8.3e-09   2.5e-12   2.6e-10   3.4e-07   8.2e-06   9.0e-08   1.2e-07   1.4e-06   2.5e-07
+    r =  2 to  3 (  79)         5.7e-13   6.4e-14   7.1e-11   7.8e-11   4.7e-11   7.5e-09   2.1e-12   2.4e-10   1.7e-07   7.3e-06   3.9e-08   6.5e-08   1.4e-06   1.1e-07
+    r =  3 to  4 ( 158)         4.8e-13   4.0e-14   3.0e-11   7.1e-11   3.2e-11   4.9e-09   1.5e-12   1.5e-10   8.1e-08   4.3e-06   1.2e-08   3.5e-08   1.1e-06   4.1e-08
+    r =  4 to  5 ( 256)         3.8e-13   1.6e-14   2.1e-11   4.4e-11   2.1e-11   2.6e-09   1.0e-12   8.1e-11   6.0e-08   2.0e-06   7.8e-09   2.7e-08   8.3e-07   2.7e-08
+    r =  5 to  6 ( 373)         2.7e-13   7.3e-15   1.6e-11   2.1e-11   1.4e-11   1.1e-09   6.0e-13   3.4e-11   4.4e-08   7.3e-07   4.3e-09   2.1e-08   5.7e-07   1.6e-08
+    r =  6 to  7 ( 541)         1.6e-13   3.7e-15   7.9e-12   8.8e-12   7.0e-12   6.6e-10   2.8e-13   2.1e-11   1.9e-08   3.8e-07   1.2e-09   1.0e-08   6.8e-07   4.8e-09
+    r =  7 to  8 ( 676)         1.1e-10   3.1e-15   2.2e-09   6.1e-12   4.4e-09   3.0e-10   1.6e-10   9.3e-12   4.3e-06   1.6e-07   1.6e-10   2.6e-06   6.7e-07   7.7e-10
+    r =  8 to  9 ( 586)         1.5e-11   5.6e-16   3.0e-10   1.6e-12   6.0e-10   6.2e-12   2.1e-11   1.7e-13   5.8e-07   3.3e-09   1.0e-11   3.5e-07   1.3e-07   8.2e-11
+    r =  9 to 10 ( 416)         1.1e-16   2.2e-16   1.0e-13   2.7e-16   2.0e-13   1.6e-15   3.3e-16   1.6e-18   3.5e-19   0.0e+00   1.2e-13   0.0e+00   0.0e+00   6.0e-13
+    r = 10 to 11 ( 196)         1.1e-16   2.2e-16   1.2e-15   2.8e-16   6.9e-16   3.6e-17   3.3e-16   1.7e-18   3.3e-19   0.0e+00   1.2e-13   0.0e+00   0.0e+00   6.0e-13
+    r = 11 to 12 (  52)         0.0e+00   2.2e-16   9.3e-16   1.6e-16   5.8e-16   3.8e-17   2.2e-16   1.1e-18   3.2e-19   0.0e+00   1.1e-13   0.0e+00   0.0e+00   6.0e-13
+    r = 12 to 13 (   7)         1.1e-16   1.1e-16   9.6e-16   1.6e-16   8.1e-16   2.9e-17   1.1e-16   1.2e-18   3.1e-19   0.0e+00   1.1e-13   0.0e+00   0.0e+00   6.0e-13
+
+STEP 4: the other code's state after it, less Roemer's step from the same state (both with det gt = 1, tr At = 0)
+  inside, in the edge-free box (1520 points)
+    v      1.4e-06  share  1.5e-02  v_x at r = 1.79 (1.75, 0.25, 0.25)
+    S      8.2e-06  share  1.2e-02  S_x at r = 1.79 (1.75, 0.25, 0.25)
+    Gamt   8.3e-09  share  2.9e-03  Gamt_y at r = 1.79 (0.25, 1.75, 0.25)
+    beta   2.6e-10  share  5.5e-04  beta_y at r = 1.79 (0.25, 1.75, 0.25)
+    rho    1.6e-07  share  5.3e-04  rho at r = 1.30 (0.75, 0.75, 0.75)
+    D      4.6e-07  share  5.2e-04  D at r = 1.30 (0.75, 0.75, 0.75)
+    tau    1.2e-07  share  5.0e-04  tau at r = 0.43 (0.25, 0.25, 0.25)
+    p      3.1e-07  share  4.9e-04  p at r = 0.43 (0.25, 0.25, 0.25)
+    At     7.8e-11  share  9.2e-05  At_yy at r = 2.77 (0.25, 2.75, 0.25); imposing leaves 100.0% of 7.8e-11
+    K_hat  1.5e-10  share  5.4e-05  K_hat at r = 0.43 (0.25, 0.25, 0.25)
+    Theta  6.6e-11  share  1.5e-05  Theta at r = 1.30 (0.75, 0.75, 0.75)
+    chi    8.7e-13  share  4.0e-06  chi at r = 2.17 (1.25, 1.25, 1.25)
+    alpha  2.7e-12  share  2.9e-06  alpha at r = 2.17 (1.25, 1.25, 1.25)
+    gt     9.5e-14  share  7.1e-07  gt_xz at r = 1.79 (0.25, 0.25, 1.75)  (rounding); imposing leaves 2.4% of 6.6e-13
+    the same to rounding: none
+  surface, in the edge-free box (1242 points)
+    D      4.0e-06  share  3.1e-02  D at r = 7.79 (0.25, 5.25, 5.75)
+    rho    2.4e-06  share  3.0e-02  rho at r = 7.79 (0.25, 5.25, 5.75)
+    S      1.4e-07  share  4.5e-03  S_x at r = 7.26 (7.25, 0.25, 0.25)
+    Theta  4.0e-09  share  1.5e-03  Theta at r = 7.79 (5.25, 0.25, 5.75)
+    K_hat  2.0e-09  share  5.6e-04  K_hat at r = 7.79 (5.25, 5.75, 0.25)
+    v      6.7e-07  share  5.5e-04  v_x at r = 7.26 (7.25, 0.25, 0.25)
+    Gamt   2.7e-10  share  2.3e-04  Gamt_z at r = 7.26 (0.25, 0.25, 7.25)
+    alpha  1.5e-10  share  1.3e-04  alpha at r = 7.79 (0.25, 5.25, 5.75)
+    beta   8.3e-12  share  7.5e-05  beta_z at r = 7.26 (0.25, 0.25, 7.25)
+    p      6.8e-10  share  6.5e-05  p at r = 7.33 (0.75, 0.75, 7.25)
+    tau    1.4e-10  share  5.9e-05  tau at r = 7.33 (0.75, 0.75, 7.25)
+    chi    1.0e-10  share  5.9e-05  chi at r = 7.79 (0.25, 5.25, 5.75)
+    At     6.2e-12  share  1.4e-05  At_zz at r = 7.26 (0.25, 0.25, 7.25); imposing leaves 100.0% of 6.2e-12
+    gt     4.4e-15  share  2.1e-08  gt_xx at r = 7.79 (7.25, 0.75, 2.75)  (rounding); imposing leaves 0.1% of 6.1e-13
+    the same to rounding: none
+  outside, in the edge-free box (613 points)
+    tau    1.2e-13  share  1.0e+00  tau at r = 9.15 (3.25, 5.25, 6.75)
+    p      6.0e-13  share  1.0e+00  p at r = 9.26 (0.25, 5.75, 7.25)
+    gt     2.2e-16  share  2.7e-08  gt_xx at r = 9.28 (0.75, 5.75, 7.25)  (rounding); imposing leaves 0.0% of 6.1e-13
+    the same to rounding: chi, K_hat, At, Theta, Gamt, alpha, beta, D, S, rho, v
+  surface, beyond it (435 points)
+    D      5.5e-07  share  7.1e-03  D at r = 8.04 (1.25, 1.75, 7.75)
+    rho    3.3e-07  share  7.1e-03  rho at r = 8.04 (1.25, 1.75, 7.75)
+    Theta  3.1e-09  share  1.3e-03  Theta at r = 8.76 (8.75, 0.25, 0.25)
+    S      3.5e-08  share  9.5e-04  S_z at r = 7.76 (0.25, 0.25, 7.75)
+    Gamt   9.1e-10  share  7.7e-04  Gamt_x at r = 8.76 (8.75, 0.25, 0.25)
+    At     4.0e-10  share  4.9e-04  At_xx at r = 8.76 (8.75, 0.25, 0.25); imposing leaves 100.0% of 4.0e-10
+    v      4.6e-07  share  3.3e-04  v_z at r = 7.76 (0.25, 0.25, 7.75)
+    K_hat  9.2e-10  share  2.8e-04  K_hat at r = 8.76 (8.75, 0.25, 0.25)
+    p      4.4e-10  share  2.4e-04  p at r = 7.76 (0.25, 0.25, 7.75)
+    tau    3.0e-11  share  6.3e-05  tau at r = 7.85 (0.25, 1.25, 7.75)
+    beta   2.2e-12  share  2.0e-05  beta_x at r = 7.76 (7.75, 0.25, 0.25)
+    chi    4.0e-11  share  1.9e-05  chi at r = 8.76 (0.25, 0.25, 8.75)
+    alpha  2.0e-11  share  1.5e-05  alpha at r = 8.04 (1.25, 1.75, 7.75)
+    gt     1.7e-13  share  5.7e-07  gt_xx at r = 8.76 (8.75, 0.25, 0.25); imposing leaves 6.7% of 7.8e-13
+    the same to rounding: none
+  outside, beyond it (10014 points)
+    gt     1.1e-07  share  1.3e+00  gt_xx at r = 11.26 (11.25, 0.25, 0.25); imposing leaves 100.0% of 1.1e-07
+    At     1.2e-06  share  1.0e+00  At_zz at r = 10.76 (0.25, 0.25, 10.75); imposing leaves 100.0% of 1.2e-06
+    Gamt   1.1e-07  share  1.0e+00  Gamt_z at r = 10.26 (0.25, 0.25, 10.25)
+    D      3.4e-08  share  1.0e+00  D at r = 11.26 (0.25, 0.25, 11.25)
+    tau    1.2e-13  share  1.0e+00  tau at r = 9.15 (2.25, 3.25, 8.25)
+    p      6.0e-13  share  1.0e+00  p at r = 9.26 (0.25, 0.25, 9.25)
+    Theta  8.0e-06  share  1.0e+00  Theta at r = 10.26 (10.25, 0.25, 0.25)
+    chi    8.0e-05  share  1.0e+00  chi at r = 11.76 (0.25, 0.25, 11.75)
+    alpha  2.7e-05  share  9.9e-01  alpha at r = 11.76 (0.25, 0.25, 11.75)
+    K_hat  2.4e-06  share  9.9e-01  K_hat at r = 10.26 (10.25, 0.25, 0.25)
+    beta   3.0e-09  share  3.1e-01  beta_y at r = 10.76 (0.25, 10.75, 0.25)
+    the same to rounding: S, rho, v
+  layers in the box, largest:      chi        gt     K_hat        At     Theta      Gamt     alpha      beta         D         S       tau       rho         v         p
+    r =  0 to  1 (   4)         5.2e-13   6.1e-14   1.5e-10   5.3e-12   3.4e-11   5.6e-09   2.2e-12   1.8e-10   4.1e-07   5.9e-06   1.2e-07   1.4e-07   8.5e-07   3.1e-07
+    r =  1 to  2 (  31)         7.9e-13   9.5e-14   1.4e-10   5.9e-11   6.6e-11   8.3e-09   2.2e-12   2.6e-10   4.6e-07   8.2e-06   9.3e-08   1.6e-07   1.4e-06   2.6e-07
+    r =  2 to  3 (  79)         8.7e-13   8.2e-14   6.0e-11   7.8e-11   3.7e-11   7.5e-09   2.7e-12   2.4e-10   2.0e-07   7.3e-06   3.2e-08   7.5e-08   1.4e-06   9.3e-08
+    r =  3 to  4 ( 158)         4.1e-13   5.2e-14   2.9e-11   7.1e-11   2.3e-11   4.9e-09   1.2e-12   1.5e-10   8.1e-08   4.3e-06   1.2e-08   3.5e-08   1.1e-06   4.0e-08
+    r =  4 to  5 ( 256)         2.5e-13   2.1e-14   2.1e-11   4.4e-11   1.3e-11   2.6e-09   7.2e-13   8.1e-11   6.0e-08   2.0e-06   7.8e-09   2.7e-08   8.3e-07   2.7e-08
+    r =  5 to  6 ( 373)         2.0e-13   9.3e-15   1.5e-11   2.1e-11   9.8e-12   1.1e-09   4.7e-13   3.4e-11   4.4e-08   7.3e-07   4.2e-09   2.1e-08   5.7e-07   1.6e-08
+    r =  6 to  7 ( 541)         1.3e-13   4.7e-15   7.2e-12   8.9e-12   5.9e-12   6.6e-10   2.4e-13   2.1e-11   1.9e-08   3.8e-07   1.2e-09   1.0e-08   6.8e-07   4.8e-09
+    r =  7 to  8 ( 676)         1.0e-10   4.4e-15   2.0e-09   6.2e-12   4.0e-09   3.0e-10   1.5e-10   9.4e-12   4.0e-06   1.6e-07   1.8e-10   2.4e-06   6.7e-07   7.9e-10
+    r =  8 to  9 ( 586)         1.5e-11   1.3e-15   3.0e-10   1.6e-12   6.0e-10   7.5e-12   2.1e-11   2.0e-13   5.8e-07   3.9e-09   1.2e-11   3.5e-07   1.1e-07   7.9e-11
+    r =  9 to 10 ( 416)         1.1e-16   2.2e-16   7.7e-14   9.5e-16   1.6e-13   1.6e-15   3.3e-16   1.3e-18   4.6e-19   0.0e+00   1.2e-13   0.0e+00   0.0e+00   6.0e-13
+    r = 10 to 11 ( 196)         1.1e-16   2.2e-16   1.1e-15   2.2e-16   7.1e-16   3.3e-17   3.3e-16   1.3e-18   4.4e-19   0.0e+00   1.2e-13   0.0e+00   0.0e+00   6.0e-13
+    r = 11 to 12 (  52)         0.0e+00   2.2e-16   1.1e-15   2.5e-16   6.3e-16   2.5e-17   2.2e-16   1.3e-18   4.2e-19   0.0e+00   1.1e-13   0.0e+00   0.0e+00   6.0e-13
+    r = 12 to 13 (   7)         0.0e+00   1.1e-16   7.4e-16   1.8e-16   6.5e-16   3.3e-17   1.1e-16   1.4e-18   4.1e-19   0.0e+00   1.1e-13   0.0e+00   0.0e+00   6.0e-13

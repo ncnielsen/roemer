@@ -1,0 +1,9 @@
+the copy against Roemer's own step, off by:             inside D    0.0% S    0.0% tau    0.0%   surface D    0.0% S    0.0% tau    0.0%
+left of the difference of the two codes, nothing fitted:
+  ours at the face             thin gas's pressure 1e-16:    inside D  100.0% S  100.0% tau  100.0%   surface D  100.0% S  100.0% tau  100.0%
+  ours at the face             thin gas's pressure 1e-18:    inside D  100.0% S  100.0% tau  100.0%   surface D    4.8% S   99.5% tau   98.2%
+  4 points of alpha, gamma_ij  thin gas's pressure 1e-16:    inside D    3.2% S    1.7% tau    1.8%   surface D  100.2% S    4.2% tau   13.9%
+  4 points of alpha, gamma_ij  thin gas's pressure 1e-18:    inside D    1.9% S    1.7% tau    1.8%   surface D    4.6% S    0.7% tau    0.7%
+  4 points of alpha, chi, gt   thin gas's pressure 1e-16:    inside D    2.7% S    0.0% tau    0.7%   surface D  100.2% S    4.1% tau   13.9%
+  4 points of alpha, chi, gt   thin gas's pressure 1e-18:    inside D    0.7% S    0.0% tau    0.7%   surface D    4.6% S    0.1% tau    0.6%
+points: {'inside': 1520, 'surface': 673}

@@ -1,0 +1,14 @@
+ANSWER  not decided: no part of the list and no pair of them gives the difference: something that is not in the list, or more than two
+
+Largest difference 6.78e-07 of the field's size; A against Roemer 5.87e-09; trace of At in A 8.3e-17, so Roemer's is taken out after every step
+Fields above rounding: At_xx, At_yy, At_zz, Gamt_x, K_hat, alpha, beta_x, gt_xx, gt_yy, gt_zz
+One part, what is left (mean, largest):
+     31.9 %    51.9 %  rk3 +1
+     98.6 %     100 %  dissipation +20
+     99.4 %     112 %  lapse_power -4.473e-06
+     99.8 %     103 %  eta +5.158e-06
+Two parts, what is left (mean, largest):
+       31 %    50.5 %  rk3 +1, dissipation +20
+     31.3 %    50.5 %  rk3 +1, lapse_power -2.479e-06
+     31.3 %    50.8 %  rk3 +1, lapse_advection +3.05e-05
+     31.9 %    51.9 %  rk3 +1, shift_lapse_power +7.852e-07

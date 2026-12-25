@@ -1,0 +1,97 @@
+# Side by side: the star at rest
+
+24 December 2026, before any judged run. The form is that of [the folder](../README.md). Known of our own star: [star_drift](https://github.com/ncnielsen/roemer/tree/diag/star-drift-0.14/verification/soft-checks/star_drift) on `diag/star-drift-0.14`.
+
+## 1. Question
+Check 5 of the soft checks fails: the star's central density sinks and the lapse rises. We found two causes in our code. **Does an established code show them with the same settings?**
+- *Cause A*, the outer boundary: the lapse at the grid's edge rises by 8.3 % by t = 900 (spacing 0.5). *Cause B*, the reconstruction (MC): entropy moves out of the centre, the star swells.
+- Not in the other code: ours to repair, and its way can be described in words. In both: a property of the method; the repair is another method.
+
+## 2. The other code
+GR-Athena++, github.com/computationalrelativity/gr-athena, **f534ca0f** (18 September 2026, its newest on 24 December; looked up again on the day of the runs). BSD 3-clause; asks for a citation of its two method papers (arXiv:2101.08289, 2311.04989). Built on iconia, g++ 15.2, without MPI:
+`configure.py --prob=gr_tov --coord=gr_dynamical --eospolicy=idealgas --errorpolicy=reset_floor -f -g -z -z_cx -omp -hdf5 -h5double -gsl`, with `--nghost=3` for the matched runs (derivatives of 4th order, dissipation of 6th, as ours) and `--nghost=4` for its own settings (6th and 8th).
+
+## 3. The common problem
+TOV star, K = 100, Γ = 2, ρ_c = 1.28·10⁻³ (M = 1.400, rest mass 1.506, isotropic radius 8.125), energy evolved. Cube of half-width 24, one level, no symmetry. Spacings **0.5** (96³) and **0.375** (128³). Even numbers of points: the star's centre lies between eight points, and *both codes hold
+fluid and spacetime at exactly the same places*. Time step a quarter of the spacing, Runge–Kutta of order 3. Z4c, κ₁ = 0.02, κ₂ = 0, dissipation 0.1; 1+log lapse and Gamma driver (¾, η = 2), both with advection; the star's own lapse at the start, no shift.
+Fluid: MC, HLLE; atmosphere 10⁻¹⁰, reset below 100 times that, pressure floor K ρ².
+
+## 4. Differences that remain
+
+| | GR-Athena++ | Roemer | Can change |
+|---|---|---|---|
+| outer boundary | Sommerfeld for K̂, Θ, Γ̃, Ã only; lapse, χ, γ̃, shift from the equations | Sommerfeld for all, with the interior's own rate added (power 1) | **cause A** |
+| reset | when ρ falls below the threshold | when D does | the surface: D is up to about twice ρ here |
+| after a failed recovery | atmosphere | density kept | the surface; none has occurred |
+| det γ̃ = 1, tr Ã = 0 | imposed at every stage | drift freely (our option `impose_algebraic_constraints` is off) | constraints |
+| one term of the Ricci tensor | the published form (found before, 0b0db7b7) | the evolved Γ̃ | constraints |
+| reconstructed | ρ, pressure, W v | ρ, pressure, v | next to nothing at v ≪ 1; **both take the pressure**, so MC's entropy error should be the same |
+| dissipation | 0.1 | 0.1 | none: the same number means the same strength (both: 1/64 of it, for the 6th-order term) |
+| initial data | its own TOV solver and table | ours | the first digits |
+
+**Fixed fluid, evolving spacetime:** the code has no setting for it, and it is not changed. That part is left out. Cause A shows by itself at the grid's edge, outside the star.
+
+## 5. Seen already (trials, half-width 12, to t = 4 at most; the other code with dissipation 0.5)
+
+| spacing 0.5 | ρ at the centre, t = 0 | 0.5 | 4 | rest mass, change to 4 |
+|---|---|---|---|---|
+| GR-Athena++, matched | 1.270346·10⁻³ | 1.268541 | 1.265998 | −1.6·10⁻⁶ |
+| Roemer 71238d3d (development build of 0.15) | 1.27035·10⁻³ | 1.26854 | 1.26611 | −3.1·10⁻⁶ |
+| GR-Athena++, its own settings | 1.270346·10⁻³ | 1.270346 | 1.270468 | < 10⁻⁸ |
+
+So for four time units the codes agree to 10⁻⁴, and **the other code's own settings keep the star far better than MC does in either**. This makes the predictions for B less blind; for A nothing was seen.
+Two traps: (a) with the spacetime on *vertices* (`-z_vc`) and more than one block the star loses 5 % of its rest mass by t = 2 and gains momentum, in every scheme, also with `-Og`; with cell centres (`-z_cx`) it does not. We do not know why, and use cell centres. *Our settings are not the reason:* with those of its method paper (arXiv:2311.04989: WENO-Z, threshold 1, floor 10⁻¹³ of the maximum, dissipation 0.5, blocks of 16 cells; the Riemann solver LLF is our choice) 27 blocks lose 3.6 % by t = 2, one block 4·10⁻¹³ (relative). The paper, on vertices, reports 10⁻¹¹. Still different from the paper: its refined grid, the version of the code, the compiler. The public repository has no example of a star, and the folder of set-ups it points to could not be opened. (b) A grid point exactly at the star's centre gives wrong data
+there (lapse 0): hence even grids.
+
+**The whole state, for tracing (25 December 2026, not judged).** Both codes can now write all 22 fields of the spacetime and the fluid's 10 numbers: ours with `all=1`, the other by its settings (`hydro.prim`, `geom.z4c`, `hydro.cons`; `tools/state.py` brings it into our form). Tried at half-width 12, dissipation 0.1, four steps to t = 0.5. The start: the fluid within 2·10⁻⁷, lapse and χ within 2·10⁻⁵, all else to rounding. The other code's eight octants are equal to the last bit.
+*Seen, and it concerns A:* the spacetimes part at the grid's edge from the first step on (r = 10 to 12; lapse 10⁻⁴, χ 3·10⁻⁴ by t = 0.5). Criterion and prediction for A were committed before and stay.
+
+**Which criteria these trials can have influenced** (they were seen before the criteria were written):
+"B is the method's" (the matched codes were seen to agree), "WENO-Z cures B in both" and "its own settings pass check 5" (it was seen to hold the star, for four time units of 1000), and the gate's 0.05 % for ρ (they agreed to 0.01 %). *Not influenced:* A, as no edge value was looked at, and the mass loss of WENO-Z over long times. Each result is published with this remark.
+
+**Two questions, answered apart.** *Is our code right?* The matched runs (gate, F1, F2, C1, C2) answer it. *Is our method good enough?* O1 and O2 against check 5's marks answer it, and say nothing about the first. If O2 holds the star to t = 1000 where our default does not, the method is what to improve: then a plan for a reconstruction of higher order and a lower floor, written from the papers.
+
+## 6. The gate
+Both codes, matched, half-width 24, spacing 0.5, to t = 20. Passed if ρ at the centre agrees within 0.05 % and its *change* within 20 %, the lapse at the centre within 0.01 %, and the initial density at every point with ρ > 10⁻⁶ within **2·10⁻⁵ of ρ_c**. Not passed: nothing further is run until the reason is known.
+*Amended before the gate:* it said "within 10⁻⁵ of its value". That cannot be met: against an accurate solution (`tools/exact_star.py`) our star is right to 3·10⁻⁹ of ρ_c, the other code's to 1.24·10⁻⁵ (its radius is 9.58586 instead of 9.58562), and no setting of its solver that we tried changes this (six trials). Near the surface that is 0.7 % of the local density; the error of the grid is a hundred times larger.
+Our tool, the example `star_side_by_side`, was tried on 48 points to t = 4: one octant equals the library's full grid to 3·10⁻¹⁵ in every field, and the program's own central density and lapse to 4·10⁻¹⁴ and 5·10⁻¹² for the same run file.
+`tools/compare.py` was tried on the old trials (half-width 12, dissipation 0.5 in both, t = 4); it showed the edge lapse (r = 10) moving by −2.0·10⁻⁴ in ours and −2·10⁻⁶ in the other: seen after the criterion and prediction for A were committed.
+
+## 7. The runs
+
+| | Scheme | Spacetime | Spacing | To t | GR-Athena++, core hours |
+|---|---|---|---|---|---|
+| F1 | matched | fixed | 0.5 | 1000 | 18 |
+| F2 | matched | fixed | 0.375 | 500 | 28 |
+| F3 | WENO-Z, HLLE | fixed | 0.5 | 1000 | 18 |
+| C1 | matched | evolved | 0.5 | 1000 | 31 |
+| C2 | matched | evolved | 0.375 | 500 | 49 |
+| C3 | WENO-Z, HLLE | evolved | 0.5 | 1000 | 31 |
+| O1 | its own: WENO-Z, LLF, floor 10⁻¹³, threshold 1, nghost 4, dissipation 0.5 | evolved | 0.5 | 1000 | 38 |
+| O2 | the same | evolved | 0.375 | 1000 | 119 |
+
+**332 core hours** by the trials' speed on the full machine (63 000 cells per second and core matched, 52 000 with its own): about **21 h on 16 threads**, perhaps half when nothing else runs. Ours, F1 to C3 in one octant: about 40 core hours, **3 h beside it**. No card. Work before it: about 2 h (the tool, its test, the reader of both outputs).
+Order: gate, C1, F1, C3, F3, C2, F2, O1, O2. A first answer after C1 (about 2 h).
+
+**The paper's own problem** (D96; Font et al. 2002, gr-qc/0110047, Fig. 3, the source of marks 5a–5c). Same star; boundary at 1.7 stellar radii (half-width 13.8), spacings 0.432, 0.216, 0.144, one octant. Two runs are added in GR-Athena++, full cube of 64³ at 0.432, to t = 995 (4.9 ms): **P1** matched, **P2** its own settings; about 11 and 13 core hours, 2 h on 16 threads. The curve at 0.216 would cost some 170 core hours more and is not planned.
+Reported, not judged: largest and mean change of ρ_c beside the paper's 3.79 % and 1.13 %.
+**A difference missing from the marks' plan of check 5:** for stable stars its authors prefer the *adiabatic* law, pressure from density alone ("in all of the evolutions of stable configurations which remain close to equilibrium … the adiabatic EOS is preferred"), and find the drift about twice as large with the ideal gas (Sec. IV A, Fig. 1, another star). The caption of Fig. 3 does not name the law; by that sentence it is the adiabatic one. Our check 5 evolves the energy.
+With the adiabatic law cause B cannot occur at all. The verdict of check 5 does not change, nor its marks: twice 0.77 % is still below our 3.1 %. Our tool can put the pressure back on p = K ρ² after every step (`entropy=1`), the other code has no setting for it that we know. (This law was noted before, on 23 December, in the plan of `star_drift`; it is new only in this list of differences.)
+
+## 8. What is compared, predictions, criteria
+Means over t = 900 ± 100 at 0.5, 400 ± 100 at 0.375, from both outputs by one tool: relative change of ρ and lapse at the centre, of the **lapse at the edge** (mean over the outermost sphere inside the cube, r = 22), of **p/(Kρ²) at the centre**, of the areal radius where ρ = 0.1 ρ_c(0), of the rest mass.
+Every 0.5 to t = 20 and every 25 after: the difference of ρ, momentum and lapse point by point; the **first time and place** where it passes 10⁻⁵, 10⁻⁴ and 10⁻³ of the central value, and the momentum in the cells with 10⁻⁸ < ρ < 10⁻⁵. These are reported, not judged.
+
+| | Criterion (C1; the same must hold in C2) | Prediction |
+|---|---|---|
+| **A is ours** | its edge lapse moves by at most a fifth of ours. **Shared**: at least half. Between: in part | ours. Its lapse is not held at the edge either, but no constant is fed in. Moderately sure |
+| **B is the method's** | its entropy at the centre changes by 0.8 to 1.25 times ours (F1 and C1). **Ours**: at most a fifth. Between: in part | the method's |
+| **WENO-Z cures B in both** | in C3 both change it by at most a fifth of their own C1 | yes, as in ours before |
+| **the mass loss of WENO-Z is shared** | in C3 its loss at the reset is 0.5 to 2 times ours. **Ours**: at most a fifth | shared, for the same threshold |
+| **its own settings pass check 5** | O2: largest change of ρ_c to t = 995 ≤ 3.0 %, mean over 3.5 to 4.9 ms ≤ 0.77 % (marks 5b, 5c). Its verdict, not ours | both met |
+
+If C1 and C2 disagree on a row, the row is *not decided*. **Not concluded from this:** which code is right where both drift; anything about refined grids, moving stars or neutron-star mergers; which part of its own settings helps, as O1 changes five things at once.
+
+## 9. Stopping rules
+Each run once; a crash is reported, and repeated only if it came from outside. A change of > 30 % in ρ_c ends a run. No setting is tuned after the gate. If the other code gets a new version before the runs, that one is built and the gate is run with it; after the gate the version stays. 16 threads at most, nice 19, checkpoints every hour;
+not before 0.15 is out.
