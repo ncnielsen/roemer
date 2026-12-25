@@ -513,7 +513,8 @@ the series as periodic), spheres that disagree at infinity, radii less than a fa
 high for the mode's spectrum, or a run too short for its radii, which then has no value by the polynomial. A sample that is not a number, a negative mass and a sphere inside the horizon are errors. The initial burst of the initial data is part of the energy. The output's attribute
 `psi4_vectors` names the angular vectors of its Ψ₄: `orthonormal` in the grid's metric. In an output without it they have unit length in the flat metric, and
 `roemer waves` divides by (1 + M/2r)⁴. That factor, and the areal radius r (1 + M/2r)² used for every output, hold in isotropic coordinates; in the gauge of an evolved binary
-they are [about 1 % off at r = 30M](validation.md#psi4-finite-radius). The cut-off ω₀ of the fixed-frequency integration should
+they are [about 1 % off at r = 30M](validation.md#psi4-finite-radius). Extrapolated from r = 30, 40 and 50 this makes an energy or angular momentum
+about 1 % wrong, and about 2 % for an output without the attribute. The cut-off ω₀ of the fixed-frequency integration should
 be below the signal's lowest frequency. By default it is a quarter of the (2,2) mode's mean frequency, or, when that
 mode stays below a tenth of the strongest one (a head-on collision along z, where only m = 0 radiates), a quarter of
 the strongest mode's.
