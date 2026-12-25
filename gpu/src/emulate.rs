@@ -69,6 +69,11 @@ pub fn open_card(ordinal: usize) -> Result<Arc<CudaContext>, DriverError> {
     Ok(Arc::new(CudaContext { stream: Arc::new(CudaStream { card: ordinal, queue: Some(Queue::new()) }) }))
 }
 
+/// Whether card `a` reaches the memory of card `b` by itself: emulated cards share the processor's.
+pub fn reach(_a: &CudaContext, _b: &CudaContext) -> bool {
+    true
+}
+
 /// A second stream of a card, for the copies to it.
 pub fn copy_stream(ctx: &Arc<CudaContext>) -> Result<Arc<CudaStream>, DriverError> {
     let queue = ctx.stream.queue.as_ref().map(|_| Queue::new());

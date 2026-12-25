@@ -336,7 +336,7 @@ impl BlockedTree {
         if cards.is_empty() {
             return Err("no card given".into());
         }
-        Ok(Here::new(first, cards.into_iter().map(|g| Card::new(g, z4c)).collect::<Result<_, _>>()?))
+        Ok(Card::together(first, cards.into_iter().map(|g| Card::new(g, z4c)).collect::<Result<_, _>>()?))
     }
 
     /// Without boxes yet.
