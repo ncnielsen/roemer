@@ -10,6 +10,7 @@ for r in "$@"; do
   c="$D/$r"; [ -e "$c/done" ] && continue
   case $r in
     gate) k="h=0.5 t=20";; gate-fixed) k="h=0.5 t=20 mode=cowling";;
+    trace) k="h=0.5 t=1 fine=0 until=1 all=1";;
     F1) k="h=0.5 mode=cowling";; F2) k="h=0.375 t=500 mode=cowling";; F3) k="h=0.5 mode=cowling rec=wenoz";;
     C1) k="h=0.5";; C2) k="h=0.375 t=500";; C3) k="h=0.5 rec=wenoz";; P1) k="h=0.43125 half=13.8";; *) k="";;
   esac

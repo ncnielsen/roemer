@@ -13,6 +13,7 @@ RUNS = {
     "C3": (24, 96, 24, True, "wenoz", False, 1000, 25),
     "O1": (24, 96, 24, False, "wenoz", False, 1000, 25),
     "O2": (24, 128, 32, False, "wenoz", False, 1000, 25),
+    "trace": (24, 96, 24, True, "mc", False, 1, 0.125),
     "P1": (13.8, 64, 16, True, "mc", False, 1000, 25),
     "P2": (13.8, 64, 16, False, "wenoz", False, 1000, 25),
 }
@@ -77,6 +78,10 @@ dt = {every}
 <output4>
 file_type = rst
 dt = 100.0
+<output5>
+file_type = hdf5
+variable = hydro.cons
+dt = {every}
 """
 
 
