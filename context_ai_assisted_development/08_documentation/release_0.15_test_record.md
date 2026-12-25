@@ -123,6 +123,17 @@ The judged runs were made with 40c33a5c. All 138 were made again with the candid
 - Most likely the known fault of the default `a_outer = "extrapolate"`; not shown for this star. Two runs with `"gradient"` go on. They change no verdict. No code of 0.15 is changed for it.
 - On the website: exact solutions 50 (47 passed, 3 failed) in place of 49 (47, 2), all checks 110 in place of 109; the comparisons with papers stay at 29.
 
+**The waveform at infinity beside SpECTRE's (D98): failed** (25 December, judged once; plan 8d6fc8a8, result 8c298178, 71238d3d beside SpECTRE v2026.11.17). News, strain and growth of h₂₀ against 10⁻³, 10⁻³ and 1 %, asked at both spheres:
+
+| | r = 50 | r = 30 |
+|---|---|---|
+| default settings | 1.3·10⁻⁴, 5.4·10⁻⁴, 0.15 %: met | 3.8·10⁻², 0.35, 0.011 against −0.053: not resolved |
+| both finer | 1.2·10⁻⁴, 1.9·10⁻³, 0.59 %: not resolved | 8.5·10⁻², 1.15, 0.006 against −0.337: **not met** |
+
+**The gauge wave of A = 0.1 in the puncture gauge collapses in the Einstein Toolkit too** (plan abe3a577, result 898cf136): t = 141.00 there, 142.50 in ours with BSSN, 1.75 allowed. No verdict changes and no check is added: the problem is that of the first comparison beside the toolkit. Not shown: that the exact wave collapses, or that either code is right there.
+
+On the website: other codes 2 (1 passed, 1 failed), all checks 111 in place of 110.
+
 Others by the day of the release: TO FILL.
 
 ## 6. Commands for the record
