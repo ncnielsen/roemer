@@ -118,6 +118,7 @@ Fill these in as the user decides; each one unblocks the steps that name it.
 | D103 | 25 Dec 2026 | Choosing between methods when codes differ: a score out of 100, numbers 50, theory 25, votes of ranked codes 25; a win through votes alone is undecided; the Author always decides | **decided** (user, 25 Dec 09:43: "yes"): `rule_choosing_methods.md` |
 | D104 | 25 Dec 2026 | Gravity at the faces of the cells: the mean of two cells stays the default; WENO-Z with four cells is run for long against today's default (star at rest) | **decided** (user, 25 Dec 09:43: "yes"): `rule_choosing_methods.md`, the long test |
 | D105 | 25 Dec 2026 | Order: the checks of neutron stars come before any new feature in cosmology; the comparison of the strong density waves on the paper's own grid is finished | **decided** (user, 25 Dec 15:24: "agreed") |
+| D106 | 25 Dec 2026 | The comparisons of the neutron-star merger move from 0.16 to 0.17 | **decided** (user, 25 Dec 18:05: "Yes"): 0.16 has the repairs of the star at rest and the unstable star, the black-hole repairs, the new checks and the new run-file format, aimed at 31 December to 2 January and released when its tests pass (D79). 0.17 has the mergers, and moving excision if its research succeeds; mid-January at the earliest |
 | D9 | Retire the legacy ADM evolution and Newton code, or keep them behind a feature | done (isolated) | Moved to an unpublished workspace crate `legacy` (publish = false), with the Z4c-vs-ADM cross-check and the benchmark. `solver` no longer depends on `tensor-core` | 10 Dec 2026 |
 
 ---

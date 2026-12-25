@@ -42,3 +42,4 @@ Work from simple to hard, because each step builds on the one before.
 
 ## Decided by the Author, 24 December 2026
 - "Yes to all": this plan; GR-Athena++ on iconia's processor, run as it is, nothing copied; a check that passes a blind run counts as passed, with the old failure described in the same row (D91, D92).
+- D106, 25 December: the merger of two neutron stars (Group 2, step 3) and the magnetised mergers (step 4) are for 0.17. 0.16 is not held for them.
