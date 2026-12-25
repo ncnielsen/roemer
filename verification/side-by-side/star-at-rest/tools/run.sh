@@ -1,6 +1,6 @@
 #!/bin/bash
 # The runs of PLAN.md, one after the other: run.sh FOLDER THREADS RUN... (first `gate gate-fixed`, judged by hand; then
-# C1 F1 C3 F3 C2 F2 O1 O2 P1 P2). Each: the other code on THREADS threads, ours beside it on 4. A run that has ended is not repeated.
+# C1 F1 C3 F3 C2 F2 O1 O2 P1 P2). Each: the other code on THREADS threads, ours beside it on 4, twice (the metric at the faces from two cells and from four). A run that has ended is not repeated.
 set -u
 D=$1; N=$2; shift 2
 HERE=$(cd "$(dirname "$0")" && pwd); OURS=${OURS:?the example star_side_by_side}; OTHER=${OTHER:?folder with build_match and build_cx}
@@ -18,10 +18,12 @@ for r in "$@"; do
   [ -n "$k" ] && k="$k coldk=100" # the thin gas's pressure as in the other code (PLAN.md, section 6)
   if [ -n "$k" ]; then RAYON_NUM_THREADS=4 nice -n 19 timeout 20h "$OURS" "$c/ours" $k > "$c/ours.log" 2>&1 & else true & fi
   o=$!
+  if [ -n "$k" ]; then RAYON_NUM_THREADS=4 nice -n 19 timeout 20h "$OURS" "$c/four" $k face=four_point > "$c/four.log" 2>&1 & else true & fi
+  q=$!
   last=$(ls "$c"/star.[0-9]*.rst 2>/dev/null | tail -1)
   if [ -n "$last" ]; then a=(-r "$last"); else a=(-i t.inp); fi
   (cd "$c" && OMP_NUM_THREADS=$N nice -n 19 timeout 20h "$OTHER/$b/bin/athena" "${a[@]}" mesh/num_threads=$N >> theirs.log 2>&1); e=$?
-  wait $o; f=$?
-  echo "$r theirs exit $e, ours exit $f, $(date '+%F %T')" | tee -a "$D/status"
-  [ $e = 0 ] && [ $f = 0 ] && touch "$c/done"
+  wait $o; f=$?; wait $q; g=$?
+  echo "$r theirs exit $e, ours exit $f, four cells exit $g, $(date '+%F %T')" | tee -a "$D/status"
+  [ $e = 0 ] && [ $f = 0 ] && [ $g = 0 ] && touch "$c/done"
 done

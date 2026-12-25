@@ -24,7 +24,7 @@ Fluid: MC, HLLE; atmosphere 10⁻¹⁰, reset below 100 times that, pressure of 
 | reset | when ρ falls below the threshold | when D, taken without √γ, does: ρW | next to nothing for slow gas (*corrected on 25 December: it said that D is up to twice ρ here*) |
 | pressure of the thin gas | K ρ² = 10⁻¹⁸ | 10⁻⁶ ρ = 10⁻¹⁶ (*found on 25 December*) | the surface: 3.4 % of the change of D there in the first step. To be matched before the gate |
 | Γ | 2 − 2·10⁻¹⁶ | 2 | none, once set so: see section 5 |
-| metric at the cells' faces | probably from four cells (*read off its numbers, not its source*) | mean of two | the force inside: about 1 % in the first step |
+| metric at the cells' faces | from four cells (*read off its numbers, not its source*) | mean of two; four as an option | the force inside: about 1 % in the first step. **The reason why the gate was not passed** |
 | after a failed recovery | atmosphere | density kept | the surface; none has occurred |
 | det γ̃ = 1, tr Ã = 0 | imposed at every stage | drift freely (our option `impose_algebraic_constraints` is off) | constraints |
 | one term of the Ricci tensor | the published form (found before, 66f54820) | the evolved Γ̃ | constraints |
@@ -83,6 +83,26 @@ No criterion is moved. **None of the long runs starts until the reason is known*
 **A part is named the reason** only if exchanging it alone brings all three failed numbers inside the gate's criteria. If only G4 does, the reason is both parts together; if none does, the reason is not found and the long runs stay closed. A smaller difference is reported as such, no more.
 **Prediction:** G1 is the reason. The densities part near the centre from t = 1.5 to 3.5 on, before anything from the edge can arrive there. The edge is seen in the lapse only, and G3 alone changes ρ at the centre by less than a tenth of the difference.
 A gate passed by an exchanged part does not turn this result into a pass: it stays "not passed, reason found".
+
+### Result with the spacetime fixed, and the reason (25 December, 09:05)
+**Fixed spacetime: not passed** either: ρ at the centre 0.076 % apart (0.05 allowed), its change 30 % (20 allowed). [results/gate-fixed.txt](results/gate-fixed.txt)
+
+**The reason is the metric at the cells' faces.** With `face=four_point` alone in ours, every criterion is met, in both spacetimes:
+
+| ours against theirs at t = 20 | ρ at the centre | its change | lapse at the centre |
+|---|---|---|---|
+| allowed | 5·10⁻⁴ | 0.2 | 10⁻⁴ |
+| evolved, as the gate was run (mean of two) | 1.1·10⁻³ | 0.21 | 1.5·10⁻⁴ |
+| evolved, *G1* four cells | **4.4·10⁻⁷** | **8·10⁻⁵** | **4.6·10⁻⁸** |
+| evolved, *G2* plain Sommerfeld | 1.1·10⁻³ | 0.21 | 1.4·10⁻⁴ |
+| fixed, mean of two | 7.6·10⁻⁴ | 0.30 | – |
+| fixed, *G1* four cells | **3·10⁻⁸** | **1.2·10⁻⁵** | – |
+
+So the prediction holds. The four-cell formula was derived from Taylor's series, and that the other code uses four was read off its numbers, not its source. *G3* and *G4* (the far edge) had not ended; G4 is no longer needed, G3 is reported when it has.
+**The gate stays "not passed, reason found".** What still differs with G1: the surface (ρ by 4.8·10⁻⁴ of ρ_c at r = 7.7 to 8.2, from t = 2.5 on; rest mass −2.2·10⁻⁵ in ours, −2.8·10⁻⁵ in theirs) and the lapse at the edge (−3.2·10⁻⁴ and −8·10⁻⁶).
+**It does not say that four cells are better.** Here the star's centre sinks *more* with them: −0.53 % by t = 20 against −0.41 % with the mean of two, and −0.25 % against −0.18 % with the spacetime fixed.
+
+**The long runs, amended before any of them has started.** Each of ours, F1 to C3, is made twice, with the mean of two (Roemer as it is used) and with four cells (`four`: the closest match). The criteria of section 8 are applied to each of the two. A row counts only if both give the same answer; otherwise it says "hangs on the faces".
 
 ## 7. The runs
 
