@@ -15,6 +15,8 @@
 //! gamma=2 is the Γ of the evolution alone; the star at the start is always made with 2.
 //! OUT.snap: f64, little-endian; per time t, then for each point of the octant (x slowest, z fastest; first point at
 //! h/2) ρ, p, v^x, v^y, v^z, α, χ, D: 1 + 8 m³ numbers, m = half/h.
+//! film=5 (default 0: none) writes OUT.film for pictures, at the steps of that interval: f32, little-endian; t, then for each
+//! point of the plane next to z = 0 in the octant (x slowest) ρ, v^x, v^y, v^z, α, χ: 1 + 6 m² numbers.
 //! all=1 (default 0) also writes OUT.all at the same steps, for tracing: t, then for each of the same points the
 //! whole state, the fields of `Z4cGrid` in their order, then D, S_x, S_y, S_z, τ (times √γ), ρ, v^x, v^y, v^z, p:
 //! 1 + (Z4C_FIELDS + 10) m³ numbers. With fine=0 every step up to `until` is written.
@@ -202,7 +204,7 @@ fn isentropic(fz: &mut FluidZ4c) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let out = args.first().expect("OUT").clone();
-    let known = ["h", "half", "t", "every", "fine", "until", "coarse", "courant", "bc", "kappa1", "ko", "eta", "rec", "riemann", "atm", "mode", "entropy", "ck", "sym", "recovery", "all", "gamma", "face", "coldk"];
+    let known = ["h", "half", "t", "every", "fine", "until", "coarse", "courant", "bc", "kappa1", "ko", "eta", "rec", "riemann", "atm", "mode", "entropy", "ck", "sym", "recovery", "all", "gamma", "face", "coldk", "film"];
     for a in &args[1..] {
         assert!(a.split_once('=').is_some_and(|(k, _)| known.contains(&k)), "unknown argument {a}");
     }
@@ -262,6 +264,7 @@ fn main() {
     });
     let (ftxt, fprof, fck) = (format!("{out}.txt"), format!("{out}.snap"), format!("{out}.ck"));
     let (fall, all) = (format!("{out}.all"), get("all", "0") == "1");
+    let (ffilm, film) = (format!("{out}.film"), num("film", "0"));
     let mut first = 0;
     if let Ok(b) = std::fs::read(&fck) {
         let v: Vec<f64> = b.chunks(8).map(|x| f64::from_le_bytes(x.try_into().unwrap())).collect();
@@ -283,10 +286,14 @@ fn main() {
         if all {
             std::fs::write(&fall, []).unwrap();
         }
+        if film > 0.0 {
+            std::fs::write(&ffilm, []).unwrap();
+        }
     }
     let mut txt = std::fs::OpenOptions::new().append(true).open(&ftxt).unwrap();
     let mut pf = std::fs::OpenOptions::new().append(true).open(&fprof).unwrap();
     let mut af = all.then(|| std::fs::OpenOptions::new().append(true).create(true).open(&fall).unwrap());
+    let mut ff = (film > 0.0).then(|| std::fs::OpenOptions::new().append(true).create(true).open(&ffilm).unwrap());
     if mode == "matter" {
         fz.grid.set_source(Some(std::sync::Arc::new(fz.fluid.stress_energy())));
     }
@@ -351,6 +358,15 @@ fn main() {
                 }
                 af.write_all(&v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
             }
+        }
+        if let Some(ff) = ff.as_mut().filter(|_| due(s, film) && (s > first || s == 0)) {
+            let mut v = vec![t as f32];
+            for (ix, iy) in (c..n).flat_map(|i| (c..n).map(move |j| (i, j))) {
+                let i = (ix * n + iy) * n + c;
+                let (q, z) = (&fz.fluid.q[i], &fz.grid.raw()[i * Z4C_FIELDS..(i + 1) * Z4C_FIELDS]);
+                v.extend([q[0], q[1], q[2], q[3], z[Z_ALPHA], z[Z_CHI]].map(|x| x as f32));
+            }
+            ff.write_all(&v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
         }
         if s > first && (last.elapsed().as_secs_f64() > 60.0 * ck_min || s == steps) {
             let mut v = vec![s as f64];
