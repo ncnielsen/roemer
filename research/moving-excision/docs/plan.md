@@ -11,7 +11,7 @@ be tested. Predictions and decision rules are written down before the tests they
 ## 1. The problem
 
 0.11 ships generalized harmonic (GH) in second-order form with excision of a sphere for holes at rest and slowly moving
-ones (`feat/gh-excision`, `iconia/gh-shift-term` at ceaa523) **[read]**:
+ones (`feat/gh-excision`, `iconia/gh-shift-term` at 92158f4) **[read]**:
 
 - simple excision (Alcubierre & Brügmann 2001: time derivatives copied along the outward diagonal), the excised shell
   refilled after every step by cubic extrapolation along the grid line most nearly away from the centre;
@@ -167,7 +167,7 @@ Software (through the solver's tests; CPU = GPU bit for bit; the golden set unch
 | | Piece | Accepted when |
 |---|---|---|
 | R1 | Boosted Kerr–Schild data for GH (Schwarzschild and Kerr, any velocity) and the exact solution at later times for comparison | the data satisfy the constraints to round-off; v = 0 equals the existing Kerr–Schild data bit for bit |
-| R2 | M1's mask recomputed at synchronised steps, with the surface velocity from the horizon tracker; the copy/one-sided treatment per point by the mask | the at-rest results (ceaa523's tests) unchanged bit for bit when the mask equals the sphere |
+| R2 | M1's mask recomputed at synchronised steps, with the surface velocity from the horizon tracker; the copy/one-sided treatment per point by the mask | the at-rest results (92158f4's tests) unchanged bit for bit when the mask equals the sphere |
 | R3 | The chosen fill (from gate 2) for uncovered points | P1–P3's convergence reproduced inside the solver on its scalar testbed |
 | R4 | Mask-aware prolongation and restriction; mask updates at synchronisation | a moving hole crossing a refinement boundary: constraints no larger than without the crossing |
 | R5 | M3's grow-only merger with the common-horizon finder | a head-on: no uncovered point between the common horizon's first detection and the end |

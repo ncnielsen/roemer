@@ -1,6 +1,6 @@
 # Ten checks judged against marks fixed beforehand
 
-Marks: [plan_marks.md](plan_marks.md), commit c13613f1 (23 December 2026), pushed before any result was opened. They are blind **on the judge's part only**: the
+Marks: [plan_marks.md](plan_marks.md), commit 7683d41a (23 December 2026), pushed before any result was opened. They are blind **on the judge's part only**: the
 numbers of the code had been published before. Marks were not changed afterwards; what missed them is recorded as failed.
 
 ## Verdicts
