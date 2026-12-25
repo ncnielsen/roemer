@@ -60,6 +60,8 @@ def main():
                 gw[f"r{r:g}_l{l}m0_re"] = y
                 x = f["waves"][f"r{r:g}_l{l}m0_re"][:n]
                 late = tt > r + 20
+                if late.sum() < 10:
+                    continue
                 c = float(np.dot(x[late], y[late]) / np.dot(y[late], y[late])) if late.any() else np.nan
                 rest = np.sqrt(np.sum((x - c * y)[late] ** 2) / np.sum(x[late] ** 2)) if late.any() else np.nan
                 other = ""

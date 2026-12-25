@@ -30,6 +30,16 @@ every = 4.0
 level = 3
 r0 = 1.0
 [[observe]]
+kind = "horizon"
+every = 4.0
+level = 4
+r0 = 1.0
+[[observe]]
+kind = "horizon"
+every = 4.0
+level = 5
+r0 = 1.0
+[[observe]]
 kind = "waves"
 every = 0.5
 radii = [25.0, 30.0, 35.0, 40.0, 45.0]

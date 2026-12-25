@@ -1,0 +1,51 @@
+# Head-on collision beside GR-Athena++ (../PLAN.md): two equal holes from rest, 12.74 M apart, along z.
+format = 3
+[grid]
+spacing = 2.4
+points = 81
+levels = 6
+[grid.chains]
+from = 3
+points = 33
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.0375, 0.0375, 6.4075]
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.0375, 0.0375, -6.3325]
+[gauge]
+initial = "pre-collapsed"
+[evolution]
+t_end = 180.0
+[device]
+kind = "gpu"
+[[observe]]
+kind = "track"
+every = 0.6
+[[observe]]
+kind = "horizon"
+every = 6.0
+level = 3
+r0 = 1.0
+[[observe]]
+kind = "horizon"
+every = 6.0
+level = 4
+r0 = 1.0
+[[observe]]
+kind = "horizon"
+every = 6.0
+level = 5
+r0 = 1.0
+[[observe]]
+kind = "waves"
+every = 0.6
+radii = [25.0, 30.0, 35.0, 40.0, 45.0]
+l_max = 4
+[[observe]]
+kind = "fields"
+every = 0.6
+fields = ["alpha", "chi", "K"]
+plane = "xz"
