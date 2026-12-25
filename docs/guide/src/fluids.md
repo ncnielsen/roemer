@@ -848,7 +848,8 @@ magnetic field, neutrinos, excision and the rest-mass budget, and a checkpoint r
   table, which another code evolves. `roemer` says so by name.
 - A failed recovery is reported in the same cell as on one card. The failure snapshot is the same too unless the box that fails has a
   sibling that one card would have stepped before it: then the snapshot shows a somewhat later state.
-- So far this is tested with emulated cards only; its speed on real ones has not been measured.
+- Tested on up to four NVIDIA A100 cards in one computer: no value differs from one card's, and a pair of stars ran 3.10 times as fast on
+  four cards as on one. One comparison, neutrino transport with a magnetic field on four cards, has not been completed.
 
 These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing every value with the processor:
 
