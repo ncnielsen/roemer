@@ -19,6 +19,8 @@ All notable changes are recorded here. The format follows
 
 ### Added
 - `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.
+- **`tools/fuka-export` writes a single black hole of FUKA 3.0** at points outside its excision sphere; points inside get a flag and no value. `roemer` cannot read the file yet. The export of a binary of neutron stars is
+  the same to the bit.
 
 ## [0.15.0] — 2026-12-25
 

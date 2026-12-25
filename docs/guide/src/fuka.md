@@ -147,6 +147,9 @@ version from FUKA's headers and writes it into the values.
 
 `fuka-export` links FUKA (GPL); the software itself stays independent of it.
 
+**A single black hole** (FUKA 3.0's `codes/FUKA/BH`, files `BH_TOTAL_BC.*`): `fuka-export` recognises it and writes the lapse, the shift, the metric and the curvature at the points outside the excision sphere, and for each point
+inside it a flag and no value. The format is described in `tools/fuka-export/single_hole.cpp`; `check_single_hole.py` beside it checks an export against Einstein's equations. **`roemer` cannot read this file yet.**
+
 ## A run file
 
 ```toml
