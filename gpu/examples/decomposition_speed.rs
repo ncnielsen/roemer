@@ -9,6 +9,7 @@
 //! |---|---|
 //! | `--layout R1`, `A`, `B` | R1 at M/32; the same with 3 more levels; at M/64 with 2 more (`tiny`: to try the program) |
 //! | `--layout C2` | one hole at M/256 whose finest box holds the horizon at first (`C2tiny`: to try the program) |
+//! | `--layout D` | a pair at M/256, each horizon in a finest box of its own until the boxes merge (`Dtiny`: to try the program) |
 //! | `--phases all`, `0,2` | phases by their number of merged levels |
 //! | `--paths one,blocks` | one card's tree; the tree in blocks (default: both, the first only with one card) |
 //! | `--cards 1` | cards for the blocks |
@@ -525,7 +526,7 @@ mod tests {
     /// The boxes' sizes are those of `benchmarks/tools/domain_decomposition_model.py`, and the tree takes them as they are.
     #[test]
     fn boxes_are_those_of_the_calculation() {
-        for (layout, merged_side) in LAYOUTS.iter().zip([97, 97, 193, 45, 0, 0]) {
+        for (layout, merged_side) in LAYOUTS.iter().filter(|l| l.sizes.is_empty()).zip([97, 97, 193, 45, 0, 0]) {
             for merged in 0..layout.phases() {
                 let (boxes, _) = layout.boxes(merged);
                 let sides: Vec<Vec<usize>> = boxes.iter().map(|l| l.iter().map(|c| c.n).collect()).collect();
@@ -533,6 +534,11 @@ mod tests {
                 assert_eq!(sides, expected, "{} with {merged} merged levels", layout.name);
             }
         }
+        // D: boxes of different sizes
+        let sides = |merged: usize| -> Vec<Vec<usize>> { LAYOUTS[6].boxes(merged).0.iter().map(|l| l.iter().map(|c| c.n).collect()).collect() };
+        let trunk = || vec![vec![161]; 4];
+        assert_eq!(sides(0), [trunk(), [89, 89, 117, 201, 353].map(|n| vec![n; 2]).to_vec()].concat());
+        assert_eq!(sides(2), [trunk(), vec![vec![193], vec![193], vec![117; 2], vec![201; 2], vec![353; 2]]].concat());
         // each box lies in one of the level above, with the margin `RefinedTree::new` wants, on its grid, and meets no other
         for (layout, merged) in LAYOUTS.iter().flat_map(|l| (0..l.phases()).map(move |m| (l, m))) {
             for pair in layout.boxes(merged).0.windows(2) {
@@ -562,6 +568,25 @@ mod tests {
             assert_eq!(b.h, finest);
             assert!(1.3 * 0.5 + 4.0 * b.h < b.half_width());
         }
+    }
+
+    /// D: 127 to 138 million points until the boxes of level 6 merge, the finest spacing 1/256, and each finest box holds its hole's horizon at t = 0.
+    #[test]
+    fn the_finest_boxes_of_the_pair_hold_their_horizons() {
+        let points = |merged: usize| LAYOUTS[6].boxes(merged).0.iter().flatten().map(|b| b.n.pow(3)).sum::<usize>();
+        println!("{:?}", (0..6).map(points).collect::<Vec<_>>());
+        assert!((126_000_000..128_000_000).contains(&points(0)) && (137_000_000..139_000_000).contains(&points(2)));
+        for layout in &LAYOUTS[6..] {
+            let (boxes, holes) = layout.boxes(0);
+            for (b, x) in boxes[layout.levels - 1].iter().zip(&holes) {
+                assert!(1.3 * 0.25 + 4.0 * b.h + (b.origin[0] - x[0]).abs() <= b.half_width() + 1e-12);
+            }
+        }
+        assert_eq!(LAYOUTS[6].boxes(0).0[8][0].h, 1.0 / 256.0);
+        let (boxes, holes) = LAYOUTS[7].boxes(0);
+        let h = horizon(&tree(&boxes, &holes).unwrap(), &holes).unwrap();
+        assert_eq!((h.level, h.spacing), (5, 1.0 / 16.0));
+        assert!((h.mass / 0.5 - 1.0).abs() < 0.1, "{}", h.mass);
     }
 
     /// The horizon of a hole of mass 1 at rest at t = 0: radius 1/2, irreducible mass 1, no spin; found in the finest box.
