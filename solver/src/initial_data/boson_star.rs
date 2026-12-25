@@ -31,6 +31,8 @@
 
 #![allow(clippy::needless_range_loop)] // index loops in the tensors' notation (and the CUDA's order)
 
+mod relax;
+
 use crate::fields::complex_scalar::{ComplexScalarField, Potential, CS_FIELDS};
 use crate::mesh::refinement_tree::RefinedTree;
 use crate::spacetime::z4c::Z4C_FIELDS;
@@ -128,6 +130,56 @@ fn shoot(a_ctr: f64, w: f64, pot: &Potential, o: &SolveOptions) -> (i32, Vec<[f6
     (0, prof)
 }
 
+/// What shooting found: the frequency (Φ(0) = 0), the profile, and the index up to which it can be used.
+struct Shot {
+    w: f64,
+    profile: Vec<[f64; 5]>,
+    matched: usize,
+}
+
+/// A star whose field falls below this part of its central value before the shooting solutions separate is taken from shooting.
+const REACHED: f64 = 1e-4;
+
+/// Bisection on ω for the ground state of central amplitude `a_ctr`.
+fn shooting(pot: &Potential, a_ctr: f64, o: &SolveOptions) -> Result<Shot, String> {
+    let mut lo = 0.0;
+    let mut hi = 1.0;
+    let mut guard = 0;
+    while shoot(a_ctr, hi, pot, o).0 != -1 {
+        hi *= 2.0;
+        guard += 1;
+        if guard > 30 {
+            return Err("no frequency bracket found".into());
+        }
+    }
+    for _ in 0..200 {
+        let mid = 0.5 * (lo + hi);
+        if mid <= lo || mid >= hi {
+            break;
+        }
+        match shoot(a_ctr, mid, pot, o).0 {
+            -1 => hi = mid,
+            1 => lo = mid,
+            _ => {
+                lo = mid;
+                break;
+            }
+        }
+    }
+    let (_, plo) = shoot(a_ctr, lo, pot, o);
+    let (_, phi_) = shoot(a_ctr, hi, pot, o);
+    // the radius where the two bracketing solutions separate: beyond it, the asymptotic form
+    let mut km = plo.len().min(phi_.len()) - 1;
+    for k in 1..plo.len().min(phi_.len()) {
+        if (plo[k][2] - phi_[k][2]).abs() > 1e-6 * plo[k][2] {
+            km = k;
+            break;
+        }
+    }
+    km = km.saturating_sub(km / 20).max(4);
+    Ok(Shot { w: lo, profile: plo, matched: km })
+}
+
 /// Cubic Lagrange interpolation of `col(k)` on a uniform grid of spacing `d` (k ≥ 0), with parity `even` across 0.
 fn lagrange(x: f64, d: f64, len: usize, even: bool, col: impl Fn(usize) -> f64) -> f64 {
     let s = x / d;
@@ -154,55 +206,77 @@ fn lagrange(x: f64, d: f64, len: usize, even: bool, col: impl Fn(usize) -> f64) 
 }
 
 impl BosonStar {
-    /// Solve for the ground state of central amplitude `a_ctr`.
+    /// Solve for the ground state of central amplitude `a_ctr`. Several stars can share one central amplitude (solitonic potential, small σ₀): this is the
+    /// first of [`BosonStar::solve_all`].
+    ///
+    /// Every star is solved a second time, by relaxation with twice the step, and returned only if frequency, mass and boson number agree to 10⁻⁵.
     /// An error is a [`crate::Error::InitialData`].
     pub fn solve(potential: Potential, a_ctr: f64, o: SolveOptions) -> crate::Result<Self> {
-        Self::solve_s(potential, a_ctr, o).map_err(crate::Error::initial_data)
+        Self::solve_s(potential, a_ctr, o, 1).map(|mut s| s.swap_remove(0)).map_err(|e| crate::Error::initial_data(format!("boson star of central amplitude {a_ctr}: {e}")))
     }
 
-    fn solve_s(potential: Potential, a_ctr: f64, o: SolveOptions) -> Result<Self, String> {
+    /// All ground states of central amplitude `a_ctr` (at least one), in the order in which the family of stars reaches them from small amplitudes on.
+    /// The family is followed until its central amplitude is 1.2 `a_ctr`; if that fails, the error says how far it got. With the other two potentials there
+    /// is one star.
+    pub fn solve_all(potential: Potential, a_ctr: f64, o: SolveOptions) -> crate::Result<Vec<Self>> {
+        Self::solve_s(potential, a_ctr, o, usize::MAX).map_err(|e| crate::Error::initial_data(format!("boson star of central amplitude {a_ctr}: {e}")))
+    }
+
+    fn solve_s(potential: Potential, a_ctr: f64, o: SolveOptions, most: usize) -> Result<Vec<Self>, String> {
         if !(a_ctr > 0.0 && a_ctr.is_finite()) {
-            return Err(format!("boson star: central amplitude {a_ctr} must be positive"));
+            return Err("the central amplitude must be positive".into());
         }
-        let mut lo = 0.0;
-        let mut hi = 1.0;
-        let mut guard = 0;
-        while shoot(a_ctr, hi, &potential, &o).0 != -1 {
-            hi *= 2.0;
-            guard += 1;
-            if guard > 30 {
-                return Err("boson star: no frequency bracket found".into());
-            }
+        if !(o.dr > 0.0 && o.dr <= 0.05) {
+            return Err(format!("the radial step dr = {} must be positive and at most 0.05", o.dr));
         }
-        for _ in 0..200 {
-            let mid = 0.5 * (lo + hi);
-            if mid <= lo || mid >= hi {
-                break;
-            }
-            match shoot(a_ctr, mid, &potential, &o).0 {
-                -1 => hi = mid,
-                1 => lo = mid,
-                _ => {
-                    lo = mid;
-                    break;
+        if most == 1 || !matches!(potential, Potential::Solitonic { .. }) {
+            // shooting is enough if it got into the field's tail; if it nearly did, relaxation starts from it
+            if let Ok(mut s) = shooting(&potential, a_ctr, &o) {
+                let reached = s.profile[s.matched][2] / a_ctr;
+                s.profile.truncate(s.matched + 1);
+                if reached < REACHED {
+                    return Ok(vec![Self::checked(potential, a_ctr, o, s.w, s.profile)?]);
+                }
+                if reached < 0.05 {
+                    if let Some(p) = relax::again(&potential, s.w, &s.profile, o.dr, o.dr) {
+                        let (w, inner) = p.unrolled(&potential);
+                        return Ok(vec![Self::checked(potential, a_ctr, o, w, inner)?]);
+                    }
                 }
             }
         }
-        let (_, plo) = shoot(a_ctr, lo, &potential, &o);
-        let (_, phi_) = shoot(a_ctr, hi, &potential, &o);
-        // the radius where the two bracketing solutions separate: beyond it, the asymptotic form
-        let mut km = plo.len().min(phi_.len()) - 1;
-        for k in 1..plo.len().min(phi_.len()) {
-            if (plo[k][2] - phi_[k][2]).abs() > 1e-6 * plo[k][2] {
-                km = k;
-                break;
-            }
+        let found = relax::stars(&potential, a_ctr, &o, most)?;
+        found
+            .iter()
+            .map(|p| {
+                let (w, inner) = p.unrolled(&potential);
+                Self::checked(potential, a_ctr, o, w, inner)
+            })
+            .collect()
+    }
+
+    /// The star, if solving it again by relaxation with twice the step gives the same one.
+    fn checked(potential: Potential, a_ctr: f64, o: SolveOptions, w: f64, inner: Vec<[f64; 5]>) -> Result<Self, String> {
+        let twice = SolveOptions { dr: 2.0 * o.dr, ..o };
+        let Some(p) = relax::again(&potential, w, &inner, o.dr, twice.dr) else {
+            return Err("no star was found: a second solution, by relaxation with twice the radial step, did not converge to a star without nodes. Try a smaller dr or another central amplitude".into());
+        };
+        let (w2, inner2) = p.unrolled(&potential);
+        let other = Self::from_inner(potential, a_ctr, twice, w2, inner2)?;
+        let star = Self::from_inner(potential, a_ctr, o, w, inner)?;
+        let change = [(star.omega, other.omega), (star.mass, other.mass), (star.number, other.number)].iter().fold(0.0f64, |s, (a, b)| s.max((b / a - 1.0).abs()));
+        if !(change < 1e-5) {
+            return Err(format!("no star was found: with twice the radial step the solution changes by {change:.1e} of its value (allowed: 1e-5). Try a smaller dr or another central amplitude"));
         }
-        km = km.saturating_sub(km / 20).max(4);
-        let w_c = lo;
+        Ok(star)
+    }
+
+    /// The star from its frequency and profile (Φ(0) = 0) up to where the field is small: the exponential tail, the outputs and the isotropic tables.
+    fn from_inner(potential: Potential, a_ctr: f64, o: SolveOptions, w_c: f64, plo: Vec<[f64; 5]>) -> Result<Self, String> {
+        let km = plo.len() - 1;
         let we_m = w_c * w_c * (-2.0 * plo[km][1]).exp();
         if we_m >= 1.0 {
-            return Err(format!("boson star: ω² e^(−2Φ) = {we_m} ≥ 1 at the matching radius: no bound state"));
+            return Err(format!("ω² e^(−2Φ) = {we_m} ≥ 1 at the matching radius: no bound state"));
         }
         let kappa = (potential.eval(0.0).1 - we_m).sqrt();
         let r_m = km as f64 * o.dr;
@@ -213,7 +287,7 @@ impl BosonStar {
         };
         // continue m, Φ, ln f with the asymptotic field out to where it is negligible
         let r_out = r_m + (40.0 / kappa).max(2.0 * r_m).min(o.r_max);
-        let mut areal: Vec<[f64; 5]> = plo[..=km].to_vec();
+        let mut areal = plo.clone();
         let n_out = ((r_out - r_m) / o.dr).ceil() as usize;
         let mut y = plo[km];
         for k in 0..n_out {

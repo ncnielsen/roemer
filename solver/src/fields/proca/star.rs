@@ -170,6 +170,41 @@ fn lagrange(x: f64, d: f64, len: usize, even: bool, col: impl Fn(usize) -> f64) 
 
 const SQRT_4PI: f64 = 3.5449077018110318;
 
+/// Shooting has found a star only if the scalar potential falls below this part of its central value before the bracketing solutions separate.
+const REACHED: f64 = 1e-3;
+/// Largest relative violation of the virial relation.
+const VIRIAL: f64 = 1e-4;
+
+/// Bisection between a frequency that is too low and one that is too high: the frequency, the profile, and the index up to which it can be used.
+fn bisect(f0: f64, mut lo: f64, mut hi: f64, o: &SolveOptions) -> (f64, Vec<[f64; 5]>, usize) {
+    for _ in 0..200 {
+        let mid = 0.5 * (lo + hi);
+        if mid <= lo || mid >= hi {
+            break;
+        }
+        match shoot(f0, mid, o).0 {
+            1 => lo = mid,
+            -1 => hi = mid,
+            _ => {
+                lo = mid;
+                break;
+            }
+        }
+    }
+    let (_, plo) = shoot(f0, lo, o);
+    let (_, phi_) = shoot(f0, hi, o);
+    // where the bracketing solutions separate (P is nodeless): beyond it, the asymptotic form
+    let len = plo.len().min(phi_.len());
+    let mut km = len - 1;
+    for k in 1..len {
+        if (plo[k][3] - phi_[k][3]).abs() > 1e-6 * plo[k][3].abs() {
+            km = k;
+            break;
+        }
+    }
+    (lo, plo, km.saturating_sub(km / 20).max(4))
+}
+
 impl ProcaStar {
     /// Solve for the fundamental star of central scalar potential `phi_c` (physical units).
     /// An error is a [`crate::Error::InitialData`].
@@ -182,54 +217,65 @@ impl ProcaStar {
             return Err(format!("Proca star: central potential {phi_c} must be positive"));
         }
         let f0 = phi_c * SQRT_4PI;
-        // bracket: scan upward from a low frequency to the first change of the classification
+        // bracket: scan upward from a low frequency to a change of the classification
         let mut lo = 0.3;
         if shoot(f0, lo, &o).0 != 1 {
             return Err(format!("Proca star: Φ_c = {phi_c}: no frequency bracket (low end)"));
         }
         let mut hi = lo;
-        let mut found = false;
         // steps of 1 % (the frequency in the gauge σ₀ = 1 is ω σ_∞/σ₀, large for compact stars)
         while hi < 1e3 {
             hi *= 1.01;
-            match shoot(f0, hi, &o).0 {
-                1 => lo = hi,
-                _ => {
-                    found = true;
-                    break;
-                }
+            if shoot(f0, hi, &o).0 == 1 {
+                lo = hi;
+                continue;
+            }
+            // The classification can also change where there is no star: far below its frequency the metric of a shooting solution can degenerate, which
+            // reads as "too high". The solutions then separate where the field is still large, and the scan goes on.
+            let (w, profile, km) = bisect(f0, lo, hi, &o);
+            if profile[km][2].abs() < REACHED * f0 {
+                let star = Self::from_inner(phi_c, o, w, profile, km)?;
+                return star.checked();
             }
         }
-        if !found {
-            return Err(format!("Proca star: Φ_c = {phi_c}: no frequency bracket"));
+        Err(format!("Proca star: Φ_c = {phi_c}: no star was found. Try a smaller dr or another central potential"))
+    }
+
+    /// The star, if it has the ground state's nodes (one of f, none of g) and fulfils the virial relation of Brito et al. 2016,
+    /// ∫ r² σ [g² − f² (4N − 1)/(σ² N²) − (ωg − f′)²/σ²] dr = 0, which the shooting does not use.
+    fn checked(self) -> Result<Self, String> {
+        let virial = self.virial();
+        let nodes = |c: usize| self.areal[1..].windows(2).filter(|w| w[0][c] * w[1][c] < 0.0).count();
+        if !(virial < VIRIAL) || nodes(2) != 1 || nodes(3) != 0 {
+            return Err(format!(
+                "Proca star: Φ_c = {}: no star was found: the solution violates the virial relation by {virial:.1e} (allowed: {VIRIAL:.0e}), with {} nodes of the scalar and {} of the vector potential (a star has 1 and 0). \
+                 Try a smaller dr or another central potential",
+                self.phi_c,
+                nodes(2),
+                nodes(3)
+            ));
         }
-        for _ in 0..200 {
-            let mid = 0.5 * (lo + hi);
-            if mid <= lo || mid >= hi {
-                break;
-            }
-            match shoot(f0, mid, &o).0 {
-                1 => lo = mid,
-                -1 => hi = mid,
-                _ => {
-                    lo = mid;
-                    break;
-                }
-            }
+        Ok(self)
+    }
+
+    /// Violation of the virial relation, relative to the sum of its terms' magnitudes.
+    fn virial(&self) -> f64 {
+        let (mut sum, mut scale) = (0.0, 0.0);
+        for (k, row) in self.areal.iter().enumerate().skip(1) {
+            let r = k as f64 * self.dr;
+            let [m, s, f, g, fp, _, _] = *row;
+            let n = 1.0 - 2.0 * m / r;
+            let a = g * g - f * f * (4.0 * n - 1.0) / (s * s * n * n);
+            let b = (self.omega * g - fp) * (self.omega * g - fp) / (s * s);
+            let simpson = if k % 2 == 1 { 4.0 } else { 2.0 };
+            sum += simpson * r * r * s * (a - b);
+            scale += simpson * r * r * s * (a.abs() + b);
         }
-        let (_, plo) = shoot(f0, lo, &o);
-        let (_, phi_) = shoot(f0, hi, &o);
-        // where the bracketing solutions separate (P is nodeless): beyond it, the asymptotic form
-        let len = plo.len().min(phi_.len());
-        let mut km = len - 1;
-        for k in 1..len {
-            if (plo[k][3] - phi_[k][3]).abs() > 1e-6 * plo[k][3].abs() {
-                km = k;
-                break;
-            }
-        }
-        km = km.saturating_sub(km / 20).max(4);
-        let w = lo;
+        (sum / scale).abs()
+    }
+
+    /// The star from its frequency and profile (σ(0) = 1) up to index `km`: the exponential tail, the outputs and the isotropic tables.
+    fn from_inner(phi_c: f64, o: SolveOptions, w: f64, plo: Vec<[f64; 5]>, km: usize) -> Result<Self, String> {
         let r_m = km as f64 * o.dr;
         let ym = plo[km];
         let nm = 1.0 - 2.0 * ym[0] / r_m;
@@ -391,7 +437,7 @@ impl ProcaStar {
         loop {
             hi *= 1.25;
             if hi > 5.0 {
-                return Err(format!("Proca star: no star of frequency {omega} on the first branch"));
+                return Err(format!("Proca star: no star of frequency {omega} on the first branch (its smallest frequency is about 0.814)"));
             }
             let s = Self::solve(hi, o)?;
             if s.omega < omega {
@@ -414,7 +460,10 @@ impl ProcaStar {
                 break;
             }
         }
-        Ok(best.unwrap())
+        match best {
+            Some(s) if (s.omega - omega).abs() < 1e-9 => Ok(s),
+            _ => Err(format!("Proca star: no star of frequency {omega} on the first branch (its smallest frequency is about 0.814)")),
+        }
     }
 
     /// Isotropic profile at radius R: [f, df/dR, A_R, dA_R/dR, α, dα/dR, ψ, dψ/dR]; Schwarzschild (and the fields'
@@ -789,7 +838,7 @@ impl ProcaStarSpec {
                 (false, true) => {
                     let w = num(t, &sec, "frequency", None)?;
                     if !(w > 0.8 && w < 1.0) {
-                        return Err(format!("[[{sec}]] frequency = {w}: fundamental Proca stars have 0.81 < ω < 1 (Brito et al. 2016); use 0.8 < ω < 1"));
+                        return Err(format!("[[{sec}]] frequency = {w}: fundamental Proca stars have 0.81 < ω < 1 (Brito et al. 2016); use 0.814 to 0.983"));
                     }
                     StarChoice::Frequency(w)
                 }
