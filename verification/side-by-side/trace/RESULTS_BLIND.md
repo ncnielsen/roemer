@@ -1,6 +1,6 @@
 # The blind proof: results
 
-24 December 2026, on the laptop's processor, 90 seconds, run once at commit 06666c40. Criteria: [PLAN_BLIND.md](PLAN_BLIND.md). Every draw and check: [blind.json](blind.json).
+24 December 2026, on the laptop's processor, 90 seconds, run once at commit 5f8bf6cc. Criteria: [PLAN_BLIND.md](PLAN_BLIND.md). Every draw and check: [blind.json](blind.json).
 
 **In short, for the Author.** **Passed: 31 of 31 pairs.** Draws from the operating system, sealed until the tracer had answered. With this the tracer may be tried on another code. The first proof stays on record as not passed.
 

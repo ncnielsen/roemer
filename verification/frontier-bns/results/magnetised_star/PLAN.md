@@ -110,7 +110,7 @@ else as in the check.
 - Small test (`fluid_tree/outer_boundary_tests.rs`): gas at rest, no field, A a gradient. Both boundaries make a field out of nothing; a boundary that keeps A's normal component constant keeps it at round-off.
   Added as `a_outer = "gradient"`; the default is unchanged.
 - **Y** (new): B at h = 0.5 with `a_outer = "gradient"`. Prediction: no growth to t = 560, and energy outside below X's.
-- The two card runs of amendment 3 are granted (commit ac2b7655) and are judged by its rule. The 1 B runs' files are not on this machine: the differences use the READMEs' numbers.
+- The two card runs of amendment 3 are granted (commit e64eb170) and are judged by its rule. The 1 B runs' files are not on this machine: the differences use the READMEs' numbers.
 - **Dropped for time** (the shared processor gives about a third of the speed assumed): A at h = 0.25, C, D. Their question, whether the diffusion alone converges, goes to
   the two card runs, on the check's own grids. So the decision's conditions on A at h = 0.25 are judged from the card pair and the READMEs' 1 B numbers: work(0.25) = loss(1 B) − loss(B/100). A at h = 0.35 stays: it is the only
   *direct* measurement of the work at the check's field and time.

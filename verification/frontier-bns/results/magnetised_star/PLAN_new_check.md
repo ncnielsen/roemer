@@ -17,7 +17,7 @@ The card run waits behind the release tests, the queue already standing and the 
 
 1. **The scheme's own loss, on the check's grids.** The field 100 times weaker (B/100), so that its work on the star, ∝ B², is 10⁴ times smaller as
    a fraction and a loss of zero is the right answer. The new run is `emag_star_fine.toml` with two keys changed (`e_mag`, `t_end`), with the
-   binary that made the pair at 0.25 and 0.15 (ac2b7655), so that the spacing is the only difference.
+   binary that made the pair at 0.25 and 0.15 (e64eb170), so that the spacing is the only difference.
 2. **The force, at full strength (1 B).** Run A (the check's star and field, one level, fixed spacetime, `magnetised_star::experiment`), new at h = 0.20, half-width 8.4 (85³ points,
    active to 7.6; the star ends at 7.05), otherwise the program (ems5) and settings of A at 0.25. The work is integrated from an independently computed J × B; loss − work must vanish with the
    spacing. A wrong force, or a wrong exchange of energy, leaves a rest that does not.

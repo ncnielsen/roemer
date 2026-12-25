@@ -6,7 +6,7 @@
 
 ## 0. After the seal: the method was that of Shu and Osher
 
-**Looked at after the answer was known; the second hidden trial stays missed.** What each method of order 3 leaves of the difference ([look_hidden2_forms.txt](look_hidden2_forms.txt); criteria 5648f2be):
+**Looked at after the answer was known; the second hidden trial stays missed.** What each method of order 3 leaves of the difference ([look_hidden2_forms.txt](look_hidden2_forms.txt); criteria bef89304):
 
 | Method | mean | largest | |
 |---|---|---|---|
@@ -19,7 +19,7 @@ Exactly one is within the limits, so by the plan this was the reason. That the o
 
 ## 1. The proof on our own plants: **passed, 49 of 49**
 
-Tool, rule and criteria frozen in 55ce4d1c; sealed draws of the operating system, run once. Every case: [parts_forms.json](parts_forms.json). SHA-256 of the draws `04f243a7f7c2fe47847f071ba6c693d8ea48d60a6ddb2868787145a084c85d53`, of the answers `8cd4aa31342ee746ef3e9c627ba1695c91ab5d84da92017d8ee5777ff0dc8451`. **No wrong name.**
+Tool, rule and criteria frozen in cb09a5aa; sealed draws of the operating system, run once. Every case: [parts_forms.json](parts_forms.json). SHA-256 of the draws `04f243a7f7c2fe47847f071ba6c693d8ea48d60a6ddb2868787145a084c85d53`, of the answers `8cd4aa31342ee746ef3e9c627ba1695c91ab5d84da92017d8ee5777ff0dc8451`. **No wrong name.**
 
 | Planted | Met | |
 |---|---|---|
