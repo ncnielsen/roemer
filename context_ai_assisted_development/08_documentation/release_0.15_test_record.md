@@ -1,9 +1,12 @@
 # Release 0.15.0: draft of the test record
 
-Drafted on 24 December 2026, before any full suite of 0.15 had been recorded. **Every `TO FILL` is a number that does not exist yet.** Nothing here is a result unless it says where it is recorded.
+Drafted on 24 December 2026, before any full suite of 0.15 had been recorded; brought up to date on 25 December at 02:00. **Every `TO FILL` is a number that does not exist yet.** Nothing here is a result unless it says where it is recorded.
 The record itself is `benchmarks/release_records/0.15.0.json`. `benchmarks/tools/release_record.py` makes it from the suites' logs; it is not written by hand, and there is no file with empty numbers, because the check and the website would read it as a record.
 
-The two processor suites run on the release commit: TO FILL. The suites on the cards ran on the candidate 71238d3d; between the two only version numbers, texts, one new tool and two repaired tests differ. The candidate's own processor suite had one failure,
+The release comes from `release/0.15.0-core`. The two processor suites run on b13a2212: TO FILL. The suites on the cards ran on earlier commits: on the RTX 4090 the candidate 71238d3d, on the RX 9070 XT c144b06e.
+Compared on 25 December without comments (`.rs` and `.cu` of `solver/`, `gpu/`, `roemer/` and `python/`): **no line that computes a result differs between either of them and b13a2212.** What differs: version numbers, two repaired tests, a new example, the extensions that a program is built with, the message for old run files, and names in tests.
+**The first processor suite of the final files was not green:** it found that two records of one run file, added on 24 December, were missing (`migration_refined_h015.toml` in `solver/tests/golden/identity_v1.txt` and `identity_v2.txt`). They have been recorded since (065cca1e), and the suite runs again.
+The candidate's own processor suite had one failure,
 a test that did not skip itself on a computer without a card (repaired in 2669d90d); its numbers do not go into the record. If a fault is mended after a suite, that suite and every later one run again.
 
 ## 1. The suites
@@ -13,14 +16,19 @@ a test that did not skip itself on a computer without a card (repaired in 2669d9
 | Processor suite | `cargo test --release --workspace --exclude numerical-relativity-python` | Ryzen 9 7950X3D, TO FILL threads | 810 / 0 / 68 | TO FILL |
 | GPU suite, emulated | `cargo test --release -p numerical-relativity-gpu --features emulate` | the same | 157 / 0 / 5 | TO FILL |
 | **New:** GPU suite, emulated, with the address checker | `tools/memory-check.sh FOLDER COMMIT`; this run with the script it was made from | Ryzen 9 7950X3D, 5 tests at once | – | 363 / 0 / not counted; 24 December, on 25378b9a with the repair of 0c467cbc. Not on the release commit |
-| GPU suite on the card | `cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | RTX 4090 | 127 / 0 / 0 | TO FILL |
+| GPU suite on the card | `cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | RTX 4090 | 127 / 0 / 0 | TO FILL; run in three parts, see below |
 | Golden runs on the card (public name: regression tests) | `cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | 22 / 0 / 0 | 23 passed, 0 failed (24 December, 71238d3d); time TO FILL |
 | Run files on both devices | `cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1` | RTX 4090 | 6 / 0 / 0 | 6 passed, 0 failed (24 December, 71238d3d); time TO FILL |
 | **New:** Options on the card | `cargo test --release -p numerical-relativity-gpu --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1` | RTX 4090 | – | 24 December, 71238d3d: constraints and Ricci term 19 passed; χ floor 1 passed; dissipation's weight 2 passed, **10 failed**, see below. That file runs again with the repaired test: TO FILL |
 | Release integration test | `benchmarks/regression/run.sh` | RTX 4090 | 37 of 37 quantities | 24 December: 34 of 37, the three of section 2 outside their predictions, nothing recorded; after the decision TO FILL |
-| Python packages | `python -m pytest python/tests` | laptop | 17 / 0 / 0 | TO FILL |
-| GPU suite on an AMD card | `gpu/amd/test_day.sh` | RX 9070 XT | 156 / 0 / 0 | TO FILL |
+| Python packages | `python -m pytest python/tests` | laptop | 17 / 0 / 0 | TO FILL. Before the packages were built: 20 / 0 / 0 with the module built from the source (24 December) |
+| GPU suite on an AMD card | all test programs of the GPU crate; then each left-out test by itself | RX 9070 XT | 156 / 0 / 0 | **377 / 0 / 0** on c144b06e: 343 in the suite (24 December, 16:19 to 18:38), and the 34 it leaves out, one after another (22:23 to 00:17) |
+| **New:** long tests of the processor | those that the processor suite leaves out and that a merge needs | Ryzen 9 7950X3D | – | 22 of 22 passed (71238d3d, done on 24 December at 21:03) |
 
+- **The GPU suite on the RTX 4090 ran in three parts,** because its first run was stopped on 24 December at 21:15 after 74 passed tests. The second part ran the tests one after another. In the third, from 21:51 on, 146 tests ran four at a time and then 43, which measure a time or need the card to themselves, one after another.
+  A test that failed in company is repeated by itself, and both results are noted.
+- **For five minutes the card was not free:** from 21:20:16 to 21:25:42 on 24 December the run of a neutron-star merger stood beside one test, `gpu_ram_expansion_run_file_matches_cpu`. It compares values with the processor's and measures no time. It passed and was not repeated.
+- **What the 377 on the RX 9070 XT do not show:** one run on several AMD cards. The program does not offer it with HIP, so the parts of the tests that need a second card skip themselves there, and the tests count as passed.
 - Set `NR_REQUIRE_GPU=1` for every suite on a card: without it a test that finds no card passes.
 - **Before the "GPU suite on the card":** `--include-ignored` also takes the ignored tests that are new in 0.15. Read their list first (`-- --list --ignored`); some are measuring programs, not tests, and `star::tests::cost::cost_of_matter` ends as failed when a
   mark of `plan_stars_many_gpus.md`, section 17, is missed. Decide beforehand which are left out, and write that into the command.
@@ -37,15 +45,16 @@ a test that did not skip itself on a computer without a card (repaired in 2669d9
 
 | Quantity | Reference of 0.14 | Predicted for 0.15 | Allowed | Measured |
 |---|---|---|---|---|
-| `r1` E_rad | 0.034142 | 0.034341 | 0.2 % | 0.033572 (−2.2 %): outside the prediction; the Author decides |
-| `r1` J_z_rad | 0.24593 | 0.24590 | 0.2 % | 0.24139 (−1.8 %): outside the prediction; the Author decides |
-| `headon` E_rad_r10 | 1.5941e-4 | 1.0790e-4 | 3 % | 1.1330e-4 (+5.0 %): outside the prediction; the Author decides |
+| `r1` E_rad | 0.034142 | 0.034341 | 0.2 % | 0.033572 (−2.2 %): outside the prediction |
+| `r1` J_z_rad | 0.24593 | 0.24590 | 0.2 % | 0.24139 (−1.8 %): outside the prediction |
+| `headon` E_rad_r10 | 1.5941e-4 | 1.0790e-4 | 3 % | 1.1330e-4 (+5.0 %): outside the prediction |
 
 - The first run on the RTX 4090 therefore reports failures for the quantities whose old reference it no longer meets. That run decides: inside the prediction, record the new value and take the two keys out; outside, record nothing and ask the Author.
 - **24 December 2026, the first run: the other 34 quantities meet their references; these three lie outside their predictions. Nothing is recorded.**
   - *Cause for `r1`:* the prediction took the metric on the spheres from the formula in isotropic coordinates, (1 + M/2r)⁴. In the evolved gauge its angular part is smaller: 1.066 to 1.055 at r = 30 (t = 90 to 230) instead of 1.069, 1.038 at r = 50 instead of 1.041, read from the CCE spheres of the same run.
     The spacetime is that of 0.14 to the last bit (horizon, tracks, constraints, CCE sphere at r = 30). The record of 0.14 divided by the measured angular metric (r = 40 interpolated) gives E_rad 0.033509 and J_z_rad 0.23946 to t = 320; 0.15 itself gives 0.033502 and 0.23954.
-  - *Cause for `headon`:* not shown; the same run with the metric on r = 10 is queued.
+  - *Cause for `headon`:* TO FILL. The same run with the metric on r = 10 decides, by a rule fixed before it: the record of 0.14, divided by the measured angular metric, within 1 % of 1.13296e-4, and an unchanged spacetime.
+  - **The Author's decision (D100, 24 December, 18:26):** if that run explains the third number, all three are recorded; if not, the release waits.
 - After recording, run once more without recording. **The log of that second run goes into the record.** The other 34 quantities must meet their references in both runs.
 - Quantities within tolerance in the recorded run: TO FILL of 37.
 
@@ -112,7 +121,7 @@ $R check 0.15.0
 
 ## 7. Version numbers and open places in the texts
 
-**Raised on `release/0.15.0`:** `Cargo.toml` (workspace), `Cargo.lock` (our six crates); the dependencies in `gpu/`, `roemer/` and `python/` `Cargo.toml`, and `python/`'s own version;
+**Raised on the release branch:** `Cargo.toml` (workspace), `Cargo.lock` (our four crates); the dependencies in `gpu/`, `roemer/` and `python/` `Cargo.toml`, and `python/`'s own version;
 `packaging/pypi-roemer/pyproject.toml` (twice); `CITATION.cff`; the example in `python/python/numerical_relativity/__init__.py`; `roemer/src/lib.rs` (a documentation line). The install lines of the guide and of `roemer/README.md` said 0.15 already.
 The suites run on the candidate 71238d3d, which still calls itself 0.14.0: [`release_0.15_checklist.md`](release_0.15_checklist.md), "Before the start".
 
@@ -121,6 +130,7 @@ The suites run on the candidate 71238d3d, which still calls itself 0.14.0: [`rel
 | `CHANGELOG.md` | the date in the heading; the new references of the integration test; what ran on a real card |
 | `CITATION.cff` | `date-released` |
 | `docs/guide/src/validation.md`, AMD cards | HIP's version, the number of tests, the number of differing values |
+| `site_015.md` (private) | TO FILL-1 to 7: the fill script. By hand: TO FILL-8 (Edit 114, moving excision), CHECK (Edits 28 and 30), the magnetised star (Edits 82, 108, 109) |
 | `scaling_matrix.json` | `code`; the AMD column's date, if the suite runs again; the versions of V2 and V3 (the Author) |
 
 `git grep -nE "TO FILL|20[0-9]{2}-[0-9]{2}-XX" -- . ':!context_ai_assisted_development'` finds the open places in the published texts. `release_0.15_fill.py` fills them from the record.
