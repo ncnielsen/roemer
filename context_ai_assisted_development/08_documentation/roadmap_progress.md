@@ -264,7 +264,7 @@ arXiv:0709.3559. Common setup: periodic channel x ∈ [−0.5, 0.5], 50ρ cell-c
       (ordering trivially correct; the out-of-core overlap is given up for now); host copies complete before
       returning. Compiles; with NR_REQUIRE_GPU=1 a missing device is an error, not a skip. Not yet run on AMD.*
 - [x] 3x-c. *Done 12 Dec (RX 9070 XT at the second site, via the VPN): first run 11/13 — the low-storage RK stage
-      differed (a non-inlined device function overflowed AMD's default stack silently); inlined (fd5a406), then 13/13 bit
+      differed (a non-inlined device function overflowed AMD's default stack silently); inlined (0ee7ca9), then 13/13 bit
       for bit; Z4c rhs 22.2 ns per point. CUDA re-tested unchanged. Log: benchmarks/results/gpu_devices/rx9070xt_20261212.txt.*
       First AMD test: Radeon RX 9070 XT (gfx1201), Ubuntu 26.04, ROCm from the Ubuntu archive; a one-script
       test (`gpu/test_on_amd.sh`). Fallback if hipRTC fails: kernels compiled ahead of time with hipcc.
@@ -291,7 +291,7 @@ steps 0–4 in `02_design/cloud_gpu_tests.md`. `gpu/test_on_cuda.sh` added (chec
 - [x] 3z-a. *Done 12 Dec (RunPod, $3.99 for three cards): A100 SXM 80 GB and H100 SXM 80 GB pass all 13 GP tests bit for
       bit (NVRTC 12.4); Z4c rhs n = 149: A100 8.8, H100 4.6 ns per point (memory-bound, as expected; f64 peak is not
       the limit). Also the RTX 5090 (Blackwell): failed with NVRTC 12.4 (sm_120 unknown) — fixed by an architecture
-      fallback (5a4fec4), then 13/13 bit for bit with NVRTC 12.8 natively and with 12.4 through the fallback.
+      fallback (c834aa0), then 13/13 bit for bit with NVRTC 12.8 natively and with 12.4 through the fallback.
       Logs: benchmarks/results/gpu_devices/.* NVIDIA (A100 or H100): the GP tests (bit for bit against the CPU) and a speed measurement (GP2/GP4 style:
       ns per point per right-hand side; f64 is about 30× faster than on the RTX 4090). Moves rows of `gpu/devices.json`
       from "expected" to "tested".
