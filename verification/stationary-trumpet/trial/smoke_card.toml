@@ -1,4 +1,5 @@
 # Trial on a card, not a run of the plan: runs/smoke.toml with [device] kind = "gpu". Its field files must be those of the processor, bit for bit.
+# Read by gpu/examples/stationary_trumpet.rs, not by `roemer`.
 format = 3
 [grid]
 spacing = 1.0

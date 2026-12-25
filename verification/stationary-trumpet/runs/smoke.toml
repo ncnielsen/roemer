@@ -1,4 +1,5 @@
 # Not a run of the plan: a grid far too coarse for any number, three steps on the processor, to see that the program runs and judge.py can read it.
+# Read by gpu/examples/stationary_trumpet.rs, not by `roemer`.
 format = 3
 [grid]
 spacing = 1.0
