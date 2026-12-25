@@ -23,7 +23,7 @@ Most likely it is the known fault of the default `a_outer = "extrapolate"`; two 
 
 ## The new check (D68): passed on 24 December 2026; the old one stays failed
 
-Plan, marks and judge were committed before its two runs were started ([`PLAN_new_check.md`](PLAN_new_check.md), d55d83fd); output of the judge: `new_check.txt`. Means over t = 507 ± 0.25 ms:
+Plan, marks and judge were committed before its two runs were started ([`PLAN_new_check.md`](PLAN_new_check.md), 37c43538); output of the judge: `new_check.txt`. Means over t = 507 ± 0.25 ms:
 
 | part | coarser grid | finer grid, new run | order | mark | |
 |---|---|---|---|---|---|
@@ -33,9 +33,9 @@ Plan, marks and judge were committed before its two runs were started ([`PLAN_ne
 - Part 2's other conditions: energy outside the star at most 6 × 10⁻⁷ (mark 10⁻⁴), no intervention. In part 1 no floor, reset or cold recovery acted in either run.
 - All predictions of the plan held (part 1: loss 0.0060 to 0.0090, order 2.8 to 4.6; part 2: 0.11 ± 0.02, 0.053 ± 0.015, order 2.5 to 4). A pass was expected; the plan says why.
 - Each new run was ended from outside and went on from its checkpoint: part 1 once (the machine's restart, from t = 307.2), part 2 at time limits and at the restart. Nothing was changed or repeated with other settings.
-- **The judgement of 0.15** (amendment to the plan, a9003ec9; `new_check_015.txt`). *Part 2 is met:* loss − work 0.11443 (h = 0.25) and 0.05954 (h = 0.20), order **2.93**, at most 6·10⁻⁷ of the energy outside the star, no intervention; the numbers of the development version to every digit printed, as predicted. *Part 1 waits for the graphics card.* **Until it is judged the check counts as failed for 0.15.**
-  The program is a build of 71238d3d (a development build of 0.15). The run at 0.25 was made on another computer; the one at 0.20 began on the first computer, was ended by us at t = 466 to free it, and went on from its checkpoint at t = 464 on the other, where the row at t = 466 came out the same to every digit.
-- Part 1 ran with the program that made the pair before it (ac2b7655), part 2 with the program of run A at h = 0.25 (ems5), so that the spacing is the only difference. **Neither is the code of 0.15.**
+- **The judgement of 0.15** (amendment to the plan, 92f6afc0; `new_check_015.txt`). *Part 2 is met:* loss − work 0.11443 (h = 0.25) and 0.05954 (h = 0.20), order **2.93**, at most 6·10⁻⁷ of the energy outside the star, no intervention; the numbers of the development version to every digit printed, as predicted. *Part 1 waits for the graphics card.* **Until it is judged the check counts as failed for 0.15.**
+  The program is a build of a94cb007 (a development build of 0.15). The run at 0.25 was made on another computer; the one at 0.20 began on the first computer, was ended by us at t = 466 to free it, and went on from its checkpoint at t = 464 on the other, where the row at t = 466 came out the same to every digit.
+- Part 1 ran with the program that made the pair before it (e64eb170), part 2 with the program of run A at h = 0.25 (ems5), so that the spacing is the only difference. **Neither is the code of 0.15.**
 - The old check asked for order 1.5 of the *whole* loss at full field and got 0.22; it stays on record as failed, with the reason above. What the new one does not say: `PLAN_new_check.md`, last section. **G4 stays failed.**
 
 ## The plan's decision, at t = 507 (24 December, both runs at h = 0.25 complete to t = 560, no reset)
@@ -87,7 +87,7 @@ Plan, marks and judge were committed before its two runs were started ([`PLAN_ne
 - **Shown.** On level 0 the ghost values of A are extrapolated linearly (`a_outer = "extrapolate"`, the default, as IllinoisGRMHD) or held (`"fixed"`). Both make a magnetic field out of a vector potential that has none, a gradient, which the
   gauge sends outward as a wave (test `a_gauge_wave_leaves_no_field_at_the_outer_boundary`: gas at rest in flat space). With `extrapolate` and matter near the boundary that field grew exponentially: B at h = 0.5 stopped with a failed recovery at t = 306
   (`Bext_h0.5`), and at h = 0.35 its energy outside the star passed 10⁻⁴ at t = 165 (`Bext_h0.35`). With `fixed` it does not grow on (`X_h0.5`).
-- **Repair**, commit fb045c27, for 0.15: `a_outer = "gradient"` keeps A's normal component constant, so a gradient is continued as a gradient. The small test then stays at 2 × 10⁻¹⁵, and the star at h = 0.5 (`B_h0.5`) runs to t = 560 with 5 × 10⁻⁸ of its energy outside.
+- **Repair**, commit 56dba498, for 0.15: `a_outer = "gradient"` keeps A's normal component constant, so a gradient is continued as a gradient. The small test then stays at 2 × 10⁻¹⁵, and the star at h = 0.5 (`B_h0.5`) runs to t = 560 with 5 × 10⁻⁸ of its energy outside.
   The Alfvén wave keeps its order (2.65, 2.35).
 - **The default is unchanged, so the repair changes no existing run.** All ten magnetised run files in `runs/` use the default.
 - **The failed check was not touched by the fault.** Level 0 is active to 896 (coarse) and 1075 (medium); light from the star needs longer than t = 507 to get there, and as long again to come back.

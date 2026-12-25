@@ -104,5 +104,5 @@ May be called: "passed against [paper]" for each line that passes; row 10 stays 
 - **Found by tests with invented data** (`test_judge.py`: every criterion just inside and just outside its limit, runs cut short, crashed or missing, stars not found). Both faults could only have let something pass that should not:
   - a value that is no number was passed over when the largest was taken; now it misses its criterion;
   - a star file without its lines, or with one line missing, counted as passed; now it is "not run". Neither is known to occur in the runs: the solver ends a run at the first such value, and every star file has its planned number of lines.
-- `test_judge.py`: 4163 cases, 0 wrong with the repaired judge, 118 wrong with the one of 3baabd8f.
+- `test_judge.py`: 4163 cases, 0 wrong with the repaired judge, 118 wrong with the one of 3f7f70e6.
 - Two criteria never decide alone. A4 at ρ = 3 is looser than A3. And a size in A3 that is too large at ρ = 8 alone always comes with an order from ρ = 6 to 8 that is too low.

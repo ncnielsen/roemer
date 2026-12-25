@@ -1,6 +1,6 @@
 # Release 0.13.0: checklist and exact commands
 
-Prepared 22 December 2026 on branch `release/0.13` (from `origin/main` bd2c334). Nothing here has been published, tagged, uploaded or
+Prepared 22 December 2026 on branch `release/0.13` (from `origin/main` b62a579). Nothing here has been published, tagged, uploaded or
 pushed. Tokens are never written down here: `cargo` and `twine` read their own stored credentials.
 
 **Do not start section 4 before all four hold:**
@@ -25,7 +25,7 @@ pushed. Tokens are never written down here: `cargo` and `twine` read their own s
 - [ ] `release_gate_0.13.md`: every `TO FILL`.
 - [ ] The release date: `CHANGELOG.md` (`## [0.13.0] — 2026-12-XX`), `date-released` in `CITATION.cff` (`2026-12-XX`), and
       `python3 benchmarks/tools/release_record.py released 0.13.0 YYYY-MM-DD`.
-- [ ] Merge what has come to `origin/main` since bd2c334, if it belongs in 0.13. Conflicts in `coordination.md`: keep both.
+- [ ] Merge what has come to `origin/main` since b62a579, if it belongs in 0.13. Conflicts in `coordination.md`: keep both.
 - [ ] This prints nothing: `git grep -nE "TO FILL|2026-12-XX" -- . ':!context_ai_assisted_development'`
 
 ## 2. Release tests
@@ -85,7 +85,7 @@ $R released 0.13.0 YYYY-MM-DD
 $R check 0.13.0
 ```
 
-The record holds the laptop's processor suite and Python packages (commit 5adb8ff); the runs on the release commit replace them.
+The record holds the laptop's processor suite and Python packages (commit 103d097); the runs on the release commit replace them.
 
 - [ ] The six suites are in the record, `check` passes, and the record is committed.
 

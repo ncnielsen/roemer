@@ -238,13 +238,13 @@ result without a word are mended, refused or warned of. The Rust library shows w
   `impose_algebraic_constraints`, which is off by default; without the option the check still fails (`verification/new-checks-0.15/README.md`).
   - *A star in equilibrium drifts:* its central density changes by up to 4.3 % in 4.9 ms (3 % allowed). **Its two causes are now shown, and not repaired:** the outer boundary lets the lapse drift, and the default
     reconstruction (MC) makes an entropy error that swells the star. At spacing 0.375 and t = 900 the density has fallen by 3.28 %, with another boundary condition by 2.53 %, with both corrected in a trial by 0.49 %: 15 % is left, at most 20 % was allowed.
-    At t = 400 the same rule was missed for the density (34 % of its fall removed). A repair is planned for 0.16 ([the numbers](https://github.com/ncnielsen/roemer/blob/dec1a770/verification/soft-checks/star_drift/README.md)).
+    At t = 400 the same rule was missed for the density (34 % of its fall removed). A repair is planned for 0.16 ([the numbers](https://github.com/ncnielsen/roemer/blob/c0782fd4/verification/soft-checks/star_drift/README.md)).
   - *An unstable star that migrates* stays failed in a second judgement on refined grids:
     the times between its bounces now agree, the heights are too low (0.36, 0.23, 0.20 and 0.18 of the initial density, where 0.42, 0.31, 0.26 and 0.23 ± 0.03 are allowed), and they still change with the grid.
   - *The binary neutron-star merger* misses its merger time and frequency, and the times at three resolutions do not converge. *The magnetised merger* fails the merger time and the growth of the magnetic energy; do not rely on either.
   - *Waves extrapolated to infinity with the polynomial* from spheres at r ≤ 50M: expect about 5 % error in the energy and 10 % in the angular momentum. With about 13 samples per period the default, order 2, also spoils the waveform: use `--order 1`. The formula for one sphere (above) and `roemer cce` do better.
   - *The waveform at null infinity beside SpECTRE's,* a new comparison on the same recorded spheres of a binary, **failed**, because both spheres were asked for. From r = 50 the two agree in the default settings (strain within 5.4·10⁻⁴ of its largest value, 10⁻³ allowed).
-    From r = 30 they do not, and there SpECTRE's own two resolutions differ more than ours. For a strain good to 10⁻³ take the outer sphere ([the numbers](https://github.com/ncnielsen/roemer/blob/8c298178/verification/side-by-side/waves-at-infinity/README.md)).
+    From r = 30 they do not, and there SpECTRE's own two resolutions differ more than ours. For a strain good to 10⁻³ take the outer sphere ([the numbers](https://github.com/ncnielsen/roemer/blob/1ab53372/verification/side-by-side/waves-at-infinity/README.md)).
   - *The magnetised star at rest* loses magnetic energy that does not shrink with the spacing as the check asks. *A second star,* of 1.755 solar masses, failed a blind check with this version, for another reason: the scheme's own loss shrinks at order 3.17 (at least 1.5 asked), but outside the star
     there is up to 1.5 % of the magnetic energy, where 0.01 % is allowed (`verification/frontier-bns/results/magnetised_star/PLAN_blind.md`; the outer boundary, below).
   - *Head-on collision of two black holes* (Sperhake et al. 2011), still running when 0.14 was released: **failed** on 24 December 2026. From rest at 12.74M the holes radiate 5.83 × 10⁻⁴ M, 8.2 % more than published (3 % allowed); a coarser run gives 7.8 % more. The runs were made with 0.13.0.
@@ -268,8 +268,8 @@ result without a word are mended, refused or warned of. The Rust library shows w
 - **Hyperboloidal slices and the FLRW exterior of cosmology are experimental.** Cosmology has no refined grids, no dust and no branching from a checkpoint.
 - **RAM expansion** in run files is for stars on refined grids only. **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module
   cannot run those. **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`.
-- **What ran on a real card with this version:** on an RTX 4090, at git 71238d3d: the GPU suite with its ignored tests (265 passed, one of them, a measurement of speed, in its repeat on a quiet computer), the regression tests (23), whole run files on both devices (6), the card tests of the algebraic constraints, the floor of χ and the dissipation weight (32) and the release integration test (37 quantities within tolerance); log
-  `benchmarks/regression/logs/release_0.15.0.log`. On an RX 9070 XT, at git c144b06e: 377 GPU tests, all passed. On both computers in one run: a black-hole run whose boxes move and merge (git b13a2212, 10 coarse steps), 0 values differ from the RTX 4090 alone. The whole record: `benchmarks/release_records/0.15.0.json`.
+- **What ran on a real card with this version:** on an RTX 4090, at git a94cb007: the GPU suite with its ignored tests (265 passed, one of them, a measurement of speed, in its repeat on a quiet computer), the regression tests (23), whole run files on both devices (6), the card tests of the algebraic constraints, the floor of χ and the dissipation weight (32) and the release integration test (37 quantities within tolerance); log
+  `benchmarks/regression/logs/release_0.15.0.log`. On an RX 9070 XT, at git fadc0a1d: 377 GPU tests, all passed. On both computers in one run: a black-hole run whose boxes move and merge (git def868be, 10 coarse steps), 0 values differ from the RTX 4090 alone. The whole record: `benchmarks/release_records/0.15.0.json`.
 
 ## [0.14.0] — 2026-12-23
 
@@ -506,7 +506,7 @@ of runs from `kind = "xcts"` data, and the runs named under Fixed that were wron
 - **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`. In the prolongation's fall-back two cases have no test: the parent's value kept with a tabulated
   equation of state, and with a magnetic field.
 - **AMD cards: tested on one card, a Radeon RX 9070 XT** (HIP 7.1.52801): all 156 GPU tests passed, 0 values differ from the processor's. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version.
-- **What ran on a real card:** on an RTX 4090, at git 882b7e78: the GPU suite with its ignored tests (127 of 127 passed), the golden runs (22 of 22), whole run files on both devices (6 of 6)
+- **What ran on a real card:** on an RTX 4090, at git 3dbdbdc8: the GPU suite with its ignored tests (127 of 127 passed), the golden runs (22 of 22), whole run files on both devices (6 of 6)
   and the release integration test (37 of 37 quantities within tolerance: 7 against papers' numbers, 30 against our own earlier results; log `benchmarks/regression/logs/release_0.14.0.log`). On a Radeon RX 9070 XT, at the same commit: all 156 GPU tests
   (the GPU suite, the golden runs, whole run files on both devices and the kernel test). Only texts and comments have changed since. The whole record:
   `benchmarks/release_records/0.14.0.json`. Changed kernel files since 0.13.0: `mhd.cu` (one check, and the ghost cells), `band.cu` (new), `fluid_cells.cu`, `m1.cu` and `refine.cu` (the ghost cells and bands), `fluid_fallen.cu` (new: it counts the fall-back) and `z4c.cu` (comments).
@@ -809,7 +809,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 - **A fast, compact star crossing a box's edge can still stop the run**, also with the last step of the `mc` prolongation's
   fall-back. What falls back is still not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
   table, and with a magnetic field. If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
-- **What ran on a real card, and what did not.** On an RTX 4090, on git 62452c1, 21 December 2026: the GPU suite with the ignored tests, 113 of 113 passed (among them SR1 and GF36), the golden runs 19 of 19, and the release integration test, all 17 quantities within tolerance (log `benchmarks/regression/logs/release_0.12.0.log`). None of
+- **What ran on a real card, and what did not.** On an RTX 4090, on git 14c5c29, 21 December 2026: the GPU suite with the ignored tests, 113 of 113 passed (among them SR1 and GF36), the golden runs 19 of 19, and the release integration test, all 17 quantities within tolerance (log `benchmarks/regression/logs/release_0.12.0.log`). None of
   the kernels `gh.cu`, `sgb.cu`, `cosmology.cu` and `superradiance.cu` has run on an AMD card.
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.** Use the program
   `roemer` (`roemer cce` for CCE); `nr.load` reads its output.
@@ -833,7 +833,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   `scri_modes`). Guide chapter "Waveforms at null infinity".
 - **CCE against a published simulation (decision D33): PASSED.** (Corrected on 24 December 2026: this comparison is in progress, because the measure of the strain was changed after a first miss, with that result known.) The R1 binary (`studies/orbiting-binary/runs/binary_r1_cce_long.toml`,
   finest spacing M/32, to t = 320, worldtubes r = 30 and 50; RTX 4090, 5278 s) against SXS:BBH_ExtCCE:0001 (Lev5, R = 292), over
-  the full window [−50, +80] M about the |h₂₂| peak, by the criterion committed before the run (`plan_cce_gate.md` section 14, 9df6c09):
+  the full window [−50, +80] M about the |h₂₂| peak, by the criterion committed before the run (`plan_cce_gate.md` section 14, cb57bc7):
 
   | Test | r = 30 | r = 50 | Mark |
   |---|---|---|---|
@@ -1040,7 +1040,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   2.591 at 10⁻⁶ and 2.316 at 10⁻³), the tolerances unchanged (10.1 % and 7.5 %), the peak in the paper's shell k/k⋆ = 1.15, and new
   runs with another random field (seed 2, chosen beforehand, one try). The old runs do not count; they are known to lie 0.7 % and 3.3 % below those curves, so
   the new criterion was chosen with that knowledge. The miss above stays. **Both new runs passed** (20 December 2026,
-  RTX 4090, git 52fe2fb): the peak is 2.539 at 10⁻⁶, 2.0 % below the curve, and 2.209 at 10⁻³, 4.6 % below it, both in the right shell. Against
+  RTX 4090, git a7668a5): the peak is 2.539 at 10⁻⁶, 2.0 % below the curve, and 2.209 at 10⁻³, 4.6 % below it, both in the right shell. Against
   the N = 256 curves, the old criterion, these runs would have missed as well (11.0 % and 11.3 % lower). All four runs, of both
   seeds, lie below the finest curves. (Corrected on 24 December 2026: this comparison is in progress, because the new criterion was set with the first results known.)
 - **Cosmology writes no pictures.** The observer `fields` is refused; a run gives the spectrum, the background and the constraints. Planes of the
@@ -1049,9 +1049,9 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 - **A fast, compact star crossing a box's edge can still stop the run**, also with the new last step of the `mc` prolongation's
   fall-back (see Fixed). What falls back is not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
   table, and with a magnetic field. If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
-- **What ran on a real card, and what did not.** On an RTX 4090 a development build (git 52fe2fb) passed the generalized harmonic and
+- **What ran on a real card, and what did not.** On an RTX 4090 a development build (git a7668a5) passed the generalized harmonic and
   cosmology tests (GH1–GH4, GF31–GF33). The release's whole GPU suite, with the new fall-back (GF34): passed, 111 of 111 tests, the golden
-  runs 19 of 19 (20 December 2026, git b9208f8; only texts and comments have changed since); the release integration test 17 of 17, log `benchmarks/regression/logs/release_0.11.0.log`). None of the new kernels (`gh.cu`, `sgb.cu`,
+  runs 19 of 19 (20 December 2026, git 1d1553a; only texts and comments have changed since); the release integration test 17 of 17, log `benchmarks/regression/logs/release_0.11.0.log`). None of the new kernels (`gh.cu`, `sgb.cu`,
   `cosmology.cu`) has run on an AMD card. The fall-back's last step has no test on AMD either.
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files.** Use the program `roemer`; `nr.load`
   reads its output.
@@ -1442,7 +1442,7 @@ changed, so some fluid runs give different numbers (see Migrating from 0.9).
 The release's reproduction test is the coarse run (finest spacing 369 m; the paper's are 223 m and 177 m) of model
 0000 of Wen et al. 2026, arXiv:2605.30548: two neutron stars of 1.35 M☉ with a nuclear table, magnetic fields and
 neutrinos. The five criteria were fixed before the run. They are judged on the whole run, to 29.4 ms
-after the merger. The run was made with a development build (git 381255d), not with the released code;
+after the merger. The run was made with a development build (git 12d0e6d), not with the released code;
 that build still used the `minmod` prolongation on refined grids.
 
 | | Criterion | Found | Result |

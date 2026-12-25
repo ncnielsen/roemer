@@ -62,7 +62,7 @@ One calculation, by the way above. If only one of the two values passes, that is
 
 # The result: **explained**
 
-25 December 2026, computed once after the commit of all the above (3849b44a). All three checks passed ([checks.txt](checks.txt)); every number is in [judgement.txt](judgement.txt).
+25 December 2026, computed once after the commit of all the above (784ac91c). All three checks passed ([checks.txt](checks.txt)); every number is in [judgement.txt](judgement.txt).
 
 | | 0.14.0 | with the measured metric | 0.15 | apart | |
 |---|---|---|---|---|---|

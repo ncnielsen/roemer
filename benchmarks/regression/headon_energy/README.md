@@ -15,6 +15,6 @@ Confirmed if 0.15's energy is within **1 %** of the prediction and tracks and ho
 *Note, before any result was looked at:* the first start of the 0.14.0 run was cut off by a time limit of 280 s set in the command that started it, near the
 end of the run. Its output was not read; the run was started again from the beginning.
 
-**Result of the blind check: confirmed.** 0.15 (71238d3d) gives 2.9373e-4; predicted from the 0.14.0 run alone were 2.9616e-4 (00b05397, committed before the
+**Result of the blind check: confirmed.** 0.15 (a94cb007) gives 2.9373e-4; predicted from the 0.14.0 run alone were 2.9616e-4 (e21dd9f5, committed before the
 run), 0.83 % away, 1 % allowed. The old value was 3.9026e-4. Tracks and horizon are equal to the last bit (`prediction.txt`, `judgement.txt`).
 So the change of the energy comes from the angular vectors of unit length; the spacetime is the same. The first check stays missed.

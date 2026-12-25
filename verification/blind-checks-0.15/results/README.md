@@ -1,6 +1,6 @@
 # Blind runs for 0.15: results
 
-**Three of nine checks passed, six failed.** The criteria were set before any case was computed ([PLAN.md](../PLAN.md), 3baabd8f). All cases were run once and judged once, on 24 December 2026.
+**Three of nine checks passed, six failed.** The criteria were set before any case was computed ([PLAN.md](../PLAN.md), 3f7f70e6). All cases were run once and judged once, on 24 December 2026.
 
 | Check | Verdict | Deciding number | Criterion | Answers |
 |---|---|---|---|---|
@@ -46,7 +46,7 @@ B was estimated from amplitudes 0.02 to 0.08 with a power law; the error grows f
 
 ## The judge was repaired between the runs and the judgement
 
-The runs ended at 14:25:26. The committed judge had three faults. They were repaired before any result was read, no criterion changed, and the repair was public before the judgement: commit 38ea7e3a at 14:29:21, pushed 14:29:38, judged 14:29:45.
+The runs ended at 14:25:26. The committed judge had three faults. They were repaired before any result was read, no criterion changed, and the repair was public before the judgement: commit fb425725 at 14:29:21, pushed 14:29:38, judged 14:29:45.
 
 1. It asked for the end time T = 1000 exactly; the files at ρ = 3 and 6 end at 1000.0000000000001. Check A would have failed whatever its errors.
 2. A value that is no number was passed over when the largest was taken.
