@@ -13,6 +13,7 @@ All notable changes are recorded here. The format follows
   - *Proca stars:* the search for the frequency goes on past false solutions, and the nodes and the virial relation are checked. `frequency` below 0.814 is refused; 0.8 gave a star of frequency 0.90.
   - *What changes:* the stars that were right are the same to the last bit. Refused now are mini stars of a central amplitude near 0.6 with the default step (use a smaller `dr`), and a step above 0.05 in the library.
 
+- **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
 ### Added
 - `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.
 
