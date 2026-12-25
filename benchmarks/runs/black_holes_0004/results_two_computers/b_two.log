@@ -1,0 +1,30 @@
+B with 0 merged levels: boxes of 161, 161, 161, 161, 89 + 89, 89 + 89, 89 + 89, 89 + 89, 89 + 89 points per side
+  calculated for blocks on 1 RTX 4090 (this computer alone): 46.2 s per coarse step, 184.9 s per M
+  memory: 29.95 GB for one card's tree, 11.52 GB in blocks, 5.65 GB on the processor
+  the computer at 169.254.89.75:4040 takes part with 1 card (0: AMD card)
+  blocks: coarse steps of 34.299, 36.362, 36.511 s (the first not counted), set up in 23.3 s
+  blocks: an output: state read in 8.96 s, horizon found in 0.04 s on level 6 (radius 0.2830, mass 0.5193), its spin in 0.01 s
+B with 1 merged levels: boxes of 161, 161, 161, 161, 193, 89 + 89, 89 + 89, 89 + 89, 89 + 89 points per side
+  calculated for blocks on 1 RTX 4090 (this computer alone): 51.5 s per coarse step, 205.8 s per M
+  memory: 37.65 GB for one card's tree, 14.98 GB in blocks, 7.73 GB on the processor
+  the computer at 169.254.89.75:4040 takes part with 1 card (0: AMD card)
+  blocks: coarse steps of 40.913, 41.305, 41.367 s (the first not counted), set up in 25.3 s
+  blocks: an output: state read in 10.63 s, horizon found in 0.04 s on level 6 (radius 0.2682, mass 0.5385), its spin in 0.01 s
+B with 2 merged levels: boxes of 161, 161, 161, 161, 193, 193, 89 + 89, 89 + 89, 89 + 89 points per side
+  calculated for blocks on 1 RTX 4090 (this computer alone): 62.0 s per coarse step, 247.8 s per M
+  memory: 44.82 GB for one card's tree, 17.44 GB in blocks, 8.74 GB on the processor
+  the computer at 169.254.89.75:4040 takes part with 1 card (0: AMD card)
+  blocks: coarse steps of 50.714, 51.009, 51.295 s (the first not counted), set up in 27.6 s
+  blocks: an output: state read in 12.74 s, horizon found in 0.05 s on level 6 (radius 0.2436, mass 0.5770), its spin in 0.01 s
+B with 3 merged levels: boxes of 161, 161, 161, 161, 193, 193, 193, 89 + 89, 89 + 89 points per side
+  calculated for blocks on 1 RTX 4090 (this computer alone): 82.9 s per coarse step, 331.8 s per M
+  memory: 51.98 GB for one card's tree, 19.90 GB in blocks, 9.76 GB on the processor
+  the computer at 169.254.89.75:4040 takes part with 1 card (0: AMD card)
+  blocks: coarse steps of 68.918, 69.076, 69.176 s (the first not counted), set up in 30.0 s
+  blocks: an output: state read in 14.89 s, horizon found in 0.07 s on level 6 (radius 0.2074, mass 0.6541), its spin in 0.01 s
+B with 5 merged levels: boxes of 161, 161, 161, 161, 193, 193, 193, 193, 193 points per side
+  calculated for blocks on 1 RTX 4090 (this computer alone): 208.9 s per coarse step, 835.6 s per M
+  memory: 64.03 GB for one card's tree, 24.82 GB in blocks, 11.79 GB on the processor
+  the computer at 169.254.89.75:4040 takes part with 1 card (0: AMD card)
+  blocks: coarse steps of 166.113, 165.890, 166.190 s (the first not counted), set up in 34.2 s
+  blocks: an output: state read in 16.75 s, horizon found in 0.09 s on level 7 (radius 0.5457, mass 0.9993), its spin in 0.02 s

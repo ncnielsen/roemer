@@ -1,0 +1,17 @@
+B with 0 merged levels: boxes of 161, 161, 161, 161, 89 + 89, 89 + 89, 89 + 89, 89 + 89, 89 + 89 points per side
+  calculated for blocks on 1 RTX 4090: 46.2 s per coarse step, 184.9 s per M
+  memory: 29.95 GB for one card's tree, 11.52 GB in blocks, 5.65 GB on the processor
+  blocks: coarse steps of 43.886, 44.028, 44.041 s (the first not counted), set up in 12.0 s
+  blocks: an output: state read in 2.30 s, horizon found in 0.04 s on level 6 (radius 0.2830, mass 0.5193), its spin in 0.01 s
+B with 1 merged levels: boxes of 161, 161, 161, 161, 193, 89 + 89, 89 + 89, 89 + 89, 89 + 89 points per side
+  calculated for blocks on 1 RTX 4090: 51.5 s per coarse step, 205.8 s per M
+  memory: 37.65 GB for one card's tree, 14.98 GB in blocks, 7.73 GB on the processor
+  blocks: refused, it needs 15.38 GB on card 0 and 12.44 GB are free there
+B with 2 merged levels: boxes of 161, 161, 161, 161, 193, 193, 89 + 89, 89 + 89, 89 + 89 points per side
+  calculated for blocks on 1 RTX 4090: 62.0 s per coarse step, 247.8 s per M
+  memory: 44.82 GB for one card's tree, 17.44 GB in blocks, 8.74 GB on the processor
+  blocks: refused, it needs 17.89 GB on card 0 and 12.44 GB are free there
+B with 3 merged levels: boxes of 161, 161, 161, 161, 193, 193, 193, 89 + 89, 89 + 89 points per side
+  calculated for blocks on 1 RTX 4090: 82.9 s per coarse step, 331.8 s per M
+  memory: 51.98 GB for one card's tree, 19.90 GB in blocks, 9.76 GB on the processor
+  blocks: refused, it needs 20.40 GB on card 0 and 12.44 GB are free there

@@ -1,0 +1,42 @@
+A with 0 merged levels: boxes of 81, 81, 81, 81, 45 + 45, 45 + 45, 45 + 45, 45 + 45, 45 + 45, 45 + 45 points per side
+  calculated for blocks on 1 RTX 4090 (this computer alone): 13.1 s per coarse step, 26.2 s per M
+  memory: 4.06 GB for one card's tree, 1.59 GB in blocks, 0.75 GB on the processor
+  the computer at 169.254.89.75:4040 takes part with 1 card (0: AMD card)
+  blocks: coarse steps of 11.117, 11.059, 11.185 s (the first not counted), set up in 13.9 s
+  blocks: an output: state read in 0.60 s, horizon found in 0.02 s on level 6 (radius 0.3265, mass 0.5192), its spin in 0.01 s
+A with 1 merged levels: boxes of 81, 81, 81, 81, 97, 45 + 45, 45 + 45, 45 + 45, 45 + 45, 45 + 45 points per side
+  calculated for blocks on 1 RTX 4090 (this computer alone): 13.8 s per coarse step, 27.5 s per M
+  memory: 5.03 GB for one card's tree, 2.02 GB in blocks, 1.02 GB on the processor
+  the computer at 169.254.89.75:4040 takes part with 1 card (0: AMD card)
+  blocks: coarse steps of 11.487, 11.664, 11.670 s (the first not counted), set up in 14.0 s
+  blocks: an output: state read in 0.64 s, horizon found in 0.03 s on level 6 (radius 0.3047, mass 0.5385), its spin in 0.01 s
+A with 2 merged levels: boxes of 81, 81, 81, 81, 97, 97, 45 + 45, 45 + 45, 45 + 45, 45 + 45 points per side
+  calculated for blocks on 1 RTX 4090 (this computer alone): 15.1 s per coarse step, 30.3 s per M
+  memory: 5.94 GB for one card's tree, 2.33 GB in blocks, 1.14 GB on the processor
+  the computer at 169.254.89.75:4040 takes part with 1 card (0: AMD card)
+  blocks: coarse steps of 13.202, 13.287, 13.355 s (the first not counted), set up in 14.0 s
+  blocks: an output: state read in 0.67 s, horizon found in 0.04 s on level 6 (radius 0.2696, mass 0.5770), its spin in 0.01 s
+A with 3 merged levels: boxes of 81, 81, 81, 81, 97, 97, 97, 45 + 45, 45 + 45, 45 + 45 points per side
+  calculated for blocks on 1 RTX 4090 (this computer alone): 17.8 s per coarse step, 35.7 s per M
+  memory: 6.84 GB for one card's tree, 2.65 GB in blocks, 1.27 GB on the processor
+  the computer at 169.254.89.75:4040 takes part with 1 card (0: AMD card)
+  blocks: coarse steps of 16.418, 16.556, 16.554 s (the first not counted), set up in 14.1 s
+  blocks: an output: state read in 0.69 s, horizon found in 0.05 s on level 6 (radius 0.2207, mass 0.6540), its spin in 0.01 s
+A with 4 merged levels: boxes of 81, 81, 81, 81, 97, 97, 97, 97, 45 + 45, 45 + 45 points per side
+  calculated for blocks on 1 RTX 4090 (this computer alone): 23.3 s per coarse step, 46.6 s per M
+  memory: 7.75 GB for one card's tree, 2.96 GB in blocks, 1.40 GB on the processor
+  the computer at 169.254.89.75:4040 takes part with 1 card (0: AMD card)
+  blocks: coarse steps of 22.892, 23.159, 22.997 s (the first not counted), set up in 14.1 s
+  blocks: an output: state read in 0.71 s, horizon found in 0.04 s on level 7 (radius 0.5990, mass 0.9994), its spin in 0.01 s
+A with 5 merged levels: boxes of 81, 81, 81, 81, 97, 97, 97, 97, 97, 45 + 45 points per side
+  calculated for blocks on 1 RTX 4090 (this computer alone): 34.2 s per coarse step, 68.3 s per M
+  memory: 8.66 GB for one card's tree, 3.28 GB in blocks, 1.53 GB on the processor
+  the computer at 169.254.89.75:4040 takes part with 1 card (0: AMD card)
+  blocks: coarse steps of 32.406, 32.518, 32.518 s (the first not counted), set up in 14.2 s
+  blocks: an output: state read in 0.76 s, horizon found in 0.04 s on level 7 (radius 0.6019, mass 1.0000), its spin in 0.02 s
+A with 6 merged levels: boxes of 81, 81, 81, 81, 97, 97, 97, 97, 97, 97 points per side
+  calculated for blocks on 1 RTX 4090 (this computer alone): 55.9 s per coarse step, 111.8 s per M
+  memory: 9.27 GB for one card's tree, 3.59 GB in blocks, 1.66 GB on the processor
+  the computer at 169.254.89.75:4040 takes part with 1 card (0: AMD card)
+  blocks: coarse steps of 52.993, 53.272, 53.263 s (the first not counted), set up in 14.4 s
+  blocks: an output: state read in 0.92 s, horizon found in 0.04 s on level 7 (radius 0.6019, mass 1.0000), its spin in 0.02 s
