@@ -374,7 +374,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 - **A fast, compact star crossing a box's edge can still stop the run**, also with the last step of the `mc` prolongation's
   fall-back. What falls back is still not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
   table, and with a magnetic field. If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
-- **What ran on a real card, and what did not.** On an RTX 4090, on git 62452c1, 21 December 2026: the GPU suite with the ignored tests, 113 of 113 passed (among them SR1 and GF36), the golden runs 19 of 19, and the release integration test, all 17 quantities within tolerance (log `benchmarks/regression/logs/release_0.12.0.log`). None of
+- **What ran on a real card, and what did not.** On an RTX 4090, on git 14c5c29, 21 December 2026: the GPU suite with the ignored tests, 113 of 113 passed (among them SR1 and GF36), the golden runs 19 of 19, and the release integration test, all 17 quantities within tolerance (log `benchmarks/regression/logs/release_0.12.0.log`). None of
   the kernels `gh.cu`, `sgb.cu`, `cosmology.cu` and `superradiance.cu` has run on an AMD card.
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.** Use the program
   `roemer` (`roemer cce` for CCE); `nr.load` reads its output.
@@ -398,7 +398,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   `scri_modes`). Guide chapter "Waveforms at null infinity".
 - **CCE against a published simulation (decision D33): PASSED.** The R1 binary (`studies/orbiting-binary/runs/binary_r1_cce_long.toml`,
   finest spacing M/32, to t = 320, worldtubes r = 30 and 50; RTX 4090, 5278 s) against SXS:BBH_ExtCCE:0001 (Lev5, R = 292), over
-  the full window [−50, +80] M about the |h₂₂| peak, by the criterion committed before the run (`plan_cce_gate.md` section 14, 9df6c09):
+  the full window [−50, +80] M about the |h₂₂| peak, by the criterion committed before the run (`plan_cce_gate.md` section 14, cb57bc7):
 
   | Test | r = 30 | r = 50 | Mark |
   |---|---|---|---|
@@ -605,7 +605,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   2.591 at 10⁻⁶ and 2.316 at 10⁻³), the tolerances unchanged (10.1 % and 7.5 %), the peak in the paper's shell k/k⋆ = 1.15, and new
   runs with another random field (seed 2, chosen beforehand, one try). The old runs do not count; they are known to lie 0.7 % and 3.3 % below those curves, so
   the new criterion was chosen with that knowledge. The miss above stays. **Both new runs passed** (20 December 2026,
-  RTX 4090, git 52fe2fb): the peak is 2.539 at 10⁻⁶, 2.0 % below the curve, and 2.209 at 10⁻³, 4.6 % below it, both in the right shell. Against
+  RTX 4090, git a7668a5): the peak is 2.539 at 10⁻⁶, 2.0 % below the curve, and 2.209 at 10⁻³, 4.6 % below it, both in the right shell. Against
   the N = 256 curves, the old criterion, these runs would have missed as well (11.0 % and 11.3 % lower). All four runs, of both
   seeds, lie below the finest curves.
 - **Cosmology writes no pictures.** The observer `fields` is refused; a run gives the spectrum, the background and the constraints. Planes of the
@@ -614,9 +614,9 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 - **A fast, compact star crossing a box's edge can still stop the run**, also with the new last step of the `mc` prolongation's
   fall-back (see Fixed). What falls back is not counted in the log or the diagnostics. Two cases have no test: the parent's value kept with a
   table, and with a magnetic field. If a run ends with "con2prim did not converge" at a box's edge, try `[fluid] prolongation = "minmod"`.
-- **What ran on a real card, and what did not.** On an RTX 4090 a development build (git 52fe2fb) passed the generalized harmonic and
+- **What ran on a real card, and what did not.** On an RTX 4090 a development build (git a7668a5) passed the generalized harmonic and
   cosmology tests (GH1–GH4, GF31–GF33). The release's whole GPU suite, with the new fall-back (GF34): passed, 111 of 111 tests, the golden
-  runs 19 of 19 (20 December 2026, git b9208f8; only texts and comments have changed since); the release integration test 17 of 17, log `benchmarks/regression/logs/release_0.11.0.log`). None of the new kernels (`gh.cu`, `sgb.cu`,
+  runs 19 of 19 (20 December 2026, git 1d1553a; only texts and comments have changed since); the release integration test 17 of 17, log `benchmarks/regression/logs/release_0.11.0.log`). None of the new kernels (`gh.cu`, `sgb.cu`,
   `cosmology.cu`) has run on an AMD card. The fall-back's last step has no test on AMD either.
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files.** Use the program `roemer`; `nr.load`
   reads its output.
@@ -1004,7 +1004,7 @@ changed, so some fluid runs give different numbers (see Migrating from 0.9).
 The release's reproduction test is the coarse run (finest spacing 369 m; the paper's are 223 m and 177 m) of model
 0000 of Wen et al. 2026, arXiv:2605.30548: two neutron stars of 1.35 M☉ with a nuclear table, magnetic fields and
 neutrinos. The five criteria were fixed before the run. They are judged on the whole run, to 29.4 ms
-after the merger. The run was made with a development build (git 381255d), not with the released code;
+after the merger. The run was made with a development build (git 12d0e6d), not with the released code;
 that build still used the `minmod` prolongation on refined grids.
 
 | | Criterion | Found | Result |

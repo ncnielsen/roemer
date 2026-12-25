@@ -2,7 +2,7 @@
 
 `runs/bns_apr_0000_coarse_pcut004.toml`: the coarse binary again, with the initial field's cut-off at 0.04 of the
 largest pressure instead of 0.4 (so that the peak field is the paper's stated 3.6 × 10¹⁶ G), and release 0.10.0's code
-(git 9e8ee20: the mc prolongation where the first run had minmod). Everything else unchanged. Run on 20 December 2026,
+(git 3acd32a: the mc prolongation where the first run had minmod). Everything else unchanged. Run on 20 December 2026,
 judged with `tools/gate_check.py --t-end 4800` against the marks fixed before the first run. Table: `gate.md`.
 
 | | First run (p_cut 0.4), same window | Rerun (p_cut 0.04) | Required | Rerun |

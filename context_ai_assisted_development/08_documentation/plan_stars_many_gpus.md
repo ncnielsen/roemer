@@ -1,7 +1,7 @@
 <!-- 23 December 2026. Written from reading the code; nothing built or run. -->
 # Stars (F1-F6) and cosmology (C1) in blocks on several cards: design
 
-State read: main tree at 08c6480; worktree `multigpu` at 0c82539 plus the other helper's uncommitted work (`multi/link.rs`, `multi/here.rs`, `device.rs`, `emulate*`, `hip.rs`, `multi/mod.rs`). Nothing was built, run or changed. All fluid files are byte-identical in both trees; only `cosmology.rs` differs. Paths without a root are in the repository; `multi/…` means `gpu/src/multi/…`. **[NV]** = not verified.
+State read: main tree at 3c4a095; worktree `multigpu` at 3c450bb plus the other helper's uncommitted work (`multi/link.rs`, `multi/here.rs`, `device.rs`, `emulate*`, `hip.rs`, `multi/mod.rs`). Nothing was built, run or changed. All fluid files are byte-identical in both trees; only `cosmology.rs` differs. Paths without a root are in the repository; `multi/…` means `gpu/src/multi/…`. **[NV]** = not verified.
 
 ## 0. The main points
 

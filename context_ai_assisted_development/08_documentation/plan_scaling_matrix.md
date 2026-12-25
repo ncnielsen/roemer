@@ -1,7 +1,7 @@
 # Plan: every evolver at every level of scaling (D57)
 
-Written 22 December 2026 on `docs/scaling-matrix`, from `release/0.13` (4cb666d) read as code, not from memory. The several-GPU work is read on
-`feat/multi-gpu` (feefc5c); its plan is `plan_multi_gpu.md` there. The short table for the website and the guide is
+Written 22 December 2026 on `docs/scaling-matrix`, from `release/0.13` (600e5f7) read as code, not from memory. The several-GPU work is read on
+`feat/multi-gpu` (8d795b8); its plan is `plan_multi_gpu.md` there. The short table for the website and the guide is
 [scaling_matrix.json](scaling_matrix.json), the one source of the Scalability page.
 
 Numbers are marked **[measured]** (the repository's records), **[model]** (computed here from measured numbers) or **[assumed]**.

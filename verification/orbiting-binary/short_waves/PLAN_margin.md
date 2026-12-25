@@ -5,8 +5,8 @@ refined box grow at +0.005 per M with today's margin 6 and fall at −0.014 with
 
 ## 1. What the margin is, and why it is 6
 `RESTRICT_MARGIN` (`solver/src/mesh/refinement.rs`): after the child's two steps the parent takes the child's value at every coincident point whose index from the child's edge is at least this
-(even indices only). It came with the first refinement commit (758419f6, 11 December 2026) and has never changed. Neither the commit message nor the comment ("points … not restricted to the
-parent") gives a reason: **not found**. The GPU stepper (b3df7597) and the generalized harmonic tree (357d21e6) took the constant over. Users of it: `Refined::restrict` (also the tree and the metric under stars),
+(even indices only). It came with the first refinement commit (fed50aca, 11 December 2026) and has never changed. Neither the commit message nor the comment ("points … not restricted to the
+parent") gives a reason: **not found**. The GPU stepper (475480d8) and the generalized harmonic tree (2d5aee86) took the constant over. Users of it: `Refined::restrict` (also the tree and the metric under stars),
 `gh/tree.rs`, `gpu/src/{refine,refine_tree,gh}.rs`; on `feat/multi-gpu` also `gpu/src/multi/{layout,memory}.rs`.
 
 **What 6 does** (derived from the source). Points 0, 1, 2 are the band, interpolated from the parent. The four-point interpolation reads the parent's points at child indices −2, 0, 2, 4. With margin 6
