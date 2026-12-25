@@ -2,7 +2,7 @@
 //!
 //!     stationary_trumpet run FILE.toml FOLDER     a run as `roemer run` does it: FOLDER/<name>.h5, checkpoints, resumed when started again
 //!     stationary_trumpet check FILE.toml...       reads and describes run files, computes nothing
-//!     stationary_trumpet accept                   the plan's three criteria for the initial data (needs python3)
+//!     stationary_trumpet accept                   the plan's criteria for the initial data (needs python3 with numpy)
 //!
 //! The run files are ordinary ones with one more kind of initial data:
 //!
@@ -10,6 +10,7 @@
 //!     kind = "stationary_trumpet"
 //!     position = [x, y, z]       # the hole, not on a point of the grid
 //!     mass = 1.0                 # optional
+//!     coordinates = "driver"     # the default: those in which the shift is at rest for the Gamma driver with eta = 1/mass; or "isotropic"
 //!
 //! Lapse and shift are the slice's own: `[gauge] initial` has no effect. The formulas are in `shared/trumpet.rs`.
 //! Tests: `cargo test --release -p numerical-relativity-gpu --example stationary_trumpet`.
@@ -20,6 +21,7 @@ use numerical_relativity::mesh::refinement_tree::RefinedTree;
 use numerical_relativity::run::extension::Extension;
 use numerical_relativity::run::registry::{FillCx, InitialData, InitialDataEntry, KeySpec, KeyType, Registry};
 use numerical_relativity::run::{runfile, runner};
+use numerical_relativity::spacetime::z4c::{DriverCoefficient, Shift, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::path::Path;
 use std::process::ExitCode;
@@ -28,25 +30,46 @@ use trumpet::Trumpet;
 
 const KIND: &str = "stationary_trumpet";
 
+/// The damping of the Gamma driver, times the mass, for which the coordinates `"driver"` are solved.
+const ETA: f64 = 1.0;
+
 struct Hole {
+    /// Coordinates in which the shift is at rest too, or isotropic ones.
+    driver: bool,
     mass: f64,
     position: [f64; 3],
 }
 
 impl InitialData for Hole {
     fn describe(&self) -> String {
-        format!("a hole of mass {} at {:?} on its stationary 1+log slice, with that slice's lapse and shift", self.mass, self.position)
+        format!("a hole of mass {} at {:?} on its stationary 1+log slice, with that slice's lapse and shift, in {}", self.mass, self.position, if self.driver { "the coordinates at rest for the Gamma driver" } else { "isotropic coordinates" })
     }
     fn positions(&self) -> Vec<[f64; 3]> {
         vec![self.position]
     }
-    fn fill_tree(&self, r: &mut RefinedTree, _cx: &FillCx) -> numerical_relativity::Result<()> {
-        let slice = Trumpet::new();
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
+    fn fill_tree(&self, r: &mut RefinedTree, cx: &FillCx) -> numerical_relativity::Result<()> {
+        self.fits(cx.rf)?;
+        let slice = if self.driver { Trumpet::driver(ETA)? } else { Trumpet::isotropic() };
         for (l, node) in r.levels.iter_mut().enumerate().flat_map(|(l, boxes)| boxes.iter_mut().map(move |b| (l, b))) {
             let o = node.origin;
             fill(&slice, &mut node.grid, self.mass, std::array::from_fn(|a| self.position[a] - o[a])).map_err(|e| format!("level {}: {e}", l + 1))?;
         }
         Ok(())
+    }
+}
+
+impl Hole {
+    /// The coordinates `"driver"` belong to one shift condition.
+    fn fits(&self, rf: &runfile::RunFile) -> Result<(), String> {
+        let shift = rf.gauge.params.gauge.shift;
+        match shift {
+            _ if !self.driver => Ok(()),
+            Shift::GammaDriver { eta, coefficient: DriverCoefficient::ThreeQuarters } if (eta * self.mass - ETA).abs() < 1e-12 => Ok(()),
+            _ => Err(format!("coordinates = \"driver\" are solved for the Gamma driver with eta = {} (1/mass), not for {shift:?}: change [gauge], or use coordinates = \"isotropic\"", ETA / self.mass)),
+        }
     }
 }
 
@@ -66,7 +89,12 @@ fn hole(t: &toml::Table) -> numerical_relativity::Result<Box<dyn InitialData>> {
         return Err(format!("mass = {mass}: use a positive mass").into());
     }
     let p: Vec<f64> = t.get("position").and_then(|v| v.as_array()).ok_or("position = [x, y, z] is missing")?.iter().filter_map(number).collect();
-    Ok(Box::new(Hole { mass, position: p.try_into().map_err(|_| "position: three numbers")? }))
+    let driver = match t.get("coordinates").and_then(|v| v.as_str()).unwrap_or("driver") {
+        "driver" => true,
+        "isotropic" => false,
+        c => return Err(format!("coordinates = \"{c}\": use \"driver\" or \"isotropic\"").into()),
+    };
+    Ok(Box::new(Hole { driver, mass, position: p.try_into().map_err(|_| "position: three numbers")? }))
 }
 
 struct StationaryTrumpet;
@@ -79,7 +107,7 @@ impl Extension for StationaryTrumpet {
         "a hole that starts on its stationary 1+log slice"
     }
     fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
-        const KEYS: &[KeySpec] = &[KeySpec::new("position", KeyType::Vec3).doc("the hole"), KeySpec::new("mass", KeyType::Number).doc("its mass (default 1)")];
+        const KEYS: &[KeySpec] = &[KeySpec::new("position", KeyType::Vec3).doc("the hole"), KeySpec::new("mass", KeyType::Number).doc("its mass (default 1)"), KeySpec::new("coordinates", KeyType::Text).doc("\"driver\" (default) or \"isotropic\"")];
         r.initial_data(InitialDataEntry::new(KIND, hole).keys(KEYS).gpu(true).doc("a hole without spin on its stationary 1+log slice"))
     }
 }
@@ -93,6 +121,9 @@ fn read(path: &Path) -> Anything<(runfile::RunFile, String, Arc<Registry>)> {
     let rf = runfile::parse_with(&text, &reg)?;
     reg.validate(&rf)?;
     reg.check_layout(&rf)?;
+    if let Some(d) = reg.initial_data_of(&rf)? {
+        d.as_any().and_then(|a| a.downcast_ref::<Hole>()).map_or(Ok(()), |h| h.fits(&rf))?;
+    }
     Ok((rf, text, reg))
 }
 
@@ -127,6 +158,34 @@ fn check(files: &[String]) -> Anything<()> {
     Ok(())
 }
 
+/// What a Python program prints: one line of numbers for each of `values`.
+fn python(program: &[&str], values: Vec<String>) -> Anything<Vec<Vec<f64>>> {
+    let o = std::process::Command::new("python3").args(["-I", "-B"]).args(program).args(&values).output().map_err(|e| format!("python3: {e}"))?;
+    if !o.status.success() {
+        return Err(String::from_utf8_lossy(&o.stderr).into());
+    }
+    let lines = String::from_utf8(o.stdout)?.lines().map(|l| l.split(' ').map(|v| v.parse()).collect::<Result<Vec<f64>, _>>()).collect::<Result<Vec<_>, _>>()?;
+    Ok(lines)
+}
+
+/// The driver's coordinates against the second solver at 200 radii from 10⁻⁴ to 200: the largest differences of R(r), of γ̃ along the radius and of
+/// γ̃ across it.
+fn against_the_second_solver(slice: &Trumpet) -> Anything<[f64; 3]> {
+    let radii: Vec<f64> = (0..200).map(|i| 1.0001e-4 * 1.9998e6f64.powf(i as f64 / 199.0)).collect();
+    let theirs = python(&[concat!(env!("CARGO_MANIFEST_DIR"), "/../verification/stationary-trumpet/exact_slice.py")], radii.iter().map(|r| format!("{r:e}")).collect())?;
+    if theirs.len() != radii.len() {
+        return Err("the second solver printed fewer lines".into());
+    }
+    let mut most = [0.0f64; 3];
+    for (r, t) in radii.iter().zip(&theirs) {
+        let p = slice.at(*r).ok_or("a radius outside the table")?;
+        let parts = |areal: f64, q: f64| [areal, q.powf(4.0 / 3.0), q.powf(-2.0 / 3.0)];
+        let (a, b) = (parts(p.areal, p.q), parts(t[1], t[2]));
+        (0..3).for_each(|i| most[i] = most[i].max((a[i] - b[i]).abs()));
+    }
+    Ok(most)
+}
+
 /// Lapse and areal radius against the separate program of check 7 at the throat, on the horizon and at 50 isotropic radii from 0.01 to 300.
 /// Returns the largest differences (α at the same R, R at the same α).
 fn against_the_reference(slice: &Trumpet) -> Anything<(f64, f64)> {
@@ -135,22 +194,12 @@ fn against_the_reference(slice: &Trumpet) -> Anything<(f64, f64)> {
         let p = slice.at(0.01 * 30000f64.powf(i as f64 / 49.0)).ok_or("a radius outside the table")?;
         mine.push((p.alpha, p.areal));
     }
-    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../verification/new-checks-0.16b/reference");
     let code = "import sys\nsys.path.insert(0, sys.argv[1])\nimport trumpet\nfor p in sys.argv[2:]:\n    a, R = map(float, p.split(','))\n    print(repr(trumpet.lapse(R)) if a > 0 else 0.0, repr(trumpet.radius(a)))";
-    let mut c = std::process::Command::new("python3");
-    c.args(["-I", "-B", "-c", code, folder]).args(mine.iter().map(|(a, r)| format!("{a:e},{r:e}")));
-    let o = c.output().map_err(|e| format!("python3: {e}"))?;
-    if !o.status.success() {
-        return Err(String::from_utf8_lossy(&o.stderr).into());
-    }
-    let theirs: Vec<(f64, f64)> = String::from_utf8(o.stdout)?
-        .lines()
-        .map(|l| l.split_once(' ').and_then(|(a, r)| Some((a.parse().ok()?, r.parse().ok()?))).ok_or("the reference printed something else"))
-        .collect::<Result<_, _>>()?;
+    let theirs = python(&["-c", code, concat!(env!("CARGO_MANIFEST_DIR"), "/../verification/new-checks-0.16b/reference")], mine.iter().map(|(a, r)| format!("{a:e},{r:e}")).collect())?;
     if theirs.len() != mine.len() {
         return Err("the reference printed fewer lines".into());
     }
-    Ok(mine.iter().zip(&theirs).fold((0.0, 0.0), |m: (f64, f64), (p, q)| (m.0.max((p.0 - q.0).abs()), m.1.max((p.1 - q.1).abs()))))
+    Ok(mine.iter().zip(&theirs).fold((0.0, 0.0), |m: (f64, f64), (p, q)| (m.0.max((p.0 - q[0]).abs()), m.1.max((p.1 - q[1]).abs()))))
 }
 
 /// The box and the spacing of the finest box of the run "low" (n = 65) and of the run "high" (n = 129).
@@ -184,22 +233,64 @@ fn constraints(slice: &Trumpet, n: usize) -> [f64; 4] {
     [v[0], v[1], (v[2] / count).sqrt(), (v[3] / count).sqrt()]
 }
 
+/// The rate of change of every kind of field from Roemer's own right-hand side (default Z4c and lapse, no dissipation), for r > 0.5M and |x| at most
+/// 1.2M: (name, largest, rms).
+fn rates(slice: &Trumpet, n: usize, shift: Shift) -> Vec<(&'static str, f64, f64)> {
+    let (g, position) = finest_box(slice, n);
+    let rate = g.rhs(&Z4cParams::default().with_shift(shift), 0.0);
+    let inside: Vec<usize> = (0..n * n * n)
+        .filter(|p| {
+            let x = g.point(p / (n * n), (p / n) % n, p % n);
+            (0..3).map(|a| (x[a] - position[a]).powi(2)).sum::<f64>().sqrt() > 0.5 && x.iter().all(|c| c.abs() <= 1.2)
+        })
+        .collect();
+    [("chi", Z_CHI, 1), ("gt", Z_GT, 6), ("Khat", Z_KHAT, 1), ("At", Z_AT, 6), ("Theta", Z_THETA, 1), ("Gamma", Z_GAM, 3), ("lapse", Z_ALPHA, 1), ("shift", Z_BETA, 3)]
+        .map(|(name, first, count)| {
+            let values = inside.iter().flat_map(|p| &rate[p * Z4C_FIELDS + first..p * Z4C_FIELDS + first + count]);
+            let (most, sum) = values.fold((0.0f64, 0.0), |(m, s), v| (m.max(v.abs()), s + v * v));
+            (name, most, (sum / (inside.len() * count) as f64).sqrt())
+        })
+        .to_vec()
+}
+
 /// The plan's section "Initial data". Returns whether all three criteria are met.
 fn accept() -> Anything<bool> {
-    let slice = Trumpet::new();
+    let slice = Trumpet::isotropic();
     let say = |ok: bool, text: String| {
         println!("{} {text}", if ok { "met   " } else { "MISSED" });
         ok
     };
+    let falls = |text: &str, low: f64, high: f64| {
+        let order = (low / high).log2();
+        say(order >= 3.5, format!("{text} for r > 0.5M: {low:.3e} at M/21.33, {high:.3e} at M/42.67, order {order:.2}, wanted 3.5"))
+    };
     let (lapse, areal) = against_the_reference(&slice)?;
-    println!("throat at R = {:.8}M, lapse on the horizon {:.8}, K there {:.8}/M", trumpet::throat(), trumpet::far(2.0).0, slice.at(trumpet::horizon_radius()).unwrap().k());
+    println!("Isotropic coordinates: throat at R = {:.8}M, lapse on the horizon {:.8}, K there {:.8}/M", trumpet::throat(), trumpet::far(2.0).0, slice.at(trumpet::horizon_radius()).unwrap().k());
     let mut all = say(lapse <= 1e-8 && areal <= 1e-8, format!("1. against the separate program at 52 places: lapse {lapse:.1e}, areal radius {areal:.1e}M, allowed 1e-8"));
     let r = trumpet::horizon_radius();
     all &= say((r - 0.8304).abs() < 5e-5, format!("2. the horizon at the isotropic radius {r:.8}M, the paper 0.8304M"));
+    const NORMS: [&str; 4] = ["largest |H|", "largest |M|", "rms of H", "rms of |M|"];
     let (low, high) = (constraints(&slice, 65), constraints(&slice, 129));
-    for (q, name) in ["largest |H|", "largest |M|", "rms of H", "rms of |M|"].iter().enumerate() {
-        let order = (low[q] / high[q]).log2();
-        all &= say(order >= 3.5, format!("3. {name} for r > 0.5M: {:.3e} at M/21.33, {:.3e} at M/42.67, order {order:.2}, wanted 3.5", low[q], high[q]));
+    for (q, name) in NORMS.iter().enumerate() {
+        all &= falls(&format!("3. {name}"), low[q], high[q]);
+    }
+    let slice = Trumpet::driver(ETA)?;
+    let (mut a, mut b) = (0.5, 2.0);
+    while b - a > 1e-12 {
+        let m = 0.5 * (a + b);
+        if slice.at(m).unwrap().areal < 2.0 { a = m } else { b = m }
+    }
+    println!("The driver's coordinates, eta = {ETA}/M: the horizon at r = {a:.8}M, q there {:.8}", slice.at(a).unwrap().q);
+    let [areal, along, across] = against_the_second_solver(&slice)?;
+    all &= say(areal <= 1e-8 && along <= 1e-8 && across <= 1e-8, format!("4. against the second solver at 200 radii to 200M: R(r) {areal:.1e}M, gamma~ along the radius {along:.1e}, across it {across:.1e}, allowed 1e-8"));
+    let (low, high) = (constraints(&slice, 65), constraints(&slice, 129));
+    for (q, name) in NORMS.iter().enumerate() {
+        all &= falls(&format!("5. {name}"), low[q], high[q]);
+    }
+    let (low, high) = (rates(&slice, 65, Shift::gamma_driver(ETA)), rates(&slice, 129, Shift::gamma_driver(ETA)));
+    for ((name, most, rms), (_, most2, rms2)) in low.into_iter().zip(high) {
+        all &= falls(&format!("6. largest rate of change, {name}"), most, most2);
+        all &= falls(&format!("6. rms rate of change, {name}"), rms, rms2);
     }
     println!("{}", if all { "the initial data are accepted" } else { "the initial data are NOT accepted" });
     Ok(all)
@@ -229,12 +320,11 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use numerical_relativity::spacetime::z4c::{Gauge, Lapse, Shift, Z4cParams, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA, Z4C_FIELDS};
 
     /// The equation, the crossing, the two forms where both hold, and the integral for ln(r/R) against the ordinary differential equation.
     #[test]
     fn the_slice_solves_its_equations() {
-        let slice = Trumpet::new();
+        let slice = Trumpet::isotropic();
         let mut last = 0.0;
         for i in 0..4000 {
             let r = 1e-3 * 1e6f64.powf(i as f64 / 3999.0);
@@ -275,50 +365,25 @@ mod tests {
         assert!(accept().unwrap());
     }
 
-    /// The largest rate of change of every kind of field for r > 0.5M, away from the faces of the box.
-    fn rates(slice: &Trumpet, n: usize, shift: Shift, gauge_of_shift: bool) -> Vec<(&'static str, f64)> {
-        let (g, position) = finest_box(slice, n);
-        let params = Z4cParams::default().with_gauge(Gauge { lapse: Lapse::OnePlusLog, shift });
-        let rate = g.rhs(&params, 0.0);
-        let kinds = [("chi", Z_CHI..Z_CHI + 1), ("gt", Z_GT..Z_GT + 6), ("Khat", Z_KHAT..Z_KHAT + 1), ("At", Z_AT..Z_AT + 6), ("Theta", Z_THETA..Z_THETA + 1), ("Gam", Z_GAM..Z_GAM + 3), ("alpha", Z_ALPHA..Z_ALPHA + 1), ("beta", Z_BETA..Z_BETA + 3)];
-        kinds
-            .iter()
-            .filter(|(name, _)| gauge_of_shift || *name != "beta")
-            .map(|(name, fields)| {
-                let mut most = 0.0f64;
-                for p in 0..n * n * n {
-                    let x = g.point(p / (n * n), (p / n) % n, p % n);
-                    let r = (0..3).map(|a| (x[a] - position[a]).powi(2)).sum::<f64>().sqrt();
-                    if r > 0.5 && x.iter().all(|c| c.abs() <= 1.2) {
-                        fields.clone().for_each(|f| most = most.max(rate[p * Z4C_FIELDS + f].abs()));
-                    }
-                }
-                (*name, most)
-            })
-            .collect()
-    }
-
     /// Signs and factors in Roemer's conventions: from Roemer's own right-hand side, every field of the slice is at rest (its rate falls with the
     /// fourth order of the differences) for a fixed shift, and the lapse under 1+log slicing with advection.
     #[test]
     fn the_slice_is_at_rest_for_roemers_equations_except_the_shift() {
-        let slice = Trumpet::new();
+        let slice = Trumpet::isotropic();
         for shift in [Shift::Frozen, Shift::gamma_driver(1.0)] {
-            let (low, high) = (rates(&slice, 65, shift, false), rates(&slice, 129, shift, false));
-            for ((name, a), (_, b)) in low.iter().zip(&high) {
-                println!("{shift:?} {name}: {a:.3e} {b:.3e} order {:.2}", (a / b).log2());
-                assert!(*b < 1e-3 && (a / b).log2() > 3.0, "{name}: {a:e}, {b:e}");
+            for ((name, a, _), (_, b, _)) in rates(&slice, 65, shift).into_iter().zip(rates(&slice, 129, shift)).filter(|r| r.0.0 != "shift") {
+                assert!(b < 1e-3 && (a / b).log2() > 3.0, "{name}: {a:e}, {b:e}");
             }
         }
     }
 
-    /// The shift is NOT at rest for Roemer's Gamma driver, ∂_t β^i = ¾Γ̃^i − ηβ^i + β^j ∂_j β^i: Γ̃^i = 0 here, so β^i would have to solve
+    /// In isotropic coordinates the shift is NOT at rest for Roemer's Gamma driver, ∂_t β^i = ¾Γ̃^i − ηβ^i + β^j ∂_j β^i: Γ̃^i = 0 here, so β^i would have to solve
     /// β^j ∂_j β^i = ηβ^i, which it does not. The rate is the exact one, β^r (dβ^r/dr − η) along the radius, at every spacing.
     /// (The driver with a second field and without advection, ∂_t β^i = ¾B^i, ∂_t B^i = ∂_t Γ̃^i − ηB^i, has B^i = 0 on this slice and leaves it at
     /// rest for every η. Roemer's is another equation, not that one integrated once with this start value.)
     #[test]
-    fn the_shift_is_not_at_rest_for_the_gamma_driver() {
-        let slice = Trumpet::new();
+    fn the_isotropic_shift_is_not_at_rest_for_the_gamma_driver() {
+        let slice = Trumpet::isotropic();
         for eta in [1.0, 2.0] {
             let (g, position) = finest_box(&slice, 129);
             let rate = g.rhs(&Z4cParams::default().with_shift(Shift::gamma_driver(eta)), 0.0);
@@ -333,6 +398,34 @@ mod tests {
             println!("eta = {eta}, r = {r:.3}: shift {shift:.4}, its rate {found:.5}, exact {expected:.5}");
             assert!((found - expected).abs() < 1e-4 && found.abs() > 0.1, "{found}, {expected}");
         }
+    }
+
+    /// The equation for the driver's coordinates, by differences of the products as they stand, and the two ends.
+    #[test]
+    fn the_driver_is_at_rest_in_its_coordinates() {
+        let slice = Trumpet::driver(ETA).unwrap();
+        for i in 0..2000 {
+            let r = 0.01 * 2e4f64.powf(i as f64 / 1999.0);
+            let e = 0.01;
+            let at = |f: f64| slice.at(r * f64::exp(f * e)).unwrap();
+            let d = |f: &dyn Fn(f64) -> f64| (45.0 * (f(1.0) - f(-1.0)) - 9.0 * (f(2.0) - f(-2.0)) + f(3.0) - f(-3.0)) / (60.0 * e);
+            let p = at(0.0);
+            assert!((d(&|f| at(f).areal) / (p.q * p.alpha * p.areal) - 1.0).abs() < 1e-9, "r = {r}: dR/dr");
+            let shift = |f: f64| r * f64::exp(f * e) * at(f).b() / (at(f).areal * at(f).q);
+            let connection = -(d(&|f| at(f).q.powf(-4.0 / 3.0)) + 2.0 * (p.q.powf(-4.0 / 3.0) - p.q.powf(2.0 / 3.0))) / r;
+            let rest = 0.75 * connection - ETA * shift(0.0) + shift(0.0) * d(&shift) / r;
+            assert!(rest.abs() < 1e-9 / r.min(1.0), "r = {r}: {rest:e}");
+        }
+        let (near, far) = (slice.at(1e-3).unwrap(), slice.at(5000.0).unwrap());
+        assert!((near.q - 1.0).abs() < 1e-6 && (far.q - 1.0).abs() < 1e-3 && (far.areal / 5000.0 - 1.0).abs() < 1e-5, "{near:?}, {far:?}");
+        // another damping or shift than the one solved for is refused
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../verification/stationary-trumpet/runs/smoke.toml")).unwrap();
+        let file = std::env::temp_dir().join(format!("stationary_trumpet_{}.toml", std::process::id()));
+        for (text, ok) in [(text.clone(), true), (text.replace("eta = 1.0", "eta = 0.5"), false), (text.replace("eta = 1.0", "shift = \"frozen\""), false), (text.replace("eta = 1.0", "eta = 0.5").replace("\"driver\"", "\"isotropic\""), true)] {
+            std::fs::write(&file, &text).unwrap();
+            assert_eq!(read(&file).is_ok(), ok, "{text}");
+        }
+        std::fs::remove_file(&file).unwrap();
     }
 
     /// The run files of the plan are read and checked, and have the plan's grids.

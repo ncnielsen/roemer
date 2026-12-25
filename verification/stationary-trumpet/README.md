@@ -2,12 +2,13 @@
 
 `PLAN.md` says what is asked and gives the criteria, written before the runs. This page says how to run it.
 
-**Open before the first run.** The plan says that the exact slice is at rest for every η. That holds for its lapse, metric and curvature, but not for its shift under Roemer's Gamma driver, ∂ₜβⁱ = ¾Γ̃ⁱ − ηβⁱ + βʲ∂ⱼβⁱ: there Γ̃ⁱ = 0 and βⁱ ≠ 0, so the shift starts to change at once, at every resolution, and the spatial coordinates with it. The test `the_shift_is_not_at_rest_for_the_gamma_driver` shows it. The run files follow the plan as written; this has to be decided first.
+**State: not ready to run.** The initial data are in the coordinates in which the shift is at rest (the plan's change of 25 December), but one point of their acceptance is missed: the largest rate of change of Ã_ij outside r = 0.5M falls at order 3.49, wanted 3.5 (its root mean square: 3.76; every other point is met). `judge.py` still compares with the isotropic coordinates and must not be used yet.
 
 | File | What it is |
 |---|---|
 | `../../gpu/examples/stationary_trumpet.rs` | the program: `run`, `check`, `accept`. It adds `kind = "stationary_trumpet"` to ordinary run files |
 | `../../gpu/examples/shared/trumpet.rs` | the slice itself, from the equations |
+| `exact_slice.py` | the same slice and coordinates by a second method, for `accept` |
 | `runs/` | the plan's six runs; `smoke.toml` is not one of them, only a quick look at whether everything works |
 | `judge.py`, `test_judge.py` | the judge, and its tests on made-up data |
 
@@ -19,7 +20,7 @@ program=target/release/examples/stationary_trumpet
 cargo test --release -p numerical-relativity-gpu --example stationary_trumpet
 python3 verification/stationary-trumpet/test_judge.py     # needs numpy and h5py, as judge.py does
 
-$program accept                                           # the three criteria for the initial data
+$program accept                                           # the criteria for the initial data
 $program check verification/stationary-trumpet/runs/*.toml
 for r in low medium high near-default near-plain coarse; do
   $program run verification/stationary-trumpet/runs/$r.toml FOLDER

@@ -8,9 +8,10 @@ levels = 8
 [initial_data]
 kind = "stationary_trumpet"
 mass = 1.0
+coordinates = "driver"   # those in which the shift is at rest for the Gamma driver with eta = 1
 position = [0.0234375, 0.0234375, 0.0234375]   # half a finest cell off the grid's points
 [gauge]
-eta = 1.0                # as in check 7; lapse and shift start as the slice's own
+eta = 1.0                # as in check 7, and the value the coordinates are solved for; lapse and shift start as the slice's own
 [evolution]
 t_end = 51.0               # 34 steps of 1.5M: 50M is not a whole number of steps, so the run ends at the first step after it
 [device]
