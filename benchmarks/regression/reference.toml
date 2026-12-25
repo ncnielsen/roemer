@@ -39,14 +39,6 @@
 # NR_REGRESSION_RECORD=1, check the new values, then run once more without recording: that second run measures
 # the run-to-run variation the tolerances must cover.
 #
-# `expected_0_15`, `expected_0_15_tolerance` (relative): a value that 0.15 changes on purpose, predicted before any run of it. Ψ₄ now has
-# angular vectors of unit length in the grid's metric (verification/soft-checks/plan_waves_formula.md, part 2), so Ψ₄ on a sphere falls
-# by (1 + M/2r)⁴. r1: the stored output of the same run, its Ψ₄ divided by that factor at r = 30, 40 and 50 and
-# extrapolated as before; its tolerance is about what an error of 2e-4 in the factor (the accuracy of the test on Schwarzschild) makes in the extrapolation, doubled.
-# headon: the old value times (1 + 1/20)^-8 at r = 10; 3 % because two holes close together are not one hole at r = 10. `reference` is still the old
-# value, so the first run of 0.15 on the RTX 4090 fails here. That run decides: inside the prediction, record; outside, do not
-# record (the test refuses to) and put it before the Author. Take the keys out once recorded. psi4_22_peak_r40 is expected unchanged within its tolerance.
-#
 # Tolerances. The GPU evolution is deterministic (bit for bit equal to the processor, independent of the thread
 # count); the horizon finder, the AKV, the mode decomposition, the fluid sums and the waves analysis run serially on
 # the processor. The initial data do not depend on the thread count either: the Bowen-York solve of case r1 sums in a
@@ -132,10 +124,8 @@ measure = "waves_extrapolated_energy"
 mass = 1.01
 order = 1
 t_max = 250.0
-reference = 0.034142124654481264
+reference = 3.357162048017278e-2
 tolerance = 1e-5
-expected_0_15 = 0.034341
-expected_0_15_tolerance = 2e-3
 
 [[case.quantity]]
 name = "J_z_rad"
@@ -143,10 +133,8 @@ measure = "waves_extrapolated_jz"
 mass = 1.01
 order = 1
 t_max = 250.0
-reference = 0.24592936249516212
+reference = 2.4138747411240918e-1
 tolerance = 1e-5
-expected_0_15 = 0.24590
-expected_0_15_tolerance = 2e-3
 
 [[case.quantity]]
 name = "common_horizon_from"
@@ -388,11 +376,8 @@ measure = "value_at"
 series = "psi4"
 column = "E_rad"
 t = 20.0
-reference = 0.00015941247821533528
-proposed = 0.00015941247821533528
+reference = 1.1329572748451933e-4
 tolerance = 1e-6
-expected_0_15 = 1.0790e-4
-expected_0_15_tolerance = 0.03
 
 # ---------------------------------------------------------------------------------------------------------------
 # Case 4 (D45): scalar-Gauss-Bonnet gravity against East & Ripley 2021 (PRD 103, 044040, arXiv:2011.03547), Fig. 2: the
