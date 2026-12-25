@@ -1,7 +1,7 @@
 # Frontier merger, G2 stage B: the coarse grid explains most of the late merger; G2 still fails, narrowly
 
 Run: `runs/bns_apr_0000_g2_b1.toml` to t = 2585.6 on our RTX 4090, continued as B2 to t = 3900 on a rented H100 (branch
-`frontier/g2-stage-b`), finest spacing 0.2 (295 m), no magnetic field, no M1, build 19573f8. At t = 2400 B1 gives stage A's
+`frontier/g2-stage-b`), finest spacing 0.2 (295 m), no magnetic field, no M1, build 9412b3d. At t = 2400 B1 gives stage A's
 separation to the last digit. Read and judged by the rule of `docs/plan_finer_g2.md` ("How B2 is read"), committed before the
 merger; tool `tools/merger_time_short.py`.
 

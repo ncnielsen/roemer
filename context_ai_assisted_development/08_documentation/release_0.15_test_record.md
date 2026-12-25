@@ -3,11 +3,11 @@
 Drafted on 24 December 2026, before any full suite of 0.15 had been recorded; brought up to date on 25 December at 02:00. **Every `TO FILL` is a number that does not exist yet.** Nothing here is a result unless it says where it is recorded.
 The record itself is `benchmarks/release_records/0.15.0.json`. `benchmarks/tools/release_record.py` makes it from the suites' logs; it is not written by hand, and there is no file with empty numbers, because the check and the website would read it as a record.
 
-The release comes from `release/0.15.0-core`. The two processor suites run on b13a2212: TO FILL. The suites on the cards ran on earlier commits: on the RTX 4090 the candidate 71238d3d, on the RX 9070 XT c144b06e.
-Compared on 25 December without comments (`.rs` and `.cu` of `solver/`, `gpu/`, `roemer/` and `python/`): **no line that computes a result differs between either of them and b13a2212.** What differs: version numbers, two repaired tests, a new example, the extensions that a program is built with, the message for old run files, and names in tests.
-**The first processor suite of the final files was not green:** it found that two records of one run file, added on 24 December, were missing (`migration_refined_h015.toml` in `solver/tests/golden/identity_v1.txt` and `identity_v2.txt`). They have been recorded since (065cca1e), and the suite runs again.
+The release comes from `release/0.15.0-core`. The two processor suites run on def868be: TO FILL. The suites on the cards ran on earlier commits: on the RTX 4090 the candidate a94cb007, on the RX 9070 XT fadc0a1d.
+Compared on 25 December without comments (`.rs` and `.cu` of `solver/`, `gpu/`, `roemer/` and `python/`): **no line that computes a result differs between either of them and def868be.** What differs: version numbers, two repaired tests, a new example, the extensions that a program is built with, the message for old run files, and names in tests.
+**The first processor suite of the final files was not green:** it found that two records of one run file, added on 24 December, were missing (`migration_refined_h015.toml` in `solver/tests/golden/identity_v1.txt` and `identity_v2.txt`). They have been recorded since (fc9e7e04), and the suite runs again.
 The candidate's own processor suite had one failure,
-a test that did not skip itself on a computer without a card (repaired in 2669d90d); its numbers do not go into the record. If a fault is mended after a suite, that suite and every later one run again.
+a test that did not skip itself on a computer without a card (repaired in a90ad0d0); its numbers do not go into the record. If a fault is mended after a suite, that suite and every later one run again.
 
 ## 1. The suites
 
@@ -15,15 +15,15 @@ a test that did not skip itself on a computer without a card (repaired in 2669d9
 |---|---|---|---|---|
 | Processor suite | `cargo test --release --workspace --exclude numerical-relativity-python` | Ryzen 9 7950X3D, TO FILL threads | 810 / 0 / 68 | TO FILL |
 | GPU suite, emulated | `cargo test --release -p numerical-relativity-gpu --features emulate` | the same | 157 / 0 / 5 | TO FILL |
-| **New:** GPU suite, emulated, with the address checker | `tools/memory-check.sh FOLDER COMMIT`; this run with the script it was made from | Ryzen 9 7950X3D, 5 tests at once | – | 363 / 0 / not counted; 24 December, on 25378b9a with the repair of 0c467cbc. Not on the release commit |
+| **New:** GPU suite, emulated, with the address checker | `tools/memory-check.sh FOLDER COMMIT`; this run with the script it was made from | Ryzen 9 7950X3D, 5 tests at once | – | 363 / 0 / not counted; 24 December, on ece707ef with the repair of d1d166bd. Not on the release commit |
 | GPU suite on the card | `cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1` | RTX 4090 | 127 / 0 / 0 | TO FILL; run in three parts, see below |
-| Golden runs on the card (public name: regression tests) | `cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | 22 / 0 / 0 | 23 passed, 0 failed (24 December, 71238d3d); time TO FILL |
-| Run files on both devices | `cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1` | RTX 4090 | 6 / 0 / 0 | 6 passed, 0 failed (24 December, 71238d3d); time TO FILL |
-| **New:** Options on the card | `cargo test --release -p numerical-relativity-gpu --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1` | RTX 4090 | – | 24 December, 71238d3d: constraints and Ricci term 19 passed; χ floor 1 passed; dissipation's weight 2 passed, **10 failed**, see below. That file runs again with the repaired test: TO FILL |
+| Golden runs on the card (public name: regression tests) | `cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1` | RTX 4090 | 22 / 0 / 0 | 23 passed, 0 failed (24 December, a94cb007); time TO FILL |
+| Run files on both devices | `cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1` | RTX 4090 | 6 / 0 / 0 | 6 passed, 0 failed (24 December, a94cb007); time TO FILL |
+| **New:** Options on the card | `cargo test --release -p numerical-relativity-gpu --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1` | RTX 4090 | – | 24 December, a94cb007: constraints and Ricci term 19 passed; χ floor 1 passed; dissipation's weight 2 passed, **10 failed**, see below. That file runs again with the repaired test: TO FILL |
 | Release integration test | `benchmarks/regression/run.sh` | RTX 4090 | 37 of 37 quantities | 24 December: 34 of 37, the three of section 2 outside their predictions, nothing recorded; after the decision TO FILL |
 | Python packages | `python -m pytest python/tests` | laptop | 17 / 0 / 0 | TO FILL. Before the packages were built: 20 / 0 / 0 with the module built from the source (24 December) |
-| GPU suite on an AMD card | all test programs of the GPU crate; then each left-out test by itself | RX 9070 XT | 156 / 0 / 0 | **377 / 0 / 0** on c144b06e: 343 in the suite (24 December, 16:19 to 18:38), and the 34 it leaves out, one after another (22:23 to 00:17) |
-| **New:** long tests of the processor | those that the processor suite leaves out and that a merge needs | Ryzen 9 7950X3D | – | 22 of 22 passed (71238d3d, done on 24 December at 21:03) |
+| GPU suite on an AMD card | all test programs of the GPU crate; then each left-out test by itself | RX 9070 XT | 156 / 0 / 0 | **377 / 0 / 0** on fadc0a1d: 343 in the suite (24 December, 16:19 to 18:38), and the 34 it leaves out, one after another (22:23 to 00:17) |
+| **New:** long tests of the processor | those that the processor suite leaves out and that a merge needs | Ryzen 9 7950X3D | – | 22 of 22 passed (a94cb007, done on 24 December at 21:03) |
 
 - **The GPU suite on the RTX 4090 ran in three parts,** because its first run was stopped on 24 December at 21:15 after 74 passed tests. The second part ran the tests one after another. In the third, from 21:51 on, 146 tests ran four at a time and then 43, which measure a time or need the card to themselves, one after another.
   A test that failed in company is repeated by itself, and both results are noted.
@@ -33,7 +33,7 @@ a test that did not skip itself on a computer without a card (repaired in 2669d9
 - **Before the "GPU suite on the card":** `--include-ignored` also takes the ignored tests that are new in 0.15. Read their list first (`-- --list --ignored`); some are measuring programs, not tests, and `star::tests::cost::cost_of_matter` ends as failed when a
   mark of `plan_stars_many_gpus.md`, section 17, is missed. Decide beforehand which are left out, and write that into the command.
 - `golden_cards` and `golden_computers` are part of the emulated suite. On a computer with one card the parts that need two cards skip themselves and count as passed: on the RTX 4090 they show nothing about several cards.
-- The ten failures of the dissipation's weight: each test's one-card part had given the processor's values exactly; all ten ended at `gpus = 2`: "this machine has 1 card". The test did not skip its two-card part on a computer with one card. It does since 068228bf
+- The ten failures of the dissipation's weight: each test's one-card part had given the processor's values exactly; all ten ended at `gpus = 2`: "this machine has 1 card". The test did not skip its two-card part on a computer with one card. It does since 61e61923
   (a change of the test file only), so on the RTX 4090 the option is still not shown on two real cards.
 - The three tests of "Options on the card" are not in `--lib`. Without them the options of 0.15 have run on cards in emulation only.
 - **The outer boundary of the vector potential, `a_outer = "gradient"` (D68, off by default)** is run on the card by `gpu_magnetised_tov_matches_cpu` (one card) in "GPU suite on the card". In blocks it is tested in the emulated suite only. The Author decides about the default after a run of a star on the card: TO FILL, or "not run".
@@ -74,27 +74,27 @@ RTX 4090 in the first computer, RX 9070 XT in the second, a network cable betwee
 | Mark | Commit | Result |
 |---|---|---|
 | N-r1, each card alone, blocks against the one-card tree | see 4g, 4t | RX 9070 XT: equal digests for the binary's boxes in all four phases. RTX 4090: 4g holds the speeds, and the plan nowhere says in words that no value differs: TO FILL |
-| N-r2, both in one run against the RTX 4090 alone | 40be1a0d | met: five runs, 0 differing bytes in 1.18 GB of values; a merge, and at least one moved box |
-| N-r3, the cable pulled by hand | 40be1a0d | met: ended after 10.0 and 9.7 s (mark 15); resumed on the RTX 4090 alone, equal |
-| N-r4, times (no mark) | 40be1a0d | 40 steps, alone and on both: 97³ 2.8 and 3.5 s; 193³ 27.1 and 15.2 s; 289³ out of memory and 46.4 s |
-| 4u, 289³ in blocks | b1199900 | alone 62.7 s, on both 39.7 s; every grid value equal |
-| 4u, the binary's boxes, moved by the cards themselves | b1199900 | alone 29.1 s, on both 18.5 s; every grid value and the track equal |
-| 4u, 62.3 million points | b1199900 | on both: three coarse steps, 32.1 s a step; refused on the RTX 4090 alone (78.51 GB needed, 24.48 free) |
+| N-r2, both in one run against the RTX 4090 alone | dd1484b5 | met: five runs, 0 differing bytes in 1.18 GB of values; a merge, and at least one moved box |
+| N-r3, the cable pulled by hand | dd1484b5 | met: ended after 10.0 and 9.7 s (mark 15); resumed on the RTX 4090 alone, equal |
+| N-r4, times (no mark) | dd1484b5 | 40 steps, alone and on both: 97³ 2.8 and 3.5 s; 193³ 27.1 and 15.2 s; 289³ out of memory and 46.4 s |
+| 4u, 289³ in blocks | a5cfd3e4 | alone 62.7 s, on both 39.7 s; every grid value equal |
+| 4u, the binary's boxes, moved by the cards themselves | a5cfd3e4 | alone 29.1 s, on both 18.5 s; every grid value and the track equal |
+| 4u, 62.3 million points | a5cfd3e4 | on both: three coarse steps, 32.1 s a step; refused on the RTX 4090 alone (78.51 GB needed, 24.48 free) |
 
 All times are rough: the first computer's processor was busy with other work.
 **Open:** 289³ on the RX 9070 XT alone; the peak memory of 289³ in blocks (17.19 GB is calculated); times with both computers idle; `roemer assist --again` after a pulled cable (tested with a stand-in).
-**On the release commit:** one run on both computers against the RTX 4090 alone (N-r2's file): TO FILL. Without it the release says that the comparison was made on 40be1a0d and b1199900.
+**On the release commit:** one run on both computers against the RTX 4090 alone (N-r2's file): TO FILL. Without it the release says that the comparison was made on dd1484b5 and a5cfd3e4.
 **Not run on real cards at all:** several cards in one computer, and stars, boson and Proca stars, light and cosmology on several cards.
 
 ## 5. Checks against papers
 
-The website counts 24 comparisons with papers: 7 passed, 13 failed, 4 in progress; with 0.15 29: 9, 16 and 4. On 24 December the head-on collision (Sperhake et al. 2011) went from in progress to failed (719b822d; run with 0.13.0). On 24 December the orbiting binary (D89), the cosmology comparison with Ning et al. 2026 (D90) and the waveform at null infinity (D98) went from passed to in progress, and the three runs of the magnetised merger became one check (D99). The release integration test keeps its quantities of cosmology and null infinity; they only show that the numbers have not moved. A replacement check counts only after a new run with 0.15's code that is judged by a mark committed before it (D81). Runs made and judged (`verification/new-checks-0.15`, 24 December 2026, on a laptop's processor):
+The website counts 24 comparisons with papers: 7 passed, 13 failed, 4 in progress; with 0.15 29: 9, 16 and 4. On 24 December the head-on collision (Sperhake et al. 2011) went from in progress to failed (2d7150d4; run with 0.13.0). On 24 December the orbiting binary (D89), the cosmology comparison with Ning et al. 2026 (D90) and the waveform at null infinity (D98) went from passed to in progress, and the three runs of the magnetised merger became one check (D99). The release integration test keeps its quantities of cosmology and null infinity; they only show that the numbers have not moved. A replacement check counts only after a new run with 0.15's code that is judged by a mark committed before it (D81). Runs made and judged (`verification/new-checks-0.15`, 24 December 2026, on a laptop's processor):
 
 - Noise on flat space: passed with `impose_algebraic_constraints`, off by default; without it still failed.
 - Both Gowdy checks and the gauge waves in the puncture gauge: failed.
 - Nine blind checks (`verification/blind-checks-0.15`, 24 December 2026): three passed (collapsing Gowdy against the exact solution with Z4c and with CCZ4; ultra-compact boson stars), six failed (gauge waves in the puncture gauge, plain and shifted; mini and massive boson stars; solitonic boson stars with a very thin wall; ultra-compact Proca stars; two light Proca stars). The judging program was repaired before any result was read. The collapsing Gowdy test now counts among the exact solutions.
 
-The judged runs were made with 40c33a5c. All 138 were made again with the candidate 71238d3d on the same laptop (24 December, 10:18 to 11:39): every output file is the same, byte for byte, so the verdicts are those of 0.15's code.
+The judged runs were made with 39f63076. All 138 were made again with the candidate a94cb007 on the same laptop (24 December, 10:18 to 11:39): every output file is the same, byte for byte, so the verdicts are those of 0.15's code.
 
 **The migrating star (soft check 6), second judgement** (24 December, on refined grids, spacing 0.2; not with 0.15's code): not resolved, stays failed. The three times agree, the four heights are too low and still change with the grid (`verification/soft-checks/README.md`).
 
@@ -123,7 +123,7 @@ $R check 0.15.0
 
 **Raised on the release branch:** `Cargo.toml` (workspace), `Cargo.lock` (our four crates); the dependencies in `gpu/`, `roemer/` and `python/` `Cargo.toml`, and `python/`'s own version;
 `packaging/pypi-roemer/pyproject.toml` (twice); `CITATION.cff`; the example in `python/python/numerical_relativity/__init__.py`; `roemer/src/lib.rs` (a documentation line). The install lines of the guide and of `roemer/README.md` said 0.15 already.
-The suites run on the candidate 71238d3d, which still calls itself 0.14.0: [`release_0.15_checklist.md`](release_0.15_checklist.md), "Before the start".
+The suites run on the candidate a94cb007, which still calls itself 0.14.0: [`release_0.15_checklist.md`](release_0.15_checklist.md), "Before the start".
 
 | Place | Open |
 |---|---|

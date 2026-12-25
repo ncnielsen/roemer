@@ -26,7 +26,7 @@ t = 15 the two agree to 0.015 % of ρ_c; the small box's star is then disturbed,
 in the small box the oscillation grows (from about 4 % in the first half millisecond to 9.5 % at 4.5 ms at spacing 0.375, where Font et al.'s decays), and the larger box was run only to t = 25.
 The first judgement stays: failed.
 
-**Second judgement of check 5** (23 December 2026, the same marks, half-width 24, on the RTX 4090; what decides and the predictions were committed before the runs, 6a726282; `tools/judge_second.py`, `results/second_judgement/`): **failed again, 5a now inside.**
+**Second judgement of check 5** (23 December 2026, the same marks, half-width 24, on the RTX 4090; what decides and the predictions were committed before the runs, 0ed17a64; `tools/judge_second.py`, `results/second_judgement/`): **failed again, 5a now inside.**
 
 | | Mark | First (half-width 12) | Second (half-width 24) | Predicted |
 |---|---|---|---|---|
@@ -36,7 +36,7 @@ The first judgement stays: failed.
 
 The boundary caused the early disturbance and most of the growing oscillation: in the larger box its half range stays at about 1.0–1.3 %. What remains is a steady drift: from 2 ms on ρ_c sinks faster and faster (mean −0.6 % at 2 ms, −1.6 % at 3 ms,
 −3.5 % at 4.5 ms) while the central lapse rises (+3 %, +6 %, +9 %); the rest mass changes by 0.04 % only. Font et al.'s star at spacing 0.43 drifts by 1.1 %, upwards. **Two causes are shown** by
-runs made afterwards ([star_drift](https://github.com/ncnielsen/roemer/blob/dec1a770/verification/soft-checks/star_drift/README.md), at dec1a770). (a) The outer boundary condition does not hold the lapse's value at infinity; the lapse rises, mostly a change of
+runs made afterwards ([star_drift](https://github.com/ncnielsen/roemer/blob/c0782fd4/verification/soft-checks/star_drift/README.md), at c0782fd4). (a) The outer boundary condition does not hold the lapse's value at infinity; the lapse rises, mostly a change of
 the unit of time, not of the star. (b) The default reconstruction (MC) makes an entropy error inside the star: it swells and ρ_c falls. At spacing 0.375, t = 900: ρ_c −3.28 % as the software is, −2.53 % with another boundary condition, −0.49 % with both corrected
 (15 % left, at most 20 % allowed). At t = 400 the same rule was missed for ρ_c (34 % of its fall removed). No repair is in the software.
 Open: the atmosphere, and the order in the spacing. The verdict stays failed.
@@ -61,7 +61,7 @@ Check 6 stays failed.** The three intervals are now inside, the four heights are
 - **What it says:** the short intervals came from the first run's set-up (box, levels or the point-centred fluid; not told apart). The heights rise with the resolution, at every maximum.
 - *An observation, not a judgement, made with the numbers known:* **if** the error fell at second order, the heights at zero spacing would be 0.45, 0.31, 0.27, 0.24, all inside. Two spacings cannot show the order; a third (0.15, as in Thierfelder et al.) could, under a new amendment.
 - **The star loses rest mass at the floor:** 7.7 % by t = 900 at 0.2 and 7.9 % at 0.25, nothing through the boundary (5·10⁻⁸). The budget puts all of it under *floor*. Only 0.3 % is gone at the first maximum, so this does not explain the first height; it may matter for the later ones.
-  Followed up in `lost_mass/README.md` on the branch diag/lost-mass-0.15 (7e47656b): for a star at rest the cause is shown, the reset to the atmosphere of cells with D at or below `threshold` × `rho_atm`.
+  Followed up in `lost_mass/README.md` on the branch diag/lost-mass-0.15 (d053c2da): for a star at rest the cause is shown, the reset to the atmosphere of cells with D at or below `threshold` × `rho_atm`.
   That the same cut-off explains the size of the loss here, by a wind too thin to stay above it, is an estimate there, not shown.
 - The predictions: outside expected, right; first height 0.37 to 0.40, wrong (0.358); later maxima too low, right, and too early, wrong.
 
@@ -104,7 +104,7 @@ are the old ones. The method is the published correction for finite radius (Naka
   the energy by 1.7 % and the angular momentum by 1.8 %. By as much the energy at order 1 here (0.0362) would come to about 0.0356, inside its range; the angular momentum at order 1 (0.2554) to about 0.251, still outside. The first judgement stays failed.
 - The blind test is the next binary run at M/48 with spheres at 30, 35, 40, 50, 60 and 70 and a sample at every coarse step.
 
-**The head-on collision (1): failed, 24 December 2026; the cause is not known.** Numbers and run outputs: `results/head_on/README.md` ([commit 719b822d](https://github.com/ncnielsen/roemer/blob/719b822d/verification/soft-checks/results/head_on/README.md)). The two spacings differ by 0.3 %; more than 3 % would have left the check undecided.
+**The head-on collision (1): failed, 24 December 2026; the cause is not known.** Numbers and run outputs: `results/head_on/README.md` ([commit 2d7150d4](https://github.com/ncnielsen/roemer/blob/2d7150d4/verification/soft-checks/results/head_on/README.md)). The two spacings differ by 0.3 %; more than 3 % would have left the check undecided.
 - The extrapolation in radius is not stable: five spheres (r = 25 to 45) give 1.082 of the published energy, the outer three 1.160, the inner three 1.150, a fit of second order 1.83. The coarser run behaves alike, so the agreement of the spacings says nothing about this error.
 - The final hole is not accurate: the finer run's horizon mass falls from 0.992 to 0.981 and rises to 0.986, where the energy radiated leaves 0.999. The coarser run finds the horizon at one output only. The holes have 8 and 6.4 cells per mass.
 - The fault of Ψ₄'s vectors does not explain it: divided by (1 + M/2r)⁴ the waves give 1.082 again. The metric on the spheres was not measured.

@@ -1,7 +1,7 @@
 <!-- 23 December 2026. Written from reading the code; nothing built or run. -->
 # Stars (F1-F6) and cosmology (C1) in blocks on several cards: design
 
-State read: main tree at 08c6480; worktree `multigpu` at 0c82539 plus the other helper's uncommitted work (`multi/link.rs`, `multi/here.rs`, `device.rs`, `emulate*`, `hip.rs`, `multi/mod.rs`). Nothing was built, run or changed. All fluid files are byte-identical in both trees; only `cosmology.rs` differs. Paths without a root are in the repository; `multi/…` means `gpu/src/multi/…`. **[NV]** = not verified.
+State read: main tree at 3c4a095; worktree `multigpu` at 3c450bb plus the other helper's uncommitted work (`multi/link.rs`, `multi/here.rs`, `device.rs`, `emulate*`, `hip.rs`, `multi/mod.rs`). Nothing was built, run or changed. All fluid files are byte-identical in both trees; only `cosmology.rs` differs. Paths without a root are in the repository; `multi/…` means `gpu/src/multi/…`. **[NV]** = not verified.
 
 ## 0. The main points
 
@@ -598,7 +598,7 @@ The short set then took 1433 s with 2 threads at a load of 7 to 10, F6's tests i
 
 ## 16. The stars joined with the measured planner, cosmology and the AMD preparation (23 December)
 
-Branch `feat/multi-gpu-stars-joined`, from `feat/multi-gpu-all` at 04fe255f.
+Branch `feat/multi-gpu-stars-joined`, from `feat/multi-gpu-all` at b8cca9d7.
 
 - **Shares:** the cards of a star's run are measured at its start as every other run's (`measure.rs`, with the star's own spacetime kernels and 32 fields per point), or `[device] machine` gives the numbers; the log lists them. Only the shares come from them. The cuts of a star are still one block per card, along x and y; the planner's choice of cuts, whole levels on one card and shares by memory are not there for stars. With cards of very different speed a card can stay without a block of a level.
 - **`roemer check`** plans stars with the same numbers, lists them, and warns if a card is too small.
