@@ -15,6 +15,8 @@
 //! gamma=2 is the Γ of the evolution alone; the star at the start is always made with 2.
 //! OUT.snap: f64, little-endian; per time t, then for each point of the octant (x slowest, z fastest; first point at
 //! h/2) ρ, p, v^x, v^y, v^z, α, χ, D: 1 + 8 m³ numbers, m = half/h.
+//! film=5 (default 0: none) writes OUT.film for pictures, at the steps of that interval: f32, little-endian; t, then for each
+//! point of the plane next to z = 0 in the octant (x slowest) ρ, v^x, v^y, v^z, α, χ: 1 + 6 m² numbers.
 //! all=1 (default 0) also writes OUT.all at the same steps, for tracing: t, then for each of the same points the
 //! whole state, the fields of `Z4cGrid` in their order, then D, S_x, S_y, S_z, τ (times √γ), ρ, v^x, v^y, v^z, p:
 //! 1 + (Z4C_FIELDS + 10) m³ numbers. With fine=0 every step up to `until` is written.
@@ -202,7 +204,7 @@ fn isentropic(fz: &mut FluidZ4c) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let out = args.first().expect("OUT").clone();
-    let known = ["h", "half", "t", "every", "fine", "until", "coarse", "courant", "bc", "kappa1", "ko", "eta", "rec", "riemann", "atm", "mode", "entropy", "ck", "sym", "recovery", "all", "gamma", "face", "coldk"];
+    let known = ["h", "half", "t", "every", "fine", "until", "coarse", "courant", "bc", "kappa1", "ko", "eta", "rec", "riemann", "atm", "mode", "entropy", "ck", "sym", "recovery", "all", "gamma", "face", "coldk", "film"];
     for a in &args[1..] {
         assert!(a.split_once('=').is_some_and(|(k, _)| known.contains(&k)), "unknown argument {a}");
     }
@@ -262,6 +264,7 @@ fn main() {
     });
     let (ftxt, fprof, fck) = (format!("{out}.txt"), format!("{out}.snap"), format!("{out}.ck"));
     let (fall, all) = (format!("{out}.all"), get("all", "0") == "1");
+    let (ffilm, film) = (format!("{out}.film"), num("film", "0"));
     let mut first = 0;
     if let Ok(b) = std::fs::read(&fck) {
         let v: Vec<f64> = b.chunks(8).map(|x| f64::from_le_bytes(x.try_into().unwrap())).collect();
@@ -278,15 +281,19 @@ fn main() {
         fz.fluid.refresh_metric(&fz.grid);
         println!("resumed at step {first}");
     } else {
-        std::fs::write(&ftxt, format!("# {} n={n}\n# t rho_c alpha_c K_c chi_c Theta_c p/(K rho^2)_c rest_mass <p/(K rho^2)>_D E_kin Theta_max H_rms(r<7) H_rms(9..18) M_rms(r<18)\n", args.join(" "))).unwrap();
+        std::fs::write(&ftxt, format!("# {} n={n}\n# t rho_c alpha_c K_c chi_c Theta_c p/(K rho^2)_c rest_mass <p/(K rho^2)>_D E_kin Theta_max H_rms(r<7) H_rms(9..18) M_rms(r<18) v_rms(r<6.5)\n", args.join(" "))).unwrap();
         std::fs::write(&fprof, []).unwrap();
         if all {
             std::fs::write(&fall, []).unwrap();
+        }
+        if film > 0.0 {
+            std::fs::write(&ffilm, []).unwrap();
         }
     }
     let mut txt = std::fs::OpenOptions::new().append(true).open(&ftxt).unwrap();
     let mut pf = std::fs::OpenOptions::new().append(true).open(&fprof).unwrap();
     let mut af = all.then(|| std::fs::OpenOptions::new().append(true).create(true).open(&fall).unwrap());
+    let mut ff = (film > 0.0).then(|| std::fs::OpenOptions::new().append(true).create(true).open(&ffilm).unwrap());
     if mode == "matter" {
         fz.grid.set_source(Some(std::sync::Arc::new(fz.fluid.stress_energy())));
     }
@@ -299,11 +306,18 @@ fn main() {
             let ge = |f: usize| fz.grid.get(c, c, c, f);
             let (mut md, mut sd, mut ek) = (0.0, 0.0, 0.0);
             let mut m0 = 0.0;
+            // the length of v^i in the coordinates, root mean square over the points with r < 6.5, as in balance/short_runs.py
+            let (mut v2, mut nv) = (0.0, 0.0);
             // an octant without its mirrored layers, times 8
             let wt = |i: usize| if !octant || i >= G { 1.0 } else { 0.0 };
             for (p, (q, u)) in q.iter().zip(u).enumerate() {
                 let w = wt(p / (n * n)) * wt(p / n % n) * wt(p % n) * if octant { 8.0 } else { 1.0 };
                 m0 += w * u[0];
+                let from_centre = |i: usize| ((i as f64 - c as f64 + 0.5) * h).powi(2);
+                if w > 0.0 && from_centre(p / (n * n)) + from_centre(p / n % n) + from_centre(p % n) < 6.5 * 6.5 {
+                    v2 += w * (q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+                    nv += w;
+                }
                 if q[0] > 1e-6 {
                     md += w * u[0];
                     sd += w * u[0] * q[4] / (K * q[0] * q[0]);
@@ -320,9 +334,9 @@ fn main() {
             let (a, b, all) = (cs(0.0, 7.0), cs(9.0, far.min(o)), cs(0.0, far.min(o)));
             writeln!(
                 txt,
-                "{t:.4} {:.10e} {:.10e} {:.4e} {:.10e} {:.4e} {:.10e} {:.10e} {:.10e} {:.4e} {th:.4e} {:.4e} {:.4e} {:.4e}",
+                "{t:.4} {:.10e} {:.10e} {:.4e} {:.10e} {:.4e} {:.10e} {:.10e} {:.10e} {:.4e} {th:.4e} {:.4e} {:.4e} {:.4e} {:.10e}",
                 q[i][0], ge(Z_ALPHA), ge(Z_KHAT) + 2.0 * ge(Z_THETA), ge(Z_CHI), ge(Z_THETA), q[i][4] / (K * q[i][0] * q[i][0]), m0 * h * h * h, sd / md, ek * h * h * h,
-                a.hamiltonian_rms, b.hamiltonian_rms, all.momentum_rms
+                a.hamiltonian_rms, b.hamiltonian_rms, all.momentum_rms, (v2 / nv).sqrt()
             )
             .unwrap();
         }
@@ -344,6 +358,15 @@ fn main() {
                 }
                 af.write_all(&v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
             }
+        }
+        if let Some(ff) = ff.as_mut().filter(|_| due(s, film) && (s > first || s == 0)) {
+            let mut v = vec![t as f32];
+            for (ix, iy) in (c..n).flat_map(|i| (c..n).map(move |j| (i, j))) {
+                let i = (ix * n + iy) * n + c;
+                let (q, z) = (&fz.fluid.q[i], &fz.grid.raw()[i * Z4C_FIELDS..(i + 1) * Z4C_FIELDS]);
+                v.extend([q[0], q[1], q[2], q[3], z[Z_ALPHA], z[Z_CHI]].map(|x| x as f32));
+            }
+            ff.write_all(&v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
         }
         if s > first && (last.elapsed().as_secs_f64() > 60.0 * ck_min || s == steps) {
             let mut v = vec![s as f64];
