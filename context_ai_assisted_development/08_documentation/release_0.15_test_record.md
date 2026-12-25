@@ -63,9 +63,9 @@ a test that did not skip itself on a computer without a card (repaired in 2669d9
     Seen afterwards: the rule put the weight outside the inner integral in time, which is right only if the metric on the sphere stands still; it goes from 1.216 to 1.156. With the weight inside, 0.8 %; this was found with the answer known and does not count.
   - *`headon`, a blind check with another collision: confirmed.* Separation 3 in place of 2, sphere at r = 12 in place of 10. From the run of 0.14.0 alone the energy that 0.15 must find was predicted and committed (2.9616e-4, 00b05397); 0.15 (71238d3d) then gave 2.9373e-4, **0.83 % away, 1 % allowed**; tracks and horizon equal to the last bit. The old value was 3.9026e-4. The first check stays missed.
   - *What this shows:* the three values changed because of the new angular vectors, and the spacetime did not change. It does not show that the values themselves are right. `roemer waves` still takes the areal radius of the spheres from the formula for one hole at rest; with the measured radius `r1` has 1.2 % more energy and 1.0 % more angular momentum. The new references carry that error.
-  - **The Author's decision: open.** D100 (24 December, 18:26) was: if the run with the metric on r = 10 explains the third number, all three are recorded; if not, the release waits. That check missed, so D100 does not allow the recording, and the blind check does not replace the Author's answer.
-    Until the Author allows it, the three new references stand only on `propose/references-0.15` (666e3fc9). The integration test runs there meanwhile, so that no time is lost.
-- **If the Author allows the recording,** the log of the run on `propose/references-0.15` goes into the record. The other 34 quantities must meet their references in both runs.
+  - **The Author's decision (D102, 25 December, 04:44): yes,** the three references are recorded for 0.15 if the integration test passes with them. Before it, D100 (24 December, 18:26) was: if the run with the metric on r = 10 explains the third number, all three are recorded; if not, the release waits. That check missed, so D100 does not allow the recording, and the blind check does not replace the Author's answer.
+    Until the test has passed, the three new references stand only on `propose/references-0.15` (666e3fc9). The integration test runs there meanwhile, so that no time is lost.
+- **If the test passes,** the log of the run on `propose/references-0.15` goes into the record. The other 34 quantities must meet their references in both runs.
 - Quantities within tolerance in that run: TO FILL of 37.
 
 ## 3. The lists of the interface
@@ -108,6 +108,21 @@ The judged runs were made with 40c33a5c. All 138 were made again with the candid
 
 **The migrating star (soft check 6), second judgement** (24 December, on refined grids, spacing 0.2; not with 0.15's code): not resolved, stays failed. The three times agree, the four heights are too low and still change with the grid (`verification/soft-checks/README.md`).
 
+**The magnetised star at rest, 1.35 solar masses (D68):** the new check is half met with 0.15's code. Full field: loss less work at order 2.93, 0.11443 and 0.05954, the numbers of the development version to every digit; at most 6·10⁻⁷ of the energy outside the star (`new_check_015.txt`, 71238d3d). The half with the weak field waits for the graphics card. **Until then the check counts as failed for 0.15.**
+
+**A second magnetised star, blind (D84): failed** (25 December, judged once at 04:55; 1.755 solar masses; 71238d3d and one setting of an ignored test; `verification/frontier-bns/results/magnetised_star/PLAN_blind.md`, commit 0159215f). The criteria are those of the star above, set before the runs.
+
+| | Measured | Criterion | |
+|---|---|---|---|
+| order of loss less work, spacing 0.25 to 0.20 | 3.17 (0.1713, 0.0844) | at least 1.5 | met |
+| energy outside the star, 0.25 | 1.5·10⁻² of the magnetic energy | below 10⁻⁴ | **not met** |
+| energy outside the star, 0.20 | 5.6·10⁻⁵, still growing at the end | below 10⁻⁴ | met |
+| interventions | none | none | met |
+
+- The field lies in the outermost cells of the grid (96 % within three cells at 0.25), and the run gives no message. The first star shows the same growth later, 6·10⁻⁷ at t = 560; its verdict stays.
+- Most likely the known fault of the default `a_outer = "extrapolate"`; not shown for this star. Two runs with `"gradient"` go on. They change no verdict. No code of 0.15 is changed for it.
+- On the website: exact solutions 50 (47 passed, 3 failed) in place of 49 (47, 2), all checks 110 in place of 109; the comparisons with papers stay at 29.
+
 Others by the day of the release: TO FILL.
 
 ## 6. Commands for the record
@@ -137,7 +152,7 @@ The suites run on the candidate 71238d3d, which still calls itself 0.14.0: [`rel
 
 | Place | Open |
 |---|---|
-| `CHANGELOG.md` | the date in the heading; the new references of the integration test (only if the Author allows them); what ran on a real card |
+| `CHANGELOG.md` | the date in the heading; the new references of the integration test (allowed by D102 if the integration test passes); what ran on a real card |
 | `CITATION.cff` | `date-released` |
 | `docs/guide/src/validation.md`, AMD cards | HIP's version (7.1.52801-9999), the number of tests (377), the number of differing values (0): the fill script |
 | `site_015.md` (private) | TO FILL-1 to 7: the fill script. By hand: TO FILL-8 (Edit 114, moving excision), CHECK (Edits 28 and 30), the magnetised star (Edits 82, 108, 109) |

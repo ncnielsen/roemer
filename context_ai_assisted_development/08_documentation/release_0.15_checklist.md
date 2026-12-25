@@ -16,7 +16,7 @@ Never print a token or its file. `cargo` reads its own (`~/.cargo/credentials.to
 |---|---|---|
 | a | processor suite, emulated GPU suite and the Python tests beside them (last section): 0 failed | the two suites: **met** on b13a2212 (1101 and 372 passed); the Python tests: 20 passed on 25 December with the packages built from this code. The logs on the 32-thread machine |
 | b | RTX 4090: GPU suite with its ignored tests, regression tests ("golden" in the code and in the record), run files on both devices, options on the card: 0 failed | **met**, `cost_of_matter` in its one repeat (test record, section 1); `~/runs/card015_*.log` there |
-| c | RTX 4090: the integration test with the three new references: 37 of 37 `ok`, **and the Author has allowed these references** (step 3) | the run on `propose/references-0.15`, since 25 December, 03:18 |
+| c | RTX 4090: the integration test with the three new references: 37 of 37 `ok`, which the Author has allowed (D102; step 3) | the run on `propose/references-0.15`, since 25 December, 03:18 |
 | d | RX 9070 XT: **all** GPU tests passed; not a part, and none "without a result yet" | **met** on c144b06e: 377 passed, 343 in the suite and 34 by themselves (`~/.cache/roemer-release-015` on the laptop) |
 | e | one run on both computers with this code against the RTX 4090 alone (file of N-r2): 0 values differ. Without it, say so in `TWO` below | the coordination file |
 | f | the lists of the interface agree (step 5) | here |
@@ -77,12 +77,11 @@ cat $LOGS/amd/suite_out.txt $LOGS/amd/left_out/*.log | awk '/^test result/ {p +=
 
 ## 3. The integration test: three references are new
 
-**The Author must allow this step.** On 24 December `r1` E_rad and J_z_rad and `headon` E_rad_r10 lay outside their predictions. D100 allowed the recording if the run with the metric on r = 10 explained `headon`. That check, fixed beforehand, missed (2.45 %, 1 % allowed).
+**The Author has allowed this step (D102, 25 December), if the integration test passes with the new references.** On 24 December `r1` E_rad and J_z_rad and `headon` E_rad_r10 lay outside their predictions. D100 allowed the recording if the run with the metric on r = 10 explained `headon`. That check, fixed beforehand, missed (2.45 %, 1 % allowed).
 A blind check with another collision then confirmed the cause (0.83 %, 1 % allowed); `r1` is explained within 0.2 %, not blind (test record, section 2).
 
-- **No answer yet, or no:** record nothing. The release waits; steps 4 to the end are not begun. The changelog's sentence about the three references is then written anew, not by the fill script.
-- **Another quantity fails:** the same.
-- **Yes:** the new references are those of `propose/references-0.15` (666e3fc9, on top of c2fc58e5; `reference.toml` without the keys `expected_0_15`). The integration test has run on that commit, so its log names it: join the branch, do not copy the change.
+- **A quantity fails:** record nothing. The release waits; steps 4 to the end are not begun, and the Author is told.
+- **It passes:** the new references are those of `propose/references-0.15` (666e3fc9, on top of c2fc58e5; `reference.toml` without the keys `expected_0_15`). The integration test has run on that commit, so its log names it: join the branch, do not copy the change.
 
 ```sh
 cd $REL && git diff c2fc58e5 origin/propose/references-0.15 --stat     # reference.toml, nothing else

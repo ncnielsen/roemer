@@ -185,7 +185,7 @@ xi = 6.0                 # the generalized Lorenz gauge's damping, 1/length (def
 w_max = 10.0             # IllinoisGRMHD's Lorentz factor cap after the recovery (default 10; 0: none)
 p_limits = true          # IllinoisGRMHD's 0.9 P_cold <= p (and p <= 100 P_cold at low density; default true)
 a_outer = "extrapolate"  # level 0's ghost A_i, Φ̃: "extrapolate" linearly (default, as IllinoisGRMHD), "gradient" or "fixed";
-                         # all but "gradient" leave a spurious field there (Magnetic fields)
+                         # all but "gradient" leave a spurious field there, without a message (Magnetic fields)
 ```
 
 `[fluid] mhd = true` adds a magnetic field kept divergence-free to round-off: the vector potential on

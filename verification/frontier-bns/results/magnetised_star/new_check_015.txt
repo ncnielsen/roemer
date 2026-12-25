@@ -1,0 +1,12 @@
+# part 2 with the code of 0.15 (71238d3d), judged once on 24 December 2026, 23:50
+h = 0.25, t = 96: loss 0.06457, work 0.01351, loss − work 0.05106
+h = 0.25, t = 211: loss 0.12182, work 0.04587, loss − work 0.07595
+h = 0.25, t = 300: loss 0.15991, work 0.07177, loss − work 0.08814
+h = 0.25, t = 400: loss 0.19801, work 0.09691, loss − work 0.10110
+h = 0.25, t = 507: loss 0.23171, work 0.11725, loss − work 0.11446
+h = 0.2, t = 96: loss 0.03655, work 0.01509, loss − work 0.02146
+h = 0.2, t = 211: loss 0.08772, work 0.05368, loss − work 0.03404
+h = 0.2, t = 300: loss 0.12822, work 0.08606, loss − work 0.04216
+h = 0.2, t = 400: loss 0.16904, work 0.11825, loss − work 0.05078
+h = 0.2, t = 507: loss 0.20368, work 0.14409, loss − work 0.05959
+loss − work at full strength: 0.11443 (h = 0.25), 0.05954 (h = 0.2), order 2.93, mark >= 1.5; h = 0.25: outside the star at most 4.0e-07 (< 1e-4), interventions 0 (0); h = 0.2: outside the star at most 6.0e-07 (< 1e-4), interventions 0 (0): PASS
