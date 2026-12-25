@@ -225,7 +225,7 @@ the long-run results and the GPU's computational equivalence (identical to the l
 - **Upper:** the sGB guide on `feat/sgb` says its example run "takes about 12 minutes on an RTX 4090" **[read]**: 6 levels
   of 65³ points, finest 0.1M, t = 100M, Courant 0.25, two steps per parent step. That is 83 ns per point and right-hand side,
   including observers, refinement and the 11 × 11 solve that GH does not need **[checked]**.
-- **Lower:** Z4c, 13.3 ns per point (commit 128d8fe) **[read]**.
+- **Lower:** Z4c, 13.3 ns per point (commit d2ed3cd) **[read]**.
 
 Binary on the GH tree (`cost.txt`): 8 levels of n³ points, finest boxes of half-width 3M around each hole, outer boundary
 ≥ 200M. The memory per point (1.15 kB, 24 fields × 8 B × 6 copies) is a **[guess]**:

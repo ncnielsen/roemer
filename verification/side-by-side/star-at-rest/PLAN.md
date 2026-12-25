@@ -26,7 +26,7 @@ Fluid: MC, HLLE; atmosphere 10⁻¹⁰, reset below 100 times that, pressure of 
 | Γ | 2 − 2·10⁻¹⁶ | 2 | none, once set so: see section 5 |
 | after a failed recovery | atmosphere | density kept | the surface; none has occurred |
 | det γ̃ = 1, tr Ã = 0 | imposed at every stage | drift freely (our option `impose_algebraic_constraints` is off) | constraints |
-| one term of the Ricci tensor | the published form (found before, 0b0db7b7) | the evolved Γ̃ | constraints |
+| one term of the Ricci tensor | the published form (found before, 66f54820) | the evolved Γ̃ | constraints |
 | reconstructed | ρ, pressure, W v | ρ, pressure, v | next to nothing at v ≪ 1; **both take the pressure**, so MC's entropy error should be the same |
 | dissipation | 0.1 | 0.1 | none: the same number means the same strength (both: 1/64 of it, for the 6th-order term) |
 | initial data | its own TOV solver and table | ours | the first digits |
@@ -38,7 +38,7 @@ Fluid: MC, HLLE; atmosphere 10⁻¹⁰, reset below 100 times that, pressure of 
 | spacing 0.5 | ρ at the centre, t = 0 | 0.5 | 4 | rest mass, change to 4 |
 |---|---|---|---|---|
 | GR-Athena++, matched | 1.270346·10⁻³ | 1.268541 | 1.265998 | −1.6·10⁻⁶ |
-| Roemer 71238d3d (development build of 0.15) | 1.27035·10⁻³ | 1.26854 | 1.26611 | −3.1·10⁻⁶ |
+| Roemer a94cb007 (development build of 0.15) | 1.27035·10⁻³ | 1.26854 | 1.26611 | −3.1·10⁻⁶ |
 | GR-Athena++, its own settings | 1.270346·10⁻³ | 1.270346 | 1.270468 | < 10⁻⁸ |
 
 So for four time units the codes agree to 10⁻⁴, and **the other code's own settings keep the star far better than MC does in either**. This makes the predictions for B less blind; for A nothing was seen.

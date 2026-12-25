@@ -1,6 +1,6 @@
 # The waveform at infinity, beside SpECTRE's: **failed** (r = 50 agrees, r = 30 does not)
 
-25 December 2026. Plan and criteria, committed before the runs: [PLAN.md](PLAN.md). Program: a development build of 0.15 (71238d3d). The other code: SpECTRE, release v2026.11.17, unchanged. The same recorded spheres of the binary R1 (M/32) for both; nothing aligned, shifted or filtered.
+25 December 2026. Plan and criteria, committed before the runs: [PLAN.md](PLAN.md). Program: a development build of 0.15 (a94cb007). The other code: SpECTRE, release v2026.11.17, unchanged. The same recorded spheres of the binary R1 (M/32) for both; nothing aligned, shifted or filtered.
 
 **In short, for the Author.** From the sphere at r = 50 both programs make the same waveform, to about one part in two thousand. From the sphere at r = 30 they do not. There the other program does not agree with itself either: its finer run differs from its coarser one by as much as the wave is high. Ours stays much steadier there, but not steady enough to be called exact. The plan asked for both spheres, so the comparison counts as failed.
 
