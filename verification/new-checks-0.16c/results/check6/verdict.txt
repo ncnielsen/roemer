@@ -1,0 +1,17 @@
+met      6a run low: runs to 384
+reported 6b run low: largest error of the boson number 0.0307 %
+reported 6c run low: largest error of the largest |phi| 0.486 %
+reported 6d run low: velocity (0.075060, 0.056295, 0.000000), off by 6.175 % of the speed
+reported 6 run low: largest distance from the exact path 3.6648
+met      6a run medium: runs to 384
+reported 6b run medium: largest error of the boson number 0.0075 %
+reported 6c run medium: largest error of the largest |phi| 0.257 %
+reported 6d run medium: velocity (0.075094, 0.056325, 0.000000), off by 6.130 % of the speed
+reported 6 run medium: largest distance from the exact path 3.6528
+met      6a run high: runs to 384
+met      6b run high: largest error of the boson number 0.0030 %
+met      6c run high: largest error of the largest |phi| 0.166 %
+MISSED   6d run high: velocity (0.075113, 0.056333, 0.000000), off by 6.110 % of the speed
+reported 6 run high: largest distance from the exact path 3.6471
+met      6e the error of the boson number falls at order 4.21 from run medium to high
+check 6: failed
