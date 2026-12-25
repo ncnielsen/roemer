@@ -250,6 +250,10 @@ impl Gpu {
 
     /// Open card `ordinal` for a run on several cards ([`multi`]).
     pub fn open(ordinal: usize) -> Result<Self, String> {
+        // (without a driver even the text of a driver's error would need it)
+        if device::card_count() == 0 {
+            return Err(format!("card {ordinal}: {}", why_no_gpu().unwrap_or("this machine has none".into())));
+        }
         let ctx = device::open_card(ordinal).map_err(|e| format!("card {ordinal}: {e:?}"))?;
         let stream = ctx.default_stream();
         Ok(Self { ctx, stream })
