@@ -42,7 +42,7 @@ a test that did not skip itself on a computer without a card (repaired in a90ad0
 - The ten failures of the dissipation's weight: each test's one-card part had given the processor's values exactly; all ten ended at `gpus = 2`: "this machine has 1 card". The test did not skip its two-card part on a computer with one card. It does since 61e61923
   (a change of the test file only), so on the RTX 4090 the option is still not shown on two real cards.
 - The three tests of "Options on the card" are not in `--lib`. Without them the options of 0.15 have run on cards in emulation only.
-- **The outer boundary of the vector potential, `a_outer = "gradient"` (D68, off by default)** is run on the card by `gpu_magnetised_tov_matches_cpu` (one card) in "GPU suite on the card". In blocks it is tested in the emulated suite only. The Author decides about the default after a run of a star on the card, which has not been made; so "not run".
+- **The outer boundary of the vector potential, `a_outer = "gradient"` (D68, off by default)** is run on the card by `gpu_magnetised_tov_matches_cpu` (one card) in "GPU suite on the card". In blocks it is tested in the emulated suite only. The Author decides about the default after a run of a star on the card, which has not been made.
 - The kernels changed since 0.14.0 (`git diff --stat v0.14.0 -- 'gpu/src/*.cu'`): `cosmology.cu`, `fluid_cells.cu`, `leakage.cu`, `m1.cu`, `mhd.cu`, `refine.cu`, `z4c.cu`; new: `algebraic.cu`, `multi/block.cu`, `multi/periodic.cu`, `multi/star.cu`, `multi/star_fluid.cu`.
 
 ## 2. The release integration test: three quantities change on purpose
