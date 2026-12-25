@@ -145,3 +145,20 @@ The times: 3680 to 4351 s for the four known runs at N = 256; at 192 points × s
 - **`blind_sigw.sh`** when the card is free: 0.01, 0.004, then (1) and (2). Folder `~/runs/blind_sigw`, a line for each run in `status`, 4 hours at most each. It does not judge.
 - **Then** `judge.py ~/runs/blind_sigw`, once, and after it `judge.py ~/runs/blind_sigw --report`.
 - `test_judge.py` tests the judge on invented data and on the known runs, whose ratios it reproduces.
+
+## Result of the two reported runs (25 December 2026, 14:48)
+
+`judge.py ~/runs/blind_sigw --report`, once; output in [`report.txt`](report.txt). The verdict stays **failed**.
+
+**(1) The grid can explain the gap at 0.01.** Not a proof: two grids do not show the order.
+
+| | N = 192 | N = 256 | Fig. 4 | gap / change |
+|---|---|---|---|---|
+| R_p | 0.262 | 0.411 | 0.543 | 0.88 |
+| R_E | 0.415 | 0.669 | 0.837 | 0.66 |
+
+Predicted were ratios 3 to 8 points lower at 192; they are 15 and 25 points lower. **That prediction was wrong:** the grid does far more than we thought. A grid of 256 points is too coarse for this amplitude.
+
+**(2) The gap grows steadily with the amplitude**, as predicted, in R_p and in R_E. At 0.002, R_p was predicted at 0.75 and R_E at 0.89.
+
+Seen on the way: the second-order reference hardly depends on the grid (192 against 256: 0.3 % at k⋆, 1.0 % at the peak), so the one at 256 can serve a finer run to about 1 %.
