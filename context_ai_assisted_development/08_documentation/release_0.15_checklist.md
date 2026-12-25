@@ -14,7 +14,7 @@ Never print a token or its file. `cargo` reads its own (`~/.cargo/credentials.to
 
 | | Condition | Where to look |
 |---|---|---|
-| a | processor suite, emulated GPU suite and the Python tests beside them (last section): 0 failed | the two suites: **met** on b13a2212 (1101 and 372 passed); the Python tests: open. The logs on the 32-thread machine |
+| a | processor suite, emulated GPU suite and the Python tests beside them (last section): 0 failed | the two suites: **met** on b13a2212 (1101 and 372 passed); the Python tests: 20 passed on 25 December with the packages built from this code. The logs on the 32-thread machine |
 | b | RTX 4090: GPU suite with its ignored tests, regression tests ("golden" in the code and in the record), run files on both devices, options on the card: 0 failed | **met**, `cost_of_matter` in its one repeat (test record, section 1); `~/runs/card015_*.log` there |
 | c | RTX 4090: the integration test with the three new references: 37 of 37 `ok`, **and the Author has allowed these references** (step 3) | the run on `propose/references-0.15`, since 25 December, 03:18 |
 | d | RX 9070 XT: **all** GPU tests passed; not a part, and none "without a result yet" | **met** on c144b06e: 377 passed, 343 in the suite and 34 by themselves (`~/.cache/roemer-release-015` on the laptop) |
@@ -58,11 +58,11 @@ names in tests, a new example, new tools and judging programs. No line of `solve
 
 ## 2. The logs
 
-Copy them with these names into `$LOGS`: `cpu.log`, `emulated.log`, `gpu.log`, `golden.log`, `both.log`, `options.log`; `~/.cache/roemer-release-015` to `$LOGS/amd/`.
-The GPU suite on the RTX 4090 ran in three parts: `gpu.log` is then several files, `gpu_*.log`. **The first part was stopped and has no last line "test result", and the record's tool calls such a log failed.** Make its result from its lines and say so in the note of step 4, or run its 74 tests again.
+Copy them with these names into `$LOGS`: `cpu.log` (`suite_release_0.15.0-core_cpu.log`), `emulated.log` (`suite_release_0.15.0-core_gpu.log`), `golden.log`, `both.log`, `options.log`; `~/.cache/roemer-release-015` to `$LOGS/amd/`; of its folder `rtx4090` the two `card015_gpu_part*.log` and the folder `card015d` to `$LOGS`.
+The GPU suite on the RTX 4090 ran in three parts, two of them stopped, and one test was repeated: step 4 names them, and `release_record.py` counts them so. No log is edited.
 
 ```sh
-grep "^test result" $LOGS/{cpu,emulated,golden,both,options}.log $LOGS/gpu*.log | grep -v " 0 failed"      # nothing
+grep "^test result" $LOGS/{cpu,emulated,golden,both,options}.log $LOGS/card015d/*.log | grep -v " 0 failed"      # one line: the first run of cost_of_matter
 cat $LOGS/amd/suite_out.txt $LOGS/amd/left_out/*.log | awk '/^test result/ {p += $4; f += $6} END {print p, f}'      # 377 0
 ```
 
@@ -90,12 +90,14 @@ git add benchmarks/regression && git commit -m "Release integration test: the lo
 cd $REL; CPU='AMD Ryzen 9 7950X3D'; CARD='NVIDIA GeForce RTX 4090'; G="cargo test --release -p numerical-relativity-gpu"
 $R add 0.15.0 --name "Processor suite" --command "cargo test --release --workspace --exclude numerical-relativity-python" --processor "$CPU" --threads $THREADS --commit $SUITE --log $LOGS/cpu.log
 $R add 0.15.0 --name "GPU suite, emulated" --command "$G --features emulate" --processor "$CPU" --threads $THREADS --commit $SUITE --log $LOGS/emulated.log
-$R add 0.15.0 --name "GPU suite on the card" --command "$G --lib -- --include-ignored --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/gpu*.log \
-    --note "Run in three parts, the last with four tests at a time; for five minutes another run was on the card beside one test, which passed. cost_of_matter, a measurement of speed, missed one criterion while the processor was overloaded and met all in its one repeat on a quiet computer."
+$R add 0.15.0 --name "GPU suite on the card" --command "$G --lib -- --include-ignored --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/card015d/*.four.log $LOGS/card015d/*.alone.log \
+    --stopped $LOGS/card015_gpu_part1.log "It went on with a larger cache for compiled programs" --stopped $LOGS/card015_gpu_part2.log "The rest ran four tests at a time" \
+    --repeat multi::star::tests::cost::cost_of_matter $LOGS/card015d/cost_repeat.log "It measures speed and missed one criterion while our own processor suite overloaded the processor; the rule for one repeat on a quiet computer was written down before it" \
+    --note "Run in three parts; in the third 146 tests ran four at a time and 43 by themselves, and the time is the sum over its tests. For five minutes another run was on the card beside one test, which passed."
 $R add 0.15.0 --name "Golden runs on the card" --command "$G --test golden_gpu -- --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/golden.log
 $R add 0.15.0 --name "Run files on both devices" --command "$G --test run_files_on_both_devices -- --test-threads 1" --card "$CARD" --commit $TESTED --log $LOGS/both.log
 $R add 0.15.0 --name "Options on the card" --command "$G --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1" --card "$CARD" --commit 068228bf045ff06be0ff7b931c5beeda1956147a --log $LOGS/options.log \
-    --note "The constraints and the floor of chi ran on 71238d3d, the dissipation's weight on 068228bf, where that test is repaired."
+    --note "The constraints and the floor of chi ran on 71238d3d, the dissipation's weight on 068228bf, where that test is repaired: on 71238d3d ten of its twelve tests failed, because they did not skip their part for two cards."
 $R add 0.15.0 --name "Release integration test" --command "benchmarks/regression/run.sh" --log benchmarks/regression/logs/release_0.15.0.log
 $R add 0.15.0 --name "GPU suite on an AMD card" --command "$G -- --test-threads 1, then each ignored test by itself" --card "AMD Radeon RX 9070 XT" --commit $TESTED_AMD --log $LOGS/amd/suite_out.txt $LOGS/amd/left_out/*.log \
     --note "The 34 tests counted as ignored in the suite ran afterwards, one by one, and are among the 377 passed."
@@ -103,8 +105,8 @@ $R released 0.15.0 2026-12-$DAY
 $R show 0.15.0 | head -12                                        # every suite "passed"; 37 quantities
 ```
 
-**Open: the program calls the GPU suite failed as it stands.** `release_record.py` adds up the logs, so the first result of `cost_of_matter` (1 failed), and the first part, stopped without a last line, both make the verdict "failed", and the fill script then stops. The same holds for `options.log` if it holds the ten old failures: give it the logs of the two passed files and of the repeat only.
-Do not edit a log. Either the program learns to read a repeat and keeps the first result in the record, or the coordinator writes this suite by hand with the note above.
+The GPU suite's own lines above were tried on 25 December with the real logs: 265 passed, 0 failed, verdict "passed", and the note tells of the repeat and of the two stopped parts. Without `--repeat` the same logs give "failed". `options.log` holds the runs of the constraints and of the floor of χ, and the
+repaired test's log (`card015b_weight.log`), not the first run with its ten failures; the note says so.
 
 If tests were left out of a suite (the measuring programs among the ignored ones), write the command as it was run.
 
@@ -142,12 +144,13 @@ cd $REL; V=/home/ncn/rel010venv; export PATH=$V/bin:$PATH TMPDIR=$REL/target/tmp
 rm -rf target/wheels015 target/rel015
 (cd python && maturin sdist --out ../target/wheels015 && maturin build --release --out ../target/wheels015)
 python -m build --no-isolation --outdir target/wheels015 packaging/pypi-roemer; rm -rf packaging/pypi-roemer/*.egg-info
-ls target/wheels015                                              # 2 wheels, 2 sdists, all 0.15.0; the wheel's tag: manylinux_2_34
+ls target/wheels015                                              # 2 wheels, 2 sdists, all 0.15.0; the wheel's tag: manylinux_2_34. On 25 December it was 2_35, see the test record, section 1
 twine check target/wheels015/*                                   # PASSED, four times
 python3 -m venv --without-pip target/rel015
 /usr/bin/python3 -m pip --python target/rel015/bin/python install numpy pytest
 /usr/bin/python3 -m pip --python target/rel015/bin/python install target/wheels015/numerical_relativity-0.15.0-*.whl
 /usr/bin/python3 -m pip --python target/rel015/bin/python install --no-index --no-deps target/wheels015/roemer-0.15.0-py3-none-any.whl
+cargo build --release -p roemer                                  # one test compares with this program and skips itself without it
 target/rel015/bin/python -m pytest python/tests 2>&1 | tee $LOGS/python.log      # 0 failed
 $R add 0.15.0 --name "Python packages" --command "python -m pytest python/tests" --processor "Intel Core i7-1185G7" --threads 4 --commit $(git rev-parse HEAD) --log $LOGS/python.log
 $R check 0.15.0                                                  # complete, and every suite passed
@@ -268,6 +271,7 @@ V=/home/ncn/rel010venv; rm -rf target/pysuite                    # an environmen
 python3 -m venv --without-pip target/pysuite/venv
 /usr/bin/python3 -m pip --python target/pysuite/venv/bin/python install numpy pytest target/pysuite/numerical_relativity-*.whl
 target/pysuite/venv/bin/python -c "import numerical_relativity as nr; print(nr.version())"      # the version
+cargo build --release -p roemer          # without it one test skips itself
 CUDA_VISIBLE_DEVICES= HIP_VISIBLE_DEVICES= target/pysuite/venv/bin/python -m pytest python/tests      # 0 failed
 ```
 

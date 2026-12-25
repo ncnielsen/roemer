@@ -23,6 +23,20 @@ or `# GPU:` line, give `--commit` and `--card`. `check` wants six suites, by the
 suite on the card; Golden runs on the card; Release integration test; Python packages. Others may be added. "Golden runs" is the name of the
 regression tests in the records and the code; the website shows it as "Regression tests on the card".
 
+**A test that failed and was repeated, and a part that was stopped,** count only when they are named; no log is edited:
+
+```sh
+python3 $R add 0.15.0 --name "GPU suite on the card" --command "COMMAND" --card "CARD" --commit COMMIT --log part3/*.log \
+    --stopped part1.log "Why it was stopped" --repeat module::test repeat.log "Why it failed at first"
+```
+
+- `--repeat TEST LOG WHY`: the test must have failed exactly once in the suite's logs and have no other result there. If it passed in `LOG`, it counts as passed; its first result and the reason stay
+  in the record (`repeated`) and in the note. If it failed again, or something else in `LOG` failed, the suite has failed. There is one repeat for each test.
+- `--stopped LOG WHY`: a log of one test program without its last line. Its tests are counted from their single lines, each test once in the suite. A test without a result there needs one in another
+  log, and all tests that the part announced must have a result somewhere; otherwise the suite has failed. Its time is not known and not counted.
+
+The tool writes the sentences into the note itself, and `check` fails if they are taken out.
+
 For an earlier release whose logs were not all kept, say so for each missing suite:
 
 ```sh
@@ -57,6 +71,8 @@ Each suite:
 | `verdict` | `passed` or `failed` |
 | `problems` | only if there are any: why it failed, beyond failed tests |
 | `note` | only if given (`--note`): what a reader must know, for example that the log does not name the commit |
+| `repeated` | only if there are any: the tests that failed at first and were repeated, each with `test`, `first` (`failed`), `repeat` (`passed` or `failed`), `wall_time_s` of the repeat (not in the suite's time) and `why`. One that passed counts in `passed` |
+| `stopped` | only if there are any: the parts that were stopped, each with `passed`, `failed` and `ignored` (what it adds to the suite's numbers), `without_result` (tests that were cut off there) and `why` |
 | `cases` | integration test only: each simulation's `name` and `wall_time_s` |
 | `quantities` | integration test only: the list of measured quantities |
 

@@ -28,6 +28,8 @@ def record():
               "GPU suite on an AMD card"):
         if k not in s or s[k]["verdict"] != "passed":
             sys.exit(f"the record has no passed suite \"{k}\"")
+    if [x["test"] for x in s["GPU suite on the card"].get("repeated", [])] != ["multi::star::tests::cost::cost_of_matter"]:
+        sys.exit("the texts say that one measurement of speed, cost_of_matter, passed in its repeat; the record says something else")
     return s
 
 

@@ -2,6 +2,7 @@
 """The test record of a release (decision D54): benchmarks/release_records/<version>.json, built from the suites' logs.
 
   release_record.py add VERSION --name NAME --command COMMAND --log LOG [LOG ...] [--processor P --threads N] [--card C]
+                              [--repeat TEST LOG WHY] [--stopped LOG WHY]
   release_record.py not-recorded VERSION --name NAME --why WHY
   release_record.py released VERSION YYYY-MM-DD
   release_record.py show VERSION
@@ -12,6 +13,11 @@ the suite into the record; a suite of the same name is replaced. Several logs co
 that no log of a suite was kept, and why; the record then stays partial. `check` fails unless
 every suite a release needs is there and passed, and the release date is set. The format is described in
 benchmarks/release_records/README.md. Only the release has a date: the logs' own dates are not read.
+
+Two things count only when they are named, and the record then says so (`repeated`, `stopped` and the note):
+  --repeat TEST LOG WHY   TEST failed in one of the logs and passed when repeated by itself, in LOG. Its first result stays in the record.
+  --stopped LOG WHY       a part that somebody stopped, so that it has no last line. Its tests are counted from their single lines; a test
+                          without a result there must have one in another log.
 """
 import argparse
 import datetime
@@ -40,6 +46,8 @@ RUNNING = re.compile(r"^running \d+ tests?$")
 PYTEST = re.compile(r"^=* ?((?:\d+ \w+(?:, )?)+) in ([\d.]+)s\b")
 CASE = re.compile(r"^== (\w+): .*; ([\d.]+) s\)$")
 ROW = re.compile(r"^([\w-]+)\.(\S+)\s+(to be recorded|~?\S+)\s+(ERROR: .*?|\S+)\s+(\S+)\s+(\S+) (rel|abs) (ok|NEW|FAIL)$")
+TARGET = re.compile(r"^\s+(?:Running|Doc-tests) (.+?)(?: \(\S+?([^/\s]+)-[0-9a-f]+\))?$")
+TEST = re.compile(r"^test (.+?)(?: - should panic)? \.\.\.(.*)$")
 VERDICT = {"ok": "passed", "FAIL": "failed", "NEW": "no reference"}
 
 
@@ -63,8 +71,69 @@ def quantity(m, marks):
     return q
 
 
-def read_logs(texts, marks):
-    """Counts, time, card, commit and the integration test's quantities from a suite's logs."""
+def programs(text):
+    """The test programs in a log: what each announced, its tests by name (None: no result on the test's own line), and whether it ended."""
+    out, target = [], None
+    for line in text.splitlines():
+        line = line.rstrip()
+        if m := TARGET.match(line):
+            target = m.groups()
+        elif RUNNING.match(line):
+            out.append({"target": target, "announced": int(line.split()[1]), "tests": {}, "ended": False})
+        elif out and not out[-1]["ended"]:
+            p = out[-1]
+            if m := RESULT.match(line):
+                p["ended"] = True
+                # one test that printed: its result stands lines below its name, but the program's count is this test's
+                if p["announced"] == 1 and len(p["tests"]) == 1:
+                    p["tests"] = {n: "ok" if m[1] == "1" else "FAILED" if m[2] == "1" else "ignored" for n in p["tests"]}
+            elif m := TEST.match(line):
+                word = m[2].strip().split(",")[0]
+                p["tests"][m[1]] = word if word in ("ok", "FAILED", "ignored") else None
+    return out
+
+
+def read_stopped(p, why, others, before):
+    """A part that was stopped, `p`, counted from its single lines. `others`: the programs of the suite's other logs;
+    `before`: those of them that are counted already, so that a test which passed twice counts once. A failure always counts."""
+    names = lambda ps: {n for q in ps if None in (q["target"], p["target"]) or q["target"] == p["target"] for n, r in q["tests"].items() if r}
+    here = {n: r for n, r in p["tests"].items() if r}
+    elsewhere, counted = names(others), names(before)
+    part = {k: sum(r == word and (word == "FAILED" or n not in counted) for n, r in here.items())
+            for k, word in (("passed", "ok"), ("failed", "FAILED"), ("ignored", "ignored"))}
+    part |= {"without_result": sorted(set(p["tests"]) - set(here)), "why": why.strip()}
+    bad = [f"no result anywhere: {n}" for n in part["without_result"] if n not in elsewhere]
+    missing = p["announced"] - len(set(p["tests"]) | elsewhere)
+    if missing > 0:
+        bad.append(f"a stopped part had {p['announced']} tests; {missing} of them are in no log")
+    return part, bad
+
+
+def read_repeat(test, text, why):
+    """The repeat of a test that failed."""
+    if not why.strip():
+        raise SystemExit(f"--repeat {test}: say why it failed at first, or that it is not known")
+    r = read_logs([text], {})
+    found = [p["tests"][test] for p in programs(text) if test in p["tests"]]
+    if not found:
+        raise SystemExit(f"--repeat {test}: the repeat's log does not have this test")
+    passed = found == ["ok"] and r["verdict"] == "passed"
+    return {"test": test, "first": "failed", "repeat": "passed" if passed else "failed", "wall_time_s": r["wall_time_s"], "why": why.strip()}
+
+
+def told(s):
+    """What the note must say about tests that were repeated and parts that were stopped."""
+    out = [f"{r['test']} failed at first and {r['repeat']} when it was repeated: {r['why'].rstrip('.')}." for r in s.get("repeated", [])]
+    for p in s.get("stopped", []):
+        t = f"One part was stopped: {p['why'].rstrip('.')}. Of it {p['passed']} passed and {p['failed']} failed tests are counted from their single lines; its time is not counted."
+        if p["without_result"]:
+            t += f" Without a result there: {', '.join(p['without_result'])}."
+        out.append(t)
+    return out
+
+
+def read_logs(texts, marks, repeats=(), stopped=()):
+    """Counts, time, card, commit and the integration test's quantities from a suite's logs. `repeats`: (test, log, why); `stopped`: (log, why)."""
     s = {"passed": 0, "failed": 0, "ignored": 0, "wall_time_s": 0.0}
     started = finished = 0
     cases, quantities, commits, bad = [], [], [], []
@@ -100,6 +169,34 @@ def read_logs(texts, marks):
                 cases.append({"name": m[1], "wall_time_s": float(m[2])})
             elif m := ROW.match(line):
                 quantities.append(quantity(m, marks))
+    whole, cut = [p for t in texts for p in programs(t)], []
+    for text, why in stopped:
+        ps = programs(text)
+        if not why.strip():
+            raise SystemExit("--stopped: say why the part was stopped")
+        if len(ps) != 1 or ps[0]["ended"]:
+            raise SystemExit("--stopped: only for a log of one test program that has no result; give every other log with --log")
+        cut += ps
+    for i, (p, (_, why)) in enumerate(zip(cut, stopped)):
+        part, wrong = read_stopped(p, why, whole + cut[:i] + cut[i + 1:], whole + cut[:i])
+        s.setdefault("stopped", []).append(part)
+        bad += wrong
+        for k in ("passed", "failed", "ignored"):
+            s[k] += part[k]
+    for test, text, why in repeats:
+        r = read_repeat(test, text, why)
+        results = [p["tests"][test] for p in whole + cut if p["tests"].get(test)]
+        if results != ["FAILED"]:
+            raise SystemExit(f"--repeat {test}: in the suite's logs it must have failed once and have no other result; found: {results or 'nothing'}")
+        if test in [x["test"] for x in s.get("repeated", [])]:
+            raise SystemExit(f"--repeat {test}: one repeat decides, not several")
+        s.setdefault("repeated", []).append(r)
+        if r["repeat"] == "passed":
+            s["failed"] -= 1
+            s["passed"] += 1
+    if s.get("repeated") and s["failed"] == 0:
+        # what cargo says when a test failed; the failures are the ones named above
+        bad = [b for b in bad if not re.match(r"error: (test failed|\d+ targets? failed)", b)]
     if finished == 0:
         raise SystemExit("no test results in the log(s)")
     if started != finished:
@@ -147,7 +244,12 @@ def marks_of(reference):
 
 
 def add(a):
-    r = read_logs([Path(p).read_text(errors="replace") for p in a.log], marks_of(a.reference))
+    read = lambda p: Path(p).read_text(errors="replace")
+    logs = [Path(p).resolve() for p in [*a.log, *(r[1] for r in a.repeat), *(x[0] for x in a.stopped)]]
+    twice = {p for p in logs[:len(a.log)] if logs.count(p) > 1} | {Path(x[0]).resolve() for x in a.stopped if logs.count(Path(x[0]).resolve()) > 1}
+    if twice:
+        raise SystemExit(f"given twice: {', '.join(sorted(map(str, twice)))}")
+    r = read_logs([read(p) for p in a.log], marks_of(a.reference), [(t, read(p), why) for t, p, why in a.repeat], [(read(p), why) for p, why in a.stopped])
     hardware = {}
     if a.processor:
         hardware["processor"] = a.processor
@@ -163,8 +265,8 @@ def add(a):
     commit = a.commit or r.pop("commit", None)
     r.pop("commit", None)
     suite = {"name": a.name, "command": a.command, "commit": commit, "hardware": hardware, **r}
-    if a.note:
-        suite["note"] = a.note
+    if note := " ".join([*([a.note] if a.note else []), *told(suite)]):
+        suite["note"] = note
     rec = load(a.version)
     forget(rec, a.name)
     rec["suites"] = [s for s in rec["suites"] if s["name"] != a.name] + [suite]
@@ -221,6 +323,7 @@ def problems(rec):
     out += [f"missing: {n}" for n in SUITES if n not in have and n not in why]
     out += [f"not recorded: {n} ({w})" for n, w in why.items()]
     out += [f"not passed: {n}" for n, s in have.items() if s["verdict"] != "passed"]
+    out += [f"the note does not tell of a repeat or a stopped part: {n}" for n, s in have.items() if any(t not in s.get("note", "") for t in told(s))]
     out += [f"no commit: {n}" for n, s in have.items() if not s["commit"]]
     return out
 
@@ -245,6 +348,8 @@ def main():
     p.add_argument("--commit", help="the tested commit; default: the log's `# git` line")
     p.add_argument("--reference", type=Path, default=REFERENCE, help="the integration test's reference file at the tested commit")
     p.add_argument("--note", help="what a reader of the record must know about this suite, one sentence")
+    p.add_argument("--repeat", nargs=3, action="append", default=[], metavar=("TEST", "LOG", "WHY"), help="TEST failed at first and was repeated by itself")
+    p.add_argument("--stopped", nargs=2, action="append", default=[], metavar=("LOG", "WHY"), help="a part that was stopped, counted from its single lines")
     p.set_defaults(run=add)
     p = sub.add_parser("not-recorded", help="say that no log of a suite was kept")
     p.add_argument("version")
