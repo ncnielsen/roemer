@@ -45,3 +45,36 @@ They come from the 1.35 M☉ star at the same number of points across the radius
 - Each run is made once; the stopping rules of `PLAN_new_check.md` hold.
 - A pass: the check holds for a star nobody had tried, at 0.15's code. It says nothing about moving stars, mergers or a fluid on a live spacetime at 1 B.
 - A failure: the check of the 1.35 M☉ star keeps its verdict, and the page says beside it that the second star fails. The term that does not converge is looked for before anything finer runs.
+
+---
+
+# Result, 25 December 2026: **failed**
+
+Judged once, by the check's own judge ([`blind.txt`](blind.txt); series `series/blind_h0.25.csv`, `blind_h0.20.csv`). Both runs reached t = 560.
+
+| | predicted | measured | mark | |
+|---|---|---|---|---|
+| loss − work, h = 0.25 | 0.16 (0.11 to 0.23) | 0.1713 | | as predicted |
+| loss − work, h = 0.20 | 0.08 (0.055 to 0.12) | 0.0844 | | as predicted |
+| order | 3.0 (2.2 to 3.8) | **3.17** | ≥ 1.5 | met |
+| energy outside the star, h = 0.20 | below 10⁻⁵ | 5.6·10⁻⁵ of E_α | < 10⁻⁴ | met, prediction wrong |
+| **energy outside the star, h = 0.25** | below 10⁻⁵ | **1.5·10⁻² of E_α** | < 10⁻⁴ | **not met** |
+| interventions | none | none | none | met |
+
+**The check fails for a star nobody had tried.** The scheme's own loss does what it should. But a magnetic field appears outside the star, where there should be none, and grows without any message: the runs ended as if all were well.
+
+**When and where** (looked at after the judgement; [`blind_edge.txt`](blind_edge.txt))
+- At h = 0.25 the energy outside passes 10⁻⁶ of E_α at t = 444, 10⁻⁴ at 528 and 10⁻³ at 540. At h = 0.20 it passes 10⁻⁶ at 462 and is at 5.6·10⁻⁵ at the end, still growing.
+- At t = 560 it lies in the outermost cells of the evolved region: 96 % within three cells of the edge at h = 0.25, 98 % within two at 0.20. The edge is at 7.5 and 7.6, the star's radius is 6.42.
+- **The 1.35 M☉ star, which passes, shows the same growth later:** 4·10⁻⁷ and 6·10⁻⁷ at t = 560, from below 10⁻⁸ at t = 510. It passes because the run ends there. Its verdict stays, with this said beside it.
+- In the window of the loss (t = 507) at most 2·10⁻⁵ is outside: the order is not touched by it.
+
+**Most likely the known fault of the outer edge** (`PLAN.md`, amendment 4; the CHANGELOG of 0.14 and the guide name it): with `a_outer = "extrapolate"`, the default, waves of the gauge that reach the edge leave a field there. `"gradient"` does not. That was shown for a weak field at h = 0.5, not for this star.
+
+## Amendment 1 (25 December, before the runs): is it that fault?
+
+Both runs again with **`EMS_OUTER=gradient` and nothing else changed** (same program, same computer).
+- **The fault is shown to be the cause** if at both spacings the energy outside stays below **10⁻⁶ of E_α to t = 560**, and loss − work in the window differs from the numbers above by less than 0.002.
+- Not shown, if the energy outside passes 10⁻⁶ at either spacing: then something else makes or feeds it, and that is looked for.
+- *Prediction:* outside below 10⁻⁷; loss − work the same to 0.0005.
+- Each run once. **This repairs no verdict:** the blind check with the default setting stays failed. Whether `"gradient"` becomes the default is a question for the Author; it needs a run on a card and one of a binary first.

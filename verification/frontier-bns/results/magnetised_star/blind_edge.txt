@@ -1,0 +1,30 @@
+blind_h0.25.ckpt t 560.0 or step 8960.0
+ active half-width 7.5 B2 sum outside/total 4.66e-02
+   cells 0-1 from the edge: share 0.488
+   cells 1-2 from the edge: share 0.314
+   cells 2-3 from the edge: share 0.162
+   cells 3-5 from the edge: share 0.036
+   cells 5-99 from the edge: share 0.000
+   strongest at 0.875 -0.375 -7.375 r 7.44 B 3.23e-05 rho 9.25e-10 v [-0.06268382  0.04165614  0.05898387]
+   next [(np.float64(0.88), np.float64(-0.38), np.float64(-7.38)), (np.float64(0.88), np.float64(-0.62), np.float64(-7.38)), (np.float64(0.88), np.float64(-0.38), np.float64(7.38)), (np.float64(0.62), np.float64(-0.62), np.float64(-7.38)), (np.float64(1.12), np.float64(-0.38), np.float64(-7.38)), (np.float64(0.88), np.float64(-0.12), np.float64(-7.38)), (np.float64(1.12), np.float64(-0.12), np.float64(7.38)), (np.float64(1.12), np.float64(-0.12), np.float64(-7.38)), (np.float64(0.62), np.float64(-0.62), np.float64(7.38)), (np.float64(1.12), np.float64(0.12), np.float64(7.38)), (np.float64(0.88), np.float64(-0.62), np.float64(7.38)), (np.float64(0.88), np.float64(-0.12), np.float64(7.38))]
+   within 1.5 of: corners 0.00 edges 0.02 faces only 0.97
+blind_h0.20.ckpt t 560.0 or step 11200.0
+ active half-width 7.6 B2 sum outside/total 2.04e-04
+   cells 0-1 from the edge: share 0.801
+   cells 1-2 from the edge: share 0.181
+   cells 2-3 from the edge: share 0.017
+   cells 3-5 from the edge: share 0.001
+   cells 5-99 from the edge: share 0.000
+   strongest at 7.5 -7.5 -7.5 r 12.99 B 4.79e-06 rho 9.99e-14 v [0. 0. 0.]
+   next [(np.float64(7.5), np.float64(-7.5), np.float64(-7.5)), (np.float64(7.5), np.float64(-7.5), np.float64(7.5)), (np.float64(7.5), np.float64(-7.5), np.float64(-7.3)), (np.float64(7.5), np.float64(-7.5), np.float64(7.3)), (np.float64(7.5), np.float64(-7.3), np.float64(7.5)), (np.float64(7.5), np.float64(-7.3), np.float64(-7.5)), (np.float64(-7.5), np.float64(-7.5), np.float64(-7.5)), (np.float64(-7.5), np.float64(-7.5), np.float64(7.5)), (np.float64(7.5), np.float64(-7.5), np.float64(-7.1)), (np.float64(7.5), np.float64(-7.5), np.float64(7.1)), (np.float64(7.3), np.float64(-7.5), np.float64(-7.5)), (np.float64(7.3), np.float64(-7.5), np.float64(7.5))]
+   within 1.5 of: corners 0.14 edges 0.58 faces only 0.28
+A015_h0.20.ckpt t 560.0 or step 11200.0
+ active half-width 7.6 B2 sum outside/total 1.60e-06
+   cells 0-1 from the edge: share 0.991
+   cells 1-2 from the edge: share 0.009
+   cells 2-3 from the edge: share 0.000
+   cells 3-5 from the edge: share 0.000
+   cells 5-99 from the edge: share 0.000
+   strongest at -7.1000000000000005 -7.5 7.5 r 12.76 B 2.04e-07 rho 9.99e-14 v [0. 0. 0.]
+   next [(np.float64(-7.1), np.float64(-7.5), np.float64(7.5)), (np.float64(-7.1), np.float64(-7.5), np.float64(-7.5)), (np.float64(-6.9), np.float64(7.5), np.float64(-7.5)), (np.float64(-6.9), np.float64(7.5), np.float64(7.5)), (np.float64(-7.5), np.float64(-7.5), np.float64(-6.9)), (np.float64(-7.5), np.float64(-7.5), np.float64(6.9)), (np.float64(-6.9), np.float64(-7.5), np.float64(-7.5)), (np.float64(-6.9), np.float64(-7.5), np.float64(7.5)), (np.float64(-7.1), np.float64(7.5), np.float64(-7.5)), (np.float64(-7.1), np.float64(7.5), np.float64(7.5)), (np.float64(7.5), np.float64(7.5), np.float64(-6.9)), (np.float64(7.5), np.float64(7.5), np.float64(6.9))]
+   within 1.5 of: corners 0.09 edges 0.31 faces only 0.60
