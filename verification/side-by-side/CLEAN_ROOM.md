@@ -32,6 +32,7 @@ Taken from the session's own record of its commands on 24 December (local time),
 | 14:20–14:58 | component list, build options, its example of a static star (settings) | names, settings |
 | 15:01 | `Exact`: the start data of the gauge wave and of the Gowdy universe | **read** |
 | 15:01, 22:25 | `McLachlan/ML_BSSN` and `ML_ADMConstraints`: `param.ccl`, `interface.ccl` (settings, names of fields); settings of the dissipation module | names |
+| 25 Dec, 02:25 | `MoL`, the time integration: names of its methods and settings in `param.ccl` | names |
 
 **Not opened:** the generated equations of McLachlan, GRHydro, Carpet, AsterX.
 
