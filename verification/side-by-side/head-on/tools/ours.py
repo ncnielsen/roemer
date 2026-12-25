@@ -5,6 +5,19 @@ HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "runs")
 # spacing, points, points of a moving box
 # PLAN.md, section 8: the horizon also on the levels that resolve it (0.25 and 0.125, or 1.2 times that)
 HORIZONS = "".join(f'[[observe]]\nkind = "horizon"\nevery = {{E}}\nlevel = {l}\nr0 = 1.0\n' for l in (4, 5))
+# PLAN.md, section 9: where the short waves in our Psi4 come from
+NOISE = """[[observe]]
+kind = "fields"
+every = {P}
+fields = ["psi4_re", "H", "M", "Theta"]
+plane = "xz"
+levels = [1, 2, 3]
+[[observe]]
+kind = "fields"
+every = {V}
+fields = ["chi", "K", "gt_xx", "gt_xy", "gt_xz", "gt_yy", "gt_yz", "gt_zz", "At_xx", "At_xy", "At_xz", "At_yy", "At_yz", "At_zz"]
+levels = [2, 3]
+"""
 for name, h, n, box in (("coarse", 2.4, 81, 33), ("medium", 2.0, 97, 37), ("coarse_horizon", 2.4, 81, 33)):
     s = h / 64  # half a finest cell: the holes lie between grid points, as in the other code
     with open(os.path.join(HERE, name + ".toml"), "w") as f:
@@ -49,4 +62,4 @@ kind = "fields"
 every = {h / 4 if h != 2.0 else 0.5}
 fields = ["alpha", "chi", "K"]
 plane = "xz"
-""")
+{NOISE.replace("{P}", "0.6" if h != 2.0 else "0.5").replace("{V}", "66.0" if h != 2.0 else "55.0") if name != "coarse" else ""}""")

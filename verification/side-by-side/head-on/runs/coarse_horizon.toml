@@ -49,3 +49,14 @@ kind = "fields"
 every = 0.6
 fields = ["alpha", "chi", "K"]
 plane = "xz"
+[[observe]]
+kind = "fields"
+every = 0.6
+fields = ["psi4_re", "H", "M", "Theta"]
+plane = "xz"
+levels = [1, 2, 3]
+[[observe]]
+kind = "fields"
+every = 66.0
+fields = ["chi", "K", "gt_xx", "gt_xy", "gt_xz", "gt_yy", "gt_yz", "gt_zz", "At_xx", "At_xy", "At_xz", "At_yy", "At_yz", "At_zz"]
+levels = [2, 3]

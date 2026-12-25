@@ -63,3 +63,21 @@ Order: coarse pair, first report as soon as both have t = 20; medium pair. Each 
 
 Our run files read the horizon on level 3, 2.2 to 2.7 cells to its radius. The verdict of the second judgement (soft-checks/head-on-second, section 7) showed that nothing can be read there, not even from a hole of known mass. `medium.toml` therefore reads it on levels 4 and 5 as well (5 and 11 cells), and the coarse run, already done, is repeated as `coarse_horizon.toml` with these readings added; its evolution must come out the same, to the last digit. **Row M uses level 5 where a horizon is found there, else level 4;** both are reported. Settled before any mass of ours from these levels was seen, and before any mass of the other code.
 Row M asked whether the other code's hole is too light as well. Our own 0.6 to 2 % were read on the coarse level, so its premise may be gone; if ours is then within 0.003 of 0.99946, M is answered: there was no light hole.
+
+## 9. Short waves in our Ψ₄: a further addition to our runs, 26 December, 00:55
+
+**Seen in the coarse pair (nothing judged):** from output to output our l = 2, m = 0 of Ψ₄ jumps by up to 10⁻⁴ (its peak is 5 to 6·10⁻⁴); the other code's is smooth, on the same spacing at the spheres.
+- Periods 3 to 7, that is waves of 3 to 6 cells of the level that holds the spheres (1.2). Rough part (fourth differences) at r = 25 / 30 / 35: 1 to 2·10⁻⁶ in ours, 0.1·10⁻⁶ or less in the other code's from t = 45 on. l = 4, m = 4, which two holes on a line do not radiate, carries as much of it.
+- It does not die out: from t = 110 to 180, with one hole at rest, it is as large as before.
+- **It does not come from the spacing at the holes:** in the second judgement's run C (holes twice as fine, levels further out alike) it is the same as in run A to 1 % at every sphere. Dissipation at the holes does not change it either (extra run with √χ).
+- It falls slowly with the spacing: from 2.4 to 2 at most a third, at some spheres not at all.
+- In lapse, χ and K the part with periods below 5.5 is, from t = 60 on, about twice the other code's on both sides of our box of half-width 24.
+
+**Question:** is it made by the reading (interpolation, second derivatives) or is it in the fields? And where does it start?
+**Added to `medium.toml` and `coarse_horizon.toml`, neither of them started yet:** Ψ₄, H, M and Θ in the plane at every output, on the three coarsest levels; the whole state on levels 2 and 3 at t = 66 and 132 (coarse), 55, 110 and 165 (medium). Outputs only: the evolution must stay the same to the last digit (coarse against coarse_horizon).
+**How it is read, settled before the runs:**
+- `tools/psi4.py` (written from papers only) on our saved state at r = 25 to 45, beside our own number. Within a tenth of the short waves' size (3·10⁻⁵): *in the fields*. Our own number off by more than half of that size and psi4.py's near the other code's: *the reading*. Else in part. The same program on the other code's state at t = 55 and 110.
+- The part of Ψ₄, H and M with periods below 5.5 by distance from the middle, on each level: the source is where it is largest beside a face, or it is spread evenly (waves caught between faces).
+- Both spacings.
+
+**Prediction:** in the fields, made at the faces between levels.
