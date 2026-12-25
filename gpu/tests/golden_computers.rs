@@ -188,6 +188,24 @@ fn the_algebraic_constraints_are_imposed_on_both() {
     acts_on_both("moving_imposed");
 }
 
+/// Holes whose boxes move, without any key: the path and the rest are the processor's own (not compared with a recorded digest).
+#[test]
+fn the_path_of_a_hole_is_the_processors() {
+    if no_card() {
+        return;
+    }
+    let (dir, second) = (scratch("computers_path"), Second::start(false));
+    let on = |device: &str, out: &str| {
+        let out = dir.join(out);
+        let (result, log) = run("moving", &out, device, None, 1e9);
+        (digest_dir(&out, "moving", &result, &[]), log)
+    };
+    let (both, log) = on(&with_an_equal(&second.address), "both");
+    took_part("moving", &log);
+    assert_eq!(both, on("kind = \"cpu\"", "processor").0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The same for the Γ of the metric in the Ricci tensor (mark P5 of `verification/published-ricci/PLAN.md`).
 #[test]
 fn the_metrics_gamma_is_taken_on_both() {

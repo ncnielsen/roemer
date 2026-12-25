@@ -1107,7 +1107,7 @@ pub trait StarStepper {
 }
 
 /// A refined hierarchy evolved elsewhere than in the processor objects (on the GPU), computationally equivalent
-/// to them. The runner copies back only what it needs: the shift for puncture tracking at every step,
+/// to them. The runner copies back only what it needs: the shift around the punctures before and after every step,
 /// level 0 at every step when a Ψ₄ flux is accumulated, everything for observers and checkpoints.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub trait RefinedStepper {
@@ -1128,7 +1128,7 @@ pub trait RefinedStepper {
     fn download_history(&mut self, _r: &mut RefinedTree) -> crate::Result<()> {
         Ok(())
     }
-    /// Copy what [`RefinedTree::try_track`] reads of the shift for each of `points` into `r`; every other value of the shift in
+    /// Copy what [`RefinedTree::shift_at`] reads for each of `points` into `r`; every other value of the shift in
     /// `r` may be left without meaning.
     fn download_shift_near(&mut self, r: &mut RefinedTree, _points: &[[f64; 3]]) -> crate::Result<()> {
         self.download_shift(r)
