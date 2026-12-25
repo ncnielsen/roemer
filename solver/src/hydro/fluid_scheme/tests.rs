@@ -27,6 +27,8 @@ struct Line {
     scheme: FluidScheme,
     h: f64,
     periodic: bool,
+    /// The cells' metric; empty: flat.
+    metric: Vec<Metric>,
     u: Vec<Cons5>,
     q: Vec<Prim5>,
 }
@@ -38,7 +40,18 @@ impl Line {
         let h = (x1 - x0) / n as f64;
         let q: Vec<Prim5> = (0..n).map(|i| prim(x0 + (i as f64 + 0.5) * h)).collect();
         let u = q.iter().map(|q| val.to_cons(&flat(), q)).collect();
-        Self { eos, scheme, h, periodic, u, q }
+        Self { eos, scheme, h, periodic, metric: Vec::new(), u, q }
+    }
+
+    /// The same cells with the metric `m(x)` of each.
+    fn with_metric(mut self, x0: f64, m: impl Fn(f64) -> Metric) -> Self {
+        self.metric = (0..self.q.len()).map(|i| m(x0 + (i as f64 + 0.5) * self.h)).collect();
+        self.u = self.q.iter().zip(&self.metric).map(|(q, m)| self.val().to_cons(m, q)).collect();
+        self
+    }
+
+    fn at(&self, i: usize) -> Metric {
+        if self.metric.is_empty() { flat() } else { self.metric[i] }
     }
 
     fn val(&self) -> Valencia<'_> {
@@ -51,18 +64,27 @@ impl Line {
     }
 
     fn rhs(&mut self, u: &[Cons5], dt: f64) -> Vec<Cons5> {
-        let m = flat();
         let n = u.len();
-        let q: Vec<Prim5> = (0..n).map(|i| self.val().to_prim(&m, &u[i], &self.q[i]).unwrap()).collect();
+        let q: Vec<Prim5> = (0..n).map(|i| self.val().to_prim(&self.at(i), &u[i], &self.q[i]).unwrap()).collect();
         self.q.clone_from(&q);
         let faces: Vec<Cons5> = (0..=n as isize)
             .map(|f| {
                 let idx: [usize; 6] = std::array::from_fn(|k| self.cell(f - 3 + k as isize));
                 let s: [Prim5; 6] = std::array::from_fn(|k| q[idx[k]]);
-                self.val().face_flux(&self.scheme, &m, &m, &s, &u[idx[2]], &u[idx[3]], 0, dt / self.h)
+                let m = [1, 2, 3, 4].map(|k| self.at(idx[k]));
+                let mf = match self.scheme.face_metric {
+                    FaceMetric::Mean => Valencia::mean(&m[1], &m[2]),
+                    FaceMetric::FourPoint => Valencia::four_point([&m[0], &m[1], &m[2], &m[3]]),
+                };
+                self.val().face_flux(&self.scheme, &mf, &s, &u[idx[2]], &u[idx[3]], 0, dt / self.h)
             })
             .collect();
-        (0..n).map(|i| std::array::from_fn(|v| -(faces[i + 1][v] - faces[i][v]) / self.h)).collect()
+        (0..n)
+            .map(|i| {
+                let s = if self.metric.is_empty() { [0.0; 5] } else { self.val().source(&self.metric[i], &q[i], &u[i]) };
+                std::array::from_fn(|v| -(faces[i + 1][v] - faces[i][v]) / self.h + s[v])
+            })
+            .collect()
     }
 
     fn step(&mut self, dt: f64) {
@@ -76,8 +98,7 @@ impl Line {
         let u2 = comb(0.75, &u0, 0.25, &u1, 0.25 * dt, &k);
         let k = self.rhs(&u2, dt);
         self.u = comb(1.0 / 3.0, &u0, 2.0 / 3.0, &u2, 2.0 / 3.0 * dt, &k);
-        let m = flat();
-        self.q = (0..self.u.len()).map(|i| self.val().to_prim(&m, &self.u[i], &self.q[i]).unwrap()).collect();
+        self.q = (0..self.u.len()).map(|i| self.val().to_prim(&self.at(i), &self.u[i], &self.q[i]).unwrap()).collect();
     }
 
     /// Evolve to `t_end` with Δt = `cfl`·h (the last step shortened).
@@ -192,20 +213,25 @@ impl Exact {
 
     /// The density at ξ = x/t.
     fn rho(&self, xi: f64) -> f64 {
+        self.state(xi).rho
+    }
+
+    /// The state at ξ = x/t.
+    fn state(&self, xi: f64) -> St {
         let g = self.g;
         let (a, sign, rho_star, vs) = if xi < self.v { (self.l, -1.0, self.rho_l, self.vs_l) } else { (self.r, 1.0, self.rho_r, self.vs_r) };
         let star = St { rho: rho_star, v: self.v, p: self.p };
         // ahead of the wave (−: left of it on the left side)
         let ahead = |x: f64| sign * x > sign * 0.0;
         if !vs.is_nan() {
-            return if ahead(xi - vs) { a.rho } else { rho_star };
+            return if ahead(xi - vs) { a } else { star };
         }
         let (head, tail) = (Self::lambda(g, a, sign), Self::lambda(g, star, sign));
         if ahead(xi - head) {
-            return a.rho;
+            return a;
         }
         if !ahead(xi - tail) {
-            return rho_star;
+            return star;
         }
         // in the fan: the pressure whose characteristic speed is ξ (between p* and the pressure ahead)
         let (mut lo, mut hi) = (self.p.ln(), a.p.ln());
@@ -220,7 +246,9 @@ impl Exact {
                 lo = mid;
             }
         }
-        Self::behind(g, a, (0.5 * (lo + hi)).exp(), sign).1
+        let p = (0.5 * (lo + hi)).exp();
+        let (v, rho, _) = Self::behind(g, a, p, sign);
+        St { rho, v, p }
     }
 }
 
@@ -240,7 +268,7 @@ fn all_schemes() -> Vec<FluidScheme> {
     let mut out = Vec::new();
     for rec in [Reconstruction::Mc, Reconstruction::WenoZ, Reconstruction::Ppm, Reconstruction::Mp5] {
         for riemann in [Riemann::Hlle, Riemann::Hllc] {
-            out.push(FluidScheme { reconstruction: rec, riemann, positivity: false });
+            out.push(FluidScheme { reconstruction: rec, riemann, positivity: false, ..FluidScheme::default() });
         }
     }
     out
@@ -337,7 +365,7 @@ fn blast_waves_with_the_positivity_limiter() {
     for k in [2, 3] {
         let (name, g, l, r) = p[k];
         for rec in [Reconstruction::Mc, Reconstruction::WenoZ, Reconstruction::Ppm, Reconstruction::Mp5] {
-            let off = FluidScheme { reconstruction: rec, riemann: Riemann::Hllc, positivity: false };
+            let off = FluidScheme { reconstruction: rec, riemann: Riemann::Hllc, positivity: false, ..FluidScheme::default() };
             let on = FluidScheme { positivity: true, ..off };
             let (e0, e1) = (shock_tube_error(off, g, l, r, 400, 0.2), shock_tube_error(on, g, l, r, 400, 0.2));
             println!("{name}, {}: L1(ρ) {e0:.4} without the limiter, {e1:.4} with", label(&on));
@@ -356,7 +384,7 @@ fn convergence_on_a_smooth_wave() {
     let (g, t_end) = (5.0 / 3.0, 2.0);
     let wave = |x: f64| [1.0 + 0.2 * (2.0 * std::f64::consts::PI * x).sin(), 0.5, 0.0, 0.0, 1.0];
     for rec in [Reconstruction::Mc, Reconstruction::WenoZ, Reconstruction::Ppm, Reconstruction::Mp5] {
-        let s = FluidScheme { reconstruction: rec, riemann: Riemann::Hllc, positivity: false };
+        let s = FluidScheme { reconstruction: rec, riemann: Riemann::Hllc, positivity: false, ..FluidScheme::default() };
         let mut errs = Vec::new();
         for n in [32usize, 64, 128, 256] {
             let mut line = Line::new(g, s, n, 0.0, 1.0, true, wave);
@@ -470,7 +498,7 @@ fn the_positivity_limiter_acts_at_a_vacuum_edge() {
     let g = 5.0 / 3.0;
     let slab = |x: f64| if x < 0.5 { [1.0, 0.9, 0.0, 0.0, 1.0] } else { [1e-10, 0.0, 0.0, 0.0, 1e-16] };
     let run = |pp: bool| {
-        let s = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: pp };
+        let s = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: pp, ..FluidScheme::default() };
         let mut line = Line::new(g, s, 200, 0.0, 1.0, false, slab);
         let mut dmin = f64::INFINITY;
         for _ in 0..10 {
@@ -518,13 +546,13 @@ fn faces_and_recoveries_next_to_a_young_black_hole_stay_finite() {
     let st = [cell; 6];
     let (ub, uc) = (val.to_cons(&mb, &cell), val.to_cons(&mc, &cell));
     for scheme in all_schemes() {
-        let f = val.face_flux(&scheme, &mb, &mc, &st, &ub, &uc, 0, 0.1);
+        let f = val.face_flux(&scheme, &Valencia::mean(&mb, &mc), &st, &ub, &uc, 0, 0.1);
         assert_eq!(f, [0.0; 5], "{}: {f:?}", label(&scheme));
         // a subluminal state gives the flux of before: the Riemann solver's, limited
         let slow = [1e-4, 0.5 * vx, 0.0, 0.0, 1e-8];
         let ss = [slow; 6];
         let (us, ut) = (val.to_cons(&mb, &slow), val.to_cons(&mc, &slow));
-        let g = val.face_flux(&scheme, &mb, &mc, &ss, &us, &ut, 0, 0.1);
+        let g = val.face_flux(&scheme, &Valencia::mean(&mb, &mc), &ss, &us, &ut, 0, 0.1);
         let mf = Valencia::mean(&mb, &mc);
         let raw = match scheme.riemann {
             Riemann::Hlle => val.hlle(&mf, &slow, &slow, 0),
@@ -558,4 +586,5 @@ fn faces_and_recoveries_next_to_a_young_black_hole_stay_finite() {
 }
 
 /// The shock tubes at four resolutions: their L1 convergence rates.
+mod face_metric;
 mod rates;

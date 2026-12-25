@@ -33,7 +33,7 @@ use crate::hydro::eos::Eos;
 use crate::hydro::fluid3d::{lower, Atmosphere, Cons5, Metric, Prim5, Valencia, SYM};
 use crate::hydro::fluid_budget::{FluidBudget, Path};
 use crate::hydro::fluid_options::FluidOptions;
-use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction};
+use crate::hydro::fluid_scheme::{FaceMetric, FluidScheme, Reconstruction};
 use crate::hydro::mhd::block::Block;
 use crate::hydro::mhd::{Field3, MhdParams, VMetric};
 use crate::spacetime::z4c_grid::Z4cGrid;
@@ -754,8 +754,8 @@ impl CellFluid {
     }
 
     /// The flux through the low face along `axis` of cell `c` (cells `c − 3e` .. `c + 2e`; MC: `c − 2e` .. `c + e`), as
-    /// [`crate::hydro::fluid3d::Fluid3d`]'s: the scheme's reconstruction of the primitives, the metric averaged to the
-    /// face, its Riemann solver and positivity limiter ([`Valencia::face_flux`]).
+    /// [`crate::hydro::fluid3d::Fluid3d`]'s: the scheme's reconstruction of the primitives, the metric at the
+    /// face ([`FaceMetric`]), its Riemann solver and positivity limiter ([`Valencia::face_flux`]).
     fn face_flux(&self, q: &[Prim5], ye: &[f64], lt: &[f64], u: &[Cons5], c: usize, stride: usize) -> (Cons5, f64, bool) {
         let lin = self.scheme.reconstruction == Reconstruction::Mc;
         let idx: [usize; 6] = std::array::from_fn(|k| {
@@ -769,13 +769,17 @@ impl CellFluid {
             _ => 2,
         };
         let (b, cc) = (idx[2], idx[3]);
+        let mf = match self.scheme.face_metric {
+            FaceMetric::Mean => Valencia::mean(&self.metric[b], &self.metric[cc]),
+            FaceMetric::FourPoint => Valencia::four_point([idx[1], b, cc, idx[4]].map(|k| &self.metric[k])),
+        };
         if ye.is_empty() {
-            let (f, z) = self.val().face_flux_zeroed(&self.scheme, &self.metric[b], &self.metric[cc], &st, &u[b], &u[cc], axis, self.stage_dt / self.h);
+            let (f, z) = self.val().face_flux_zeroed(&self.scheme, &mf, &st, &u[b], &u[cc], axis, self.stage_dt / self.h);
             return (f, 0.0, z);
         }
         let ys: [f64; 6] = std::array::from_fn(|k| ye[idx[k]]);
         let ts: [f64; 6] = std::array::from_fn(|k| lt[idx[k]]);
-        self.val().face_flux_ye(&self.scheme, &self.metric[b], &self.metric[cc], &st, Some((&ys, &ts)), &u[b], &u[cc], axis, self.stage_dt / self.h)
+        self.val().face_flux_ye(&self.scheme, &mf, &st, Some((&ys, &ts)), &u[b], &u[cc], axis, self.stage_dt / self.h)
     }
 
     /// d u/dt for the state `u` on the active cells (ghosts: zero), and the face fluxes (for refluxing).
@@ -1103,7 +1107,12 @@ impl CellFluid {
     /// A_k = `pot(x, p)[k]` at the centres of the edges (x global, p the pressure there: the mean of the four cells
     /// about the edge, the nearest inside the box at its faces), Φ̃ = 0; the cells' conserved variables are
     /// recomputed from their primitives with the field.
+    ///
+    /// # Panics
+    /// With an option of [`FluidOptions::processor_only`], which the magnetic field does not have
+    /// ([`crate::hydro::fluid_tree::FluidTree::enable_mhd`] gives an error).
     pub fn enable_mhd(&mut self, params: MhdParams, grid: &Z4cGrid, pot: impl Fn([f64; 3], f64) -> [f64; 3] + Sync) {
+        assert!(self.options().processor_only().is_none(), "the magnetic field cannot do {:?}", self.options().processor_only());
         self.mhd = Some(params);
         self.vmetric = Self::vmetric_from(grid);
         let n = self.nc + 1;

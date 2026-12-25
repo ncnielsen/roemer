@@ -555,6 +555,10 @@ pub fn numerics(rf: &RunFile) -> String {
         t.kv("reconstruction", q(s.reconstruction.name()));
         t.kv("riemann", q(s.riemann.name()));
         t.kv("positivity", s.positivity);
+        // (only when it is not the default, as those below)
+        if s.face_metric != crate::hydro::fluid_scheme::FaceMetric::Mean {
+            t.kv("face_metric", q(s.face_metric.name()));
+        }
         t.kv("excision_lapse", e.fluid_excision_lapse.map_or(q("default"), f));
         // (0.10: the refined fluid's prolongation, only when it is MC, so that the identities of the runs before,
         // all minmod, are unchanged; a fluid on one level has no prolongation)
@@ -576,6 +580,9 @@ pub fn numerics(rf: &RunFile) -> String {
         }
         if let Some(n) = a.temperature_power {
             t.kv("temperature_power", f(n));
+        }
+        if let Some(k) = a.cold_k {
+            t.kv("cold_k", f(k));
         }
         // the magnetic field's numerics (0.10; only when on)
         if let Some(m) = &e.mhd {

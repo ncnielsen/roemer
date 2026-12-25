@@ -67,16 +67,16 @@ fn atmospheres() -> Vec<(&'static str, Atmosphere)> {
     vec![
         ("default", Atmosphere::default()),
         ("keep", Atmosphere { failed_recovery: FailedRecovery::KeepDensity, ..Atmosphere::default() }),
-        ("custom", Atmosphere { threshold: 10.0, reset_below: Some(1e-7), cold_below: Some(1e-5), profile: Some((6.0, 2.0)), pressure_floor: Some(1e-20), failed_recovery: FailedRecovery::KeepDensity, rho_floor: None, temperature_power: None }),
+        ("custom", Atmosphere { threshold: 10.0, reset_below: Some(1e-7), cold_below: Some(1e-5), profile: Some((6.0, 2.0)), pressure_floor: Some(1e-20), failed_recovery: FailedRecovery::KeepDensity, rho_floor: None, temperature_power: None, cold_k: None }),
     ]
 }
 
 fn schemes() -> Vec<(&'static str, FluidScheme)> {
     vec![
         ("mc", FluidScheme::default()),
-        ("wenoz-hllc", FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: false }),
-        ("ppm-pos", FluidScheme { reconstruction: Reconstruction::Ppm, riemann: Riemann::Hlle, positivity: true }),
-        ("mp5-hllc-pos", FluidScheme { reconstruction: Reconstruction::Mp5, riemann: Riemann::Hllc, positivity: true }),
+        ("wenoz-hllc", FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: false, ..FluidScheme::default() }),
+        ("ppm-pos", FluidScheme { reconstruction: Reconstruction::Ppm, riemann: Riemann::Hlle, positivity: true, ..FluidScheme::default() }),
+        ("mp5-hllc-pos", FluidScheme { reconstruction: Reconstruction::Mp5, riemann: Riemann::Hllc, positivity: true, ..FluidScheme::default() }),
     ]
 }
 

@@ -15,7 +15,7 @@
 
 use crate::hydro::eos::Eos;
 use crate::hydro::fluid_options::FluidOptions;
-use crate::hydro::fluid_scheme::FluidScheme;
+use crate::hydro::fluid_scheme::{FaceMetric, FluidScheme};
 use crate::spacetime::z4c_grid::Z4cGrid;
 
 /// The metric at one point, fixed in time (Cowling).
@@ -95,6 +95,10 @@ pub struct Atmosphere {
     /// T_atm(x) = max(T_atm (r₀/r)^n_T, T_min) beyond r₀, T_min the table's lowest temperature (Wen et al. 2026,
     /// eq. 6, n_T = 0.4). None: T_atm everywhere (as before).
     pub temperature_power: Option<f64>,
+    /// K of the atmosphere's cold pressure p = K ρ_atm^Γ for a Γ-law gas (`cold_k`). None: p = (Γ − 1) 10⁻⁶ ρ_atm. The
+    /// other equations of state have a cold pressure of their own and do not use it. On the processor only
+    /// ([`crate::hydro::fluid_options::FluidOptions::processor_only`]).
+    pub cold_k: Option<f64>,
 }
 
 /// What a failed primitive recovery below `reset_below` gives (`[fluid.atmosphere] failed_recovery`).
@@ -143,7 +147,7 @@ pub const KEEP_DENSITY_ITERATIONS: usize = 3;
 
 impl Default for Atmosphere {
     fn default() -> Self {
-        Self { threshold: 100.0, reset_below: None, cold_below: None, profile: None, pressure_floor: None, failed_recovery: FailedRecovery::Atmosphere, rho_floor: None, temperature_power: None }
+        Self { threshold: 100.0, reset_below: None, cold_below: None, profile: None, pressure_floor: None, failed_recovery: FailedRecovery::Atmosphere, rho_floor: None, temperature_power: None, cold_k: None }
     }
 }
 
@@ -162,6 +166,9 @@ impl std::fmt::Debug for Atmosphere {
         }
         if let Some(n) = self.temperature_power {
             d.field("temperature_power", &n);
+        }
+        if let Some(k) = self.cold_k {
+            d.field("cold_k", &k);
         }
         d.finish()
     }
@@ -229,7 +236,7 @@ impl Atmosphere {
 
     /// [`Atmosphere::valencia`] with the atmosphere's y = ln T `atm_lt` (the local T_atm(x), [`Atmosphere::lt_at`]).
     pub(crate) fn valencia_lt<'a>(&self, eos: &'a Eos, rho: f64, atm_lt: f64) -> Valencia<'a> {
-        Valencia { eos, rho_atm: rho, threshold: self.threshold, reset_below: self.reset_below.unwrap_or(1e4 * rho), cold_below: self.cold_below.unwrap_or(1e6 * rho), p_min: self.pressure_floor.unwrap_or(1e-16), keep_density: self.failed_recovery == FailedRecovery::KeepDensity, ye: 0.0, ye_r: 0.0, lt: 0.0, lt_r: 0.0, atm_lt }
+        Valencia { eos, rho_atm: rho, threshold: self.threshold, reset_below: self.reset_below.unwrap_or(1e4 * rho), cold_below: self.cold_below.unwrap_or(1e6 * rho), p_min: self.pressure_floor.unwrap_or(1e-16), keep_density: self.failed_recovery == FailedRecovery::KeepDensity, ye: 0.0, ye_r: 0.0, lt: 0.0, lt_r: 0.0, atm_lt, cold_k: self.cold_k }
     }
 }
 
@@ -492,7 +499,15 @@ impl Fluid3d {
                             });
                             let st: [Prim5; 6] = std::array::from_fn(|k| q[idx[k]]);
                             let (b, c) = (idx[2], idx[3]);
-                            face[fi] = val.face_flux(&scheme, &self.metric[b], &self.metric[c], &st, &u[b], &u[c], axis, lambda);
+                            // the four points of a face, where none of them lies in the outer two layers, whose
+                            // metric is not taken from the grid (metric_from)
+                            let first = [ix, iy, iz][axis] + fi;
+                            let mf = if scheme.face_metric == FaceMetric::FourPoint && first >= 4 && first + 3 < n {
+                                Valencia::four_point([idx[1], b, c, idx[4]].map(|k| &self.metric[k]))
+                            } else {
+                                Valencia::mean(&self.metric[b], &self.metric[c])
+                            };
+                            face[fi] = val.face_flux(&scheme, &mf, &st, &u[b], &u[c], axis, lambda);
                         }
                         for v in 0..5 {
                             out[p][v] -= (face[1][v] - face[0][v]) / self.h;
@@ -616,6 +631,8 @@ pub(crate) struct Valencia<'a> {
     /// The atmosphere's y = ln T at the point (a table's; [`Atmosphere::lt_at`]): the temperature of the
     /// atmosphere's pressure and of the cold recovery.
     pub(crate) atm_lt: f64,
+    /// [`Atmosphere::cold_k`].
+    pub(crate) cold_k: Option<f64>,
 }
 
 impl<'a> Valencia<'a> {
@@ -626,6 +643,10 @@ impl<'a> Valencia<'a> {
     }
 
     pub(crate) fn atm_pressure(&self) -> f64 {
+        // with a K given: a Γ-law gas's polytropic pressure
+        if let (Some(k), Eos::GammaLaw(g)) = (self.cold_k, self.eos) {
+            return k * crate::hydro::eos::pow(self.rho_atm, g.gamma);
+        }
         // a cold atmosphere: for the Γ-law the polytropic pressure of the floor density with K = 100 would be
         // arbitrary, so a tiny fixed specific internal energy; a piecewise polytrope's cold pressure
         self.eos.atm_pressure_lt(self.rho_atm, self.atm_lt)
@@ -804,6 +825,30 @@ impl<'a> Valencia<'a> {
             dbeta: [[0.0; 3]; 3],
             dg: [[0.0; 6]; 3],
         }
+    }
+
+    /// The metric at a face from the four cells about it along its axis, two on each side
+    /// ([`FaceMetric::FourPoint`](crate::hydro::fluid_scheme::FaceMetric::FourPoint)).
+    ///
+    /// The cubic through values at −3/2, −1/2, 1/2 and 3/2 spacings has the value (−f₋₁ + 9f₀ + 9f₁ − f₂)/16 in the middle
+    /// (Lagrange), with the error −(3/128) h⁴ f⁗ of Taylor's series; the mean of two has (1/8) h² f″. It is taken of
+    /// the quantities Z4c evolves, α, β^i, χ = (det γ)^(−1/3) and γ̃_ij = χ γ_ij. K_ij, which no flux uses, is the mean.
+    ///
+    /// Four points can overshoot, two cannot: where the result is no metric (α ≤ 0, χ ≤ 0 or γ̃ not positive
+    /// definite) this is [`Valencia::mean`].
+    pub(crate) fn four_point(m: [&Metric; 4]) -> Metric {
+        let mean = Valencia::mean(m[1], m[2]);
+        let mid = |f: [f64; 4]| (9.0 * (f[1] + f[2]) - (f[0] + f[3])) / 16.0;
+        let chi: [f64; 4] = std::array::from_fn(|k| crate::hydro::eos::pow(m[k].sqrtg, -2.0 / 3.0));
+        let (alpha, x) = (mid(m.map(|m| m.alpha)), mid(chi));
+        let gt: [f64; 6] = std::array::from_fn(|c| mid(std::array::from_fn(|k| chi[k] * m[k].g[c])));
+        let minor = gt[0] * gt[3] - gt[1] * gt[1];
+        // (written so that a value that is not a number also gives the mean)
+        if !(alpha > 0.0 && x > 0.0 && gt[0] > 0.0 && minor > 0.0 && crate::spacetime::z4c::det(&gt) > 0.0) {
+            return mean;
+        }
+        let g = gt.map(|v| v / x);
+        Metric { g, gi: crate::spacetime::z4c::inverse(&g), sqrtg: crate::spacetime::z4c::det(&g).sqrt(), alpha, beta: std::array::from_fn(|i| mid(m.map(|m| m.beta[i]))), ..mean }
     }
 
     /// Flux of the conserved variables through a face normal to axis `a`, and the speeds.
@@ -1393,7 +1438,7 @@ mod tests {
             (Reconstruction::Ppm, Riemann::Hllc, true),
             (Reconstruction::Mp5, Riemann::Hllc, true),
         ] {
-            let scheme = FluidScheme { reconstruction: rec, riemann, positivity: pp };
+            let scheme = FluidScheme { reconstruction: rec, riemann, positivity: pp, ..FluidScheme::default() };
             let (dev, m0, m1, dmin) = run(scheme);
             println!("TOV Cowling, one level n = {n}, h = {h}, to t = {t_end}, {}+{}{}: max |ρ_c/ρ_c(0) − 1| = {dev:.3e}, rest mass {m0:.6} → {m1:.6} ({:.1e}), min D {dmin:.3e}", rec.name(), riemann.name(), if pp { "+pp" } else { "" }, m1 / m0 - 1.0);
             assert!(dev < 0.05 && (m1 / m0 - 1.0).abs() < 1e-3, "{dev} {m0} {m1}");
@@ -1622,7 +1667,7 @@ mod tests {
         let run = |atm: Atmosphere| {
             let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
             g.fill_from_adm(|x| tov.at(x).0);
-            let f = Fluid3d::new(&g, FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-14).with_atmosphere(atm).with_scheme(FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true }), boost);
+            let f = Fluid3d::new(&g, FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-14).with_atmosphere(atm).with_scheme(FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true, ..FluidScheme::default() }), boost);
             let mut fz = FluidZ4c { grid: g, fluid: f, params: crate::spacetime::z4c::Z4cParams::default(), eps_ko: 0.1 };
             let m0 = fz.fluid.rest_mass();
             for _ in 0..8 {

@@ -620,6 +620,9 @@ impl GpuFluidTree {
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn with_memory(ft: &FluidTree, mem: GpuMemory) -> Result<Self, String> {
         let f0 = &ft.fluids[0][0];
+        if let Some(what) = f0.options().processor_only() {
+            return Err(numerical_relativity::run::cards::on_the_processor_only(what));
+        }
         let g0 = &ft.tree.levels[0][0].grid;
         // the root's spacetime first: the Z4c kernels with the source fields are compiled once, the other boxes are
         // its siblings on its stream

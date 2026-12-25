@@ -127,7 +127,7 @@ fn about(points: Option<usize>, assignment: usize) -> Options {
 }
 
 fn scheme(reconstruction: Reconstruction, riemann: Riemann, positivity: bool) -> FluidScheme {
-    FluidScheme { reconstruction, riemann, positivity }
+    FluidScheme { reconstruction, riemann, positivity, ..FluidScheme::default() }
 }
 
 /// GF6's star on one level.

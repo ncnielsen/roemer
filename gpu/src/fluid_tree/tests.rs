@@ -155,7 +155,7 @@ fn gpu_atmosphere_options_match_cpu() {
         println!("GF15 skipped: no GPU device");
         return;
     }
-    let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true };
+    let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true, ..FluidScheme::default() };
     let atm = Atmosphere { threshold: 1.0, reset_below: Some(1e-7), cold_below: Some(1e-5), profile: Some((4.0, 3.0)), pressure_floor: Some(1e-20), ..Atmosphere::default() };
     let rho_atm = 1e-14;
     let star = MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [0.3, 0.0, 0.0], velocity: [0.2, 0.0, 0.0] };
@@ -1169,7 +1169,7 @@ fn gpu_refined_schemes_match_cpu() {
         }
     }
     // the boosted star, its finest box following it
-    let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true };
+    let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true, ..FluidScheme::default() };
     let star = MovingStar { tov: Tov::solve(100.0, 2.0, 1.28e-3), position: [0.3, 0.0, 0.0], velocity: [0.2, 0.0, 0.0] };
     let boxes = vec![vec![(25, 1.0, o)], vec![(25, 0.5, o)], vec![(21, 0.25, o)]];
     let make = || FluidTree::new(tree(&boxes, |x| star.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme), |x| star.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
@@ -1206,7 +1206,7 @@ fn gpu_covered_cell_reset_matches_cpu() {
         return;
     }
     use numerical_relativity::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
-    let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true };
+    let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true, ..FluidScheme::default() };
     let tov = Tov::solve(100.0, 2.0, 7.993e-3);
     let o = [0.0; 3];
     let boxes = vec![vec![(41, 0.5, o)], vec![(65, 0.25, o)]];
@@ -1575,7 +1575,7 @@ fn gpu_ye_refluxing_matches_cpu() {
         return;
     }
     // (the second with the MC prolongation: D Y_e's ghost cells through fc_ghosts' mode 1)
-    for (scheme, how) in [(FluidScheme::default(), Prolongation::Minmod), (FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true }, Prolongation::Mc)] {
+    for (scheme, how) in [(FluidScheme::default(), Prolongation::Minmod), (FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true, ..FluidScheme::default() }, Prolongation::Mc)] {
         let make = || ye_blob(scheme, how);
         let (mut cpu, mut mirror) = (make(), make());
         let mut gpu = GpuFluidTree::new(&mirror).unwrap();

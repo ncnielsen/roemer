@@ -11,6 +11,7 @@
 //! fine=0.5 until=20 coarse=25 (the fields are written at the first step at or after each multiple of `fine` up to `until`, then of `coarse`).
 //!
 //! Writes OUT.txt (a row per `every`; "c" is the point nearest the centre), OUT.snap and OUT.ck, from which it goes on.
+//! face=mean | four_point: the metric at the cells' faces. coldk=0: the K of the thin gas's pressure K ρ^Γ (0: the default).
 //! gamma=2 is the Γ of the evolution alone; the star at the start is always made with 2.
 //! OUT.snap: f64, little-endian; per time t, then for each point of the octant (x slowest, z fastest; first point at
 //! h/2) ρ, p, v^x, v^y, v^z, α, χ, D: 1 + 8 m³ numbers, m = half/h.
@@ -18,9 +19,9 @@
 //! whole state, the fields of `Z4cGrid` in their order, then D, S_x, S_y, S_z, τ (times √γ), ρ, v^x, v^y, v^z, p:
 //! 1 + (Z4C_FIELDS + 10) m³ numbers. With fine=0 every step up to `until` is written.
 use numerical_relativity::hydro::eos::GammaLaw;
-use numerical_relativity::hydro::fluid3d::{FailedRecovery, Fluid3d, FluidZ4c, Tov};
+use numerical_relativity::hydro::fluid3d::{Atmosphere, FailedRecovery, Fluid3d, FluidZ4c, Tov};
 use numerical_relativity::hydro::fluid_options::FluidOptions;
-use numerical_relativity::hydro::fluid_scheme::{Reconstruction, Riemann};
+use numerical_relativity::hydro::fluid_scheme::{FaceMetric, Reconstruction, Riemann};
 use numerical_relativity::spacetime::z4c::{Shift, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::io::Write;
@@ -201,7 +202,7 @@ fn isentropic(fz: &mut FluidZ4c) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let out = args.first().expect("OUT").clone();
-    let known = ["h", "half", "t", "every", "fine", "until", "coarse", "courant", "bc", "kappa1", "ko", "eta", "rec", "riemann", "atm", "mode", "entropy", "ck", "sym", "recovery", "all", "gamma"];
+    let known = ["h", "half", "t", "every", "fine", "until", "coarse", "courant", "bc", "kappa1", "ko", "eta", "rec", "riemann", "atm", "mode", "entropy", "ck", "sym", "recovery", "all", "gamma", "face", "coldk"];
     for a in &args[1..] {
         assert!(a.split_once('=').is_some_and(|(k, _)| known.contains(&k)), "unknown argument {a}");
     }
@@ -235,7 +236,7 @@ fn main() {
         "hllc" => Riemann::Hllc,
         r => panic!("riemann {r}"),
     };
-    let opts = FluidOptions::new(GammaLaw { gamma: num("gamma", "2") }, num("atm", "1e-10")).with_reconstruction(rec).with_riemann(rie).with_failed_recovery(match get("recovery", "atmosphere").as_str() {
+    let opts = FluidOptions::new(GammaLaw { gamma: num("gamma", "2") }, num("atm", "1e-10")).with_atmosphere(Atmosphere { cold_k: (num("coldk", "0") > 0.0).then(|| num("coldk", "0")), ..Atmosphere::default() }).with_face_metric(FaceMetric::parse(&get("face", "mean")).expect("face")).with_reconstruction(rec).with_riemann(rie).with_failed_recovery(match get("recovery", "atmosphere").as_str() {
         "atmosphere" => FailedRecovery::Atmosphere,
         "keep_density" => FailedRecovery::KeepDensity,
         r => panic!("recovery {r}"),

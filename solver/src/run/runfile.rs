@@ -102,6 +102,7 @@
 //! reset_below = 1e-6       # a failed recovery with D below this becomes atmosphere (default 1e4 rho_atm)
 //! cold_below = 1e-4        # ... below this takes the cold recovery (default 1e6 rho_atm)
 //! pressure_floor = 1e-22   # the recovery's lowest pressure (default 1e-16)
+//! cold_k = 100.0           # the atmosphere's pressure is K ρ_atm^Γ (default: (Γ − 1) 1e-6 ρ_atm); ideal gas, processor only
 //! failed_recovery = "keep_density" # below reset_below: "keep_density" (D kept; default) or "atmosphere"
 //! profile = { r0 = 60.0, power = 3 }   # rho_atm(r) = rho_atm (r0/r)^power beyond r0 (default: none)
 //! ```
@@ -1172,7 +1173,7 @@ fn puncture_list(list: &[toml::Value], name: &str) -> Result<Vec<PunctureSpec>, 
 
 /// The keys of `[fluid]`, the magnetic field's (`mhd`, `a_b`, …) included; the tabulated equation of state is a kind
 /// of `[fluid.eos]` ([`table_eos`]).
-const FLUID_KEYS: [&str; 18] = ["eos", "gamma_th", "reconstruction", "riemann", "positivity", "prolongation", "excision_lapse", "atmosphere", "mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "xi", "w_max", "p_limits", "a_outer"];
+const FLUID_KEYS: [&str; 19] = ["eos", "gamma_th", "reconstruction", "riemann", "positivity", "face_metric", "prolongation", "excision_lapse", "atmosphere", "mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "xi", "w_max", "p_limits", "a_outer"];
 
 /// `[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`, `pressure_floor`, `profile = { r0, power }`,
 /// `failed_recovery` ([`crate::hydro::fluid3d::Atmosphere`]); left out, the defaults of [`crate::hydro::fluid3d::Atmosphere`], except
@@ -1186,7 +1187,7 @@ fn fluid_atmosphere(fl: &toml::Table) -> Result<(crate::hydro::fluid3d::Atmosphe
         Some(toml::Value::Table(t)) => t,
         Some(_) => return Err("[fluid.atmosphere] must be a table".into()),
     };
-    check_keys(at, SEC, &["rho_atm", "threshold", "reset_below", "cold_below", "pressure_floor", "profile", "failed_recovery", "rho_floor", "temperature_power"])?;
+    check_keys(at, SEC, &["rho_atm", "threshold", "reset_below", "cold_below", "pressure_floor", "profile", "failed_recovery", "rho_floor", "temperature_power", "cold_k"])?;
     let d = crate::hydro::fluid3d::Atmosphere::default();
     let threshold = num(at, SEC, "threshold", Some(d.threshold))?;
     if threshold.is_nan() || threshold < 1.0 {
@@ -1248,7 +1249,7 @@ fn fluid_atmosphere(fl: &toml::Table) -> Result<(crate::hydro::fluid3d::Atmosphe
     if profile.is_none() && (rho_floor.is_some() || temperature_power.is_some()) {
         return Err(format!("[{SEC}] rho_floor and temperature_power bound and extend the radial profile: they need profile = {{ r0 = …, power = … }}"));
     }
-    Ok((crate::hydro::fluid3d::Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor, failed_recovery, rho_floor, temperature_power }, at.contains_key("failed_recovery")))
+    Ok((crate::hydro::fluid3d::Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor, failed_recovery, rho_floor, temperature_power, cold_k: density("cold_k")? }, at.contains_key("failed_recovery")))
 }
 
 /// The atmosphere's bounds with the equation of state: `rho_floor = "table"` (parsed as NaN by
@@ -1272,6 +1273,9 @@ fn atmosphere_bounds(a: &mut crate::hydro::fluid3d::Atmosphere, eos: &Option<Eos
             return Err(format!("[{SEC}] rho_floor = {f:e} lies below the table's lowest density {r0:.4e}: use rho_floor = \"table\""));
         }
         _ => {}
+    }
+    if a.cold_k.is_some() && eos.as_ref().is_some_and(|e| !matches!(e.build(), Ok(crate::hydro::eos::Eos::GammaLaw(_)))) {
+        return Err(format!("[{SEC}] cold_k is for the ideal gas alone: this equation of state has a cold pressure of its own"));
     }
     if a.temperature_power.is_some() && table.is_none() {
         return Err(format!("[{SEC}] temperature_power applies to a tabulated equation of state ([fluid.eos] kind = \"tabulated\")"));
@@ -1915,7 +1919,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     gauge.params.dissipation_weight =
         crate::spacetime::dissipation_weight::DissipationWeight::parse(weight).ok_or_else(|| format!("[evolution] dissipation_weight: '{weight}' (one, sqrt-chi)"))?;
     let fluid_scheme = {
-        use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+        use crate::hydro::fluid_scheme::{FaceMetric, FluidScheme, Reconstruction, Riemann};
         let reconstruction = match fl.get("reconstruction") {
             None => Reconstruction::default(),
             Some(v) => v.as_str().and_then(Reconstruction::parse).ok_or("[fluid] reconstruction: \"mc\", \"wenoz\", \"ppm\" or \"mp5\"")?,
@@ -1928,7 +1932,11 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             None => false,
             Some(v) => v.as_bool().ok_or("[fluid] positivity: true or false")?,
         };
-        FluidScheme { reconstruction, riemann, positivity }
+        let face_metric = match fl.get("face_metric") {
+            None => FaceMetric::default(),
+            Some(v) => v.as_str().and_then(FaceMetric::parse).ok_or("[fluid] face_metric: \"mean\" or \"four_point\"")?,
+        };
+        FluidScheme { reconstruction, riemann, positivity, face_metric }
     };
     // the refined fluid's prolongation: MC by default since 0.10 (Breaking), minmod before
     let (prolongation, prolongation_given) = match fl.get("prolongation") {
@@ -1938,6 +1946,11 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     let (mut atmosphere, failed_recovery_given) = fluid_atmosphere(fl)?;
     atmosphere_bounds(&mut atmosphere, &eos, &initial_data, &grid)?;
     let mhd = fluid_mhd(fl)?;
+    if mhd.is_some()
+        && let Some(what) = crate::hydro::fluid_options::processor_only(&fluid_scheme, &atmosphere)
+    {
+        return Err(format!("{what} is not available with the magnetic field ([fluid] mhd = true) yet: leave it out").into());
+    }
     if mhd.is_some() || !initial_data.is_star() {
         // the magnetised recovery has no keep-density correction (yet): with the field a failed recovery below
         // reset_below is reset to the atmosphere, so that is its default, and keep_density is refused; without a
@@ -2526,7 +2539,7 @@ radius = 9.0
         assert!(r.evolution.fluid_scheme.is_default());
         assert!(!format!("{:?}", r.evolution).contains("fluid_scheme"));
         let r = parse(&format!("{star}reconstruction = \"wenoz\"\nriemann = \"hllc\"\npositivity = true\n")).unwrap();
-        assert_eq!(r.evolution.fluid_scheme, FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true });
+        assert_eq!(r.evolution.fluid_scheme, FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true, ..FluidScheme::default() });
         assert!(format!("{:?}", r.evolution).contains("fluid_scheme: FluidScheme { reconstruction: WenoZ, riemann: Hllc, positivity: true }"));
         for (k, rec) in [("mc", Reconstruction::Mc), ("ppm", Reconstruction::Ppm), ("mp5", Reconstruction::Mp5)] {
             assert_eq!(parse(&format!("{star}reconstruction = \"{k}\"\n")).unwrap().evolution.fluid_scheme.reconstruction, rec);
@@ -2625,7 +2638,7 @@ radius = 9.0
         // naming the default threshold is the default
         assert!(!format!("{:?}", parse(&format!("{star}threshold = 100\n")).unwrap().evolution).contains("atmosphere"));
         let r = parse(&format!("{star}threshold = 1\nreset_below = 1e-6\ncold_below = 1e-4\nprofile = {{ r0 = 60.0, power = 3 }}\npressure_floor = 1e-22\n")).unwrap();
-        let want = Atmosphere { threshold: 1.0, reset_below: Some(1e-6), cold_below: Some(1e-4), profile: Some((60.0, 3.0)), pressure_floor: Some(1e-22), failed_recovery: crate::hydro::fluid3d::FailedRecovery::KeepDensity, rho_floor: None, temperature_power: None };
+        let want = Atmosphere { threshold: 1.0, reset_below: Some(1e-6), cold_below: Some(1e-4), profile: Some((60.0, 3.0)), pressure_floor: Some(1e-22), failed_recovery: crate::hydro::fluid3d::FailedRecovery::KeepDensity, rho_floor: None, temperature_power: None, cold_k: None };
         assert_eq!(r.evolution.atmosphere, want);
         assert!(format!("{:?}", r.evolution).contains("atmosphere: Atmosphere { threshold: 1.0"));
         // failed_recovery (0.9.3; default keep_density since 0.10): "atmosphere" named has 0.9's form (its old

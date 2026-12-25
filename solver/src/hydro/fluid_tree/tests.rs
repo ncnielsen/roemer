@@ -318,7 +318,7 @@ fn a_tov_star_on_refined_levels_with_the_higher_order_schemes() {
     let boxes = vec![vec![(41, 0.5, o)], vec![(41, 0.25, o)]];
     let mut devs = Vec::new();
     for (rec, riemann, pp) in [(Reconstruction::Mc, Riemann::Hlle, false), (Reconstruction::WenoZ, Riemann::Hllc, true), (Reconstruction::Ppm, Riemann::Hllc, true), (Reconstruction::Mp5, Riemann::Hllc, true)] {
-        let (d, m0, m1) = tov_drift_with(&boxes, 5.0, FluidScheme { reconstruction: rec, riemann, positivity: pp });
+        let (d, m0, m1) = tov_drift_with(&boxes, 5.0, FluidScheme { reconstruction: rec, riemann, positivity: pp, ..FluidScheme::default() });
         println!("TOV Cowling, two levels h = 0.5, 0.25, to t = 5, {}+{}{}: max |ρ_c/ρ_c(0) − 1| = {d:.3e}, rest mass {m0:.6} → {m1:.6} ({:.1e})", rec.name(), riemann.name(), if pp { "+pp" } else { "" }, m1 / m0 - 1.0);
         assert!(d < 0.05 && (m1 / m0 - 1.0).abs() < 1e-3);
         devs.push(d);
@@ -338,7 +338,7 @@ fn a_tov_star_on_refined_levels_with_the_mc_prolongation() {
     use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
     let o = [0.0; 3];
     let boxes = vec![vec![(41, 0.5, o)], vec![(41, 0.25, o)]];
-    for scheme in [FluidScheme::default(), FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true }] {
+    for scheme in [FluidScheme::default(), FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true, ..FluidScheme::default() }] {
         let mut devs = Vec::new();
         for how in [Prolongation::Minmod, Prolongation::Mc] {
             let (d, m0, m1) = tov_drift_prolonged(&boxes, 5.0, scheme, how);
@@ -358,7 +358,7 @@ fn refluxing_is_exact_with_the_higher_order_schemes() {
     use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
     let boxes = vec![vec![(25, 0.1, [0.0; 3])], vec![(25, 0.05, [0.2, 0.0, 0.0])]];
     for rec in [Reconstruction::WenoZ, Reconstruction::Ppm, Reconstruction::Mp5] {
-        let scheme = FluidScheme { reconstruction: rec, riemann: Riemann::Hllc, positivity: true };
+        let scheme = FluidScheme { reconstruction: rec, riemann: Riemann::Hllc, positivity: true, ..FluidScheme::default() };
         let mut f = FluidTree::new(tree(&boxes, |_| FLAT), FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-10).with_scheme(scheme), blob([-0.4, 0.0, 0.0], [0.4, 0.05, 0.0]), Z4cParams::default(), 0.1, true).unwrap();
         assert_eq!(f.fluids[1][0].ghost(), 4);
         let a = totals(&f);
@@ -384,7 +384,7 @@ fn a_boosted_star_with_the_higher_order_schemes() {
     let boxes = vec![vec![(49, 0.5, [0.0; 3])], vec![(41, 0.25, [0.0; 3])]];
     let t_end = 5.0;
     let params = Z4cParams::default().with_gauge(crate::spacetime::z4c::Gauge::frozen());
-    let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true };
+    let scheme = FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true, ..FluidScheme::default() };
     let mut f = FluidTree::new(tree(&boxes, |x| star.at(x).0), FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-10).with_scheme(scheme), |x| star.at(x).1, params, 0.1, false).unwrap();
     let (m0, rho0) = (f.rest_mass(), f.max_density());
     let dt = 0.125;

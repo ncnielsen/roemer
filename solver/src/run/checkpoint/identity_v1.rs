@@ -13,7 +13,7 @@
 //! The branch check (`roemer run --from`) reads a version-1 identity field by field ([`check_branch`]).
 
 use crate::hydro::fluid3d::{Atmosphere, FailedRecovery};
-use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+use crate::hydro::fluid_scheme::{FaceMetric, FluidScheme, Reconstruction, Riemann};
 use crate::mesh::refinement_tree::{RefineCriterion, RegridSettings};
 use crate::run::runfile::{AdaptiveSpec, DeviceKind, EosSpec, EvolutionSpec, Follow, GaugeSpec, GridSpec, InitialDataSpec, LoreneSpec, ObserveSpec, PunctureSolver, PunctureSpec, RunFile, StarSpec, XctsSpec, XctsStarSpec};
 use crate::spacetime::z4c::{DriverCoefficient, Formulation, Gauge, Lapse, Shift, Z4cParams};
@@ -252,7 +252,12 @@ fn fluid_scheme(s: &FluidScheme) -> String {
         Riemann::Hlle => "Hlle",
         Riemann::Hllc => "Hllc",
     };
-    Struct::new("FluidScheme").field("reconstruction", rec.into()).field("riemann", riemann.into()).field("positivity", b(s.positivity)).finish()
+    let mut t = Struct::new("FluidScheme").field("reconstruction", rec.into()).field("riemann", riemann.into()).field("positivity", b(s.positivity));
+    // (as the hand-written Debug)
+    if s.face_metric == FaceMetric::FourPoint {
+        t = t.field("face_metric", "FourPoint".into());
+    }
+    t.finish()
 }
 
 fn atmosphere(a: &Atmosphere) -> String {
@@ -276,6 +281,9 @@ fn atmosphere(a: &Atmosphere) -> String {
     }
     if let Some(n) = a.temperature_power {
         s = s.field("temperature_power", f(n));
+    }
+    if let Some(k) = a.cold_k {
+        s = s.field("cold_k", f(k));
     }
     s.finish()
 }

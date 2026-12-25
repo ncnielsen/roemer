@@ -113,6 +113,9 @@ struct FluidCore {
 
 impl FluidCore {
     fn new(gpu: Gpu, f: &Fluid3d) -> Result<Self, String> {
+        if let Some(what) = f.options().processor_only() {
+            return Err(numerical_relativity::run::cards::on_the_processor_only(what));
+        }
         let names = ["fluid_metric", "fluid_to_prim", "fluid_rhs", "fluid_stress", "fluid_update_prim", "fluid_lin", "eos_set"];
         let k = gpu.load(&kernel_source(), &names)?;
         // the equation of state's table (a Γ-law needs none: it is the table's default)
@@ -583,7 +586,7 @@ pub(crate) mod scheme_tests {
         for reconstruction in [Reconstruction::Mc, Reconstruction::WenoZ, Reconstruction::Ppm, Reconstruction::Mp5] {
             for riemann in [Riemann::Hlle, Riemann::Hllc] {
                 for positivity in [false, true] {
-                    out.push(FluidScheme { reconstruction, riemann, positivity });
+                    out.push(FluidScheme { reconstruction, riemann, positivity, ..FluidScheme::default() });
                 }
             }
         }
@@ -650,7 +653,7 @@ pub(crate) mod scheme_tests {
             let run_cpu = |pp: bool| {
                 let mut g = Z4cGrid::new(n, 0.1, Z4cBoundary::Sommerfeld);
                 g.fill_from_adm(flat);
-                let f = Fluid3d::new(&g, FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-12).with_scheme(FluidScheme { reconstruction, riemann: Riemann::Hllc, positivity: pp }), slab);
+                let f = Fluid3d::new(&g, FluidOptions::new(GammaLaw { gamma: 5.0 / 3.0 }, 1e-12).with_scheme(FluidScheme { reconstruction, riemann: Riemann::Hllc, positivity: pp, ..FluidScheme::default() }), slab);
                 (g, f)
             };
             let (g, mut f) = run_cpu(true);

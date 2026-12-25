@@ -489,6 +489,9 @@ impl BlockedFluidTree {
     }
 
     fn with_shares(ft: &FluidTree, cards: Vec<Gpu>, options: Options, given: Option<Layer>, left_out: LeftOut, matter: f64) -> Result<Self, String> {
+        if let Some(what) = ft.fluids[0][0].options().processor_only() {
+            return Err(numerical_relativity::run::cards::on_the_processor_only(what));
+        }
         if cards.is_empty() {
             return Err("no card given".into());
         }
