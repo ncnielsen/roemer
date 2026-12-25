@@ -66,6 +66,24 @@ Both codes, matched, half-width 24, spacing 0.5, to t = 20. Passed if ρ at the 
 Our tool, the example `star_side_by_side`, was tried on 48 points to t = 4: one octant equals the library's full grid to 3·10⁻¹⁵ in every field, and the program's own central density and lapse to 4·10⁻¹⁴ and 5·10⁻¹² for the same run file.
 `tools/compare.py` was tried on the old trials (half-width 12, dissipation 0.5 in both, t = 4); it showed the edge lapse (r = 10) moving by −2.0·10⁻⁴ in ours and −2·10⁻⁶ in the other: seen after the criterion and prediction for A were committed.
 
+### Result of the gate with the spacetime evolved (25 December): NOT PASSED
+Judged once; [results/gate.txt](results/gate.txt), [gate.csv](results/gate.csv).
+
+| at t = 20 | ours | theirs | difference | allowed | |
+|---|---|---|---|---|---|
+| density at the start, ρ > 10⁻⁶ | | | 9.9·10⁻⁷ | 10⁻⁵ | met |
+| ρ at the centre | 1.265081·10⁻³ | 1.263643·10⁻³ | 0.114 % | 0.05 % | **not met** |
+| its change | −0.415 % | −0.528 % | 21 % | 20 % | **not met** |
+| lapse at the centre | 0.671493 | 0.671591 | 0.0147 % | 0.01 % | **not met** |
+
+No criterion is moved. **None of the long runs starts until the reason is known** (this section's rule). The fixed run was still going when this was written, and nothing of it had been looked at.
+
+**The search for the reason, fixed before it is begun.** Only ours is run again, as in the gate, with one part exchanged at a time; the other code's run stays the same.
+*G1* `face=four_point`. *G2* `bc=none` (plain Sommerfeld, no interior rate added). *G3* `half=48`: the edge is too far to reach the centre by t = 20. *G4* G1 and G3 together. G1 also with the fixed spacetime, beside `gate-fixed`.
+**A part is named the reason** only if exchanging it alone brings all three failed numbers inside the gate's criteria. If only G4 does, the reason is both parts together; if none does, the reason is not found and the long runs stay closed. A smaller difference is reported as such, no more.
+**Prediction:** G1 is the reason. The densities part near the centre from t = 1.5 to 3.5 on, before anything from the edge can arrive there. The edge is seen in the lapse only, and G3 alone changes ρ at the centre by less than a tenth of the difference.
+A gate passed by an exchanged part does not turn this result into a pass: it stays "not passed, reason found".
+
 ## 7. The runs
 
 | | Scheme | Spacetime | Spacing | To t | GR-Athena++, core hours |
