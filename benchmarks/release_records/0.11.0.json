@@ -6,7 +6,7 @@
   {
    "name": "Processor suite",
    "command": "cargo test --release --workspace --exclude numerical-relativity-python --no-fail-fast",
-   "commit": "b9208f826cb2a334b0761705a8dc27d5a8589642",
+   "commit": "1d1553a90188f52e3bd07749dad5f7a00f49d430",
    "hardware": {
     "processor": "AMD Ryzen 9 7950X3D",
     "threads": 12
@@ -20,7 +20,7 @@
   {
    "name": "GPU suite, emulated",
    "command": "cargo test --release -p numerical-relativity-gpu --features emulate --no-fail-fast",
-   "commit": "b9208f826cb2a334b0761705a8dc27d5a8589642",
+   "commit": "1d1553a90188f52e3bd07749dad5f7a00f49d430",
    "hardware": {
     "processor": "AMD Ryzen 9 7950X3D",
     "threads": 12
@@ -34,7 +34,7 @@
   {
    "name": "Release integration test",
    "command": "benchmarks/regression/run.sh",
-   "commit": "b9208f826cb2a334b0761705a8dc27d5a8589642",
+   "commit": "1d1553a90188f52e3bd07749dad5f7a00f49d430",
    "hardware": {
     "card": "NVIDIA GeForce RTX 4090",
     "driver": "580.196.07"

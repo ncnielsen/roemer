@@ -129,6 +129,8 @@ jobs:
         with:
           shared-key: without-internals
       - name: The feature is off
+        env:
+          CARGO_TERM_COLOR: never # the names are searched for in the text
         run: |
           for p in numerical-relativity roemer; do
             # without the development dependencies: the core's tests switch the feature on, `cargo check` of the library does not

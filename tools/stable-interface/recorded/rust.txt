@@ -587,6 +587,7 @@ numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree:
 numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::strong_field_resets(self: &Self) -> u64
 numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStar::isotropic(self: &Self, big_r: f64) -> [f64; 6]
 numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStar::solve(potential: Potential, a_ctr: f64, o: SolveOptions) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStar::solve_all(potential: Potential, a_ctr: f64, o: SolveOptions) -> Result<Vec<Self>>
 numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStarData::fill_grid(self: &Self, g: &mut Z4cGrid, origin: [f64; 3])
 numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStarData::fill_tree(self: &Self, r: &mut RefinedTree)
 numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStarData::new(stars: Vec<PlacedStar>, superposition: Superposition) -> Result<Self>

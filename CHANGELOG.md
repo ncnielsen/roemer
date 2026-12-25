@@ -6,7 +6,18 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.15.0] — 2026-12-XX
+### Fixed
+- **Boson and Proca stars that were wrong without an error are right now, or refused.** These are the stars listed under the known limitations of 0.15.0.
+  - *Boson stars:* where shooting cannot follow the field into its tail, the whole profile is solved at once (relaxation). That finds the solitonic stars with a thin wall (tested from `sigma0` = 0.03) and the strongly
+    self-interacting stars (tested to `lambda` = 10⁴). Every star is solved a second time with twice the step and returned only if frequency, mass and boson number agree to 10⁻⁵.
+  - *Proca stars:* the search for the frequency goes on past false solutions, and the nodes and the virial relation are checked. `frequency` below 0.814 is refused; 0.8 gave a star of frequency 0.90.
+  - *What changes:* the stars that were right are the same to the last bit. Refused now are mini stars of a central amplitude near 0.6 with the default step (use a smaller `dr`), and a step above 0.05 in the library.
+- **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
+
+### Added
+- `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.
+
+## [0.15.0] — 2026-12-25
 
 **One run on two computers, and repairs.** A run with black holes can use the graphics cards of two computers joined by a network cable, with the results of one card to the last bit. That was measured on
 one RTX 4090 and one RX 9070 XT; several cards in one computer have so far been tested in emulation only. Ψ₄ at a finite radius was too large and is mended. Faults that gave a wrong
@@ -36,7 +47,12 @@ result without a word are mended, refused or warned of. The Rust library shows w
   - *Library:* `psi4_from_eb`, `electric_part`, `sample_psi4` and `waveforms::analyse` take one more argument.
   - *Saved values of the regression tests recorded anew* (a regression test repeats a saved run and must give exactly the same numbers; it shows that nothing has changed, not that the result is correct; old → new; from the formula, which was evaluated after the new values were known). `bl_single`, whose spheres also moved (next entry; both numbers at the new radii): waves at r = 2 −2.3656e-4 → −9.6789e-5 (−9.690e-5);
     ψ₄ (2,2) at r = 2.4 1.02082e-4 → 4.7886e-5 (4.788e-5); E_rad 1.7435e-9 → 3.8106e-10 (3.836e-10).
-  - *References of the release integration test:* TO FILL. Predicted before any run: `r1` E_rad 0.034142 → 0.034341, J_z_rad 0.24593 → 0.24590; `headon` E_rad_r10 1.5941e-4 → 1.0790e-4.
+  - *References of the release integration test* (old → new; in brackets the value predicted before any run): `r1` E_rad 0.034142 → 0.033572 (0.034341), J_z_rad 0.24593 → 0.24139 (0.24590);
+    `headon` E_rad_r10 1.5941e-4 → 1.1330e-4 (1.0790e-4). **All three lie outside their predictions** (0.2, 0.2 and 3 % allowed). The predictions took the metric on the spheres from the formula
+    for one hole at rest in isotropic coordinates; around moving holes its angular part is smaller. The spacetime is unchanged. `headon`: the check fixed before the run missed (2.45 % away, 1 % allowed; its
+    formula held only for a metric that stands still); a blind check with another collision, its prediction committed before the run, confirmed the cause (0.83 %, 1 % allowed).
+    `r1`: the old record with the measured metric gives both new values within 0.2 %; this was not blind. The new values of `r1` still carry an error of about 1 % from the areal radius (above).
+    Calculations: `benchmarks/regression/headon_energy` and `r1_energy`.
 - **Breaking: spheres must keep a distance from the face of their box.** The spheres of `waves` and `psi4` must lie at least 6 cells inside the coarsest level, that of `adm` 4 cells; a run file (format 3) with a
   sphere farther out is refused, and the default radii keep the distance. A format-2 file and `Simulation` still run, and the log says it. Inside, `waves` takes each sphere on the finest box with 6 cells to spare instead of 3.
   Ψ₄ is computed up to 5 points from a box's face and is zero beyond, and the interpolation mixed in these zeros: on an exact wave the (2,0) mode was 3 to 9 % too small at 4 cells and up to 27 % at 3, with a false (4,0) mode. From 6
@@ -238,13 +254,15 @@ result without a word are mended, refused or warned of. The Rust library shows w
     the times between its bounces now agree, the heights are too low (0.36, 0.23, 0.20 and 0.18 of the initial density, where 0.42, 0.31, 0.26 and 0.23 ± 0.03 are allowed), and they still change with the grid.
   - *The binary neutron-star merger* misses its merger time and frequency, and the times at three resolutions do not converge. *The magnetised merger* fails the merger time and the growth of the magnetic energy; do not rely on either.
   - *Waves extrapolated to infinity with the polynomial* from spheres at r ≤ 50M: expect about 5 % error in the energy and 10 % in the angular momentum. With about 13 samples per period the default, order 2, also spoils the waveform: use `--order 1`. The formula for one sphere (above) and `roemer cce` do better.
+  - *The waveform at null infinity beside SpECTRE's,* a new comparison on the same recorded spheres of a binary, **failed**, because both spheres were asked for. From r = 50 the two agree in the default settings (strain within 5.4·10⁻⁴ of its largest value, 10⁻³ allowed).
+    From r = 30 they do not, and there SpECTRE's own two resolutions differ more than ours. For a strain good to 10⁻³ take the outer sphere ([the numbers](https://github.com/ncnielsen/roemer/blob/1ab53372/verification/side-by-side/waves-at-infinity/README.md)).
   - *The magnetised star at rest* loses magnetic energy that does not shrink with the spacing as the check asks. *A second star,* of 1.755 solar masses, failed a blind check with this version, for another reason: the scheme's own loss shrinks at order 3.17 (at least 1.5 asked), but outside the star
     there is up to 1.5 % of the magnetic energy, where 0.01 % is allowed (`verification/frontier-bns/results/magnetised_star/PLAN_blind.md`; the outer boundary, below).
   - *Head-on collision of two black holes* (Sperhake et al. 2011), still running when 0.14 was released: **failed** on 24 December 2026. From rest at 12.74M the holes radiate 5.83 × 10⁻⁴ M, 8.2 % more than published (3 % allowed); a coarser run gives 7.8 % more. The runs were made with 0.13.0.
     **The cause is not known.** The value at infinity depends strongly on the spheres (three of the five give 15 to 16 % too much), and the final hole's mass falls by 1.2 % and rises again, though a horizon may not shrink. The repair of Ψ₄ above does not explain it: corrected by the formula the old waves give 8.2 % again
     (`verification/soft-checks/README.md`).
   - *Boson-star collisions* are not compared with the paper, whose resolution needs about 150 GB.
-  - *The tests in empty space* that failed (noise on flat space without the option above; gauge waves in the puncture gauge and the expanding Gowdy spacetime, which failed again in new runs) and the printed digits of boson and Proca stars: the guide, [Standard benchmarks](docs/guide/src/benchmarks.md).
+  - *The tests in empty space* that failed (noise on flat space without the option above; gauge waves in the puncture gauge, whose strong wave collapses in the Einstein Toolkit too, and the expanding Gowdy spacetime, which failed again in new runs) and the printed digits of boson and Proca stars: the guide, [Standard benchmarks](docs/guide/src/benchmarks.md).
 - **The outer boundary makes a spurious magnetic field in magnetised runs,** with the default of `[fluid] a_outer` and with `"fixed"`; the new `"gradient"` does not make it, but has run on real cards only in a short test and not in a binary, and is off by default.
   **The run says nothing about it.** A star of 1.755 solar masses, tried blind with this version (spacing 0.25, boundary 1.17 stellar radii from the centre), ended at t = 560 without a message and with a magnetic field in the outermost cells of the grid that held
   1.5 % of the star's magnetic energy and was still growing; at spacing 0.20 it was 0.006 %. This boundary is the likely cause; it is not shown for this star. Look at the field at the edge yourself ([Magnetic fields](docs/guide/src/magnetic-fields.md#keep-the-outer-boundary-far-away)). Keep the matter and its field well inside the box, with the boundary farther away than light travels during the run if you can.
@@ -261,7 +279,8 @@ result without a word are mended, refused or warned of. The Rust library shows w
 - **Hyperboloidal slices and the FLRW exterior of cosmology are experimental.** Cosmology has no refined grids, no dust and no branching from a checkpoint.
 - **RAM expansion** in run files is for stars on refined grids only. **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module
   cannot run those. **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`.
-- **What ran on a real card with this version:** TO FILL (RTX 4090: GPU suite with the ignored tests, regression tests, run files on both devices, release integration test; RX 9070 XT: all GPU tests; both computers: `benchmarks/release_records/0.15.0.json`).
+- **What ran on a real card with this version:** on an RTX 4090, at git a94cb007: the GPU suite with its ignored tests (265 passed, one of them, a measurement of speed, in its repeat on a quiet computer), the regression tests (23), whole run files on both devices (6), the card tests of the algebraic constraints, the floor of χ and the dissipation weight (32) and the release integration test (37 quantities within tolerance); log
+  `benchmarks/regression/logs/release_0.15.0.log`. On an RX 9070 XT, at git fadc0a1d: 377 GPU tests, all passed. On both computers in one run: a black-hole run whose boxes move and merge (git def868be, 10 coarse steps), 0 values differ from the RTX 4090 alone. The whole record: `benchmarks/release_records/0.15.0.json`.
 
 ## [0.14.0] — 2026-12-23
 
