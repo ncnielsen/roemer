@@ -29,23 +29,26 @@ fn spacing(g: &GridSpec, level: usize) -> f64 {
 /// One line for all punctures with too few cells, one for the dissipation.
 /// (No "t = " in them: that marks the lines of a run's progress in its log.)
 pub(crate) fn warnings(rf: &RunFile) -> Vec<String> {
+    // (a hole from FUKA sits at the origin; without the key `mass` its mass is not known here)
+    let fuka = crate::initial_data::fuka_hole::HoleSpec::of(rf).and_then(|h| h.mass);
     let masses: Vec<f64> = match &rf.initial_data {
         InitialDataSpec::Punctures(ps, _) => ps.iter().map(|p| p.mass).collect(),
         InitialDataSpec::Xcts(x) => x.black_holes.iter().map(|p| p.mass).collect(),
-        _ => Vec::new(),
+        _ => fuka.into_iter().collect(),
     };
+    let positions = if fuka.is_some() { vec![[0.0; 3]] } else { rf.initial_data.puncture_positions() };
     if masses.is_empty() || rf.evolution.cowling {
         return Vec::new();
     }
     let g = &rf.grid;
     let mut coarse = Vec::new();
-    for (i, (p, m)) in rf.initial_data.puncture_positions().into_iter().zip(&masses).enumerate() {
+    for (i, (p, m)) in positions.into_iter().zip(&masses).enumerate() {
         // (adaptive boxes are laid out as the run goes: at best the finest level holds the puncture)
         let level = if g.adaptive.is_some() { g.levels - 1 } else { finest_box(g, p, g.levels).map_or(0, |b| b.0) };
         let (h, at_most) = (spacing(g, level), if g.adaptive.is_some() { "at most " } else { "" });
         let cells = m / h;
         if cells < CELLS_PER_MASS * (1.0 - 1e-9) {
-            coarse.push(format!("puncture {} (mass {m}, finest spacing {h}): {at_most}{cells:.1}", i + 1));
+            coarse.push(format!("{} {} (mass {m}, finest spacing {h}): {at_most}{cells:.1}", if fuka.is_some() { "hole" } else { "puncture" }, i + 1));
         }
     }
     let mut found = Vec::new();
