@@ -3,7 +3,7 @@
 Written 24 December 2026 and committed before any run named here. Decision D81: a replacement check counts as passed only if its mark was committed before a new run of the code to be judged; the old failure stays beside it; a repair that is
 off by default is called "passed with this option". Marks are not moved afterwards, a missed mark is reported as missed.
 
-The old checks: `../ten-checks/plan_marks.md` (marks, commit c13613f1), `../ten-checks/README.md` (verdicts), `../ten-checks/DIAGNOSIS.md` (causes), `../ten-checks/plan_repairs.md` (first new checks, 96db8975), `../algebraic-constraints/` (the option of check 1).
+The old checks: `../ten-checks/plan_marks.md` (marks, commit 7683d41a), `../ten-checks/README.md` (verdicts), `../ten-checks/DIAGNOSIS.md` (causes), `../ten-checks/plan_repairs.md` (first new checks, 06f04e21), `../algebraic-constraints/` (the option of check 1).
 Papers: **D18** Daverio, Dirian & Mitsou 2018 (arXiv:1810.12346), **CH12** Cao & Hilditch 2012 (arXiv:1111.2177), **A13** Alic, Kastaun & Rezzolla 2013 (arXiv:1307.7391).
 
 ## 0. What a critical reader could call a mark chosen after the result
@@ -11,8 +11,8 @@ Papers: **D18** Daverio, Dirian & Mitsou 2018 (arXiv:1810.12346), **CH12** Cao &
 **None of these checks is blind.** The numbers of the same programs, one or two days older, are known for most of the runs, and the programs are deterministic: where nothing in the solver has changed, a run repeats its old digits. Point by point:
 
 1. **Check 2 (Gowdy, collapsing) could have changed what is compared, after a failure; it does not.** The paper's "Z4c" is another system than the solver's (section 2), and that system, put into our program, was known to meet the mark when this was written. It is printed as an explanation and not counted.
-   The old mark decides for the solver's own Z4c, which is known to miss it. *Changed before any run:* the first version of this plan (c1daf5ad) let the paper's system carry the verdict. A system that no user can choose in a run file cannot carry the verdict of the software, and what is compared would have been changed after a failure.
-2. **Check 4 (gauge waves): the 2 % has no published source.** It is a tolerance of ours, set on 23 December (96db8975) after the runs at A = 0.01 and 0.1 and before those at 0.07. It is kept although the shifted wave is known to miss it (2.40 %).
+   The old mark decides for the solver's own Z4c, which is known to miss it. *Changed before any run:* the first version of this plan (20da0e69) let the paper's system carry the verdict. A system that no user can choose in a run file cannot carry the verdict of the software, and what is compared would have been changed after a failure.
+2. **Check 4 (gauge waves): the 2 % has no published source.** It is a tolerance of ours, set on 23 December (06f04e21) after the runs at A = 0.01 and 0.1 and before those at 0.07. It is kept although the shifted wave is known to miss it (2.40 %).
 3. **Checks 1 and 3 turn an option on because it was seen to help.** The marks are the old ones. Hence "passed with this option", never "passed".
 4. **The settings of the options were not searched again here**: κ₁ = 1 and the Courant factor are the paper's. That half the time step or a stronger damping of Θ takes CCZ4 past the mark that it misses in check 3 is known (`plan_repairs.md`, F2 and F3); it is not used.
 

@@ -2,7 +2,7 @@
 
 Rule (verification/frontier-bns/docs/plan_finer_g2.md, fixed before the runs; reference changed to a same-build run before stage A):
 separation of the stars' tracked centres at t = 2400 (11.8 ms), the finer grid (295 m, `bns_apr_0000_g2_0p20.toml`) against
-the coarse grid (`bns_apr_0000_coarse_nofield.toml`), same build 19573f8, same physics (field and M1 off).
+the coarse grid (`bns_apr_0000_coarse_nofield.toml`), same build 9412b3d, same physics (field and M1 off).
 
 | t | 0 | 800 | 1600 | 2000 | 2400 |
 |---|---|---|---|---|---|

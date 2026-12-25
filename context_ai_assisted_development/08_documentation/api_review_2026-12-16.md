@@ -1,4 +1,4 @@
-# Interface review, 16 Dec 2026 (on release-0.9-rc da50411)
+# Interface review, 16 Dec 2026 (on release-0.9-rc 8233521)
 
 Read-only review by a helper, for the cleanup the user asked for (breaking changes allowed until 1.0). Status: **decided by the user 16 Dec 00:53**: A1–A6 before 0.9 (after the roemer rename lands on the release candidate); group B at the start of 0.10 in the order given, after the six 0.10 branches are merged; `legacy` moved out of the repository to an archive (B1).
 

@@ -1,6 +1,6 @@
 # Plan for 0.10 step 1: one run loop, one checkpoint format, an extension registry, cleanup B, legacy archived
 
-I only read code and ran nothing. Line numbers are those on main at 92d6e9d (v0.9.0 plus logs).
+I only read code and ran nothing. Line numbers are those on main at fd91be5 (v0.9.0 plus logs).
 
 ## 0. What the code shows (this shapes the plan)
 

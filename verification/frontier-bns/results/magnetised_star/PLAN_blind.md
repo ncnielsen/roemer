@@ -14,7 +14,7 @@ and the errors are expected to be larger. A lighter star would be better resolve
 
 ## Runs
 
-`magnetised_star::experiment` of this branch (the release candidate of 0.15, 71238d3d, plus one setting of this ignored test, `EMS_RHOC`; with its default the first row is that of the old runs digit for digit):
+`magnetised_star::experiment` of this branch (the release candidate of 0.15, a94cb007, plus one setting of this ignored test, `EMS_RHOC`; with its default the first row is that of the old runs digit for digit):
 
 | | settings | processor | memory | time |
 |---|---|---|---|---|
