@@ -29,3 +29,16 @@ New sealed draws, run once. Every case: [parts_second.json](parts_second.json). 
 - **Two settings of very different strength:** the weaker one is not named. Of 14 pairs, 6 were met only in this milder way, which the criteria allow.
 - Outside the list, three terms of the equations were tried. A setting that no one thought of could still look like a pair.
 - Another order of differences cannot be named (RULE.md).
+
+## The second hidden trial, in the other code, 25 December 2026: **missed**
+
+The setting was drawn by a computer (nothing, one, two, or one outside the list) and sealed; the one who planted it had not looked either. The tool's answer (0f51b30f, [answer_hidden2.txt](answer_hidden2.txt)) was committed at 00:58, the seal opened after 01:00.
+
+| Planted | Answer | By PLAN_PARTS.md, part 2 |
+|---|---|---|
+| **one setting: time integration of order 3 in place of 4** (`MoL::ODE_Method = "RK3"`, 3 steps) | **not decided**; nearest `rk3`, which leaves 31.9 % (5 % allowed) | in the list, so "not decided" is a **miss** |
+
+**No wrong name was given,** and the nearest was the right one: every other single setting leaves 98 % or more. That does not make it a pass.
+
+**A likely reason, not tested:** "order 3" is not one method. All three-stage methods of third order do the same to a linear equation, but differ in the nonlinear terms at the size of their own error, and that error is just what is compared here. If the other code's method is another one than ours, ours cannot give the difference to 5 %. The dissipation's 0.0102 was named because there both codes do the same thing.
+What the rule lacks, then, is that a *kind* of setting may have several forms. Whether to try several methods of order 3, or to answer "time integration, another form than ours", is for a new rule, written before a new hidden setting.
