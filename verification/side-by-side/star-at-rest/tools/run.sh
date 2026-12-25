@@ -15,6 +15,7 @@ for r in "$@"; do
     C1) k="h=0.5";; C2) k="h=0.375 t=500";; C3) k="h=0.5 rec=wenoz";; P1) k="h=0.43125 half=13.8";; *) k="";;
   esac
   case $r in O*|P2) b=build_cx;; *) b=build_match;; esac
+  [ -n "$k" ] && k="$k coldk=100" # the thin gas's pressure as in the other code (PLAN.md, section 6)
   if [ -n "$k" ]; then RAYON_NUM_THREADS=4 nice -n 19 timeout 20h "$OURS" "$c/ours" $k > "$c/ours.log" 2>&1 & else true & fi
   o=$!
   last=$(ls "$c"/star.[0-9]*.rst 2>/dev/null | tail -1)

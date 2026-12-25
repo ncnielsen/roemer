@@ -24,6 +24,7 @@ Fluid: MC, HLLE; atmosphere 10⁻¹⁰, reset below 100 times that, pressure of 
 | reset | when ρ falls below the threshold | when D, taken without √γ, does: ρW | next to nothing for slow gas (*corrected on 25 December: it said that D is up to twice ρ here*) |
 | pressure of the thin gas | K ρ² = 10⁻¹⁸ | 10⁻⁶ ρ = 10⁻¹⁶ (*found on 25 December*) | the surface: 3.4 % of the change of D there in the first step. To be matched before the gate |
 | Γ | 2 − 2·10⁻¹⁶ | 2 | none, once set so: see section 5 |
+| metric at the cells' faces | probably from four cells (*read off its numbers, not its source*) | mean of two | the force inside: about 1 % in the first step |
 | after a failed recovery | atmosphere | density kept | the surface; none has occurred |
 | det γ̃ = 1, tr Ã = 0 | imposed at every stage | drift freely (our option `impose_algebraic_constraints` is off) | constraints |
 | one term of the Ricci tensor | the published form (found before, 66f54820) | the evolved Γ̃ | constraints |
@@ -59,6 +60,9 @@ The same trial again with it, at t = 0: χ and lapse within 1.0·10⁻⁹ (befor
 ## 6. The gate
 Both codes, matched, half-width 24, spacing 0.5, to t = 20. Passed if ρ at the centre agrees within 0.05 % and its *change* within 20 %, the lapse at the centre within 0.01 %, and the initial density at every point with ρ > 10⁻⁶ within **10⁻⁵ of its value**. Not passed: nothing further is run until the reason is known.
 *The criterion for the density is the first one again (25 December, still before the gate): within **10⁻⁵ of its value** where ρ > 10⁻⁶.* It had been loosened to 2·10⁻⁵ of ρ_c because the other star was 1.24·10⁻⁵ of ρ_c off and no setting of its solver changed that. The reason is found: it ran with Γ = 2.00001 (section 5). With Γ = 2 the two stars agree to 9.9·10⁻⁷ of the value.
+**Fixed on 25 December, before the gate.** (1) Ours is built from `feat/star-balance-0.16`, cfe6f7eb, and runs in the matched runs with `coldk=100`: its thin gas then has the other code's pressure, K ρ². (2) The metric at the cells' faces stays our default, the mean of two cells (`face=mean`). The laptop session's tracing points to four cells in the other code. So this difference remains, about 1 % of the force inside; the question is about Roemer as it is used.
+(3) The gate is run twice, with the spacetime evolved and fixed (`gate`, `gate-fixed`), and **both must pass**. Every number is taken at t = 20, its change from t = 0. In the fixed run the lapse says nothing. (4) GR-Athena++'s newest version today is still f534ca0f.
+
 Our tool, the example `star_side_by_side`, was tried on 48 points to t = 4: one octant equals the library's full grid to 3·10⁻¹⁵ in every field, and the program's own central density and lapse to 4·10⁻¹⁴ and 5·10⁻¹² for the same run file.
 `tools/compare.py` was tried on the old trials (half-width 12, dissipation 0.5 in both, t = 4); it showed the edge lapse (r = 10) moving by −2.0·10⁻⁴ in ours and −2·10⁻⁶ in the other: seen after the criterion and prediction for A were committed.
 
