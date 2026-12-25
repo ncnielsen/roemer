@@ -2,7 +2,8 @@
 
 One file for each release, `<version>.json`: what was tested, on what hardware, how long it took and what came out. The
 website shows them, one page for each release. `benchmarks/tools/release_record.py` builds a record from the suites' logs. The only
-date in a record is the release's.
+date in a record is the release's. The commit numbers are those of the public history as it stands since 25 December 2026; the logs
+keep the numbers that the programs printed.
 
 ## Making a record
 

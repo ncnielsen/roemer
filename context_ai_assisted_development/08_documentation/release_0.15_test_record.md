@@ -1,6 +1,6 @@
 # Release 0.15.0: draft of the test record
 
-Drafted on 24 December 2026, before any full suite of 0.15 had been recorded; brought up to date on 25 December at 03:30. **Every `TO FILL` is a number that does not exist yet.** Nothing here is a result unless it says where it is recorded.
+Drafted on 24 December 2026, before any full suite of 0.15 had been recorded; brought up to date on 25 December at 03:30. Completed on 25 December at 08:30. Nothing here is a result unless it says where it is recorded.
 The record itself is `benchmarks/release_records/0.15.0.json`. `benchmarks/tools/release_record.py` makes it from the suites' logs; it is not written by hand, and there is no file with empty numbers, because the check and the website would read it as a record.
 
 The release comes from `release/0.15.0-core`. The two processor suites ran on def868be, on 25 December from 01:00:14 to 02:37:09: 1101 and 372 tests passed, 0 failed. The suites on the cards ran on earlier commits: on the RTX 4090 the candidate a94cb007, on the RX 9070 XT fadc0a1d.
@@ -21,7 +21,7 @@ a test that did not skip itself on a computer without a card (repaired in a90ad0
 | Run files on both devices | `cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1` | RTX 4090 | 6 / 0 / 0 | 6 passed, 0 failed (24 December, a94cb007); 344 s |
 | **New:** Options on the card | `cargo test --release -p numerical-relativity-gpu --test algebraic_on_the_card --test chi_floor_on_the_card --test dissipation_weight_on_the_card -- --test-threads 1` | RTX 4090 | – | 24 December, a94cb007: constraints and Ricci term 19 passed (1588 s); χ floor 1 passed (19 s); dissipation's weight 2 passed, **10 failed**, see below. That file again with the repaired test, 61e61923, done on 25 December at 02:47:23: 12 of 12 passed (829 s) |
 | Release integration test | `benchmarks/regression/run.sh` | RTX 4090 | 37 of 37 quantities | 24 December: 34 of 37, the three of section 2 outside their predictions, nothing recorded. Since 25 December, 03:18, again with the three new references (90c5218a): **37 of 37**, exit status 0 at 07:25, 14654 s; log `benchmarks/regression/logs/release_0.15.0.log` |
-| Python packages | `python -m pytest python/tests` | laptop | 17 / 0 / 0 | TO FILL on the release commit. On 25 December, built from this branch (the code of def868be): both packages built (the wheel for `manylinux_2_28`, see below), `twine check` passed, both installed in a new environment and imported, both say 0.15.0; 20 / 0 / 0 |
+| Python packages | `python -m pytest python/tests` | laptop | 20 / 0 / 0 | On the release branch at 510a46fc, 25 December, 08:29: the packages that are uploaded, 20 passed. Earlier that night, built from this branch (the code of def868be): both packages built (the wheel for `manylinux_2_28`, see below), `twine check` passed, both installed in a new environment and imported, both say 0.15.0; 20 / 0 / 0 |
 | GPU suite on an AMD card | all test programs of the GPU crate; then each left-out test by itself | RX 9070 XT | 156 / 0 / 0 | **377 / 0 / 0** on fadc0a1d: 343 in the suite (24 December, 16:19 to 18:38), and the 34 it leaves out, one after another (22:23 to 00:17) |
 | **New:** long tests of the processor | those that the processor suite leaves out and that a merge needs | Ryzen 9 7950X3D | – | 22 of 22 passed (a94cb007, done on 24 December at 21:03) |
 
@@ -42,7 +42,7 @@ a test that did not skip itself on a computer without a card (repaired in a90ad0
 - The ten failures of the dissipation's weight: each test's one-card part had given the processor's values exactly; all ten ended at `gpus = 2`: "this machine has 1 card". The test did not skip its two-card part on a computer with one card. It does since 61e61923
   (a change of the test file only), so on the RTX 4090 the option is still not shown on two real cards.
 - The three tests of "Options on the card" are not in `--lib`. Without them the options of 0.15 have run on cards in emulation only.
-- **The outer boundary of the vector potential, `a_outer = "gradient"` (D68, off by default)** is run on the card by `gpu_magnetised_tov_matches_cpu` (one card) in "GPU suite on the card". In blocks it is tested in the emulated suite only. The Author decides about the default after a run of a star on the card: TO FILL, or "not run".
+- **The outer boundary of the vector potential, `a_outer = "gradient"` (D68, off by default)** is run on the card by `gpu_magnetised_tov_matches_cpu` (one card) in "GPU suite on the card". In blocks it is tested in the emulated suite only. The Author decides about the default after a run of a star on the card, which has not been made.
 - The kernels changed since 0.14.0 (`git diff --stat v0.14.0 -- 'gpu/src/*.cu'`): `cosmology.cu`, `fluid_cells.cu`, `leakage.cu`, `m1.cu`, `mhd.cu`, `refine.cu`, `z4c.cu`; new: `algebraic.cu`, `multi/block.cu`, `multi/periodic.cu`, `multi/star.cu`, `multi/star_fluid.cu`.
 
 ## 2. The release integration test: three quantities change on purpose
@@ -83,7 +83,7 @@ RTX 4090 in the first computer, RX 9070 XT in the second, a network cable betwee
 
 | Mark | Commit | Result |
 |---|---|---|
-| N-r1, each card alone, blocks against the one-card tree | see 4g, 4t | RX 9070 XT: equal digests for the binary's boxes in all four phases. RTX 4090: 4g holds the speeds, and the plan nowhere says in words that no value differs: TO FILL |
+| N-r1, each card alone, blocks against the one-card tree | see 4g, 4t | RX 9070 XT: equal digests for the binary's boxes in all four phases. RTX 4090: 4g holds the speeds, and the plan nowhere says in words that no value differs |
 | N-r2, both in one run against the RTX 4090 alone | dd1484b5 | met: five runs, 0 differing bytes in 1.18 GB of values; a merge, and at least one moved box |
 | N-r3, the cable pulled by hand | dd1484b5 | met: ended after 10.0 and 9.7 s (mark 15); resumed on the RTX 4090 alone, equal |
 | N-r4, times (no mark) | dd1484b5 | 40 steps, alone and on both: 97³ 2.8 and 3.5 s; 193³ 27.1 and 15.2 s; 289³ out of memory and 46.4 s |
