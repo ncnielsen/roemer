@@ -117,6 +117,7 @@ Fill these in as the user decides; each one unblocks the steps that name it.
 | D102 | 25 Dec 2026 | The three changed reference values are recorded for 0.15 | **decided** (user, 25 Dec 04:43: "Yes to both"): D100's condition missed (2.45 %, 1 allowed); the ground is the blind check with another collision (0.83 %, 1 allowed) and, not blind, r1 explained within 0.2 %. Both the miss and the confirmation stand in the test record. Only if the integration test passes with them |
 | D103 | 25 Dec 2026 | Choosing between methods when codes differ: a score out of 100, numbers 50, theory 25, votes of ranked codes 25; a win through votes alone is undecided; the Author always decides | **decided** (user, 25 Dec 09:43: "yes"): `rule_choosing_methods.md` |
 | D104 | 25 Dec 2026 | Gravity at the faces of the cells: the mean of two cells stays the default; WENO-Z with four cells is run for long against today's default (star at rest) | **decided** (user, 25 Dec 09:43: "yes"): `rule_choosing_methods.md`, the long test |
+| D105 | 25 Dec 2026 | Order: the checks of neutron stars come before any new feature in cosmology; the comparison of the strong density waves on the paper's own grid is finished | **decided** (user, 25 Dec 15:24: "agreed") |
 | D9 | Retire the legacy ADM evolution and Newton code, or keep them behind a feature | done (isolated) | Moved to an unpublished workspace crate `legacy` (publish = false), with the Z4c-vs-ADM cross-check and the benchmark. `solver` no longer depends on `tensor-core` | 10 Dec 2026 |
 
 ---
