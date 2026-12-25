@@ -28,9 +28,8 @@ state in `~/.roemer-cluster`); the older names below refer to them.
 
 ## Start here
 
-**Performance numbers due January 2027 (check at every session start):** once several GPUs work, measure black holes at a finest
-spacing of about 0.004 M (D56). Background in the private notes (roemer-private/correspondence). Remind the Author in the first
-week of January if it isn't done.
+**Performance at 0.004 M: done (25 December 2026).** Measured on one, two and four cards; records in `benchmarks/runs/black_holes_0004`
+and `benchmarks/runs/covered_pair`, page `scalability/black-holes-0.004.html` of the website.
 
 1. Read the memory index (`~/.claude/projects/-home-ncn-git-tensor/memory/MEMORY.md`, loaded automatically in this
    project directory): machines, the user's decisions, strategy, study ideas, website structure. Private machine
