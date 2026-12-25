@@ -1,0 +1,127 @@
+{
+ "answer": "two parts",
+ "largest": 0.0006328063485427485,
+ "trace": 8.326672684688674e-17,
+ "gap": 5.868768543329424e-09,
+ "live": [
+  "At_xx",
+  "At_yy",
+  "At_zz",
+  "Gamt_x",
+  "K_hat",
+  "alpha",
+  "beta_x",
+  "gt_xx",
+  "gt_yy",
+  "gt_zz"
+ ],
+ "ones": [
+  {
+   "parts": {
+    "rk2 Heun": 1.0
+   },
+   "mean": 0.6493780351756193,
+   "worst": 1.0815390196471184
+  },
+  {
+   "parts": {
+    "rk2 Ralston": 1.0
+   },
+   "mean": 0.6609337630193035,
+   "worst": 1.0845316114452699
+  },
+  {
+   "parts": {
+    "rk2 midpoint": 1.0
+   },
+   "mean": 0.6675589440168594,
+   "worst": 1.0860293287796143
+  },
+  {
+   "parts": {
+    "lapse_advection": -0.873921268172368
+   },
+   "mean": 0.8191563037219419,
+   "worst": 1.0651350695188515
+  }
+ ],
+ "twos": [
+  {
+   "parts": {
+    "lapse_advection": -1.0029650273063335,
+    "rk2 Heun": 1.0
+   },
+   "mean": 0.014674087191391337,
+   "worst": 0.03040952795293353
+  },
+  {
+   "parts": {
+    "lapse_advection": -1.018810210365411,
+    "rk2 Ralston": 1.0
+   },
+   "mean": 0.04551260471719285,
+   "worst": 0.10913190167527728
+  },
+  {
+   "parts": {
+    "lapse_advection": -1.0267376038968792,
+    "rk2 midpoint": 1.0
+   },
+   "mean": 0.06441115706544966,
+   "worst": 0.15507794983001813
+  },
+  {
+   "parts": {
+    "shift_lapse_power": 0.0005753523041795883,
+    "rk2 Heun": 1.0
+   },
+   "mean": 0.6476409450499171,
+   "worst": 1.0477986553185383
+  }
+ ],
+ "frees": [
+  {
+   "parts": {
+    "rk2 other": 1.0
+   },
+   "mean": 0.6256273036786906,
+   "worst": 1.058003606945442,
+   "weights": {
+    "rk2 midpoint": -2.703898794908099,
+    "rk2 Heun": 3.6428060029448712
+   }
+  },
+  {
+   "parts": {
+    "rk3 other": 1.0
+   },
+   "mean": Infinity,
+   "worst": Infinity,
+   "weights": {
+    "rk3 Kutta": 30.0,
+    "rk3 Heun": 30.0,
+    "rk3 Ralston": -30.0,
+    "rk3 SSP(4,3)": 30.0
+   }
+  }
+ ],
+ "parts": {
+  "lapse_advection": -1.0029650273063335,
+  "rk2 Heun": 1.0
+ },
+ "forms": [
+  "rk2 Heun",
+  "rk2 Ralston"
+ ],
+ "hidden": {
+  "dissipation": 13547.44742152412,
+  "eta": 0.0006427071361253092,
+  "shift_source": 2.9500150869940227e-05,
+  "shift_lapse_power": 0.0011605019726479604,
+  "lapse_source": 7.289549333603786e-05,
+  "lapse_power": 0.0028845359823503067,
+  "shift_advection": 0.030687465296647183,
+  "rk3": 16.956326603564815
+ },
+ "hint": null
+}

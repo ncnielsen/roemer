@@ -1,0 +1,20 @@
+ANSWER  two parts
+        lapse_advection (advection of the lapse): x = -1.003, value -0.00296503
+        time integration of second order, form not certain beside another setting (nearest: Heun, Ralston)
+Could be there unnoticed, |x| up to: dissipation 1.4e+04; eta 0.00064; shift_source 3e-05; shift_lapse_power 0.0012; lapse_source 7.3e-05; lapse_power 0.0029; shift_advection 0.031; rk3 yes
+
+Largest difference 0.000633 of the field's size; A against Roemer 5.87e-09; trace of At in A 8.3e-17, so Roemer's is taken out after every step
+Fields above rounding: At_xx, At_yy, At_zz, Gamt_x, K_hat, alpha, beta_x, gt_xx, gt_yy, gt_zz
+One part, what is left (mean, largest):
+     64.9 %     108 %  rk2 Heun
+     66.1 %     108 %  rk2 Ralston
+     66.8 %     109 %  rk2 midpoint
+     81.9 %     107 %  lapse_advection -0.8739
+An unlisted method in time, what is left (mean, largest):
+     62.6 %     106 %  rk2 other
+      inf %     inf %  rk3 other
+Two parts, what is left (mean, largest):
+     1.47 %    3.04 %  lapse_advection -1.003, rk2 Heun
+     4.55 %    10.9 %  lapse_advection -1.019, rk2 Ralston
+     6.44 %    15.5 %  lapse_advection -1.027, rk2 midpoint
+     64.8 %     105 %  shift_lapse_power +0.0005754, rk2 Heun
