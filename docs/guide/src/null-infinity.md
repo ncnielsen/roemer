@@ -33,8 +33,8 @@ interpolates across.
 
 Choose a radius that is outside the strong field and well inside the outer boundary, with a few cells of margin
 on the level that holds it. Larger is not always better: the level holding a large sphere is coarse. For the R1
-binary (outer boundary at 80 M), radii of 30–50 M on levels 0–1 are reasonable; record two radii (two observers)
-to check that the result does not depend on the choice.
+binary (outer boundary at 80 M), record two radii (two observers), 30 and 50 M on levels 0–1, to check that the result does not depend on the choice, and take the waveform from the outer one.
+**r = 30 is too near for a strain good to 10⁻³:** there finer settings of `roemer cce` change the strain by 2 % of its largest value, at r = 50 by 0.14 % (R1 at M/32, l = 2 to 4; [the numbers](https://github.com/ncnielsen/roemer/blob/8c298178/verification/side-by-side/waves-at-infinity/README.md)).
 
 ## Running the extraction
 
@@ -186,7 +186,9 @@ need the inertial coordinates at null infinity reconstructed afterwards.
 
 Compared with the catalogue waveform SXS:BBH_ExtCCE:0001 (merger and ringdown of the R1 binary): in progress. It meets
 every criterion, but the measure was changed after a first miss, with that result known. The tests of Barkett et al. 2019
-with exact answers: passed. The memory: passed at the worldtube r = 30 only. Results and pass marks:
+with exact answers: passed. The memory: passed at the worldtube r = 30 only. Beside SpECTRE (release v2026.11.17) on the same recorded spheres, within 10⁻³ in news and strain: failed, because both spheres were asked for.
+From r = 50 the two agree in the default settings (news 1.3 × 10⁻⁴, strain 5.4 × 10⁻⁴); from r = 30 they do not, and there SpECTRE's own two resolutions differ by as much as the wave is high ([the numbers](https://github.com/ncnielsen/roemer/blob/8c298178/verification/side-by-side/waves-at-infinity/README.md)).
+Both programs use the same method, so this says nothing about the method. Results and pass marks:
 [Waves and null infinity](https://numericalsolution.com/verification/waves.html). The tests are in
 `solver/src/cce/tests.rs` (`cargo test --release -p numerical-relativity cce::`).
 
