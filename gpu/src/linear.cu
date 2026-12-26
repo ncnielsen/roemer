@@ -146,7 +146,7 @@ __device__ double d_h0(const double* u, long long npts, int ix, int iy, int iz, 
 #undef HAT
 }
 
-// linear fields → Z4c variables at every point (from_adm), Γ̃ set to zero
+// linear fields → Z4c variables at every point (from_adm), Γ̃ set to zero (gamma_tilde_direct or _slab follows)
 // the Z4c image at global point (ix, iy, iz): u holds lin planes from x0 (npl points
 // per field, local index pl), z the image with the same layout
 // xder = 0: skip the x-derivative of h_0j (planes whose ±2 x-neighbours are not held;
@@ -311,22 +311,32 @@ extern "C" __global__ void lin_lsrk_stage_slab(const double* __restrict__ u, int
 }
 
 // Γ̃^i = −∂_j γ̃^ij at local point p of z (npl points per field), with the inverse
-// recomputed at each stencil point (no stored inverse; same values as gamma_tilde)
-__device__ void gamma_tilde_point(double* __restrict__ z, long long npts, long long p, const long long* st, double h) {
+// recomputed at each stencil point (no stored inverse; same values as gamma_tilde). at: the point's place on the grid
+// of n points per side; on the outer two layers of an axis the differences are one-sided (fill_from_adm with d1_axis).
+__device__ void gamma_tilde_point(double* __restrict__ z, long long npts, long long p, const long long* st, const int* at, int n, double h) {
     double gam[3];
+    const double w = 1.0 / (12.0 * h);
     for (int i = 0; i < 3; i++) {
         double g = 0.0;
         for (int j = 0; j < 3; j++) {
             double v[5];
-            for (int k = -2; k <= 2; k++) {
-                if (k == 0) continue;
+            const int a = at[j];
+            const bool centred = a >= 2 && a < n - 2;
+            const int first = centred ? -2 : a < 2 ? -a : n - 5 - a;   // the five points, from the lowest
+            for (int m = 0; m < 5; m++) {
+                const int k = first + m;
+                if (centred && k == 0) continue;
                 long long pk = p + (long long)k * st[j];
                 double gt[6], o[6];
                 for (int c = 0; c < 6; c++) gt[c] = z[(long long)(GT + c) * npts + pk];
                 inverse6(gt, o);
-                v[k + 2] = o[sym6(i, j)];
+                v[m] = o[sym6(i, j)];
             }
-            g -= (-v[4] + 8.0 * v[3] - 8.0 * v[1] + v[0]) / (12.0 * h);
+            if (centred) g -= (-v[4] + 8.0 * v[3] - 8.0 * v[1] + v[0]) / (12.0 * h);
+            else if (a == 0) g -= w * (-25.0 * v[0] + 48.0 * v[1] - 36.0 * v[2] + 16.0 * v[3] - 3.0 * v[4]);
+            else if (a == 1) g -= w * (-3.0 * v[0] - 10.0 * v[1] + 18.0 * v[2] - 6.0 * v[3] + v[4]);
+            else if (a == n - 1) g -= -w * (-25.0 * v[4] + 48.0 * v[3] - 36.0 * v[2] + 16.0 * v[1] - 3.0 * v[0]);
+            else g -= -w * (-3.0 * v[4] - 10.0 * v[3] + 18.0 * v[2] - 6.0 * v[1] + v[0]);
         }
         gam[i] = g;
     }
@@ -335,25 +345,21 @@ __device__ void gamma_tilde_point(double* __restrict__ z, long long npts, long l
 }
 
 extern "C" __global__ void gamma_tilde_direct(double* __restrict__ z, int n, double h) {
-    int m = n - 4;
-    long long q = (long long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (q >= (long long)m * m * m) return;
-    int iz = 2 + q % m, iy = 2 + (q / m) % m, ix = 2 + q / ((long long)m * m);
     long long npts = (long long)n * n * n;
-    long long p = ((long long)ix * n + iy) * n + iz;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (p >= npts) return;
+    int at[3] = {(int)(p / ((long long)n * n)), (int)((p / n) % n), (int)(p % n)};
     long long st[3] = {(long long)n * n, (long long)n, 1};
-    gamma_tilde_point(z, npts, p, st, h);
+    gamma_tilde_point(z, npts, p, st, at, n, h);
 }
 
-// slab: Γ̃ on global planes [gx0, gx1) ∩ [2, n − 2), iy, iz in [2, n − 2); z holds planes from x0
+// slab: Γ̃ on the global planes [gx0, gx1), every iy and iz; z holds planes from x0, among them the five of each stencil
 extern "C" __global__ void gamma_tilde_slab(double* __restrict__ z, int x0, int nxl, int gx0, int gx1, int n, double h) {
-    int lo = gx0 < 2 ? 2 : gx0, hi = gx1 > n - 2 ? n - 2 : gx1;
-    int m = n - 4, mx = hi - lo;
-    long long q = (long long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (mx <= 0 || q >= (long long)mx * m * m) return;
-    int iz = 2 + q % m, iy = 2 + (q / m) % m, ix = lo + q / ((long long)m * m);
     long long nn = (long long)n * n, npl = (long long)nxl * nn;
-    long long p = ((long long)(ix - x0) * n + iy) * n + iz;
+    long long q = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (gx1 <= gx0 || q >= (long long)(gx1 - gx0) * nn) return;
+    int at[3] = {gx0 + (int)(q / nn), (int)((q / n) % n), (int)(q % n)};
+    long long p = (long long)(at[0] - x0) * nn + q % nn;
     long long st[3] = {nn, (long long)n, 1};
-    gamma_tilde_point(z, npl, p, st, h);
+    gamma_tilde_point(z, npl, p, st, at, n, h);
 }

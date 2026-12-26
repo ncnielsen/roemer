@@ -1991,12 +1991,12 @@ impl RamExpansionLinear {
             let mut l = self.gpu.stream.launch_builder(&self.image_fn);
             l.arg(&self.ubuf[0]).arg(&mut self.zbuf).arg(&x0).arg(&nxl).arg(&ni).arg(&self.h);
             unsafe { l.launch(blocks(unx * nn)) }.map_err(e)?;
-            // Γ̃ where its ±2 stencil is held
-            let (gx0, gx1) = ((lo + 2) as i32, (hi - 2) as i32);
-            let mx = (gx1.min(ni - 2) - gx0.max(2)).max(0) as usize;
+            // Γ̃ where its stencil is held: ±2, one-sided at the grid's faces
+            let (gx0, gx1) = (if lo == 0 { 0 } else { lo as i32 + 2 }, if hi == n { ni } else { hi as i32 - 2 });
+            let mx = (gx1 - gx0).max(0) as usize;
             let mut l = self.gpu.stream.launch_builder(&self.gam_fn);
             l.arg(&mut self.zbuf).arg(&x0).arg(&nxl).arg(&gx0).arg(&gx1).arg(&ni).arg(&self.h);
-            unsafe { l.launch(LaunchConfig { grid_dim: ((mx * (n - 4) * (n - 4)).div_ceil(128).max(1) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
+            unsafe { l.launch(LaunchConfig { grid_dim: ((mx * nn).div_ceil(128).max(1) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
             let mut l = self.gpu.stream.launch_builder(&self.kphys_fn);
             l.arg(&self.zbuf).arg(&mut self.kpbuf).arg(&ni).arg(&nxl);
             unsafe { l.launch(blocks(unx * nn)) }.map_err(e)?;
@@ -3455,10 +3455,9 @@ impl GpuLinear {
         let mut b = self.z.gpu.stream.launch_builder(&self.to_z4c_fn);
         b.arg(&self.u).arg(&mut self.z.u).arg(&n).arg(&self.h);
         unsafe { b.launch(blocks(npts)) }.map_err(e)?;
-        let m = self.n - 4;
         let mut b = self.z.gpu.stream.launch_builder(&self.gam_fn);
         b.arg(&mut self.z.u).arg(&n).arg(&self.h);
-        let cfg = LaunchConfig { grid_dim: ((m * m * m).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 };
+        let cfg = LaunchConfig { grid_dim: (npts.div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 };
         unsafe { b.launch(cfg) }.map(|_| ()).map_err(e)
     }
 

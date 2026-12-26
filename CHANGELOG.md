@@ -143,6 +143,8 @@ All notable changes are recorded here. The format follows
   This replaces the entry of 0.15.0: both collisions now agree with the paper, and the excess belongs mostly to the near spheres.
 - **Gravitational waves of a universe with strong density waves need a fine grid, and the program does not warn.** At an amplitude of 0.01 the peak of the spectrum is 24 % too low with 256³ points; with 512³ it is 4.2 % above the published value and the total strength 0.9 % (Ning et al. 2026;
   7.5 and 7 % allowed). This replaces the entry of 0.15.0, where the comparison was in progress.
+- **Boson stars with a thin wall: a star can be missing without an error.** Where two solitonic stars of the same central amplitude lie close together, `BosonStar::solve_all` can leave one or both out. Measured for `sigma0` = 0.0707 with `dr` = 0.001: at every central amplitude tried from 0.05124 to 0.05133.
+  At 0.05351 and 0.053515 the lightest star is missing, and a run file gets the second-lightest. Other values of `sigma0` have not been measured.
 - **A boson star that moves is too slow in the grid's coordinates:** 6.1 % slower than asked, on three grids alike, while its boson number and size stay right. The cause is not known.
 - **The constraint error of a spinning hole keeps growing in the generalized harmonic formulation** (spin 0.37 M: from 100–200 M to 900–1000 M it grew 2.5 to 4.6 times). It shrinks with the spacing; the cause is not known.
 - **What 0.15.0 lists as known limitations still holds,** except for its boson and Proca stars, the head-on collision, the waves of a universe and the several cards above. The repair of the drift of a star at rest that was planned for 0.16 is not in this version.
