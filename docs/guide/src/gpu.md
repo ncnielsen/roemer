@@ -205,7 +205,7 @@ RTX 4090 and on an RX 9070 XT. For a single large box on the RTX 4090 it was too
 On those two cards together, in two computers, a binary's boxes with 62 million points took 4 % longer than predicted, single boxes with 193 and 289 points per
 side 4 % and 3 % longer, and one with 97 points 35 % longer (0.088 s a step instead of 0.065). These are rough times, taken while the first computer's processor was busy with other work.
 On up to four NVIDIA A100 cards in one computer the prediction was within 10 % for the boxes of black holes. For a single large box it was 23 and 30 % too short.
-For stars and cosmological runs there is no comparison to go by.
+For a universe on one RTX 4090 it was 5 % too long, with 192³ and with 256³ points. For stars there is no comparison to go by.
 
 **What does a second card bring?** With the RX 9070 XT beside it, the RTX 4090 was about 1.5 times as fast as alone for a box with 193 points per side (0.38 s a step
 instead of 0.56), and about 1.6 times for one with 289 points and for the boxes of a small binary. The two together also ran the 62 million points, which neither card holds alone. A box with 97 points was slower on both than on one, because the cable costs more than the second card saves.

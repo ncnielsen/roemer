@@ -193,8 +193,8 @@ pages.
 - <a id="several-cards"></a>**One run on several cards is tested on few real computers.** In one computer: up to four NVIDIA A100 cards, with black holes, stars of fluid, boson stars, Proca stars (two cards) and cosmological runs; no value differs from one card's. Light on several cards is tested in
   emulation only. In two computers: an RTX 4090 in one and an RX 9070 XT in the other, with black holes. A second computer takes part in runs with black holes and Maxwell fields only
   ([Several cards and two computers](gpu.md#several-cards-and-two-computers)).
-- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP 7.1.52801-9999, December 2026), with version 0.15: all 377 GPU tests passed. They
-  compare every value with the processor's; 0 differ. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
+- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP 7.1.52801-9999, December 2026), with version 0.15: all 377 GPU tests passed. Of the
+  410 of version 0.16, 174 have run there so far, and all passed. They compare every value with the processor's; 0 differ. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
   the tests on your card first ([`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.

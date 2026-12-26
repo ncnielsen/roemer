@@ -28,8 +28,8 @@ This version repairs faults that gave wrong numbers without a message. Please re
 **Known limitations**
 - A star at rest drifts when the outer edge of the grid is close to it, by 0.9 to 2 % of its central density at 2.6 star radii (measured with a development version). Keep the edge well away.
 - Neutrino rates in very dense matter are partly too large. A repair is planned for 0.17.
-- **The tests on an AMD card are those of version 0.15.0** (Radeon RX 9070 XT, 377 tests, all passed). They have not been repeated with 0.16.0, because the card was not available. They will be; if they find a fault, it is told and repaired in 0.16.1.
+- **An AMD card has run a part of the tests.** 174 of the 410 GPU tests have run with 0.16.0 on a Radeon RX 9070 XT, and all 174 passed. The other 236 follow; the last complete run is that of version 0.15.0 (377 tests, all passed). If a fault is found, it is told and repaired in 0.16.1.
 
-**Tested on an NVIDIA RTX 4090:** TO FILL (GPU tests, regression tests, run files on both devices, options, quantities of the integration test).
+**Tested on NVIDIA RTX 4090 cards, all passed:** @ALL@ GPU tests, 23 regression tests, 6 whole run files on both devices, 48 tests of options and new parts, and the release integration test with 37 quantities within tolerance. One GPU test found a fault in the linear system's output for observers; it is repaired and the test passes.
 
 Everything in detail: [changelog](https://github.com/ncnielsen/roemer/blob/main/CHANGELOG.md).
