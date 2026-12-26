@@ -114,3 +114,18 @@ The repeat of check 5's coarse and middle grid gives its csv files byte by byte.
 - **By the rule no one place is first,** because the two grids do not say the same: on the coarse one the constraint rises first in the outermost shell.
 - **On the middle grid the growth begins at the hole and arrives farther out later:** 200M to 240M up to 4.2M, 500M, 680M, 760M outwards. There the constraint inside the horizon grows by 985 % to the end, from 2.1M to 4.2M by 556 %, farther out by 41 to 169 %.
 - **My prediction** (the outer shells, on neither grid by a clear margin) is wrong for the middle grid.
+
+## 11. SpECTRE's three coarse runs, 26 December, 16:00 (half of the judgement; the fine ones run)
+`results/spectre_coarse.txt`. Growth of the gauge constraint outside 2.1M, 100M–200M to 900M–1000M:
+
+| Run | Growth | Word, on this grid alone | Level at 100M–200M |
+|---|---|---|---|
+| A, exact edge, our damping | **+57 %** | grows, just (from 50 %) | 1.4·10⁻⁶ |
+| B, exact edge, its own damping | **+270 %** | grows | 1.0·10⁻⁶ |
+| C, edge that preserves the constraints, its own damping | **stopped at 542M** with an invalid number, constraint up 750 times | grows (section 4: ended early for a numerical reason) | 6.6·10⁻⁶ |
+
+- **No verdict:** a word counts only if the fine grid gives it too.
+- **If it does, it is the fourth row of the table:** these equations with these start data and this gauge grow in both codes.
+- **Where, on this grid:** in A and B the constraint grows in the outermost shell (from 640M and 740M on; +80 %, +490 %) and hardly at the hole (at most 3 %). The error of the metric begins to rise at 340M to 360M in the outer shells and only later at the hole (460M, 540M), by 45 to 50 times there. In ours on the middle grid it is the other way round: first at the hole.
+- **C is not what I expected.** Its error grows from the start of the reading, by a factor e in some 30 to 50M. The settings of its edge were taken from the documentation; whether they are meant for exact Kerr–Schild data at 32M in this gauge is not known to me, so C says nothing yet about such edges in general.
+- **Predictions so far:** B holds: wrong on this grid. C holds: wrong.
