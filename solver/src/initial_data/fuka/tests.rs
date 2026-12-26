@@ -572,8 +572,7 @@ fn fuka_run_file_keys_with_a_table() {
 
 /// A FUKA import with a table end to end: two levels with a chain of boxes about each star, coupled to Z4c,
 /// tracked; it equals `kind = "stars"` with the same table to round-off, the cells start with Y_e of the cold
-/// slice's β-equilibrium, and the series equal the branch tip's (digest `8cdee8bd2050471a`, recorded at
-/// feat/fuka-import 9d1102d).
+/// slice's β-equilibrium, and the series equal the recorded ones.
 #[test]
 fn a_fuka_run_equals_superposed_table_stars() {
     let (dir, table) = table_dir("run-table");
