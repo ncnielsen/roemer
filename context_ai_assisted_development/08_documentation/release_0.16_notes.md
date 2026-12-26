@@ -27,6 +27,7 @@ This version repairs faults that gave wrong numbers without a message. Please re
 
 **Known limitations**
 - A star at rest drifts when the outer edge of the grid is close to it, by 0.9 to 2 % of its central density at 2.6 star radii (measured with a development version). Keep the edge well away.
+- Boson stars with a thin wall: two solitonic stars that lie close together can be left out without an error (measured for `sigma0` = 0.0707). A repair is planned for 0.17.
 - Neutrino rates in very dense matter are partly too large. A repair is planned for 0.17.
 - **An AMD card has run a part of the tests.** 174 of the 410 GPU tests have run with 0.16.0 on a Radeon RX 9070 XT, and all 174 passed. The other 236 follow; the last complete run is that of version 0.15.0 (377 tests, all passed). If a fault is found, it is told and repaired in 0.16.1.
 
