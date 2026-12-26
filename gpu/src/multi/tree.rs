@@ -13,6 +13,7 @@ use super::{bricks, err, measure, pair, planner, Card, LeftOut};
 use crate::device::{CudaSlice, CudaView, CudaViewMut, PushKernelArg};
 use crate::refine_tree::{band_weights, one_matter};
 use crate::{blocks, grid_source, newrad_weights, Gpu, GpuMatter, RkStage};
+use numerical_relativity::mesh::join::JoinOrder;
 use numerical_relativity::mesh::refinement_tree::{Node, RefinedTree};
 use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS, Z_BETA};
 use numerical_relativity::spacetime::z4c_grid::Z4cBoundary;
@@ -28,6 +29,7 @@ pub(super) struct FromParent {
     pub base: CudaSlice<i32>,
     pub weights: CudaSlice<f64>,
     pub patch: Brick,
+    pub join: JoinOrder,
 }
 
 impl FromParent {
@@ -38,6 +40,7 @@ impl FromParent {
             base: card.indices(&ip.base, what)?,
             weights: card.numbers(&ip.weights, what)?,
             patch: ip.patch,
+            join: ip.join,
         })
     }
 }
@@ -366,7 +369,8 @@ impl BlockedTree {
 
     /// How `r`'s boxes are cut and shared.
     fn plan(&self, r: &RefinedTree) -> Result<planner::Plan, String> {
-        let level = |level: &Vec<_>| level.iter().map(|b: &Node| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
+        let join = r.join_order();
+        let level = |level: &Vec<_>| level.iter().map(|b: &Node| BoxAt { join, n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
         planner::plan(&r.levels.iter().map(level).collect::<Vec<_>>(), &self.options, self.machine.as_ref().expect("the computer with the run plans"), self.newrad)
     }
 
@@ -1017,7 +1021,7 @@ pub(super) fn launch_band(card: &Card, u: &mut CudaViewMut<f64>, [old, new, olde
     let (w_older, w_old, w_new) = band_weights(has, s);
     let (has, m, fields, n) = (has as i32, from.points as i32, nf as i32, n as i32);
     let place = [place(stored), place(&from.patch)];
-    let mut k = card.gpu.stream.launch_builder(&card.fill_band);
+    let mut k = card.gpu.stream.launch_builder(card.fill_band.of(from.join));
     k.arg(u).arg(old).arg(new).arg(older).arg(&from.at).arg(&from.base).arg(&from.weights);
     k.arg(&has).arg(&w_older).arg(&w_old).arg(&w_new).arg(&m).arg(&fields).arg(&n);
     for v in place.iter().flatten() {

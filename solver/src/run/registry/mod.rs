@@ -753,6 +753,16 @@ impl Registry {
             let why = if rf.grid.periodic { "[grid] boundary = \"periodic\" (the box has no edge)" } else { "cowling = true (the spacetime is not evolved)" };
             return Err(format!("[evolution] outer_edge = \"{}\" has no effect with {why}: leave it out", edge.name()).into());
         }
+        let join = rf.evolution.join_order;
+        if join != Default::default() {
+            let n = join.points();
+            if rf.initial_data.is_star() {
+                return Err(format!("[evolution] join_order = {n} is for runs without a fluid; the boxes of a fluid's run are joined with order 4, its cells in a way of their own ([fluid] prolongation): leave it out").into());
+            }
+            if rf.grid.levels < 2 {
+                return Err(format!("[evolution] join_order = {n} has no effect with one level (nothing is joined): leave it out").into());
+            }
+        }
         if let InitialDataSpec::Other { kind, .. } = &rf.initial_data {
             let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
             if rf.device.is_gpu() && !e.gpu {

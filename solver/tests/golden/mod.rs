@@ -8,7 +8,7 @@
 //! the last bit) to the processor's.
 //!
 //! **Digest.** SHA-256 over the run's main output (`<name>.h5`): every attribute (sorted) except `timing`, `time`,
-//! `version`, `git_commit` and `resumed_by` (wall-clock time, program version), the counts `chi_floor` and of doubtful horizons, path-valued attributes
+//! `version`, `git_commit` and `resumed_by` (wall-clock time, program version), the counts `chi_floor`, of doubtful horizons and of short waves on spheres, the spheres' rings, path-valued attributes
 //! (`branch_from`, `failure_snapshot`) reduced to their file names; every series (sorted) with its columns and
 //! the bits of every value (NaN written as one canonical NaN: its payload is not a result); and the run's
 //! outcome (completed, or its error message with the output folder replaced). A second digest covers the other
@@ -34,8 +34,8 @@
 //! `golden_runs.rs` also resumes them with the key left out (they continue with minmod).
 //!
 //! **Resumes.** A run resumed from a fixture must give the straight run's output digest, except for
-//! [`RESUME_ONLY_ATTRS`] (0.9 control state left in the output); `fx_vacuum`'s has a digest of its own ([`digests_of_fixture`]), and recording
-//! records that and leaves the fixture alone.
+//! [`RESUME_ONLY_ATTRS`] (0.9 control state left in the output); those of `fx_vacuum` and `tov_tracers_fields` have digests of their own
+//! ([`digests_of_fixture`]), and recording records these and leaves the two fixtures alone.
 #![allow(dead_code)]
 
 use numerical_relativity::run::checkpoint::sha256::{hex, Sha256};
@@ -718,7 +718,12 @@ pub struct Digest {
 /// The counts of doubtful horizons (0.16) are not in the digests recorded before, nor can a fixture written before know its first rows:
 /// `tests/coarse_horizons.rs` compares them, also through a resume. That the digests stay proves that the rows did not change.
 fn is_a_mark_of_a_horizon(attr: &str) -> bool {
-    attr.starts_with("horizon") && (attr.ends_with("_too_coarse") || attr.ends_with("_large_expansion"))
+    attr.starts_with("horizon") && ["_too_coarse", "_large_expansion", "_left_box", "_not_found"].iter().any(|e| attr.ends_with(e))
+}
+
+/// Nor are the count of rows with short waves on the spheres of Ψ₄ and the spheres' rings, those of `adm` too (0.16): `tests/wave_spheres.rs` compares them.
+fn is_a_mark_of_a_sphere(attr: &str) -> bool {
+    (attr.starts_with("waves") || attr.starts_with("psi4") || attr.starts_with("cce_worldtube") || attr.starts_with("adm")) && (attr.ends_with("_short_waves") || attr.ends_with("_rings"))
 }
 
 /// (`chi_floor`, a count of 0.15, is not in the digests recorded before: `tests/chi_floor.rs` compares it.)
@@ -746,7 +751,7 @@ pub fn digest_output(o: &RunOutput, result: &str, also_skip: &[&str]) -> (String
     let mut summary = Vec::new();
     h.update(format!("result {result}\n").as_bytes());
     for (k, v) in o.attrs() {
-        if SKIPPED_ATTRS.contains(&k) || also_skip.contains(&k) || is_a_mark_of_a_horizon(k) {
+        if SKIPPED_ATTRS.contains(&k) || also_skip.contains(&k) || is_a_mark_of_a_horizon(k) || is_a_mark_of_a_sphere(k) {
             continue;
         }
         let v = if PATH_ATTRS.contains(&k) { Path::new(v).file_name().map_or(v.to_string(), |f| f.to_string_lossy().into_owned()) } else { v.to_string() };
@@ -860,7 +865,11 @@ pub fn digest_path(name: &str) -> PathBuf {
 pub fn record(name: &str, d: &Digest) {
     let mut s = format!("# golden digests of case {name} (solver/tests/golden/mod.rs); summary lines are not compared\noutput {}\nfiles {}\nresult {}\n", d.output, d.files, d.result);
     if let Some(case) = name.strip_suffix(".fixture") {
-        s += &format!("# {case} resumed from its 0.9 fixture, whose first steps were tracked by the rule of 0.9 (first order in time): not the straight run\n");
+        let why = match case {
+            "tov_tracers_fields" => "whose sphere of adm has 16 rings and keeps them (48 in a run started anew since 0.16)",
+            _ => "whose first steps were tracked by the rule of 0.9 (first order in time)",
+        };
+        s += &format!("# {case} resumed from its 0.9 fixture, {why}: not the straight run\n");
     }
     for l in &d.summary {
         s += &format!("# {l}\n");
@@ -892,9 +901,10 @@ pub fn check(name: &str, d: &Digest) {
 /// The digests a run resumed from the fixture of case `name` is compared with: the straight run's, or its own (`digests/<name>.fixture.txt`)
 /// where the straight run can no longer be the same. `fx_vacuum`: 0.9 tracked the punctures of its fixture first order in time for three
 /// steps, and a straight run tracks them second order from the start (0.16), so the resumed path starts from another place. The fixture
-/// stays as 0.9 wrote it: it is the test of that format.
+/// stays as 0.9 wrote it: it is the test of that format. `tov_tracers_fields`: its fixture holds a row of `adm`, read with 16 rings, and the
+/// resumed run goes on with 16 (`run::wave_marks`), where a straight run has 48: its digest is the one the straight run had before 0.16.
 pub fn digests_of_fixture(name: &str) -> String {
-    if name == "fx_vacuum" { format!("{name}.fixture") } else { name.to_string() }
+    if matches!(name, "fx_vacuum" | "tov_tracers_fields") { format!("{name}.fixture") } else { name.to_string() }
 }
 
 /// The fixture checkpoint of case `name`.

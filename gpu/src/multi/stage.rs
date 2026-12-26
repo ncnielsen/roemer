@@ -172,7 +172,7 @@ impl Sample {
 
     fn with(card: &Card, nf: usize, n: usize, halo: usize) -> Result<Self, String> {
         let (stored, points) = (Brick { lo: [0; 3], hi: [n; 3] }, Brick { lo: [halo; 3], hi: [n - halo; 3] });
-        let bx = BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 };
+        let bx = BoxAt { join: Default::default(), n, h: 0.1, origin: [0.0; 3], parent: 0 };
         let (state, npts) = (waves(nf, n), n.pow(3));
         let (what, whole) = ("the timing of the cards", halo == 0);
         let w = if whole { card.numbers(&vec![0.5; npts], what)? } else { card.zeros(1, what)? };

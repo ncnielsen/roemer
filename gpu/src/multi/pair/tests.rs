@@ -405,7 +405,7 @@ fn layout_b_on_24_and_16_gb() {
     for (when, boxes) in layouts {
         for speeds in [[1.0, 1.0], [1.0, 0.6]] {
             let room = [24e9, 16e9].map(|v| (0.97 * v) as u64);
-            let (at, o) = (run::boxes_at(&boxes), Options::default());
+            let (at, o) = (run::boxes_at(&boxes, Default::default()), Options::default());
             let mut m = Machine::of_speeds(&speeds);
             m.cards.iter_mut().zip([24.0, 16.0]).for_each(|(c, gb)| c.values[0].value = gb);
             let level = |l: usize, w: &[f64]| LevelPlan::among(at[l].clone(), l > 0, &o, &Among { weights: w.to_vec(), ..Among::all(&m) });

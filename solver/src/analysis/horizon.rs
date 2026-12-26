@@ -1124,27 +1124,68 @@ fn solve_dense(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
     Some(x)
 }
 
+/// Why a search found no horizon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum NoHorizon {
+    /// The surface the search starts from does not fit the grid: it needs three to four cells to the faces.
+    StartOutside,
+    /// The surface left the grid as it moved: the horizon may be larger than the box.
+    LeftGrid,
+    /// The surface shrank to nothing: there is no horizon inside the start, or it is too small for the grid.
+    Collapsed,
+    /// The surface neither settled nor left the grid.
+    NotConverged,
+    /// It settled where the expansion does not vanish ([`MAX_EXPANSION`]): that is no horizon.
+    LargeExpansion,
+}
+
+impl std::fmt::Display for NoHorizon {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::StartOutside => "the search's start does not fit the box",
+            Self::LeftGrid => "the surface left the box",
+            Self::Collapsed => "the surface shrank to nothing",
+            Self::NotConverged => "the search did not converge",
+            Self::LargeExpansion => "the expansion does not vanish on the surface the search ended at",
+        })
+    }
+}
+
+impl NoHorizon {
+    /// The reason to give after two failed searches: that a surface left the grid, if either did, since a larger box may help; else
+    /// the first's.
+    fn and(self, other: Self) -> Self {
+        if matches!(other, Self::LeftGrid | Self::StartOutside) { other } else { self }
+    }
+}
+
+fn horizon_of(sampler: &mut GridSampler, centre: [f64; 3], coef: Vec<f64>, s: &HorizonSettings, max_expansion: f64, iterations: usize) -> Result<Horizon, NoHorizon> {
+    let (a, mean_radius) = area(sampler, centre, &coef, s.l_max, s.n_theta).ok_or(NoHorizon::LeftGrid)?;
+    Ok(Horizon { centre, l_max: s.l_max, coefficients: coef, area: a, irreducible_mass: (a / (16.0 * std::f64::consts::PI)).sqrt(), mean_radius, max_expansion, iterations })
+}
+
 /// Newton's method on the shape coefficients: the projections of Θ up to l_max vanish. The Jacobian
 /// comes from finite differences, the step is halved until the residual falls. Converges where the
 /// flow cannot, e.g. for the strongly non-spherical common horizon of two close holes, provided the
 /// start `coef` is near the horizon (a sphere about its size is enough there).
-fn newton_horizon(sampler: &mut GridSampler, centre: [f64; 3], mut coef: Vec<f64>, s: &HorizonSettings, nodes: &[Node]) -> Option<(Vec<f64>, f64, usize)> {
+fn newton_horizon(sampler: &mut GridSampler, centre: [f64; 3], mut coef: Vec<f64>, s: &HorizonSettings, nodes: &[Node]) -> Result<(Vec<f64>, f64, usize), NoHorizon> {
     let norm = |p: &[f64]| p.iter().map(|v| v * v).sum::<f64>().sqrt() / (4.0 * std::f64::consts::PI).sqrt();
     let debug = std::env::var_os("ROEMER_HORIZON_DEBUG").is_some();
-    let (mut p, mut max) = projections(sampler, centre, &coef, s.l_max, nodes)?;
+    let (mut p, mut max) = projections(sampler, centre, &coef, s.l_max, nodes).ok_or(NoHorizon::StartOutside)?;
     let first = norm(&p);
     for it in 1..=40 {
         let res = norm(&p);
         // a converging iteration is far below half its start after 10 steps; one that is not has
         // stalled (e.g. near the punctures, or no horizon exists yet): give up early
         if it > 10 && res > 0.5 * first {
-            return None;
+            return Err(NoHorizon::NotConverged);
         }
         if debug {
             eprintln!("newton it {it}: mean r {:.6}, resolved Θ {res:.3e}", coef[0] / (4.0 * std::f64::consts::PI).sqrt());
         }
         if res < s.tol {
-            return Some((coef, max, it));
+            return Ok((coef, max, it));
         }
         let rbar = coef[0] / (4.0 * std::f64::consts::PI).sqrt();
         let del = 1e-5 * rbar.max(1e-3);
@@ -1153,13 +1194,14 @@ fn newton_horizon(sampler: &mut GridSampler, centre: [f64; 3], mut coef: Vec<f64
         for i in 0..nc {
             let mut c2 = coef.clone();
             c2[i] += del;
-            let (p2, _) = projections(sampler, centre, &c2, s.l_max, nodes)?;
+            let (p2, _) = projections(sampler, centre, &c2, s.l_max, nodes).ok_or(NoHorizon::LeftGrid)?;
             for k in 0..nc {
                 jac[k][i] = (p2[k] - p[k]) / del;
             }
         }
-        let step = solve_dense(jac, p.iter().map(|v| -v).collect())?;
+        let step = solve_dense(jac, p.iter().map(|v| -v).collect()).ok_or(NoHorizon::NotConverged)?;
         let mut lambda = 1.0;
+        let mut left = false;
         loop {
             let trial: Vec<f64> = coef.iter().zip(&step).map(|(c, d)| c + lambda * d).collect();
             if trial[0] > 0.0 {
@@ -1170,33 +1212,41 @@ fn newton_horizon(sampler: &mut GridSampler, centre: [f64; 3], mut coef: Vec<f64
                         max = mt;
                         break;
                     }
+                } else {
+                    left = true;
                 }
             }
             lambda *= 0.5;
             if lambda < 1e-3 {
-                return None;
+                return Err(if left { NoHorizon::LeftGrid } else { NoHorizon::NotConverged });
             }
         }
     }
-    None
+    Err(NoHorizon::NotConverged)
 }
 
 /// Find an apparent horizon around `centre`, starting from a sphere of coordinate radius
 /// `r0` outside it: first the flow, and if the flow does not converge, Newton's method from the
-/// same sphere. Returns None if the surface leaves the grid or neither converges. A surface that is found on too coarse a grid can be
+/// same sphere. Returns None if the surface leaves the grid or neither converges ([`search_horizon`] says which). A surface that is found on too coarse a grid can be
 /// wrong: look at [`Horizon::cells`] and [`Horizon::keeps_expansion`].
 pub fn find_horizon(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings) -> Option<Horizon> {
+    search_horizon(g, centre, r0, s).ok()
+}
+
+/// [`find_horizon`], which says why it found none: what became of the flow. (Newton's method may go outwards without end where there is no
+/// horizon, since the expansion of ever larger spheres vanishes; that it left the grid means nothing.)
+pub fn search_horizon(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings) -> Result<Horizon, NoHorizon> {
     let mut sampler = GridSampler::new(g);
     let nodes = finder_nodes(s.n_theta, s.l_max);
-    if let Some(h) = find_horizon_flow(&mut sampler, centre, r0, s, &nodes) {
-        return Some(h);
-    }
+    let why = match find_horizon_flow(&mut sampler, centre, r0, s, &nodes) {
+        Ok(h) => return Ok(h),
+        Err(why) => why,
+    };
     let nc = (s.l_max + 1) * (s.l_max + 1);
     let mut coef = vec![0.0; nc];
     coef[0] = r0 * (4.0 * std::f64::consts::PI).sqrt();
-    let (coef, max_theta, iterations) = newton_horizon(&mut sampler, centre, coef, s, &nodes)?;
-    let (a, mean_radius) = area(&mut sampler, centre, &coef, s.l_max, s.n_theta)?;
-    Some(Horizon { centre, l_max: s.l_max, coefficients: coef, area: a, irreducible_mass: (a / (16.0 * std::f64::consts::PI)).sqrt(), mean_radius, max_expansion: max_theta, iterations })
+    let (coef, max_theta, iterations) = newton_horizon(&mut sampler, centre, coef, s, &nodes).map_err(|_| why)?;
+    horizon_of(&mut sampler, centre, coef, s, max_theta, iterations)
 }
 
 /// Largest |Θ| at the quadrature nodes for a surface found by Newton's method to count as a horizon.
@@ -1238,18 +1288,22 @@ pub fn ellipsoid_coefficients(axis: [f64; 3], a: f64, b: f64, l_max: usize, n_th
 /// Newton's method from the surface `coef` (real Y_lm coefficients up to `s.l_max`), without the flow
 /// stage of [`find_horizon`].
 pub fn find_horizon_from(g: &Z4cGrid, centre: [f64; 3], coef: Vec<f64>, s: &HorizonSettings) -> Option<Horizon> {
+    search_horizon_from(g, centre, coef, s).ok()
+}
+
+/// [`find_horizon_from`], which says why it found none.
+pub fn search_horizon_from(g: &Z4cGrid, centre: [f64; 3], coef: Vec<f64>, s: &HorizonSettings) -> Result<Horizon, NoHorizon> {
     find_horizon_from_with(&mut GridSampler::new(g), centre, coef, s, &finder_nodes(s.n_theta, s.l_max))
 }
 
-fn find_horizon_from_with(sampler: &mut GridSampler, centre: [f64; 3], coef: Vec<f64>, s: &HorizonSettings, nodes: &[Node]) -> Option<Horizon> {
+fn find_horizon_from_with(sampler: &mut GridSampler, centre: [f64; 3], coef: Vec<f64>, s: &HorizonSettings, nodes: &[Node]) -> Result<Horizon, NoHorizon> {
     let (coef, max_theta, iterations) = newton_horizon(sampler, centre, coef, s, nodes)?;
     // the resolved residual can converge on a surface the expansion does not vanish on (under-resolved,
     // e.g. a pinched surface on a coarse grid): that is no horizon
     if max_theta > MAX_EXPANSION {
-        return None;
+        return Err(NoHorizon::LargeExpansion);
     }
-    let (a, mean_radius) = area(sampler, centre, &coef, s.l_max, s.n_theta)?;
-    Some(Horizon { centre, l_max: s.l_max, coefficients: coef, area: a, irreducible_mass: (a / (16.0 * std::f64::consts::PI)).sqrt(), mean_radius, max_expansion: max_theta, iterations })
+    horizon_of(sampler, centre, coef, s, max_theta, iterations)
 }
 
 /// The common horizon of several punctures (`punctures` in the grid's local coordinates, `mass` their
@@ -1260,6 +1314,11 @@ fn find_horizon_from_with(sampler: &mut GridSampler, centre: [f64; 3], coef: Vec
 /// holes at separation 0.7 M its waist is a quarter of its length); from an ellipsoid with half-length
 /// about half the separation plus M/4 it converges in a few iterations.
 pub fn find_common_horizon(g: &Z4cGrid, centre: [f64; 3], punctures: &[[f64; 3]], mass: f64, s: &HorizonSettings) -> Option<Horizon> {
+    search_common_horizon(g, centre, punctures, mass, s).ok()
+}
+
+/// [`find_common_horizon`], which says why it found none (that a surface left the grid, if one of its starts did).
+pub fn search_common_horizon(g: &Z4cGrid, centre: [f64; 3], punctures: &[[f64; 3]], mass: f64, s: &HorizonSettings) -> Result<Horizon, NoHorizon> {
     let rel: Vec<[f64; 3]> = punctures.iter().map(|p| [p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]]).collect();
     let (mut best, mut axis) = (0.0, [0.0, 0.0, 1.0]);
     for i in 0..rel.len() {
@@ -1277,17 +1336,19 @@ pub fn find_common_horizon(g: &Z4cGrid, centre: [f64; 3], punctures: &[[f64; 3]]
     // sizes of an evolution in the moving-puncture gauge (horizon radius ≈ M)
     let mut sampler = GridSampler::new(g);
     let nodes = finder_nodes(s.n_theta, s.l_max);
+    let mut why: Option<NoHorizon> = None;
     for (da, b) in [(0.25, 0.25), (0.35, 0.4), (0.2, 0.15), (0.7, 0.8), (1.0, 1.1)] {
         let coef = ellipsoid_coefficients(axis, ext + da * mass, b * mass, s.l_max, s.n_theta);
-        if let Some(h) = find_horizon_from_with(&mut sampler, centre, coef, s, &nodes) {
-            return Some(h);
+        match find_horizon_from_with(&mut sampler, centre, coef, s, &nodes) {
+            Ok(h) => return Ok(h),
+            Err(w) => why = Some(why.map_or(w, |a| a.and(w))),
         }
     }
-    None
+    Err(why.unwrap_or(NoHorizon::NotConverged))
 }
 
 /// The flow stage of [`find_horizon`].
-fn find_horizon_flow(sampler: &mut GridSampler, centre: [f64; 3], r0: f64, s: &HorizonSettings, nodes: &[Node]) -> Option<Horizon> {
+fn find_horizon_flow(sampler: &mut GridSampler, centre: [f64; 3], r0: f64, s: &HorizonSettings, nodes: &[Node]) -> Result<Horizon, NoHorizon> {
     assert!(s.n_theta > s.l_max);
     let nc = (s.l_max + 1) * (s.l_max + 1);
     let mut coef = vec![0.0; nc];
@@ -1295,7 +1356,7 @@ fn find_horizon_flow(sampler: &mut GridSampler, centre: [f64; 3], r0: f64, s: &H
     for it in 1..=s.max_iter {
         let Some((projs, max_theta)) = projections(sampler, centre, &coef, s.l_max, nodes) else {
             if std::env::var_os("ROEMER_HORIZON_DEBUG").is_some() { eprintln!("horizon it {it}: surface left the grid"); }
-            return None;
+            return Err(if it == 1 { NoHorizon::StartOutside } else { NoHorizon::LeftGrid });
         };
         let rbar = coef[0] / (4.0 * std::f64::consts::PI).sqrt();
         // the part of Θ the surface can represent: its projection on the harmonics up to l_max
@@ -1304,17 +1365,7 @@ fn find_horizon_flow(sampler: &mut GridSampler, centre: [f64; 3], r0: f64, s: &H
             eprintln!("horizon it {it}: mean r {rbar:.6}, resolved Θ {resolved:.3e}, max |Θ| {max_theta:.3e}");
         }
         if resolved < s.tol {
-            let (a, mean_radius) = area(sampler, centre, &coef, s.l_max, s.n_theta)?;
-            return Some(Horizon {
-                centre,
-                l_max: s.l_max,
-                coefficients: coef,
-                area: a,
-                irreducible_mass: (a / (16.0 * std::f64::consts::PI)).sqrt(),
-                mean_radius,
-                max_expansion: max_theta,
-                iterations: it,
-            });
+            return horizon_of(sampler, centre, coef, s, max_theta, it);
         }
         let mut i = 0;
         for l in 0..=s.l_max {
@@ -1323,11 +1374,15 @@ fn find_horizon_flow(sampler: &mut GridSampler, centre: [f64; 3], r0: f64, s: &H
                 i += 1;
             }
         }
-        if !coef.iter().all(|c| c.is_finite()) || coef[0] <= 0.0 {
-            return None;
+        if !coef.iter().all(|c| c.is_finite()) {
+            return Err(NoHorizon::NotConverged);
+        }
+        if coef[0] <= 0.0 {
+            return Err(NoHorizon::Collapsed);
         }
     }
-    None
+    // (it may shrink for ever without reaching zero: below a cell nothing is left of it)
+    Err(if coef[0] / (4.0 * std::f64::consts::PI).sqrt() < sampler.g.h() { NoHorizon::Collapsed } else { NoHorizon::NotConverged })
 }
 
 #[cfg(test)]

@@ -19,6 +19,7 @@ kind = "cce_worldtube"
 every = 0.5          # time between samples (the characteristic evolution interpolates in time)
 radius = 50.0        # the worldtube's coordinate radius
 l_max = 16           # angular resolution of the record (default 16)
+# n_theta = 48       # rings of the sphere it is read from, 2 n_theta points on each (default 48, or 2 (l_max + 1) if that is more)
 # centre = [0.0, 0.0, 0.0]   # default: [grid] centre
 ```
 
@@ -30,6 +31,10 @@ recorded: `roemer cce` interpolates the coefficients in time (an 8-point Lagrang
 that polynomial, so any gauge and any formulation can supply data. Sample often enough to resolve the waves in
 time: `every` at most about a tenth of the shortest period you care about. `roemer cce` warns of a gap in the samples, which it
 interpolates across.
+
+The sphere has more rings than the l_max + 1 that its coefficients need, so that [short waves in the fields](outputs.md#waves-short-waves) are not taken for low modes;
+`n_theta` changes neither the number of coefficients nor the size of the file. `roemer check` and the start of a run warn of an `n_theta` below 48, and the
+attribute `<series>_rings` of the output says how many there were.
 
 Choose a radius that is outside the strong field and well inside the outer boundary, with a few cells of margin
 on the level that holds it. Larger is not always better: the level holding a large sphere is coarse. For the R1

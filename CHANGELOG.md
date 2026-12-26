@@ -28,6 +28,34 @@ All notable changes are recorded here. The format follows
   - *What changes:* no value; only the new attributes. On known horizons the mass is wrong by up to 9 % with 2.7 cells, 0.05 to 0.8 % with 5.3 and at most 0.05 % with 8; the larger ones are for a spin of 0.9.
   - *What to do with older runs:* divide `mean_radius` by the spacing of the observer's level. Below 5, read the masses with that error in mind.
   - *Library:* `Horizon::cells`, `Horizon::scaled_expansion`, `Horizon::keeps_expansion`, and `Shared::notes` for an observer's lines in the log.
+- **Waves are read on spheres with enough points: 48 rings instead of 12.** The spheres of the observers `waves` (2 `l_max` + 4 rings) and `psi4` (12) had too few points to tell short waves in the fields
+  from the modes l = 2 to 4, and counted a part of them as waves. Nothing said so. In a head-on collision with a coarsest spacing of 2.4 the radiated energy came out as 1.037 of the published value with 12 rings, and as
+  1.012 with 48; with a spacing of 2.0 as 1.052 and 1.031, so not all of that excess came from the spheres. From 48 rings on the modes stand still.
+  - *The default:* `n_theta` is 48, or 2 `l_max` + 4 if that is more. `roemer check` and the start of a run warn of a smaller `n_theta`.
+  - *While running:* the log warns once per observer when the orders above `l_max` have more than half of the largest Ψ₄ (rms) seen on a sphere so far; the attribute `<series>_short_waves` counts such rows. `<series>_rings` says how many rings were used.
+  - *What changes:* the values of `waves` and `psi4` in every run whose file gives no `n_theta`; by how much depends on the short waves in the fields. Evolved fields do not change. With `n_theta = 12` the
+    values of `psi4` are the old ones, and with 2 `l_max` + 4 those of `waves`.
+  - *What to do with older runs:* repeat a run whose waves matter, or read the waves again if the fields were saved (a checkpoint, or 3D output of the whole box). The waves already written cannot be repaired. A checkpoint of an
+    older version resumes with the rings the run was begun with, so that its series are read in one way, and the log says so.
+- **The worldtube record for waves at infinity is read with 48 rings too.** The observer `cce_worldtube` read its sphere with `l_max` + 1 rings, which hold its modes but take short waves in the fields for low modes.
+  In one coarse head-on run, coefficients to l = 16 each time, `roemer cce` gave 1.066 of the published energy in l = 2 with 17 rings and 1.032 with 33 and with 49; the energy in l = 3, which must vanish, fell from 0.073 to 0.001 and 0.0001.
+  - *The default:* the new key `n_theta` is 48, or 2 (`l_max` + 1) if that is more, whatever `l_max` is. `roemer check` and the start of a run warn of a smaller one. The attribute `<series>_rings` says how many were used.
+  - *What changes:* the values in the series `cce_worldtube` and what `roemer cce` makes of them. The number of coefficients, the columns and the size of the file stay. Evolved fields do not change. `n_theta` = `l_max` + 1 gives the old values.
+  - *What to do with older runs:* repeat a run whose waves at infinity matter; a record already written cannot be repaired. A checkpoint of an older version resumes with the rings the run was begun with, and the log says so.
+- **The mass and angular momentum of `adm` are read with 48 rings instead of 16.** With short waves in the fields (5 to 8 cells long) the error of J_z was 30 to 1000 times that with 48 rings.
+  - *The default:* `n_theta` is 48. `roemer check` and the start of a run warn of a smaller one. The attribute `<series>_rings` says how many were used.
+  - *What changes:* M_ADM, J_z and M_ADM_f in every run whose file gives no `n_theta`. In two of our regression tests M_ADM changed by 0.007 % (a hole) and 0.09 % (a sphere at a star's surface). Evolved fields do not change. `n_theta = 16` gives the old values.
+  - *What to do with older runs:* repeat a run whose J_z matters, or read it again from a checkpoint; the rows already written cannot be repaired. A checkpoint of an older version resumes with 16 rings, and the log says so.
+- **A horizon that nearly fills its box is found at every output.** The `horizon` observer starts from a sphere 1.3 times the radius it found last (1.2 with `formulation = "gh"` and `"sgb"`). When that sphere did not
+  fit the box the row was empty (NaN) although the horizon was well inside, and so was every row after it, because no new radius was found. Nothing said why.
+  - *Now:* a start that does not fit is made smaller, down to 1.05 times the last radius. If that fails Newton's method starts from the last surface. After an empty row the next output also tries the observer's first start (`r0`).
+  - *The log gives the reason once* when nothing is found: the start does not fit, the surface left the box, shrank to nothing or did not converge. If the horizon does not fit the box it names the level on which it is
+    found; the observer's own level does not change. The attributes `<series>_left_box` and `<series>_not_found` of the output count such rows.
+  - *Before the run* `roemer check` warns when the box a `horizon` observer reads reaches less than twice the horizon's radius from the hole (0.8 of the mass, an estimate).
+  - *What changes:* only rows that were empty. Where the start fitted, every row stays the same to the last bit.
+  - *What to do with older runs:* empty rows after a horizon had been found do not mean that it was gone. If the last radius times 1.3 plus three cells is more than the box's half-width, that is the reason: repeat the run,
+    continue it from a checkpoint that was kept, or give the observer a coarser `level`.
+  - *Library:* `search_horizon`, `search_horizon_from` and `search_common_horizon` return the reason (`NoHorizon`) where `find_horizon` and the others return `None`.
 - **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
 
 ### Changed
@@ -41,6 +69,13 @@ All notable changes are recorded here. The format follows
     with `formulation = "gh"` and `"sgb"`.
   - *Checkpoints:* a run file without the key keeps its identity. A checkpoint does not resume with the other value; a branch may change it.
   - *Library:* `EvolutionSpec::outer_edge` and `z4c_grid::OuterEdge`.
+- **`[evolution] join_order` chooses how a refinement box takes its edge from the next coarser level.** 4, the default, interpolates in space through 4 points per axis, as every release so far; 6 through 6 points, which is
+  exact for degree 5 in the place of 3. An option to experiment with: whether it improves a black-hole run is not known.
+  - *Where:* black holes, boson and Proca stars with two levels or more, on the processor and on cards, several and in two computers too (on cards tested in emulation only). Refused by name for stars of fluid, with one level
+    and with `formulation = "gh"` and `"sgb"`.
+  - *Room:* with 6 a box must lie at least 5 cells of its parent inside its parent's faces, with 4 it is 4 cells. A box without that room is refused before the first step.
+  - *Checkpoints:* a run file without the key keeps its identity. A checkpoint does not resume with the other value; a branch may change it.
+  - *Library:* `EvolutionSpec::join_order`, `mesh::join::JoinOrder` and `RefinedTree::set_join_order`.
 - **`tools/fuka-export` writes a single black hole of FUKA 3.0** at points outside its excision sphere; points inside get a flag and no value. The export of a binary of neutron stars is
   the same to the bit.
 - **A run can start from a single black hole of FUKA 3.0:** `[initial_data] kind = "fuka_hole"`, with `roemer fuka-points` and `fuka-export` as for binaries. FUKA has no data inside the horizon. Nothing is cut out of the grid: the
