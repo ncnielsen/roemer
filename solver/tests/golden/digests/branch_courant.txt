@@ -1,6 +1,6 @@
 # golden digests of case branch_courant (solver/tests/golden/mod.rs); summary lines are not compared
-output 11a3b4238ca2d542445e095a9ec9555662c772958a328f3e5b46127fd794c347
-files 175cc9cae413bd72d3c7f4f92a5a54db665d7ed1863656bfb1aa974fd3329372
+output 7f6ea22eda924e642bb69c5e07a7de65b788fd28cc7cda89327723d07629d637
+files 79119c7764b02120c6535a0957148334c978982d025af79926ca50c154d90391
 result completed
 # attr branch_from = refined_tov_step3.ckpt
 # attr branch_observers_continued = 1, 2, 3

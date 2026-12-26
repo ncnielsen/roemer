@@ -72,13 +72,18 @@ The same seven boxes to 9M, before and after the repair (`search/compare_first_s
 
 ## What else it touches
 
-**Recorded reference values that change. None was changed here; they need a new record if the repair is merged:**
+**Recorded reference values that change. They are recorded anew, allowed by the Author on 26 December 2026:**
 
 - `solver/tests/golden/digests`: `bl_single`, `chains_common`, `fx_vacuum`, `failure_snapshot`, `branch_courant`, `refined_tov`, `refined_collapse`, `tov_collapse`, `tov_tracers_fields`. `adaptive`, `bssn`, `spectral`, `xcts_bh`, `refined_stars` and `cosmology` keep theirs.
   The cards are compared with the same digests, and `failure_snapshot.gpu` is one of their own.
 - `solver/tests/golden/fluid_options.txt`: 42 states of stars on refined boxes (all of the kind `tree:`).
-- Runs resumed from old checkpoints still give the old digests, as they should. So where a test compares a resumed run with a fresh one, the two now differ, and it needs a digest of its own for the resumed one:
-  `fixtures_without_the_key_resume_as_started`, `refined_fixtures_without_the_prolongation_key_resume_as_started`, `psi4_vectors_resumed` (they differ in the last digits there), and after a new record also the fixtures of `refined_collapse` and `branch_courant` in `golden_runs`.
+- Runs resumed from old checkpoints still give the old digests, as they should. So where a test compares a resumed run with a fresh one, the two now differ in rounding, and the resumed one has a digest of its own, the old one:
+  `refined_collapse.fixture` and `branch_courant.fixture`. `psi4_vectors_resumed` compares to 10⁻¹² of the row's largest value instead of bit for bit (measured: 1.4·10⁻¹³).
+- **How much they change:** rounding only. All these runs start from conformally flat data, where Γ̃ⁱ is 0; one-sided differences of γ̃, which is 1 up to 4·10⁻¹⁶ from point to point, give up to 1.5·10⁻¹⁴ on the two layers instead of 0. Before against after, at
+  the end of each run: evolved fields and states at most 2.4·10⁻¹⁵, the relative change of what is measured from them below 4·10⁻¹³ (but for the Hamiltonian constraint of `tov_tracers_fields`, 5·10⁻¹² of a small field). The horizon search shows more: masses up to
+  3·10⁻⁸, radii up to 8·10⁻⁸. That is the search, not the repair: with the old zeros and a change of 2·10⁻¹⁵ in the inner points instead, the same numbers move by as much. It stops at a tolerance, 10⁻⁶ when not given.
+- Differences written as sums of u(k) − u(i), exactly 0 for a constant, do not keep these digests either (tried on `bl_single`), because γ̃ is not a constant to the last bit.
+- None of the recorded runs shows the real effect of the repair, because none evolves the metric of data that are not conformally flat. The one with such data, `refined_stars` (two moving stars), holds the metric fixed, and its digest is the same as before.
 - The release integration test (`benchmarks/regression`) was not run.
 
 - Every run with open boxes from curved initial data given as metric and extrinsic curvature changes a little from its first step on: holes, stars, imported data, waves. Flat space, periodic boxes and checkpoints that are resumed do not.

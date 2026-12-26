@@ -1,9 +1,9 @@
 # golden digests of case failure_snapshot (solver/tests/golden/mod.rs); summary lines are not compared
-output fd81e0f6ef445451d9a6341039d9ea14ffbf58e137782087a4f706dec2776ee9
-files 03e9c55f296204177488f3678414647835e7d406ae23c4e52aa6e44fed5002c3
+output 446b51ff2874e0d97120dabc4b45def9e69af179f19fdda6eb6e1ea6cd0805c5
+files 7a92f098dabacea701a2b8bd636ca289d97d1f00530de4f82598439aa43cd198
 result error: t = 0: box (1, 0): con2prim at D = 1.0676939333121639e-4: con2prim did not converge: Cons { d: 0.00010676939333121639, s: 5.0747199318646664e-5, tau: 1.1337317455645249e-5 }, at (-3.750, -1.750, -0.750), lapse 0.7064
 # attr failure_snapshot = failure_failure_snapshot_t0.000.h5
-# attr fluid_interventions = outflow -4.286e-27, regrid +0.000e0
+# attr fluid_interventions = outflow -4.419e-27, regrid +0.000e0
 # attr result = failed at t = 0: box (1, 0): con2prim at D = 1.0676939333121639e-4: con2prim did not converge: Cons 
 # attr star = TOV K = 100, Gamma = 2, rho_c: M = 1.447594, R = 5.8381 (areal) at [0.0, 0.0, 0.0] moving with [0.0,
 # attr tracers_tracers = 6 tracers placed by rest mass, 2.581559e-1 each; Heun every 1 step(s), trilinear interpolation; unbo

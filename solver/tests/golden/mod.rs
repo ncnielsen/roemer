@@ -34,8 +34,8 @@
 //! `golden_runs.rs` also resumes them with the key left out (they continue with minmod).
 //!
 //! **Resumes.** A run resumed from a fixture must give the straight run's output digest, except for
-//! [`RESUME_ONLY_ATTRS`] (0.9 control state left in the output); those of `fx_vacuum` and `tov_tracers_fields` have digests of their own
-//! ([`digests_of_fixture`]), and recording records these and leaves the two fixtures alone.
+//! [`RESUME_ONLY_ATTRS`] (0.9 control state left in the output); those of `fx_vacuum`, `tov_tracers_fields`, `refined_collapse` and `branch_courant` have their own
+//! ([`digests_of_fixture`]), and recording records these and leaves the four fixtures alone.
 #![allow(dead_code)]
 
 use numerical_relativity::run::checkpoint::sha256::{hex, Sha256};
@@ -867,6 +867,7 @@ pub fn record(name: &str, d: &Digest) {
     if let Some(case) = name.strip_suffix(".fixture") {
         let why = match case {
             "tov_tracers_fields" => "whose sphere of adm has 16 rings and keeps them (48 in a run started anew since 0.16)",
+            "refined_collapse" | "branch_courant" => "which starts from Γ̃ = 0 on the outer two layers of each box (one-sided differences in a run started anew since 0.16; they differ in rounding)",
             _ => "whose first steps were tracked by the rule of 0.9 (first order in time)",
         };
         s += &format!("# {case} resumed from its 0.9 fixture, {why}: not the straight run\n");
@@ -903,8 +904,10 @@ pub fn check(name: &str, d: &Digest) {
 /// steps, and a straight run tracks them second order from the start (0.16), so the resumed path starts from another place. The fixture
 /// stays as 0.9 wrote it: it is the test of that format. `tov_tracers_fields`: its fixture holds a row of `adm`, read with 16 rings, and the
 /// resumed run goes on with 16 (`run::wave_marks`), where a straight run has 48: its digest is the one the straight run had before 0.16.
+/// `refined_collapse` and `branch_courant`: their fixtures started from Γ̃ = 0 on the outer two layers of each box, a straight run from
+/// one-sided differences there (0.16), which are 0 up to rounding for these stars: also the digests of before.
 pub fn digests_of_fixture(name: &str) -> String {
-    if matches!(name, "fx_vacuum" | "tov_tracers_fields") { format!("{name}.fixture") } else { name.to_string() }
+    if matches!(name, "fx_vacuum" | "tov_tracers_fields" | "refined_collapse" | "branch_courant") { format!("{name}.fixture") } else { name.to_string() }
 }
 
 /// The fixture checkpoint of case `name`.

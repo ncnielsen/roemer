@@ -133,9 +133,9 @@ fn refined_fixtures_without_the_prolongation_key_resume_as_started() {
     c.text = c.text.replace(PROLONG, "").replace(FAILED, "");
     let dir = scratch("branch_courant_noprolong");
     let d = resume_fixture(&c, &dir, &RunOptions::default(), false);
-    let (output, _, result) = recorded("branch_courant");
+    let (output, _, result) = recorded(&digests_of_fixture("branch_courant"));
     assert_eq!(d.result, result, "branch_courant: the outcome");
-    assert_eq!(d.output, output, "branch_courant: resumed without the keys, the run differs from the straight run with \"minmod\"");
+    assert_eq!(d.output, output, "branch_courant: resumed without the keys, the run differs from the one with \"minmod\"");
     let _ = std::fs::remove_dir_all(&dir);
     let c = the_case("refined_tov");
     let dir = scratch("refined_tov_v2_noprolong");

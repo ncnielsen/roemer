@@ -54,8 +54,11 @@ fn a_run_resumed_from_flat_vectors_says_from_when() {
     for (x, y) in a.rows.iter().zip(&b.rows) {
         assert_eq!(x[0].to_bits(), y[0].to_bits());
         if x[0] >= t0 - 1e-9 {
-            // the same spacetime, the same vectors: 0 values differ
-            assert_eq!(x, y, "t = {}", x[0]);
+            // the same spacetime up to the rounding of its start (the checkpoint began with Γ̃ = 0 on the outer two layers of its box, which
+            // one-sided differences give only up to rounding), and the same vectors
+            let largest = x[1..].iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            let apart = x.iter().zip(y).fold(0.0f64, |m, (x, y)| m.max((x - y).abs()));
+            assert!(apart <= 1e-12 * largest, "t = {}: {apart:e} apart, the largest value {largest:e}", x[0]);
             after += 1;
             continue;
         }
