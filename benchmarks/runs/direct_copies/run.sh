@@ -7,7 +7,7 @@
 #   run.sh FOLDER stop       stops it; what is done stays
 #   TRIAL=1 run.sh FOLDER    tries the script with small cases on emulated cards (the programs of pack.sh trial)
 #
-# MINUTES (default 40): all of it. A step that would end later does not begin, and at the limit everything is stopped. After a failure nothing
+# ONLY="look tests": these steps alone, for a second run whose first has the others. MINUTES (default 40): all of it. A step that would end later does not begin, and at the limit everything is stopped. After a failure nothing
 # more begins. In FOLDER: status (a line per step), results.jsonl (what judge.py reads), logs/, and results.tar.gz with all of these.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -45,6 +45,7 @@ trap '[ -n "$child" ] && stop_tree "$child"; finish "stopped from outside" 130' 
 # step NAME SECONDS MOST COMMAND...: about so many seconds, stopped after MOST or at the limit of all. A failure ends everything.
 step() {
     local name=$1 about=$2 most=$3 t0 code; shift 3
+    case " ${ONLY:-$name} " in *" $name "*) ;; *) return 0 ;; esac
     [ -n "$trial" ] && { about=1; most=900; }
     t0=$(now)
     [ $((t0 + about)) -gt $limit ] && finish "no time left for $name" 1
