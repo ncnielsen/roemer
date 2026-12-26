@@ -5,6 +5,8 @@
 //! puncture and to 1 far away (√χ is the W of arXiv:2404.01137, whose Eq. 20 weights the dissipation with it).
 //! Plan, choices and checks: `verification/dissipation-weight/`.
 
+use super::real::Real;
+
 /// What the strength of the Kreiss–Oliger dissipation is multiplied by at each point and Runge–Kutta stage. With the shift-weighted
 /// dissipation (`Z4cParams::ko_shift_weight`) the whole σ_a = σ₀ + c_p |β^a| is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -33,17 +35,11 @@ impl DissipationWeight {
     /// The factor at a point with this χ. The kernels' `ko_weight` (gpu/src/z4c.cu) repeats it.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     #[inline]
-    pub fn at(self, chi: f64) -> f64 {
+    pub fn at<T: Real>(self, chi: T) -> T {
         match self {
-            DissipationWeight::One => 1.0,
+            DissipationWeight::One => T::c(1.0),
             // (a NaN is not greater than 0 either)
-            DissipationWeight::SqrtChi => {
-                if chi > 0.0 {
-                    chi.sqrt()
-                } else {
-                    0.0
-                }
-            }
+            DissipationWeight::SqrtChi => T::choose(chi.gt(T::c(0.0)), chi.sqrt(), T::c(0.0)),
         }
     }
 }
