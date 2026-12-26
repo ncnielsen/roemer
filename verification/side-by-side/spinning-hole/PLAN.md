@@ -91,3 +91,11 @@ Order: after the Toolkit runs and the suites, at low priority: coarse A, B, C, t
 
 ## 8. Clean room
 Read by this session: the example input, the documentation of the boundary conditions and of the damping functions. No source. If source is read later, the register gets it the same day.
+
+## 9. The trial, 26 December, 13:47, before any full run
+Built in its image in 7 minutes (with three processor features switched off that the image's own computer had not). Files: `tools/inputs.py` from the project's example, `tools/run.sh`.
+- **Step:** the coarse grid A to 4M with a tenth of the largest allowed step gives the same constraints and errors to six digits. The example's step control is kept.
+- **Time,** 12 threads beside other work: coarse 2.5 s, fine 8.8 s for 1M, so about 45 minutes and 2.5 hours a run, **10 hours for all six**, not 12 to 36. All go to 1000M.
+- At 4M the errors of the metric outside 2.1M are 1.7·10⁻⁶ (coarse) and 2.0·10⁻⁸ (fine), so the method converges. Nothing about growth can be read from 4M.
+- **Constraint and error** are its `L2IntegralNorm` (root of the integral over the volume), for the four outer shells together (r > 2.1M) and for each shell. The rules use only ratios in time, so its normalisation does not matter.
+- The program stops now and then with a memory error in the first second, before anything is computed; it is then started again, at most five times, and that is recorded. Once it has begun to compute, no run is repeated.
