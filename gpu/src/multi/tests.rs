@@ -644,6 +644,46 @@ fn unequal_cards_match_one_card() {
     assert_eq!(trees_differ(&good, &out).0, 0);
 }
 
+/// A run says how its copies travel, also when the driver refuses direct ones; and a timed step copies what the plan says, with the same values.
+#[test]
+fn copies_are_named_and_counted() {
+    assert_eq!([None, Some("host"), Some("refused")].map(|v| Copies::of(v).unwrap()), [Copies::Direct, Copies::Host, Copies::Refused]);
+    assert!(Copies::of(Some("quick")).is_err());
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    let Some(cards) = open(2) else { return };
+    let (p, mut good) = (Z4cParams::default(), two_chains(None));
+    let mut b = BlockedTree::on(&good, cards, SMALL, Some(saved(2)), None).unwrap();
+    let said = b.describe();
+    assert_eq!(said.lines().filter(|l| l.contains("cards 0 and 1 copy directly") || l.contains("copies between cards 0 and 1 go through")).count(), 1, "{said}");
+    let copying = b.copying(|b| b.step(0.2, &p, 0.1).map_err(|e| e.to_string())).unwrap();
+    // (the first step has no state before it to send)
+    let again = b.copying(|b| b.step(0.2, &p, 0.1).map_err(|e| e.to_string())).unwrap();
+    let planned: u64 = b.loads().unwrap().iter().flatten().map(|l| l.halo_bytes + l.parent_bytes).sum();
+    println!("{copying:?}, {again:?}, planned {planned} bytes");
+    assert!(copying.seconds > 0.0 && copying.messages > 0 && again.bytes == planned);
+    let mut out = two_chains(None);
+    b.download_into(&mut out).unwrap();
+    (0..2).for_each(|_| good.step(0.2, &p, 0.1));
+    assert_eq!(trees_differ(&good, &out).0, 0);
+}
+
+/// Cards that may not copy directly say why.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn refused_copies_are_said() {
+    let said = |how| {
+        let cards = open(3).unwrap().into_iter().map(|g| Card::new(g, &crate::default_z4c_source()).unwrap()).collect();
+        Card::ways(&Card::together(0, cards, how))
+    };
+    assert_eq!(said(Copies::Direct), [(0, 1), (0, 2), (1, 2)].map(|(a, b)| format!("cards {a} and {b} copy directly to each other")));
+    for (how, why) in [(Copies::Host, "ROEMER_CARD_COPIES"), (Copies::Refused, "refused")] {
+        assert!(said(how).len() == 3 && said(how).iter().all(|l| l.contains("through the processor's memory") && l.contains(why)));
+    }
+}
+
 /// S7-c: pieces cover what a block computes once, and an inner piece reads nothing of another card.
 #[test]
 fn inner_pieces_need_no_other_card() {

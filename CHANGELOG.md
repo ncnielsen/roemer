@@ -7,6 +7,14 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- **A universe on several cards is planned with the speed of its own equations.** The cards were timed with the equations of vacuum, without the radiation fluid, so that a universe's time per point was put at about half of what it takes (on A100 cards).
+  - *What changes:* the time per point in the log and in `roemer check`; and, on cards of different speed, possibly how a universe is cut. No value of any run. Black holes and stars are planned as before.
+  - *Library:* `multi::run::measure_universe` times cards for a universe, `PeriodicPlan::seconds` is the time of its step. The example `matter_speed` used the time and the memory of a black-hole run of the same size instead; the memory that `roemer check` and `roemer run` say was right.
+- **NVIDIA cards joined by NVLink copy directly to each other now.** Until now every copy between two cards went through the processor's memory, because the program never asked for the direct way.
+  - *Measured:* on two A100 cards with NVLink 261 to 267 GB/s each way instead of 9 to 14, and the copies of a step take 5 to 26 times less time. Copies are a small part of a step: a step of two neutron stars is 5.4 % shorter, those of a pair of black holes and of a universe stay the same within 1 %.
+  - *In the log:* one line says which way the copies go and, if not directly, why. Where the driver refuses, they go through the processor's memory as before.
+  - *What changes:* no value of any run; they are the same to the last bit. AMD cards copy as before.
+  - *New:* the environment variable `ROEMER_CARD_COPIES` = `direct`, `host` or `refused` chooses the way, for measurements.
 - **Boson and Proca stars that were wrong without an error are right now, or refused.** These are the stars listed under the known limitations of 0.15.0.
   - *Boson stars:* where shooting cannot follow the field into its tail, the whole profile is solved at once (relaxation). That finds the solitonic stars with a thin wall (tested from `sigma0` = 0.03) and the strongly
     self-interacting stars (tested to `lambda` = 10⁴). Every star is solved a second time with twice the step and returned only if frequency, mass and boson number agree to 10⁻⁵.
@@ -88,9 +96,6 @@ All notable changes are recorded here. The format follows
   All kernels use `long long` now, and a test reads every kernel program for integers whose width depends on the system.
   - *What changes:* nothing on Linux; results there are the same to the last bit. On Windows, repeat runs on a card with `formulation = "gh"` or `"sgb"`.
 - **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
-
-### Changed
-- **Several NVIDIA cards copy directly to each other where they can** (NVLink, or a PCIe path the driver allows). Until now every copy between two cards went through the processor's memory. The values are the same.
 
 ### Added
 - `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.

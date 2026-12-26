@@ -1,0 +1,28 @@
+# What the program says of its cards, in a short run: the boxes of layout R1 of gpu/examples/shared/layouts.rs, four steps of the coarsest level.
+format = 3
+[grid]
+spacing = 2.0
+points = 81
+levels = 7
+[grid.chains]
+from = 4
+points = 45
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.483
+position = [3.257, 0.0, 0.0]
+momentum = [0.0, 0.133, 0.0]
+[[initial_data.puncture]]
+mass = 0.483
+position = [-3.257, 0.0, 0.0]
+momentum = [0.0, -0.133, 0.0]
+[gauge]
+initial = "pre-collapsed"
+[evolution]
+t_end = 2.0
+[device]
+kind = "gpu"
+[[observe]]
+kind = "track"
+every = 1.0
