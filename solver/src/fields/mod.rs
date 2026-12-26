@@ -9,3 +9,6 @@ internals! {
     mod superradiance;
     mod superradiance_layout;
 }
+
+#[cfg(test)]
+mod wave_tests;
