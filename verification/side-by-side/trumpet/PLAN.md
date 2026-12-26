@@ -104,3 +104,7 @@ Mean error of the smooth part, 4M to 20M, nine outputs from 9M to 21M, in 10‚Åª‚
 - T1c keeps more than half of Roemer's error: the first half of the rule for *the method's* is met, *ours* is excluded. T2c decides the second half.
 - T1 has 0.51 of T1c, more than a third: by the rule the interpolation is **not** *the* cause in their code. But **the prediction (more than 0.75) is missed**, and it matters more there than in Roemer, where six points left 0.89. Why the two codes differ in this is not known.
 - T1 and T1c differ by more than a quarter, so **T2 is run**, after T2c. Roemer's partner for M/21.3 is `runs/roemer_low.toml`: the check's run `low` with outputs every 1.5M to 21M.
+
+## 10. After T3, 26 December, 11:20 (T2c, T2 not run yet)
+T3, the same small step on all levels, 5th order at the joins: mean **6.24** against 6.29 of T1, a ratio of **0.99**. By the rule (at most a third) **the join in time is not the cause in their code**; it makes no difference there that counts. The prediction (changes less than a third) is met.
+T3 takes on the outermost level a step 64 times smaller than T1. So at this spacing their whole error comes from space: the grid and its joins, not from the steps.
