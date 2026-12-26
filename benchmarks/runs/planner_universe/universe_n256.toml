@@ -1,0 +1,15 @@
+# A radiation universe with 256³ points for matter_speed, as ../several_cards' of 384³. A speed measurement, not physics.
+format = 3
+[grid]
+points = 256
+spacing = 0.02454369260617026     # 2π/256
+boundary = "periodic"
+[initial_data]
+kind = "flrw"
+h0 = 100.0
+[evolution]
+t_end = 6.283185307179586
+dissipation = 0.0
+formulation = "bssn"
+[device]
+kind = "gpu"

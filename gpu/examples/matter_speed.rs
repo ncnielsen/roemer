@@ -30,7 +30,8 @@ use numerical_relativity::spacetime::cosmology::run::{initial_state, is_cosmolog
 use numerical_relativity::spacetime::cosmology::{CosmoEvolver, CosmoStepper, COSMO_FIELDS};
 use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 use numerical_relativity_gpu::multi::machine::{Layer, Machine};
-use numerical_relativity_gpu::multi::run::{cosmo_stepper, fluid_stepper, forecast, measure};
+use numerical_relativity_gpu::multi::periodic::PeriodicPlan;
+use numerical_relativity_gpu::multi::run::{cosmo_stepper, fluid_stepper, measure_universe};
 use numerical_relativity_gpu::multi::{BlockedFluidTree, BlockedPeriodic, Copies, Options};
 use numerical_relativity_gpu::{device, Gpu};
 use std::io::Write;
@@ -289,20 +290,16 @@ fn list<T: std::fmt::Debug>(v: &[T]) -> String {
     format!("{v:?}")
 }
 
-/// The planner's time of a step of a universe on `k` cards with the numbers `set`, and the bytes on each. (It knows no star.)
-fn predicted(boxes: &[Vec<Cube>], universe: bool, set: &Set, k: usize, source: &str) -> Res<Option<(f64, Vec<u64>)>> {
-    if !universe {
-        return Ok(None);
-    }
+/// The planner's time of a step of a universe of `n` points per side on `k` cards with the numbers `set`, and the bytes on each.
+fn predicted(n: usize, set: &Set, k: usize, source: &str) -> Res<(f64, Vec<u64>)> {
     let mut set = set.clone();
-    // (a periodic box has no outer boundary)
-    set.cards.iter_mut().for_each(|c| c.values[5] = Some(0.0));
     let first = set.cards.first().ok_or("no card in the numbers")?.clone();
     set.cards.resize(k, first);
     set.cards.truncate(k);
     let names: Vec<(usize, String)> = set.cards.iter().map(|c| (c.computer, c.name.clone().unwrap_or_default())).collect();
-    let f = forecast(boxes, &Machine::complete(COSMO_FIELDS, &names, &[Layer::new(source, set)])?)?;
-    Ok(Some((f.seconds.iter().sum(), f.memory)))
+    let m = Machine::complete(COSMO_FIELDS, &names, &[Layer::new(source, set)])?;
+    let plan = PeriodicPlan::new(n, &Options::default(), &m)?;
+    Ok((plan.seconds(&m), plan.bytes(COSMO_FIELDS, k)))
 }
 
 fn main() {
@@ -350,10 +347,12 @@ fn run() -> Res<i32> {
     if let Some(file) = &a.estimate {
         let set = Set::from_text(&std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?, file)?;
         for way in &a.ways {
-            match predicted(&boxes, universe, &set, way.cards(), file)? {
-                Some((s, m)) => println!("  {} on {} card(s): {s:.3} s per step calculated, {} bytes on each", way.name(), way.cards(), list(&m)),
-                None => println!("  the planner calculates no times for stars"),
+            if !universe {
+                println!("  the planner calculates no times for stars");
+                continue;
             }
+            let (s, m) = predicted(rf.grid.points, &set, way.cards(), file)?;
+            println!("  {} on {} card(s): {s:.3} s per step calculated, {} bytes on each", way.name(), way.cards(), list(&m));
         }
         return Ok(0);
     }
@@ -364,12 +363,16 @@ fn run() -> Res<i32> {
     let hubble = if universe { CosmologySpec::of(&rf)?.hubble_courant } else { 0.0 };
     let most = a.ways.iter().map(|w| w.cards()).max().unwrap_or(1);
     let cards = (0..most).map(Gpu::open).collect::<Res<Vec<_>>>()?;
-    let numbers = measure(&Cards { which: numerical_relativity::run::cards::Which::Count(most), ..Cards::default() })?.0;
+    // (of the universe's own equations, with the shift that `disturbed` gives it; the planner knows no star)
+    let numbers = match &start {
+        Start::Universe(ev) => Some(measure_universe(&Cards { which: numerical_relativity::run::cards::Which::Count(most), ..Cards::default() }, &ev.params, ev.eps_ko, false)?.0),
+        Start::Stars(_) => None,
+    };
     let mut reference: Option<(Way, State)> = None;
     let mut code = 0;
     for &way in &a.ways {
         let head = format!("{{\"kind\": \"run\", \"file\": {}, \"way\": \"{}\", \"cards\": {}, \"card_names\": {}, \"commit\": {}", text(&name), way.name(), way.cards(), list(&cards.iter().map(|c| device::card_name(&c.ctx).1).collect::<Vec<_>>()), text(&a.commit));
-        let plan = predicted(&boxes, universe, &numbers, way.cards(), "measured")?;
+        let plan = numbers.as_ref().map(|set| predicted(rf.grid.points, set, way.cards(), "measured")).transpose()?;
         let mut one_way = || -> Res<String> {
             let before = free(&cards)?;
             let set_up = Instant::now();
