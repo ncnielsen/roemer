@@ -69,3 +69,26 @@ With 12 rings, r = 50: 12.4 and 6.0; r = 70: 10.1 and 6.6.
 *Added after seeing this, not part of the rule:* with a shift in time allowed (3.9 to 3.95M) the two waves agree to 1.0·10⁻⁴ at r = 40 and 70.
 **3. The noise at infinity is mostly the reading: yes.** r = 50, energy in l = 5 to 8 over the whole record: with l to 16 2.8·10⁻², with l to 32 6.4·10⁻³ (a fall by 78 %; `coarse_near_edge`: 4.2 to 1.8·10⁻³, by 57 %). What remains in `coarse` is still a fifth of the radiated energy, nearly all of it in l = 8, and it is real neither in size nor in kind; it is 3.5 times smaller in the run that writes twice as often.
 Energy, l = 2 to 4, whole record, from r = 50 and 70: 0.0340, 0.0339; near edge 0.0343, 0.0340. Published: 0.0351.
+
+## 9. The fine run and the verdict, 26 December, 19:00
+**The run is sound.** It ran out of the card's memory at t = 157.5, went on from its checkpoint at t = 145 in smaller blocks (`block_points = 177`), and is one record to t = 300. The stretch from 145 to 156.9 that both parts hold is the same to the last bit in the paths, the waves and the spheres for infinity.
+
+![Mismatch by sphere, energy by mode](results/far_spheres.png)
+
+Mismatch, `fine`, 48 rings, r = 40 to 70, in 10⁻⁴: 4.5, 4.6, 4.6, 4.6, 4.8, 4.6, 4.7 (`results/waves.txt`; energies in `results/infinity.txt`).
+
+| Question | Verdict | Numbers |
+|---|---|---|
+| 1. Do far spheres cost accuracy? | **no** at spacing 1.25; at 1.875 *no* with the far edge, *yes* with the near one | r = 70 over 50: **1.03**; 1.14; 1.29 (limit 1.25) |
+| 2. Does the outer edge touch the waves? | **yes** by the rule, but not isolated (section 8) | mismatch without a shift 8·10⁻² (10⁻⁴); energy 0.7 % (1 %) |
+| 3. Is the noise in l = 5 to 8 the reading? | **mostly the reading** | falls by 78 % (`coarse`), and in `fine` by 86 %, from 5.7·10⁻³ to 7.8·10⁻⁴ |
+| 4. Does the energy hang on the sphere? | **no** | l = 2 to 4, `fine`: 0.03453 from r = 50, 0.03455 from 70: 0.06 % (1 %) |
+
+**Beside it.** Energy against the published 0.03506: −1.5 % (`coarse` −3.0 %). Final hole of `fine`: mass 0.9511 to 0.9514 of M, spin 0.6875 to 0.6880. With 12 rings the mismatch is 6 to 14 % larger.
+**Predictions:** 1, 3 and 4 right, but for `coarse_near_edge` in 1; 2 wrong.
+**Seen, not asked:** `coarse_near_edge`, with half the coarsest time step of `coarse`, is as near to the catalogue at r = 40 to 50 as `fine`. So on the coarse grid a good part of the error seems to come from that step and not from the spacing. One pair does not show it.
+
+**What follows for the blind binary by section 3**
+- Question 1 is *no* at 1.875 with the far edge: **grid A (4/3 at the spheres), judged sphere r = 70.**
+- Question 2 is *yes*: **the edge at 160 at least, and a run with the plain Sommerfeld edge planned before the blind one.**
+- Question 4 is *no*: **the energy may be used.**
