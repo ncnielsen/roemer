@@ -146,3 +146,9 @@ The eighth box refines only the hole: from 3M outwards both grids have the same 
 
 **What this gives for a search** (D121, points 3 and 5): the place is the band at the end of a box and the time is the first coarsest step. What of ours is different there is not known. **Not shown:** that the spike at the start makes the slow error later; the Toolkit has the slow error with a much smaller spike.
 **Not concluded either:** that 5th order would help Roemer as it helps the Toolkit.
+
+### The spike is explained and repaired (added 27 December)
+Found by the coordination session and its helper from this place and time, step by step, [FIRST_STEP.md](../../stationary-trumpet/FIRST_STEP.md) (on `main`, in 0.16.0; not in this branch until `main` is merged):
+- **It was a mistake of ours, in the start data and not in the step:** Γ̃ⁱ was left at 0 on the outer two layers of points of every open box. The first stage of the first step read it there.
+- **Repaired,** the ends of the boxes have the Toolkit's numbers with the same cubic: 2.1, 1.7, 1.1, 0.23 and 0.13 (spacing 0.1875 to 3) for its 3.0, 1.7, 1.1, 0.21 and 0.13. At the outer edge 0.15 is left, which comes from the condition there; theirs is 0.00.
+- **The slow error is not explained by it:** at 9M a third to a half of it is left outside 6M, and nearly all inside. The verdict above stays as it is; ours was read with the mistake in it, and the check's runs at 51M have not been repeated.
