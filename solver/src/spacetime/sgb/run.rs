@@ -5,7 +5,7 @@
 use super::grid::{self, SgbKernel};
 use super::runfile::SgbRunFile;
 use crate::run::checkpoint::{Checkpoint, Section};
-use crate::spacetime::gh::run::{non_finite, restore_tree, same_run, tree_sections, GhStepper};
+use crate::spacetime::gh::run::{non_finite, restore_tree, tree_sections, GhStepper};
 use crate::spacetime::gh::tree::GhTree;
 use crate::spacetime::gh::{Excision, GhBoundary};
 use crate::run::horizon_marks::{look_at, ReadFrom};
@@ -118,6 +118,9 @@ impl System for SgbSystem {
         self.synced = true;
         Ok(())
     }
+    fn goes_on_at(&mut self, _s: usize, t: f64) {
+        self.tree.t = t;
+    }
     fn view(&self) -> SystemView<'_> {
         SystemView::Ext(self)
     }
@@ -222,23 +225,16 @@ pub fn run(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &s
 #[doc(hidden)]
 #[allow(clippy::too_many_arguments)]
 pub fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], device: Option<Arc<dyn SgbDevice>>, checkpoint_minutes: f64, stop_after: Option<usize>, log: &mut dyn FnMut(&str)) -> Result<(), String> {
-    use crate::run::resume;
-    use crate::run::{CkSpec, Clock, DriveSpec};
+    use crate::run::begin::{self, Begin, Files, Whose};
+    use crate::run::Clock;
     let rf = super::runfile::parse(text)?;
     if rf.device == "gpu" && device.is_none() {
         return Err("[device] kind = \"gpu\": this program has no GPU backend for scalar–Gauss–Bonnet gravity".into());
     }
     let device = if rf.device == "gpu" { device } else { None };
-    std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
-    let path = out_dir.join(format!("{name}.h5"));
-    let ck_dir = out_dir.join("checkpoints");
-    std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
-    let ck_path = ck_dir.join(format!("{name}.ckpt"));
+    let files = Files::in_folder(out_dir, name)?;
     let tree = build(&rf)?;
-    let mut out = crate::run::output::RunOutput::new();
-    for (k, v) in attrs {
-        out.set_attr(k, v);
-    }
+    let mut out = begin::output_with(attrs);
     out.set_attr("formulation", "sgb");
     let mut slots: Vec<ObserverSlot> = Vec::new();
     for o in &rf.observe {
@@ -262,29 +258,16 @@ pub fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&s
     let steps = (rf.t_end / dt).round() as usize;
     let mut env = Env::new(name, Some(out_dir.to_path_buf()), Clock { t0: 0.0, dt, first: 0, steps }, log);
     env.out = out;
-    let mut lineage = resume::started(attrs);
-    if let Some(op) = resume::open(&ck_path, None, false, env.logger())? {
-        op.check_system(KIND)?;
-        if !same_run(&op.ck, text) {
-            return Err(format!("{}: a checkpoint of another run file (remove it to start again)", ck_path.display()));
-        }
-        resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
-        let (first, t0) = (op.clock.step, op.clock.t0.unwrap_or(0.0));
-        env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
-        env.out = op.output()?;
-        crate::run::note_resume(&mut env.out, attrs, t0 + first as f64 * dt);
-        env.clock = Clock { t0, dt, first, steps };
-        sys.tree.t = t0 + first as f64 * dt;
-        lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
-    } else {
-        env.log_masses(Some(crate::run::masses::kerr_schild(&rf.hole)).as_slice());
-    }
-    let spec = DriveSpec {
-        checkpoint: Some(CkSpec { path: ck_path, minutes: checkpoint_minutes, header: resume::header(KIND, crate::spacetime::gh::run::identity(text), None, lineage, attrs), keep_last: false }),
+    let run = Begin {
+        whose: Whose::Text { text, also: Default::default() },
+        attrs,
+        output: Some(files.output),
+        checkpoint: Some(files.checkpoint),
+        checkpoint_minutes,
         stop_after,
-        output: Some(path),
         t_end: rf.t_end,
+        masses: &[crate::run::masses::kerr_schild(&rf.hole)],
     };
-    crate::run::drive::launch(&mut sys, &mut slots, &mut ctrls, &mut env, &spec)?;
+    run.run(&mut sys, &mut slots, &mut ctrls, &mut env)?;
     Ok(())
 }

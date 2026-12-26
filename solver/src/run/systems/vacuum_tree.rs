@@ -710,23 +710,16 @@ impl Controller<VacuumTree> for Regrid {
 /// Run the vacuum run file `rf` (the vacuum branch of [`crate::run::runner::run_with`]).
 pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, &str)], opts: &crate::run::runner::RunOptions, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
     use crate::error::ResultExt;
-    use crate::run::resume;
-    use crate::run::{CkSpec, Clock, DriveSpec};
+    use crate::run::begin::{self, Begin, Files};
+    use crate::run::Clock;
     let reg = opts.pieces();
     crate::run::runner::validate_in(rf, reg).or_kind(crate::Error::run_file)?;
-    std::fs::create_dir_all(out_dir).map_err(|e| crate::Error::io(out_dir.display(), &e))?;
-    let path = out_dir.join(format!("{name}.h5"));
-    let ck_dir = out_dir.join("checkpoints");
-    std::fs::create_dir_all(&ck_dir).map_err(|e| crate::Error::checkpoint(format!("{}: {e}", ck_dir.display())))?;
-    let ck_path = ck_dir.join(format!("{name}.ckpt"));
+    let files = Files::in_folder(out_dir, name)?;
     let identity = crate::run::checkpoint::identity::Identity::of(rf)?;
     let tagger: Option<&dyn crate::mesh::refinement_tree::RefinementTagger> = opts.tagger.as_ref().map(|t| &*t.0);
     let (mut r, masses) = crate::run::runner::build_with_masses(rf, tagger, reg).or_kind(crate::Error::initial_data)?;
     crate::run::runner::punctures_placed(rf, &r).or_kind(crate::Error::initial_data)?;
-    let mut out = crate::run::output::RunOutput::new();
-    for (k, v) in attrs {
-        out.set_attr(k, v);
-    }
+    let mut out = begin::output_with(attrs);
     crate::analysis::psi4::note_vectors(rf, &mut out);
     // the extensions' tables set up their physics on the filled boxes (a checkpoint, if any, is restored later)
     for (table, p) in reg.physics_of(rf)? {
@@ -764,43 +757,11 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     // the last horizon each `horizon` observer found (radius 0: none yet), for other observers; not in checkpoints
     env.shared.horizon_r = vec![0.0; rf.observe.len()];
     env.shared.horizon_centre = vec![[0.0; 3]; rf.observe.len()];
-    let mut lineage = resume::started(attrs);
-    let own = ck_path.exists() || crate::run::checkpoint::prev_path(&ck_path).exists();
-    match (own, &opts.branch_from) {
-        (false, Some(from)) => {
-            // a branch (`roemer run --from`): the steps count from the checkpoint's time when the time step differs
-            let (t0, first, l) = resume::branch(SystemKind::VacuumTree, rf, from, &identity, &mut sys, &mut slots, &mut ctrls, &mut env, attrs)?;
-            env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
-            lineage = l;
-        }
-        _ => {
-            if let Some(op) = resume::open(&ck_path, Some(rf), true, env.logger())? {
-                op.check_system(SystemKind::VacuumTree)?;
-                resume::check_resume(&op, rf, &identity)?;
-                resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
-                let (first, t0) = (op.clock.step, op.clock.t0.unwrap_or(0.0));
-                env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
-                env.out = op.output()?;
-                crate::run::note_resume(&mut env.out, attrs, t0 + first as f64 * dt);
-                crate::analysis::psi4::note_vectors_resumed(rf, &mut env.out, t0 + first as f64 * dt);
-                env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
-                lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
-            } else {
-                env.log_masses(&masses);
-            }
-        }
-    }
     if rf.device.is_gpu() {
         opts.gpu()?;
         sys.make_gpu = opts.backend.clone().map(|b| (b, rf.clone()));
     }
-    let spec = DriveSpec {
-        checkpoint: Some(CkSpec { path: ck_path, minutes: opts.checkpoint_minutes, header: resume::run_file_header(SystemKind::VacuumTree, &identity, Some(crate::run::checkpoint::identity_v1::forms(rf)[0].clone()), lineage, attrs), keep_last: rf.evolution.keep_last_checkpoint }),
-        stop_after: opts.stop_after_steps,
-        output: Some(path),
-        t_end: rf.evolution.t_end,
-    };
-    crate::run::drive::launch(&mut sys, &mut slots, &mut ctrls, &mut env, &spec)?;
+    Begin::of_file(rf, &identity, files, attrs, opts, &masses).run(&mut sys, &mut slots, &mut ctrls, &mut env)?;
     Ok(())
 }
 

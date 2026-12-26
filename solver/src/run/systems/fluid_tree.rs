@@ -979,8 +979,8 @@ impl Controller<FluidTreeSystem> for FollowStars {
 /// Run the stars on refinement boxes of `rf` (the refined fluid branch of [`crate::run::runner::run_with`]).
 pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::run::runner::RunOptions, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
     use crate::error::ResultExt;
-    use crate::run::resume;
-    use crate::run::{CkSpec, Clock, DriveSpec};
+    use crate::run::begin::{self, Begin, Files};
+    use crate::run::Clock;
     use crate::run::runner::refined_fluid as rfl;
     let reg = opts.pieces();
     for o in &rf.observe {
@@ -994,11 +994,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     }
     crate::run::runner::validate_in(rf, reg).or_kind(crate::Error::run_file)?;
     rfl::check_stars(rf)?;
-    std::fs::create_dir_all(out_dir).map_err(|e| crate::Error::io(out_dir.display(), &e))?;
-    let path = out_dir.join(format!("{name}.h5"));
-    let ck_dir = out_dir.join("checkpoints");
-    std::fs::create_dir_all(&ck_dir).map_err(|e| crate::Error::checkpoint(format!("{}: {e}", ck_dir.display())))?;
-    let ck_path = ck_dir.join(format!("{name}.ckpt"));
+    let files = Files::in_folder(out_dir, name)?;
     // (the identity reads the input files: their sizes, hashes and LORENE's Γ and K, finding 1.14)
     let identity = crate::run::checkpoint::identity::Identity::of(rf)?;
     let lorene = rfl::lorene_of(rf).or_kind(crate::Error::initial_data)?;
@@ -1025,10 +1021,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     }
     let excision_lapse = rf.evolution.fluid_excision_lapse.unwrap_or(crate::hydro::fluid3d::DEFAULT_EXCISION_LAPSE);
     let centre = rf.grid.centre;
-    let mut out = crate::run::output::RunOutput::new();
-    for (k, v) in attrs {
-        out.set_attr(k, v);
-    }
+    let mut out = begin::output_with(attrs);
     crate::analysis::psi4::note_vectors(rf, &mut out);
     for (table, note) in &notes {
         out.set_attr(table, note);
@@ -1076,51 +1069,18 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     if let Some(from) = follow_from {
         ctrls.push(Box::new(FollowStars { from, chains_from: rf.grid.chains_from, follow: rf.grid.follow, horizons, horizon_followed: false }));
     }
-    let mut env = Env::new(name, Some(out_dir.to_path_buf()), Clock { t0: 0.0, dt, first: 0, steps: 0 }, log);
+    let steps = (rf.evolution.t_end / dt).round() as usize;
+    let mut env = Env::new(name, Some(out_dir.to_path_buf()), Clock { t0: 0.0, dt, first: 0, steps }, log);
     env.out = out;
     env.shared.tracked = followed.iter().map(|s| s.position).collect();
     env.shared.horizon_r = vec![0.0; rf.observe.len()];
     // each horizon observer's centre: its `centre` key (else the grid centre) until it finds a horizon, then the
     // centroid of the horizon it found last, so that the search and the excision follow a black hole that drifts
     env.shared.horizon_centre = rf.observe.iter().map(|o| horizon_centre(o, centre)).collect();
-    let mut lineage = resume::started(attrs);
-    // the time of step 0: 0, except in a run branched from a checkpoint with another time step, whose steps count
-    // from the checkpoint's time
-    let (mut t0, mut first) = (0.0, 0usize);
-    let own = ck_path.exists() || crate::run::checkpoint::prev_path(&ck_path).exists();
-    match (own, &opts.branch_from) {
-        (false, Some(from)) => {
-            (t0, first, lineage) = resume::branch(SystemKind::FluidTree, rf, from, &identity, &mut sys, &mut slots, &mut ctrls, &mut env, attrs)?;
-        }
-        _ => {
-            if let Some(op) = resume::open(&ck_path, Some(rf), true, env.logger())? {
-                op.check_system(SystemKind::FluidTree)?;
-                resume::check_resume(&op, rf, &identity)?;
-                resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
-                first = op.clock.step;
-                t0 = op.clock.t0.unwrap_or(0.0);
-                env.out = op.output()?;
-                crate::run::note_resume(&mut env.out, attrs, t0 + first as f64 * dt);
-                crate::analysis::psi4::note_vectors_resumed(rf, &mut env.out, t0 + first as f64 * dt);
-                env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
-                lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
-            } else {
-                env.log_masses(&masses);
-            }
-        }
-    }
-    let steps = ((rf.evolution.t_end - t0) / dt).round() as usize;
-    env.clock = Clock { t0, dt, first, steps };
     if rf.device.is_gpu() {
         opts.backend.as_ref().ok_or("[device] kind = \"gpu\": this program has no GPU stepper for stars on refined levels (use roemer)")?;
         sys.make_gpu = opts.backend.clone().map(|b| (b, rf.clone()));
     }
-    let spec = DriveSpec {
-        checkpoint: Some(CkSpec { path: ck_path, minutes: opts.checkpoint_minutes, header: resume::run_file_header(SystemKind::FluidTree, &identity, Some(crate::run::checkpoint::identity_v1::forms(rf)[0].clone()), lineage, attrs), keep_last: rf.evolution.keep_last_checkpoint }),
-        stop_after: opts.stop_after_steps,
-        output: Some(path),
-        t_end: rf.evolution.t_end,
-    };
-    crate::run::drive::launch(&mut sys, &mut slots, &mut ctrls, &mut env, &spec)?;
+    Begin::of_file(rf, &identity, files, attrs, opts, &masses).run(&mut sys, &mut slots, &mut ctrls, &mut env)?;
     Ok(())
 }

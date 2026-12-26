@@ -26,6 +26,7 @@ pub mod runfile;
 pub mod runner;
 pub mod simulation;
 internals! {
+    mod begin;
     mod cards;
     mod checkpoint;
     mod clock;

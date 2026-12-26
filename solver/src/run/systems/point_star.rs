@@ -474,20 +474,13 @@ pub fn observers(rf: &RunFile, name: &str, out_dir: &Path, out: &mut crate::run:
 /// Run the star on one level of `rf` (the one-level fluid branch of [`crate::run::runner::run_with`]).
 pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::run::runner::RunOptions, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
     use crate::error::ResultExt;
-    use crate::run::resume;
-    use crate::run::{CkSpec, Clock, DriveSpec};
+    use crate::run::begin::{self, Begin, Files};
+    use crate::run::Clock;
     let reg = opts.pieces();
     let (fz, star, half, mass) = build(rf, name, reg, log).or_kind(crate::Error::initial_data)?;
-    std::fs::create_dir_all(out_dir).map_err(|e| crate::Error::io(out_dir.display(), &e))?;
-    let path = out_dir.join(format!("{name}.h5"));
-    let ck_dir = out_dir.join("checkpoints");
-    std::fs::create_dir_all(&ck_dir).map_err(|e| crate::Error::checkpoint(format!("{}: {e}", ck_dir.display())))?;
-    let ck_path = ck_dir.join(format!("{name}.ckpt"));
+    let files = Files::in_folder(out_dir, name)?;
     let identity = crate::run::checkpoint::identity::Identity::of(rf)?;
-    let mut out = crate::run::output::RunOutput::new();
-    for (k, v) in attrs {
-        out.set_attr(k, v);
-    }
+    let mut out = begin::output_with(attrs);
     crate::analysis::psi4::note_vectors(rf, &mut out);
     out.set_attr("star", &star);
     let ext = reg.ext_observers(rf, SystemKind::PointStar, name, out_dir, None).or_kind(crate::Error::run_file)?;
@@ -500,42 +493,10 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     let mut env = Env::new(name, Some(out_dir.to_path_buf()), Clock { t0: 0.0, dt, first: 0, steps }, log);
     env.out = out;
     env.shared.horizon_r = vec![0.0; rf.observe.len()];
-    let mut lineage = resume::started(attrs);
-    let own = ck_path.exists() || crate::run::checkpoint::prev_path(&ck_path).exists();
-    match (own, &opts.branch_from) {
-        (false, Some(from)) => {
-            // a branch (`roemer run --from`): the steps count from the checkpoint's time when the time step differs
-            let (t0, first, l) = resume::branch(SystemKind::PointStar, rf, from, &identity, &mut sys, &mut slots, &mut ctrls, &mut env, attrs)?;
-            env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
-            lineage = l;
-        }
-        _ => {
-            if let Some(op) = resume::open(&ck_path, Some(rf), true, env.logger())? {
-                op.check_system(SystemKind::PointStar)?;
-                resume::check_resume(&op, rf, &identity)?;
-                resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
-                let (first, t0) = (op.clock.step, op.clock.t0.unwrap_or(0.0));
-                env.out = op.output()?;
-                crate::run::note_resume(&mut env.out, attrs, t0 + first as f64 * dt);
-                crate::analysis::psi4::note_vectors_resumed(rf, &mut env.out, t0 + first as f64 * dt);
-                env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
-                env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
-                lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
-            } else {
-                env.log_masses(&[mass]);
-            }
-        }
-    }
     if rf.device.is_gpu() {
         opts.gpu()?;
         sys.make_gpu = opts.backend.clone().map(|b| (b, rf.clone()));
     }
-    let spec = DriveSpec {
-        checkpoint: Some(CkSpec { path: ck_path, minutes: opts.checkpoint_minutes, header: resume::run_file_header(SystemKind::PointStar, &identity, Some(crate::run::checkpoint::identity_v1::forms(rf)[0].clone()), lineage, attrs), keep_last: rf.evolution.keep_last_checkpoint }),
-        stop_after: opts.stop_after_steps,
-        output: Some(path),
-        t_end: rf.evolution.t_end,
-    };
-    crate::run::drive::launch(&mut sys, &mut slots, &mut ctrls, &mut env, &spec)?;
+    Begin::of_file(rf, &identity, files, attrs, opts, &[mass]).run(&mut sys, &mut slots, &mut ctrls, &mut env)?;
     Ok(())
 }
