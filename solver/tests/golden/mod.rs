@@ -718,7 +718,7 @@ pub struct Digest {
 /// The counts of doubtful horizons (0.16) are not in the digests recorded before, nor can a fixture written before know its first rows:
 /// `tests/coarse_horizons.rs` compares them, also through a resume. That the digests stay proves that the rows did not change.
 fn is_a_mark_of_a_horizon(attr: &str) -> bool {
-    attr.starts_with("horizon") && (attr.ends_with("_too_coarse") || attr.ends_with("_large_expansion"))
+    attr.starts_with("horizon") && ["_too_coarse", "_large_expansion", "_left_box", "_not_found"].iter().any(|e| attr.ends_with(e))
 }
 
 /// (`chi_floor`, a count of 0.15, is not in the digests recorded before: `tests/chi_floor.rs` compares it.)

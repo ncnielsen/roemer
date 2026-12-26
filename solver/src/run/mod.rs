@@ -33,6 +33,7 @@ internals! {
     mod controller;
     mod drive;
     mod horizon_marks;
+    mod horizon_search;
     mod machine;
     mod observer;
     mod residency;

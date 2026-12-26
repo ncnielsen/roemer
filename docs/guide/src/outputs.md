@@ -73,6 +73,15 @@ Each holds the rule, the number of rows, the first and the last time, and the wo
 `mean_radius`, `residual` and `M_irr`. An output without these attributes has no such row. [Apparent horizons](black-holes.md#apparent-horizons) says what the
 limits rest on.
 
+## <a id="no-horizon"></a>Outputs without a horizon
+
+A row of `horizon` without numbers (NaN) means that none was found. That is normal before a horizon forms. Two attributes count the other cases:
+
+- **`horizon_left_box`**: the start of the search or the surface did not fit the box. A horizon may be there. The log names the level on which it is found, if there is one.
+- **`horizon_not_found`**: there was no horizon for another reason, although one had been found before or the initial data has one.
+
+The names begin with the observer's series. The log says each once, with the reason.
+
 ## The time step of a universe: the `background_error` attribute
 
 Only in a cosmological run whose time steps do not follow the expansion: when a homogeneous universe stepped as the run passes a

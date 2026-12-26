@@ -12,7 +12,7 @@ rust-version.workspace = true
 keywords.workspace = true
 categories.workspace = true
 # these tests read files of the core crate's tests, which are not beside it when published
-exclude = ["tests/golden_gpu.rs", "tests/golden_cards.rs", "tests/golden_computers.rs", "tests/run_files_on_both_devices.rs", "tests/fuka_hole_on_the_card.rs"]
+exclude = ["tests/golden_gpu.rs", "tests/golden_cards.rs", "tests/golden_computers.rs", "tests/run_files_on_both_devices.rs", "tests/fuka_hole_on_the_card.rs", "tests/horizon_search_start_on_the_card.rs"]
 
 [dependencies]
 rayon = "1"

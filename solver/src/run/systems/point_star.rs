@@ -12,9 +12,10 @@
 
 use crate::run::checkpoint::{Checkpoint, Section};
 use crate::hydro::fluid3d::FluidZ4c;
-use crate::analysis::horizon::{find_horizon, HorizonSettings};
+use crate::analysis::horizon::HorizonSettings;
 use crate::run::controller::Controller;
 use crate::run::horizon_marks::{look_at, ReadFrom};
+use crate::run::horizon_search::{find, report, Before, Place};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
@@ -197,7 +198,13 @@ impl Observer for StarObserver {
                 let hs = HorizonSettings { l_max: key_usize(o, "l_max", 4), n_theta: 2 * key_usize(o, "l_max", 4) + 2, tol: 1e-7, ..Default::default() };
                 let hr = cx.shared.horizon_r[i];
                 let r0 = if hr > 0.0 { hr } else { key_f64(o, "r0", 1.0) };
-                match find_horizon(&fz.grid, [0.0; 3], r0, &hs) {
+                let only = [Place { level: 0, origin: [0.0; 3], grid: &fz.grid }];
+                let before = Before::of(cx, hr, None);
+                let found = find(&only[0], [0.0; 3], (r0, key_f64(o, "r0", 1.0)), &before, &hs);
+                if let Err(why) = found {
+                    report(cx, &only, why, &before, r0, false, |_| None);
+                }
+                match found.ok() {
                     Some(h) => {
                         look_at(cx, &h, &ReadFrom { level: 1, finest: 1, spacing: fz.grid.h() });
                         cx.shared.horizon_r[i] = h.mean_radius;

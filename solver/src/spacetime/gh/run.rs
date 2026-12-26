@@ -13,6 +13,7 @@ use super::runfile::{ExcisionSpec, GhRunFile};
 use super::tree::GhTree;
 use crate::run::checkpoint::{Checkpoint, Section};
 use crate::run::horizon_marks::{look_at, ReadFrom};
+use crate::run::horizon_search::{find, report, Before, Place};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::{Controller, Env};
@@ -263,12 +264,18 @@ impl Observer for HorizonObs {
         let Some(ks) = sys.rf.data.black_hole() else { return Ok(Some(vec![cx.t, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])) };
         let g = sys.observed_box();
         let centre = sys.tree.excision().map_or(ks.centre(cx.t), |e| e.centre);
-        let local = [centre[0] - g.origin[0], centre[1] - g.origin[1], centre[2] - g.origin[2]];
         // the starting sphere must fit the box (interpolation stencils 2h from its faces)
         let fit = 0.9 * ((g.n() as f64 - 1.0) / 2.0 * g.h() - 2.0 * g.h());
         let r0 = (if self.last_r > 0.0 { 1.2 * self.last_r } else { 3.0 * ks.mass }).min(fit);
-        let found = crate::analysis::horizon::find_horizon(&g.to_z4c(), local, r0, &crate::analysis::horizon::HorizonSettings::default());
-        Ok(Some(match found {
+        let z = g.to_z4c();
+        // (the box is the excision's own: no other could be read)
+        let only = [Place { level: sys.observed().0, origin: g.origin, grid: &z }];
+        let (before, hs) = (Before::of(cx, self.last_r, None), crate::analysis::horizon::HorizonSettings::default());
+        let found = find(&only[0], centre, (r0, (3.0 * ks.mass).min(fit)), &before, &hs);
+        if let Err(why) = found {
+            report(cx, &only, why, &before, r0, true, |_| None);
+        }
+        Ok(Some(match found.ok() {
             Some(h) => {
                 self.last_r = h.mean_radius;
                 let finest = sys.tree.levels.len();

@@ -28,6 +28,16 @@ All notable changes are recorded here. The format follows
   - *What changes:* no value; only the new attributes. On known horizons the mass is wrong by up to 9 % with 2.7 cells, 0.05 to 0.8 % with 5.3 and at most 0.05 % with 8; the larger ones are for a spin of 0.9.
   - *What to do with older runs:* divide `mean_radius` by the spacing of the observer's level. Below 5, read the masses with that error in mind.
   - *Library:* `Horizon::cells`, `Horizon::scaled_expansion`, `Horizon::keeps_expansion`, and `Shared::notes` for an observer's lines in the log.
+- **A horizon that nearly fills its box is found at every output.** The `horizon` observer starts from a sphere 1.3 times the radius it found last (1.2 with `formulation = "gh"` and `"sgb"`). When that sphere did not
+  fit the box the row was empty (NaN) although the horizon was well inside, and so was every row after it, because no new radius was found. Nothing said why.
+  - *Now:* a start that does not fit is made smaller, down to 1.05 times the last radius. If that fails Newton's method starts from the last surface. After an empty row the next output also tries the observer's first start (`r0`).
+  - *The log gives the reason once* when nothing is found: the start does not fit, the surface left the box, shrank to nothing or did not converge. If the horizon does not fit the box it names the level on which it is
+    found; the observer's own level does not change. The attributes `<series>_left_box` and `<series>_not_found` of the output count such rows.
+  - *Before the run* `roemer check` warns when the box a `horizon` observer reads reaches less than twice the horizon's radius from the hole (0.8 of the mass, an estimate).
+  - *What changes:* only rows that were empty. Where the start fitted, every row stays the same to the last bit.
+  - *What to do with older runs:* empty rows after a horizon had been found do not mean that it was gone. If the last radius times 1.3 plus three cells is more than the box's half-width, that is the reason: repeat the run,
+    continue it from a checkpoint that was kept, or give the observer a coarser `level`.
+  - *Library:* `search_horizon`, `search_horizon_from` and `search_common_horizon` return the reason (`NoHorizon`) where `find_horizon` and the others return `None`.
 - **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
 
 ### Changed
