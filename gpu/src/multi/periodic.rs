@@ -12,7 +12,7 @@ use super::machine::{Layer, Machine};
 use super::memory::Traffic;
 use super::route::{Copy, Mail, Post, Room};
 use super::tree::{place, spoil};
-use super::{err, measure, planner, run, stage, Card, LeftOut};
+use super::{err, measure, planner, run, stage, Card, Copies, Copying, LeftOut};
 use crate::cosmology::{block_source, GHOST};
 use crate::device::{CudaFunction, CudaSlice, LaunchConfig, PushKernelArg};
 use crate::{Gpu, RkStage};
@@ -255,7 +255,7 @@ impl BlockedPeriodic {
             kernels.push(Kernels { stage: k.get("cosmo_block_stage")?, primitives: k.get("cosmo_block_prim")? });
         }
         let names: Vec<_> = all.iter().map(|c| (c.number, c.name.clone())).collect();
-        let cards = Card::together(0, all);
+        let cards = Card::together(0, all, Copies::asked()?);
         let machine = measure::machine(&cards, &names, nf, given, None)?;
         let plan = PeriodicPlan::new(n, &options, &machine)?;
         planner::check_cards(&plan.bytes(nf, names.len()), &machine)?;
@@ -374,6 +374,14 @@ impl BlockedPeriodic {
     pub fn describe(&self) -> String {
         let blocks = run::describe(self.cards.iter().map(|c| (c.number, &c.name[..], true)), std::iter::once(&self.plan.spots[..]));
         std::iter::once(blocks).chain(self.machine.describe()).collect::<Vec<_>>().join("\n")
+    }
+
+    /// The copies between the cards of this computer while `f` steps the run, each exchange waited for: for measurements, `f` is slower.
+    pub fn copying(&mut self, f: impl FnOnce(&mut Self) -> Result<(), String>) -> Result<Copying, String> {
+        self.mail.timed(true);
+        let done = f(self);
+        let copying = self.mail.timed(false);
+        done.map(|_| copying)
     }
 
     /// Wait until every card has finished.

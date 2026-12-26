@@ -59,7 +59,8 @@ All notable changes are recorded here. The format follows
 - **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
 
 ### Changed
-- **Several NVIDIA cards copy directly to each other where they can** (NVLink, or a PCIe path the driver allows). Until now every copy between two cards went through the processor's memory. The values are the same.
+- **Several NVIDIA cards copy directly to each other where they can** (NVLink, or a PCIe path the driver allows). Until now every copy between two cards went through the processor's memory. The values are the same. The log says for every
+  two cards which way their copies go, and why not directly; `ROEMER_CARD_COPIES=host` keeps to the processor's memory (`direct`, the default; `refused`, to try the way out). The gain is not measured yet.
 
 ### Added
 - `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.

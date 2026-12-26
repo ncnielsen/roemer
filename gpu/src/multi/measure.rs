@@ -351,7 +351,7 @@ pub(super) fn machine(cards: &Here<Card>, names: &[(usize, String)], nf: usize, 
         }
     }
     let (found, notes) = judged(found, nf);
-    Machine::complete(nf, &names, &layers(found)).map(|m| m.noted(notes))
+    Machine::complete(nf, &names, &layers(found)).map(|m| m.noted([Card::ways(cards), notes].concat()))
 }
 
 /// The second computer's side of [`machine`].

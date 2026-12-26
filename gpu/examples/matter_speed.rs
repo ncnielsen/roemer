@@ -10,11 +10,13 @@
 //! | `--ways one,1,2,4` | the ordinary run on one card (`one`), and blocks on so many cards, in this order |
 //! | `--steps 3` | coarse steps; the first is not counted |
 //! | `--estimate NUMBERS.toml` | print the calculated times and memory with these numbers (`[device] machine`); needs no card |
+//! | `--copying` | a further step of the blocks in which every copy between cards is waited for: its seconds and bytes |
 //! | `--commit`, `--out` | noted in the results; the file they are added to (default: printed) |
 //!
 //! One JSON line per way, as soon as it is known. The first way that runs is the one the others are compared with: every value of the
 //! state, and where the first ones differ. A cosmological run starts from the file's universe with a smooth disturbance of every field
 //! (`kind = "flrw"` is quick to make at 512³); a star run from the file's stars. A speed measurement, not physics.
+//! How the cards copy to each other: `ROEMER_CARD_COPIES` (`numerical_relativity_gpu::multi::Copies`), noted in the results.
 //! The exit code is 1 if a value differs, 2 if a way failed or did not fit.
 
 use numerical_relativity::hydro::fluid_budget::FluidBudget;
@@ -29,7 +31,7 @@ use numerical_relativity::spacetime::cosmology::{CosmoEvolver, CosmoStepper, COS
 use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 use numerical_relativity_gpu::multi::machine::{Layer, Machine};
 use numerical_relativity_gpu::multi::run::{cosmo_stepper, fluid_stepper, forecast, measure};
-use numerical_relativity_gpu::multi::{BlockedFluidTree, BlockedPeriodic, Options};
+use numerical_relativity_gpu::multi::{BlockedFluidTree, BlockedPeriodic, Copies, Options};
 use numerical_relativity_gpu::{device, Gpu};
 use std::io::Write;
 use std::time::Instant;
@@ -58,12 +60,13 @@ struct Args {
     ways: Vec<Way>,
     steps: usize,
     estimate: Option<String>,
+    copying: bool,
     commit: String,
     out: Option<String>,
 }
 
 fn args(mut given: impl Iterator<Item = String>) -> Res<Args> {
-    let mut a = Args { file: String::new(), ways: vec![Way::One, Way::Blocks(1)], steps: 3, estimate: None, commit: "unknown".into(), out: None };
+    let mut a = Args { file: String::new(), ways: vec![Way::One, Way::Blocks(1)], steps: 3, estimate: None, copying: false, commit: "unknown".into(), out: None };
     while let Some(key) = given.next() {
         let mut value = || given.next().ok_or(format!("{key} needs a value"));
         let way = |w: &str| if w == "one" { Ok(Way::One) } else { w.parse().ok().filter(|k| *k > 0).map(Way::Blocks).ok_or(format!("--ways: {w}")) };
@@ -71,6 +74,7 @@ fn args(mut given: impl Iterator<Item = String>) -> Res<Args> {
             "--ways" => a.ways = value()?.split(',').map(way).collect::<Res<_>>()?,
             "--steps" => a.steps = value()?.parse().ok().filter(|s| *s >= 2).ok_or("--steps: at least 2, since the first is not counted")?,
             "--estimate" => a.estimate = Some(value()?),
+            "--copying" => a.copying = true,
             "--commit" => a.commit = value()?,
             "--out" => a.out = Some(value()?),
             _ if !key.starts_with("--") && a.file.is_empty() => a.file = key,
@@ -206,6 +210,20 @@ impl Start {
             }
             _ => Err("a run of another kind".into()),
         }
+    }
+
+    /// A step whose copies between cards are timed, as JSON (None: not in blocks).
+    fn copying(&self, run: &mut Running, rf: &RunFile, hubble_courant: f64) -> Res<Option<String>> {
+        let begun = Instant::now();
+        let copying = match (self, run) {
+            (_, Running::StarsInBlocks(s)) => s.copying(|s| RefinedFluidStepper::step(s, rf.evolution.courant * rf.grid.spacing).map_err(|e| e.to_string()))?,
+            (Start::Universe(ev), Running::UniverseInBlocks(s, tau)) => {
+                let dt = ev.gauge.time_step(rf.evolution.courant, ev.grid.h(), hubble_courant, *tau);
+                s.copying(|s| s.step(dt, *tau))?
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(format!("{{\"seconds\": {}, \"bytes\": {}, \"messages\": {}, \"step_s\": {}}}", copying.seconds, copying.bytes, copying.messages, begun.elapsed().as_secs_f64())))
     }
 
     /// The boxes of each level.
@@ -368,11 +386,17 @@ fn run() -> Res<i32> {
             }
             let held: Vec<u64> = before.iter().zip(free(&cards)?).map(|(b, a)| b.saturating_sub(a)).take(way.cards()).collect();
             let state = end.state(&mut run)?;
+            let copying = if a.copying { start.copying(&mut run, &rf, hubble)? } else { None };
+            let said: Vec<String> = run.describe().lines().map(text).collect();
             drop(run);
             let finite = state.iter().flat_map(|x| &x.1).all(|v| v.is_finite());
             let counted = seconds[1..].iter().sum::<f64>() / (seconds.len() - 1) as f64;
             let mut line = format!("{head}, \"points\": {}, \"point_steps\": {work}, \"set_up_s\": {set_up:.3}, \"step_s\": {}, \"counted_s\": {counted}", list(&boxes.iter().map(|l| l.iter().map(|c| c.n).collect::<Vec<_>>()).collect::<Vec<_>>()), list(&seconds));
             line += &format!(", \"ns_per_point_step\": {:.3}, \"memory_driver\": {}, \"finite\": {finite}, \"digest\": \"{:016x}\"", 1e9 * counted / work as f64, list(&held), digest(&state));
+            line += &format!(", \"copies\": \"{}\", \"said\": [{}]", Copies::asked()?.name(), said.join(", "));
+            if let Some(c) = copying {
+                line += &format!(", \"copying\": {c}");
+            }
             if let Some((s, m)) = &plan {
                 line += &format!(", \"predicted_step_s\": {s}, \"memory_estimated\": {}", list(m));
             }

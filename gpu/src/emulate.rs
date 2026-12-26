@@ -69,9 +69,9 @@ pub fn open_card(ordinal: usize) -> Result<Arc<CudaContext>, DriverError> {
     Ok(Arc::new(CudaContext { stream: Arc::new(CudaStream { card: ordinal, queue: Some(Queue::new()) }) }))
 }
 
-/// Whether card `a` reaches the memory of card `b` by itself: emulated cards share the processor's.
-pub fn reach(_a: &CudaContext, _b: &CudaContext) -> bool {
-    true
+/// Whether card `a` reaches the memory of card `b` by itself: emulated cards share the processor's. `refuse`: as a driver that refuses.
+pub fn reach(_a: &CudaContext, _b: &CudaContext, refuse: bool) -> Result<(), String> {
+    if refuse { Err("the driver refused direct copies (emulated)".into()) } else { Ok(()) }
 }
 
 /// A second stream of a card, for the copies to it.

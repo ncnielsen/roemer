@@ -16,10 +16,13 @@
 //! | `--computers ADDRESS:PORT` | the blocks also on the cards of another computer, where `roemer assist` listens |
 //! | `--horizon` | after the steps, what an output of a run costs: the state read back, the horizon found, its spin (both ways) |
 //! | `--steps 3` | coarse steps; the first is not counted |
+//! | `--copying` | with several cards a further step in which every copy between them is waited for: its seconds and bytes |
 //! | `--no-parts` | without the further step in which every part is waited for |
 //! | `--estimate` | print memory and calculated times only; needs no card |
 //! | `--machine NUMBERS.toml` | with `--estimate`: calculated with these numbers (`[device] machine`), not the saved RTX 4090's |
 //! | `--commit`, `--out` | noted in the results; the file they are added to (default: printed) |
+//!
+//! How the cards copy to each other: `ROEMER_CARD_COPIES` (`numerical_relativity_gpu::multi::Copies`), noted in the results.
 //!
 //! Every layout and path gives a line `"kind": "layout"` and, per level and card, lines `"kind": "level"`. One that does not
 //! fit is refused before anything is allocated, with a line that says so. The data are two black holes at rest
@@ -41,7 +44,7 @@ use numerical_relativity_gpu::multi::layout::LevelPlan;
 use numerical_relativity_gpu::multi::machine::{Layer, Machine};
 use numerical_relativity_gpu::multi::parts::{blocked_step, loads, one_card_step, Clock, Load};
 use numerical_relativity_gpu::multi::pair::Partner;
-use numerical_relativity_gpu::multi::{memory, planner, run, BlockedTree, Options, Patience};
+use numerical_relativity_gpu::multi::{memory, planner, run, BlockedTree, Copies, Copying, Options, Patience};
 use numerical_relativity_gpu::{device, Gpu, GpuRefinedTree};
 use std::io::Write;
 use std::time::Instant;
@@ -120,6 +123,14 @@ trait Timed: RefinedStepper {
     fn cards(&self) -> Option<Vec<String>> {
         None
     }
+    /// What the run says of its cards and its plan.
+    fn said(&self) -> String {
+        String::new()
+    }
+    /// A coarse step whose copies between cards are timed (None: not in blocks).
+    fn copying(&mut self, _dt: f64, _p: &Z4cParams) -> Res<Option<Copying>> {
+        Ok(None)
+    }
     /// A coarse step, every part waited for.
     fn in_parts(&mut self, clock: &mut Clock, dt: f64, p: &Z4cParams) -> Res<()>;
 }
@@ -142,6 +153,12 @@ impl Timed for BlockedTree {
     }
     fn cards(&self) -> Option<Vec<String>> {
         Some(self.card_names())
+    }
+    fn said(&self) -> String {
+        self.describe()
+    }
+    fn copying(&mut self, dt: f64, p: &Z4cParams) -> Res<Option<Copying>> {
+        BlockedTree::copying(self, |b| b.step(dt, p, EPS).map_err(|e| e.to_string())).map(Some)
     }
     fn in_parts(&mut self, clock: &mut Clock, dt: f64, p: &Z4cParams) -> Res<()> {
         blocked_step(self, clock, dt, p, EPS)
@@ -201,6 +218,9 @@ struct Measured {
     finite: bool,
     cut: Option<(Vec<LevelPlan>, f64)>,
     cards: Option<Vec<String>>,
+    said: String,
+    /// The copies of a further step, and the seconds of all of it.
+    copying: Option<(Copying, f64)>,
     horizon: Option<Horizon>,
 }
 
@@ -250,12 +270,14 @@ fn measure<T: Timed>(make: impl FnOnce(&RefinedTree) -> Res<T>, t: &mut RefinedT
         g.download_level(l, t).map_err(e)?;
     }
     let (digest, finite) = digest(t);
-    let (mut clock, cut, names) = (None, g.cut(), g.cards());
+    let (mut clock, cut, names, said) = (None, g.cut(), g.cards(), g.said());
+    let start = Instant::now();
+    let copying = if a.copying { g.copying(dt, &p)?.map(|c| (c, start.elapsed().as_secs_f64())) } else { None };
     if parts {
         g.wait()?;
         g.in_parts(clock.insert(Clock::default()), dt, &p)?;
     }
-    Ok(Measured { set_up, steps: seconds, shift, clock, held, digest, finite, cut, cards: names, horizon })
+    Ok(Measured { set_up, steps: seconds, shift, clock, held, digest, finite, cut, cards: names, said, copying, horizon })
 }
 
 fn free(cards: &[Gpu]) -> Res<Vec<u64>> {
@@ -294,6 +316,7 @@ struct Args {
     parts: bool,
     estimate: bool,
     horizon: bool,
+    copying: bool,
     /// Where `roemer assist` listens on another computer.
     computers: Option<String>,
     machine: Option<String>,
@@ -302,7 +325,7 @@ struct Args {
 }
 
 fn args(mut given: impl Iterator<Item = String>) -> Res<Args> {
-    let mut a = Args { layout: &LAYOUTS[0], phases: Vec::new(), one: true, blocks: true, cards: 1, steps: 3, parts: true, estimate: false, horizon: false, computers: None, machine: None, commit: "unknown".into(), out: None };
+    let mut a = Args { layout: &LAYOUTS[0], phases: Vec::new(), one: true, blocks: true, cards: 1, steps: 3, parts: true, estimate: false, horizon: false, copying: false, computers: None, machine: None, commit: "unknown".into(), out: None };
     let (mut phases, mut paths) = ("all".to_string(), None);
     while let Some(key) = given.next() {
         let mut value = || given.next().ok_or(format!("{key} needs a value"));
@@ -319,6 +342,7 @@ fn args(mut given: impl Iterator<Item = String>) -> Res<Args> {
             "--no-parts" => a.parts = false,
             "--estimate" => a.estimate = true,
             "--horizon" => a.horizon = true,
+            "--copying" => a.copying = true,
             "--computers" => a.computers = Some(value()?),
             "--machine" => a.machine = Some(value()?),
             "--commit" => a.commit = value()?,
@@ -389,6 +413,10 @@ impl Results<'_> {
             whole = whole.raw("horizon", line.raw("radius", h.radius).raw("irreducible_mass", h.mass).raw("chi", h.chi).json());
         }
         whole = whole.text("digest", &format!("{:016x}", m.digest)).raw("finite", m.finite);
+        whole = whole.text("copies", Copies::asked().map_or("unknown", Copies::name)).list("said", m.said.lines().map(|l| format!("\"{}\"", l.replace(['"', '\\'], "'"))));
+        if let Some((c, step)) = &m.copying {
+            whole = whole.raw("copying", Line::default().raw("seconds", c.seconds).raw("bytes", c.bytes).raw("messages", c.messages).raw("step_s", step).json());
+        }
         if let Some((_, predicted)) = &m.cut {
             whole = whole.raw("predicted_step_s", predicted);
         }
