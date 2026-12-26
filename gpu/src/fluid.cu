@@ -170,7 +170,7 @@ __device__ __forceinline__ bool fl_momentum_capped(double rho_atm, const double*
     double s[3] = {u[1] / sg, u[2] / sg, u[3] / sg};
     double d = u[0] / sg, tau = u[4] / sg;
     if (!(d - d == 0.0 && tau - tau == 0.0 && s[0] - s[0] == 0.0 && s[1] - s[1] == 0.0 && s[2] - s[2] == 0.0)) return false;
-    if (d <= atm[ATM_THR] * rho_atm || tau <= 0.0) return false;
+    if (d <= atm[ATM_THR] * rho_atm || tau <= eos_tau_min(d)) return false;
     double su[3];
     for (int i = 0; i < 3; i++) {
         double a = -0.0;
@@ -214,7 +214,7 @@ __device__ __forceinline__ int fl_recovers_first(double rho_atm, const double* a
     *tau = u[4] / sg;
     if (!(*d - *d == 0.0 && *tau - *tau == 0.0 && s[0] - s[0] == 0.0 && s[1] - s[1] == 0.0 && s[2] - s[2] == 0.0)) return 0;
     if (*d <= atm[ATM_THR] * rho_atm) return 1;
-    if (*tau <= 0.0) return 0;
+    if (*tau <= eos_tau_min(*d)) return 0;
     double t = -0.0;
     for (int i = 0; i < 3; i++) {
         double a = -0.0;
@@ -244,7 +244,7 @@ __device__ __forceinline__ int fl_to_prim_why_t(double gamma, double rho_atm, do
     double d = u[0] / sg, tau = u[4] / sg;
     // not finite: a failed recovery (Valencia::to_prim); x − x is 0 only for finite x
     if (!(d - d == 0.0 && tau - tau == 0.0 && s[0] - s[0] == 0.0 && s[1] - s[1] == 0.0 && s[2] - s[2] == 0.0)) return 1;
-    if (d <= atm[ATM_THR] * rho_atm || tau <= 0.0) { *why = d <= atm[ATM_THR] * rho_atm ? PATH_FLOOR : PATH_TAU; fl_atm_t(gamma, rho_atm, atm_lt, q); return 0; }
+    if (d <= atm[ATM_THR] * rho_atm || tau <= eos_tau_min(d)) { *why = d <= atm[ATM_THR] * rho_atm ? PATH_FLOOR : PATH_TAU; fl_atm_t(gamma, rho_atm, atm_lt, q); return 0; }
     double su[3];
     for (int i = 0; i < 3; i++) {
         double a = -0.0;

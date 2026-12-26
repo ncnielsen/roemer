@@ -343,15 +343,16 @@ __device__ __forceinline__ int mh_palenzuela(double gamma, int cold, double alt,
     double r = s2 / (d * d);
     double s = b2 / d;
     double t = bs / (d * sqrt(d));
-    double lo = fmax(1.0 + q - s, 1.0);
+    double least = 1.0 + eos_tau_min(1.0); // Valencia::least_x
+    double lo = fmax(1.0 + q - s, least);
     double hi = 2.0 + 2.0 * q - s;
     if (hi <= lo) hi = 2.0 * lo;
     double flo = mh_pf(gamma, cold, alt, lo, d, q, r, s, t);
     double fhi = mh_pf(gamma, cold, alt, hi, d, q, r, s, t);
     int k = 0;
     while (flo * fhi > 0.0 && k < 60) {
-        if (flo > 0.0 && lo > 1.0) {
-            lo = fmax(0.5 * lo, 1.0);
+        if (flo > 0.0 && lo > least) {
+            lo = fmax(0.5 * lo, least);
             flo = mh_pf(gamma, cold, alt, lo, d, q, r, s, t);
         } else {
             hi *= 2.0;
@@ -436,7 +437,7 @@ __device__ __forceinline__ int mh_to_prim(double gamma, double rho_atm, double a
     double sg = m[MSQ];
     double s[3] = {u[1] / sg, u[2] / sg, u[3] / sg};
     double d = u[0] / sg, tau = u[4] / sg;
-    if (d <= atm[ATM_THR] * rho_atm || tau <= 0.0) { fl_atm_t(gamma, rho_atm, atm_lt0, q); *lt = atm_lt; return 0; }
+    if (d <= atm[ATM_THR] * rho_atm || tau <= eos_tau_min(d)) { fl_atm_t(gamma, rho_atm, atm_lt0, q); *lt = atm_lt; return 0; }
     double su[3];
     for (int i = 0; i < 3; i++) {
         double a = -0.0;

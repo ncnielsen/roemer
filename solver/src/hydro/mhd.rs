@@ -365,9 +365,9 @@ fn palenzuela_state(x: f64, d: f64, q: f64, r: f64, s: f64, t: f64) -> (f64, f64
 
 /// Palenzuela et al. 2015's recovery (appendix A) of x = hW from the undensitized D, τ, S² = S_i S^i, B² and B·S,
 /// with `eos_at(ρ, ε_τ)` = (ε, p): the specific energy and pressure at density ρ when τ gives ε_τ (the recovery:
-/// (ε_τ, P(ρ, ε_τ)); the cold recovery: the cold ε and p at ρ, τ not used); returns (ρ, ε, p, x). None if no root is
-/// bracketed or found.
-pub(crate) fn palenzuela(d: f64, tau: f64, s2: f64, b2: f64, bs: f64, eos_at: impl Fn(f64, f64) -> (f64, f64)) -> Option<(f64, f64, f64, f64)> {
+/// (ε_τ, P(ρ, ε_τ)); the cold recovery: the cold ε and p at ρ, τ not used) and `x_min` the least x of any state
+/// ([`Valencia::least_x`]); returns (ρ, ε, p, x). None if no root is bracketed or found.
+pub(crate) fn palenzuela(d: f64, tau: f64, s2: f64, b2: f64, bs: f64, x_min: f64, eos_at: impl Fn(f64, f64) -> (f64, f64)) -> Option<(f64, f64, f64, f64)> {
     let q = tau / d;
     let r = s2 / (d * d);
     let s = b2 / d;
@@ -378,8 +378,8 @@ pub(crate) fn palenzuela(d: f64, tau: f64, s2: f64, b2: f64, bs: f64, eos_at: im
         x - (1.0 + eps + p / rho) * w
     };
     // the bracket of their eq. A8 (written there with the inequalities reversed): x between 1 + q − s and 2 + 2q − s;
-    // the lower end at least the smallest x with Ŵ ≥ 1 that makes sense (x ≥ 1, h ≥ 1)
-    let mut lo = (1.0 + q - s).max(1.0);
+    // the lower end at least the smallest x with Ŵ ≥ 1 that makes sense (x ≥ h ≥ 1, and with bound matter below 1)
+    let mut lo = (1.0 + q - s).max(x_min);
     let mut hi = 2.0 + 2.0 * q - s;
     if hi <= lo {
         hi = 2.0 * lo;
@@ -389,8 +389,8 @@ pub(crate) fn palenzuela(d: f64, tau: f64, s2: f64, b2: f64, bs: f64, eos_at: im
     let mut k = 0;
     while flo * fhi > 0.0 && k < 60 {
         // widen (the bound is a property of physical states; truncation error can leave the root just outside)
-        if flo > 0.0 && lo > 1.0 {
-            lo = (0.5 * lo).max(1.0);
+        if flo > 0.0 && lo > x_min {
+            lo = (0.5 * lo).max(x_min);
             flo = f(lo);
         } else {
             hi *= 2.0;
@@ -408,6 +408,11 @@ pub(crate) fn palenzuela(d: f64, tau: f64, s2: f64, b2: f64, bs: f64, eos_at: im
 }
 
 impl Valencia<'_> {
+    /// The least x = hW of a state of the equation of state, 1 + ε + p/ρ > 1 + ε: one, and with a table one minus its energy shift.
+    pub(crate) fn least_x(&self) -> f64 {
+        1.0 + self.eos.tau_min(1.0)
+    }
+
     /// Conserved from primitive variables with the field `b` (B^i): Antón et al. 2006. With B = 0 the operations of
     /// [`Valencia::to_cons`] (computationally equivalent).
     pub(crate) fn to_cons_mhd(self, m: &Metric, q: &Prim5, b: &Field3) -> Cons5 {
@@ -622,7 +627,7 @@ impl Valencia<'_> {
         let s = [u[1] / m.sqrtg, u[2] / m.sqrtg, u[3] / m.sqrtg];
         let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
         let atm = [self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()];
-        if d <= self.threshold * self.rho_atm || tau <= 0.0 {
+        if d <= self.threshold * self.rho_atm || tau <= self.eos.tau_min(d) {
             return Ok((atm, atm_lt, false));
         }
         let su: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| m.gi[SYM[i][j]] * s[j]).sum());
@@ -644,7 +649,7 @@ impl Valencia<'_> {
         let p_min = self.p_min;
         // P(ρ̂, ε̂, Y_e): for a table T from ε̂ by its inversion, then p (Palenzuela et al. read Y_e = D Y_e / D
         // before the solve and hold it fixed)
-        let solved = palenzuela(d, tau, s2, b2, bs, |rho, eps| (eps, eos.pressure_y(rho, eps, ye)));
+        let solved = palenzuela(d, tau, s2, b2, bs, self.least_x(), |rho, eps| (eps, eos.pressure_y(rho, eps, ye)));
         let (rho, p, x, lt) = match solved {
             Some((rho, eps, p, x)) if p > 0.0 && (eps >= 0.0 || !matches!(eos, Eos::GammaLaw(_))) => {
                 let lt = match tab {
@@ -664,7 +669,7 @@ impl Valencia<'_> {
                     // hydrodynamic cold recovery takes (the atmosphere's 10⁻⁶ for the Γ-law, the cold curve's; for a
                     // table the atmosphere's temperature at the cell's Y_e)
                     let cold = |rho: f64, _eps: f64| (eos.cold_recovery_eps_lt(rho, ye, atm_lt), eos.cold_recovery_pressure_lt(rho, ye, atm_lt));
-                    match palenzuela(d, tau, s2, b2, bs, cold) {
+                    match palenzuela(d, tau, s2, b2, bs, self.least_x(), cold) {
                         Some((rho, _, p, x)) => (rho, p, x, atm_lt),
                         None => return Err(format!("con2prim (magnetised, cold) at D = {d:e}")),
                     }

@@ -450,6 +450,18 @@ impl Eos {
         }
     }
 
+    /// The lowest energy τ a cell of conserved density `d` can have (the kernels' `eos_tau_min`, the same operations): at or below it
+    /// there is no state of this EOS. Zero where ε ≥ 0. In a nuclear table bound matter has ε < 0, down to −s with s the table's energy
+    /// shift, so cold matter at rest has τ = ρ ε < 0; from ε > −s follows τ + s D ≥ ρ W (W − 1)(1 − s) + p (W² − 1) ≥ 0. (s at
+    /// most 1: τ + D, the cell's whole energy, is positive.)
+    #[inline]
+    pub(crate) fn tau_min(&self, d: f64) -> f64 {
+        match self {
+            Eos::Tabulated(t) => -t.table.shift().min(1.0) * d,
+            _ => 0.0,
+        }
+    }
+
     /// Whether this is a tabulated EOS (the fluid then evolves D Y_e).
     pub fn is_tabulated(&self) -> bool {
         matches!(self, Eos::Tabulated(_))

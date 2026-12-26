@@ -272,6 +272,11 @@ EOS_FN double eos_tb_y_of_eps(double rho, double eps, double ye) {
     return eos_tb_invert(EOS_Q_LNE, eos_tb_lnpos(rho), ye, eos_tb_lnpos(eps + EOS_TB[12]));
 }
 
+// Eos::tau_min: the lowest τ a cell of conserved density d can have, 0 except with a table: −s d, s its energy shift (at most 1)
+EOS_FN double eos_tau_min(double d) {
+    return EOS_TAB[0] == 2.0 ? -(EOS_TB[12] < 1.0 ? EOS_TB[12] : 1.0) * d : 0.0;
+}
+
 // Table::lt_recovered: y = ln T of a recovered cell from ε = (τ + D + p) ρ/D² − 1 − p/ρ
 EOS_FN double eos_tb_lt_recovered(double d, double tau, double rho, double p, double ye) {
     double eps = (tau + d + p) * rho / (d * d) - 1.0 - p / rho;

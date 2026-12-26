@@ -874,6 +874,18 @@ pub fn synthetic(m: model::IdealModel, n: [usize; 3], t_cold: f64) -> Table {
     .expect("a valid synthetic table")
 }
 
+/// [`synthetic`] with bound matter, as in a nuclear table: ε lowered by the constant `bind`, the energy shift just above it. A constant in ε
+/// changes neither the pressure nor the first law, so the matter is the same and only the zero of its energy differs.
+#[cfg(test)]
+pub fn bound(m: model::IdealModel, n: [usize; 3], t_cold: f64, bind: f64) -> Table {
+    let axes = [((1e-14f64).ln(), (1e-2f64).ln(), n[0]), ((1e-3f64).ln(), (100f64).ln(), n[1]), (0.01, 0.6, n[2])];
+    Table::from_fn(axes, bind + 1e-6, t_cold, "synthetic, bound", |rho, t, ye| {
+        let ((p, eps), (chi, kappa)) = (m.p_eps(rho, t, ye), m.chi_kappa(rho, t, ye));
+        NodeValues { p, eps: eps - bind, chi, kappa, mu_nu: m.mu_nu(rho, ye) }
+    })
+    .expect("a valid synthetic table")
+}
+
 /// A synthetic table of the ideal gas p = (Γ − 1) ρ ε with ε = a T e^{Y_e} (T in MeV): ln p and ln ε are linear in
 /// (ln ρ, ln T, Y_e), so the trilinear interpolation of both is exact (to round-off) and the table must reproduce
 /// the Γ-law EOS of [`crate::hydro::eos::GammaLaw`]. ρ from 10⁻¹⁴ to 10⁻², T from 10⁻³ to 100 MeV, Y_e from 0.01 to 0.6.

@@ -53,6 +53,13 @@ All notable changes are recorded here. The format follows
   - *What to do with older runs:* empty rows after a horizon had been found do not mean that it was gone. If the last radius times 1.3 plus three cells is more than the box's half-width, that is the reason: repeat the run,
     continue it from a checkpoint that was kept, or give the observer a coarser `level`.
   - *Library:* `search_horizon`, `search_horizon_from` and `search_common_horizon` return the reason (`NoHorizon`) where `find_horizon` and the others return `None`.
+- **Breaking: with a nuclear table, cold matter is no longer deleted.** A cell whose energy τ was zero or below was taken for one without matter and set to the atmosphere, whatever its density. In a nuclear table bound
+  matter has a negative specific energy, so cold matter at rest has a negative τ. In a test with a star at rest and a table whose energies lie 8.4 MeV per baryon lower (as for iron), 2.7 % of the star was gone after
+  the first step and 3.4 % by t = 5. The rest-mass budget counted it under `tau_nonpositive`.
+  - *Now:* the limit is the lowest energy a state of the equation of state can have: −s D with a table (s is its energy shift), 0 for every other equation of state. The same on the processor and on cards, with
+    and without a magnetic field, and where ghost cells are checked. The recovery with a magnetic field also looks for enthalpies below 1 now, which bound matter has.
+  - *What changes:* runs with a table in which matter has a negative specific energy. Every other run stays the same to the last bit.
+  - *What to do with older runs:* read `tau_nonpositive` in the series `fluid_interventions`. If the mass there matters, repeat the run.
 - **Kernels count in 64 bits on Windows too.** The kernels used the type `long`, which has 64 bits in a program built on Linux and 32 on Windows. There a list of 64-bit positions handed over by the program would be
   read as twice as many halves, without an error. Runs with `formulation = "gh"` or `"sgb"` take such lists. This follows from the compiler's documentation and from a test on Linux with a 32-bit type; it was not seen on a Windows computer.
   All kernels use `long long` now, and a test reads every kernel program for integers whose width depends on the system.

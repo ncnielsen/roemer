@@ -1563,6 +1563,45 @@ fn gpu_refined_table_star_matches_cpu() {
     }
 }
 
+/// GF17 and GF21 with bound matter ([`crate::eos::tests::bound_eos`]: τ < 0 in the star's cold layers), without and with a magnetic field:
+/// every value is computationally equivalent to the processor's, and no cell is reset for its energy.
+#[test]
+fn gpu_star_of_bound_matter_matches_cpu() {
+    if !gpu_available() {
+        println!("star of bound matter skipped: no GPU device");
+        return;
+    }
+    let eos = crate::eos::tests::bound_eos();
+    let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
+    let (o, pc) = ([0.0; 3], tov.at([0.0; 3]).1[4]);
+    let boxes = vec![vec![(25, 0.7, o)], vec![(25, 0.35, o)]];
+    for field in [false, true] {
+        let make = || {
+            let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(eos, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, false).unwrap();
+            if field {
+                f.enable_mhd(numerical_relativity::hydro::mhd::MhdParams::new(1.5 / 0.175), star_field(pc, 4.0)).unwrap();
+            }
+            f
+        };
+        let (mut cpu, mut mirror) = (make(), make());
+        let negative = cpu.fluids.iter().flatten().flat_map(|f| f.u.iter().zip(&f.q)).filter(|(u, q)| u[4] < 0.0 && q[0] > 1e-8).count();
+        let m0 = cpu.rest_mass();
+        let mut gpu = GpuFluidTree::new(&mirror).unwrap();
+        let mut total = 0;
+        for step in 0..2 {
+            cpu.step(0.175).unwrap();
+            gpu.step(0.175).unwrap();
+            total = match field {
+                true => assert_equal_mhd(&format!("bound matter with a field, step {step}"), &cpu, &gpu, &mut mirror),
+                false => assert_equal(&format!("bound matter, step {step}"), &cpu, &gpu, &mut mirror),
+            };
+        }
+        let change = mirror.rest_mass() / m0 - 1.0;
+        println!("star of bound matter, field {field}: {negative} cells with tau < 0; 0 of {total} values differ; rest mass change {change:.1e}");
+        assert!(negative > 500 && change.abs() < 1e-4, "{negative}, {change:e}");
+    }
+}
+
 /// GR23 (roadmap 0.10): Y_e advected across the edge of a refined box (flat space, the synthetic ideal-gas table of
 /// `numerical_relativity::hydro::eos::tabulated::ideal_gas`, a blob with Y_e up to 0.45 in a background of 0.1, WENO-Z and
 /// HLLC on one pass, MC and HLLE on the other), with refluxing: every value, D Y_e, Y_e and T included, equals the
