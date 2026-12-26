@@ -1,6 +1,6 @@
 # Run-file format 4: the design
 
-26 December 2026, branch `plan/run-file-format-4`. **A proposal on paper: no code and no run file was changed.** Nothing here is decided until the Author says so.
+26 December 2026, branch `plan/run-file-format-4`. **Accepted by the Author on 26 December 2026 (D123), with the recommendations of section 8.** A design on paper: no code and no run file was changed. It is built after 0.16 is out.
 
 It belongs to step 1 of `plan_rebuild_0.17.md` (D118, D119) and starts from the table for format 4 in `plan_stable_interface.md`, section 2.2 (D65).
 IDs such as RUNL-7 are those of the review of 25 December (branch `review/rewrite-2026-12-25`).
@@ -1175,6 +1175,8 @@ Sizes as in `plan_stable_interface.md`: S up to 5 minutes of writing by an agent
 This is a format that can stay. It is no promise that nothing will change: moving excision and the options on trial may still ask for something.
 
 ## 8. Questions for the Author
+
+All three are decided as recommended (D123).
 
 **1. What happens to a file when a default changes in a later version?**
 - (a) The file names the version whose defaults it uses, and keeps them (4.3).
