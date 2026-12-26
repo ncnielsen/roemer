@@ -185,8 +185,8 @@ EOS_FN double lk_advance(double u, double f, double dt) { return (f < 0.0 && u >
 // neutrinos::opacities: κ of every cell from its primitives, Y_e, ln T and optical depths (6 per cell)
 extern "C" __global__ void lk_kappa(const double* __restrict__ q, const double* __restrict__ ye, const double* __restrict__ lt, const double* __restrict__ tau,
                                     double* __restrict__ kap, BRICK int nc, const double* __restrict__ lp) {
-    long ncells = FC_STORED(nc);
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long ncells = FC_STORED(nc);
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     int c[3] = FC_COORDS(p, nc);
     if (!FC_NEAR(c, 1)) return;
@@ -200,8 +200,8 @@ extern "C" __global__ void lk_kappa(const double* __restrict__ q, const double* 
 // τ_neighbour + h [½(γ_aa + γ_aa,neighbour)]^½ ½(κ + κ_neighbour); the ghost cells copied
 extern "C" __global__ void lk_sweep(const double* __restrict__ tau, const double* __restrict__ kap, const double* __restrict__ met, double* __restrict__ out,
                                     BRICK int nc, double h, int ghost) {
-    long ncells = FC_STORED(nc);
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long ncells = FC_STORED(nc);
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     int c[3] = FC_COORDS(p, nc);
     bool active = true;
@@ -210,14 +210,14 @@ extern "C" __global__ void lk_sweep(const double* __restrict__ tau, const double
         for (int j = 0; j < LK_NTAU; j++) out[p * LK_NTAU + j] = tau[p * LK_NTAU + j];
         return;
     }
-    long st[3] = FC_STRIDES(nc);
+    long long st[3] = FC_STRIDES(nc);
     const int gi[3] = {0, 3, 5};
     double best[LK_NTAU];
     for (int j = 0; j < LK_NTAU; j++) best[j] = EOS_DOUBLE(0x7ff0000000000000LL);
     for (int a = 0; a < 3; a++) {
         double gc = met[p * MSZ + MG + gi[a]];
         for (int sd = 0; sd < 2; sd++) {
-            long nb = sd == 0 ? p - st[a] : p + st[a];
+            long long nb = sd == 0 ? p - st[a] : p + st[a];
             double ds = h * sqrt(0.5 * (gc + met[nb * MSZ + MG + gi[a]]));
             for (int j = 0; j < LK_NTAU; j++) {
                 double cand = tau[nb * LK_NTAU + j] + ds * (0.5 * (kap[p * LK_NTAU + j] + kap[nb * LK_NTAU + j]));
@@ -234,8 +234,8 @@ extern "C" __global__ void lk_source(double* __restrict__ u, double* __restrict_
                                      const double* __restrict__ lt, const double* __restrict__ tau, const double* __restrict__ met, BRICK int nc, double h,
                                      double ox, double oy, double oz, const double* __restrict__ fp, const double* __restrict__ lp, double dt, int ghost,
                                      const double* __restrict__ bc, int mag) {
-    long ncells = FC_STORED(nc);
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long ncells = FC_STORED(nc);
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells || !FC_OWNED(p)) return;
     int c[3] = FC_COORDS(p, nc);
     bool active = true;

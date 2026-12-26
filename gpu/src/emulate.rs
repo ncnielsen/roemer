@@ -331,12 +331,12 @@ fn translate(src: &str, names: &[&str]) -> String {
         s += &format!(
             r#"
 extern "C" void nr_launch_{name}(void** a, unsigned gx, unsigned gy, unsigned gz, unsigned bx, unsigned by, unsigned bz) {{
-    long blocks = (long)gx * gy * gz;
+    long long blocks = (long long)gx * gy * gz;
     #pragma omp parallel for schedule(dynamic, 16) num_threads(nr_threads())
-    for (long b = 0; b < blocks; b++) {{
+    for (long long b = 0; b < blocks; b++) {{
         gridDim = nr_dim3{{gx, gy, gz}};
         blockDim = nr_dim3{{bx, by, bz}};
-        blockIdx = nr_dim3{{(unsigned)(b % gx), (unsigned)((b / gx) % gy), (unsigned)(b / ((long)gx * gy))}};
+        blockIdx = nr_dim3{{(unsigned)(b % gx), (unsigned)((b / gx) % gy), (unsigned)(b / ((long long)gx * gy))}};
         for (unsigned t = 0; t < bx * by * bz; t++) {{
             threadIdx = nr_dim3{{t % bx, (t / bx) % by, t / (bx * by)}};
             {name}({});
@@ -877,13 +877,13 @@ mod tests {
     /// The kernels' parameter lists are read as the launchers need them.
     #[test]
     fn kernel_signatures() {
-        let k = super::kernels("extern \"C\" __global__ void f(const double* __restrict__ u, double* r, int n, long len) { if (n) {} }");
-        assert_eq!(k, vec![("f".to_string(), vec!["const double*".to_string(), "double*".to_string(), "int".to_string(), "long".to_string()])]);
+        let k = super::kernels("extern \"C\" __global__ void f(const double* __restrict__ u, double* r, int n, long long len) { if (n) {} }");
+        assert_eq!(k, vec![("f".to_string(), vec!["const double*".to_string(), "double*".to_string(), "int".to_string(), "long long".to_string()])]);
     }
 
     use super::*;
 
-    const ADD: &str = "extern \"C\" __global__ void add(double* a, const double* b, int n) { long i = (long)blockIdx.x * blockDim.x + threadIdx.x; if (i < n) a[i] += b[i]; }";
+    const ADD: &str = "extern \"C\" __global__ void add(double* a, const double* b, int n) { long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x; if (i < n) a[i] += b[i]; }";
 
     fn cards(k: usize) -> Vec<Arc<CudaContext>> {
         (0..k).map(|i| open_card(i).unwrap()).collect()
