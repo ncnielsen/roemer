@@ -186,5 +186,6 @@ there are not physical; use a table that reaches lower Y_e.
   primitive recovery failed near t = 50. It was not a refinement effect (the same free streaming was present on one
   level, which only survived longer); with the limits apart both runs reach t = 60.
 - Luminosities are not redshifted to infinity; the flux through a sphere is taken from the cell containing each
-  quadrature node (no interpolation).
+  quadrature node (no interpolation). With the default of 16 rings this is good to about 0.4 % on a smooth flux and to
+  about 2 % on one with short waves of 10 %; with `n_theta = 48` to about 0.1 %.
 

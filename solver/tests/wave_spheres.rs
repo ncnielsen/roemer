@@ -110,16 +110,43 @@ fn run(text: &str, name: &str, dir: &Path, stop: Option<usize>) -> (RunOutput, V
     (RunOutput::read(&dir.join(format!("{name}.h5"))).unwrap_or_default(), lines)
 }
 
-/// Few rings given: said by `roemer check` and at the run's start, for both observers, and not for a horizon or for 48.
+/// Few rings given: said by `roemer check` and at the run's start, for each observer, and not for 48.
 #[test]
 fn few_rings_are_warned_of_before_the_run() {
-    let text = hole(0.053, "[[observe]]\nkind = \"waves\"\nevery = 0.25\nn_theta = 12\n[[observe]]\nkind = \"psi4\"\nevery = 0.25\nn_theta = 47\n[[observe]]\nkind = \"waves\"\nevery = 0.25\nn_theta = 48\n[[observe]]\nkind = \"adm\"\nevery = 0.25\nn_theta = 12\n");
+    let text = hole(0.053, "[[observe]]\nkind = \"waves\"\nevery = 0.25\nn_theta = 12\n[[observe]]\nkind = \"psi4\"\nevery = 0.25\nn_theta = 47\n[[observe]]\nkind = \"waves\"\nevery = 0.25\nn_theta = 48\n[[observe]]\nkind = \"adm\"\nevery = 0.25\nn_theta = 16\n[[observe]]\nkind = \"adm\"\nevery = 0.25\n");
     let few = |l: &[String]| l.iter().filter(|w| w.contains("rings are few")).cloned().collect::<Vec<_>>();
     let said = few(&parse(&text).unwrap().warnings());
     println!("{said:#?}");
-    assert!(said.len() == 2 && said[0].contains("[[observe 1]] waves: n_theta = 12") && said[1].contains("[[observe 2]] psi4: n_theta = 47"));
+    assert!(said.len() == 3 && said[0].contains("[[observe 1]] waves: n_theta = 12") && said[1].contains("[[observe 2]] psi4: n_theta = 47"));
+    assert!(said[2].contains("[[observe 4]] adm: n_theta = 16") && said[2].contains("make J_z wrong"));
     let dir = scratch("few");
-    assert_eq!(few(&run(&text, "few", &dir, Some(1)).1).len(), 2);
+    assert_eq!(few(&run(&text, "few", &dir, Some(1)).1).len(), 3);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// J_z and the mass on short waves in the fields: 16 rings, the default of `adm` before 0.16, take them in, 48 do not. And the sphere of
+/// `adm` has 48 rings where none are given.
+#[test]
+fn sixteen_rings_misread_the_angular_momentum() {
+    let (n, ws) = (65, plane_waves(5.0));
+    let mut z = Z4cGrid::new(n, 1.0, Z4cBoundary::Sommerfeld);
+    z.fill_from_adm(|x| {
+        let (h, k) = waves(&ws, 1e-6, false, x);
+        ([1.0 + h[0], h[1], h[2], 1.0 + h[3], h[4], 1.0 + h[5]], k, 1.0, [0.0; 3])
+    });
+    let read = |rings: usize| [z.adm_angular_momentum_z(25.6, rings), z.adm_mass(25.6, rings)];
+    let want = read(128);
+    let [few, enough] = [16, RINGS].map(|r| { let v = read(r); [(v[0] - want[0]).abs(), (v[1] - want[1]).abs()] });
+    println!("errors of J_z and M: {few:?} with 16 rings, {enough:?} with {RINGS}");
+    assert!(few[0] > 20.0 * enough[0], "{few:?} {enough:?}");
+
+    let dir = scratch("adm");
+    let text = |keys: &str| hole(0.353, &format!("[[observe]]\nkind = \"adm\"\nevery = 0.0625\nradius = 2.4\n{keys}"));
+    let [own, given, old] = ["", "n_theta = 48\n", "n_theta = 16\n"].map(|k| run(&text(k), "adm", &dir.join(format!("r{}", k.len() + k.matches("16").count())), None).0);
+    let rows = |o: &RunOutput| o.series("adm").unwrap().rows.clone();
+    assert_eq!([&own, &given, &old].map(|o| o.attr("adm_rings").map(str::to_string)), ["48", "48", "16"].map(|v| Some(v.to_string())));
+    assert_eq!(rows(&own), rows(&given));
+    assert_ne!(rows(&own), rows(&old));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

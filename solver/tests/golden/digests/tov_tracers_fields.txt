@@ -1,11 +1,11 @@
 # golden digests of case tov_tracers_fields (solver/tests/golden/mod.rs); summary lines are not compared
-output b0103eb5130beb73b2cda8e37df57240c2e45f793af7a927f246b5f262bcb303
+output 3b9b89af29801b79894eecc00bc43766b0827094e07162ddc5ecd6dba800fe98
 files aa7db62fcb4510cf1e4beb56614278786b2db489ce46344b582f78362c840e65
 result completed
 # attr result = completed to t = 1
 # attr star = TOV K = 100, Gamma = 2, rho_c = 0.00128: M = 1.400160, R = 9.5856 (areal), coupled to Z4c
 # attr tracers_tracers = 8 tracers placed by rest mass, 1.881328e-1 each; Heun every 1 step(s), trilinear interpolation; unbo
-# series adm: 3 rows x 3 columns; last row (first 6) 1.000000e0 1.489790e0 -1.319182e-16
+# series adm: 3 rows x 3 columns; last row (first 6) 1.000000e0 1.488551e0 -1.269188e-16
 # series constraints: 3 rows x 3 columns; last row (first 6) 1.000000e0 9.972909e-5 1.600821e-4
 # series fields: 3 rows x 2 columns; last row (first 6) 1.000000e0 1.000000e0
 # series fields_blocks: 3 rows x 10 columns; last row (first 6) 2.000000e0 1.000000e0 1.000000e0 -1.000000e1 -1.000000e1 -1.000000e1

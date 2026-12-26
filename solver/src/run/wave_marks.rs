@@ -1,5 +1,5 @@
-//! What a run says of the spheres on which it reads waves (observers `waves`, `psi4` and `cce_worldtube`): too few rings given, said before the
-//! run ([`expected`]), and (not for `cce_worldtube`) a large part of Ψ₄ in orders the modes leave out, said while it runs ([`look_at`]):
+//! What a run says of the spheres on which it reads waves (observers `waves`, `psi4` and `cce_worldtube`) and the integrals of `adm`: too few
+//! rings given, said before the run ([`expected`]), and (for `waves` and `psi4`) a large part of Ψ₄ in orders the modes leave out, said while it runs ([`look_at`]):
 //! once in the log, and in the attribute `<series>_short_waves` of the output, which counts the rows
 //! ([`super::horizon_marks::Marks`]).
 //!
@@ -8,7 +8,7 @@
 
 use super::horizon_marks::mark;
 use super::observer::ObserveCx;
-use super::runfile::RunFile;
+use super::runfile::{ObserveSpec, RunFile};
 use crate::analysis::sphere::SphereQuadrature;
 use crate::analysis::waveforms::RINGS;
 
@@ -31,6 +31,12 @@ pub(crate) fn rings(cx: &mut ObserveCx, given: Option<usize>, default: usize, be
     n
 }
 
+/// The rings of the sphere of an `adm` observer: [`RINGS`] where none are given (16 before 0.16). The integrands are smooth far
+/// away, and a few rings hold them; the others are there for short waves, which J_z above all would otherwise take in.
+pub(crate) fn adm_rings(cx: &mut ObserveCx, o: &ObserveSpec) -> usize {
+    rings(cx, o.integer("n_theta"), RINGS, 16)
+}
+
 /// Keep the number of rings in the attribute `<series>_rings`; where rows were written before there was one, the log
 /// says that few rings stay few.
 pub(crate) fn keep(cx: &mut ObserveCx, rings: usize) {
@@ -40,7 +46,8 @@ pub(crate) fn keep(cx: &mut ObserveCx, rings: usize) {
     }
     cx.out.set_attr(&name, &rings.to_string());
     if rings < RINGS && cx.out.series(cx.series).is_some_and(|s| !s.rows.is_empty()) {
-        cx.shared.notes.push(format!("warning: observer {}: this run was begun with {rings} rings on its spheres and goes on with them, so that its rows are read in one way. They are few: short waves in the fields are partly taken for the modes. A run started anew takes {RINGS}", cx.series));
+        let what = if cx.series.starts_with("adm") { "make J_z wrong" } else { "are partly taken for the modes" };
+        cx.shared.notes.push(format!("warning: observer {}: this run was begun with {rings} rings on its spheres and goes on with them, so that its rows are read in one way. They are few: short waves in the fields {what}. A run started anew takes {RINGS}", cx.series));
     }
 }
 
@@ -77,16 +84,17 @@ pub(crate) fn look_at(cx: &mut ObserveCx, spheres: &[Carried], rings: usize, l_m
     cx.shared.notes.push(format!("warning: observer {series}: on the sphere of radius {radius} Psi4 in orders above l = {l_max} is {:.0} % (rms) of the largest Psi4 there so far. {so}. The output's attribute {series}_short_waves counts such rows", 100.0 * part));
 }
 
-/// The `waves`, `psi4` and `cce_worldtube` observers with fewer rings given than [`RINGS`].
+/// The `waves`, `psi4`, `cce_worldtube` and `adm` observers with fewer rings given than [`RINGS`].
 pub(crate) fn expected(rf: &RunFile) -> Vec<String> {
-    let few = rf.observe.iter().enumerate().filter(|(_, o)| matches!(o.kind.as_str(), "waves" | "psi4" | "cce_worldtube"));
+    let few = rf.observe.iter().enumerate().filter(|(_, o)| matches!(o.kind.as_str(), "waves" | "psi4" | "cce_worldtube" | "adm"));
     few.filter_map(|(i, o)| {
         let n = o.integer("n_theta").filter(|&n| n < RINGS)?;
-        Some(format!(
-            "warning: [[observe {}]] {}: n_theta = {n} rings are few: short waves in the fields are then taken for low modes (in our tests the modes were wrong by up to 14 % of the short waves with 12 rings, by less than 0.1 % with {RINGS}). Give n_theta = {RINGS} or leave the key out",
-            i + 1,
-            o.kind
-        ))
+        let what = if o.kind == "adm" {
+            format!("short waves in the fields then make J_z wrong (in our tests its error with 16 rings was 30 to 1000 times that with {RINGS}; the mass hardly changed)")
+        } else {
+            format!("short waves in the fields are then taken for low modes (in our tests the modes were wrong by up to 14 % of the short waves with 12 rings, by less than 0.1 % with {RINGS})")
+        };
+        Some(format!("warning: [[observe {}]] {}: n_theta = {n} rings are few: {what}. Give n_theta = {RINGS} or leave the key out", i + 1, o.kind))
     })
     .collect()
 }
