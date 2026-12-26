@@ -1,0 +1,11 @@
+gt_xx minus the exact slice, in 1e-6. mean: root mean square of the smooth part over the outputs from 9M to 21M
+run           4-20M |   1.13-2      2-4      4-8     8-12    12-20    20-48 | largest from 4M to 20M at 10.5M, 21M | largest from the horizon to 48M at 21M
+Roemer        7.538 |   18.967   11.959    8.730    6.341    6.684    4.742 |    18.99    31.00 |    36.53   (9 outputs)
+          at the start, largest from the horizon to 48M: 3.01e-07
+T2c           9.260 |   19.168   16.854   12.606    7.489    4.046    2.373 |    13.31    18.23 |    25.48   (9 outputs)
+          at the start, largest from the horizon to 48M: 6.22e-09
+T2            3.102 |   11.626    6.731    4.234    2.125    1.731    1.285 |     6.31     9.29 |    16.37   (9 outputs)
+          at the start, largest from the horizon to 48M: 6.22e-09
+Roemer over the others: T2c 0.81  T2 2.43
+T2c over the others: Roemer 1.23  T2 2.98
+T2 over the others: Roemer 0.41  T2c 0.34

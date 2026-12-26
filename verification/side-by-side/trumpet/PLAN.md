@@ -108,3 +108,41 @@ Mean error of the smooth part, 4M to 20M, nine outputs from 9M to 21M, in 10⁻�
 ## 10. After T3, 26 December, 11:20 (T2c, T2 not run yet)
 T3, the same small step on all levels, 5th order at the joins: mean **6.24** against 6.29 of T1, a ratio of **0.99**. By the rule (at most a third) **the join in time is not the cause in their code**; it makes no difference there that counts. The prediction (changes less than a third) is met.
 T3 takes on the outermost level a step 64 times smaller than T1; the finest level keeps its step. So the larger steps of the coarser levels add nothing that counts. (The log entry of 11:20 said that the whole error comes from space. That is too much: the finest level's own step was not varied.)
+
+## 11. All runs, and the judgement, 26 December, 13:45
+Mean error of the smooth part from 4M to 20M, in 10⁻⁶ (`results/M10.txt`, `results/M21.txt`):
+
+| | Seven boxes, M/10.7 | Eight boxes, M/21.3 |
+|---|---|---|
+| Roemer | 7.73 | 7.54 |
+| Toolkit, cubic at the joins (T1c, T2c) | 12.37 | 9.26 |
+| Toolkit, 5th order at the joins (T1, T2) | 6.29 | 3.10 |
+| Toolkit, 5th order, equal steps (T3) | 6.24 | – |
+
+![The error by distance from the hole](results/trumpet.png)
+
+**The slow error is the method's**, by the rule: with the joins made as in Roemer, theirs is 1.60 and 1.23 times ours (at least a half asked for). *Ours* is excluded.
+**The join in time is not the cause in their code** (0.99). **The order at the joins is not *the* cause at M/10.7**, where the rule is read (0.51, a third asked for); at M/21.3 it leaves 0.34. It is the largest effect that any setting had in their code. In Roemer six points left 0.89 on the coarse grid.
+Roemer's partner on the finer grid too is the check's own run: all 405 600 numbers at 21M are the same.
+The eighth box refines only the hole: from 3M outwards both grids have the same spacing, so little change was to be expected there.
+
+**Predictions:** T1c and T2c at least half of ours: right. T3 less than a third of change: right. T1 above 0.75 of T1c: wrong.
+
+### Where and when the two part (D121; looked at after the judgement, no rule existed for it)
+**In the first coarsest step, near the ends of the boxes.** At t = 1.5M (`results/first_step.txt`, `tools/first_step.py`), the largest error in 10⁻⁶ from the 20th point to the end; ours has 32 points to a side:
+
+| Spacing of the box | Roemer | at point | Toolkit, cubic | Ratio | Toolkit, 5th order |
+|---|---|---|---|---|---|
+| 0.1875 | 19.9 | 24 | 3.0 | 7 | 1.5 |
+| 0.375 | 13.0 | 26 | 1.7 | 7 | 0.9 |
+| 0.75 | 8.9 | 28 | 1.1 | 8 | 0.2 |
+| 1.5 | 4.85 | 29 | 0.21 | 23 | 0.04 |
+| 3.0 | 1.83 | 29 | 0.13 | 14 | 0.01 |
+| 6.0, the outer edge | 2.13 | 29 to 32 | 0.00 | – | 0.00 |
+
+- The two start equal to 3·10⁻⁷. After one coarsest step ours has a spike near the end of each of these boxes, three points inside on the large ones, farther in on the small ones, which have taken more steps. Farther from the ends of the boxes of 0.375 and more the two agree to about 0.1.
+- At the outer edge the last four points of ours are off by 2, theirs by nothing.
+- Later both errors move and mix, and theirs with the cubic grows above ours from 2M to 12M. From 12M outwards ours stays larger: on the finer grid 1.7 times from 12M to 20M, 2.0 times from 20M to 48M.
+
+**What this gives for a search** (D121, points 3 and 5): the place is the band at the end of a box and the time is the first coarsest step. What of ours is different there is not known. **Not shown:** that the spike at the start makes the slow error later; the Toolkit has the slow error with a much smaller spike.
+**Not concluded either:** that 5th order would help Roemer as it helps the Toolkit.
