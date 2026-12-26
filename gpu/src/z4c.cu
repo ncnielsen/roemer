@@ -46,11 +46,11 @@ __device__ void full6(const double* s, double* m) {
 }
 
 // ---- stencils (q = f*npts + p, s = point stride of the axis) ----
-__device__ __forceinline__ double d1(const double* u, long q, long s, double h) {
+__device__ __forceinline__ double d1(const double* u, long long q, long long s, double h) {
     return (-u[q + 2 * s] + 8.0 * u[q + s] - 8.0 * u[q - s] + u[q - 2 * s]) / (12.0 * h);
 }
 
-__device__ double d2(const double* u, long q, long sa, long sb, double h) {
+__device__ double d2(const double* u, long long q, long long sa, long long sb, double h) {
     double h2 = h * h;
     if (sa == sb)
         return (-u[q + 2 * sa] + 16.0 * u[q + sa] - 30.0 * u[q] + 16.0 * u[q - sa] - u[q - 2 * sa]) / (12.0 * h2);
@@ -58,7 +58,7 @@ __device__ double d2(const double* u, long q, long sa, long sb, double h) {
     double s = 0.0;
     for (int i = 0; i < 5; i++) {
         if (w[i] == 0.0) continue;
-        long bi = q + (i - 2) * sa;
+        long long bi = q + (i - 2) * sa;
         for (int j = 0; j < 5; j++) {
             if (w[j] == 0.0) continue;
             s += w[i] * w[j] * u[bi + (j - 2) * sb];
@@ -67,7 +67,7 @@ __device__ double d2(const double* u, long q, long sa, long sb, double h) {
     return s / (144.0 * h2);
 }
 
-__device__ __forceinline__ double advect_upwind4(const double* u, long q, long s, double beta, double h) {
+__device__ __forceinline__ double advect_upwind4(const double* u, long long q, long long s, double beta, double h) {
     double d;
     if (beta >= 0.0)
         d = (-3.0 * u[q - s] - 10.0 * u[q] + 18.0 * u[q + s] - 6.0 * u[q + 2 * s] + u[q + 3 * s]) / (12.0 * h);
@@ -656,14 +656,14 @@ __device__ void matter_radiative(int f, double* asym, double* speed);
 // grid instead, and x0 and nxl are both that brick.
 #ifndef Z4C_BLOCKS
 #define Stored int
-#define STORED_POINTS(nxl, n) ((long)nxl * n * n)
-#define STORED_INDEX(ix, iy, iz, x0, n) (((long)(ix - x0) * n + iy) * n + iz)
-#define STORED_STRIDES(x0, n) {(long)n * n, (long)n, 1}
+#define STORED_POINTS(nxl, n) ((long long)nxl * n * n)
+#define STORED_INDEX(ix, iy, iz, x0, n) (((long long)(ix - x0) * n + iy) * n + iz)
+#define STORED_STRIDES(x0, n) {(long long)n * n, (long long)n, 1}
 #else
 struct Stored { int x, y, z, nx, ny, nz; };  // its first point and its size
-#define STORED_POINTS(b, n) ((long)b.nx * b.ny * b.nz)
-#define STORED_INDEX(ix, iy, iz, b, n) (((long)((ix) - b.x) * b.ny + ((iy) - b.y)) * b.nz + ((iz) - b.z))
-#define STORED_STRIDES(b, n) {(long)b.ny * b.nz, (long)b.nz, 1}
+#define STORED_POINTS(b, n) ((long long)b.nx * b.ny * b.nz)
+#define STORED_INDEX(ix, iy, iz, b, n) (((long long)((ix) - b.x) * b.ny + ((iy) - b.y)) * b.nz + ((iz) - b.z))
+#define STORED_STRIDES(b, n) {(long long)b.ny * b.nz, (long long)b.nz, 1}
 #endif
 // DissipationWeight::at of the flag word `harmonic` (z4c_rhs) at a point with this χ: 1, or √χ, and 0 where χ is not positive
 __device__ __forceinline__ double ko_weight(int harmonic, double chi) {
@@ -677,10 +677,10 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
                               int n, Stored x0, Stored nxl, int nf, double h, double eps_ko, double ko_shift,
                               double kappa1, double kappa2, double eta,
                               int evolve_lapse, int harmonic, int evolve_shift, double* rv_out, double chi_floor = 0.0) {
-    long npts = STORED_POINTS(nxl, n);
-    long p = STORED_INDEX(ix, iy, iz, x0, n);
-    const long S[3] = STORED_STRIDES(x0, n);
-#define Q(f) ((long)(f) * npts + p)
+    long long npts = STORED_POINTS(nxl, n);
+    long long p = STORED_INDEX(ix, iy, iz, x0, n);
+    const long long S[3] = STORED_STRIDES(x0, n);
+#define Q(f) ((long long)(f) * npts + p)
     double uu[NZ4C];
     for (int f = 0; f < NZ4C; f++) uu[f] = u[Q(f)];
     Derivs d;
@@ -762,9 +762,9 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
         if (weight == 0.0) {  // no dissipation at this point
         } else if (ko_shift != 0.0) {
             double s = 0.0;
-            long q = Q(f);
+            long long q = Q(f);
             for (int a = 0; a < 3; a++) {
-                long sa = S[a];
+                long long sa = S[a];
 #define V(k) u[q + (k) * sa]
                 double st = V(3) - 6.0 * V(2) + 15.0 * V(1) - 20.0 * V(0) + 15.0 * V(-1) - 6.0 * V(-2) + V(-3);
 #undef V
@@ -773,9 +773,9 @@ __device__ void z4c_rhs_point(const double* __restrict__ u, int ix, int iy, int 
             rv += s / (64.0 * h);
         } else if (eps_ko != 0.0) {
             double s = 0.0;
-            long q = Q(f);
+            long long q = Q(f);
             for (int a = 0; a < 3; a++) {
-                long sa = S[a];
+                long long sa = S[a];
 #define V(k) u[q + (k) * sa]
                 s += V(3) - 6.0 * V(2) + 15.0 * V(1) - 20.0 * V(0) + 15.0 * V(-1) - 6.0 * V(-2) + V(-3);
 #undef V
@@ -793,14 +793,14 @@ extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double
                                             double kappa1, double kappa2, double eta,
                                             int evolve_lapse, int harmonic, int evolve_shift, double chi_floor) {
     int m = n - 2 * band;
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= (long)m * m * m) return;
-    int iz = band + t % m, iy = band + (t / m) % m, ix = band + t / ((long)m * m);
-    long npts = (long)n * n * n;
-    long p = ((long)ix * n + iy) * n + iz;
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long long)m * m * m) return;
+    int iz = band + t % m, iy = band + (t / m) % m, ix = band + t / ((long long)m * m);
+    long long npts = (long long)n * n * n;
+    long long p = ((long long)ix * n + iy) * n + iz;
     double rv[NF_MAX];
     z4c_rhs_point(u, ix, iy, iz, n, 0, n, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv, chi_floor);
-    for (int f = 0; f < nf; f++) r[(long)f * npts + p] = rv[f];
+    for (int f = 0; f < nf; f++) r[(long long)f * npts + p] = rv[f];
 }
 
 #endif  // Z4C_BLOCKS
@@ -810,8 +810,8 @@ extern "C" __global__ void z4c_rhs_interior(const double* __restrict__ u, double
 __device__ __forceinline__ double coord(int i, int n, double h) { return ((double)i - 0.5 * ((double)n - 1.0)) * h; }
 
 // one-sided near the faces (boundary::d1_axis); u(j) = u[q0 + j*s]
-__device__ double d1_axis(const double* u, long q0, long s, int i, int n, double h) {
-#define UA(j) u[q0 + (long)(j) * s]
+__device__ double d1_axis(const double* u, long long q0, long long s, int i, int n, double h) {
+#define UA(j) u[q0 + (long long)(j) * s]
     double c = 1.0 / (12.0 * h);
     if (i == 0) return c * (-25.0 * UA(0) + 48.0 * UA(1) - 36.0 * UA(2) + 16.0 * UA(3) - 3.0 * UA(4));
     if (i == 1) return c * (-3.0 * UA(0) - 10.0 * UA(1) + 18.0 * UA(2) - 6.0 * UA(3) + UA(4));
@@ -831,15 +831,15 @@ __device__ __forceinline__ void radiative(int f, double* asym, double* speed) {
 
 // derivatives of field f at (ix, iy, iz) along the three axes
 // fo: offset of the field in u, which holds x-planes from x0 on
-__device__ __forceinline__ void grad_axis(const double* u, long fo, int ix, int iy, int iz, int n, Stored x0, double h, double* g) {
-    const long S[3] = STORED_STRIDES(x0, n);
+__device__ __forceinline__ void grad_axis(const double* u, long long fo, int ix, int iy, int iz, int n, Stored x0, double h, double* g) {
+    const long long S[3] = STORED_STRIDES(x0, n);
     g[0] = d1_axis(u, fo + STORED_INDEX(0, iy, iz, x0, n), S[0], ix, n, h);
     g[1] = d1_axis(u, fo + STORED_INDEX(ix, 0, iz, x0, n), S[1], iy, n, h);
     g[2] = d1_axis(u, fo + STORED_INDEX(ix, iy, 0, x0, n), S[2], iz, n, h);
 }
 
 // NewRad form: −v((x ∂_x u + y ∂_y u + z ∂_z u)/r + (u − u₀)/r)
-__device__ double somm_newrad(const double* u, long fo, int ix, int iy, int iz, int n, Stored x0, double h, double asym, double speed) {
+__device__ double somm_newrad(const double* u, long long fo, int ix, int iy, int iz, int n, Stored x0, double h, double asym, double speed) {
     double x = coord(ix, n, h), y = coord(iy, n, h), z = coord(iz, n, h);
     double r = sqrt(x * x + y * y + z * z);
     double g[3];
@@ -853,10 +853,10 @@ __device__ double somm_newrad(const double* u, long fo, int ix, int iy, int iz, 
 // nearest interior point (needs the interior rhs in r already).
 extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __restrict__ r, const double* __restrict__ w,
                                         int n, int band, int nf, double h, int newrad) {
-    long npts = (long)n * n * n;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)n * n * n;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
-    int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
+    int iz = p % n, iy = (p / n) % n, ix = p / ((long long)n * n);
     bool edge = ix < band || ix >= n - band || iy < band || iy >= n - band || iz < band || iz >= n - band;
     if (!edge) return;
     if (!newrad) {
@@ -866,7 +866,7 @@ extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __
         for (int f = 0; f < nf; f++) {
             double asym, speed;
             radiative(f, &asym, &speed);
-            long fo = (long)f * npts;
+            long long fo = (long long)f * npts;
             double g[3];
             grad_axis(u, fo, ix, iy, iz, n, 0, h, g);
             double radial = nx * g[0] + ny * g[1] + nz * g[2];
@@ -878,11 +878,11 @@ extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __
     int jx = ix < band ? band : (ix > hi ? hi : ix);
     int jy = iy < band ? band : (iy > hi ? hi : iy);
     int jz = iz < band ? band : (iz > hi ? hi : iz);
-    long pj = ((long)jx * n + jy) * n + jz;
+    long long pj = ((long long)jx * n + jy) * n + jz;
     for (int f = 0; f < nf; f++) {
         double asym, speed;
         radiative(f, &asym, &speed);
-        long fo = (long)f * npts;
+        long long fo = (long long)f * npts;
         double k = r[fo + pj] - somm_newrad(u, fo, jx, jy, jz, n, 0, h, asym, speed);
         r[fo + p] = somm_newrad(u, fo, ix, iy, iz, n, 0, h, asym, speed) + k * w[p];
     }
@@ -893,13 +893,13 @@ extern "C" __global__ void z4c_rhs_band(const double* __restrict__ u, double* __
 // ---- update helpers (the linear code's RK4 as linear_step_rk4, the low-storage update) ----
 // out = y + c·k
 extern "C" __global__ void axpy_to(const double* __restrict__ y, const double* __restrict__ k,
-                                   double* __restrict__ out, double c, long len) {
-    long i = (long)blockIdx.x * blockDim.x + threadIdx.x;
+                                   double* __restrict__ out, double c, long long len) {
+    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (i < len) out[i] = y[i] + c * k[i];
 }
 // acc += c·k   (c = 1 is exact: 1·k = k)
-extern "C" __global__ void axpy_inplace(double* __restrict__ acc, const double* __restrict__ k, double c, long len) {
-    long i = (long)blockIdx.x * blockDim.x + threadIdx.x;
+extern "C" __global__ void axpy_inplace(double* __restrict__ acc, const double* __restrict__ k, double c, long long len) {
+    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (i < len) acc[i] = acc[i] + c * k[i];
 }
 
@@ -907,8 +907,8 @@ extern "C" __global__ void axpy_inplace(double* __restrict__ acc, const double* 
 
 // physical K_ij = Ã_ij/χ + γ̃_ij/χ · K/3, field-major 6 × npts
 extern "C" __global__ void kphys_kernel(const double* __restrict__ u, double* __restrict__ kp, int n) {
-    long npts = (long)n * n * n;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)n * n * n;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
     double chi = u[CHI * npts + p];
     double ktr = u[KHAT * npts + p] + 2.0 * u[THETA * npts + p];
@@ -979,9 +979,9 @@ __device__ void weyl_eb(const double* gamma, const double (*dgamma)[6], const do
 
 // Weyl E_ij, B_ij at one point into out[0..12]; u and kp hold npl points per field,
 // pl is the point's local index, S the strides.
-__device__ void weyl_point(const double* __restrict__ u, const double* __restrict__ kp, long npl, long pl,
-                           const long* S, double h, double* out) {
-#define Q(f) ((long)(f) * npl + pl)
+__device__ void weyl_point(const double* __restrict__ u, const double* __restrict__ kp, long long npl, long long pl,
+                           const long long* S, double h, double* out) {
+#define Q(f) ((long long)(f) * npl + pl)
     double chi = u[Q(CHI)];
     double gt[6], gam[3];
     for (int c = 0; c < 6; c++) gt[c] = u[Q(GT + c)];
@@ -995,7 +995,7 @@ __device__ void weyl_point(const double* __restrict__ u, const double* __restric
             ddchi[k * 3 + l] = d2(u, Q(CHI), S[k], S[l], h);
             for (int c = 0; c < 6; c++) ddgt[k * 3 + l][c] = d2(u, Q(GT + c), S[k], S[l], h);
         }
-        for (int c = 0; c < 6; c++) dk[k][c] = d1(kp, (long)c * npl + pl, S[k], h);
+        for (int c = 0; c < 6; c++) dk[k][c] = d1(kp, (long long)c * npl + pl, S[k], h);
     }
     double ric[6];
     ricci_conformal(chi, dchi, ddchi, gt, dgt, ddgt, gam, dgam, ric);
@@ -1003,7 +1003,7 @@ __device__ void weyl_point(const double* __restrict__ u, const double* __restric
     for (int c = 0; c < 6; c++) gamma[c] = gt[c] / chi;
     for (int k = 0; k < 3; k++)
         for (int c = 0; c < 6; c++) dgamma[k][c] = dgt[k][c] / chi - gt[c] * dchi[k] / (chi * chi);
-    for (int c = 0; c < 6; c++) kk[c] = kp[(long)c * npl + pl];
+    for (int c = 0; c < 6; c++) kk[c] = kp[(long long)c * npl + pl];
     weyl_eb(gamma, dgamma, ric, kk, dk, out, out + 6);
 #undef Q
 }
@@ -1012,19 +1012,19 @@ __device__ void weyl_point(const double* __restrict__ u, const double* __restric
 extern "C" __global__ void weyl_kernel(const double* __restrict__ u, const double* __restrict__ kp,
                                        double* __restrict__ w, int n, int lo, int hi, double h) {
     int m = hi - lo;
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (m <= 0 || t >= (long)m * m * m) return;
-    int iz = lo + t % m, iy = lo + (t / m) % m, ix = lo + t / ((long)m * m);
-    long npts = (long)n * n * n;
-    long p = ((long)ix * n + iy) * n + iz;
-    const long S[3] = {(long)n * n, (long)n, 1};
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (m <= 0 || t >= (long long)m * m * m) return;
+    int iz = lo + t % m, iy = lo + (t / m) % m, ix = lo + t / ((long long)m * m);
+    long long npts = (long long)n * n * n;
+    long long p = ((long long)ix * n + iy) * n + iz;
+    const long long S[3] = {(long long)n * n, (long long)n, 1};
     weyl_point(u, kp, npts, p, S, h, w + p * 12);
 }
 
 // physical K_ij over the unx planes held in u (as kphys_kernel)
 extern "C" __global__ void kphys_slab(const double* __restrict__ u, double* __restrict__ kp, int n, int unx) {
-    long npl = (long)unx * n * n;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npl = (long long)unx * n * n;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npl) return;
     double chi = u[CHI * npl + p];
     double ktr = u[KHAT * npl + p] + 2.0 * u[THETA * npl + p];
@@ -1036,18 +1036,18 @@ extern "C" __global__ void kphys_slab(const double* __restrict__ u, double* __re
 // zero outside lo..hi−1 as the kernel of a whole grid leaves it); u, kp hold planes from ux0.
 extern "C" __global__ void weyl_slab(const double* __restrict__ u, const double* __restrict__ kp, int ux0, int unx,
                                      double* __restrict__ wout, int dx0, int dnx, int n, int lo, int hi, double h) {
-    long nn = (long)n * n;
-    long pd = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (pd >= (long)dnx * nn) return;
+    long long nn = (long long)n * n;
+    long long pd = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (pd >= (long long)dnx * nn) return;
     int iz = pd % n, iy = (pd / n) % n, ix = dx0 + (int)(pd / nn);
     double* o = wout + pd * 12;
     if (ix < lo || ix >= hi || iy < lo || iy >= hi || iz < lo || iz >= hi) {
         for (int c = 0; c < 12; c++) o[c] = 0.0;
         return;
     }
-    long npl = (long)unx * nn;
-    long pl = ((long)(ix - ux0) * n + iy) * n + iz;
-    const long S[3] = {nn, (long)n, 1};
+    long long npl = (long long)unx * nn;
+    long long pl = ((long long)(ix - ux0) * n + iy) * n + iz;
+    const long long S[3] = {nn, (long long)n, 1};
     weyl_point(u, kp, npl, pl, S, h, o);
 }
 
@@ -1055,8 +1055,8 @@ extern "C" __global__ void weyl_slab(const double* __restrict__ u, const double*
 // (sphere::interpolate); base[3·q..], wts[12·q..] (x, y, z weights).
 extern "C" __global__ void sample_nodes(const double* __restrict__ w, const int* __restrict__ base,
                                         const double* __restrict__ wts, double* __restrict__ out, int n, int nodes) {
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= (long)nodes * 12) return;
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long long)nodes * 12) return;
     int q = t / 12, comp = t % 12;
     int bx = base[3 * q], by = base[3 * q + 1], bz = base[3 * q + 2];
     const double* wx = wts + 12 * q;
@@ -1066,7 +1066,7 @@ extern "C" __global__ void sample_nodes(const double* __restrict__ w, const int*
     for (int a = 0; a < 4; a++) {
         double sy = 0.0;
         for (int b = 0; b < 4; b++) {
-            long row = ((long)(bx + a) * n + by + b) * n + bz;
+            long long row = ((long long)(bx + a) * n + by + b) * n + bz;
             double sz = 0.0;
             for (int c = 0; c < 4; c++) sz += wz[c] * w[(row + c) * 12 + comp];
             sy += wy[b] * sz;
@@ -1079,11 +1079,11 @@ extern "C" __global__ void sample_nodes(const double* __restrict__ w, const int*
 // chi and gt (fields 0 to 6 of the field-major state u) interpolated to the nodes, as sample_nodes.
 extern "C" __global__ void sample_metric(const double* __restrict__ u, const int* __restrict__ base,
                                          const double* __restrict__ wts, double* __restrict__ out, int n, int nodes) {
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= (long)nodes * 7) return;
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long long)nodes * 7) return;
     int q = t / 7, comp = t % 7;
     int bx = base[3 * q], by = base[3 * q + 1], bz = base[3 * q + 2];
-    const double* f = u + (long)comp * n * n * n;
+    const double* f = u + (long long)comp * n * n * n;
     const double* wx = wts + 12 * q;
     const double* wy = wx + 4;
     const double* wz = wx + 8;
@@ -1091,7 +1091,7 @@ extern "C" __global__ void sample_metric(const double* __restrict__ u, const int
     for (int a = 0; a < 4; a++) {
         double sy = 0.0;
         for (int b = 0; b < 4; b++) {
-            long row = ((long)(bx + a) * n + by + b) * n + bz;
+            long long row = ((long long)(bx + a) * n + by + b) * n + bz;
             double sz = 0.0;
             for (int c = 0; c < 4; c++) sz += wz[c] * f[row + c];
             sy += wy[b] * sz;
@@ -1116,10 +1116,10 @@ __device__ __forceinline__ int clamp_band(int i, int n, int band) {
 // clamped neighbour, as z4c_rhs_band. u holds the x-planes [x0, x0 + nxl); w is the global NewRad weight
 // array (index gp).
 __device__ __forceinline__ void band_rhs_point(const double* __restrict__ u, Stored x0, Stored nxl, const double* __restrict__ w,
-                                               int ix, int iy, int iz, long gp, int n, int band, int nf, double h,
+                                               int ix, int iy, int iz, long long gp, int n, int band, int nf, double h,
                                                int newrad, const double* ri, double* rv) {
-    long npl = STORED_POINTS(nxl, n);
-    long pl = STORED_INDEX(ix, iy, iz, x0, n);
+    long long npl = STORED_POINTS(nxl, n);
+    long long pl = STORED_INDEX(ix, iy, iz, x0, n);
     if (!newrad) {
         double x = coord(ix, n, h), y = coord(iy, n, h), z = coord(iz, n, h);
         double rr = sqrt(x * x + y * y + z * z);
@@ -1127,7 +1127,7 @@ __device__ __forceinline__ void band_rhs_point(const double* __restrict__ u, Sto
         for (int f = 0; f < nf; f++) {
             double asym, speed;
             radiative(f, &asym, &speed);
-            long fo = (long)f * npl;
+            long long fo = (long long)f * npl;
             double g[3];
             grad_axis(u, fo, ix, iy, iz, n, x0, h, g);
             double radial = nx * g[0] + ny * g[1] + nz * g[2];
@@ -1139,7 +1139,7 @@ __device__ __forceinline__ void band_rhs_point(const double* __restrict__ u, Sto
     for (int f = 0; f < nf; f++) {
         double asym, speed;
         radiative(f, &asym, &speed);
-        long fo = (long)f * npl;
+        long long fo = (long long)f * npl;
         double k = ri[f] - somm_newrad(u, fo, jx, jy, jz, n, x0, h, asym, speed);
         rv[f] = somm_newrad(u, fo, ix, iy, iz, n, x0, h, asym, speed) + k * w[gp];
     }
@@ -1150,7 +1150,7 @@ __device__ __forceinline__ void band_rhs_point(const double* __restrict__ u, Sto
 // Inlined: on AMD (hipRTC) a separate call with the per-point arrays overflowed the default stack and
 // corrupted the stage without an error (found on an RX 9070 XT, 12 Dec 2026); NVRTC inlines it anyway.
 __device__ __forceinline__ void lsrk_rhs_point(const double* __restrict__ u, Stored x0, Stored nxl, const double* __restrict__ w,
-                               int ix, int iy, int iz, long gp, int n, int band, int nf, double h,
+                               int ix, int iy, int iz, long long gp, int n, int band, int nf, double h,
                                double eps_ko, double ko_shift, double kappa1, double kappa2, double eta,
                                int evolve_lapse, int harmonic, int evolve_shift, int newrad, double* rv) {
     bool edge = ix < band || ix >= n - band || iy < band || iy >= n - band || iz < band || iz >= n - band;
@@ -1172,14 +1172,14 @@ extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* 
                                           double eps_ko, double ko_shift, double kappa1, double kappa2, double eta,
                                           int evolve_lapse, int harmonic, int evolve_shift, int newrad,
                                           double a, double dt) {
-    long npts = (long)n * n * n;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)n * n * n;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
-    int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
+    int iz = p % n, iy = (p / n) % n, ix = p / ((long long)n * n);
     double rv[NF_MAX];
     lsrk_rhs_point(u, 0, n, w, ix, iy, iz, p, n, band, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, newrad, rv);
     for (int f = 0; f < nf; f++) {
-        long q = (long)f * npts + p;
+        long long q = (long long)f * npts + p;
         du[q] = a == 0.0 ? dt * rv[f] : a * du[q] + dt * rv[f];
     }
 }
@@ -1200,7 +1200,7 @@ extern "C" __global__ void z4c_lsrk_stage(const double* __restrict__ u, double* 
 #define RK_FIRST 0
 #define RK_MIDDLE 1
 #define RK_LAST 2
-__device__ __forceinline__ void rk4_update(int stage, long q, long s, double k, const double* __restrict__ y,
+__device__ __forceinline__ void rk4_update(int stage, long long q, long long s, double k, const double* __restrict__ y,
                                            double* __restrict__ out, double* __restrict__ acc, double c_out, double c_acc) {
     if (stage == RK_FIRST) {
         acc[s] = k;
@@ -1220,9 +1220,9 @@ __device__ __forceinline__ void rk4_update(int stage, long q, long s, double k, 
 // face 2a + s holds the points with index band (s = 0) or n − band − 1 (s = 1) along axis a, m² of them
 // (m = n − 2·band), indexed by the other two indices minus band, in axis order; field f of entry e at
 // f·6m² + e. An edge or corner point is kept on each of its faces.
-__device__ __forceinline__ long face_entry(int a, int s, const int* j, int band, int m) {
+__device__ __forceinline__ long long face_entry(int a, int s, const int* j, int band, int m) {
     int b0 = a == 0 ? 1 : 0, b1 = a == 2 ? 1 : 2;
-    return ((long)(2 * a + s) * m + (j[b0] - band)) * m + (j[b1] - band);
+    return ((long long)(2 * a + s) * m + (j[b0] - band)) * m + (j[b1] - band);
 }
 
 // Interior points: the rhs of z4c_rhs_interior, then the stage update; with keep_faces the rhs on the faces
@@ -1235,22 +1235,22 @@ extern "C" __global__ void z4c_rk4_interior(const double* __restrict__ x, const 
                                             int evolve_lapse, int harmonic, int evolve_shift,
                                             int stage, double c_out, double c_acc) {
     int m = n - 2 * band;
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= (long)m * m * m) return;
-    int iz = band + t % m, iy = band + (t / m) % m, ix = band + t / ((long)m * m);
-    long npts = (long)n * n * n;
-    long p = ((long)ix * n + iy) * n + iz;
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long long)m * m * m) return;
+    int iz = band + t % m, iy = band + (t / m) % m, ix = band + t / ((long long)m * m);
+    long long npts = (long long)n * n * n;
+    long long p = ((long long)ix * n + iy) * n + iz;
     double rv[NF_MAX];
     z4c_rhs_point(x, ix, iy, iz, n, 0, n, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv);
-    for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, (long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
+    for (int f = 0; f < nf; f++) rk4_update(stage, (long long)f * npts + p, (long long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
     if (!keep_faces) return;
     const int j[3] = {ix, iy, iz};
-    long fs = 6L * m * m;
+    long long fs = 6LL * m * m;
     for (int a = 0; a < 3; a++)
         for (int s = 0; s < 2; s++)
             if (j[a] == (s == 0 ? band : n - band - 1)) {
-                long e = face_entry(a, s, j, band, m);
-                for (int f = 0; f < nf; f++) face[(long)f * fs + e] = rv[f];
+                long long e = face_entry(a, s, j, band, m);
+                for (int f = 0; f < nf; f++) face[(long long)f * fs + e] = rv[f];
             }
 }
 
@@ -1261,10 +1261,10 @@ extern "C" __global__ void z4c_rk4_band(const double* __restrict__ x, const doub
                                         const double* __restrict__ face, const double* __restrict__ w,
                                         int n, int band, int nf, double h, int newrad,
                                         int stage, double c_out, double c_acc) {
-    long npts = (long)n * n * n;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)n * n * n;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
-    int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
+    int iz = p % n, iy = (p / n) % n, ix = p / ((long long)n * n);
     bool edge = ix < band || ix >= n - band || iy < band || iy >= n - band || iz < band || iz >= n - band;
     if (!edge) return;
     double ri[NF_MAX];
@@ -1274,13 +1274,13 @@ extern "C" __global__ void z4c_rk4_band(const double* __restrict__ x, const doub
         const int j[3] = {clamp_band(ix, n, band), clamp_band(iy, n, band), clamp_band(iz, n, band)};
         // an axis along which the point lies outside the interior: its neighbour is on that face
         int a = i[0] != j[0] ? 0 : (i[1] != j[1] ? 1 : 2);
-        long e = face_entry(a, i[a] < band ? 0 : 1, j, band, m);
-        long fs = 6L * m * m;
-        for (int f = 0; f < nf; f++) ri[f] = face[(long)f * fs + e];
+        long long e = face_entry(a, i[a] < band ? 0 : 1, j, band, m);
+        long long fs = 6LL * m * m;
+        for (int f = 0; f < nf; f++) ri[f] = face[(long long)f * fs + e];
     }
     double rv[NF_MAX];
     band_rhs_point(x, 0, n, w, ix, iy, iz, p, n, band, nf, h, newrad, ri, rv);
-    for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, (long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
+    for (int f = 0; f < nf; f++) rk4_update(stage, (long long)f * npts + p, (long long)f * npts + p, rv[f], y, out, acc, c_out, c_acc);
 }
 
 // ---- slab versions, for RAM expansion ----
@@ -1291,16 +1291,16 @@ extern "C" __global__ void z4c_lsrk_stage_slab(const double* __restrict__ u, int
                                                double eps_ko, double ko_shift, double kappa1, double kappa2, double eta,
                                                int evolve_lapse, int harmonic, int evolve_shift, int newrad,
                                                double a, double dt) {
-    long nn = (long)n * n;
-    long npd = (long)dnx * nn;
-    long pd = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long nn = (long long)n * n;
+    long long npd = (long long)dnx * nn;
+    long long pd = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (pd >= npd) return;
     int iz = pd % n, iy = (pd / n) % n, ix = dx0 + (int)(pd / nn);
-    long gp = ((long)ix * n + iy) * n + iz;
+    long long gp = ((long long)ix * n + iy) * n + iz;
     double rv[NF_MAX];
     lsrk_rhs_point(u, ux0, unx, w, ix, iy, iz, gp, n, band, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, newrad, rv);
     for (int f = 0; f < nf; f++) {
-        long q = (long)f * npd + pd;
+        long long q = (long long)f * npd + pd;
         du[q] = a == 0.0 ? dt * rv[f] : a * du[q] + dt * rv[f];
     }
 }
@@ -1310,12 +1310,12 @@ extern "C" __global__ void z4c_lsrk_stage_slab(const double* __restrict__ u, int
 extern "C" __global__ void lsrk_update_slab(const double* __restrict__ u, int ux0, int unx,
                                             const double* __restrict__ du, double* __restrict__ out,
                                             int dx0, int dnx, int n, int nf, double c) {
-    long nn = (long)n * n;
-    long npd = (long)dnx * nn;
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long nn = (long long)n * n;
+    long long npd = (long long)dnx * nn;
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= npd * nf) return;
-    long f = t / npd, pd = t % npd;
-    long pu = (long)(dx0 - ux0) * nn + pd;
-    out[t] = u[f * (long)unx * nn + pu] + c * du[t];
+    long long f = t / npd, pd = t % npd;
+    long long pu = (long long)(dx0 - ux0) * nn + pd;
+    out[t] = u[f * (long long)unx * nn + pu] + c * du[t];
 }
 #endif  // Z4C_BLOCKS

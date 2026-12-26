@@ -313,17 +313,17 @@ __device__ __forceinline__ int fl_to_prim(double gamma, double rho_atm, const do
 
 // Fluid3d::inside_horizon: point p within excision_radius of the grid centre (the same operations as
 // Fluid3d::coords, so the same decision)
-__device__ __forceinline__ bool fl_inside(long p, int n, double h, double excision_radius) {
+__device__ __forceinline__ bool fl_inside(long long p, int n, double h, double excision_radius) {
     double c = (double)(n - 1) / 2.0;
-    double x = ((double)(p / ((long)n * n)) - c) * h, y = ((double)((p / n) % n) - c) * h, z = ((double)(p % n) - c) * h;
+    double x = ((double)(p / ((long long)n * n)) - c) * h, y = ((double)((p / n) % n) - c) * h, z = ((double)(p % n) - c) * h;
     return x * x + y * y + z * z < excision_radius * excision_radius;
 }
 
 // Fluid3d::rho_atm_at: the floor at point p (its coordinates as Fluid3d::coords)
-__device__ __forceinline__ double fl_point_atm_rho(long p, int n, double h, double rho_atm, const double* atm) {
+__device__ __forceinline__ double fl_point_atm_rho(long long p, int n, double h, double rho_atm, const double* atm) {
     if (atm[ATM_R0] <= 0.0) return rho_atm;
     double c = (double)(n - 1) / 2.0;
-    double x = ((double)(p / ((long)n * n)) - c) * h, y = ((double)((p / n) % n) - c) * h, z = ((double)(p % n) - c) * h;
+    double x = ((double)(p / ((long long)n * n)) - c) * h, y = ((double)((p / n) % n) - c) * h, z = ((double)(p % n) - c) * h;
     return fl_atm_rho(rho_atm, atm, x, y, z);
 }
 
@@ -331,7 +331,7 @@ __device__ __forceinline__ double fl_point_atm_rho(long p, int n, double h, doub
 // excision_lapse, and where the recovery fails), else to_prim. Returns 0, 1 for a failed recovery in the matter
 // outside it, 2 when the excision acted (q is the atmosphere). *why: the path of to_prim (Fluid3d::recover_path; 0
 // for the excision).
-__device__ __forceinline__ int fl_recover(double gamma, double rho_atm0, const double* atm, double excision_lapse, double excision_radius, long p, int n,
+__device__ __forceinline__ int fl_recover(double gamma, double rho_atm0, const double* atm, double excision_lapse, double excision_radius, long long p, int n,
                                           double h, const double* m, const double* u, const double* guess, double* q, int* why) {
     double rho_atm = fl_point_atm_rho(p, n, h, rho_atm0, atm);
     bool inside = fl_inside(p, n, h, excision_radius);
@@ -729,16 +729,16 @@ __device__ __forceinline__ int fl_face_flux(double gamma, int rec, int riemann, 
 // The metric quantities at every point from the Z4c state zu (nz fields, field-major); flat in the
 // outer two layers (Fluid3d::metric_from with Z4cGrid::adm_with_derivatives / gauge_with_derivatives).
 extern "C" __global__ void fluid_metric(const double* __restrict__ zu, double* __restrict__ met, int n, double h) {
-    long npts = (long)n * n * n;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)n * n * n;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
-    int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
+    int iz = p % n, iy = (p / n) % n, ix = p / ((long long)n * n);
     double* m = met + p * MSZ;
     bool inner = ix >= 2 && ix + 2 < n && iy >= 2 && iy + 2 < n && iz >= 2 && iz + 2 < n;
     for (int k = 0; k < MSZ; k++) m[k] = 0.0;
     if (inner) {
-        long st[3] = {(long)n * n, (long)n, 1};
-#define Z(f, off) zu[(long)(f) * npts + p + (off)]
+        long long st[3] = {(long long)n * n, (long long)n, 1};
+#define Z(f, off) zu[(long long)(f) * npts + p + (off)]
 #define D1(f, a) ((-Z(f, 2 * st[a]) + 8.0 * Z(f, st[a]) - 8.0 * Z(f, -st[a]) + Z(f, -2 * st[a])) / (12.0 * h))
         double chi = Z(F_CHI, 0) < 1e-6 ? 1e-6 : Z(F_CHI, 0);  // z4c_grid::floored_chi (z4c::CHI_FLOOR)
         double ktr = Z(F_KHAT, 0) + 2.0 * Z(F_THETA, 0);
@@ -766,14 +766,14 @@ extern "C" __global__ void fluid_metric(const double* __restrict__ zu, double* _
 // A failed recovery at point (cell) p, for the error message: the slot keeps the largest 2³¹ − 1 − p, i.e. the
 // lowest failing p, the one the processor's scan in index order meets first, whatever order the threads ran in
 // (0: none; read back with fluid.rs's failed_point)
-__device__ __forceinline__ void fl_note_failure(int* slot, long p) { atomicMax(slot, (int)(0x7fffffffL - p)); }
+__device__ __forceinline__ void fl_note_failure(int* slot, long long p) { atomicMax(slot, (int)(0x7fffffffLL - p)); }
 
 // q = to_prim(u) at every point, the old q as the guess (the atmosphere where excised); err[0] = the lowest
 // point of a failed recovery in the matter (fl_note_failure), err[1] = 1 once the excision has acted (Fluid3d::excised)
 extern "C" __global__ void fluid_to_prim(const double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met,
                                          int n, double h, double gamma, double rho_atm, const double* __restrict__ atm, double excision_lapse, double excision_radius, int* err) {
-    long npts = (long)n * n * n;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)n * n * n;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
     double guess[5], out[5];
     for (int k = 0; k < 5; k++) guess[k] = q[p * 5 + k];
@@ -791,23 +791,23 @@ extern "C" __global__ void fluid_to_prim(const double* __restrict__ u, double* _
 // scheme (rec, riemann, pp: Reconstruction::code, Riemann::code, positivity), λ = Δt/h
 extern "C" __global__ void fluid_rhs(const double* __restrict__ u, const double* __restrict__ q, const double* __restrict__ met,
                                      double* __restrict__ k, int n, double h, double gamma, int rec, int riemann, int pp, double lambda) {
-    long npts = (long)n * n * n;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)n * n * n;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
-    int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
+    int iz = p % n, iy = (p / n) % n, ix = p / ((long long)n * n);
     double out[5] = {0.0, 0.0, 0.0, 0.0, 0.0};
     int lo = 3, hi = n - 3;
     if (ix >= lo && ix < hi && iy >= lo && iy < hi && iz >= lo && iz < hi) {
-        long st[3] = {(long)n * n, (long)n, 1};
+        long long st[3] = {(long long)n * n, (long long)n, 1};
         for (int ax = 0; ax < 3; ax++) {
             double face[2][5];
             for (int fi = 0; fi < 2; fi++) {
                 int off = fi;
                 // cells off − 3 .. off + 2 about the face (MC: off − 2 .. off + 1, the outer two repeated)
-                long idx[6];
+                long long idx[6];
                 for (int kk = 0; kk < 6; kk++) {
                     int c = rec == REC_MC ? (kk < 1 ? 1 : (kk > 4 ? 4 : kk)) : kk;
-                    idx[kk] = p + (long)(off - 3 + c) * st[ax];
+                    idx[kk] = p + (long long)(off - 3 + c) * st[ax];
                 }
                 const double* s[6];
                 for (int kk = 0; kk < 6; kk++) s[kk] = q + idx[kk] * 5;
@@ -825,8 +825,8 @@ extern "C" __global__ void fluid_rhs(const double* __restrict__ u, const double*
 // The fluid's stress-energy into the Z4c state's source fields (ρ, S_i, S_ij, S at src, src + 1, …)
 extern "C" __global__ void fluid_stress(const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ zu,
                                         int n, int src, double gamma) {
-    long npts = (long)n * n * n;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)n * n * n;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
     const double* m = met + p * MSZ;
     const double* qq = q + p * 5;
@@ -838,18 +838,18 @@ extern "C" __global__ void fluid_stress(const double* __restrict__ q, const doub
     double h = fl_enthalpy(gamma, qq);
     double e = qq[0] * h / (1.0 - v2);
     const int ci[6] = {0, 0, 0, 1, 1, 2}, cj[6] = {0, 1, 2, 1, 2, 2};
-    zu[(long)src * npts + p] = e - qq[4];
-    for (int i = 0; i < 3; i++) zu[(long)(src + 1 + i) * npts + p] = e * vl[i];
-    for (int c = 0; c < 6; c++) zu[(long)(src + 4 + c) * npts + p] = e * vl[ci[c]] * vl[cj[c]] + qq[4] * m[MG + c];
-    zu[(long)(src + 10) * npts + p] = e * v2 + 3.0 * qq[4];
+    zu[(long long)src * npts + p] = e - qq[4];
+    for (int i = 0; i < 3; i++) zu[(long long)(src + 1 + i) * npts + p] = e * vl[i];
+    for (int c = 0; c < 6; c++) zu[(long long)(src + 4 + c) * npts + p] = e * vl[ci[c]] * vl[cj[c]] + qq[4] * m[MG + c];
+    zu[(long long)(src + 10) * npts + p] = e * v2 + 3.0 * qq[4];
 }
 
 // Fluid3d::update_primitives: q from u at every point; atmosphere cells made consistent
 extern "C" __global__ void fluid_update_prim(double* __restrict__ u, double* __restrict__ q, const double* __restrict__ met,
                                              int n, double h, double gamma, double rho_atm, const double* __restrict__ atm, double excision_lapse,
                                              double excision_radius, int* err) {
-    long npts = (long)n * n * n;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)n * n * n;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
     const double* m = met + p * MSZ;
     double guess[5], out[5];
@@ -873,8 +873,8 @@ extern "C" __global__ void fluid_update_prim(double* __restrict__ u, double* __r
 
 // out = a·x + b·y + c·k (the TVD RK3 combinations of Fluid3d::step and FluidZ4c::step)
 extern "C" __global__ void fluid_lin(double* __restrict__ out, const double* __restrict__ x, double a, const double* __restrict__ y,
-                                     double b, const double* __restrict__ k, double c, long len) {
-    long i = (long)blockIdx.x * blockDim.x + threadIdx.x;
+                                     double b, const double* __restrict__ k, double c, long long len) {
+    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= len) return;
     out[i] = a * x[i] + b * y[i] + c * k[i];
 }

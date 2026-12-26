@@ -172,13 +172,13 @@ __device__ __forceinline__ int wrap(int i, int n) { return i < 0 ? i + n : (i >=
 // r = rhs(u) for u = (phi, Pi), periodic, field-major layout.
 extern "C" __global__ void wave_rhs(const double* __restrict__ u, double* __restrict__ r,
                                     int n, double h, double eps_ko) {
-    long npts = (long)n * n * n;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)n * n * n;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
-    int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
+    int iz = p % n, iy = (p / n) % n, ix = p / ((long long)n * n);
     const double* phi = u;
     const double* pi = u + npts;
-    #define IDX(x, y, z) (((long)wrap(x, n) * n + wrap(y, n)) * n + wrap(z, n))
+    #define IDX(x, y, z) (((long long)wrap(x, n) * n + wrap(y, n)) * n + wrap(z, n))
     double lap = 0.0;
     double h2 = h * h;
     // 4th-order second derivatives, axis by axis (same order of terms as the CPU)
@@ -215,8 +215,8 @@ extern "C" __global__ void wave_rhs(const double* __restrict__ u, double* __rest
 // RK4 stage: tmp = y0 + a·k, acc += b·k (len values).
 extern "C" __global__ void rk_stage(const double* __restrict__ y0, const double* __restrict__ k,
                                     double* __restrict__ tmp, double* __restrict__ acc,
-                                    double a, double b, long len) {
-    long i = (long)blockIdx.x * blockDim.x + threadIdx.x;
+                                    double a, double b, long long len) {
+    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= len) return;
     tmp[i] = y0[i] + a * k[i];
     acc[i] += b * k[i];

@@ -47,10 +47,10 @@ __device__ void sr_background(const double* g, const double dg[3][10], MatterPoi
 // GhGrid::rhs_kernel with ProcaKernel, for one point.
 extern "C" __global__ void sr_rhs(const double* __restrict__ u, double* __restrict__ rhs, const unsigned* __restrict__ codes,
                                   int nx, int ny, int nz, int periodic, int band, double h, const double* __restrict__ prm) {
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    long npts = (long)nx * ny * nz;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)nx * ny * nz;
     if (p >= npts) return;
-    int iz = (int)(p % nz), iy = (int)((p / nz) % ny), ix = (int)(p / ((long)ny * nz));
+    int iz = (int)(p % nz), iy = (int)((p / nz) % ny), ix = (int)(p / ((long long)ny * nz));
     double* row = rhs + p * GH_NF;
     for (int f = 0; f < GH_NF; f++) row[f] = 0.0;
     if (!periodic) {

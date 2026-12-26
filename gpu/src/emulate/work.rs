@@ -59,12 +59,12 @@ pub fn translate(src: &str, names: &[&str]) -> String {
         let (before, launcher) = code.split_once(&head).expect("a launcher");
         // the launcher, with a row of counts for each thread
         let launcher = launcher
-            .replacen("    long blocks = (long)gx * gy * gz;", "    long blocks = (long)gx * gy * gz, each = (long)bx * by * bz;\n    std::vector<unsigned short> rows(blocks * each * NR_KINDS);", 1)
+            .replacen("    long long blocks = (long long)gx * gy * gz;", "    long long blocks = (long long)gx * gy * gz, each = (long long)bx * by * bz;\n    std::vector<unsigned short> rows(blocks * each * NR_KINDS);", 1)
             .replacen("            threadIdx = ", "            for (int k = 0; k < NR_KINDS; k++) nr_work[k] = 0;\n            threadIdx = ", 1)
             .replacen("        }\n    }\n}\n", &format!("            for (int k = 0; k < NR_KINDS; k++) rows[(b * each + t) * NR_KINDS + k] = nr_work[k];\n        }}\n    }}\n    double numbers[] = {{{}}};\n    nr_work_sink(\"{name}\", numbers, {}, rows.data(), blocks * each);\n}}\n", if numbers.is_empty() { "0.0".into() } else { numbers.join(", ") }, numbers.len()), 1);
         code = format!("{before}{head}{launcher}");
     }
-    format!("#include <vector>\n#define NR_KINDS {KINDS}\nstatic thread_local unsigned short nr_work[NR_KINDS];\nextern \"C\" {{ void (*nr_work_sink)(const char*, const double*, long, const unsigned short*, long); }}\n{code}")
+    format!("#include <vector>\n#define NR_KINDS {KINDS}\nstatic thread_local unsigned short nr_work[NR_KINDS];\nextern \"C\" {{ void (*nr_work_sink)(const char*, const double*, long long, const unsigned short*, long long); }}\n{code}")
 }
 
 unsafe extern "C" fn sink(name: *const std::ffi::c_char, numbers: *const f64, n: i64, rows: *const [u16; KINDS], threads: i64) {

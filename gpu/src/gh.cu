@@ -49,13 +49,13 @@ struct GhDims {
 };
 
 // GhGrid::nb
-__device__ __forceinline__ long gh_nb(GhDims d, int ix, int iy, int iz, int a, int o) {
+__device__ __forceinline__ long long gh_nb(GhDims d, int ix, int iy, int iz, int a, int o) {
     int j[3] = {ix, iy, iz};
     int n[3] = {d.nx, d.ny, d.nz};
     int v = j[a] + o;
     if (d.periodic) v = ((v % n[a]) + n[a]) % n[a];
     j[a] = v;
-    return ((long)j[0] * d.ny + j[1]) * d.nz + j[2];
+    return ((long long)j[0] * d.ny + j[1]) * d.nz + j[2];
 }
 
 // GhGrid::apply
@@ -252,10 +252,10 @@ __device__ void gh_shift_term(const double* u, double* row, GhDims d, unsigned c
 // radiative band is set by gh_radiative afterwards. prm[7] = ε_KO, prm[8]: the shift term on or off.
 extern "C" __global__ void gh_rhs(const double* __restrict__ u, double* __restrict__ rhs, const unsigned* __restrict__ codes,
                                   int nx, int ny, int nz, int periodic, int band, double h, const double* __restrict__ prm) {
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    long npts = (long)nx * ny * nz;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)nx * ny * nz;
     if (p >= npts) return;
-    int iz = (int)(p % nz), iy = (int)((p / nz) % ny), ix = (int)(p / ((long)ny * nz));
+    int iz = (int)(p % nz), iy = (int)((p / nz) % ny), ix = (int)(p / ((long long)ny * nz));
     double* row = rhs + p * GH_NF;
     for (int f = 0; f < GH_NF; f++) row[f] = 0.0;
     if (!periodic) {
@@ -284,8 +284,8 @@ extern "C" __global__ void gh_rhs(const double* __restrict__ u, double* __restri
         for (int c = 0; c < 10; c++) {
             double v = 0.0;
             for (int k = 0; k < GH_SLEN[sa]; k++) {
-                long q = gh_nb(d, ix, iy, iz, a, GH_SOFF[sa][k]);
-                int qz = (int)(q % nz), qy = (int)((q / nz) % ny), qx = (int)(q / ((long)ny * nz));
+                long long q = gh_nb(d, ix, iy, iz, a, GH_SOFF[sa][k]);
+                int qz = (int)(q % nz), qy = (int)((q / nz) % ny), qx = (int)(q / ((long long)ny * nz));
                 unsigned cq = codes[q];
                 int sb = gh_first(gh_left(cq, b), gh_right(cq, b));
                 v += GH_SW[sa][k] * (gh_apply(u, d, sb, qx, qy, qz, b, GH_G + c) * i12h);
@@ -324,10 +324,10 @@ __device__ __forceinline__ double gh_flat(int f) {
 
 // GhGrid::radiative_rhs (one thread per point; points off the band return).
 extern "C" __global__ void gh_radiative(const double* __restrict__ u, double* __restrict__ rhs, int nx, int ny, int nz, int band, double h) {
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    long npts = (long)nx * ny * nz;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)nx * ny * nz;
     if (p >= npts) return;
-    int idx[3] = {(int)(p / ((long)ny * nz)), (int)((p / nz) % ny), (int)(p % nz)};
+    int idx[3] = {(int)(p / ((long long)ny * nz)), (int)((p / nz) % ny), (int)(p % nz)};
     int n[3] = {nx, ny, nz};
     if (idx[0] >= band && idx[0] + band < nx && idx[1] >= band && idx[1] + band < ny && idx[2] >= band && idx[2] + band < nz) return;
     GhDims d = {nx, ny, nz, 0};
@@ -348,26 +348,26 @@ extern "C" __global__ void gh_radiative(const double* __restrict__ u, double* __
 }
 
 // y = y0 + c·k
-extern "C" __global__ void gh_stage(const double* __restrict__ y0, const double* __restrict__ k, double* __restrict__ y, double c, long len) {
-    long i = (long)blockIdx.x * blockDim.x + threadIdx.x;
+extern "C" __global__ void gh_stage(const double* __restrict__ y0, const double* __restrict__ k, double* __restrict__ y, double c, long long len) {
+    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= len) return;
     y[i] = y0[i] + c * k[i];
 }
 
 // y = y0 + dt/6 (k1 + 2 k2 + 2 k3 + k4)
 extern "C" __global__ void gh_final(const double* __restrict__ y0, const double* __restrict__ k1, const double* __restrict__ k2,
-                                    const double* __restrict__ k3, const double* __restrict__ k4, double* __restrict__ y, double dt, long len) {
-    long i = (long)blockIdx.x * blockDim.x + threadIdx.x;
+                                    const double* __restrict__ k3, const double* __restrict__ k4, double* __restrict__ y, double dt, long long len) {
+    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= len) return;
     y[i] = y0[i] + dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]);
 }
 
 // excision::apply_refills: one thread per refilled point; src: 4 point indices, w: 4 weights per refill.
-extern "C" __global__ void gh_refill(double* __restrict__ u, const long* __restrict__ pts, const long* __restrict__ src,
-                                     const double* __restrict__ w, long count) {
-    long i = (long)blockIdx.x * blockDim.x + threadIdx.x;
+extern "C" __global__ void gh_refill(double* __restrict__ u, const long long* __restrict__ pts, const long long* __restrict__ src,
+                                     const double* __restrict__ w, long long count) {
+    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= count) return;
-    long p = pts[i];
+    long long p = pts[i];
     for (int f = 0; f < GH_NF; f++) {
         double v = w[4 * i] * u[src[4 * i] * GH_NF + f] + w[4 * i + 1] * u[src[4 * i + 1] * GH_NF + f] + w[4 * i + 2] * u[src[4 * i + 2] * GH_NF + f] +
                    w[4 * i + 3] * u[src[4 * i + 3] * GH_NF + f];
@@ -378,12 +378,12 @@ extern "C" __global__ void gh_refill(double* __restrict__ u, const long* __restr
 // GhTree::fill_band on the device: one thread per (band point, field). For band point i: its index in the child
 // (pt[i]), the parent's base indices (base[3i..3i+3]) and the Lagrange weights (wt[12i..12i+12]: x, y, z four each),
 // as crate::sphere::interpolate sums them; the time weights w_old, w_new, w_older (older may be null).
-__device__ __forceinline__ double gh_interp(const double* s, long pn, const long* base, const double* wt, int f) {
+__device__ __forceinline__ double gh_interp(const double* s, long long pn, const long long* base, const double* wt, int f) {
     double sum = 0.0;
     for (int a = 0; a < 4; a++) {
         double sy = 0.0;
         for (int b = 0; b < 4; b++) {
-            long row = ((base[0] + a) * pn + base[1] + b) * pn + base[2];
+            long long row = ((base[0] + a) * pn + base[1] + b) * pn + base[2];
             double sz = 0.0;
             for (int c = 0; c < 4; c++) sz += wt[8 + c] * s[(row + c) * GH_NF + f];
             sy += wt[4 + b] * sz;
@@ -393,12 +393,12 @@ __device__ __forceinline__ double gh_interp(const double* s, long pn, const long
     return sum;
 }
 
-extern "C" __global__ void gh_band(double* __restrict__ child, const long* __restrict__ pt, const long* __restrict__ base, const double* __restrict__ wt,
+extern "C" __global__ void gh_band(double* __restrict__ child, const long long* __restrict__ pt, const long long* __restrict__ base, const double* __restrict__ wt,
                                    const double* __restrict__ old, const double* __restrict__ nw, const double* __restrict__ older, int has_older,
-                                   long pn, double w_older, double w_old, double w_new, long count) {
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+                                   long long pn, double w_older, double w_old, double w_new, long long count) {
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= count * GH_NF) return;
-    long i = t / GH_NF;
+    long long i = t / GH_NF;
     int f = (int)(t % GH_NF);
     double v = w_old * gh_interp(old, pn, base + 3 * i, wt + 12 * i, f) + w_new * gh_interp(nw, pn, base + 3 * i, wt + 12 * i, f);
     if (has_older) v += w_older * gh_interp(older, pn, base + 3 * i, wt + 12 * i, f);
@@ -406,21 +406,21 @@ extern "C" __global__ void gh_band(double* __restrict__ child, const long* __res
 }
 
 // GhTree::restrict: copy point src[i] of the child to dst[i] of the parent (all fields).
-extern "C" __global__ void gh_restrict(double* __restrict__ parent, const double* __restrict__ child, const long* __restrict__ dst,
-                                       const long* __restrict__ src, long count) {
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+extern "C" __global__ void gh_restrict(double* __restrict__ parent, const double* __restrict__ child, const long long* __restrict__ dst,
+                                       const long long* __restrict__ src, long long count) {
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= count * GH_NF) return;
-    long i = t / GH_NF;
+    long long i = t / GH_NF;
     int f = (int)(t % GH_NF);
     parent[dst[i] * GH_NF + f] = child[src[i] * GH_NF + f];
 }
 
 // Simple excision (GhGrid::rhs): rhs(pts[i]) = w[2i]·rhs(src[2i]) + w[2i+1]·rhs(src[2i+1]) (all fields). The
 // sources are points with centred stencils, never copied themselves.
-extern "C" __global__ void gh_copy(double* __restrict__ rhs, const long* __restrict__ pts, const long* __restrict__ src, const double* __restrict__ w, long count) {
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+extern "C" __global__ void gh_copy(double* __restrict__ rhs, const long long* __restrict__ pts, const long long* __restrict__ src, const double* __restrict__ w, long long count) {
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= count * GH_NF) return;
-    long i = t / GH_NF;
+    long long i = t / GH_NF;
     int f = (int)(t % GH_NF);
     rhs[pts[i] * GH_NF + f] = w[2 * i] * rhs[src[2 * i] * GH_NF + f] + w[2 * i + 1] * rhs[src[2 * i + 1] * GH_NF + f];
 }

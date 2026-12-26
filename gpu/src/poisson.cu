@@ -18,13 +18,13 @@ __device__ __forceinline__ double cg_d2(double p2, double p1, double u0, double 
 // ap = −∇²p (zero Laplacian outside the unknowns, negated, as solve_dirichlet's `apply`), and the partial
 // sums of p·ap. c = 1/(12h²) from the host (poisson::laplacian_scale).
 extern "C" __global__ void cg_apply_dot(const double* __restrict__ p, double* __restrict__ ap, int n, double c,
-                                        long partials, double* __restrict__ partial) {
-    long k = (long)blockIdx.x * blockDim.x + threadIdx.x;
+                                        long long partials, double* __restrict__ partial) {
+    long long k = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (k >= partials) return;
-    long nn = (long)n * n;
-    long npts = nn * n;
+    long long nn = (long long)n * n;
+    long long npts = nn * n;
     double sum = 0.0;
-    for (long q = k; q < npts; q += partials) {
+    for (long long q = k; q < npts; q += partials) {
         int iz = q % n, iy = (q / n) % n, ix = q / nn;
         double lap = 0.0;
         if (ix >= 2 && ix < n - 2 && iy >= 2 && iy < n - 2 && iz >= 2 && iz < n - 2) {
@@ -43,12 +43,12 @@ extern "C" __global__ void cg_apply_dot(const double* __restrict__ p, double* __
 
 // u += α p, r −= α ap, and the partial sums of r·r with the updated r.
 extern "C" __global__ void cg_update_dot(double* __restrict__ u, double* __restrict__ r, const double* __restrict__ p,
-                                         const double* __restrict__ ap, double alpha, long npts, long partials,
+                                         const double* __restrict__ ap, double alpha, long long npts, long long partials,
                                          double* __restrict__ partial) {
-    long k = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long k = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (k >= partials) return;
     double sum = 0.0;
-    for (long q = k; q < npts; q += partials) {
+    for (long long q = k; q < npts; q += partials) {
         u[q] += alpha * p[q];
         double rq = r[q] - alpha * ap[q];
         r[q] = rq;
@@ -58,9 +58,9 @@ extern "C" __global__ void cg_update_dot(double* __restrict__ u, double* __restr
 }
 
 // p = r + β p.
-extern "C" __global__ void cg_direction(double* __restrict__ p, const double* __restrict__ r, double beta, long npts,
-                                        long partials) {
-    long k = (long)blockIdx.x * blockDim.x + threadIdx.x;
+extern "C" __global__ void cg_direction(double* __restrict__ p, const double* __restrict__ r, double beta, long long npts,
+                                        long long partials) {
+    long long k = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (k >= partials) return;
-    for (long q = k; q < npts; q += partials) p[q] = r[q] + beta * p[q];
+    for (long long q = k; q < npts; q += partials) p[q] = r[q] + beta * p[q];
 }

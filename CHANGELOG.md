@@ -53,6 +53,10 @@ All notable changes are recorded here. The format follows
   - *What to do with older runs:* empty rows after a horizon had been found do not mean that it was gone. If the last radius times 1.3 plus three cells is more than the box's half-width, that is the reason: repeat the run,
     continue it from a checkpoint that was kept, or give the observer a coarser `level`.
   - *Library:* `search_horizon`, `search_horizon_from` and `search_common_horizon` return the reason (`NoHorizon`) where `find_horizon` and the others return `None`.
+- **Kernels count in 64 bits on Windows too.** The kernels used the type `long`, which has 64 bits in a program built on Linux and 32 on Windows. There a list of 64-bit positions handed over by the program would be
+  read as twice as many halves, without an error. Runs with `formulation = "gh"` or `"sgb"` take such lists. This follows from the compiler's documentation and from a test on Linux with a 32-bit type; it was not seen on a Windows computer.
+  All kernels use `long long` now, and a test reads every kernel program for integers whose width depends on the system.
+  - *What changes:* nothing on Linux; results there are the same to the last bit. On Windows, repeat runs on a card with `formulation = "gh"` or `"sgb"`.
 - **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
 
 ### Changed

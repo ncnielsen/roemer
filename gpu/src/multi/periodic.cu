@@ -6,9 +6,9 @@
 extern "C" __global__ void cosmo_block_prim(const double* __restrict__ u, double* __restrict__ q,
                                             int sx, int sy, int sz, int mx, int my, int mz,
                                             int ox, int oy, int oz, int px, int py, int pz, double chi_floor) {
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= (long)px * py * pz) return;
-    int iz = oz + t % pz, iy = oy + (t / pz) % py, ix = ox + t / ((long)py * pz);
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long long)px * py * pz) return;
+    int iz = oz + t % pz, iy = oy + (t / pz) % py, ix = ox + t / ((long long)py * pz);
     const Stored b = {sx, sy, sz, mx, my, mz};
     rad_primitives(u, q, STORED_POINTS(b, 0), STORED_INDEX(ix, iy, iz, b, 0), chi_floor);
 }
@@ -26,12 +26,12 @@ extern "C" __global__ void cosmo_block_stage(const double* __restrict__ x, const
                                              int evolve_lapse, int harmonic, int evolve_shift,
                                              int fluid, int lapse, double hc, double mua, double kref, double chi_floor,
                                              int stage, double c_out, double c_acc) {
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= (long)px * py * pz) return;
-    int iz = oz + t % pz, iy = oy + (t / pz) % py, ix = ox + t / ((long)py * pz);
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long long)px * py * pz) return;
+    int iz = oz + t % pz, iy = oy + (t / pz) % py, ix = ox + t / ((long long)py * pz);
     const Stored b = {sx, sy, sz, mx, my, mz};
-    const long S[3] = STORED_STRIDES(b, n);
-    long npts = STORED_POINTS(b, n), p = STORED_INDEX(ix, iy, iz, b, n);
+    const long long S[3] = STORED_STRIDES(b, n);
+    long long npts = STORED_POINTS(b, n), p = STORED_INDEX(ix, iy, iz, b, n);
     double rv[NF_MAX];
     z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, rv, chi_floor);
     if (fluid) rad_rates(x, q, npts, p, S, h, chi_floor, rv + NZ4C);
@@ -41,12 +41,12 @@ extern "C" __global__ void cosmo_block_stage(const double* __restrict__ x, const
     if (lapse) {
         double bare[NF_MAX];
         z4c_rhs_point(x, ix, iy, iz, n, b, b, nf, h, 0.0, 0.0, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, bare, chi_floor);
-        const double* a = x + (long)ALPHA * npts + p;
+        const double* a = x + (long long)ALPHA * npts + p;
         double s = 0.0;
         for (int k = 0; k < 3; k++)
             s += a[3 * S[k]] - 6.0 * a[2 * S[k]] + 15.0 * a[S[k]] - 20.0 * a[0] + 15.0 * a[-S[k]] - 6.0 * a[-2 * S[k]] + a[-3 * S[k]];
         rv[ALPHA] = (bare[ALPHA] + lapse_rate(x, npts, p, hc, mua, kref)) + eps_ko / (64.0 * h) * s;
     }
 #endif
-    for (int f = 0; f < nf; f++) rk4_update(stage, (long)f * npts + p, (long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
+    for (int f = 0; f < nf; f++) rk4_update(stage, (long long)f * npts + p, (long long)f * px * py * pz + t, rv[f], y, out, acc, c_out, c_acc);
 }

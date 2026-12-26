@@ -2,17 +2,17 @@
 // the band starts one thread per point of it, so that a group has no idle threads.
 
 // The number of points of the band (refine::band_points).
-__device__ __forceinline__ long band_count(int nx, int ny, int nz, int w) {
-    long inside = nx > 2 * w && ny > 2 * w && nz > 2 * w ? (long)(nx - 2 * w) * (ny - 2 * w) * (nz - 2 * w) : 0;
-    return (long)nx * ny * nz - inside;
+__device__ __forceinline__ long long band_count(int nx, int ny, int nz, int w) {
+    long long inside = nx > 2 * w && ny > 2 * w && nz > 2 * w ? (long long)(nx - 2 * w) * (ny - 2 * w) * (nz - 2 * w) : 0;
+    return (long long)nx * ny * nz - inside;
 }
 
 // Point c of the band for k = 0 .. band_count − 1, in the order of memory (z runs fastest).
-__device__ __forceinline__ void band_point(long k, int nx, int ny, int nz, int w, int* c) {
-    long plane = (long)ny * nz;
+__device__ __forceinline__ void band_point(long long k, int nx, int ny, int nz, int w, int* c) {
+    long long plane = (long long)ny * nz;
     if (nx > 2 * w && ny > 2 * w && nz > 2 * w) {
-        long ends = plane - (long)(ny - 2 * w) * (nz - 2 * w); // band points of a plane between the slabs at x's ends
-        long first = w * plane, between = (nx - 2 * w) * ends;
+        long long ends = plane - (long long)(ny - 2 * w) * (nz - 2 * w); // band points of a plane between the slabs at x's ends
+        long long first = w * plane, between = (nx - 2 * w) * ends;
         if (k >= first && k < first + between) {
             k -= first;
             c[0] = w + (int)(k / ends);

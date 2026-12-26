@@ -136,27 +136,27 @@ EOS_FN double eos_hyb_p_cs2h(double rho, double eps, double p_at, double* cs2h) 
 EOS_FN double eos_lerp(double a, double b, double f) { return a + f * (b - a); }
 
 // Table::locate: the interval and fraction of v along axis a (0: ln ρ, 1: ln T, 2: Y_e), clamped
-EOS_FN void eos_tb_locate(int a, double v, long* i_out, double* f_out) {
+EOS_FN void eos_tb_locate(int a, double v, long long* i_out, double* f_out) {
     int h = a == 0 ? 3 : (a == 1 ? 6 : 9);
-    long n = (long)EOS_TB[a];
+    long long n = (long long)EOS_TB[a];
     double v0 = EOS_TB[h], dvi = EOS_TB[h + 1], vl = EOS_TB[h + 2];
     v = fmin(fmax(v, v0), vl);
-    long i = (long)floor((v - v0) * dvi);
+    long long i = (long long)floor((v - v0) * dvi);
     if (i < 0) i = 0;
     if (i > n - 2) i = n - 2;
-    long off = a == 0 ? 0 : (a == 1 ? (long)EOS_TB[0] : (long)EOS_TB[0] + (long)EOS_TB[1]);
+    long long off = a == 0 ? 0 : (a == 1 ? (long long)EOS_TB[0] : (long long)EOS_TB[0] + (long long)EOS_TB[1]);
     *i_out = i;
     *f_out = (v - EOS_TB[EOS_TB_HEADER + off + i]) * dvi;
 }
 
 // Table::node
-EOS_FN double eos_tb_node(int q, long i, long j, long k) {
-    long nr = (long)EOS_TB[0], nt = (long)EOS_TB[1], ny = (long)EOS_TB[2];
+EOS_FN double eos_tb_node(int q, long long i, long long j, long long k) {
+    long long nr = (long long)EOS_TB[0], nt = (long long)EOS_TB[1], ny = (long long)EOS_TB[2];
     return EOS_TB[EOS_TB_HEADER + nr + nt + ny + EOS_TB_NQ * (i + nr * (j + nt * k)) + q];
 }
 
 // Table::bxz: quantity q linear in (x, z) at the temperature node j
-EOS_FN double eos_tb_bxz(int q, long i, double fx, long j, long k, double fz) {
+EOS_FN double eos_tb_bxz(int q, long long i, double fx, long long j, long long k, double fz) {
     double a = eos_lerp(eos_tb_node(q, i, j, k), eos_tb_node(q, i + 1, j, k), fx);
     double b = eos_lerp(eos_tb_node(q, i, j, k + 1), eos_tb_node(q, i + 1, j, k + 1), fx);
     return eos_lerp(a, b, fz);
@@ -164,7 +164,7 @@ EOS_FN double eos_tb_bxz(int q, long i, double fx, long j, long k, double fz) {
 
 // Table::interp
 EOS_FN double eos_tb_interp(int q, double x, double y, double z) {
-    long i, j, k;
+    long long i, j, k;
     double fx, fy, fz;
     eos_tb_locate(0, x, &i, &fx);
     eos_tb_locate(1, y, &j, &fy);
@@ -175,20 +175,20 @@ EOS_FN double eos_tb_interp(int q, double x, double y, double z) {
 // Table::invert: y = ln T where quantity q (at x, z) equals target (bisection over the temperature nodes, then the
 // linear solve)
 EOS_FN double eos_tb_invert(int q, double x, double z, double target) {
-    long i, k;
+    long long i, k;
     double fx, fz;
     eos_tb_locate(0, x, &i, &fx);
     eos_tb_locate(2, z, &k, &fz);
-    long nr = (long)EOS_TB[0], nt = (long)EOS_TB[1];
+    long long nr = (long long)EOS_TB[0], nt = (long long)EOS_TB[1];
     const double* ys = EOS_TB + EOS_TB_HEADER + nr;
     double b0 = eos_tb_bxz(q, i, fx, 0, k, fz);
     if (!(target > b0)) return ys[0];
     double bl = eos_tb_bxz(q, i, fx, nt - 1, k, fz);
     if (target >= bl) return ys[nt - 1];
-    long lo = 0, hi = nt - 1;
+    long long lo = 0, hi = nt - 1;
     double blo = b0, bhi = bl;
     while (hi - lo > 1) {
-        long mid = (lo + hi) / 2;
+        long long mid = (lo + hi) / 2;
         double bm = eos_tb_bxz(q, i, fx, mid, k, fz);
         if (bm < target) {
             lo = mid;
@@ -212,7 +212,7 @@ EOS_FN double eos_tb_pressure_at(double rho, double y, double ye) { return eos_e
 EOS_FN double eos_tb_state(double rho, double p, double ye, double* chi, double* kappa) {
     double x = eos_tb_lnpos(rho);
     double y = eos_tb_invert(EOS_Q_LNP, x, ye, eos_tb_lnpos(p));
-    long i, j, k;
+    long long i, j, k;
     double fx, fy, fz;
     eos_tb_locate(0, x, &i, &fx);
     eos_tb_locate(1, y, &j, &fy);
@@ -226,7 +226,7 @@ EOS_FN double eos_tb_state(double rho, double p, double ye, double* chi, double*
 // Table::state_t: ε, χ, κ at (ρ, y = ln T, Y_e), no inversion
 EOS_FN double eos_tb_state_t(double rho, double y, double ye, double* chi, double* kappa) {
     double x = eos_tb_lnpos(rho);
-    long i, j, k;
+    long long i, j, k;
     double fx, fy, fz;
     eos_tb_locate(0, x, &i, &fx);
     eos_tb_locate(1, y, &j, &fy);
@@ -259,10 +259,10 @@ EOS_FN double eos_tb_pressure_of_eps(double rho, double eps, double ye) {
 
 // Table::cold_ye (Y_e^β at density ρ)
 EOS_FN double eos_tb_cold_ye(double rho) {
-    long i;
+    long long i;
     double fx;
     eos_tb_locate(0, eos_tb_lnpos(rho), &i, &fx);
-    long nr = (long)EOS_TB[0], nt = (long)EOS_TB[1], ny = (long)EOS_TB[2];
+    long long nr = (long long)EOS_TB[0], nt = (long long)EOS_TB[1], ny = (long long)EOS_TB[2];
     const double* c = EOS_TB + EOS_TB_HEADER + nr + nt + ny + EOS_TB_NQ * nr * nt * ny;
     return eos_lerp(c[i], c[i + 1], fx);
 }
@@ -280,9 +280,9 @@ EOS_FN double eos_tb_lt_recovered(double d, double tau, double rho, double p, do
 
 // Table::comp_bxz: composition value c linear in (x, z) at the temperature node j (the block at EOS_TB[14],
 // 5 values per node: μ_e, μ_p, μ_n, X_n, X_p)
-EOS_FN double eos_tb_cbxz(int c, long i, double fx, long j, long k, double fz) {
-    long nr = (long)EOS_TB[0], nt = (long)EOS_TB[1];
-    const double* o = EOS_TB + (long)EOS_TB[14];
+EOS_FN double eos_tb_cbxz(int c, long long i, double fx, long long j, long long k, double fz) {
+    long long nr = (long long)EOS_TB[0], nt = (long long)EOS_TB[1];
+    const double* o = EOS_TB + (long long)EOS_TB[14];
 #define EOS_CAT(ii, kk) o[5 * ((ii) + nr * (j + nt * (kk))) + c]
     double a = eos_lerp(EOS_CAT(i, k), EOS_CAT(i + 1, k), fx);
     double b = eos_lerp(EOS_CAT(i, k + 1), EOS_CAT(i + 1, k + 1), fx);
@@ -292,7 +292,7 @@ EOS_FN double eos_tb_cbxz(int c, long i, double fx, long j, long k, double fz) {
 
 // Table::composition_at: μ_e, μ_p, μ_n (MeV), X_n, X_p at (ρ, y = ln T, Y_e) (the neutrino leakage, leakage.cu)
 EOS_FN void eos_tb_comp(double rho, double y, double ye, double* out) {
-    long i, j, k;
+    long long i, j, k;
     double fx, fy, fz;
     eos_tb_locate(0, eos_tb_lnpos(rho), &i, &fx);
     eos_tb_locate(1, y, &j, &fy);

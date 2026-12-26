@@ -104,6 +104,48 @@ fn kernel_programs_hold_every_kernel() {
     assert!(files > 0, "no kernel files found");
 }
 
+/// Where `text` names an integer type or a number whose width depends on the system: `long` alone (also `unsigned long`) and numbers like `6L`. Comments do not count.
+fn widths_of_the_system(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let code = line.split("//").next().unwrap_or("");
+        let words: Vec<&str> = code.split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|w| !w.is_empty()).collect();
+        let mut k = 0;
+        while k < words.len() {
+            let w = words[k];
+            let long = w == "long" && {
+                let pair = words.get(k + 1) == Some(&"long");
+                k += pair as usize;
+                !pair
+            };
+            let number = w.starts_with(|c: char| c.is_ascii_digit()) && w[w.trim_end_matches(['u', 'U', 'l', 'L']).len()..].matches(['l', 'L']).count() == 1;
+            if long || number {
+                found.push(format!("line {}: {}", i + 1, line.trim()));
+                break;
+            }
+            k += 1;
+        }
+    }
+    found
+}
+
+/// Indices in kernels are `long long`, 64 bits on every system. `long` has 32 bits in the kernels of a Windows computer, where a list of 64-bit
+/// numbers from the host would be read as twice as many halves, without an error.
+#[test]
+fn kernel_programs_use_integers_of_one_width() {
+    for bad in ["long n = 1;", "const long* p", "unsigned long k", "(long)n * n", "x = 6L * m;", "long long a; long b;", "3UL"] {
+        assert_eq!(widths_of_the_system(bad).len(), 1, "{bad}");
+    }
+    for good in ["long long n = 1;", "const long long* p", "unsigned long long k", "6LL * m", "0x3ffLL", "3ULL", "1.0", "int i; // a long list", "along"] {
+        assert!(widths_of_the_system(good).is_empty(), "{good}");
+    }
+    let mut wrong = Vec::new();
+    for (name, text) in programs() {
+        wrong.extend(widths_of_the_system(&text).into_iter().map(|w| format!("program {name}, {w}")));
+    }
+    assert!(wrong.is_empty(), "integers whose width depends on the system ({}):\n{}", wrong.len(), wrong[..wrong.len().min(20)].join("\n"));
+}
+
 /// What a kernel's descriptor in the compiled code says (LLVM's AMDGPU guide, "Kernel Descriptor").
 #[cfg(feature = "hip")]
 struct Descriptor {

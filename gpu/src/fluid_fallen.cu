@@ -6,13 +6,13 @@
 // One thread per parent cell; the active cells' code is 0.
 extern "C" __global__ void fc_count_fallen(const int* __restrict__ code, int nc, int ghost, int* __restrict__ counts) {
     int np = nc / 2;
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= (long)np * np * np) return;
-    int c[3] = {2 * (int)(t / ((long)np * np)), 2 * (int)((t / np) % np), 2 * (int)(t % np)};
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long long)np * np * np) return;
+    int c[3] = {2 * (int)(t / ((long long)np * np)), 2 * (int)((t / np) % np), 2 * (int)(t % np)};
     int bits = 0, ghosts = 0;
     for (int d = 0; d < 8; d++) {
         int q[3] = {c[0] + (d >> 2), c[1] + ((d >> 1) & 1), c[2] + (d & 1)};
-        bits |= code[((long)q[0] * nc + q[1]) * nc + q[2]];
+        bits |= code[((long long)q[0] * nc + q[1]) * nc + q[2]];
         bool active = true;
         for (int a = 0; a < 3; a++) active = active && q[a] >= ghost && q[a] < nc - ghost;
         if (!active) ghosts++;
