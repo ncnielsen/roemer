@@ -1,6 +1,6 @@
 # 0.17: the rebuild
 
-Decision D118 (26 December 2026). **A proposal for the steps: none is started before the Author has agreed to the plan.** The IDs are those of the review of 25 December
+Decision D118 (26 December 2026). **Accepted by the Author** (2026-12-26 07:49, D119). Step 0 runs beside 0.16; the others start when 0.16 is out. The IDs are those of the review of 25 December
 (branch `review/rewrite-2026-12-25`, folder `REVIEW_2026-12-25_rewrite`: 01_questions.md, 03_architecture.md, 07_migration.md).
 
 ## The aim
@@ -13,7 +13,7 @@ Each equation is written once, the time step is written once, and every kind of 
 2. What is replaced is removed in the same step. No two versions stay side by side.
 3. Speed on a real card is measured before and after. A generated kernel that is slower than the present one does not replace it.
 4. Every step is useful alone, so the work can stop after any of them.
-5. Breaking changes come once, together, in this version.
+5. The breaking changes of the run file come together, so that files are converted once. This is no promise that later versions break nothing.
 
 ## Steps
 
