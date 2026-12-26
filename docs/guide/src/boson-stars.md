@@ -67,7 +67,10 @@ stops with an error that says what to try.
 - *Time:* below a second for most stars, a few seconds where the family is followed, about a minute at σ₀ = 0.03.
 
 **Several stars can have the same central amplitude.** With σ₀ = 0.0707 and A_ctr = 0.0525 there are three, of mass 0.0775, 0.383 and 7.37. A run file and `BosonStar::solve` take the first,
-counted along the family from weak stars on; it is the lightest of these three. `BosonStar::solve_all` returns all of them.
+counted along the family from weak stars on; it is the lightest of these three. `BosonStar::solve_all` returns all of them, with one exception.
+
+*Known limitation:* with a thin wall (small σ₀), `solve_all` can leave out stars, without an error, where two stars of the same central amplitude lie close together on the family. Measured for σ₀ = 0.0707 with `dr` = 0.001:
+at every amplitude tried from 0.05124 to 0.05133 one or both of the heavier stars are missing. At 0.05351 and 0.053515 one star is returned twice and the lightest is missing; a run file then gets the second-lightest star. Other values of σ₀ have not been measured.
 
 The stable branch lies at amplitudes below the maximum mass, the unstable branch above it.
 
