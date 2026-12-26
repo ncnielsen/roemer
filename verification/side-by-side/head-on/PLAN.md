@@ -127,3 +127,19 @@ So two things add up: waves made at the faces, which is where section 9 expected
 - With 48 rings the spheres are 0.5 to 1.8 % above the other code's (12 rings: 1.2 to 2.3 %).
 - What is left of the wave beside the other code's falls from 21 to 33 % to 11 %; the holes of the two codes meet at slightly different times, which is part of that.
 - **The final hole,** t from 100 on, on level 5 (steady to 10⁻⁴): 0.9918 to 0.9919 here and 0.9953 to 0.9954 in the medium run; 0.99946 expected. So 0.0076 are missing on this grid and 0.0041 on the finer one, an order of about 3.4: the grids' own error. The other code misses 0.0120 at t = 180 on the coarse grid. Row M on this spacing: shared.
+
+## 13. Our medium run read with 12 and with 48 rings, 26 December, 03:25 (the other code's medium run is still going)
+
+`medium_rings` repeats `medium` to the last digit. `results/medium_rings.txt`.
+
+| Ours, share of the published energy | 12 rings | 48 rings |
+|---|---|---|
+| coarse (2.4), at infinity | 1.037 | 1.012 |
+| medium (2.0), at infinity | 1.052 | **1.031** |
+| medium, part above ω = 0.6 | 0.019 | 0.0003 |
+| medium, r = 25 / 30 / 35 / 40 / 45 | 1.104 / 1.081 / 1.067 / 1.065 / 1.045 | 1.100 / 1.079 / 1.065 / 1.059 / 1.041 |
+
+- **The short waves leave the reading here too.** They were 0.020 of the excess at both spacings.
+- **But about 3 % stay on the finer grid, and section 12 said too much:** "most of the excess" holds for the coarse grid only. There, something else hides the rest: with 48 rings the energy *rises* from the coarse grid to the medium one, by 0.004 at r = 25 and by 0.012 at r = 45. The farther the wave has run over the coarse grid, the more it has lost. So the good agreement of the coarse run is in part two errors against each other.
+- If this loss shrinks at 4th order, r = 45 comes to about 1.05 and the line to infinity to about 1.05 as well. That would be the old 5 % again, without the noise.
+- **What decides:** the other code's medium run. If its energy rises in the same way, the loss is the grid's in both, and the rest lies in the way to infinity from spheres this near or in the published value (own uncertainty 1 to 4 %). If it stays at 1.006, the rest is ours.
