@@ -1,0 +1,74 @@
+{
+ "format": 1,
+ "version": "0.16.0",
+ "released": null,
+ "suites": [
+  {
+   "name": "Processor suite",
+   "command": "cargo test --release --workspace --exclude numerical-relativity-python",
+   "commit": "bcd4dea26f6d08ac9691b1dcfa0824945eb7b29a",
+   "hardware": {
+    "processor": "AMD Ryzen 9 7950X3D",
+    "threads": 12
+   },
+   "passed": 1247,
+   "failed": 0,
+   "ignored": 110,
+   "wall_time_s": 4470.25,
+   "verdict": "passed"
+  },
+  {
+   "name": "GPU suite, emulated",
+   "command": "cargo test --release -p numerical-relativity-gpu --features emulate",
+   "commit": "bcd4dea26f6d08ac9691b1dcfa0824945eb7b29a",
+   "hardware": {
+    "processor": "AMD Ryzen 9 7950X3D",
+    "threads": 12
+   },
+   "passed": 407,
+   "failed": 0,
+   "ignored": 44,
+   "wall_time_s": 2062.67,
+   "verdict": "passed"
+  },
+  {
+   "name": "Golden runs on the card",
+   "command": "cargo test --release -p numerical-relativity-gpu --test golden_gpu -- --test-threads 1",
+   "commit": "bcd4dea26f6d08ac9691b1dcfa0824945eb7b29a",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 23,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 1839.67,
+   "verdict": "passed"
+  },
+  {
+   "name": "Run files on both devices",
+   "command": "cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1",
+   "commit": "bcd4dea26f6d08ac9691b1dcfa0824945eb7b29a",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 6,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 276.96,
+   "verdict": "passed"
+  },
+  {
+   "name": "Options on the card",
+   "command": "cargo test --release -p numerical-relativity-gpu --test '*_on_the_card' -- --test-threads 1",
+   "commit": "bcd4dea26f6d08ac9691b1dcfa0824945eb7b29a",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 48,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 4668.86,
+   "verdict": "passed"
+  }
+ ]
+}
