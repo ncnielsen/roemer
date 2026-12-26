@@ -5,6 +5,9 @@
 #   card016.sh COMMIT PART ...     only these parts, in this order: new golden options runfiles gpu integration long timed cost
 #   card016.sh COMMIT list         build, then print which tests of the GPU suite run four at a time, alone, last and in "long"
 #
+# Several computers share the work: GPU_SHARD=1/2 runs the first of every two tests of "gpu", LONG_SHARD=2/2 the second of every two of "long".
+# ROEMER_NVRTC=FOLDER: NVIDIA's run-time compiler, on a computer without it.
+#
 # COMMIT must be on GitHub, written in full or short. Results: ~/runs/card016/ ; one line for each part in ~/runs/card016/status.
 # A part that fails does not stop the others. A part that has "exit 0" in the status for this commit is not run again; for another
 # commit move ~/runs/card016 away first. Nothing here writes checkpoints for later use: a part that was cut off begins anew.
@@ -41,7 +44,7 @@ if [ ! -s built ]; then
 fi
 H=$(cat built); case $H in $C*) ;; *) echo "$O was built from $H, not from $C: move it away first"; exit 1;; esac
 export X=$(cat lib_card) XE=$(cat lib_emulated) O S
-export LD_LIBRARY_PATH=$(rustc --print sysroot)/lib CUDA_CACHE_MAXSIZE=4294967296   # 4 GB: with 1 GB the driver compiled kernels again and again in 0.15
+export LD_LIBRARY_PATH=${ROEMER_NVRTC:+$ROEMER_NVRTC:}$(cd $D && rustc --print sysroot)/lib CUDA_CACHE_MAXSIZE=4294967296   # 4 GB: with 1 GB the driver compiled kernels again and again in 0.15
 
 # which test runs where. Left out as in 0.15: nothing of the GPU suite. "golden_cards" and "golden_computers" belong to the emulated suite
 ALONE='multi::(planner|model|link|parts|machine|stage|measure|cuts)::|multi::pair::tests::(the_|a_|both|two_computers_are_measured)|cost|speed|throughput|_ms$|less_than_200_ms'
@@ -56,6 +59,8 @@ LONG="whole_matrix|every_|before_a_merge|two_computers"
 $XE --list --ignored multi:: 2> /dev/null | sed -n 's/: test$//p' | grep -vE "the_second_process|_in_50_ms|parts_of_a_step|marks_on_real_cards|cost_of_matter|less_than_200_ms|boxes_of_the_card_test_divide" > long.all
 { grep pair:: long.all; grep -v pair:: long.all; } > long.list     # the longest first
 [ "$(cat four.list timed.list | wc -l)" = "$(($(wc -l < all) - 1))" ] || { say "FAILED: the lists do not add up"; exit 1; }
+shard() { [ -z "$2" ] || { awk -v k=${2%/*} -v n=${2#*/} 'NR % n == k % n' $1 > $1.part && mv $1.part $1; }; }   # FILE K/N
+shard four.list "$GPU_SHARD"; shard long.list "$LONG_SHARD"
 if [ "$1" = list ]; then wc -l all four.list timed.list long.list; echo "--- timed"; cat timed.list; echo "--- cost"; echo $COST; echo "--- long"; cat long.list; exit 0; fi
 
 # one test by itself: NAME KIND; its own log, one line in KIND.results
@@ -98,7 +103,7 @@ quiet() {   # up to 3 hours for a load below 6
 
 # the long tests of the processor: no card, 3 at a time with 6 threads each, behind all other work
 if wanted long; then
-    mkdir -p long; : > long.results; say "long start $(wc -l < long.list) tests"
+    mkdir -p long; : > long.results; say "long start $(wc -l < long.list) tests${LONG_SHARD:+ (share $LONG_SHARD)}"
     ( export CUDA_VISIBLE_DEVICES= HIP_VISIBLE_DEVICES= RAYON_NUM_THREADS=6 NR_EMULATE_THREADS=6; cd $D/gpu
       xargs -P 3 -I{} nice -n 19 bash -c 'one_long {}' < $O/long.list
       k=$(grep -c " ok " $O/long.results); n=$(wc -l < $O/long.list)
@@ -113,7 +118,7 @@ part runfiles $G --test run_files_on_both_devices -- --test-threads 1
 
 if wanted gpu; then
     mkdir -p four again; : > four.results; : > again.results
-    free; say "gpu start $(wc -l < four.list) tests, four at a time"
+    free; say "gpu start $(wc -l < four.list) tests${GPU_SHARD:+ (share $GPU_SHARD)}, four at a time"
     (cd $D/gpu && export NR_REQUIRE_GPU=1 RAYON_NUM_THREADS=4 && xargs -P 4 -I{} bash -c 'one {} four' < $O/four.list) 9>&-
     # a test that failed in company once by itself; both results stay
     sed -n 's/ FAILED .*//p' four.results > again.list
