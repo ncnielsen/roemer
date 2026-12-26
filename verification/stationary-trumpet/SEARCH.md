@@ -52,3 +52,18 @@ everything outside 0.75M is as before.
 
 - **If the puncture feeds the error:** from 2M to 24M at 51M it falls to less than three quarters.
 - **If it stays above 0.9:** the puncture is ruled out, and the boxes themselves (what is handed back, and where they end) are left.
+
+**What came out** (`search/compare_deeper.py`): from 2M to 24M at 51M 9.39 against 9.59, that is 0.98 of it; at 10.5M 1.006. **The puncture is ruled out.**
+
+## What is known after the three parts
+
+| Changed | Slow error, 2M to 24M at 51M |
+|---|---|
+| half the time step | 0.75 |
+| boxes half as wide again | about half |
+| six points at the joins, coarse and medium grid | 0.89, 0.95 |
+| one more box at the puncture | 0.98 |
+
+The error does not grow with time (`search/times.py`): from the first output at 10M on it goes up and down between 2 and 18·10⁻⁶, on every grid, as waves that keep being made and pass by. So the orders between two grids at one moment scatter
+from −1.5 to 2.6, and the order 1.2 of the check is one draw of these. What makes the waves is not found. Left: what the finer box hands back to the coarser one, and that each box has its own time step. The Einstein Toolkit
+can start from the same slice and take one step for all boxes; that run is planned (`verification/side-by-side/trumpet/PLAN.md`).
