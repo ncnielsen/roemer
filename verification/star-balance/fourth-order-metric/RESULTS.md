@@ -136,3 +136,13 @@ The cost on a card was not measured.
 `sh verification/star-balance/fourth-order-metric/run.sh /ABSOLUTE/PATH/star_metric THREADS runs_larger_computer.txt`, then `python3 judge.py`.
 - `rest 0.375 50`: does the candidate's drift, spacetime evolving, go on falling? This is the one that matters.
 - `rest 0.5 50` and `one 0.75 50`: only what is missing of them (four cells; of the one box also MC) is run.
+
+## The finer run, spacing 0.375 (information, no criterion; 26 December 2026, 13:07)
+Two levels, spacetime evolving, to t = 50. Drift of the central density:
+
+| Scheme | today | candidate |
+|---|---|---|
+| WENO-Z | −1.8·10⁻² | +8.3·10⁻³ |
+| MC | −2.0·10⁻² | +5.0·10⁻³ |
+
+The candidate is still the smaller by 2 to 4 times, **but its drift does not fall: with WENO-Z it is +0.4, +0.6 and +0.8 % at 0.75, 0.5 and 0.375.** Why is not known. The same star runs next in GR-Athena++ at the same spacings (D125, D121); no cause is sought before that.
