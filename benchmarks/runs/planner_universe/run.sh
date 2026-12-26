@@ -1,5 +1,5 @@
 #!/bin/bash
-# What the planner says of a universe's step against the card: ./run.sh OUTPUT-FOLDER, on a card with nothing else on it; under 2 minutes
+# What the planner says of a universe's step against the card: ./run.sh OUTPUT-FOLDER, on a card with nothing else on it; a few minutes, most of it the start data
 # with the program built. The criteria are D1 and D2 of ../direct_copies/PLAN.md: the time within 15 % on one card, the memory at most
 # 2 % + 0.7 GB more than said.
 set -e
@@ -8,7 +8,7 @@ cd "$(dirname "$0")"; o=$(realpath -m "${1:?the folder for the results}"); mkdir
 c=$(git rev-parse --short HEAD); r=$(git rev-parse --show-toplevel)
 (cd "$r" && cargo build --release -p numerical-relativity-gpu --example matter_speed)
 p=${CARGO_TARGET_DIR:-$r/target}/release/examples/matter_speed
-for n in 192 256; do timeout 60 "$p" universe_n$n.toml --ways 1 --steps 6 --commit "$c" --out "$o/results.jsonl"; done
+for n in 192 256; do timeout 300 "$p" universe_n$n.toml --ways 1 --steps 6 --commit "$c" --out "$o/results.jsonl"; done
 python3 - "$o/results.jsonl" <<'P'
 import json, sys
 ok = True
