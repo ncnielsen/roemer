@@ -75,6 +75,7 @@ formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc" or "bssn"
 # dissipation_weight = "sqrt-chi"      # optional: the dissipation times √χ at each point (below); "one" when not given
 # impose_algebraic_constraints = true   # optional: det γ̃ = 1 and tr Ã = 0 after every step (below); false when not given
 # outer_edge = "sommerfeld"   # optional, open boxes: the plain Sommerfeld condition at the outer edge (below); "interior-rate" when not given
+# join_order = 6          # optional, two levels or more, no fluid: points per axis by which a box takes its edge from its parent (below); 4 when not given
 # ricci_gamma = "from-metric"   # optional, z4c only: the published form of one term of the Ricci tensor (below); "evolved" when not given
 
 [evolution.damping]      # the Z4 formulations' constraint damping (none with bssn)
@@ -109,11 +110,11 @@ it (`every`); the table lists each kind's own keys with their defaults, and the 
 | Observer | Keys (defaults) | Columns |
 |---|---|---|
 | `constraints` | `level` (finest), `r_in` (0), `r_out` (0.8 × the level's half-width) | t, H_rms, M_rms over the points of that one level with r_in < r ≤ r_out, four points or more from its faces: an `r_out` beyond them covers only the part inside, and the log says so. A shell without a point is refused. In a periodic box (without cosmology) the norms are over every point, and there are no `r_in` and `r_out`; the observers of the field far away (`adm`, `psi4`, `waves`) are refused there, since the box's sources repeat in every direction, and a tracked hole or star is not followed across a face. The shell lies about the middle of the level's first box and moves with it: on a level with one box per hole or star that is the first one's in the run file (star 1; the log says so), and the merged box once they have merged. In a run of one star of fluid it does so where the star's box follows it (`[grid] follow` or `[grid.chains]`); where the boxes stand still it lies about the grid's `centre` |
-| `adm` | `radius` (0.8 × the coarsest half-width; at most, and by default no more than, 4 cells from its face), `n_theta` (16) | t, M_ADM, J_z; for two boson stars in the adjusted superposition also M_ADM_f, the mass with respect to the constant (not δ) to which their metric tends far away. Both carry a finite-radius error O(M/R) |
-| `horizon` | `puncture` or the centre, `level` (finest), `r0` (1.0), `l_max` (6); for a common horizon also `max_separation` (3 total masses), `retry_shrink` (off); for stars on refined levels `fast_below_lapse` (0.3) and `fast_every` (`every`/4, at least one coarse step): the cadence once the lapse at the centre is below the first | t, M_irr, mean_radius, residual, J_x, J_y, J_z (quasi-local angular momentum with the coordinate rotation vectors), M_H (Christodoulou mass), chi (dimensionless spin), J_akv (angular momentum with the approximate Killing vector, valid also for distorted horizons and coordinates), lambda_akv (the AKV's eigenvalue times R²: 0 for an exact Killing vector, 4 for the first non-Killing mode of a round sphere), M_2, M_3, M_4, J_2, J_3, J_4 (the horizon's mass and spin multipoles, Ashtekar et al. 2004; for Kerr these are the horizon's, not the field multipoles M(ia)ⁿ); in a star run instead t, M_irr, mean_radius, residual, rest_mass_outside |
+| `adm` | `radius` (0.8 × the coarsest half-width; at most, and by default no more than, 4 cells from its face), `n_theta` (16; give 48 where J_z matters and the fields carry [short waves](outputs.md#waves-short-waves)) | t, M_ADM, J_z; for two boson stars in the adjusted superposition also M_ADM_f, the mass with respect to the constant (not δ) to which their metric tends far away. Both carry a finite-radius error O(M/R) |
+| `horizon` | `puncture` or the centre, `level` (finest; the [horizon must fit its box](outputs.md#no-horizon)), `r0` (1.0), `l_max` (6); for a common horizon also `max_separation` (3 total masses), `retry_shrink` (off); for stars on refined levels `fast_below_lapse` (0.3) and `fast_every` (`every`/4, at least one coarse step): the cadence once the lapse at the centre is below the first | t, M_irr, mean_radius, residual, J_x, J_y, J_z (quasi-local angular momentum with the coordinate rotation vectors), M_H (Christodoulou mass), chi (dimensionless spin), J_akv (angular momentum with the approximate Killing vector, valid also for distorted horizons and coordinates), lambda_akv (the AKV's eigenvalue times R²: 0 for an exact Killing vector, 4 for the first non-Killing mode of a round sphere), M_2, M_3, M_4, J_2, J_3, J_4 (the horizon's mass and spin multipoles, Ashtekar et al. 2004; for Kerr these are the horizon's, not the field multipoles M(ia)ⁿ); in a star run instead t, M_irr, mean_radius, residual, rest_mass_outside |
 | `track` | — | t, x, y, z of each puncture (moved along −β, with the mean of the shift at the start and the end of each step of the coarsest level: second order in time); in a run of stars on refined levels, of each star (its centre of rest mass) |
-| `psi4` | `radius` (0.8 × the coarsest half-width; at most, and by default no more than, 6 cells from its face), `n_theta` (12) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad, all at [finite radius](validation.md#psi4-finite-radius) |
-| `waves` | `radii` (one, as `psi4`), `l_max` (4), `n_theta` (2 l_max + 4) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it with 6 cells to spare (nearer to a box's face there is no Ψ₄), at [finite radius](validation.md#psi4-finite-radius) |
+| `psi4` | `radius` (0.8 × the coarsest half-width; at most, and by default no more than, 6 cells from its face), `n_theta` (48; [rings](outputs.md#waves-short-waves)) | t, \|ψ₄₂₀\|, \|ψ₄₂₂\|, E_rad, all at [finite radius](validation.md#psi4-finite-radius) |
+| `waves` | `radii` (one, as `psi4`), `l_max` (4), `n_theta` (48, or 2 l_max + 4 if that is more; [rings](outputs.md#waves-short-waves)) | t, then `r<R>_l<l>m<m>_re` / `_im` for every radius and mode: the Ψ₄ modes, each sphere on the finest level that holds it with 6 cells to spare (nearer to a box's face there is no Ψ₄), at [finite radius](validation.md#psi4-finite-radius) |
 | `fluid` | — (star runs) | t, rho_c, rho_max, rest_mass, alpha_c (ρ and α at the grid centre; on refined levels from the finest box there, the rest mass summed over all levels) |
 | `tracers` | (star runs) one of `count` (tracers placed by rest mass, among cells with ρ > `rho_min`, default 100 ρ_atm), `points` with `box_min` and `box_max` (a lattice, optionally only where ρ > `rho_min`) or `positions` ([[x, y, z], …]); `integrate_every` (1: every coarse step), `unbound` ("bernoulli": −h u_t > 1, or "geodesic": −u_t > 1) | series `tracers`: t, moving, left, excised, unbound, unbound_mass (the count unbound times each tracer's rest mass, when placed by mass); and one series per tracer, `tracers_0001`, …: t, x, y, z, rho, eps, vx, vy, vz, minus_u_t, bernoulli, unbound, status (0 moving, 1 left the grid, 2 excised). [Neutron stars](fluids.md#tracer-particles) explains them |
 | `magnetic` | (star runs with `[fluid] mhd = true`) none | series `magnetic`: t, E_mag (½∫ W b² √γ d³x), divB_max and divB_L2 (the discrete ∇·B̃ over the composite grid), B_max (largest √(B_i B^i)). [Magnetic fields](magnetic-fields.md) |
@@ -546,7 +547,7 @@ from a point, h = 0.125, crashed by t = 0.375; from 0.5 cells on it ran); the pr
 
 **Keys that would change nothing** are refused by name when a format-3 file is read: `follow_from` without `follow`; `eta`
 without the Gamma driver; the gauge, `formulation`, `damping`, the dissipation and its weights, `impose_algebraic_constraints`, `ricci_gamma` and `outer_edge` with `cowling = true`; `outer_edge` with
-`boundary = "periodic"`; `dissipation_weight = "sqrt-chi"` without a dissipation; `[gauge] initial` for
+`boundary = "periodic"`; `join_order` with one level; `dissipation_weight = "sqrt-chi"` without a dissipation; `[gauge] initial` for
 `tov`, `stars`, `boson_star` and `proca_star`, which bring their own lapse and shift; a grid `centre` other than the origin and
 `prolongation` for a star on one level; `lapse_at_puncture` with an `xcts` star, or without the solve's own lapse; `p_cut` and `n_s` without an initial magnetic
 field; `threshold` with `criterion = "none"`; an observer's `level` that the grid does not have; the `horizon` observer's
@@ -654,6 +655,17 @@ What to know:
   boundaries of their own. The fluid's and the magnetic field's own boundary (`a_outer`) is not touched.
 - The key is part of the numerics: a checkpoint of a run with one value does not resume with the other, but a branch may change it.
 
+**The joins between refinement boxes** (`[evolution] join_order`, 4 by default): a box takes the outermost three points on each side from the next coarser level, its parent, at every
+stage of a step, and so do the points it newly covers when it moves or the boxes are laid out anew. In space the values are interpolated with a Lagrange polynomial through 4 points of the parent
+per axis, exact for cubic functions, with an error of fourth order in the spacing; with `join_order = 6` through 6 points, exact for degree 5, with an error of sixth order. What to know:
+- **It is an experiment.** Whether it improves a black-hole run is not known. The other errors at a join stay: the interpolation in time, and the finer box's values copied to the coincident points of its parent, are the same with both.
+- **It needs more room.** A box must lie at least 5 cells of its parent inside its parent's faces, with 4 points 4 cells. A box without that room is refused before the first step with its level and place; a box that moves
+  stops the run when it comes closer, and adaptive boxes are cut there. Give the parent more points, or place the boxes further in.
+- Black holes and boson and Proca stars take it, on the processor and the GPU (several cards and two computers included; on cards tested in emulation only). Stars of fluid, `formulation = "gh"` and `"sgb"` refuse
+  6, and one level refuses the key, because it has no join.
+- Filling the edges reads 216 points in the place of 64 for each value; the planner of a run on several cards counts that.
+- The key is part of the numerics: a checkpoint of a run with one value does not resume with the other, but a branch may change it if the boxes have the room.
+
 **Output:** one HDF5 file, `<name>.h5`:
 - root attributes: format, version, git commit, the run file, the result;
 - one group per observer, with one dataset per column.
@@ -714,7 +726,7 @@ The branch starts from the checkpoint's state at its time and evolves with the n
 available for every kind of run: black holes (vacuum runs), stars on one level and stars on refined levels, on the
 processor and the GPU alike.
 
-- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `dissipation_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `outer_edge`, `courant` and `t_end`, and `[device]`; the
+- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `dissipation_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `outer_edge`, `join_order`, `courant` and `t_end`, and `[device]`; the
   `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
   `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`, `divide_by_lapse`). Observers
   may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on

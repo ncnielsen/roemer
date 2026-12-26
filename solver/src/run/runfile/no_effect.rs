@@ -33,6 +33,9 @@ pub(super) fn find(root: &toml::Table, rf: &RunFile) -> Vec<String> {
     if given("evolution", "outer_edge") && rf.grid.periodic {
         found.push("[evolution] outer_edge has no effect with [grid] boundary = \"periodic\" (the box has no edge): leave it out".into());
     }
+    if given("evolution", "join_order") && rf.grid.levels < 2 {
+        found.push("[evolution] join_order has no effect with one level (nothing is joined): leave it out, or use [grid] levels ≥ 2".into());
+    }
     if given("gauge", "eta") && rf.gauge.params.gauge.shift.eta().is_none() {
         found.push("[gauge] eta has no effect with this shift (it damps the Gamma driver, shift = \"gamma-driver\"): leave it out".into());
     }
@@ -171,6 +174,7 @@ mod tests {
         let cosmology = "format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n#grid\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\nk_star = 1.0\nh0 = 5.0\n[evolution]\nt_end = 0.4\n#evolution\n";
         let periodic = HOLE.replace("levels = 2", "boundary = \"periodic\"");
         let adaptive = with(HOLE, "grid", "[grid.adaptive]\ncriterion = \"none\"\npuncture_points = 9\n#adaptive");
+        let one_level = &HOLE.replace("levels = 2\n", "");
         let harmonic = with(HOLE, "gauge", "shift = \"harmonic\"");
         let cases: &[(&str, &str, &str, &str)] = &[
             (HOLE, "grid", "follow_from = 1", "[grid] follow_from"),
@@ -201,6 +205,8 @@ mod tests {
             (&periodic, "evolution", "outer_edge = \"interior-rate\"", "[evolution] outer_edge"),
             (cosmology, "evolution", "outer_edge = \"sommerfeld\"", "[evolution] outer_edge"),
             (cosmology, "evolution", "outer_edge = \"interior-rate\"", "[evolution] outer_edge"),
+            (one_level, "evolution", "join_order = 6", "[evolution] join_order"),
+            (one_level, "evolution", "join_order = 4", "[evolution] join_order"),
             (STAR, "fluid", "prolongation = \"mc\"", "[fluid] prolongation"),
             (&mhd, "fluid", "p_cut = 0.1", "[fluid] p_cut"),
             (&mhd, "fluid", "n_s = 1", "[fluid] n_s"),
@@ -240,6 +246,8 @@ mod tests {
             (&refined, "evolution", "ricci_gamma = \"from-metric\"\ndissipation_weight = \"sqrt-chi\""),
             (HOLE, "evolution", "outer_edge = \"sommerfeld\""),
             (HOLE, "evolution", "outer_edge = \"interior-rate\""),
+            (HOLE, "evolution", "join_order = 6"),
+            (&refined, "evolution", "join_order = 4"),
             (STAR, "evolution", "outer_edge = \"sommerfeld\""),
             (&refined, "evolution", "outer_edge = \"sommerfeld\""),
             (&refined, "fluid", "prolongation = \"mc\""),

@@ -52,7 +52,7 @@ impl Marks {
 }
 
 /// Add the row to the attribute `name` of the output; whether it is the attribute's first.
-fn mark(cx: &mut ObserveCx, name: &str, rule: &str, value: f64, worse: fn(f64, f64) -> bool) -> bool {
+pub(crate) fn mark(cx: &mut ObserveCx, name: &str, rule: &str, value: f64, worse: fn(f64, f64) -> bool) -> bool {
     // (a resumed run goes on with the record of its checkpoint's output)
     let before = cx.out.attr(name).and_then(Marks::parse);
     cx.out.set_attr(name, &Marks::with(before, cx.t, value, worse).text(rule));
@@ -105,6 +105,53 @@ pub(crate) fn expected(rf: &RunFile) -> Vec<String> {
             found.push(format!(
                 "warning: [[observe {}]] horizon: level = {level} has spacing {spacing}, about {cells:.1} cells to the horizon's radius ({whose}; an estimate, with a radius of {RADIUS_PER_MASS} of the mass). With fewer than {MIN_CELLS} its mass can be wrong by some per cent. {remedy}",
                 i + 1
+            ));
+        }
+    }
+    found
+}
+
+/// The finest box about a hole should reach at least this many horizon radii from it: the horizon grows in coordinate radius as the
+/// gauge settles, and the finder starts outside it.
+pub(crate) const BOX_PER_RADIUS: f64 = 2.0;
+
+/// The `horizon` observers whose box, the one of their key `level` or else the finest about the hole, may not hold the horizon.
+pub(crate) fn small_boxes(rf: &RunFile) -> Vec<String> {
+    let g = &rf.grid;
+    let fuka = crate::initial_data::fuka_hole::HoleSpec::of(rf);
+    // each hole's place, the radius its horizon is expected to reach, and where that is from
+    let settled = |m: f64| (RADIUS_PER_MASS * m, format!("about {:.3}, an estimate: {RADIUS_PER_MASS} of the mass", RADIUS_PER_MASS * m));
+    let holes: Vec<([f64; 3], (f64, String))> = match (&rf.initial_data, &fuka) {
+        (InitialDataSpec::Punctures(ps, _), _) => ps.iter().map(|p| (p.position, settled(p.mass))).collect(),
+        (InitialDataSpec::Xcts(x), _) => x.black_holes.iter().map(|p| (p.position, settled(p.mass))).collect(),
+        (_, Some(h)) => vec![([0.0; 3], h.mass.map(settled).filter(|s| s.0 > h.horizon_radius).unwrap_or((h.horizon_radius, format!("{} at the start", h.horizon_radius))))],
+        _ => return Vec::new(),
+    };
+    // (adaptive boxes are laid out as the run goes)
+    if g.adaptive.is_some() || rf.evolution.cowling {
+        return Vec::new();
+    }
+    let mut found = Vec::new();
+    for (i, o) in rf.observe.iter().enumerate().filter(|(_, o)| o.kind == "horizon") {
+        // (the box about several holes together forms as they merge)
+        let hole = match o.integer("puncture") {
+            Some(k) if (1..=holes.len()).contains(&k) => &holes[k - 1],
+            _ if holes.len() == 1 => &holes[0],
+            _ => continue,
+        };
+        let (p, (radius, whence)) = hole;
+        let given = o.integer("level").filter(|l| (1..=g.levels).contains(l));
+        let Some((level, half)) = crate::run::coarse_holes::finest_box(g, *p, given.unwrap_or(g.levels)) else { continue };
+        // a box that follows the hole has it in the middle; within a cell of the middle a hole counts as there
+        let moves = g.follow.is_some() || g.chains_from.is_some_and(|c| level >= c);
+        let off = if moves { 0.0 } else { (0..3).map(|a| (p[a] - g.centre[a]).abs()).fold(0.0f64, f64::max) };
+        let off = (off - g.spacing / (1u64 << level) as f64).max(0.0);
+        if half - off < BOX_PER_RADIUS * radius * (1.0 - 1e-9) {
+            found.push(format!(
+                "warning: [[observe {}]] horizon: the box of level {} reaches {:.4} from the hole, less than {BOX_PER_RADIUS} times the horizon's radius ({whence}). The horizon may grow out of it, and is then not found: make the box larger, or give a coarser level",
+                i + 1,
+                level + 1,
+                half - off
             ));
         }
     }

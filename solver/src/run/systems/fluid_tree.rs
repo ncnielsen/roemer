@@ -30,10 +30,11 @@ use crate::hydro::fluid_budget::FluidBudget;
 use crate::hydro::fluid_cells::CellFluid;
 use crate::hydro::fluid_tree::stars::TrackedStar;
 use crate::hydro::fluid_tree::FluidTree;
-use crate::analysis::horizon::{find_horizon, HorizonSettings};
+use crate::analysis::horizon::HorizonSettings;
 use crate::mesh::refinement_tree::FollowTarget;
 use crate::run::controller::Controller;
 use crate::run::horizon_marks::{look_at, ReadFrom};
+use crate::run::horizon_search::{find, report, Before, Place};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
@@ -508,14 +509,21 @@ impl Observer for FluidTreeObserver {
                     }
                     None => ft.finest_at(hc),
                 };
-                let nd = &ft.tree.levels[l][bi];
-                let local: [f64; 3] = std::array::from_fn(|a| hc[a] - nd.origin[a]);
+                let place = |l: usize, b: usize| Place { level: l, origin: ft.tree.levels[l][b].origin, grid: &ft.tree.levels[l][b].grid };
+                // (this box, and the coarser levels' to say which would do for a horizon that does not fit)
+                let places: Vec<Place> = std::iter::once(place(l, bi)).chain((0..l).rev().map(|c| place(c, box_at(&ft.tree, c, hc)))).collect();
                 let hs = HorizonSettings { l_max: key_usize(o, "l_max", 4), n_theta: 2 * key_usize(o, "l_max", 4) + 2, tol: 1e-7, ..Default::default() };
                 let hr = cx.shared.horizon_r[i];
                 let r0 = if hr > 0.0 { hr } else { key_f64(o, "r0", 1.0) };
-                match find_horizon(&nd.grid, local, r0, &hs) {
+                let (before, start) = (Before::of(cx, hr, None), (r0, key_f64(o, "r0", 1.0)));
+                let found = find(&places[0], hc, start, &before, &hs);
+                if let Err(why) = found {
+                    report(cx, &places, why, &before, r0, false, |p| find(p, hc, start, &Before::default(), &hs).ok());
+                }
+                let nd = &places[0];
+                match found.ok() {
                     Some(h) => {
-                        look_at(cx, &h, &ReadFrom { level: l + 1, finest: ft.tree.levels.len(), spacing: nd.grid.h() });
+                        look_at(cx, &h, &ReadFrom { level: nd.level + 1, finest: ft.tree.levels.len(), spacing: nd.grid.h() });
                         cx.shared.horizon_r[i] = h.mean_radius;
                         let c = h.centroid();
                         cx.shared.horizon_centre[i] = std::array::from_fn(|a| nd.origin[a] + c[a]);
@@ -527,7 +535,7 @@ impl Observer for FluidTreeObserver {
                 }
             }
             "track" => std::iter::once(t).chain(cx.shared.tracked.iter().flatten().copied()).collect(),
-            "waves" => waves_row(o, &ft.tree, t),
+            "waves" => waves_row(o, &ft.tree, cx),
             "magnetic" => {
                 let (e, dmax, dl2, bmax) = ft.magnetic_diagnostics();
                 vec![t, e, dmax, dl2, bmax]

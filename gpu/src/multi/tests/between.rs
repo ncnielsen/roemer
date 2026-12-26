@@ -38,7 +38,7 @@ impl Run {
             let pair: &[Cube] = &at(l)[l];
             boxes[l] = vec![pair[0].merged(&pair[1], [0.0; 3], 2.0 * pair[0].h)];
         }
-        run::boxes_at(&boxes)
+        run::boxes_at(&boxes, Default::default())
     }
 }
 

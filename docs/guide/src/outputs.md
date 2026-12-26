@@ -73,6 +73,31 @@ Each holds the rule, the number of rows, the first and the last time, and the wo
 `mean_radius`, `residual` and `M_irr`. An output without these attributes has no such row. [Apparent horizons](black-holes.md#apparent-horizons) says what the
 limits rest on.
 
+## <a id="waves-short-waves"></a>The spheres of Ψ₄: the attributes `<series>_rings` and `<series>_short_waves`
+
+The observers `waves` and `psi4` read Ψ₄ on spheres of n rings (`n_theta`) with 2n points each. A sphere with too few points cannot tell a short wave in the
+fields from a mode of low order: n rings take a part of order l′ for a mode of order l when l + l′ is above 2n − 1. The default is 48 rings. On fields with waves
+of 5 to 8 cells' length the modes were then wrong by less than 0.1 % of those waves; with 12 rings by up to 14 %, with 24 by up to 8 %. `roemer check` and the
+start of a run warn of an `n_theta` below 48.
+
+The [worldtube record](null-infinity.md) `cce_worldtube` is read in the same way, its metric in place of Ψ₄; 17 rings, enough for its 16 orders, were wrong by up to 12 % of the short waves there, 48 by less than 0.1 %.
+
+- **`waves_rings`, `psi4_rings`, `cce_worldtube_rings`:** the number of rings. A run begun with fewer rings by an earlier default keeps them when it resumes, and the log says so.
+- **`waves_short_waves`, `psi4_short_waves`:** on one of the observer's spheres the orders above `l_max` (above 4 for `psi4`) have more than half of the largest Ψ₄ (rms) seen there so far. The attribute holds the rule, the number
+  of rows, the first and the last time, and the largest part with its time; the log says it once. With 48 rings the modes are still read right, but look at the
+  grid: such waves often come from a level too coarse for them, or `l_max` is too small. The energy of `psi4` is that of all orders and counts them. An output without the attribute has no such row.
+
+The angular momentum J_z of `adm` is as sensitive to short waves: with its 16 rings the error on such fields was 30 to 1000 times that with 48. The mass M_ADM hardly notices them.
+
+## <a id="no-horizon"></a>Outputs without a horizon
+
+A row of `horizon` without numbers (NaN) means that none was found. That is normal before a horizon forms. Two attributes count the other cases:
+
+- **`horizon_left_box`**: the start of the search or the surface did not fit the box. A horizon may be there. The log names the level on which it is found, if there is one.
+- **`horizon_not_found`**: there was no horizon for another reason, although one had been found before or the initial data has one.
+
+The names begin with the observer's series. The log says each once, with the reason.
+
 ## The time step of a universe: the `background_error` attribute
 
 Only in a cosmological run whose time steps do not follow the expansion: when a homogeneous universe stepped as the run passes a

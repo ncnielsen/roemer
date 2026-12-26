@@ -1165,7 +1165,7 @@ impl GpuFluidTree {
                 let (off, m) = if l > 0 { (cell_offset(&ft.fluids[l - 1][nd.parent], fl), (fl.nc - 2 * fl.ghost()) / 2) } else { ([0; 3], 0) };
                 let stencil = if l > 0 && !self.cowling {
                     let p = &self.boxes[l - 1][nd.parent];
-                    Some(band_stencil(&s, nd.grid.n(), nd.grid.h(), nd.origin, p.n, p.h, p.origin, false).map_err(|e| format!("level {l} box {i}: {e}"))?)
+                    Some(band_stencil(&s, nd.grid.n(), nd.grid.h(), nd.origin, p.n, p.h, p.origin, false, Default::default()).map_err(|e| format!("level {l} box {i}: {e}"))?)
                 } else {
                     None
                 };

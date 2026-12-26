@@ -141,6 +141,7 @@ pub fn step(plans: &[LevelPlan], m: &Machine) -> Vec<StageTime> {
 
 /// What a level's points cost to compute (`point`, `band`: each of them): a layer at index `i` of an axis.
 fn layer(b: &BoxAt, refined: bool, i: usize, [point, band]: [f64; 2]) -> f64 {
+    let band = band * b.band_work();
     let (n, inside) = (b.n as f64, b.n as f64 - 2.0 * BAND as f64);
     match refined {
         false => n * n * point,
