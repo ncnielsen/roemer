@@ -102,3 +102,17 @@ It was found by reading the paper again because all six stars had missed by thou
 - The runs as planned stay in `results/` as they are: A3 and B1 failed.
 - The six stars are run once more with the second reading, as groups A3c and B1c, with the same criteria. **These two are not blind**: the reading was chosen after our numbers had been seen beside the printed ones.
 - The other tables are not touched.
+
+## Error in this plan, found after the first run of C1
+
+26 December 2026, 19:15. The planned range of central potentials of the Proca stars begins at 2·10⁻⁴. There the frequency is already 0.994 and the mass 0.32: star 1 of C1 (ω = 0.99905) lies far below the range, star 2 (0.99533) just below.
+The runs as planned stay as they are and count as they come out. Stars 1 and 2 are run once more as group C1c, with central potentials from 10⁻⁵ to 10⁻³ (120 places) and the same criteria; these are **not blind**.
+
+## A fault in run.sh
+
+`run.sh` left out C2 when the table of the Proca family was already there, as it was from the trial on a known star. C2 was started by hand with the same program and the script was corrected. Nothing else depends on it.
+
+## Stars near the smallest central amplitude (A2)
+
+26 December 2026, 19:15. Two stars of A2 (compactness 0.18 and 0.22) missed by thousands of units. The family of these stars was then printed without any fit (`blind_stars_2 family`, not blind): `results/family_*.csv`. What it shows is in
+`results/README.md`. It changes no verdict.

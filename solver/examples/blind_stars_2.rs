@@ -2,7 +2,7 @@
 //!
 //! A family of stars has one parameter, its central amplitude p, and all printed numbers are rounded. So of the family the star is taken whose largest
 //! difference over all printed numbers of one row, in units of their last digits, is smallest. Usage: blind_stars_2 GROUP [STAR], a group being one table;
-//! blind_stars_2 list GROUP prints its stars.
+//! blind_stars_2 list GROUP prints its stars, blind_stars_2 family GROUP STAR FROM TO NUMBER a piece of the family without any fit.
 use numerical_relativity::fields::complex_scalar::Potential;
 use numerical_relativity::fields::proca::star::{ProcaStar, SolveOptions as ProcaOptions};
 use numerical_relativity::initial_data::boson_star::{BosonStar, SolveOptions};
@@ -144,7 +144,9 @@ impl Case {
             // all stars of this central amplitude; if the family cannot be followed to its end, the first one
             Matter::Boson(pot) => {
                 let o = SolveOptions { dr, r_max };
-                BosonStar::solve_all(pot, p, o).or_else(|_| BosonStar::solve(pot, p, o).map(|s| vec![s])).map(|v| v.iter().map(|s| boson(&self.name, s)).collect::<Vec<_>>())
+                BosonStar::solve_all(pot, p, o)
+                    .inspect_err(|e| eprintln!("{}: not all stars at p = {p}: {e}", self.name))
+                    .or_else(|_| BosonStar::solve(pot, p, o).map(|s| vec![s])).map(|v| v.iter().map(|s| boson(&self.name, s)).collect::<Vec<_>>())
             }
             Matter::Proca => ProcaStar::solve(p, ProcaOptions { dr, r_max }).map(|s| vec![proca(&self.name, &s)]),
         };
@@ -444,6 +446,13 @@ fn cases(group: &str) -> Vec<Case> {
                 })
                 .collect()
         }
+        // stars 1 and 2 of C1 again, which lie below the planned range of central potentials (not blind, see the plan)
+        "C1c" => {
+            let mut two = cases("C1");
+            two.truncate(2);
+            two.iter_mut().for_each(|c| (c.name, c.range, c.points) = (c.name.replace("C1", "C1c"), (1e-5, 1e-3), 120));
+            two
+        }
         // arXiv:2109.12345, Table 1, γ = 0: 8πG = κ = 0.1 there, 8π here, so their potential is √(8π/κ) times the solver's; a₀(0) is the input
         "C2" => {
             let mut p = none;
@@ -472,6 +481,18 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args[0] == "list" {
         cases(&args[1]).iter().for_each(|c| println!("{}", c.name));
+        return;
+    }
+    if args[0] == "family" {
+        // family GROUP STAR FROM TO NUMBER: all stars at equally spaced central amplitudes, in the paper's units
+        let c = cases(&args[1]).into_iter().find(|c| c.name == args[2]).expect("no such star");
+        let v: Vec<f64> = args[3..6].iter().map(|x| x.parse().unwrap()).collect();
+        println!("{}", COLUMNS.join(","));
+        for i in 0..v[2] as usize {
+            for s in c.stars((v[0] + (v[1] - v[0]) * i as f64 / (v[2] - 1.0)) / c.scale[0], 1.0) {
+                println!("{}", s.iter().map(|x| format!("{x:.10}")).collect::<Vec<_>>().join(","));
+            }
+        }
         return;
     }
     let group = cases(&args[0]);

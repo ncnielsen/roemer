@@ -11,7 +11,7 @@ one() { # program, folder, table, star
 }
 export -f one
 # the family of Proca stars is computed by the first of them, so C2 goes alone and before C1
-case " $tables " in *" C"*) [ -e "$PROCA_FAMILY" ] || one "$prog" "$out" C2 C2-star;; esac
+case " $tables " in *" C"*) one "$prog" "$out" C2 C2-star;; esac
 for t in $tables; do for s in $("$prog" list "$t"); do echo "$t $s"; done; done | grep -v '^C2 ' | xargs -P 3 -L 1 bash -c 'one "$0" "$1" "$2" "$3"' "$prog" "$out"
 for t in $tables; do
     { echo "star,quantity,printed,unit,ours,difference,half_step"
