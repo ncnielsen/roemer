@@ -975,6 +975,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     let (_, rho_atm, stars, _, _) = rfl::stars_of(rf, lorene.as_ref()).or_kind(crate::Error::initial_data)?;
     let followed = rfl::tracked_stars(rf, lorene.as_ref(), &stars).or_kind(crate::Error::initial_data)?;
     let mut ft = rfl::build_fluid_tree_with(rf, lorene.as_ref()).or_kind(crate::Error::initial_data)?;
+    let masses = rfl::masses_of(&ft, lorene.as_ref(), &stars);
     // the physics of registry tables (`[neutrinos]`), switched on in the tree before a checkpoint is restored
     let physics = reg.physics_of(rf)?;
     // the `fields` observer's names that only a table's physics provides (the M1 radiation)
@@ -1073,6 +1074,8 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
                 crate::analysis::psi4::note_vectors_resumed(rf, &mut env.out, t0 + first as f64 * dt);
                 env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
                 lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
+            } else {
+                env.log_masses(&masses);
             }
         }
     }

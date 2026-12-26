@@ -832,11 +832,16 @@ impl Registry {
     /// An error is a [`crate::Error::InitialData`] (or the kind it has, e.g. a table that is not known).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn build(&self, rf: &RunFile) -> crate::Result<RefinedTree> {
-        let mut r = crate::run::runner::build_in(rf, None, self).or_kind(crate::Error::initial_data)?;
+        self.build_with_masses(rf).map(|b| b.0)
+    }
+
+    /// [`Registry::build`] and the masses of the bodies ([`crate::run::masses`]).
+    pub(crate) fn build_with_masses(&self, rf: &RunFile) -> crate::Result<(RefinedTree, Vec<crate::run::masses::Mass>)> {
+        let (mut r, masses) = crate::run::runner::build_with_masses(rf, None, self).or_kind(crate::Error::initial_data)?;
         for (_, p) in self.physics_of(rf)? {
             p.setup_tree(&mut r, rf).or_kind(crate::Error::initial_data)?;
         }
-        Ok(r)
+        Ok((r, masses))
     }
 }
 

@@ -221,6 +221,21 @@ pub(crate) fn build_fluid_tree_with(rf: &RunFile, lorene: Option<&Imported>) -> 
     Ok(ft)
 }
 
+/// The masses of the stars of `rf`, set up for it ([`crate::run::runner::initial_masses`]).
+pub(super) fn masses(rf: &RunFile) -> Result<Vec<crate::run::masses::Mass>, String> {
+    let lorene = lorene_of(rf)?;
+    let (_, _, stars, _, _) = stars_of(rf, lorene.as_ref())?;
+    Ok(masses_of(&build_fluid_tree_with(rf, lorene.as_ref())?, lorene.as_ref(), &stars))
+}
+
+/// The masses of the stars of a filled tree.
+pub(crate) fn masses_of(ft: &FluidTree, lorene: Option<&Imported>, stars: &[MovingStar]) -> Vec<crate::run::masses::Mass> {
+    match lorene {
+        Some(d) => vec![crate::run::masses::imported(d, ft.rest_mass())],
+        None => crate::run::masses::stars(stars, ft),
+    }
+}
+
 /// The tree of [`build_fluid_tree_with`] without the field.
 fn build_hydro_tree(rf: &RunFile, lorene: Option<&Imported>) -> Result<FluidTree, String> {
     let (eos, rho_atm, stars, pressure_factor, velocity) = stars_of(rf, lorene)?;

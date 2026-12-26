@@ -701,7 +701,10 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                 let r = match (fits, data) {
                     (false, _) => registry.validate(rf),
                     (true, false) => registry.check_layout(rf),
-                    (true, true) => registry.check_layout(rf).and_then(|_| registry.build(rf).map(|_| ())),
+                    (true, true) => registry
+                        .check_layout(rf)
+                        .and_then(|_| numerical_relativity::run::runner::initial_masses(rf, &registry))
+                        .map(|masses| masses.iter().for_each(|m| println!("{name}: {}", m.line()))),
                 };
                 match r {
                     Err(e) => {

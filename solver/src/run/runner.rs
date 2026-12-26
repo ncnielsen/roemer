@@ -23,6 +23,7 @@ use crate::error::ResultExt;
 use crate::run::output::RunOutput;
 use crate::initial_data::punctures::{brill_lindquist, psi, BowenYork, BowenYorkData, InitialLapse, Puncture};
 use crate::mesh::refinement_tree::{FollowTarget, PunctureTags, RefinedTree, RefinementTagger};
+use crate::run::masses::Mass;
 use crate::run::registry::Registry;
 use crate::run::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
@@ -172,12 +173,18 @@ pub fn build_with(rf: &RunFile, tagger: Option<&dyn RefinementTagger>) -> crate:
 
 /// [`build_with`] with the pieces of `reg` (an extension's initial data and tables).
 pub(crate) fn build_in(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg: &Registry) -> crate::Result<RefinedTree> {
+    build_with_masses(rf, tagger, reg).map(|b| b.0)
+}
+
+/// [`build_in`], and the masses of the holes and stars whose fields it set ([`crate::run::masses`]; a star with a fluid is
+/// weighed on the grid by its own system, which has the fluid).
+pub(crate) fn build_with_masses(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg: &Registry) -> crate::Result<(RefinedTree, Vec<Mass>)> {
     if refined_fluid_run(rf) {
         refined_fluid::check_stars(rf)?;
     }
     let ext = reg.initial_data_of(rf)?;
     let mut r = layout_in(rf, reg)?;
-    fill_initial(rf, &mut r, ext.as_deref())?;
+    let mut masses = fill_initial(rf, &mut r, ext.as_deref())?;
     if let Some(a) = &rf.grid.adaptive {
         let mut changed = false;
         for _ in 0..4 {
@@ -188,10 +195,14 @@ pub(crate) fn build_in(rf: &RunFile, tagger: Option<&dyn RefinementTagger>, reg:
             }
         }
         if changed {
-            fill_initial(rf, &mut r, ext.as_deref())?;
+            masses = fill_initial(rf, &mut r, ext.as_deref())?;
         }
     }
-    Ok(r)
+    // (an extension's data fill the boxes and say nothing of masses: asked here, once the boxes are final)
+    if let Some(d) = &ext {
+        masses = crate::run::masses::registered(d.as_ref())?;
+    }
+    Ok((r, masses))
 }
 
 /// What the boxes follow and chains are built around: the punctures, else the stars, else an extension's
@@ -270,31 +281,68 @@ pub(crate) fn layout_in(rf: &RunFile, reg: &Registry) -> Result<RefinedTree, Str
     Ok(r)
 }
 
-/// Set the initial data of `rf` on every box of `r` (`ext`: an extension's, built from `rf`).
-fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::registry::InitialData>) -> crate::Result<()> {
+/// The regular part u of ψ at every puncture, from the finest box that holds it, and its value on the level above.
+struct AtPunctures {
+    finest: Vec<(usize, usize)>,
+    u: Vec<f64>,
+    coarser: Vec<Option<f64>>,
+}
+
+impl AtPunctures {
+    fn new(r: &RefinedTree, positions: &[[f64; 3]]) -> Self {
+        Self { finest: positions.iter().map(|p| r.finest_at(*p)).collect(), u: vec![f64::NAN; positions.len()], coarser: vec![None; positions.len()] }
+    }
+    /// Box `b` of level `l` is solved: `u` in it and `parent` in the box it lies in, by puncture.
+    fn solved(&mut self, l: usize, b: usize, u: impl Fn(usize) -> Option<f64>, parent: impl Fn(usize) -> Option<f64>) {
+        for i in 0..self.finest.len() {
+            if self.finest[i] == (l, b) {
+                self.u[i] = u(i).unwrap_or(f64::NAN);
+                self.coarser[i] = parent(i);
+            }
+        }
+    }
+    fn masses(&self, holes: &[BowenYork], solver: &str) -> Vec<Mass> {
+        let mut m = crate::run::masses::punctures(holes, &self.u, solver, None);
+        for (i, m) in m.iter_mut().enumerate() {
+            m.error = self.coarser[i].map(|c| format!("{:.1e} (change from the next coarser level, which gives this level's boundary values)", (holes[i].mass * (self.u[i] - c)).abs()));
+        }
+        m
+    }
+}
+
+/// Set the initial data of `rf` on every box of `r` (`ext`: an extension's, built from `rf`). Returns the masses of
+/// the holes among them.
+fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::registry::InitialData>) -> crate::Result<Vec<Mass>> {
+    let mut masses = Vec::new();
     let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
     match &rf.initial_data {
         InitialDataSpec::Flat => r.fill_from_adm(|_| ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3])),
         InitialDataSpec::Punctures(ps, solver) => {
             punctures_off_grid(r, &rf.initial_data.puncture_positions(), None)?;
+            let all: Vec<BowenYork> = ps.iter().map(|p| BowenYork { mass: p.mass, position: p.position, momentum: p.momentum, spin: p.spin }).collect();
             let bowen_york = ps.iter().any(|p| p.momentum != [0.0; 3] || p.spin != [0.0; 3]);
             if !bowen_york {
                 let bl: Vec<Puncture> = ps.iter().map(|p| Puncture { mass: p.mass, position: p.position }).collect();
                 r.fill_from_adm(brill_lindquist(bl, lapse));
+                masses = crate::run::masses::punctures(&all, &vec![0.0; all.len()], "Brill–Lindquist data, exact", Some("rounding only".into()));
             } else if let crate::run::runfile::PunctureSolver::Spectral(res) = solver {
                 // solved once on all of space, then evaluated on every box (global coordinates)
-                let all: Vec<BowenYork> = ps.iter().map(|p| BowenYork { mass: p.mass, position: p.position, momentum: p.momentum, spin: p.spin }).collect();
                 let data = crate::initial_data::two_punctures::TwoPunctures::solve(&all, *res)?;
                 r.fill_from_adm(data.adm(lapse));
+                let (m, spread) = data.adm_mass_and_spread();
+                let how = format!("puncture equation, spectral solver ({} Newton steps, residual {:.1e})", data.newton_iterations, data.residual);
+                let error = format!("{spread:.1e} (spread of the ADM mass {m:.6} over directions at infinity)");
+                masses = crate::run::masses::punctures(&all, &data.u_at_punctures(), &how, Some(error));
             } else {
                 // the puncture equation, level by level: the coarsest box with the far-field boundary values, every
                 // finer box with u on its boundary layers interpolated from its parent's solution (so the data do
                 // not depend on the boxes' sizes), each in its own (local) coordinates
+                let mut at = AtPunctures::new(r, &rf.initial_data.puncture_positions());
                 let mut solved: Vec<Vec<BowenYorkData>> = Vec::new();
                 let mut solved_origins: Vec<Vec<[f64; 3]>> = Vec::new();
                 for l in 0..r.levels.len() {
                     let mut this_level = Vec::new();
-                    for node in r.levels[l].iter_mut() {
+                    for (b, node) in r.levels[l].iter_mut().enumerate() {
                         let o = node.origin;
                         let local: Vec<BowenYork> = ps
                             .iter()
@@ -315,11 +363,14 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::
                             return Err(format!("Bowen–York data on level {}: a box's boundary lies outside its parent", l + 1).into());
                         }
                         node.grid.fill_from_adm(data.adm(lapse));
+                        let local = |i: usize, o: [f64; 3]| std::array::from_fn(|a| all[i].position[a] - o[a]);
+                        at.solved(l, b, |i| data.u_at(local(i, o)), |i| (l > 0).then(|| solved[l - 1][node.parent].u_at(local(i, solved_origins[l - 1][node.parent]))).flatten());
                         this_level.push(data);
                     }
                     solved_origins.push(r.levels[l].iter().map(|nd| nd.origin).collect());
                     solved.push(this_level);
                 }
+                masses = at.masses(&all, "puncture equation, finite differences level by level");
             }
         }
         InitialDataSpec::Xcts(spec) => {
@@ -330,7 +381,7 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::
                 r.levels[0][0].grid.fill_from_adm(sol.adm(xcts_gauge(spec, lapse)));
             } else {
                 punctures_off_grid(r, &rf.initial_data.puncture_positions(), None)?;
-                build_xcts_black_holes(r, spec, lapse)?;
+                masses = build_xcts_black_holes(r, spec, lapse)?;
             }
         }
         // the star's spacetime on its one level (the fluid itself is set up by the fluid branch of run_with)
@@ -370,7 +421,7 @@ fn fill_initial(rf: &RunFile, r: &mut RefinedTree, ext: Option<&dyn crate::run::
         },
     }
     let _ = psi;
-    Ok(())
+    Ok(masses)
 }
 
 /// The spacetime of imported LORENE data on a box centred at `origin`, after checking that every point was
@@ -492,7 +543,7 @@ fn is_the_star(sol: &crate::initial_data::xcts::XctsSolution, tov: &crate::hydro
 /// XCTS black holes, level by level: the coarsest box with far-field boundary values, every finer box with
 /// the regular parts on its boundary layers (and as its first guess) interpolated from its parent's solution,
 /// as the Bowen–York solve does.
-fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::run::runfile::XctsSpec, lapse: InitialLapse) -> Result<(), String> {
+fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::run::runfile::XctsSpec, lapse: InitialLapse) -> Result<Vec<Mass>, String> {
     use crate::initial_data::xcts::{solve, XctsGrid, XctsProblem, XctsSolution};
     let problem = XctsProblem {
         black_holes: spec.black_holes.iter().map(|p| BowenYork { mass: p.mass, position: p.position, momentum: p.momentum, spin: p.spin }).collect(),
@@ -501,10 +552,12 @@ fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::run::runfile::XctsS
         ..Default::default()
     };
     let opts = xcts_options(spec);
+    let mut at = AtPunctures::new(r, &spec.black_holes.iter().map(|p| p.position).collect::<Vec<_>>());
+    let mut worst = 0.0f64;
     let mut parents: Vec<XctsSolution> = Vec::new();
     for l in 0..r.levels.len() {
         let mut this_level = Vec::new();
-        for node in r.levels[l].iter_mut() {
+        for (b, node) in r.levels[l].iter_mut().enumerate() {
             let (n, h, o) = (node.grid.n(), node.grid.h(), node.origin);
             let sol = if l == 0 {
                 solve(&problem, &XctsGrid::new(n, h, o), &opts)?
@@ -515,11 +568,14 @@ fn build_xcts_black_holes(r: &mut RefinedTree, spec: &crate::run::runfile::XctsS
                 solve(&problem, &grid, &opts).map_err(|e| format!("level {}: {e}", l + 1))?
             };
             node.grid.fill_from_adm(sol.adm(xcts_gauge(spec, lapse)));
+            let u = |s: &XctsSolution, i: usize| s.regular_at(problem.black_holes[i].position).map(|v| v[0]);
+            at.solved(l, b, |i| u(&sol, i), |i| (l > 0).then(|| u(&parents[node.parent], i)).flatten());
+            worst = worst.max(sol.residual);
             this_level.push(sol);
         }
         parents = this_level;
     }
-    Ok(())
+    Ok(at.masses(&problem.black_holes, &format!("XCTS equations, finite differences level by level (largest residual {worst:.1e})")))
 }
 
 /// Checks that need the levels' geometry: every horizon search must start inside its level, with
@@ -1281,6 +1337,24 @@ pub trait RefinedFluidStepper {
 /// Whether `rf` runs on a tree of vacuum boxes (or with matter fields on them): neither a universe nor a star.
 fn vacuum_tree_run(rf: &RunFile) -> bool {
     !crate::spacetime::cosmology::run::is_cosmological(rf) && !rf.initial_data.is_star()
+}
+
+/// The masses of `rf`'s holes and stars as its run would say them ([`crate::run::masses`]): the initial data are set up for it, the
+/// fluid of stars too. For `roemer check --data`; empty for a cosmological run and for data that name no bodies.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn initial_masses(rf: &RunFile, reg: &Registry) -> crate::Result<Vec<Mass>> {
+    if crate::spacetime::cosmology::run::is_cosmological(rf) {
+        return reg.build(rf).map(|_| Vec::new());
+    }
+    if !rf.initial_data.is_star() {
+        return reg.build_with_masses(rf).map(|b| b.1);
+    }
+    // (what an extension's table refuses on the filled boxes)
+    reg.build(rf)?;
+    if refined_fluid_run(rf) {
+        return refined_fluid::masses(rf).or_kind(crate::Error::initial_data);
+    }
+    crate::run::systems::point_star::masses(rf, reg).or_kind(crate::Error::initial_data)
 }
 
 /// Run `rf` with checkpoints every 15 minutes; see [`run_with`].

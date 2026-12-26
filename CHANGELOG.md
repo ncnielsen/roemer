@@ -111,6 +111,11 @@ All notable changes are recorded here. The format follows
 - **Library:** `RefinedTree` can no longer be built by listing its fields; use `RefinedTree::new`.
 
 ### Added
+- **A run says which masses it starts from.** Before the first step the log has a line for every hole and star: the mass asked for, the mass obtained, how it was obtained, and an error estimate where the method gives one.
+  `roemer check --data` prints the same lines.
+  - *Stars:* the rest mass on the grid against that of the TOV star, or of an imported data set, with the difference in per cent. Superposed stars come out heavier than asked for: by 12 to 17 % in the run files of this repository that were weighed.
+  - *Punctures:* the bare mass of the run file, and beside it the mass of the hole's own end, which is another quantity; so no difference is given. A black hole's mass by its horizon is the `horizon` observer's.
+  - *What changes:* only the log. Nothing is refused, and no output changes.
 - `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.
 - **`[evolution] outer_edge` chooses the condition at the outer edge of an open box.** `"interior-rate"`, the default, is the condition of every release so far: Sommerfeld's with the interior's own rate of change added.
   `"sommerfeld"` is Sommerfeld's condition alone. With the default the lapse near the edge can drift in long runs; which of the two is better for black holes is not known.

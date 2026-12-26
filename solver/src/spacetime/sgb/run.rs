@@ -276,6 +276,8 @@ pub fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&s
         env.clock = Clock { t0, dt, first, steps };
         sys.tree.t = t0 + first as f64 * dt;
         lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
+    } else {
+        env.log_masses(Some(crate::run::masses::kerr_schild(&rf.hole)).as_slice());
     }
     let spec = DriveSpec {
         checkpoint: Some(CkSpec { path: ck_path, minutes: checkpoint_minutes, header: resume::header(KIND, crate::spacetime::gh::run::identity(text), None, lineage, attrs), keep_last: false }),

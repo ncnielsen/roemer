@@ -728,7 +728,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     let ck_path = ck_dir.join(format!("{name}.ckpt"));
     let identity = crate::run::checkpoint::identity::Identity::of(rf)?;
     let tagger: Option<&dyn crate::mesh::refinement_tree::RefinementTagger> = opts.tagger.as_ref().map(|t| &*t.0);
-    let mut r = crate::run::runner::build_in(rf, tagger, reg).or_kind(crate::Error::initial_data)?;
+    let (mut r, masses) = crate::run::runner::build_with_masses(rf, tagger, reg).or_kind(crate::Error::initial_data)?;
     crate::run::runner::punctures_placed(rf, &r).or_kind(crate::Error::initial_data)?;
     let mut out = crate::run::output::RunOutput::new();
     for (k, v) in attrs {
@@ -792,6 +792,8 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
                 crate::analysis::psi4::note_vectors_resumed(rf, &mut env.out, t0 + first as f64 * dt);
                 env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
                 lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
+            } else {
+                env.log_masses(&masses);
             }
         }
     }

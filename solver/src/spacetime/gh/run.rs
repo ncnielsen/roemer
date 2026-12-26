@@ -463,6 +463,8 @@ pub fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&s
         env.clock = Clock { t0, dt, first, steps };
         sys.tree.t = t0 + first as f64 * dt;
         lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
+    } else {
+        env.log_masses(rf.data.black_hole().map(|h| crate::run::masses::kerr_schild(&h)).as_slice());
     }
     let mut identity = identity(text);
     identity.insert("boundary".into(), toml::Value::String(boundary_name(sys.tree.levels[0][0].grid.boundary()).into()));

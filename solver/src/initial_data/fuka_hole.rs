@@ -637,6 +637,11 @@ impl HoleData {
         Some(if self.raw.arrays[3][p] == 1.0 { self.raw.adm(p) } else { adm_of(&self.filling.at(x)) })
     }
 
+    /// The hole's Christodoulou mass.
+    pub fn mass(&self) -> f64 {
+        self.raw.scalars[4]
+    }
+
     /// One line on the data.
     pub fn describe(&self) -> String {
         let s = &self.raw.scalars;

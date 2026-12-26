@@ -36,6 +36,7 @@ internals! {
     mod horizon_marks;
     mod horizon_search;
     mod machine;
+    mod masses;
     mod observer;
     mod residency;
     mod resume;
@@ -83,6 +84,14 @@ impl<'a> Env<'a> {
     /// A line in the run's log.
     pub fn log(&mut self, line: &str) {
         (self.log)(line)
+    }
+
+    /// The holes' and stars' masses at the start of a run, a line each.
+    pub(crate) fn log_masses(&mut self, masses: &[masses::Mass]) {
+        for m in masses {
+            let line = format!("{}: {}", self.name, m.line());
+            self.log(&line);
+        }
     }
 
     /// The log, for code that takes a closure.
