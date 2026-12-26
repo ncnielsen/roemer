@@ -36,6 +36,7 @@ use crate::hydro::fluid_options::FluidOptions;
 use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction};
 use crate::hydro::mhd::block::Block;
 use crate::hydro::mhd::{Field3, MhdParams, VMetric};
+use crate::run::state::Flat;
 use crate::spacetime::z4c_grid::Z4cGrid;
 use rayon::prelude::*;
 
@@ -124,6 +125,109 @@ pub struct CellFluid {
     /// closure's Eddington factor χ per species; empty otherwise.
     pub rad: Vec<crate::hydro::m1::Rad>,
     pub chi: Vec<[f64; crate::hydro::m1::NS]>,
+}
+
+/// The arrays of a [`CellFluid`] that are its state: what a checkpoint holds, and what goes to a card and comes back.
+/// Everything else in it follows from them, from the spacetime and from the run file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kept {
+    U,
+    Q,
+    Mag,
+    Dye,
+    Ye,
+    Temp,
+    Tau,
+    Rad,
+    Chi,
+}
+
+impl Kept {
+    /// The section of a checkpoint.
+    pub const fn section(self) -> &'static str {
+        match self {
+            Kept::U => "fluid.u",
+            Kept::Q => "fluid.q",
+            Kept::Mag => "mhd.mag",
+            Kept::Dye => "fluid.dye",
+            Kept::Ye => "fluid.ye",
+            Kept::Temp => "fluid.temp",
+            Kept::Tau => "leakage.tau",
+            Kept::Rad => "m1.rad",
+            Kept::Chi => "m1.chi",
+        }
+    }
+
+    /// How many numbers a box of `n` points per side (n − 1 cells) has.
+    pub fn values(self, n: usize) -> usize {
+        let per_cell = match self {
+            Kept::U | Kept::Q => 5,
+            Kept::Mag => return 4 * n * n * n,
+            Kept::Dye | Kept::Ye | Kept::Temp => 1,
+            Kept::Tau => crate::hydro::neutrinos::NTAU,
+            Kept::Rad => crate::hydro::m1::NR,
+            Kept::Chi => crate::hydro::m1::NS,
+        };
+        per_cell * (n - 1) * (n - 1) * (n - 1)
+    }
+
+    /// Those of a fluid: the magnetic field's and the table's only with them.
+    pub fn of_matter(mhd: bool, table: bool) -> Vec<Kept> {
+        let mut v = vec![Kept::U, Kept::Q];
+        v.extend(mhd.then_some(Kept::Mag));
+        v.extend(table.then_some([Kept::Dye, Kept::Ye, Kept::Temp]).into_iter().flatten());
+        v
+    }
+
+    /// Those of the neutrinos: the optical depths of the leakage, the radiation of the M1 transport.
+    pub fn of_neutrinos(leakage: bool, m1: bool) -> Vec<Kept> {
+        let mut v = Vec::new();
+        v.extend(leakage.then_some(Kept::Tau));
+        v.extend(m1.then_some([Kept::Rad, Kept::Chi]).into_iter().flatten());
+        v
+    }
+}
+
+/// One `match` for reading and for filling.
+macro_rules! kept_array {
+    ($f:expr, $k:expr, $flat:ident $(, $m:tt)?) => {
+        match $k {
+            Kept::U => Flat::$flat(&$($m)? $f.u),
+            Kept::Q => Flat::$flat(&$($m)? $f.q),
+            Kept::Mag => Flat::$flat(&$($m)? $f.mag),
+            Kept::Dye => Flat::$flat(&$($m)? $f.dye),
+            Kept::Ye => Flat::$flat(&$($m)? $f.ye),
+            Kept::Temp => Flat::$flat(&$($m)? $f.temp),
+            Kept::Tau => Flat::$flat(&$($m)? $f.tau),
+            Kept::Rad => Flat::$flat(&$($m)? $f.rad),
+            Kept::Chi => Flat::$flat(&$($m)? $f.chi),
+        }
+    };
+}
+
+impl CellFluid {
+    /// The numbers of `k`, cell after cell (the magnetic state: component after component on its lattice).
+    pub fn kept(&self, k: Kept) -> &[f64] {
+        kept_array!(self, k, flat)
+    }
+
+    pub fn kept_mut(&mut self, k: Kept) -> &mut [f64] {
+        kept_array!(self, k, flat_mut, mut)
+    }
+
+    /// Room for `k` in a box that has none yet (zeros).
+    pub fn make_room(&mut self, k: Kept) {
+        let n = self.u.len();
+        match k {
+            Kept::U | Kept::Q | Kept::Mag => {}
+            Kept::Dye => self.dye.resize(n, 0.0),
+            Kept::Ye => self.ye.resize(n, 0.0),
+            Kept::Temp => self.temp.resize(n, 0.0),
+            Kept::Tau => self.tau.resize(n, Default::default()),
+            Kept::Rad => self.rad.resize(n, [0.0; crate::hydro::m1::NR]),
+            Kept::Chi => self.chi.resize(n, Default::default()),
+        }
+    }
 }
 
 /// The value of a child cell of a scalar (D Y_e, the optical depths, a radiation component) from its parent cell,

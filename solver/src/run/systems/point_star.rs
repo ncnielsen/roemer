@@ -11,10 +11,12 @@
 //! tracer observer's state (the layout of NRCKFL01, read by [`crate::run::checkpoint::legacy`]).
 
 use crate::run::checkpoint::{Checkpoint, Section};
+use crate::run::state::{self, values_of, Saved};
 use crate::hydro::fluid3d::FluidZ4c;
 use crate::analysis::horizon::HorizonSettings;
 use crate::run::controller::Controller;
 use crate::run::horizon_marks::{look_at, ReadFrom};
+use crate::run::masses::Mass;
 use crate::run::horizon_search::{find, report, Before, Place};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
@@ -42,6 +44,18 @@ pub struct PointStar {
 }
 
 impl PointStar {
+    fn new(rf: &RunFile, fz: FluidZ4c, half: f64, name: &str) -> Self {
+        let excision_lapse = fz.fluid.excision_lapse;
+        Self { centre: (rf.grid.points - 1) / 2, fz, gpu: None, make_gpu: None, cowling: rf.evolution.cowling, first: 0, half, excision_lapse, name: name.to_string() }
+    }
+
+    /// The star of `rf` at its start.
+    #[cfg(test)]
+    pub(crate) fn of(rf: &RunFile) -> Result<Self, String> {
+        let (fz, _, half, _) = build(rf, "run", crate::run::registry::Registry::builtin(), &mut |_| ())?;
+        Ok(Self::new(rf, fz, half, "run"))
+    }
+
     /// Set the radius of the excised region (on the GPU too).
     pub fn set_excision_radius(&mut self, r: f64) {
         self.fz.fluid.excision_radius = r;
@@ -51,8 +65,9 @@ impl PointStar {
     }
 }
 
-fn to5(v: &[f64]) -> Vec<[f64; 5]> {
-    v.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect()
+/// The star's pieces, in the order of the checkpoint.
+fn saved() -> Vec<Saved<FluidZ4c>> {
+    vec![values_of!("grid.fields", FluidZ4c, |s| grid raw), values_of!("fluid.u", FluidZ4c, |s| fluid.u flat), values_of!("fluid.q", FluidZ4c, |s| fluid.q flat)]
 }
 
 impl System for PointStar {
@@ -97,30 +112,13 @@ impl System for PointStar {
         Some(self.fz.grid.chi_floor())
     }
     fn non_finite(&self) -> Option<String> {
-        let ok = self.fz.grid.raw().iter().all(|v| v.is_finite()) && self.fz.fluid.u.iter().chain(&self.fz.fluid.q).flatten().all(|v| v.is_finite());
-        (!ok).then(String::new)
+        state::non_finite(&self.fz, &saved())
     }
     fn save(&mut self) -> Result<Vec<Section>, String> {
-        Ok(vec![
-            Section::f64("grid.fields", 1, self.fz.grid.raw().to_vec()),
-            Section::f64("fluid.u", 1, self.fz.fluid.u.iter().flatten().copied().collect()),
-            Section::f64("fluid.q", 1, self.fz.fluid.q.iter().flatten().copied().collect()),
-        ])
+        Ok(state::save(&self.fz, &saved()))
     }
     fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> crate::Result<()> {
-        let get = |n: &str| ck.section(n).and_then(|s| s.as_f64()).ok_or(format!("checkpoint: no section {n}"));
-        let raw = get("grid.fields")?;
-        if raw.len() != self.fz.grid.raw().len() {
-            return Err("checkpoint: grid sizes differ".into());
-        }
-        let (u, q) = (get("fluid.u")?, get("fluid.q")?);
-        if u.len() != 5 * self.fz.fluid.u.len() || q.len() != 5 * self.fz.fluid.q.len() {
-            return Err("checkpoint: the fluid's size differs".into());
-        }
-        self.fz.grid.raw_mut().copy_from_slice(raw);
-        self.fz.fluid.u = to5(u);
-        self.fz.fluid.q = to5(q);
-        Ok(())
+        Ok(state::restore(&mut self.fz, &saved(), ck)?)
     }
     fn view(&self) -> SystemView<'_> {
         SystemView::Star(self)
@@ -298,8 +296,13 @@ impl Controller<PointStar> for ExcisionLastFound {
     }
 }
 
-/// Build the star of `rf` (one level): the processor objects, the `star` attribute's text, the grid's half-width.
-fn build(rf: &RunFile, name: &str, reg: &crate::run::registry::Registry, log: &mut dyn FnMut(&str)) -> Result<(FluidZ4c, String, f64), String> {
+/// The mass of the star of `rf`, set up for it ([`crate::run::runner::initial_masses`]).
+pub(crate) fn masses(rf: &RunFile, reg: &crate::run::registry::Registry) -> Result<Vec<Mass>, String> {
+    build(rf, "", reg, &mut |_| ()).map(|b| vec![b.3])
+}
+
+/// Build the star of `rf` (one level): the processor objects, the `star` attribute's text, the grid's half-width, the mass.
+fn build(rf: &RunFile, name: &str, reg: &crate::run::registry::Registry, log: &mut dyn FnMut(&str)) -> Result<(FluidZ4c, String, f64, Mass), String> {
     use crate::hydro::fluid3d::{Fluid3d, Tov};
     let (k, rho_c, rho_atm, pressure_factor, velocity, xcts) = match &rf.initial_data {
         InitialDataSpec::Tov { k, rho_c, rho_atm, pressure_factor, velocity, .. } => (*k, *rho_c, *rho_atm, *pressure_factor, *velocity, None),
@@ -346,6 +349,7 @@ fn build(rf: &RunFile, name: &str, reg: &crate::run::registry::Registry, log: &m
     }
     let mut grid = Z4cGrid::new(g.points, g.spacing, crate::spacetime::z4c_grid::Z4cBoundary::Sommerfeld);
     grid.set_radpower(rf.evolution.outer_edge.radpower());
+    let mut solved = None;
     match xcts {
         None if lorene.is_some() => {
             let (spec, d) = lorene.as_ref().unwrap();
@@ -357,6 +361,7 @@ fn build(rf: &RunFile, name: &str, reg: &crate::run::registry::Registry, log: &m
             let sol = crate::run::runner::solve_xcts_star(spec, &tov, g.points, g.spacing)?;
             let lapse = if rf.gauge.pre_collapsed_lapse { InitialLapse::PreCollapsed } else { InitialLapse::One };
             grid.fill_from_adm(sol.adm(crate::run::runner::xcts_gauge(spec, lapse)));
+            solved = Some(format!("XCTS equations about the TOV star's matter ({} Newton steps, residual {:.1e})", sol.newton_iterations, sol.residual));
         }
     }
     // a pressure factor other than 1 perturbs the star (the metric stays that of the equilibrium); exactly 1
@@ -411,7 +416,11 @@ fn build(rf: &RunFile, name: &str, reg: &crate::run::registry::Registry, log: &m
             if xcts.is_some() { ", spacetime from an XCTS solve" } else { "" }
         )
     });
-    Ok((fz, star, half))
+    let mass = match &lorene {
+        Some((_, d)) => crate::run::masses::imported(d, fz.fluid.rest_mass()),
+        None => crate::run::masses::star_on_one_level(&tov, &fz.fluid, solved),
+    };
+    Ok((fz, star, half, mass))
 }
 
 /// The observers of a star on one level, with their series declared in `out` (the 3D output's first; the tracers'
@@ -468,7 +477,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     use crate::run::resume;
     use crate::run::{CkSpec, Clock, DriveSpec};
     let reg = opts.pieces();
-    let (fz, star, half) = build(rf, name, reg, log).or_kind(crate::Error::initial_data)?;
+    let (fz, star, half, mass) = build(rf, name, reg, log).or_kind(crate::Error::initial_data)?;
     std::fs::create_dir_all(out_dir).map_err(|e| crate::Error::io(out_dir.display(), &e))?;
     let path = out_dir.join(format!("{name}.h5"));
     let ck_dir = out_dir.join("checkpoints");
@@ -484,7 +493,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     let ext = reg.ext_observers(rf, SystemKind::PointStar, name, out_dir, None).or_kind(crate::Error::run_file)?;
     let mut slots = observers(rf, name, out_dir, &mut out, ext)?;
     let excision_lapse = fz.fluid.excision_lapse;
-    let mut sys = PointStar { centre: (rf.grid.points - 1) / 2, fz, gpu: None, make_gpu: None, cowling: rf.evolution.cowling, first: 0, half, excision_lapse, name: name.to_string() };
+    let mut sys = PointStar::new(rf, fz, half, name);
     let mut ctrls: Vec<Box<dyn Controller<PointStar>>> = vec![Box::new(ExcisionLastFound { excision_lapse })];
     let dt = rf.evolution.courant * rf.grid.spacing;
     let steps = (rf.evolution.t_end / dt).round() as usize;
@@ -512,6 +521,8 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
                 env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
                 env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
                 lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
+            } else {
+                env.log_masses(&[mass]);
             }
         }
     }

@@ -24,6 +24,8 @@
 //! memory and are copied in for their steps, for their children's band filling and for the restriction into them;
 //! the coarse boxes step least often, so they cost the least to stream.
 
+use crate::hydro::fluid_cells::Kept;
+
 /// The bytes of one box, by how long they live (see the module notes).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BoxBytes {
@@ -74,6 +76,15 @@ pub struct FluidPhysics {
     pub m1: bool,
 }
 
+impl FluidPhysics {
+    /// The arrays of a box's fluid that are its state.
+    pub fn kept(&self) -> Vec<Kept> {
+        let mut all = Kept::of_matter(self.mhd, self.table);
+        all.extend(Kept::of_neutrinos(self.leakage, self.m1));
+        all
+    }
+}
+
 /// A box of a refined fluid run on the GPU (`GpuFluidTree`): n points per side (n − 1 cells), its parent's points per
 /// side (refined boxes), whether it has children, and what the run evolves. Counted in doubles per point P = n³ and
 /// per cell C = (n − 1)³ as the GPU allocates them (see the module notes for the lifetimes).
@@ -88,7 +99,7 @@ pub fn fluid_box(n: usize, parent_n: Option<usize>, has_kids: bool, ph: &FluidPh
     let (tab, leak, m1, mhd, sp) = (ph.table as u64, ph.leakage as u64, ph.m1 as u64, ph.mhd as u64, space as u64);
     // the cells' metric (and with the field the points' metric): persistent on a fixed spacetime, a window otherwise
     let metric = MSZ * c + mhd * VMSZ * p;
-    let persistent = sp * FLUID_NF * p + older + 10 * c + tab * 3 * c + leak * 6 * c + m1 * 18 * c + mhd * 4 * p + if space { 0 } else { metric };
+    let persistent = sp * FLUID_NF * p + older + ph.kept().iter().map(|k| k.values(n) as u64).sum::<u64>() + if space { 0 } else { metric };
     let window = kids * (sp * 2 * FLUID_NF * p + 10 * c + tab * 2 * c + m1 * 30 * c + mhd * 8 * p)
         + own * (15 * c + tab * 3 * c + m1 * 45 * c)
         + up * (15 * c + tab * 3 * c + m1 * 45 * c)

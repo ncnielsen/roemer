@@ -43,8 +43,8 @@ pub(crate) fn differing(a: &FluidTree, b: &FluidTree) -> (usize, usize, f64) {
                 count(u, v);
             }
             let (f, g) = (&a.fluids[l][i], &b.fluids[l][i]);
-            count(&flat(&f.u), &flat(&g.u));
-            count(&flat(&f.q), &flat(&g.q));
+            count(f.u.as_flattened(), g.u.as_flattened());
+            count(f.q.as_flattened(), g.q.as_flattened());
             // a tabulated EOS: D Y_e and Y_e (empty otherwise)
             count(&f.dye, &g.dye);
             count(&f.ye, &g.ye);
@@ -2546,7 +2546,7 @@ fn band_speed_stars() {
         let mut add = |v: &[f64]| v.iter().for_each(|x| digest = (digest ^ x.to_bits()).wrapping_mul(0x100000001b3));
         for (b, c) in f.tree.levels.iter().flatten().zip(f.fluids.iter().flatten()) {
             add(b.grid.raw());
-            add(&flat(&c.u));
+            add(c.u.as_flattened());
             c.rad.iter().for_each(|r| add(r));
         }
         let mut time = |what: &mut dyn FnMut(&mut GpuFluidTree)| {

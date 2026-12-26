@@ -30,10 +30,11 @@ use crate::m1::M1_SRC;
 use crate::{newrad_weights, Gpu, GpuMatter};
 use launch::{at, On, Stage, MC};
 use numerical_relativity::hydro::fluid_budget::{face_centre, stage_outflow, FluidBudget, PATHS};
-use numerical_relativity::hydro::fluid_cells::{CellFluid, Prolongation};
+use numerical_relativity::hydro::fluid_cells::{CellFluid, Kept, Prolongation};
 use numerical_relativity::hydro::fluid_tree::{cell_offset, FluidTree};
 use numerical_relativity::hydro::m1::ClosureKind;
 use numerical_relativity::hydro::mhd::MhdParams;
+use numerical_relativity::run::residency::FluidPhysics;
 use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
 use parts::{part, part_mut, Exchange, Part};
 use plan::{cells, Matter, StarPlan, Upward};
@@ -188,6 +189,21 @@ struct Corrected {
 }
 
 impl Block {
+    /// Where an array of the fluid's state lies.
+    fn kept(&self, k: Kept) -> &CudaSlice<f64> {
+        match k {
+            Kept::U => &self.u[0],
+            Kept::Q => &self.q,
+            Kept::Mag => &self.mag[0],
+            Kept::Dye => &self.dye[0],
+            Kept::Ye => &self.ye,
+            Kept::Temp => &self.lt,
+            Kept::Tau => &self.neutrinos.tau[0],
+            Kept::Rad => &self.neutrinos.rad[0],
+            Kept::Chi => &self.neutrinos.chi,
+        }
+    }
+
     fn points(&self) -> usize {
         self.spot.stored.points()
     }
@@ -353,6 +369,11 @@ impl Problem {
     /// Values of an array of D Y_e, Y_e or ln T that would have `cells`.
     fn ye(&self, cells: usize) -> usize {
         if self.table { cells } else { 1 }
+    }
+
+    /// The arrays of the fluid's state in this run.
+    fn kept(&self) -> Vec<Kept> {
+        FluidPhysics { mhd: self.field.is_some(), table: self.table, leakage: self.leakage.is_some(), m1: self.m1.is_some(), ..Default::default() }.kept()
     }
 
     fn neutrinos(&self) -> bool {
@@ -730,10 +751,18 @@ impl BlockedFluidTree {
         let (p, card, stored, own) = (&self.problem, &self.cards[spot.card], cells(&spot.stored), plan.own_cells(spot));
         let (f, node) = (&ft.fluids[l][spot.bx], &ft.tree.levels[l][spot.bx]);
         let (n, nc, points, ncells) = (node.grid.n(), f.nc, spot.stored.points(), stored.points());
-        let of_cells = |v: &[[f64; FLUID]]| stored.iter().flat_map(|i| v[whole(i, nc)]).collect::<Vec<f64>>();
-        fn on_cells<const N: usize>(v: &[[f64; N]], nc: usize, cells: &Brick) -> Vec<f64> {
-            cells.iter().flat_map(|i| v[whole(i, nc)]).collect()
-        }
+        // an array of the fluid's state on the block's cells (points); one value for physics the run does not have
+        let given = |k: Kept| {
+            let v = match (p.kept().contains(&k), k) {
+                (false, _) => vec![0.0],
+                (true, Kept::Mag) => field_on_brick(f.kept(k), n, &spot.stored),
+                (true, _) => {
+                    let (v, per_cell) = (f.kept(k), k.values(n) / nc.pow(3));
+                    stored.iter().flat_map(|i| &v[per_cell * whole(i, nc)..][..per_cell]).copied().collect()
+                }
+            };
+            card.numbers(&v, WHAT)
+        };
         let mask = |m: &[bool]| stored.iter().map(|i| (!m.is_empty() && m[whole(i, nc)]) as i32).collect::<Vec<i32>>();
         let mut list = Slots::default();
         for (face, axis, i) in outer_faces(nc, p.ghost).filter(|x| l == 0 && own.contains(x.2)) {
@@ -741,7 +770,6 @@ impl BlockedFluidTree {
             list.slot.push(outer_at.len() as i32);
             outer_at.push(face);
         }
-        let of_ye = |v: &[f64]| if p.table { stored.iter().map(|i| v[whole(i, nc)]).collect::<Vec<f64>>() } else { vec![0.0] };
         let later = |len: usize| card.zeros(if p.fixed { 1 } else { len }, WHAT);
         let before = if has_children && !p.fixed { history(ft, l, spot.bx)?.map(|raw| on_brick(raw, n, &spot.stored, NF)) } else { None };
         let before = match before {
@@ -760,13 +788,13 @@ impl BlockedFluidTree {
             at_points: at(&spot.stored, &spot.own),
             at_region: at(&spot.stored, &region),
             z: [card.numbers(&on_brick(node.grid.raw(), n, &spot.stored, NF), WHAT)?, before, later(NF * points)?],
-            u: [card.numbers(&of_cells(&f.u), WHAT)?, card.zeros(FLUID * ncells, WHAT)?, card.zeros(FLUID * ncells, WHAT)?],
-            q: card.numbers(&of_cells(&f.q), WHAT)?,
+            u: [given(Kept::U)?, card.zeros(FLUID * ncells, WHAT)?, card.zeros(FLUID * ncells, WHAT)?],
+            q: given(Kept::Q)?,
             met: card.zeros(MSZ * ncells, WHAT)?,
-            dye: [card.numbers(&of_ye(&f.dye), WHAT)?, card.zeros(p.ye(ncells), WHAT)?, card.zeros(p.ye(ncells), WHAT)?],
-            ye: card.numbers(&of_ye(&f.ye), WHAT)?,
-            lt: card.numbers(&of_ye(&f.temp), WHAT)?,
-            mag: [card.numbers(&if p.field.is_some() { field_on_brick(&f.mag, n, &spot.stored) } else { vec![0.0] }, WHAT)?, card.zeros(p.with_field(FIELD * points), WHAT)?, card.zeros(p.with_field(FIELD * points), WHAT)?],
+            dye: [given(Kept::Dye)?, card.zeros(p.ye(ncells), WHAT)?, card.zeros(p.ye(ncells), WHAT)?],
+            ye: given(Kept::Ye)?,
+            lt: given(Kept::Temp)?,
+            mag: [given(Kept::Mag)?, card.zeros(p.with_field(FIELD * points), WHAT)?, card.zeros(p.with_field(FIELD * points), WHAT)?],
             vm: card.zeros(p.with_field(VMSZ * points), WHAT)?,
             cov: card.indices(&mask(&ft.covered_mask(l, spot.bx)), WHAT)?,
             comp: card.indices(&mask(&ft.composite_mask(l, spot.bx)), WHAT)?,
@@ -777,9 +805,9 @@ impl BlockedFluidTree {
             up_flux: register(l > 0)?,
             band: None,
             neutrinos: Neutrinos {
-                tau: [card.numbers(&if p.leakage.is_some() { on_cells(&f.tau, nc, &stored) } else { vec![0.0] }, WHAT)?, card.zeros(p.with_depths(DEPTHS * ncells), WHAT)?],
-                rad: [card.numbers(&if p.m1.is_some() { on_cells(&f.rad, nc, &stored) } else { vec![0.0] }, WHAT)?, card.zeros(p.with_radiation(RADIATION * ncells), WHAT)?],
-                chi: card.numbers(&if p.m1.is_some() { on_cells(&f.chi, nc, &stored) } else { vec![0.0] }, WHAT)?,
+                tau: [given(Kept::Tau)?, card.zeros(p.with_depths(DEPTHS * ncells), WHAT)?],
+                rad: [given(Kept::Rad)?, card.zeros(p.with_radiation(RADIATION * ncells), WHAT)?],
+                chi: given(Kept::Chi)?,
                 co: card.zeros(p.with_radiation(COEFFICIENTS * ncells), WHAT)?,
             },
             ghosts: None,
@@ -1376,33 +1404,21 @@ impl BlockedFluidTree {
             }
             for b in &level.blocks {
                 let read = |v: &CudaSlice<f64>| self.cards[b.spot.card].gpu.stream.clone_dtoh(v).map_err(err);
-                let (u, q, f) = (read(&b.u[0])?, read(&b.q)?, &mut ft.fluids[l][b.spot.bx]);
-                if self.problem.field.is_some() {
-                    let (mag, points, n) = (read(&b.mag[0])?, b.points(), f.nc + 1);
-                    for i in b.spot.own.iter() {
-                        let (p, at) = (whole(i, n), b.spot.stored.index(i));
-                        (0..FIELD).for_each(|k| f.mag[k * n.pow(3) + p] = mag[k * points + at]);
+                let f = &mut ft.fluids[l][b.spot.bx];
+                for k in self.problem.kept() {
+                    let (from, n) = (read(b.kept(k))?, f.nc + 1);
+                    if k == Kept::Mag {
+                        for i in b.spot.own.iter() {
+                            let (p, at) = (whole(i, n), b.spot.stored.index(i));
+                            (0..FIELD).for_each(|c| f.mag[c * n.pow(3) + p] = from[c * b.points() + at]);
+                        }
+                    } else {
+                        let (nc, per_cell) = (f.nc, k.values(n) / f.nc.pow(3));
+                        let to = f.kept_mut(k);
+                        for i in b.own.iter() {
+                            to[per_cell * whole(i, nc)..][..per_cell].copy_from_slice(&from[per_cell * b.cells.index(i)..][..per_cell]);
+                        }
                     }
-                }
-                if self.problem.table {
-                    let (dye, ye, lt) = (read(&b.dye[0])?, read(&b.ye)?, read(&b.lt)?);
-                    for i in b.own.iter() {
-                        let (p, at) = (whole(i, f.nc), b.cells.index(i));
-                        (f.dye[p], f.ye[p], f.temp[p]) = (dye[at], ye[at], lt[at]);
-                    }
-                }
-                let neutrinos = &b.neutrinos;
-                if self.problem.leakage.is_some() {
-                    own_values(b, &read(&neutrinos.tau[0])?, &mut f.tau);
-                }
-                if self.problem.m1.is_some() {
-                    own_values(b, &read(&neutrinos.rad[0])?, &mut f.rad);
-                    own_values(b, &read(&neutrinos.chi)?, &mut f.chi);
-                }
-                for i in b.own.iter() {
-                    let (p, at) = (whole(i, f.nc), FLUID * b.cells.index(i));
-                    f.u[p].copy_from_slice(&u[at..at + FLUID]);
-                    f.q[p].copy_from_slice(&q[at..at + FLUID]);
                 }
             }
             if self.problem.neutrinos() || self.problem.field.is_some() {
@@ -1470,19 +1486,6 @@ fn fluid_source(left_out: LeftOut, field: bool, neutrinos: bool) -> String {
         _ => cells,
     };
     format!("#define FLUID_BLOCKS\n{}\n{cells}\n{}", kernel_source(), include_str!("star_fluid.cu"))
-}
-
-/// The own cells of a block's array (N values per cell) into its box's.
-fn own_values<const N: usize>(b: &Block, from: &[f64], to: &mut [[f64; N]]) {
-    let nc = b_side(to.len());
-    for i in b.own.iter() {
-        to[whole(i, nc)].copy_from_slice(&from[N * b.cells.index(i)..][..N]);
-    }
-}
-
-/// Cells per side of a box of so many.
-fn b_side(cells: usize) -> usize {
-    (cells as f64).cbrt().round() as usize
 }
 
 /// The state of box (l, i) before its last step, which its children keep as their time history; None if they have none.

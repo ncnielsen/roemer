@@ -7,46 +7,48 @@
 //! checkpoint keeps it as the clock's `t`).
 
 use crate::run::checkpoint::legacy;
-use crate::run::checkpoint::{Checkpoint, Section};
+use crate::run::checkpoint::{Checkpoint, Payload, Section};
+use crate::run::state::{self, boxes, values_of, Saved};
 use crate::mesh::refinement_tree::RefinedTree;
 
-/// The tree's sections.
-pub fn save(r: &RefinedTree) -> Vec<Section> {
-    let layout: Vec<Vec<(usize, [f64; 3], usize)>> = r.levels.iter().map(|lv| lv.iter().map(|n| (n.grid.n(), n.origin, n.parent)).collect()).collect();
-    let mut fields = Vec::new();
-    for n in r.levels.iter().flatten() {
-        fields.extend_from_slice(n.grid.raw());
-    }
-    let mut older = Vec::new();
-    let mut present = Vec::new();
-    for (l, lv) in r.levels.iter().enumerate() {
-        for i in 0..lv.len() {
-            match r.older(l, i) {
-                Some(v) => {
-                    older.extend_from_slice(v);
-                    present.push(1u8);
-                }
-                None => present.push(0),
-            }
-        }
-    }
+/// The tree's pieces, in the order of the checkpoint.
+pub fn saved() -> Vec<Saved<RefinedTree>> {
     vec![
-        Section::bytes("tree.layout", 1, legacy::encode_layout(&layout)),
-        Section::f64("tree.fields", 1, fields),
-        Section::f64("tree.older", 1, older),
-        Section::bytes("tree.older.present", 1, present),
-        Section::f64("tree.time", 1, vec![r.t]),
+        // (the layout and which earlier states there are give the tree its shape: read before the rest, by [`shape`])
+        Saved::note(
+            "tree.layout",
+            |r: &RefinedTree| Some(Payload::Bytes(legacy::encode_layout(&r.levels.iter().map(|lv| lv.iter().map(|n| (n.grid.n(), n.origin, n.parent)).collect()).collect::<Vec<Vec<_>>>()))),
+            |_, _| Ok(()),
+        ),
+        values_of!("tree.fields", RefinedTree, |r| boxes levels => n.grid raw),
+        Saved::values(
+            "tree.older",
+            |r: &RefinedTree| boxes(&r.levels).filter_map(|(at, n)| Some((at, n.older()?))).collect(),
+            |r: &mut RefinedTree| r.levels.iter_mut().flatten().filter_map(|n| n.older_mut()).collect(),
+        ),
+        Saved::note("tree.older.present", |r: &RefinedTree| Some(Payload::Bytes(r.levels.iter().flatten().map(|n| n.older().is_some() as u8).collect())), |_, _| Ok(())),
+        Saved::note(
+            "tree.time",
+            |r: &RefinedTree| Some(Payload::F64(vec![r.t])),
+            |r, p| {
+                if let Some(Payload::F64(t)) = p
+                    && let [t] = t[..]
+                {
+                    r.t = t;
+                }
+                Ok(())
+            },
+        ),
     ]
 }
 
-fn f64s<'c>(ck: &'c Checkpoint, name: &str) -> Result<&'c [f64], String> {
-    ck.section(name).and_then(|s| s.as_f64()).ok_or_else(|| format!("checkpoint: no section {name}"))
+/// The tree's sections.
+pub fn save(r: &RefinedTree) -> Vec<Section> {
+    state::save(r, &saved())
 }
 
-/// Restore the tree from `ck` (its layout, fields, earlier states and time; `clock_t`, the clock's `t`, when
-/// there is no `tree.time`). `origins_only`: the 0.9 formats with one box per level (NRCKPT02, 03), whose boxes
-/// are moved, not laid out again, as 0.9 did.
-pub fn restore(ck: &Checkpoint, r: &mut RefinedTree, clock_t: Option<f64>, origins_only: bool) -> Result<(), String> {
+/// Give the tree the layout of `ck` and room for the earlier states it holds (see [`restore`]).
+fn shape(ck: &Checkpoint, r: &mut RefinedTree, origins_only: bool) -> Result<(), String> {
     let layout = legacy::layout(ck.section("tree.layout").ok_or("checkpoint: no section tree.layout")?).map_err(|e| e.to_string())?;
     if origins_only {
         for (l, lv) in layout.iter().enumerate() {
@@ -55,39 +57,44 @@ pub fn restore(ck: &Checkpoint, r: &mut RefinedTree, clock_t: Option<f64>, origi
     } else {
         r.set_layout(&layout)?;
     }
-    let fields = f64s(ck, "tree.fields")?;
-    let older = f64s(ck, "tree.older")?;
     let present = ck.section("tree.older.present").and_then(|s| s.as_bytes()).ok_or("checkpoint: no section tree.older.present")?;
-    let boxes: usize = r.levels.iter().map(Vec::len).sum();
-    if present.len() != boxes {
+    if present.len() != r.levels.iter().map(Vec::len).sum::<usize>() {
         return Err("checkpoint: the boxes differ from the layout".into());
     }
-    let (mut at, mut at_old, mut k) = (0usize, 0usize, 0usize);
+    let mut present = present.iter();
     for l in 0..r.levels.len() {
         for i in 0..r.levels[l].len() {
-            let len = r.levels[l][i].grid.raw().len();
-            let v = fields.get(at..at + len).ok_or("checkpoint: grid sizes differ")?;
-            r.levels[l][i].grid.raw_mut().copy_from_slice(v);
-            at += len;
-            let o = if present[k] == 1 {
-                // (a box's earlier state is its parent's state at the previous parent time)
-                let len = if l == 0 { len } else { r.levels[l - 1].get(r.levels[l][i].parent).ok_or("checkpoint: a box's parent is missing")?.grid.raw().len() };
-                let v = older.get(at_old..at_old + len).ok_or("checkpoint: the earlier states differ in size")?;
-                at_old += len;
-                Some(v.to_vec())
-            } else {
-                None
+            // (a box's earlier state is its parent's state at the previous parent time)
+            let of = if l == 0 { Some(&r.levels[0][i]) } else { r.levels[l - 1].get(r.levels[l][i].parent) };
+            let older = match present.next() {
+                Some(1) => Some(vec![0.0; of.ok_or("checkpoint: a box's parent is missing")?.grid.raw().len()]),
+                _ => None,
             };
-            r.set_older(l, i, o);
-            k += 1;
+            r.set_older(l, i, older);
         }
     }
-    if at != fields.len() || at_old != older.len() {
-        return Err("checkpoint: grid sizes differ".into());
-    }
-    r.t = match ck.section("tree.time").and_then(|s| s.as_f64()) {
-        Some(t) if t.len() == 1 => t[0],
-        _ => clock_t.ok_or("checkpoint: no tree time")?,
-    };
     Ok(())
+}
+
+/// Restore the tree from `ck` (its layout, fields, earlier states and time; `clock_t`, the clock's `t`, when
+/// there is no `tree.time`). `origins_only`: the 0.9 formats with one box per level (NRCKPT02, 03), whose boxes
+/// are moved, not laid out again, as 0.9 did.
+pub fn restore(ck: &Checkpoint, r: &mut RefinedTree, clock_t: Option<f64>, origins_only: bool) -> Result<(), String> {
+    shape(ck, r, origins_only)?;
+    match clock_t {
+        Some(t) => r.t = t,
+        None if ck.section("tree.time").is_none() => return Err("checkpoint: no tree time".into()),
+        None => {}
+    }
+    state::restore(r, &saved(), ck)
+}
+
+/// Forget the boxes' earlier states: in a branch with another time step they are a step of the original apart, and the
+/// first step interpolates linearly in time, as after a regrid.
+pub fn forget_older(r: &mut RefinedTree) {
+    for l in 0..r.levels.len() {
+        for i in 0..r.levels[l].len() {
+            r.set_older(l, i, None);
+        }
+    }
 }

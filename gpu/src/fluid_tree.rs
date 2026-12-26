@@ -44,6 +44,7 @@ use crate::refine_tree::{band_stencil, fill_band, restrict_into};
 use crate::tiers::{self, Access, Kind, Slot, TierStats, Tiers};
 use crate::{blocks, to_field_major, to_point_major, Gpu, GpuZ4c, Storage};
 use numerical_relativity::hydro::fluid_budget::{FluidBudget, PATHS};
+use numerical_relativity::hydro::fluid_cells::Kept;
 use numerical_relativity::hydro::fluid_tree::{cell_offset, FluidTree};
 use numerical_relativity::run::residency::{self, FluidPhysics, GpuMemory};
 use Access::{Read, ReadWrite, Write};
@@ -92,6 +93,20 @@ const LT: usize = 9;
 const TAU: usize = 10;
 const RAD: usize = 11;
 const CHI: usize = 12;
+/// Where an array of the fluid's state lies.
+const fn slot_of(k: Kept) -> usize {
+    match k {
+        Kept::U => FU,
+        Kept::Q => FQ,
+        Kept::Mag => MAG,
+        Kept::Dye => DYE,
+        Kept::Ye => YE,
+        Kept::Temp => LT,
+        Kept::Tau => TAU,
+        Kept::Rad => RAD,
+        Kept::Chi => CHI,
+    }
+}
 const ZOLD: usize = 13;
 const ZNEW: usize = 14;
 const UOLD: usize = 15;
@@ -528,10 +543,6 @@ fn with_sources(raw: &[f64]) -> Vec<f64> {
 /// The Z4c fields of a point-major state with source fields.
 fn without_sources(all: &[f64]) -> Vec<f64> {
     all.chunks_exact(NF).flat_map(|c| c[..Z4C_FIELDS].to_vec()).collect()
-}
-
-fn flat(v: &[[f64; 5]]) -> Vec<f64> {
-    v.iter().flatten().copied().collect()
 }
 
 fn chunk(v: &[f64]) -> Vec<[f64; 5]> {
@@ -989,6 +1000,11 @@ impl GpuFluidTree {
         r
     }
 
+    /// The arrays of the fluid's state in this run.
+    fn kept(&self) -> Vec<Kept> {
+        FluidPhysics { mhd: self.k.mhd.is_some(), table: self.tab, leakage: self.leak.is_some(), m1: self.m1.is_some(), ..Default::default() }.kept()
+    }
+
     fn stream(&self) -> Arc<device::CudaStream> {
         self.gpu.stream.clone()
     }
@@ -1020,7 +1036,7 @@ impl GpuFluidTree {
             Some(Space { z, z0: alloc(len)?, z1: alloc(len)?, old: None, new: None, older, has_older: false, stencil: None })
         };
         let slots = if small {
-            let (sp, mhd, tab, leak, m1) = (!self.cowling, self.k.mhd.is_some(), self.tab, self.leak.is_some(), self.m1.is_some());
+            let (sp, mhd, tab, m1) = (!self.cowling, self.k.mhd.is_some(), self.tab, self.m1.is_some());
             let (refined, reflux) = (l > 0, self.reflux);
             let (p, c) = (n * n * n, cells);
             let on = |b: bool, len: usize| if b { len } else { 0 };
@@ -1028,17 +1044,11 @@ impl GpuFluidTree {
             let mut lens = [0usize; SLOTS];
             lens[ZU] = on(sp, NF * p);
             lens[ZOLDER] = on(sp && refined, NF * pn * pn * pn);
-            lens[FU] = 5 * c;
-            lens[FQ] = 5 * c;
+            for k in self.kept() {
+                lens[slot_of(k)] = k.values(n);
+            }
             lens[MET] = MSZ * c;
             lens[VM] = on(mhd, VMSZ * p);
-            lens[MAG] = on(mhd, 4 * p);
-            lens[DYE] = on(tab, c);
-            lens[YE] = on(tab, c);
-            lens[LT] = on(tab, c);
-            lens[TAU] = on(leak, 6 * c);
-            lens[RAD] = on(m1, 15 * c);
-            lens[CHI] = on(m1, 3 * c);
             lens[ZOLD] = on(sp, NF * p);
             lens[ZNEW] = on(sp, NF * p);
             lens[UOLD] = 5 * c;
@@ -1178,7 +1188,6 @@ impl GpuFluidTree {
                 if let Some(sp) = b.space.as_mut() {
                     sp.stencil = stencil;
                 }
-                uploaded += self.write_slot(l, i, FU, &flat(&fl.u))?;
                 let b = &mut self.boxes[l][i];
                 let mask = ft.covered_mask(l, i);
                 let cov: Vec<i32> = if mask.is_empty() { vec![0; b.cells()] } else { mask.iter().map(|&c| c as i32).collect() };
@@ -1187,27 +1196,12 @@ impl GpuFluidTree {
                 s.memcpy_htod(&comp, &mut b.comp).map_err(err)?;
                 b.acc = FluidBudget::default();
                 b.zero_first = None;
-                uploaded += self.write_slot(l, i, FQ, &flat(&fl.q))?;
-                if self.k.mhd.is_some() {
-                    uploaded += self.write_slot(l, i, MAG, &fl.mag)?;
-                }
-                if self.tab {
-                    uploaded += self.write_slot(l, i, DYE, &fl.dye)?;
-                    uploaded += self.write_slot(l, i, YE, &fl.ye)?;
-                    uploaded += self.write_slot(l, i, LT, &fl.temp)?;
-                }
-                if self.leak.is_some() {
-                    if fl.tau.len() != fl.u.len() {
-                        return Err(format!("box ({l}, {i}): the fluid has no optical depths (FluidTree::enable_leakage)"));
+                for k in self.kept() {
+                    let v = fl.kept(k);
+                    if v.len() != k.values(nd.grid.n()) {
+                        return Err(format!("box ({l}, {i}): the fluid has no {} (FluidTree::enable_leakage, enable_m1)", k.section()));
                     }
-                    uploaded += self.write_slot(l, i, TAU, &fl.tau.iter().flatten().copied().collect::<Vec<_>>())?;
-                }
-                if self.m1.is_some() {
-                    if fl.rad.len() != fl.u.len() {
-                        return Err(format!("box ({l}, {i}): the fluid has no radiation (FluidTree::enable_m1)"));
-                    }
-                    uploaded += self.write_slot(l, i, RAD, &fl.rad.iter().flatten().copied().collect::<Vec<_>>())?;
-                    uploaded += self.write_slot(l, i, CHI, &fl.chi.iter().flatten().copied().collect::<Vec<_>>())?;
+                    uploaded += self.write_slot(l, i, slot_of(k), v)?;
                 }
                 let b = &mut self.boxes[l][i];
                 b.own_on = false;
@@ -1348,38 +1342,17 @@ impl GpuFluidTree {
                     ft.tree.set_older(l, i, None);
                 }
                 let f = &mut ft.fluids[l][i];
-                f.u = chunk(&b.read(&self.gpu, FU)?);
-                f.q = chunk(&b.read(&self.gpu, FQ)?);
-                if self.tab {
-                    f.dye = b.read(&self.gpu, DYE)?;
-                    f.ye = b.read(&self.gpu, YE)?;
-                    f.temp = b.read(&self.gpu, LT)?;
-                }
-                if self.leak.is_some() {
-                    f.tau = b.read(&self.gpu, TAU)?.chunks_exact(6).map(|v| std::array::from_fn(|k| v[k])).collect();
-                    // the cells' metric of this state, for the processor's observers of the neutrinos (the
-                    // `neutrinos` observer reads it; before 0.10's port it refreshed it itself)
-                    if b.space.is_some() {
-                        f.refresh_metric(&ft.tree.levels[l][i].grid);
-                    }
-                }
-                if self.m1.is_some() {
-                    f.rad = b.read(&self.gpu, RAD)?.chunks_exact(15).map(|v| std::array::from_fn(|k| v[k])).collect();
-                    f.chi = b.read(&self.gpu, CHI)?.chunks_exact(3).map(|v| std::array::from_fn(|k| v[k])).collect();
-                    // the cells' metric of this state (the `neutrinos` observer's spheres and the `fields` observer's
-                    // radiation read it)
-                    if b.space.is_some() {
-                        f.refresh_metric(&ft.tree.levels[l][i].grid);
-                    }
+                for k in self.kept() {
+                    f.make_room(k);
+                    f.kept_mut(k).copy_from_slice(&b.read(&self.gpu, slot_of(k))?);
                 }
                 f.excised = self.excised;
+                // the cells' metric and field of this state, for the processor's observers of the neutrinos and of the
+                // magnetic field (the same operations as the GPU's, so the same bits)
+                if (self.leak.is_some() || self.m1.is_some() || b.mag.is_some()) && b.space.is_some() {
+                    f.refresh_metric(&ft.tree.levels[l][i].grid);
+                }
                 if b.mag.is_some() {
-                    // the magnetic state, and on the processor the cells' metric and field of this state (the
-                    // `magnetic` observer reads them; the same operations as the GPU's, so the same bits)
-                    f.mag = b.read(&self.gpu, MAG)?;
-                    if b.space.is_some() {
-                        f.refresh_metric(&ft.tree.levels[l][i].grid);
-                    }
                     f.refresh_fields();
                 }
             }

@@ -36,9 +36,11 @@ internals! {
     mod horizon_marks;
     mod horizon_search;
     mod machine;
+    mod masses;
     mod observer;
     mod residency;
     mod resume;
+    mod state;
     mod system;
     mod systems;
 }
@@ -83,6 +85,16 @@ impl<'a> Env<'a> {
     /// A line in the run's log.
     pub fn log(&mut self, line: &str) {
         (self.log)(line)
+    }
+
+    /// The holes' and stars' masses at the start of a run, a line each, and the warnings about them.
+    pub(crate) fn log_masses(&mut self, masses: &[masses::Mass]) {
+        for m in masses {
+            for said in std::iter::once(m.line()).chain(m.warning()) {
+                let line = format!("{}: {said}", self.name);
+                self.log(&line);
+            }
+        }
     }
 
     /// The log, for code that takes a closure.

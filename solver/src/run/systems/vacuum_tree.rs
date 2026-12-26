@@ -147,8 +147,7 @@ impl System for VacuumTree {
         Some(chi_floor(&self.r))
     }
     fn non_finite(&self) -> Option<String> {
-        let older_ok = (0..self.r.levels.len()).all(|l| (0..self.r.levels[l].len()).all(|i| self.r.older(l, i).is_none_or(|o| o.iter().all(|v| v.is_finite()))));
-        (!self.quick_finite() || !older_ok).then(String::new)
+        crate::run::state::non_finite(&self.r, &tree::saved())
     }
     fn save(&mut self) -> Result<Vec<Section>, String> {
         Ok(tree::save(&self.r))
@@ -158,13 +157,7 @@ impl System for VacuumTree {
         let fmt = ck.header.get("legacy").and_then(|l| l.get("format")).and_then(|v| v.as_str());
         tree::restore(ck, &mut self.r, clock.t, matches!(fmt, Some("NRCKPT02" | "NRCKPT03")))?;
         if mode == (Restore::Branch { same_step: false }) {
-            // a branch with another time step: the parents' earlier states are a step of the original apart;
-            // interpolate linearly in time at the first step, as after a regrid
-            for l in 0..self.r.levels.len() {
-                for i in 0..self.r.levels[l].len() {
-                    self.r.set_older(l, i, None);
-                }
-            }
+            tree::forget_older(&mut self.r);
         }
         Ok(())
     }
@@ -728,7 +721,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
     let ck_path = ck_dir.join(format!("{name}.ckpt"));
     let identity = crate::run::checkpoint::identity::Identity::of(rf)?;
     let tagger: Option<&dyn crate::mesh::refinement_tree::RefinementTagger> = opts.tagger.as_ref().map(|t| &*t.0);
-    let mut r = crate::run::runner::build_in(rf, tagger, reg).or_kind(crate::Error::initial_data)?;
+    let (mut r, masses) = crate::run::runner::build_with_masses(rf, tagger, reg).or_kind(crate::Error::initial_data)?;
     crate::run::runner::punctures_placed(rf, &r).or_kind(crate::Error::initial_data)?;
     let mut out = crate::run::output::RunOutput::new();
     for (k, v) in attrs {
@@ -792,6 +785,8 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &std::path::Path, attrs: &[(&str, 
                 crate::analysis::psi4::note_vectors_resumed(rf, &mut env.out, t0 + first as f64 * dt);
                 env.clock = Clock { t0, dt, first, steps: ((rf.evolution.t_end - t0) / dt).round() as usize };
                 lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
+            } else {
+                env.log_masses(&masses);
             }
         }
     }

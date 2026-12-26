@@ -109,8 +109,18 @@ All notable changes are recorded here. The format follows
 - **A Python package built from source on a recent Linux no longer needs version 2.35 of the C library.** The reason was one function in the analysis of the waves. The published packages of 0.15.0 did not need it.
   - *What changes:* at most the last digits of what `roemer waves` prints about a mode's size.
 - **Library:** `RefinedTree` can no longer be built by listing its fields; use `RefinedTree::new`.
+- **A state that is not finite is found in every array that a checkpoint keeps.** Before a checkpoint, the magnetic field, the composition and temperature of a table, the neutrinos' optical depths and radiation, and the earlier
+  states of boxes with `formulation = "gh"` or `"sgb"` were not looked at; such a value ended the run while the checkpoint was written.
+  Now the checkpoint is skipped as for the other arrays, the last one is kept, and the log names the array and, where there are several, the box.
+  - *What changes:* no value of any run. Checkpoints keep their format, and those written before resume as they did.
 
 ### Added
+- **A run says which masses it starts from.** Before the first step the log has a line for every hole and star: the mass asked for, the mass obtained, how it was obtained, and an error estimate where the method gives one.
+  `roemer check --data` prints the same lines.
+  - *Stars:* the rest mass on the grid against that of the TOV star, or of an imported data set, with the difference in per cent. Superposed stars come out heavier than asked for: by 12 to 17 % in the run files of this repository that were weighed.
+  - *Punctures:* the bare mass of the run file, and beside it the mass of the hole's own end, which is another quantity; so no difference is given. A black hole's mass by its horizon is the `horizon` observer's.
+  - *A warning:* a star whose rest mass on the grid differs from the one asked for by more than 1 % gives a warning in both places, with the reason where the program knows it (stars that were added together, not solved as a pair).
+  - *What changes:* only the log. Nothing is refused, and no output changes.
 - `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.
 - **`[evolution] outer_edge` chooses the condition at the outer edge of an open box.** `"interior-rate"`, the default, is the condition of every release so far: Sommerfeld's with the interior's own rate of change added.
   `"sommerfeld"` is Sommerfeld's condition alone. With the default the lapse near the edge can drift in long runs; which of the two is better for black holes is not known.

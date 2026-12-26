@@ -38,6 +38,7 @@ use super::initial::{build, Bump, CurvatureSpec};
 use super::random_field::Lognormal;
 use super::{gw, CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
 use crate::run::checkpoint::{Checkpoint, Section};
+use crate::run::state::{self, values_of, Saved};
 use crate::run::registry::{BuiltObserver, FillCx, InitialData, ObserverArgs, Physics};
 use crate::run::system::{NanAtCheckpoint, Policy, Progress};
 use crate::run::{Env, Need, ObserveCx, Observer, ObserverSlot, Restore, SlotLayout, StepFailure, System, SystemKind, SystemView};
@@ -433,7 +434,10 @@ impl CosmoSystem {
     }
 }
 
-const STATE: &str = "cosmology.state";
+/// The state of a universe (its conformal time follows from the step).
+fn saved() -> Vec<Saved<CosmoEvolver>> {
+    vec![values_of!("cosmology.state", CosmoEvolver, |e| grid raw)]
+}
 
 impl System for CosmoSystem {
     fn kind(&self) -> SystemKind {
@@ -484,21 +488,16 @@ impl System for CosmoSystem {
         Some(self.ev.grid.chi_floor_of(self.ev.gauge.chi_floor(self.ev.tau)))
     }
     fn non_finite(&self) -> Option<String> {
-        (!self.quick_finite()).then(String::new)
+        state::non_finite(&self.ev, &saved())
     }
     fn on_non_finite(&mut self, env: &mut Env) -> crate::Error {
         crate::Error::numerics(format!("the evolution failed at step {} (τ = {})", env.s, env.t))
     }
     fn save(&mut self) -> Result<Vec<Section>, String> {
-        Ok(vec![Section::f64(STATE, 1, self.ev.grid.raw().to_vec())])
+        Ok(state::save(&self.ev, &saved()))
     }
     fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> crate::Result<()> {
-        let v = ck.section(STATE).and_then(|s| s.as_f64()).ok_or("no cosmology.state section")?;
-        if v.len() != self.ev.grid.raw().len() {
-            return Err("the cosmological state has another size than the run file's grid".into());
-        }
-        self.ev.grid.raw_mut().copy_from_slice(v);
-        Ok(())
+        Ok(state::restore(&mut self.ev, &saved(), ck)?)
     }
     fn view(&self) -> SystemView<'_> {
         SystemView::Cosmology(self)

@@ -5,7 +5,7 @@
 use super::grid::{self, SgbKernel};
 use super::runfile::SgbRunFile;
 use crate::run::checkpoint::{Checkpoint, Section};
-use crate::spacetime::gh::run::{restore_tree, same_run, tree_sections, GhStepper};
+use crate::spacetime::gh::run::{non_finite, restore_tree, same_run, tree_sections, GhStepper};
 use crate::spacetime::gh::tree::GhTree;
 use crate::spacetime::gh::{Excision, GhBoundary};
 use crate::run::horizon_marks::{look_at, ReadFrom};
@@ -107,7 +107,7 @@ impl System for SgbSystem {
         !self.synced || self.tree.finite()
     }
     fn non_finite(&self) -> Option<String> {
-        self.tree.levels.iter().position(|l| !l[0].grid.finite()).map(|l| format!("the box of level {l}"))
+        non_finite(&self.tree)
     }
     fn save(&mut self) -> Result<Vec<Section>, String> {
         self.bring_back()?;
@@ -276,6 +276,8 @@ pub fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&s
         env.clock = Clock { t0, dt, first, steps };
         sys.tree.t = t0 + first as f64 * dt;
         lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
+    } else {
+        env.log_masses(Some(crate::run::masses::kerr_schild(&rf.hole)).as_slice());
     }
     let spec = DriveSpec {
         checkpoint: Some(CkSpec { path: ck_path, minutes: checkpoint_minutes, header: resume::header(KIND, crate::spacetime::gh::run::identity(text), None, lineage, attrs), keep_last: false }),
