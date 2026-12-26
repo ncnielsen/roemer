@@ -763,7 +763,6 @@ mod matter {
 
     /// Matter bound by a nuclear table and nearly at rest: ε < 0, so h may be below 1 and τ below 0.
     #[test]
-    #[ignore = "a fault of the solver (review, HYD-2): bound matter of a table is taken for atmosphere (τ ≤ 0), with a field also not recovered (hW < 1)"]
     fn reference_points_of_the_recovery_of_bound_matter() {
         recover(&read("matter.txt", 200), |s| s.name == "tabulated" && s.text("kind") == "bound", 24 * 5);
     }

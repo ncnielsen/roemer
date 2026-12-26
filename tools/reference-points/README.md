@@ -212,13 +212,12 @@ positivity limiter was first tried only where the cell before the face limits it
 
 ## Tests that are switched off
 
-Three tests show where the solver differs from the equations; they are marked `#[ignore]` with the reason and must be switched on when it is mended:
+Two tests show where the solver differs from the equations; they are marked `#[ignore]` with the reason and must be switched on when it is mended:
 `cargo test --release -p numerical-relativity --lib reference_points -- --ignored`.
 
 | test | what it shows |
 |---|---|
 | `the_lapse_leaves_at_the_speed_of_its_slicing` | the radiative edge moves the lapse at √2 with every slicing; harmonic slicing moves it at 1 |
-| `reference_points_of_the_recovery_of_bound_matter` | matter with a table's negative internal energy and little motion has tau ≤ 0 and is replaced by atmosphere (12 of 12 points; 2 of 12 with a field); the other 10 with a field are not recovered at all, because the search starts at h W = 1 and the root lies below |
 | `both_nucleons_are_blocked_in_degenerate_matter` | Ruffert et al. reduce both nucleon fractions of the beta processes in degenerate matter (A13, A14); the solver reduces one and takes Y_e (below Y_e = 1/2) or 1 - Y_e (above) for the other |
 
 ## What is not tested here
