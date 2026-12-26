@@ -341,10 +341,10 @@ __device__ __forceinline__ bool sg_second(const SgJet* j, double b1, double b2, 
 // GhGrid::rhs_kernel with SgbKernel for one point. prm: λ, Ã, Â, κ, ρ, v_x, v_y, v_z, ε_KO, the shift term (GhGrid::set_shift_term) on or off.
 extern "C" __global__ void sgb_rhs(const double* __restrict__ u, double* __restrict__ rhs, const unsigned* __restrict__ codes,
                                    int nx, int ny, int nz, int periodic, int band, double h, const double* __restrict__ prm) {
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    long npts = (long)nx * ny * nz;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)nx * ny * nz;
     if (p >= npts) return;
-    int iz = (int)(p % nz), iy = (int)((p / nz) % ny), ix = (int)(p / ((long)ny * nz));
+    int iz = (int)(p % nz), iy = (int)((p / nz) % ny), ix = (int)(p / ((long long)ny * nz));
     double* row = rhs + p * GH_NF;
     for (int f = 0; f < GH_NF; f++) row[f] = 0.0;
     if (!periodic) {
@@ -372,8 +372,8 @@ extern "C" __global__ void sgb_rhs(const double* __restrict__ u, double* __restr
         for (int c = 0; c < SG_SECOND; c++) {
             double v = 0.0;
             for (int k = 0; k < GH_SLEN[sa]; k++) {
-                long q = gh_nb(d, ix, iy, iz, a, GH_SOFF[sa][k]);
-                int qz = (int)(q % nz), qy = (int)((q / nz) % ny), qx = (int)(q / ((long)ny * nz));
+                long long q = gh_nb(d, ix, iy, iz, a, GH_SOFF[sa][k]);
+                int qz = (int)(q % nz), qy = (int)((q / nz) % ny), qx = (int)(q / ((long long)ny * nz));
                 unsigned cq = codes[q];
                 int sb = gh_first(gh_left(cq, b), gh_right(cq, b));
                 v += GH_SW[sa][k] * (gh_apply(u, d, sb, qx, qy, qz, b, c) * i12h);

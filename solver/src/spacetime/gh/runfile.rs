@@ -7,7 +7,8 @@
 //! points = 41              # per side of every box (n ≡ 1 mod 4 for levels ≥ 1)
 //! levels = 3               # nested boxes, each with half the spacing
 //! centre = [0.0, 0.0, 0.0]
-//! boundary = "radiative"   # or "fixed" (level 0's band keeps its initial values: stationary data)
+//! boundary = "fixed"       # level 0's band keeps its initial values (the default for a black hole at rest); or "radiative" (the
+//!                          # default otherwise): an outgoing-wave rule on every field, which spoils a black hole at rest
 //! follow = true            # the boxes of levels ≥ 1 follow the black hole (the excision's centre)
 //! [initial_data]
 //! kind = "kerr_schild"     # or "flat", "gauge_wave" (amplitude), "linear_wave" (amplitude)
@@ -235,11 +236,6 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
     let spacing = spacing(grid)?;
     let points = checks::whole(num(grid, "grid", "points", None)?, "grid", "points", 2 * super::grid::BAND + 5, POINTS_MAX)?;
     let levels = checks::whole(num(grid, "grid", "levels", Some(1.0))?, "grid", "levels", 1, LEVELS_MAX)?;
-    let boundary = match text(grid, "grid", "boundary", "radiative")? {
-        "radiative" => GhBoundary::Radiative,
-        "fixed" => GhBoundary::Fixed,
-        b => return Err(format!("[grid] boundary: '{b}' (radiative, fixed)")),
-    };
     let id = table(&root, "initial_data")?.ok_or("[initial_data] is missing")?;
     let kind = text(id, "initial_data", "kind", "")?;
     let data = match kind {
@@ -264,6 +260,17 @@ pub fn parse(text_in: &str) -> Result<GhRunFile, String> {
             if kind == "gauge_wave" { GhData::GaugeWave { amplitude } } else { GhData::LinearWave { amplitude } }
         }
         k => return Err(format!("[initial_data] kind: '{k}' (flat, kerr_schild, gauge_wave, linear_wave for formulation = \"gh\")")),
+    };
+    // a black hole at rest is stationary: its values at the edge are exact. The outgoing-wave rule moves the stored gauge source, which falls
+    // like 1/r², and with spin the metric too, and spoils the hole within some tens of M
+    let default = match data.black_hole() {
+        Some(k) if k.velocity == [0.0; 3] => "fixed",
+        _ => "radiative",
+    };
+    let boundary = match text(grid, "grid", "boundary", default)? {
+        "radiative" => GhBoundary::Radiative,
+        "fixed" => GhBoundary::Fixed,
+        b => return Err(format!("[grid] boundary: '{b}' (radiative, fixed)")),
     };
     let ev = table(&root, "evolution")?.ok_or("[evolution] is missing")?;
     check_keys(ev, "evolution", &["formulation", "t_end", "courant", "dissipation", "gh"])?;

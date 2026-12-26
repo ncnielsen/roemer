@@ -334,7 +334,7 @@ mod tests {
             "{}\n{}",
             include_str!("band.cu"),
             r#"extern "C" __global__ void band_list(int* out, int nx, int ny, int nz, int w) {
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= band_count(nx, ny, nz, w)) return;
     band_point(t, nx, ny, nz, w, out + 3 * t);
 }"#

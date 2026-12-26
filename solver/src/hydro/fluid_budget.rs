@@ -14,7 +14,7 @@
 //! composite grid), so they have no term of their own: a remainder above round-off would show they are not.
 //!
 //! **The paths** ([`Path`]): the end-of-step recovery of every cell (`CellFluid::update_primitives`) decides what
-//! the cell holds next. The paths that give the atmosphere (excision, covered and strong-field resets, τ ≤ 0, a
+//! the cell holds next. The paths that give the atmosphere (excision, covered and strong-field resets, τ below its lowest value, a
 //! failure below `reset_below`, the floor) replace the conserved variables by the atmosphere's; a cell is counted
 //! when that changed them, and their rest mass changes by the difference of D. The cold recovery (D below
 //! `cold_below`, or any density where α < 0.2) and the cap on |S| change the primitives only (the pressure and the
@@ -52,7 +52,8 @@ pub enum Path {
     Strong,
     /// The hydro-excision (inside the horizon: α below `excision_lapse`, or a failed recovery there).
     Excised,
-    /// τ ≤ 0 above the floor's threshold, taken as atmosphere.
+    /// τ at or below the lowest a state of the equation of state can have (zero, or −s D with a table of energy shift s;
+    /// `Eos::tau_min`) above the floor's threshold, taken as atmosphere.
     TauNonPositive,
     /// A failed recovery with D below `reset_below`, reset to the atmosphere; with `failed_recovery = "keep_density"`
     /// corrected with D kept (S and τ recomputed from the corrected primitives): counted, with no rest mass.
@@ -89,7 +90,7 @@ impl Path {
             "failed recovery in a covered cell reset to the atmosphere",
             "failed recovery in the strong field reset to the atmosphere",
             "fluid held at the atmosphere inside the horizon (excision)",
-            "tau <= 0 taken as atmosphere",
+            "energy tau below the lowest of the equation of state (0; with a table minus its energy shift times D) taken as atmosphere",
             "failed recovery below reset_below (reset to the atmosphere; with failed_recovery = keep_density corrected, D kept)",
             "cold recovery (D below cold_below)",
             "cold recovery where the lapse is below 0.2",
