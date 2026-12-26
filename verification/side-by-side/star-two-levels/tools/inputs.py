@@ -5,9 +5,10 @@ spec = importlib.util.spec_from_file_location("one_level", os.path.join(here, ".
 one = importlib.util.module_from_spec(spec)
 argv, sys.argv = sys.argv, ["", os.path.join(sys.argv[1], "one_level_unused")]      # that script writes its own files when loaded
 spec.loader.exec_module(one); sys.argv = argv
-T_END, EDGE, FINE = 50, 24, 12
+T_END = 50
 for h in (1.0, 0.75, 0.5, 0.375):
-    root = round(2 * EDGE / (2 * h))          # cells of the coarse level on a side; a block is 12 wide: 6, 8, 12, 16 cells
+    EDGE, FINE = (32, 16) if h == 1 else (24, 12)      # the code needs blocks of 8 cells or more
+    root = round(EDGE / h)                    # cells of the coarse level on a side, in 4 x 4 x 4 blocks
     for name, matched, scheme in (("mc", True, "mc"), ("wenoz", True, "wenoz"), ("own", False, "wenoz")):
         s = one.text(EDGE, root, root // 4, matched, scheme, False, T_END, T_END)
         assert s.count("refinement = none") == 1

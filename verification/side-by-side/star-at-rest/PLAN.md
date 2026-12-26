@@ -208,6 +208,8 @@ If E1 stays below a fifth of C1's drift, the interior's rate is the cause. The r
 - **This does not yet make plain Sommerfeld the better choice.** It is one star, one spacing, one distance of the edge. The correction was added for fields that fall off as a power of r and do not radiate, as those of a black hole do; what is lost without it there is not known.
 
 
+**The four-cell half is dropped** (decision D126, 26 December 2026): of C3, F3 and C2 only ours with two cells and the other code's run, by `tools/run_long3.sh`; C2's extra run for D104 falls away with it. C3's four-cell run was ended at t = 299 of 1000 and is not judged. Ours of C3 goes on from its checkpoint and the other from its restart file at t = 500.
+
 ## 9. Stopping rules
 Each run once; a crash is reported, and repeated only if it came from outside. A change of > 30 % in ρ_c ends a run. No setting is tuned after the gate. If the other code gets a new version before the runs, that one is built and the gate is run with it; after the gate the version stays. 16 threads at most, nice 19, checkpoints every hour;
 not before 0.15 is out.
