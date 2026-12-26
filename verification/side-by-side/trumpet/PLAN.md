@@ -77,3 +77,16 @@ Roemer with six points at the joins keeps 0.89 of the slow error on the coarse g
 
 The rule for the interpolation is read at M/10.7 instead: the cause if T1 has at most a third of the error of T1c.
 **Prediction, corrected:** T1 keeps more than 0.75 of T1c.
+
+## 8. Settings and the measure, before any run, 26 December, 09:40
+
+**Settings of the Toolkit** (`tools/make_runs.py` writes the files):
+- **Dissipation** `ML_BSSN::epsDiss` = 0.1. Its term is ε/(64 h) times the sixth difference, on every evolved variable, the form and strength of Roemer's default, which check 7 uses. (The trial had 0.02.)
+- **Boxes:** half-width 29 points, rounded by the Toolkit to its coarser points, and 9 more outside filled from the coarser level. Roemer's box has 32, the last of them filled from outside. The sizes matter (half as wide again halves our error), so the region that is really evolved is made as alike as the two allow. The extents the Toolkit prints are recorded with the results.
+- Hole at 0.046875M in x, y and z for M/10.7, 0.0234375M for M/21.3; seven and eight levels; edge at 192M; step a quarter of the spacing; T3 with the finest level's step on all.
+- Output on the line y = z = 0 at every step of the coarsest level, 1.5M.
+
+**The measure is changed.** Roemer's search has shown since section 7 that the error does not grow: it goes up and down, as waves that keep being made and pass by, so one moment says little. All rules (T1c against Roemer; T1 against T1c; T3 against T1) are therefore read from **the root mean square of the smooth part of γ̃_xx − exact from 4M to 20M, over the nine outputs from 9M to 21M**, both sides of the hole, each radius from the finest box, up to 26 points from its middle. The fractions stay: a half, a fifth, a third. The largest error at 10.5M and 21M, as section 4 had it, is printed beside it.
+**Roemer's partner** has outputs only every 10M; `runs/roemer_coarse.toml` is the same run with outputs every 1.5M to 21M, on the processor, with the program of the check. It must agree with the check's run where the check's outputs are compared.
+Known when this was written: Roemer's errors in SEARCH.md, for the grids M/21.3 and finer; nothing from the Toolkit beyond the two-step trial.
+**Predictions, as in sections 6 and 7:** T1c at least half of Roemer's; T1 keeps more than 0.75 of T1c; T3 changes less than a third.

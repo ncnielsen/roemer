@@ -1,13 +1,12 @@
 """Writes the exact slice at rest (../../../stationary-trumpet/exact_slice.py, beside this file or on the path) into a file of start data of the Einstein
-Toolkit: fill.py run in the folder of the trial, reads w/*.h5 (any start data on the wanted grid, written by the Toolkit itself), writes given.h5.
+Toolkit: fill.py GRID_FOLDER OUT.h5 C [FOLDER OF exact_slice.py], reads GRID_FOLDER/*.h5 (any start data on the wanted grid, written by the Toolkit itself), writes OUT.h5.
 Proper distance along the radius q R/r dr, curvature along it db/dR, across it b/R; b the shift along the normal. C: the hole's place."""
 import sys,glob,shutil,os,h5py,numpy as np
-sys.path.insert(0,'.')
+sys.path.insert(0,sys.argv[4] if len(sys.argv)>4 else '.')
 import exact_slice as S
-C=0.03125  # the hole off the points
-os.makedirs('given_d',exist_ok=True)
-with h5py.File('given.h5','w') as out:
-  for p in glob.glob('w/*.h5'):
+C=float(sys.argv[3])  # the hole off the points
+with h5py.File(sys.argv[2],'w') as out:
+  for p in glob.glob(sys.argv[1]+'/*.h5'):
     v=os.path.basename(p)[:-3]
     with h5py.File(p) as f:
       for n in f:

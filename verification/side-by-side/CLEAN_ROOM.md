@@ -38,10 +38,11 @@ TwoPuncturesC ec563ae (25 Dec, 22:00): README and Makefile.
 | 14:20–14:58 | component list, build options, its example of a static star (settings) | names, settings |
 | 15:01 | `Exact`: the start data of the gauge wave and of the Gowdy universe | **read** |
 | 15:01, 22:25 | `McLachlan/ML_BSSN` and `ML_ADMConstraints`: `param.ccl`, `interface.ccl` (settings, names of fields); settings of the dissipation module | names |
+| 26 Dec, 09:10 | `McLachlan/ML_BSSN`: the three lines of the sixth difference used by its dissipation, at 4th order (normalisation, to set the same strength) | the dissipation (already on the list below) |
 | 25 Dec, 02:25 | `MoL`, the time integration: names of its methods and settings in `param.ccl` | names |
 | 26 Dec, 01:22 | `IOUtil`: its guide to start data from files, the names of its settings and one entry of its schedule; settings of `Carpet` (steps of the levels) and `ML_BSSN` (gauge) | names |
 
-**Not opened:** the generated equations of McLachlan, GRHydro, Carpet, AsterX.
+**Not opened:** the generated equations of McLachlan (but for the lines named above), GRHydro, Carpet, AsterX.
 
 ### NRPy d7cc9441, with its library GRHayL
 
