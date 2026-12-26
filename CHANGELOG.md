@@ -7,6 +7,15 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- **Γ̃ⁱ starts right up to the faces of every box.** Initial data given as metric and extrinsic curvature left Γ̃ⁱ at 0 on the outer two layers of points of every open box, and the last points inside read it there.
+  In the first step that made an error next to the end of every box and at the outer edge. The outer two layers now take one-sided differences of fourth order.
+  - *How large:* for a hole at rest on its stationary slice, after one step of the coarsest level, 1.8 to 4.9·10⁻⁶ in γ̃_xx next to the ends of boxes of spacing 3 and 1.5 and 2·10⁻⁶ at the outer edge at 192 M. Now at most 0.23·10⁻⁶,
+    what the interpolation from the parent leaves (`verification/stationary-trumpet/FIRST_STEP.md`).
+  - *What changes:* every run with open boxes, on the processor and on cards alike. Where the starting metric is conformally flat (Brill–Lindquist and Bowen–York holes, a star at rest) Γ̃ⁱ is 0
+    and only the rounding changes: the fields by at most 2.4·10⁻¹⁵ in the regression tests, a horizon's mass by up to 3·10⁻⁸ and its radius by up to 8·10⁻⁸, within the tolerance of its search (any other rounding moves them as much).
+    New references are recorded for nine regression runs and 42 states of refined stars; they do not show the larger change of
+    data that are not conformally flat: the one regression run with such data, two moving stars, holds the metric fixed, and its output is the same as before.
+    Flat space and periodic boxes stay the same to the last bit, and so does a run resumed from a checkpoint.
 - **A universe on several cards is planned with the speed of its own equations.** The cards were timed with the equations of vacuum, without the radiation fluid, so that a universe's time per point was put at about half of what it takes (on A100 cards).
   - *What changes:* the time per point in the log and in `roemer check`; and, on cards of different speed, possibly how a universe is cut. No value of any run. Black holes and stars are planned as before.
   - *Library:* `multi::run::measure_universe` times cards for a universe, `PeriodicPlan::seconds` is the time of its step. The example `matter_speed` used the time and the memory of a black-hole run of the same size instead; the memory that `roemer check` and `roemer run` say was right.

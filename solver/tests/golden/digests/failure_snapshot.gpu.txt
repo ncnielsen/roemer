@@ -1,9 +1,9 @@
 # golden digests of case failure_snapshot.gpu (solver/tests/golden/mod.rs); summary lines are not compared
-output a370f8d4f6734c5f7b90ab7eb0e2d217aaa1f61b4fff6777c7ce84aa9b5229f5
-files 178f39b0861f480f26a5c15f7aac4b3157845f07e397100eac694f17be61c6ce
+output 19bb86e14e5012e363d0ad9d8a1d43cbcce5b536d24fb6f44117a6116db57115
+files fb58adf83d1d6f021c1567c096da5b2453510cf8cdf410298dba76a68ba4d774
 result error: t = 0: box (1, 0): con2prim failed inside the matter in box (1, 0), first at (-3.750, -1.750, -0.750): D = 2.7706e-4, tau = 2.9420e-5 (densitized; sqrt(gamma) = 2.5949), lapse 0.7064
 # attr failure_snapshot = failure_failure_snapshot_t0.000.h5
-# attr fluid_interventions = outflow -4.286e-27, regrid +0.000e0
+# attr fluid_interventions = outflow -4.419e-27, regrid +0.000e0
 # attr result = failed at t = 0: box (1, 0): con2prim failed inside the matter in box (1, 0), first at (-3.750, -1.7
 # attr star = TOV K = 100, Gamma = 2, rho_c: M = 1.447594, R = 5.8381 (areal) at [0.0, 0.0, 0.0] moving with [0.0,
 # attr tracers_tracers = 6 tracers placed by rest mass, 2.581559e-1 each; Heun every 1 step(s), trilinear interpolation; unbo

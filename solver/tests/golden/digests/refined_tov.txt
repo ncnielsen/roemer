@@ -1,6 +1,6 @@
 # golden digests of case refined_tov (solver/tests/golden/mod.rs); summary lines are not compared
-output f91688d67f2589b910c77d6fddbeb70f24d0195a65d884cac9d4f55c5d73c0e0
-files 2713f273556803e966a676836b98c8d1b7862816546947a384187867b02834bc
+output ca75854be10662cae3ca1a036eef0e7602f61a9c17b68171cfe24fe7d63e7744
+files 33b58c6d25b4d0a71de6b0c3096990f4ea6379bfdb6a1afcd0931ef4bb85a71d
 result completed
 # attr fluid_interventions = floor 14560 cells (-5.848e-6), outflow 1.082e-6, regrid +0.000e0
 # attr result = completed to t = 1.5
