@@ -1,0 +1,12 @@
+rest-fixed 0.75 100
+one-fixed 0.75 100
+moving 0.75 15
+rest-fixed 0.5 100
+one-fixed 0.5 100
+moving 0.5 15
+rest 0.75 100
+points-fixed 0.75 100
+cut-fixed 0.5 50
+one 0.75 50
+rest 0.5 50
+points-fixed 0.5 100

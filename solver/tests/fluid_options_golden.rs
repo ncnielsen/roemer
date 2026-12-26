@@ -74,9 +74,9 @@ fn atmospheres() -> Vec<(&'static str, Atmosphere)> {
 fn schemes() -> Vec<(&'static str, FluidScheme)> {
     vec![
         ("mc", FluidScheme::default()),
-        ("wenoz-hllc", FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: false }),
-        ("ppm-pos", FluidScheme { reconstruction: Reconstruction::Ppm, riemann: Riemann::Hlle, positivity: true }),
-        ("mp5-hllc-pos", FluidScheme { reconstruction: Reconstruction::Mp5, riemann: Riemann::Hllc, positivity: true }),
+        ("wenoz-hllc", FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: false, ..FluidScheme::default() }),
+        ("ppm-pos", FluidScheme { reconstruction: Reconstruction::Ppm, riemann: Riemann::Hlle, positivity: true, ..FluidScheme::default() }),
+        ("mp5-hllc-pos", FluidScheme { reconstruction: Reconstruction::Mp5, riemann: Riemann::Hllc, positivity: true, ..FluidScheme::default() }),
     ]
 }
 

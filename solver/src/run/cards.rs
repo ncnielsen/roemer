@@ -161,8 +161,19 @@ impl std::fmt::Display for Which {
     }
 }
 
+/// The error of a card that is asked for an option which only the processor has.
+pub fn on_the_processor_only(what: &str) -> String {
+    format!("{what} is computed on the processor only so far: use [device] kind = \"cpu\", or leave the option out")
+}
+
 /// Why `rf` cannot use the cards it asks for, if it cannot: its kind of run is evolved on the first card only.
 pub fn refusal(rf: &RunFile) -> Option<String> {
+    if rf.initial_data.is_star()
+        && rf.device.is_gpu()
+        && let Some(what) = crate::hydro::fluid_options::processor_only(&rf.evolution.fluid_scheme)
+    {
+        return Some(on_the_processor_only(what));
+    }
     let one_computer = |what: &str| (!rf.device.cards.computers.is_empty()).then(|| format!("[device] computers: {what} use the cards of one computer; another computer is for black holes and Maxwell fields"));
     let what = if crate::spacetime::cosmology::run::is_cosmological(rf) {
         return one_computer("cosmological runs");
@@ -319,6 +330,28 @@ mod tests {
         assert!(cards(Which::Count(1)).first_card_only() && cards(Which::List(vec![0])).first_card_only());
         assert!(!cards(Which::List(vec![1])).first_card_only() && !cards(Which::All).first_card_only());
         assert!(!Cards { which: Which::Count(1), block_points: Some(8), ..Cards::default() }.first_card_only());
+    }
+
+    /// The fluid's options that only the processor has: taken there, and refused by name on one card, on several, and
+    /// with a magnetic field.
+    #[test]
+    fn options_of_the_processor_are_refused_elsewhere() {
+        let parse = |s: &str| crate::run::runfile::parse(s).map(|_| ()).map_err(|e| e.to_string());
+        for levels in ["", "levels = 2\n"] {
+            let star = format!("format = 3\n[grid]\nspacing = 0.5\npoints = 41\n{levels}[initial_data]\nkind = \"tov\"\nk = 100.0\ngamma = 2.0\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n");
+            for (keys, name) in [("[fluid]\nface_metric = \"four_point\"\n", "[fluid] face_metric = \"four_point\""), ("[fluid]\nface_metric = \"from_points\"\n", "[fluid] face_metric = \"from_points\"")] {
+                parse(&format!("{star}{keys}")).unwrap();
+                parse(&format!("{star}{keys}[device]\nkind = \"cpu\"\n")).unwrap();
+                for cards in ["", "gpus = 2\n"] {
+                    let e = parse(&format!("{star}{keys}[device]\nkind = \"gpu\"\n{cards}")).unwrap_err();
+                    assert!(e.contains(name) && e.contains("on the processor only") && e.contains("kind = \"cpu\""), "{e}");
+                }
+                let e = parse(&format!("{star}{keys}mhd = true\na_b = 1.0\n")).unwrap_err();
+                assert!(e.contains(name) && e.contains("magnetic field"), "{e}");
+            }
+            let e = parse(&format!("{star}[fluid]\nface_metric = \"three\"\n")).unwrap_err();
+            assert!(e.contains("\"mean\", \"four_point\" or \"from_points\""), "{e}");
+        }
     }
 
     /// Every kind of run without support is refused by name, unless it asks for the first card only; vacuum runs

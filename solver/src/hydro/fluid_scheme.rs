@@ -50,6 +50,9 @@
 //! and in the atmosphere, without the floor having to act. In three dimensions each of a cell's six faces may take up
 //! to half of its D, three times D in all, so there the limiter only reduces negative densities (WhiskyTHC: "to a
 //! reasonable extent"); the floor still acts where it does not suffice.
+//!
+//! **The metric at a face** ([`FaceMetric`]): the mean of the two cells' α, β^i and γ_ij, the cubic through four
+//! cells ([`Valencia::four_point`]), or cubics through the grid's points.
 
 #![allow(clippy::needless_range_loop)] // index loops over the five variables, written as the GPU kernels are
 
@@ -128,14 +131,59 @@ impl Riemann {
     }
 }
 
-/// The fluid's numerical scheme at the faces. The default: MC reconstruction, the HLLE solver, no positivity
-/// limiter.
+/// How the metric at a face is made from the cells' (`[fluid] face_metric`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FaceMetric {
+    /// The mean of the two cells at the face (second order; the default).
+    #[default]
+    Mean,
+    /// From the four cells about the face along its axis (fourth order in the cells' values where the metric is smooth). On
+    /// the processor and without a magnetic field only ([`crate::hydro::fluid_options::FluidOptions::processor_only`]).
+    FourPoint,
+    /// A candidate improvement: straight from the grid's points by cubics, and not at the faces only: in the cells too (values
+    /// and derivatives), and the stress-energy back to the points likewise (`crate::hydro::points_to_cells`). On one level,
+    /// where the cells sit on the points ([`crate::hydro::fluid3d::Fluid3d`]), the same as [`FaceMetric::FourPoint`]. On
+    /// the processor and without a magnetic field only; the neutrinos' own fluxes keep their mean of two cells.
+    FromPoints,
+}
+
+impl FaceMetric {
+    /// The run-file name.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Mean => "mean",
+            Self::FourPoint => "four_point",
+            Self::FromPoints => "from_points",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        [Self::Mean, Self::FourPoint, Self::FromPoints].into_iter().find(|r| r.name() == s)
+    }
+}
+
+/// The fluid's numerical scheme at the faces. The default: MC reconstruction, the HLLE solver, no positivity
+/// limiter, the metric at a face the mean of its two cells'.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub struct FluidScheme {
     pub reconstruction: Reconstruction,
     pub riemann: Riemann,
     /// The positivity-preserving flux limiter for the rest-mass density.
     pub positivity: bool,
+    /// The metric at the faces.
+    pub face_metric: FaceMetric,
+}
+
+/// Written by hand, as [`crate::hydro::fluid3d::Atmosphere`]'s: `face_metric` is printed only when it is not the default.
+impl std::fmt::Debug for FluidScheme {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("FluidScheme");
+        d.field("reconstruction", &self.reconstruction).field("riemann", &self.riemann).field("positivity", &self.positivity);
+        if self.face_metric != FaceMetric::default() {
+            d.field("face_metric", &self.face_metric);
+        }
+        d.finish()
+    }
 }
 
 impl FluidScheme {
@@ -424,14 +472,14 @@ impl Valencia<'_> {
     /// conserved variables of s[2] and s[3], `m_b` and `m_c` their metric) along `axis`, by `scheme`; `lambda` = Δt/Δx
     /// of the stage (the positivity limiter's). With the default scheme the MC–HLLE operations.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn face_flux(&self, scheme: &FluidScheme, m_b: &Metric, m_c: &Metric, s: &[Prim5; 6], ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> Cons5 {
-        self.face_flux_ye(scheme, m_b, m_c, s, None, ub, uc, axis, lambda).0
+    pub(crate) fn face_flux(&self, scheme: &FluidScheme, mf: &Metric, s: &[Prim5; 6], ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> Cons5 {
+        self.face_flux_ye(scheme, mf, s, None, ub, uc, axis, lambda).0
     }
 
     /// [`Valencia::face_flux`], and whether the flux was set to zero (not finite): the same operations.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn face_flux_zeroed(&self, scheme: &FluidScheme, m_b: &Metric, m_c: &Metric, s: &[Prim5; 6], ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> (Cons5, bool) {
-        let (f, _, zeroed) = self.face_flux_ye(scheme, m_b, m_c, s, None, ub, uc, axis, lambda);
+    pub(crate) fn face_flux_zeroed(&self, scheme: &FluidScheme, mf: &Metric, s: &[Prim5; 6], ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> (Cons5, bool) {
+        let (f, _, zeroed) = self.face_flux_ye(scheme, mf, s, None, ub, uc, axis, lambda);
         (f, zeroed)
     }
 
@@ -444,16 +492,15 @@ impl Valencia<'_> {
     /// without Y_e, and 0. The third value: whether the flux was set to zero (not finite; then the flux
     /// of D Y_e is zero too).
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn face_flux_ye(&self, scheme: &FluidScheme, m_b: &Metric, m_c: &Metric, s: &[Prim5; 6], ys: Option<(&[f64; 6], &[f64; 6])>, ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> (Cons5, f64, bool) {
+    pub(crate) fn face_flux_ye(&self, scheme: &FluidScheme, mf: &Metric, s: &[Prim5; 6], ys: Option<(&[f64; 6], &[f64; 6])>, ub: &Cons5, uc: &Cons5, axis: usize, lambda: f64) -> (Cons5, f64, bool) {
         let (l, r) = reconstruct(scheme.reconstruction, s, axis);
         let ((yl, yr), (tl, tr)) = match ys {
             Some((y, t)) => (reconstruct_scalar(scheme.reconstruction, s, y, axis), reconstruct_scalar(scheme.reconstruction, s, t, axis)),
             None => ((0.0, 0.0), (0.0, 0.0)),
         };
-        let mf = Valencia::mean(m_b, m_c);
         let lin = scheme.reconstruction == Reconstruction::Mc;
-        let lok = l[0] > 0.0 && l[4] > 0.0 && (lin || subluminal(&mf, &l));
-        let rok = r[0] > 0.0 && r[4] > 0.0 && (lin || subluminal(&mf, &r));
+        let lok = l[0] > 0.0 && l[4] > 0.0 && (lin || subluminal(mf, &l));
+        let rok = r[0] > 0.0 && r[4] > 0.0 && (lin || subluminal(mf, &r));
         let l = if lok { l } else { s[2] };
         let r = if rok { r } else { s[3] };
         let v = match ys {
@@ -465,15 +512,15 @@ impl Valencia<'_> {
             None => *self,
         };
         let f = match scheme.riemann {
-            Riemann::Hlle => v.hlle(&mf, &l, &r, axis),
-            Riemann::Hllc => v.hllc(&mf, &l, &r, axis),
+            Riemann::Hlle => v.hlle(mf, &l, &r, axis),
+            Riemann::Hllc => v.hllc(mf, &l, &r, axis),
         };
         let f = if scheme.positivity {
             let vc = match ys {
                 Some((y, t)) => self.with_state(y[2], t[2], y[3], t[3]),
                 None => *self,
             };
-            vc.limit_positivity(&mf, &s[2], &s[3], ub, uc, axis, lambda, f)
+            vc.limit_positivity(mf, &s[2], &s[3], ub, uc, axis, lambda, f)
         } else {
             f
         };

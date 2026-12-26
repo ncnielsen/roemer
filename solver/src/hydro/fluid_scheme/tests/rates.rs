@@ -18,8 +18,8 @@ use super::*;
 fn shock_tubes_converge_in_l1() {
     let ns = [100usize, 200, 400, 800];
     let schemes = [
-        FluidScheme { reconstruction: Reconstruction::Mc, riemann: Riemann::Hlle, positivity: false },
-        FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: false },
+        FluidScheme { reconstruction: Reconstruction::Mc, riemann: Riemann::Hlle, positivity: false, ..FluidScheme::default() },
+        FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: false, ..FluidScheme::default() },
     ];
     let mut failures = Vec::new();
     for (k, (name, g, l, r)) in problems().into_iter().enumerate() {

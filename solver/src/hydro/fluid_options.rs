@@ -31,7 +31,7 @@
 
 use crate::hydro::eos::Eos;
 use crate::hydro::fluid3d::{Atmosphere, FailedRecovery};
-use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+use crate::hydro::fluid_scheme::{FaceMetric, FluidScheme, Reconstruction, Riemann};
 pub use crate::hydro::fluid_cells::Prolongation;
 
 /// The options of a fluid: equation of state, atmosphere, numerical scheme (module docs).
@@ -96,6 +96,18 @@ impl FluidOptions {
         self
     }
 
+    /// With the metric at the faces `face_metric`.
+    pub fn with_face_metric(mut self, face_metric: FaceMetric) -> Self {
+        self.scheme.face_metric = face_metric;
+        self
+    }
+
+    /// The option set here, by its run-file name, that only the processor's fluid without a magnetic field can do; None
+    /// without one. The cards and the magnetic field refuse it by this name.
+    pub fn processor_only(&self) -> Option<&'static str> {
+        processor_only(&self.scheme)
+    }
+
     /// With the prolongation `prolongation` of the refined fluid.
     pub fn with_prolongation(self, prolongation: Prolongation) -> Self {
         Self { prolongation, ..self }
@@ -105,6 +117,15 @@ impl FluidOptions {
     pub fn with_positivity(mut self, positivity: bool) -> Self {
         self.scheme.positivity = positivity;
         self
+    }
+}
+
+/// [`FluidOptions::processor_only`] of a scheme.
+pub(crate) fn processor_only(scheme: &FluidScheme) -> Option<&'static str> {
+    match scheme.face_metric {
+        FaceMetric::Mean => None,
+        FaceMetric::FourPoint => Some("[fluid] face_metric = \"four_point\""),
+        FaceMetric::FromPoints => Some("[fluid] face_metric = \"from_points\""),
     }
 }
 
@@ -120,10 +141,13 @@ mod tests {
         assert_eq!((base.prolongation, base.with_prolongation(Prolongation::Mc).prolongation), (Prolongation::Minmod, Prolongation::Mc));
         assert_eq!(base.scheme, FluidScheme::default());
         let o = base.with_reconstruction(Reconstruction::Mp5).with_riemann(Riemann::Hllc).with_positivity(true).with_failed_recovery(FailedRecovery::KeepDensity).with_rho_atm(1e-12);
-        assert_eq!(o.scheme, FluidScheme { reconstruction: Reconstruction::Mp5, riemann: Riemann::Hllc, positivity: true });
+        assert_eq!(o.scheme, FluidScheme { reconstruction: Reconstruction::Mp5, riemann: Riemann::Hllc, positivity: true, face_metric: FaceMetric::Mean });
         assert_eq!(o.atmosphere, Atmosphere { failed_recovery: FailedRecovery::KeepDensity, ..Atmosphere::default() });
         assert_eq!((o.rho_atm, o.eos), (1e-12, Eos::GammaLaw(GammaLaw { gamma: 2.0 })));
         let atm = Atmosphere { threshold: 10.0, profile: Some((6.0, 2.0)), ..Atmosphere::default() };
+        assert_eq!(base.processor_only(), None);
+        assert_eq!(base.with_face_metric(FaceMetric::FourPoint).processor_only(), Some("[fluid] face_metric = \"four_point\""));
+        assert_eq!(base.with_face_metric(FaceMetric::FromPoints).processor_only(), Some("[fluid] face_metric = \"from_points\""));
         assert_eq!(base.with_atmosphere(atm).with_scheme(o.scheme).with_eos(GammaLaw::new(5.0 / 3.0)).atmosphere, atm);
     }
 }

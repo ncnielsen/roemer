@@ -1188,7 +1188,7 @@ fn puncture_list(list: &[toml::Value], name: &str) -> Result<Vec<PunctureSpec>, 
 
 /// The keys of `[fluid]`, the magnetic field's (`mhd`, `a_b`, …) included; the tabulated equation of state is a kind
 /// of `[fluid.eos]` ([`table_eos`]).
-const FLUID_KEYS: [&str; 18] = ["eos", "gamma_th", "reconstruction", "riemann", "positivity", "prolongation", "excision_lapse", "atmosphere", "mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "xi", "w_max", "p_limits", "a_outer"];
+const FLUID_KEYS: [&str; 19] = ["eos", "gamma_th", "reconstruction", "riemann", "positivity", "face_metric", "prolongation", "excision_lapse", "atmosphere", "mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "xi", "w_max", "p_limits", "a_outer"];
 
 /// `[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`, `pressure_floor`, `profile = { r0, power }`,
 /// `failed_recovery` ([`crate::hydro::fluid3d::Atmosphere`]); left out, the defaults of [`crate::hydro::fluid3d::Atmosphere`], except
@@ -1931,7 +1931,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     gauge.params.dissipation_weight =
         crate::spacetime::dissipation_weight::DissipationWeight::parse(weight).ok_or_else(|| format!("[evolution] dissipation_weight: '{weight}' (one, sqrt-chi)"))?;
     let fluid_scheme = {
-        use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
+        use crate::hydro::fluid_scheme::{FaceMetric, FluidScheme, Reconstruction, Riemann};
         let reconstruction = match fl.get("reconstruction") {
             None => Reconstruction::default(),
             Some(v) => v.as_str().and_then(Reconstruction::parse).ok_or("[fluid] reconstruction: \"mc\", \"wenoz\", \"ppm\" or \"mp5\"")?,
@@ -1944,7 +1944,11 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             None => false,
             Some(v) => v.as_bool().ok_or("[fluid] positivity: true or false")?,
         };
-        FluidScheme { reconstruction, riemann, positivity }
+        let face_metric = match fl.get("face_metric") {
+            None => FaceMetric::default(),
+            Some(v) => v.as_str().and_then(FaceMetric::parse).ok_or("[fluid] face_metric: \"mean\", \"four_point\" or \"from_points\"")?,
+        };
+        FluidScheme { reconstruction, riemann, positivity, face_metric }
     };
     // the refined fluid's prolongation: MC by default since 0.10 (Breaking), minmod before
     let (prolongation, prolongation_given) = match fl.get("prolongation") {
@@ -1954,6 +1958,11 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     let (mut atmosphere, failed_recovery_given) = fluid_atmosphere(fl)?;
     atmosphere_bounds(&mut atmosphere, &eos, &initial_data, &grid)?;
     let mhd = fluid_mhd(fl)?;
+    if mhd.is_some()
+        && let Some(what) = crate::hydro::fluid_options::processor_only(&fluid_scheme)
+    {
+        return Err(format!("{what} is not available with the magnetic field ([fluid] mhd = true) yet: leave it out").into());
+    }
     if mhd.is_some() || !initial_data.is_star() {
         // the magnetised recovery has no keep-density correction (yet): with the field a failed recovery below
         // reset_below is reset to the atmosphere, so that is its default, and keep_density is refused; without a
@@ -2602,7 +2611,7 @@ radius = 9.0
         assert!(r.evolution.fluid_scheme.is_default());
         assert!(!format!("{:?}", r.evolution).contains("fluid_scheme"));
         let r = parse(&format!("{star}reconstruction = \"wenoz\"\nriemann = \"hllc\"\npositivity = true\n")).unwrap();
-        assert_eq!(r.evolution.fluid_scheme, FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true });
+        assert_eq!(r.evolution.fluid_scheme, FluidScheme { reconstruction: Reconstruction::WenoZ, riemann: Riemann::Hllc, positivity: true, ..FluidScheme::default() });
         assert!(format!("{:?}", r.evolution).contains("fluid_scheme: FluidScheme { reconstruction: WenoZ, riemann: Hllc, positivity: true }"));
         for (k, rec) in [("mc", Reconstruction::Mc), ("ppm", Reconstruction::Ppm), ("mp5", Reconstruction::Mp5)] {
             assert_eq!(parse(&format!("{star}reconstruction = \"{k}\"\n")).unwrap().evolution.fluid_scheme.reconstruction, rec);

@@ -1386,6 +1386,9 @@ impl FluidTree {
     /// level first, the parents take their children's values where these cover them (as [`FluidTree::new`] does).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn enable_mhd(&mut self, params: crate::hydro::mhd::MhdParams, pot: impl Fn([f64; 3], f64) -> [f64; 3] + Sync) -> Result<(), String> {
+        if let Some(what) = self.fluids[0][0].options().processor_only() {
+            return Err(format!("{what} is not available with the magnetic field yet: leave it out"));
+        }
         for l in 0..self.fluids.len() {
             for i in 0..self.fluids[l].len() {
                 let grid = &self.tree.levels[l][i].grid;

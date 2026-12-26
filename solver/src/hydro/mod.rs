@@ -20,4 +20,5 @@ internals! {
     mod neutrinos;
     mod tracers;
 }
+mod points_to_cells;
 mod prolong_fallback;

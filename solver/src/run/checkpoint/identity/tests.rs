@@ -36,7 +36,7 @@ fn the_canonical_text_of_a_star() {
 fn each_key_lands_in_its_part() {
     let base = id(STAR);
     assert_eq!(id(&STAR.replace("t_end = 1.5", "t_end = 1.5\ndevice = \"gpu\"")), base, "the device");
-    for numerics in ["t_end = 3.0", "t_end = 1.5\ncourant = 0.2", "t_end = 1.5\ndissipation = 0.3", "t_end = 1.5\ndissipation_shift_weight = \"8/3\"", "t_end = 1.5\nimpose_algebraic_constraints = true", "t_end = 1.5\nricci_gamma = \"from-metric\"", "t_end = 1.5\ndissipation_weight = \"sqrt-chi\"", "t_end = 1.5\nouter_edge = \"sommerfeld\"", "t_end = 1.5\nricci_gamma = \"from-metric\"\ndissipation_weight = \"sqrt-chi\"", "t_end = 1.5\n[fluid]\nriemann = \"hllc\"", "t_end = 1.5\n[fluid]\nexcision_lapse = 0.3", "t_end = 1.5\n[fluid.atmosphere]\nthreshold = 10.0"] {
+    for numerics in ["t_end = 3.0", "t_end = 1.5\ncourant = 0.2", "t_end = 1.5\ndissipation = 0.3", "t_end = 1.5\ndissipation_shift_weight = \"8/3\"", "t_end = 1.5\nimpose_algebraic_constraints = true", "t_end = 1.5\nricci_gamma = \"from-metric\"", "t_end = 1.5\ndissipation_weight = \"sqrt-chi\"", "t_end = 1.5\nouter_edge = \"sommerfeld\"", "t_end = 1.5\nricci_gamma = \"from-metric\"\ndissipation_weight = \"sqrt-chi\"", "t_end = 1.5\n[fluid]\nriemann = \"hllc\"", "t_end = 1.5\n[fluid]\nexcision_lapse = 0.3", "t_end = 1.5\n[fluid]\nface_metric = \"four_point\"", "t_end = 1.5\n[fluid]\nface_metric = \"from_points\"", "t_end = 1.5\n[fluid.atmosphere]\nthreshold = 10.0"] {
         let i = id(&STAR.replace("t_end = 1.5", numerics));
         assert_eq!(i.state, base.state, "{numerics}");
         assert_ne!(i.numerics, base.numerics, "{numerics}");
@@ -48,6 +48,7 @@ fn each_key_lands_in_its_part() {
     let with = |keys: &str| id(&STAR.replace("t_end = 1.5", &format!("t_end = 1.5\n{keys}")));
     let (ricci, weight) = ("ricci_gamma = \"from-metric\"\n", "dissipation_weight = \"sqrt-chi\"\n");
     assert_eq!(with("ricci_gamma = \"evolved\"\ndissipation_weight = \"one\"\nouter_edge = \"interior-rate\""), base);
+    assert_eq!(with("[fluid]\nface_metric = \"mean\""), base);
     let both = with(&format!("{ricci}{weight}"));
     for one in [with(ricci), with(weight)] {
         assert!(both.may_resume(&one).unwrap_err().contains("the numerics differ"));

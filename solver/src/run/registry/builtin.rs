@@ -71,6 +71,7 @@ const FLUID: &[KeySpec] = &[
     k("reconstruction", Text, ""),
     k("riemann", Text, ""),
     k("positivity", Bool, ""),
+    k("face_metric", Text, "the metric at the cells' faces: \"mean\" of two cells; \"four_point\"; \"from_points\", which also changes the metric in the cells and the stress-energy (the last two: processor only)"),
     k("excision_lapse", Number, ""),
     k("atmosphere", Table, "[fluid.atmosphere]: rho_atm, threshold, reset_below, cold_below, pressure_floor, profile, failed_recovery"),
     k("mhd", Bool, "the magnetic field (ideal GRMHD)"),
