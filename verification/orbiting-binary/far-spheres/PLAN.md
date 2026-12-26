@@ -129,7 +129,7 @@ Beside it: the largest difference of the two codes' news and strain (`compare.py
 **Predictions:** 7 no for both (90 %; from r = 50 of the older run the two codes agreed to 1.3·10⁻⁴ and 5.4·10⁻⁴). 8: no for d (70 %); f no prediction.
 **An early look, after this is committed:** the older runs of both codes on R1 at M/32, r = 50 (`side-by-side/waves-at-infinity`), are there already and are read with the same judge first. They have the old start data and an edge at 80, so they decide nothing here.
 
-## 12. The miss at infinity is not our program's, 27 December, 00:50 (section 11 judged)
+## 12. The miss at infinity is not our program's, 27 December, 00:36 (section 11 judged)
 All four runs of the other code ended by themselves. `results/other_way.txt`; limit 10⁻³ each:
 
 | | Roemer | SpECTRE, same first hypersurface (T1) | SpECTRE, its own (T3) |
