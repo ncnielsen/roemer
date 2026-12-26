@@ -152,3 +152,24 @@ The rise is hardly smaller with the edge at twice the distance (1.5 against 1.8 
 **Also told, without a criterion:** the mean drift over t = 25 to 50 beside GR-Athena++'s (-0.075 and -0.069 %).
 **Prediction:** gone; for a field at rest that falls off as 1/r and faster the condition with the interior's rate leaves a smaller error.
 **What it does not decide:** which of the two conditions is the better one for black holes over long times. That is for the trumpet and the orbiting pair.
+
+## Result, 26 December 2026, 17:41: the rise is gone, a fall takes its place
+
+| | Rise at the centre, t = 24 to 36: `sommerfeld` | `interior-rate` | ratio (gone: below 1/3) |
+|---|---|---|---|
+| 0.75 | 1.800 % | 0.014 % | 0.01 |
+| 0.5 | 1.404 % | 0.020 % | 0.01 |
+
+**By the rule: gone.** But the rule asked only for a rise, and that was a gap in it. From t = 28, when a signal from the edge arrives, the density **falls** instead, and further than with the edge at 44:
+
+| Mean drift, t = 25 to 50 | 0.75 | 0.5 |
+|---|---|---|
+| `sommerfeld`, edge at 21 | +0.41 % | +0.63 % |
+| `interior-rate`, edge at 21 | −1.95 % | −0.85 % |
+| `sommerfeld`, edge at 44 | −0.91 % | −0.30 % |
+| GR-Athena++, edge at 24 (t = 25 to 50) | −0.075 % | −0.069 % |
+
+Near the edge, at x = 18, χ moves away from its first value all the time and faster and faster: by −160·10⁻⁴ at 0.75 and −92·10⁻⁴ at 0.5 by t = 50 (`sommerfeld`: +75 and +57·10⁻⁴ by t = 40; edge at 44: below 7·10⁻⁴ to t = 45). In GR-Athena++ it changes by at most 0.3·10⁻⁴ at a distance of 20.
+So **neither of our two conditions holds a star at rest at this distance**; they err in opposite directions. The error of `interior-rate` falls with the spacing (a factor 1.7 to 2.3 from 0.75 to 0.5), that of `sommerfeld` less (1.3).
+**Prediction:** right by the letter, wrong in what it meant: the error is not smaller.
+**What it does not say:** how much this matters in a real run, whose edge is much farther away than 2.6 radii of the star.
