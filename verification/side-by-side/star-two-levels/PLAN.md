@@ -88,3 +88,8 @@ Differences between the runs that remain: the outer edge (24 against 21 to 22), 
 **Predictions.** Wrong: that theirs falls in all three set-ups. Wrong too: that at 0.5 theirs lies between ours today and ours new; with WENO-Z it is smaller than both.
 
 **Next, a proposal:** both codes once more at 0.75 and 0.5 with the density, lapse and metric along an axis every 0.75 from t = 0 to 40. The place where the two part before t = 14 and before t = 28, followed back in time, gives where each event starts.
+
+## 8. The map, written before its runs, 26 December, 15:30
+**Theirs:** `wenoz` at 0.75 and 0.5 once more to t = 40, the files of section 2 with one change: the slice of the spacetime's variables (`geom.z4c`, lapse among them) is written every 0.75 like that of the fluid (`tools/run_map.sh`). The central density has to be that of section 7 to the last digit; else the runs do not count.
+**Ours:** the same output on the x axis from the program of `verification/star-balance/fourth-order-metric`, asked of the other session.
+**How it is read:** at each output and each x the difference ours minus theirs of (value minus its first value), for ρ, the lapse and χ. An event's *front* at x is the first time at which this exceeds a tenth of its largest size at the centre within the window (first event t = 10 to 20, second 24 to 36). If the fronts on both grids run inwards from one place, within two spacings of the coarse level, **that place is where it starts**; if they are at the centre first, it starts there; if the grids disagree, nothing is said.
