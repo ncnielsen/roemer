@@ -29,3 +29,14 @@ Smooth part of the error of γ̃_xx on the axis, rms in 10⁻⁶ (`search/compar
   errors move outwards with the ends is not clear: they do not sit at the ends in either run.
 
 What is left as suspects: the interpolation in space at the joins, what the finer box hands back to the coarser one, and the number of points a box has beyond its join.
+
+## Second part: the interpolation in space, written before these runs
+
+A band point of a finer box is interpolated from four points a side of its parent (error h⁴), and the equations take second derivatives of it. The branch `fix/join-order-0.16` lets a run take six (error h⁶).
+Two runs, `search/join-6.toml` and `search/join-6-medium.toml`: as `low` and `medium` of the check, only that is changed.
+
+- **If the four points are the main cause:** the error from 2M to 24M falls to less than half in both, and falls faster from low to medium than before (it was order 1.2).
+- **If it stays above three quarters:** they are ruled out as the main cause.
+- A small test with a smooth wave and no hole, made before, shows only 20 to 30 % less error next to a join with six points, and fourth order with either. So the expectation is: **not the main cause.**
+
+What would be left then: what the finer box hands back to the coarser one, the joins' effect on the damping of the constraints, and the inside of the hole.
