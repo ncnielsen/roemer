@@ -45,6 +45,13 @@ pub struct Node {
 }
 
 impl Node {
+    /// The parent's state at its previous time ([`RefinedTree::older`]).
+    pub(crate) fn older(&self) -> Option<&[f64]> {
+        self.older.as_deref()
+    }
+    pub(crate) fn older_mut(&mut self) -> Option<&mut [f64]> {
+        self.older.as_deref_mut()
+    }
     pub fn half_width(&self) -> f64 {
         half_width(&self.grid)
     }

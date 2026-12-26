@@ -147,8 +147,7 @@ impl System for VacuumTree {
         Some(chi_floor(&self.r))
     }
     fn non_finite(&self) -> Option<String> {
-        let older_ok = (0..self.r.levels.len()).all(|l| (0..self.r.levels[l].len()).all(|i| self.r.older(l, i).is_none_or(|o| o.iter().all(|v| v.is_finite()))));
-        (!self.quick_finite() || !older_ok).then(String::new)
+        crate::run::state::non_finite(&self.r, &tree::saved())
     }
     fn save(&mut self) -> Result<Vec<Section>, String> {
         Ok(tree::save(&self.r))
@@ -158,13 +157,7 @@ impl System for VacuumTree {
         let fmt = ck.header.get("legacy").and_then(|l| l.get("format")).and_then(|v| v.as_str());
         tree::restore(ck, &mut self.r, clock.t, matches!(fmt, Some("NRCKPT02" | "NRCKPT03")))?;
         if mode == (Restore::Branch { same_step: false }) {
-            // a branch with another time step: the parents' earlier states are a step of the original apart;
-            // interpolate linearly in time at the first step, as after a regrid
-            for l in 0..self.r.levels.len() {
-                for i in 0..self.r.levels[l].len() {
-                    self.r.set_older(l, i, None);
-                }
-            }
+            tree::forget_older(&mut self.r);
         }
         Ok(())
     }

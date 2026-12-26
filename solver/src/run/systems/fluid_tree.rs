@@ -25,9 +25,10 @@ use super::point_star::Tracers;
 use super::star_tracking::Lost;
 use super::tree;
 use super::vacuum_tree::{chi_floor, largest_lapse};
-use crate::run::checkpoint::{Checkpoint, Section};
+use crate::run::checkpoint::{Checkpoint, Payload, Section};
+use crate::run::state::{self, boxes, Saved};
 use crate::hydro::fluid_budget::FluidBudget;
-use crate::hydro::fluid_cells::CellFluid;
+use crate::hydro::fluid_cells::{CellFluid, Kept};
 use crate::hydro::fluid_tree::stars::TrackedStar;
 use crate::hydro::fluid_tree::FluidTree;
 use crate::analysis::horizon::HorizonSettings;
@@ -39,7 +40,7 @@ use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
 use crate::run::runfile::{ObserveSpec, RunFile};
-use crate::run::runner::refined_fluid::{first_non_finite_at, follow_targets, horizon_cadence, non_finite_anywhere, parse_pending, point_source, resumed_excision_radius, BUDGET_PENDING, EXCISION_RADIUS, FLUID_INTERVENTIONS, HORIZON_CENTRES};
+use crate::run::runner::refined_fluid::{first_non_finite_at, follow_targets, horizon_cadence, parse_pending, point_source, resumed_excision_radius, BUDGET_PENDING, EXCISION_RADIUS, FLUID_INTERVENTIONS, HORIZON_CENTRES};
 use crate::run::runner::{box_at, key_f64, key_usize, waves_columns, waves_row, Backend, RefinedFluidStepper};
 use crate::spacetime::chi_floor::FloorCount;
 use crate::spacetime::damping::{DampingLimit, DampingLoad};
@@ -78,6 +79,35 @@ pub struct FluidTreeSystem {
 }
 
 impl FluidTreeSystem {
+    /// The system of `rf` at its start: the stars on their boxes, `physics` switched on in them.
+    pub(crate) fn new(rf: &RunFile, ft: FluidTree, physics: Vec<(String, Box<dyn crate::run::registry::Physics>)>, name: &str, out_dir: &Path) -> Self {
+        Self {
+            ft,
+            gpu: None,
+            make_gpu: None,
+            first: 0,
+            centre: rf.grid.centre,
+            excision_lapse: rf.evolution.fluid_excision_lapse.unwrap_or(crate::hydro::fluid3d::DEFAULT_EXCISION_LAPSE),
+            r_exc: 0.0,
+            path_logged: Vec::new(),
+            zero_logged: false,
+            fall_back_told: None,
+            fall_back_uncounted: None,
+            memory_logged: None,
+            t_end: rf.evolution.t_end,
+            name: name.to_string(),
+            out_dir: out_dir.to_path_buf(),
+            physics,
+        }
+    }
+
+    /// As after a line of fall-backs at time `t`, on several cards until then.
+    #[cfg(test)]
+    pub(crate) fn tell_fall_back(&mut self, t: f64) {
+        self.fall_back_told = Some((t, self.ft.budget.clone()));
+        self.fall_back_uncounted = Some(t);
+    }
+
     /// With RAM expansion on the GPU (`[device] ram_expansion`): the plan in the log at the start and whenever it changes
     /// (boxes merged), at time `t`.
     fn log_memory(&mut self, env: &mut Env, t: Option<f64>) {
@@ -163,8 +193,75 @@ impl FluidTreeSystem {
     }
 }
 
-fn to5(v: &[f64]) -> Vec<[f64; 5]> {
-    v.chunks(5).map(|v| [v[0], v[1], v[2], v[3], v[4]]).collect()
+/// The arrays `kept` of every box as pieces of the state.
+pub(crate) fn saved_arrays(kept: Vec<Kept>) -> Vec<Saved<FluidTree>> {
+    kept.into_iter()
+        .map(|k| {
+            Saved::values(
+                k.section(),
+                move |t: &FluidTree| boxes(&t.fluids).map(|(at, f)| (at, f.kept(k))).collect(),
+                move |t: &mut FluidTree| t.fluids.iter_mut().flatten().map(|f| f.kept_mut(k)).collect(),
+            )
+        })
+        .collect()
+}
+
+/// A line of text as a section: None when there is none.
+fn text(t: Option<String>) -> Option<Payload> {
+    t.map(|t| Payload::Bytes(t.into_bytes()))
+}
+
+impl FluidTreeSystem {
+    fn saved_fluid(&self) -> Vec<Saved<FluidTree>> {
+        saved_arrays(Kept::of_matter(self.ft.mhd(), self.ft.has_ye()))
+    }
+
+    /// The counters of the run's log lines and budget: a resumed run goes on with them, a branch begins its own.
+    fn saved_counters() -> Vec<Saved<Self>> {
+        vec![
+            Saved::note(
+                "fluid.budget",
+                |s: &Self| text(Some(s.budget().to_text())),
+                |s, p| {
+                    if let Some(Payload::Bytes(b)) = p {
+                        s.ft.budget = FluidBudget::parse(std::str::from_utf8(b).unwrap_or_default()).ok_or("checkpoint: the budget's counters cannot be read")?;
+                    }
+                    Ok(())
+                },
+            ),
+            // (without the section, before 0.14 or before the first line: from the start of the run)
+            Saved::note(
+                "fluid.fall_back_told",
+                |s: &Self| text(s.fall_back_told.as_ref().map(|(t, b)| format!("{} | {}", t.to_bits(), b.to_text()))),
+                |s, p| {
+                    s.fall_back_told = match p {
+                        Some(Payload::Bytes(b)) => {
+                            let read = |v: &str| v.split_once('|').and_then(|(t, b)| Some((f64::from_bits(t.trim().parse().ok()?), FluidBudget::parse(b)?)));
+                            Some(read(std::str::from_utf8(b).unwrap_or_default()).ok_or("checkpoint: fluid.fall_back_told cannot be read")?)
+                        }
+                        _ => None,
+                    };
+                    Ok(())
+                },
+            ),
+            // (on several cards: uncounted until this checkpoint, whose time the resumed run knows: an empty section, in
+            // whose place [`System::restore`] has put that time)
+            Saved::note(
+                UNCOUNTED,
+                |s: &Self| match s.gpu.as_ref().is_some_and(|g| !g.counts_fall_back()) {
+                    true => Some(Payload::F64(Vec::new())),
+                    false => s.fall_back_uncounted.map(|t| Payload::F64(vec![t])),
+                },
+                |s, p| {
+                    s.fall_back_uncounted = match p {
+                        Some(Payload::F64(v)) => v.first().copied().or(s.fall_back_uncounted),
+                        _ => None,
+                    };
+                    Ok(())
+                },
+            ),
+        ]
+    }
 }
 
 impl System for FluidTreeSystem {
@@ -217,9 +314,13 @@ impl System for FluidTreeSystem {
         Some(chi_floor(&self.ft.tree))
     }
     fn non_finite(&self) -> Option<String> {
-        // the whole state (every box's spacetime, its parent's earlier state, the fluid's conserved and primitive
-        // variables): a state that is not finite is never written
-        non_finite_anywhere(&self.ft)
+        // the whole state: one that is not finite is never written
+        let finite = |s: &Section| s.as_f64().is_none_or(|v| v.iter().all(|v| v.is_finite()));
+        let named = state::non_finite(&self.ft.tree, &tree::saved())
+            .or_else(|| state::non_finite(&self.ft, &self.saved_fluid()))
+            .or_else(|| self.physics.iter().flat_map(|(_, p)| p.save_fluid(&self.ft)).find(|s| !finite(s)).map(|s| s.name))?;
+        // (of the evolved fields the place and the values there)
+        Some(if self.quick_finite() { named } else { first_non_finite_at(&self.ft).0 })
     }
     fn on_non_finite(&mut self, env: &mut Env) -> crate::Error {
         let (wh, named) = first_non_finite_at(&self.ft);
@@ -232,34 +333,8 @@ impl System for FluidTreeSystem {
     }
     fn save(&mut self) -> Result<Vec<Section>, String> {
         let mut v = tree::save(&self.ft.tree);
-        let (mut u, mut q) = (Vec::new(), Vec::new());
-        for f in self.ft.fluids.iter().flatten() {
-            u.extend(f.u.iter().flatten());
-            q.extend(f.q.iter().flatten());
-        }
-        v.push(Section::f64("fluid.u", 1, u));
-        v.push(Section::f64("fluid.q", 1, q));
-        if self.ft.mhd() {
-            // the magnetic field (0.10): [A | Φ̃] at every box's points
-            v.push(Section::f64("mhd.mag", 1, self.ft.fluids.iter().flatten().flat_map(|f| f.mag.iter().copied()).collect()));
-        }
-        if self.ft.has_ye() {
-            // a tabulated EOS (0.10): D Y_e, Y_e and ln T of every cell, box by box
-            let cat = |f: fn(&CellFluid) -> &Vec<f64>| self.ft.fluids.iter().flatten().flat_map(|c| f(c).iter().copied()).collect::<Vec<f64>>();
-            v.push(Section::f64("fluid.dye", 1, cat(|c| &c.dye)));
-            v.push(Section::f64("fluid.ye", 1, cat(|c| &c.ye)));
-            v.push(Section::f64("fluid.temp", 1, cat(|c| &c.temp)));
-        }
-        v.push(Section::bytes("fluid.budget", 1, self.budget().to_text().into_bytes()));
-        if let Some((t, b)) = &self.fall_back_told {
-            v.push(Section::bytes("fluid.fall_back_told", 1, format!("{} | {}", t.to_bits(), b.to_text()).into_bytes()));
-        }
-        // (on several cards: uncounted until this checkpoint, whose time the resumed run knows)
-        if self.gpu.as_ref().is_some_and(|g| !g.counts_fall_back()) {
-            v.push(Section::f64(UNCOUNTED, 1, Vec::new()));
-        } else if let Some(t) = self.fall_back_uncounted {
-            v.push(Section::f64(UNCOUNTED, 1, vec![t]));
-        }
+        v.extend(state::save(&self.ft, &self.saved_fluid()));
+        v.extend(state::save(self, &Self::saved_counters()));
         for (_, p) in &self.physics {
             v.extend(p.save_fluid(&self.ft));
         }
@@ -268,81 +343,36 @@ impl System for FluidTreeSystem {
     fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> crate::Result<()> {
         let clock = crate::run::clock::SavedClock::of(&ck.header)?;
         tree::restore(ck, &mut self.ft.tree, clock.t, false)?;
-        let get = |n: &str| ck.section(n).and_then(|s| s.as_f64()).ok_or(format!("checkpoint: no section {n}"));
-        let (u, q) = (get("fluid.u")?, get("fluid.q")?);
-        let tab = self.ft.has_ye();
-        let (dye, ye, temp) = if tab { (get("fluid.dye")?, get("fluid.ye")?, get("fluid.temp")?) } else { (&[][..], &[][..], &[][..]) };
-        let mut at_y = 0usize;
-        let mag = if self.ft.mhd() { get("mhd.mag")? } else { &[][..] };
-        let mut at_m = 0usize;
         let template = self.ft.fluids[0][0].clone();
         let atm = template.atmosphere();
-        let (mut at, mut fluids) = (0usize, Vec::new());
-        for l in 0..self.ft.tree.levels.len() {
-            let mut lv = Vec::new();
-            for i in 0..self.ft.tree.levels[l].len() {
-                let nd = &self.ft.tree.levels[l][i];
-                // (with the run's scheme and atmosphere: its ghost cells, 4 with the higher-order reconstructions,
-                // decide which cells are active)
-                let mut f = CellFluid::new(&nd.grid, nd.origin, template.options(), |_| atm);
-                f.excision_lapse = template.excision_lapse;
-                f.excision_centre = template.excision_centre;
-                if let Some(params) = template.mhd {
-                    // the magnetic state, then the cells' fields of it (the recovery needs them)
-                    f.enable_mhd(params, &nd.grid, |_, _| [0.0; 3]);
-                    let k = f.mag.len();
-                    f.mag = mag.get(at_m..at_m + k).ok_or("checkpoint: mhd.mag: box sizes differ")?.to_vec();
-                    at_m += k;
-                    f.refresh_fields();
-                }
-                let n = 5 * f.u.len();
-                let (bu, bq) = (u.get(at..at + n).ok_or("checkpoint: box sizes differ")?, q.get(at..at + n).ok_or("checkpoint: box sizes differ")?);
-                f.u = to5(bu);
-                f.q = to5(bq);
-                at += n;
-                if tab {
-                    let m = f.u.len();
-                    let part = |v: &[f64]| v.get(at_y..at_y + m).map(|s| s.to_vec()).ok_or("checkpoint: box sizes differ");
-                    (f.dye, f.ye, f.temp) = (part(dye)?, part(ye)?, part(temp)?);
-                    at_y += m;
-                }
-                lv.push(f);
+        let new_box = |nd: &crate::mesh::refinement_tree::Node| {
+            // (with the run's scheme and atmosphere: its ghost cells, 4 with the higher-order reconstructions,
+            // decide which cells are active)
+            let mut f = CellFluid::new(&nd.grid, nd.origin, template.options(), |_| atm);
+            f.excision_lapse = template.excision_lapse;
+            f.excision_centre = template.excision_centre;
+            if let Some(params) = template.mhd {
+                f.enable_mhd(params, &nd.grid, |_, _| [0.0; 3]);
             }
-            fluids.push(lv);
+            f
+        };
+        self.ft.fluids = self.ft.tree.levels.iter().map(|lv| lv.iter().map(new_box).collect()).collect();
+        let fluid = self.saved_fluid();
+        state::restore(&mut self.ft, &fluid, ck)?;
+        if self.ft.mhd() {
+            // the cells' fields of the magnetic state (the recovery needs them)
+            self.ft.fluids.iter_mut().flatten().for_each(CellFluid::refresh_fields);
         }
-        if at != u.len() || at != q.len() || at_y != dye.len() || at_m != mag.len() {
-            return Err("checkpoint: box sizes differ".into());
-        }
-        self.ft.fluids = fluids;
         for (_, p) in &self.physics {
             p.restore_fluid(&mut self.ft, ck)?;
         }
         match mode {
             Restore::Resume => {
-                if let Some(b) = ck.section("fluid.budget").and_then(|s| s.as_bytes()) {
-                    self.ft.budget = FluidBudget::parse(std::str::from_utf8(b).unwrap_or_default()).ok_or("checkpoint: the budget's counters cannot be read")?;
-                }
-                self.fall_back_uncounted = ck.section(UNCOUNTED).and_then(|s| s.as_f64()).and_then(|v| v.first().copied().or(clock.t));
-                // (without the section, before 0.14 or before the first line: from the start of the run)
-                self.fall_back_told = match ck.section("fluid.fall_back_told").and_then(|s| s.as_bytes()) {
-                    Some(b) => {
-                        let read = |v: &str| v.split_once('|').and_then(|(t, b)| Some((f64::from_bits(t.trim().parse().ok()?), FluidBudget::parse(b)?)));
-                        Some(read(std::str::from_utf8(b).unwrap_or_default()).ok_or("checkpoint: fluid.fall_back_told cannot be read")?)
-                    }
-                    None => None,
-                };
+                self.fall_back_uncounted = clock.t;
+                state::restore(self, &Self::saved_counters(), ck)?;
             }
-            Restore::Branch { same_step } => {
-                if !same_step {
-                    // the parents' earlier states are a step of the original apart: interpolate linearly in time at
-                    // the first step, as after a regrid
-                    for l in 0..self.ft.tree.levels.len() {
-                        for i in 0..self.ft.tree.levels[l].len() {
-                            self.ft.tree.set_older(l, i, None);
-                        }
-                    }
-                }
-            }
+            Restore::Branch { same_step: false } => tree::forget_older(&mut self.ft.tree),
+            Restore::Branch { same_step: true } => {}
         }
         Ok(())
     }
@@ -1033,7 +1063,7 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     ft.set_excision(excision_lapse, 0.0, centre);
     let follow_from = rf.grid.chains_from.or(rf.grid.follow.map(|_| rf.grid.follow_from));
     let horizons: Vec<bool> = rf.observe.iter().map(|o| o.kind == "horizon").collect();
-    let mut sys = FluidTreeSystem { ft, gpu: None, make_gpu: None, first: 0, centre, excision_lapse, r_exc: 0.0, path_logged: Vec::new(), zero_logged: false, fall_back_told: None, fall_back_uncounted: None, memory_logged: None, t_end: rf.evolution.t_end, name: name.to_string(), out_dir: out_dir.to_path_buf(), physics };
+    let mut sys = FluidTreeSystem::new(rf, ft, physics, name, out_dir);
     // the stars' centres are needed by the boxes following them and by the `track` observer
     let tracking = follow_from.is_some() || rf.observe.iter().any(|o| o.kind == "track");
     let mut ctrls: Vec<Box<dyn Controller<FluidTreeSystem>>> = vec![

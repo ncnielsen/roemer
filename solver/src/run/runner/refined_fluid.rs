@@ -369,27 +369,6 @@ pub(crate) fn resumed_excision_radius(from_horizons: f64, kept: Option<f64>) -> 
     }
 }
 
-/// Where the state of `ft` is not finite, if anywhere: [`first_non_finite`]'s spacetime and conserved variables,
-/// and also the parents' earlier states and the primitive variables (all of which a checkpoint holds).
-pub(crate) fn non_finite_anywhere(ft: &FluidTree) -> Option<String> {
-    let raw_ok = ft.tree.levels.iter().flatten().all(|nd| nd.grid.raw().iter().all(|v| v.is_finite()));
-    let u_ok = ft.fluids.iter().flatten().all(|f| f.u.iter().flatten().all(|v| v.is_finite()));
-    if !raw_ok || !u_ok {
-        return Some(first_non_finite(ft));
-    }
-    for (l, level) in ft.tree.levels.iter().enumerate() {
-        for i in 0..level.len() {
-            if ft.tree.older(l, i).is_some_and(|o| o.iter().any(|v| !v.is_finite())) {
-                return Some(format!("the earlier state of box ({l}, {i})"));
-            }
-            if ft.fluids[l][i].q.iter().flatten().any(|v| !v.is_finite()) {
-                return Some(format!("the primitive variables of box ({l}, {i})"));
-            }
-        }
-    }
-    None
-}
-
 /// The centres of [`HORIZON_CENTRES`], if there are `n` of three numbers each.
 #[cfg(test)]
 pub(crate) fn parse_centres(v: &str, n: usize) -> Option<Vec<[f64; 3]>> {
@@ -405,11 +384,6 @@ pub(crate) fn parse_centres(v: &str, n: usize) -> Option<Vec<[f64; 3]>> {
 
 /// Where the state is first not finite (for the message of a stopped run): the box, the spacetime's point and
 /// field (with the lapse there) or the fluid's cell, its position and radius from the origin.
-pub(crate) fn first_non_finite(ft: &FluidTree) -> String {
-    first_non_finite_at(ft).0
-}
-
-/// [`first_non_finite`] and the box it names.
 pub(crate) fn first_non_finite_at(ft: &FluidTree) -> (String, Option<(usize, usize)>) {
     for (l, level) in ft.tree.levels.iter().enumerate() {
         for (i, nd) in level.iter().enumerate() {

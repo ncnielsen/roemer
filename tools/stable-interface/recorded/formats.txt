@@ -152,9 +152,11 @@ section  controller/excision f64 v2
 section  controller/gh_follow f64 v1
 section  controller/horizon_centres f64 v1
 section  controller/tracking f64 v1
+section  cosmology.state f64 v1
 section  fluid.budget bytes v1
 section  fluid.dye f64 v1
 section  fluid.fall_back_told bytes v1
+section  fluid.fall_back_uncounted f64 v1
 section  fluid.q f64 v1
 section  fluid.temp f64 v1
 section  fluid.u f64 v1

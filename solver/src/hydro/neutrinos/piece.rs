@@ -13,8 +13,10 @@
 //! fluid-tree stepper, which is why the entries are built in (the GPU crate knows these device functions) rather
 //! than an extension. A source plug-in with processor and GPU halves is a 1.0 item (design section 4).
 
-use super::{Leakage, MEV_ERG, NTAU};
-use crate::run::checkpoint::{Checkpoint, Section};
+use super::{Leakage, MEV_ERG};
+use crate::hydro::fluid_cells::Kept;
+use crate::run::checkpoint::{Checkpoint, Payload, Section};
+use crate::run::state::{self, values_of, Saved};
 use crate::hydro::fluid_tree::FluidTree;
 use crate::run::registry::{BuiltObserver, KeySpec, KeyType, ObserverArgs, ObserverEntry, Physics, Registry, SectionEntry, SystemKind};
 use crate::run::{ObserveCx, Observer, SystemView};
@@ -207,6 +209,33 @@ pub struct Neutrinos {
     pub spec: Option<NeutrinoSpec>,
 }
 
+impl Neutrinos {
+    /// The arrays of every box.
+    fn kept(&self) -> Vec<Kept> {
+        Kept::of_neutrinos(matches!(self.spec, Some(NeutrinoSpec::Leakage(_))), matches!(self.spec, Some(NeutrinoSpec::M1(_))))
+    }
+
+    /// What a checkpoint holds: the arrays; of the M1 transport also what left the domain and the counts of its solver.
+    fn saved(&self) -> Vec<Saved<FluidTree>> {
+        let mut all = crate::run::systems::fluid_tree::saved_arrays(self.kept());
+        if let Some(NeutrinoSpec::M1(_)) = self.spec {
+            all.push(values_of!("m1.boundary", FluidTree, |t| m1_left flat));
+            all.push(Saved::note(
+                "m1.counters",
+                // (counts, exact as f64 below 2^53)
+                |t: &FluidTree| Some(Payload::F64(vec![t.m1_fallbacks as f64, t.m1_failures as f64])),
+                |t, p| {
+                    let Some(Payload::F64(n)) = p else { return Err("checkpoint: no section m1.counters".into()) };
+                    let [fallbacks, failures] = n[..] else { return Err("checkpoint: m1.counters is damaged".into()) };
+                    (t.m1_fallbacks, t.m1_failures) = (fallbacks as usize, failures as usize);
+                    Ok(())
+                },
+            ));
+        }
+        all
+    }
+}
+
 impl Physics for Neutrinos {
     fn describe(&self) -> String {
         let Some(spec) = &self.spec else { return "no neutrinos (scheme = \"none\")".into() };
@@ -279,57 +308,13 @@ impl Physics for Neutrinos {
         }
     }
     fn save_fluid(&self, ft: &FluidTree) -> Vec<Section> {
-        match self.spec {
-            Some(NeutrinoSpec::Leakage(_)) => vec![Section::f64("leakage.tau", 1, ft.fluids.iter().flatten().flat_map(|f| f.tau.iter().flatten().copied()).collect())],
-            Some(NeutrinoSpec::M1(_)) => vec![
-                Section::f64("m1.rad", 1, ft.fluids.iter().flatten().flat_map(|f| f.rad.iter().flatten().copied()).collect()),
-                Section::f64("m1.chi", 1, ft.fluids.iter().flatten().flat_map(|f| f.chi.iter().flatten().copied()).collect()),
-                Section::f64("m1.boundary", 1, ft.m1_left.to_vec()),
-                // (counts, exact as f64 below 2^53)
-                Section::f64("m1.counters", 1, vec![ft.m1_fallbacks as f64, ft.m1_failures as f64]),
-            ],
-            None => Vec::new(),
-        }
+        state::save(ft, &self.saved())
     }
     fn restore_fluid(&self, ft: &mut FluidTree, ck: &Checkpoint) -> crate::Result<()> {
-        if let Some(NeutrinoSpec::Leakage(_)) = self.spec {
-            let tau = ck.section("leakage.tau").and_then(|s| s.as_f64()).ok_or("checkpoint: no section leakage.tau")?;
-            let mut at = 0;
-            for f in ft.fluids.iter_mut().flatten() {
-                let n = NTAU * f.u.len();
-                let part = tau.get(at..at + n).ok_or("checkpoint: leakage.tau: box sizes differ")?;
-                f.tau = part.chunks(NTAU).map(|v| std::array::from_fn(|k| v[k])).collect();
-                at += n;
-            }
-            if at != tau.len() {
-                return Err("checkpoint: leakage.tau: box sizes differ".into());
-            }
+        for k in self.kept() {
+            ft.fluids.iter_mut().flatten().for_each(|f| f.make_room(k));
         }
-        if let Some(NeutrinoSpec::M1(_)) = self.spec {
-            use crate::hydro::m1::{NR, NS};
-            let get = |n: &str| ck.section(n).and_then(|s| s.as_f64()).ok_or(format!("checkpoint: no section {n}"));
-            let (rad, chi) = (get("m1.rad")?, get("m1.chi")?);
-            let (mut ar, mut ac) = (0, 0);
-            for f in ft.fluids.iter_mut().flatten() {
-                let (nr, nc) = (NR * f.u.len(), NS * f.u.len());
-                let (r, c) = (rad.get(ar..ar + nr).ok_or("checkpoint: m1.rad: box sizes differ")?, chi.get(ac..ac + nc).ok_or("checkpoint: m1.chi: box sizes differ")?);
-                f.rad = r.chunks(NR).map(|v| std::array::from_fn(|k| v[k])).collect();
-                f.chi = c.chunks(NS).map(|v| std::array::from_fn(|k| v[k])).collect();
-                (ar, ac) = (ar + nr, ac + nc);
-            }
-            if ar != rad.len() || ac != chi.len() {
-                return Err("checkpoint: m1.rad: box sizes differ".into());
-            }
-            let left = get("m1.boundary")?;
-            if left.len() != ft.m1_left.len() {
-                return Err("checkpoint: m1.boundary is damaged".into());
-            }
-            ft.m1_left = std::array::from_fn(|k| left[k]);
-            let n = get("m1.counters")?;
-            let [fallbacks, failures] = n else { return Err("checkpoint: m1.counters is damaged".into()) };
-            (ft.m1_fallbacks, ft.m1_failures) = (*fallbacks as usize, *failures as usize);
-        }
-        Ok(())
+        Ok(state::restore(ft, &self.saved(), ck)?)
     }
     fn note_fluid(&self, ft: &FluidTree, out: &mut crate::run::output::RunOutput) {
         // M1's counts of the implicit solves that fell back to χ = 1/3 and of those that failed (also in the

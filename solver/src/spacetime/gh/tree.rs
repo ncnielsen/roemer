@@ -34,6 +34,9 @@ impl GhNode {
     pub fn older(&self) -> Option<&[f64]> {
         self.older.as_deref()
     }
+    pub(crate) fn older_mut(&mut self) -> Option<&mut [f64]> {
+        self.older.as_deref_mut()
+    }
     pub fn set_older(&mut self, v: Option<Vec<f64>>) {
         self.older = v;
     }

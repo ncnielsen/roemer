@@ -40,6 +40,7 @@ internals! {
     mod observer;
     mod residency;
     mod resume;
+    mod state;
     mod system;
     mod systems;
 }

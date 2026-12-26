@@ -109,6 +109,10 @@ All notable changes are recorded here. The format follows
 - **A Python package built from source on a recent Linux no longer needs version 2.35 of the C library.** The reason was one function in the analysis of the waves. The published packages of 0.15.0 did not need it.
   - *What changes:* at most the last digits of what `roemer waves` prints about a mode's size.
 - **Library:** `RefinedTree` can no longer be built by listing its fields; use `RefinedTree::new`.
+- **A state that is not finite is found in every array that a checkpoint keeps.** Before a checkpoint, the magnetic field, the composition and temperature of a table, the neutrinos' optical depths and radiation, and the earlier
+  states of boxes with `formulation = "gh"` or `"sgb"` were not looked at; such a value ended the run while the checkpoint was written.
+  Now the checkpoint is skipped as for the other arrays, the last one is kept, and the log names the array and, where there are several, the box.
+  - *What changes:* no value of any run. Checkpoints keep their format, and those written before resume as they did.
 
 ### Added
 - **A run says which masses it starts from.** Before the first step the log has a line for every hole and star: the mass asked for, the mass obtained, how it was obtained, and an error estimate where the method gives one.

@@ -19,7 +19,7 @@ Written into --out (default target/stable-interface):
   summary.txt     the counts
 
 The first four are read from the source text (no build). They find what is written in the usual forms (`check_keys(…)`,
-`num(…)`, `k("name", Type, "…")`, `Section::f64(…)`, `set_attr(…)`); a key read in another way is not seen, so a new
+`num(…)`, `k("name", Type, "…")`, `Section::f64(…)`, `Saved::values(…)`, `set_attr(…)`); a key read in another way is not seen, so a new
 form of reading keys needs a line here. rust.txt needs cargo; rustdoc's JSON is an unstable output of the stable
 compiler (RUSTC_BOOTSTRAP=1), so its format changes with the compiler: compare lists made with one compiler. It is made with
 the compiler of recorded/compiler.txt; where another one is active, `rustup` provides it.
@@ -149,6 +149,15 @@ def formats(root):
     for rel, text in sources(root, "solver/src"):
         for m in re.finditer(r"Section::(f64|bytes)\((?:format!\()?" + STR + r"[^;]*?, (\d+), ", text):
             lines.add(f"section  {m[2]} {m[1]} v{m[3]}")
+        # (the pieces of a system's state, solver/src/run/state.rs: numbers, or a note whose first payload says what it is)
+        for m in re.finditer(r"(?:Saved::values\(|values_of!\()\s*(?:format!\()?" + STR, text):
+            lines.add(f"section  {m[1]} f64 v1")
+        for m in re.finditer(r"Saved::note\(\s*(?:" + STR + r"|([A-Z0-9_]+))", text):
+            payload = re.search(r"Payload::(F64|Bytes)|\btext\(", text[m.end():])
+            lines.add(f"section  {m[1] or const.get(m[2], m[2])} {'f64' if payload[1] == 'F64' else 'bytes'} v1")
+        if rel.endswith("hydro/fluid_cells.rs"):
+            for n in re.findall(r"^\s+Kept::\w+ => " + STR, text, re.M):
+                lines.add(f"section  {n} f64 v1")
         for m in re.finditer(r"set_attr\((?:&format!\()?(?:" + STR + r"|([A-Z0-9_]+))", text):
             lines.add(f"attr     {m[1] or const.get(m[2], m[2])} ({rel})")
         if rel.endswith("run/checkpoint/mod.rs"):
