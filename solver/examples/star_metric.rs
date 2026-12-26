@@ -3,7 +3,7 @@
 //!
 //!     cargo run --release -p numerical-relativity --example star_metric -- force|rates|stress|hole
 //!     cargo run --release -p numerical-relativity --example star_metric -- cost
-//!     cargo run --release -p numerical-relativity --example star_metric -- run CASE WAY SCHEME H T
+//!     cargo run --release -p numerical-relativity --example star_metric -- run CASE WAY SCHEME H T [AXIS-FILE]
 //!
 //! CASE: rest, cut (the edge of the fine box inside the star), moving, one (one box of cells), points (the point fluid);
 //! with "-fixed" the spacetime stays as it is. WAY: mean, four_point, from_points. SCHEME: mc (HLLE), wenoz (HLLC with the
@@ -16,7 +16,7 @@ use numerical_relativity::hydro::fluid_scheme::{FaceMetric, Reconstruction, Riem
 use numerical_relativity::hydro::fluid_tree::stars::MovingStar;
 use numerical_relativity::hydro::fluid_tree::FluidTree;
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
-use numerical_relativity::spacetime::z4c::{det, Z4cParams};
+use numerical_relativity::spacetime::z4c::{det, Z4cParams, Z_ALPHA, Z_CHI};
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use rayon::prelude::*;
 
@@ -282,6 +282,23 @@ fn state(f: &FluidTree) -> [f64; 3] {
     [centre, f.composite_sum(|f, p, v| f.u[p][0] * f.q[p][0] * v) / m, m]
 }
 
+/// The x axis of every box at time t, one line per cell: t, level, x, ρ and x of the point, lapse, χ. ρ in the row of cells next to the
+/// axis (y = z = half a cell), lapse and χ at the points of the axis.
+fn axis(f: &FluidTree, t: f64) -> String {
+    let mut out = String::new();
+    for (l, (cells, boxes)) in f.fluids.iter().zip(&f.tree.levels).enumerate() {
+        let (c, g) = (&cells[0], &boxes[0].grid);
+        let (n, nf, m) = (g.n(), g.raw().len() / g.n().pow(3), g.n() / 2);
+        for i in 0..c.nc {
+            let p = c.idx(i, c.nc / 2, c.nc / 2);
+            let u = &g.raw()[nf * ((i * n + m) * n + m)..];
+            let x = c.centre_of(p)[0];
+            out += &format!("{t:.4} {l} {x:.6} {:.12e} {:.6} {:.12e} {:.12e}\n", c.q[p][0], (i as f64 - m as f64) * g.h(), u[Z_ALPHA], u[Z_CHI]);
+        }
+    }
+    out
+}
+
 fn run(a: &[String]) {
     let (name, way, scheme) = (a[0].as_str(), FaceMetric::parse(&a[1]).expect("WAY"), a[2].as_str());
     let (h, t_end): (f64, f64) = (a[3].parse().unwrap(), a[4].parse().unwrap());
@@ -320,11 +337,16 @@ fn run(a: &[String]) {
     } else {
         let mut f = build(&c, way, scheme);
         note(0.0, state(&f));
+        let mut rows = a.get(5).map(|_| axis(&f, 0.0));
         for s in 1..=steps {
             f.step(dt).unwrap();
             if s % every == 0 || s == steps {
                 note(s as f64 * dt, state(&f));
+                rows.iter_mut().for_each(|r| *r += &axis(&f, s as f64 * dt));
             }
+        }
+        if let (Some(file), Some(rows)) = (a.get(5), rows) {
+            std::fs::write(file, format!("# t, level (0 = coarse), x of the cell, rho, x of the point, lapse, chi\n{rows}")).unwrap();
         }
         let (ham, mom) = constraints(&f);
         extra = format!(" H {ham:.4e} M {mom:.4e} resets {} floor {} zeroed {} fell_back {}", f.budget.failed_resets(), f.budget.cells[8], f.budget.zero_fluxes, f.budget.fell_back);
