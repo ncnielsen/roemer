@@ -59,8 +59,8 @@ fn check_says_what_is_needed_and_free() {
     let mut rf = large("computers = [\"192.168.1.2:4040\"]\n");
     let mut lines = check(&rf);
     has(&lines, &["memory of the processors: ", "on this computer; ", "MB on the other one, for the cable's buffers alone, which is not asked what it has free"]);
-    println!("the same, the other computer's memory given:");
-    rf = large("computers = [\"192.168.1.2:4040\"]\n[[device.machine.computer]]\n[[device.machine.computer]]\nfree_memory_gb = 0.1\n");
+    println!("the same, the memory of both computers given (so that this one's own does not matter):");
+    rf = large("computers = [\"192.168.1.2:4040\"]\n[[device.machine.computer]]\nfree_memory_gb = 64.0\n[[device.machine.computer]]\nfree_memory_gb = 0.1\n");
     lines = check(&rf);
     has(&lines, &["warning: not enough processor memory on the other computer: the run needs ", "100.0 MB are free"]);
 }

@@ -53,7 +53,7 @@ The program's commands (`roemer --help` shows their options, as does the documen
 | `roemer waves FILE.h5 --mass M` | the Ψ₄ modes of a `waves` observer: radiated energy and angular momentum through each sphere, at infinity from each sphere and by extrapolation, the strain |
 | `roemer cce RUN.h5` | Cauchy-characteristic extraction: the strain, news and Ψ₄ at null infinity from a `cce_worldtube` record |
 | `roemer cce memory CCE.h5` | the displacement memory and the balance-law report of a `roemer cce` output |
-| `roemer fuka-points FILE.toml`, `roemer lorene-points FILE.toml` | the grid points at which FUKA's or LORENE's exporter evaluates a binary-neutron-star data set |
+| `roemer fuka-points FILE.toml`, `roemer lorene-points FILE.toml` | the grid points at which FUKA's or LORENE's exporter evaluates a data set (a binary of neutron stars, or one black hole from FUKA) |
 | `roemer convert FILE...` | write a format-3 run file for each file an extension converts |
 | `roemer upgrade FILE...` | rewrite format-2 run files in format 3, comments kept |
 | `roemer extensions` | list the extensions built in and the run-file pieces they add |

@@ -1,0 +1,24 @@
+# Trial on a card, not a run of the plan: runs/smoke.toml with [device] kind = "gpu". Its field files must be those of the processor, bit for bit.
+# Read by gpu/examples/stationary_trumpet.rs, not by `roemer`.
+format = 3
+[grid]
+spacing = 1.0
+points = 33
+levels = 3
+[initial_data]
+kind = "stationary_trumpet"
+mass = 1.0
+coordinates = "driver"   # those in which the shift is at rest for the Gamma driver with eta = 1
+position = [0.125, 0.125, 0.125]
+[gauge]
+eta = 1.0
+[evolution]
+t_end = 0.75
+[device]
+kind = "gpu"
+[[observe]]
+kind = "fields"
+every = 0.25
+plane = "xy"
+levels = "all"
+fields = ["alpha", "chi", "K", "beta", "gt_xx", "gt_xy", "gt_xz", "gt_yy", "gt_yz", "gt_zz"]

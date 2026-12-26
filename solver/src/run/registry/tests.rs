@@ -31,7 +31,7 @@ fn builtin_observers_match_the_key_table() {
         assert!(e.build.is_none());
         assert_eq!(e.keys.iter().map(|k| (k.name, k.ty)).collect::<Vec<_>>(), keys.to_vec(), "{kind}");
     }
-    assert_eq!(r.initial_data_kinds(), ["flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", "proca_star", "fuka", "curvature_perturbation", "curvature_bump", "flrw"]);
+    assert_eq!(r.initial_data_kinds(), ["flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", "proca_star", "fuka_hole", "fuka", "curvature_perturbation", "curvature_bump", "flrw"]);
     assert_eq!(r.section_tables(), ["grid", "initial_data", "gauge", "evolution", "device", "checkpoint", "fluid", "observe", "neutrinos", "cosmology"]);
     for kind in crate::spacetime::cosmology::run::KINDS {
         assert_eq!(r.initial_data_entry(kind).unwrap().systems, [SystemKind::Cosmology], "{kind}");

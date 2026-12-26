@@ -46,7 +46,8 @@
 //!                                    lorene-export to evaluate the LORENE data set at
 //! roemer fuka-points FILE.toml [--out POINTS]
 //!                                    the same for `[initial_data] kind = "fuka"`: the points at
-//!                                    which fuka-export evaluates the FUKA data set (km with the IAU's G M_sun)
+//!                                    which fuka-export evaluates the FUKA data set (km with the IAU's G M_sun);
+//!                                    also for `kind = "fuka_hole"`, with spheres about the horizon added
 //! roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--method polynomial|formula] [--out FILE.csv]
 //!                                    Ψ₄ modes of a `waves` observer: radiated energy and J_z per radius,
 //!                                    at infinity from each sphere (published formula) and by a
@@ -867,6 +868,14 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), Failed> {
     let file = PathBuf::from(file.ok_or(Failed::Arguments(NO_FILE.into()))?);
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     let rf = numerical_relativity::run::runfile::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+    if let (true, Some(hole)) = (fuka, numerical_relativity::initial_data::fuka_hole::HoleSpec::of(&rf)) {
+        let out = out.unwrap_or_else(|| Path::new(&hole.file).with_extension("points"));
+        let pts = hole.points(&rf).map_err(|e| format!("{}: {e}", file.display()))?;
+        numerical_relativity::initial_data::lorene::write_points_in(&out, &pts, numerical_relativity::initial_data::fuka::km_per_unit())?;
+        println!("{}: {} points written to {} (with those on the spheres about the horizon, for the filling inside)", name_of(&file), pts.len(), out.display());
+        println!("next: fuka-export -j 4 BH_TOTAL_BC.info {} {}   (the hole of FUKA 3, its .dat beside it; see the guide)", out.display(), hole.file);
+        return Ok(());
+    }
     let Some(spec) = rf.initial_data.imported() else {
         return Err(format!("{}: [initial_data] kind is not \"{kind}\"", file.display()).into());
     };

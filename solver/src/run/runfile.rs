@@ -40,7 +40,7 @@
 //! lapse = "1+log"          # "1+log", "harmonic", "frozen"
 //! shift = "gamma-driver"   # "gamma-driver", "harmonic", "frozen"
 //! eta = 2.0
-//! initial = "pre-collapsed"   # or "one"; "from-data" (the default of xcts, lorene, fuka): the data's lapse and shift
+//! initial = "pre-collapsed"   # or "one"; "from-data" (the default of xcts, lorene, fuka, fuka_hole): the data's lapse and shift
 //! [evolution]
 //! t_end = 40.0
 //! courant = 0.25
@@ -1669,7 +1669,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     }
     // the one initial-gauge key, [gauge] initial: the data's lapse and shift (kinds that have them: the default), or
     // the lapse one or pre-collapsed with zero shift
-    let data_gauge = matches!(kind, "xcts" | "lorene") || kind == crate::initial_data::fuka::KIND;
+    let data_gauge = matches!(kind, "xcts" | "lorene" | crate::initial_data::fuka::KIND | crate::initial_data::fuka_hole::FUKA_HOLE);
     let (gauge_from_data, pre_collapsed) = match text(ga, "gauge", "initial", "")? {
         "" => (data_gauge, false),
         "from-data" if data_gauge => (true, false),
@@ -1841,7 +1841,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         other => {
             let (e, build) = reg.initial_data_entry(other).and_then(|e| e.build.map(|b| (e, b))).ok_or_else(|| reg.unknown_initial_data(other))?;
             crate::run::registry::check_keys(id, "initial_data", other, e.keys, &["kind"])?;
-            let mut t = if other == crate::initial_data::fuka::KIND { imported_table(id) } else { id.clone() };
+            let mut t = if matches!(other, crate::initial_data::fuka::KIND | crate::initial_data::fuka_hole::FUKA_HOLE) { imported_table(id) } else { id.clone() };
             t.remove("kind");
             // FUKA's data are checked against the evolution's equation of state, which `[fluid]` gives: kept with
             // the data's table (so its parsed form, and the checkpoint identity, hold it)
@@ -2903,8 +2903,10 @@ threshold = 10
                 }
                 // (a file whose external data, e.g. a table under the reproduction's data/, are not in the repository is
                 // read only as far as them: as identity_v2_golden skips it)
+                // (one that says it is read by a program of its own, whose start `roemer` does not know: only that may be amiss)
                 else if let Err(e) = parse(&text)
                     && !e.contains("No such file or directory")
+                    && !(text.contains("\n# Read by gpu/examples/stationary_trumpet.rs, not by `roemer`.\n") && e.contains("kind = \"stationary_trumpet\": not a kind"))
                 {
                     bad.push(format!("{}: {e}", f.display()));
                 }
