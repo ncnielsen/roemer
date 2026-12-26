@@ -45,7 +45,7 @@ All notable changes are recorded here. The format follows
   the same to the bit.
 - **A run can start from a single black hole of FUKA 3.0:** `[initial_data] kind = "fuka_hole"`, with `roemer fuka-points` and `fuka-export` as for binaries. FUKA has no data inside the horizon. Nothing is cut out of the grid: the
   inside is filled with a polynomial that continues the data and their first six radial derivatives (`filling_order`), regular at the centre and the same for every grid. It is tested with values made from known solutions, on the
-  processor and an emulated card; it has not yet been run with FUKA's own data or on a real card.
+  processor and an emulated card, and with FUKA's own data for a hole of spin 0.84 on an AMD card (`verification/fuka-hole`): the spin stays within 0.033 % for 98 M.
 
 ## [0.15.0] — 2026-12-25
 
