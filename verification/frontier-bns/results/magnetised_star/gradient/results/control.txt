@@ -1,0 +1,5 @@
+met      E_mag    : edges 2.20e-03, spread to t = 1360 1.11e-03 (to 1600: 2.57e-03), ratio 1.98 (<= 2)
+NOT MET  B_max    : edges 4.65e-03, spread to t = 1360 8.43e-04 (to 1600: 1.57e-03), ratio 5.51 (<= 2)
+NOT MET  rest_mass: edges 9.26e-06, spread to t = 1360 4.53e-06 (to 1600: 1.37e-05), ratio 2.04 (<= 2)
+met      rho_max  : edges 1.83e-04, spread to t = 1360 4.38e-04 (to 1600: 6.05e-04), ratio 0.42 (<= 2)
+FAIL

@@ -91,3 +91,19 @@ A miss, by this plan, asks for its cause before the edge is proposed. The questi
 - If the control does not reach t = 1600, nothing is concluded.
 
 The first verdict (failed) stays on record either way. Prediction: the spread lies within a factor of 3 of the four numbers.
+
+# Result of the control, 26 December 2026
+
+The control ran once, to t = 1600. Judged by the rule above with `tools/judge_control.py`; its words are in [`results/control.txt`](results/control.txt).
+
+| | the two edges differ by (to t = 1600) | spread (to t = 1360) | ratio (at most 2) | |
+|---|---|---|---|---|
+| E_mag | 2.20·10⁻³ | 1.11·10⁻³ | 1.98 | met |
+| B_max | 4.65·10⁻³ | 8.43·10⁻⁴ | 5.51 | **missed** |
+| rest mass | 9.26·10⁻⁶ | 4.53·10⁻⁶ | 2.04 | **missed** |
+| largest density | 1.83·10⁻⁴ | 4.38·10⁻⁴ | 0.42 | met |
+
+**The control failed: the miss stands, and the new edge is not proposed.** It stays an option.
+
+The control also answers the question that was open: a difference of 10⁻¹⁰ in the field does grow in this binary, to 10⁻³ in E_mag. So a good part of the difference between the edges is no more than that. For the largest field strength it is not enough: there the edges differ by 5.5 times the spread (by 3.0 times, if the control is counted to t = 1600 as well, which judges nothing).
+The prediction (the spread within a factor of 3 of the four numbers) was right for three quantities and wrong for B_max.
