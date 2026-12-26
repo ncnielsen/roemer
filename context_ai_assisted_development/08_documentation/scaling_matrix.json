@@ -624,7 +624,7 @@
    "item": "C1",
    "version": "0.18",
    "title": "Domain decomposition: cosmology",
-   "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones. It runs on four real cards in one computer. Still to do: two computers, and a better estimate of time and memory.",
+   "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones. It runs on four real cards in one computer, and time and memory are estimated beforehand. Still to do: two computers.",
    "agent_hours": [
     1,
     1.5
@@ -654,7 +654,7 @@
    "item": "V3",
    "version": "open",
    "title": "Domain decomposition: several cards in one computer",
-   "roadmap": "Tested on four A100 cards on 25 December 2026. Still to do: direct copies from card to card, which should help small grids most."
+   "roadmap": "Tested on four A100 cards on 25 December 2026. Since 0.16 NVIDIA cards joined by NVLink copy directly to each other. Still to do: the same between AMD cards."
   },
   {
    "item": "V2",
