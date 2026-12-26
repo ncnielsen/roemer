@@ -24,10 +24,10 @@ def roemer(folder):
 
 
 def toolkit(folder):
-    """columns: iteration, time level, level, component, map, i, j, k, time, x, y, z, data (six components)"""
-    paths = glob.glob(folder + "/*metric*.x.asc")
-    assert len(paths) == 1, paths
-    d = np.loadtxt(paths[0])
+    """one file a component; columns: iteration, time level, level, component, map, i, j, k, time, x, y, z, value"""
+    D = [np.loadtxt(f"{folder}/{v}.x.asc") for v in ("gxx", "gxy", "gxz", "gyy", "gyz", "gzz")]
+    assert all(np.array_equal(q[:, :12], D[0][:, :12]) for q in D)
+    d = np.column_stack([D[0][:, :12]] + [q[:, 12] for q in D])
     d = d[d[:, 1] == 0]
     for t in np.unique(d[:, 8]):
         L = {}
