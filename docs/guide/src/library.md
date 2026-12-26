@@ -90,7 +90,7 @@ changes without notice, and only the cargo feature `internals` opens it:
 
 ```toml
 [dependencies]
-numerical-relativity = { version = "0.15", features = ["internals"] }
+numerical-relativity = { version = "0.16", features = ["internals"] }
 ```
 
 The GPU crate and the program `roemer` switch this feature on for themselves. Cargo builds the core once for a whole program, so a program that uses them can reach

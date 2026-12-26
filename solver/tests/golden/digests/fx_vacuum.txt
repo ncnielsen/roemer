@@ -1,5 +1,5 @@
 # golden digests of case fx_vacuum (solver/tests/golden/mod.rs); summary lines are not compared
-output fe1f03269deb29a66fdc99274e52e9fd55cb434aae123062ad81acceee195c1c
+output 81ba5b8947fa95775f6e6700c9907aacbe0f5824230dafb77db719393aaff26e
 files e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 result completed
 # attr result = completed to t = 0.8

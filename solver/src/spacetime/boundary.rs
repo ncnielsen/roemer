@@ -105,7 +105,7 @@ pub fn in_band(ix: usize, iy: usize, iz: usize, n: usize, band: usize) -> bool {
 /// 4th-order one-sided (i = 0, n−1) and biased (i = 1, n−2) stencils.
 /// Requires `n ≥ 5`.
 #[inline]
-fn d1_axis(u: impl Fn(usize) -> f64, i: usize, n: usize, h: f64) -> f64 {
+pub(crate) fn d1_axis(u: impl Fn(usize) -> f64, i: usize, n: usize, h: f64) -> f64 {
     let c = 1.0 / (12.0 * h);
     if i == 0 {
         c * (-25.0 * u(0) + 48.0 * u(1) - 36.0 * u(2) + 16.0 * u(3) - 3.0 * u(4))

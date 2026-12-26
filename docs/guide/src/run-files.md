@@ -649,6 +649,7 @@ u₀ far away, ∂ₜu = −v (∂ᵣu + (u − u₀)/r).
 What to know:
 - With the default the lapse near the edge can drift in long runs, because the edge follows the interior's own rate. The plain condition's term (u − u₀)/r pulls every variable towards its value far away.
 - **Which of the two is better for black holes is not known.** If the edge matters to a result, compare both, and a box twice as large.
+- **Neither holds a star at rest whose edge is close:** at 2.6 times the star's radius its central density drifts by 0.4 to 2 % within t = 50, down with the default and up with the plain condition. Keep the edge well away from a star ([numbers](validation.md#star-near-the-edge)).
 - It works for black holes, boson and Proca stars and stars of fluid, on one grid and on refined levels, on the processor and the GPU (several cards, two computers and
   RAM expansion included; on cards tested in emulation only). The refined boxes take their edges from the next coarser level either way.
 - A periodic box has no edge and refuses the key; so do `cowling = true`, where the spacetime is not evolved, and `formulation = "gh"` and `"sgb"`, which have
