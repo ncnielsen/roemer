@@ -106,3 +106,20 @@ Reported: l = 3 holds 0.00 % (paper 0), l = 4 0.03 %.
 **The energy by characteristics from r = 60 (reported, 05:55):** l = 2 holds 1.016 of the published energy in the fine run and 1.010 in the coarse one, over the window of `tools/worldtube_rings.py` (57 before the peak to 50 after it), near the 1.009 of the line. With other windows it lies between 1.007 and 1.033 in the fine run; the wide one takes in the burst of the start data.
 So section 7 is to be read with care: its 1.032 came from a sphere at r = 40, and the same way from r = 60 gives 1.010 on a coarse grid. **The excess belongs mostly to the near spheres, not to the evolution.** The two grids are not the same, so this is a strong hint and not a proof.
 The higher modes stay noise: l = 4 holds 0.05, l = 8 0.31 (fine) and 1.27 (coarse); they fall with the grid.
+
+## 9. Unequal holes, mass ratio 1/2, blind: PASSED (26 December, 07:12, judged once)
+
+[results/half.txt](results/half.txt), by `tools/judge.py`. Nobody here had run this collision before; the criteria and the script were committed before the runs.
+
+| | Found | Criterion | |
+|---|---|---|---|
+| a energy, line through r = 40 to 60, over the published 4.33·10⁻⁴ | 0.994 | 0.97 to 1.03 | inside |
+| b irreducible mass of the final hole, t = 100 to 180 | 0.99783 to 0.99790, no output without a horizon | 0.99957 ± 0.003 | inside |
+| a with the coarse run | − 1.70 % | ≤ 3 % | resolved |
+| a with a parabola through all eight spheres | − 2.52 % | ≤ 3 % | resolved, but only just |
+| a with 48 rings instead of 96 | + 0.08 % | ≤ 3 % | resolved |
+
+Reported: **l = 3 holds 1.33 % of the energy, the paper 1.28 %** (predicted 1.0 to 1.6); l = 4 0.08 %. The line through r = 25 to 45 gives 1.028.
+
+**What stays weak:** the final mass lies 0.0017 below the published one, more than half of what the criterion allows and four times the radiated energy; for the equal holes it was 0.0006. The two levels of the horizon agree (0.99786), so it is not the reading. Not explained.
+Together with section 8: both collisions pass.
