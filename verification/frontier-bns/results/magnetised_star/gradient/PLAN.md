@@ -48,3 +48,33 @@ The processor's runs of the blind star with both edges. Of the files here, only 
 Each run once; none is repeated with other settings. A run ended from outside goes on from its checkpoint. A run that stops with an error or a value that is not finite fails its part. No criterion is moved. If one is missed, the cause is looked for before the edge is proposed as the default.
 
 A pass does not cover: matter flowing out through the edge, a merger, several cards, neutrinos.
+
+---
+
+# Results, 26 December 2026
+
+Six runs on the RTX 4090, each once, each to its end. Judged by `tools/judge_gradient.py` as committed; its words are in [`results/card.txt`](results/card.txt) and [`results/binary.txt`](results/binary.txt).
+
+| Part | Verdict |
+|---|---|
+| **Card** | **met**, all three criteria. But on two levels today's edge does not show the fault either (at most 2.2·10⁻⁹), so that pair says nothing about its cure |
+| **Binary** | **missed**: 1 and 2 are met, **3 is missed** in all four quantities |
+
+![The field outside the star; the difference of the binaries](results/gradient_edge.png)
+
+**Card.** On one level today's edge leaves a field outside the star that reaches **0.59 of the star's own magnetic energy** by t = 560; the new edge leaves 1.4·10⁻¹⁶. Card and processor agree in E_mag to 9·10⁻¹¹.
+**Binary.** The new edge leaves nothing beyond 96, today's 7·10⁻¹³ of the energy. Inside, the two runs differ by more than allowed:
+
+| | largest difference | allowed |
+|---|---|---|
+| E_mag | 2.2·10⁻³ | 10⁻⁴ |
+| B_max | 4.6·10⁻³ | 10⁻³ |
+| rest mass | 9.3·10⁻⁶ | 10⁻⁶ |
+| largest density | 1.8·10⁻⁴ | 10⁻⁴ |
+
+**When they part** (read afterwards). Up to t = 200 the four quantities are the same to the last bit. At t = 208, when the first trace of the edge arrives, E_mag and B_max differ in the last digit (10⁻¹⁵); at 240 by 10⁻¹⁰, at 320 by 10⁻⁶, near 1000 by 10⁻⁴ and at the end by some 10⁻³. The field beyond 96 then holds less than 10⁻²⁰ of the energy (t = 240).
+So a difference in the last digit grows by twelve powers of ten. Whether *any* last-digit difference grows like that in this binary, or only one that the edge makes, **is not known**: there is no pair of runs with the same edge to compare with. The plan should have had one, as its third criterion cannot be read without it.
+
+**Predictions.** Right: `gradient` on one level, card against processor, `extrapolate` on two levels being later and less, the field beyond 96. Wrong: `extrapolate` on one level (0.59 instead of 1.5·10⁻²); `gradient` on two levels (2.0·10⁻⁹ instead of below 10⁻¹², the same as today's edge there, so it does not come from the edge condition); the binary inside (10⁻³ instead of 10⁻⁶).
+
+**What follows.** By the stopping rule the new edge is **not proposed as the default** now. It stays an option, and for a star near the edge on one level it is the right one. What would settle it: the binary with today's edge once more, its start changed in the last digit (3 hours on the card), with the rule fixed before: the edges' difference counts as harmless if it is at most three times that pair's. The plan of it is not made here; it needs a word from the Author.

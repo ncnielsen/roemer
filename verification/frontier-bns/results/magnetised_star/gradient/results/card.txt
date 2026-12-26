@@ -1,0 +1,16 @@
+star_one_gradient: ends at t = 560.0
+met      star_one_gradient to t = 560
+star_two_gradient: ends at t = 560.0
+met      star_two_gradient to t = 560
+star_one_extrapolate: ends at t = 560.0
+star_two_extrapolate: ends at t = 560.0
+one level, extrapolate: energy outside / E_mag(0): 0: 0.0e+00, 80: 9.4e-09, 160: 1.0e-07, 240: 4.6e-06, 320: 2.6e-05, 400: 6.2e-05, 480: 2.1e-03, 560: 5.9e-01
+         one level: the fault shows with extrapolate (at most 5.9e-01)
+one level, gradient: energy outside / E_mag(0): 0: 0.0e+00, 80: 9.1e-23, 160: 7.5e-20, 240: 5.2e-18, 320: 2.3e-17, 400: 4.4e-17, 480: 9.0e-17, 560: 1.4e-16
+met      one level, gradient: at most 1.4e-16 outside (< 1e-6)
+two levels, extrapolate: energy outside / E_mag(0): 0: 0.0e+00, 80: 6.3e-11, 160: 1.9e-10, 240: 4.5e-10, 320: 7.8e-10, 400: 1.2e-09, 480: 1.7e-09, 560: 2.2e-09
+         two levels: the fault does NOT show, so this pair tells nothing about it with extrapolate (at most 2.2e-09)
+two levels, gradient: energy outside / E_mag(0): 0: 0.0e+00, 80: 1.8e-11, 160: 1.2e-10, 240: 3.4e-10, 320: 6.4e-10, 400: 1.1e-09, 480: 1.5e-09, 560: 2.0e-09
+met      two levels, gradient: at most 2.0e-09 outside (< 1e-6)
+met      card against processor, E_mag at 281 times: at most 9.1e-11 (< 1e-6)
+PASS

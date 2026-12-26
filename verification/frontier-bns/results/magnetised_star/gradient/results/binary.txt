@@ -1,0 +1,32 @@
+binary_gradient: ends at t = 1600.0
+met      binary_gradient to t = 1600
+binary_extrapolate: ends at t = 1600.0
+met      binary_extrapolate to t = 1600
+  t =      0: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 0.0e+00
+  t =     80: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 0.0e+00
+  t =    160: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 3.4e-26
+  t =    240: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 7.9e-21
+  t =    320: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 3.7e-18
+  t =    400: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 1.3e-16
+  t =    480: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 1.3e-15
+  t =    560: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 6.6e-15
+  t =    640: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 2.2e-14
+  t =    720: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 5.0e-14
+  t =    800: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 9.2e-14
+  t =    880: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 1.4e-13
+  t =    960: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 2.0e-13
+  t =   1040: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 2.5e-13
+  t =   1120: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 3.0e-13
+  t =   1200: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 3.5e-13
+  t =   1280: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 4.1e-13
+  t =   1360: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 4.8e-13
+  t =   1440: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 5.5e-13
+  t =   1520: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 6.3e-13
+  t =   1600: energy beyond 96 / E_mag(0): gradient 0.0e+00, extrapolate 7.1e-13
+met      gradient has nowhere more than extrapolate or 1e-12
+         compared up to t = 1600 (until extrapolate has 1e-6 at the edge)
+NOT MET  E_mag: the two differ by at most 2.2e-03 (< 1e-04)
+NOT MET  B_max: the two differ by at most 4.6e-03 (< 1e-03)
+NOT MET  rest_mass: the two differ by at most 9.3e-06 (< 1e-06)
+NOT MET  rho_max: the two differ by at most 1.8e-04 (< 1e-04)
+FAIL
