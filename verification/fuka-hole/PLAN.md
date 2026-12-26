@@ -53,3 +53,20 @@ One trial of the coarse file to t = 3.072, for the memory, the time a step takes
 ## 5. Later, not part of this plan
 
 A finest spacing of 0.012 on a 24 GB card, and 0.006 on larger ones, with the edge as here.
+
+## 6. The verdict of 26 December 2026, and a second reading
+
+**Failed** (`results/verdict-1.txt`): a met; b, c and the first two points of d missed, because the `horizon` observer found no horizon after t = 0 (coarse) and t = 3.072 (fine).
+The wave and H_rms of d were met, and all five runs reached t = 98.304.
+
+**The cause, as we take it, before any new run.** The observer searches on the finest level only, and that box reaches 0.768 from the centre. In this gauge a horizon grows in coordinate
+size while the slices settle: its mean radius was 0.542 at the start and 0.600 at t = 3.072 in the fine run. So it leaves the box. The plan should have asked for a wider level. That
+the software then writes "no horizon" without saying why is a fault of its own.
+
+**What is done.** The evolutions of coarse, filling-5 and fine again, by the same program, with the horizon read on level 7 (box to 1.536, spacing 0.048 and 0.032), and on levels 8 and 6 beside it: `runs-2/`.
+Nothing in the evolution changes. **Criteria as in section 3, word for word**, with a read on level 8 and b to d on level 7 at every output. `judge2.py` judges, once.
+
+**What is known now:** a, and the wave and H_rms of d, which will come out as before; and M_irr = 0.88200, J = 0.84000 at t = 3.072 in the fine run. The mass and spin after that have been seen by nobody.
+
+**Prediction.** The horizon is found on level 7 at every output. If it is not, the cause above is wrong or incomplete, and the check fails again.
+The first verdict stays on record beside the second.
