@@ -241,6 +241,10 @@ pub fn inputs(rf: &RunFile) -> Result<Vec<Input>, String> {
         };
         out.push(Input { path: l.file.clone(), bytes, sha256: hex(&digest), lorene_gamma_k: gamma_k });
     }
+    if let Some(h) = crate::initial_data::fuka_hole::HoleSpec::of(rf) {
+        let (digest, bytes) = sha256_file(std::path::Path::new(&h.file)).map_err(|e| format!("{}: {e}", h.file))?;
+        out.push(Input { path: h.file, bytes, sha256: hex(&digest), lorene_gamma_k: None });
+    }
     // a tabulated equation of state (0.10): its table
     let fuka_eos = rf.initial_data.imported().and_then(|l| l.fuka).and_then(|f| f.eos);
     let eos = match &rf.initial_data {

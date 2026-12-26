@@ -12,7 +12,7 @@ rust-version.workspace = true
 keywords.workspace = true
 categories.workspace = true
 # these tests read files of the core crate's tests, which are not beside it when published
-exclude = ["tests/golden_gpu.rs", "tests/golden_cards.rs", "tests/golden_computers.rs", "tests/run_files_on_both_devices.rs"]
+exclude = ["tests/golden_gpu.rs", "tests/golden_cards.rs", "tests/golden_computers.rs", "tests/run_files_on_both_devices.rs", "tests/fuka_hole_on_the_card.rs"]
 
 [dependencies]
 rayon = "1"
@@ -22,6 +22,8 @@ libloading = { version = "0.8", optional = true }
 
 [dev-dependencies]
 numerical-relativity-gpu = { path = ".", features = ["internals"] }
+# the tables of run files in an extension (examples/stationary_trumpet.rs)
+toml = "0.8"
 
 [features]
 # as the core crate's: the modules and items that carry no promise

@@ -48,7 +48,7 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 # puncture_points = 17   # each puncture also tags a box of this many points (default: the chains' points)
 
 [initial_data]
-kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data), "lorene" or "fuka" (imported), "boson_star" or "proca_star", "curvature_perturbation", "curvature_bump" or "flrw" (cosmology), below
+kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data), "lorene", "fuka" or "fuka_hole" (imported), "boson_star" or "proca_star", "curvature_perturbation", "curvature_bump" or "flrw" (cosmology), below
 solver = "finite-difference"       # Bowen–York only: or "spectral" (one or two punctures, solved to round-off)
 # n_a = 40                         # spectral only: collocation points in A, B and φ (defaults 40, 40, 16; at most 64)
 # n_b = 40
@@ -64,7 +64,7 @@ lapse = "1+log"          # "1+log", "harmonic", "frozen"
 shift = "gamma-driver"   # "gamma-driver", "harmonic", "frozen"
 eta = 2.0
 initial = "pre-collapsed"    # or "one" (the default here); "from-data": the data's own lapse and shift
-                             # (xcts, lorene, fuka; the default there)
+                             # (xcts, lorene, fuka, fuka_hole; the default there)
 
 [evolution]
 t_end = 40.0
@@ -433,6 +433,22 @@ gamma_th = 1.8
 [fluid.atmosphere]
 rho_atm = 1e-11
 ```
+
+**A black hole from FUKA** (`kind = "fuka_hole"`): one hole at the origin, spinning about z, evaluated at the run's points by `fuka-export`
+(`roemer fuka-points` writes them). FUKA has no data inside the horizon; the inside is filled smoothly. Tested with
+synthetic values so far, not yet with FUKA's own. See [A single black hole](fuka.md#a-single-black-hole).
+
+```toml
+[initial_data]
+kind = "fuka_hole"
+file = "hole.values"       # written by fuka-export at the points of `roemer fuka-points`
+horizon_radius = 0.541624  # the radius of FUKA's excision sphere
+mass = 1.0                 # optional: the Christodoulou mass the file must have
+spin = 0.84                # optional: the dimensionless spin the file must have
+filling_order = 6          # derivatives at the horizon that the filling continues, 2 to 7 (default 6)
+```
+
+The boxes are fixed (no `[grid.adaptive]`), and the finest must hold the horizon.
 
 **The formulation:** `[evolution] formulation` = `"z4c"` (default), `"ccz4"`, `"z4cc"` or `"bssn"`, as in the
 [benchmarks](benchmarks.md), with the constraint damping `[evolution.damping] kappa1` (0.02) and `kappa2` (0). BSSN is

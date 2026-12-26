@@ -4,7 +4,7 @@
 //! run files written here that use every gauge combination (lapse × shift, the formulations with damping, an `eta`
 //! given with a shift that has none, the shift-weighted dissipation, the pre-collapsed lapse); for those it also
 //! holds the version-1 strings, since the corpus has few gauges other than the default. Before cleanup B7 (one
-//! `FluidOptions`) run files of a star with the fluid's option combinations were added the same way (`fluid:*`).
+//! `FluidOptions`) run files of a star with the fluid's option combinations were added the same way (`fluid:*`), and with `kind = "fuka_hole"` those of a black hole from FUKA (`fuka_hole:*`).
 //! Re-recorded once on purpose (0.10, `[fluid] prolongation = "mc"` the default of refined fluid runs, Breaking):
 //! the refined star files without the key and the `fluid:*` files (two levels) now name `prolongation = "mc"`; with
 //! the prolongation set to minmod every one of them gave the recorded hash before (checked when re-recording).
@@ -112,6 +112,20 @@ fn fluids() -> Vec<(String, String)> {
     out
 }
 
+/// A black hole from FUKA (`kind = "fuka_hole"`): the keys left out and all given, with each initial gauge.
+fn holes() -> Vec<(String, RunFile)> {
+    let file = |id: &str, gauge: &str| {
+        let text = format!("format = 3\n[grid]\nspacing = 0.1\npoints = 33\nlevels = 2\n[initial_data]\nkind = \"fuka_hole\"\nfile = \"hole.values\"\nhorizon_radius = 0.541624\n{id}{gauge}[evolution]\nt_end = 1.0\n");
+        numerical_relativity::run::runfile::parse(&text).unwrap()
+    };
+    let all = "mass = 1.0\nspin = 0.84\nfilling_order = 3\n";
+    let mut out = vec![("fuka_hole:defaults".into(), file("", "")), ("fuka_hole:every-key".into(), file(all, ""))];
+    for g in ["from-data", "one", "pre-collapsed"] {
+        out.push((format!("fuka_hole:gauge-{g}"), file("", &format!("[gauge]\ninitial = \"{g}\"\n"))));
+    }
+    out
+}
+
 fn fluid_file(name: &str, fl: &str) -> RunFile {
     let mut text = STAR.to_string();
     if name == "fluid:cowling" {
@@ -174,6 +188,11 @@ fn current() -> Vec<(String, String)> {
                 println!("{name}: skipped, its data are not in the repository ({e})");
                 continue;
             }
+            // its start belongs to a program of its own (gpu/examples/stationary_trumpet.rs)
+            Err(e) if e.contains("kind = \"stationary_trumpet\": not a kind") => {
+                println!("{name}: skipped, read by a program of its own ({e})");
+                continue;
+            }
             Err(e) => panic!("{name}: {e}"),
         };
         out.push((name, line(&rf, false)));
@@ -184,6 +203,7 @@ fn current() -> Vec<(String, String)> {
     for (name, fl) in fluids() {
         out.push((name.clone(), line(&fluid_file(&name, &fl), true)));
     }
+    out.extend(holes().iter().map(|(name, rf)| (name.clone(), line(rf, false))));
     out
 }
 
@@ -212,6 +232,6 @@ fn identity_v2_is_unchanged_for_every_run_file_and_gauge() {
     assert!(changed.is_empty(), "the identity changed for:\n{}", changed.join("\n"));
     assert!(missing.is_empty(), "entries without a record (record with ROEMER_GOLDEN_RECORD=1):\n{}", missing.join("\n"));
     for (n, _) in &table {
-        assert!(n.starts_with("gauge:") || n.starts_with("fluid:") || root().join(n).exists(), "{n} is recorded but no longer exists: record again");
+        assert!(n.starts_with("gauge:") || n.starts_with("fluid:") || n.starts_with("fuka_hole:") || root().join(n).exists(), "{n} is recorded but no longer exists: record again");
     }
 }
