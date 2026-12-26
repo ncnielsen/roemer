@@ -104,3 +104,11 @@ at 0.75 and 1.0 until the finer runs are there.
 ## Fourth change, 08:58, for time only: the laptop is shared by many jobs and gives these runs less than one core
 Everything at 0.5 with a time axis, A3 and C3 are in `runs_larger_computer.txt`; here all evolving and fixed runs are made at 1.0 and 0.75, and A1 at 0.5 as far as time allows.
 No setting and no criterion changes.
+
+## Fifth change, 11:00: the laptop is free again
+The runs at 0.5 are made here after all: A3, C1, C2 with the lengths of the first change, B, and of A2 today and the candidate to t = 50 (four cells last, if time allows).
+C3 and A2 at 0.5 to t = 100 stay in `runs_larger_computer.txt`.
+
+## Sixth change, 12:22: the laptop is busy again
+A2 with four cells at 0.5 and C3 except for WENO-Z today and candidate go to the larger computer. A2 there to t = 100 at 0.5 is replaced by A2 at 0.375 to t = 50, which was added
+after the results at 0.5 had been seen: the candidate's drift did not fall from 0.75 to 0.5, and only a finer run can tell why. It is no criterion.

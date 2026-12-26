@@ -9,3 +9,6 @@ one-fixed 1.0 50
 points-fixed 1.0 50
 points-fixed 0.75 50
 rest-fixed 0.5 100
+cut-fixed 0.5 50
+one-fixed 0.5 50
+points-fixed 0.5 50

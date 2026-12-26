@@ -54,6 +54,20 @@ def main():
             # (ρ at the origin says nothing about a star that passes it)
             c = [f"{v[x]:+.2e} ({ratio(v[x], base[x]):.2f})" if x in v and not (k[0] == "moving" and x in ("drift", "oscillation")) else "" for x in cols]
             print(f"| {k[0]} | {k[1]} | {k[2]} | {NAME[way]} | " + " | ".join(c) + f" | {int(v.get('resets', 0))} | {v['seconds_per_step']:.2f} |")
+    print("\n## Misses of criteria 7 (rest mass), 8 (oscillation, constraints), 10 (resets), run by run")
+    for way in WAYS[1:]:
+        n = 0
+        for k in keys:
+            v, b = r.get((*k, way)), r.get((*k, "mean"))
+            if not v or not b:
+                continue
+            n += 1
+            bad = [f"mass {ratio(v['mass'], b['mass']):.2f}"] if abs(v["mass"]) > 1e-5 and ratio(v["mass"], b["mass"]) > 1.1 else []
+            bad += [f"{x} {ratio(v[x], b[x]):.2f}" for x in ("oscillation", "H", "M") if x in v and b.get(x) and ratio(v[x], b[x]) > 1.05 and not (k[0] == "moving" and x == "oscillation")]
+            bad += [f"resets {int(b['resets'])} -> {int(v['resets'])}"] if v.get("resets", 0) > b.get("resets", 0) else []
+            if bad:
+                print(f"{NAME[way]}: {k[0]} {k[2]} {k[1]}: " + ", ".join(bad))
+        print(f"{NAME[way]}: {n} runs judged")
     print("\n## Order of the drift (<rho> for the moving star) between two spacings")
     for c, sch in sorted({(k[0], k[2]) for k in r}):
         q = "mean_density" if c == "moving" else "drift"
