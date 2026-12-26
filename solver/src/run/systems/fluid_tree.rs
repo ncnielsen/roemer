@@ -33,6 +33,7 @@ use crate::hydro::fluid_tree::FluidTree;
 use crate::analysis::horizon::{find_horizon, HorizonSettings};
 use crate::mesh::refinement_tree::FollowTarget;
 use crate::run::controller::Controller;
+use crate::run::horizon_marks::{look_at, ReadFrom};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
@@ -514,6 +515,7 @@ impl Observer for FluidTreeObserver {
                 let r0 = if hr > 0.0 { hr } else { key_f64(o, "r0", 1.0) };
                 match find_horizon(&nd.grid, local, r0, &hs) {
                     Some(h) => {
+                        look_at(cx, &h, &ReadFrom { level: l + 1, finest: ft.tree.levels.len(), spacing: nd.grid.h() });
                         cx.shared.horizon_r[i] = h.mean_radius;
                         let c = h.centroid();
                         cx.shared.horizon_centre[i] = std::array::from_fn(|a| nd.origin[a] + c[a]);

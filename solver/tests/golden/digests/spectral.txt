@@ -1,7 +1,7 @@
 # golden digests of case spectral (solver/tests/golden/mod.rs); summary lines are not compared
-output a54143e69c0d8b27a62845a4b828790b4a2fed3ec73ddd1ac5d76907aad14879
+output df7096b5f5afaed03bac3f04627140887d51a147c3bdf5f1a7b8e47df5b1549f
 files e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 result completed
 # attr result = completed to t = 0.4
 # series constraints: 3 rows x 3 columns; last row (first 6) 4.000000e-1 1.304539e0 5.277854e-2
-# series track: 3 rows x 7 columns; last row (first 6) 4.000000e-1 1.049982e0 5.163536e-2 5.003795e-2 -9.498067e-1 4.830459e-2
+# series track: 3 rows x 7 columns; last row (first 6) 4.000000e-1 1.049992e0 5.117546e-2 5.002858e-2 -9.498459e-1 4.876961e-2

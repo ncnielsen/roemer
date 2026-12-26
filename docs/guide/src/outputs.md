@@ -60,6 +60,19 @@ A few points at a puncture are normal. Many points, or any in a spacetime withou
 equations from the first time given. `roemer testbed` writes the
 same line to its provenance file.
 
+## Horizons to be careful with: the attributes `<series>_too_coarse` and `<series>_large_expansion`
+
+A `horizon` observer writes every surface it finds. Two attributes, each named after the observer's series, count the rows that need care, and the log says each
+once when it first happens:
+
+- **`horizon_too_coarse`:** the mean radius has fewer than 5 cells of the level the surface was read from. The mass can then be wrong by some per cent.
+- **`horizon_large_expansion`:** the expansion, which vanishes on a horizon, is still large on the surface: its largest value (the column `residual`) times 2 M_irr is
+  above 0.1. Do not rely on that row's mass and spin.
+
+Each holds the rule, the number of rows, the first and the last time, and the worst value with its time. To find the rows themselves, apply the rule to the columns
+`mean_radius`, `residual` and `M_irr`. An output without these attributes has no such row. [Apparent horizons](black-holes.md#apparent-horizons) says what the
+limits rest on.
+
 ## The time step of a universe: the `background_error` attribute
 
 Only in a cosmological run whose time steps do not follow the expansion: when a homogeneous universe stepped as the run passes a

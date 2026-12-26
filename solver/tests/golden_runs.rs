@@ -22,13 +22,14 @@ fn straight(name: &str) {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Resume the fixture of `name` and compare with the straight run's recorded digest (recording: write the fixture
+/// Resume the fixture of `name` and compare with the straight run's recorded digest, or with its own ([`digests_of_fixture`]) (recording: write the fixture
 /// from a run stopped at the case's fixture step).
 fn resumed(name: &str) {
     let c = the_case(name);
     let step = c.fixture.expect("a fixture case");
     let dir = scratch(&format!("{name}_fixture"));
-    if recording() {
+    let digests = digests_of_fixture(name);
+    if recording() && digests == name {
         let d = run_case(&c, &dir, &RunOptions::default(), false, Some(step));
         assert_eq!(d.result, "completed", "{name}: stopping at step {step}");
         std::fs::create_dir_all(fixtures_dir()).unwrap();
@@ -37,9 +38,12 @@ fn resumed(name: &str) {
     } else {
         let d = resume_fixture(&c, &dir, &RunOptions::default(), false);
         println!("{name} resumed from its fixture: {}\n  {}", d.result, d.summary.join("\n  "));
-        let (output, _, result) = recorded(name);
-        assert_eq!(d.result, result, "{name}: the resumed run's outcome differs from the straight run's");
-        assert_eq!(d.output, output, "{name}: the run resumed from the fixture differs from the straight run");
+        if recording() {
+            record(&digests, &d);
+        }
+        let (output, _, result) = recorded(&digests);
+        assert_eq!(d.result, result, "{name}: the resumed run's outcome differs from that of {digests}");
+        assert_eq!(d.output, output, "{name}: the run resumed from the fixture differs from {digests}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

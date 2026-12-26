@@ -928,7 +928,7 @@ impl BlockedTree {
         Ok(())
     }
 
-    /// The shift at the points that `r.try_track` reads for each of `points`, into `r`.
+    /// The shift at the points that `r.shift_at` reads for each of `points`, into `r`.
     pub fn download_shift_near(&mut self, r: &mut RefinedTree, points: &[[f64; 3]]) -> Result<(), String> {
         // in emulation, everything else is NaN: the run must not read it
         #[cfg(all(feature = "emulate", not(feature = "hip")))]

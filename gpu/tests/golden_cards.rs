@@ -161,6 +161,34 @@ fn from_three_cards_to_the_processor_two_and_one() {
     in_legs("b", &[&cards(3), "kind = \"cpu\"", &cards(2), &cards(1)]);
 }
 
+/// The path of the holes and every other result of a run whose boxes follow them, compared with the processor's own run (not with a
+/// recorded digest): on one card, on two, and with a checkpoint after every step on another device.
+#[test]
+fn the_path_of_a_hole_is_the_processors() {
+    if !present(3) {
+        return;
+    }
+    let dir = scratch("cards_path");
+    for name in ["chains_common", "adaptive", "spectral", "fx_vacuum"] {
+        let on = |tag: &str, legs: &[&str]| {
+            let out = dir.join(format!("{name}_{tag}"));
+            let mut result = String::new();
+            for (k, device) in legs.iter().enumerate() {
+                let last = k + 1 == legs.len();
+                result = run(name, &out, device, (!last).then_some(k + 1)).0;
+                assert_eq!(result, "completed", "{name}, leg {k} of {tag}");
+            }
+            digest_dir(&out, name, &result, &[])
+        };
+        let processor = on("processor", &["kind = \"cpu\""]);
+        assert!(processor.summary.iter().any(|l| l.starts_with("series track")), "{name}");
+        assert_eq!(on("one", &["kind = \"gpu\""]), processor, "{name}: one card");
+        assert_eq!(on("two", &[&two_alike()]), processor, "{name}: two cards");
+        assert_eq!(on("legs", &["kind = \"cpu\"", &cards(2), "kind = \"gpu\"", "kind = \"cpu\""]), processor, "{name}: in legs");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// C1-d: a cosmological run stopped on two cards goes on on three, one and the processor.
 #[test]
 fn a_universe_from_two_cards_to_three_one_and_the_processor() {
@@ -196,7 +224,8 @@ fn a_processors_checkpoint_on_two_cards() {
     spread(name, &log, 2);
     assert!(log.iter().any(|l| l.contains("resuming")), "{log:?}");
     let d = digest_dir(&dir, name, &result, &RESUME_ONLY_ATTRS);
-    assert_eq!((d.output, d.result), (recorded(name).0, recorded(name).2));
+    let (output, _, expected) = recorded(&digests_of_fixture(name));
+    assert_eq!((d.output, d.result), (output, expected));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -376,7 +405,8 @@ fn time_histories_only_for_checkpoints() {
         println!("{asked:?}");
         let count = |what| asked.iter().filter(|a| **a == what).count();
         assert_eq!((count("history"), count("everything"), count("whole shift")), (histories, 0, 0));
-        assert_eq!(count("shift"), count("step"));
+        // (around the punctures, at the start and at the end of every step)
+        assert_eq!(count("shift"), 2 * count("step"));
         assert!(count("state") > 0);
     }
     is_the_recorded(name, &dir, "completed");

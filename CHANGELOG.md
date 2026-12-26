@@ -12,6 +12,22 @@ All notable changes are recorded here. The format follows
     self-interacting stars (tested to `lambda` = 10⁴). Every star is solved a second time with twice the step and returned only if frequency, mass and boson number agree to 10⁻⁵.
   - *Proca stars:* the search for the frequency goes on past false solutions, and the nodes and the virial relation are checked. `frequency` below 0.814 is refused; 0.8 gave a star of frequency 0.90.
   - *What changes:* the stars that were right are the same to the last bit. Refused now are mini stars of a central amplitude near 0.6 with the default step (use a smaller `dr`), and a step above 0.05 in the library.
+- **The tracked path of a black hole no longer runs ahead of the hole.** Each step of the coarsest level took the shift from its end at the place of its beginning, which is first order in time.
+  It now takes the mean of the shift at its start and at its end, second order (measured: 2.00, before 0.9), on the processor, on cards and on two computers alike.
+  - *How far ahead:* in steady motion by the way the hole covers in about one step of the coarsest level. In a head-on collision with a coarsest step of 0.6 that was 0.015 at t = 18 and 0.030 at t = 30. In a test with a hole of
+    momentum 0.3 and a step of 0.4 the path was 0.027 ahead of the smallest χ and is now within 0.004 of it.
+  - *What changes:* every run with punctures: `track`, what is read from it (distances, phases), where boxes that follow holes sit, and the place where the search for a horizon starts. Evolved fields and waves change
+    only through the places of the boxes. Runs of neutron, boson and Proca stars and with `formulation = "gh"` or `"sgb"` find their positions in other ways and stay the same to the last bit.
+  - *What to do with older runs:* read a path from `track` as that of about one coarsest step later. Its shape is right to that extent; repeat a run only if its paths or phases are needed more precisely than that.
+    A checkpoint of an older version resumes and goes on with the new rule from the old place.
+  - *Library:* `RefinedTree::shift_at` before a step and `RefinedTree::track_from` after it (the same for `Refined`); `track` with one state alone stays first order.
+- **A horizon read on too coarse a grid is reported with a warning.** With 2.7 cells to its radius a horizon's mass came out 0.6 to 2 % too small, and nothing said so.
+  - *While running:* the log warns once per `horizon` observer when the mean radius has fewer than 5 cells of the level it is read from, with the level, the cells and what to do; and when the surface keeps a large
+    expansion (its largest value times 2 M_irr above 0.1). The rows are written as before. The attributes `<series>_too_coarse` and `<series>_large_expansion` of the output count them, with the first, the last and the worst.
+  - *Before:* `roemer check` warns of a `horizon` observer whose `level` is too coarse for the hole's mass (an estimate).
+  - *What changes:* no value; only the new attributes. On known horizons the mass is wrong by up to 9 % with 2.7 cells, 0.05 to 0.8 % with 5.3 and at most 0.05 % with 8; the larger ones are for a spin of 0.9.
+  - *What to do with older runs:* divide `mean_radius` by the spacing of the observer's level. Below 5, read the masses with that error in mind.
+  - *Library:* `Horizon::cells`, `Horizon::scaled_expansion`, `Horizon::keeps_expansion`, and `Shared::notes` for an observer's lines in the log.
 - **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
 
 ### Changed

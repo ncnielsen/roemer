@@ -14,6 +14,7 @@ use crate::run::checkpoint::{Checkpoint, Section};
 use crate::hydro::fluid3d::FluidZ4c;
 use crate::analysis::horizon::{find_horizon, HorizonSettings};
 use crate::run::controller::Controller;
+use crate::run::horizon_marks::{look_at, ReadFrom};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
@@ -198,6 +199,7 @@ impl Observer for StarObserver {
                 let r0 = if hr > 0.0 { hr } else { key_f64(o, "r0", 1.0) };
                 match find_horizon(&fz.grid, [0.0; 3], r0, &hs) {
                     Some(h) => {
+                        look_at(cx, &h, &ReadFrom { level: 1, finest: 1, spacing: fz.grid.h() });
                         cx.shared.horizon_r[i] = h.mean_radius;
                         vec![t, h.irreducible_mass, h.mean_radius, h.max_expansion, fz.fluid.rest_mass_outside(h.mean_radius)]
                     }

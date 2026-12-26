@@ -27,7 +27,7 @@ pub mod adaptive;
 pub use adaptive::{RefineCriterion, PunctureTags, RefinementTagger, RegridReport, RegridSettings};
 
 use crate::spacetime::matter::Matter;
-use crate::mesh::refinement::Refined;
+use crate::mesh::refinement::{mean_step, predicted, Refined};
 use crate::analysis::sphere::interpolate;
 use crate::spacetime::z4c::Z4cParams;
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
@@ -373,8 +373,39 @@ impl RefinedTree {
         self.t += dt;
     }
 
-    /// Advance a puncture by `dt` along dx/dt = −β, β interpolated on the finest box containing it. Panics if
-    /// `x` lies outside every box ([`RefinedTree::try_track`] returns None instead).
+    /// The shift β^i at `x`, interpolated on the finest box containing it; None if `x` lies outside every box.
+    pub fn shift_at(&self, x: [f64; 3]) -> Option<[f64; 3]> {
+        use crate::spacetime::z4c::Z_BETA;
+        self.levels.iter().rev().flatten().find_map(|node| {
+            let g = &node.grid;
+            let local: [f64; 3] = std::array::from_fn(|a| x[a] - node.origin[a]);
+            let st = g.raw().len() / g.n().pow(3);
+            let b: Option<Vec<f64>> = (0..3).map(|k| interpolate(g.raw(), g.n(), g.h(), st, Z_BETA + k, local).ok()).collect();
+            b.map(|b| [b[0], b[1], b[2]])
+        })
+    }
+
+    /// Move a puncture over the step of `dt` that this tree has just taken, along dx/dt = −β, second order in time: with the mean of
+    /// the shift at the step's start (`start`, which [`RefinedTree::shift_at`] gave at `x` before the step) and at its end, at the
+    /// place where `start` alone would take it. None if that place lies outside every box.
+    ///
+    /// ```no_run
+    /// # fn go(tree: &mut numerical_relativity::mesh::refinement_tree::RefinedTree, mut x: [f64; 3], dt: f64) -> Option<()> {
+    /// # let params = numerical_relativity::spacetime::z4c::Z4cParams::default();
+    /// let start = tree.shift_at(x)?;
+    /// tree.step(dt, &params, 0.1);
+    /// x = tree.track_from(x, start, dt)?;
+    /// # Some(())
+    /// # }
+    /// ```
+    pub fn track_from(&self, x: [f64; 3], start: [f64; 3], dt: f64) -> Option<[f64; 3]> {
+        let end = self.shift_at(predicted(x, start, dt))?;
+        Some(mean_step(x, start, end, dt))
+    }
+
+    /// Move a puncture by `dt` along dx/dt = −β with this state's shift alone, interpolated on the finest box containing it: first
+    /// order in time. [`RefinedTree::track_from`] is second order. Panics if `x` lies outside every box
+    /// ([`RefinedTree::try_track`] returns None instead).
     pub fn track(&self, x: [f64; 3], dt: f64) -> [f64; 3] {
         self.try_track(x, dt).unwrap_or_else(|| panic!("puncture at {x:?} outside every box"))
     }
@@ -383,22 +414,10 @@ impl RefinedTree {
     /// far away).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn try_track(&self, x: [f64; 3], dt: f64) -> Option<[f64; 3]> {
-        use crate::spacetime::z4c::Z_BETA;
-        for level in self.levels.iter().rev() {
-            for node in level {
-                let g = &node.grid;
-                let local: [f64; 3] = std::array::from_fn(|a| x[a] - node.origin[a]);
-                let st = g.raw().len() / g.n().pow(3);
-                let b: Option<Vec<f64>> = (0..3).map(|k| interpolate(g.raw(), g.n(), g.h(), st, Z_BETA + k, local).ok()).collect();
-                if let Some(b) = b {
-                    return Some([x[0] - b[0] * dt, x[1] - b[1] * dt, x[2] - b[2] * dt]);
-                }
-            }
-        }
-        None
+        self.shift_at(x).map(|b| predicted(x, b, dt))
     }
 
-    /// The points [`RefinedTree::try_track`] reads for `x`: (level, box, first point of 4 on each axis).
+    /// The points [`RefinedTree::shift_at`] reads for `x`: (level, box, first point of 4 on each axis).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn stencil_at(&self, x: [f64; 3]) -> Option<(usize, usize, [usize; 3])> {
         let boxes = self.levels.iter().enumerate().rev().flat_map(|(l, level)| level.iter().enumerate().map(move |(i, b)| (l, i, b)));
