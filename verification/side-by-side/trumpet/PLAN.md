@@ -69,3 +69,11 @@ The Toolkit can test this by a setting too: `Carpet::prolongation_order_space` i
 Added rule: **the interpolation in space is the cause, in their code,** if from 4M to 20M at t = 21M the error with 5th order is at most a third of that with 3rd order at M/21.3.
 The rules of section 4 for *the method's* and *ours* are applied to T1c and T2c, which join their boxes as Roemer does; T1 and T2 are shown beside them.
 **Predictions, new:** the interpolation is the cause; T2c leaves at least half of Roemer's error; T3 changes less than a third.
+
+## 7. Changes before any run, 26 December, 07:00
+Roemer with six points at the joins keeps 0.89 of the slow error on the coarse grid: **the cubic is not the main cause there** (its limit, set before that run, was 0.75). So the order changes again, the telling runs first:
+
+1. **T1c** (M/10.7, 3rd order), the nearest to Roemer; 2. **T1** (M/10.7, 5th); 3. **T3** (M/10.7, 5th, equal steps on all levels); 4. **T2c** (M/21.3, 3rd), which the rules *the method's* and *ours* need. About 10 hours. **T2** only if T1 and T1c differ by more than a quarter.
+
+The rule for the interpolation is read at M/10.7 instead: the cause if T1 has at most a third of the error of T1c.
+**Prediction, corrected:** T1 keeps more than 0.75 of T1c.
