@@ -53,6 +53,12 @@ All notable changes are recorded here. The format follows
   - *What to do with older runs:* empty rows after a horizon had been found do not mean that it was gone. If the last radius times 1.3 plus three cells is more than the box's half-width, that is the reason: repeat the run,
     continue it from a checkpoint that was kept, or give the observer a coarser `level`.
   - *Library:* `search_horizon`, `search_horizon_from` and `search_common_horizon` return the reason (`NoHorizon`) where `find_horizon` and the others return `None`.
+- **Breaking: a compact star from `kind = "xcts"` is the star asked for.** For a given density the equation for the conformal factor has two solutions, and for a compact star the solver returned the other one: with K = 100, Γ = 2 a
+  star of central density 3.4e-3 had a rest mass of 1.518 in place of 1.797, and one of 7.993e-3 had 0.597 in place of 1.535. The constraints held, the run ended with "completed", and the star was not in equilibrium.
+  - *Now:* the density is handed over as ψ⁸ρ with the star's own ψ, for which there is one solution. The run stops before it begins if ψ differs from the star's by more than 2 % at any point.
+  - *What changes:* every run with an `xcts` star; stars that were right change by the truncation error of the solve. Black holes with `kind = "xcts"` stay the same.
+  - *What to do with older runs:* compare the rest mass at the start with that of `kind = "tov"` for the same star. Repeat the run if they differ, from about a central density of 3e-3 for K = 100, Γ = 2.
+  - *Library:* `TovMatter` gives the sources times ψ⁸ (`psi_power()` is 8).
 - **Breaking: with a nuclear table, cold matter is no longer deleted.** A cell whose energy τ was zero or below was taken for one without matter and set to the atmosphere, whatever its density. In a nuclear table bound
   matter has a negative specific energy, so cold matter at rest has a negative τ. In a test with a star at rest and a table whose energies lie 8.4 MeV per baryon lower (as for iron), 2.7 % of the star was gone after
   the first step and 3.4 % by t = 5. The rest-mass budget counted it under `tau_nonpositive`.

@@ -159,6 +159,31 @@ fn tov_star_reproduces_the_tov_solution() {
     assert!(of_psi > 1.8 && of_alpha > 1.8 && f2[0] < 3e-6 && f2[1] < 3e-6, "far-field boundary: {f1:?} → {f2:?}");
 }
 
+/// Compact stars too come out as the stars asked for (K = 100, Γ = 2): just above the central density of the largest mass (3.4e-3) and far
+/// beyond it (7.993e-3). With the physical density as the source the solver finds another solution of the same density, with 16 % and 61 % less
+/// rest mass.
+#[test]
+fn compact_stars_are_the_stars_asked_for() {
+    for (rho_c, points) in [(3.4e-3, 41), (7.993e-3, 41)] {
+        let tov = crate::hydro::fluid3d::Tov::solve(100.0, 2.0, rho_c);
+        let matter = TovMatter(&tov);
+        let h = 2.5 * tov.radius_isotropic / (points - 1) as f64;
+        let sol = solve(&XctsProblem { matter: Some(&matter), ..Default::default() }, &XctsGrid::new(points, h, [0.0; 3]), &XctsOptions::default()).unwrap();
+        // the rest mass ∫ρψ⁶ d³x of the star's density in the metric found, and the largest difference of ψ
+        let (mut mass, mut worst) = (0.0, 0.0f64);
+        for p in 0..points.pow(3) {
+            let (ix, iy, iz) = split(points, p);
+            let ((g, ..), q) = tov.at([coord(ix, points, h), coord(iy, points, h), coord(iz, points, h)]);
+            let psi = sol.at_index(p).psi;
+            mass += q[0] * psi.powi(6) * h.powi(3);
+            worst = worst.max((psi / g[0].powf(0.25) - 1.0).abs());
+        }
+        println!("rho_c = {rho_c}: rest mass {mass:.4}, of the star asked for {:.4}; ψ within {worst:.1e}; {} Newton iterations", tov.rest_mass, sol.newton_iterations);
+        assert!((mass / tov.rest_mass - 1.0).abs() < 0.01, "rest mass {mass}, not {}", tov.rest_mass);
+        assert!(worst < 5e-3, "ψ differs by {worst}");
+    }
+}
+
 /// Flat-space ADM-type data of one grid (constraints, angular momentum), at resolution n.
 fn z4c_from(sol: &XctsSolution) -> Z4cGrid {
     let mut g = Z4cGrid::new(sol.n, sol.h, Z4cBoundary::Sommerfeld);

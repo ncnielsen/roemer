@@ -73,7 +73,8 @@ is the lapse of maximal slicing, ∂_tK = 0, which comes with the data.
 
 Matter enters through the trait `XctsMatter`. It returns ρ, S and S_i at a position, optionally as
 ψ^p times the physical values (the conformally rescaled sources of some matter models). `TovMatter` is a
-TOV star. Boson stars and other fields implement the same trait.
+TOV star. It gives ψ⁸ρ and ψ⁸S with the star's own ψ. That matters: with the physical ρ the equation for ψ has two solutions, and for a compact star
+the solver finds the wrong one; with ψ⁸ρ there is one. A matter model of your own should do the same. Boson stars and other fields implement the same trait.
 
 ## In a run file
 
@@ -104,6 +105,8 @@ rho_c = 1.28e-3
 [fluid.atmosphere]
 rho_atm = 1e-10          # the atmosphere's density
 ```
+
+The run stops before it begins if the star found is not the one asked for (ψ more than 2 % from the TOV star's at any point).
 
 The run files use a flat conformal metric, K = 0, ∂_tK = 0 and ū = 0. For other free data, use the library.
 Black holes and a star together are not available yet. `roemer check` describes the data and the solver.
