@@ -115,6 +115,7 @@ kind = "cce_worldtube"
 every = 0.5
 radius = 8.0
 l_max = 4
+n_theta = 48
 centre = [0.0, 0.0, 0.0]
 [[observe]]
 kind = "fields"

@@ -131,9 +131,20 @@ impl Grid {
     /// A grid with `n_phi` ≥ 2 l_max + 1 points per ring (an even number keeps φ + π on the grid, so the aliasing of
     /// nonlinear products, m → m ± n_φ, keeps the parity of m).
     pub fn with_n_phi(l_max: usize, n_phi: usize) -> Self {
+        Self::with_points(l_max, l_max + 1, n_phi)
+    }
+
+    /// A grid of `n_theta` rings to read the modes up to `l_max` of data that hold higher ones too: with the l_max + 1 rings of
+    /// [`Self::new`] every order from l_max + 2 on is partly taken for a mode, with more rings only those above
+    /// 2 `n_theta` − 1 − l_max. 2 `n_theta` points per ring ([`Self::new`]'s for l_max + 1 rings).
+    pub fn with_rings(l_max: usize, n_theta: usize) -> Self {
+        Self::with_points(l_max, n_theta, if n_theta == l_max + 1 { 2 * l_max + 1 } else { 2 * n_theta })
+    }
+
+    fn with_points(l_max: usize, n_theta: usize, n_phi: usize) -> Self {
         assert!(l_max >= 2, "l_max ≥ 2");
+        assert!(n_theta > l_max, "n_theta ≥ l_max + 1");
         assert!(n_phi >= 2 * l_max + 1, "n_phi ≥ 2 l_max + 1");
-        let n_theta = l_max + 1;
         let (x, w) = crate::analysis::sphere::gauss_legendre(n_theta);
         // θ ascending from the north pole: cos θ descending
         let theta_rings: Vec<f64> = x.iter().rev().map(|c| c.acos()).collect();
@@ -437,6 +448,24 @@ mod tests {
     }
 
     /// The harmonics stay accurate at high l (orthonormality on the grid).
+    /// More rings read the same modes of data that hold nothing higher, and are not misled by orders that l_max + 1 rings
+    /// take for a mode; l_max + 1 rings are the grid of `new`.
+    #[test]
+    fn more_rings_read_the_modes_apart_from_higher_orders() {
+        let l_max = 8;
+        let read = |g: &Grid| {
+            let y = |l, m, i: usize| swsh(0, l, m, g.theta[i], g.phi[i]);
+            // orders 16 and 15 alias to 2 and 3 with 9 rings
+            g.forward(0, &(0..g.size()).map(|i| y(2, 0, i) + y(16, 0, i) + y(15, 0, i)).collect::<Vec<_>>())
+        };
+        let (few, enough) = (read(&Grid::with_rings(l_max, l_max + 1)), read(&Grid::with_rings(l_max, 24)));
+        let (two, three) = (mode_index(2, 0), mode_index(3, 0));
+        assert!((few[two].re - 1.0).abs() > 0.05 && few[three].re.abs() > 0.05, "{:?} {:?}", few[two], few[three]);
+        assert!(enough.iter().enumerate().all(|(k, a)| (*a - C64::real((k == two) as u8 as f64)).abs() < 1e-12));
+        let (new, same) = (Grid::new(l_max), Grid::with_rings(l_max, l_max + 1));
+        assert_eq!((new.theta, new.phi, new.weights), (same.theta, same.phi, same.weights));
+    }
+
     #[test]
     fn high_degree_harmonics_are_orthonormal() {
         let g = Grid::new(40);

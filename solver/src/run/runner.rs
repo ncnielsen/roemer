@@ -9,8 +9,8 @@
 //! | `adm` | `radius` (0.8 × the coarsest half-width, at most 4 cells from its face), `n_theta` (16) | t, M_ADM, J_z |
 //! | `horizon` | `puncture` (1-based) or `centre`, `level` (finest), `r0` (1.0), `l_max` (6); without `puncture`: the common horizon, searched once the punctures are within `max_separation` (3 total masses), and after a failed search only once their separation is below `retry_shrink` (0.9) times that of the failed search | t, M_irr, mean_radius, residual, J_x, J_y, J_z, M_H, chi, J_akv, lambda_akv, M_2, M_3, M_4, J_2, J_3, J_4 |
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
-//! | `psi4` | `radius` (0.8 × the coarsest half-width, at most 6 cells from its face), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
-//! | `waves` | `radii` (as `psi4`), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::analysis::waveforms`], each sphere on the finest level that holds it) |
+//! | `psi4` | `radius` (0.8 × the coarsest half-width, at most 6 cells from its face), `n_theta` (48) | t, abs_psi4_20, abs_psi4_22, E_rad |
+//! | `waves` | `radii` (as `psi4`), `l_max` (4), `n_theta` (48, or 2 l_max + 4 if that is more) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::analysis::waveforms`], each sphere on the finest level that holds it) |
 //! | `neutrinos` (stars with `[neutrinos]`) | leakage: —; M1: `radii` ([0.8 × the coarsest half-width]), `n_theta` (16) | leakage: t, L_nue, L_anue, L_nux (erg/s, emitted by the matter), N_nue, N_anue, N_nux (1/s), E_nue, E_anue, E_nux (mean energies, MeV); M1: t, then per radius r the same nine as `r<r>_L_nue` … (through the sphere) |
 //! | `fields` | `fields` (alpha, chi, K, H; + rho for stars; + nu_E, nu_flux_factor with M1), `levels` ("all"), `stride` (1), `precision` ("double"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView/VisIt: `<name>_<series>.xmf` and one HDF5 file per output ([`crate::analysis::fields_output`]); in `<name>.h5` the series t, blocks and `<series>_blocks` |
 //!
@@ -90,21 +90,24 @@ pub(crate) fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
 /// A row of a `waves` observer at time `t`: each sphere on the finest level whose first box holds it (centred like
 /// level 0, with the margin of Ψ₄ and of the interpolation, [`reach`]). Ψ₄ is taken from the vacuum Weyl tensor: for stars the spheres lie
 /// outside the matter (the atmosphere's contribution is negligible).
-pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, t: f64) -> Vec<f64> {
+pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, cx: &mut crate::run::observer::ObserveCx) -> Vec<f64> {
     let l_max = key_usize(o, "l_max", 4);
-    let nt = key_usize(o, "n_theta", 2 * l_max + 4);
+    let nt = crate::run::wave_marks::rings(cx, o.integer("n_theta"), crate::analysis::waveforms::default_rings(l_max), 2 * l_max + 4);
     let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
-    let mut row = vec![t];
+    let mut row = vec![cx.t];
+    let mut carried = Vec::new();
     for rad in wave_radii(o, r) {
         let l = reach::waves_level(r, rad);
         let c = &r.levels[l][0].grid;
         let w = weyl[l].get_or_insert_with(|| c.weyl_fields());
         let sphere = crate::analysis::sphere::SphereQuadrature::new(rad, nt);
         let psi4 = crate::analysis::psi4::sample_psi4(w, c.metric_fields(), c.n(), c.h(), &sphere);
-        for v in crate::analysis::waveforms::modes(&sphere, &psi4, l_max as i64) {
-            row.extend(v);
-        }
+        let modes = crate::analysis::waveforms::modes(&sphere, &psi4, l_max as i64);
+        carried.push(crate::run::wave_marks::carried(&sphere, &psi4, &modes));
+        row.extend(modes.iter().flatten());
     }
+    let per = (row.len() - 1) / carried.len();
+    crate::run::wave_marks::look_at(cx, &carried, nt, l_max, |r, k| r[1 + k * per..][..per].iter().map(|v| v * v).sum::<f64>().sqrt());
     row
 }
 
@@ -1284,7 +1287,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(crate::Error::run_file(e));
     }
-    crate::run::coarse_holes::warnings(rf).iter().for_each(|w| log(&format!("{name}: {w}")));
+    crate::run::coarse_holes::warnings(rf).iter().chain(&crate::run::wave_marks::expected(rf)).for_each(|w| log(&format!("{name}: {w}")));
     let mut own = None;
     if rf.device.is_gpu() {
         let note = &mut |l: &str| log(&format!("{name}: {l}"));
