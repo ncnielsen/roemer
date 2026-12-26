@@ -114,6 +114,17 @@ All notable changes are recorded here. The format follows
   Now the checkpoint is skipped as for the other arrays, the last one is kept, and the log names the array and, where there are several, the box.
   - *What changes:* no value of any run. Checkpoints keep their format, and those written before resume as they did.
 
+### Changed
+- **Every key of a run file is described in one table,** with its type, unit, default and range. The reader of all three kinds of run (`z4c` and its relatives, `gh`, `sgb`), the suggestions for misspelt keys, `roemer extensions`
+  and the guide's new page [Every key of a run file](docs/guide/src/run-file-keys.md) use it.
+  - *Messages:* a refused value is answered in one form: the table and the key, the value given and the values allowed.
+  - *Refused now:* numbers that are not finite (`nan`, `inf`) for any key, except `r_out` of `constraints` and `max_separation` of `horizon`, which may be `inf`; `[gauge] initial = ""`; `"8/3"` with blanks around it. The keys of
+    `cce_worldtube` are checked when the file is read, no longer at the start of the run.
+  - *What stays the same:* the settings read from every run file that is accepted, and its checkpoints.
+  - *Extensions:* a `KeySpec` can say more of its key: `required`, a default, a unit, the range (`above`, `from`, `below`, `to`), the `words` a text may be and the `keys` of a nested table. The program checks them before the entry's
+    build function is called.
+  - *Library:* `KeyType` has the new kinds `IntegerOrIntegers`, `TextOrFalse` and `TextOrTable`.
+
 ### Added
 - **A run says which masses it starts from.** Before the first step the log has a line for every hole and star: the mass asked for, the mass obtained, how it was obtained, and an error estimate where the method gives one.
   `roemer check --data` prints the same lines.

@@ -650,7 +650,7 @@ fn the_default_boundary_follows_the_data() {
     let flat = "format = 3\n[grid]\nspacing = 0.1\npoints = 33\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n";
     assert_eq!(of(flat), GhBoundary::Radiative);
     assert_eq!(of(&flat.replace("points = 33", "points = 33\nboundary = \"fixed\"")), GhBoundary::Fixed);
-    assert!(super::runfile::parse(&flat.replace("points = 33", "points = 33\nboundary = \"open\"")).unwrap_err().contains("'open'"));
+    assert!(super::runfile::parse(&flat.replace("points = 33", "points = 33\nboundary = \"open\"")).unwrap_err().contains("\"open\""));
 }
 
 /// A checkpoint that does not name its outer boundary (an earlier version's, whose default was radiative) goes on with the radiative one when the
@@ -731,26 +731,26 @@ fn impossible_numbers_are_refused_by_name() {
         ("every = 0.5", "every", &["0", "-1", "nan", "inf"]),
     ] {
         for v in values {
-            let shown = match *v { "nan" => "NaN".to_string(), "1e30" => "1".into(), v => v.parse::<f64>().unwrap().to_string() };
+            let shown = match *v { "nan" => "nan".to_string(), "1e30" => "1".into(), v => v.parse::<f64>().unwrap().to_string() };
             refused(hole, line, &format!("{key} = {v}"), key, &shown);
         }
     }
     for (b, key, value) in [
         ("mass = 1.0\nspin = 1.0", "spin", "1"),
-        ("mass = 1.0\nspin = nan", "spin", "NaN"),
-        ("mass = 1.0\nposition = [0.0, nan, 0.0]", "position", "NaN"),
-        ("mass = 1.0\nvelocity = [0.0, nan, 0.0]", "velocity", "NaN"),
+        ("mass = 1.0\nspin = nan", "spin", "nan"),
+        ("mass = 1.0\nposition = [0.0, nan, 0.0]", "position", "nan"),
+        ("mass = 1.0\nvelocity = [0.0, nan, 0.0]", "velocity", "nan"),
         ("mass = 1.0\nvelocity = [0.0, 1.0, 0.0]", "velocity", "1"),
     ] {
         refused(hole, "mass = 1.0", b, key, value);
     }
     refused(hole, "levels = 2", "levels = 2\ncentre = [inf, 0.0, 0.0]", "centre", "inf");
     for k in ["mu_l", "mu_s"] {
-        refused(hole, "gamma0 = 1.0", &format!("{k} = nan"), k, "NaN");
+        refused(hole, "gamma0 = 1.0", &format!("{k} = nan"), k, "nan");
     }
-    refused(hole, "gamma0 = 1.0", "mu_l = 0.3\nexponent = nan", "exponent", "NaN");
+    refused(hole, "gamma0 = 1.0", "mu_l = 0.3\nexponent = nan", "exponent", "nan");
     for v in ["1.0", "-1.5", "nan"] {
-        let shown = if v == "nan" { "NaN".into() } else { v.parse::<f64>().unwrap().to_string() };
+        let shown = if v == "nan" { "nan".into() } else { v.parse::<f64>().unwrap().to_string() };
         refused(&wave, "amplitude = 0.01", &format!("amplitude = {v}"), "amplitude", &shown);
         refused(&wave.replace("gauge_wave", "linear_wave"), "amplitude = 0.01", &format!("amplitude = {v}"), "amplitude", &shown);
     }

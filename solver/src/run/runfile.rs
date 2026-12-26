@@ -207,6 +207,8 @@
 //! of their parent at a time).
 
 use crate::error::ResultExt;
+use crate::run::registry::keys::{File, Keys};
+use crate::run::registry::table as rows;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -432,148 +434,56 @@ impl InitialDataSpec {
     }
 }
 
-/// `[device] ram_expansion` and `memory_budget_gb` ([`crate::run::residency::GpuMemory`]): `"auto"` (or false, the default)
-/// and a positive number of GB, only with `kind = "gpu"`.
-fn gpu_memory(d: Option<&toml::Table>, device: &str) -> Result<crate::run::residency::GpuMemory, String> {
-    let Some(d) = d else { return Ok(Default::default()) };
-    let ram_expansion = match d.get("ram_expansion") {
-        None | Some(toml::Value::Boolean(false)) => false,
-        Some(toml::Value::String(v)) if v == "auto" => true,
-        Some(_) => return Err("[device] ram_expansion: \"auto\" (the work arrays pooled, and the coarse boxes of a refinement tree in host memory when the tree does not fit the card) or false".into()),
+/// `[fluid] eos` and `gamma_th`: the stars' equation of state (None: the polytrope of `k`, `gamma` in `[initial_data]`). `eos` is a
+/// name or a table `[fluid.eos]` with a `kind`.
+fn fluid_eos(fl: &Keys) -> Result<Option<EosSpec>, String> {
+    let spec = match fl.sub("eos") {
+        None if fl.word("eos") == "polytrope" => return Ok(None),
+        None => EosSpec { name: fl.word("eos").into(), k0: 0.0, gammas: Vec::new(), densities: Vec::new(), gamma_th: fl.num("gamma_th"), table: None },
+        Some(e) if e.word("kind") == "tabulated" => return table_eos(&e).map(Some),
+        Some(e) => EosSpec { name: String::new(), k0: e.num("k0"), gammas: e.numbers("gammas"), densities: e.numbers("densities"), gamma_th: fl.num("gamma_th"), table: None },
     };
-    let budget = match d.get("memory_budget_gb") {
-        None => None,
-        Some(_) => {
-            let gb = num(d, "device", "memory_budget_gb", None)?;
-            if gb.is_nan() || gb <= 0.0 {
-                return Err(format!("[device] memory_budget_gb = {gb}: use a positive number of GB"));
-            }
-            if !ram_expansion {
-                return Err("[device] memory_budget_gb needs ram_expansion = \"auto\"".into());
-            }
-            Some((gb * 1e9) as u64)
-        }
-    };
-    if ram_expansion && device != "gpu" {
-        return Err("[device] ram_expansion needs kind = \"gpu\"".into());
-    }
-    Ok(crate::run::residency::GpuMemory { ram_expansion, budget })
+    spec.build().map_err(|m| format!("[fluid] eos: {m}"))?;
+    Ok(Some(spec))
 }
 
-/// `[fluid] eos` and `gamma_th`: the stars' equation of state (None: the polytrope of `k`, `gamma` in
-/// `[initial_data]`). `eos` is a name (a built-in table, or "polytrope") or a table `[fluid.eos]` with a `kind`:
-/// "piecewise" (`k0`, `gammas`, `densities`). Each further kind is one more arm here (0.10: "tabulated").
-fn fluid_eos(fl: &toml::Table) -> Result<Option<EosSpec>, String> {
-    let mut spec = match fl.get("eos") {
-        None => None,
-        Some(toml::Value::String(s)) if s == "polytrope" => None,
-        Some(toml::Value::String(s)) => Some(EosSpec { name: s.clone(), k0: 0.0, gammas: Vec::new(), densities: Vec::new(), gamma_th: 0.0, table: None }),
-        Some(toml::Value::Table(p)) => match text(p, "fluid.eos", "kind", "")? {
-            "piecewise" => {
-                check_keys(p, "fluid.eos", &["kind", "k0", "gammas", "densities"])?;
-                let list = |key: &str| -> Result<Vec<f64>, String> {
-                    match p.get(key) {
-                        None if key == "densities" => Ok(Vec::new()),
-                        Some(toml::Value::Array(a)) => a.iter().map(|v| v.as_float().or(v.as_integer().map(|i| i as f64)).ok_or(format!("[fluid.eos] {key} must be numbers"))).collect(),
-                        _ => Err(format!("[fluid.eos] {key} must be a list of numbers")),
-                    }
-                };
-                Some(EosSpec { name: String::new(), k0: num(p, "fluid.eos", "k0", None)?, gammas: list("gammas")?, densities: list("densities")?, gamma_th: 0.0, table: None })
-            }
-            "tabulated" => return table_eos(fl, p).map(Some),
-            "" => return Err("[fluid.eos] kind is required: \"piecewise\" (with k0, gammas, densities) or \"tabulated\" (with table); a built-in table is named directly, [fluid] eos = \"sly\"".into()),
-            k => return Err(format!("[fluid.eos] kind = \"{k}\": use \"piecewise\" (with k0, gammas, densities) or \"tabulated\" (with table); a built-in table is named directly, [fluid] eos = \"sly\"")),
-        },
-        Some(_) => return Err("[fluid] eos must be a name (\"sly\", …, \"polytrope\") or a table [fluid.eos] with kind = \"piecewise\" or \"tabulated\"".into()),
-    };
-    match &mut spec {
-        None => {
-            if fl.contains_key("gamma_th") {
-                return Err("[fluid] gamma_th applies to a piecewise-polytropic eos only (the polytrope is evolved as an ideal gas with its own gamma)".into());
-            }
-        }
-        Some(e) => {
-            e.gamma_th = num(fl, "fluid", "gamma_th", Some(1.75))?;
-            if !(e.gamma_th > 1.0 && e.gamma_th < 3.0) {
-                return Err(format!("[fluid] gamma_th = {}: use 1 < gamma_th < 3", e.gamma_th));
-            }
-            e.build().map_err(|m| format!("[fluid] eos: {m}"))?;
-        }
-    }
-    Ok(spec)
-}
-
-/// `kind = "lorene"` or `"fuka"` (`kind`): the keys of imported binary-neutron-star data (LORENE's; FUKA's add the
-/// evolution's equation of state: `[fluid] eos` and `gamma_th`, which the parser copies into the kept `[initial_data]`
-/// table, or `gamma`; and `eos_tolerance`).
-pub(crate) fn imported_spec(id: &toml::Table, kind: &str) -> Result<LoreneSpec, String> {
+/// `kind = "lorene"` or `"fuka"` (`kind`): imported binary-neutron-star data from the `[initial_data]` table `t`, in which the parser has
+/// put `rho_atm`, `initial_gauge` and, for FUKA's, the evolution's `eos` and `gamma_th` of `[fluid]`.
+pub(crate) fn imported_spec(t: &toml::Table, kind: &str) -> Result<LoreneSpec, String> {
     let fuka = kind == crate::initial_data::fuka::KIND;
-    if fuka {
-        check_keys(id, "initial_data", &["kind", "file", "rho_atm", "initial_gauge", "star_centre", "eos", "gamma", "gamma_th", "eos_tolerance"])?;
-    } else {
-        check_keys(id, "initial_data", &["kind", "file", "rho_atm", "initial_gauge", "star_centre"])?;
+    let mut own = t.clone();
+    let mut of_fluid = toml::Table::new();
+    for k in ["rho_atm", "initial_gauge", "kind", "eos", "gamma_th"] {
+        if let Some(v) = own.remove(k)
+            && ["eos", "gamma_th"].contains(&k)
+        {
+            of_fluid.insert(k.into(), v);
+        }
     }
-    let file = text(id, "initial_data", "file", "")?;
+    let id = Keys::read(&own, "initial_data", if fuka { crate::initial_data::fuka::KEYS } else { rows::LORENE })?;
+    let file = id.word("file");
     if file.is_empty() {
         return Err(format!("[initial_data] kind = \"{kind}\" needs file = \"…\" (the values of {kind}-export)"));
     }
-    let rho_atm = num(id, "initial_data", "rho_atm", Some(1e-10))?;
-    if rho_atm <= 0.0 {
-        return Err(format!("[fluid.atmosphere] rho_atm = {rho_atm}: use a positive density"));
-    }
-    let gauge_from_data = match text(id, "initial_data", "initial_gauge", kind)? {
-        g if g == kind => true,
-        "standard" => false,
-        g => return Err(format!("initial_gauge = \"{g}\": use \"{kind}\" (lapse and shift from the data set) or \"standard\" ([gauge] initial = \"one\" or \"pre-collapsed\", zero shift)")),
-    };
-    let mut star_centres = Vec::new();
-    match id.get("star_centre") {
-        None => {}
-        Some(toml::Value::Array(a)) => {
-            for (i, v) in a.iter().enumerate() {
-                let sec = format!("initial_data.star_centre {}", i + 1);
-                let t = v.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
-                check_keys(t, &sec, &["position"])?;
-                star_centres.push(vec3(t, &sec, "position")?);
-            }
-        }
-        Some(_) => return Err("[initial_data] star_centre must be [[initial_data.star_centre]] tables".into()),
-    }
+    let atmosphere: toml::Table = t.get("rho_atm").map(|v| ("rho_atm".to_string(), v.clone())).into_iter().collect();
+    let rho_atm = Keys::read(&atmosphere, "fluid.atmosphere", rows::ATMOSPHERE)?.num("rho_atm");
+    let gauge_from_data = t.get("initial_gauge").and_then(|g| g.as_str()) != Some("standard");
+    let star_centres: Vec<_> = id.list("star_centre").iter().map(|c| c.vec3("position")).collect();
     if !(star_centres.is_empty() || star_centres.len() == 2) {
         return Err(format!("[[initial_data.star_centre]]: {} given; a {} binary has two stars", star_centres.len(), if fuka { "FUKA" } else { "LORENE" }));
     }
     let fuka = if fuka {
-        // the evolution's equation of state: a piecewise polytrope ([fluid] eos, gamma_th, copied here by the
-        // parser), or the Γ-law of `gamma`
-        let eos = fluid_eos(id)?;
-        if eos.is_some() && id.contains_key("gamma") {
-            return Err("[initial_data] gamma describes the single polytrope: leave gamma out with [fluid] eos".into());
-        }
-        let gamma = num(id, "initial_data", "gamma", Some(0.0))?;
-        if eos.is_none() && gamma == 0.0 {
+        // the evolution's equation of state: that of [fluid], or the Γ-law of `gamma`
+        let eos = fluid_eos(&Keys::read(&of_fluid, "fluid", rows::FLUID)?)?;
+        let gamma = id.opt_num("gamma");
+        if eos.is_none() && gamma.is_none() {
             return Err("[initial_data] kind = \"fuka\" needs the evolution's equation of state, which FUKA's must match: [fluid] eos = \"…\" or [fluid.eos] kind = \"piecewise\" (a piecewise polytrope, as FUKA's Cold_PWPoly), or gamma in [initial_data] (a single polytrope as a Γ-law gas)".into());
         }
-        if eos.is_none() && !(gamma > 1.0 && gamma < 3.0) {
-            return Err(format!("[initial_data] gamma = {gamma}: use 1 < gamma < 3"));
-        }
-        let eos_tolerance = num(id, "initial_data", "eos_tolerance", Some(0.01))?;
-        if !(eos_tolerance > 0.0 && eos_tolerance < 1.0) {
-            return Err(format!("[initial_data] eos_tolerance = {eos_tolerance}: use 0 < eos_tolerance < 1 (a relative difference of the pressures)"));
-        }
-        Some(FukaSpec { eos, gamma, eos_tolerance })
+        Some(FukaSpec { eos, gamma: gamma.unwrap_or(0.0), eos_tolerance: id.num("eos_tolerance") })
     } else {
         None
     };
     Ok(LoreneSpec { file: file.to_string(), rho_atm, gauge_from_data, star_centres, fuka })
-}
-
-/// With `[fluid] eos`, the single polytrope's `keys` of the star section `t` are refused.
-fn no_polytrope_keys(t: &toml::Table, sec: &str, keys: &[&str], eos: &Option<EosSpec>) -> Result<(), String> {
-    if let (Some(e), Some(k)) = (eos, keys.iter().find(|k| t.contains_key(**k))) {
-        let given = if e.name.is_empty() || e.table.is_some() { "[fluid.eos]".to_string() } else { format!("[fluid] eos = \"{}\"", e.name) };
-        return Err(format!("[{sec}] {k} describes the single polytrope: leave it out with {given}"));
-    }
-    Ok(())
 }
 
 /// `kind = "xcts"`: initial data from the extended conformal thin-sandwich equations ([`crate::initial_data::xcts`]) with
@@ -1043,45 +953,10 @@ impl std::fmt::Debug for RunFile {
     }
 }
 
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub const OBSERVER_KINDS: [&str; 10] = ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic"];
-
 /// The type of a run-file key ([`crate::run::registry::KeyType`], re-exported here).
 pub use crate::run::registry::KeyType;
 
-/// The keys each observer kind takes besides `kind` and `every`, with their types (the same order as
-/// [`OBSERVER_KINDS`]). A key not listed, or of another type, is refused when the run file is read.
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub const OBSERVER_KEYS: [(&str, &[(&str, KeyType)]); 10] = {
-    use KeyType::*;
-    [
-        ("constraints", &[("level", Integer), ("r_in", Number), ("r_out", Number)]),
-        ("adm", &[("radius", Number), ("n_theta", Integer)]),
-        ("horizon", &[("level", Integer), ("puncture", Integer), ("r0", Number), ("l_max", Integer), ("max_separation", Number), ("retry_shrink", Number), ("centre", Vec3), ("fast_below_lapse", Number), ("fast_every", Number)]),
-        ("track", &[]),
-        ("psi4", &[("radius", Number), ("n_theta", Integer)]),
-        ("waves", &[("radii", Numbers), ("l_max", Integer), ("n_theta", Integer)]),
-        ("fluid", &[]),
-        ("fields", &[("fields", Texts), ("levels", AllOrIntegers), ("stride", Integer), ("precision", Text), ("plane", Text), ("plane_at", Number)]),
-        (
-            "tracers",
-            &[
-                ("placement", Text),
-                ("count", Integer),
-                ("rho_min", Number),
-                ("box_min", Vec3),
-                ("box_max", Vec3),
-                ("points", IntegerOrVec3),
-                ("positions", Vec3s),
-                ("integrate_every", Integer),
-                ("unbound", Text),
-            ],
-        ),
-        ("magnetic", &[]),
-    ]
-};
-
-/// Check an observer's keys against the built-in registry's entries ([`OBSERVER_KEYS`]; see
+/// Check an observer's keys against the built-in registry's entries (see
 /// [`crate::run::registry::Registry::check_observer`] for a program's registry): `sec` names it in errors (e.g. "observe 2").
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn check_observer(o: &ObserveSpec, sec: &str) -> crate::Result<()> {
@@ -1098,178 +973,54 @@ impl ObserveSpec {
     pub fn integer(&self, key: &str) -> Option<usize> {
         self.keys.get(key).map(|v| v.as_integer().filter(|i| *i >= 0).unwrap_or_else(|| panic!("[[observe]] {}: {key} is not a whole number ≥ 0 (unchecked observer)", self.kind)) as usize)
     }
-}
 
-fn table<'a>(root: &'a toml::Table, name: &str) -> Result<&'a toml::Table, String> {
-    match root.get(name) {
-        Some(toml::Value::Table(t)) => Ok(t),
-        Some(_) => Err(format!("[{name}] must be a table")),
-        None => Err(format!("[{name}] is missing")),
+    /// The default of `key`, as a file's own value would be read.
+    fn preset(&self, key: &str) -> Self {
+        let row = crate::run::registry::Registry::builtin().observer_entry(&self.kind).and_then(|e| e.keys.iter().find(|r| r.name == key));
+        let v = row.and_then(|r| r.preset_value()).unwrap_or_else(|| panic!("[[observe]] {}: {key} has no default", self.kind));
+        Self { kind: self.kind.clone(), every: self.every, keys: [(key.to_string(), v)].into() }
+    }
+    /// [`Self::number`], or the key's default (a built-in observer's).
+    pub(crate) fn number_or_default(&self, key: &str) -> f64 {
+        self.number(key).or_else(|| self.preset(key).number(key)).expect("a value")
+    }
+    /// [`Self::integer`], or the key's default (a built-in observer's).
+    pub(crate) fn integer_or_default(&self, key: &str) -> usize {
+        self.integer(key).or_else(|| self.preset(key).integer(key)).expect("a value")
     }
 }
 
-pub(crate) fn check_keys(t: &toml::Table, section: &str, allowed: &[&str]) -> Result<(), String> {
-    for k in t.keys() {
-        if !allowed.contains(&k.as_str()) {
-            return Err(format!("[{section}]: unknown key '{k}' (allowed: {}){}", allowed.join(", "), upgrade::hint(section, k)));
-        }
-    }
-    Ok(())
+/// The `[[initial_data.puncture]]` entries.
+fn puncture_list(id: &Keys) -> Result<Vec<PunctureSpec>, String> {
+    let list = id.list("puncture");
+    checks::bodies(&list)?;
+    Ok(list.iter().map(|t| PunctureSpec { mass: t.num("mass"), position: t.vec3("position"), momentum: t.vec3("momentum"), spin: t.vec3("spin") }).collect())
 }
 
-pub(crate) fn num(t: &toml::Table, section: &str, key: &str, default: Option<f64>) -> Result<f64, String> {
-    match t.get(key) {
-        Some(toml::Value::Float(v)) => Ok(*v),
-        Some(toml::Value::Integer(v)) => Ok(*v as f64),
-        Some(_) => Err(format!("[{section}] {key} must be a number")),
-        None => default.ok_or(format!("[{section}] {key} is required")),
-    }
-}
-
-/// `[evolution] dissipation_shift_weight`: c_p of σ_a = σ₀ + c_p |β^a| (arXiv:2612.25040, Eq. 45), a number or the
-/// text "8/3" (the value matching the sixth-order dissipation of fourth-order operators); 0 when not given (off).
-fn dissipation_shift_weight(ev: &toml::Table) -> Result<f64, String> {
-    let w = match ev.get("dissipation_shift_weight") {
-        Some(toml::Value::String(s)) if s.trim() == "8/3" => 8.0 / 3.0,
-        Some(toml::Value::String(s)) => return Err(format!("[evolution] dissipation_shift_weight = \"{s}\": a number, or \"8/3\" (the value for fourth-order operators)")),
-        _ => num(ev, "evolution", "dissipation_shift_weight", Some(0.0))?,
-    };
-    if !(0.0..=10.0).contains(&w) {
-        return Err(format!("[evolution] dissipation_shift_weight = {w}: use 0 ≤ dissipation_shift_weight ≤ 10 (8/3 is the value for fourth-order operators; 0 turns it off)"));
-    }
-    Ok(w)
-}
-
-fn int(t: &toml::Table, section: &str, key: &str, default: Option<usize>) -> Result<usize, String> {
-    match t.get(key) {
-        Some(toml::Value::Integer(v)) if *v >= 0 => Ok(*v as usize),
-        Some(_) => Err(format!("[{section}] {key} must be a non-negative integer")),
-        None => default.ok_or(format!("[{section}] {key} is required")),
-    }
-}
-
-pub(crate) fn text<'a>(t: &'a toml::Table, section: &str, key: &str, default: &'a str) -> Result<&'a str, String> {
-    match t.get(key) {
-        Some(toml::Value::String(s)) => Ok(s),
-        Some(_) => Err(format!("[{section}] {key} must be a string")),
-        None => Ok(default),
-    }
-}
-
-pub(crate) fn vec3(t: &toml::Table, section: &str, key: &str) -> Result<[f64; 3], String> {
-    match t.get(key) {
-        None => Ok([0.0; 3]),
-        Some(toml::Value::Array(a)) if a.len() == 3 => {
-            let mut v = [0.0; 3];
-            for (i, x) in a.iter().enumerate() {
-                v[i] = match x {
-                    toml::Value::Float(f) => *f,
-                    toml::Value::Integer(n) => *n as f64,
-                    _ => return Err(format!("[{section}] {key} must hold three numbers")),
-                };
-            }
-            Ok(v)
-        }
-        Some(_) => Err(format!("[{section}] {key} must be an array of three numbers")),
-    }
-}
-
-/// The `[[initial_data.<name>]]` entries: mass, position, momentum, spin.
-fn puncture_list(list: &[toml::Value], name: &str) -> Result<Vec<PunctureSpec>, String> {
-    let mut ps = Vec::new();
-    for (i, p) in list.iter().enumerate() {
-        let sec = format!("initial_data.{name} {}", i + 1);
-        let t = p.as_table().ok_or(format!("[{sec}] must be a table"))?;
-        check_keys(t, &sec, &["mass", "position", "momentum", "spin"])?;
-        let m = num(t, &sec, "mass", None)?;
-        if m <= 0.0 {
-            return Err(format!("[{sec}] mass must be positive"));
-        }
-        ps.push(PunctureSpec { mass: m, position: vec3(t, &sec, "position")?, momentum: vec3(t, &sec, "momentum")?, spin: vec3(t, &sec, "spin")? });
-    }
-    checks::bodies(list, name)?;
-    Ok(ps)
-}
-
-/// The keys of `[fluid]`, the magnetic field's (`mhd`, `a_b`, …) included; the tabulated equation of state is a kind
-/// of `[fluid.eos]` ([`table_eos`]).
-const FLUID_KEYS: [&str; 18] = ["eos", "gamma_th", "reconstruction", "riemann", "positivity", "prolongation", "excision_lapse", "atmosphere", "mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "xi", "w_max", "p_limits", "a_outer"];
-
-/// `[fluid.atmosphere]`: `threshold`, `reset_below`, `cold_below`, `pressure_floor`, `profile = { r0, power }`,
-/// `failed_recovery` ([`crate::hydro::fluid3d::Atmosphere`]); left out, the defaults of [`crate::hydro::fluid3d::Atmosphere`], except
-/// `failed_recovery`, whose default here is `"keep_density"`. Also whether `failed_recovery` was
-/// given ([`EvolutionSpec::failed_recovery_given`]).
-fn fluid_atmosphere(fl: &toml::Table) -> Result<(crate::hydro::fluid3d::Atmosphere, bool), String> {
-    const SEC: &str = "fluid.atmosphere";
-    let empty = toml::Table::new();
-    let at = match fl.get("atmosphere") {
-        None => &empty,
-        Some(toml::Value::Table(t)) => t,
-        Some(_) => return Err("[fluid.atmosphere] must be a table".into()),
-    };
-    check_keys(at, SEC, &["rho_atm", "threshold", "reset_below", "cold_below", "pressure_floor", "profile", "failed_recovery", "rho_floor", "temperature_power"])?;
-    let d = crate::hydro::fluid3d::Atmosphere::default();
-    let threshold = num(at, SEC, "threshold", Some(d.threshold))?;
-    if threshold.is_nan() || threshold < 1.0 {
-        return Err(format!("[{SEC}] threshold = {threshold}: use 1 or more (a cell with D at or below threshold × rho_atm is reset)"));
-    }
-    let density = |key: &str| -> Result<Option<f64>, String> {
-        match at.get(key) {
-            None => Ok(None),
-            Some(_) => {
-                let v = num(at, SEC, key, None)?;
-                if v.is_nan() || v <= 0.0 {
-                    return Err(format!("[{SEC}] {key} = {v}: use a positive value"));
-                }
-                Ok(Some(v))
-            }
-        }
-    };
-    let (reset_below, cold_below) = (density("reset_below")?, density("cold_below")?);
+/// `[fluid.atmosphere]`, and whether it gives `failed_recovery` ([`EvolutionSpec::failed_recovery_given`]).
+fn fluid_atmosphere(fl: &Keys) -> Result<(crate::hydro::fluid3d::Atmosphere, bool), String> {
+    use crate::hydro::fluid3d::FailedRecovery;
+    let at = fl.sub_or_empty("atmosphere");
+    let (reset_below, cold_below) = (at.opt_num("reset_below"), at.opt_num("cold_below"));
     if let (Some(r), Some(c)) = (reset_below, cold_below)
         && r > c
     {
-        return Err(format!("[{SEC}] reset_below = {r} is above cold_below = {c}"));
+        return Err(at.say(format!("reset_below = {r} is above cold_below = {c}")));
     }
-    let profile = match at.get("profile") {
-        None => None,
-        Some(v) => {
-            let t = v.as_table().ok_or(format!("[{SEC}] profile: a table {{ r0 = …, power = … }}"))?;
-            let sec = format!("{SEC}.profile");
-            check_keys(t, &sec, &["r0", "power"])?;
-            let (r0, power) = (num(t, &sec, "r0", None)?, num(t, &sec, "power", None)?);
-            if !(r0 > 0.0 && power >= 0.0) {
-                return Err(format!("[{SEC}] profile: need r0 > 0 and power ≥ 0 (got r0 = {r0}, power = {power})"));
-            }
-            Some((r0, power))
-        }
+    let given = at.given("failed_recovery");
+    let a = crate::hydro::fluid3d::Atmosphere {
+        threshold: at.num("threshold"),
+        reset_below,
+        cold_below,
+        profile: at.sub("profile").map(|p| (p.num("r0"), p.num("power"))),
+        // (without the key None, which is part of the identity; the recovery's floor is then the row's default)
+        pressure_floor: at.opt_num("pressure_floor"),
+        failed_recovery: if given { at.choice("failed_recovery", FailedRecovery::parse) } else { FailedRecovery::KeepDensity },
+        // ("table": the table's lowest density, set by atmosphere_bounds)
+        rho_floor: at.opt_num("rho_floor").or(at.opt_word("rho_floor").map(|_| f64::NAN)),
+        temperature_power: at.opt_num("temperature_power"),
     };
-    let pressure_floor = density("pressure_floor")?;
-    let failed_recovery = match at.get("failed_recovery") {
-        None => crate::hydro::fluid3d::FailedRecovery::KeepDensity,
-        Some(v) => v.as_str().and_then(crate::hydro::fluid3d::FailedRecovery::parse).ok_or(format!("[{SEC}] failed_recovery: \"atmosphere\" or \"keep_density\""))?,
-    };
-    // 0.10: the profile's lower bound (a density, or "table": the table's lowest, set by atmosphere_bounds) and the
-    // temperature's fall-off
-    let rho_floor = match at.get("rho_floor") {
-        Some(toml::Value::String(t)) if t == "table" => Some(f64::NAN),
-        Some(toml::Value::String(t)) => return Err(format!("[{SEC}] rho_floor = \"{t}\": a density, or \"table\" (the table's lowest density)")),
-        _ => density("rho_floor")?,
-    };
-    let temperature_power = match at.get("temperature_power") {
-        None => None,
-        Some(_) => {
-            let n = num(at, SEC, "temperature_power", None)?;
-            if !(n > 0.0) {
-                return Err(format!("[{SEC}] temperature_power = {n}: use a positive power (T_atm (r0/r)^temperature_power beyond r0)"));
-            }
-            Some(n)
-        }
-    };
-    if profile.is_none() && (rho_floor.is_some() || temperature_power.is_some()) {
-        return Err(format!("[{SEC}] rho_floor and temperature_power bound and extend the radial profile: they need profile = {{ r0 = …, power = … }}"));
-    }
-    Ok((crate::hydro::fluid3d::Atmosphere { threshold, reset_below, cold_below, profile, pressure_floor, failed_recovery, rho_floor, temperature_power }, at.contains_key("failed_recovery")))
+    Ok((a, given))
 }
 
 /// The atmosphere's bounds with the equation of state: `rho_floor = "table"` (parsed as NaN by
@@ -1317,60 +1068,22 @@ fn atmosphere_bounds(a: &mut crate::hydro::fluid3d::Atmosphere, eos: &Option<Eos
     Ok(())
 }
 
-/// The magnetic field's keys of `[fluid]`.
-const MHD_KEYS: [&str; 10] = ["mhd", "a_b", "b_max", "e_mag", "p_cut", "n_s", "xi", "w_max", "p_limits", "a_outer"];
-
-/// `[fluid]`'s magnetic field: `mhd = true` turns it on ([`crate::hydro::mhd`]), with the initial field
-/// `a_b`, `b_max` or `e_mag` (none: B = 0), `p_cut` (fraction of the central pressure, default 0.04), `n_s` (default
-/// 2), the gauge damping `xi` (default 1.5/Δt of the coarsest level), the recovery's Lorentz-factor cap `w_max`
-/// (default 10; 0: none), `p_limits` (IllinoisGRMHD's pressure limits, default true) and `a_outer` (the vector
-/// potential's outer boundary, "extrapolate", "gradient" or "fixed").
-fn fluid_mhd(t: &toml::Table) -> Result<Option<crate::hydro::mhd::MhdSpec>, String> {
-    use crate::hydro::mhd::OuterPotential;
-    let mhd = match t.get("mhd") {
-        None => false,
-        Some(v) => v.as_bool().ok_or("[fluid] mhd: true or false")?,
-    };
-    if !mhd {
-        if t.keys().any(|k| MHD_KEYS.contains(&k.as_str()) && k != "mhd") {
-            return Err("[fluid] a_b, b_max, e_mag, p_cut, n_s, xi, w_max, p_limits and a_outer need mhd = true".into());
-        }
+/// `[fluid]`'s magnetic field ([`crate::hydro::mhd`]); None without `mhd = true`.
+fn fluid_mhd(t: &Keys) -> Result<Option<crate::hydro::mhd::MhdSpec>, String> {
+    if !t.flag("mhd") {
         return Ok(None);
     }
-    let opt = |k: &str| -> Result<Option<f64>, String> { if t.contains_key(k) { Ok(Some(num(t, "fluid", k, None)?)) } else { Ok(None) } };
-    let (a_b, b_max, e_mag) = (opt("a_b")?, opt("b_max")?, opt("e_mag")?);
+    let (a_b, b_max, e_mag) = (t.opt_num("a_b"), t.opt_num("b_max"), t.opt_num("e_mag"));
     if [a_b, b_max, e_mag].iter().filter(|v| v.is_some()).count() > 1 {
         return Err("[fluid] give one of a_b, b_max and e_mag".into());
     }
-    if e_mag.is_some_and(|e| e.is_nan() || e < 0.0) {
-        return Err("[fluid] e_mag: the initial magnetic energy (code units, M_sun c² = 1.787e54 erg) must be 0 or more".into());
-    }
-    if b_max.is_some_and(|b| b.is_nan() || b < 0.0) {
-        return Err("[fluid] b_max: the largest field (code units, B_i B^i under the square root) must be 0 or more".into());
-    }
-    let p_cut = num(t, "fluid", "p_cut", Some(0.04))?;
-    if !(0.0..1.0).contains(&p_cut) {
-        return Err(format!("[fluid] p_cut = {p_cut}: a fraction of the central pressure, from 0 to below 1"));
-    }
-    let n_s = num(t, "fluid", "n_s", Some(2.0))?;
-    if n_s.is_nan() || n_s < 1.0 {
-        return Err(format!("[fluid] n_s = {n_s}: 1 or more (A_phi ∝ max(P − P_cut, 0)^n_s)"));
-    }
-    let w_max = num(t, "fluid", "w_max", Some(10.0))?;
-    if w_max.is_nan() || (w_max != 0.0 && w_max <= 1.0) {
-        return Err(format!("[fluid] w_max = {w_max}: the largest Lorentz factor, above 1 (0: no cap)"));
-    }
-    let p_limits = match t.get("p_limits") {
-        None => true,
-        Some(v) => v.as_bool().ok_or("[fluid] p_limits: true or false")?,
-    };
-    let outer = match t.get("a_outer") {
-        None => OuterPotential::Extrapolate,
-        Some(v) => v.as_str().and_then(OuterPotential::parse).ok_or(
-            "[fluid] a_outer: \"extrapolate\" (linear, as IllinoisGRMHD), \"gradient\" (the same, but A's component along the normal constant) or \"fixed\" (the initial values)",
-        )?,
-    };
-    Ok(Some(crate::hydro::mhd::MhdSpec { field: crate::hydro::mhd::InitialField { a_b, b_max, e_mag, p_cut, n_s }, xi: opt("xi")?, w_max, p_limits, outer }))
+    Ok(Some(crate::hydro::mhd::MhdSpec {
+        field: crate::hydro::mhd::InitialField { a_b, b_max, e_mag, p_cut: t.num("p_cut"), n_s: t.num("n_s") },
+        xi: t.opt_num("xi"),
+        w_max: t.num("w_max"),
+        p_limits: t.flag("p_limits"),
+        outer: t.choice("a_outer", crate::hydro::mhd::OuterPotential::parse),
+    }))
 }
 
 /// Notes on a run file that parses (each a line for the user): a format-2 file is read as its upgrade to format 3,
@@ -1385,40 +1098,24 @@ pub fn notes(text_in: &str) -> Vec<String> {
         n.extend(up.notes);
         // keys that a format-3 file is refused for (a file with an extension's pieces is not read here)
         if let Ok(root) = up.text.parse::<toml::Table>()
-            && let Ok(rf) = parse_table(&root, crate::run::registry::Registry::builtin(), &up.compat)
+            && let reg = crate::run::registry::Registry::builtin()
+            && let Ok(rf) = parse_table(&root, reg, &up.compat)
         {
-            n.extend(no_effect::find(&root, &rf).into_iter().map(|m| format!("{m} (format 3 refuses it)")));
+            n.extend(no_effect::find(&root, reg, &rf).into_iter().map(|m| format!("{m} (format 3 refuses it)")));
         }
     }
     n
 }
 
-/// `[fluid.eos]` with `kind = "tabulated"`: `table` (path), and optionally `cold_temperature`,
-/// `atm_temperature` (MeV) and `atm_ye`; given to the stars of `tov` and `stars` in place of `k`/`gamma` (refused
-/// alongside them, [`no_polytrope_keys`]). The table is read here, so that `roemer check` finds a wrong file and
-/// temperatures outside it; the stars' densities are checked against it with the initial data ([`table_densities`]).
-fn table_eos(fl: &toml::Table, e: &toml::Table) -> Result<EosSpec, String> {
-
-    check_keys(e, "fluid.eos", &["kind", "table", "cold_temperature", "atm_temperature", "atm_ye"])?;
-    if fl.contains_key("gamma_th") {
-        return Err("[fluid] gamma_th applies to a piecewise-polytropic eos only (a table has its own thermal part)".into());
-    }
-    let path = text(e, "fluid.eos", "table", "")?;
+/// `[fluid.eos]` with `kind = "tabulated"`, for the stars of `tov` and `stars` in place of `k` and `gamma`. The table is read here, so
+/// that `roemer check` finds a wrong file and temperatures outside it; the stars' densities are checked against it with the initial data
+/// ([`table_densities`]).
+fn table_eos(e: &Keys) -> Result<EosSpec, String> {
+    let path = e.word("table");
     if path.is_empty() {
         return Err("[fluid.eos] table = \"path/to/table.h5\" is required (a stellarcollapse.org table)".into());
     }
-    let spec = TableSpec {
-        path: path.to_string(),
-        cold_temperature: num(e, "fluid.eos", "cold_temperature", Some(0.01))?,
-        atm_temperature: num(e, "fluid.eos", "atm_temperature", Some(0.01))?,
-        atm_ye: match e.get("atm_ye") {
-            None => None,
-            Some(_) => Some(num(e, "fluid.eos", "atm_ye", None)?),
-        },
-    };
-    if !(spec.cold_temperature > 0.0 && spec.atm_temperature > 0.0) {
-        return Err("[fluid.eos] cold_temperature and atm_temperature must be positive (MeV)".into());
-    }
+    let spec = TableSpec { path: path.to_string(), cold_temperature: e.num("cold_temperature"), atm_temperature: e.num("atm_temperature"), atm_ye: e.opt_num("atm_ye") };
     let es = EosSpec { name: "tabulated".into(), k0: 0.0, gammas: Vec::new(), densities: Vec::new(), gamma_th: 0.0, table: Some(spec.clone()) };
     let eos = es.build().map_err(|m| format!("[fluid.eos] {m}"))?;
     let crate::hydro::eos::Eos::Tabulated(tab) = eos else { unreachable!() };
@@ -1481,7 +1178,7 @@ fn parse_with_s(text_in: &str, reg: &crate::run::registry::Registry) -> crate::R
         Some(toml::Value::Integer(3)) => {
             upgrade::former_name(&root)?;
             let rf = parse_table(&root, reg, &upgrade::Compat::default())?;
-            no_effect::refuse(&root, &rf)?;
+            no_effect::refuse(&root, reg, &rf)?;
             Ok(rf)
         }
         Some(toml::Value::Integer(2)) => {
@@ -1501,167 +1198,90 @@ pub fn format_of(text_in: &str) -> Option<i64> {
 
 /// A format-3 file's table, read (`compat`: what its format-2 original said that format 3 cannot).
 fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat: &upgrade::Compat) -> crate::Result<RunFile> {
-    // the extensions' tables: checked against their keys and built (checks only), kept unparsed
+    let file = File::read(root, reg)?;
+    // the extensions' tables: built (checks only), kept unparsed
     let mut sections = BTreeMap::new();
     for (k, v) in root {
-        if ["format", "grid", "initial_data", "gauge", "evolution", "device", "checkpoint", "fluid", "observe"].contains(&k.as_str()) {
-            continue;
-        }
-        match reg.section_entry(k).and_then(|e| e.build.map(|b| (e, b))) {
-            Some((e, build)) => {
-                let t = v.as_table().ok_or_else(|| format!("[{k}] must be a table"))?;
-                crate::run::registry::check_keys(t, k, "", e.keys, &[])?;
-                build(t).map_err(|e| e.map_message(|m| format!("[{k}] {m}")))?;
-                sections.insert(k.clone(), t.clone());
-            }
-            None => return Err(reg.unknown_section(k).into()),
+        if let Some(build) = reg.section_entry(k).and_then(|e| e.build)
+            && let Some(t) = v.as_table()
+        {
+            build(t).map_err(|e| e.map_message(|m| if m.starts_with('[') { m.to_string() } else { format!("[{k}] {m}") }))?;
+            sections.insert(k.clone(), t.clone());
         }
     }
+    let [fl, ga, g, id, ev, dev] = ["fluid", "gauge", "grid", "initial_data", "evolution", "device"].map(|t| file.section(t));
     // the fluid (read first: its equation of state goes into the stars of [initial_data])
-    let no_fluid = toml::Table::new();
-    let fl = match root.get("fluid") {
-        Some(toml::Value::Table(t)) => t,
-        Some(_) => return Err("[fluid] must be a table".into()),
-        None => &no_fluid,
-    };
-    check_keys(fl, "fluid", &FLUID_KEYS)?;
-    let eos = fluid_eos(fl)?;
+    let eos = fluid_eos(&fl)?;
+    // the atmosphere's density (of every star), which the initial data take
+    let rho_atm = fl.sub_or_empty("atmosphere").num("rho_atm");
     // grid
-    // the atmosphere's density (of every star) and the initial gauge, which the initial data take
-    let rho_atm = match fl.get("atmosphere").and_then(|a| a.as_table()) {
-        Some(at) if at.contains_key("rho_atm") => Some(num(at, "fluid.atmosphere", "rho_atm", None)?),
-        _ => None,
+    let (chains, adaptive) = (g.sub("chains"), g.sub("adaptive"));
+    let follow = match g.opt_word("follow") {
+        Some(_) => Some(Follow::Mean),
+        None => g.opt_int("follow").map(Follow::Puncture),
     };
-    let empty = toml::Table::new();
-    let ga = match root.get("gauge") {
-        Some(toml::Value::Table(t)) => t,
-        Some(_) => return Err("[gauge] must be a table".into()),
-        None => &empty,
-    };
-    let g = table(root, "grid")?;
-    check_keys(g, "grid", &["spacing", "points", "levels", "centre", "boundary", "follow", "follow_from", "chains", "adaptive"])?;
-    let sub = |name: &str| -> Result<Option<&toml::Table>, String> {
-        match g.get(name) {
-            None => Ok(None),
-            Some(toml::Value::Table(t)) => Ok(Some(t)),
-            Some(_) => Err(format!("[grid] {name}: a table [grid.{name}] (its presence turns {} on)", if name == "adaptive" { "adaptive refinement" } else { "the chains of boxes" })),
-        }
-    };
-    let (chains, adaptive) = (sub("chains")?, sub("adaptive")?);
-    if let Some(c) = chains {
-        check_keys(c, "grid.chains", &["from", "points", "common_points"])?;
-    }
-    let follow = match g.get("follow") {
-        None => None,
-        Some(v) => match (v.as_integer(), v.as_str()) {
-            (Some(k), _) if k >= 1 => Some(Follow::Puncture(k as usize)),
-            (_, Some("mean")) => Some(Follow::Mean),
-            _ => return Err("[grid] follow: a puncture number (1, 2, …) or \"mean\"".into()),
-        },
-    };
-    let boundary = text(g, "grid", "boundary", "radiative")?;
-    let periodic = match boundary {
-        "radiative" => false,
-        "periodic" => true,
-        b => return Err(format!("[grid] boundary: '{b}' (radiative or periodic)").into()),
-    };
+    let periodic = g.word("boundary") == "periodic";
     let grid = GridSpec {
-        spacing: num(g, "grid", "spacing", None)?,
-        points: int(g, "grid", "points", None)?,
-        levels: int(g, "grid", "levels", Some(1))?,
-        centre: vec3(g, "grid", "centre")?,
+        spacing: g.num("spacing"),
+        points: g.int("points"),
+        levels: g.int("levels"),
+        centre: g.vec3("centre"),
         periodic,
         follow,
-        follow_from: int(g, "grid", "follow_from", Some(1))?,
-        chains_from: match chains {
-            None => None,
-            Some(c) => Some(int(c, "grid.chains", "from", None)?),
-        },
+        follow_from: g.int("follow_from"),
+        chains_from: chains.as_ref().map(|c| c.int("from")),
         chain_points: 0,
         common_points: 0,
         adaptive: None,
     };
     let mut grid = grid;
-    grid.chain_points = match chains {
-        Some(c) => int(c, "grid.chains", "points", Some(grid.points))?,
-        // a format-2 file's chain_points without chains_from (no effect; part of the identity)
-        None => compat.chain_points.unwrap_or(grid.points),
-    };
-    grid.common_points = match chains {
-        Some(c) => int(c, "grid.chains", "common_points", Some(grid.points))?,
-        None => grid.points,
-    };
-    if chains.is_some_and(|c| c.contains_key("common_points")) {
-        match grid.chains_from {
-            Some(c) if c >= 2 => {}
-            _ => return Err("[grid.chains] common_points applies to from ≥ 2 (the last single box above the chains; with from = 1 that is level 1: use [grid] points)".into()),
+    // a format-2 file's chain_points without chains_from (no effect; part of the identity)
+    let without_chains = compat.chain_points.unwrap_or(grid.points);
+    grid.chain_points = chains.as_ref().map_or(without_chains, |c| c.opt_int("points").unwrap_or(grid.points));
+    grid.common_points = chains.as_ref().and_then(|c| c.opt_int("common_points")).unwrap_or(grid.points);
+    if let (Some(from), Some(c)) = (grid.chains_from, &chains) {
+        if c.given("common_points") && from < 2 {
+            return Err("[grid.chains] common_points applies to from ≥ 2 (the last single box above the chains; with from = 1 that is level 1: use [grid] points)".into());
         }
-        if grid.common_points < 9 || grid.common_points % 4 != 1 {
-            return Err(format!("[grid.chains] common_points = {}: use at least 9 and ≡ 1 (mod 4)", grid.common_points).into());
-        }
-    }
-    if let Some(c) = grid.chains_from {
         if grid.follow.is_some() {
             return Err("[grid.chains]: the chains follow their punctures; leave out [grid] follow".into());
         }
-        if c < 1 || c >= grid.levels {
-            return Err(format!("[grid.chains] from = {c}: use 1 ≤ from < levels (levels = {})", grid.levels).into());
+        if from >= grid.levels {
+            return Err(format!("[grid.chains] from = {from}: use 1 ≤ from < levels (levels = {})", grid.levels).into());
         }
-        if grid.chain_points < 9 || grid.chain_points % 4 != 1 {
-            return Err(format!("[grid.chains] points = {}: use at least 9 and ≡ 1 (mod 4)", grid.chain_points).into());
+        if grid.chain_points % 4 != 1 {
+            return Err(format!("[grid.chains] points = {} (that of [grid]): the chains need points ≡ 1 (mod 4)", grid.chain_points).into());
         }
     }
-    if let Some(a) = adaptive {
-        const SEC: &str = "grid.adaptive";
-        check_keys(a, SEC, &["every", "criterion", "threshold", "from", "buffer", "min_box", "max_box", "max_boxes", "efficiency", "puncture_points"])?;
+    if let Some(a) = &adaptive {
         if grid.levels < 2 {
             return Err("[grid.adaptive] needs [grid] levels ≥ 2".into());
         }
         if grid.follow.is_some() {
             return Err("[grid.adaptive]: the boxes are rebuilt around what is tagged; leave out [grid] follow".into());
         }
-        let from = int(a, SEC, "from", Some(grid.chains_from.unwrap_or(1)))?;
-        if from < 1 || from >= grid.levels {
+        let from = a.opt_int("from").unwrap_or(grid.chains_from.unwrap_or(1));
+        if from >= grid.levels {
             return Err(format!("[grid.adaptive] from = {from}: use 1 ≤ from < levels (levels = {})", grid.levels).into());
         }
-        let criterion = crate::mesh::refinement_tree::RefineCriterion::parse(text(a, SEC, "criterion", "chi_gradient")?).map_err(|e| format!("[grid.adaptive] {e}"))?;
         let settings = crate::mesh::refinement_tree::RegridSettings {
             from,
-            criterion,
-            threshold: num(a, SEC, "threshold", Some(0.02))?,
-            buffer: int(a, SEC, "buffer", Some(2))?,
-            min_box: int(a, SEC, "min_box", Some(9))?,
-            max_box: int(a, SEC, "max_box", Some(0))?,
-            max_boxes: int(a, SEC, "max_boxes", Some(8))?,
-            efficiency: num(a, SEC, "efficiency", Some(0.7))?,
+            criterion: a.choice("criterion", |c| crate::mesh::refinement_tree::RefineCriterion::parse(c).ok()),
+            threshold: a.num("threshold"),
+            buffer: a.int("buffer"),
+            min_box: a.int("min_box"),
+            max_box: a.int("max_box"),
+            max_boxes: a.int("max_boxes"),
+            efficiency: a.num("efficiency"),
         };
-        let spec = AdaptiveSpec {
-            regrid_every: int(a, SEC, "every", Some(4))?,
-            settings,
-            puncture_points: int(a, SEC, "puncture_points", Some(if grid.chains_from.is_some() { grid.chain_points } else { 0 }))?,
-        };
-        let s = &spec.settings;
-        if spec.regrid_every == 0 || s.max_boxes == 0 {
-            return Err("[grid.adaptive] every and max_boxes must be at least 1".into());
+        if settings.max_box > 0 && settings.max_box < settings.min_box {
+            return Err(format!("[grid.adaptive] max_box = {} is below min_box = {}", settings.max_box, settings.min_box).into());
         }
-        if s.threshold <= 0.0 || !(s.efficiency > 0.0 && s.efficiency <= 1.0) {
-            return Err("[grid.adaptive] needs threshold > 0 and 0 < efficiency ≤ 1".into());
-        }
-        for (k, v) in [("min_box", s.min_box), ("puncture_points", spec.puncture_points)] {
-            if (k == "min_box" || v > 0) && (v < 9 || v % 4 != 1) {
-                return Err(format!("[grid.adaptive] {k} = {v}: use at least 9 and ≡ 1 (mod 4)").into());
-            }
-        }
-        if s.max_box > 0 && s.max_box < s.min_box {
-            return Err(format!("[grid.adaptive] max_box = {} is below min_box = {}", s.max_box, s.min_box).into());
-        }
-        grid.adaptive = Some(spec);
+        let puncture_points = a.opt_int("puncture_points").unwrap_or(if grid.chains_from.is_some() { grid.chain_points } else { 0 });
+        grid.adaptive = Some(AdaptiveSpec { regrid_every: a.int("every"), settings, puncture_points });
     }
-    if grid.follow.is_some() && (grid.levels < 2 || grid.follow_from < 1 || grid.follow_from >= grid.levels) {
+    if grid.follow.is_some() && (grid.follow_from < 1 || grid.follow_from >= grid.levels) {
         return Err(format!("[grid] follow needs refined levels and 1 ≤ follow_from < levels (levels = {}, follow_from = {})", grid.levels, grid.follow_from).into());
-    }
-    if grid.spacing <= 0.0 || grid.points < 9 || grid.levels == 0 {
-        return Err("[grid] needs spacing > 0, points ≥ 9 and levels ≥ 1".into());
     }
     if grid.levels > 1 && grid.points % 4 != 1 {
         return Err(format!("[grid] points = {}: refined levels need points ≡ 1 (mod 4)", grid.points).into());
@@ -1670,200 +1290,102 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         return Err("[grid] refinement needs the radiative boundary".into());
     }
     // initial data
-    let id = table(root, "initial_data")?;
-    let kind = text(id, "initial_data", "kind", "")?;
-    // keys of format 2 that format 3 moved out of [initial_data] (the built-in kinds' and FUKA's)
-    if reg.initial_data_entry(kind).is_some_and(|e| e.build.is_none()) || kind == crate::initial_data::fuka::KIND {
-        for k in ["rho_atm", "initial_gauge"].into_iter().chain((kind == "tov").then_some("velocity")).chain((kind == "xcts").then_some("black_hole")) {
-            if id.contains_key(k) {
-                return Err(format!("[initial_data] kind = \"{kind}\": unknown key '{k}'{}", upgrade::hint("initial_data", k)).into());
-            }
-        }
-    }
+    let kind = file.kind();
     // the one initial-gauge key, [gauge] initial: the data's lapse and shift (kinds that have them: the default), or
     // the lapse one or pre-collapsed with zero shift
     let data_gauge = matches!(kind, "xcts" | "lorene" | crate::initial_data::fuka::KIND | crate::initial_data::fuka_hole::FUKA_HOLE);
-    let (gauge_from_data, pre_collapsed) = match text(ga, "gauge", "initial", "")? {
-        "" => (data_gauge, false),
-        "from-data" if data_gauge => (true, false),
-        "from-data" => return Err(format!("[gauge] initial = \"from-data\": the initial data of kind = \"{kind}\" have no lapse and shift of their own; use \"one\" or \"pre-collapsed\"").into()),
-        "one" => (false, false),
-        "pre-collapsed" => (false, true),
-        v => return Err(format!("[gauge] initial: '{v}' (\"one\", \"pre-collapsed\"{})", if data_gauge { ", or \"from-data\": the data's lapse and shift, the default here" } else { "" }).into()),
+    let (gauge_from_data, pre_collapsed) = match ga.opt_word("initial") {
+        None => (data_gauge, false),
+        Some("from-data") if data_gauge => (true, false),
+        Some("from-data") => return Err(format!("[gauge] initial = \"from-data\": the initial data of kind = \"{kind}\" have no lapse and shift of their own; use \"one\" or \"pre-collapsed\"").into()),
+        Some(lapse) => (false, lapse == "pre-collapsed"),
     };
     // a format-2 file's initial_lapse = "pre-collapsed" with the data's gauge (no effect; part of the identity)
     let pre_collapsed = pre_collapsed || compat.pre_collapsed_with_data_gauge;
-    let atm = rho_atm.unwrap_or(1e-10);
-    // imported data (lorene, fuka) are read from their table with the keys of format 2 (FUKA's table, kept, is part of
-    // the identity: the keys go in only as the file gives them)
-    let imported_table = |id: &toml::Table| -> toml::Table {
-        let mut t = id.clone();
-        // the value as written (an integer stays one: the kept table is part of FUKA's identity)
-        if let Some(r) = fl.get("atmosphere").and_then(|a| a.get("rho_atm")) {
+    // imported data (lorene, fuka, fuka_hole) are read from their table with these of [fluid] and [gauge] in it (FUKA's tables, kept, are
+    // part of the identity: the keys go in only as the file gives them, and a whole number stays one)
+    let imported_table = || -> toml::Table {
+        let mut t = id.table().clone();
+        if let Some(r) = fl.sub("atmosphere").and_then(|a| a.table().get("rho_atm")) {
             t.insert("rho_atm".into(), r.clone());
         }
-        if ga.contains_key("initial") {
+        if ga.given("initial") {
             t.insert("initial_gauge".into(), toml::Value::String(if gauge_from_data { kind.to_string() } else { "standard".into() }));
         }
         t
     };
+    let below_centre = |t: &Keys| -> Result<(), String> {
+        let rho_c = t.num("rho_c");
+        if rho_atm < rho_c { Ok(()) } else { Err(t.say(format!("rho_c = {rho_c} must be above the atmosphere's density, [fluid.atmosphere] rho_atm = {rho_atm}"))) }
+    };
     let initial_data = match kind {
-        "flat" => {
-            check_keys(id, "initial_data", &["kind"])?;
-            InitialDataSpec::Flat
-        }
+        "flat" => InitialDataSpec::Flat,
         "punctures" => {
-            check_keys(id, "initial_data", &["kind", "puncture", "solver", "n_a", "n_b", "n_phi"])?;
-            let list = match id.get("puncture") {
-                Some(toml::Value::Array(a)) if !a.is_empty() => a,
-                _ => return Err("[initial_data] kind = \"punctures\" needs at least one [[initial_data.puncture]]".into()),
-            };
-            let ps = puncture_list(list, "puncture")?;
+            let ps = puncture_list(&id)?;
+            if ps.is_empty() {
+                return Err("[initial_data] kind = \"punctures\" needs at least one [[initial_data.puncture]]".into());
+            }
             // holes at rest are known in closed form: nothing is solved, and the name in the identity stays as it was
             let solved = ps.iter().any(|p| p.momentum != [0.0; 3] || p.spin != [0.0; 3]);
-            let default = if solved && ps.len() <= 2 { "spectral" } else { "finite-difference" };
-            let solver = match text(id, "initial_data", "solver", default)? {
-                "finite-difference" => {
-                    if let Some(k) = ["n_a", "n_b", "n_phi"].iter().find(|k| id.contains_key(**k)) {
-                        return Err(format!("[initial_data] {k} applies to solver = \"spectral\" only").into());
-                    }
-                    PunctureSolver::FiniteDifference
-                }
-                "spectral" => {
-                    let d = crate::initial_data::two_punctures::SpectralResolution::default();
-                    let r = crate::initial_data::two_punctures::SpectralResolution {
-                        n_a: int(id, "initial_data", "n_a", Some(d.n_a))?,
-                        n_b: int(id, "initial_data", "n_b", Some(d.n_b))?,
-                        n_phi: int(id, "initial_data", "n_phi", Some(d.n_phi))?,
-                    };
-                    r.check().map_err(|e| format!("[initial_data] {e}"))?;
-                    PunctureSolver::Spectral(r)
-                }
-                other => return Err(format!("[initial_data] solver = \"{other}\": use \"finite-difference\" or \"spectral\"").into()),
-            };
-            if matches!(solver, PunctureSolver::Spectral(_)) && ps.len() > 2 {
+            let spectral = id.opt_word("solver").map_or(solved && ps.len() <= 2, |s| s == "spectral");
+            if spectral && ps.len() > 2 {
                 return Err(format!("[initial_data] solver = \"spectral\" takes one or two punctures, not {}", ps.len()).into());
             }
-            InitialDataSpec::Punctures(ps, solver)
+            let resolution = crate::initial_data::two_punctures::SpectralResolution { n_a: id.int("n_a"), n_b: id.int("n_b"), n_phi: id.int("n_phi") };
+            if let Some(k) = ["n_a", "n_b", "n_phi"].iter().find(|k| !spectral && id.given(k)) {
+                return Err(format!("[initial_data] {k} applies to solver = \"spectral\" only").into());
+            }
+            InitialDataSpec::Punctures(ps, if spectral { PunctureSolver::Spectral(resolution) } else { PunctureSolver::FiniteDifference })
         }
         "tov" => {
-            check_keys(id, "initial_data", &["kind", "k", "gamma", "rho_c", "pressure_factor", "radial_velocity"])?;
-            no_polytrope_keys(id, "initial_data", &["k", "gamma"], &eos)?;
-            let t = InitialDataSpec::Tov {
-                k: num(id, "initial_data", "k", Some(100.0))?,
-                gamma: num(id, "initial_data", "gamma", Some(2.0))?,
-                rho_c: num(id, "initial_data", "rho_c", None)?,
-                rho_atm: atm,
-                pressure_factor: num(id, "initial_data", "pressure_factor", Some(1.0))?,
-                velocity: num(id, "initial_data", "radial_velocity", Some(0.0))?,
+            below_centre(&id)?;
+            InitialDataSpec::Tov {
+                k: id.num("k"),
+                gamma: id.num("gamma"),
+                rho_c: id.num("rho_c"),
+                rho_atm,
+                pressure_factor: id.num("pressure_factor"),
+                velocity: id.num("radial_velocity"),
                 eos: eos.clone(),
-            };
-            if let InitialDataSpec::Tov { k, gamma, rho_c, rho_atm, pressure_factor, velocity, .. } = t {
-                if velocity.abs() >= 0.5 {
-                    return Err(format!("[initial_data] tov: radial_velocity = {velocity}: use |radial_velocity| < 0.5").into());
-                }
-                if !(pressure_factor > 0.5 && pressure_factor < 1.5) {
-                    return Err(format!("[initial_data] tov: pressure_factor = {pressure_factor}: use a value near 1 (0.5 to 1.5)").into());
-                }
-                if !(k > 0.0 && gamma > 1.0 && rho_c > 0.0 && rho_atm > 0.0 && rho_atm < rho_c) {
-                    return Err(format!("[initial_data] tov: need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {k}, gamma = {gamma}, rho_c = {rho_c}, [fluid.atmosphere] rho_atm = {rho_atm})").into());
-                }
             }
-            t
         }
         "stars" => {
-            check_keys(id, "initial_data", &["kind", "gamma", "star"])?;
-            no_polytrope_keys(id, "initial_data", &["gamma"], &eos)?;
-            let gamma = num(id, "initial_data", "gamma", Some(2.0))?;
-            let rho_atm = atm;
-            let list = match id.get("star") {
-                Some(toml::Value::Array(a)) if !a.is_empty() => a,
-                _ => return Err("[initial_data] kind = \"stars\" needs at least one [[initial_data.star]]".into()),
-            };
+            let list = id.list("star");
+            if list.is_empty() {
+                return Err("[initial_data] kind = \"stars\" needs at least one [[initial_data.star]]".into());
+            }
             let mut stars = Vec::new();
-            for (i, v) in list.iter().enumerate() {
-                let sec = format!("initial_data.star {}", i + 1);
-                let t = v.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
-                check_keys(t, &sec, &["k", "rho_c", "position", "velocity"])?;
-                no_polytrope_keys(t, &sec, &["k"], &eos)?;
-                let st = StarSpec {
-                    k: num(t, &sec, "k", Some(100.0))?,
-                    rho_c: num(t, &sec, "rho_c", None)?,
-                    position: if t.contains_key("position") { vec3(t, &sec, "position")? } else { [0.0; 3] },
-                    velocity: if t.contains_key("velocity") { vec3(t, &sec, "velocity")? } else { [0.0; 3] },
-                };
-                if !(st.k > 0.0 && st.rho_c > rho_atm) {
-                    return Err(format!("[[{sec}]] need k > 0 and rho_c > rho_atm (got k = {}, rho_c = {})", st.k, st.rho_c).into());
-                }
-                let v2: f64 = st.velocity.iter().map(|v| v * v).sum();
-                if v2 >= 0.81 {
-                    return Err(format!("[[{sec}]] velocity {:?}: use a speed below 0.9", st.velocity).into());
-                }
-                stars.push(st);
+            for t in &list {
+                below_centre(t)?;
+                stars.push(StarSpec { k: t.num("k"), rho_c: t.num("rho_c"), position: t.vec3("position"), velocity: t.vec3("velocity") });
             }
-            checks::bodies(list, "star")?;
-            if !(gamma > 1.0 && rho_atm > 0.0) {
-                return Err(format!("[initial_data] stars: need gamma > 1 and [fluid.atmosphere] rho_atm > 0 (got gamma = {gamma}, rho_atm = {rho_atm})").into());
-            }
-            InitialDataSpec::Stars { gamma, rho_atm, stars, eos: eos.clone() }
+            checks::bodies(&list)?;
+            checks::speeds(&list)?;
+            InitialDataSpec::Stars { gamma: id.num("gamma"), rho_atm, stars, eos: eos.clone() }
         }
         "xcts" => {
-            check_keys(id, "initial_data", &["kind", "puncture", "star", "omega", "lapse_at_puncture", "tolerance"])?;
-            let black_holes = match id.get("puncture") {
-                None => Vec::new(),
-                Some(toml::Value::Array(a)) => puncture_list(a, "puncture")?,
-                Some(_) => return Err("[initial_data] puncture must be [[initial_data.puncture]] tables".into()),
-            };
-            let star = match id.get("star") {
-                None => None,
-                Some(toml::Value::Table(t)) => {
-                    if t.contains_key("rho_atm") {
-                        return Err(format!("[initial_data.star]: unknown key 'rho_atm'{}", upgrade::hint("initial_data.star", "rho_atm")).into());
-                    }
-                    check_keys(t, "initial_data.star", &["k", "gamma", "rho_c"])?;
-                    no_polytrope_keys(t, "initial_data.star", &["k", "gamma"], &eos)?;
-                    let st = XctsStarSpec {
-                        eos: eos.clone(),
-                        k: num(t, "initial_data.star", "k", Some(100.0))?,
-                        gamma: num(t, "initial_data.star", "gamma", Some(2.0))?,
-                        rho_c: num(t, "initial_data.star", "rho_c", None)?,
-                        rho_atm: atm,
-                    };
-                    if !(st.k > 0.0 && st.gamma > 1.0 && st.rho_c > 0.0 && st.rho_atm > 0.0 && st.rho_atm < st.rho_c) {
-                        return Err(format!("[initial_data.star] need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = {}, gamma = {}, rho_c = {}, [fluid.atmosphere] rho_atm = {})", st.k, st.gamma, st.rho_c, st.rho_atm).into());
-                    }
-                    Some(st)
-                }
-                Some(_) => return Err("[initial_data.star] must be a table".into()),
-            };
+            let black_holes = puncture_list(&id)?;
+            let star = id.sub("star");
             match (black_holes.is_empty(), star.is_some()) {
                 (true, false) => return Err("[initial_data] kind = \"xcts\" needs [[initial_data.puncture]] entries (black holes) or an [initial_data.star]".into()),
                 (false, true) => return Err("[initial_data] kind = \"xcts\": black holes and a star together are not available yet".into()),
                 _ => {}
             }
-            let lapse_at_puncture = num(id, "initial_data", "lapse_at_puncture", Some(0.0))?;
-            if !(0.0..=1.0).contains(&lapse_at_puncture) {
-                return Err(format!("[initial_data] lapse_at_puncture = {lapse_at_puncture}: use 0 to 1").into());
-            }
-            let tolerance = num(id, "initial_data", "tolerance", Some(1e-10))?;
-            if !(tolerance > 0.0 && tolerance < 1e-3) {
-                return Err(format!("[initial_data] tolerance = {tolerance}: use 0 < tolerance < 1e-3").into());
-            }
-            InitialDataSpec::Xcts(XctsSpec { black_holes, star, omega: vec3(id, "initial_data", "omega")?, lapse_at_puncture, tolerance, solved_gauge: gauge_from_data })
+            star.iter().try_for_each(below_centre)?;
+            let star = star.map(|t| XctsStarSpec { eos: eos.clone(), k: t.num("k"), gamma: t.num("gamma"), rho_c: t.num("rho_c"), rho_atm });
+            InitialDataSpec::Xcts(XctsSpec { black_holes, star, omega: id.vec3("omega"), lapse_at_puncture: id.num("lapse_at_puncture"), tolerance: id.num("tolerance"), solved_gauge: gauge_from_data })
         }
-        "lorene" => InitialDataSpec::Lorene(imported_spec(&imported_table(id), "lorene")?),
-        "" => return Err("[initial_data] kind is required".into()),
-        // an extension's kind: its keys checked against its entry, then built (checks only); kept unparsed
+        "lorene" => InitialDataSpec::Lorene(imported_spec(&imported_table(), "lorene")?),
+        // an extension's kind: built (checks only); kept unparsed
         other => {
-            let (e, build) = reg.initial_data_entry(other).and_then(|e| e.build.map(|b| (e, b))).ok_or_else(|| reg.unknown_initial_data(other))?;
-            crate::run::registry::check_keys(id, "initial_data", other, e.keys, &["kind"])?;
-            let mut t = if matches!(other, crate::initial_data::fuka::KIND | crate::initial_data::fuka_hole::FUKA_HOLE) { imported_table(id) } else { id.clone() };
+            let build = reg.initial_data_entry(other).and_then(|e| e.build).ok_or_else(|| reg.unknown_initial_data(other))?;
+            let mut t = if matches!(other, crate::initial_data::fuka::KIND | crate::initial_data::fuka_hole::FUKA_HOLE) { imported_table() } else { id.table().clone() };
             t.remove("kind");
             // FUKA's data are checked against the evolution's equation of state, which `[fluid]` gives: kept with
             // the data's table (so its parsed form, and the checkpoint identity, hold it)
             if other == crate::initial_data::fuka::KIND && eos.is_some() {
                 for k in ["eos", "gamma_th"] {
-                    if let Some(v) = fl.get(k) {
+                    if let Some(v) = fl.table().get(k) {
                         t.insert(k.into(), v.clone());
                     }
                 }
@@ -1873,46 +1395,23 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
     };
     // gauge, and the formulation of [evolution]
-    check_keys(ga, "gauge", &["lapse", "shift", "eta", "initial"])?;
-    let ev = table(root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight", "outer_edge", "join_order"])?;
-    use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, RicciGamma, Shift, Z4cParams, DEFAULT_ETA};
-    let lapse = text(ga, "gauge", "lapse", "1+log")?;
-    let lapse = Lapse::parse(lapse).ok_or_else(|| format!("[gauge] lapse: '{lapse}' (1+log, harmonic, frozen)"))?;
-    let shift = match text(ga, "gauge", "shift", "gamma-driver")? {
-        "gamma-driver" => Shift::gamma_driver(DEFAULT_ETA),
-        "harmonic" => Shift::Harmonic,
-        "frozen" => Shift::Frozen,
-        s => return Err(format!("[gauge] shift: '{s}' (gamma-driver, harmonic, frozen)").into()),
-    };
+    use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, RicciGamma, Shift, Z4cParams};
     let pre = pre_collapsed;
-    let formulation = text(ev, "evolution", "formulation", "z4c")?;
-    let formulation = Formulation::parse(formulation).ok_or_else(|| format!("[evolution] formulation: '{formulation}' (z4c, ccz4, z4cc, bssn)"))?;
-    let dt = match ev.get("damping") {
-        None => &empty,
-        Some(toml::Value::Table(t)) => t,
-        Some(_) => return Err("[evolution.damping] must be a table (kappa1, kappa2, divide_by_lapse)".into()),
-    };
-    check_keys(dt, "evolution.damping", &["kappa1", "kappa2", "divide_by_lapse"])?;
+    let formulation = ev.choice("formulation", Formulation::parse);
+    let dt = ev.sub_or_empty("damping");
     let damping = if formulation.has_damping() {
-        let d = Damping::default();
-        let divide_by_lapse = match dt.get("divide_by_lapse") {
-            None => d.divide_by_lapse,
-            Some(v) => v.as_bool().ok_or("[evolution.damping] divide_by_lapse: true or false")?,
-        };
-        Damping { kappa1: num(dt, "evolution.damping", "kappa1", Some(d.kappa1))?, kappa2: num(dt, "evolution.damping", "kappa2", Some(d.kappa2))?, divide_by_lapse }
+        Damping { kappa1: dt.num("kappa1"), kappa2: dt.num("kappa2"), divide_by_lapse: dt.flag("divide_by_lapse") }
     } else {
-        // BSSN has no Θ and so no constraint damping: a κ would be silently ignored
-        if let Some(k) = ["kappa1", "kappa2", "divide_by_lapse"].into_iter().find(|k| dt.contains_key(*k)) {
-            return Err(format!("[evolution.damping] {k}: BSSN (formulation = \"bssn\") has no constraint damping").into());
-        }
         Damping::NONE
     };
-    let eta = num(ga, "gauge", "eta", Some(DEFAULT_ETA))?;
-    let (shift, unused_eta) = match shift {
-        Shift::GammaDriver { coefficient, .. } => (Shift::GammaDriver { eta, coefficient }, None),
-        other => (other, ga.contains_key("eta").then_some(eta)),
+    let eta = ga.num("eta");
+    let shift = match ga.word("shift") {
+        "harmonic" => Shift::Harmonic,
+        "frozen" => Shift::Frozen,
+        _ => Shift::gamma_driver(eta),
     };
+    let unused_eta = ga.opt_num("eta").filter(|_| shift.eta().is_none());
+    let lapse = ga.choice("lapse", Lapse::parse);
     let mut gauge = GaugeSpec {
         params: Z4cParams { formulation, damping, gauge: Gauge { lapse, shift }, ..Z4cParams::default() },
         pre_collapsed_lapse: pre,
@@ -1921,47 +1420,21 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     // evolution
     // the shift-weighted dissipation σ_a = σ₀ + c_p |β^a| (arXiv:2612.25040); it lives in the gauge parameters, which
     // every right-hand side receives, so the steppers need no new argument
-    gauge.params.ko_shift_weight = dissipation_shift_weight(ev)?;
+    // (the word is 8/3, which matches the sixth-order dissipation of fourth-order operators)
+    gauge.params.ko_shift_weight = if ev.opt_word("dissipation_shift_weight").is_some() { 8.0 / 3.0 } else { ev.num("dissipation_shift_weight") };
     // det γ̃ = 1 and tr Ã = 0 after every step (spacetime::algebraic), beside it for the same reason
-    gauge.params.impose_algebraic_constraints = match ev.get("impose_algebraic_constraints") {
-        None => false,
-        Some(v) => v.as_bool().ok_or("[evolution] impose_algebraic_constraints: true or false")?,
-    };
-    // Γ^k in the undifferentiated term of Z4c's Ricci tensor; the other formulations have no such choice
-    if let Some(v) = ev.get("ricci_gamma") {
-        if let Some(why) = RicciGamma::refused_with(formulation) {
-            return Err(format!("[evolution] ricci_gamma is a choice of formulation = \"z4c\" only ({why}): leave it out").into());
-        }
-        gauge.params.ricci_gamma = v.as_str().and_then(RicciGamma::parse).ok_or("[evolution] ricci_gamma: \"evolved\" or \"from-metric\"")?;
-    }
+    gauge.params.impose_algebraic_constraints = ev.flag("impose_algebraic_constraints");
+    // Γ^k in the undifferentiated term of Z4c's Ricci tensor
+    gauge.params.ricci_gamma = ev.choice("ricci_gamma", RicciGamma::parse);
     // the strength of the dissipation times √χ (spacetime::dissipation_weight), beside them too
-    let weight = text(ev, "evolution", "dissipation_weight", "one")?;
-    gauge.params.dissipation_weight =
-        crate::spacetime::dissipation_weight::DissipationWeight::parse(weight).ok_or_else(|| format!("[evolution] dissipation_weight: '{weight}' (one, sqrt-chi)"))?;
+    gauge.params.dissipation_weight = ev.choice("dissipation_weight", crate::spacetime::dissipation_weight::DissipationWeight::parse);
     let fluid_scheme = {
         use crate::hydro::fluid_scheme::{FluidScheme, Reconstruction, Riemann};
-        let reconstruction = match fl.get("reconstruction") {
-            None => Reconstruction::default(),
-            Some(v) => v.as_str().and_then(Reconstruction::parse).ok_or("[fluid] reconstruction: \"mc\", \"wenoz\", \"ppm\" or \"mp5\"")?,
-        };
-        let riemann = match fl.get("riemann") {
-            None => Riemann::default(),
-            Some(v) => v.as_str().and_then(Riemann::parse).ok_or("[fluid] riemann: \"hlle\" or \"hllc\"")?,
-        };
-        let positivity = match fl.get("positivity") {
-            None => false,
-            Some(v) => v.as_bool().ok_or("[fluid] positivity: true or false")?,
-        };
-        FluidScheme { reconstruction, riemann, positivity }
+        FluidScheme { reconstruction: fl.choice("reconstruction", Reconstruction::parse), riemann: fl.choice("riemann", Riemann::parse), positivity: fl.flag("positivity") }
     };
-    // the refined fluid's prolongation: MC by default since 0.10 (Breaking), minmod before
-    let (prolongation, prolongation_given) = match fl.get("prolongation") {
-        None => (crate::hydro::fluid_cells::Prolongation::Mc, false),
-        Some(v) => (v.as_str().and_then(crate::hydro::fluid_cells::Prolongation::parse).ok_or("[fluid] prolongation: \"mc\" or \"minmod\"")?, true),
-    };
-    let (mut atmosphere, failed_recovery_given) = fluid_atmosphere(fl)?;
+    let (mut atmosphere, failed_recovery_given) = fluid_atmosphere(&fl)?;
     atmosphere_bounds(&mut atmosphere, &eos, &initial_data, &grid)?;
-    let mhd = fluid_mhd(fl)?;
+    let mhd = fluid_mhd(&fl)?;
     if mhd.is_some() || !initial_data.is_star() {
         // the magnetised recovery has no keep-density correction (yet): with the field a failed recovery below
         // reset_below is reset to the atmosphere, so that is its default, and keep_density is refused; without a
@@ -1971,64 +1444,27 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
         atmosphere.failed_recovery = crate::hydro::fluid3d::FailedRecovery::Atmosphere;
     }
-    let excision_lapse = match fl.contains_key("excision_lapse") {
-        true => Some(num(fl, "fluid", "excision_lapse", None)?),
-        false => None,
-    };
     // [device]: where the run is computed, not what it computes (outside the checkpoint identity: a checkpoint resumes
     // on either device)
-    let device = match root.get("device") {
-        None => DeviceKind::Cpu,
-        Some(toml::Value::Table(d)) => {
-            check_keys(d, "device", &["kind", "ram_expansion", "memory_budget_gb", "gpus", "block_points", "computers", "machine"])?;
-            match d.get("kind") {
-                None => DeviceKind::Cpu,
-                Some(v) => match v.as_str() {
-                    Some("cpu") => DeviceKind::Cpu,
-                    Some("gpu") => DeviceKind::Gpu,
-                    _ => return Err("[device] kind: \"cpu\" or \"gpu\"".into()),
-                },
-            }
-        }
-        Some(_) => return Err("[device] must be a table (kind = \"cpu\" or \"gpu\")".into()),
-    };
-    let memory = gpu_memory(root.get("device").and_then(|d| d.as_table()), device.name())?;
-    let cards = crate::run::cards::Cards::parse(root.get("device").and_then(|d| d.as_table()), device.name())?;
-    // [checkpoint]: what happens to the checkpoints, not what the run computes (outside the checkpoint identity)
-    let keep_last_checkpoint = match root.get("checkpoint") {
-        None => false,
-        Some(toml::Value::Table(c)) => {
-            check_keys(c, "checkpoint", &["keep_last"])?;
-            match c.get("keep_last") {
-                None => false,
-                Some(v) => v.as_bool().ok_or("[checkpoint] keep_last: true or false")?,
-            }
-        }
-        Some(_) => return Err("[checkpoint] must be a table (keep_last = true or false)".into()),
-    };
-    let cowling = match ev.get("cowling") {
-        None => false,
-        Some(v) => v.as_bool().ok_or("[evolution] cowling: true or false")?,
-    };
-    let edge = text(ev, "evolution", "outer_edge", "interior-rate")?;
-    let outer_edge = crate::spacetime::z4c_grid::OuterEdge::parse(edge).ok_or_else(|| format!("[evolution] outer_edge: '{edge}' (interior-rate, sommerfeld)"))?;
-    let join_order = int(ev, "evolution", "join_order", Some(4))?;
-    let join_order = crate::mesh::join::JoinOrder::of(join_order).ok_or_else(|| format!("[evolution] join_order = {join_order}: 4 or 6"))?;
+    let device = if dev.word("kind") == "gpu" { DeviceKind::Gpu } else { DeviceKind::Cpu };
+    let memory = crate::run::residency::GpuMemory { ram_expansion: dev.opt_word("ram_expansion").is_some(), budget: dev.opt_num("memory_budget_gb").map(|gb| (gb * 1e9) as u64) };
+    let cards = crate::run::cards::Cards::parse(&dev)?;
     let evolution = EvolutionSpec {
-        t_end: num(ev, "evolution", "t_end", None)?,
-        courant: num(ev, "evolution", "courant", Some(0.25))?,
-        dissipation: num(ev, "evolution", "dissipation", Some(0.1))?,
-        cowling,
-        outer_edge,
-        join_order,
-        fluid_excision_lapse: excision_lapse,
+        t_end: ev.num("t_end"),
+        courant: ev.num("courant"),
+        dissipation: ev.num("dissipation"),
+        cowling: ev.flag("cowling"),
+        outer_edge: ev.choice("outer_edge", crate::spacetime::z4c_grid::OuterEdge::parse),
+        join_order: crate::mesh::join::JoinOrder::of(ev.int("join_order")).ok_or_else(|| format!("[evolution] join_order = {}: 4 or 6", ev.int("join_order")))?,
+        fluid_excision_lapse: fl.opt_num("excision_lapse"),
         fluid_scheme,
         atmosphere,
         failed_recovery_given,
         mhd,
-        prolongation,
-        prolongation_given,
-        keep_last_checkpoint,
+        prolongation: fl.choice("prolongation", crate::hydro::fluid_cells::Prolongation::parse),
+        prolongation_given: fl.given("prolongation"),
+        // what happens to the checkpoints, not what the run computes (outside the checkpoint identity)
+        keep_last_checkpoint: file.section("checkpoint").flag("keep_last"),
     };
     // the Gamma driver's damping −η β^i is stiff: with the explicit Runge–Kutta schemes (third order for fluids on
     // refined grids, fourth order otherwise; stable on the negative real axis to about −2.5 and −2.8) η times the
@@ -2044,19 +1480,16 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         ).into());
     }
     if !initial_data.is_star() {
-        if let Some(k) = fl.keys().next() {
+        if let Some(k) = fl.table().keys().next() {
             return Err(format!("[fluid] {k}: the [fluid] table applies to fluids (initial_data kind = \"tov\", \"stars\", \"lorene\", or \"xcts\" with a star) only").into());
         }
     }
-    if let Some(m) = &evolution.mhd {
+    if evolution.mhd.is_some() {
         if !(matches!(initial_data, InitialDataSpec::Tov { .. } | InitialDataSpec::Stars { .. } | InitialDataSpec::Lorene(_)) || initial_data.is_fuka()) {
             return Err("[fluid] mhd = true needs stars evolved with the cell-centred fluid: initial_data kind = \"tov\", \"stars\", \"lorene\" or \"fuka\"".into());
         }
         if evolution.fluid_scheme.riemann != crate::hydro::fluid_scheme::Riemann::Hlle {
             return Err("[fluid] mhd = true takes the HLLE Riemann solver (as IllinoisGRMHD, Etienne et al. 2015, eq. 25): remove [fluid] riemann = \"hllc\" (HLLC is for hydrodynamics)".into());
-        }
-        if m.xi.is_some_and(|x| x.is_nan() || x < 0.0) {
-            return Err("[fluid] xi: the gauge damping (1/length) must be 0 or more".into());
         }
     }
     if eos.as_ref().is_some_and(|e| e.table.is_none()) && matches!(initial_data, InitialDataSpec::Lorene(_)) {
@@ -2092,14 +1525,6 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             return Err("[grid.adaptive] criterion = \"none\" needs puncture_points (or nothing would be tagged)".into());
         }
     }
-    if cowling && !initial_data.is_star() {
-        return Err("[evolution] cowling applies to fluids (initial_data kind = \"tov\" or \"lorene\", or \"xcts\" with a star) only".into());
-    }
-    if let Some(a) = evolution.fluid_excision_lapse
-        && !(0.0..1.0).contains(&a)
-    {
-        return Err(format!("[fluid] excision_lapse = {a}: use 0 (off) up to below 1 (0.2 is the usual choice)").into());
-    }
     if initial_data.is_star() && grid.levels != 1 {
         if matches!(initial_data, InitialDataSpec::Xcts(_)) {
             return Err(format!("[grid] levels = {}: an XCTS star runs on one level (its solve is on one grid); kind = \"tov\" or \"stars\" run on refined levels", grid.levels).into());
@@ -2108,59 +1533,18 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
             return Err("[grid.adaptive]: adaptive refinement is not available with fluids; use fixed or moving boxes ([grid] follow, [grid.chains])".into());
         }
     }
-    checks::courant(evolution.courant, 0.5)?;
-    check_evolution(&evolution)?;
-    // observers
-    let mut observe = Vec::new();
-    match root.get("observe") {
-        None => {}
-        Some(toml::Value::Array(a)) => {
-            for (i, o) in a.iter().enumerate() {
-                let sec = format!("observe {}", i + 1);
-                let t = o.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
-                let kind = text(t, &sec, "kind", "")?;
-                if reg.observer_entry(kind).is_none() {
-                    let kinds = reg.observer_kinds();
-                    return Err(format!("[[{sec}]] kind: '{kind}'{} (one of {})", crate::run::registry::suggestion(kind, kinds.iter().copied()), kinds.join(", ")).into());
-                }
-                let every = num(t, &sec, "every", Some(1.0))?;
-                let keys = t.iter().filter(|(k, _)| k.as_str() != "kind" && k.as_str() != "every").map(|(k, v)| (k.clone(), v.clone())).collect();
-                let o = ObserveSpec { kind: kind.to_string(), every, keys };
-                reg.check_observer(&o, &sec)?;
-                observe.push(o);
-            }
-        }
-        Some(_) => return Err("observe must be [[observe]] tables".into()),
-    }
-    let rf = RunFile { grid, initial_data, gauge, evolution, device: DeviceSpec { kind: device, cards, memory }, observe, sections, puncture_solver_given: kind == "punctures" && id.contains_key("solver") };
+    let observers = file.observers();
+    let observe = observers.iter().map(|o| {
+        let keys = o.table().iter().filter(|(k, _)| !["kind", "every"].contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
+        ObserveSpec { kind: o.word("kind").into(), every: o.num("every"), keys }
+    });
+    let observe = observe.collect();
+    let rf = RunFile { grid, initial_data, gauge, evolution, device: DeviceSpec { kind: device, cards, memory }, observe, sections, puncture_solver_given: kind == "punctures" && id.given("solver") };
     if let Some(e) = crate::run::cards::refusal(&rf) {
         return Err(e.into());
     }
     reg.check_pieces(&rf)?;
     Ok(rf)
-}
-
-/// The evolution's numbers that make no sense: `t_end` must be positive; `dissipation` (the Kreiss–Oliger factor ε
-/// of ε/(64h)·Σ h⁶∂⁶) between 0 and 1. Negative ε amplifies the shortest waves instead of damping them; the usual
-/// choices are 0.1 to 0.5, and at ε = 1 the shortest wave on the grid is already damped at a rate of 3/h. (Above
-/// about 0.93/courant the fourth-order Runge–Kutta step itself is unstable for that wave, 0.84/courant with the
-/// third-order one of refined fluids.)
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub fn check_evolution(e: &EvolutionSpec) -> crate::Result<()> {
-    check_evolution_s(e).map_err(crate::Error::run_file)
-}
-
-fn check_evolution_s(e: &EvolutionSpec) -> Result<(), String> {
-    checks::t_end(e.t_end)?;
-    if !(0.0..=1.0).contains(&e.dissipation) {
-        return Err(format!(
-            "[evolution] dissipation = {}: use 0 ≤ dissipation ≤ 1 (the Kreiss–Oliger factor; 0.1 to 0.5 is usual: below 0 it amplifies the shortest waves, above 1 it damps resolved ones strongly, and above about {:.2} with courant = {} the time step itself is unstable)",
-            e.dissipation,
-            checks::unstable_dissipation(e.courant),
-            e.courant
-        ));
-    }
-    Ok(())
 }
 
 /// Whether `text` is a run file of this reader's formats, 3 or 2 (so callers can dispatch another format to an extension's
@@ -2221,10 +1605,10 @@ radius = 9.0
         assert_eq!(format!("{:?}", r.evolution), format!("{:?}", plain.evolution));
         assert_eq!(crate::run::checkpoint::identity::Identity::without_inputs(&r), crate::run::checkpoint::identity::Identity::without_inputs(&plain));
         assert_eq!(with("kind = \"gpu\"\nram_expansion = false").unwrap().device.memory, Default::default());
-        assert!(with("kind = \"gpu\"\nram_expansion = true").unwrap_err().contains("ram_expansion: \"auto\""));
+        assert!(with("kind = \"gpu\"\nram_expansion = true").unwrap_err().contains("ram_expansion must be \"auto\" or false"));
         assert!(with("ram_expansion = \"auto\"").unwrap_err().contains("needs kind = \"gpu\""));
         assert!(with("kind = \"gpu\"\nmemory_budget_gb = 2").unwrap_err().contains("needs ram_expansion"));
-        assert!(with("kind = \"gpu\"\nram_expansion = \"auto\"\nmemory_budget_gb = 0").unwrap_err().contains("positive"));
+        assert!(with("kind = \"gpu\"\nram_expansion = \"auto\"\nmemory_budget_gb = 0").unwrap_err().contains("use a number > 0"));
         // the key's former name is refused with the new one
         for old in ["kind = \"gpu\"\nout_of_core = \"auto\"", "out_of_core = false"] {
             let e = with(old).unwrap_err().to_string();
@@ -2259,7 +1643,7 @@ radius = 9.0
         assert_eq!(format!("{kept:?}"), format!("{plain:?}"));
         assert_eq!(crate::run::checkpoint::identity::Identity::without_inputs(&kept), crate::run::checkpoint::identity::Identity::without_inputs(&plain));
         assert_eq!(crate::run::checkpoint::identity_v1::forms(&kept), crate::run::checkpoint::identity_v1::forms(&plain));
-        assert!(with("keep_last = 1").unwrap_err().contains("keep_last: true or false"));
+        assert!(with("keep_last = 1").unwrap_err().contains("keep_last must be true or false"));
         assert!(with("keep = true").unwrap_err().contains("unknown key 'keep'"));
         assert!(parse(&format!("checkpoint = true\n{f3}")).unwrap_err().contains("[checkpoint] must be a table"));
     }
@@ -2293,8 +1677,8 @@ radius = 9.0
         let bad = |from: &str, to: &str| parse(&EXAMPLE.replacen(from, to, 1)).unwrap_err();
         assert!(bad("t_end = 60.0", "t_end = -5.0").contains("t_end = -5"));
         assert!(bad("t_end = 60.0", "t_end = 0.0").contains("must end at a positive time"));
-        assert!(bad("every = 1.0", "every = -1.0").contains("every = -1: the time between outputs must be positive"));
-        assert!(bad("t_end = 60.0", "t_end = 60.0\ndissipation = 50.0").contains("use 0 ≤ dissipation ≤ 1"));
+        assert!(bad("every = 1.0", "every = -1.0").contains("every = -1.0: use a number > 0 (the time between outputs must be positive)"));
+        assert!(bad("t_end = 60.0", "t_end = 60.0\ndissipation = 50.0").contains("dissipation = 50.0: use a number from 0 to 1"));
         assert!(bad("t_end = 60.0", "t_end = 60.0\ndissipation = -0.1").contains("dissipation = -0.1"));
         for d in ["0.0", "1.0", "0.5"] {
             parse(&EXAMPLE.replacen("t_end = 60.0", &format!("t_end = 60.0\ndissipation = {d}"), 1)).unwrap();
@@ -2316,8 +1700,8 @@ radius = 9.0
         assert_eq!(with("0.0").unwrap(), base);
         let r = with("1.5").unwrap();
         assert!(format!("{:?}", r).contains("ko_shift_weight: 1.5"));
-        assert!(with("-1.0").unwrap_err().contains("use 0 ≤ dissipation_shift_weight ≤ 10"));
-        assert!(with("\"third\"").unwrap_err().contains("a number, or \"8/3\""));
+        assert!(with("-1.0").unwrap_err().contains("use a number from 0 to 10, or \"8/3\""));
+        assert!(with("\"third\"").unwrap_err().contains("or \"8/3\""));
     }
 
     /// `[evolution.damping] divide_by_lapse`: off when not given; a file without it keeps its checkpoint identities, one with
@@ -2347,9 +1731,9 @@ radius = 9.0
             }
             on.may_branch(&off).unwrap();
         }
-        assert!(with("bssn", "divide_by_lapse = true").unwrap_err().contains("[evolution.damping] divide_by_lapse: BSSN"));
+        assert!(with("bssn", "divide_by_lapse = true").unwrap_err().contains("[evolution.damping] divide_by_lapse is for the Z4 formulations: BSSN"));
         assert!(with("z4c", "kappa1 = 0.0\ndivide_by_lapse = true").unwrap_err().contains("divide_by_lapse has no effect with kappa1 = 0"));
-        assert!(with("z4c", "divide_by_lapse = 1").unwrap_err().contains("divide_by_lapse: true or false"));
+        assert!(with("z4c", "divide_by_lapse = 1").unwrap_err().contains("divide_by_lapse must be true or false"));
     }
 
     /// `[evolution] outer_edge`: the interior's rate when not given; a file without it, or with the default, keeps its checkpoint
@@ -2440,7 +1824,8 @@ radius = 9.0
             }
         }
         for v in [toml::Value::from("metric"), true.into()] {
-            assert!(with("z4c", Some(v)).unwrap_err().contains("ricci_gamma: \"evolved\" or \"from-metric\""));
+            let e = with("z4c", Some(v)).unwrap_err();
+            assert!(e.contains("[evolution] ricci_gamma") && e.contains("\"evolved\" or \"from-metric\""), "{e}");
         }
     }
 
@@ -2448,9 +1833,9 @@ radius = 9.0
     fn errors_name_the_section() {
         let bad = |from: &str, to: &str| parse(&EXAMPLE.replacen(from, to, 1)).unwrap_err();
         assert!(bad("points = 49", "points = 50").contains("[grid] points = 50"));
-        assert!(bad("t_end = 60.0", "t_end = 60.0\nfoo = 1").contains("[evolution]: unknown key 'foo'"));
+        assert!(bad("t_end = 60.0", "t_end = 60.0\nfoo = 1").contains("[evolution] unknown key 'foo'"));
         assert!(bad("kind = \"horizon\"", "kind = \"hrizon\"").contains("[[observe 1]] kind"));
-        assert!(bad("mass = 0.5", "mass = -0.5").contains("[initial_data.puncture 1] mass"));
+        assert!(bad("mass = 0.5", "mass = -0.5").contains("[[initial_data.puncture 1]] mass"));
         assert!(bad("[gauge]", "[gauge]\nlapse = \"maximal\"").contains("[gauge] lapse"));
         assert!(parse("format = 1").unwrap_err().contains("format 2"));
         assert!(bad("kind = \"punctures\"", "kind = \"punctures\"\nsolver = \"multigrid\"").contains("[initial_data] solver"));
@@ -2560,13 +1945,13 @@ radius = 9.0
         // the inline form is the same table
         assert_eq!(parse(&format!("{star}[fluid]\neos = {{ kind = \"piecewise\", k0 = 100.0, gammas = [2.0, 2.5], densities = [1e-3] }}\n")).unwrap(), pieces);
         for (bad, msg) in [
-            ("[fluid]\neos = \"nonesuch\"", "unknown equation of state 'nonesuch'"),
+            ("[fluid]\neos = \"nonesuch\"", "[fluid] eos = \"nonesuch\": use \"polytrope\""),
             ("[fluid]\ngamma_th = 1.75", "gamma_th applies to a piecewise-polytropic eos only"),
             ("[fluid]\neos = \"sly\"\ngamma_th = 0.9", "gamma_th = 0.9"),
-            ("[fluid]\neos = 2", "eos must be a name"),
+            ("[fluid]\neos = 2", "eos must be \"polytrope\""),
             ("[fluid.eos]\nk0 = 100.0\ngammas = [2.0]", "kind is required"),
             ("[fluid.eos]\nkind = \"tabular\"", "kind = \"tabular\""),
-            ("[fluid.eos]\nkind = \"piecewise\"\nk0 = 100.0\ngammas = [2.0]\ntable = \"x.h5\"", "unknown key 'table'"),
+            ("[fluid.eos]\nkind = \"piecewise\"\nk0 = 100.0\ngammas = [2.0]\ntable = \"x.h5\"", "table belongs to kind = \"tabulated\" only"),
             ("[fluid.eos]\nkind = \"piecewise\"\nk0 = 100.0\ngammas = [2.0, 2.5]\ndensities = []", "one dividing density fewer"),
             ("[fluid]\ncolour = 1", "unknown key 'colour'"),
         ] {
@@ -2574,7 +1959,7 @@ radius = 9.0
             assert!(e.contains(msg), "{bad}: {e}");
         }
         let e = parse(&format!("{}[fluid]\neos = \"sly\"\n", star.replace("rho_c", "k = 100.0\nrho_c"))).unwrap_err();
-        assert!(e.contains("[initial_data] k describes the single polytrope: leave it out with [fluid] eos = \"sly\""), "{e}");
+        assert!(e.contains("[initial_data] k describes the single polytrope: leave it out with [fluid] eos"), "{e}");
         let stars = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.4e-3\n[evolution]\nt_end = 1.0\n[fluid]\neos = \"apr4\"\n";
         assert!(matches!(parse(stars).unwrap().initial_data.fluid_eos(), Some(crate::hydro::eos::Eos::Hybrid(_))));
         assert!(parse(&stars.replace("rho_c = 1.4e-3", "rho_c = 1.4e-3\nk = 100.0")).unwrap_err().contains("k describes the single polytrope"));
@@ -2598,7 +1983,7 @@ radius = 9.0
         assert!(rf.initial_data.is_star());
         let rf = parse(&format!("{base}file = \"b\"\nrho_atm = 1e-9\ninitial_gauge = \"standard\"\n")).unwrap();
         assert!(matches!(rf.initial_data, InitialDataSpec::Lorene(LoreneSpec { rho_atm: 1e-9, gauge_from_data: false, .. })));
-        assert!(parse(base).unwrap_err().contains("needs file"));
+        assert!(parse(base).unwrap_err().contains("file is required"));
         assert!(parse(&format!("{base}file = \"b\"\ninitial_gauge = \"xcts\"\n")).unwrap_err().contains("initial_gauge"));
         assert!(parse(&format!("{base}file = \"b\"\nk = 100.0\n")).unwrap_err().contains("unknown key 'k'"));
         assert!(parse(&base.replace("t_end = 1.0", "t_end = 1.0\ncowling = true").replace("kind = \"lorene\"\n", "kind = \"lorene\"\nfile = \"b\"\n")).is_ok());
@@ -2676,7 +2061,7 @@ radius = 9.0
             ("mhd = true\nn_s = 0.5", "n_s"),
             ("mhd = true\nxi = -1.0", "xi"),
             ("mhd = true\nbeta = 1.0", "unknown key"),
-            ("a_b = 1.0", "need mhd = true"),
+            ("a_b = 1.0", "a_b needs mhd = true"),
             ("mhd = 1", "true or false"),
         ] {
             let e = parse(&format!("{star}[fluid]\n{bad}\n")).unwrap_err();
@@ -2768,12 +2153,12 @@ radius = 9.0
             ("reset_below = 0", "reset_below = 0"),
             ("reset_below = 1e-4\ncold_below = 1e-6", "is above cold_below"),
             ("profile = { r0 = 60.0 }", "power is required"),
-            ("profile = { r0 = -1.0, power = 3 }", "need r0 > 0"),
+            ("profile = { r0 = -1.0, power = 3 }", "r0 = -1.0: use a number > 0"),
             ("profile = { r0 = 1.0, power = 3, centre = 0 }", "unknown key 'centre'"),
             ("pressure_floor = -1e-20", "pressure_floor"),
-            ("floor = 1e-20", "[fluid.atmosphere]: unknown key 'floor'"),
-            ("failed_recovery = \"cold\"", "failed_recovery: \"atmosphere\" or \"keep_density\""),
-            ("failed_recovery = 1", "failed_recovery: \"atmosphere\" or \"keep_density\""),
+            ("floor = 1e-20", "[fluid.atmosphere] unknown key 'floor'"),
+            ("failed_recovery = \"cold\"", "failed_recovery = \"cold\": use \"keep_density\" or \"atmosphere\""),
+            ("failed_recovery = 1", "failed_recovery must be \"keep_density\" or \"atmosphere\""),
         ] {
             let e = parse(&format!("{star}{bad}\n")).unwrap_err();
             assert!(e.contains(msg), "{bad}: {e}");
@@ -2808,8 +2193,6 @@ radius = 9.0
             let e = obs(bad).unwrap_err();
             assert!(e.contains(msg), "{bad}: {e}");
         }
-        // every kind has its entry, and the table and the kinds agree
-        assert_eq!(OBSERVER_KEYS.map(|(k, _)| k), OBSERVER_KINDS);
         // an observer built in code is checked by the runner's validate as well
         let mut rf = parse(EXAMPLE).unwrap();
         rf.observe[0].keys.insert("r0".into(), toml::Value::String("1".into()));

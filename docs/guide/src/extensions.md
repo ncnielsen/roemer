@@ -159,8 +159,12 @@ An entry is made with `new` (its name and its build function) and what differs f
 methods for stars (`setup_fluid`, `save_fluid`, `restore_fluid`, `note_fluid`, `fields`) and `memory_doubles_per_point` need the feature `internals` and
 [carry no promise](library.md#what-you-can-rely-on).
 
-Every entry lists its keys with their types (`KeySpec`, `KeyType`), so a misspelt or mistyped key is refused when
-the file is read, with the nearest name suggested. The entry's build function then checks the values; it runs when
+Every entry lists its keys (`KeySpec`) with their types (`KeyType`), so a misspelt or mistyped key is refused when
+the file is read, with the nearest name suggested. A key can say more of itself, and the file is then checked against it
+before your build function is called: `required()`, the range of a number (`above`, `from`, `below`, `to`), the `words` a text may be, and
+the `keys` of a nested table. Its default (`or`, `or_whole`, `or_flag`, `or_word`, `or_zeros`, or `or_computed` in words) and its `unit` are
+documentation: the table your build function gets holds what the file says. Numbers that are not finite are always refused.
+The build function checks what takes several values together; it runs when
 the file is read, so it must only check, not solve: solving belongs in `fill_tree`. An observer entry names the
 systems it observes and, if it needs them, the initial-data kinds it requires (`requires`; a top-level table it
 needs is written there as `"[name]"`, as the built-in `neutrinos` observer requires `"[neutrinos]"`).
@@ -207,10 +211,9 @@ impl Observer for DivE {
     }
 }
 
-const PULSE_KEYS: &[KeySpec] = &[KeySpec::new("amplitude", KeyType::Number).doc("A")];
+const PULSE_KEYS: &[KeySpec] = &[KeySpec::new("amplitude", KeyType::Number).from(0.0).or(1e-3).doc("A")];
 fn pulse(t: &toml::Table) -> numerical_relativity::Result<Box<dyn InitialData>> {
     let amplitude = t.get("amplitude").and_then(|v| v.as_float()).unwrap_or(1e-3);
-    if amplitude < 0.0 { return Err(format!("amplitude = {amplitude}: use A ≥ 0").into()); }
     Ok(Box::new(Pulse { amplitude }))
 }
 

@@ -483,7 +483,7 @@ impl Observer for FluidTreeObserver {
                 };
                 let local: [f64; 3] = std::array::from_fn(|a| centre[a] - nd.origin[a]);
                 let hw = nd.half_width();
-                let cs = nd.grid.constraints_in_shell_with(local, key_f64(o, "r_in", 0.0), key_f64(o, "r_out", 0.8 * hw), Some(&src));
+                let cs = nd.grid.constraints_in_shell_with(local, o.number_or_default("r_in"), key_f64(o, "r_out", 0.8 * hw), Some(&src));
                 vec![t, cs.hamiltonian_rms, cs.momentum_rms]
             }
             "adm" => {
@@ -544,8 +544,8 @@ impl Observer for FluidTreeObserver {
                 let places: Vec<Place> = std::iter::once(place(l, bi)).chain((0..l).rev().map(|c| place(c, box_at(&ft.tree, c, hc)))).collect();
                 let hs = HorizonSettings { l_max: key_usize(o, "l_max", 4), n_theta: 2 * key_usize(o, "l_max", 4) + 2, tol: 1e-7, ..Default::default() };
                 let hr = cx.shared.horizon_r[i];
-                let r0 = if hr > 0.0 { hr } else { key_f64(o, "r0", 1.0) };
-                let (before, start) = (Before::of(cx, hr, None), (r0, key_f64(o, "r0", 1.0)));
+                let r0 = if hr > 0.0 { hr } else { o.number_or_default("r0") };
+                let (before, start) = (Before::of(cx, hr, None), (r0, o.number_or_default("r0")));
                 let found = find(&places[0], hc, start, &before, &hs);
                 if let Err(why) = found {
                     report(cx, &places, why, &before, r0, false, |p| find(p, hc, start, &Before::default(), &hs).ok());

@@ -606,12 +606,17 @@ pub const KIND: &str = "fuka";
 /// atmosphere's density from `[fluid.atmosphere] rho_atm` and the initial gauge from `[gauge] initial` (format 3; the
 /// parser puts them into the kept table under their format-2 names, `rho_atm` and `initial_gauge`, as given).
 pub const KEYS: &[crate::run::registry::KeySpec] = {
-    use crate::run::registry::{KeySpec, KeyType::*};
+    use crate::run::registry::keys::{need, When};
+    use crate::run::registry::{table::STAR_CENTRE, KeySpec, KeyType::*};
     &[
-        KeySpec { name: "file", ty: Text, doc: "the values of fuka-export (at the points of roemer fuka-points)" },
-        KeySpec { name: "star_centre", ty: Tables, doc: "the stars' centres (position), as fuka-export --centres prints them" },
-        KeySpec { name: "gamma", ty: Number, doc: "a single polytrope as a Γ-law gas (else [fluid] eos)" },
-        KeySpec { name: "eos_tolerance", ty: Number, doc: "the largest relative difference of FUKA's pressure from the evolution's (default 0.01)" },
+        KeySpec::new("file", Text).doc("the values of fuka-export (at the points of roemer fuka-points)").required(),
+        KeySpec::new("star_centre", Tables).doc("the two stars' centres, as fuka-export --centres prints them").keys(STAR_CENTRE),
+        KeySpec::new("gamma", Number)
+            .doc("Γ of a single polytrope, evolved as a Γ-law gas; needed without [fluid] eos")
+            .above(1.0)
+            .below(3.0)
+            .needs(&[need(When::Is("fluid.eos", &["polytrope"]), "describes the single polytrope: leave it out with [fluid] eos or [fluid.eos]")]),
+        KeySpec::new("eos_tolerance", Number).doc("the largest relative difference of FUKA's pressure from the evolution's").or(0.01).above(0.0).below(1.0),
     ]
 };
 

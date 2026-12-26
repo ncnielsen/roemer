@@ -103,7 +103,7 @@ pub(super) fn check(rf: &RunFile) -> Result<(), String> {
         // (with n points in cos θ and 2n in φ the products of two modes up to l_max are integrated exactly from
         // n = l_max + 1 on; with fewer the modes mix)
         let (least, why) = match o.kind.as_str() {
-            "waves" => (super::key_usize(o, "l_max", 4) + 1, "the modes up to l_max would mix"),
+            "waves" => (o.integer_or_default("l_max") + 1, "the modes up to l_max would mix"),
             "psi4" => (3, "the modes l = 2 would mix"),
             _ => (1, "there would be no point"),
         };
@@ -165,7 +165,7 @@ fn half_of(rf: &RunFile, l: usize) -> f64 {
 fn shell(rf: &RunFile, o: &ObserveSpec) -> Result<(), String> {
     let g = &rf.grid;
     let l = o.integer("level").unwrap_or(g.levels).clamp(1, g.levels) - 1;
-    let r_in = key_f64(o, "r_in", 0.0);
+    let r_in = o.number_or_default("r_in");
     if let Some(r_out) = o.number("r_out")
         && r_in >= r_out
     {

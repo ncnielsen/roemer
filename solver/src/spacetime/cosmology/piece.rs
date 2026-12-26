@@ -7,28 +7,29 @@
 use crate::run::registry::{InitialDataEntry, KeySpec, KeyType, ObserverEntry, Registry, SectionEntry, SystemKind};
 
 const fn k(name: &'static str, ty: KeyType, doc: &'static str) -> KeySpec {
-    KeySpec { name, ty, doc }
+    KeySpec::new(name, ty).doc(doc)
 }
 
 const COSMOLOGY: &[SystemKind] = &[SystemKind::Cosmology];
 
-const CURVATURE: &[KeySpec] = &[
-    k("h0", KeyType::Number, "H₀, the Hubble rate at τ_ini = 1/H₀ (a_ref = 1 there)"),
-    k("a_zeta", KeyType::Number, "A_ζ, the integrated amplitude of the lognormal spectrum"),
-    k("sigma", KeyType::Number, "σ_ζ, its logarithmic width (default 0.05)"),
-    k("k_star", KeyType::Number, "k⋆, its peak"),
-    k("seed", KeyType::Integer, "the realization (default 1); each mode is drawn from the seed and its wave vector"),
+const H0: KeySpec = k("h0", KeyType::Number, "H₀, the Hubble rate at τ_ini = 1/H₀ (a_ref = 1 there)").required().above(0.0).unit("1/L");
+pub(super) const CURVATURE: &[KeySpec] = &[
+    H0,
+    k("a_zeta", KeyType::Number, "A_ζ, the integrated amplitude of the lognormal spectrum").required().from(0.0),
+    k("sigma", KeyType::Number, "σ_ζ, its logarithmic width").or(0.05).above(0.0),
+    k("k_star", KeyType::Number, "k⋆, its peak").required().above(0.0).unit("1/L"),
+    k("seed", KeyType::Integer, "the realization; each mode is drawn from the seed and its wave vector").or_whole(1),
 ];
-const BUMP: &[KeySpec] = &[
-    k("h0", KeyType::Number, "H₀, the Hubble rate at τ_ini = 1/H₀ (a_ref = 1 there)"),
-    k("amplitude", KeyType::Number, "A of ζ = A exp(−r²/(2w²)) about the box's centre"),
-    k("width", KeyType::Number, "w, comoving"),
+pub(super) const BUMP: &[KeySpec] = &[
+    H0,
+    k("amplitude", KeyType::Number, "A of ζ = A exp(−r²/(2w²)) about the box's centre").required(),
+    k("width", KeyType::Number, "w, comoving").required().above(0.0).unit("L"),
 ];
-const FLRW: &[KeySpec] = &[k("h0", KeyType::Number, "H₀, the Hubble rate at τ_ini = 1/H₀ (a_ref = 1 there)")];
-const TABLE: &[KeySpec] = &[
-    k("mu_l", KeyType::Number, "μ_L of the lapse ∂_τα = ℋ_ref α − μ_L a_ref α (K − K_ref) (default 4)"),
-    k("hubble_courant", KeyType::Number, "C_H of Δτ = min(C_CFL Δx, C_H/ℋ_ref) (default 0.01)"),
-    k("exterior", KeyType::Text, "\"periodic\" (default) or \"flrw\": the box's outer three layers held at the exact background"),
+pub(super) const FLRW: &[KeySpec] = &[H0];
+pub(super) const TABLE: &[KeySpec] = &[
+    k("mu_l", KeyType::Number, "μ_L of the lapse ∂_τα = ℋ_ref α − μ_L a_ref α (K − K_ref)").or(4.0).from(0.0),
+    k("hubble_courant", KeyType::Number, "C_H of Δτ = min(C_CFL Δx, C_H/ℋ_ref)").or(0.01).above(0.0),
+    k("exterior", KeyType::Text, "\"flrw\": the box's outer three layers held at the exact background").or_word("periodic").words(&["periodic", "flrw"]),
 ];
 
 /// Register the cosmological pieces (from [`crate::run::registry::builtin`]).
@@ -78,7 +79,7 @@ pub fn register(r: &mut Registry) -> Result<(), String> {
         keys: &[],
         systems: COSMOLOGY,
         requires: &[],
-        doc: "Ω_GW(k): the metric estimator, and the Ã_ij variant in <series>_at",
+        doc: "Ω_GW(k): the metric estimator, and the Ã_ij variant in its series ending in _at",
         build: Some(super::run::build_gw_spectrum),
     })?)
 }

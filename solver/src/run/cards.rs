@@ -6,7 +6,7 @@
 //! other kind of run is refused by name ([`refusal`]), never run quietly on one card.
 
 use crate::mesh::refinement_tree::{Cube, RefinedTree};
-use crate::run::registry::Registry;
+use crate::run::registry::{keys::Keys, Registry};
 use crate::run::runfile::RunFile;
 
 /// Blocks are not cut thinner than this (the GPU crate's stencils need it).
@@ -76,35 +76,20 @@ fn list(numbers: Vec<i64>) -> Result<Which, String> {
 }
 
 impl Cards {
-    /// The keys of a `[device]` table; `device`: its kind.
-    pub fn parse(d: Option<&toml::Table>, device: &str) -> Result<Self, String> {
-        let mut cards = Self::default();
-        let Some(d) = d else { return Ok(cards) };
-        if let Some(v) = d.get("gpus") {
-            cards.which = match v {
-                toml::Value::Integer(v) => count(*v)?,
-                toml::Value::String(s) if s == "all" => Which::All,
-                toml::Value::Array(a) => list(a.iter().map(|v| v.as_integer().ok_or(GPUS)).collect::<Result<_, _>>()?)?,
-                _ => return Err(GPUS.into()),
-            };
-        }
-        if let Some(v) = d.get("block_points") {
-            cards.block_points = match v.as_integer() {
-                Some(b) if b >= MIN_BLOCK_POINTS as i64 => Some(b as usize),
-                _ => return Err(format!("[device] block_points: the points per side of a block, a whole number from {MIN_BLOCK_POINTS}")),
-            };
-        }
-        if let Some(v) = d.get("computers") {
-            let all = v.as_array().and_then(|a| a.iter().map(|v| v.as_str().map(str::to_string)).collect::<Option<Vec<_>>>()).ok_or(COMPUTERS)?;
-            cards.computers = others(all)?;
-        }
-        cards.machine = d.get("machine").map(crate::run::machine::Given::parse).transpose()?;
-        for key in ["gpus", "block_points", "computers", "machine"] {
-            if d.contains_key(key) && device != "gpu" {
-                return Err(format!("[device] {key} needs kind = \"gpu\""));
-            }
-        }
-        Ok(cards)
+    /// Of a `[device]` table.
+    pub(crate) fn parse(d: &Keys) -> Result<Self, String> {
+        let which = match d.table().get("gpus") {
+            None => Self::default().which,
+            Some(toml::Value::Integer(v)) => count(*v)?,
+            Some(toml::Value::Array(a)) => list(a.iter().filter_map(|v| v.as_integer()).collect())?,
+            Some(_) => Which::All,
+        };
+        Ok(Self {
+            which,
+            block_points: d.opt_int("block_points"),
+            computers: others(d.words("computers").unwrap_or_default().into_iter().map(String::from).collect())?,
+            machine: d.table().get("machine").map(crate::run::machine::Given::parse).transpose()?,
+        })
     }
 
     /// `--gpus`: `all`, a number, or card numbers separated by commas (`0,1`; one card by number: `1,`).
@@ -255,27 +240,27 @@ mod tests {
     use super::*;
 
     fn device(keys: &str) -> Result<Cards, String> {
-        Cards::parse(Some(&keys.parse().unwrap()), "gpu")
+        Cards::parse(&Keys::read(&keys.parse().unwrap(), "device", crate::run::registry::table::DEVICE)?)
     }
 
     /// Each form of `gpus` and `block_points`, and each error.
     #[test]
     fn keys_and_errors() {
-        assert_eq!(Cards::parse(None, "cpu").unwrap(), Cards::default());
+        assert_eq!(device("").unwrap(), Cards::default());
         assert_eq!(device("gpus = 3").unwrap().which, Which::Count(3));
         assert_eq!(device("gpus = \"all\"").unwrap().which, Which::All);
         assert_eq!(device("gpus = [2, 0]\nblock_points = 32").unwrap(), Cards { which: Which::List(vec![2, 0]), block_points: Some(32), ..Cards::default() });
         for (keys, says) in [
             ("gpus = 0", "(not 0)"),
-            ("gpus = -2", "(not -2)"),
+            ("gpus = -2", "a whole number, \"all\" or a list of whole numbers (got -2)"),
             ("gpus = []", "the list is empty"),
             ("gpus = [1, 1]", "card 1 is named twice"),
-            ("gpus = [0, -1]", "(not -1)"),
-            ("gpus = \"both\"", "a number of cards from 1, \"all\", or a list"),
-            ("gpus = [\"0\"]", "a number of cards from 1"),
-            ("block_points = 7", "a whole number from 8"),
-            ("block_points = \"8\"", "a whole number from 8"),
-            ("computers = \"10.0.0.2:4040\"", "a list with the address and port"),
+            ("gpus = [0, -1]", "a list of whole numbers"),
+            ("gpus = \"both\"", "a whole number, \"all\" or a list"),
+            ("gpus = [\"0\"]", "a list of whole numbers"),
+            ("block_points = 7", "a whole number ≥ 8"),
+            ("block_points = \"8\"", "a whole number ≥ 8"),
+            ("computers = \"10.0.0.2:4040\"", "must be a list of strings"),
             ("computers = [\"10.0.0.2\"]", "(not \"10.0.0.2\")"),
             ("computers = [\"10.0.0.2:0\"]", "(not"),
             ("computers = [\":4040\"]", "(not"),
@@ -287,7 +272,7 @@ mod tests {
             assert!(e.contains(says), "{keys}: {e}");
         }
         for key in ["gpus = 1", "block_points = 48", "computers = [\"10.0.0.2:4040\"]", "machine = \"a.toml\""] {
-            let e = Cards::parse(Some(&key.parse().unwrap()), "cpu").unwrap_err();
+            let e = crate::run::runfile::parse(&format!("format = 3\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n[device]\n{key}\n")).unwrap_err();
             assert!(e.contains("needs kind = \"gpu\""), "{e}");
         }
     }

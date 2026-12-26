@@ -293,7 +293,7 @@ pub(crate) fn tracked_stars(rf: &RunFile, lorene: Option<&Imported>, stars: &[Mo
 /// `fast_every`, default a quarter of `every`, not below the coarse step `dt`). Once the lapse at the observer's
 /// centre has fallen below the first, the horizon is searched every `fast_every`.
 pub(crate) fn horizon_cadence(o: &ObserveSpec, dt: f64) -> (f64, f64) {
-    (key_f64(o, "fast_below_lapse", 0.3), key_f64(o, "fast_every", 0.25 * o.every).max(dt))
+    (o.number_or_default("fast_below_lapse"), key_f64(o, "fast_every", 0.25 * o.every).max(dt))
 }
 
 /// The matter source of the constraints at the points of box (l, i): E = (τ + D)/√γ and S_i/√γ from the cells'

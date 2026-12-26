@@ -243,7 +243,7 @@ pub struct VacState {
 
 impl VacState {
     fn new(o: &ObserveSpec) -> Self {
-        Self { guess: key_f64(o, "r0", 1.0), flux: None, coefs: None, search: CommonSearch::Open }
+        Self { guess: if o.kind == "horizon" { o.number_or_default("r0") } else { 1.0 }, flux: None, coefs: None, search: CommonSearch::Open }
     }
 
     fn encode(&self) -> Vec<f64> {
@@ -350,7 +350,7 @@ impl VacObserver {
             row[0] = t;
             return row;
         }
-        let (guess, first) = (self.st.guess, key_f64(o, "r0", 1.0));
+        let (guess, first) = (self.st.guess, o.number_or_default("r0"));
         let coefs = self.st.coefs.clone();
         let before = Before::of(cx, guess, coefs.as_deref());
         let search = |p: &Place, before: &Before| {
@@ -453,7 +453,7 @@ impl Observer for VacObserver {
                     return Ok(Some(vec![t, c.hamiltonian_l2, c.momentum_l2]));
                 }
                 let hw = half_width(r, l);
-                let c = r.levels[l][0].grid.constraints_in_shell([0.0; 3], key_f64(o, "r_in", 0.0), key_f64(o, "r_out", 0.8 * hw));
+                let c = r.levels[l][0].grid.constraints_in_shell([0.0; 3], o.number_or_default("r_in"), key_f64(o, "r_out", 0.8 * hw));
                 vec![t, c.hamiltonian_rms, c.momentum_rms]
             }
             "adm" => {

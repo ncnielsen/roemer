@@ -1,147 +1,37 @@
-//! Keys that a run file may spell but that would change nothing in its run: refused by name when a format-3 file is
-//! read ([`refuse`]), so that no key is dropped without a message. Which keys: those the system that runs the file
-//! never reads (found by running small files of every kind with and without each key and comparing the outputs' bits).
+//! Keys that a run file may spell but that would change nothing in its run: refused by name when a format-3 file is read ([`refuse`]), so
+//! that no key is dropped without a message. Which keys, and when, is in their rows of the table
+//! ([`crate::run::registry::table`]): those the system that runs the file never reads (found by running small files of every kind
+//! with and without each key and comparing the outputs' bits). Here are only the values that depend on the grid.
 //!
 //! A format-2 file is read as it always was (its keys are part of the checkpoint identity of the runs made with it);
 //! `roemer check` prints the same findings as notes.
 
-use super::{InitialDataSpec, ObserveSpec, RunFile};
+use super::{InitialDataSpec, RunFile};
+use crate::run::registry::{keys::File, Registry};
 
 /// The first key of `root` (a format-3 file, read as `rf`) that has no effect on its run, as the error.
-pub(super) fn refuse(root: &toml::Table, rf: &RunFile) -> Result<(), String> {
-    find(root, rf).into_iter().next().map_or(Ok(()), Err)
+pub(super) fn refuse(root: &toml::Table, reg: &Registry, rf: &RunFile) -> Result<(), String> {
+    find(root, reg, rf).into_iter().next().map_or(Ok(()), Err)
 }
 
 /// Every key of `root` (format 3, read as `rf`) that has no effect on its run, one message each.
-pub(super) fn find(root: &toml::Table, rf: &RunFile) -> Vec<String> {
-    let mut found = Vec::new();
-    let table = |name: &str| root.get(name).and_then(|t| t.as_table());
-    let given = |name: &str, key: &str| table(name).is_some_and(|t| t.contains_key(key));
-    let id = &rf.initial_data;
-    let kind = table("initial_data").and_then(|t| t.get("kind")).and_then(|k| k.as_str()).unwrap_or_default();
-    // a star on one level: the vertex-centred fluid about the origin (systems::point_star)
-    let point_star = id.is_star() && !crate::run::runner::refined_fluid_run(rf);
-    if given("grid", "follow_from") && rf.grid.follow.is_none() {
-        found.push("[grid] follow_from has no effect without follow: give [grid] follow, or leave follow_from out".into());
-    }
-    if given("grid", "centre") && point_star && rf.grid.centre != [0.0; 3] {
-        found.push("[grid] centre has no effect for a star on one level (its grid is centred on the star): leave it out, or use levels ≥ 2".into());
-    }
-    if rf.grid.centre != [0.0; 3] && crate::spacetime::cosmology::run::is_cosmological(rf) {
-        found.push("[grid] centre has no effect in a cosmological run (its box goes from 0 on along each axis): leave it out".into());
-    }
-    if given("evolution", "outer_edge") && rf.grid.periodic {
-        found.push("[evolution] outer_edge has no effect with [grid] boundary = \"periodic\" (the box has no edge): leave it out".into());
-    }
-    if given("evolution", "join_order") && rf.grid.levels < 2 {
-        found.push("[evolution] join_order has no effect with one level (nothing is joined): leave it out, or use [grid] levels ≥ 2".into());
-    }
-    if given("gauge", "eta") && rf.gauge.params.gauge.shift.eta().is_none() {
-        found.push("[gauge] eta has no effect with this shift (it damps the Gamma driver, shift = \"gamma-driver\"): leave it out".into());
-    }
-    if rf.gauge.params.damping.divide_by_lapse && rf.gauge.params.damping.kappa1 == 0.0 {
-        found.push("[evolution.damping] divide_by_lapse has no effect with kappa1 = 0 (there is no damping to divide): leave it out, or give a kappa1".into());
-    }
-    let p = &rf.gauge.params;
-    if p.dissipation_weight != Default::default() && rf.evolution.dissipation == 0.0 && p.ko_shift_weight == 0.0 && !rf.evolution.cowling {
-        found.push("[evolution] dissipation_weight has no effect with dissipation = 0 (there is no dissipation to weight): leave it out, or give a dissipation".into());
-    }
-    // these kinds bring their own lapse and shift and have no others to choose from
-    if given("gauge", "initial") && ["tov", "stars", "boson_star", "proca_star"].contains(&kind) {
-        found.push(format!("[gauge] initial has no effect with kind = \"{kind}\": the run starts with the lapse and shift of the initial data; leave it out"));
-    }
-    if rf.evolution.cowling {
-        let gauge = ["lapse", "shift", "eta"].map(|k| ("gauge", k));
-        let evolution = ["formulation", "damping", "dissipation", "dissipation_shift_weight", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight", "outer_edge"].map(|k| ("evolution", k));
-        for (t, k) in gauge.into_iter().chain(evolution) {
-            if given(t, k) {
-                found.push(format!("[{t}] {k} has no effect with [evolution] cowling = true (the spacetime is not evolved): leave it out"));
-            }
-        }
-    }
-    if given("fluid", "prolongation") && point_star {
-        found.push("[fluid] prolongation has no effect for a star on one level (nothing is prolonged): leave it out, or use [grid] levels ≥ 2".into());
-    }
-    if let Some(m) = &rf.evolution.mhd
-        && [m.field.a_b, m.field.b_max, m.field.e_mag].iter().all(|a| a.is_none())
-    {
-        for k in ["p_cut", "n_s"] {
-            if given("fluid", k) {
-                found.push(format!("[fluid] {k} has no effect without an initial field (it is that field's shape): give a_b, b_max or e_mag, or leave it out"));
-            }
-        }
-    }
-    if let Some(a) = &rf.grid.adaptive
-        && a.settings.criterion == crate::mesh::refinement_tree::RefineCriterion::None
-        && table("grid").and_then(|g| g.get("adaptive")).and_then(|a| a.as_table()).is_some_and(|a| a.contains_key("threshold"))
-    {
-        found.push("[grid.adaptive] threshold has no effect with criterion = \"none\": leave it out".into());
-    }
-    if let InitialDataSpec::Xcts(x) = id
-        && given("initial_data", "lapse_at_puncture")
-        && (x.star.is_some() || !x.solved_gauge)
-    {
-        found.push(
-            match x.star.is_some() {
-                true => "[initial_data] lapse_at_puncture has no effect with a star (it is the black holes' punctures' lapse): leave it out",
-                false => "[initial_data] lapse_at_puncture has no effect without the solve's own lapse ([gauge] initial = \"from-data\", the default of this kind): leave one of the two out",
-            }
-            .into(),
-        );
-    }
+pub(super) fn find(root: &toml::Table, reg: &Registry, rf: &RunFile) -> Vec<String> {
+    let mut found = File::of(root, reg).without_effect(Some(rf));
     for (i, o) in rf.observe.iter().enumerate() {
-        found.extend(of_observer(o, rf, point_star).into_iter().map(|m| format!("[[observe {}]] {}: {m}", i + 1, o.kind)));
+        let mut say = |m: String| found.push(format!("[[observe {}]] {}: {m}", i + 1, o.kind));
+        // a level that does not exist (it would be read as the nearest one)
+        if ["constraints", "horizon"].contains(&o.kind.as_str())
+            && let Some(l) = o.integer("level")
+            && !(1..=rf.grid.levels).contains(&l)
+        {
+            say(format!("level = {l}: the grid has levels 1 to {}", rf.grid.levels));
+        }
+        if o.kind == "track" && matches!(rf.initial_data, InitialDataSpec::Flat) {
+            say("nothing to track: kind = \"flat\" has neither punctures nor stars".into());
+        }
     }
     // (and spheres that would take in points where the grid has no value)
     found.extend(crate::run::runner::reach::too_near(rf));
-    found
-}
-
-/// The keys of a built-in observer that its system does not read, and levels that do not exist (which would be read as the
-/// nearest one).
-fn of_observer(o: &ObserveSpec, rf: &RunFile, point_star: bool) -> Vec<String> {
-    let mut found = Vec::new();
-    let has = |k: &str| o.keys.contains_key(k);
-    let star = rf.initial_data.is_star();
-    if ["constraints", "horizon"].contains(&o.kind.as_str())
-        && let Some(l) = o.integer("level")
-        && !(1..=rf.grid.levels).contains(&l)
-    {
-        found.push(format!("level = {l}: the grid has levels 1 to {}", rf.grid.levels));
-    }
-    if o.kind == "track" && matches!(rf.initial_data, InitialDataSpec::Flat) {
-        found.push("nothing to track: kind = \"flat\" has neither punctures nor stars".into());
-    }
-    if o.kind == "tracers" {
-        // each placement's own keys (without the key placement: the one of count, points and positions that is given)
-        let own: &[&str] = match o.keys.get("placement").and_then(|p| p.as_str()) {
-            Some("lattice") => &["points", "box_min", "box_max", "rho_min"],
-            Some("positions") => &["positions"],
-            Some(_) => &["count", "rho_min"],
-            None if has("points") => &["points", "box_min", "box_max", "rho_min"],
-            None if has("positions") => &["positions"],
-            None => &["count", "rho_min"],
-        };
-        for k in ["count", "points", "box_min", "box_max", "positions", "rho_min"] {
-            if has(k) && !own.contains(&k) {
-                found.push(format!("{k} has no effect with this placement of the tracers (it takes {})", own.join(", ")));
-            }
-        }
-    }
-    if o.kind == "horizon" {
-        // the search for a common horizon of several black holes
-        let common = rf.initial_data.puncture_positions().len() >= 2 && !has("puncture");
-        for k in ["max_separation", "retry_shrink"] {
-            if has(k) && !common {
-                found.push(format!("{k} has no effect here: it belongs to the search for the common horizon of two or more black holes (without the key puncture)"));
-            }
-        }
-        for k in ["centre", "fast_below_lapse", "fast_every"] {
-            if has(k) && (point_star || !star) {
-                found.push(format!("{k} has no effect here: it belongs to the search in a star on refined levels"));
-            }
-        }
-    }
     found
 }
 
@@ -197,7 +87,7 @@ mod tests {
             (&cowling, "evolution", "dissipation_weight = \"sqrt-chi\"", "[evolution] dissipation_weight"),
             (&cowling, "evolution", "dissipation_weight = \"one\"", "[evolution] dissipation_weight"),
             (&undamped, "evolution", "dissipation_weight = \"sqrt-chi\"", "[evolution] dissipation_weight"),
-            (&cowling, "evolution", "ricci_gamma = \"from-metric\"\ndissipation_weight = \"sqrt-chi\"", "[evolution] ricci_gamma"),
+            (&cowling, "evolution", "ricci_gamma = \"from-metric\"\ndissipation_weight = \"one\"", "[evolution] dissipation_weight"),
             (&undamped, "evolution", "ricci_gamma = \"from-metric\"\ndissipation_weight = \"sqrt-chi\"", "[evolution] dissipation_weight"),
             (&cowling, "evolution", "outer_edge = \"sommerfeld\"", "[evolution] outer_edge"),
             (&cowling, "evolution", "outer_edge = \"interior-rate\"", "[evolution] outer_edge"),

@@ -38,6 +38,7 @@ use crate::initial_data::fuka::{km_per_unit, version_text};
 use crate::initial_data::lorene::key;
 use crate::initial_data::punctures::InitialLapse;
 use crate::mesh::refinement_tree::RefinedTree;
+use crate::run::registry::keys::Keys;
 use crate::run::registry::{FillCx, KeySpec, KeyType};
 use crate::run::runfile::RunFile;
 use rayon::prelude::*;
@@ -82,11 +83,11 @@ pub type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
 pub const KEYS: &[KeySpec] = {
     use KeyType::*;
     &[
-        KeySpec { name: "file", ty: Text, doc: "the values of fuka-export (at the points of roemer fuka-points)" },
-        KeySpec { name: "horizon_radius", ty: Number, doc: "the coordinate radius of FUKA's excision sphere, the apparent horizon" },
-        KeySpec { name: "mass", ty: Number, doc: "the Christodoulou mass the file must have (default: not checked)" },
-        KeySpec { name: "spin", ty: Number, doc: "the dimensionless spin the file must have (default: not checked)" },
-        KeySpec { name: "filling_order", ty: Integer, doc: "derivatives of the filling inside that are the data's at the horizon, 2 to 7 (default 6)" },
+        KeySpec::new("file", Text).doc("the values of fuka-export (at the points of roemer fuka-points)").required(),
+        KeySpec::new("horizon_radius", Number).doc("the coordinate radius of FUKA's excision sphere, the apparent horizon").required().above(0.0).unit("L"),
+        KeySpec::new("mass", Number).doc("the Christodoulou mass the file must have").or_computed("not checked").above(0.0).unit("L"),
+        KeySpec::new("spin", Number).doc("the dimensionless spin the file must have").or_computed("not checked").above(-1.0).below(1.0),
+        KeySpec::new("filling_order", Integer).doc("derivatives of the filling inside that are the data's at the horizon").or_whole(FILLING_ORDER).from(2.0).to(7.0),
     ]
 };
 
@@ -105,25 +106,16 @@ pub struct HoleSpec {
 impl HoleSpec {
     /// From the `[initial_data]` table (without `kind`; `initial_gauge` put in by the parser if `[gauge] initial` is given).
     pub fn from_table(t: &toml::Table) -> Result<Self, String> {
-        let num = |k: &str| t.get(k).and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64)));
-        let file = t.get("file").and_then(|v| v.as_str()).filter(|f| !f.is_empty()).ok_or("file: the values file of fuka-export is needed")?;
-        let horizon_radius = num("horizon_radius").ok_or("horizon_radius is needed: the radius of FUKA's excision sphere, about which roemer fuka-points puts the points for the filling")?;
-        if !(horizon_radius > 0.0 && horizon_radius.is_finite()) {
-            return Err(format!("horizon_radius = {horizon_radius} must be above 0"));
-        }
-        let (mass, spin) = (num("mass"), num("spin"));
-        if mass.is_some_and(|m| m.is_nan() || m <= 0.0) {
-            return Err("mass must be above 0".into());
-        }
-        if spin.is_some_and(|s| s.is_nan() || s.abs() >= 1.0) {
-            return Err("spin: the dimensionless spin lies between -1 and 1".into());
-        }
-        let order = t.get("filling_order").and_then(|v| v.as_integer()).unwrap_or(FILLING_ORDER as i64);
-        if !(2..=7).contains(&order) {
-            return Err(format!("filling_order = {order}: use 2 to 7"));
-        }
+        // (`initial_gauge` is the parser's own, not a key of the table)
         let gauge_from_data = t.get("initial_gauge").and_then(|v| v.as_str()) != Some("standard");
-        Ok(Self { file: file.into(), horizon_radius, mass, spin, filling_order: order as usize, gauge_from_data })
+        let mut t = t.clone();
+        t.remove("initial_gauge");
+        t.remove("rho_atm");
+        let k = Keys::read(&t, "", KEYS)?;
+        if k.word("file").is_empty() {
+            return Err("file: the values file of fuka-export is needed".into());
+        }
+        Ok(Self { file: k.word("file").into(), horizon_radius: k.num("horizon_radius"), mass: k.opt_num("mass"), spin: k.opt_num("spin"), filling_order: k.int("filling_order"), gauge_from_data })
     }
 
     /// The spec of a run file of this kind.

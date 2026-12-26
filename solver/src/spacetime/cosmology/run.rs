@@ -38,8 +38,9 @@ use super::initial::{build, Bump, CurvatureSpec};
 use super::random_field::Lognormal;
 use super::{gw, CosmoEvolver, CosmoGauge, CosmoStepper, COSMO_FIELDS};
 use crate::run::checkpoint::{Checkpoint, Section};
-use crate::run::state::{self, values_of, Saved};
+use crate::run::registry::keys::Keys;
 use crate::run::registry::{BuiltObserver, FillCx, InitialData, ObserverArgs, Physics};
+use crate::run::state::{self, values_of, Saved};
 use crate::run::system::{NanAtCheckpoint, Policy, Progress};
 use crate::run::{Env, Need, ObserveCx, Observer, ObserverSlot, Restore, SlotLayout, StepFailure, System, SystemKind, SystemView};
 use crate::run::runfile::{InitialDataSpec, RunFile};
@@ -61,15 +62,6 @@ pub fn is_cosmological(rf: &RunFile) -> bool {
     matches!(&rf.initial_data, InitialDataSpec::Other { kind, .. } if KINDS.contains(&kind.as_str()))
 }
 
-fn num(t: &toml::Table, sec: &str, key: &str, default: Option<f64>) -> Result<f64, String> {
-    match t.get(key) {
-        Some(toml::Value::Float(v)) => Ok(*v),
-        Some(toml::Value::Integer(v)) => Ok(*v as f64),
-        Some(_) => Err(format!("[{sec}] {key} must be a number")),
-        None => default.ok_or(format!("[{sec}] {key} is required")),
-    }
-}
-
 /// The `[initial_data]` of a cosmological run (the registry's [`InitialData`]): H₀ and, for
 /// `kind = "curvature_perturbation"`, the spectrum and the seed, for `kind = "curvature_bump"` the compact ζ.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -82,32 +74,24 @@ pub struct CosmoData {
 }
 
 impl CosmoData {
-    /// Read the table of `kind` (without `kind`; its keys are checked by the registry first).
+    /// Read the table of `kind` (without `kind`).
     pub fn from_table(t: &toml::Table, kind: &str) -> Result<Self, String> {
-        let h0 = num(t, "initial_data", "h0", None)?;
-        if !(h0 > 0.0 && h0.is_finite()) {
-            return Err("h0 must be positive".into());
-        }
-        match kind {
-            "flrw" => return Ok(Self { h0, curvature: None, bump: None }),
-            "curvature_bump" => {
-                let b = Bump { amplitude: num(t, "initial_data", "amplitude", None)?, width: num(t, "initial_data", "width", None)? };
-                if !(b.amplitude.is_finite() && b.width > 0.0 && b.width.is_finite()) {
-                    return Err("needs a finite amplitude and width > 0".into());
-                }
-                return Ok(Self { h0, curvature: None, bump: Some(b) });
-            }
-            _ => {}
-        }
-        let spectrum = Lognormal { amplitude: num(t, "initial_data", "a_zeta", None)?, width: num(t, "initial_data", "sigma", Some(0.05))?, k_star: num(t, "initial_data", "k_star", None)? };
-        if !(spectrum.amplitude >= 0.0 && spectrum.width > 0.0 && spectrum.k_star > 0.0) {
-            return Err("needs a_zeta ≥ 0, sigma > 0 and k_star > 0".into());
-        }
-        let seed = match t.get("seed") {
-            None => 1,
-            Some(v) => v.as_integer().filter(|s| *s >= 0).ok_or("seed: a whole number ≥ 0")? as u64,
+        let rows = match kind {
+            "flrw" => super::piece::FLRW,
+            "curvature_bump" => super::piece::BUMP,
+            _ => super::piece::CURVATURE,
         };
-        Ok(Self { h0, curvature: Some(CurvatureSpec { spectrum, seed }), bump: None })
+        let t = Keys::read(t, "", rows)?;
+        let mut d = Self { h0: t.num("h0"), curvature: None, bump: None };
+        match kind {
+            "flrw" => {}
+            "curvature_bump" => d.bump = Some(Bump { amplitude: t.num("amplitude"), width: t.num("width") }),
+            _ => {
+                let spectrum = Lognormal { amplitude: t.num("a_zeta"), width: t.num("sigma"), k_star: t.num("k_star") };
+                d.curvature = Some(CurvatureSpec { spectrum, seed: t.int("seed") as u64 });
+            }
+        }
+        Ok(d)
     }
 }
 
@@ -152,20 +136,8 @@ pub struct CosmoTable {
 
 impl CosmoTable {
     pub fn from_table(t: &toml::Table) -> Result<Self, String> {
-        let mu_l = num(t, TABLE, "mu_l", Some(4.0))?;
-        let hubble_courant = num(t, TABLE, "hubble_courant", Some(0.01))?;
-        if !(mu_l >= 0.0 && mu_l.is_finite()) {
-            return Err("mu_l must be ≥ 0".into());
-        }
-        if !(hubble_courant > 0.0 && hubble_courant.is_finite()) {
-            return Err("hubble_courant must be positive".into());
-        }
-        let exterior = match t.get("exterior").map(|v| v.as_str()) {
-            None | Some(Some("periodic")) => None,
-            Some(Some("flrw")) => Some(super::FlrwShell::STENCIL),
-            _ => return Err("exterior: \"periodic\" (the default) or \"flrw\" (the outer three layers held at the FLRW background)".into()),
-        };
-        Ok(Self { mu_l, hubble_courant, exterior })
+        let t = Keys::read(t, "", super::piece::TABLE)?;
+        Ok(Self { mu_l: t.num("mu_l"), hubble_courant: t.num("hubble_courant"), exterior: (t.word("exterior") == "flrw").then_some(super::FlrwShell::STENCIL) })
     }
 }
 

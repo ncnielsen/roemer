@@ -654,12 +654,12 @@ every = 0.4
     assert!(eos.is_tabulated());
     println!("{}", eos.describe());
     for (bad, want) in [
-        (text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\nk = 100.0"), "k describes the single polytrope: leave it out with [fluid.eos]"),
+        (text.replace("rho_c = 1.28e-3", "rho_c = 1.28e-3\nk = 100.0"), "k describes the single polytrope: leave it out with [fluid] eos or [fluid.eos]"),
         (text.replace("rho_atm = 1e-10", "rho_atm = 1e-16"), "below the table's lowest density"),
         (text.replace("rho_c = 1.28e-3", "rho_c = 0.5"), "above the table's highest density"),
         (text.replace("cold_temperature = 0.001", "cold_temperature = 1000.0"), "outside the table"),
         (text.replace("synthetic.h5", "missing.h5"), "missing.h5"),
-        (text.replace("kind = \"tabulated\"", "kind = \"sly\""), "use \"piecewise\" (with k0, gammas, densities) or \"tabulated\""),
+        (text.replace("kind = \"tabulated\"", "kind = \"sly\""), "kind = \"sly\": use \"piecewise\" or \"tabulated\""),
     ] {
         let e = crate::run::runfile::parse(&bad).unwrap_err();
         assert!(e.contains(want), "{e}");
@@ -731,11 +731,11 @@ every = 0.4
     println!("{d}");
     assert!(d.contains("neutrinos: leakage") && d.contains("processes: beta, pair, plasmon, bremsstrahlung"), "{d}");
     for (bad, want) in [
-        (text.replace("scheme = \"leakage\"", "scheme = \"m1\""), "unknown key 'sweeps'"),
+        (text.replace("scheme = \"leakage\"", "scheme = \"m1\""), "sweeps belongs to scheme = \"leakage\" only"),
         (text.replace("scheme = \"leakage\"", "scheme = \"magic\""), "\"leakage\", \"m1\" or \"none\""),
-        (text.replace("sweeps = 1", "closure = \"minerbo\""), "unknown key 'closure'"),
-        (text.replace("sweeps = 1", "sweeps = 0"), "at least 1"),
-        (text.replace("sweeps = 1", "processes = [\"urca\"]"), "'\"urca\"'"),
+        (text.replace("sweeps = 1", "closure = \"minerbo\""), "closure belongs to scheme = \"m1\" only"),
+        (text.replace("sweeps = 1", "sweeps = 0"), "sweeps = 0: use a whole number ≥ 1"),
+        (text.replace("sweeps = 1", "processes = [\"urca\"]"), "processes: 'urca' is not known"),
         (text.replace("sweeps = 1", "foo = 1"), "unknown key 'foo'"),
         (text.replace("[neutrinos]\nscheme = \"leakage\"\nsweeps = 1\n", ""), "neutrinos: needs [neutrinos]"),
         (text.replace("kind = \"neutrinos\"", "kind = \"neutrinos\"\nradii = [6.0]"), "radii has no effect with [neutrinos] scheme = \"leakage\""),
@@ -842,10 +842,10 @@ levels = [2]
     println!("{d}");
     assert!(d.contains("neutrinos: M1 transport") && d.contains("Minerbo closure"), "{d}");
     for (bad, want) in [
-        (text.replace("initial = \"equilibrium\"", "sweeps = 2"), "unknown key 'sweeps'"),
+        (text.replace("initial = \"equilibrium\"", "sweeps = 2"), "sweeps belongs to scheme = \"leakage\" only"),
         (text.replace("initial = \"equilibrium\"", "initial = \"hot\""), "\"zero\" or \"equilibrium\""),
         (text.replace("initial = \"equilibrium\"", "closure = \"levermore\""), "\"minerbo\" or \"eddington\""),
-        (text.replace("initial = \"equilibrium\"", "tolerance = 0.5"), "tolerance must lie"),
+        (text.replace("initial = \"equilibrium\"", "tolerance = 0.5"), "tolerance = 0.5: use a number > 0 and < 0.01"),
         (text.replace("initial = \"equilibrium\"", "opacity_correction = 1"), "true or false"),
         (text.replace("initial = \"equilibrium\"", "opacity_correction = false\ncorrection_max = 10.0"), "correction_max has no effect"),
         (text.replace("radii = [6.0, 9.0]", "radii = [6.0, 12.5]"), "the sphere of radius 12.5 does not lie inside"),

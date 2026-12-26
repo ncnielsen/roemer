@@ -125,7 +125,7 @@ fn what_is_refused() {
         let read = |t: &str| if kind == "gh" { numerical_relativity::spacetime::gh::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) } else { numerical_relativity::spacetime::sgb::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) };
         read(&text).unwrap();
         let e = read(&with).unwrap_err();
-        assert!(e.contains("[evolution] outer_edge"), "{kind}: {e}");
+        assert!(e.contains("[evolution] unknown key 'outer_edge'"), "{kind}: {e}");
     }
     let cosmology = outer_edge::imposed::files().into_iter().find(|f| f.name == "cosmology").unwrap().text;
     for key in [KEY, DEFAULT] {

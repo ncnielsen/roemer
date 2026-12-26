@@ -10,17 +10,15 @@
 changed list is recorded with --record and committed together with its line in CHANGELOG.md.
 
 Written into --out (default target/stable-interface):
-  runfiles.txt    run files: every table's keys, every key read with its default, the registry's kinds and types
+  runfiles.txt    run files: every table, kind and key with its values, default, unit and conditions
   program.txt     the program: commands, options, exit codes, environment variables
   formats.txt     checkpoint container and identity versions, sections, output attributes
   python.txt      the Python package: functions, classes, fields, exceptions (from the source, not imported)
   rust.txt        with --rust: public items of the published crates with their signatures (rustdoc's JSON)
-  differences.txt what the lists say about themselves: keys the parser reads that the registry does not list, …
   summary.txt     the counts
 
-The first four are read from the source text (no build). They find what is written in the usual forms (`check_keys(…)`,
-`num(…)`, `k("name", Type, "…")`, `Section::f64(…)`, `Saved::values(…)`, `set_attr(…)`); a key read in another way is not seen, so a new
-form of reading keys needs a line here. rust.txt needs cargo; rustdoc's JSON is an unstable output of the stable
+The first is read from the guide's page of keys, the next three from the source text (no build). They find what is written in the usual
+forms (`Section::f64(…)`, `Saved::values(…)`, `set_attr(…)`). rust.txt needs cargo; rustdoc's JSON is an unstable output of the stable
 compiler (RUSTC_BOOTSTRAP=1), so its format changes with the compiler: compare lists made with one compiler. It is made with
 the compiler of recorded/compiler.txt; where another one is active, `rustup` provides it.
 """
@@ -58,65 +56,23 @@ def sources(root, *folders):
             yield rel, without_tests(p.read_text())
 
 
-def list_after(text, start):
-    """The balanced […] that starts at or after `start`."""
-    i = text.index("[", start)
-    depth = 0
-    for j in range(i, len(text)):
-        depth += {"[": 1, "]": -1}.get(text[j], 0)
-        if depth == 0:
-            return text[i : j + 1]
-    return text[i:]
-
-
 def run_files(root):
-    """(lines, keys the parsers accept by table, keys the registry lists by constant)."""
-    lines, parsed, listed, shared = set(), collections.defaultdict(set), {}, {}
-    for _, text in sources(root, "solver/src"):
-        shared.update(re.findall(r"const ([A-Z0-9_]+): &str = " + STR, text))
-    for rel, text in sources(root, "solver/src"):
-        reader = {"solver/src/spacetime/gh/runfile.rs": "gh", "solver/src/spacetime/sgb/runfile.rs": "sgb"}.get(rel, "main")
-        const = {}
-        named = [(m.start(), m[1], re.sub(r" ?\{\}", "", m[2]).replace("{name}", "puncture").replace("{SEC}", "fluid.atmosphere")) for m in re.finditer(r"(?:const|let) (\w+)(?:: &str)? = (?:format!\()?" + STR, text)]
-
-        def name(a, at):
-            """The table's name: a literal, or the nearest `const SEC` or `let sec = format!(…)` above position `at`."""
-            a = a.strip().strip("&")
-            if '"' in a:
-                return a.strip('"')
-            return next((v for p, n, v in reversed(named) if n == a and p < at), "{" + a + "}")
-
-        for m in re.finditer(r"const (\w*KEYS): \[&str; \d+\] = ", text):
-            const[m[1]] = re.findall(STR, list_after(text, m.end() - 1))
-        for m in re.finditer(r"\bcheck_keys\(&?\w+, ([^,]+), &(\w+|\[)", text):
-            keys = re.findall(STR, list_after(text, m.start(2))) if m[2] == "[" else const.get(m[2], [])
-            t = name(m[1], m.start())
-            for k in keys if isinstance(keys, list) else []:
-                lines.add(f"key      {reader:4} [{t}] {k}")
-                parsed[reader, t].add(k)
-        for m in re.finditer(r"\b(num|int|text|boolean|vec3)\(\s*&?\w+, ([^,()]+), " + STR + r"(?:, ((?:[^()]|\([^()]*\))*))?\)", text):
-            default = {"None": "required"}.get((m[4] or "").strip(), (m[4] or "").strip())
-            default = re.sub(r"^Some\((.*)\)$", r"\1", default) or ("[0, 0, 0]" if m[1] == "vec3" else "?")
-            lines.add(f"default  {reader:4} [{name(m[2], m.start())}] {m[3]}: {m[1]} = {default}")
-        for m in re.finditer(r"const (\w+): &\[(?:[\w:]+::)?KeySpec\] = ", text):
-            ks = re.findall(r"(?:\bk\(|KeySpec::new\(|KeySpec \{ name: )" + STR + r", (?:ty: )?(?:KeyType::)?(\w+)", list_after(text, m.end() - 1))
-            listed[f"{rel}:{m[1]}"] = {k for k, _ in ks}
-            for k, ty in ks:
-                lines.add(f"registry {Path(rel).stem if Path(rel).stem != 'piece' else Path(rel).parent.name}.{m[1]} {k}: {ty}")
-        for m in re.finditer(r"\b(InitialData|Observer|Section)Entry(?: \{\s*(?:kind|table): |::new\(\s*)(?:" + STR + r"|([\w:]+))\s*,", text):
-            n = m[2] or shared.get((m[3] or "").split("::")[-1])
-            if n:
-                lines.add("piece    " + {"InitialData": "[initial_data] kind = {}", "Observer": "[[observe]] {}", "Section": "[{}]"}[m[1]].format(n))
-        if rel.endswith("registry/builtin.rs"):
-            lines |= {f"piece    [initial_data] kind = {k}" for k in re.findall(r"\bd\(\s*" + STR + ",", text)}
-            lines |= {f"piece    [{k}]" for k in re.findall(r"\bs\(" + STR + ",", text)}
-        if rel.endswith("run/runfile.rs"):
-            block = list_after(text, text.index("=", text.index("pub const OBSERVER_KEYS")))
-            for m in re.finditer(r"\(\s*" + STR + r",\s*&\[(.*?)\]\s*,?\s*\)", block, re.S):
-                lines.add(f"piece    [[observe]] {m[1]}")
-                for k, ty in re.findall(r"\(" + STR + r", (\w+)\)", m[2]):
-                    lines.add(f"key      main [[observe]] {m[1]}.{k}: {ty}")
-    return sorted(lines), parsed, listed
+    """The guide's page of every key, a line per key and per piece. The page is written from the table the program reads run files with
+    (a test compares them), so nothing is searched for in the source."""
+    lines, reader, at, piece = [], "main", "", ""
+    for line in (root / "docs/guide/src/run-file-keys.md").read_text().splitlines():
+        if m := re.match(r"With `\[evolution\] formulation = \"(\w+)\"`", line):
+            reader = m[1]
+        elif m := re.match(r"### `(\[.*?\]+)`(?: with `(kind = \"[\w-]+\")`)?$", line):
+            at, piece = m[1], m[2] or (piece if "." in m[1] else "")
+            if "." not in at:
+                lines.append(f"piece    {reader:4} {at} {piece}".rstrip())
+        elif m := re.match(r"\| `(\w+)` \| (.*) \|$", line):
+            value, default, unit, doc = re.split(r" (?<!\\)\| ", m[2] + " ", maxsplit=3)
+            only = doc.partition(". Only ")[2].strip()
+            what = f"{at} {piece}".rstrip()
+            lines.append(f"key      {reader:4} {what} {m[1]}: {value}; default {default}" + (f"; unit {unit.strip()}" if unit.strip() else "") + (f"; only {only}" if only else ""))
+    return sorted(lines)
 
 
 def program(root):
@@ -490,8 +446,7 @@ def main():
     a = a.parse_args()
     root = a.root.resolve()
     out = a.out or root / "target/stable-interface"
-    runs, parsed, listed = run_files(root)
-    lists = {"runfiles": runs, "program": program(root), "formats": formats(root), "python": python(root)}
+    lists = {"runfiles": run_files(root), "program": program(root), "formats": formats(root), "python": python(root)}
     summary = [f"{k}: {len(v)} lines" for k, v in lists.items()]
     if a.rust:
         lists["rust"], s = rust(root, a.jobs)
@@ -509,19 +464,11 @@ def main():
         if not found:
             print(f"as recorded: {', '.join(f'{k} ({len(v)} lines)' for k, v in lists.items())}")
         return 1 if found else 0
-    differences = []
-    builtin = "solver/src/run/registry/builtin.rs:"
-    for table, const in (("grid", "GRID"), ("gauge", "GAUGE"), ("evolution", "EVOLUTION"), ("device", "DEVICE"), ("checkpoint", "CHECKPOINT"), ("fluid", "FLUID")):
-        accepted, known = parsed["main", table], listed.get(builtin + const, set())
-        for k in sorted(accepted - known):
-            differences.append(f"[{table}] {k}: read by the parser, not listed by the registry (`roemer extensions`, suggestions)")
-        for k in sorted(known - accepted):
-            differences.append(f"[{table}] {k}: listed by the registry, refused by the parser")
-    lists["differences"], lists["summary"] = differences, summary
+    lists["summary"] = summary
     out.mkdir(parents=True, exist_ok=True)
     for k, v in lists.items():
         (out / f"{k}.txt").write_text("\n".join(v) + "\n")
-    print("\n".join(summary + differences))
+    print("\n".join(summary))
     print(f"written to {out}")
     return 0
 

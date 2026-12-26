@@ -80,7 +80,7 @@ pub(crate) fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
 pub(crate) fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
     let mut c = vec!["t".to_string()];
     for rad in wave_radii(o, r) {
-        for (l, m) in crate::analysis::waveforms::mode_list(key_usize(o, "l_max", 4) as i64) {
+        for (l, m) in crate::analysis::waveforms::mode_list(o.integer_or_default("l_max") as i64) {
             c.push(format!("r{rad}_l{l}m{m}_re"));
             c.push(format!("r{rad}_l{l}m{m}_im"));
         }
@@ -92,7 +92,7 @@ pub(crate) fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
 /// level 0, with the margin of Ψ₄ and of the interpolation, [`reach`]). Ψ₄ is taken from the vacuum Weyl tensor: for stars the spheres lie
 /// outside the matter (the atmosphere's contribution is negligible).
 pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, cx: &mut crate::run::observer::ObserveCx) -> Vec<f64> {
-    let l_max = key_usize(o, "l_max", 4);
+    let l_max = o.integer_or_default("l_max");
     let nt = crate::run::wave_marks::rings(cx, o.integer("n_theta"), crate::analysis::waveforms::default_rings(l_max), 2 * l_max + 4);
     let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
     let mut row = vec![cx.t];
@@ -685,12 +685,12 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
         };
         // a chain's box is centred on its puncture to within half a parent cell
         let off = if chain { h } else { (0..3).map(|a| (centre[a] - g.centre[a]).abs()).fold(0.0, f64::max) };
-        let reach = 1.3 * key_f64(o, "r0", 1.0) + off;
+        let reach = 1.3 * o.number_or_default("r0") + off;
         if reach > half - 4.0 * h {
             return Err(format!(
                 "[[observe {}]] horizon: the search starts at radius {:.3} about its centre, which needs a level of half-width ≥ {:.3}; level {} has {half:.3}: lower r0 or choose a coarser level",
                 i + 1,
-                1.3 * key_f64(o, "r0", 1.0),
+                1.3 * o.number_or_default("r0"),
                 reach + 4.0 * h,
                 l + 1
             ).into());
@@ -1793,7 +1793,7 @@ t_end = 1.0
         assert!(d.contains("level 3 (the common region) 33³, half-width 8.000") && d.contains(&format!("{:.3} M points", (2 * 25usize.pow(3) + 33usize.pow(3) + 2 * 13usize.pow(3)) as f64 / 1e6)), "{d}");
         assert!(format!("{rf:?}").contains("common_points: 33"));
         assert!(!format!("{:?}", crate::run::runfile::parse(&text.replace("common_points = 33\n", "")).unwrap()).contains("common_points"));
-        assert!(crate::run::runfile::parse(&text.replace("common_points = 33", "common_points = 31")).unwrap_err().contains("≡ 1 (mod 4)"));
+        assert!(crate::run::runfile::parse(&text.replace("common_points = 33", "common_points = 31")).unwrap_err().contains("of the form 4k + 1"));
         assert!(crate::run::runfile::parse(&text.replace("chains_from = 3", "chains_from = 1")).unwrap_err().contains("from ≥ 2"));
     }
 
@@ -2026,7 +2026,7 @@ radius = 2.4
             let e = crate::run::runfile::parse(&text.replace("eta = 2.0", k)).unwrap_err();
             assert!(e.contains("no constraint damping"), "{e}");
         }
-        assert!(crate::run::runfile::parse(&text.replace("\"bssn\"", "\"bsn\"")).unwrap_err().contains("(z4c, ccz4, z4cc, bssn)"));
+        assert!(crate::run::runfile::parse(&text.replace("\"bssn\"", "\"bsn\"")).unwrap_err().contains("use \"z4c\", \"ccz4\", \"z4cc\" or \"bssn\""));
         let z4c = crate::run::runfile::parse(&text.replace("scheme = \"bssn\"\n", "")).unwrap();
         let (mut tb, mut tz) = (build(&rf).unwrap(), build(&z4c).unwrap());
         let dt = rf.evolution.courant * rf.grid.spacing;
@@ -2187,7 +2187,7 @@ r0 = 0.9
         assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\nlapse_at_puncture = 2.0").contains("lapse_at_puncture"));
         assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\ninitial_gauge = \"zero\"").contains("initial_gauge"));
         assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\n[initial_data.star]\nrho_c = 1e-3").contains("together"));
-        assert!(bad("mass = 0.5", "mass = 0.0").contains("[initial_data.puncture 1] mass"));
+        assert!(bad("mass = 0.5", "mass = 0.0").contains("[[initial_data.puncture 1]] mass"));
         assert!(crate::run::runfile::parse(&text("xcts", "").replace("[[initial_data.black_hole]]", "[[initial_data.hole]]")).unwrap_err().contains("unknown key 'hole'"));
     }
 
