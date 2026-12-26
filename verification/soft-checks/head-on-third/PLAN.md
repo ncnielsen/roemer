@@ -102,3 +102,7 @@ By the rule of section 6: **17 are too few** (l = 2 moves by 3.2 %, l = 4 to 8 f
 Reported: l = 3 holds 0.00 % (paper 0), l = 4 0.03 %.
 
 **What the pass does not say.** The way to infinity is still the weakest part: a line through r = 25 to 45, as in the comparison with the other code, gives 1.044 on the same run, 3.5 % more than the line through 40 to 60. Both the choice of the outer spheres and the 3 % were fixed before the run. The two grids agree, so the 3 to 4 % too much seen on the near spheres is not shown to be an error of the evolution; the other code's medium run, read on the same near spheres, will tell. 48 rings are enough.
+
+**The energy by characteristics from r = 60 (reported, 05:55):** l = 2 holds 1.016 of the published energy in the fine run and 1.010 in the coarse one, over the window of `tools/worldtube_rings.py` (57 before the peak to 50 after it), near the 1.009 of the line. With other windows it lies between 1.007 and 1.033 in the fine run; the wide one takes in the burst of the start data.
+So section 7 is to be read with care: its 1.032 came from a sphere at r = 40, and the same way from r = 60 gives 1.010 on a coarse grid. **The excess belongs mostly to the near spheres, not to the evolution.** The two grids are not the same, so this is a strong hint and not a proof.
+The higher modes stay noise: l = 4 holds 0.05, l = 8 0.31 (fine) and 1.27 (coarse); they fall with the grid.
