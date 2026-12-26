@@ -81,3 +81,21 @@ Row M asked whether the other code's hole is too light as well. Our own 0.6 to 2
 - Both spacings.
 
 **Prediction:** in the fields, made at the faces between levels.
+
+## 10. The coarse pair to t = 180, 26 December, 02:10 (one spacing: no row counts yet)
+
+`results/coarse_waves.txt`. Energies are shares of the published value.
+
+- **Their Ψ₄ is read in the same convention as ours but for the overall sign** (factor 1): `psi4.py` on their whole state at t = 110 gives their own number to 1 to 3·10⁻⁶, 0.4 % and 0.1 % where the wave is large. So the row W compares like with like.
+- **The main wave, l = 2, is the same:** the best factor between the two is within 0.5 % of one at every sphere. What is left beside it (21 to 33 %) is mostly our short waves.
+- **Energy: ours 1.037, theirs 1.006.** On this grid the other code meets the published value and we do not.
+- **Three quarters of the difference are our short waves:** split by frequency, ours holds 0.023 above ω = 0.6 (l = 2 and 4), theirs 0.0002. The part below ω = 0.6 is 1.016 in ours, 1.008 in theirs. The main tone of the final hole is at ω = 0.37. A short wave also reaches below 0.6, so the split is not sharp.
+- **At spacing 2 this is not all:** the same split of our earlier runs there (A, C) leaves 1.033 and 1.040 below ω = 0.6, with 0.021 above. Their medium run has to say what belongs there.
+- By sphere, ours is above theirs by 2.2, 2.1, 2.2, 2.3 and 1.2 %.
+
+| Row | Coarse pair |
+|---|---|
+| W | in part (between 2 and 3 % at four spheres) |
+| E | **ours** |
+| M | theirs loses mass: M_irr from 0.9897 at t = 102 to 0.9875 at 180, where 0.99946 was expected. Ours is read by coarse_horizon |
+| P | missed by the trackers (0.50 apart at t = 66); our tracker makes part of it (section 7). By the fields 0.020 apart at t = 28.8. Later the outputs of the two codes do not fall together until the holes are one |
