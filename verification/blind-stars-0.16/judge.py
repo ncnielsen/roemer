@@ -7,6 +7,8 @@ import sys
 AGREE, OWN = 1.0, 0.25
 # stars and printed numbers of each star
 TABLES = {"A1": (16, 5), "A2": (5, 6), "A3": (3, 4), "B1": (3, 4), "B2": (3, 3), "C1": (28, 3), "C2": (1, 3)}
+# the second reading of A3 and B1, not blind and in no group (PLAN.md, last section)
+NOT_BLIND = {"A3c": (3, 4), "B1c": (3, 4)}
 GROUPS = {"very thin wall": ["A1", "A2", "A3"], "mini and massive": ["B1", "B2"], "ultra-compact Proca": ["C1", "C2"]}
 
 
@@ -38,7 +40,7 @@ def table(lines, stars, numbers):
 
 def main(folder):
     passed = {}
-    for name, (stars, numbers) in TABLES.items():
+    for name, (stars, numbers) in (TABLES | NOT_BLIND).items():
         try:
             lines = open(f"{folder}/{name}.csv").read().splitlines()
         except FileNotFoundError:
@@ -47,7 +49,7 @@ def main(folder):
             continue
         misses, (d, h), good, tail = table(lines, stars, numbers)
         passed[name] = not misses
-        print(f"{name}: {'PASSED' if not misses else 'FAILED'}, {good} of {stars} stars pass")
+        print(f"{name}: {'PASSED' if not misses else 'FAILED'}, {good} of {stars} stars pass" + (" (NOT BLIND)" if name in NOT_BLIND else ""))
         if d:
             print(f"  largest difference {d['difference']} units ({d['star']}, {d['quantity']}), half the step moves at most {h['half_step']} units ({h['star']}, {h['quantity']})")
         if tail:

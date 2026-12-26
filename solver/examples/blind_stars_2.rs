@@ -372,19 +372,22 @@ fn cases(group: &str) -> Vec<Case> {
                 .collect()
         }
         // arXiv:2303.17296: the solver's action; V = |Φ|² (1 − |Φ|²/α²)², α = 0.08, and V = |Φ|² + Λ |Φ|⁴, Λ = 400; R holds 98 % of the mass
-        "A3" | "B1" => {
-            let (matter, rows) = if group == "A3" {
-                let pot = Potential::Solitonic { sigma0: 0.08 * 2f64.sqrt() };
+        // A3c and B1c: the reading of its component equations, whose source is half that of its action, so the solver's φ is Φ/√2 (not blind, see the plan)
+        "A3" | "B1" | "A3c" | "B1c" => {
+            let half = group.ends_with('c');
+            let f = if half { 2f64.sqrt() } else { 1.0 };
+            let (matter, rows) = if group.starts_with("A3") {
+                let pot = Potential::Solitonic { sigma0: 0.08 * 2f64.sqrt() / f };
                 (pot, [("SBS1", (0.0827, 1e-4), (1.7531, 1e-4), 11.5430, 0.25827), ("SBS2", (0.0827, 1e-4), (4.220, 1e-3), 16.6520, 0.17255), ("SBS3", (0.0850, 1e-4), (5.655, 1e-3), 17.6470, 0.13967)])
             } else {
-                let pot = Potential::SelfInteracting { lambda: 800.0 };
+                let pot = Potential::SelfInteracting { lambda: 800.0 * f * f };
                 (pot, [("LBS1", (0.03045, 1e-5), (1.6321, 1e-4), 16.1577, 0.88124), ("LBS2", (0.03457, 1e-5), (1.7356, 1e-4), 14.9648, 0.86410), ("LBS3", (0.04582, 1e-5), (1.8368, 1e-4), 12.4524, 0.82786)])
             };
             rows.iter()
                 .map(|&(n, c, m, r, w)| {
                     let mut p = none;
                     (p[0], p[1], p[2], p[5]) = (Some(c), Some((w, 1e-5)), Some(m), Some((r, 1e-4)));
-                    Case { name: format!("{group}-{n}"), matter: Matter::Boson(matter), scale: [1.0; 5], printed: p, range: about(c.0, c.1, 1.0), points: 13 }
+                    Case { name: format!("{group}-{n}"), matter: Matter::Boson(matter), scale: [f, 1.0, 1.0, 1.0, 1.0], printed: p, range: about(c.0, c.1, f), points: 13 }
                 })
                 .collect()
         }

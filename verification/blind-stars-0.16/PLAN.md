@@ -91,3 +91,14 @@ Cost: some hours on three threads of a processor, no graphics card.
 
 26 December 2026, 17:10. `run.sh`, which runs each star by itself and joins the lines, was written after the plan. The program had by then been tried on stars compared before: massive I of 1307.4812, Table II (largest difference 0.17 units, half the
 step moves nothing by 0.001 units), and solitonic I there (0.29 units). Nothing in the program or the criteria was changed.
+
+## Error in this plan, found after the runs of A3 and B1
+
+26 December 2026, 18:05. The plan took the conversion of A3 and B1 from the action printed in arXiv:2303.17296, "our action". The paper contradicts itself there, and the plan did not notice it: from that action the source in the equation for B is
+4π (ω²φ²/A + Bφ′² + V), but its printed component equations have **2π** (…). The two differ by a factor √2 in the field. With the component equations φ = Φ/√2, so **λ = 4Λ = 1600** and **σ₀ = α = 0.08**.
+
+It was found by reading the paper again because all six stars had missed by thousands of units. So:
+
+- The runs as planned stay in `results/` as they are: A3 and B1 failed.
+- The six stars are run once more with the second reading, as groups A3c and B1c, with the same criteria. **These two are not blind**: the reading was chosen after our numbers had been seen beside the printed ones.
+- The other tables are not touched.
