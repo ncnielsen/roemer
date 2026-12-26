@@ -224,7 +224,7 @@ mod fluid {
     /// Relative to the speed of light; no energy enters.
     const SPEEDS: f64 = 1e-13;
 
-    fn metric(s: &Point) -> Metric {
+    pub fn metric(s: &Point) -> Metric {
         let g: [f64; 6] = s.array("metric", 0);
         Metric {
             g,
@@ -445,5 +445,540 @@ mod waves {
         println!("random field: variance over the expected one, mean of {count} modes: {ratio:.4}; field against modes: {:.1e}", variance / total - 1.0);
         assert!((ratio - 1.0).abs() < 5.0 * (2.0 / count as f64).sqrt(), "{ratio}");
         assert!((variance / total - 1.0).abs() < 1e-12);
+    }
+}
+
+/// What the grids do to the fields: differences along the axes, across the ends of a periodic box and beside an excised region, the advection's
+/// lopsided ones, dissipation, and the conditions of the outer band.
+mod operators {
+    use super::reader::operators::*;
+    use super::*;
+    use crate::spacetime::gh::equations::GhParams;
+    use crate::spacetime::gh::excision::Excision;
+    use crate::spacetime::gh::grid::{GhBoundary, GhGrid};
+    use crate::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
+    use crate::spacetime::z4c::*;
+    use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+    use std::sync::Arc;
+
+    /// A matter that has no weight and hands its derivatives back: rate 3k + f is ∂_k of field f.
+    struct Probe;
+    impl Matter for Probe {
+        fn name(&self) -> &str {
+            "probe"
+        }
+        fn field_names(&self) -> &[&'static str] {
+            &["a", "b", "c", "d", "e", "f", "g", "h", "i"]
+        }
+        fn stress_energy(&self, _: &MatterPoint) -> StressEnergy {
+            StressEnergy { rho: 0.0, s_i: [0.0; 3], s_ij: [0.0; 6], s: 0.0 }
+        }
+        fn rhs(&self, _: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
+            for (q, o) in out.iter_mut().enumerate() {
+                *o = d.dfields[q % 3][q / 3];
+            }
+        }
+    }
+
+    fn z4_rates(data: &[f64], c: &Case, formulation: Formulation) -> Vec<f64> {
+        let boundary = if c.edge.is_some() { Z4cBoundary::Sommerfeld } else { Z4cBoundary::Periodic };
+        let mut g = Z4cGrid::new_with_matter(c.n, H, boundary, Arc::new(Probe));
+        g.raw_mut().copy_from_slice(data);
+        g.set_radpower(c.edge.flatten());
+        let p = Z4cParams::default()
+            .with_formulation(formulation)
+            .with_lapse(if c.harmonic_slicing { Lapse::Harmonic } else { Lapse::OnePlusLog })
+            .with_shift(Shift::GammaDriver { eta: 0.0, coefficient: DriverCoefficient::ThreeQuarters })
+            .with_ko_shift_weight(c.by_shift)
+            .with_dissipation_weight(if c.root { DissipationWeight::SqrtChi } else { DissipationWeight::One });
+        g.rhs(&p, c.sigma)
+    }
+
+    /// Relative to the largest rate of a point (at least 1). The rates that are subtracted reach some hundred times the ones left.
+    const TOLERANCE: f64 = 1e-12;
+
+    #[test]
+    fn reference_points_of_the_z4_grid() {
+        for f in [Formulation::Z4c, Formulation::Ccz4, Formulation::Z4cc, Formulation::Bssn] {
+            check_z4(&format!("grid, {}", f.name()), TOLERANCE, 31, |d, c| z4_rates(d, c, f));
+        }
+    }
+
+    /// A band that is prescribed from outside does not move by itself, and the points inside do not notice how it is treated.
+    #[test]
+    fn a_prescribed_band_stays() {
+        let d = field(9, &flat(), |_| true);
+        let mut g = Z4cGrid::new_with_matter(9, H, Z4cBoundary::Sommerfeld, Arc::new(Probe));
+        g.raw_mut().copy_from_slice(&d);
+        let free = g.rhs(&Z4cParams::default(), 0.1);
+        g.set_prescribed_boundary(true);
+        let fixed = g.rhs(&Z4cParams::default(), 0.1);
+        for (q, (a, b)) in free.iter().zip(&fixed).enumerate() {
+            let p = q / 31;
+            let inside = [p / 81, (p / 9) % 9, p % 9].iter().all(|i| (3..6).contains(i));
+            assert_eq!(*b, if inside { *a } else { 0.0 }, "point {p}, field {}", q % 31);
+        }
+    }
+
+    /// Harmonic slicing moves the lapse at the speed of light (√f with f = 1), 1+log slicing at √2 of it.
+    #[test]
+    #[ignore = "a fault of the solver (review, RW-23): the lapse leaves the outer edge at √2 with every slicing"]
+    fn the_lapse_leaves_at_the_speed_of_its_slicing() {
+        let mut c = Comparison::new("outer edge, harmonic slicing", TOLERANCE);
+        check_edge(&mut c, "edge_harmonic_slicing", 9, &field(9, &flat(), |_| true), |d, power| z4_rates(d, &Case { n: 9, edge: Some(power), harmonic_slicing: true, ..Default::default() }, Formulation::Z4c));
+        c.finish(6);
+    }
+
+    fn harmonic_base() -> [f64; 24] {
+        std::array::from_fn(GhGrid::flat)
+    }
+
+    fn harmonic_grid(n: usize, boundary: GhBoundary) -> GhGrid {
+        let mut g = GhGrid::new(n, H, boundary, [0.0; 3]);
+        g.raw_mut().copy_from_slice(&field(n, &harmonic_base(), |_| true));
+        g
+    }
+
+    /// First derivatives of `f1` fields and second ones of `f2`, by axis (pair), then field.
+    fn derivatives(g: &GhGrid, i: [usize; 3], f1: &[usize], f2: &[usize]) -> [Vec<f64>; 2] {
+        let d = g.point_derivs(i[0], i[1], i[2], 10);
+        [(0..3).flat_map(|a| f1.iter().map(move |f| (a, *f))).map(|(a, f)| d.d1[a][f]).collect(), (0..6).flat_map(|a| f2.iter().map(move |f| (a, *f))).map(|(a, f)| d.d2[a][f]).collect()]
+    }
+
+    #[test]
+    fn reference_points_of_the_harmonic_grid() {
+        let mut c = Comparison::new("generalized harmonic grid", TOLERANCE);
+        let points = read("operators.txt", 100);
+        let prm = GhParams { gamma0: 0.3, mu_l: 0.2, mu_s: 0.1, exponent: 0.0, velocity: [0.0; 3] };
+        let mut g = harmonic_grid(11, GhBoundary::Periodic);
+        let plain = g.rhs(&prm, 0.0);
+        let dissipated = g.rhs(&prm, 0.4);
+        g.set_shift_term(true);
+        let shifted = g.rhs(&prm, 0.0);
+        let every: Vec<usize> = (0..24).collect();
+        for s in points.iter().filter(|s| s.name == "harmonic") {
+            let (p, i) = place(s, "at", 11);
+            let place = format!("{i:?}");
+            let [d1, d2] = derivatives(&g, i, &every, &every[..10]);
+            c.group("first derivatives", &place, &d1, s.values("d1"), 1.0);
+            c.group("second derivatives", &place, &d2, s.values("d2"), 1.0);
+            let less = |r: &[f64], by: f64| (0..24).map(|f| (r[p * 24 + f] - plain[p * 24 + f]) / by).collect::<Vec<f64>>();
+            c.group("dissipation", &place, &less(&dissipated, 0.4), s.values("dissipation"), 1.0);
+            c.group("term of the shift", &place, &less(&shifted, 1.0), s.values("shift_term"), 1.0);
+            assert!(s.values("shift_term").iter().any(|v| v.abs() > 1e-3));
+        }
+        // the outer band: the radiative condition alone (this system has no other), and nothing where the band is given
+        let edge = |b: GhBoundary| harmonic_grid(11, b).rhs(&prm, 0.1);
+        let (free, fixed) = (edge(GhBoundary::Radiative), edge(GhBoundary::Fixed));
+        for s in points.iter().filter(|s| s.name == "harmonic_edge") {
+            let (p, i) = place(s, "at", 11);
+            c.group("outer edge", &format!("{i:?}"), &free[p * 24..p * 24 + 24], s.values("condition"), 1.0);
+            c.group("given edge", &format!("{i:?}"), &fixed[p * 24..p * 24 + 24], &[0.0; 24], 1.0);
+        }
+        // beside an excised ball: whatever stands in it must not matter
+        let excised: Vec<&Point> = points.iter().filter(|s| s.name == "excised").collect();
+        let x = |k: &str| excised[0].number(k);
+        let n = x("n") as usize;
+        let ball = Excision::sphere([x("x"), x("y"), x("z")], x("radius"));
+        let mut g = harmonic_grid(n, GhBoundary::Fixed);
+        g.set_excision(Some(ball)).unwrap();
+        for p in 0..n * n * n {
+            if !g.active(p) {
+                g.raw_mut()[p * 24..p * 24 + 24].fill(f64::NAN);
+            }
+        }
+        for s in &excised {
+            let (p, i) = place(s, "at", n);
+            assert!(g.active(p));
+            let [d1, d2] = derivatives(&g, i, &[0, 4, 13], &[0, 4]);
+            c.group("first derivatives beside a hole", &format!("{i:?} {:?}", s.values("sides")), &d1, s.values("d1"), 1.0);
+            c.group("second derivatives beside a hole", &format!("{i:?} {:?}", s.values("sides")), &d2, s.values("d2"), 1.0);
+        }
+        c.finish(3 * 4 + 8 * 2 + 20 * 2);
+    }
+}
+
+/// The fluid between unequal cells: reconstruction, Riemann solvers, positivity.
+mod jumps {
+    use super::*;
+    use crate::hydro::eos::{Eos, GammaLaw};
+    use crate::hydro::fluid3d::Atmosphere;
+    use crate::hydro::fluid_scheme::{reconstruct, FluidScheme, Reconstruction, Riemann};
+
+    #[test]
+    fn reference_points_of_the_flux_between_unequal_cells() {
+        let mut c = Comparison::new("fluxes across jumps", shared::JUMPS);
+        for (n, s) in read("jumps.txt", 84).iter().enumerate() {
+            let (m, axis) = (super::fluid::metric(s), s.number("axis") as usize);
+            let eos: Eos = GammaLaw { gamma: s.number("gamma") }.into();
+            let val = Atmosphere::default().valencia(&eos, 1e-300);
+            if s.name == "magnetised" {
+                let (q, b) = (|k: usize| s.array::<5>("states", 5 * k), |k: usize| s.array::<3>("fields", 3 * k));
+                let (f, right, left) = val.hlle_mhd(&m, &q(0), &q(1), &b(0), &b(1), axis);
+                shared::check_flux(&mut c, "hlle with field", s, &format!("point {n}"), &f, s.values("flux"));
+                c.group("speeds with field", &format!("point {n}"), &[right, left], s.values("speeds"), 0.0);
+                continue;
+            }
+            let cells: [[f64; 5]; 6] = std::array::from_fn(|k| s.array("cells", 5 * k));
+            let (ub, uc) = (val.to_cons(&m, &cells[2]), val.to_cons(&m, &cells[3]));
+            for rec in [Reconstruction::Mc, Reconstruction::WenoZ, Reconstruction::Ppm, Reconstruction::Mp5] {
+                let place = format!("point {n}, {}", rec.name());
+                let (l, r) = reconstruct(rec, &cells, axis);
+                shared::check_states(&mut c, s, rec.name(), &place, &l, &r);
+                for riemann in [Riemann::Hlle, Riemann::Hllc] {
+                    let flux = |positivity| val.face_flux(&FluidScheme { reconstruction: rec, riemann, positivity }, &m, &m, &cells, &ub, &uc, axis, s.number("ratio"));
+                    shared::check_fluxes(&mut c, s, rec.name(), riemann.name(), &place, &flux(false), &flux(true));
+                }
+            }
+        }
+        c.finish(60 * 4 * 6 + 24 * 2);
+    }
+}
+
+/// Equations of state, and the primitive variables found again from the conserved ones.
+mod matter {
+    use super::*;
+    use crate::hydro::eos::tabulated::{NodeValues, Table};
+    use crate::hydro::eos::{Eos, GammaLaw, Hybrid, PiecewisePolytrope, Tabulated};
+    use crate::hydro::fluid3d::Atmosphere;
+
+    fn table(points: &[Point]) -> &'static Table {
+        static TABLE: std::sync::OnceLock<Table> = std::sync::OnceLock::new();
+        TABLE.get_or_init(|| {
+            let s = points.iter().find(|s| s.name == "table").unwrap();
+            let a = s.values("axes");
+            let axes = [0, 1, 2].map(|k| (a[3 * k], a[3 * k + 1], a[3 * k + 2] as usize));
+            let row = |rho: f64, t: f64, ye: f64| {
+                let i = |k: usize, v: f64| ((v - axes[k].0) / (axes[k].1 - axes[k].0) * (axes[k].2 - 1) as f64).round() as usize;
+                &s.values("nodes")[((i(2, ye) * axes[1].2 + i(1, t.ln())) * axes[0].2 + i(0, rho.ln())) * 10..][..10]
+            };
+            let node = |rho: f64, t: f64, ye: f64| {
+                let r = row(rho, t, ye);
+                NodeValues { p: r[0], eps: r[1], chi: r[2], kappa: r[3], mu_nu: r[4] }
+            };
+            let mut t = Table::from_fn(axes, s.number("shift"), s.number("cold"), "reference points", node).unwrap();
+            t.set_composition(|rho, t, ye| std::array::from_fn(|k| row(rho, t, ye)[5 + k]));
+            t
+        })
+    }
+
+    fn polytropes(points: &[Point], number: &str) -> Eos {
+        let s = points.iter().find(|s| s.name == "polytropes" && s.text("number") == number).unwrap();
+        let cold = PiecewisePolytrope::new(s.number("k0"), s.values("gammas"), s.values("densities")).unwrap();
+        Hybrid { cold, gamma_th: s.number("thermal") }.into()
+    }
+
+    #[test]
+    fn reference_points_of_the_equations_of_state() {
+        let points = read("matter.txt", 200);
+        let mut c = Comparison::new("equations of state", 1e-13);
+        // ln p and ln T are formed on the way: up to 40 times the rounding
+        let mut t = Comparison::new("tabulated equation of state", 1e-12);
+        for (n, s) in points.iter().enumerate() {
+            let place = format!("point {n} {:?}", s.options);
+            match s.name.as_str() {
+                "polytropes" => {
+                    let eos = polytropes(&points, s.text("number"));
+                    let Eos::Hybrid(h) = &eos else { unreachable!() };
+                    let (q, want) = (s.values("state"), s.values("answer"));
+                    let (p, e, _) = h.cold.cold(q[0]);
+                    c.group("cold pressure", &place, &[p], &want[..1], 0.0);
+                    c.group("cold energy", &place, &[e], &want[1..2], 0.0);
+                    c.group("density of a pressure", &place, &[h.cold.rho_of_p(p)], &q[..1], 0.0);
+                    c.group("energy", &place, &[eos.eps(q[0], q[1])], &want[2..3], 0.0);
+                    let enthalpy = 1.0 + want[2] + q[1] / q[0];
+                    c.group("speed of sound", &place, &[eos.cs2(q[0], q[1], enthalpy)], &want[3..], 0.0);
+                }
+                "fit" => {
+                    let (p, e, _) = PiecewisePolytrope::builtin(s.text("fit")).unwrap().cold(s.values("rho")[0]);
+                    // (K_i are products of powers of 10^14: a hundred times the rounding)
+                    t.group("fits of Read et al., pressure", &place, &[p], &s.values("answer")[..1], 0.0);
+                    t.group("fits of Read et al., energy", &place, &[e], &s.values("answer")[1..], 0.0);
+                }
+                "lookup" => {
+                    let tab = table(&points);
+                    let ([rho, y, ye], [p, e]) = (s.array("place", 0), s.array("by", 0));
+                    let (a, eq) = (s.values("answer"), s.values("equilibrium"));
+                    t.group("pressure", &place, &[tab.pressure_at(rho, y, ye)], &a[..1], 0.0);
+                    let (eps, chi, kappa) = tab.state_t(rho, y, ye);
+                    t.group("energy", &place, &[tab.eps_at(rho, y, ye), eps], &[a[1]; 2], tab.shift());
+                    t.group("derivatives", &place, &[chi, kappa], &a[2..], 1.0);
+                    t.group("composition", &place, &tab.composition_at(rho, y, ye), s.values("composition"), 1.0);
+                    // T by p where p hardly rises with T: d ln T = d ln p / (d ln p / d ln T), up to 1e4
+                    let want = s.values("temperatures");
+                    let slope = |at: &dyn Fn(f64) -> f64, y: f64| ((at(y + 1e-3).ln() - at(y - 1e-3).ln()) / 2e-3).abs().max(1e-6);
+                    let (sp, se) = (slope(&|y| tab.pressure_at(rho, y, ye), want[0]), slope(&|y| tab.eps_at(rho, y, ye) + tab.shift(), want[1]));
+                    let (yp, ye_) = (tab.y_of_p(rho, p, ye), tab.y_of_eps(rho, e, ye));
+                    t.group("temperature of a pressure", &place, &[yp], &want[..1], 1.0 / sp);
+                    t.group("temperature of an energy", &place, &[ye_], &want[1..], 1.0 / se);
+                    t.group("equilibrium's electron fraction", &place, &[tab.cold_ye(rho)], &eq[..1], 0.0);
+                    t.group("equilibrium's pressure", &place, &[tab.cold_pressure(rho)], &eq[1..2], 0.0);
+                    t.group("equilibrium's energy", &place, &[tab.cold_eps(rho)], &eq[2..], tab.shift());
+                    let edges = tab.ranges()[0];
+                    if (edges.0..edges.1).contains(&rho) {
+                        t.group("equilibrium's density", &place, &[tab.cold_rho_of_p(eq[1])], &[rho], 0.0);
+                    }
+                }
+                _ => {}
+            }
+        }
+        c.finish(24 * 5);
+        t.finish(28 * 2 + 40 * 9);
+    }
+
+    fn recover(points: &[Point], keep: impl Fn(&Point) -> bool, least: usize) {
+        let mut c = Comparison::new("recovery", shared::RECOVERY);
+        let mut stray = Vec::new();
+        for (n, s) in points.iter().enumerate().filter(|(_, s)| ["gas", "hybrid", "tabulated"].contains(&s.name.as_str()) && keep(s)) {
+            let eos: Eos = match s.name.as_str() {
+                "gas" => GammaLaw { gamma: s.number("gamma") }.into(),
+                "hybrid" => polytropes(points, s.text("number")),
+                _ => Tabulated::new(table(points), 0.05, 0.1).into(),
+            };
+            let ye = if s.name == "tabulated" { s.number("ye") } else { 0.0 };
+            let val = Atmosphere::default().valencia(&eos, 1e-20).with_state(ye, 0.0, ye, 0.0);
+            let (m, u) = (super::fluid::metric(s), s.array("conserved", 0));
+            let want: [f64; 5] = s.array("primitives", 0);
+            // a guess of the pressure a hundred times off
+            let guess = [want[0], 0.0, 0.0, 0.0, 0.01 * want[4]];
+            let q = if s.number("with_field") == 1.0 { val.to_prim_mhd(&m, &u, &s.array("field", 0), &guess) } else { val.to_prim(&m, &u, &guess) };
+            let lost = |what: &str| format!("point {n}: {what} (tau/D = {:.2e}, with_field {})", u[4] / u[0], s.text("with_field"));
+            match &q {
+                Ok(q) if q[0] == val.rho_atm => stray.push(lost("taken for atmosphere")),
+                Ok(q) if (q[0] / want[0] - 1.0).abs() > 1e-6 => stray.push(lost("another state")),
+                Err(e) => stray.push(lost(e)),
+                _ => {}
+            }
+            let q = q.unwrap_or([f64::NAN; 5]);
+            shared::check_recovery(&mut c, s, &format!("point {n} {:?}", s.options), &q);
+        }
+        println!("{} states lost:\n{}", stray.len(), stray.join("\n"));
+        c.finish(least);
+    }
+
+    #[test]
+    fn reference_points_of_the_recovery() {
+        recover(&read("matter.txt", 200), |s| s.name != "tabulated" || s.text("kind") == "warm", (80 + 48 + 60) * 5);
+    }
+
+    /// Matter bound by a nuclear table and nearly at rest: ε < 0, so h may be below 1 and τ below 0.
+    #[test]
+    fn reference_points_of_the_recovery_of_bound_matter() {
+        recover(&read("matter.txt", 200), |s| s.name == "tabulated" && s.text("kind") == "bound", 24 * 5);
+    }
+}
+
+/// The leakage scheme's rates and the two-moment scheme.
+mod neutrinos {
+    use super::*;
+    use crate::hydro::m1::{self, ClosureKind, FAILED, FELL_BACK, NCOEF, NR, NV};
+    use crate::hydro::neutrinos::{cell_rates, fermi, Leakage};
+
+    /// The Fermi integrals: the fits as published, and the published fits against the integrals.
+    #[test]
+    fn reference_points_of_the_fermi_integrals() {
+        let mut c = Comparison::new("Fermi integrals", 1e-14);
+        let mut off = Comparison::new("fits against the integrals", 2e-3);
+        for s in read("neutrinos.txt", 90).iter().filter(|s| s.name == "fermi") {
+            let k = s.number("k") as usize;
+            for (j, z) in s.values("z").iter().enumerate() {
+                let got = [fermi(k, *z)];
+                c.group("fit", &format!("F_{k}({z})"), &got, &s.values("fit")[j..=j], 0.0);
+                off.group("integral", &format!("F_{k}({z})"), &got, &s.values("exact")[j..=j], 0.0);
+            }
+        }
+        c.finish(44);
+        off.finish(44);
+    }
+
+    /// The species' rates; `blocked` names the ones that hold a blocking factor the solver leaves out.
+    fn leakage(what: &str, kind: &str, keep: impl Fn(&str) -> bool, least: usize) {
+        // e^x of x to 60 (a degeneracy over a temperature), then ratios of the two
+        let mut c = Comparison::new(what, 1e-12);
+        let prm = Leakage::default().params();
+        for (n, s) in read("neutrinos.txt", 90).iter().enumerate().filter(|(_, s)| s.name == "leakage" && s.text("kind") == kind) {
+            let [rho, y, ye] = s.array("state", 0);
+            let r = cell_rates(&prm, rho, y, ye, &s.array("composition", 0), &s.array("tau", 0), false);
+            // below Y_e = 1/2 the factor of the neutrons' final states is missing (electron capture), above it the protons'
+            let missing = if s.text("below") == "1" { ["emission of 0", "absorption of 1"] } else { ["emission of 1", "absorption of 0"] };
+            for k in 0..3 {
+                for j in 0..2 {
+                    let q = 3 * j + k;
+                    let place = format!("point {n} {:?}, species {k}, moment {j}", s.options);
+                    let absorption = format!("absorption of {k}");
+                    let emission = format!("emission of {k}");
+                    let dilute = kind == "dilute";
+                    let (a, e) = (dilute || !missing.contains(&absorption.as_str()), dilute || !missing.contains(&emission.as_str()));
+                    if keep(if a { "kept" } else { "missing" }) {
+                        c.group("absorption", &place, &[r.kappa_a[q]], &s.values("absorption")[q..=q], if k == 2 { 1.0 } else { 0.0 });
+                    }
+                    if keep("kept") {
+                        c.group("scattering", &place, &[r.kappa_s[q]], &s.values("scattering")[q..=q], 0.0);
+                    }
+                    if keep(if e { "kept" } else { "missing" }) {
+                        let (got, name) = if j == 0 { (r.r_free[k], "number") } else { (r.q_free[k], "energy") };
+                        c.group("free rate", &place, &[got], &s.values(name)[k..=k], 0.0);
+                    }
+                    if dilute {
+                        let (got, name) = if j == 0 { (r.r_eff[k], "number_effective") } else { (r.q_eff[k], "energy_effective") };
+                        c.group("effective rate", &place, &[got], &s.values(name)[k..=k], 0.0);
+                        c.group("opacity", &place, &[r.kappa[q]], &[s.values("absorption")[q] + s.values("scattering")[q]], 0.0);
+                    }
+                }
+            }
+            if kind == "dilute" {
+                let place = format!("point {n} {:?}", s.options);
+                let number = s.values("source_number")[0];
+                // (a difference of the two species' rates)
+                let [a, b] = s.array::<2>("number_effective", 0);
+                c.group("source of the electron fraction", &place, &[r.r_src], &[number], (number * a.max(b) / (a - b)).abs());
+                c.group("source of the energy", &place, &[r.q_src], s.values("source_energy"), 0.0);
+            }
+        }
+        c.finish(least);
+    }
+
+    #[test]
+    fn reference_points_of_the_leakage() {
+        leakage("leakage, dilute matter", "dilute", |k| k == "kept", 20 * 32);
+        leakage("leakage, degenerate matter", "degenerate", |k| k == "kept", 16 * 14);
+    }
+
+    /// Ruffert et al. 1996 block both nucleons' final states (A13 and A14); the solver takes Y_pn = Y_e below Y_e = 1/2 and Y_np = 1 − Y_e above it.
+    #[test]
+    #[ignore = "a departure of the solver from the paper it cites: one of the nucleons' two blocking factors is left out in degenerate matter"]
+    fn both_nucleons_are_blocked_in_degenerate_matter() {
+        leakage("leakage, the blocking left out", "degenerate", |k| k == "missing", 16 * 4);
+    }
+
+    #[test]
+    fn reference_points_of_the_two_moment_scheme() {
+        // the closure's equation is solved to 1e-13, near |F| = E and in fast flow J is a small difference: 100 times that
+        let mut c = Comparison::new("two moments", 1e-11);
+        let mut implicit = Comparison::new("two moments, implicit step", 1e-9);
+        let points = read("neutrinos.txt", 90);
+        let mut gave_up = 0;
+        for (n, s) in points.iter().enumerate().filter(|(_, s)| s.name == "moments") {
+            let place = format!("point {n} {:?}", s.options);
+            let m = super::fluid::metric(s);
+            let fr = m1::frame(&m, s.array("velocity", 0));
+            let x: [f64; NV] = s.array("radiation", 0);
+            let (e, f) = (x[1], [x[2], x[3], x[4]]);
+            let mo = m1::closure(e, &f, &fr, &m, false);
+            let axis = [0, 3, 5].map(|k| m.g[k].sqrt());
+            let up = [0, 3, 5].map(|k| m.gi[k].sqrt());
+            let [chi, j, gam] = s.array("closure", 0);
+            c.group("Eddington factor", &place, &[mo.chi], &[chi], 1.0);
+            c.group("fluid's energy", &place, &[mo.j], &[j], fr.w * fr.w * e);
+            c.group("number factor", &place, &[mo.gam], &[gam], fr.w.powi(3) * e / j * gam);
+            for k in 0..3 {
+                c.group("fluid's flow", &place, &[mo.h[k]], &s.values("flow")[k..=k], fr.w.powi(3) * e * axis[k]);
+            }
+            for (q, (a, b)) in SYM.iter().enumerate() {
+                c.group("pressure", &place, &[mo.p[q]], &s.values("pressure")[q..=q], fr.w * fr.w * e * up[*a] * up[*b]);
+            }
+            let rad: [f64; NR] = std::array::from_fn(|k| if k < NV { m.sqrtg * x[k] } else { 0.0 });
+            let mos = [mo, Default::default(), Default::default()];
+            let size = |k: usize| m.sqrtg * m.alpha * fr.w.powi(3) * [x[0], e, e * axis[0], e * axis[1], e * axis[2]][k];
+            for a in 0..3 {
+                let got = m1::cell_flux(&rad, &mos, &fr, &m, a);
+                for k in 0..NV {
+                    let light = up[a] + m.beta[a].abs() / m.alpha;
+                    c.group("flux", &format!("{place}, axis {a}, {k}"), &got[k..=k], &s.values("flux")[NV * a + k..=NV * a + k], size(k) * light * e / j);
+                }
+            }
+            let got = m1::metric_terms(&rad, &mos, &m);
+            let largest = s.values("geometry").iter().fold(0.0f64, |a, v| a.max(v.abs()));
+            c.group("geometry's terms", &place, &got[1..NV], s.values("geometry"), largest * fr.w * fr.w);
+            let got = m1::stress(&rad, &[mo.chi; 3], &fr, &m);
+            let seen = s.values("seen");
+            c.group("energy and momentum", &place, &got[..4], &seen[..4], 0.0);
+            c.group("stress", &place, &got[4..], &seen[4..], seen[4..].iter().fold(0.0f64, |a, v| a.max(v.abs())) * fr.w * fr.w);
+            if s.has("coefficients") {
+                let [dt, eta, ka, ks, eta0, ka0] = s.array("coefficients", 0);
+                let mut co = [0.0; NCOEF];
+                co[..5].copy_from_slice(&[eta, ka, ks, eta0, ka0]);
+                let mut prm = m1::plain_params(ClosureKind::Minerbo);
+                let start: [f64; NR] = std::array::from_fn(|k| if k < NV { m.sqrtg * s.values("start")[k] } else { 0.0 });
+                gave_up += usize::from(m1::update_cell(&prm, &start, &[0.0; NR], dt, &co, &fr, &m).2 != 0);
+                (prm[m1::Q_TOL], prm[m1::Q_ITER]) = (1e-13, 1000.0);
+                let (new, change, flags) = m1::update_cell(&prm, &start, &[0.0; NR], dt, &co, &fr, &m);
+                assert_eq!(flags & (FAILED | FELL_BACK), 0, "{place}: Newton's method did not converge");
+                for k in 0..NV {
+                    let want = m.sqrtg * x[k];
+                    implicit.group("new state", &format!("{place}, {k}"), &[new[k]], &[want], size(k) / m.alpha);
+                    implicit.group("change", &format!("{place}, {k}"), &[change[k]], &[want - start[k]], size(k) / m.alpha + start[k].abs());
+                }
+            }
+        }
+        let count = points.iter().filter(|s| s.has("coefficients")).count();
+        println!("with the default tolerance and iterations {gave_up} of {count} steps fall back on chi = 1/3");
+        c.finish(30 * 26);
+        implicit.finish(count * 10);
+        assert!(count >= 20, "only {count} implicit steps");
+        let mut c = Comparison::new("two moments, face", 1e-14);
+        for (n, s) in points.iter().enumerate().filter(|(_, s)| s.name == "face") {
+            let ([a, b, d, e], [l, r], [speed, kl, kr, h]) = (s.array("values", 0), s.array("ends", 0), s.array("numbers", 0));
+            let got = m1::face(a, b, d, e, l, r, speed, m1::a_coefficient(kl, kr, h));
+            c.group("flux", &format!("point {n}"), &[got], s.values("flux"), 1.0);
+        }
+        c.finish(24);
+    }
+
+    const SYM: [(usize, usize); 6] = [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)];
+}
+
+/// Light, Proca and scalar fields as matter.
+mod fields {
+    use super::*;
+    use crate::fields::complex_scalar::{ComplexScalarField, Potential};
+    use crate::fields::maxwell::{maxwell_rhs, MaxwellDerivs};
+    use crate::fields::proca::ProcaField;
+    use crate::spacetime::matter::{Matter, MatterDerivs, MatterPoint, Maxwell, MaxwellCleaning, ScalarField};
+    use std::f64::consts::PI;
+
+    #[test]
+    fn reference_points_of_the_matter_fields() {
+        let mut c = Comparison::new("matter fields", 1e-13);
+        for (n, s) in read("fields.txt", 40).iter().enumerate() {
+            let place = format!("point {n} {:?}", s.options);
+            let q = |o: usize| s.values("geometry")[o];
+            let fields = s.values("fields");
+            let grad: Vec<[f64; 3]> = s.values("gradients").chunks(3).map(|d| [d[0], d[1], d[2]]).collect();
+            let mut p = MatterPoint::flat(fields);
+            (p.gamma, p.alpha, p.beta, p.ktr) = (s.array("geometry", 0), q(6), s.array("geometry", 7), q(40));
+            let mut d = MatterDerivs::flat(&grad);
+            (d.dgamma, d.dalpha, d.dbeta) = ([10, 16, 22].map(|o| s.array("geometry", o)), s.array("geometry", 28), [31, 34, 37].map(|o| s.array("geometry", o)));
+            let matter: Box<dyn Matter> = match s.name.as_str() {
+                "light" => Box::new(MaxwellCleaning::new(s.number("kappa"))),
+                "proca" => Box::new(ProcaField::new(s.number("mu"), s.number("kappa"))),
+                _ => match s.text("potential") {
+                    "real" => Box::new(ScalarField),
+                    "mini" => Box::new(ComplexScalarField::new(Potential::Mini)),
+                    "self" => Box::new(ComplexScalarField::new(Potential::SelfInteracting { lambda: s.number("number") })),
+                    _ => Box::new(ComplexScalarField::new(Potential::Solitonic { sigma0: s.number("number") })),
+                },
+            };
+            let largest = |v: &[f64]| v.iter().fold(1.0f64, |a, x| a.max(x.abs()));
+            let mut got = vec![0.0; fields.len()];
+            matter.rhs(&p, &d, &mut got);
+            c.group(&format!("{}, rates", s.name), &place, &got, s.values("rates"), largest(s.values("rates")));
+            let t = matter.stress_energy(&p);
+            let got: Vec<f64> = [t.rho].iter().chain(&t.s_i).chain(&t.s_ij).chain([&t.s]).copied().collect();
+            c.group(&format!("{}, stress-energy", s.name), &place, &got, s.values("matter"), largest(s.values("matter")));
+            if s.name == "light" {
+                let of = |o: usize| [0, 1, 2].map(|k| [0, 1, 2].map(|i| grad[o + i][k]));
+                let md = MaxwellDerivs { dgamma: d.dgamma, dalpha: d.dalpha, dbeta: d.dbeta, de: of(0), db: of(3) };
+                let (e, b) = maxwell_rhs(&s.array("fields", 0), &s.array("fields", 3), &p.gamma, p.ktr, p.alpha, &p.beta, &s.array("current", 0), &md);
+                let want = s.values("rates_with_current");
+                c.group("light with a current", &place, &[e, b].concat(), want, largest(want));
+                let mut got = [0.0; 6];
+                Maxwell.rhs(&MatterPoint { fields: &fields[..6], ..p }, &MatterDerivs { dfields: &grad[..6], ..d }, &mut got);
+                let current = s.values("current");
+                let want: Vec<f64> = (0..6).map(|i| want[i] + if i < 3 { 4.0 * PI * p.alpha * current[i] } else { 0.0 }).collect();
+                c.group("light", &place, &got, &want, largest(&want));
+            }
+        }
+        c.finish(40 * 2 + 12 * 2);
     }
 }

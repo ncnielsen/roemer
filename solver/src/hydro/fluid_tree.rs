@@ -1600,3 +1600,5 @@ mod tests;
 mod mhd_tests;
 #[cfg(test)]
 mod outer_boundary_tests;
+#[cfg(test)]
+mod transfer_tests;
