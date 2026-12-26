@@ -1,6 +1,6 @@
 # Direct copies between two cards: plan
 
-Written on 26 December 2026, before any run. A missed criterion is reported as missed and stays here; none is moved. No run has been made with direct copies yet.
+Written on 26 December 2026, before any run. A missed criterion is reported as missed and stays here; none is moved. The results: [`results/README.md`](results/README.md).
 
 ## The question
 

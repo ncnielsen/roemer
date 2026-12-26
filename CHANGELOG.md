@@ -7,6 +7,11 @@ All notable changes are recorded here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- **NVIDIA cards joined by NVLink copy directly to each other now.** Until now every copy between two cards went through the processor's memory, because the program never asked for the direct way.
+  - *Measured:* on two A100 cards with NVLink 261 to 267 GB/s each way instead of 9 to 14, and the copies of a step take 5 to 26 times less time. Copies are a small part of a step: a step of two neutron stars is 5.4 % shorter, those of a pair of black holes and of a universe stay the same within 1 %.
+  - *In the log:* one line says which way the copies go and, if not directly, why. Where the driver refuses, they go through the processor's memory as before.
+  - *What changes:* no value of any run; they are the same to the last bit. AMD cards copy as before.
+  - *New:* the environment variable `ROEMER_CARD_COPIES` = `direct`, `host` or `refused` chooses the way, for measurements.
 - **Boson and Proca stars that were wrong without an error are right now, or refused.** These are the stars listed under the known limitations of 0.15.0.
   - *Boson stars:* where shooting cannot follow the field into its tail, the whole profile is solved at once (relaxation). That finds the solitonic stars with a thin wall (tested from `sigma0` = 0.03) and the strongly
     self-interacting stars (tested to `lambda` = 10⁴). Every star is solved a second time with twice the step and returned only if frequency, mass and boson number agree to 10⁻⁵.
