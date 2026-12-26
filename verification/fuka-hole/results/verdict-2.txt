@@ -1,0 +1,14 @@
+a met    coarse: at the start M_irr off by 2.52e-05 (5e-4), J by 2.97e-05 (1e-3)
+a met    fine: at the start M_irr off by 1.92e-06 (5e-4), J by 7.47e-06 (1e-3)
+b met    fine: J off by at most 3.26e-04 (5e-3)
+b met    J, largest departure: coarse 8.85e-04, fine 3.26e-04
+c met    fine: M_irr falls by at most 3.10e-05 (5e-4)
+c met    fine: largest mass 1.00577 (at most 1.00717)
+d met    filling of order 5 against 6: M_irr differs by 2.84e-05 (0.0002)
+d met    filling of order 5 against 6: J differs by 1.15e-05 (0.0005)
+d met    filling of order 5 against 6: wave differs by 3.62e-03 (0.01)
+d met    filling of order 5 against 6: H_rms differs by 2.74e-02 (0.1)
+VERDICT: passed
+Reported, not judged:
+   coarse: M_irr 0.878255 to 0.887148, J 0.840025 to 0.839257, largest wave 6.06e-04, H_rms at the end 1.90e-04
+   fine: M_irr 0.878235 to 0.887467, J 0.840006 to 0.839981, largest wave 6.03e-04, H_rms at the end 4.18e-05
