@@ -65,7 +65,7 @@ fn a_massive_vector_wave_with_gravity() {
         }
         v
     };
-    fourth_order("massive vector field", [12, 24].map(|n| error(n, 0.2, Arc::new(ProcaField::new(mu, 1.0)), &exact)));
+    fourth_order("massive vector field", [12, 24].map(|n| error(n, 0.1, Arc::new(ProcaField::new(mu, 1.0)), &exact)));
 }
 
 /// Light with cleaning and a divergence. In flat space ∂_t E = −∇Ψ and ∂_t Ψ = −∇·E − κΨ for a field without curl, and the same for B and φ
@@ -86,6 +86,6 @@ fn a_light_wave_with_a_divergence_and_cleaning() {
         // E = k̂ a + z light, B = 0.6 k̂ a + (k̂ × z) light
         vec![s * a, s * a, light, 0.6 * s * a + s * light, 0.6 * s * a - s * light, 0.0, p, 0.6 * p]
     };
-    let e = |n: usize| error(n, 0.2, Arc::new(MaxwellCleaning::new(kappa)), &exact);
+    let e = |n: usize| error(n, 0.1, Arc::new(MaxwellCleaning::new(kappa)), &exact);
     fourth_order("light with cleaning", [12, 24].map(e));
 }
