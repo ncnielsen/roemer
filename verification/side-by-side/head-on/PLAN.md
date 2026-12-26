@@ -99,3 +99,16 @@ Row M asked whether the other code's hole is too light as well. Our own 0.6 to 2
 | E | **ours** |
 | M | theirs loses mass: M_irr from 0.9897 at t = 102 to 0.9875 at 180, where 0.99946 was expected. Ours is read by coarse_horizon |
 | P | missed by the trackers (0.50 apart at t = 66); our tracker makes part of it (section 7). By the fields 0.020 apart at t = 28.8. Later the outputs of the two codes do not fall together until the holes are one |
+
+## 11. Twelve rings are too few for our spheres: found in our medium run while it ran, 26 December, 02:12
+
+**What was seen** (`results/rings_medium.txt`, `results/short_waves_medium.txt`; our medium run at t = 55 and 110, the independent reader on its saved states):
+- **The number on the sphere depends on how many points it has.** Roemer takes 2 l_max + 4 = 12 rings of 24 points unless told otherwise (`n_theta`). Between 8 and 24 rings l = 2, m = 0 wanders by some 10⁻⁵ to 7·10⁻⁵ and l = 4 changes even its sign; from 48 rings on it stands still to about 10⁻⁶. Our own reading is off from the settled value by up to 5·10⁻⁵ (l = 2) and 4·10⁻⁵ (l = 4, m = 4), at a wave of 4 to 6·10⁻⁴.
+- **Why:** the fields hold short waves of high angular order. A sphere with few points cannot tell them from l = 2 and l = 4 and counts them there. The other code was given a sphere of 20 subdivisions, some 4000 points; our 48 rings are 4608, ours by default 288.
+- **The short waves themselves are in the fields:** in the plane, Ψ₄, H and M carry them on every level. Until t = 45 they grow towards the face of our box of half-width 24 from inside and fall off outside it; later they are largest near that face and the one at 48.
+
+So two things add up: waves made at the faces, which is where section 9 expected them, and a reading that turns them into energy.
+
+**Added to `coarse_horizon.toml` before its start, and as a new run `medium_rings.toml`:** the same spheres a second time with 48 rings. Outputs only.
+**Settled before they are seen:** the rows W and E are judged with the reading of the plan (12 rings), and shown beside it with 48. If the excess over the other code falls by more than half at both spacings, the number of points is the main cause of the excess.
+**Prediction:** the part of the energy above ω = 0.6 falls to less than a fifth; the energy of the coarse run comes to 1.01 to 1.02.
