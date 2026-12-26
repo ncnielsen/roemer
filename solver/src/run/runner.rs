@@ -9,8 +9,8 @@
 //! | `adm` | `radius` (0.8 × the coarsest half-width, at most 4 cells from its face), `n_theta` (16) | t, M_ADM, J_z |
 //! | `horizon` | `puncture` (1-based) or `centre`, `level` (finest), `r0` (1.0), `l_max` (6); without `puncture`: the common horizon, searched once the punctures are within `max_separation` (3 total masses), and after a failed search only once their separation is below `retry_shrink` (0.9) times that of the failed search | t, M_irr, mean_radius, residual, J_x, J_y, J_z, M_H, chi, J_akv, lambda_akv, M_2, M_3, M_4, J_2, J_3, J_4 |
 //! | `track` | — | t, then x_i, y_i, z_i per puncture |
-//! | `psi4` | `radius` (0.8 × the coarsest half-width, at most 6 cells from its face), `n_theta` (12) | t, abs_psi4_20, abs_psi4_22, E_rad |
-//! | `waves` | `radii` (as `psi4`), `l_max` (4), `n_theta` (2 l_max + 4) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::analysis::waveforms`], each sphere on the finest level that holds it) |
+//! | `psi4` | `radius` (0.8 × the coarsest half-width, at most 6 cells from its face), `n_theta` (48) | t, abs_psi4_20, abs_psi4_22, E_rad |
+//! | `waves` | `radii` (as `psi4`), `l_max` (4), `n_theta` (48, or 2 l_max + 4 if that is more) | t, then per radius r and mode (l, m): `r<r>_l<l>m<m>_re`, `_im` (Ψ₄ modes, [`crate::analysis::waveforms`], each sphere on the finest level that holds it) |
 //! | `neutrinos` (stars with `[neutrinos]`) | leakage: —; M1: `radii` ([0.8 × the coarsest half-width]), `n_theta` (16) | leakage: t, L_nue, L_anue, L_nux (erg/s, emitted by the matter), N_nue, N_anue, N_nux (1/s), E_nue, E_anue, E_nux (mean energies, MeV); M1: t, then per radius r the same nine as `r<r>_L_nue` … (through the sphere) |
 //! | `fields` | `fields` (alpha, chi, K, H; + rho for stars; + nu_E, nu_flux_factor with M1), `levels` ("all"), `stride` (1), `precision` ("double"), `plane` (none: the volume; "xy", "xz" or "yz"), `plane_at` (the grid centre) | 3D data for ParaView/VisIt: `<name>_<series>.xmf` and one HDF5 file per output ([`crate::analysis::fields_output`]); in `<name>.h5` the series t, blocks and `<series>_blocks` |
 //!
@@ -92,7 +92,7 @@ pub(crate) fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
 /// outside the matter (the atmosphere's contribution is negligible).
 pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, cx: &mut crate::run::observer::ObserveCx) -> Vec<f64> {
     let l_max = key_usize(o, "l_max", 4);
-    let nt = key_usize(o, "n_theta", 2 * l_max + 4);
+    let nt = crate::run::wave_marks::rings(cx, o, l_max);
     let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
     let mut row = vec![cx.t];
     let mut carried = Vec::new();

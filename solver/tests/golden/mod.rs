@@ -8,7 +8,7 @@
 //! the last bit) to the processor's.
 //!
 //! **Digest.** SHA-256 over the run's main output (`<name>.h5`): every attribute (sorted) except `timing`, `time`,
-//! `version`, `git_commit` and `resumed_by` (wall-clock time, program version), the counts `chi_floor`, of doubtful horizons and of short waves on spheres, path-valued attributes
+//! `version`, `git_commit` and `resumed_by` (wall-clock time, program version), the counts `chi_floor`, of doubtful horizons and of short waves on spheres, the spheres' rings, path-valued attributes
 //! (`branch_from`, `failure_snapshot`) reduced to their file names; every series (sorted) with its columns and
 //! the bits of every value (NaN written as one canonical NaN: its payload is not a result); and the run's
 //! outcome (completed, or its error message with the output folder replaced). A second digest covers the other
@@ -721,9 +721,9 @@ fn is_a_mark_of_a_horizon(attr: &str) -> bool {
     attr.starts_with("horizon") && (attr.ends_with("_too_coarse") || attr.ends_with("_large_expansion"))
 }
 
-/// Nor is the count of rows with short waves on the spheres of Ψ₄ (0.16): `tests/wave_spheres.rs` compares it.
+/// Nor are the count of rows with short waves on the spheres of Ψ₄ and the spheres' rings (0.16): `tests/wave_spheres.rs` compares them.
 fn is_a_mark_of_a_sphere(attr: &str) -> bool {
-    (attr.starts_with("waves") || attr.starts_with("psi4")) && attr.ends_with("_short_waves")
+    (attr.starts_with("waves") || attr.starts_with("psi4")) && (attr.ends_with("_short_waves") || attr.ends_with("_rings"))
 }
 
 /// (`chi_floor`, a count of 0.15, is not in the digests recorded before: `tests/chi_floor.rs` compares it.)

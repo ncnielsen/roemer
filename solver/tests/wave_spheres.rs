@@ -144,6 +144,28 @@ fn a_run_says_once_that_the_modes_leave_most_of_psi4_out() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Where no rings are given there are 48, or 2 l_max + 4 if that is more; the output says how many, and a resume keeps them.
+#[test]
+fn the_default_is_48_rings() {
+    let dir = scratch("default");
+    let observers = |keys: &str| format!("[[observe]]\nkind = \"waves\"\nevery = 0.0625\n{keys}[[observe]]\nkind = \"psi4\"\nevery = 0.0625\n{keys}");
+    let own = run(&hole(0.353, &observers("")), "own", &dir, None).0;
+    let given = run(&hole(0.353, &observers("n_theta = 48\n")), "given", &dir, None).0;
+    let few = run(&hole(0.353, &observers("n_theta = 12\n")), "few", &dir, None).0;
+    for s in ["waves", "psi4"] {
+        assert_eq!((own.attr(&format!("{s}_rings")), few.attr(&format!("{s}_rings"))), (Some("48"), Some("12")));
+        assert_eq!(own.series(s).unwrap().rows, given.series(s).unwrap().rows);
+        assert_ne!(own.series(s).unwrap().rows, few.series(s).unwrap().rows);
+    }
+    run(&hole(0.353, &observers("")), "resumed", &dir, Some(2));
+    let resumed = run(&hole(0.353, &observers("")), "resumed", &dir, None).0;
+    for s in ["waves", "psi4"] {
+        assert_eq!(own.series(s).unwrap().rows, resumed.series(s).unwrap().rows);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!([4, 22, 23, 30].map(numerical_relativity::analysis::waveforms::default_rings), [48, 48, 50, 64]);
+}
+
 #[test]
 #[ignore = "a measurement"]
 fn measure_the_spheres_on_short_waves() {

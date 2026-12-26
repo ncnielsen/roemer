@@ -8,12 +8,41 @@
 
 use super::horizon_marks::mark;
 use super::observer::ObserveCx;
-use super::runfile::RunFile;
+use super::runfile::{ObserveSpec, RunFile};
 use crate::analysis::sphere::SphereQuadrature;
-use crate::analysis::waveforms::RINGS;
+use crate::analysis::waveforms::{default_rings, RINGS};
 
 /// The warning is given when the orders left out have more than this part (rms over a sphere) of the largest Ψ₄ so far.
 pub(crate) const LARGE_REST: f64 = 0.5;
+
+/// The rings of the spheres of `waves` observer `cx.index`: those given, else [`default_rings`]; but a run started before that
+/// default (rows in its output and no attribute `<series>_rings`) goes on with the 2 `l_max` + 4 it began with, so that a series
+/// is read in one way from its first row to its last. The attribute keeps the number.
+pub(crate) fn rings(cx: &mut ObserveCx, o: &ObserveSpec, l_max: usize) -> usize {
+    let begun = cx.out.attr(&format!("{}_rings", cx.series)).and_then(|n| n.parse().ok());
+    let n = o.integer("n_theta").or(begun).unwrap_or_else(|| {
+        if cx.out.series(cx.series).is_some_and(|s| !s.rows.is_empty()) {
+            2 * l_max + 4
+        } else {
+            default_rings(l_max)
+        }
+    });
+    keep(cx, n);
+    n
+}
+
+/// Keep the number of rings in the attribute `<series>_rings`; where rows were written before there was one, the log
+/// says that few rings stay few.
+pub(crate) fn keep(cx: &mut ObserveCx, rings: usize) {
+    let name = format!("{}_rings", cx.series);
+    if cx.out.attr(&name).is_some() {
+        return;
+    }
+    cx.out.set_attr(&name, &rings.to_string());
+    if rings < RINGS && cx.out.series(cx.series).is_some_and(|s| !s.rows.is_empty()) {
+        cx.shared.notes.push(format!("warning: observer {}: this run was begun with {rings} rings on its spheres and goes on with them, so that its rows are read in one way. They are few: short waves in the fields are partly taken for the modes. A run started anew takes {RINGS}", cx.series));
+    }
+}
 
 /// What one sphere of radius `radius` carried: the rms (times √4π) of all of Ψ₄, and of the part that the modes read do not hold.
 pub(crate) struct Carried {
@@ -41,7 +70,7 @@ pub(crate) fn look_at(cx: &mut ObserveCx, spheres: &[Carried], rings: usize, l_m
         return;
     }
     let so = if rings < RINGS {
-        format!("With only {rings} rings such short waves are partly taken for the modes: give n_theta = {RINGS}")
+        format!("With only {rings} rings such short waves are partly taken for the modes: give n_theta = {RINGS} or leave the key out")
     } else {
         "The modes are read apart from them, but the grid may be too coarse there, or l_max too small; the energy of the observer psi4 counts them".into()
     };
@@ -54,7 +83,7 @@ pub(crate) fn expected(rf: &RunFile) -> Vec<String> {
     few.filter_map(|(i, o)| {
         let n = o.integer("n_theta").filter(|&n| n < RINGS)?;
         Some(format!(
-            "warning: [[observe {}]] {}: n_theta = {n} rings are few: short waves in the fields are then taken for low modes (in our tests the modes were wrong by up to 14 % of the short waves with 12 rings, by less than 0.1 % with {RINGS}). Give n_theta = {RINGS}",
+            "warning: [[observe {}]] {}: n_theta = {n} rings are few: short waves in the fields are then taken for low modes (in our tests the modes were wrong by up to 14 % of the short waves with 12 rings, by less than 0.1 % with {RINGS}). Give n_theta = {RINGS} or leave the key out",
             i + 1,
             o.kind
         ))

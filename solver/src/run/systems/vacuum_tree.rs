@@ -463,6 +463,7 @@ impl Observer for VacObserver {
                 let (sphere, _) = self.flux.as_ref().expect("a psi4 observer");
                 let c = &r.levels[0][0].grid;
                 let psi4 = crate::analysis::psi4::sample_psi4(&c.weyl_fields(), c.metric_fields(), c.n(), c.h(), sphere);
+                crate::run::wave_marks::keep(cx, sphere.n_theta);
                 // (the orders up to 4, as many as `waves` reads where nothing is given)
                 let modes = crate::analysis::waveforms::modes(sphere, &psi4, 4);
                 // (an earlier row holds |ψ₄₂₀| and |ψ₄₂₂|; (2,−2) is taken as (2,2))
@@ -485,7 +486,13 @@ impl Observer for VacObserver {
     }
     fn restore(&mut self, v: &[f64], _mode: Restore) -> crate::Result<()> {
         let st = VacState::decode(v)?;
-        if let (Some((_, flux)), Some((f, _))) = (self.flux.as_mut(), st.flux.as_ref()) {
+        if let (Some((sphere, flux)), Some((f, _))) = (self.flux.as_mut(), st.flux.as_ref()) {
+            // (a run begun with another default goes on with its rings: its integrals are kept at their points)
+            let rings = crate::analysis::psi4::Psi4Flux::rings_of_state(f).ok_or_else(|| crate::Error::checkpoint("a psi4 observer's integrals have a length that no sphere has"))?;
+            if rings != sphere.n_theta {
+                *sphere = crate::analysis::sphere::SphereQuadrature::new(sphere.radius, rings);
+                *flux = crate::analysis::psi4::Psi4Flux::new(sphere.clone());
+            }
             flux.restore_state(f);
         }
         // (an observer without a flux keeps none: as 0.9, which restored a flux only into a psi4 observer)
@@ -540,7 +547,7 @@ pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path:
             }
             let mut st = VacState::new(o);
             let flux = (o.kind == "psi4").then(|| {
-                let s = crate::analysis::sphere::SphereQuadrature::new(key_f64(o, "radius", crate::run::runner::reach::psi4_radius(half_width(r, 0), r.levels[0][0].grid.h())), key_usize(o, "n_theta", 12));
+                let s = crate::analysis::sphere::SphereQuadrature::new(key_f64(o, "radius", crate::run::runner::reach::psi4_radius(half_width(r, 0), r.levels[0][0].grid.h())), key_usize(o, "n_theta", crate::analysis::waveforms::RINGS));
                 st.flux = Some((Vec::new(), 0.0));
                 (s.clone(), crate::analysis::psi4::Psi4Flux::new(s))
             });

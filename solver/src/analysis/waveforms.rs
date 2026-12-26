@@ -30,6 +30,12 @@ use crate::analysis::sphere::SphereQuadrature;
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const RINGS: usize = 48;
 
+/// The rings of a sphere read for the modes up to `l_max` where none are given: [`RINGS`], and at least 2 `l_max` + 4.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn default_rings(l_max: usize) -> usize {
+    RINGS.max(2 * l_max + 4)
+}
+
 /// The modes (l, m), 2 ≤ l ≤ `l_max`, −l ≤ m ≤ l, in that order.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn mode_list(l_max: i64) -> Vec<(i64, i64)> {

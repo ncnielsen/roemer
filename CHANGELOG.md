@@ -28,6 +28,16 @@ All notable changes are recorded here. The format follows
   - *What changes:* no value; only the new attributes. On known horizons the mass is wrong by up to 9 % with 2.7 cells, 0.05 to 0.8 % with 5.3 and at most 0.05 % with 8; the larger ones are for a spin of 0.9.
   - *What to do with older runs:* divide `mean_radius` by the spacing of the observer's level. Below 5, read the masses with that error in mind.
   - *Library:* `Horizon::cells`, `Horizon::scaled_expansion`, `Horizon::keeps_expansion`, and `Shared::notes` for an observer's lines in the log.
+- **Waves are read on spheres with enough points: 48 rings instead of 12.** The spheres of the observers `waves` (2 `l_max` + 4 rings) and `psi4` (12) had too few points to tell short waves in the fields
+  from the modes l = 2 to 4, and counted a part of them as waves. Nothing said so. In a head-on collision with a coarsest spacing of 2.4 the radiated energy came out as 1.037 of the published value with 12 rings, and as
+  1.012 with 48; with a spacing of 2.0 as 1.052 and 1.031, so not all of that excess came from the spheres. From 48 rings on the modes stand still.
+  - *The default:* `n_theta` is 48, or 2 `l_max` + 4 if that is more. `roemer check` and the start of a run warn of a smaller `n_theta`.
+  - *While running:* the log warns once per observer when the orders above `l_max` have more than half of the largest Ψ₄ (rms) seen on a sphere so far; the attribute `<series>_short_waves` counts such rows. `<series>_rings` says how many rings were used.
+  - *What changes:* the values of `waves` and `psi4` in every run whose file gives no `n_theta`; by how much depends on the short waves in the fields. Evolved fields do not change. With `n_theta = 12` the
+    values of `psi4` are the old ones, and with 2 `l_max` + 4 those of `waves`.
+  - *What to do with older runs:* repeat a run whose waves matter, or read the waves again if the fields were saved (a checkpoint, or 3D output of the whole box). The waves already written cannot be repaired. A checkpoint of an
+    older version resumes with the rings the run was begun with, so that its series are read in one way, and the log says so.
+  - *Not changed:* the sphere of `adm` has 16 rings. Its J_z is sensitive to short waves too; give `n_theta = 48` where that matters.
 - **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
 
 ### Changed
