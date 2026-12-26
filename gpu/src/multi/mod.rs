@@ -87,6 +87,50 @@ impl ByOrder {
     }
 }
 
+/// How the copies between two cards of a computer are to travel: `ROEMER_CARD_COPIES`, read when a run is set up. The values of a run are the
+/// same for each. For measurements; cards that once copied directly go on doing so until the program ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Copies {
+    /// Directly where the driver allows it, else through the processor's memory (`direct`, or not set).
+    Direct,
+    /// Through the processor's memory (`host`).
+    Host,
+    /// The driver is asked for what it must refuse, so that a run falls back to the processor's memory (`refused`).
+    Refused,
+}
+
+impl Copies {
+    pub fn asked() -> Result<Self, String> {
+        Self::of(std::env::var("ROEMER_CARD_COPIES").ok().as_deref())
+    }
+
+    fn of(value: Option<&str>) -> Result<Self, String> {
+        match value {
+            None | Some("" | "direct") => Ok(Self::Direct),
+            Some("host") => Ok(Self::Host),
+            Some("refused") => Ok(Self::Refused),
+            Some(v) => Err(format!("ROEMER_CARD_COPIES = {v}: direct, host or refused")),
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Direct => "direct",
+            Self::Host => "host",
+            Self::Refused => "refused",
+        }
+    }
+}
+
+/// The copies between the cards of this computer in some steps, each exchange waited for: longer than they hold up a run, which computes
+/// meanwhile.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Copying {
+    pub seconds: f64,
+    pub bytes: u64,
+    pub messages: usize,
+}
+
 /// One card and its kernels.
 struct Card {
     gpu: Gpu,
@@ -103,6 +147,8 @@ struct Card {
     brick: CudaFunction,
     unpack: CudaFunction,
     impose: CudaFunction,
+    /// For every other card of this computer, by its number in the run: whether it reaches that card's memory directly, or why not.
+    reaches: Vec<(usize, Result<(), String>)>,
 }
 
 impl Card {
@@ -131,19 +177,38 @@ impl Card {
             brick: k.get("block_brick")?,
             unpack: k.get("block_unpack")?,
             impose: k.get(crate::algebraic::KERNEL)?,
+            reaches: Vec::new(),
             gpu,
         };
         Ok((card, k))
     }
 
-    /// `cards` as the run's, numbered from `first`, with direct copies between every two that can reach each other.
-    fn together(first: usize, cards: Vec<Self>) -> here::Here<Self> {
-        for a in &cards {
-            for b in cards.iter().filter(|b| b.number != a.number) {
-                device::reach(&a.gpu.ctx, &b.gpu.ctx);
+    /// `cards` as the run's, numbered from `first`, with direct copies between every two that can reach each other, if `how` allows them.
+    fn together(first: usize, mut cards: Vec<Self>, how: Copies) -> here::Here<Self> {
+        let reach = |a: &Self, b: &Self| match how {
+            Copies::Host => Err("asked for by ROEMER_CARD_COPIES".into()),
+            _ => device::reach(&a.gpu.ctx, &b.gpu.ctx, how == Copies::Refused),
+        };
+        let all: Vec<Vec<_>> = cards.iter().map(|a| cards.iter().enumerate().filter(|(_, b)| b.number != a.number).map(|(c, b)| (first + c, reach(a, b))).collect()).collect();
+        cards.iter_mut().zip(all).for_each(|(card, reaches)| card.reaches = reaches);
+        here::Here::new(first, cards)
+    }
+
+    /// How the copies between every two of `cards` travel, in words, for the run's log.
+    fn ways(cards: &here::Here<Self>) -> Vec<String> {
+        let mut lines = Vec::new();
+        for a in cards.numbers() {
+            for (b, there) in cards[a].reaches.iter().filter(|(b, _)| *b > a) {
+                let back = cards[*b].reaches.iter().find(|(c, _)| *c == a).map(|(_, r)| r);
+                lines.push(match (there, back) {
+                    (Ok(()), Some(Ok(()))) => format!("cards {a} and {b} copy directly to each other"),
+                    (Err(why), Some(Ok(())) | None) | (Ok(()), Some(Err(why))) => format!("cards {a} and {b} copy directly one way only: {why}"),
+                    (Ok(()), None) => format!("cards {a} and {b} copy directly one way only"),
+                    (Err(why), Some(Err(_))) => format!("copies between cards {a} and {b} go through the processor's memory: {why}"),
+                });
             }
         }
-        here::Here::new(first, cards)
+        lines
     }
 
     /// Wait until everything given to the card is done.

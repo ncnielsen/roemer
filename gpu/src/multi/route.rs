@@ -7,12 +7,13 @@
 
 use super::here::Here;
 use super::link::{Link, Tag};
-use super::{err, Card, LeftOut};
+use super::{err, Card, Copying, LeftOut};
 use crate::device::{CudaEvent, CudaFunction, CudaSlice, CudaView, CudaViewMut, PushKernelArg};
 use crate::{blocks, Gpu};
 use std::collections::VecDeque;
 use std::ops::Range;
 use std::sync::Arc;
+use std::time::Instant;
 
 /// One point: from storage index `at` of a source block to storage index `to_at` of a target block.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -195,6 +196,8 @@ pub(super) struct Mail {
     /// From the other computer, in the order in which they come.
     due: VecDeque<Due>,
     pub link: Option<Link>,
+    /// While they are timed, the copies between the cards so far ([`Mail::timed`]).
+    copying: Option<Copying>,
     /// Points sent to other cards so far, by what they were (`link::What`).
     #[cfg(test)]
     pub crossed: [usize; 10],
@@ -211,11 +214,17 @@ impl Mail {
             rooms: [room()?, room()?, room()?, room()?],
             due: VecDeque::new(),
             link,
+            copying: None,
             #[cfg(test)]
             crossed: [0; 10],
             #[cfg(test)]
             did: Vec::new(),
         })
+    }
+
+    /// Time every exchange from now on by itself (true), or no more; what was timed until now.
+    pub fn timed(&mut self, on: bool) -> Copying {
+        std::mem::replace(&mut self.copying, on.then(Copying::default)).unwrap_or_default()
     }
 
     pub fn buffers(&self, room: Room) -> &Here<CudaSlice<f64>> {
@@ -291,6 +300,13 @@ impl Mail {
             self.crossed[tag.what as usize] += messages.iter().map(|m| m.points).sum::<usize>();
         }
         let packed = cards.try_map(|c| cards[c].gpu.stream.record_event(None).map(Arc::new).map_err(err))?;
+        let start = match self.copying {
+            Some(_) => {
+                cards.iter().try_for_each(Card::synchronize)?;
+                Some(Instant::now())
+            }
+            None => None,
+        };
         for m in messages.iter().skip((left_out == LeftOut::Message) as usize) {
             let slots = |first: usize| first * self.nf..(first + m.points) * self.nf;
             match (cards.has(m.from), cards.has(m.to)) {
@@ -323,6 +339,13 @@ impl Mail {
                 (false, true) => self.due.push_back(Due { room, message: *m, tag, free: packed[m.to].clone() }),
                 (false, false) => {}
             }
+        }
+        if let (Some(all), Some(start)) = (&mut self.copying, start) {
+            cards.iter().try_for_each(Card::synchronize)?;
+            let here: Vec<&Message> = messages.iter().filter(|m| cards.has(m.from) && cards.has(m.to)).collect();
+            all.seconds += start.elapsed().as_secs_f64();
+            all.bytes += here.iter().map(|m| (8 * self.nf * m.points) as u64).sum::<u64>();
+            all.messages += here.len();
         }
         Ok(())
     }

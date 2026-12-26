@@ -352,3 +352,56 @@ fn a_periodic_boxs_memory_is_as_estimated() {
         }
     }
 }
+
+/// The numbers a universe is planned with are those of its own kernels, and measuring gives every byte back.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn a_universe_is_timed_with_its_fluid() {
+    let params = cosmo_params(Formulation::Bssn, 0.02, 0.0);
+    let before = crate::device::card_bytes(0).0;
+    let whole = here(open(1).unwrap(), Timed::cosmology(&params, 0.0, true)).unwrap();
+    // the same block, the fluid's terms left out
+    let source = kernels_source();
+    let (card, kernels) = Kernels::on(open(1).unwrap().remove(0), &source).unwrap();
+    let mut smallest = [f64::INFINITY; 2];
+    for _ in 0..5 {
+        for (nf, smallest) in [Z4C_FIELDS, COSMO_FIELDS].into_iter().zip(&mut smallest) {
+            let mut block = Sample::new(&card, &kernels, Timed::cosmology(&params, 0.0, true), nf, 16).unwrap();
+            let start = std::time::Instant::now();
+            block.launch(&card, None).unwrap();
+            card.synchronize().unwrap();
+            *smallest = smallest.min(start.elapsed().as_secs_f64());
+            // (the halo is not computed)
+            let (out, q, npts) = (card.gpu.stream.clone_dtoh(&block.out.as_view()).unwrap(), card.gpu.stream.clone_dtoh(&block.q.as_view()).unwrap(), block.stored.points());
+            let bad: Vec<usize> = (0..nf).filter(|f| block.points.iter().any(|i| !out[f * npts + block.stored.index(i)].is_finite())).collect();
+            assert!(bad.is_empty() && q.iter().all(|v| v.is_finite()), "{nf} fields: {bad:?}; q[0] {}", q[0]);
+        }
+    }
+    let point = whole.cards[0].values[2].unwrap();
+    println!("a universe: {point:.0} ns per point and stage; a block of 16³: {:.0} ns, without the fluid {:.0} ns", 1e9 * smallest[1] / 4096.0, 1e9 * smallest[0] / 4096.0);
+    assert_eq!(whole.cards[0].values[5], Some(0.0), "no outer boundary");
+    assert_eq!(whole.fields, Some(COSMO_FIELDS));
+    assert!(smallest[1] > 1.1 * smallest[0]);
+    drop(card);
+    assert_eq!(crate::device::card_bytes(0).0, before);
+}
+
+/// A step's time worked out by hand: one block, its own neighbour; two halves, which send both faces to each other.
+#[test]
+fn a_universes_step_is_the_sum_of_its_parts() {
+    let n = 96usize;
+    let mut m = Machine::of_saved(COSMO_FIELDS, 1);
+    let one = PeriodicPlan::new(n, &Options { block_points: Some(n), ..Options::default() }, &m).unwrap();
+    let halo = ((n + 6).pow(3) - n.pow(3)) as f64;
+    let by_hand = 4.0 * (m.launch(0) + m.point(0) * (n as f64).powi(3) + m.halo(0) * halo);
+    assert!((one.seconds(&m) / by_hand - 1.0).abs() < 1e-12, "{} and {by_hand}", one.seconds(&m));
+    m = Machine::of_saved(COSMO_FIELDS, 2);
+    let two = PeriodicPlan::new(n, &Options { pieces: Some(false), ..Options::default() }, &m).unwrap();
+    assert_eq!(two.spots.len(), 2);
+    // (computed whole, a block waits for everything)
+    let (delay, bandwidth) = m.between(0, 1);
+    let sent = (2 * 3 * (n + 6) * (n + 6)) as f64;
+    let half = ((n / 2 + 6) * (n + 6).pow(2) - n.pow(3) / 2) as f64;
+    let by_hand = 4.0 * (m.launch(0) + m.point(0) * (n as f64).powi(3) / 2.0 + m.halo(0) * half + delay + 8.0 * COSMO_FIELDS as f64 * sent / bandwidth);
+    assert!((two.seconds(&m) / by_hand - 1.0).abs() < 1e-12, "{} and {by_hand}", two.seconds(&m));
+}

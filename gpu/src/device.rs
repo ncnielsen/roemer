@@ -60,19 +60,39 @@ mod cuda {
     }
 
     /// Lets card `a` read and write the memory of card `b` without the processor, if there is a way between them (NVLink, or a PCIe path the
-    /// driver allows; no GeForce of the 40 series has one). True if `a` can now. Without it the driver sends every copy through the
-    /// processor's memory: the same values, slower. So a refusal is no error.
-    pub fn reach(a: &CudaContext, b: &CudaContext) -> bool {
-        use cudarc::driver::sys::{cuCtxEnablePeerAccess, cuDeviceCanAccessPeer, cudaError_enum::CUDA_ERROR_PEER_ACCESS_ALREADY_ENABLED};
+    /// driver allows; no GeForce of the 40 series has one). Else why not: then the driver sends every copy through the processor's memory,
+    /// the same values, slower. So a refusal is no error. `refuse`: the driver is asked for what it must refuse, to try that.
+    pub fn reach(a: &CudaContext, b: &CudaContext, refuse: bool) -> Result<(), String> {
+        use cudarc::driver::sys::{
+            cuCtxEnablePeerAccess, cuDeviceCanAccessPeer, cuDeviceGetMemPool, cuMemPoolSetAccess, cudaError_enum::CUDA_ERROR_PEER_ACCESS_ALREADY_ENABLED,
+            CUmemAccessDesc, CUmemAccess_flags, CUmemLocation, CUmemLocationType,
+        };
+        let refused = |e: DriverError| format!("the driver refused direct copies ({e:?})");
         let mut can = 0;
+        a.bind_to_thread().map_err(refused)?;
         // sound: both contexts live; the first call only asks, the second changes what the bound context may reach
-        a.bind_to_thread().is_ok()
-            && unsafe { cuDeviceCanAccessPeer(&mut can, a.cu_device(), b.cu_device()) }.result().is_ok()
-            && can != 0
-            && match unsafe { cuCtxEnablePeerAccess(b.cu_ctx(), 0) }.result() {
-                Ok(()) => true,
-                Err(e) => e.0 == CUDA_ERROR_PEER_ACCESS_ALREADY_ENABLED,
-            }
+        unsafe { cuDeviceCanAccessPeer(&mut can, a.cu_device(), b.cu_device()) }.result().map_err(refused)?;
+        if can == 0 {
+            return Err("the driver knows no direct way between them".into());
+        }
+        // (no context can be made to reach itself)
+        let other = if refuse { a } else { b };
+        match unsafe { cuCtxEnablePeerAccess(other.cu_ctx(), 0) }.result() {
+            Err(e) if e.0 != CUDA_ERROR_PEER_ACCESS_ALREADY_ENABLED => return Err(refused(e)),
+            _ => {}
+        }
+        // `cudarc` takes its memory from the card's pool, which the call above does not cover: without this the driver sends copies between
+        // two pools through the processor's memory and says nothing.
+        let mut pool = std::ptr::null_mut();
+        let to = CUmemAccessDesc {
+            location: CUmemLocation { type_: CUmemLocationType::CU_MEM_LOCATION_TYPE_DEVICE, id: a.cu_device() },
+            flags: CUmemAccess_flags::CU_MEM_ACCESS_FLAGS_PROT_READWRITE,
+        };
+        // sound: the pool belongs to `b`'s card and lives as long as the driver; the description is read during the call only
+        unsafe {
+            cuDeviceGetMemPool(&mut pool, b.cu_device()).result().map_err(refused)?;
+            cuMemPoolSetAccess(pool, &to, 1).result().map_err(refused)
+        }
     }
 
     /// A second stream for the copies to this card. With it `cudarc` would order every use of a buffer against every other,
@@ -176,8 +196,8 @@ mod hip {
     }
 
     /// Whether card `a` reaches the memory of card `b` by itself: a run with HIP has one card.
-    pub fn reach(_a: &CudaContext, _b: &CudaContext) -> bool {
-        false
+    pub fn reach(_a: &CudaContext, _b: &CudaContext, _refuse: bool) -> Result<(), String> {
+        Err("not available with HIP".into())
     }
 
     /// The stream for copies from other cards: of one card there are none, so its only stream.

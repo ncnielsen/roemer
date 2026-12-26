@@ -9,7 +9,7 @@ use super::pair::Order;
 use super::route::{Mail, Post, Room, ROOMS};
 use super::stage::{end_step, Equations, Launch, Numbers};
 use super::machine::{Layer, Machine};
-use super::{bricks, err, measure, pair, planner, Card, LeftOut};
+use super::{bricks, err, measure, pair, planner, Card, Copies, Copying, LeftOut};
 use crate::device::{CudaSlice, CudaView, CudaViewMut, PushKernelArg};
 use crate::refine_tree::{band_weights, one_matter};
 use crate::{blocks, grid_source, newrad_weights, Gpu, GpuMatter, RkStage};
@@ -339,7 +339,7 @@ impl BlockedTree {
         if cards.is_empty() {
             return Err("no card given".into());
         }
-        Ok(Card::together(first, cards.into_iter().map(|g| Card::new(g, z4c)).collect::<Result<_, _>>()?))
+        Ok(Card::together(first, cards.into_iter().map(|g| Card::new(g, z4c)).collect::<Result<_, _>>()?, Copies::asked()?))
     }
 
     /// Without boxes yet.
@@ -852,6 +852,14 @@ impl BlockedTree {
             }
         }
         Ok(())
+    }
+
+    /// The copies between the cards of this computer while `f` steps the run, each exchange waited for: for measurements, `f` is slower.
+    pub fn copying(&mut self, f: impl FnOnce(&mut Self) -> Result<(), String>) -> Result<Copying, String> {
+        self.mail.timed(true);
+        let done = f(self);
+        let copying = self.mail.timed(false);
+        done.map(|_| copying)
     }
 
     /// Wait until every card has finished.

@@ -5,7 +5,7 @@ use super::between::in_a_step;
 use super::layout::{BoxAt, LevelPlan, Spot};
 use super::machine::{Layer, Machine};
 use super::pair::Partner;
-use super::periodic::PeriodicPlan;
+use super::periodic::{self, PeriodicPlan};
 use super::{memory, model, planner, star, BlockedFluidTree, BlockedPeriodic, BlockedTree, Options, Patience};
 use crate::{device, Gpu};
 use numerical_relativity::error::ResultExt;
@@ -17,8 +17,8 @@ use numerical_relativity::run::registry::Registry;
 use numerical_relativity::run::runfile::RunFile;
 use numerical_relativity::hydro::{fluid3d::FluidZ4c, fluid_tree::FluidTree};
 use numerical_relativity::run::runner::{Backend, RefinedFluidStepper, RefinedStepper, StarStepper};
-use numerical_relativity::spacetime::cosmology::{run::is_cosmological, CosmoEvolver, CosmoStepper, COSMO_FIELDS};
-use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use numerical_relativity::spacetime::cosmology::{cosmo_params, run::is_cosmological, CosmoEvolver, CosmoStepper, COSMO_FIELDS};
+use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 use std::sync::Mutex;
 
 /// The numbers of the cards asked for; an error if this machine has too few.
@@ -76,6 +76,14 @@ pub(super) fn given(cards: &Cards) -> Result<Option<Layer>, String> {
 pub fn measure(cards: &Cards) -> Result<(Set, Vec<String>), String> {
     let set = super::measure::here(open(cards)?, Z4C_FIELDS, &crate::default_z4c_source())?;
     let notes = super::measure::judged(set.clone(), Z4C_FIELDS).1;
+    Ok((set, notes))
+}
+
+/// The same for a universe with these equations, whose stage has the fluid too: about twice vacuum's time per point. `at_rest`: its shift is
+/// 0, as every run file has it.
+pub fn measure_universe(cards: &Cards, params: &Z4cParams, eps_ko: f64, at_rest: bool) -> Result<(Set, Vec<String>), String> {
+    let set = periodic::here(open(cards)?, periodic::Timed::cosmology(params, eps_ko, at_rest))?;
+    let notes = super::measure::judged(set.clone(), COSMO_FIELDS).1;
     Ok((set, notes))
 }
 
@@ -188,7 +196,7 @@ impl BlockedTree {
 /// The numbers `roemer check` plans `asked` cards with: those given; the others measured on the cards that are here; for cards that
 /// are not here, those of the first one here; without any card, the saved set's. `own`: how many are in this computer, if the run
 /// names another one.
-fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, z4c: &str) -> Result<Machine, String> {
+fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, measure: impl FnOnce(Vec<Gpu>) -> Result<Set, String>) -> Result<Machine, String> {
     let given = given(cards)?;
     let of = |set: Option<&Set>, c: usize| set.and_then(|s| s.cards.get(c)).map(|c| (c.computer, c.name.clone()));
     let mut layers: Vec<Layer> = given.into_iter().collect();
@@ -206,7 +214,7 @@ fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, z4c: &s
     let present = device::card_count();
     let here: Vec<usize> = cards.numbers(present).unwrap_or_else(|_| (0..present.min(asked)).collect());
     if !here.is_empty() {
-        let found = super::measure::here(here.into_iter().map(Gpu::open).collect::<Result<_, _>>()?, nf, z4c)?;
+        let found = measure(here.into_iter().map(Gpu::open).collect::<Result<_, _>>()?)?;
         let names: Vec<_> = found.cards.iter().map(|c| (0, c.name.clone().unwrap_or_default())).collect();
         let (found, against) = super::measure::judged(found, nf);
         let first = Set { cards: vec![Machine::complete(nf, &names, &found)?.as_set().cards[0].clone(); asked], fields: Some(nf), ..Set::default() };
@@ -261,7 +269,8 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
     };
     let asked = own + others;
     if is_cosmological(rf) {
-        let m = numbers_for_check(cards, asked, own, COSMO_FIELDS, &crate::cosmology::block_source())?;
+        let timed = periodic::Timed::cosmology(&Z4cParams { gauge: cosmo_params(rf.gauge.params.formulation, 0.0, 0.0).gauge, ..rf.gauge.params }, rf.evolution.dissipation, true);
+        let m = numbers_for_check(cards, asked, own, COSMO_FIELDS, |here| periodic::here(here, timed))?;
         let plan = PeriodicPlan::new(rf.grid.points, &Options { block_points: cards.block_points, ..Options::default() }, &m)?;
         let bytes = plan.bytes(COSMO_FIELDS, asked);
         let each: Vec<String> = bytes.iter().map(|&b| size(b)).collect();
@@ -271,7 +280,7 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
         return Ok(with_warning(lines, cards, present));
     }
     if let Some(run) = star_physics(rf) {
-        let m = numbers_for_check(cards, asked, own, crate::fluid_tree::NF, &star::z4c_source())?;
+        let m = numbers_for_check(cards, asked, own, crate::fluid_tree::NF, |here| super::measure::here(here, crate::fluid_tree::NF, &star::z4c_source()))?;
         let mut lines = m.describe();
         let options = Options { block_points: cards.block_points, ..Options::default() };
         for (when, boxes) in registry.box_layouts(rf)? {
@@ -293,7 +302,7 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
     if let [at] = &cards.computers[..] {
         lines.push(format!("with the computer at {at}; it is not asked: what is not given of its {others} card{} and of the cable is assumed", if others == 1 { "" } else { "s" }));
     }
-    let m = numbers_for_check(cards, asked, own, nf, &z4c)?;
+    let m = numbers_for_check(cards, asked, own, nf, |here| super::measure::here(here, nf, &z4c))?;
     lines.extend(m.describe());
     let options = Options { block_points: cards.block_points, ..Options::default() };
     for (when, boxes) in registry.box_layouts(rf)? {
