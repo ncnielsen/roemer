@@ -52,3 +52,20 @@ After the runs of the gradient edge and the laptop's check 5. `coarse`, `coarse_
 ## 7. Change before any run, 26 December, 07:50
 **The start data come from the spectral solver** (`solver = "spectral"`), as in the blind binary's files. The default solver leaves data whose mass far out hangs on the spacing of the coarsest level (review of 25 December, IDA-1: 0.991 to 1.001 for R1, 0.9957 exact). `coarse` and `coarse_near_edge` differ in just that level, so question 2 would have compared two different binaries, and question 4 leans on the energy.
 The old runs in section 5 have the default data, so they are not compared with the new ones to better than that.
+
+## 8. The two coarse runs, 26 December, 13:10 (the fine run is not there yet; questions 1, 2 and 3 for them)
+Mismatch of Ψ₄ (2,2) with the catalogue, 48 rings, in 10⁻⁴:
+
+| | r = 40 | 45 | 50 | 55 | 60 | 65 | 70 | 70 over 50 |
+|---|---|---|---|---|---|---|---|---|
+| `coarse` (edge 165) | 7.2 | 7.3 | 7.4 | 7.9 | 7.7 | 8.1 | 8.4 | **1.14** |
+| `coarse_near_edge` (82.5) | 4.4 | 4.5 | 4.8 | 5.1 | 5.3 | 5.7 | 6.2 | **1.29** |
+
+With 12 rings, r = 50: 12.4 and 6.0; r = 70: 10.1 and 6.6.
+
+**1. Far spheres cost** *no* accuracy by the rule (1.25) in `coarse`, *some* in `coarse_near_edge`, just above the limit. The answer for this spacing is not one word: it is near the limit.
+**2. The edge touches the waves: yes, by the rule.** Without a shift the (2,2) waves of the two runs have a mismatch of 8·10⁻² at every sphere (10⁻⁴ allowed): they merge 3.4 to 3.6M apart. The energy in l = 2 to 4 at infinity moves by 0.7 % (1 % allowed). The prediction is missed.
+**But the rule does not isolate the edge, which is a fault of this plan:** a level more outside also doubles the coarsest time step, and with it the interval at which the holes are followed and the records are written. The *tracked paths* differ by 0.06 to 0.1 from t = 1 to 9 on, long before anything can come from an edge at 82.5. That fits a known fault of 0.15, repaired since on main: the path runs ahead by one coarsest step, here 0.94 against 0.47. How much of the later merger comes from this, and how much from the edge, these runs cannot say.
+*Added after seeing this, not part of the rule:* with a shift in time allowed (3.9 to 3.95M) the two waves agree to 1.0·10⁻⁴ at r = 40 and 70.
+**3. The noise at infinity is mostly the reading: yes.** r = 50, energy in l = 5 to 8 over the whole record: with l to 16 2.8·10⁻², with l to 32 6.4·10⁻³ (a fall by 78 %; `coarse_near_edge`: 4.2 to 1.8·10⁻³, by 57 %). What remains in `coarse` is still a fifth of the radiated energy, nearly all of it in l = 8, and it is real neither in size nor in kind; it is 3.5 times smaller in the run that writes twice as often.
+Energy, l = 2 to 4, whole record, from r = 50 and 70: 0.0340, 0.0339; near edge 0.0343, 0.0340. Published: 0.0351.
