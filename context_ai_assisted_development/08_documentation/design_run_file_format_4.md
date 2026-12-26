@@ -825,7 +825,7 @@ A negative damping is refused. A default that is written out is accepted whereve
 
 ### 4.10 Checkpoints, restart, branches
 
-- `[checkpoint]`: `keep_last` as today, for every system; new `minutes` (15), as planned in D65's table. Today it is always 15, or 30 for generalized harmonic runs.
+- `[checkpoint]`: `keep_last` as today, for every system; new `minutes` (15), as planned in D65's table. Today it is always 15, or 30 for generalized harmonic and scalar-Gauss-Bonnet runs.
 - The same command continues a run. This needs the same values after all defaults are filled in. Comments, order and written-out defaults do not matter. `[device]` and `[checkpoint]` never matter.
 - Input files are compared by content, not by path.
 - `roemer run --from CHECKPOINT` stays the way to branch and to go on to a later `t_end`. It stays a command and gets no key, because it says where a run starts, not what it is. The output records it.
