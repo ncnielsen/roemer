@@ -113,7 +113,7 @@ fn values_outside_are_the_files_and_what_does_not_fit_is_refused() {
         assert!(e.contains(words), "{words}: {e}");
     }
     let e = parse(&text(&values, 0.1, 33, "", END).replace("horizon_radius = 0.779327\n", "")).unwrap_err().to_string();
-    assert!(e.contains("horizon_radius is needed"), "{e}");
+    assert!(e.contains("horizon_radius is required"), "{e}");
     for (from, to, words) in [
         ("points = 33\n", "points = 33\ncentre = [1.0, 0.0, 0.0]\n", "does not hold the hole at the origin"),
         ("points = 33\n", "points = 33\nlevels = 2\n[grid.adaptive]\nevery = 4\n", "[grid.adaptive]"),

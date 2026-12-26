@@ -287,10 +287,10 @@ fn fuka_run_file_keys() {
     // explicit pieces
     let rf = crate::run::runfile::parse(&format!("{base}[fluid.eos]\nkind = \"piecewise\"\nk0 = 100.0\ngammas = [2.0]\n")).unwrap();
     assert_eq!(rf.initial_data.imported().unwrap().fuka.unwrap().eos.unwrap().gammas, vec![2.0]);
-    assert!(crate::run::runfile::parse(&format!("{base}gamma = 2.0\n[fluid]\neos = \"sly\"\n")).unwrap_err().contains("leave gamma out"));
+    assert!(crate::run::runfile::parse(&format!("{base}gamma = 2.0\n[fluid]\neos = \"sly\"\n")).unwrap_err().contains("gamma describes the single polytrope: leave it out"));
     assert!(crate::run::runfile::parse(&format!("{base}eos = \"sly\"\n")).unwrap_err().contains("unknown key 'eos'"));
     assert!(crate::run::runfile::parse(&format!("{base}gamma = 2.0\neos_tolerance = 2.0\n")).unwrap_err().contains("eos_tolerance"));
-    assert!(crate::run::runfile::parse(&format!("{base}gamma = 4.0\n")).unwrap_err().contains("1 < gamma < 3"));
+    assert!(crate::run::runfile::parse(&format!("{base}gamma = 4.0\n")).unwrap_err().contains("gamma = 4.0: use a number > 1 and < 3"));
     assert!(crate::run::runfile::parse(&format!("{base}gamma = 2.0\ninitial_gauge = \"lorene\"\n")).unwrap_err().contains("unknown key 'initial_gauge'"));
     // format 3: [gauge] initial and [fluid.atmosphere] rho_atm go into the kept table under their format-2 names, as
     // the file gives them (so that a format-2 file and its upgrade have the same identity)
@@ -304,7 +304,7 @@ fn fuka_run_file_keys() {
     let InitialDataSpec::Other { table, .. } = &rf.initial_data else { panic!() };
     assert!(!table.contains_key("initial_gauge") && !table.contains_key("rho_atm") && rf.initial_data.imported().unwrap().gauge_from_data);
     assert!(crate::run::runfile::parse(&format!("{v3}gamma = 2.0\nrho_atm = 1e-11\n")).unwrap_err().contains("format 3 has it as [fluid.atmosphere] rho_atm"));
-    assert!(crate::run::runfile::parse(&base.replace("file = \"x.values\"\n", "gamma = 2.0\n")).unwrap_err().contains("needs file"));
+    assert!(crate::run::runfile::parse(&base.replace("file = \"x.values\"\n", "gamma = 2.0\n")).unwrap_err().contains("file is required"));
     // boxes that follow the stars need their centres
     let e = crate::run::runfile::parse(&format!("{}gamma = 2.0\n", base.replace("points = 41\n", "points = 41\nlevels = 2\nfollow = 1\n"))).unwrap_err();
     assert!(e.contains("fuka-export --centres"), "{e}");
@@ -722,8 +722,8 @@ fn the_atmosphere_bounded_by_the_table() {
     let id0 = crate::run::checkpoint::identity::Identity::of(&plain).unwrap();
     assert!(!id0.numerics.contains("rho_floor") && !format!("{:?}", plain.evolution.atmosphere).contains("rho_floor"));
     for (bad, want) in [
-        (text.replace("profile = { r0 = 4.0, power = 6.0 }\n", ""), "need profile"),
-        (text.replace("temperature_power = 1.5", "temperature_power = 0.0"), "positive power"),
+        (text.replace("profile = { r0 = 4.0, power = 6.0 }\n", ""), "needs profile"),
+        (text.replace("temperature_power = 1.5", "temperature_power = 0.0"), "temperature_power = 0.0: use a number > 0"),
         (text.replace("rho_floor = \"table\"", "rho_floor = \"lowest\""), "\"table\""),
         (text.replace("rho_floor = \"table\"", "rho_floor = 1e-16"), "below the table's lowest density"),
         (text.replace("rho_floor = \"table\"\n", ""), "falls below the table's lowest density"),

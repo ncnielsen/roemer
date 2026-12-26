@@ -1719,7 +1719,7 @@ t_end = 1.0
         assert!(d.contains("level 3 (the common region) 33³, half-width 8.000") && d.contains(&format!("{:.3} M points", (2 * 25usize.pow(3) + 33usize.pow(3) + 2 * 13usize.pow(3)) as f64 / 1e6)), "{d}");
         assert!(format!("{rf:?}").contains("common_points: 33"));
         assert!(!format!("{:?}", crate::run::runfile::parse(&text.replace("common_points = 33\n", "")).unwrap()).contains("common_points"));
-        assert!(crate::run::runfile::parse(&text.replace("common_points = 33", "common_points = 31")).unwrap_err().contains("≡ 1 (mod 4)"));
+        assert!(crate::run::runfile::parse(&text.replace("common_points = 33", "common_points = 31")).unwrap_err().contains("of the form 4k + 1"));
         assert!(crate::run::runfile::parse(&text.replace("chains_from = 3", "chains_from = 1")).unwrap_err().contains("from ≥ 2"));
     }
 
@@ -1952,7 +1952,7 @@ radius = 2.4
             let e = crate::run::runfile::parse(&text.replace("eta = 2.0", k)).unwrap_err();
             assert!(e.contains("no constraint damping"), "{e}");
         }
-        assert!(crate::run::runfile::parse(&text.replace("\"bssn\"", "\"bsn\"")).unwrap_err().contains("(z4c, ccz4, z4cc, bssn)"));
+        assert!(crate::run::runfile::parse(&text.replace("\"bssn\"", "\"bsn\"")).unwrap_err().contains("use \"z4c\", \"ccz4\", \"z4cc\" or \"bssn\""));
         let z4c = crate::run::runfile::parse(&text.replace("scheme = \"bssn\"\n", "")).unwrap();
         let (mut tb, mut tz) = (build(&rf).unwrap(), build(&z4c).unwrap());
         let dt = rf.evolution.courant * rf.grid.spacing;
@@ -2113,7 +2113,7 @@ r0 = 0.9
         assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\nlapse_at_puncture = 2.0").contains("lapse_at_puncture"));
         assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\ninitial_gauge = \"zero\"").contains("initial_gauge"));
         assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\n[initial_data.star]\nrho_c = 1e-3").contains("together"));
-        assert!(bad("mass = 0.5", "mass = 0.0").contains("[initial_data.puncture 1] mass"));
+        assert!(bad("mass = 0.5", "mass = 0.0").contains("[[initial_data.puncture 1]] mass"));
         assert!(crate::run::runfile::parse(&text("xcts", "").replace("[[initial_data.black_hole]]", "[[initial_data.hole]]")).unwrap_err().contains("unknown key 'hole'"));
     }
 
