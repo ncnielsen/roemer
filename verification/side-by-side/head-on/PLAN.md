@@ -146,7 +146,7 @@ So two things add up: waves made at the faces, which is where section 9 expected
 
 ## 14. Both pairs complete, 26 December, 09:30: the judgement
 
-`results/medium_waves.txt`, `results/medium_shifted.txt`, figure `results/both_codes.png`. Their Ψ₄ on the medium grid was checked again with `psi4.py` on their saved state at t = 110: own number and ours agree to 1 to 3·10⁻⁶ (largest wave 3 to 6·10⁻⁴).
+`results/medium_waves.txt`, `results/medium_shifted.txt`, figure `results/both_codes.png`. Their Ψ₄ on the medium grid was checked again with `psi4.py` on their saved state at t = 110: own number and that of `psi4.py` agree to 1 to 3.4·10⁻⁶ (largest wave 3.5 to 6·10⁻⁴).
 
 | Energy over the published one | Ours, 12 rings | Ours, 48 rings | Other code |
 |---|---|---|---|
@@ -170,7 +170,7 @@ So two things add up: waves made at the faces, which is where section 9 expected
 - **The question of section 13 is answered: the other code's energy rises too,** by 0.017 from the coarse grid to the medium one, ours by 0.020. So most of the 3 % left on the medium grid is not ours alone: the coarse grid loses wave in both, and the way to infinity from spheres as near as 25 to 45 gives too much in both. That fits the third judgement (soft-checks/head-on-third): from spheres at 40 to 60 the energy is 1.009, from 25 to 45 it is 1.044, the same run.
 - **A small difference stays, and we do not know its cause.** On four of five spheres ours is higher by 0.013 to 0.019, and this shrinks by only 8 to 17 % between the grids: by the rule of section 4 a real difference, not the grids' error. In the wave itself it is 0.5 to 0.7 % of the height. At r = 45 it grows from 0.005 to 0.009. It is smaller than the 3 % allowed, and the published value cannot tell which of the two is nearer.
 - **The light hole is the grids' own error, in both.** Ours stands still from t = 100 to 180 (to 2·10⁻⁴); the other code's goes on losing 0.0019 on the medium grid and 0.0025 on the coarse one.
-- **The paths:** the holes lie nearer to the middle in ours, on the medium grid by 0.0025 each at t = 18 and 0.0057 at t = 27, two thirds of the coarse grid's 0.0037 and 0.0087. That is just at the limit of what section 4 calls the grids' own error. By the fields the distance is off by more than the 0.05 allowed from t = 51 on (0.11 at t = 66). With our fields moved by the shift, lapse and χ agree to 2·10⁻⁴ until t = 33.
+- **The paths:** the holes lie nearer to the middle in ours, on the medium grid by 0.0025 each at t = 18 and 0.0057 at t = 27, two thirds of the coarse grid's 0.0037 and 0.0087. That is just at the limit of what section 4 calls the grids' own error. By the fields the distance is off by more than the 0.05 allowed from about t = 52 on (0.11 at t = 66). With our fields moved by the shift, lapse and χ agree to 2·10⁻⁴ until t = 33.
 
 **Predictions:** Start met, M met; W only with 48 rings; E wrong (the reading was to blame, but ours, not one that both share); P wrong. Section 9 (short waves in the fields, made at the faces) and section 11 met.
 **Not concluded:** anything about orbiting or spinning holes, or which code is right in the last 0.9 %.
