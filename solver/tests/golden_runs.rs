@@ -77,7 +77,7 @@ fn every_case_has_a_test() {
 /// `[fluid.atmosphere] failed_recovery = "keep_density"` became the default in 0.10 (Breaking). The fixtures of the
 /// star cases are 0.9 checkpoints of the case's file without the key (0.9's default, "atmosphere"): resumed with the
 /// key left out, the run continues with the treatment it was started with (`run::resume::as_started`) and gives
-/// the straight run's recorded digest; and a run of the file without the key from the start takes the new default
+/// the digest of its fixture; and a run of the file without the key from the start takes the new default
 /// (refined_collapse: a different output).
 #[test]
 fn fixtures_without_the_key_resume_as_started() {
@@ -87,10 +87,10 @@ fn fixtures_without_the_key_resume_as_started() {
         c.text = c.text.replace("[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n", "");
         let dir = scratch(&format!("{name}_nokey"));
         let d = resume_fixture(&c, &dir, &RunOptions::default(), false);
-        let (output, _, result) = recorded(name);
+        let (output, _, result) = recorded(&digests_of_fixture(name));
         println!("{name} resumed from its fixture without the key: {}", d.result);
         assert_eq!(d.result, result, "{name}: the outcome");
-        assert_eq!(d.output, output, "{name}: resumed without the key, the run differs from the straight run with \"atmosphere\"");
+        assert_eq!(d.output, output, "{name}: resumed without the key, the run differs from the one with \"atmosphere\"");
         let _ = std::fs::remove_dir_all(&dir);
     }
     // a checkpoint of the new container whose identity names "atmosphere" (what a 0.10 development build wrote for a

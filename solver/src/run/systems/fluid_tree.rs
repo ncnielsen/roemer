@@ -458,7 +458,7 @@ impl Observer for FluidTreeObserver {
             }
             "adm" => {
                 let g0 = &ft.tree.levels[0][0];
-                let (rad, nt) = (crate::run::runner::reach::adm_radius(o, g0.half_width(), g0.grid.h()), key_usize(o, "n_theta", 16));
+                let (rad, nt) = (crate::run::runner::reach::adm_radius(o, g0.half_width(), g0.grid.h()), crate::run::wave_marks::adm_rings(cx, o));
                 vec![t, g0.grid.adm_mass(rad, nt), g0.grid.adm_angular_momentum_z(rad, nt)]
             }
             "fields" => {
