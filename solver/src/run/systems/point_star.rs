@@ -12,8 +12,10 @@
 
 use crate::run::checkpoint::{Checkpoint, Section};
 use crate::hydro::fluid3d::FluidZ4c;
-use crate::analysis::horizon::{find_horizon, HorizonSettings};
+use crate::analysis::horizon::HorizonSettings;
 use crate::run::controller::Controller;
+use crate::run::horizon_marks::{look_at, ReadFrom};
+use crate::run::horizon_search::{find, report, Before, Place};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
@@ -196,8 +198,15 @@ impl Observer for StarObserver {
                 let hs = HorizonSettings { l_max: key_usize(o, "l_max", 4), n_theta: 2 * key_usize(o, "l_max", 4) + 2, tol: 1e-7, ..Default::default() };
                 let hr = cx.shared.horizon_r[i];
                 let r0 = if hr > 0.0 { hr } else { key_f64(o, "r0", 1.0) };
-                match find_horizon(&fz.grid, [0.0; 3], r0, &hs) {
+                let only = [Place { level: 0, origin: [0.0; 3], grid: &fz.grid }];
+                let before = Before::of(cx, hr, None);
+                let found = find(&only[0], [0.0; 3], (r0, key_f64(o, "r0", 1.0)), &before, &hs);
+                if let Err(why) = found {
+                    report(cx, &only, why, &before, r0, false, |_| None);
+                }
+                match found.ok() {
                     Some(h) => {
+                        look_at(cx, &h, &ReadFrom { level: 1, finest: 1, spacing: fz.grid.h() });
                         cx.shared.horizon_r[i] = h.mean_radius;
                         vec![t, h.irreducible_mass, h.mean_radius, h.max_expansion, fz.fluid.rest_mass_outside(h.mean_radius)]
                     }
@@ -336,7 +345,7 @@ fn build(rf: &RunFile, name: &str, reg: &crate::run::registry::Registry, log: &m
         return Err(format!("[grid] half-width {half:.2} does not hold the star (isotropic radius {:.2}) with a margin: use at least {:.2}", tov.radius_isotropic, 1.2 * tov.radius_isotropic));
     }
     let mut grid = Z4cGrid::new(g.points, g.spacing, crate::spacetime::z4c_grid::Z4cBoundary::Sommerfeld);
-    grid.set_radpower(Some(1.0));
+    grid.set_radpower(rf.evolution.outer_edge.radpower());
     match xcts {
         None if lorene.is_some() => {
             let (spec, d) = lorene.as_ref().unwrap();

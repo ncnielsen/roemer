@@ -27,8 +27,8 @@ pub mod adaptive;
 pub use adaptive::{RefineCriterion, PunctureTags, RefinementTagger, RegridReport, RegridSettings};
 
 use crate::spacetime::matter::Matter;
-use crate::mesh::refinement::Refined;
-use crate::analysis::sphere::interpolate;
+use crate::mesh::refinement::{mean_step, predicted, Refined};
+use crate::mesh::join::JoinOrder;
 use crate::spacetime::z4c::Z4cParams;
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 use std::sync::Arc;
@@ -87,6 +87,8 @@ pub struct BoxMove {
 pub struct RefinedTree {
     pub levels: Vec<Vec<Node>>,
     pub t: f64,
+    /// How the boxes take values from their parents ([`RefinedTree::set_join_order`]).
+    join: JoinOrder,
 }
 
 /// The mean of the punctures inside box `n`, if any.
@@ -110,9 +112,9 @@ pub fn merged_points_at_most(n: usize) -> usize {
 }
 
 /// Whether a box of half-width `hc` centred `d` from its parent's centre lies inside the parent (half-width
-/// `hp_half`, spacing `hp`) with the stencils' margin (as [`Refined`]).
-fn fits(hc: f64, d: [f64; 3], hp_half: f64, hp: f64) -> bool {
-    d.iter().all(|x| x.abs() + hc <= hp_half - 4.0 * hp + 1e-12)
+/// `hp_half`, spacing `hp`) with the stencils' margin (for order 4 as [`Refined`]).
+fn fits(join: JoinOrder, hc: f64, d: [f64; 3], hp_half: f64, hp: f64) -> bool {
+    d.iter().all(|x| x.abs() + hc <= hp_half - join.margin() as f64 * hp + 1e-12)
 }
 
 /// A box's size and place: points per side, spacing, centre.
@@ -192,7 +194,7 @@ impl RefinedTree {
         if levels.is_empty() || levels[0].len() != 1 {
             return Err("level 0 must be exactly one box".into());
         }
-        let mut tree = Self { levels: Vec::new(), t: 0.0 };
+        let mut tree = Self { levels: Vec::new(), t: 0.0, join: JoinOrder::Four };
         for (l, boxes) in levels.into_iter().enumerate() {
             let mut nodes = Vec::new();
             for (mut g, origin) in boxes {
@@ -206,7 +208,7 @@ impl RefinedTree {
                     }
                     let i = up
                         .iter()
-                        .position(|p| fits(half_width(&g), std::array::from_fn(|a| origin[a] - p.origin[a]), p.half_width(), hp))
+                        .position(|p| fits(JoinOrder::Four, half_width(&g), std::array::from_fn(|a| origin[a] - p.origin[a]), p.half_width(), hp))
                         .ok_or(format!("level {l}: the box at {origin:?} lies in no box of level {}", l - 1))?;
                     let d: [f64; 3] = std::array::from_fn(|a| (origin[a] - up[i].origin[a]) / hp);
                     if d.iter().any(|v| (v - v.round()).abs() > 1e-9) {
@@ -223,6 +225,31 @@ impl RefinedTree {
             tree.merge_overlaps(l)?;
         }
         Ok(tree)
+    }
+
+    /// How the boxes take values from their parents.
+    pub fn join_order(&self) -> JoinOrder {
+        self.join
+    }
+
+    /// Take values from the parents in order `join` from now on (a new tree: 4 points per axis). An error, and nothing changed, if a box lies
+    /// nearer to its parent's faces than [`JoinOrder::margin`]. The fluid's trees, whose cells have an interpolation of their own, and
+    /// [`Refined`] keep order 4.
+    pub fn set_join_order(&mut self, join: JoinOrder) -> crate::Result<()> {
+        self.set_join_order_s(join).map_err(|message| crate::Error::Config { message })
+    }
+
+    fn set_join_order_s(&mut self, join: JoinOrder) -> Result<(), String> {
+        for l in 1..self.levels.len() {
+            for (i, b) in self.levels[l].iter().enumerate() {
+                let p = &self.levels[l - 1][b.parent];
+                if !fits(join, b.half_width(), self.offset(l, i), p.half_width(), p.grid.h()) {
+                    return Err(join.too_near(l, b.half_width(), b.origin, p.grid.h()));
+                }
+            }
+        }
+        self.join = join;
+        Ok(())
     }
 
     /// The boxes of the standard layout for punctures: levels 0..`split` are single boxes of `n` points per
@@ -321,12 +348,12 @@ impl RefinedTree {
 
     /// One RK4 step of box (l, i), its band refilled from the parent at every stage (as [`Refined`]).
     fn rk4_box(&mut self, l: usize, i: usize, dt: f64, params: &Z4cParams, eps_ko: f64, parent: Option<ParentData>) {
-        let offset = if l > 0 { self.offset(l, i) } else { [0.0; 3] };
+        let (offset, join) = (if l > 0 { self.offset(l, i) } else { [0.0; 3] }, self.join);
         let g = &mut self.levels[l][i].grid;
         let y0 = g.raw().to_vec();
         let fill = |g: &mut Z4cGrid, frac: f64| {
             if let Some((old, new, older, s0, ds, pn, ph)) = parent {
-                Refined::fill_band(g, pn, ph, offset, old, new, older, s0 + frac * ds);
+                Refined::fill_band(g, pn, ph, offset, old, new, older, s0 + frac * ds, join);
             }
         };
         let k1 = g.rhs(params, eps_ko);
@@ -373,8 +400,39 @@ impl RefinedTree {
         self.t += dt;
     }
 
-    /// Advance a puncture by `dt` along dx/dt = −β, β interpolated on the finest box containing it. Panics if
-    /// `x` lies outside every box ([`RefinedTree::try_track`] returns None instead).
+    /// The shift β^i at `x`, interpolated on the finest box containing it; None if `x` lies outside every box.
+    pub fn shift_at(&self, x: [f64; 3]) -> Option<[f64; 3]> {
+        use crate::spacetime::z4c::Z_BETA;
+        self.levels.iter().rev().flatten().find_map(|node| {
+            let g = &node.grid;
+            let local: [f64; 3] = std::array::from_fn(|a| x[a] - node.origin[a]);
+            let st = g.raw().len() / g.n().pow(3);
+            let b: Option<Vec<f64>> = (0..3).map(|k| crate::analysis::sphere::interpolate(g.raw(), g.n(), g.h(), st, Z_BETA + k, local).ok()).collect();
+            b.map(|b| [b[0], b[1], b[2]])
+        })
+    }
+
+    /// Move a puncture over the step of `dt` that this tree has just taken, along dx/dt = −β, second order in time: with the mean of
+    /// the shift at the step's start (`start`, which [`RefinedTree::shift_at`] gave at `x` before the step) and at its end, at the
+    /// place where `start` alone would take it. None if that place lies outside every box.
+    ///
+    /// ```no_run
+    /// # fn go(tree: &mut numerical_relativity::mesh::refinement_tree::RefinedTree, mut x: [f64; 3], dt: f64) -> Option<()> {
+    /// # let params = numerical_relativity::spacetime::z4c::Z4cParams::default();
+    /// let start = tree.shift_at(x)?;
+    /// tree.step(dt, &params, 0.1);
+    /// x = tree.track_from(x, start, dt)?;
+    /// # Some(())
+    /// # }
+    /// ```
+    pub fn track_from(&self, x: [f64; 3], start: [f64; 3], dt: f64) -> Option<[f64; 3]> {
+        let end = self.shift_at(predicted(x, start, dt))?;
+        Some(mean_step(x, start, end, dt))
+    }
+
+    /// Move a puncture by `dt` along dx/dt = −β with this state's shift alone, interpolated on the finest box containing it: first
+    /// order in time. [`RefinedTree::track_from`] is second order. Panics if `x` lies outside every box
+    /// ([`RefinedTree::try_track`] returns None instead).
     pub fn track(&self, x: [f64; 3], dt: f64) -> [f64; 3] {
         self.try_track(x, dt).unwrap_or_else(|| panic!("puncture at {x:?} outside every box"))
     }
@@ -383,22 +441,10 @@ impl RefinedTree {
     /// far away).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn try_track(&self, x: [f64; 3], dt: f64) -> Option<[f64; 3]> {
-        use crate::spacetime::z4c::Z_BETA;
-        for level in self.levels.iter().rev() {
-            for node in level {
-                let g = &node.grid;
-                let local: [f64; 3] = std::array::from_fn(|a| x[a] - node.origin[a]);
-                let st = g.raw().len() / g.n().pow(3);
-                let b: Option<Vec<f64>> = (0..3).map(|k| interpolate(g.raw(), g.n(), g.h(), st, Z_BETA + k, local).ok()).collect();
-                if let Some(b) = b {
-                    return Some([x[0] - b[0] * dt, x[1] - b[1] * dt, x[2] - b[2] * dt]);
-                }
-            }
-        }
-        None
+        self.shift_at(x).map(|b| predicted(x, b, dt))
     }
 
-    /// The points [`RefinedTree::try_track`] reads for `x`: (level, box, first point of 4 on each axis).
+    /// The points [`RefinedTree::shift_at`] reads for `x`: (level, box, first point of 4 on each axis).
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn stencil_at(&self, x: [f64; 3]) -> Option<(usize, usize, [usize; 3])> {
         let boxes = self.levels.iter().enumerate().rev().flat_map(|(l, level)| level.iter().enumerate().map(move |(i, b)| (l, i, b)));
@@ -546,7 +592,8 @@ impl RefinedTree {
             }
             self.levels[l] = nodes;
         }
-        Ok(())
+        // (order 4 has been checked where the checkpoint was written)
+        if self.join == JoinOrder::Four { Ok(()) } else { self.set_join_order_s(self.join) }
     }
 
     fn follow_with(&mut self, from: usize, target_of: impl Fn(&Node) -> Option<[f64; 3]>) -> Result<bool, String> {
@@ -574,7 +621,7 @@ impl RefinedTree {
         for l in 1..self.levels.len() {
             for i in 0..self.levels[l].len() {
                 let p = &self.levels[l - 1][self.levels[l][i].parent];
-                if !fits(self.levels[l][i].half_width(), self.offset(l, i), p.half_width(), p.grid.h()) {
+                if !fits(self.join, self.levels[l][i].half_width(), self.offset(l, i), p.half_width(), p.grid.h()) {
                     return Err(format!("a box of level {l} left its parent: enlarge level {} or follow from a finer level", l - 1));
                 }
             }
@@ -596,7 +643,7 @@ impl RefinedTree {
         let (hp, hp_half) = (self.levels[l - 1][p].grid.h(), self.levels[l - 1][p].half_width());
         let new_origin = self.moved_origin(l, i, cells);
         let d: [f64; 3] = std::array::from_fn(|a| new_origin[a] - self.levels[l - 1][p].origin[a]);
-        if !fits(self.levels[l][i].half_width(), d, hp_half, hp) {
+        if !fits(self.join, self.levels[l][i].half_width(), d, hp_half, hp) {
             return Err(format!("a box of level {l} would leave its parent following the punctures: enlarge level {}", l - 1));
         }
         self.levels[l][i].origin = new_origin;
@@ -613,6 +660,7 @@ impl RefinedTree {
         let p = self.levels[l][i].parent;
         let (hp, pn) = (self.levels[l - 1][p].grid.h(), self.levels[l - 1][p].grid.n());
         let parent = self.levels[l - 1][p].grid.raw().to_vec();
+        let join = self.join;
         let node = &mut self.levels[l][i];
         let old = node.grid.raw().to_vec();
         let n = node.grid.n();
@@ -630,7 +678,7 @@ impl RefinedTree {
                     } else {
                         let x = [coord(ix) + d[0], coord(iy) + d[1], coord(iz) + d[2]];
                         for f in 0..st {
-                            node.grid.raw_mut()[b + f] = interpolate(&parent, pn, hp, st, f, x).map_err(|e| format!("shift: {e:?}"))?;
+                            node.grid.raw_mut()[b + f] = join.interpolate(&parent, pn, hp, st, f, x).ok_or("shift: a point outside its parent")?;
                         }
                     }
                 }
@@ -671,7 +719,7 @@ impl RefinedTree {
         // (as `merged` computes it: a multiple of 2 hc)
         let half = (n - 1) as f64 / 2.0 * hc;
         let d: [f64; 3] = std::array::from_fn(|k| origin[k] - pnode.origin[k]);
-        if !fits(half, d, pnode.half_width(), hp) {
+        if !fits(self.join, half, d, pnode.half_width(), hp) {
             return Err(format!("level {l}: merged box (half-width {half}) does not fit its parent: enlarge level {}", l - 1));
         }
         let mut g = pnode.grid.empty_box(n, hc);
@@ -701,7 +749,7 @@ impl RefinedTree {
                     } else {
                         let xl = [x[0] - pnode.origin[0], x[1] - pnode.origin[1], x[2] - pnode.origin[2]];
                         for f in 0..st {
-                            g.raw_mut()[b + f] = interpolate(&parent, pn, hp, st, f, xl).map_err(|e| format!("merge: {e:?}"))?;
+                            g.raw_mut()[b + f] = self.join.interpolate(&parent, pn, hp, st, f, xl).ok_or("merge: a point outside its parent")?;
                         }
                     }
                 }

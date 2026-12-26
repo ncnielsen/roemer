@@ -17,7 +17,7 @@
    "paper": "<a href=\"https://arxiv.org/abs/1810.12346\">Daverio, Dirian &amp; Mitsou 2018</a>",
    "quantity": "Collapsing Gowdy: survival, error and order",
    "outcome": "Order 3.98 to 3.99 in both formulations; CCZ4 1.28 to 1.35 times the paper&rsquo;s error: passed",
-   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3baabd8f\"><code>3baabd8f</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/38ea7e3a\"><code>38ea7e3a</code></a> after the runs and before any result was read, no criterion changed",
+   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3f7f70e6\"><code>3f7f70e6</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/fb425725\"><code>fb425725</code></a> after the runs and before any result was read, no criterion changed",
    "judged": "criteria set before the result was known"
   },
   {
@@ -36,7 +36,7 @@
    "mark": "at &rho; = 8 at most 2&nbsp;% of the wave (missed at A = 0.03); order 3.5&ndash;4.5 (met)",
    "quantity": "Gauge waves in the puncture gauge: the lapse",
    "outcome": "A = 0.03: 3.4 and 3.7&nbsp;%, failed; A = 0.04: 1.1 and 1.2&nbsp;%; order 3.6 to 4.0",
-   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3baabd8f\"><code>3baabd8f</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/38ea7e3a\"><code>38ea7e3a</code></a> after the runs and before any result was read, no criterion changed",
+   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3f7f70e6\"><code>3f7f70e6</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/fb425725\"><code>fb425725</code></a> after the runs and before any result was read, no criterion changed",
    "judged": "criteria set before the result was known"
   },
   {
@@ -56,7 +56,7 @@
    "paper": "<a href=\"https://arxiv.org/abs/1307.4812\">arXiv:1307.4812</a>, Table II",
    "quantity": "Mass, radius, frequency and central amplitude of three boson stars",
    "outcome": "Largest difference 0.39 units; the step moves two radii by 0.40 and 0.63 units: failed",
-   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3baabd8f\"><code>3baabd8f</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/38ea7e3a\"><code>38ea7e3a</code></a> after the runs and before any result was read, no criterion changed",
+   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3f7f70e6\"><code>3f7f70e6</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/fb425725\"><code>fb425725</code></a> after the runs and before any result was read, no criterion changed",
    "judged": "criteria set before the result was known"
   },
   {
@@ -76,7 +76,7 @@
    "paper": "<a href=\"https://arxiv.org/abs/1307.4812\">arXiv:1307.4812</a>, Table II",
    "quantity": "Mass, radius and frequency of two solitonic boson stars (&sigma;<sub>0</sub> = 0.05)",
    "outcome": "Seven of eight numbers missed: failed",
-   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3baabd8f\"><code>3baabd8f</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/38ea7e3a\"><code>38ea7e3a</code></a> after the runs and before any result was read, no criterion changed",
+   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3f7f70e6\"><code>3f7f70e6</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/fb425725\"><code>fb425725</code></a> after the runs and before any result was read, no criterion changed",
    "judged": "criteria set before the result was known"
   },
   {
@@ -96,7 +96,7 @@
    "paper": "<a href=\"https://arxiv.org/abs/1709.06118\">arXiv:1709.06118</a>, Table I",
    "quantity": "Frequency, mass and charge of three ultra-compact boson stars",
    "outcome": "Largest difference 0.34 units of the last digit: passed",
-   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3baabd8f\"><code>3baabd8f</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/38ea7e3a\"><code>38ea7e3a</code></a> after the runs and before any result was read, no criterion changed",
+   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3f7f70e6\"><code>3f7f70e6</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/fb425725\"><code>fb425725</code></a> after the runs and before any result was read, no criterion changed",
    "judged": "criteria set before the result was known"
   },
   {
@@ -116,7 +116,7 @@
    "paper": "<a href=\"https://arxiv.org/abs/1709.06118\">arXiv:1709.06118</a>, Table I",
    "quantity": "Frequency, mass and charge of three ultra-compact Proca stars",
    "outcome": "PS1 within 0.34 units; PS2 and PS3 10 to 28 units off: failed",
-   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3baabd8f\"><code>3baabd8f</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/38ea7e3a\"><code>38ea7e3a</code></a> after the runs and before any result was read, no criterion changed",
+   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3f7f70e6\"><code>3f7f70e6</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/fb425725\"><code>fb425725</code></a> after the runs and before any result was read, no criterion changed",
    "judged": "criteria set before the result was known"
   },
   {
@@ -136,7 +136,7 @@
    "paper": "<a href=\"https://arxiv.org/abs/1806.07779\">arXiv:1806.07779</a>, Table I",
    "quantity": "Mass, charge and central potential of two Proca stars",
    "outcome": "Central potentials 2.0 and 4.6 units off, one charge 2.6 units: failed",
-   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3baabd8f\"><code>3baabd8f</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/38ea7e3a\"><code>38ea7e3a</code></a> after the runs and before any result was read, no criterion changed",
+   "fixed": "<a href=\"https://github.com/ncnielsen/roemer/commit/3f7f70e6\"><code>3f7f70e6</code></a>, 24 Dec 2026, before the runs; the program that judges was repaired in <a href=\"https://github.com/ncnielsen/roemer/commit/fb425725\"><code>fb425725</code></a> after the runs and before any result was read, no criterion changed",
    "judged": "criteria set before the result was known"
   }
  ]

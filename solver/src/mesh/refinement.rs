@@ -14,12 +14,24 @@
 //! of the band to Runge–Kutta stage times is second order in time at the interface.
 
 use crate::analysis::sphere::interpolate;
+use crate::mesh::join::JoinOrder;
 use crate::spacetime::z4c::Z4cParams;
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
 /// Points of a fine level's interior next to the interface that are not restricted to the parent.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub const RESTRICT_MARGIN: usize = 6;
+
+/// Where a puncture at `x` is after `dt` with the shift `start` all the way.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn predicted(x: [f64; 3], start: [f64; 3], dt: f64) -> [f64; 3] {
+    std::array::from_fn(|a| x[a] - start[a] * dt)
+}
+
+/// Where a puncture at `x` is after `dt` with the mean of the shift at the step's start and at its end.
+pub(crate) fn mean_step(x: [f64; 3], start: [f64; 3], end: [f64; 3], dt: f64) -> [f64; 3] {
+    std::array::from_fn(|a| x[a] - 0.5 * (start[a] + end[a]) * dt)
+}
 
 /// A hierarchy of nested levels; level 0 is the coarsest.
 pub struct Refined {
@@ -100,8 +112,8 @@ impl Refined {
     }
 
     /// Fill level `l`'s boundary band from its parent at time fraction `s` ∈ [0, 1] of the
-    /// parent step: parent state = quadratic (or linear) interpolation of `older`, `old`, `new`.
-    pub(crate) fn fill_band(child: &mut Z4cGrid, parent_n: usize, parent_h: f64, offset: [f64; 3], old: &[f64], new: &[f64], older: Option<&[f64]>, s: f64) {
+    /// parent step: parent state = quadratic (or linear) interpolation of `older`, `old`, `new`; in space of order `join`.
+    pub(crate) fn fill_band(child: &mut Z4cGrid, parent_n: usize, parent_h: f64, offset: [f64; 3], old: &[f64], new: &[f64], older: Option<&[f64]>, s: f64, join: JoinOrder) {
         let (n, h, st) = (child.n(), child.h(), child.raw().len() / (child.n() * child.n() * child.n()));
         let band = 3usize;
         // weights at s for nodes −1, 0, 1 (in units of the parent step): quadratic or linear
@@ -121,7 +133,7 @@ impl Refined {
                     let x = [coord(ix) + offset[0], coord(iy) + offset[1], coord(iz) + offset[2]];
                     let b = child.index(ix, iy, iz);
                     for f in 0..st {
-                        let at = |state: &[f64]| interpolate(state, parent_n, parent_h, st, f, x).expect("refined level must lie inside its parent");
+                        let at = |state: &[f64]| join.interpolate(state, parent_n, parent_h, st, f, x).expect("refined level must lie inside its parent");
                         let mut v = w_old * at(old) + w_new * at(new);
                         if let Some(o) = older {
                             v += w_older * at(o);
@@ -160,7 +172,7 @@ impl Refined {
         let y0 = g.raw().to_vec();
         let fill = |g: &mut Z4cGrid, frac: f64| {
             if let Some((old, new, older, s0, ds, pn, ph)) = parent {
-                Self::fill_band(g, pn, ph, offset, old, new, older, s0 + frac * ds);
+                Self::fill_band(g, pn, ph, offset, old, new, older, s0 + frac * ds, JoinOrder::Four);
             }
         };
         let k1 = g.rhs(params, eps_ko);
@@ -330,8 +342,21 @@ impl Refined {
     }
 
     /// Advance a puncture position by `dt` along dx/dt = −β (the moving-puncture gauge carries
-    /// the puncture with minus the shift), β interpolated on the finest level containing it.
+    /// the puncture with minus the shift) with this state's shift alone: first order in time ([`Refined::track_from`] is second
+    /// order). Panics if `x` lies outside every level.
     pub fn track(&self, x: [f64; 3], dt: f64) -> [f64; 3] {
+        predicted(x, self.shift_at(x), dt)
+    }
+
+    /// Move a puncture over the step of `dt` just taken with the mean of the shift at its start (`start`, which
+    /// [`Refined::shift_at`] gave at `x` before the step) and at its end: second order in time, as
+    /// [`RefinedTree::track_from`](super::refinement_tree::RefinedTree::track_from). Panics if the puncture lies outside every level.
+    pub fn track_from(&self, x: [f64; 3], start: [f64; 3], dt: f64) -> [f64; 3] {
+        mean_step(x, start, self.shift_at(predicted(x, start, dt)), dt)
+    }
+
+    /// The shift β^i at `x`, interpolated on the finest level containing it. Panics if `x` lies outside every level.
+    pub fn shift_at(&self, x: [f64; 3]) -> [f64; 3] {
         use crate::spacetime::z4c::Z_BETA;
         for l in (0..self.levels.len()).rev() {
             let g = &self.levels[l];
@@ -340,7 +365,7 @@ impl Refined {
             let st = g.raw().len() / g.n().pow(3);
             let b: Option<Vec<f64>> = (0..3).map(|i| interpolate(g.raw(), g.n(), g.h(), st, Z_BETA + i, local).ok()).collect();
             if let Some(b) = b {
-                return [x[0] - b[0] * dt, x[1] - b[1] * dt, x[2] - b[2] * dt];
+                return [b[0], b[1], b[2]];
             }
         }
         panic!("puncture at {x:?} outside every level");
@@ -374,7 +399,7 @@ mod tests {
         let parent = levels[0].raw().to_vec();
         let mut r = Refined::new(levels);
         let (pn, ph) = (r.levels[0].n(), r.levels[0].h());
-        Refined::fill_band(&mut r.levels[1], pn, ph, [0.0; 3], &parent, &parent, None, 0.0);
+        Refined::fill_band(&mut r.levels[1], pn, ph, [0.0; 3], &parent, &parent, None, 0.0, JoinOrder::Four);
         let c = &r.levels[1];
         let n = c.n();
         let mut err = 0.0f64;
@@ -430,6 +455,9 @@ mod tests {
         // the shift is uniform (0.3, -0.1, 0): track moves by −β dt
         let x = r.track([0.1, 0.0, 0.0], 0.5);
         assert!((x[0] - (0.1 - 0.15)).abs() < 1e-13 && (x[1] - 0.05).abs() < 1e-13);
+        // (with a shift that was twice as large at the step's start: the mean)
+        let y = r.track_from([0.1, 0.0, 0.0], [0.6, -0.2, 0.0], 0.5);
+        assert!((y[0] - (0.1 - 0.225)).abs() < 1e-13 && (y[1] - 0.075).abs() < 1e-13);
     }
 
     /// The same pulse while the fine box moves by one parent cell halfway through: it still

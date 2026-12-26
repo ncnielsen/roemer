@@ -46,7 +46,8 @@
 //!                                    lorene-export to evaluate the LORENE data set at
 //! roemer fuka-points FILE.toml [--out POINTS]
 //!                                    the same for `[initial_data] kind = "fuka"`: the points at
-//!                                    which fuka-export evaluates the FUKA data set (km with the IAU's G M_sun)
+//!                                    which fuka-export evaluates the FUKA data set (km with the IAU's G M_sun);
+//!                                    also for `kind = "fuka_hole"`, with spheres about the horizon added
 //! roemer waves FILE.h5 --mass M [--series waves] [--order 2] [--omega0 W] [--method polynomial|formula] [--out FILE.csv]
 //!                                    Ψ₄ modes of a `waves` observer: radiated energy and J_z per radius,
 //!                                    at infinity from each sphere (published formula) and by a
@@ -77,8 +78,7 @@
 //!
 //! Run files: format 3 (any evolution the software can do, `numerical_relativity::run::runfile`; format 2 is read as its
 //! upgrade to format 3, with a note), one HDF5 output per run. Other run files are read by extensions (`numerical_relativity::run::extension::Extension`),
-//! compiled in: `roemer` has each of the repository's extensions behind a cargo feature, and any program can call
-//! [`main_with`] with its own list.
+//! compiled in: `roemer` itself has none, and any program can call [`main_with`] with its own list.
 use numerical_relativity::Error;
 use numerical_relativity::cce::cli::{arguments, number, Failed};
 use numerical_relativity::run::cards::Cards;
@@ -407,7 +407,7 @@ fn upgrade(files: &[PathBuf], stdout: bool, registry: &Registry) -> ExitCode {
                     return Ok("format 3, keys renamed (the same run)".into());
                 }
                 Some(2) => {}
-                Some(n) => return Err(format!("format {n}: roemer upgrade reads format 2")),
+                Some(n) => return Err(format!("format {n}: roemer upgrade reads format 2 (formats 0 and 1 belong to older versions and are not read any more)")),
                 None => return Err("not a run file with `format = 2`".into()),
             }
             let before = runfile::parse_with(&text, registry)?;
@@ -441,11 +441,19 @@ fn upgrade(files: &[PathBuf], stdout: bool, registry: &Registry) -> ExitCode {
     if failed { ExitCode::FAILURE } else { ExitCode::SUCCESS }
 }
 
-/// The extensions `roemer` itself is built with: one per enabled cargo feature.
+/// The extensions `roemer` itself is built with: none.
 pub fn builtin_extensions() -> Vec<&'static dyn Extension> {
-    #[allow(unused_mut)]
-    let mut p: Vec<&'static dyn Extension> = Vec::new();
-    p
+    Vec::new()
+}
+
+/// What the message about a run file that nothing reads adds when its format is 0 (no `format = …`) or 1.
+#[doc(hidden)]
+pub fn older_format(text: &str) -> &'static str {
+    let old = match text.lines().find(|l| l.trim_start().starts_with("format")) {
+        None => text.lines().any(|l| l.contains('=')),
+        Some(l) => l.split('#').next().and_then(|l| l.split('=').nth(1)).is_some_and(|v| v.trim() == "1"),
+    };
+    if old { ". Run files of formats 0 (without `format = …`) and 1 belong to older versions and are not read any more" } else { "" }
 }
 
 /// What `roemer extensions` prints: each extension's line, its pieces of format-2 run files (initial-data kinds,
@@ -453,7 +461,7 @@ pub fn builtin_extensions() -> Vec<&'static dyn Extension> {
 pub fn extensions_listing(extensions: &[&dyn Extension], registry: &Registry) -> String {
     let mut s = String::new();
     if extensions.is_empty() {
-        s += "no extensions (they are compiled in, as cargo features)\n";
+        s += "no extensions (a program of your own can have them: roemer::cli::main_with)\n";
     }
     for p in extensions {
         s += &format!("{}: {}\n", p.name(), p.about());
@@ -655,13 +663,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
             bad.push(format!(
                 "{}: not a run file of format 3 or 2 (`format = 3`), and no extension reads it{}",
                 f.display(),
-                if !text.lines().any(|l| l.trim_start().starts_with("format")) {
-                    ". A file without `format = …` is not a run file of this program"
-                } else if extensions.is_empty() {
-                    ". Run files of format 1 are not read"
-                } else {
-                    ""
-                }
+                older_format(&text)
             ));
         }
     }
@@ -866,6 +868,14 @@ fn lorene_points(args: &[String], fuka: bool) -> Result<(), Failed> {
     let file = PathBuf::from(file.ok_or(Failed::Arguments(NO_FILE.into()))?);
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     let rf = numerical_relativity::run::runfile::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+    if let (true, Some(hole)) = (fuka, numerical_relativity::initial_data::fuka_hole::HoleSpec::of(&rf)) {
+        let out = out.unwrap_or_else(|| Path::new(&hole.file).with_extension("points"));
+        let pts = hole.points(&rf).map_err(|e| format!("{}: {e}", file.display()))?;
+        numerical_relativity::initial_data::lorene::write_points_in(&out, &pts, numerical_relativity::initial_data::fuka::km_per_unit())?;
+        println!("{}: {} points written to {} (with those on the spheres about the horizon, for the filling inside)", name_of(&file), pts.len(), out.display());
+        println!("next: fuka-export -j 4 BH_TOTAL_BC.info {} {}   (the hole of FUKA 3, its .dat beside it; see the guide)", out.display(), hole.file);
+        return Ok(());
+    }
     let Some(spec) = rf.initial_data.imported() else {
         return Err(format!("{}: [initial_data] kind is not \"{kind}\"", file.display()).into());
     };
@@ -1097,6 +1107,17 @@ fn waves(args: &[String]) -> Result<(), Failed> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The message about a run file that nothing reads names the older formats for their files only.
+    #[test]
+    fn older_formats_are_named() {
+        for old in ["h = 0.2\nhalf = 11.0\n", "format = 1\n[grid]\nh = 0.2\n", "format=1 # old\n"] {
+            assert!(super::older_format(old).contains("belong to older versions"), "{old}");
+        }
+        for other in ["format = 3\n[grid]\n", "format = 11\n", "some text\n", ""] {
+            assert_eq!(super::older_format(other), "", "{other}");
+        }
+    }
 
     /// N-e of `plan_multi_gpu.md`: `roemer assist` without `--from`, with addresses that mean everybody, or misspelt.
     #[test]

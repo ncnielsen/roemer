@@ -16,6 +16,11 @@ At t = 507 (2.5 ms), fractions of the initial magnetic energy:
 
 All six processor runs are through (24 December). By the plan's own rule the cause is **not decided**: three of its four conditions are met and one is not (next section). Questions, predictions, rules and five amendments: [`PLAN.md`](PLAN.md), each part committed before the runs it judges.
 
+## A second star, tried blind (D84): **failed** on 25 December 2026
+
+A star of 1.755 M☉, with the plan committed before its runs ([`PLAN_blind.md`](PLAN_blind.md)), code of 0.15. The scheme's own loss converges as predicted (order 3.17, 1.5 required). **But a magnetic field grows at the outer edge of the grid, outside the star:** at h = 0.25 up to 1.5 % of the star's magnetic energy, 0.01 % allowed. No message tells of it.
+Most likely it is the known fault of the default `a_outer = "extrapolate"`; two runs with `"gradient"` are to show it. The 1.35 M☉ star below passes, but shows the same growth later, so its pass holds for t ≤ 560 (2.76 ms) only.
+
 ## The new check (D68): passed on 24 December 2026; the old one stays failed
 
 Plan, marks and judge were committed before its two runs were started ([`PLAN_new_check.md`](PLAN_new_check.md), 37c43538); output of the judge: `new_check.txt`. Means over t = 507 ± 0.25 ms:
@@ -28,6 +33,8 @@ Plan, marks and judge were committed before its two runs were started ([`PLAN_ne
 - Part 2's other conditions: energy outside the star at most 6 × 10⁻⁷ (mark 10⁻⁴), no intervention. In part 1 no floor, reset or cold recovery acted in either run.
 - All predictions of the plan held (part 1: loss 0.0060 to 0.0090, order 2.8 to 4.6; part 2: 0.11 ± 0.02, 0.053 ± 0.015, order 2.5 to 4). A pass was expected; the plan says why.
 - Each new run was ended from outside and went on from its checkpoint: part 1 once (the machine's restart, from t = 307.2), part 2 at time limits and at the restart. Nothing was changed or repeated with other settings.
+- **The judgement of 0.15** (amendment to the plan, 92f6afc0; `new_check_015.txt`). *Part 2 is met:* loss − work 0.11443 (h = 0.25) and 0.05954 (h = 0.20), order **2.93**, at most 6·10⁻⁷ of the energy outside the star, no intervention; the numbers of the development version to every digit printed, as predicted. *Part 1 waits for the graphics card.* **Until it is judged the check counts as failed for 0.15.**
+  The program is a build of a94cb007 (a development build of 0.15). The run at 0.25 was made on another computer; the one at 0.20 began on the first computer, was ended by us at t = 466 to free it, and went on from its checkpoint at t = 464 on the other, where the row at t = 466 came out the same to every digit.
 - Part 1 ran with the program that made the pair before it (e64eb170), part 2 with the program of run A at h = 0.25 (ems5), so that the spacing is the only difference. **Neither is the code of 0.15.**
 - The old check asked for order 1.5 of the *whole* loss at full field and got 0.22; it stays on record as failed, with the reason above. What the new one does not say: `PLAN_new_check.md`, last section. **G4 stays failed.**
 

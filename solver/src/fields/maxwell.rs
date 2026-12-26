@@ -174,8 +174,8 @@ pub struct EmConstraints {
 }
 
 impl EmConstraints {
-    /// max(div_e_max, div_b_max) / (e_max / σ): the measure of a clean field (at most
-    /// 10⁻² for a pulse of width σ). Infinite if the field vanishes while a divergence does not.
+    /// max(div_e_max, div_b_max) / (e_max / σ): how large the divergences are beside the field (at most
+    /// 10⁻² is good for a pulse of width σ). Infinite if the field vanishes while a divergence does not.
     pub fn relative_to(&self, sigma: f64) -> f64 {
         let d = self.div_e_max.max(self.div_b_max);
         if d == 0.0 { 0.0 } else { d * sigma / self.e_max }

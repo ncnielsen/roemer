@@ -50,9 +50,29 @@ mod cuda {
         (ctx.ordinal(), ctx.name().unwrap_or_else(|_| "unknown card".into()))
     }
 
-    /// Card `ordinal` for a run on several cards ([`crate::multi`]).
+    /// Card `ordinal` for a run on several cards ([`crate::multi`]). An error without a driver too, where `cudarc` would panic.
     pub fn open_card(ordinal: usize) -> Result<Arc<CudaContext>, DriverError> {
+        // sound: it only tries to open the library
+        if !unsafe { cudarc::driver::sys::is_culib_present() } {
+            return Err(DriverError(cudarc::driver::sys::cudaError_enum::CUDA_ERROR_NO_DEVICE));
+        }
         CudaContext::new(ordinal)
+    }
+
+    /// Lets card `a` read and write the memory of card `b` without the processor, if there is a way between them (NVLink, or a PCIe path the
+    /// driver allows; no GeForce of the 40 series has one). True if `a` can now. Without it the driver sends every copy through the
+    /// processor's memory: the same values, slower. So a refusal is no error.
+    pub fn reach(a: &CudaContext, b: &CudaContext) -> bool {
+        use cudarc::driver::sys::{cuCtxEnablePeerAccess, cuDeviceCanAccessPeer, cudaError_enum::CUDA_ERROR_PEER_ACCESS_ALREADY_ENABLED};
+        let mut can = 0;
+        // sound: both contexts live; the first call only asks, the second changes what the bound context may reach
+        a.bind_to_thread().is_ok()
+            && unsafe { cuDeviceCanAccessPeer(&mut can, a.cu_device(), b.cu_device()) }.result().is_ok()
+            && can != 0
+            && match unsafe { cuCtxEnablePeerAccess(b.cu_ctx(), 0) }.result() {
+                Ok(()) => true,
+                Err(e) => e.0 == CUDA_ERROR_PEER_ACCESS_ALREADY_ENABLED,
+            }
     }
 
     /// A second stream for the copies to this card. With it `cudarc` would order every use of a buffer against every other,
@@ -153,6 +173,11 @@ mod hip {
             return Err(DriverError(format!("card {ordinal}: runs on several cards are not available with HIP")));
         }
         CudaContext::new(ordinal)
+    }
+
+    /// Whether card `a` reaches the memory of card `b` by itself: a run with HIP has one card.
+    pub fn reach(_a: &CudaContext, _b: &CudaContext) -> bool {
+        false
     }
 
     /// The stream for copies from other cards: of one card there are none, so its only stream.

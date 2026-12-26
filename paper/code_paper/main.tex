@@ -277,11 +277,10 @@ rentals.}
 %==============================================================================================================
 \section{Studies}\label{sec:studies}
 %==============================================================================================================
-Four studies have been made with the code; their run files, analysis scripts and write-ups are in the repository
-(\code{verification/} and \code{research/}) and on the website. Studies 2--4 are benchmarks against published work; Study~1 is the research
-question the code was built for.
+Three studies have been made with the code; their run files, analysis scripts and write-ups are in the repository
+(\code{verification/} and \code{research/}) and on the website. They are benchmarks against published work.
 
-\subsection{Study 2: collapse and migration of an unstable neutron star}
+\subsection{Study 1: collapse and migration of an unstable neutron star}
 \src{verification/unstable-star-collapse/README.md, results/README.md}
 A polytropic star ($K=100$, $\Gamma=2$) on the unstable branch (central density $7.993\times10^{-3}$, $M=1.4476$,
 rest mass 1.5354) either migrates to the stable star of the same rest mass ($\rho_c=1.347\times10^{-3}$, $M=1.4247$) or
@@ -296,7 +295,7 @@ forms. \todo{The convergence study (spacing 0.125) is still open: the website sa
 stopped at $t=58.5$ before the excision fix. Comparison of collapse times and horizon masses with the published values
 still to be made.}
 
-\subsection{Study 3: an orbiting black-hole binary}
+\subsection{Study 2: an orbiting black-hole binary}
 \src{verification/orbiting-binary/README.md, results/README.md}
 The R1 configuration of \citet{Bruegmann2008}: Bowen--York punctures $m=0.483$ at $\pm3.257$, momenta $\mp0.133$,
 $M_1=M_2=0.505$, $E_{\rm ADM}=0.996$, about 1.8 orbits; seven levels, outer boundary 80, one chain of boxes per black
@@ -338,7 +337,7 @@ part, extrapolated from $r=30$--50, is suspect). The strain from double time int
 $1.7\times10^{-2}$ at all resolutions), because our records start with junk radiation and end $26\,M$ after the peak.
 The comparison covers only the late inspiral, merger and ringdown.
 
-\subsection{Study 4: a binary neutron-star merger}
+\subsection{Study 3: a binary neutron-star merger}
 \src{verification/neutron-star-merger/README.md, results/README.md}
 The LORENE binary \code{G2\_I14vs14\_D4R33\_45km}: two irrotational $\Gamma=2$ polytropes ($K=123.6$), gravitational
 mass 1.515 each in isolation, \SI{45}{km} apart, $M_{\rm ADM}=2.998$, merging after about three orbits. Published
@@ -376,7 +375,7 @@ of the loss to surface cells whose primitive recovery fails and which are reset 
 (Table~\ref{tab:budget}); mesh refinement and the moving boxes lose nothing measurable. An option that keeps the density
 in these cells (release 0.9.3, not yet the default) removes this loss on a small analogue ($4.3\times10^{-7}$ through
 interventions against $2.6\times10^{-4}$). \todo{Results of the clean resolution series (one build, run files differing
-only in the spacing) with the new option, once run; until then Study 4 is not converged and should be described as such.
+only in the spacing) with the new option, once run; until then Study 3 is not converged and should be described as such.
 Check that 0.9.3 is released before citing it.}
 
 \begin{table}[h]\centering\small
@@ -403,10 +402,10 @@ Remainder & $2\times10^{-12}$ & $8\times10^{-13}$\\
         runs only). Magnetic fields and neutrinos are not in the released version (planned for 0.10).
   \item Finite differences of fourth order only; no generalized harmonic formulation, no constraint-preserving
         boundaries, no Cauchy-characteristic extraction (planned) \src{NumericalSolutionWWW/data/capabilities.json}.
-  \item Study 4 is not converged; the collapse time and black-hole mass of the neutron-star remnant are not validated;
+  \item Study 3 is not converged; the collapse time and black-hole mass of the neutron-star remnant are not validated;
         the rest-mass loss of $10^{-3}$ is explained but not yet removed in the benchmark runs.
-  \item Study 3 covers only about 1.8 orbits; its angular-momentum balance is 2.8\,\% over and its strain does not
-        converge. Study 2's convergence study is open.
+  \item Study 2 covers only about 1.8 orbits; its angular-momentum balance is 2.8\,\% over and its strain does not
+        converge. Study 1's convergence study is open.
   \item The expanding Gowdy testbed fails (as for every scheme in the literature); the strong gauge wave needs strong
         dissipation.
   \item Black holes on nested boxes lose horizon mass slowly after $t\approx20M$ (0.5\,\% by $t=60M$ in the head-on
@@ -425,7 +424,7 @@ Source code: \url{https://github.com/ncnielsen/roemer}, licensed MIT OR Apache-2
 (\code{roemer}). Documentation: \url{https://numericalsolution.com/docs/}, API at
 \url{https://docs.rs/numerical-relativity}. Verification and research: \url{https://numericalsolution.com/verification.html},
 \url{https://numericalsolution.com/research.html}. Large data (initial data, the runs' HDF5 files) are kept outside the
-repository; study data intended for citation go to Zenodo. \todo{Zenodo DOI of the release and of the Study 3/4 data
+repository; study data intended for citation go to Zenodo. \todo{Zenodo DOI of the release and of the Study 2/3 data
 (decisions D7, D22).} Requirements: stable Rust; for GPUs an NVIDIA card with CUDA (NVRTC) or an AMD card with HIP
 (hipRTC). \todo{Minimum driver/toolkit versions.}
 

@@ -386,7 +386,7 @@ Items 5, 6, the rest of 7, 9, 10 and 12 get their marks before their code.
   The guide's extension and 16 examples of its library chapters also compile in a separate program that does not switch the feature on.
 - **I3: pass.** One `open` type is left there: `runner::SharedTagger`, a wrapper round one shared tagger, which has nothing to grow. `matter::StressEnergy` is
   `z4c::Z4cMatter` (ρ, S_i, S_ij, S: the whole 3+1 split) and stays open too. The settings of other modules (`HorizonSettings`, `XctsOptions`, …) stay open, so that
-  `..Default::default()` keeps working in users' programs.
+  `..Default::default()` keeps working in users' programs. The test extension uses constructors only.
 - **I4: pass.** No type of `cudarc` in the GPU crate's list. Types of the core's internal modules still appear in it (`LinearGrid`, `BoxState`, `FluidBudget`,
   `CosmoEvolver`): they are named in signatures and carry no promise.
 - **I5: pass, for items 2 to 4.** `golden_runs` (22 tests), `identity_v1_golden`, `identity_v2_golden` and `fluid_options_golden` pass and none of them was changed. In the

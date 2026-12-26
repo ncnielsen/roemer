@@ -64,7 +64,7 @@ impl PeriodicPlan {
         if n < HALO {
             return Err(format!("a periodic box needs at least {HALO} points per side, not {n}"));
         }
-        let (m, boxes) = (&m.without_boundary(), [vec![BoxAt { n, h: 1.0, origin: [0.0; 3], parent: 0 }]]);
+        let (m, boxes) = (&m.without_boundary(), [vec![BoxAt { join: Default::default(), n, h: 1.0, origin: [0.0; 3], parent: 0 }]]);
         // (one that fits no card is refused by its own bytes)
         let mut levels = planner::plan(&boxes, options, m, false).map_or_else(|_| planner::quickest(&boxes, options, m), |p| p.levels);
         let plan: LevelPlan = levels.swap_remove(0);
@@ -255,7 +255,7 @@ impl BlockedPeriodic {
             kernels.push(Kernels { stage: k.get("cosmo_block_stage")?, primitives: k.get("cosmo_block_prim")? });
         }
         let names: Vec<_> = all.iter().map(|c| (c.number, c.name.clone())).collect();
-        let cards = Here::new(0, all);
+        let cards = Card::together(0, all);
         let machine = measure::machine(&cards, &names, nf, given, None)?;
         let plan = PeriodicPlan::new(n, &options, &machine)?;
         planner::check_cards(&plan.bytes(nf, names.len()), &machine)?;

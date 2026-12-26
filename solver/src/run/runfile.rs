@@ -40,12 +40,14 @@
 //! lapse = "1+log"          # "1+log", "harmonic", "frozen"
 //! shift = "gamma-driver"   # "gamma-driver", "harmonic", "frozen"
 //! eta = 2.0
-//! initial = "pre-collapsed"   # or "one"; "from-data" (the default of xcts, lorene, fuka): the data's lapse and shift
+//! initial = "pre-collapsed"   # or "one"; "from-data" (the default of xcts, lorene, fuka, fuka_hole): the data's lapse and shift
 //! [evolution]
 //! t_end = 40.0
 //! courant = 0.25
 //! dissipation = 0.1
 //! formulation = "z4c"      # "z4c", "ccz4", "z4cc", "bssn"
+//! # outer_edge = "sommerfeld"     # open boxes: the Sommerfeld condition alone ("interior-rate" when not given: with the interior's own rate)
+//! # join_order = 6                 # without a fluid, two levels or more: 6 points per axis fill a finer box from its parent (4 when not given)
 //! # ricci_gamma = "from-metric"  # z4c only: the published form of one term of the Ricci tensor ("evolved" when not given)
 //! [evolution.damping]      # the Z4 formulations' constraint damping (not with bssn)
 //! kappa1 = 0.02
@@ -199,7 +201,8 @@
 //! ```
 //!
 //! Format 2 files are read through their upgrade to format 3 ([`upgrade`]: the same parsed file, the same checkpoint
-//! identities); `roemer upgrade` rewrites them. Format 1 files are not read.
+//! identities); `roemer upgrade` rewrites them. Files of formats 0 and 1 belong to older versions and are
+//! not read any more.
 //! Refinement boxes are centred on `centre`; with `follow` they move with the punctures (whole cells
 //! of their parent at a time).
 
@@ -797,7 +800,8 @@ impl RunFile {
     /// What a user should know before running the file: a constraint damping too strong for the time step, with the largest
     /// lapse the run is expected to reach (1 around isolated bodies, the homogeneous universe's in a cosmological run).
     /// The run itself compares again with the lapse it finds. And a universe whose time step does not follow its expansion, or that grows until the floor of χ acts,
-    /// and a black hole that may start to move by itself (the run says it too).
+    /// and a black hole that may start to move by itself (the run says it too), a `horizon` observer whose `level` is too coarse or whose box is too small, and
+    /// `waves` and `psi4` observers given fewer rings than they need.
     pub fn warnings(&self) -> Vec<String> {
         use crate::spacetime::damping::{DampingLimit, DampingLoad};
         let e = &self.evolution;
@@ -810,7 +814,7 @@ impl RunFile {
             let limit = if self.initial_data.is_star() { DampingLimit::Rk3 } else { DampingLimit::Rk4 };
             DampingLoad::of(self.gauge.params.damping, e.courant * self.grid.spacing, limit, || 1.0)
         };
-        load.and_then(|l| l.warning()).into_iter().chain(crate::spacetime::cosmology::run::expected_background_error(self).map(|(w, _)| w)).chain(crate::run::coarse_holes::warnings(self)).collect()
+        load.and_then(|l| l.warning()).into_iter().chain(crate::spacetime::cosmology::run::expected_background_error(self).map(|(w, _)| w)).chain(crate::run::coarse_holes::warnings(self)).chain(crate::run::horizon_marks::expected(self)).chain(crate::run::horizon_marks::small_boxes(self)).chain(crate::run::wave_marks::expected(self)).collect()
     }
 }
 
@@ -879,6 +883,12 @@ pub struct EvolutionSpec {
     pub dissipation: f64,
     /// Fluids only: keep the spacetime fixed (Cowling approximation).
     pub cowling: bool,
+    /// The condition at the outer edge of an open box (`outer_edge`; [`crate::spacetime::z4c_grid::OuterEdge`]): the Sommerfeld condition with
+    /// the interior's own rate of change (the default) or alone. It is given to the coarsest grid, from which every stepper takes it.
+    pub outer_edge: crate::spacetime::z4c_grid::OuterEdge,
+    /// Points per axis of the interpolation in space that fills a finer box from its parent (`join_order`; [`crate::mesh::join::JoinOrder`]), in
+    /// runs without a fluid.
+    pub join_order: crate::mesh::join::JoinOrder,
     /// Fluids only (`[fluid] excision_lapse`, or its older name `[evolution] fluid_excision_lapse`): where the lapse
     /// is below this, the fluid is held at the atmosphere (inside a black hole formed by collapse;
     /// [`crate::hydro::fluid3d::Fluid3d::excision_lapse`]). `None`: not given, i.e.
@@ -980,6 +990,12 @@ impl EvolutionSpec {
         // (0.10; as 0.9 read the file, printed only when "mc" is named)
         if self.prolongation_0_9() != crate::hydro::fluid_cells::Prolongation::Minmod {
             d.field("prolongation", &self.prolongation_0_9());
+        }
+        if self.outer_edge != Default::default() {
+            d.field("outer_edge", &self.outer_edge);
+        }
+        if self.join_order != Default::default() {
+            d.field("join_order", &self.join_order);
         }
         d.finish()
     }
@@ -1661,7 +1677,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     }
     // the one initial-gauge key, [gauge] initial: the data's lapse and shift (kinds that have them: the default), or
     // the lapse one or pre-collapsed with zero shift
-    let data_gauge = matches!(kind, "xcts" | "lorene") || kind == crate::initial_data::fuka::KIND;
+    let data_gauge = matches!(kind, "xcts" | "lorene" | crate::initial_data::fuka::KIND | crate::initial_data::fuka_hole::FUKA_HOLE);
     let (gauge_from_data, pre_collapsed) = match text(ga, "gauge", "initial", "")? {
         "" => (data_gauge, false),
         "from-data" if data_gauge => (true, false),
@@ -1833,7 +1849,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         other => {
             let (e, build) = reg.initial_data_entry(other).and_then(|e| e.build.map(|b| (e, b))).ok_or_else(|| reg.unknown_initial_data(other))?;
             crate::run::registry::check_keys(id, "initial_data", other, e.keys, &["kind"])?;
-            let mut t = if other == crate::initial_data::fuka::KIND { imported_table(id) } else { id.clone() };
+            let mut t = if matches!(other, crate::initial_data::fuka::KIND | crate::initial_data::fuka_hole::FUKA_HOLE) { imported_table(id) } else { id.clone() };
             t.remove("kind");
             // FUKA's data are checked against the evolution's equation of state, which `[fluid]` gives: kept with
             // the data's table (so its parsed form, and the checkpoint identity, hold it)
@@ -1851,7 +1867,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     // gauge, and the formulation of [evolution]
     check_keys(ga, "gauge", &["lapse", "shift", "eta", "initial"])?;
     let ev = table(root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight", "outer_edge", "join_order"])?;
     use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, RicciGamma, Shift, Z4cParams, DEFAULT_ETA};
     let lapse = text(ga, "gauge", "lapse", "1+log")?;
     let lapse = Lapse::parse(lapse).ok_or_else(|| format!("[gauge] lapse: '{lapse}' (1+log, harmonic, frozen)"))?;
@@ -1986,11 +2002,17 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         None => false,
         Some(v) => v.as_bool().ok_or("[evolution] cowling: true or false")?,
     };
+    let edge = text(ev, "evolution", "outer_edge", "interior-rate")?;
+    let outer_edge = crate::spacetime::z4c_grid::OuterEdge::parse(edge).ok_or_else(|| format!("[evolution] outer_edge: '{edge}' (interior-rate, sommerfeld)"))?;
+    let join_order = int(ev, "evolution", "join_order", Some(4))?;
+    let join_order = crate::mesh::join::JoinOrder::of(join_order).ok_or_else(|| format!("[evolution] join_order = {join_order}: 4 or 6"))?;
     let evolution = EvolutionSpec {
         t_end: num(ev, "evolution", "t_end", None)?,
         courant: num(ev, "evolution", "courant", Some(0.25))?,
         dissipation: num(ev, "evolution", "dissipation", Some(0.1))?,
         cowling,
+        outer_edge,
+        join_order,
         fluid_excision_lapse: excision_lapse,
         fluid_scheme,
         atmosphere,
@@ -2133,7 +2155,7 @@ fn check_evolution_s(e: &EvolutionSpec) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether `text` is a run file of this reader's formats, 3 or 2 (so callers can dispatch format 1 to a research project's
+/// Whether `text` is a run file of this reader's formats, 3 or 2 (so callers can dispatch another format to an extension's
 /// reader).
 pub fn is_run_file(text_in: &str) -> bool {
     matches!(format_of(text_in), Some(2 | 3))
@@ -2320,6 +2342,60 @@ radius = 9.0
         assert!(with("bssn", "divide_by_lapse = true").unwrap_err().contains("[evolution.damping] divide_by_lapse: BSSN"));
         assert!(with("z4c", "kappa1 = 0.0\ndivide_by_lapse = true").unwrap_err().contains("divide_by_lapse has no effect with kappa1 = 0"));
         assert!(with("z4c", "divide_by_lapse = 1").unwrap_err().contains("divide_by_lapse: true or false"));
+    }
+
+    /// `[evolution] outer_edge`: the interior's rate when not given; a file without it, or with the default, keeps its checkpoint
+    /// identities; "sommerfeld" has others, and does not resume the default's checkpoints nor the other way round.
+    #[test]
+    fn the_outer_edge_is_read() {
+        use crate::run::checkpoint::{identity, identity_v1};
+        use crate::spacetime::z4c_grid::OuterEdge;
+        let with = |v: &str| parse(&EXAMPLE.replacen("t_end = 60.0", &format!("t_end = 60.0\n{v}"), 1));
+        let base = parse(EXAMPLE).unwrap();
+        assert_eq!((base.evolution.outer_edge, base.evolution.outer_edge.radpower()), (OuterEdge::InteriorRate, Some(1.0)));
+        assert!([format!("{base:?}"), identity::numerics(&base), identity::state(&base), identity_v1::run_file(&base)].iter().all(|t| !t.contains("outer_edge")));
+        assert_eq!(with("outer_edge = \"interior-rate\"").unwrap(), base);
+        let on = with("outer_edge = \"sommerfeld\"").unwrap();
+        assert_eq!((on.evolution.outer_edge, on.evolution.outer_edge.radpower()), (OuterEdge::Sommerfeld, None));
+        assert_eq!(identity::numerics(&on).replace("outer_edge = \"sommerfeld\"\n", ""), identity::numerics(&base));
+        assert_eq!(identity::state(&on), identity::state(&base));
+        assert_eq!(identity_v1::run_file(&on).replace(", outer_edge: Sommerfeld", ""), identity_v1::run_file(&base));
+        assert_ne!(identity_v1::run_file(&on), identity_v1::run_file(&base));
+        let (on, off) = (identity::Identity::without_inputs(&on), identity::Identity::without_inputs(&base));
+        for e in [on.may_resume(&off).unwrap_err(), off.may_resume(&on).unwrap_err()] {
+            assert!(e.contains("the numerics differ (") && e.contains("outer_edge"), "{e}");
+        }
+        on.may_branch(&off).unwrap();
+        for wrong in ["outer_edge = \"radiative\"", "outer_edge = \"Sommerfeld\"", "outer_edge = 1.0", "outer_edge = false"] {
+            assert!(with(wrong).unwrap_err().contains("[evolution] outer_edge"), "{wrong}");
+        }
+    }
+
+    /// `[evolution] join_order`: 4 when not given; a file without it, or with 4, keeps its checkpoint identities; 6 has others, does not
+    /// resume the default's checkpoints nor the other way round, and may branch from them.
+    #[test]
+    fn the_join_order_is_read() {
+        use crate::mesh::join::JoinOrder;
+        use crate::run::checkpoint::{identity, identity_v1};
+        let with = |v: &str| parse(&EXAMPLE.replacen("t_end = 60.0", &format!("t_end = 60.0\n{v}"), 1));
+        let base = parse(EXAMPLE).unwrap();
+        assert_eq!(base.evolution.join_order, JoinOrder::Four);
+        assert!([format!("{base:?}"), identity::numerics(&base), identity::state(&base), identity_v1::run_file(&base)].iter().all(|t| !t.contains("join_order")));
+        assert_eq!(with("join_order = 4").unwrap(), base);
+        let on = with("join_order = 6").unwrap();
+        assert_eq!(on.evolution.join_order, JoinOrder::Six);
+        assert_eq!(identity::numerics(&on).replace("join_order = 6\n", ""), identity::numerics(&base));
+        assert_eq!(identity::state(&on), identity::state(&base));
+        assert_eq!(identity_v1::run_file(&on).replace(", join_order: Six", ""), identity_v1::run_file(&base));
+        assert_ne!(identity_v1::run_file(&on), identity_v1::run_file(&base));
+        let (on, off) = (identity::Identity::without_inputs(&on), identity::Identity::without_inputs(&base));
+        for e in [on.may_resume(&off).unwrap_err(), off.may_resume(&on).unwrap_err()] {
+            assert!(e.contains("the numerics differ (") && e.contains("join_order"), "{e}");
+        }
+        on.may_branch(&off).unwrap();
+        for wrong in ["join_order = 5", "join_order = 6.0", "join_order = \"6\"", "join_order = true"] {
+            assert!(with(wrong).unwrap_err().contains("[evolution] join_order"), "{wrong}");
+        }
     }
 
     /// `[evolution] ricci_gamma`: the evolved one when not given; a file without it, or with the default, keeps its checkpoint
@@ -2806,11 +2882,11 @@ threshold = 10
     /// An extension's kind is checked against its entry and kept unparsed for the extension to build.
     #[test]
     fn study_kinds_are_passed_through() {
-        let t = EXAMPLE.replace("kind = \"punctures\"", "kind = \"wave-train\"\namplitude = 0.04\n#").replace("[[initial_data.puncture]]", "#").replace("mass = 0.5", "#").replace("position = [0.0, 0.0, 1.0]", "#").replace("position = [0.0, 0.0, -1.0]", "#");
-        assert!(parse(&t).unwrap_err().contains("kind = \"wave-train\": not a kind this program knows"));
+        let t = EXAMPLE.replace("kind = \"punctures\"", "kind = \"my-kind\"\namplitude = 0.04\n#").replace("[[initial_data.puncture]]", "#").replace("mass = 0.5", "#").replace("position = [0.0, 0.0, 1.0]", "#").replace("position = [0.0, 0.0, -1.0]", "#");
+        assert!(parse(&t).unwrap_err().contains("kind = \"my-kind\": not a kind this program knows"));
         match parse_with(&t, &crate::run::registry::for_tests()).unwrap().initial_data {
             InitialDataSpec::Other { kind, table } => {
-                assert_eq!(kind, "wave-train");
+                assert_eq!(kind, "my-kind");
                 assert_eq!(table.get("amplitude").and_then(|v| v.as_float()), Some(0.04));
             }
             other => panic!("{other:?}"),
@@ -2865,8 +2941,10 @@ threshold = 10
                 }
                 // (a file whose external data, e.g. a table under the reproduction's data/, are not in the repository is
                 // read only as far as them: as identity_v2_golden skips it)
+                // (one that says it is read by a program of its own, whose start `roemer` does not know: only that may be amiss)
                 else if let Err(e) = parse(&text)
                     && !e.contains("No such file or directory")
+                    && !(text.contains("\n# Read by gpu/examples/stationary_trumpet.rs, not by `roemer`.\n") && e.contains("kind = \"stationary_trumpet\": not a kind"))
                 {
                     bad.push(format!("{}: {e}", f.display()));
                 }

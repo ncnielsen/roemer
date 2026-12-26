@@ -123,12 +123,16 @@ git tag -a v0.13.0 -m "Roemer 0.13.0: memory at null infinity, boson-star tracki
 
 Once more before the first real one, all six verified against each other without uploading:
 
+```sh
+cargo publish --dry-run -p numerical-relativity -p numerical-relativity-gpu \
+    -p numerical-relativity-cluster -p roemer
+```
+
 Crates, **in this order** (each needs the ones before it on the index):
 
 ```sh
 cargo publish -p numerical-relativity
 cargo publish -p numerical-relativity-gpu
-cargo publish -p numerical-relativity-light
 cargo publish -p numerical-relativity-cluster
 cargo publish -p roemer
 ```
@@ -167,6 +171,8 @@ In `/home/ncn/git/NumericalSolutionWWW` (never edit inside `<!-- gen:… -->`):
 ## 6. After publishing
 
 - [ ] `cargo search numerical-relativity` and each crate's page show 0.13.0; docs.rs has built all six.
+- [ ] In an empty folder: `cargo install roemer --root target/r013`, then `roemer extensions`, `roemer check` and
+      `roemer run` of the README's `first.toml`; `roemer cce` without arguments names `--l-max 24`.
 - [ ] In a fresh virtual environment: `pip install roemer==0.13.0`, then `python -c "import roemer; print(roemer.version())"`.
 - [ ] The CI run of the tag is green, Clippy too.
 - [ ] The live Verification pages checked (D51): version, no 'on the main branch, for 0.13' markers, 0.13's results and limitations present,

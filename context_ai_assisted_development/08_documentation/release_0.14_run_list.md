@@ -149,6 +149,11 @@ git add benchmarks/release_records && git commit -m "Release 0.14.0: the Python 
 
 ## 7. The crates, without uploading
 
+```sh
+cd $REL && cargo publish --dry-run --target-dir target/dry-$(git rev-parse --short HEAD) -p numerical-relativity -p numerical-relativity-gpu \
+    -p numerical-relativity-cluster -p roemer       # four times "aborting upload due to dry run"
+```
+
 The folder must be new for each commit. Cargo keeps the unpacked 0.14.0 of an earlier dry run in `~/.cargo/registry/src` and compiles the next crate against that old copy: on 23 December this gave three false errors in the GPU crate
 (`fell_back`, `parents_value`, `counts_fall_back`). The real upload is not touched by it. Delete `target/dry-*` afterwards.
 
@@ -198,7 +203,6 @@ Each crate needs the ones before it on the index. If a line fails, stop, mend, a
 cd $REL
 cargo publish -p numerical-relativity
 cargo publish -p numerical-relativity-gpu
-cargo publish -p numerical-relativity-light
 cargo publish -p numerical-relativity-cluster
 cargo publish -p roemer
 twine upload target/wheels014/numerical_relativity-0.14.0*
@@ -226,14 +230,16 @@ git push origin main
 ## 13. After it
 
 ```sh
+for c in numerical-relativity numerical-relativity-gpu numerical-relativity-cluster roemer; do cargo search $c --limit 1; done    # 0.14.0, four times
 gh run list --limit 3                                            # the tag's run: green, Clippy too
 mkdir -p $REL/target/after && cd $REL/target/after && export TMPDIR=$REL/target/tmp
+cargo install roemer --version 0.14.0 --root . && bin/roemer --version && bin/roemer extensions
 python3 -m venv --without-pip venv && /usr/bin/python3 -m pip --python venv/bin/python install roemer==0.14.0 && venv/bin/python -c "import roemer; print(roemer.version())"
 ```
 
 By hand:
 - the README's `first.toml`: `roemer check` and `roemer run`; a copy with `[device] out_of_core = false` is refused with the new name, and `roemer upgrade` repairs it;
-- docs.rs has built all six crates;
+- docs.rs has built all four crates;
 - the live Verification pages (D51): version, the record's page, no "in 0.14" left, counts, statuses, links;
 - `HANDOVER.md`, `roadmap_progress.md`, `plan_verification_100.md`, on main; `## [Unreleased]` again at the top of the changelog there;
 - with `AMD=no`: 0.14.1 is next, as soon as the AMD tests have run.

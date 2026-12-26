@@ -148,16 +148,18 @@ pages.
   late in the run.
 - **A star in equilibrium drifts.** Coupled to Einstein's equations at spacing 0.375, the central density of the star with ρ_c = 1.28 × 10⁻³ changes by up to 4.3 % in
   4.9 ms, falling steadily, where 3 % is allowed by its pass mark. Give the star a wide box: with the outer boundary at 1.5 stellar radii the density also oscillates, by up to 9.5 %.
-  Two causes are likely; the runs that point to them are at spacing 0.5 and not repeated at 0.375. First, the outer boundary condition does not hold the lapse's value at infinity: in a box of three stellar radii the
-  lapse at the edge rises by 3.5 % in 2.4 ms. That is mostly a change of the unit of time, not of the star, and a larger box lessens it roughly in proportion to its size. Second, the default fluid scheme (MC, HLLE)
-  makes an entropy error inside the star: its areal radius grows by 3 % and its central density falls. With both removed the density does not drift on after 1.9 ms (0.7 %).
+  Two causes are shown. First, the outer boundary condition does not hold the lapse's value at infinity, and the star slowly pushes it up. That is mostly a change of the unit of time, not of the star, and a larger box lessens it: compare
+  the areal radius, or divide the lapse by its value at the edge. Second, the default reconstruction of the fluid (MC) makes an entropy error inside the star, which swells by 2.8 % in 4.4 ms while its central density falls.
+  At t = 900 (4.4 ms) the density has fallen by 3.28 % with the software as it is, by 2.53 % with another boundary condition, and by 0.49 % with both corrected in a trial; 15 % of the fall is left, and at most 20 % was allowed.
+  At t = 400 the same rule was missed for the density: 34 % of its fall was removed. No repair is in the software; one is planned for 0.16. A finer spacing lowers the entropy error. WENO-Z does not swell the star, but at spacing 0.5 it
+  loses 1 % of the rest mass in 4.4 ms ([all numbers](https://github.com/ncnielsen/roemer/blob/c0782fd4/verification/soft-checks/star_drift/README.md)).
 - **An unstable star that expands (migrates) bounces too weakly:** on refined grids at spacing 0.2 the times between its density maxima agree with the published ones, but the maxima are 15 to 26 % too low, and they
   still rise as the grid is refined. The collapse to a black hole meets its marks.
 - <a id="rest-mass-at-the-floor"></a>**A star loses rest mass where thin matter is reset to the atmosphere:** at rest, 0.01 % by t = 100 with the defaults, 0.1 % with WENO-Z, and 1.5 to 6.4 % with `rho_atm = 1e-8`; the unstable star above lost 7.7 % by t = 900. No warning is given. How to see and avoid it: [Fluids](fluids.md#rest-mass-at-the-floor).
 - **Binary neutron stars: the merger time and frequency miss their pass marks.** The benchmark binary merges at 7.92 ms (published limit: 7.80) with a frequency of 1309 Hz at the coarsest
   resolution (published: 1340), and the times at three resolutions (8.01, 8.08, 7.92 ms) do not converge. The cause is not known.
-- **Head-on collision of two black holes: too much radiated energy.** From rest at a separation of 12.74M two equal holes radiate 5.83 × 10⁻⁴ M, 8.2 % more than published (Sperhake et al. 2011; 3 % allowed). The cause is not known: the extrapolation from r = 25 to 45M
-  depends strongly on the spheres (three of the five give 15 to 16 % too much), and with 8 cells per mass the final hole's mass is off by 0.7 to 1.8 %. The runs were made with 0.13.0.
+- **Head-on collision of two black holes: too much radiated energy.** From rest at a separation of 12.74M two equal holes radiate 5.2 % more than published (Sperhake et al. 2011; 3 % allowed). The cause is not known: the extrapolation from r = 25 to 45M
+  depends strongly on the spheres (three of the five give 15 to 16 % too much). Neither the outer edge, nor the spacing at the holes, nor the way to infinity explains it. The final hole's mass was read with 2.7 cells to the horizon's radius, too few to say anything. (Judged with 0.13.0, whose Ψ₄ was too large on near spheres: 8.2 %.)
 - **`roemer waves`, the polynomial from spheres at r ≤ 50M:** expect an error of about 5 % in the radiated energy and 10 % in the angular momentum extrapolated to infinity.
   With about 13 samples per period the default, order 2, also spoils the waveform: use `--order 1` or the formula ([Waveforms](run-files.md)). The
   published formula for one sphere, which it prints beside it, is within 0.5 % on a wave with a known answer that has an equal-mass binary's modes. With strong modes l = 3 and 4 at low frequency its error is up to
@@ -185,8 +187,8 @@ pages.
 - <a id="several-cards"></a>**One run on several cards is tested on real cards in one arrangement only:** two computers, an RTX 4090 in one and an RX 9070 XT in the other, with black holes. Several cards in one computer, and stars of
   fluid, boson and Proca stars, light and cosmology on several cards, are tested in emulation. A second computer takes part in runs with black holes and Maxwell fields only
   ([Several cards and two computers](gpu.md#several-cards-and-two-computers)).
-- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP TO FILL, December 2026): TO FILL of TO FILL GPU tests passed. They
-  compare every value with the processor's; TO FILL differ. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
+- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP 7.1.52801-9999, December 2026): all 377 GPU tests passed. They
+  compare every value with the processor's; 0 differ. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
   the tests on your card first ([`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**
   Use the program `roemer`; `nr.load` reads its output.
@@ -205,15 +207,18 @@ pages.
   square of that. `roemer waves` and `nr.waves` divide the factor out and say so. When you read the `waves` series yourself, divide it by (1 + M/2r)⁴, and the `psi4` observer's
   E_rad by the square. A run resumed from a checkpoint of that kind has the attribute `orthonormal from t = …`: rows before that time need the division, rows from it on do not, and E_rad of the `psi4` observer contains both.
   **The division is approximate:** (1 + M/2r)⁴ holds in isotropic coordinates. In an evolved equal-mass binary (M = 1.01) the angular metric at r = 30 was 1.055 to 1.066, where the formula has 1.069, and at r = 50 1.038 against 1.041. So a corrected Ψ₄ is too small by
-  0.3 to 1.3 % at r = 30 and 0.3 % at r = 50, and an energy made from it by twice as much. `roemer waves` also takes the areal radius from the formula, r (1 + M/2r)², for old and new outputs: 0.1 to 0.7 % too large at r = 30, 0.15 % at r = 50. In its energies
-  from one sphere of an old output this takes back half of the error; a new output has only the areal radius's. A polynomial to infinity errs the other way and by more: from r = 30, 40 and 50 at order 1 the corrected old output of that binary gave 2.3 % more energy than a new run.
+  0.3 to 1.3 % at r = 30 and 0.3 % at r = 50, and an energy made from it by twice as much. `roemer waves` also takes the areal radius from the formula for one hole at rest, r (1 + M/2r)², for old and new outputs: 0.1 to 0.7 % too large at r = 30, 0.15 % at r = 50. In its energies
+  from one sphere of an old output this takes back half of the error; a new output has only the areal radius's. A polynomial to infinity errs the other way and by more: from r = 30, 40 and 50 at order 1 the corrected old output of that binary gave 2.3 % more energy and 1.9 % more angular momentum than a new run.
+  **A new output has an error of about 1 % too:** in the same binary and from the same spheres the formula's areal radius makes the extrapolated energy 1.2 % and the angular momentum 1.0 % smaller than the measured one does.
   For accurate waves run again, or use `roemer cce`.
-- <a id="magnetic-outer-boundary"></a>**The outer boundary makes a spurious magnetic field in magnetised runs.** This is a fault of `[fluid] a_outer = "extrapolate"`, the default, and of `"fixed"`; `"gradient"` does not have it, but has not run on a real card or in a binary, so it is not the default. Runs that go on long enough for light
+- <a id="magnetic-outer-boundary"></a>**The outer boundary makes a spurious magnetic field in magnetised runs.** This is a fault of `[fluid] a_outer = "extrapolate"`, the default, and of `"fixed"`; `"gradient"` does not have it, but has run on real cards only in a short test and not in a binary, so it is not the default. **The run gives no message about it.** Runs that go on long enough for light
   to travel from the star to the outer boundary are affected, above all when matter is near it: with the default, `"extrapolate"`, the field there can grow until the run stops. Keep the matter
-  and its field well inside the box ([Magnetic fields](magnetic-fields.md#keep-the-outer-boundary-far-away)). In the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes; a longer run, or one
+  and its field well inside the box, and look at the field at the edge ([how](magnetic-fields.md#keep-the-outer-boundary-far-away)). In the magnetised neutron-star binary of this repository (boundary at 1024 solar masses, to t = 9800) the field near the outer boundary held at most about 10⁻⁷ of the magnetic energy, estimated from two planes; a longer run, or one
   with more matter at the boundary, has not been examined.
 - **A magnetised star at rest loses magnetic energy**, 24.2 % at 369 m and 21.5 % at 221 m in 2.5 ms, and fails its check, which asks for a loss that shrinks on a finer grid. The scheme's own part of the loss does
   shrink; the rest is likely work that the field does on the star ([Magnetic fields](magnetic-fields.md#does-a-star-at-rest-keep-its-field)).
+- **A second magnetised star, of 1.755 solar masses, fails a blind check.** The scheme's own loss shrinks at order 3.17, where 1.5 is asked. But at spacing 0.25 a magnetic field grows in the outermost cells of the grid, 1.17 stellar radii from the centre,
+  to 1.5 % of the star's magnetic energy at t = 560; 0.01 % is allowed. At spacing 0.20 it is 0.006 % and still grows. Most likely this is [the fault of the outer boundary](#magnetic-outer-boundary); for this star it is not shown. The star of 1.35 solar masses shows the same growth later, 6 × 10⁻⁷ at t = 560.
 - **Short waves are trapped in refined boxes.** A box carries waves that are too short for its coarser neighbour, and they cannot leave it. They show at high l in the extracted waves
   ([Which modes to trust](null-infinity.md#which-modes-to-trust)). On flat space they can grow slowly by themselves; that they do so on a binary is likely, not shown.
 - <a id="known-limitations-of-release-010"></a>**Do not rely on the magnetic energy or the merger time of a

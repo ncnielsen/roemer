@@ -99,10 +99,11 @@ fn main() {
             }
         }
         if s < steps {
+            // moving punctures: dx/dt = −β, with the mean of the shift before and after the step
+            let (b1, b2) = (r.shift_at(p1), r.shift_at(p2));
             r.step(dt, &params, 0.1);
-            // moving punctures: dx/dt = −β
-            p1 = r.track(p1, dt);
-            p2 = r.track(p2, dt);
+            p1 = r.track_from(p1, b1, dt);
+            p2 = r.track_from(p2, b2, dt);
         }
     }
 }

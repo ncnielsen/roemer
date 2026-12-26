@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Release 0.15.0: put the numbers of the test record into the texts. Used by release_0.15_checklist.md.
 
-  release_0.15_fill.py texts --day 24 --hip 7.1.52801 --two-computers "..."
-        CHANGELOG.md, CITATION.cff and the guide of this repository
-  release_0.15_fill.py site DRAFT WEBSITE --day 24 --two-computers "..." [--notes FILE]
+  release_0.15_fill.py texts --day 26 --hip 7.1.52801-9999 --two-computers "..."
+        CHANGELOG.md, CITATION.cff and the guide of this repository. Only after the Author has allowed the three new references
+        of the integration test: the changelog then says that they are recorded, and why
+  release_0.15_fill.py site DRAFT WEBSITE --day 26 --two-computers "..." [--notes FILE]
         the edits and the news of the website draft (site_015.md) into WEBSITE; the release notes into FILE
 
 Every number comes from benchmarks/release_records/0.15.0.json. Nothing is written if a suite is missing or has failed, if a
@@ -27,6 +28,8 @@ def record():
               "GPU suite on an AMD card"):
         if k not in s or s[k]["verdict"] != "passed":
             sys.exit(f"the record has no passed suite \"{k}\"")
+    if [x["test"] for x in s["GPU suite on the card"].get("repeated", [])] != ["multi::star::tests::cost::cost_of_matter"]:
+        sys.exit("the texts say that one measurement of speed, cost_of_matter, passed in its repeat; the record says something else")
     return s
 
 
@@ -34,7 +37,7 @@ def cards(s):
     """What ran on the RTX 4090, in words."""
     n = lambda k: s[k]["passed"]
     q = s["Release integration test"]["quantities"]
-    return (f"the GPU suite with its ignored tests ({n('GPU suite on the card')} passed), the regression tests ({n('Golden runs on the card')}), whole run files on both devices "
+    return (f"the GPU suite with its ignored tests ({n('GPU suite on the card')} passed, one of them, a measurement of speed, in its repeat on a quiet computer), the regression tests ({n('Golden runs on the card')}), whole run files on both devices "
             f"({n('Run files on both devices')}), the card tests of the algebraic constraints, the floor of χ and the dissipation weight ({n('Options on the card')}) and the release integration test ({len(q)} quantities within tolerance)")
 
 
@@ -50,7 +53,10 @@ def texts(a):
     e, j, h = (q[k]["reference"] for k in (("r1", "E_rad"), ("r1", "J_z_rad"), ("headon", "E_rad_r10")))
     if abs(e / 0.034142124654481264 - 1) < 1e-4 or abs(h / 0.00015941247821533528 - 1) < 1e-4:
         sys.exit("the record compares with the references of 0.14: record the new ones and run the integration test again first")
-    commit, amd = s["GPU suite on the card"]["commit"][:8], s["GPU suite on an AMD card"]["passed"]
+    for got, first in ((e, 0.033572), (j, 0.24139), (h, 1.1330e-4)):
+        if abs(got / first - 1) > 1e-3:
+            sys.exit(f"the recorded {got} is not the value of 24 December ({first}): the changelog's explanation must be written anew")
+    commit, amd, amd_commit = s["GPU suite on the card"]["commit"][:8], s["GPU suite on an AMD card"]["passed"], s["GPU suite on an AMD card"]["commit"][:8]
     log = "benchmarks/regression/logs/release_0.15.0.log"
     if not (ROOT / log).exists():
         sys.exit(f"{log} is missing")
@@ -59,9 +65,13 @@ def texts(a):
     t = once(t, "## [0.15.0] — 2026-12-XX", f"## [0.15.0] — 2026-12-{a.day}", "CHANGELOG.md")
     t = once(t, "integration test:* TO FILL. Predicted before any run: `r1` E_rad 0.034142 → 0.034341, J_z_rad 0.24593 → 0.24590; `headon` E_rad_r10 1.5941e-4 → 1.0790e-4.",
              f"integration test* (old → new; in brackets the value predicted before any run): `r1` E_rad 0.034142 → {e:#.5g} (0.034341), J_z_rad 0.24593 → {j:#.5g} (0.24590);\n"
-             f"    `headon` E_rad_r10 1.5941e-4 → {h:.4e} (1.0790e-4).".replace("e-04", "e-4"), "CHANGELOG.md")
+             f"    `headon` E_rad_r10 1.5941e-4 → {h:.4e} (1.0790e-4). **All three lie outside their predictions** (0.2, 0.2 and 3 % allowed). The predictions took the metric on the spheres from the formula\n"
+             f"    for one hole at rest in isotropic coordinates; around moving holes its angular part is smaller. The spacetime is unchanged. `headon`: the check fixed before the run missed (2.45 % away, 1 % allowed; its\n"
+             f"    formula held only for a metric that stands still); a blind check with another collision, its prediction committed before the run, confirmed the cause (0.83 %, 1 % allowed).\n"
+             f"    `r1`: the old record with the measured metric gives both new values within 0.2 %; this was not blind. The new values of `r1` still carry an error of about 1 % from the areal radius (above).\n"
+             f"    Calculations: `benchmarks/regression/headon_energy` and `r1_energy`.".replace("e-04", "e-4"), "CHANGELOG.md")
     t = re.sub(r"TO FILL \(RTX 4090: GPU suite with the ignored tests.*?0\.15\.0\.json`\)\.", lambda _: (
-        f"on an RTX 4090, at git {commit}: {cards(s)}; log\n  `{log}`. On an RX 9070 XT: {amd} GPU tests, all passed. On both computers in one run: {a.two_computers}. The whole record: `benchmarks/release_records/0.15.0.json`."), t)
+        f"on an RTX 4090, at git {commit}: {cards(s)}; log\n  `{log}`. On an RX 9070 XT, at git {amd_commit}: {amd} GPU tests, all passed. On both computers in one run: {a.two_computers}. The whole record: `benchmarks/release_records/0.15.0.json`."), t)
     out["CHANGELOG.md"] = t
     out["CITATION.cff"] = once((ROOT / "CITATION.cff").read_text(), 'date-released: "2026-12-XX"', f'date-released: "2026-12-{a.day}"', "CITATION.cff")
     v = (ROOT / "docs/guide/src/validation.md").read_text()
@@ -79,7 +89,7 @@ def site(a):
     s = record()
     amd = str(s["GPU suite on an AMD card"]["passed"])
     t = Path(a.draft).read_text()
-    short = f"{s['GPU suite on the card']['passed']} GPU tests, {s['Golden runs on the card']['passed']} regression tests, {s['Run files on both devices']['passed']} run files and the release integration test"
+    short = f"{s['GPU suite on the card']['passed']} GPU tests (one of them in its repeat), {s['Golden runs on the card']['passed']} regression tests, {s['Run files on both devices']['passed']} run files and the release integration test"
     for n, v in {1: short, 2: f"all {amd} GPU tests", 3: a.two_computers, 4: a.day, 5: amd, 6: amd, 7: "0"}.items():
         t = t.replace(f"TO FILL-{n}", v)
     notes = re.search(r"^## Release notes\n\n\*\*(.*?)\*\*\n\n(.*?)\n## News", t, re.S | re.M)

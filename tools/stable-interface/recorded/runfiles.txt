@@ -36,6 +36,8 @@ default  main [evolution] dissipation: num = 0.1
 default  main [evolution] dissipation_shift_weight: num = 0.0
 default  main [evolution] dissipation_weight: text = "one"
 default  main [evolution] formulation: text = "z4c"
+default  main [evolution] join_order: int = 4
+default  main [evolution] outer_edge: text = "interior-rate"
 default  main [evolution] t_end: num = required
 default  main [fluid.atmosphere.profile] power: num = required
 default  main [fluid.atmosphere.profile] r0: num = required
@@ -229,6 +231,8 @@ key      main [evolution] dissipation_shift_weight
 key      main [evolution] dissipation_weight
 key      main [evolution] formulation
 key      main [evolution] impose_algebraic_constraints
+key      main [evolution] join_order
+key      main [evolution] outer_edge
 key      main [evolution] ricci_gamma
 key      main [evolution] t_end
 key      main [fluid.atmosphere.profile] power
@@ -374,20 +378,17 @@ key      sgb  [run file] observe
 piece    [[observe]] adm
 piece    [[observe]] cce_worldtube
 piece    [[observe]] constraints
-piece    [[observe]] em_constraints
 piece    [[observe]] fields
 piece    [[observe]] flrw
 piece    [[observe]] fluid
 piece    [[observe]] gw_spectrum
 piece    [[observe]] horizon
 piece    [[observe]] magnetic
-piece    [[observe]] negative_lapse
 piece    [[observe]] neutrinos
 piece    [[observe]] noether
 piece    [[observe]] psi4
 piece    [[observe]] tracers
 piece    [[observe]] track
-piece    [[observe]] trapped
 piece    [[observe]] waves
 piece    [checkpoint]
 piece    [cosmology]
@@ -403,13 +404,13 @@ piece    [initial_data] kind = curvature_perturbation
 piece    [initial_data] kind = flat
 piece    [initial_data] kind = flrw
 piece    [initial_data] kind = fuka
+piece    [initial_data] kind = fuka_hole
 piece    [initial_data] kind = lorene
 piece    [initial_data] kind = proca_star
 piece    [initial_data] kind = punctures
 piece    [initial_data] kind = stars
 piece    [initial_data] kind = tov
 piece    [initial_data] kind = xcts
-piece    [light]
 piece    [neutrinos]
 piece    [observe]
 registry builtin.BOSON_STAR dr: Number
@@ -434,6 +435,8 @@ registry builtin.EVOLUTION dissipation_shift_weight: Number
 registry builtin.EVOLUTION dissipation_weight: Text
 registry builtin.EVOLUTION formulation: Text
 registry builtin.EVOLUTION impose_algebraic_constraints: Bool
+registry builtin.EVOLUTION join_order: Integer
+registry builtin.EVOLUTION outer_edge: Text
 registry builtin.EVOLUTION ricci_gamma: Text
 registry builtin.EVOLUTION t_end: Number
 registry builtin.FLUID a_b: Number
@@ -507,8 +510,11 @@ registry fuka.KEYS eos_tolerance: Number
 registry fuka.KEYS file: Text
 registry fuka.KEYS gamma: Number
 registry fuka.KEYS star_centre: Tables
-registry light.KEYS cleaning: Bool
-registry light.KEYS kappa: Number
+registry fuka_hole.KEYS file: Text
+registry fuka_hole.KEYS filling_order: Integer
+registry fuka_hole.KEYS horizon_radius: Number
+registry fuka_hole.KEYS mass: Number
+registry fuka_hole.KEYS spin: Number
 registry mod.ANY amplitude: Any
 registry mod.ANY list: Any
 registry mod.ANY name: Any
@@ -530,35 +536,5 @@ registry neutrinos.OBSERVER_KEYS n_theta: Integer
 registry neutrinos.OBSERVER_KEYS radii: Numbers
 registry observer.KEYS centre: Vec3
 registry observer.KEYS l_max: Integer
+registry observer.KEYS n_theta: Integer
 registry observer.KEYS radius: Number
-registry observers.BUDGET_KEYS centre: Vec3
-registry observers.BUDGET_KEYS excise: Bool
-registry observers.BUDGET_KEYS level: Integer
-registry observers.BUDGET_KEYS n_theta: Integer
-registry observers.BUDGET_KEYS radii: Numbers
-registry observers.CENTRE_KEYS centre: Vec3
-registry observers.EM_KEYS centre: Vec3
-registry observers.EM_KEYS limit: Number
-registry observers.EM_KEYS radius: Number
-registry observers.EM_KEYS sigma: Number
-registry observers.EM_KEYS stop: Bool
-registry observers.LAPSE_KEYS below: Number
-registry observers.LAPSE_KEYS centre: Vec3
-registry observers.LAPSE_KEYS margin: Number
-registry observers.TRAPPED_KEYS level: Integer
-registry observers.TRAPPED_KEYS q: Number
-registry observers.TRAPPED_KEYS rho_max: Number
-registry pulse.KEYS amplitude: Number
-registry pulse.KEYS blend: Numbers
-registry pulse.KEYS coarse_extent: Number
-registry pulse.KEYS coarse_spacing: Number
-registry pulse.KEYS fine_extent: Number
-registry pulse.KEYS fine_spacing: Number
-registry pulse.KEYS kappa: Number
-registry pulse.KEYS max_iterations: Integer
-registry pulse.KEYS omega: Number
-registry pulse.KEYS r0: Number
-registry pulse.KEYS sigma: Number
-registry pulse.KEYS single_solve: Bool
-registry pulse.KEYS solver: Text
-registry pulse.KEYS tolerance: Number

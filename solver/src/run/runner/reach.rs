@@ -342,8 +342,9 @@ mod tests {
                 }
             }
             for (t, x) in [(&mut p, &mut xp), (&mut r, &mut xr)] {
-                *x = t.track(*x, dt);
+                let start = t.shift_at(*x).unwrap();
                 t.step(dt, &params, 0.1);
+                *x = t.track_from(*x, start, dt).unwrap();
             }
         }
     }

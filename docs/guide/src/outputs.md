@@ -1,73 +1,21 @@
 # Output reference
 
 These are the files a run writes to its output folder: the time series of what was
-measured, the summaries of radiated energy and angular momentum, and a record of exactly what ran. This
-chapter says what each file and column means, so you can turn the numbers into results.
+measured, checkpoints, fields for pictures, and a record of exactly what ran. This
+chapter says what they hold, so you can turn the numbers into results.
 
 **The format of the HDF5 files.** Every HDF5 file the program writes has the integer attribute `output_format` at its
 root, now 1. It grows when a program that reads the present files would misunderstand the new ones; new attributes, series
 and columns do not change it, so read what you need by name. `roemer` and the Python package refuse a file whose number is
-higher than the one they know. A file without this attribute is read as format 1. The names of an
+higher than the one they know. A file without this attribute is read as `output_format` 1. The names of an
 observer's columns hold no comma and no slash, and no two are the same: a run with others stops before its first step.
 
-## The time series: `<name>.csv` and `lin_<name>.csv`
+## What exactly ran
 
-There's one row per sample (every `sample_every` steps). The linear partner's file has the same
-columns; for it, the geometry is the Z4c image of the linearised metric.
-
-| Column | Meaning |
-|---|---|
-| `t` | Time |
-| `adm_mass`, `adm_jz` | ADM mass and angular momentum about z, on the ADM sphere |
-| `theta_rms` | RMS of the Z4c constraint variable Θ inside the ADM sphere |
-| `alpha_min` | Smallest lapse on the grid (1 = flat; small values mean strong gravity) |
-| `em_energy` | Electromagnetic energy inside the ADM sphere, (1/8π)∫(E² + B²) |
-| `jz_r<r>` | Angular momentum about z on the inner sphere r (ADM form, flat measure) |
-| `P_R<R>`, `T_R<R>` | Radiated power dE/dt and torque dJ_z/dt on extraction sphere R |
-| `Pcap_R<R>`, `Tcap_R<R>` | The same over the polar caps only |
-| `lz_r<r>` | The light's own angular momentum inside r (inner spheres, then the ADM sphere) |
-| `S_r<r>` | Difference of the two, S = J_z − L_z |
-| `jk_r<r>` | (`komar = true`) Komar angular momentum, with the curved normal and area |
-| `SK_r<r>` | (`komar`) The same difference with the Komar integral, J_K − L_z |
-| `SV_r<r>` | (`komar`) Killing-defect term of the Komar integral: a volume integral, zero in axisymmetry |
-
-The last three are linked by the identity J_K = L_z + S_V + (constraint residual), so S_K − S_V is
-the constraint residual plus quadrature effects.
-
-## `summary.csv`
-
-This is the short version of a run: one line per run and extraction radius.
-
-```
-name, n, h, amplitude, M_ctt, radius, E_rad, J_rad, E_caps, J_caps, seconds
-```
-
-- `M_ctt`: the ADM mass of the initial data.
-- `E_rad`, `J_rad`: radiated energy and angular momentum (time-domain integration of Ψ₄ at
-  [finite radius](validation.md#psi4-finite-radius)).
-- `E_caps`, `J_caps`: the same over the polar caps only.
-- `seconds`: wall time.
-
-## `ffi_summary.csv`
-
-This file gives the radiated energy and angular momentum from fixed-frequency integration of the stored Ψ₄
-series, which is more robust against slow drifts than the time-domain sums. It has one line per run,
-cut-off frequency ω₀ and radius:
-
-```
-name, omega0, radius, E_ffi, J_ffi, E_caps_ffi, J_caps_ffi
-```
-
-## `<name>.toml` and `<name>.provenance.txt`
-
-These two files let you tell, long afterwards, exactly what produced a result.
-
-- `<name>.toml` is the run file as read, with every value explicit (format 1).
-- `<name>.provenance.txt` records the program version, the git commit it was built from
-  (`-modified` if the source had uncommitted changes) and the run file.
-  The HDF5 outputs of format-3 (and format-2) runs keep the same in their attributes `version` and `git_commit`. A program built
-  from a copy without git (a rented machine) does not know its commit: build it with `ROEMER_GIT_COMMIT=<commit>`
-  set, else `git_commit` is "unknown" and `roemer run` warns when the run starts.
+The HDF5 file records it in its attributes: `run_file` is the run file as read, `version` the program's version and `git_commit` the commit it was
+built from (`-modified` if the source had uncommitted changes). A program built
+from a copy without git (a rented machine) does not know its commit: build it with `ROEMER_GIT_COMMIT=<commit>`
+set, else `git_commit` is "unknown" and `roemer run` warns when the run starts.
 
 Every file is written atomically: it is complete or absent, never half-written, so a run that's interrupted
 never leaves you a truncated file.
@@ -111,6 +59,44 @@ attribute never met the floor when it was looked at: at the start, at the end an
 A few points at a puncture are normal. Many points, or any in a spacetime without a black hole, mean that the run no longer solves the
 equations from the first time given. `roemer testbed` writes the
 same line to its provenance file.
+
+## Horizons to be careful with: the attributes `<series>_too_coarse` and `<series>_large_expansion`
+
+A `horizon` observer writes every surface it finds. Two attributes, each named after the observer's series, count the rows that need care, and the log says each
+once when it first happens:
+
+- **`horizon_too_coarse`:** the mean radius has fewer than 5 cells of the level the surface was read from. The mass can then be wrong by some per cent.
+- **`horizon_large_expansion`:** the expansion, which vanishes on a horizon, is still large on the surface: its largest value (the column `residual`) times 2 M_irr is
+  above 0.1. Do not rely on that row's mass and spin.
+
+Each holds the rule, the number of rows, the first and the last time, and the worst value with its time. To find the rows themselves, apply the rule to the columns
+`mean_radius`, `residual` and `M_irr`. An output without these attributes has no such row. [Apparent horizons](black-holes.md#apparent-horizons) says what the
+limits rest on.
+
+## <a id="waves-short-waves"></a>The spheres of Ψ₄: the attributes `<series>_rings` and `<series>_short_waves`
+
+The observers `waves` and `psi4` read Ψ₄ on spheres of n rings (`n_theta`) with 2n points each. A sphere with too few points cannot tell a short wave in the
+fields from a mode of low order: n rings take a part of order l′ for a mode of order l when l + l′ is above 2n − 1. The default is 48 rings. On fields with waves
+of 5 to 8 cells' length the modes were then wrong by less than 0.1 % of those waves; with 12 rings by up to 14 %, with 24 by up to 8 %. `roemer check` and the
+start of a run warn of an `n_theta` below 48.
+
+The [worldtube record](null-infinity.md) `cce_worldtube` is read in the same way, its metric in place of Ψ₄; 17 rings, enough for its 16 orders, were wrong by up to 12 % of the short waves there, 48 by less than 0.1 %.
+
+- **`waves_rings`, `psi4_rings`, `cce_worldtube_rings`:** the number of rings. A run begun with fewer rings by an earlier default keeps them when it resumes, and the log says so.
+- **`waves_short_waves`, `psi4_short_waves`:** on one of the observer's spheres the orders above `l_max` (above 4 for `psi4`) have more than half of the largest Ψ₄ (rms) seen there so far. The attribute holds the rule, the number
+  of rows, the first and the last time, and the largest part with its time; the log says it once. With 48 rings the modes are still read right, but look at the
+  grid: such waves often come from a level too coarse for them, or `l_max` is too small. The energy of `psi4` is that of all orders and counts them. An output without the attribute has no such row.
+
+The angular momentum J_z of `adm` is as sensitive to short waves: with its 16 rings the error on such fields was 30 to 1000 times that with 48. The mass M_ADM hardly notices them.
+
+## <a id="no-horizon"></a>Outputs without a horizon
+
+A row of `horizon` without numbers (NaN) means that none was found. That is normal before a horizon forms. Two attributes count the other cases:
+
+- **`horizon_left_box`**: the start of the search or the surface did not fit the box. A horizon may be there. The log names the level on which it is found, if there is one.
+- **`horizon_not_found`**: there was no horizon for another reason, although one had been found before or the initial data has one.
+
+The names begin with the observer's series. The log says each once, with the reason.
 
 ## The time step of a universe: the `background_error` attribute
 

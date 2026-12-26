@@ -91,6 +91,7 @@ identity key harmonic
 identity key harmonic_shift
 identity key impose_algebraic_constraints
 identity key initial_lapse
+identity key join_order
 identity key k
 identity key k0
 identity key kappa1
@@ -109,6 +110,7 @@ identity key n_phi
 identity key n_s
 identity key name
 identity key omega
+identity key outer_edge
 identity key p_cut
 identity key p_limits
 identity key periodic

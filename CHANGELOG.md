@@ -6,7 +6,80 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
-## [0.15.0] — 2026-12-XX
+### Fixed
+- **Boson and Proca stars that were wrong without an error are right now, or refused.** These are the stars listed under the known limitations of 0.15.0.
+  - *Boson stars:* where shooting cannot follow the field into its tail, the whole profile is solved at once (relaxation). That finds the solitonic stars with a thin wall (tested from `sigma0` = 0.03) and the strongly
+    self-interacting stars (tested to `lambda` = 10⁴). Every star is solved a second time with twice the step and returned only if frequency, mass and boson number agree to 10⁻⁵.
+  - *Proca stars:* the search for the frequency goes on past false solutions, and the nodes and the virial relation are checked. `frequency` below 0.814 is refused; 0.8 gave a star of frequency 0.90.
+  - *What changes:* the stars that were right are the same to the last bit. Refused now are mini stars of a central amplitude near 0.6 with the default step (use a smaller `dr`), and a step above 0.05 in the library.
+- **The tracked path of a black hole no longer runs ahead of the hole.** Each step of the coarsest level took the shift from its end at the place of its beginning, which is first order in time.
+  It now takes the mean of the shift at its start and at its end, second order (measured: 2.00, before 0.9), on the processor, on cards and on two computers alike.
+  - *How far ahead:* in steady motion by the way the hole covers in about one step of the coarsest level. In a head-on collision with a coarsest step of 0.6 that was 0.015 at t = 18 and 0.030 at t = 30. In a test with a hole of
+    momentum 0.3 and a step of 0.4 the path was 0.027 ahead of the smallest χ and is now within 0.004 of it.
+  - *What changes:* every run with punctures: `track`, what is read from it (distances, phases), where boxes that follow holes sit, and the place where the search for a horizon starts. Evolved fields and waves change
+    only through the places of the boxes. Runs of neutron, boson and Proca stars and with `formulation = "gh"` or `"sgb"` find their positions in other ways and stay the same to the last bit.
+  - *What to do with older runs:* read a path from `track` as that of about one coarsest step later. Its shape is right to that extent; repeat a run only if its paths or phases are needed more precisely than that.
+    A checkpoint of an older version resumes and goes on with the new rule from the old place.
+  - *Library:* `RefinedTree::shift_at` before a step and `RefinedTree::track_from` after it (the same for `Refined`); `track` with one state alone stays first order.
+- **A horizon read on too coarse a grid is reported with a warning.** With 2.7 cells to its radius a horizon's mass came out 0.6 to 2 % too small, and nothing said so.
+  - *While running:* the log warns once per `horizon` observer when the mean radius has fewer than 5 cells of the level it is read from, with the level, the cells and what to do; and when the surface keeps a large
+    expansion (its largest value times 2 M_irr above 0.1). The rows are written as before. The attributes `<series>_too_coarse` and `<series>_large_expansion` of the output count them, with the first, the last and the worst.
+  - *Before:* `roemer check` warns of a `horizon` observer whose `level` is too coarse for the hole's mass (an estimate).
+  - *What changes:* no value; only the new attributes. On known horizons the mass is wrong by up to 9 % with 2.7 cells, 0.05 to 0.8 % with 5.3 and at most 0.05 % with 8; the larger ones are for a spin of 0.9.
+  - *What to do with older runs:* divide `mean_radius` by the spacing of the observer's level. Below 5, read the masses with that error in mind.
+  - *Library:* `Horizon::cells`, `Horizon::scaled_expansion`, `Horizon::keeps_expansion`, and `Shared::notes` for an observer's lines in the log.
+- **Waves are read on spheres with enough points: 48 rings instead of 12.** The spheres of the observers `waves` (2 `l_max` + 4 rings) and `psi4` (12) had too few points to tell short waves in the fields
+  from the modes l = 2 to 4, and counted a part of them as waves. Nothing said so. In a head-on collision with a coarsest spacing of 2.4 the radiated energy came out as 1.037 of the published value with 12 rings, and as
+  1.012 with 48; with a spacing of 2.0 as 1.052 and 1.031, so not all of that excess came from the spheres. From 48 rings on the modes stand still.
+  - *The default:* `n_theta` is 48, or 2 `l_max` + 4 if that is more. `roemer check` and the start of a run warn of a smaller `n_theta`.
+  - *While running:* the log warns once per observer when the orders above `l_max` have more than half of the largest Ψ₄ (rms) seen on a sphere so far; the attribute `<series>_short_waves` counts such rows. `<series>_rings` says how many rings were used.
+  - *What changes:* the values of `waves` and `psi4` in every run whose file gives no `n_theta`; by how much depends on the short waves in the fields. Evolved fields do not change. With `n_theta = 12` the
+    values of `psi4` are the old ones, and with 2 `l_max` + 4 those of `waves`.
+  - *What to do with older runs:* repeat a run whose waves matter, or read the waves again if the fields were saved (a checkpoint, or 3D output of the whole box). The waves already written cannot be repaired. A checkpoint of an
+    older version resumes with the rings the run was begun with, so that its series are read in one way, and the log says so.
+  - *Not changed:* the sphere of `adm` has 16 rings. Its J_z is sensitive to short waves too; give `n_theta = 48` where that matters.
+- **The worldtube record for waves at infinity is read with 48 rings too.** The observer `cce_worldtube` read its sphere with `l_max` + 1 rings, which hold its modes but take short waves in the fields for low modes.
+  In one coarse head-on run, coefficients to l = 16 each time, `roemer cce` gave 1.066 of the published energy in l = 2 with 17 rings and 1.032 with 33 and with 49; the energy in l = 3, which must vanish, fell from 0.073 to 0.001 and 0.0001.
+  - *The default:* the new key `n_theta` is 48, or 2 (`l_max` + 1) if that is more, whatever `l_max` is. `roemer check` and the start of a run warn of a smaller one. The attribute `<series>_rings` says how many were used.
+  - *What changes:* the values in the series `cce_worldtube` and what `roemer cce` makes of them. The number of coefficients, the columns and the size of the file stay. Evolved fields do not change. `n_theta` = `l_max` + 1 gives the old values.
+  - *What to do with older runs:* repeat a run whose waves at infinity matter; a record already written cannot be repaired. A checkpoint of an older version resumes with the rings the run was begun with, and the log says so.
+- **A horizon that nearly fills its box is found at every output.** The `horizon` observer starts from a sphere 1.3 times the radius it found last (1.2 with `formulation = "gh"` and `"sgb"`). When that sphere did not
+  fit the box the row was empty (NaN) although the horizon was well inside, and so was every row after it, because no new radius was found. Nothing said why.
+  - *Now:* a start that does not fit is made smaller, down to 1.05 times the last radius. If that fails Newton's method starts from the last surface. After an empty row the next output also tries the observer's first start (`r0`).
+  - *The log gives the reason once* when nothing is found: the start does not fit, the surface left the box, shrank to nothing or did not converge. If the horizon does not fit the box it names the level on which it is
+    found; the observer's own level does not change. The attributes `<series>_left_box` and `<series>_not_found` of the output count such rows.
+  - *Before the run* `roemer check` warns when the box a `horizon` observer reads reaches less than twice the horizon's radius from the hole (0.8 of the mass, an estimate).
+  - *What changes:* only rows that were empty. Where the start fitted, every row stays the same to the last bit.
+  - *What to do with older runs:* empty rows after a horizon had been found do not mean that it was gone. If the last radius times 1.3 plus three cells is more than the box's half-width, that is the reason: repeat the run,
+    continue it from a checkpoint that was kept, or give the observer a coarser `level`.
+  - *Library:* `search_horizon`, `search_horizon_from` and `search_common_horizon` return the reason (`NoHorizon`) where `find_horizon` and the others return `None`.
+- **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
+
+### Changed
+- **Several NVIDIA cards copy directly to each other where they can** (NVLink, or a PCIe path the driver allows). Until now every copy between two cards went through the processor's memory. The values are the same.
+
+### Added
+- `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.
+- **`[evolution] outer_edge` chooses the condition at the outer edge of an open box.** `"interior-rate"`, the default, is the condition of every release so far: Sommerfeld's with the interior's own rate of change added.
+  `"sommerfeld"` is Sommerfeld's condition alone. With the default the lapse near the edge can drift in long runs; which of the two is better for black holes is not known.
+  - *Where:* black holes, boson and Proca stars and stars of fluid, on the processor and on cards, several and in two computers too (on cards tested in emulation only). Refused by name in periodic boxes, with `cowling = true` and
+    with `formulation = "gh"` and `"sgb"`.
+  - *Checkpoints:* a run file without the key keeps its identity. A checkpoint does not resume with the other value; a branch may change it.
+  - *Library:* `EvolutionSpec::outer_edge` and `z4c_grid::OuterEdge`.
+- **`[evolution] join_order` chooses how a refinement box takes its edge from the next coarser level.** 4, the default, interpolates in space through 4 points per axis, as every release so far; 6 through 6 points, which is
+  exact for degree 5 in the place of 3. An option to experiment with: whether it improves a black-hole run is not known.
+  - *Where:* black holes, boson and Proca stars with two levels or more, on the processor and on cards, several and in two computers too (on cards tested in emulation only). Refused by name for stars of fluid, with one level
+    and with `formulation = "gh"` and `"sgb"`.
+  - *Room:* with 6 a box must lie at least 5 cells of its parent inside its parent's faces, with 4 it is 4 cells. A box without that room is refused before the first step.
+  - *Checkpoints:* a run file without the key keeps its identity. A checkpoint does not resume with the other value; a branch may change it.
+  - *Library:* `EvolutionSpec::join_order`, `mesh::join::JoinOrder` and `RefinedTree::set_join_order`.
+- **`tools/fuka-export` writes a single black hole of FUKA 3.0** at points outside its excision sphere; points inside get a flag and no value. The export of a binary of neutron stars is
+  the same to the bit.
+- **A run can start from a single black hole of FUKA 3.0:** `[initial_data] kind = "fuka_hole"`, with `roemer fuka-points` and `fuka-export` as for binaries. FUKA has no data inside the horizon. Nothing is cut out of the grid: the
+  inside is filled with a polynomial that continues the data and their first six radial derivatives (`filling_order`), regular at the centre and the same for every grid. It is tested with values made from known solutions, on the
+  processor and an emulated card, and with FUKA's own data for a hole of spin 0.84 on an AMD card (`verification/fuka-hole`): the spin stays within 0.033 % for 98 M.
+
+## [0.15.0] — 2026-12-25
 
 **One run on two computers, and repairs.** A run with black holes can use the graphics cards of two computers joined by a network cable, with the results of one card to the last bit. That was measured on
 one RTX 4090 and one RX 9070 XT; several cards in one computer have so far been tested in emulation only. Ψ₄ at a finite radius was too large and is mended. Faults that gave a wrong
@@ -21,6 +94,7 @@ result without a word are mended, refused or warned of. The Rust library shows w
 - *Rust programs:* anything outside the documented modules needs the feature `internals`.
 
 ### Breaking: results and run files
+- **Breaking: the features `pump` and `light` and their run files are gone.**
 - **Breaking: Ψ₄ is taken with angular vectors of unit length in the grid's metric.** They had unit length in the flat metric, so Ψ₄ on a sphere of radius r
   around mass M was too large by (1 + M/2r)⁴: 6.8 % at r = 30M, 4.1 % at 50M, 2.0 % at 100M, and the energy through one sphere by twice as much. θ̂ and φ̂ now come
   from Gram–Schmidt with the grid's metric (Brügmann et al. 2008), in one function for the processor and the GPU. Against an exact wave on a Schwarzschild hole the factor is gone
@@ -30,11 +104,17 @@ result without a word are mended, refused or warned of. The Rust library shows w
   - *The correction of old outputs is approximate.* It divides by (1 + M/2r)⁴ and takes the areal radius as r (1 + M/2r)²; both hold in isotropic coordinates. In the gauge of an evolved binary the angular metric on the sphere
     is smaller: 1.066 to 1.055 at r = 30, where the formula has 1.069 (M = 1.01), and 1.038 at r = 50, where it has 1.041. A corrected Ψ₄ is therefore too small, by 0.3 to 1.3 % at r = 30 and 0.3 % at r = 50, and an energy made from it by
     twice as much; in the energies of `roemer waves` the areal radius, too large by half as much, takes back half. **A polynomial to infinity errs the other way and by more:** for the binary of the release integration test (r = 30, 40, 50, order 1) the corrected old file
-    gives 2.3 % more energy and 1.9 % more angular momentum than the run made with 0.15. Outputs of 0.15 use the grid's own metric for the vectors; their areal radius is still the formula's (0.1 to 0.7 % too large at r = 30, 0.15 % at r = 50).
+    gives 2.3 % more energy and 1.9 % more angular momentum than the run made with 0.15. Outputs of 0.15 use the grid's own metric for the vectors; their areal radius is still the formula's (0.1 to 0.7 % too large at r = 30, 0.15 % at r = 50),
+    which makes the extrapolated energy of that binary 1.2 % and its angular momentum 1.0 % too small.
   - *Library:* `psi4_from_eb`, `electric_part`, `sample_psi4` and `waveforms::analyse` take one more argument.
   - *Saved values of the regression tests recorded anew* (a regression test repeats a saved run and must give exactly the same numbers; it shows that nothing has changed, not that the result is correct; old → new; from the formula, which was evaluated after the new values were known). `bl_single`, whose spheres also moved (next entry; both numbers at the new radii): waves at r = 2 −2.3656e-4 → −9.6789e-5 (−9.690e-5);
     ψ₄ (2,2) at r = 2.4 1.02082e-4 → 4.7886e-5 (4.788e-5); E_rad 1.7435e-9 → 3.8106e-10 (3.836e-10).
-  - *References of the release integration test:* TO FILL. Predicted before any run: `r1` E_rad 0.034142 → 0.034341, J_z_rad 0.24593 → 0.24590; `headon` E_rad_r10 1.5941e-4 → 1.0790e-4.
+  - *References of the release integration test* (old → new; in brackets the value predicted before any run): `r1` E_rad 0.034142 → 0.033572 (0.034341), J_z_rad 0.24593 → 0.24139 (0.24590);
+    `headon` E_rad_r10 1.5941e-4 → 1.1330e-4 (1.0790e-4). **All three lie outside their predictions** (0.2, 0.2 and 3 % allowed). The predictions took the metric on the spheres from the formula
+    for one hole at rest in isotropic coordinates; around moving holes its angular part is smaller. The spacetime is unchanged. `headon`: the check fixed before the run missed (2.45 % away, 1 % allowed; its
+    formula held only for a metric that stands still); a blind check with another collision, its prediction committed before the run, confirmed the cause (0.83 %, 1 % allowed).
+    `r1`: the old record with the measured metric gives both new values within 0.2 %; this was not blind. The new values of `r1` still carry an error of about 1 % from the areal radius (above).
+    Calculations: `benchmarks/regression/headon_energy` and `r1_energy`.
 - **Breaking: spheres must keep a distance from the face of their box.** The spheres of `waves` and `psi4` must lie at least 6 cells inside the coarsest level, that of `adm` 4 cells; a run file (format 3) with a
   sphere farther out is refused, and the default radii keep the distance. A format-2 file and `Simulation` still run, and the log says it. Inside, `waves` takes each sphere on the finest box with 6 cells to spare instead of 3.
   Ψ₄ is computed up to 5 points from a box's face and is zero beyond, and the interpolation mixed in these zeros: on an exact wave the (2,0) mode was 3 to 9 % too small at 4 cells and up to 27 % at 3, with a false (4,0) mode. From 6
@@ -113,6 +193,8 @@ result without a word are mended, refused or warned of. The Rust library shows w
   parts of a source outside the bins of `RadiationIntegral` (`outside_bins`). `roemer check` prints what the run's log says before the first step.
 - **Names of columns that an output cannot give back** (with a comma or a slash, empty, or there twice) are refused before a run's first step. Such a file was
   written, and could not be read.
+- **Measurements whose last digits depended on the number of threads** and, from one run to the next, on which thread was free: `maxwell::em_constraints`, `linear::divergence_l2`, `lorenz_constraint_l2` and `em_energy`, `Z4cGrid::killing_defect_storage`. They now add in a fixed order and give the same bits on any number of threads. Their last digits may differ from earlier values; no evolution
+  uses them. A test reads the sources for new sums of this kind.
 
 ### Added: one run on several cards and on two computers
 - **One run on several graphics cards, also on those of two computers.** `[device] gpus = 2` (or `roemer run --gpus`) cuts the boxes of a run into blocks and shares
@@ -227,17 +309,25 @@ result without a word are mended, refused or warned of. The Rust library shows w
     line of the series `noether` of the two runs. The stars of the run files in `benchmarks/` (`sigma0` = 0.2) are right. The guide: [Boson stars](docs/guide/src/boson-stars.md), [Proca stars](docs/guide/src/proca-stars.md).
 - **What failed in 0.14 still counts as failed, but for the collapsing Gowdy test (above).** Noise on flat space meets its old marks with
   `impose_algebraic_constraints`, which is off by default; without the option the check still fails (`verification/new-checks-0.15/README.md`).
-  - *A star in equilibrium drifts:* its central density changes by up to 4.3 % in 4.9 ms (3 % allowed). *An unstable star that migrates* stays failed in a second judgement on refined grids:
+  - *A star in equilibrium drifts:* its central density changes by up to 4.3 % in 4.9 ms (3 % allowed). **Its two causes are now shown, and not repaired:** the outer boundary lets the lapse drift, and the default
+    reconstruction (MC) makes an entropy error that swells the star. At spacing 0.375 and t = 900 the density has fallen by 3.28 %, with another boundary condition by 2.53 %, with both corrected in a trial by 0.49 %: 15 % is left, at most 20 % was allowed.
+    At t = 400 the same rule was missed for the density (34 % of its fall removed). A repair is planned for 0.16 ([the numbers](https://github.com/ncnielsen/roemer/blob/c0782fd4/verification/soft-checks/star_drift/README.md)).
+  - *An unstable star that migrates* stays failed in a second judgement on refined grids:
     the times between its bounces now agree, the heights are too low (0.36, 0.23, 0.20 and 0.18 of the initial density, where 0.42, 0.31, 0.26 and 0.23 ± 0.03 are allowed), and they still change with the grid.
   - *The binary neutron-star merger* misses its merger time and frequency, and the times at three resolutions do not converge. *The magnetised merger* fails the merger time and the growth of the magnetic energy; do not rely on either.
   - *Waves extrapolated to infinity with the polynomial* from spheres at r ≤ 50M: expect about 5 % error in the energy and 10 % in the angular momentum. With about 13 samples per period the default, order 2, also spoils the waveform: use `--order 1`. The formula for one sphere (above) and `roemer cce` do better.
-  - *The magnetised star at rest* loses magnetic energy that does not shrink with the spacing as the check asks.
+  - *The waveform at null infinity beside SpECTRE's,* a new comparison on the same recorded spheres of a binary, **failed**, because both spheres were asked for. From r = 50 the two agree in the default settings (strain within 5.4·10⁻⁴ of its largest value, 10⁻³ allowed).
+    From r = 30 they do not, and there SpECTRE's own two resolutions differ more than ours. For a strain good to 10⁻³ take the outer sphere ([the numbers](https://github.com/ncnielsen/roemer/blob/1ab53372/verification/side-by-side/waves-at-infinity/README.md)).
+  - *The magnetised star at rest* loses magnetic energy that does not shrink with the spacing as the check asks. *A second star,* of 1.755 solar masses, failed a blind check with this version, for another reason: the scheme's own loss shrinks at order 3.17 (at least 1.5 asked), but outside the star
+    there is up to 1.5 % of the magnetic energy, where 0.01 % is allowed (`verification/frontier-bns/results/magnetised_star/PLAN_blind.md`; the outer boundary, below).
   - *Head-on collision of two black holes* (Sperhake et al. 2011), still running when 0.14 was released: **failed** on 24 December 2026. From rest at 12.74M the holes radiate 5.83 × 10⁻⁴ M, 8.2 % more than published (3 % allowed); a coarser run gives 7.8 % more. The runs were made with 0.13.0.
-    **The cause is not known.** The value at infinity depends strongly on the spheres (three of the five give 15 to 16 % too much), and the final hole's mass falls by 1.2 % and rises again, though a horizon may not shrink. The repair of Ψ₄ above does not explain it: corrected by the formula the old waves give 8.2 % again
+    **The cause is not known.** The value at infinity depends strongly on the spheres (three of the five give 15 to 16 % too much), and the final hole's mass falls by 1.2 % and rises again, though a horizon may not shrink [corrected on 25 December 2026: the mass was read from a horizon with only 2.7 grid cells to its radius, where a hole of known mass is found wrongly or not at all; it says nothing about the evolution]. The repair of Ψ₄ above explains part of it [corrected on 25 December 2026: this entry said that it explains nothing, because the formula gives 8.2 % again. The same run repeated with 0.15 gives 5.2 % more; the formula over-corrects on near spheres]
     (`verification/soft-checks/README.md`).
   - *Boson-star collisions* are not compared with the paper, whose resolution needs about 150 GB.
-  - *The tests in empty space* that failed (noise on flat space without the option above; gauge waves in the puncture gauge and the expanding Gowdy spacetime, which failed again in new runs) and the printed digits of boson and Proca stars: the guide, [Standard benchmarks](docs/guide/src/benchmarks.md).
-- **The outer boundary makes a spurious magnetic field in magnetised runs,** with the default of `[fluid] a_outer` and with `"fixed"`; the new `"gradient"` does not make it, but has not yet run on a real card or in a binary, and is off by default. Keep the matter and its field well inside the box, with the boundary farther away than light travels during the run if you can.
+  - *The tests in empty space* that failed (noise on flat space without the option above; gauge waves in the puncture gauge, whose strong wave collapses in the Einstein Toolkit too, and the expanding Gowdy spacetime, which failed again in new runs) and the printed digits of boson and Proca stars: the guide, [Standard benchmarks](docs/guide/src/benchmarks.md).
+- **The outer boundary makes a spurious magnetic field in magnetised runs,** with the default of `[fluid] a_outer` and with `"fixed"`; the new `"gradient"` does not make it, but has run on real cards only in a short test and not in a binary, and is off by default.
+  **The run says nothing about it.** A star of 1.755 solar masses, tried blind with this version (spacing 0.25, boundary 1.17 stellar radii from the centre), ended at t = 560 without a message and with a magnetic field in the outermost cells of the grid that held
+  1.5 % of the star's magnetic energy and was still growing; at spacing 0.20 it was 0.006 %. This boundary is the likely cause; it is not shown for this star. Look at the field at the edge yourself ([Magnetic fields](docs/guide/src/magnetic-fields.md#keep-the-outer-boundary-far-away)). Keep the matter and its field well inside the box, with the boundary farther away than light travels during the run if you can.
 - **A black hole that is resolved too coarsely can start to move by itself.** Use at least 10 cells of the finest spacing per mass, better 12, and look at the track of a hole that should be at rest. There is now a warning, and an option that weakens the
   drive (`dissipation_weight`); the cause is not removed.
 - **A star loses rest mass where thin matter is reset to the atmosphere** (D at or below `threshold` × `rho_atm`). A star at rest at spacing 0.5 loses 0.01 % by t = 100 with the defaults, 0.1 % with WENO-Z, and 1.5 to 6.4 % with `rho_atm = 1e-8`; an unstable star that throws
@@ -251,7 +341,8 @@ result without a word are mended, refused or warned of. The Rust library shows w
 - **Hyperboloidal slices and the FLRW exterior of cosmology are experimental.** Cosmology has no refined grids, no dust and no branching from a checkpoint.
 - **RAM expansion** in run files is for stars on refined grids only. **Refinement boxes do not follow Proca stars.** `[checkpoint] keep_last` is not available for generalized harmonic and scalar–Gauss–Bonnet run files, and the Python module
   cannot run those. **A fast, compact star crossing a box's edge can still stop the run**; try `[fluid] prolongation = "minmod"`.
-- **What ran on a real card with this version:** TO FILL (RTX 4090: GPU suite with the ignored tests, regression tests, run files on both devices, release integration test; RX 9070 XT: all GPU tests; both computers: `benchmarks/release_records/0.15.0.json`).
+- **What ran on a real card with this version:** on an RTX 4090, at git a94cb007: the GPU suite with its ignored tests (265 passed, one of them, a measurement of speed, in its repeat on a quiet computer), the regression tests (23), whole run files on both devices (6), the card tests of the algebraic constraints, the floor of χ and the dissipation weight (32) and the release integration test (37 quantities within tolerance); log
+  `benchmarks/regression/logs/release_0.15.0.log`. On an RX 9070 XT, at git fadc0a1d: 377 GPU tests, all passed. On both computers in one run: a black-hole run whose boxes move and merge (git def868be, 10 coarse steps), 0 values differ from the RTX 4090 alone. The whole record: `benchmarks/release_records/0.15.0.json`.
 
 ## [0.14.0] — 2026-12-23
 
@@ -644,6 +735,9 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
   limitations a user must know before running); comparisons with papers are a status line and a link to the matching page of
   [Verification](https://numericalsolution.com/verification.html). "Bit for bit" is called "computationally equivalent" (identical to the
   last bit).
+- Documentation: "studies" are now "research projects"
+  ([Research](https://numericalsolution.com/research.html)) and "reproductions" (of published papers, under Verification), in the READMEs,
+  the guide and the crates' documentation, descriptions and messages.
 
 ### Fixed
 - **The slow drift of the even-l, m = 0 strain of `roemer cce` at r = 30, and a memory too small.** At l_max 16 the characteristic evolution
@@ -916,7 +1010,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 ### Changed
 - `roemer` without arguments lists `waves`, `cce` and `cce memory` (experimental) with their options.
 - The program's messages and the API documentation describe the software as it is, without release history or plan
-  references. The meaning and the kinds of all errors are unchanged.
+  references. A run file of format 0 is refused with a message that says so. The meaning and the kinds of all errors are unchanged.
 - The documentation of `spacetime::testbeds` lists the shifted gauge wave and the Gowdy waves among the testbeds it
   runs.
 
@@ -1119,7 +1213,7 @@ Still there, deprecated since 0.10: `z4c::Scheme`, `hydro::fluid::GammaLaw`, `ru
 
 ## [0.10.0] — 2026-12-20
 
-Magnetic fields, neutrinos, tabulated nuclear equations of state, FUKA initial data, boson and Proca stars. Inside, one run loop, one
+Magnetic fields, neutrinos, tabulated nuclear equations of state, FUKA initial data, and boson and Proca stars. Inside, one run loop, one
 checkpoint format, a registry of run-file pieces, one error type and a library grouped into modules. The new physics
 modules have convergence tests on problems with known answers (guide, *What the tests guarantee*).
 
@@ -1264,8 +1358,10 @@ changed, so some fluid runs give different numbers (see Migrating from 0.9).
   are gone (`CpuZ4c::new` takes the gauge with the default damping, `CpuZ4c::from_params` every parameter). Build
   parameters with `Z4cParams::default().with_formulation(..).with_damping(κ₁, κ₂).with_lapse(..).with_shift(..)`.
   `testbeds::TestbedRun::scheme` is `formulation`, and `TestbedGauge::gauge(test)` gives the test's `Gauge`.
-  Run files keep their keys and parse to the
-  same numerics. The `Debug` form of
+  `runfile::GaugeSpec` has a new public field, `unused_eta` (an `eta` given with a harmonic or frozen shift, kept for
+  the checkpoint identities). Run files keep their keys and parse to the
+  same numerics; the checkpoint identities (v1 and v2) are byte for byte as before (recorded for
+  every repository run file and every gauge combination, `solver/tests/identity_v2_golden.rs`). The `Debug` form of
   `Z4cParams` is the new structure; no identity uses it any longer.
 - **One `FluidOptions` for every fluid** (interface cleanup B7): the constructor ladders `new`/`with_scheme`/
   `with_atmosphere` (up to nine positional arguments) are one constructor per fluid taking
@@ -1395,6 +1491,7 @@ changed, so some fluid runs give different numbers (see Migrating from 0.9).
   NRCKFT01, Simulation v3) still resume (identity version 1, through `checkpoint::legacy`, for the 0.10 series); the
   first resume keeps the old file as `<name>.ckpt.v09`, because 0.9 cannot read the new format. Code
   that read the old files directly must change.
+- **Removed: run files of format 0** (an older `key = value` form); they are no longer read.
 
 ### Migrating from 0.9
 - **Run files:** nothing has to change. Format-2 files are read as before; `roemer upgrade FILE...` rewrites them in
@@ -1603,7 +1700,7 @@ this release. Details: `studies/frontier-bns/README.md`.
   observer are unchanged bit for bit.
 - Vacuum runs on refinement boxes share the last horizon each `horizon` observer found (`Shared::horizon_r`,
   `Shared::horizon_centre`) with the other observers (not stored in checkpoints; the output is unchanged).
-- Electromagnetic fields on the refinement tree: boxes created during a run (moved, merged, regridded, or restored from a checkpoint's
+- Electromagnetic fields on the refinement tree (library): boxes created during a run (moved, merged, regridded, or restored from a checkpoint's
   layout) keep the run's matter (`Z4cGrid::empty_box`, `Z4cGrid::empty_like_with`); `RefinedTree::puncture_layout_with`
   and `RefinedTree::layout_with_matter` build layouts whose boxes carry a matter model such as `Maxwell`, and
   `RefinedTree::fill_em` sets E and B in every box. On the GPU, `GpuZ4c::for_grid` builds a box with its grid's
@@ -1648,6 +1745,13 @@ this release. Details: `studies/frontier-bns/README.md`.
   runs, NRCKFL01 of one-level stars, NRCKFT01 of refined fluid runs, the version-3 checkpoints of `Simulation`) into
   the 0.10 container, the control state that 0.9 kept in output attributes (`excision_radius`,
   `horizon_centres`, `branch_t0`) lifted into sections and the clock.
+- Tests that hold today's results fixed while 0.10 replaces the run loops: a golden corpus of 14 short runs (every
+  system, refinement, horizons, excision, tracers, a branch, a failure snapshot), each digested
+  over every value's bits and recorded (`solver/tests/golden_runs.rs`; the emulated-GPU twin
+  `gpu/tests/golden_gpu.rs`), and fixture checkpoints written by
+  0.9.2's loops (NRCKPT05, NRCKFL01, NRCKFT01 with horizon, excision and tracers, a branch's, Simulation v3), each
+  resumed to the straight run's digest. The fixtures and the corpus stay in the repository (not in the published
+  crates).
 - One run loop for every system (0.10 step 1, phase 2; module `run`): `run::drive` steps every run through one
   sequence (checkpoint decision, GPU synchronisation, checkpoint, observers, controllers, progress, finiteness check,
   output, step), with the traits `run::System` (what is evolved: `SingleGrid` behind the library's `Simulation`,
@@ -1893,6 +1997,7 @@ this release. Details: `studies/frontier-bns/README.md`.
   `FukaInfo::version`; `fuka::N_SCALARS` is 27. Test: `fuka::tests::fuka_origin_follows_the_exporter_version`. The
   frontier study's data recipe builds and runs FUKA 3.0 by default (`FUKA_VERSION` in `env.sh`; 2.4.5 with
   `FUKA_VERSION=2`).
+- New `maxwell::em_constraints_where` (the ball's points a predicate keeps; `em_constraints` is unchanged).
 - The `timing` attribute of vacuum runs counts the regridding time once (0.9 added it twice).
 - Vacuum runs on the GPU: per-step observers that need all boxes (`Need::All`, also what two per-step observers on
   different levels combine to) now get every box copied back at every step; before, only a single level's request
@@ -2274,12 +2379,17 @@ Neutron-star mergers: fluids on refined grids on the processor and the GPU, high
   the program's home and still the facade of `numerical-relativity` (`pub use numerical_relativity::*`); the
   program's library moved from `nr_run::…` to `roemer::cli::…` (`main_with`, `builtin_extensions`, `run_format_2`,
   `GIT_COMMIT`), behind the default feature `cli` (`default-features = false`: the bare library facade, without
-  the GPU crate). Extensions (formerly study plugins, see below): `cargo install roemer`; the list of extension
+  the GPU crate). Extensions (formerly study plugins, see below) are cargo features; the list of extension
   features is now `[package.metadata.roemer] extensions`. The crate `nr-run` is retired, with no alias.
 - **Breaking:** study plugins are now extensions: trait `Extension`, command `roemer extensions`, metadata key
   `extensions`, Python `extensions()` (user decision D20). An extension adds to Roemer without changing Roemer (a
   study's experiment, new physics, initial-data importers, observers, private research code), and it is compiled
-  in through a cargo feature, not loaded at run time. The guide chapter is now "Extending the software: extensions" (extensions.html; plugins.html
+  in through a cargo feature, not loaded at run time. In detail: `numerical_relativity::plugin::StudyPlugin` is now
+  `numerical_relativity::extension::Extension` (same methods, same meaning; `Prepared` moved with it),
+  `roemer::cli::builtin_plugins` is now `builtin_extensions` and `main_with(args, extensions)` takes the list as
+  before, `roemer plugins` is now `roemer extensions`, `[package.metadata.roemer] plugins` is now `extensions`
+  (test `extension_features`), and Python's `nr.plugins()` is now
+  `nr.extensions()`. The guide chapter is now "Extending the software: extensions" (extensions.html; plugins.html
   redirects). No aliases; behaviour and results are unchanged.
 - **Breaking:** the run farm nr-farm is now part of the program as `roemer cluster …` (the name looks ahead to one
   run across machines; a cluster can simply be the machines one owns, joined over SSH), each command the same
@@ -2449,7 +2559,22 @@ Z4c's 213.6: the formulation does not explain the ~7 M to the paper (roadmap 2g-
 
 ## [0.8.0] — 2026-12-14
 
+Adaptive refinement and general initial data: mesh refinement that follows an error criterion and tags set by users
+and matter models, initial data in the extended conformal thin-sandwich formulation for black holes and stars, the
+constraint solve for electromagnetic initial data on the GPU (18 times faster), verification of farm runs by duplicates on
+different machines, and the Python interface's first regular release on PyPI. The copyright holder is now named as
+Numerical Solution ApS.
+
 ### Added
+- The initial-data (CTT) solve on the GPU (roadmap 3w-b): electromagnetic initial data
+  can be solved on the GPU, minutes instead of 30–60 minutes on large grids, with the same result
+  bit for bit. The conjugate-gradient iterations of its Poisson solves run on the card (`numerical-relativity-gpu`:
+  module `poisson`, `GpuPoisson`, `poisson::solve_with_momentum`; kernels in `poisson.cu`); the set-up around
+  them stays the processor's code (`poisson::DirichletSystem`, `free_space_boundary`,
+  `initial_data::solve_with_momentum_using`). `NR_CTT_ON_CPU` keeps the solve on the processor; if the GPU solve
+  fails the run falls back to the processor. Initial data prepared ahead (3w-a) stay on the processor. Tests GP15
+  (Poisson), GP16 and GP17 (CTT, n = 65 and 129) and GP18 (a grid with electromagnetic pulses) compare every value with the
+  processor's. Run files, checkpoints and output formats are unchanged.
 - Adaptive mesh refinement (roadmap 3d) with tags set by users and matter models (7f):
   `RefinedTree::regrid` (module `refinement_tree::adaptive`) rebuilds the boxes of the finer levels from an error
   indicator, the undivided centred first or second difference of χ or the lapse (`Criterion`), and from tags of
@@ -2575,7 +2700,6 @@ difference that resolution, box size, constraint damping and the initial data do
   `initial_data::solve_with_momentum` take a `PoissonMethod` as their last argument.
 - Bowen–York puncture data (format-2 run files) are solved with multigrid-preconditioned CG instead of plain CG.
   The solution changes only at the solver tolerance (about 1e-13 relative); format-2 results change at that level.
-
 - Moving boxes on the GPU (roadmap 3v-e): when a refinement box shifts to follow its puncture,
   `GpuRefinedTree::follow` moves its data on the device (new kernel `rf_shift`: kept points copied, the new layers
   interpolated from the parent exactly as `RefinedTree::shift_box`), and the processor tree gets only the new box
@@ -2623,9 +2747,14 @@ difference that resolution, box size, constraint damping and the initial data do
 
 ## [0.6.0] — 2026-12-13
 
-Orbiting black-hole binaries: one chain of refinement boxes per black hole, followed and merged on the GPU; every Ψ₄ mode with extrapolation to infinity and the strain; horizon spin with an approximate Killing vector and horizon multipoles. The R1 binary of Brügmann et al. 2008 runs through merger and ringdown at three resolutions and leaves a black hole of mass 0.9515 and spin 0.6875 (catalogue: 0.9516 and 0.6864). Fixed: Bowen–York initial data on refinement boxes depended on the box sizes. Also study plugins, the next run's initial data prepared while the GPU evolves, a time-per-phase report, and a policy for run-file formats.
+Orbiting black-hole binaries: one chain of refinement boxes per black hole, followed and merged on the GPU; every Ψ₄ mode with extrapolation to infinity and the strain; horizon spin with an approximate Killing vector and horizon multipoles. The R1 binary of Brügmann et al. 2008 runs through merger and ringdown at three resolutions and leaves a black hole of mass 0.9515 and spin 0.6875 (catalogue: 0.9516 and 0.6864). Fixed: Bowen–York initial data on refinement boxes depended on the box sizes. Also study plugins (a study's own run files as an optional plugin of `nr-run`), the next run's initial data prepared while the GPU evolves, a time-per-phase report, and a policy for run-file formats.
 
 ### Added
+- `nr-run run` with several files prepares the next file's initial data on the processor while the GPU evolves
+  the current one (one file ahead; roadmap 3w-a): a long solve no longer
+  leaves the GPU idle. Results are unchanged (a test requires the same bytes as one file after another);
+  `--prepare-ahead auto|always|never` (default `auto`: only beside GPU runs). Study plugins opt in with the new,
+  optional `StudyPlugin` methods `evolves_on_gpu`, `prepare` and `run_prepared`.
 - Horizon spin with an approximate Killing vector and horizon multipoles (`horizon::horizon_akv`): the AKV
   minimises the Killing norm over divergence-free fields φ = ε·Dζ (Cook & Whiting 2007), the surface's 2D
   curvature by the Gauss equation from the interpolated 3-metric, 3-Ricci and the analytic surface; the mass and
@@ -2637,8 +2766,7 @@ Orbiting black-hole binaries: one chain of refinement boxes per black hole, foll
   conversion to `nr-run`. `nr-run` is also a library (`nr_run::main_with(args, plugins)`), so a program with one's
   own study is a few lines; `nr-run plugins` lists those built in. A test builds `nr-run` with every plugin feature, so a plugin that is off
   by default cannot stop compiling unnoticed.
-- Run-file format policy (guide, "Format versions"): format 1 is frozen, kept for
-  reproducing the study; future formats upgrade older files in memory, step by step; a test checks that every
+- Run-file format policy (guide, "Format versions"): format 1 is frozen; future formats upgrade older files in memory, step by step; a test checks that every
   run file in the repository parses.
 - Several refinement boxes per level (`refinement_tree::RefinedTree`, on the GPU `GpuRefinedTree`): in run files
   `[grid] chains_from = k` (levels k.. hold one box per puncture, each following its puncture) and
@@ -2670,6 +2798,8 @@ Orbiting black-hole binaries: one chain of refinement boxes per black hole, foll
   interval are unchanged.
 
 ### Changed
+- `nr-run` reads format-1 run files only with a cargo feature. Format-2 run files are unaffected. The guide's first
+  run is now a neutron star in a format-2 run file.
 
 ## [0.5.0] — 2026-12-13
 
@@ -2842,6 +2972,7 @@ Standard benchmarks with CCZ4 as an option next to Z4c, black holes (punctures, 
 ### Changed
 - **Breaking:** `Z4cParams` has new fields `harmonic_shift`, `driver_unit` and `scheme`; `Shift` a new
   variant `Harmonic`.
+- Repository layout: package benchmarks in `benchmarks/`.
 
 ## [0.1.0] — 2026-12-11
 
@@ -2863,6 +2994,7 @@ The first release, published on crates.io.
 - `jacobian_fd4` (4th-order finite-difference Jacobian) in the tensor crate.
 - `LICENSE`, `LICENSE-MIT` and `LICENSE-APACHE`: dual licence MIT OR Apache-2.0.
 - `README.md`, `CITATION.cff`, this changelog.
+- Out-of-core GPU evolution, Komar angular momentum and its Killing-defect term.
 
 ### Changed
 - Checkpoints (version 3) are removed only after the results are written.

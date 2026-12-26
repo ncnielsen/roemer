@@ -6,6 +6,8 @@
 mod between;
 mod damping;
 mod dissipation_weight;
+mod join_order;
+mod outer_edge;
 
 use super::cuts::Cuts;
 use super::*;
@@ -484,6 +486,26 @@ pub(super) fn moving_and_merging_boxes_match_one_card_whole_matrix() {
     }
 }
 
+/// The numbers of cards for the tests on one to four: all, or the one in `NR_ON_CARDS`, so that several processes can share the work (each
+/// compiles its kernels anew).
+pub(crate) fn one_to_four() -> std::ops::RangeInclusive<usize> {
+    std::env::var("NR_ON_CARDS").ok().map_or(1..=4, |k| k.parse().map(|k| k..=k).expect("NR_ON_CARDS: a number of cards"))
+}
+
+/// W1 of `benchmarks/runs/several_cards/PLAN.md`: two chains whose boxes move and merge, on 1, 2, 3 and 4 cards, with small blocks and
+/// with the chosen cuts.
+#[test]
+#[ignore = "for a computer with four cards; in emulation some minutes"]
+fn boxes_of_black_holes_on_one_to_four_cards() {
+    for k in one_to_four() {
+        for (options, how) in [(SMALL, "small blocks"), (Options { pieces: Some(true), ..SMALL }, "small blocks in pieces"), (Options::default(), "the chosen cuts")] {
+            if let Some(f) = follows(&format!("W1, {how}"), 4.0, k, options, 6, approach(4.0)) {
+                assert!(f.on_cards >= 1 && f.with_merges == 1, "{f:?}");
+            }
+        }
+    }
+}
+
 /// GM7 (S4-b): adaptive refinement, as GR7: boxes appear, move, split and merge round moving tags.
 #[test]
 #[ignore = "about 10 minutes of one processor thread in emulation; run it before a merge"]
@@ -626,7 +648,7 @@ fn unequal_cards_match_one_card() {
 #[test]
 fn inner_pieces_need_no_other_card() {
     use layout::{BoxAt, LevelPlan};
-    let boxes = |n: usize, count: usize| (0..count).map(|_| BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 }).collect::<Vec<_>>();
+    let boxes = |n: usize, count: usize| (0..count).map(|_| BoxAt { join: Default::default(), n, h: 0.1, origin: [0.0; 3], parent: 0 }).collect::<Vec<_>>();
     for (n, count, block_points, cards, a) in [(97, 1, None, 2, 0), (97, 1, None, 4, 0), (45, 2, None, 4, 0), (33, 1, Some(8), 3, 2), (41, 2, Some(12), 4, 2), (25, 1, Some(8), 2, 1)] {
         for refined in [false, true] {
             let options = Options { block_points, assign: ASSIGNMENTS[a].1, pieces: Some(true) };
@@ -673,7 +695,7 @@ fn inner_pieces_need_no_other_card() {
 fn kept_points_are_bricks() {
     use super::{bricks::{kept, Bricks}, layout::*};
     for (n, target, cells) in [(97, 48, [1, 0, 0]), (97, 32, [-1, 1, 1]), (45, 8, [3, -2, 0]), (17, 8, [9, 0, 0])] {
-        let plan = LevelPlan::new(vec![BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 }], false, &Options { block_points: Some(target), ..SMALL }, &machine::Machine::of_saved(22, 3));
+        let plan = LevelPlan::new(vec![BoxAt { join: Default::default(), n, h: 0.1, origin: [0.0; 3], parent: 0 }], false, &Options { block_points: Some(target), ..SMALL }, &machine::Machine::of_saved(22, 3));
         let (mut points, mut crossing, mut all) = (0, 0, Vec::new());
         for (b, s) in plan.spots.iter().enumerate() {
             let bricks = kept(&plan, b, cells);
@@ -718,7 +740,7 @@ pub(super) fn r1(merged: bool) -> RefinedTree {
 
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 fn plans(t: &RefinedTree, block_points: Option<usize>, cards: usize) -> Vec<layout::LevelPlan> {
-    let level = |l: &Vec<numerical_relativity::mesh::refinement_tree::Node>| l.iter().map(|b| layout::BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
+    let level = |l: &Vec<numerical_relativity::mesh::refinement_tree::Node>| l.iter().map(|b| layout::BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
     let boxes: Vec<Vec<layout::BoxAt>> = t.levels.iter().map(level).collect();
     planner::plan(&boxes, &Options { block_points, ..Options::default() }, &machine::Machine::of_saved(22, cards), t.levels[0][0].grid.radpower().is_some()).unwrap().levels
 }

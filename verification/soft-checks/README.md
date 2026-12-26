@@ -35,10 +35,11 @@ The first judgement stays: failed.
 | 5c mean change over 3.5–4.9 ms, spacing 0.375 | ≤ 0.77 % | 2.1 %, outside | **3.1 %, outside** | 0.5–1 %: wrong |
 
 The boundary caused the early disturbance and most of the growing oscillation: in the larger box its half range stays at about 1.0–1.3 %. What remains is a steady drift: from 2 ms on ρ_c sinks faster and faster (mean −0.6 % at 2 ms, −1.6 % at 3 ms,
-−3.5 % at 4.5 ms) while the central lapse rises (+3 %, +6 %, +9 %); the rest mass changes by 0.04 % only. Font et al.'s star at spacing 0.43 drifts by 1.1 %, upwards. **Two causes are likely**, from
-runs at spacing 0.5 made afterwards; nothing has been repeated at 0.375, so neither is shown. (a) The outer boundary condition does not hold the lapse's value at infinity: at half-width 24 the lapse at the edge rises by 3.5 % in 2.4 ms, mostly a change of
-the unit of time, not of the star. (b) The default fluid scheme (MC, HLLE) makes an entropy error inside the star: its areal radius grows by 3 % and ρ_c falls. With both removed ρ_c has changed by 0.7 % after 1.9 ms and does not drift further.
-Open: spacing 0.375, the atmosphere, and the order in the spacing. The verdict stays failed.
+−3.5 % at 4.5 ms) while the central lapse rises (+3 %, +6 %, +9 %); the rest mass changes by 0.04 % only. Font et al.'s star at spacing 0.43 drifts by 1.1 %, upwards. **Two causes are shown** by
+runs made afterwards ([star_drift](https://github.com/ncnielsen/roemer/blob/c0782fd4/verification/soft-checks/star_drift/README.md), at c0782fd4). (a) The outer boundary condition does not hold the lapse's value at infinity; the lapse rises, mostly a change of
+the unit of time, not of the star. (b) The default reconstruction (MC) makes an entropy error inside the star: it swells and ρ_c falls. At spacing 0.375, t = 900: ρ_c −3.28 % as the software is, −2.53 % with another boundary condition, −0.49 % with both corrected
+(15 % left, at most 20 % allowed). At t = 400 the same rule was missed for ρ_c (34 % of its fall removed). No repair is in the software.
+Open: the atmosphere, and the order in the spacing. The verdict stays failed.
 
 **The binary against the catalogue (2): in progress** (the Author, 24 December 2026, D89), because the criterion for the waveform was set with the result known and the pass depends on the order of the extrapolation. A run of another binary decides, its method and criteria fixed before anyone knows the answer; no date is set. The mismatch of 8.5·10⁻⁴ belongs to a waveform extrapolated to infinity at order 1, although the binary's notes said order 2. With the program of 0.15 it is 7.8·10⁻⁴ at order 1.
 **At order 2, the default of `roemer waves`, the same run gives 9.5·10⁻³ and misses the mark** (10⁻³); the published formula from one sphere gives 4.7·10⁻⁴ (the numbers of 0.15 are read from the same old file, corrected by formula). The program notes that this record (13 samples per period) is too sparse for order 2.
@@ -106,14 +107,14 @@ are the old ones. The method is the published correction for finite radius (Naka
 **The head-on collision (1): failed, 24 December 2026; the cause is not known.** Numbers and run outputs: `results/head_on/README.md` ([commit 2d7150d4](https://github.com/ncnielsen/roemer/blob/2d7150d4/verification/soft-checks/results/head_on/README.md)). The two spacings differ by 0.3 %; more than 3 % would have left the check undecided.
 - The extrapolation in radius is not stable: five spheres (r = 25 to 45) give 1.082 of the published energy, the outer three 1.160, the inner three 1.150, a fit of second order 1.83. The coarser run behaves alike, so the agreement of the spacings says nothing about this error.
 - The final hole is not accurate: the finer run's horizon mass falls from 0.992 to 0.981 and rises to 0.986, where the energy radiated leaves 0.999. The coarser run finds the horizon at one output only. The holes have 8 and 6.4 cells per mass.
-- The fault of Ψ₄'s vectors does not explain it: divided by (1 + M/2r)⁴ the waves give 1.082 again. The metric on the spheres was not measured.
+- The fault of Ψ₄'s vectors explains about 3 of the 8 points. [Corrected on 25 December 2026: this line said that it does not explain it, because divided by (1 + M/2r)⁴ the waves give 1.082 again. The same run repeated with 0.15 gives 1.052, still a miss.]
 
 ## Solver, set-up or not known
 
 | Failure | Cause |
 |---|---|
-| 1 head-on collision | **not known.** Neither the analysis of the waves (unstable extrapolation) nor the evolution (the final hole's mass) is cleared |
-| 5 star in equilibrium | **the set-up** for 5a (box too small: inside the mark in the second judgement); **not known** for 5b and 5c, which fail in the larger box too |
+| 1 head-on collision | **not known.** Neither the analysis of the waves (unstable extrapolation) nor the evolution (the final hole's mass) is cleared. [Corrected on 25 December 2026: the mass was read from a horizon with only 2.7 grid cells to its radius, where a hole of known mass is found wrongly or not at all; it says nothing about the evolution] |
+| 5 star in equilibrium | **the set-up** for 5a (box too small: inside the mark in the second judgement); for 5b and 5c, which fail in the larger box too, **the solver**: the boundary condition of the lapse and the entropy error of MC, both shown, not repaired |
 | 6 migration | intervals: **the set-up** (inside in the second judgement); heights: **the resolution is not enough** (they rise by 0.03 to 0.05 from 0.25 to 0.2); whether that is all is not known |
 | 7 neutron-star merger | **not known.** The set-up is suspect: the three run files differ in more than the spacing (levels, coarsest spacing, boundary) and were made by different builds; nothing has been tested here |
 | 8 waves at infinity | **the analysis** (part of the software, `roemer waves`, and of the set-up: spheres too close, records too sparse), **not the evolution**, which CCE clears at M/32 |

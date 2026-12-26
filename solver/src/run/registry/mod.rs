@@ -747,6 +747,22 @@ impl Registry {
         if rf.grid.periodic && rf.initial_data.is_star() {
             return Err(format!("[grid] boundary = \"periodic\" is not available for stars (kind = \"{}\"): use \"radiative\", or leave it out", d_kind(rf)).into());
         }
+        // (the default is what such runs had all along)
+        let edge = rf.evolution.outer_edge;
+        if edge != Default::default() && (rf.grid.periodic || rf.evolution.cowling) {
+            let why = if rf.grid.periodic { "[grid] boundary = \"periodic\" (the box has no edge)" } else { "cowling = true (the spacetime is not evolved)" };
+            return Err(format!("[evolution] outer_edge = \"{}\" has no effect with {why}: leave it out", edge.name()).into());
+        }
+        let join = rf.evolution.join_order;
+        if join != Default::default() {
+            let n = join.points();
+            if rf.initial_data.is_star() {
+                return Err(format!("[evolution] join_order = {n} is for runs without a fluid; the boxes of a fluid's run are joined with order 4, its cells in a way of their own ([fluid] prolongation): leave it out").into());
+            }
+            if rf.grid.levels < 2 {
+                return Err(format!("[evolution] join_order = {n} has no effect with one level (nothing is joined): leave it out").into());
+            }
+        }
         if let InitialDataSpec::Other { kind, .. } = &rf.initial_data {
             let e = self.initial_data_entry(kind).ok_or_else(|| self.unknown_initial_data(kind))?;
             if rf.device.is_gpu() && !e.gpu {
@@ -873,7 +889,7 @@ pub fn suggestion<'a>(given: &str, names: impl Iterator<Item = &'a str>) -> Stri
     best.map_or(String::new(), |(_, n)| format!("; did you mean '{n}'?"))
 }
 
-/// The built-in registry and two extension kinds that take any keys (`my_extension`, `wave-train`), for the
+/// The built-in registry and two extension kinds that take any keys (`my_extension`, `my-kind`), for the
 /// crate's tests of extension tables in identities and the parser.
 #[cfg(test)]
 pub(crate) fn for_tests() -> Registry {
@@ -889,7 +905,7 @@ pub(crate) fn for_tests() -> Registry {
     const ANY: &[KeySpec] = &[KeySpec::new("amplitude", KeyType::Any), KeySpec::new("name", KeyType::Any), KeySpec::new("list", KeyType::Any), KeySpec::new("nested", KeyType::Any)];
     let mut r = Registry::builtin().clone();
     r.as_owner("test", |r| {
-        for kind in ["my_extension", "wave-train"] {
+        for kind in ["my_extension", "my-kind"] {
             r.initial_data(InitialDataEntry { kind, keys: ANY, systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: Some(|_| Ok(Box::new(Nothing))) })?;
         }
         Ok(())

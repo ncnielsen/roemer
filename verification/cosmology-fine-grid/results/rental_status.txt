@@ -1,0 +1,14 @@
+25 Dec 14:11:31  start      commit d5c39714a768, until 25 Dec 18:59
+25 Dec 14:11:31  look       begins, about 1 minutes
+25 Dec 14:11:34  look       ended after 0 minutes (3 s), exit status 0; 0.01 dollars since the start
+25 Dec 14:11:34  build      begins, about 12 minutes
+25 Dec 14:14:37  build      ended after 3 minutes (183 s), exit status 0; 0.45 dollars since the start
+25 Dec 14:14:37  pair4      begins, about 30 minutes
+25 Dec 14:44:21  pair4      ended after 30 minutes (1784 s), exit status 0; 4.79 dollars since the start
+25 Dec 14:44:21  pair2      begins, about 19 minutes
+25 Dec 15:00:13  pair2      ended after 16 minutes (952 s), exit status 0; 7.11 dollars since the start
+25 Dec 15:00:13  big        begins, about 120 minutes
+25 Dec 16:57:01  big        ended after 117 minutes (7008 s), exit status 0; 24.16 dollars since the start
+25 Dec 16:57:01  small      begins, about 45 minutes
+25 Dec 17:32:59  small      ended after 36 minutes (2158 s), exit status 0; 29.41 dollars since the start
+25 Dec 17:32:59  end        everything done: give the computer back; 29.41 dollars since the start

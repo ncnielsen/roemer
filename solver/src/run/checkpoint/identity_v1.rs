@@ -204,7 +204,7 @@ pub(crate) fn gauge_flags(g: &Gauge) -> [bool; 5] {
 }
 
 /// The parameters' `Debug` form of roemer 0.9, with η printed as `eta` (for a run file [`GaugeSpec::identity_eta`]). The
-/// older runner's checkpoint identity (the `Debug` form of its configuration) prints its parameters with it too.
+/// identities of version-3 checkpoints of `Simulation` print their parameters with it too.
 pub fn z4c_params_form(p: &Z4cParams, eta: f64) -> String {
     let [evolve_lapse, harmonic, evolve_shift, harmonic_shift, driver_unit] = gauge_flags(&p.gauge);
     let mut s = Struct::new("Z4cParams")
@@ -297,6 +297,13 @@ fn evolution(e: &EvolutionSpec, device: DeviceKind) -> String {
     // (0.10's prolongation, as the hand-written Debug: only when "mc" is named; 0.9 had minmod only)
     if e.prolongation_0_9() == crate::hydro::fluid_cells::Prolongation::Mc {
         s = s.field("prolongation", "Mc".into());
+    }
+    // (only when not the default; earlier releases had no such key)
+    if e.outer_edge != Default::default() {
+        s = s.field("outer_edge", format!("{:?}", e.outer_edge));
+    }
+    if e.join_order != Default::default() {
+        s = s.field("join_order", format!("{:?}", e.join_order));
     }
     s.finish()
 }

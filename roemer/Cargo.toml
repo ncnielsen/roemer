@@ -35,12 +35,6 @@ toml = "0.8"
 # the cluster tests (tests/cluster_verify.rs) write HDF5 outputs
 hdf5-pure = "=0.48.0"
 
-[package.metadata.roemer]
-# Every extension feature below; the test tests/extension_features.rs builds the program with each of them, so an
-# extension that is off by default cannot silently stop compiling (roadmap 6x-g). Add new extensions here and in
-# cli::builtin_extensions().
-extensions = []
-
 [features]
 # The `roemer` program and its library (`roemer::cli`: main_with, builtin_extensions, run_file), with the GPU
 # backend. On by default, so `cargo install roemer` gives the program; `default-features = false` gives the bare

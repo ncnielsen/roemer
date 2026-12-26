@@ -230,9 +230,7 @@ Seven items, in the order of my estimate of their worth to the project. Three nu
 
 ### S-21. What to make of the seven together (A)
 1. **The instrument is the discovery.** A numerical-relativity code on one card that gives the same bits on two vendors' hardware, with its verification on record, failures included, is what is new here. Publish that first, after the basics pass.
-2. **One physics study has a real chance: S-20.** It is cheap, fits one card, and its window is closing.
 3. **Two studies are rightly time-limited:** S-17 by D82, S-18 by D66.
-4. **One is finished:** S-19; close it with a short note and correct the public pages.
 5. Nothing in the original research should be given as a reason to trust the code. The reasons are in §3, and they are not yet sufficient.
 
 ## 6. What "at par" would mean, and the chances of reaching it
@@ -290,6 +288,7 @@ Other sessions were at work on several of the steps above while this file was wr
 - **Vacuum reader:** the ten-checks plans and results beyond the READMEs; the short-waves, runaway-hole, published-Ricci, algebraic-constraints and dissipation-weight plans; most of the plans for characteristic extraction and memory; the release gate of 0.14; most of the convergence audit. No source code, no run files.
 - **Matter reader:** the plan of marks of the soft checks and the plan of the merger's miss beyond searches; four result folders of the magnetised merger; the guide chapters on boson and Proca stars and cosmology; any code beyond two file headers (atmosphere, recovery and the placing of ghost layers are taken from the guide).
 - **Methods reader:** module headers and searches, not whole files; symmetry boundaries, the default damping constants and multi-card runs with matter were not checked; "not found" means a search did not find it.
+- **Research readers:** for excision, the first plan, the first literature check and the early stage results; source code beyond module headers. Papers after mid-2026 that the documents cite cannot be verified from memory.
 - **Plans reader:** decisions D1 to D54 beyond a keyword search; several plans beyond their first pages; the changelog bodies before 0.14.
 - **Nobody ran anything.** No published number was checked against its paper. Every statement marked (memory) needs the paper opened before it is used.
 

@@ -4,7 +4,7 @@
 #   built with maturin; packaging/ tests it at release). GPU tests skip themselves when no card can be opened,
 #   and nothing here needs the network beyond fetching crates. Tests marked #[ignore] (long runs, the release
 #   integration test on the RTX 4090) are not run. The suite takes about 55 minutes on four cores (the core
-#   crate's unit tests about 35), so it is split into seven jobs that run side by side:
+#   crate's unit tests about 35), so it is split into seven jobs that run side by side,
 #   by test name with filters that pick each test by the first keyword its name
 #   contains (`fluid`; `runner`; `tree`, `horizon`, `xcts` or `z4c`; none of these: unit tests in two jobs, integration and doc tests in one each), so every test runs exactly
 #   once (checked with `--list`: the lists add up to the whole suite, no test twice). Doctests are filtered
@@ -22,7 +22,7 @@
 name: CI
 
 on:
-  # Not on every push (owner, 17 Dec 2026: mind GitHub's Actions limits; a run uses about 2 h of runner time in nine
+  # Not on every push (owner, 17 Dec 2026: mind GitHub's Actions limits; a run uses about 2 h of runner time in seven
   # jobs). It runs for version tags (a release), for pull requests, once a week, and by hand
   # (Actions tab → CI → Run workflow, or `gh workflow run CI`).
   push:
@@ -129,6 +129,8 @@ jobs:
         with:
           shared-key: without-internals
       - name: The feature is off
+        env:
+          CARGO_TERM_COLOR: never # the names are searched for in the text
         run: |
           for p in numerical-relativity roemer; do
             # without the development dependencies: the core's tests switch the feature on, `cargo check` of the library does not

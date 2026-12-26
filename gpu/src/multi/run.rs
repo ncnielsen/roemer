@@ -9,6 +9,7 @@ use super::periodic::PeriodicPlan;
 use super::{memory, model, planner, star, BlockedFluidTree, BlockedPeriodic, BlockedTree, Options, Patience};
 use crate::{device, Gpu};
 use numerical_relativity::error::ResultExt;
+use numerical_relativity::mesh::join::JoinOrder;
 use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
 use numerical_relativity::run::cards::{self, Cards, Which};
 use numerical_relativity::run::machine::Machine as Set;
@@ -126,7 +127,7 @@ pub(super) fn describe_blocks<'a>(levels: impl Iterator<Item = &'a [Spot]>, card
 /// The levels of `boxes` as [`BlockedTree`] would cut and spread them over `cards` cards like that of the saved set, whether they
 /// fit or not.
 pub fn plan(boxes: &[Vec<Cube>], block_points: Option<usize>, cards: usize) -> Vec<LevelPlan> {
-    planner::quickest(&boxes_at(boxes), &Options { block_points, ..Options::default() }, &Machine::of_saved(Z4C_FIELDS, cards))
+    planner::quickest(&boxes_at(boxes, JoinOrder::Four), &Options { block_points, ..Options::default() }, &Machine::of_saved(Z4C_FIELDS, cards))
 }
 
 /// A run's coarse step as the planner sees it, on cards that need not be there.
@@ -145,9 +146,9 @@ pub struct Forecast {
     pub sent: usize,
 }
 
-/// A vacuum tree with these boxes on the machine `m`.
+/// A vacuum tree with these boxes on the machine `m`, with the outer edge that run files have unless they say otherwise.
 pub fn forecast(boxes: &[Vec<Cube>], m: &Machine) -> Result<Forecast, String> {
-    let (boxes, options, cards) = (boxes_at(boxes), Options::default(), m.cards.len());
+    let (boxes, options, cards) = (boxes_at(boxes, JoinOrder::Four), Options::default(), m.cards.len());
     let (plans, fits) = planner::plan(&boxes, &options, m, true).map_or_else(|_| (planner::quickest(&boxes, &options, m), false), |p| (p.levels, true));
     let seconds = |m: &Machine| planner::step(&plans, m).iter().map(|t| t.all()).collect();
     let crossing = |p: &LevelPlan| model::halos(p, cards).iter().enumerate().flat_map(|(a, to)| to.iter().enumerate().filter(move |(b, _)| a != *b)).map(|x| x.1).sum::<usize>();
@@ -155,15 +156,15 @@ pub fn forecast(boxes: &[Vec<Cube>], m: &Machine) -> Result<Forecast, String> {
     Ok(Forecast { fits, seconds: seconds(m), computing: seconds(&m.with_instant_copies()), memory: memory::quick_bytes(&plans, m.fields, true, cards), sent: 8 * m.fields * points, plans })
 }
 
-/// Every box with its parent: the one of the level above that holds its centre.
-pub(super) fn boxes_at(boxes: &[Vec<Cube>]) -> Vec<Vec<BoxAt>> {
+/// Every box with its parent: the one of the level above that holds its centre, from which it takes values in order `join`.
+pub(super) fn boxes_at(boxes: &[Vec<Cube>], join: JoinOrder) -> Vec<Vec<BoxAt>> {
     let mut all: Vec<Vec<BoxAt>> = Vec::new();
     for level in boxes {
         let parent = |c: &Cube| match all.last() {
             Some(up) => up.iter().position(|p| (0..3).all(|a| (c.origin[a] - p.origin[a]).abs() <= (p.n - 1) as f64 / 2.0 * p.h)).unwrap_or(0),
             None => 0,
         };
-        let here = level.iter().map(|c| BoxAt { n: c.n, h: c.h, origin: c.origin, parent: parent(c) }).collect();
+        let here = level.iter().map(|c| BoxAt { join, n: c.n, h: c.h, origin: c.origin, parent: parent(c) }).collect();
         all.push(here);
     }
     all
@@ -219,9 +220,14 @@ fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, z4c: &s
     Machine::complete(nf, &named(&layers), &layers).map(|m| m.noted(notes))
 }
 
+/// Whether the outer boundary of the run `rf` has fall-off weights (`[evolution] outer_edge`), which the cards hold.
+pub(super) fn fall_off(rf: &RunFile) -> bool {
+    rf.evolution.outer_edge.radpower().is_some()
+}
+
 /// What `rf`, a run of stars on refinement trees, puts on the cards; None for other runs.
 pub(super) fn star_physics(rf: &RunFile) -> Option<star::Physics> {
-    cards::star_memory(rf).map(|s| star::Physics { ghost: s.ghost, table: s.table, fixed: s.fixed, field: s.field, leakage: s.leakage, m1: s.m1, reflux: true, newrad: true })
+    cards::star_memory(rf).map(|s| star::Physics { ghost: s.ghost, table: s.table, fixed: s.fixed, field: s.field, leakage: s.leakage, m1: s.m1, reflux: true, newrad: fall_off(rf) })
 }
 
 /// Before the initial data of `rf` on the cards of this computer: an error if the run cannot fit their memory or the processor's, a
@@ -269,7 +275,7 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
         let mut lines = m.describe();
         let options = Options { block_points: cards.block_points, ..Options::default() };
         for (when, boxes) in registry.box_layouts(rf)? {
-            let (blocks, bytes) = star::bytes(&boxes_at(&boxes), run, &options, &m.speeds())?;
+            let (blocks, bytes) = star::bytes(&boxes_at(&boxes, JoinOrder::Four), run, &options, &m.speeds())?;
             let each: Vec<String> = bytes.iter().map(|&b| size(b)).collect();
             lines.push(format!("on {asked} card{} {when}: {blocks}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, each.join(" + ")));
             lines.extend(planner::check_cards(&bytes, &m).err().map(|e| format!("warning: {when}: {e}; roemer run stops there")));
@@ -291,12 +297,12 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
     lines.extend(m.describe());
     let options = Options { block_points: cards.block_points, ..Options::default() };
     for (when, boxes) in registry.box_layouts(rf)? {
-        let boxes = boxes_at(&boxes);
-        let (plan, warning) = match planner::plan(&boxes, &options, &m, true) {
+        let boxes = boxes_at(&boxes, rf.evolution.join_order);
+        let (plan, warning) = match planner::plan(&boxes, &options, &m, fall_off(rf)) {
             Ok(p) => (p, None),
             Err(e) => {
                 let levels = planner::quickest(&boxes, &options, &m);
-                let bytes = memory::quick_bytes(&levels, nf, true, asked);
+                let bytes = memory::quick_bytes(&levels, nf, fall_off(rf), asked);
                 (planner::Plan { levels, bytes, too_small: None }, Some(e))
             }
         };

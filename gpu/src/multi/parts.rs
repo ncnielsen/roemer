@@ -105,6 +105,11 @@ impl BlockedTree {
         self.levels.iter().map(|l| l.plan.clone()).collect()
     }
 
+    /// The name of every card of the run, those of another computer last.
+    pub fn card_names(&self) -> Vec<String> {
+        self.names.iter().map(|n| n.1.clone()).collect()
+    }
+
     /// The load of every card, for every level.
     pub fn loads(&self) -> Result<Vec<Vec<Load>>, String> {
         loads(&self.plans(), self.nf, self.names.len())

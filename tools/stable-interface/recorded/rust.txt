@@ -1,5 +1,7 @@
 numerical-relativity: assoc_const numerical_relativity::spacetime::z4c::Damping::NONE
 numerical-relativity: assoc_const numerical_relativity::spacetime::z4c::Formulation::ALL
+numerical-relativity: const  numerical_relativity::analysis::horizon::LARGE_EXPANSION: f64
+numerical-relativity: const  numerical_relativity::analysis::horizon::MIN_CELLS: f64
 numerical-relativity: const  numerical_relativity::analysis::psi4::FLAT: [f64; 6]
 numerical-relativity: const  numerical_relativity::analysis::psi4::PSI4_VECTORS: &str
 numerical-relativity: const  numerical_relativity::hydro::fluid3d::DEFAULT_EXCISION_LAPSE: f64
@@ -17,6 +19,7 @@ numerical-relativity: const  numerical_relativity::spacetime::z4c::Z_KHAT: usize
 numerical-relativity: const  numerical_relativity::spacetime::z4c::Z_THETA: usize
 numerical-relativity: const  numerical_relativity::spacetime::z4c_grid::Z_B: usize
 numerical-relativity: const  numerical_relativity::spacetime::z4c_grid::Z_E: usize
+numerical-relativity: enum   numerical_relativity::analysis::horizon::NoHorizon #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::analysis::psi4::Psi4Vectors
 numerical-relativity: enum   numerical_relativity::error::Error #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::fields::complex_scalar::Potential
@@ -27,6 +30,7 @@ numerical-relativity: enum   numerical_relativity::hydro::fluid_scheme::Reconstr
 numerical-relativity: enum   numerical_relativity::hydro::fluid_scheme::Riemann
 numerical-relativity: enum   numerical_relativity::initial_data::boson_star::Superposition
 numerical-relativity: enum   numerical_relativity::initial_data::punctures::InitialLapse
+numerical-relativity: enum   numerical_relativity::mesh::join::JoinOrder #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::mesh::refinement_tree::FollowTarget
 numerical-relativity: enum   numerical_relativity::run::Need #[non_exhaustive]
 numerical-relativity: enum   numerical_relativity::run::Restore #[non_exhaustive]
@@ -45,6 +49,7 @@ numerical-relativity: enum   numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::Lapse
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::RicciGamma
 numerical-relativity: enum   numerical_relativity::spacetime::z4c::Shift
+numerical-relativity: enum   numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: enum   numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: field  numerical_relativity::analysis::horizon::Horizon.area: f64
 numerical-relativity: field  numerical_relativity::analysis::horizon::Horizon.centre: [f64; 3]
@@ -280,6 +285,7 @@ numerical-relativity: field  numerical_relativity::run::PointStar.half: f64
 numerical-relativity: field  numerical_relativity::run::Shared.budget_rows: Option<(FluidBudget, Option<f64>)>
 numerical-relativity: field  numerical_relativity::run::Shared.horizon_centre: Vec<[f64; 3]>
 numerical-relativity: field  numerical_relativity::run::Shared.horizon_r: Vec<f64>
+numerical-relativity: field  numerical_relativity::run::Shared.notes: Vec<String>
 numerical-relativity: field  numerical_relativity::run::Shared.tracked: Vec<[f64; 3]>
 numerical-relativity: field  numerical_relativity::run::VacuumTree.far_metric: Option<[f64; 6]>
 numerical-relativity: field  numerical_relativity::run::VacuumTree.grid_centre: [f64; 3]
@@ -337,8 +343,10 @@ numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.c
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.dissipation: f64
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.fluid_excision_lapse: Option<f64>
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.fluid_scheme: FluidScheme
+numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.join_order: JoinOrder
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.keep_last_checkpoint: bool
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.mhd: Option<MhdSpec>
+numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.outer_edge: OuterEdge
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.prolongation: Prolongation
 numerical-relativity: field  numerical_relativity::run::runfile::EvolutionSpec.t_end: f64
 numerical-relativity: field  numerical_relativity::run::runfile::FukaSpec.eos: Option<EosSpec>
@@ -458,11 +466,17 @@ numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::Periodic
 numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::PeriodicConstraints.hamiltonian_linf: f64
 numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::PeriodicConstraints.momentum_l2: f64
 numerical-relativity: field  numerical_relativity::spacetime::z4c_grid::PeriodicConstraints.momentum_linf: f64
+numerical-relativity: fn     numerical_relativity::analysis::horizon::Horizon::cells(self: &Self, spacing: f64) -> f64
 numerical-relativity: fn     numerical_relativity::analysis::horizon::Horizon::centroid(self: &Self) -> [f64; 3]
+numerical-relativity: fn     numerical_relativity::analysis::horizon::Horizon::keeps_expansion(self: &Self) -> bool
+numerical-relativity: fn     numerical_relativity::analysis::horizon::Horizon::scaled_expansion(self: &Self) -> f64
 numerical-relativity: fn     numerical_relativity::analysis::horizon::find_common_horizon(g: &Z4cGrid, centre: [f64; 3], punctures: &[[f64; 3]], mass: f64, s: &HorizonSettings) -> Option<Horizon>
 numerical-relativity: fn     numerical_relativity::analysis::horizon::find_horizon(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings) -> Option<Horizon>
 numerical-relativity: fn     numerical_relativity::analysis::horizon::find_horizon_from(g: &Z4cGrid, centre: [f64; 3], coef: Vec<f64>, s: &HorizonSettings) -> Option<Horizon>
 numerical-relativity: fn     numerical_relativity::analysis::horizon::horizon_spin(g: &Z4cGrid, h: &Horizon, n_theta: usize) -> Option<HorizonSpin>
+numerical-relativity: fn     numerical_relativity::analysis::horizon::search_common_horizon(g: &Z4cGrid, centre: [f64; 3], punctures: &[[f64; 3]], mass: f64, s: &HorizonSettings) -> Result<Horizon, NoHorizon>
+numerical-relativity: fn     numerical_relativity::analysis::horizon::search_horizon(g: &Z4cGrid, centre: [f64; 3], r0: f64, s: &HorizonSettings) -> Result<Horizon, NoHorizon>
+numerical-relativity: fn     numerical_relativity::analysis::horizon::search_horizon_from(g: &Z4cGrid, centre: [f64; 3], coef: Vec<f64>, s: &HorizonSettings) -> Result<Horizon, NoHorizon>
 numerical-relativity: fn     numerical_relativity::analysis::psi4::MetricFields::field_major(data: &[f64], npts: usize) -> Self
 numerical-relativity: fn     numerical_relativity::analysis::psi4::MetricFields::point_major(data: &[f64], nf: usize) -> Self
 numerical-relativity: fn     numerical_relativity::analysis::psi4::Psi4Flux::add(self: &mut Self, psi4: &[[f64; 2]], dt: f64) -> (f64, f64)
@@ -587,6 +601,7 @@ numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree:
 numerical-relativity: fn     numerical_relativity::hydro::fluid_tree::FluidTree::strong_field_resets(self: &Self) -> u64
 numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStar::isotropic(self: &Self, big_r: f64) -> [f64; 6]
 numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStar::solve(potential: Potential, a_ctr: f64, o: SolveOptions) -> Result<Self>
+numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStar::solve_all(potential: Potential, a_ctr: f64, o: SolveOptions) -> Result<Vec<Self>>
 numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStarData::fill_grid(self: &Self, g: &mut Z4cGrid, origin: [f64; 3])
 numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStarData::fill_tree(self: &Self, r: &mut RefinedTree)
 numerical-relativity: fn     numerical_relativity::initial_data::boson_star::BosonStarData::new(stars: Vec<PlacedStar>, superposition: Superposition) -> Result<Self>
@@ -611,13 +626,18 @@ numerical-relativity: fn     numerical_relativity::initial_data::xcts::XctsPoint
 numerical-relativity: fn     numerical_relativity::initial_data::xcts::XctsSolution::adm(self: &Self, standard_gauge: Option<InitialLapse>) -> impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync
 numerical-relativity: fn     numerical_relativity::initial_data::xcts::XctsSolution::at(self: &Self, xg: [f64; 3]) -> Option<XctsPoint>
 numerical-relativity: fn     numerical_relativity::initial_data::xcts::solve(problem: &XctsProblem, grid: &XctsGrid, opts: &XctsOptions) -> Result<XctsSolution>
+numerical-relativity: fn     numerical_relativity::mesh::join::JoinOrder::margin(self: Self) -> usize
+numerical-relativity: fn     numerical_relativity::mesh::join::JoinOrder::of(n: usize) -> Option<Self>
+numerical-relativity: fn     numerical_relativity::mesh::join::JoinOrder::points(self: Self) -> usize
 numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::fill_from_adm(self: &mut Self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync)
 numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::follow(self: &mut Self, from: usize, centre: [f64; 3])
 numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::needs_follow(self: &Self, from: usize, centre: [f64; 3]) -> bool
 numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::new(levels: Vec<Z4cGrid>) -> Self
 numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::origin(self: &Self, l: usize) -> [f64; 3]
+numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::shift_at(self: &Self, x: [f64; 3]) -> [f64; 3]
 numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64)
 numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::track(self: &Self, x: [f64; 3], dt: f64) -> [f64; 3]
+numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::track_from(self: &Self, x: [f64; 3], start: [f64; 3], dt: f64) -> [f64; 3]
 numerical-relativity: fn     numerical_relativity::mesh::refinement::Refined::try_follow(self: &mut Self, from: usize, centre: [f64; 3]) -> Result<bool>
 numerical-relativity: fn     numerical_relativity::mesh::refinement::nested_cubes(n: usize, h0: f64, n_levels: usize) -> Vec<Z4cGrid>
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::Cube::half_width(self: &Self) -> f64
@@ -629,13 +649,17 @@ numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::Refine
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::finest_at(self: &Self, x: [f64; 3]) -> (usize, usize)
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::follow(self: &mut Self, from: usize, punctures: &[[f64; 3]]) -> Result<bool>
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::follow_to(self: &mut Self, from: usize, target: FollowTarget) -> Result<bool>
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::join_order(self: &Self) -> JoinOrder
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::needs_follow(self: &Self, from: usize, punctures: &[[f64; 3]]) -> bool
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::needs_follow_to(self: &Self, from: usize, target: FollowTarget) -> bool
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::new(levels: Vec<Vec<(Z4cGrid, [f64; 3])>>) -> Result<Self>
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::puncture_cubes(n: usize, n_chain: usize, h0: f64, n_levels: usize, split: usize, centre: [f64; 3], punctures: &[[f64; 3]]) -> Vec<Vec<Cube>>
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::regrid(self: &mut Self, s: &RegridSettings, tagger: Option<&dyn RefinementTagger>) -> Result<RegridReport>
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::set_join_order(self: &mut Self, join: JoinOrder) -> Result<()>
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::shift_at(self: &Self, x: [f64; 3]) -> Option<[f64; 3]>
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::step(self: &mut Self, dt: f64, params: &Z4cParams, eps_ko: f64)
 numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::track(self: &Self, x: [f64; 3], dt: f64) -> [f64; 3]
+numerical-relativity: fn     numerical_relativity::mesh::refinement_tree::RefinedTree::track_from(self: &Self, x: [f64; 3], start: [f64; 3], dt: f64) -> Option<[f64; 3]>
 numerical-relativity: fn     numerical_relativity::run::FluidTreeSystem::budget(self: &Self) -> FluidBudget
 numerical-relativity: fn     numerical_relativity::run::FluidTreeSystem::on_gpu(self: &Self) -> bool
 numerical-relativity: fn     numerical_relativity::run::FluidTreeSystem::physics(self: &Self) -> impl Iterator<Item = (&str, &dyn Physics)>
@@ -830,6 +854,9 @@ numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::wi
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_lapse(self: Self, lapse: Lapse) -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_ricci_gamma(self: Self, ricci_gamma: RicciGamma) -> Self
 numerical-relativity: fn     numerical_relativity::spacetime::z4c::Z4cParams::with_shift(self: Self, shift: Shift) -> Self
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::OuterEdge::name(self: Self) -> &str
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::OuterEdge::parse(name: &str) -> Option<Self>
+numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::OuterEdge::radpower(self: Self) -> Option<f64>
 numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::adm_angular_momentum_z(self: &Self, radius: f64, n_theta: usize) -> f64
 numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::adm_mass(self: &Self, radius: f64, n_theta: usize) -> f64
 numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid::adm_mass_far(self: &Self, radius: f64, n_theta: usize, far: &[f64; 6]) -> f64
@@ -863,6 +890,7 @@ numerical-relativity: fn     numerical_relativity::spacetime::z4c_grid::Z4cGrid:
 numerical-relativity: impl   Clone for numerical_relativity::analysis::horizon::Horizon
 numerical-relativity: impl   Clone for numerical_relativity::analysis::horizon::HorizonSettings
 numerical-relativity: impl   Clone for numerical_relativity::analysis::horizon::HorizonSpin
+numerical-relativity: impl   Clone for numerical_relativity::analysis::horizon::NoHorizon
 numerical-relativity: impl   Clone for numerical_relativity::analysis::psi4::FfiFlux
 numerical-relativity: impl   Clone for numerical_relativity::analysis::psi4::MetricFields
 numerical-relativity: impl   Clone for numerical_relativity::analysis::psi4::Psi4Flux
@@ -902,6 +930,7 @@ numerical-relativity: impl   Clone for numerical_relativity::initial_data::punct
 numerical-relativity: impl   Clone for numerical_relativity::initial_data::two_punctures::SpectralResolution
 numerical-relativity: impl   Clone for numerical_relativity::initial_data::xcts::XctsOptions
 numerical-relativity: impl   Clone for numerical_relativity::initial_data::xcts::XctsPoint
+numerical-relativity: impl   Clone for numerical_relativity::mesh::join::JoinOrder
 numerical-relativity: impl   Clone for numerical_relativity::mesh::refinement_tree::Cube
 numerical-relativity: impl   Clone for numerical_relativity::mesh::refinement_tree::FollowTarget
 numerical-relativity: impl   Clone for numerical_relativity::run::GridView
@@ -959,11 +988,13 @@ numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Shi
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Z4cMatter
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c::Z4cParams
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: impl   Clone for numerical_relativity::spacetime::z4c_grid::Z4cGrid
 numerical-relativity: impl   Copy for numerical_relativity::analysis::horizon::HorizonSettings
 numerical-relativity: impl   Copy for numerical_relativity::analysis::horizon::HorizonSpin
+numerical-relativity: impl   Copy for numerical_relativity::analysis::horizon::NoHorizon
 numerical-relativity: impl   Copy for numerical_relativity::analysis::psi4::MetricFields
 numerical-relativity: impl   Copy for numerical_relativity::analysis::psi4::Psi4Vectors
 numerical-relativity: impl   Copy for numerical_relativity::analysis::sphere::SphereNode
@@ -990,6 +1021,7 @@ numerical-relativity: impl   Copy for numerical_relativity::initial_data::punctu
 numerical-relativity: impl   Copy for numerical_relativity::initial_data::two_punctures::SpectralResolution
 numerical-relativity: impl   Copy for numerical_relativity::initial_data::xcts::XctsOptions
 numerical-relativity: impl   Copy for numerical_relativity::initial_data::xcts::XctsPoint
+numerical-relativity: impl   Copy for numerical_relativity::mesh::join::JoinOrder
 numerical-relativity: impl   Copy for numerical_relativity::mesh::refinement_tree::Cube
 numerical-relativity: impl   Copy for numerical_relativity::mesh::refinement_tree::FollowTarget
 numerical-relativity: impl   Copy for numerical_relativity::run::GridView
@@ -1023,11 +1055,13 @@ numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Shif
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Z4cMatter
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c::Z4cParams
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
 numerical-relativity: impl   Copy for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: impl   Debug for numerical_relativity::analysis::horizon::Horizon
 numerical-relativity: impl   Debug for numerical_relativity::analysis::horizon::HorizonSettings
 numerical-relativity: impl   Debug for numerical_relativity::analysis::horizon::HorizonSpin
+numerical-relativity: impl   Debug for numerical_relativity::analysis::horizon::NoHorizon
 numerical-relativity: impl   Debug for numerical_relativity::analysis::psi4::FfiFlux
 numerical-relativity: impl   Debug for numerical_relativity::analysis::psi4::Psi4Flux
 numerical-relativity: impl   Debug for numerical_relativity::analysis::psi4::Psi4Vectors
@@ -1066,6 +1100,7 @@ numerical-relativity: impl   Debug for numerical_relativity::initial_data::punct
 numerical-relativity: impl   Debug for numerical_relativity::initial_data::two_punctures::SpectralResolution
 numerical-relativity: impl   Debug for numerical_relativity::initial_data::xcts::XctsOptions
 numerical-relativity: impl   Debug for numerical_relativity::initial_data::xcts::XctsPoint
+numerical-relativity: impl   Debug for numerical_relativity::mesh::join::JoinOrder
 numerical-relativity: impl   Debug for numerical_relativity::mesh::refinement_tree::Cube
 numerical-relativity: impl   Debug for numerical_relativity::mesh::refinement_tree::FollowTarget
 numerical-relativity: impl   Debug for numerical_relativity::run::Need
@@ -1121,6 +1156,7 @@ numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Shi
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Z4cMatter
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c::Z4cParams
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
 numerical-relativity: impl   Debug for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: impl   Default for numerical_relativity::analysis::horizon::HorizonSettings
@@ -1136,6 +1172,7 @@ numerical-relativity: impl   Default for numerical_relativity::initial_data::bos
 numerical-relativity: impl   Default for numerical_relativity::initial_data::two_punctures::SpectralResolution
 numerical-relativity: impl   Default for numerical_relativity::initial_data::xcts::XctsOptions
 numerical-relativity: impl   Default for numerical_relativity::initial_data::xcts::XctsProblem
+numerical-relativity: impl   Default for numerical_relativity::mesh::join::JoinOrder
 numerical-relativity: impl   Default for numerical_relativity::run::Shared
 numerical-relativity: impl   Default for numerical_relativity::run::output::RunOutput
 numerical-relativity: impl   Default for numerical_relativity::run::output::Series
@@ -1155,10 +1192,13 @@ numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::S
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Z4cMatter
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c::Z4cParams
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: impl   Default for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
+numerical-relativity: impl   Display for numerical_relativity::analysis::horizon::NoHorizon
 numerical-relativity: impl   Display for numerical_relativity::analysis::psi4::Psi4Vectors
 numerical-relativity: impl   Display for numerical_relativity::error::Error
 numerical-relativity: impl   Display for numerical_relativity::run::runfile::DeviceKind
+numerical-relativity: impl   Eq for numerical_relativity::analysis::horizon::NoHorizon
 numerical-relativity: impl   Eq for numerical_relativity::error::Error
 numerical-relativity: impl   Eq for numerical_relativity::hydro::fluid3d::FailedRecovery
 numerical-relativity: impl   Eq for numerical_relativity::hydro::fluid_options::Prolongation
@@ -1168,6 +1208,7 @@ numerical-relativity: impl   Eq for numerical_relativity::hydro::fluid_scheme::R
 numerical-relativity: impl   Eq for numerical_relativity::initial_data::boson_star::Superposition
 numerical-relativity: impl   Eq for numerical_relativity::initial_data::punctures::InitialLapse
 numerical-relativity: impl   Eq for numerical_relativity::initial_data::two_punctures::SpectralResolution
+numerical-relativity: impl   Eq for numerical_relativity::mesh::join::JoinOrder
 numerical-relativity: impl   Eq for numerical_relativity::run::Need
 numerical-relativity: impl   Eq for numerical_relativity::run::Restore
 numerical-relativity: impl   Eq for numerical_relativity::run::registry::KeySpec
@@ -1182,6 +1223,7 @@ numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::Driver
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::Formulation
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::Lapse
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c::RicciGamma
+numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: impl   Eq for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: impl   Error for numerical_relativity::error::Error
 numerical-relativity: impl   Evolver for numerical_relativity::run::simulation::CpuZ4c
@@ -1196,6 +1238,7 @@ numerical-relativity: impl   Matter for numerical_relativity::spacetime::matter:
 numerical-relativity: impl   Matter for numerical_relativity::spacetime::matter::MaxwellCleaning
 numerical-relativity: impl   Matter for numerical_relativity::spacetime::matter::ScalarField
 numerical-relativity: impl   Observer for numerical_relativity::run::simulation::ConstraintNorms
+numerical-relativity: impl   PartialEq for numerical_relativity::analysis::horizon::NoHorizon
 numerical-relativity: impl   PartialEq for numerical_relativity::analysis::psi4::Psi4Vectors
 numerical-relativity: impl   PartialEq for numerical_relativity::analysis::waveforms::Extrapolated
 numerical-relativity: impl   PartialEq for numerical_relativity::analysis::waveforms::FromOneSphere
@@ -1221,6 +1264,7 @@ numerical-relativity: impl   PartialEq for numerical_relativity::initial_data::p
 numerical-relativity: impl   PartialEq for numerical_relativity::initial_data::punctures::Puncture
 numerical-relativity: impl   PartialEq for numerical_relativity::initial_data::two_punctures::SpectralResolution
 numerical-relativity: impl   PartialEq for numerical_relativity::initial_data::xcts::XctsOptions
+numerical-relativity: impl   PartialEq for numerical_relativity::mesh::join::JoinOrder
 numerical-relativity: impl   PartialEq for numerical_relativity::mesh::refinement_tree::Cube
 numerical-relativity: impl   PartialEq for numerical_relativity::run::Need
 numerical-relativity: impl   PartialEq for numerical_relativity::run::Restore
@@ -1262,6 +1306,7 @@ numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c:
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Shift
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c::Z4cParams
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c_grid::ConstraintReport
+numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c_grid::PeriodicConstraints
 numerical-relativity: impl   PartialEq for numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: impl   PartialEq<&str> for numerical_relativity::error::Error
@@ -1292,6 +1337,7 @@ numerical-relativity: mod    numerical_relativity::initial_data::punctures
 numerical-relativity: mod    numerical_relativity::initial_data::two_punctures
 numerical-relativity: mod    numerical_relativity::initial_data::xcts
 numerical-relativity: mod    numerical_relativity::mesh
+numerical-relativity: mod    numerical_relativity::mesh::join
 numerical-relativity: mod    numerical_relativity::mesh::refinement
 numerical-relativity: mod    numerical_relativity::mesh::refinement_tree
 numerical-relativity: mod    numerical_relativity::prelude
@@ -1324,6 +1370,7 @@ numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Formulat
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Lapse
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::RicciGamma
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c::Shift
+numerical-relativity: open   enum numerical_relativity::spacetime::z4c_grid::OuterEdge
 numerical-relativity: open   enum numerical_relativity::spacetime::z4c_grid::Z4cBoundary
 numerical-relativity: open   struct numerical_relativity::analysis::horizon::Horizon (8 fields)
 numerical-relativity: open   struct numerical_relativity::analysis::horizon::HorizonSettings (6 fields)
@@ -1356,7 +1403,6 @@ numerical-relativity: open   struct numerical_relativity::initial_data::xcts::Xc
 numerical-relativity: open   struct numerical_relativity::initial_data::xcts::XctsPoint (6 fields)
 numerical-relativity: open   struct numerical_relativity::initial_data::xcts::XctsProblem (8 fields)
 numerical-relativity: open   struct numerical_relativity::mesh::refinement_tree::Cube (3 fields)
-numerical-relativity: open   struct numerical_relativity::mesh::refinement_tree::RefinedTree (2 fields)
 numerical-relativity: open   struct numerical_relativity::run::runner::SharedTagger (1 fields)
 numerical-relativity: open   struct numerical_relativity::spacetime::hyperboloidal::HyperboloidalWave (4 fields)
 numerical-relativity: open   struct numerical_relativity::spacetime::z4c::Damping (3 fields)
@@ -1543,6 +1589,12 @@ numerical-relativity: use    numerical_relativity::spacetime::z4c::Damping = sup
 numerical-relativity: use    numerical_relativity::spacetime::z4c::DampingLimit = super::damping::DampingLimit
 numerical-relativity: use    numerical_relativity::spacetime::z4c::DampingLoad = super::damping::DampingLoad
 numerical-relativity: use    numerical_relativity::spacetime::z4c::DissipationWeight = super::dissipation_weight::DissipationWeight
+numerical-relativity: use    numerical_relativity::spacetime::z4c_grid::OuterEdge = crate::spacetime::boundary::OuterEdge
+numerical-relativity: variant numerical_relativity::analysis::horizon::NoHorizon::Collapsed
+numerical-relativity: variant numerical_relativity::analysis::horizon::NoHorizon::LargeExpansion
+numerical-relativity: variant numerical_relativity::analysis::horizon::NoHorizon::LeftGrid
+numerical-relativity: variant numerical_relativity::analysis::horizon::NoHorizon::NotConverged
+numerical-relativity: variant numerical_relativity::analysis::horizon::NoHorizon::StartOutside
 numerical-relativity: variant numerical_relativity::analysis::psi4::Psi4Vectors::Flat
 numerical-relativity: variant numerical_relativity::analysis::psi4::Psi4Vectors::Orthonormal
 numerical-relativity: variant numerical_relativity::analysis::psi4::Psi4Vectors::OrthonormalFrom(f64)
@@ -1579,6 +1631,8 @@ numerical-relativity: variant numerical_relativity::initial_data::boson_star::Su
 numerical-relativity: variant numerical_relativity::initial_data::boson_star::Superposition::Plain
 numerical-relativity: variant numerical_relativity::initial_data::punctures::InitialLapse::One
 numerical-relativity: variant numerical_relativity::initial_data::punctures::InitialLapse::PreCollapsed
+numerical-relativity: variant numerical_relativity::mesh::join::JoinOrder::Four
+numerical-relativity: variant numerical_relativity::mesh::join::JoinOrder::Six
 numerical-relativity: variant numerical_relativity::mesh::refinement_tree::FollowTarget::Point([f64; 3])
 numerical-relativity: variant numerical_relativity::mesh::refinement_tree::FollowTarget::Punctures(&[[f64; 3]])
 numerical-relativity: variant numerical_relativity::run::Need::All
@@ -1647,6 +1701,8 @@ numerical-relativity: variant numerical_relativity::spacetime::z4c::RicciGamma::
 numerical-relativity: variant numerical_relativity::spacetime::z4c::Shift::Frozen
 numerical-relativity: variant numerical_relativity::spacetime::z4c::Shift::GammaDriver(eta: f64, coefficient: DriverCoefficient)
 numerical-relativity: variant numerical_relativity::spacetime::z4c::Shift::Harmonic
+numerical-relativity: variant numerical_relativity::spacetime::z4c_grid::OuterEdge::InteriorRate
+numerical-relativity: variant numerical_relativity::spacetime::z4c_grid::OuterEdge::Sommerfeld
 numerical-relativity: variant numerical_relativity::spacetime::z4c_grid::Z4cBoundary::Periodic
 numerical-relativity: variant numerical_relativity::spacetime::z4c_grid::Z4cBoundary::Sommerfeld
 numerical-relativity: foreign toml::table::Table
