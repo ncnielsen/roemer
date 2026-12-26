@@ -48,3 +48,7 @@ The reading script was tried on R1's old runs (spheres 30, 40, 50, edge 80), mis
 
 ## 6. Order and stopping
 After the runs of the gradient edge and the laptop's check 5. `coarse`, `coarse_near_edge`, `fine`. A run that stops with an error is reported and not changed. No other sphere or window is tried for the rules. One figure: mismatch by sphere, and the energy by l at infinity.
+
+## 7. Change before any run, 26 December, 07:50
+**The start data come from the spectral solver** (`solver = "spectral"`), as in the blind binary's files. The default solver leaves data whose mass far out hangs on the spacing of the coarsest level (review of 25 December, IDA-1: 0.991 to 1.001 for R1, 0.9957 exact). `coarse` and `coarse_near_edge` differ in just that level, so question 2 would have compared two different binaries, and question 4 leans on the energy.
+The old runs in section 5 have the default data, so they are not compared with the new ones to better than that.

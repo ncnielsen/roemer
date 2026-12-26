@@ -24,6 +24,7 @@ from = {levels - 5}
 points = {chain}
 [initial_data]
 kind = "punctures"
+solver = "spectral"
 [[initial_data.puncture]]
 mass = 0.483
 position = [3.257, 0.0, 0.0]
