@@ -90,21 +90,24 @@ pub(crate) fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
 /// A row of a `waves` observer at time `t`: each sphere on the finest level whose first box holds it (centred like
 /// level 0, with the margin of Ψ₄ and of the interpolation, [`reach`]). Ψ₄ is taken from the vacuum Weyl tensor: for stars the spheres lie
 /// outside the matter (the atmosphere's contribution is negligible).
-pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, t: f64) -> Vec<f64> {
+pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, cx: &mut crate::run::observer::ObserveCx) -> Vec<f64> {
     let l_max = key_usize(o, "l_max", 4);
     let nt = key_usize(o, "n_theta", 2 * l_max + 4);
     let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
-    let mut row = vec![t];
+    let mut row = vec![cx.t];
+    let mut carried = Vec::new();
     for rad in wave_radii(o, r) {
         let l = reach::waves_level(r, rad);
         let c = &r.levels[l][0].grid;
         let w = weyl[l].get_or_insert_with(|| c.weyl_fields());
         let sphere = crate::analysis::sphere::SphereQuadrature::new(rad, nt);
         let psi4 = crate::analysis::psi4::sample_psi4(w, c.metric_fields(), c.n(), c.h(), &sphere);
-        for v in crate::analysis::waveforms::modes(&sphere, &psi4, l_max as i64) {
-            row.extend(v);
-        }
+        let modes = crate::analysis::waveforms::modes(&sphere, &psi4, l_max as i64);
+        carried.push(crate::run::wave_marks::carried(&sphere, &psi4, &modes));
+        row.extend(modes.iter().flatten());
     }
+    let per = (row.len() - 1) / carried.len();
+    crate::run::wave_marks::look_at(cx, &carried, nt, l_max, |r, k| r[1 + k * per..][..per].iter().map(|v| v * v).sum::<f64>().sqrt());
     row
 }
 
@@ -1284,7 +1287,7 @@ pub fn run_with(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)]
     if let Some(e) = crate::run::cards::refusal(rf) {
         return Err(crate::Error::run_file(e));
     }
-    crate::run::coarse_holes::warnings(rf).iter().for_each(|w| log(&format!("{name}: {w}")));
+    crate::run::coarse_holes::warnings(rf).iter().chain(&crate::run::wave_marks::expected(rf)).for_each(|w| log(&format!("{name}: {w}")));
     let mut own = None;
     if rf.device.is_gpu() {
         let note = &mut |l: &str| log(&format!("{name}: {l}"));

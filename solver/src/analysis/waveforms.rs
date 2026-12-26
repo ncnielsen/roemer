@@ -25,6 +25,11 @@
 use crate::analysis::psi4::{ffi_integrals, psi4_mode, Psi4Vectors};
 use crate::analysis::sphere::SphereQuadrature;
 
+/// How many rings (Gauss–Legendre nodes in θ, with twice as many points on each) a sphere needs for Ψ₄'s modes: from here on they
+/// stand still, whatever short waves the fields carry (up to an order of about 90).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub const RINGS: usize = 48;
+
 /// The modes (l, m), 2 ≤ l ≤ `l_max`, −l ≤ m ≤ l, in that order.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn mode_list(l_max: i64) -> Vec<(i64, i64)> {
@@ -34,7 +39,8 @@ pub fn mode_list(l_max: i64) -> Vec<(i64, i64)> {
 /// Every mode of [`mode_list`] of Ψ₄ sampled at the nodes of `sphere`.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn modes(sphere: &SphereQuadrature, psi4: &[[f64; 2]], l_max: i64) -> Vec<[f64; 2]> {
-    mode_list(l_max).into_iter().map(|(l, m)| psi4_mode(sphere, psi4, l, m)).collect()
+    use rayon::prelude::*;
+    mode_list(l_max).into_par_iter().map(|(l, m)| psi4_mode(sphere, psi4, l, m)).collect()
 }
 
 /// Areal radius of an isotropic coordinate radius `r` around mass `m`: R = r (1 + m/2r)².

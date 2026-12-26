@@ -52,7 +52,7 @@ impl Marks {
 }
 
 /// Add the row to the attribute `name` of the output; whether it is the attribute's first.
-fn mark(cx: &mut ObserveCx, name: &str, rule: &str, value: f64, worse: fn(f64, f64) -> bool) -> bool {
+pub(crate) fn mark(cx: &mut ObserveCx, name: &str, rule: &str, value: f64, worse: fn(f64, f64) -> bool) -> bool {
     // (a resumed run goes on with the record of its checkpoint's output)
     let before = cx.out.attr(name).and_then(Marks::parse);
     cx.out.set_attr(name, &Marks::with(before, cx.t, value, worse).text(rule));

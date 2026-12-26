@@ -705,9 +705,10 @@ mod tests {
 /// [`crate::spacetime::z4c_grid::Z4cGrid::weyl_fields`]) and the `metric` of the same grid, both by 4×4×4 Lagrange
 /// interpolation.
 pub fn sample_psi4(w: &[f64], metric: MetricFields, n: usize, h: f64, sphere: &crate::analysis::sphere::SphereQuadrature) -> Vec<[f64; 2]> {
+    use rayon::prelude::*;
     sphere
         .nodes
-        .iter()
+        .par_iter()
         .map(|q| {
             let v: [f64; 12] = std::array::from_fn(|c| crate::analysis::sphere::interpolate(w, n, h, 12, c, q.x).expect("sphere outside the grid"));
             psi4_from_eb(&v[0..6].try_into().unwrap(), &v[6..12].try_into().unwrap(), &metric.at(n, h, q.x), q.x)

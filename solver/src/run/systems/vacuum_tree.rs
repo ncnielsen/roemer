@@ -458,11 +458,15 @@ impl Observer for VacObserver {
                 self.fields.as_ref().expect("a fields observer").observe(cx.out, t, &views)?;
                 return Ok(None);
             }
-            "waves" => waves_row(o, r, t),
+            "waves" => waves_row(o, r, cx),
             "psi4" => {
                 let (sphere, _) = self.flux.as_ref().expect("a psi4 observer");
                 let c = &r.levels[0][0].grid;
                 let psi4 = crate::analysis::psi4::sample_psi4(&c.weyl_fields(), c.metric_fields(), c.n(), c.h(), sphere);
+                // (the orders up to 4, as many as `waves` reads where nothing is given)
+                let modes = crate::analysis::waveforms::modes(sphere, &psi4, 4);
+                // (an earlier row holds |ψ₄₂₀| and |ψ₄₂₂|; (2,−2) is taken as (2,2))
+                crate::run::wave_marks::look_at(cx, &[crate::run::wave_marks::carried(sphere, &psi4, &modes)], sphere.n_theta, 4, |r, _| (r[1] * r[1] + 2.0 * r[2] * r[2]).sqrt());
                 let m = |l: i64, mm: i64| {
                     let v = crate::analysis::psi4::psi4_mode(sphere, &psi4, l, mm);
                     (v[0] * v[0] + v[1] * v[1]).sqrt()

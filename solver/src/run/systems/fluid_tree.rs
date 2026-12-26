@@ -527,7 +527,7 @@ impl Observer for FluidTreeObserver {
                 }
             }
             "track" => std::iter::once(t).chain(cx.shared.tracked.iter().flatten().copied()).collect(),
-            "waves" => waves_row(o, &ft.tree, t),
+            "waves" => waves_row(o, &ft.tree, cx),
             "magnetic" => {
                 let (e, dmax, dl2, bmax) = ft.magnetic_diagnostics();
                 vec![t, e, dmax, dl2, bmax]
