@@ -1,7 +1,23 @@
-"""Applies the marks of ../plan_marks.md (rows 1-8) to the output of solver/examples/ten_checks_testbeds.rs.  python3 judge.py FOLDER"""
+"""Applies the marks of ../plan_marks.md (rows 1-8) to the output of solver/examples/ten_checks_testbeds.rs.  python3 judge.py FOLDER
+A run that is missing, stops early without saying that it crashed, skips an output or holds a value that is not finite is not judged: every mark that needs it is
+counted as missing. The exit code is 0 only if all MARKS marks pass."""
 import sys,math,os
 D=sys.argv[1]; pi=math.pi
-C=dict(T=0,phase=1,dF1=2,F0=3,linf=4,rel=5,tt=6,amin=7,amax=8,Hinf=9,H2=10)
+C=dict(T=0,phase=1,dF1=2,F0=3,linf=4,rel=5,tt=6,amin=7,amax=8,Hinf=9,H2=10); COLUMNS=12
+UNDEFINED={'robust-stability':('dF1',)}  # no wave at the start: a relative change of its amplitude does not exist
+MARKS=162
+def broken(test,rest,rows,crash):
+    """what is wrong with the output of one run, or None"""
+    if not rows: return 'no rows'
+    if any(len(x)!=COLUMNS for x in rows): return 'a row with too few or too many columns'
+    f=rest.replace('_full','').split('_'); T=float(f[3]); step=float(f[5]) if len(f)>5 else 1.
+    if any(abs(x[0]-i*step)>1e-6 for i,x in enumerate(rows)): return 'an output is missing or out of order'
+    stop=T if crash is None else crash-step
+    if abs(rows[-1][0]-stop)>1e-6: return 'stops at %g without a crash, %g asked'%(rows[-1][0],T) if crash is None else 'last output %g, crash at %g'%(rows[-1][0],crash)
+    skip=UNDEFINED.get(test,())
+    for x in rows:
+        for c,i in C.items():
+            if c not in skip and not math.isfinite(x[i]): return '%s is not finite at T = %g'%(c,x[0])
 def load(test,rho,s,rest):
     f=os.path.join(D,'%s_%d_%s_%s.csv'%(test,rho,s,rest))
     if not os.path.exists(f): return None
@@ -10,6 +26,8 @@ def load(test,rho,s,rest):
         l=l.strip()
         if l.startswith('# crash'): crash=float(l.split('=')[1])
         elif l and l[0].isdigit(): rows.append([float(x) for x in l.split(',')])
+    why=broken(test,rest,rows,crash)
+    if why: print('---- broken',os.path.basename(f),why); return None
     return rows,crash
 def at(r,T,c):
     for x in r[0]:
@@ -33,7 +51,7 @@ def alive(row,what,r,T=1000,limit=None,c='linf'):
 R=(1,2,4)
 def allthree(t,s,rest):
     x={r:load(t,r,s,rest) for r in R}
-    if None in x.values(): print('---- missing',t,s,rest,[r for r in R if x[r] is None]); return None
+    if None in x.values(): print('---- missing or broken',t,s,rest,[r for r in R if x[r] is None]); return None
     return x
 print('== 1 robust stability')
 paper={0:{1:9.88e-10,2:2.58e-10,4:6.64e-11},1:{1:1.10e-9,2:2.89e-10,4:7.33e-11}}
@@ -58,11 +76,11 @@ for s,off in (('z4c',1.0),('ccz4',1.9)):
     for full in ('_full',''):
         for r in R:
             x=load('linear-wave',r,s,'0.8_1_0.25_1000_specified'+full)
-            if not x: print('---- missing',s,r,full); continue
+            if not x: print('---- missing or broken',s,r,full); continue
             h=.02/r; ph=k*1000*(k*h)**4*(1/180+.25**4/120); am=-math.expm1(-1000*(.8*(2*math.sin(k*h/2))**6/(64*h)+k*(k*h)**5*.25**5/144))
             n='%s rho %d%s'%(s,r,' (solver rhs)' if full else ' (line rhs)')
             if full:
-                mark('2a',n+' |phase - theory|',abs(abs(at(x,1000,'phase'))-ph),abs(abs(at(x,1000,'phase'))-ph)<=.05*ph+5e-5,'<= %.3g (phase %.4g, theory %.4g)'%(.05*ph+5e-5,at(x,1000,'phase'),-ph))
+                mark('2a',n+' |phase - theory|',abs(at(x,1000,'phase')+ph),abs(at(x,1000,'phase')+ph)<=.05*ph+5e-5,'<= %.3g (phase %.4g, theory %.4g)'%(.05*ph+5e-5,at(x,1000,'phase'),-ph))
                 mark('2b',n+' |loss - theory|',abs(at(x,1000,'dF1')-am),abs(at(x,1000,'dF1')-am)<=.05*am+5e-5,'<= %.3g (loss %.4g, theory %.4g)'%(.05*am+5e-5,at(x,1000,'dF1'),am))
                 le('2c',n+' offset/A',at(x,1000,'F0'),off)
             else: info('2',n+' phase, loss, offset','%.4g %.4g %.3g'%(at(x,1000,'phase'),at(x,1000,'dF1'),at(x,1000,'F0')))
@@ -75,7 +93,7 @@ def puncture(row,t):
         a0=at(x[r],0,'amax')-at(x[r],0,'amin'); 
         q=(at(x[r],1000,'amax')-at(x[r],1000,'amin'))/a0
         if row in('3d','4c'): le(row,'z4c puncture rho %d lapse variation(1000)/(0)'%r,q,.1)
-        else: info(row,'z4c puncture rho %d lapse variation(1000)/(0)'%r,'%.2g'%q)
+        else: info(row,'z4c puncture rho %d lapse variation(1000)/(0)'%r,'%.2g (no mark; %s)'%(q,'as in row 3, where the mark is 0.1' if row=='5c' else 'the lapse has collapsed'))
         info(row,'   L_inf g_xx - exact at 1000 (other gauge), mean g_xx - 1','%.3g %.3g'%(at(x[r],1000,'linf'),at(x[r],1000,'F0')))
 print('== 3 gauge wave 0.01')
 for s in ('z4c','ccz4'):
@@ -90,7 +108,7 @@ puncture('3d','gauge-wave-0.01')
 print('== 4 gauge wave 0.1')
 x=allthree('gauge-wave-0.1','ccz4',W)
 if x:
-    for r in R: alive('4a','ccz4 rho %d'%r,x[r]); info('4','ccz4 rho %d L_inf g_xx, g_tt at 1000'%r,'%.3g %.3g'%(at(x[r],1000,'linf'),at(x[r],1000,'tt')))
+    for r in R: alive('4a','ccz4 rho %d'%r,x[r],limit=1); info('4','ccz4 rho %d L_inf g_xx, g_tt at 1000'%r,'%.3g %.3g'%(at(x[r],1000,'linf'),at(x[r],1000,'tt')))
     le('4a','ccz4 rho 2 phase(200)',at(x[2],200,'phase'),2*.580); le('4a','ccz4 rho 4 phase(200)',at(x[4],200,'phase'),2*.037); le('4a','ccz4 rho 4 phase(1000)',at(x[4],1000,'phase'),2*4.54)
     for r,p,q in ((2,6.69e-3,7.33e-3),(4,4.33e-4,4.6e-4)): le('4a','ccz4 rho %d dF1(300)'%r,at(x[r],300,'dF1'),2*p); le('4a','ccz4 rho %d L_inf g_tt(100)'%r,at(x[r],100,'tt'),2*q)
     band('4a','ccz4 order phase(200)',order(at(x[2],200,'phase'),at(x[4],200,'phase'))); band('4a','ccz4 order dF1(300)',order(at(x[2],300,'dF1'),at(x[4],300,'dF1')))
@@ -104,7 +122,7 @@ puncture('4c','gauge-wave-0.1')
 print('== 5 shifted gauge wave 0.01')
 x=allthree('shifted-gauge-wave-0.01','ccz4',W)
 if x:
-    for r in R: alive('5a','ccz4 rho %d'%r,x[r])
+    for r in R: alive('5a','ccz4 rho %d'%r,x[r],limit=1)
     le('5a','ccz4 rho 2 phase(900)',at(x[2],900,'phase'),.125); le('5a','ccz4 rho 4 phase(900)',at(x[4],900,'phase'),.0078); le('5a','ccz4 rho 4 dF1(900)',at(x[4],900,'dF1'),1.7e-4)
 def shz(row,A):
     x=allthree('shifted-gauge-wave-'+A,'z4c',W)
@@ -115,7 +133,7 @@ shz('5b','0.01'); puncture('5c','shifted-gauge-wave-0.01')
 print('== 6 shifted gauge wave 0.1')
 x=allthree('shifted-gauge-wave-0.1','ccz4',W)
 if x:
-    for r in R: alive('6a','ccz4 rho %d'%r,x[r]); info('6','ccz4 rho %d phase, dF1, L_inf at 1000'%r,'%.3g %.3g %.3g'%(at(x[r],1000,'phase'),at(x[r],1000,'dF1'),at(x[r],1000,'linf')))
+    for r in R: alive('6a','ccz4 rho %d'%r,x[r],limit=1); info('6','ccz4 rho %d phase, dF1, L_inf at 1000'%r,'%.3g %.3g %.3g'%(at(x[r],1000,'phase'),at(x[r],1000,'dF1'),at(x[r],1000,'linf')))
     le('6a','ccz4 rho 2 phase(300)',at(x[2],300,'phase'),.53); le('6a','ccz4 rho 4 phase(900)',at(x[4],900,'phase'),.77)
     for r,T,l in ((2,300,3.02e-2),(4,300,1.78e-3),(4,900,1.62e-2)): le('6a','ccz4 rho %d dF1(%d)'%(r,T),at(x[r],T,'dF1'),l)
     band('6a','ccz4 order dF1(300)',order(at(x[2],300,'dF1'),at(x[4],300,'dF1')))
@@ -144,4 +162,6 @@ for s in ('z4c','ccz4'):
         alive('8a','%s rho %d'%(s,r),x[r]); le('8b','%s rho %d late maximum of L_inf g_xx'%(s,r),late[r],2*tab[s][0][i]); le('8b','%s rho %d maximum of L_inf g_xx'%(s,r),max(v[C['linf']] for v in x[r][0]),2*tab[s][1][i])
         info('8','%s rho %d late maximum of H_inf (no mark)'%(s,r),'%.3g'%max(v[C['Hinf']] for v in x[r][0] if v[0]>909.8))
     band('8c','%s order late maximum'%s,order(late[2],late[4]))
-print('marks: %(ok)d pass, %(fail)d fail'%N)
+missing=MARKS-N['ok']-N['fail']
+print('marks: %d pass, %d fail, %d missing, of %d'%(N['ok'],N['fail'],missing,MARKS))
+sys.exit(0 if N['ok']==MARKS and not N['fail'] and not missing else 1)
