@@ -1,0 +1,59 @@
+# The head-on collision, third judgement, and a blind one of unequal holes: plan and criteria
+
+26 December 2026, before any of the runs. The first judgement failed, the second was not resolved ([../head-on-second/PLAN.md](../head-on-second/PLAN.md)); both stand.
+
+## 1. What is new, and why a third judgement is allowed
+The second plan asks for a new plan first, and for the same collision beside another code. That has been done on a coarse grid (`side-by-side/head-on/PLAN.md`, sections 10 to 12, on `verify/side-by-side-0.16`), and it found the cause of most of the excess:
+**the spheres had too few points.** Short waves in the fields, of high angular order, were counted as l = 2 and 4. The same evolution read with 48 rings instead of 12 gives 1.012 of the published energy instead of 1.037; the other code gives 1.006.
+The final mass was read on a level with 2.7 cells to the hole's radius; on a finer one it is steady.
+
+**Known when this is written:** those numbers, at spacing 2.4 and spheres from 25 to 45, and that they hang on the way to infinity: with a parabola in 1/R instead of a line the same record gives 0.875. So the equal holes are **not blind**.
+
+## 2. The runs
+Sperhake et al. 2011, arXiv:1105.5391, Table I. The two grids of the second judgement (edge at 264, 1/32 at the holes, 1 at the spheres; every spacing 1.25 times wider in the coarse partner), η = 1.6, to t = 200.
+Changed: spheres of 96 rings (and of 48, to see whether that is enough), the horizon on levels 6 and 7 (10 and 21 cells to its radius in the fine run), the record at r = 60 for the way to infinity by characteristics with l up to 32 instead of 16.
+
+| Run | Collision | Published energy | Blind? |
+|---|---|---|---|
+| `equal_fine`, `equal_coarse` | equal holes, d = 12.74 M | 5.39·10⁻⁴ | no |
+| `half_fine`, `half_coarse` | mass ratio 1/2, d = 12.74 M | 4.33·10⁻⁴ | **yes**: nobody here has run it |
+
+**Why not another separation of equal holes:** the table gives 5.32, 5.39 and 5.56·10⁻⁴ for d = 10.24, 12.74 and 17.51. These lie within 3 % of each other, the size of the criterion, so a pass would say nothing new. The mass ratio moves the energy by 20 %, and l = 3, which vanishes for equal holes, holds 1.28 % of it.
+
+## 3. Criteria, the same for both collisions
+| | Criterion |
+|---|---|
+| a | energy at infinity in l = 2 to 4, the paper's way (a straight line in 1/R, here through r = 40 to 60; u from 20 to 50 after the peak), fine run, 96 rings: within **3 %** of the published value |
+| b | irreducible mass of the final hole on level 7 at every output from t = 100 to 180: 1 minus the published energy, **± 0.003**; an output without a horizon is a miss |
+
+**Resolved** only if a moves by at most 3 % when (1) the coarse run is taken, (2) a parabola through all eight spheres from 25 to 60 is taken instead of the line, (3) 48 rings are taken instead of 96. Otherwise the verdict is *not resolved*, which is not a pass.
+**Passed:** resolved, a and b inside. **Failed:** resolved, and one of them outside.
+The paper's own uncertainty is 1 to 4 %, so a pass cannot say more than that.
+Reported, not judged: the shares of l = 3 and l = 4, the spheres 25 to 45, the energy by characteristics from r = 60 in l = 2.
+
+`tools/judge.py` judges, once each; on a made-up wave it gives the energy to 1.5 % or better (`--test`; the time integration holds back the lowest frequencies).
+
+**Predictions.** Equal holes: a 0.99 to 1.03; b inside; resolved: unsure, because of the parabola. Unequal holes: a within 3 %, less sure; l = 3 between 1.0 and 1.6 %.
+
+## 4. Order, cost, stopping rules
+- **No run before** the medium pair beside the other code confirms the cause, and the Author has decided on the default number of rings. `n_theta` is written out in the run files, so they do not depend on that default.
+- `equal_coarse`, `equal_fine`, then `half_coarse`, `half_fine`. The second judgement took 39 and 70 minutes on the RTX 4090, 17.9 GB; so about four hours in all, estimated. The AMD card's 16 GB do not hold the fine runs.
+- Before the first run: `n_theta` = 96 does not change the cost noticeably (measured on 10 steps).
+- The program is the one of 0.16 with the repaired path of the holes, if it is on main by then, else 0.15; the same for all four. Written down before the start.
+- Run files as committed. A run that blows up is a failure. Only a failure of the machine allows a resumption. No fourth judgement of the equal holes without a new cause found.
+- D40: one figure with both collisions, wave and energy by sphere.
+
+## 5. Which waves on record need a repeat
+Measured on 26 December on the records themselves: the share of the main mode's energy at more than twice the frequency below which 90 % of it lies. Records whose judgement is blind and still open were not opened.
+
+| Record | Share | Need |
+|---|---|---|
+| orbiting binary R1, six runs, r = 30 and 50, l = 2, m = 2 | 0.00 to 0.06 % | the main wave: none. Weaker modes (l = 3, 4) were not measured |
+| neutron-star merger, two runs, r = 100 and 400 | 0.00 % | none for the frequencies of l = 2, m = 2 |
+| head-on collision of `black_holes/`, r = 10 to 30 | 0.3 to 5.6 % | **yes, first:** short runs. It is in the regression set, so the Author has to accept new numbers |
+| head-on collisions of boson stars | record too short for this measure | **yes, second**, if a statement hangs on their energy |
+| waves at infinity by characteristics (R1 fine and medium, beside SpECTRE) | not measured: a sphere of l_max + 1 = 17 rings of its own | **look first:** one short run with l_max 16 and 32 side by side, compare l = 2 and l = 4 to 8. The high modes that were called noise may have this cause |
+| ringing after a merger | not measured | same evolution as R1; follows from the row above |
+
+This measure sees short waves in time only. A steady error would not show, so the first new R1 run should carry both 12 and 48 rings once.
+Cheapest first: the row of the characteristics (minutes), the short head-on (minutes), then whatever they show.
