@@ -277,8 +277,8 @@ found from t = 6.0 (M_irr 0.956) at every output to t = 20, settling at 0.9987.
 Two examples put all of this together:
 
 ```sh
-cargo run --release -p numerical-relativity --example schwarzschild_refined -- 61 0.4 3 40 2
-cargo run --release -p numerical-relativity --example head_on -- 65 0.5 4 2.0 60 1 10
+cargo run --release -p roemer-core --example schwarzschild_refined -- 61 0.4 3 40 2
+cargo run --release -p roemer-core --example head_on -- 65 0.5 4 2.0 60 1 10
 ```
 
 - `schwarzschild_refined` evolves one black hole and prints the lapse, the constraints outside

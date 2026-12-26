@@ -58,10 +58,9 @@ In brief, these are the methods the evolution is built from:
 The software is split into these crates:
 
 ```
-roemer                         the program (and its library, main_with): run files, testbeds, extensions
-numerical-relativity-gpu       GPU backend, CUDA and HIP (kernels compiled at run time), RAM expansion
-numerical-relativity-cluster   `roemer cluster`: many run files across machines (a coordinator and workers over SSH)
-numerical-relativity           grids, Z4c, matter, initial data, measurements, Simulation
+roemer                         the program (and its library, main_with): run files, testbeds, extensions, `roemer cluster` (many run files across machines)
+roemer-gpu                     GPU backend, CUDA and HIP (kernels compiled at run time), RAM expansion
+roemer-core                    grids, Z4c, matter, initial data, measurements, Simulation
 research/<name>                research projects, each its own crate on top of the software (an Extension if it has its own run files)
 verification/<name>            reproductions of published papers (run files, results, tools)
 ```

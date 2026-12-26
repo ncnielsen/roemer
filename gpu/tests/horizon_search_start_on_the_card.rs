@@ -1,6 +1,6 @@
 //! A horizon that nearly fills its box is found on the card as on the processor, and one that does not fit is reported alike, in every bit of the output.
 //!
-//! `cargo test --release -p numerical-relativity-gpu --features emulate --test horizon_search_start_on_the_card`
+//! `cargo test --release -p roemer-gpu --features emulate --test horizon_search_start_on_the_card`
 
 #[path = "../../solver/tests/common/small_box.rs"]
 mod small_box;

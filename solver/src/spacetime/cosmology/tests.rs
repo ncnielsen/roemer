@@ -269,7 +269,7 @@ fn initial_data_satisfy_the_constraints() {
 /// k⋆L/2π = 1: 22 %, 9 %, 4 % at 16³, 24³, 32³) while the second-order reference changes by less than 1 %. The
 /// bound here stays 30 %.
 #[test]
-#[ignore = "about 25 minutes on 3 threads: cargo test --release -p numerical-relativity --lib sigw -- --ignored --nocapture"]
+#[ignore = "about 25 minutes on 3 threads: cargo test --release -p roemer-core --lib sigw -- --ignored --nocapture"]
 fn sigw_matches_second_order() {
     let env = |k: &str, d: f64| std::env::var(k).ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(d);
     let n = env("SIGW_N", 32.0) as usize;
@@ -328,7 +328,7 @@ fn sigw_matches_second_order() {
 /// Env: SIGW_N, SIGW_A, SIGW_KSTAR as there; SIGW_SO_ONLY=1 evolves only the second-order reference (its own
 /// convergence); SIGW_H0K (default 5) H₀/k⋆, SIGW_MUL (default 4) μ_L; SIGW_KMAX (default 3) the upper limit of the peak and band in units of k⋆.
 #[test]
-#[ignore = "diagnostic, 30 min to hours: SIGW_N=48 cargo test --release -p numerical-relativity --lib sigw_excess -- --ignored --nocapture"]
+#[ignore = "diagnostic, 30 min to hours: SIGW_N=48 cargo test --release -p roemer-core --lib sigw_excess -- --ignored --nocapture"]
 fn sigw_excess_diagnostics() {
     let env = |k: &str, d: f64| std::env::var(k).ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(d);
     let n = env("SIGW_N", 32.0) as usize;
@@ -429,7 +429,7 @@ fn sigw_peak_ratio(n: usize, k_star: f64, amp: f64, epoch_pi: f64) -> (f64, f64)
 /// does not depend on A_ζ (a third-order correction would scale with A_ζ, a leak of the linear scalar modes with
 /// 1/A_ζ). The 32³ values of the test above (k⋆Δx = 0.39, 22 %) are the same excess.
 #[test]
-#[ignore = "about 10 minutes on 2 threads: cargo test --release -p numerical-relativity --lib sigw_excess_is_truncation -- --ignored --nocapture"]
+#[ignore = "about 10 minutes on 2 threads: cargo test --release -p roemer-core --lib sigw_excess_is_truncation -- --ignored --nocapture"]
 fn sigw_excess_is_truncation() {
     let (r16, p16) = sigw_peak_ratio(16, 1.0, 1e-4, 10.0);
     let (r16q, _) = sigw_peak_ratio(16, 1.0, 2.5e-5, 10.0);

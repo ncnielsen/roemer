@@ -15,15 +15,15 @@ cd "$root"
 [ -n "$trial" ] || [ -z "$(git status --porcelain -- gpu solver roemer Cargo.toml Cargo.lock benchmarks/runs/direct_copies)" ] || { echo "commit first"; exit 1; }
 name=direct_copies${trial:+_trial}; p=$to/$name; rm -rf "$p"; mkdir -p "$p/bin" "$p/lib"
 git rev-parse HEAD > "$p/COMMIT"; export ROEMER_GIT_COMMIT; ROEMER_GIT_COMMIT=$(cut -c1-12 "$p/COMMIT")
-own=${trial:+--features emulate}; all=${trial:+--features numerical-relativity-gpu/emulate}
+own=${trial:+--features emulate}; all=${trial:+--features roemer-gpu/emulate}
 build() { # NAME CARGO'S WORDS...: the program that this very call made, wherever another build has put one of the same name
     local name=$1 made; shift
     made=$(nice -n 19 cargo "$@" --release -j "${JOBS:-4}" --message-format=json | sed -n 's/.*"executable":"\([^"]*\)".*/\1/p' | tail -1)
     [ -x "$made" ] && cp "$made" "$p/bin/$name"
 }
-build matter_speed build -p numerical-relativity-gpu $own --example matter_speed
-build decomposition_speed build -p numerical-relativity-gpu $own --example decomposition_speed
-build tests test -p numerical-relativity-gpu $own --no-run --lib
+build matter_speed build -p roemer-gpu $own --example matter_speed
+build decomposition_speed build -p roemer-gpu $own --example decomposition_speed
+build tests test -p roemer-gpu $own --no-run --lib
 build roemer build -p roemer $all
 for b in matter_speed decomposition_speed tests roemer; do
     grep -qa ROEMER_CARD_COPIES "$p/bin/$b" || { echo "$b is not of this code"; exit 1; }

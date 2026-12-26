@@ -31,7 +31,7 @@ cd "$place"
 built=$place/gpu/amd/built
 mkdir -p "$built/bin"
 echo "Building $commit in $place, $jobs at a time"
-CARGO_TARGET_DIR=$place/target cargo test -j "$jobs" --release -p numerical-relativity-gpu --features $feature --no-run 2>&1 | tee "$built/build.log" | grep -E "^(error|warning: unused)|Finished|Executable"
+CARGO_TARGET_DIR=$place/target cargo test -j "$jobs" --release -p roemer-gpu --features $feature --no-run 2>&1 | tee "$built/build.log" | grep -E "^(error|warning: unused)|Finished|Executable"
 sed -n 's/^ *Executable .*(\(.*\))$/\1/p' "$built/build.log" | while read -r b; do cp "$b" "$built/bin/"; done
 [ -n "$(ls "$built/bin")" ] || { echo "No test programs were built."; exit 1; }
 rm -rf "${place:?}/target"

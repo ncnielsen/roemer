@@ -1,7 +1,7 @@
 //! A single black hole from FUKA (`kind = "fuka_hole"`, synthetic values) on the GPU against the processor, in every bit of the output and
 //! of the state at the end: on the card, and stopped there and resumed on the processor.
 //!
-//! `cargo test --release -p numerical-relativity-gpu --features emulate --test fuka_hole_on_the_card`
+//! `cargo test --release -p roemer-gpu --features emulate --test fuka_hole_on_the_card`
 
 #[path = "../../solver/tests/common/equality.rs"]
 mod equality;

@@ -4,7 +4,7 @@
 //! run stopped on one and resumed on the other, both ways round. Without a device (and without `--features emulate`) the tests say
 //! so and pass; with `NR_REQUIRE_GPU` set they fail.
 //!
-//! `cargo test --release -p numerical-relativity-gpu --features emulate --test run_files_on_both_devices`
+//! `cargo test --release -p roemer-gpu --features emulate --test run_files_on_both_devices`
 
 #[path = "../../solver/tests/common/equality.rs"]
 mod equality;

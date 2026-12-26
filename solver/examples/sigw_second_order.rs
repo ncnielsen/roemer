@@ -2,7 +2,7 @@
 //! for the run files in verification/scalar-induced-gw/runs: L = 2π, k⋆ = 20, H₀ = 100, σ = 0.05, seed 1, to k⋆τ = 40π.
 //! Ω/A_ζ² does not depend on A_ζ, so one run serves every amplitude.
 //!
-//!     cargo run --release -p numerical-relativity --example sigw_second_order -- 256 1 > second_order_n256.csv
+//!     cargo run --release -p roemer-core --example sigw_second_order -- 256 1 > second_order_n256.csv
 use numerical_relativity::spacetime::cosmology::{
     gw,
     random_field::{zeta_field, zeta_modes, Lognormal},

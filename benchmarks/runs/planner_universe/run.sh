@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")"; o=$(realpath -m "${1:?the folder for the results}"); mkdir -p "$o"; rm -f "$o/results.jsonl"
 [ -z "$(nvidia-smi --query-compute-apps=pid --format=csv,noheader)" ] || { echo "another program uses the card"; exit 1; }
 c=$(git rev-parse --short HEAD); r=$(git rev-parse --show-toplevel)
-(cd "$r" && cargo build --release -p numerical-relativity-gpu --example matter_speed)
+(cd "$r" && cargo build --release -p roemer-gpu --example matter_speed)
 p=${CARGO_TARGET_DIR:-$r/target}/release/examples/matter_speed
 for n in 192 256; do timeout 300 "$p" universe_n$n.toml --ways 1 --steps 6 --commit "$c" --out "$o/results.jsonl"; done
 python3 - "$o/results.jsonl" <<'P'

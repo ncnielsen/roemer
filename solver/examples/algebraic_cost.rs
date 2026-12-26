@@ -1,7 +1,7 @@
 //! The cost of imposing det γ̃ = 1 and tr Ã = 0 after every step (`Z4cParams::impose_algebraic_constraints`) on the processor: seconds per step
 //! without and with it, in turn, on one grid and on two refined levels.
 //!
-//! `RAYON_NUM_THREADS=2 cargo run --release -p numerical-relativity --example algebraic_cost [POINTS] [REPEATS]`
+//! `RAYON_NUM_THREADS=2 cargo run --release -p roemer-core --example algebraic_cost [POINTS] [REPEATS]`
 use numerical_relativity::mesh::refinement::{nested_cubes, Refined};
 use numerical_relativity::spacetime::z4c::Z4cParams;
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};

@@ -245,7 +245,7 @@ mod tests {
     /// (with `NR_HOT_SURFACE=2e8`: 1.3250 M_sun, 388.4 km, close to the paper's 1.3244 and 387 km).
     ///
     /// `NR_EOS_TABLE=/path/Hempel_SFHoEOS_rho222_temp180_ye60_version_1.1_20120817.h5 cargo test --release -p
-    /// numerical-relativity --lib sfho_hot_stars -- --ignored --nocapture`
+    /// roemer-core --lib sfho_hot_stars -- --ignored --nocapture`
     #[test]
     #[ignore = "needs the SFHo table of stellarcollapse.org: NR_EOS_TABLE=path"]
     fn sfho_hot_stars() {

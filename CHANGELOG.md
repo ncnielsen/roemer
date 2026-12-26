@@ -6,6 +6,18 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.16.1] — 2026-12-27
+
+**New names for the crates.** The libraries of Roemer are `roemer-core` and `roemer-gpu` on crates.io, and `roemer cluster` is part of the crate `roemer`. No result and no run file changes.
+
+### Changed
+- **Breaking, for Rust programs that use the library: new crate names.** In `Cargo.toml` write
+  - `roemer-core` for `numerical-relativity`,
+  - `roemer-gpu` for `numerical-relativity-gpu`.
+  The names in Rust code stay: `numerical_relativity::…` and `numerical_relativity_gpu::…`. A program that depends on `roemer` needs no change.
+- **The crate `numerical-relativity-cluster` is gone;** its code is in `roemer` (feature `cluster`, on by default). `roemer cluster` works as before. The scripts for a private network are in `tools/vpn/`.
+- The Python packages keep their names.
+
 ## [0.16.0] — 2026-12-26
 
 ### Fixed

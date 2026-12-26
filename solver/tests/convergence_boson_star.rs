@@ -9,7 +9,7 @@
 //!   μ = 1), evolved coupled to Z4c for a quarter period at n = 16, 32; expected 4. A = 10⁻⁶: the field's stress-energy (A²)
 //!   changes the metric far below the truncation error.
 //!
-//! `cargo test --release -p numerical-relativity --test convergence_boson_star -- --nocapture`
+//! `cargo test --release -p roemer-core --test convergence_boson_star -- --nocapture`
 
 use numerical_relativity::initial_data::boson_star::{BosonStar, BosonStarData, PlacedStar, SolveOptions, Superposition};
 use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential, CS_FIELDS, CS_PHI, CS_PI, CS_PSI};

@@ -26,7 +26,7 @@ research/<name>/
 ## Adding a research project
 
 1. Create `research/<name>/` with the layout above; add the crate to the workspace members in the
-   top-level `Cargo.toml` (it depends on `numerical-relativity` by path and version).
+   top-level `Cargo.toml` (it depends on `roemer-core` by path and version).
 2. Put user-facing material on the website under Research (`research.html`), with its own tab strip: every
    research project has its own page and an entry in the list, from its start, whatever its kind or status
    (the Author, 20 Dec 2026, D39).

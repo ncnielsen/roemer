@@ -3,7 +3,7 @@
 //! (`plan_multi_gpu.md`, 4r).
 //!
 //! ```sh
-//! cargo run --release -p numerical-relativity-gpu --features emulate --example planned_times -- benchmarks/results/multi_gpu/planned_times.json
+//! cargo run --release -p roemer-gpu --features emulate --example planned_times -- benchmarks/results/multi_gpu/planned_times.json
 //! ```
 //!
 //! (`emulate` only so that it builds without a card's compiler.) Two threads, some minutes.

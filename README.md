@@ -4,7 +4,7 @@
 
 **Roemer** is open-source numerical relativity in Rust, on hardware anyone can buy: black holes, neutron stars and
 gravitational waves, on the processor or on NVIDIA and AMD graphics cards, every GPU result verified to the
-last bit. This repository holds its crates (named `numerical-relativity…`), its benchmarks, its research projects and its
+last bit. This repository holds its crates (`roemer`, `roemer-core`, `roemer-gpu`), its benchmarks, its research projects and its
 reproductions of published papers. The name honours Ole Rømer, who first measured the speed of light (1676).
 
 Everything about Roemer is documented once, on the website, and this file links to it:
@@ -18,7 +18,7 @@ Everything about Roemer is documented once, on the website, and this file links 
 | What comes next | [Roadmap](https://numericalsolution.com/roadmap.html) |
 | Every change | [`CHANGELOG.md`](https://github.com/ncnielsen/roemer/blob/main/CHANGELOG.md) |
 
-API documentation: [docs.rs/numerical-relativity](https://docs.rs/numerical-relativity).
+API documentation: [docs.rs/roemer-core](https://docs.rs/roemer-core).
 Licence: MIT OR Apache-2.0 (your choice of either).
 
 On 25 December 2026 the public history of this repository was replaced. It now begins at version 0.1.0, some research projects are no longer part of it, and the commit numbers have changed. For the checks that remain, the criteria and their dates are unchanged, except that one plan no longer lists two test cases of a removed project.
@@ -27,10 +27,9 @@ On 25 December 2026 the public history of this repository was replaced. It now b
 
 | Folder | Contents |
 |---|---|
-| `solver/` | crate `numerical-relativity` (the core) |
-| `gpu/` | crate `numerical-relativity-gpu` |
+| `solver/` | crate `roemer-core` (in Rust code: `numerical_relativity`) |
+| `gpu/` | crate `roemer-gpu` |
 | `roemer/` | crate `roemer`: the program `roemer` (`cargo install roemer`) and a facade of the core |
-| `cluster/` | crate `numerical-relativity-cluster`, the library of `roemer cluster` (runs across machines) |
 | `python/` | the Python package `numerical-relativity` (`import roemer`) |
 | `research/` | research projects, one folder each ([`research/README.md`](https://github.com/ncnielsen/roemer/blob/main/research/README.md)) |
 | `verification/` | reproductions of published papers, one folder each ([`verification/README.md`](https://github.com/ncnielsen/roemer/blob/main/verification/README.md)) |

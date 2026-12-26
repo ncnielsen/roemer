@@ -499,7 +499,7 @@ fn energy_and_lepton_number_lost_equal_what_the_neutrinos_carry() {
     assert!(b.0 < 0.06 && b.1 < 0.08, "{b:?}");
 }
 
-/// With a real table (`NR_EOS_TABLE=/path/LS220_….h5 cargo test --release -p numerical-relativity --lib
+/// With a real table (`NR_EOS_TABLE=/path/LS220_….h5 cargo test --release -p roemer-core --lib
 /// leakage_with_a_real_table -- --ignored --nocapture`): a hot neutron star, the 1.5 M_sun TOV star of the table's
 /// cold slice (8 × 10¹⁴ g/cm³) heated to T = 10 MeV (Y_e of the cold slice) above 10¹⁰ g/cm³, on one level (h = 0.6)
 /// and on two (h = 0.6, 0.3): its optical depths (converged), luminosities and mean energies. Checks: the
