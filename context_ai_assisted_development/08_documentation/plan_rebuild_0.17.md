@@ -27,7 +27,7 @@ Each equation is written once, the time step is written once, and every kind of 
 | 5. Matter | RW-6d, RW-5c, RW-14 | Fluids, magnetic fields, neutrinos, the other systems; less memory on the card | yes |
 | 6. Outside | RW-9, RW-12, RW-11 | Observers, extensions that work in blocks and on the card (breaking), crates by layer | yes |
 
-RW-15 (the edge of a refined box, filled once per step of its parent) stands alone and can come at any time. RW-20 to RW-27 change results and are not part of the rebuild; each has its own decision.
+RW-15 (the edge of a refined box, filled once per step of its parent) stands alone and can come at any time. RW-20 to RW-27 change results and are not part of the rebuild; each has its own decision. RW-20 has its decision (D125): it is built in 0.17, in step 5, after a comparison with GR-Athena++.
 
 ## Open
 
