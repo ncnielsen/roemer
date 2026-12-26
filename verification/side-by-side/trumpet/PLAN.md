@@ -1,0 +1,54 @@
+# Side by side: the hole that starts as the stationary trumpet
+
+26 December 2026, before any run. The form is that of [the folder](../README.md).
+
+## 1. Question
+Roemer's check (`../../stationary-trumpet`, on main) missed its criterion b: what is left at 50M is 1 to 3·10⁻⁵ of γ̃_xx, smooth, largest between the ends of two boxes, and it falls at order 1.2 where 3 was asked. The suspect is the join of the boxes in time.
+**Does another code that also takes a time step for each level leave the same? And does it go away in that code when all levels take the same step?**
+
+## 2. The code, and why this one
+**Einstein Toolkit ET_2026_05**, built here: McLachlan's `ML_BSSN` on Carpet's boxes. Three reasons:
+- **It starts from given data with settings alone:** it reads its start data from a file (`IO::filereader_ID_*`). `tools/fill.py` puts our exact slice into a file the Toolkit wrote itself.
+- **It steps as we do:** each level its own time step, values between two coarse steps by interpolation in time.
+- **The same step on all levels is a setting** (`Carpet::time_refinement_factors`), so the suspect is tested inside one code.
+
+GR-Athena++ takes one step for all levels, which makes it a good second witness, but its program for one hole starts from the wormhole only. It would need its own restart file rewritten: about half a day, not begun. The way through a wormhole is not needed.
+
+**Tried on 26 December, 01:35** (two boxes, spacing 0.5 and 0.25, two steps, far too coarse for a result): the file is read. With `betaDriver` = 1 the shift changes at a rate of 0.04; with 4/3 at 2·10⁻⁵ to 1·10⁻⁴, the lapse at 10⁻⁶. So its shift condition is ¾(Γ̃ − `betaDriver`·β), and **our η = 1 is its 4/3**.
+
+## 3. The common problem
+The slice and the coordinates of `../../stationary-trumpet/exact_slice.py`, hole half a finest cell off the points, boxes of half-width 192M/2ⁿ, step a quarter of the spacing on each level, 1+log and Gamma driver with advection, 4th order in space, Runge–Kutta 4. To t = 21M: Roemer's order is as low there (0.00365 %, 0.00200 %, 0.00135 %: 1.4) as at 50M.
+
+| Differences that remain | Einstein Toolkit | Roemer |
+|---|---|---|
+| equations | BSSN | Z4c |
+| conformal factor | W | χ |
+| dissipation | of its evolution program, set to our strength where its form allows; written down before the runs | as in check 7 |
+| outer edge | its own | default |
+| overlap of the boxes, order of interpolation at their edges | 5th order in space, 2nd in time | ours |
+
+| Run | Finest spacing | Steps | Time, estimated |
+|---|---|---|---|
+| T1 | M/10.7 (seven levels) | each level its own | about 1 h |
+| T2 | M/21.3 (eight) | each level its own | about 4 h |
+| T3 | M/10.7 | the same on all levels | about 4 h |
+| T4 | M/21.3 | the same on all | only if T1 to T3 leave the question open; more than a day |
+
+Measured beside a full processor: 5.5M an hour at M/21.3 with 16 threads. The coarse run first.
+
+## 4. What is compared, and what decides
+Largest |γ̃_xx − exact| on the x axis from the horizon (1.13M) to 100M, four points at each face left out, at t = 10.5M and 21M, for both codes with one reader; and its curve along the axis.
+**The rules use the part from 4M to 20M:** at M/10.7 the largest error of Roemer sits at the horizon (0.0073 % at 1.17M, t = 21M), which is the hole's own resolution and not the question. The number from the horizon on is reported beside it.
+
+| Outcome | Rule |
+|---|---|
+| **the method's**: shared with boxes that step apart | at 21M theirs is at least half of Roemer's at the same spacing, in T1 and T2, and is largest between the ends of two boxes |
+| **ours** | theirs is at most a fifth of Roemer's in both |
+| **the join in time is the cause, in their code** | T3 at most a third of T1 at 21M |
+
+Otherwise: not decided. Roemer's own numbers at M/10.7 are reported ones, not judged ones.
+**Prediction:** the method's; T3 less than a third.
+**Not concluded:** that the same cause makes the short waves in Ψ₄ or the excess of the head-on collision.
+
+## 5. Order
+After the head-on pair no longer needs the processor. Each run once, watchdog of three times the estimate; a crash is reported. No setting is tuned after T1 has started.
