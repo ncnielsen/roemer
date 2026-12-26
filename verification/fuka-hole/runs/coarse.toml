@@ -1,0 +1,36 @@
+# ../PLAN.md, run "coarse": finest spacing 0.024, FUKA's data at 17 points, filling of order 6.
+format = 3
+[grid]
+spacing = 6.144
+points = 65
+levels = 9
+[initial_data]
+kind = "fuka_hole"
+file = "../data/n17_65.values"
+horizon_radius = 0.541624
+mass = 1.0
+spin = 0.84
+filling_order = 6
+[gauge]
+initial = "from-data"
+eta = 1.0
+[evolution]
+t_end = 98.304
+courant = 0.25
+[device]
+kind = "gpu"
+[[observe]]
+kind = "horizon"
+every = 3.072
+r0 = 0.45
+[[observe]]
+kind = "waves"
+every = 3.072
+radii = [20.0, 30.0]
+l_max = 2
+[[observe]]
+kind = "constraints"
+every = 3.072
+level = 6
+r_in = 1.5
+r_out = 2.4

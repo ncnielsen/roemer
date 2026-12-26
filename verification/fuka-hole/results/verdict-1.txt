@@ -1,0 +1,16 @@
+a met    coarse: at the start M_irr off by 1.08e-06 (5e-4), J by 2.37e-06 (1e-3)
+a met    fine: at the start M_irr off by 1.56e-07 (5e-4), J by 2.21e-08 (1e-3)
+b MISSED fine: J off by at most inf (5e-3)
+b MISSED J, largest departure: coarse inf, fine inf
+c MISSED fine: M_irr falls by at most inf (5e-4)
+c MISSED fine: largest mass inf (at most 1.00717)
+d MISSED filling of order 5 against 6: M_irr differs by inf (0.0002)
+d MISSED filling of order 5 against 6: J differs by inf (0.0005)
+d met    filling of order 5 against 6: wave differs by 3.62e-03 (0.01)
+d met    filling of order 5 against 6: H_rms differs by 2.74e-02 (0.1)
+VERDICT: failed
+Reported, not judged (M_irr, J, wave, H_rms against coarse):
+   filling-3 inf inf 1.62e-02 1.91e-01
+   data-13 inf inf 8.73e-03 8.93e-02
+   coarse: M_irr 0.878234 to nan, J 0.840002 to nan, largest wave 6.06e-04, H_rms at the end 1.90e-04
+   fine: M_irr 0.878233 to nan, J 0.840000 to nan, largest wave 6.03e-04, H_rms at the end 4.18e-05

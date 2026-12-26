@@ -1,0 +1,83 @@
+# A fast-spinning black hole from FUKA: plan
+
+Written and committed before any of these runs. The hole has a dimensionless spin of 0.84, is computed by FUKA 3.0 outside its horizon only, and is
+evolved by `roemer` with `kind = "fuka_hole"`, which fills the inside. **Question: does the hole keep its mass and its spin, and does the filling stay
+invisible outside?**
+
+## 1. What is known without a run
+
+- FUKA's data: Christodoulou mass 1, spin parameter 0.84, so angular momentum J = 0.84, irreducible mass 0.878233 (its `.info` file, and
+  M_irr² = (1 + √(1 − χ²)) / 2). Its mass at infinity is 1.00616.
+- **J is constant.** The data are symmetric about the axis of the spin, and waves with that symmetry carry no angular momentum.
+- **The horizon's area cannot shrink,** so M_irr cannot fall.
+- **The hole's mass cannot pass the mass at infinity,** 1.00616. The data are conformally flat, which a spinning hole at rest is not: there is a small burst
+  at the start, part of which falls in. So M_irr may grow a little.
+- The lapse, the shift and radii in coordinates say nothing here: they change with the slicing, and gauge waves pass the horizon.
+
+## 2. The runs
+
+Nine boxes about the hole, outer edge at 196.6, to t = 98.304; the files are in `runs/`. Nothing from the edge reaches the hole in that
+time: light would need 197, a gauge wave (about √2 times as fast) 139. All five on one card.
+
+| run | finest spacing | cells to the horizon's radius at the start | FUKA's points | order of the filling |
+|---|---|---|---|---|
+| coarse | 0.024 | 22.6 | 17 | 6 |
+| fine | 0.016 | 33.9 | 17 | 6 |
+| filling-5 | 0.024 | 22.6 | 17 | 5 |
+| filling-3 | 0.024 | 22.6 | 17 | 3 |
+| data-13 | 0.024 | 22.6 | 13 | 6 |
+
+Order: coarse, filling-5, data-13, filling-3, fine. The coarse run may be looked at before the fine one starts; the criteria do not change.
+
+## 3. Criteria
+
+M_irr and J (`J_akv`, from the approximate Killing vector) are those of the `horizon` observer, every 3.072 (two coarsest steps of the coarse grid, three of the fine).
+
+- **a. The start.** At t = 0, in coarse and fine: M_irr within 0.05 % of 0.878233 and J within 0.1 % of 0.84.
+- **b. The spin.** In the fine run J stays within 0.5 % of 0.84 at every output, and its largest departure is smaller than in the coarse run, or both are below 0.05 %.
+- **c. The mass.** In the fine run M_irr never lies more than 0.05 % below its largest value so far, and the hole's Christodoulou mass (from M_irr and J) never
+  passes 1.00616 by more than 0.1 %.
+- **d. The filling.** Between coarse and filling-5, at every output, M_irr differs by at most 0.02 % and J by at most 0.05 %; the (l = 2, m = 0) wave at r = 30 differs by at most 1 % of
+  its largest value; H_rms in the shell 1.5 < r < 2.4 differs by at most 10 % from t = 5 on.
+
+**Passed** if all four are met; a horizon missing at any output is a miss of the point that needs it. **Reported, not judged:** filling-3 against coarse (its error next to the horizon is known to be larger than
+the scheme's), data-13 against coarse, the wave's largest value, H_rms at both spacings.
+
+The limits come from what is known: the finder's own error at more than 10 cells is below 0.05 % for a spin of 0.9 (measured on known holes), and a repeat with a finer grid is planned if b or c fails by
+the grid alone. A miss stays on record.
+
+## 4. Before the judged runs
+
+One trial of the coarse file to t = 3.072, for the memory, the time a step takes and whether every output is written. Its numbers for a to d are not looked at.
+
+## 5. Later, not part of this plan
+
+A finest spacing of 0.012 on a 24 GB card, and 0.006 on larger ones, with the edge as here.
+
+## 6. The verdict of 26 December 2026, and a second reading
+
+**Failed** (`results/verdict-1.txt`): a met; b, c and the first two points of d missed, because the `horizon` observer found no horizon after t = 0 (coarse) and t = 3.072 (fine).
+The wave and H_rms of d were met, and all five runs reached t = 98.304.
+
+**The cause, as we take it, before any new run.** The observer searches on the finest level only, and that box reaches 0.768 from the centre. In this gauge a horizon grows in coordinate
+size while the slices settle: its mean radius was 0.542 at the start and 0.600 at t = 3.072 in the fine run. So it leaves the box. The plan should have asked for a wider level. That
+the software then writes "no horizon" without saying why is a fault of its own.
+
+**What is done.** The evolutions of coarse, filling-5 and fine again, by the same program, with the horizon read on level 7 (box to 1.536, spacing 0.048 and 0.032), and on levels 8 and 6 beside it: `runs-2/`.
+Nothing in the evolution changes. **Criteria as in section 3, word for word**, with a read on level 8 and b to d on level 7 at every output. `judge2.py` judges, once.
+
+**What is known now:** a, and the wave and H_rms of d, which will come out as before; and M_irr = 0.88200, J = 0.84000 at t = 3.072 in the fine run. The mass and spin after that have been seen by nobody.
+
+**Prediction.** The horizon is found on level 7 at every output. If it is not, the cause above is wrong or incomplete, and the check fails again.
+The first verdict stays on record beside the second.
+
+### 6.1 Two mistakes in this section, found on 26 December at about 04:20, before the fine run
+
+The coarse run had ended and been looked at: whether a horizon was found, its radius at some outputs, and mass and residual at the first two or three. It is found at all 33 outputs, on all three levels.
+
+1. **The levels in a run file count from 1, and the text above counted from 0.** `level = 7, 8, 6` are the spacings 0.096, 0.048 and 0.192 (fine: two thirds of that), not 0.048, 0.024 and 0.096.
+   What the text promised, "box to 1.536, spacing 0.048 and 0.032", is `level = 8`. So `judge2.py` now reads **every point a to d from `level = 8`**. The criteria stay.
+2. **The cause given above is wrong.** The horizon does not leave the finest box: its mean radius stays near 0.6. What leaves the box is the *start* of the next search: the observer
+   starts from a sphere 1.3 times as large as the horizon found last, 0.704, and with the four points that the search needs beyond it that does not fit into 0.768 (coarse grid). It then gives up
+   instead of starting from a smaller sphere. In the fine run the same happens one output later. So it is a fault of the software, in the search only: the wave and H_rms of the two coarse runs are
+   equal to the last digit.
