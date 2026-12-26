@@ -1,6 +1,6 @@
 # Release 0.16.0: the test record
 
-Drafted on 26 December 2026 before any suite had run, and filled in the night to 27 December.
+Drafted on 26 December 2026 before any suite had run, and filled in the same day.
 **Two commits.** The suites ran on bcd4dea2, whose code is the release's. 239 GPU tests on the card, 13 of the 27 long tests and the integration test had run on 9118ed33 before it. Between the two lie the image of the linear system on the card (`gpu/src/linear.cu`, `gpu/src/lib.rs`), four stored digests (D134) and texts; every test of the linear system has run again on a card.
 The record itself is `benchmarks/release_records/0.16.0.json`, made by `benchmarks/tools/release_record.py` from the suites' logs. The commands are in [`release_0.16_checklist.md`](release_0.16_checklist.md), step 4.
 

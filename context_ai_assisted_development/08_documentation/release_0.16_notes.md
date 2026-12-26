@@ -1,4 +1,4 @@
-The text below the line is that of the release page of 27 December 2026 and, shortened, of the website's news.
+The text below the line is that of the release page of 26 December 2026 and, shortened, of the website's news.
 
 ---
 
