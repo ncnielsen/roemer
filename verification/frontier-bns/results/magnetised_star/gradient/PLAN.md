@@ -84,6 +84,8 @@ So a difference in the last digit grows by twelve powers of ten. Whether *any* l
 A miss, by this plan, asks for its cause before the edge is proposed. The question is whether the four numbers above say anything about the edge, or only how far any two runs of this binary part that differ by next to nothing.
 **One run more:** `runs/binary_control.toml`, the same as `binary_extrapolate` with the field's first energy larger by 10⁻¹⁰ of itself; the same program, card and length. For each of the four quantities, *spread* is the largest relative difference between it and `binary_extrapolate`, taken as in criterion 3.
 
+**Counted from the same age** (changed before the run, 26 December 2026, 14:00; nothing of it had been seen). The two edges' runs are the same until t = 200 and differ in E_mag by 10⁻¹⁰ at t = 240; the control differs by 10⁻¹⁰ from t = 0 and would have 240 units of time more to grow, which makes a pass too easy. So the spread is taken over the control's outputs up to **t = 1360** only, and the edges' difference over theirs up to 1600: both 1360 after the difference in E_mag was 10⁻¹⁰. The values of the control up to 1600 are given beside it and judge nothing.
+
 - If `gradient`'s difference is at most **twice** the spread in all four, criterion 3 asked for more than two runs of this binary can give: the edge changes nothing inside beyond that, and it may be proposed to the Author with the miss told beside it.
 - If it is more in any of the four, the miss stands and the edge is not proposed.
 - If the control does not reach t = 1600, nothing is concluded.
