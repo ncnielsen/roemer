@@ -5,3 +5,6 @@
 pub mod join;
 pub mod refinement;
 pub mod refinement_tree;
+
+#[cfg(test)]
+mod transfer_tests;
