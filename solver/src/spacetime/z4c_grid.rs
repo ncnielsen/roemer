@@ -1431,7 +1431,6 @@ mod tests {
         ([1.0, 0.0, 0.0, 1.0, 0.0, 1.0], [0.0; 6], 1.0, [0.0; 3])
     }
 
-    /// Flat space is an exact stationary solution in both boundary modes.
     /// Γ̃^i of new initial data is right up to the faces of a box, at fourth order: against centred differences
     /// in a wider box. The last interior points read it there.
     #[test]
@@ -1465,6 +1464,7 @@ mod tests {
         assert!(coarse < 0.02 * size && coarse / fine > 12.0, "{coarse:e} {fine:e} of {size:e}");
     }
 
+    /// Flat space is an exact stationary solution in both boundary modes.
     #[test]
     fn flat_space_stays_flat() {
         for bc in [Z4cBoundary::Periodic, Z4cBoundary::Sommerfeld] {
