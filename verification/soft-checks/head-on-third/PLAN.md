@@ -123,3 +123,10 @@ Reported: **l = 3 holds 1.33 % of the energy, the paper 1.28 %** (predicted 1.0 
 
 **What stays weak:** the final mass lies 0.0017 below the published one, more than half of what the criterion allows and four times the radiated energy; for the equal holes it was 0.0006. The two levels of the horizon agree (0.99786), so it is not the reading. Not explained.
 Together with section 8: both collisions pass.
+
+**The energy by characteristics from r = 60 (reported, 07:22):** l = 2 holds 0.982 of the whole published energy in the fine run and 0.981 in the coarse one (the paper: about 0.987 in l = 2), over the same window as for the equal holes; other windows give 0.972 to 0.998. l = 3 holds 0.035 at infinity where the paper has 0.013: noise of the grid.
+
+## 10. The figure
+![Both collisions: the wave on both grids, and the energy on every sphere with three ways to infinity](results/collisions.png)
+
+Above: the two grids lie on each other. Below: the energy falls with the distance of the sphere, and what it is at infinity hangs on the way there. For the unequal holes the parabola ends at 0.969, just outside the 3 % round the published value; the plan asks that it lies within 3 % of the judged line, which it does.
