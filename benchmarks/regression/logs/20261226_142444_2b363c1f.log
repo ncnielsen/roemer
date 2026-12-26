@@ -1,0 +1,162 @@
+# release integration test, 2026-12-26 14:24:44 CET, iconia
+# git 2b363c1f8c4a7db19e58812c491e2b3a942b9698
+# cases: r1,headon; record: 0
+# GPU: NVIDIA GeForce RTX 4090, 580.196.07
+   Compiling roemer v0.15.0 (/home/ncn/git/release-refs/roemer)
+    Finished `release` profile [optimized] target(s) in 2m 47s
+     Running tests/release_regression.rs (/home/ncn/git/suite-targets/after_gradient/release/build/roemer/bb4ce7a0581758e7/out/release_regression-bb4ce7a0581758e7)
+
+running 1 test
+release integration test: cases r1, headon; outputs into /home/ncn/git/release-refs/roemer/../target/release-regression/1798291652
+== r1: running /home/ncn/git/release-refs/roemer/../verification/orbiting-binary/runs/binary_r1_cce_long.toml into /home/ncn/git/release-refs/roemer/../target/release-regression/1798291652/r1
+binary_r1_cce_long: evolving on the GPU
+test release_regression has been running for over 60 seconds
+binary_r1_cce_long: t = 0: warning: chi is below 1e-6 at 8 of 2672514 grid points (smallest 6.264e-7), and the evolution uses 1e-6 there; this is meant for the points next to a black hole's puncture, elsewhere the run no longer solves the equations; counted in the output's attribute chi_floor
+binary_r1_cce_long: t = 0: warning: observer horizon_2: the horizon's mean radius (0.225) is only 3.6 cells of level 6 (spacing 0.0625): its mass can be wrong by some per cent. At least 5 cells are needed. Leave out its key level, so that the finest (7) is taken, or give a finer one. The output's attribute horizon_2_too_coarse counts such rows
+binary_r1_cce_long: t = 0.000 / 320 (1 s)
+binary_r1_cce_long: t = 5.000 / 320 (42 s)
+binary_r1_cce_long: t = 7: warning: observer waves: on the sphere of radius 50 Psi4 in orders above l = 4 is 52 % (rms) of the largest Psi4 there so far. The modes are read apart from them, but the grid may be too coarse there, or l_max too small; the energy of the observer psi4 counts them. The output's attribute waves_short_waves counts such rows
+binary_r1_cce_long: t = 10.000 / 320 (86 s)
+binary_r1_cce_long: t = 13.500: boxes merged, now [1, 1, 1, 1, 1, 2, 2] per level
+binary_r1_cce_long: t = 15.000 / 320 (132 s)
+binary_r1_cce_long: t = 20.000 / 320 (185 s)
+binary_r1_cce_long: t = 25.000 / 320 (243 s)
+binary_r1_cce_long: t = 30.000 / 320 (295 s)
+binary_r1_cce_long: t = 35.000 / 320 (345 s)
+binary_r1_cce_long: t = 40.000 / 320 (397 s)
+binary_r1_cce_long: t = 45.000 / 320 (453 s)
+binary_r1_cce_long: t = 50.000 / 320 (510 s)
+binary_r1_cce_long: t = 55.000 / 320 (568 s)
+binary_r1_cce_long: t = 60.000 / 320 (625 s)
+binary_r1_cce_long: t = 65.000 / 320 (681 s)
+binary_r1_cce_long: t = 70.000 / 320 (739 s)
+binary_r1_cce_long: t = 75.000 / 320 (797 s)
+binary_r1_cce_long: t = 80.000 / 320 (858 s)
+binary_r1_cce_long: t = 85.000 / 320 (928 s)
+binary_r1_cce_long: t = 90.000 / 320 (985 s)
+binary_r1_cce_long: t = 95.000 / 320 (1047 s)
+binary_r1_cce_long: t = 100.000 / 320 (1111 s)
+binary_r1_cce_long: t = 105.000 / 320 (1176 s)
+binary_r1_cce_long: t = 110.000 / 320 (1242 s)
+binary_r1_cce_long: t = 115.000 / 320 (1307 s)
+binary_r1_cce_long: t = 120.000 / 320 (1372 s)
+binary_r1_cce_long: t = 125.000 / 320 (1435 s)
+binary_r1_cce_long: t = 130.000 / 320 (1496 s)
+binary_r1_cce_long: t = 135.000 / 320 (1559 s)
+binary_r1_cce_long: t = 138.500: boxes merged, now [1, 1, 1, 1, 1, 1, 2] per level
+binary_r1_cce_long: t = 140.000 / 320 (1638 s)
+binary_r1_cce_long: t = 145.000 / 320 (1727 s)
+binary_r1_cce_long: t = 150.000 / 320 (1873 s)
+binary_r1_cce_long: t = 155.000 / 320 (2000 s)
+binary_r1_cce_long: t = 158.000: boxes merged, now [1, 1, 1, 1, 1, 1, 1] per level
+binary_r1_cce_long: t = 160.000 / 320 (2148 s)
+binary_r1_cce_long: t = 164: warning: observer horizon_2: the surface reported as a horizon keeps an expansion of 6.01e-1, times its areal radius 2 M_irr 0.59; on a resolved horizon that is below 0.1. Do not rely on its mass and spin: the grid is too coarse (2.8 cells to its mean radius), or the surface is too far from round for its l_max, or it is no horizon. The output's attribute horizon_2_large_expansion counts such rows
+binary_r1_cce_long: t = 165.000 / 320 (2263 s)
+binary_r1_cce_long: t = 170.000 / 320 (2376 s)
+binary_r1_cce_long: t = 175.000 / 320 (2487 s)
+binary_r1_cce_long: t = 180.000 / 320 (2599 s)
+binary_r1_cce_long: t = 185.000 / 320 (2713 s)
+binary_r1_cce_long: t = 190.000 / 320 (2838 s)
+binary_r1_cce_long: t = 195.000 / 320 (2949 s)
+binary_r1_cce_long: t = 200.000 / 320 (3063 s)
+binary_r1_cce_long: t = 205.000 / 320 (3173 s)
+binary_r1_cce_long: t = 210.000 / 320 (3275 s)
+binary_r1_cce_long: t = 215.000 / 320 (3380 s)
+binary_r1_cce_long: t = 220.000 / 320 (3486 s)
+binary_r1_cce_long: t = 225.000 / 320 (3594 s)
+binary_r1_cce_long: t = 230.000 / 320 (3719 s)
+binary_r1_cce_long: t = 235.000 / 320 (3828 s)
+binary_r1_cce_long: t = 240.000 / 320 (3933 s)
+binary_r1_cce_long: t = 245.000 / 320 (4031 s)
+binary_r1_cce_long: t = 250.000 / 320 (4129 s)
+binary_r1_cce_long: t = 255.000 / 320 (4238 s)
+binary_r1_cce_long: t = 260.000 / 320 (4340 s)
+binary_r1_cce_long: t = 265.000 / 320 (4448 s)
+binary_r1_cce_long: t = 270.000 / 320 (4558 s)
+binary_r1_cce_long: t = 275.000 / 320 (4679 s)
+binary_r1_cce_long: t = 280.000 / 320 (4787 s)
+binary_r1_cce_long: t = 285.000 / 320 (4886 s)
+binary_r1_cce_long: t = 290.000 / 320 (4999 s)
+binary_r1_cce_long: t = 295.000 / 320 (5114 s)
+binary_r1_cce_long: t = 300.000 / 320 (5238 s)
+binary_r1_cce_long: t = 305.000 / 320 (5352 s)
+binary_r1_cce_long: t = 310.000 / 320 (5460 s)
+binary_r1_cce_long: t = 315.000 / 320 (5588 s)
+binary_r1_cce_long: t = 320.000 / 320 (5699 s)
+binary_r1_cce_long: time per phase: evolution: 3234.1 s (56.8%); download: 1802.2 s (31.6%); observer horizon: 202.5 s (3.6%); observer waves: 114.2 s (2.0%); checkpoints: 79.1 s (1.4%); observer cce_worldtube: 32.6 s (0.6%); tracking and moving boxes: 21.0 s (0.4%); observer constraints: 12.7 s (0.2%); output: 4.6 s (0.1%); observer track: 0.0 s (0.0%); other: 195.7 s (3.4%)
+== binary_r1_cce_long: completed in 5699 s, /home/ncn/git/release-refs/roemer/../target/release-regression/1798291652/r1/binary_r1_cce_long.h5
+== r1: /home/ncn/git/release-refs/roemer/../target/release-regression/1798291652/r1/binary_r1_cce_long.h5 (completed to t = 320; version 0.15.0, git 2b363c1f8c4a; 5806 s)
+/home/ncn/git/release-refs/roemer/../target/release-regression/1798291652/r1/binary_r1_cce_long.h5: series cce_worldtube_6, worldtube r = 30, record l ≤ 16, 641 samples, t = 0 … 320; evolving u = 0 … 320 with l_max = 24, 12 radial points, du = 0.2
+  1601 hypersurfaces in 932.5 s; max |h22| = 5.2111e-1; wrote /home/ncn/git/release-refs/roemer/../target/release-regression/1798291652/r1/derived/cce_cce_worldtube_6_0.h5
+  radiated energy by l: l = 2 3.390e-2, l = 3 1.496e-4, l = 4 4.297e-4, l = 5 1.031e-5, l = 6 2.657e-4, l = 7 7.694e-6, l = 8 1.808e-3
+  note: l > 4 hold 6 % of the energy of l ≤ 4: on an equal-mass binary that was noise of the Cauchy grid, not radiation; check it, or sum over l ≤ 4 (guide, Waveforms at null infinity, "Which modes to trust")
+  memory over [-50, +80] M about the (2,2) news peak at u = 199.73 (M = 1): Δh20 = 6.14542e-2, Δ∫N20 du = 6.14538e-2, ΔJ_E,20 = 6.34567e-2; h against N +0.00 %, balance-law residual (Δh20 − ΔJ_E,20)/ΔJ_E,20 -3.16 %
+== r1: cce_r30_news_vs_extcce0001 measured in 933 s
+/home/ncn/git/release-refs/roemer/../target/release-regression/1798291652/r1/binary_r1_cce_long.h5: series cce_worldtube_7, worldtube r = 50, record l ≤ 16, 641 samples, t = 0 … 320; evolving u = 0 … 320 with l_max = 24, 12 radial points, du = 0.2
+  1601 hypersurfaces in 1045.6 s; max |h22| = 4.4263e-1; wrote /home/ncn/git/release-refs/roemer/../target/release-regression/1798291652/r1/derived/cce_cce_worldtube_7_1.h5
+  radiated energy by l: l = 2 3.342e-2, l = 3 1.414e-4, l = 4 2.984e-4, l = 5 1.740e-5, l = 6 9.543e-5, l = 7 9.793e-6, l = 8 7.805e-4
+  note: l > 4 hold 3 % of the energy of l ≤ 4: on an equal-mass binary that was noise of the Cauchy grid, not radiation; check it, or sum over l ≤ 4 (guide, Waveforms at null infinity, "Which modes to trust")
+  memory over [-50, +80] M about the (2,2) news peak at u = 220.69 (M = 1): Δh20 = 5.78260e-2, Δ∫N20 du = 5.78261e-2, ΔJ_E,20 = 6.21716e-2; h against N -0.00 %, balance-law residual (Δh20 − ΔJ_E,20)/ΔJ_E,20 -6.99 %
+== r1: cce_r50_news_vs_extcce0001 measured in 1046 s
+== headon: running /home/ncn/git/release-refs/roemer/../benchmarks/runs/black_holes/head_on_gpu.toml into /home/ncn/git/release-refs/roemer/../target/release-regression/1798291652/headon
+head_on_gpu: warning: too few cells per mass: puncture 1 (mass 0.5, finest spacing 0.0625): 8.0, puncture 2 (mass 0.5, finest spacing 0.0625): 8.0; use at least 10. A black hole this coarse can start to move by itself: in our tests spinning holes at rest with 8 cells drifted by 0.18 within a time of 100, with 5.7 or fewer they ran away. Give it a finer grid, and look at its track
+head_on_gpu: evolving on the GPU
+head_on_gpu: t = 0: warning: observer horizon: no horizon found on level 4 (half-width 2): the search's start does not fit the box. None is found on the coarser levels either. The output's attribute horizon_left_box counts such rows
+head_on_gpu: t = 0.000 / 20 (24 s)
+head_on_gpu: t = 1.250 / 20 (46 s)
+head_on_gpu: t = 2.500 / 20 (78 s)
+head_on_gpu: t = 3.750 / 20 (101 s)
+head_on_gpu: t = 5.000 / 20 (139 s)
+head_on_gpu: t = 6.250 / 20 (168 s)
+head_on_gpu: t = 7.500 / 20 (178 s)
+head_on_gpu: t = 8.750 / 20 (187 s)
+head_on_gpu: t = 10.000 / 20 (197 s)
+head_on_gpu: t = 11.250 / 20 (205 s)
+head_on_gpu: t = 12.500 / 20 (215 s)
+head_on_gpu: t = 13.750 / 20 (223 s)
+head_on_gpu: t = 15.000 / 20 (232 s)
+head_on_gpu: t = 16.250 / 20 (239 s)
+head_on_gpu: t = 17.500 / 20 (248 s)
+head_on_gpu: t = 18.750 / 20 (256 s)
+head_on_gpu: t = 20.000 / 20 (265 s)
+head_on_gpu: time per phase: observer horizon: 154.3 s (58.2%); evolution: 53.1 s (20.0%); download: 34.3 s (12.9%); psi4 flux: 16.7 s (6.3%); observer psi4: 3.7 s (1.4%); tracking and moving boxes: 0.0 s (0.0%); observer track: 0.0 s (0.0%); other: 3.2 s (1.2%)
+== head_on_gpu: completed in 265 s, /home/ncn/git/release-refs/roemer/../target/release-regression/1798291652/headon/head_on_gpu.h5
+== headon: /home/ncn/git/release-refs/roemer/../target/release-regression/1798291652/headon/head_on_gpu.h5 (completed to t = 20; version 0.15.0, git 2b363c1f8c4a; 321 s)
+
+quantity                                    reference                    value  difference     tolerance ok
+r1.chi                             0.6874133340811318         0.68754709853684     1.95e-4      1e-5 rel FAIL
+r1.M_H                             0.9600769549741964       0.9599478284419735    -1.34e-4      1e-5 rel FAIL
+r1.J_akv                           0.6336226303194444       0.6335755183847167    -7.44e-5      1e-5 rel FAIL
+r1.psi4_22_peak_r40                  213.606560435966       212.81498939234365    -3.71e-3      1e-5 rel FAIL
+r1.E_rad                          0.03357162048017278      0.03371252200364889     4.20e-3      1e-5 rel FAIL
+r1.J_z_rad                        0.24138747411240918      0.24156999043211833     7.56e-4      1e-5 rel FAIL
+r1.common_horizon_from                            162                      162      0.00e0      1e-6 abs ok
+r1.cce_r30_news_vs_extcce0001                        0   0.00004743897527736962     4.74e-5      1e-2 abs ok
+r1.cce_r30_memory_vs_extcce0001                        1       1.0114771642120473     1.15e-2      2e-1 abs ok
+r1.cce_r50_news_vs_extcce0001                        0   0.00009663965350492632     9.66e-5      1e-2 abs ok
+r1.cce_r50_memory_vs_extcce0001                        1       0.9862699621629739    -1.37e-2      2e-1 abs ok
+r1.cce_r30_news22_peak            0.15979706376595892       0.1595806441628595    -1.35e-3      1e-5 rel FAIL
+r1.cce_r30_news22_peak_time        201.37681245472783       200.14278349033663    -6.13e-3      1e-5 rel FAIL
+r1.cce_r30_dh20                   0.05900868803238703      0.06145421309892339     4.14e-2      1e-5 rel FAIL
+r1.cce_r50_news22_peak            0.15730616372538234      0.15701823645056825    -1.83e-3      1e-5 rel FAIL
+r1.cce_r50_dh20                    0.0578054282612363      0.05782603559478451     3.56e-4      1e-5 rel FAIL
+headon.common_horizon_from                          6                        6      0.00e0      1e-6 abs ok
+headon.M_irr_final                 0.9986623999035723        0.998662392714454    -7.20e-9      1e-6 rel ok
+headon.E_rad_r10               0.00011329572748451933   0.00011328406949732538    -1.03e-4      1e-6 rel FAIL
+
+
+thread 'release_regression' (2238980) panicked at roemer/tests/release_regression.rs:716:9:
+release integration test failed:
+outside tolerance or not measured: r1.chi, r1.M_H, r1.J_akv, r1.psi4_22_peak_r40, r1.E_rad, r1.J_z_rad, r1.cce_r30_news22_peak, r1.cce_r30_news22_peak_time, r1.cce_r30_dh20, r1.cce_r50_news22_peak, r1.cce_r50_dh20, headon.E_rad_r10
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test release_regression ... FAILED
+
+failures:
+
+failures:
+    release_regression
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 8105.93s
+
+error: test failed, to rerun pass `-p roemer --test release_regression`
+# exit status 101
