@@ -5,7 +5,7 @@
 //!     cargo run --release -p numerical-relativity --example star_metric -- cost
 //!     cargo run --release -p numerical-relativity --example star_metric -- run CASE WAY SCHEME H T [AXIS-FILE]
 //!
-//! CASE: rest, cut (the edge of the fine box inside the star), moving, one (one box of cells), points (the point fluid);
+//! CASE: rest, wide (rest with the outer edge at 44), cut (the edge of the fine box inside the star), moving, one (one box of cells), points (the point fluid);
 //! with "-fixed" the spacetime stays as it is. WAY: mean, four_point, from_points. SCHEME: mc (HLLE), wenoz (HLLC with the
 //! positivity limiter). H: the finest spacing.
 use numerical_relativity::hydro::eos::GammaLaw;
@@ -232,6 +232,7 @@ fn case(name: &str, h: f64) -> Case {
     let mut star = MovingStar { tov: Tov::solve(100.0, 2.0, RHO_C), position: [0.0; 3], velocity: [0.0; 3] };
     match kind {
         "rest" => boxes = vec![(points(21.0, 2.0 * h), 2.0 * h), (points(8.6 + ghosts, h), h)],
+        "wide" => boxes = vec![(points(44.0, 2.0 * h), 2.0 * h), (points(8.6 + ghosts, h), h)],
         "cut" => boxes = vec![(points(21.0, 2.0 * h), 2.0 * h), (points(4.0 + ghosts, h), h)],
         "one" => boxes = vec![(points(if fixed { 12.0 } else { 21.0 }, h), h)],
         "points" => boxes = vec![(points(12.0, h), h)],

@@ -112,3 +112,18 @@ C3 and A2 at 0.5 to t = 100 stay in `runs_larger_computer.txt`.
 ## Sixth change, 12:22: the laptop is busy again
 A2 with four cells at 0.5 and C3 except for WENO-Z today and candidate go to the larger computer. A2 there to t = 100 at 0.5 is replaced by A2 at 0.375 to t = 50, which was added
 after the results at 0.5 had been seen: the candidate's drift did not fall from 0.75 to 0.5, and only a finer run can tell why. It is no criterion.
+
+---
+
+# The edge farther out: plan, written before its runs, 26 December 2026, 16:15
+
+**Why.** Beside GR-Athena++ on the same two levels (`verification/side-by-side/star-two-levels`, sections 7 and 9, branch `verify/side-by-side-0.16`) the two codes agree until t = 14. The rise at t = 28, which does not get smaller with the spacing, is first seen at our outer edge at t = 0 and runs inwards at about the speed of light. Theirs has nothing of the kind.
+**Question.** Does the rise come from the outer edge?
+**Runs.** `star_metric run wide from_points wenoz H 70` with the axis written, H = 0.75 and 0.5: the star at rest as in `rest`, only the outer edge at 44 or just beyond instead of 21 or just beyond. Compared with `rest` at the same H and way.
+**Rule.** From the edge at 21 a signal reaches the centre at 28; from 44 it needs 23 more, t = 50 to 60.
+- *Yes, the edge:* at both spacings the density at the centre rises by less than a third of `rest`'s rise between t = 24 and 36, and a rise comes between t = 48 and 66.
+- *No:* at both spacings at least two thirds of `rest`'s rise still come between t = 24 and 36.
+- Anything else: nothing is concluded.
+The *rise* is the largest value within the window minus the value at its start.
+**If yes, also told, without a criterion:** the mean drift over t = 25 to 48 at both spacings, beside that of GR-Athena++ (-0.075 and -0.069 per cent), and how large the rise is with the edge at 44.
+**Prediction:** yes; the drift falls below 0.3 per cent at 0.5.
