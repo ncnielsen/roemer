@@ -1,0 +1,24 @@
+# The run "low" of ../../../stationary-trumpet with outputs at every coarse step and to 21M, on the processor (../PLAN.md, section 8)
+# Read by gpu/examples/stationary_trumpet.rs, not by `roemer`.
+format = 3
+[grid]
+spacing = 6.0
+points = 65
+levels = 8
+[initial_data]
+kind = "stationary_trumpet"
+mass = 1.0
+coordinates = "driver"   # those in which the shift is at rest for the Gamma driver with eta = 1
+position = [0.0234375, 0.0234375, 0.0234375]   # half a finest cell off the grid's points
+[gauge]
+eta = 1.0                # as in check 7, and the value the coordinates are solved for; lapse and shift start as the slice's own
+[evolution]
+t_end = 21.0
+[device]
+kind = "cpu"
+[[observe]]
+kind = "fields"          # the plane z = 0 of every box; judge.py takes the line y = 0 from it
+every = 1.5
+plane = "xy"
+levels = "all"
+fields = ["alpha", "chi", "K", "beta", "gt_xx", "gt_xy", "gt_xz", "gt_yy", "gt_yz", "gt_zz"]

@@ -90,3 +90,17 @@ The rule for the interpolation is read at M/10.7 instead: the cause if T1 has at
 **Roemer's partner** has outputs only every 10M; `runs/roemer_coarse.toml` is the same run with outputs every 1.5M to 21M, on the processor, with the program of the check. It must agree with the check's run where the check's outputs are compared.
 Known when this was written: Roemer's errors in SEARCH.md, for the grids M/21.3 and finer; nothing from the Toolkit beyond the two-step trial.
 **Predictions, as in sections 6 and 7:** T1c at least half of Roemer's; T1 keeps more than 0.75 of T1c; T3 changes less than a third.
+
+## 9. After T1c and T1, 26 December, 10:25 (T3, T2c, T2 not run yet)
+Mean error of the smooth part, 4M to 20M, nine outputs from 9M to 21M, in 10⁻⁶, at M/10.7:
+
+| Run | Mean | Largest at 10.5M | Largest at 21M | Mean over Roemer's |
+|---|---|---|---|---|
+| T1c (cubic at the joins, as Roemer) | 12.4 | 21.8 | 19.8 | 1.60 |
+| T1 (5th order) | 6.3 | 11.7 | 14.4 | 0.81 |
+| Roemer | 7.7 | 19.0 | 20.3 | 1 |
+
+- **Roemer's partner is the check's own run:** at the three times both wrote (0, 10.5M, 21M) all 354 900 numbers are the same.
+- T1c keeps more than half of Roemer's error: the first half of the rule for *the method's* is met, *ours* is excluded. T2c decides the second half.
+- T1 has 0.51 of T1c, more than a third: by the rule the interpolation is **not** *the* cause in their code. But **the prediction (more than 0.75) is missed**, and it matters more there than in Roemer, where six points left 0.89. Why the two codes differ in this is not known.
+- T1 and T1c differ by more than a quarter, so **T2 is run**, after T2c. Roemer's partner for M/21.3 is `runs/roemer_low.toml`: the check's run `low` with outputs every 1.5M to 21M.
