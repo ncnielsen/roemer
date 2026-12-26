@@ -7,7 +7,7 @@
 //! (χ, γ̃ → flat values, α → 1 at speed √2, everything else → 0).
 
 pub use crate::spacetime::boundary::OuterEdge;
-use crate::spacetime::boundary::{coord, sommerfeld_rhs, sommerfeld_rhs_newrad, RadiativeField};
+use crate::spacetime::boundary::{coord, d1_axis, sommerfeld_rhs, sommerfeld_rhs_newrad, RadiativeField};
 use crate::spacetime::z4c::{
     advect_upwind4, from_adm, inverse, sym6, z4c_rhs_with_floor, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA,
     Z_AT, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA,
@@ -610,8 +610,9 @@ impl Z4cGrid {
     }
 
     /// Initialise from ADM data `adm(x) = (γ_ij, K_ij, α, β^i)` with Θ = 0;
-    /// Γ̃^i = −∂_j γ̃^ij by 4th-order differences (on the outer two layers of
-    /// a Sommerfeld grid it is left at 0).
+    /// Γ̃^i = −∂_j γ̃^ij by 4th-order differences at every point: one-sided ones on
+    /// the outer two layers of a Sommerfeld grid, whose values the right-hand side
+    /// of the last interior points reads.
     pub fn fill_from_adm(&mut self, adm: impl Fn([f64; 3]) -> ([f64; 6], [f64; 6], f64, [f64; 3]) + Sync) {
         let [nx, ny, nz] = self.dims;
         let pts: Vec<f64> = (0..nx.max(ny).max(nz)).map(|i| self.coord(i)).collect();
@@ -636,17 +637,28 @@ impl Z4cGrid {
                 inverse(&g)
             })
             .collect();
-        for ix in self.deriv_range(0) {
-            for iy in self.deriv_range(1) {
-                for iz in self.deriv_range(2) {
+        let centred: [_; 3] = std::array::from_fn(|a| self.deriv_range(a));
+        for ix in 0..nx {
+            for iy in 0..ny {
+                for iz in 0..nz {
+                    let here = [ix, iy, iz];
                     let mut gam = [0.0; 3];
                     for i in 0..3 {
                         for j in 0..3 {
-                            let at = |k: isize| {
-                                let (x, y, z) = self.shifted(ix, iy, iz, j, k);
-                                inv[(x * ny + y) * nz + z][sym6(i, j)]
-                            };
-                            gam[i] -= (-at(2) + 8.0 * at(1) - 8.0 * at(-1) + at(-2)) / (12.0 * self.h);
+                            if centred[j].contains(&here[j]) {
+                                let at = |k: isize| {
+                                    let (x, y, z) = self.shifted(ix, iy, iz, j, k);
+                                    inv[(x * ny + y) * nz + z][sym6(i, j)]
+                                };
+                                gam[i] -= (-at(2) + 8.0 * at(1) - 8.0 * at(-1) + at(-2)) / (12.0 * self.h);
+                            } else {
+                                let along = |m: usize| {
+                                    let mut q = here;
+                                    q[j] = m;
+                                    inv[(q[0] * ny + q[1]) * nz + q[2]][sym6(i, j)]
+                                };
+                                gam[i] -= d1_axis(along, here[j], self.dims[j], self.h);
+                            }
                         }
                     }
                     let b = self.base(ix, iy, iz);
@@ -1420,6 +1432,39 @@ mod tests {
     }
 
     /// Flat space is an exact stationary solution in both boundary modes.
+    /// Γ̃^i of new initial data is right up to the faces of a box, at fourth order: against centred differences
+    /// in a wider box. The last interior points read it there.
+    #[test]
+    fn initial_gamma_is_right_up_to_the_faces() {
+        let filled = |n: usize, h: f64| {
+            let mut g = Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld);
+            g.fill_from_adm(|x| {
+                let f = (0.9 * x[0] + 0.3).sin() * (0.7 * x[1]).cos() * (0.8 * x[2] + 0.2).cos();
+                ([1.0 + 0.1 * f, 0.02 * f, 0.01 * f, 1.0 - 0.05 * f, 0.03 * f, 1.0 + 0.03 * f], [0.0; 6], 1.0, [0.0; 3])
+            });
+            g
+        };
+        // the largest error on the outer two layers and the largest value there
+        let ends = |n: usize, h: f64| {
+            let (g, wide) = (filled(n, h), filled(n + 8, h));
+            let (mut error, mut size) = (0.0f64, 0.0f64);
+            for p in 0..n * n * n {
+                let [x, y, z] = [p / (n * n), p / n % n, p % n];
+                if [x, y, z].iter().any(|i| !(2..n - 2).contains(i)) {
+                    for f in Z_GAM..Z_GAM + 3 {
+                        let exact = wide.get(x + 4, y + 4, z + 4, f);
+                        error = error.max((g.get(x, y, z, f) - exact).abs());
+                        size = size.max(exact.abs());
+                    }
+                }
+            }
+            (error, size)
+        };
+        let ((coarse, size), (fine, _)) = (ends(17, 0.2), ends(33, 0.1));
+        println!("Γ̃ on the outer two layers: size {size:.1e}, error {coarse:.1e} and {fine:.1e} with half the spacing");
+        assert!(coarse < 0.02 * size && coarse / fine > 12.0, "{coarse:e} {fine:e} of {size:e}");
+    }
+
     #[test]
     fn flat_space_stays_flat() {
         for bc in [Z4cBoundary::Periodic, Z4cBoundary::Sommerfeld] {
@@ -2433,8 +2478,8 @@ mod tests {
             });
             g
         };
-        // compared at points 6 or more from every face: fill_from_adm leaves Γ̃ⁱ = 0 on the outer two layers, which
-        // the dissipation stencil (reach 3) of the outer interior points sees along every axis
+        // compared at points 6 or more from every face: Γ̃ⁱ on the outer two layers comes from one-sided differences,
+        // which the dissipation stencil (reach 3) of the outer interior points sees along every axis
         let rel = |a: &[f64], c: &[f64]| {
             let st = a.len() / (n * n * n);
             let inner = |i: usize| (6..n - 6).contains(&i);

@@ -276,7 +276,7 @@ mod tests {
     }
 
     /// A periodic box lies about `[grid] centre`: its points and the initial data on them are those of the radiative box,
-    /// to the last bit (Γ̃ away from the radiative box's outermost two layers, where it is not set).
+    /// to the last bit (Γ̃ away from the radiative box's outermost two layers, where it takes one-sided differences).
     #[test]
     fn a_periodic_box_lies_about_its_centre() {
         let hole = |keys: &str| format!("kind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [1.05, -0.35, 0.25]\n{keys}[gauge]\ninitial = \"pre-collapsed\"\n");
