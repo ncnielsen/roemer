@@ -224,7 +224,8 @@ fn a_processors_checkpoint_on_two_cards() {
     spread(name, &log, 2);
     assert!(log.iter().any(|l| l.contains("resuming")), "{log:?}");
     let d = digest_dir(&dir, name, &result, &RESUME_ONLY_ATTRS);
-    assert_eq!((d.output, d.result), (recorded(name).0, recorded(name).2));
+    let (output, _, expected) = recorded(&digests_of_fixture(name));
+    assert_eq!((d.output, d.result), (output, expected));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

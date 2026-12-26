@@ -34,7 +34,8 @@
 //! `golden_runs.rs` also resumes them with the key left out (they continue with minmod).
 //!
 //! **Resumes.** A run resumed from a fixture must give the straight run's output digest, except for
-//! [`RESUME_ONLY_ATTRS`] (0.9 control state left in the output).
+//! [`RESUME_ONLY_ATTRS`] (0.9 control state left in the output); `fx_vacuum`'s has a digest of its own ([`digests_of_fixture`]), and recording
+//! records that and leaves the fixture alone.
 #![allow(dead_code)]
 
 use numerical_relativity::run::checkpoint::sha256::{hex, Sha256};
@@ -858,6 +859,9 @@ pub fn digest_path(name: &str) -> PathBuf {
 /// Write the digests of case `name`.
 pub fn record(name: &str, d: &Digest) {
     let mut s = format!("# golden digests of case {name} (solver/tests/golden/mod.rs); summary lines are not compared\noutput {}\nfiles {}\nresult {}\n", d.output, d.files, d.result);
+    if let Some(case) = name.strip_suffix(".fixture") {
+        s += &format!("# {case} resumed from its 0.9 fixture, whose first steps were tracked by the rule of 0.9 (first order in time): not the straight run\n");
+    }
     for l in &d.summary {
         s += &format!("# {l}\n");
     }
@@ -883,6 +887,14 @@ pub fn check(name: &str, d: &Digest) {
     assert_eq!(d.result, result, "{name}: the outcome changed\n  {show}");
     assert_eq!(d.output, output, "{name}: the output's digest changed\n  {show}");
     assert_eq!(d.files, files, "{name}: the other files' digest changed\n  {show}");
+}
+
+/// The digests a run resumed from the fixture of case `name` is compared with: the straight run's, or its own (`digests/<name>.fixture.txt`)
+/// where the straight run can no longer be the same. `fx_vacuum`: 0.9 tracked the punctures of its fixture first order in time for three
+/// steps, and a straight run tracks them second order from the start (0.16), so the resumed path starts from another place. The fixture
+/// stays as 0.9 wrote it: it is the test of that format.
+pub fn digests_of_fixture(name: &str) -> String {
+    if name == "fx_vacuum" { format!("{name}.fixture") } else { name.to_string() }
 }
 
 /// The fixture checkpoint of case `name`.
