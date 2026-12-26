@@ -67,6 +67,12 @@ All notable changes are recorded here. The format follows
   - *The old data:* `solver = "finite-difference"`. `n_a`, `n_b` and `n_phi` no longer need `solver = "spectral"` beside them where that is the default.
   - *Checkpoints:* a checkpoint begun with finite differences resumes and goes on, and the log says so. A branch from one (`--from`) is refused until the file gives `solver = "finite-difference"`.
   - *Library:* the default of the type `PunctureSolver` is `FiniteDifference` as before.
+- **Breaking: with `formulation = "gh"` a black hole at rest keeps its outer edge fixed unless the file says otherwise.** The default was `boundary = "radiative"`, and so was the example in the guide. That condition treats every field as a wave on flat
+  space falling off like 1/r. The stored gauge source of a Kerr–Schild hole falls off like 1/r², so the condition moved it at the edge although nothing happens there. With 33 points at a spacing of 0.4 the
+  constraint grew from 1.3e-4 to 2.0e-3 by t = 15 and the irreducible mass fell from 0.9994 to 0.9775. With `"fixed"` both stay: 1.2e-4 and 0.9993.
+  - *What changes:* runs with `kind = "kerr_schild"`, no velocity and no `boundary` in the file. All other data keep `"radiative"` as their default. `"radiative"` itself is unchanged: do not use it for a hole at rest.
+  - *Checkpoints:* a checkpoint begun with `"radiative"` goes on with it, and the log says so. Start the run again to use the new default.
+  - *What to do with older runs:* repeat them. The larger the box, the later the error reached the hole.
 - **Breaking: with a nuclear table, cold matter is no longer deleted.** A cell whose energy τ was zero or below was taken for one without matter and set to the atmosphere, whatever its density. In a nuclear table bound
   matter has a negative specific energy, so cold matter at rest has a negative τ. In a test with a star at rest and a table whose energies lie 8.4 MeV per baryon lower (as for iron), 2.7 % of the star was gone after
   the first step and 3.4 % by t = 5. The rest-mass budget counted it under `tau_nonpositive`.

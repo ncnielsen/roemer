@@ -8,7 +8,7 @@
 
 use super::equations::GhParams;
 use super::excision::Excision;
-use super::grid::GhGrid;
+use super::grid::{GhBoundary, GhGrid};
 use super::runfile::{ExcisionSpec, GhRunFile};
 use super::tree::GhTree;
 use crate::run::checkpoint::{Checkpoint, Section};
@@ -380,6 +380,17 @@ pub(crate) fn same_run(ck: &Checkpoint, text: &str) -> bool {
     saved == text || without_device(saved).is_some_and(|s| Some(s) == without_device(text))
 }
 
+/// The name of an outer boundary in run files and checkpoints.
+fn boundary_name(b: GhBoundary) -> &'static str {
+    if b == GhBoundary::Fixed { "fixed" } else { "radiative" }
+}
+
+/// The outer boundary a checkpoint's run was begun with; a checkpoint that does not name it is of a version whose default was "radiative".
+fn boundary_begun_with(ck: &Checkpoint) -> GhBoundary {
+    let name = ck.header.get("identity").and_then(|i| i.get("boundary")).and_then(|v| v.as_str());
+    if name == Some("fixed") { GhBoundary::Fixed } else { GhBoundary::Radiative }
+}
+
 /// [`run`], stopped with a checkpoint before step `stop_after` when given (for the tests of the resume).
 #[doc(hidden)]
 #[allow(clippy::too_many_arguments)]
@@ -433,6 +444,17 @@ pub fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&s
         if !same_run(&op.ck, text) {
             return Err(format!("{}: a checkpoint of another run file (remove it to start again)", ck_path.display()));
         }
+        // a file without the key goes on with the edge its run was begun with (a file with it is the same text, so the same edge)
+        let given = text.parse::<toml::Table>().is_ok_and(|t| t.get("grid").and_then(|g| g.get("boundary")).is_some());
+        let begun = boundary_begun_with(&op.ck);
+        if !given && begun != rf.boundary {
+            sys.tree.levels[0][0].grid.set_boundary(begun);
+            env.log(&format!(
+                "{name}: the checkpoint's run was begun with [grid] boundary = \"{}\", and goes on with it; the run file does not give the key, whose default is \"{}\" for its data (start the run again to use it)",
+                boundary_name(begun),
+                boundary_name(rf.boundary)
+            ));
+        }
         resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
         let (first, t0) = (op.clock.step, op.clock.t0.unwrap_or(0.0));
         env.log(&format!("{name}: resuming at step {first} (t = {})", t0 + first as f64 * dt));
@@ -442,8 +464,10 @@ pub fn run_until(text: &str, name: &str, out_dir: &std::path::Path, attrs: &[(&s
         sys.tree.t = t0 + first as f64 * dt;
         lineage = resume::resumed(&op, attrs, t0 + first as f64 * dt);
     }
+    let mut identity = identity(text);
+    identity.insert("boundary".into(), toml::Value::String(boundary_name(sys.tree.levels[0][0].grid.boundary()).into()));
     let spec = DriveSpec {
-        checkpoint: Some(CkSpec { path: ck_path, minutes: checkpoint_minutes, header: resume::header(KIND, identity(text), None, lineage, attrs), keep_last: false }),
+        checkpoint: Some(CkSpec { path: ck_path, minutes: checkpoint_minutes, header: resume::header(KIND, identity, None, lineage, attrs), keep_last: false }),
         stop_after,
         output: Some(path),
         t_end: rf.t_end,

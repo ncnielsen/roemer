@@ -616,6 +616,74 @@ fn a_stopped_run_resumes_bit_for_bit() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A run file of a black hole at rest that names no outer boundary: the hole stays as it is, to t = 15M on the guide's grid spacing. (With
+/// `boundary = "radiative"` the horizon's irreducible mass falls by 2 % by then and the constraint grows 15 times.)
+#[test]
+fn a_hole_at_rest_stays_with_the_default_boundary() {
+    let text = GH_RUN_FILE
+        .replace("levels = 2\nboundary = \"fixed\"\nfollow = true\n", "")
+        .replace("t_end = 1.0", "t_end = 15.0")
+        .replace("radius = 1.4\nfrom_horizon = true\nbuffer = 0.7", "radius = 1.5")
+        .replace("every = 0.5", "every = 5.0");
+    let dir = std::env::temp_dir().join(format!("gh_at_rest_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    super::run::run(&text, "hole", &dir, &[], None, 1e9, &mut |_| {}).unwrap();
+    let o = crate::run::output::RunOutput::read(&dir.join("hole.h5")).unwrap();
+    let (c, m) = (&o.series("constraints").unwrap().rows, &o.series("horizon").unwrap().rows);
+    println!("(t, |C|, M_irr): {:?}", c.iter().zip(m).map(|(c, m)| (c[0], c[1], m[3])).collect::<Vec<_>>());
+    assert_eq!((c.len(), m.len()), (4, 4));
+    assert!(m.iter().all(|m| m[1] == 1.0 && (m[3] - 1.0).abs() < 2e-3), "the irreducible mass is not 1");
+    assert!(c.iter().all(|r| r[1] < 1.5 * c[0][1]), "the constraint grew");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The outer boundary when `[grid] boundary` is not given: fixed for a black hole at rest, radiative for a moving one, waves and flat space.
+#[test]
+fn the_default_boundary_follows_the_data() {
+    use super::grid::GhBoundary;
+    let of = |t: &str| super::runfile::parse(t).unwrap().boundary;
+    let rest = GH_RUN_FILE.replace("boundary = \"fixed\"\n", "");
+    assert_eq!(of(&rest), GhBoundary::Fixed);
+    assert_eq!(of(&rest.replace("mass = 1.0", "mass = 1.0\nspin = 0.5")), GhBoundary::Fixed);
+    assert_eq!(of(&rest.replace("mass = 1.0", "mass = 1.0\nvelocity = [0.1, 0.0, 0.0]")), GhBoundary::Radiative);
+    assert_eq!(of(&GH_RUN_FILE.replace("\"fixed\"", "\"radiative\"")), GhBoundary::Radiative);
+    let flat = "format = 3\n[grid]\nspacing = 0.1\npoints = 33\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n";
+    assert_eq!(of(flat), GhBoundary::Radiative);
+    assert_eq!(of(&flat.replace("points = 33", "points = 33\nboundary = \"fixed\"")), GhBoundary::Fixed);
+    assert!(super::runfile::parse(&flat.replace("points = 33", "points = 33\nboundary = \"open\"")).unwrap_err().contains("'open'"));
+}
+
+/// A checkpoint that does not name its outer boundary (an earlier version's, whose default was radiative) goes on with the radiative one when the
+/// file does not give the key, says so, and gives the bits of the run begun that way; so does the checkpoint it writes.
+#[test]
+fn an_older_checkpoint_goes_on_with_its_boundary() {
+    let text = GH_RUN_FILE.replace("boundary = \"fixed\"\n", "");
+    let radiative = GH_RUN_FILE.replace("\"fixed\"", "\"radiative\"");
+    let dir = std::env::temp_dir().join(format!("gh_older_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    super::run::run(&radiative, "whole", &dir, &[], None, 1e9, &mut |_| {}).unwrap();
+    super::run::run_until(&radiative, "parts", &dir, &[], None, 1e9, Some(3), &mut |_| {}).unwrap();
+    // the checkpoint as an earlier version wrote it for the file without the key
+    let path = dir.join("checkpoints/parts.ckpt");
+    let mut ck = crate::run::checkpoint::Checkpoint::from_bytes(&std::fs::read(&path).unwrap(), &|_| true).unwrap();
+    let id = ck.header.get_mut("identity").and_then(|i| i.as_table_mut()).unwrap();
+    assert_eq!(id.remove("boundary").as_ref().and_then(|b| b.as_str()), Some("radiative"));
+    id.insert("state".into(), toml::Value::String(text.clone()));
+    std::fs::write(&path, ck.to_bytes().unwrap()).unwrap();
+    for stop in [Some(6), None] {
+        let mut log = Vec::new();
+        super::run::run_until(&text, "parts", &dir, &[], None, 1e9, stop, &mut |l| log.push(l.to_string())).unwrap();
+        assert!(log.iter().any(|l| l.contains("begun with [grid] boundary = \"radiative\"")), "{log:?}");
+    }
+    let read = |n: &str| crate::run::output::RunOutput::read(&dir.join(format!("{n}.h5"))).unwrap();
+    let (a, b) = (read("whole"), read("parts"));
+    for s in ["constraints", "horizon"] {
+        let bits = |o: &crate::run::output::RunOutput| o.series(s).unwrap().rows.iter().flatten().map(|v| v.to_bits()).collect::<Vec<_>>();
+        assert_eq!(bits(&a), bits(&b), "{s}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Keys that would change nothing in a GH run are refused by name.
 #[test]
 fn keys_without_effect_are_refused_by_name() {
