@@ -235,6 +235,11 @@ puncture away from the search centre. For two Brill–Lindquist holes it finds t
 agrees with an independent axisymmetric solver (`benchmarks/tools/bl_common_horizon.py`) to 10⁻⁴ in
 shape.
 
+**Give the horizon a box that reaches at least twice its radius.** The horizon grows in coordinate radius as the gauge settles, the search starts from a sphere 1.3 times the last radius, and every surface needs three
+cells to the box's faces. In a tighter box the search starts closer to the horizon, or from the last surface. A horizon that does not fit its box is not found: the row stays empty, and the log says once why and which level
+would do. The observer never changes its level by itself. `roemer check` warns beforehand, with 0.8 of the mass as the radius the horizon will reach.
+In the library `search_horizon` returns the reason why there is no horizon (`NoHorizon`): the start does not fit, the surface left the grid, shrank to nothing, did not converge, or has a large expansion left.
+
 **Give the horizon at least 5 cells to its radius**, better 8 or more. These are the errors of M_irr on known horizons of mass 1 (`l_max` = 6, the
 worst of three places between the grid points):
 

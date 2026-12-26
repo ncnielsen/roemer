@@ -13,11 +13,12 @@
 
 use super::tree;
 use crate::run::checkpoint::{Checkpoint, Section};
-use crate::analysis::horizon::{find_horizon, HorizonSettings};
+use crate::analysis::horizon::{HorizonSettings, NoHorizon};
 use crate::mesh::refinement::predicted;
 use crate::mesh::refinement_tree::{FollowTarget, RefinedTree};
 use crate::run::controller::Controller;
 use crate::run::horizon_marks::{look_at, ReadFrom};
+use crate::run::horizon_search::{find, keeps_surface, report, Before, Place};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
@@ -322,7 +323,7 @@ struct VacObserver {
 impl VacObserver {
     fn horizon(&mut self, v: &VacuumTree, cx: &mut ObserveCx) -> Vec<f64> {
         let (o, r, t) = (&self.spec, &v.r, cx.t);
-        let tracked = &cx.shared.tracked;
+        let tracked = &cx.shared.tracked.clone();
         let fine = r.levels.len() - 1;
         let l = key_usize(o, "level", fine + 1).clamp(1, fine + 1) - 1;
         let centre = match o.integer("puncture") {
@@ -331,13 +332,16 @@ impl VacObserver {
         };
         // the box of this level holding the puncture; for a common horizon the box holding all punctures (once
         // the chains have merged), else the one at the centre
-        let common_box = (tracked.len() >= 2).then(|| r.levels[l].iter().position(|n| tracked.iter().all(|p| n.contains(*p)))).flatten();
-        let bi = match (o.keys.contains_key("puncture"), common_box) {
-            (false, Some(b)) => b,
-            _ => box_at(r, l, centre),
+        let place = |l: usize| {
+            let common_box = (tracked.len() >= 2).then(|| r.levels[l].iter().position(|n| tracked.iter().all(|p| n.contains(*p)))).flatten();
+            let bi = match (o.keys.contains_key("puncture"), common_box) {
+                (false, Some(b)) => b,
+                _ => box_at(r, l, centre),
+            };
+            Place { level: l, origin: r.levels[l][bi].origin, grid: &r.levels[l][bi].grid }
         };
-        let (o_l, grid_l) = (r.levels[l][bi].origin, &r.levels[l][bi].grid);
-        let local = [centre[0] - o_l[0], centre[1] - o_l[1], centre[2] - o_l[2]];
+        // (this level's, and the coarser ones to say which would do for a horizon that does not fit)
+        let places: Vec<Place> = (0..=l).rev().map(place).collect();
         let hs = HorizonSettings { l_max: key_usize(o, "l_max", 6), n_theta: 2 * key_usize(o, "l_max", 6) + 2, tol: 1e-7, ..Default::default() };
         // the common horizon of several punctures (no `puncture` key): from the last surface found, else from
         // ellipsoids along the punctures' axis, and only once the punctures are within `max_separation` (default
@@ -353,15 +357,35 @@ impl VacObserver {
             row[0] = t;
             return row;
         }
-        let found = if common {
-            let warm = self.st.coefs.clone().filter(|c| c.len() == (hs.l_max + 1) * (hs.l_max + 1)).and_then(|c| crate::analysis::horizon::find_horizon_from(grid_l, local, c, &hs));
-            warm.or_else(|| {
-                let pl: Vec<[f64; 3]> = tracked.iter().map(|p| [p[0] - o_l[0], p[1] - o_l[1], p[2] - o_l[2]]).collect();
-                crate::analysis::horizon::find_common_horizon(grid_l, local, &pl, v.total_mass, &hs)
+        let (guess, first) = (self.st.guess, key_f64(o, "r0", 1.0));
+        let coefs = self.st.coefs.clone();
+        let before = Before::of(cx, guess, coefs.as_deref());
+        let search = |p: &Place, before: &Before| {
+            let start = (1.3 * guess, 1.3 * first);
+            if !common {
+                return find(p, centre, start, before, &hs);
+            }
+            let (grid, local) = (p.grid, p.local(centre));
+            let warm = coefs.clone().filter(|c| c.len() == (hs.l_max + 1) * (hs.l_max + 1)).and_then(|c| crate::analysis::horizon::find_horizon_from(grid, local, c, &hs));
+            if let Some(h) = warm {
+                return Ok(h);
+            }
+            let punctures: Vec<_> = tracked.iter().map(|x| p.local(*x)).collect();
+            crate::analysis::horizon::search_common_horizon(grid, local, &punctures, v.total_mass, &hs).or_else(|why| match before.radius {
+                // (there was one: search as for a single hole)
+                Some(_) => find(p, centre, start, before, &hs),
+                // (where a common horizon would fit well, a surface that leaves the box means that there is none yet)
+                None if matches!(why, NoHorizon::LeftGrid | NoHorizon::StartOutside) && p.room(centre) >= 0.5 * sep + 2.0 * v.total_mass => Err(NoHorizon::NotConverged),
+                None => Err(why),
             })
-        } else {
-            find_horizon(grid_l, local, self.st.guess * 1.3, &hs)
         };
+        let found = search(&places[0], &before);
+        if let Err(why) = found {
+            let size = if common { guess.max(0.5 * sep) } else { guess };
+            // (on other levels the box is larger: an ordinary start)
+            report(cx, &places, why, &before, size, !common && v.total_mass > 0.0, |p| search(p, &Before::default()).ok());
+        }
+        let (found, grid_l) = (found.ok(), places[0].grid);
         if common {
             self.st.coefs = found.as_ref().map(|h| h.coefficients.clone());
             // without `retry_shrink` every output searches (no search is skipped, so the first common horizon is
@@ -375,6 +399,9 @@ impl VacObserver {
         match found {
             Some(h) => {
                 self.st.guess = h.mean_radius;
+                if !common {
+                    self.st.coefs = keeps_surface(&places[0], centre, 1.3 * h.mean_radius).then(|| h.coefficients.clone());
+                }
                 look_at(cx, &h, &ReadFrom { level: l + 1, finest: fine + 1, spacing: grid_l.h() });
                 // for other observers (an extension's light budget or stop condition): the last horizon found
                 if let Some(r) = cx.shared.horizon_r.get_mut(cx.index) {

@@ -799,7 +799,7 @@ impl RunFile {
     /// What a user should know before running the file: a constraint damping too strong for the time step, with the largest
     /// lapse the run is expected to reach (1 around isolated bodies, the homogeneous universe's in a cosmological run).
     /// The run itself compares again with the lapse it finds. And a universe whose time step does not follow its expansion, or that grows until the floor of χ acts,
-    /// and a black hole that may start to move by itself (the run says it too), a `horizon` observer whose `level` is too coarse, and
+    /// and a black hole that may start to move by itself (the run says it too), a `horizon` observer whose `level` is too coarse or whose box is too small, and
     /// `waves` and `psi4` observers given fewer rings than they need.
     pub fn warnings(&self) -> Vec<String> {
         use crate::spacetime::damping::{DampingLimit, DampingLoad};
@@ -813,7 +813,7 @@ impl RunFile {
             let limit = if self.initial_data.is_star() { DampingLimit::Rk3 } else { DampingLimit::Rk4 };
             DampingLoad::of(self.gauge.params.damping, e.courant * self.grid.spacing, limit, || 1.0)
         };
-        load.and_then(|l| l.warning()).into_iter().chain(crate::spacetime::cosmology::run::expected_background_error(self).map(|(w, _)| w)).chain(crate::run::coarse_holes::warnings(self)).chain(crate::run::horizon_marks::expected(self)).chain(crate::run::wave_marks::expected(self)).collect()
+        load.and_then(|l| l.warning()).into_iter().chain(crate::spacetime::cosmology::run::expected_background_error(self).map(|(w, _)| w)).chain(crate::run::coarse_holes::warnings(self)).chain(crate::run::horizon_marks::expected(self)).chain(crate::run::horizon_marks::small_boxes(self)).chain(crate::run::wave_marks::expected(self)).collect()
     }
 }
 

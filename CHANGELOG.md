@@ -43,6 +43,16 @@ All notable changes are recorded here. The format follows
   - *The default:* the new key `n_theta` is 48, or 2 (`l_max` + 1) if that is more, whatever `l_max` is. `roemer check` and the start of a run warn of a smaller one. The attribute `<series>_rings` says how many were used.
   - *What changes:* the values in the series `cce_worldtube` and what `roemer cce` makes of them. The number of coefficients, the columns and the size of the file stay. Evolved fields do not change. `n_theta` = `l_max` + 1 gives the old values.
   - *What to do with older runs:* repeat a run whose waves at infinity matter; a record already written cannot be repaired. A checkpoint of an older version resumes with the rings the run was begun with, and the log says so.
+- **A horizon that nearly fills its box is found at every output.** The `horizon` observer starts from a sphere 1.3 times the radius it found last (1.2 with `formulation = "gh"` and `"sgb"`). When that sphere did not
+  fit the box the row was empty (NaN) although the horizon was well inside, and so was every row after it, because no new radius was found. Nothing said why.
+  - *Now:* a start that does not fit is made smaller, down to 1.05 times the last radius. If that fails Newton's method starts from the last surface. After an empty row the next output also tries the observer's first start (`r0`).
+  - *The log gives the reason once* when nothing is found: the start does not fit, the surface left the box, shrank to nothing or did not converge. If the horizon does not fit the box it names the level on which it is
+    found; the observer's own level does not change. The attributes `<series>_left_box` and `<series>_not_found` of the output count such rows.
+  - *Before the run* `roemer check` warns when the box a `horizon` observer reads reaches less than twice the horizon's radius from the hole (0.8 of the mass, an estimate).
+  - *What changes:* only rows that were empty. Where the start fitted, every row stays the same to the last bit.
+  - *What to do with older runs:* empty rows after a horizon had been found do not mean that it was gone. If the last radius times 1.3 plus three cells is more than the box's half-width, that is the reason: repeat the run,
+    continue it from a checkpoint that was kept, or give the observer a coarser `level`.
+  - *Library:* `search_horizon`, `search_horizon_from` and `search_common_horizon` return the reason (`NoHorizon`) where `find_horizon` and the others return `None`.
 - **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
 
 ### Changed

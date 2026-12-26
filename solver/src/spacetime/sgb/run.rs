@@ -9,6 +9,7 @@ use crate::spacetime::gh::run::{restore_tree, same_run, tree_sections, GhStepper
 use crate::spacetime::gh::tree::GhTree;
 use crate::spacetime::gh::{Excision, GhBoundary};
 use crate::run::horizon_marks::{look_at, ReadFrom};
+use crate::run::horizon_search::{find, report, Before, Place};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::{Controller, Env};
@@ -187,7 +188,13 @@ impl Observer for HorizonObs {
         let fit = 0.9 * ((g.n() as f64 - 1.0) / 2.0 - 2.0) * g.h();
         let r0 = (if self.last_r > 0.0 { 1.2 * self.last_r } else { 2.6 * sys.rf.hole.mass }).min(fit);
         let nothing = vec![cx.t, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-        let Some(h) = crate::analysis::horizon::find_horizon(&z, [0.0; 3], r0, &crate::analysis::horizon::HorizonSettings::default()) else { return Ok(Some(nothing)) };
+        let only = [Place { level: sys.tree.levels.len() - 1, origin: [0.0; 3], grid: &z }];
+        let (before, hs) = (Before::of(cx, self.last_r, None), crate::analysis::horizon::HorizonSettings::default());
+        let found = find(&only[0], [0.0; 3], (r0, (2.6 * sys.rf.hole.mass).min(fit)), &before, &hs);
+        if let Err(why) = found {
+            report(cx, &only, why, &before, r0, true, |_| None);
+        }
+        let Ok(h) = found else { return Ok(Some(nothing)) };
         let Some((phi, _)) = super::horizon::average_scalar(g, &h, 24) else { return Ok(Some(nothing)) };
         self.last_r = h.mean_radius;
         let levels = sys.tree.levels.len();
