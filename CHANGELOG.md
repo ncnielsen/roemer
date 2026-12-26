@@ -8,6 +8,10 @@ All notable changes are recorded here. The format follows
 
 ## [0.16.0] — 2026-12-26
 
+**Repairs of silent faults, and waves read on enough points.** Faults that gave wrong numbers without a message are repaired: waves were read on too few points, the recorded path of a black hole ran ahead of it,
+some boson and Proca stars were wrong, and the start of a run was wrong at the edges of its boxes. NVIDIA cards joined by NVLink copy directly to each other, and a run can start from a spinning black hole of FUKA 3.0.
+174 of the 410 tests on an AMD card have run so far, and all of them passed.
+
 ### Fixed
 - **Γ̃ⁱ starts right up to the faces of every box.** Initial data given as metric and extrinsic curvature left Γ̃ⁱ at 0 on the outer two layers of points of every open box, and the last points inside read it there.
   In the first step that made an error next to the end of every box and at the outer edge. The outer two layers now take one-sided differences of fourth order.
