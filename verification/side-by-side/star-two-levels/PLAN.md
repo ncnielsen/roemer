@@ -47,7 +47,7 @@ Also said: whose drift is smaller at the same spacing.
 ## 5. Predictions
 Theirs falls in all three set-ups, at about second order, and at 0.5 lies between ours today and ours with the new way. Known before: on one level of 0.5 with an edge at 24 its central density falls by 12 % to t = 1000 (C1); its value up to t = 50 there was recorded but not looked at for this.
 
-## 5b. Changes after the trial of a few steps, before any run (26 December, 13:15)
+## 5b. Changes after the trial of a few steps, before any run (26 December, 12:40)
 - **On two levels the code does not work with 3 ghost layers:** the matched build stops at the start or ends with a memory error (tried with 3 and with 4 coarse ghost layers). One level, as in `../star-at-rest`, is not touched by this. **So all twelve runs use its own build with 4 layers** (`build_cx`): its derivatives are of 6th order and its dissipation of 8th difference in the rows *ours* too. All other settings of those rows stay as in the table. The gravity of *theirs, our settings* is thus more accurate than ours.
 - **Spacing 1.0** gets the edge at 32 and the fine box to 16: with blocks of 6 cells the code found no valid state at the start.
 
