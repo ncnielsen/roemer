@@ -52,3 +52,20 @@ Otherwise: not decided. Roemer's own numbers at M/10.7 are reported ones, not ju
 
 ## 5. Order
 After the head-on pair no longer needs the processor. Each run once, watchdog of three times the estimate; a crash is reported. No setting is tuned after T1 has started.
+
+## 6. Changes before any run, 26 December, 04:00
+Roemer's own search (`../../stationary-trumpet/SEARCH.md`, on `verify/stationary-trumpet-0.16`) has shown meanwhile that half the time step leaves 0.75 of the slow error: **the join in time is not the main cause.** Wider boxes halve it, so what happens at the ends of the boxes in space matters. The suspect now is the cubic interpolation that fills the band round a box, of which the equations take second derivatives.
+
+The Toolkit can test this by a setting too: `Carpet::prolongation_order_space` is 5 in the runs above, and 3 is the cubic of Roemer. The order is therefore:
+
+| Run | Finest spacing | Interpolation in space at the joins | Steps | Time, estimated |
+|---|---|---|---|---|
+| T1 | M/10.7 | 5th order | each level its own | about 1 h |
+| T1c | M/10.7 | **3rd order, as Roemer** | each level its own | about 1 h |
+| T2 | M/21.3 | 5th | each level its own | about 4 h |
+| T2c | M/21.3 | **3rd** | each level its own | about 4 h |
+| T3 | M/10.7 | 5th | the same on all levels | about 4 h, last |
+
+Added rule: **the interpolation in space is the cause, in their code,** if from 4M to 20M at t = 21M the error with 5th order is at most a third of that with 3rd order at M/21.3.
+The rules of section 4 for *the method's* and *ours* are applied to T1c and T2c, which join their boxes as Roemer does; T1 and T2 are shown beside them.
+**Predictions, new:** the interpolation is the cause; T2c leaves at least half of Roemer's error; T3 changes less than a third.
