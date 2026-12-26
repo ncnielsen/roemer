@@ -1,0 +1,7 @@
+17 points: program against program without history: 9.02e-5; so the mutant's error against the uniform grid lies in 6.88e-5 .. 2.49e-4 (unchanged: 1.59e-4)
+33 points: program against program without history: 1.67e-5; so the mutant's error against the uniform grid lies in 0.00e0 .. 2.32e-5 (unchanged: 6.52e-6)
+order of the mutant at least 1.57, at most 27.89; the test asks for more than 3 and an error below 1e-4
+
+real	4m16.376s
+user	1m55.459s
+sys	0m2.309s

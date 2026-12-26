@@ -1,0 +1,20 @@
+##### count-vacuum 3 33
+== vacuum_3_33: one coarse step (step 3 of the run loop)
+  copy on the card: 13, 82.224 MB
+  launch rf_fill_band: 24
+  launch rf_restrict: 3
+  launch z4c_rk4_band: 4
+  launch z4c_rk4_interior: 28
+  wait: to the host: 3, 2.587 MB
+  all launches: 59
+##### count-vacuum 7 33
+##### count-star 3 17
+
+thread 'main' (27707) panicked at src/main.rs:177:26:
+called `Result::unwrap()` on an `Err` value: RunFile { message: "[gauge] eta = 2 with a coarsest time step of 4 (courant × spacing): η·Δt = 8.00 makes the Gamma driver's damping unstable on the coarsest level; keep η·Δt ≤ 2 (eta ≤ 0.500 here)" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+##### count-star 7 17
+
+thread 'main' (27710) panicked at src/main.rs:177:26:
+called `Result::unwrap()` on an `Err` value: RunFile { message: "[gauge] eta = 2 with a coarsest time step of 4 (courant × spacing): η·Δt = 8.00 makes the Gamma driver's damping unstable on the coarsest level; keep η·Δt ≤ 2 (eta ≤ 0.500 here)" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

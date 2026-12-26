@@ -1,0 +1,22 @@
+##### inject star
+== star: 97 operations of the card from 40 places, 0.15 s a run
+  passed on as an error: 40; otherwise: 0
+(3 s)
+##### inject star-tree-ram
+== star-tree-ram: 977 operations of the card from 89 places, 0.48 s a run
+  src/fluid_tree.rs:1452 upload (1 times): PANIC upload of the fluid's parameters: emulation: injected
+  src/fluid_tree.rs:2452 wait (1 times): NOT PASSED ON; result right
+  passed on as an error: 87; otherwise: 2
+(12 s)
+##### inject vacuum-merge
+== vacuum-merge: 163 operations of the card from 25 places, 1.39 s a run
+  passed on as an error: 25; otherwise: 0
+(6 s)
+##### inject gh
+== gh: 480 operations of the card from 36 places, 5.59 s a run
+  passed on as an error: 36; otherwise: 0
+(46 s)
+##### inject vacuum-run
+== vacuum-run: 303 operations of the card from 25 places, 4.24 s a run
+  passed on as an error: 25; otherwise: 0
+(17 s)

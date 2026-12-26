@@ -1,0 +1,8 @@
+name = "c2"
+commit = "none"
+requires = "cpu"
+build = ""
+command = "sleep 3"
+inputs = []
+priority = 0
+after = []

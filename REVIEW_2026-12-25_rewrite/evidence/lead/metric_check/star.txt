@@ -1,0 +1,14 @@
+M = 1.40016, R = 9.5855 (areal), isotropic radius 8.1251
+force left over / weight along x, pressure exact; columns: metric at cells / at faces
+r 1 h 1.000  mean/mean +1.63e-02  exact/mean -4.41e-02  mean/exact +3.59e-02  exact/exact -2.55e-02
+r 1 h 0.500  mean/mean +3.40e-03  exact/mean -1.14e-02  mean/exact +8.42e-03  exact/exact -6.44e-03
+r 1 h 0.250  mean/mean +8.00e-04  exact/mean -2.87e-03  mean/exact +2.06e-03  exact/exact -1.62e-03
+r 1 h 0.125  mean/mean +1.97e-04  exact/mean -7.20e-04  mean/exact +5.13e-04  exact/exact -4.04e-04
+r 4 h 1.000  mean/mean +2.67e-02  exact/mean -7.08e-03  mean/exact +3.32e-02  exact/exact -8.29e-04
+r 4 h 0.500  mean/mean +6.62e-03  exact/mean -1.71e-03  mean/exact +8.15e-03  exact/exact -1.90e-04
+r 4 h 0.250  mean/mean +1.65e-03  exact/mean -4.23e-04  mean/exact +2.03e-03  exact/exact -4.63e-05
+r 4 h 0.125  mean/mean +4.13e-04  exact/mean -1.05e-04  mean/exact +5.07e-04  exact/exact -1.15e-05
+r 6 h 1.000  mean/mean +3.68e-02  exact/mean +1.68e-02  mean/exact +3.74e-02  exact/exact +1.73e-02
+r 6 h 0.500  mean/mean +9.19e-03  exact/mean +4.25e-03  mean/exact +9.28e-03  exact/exact +4.35e-03
+r 6 h 0.250  mean/mean +2.30e-03  exact/mean +1.07e-03  mean/exact +2.32e-03  exact/exact +1.09e-03
+r 6 h 0.125  mean/mean +5.74e-04  exact/mean +2.67e-04  mean/exact +5.79e-04  exact/exact +2.72e-04

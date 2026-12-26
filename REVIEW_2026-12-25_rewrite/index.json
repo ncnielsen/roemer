@@ -1,0 +1,3653 @@
+{
+ "rule": "Nothing is approved. Ask the Author about each ID and wait for the answer before implementing it. No answer is a no.",
+ "reviewed_commit": "343083a0f85b016dc38482bb59901bd5a8053a44",
+ "release": "v0.15.0",
+ "release_commit": "a61ef22da20384232993c1f0488a99c39c9ba181",
+ "compared_main_commit": "fff906fa8b2777e37ce6c167b0ae27715ce3fc8d",
+ "date": "2026-12-25",
+ "recommendations": [
+  {
+   "id": "RW-1",
+   "group": "A. The net: before anything else",
+   "title": "Independent reference points for every system of equations",
+   "what": "A small data file per system: random points off the constraint surface, with the right answers from a separate high-precision program. The Rust functions and the emulated kernels are tested against it (milliseconds).",
+   "why": "15 of 15 wrong versions of the Z4 right-hand sides pass all unit tests today (SPT-5); a wrong sign in the damped-wave gauge passes its two tests (GSC-4). The programs that compute the answers already exist in `evidence/`.",
+   "results": "no",
+   "speed": "none",
+   "effort": "S per system",
+   "needs": [],
+   "decisions": "answers PLAN-9 and D71 point 3",
+   "chapter": "05_verification.md, 5.3",
+   "question": "May I add reference points computed by an independent program as tests for the right-hand sides (Z4c, CCZ4, BSSN, generalized harmonic, scalar Gauss-Bonnet, fluid)? No solver code changes.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-2",
+   "group": "A. The net: before anything else",
+   "title": "Run the card's code in the automatic checks, with the emulator",
+   "what": "One more job in `ci.yml`: the tests of the crate `gpu` with `--features emulate`.",
+   "why": "No automatic check runs a kernel or any of the card's host code (VER-10). The emulator exists and needs no card.",
+   "results": "no",
+   "speed": "none for users; more minutes of the automatic checks (measured time in 5.4)",
+   "effort": "S",
+   "needs": [],
+   "decisions": "the limit on minutes of the automatic checks (note in `ci.yml` of 17 December)",
+   "chapter": "05_verification.md, 5.4",
+   "question": "May I add a job with the emulated graphics card to the automatic checks? It uses more of the monthly minutes; I would put it in the weekly run and in pull requests that touch `gpu/`.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-3",
+   "group": "A. The net: before anything else",
+   "title": "Short tests that run by default, from run files with default settings",
+   "what": "One short convergence test per system and transfer operator, and one long-time test per system that is built from a run file with every key at its default.",
+   "why": "The tests of a resting black hole in the generalized harmonic system set their own boundary; with the default of the run file the same hole is spoilt within 15 M (GSC-1, GSC-3).",
+   "results": "no",
+   "speed": "none",
+   "effort": "M",
+   "needs": [],
+   "decisions": "",
+   "chapter": "05_verification.md, 5.5",
+   "question": "May I add short default tests (a few seconds each) that start from run files with default settings?",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-4",
+   "group": "A. The net: before anything else",
+   "title": "One judge library that cannot pass by accident",
+   "what": "One Python module with the marks as data and four verdicts: passed, failed, missing, not finite. Anything but passed ends with a non-zero exit code. The existing judges become lists of marks.",
+   "why": "The judge of the ten checks says \"0 pass, 0 fail\" and ends with code 0 when there are no files at all, and accepts cut runs, NaN and errors of a million (VRF-A, VRF-B).",
+   "results": "docs",
+   "speed": "none",
+   "effort": "S to M",
+   "needs": [],
+   "decisions": "D53, D81 (marks before runs) stay as they are",
+   "chapter": "05_verification.md, 5.6",
+   "question": "May I replace the separate judge scripts by one library that treats missing, cut and NaN data as failures, and run all stored results through it again? Published verdicts may change; I would show you each change before touching a page.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-5a",
+   "group": "B. New structure, same results",
+   "title": "The Z4c family as point functions over a scalar type; vector code on the processor",
+   "what": "The equations are written once in Rust over a type that can be a number, a group of 4 or 8 numbers, or a recorder that prints the operations.",
+   "why": "Measured on this code's own equations: the same bits, and 2.7 times (no vectors), 4.5 times (4 lanes) to 6.8 times (8 lanes) faster per core.",
+   "results": "no",
+   "speed": "processor: 3 to 7 times faster right-hand side",
+   "effort": "M",
+   "needs": [
+    "RW-1"
+   ],
+   "decisions": "revises C-39",
+   "chapter": "03_architecture.md, 3.3",
+   "question": "May I move the Z4c, CCZ4 and BSSN right-hand sides to point functions over a scalar type and switch the processor to generated vector code, with every golden digest unchanged?",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-5b",
+   "group": "B. New structure, same results",
+   "title": "The card's Z4c kernel from the same source",
+   "what": "The recorder prints the C text of the kernel. The hand-written kernel stays until the generated one is at least as fast on a real card.",
+   "why": "6,767 lines of kernels repeat Rust physics by hand; `gpu/src/lib.rs` changes with `z4c.cu` in 88 % of its commits.",
+   "results": "no",
+   "speed": "must be measured on a real card; no card was available here",
+   "effort": "M",
+   "needs": [
+    "RW-5a",
+    "RW-2"
+   ],
+   "decisions": "revises C-39",
+   "chapter": "03_architecture.md, 3.3",
+   "question": "May I generate the Z4c kernel from the Rust source and compare its speed with the present one on your card? I would replace the present one only if it is not slower and you agree.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-5c",
+   "group": "B. New structure, same results",
+   "title": "The other physics as point functions",
+   "what": "Fluid, magnetised fluid, equations of state, generalized harmonic, scalar Gauss-Bonnet, neutrinos and matter fields, one system at a time.",
+   "why": "As RW-5a and RW-5b. For generalized harmonic a rearranged right-hand side with the same bits is 5.2 times faster (GSC-6).",
+   "results": "no",
+   "speed": "processor: 2 to 5 times, measured for GH and sGB only",
+   "effort": "L",
+   "needs": [
+    "RW-5a",
+    "RW-5b"
+   ],
+   "decisions": "",
+   "chapter": "03_architecture.md, 3.3",
+   "question": "Which system should move to point functions next? I suggest the fluid first, because it is the part that changes most often.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-6a",
+   "group": "B. New structure, same results",
+   "title": "The time step as a list of operations: processor",
+   "what": "A function makes the list of operations of a coarse step from the layout; one executor runs it; a checker proves that nothing is missing or misplaced. First the generalized harmonic tree, then the vacuum trees.",
+   "why": "The recursion over the levels is written 12 times. A prototype gives the same bits as both of today's trees, and its checker finds all 470 harmful of 483 planted schedule faults.",
+   "results": "no",
+   "speed": "not slower (prototype timed under load only)",
+   "effort": "M",
+   "needs": [
+    "RW-1"
+   ],
+   "decisions": "C-28, C-29",
+   "chapter": "03_architecture.md, 3.4",
+   "question": "May I replace the three recursions of the processor's vacuum and generalized harmonic trees by one list of operations with one executor, same bits?",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-6b",
+   "group": "B. New structure, same results",
+   "title": "The same list for one card",
+   "what": "One executor for a card; the four one-card recursions and the copy for measuring times go.",
+   "why": "As RW-6a; generalized harmonic and scalar Gauss-Bonnet then get merging boxes without new code.",
+   "results": "no",
+   "speed": "must be measured on a real card",
+   "effort": "L",
+   "needs": [
+    "RW-6a",
+    "RW-2"
+   ],
+   "decisions": "C-18 to C-22",
+   "chapter": "03_architecture.md, 3.4",
+   "question": "May I move the one-card steppers to the same list of operations? I need runs on your card to prove speed and memory.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-6c",
+   "group": "B. New structure, same results",
+   "title": "Several cards and two computers as executors of the same list",
+   "what": "`gpu/src/multi/` is the best starting point: it already plans per level and exchanges buffers. Its planted faults and time model become functions of the list.",
+   "why": "Every system then runs on several cards. Today only the vacuum tree and the star do. The code for several cards has 10,696 lines without tests and the one-card drivers beside it 4,062; by the reviewer's design about 5,500 lines would do both.",
+   "results": "no",
+   "speed": "must be measured on real cards",
+   "effort": "L",
+   "needs": [
+    "RW-6b"
+   ],
+   "decisions": "D86 (several cards in 0.16)",
+   "chapter": "03_architecture.md, 3.4 and 3.5",
+   "question": "Do you want the several-card work for 0.16 to be built on the list of operations from the start, or finished in its present form first?",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-6d",
+   "group": "B. New structure, same results",
+   "title": "The fluid in the same list",
+   "what": "Fluxes, flux correction and substeps of the fluid become operations; the recursions of the fluid trees go.",
+   "why": "`fluid_tree.rs` (processor and card) and `multi/star.rs` repeat the vacuum tree's recursion with additions.",
+   "results": "no",
+   "speed": "must be measured",
+   "effort": "L",
+   "needs": [
+    "RW-6a",
+    "RW-6b"
+   ],
+   "decisions": "",
+   "chapter": "03_architecture.md, 3.4",
+   "question": "May I move the fluid trees to the list of operations after the vacuum trees have run on it for a release?",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-7",
+   "group": "B. New structure, same results",
+   "title": "Positions as whole numbers",
+   "what": "Boxes are placed in whole units of their level's spacing; lengths appear in one function.",
+   "why": "Absolute tolerances of 1e-12 refuse correct layouts when the outer half-width is 30,000 or more, and exact comparisons of floating-point origins decide what is copied.",
+   "results": "no",
+   "speed": "none",
+   "effort": "M",
+   "needs": [
+    "RW-6a"
+   ],
+   "decisions": "C-30",
+   "chapter": "03_architecture.md, 3.5",
+   "question": "May I change the storage of box positions to whole numbers, with the run-file keys unchanged?",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-8",
+   "group": "B. New structure, same results",
+   "title": "One visitor for the state of a system",
+   "what": "Each system names its arrays once; save, restore, upload, download, compare, finite check and memory count are visitors.",
+   "why": "Six systems write these by hand today, and a field that is saved but not restored would only show in a resumed run.",
+   "results": "no",
+   "speed": "none",
+   "effort": "M",
+   "needs": [],
+   "decisions": "D65 (1.0 reads checkpoints of 0.16 and later): do it before 0.16",
+   "chapter": "03_architecture.md, 3.6",
+   "question": "May I introduce one description of the saved state per system before the checkpoint format is fixed for 1.0?",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-9",
+   "group": "B. New structure, same results",
+   "title": "Observers that ask a sampler",
+   "what": "An observer asks for physical quantities at places and never sees a concrete tree.",
+   "why": "`SystemView` lists concrete systems and about 13 files match over it (C-6). The Weyl scalar is computed in the whole box for one sphere (C-37).",
+   "results": "no",
+   "speed": "faster observers",
+   "effort": "M",
+   "needs": [],
+   "decisions": "C-6, C-37, C-43",
+   "chapter": "03_architecture.md, 3.7",
+   "question": "May I put a sampler between the observers and the systems, with all output files unchanged?",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-10",
+   "group": "B. New structure, same results",
+   "title": "The run file from one table of keys, and one start, resume and branch",
+   "what": "Each key is declared once (type, unit, default, range, who uses it, documentation); parser, checks, guide and upgrade come from the table. One function starts, resumes and branches.",
+   "why": "Six copies of the start sequence (C-2), five lists of keys (C-9), 9 to 13 files per option (C-8), and the lists do not agree (RUNL-17). Several findings are a check that one of two readers lacks (GSC-2, GSC-8, GSC-12). **A prototype of the table runs** (285 lines): the same verdict as today on 87 of 88 run files, and of 130 changed files it refuses 94 before the run where today's reader refuses 59.",
+   "results": "no",
+   "speed": "none",
+   "effort": "L",
+   "needs": [],
+   "decisions": "D65, D86 (format 4 and last breaking changes in 0.16)",
+   "chapter": "03_architecture.md, 3.8",
+   "question": "Shall format 4 be built from one table of keys, with one function for start, resume and branch, in 0.16? It is the last time that breaking changes are free.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-11",
+   "group": "B. New structure, same results",
+   "title": "Crates by layer",
+   "what": "Mathematics, physics, mesh, executors, systems, measurement, run layer, programs as separate crates of the workspace.",
+   "why": "Every physics module but the mesh uses the run layer today, and the run layer uses all of them (C-14).",
+   "results": "no",
+   "speed": "shorter builds",
+   "effort": "M",
+   "needs": [
+    "RW-9",
+    "RW-10"
+   ],
+   "decisions": "C-14; the stable interface (D65) must stay",
+   "chapter": "03_architecture.md, 3.2",
+   "question": "May I split the core crate into layers once the run layer no longer needs concrete systems?",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-12",
+   "group": "B. New structure, same results",
+   "title": "Extensions as point functions",
+   "what": "An extension gives point functions and a field list, and runs on every kind of hardware.",
+   "why": "Matter models of extensions run on the processor only (C-43).",
+   "results": "no",
+   "speed": "extensions reach the card",
+   "effort": "M",
+   "needs": [
+    "RW-5b",
+    "RW-6b"
+   ],
+   "decisions": "C-43, D65",
+   "chapter": "03_architecture.md, 3.3",
+   "question": "Do you want the extension interface of 1.0 to accept point functions? If yes, it has to be decided before the interface is frozen.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-13",
+   "group": "B. New structure, same results",
+   "title": "One object for the initial data, which reports what was obtained",
+   "what": "The run file is turned once into one object that gives the metric, the matter and the centres at any point, and a report: masses asked for and obtained, solver, error estimate, constraints on every level after one restriction. More than 1 % off is an error unless the kind is declared approximate.",
+   "why": "The kinds of data are told apart in at least five places, a star is solved again in ten and a values file read again in four (C-16, C-17). The report would have shown IDA-1, IDA-2 and IDA-5 at the first run.",
+   "results": "no",
+   "speed": "none in the evolution; imported data need less memory while they are read",
+   "effort": "M",
+   "needs": [],
+   "decisions": "C-16, C-17; the keys that go away belong to format 4 (RW-10)",
+   "chapter": "03_architecture.md, 3.8",
+   "question": "May I add a report at the start of every run that compares the masses asked for with the masses on the grid, as the first step? It changes no result. The common object for initial data would be the second step.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-14",
+   "group": "B. New structure, same results",
+   "title": "The card's memory by lifetime: a buffer exists only while somebody reads it",
+   "what": "Six steps, each useful alone: the stress-energy once per card (MEM-1); one set of work arrays for all boxes by default (the pool of `ram_expansion` exists); of the parent's states only what the child's edge reads; flux registers at the interface only; the Runge-Kutta sum in place; the cells' metric computed again instead of kept.",
+   "why": "Memory decides which runs fit on a card. By the project's formula `bns_g2_45km_n96s.toml` needs 57.6 GB after the merger, and on a card of 24 GB it does not run even with everything streamed. The state itself is 5.6 GB. With all six steps the need is about 20 GB, all on the card (calculated, table in 6.5).",
+   "results": "no",
+   "speed": "less work in copies, sums, bands and restriction of stars; one more evaluation of the cells' metric per step; must be measured on a card",
+   "effort": "M for the first two steps, L for all",
+   "needs": [],
+   "decisions": "C-21, C-31; follows by itself from RW-6b, where the list of operations tells how long a buffer is read",
+   "chapter": "06_performance.md, 6.5",
+   "question": "Memory: may I first take the stress-energy out of every copy of a star's spacetime on the card and make the shared work arrays the default? Your large merger run would need about 24 instead of 41 GB at the start, with the same results. The other steps would come with a separate question.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-15",
+   "group": "B. New structure, same results",
+   "title": "The edge of a refined box: interpolated once per step of its parent, and in parallel",
+   "what": "Two steps, each useful alone. (1) On the processor: the weights once per axis, all fields together, the points shared among the threads. (2) On both sides: the parent's states are interpolated to the edge once per step of the parent and kept; each of the 8 fillings only adds the three kept values with its own weights in time.",
+   "why": "A profile of whole runs on the processor shows that a third of the time is serial, nearly all of it this filling (MSH-5, 6.3): more threads can make the reference binary at most 2.9 times faster. On the card the project measured 22.5 % of a coarse step for it. The same parent states are interpolated 8 times per step of the parent; only the weights in time differ. **Tried on the emulated card (`evidence/lead/band/`): seven of the project's tests, four of black holes and three of stars, give the same bits**, with 89 new lines, and 376 instead of 4,072 double-precision instructions per value, counted in what NVIDIA's compiler made. For stars the filling also writes 11 fields of matter that are written again before anybody reads them: 22 fields instead of 33 give the same bits too.",
+   "results": "no",
+   "speed": "processor: 1.7 times on one thread for small boxes (measured), about 2.5 times on 4 threads for the reference binary (calculated from the profile); RTX 4090: a coarse step of the reference binary about 1.2 times faster, calculated from the project's own timing and the counts; for stars the filling holds half of all double-precision instructions of a step, so the gain should be larger there",
+   "effort": "S",
+   "needs": [],
+   "decisions": "none: every result keeps its bits. The kept edges can later replace the parent's whole states (RW-14)",
+   "chapter": "06_performance.md, 6.3",
+   "question": "May I change how the edge of a refined box is filled, so that the interpolation is done once per step of its parent and by all threads? Every result keeps its bits. Runs on the processor get clearly faster, most of all with many threads; on your card I expect a coarse step to be faster by up to a fifth, which one short run would show.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-20",
+   "group": "C. Better numerics: results change, one at a time",
+   "title": "The metric at cells and cell faces by fourth-order interpolation",
+   "what": "Fourth-order interpolation from the grid points in place of the mean of 8 corners and the mean of two cells, for values and derivatives; the stress-energy goes back to the points in the same order.",
+   "why": "With WENO-Z nearly the whole force imbalance of a resting star on refined boxes comes from this interpolation: 6.3e-3 becomes 7.6e-5 at h = 0.5, r = 4; as a root mean square over the star 5.7e-3 becomes 5.0e-4, **11 times less, at every spacing tried**. The rates of a moving star become 5 to 6 times more accurate. The project's own option (four cells at the faces, D104) helps on one level but makes a star on boxes 5 % worse, because there the cells it starts from are averages already; and the long test of that option runs on one level (4.2).",
+   "results": "yes",
+   "speed": "about 0 to 50 % more time in the fluid part on the processor without vectors; must be measured on a card",
+   "effort": "M",
+   "needs": [
+    "RW-1"
+   ],
+   "decisions": "D103 (a better way is a candidate improvement; the Author decides, the old way goes), D104 (two cells at the faces stay the default, four are being tried), own marks before the run (D53, D81)",
+   "chapter": "04_numerics.md, 4.2",
+   "question": "On refined boxes, which every merger uses, the metric reaches the fluid through two averages. Your option with four cells at the faces makes a star at rest on boxes 5 % worse (on one level it makes it better, and that is what the long test looks at). Taking the metric straight from the grid points to fourth order, at the cells and at the faces, makes it 11 times better. May I write this as a candidate improvement by D103, with marks fixed before the run, and test it on a star at rest and a moving star on boxes? If you then make it the default, all fluid digests change.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-21",
+   "group": "C. Better numerics: results change, one at a time",
+   "title": "The outer band of generalized harmonic runs",
+   "what": "At once: `boundary = \"fixed\"` as the default for a hole at rest. Then: apply the outgoing-wave rule to the departure from the initial data.",
+   "why": "With the default a resting black hole loses 2.2 % of its horizon mass within 15 M; with `fixed` nothing happens (GSC-1).",
+   "results": "yes",
+   "speed": "none",
+   "effort": "S to M",
+   "needs": [],
+   "decisions": "GH and sGB are experimental at 1.0 (D65)",
+   "chapter": "04_numerics.md, 4.4",
+   "question": "May I change the default outer boundary of generalized harmonic runs with a hole at rest to \"fixed\", and then repair the radiative rule?",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-22",
+   "group": "C. Better numerics: results change, one at a time",
+   "title": "Refinement interface: the Runge-Kutta scheme's own interpolation in time",
+   "what": "Bands are filled with the fourth-order dense output of the parent's step and 6 points in space. No older state is kept.",
+   "why": "Boxes that move lose their history, and the interface then converges at first order (MSH-4). The gain at today's resolutions is only 1.2 times, at 8 times finer grids 12 times (MSH-3).",
+   "results": "yes",
+   "speed": "less memory; time must be measured",
+   "effort": "M (after RW-6a), L before",
+   "needs": [
+    "RW-6a"
+   ],
+   "decisions": "cause (c) and S-4 of the science review",
+   "chapter": "04_numerics.md, 4.3",
+   "question": "May I plan the change of the time interpolation at refinement interfaces? It will not repair the failed checks by itself; it removes the limit on convergence with moving boxes.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-23",
+   "group": "C. Better numerics: results change, one at a time",
+   "title": "Boundary speed of the lapse from the slicing",
+   "what": "Speed 1 for harmonic slicing, the square root of 2 for 1+log, no condition for a frozen lapse or shift.",
+   "why": "With harmonic slicing the outer boundary sends back 17 % of a lapse wave (SPT-4). A frozen gauge is changed by the boundary and the dissipation (SPT-2).",
+   "results": "yes",
+   "speed": "none",
+   "effort": "S",
+   "needs": [],
+   "decisions": "",
+   "chapter": "04_numerics.md, 4.5",
+   "question": "May I set the boundary speed of the lapse from the slicing and keep frozen gauge fields frozen? Only runs with harmonic or frozen gauge change.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-24",
+   "group": "C. Better numerics: results change, one at a time",
+   "title": "The same floor for the conformal factor in the matter terms",
+   "what": "Matter fields see the conformal factor with the floor that the geometry already uses.",
+   "why": "One grid point with a conformal factor of zero or below turns the rates of a Maxwell, scalar or Proca field into NaN (SPT-3).",
+   "results": "yes",
+   "speed": "none",
+   "effort": "S",
+   "needs": [],
+   "decisions": "",
+   "chapter": "04_numerics.md, 4.5",
+   "question": "May I apply the existing floor of the conformal factor to the matter fields too? Only points below 1e-6 change.",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-25",
+   "group": "C. Better numerics: results change, one at a time",
+   "title": "No division by a number that is the same at every point",
+   "what": "In the difference formulas and the algebra `x / (12 h)` becomes `x * c`, with `c = 1/(12 h)` computed once; the same in the Rust text and in the kernels.",
+   "why": "The Z4c kernel divides 269 times per point, 220 times by a number that is the same everywhere, 180 of them by 12 h. NVIDIA's compiler makes 8 double-precision instructions of each division. Consumer cards are limited by exactly these instructions: the count explains the measured speeds of the RTX 4090 and 5090 within about 15 %. Fifteen changed lines of `z4c.cu` bring the number from 7,801 to 6,264 per point (counted in the compiled program). The complete change is 31 lines on both sides (`evidence/lead/rw25/`); with it ten tests of the emulated card, stars included, still agree with the processor in every bit. It also removes the trap of `plan_multi_gpu.md` (4s, 4u): a division with a zero numerator takes a slow path.",
+   "results": "yes",
+   "speed": "RTX 4090 and similar: the stage kernel up to 1.2 times faster, by counting; processor about 1.15 times, measured; nothing expected on data-centre cards",
+   "effort": "S",
+   "needs": [
+    "RW-1"
+   ],
+   "decisions": "every golden digest changes in the last digits; best together with another change that needs new digests",
+   "chapter": "06_performance.md, 6.4",
+   "question": "May I try, in a copy, the Z4c kernel with multiplications in place of the divisions by constants, and measure it on your card? It takes about an hour. If it is faster by the expected fifth, may I propose it for 0.16, where every golden digest would change in its last digits?",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-26",
+   "group": "C. Better numerics: results change, one at a time",
+   "title": "Fused operations written in the source, the same on the processor and the card",
+   "what": "Where the program forms `a*b + c`, the source says so (`mul_add` in Rust, `fma` in the kernel). The compiler still never fuses by itself. Only sensible when there is one source (RW-5a, RW-5b), because one place then decides.",
+   "why": "A fused operation rounds once and is one instruction. The recorded Z4c program needs 4,317 double-precision instructions per point with them, the present kernel 7,801. The result is a little more accurate (rounding error 9 % smaller). Both sides round alike, so card and processor still agree in every bit.",
+   "results": "yes",
+   "speed": "RTX 4090 and similar: up to 1.8 times faster together with RW-25, by counting; processor: nothing",
+   "effort": "S after RW-5b",
+   "needs": [
+    "RW-5a",
+    "RW-5b",
+    "RW-25"
+   ],
+   "decisions": "reopens the Author's decision of 13 December 2026 (\"no fused multiply-add\", `roadmap_progress.md`, 3v); processors without the instruction (before 2013) would get the same bits, but slowly",
+   "chapter": "06_performance.md, 6.4",
+   "question": "On 13 December you decided: no fused multiply-add. The reason was equal bits on card and processor. Fused operations that are written in the source on both sides keep that. Do you want to reopen the decision for the time after the kernels come from one source?",
+   "status": "not approved"
+  },
+  {
+   "id": "RW-27",
+   "group": "C. Better numerics: results change, one at a time",
+   "title": "Defaults: the better of two ways that are already in the code",
+   "what": "Three defaults, each asked and changed alone: `[fluid] a_outer = \"gradient\"` (MAG-1); the spectral solver for moving or spinning punctures (IDA-1); the formula instead of the polynomial in `roemer waves` (ANA-5, and the project's own proposal on the branch `plan/waves-default-0.16`).",
+   "why": "In each case the better way is written and tested, and who does not know of it gets the worse one without a message: a magnetic field out of nothing at the outer edge, which a finer grid does not reduce; a mass that is wrong by up to 0.6 %; waves whose errors the extrapolation multiplies. A default is the most used setting, and after 1.0 it is a promise.",
+   "results": "yes",
+   "speed": "none (the spectral solver takes the same time, measured)",
+   "effort": "S for each",
+   "needs": [],
+   "decisions": "`plan_options.md` (branch `plan/options-0.16`) has `a_outer` as option 5, with a binary and a refined star still to run; format 4 (D65, D86) is the last moment at which a default changes freely",
+   "chapter": "04_numerics.md, 4.5",
+   "question": "Three better ways are already in the code but are not what a user gets without asking. May I make each the default, one at a time: \"gradient\" for the outer edge of the magnetic field, the spectral solver for moving or spinning black holes, and the formula for `roemer waves`? Only runs that leave these settings out change.",
+   "status": "not approved"
+  }
+ ],
+ "findings": [
+  {
+   "id": "GSC-1",
+   "sev": "high",
+   "title": "The default outer boundary spoils a black hole at rest in the generalized harmonic system",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/spacetime/gh/grid.rs:531-557",
+    "gpu/src/gh.cu:326-348",
+    "solver/src/spacetime/gh/runfile.rs:238"
+   ],
+   "what": "The outgoing-wave rule is applied to all fields, also to the stored gauge source and to the static part of the metric. Repeated with the guide's own run file on one level (h = 0.4, faces at 6.4 M): with the default `radiative` the constraint grows to 2.0e-3 at t = 15 M without a sign of stopping and the horizon's irreducible mass falls from 0.9994 to 0.9775; with `boundary = \"fixed\"` it stays at 1.2e-4 and 0.9993. In a longer run on the guide's grid of 41 points the mass falls to 0.896 at t = 50 M; at t = 100 M the error of the metric is 0.70. It converges at about first order only.",
+   "change": "At once: `fixed` as the default for a hole at rest, and in the guide's example. Then: apply the rule to the departure from the initial data (RW-21); tried: the mass stays at 0.9990 at t = 50 M.",
+   "results": "yes",
+   "effort": "S, then S to M",
+   "related": "candidate for the open question in docs/guide/src/generalized-harmonic.md:146-147",
+   "rw": "RW-21",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "VRF-A",
+   "sev": "high",
+   "title": "The judge of the ten checks does not count missing runs",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "verification/ten-checks/scripts/judge.py:36-39"
+   ],
+   "what": "With an empty folder it prints \"marks: 0 pass, 0 fail\" and ends with code 0; with all 36 CCZ4 files removed \"80 pass, 0 fail\". The stored judgement of 23 December has all 162 marks, so the published verdicts are not touched.",
+   "change": "Every mark of a missing run is a miss; the total is always 162; exit code 1 unless all pass.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-4",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "VRF-B",
+   "sev": "high",
+   "title": "The same judge passes cut runs, NaN and errors of a million",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "verification/ten-checks/scripts/judge.py:29-36",
+    "verification/ten-checks/scripts/judge.py:65"
+   ],
+   "what": "None of 13 further planted faults in invented data is caught, for example: runs that stop at T = 101 where 145 to 300 were asked, NaN in late rows, an error of 10^6 in rows 4a, 5a, 6a, a wave that runs ahead instead of behind.",
+   "change": "As VRF-A; the plan's own definition of a crash applied to every row.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-4",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "VRF-C",
+   "sev": "high",
+   "title": "By the plan's own definition of a crash, CCZ4 misses rows 4 and 6 at the coarsest grid, and the page says \"passed\"",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "verification/ten-checks/plan_marks.md:37",
+    "verification/ten-checks/results/judge.txt:105",
+    "verification/ten-checks/README.md:17-19"
+   ],
+   "what": "The plan calls an error above 1 a crash and asks for no crash to T = 1000 at every grid. The stored error of g_xx at the coarsest grid is 2.19 (row 4) and 13.4 (row 6). The judge applies the limit to Z4c and not to CCZ4. For fairness: the same plan says of the published run \"that run lives but is wrong\", so its author may have meant \"finite\".",
+   "change": "One sentence on the page: passed at the two finer grids; at the coarsest the error exceeds 1.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-4",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "KRN-1",
+   "sev": "high",
+   "title": "On Windows the generalized harmonic and scalar Gauss-Bonnet runs on an NVIDIA card compute wrong numbers without a message",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "gpu/src/gh.cu:366",
+    "gpu/src/gh.cu:381",
+    "gpu/src/gh.cu:396",
+    "gpu/src/gh.cu:409-410",
+    "gpu/src/gh.cu:420",
+    "gpu/src/gh.rs:82-108"
+   ],
+   "what": "These kernels read lists of point numbers as `const long*`; the host uploads 64-bit numbers. NVIDIA's compiler for kernels gives `long` 32 bits on Windows (NVRTC User Guide, \"Integer Size\"), so the kernel takes the two halves of a number for two numbers. Shown on Linux by compiling the same kernels with a 32-bit type: the steps report success and 63,410 to 98,260 of 117,912 values differ after two steps, by up to 0.27; with 64 bits none differs. No Windows machine was available. Other kernels take no such lists. The project tests on Windows (`gpu/test_on_windows.ps1`) and the cluster has Windows workers.",
+   "change": "One 64-bit type for all kernel indices (`long long`) and a test that no kernel text contains a bare `long`. Until then refuse these two systems on a card on Windows.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-5b",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "HYD-2",
+   "sev": "high",
+   "title": "With a nuclear table cold matter is deleted at any density: a negative energy is taken for \"no matter\"",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/hydro/fluid3d.rs:678-681",
+    "solver/src/hydro/fluid3d.rs:784",
+    "solver/src/hydro/mhd.rs:625",
+    "solver/src/hydro/prolong_fallback.rs:41",
+    "gpu/src/fluid.cu:173",
+    "gpu/src/fluid.cu:217",
+    "gpu/src/fluid.cu:247",
+    "gpu/src/mhd.cu:439"
+   ],
+   "what": "A cell with `tau <= 0` becomes atmosphere, whatever its density. In a table the specific energy of bound matter is negative (that is why the tables store ln(eps + shift)), so cold matter at rest has tau = rho eps < 0. Gamma-law and hybrid gases have eps >= 0 and are not touched.\n Repeated by the lead with the program and a table made independently (cold polytrope K = 100, Gamma = 2, a thermal part, and a constant taken off eps, which changes neither the pressure nor the first law). Star at rest, rho_c = 1.28e-3, finest spacing 0.5, `failed_recovery = \"keep_density\"`; rest mass deleted through this path:\n\n | taken off eps | in the first step | by t = 5 | cells reset by t = 5 |\n |---|---|---|---|\n | 0 | 0 | 0 | 0 |\n | 0.0012 (1.1 MeV per baryon) | 5.6e-4 of the mass | 6.0e-4 | 11,064 |\n | 0.009 (8.4 MeV, as for iron) | **2.7 %** | **3.4 %** | 68,400 |\n\n The recovery for tables itself, called with the same numbers, returns the right state. With the check changed to `tau <= -s D` (s: the table's energy shift) nothing is lost (0 cells, by the reviewer).\n The project's own runs show it with the real table: 9,082 and 17,643 cells at the import of the frontier merger, and to t = 2400 a loss of 9.0e-3 on the coarse and 3.2e-2 on the finer grid (`verification/frontier-bns/results/g2_stageA/README.md:17`), 1.1 % of the stars. The coordination notes asked for the cause and explained it as \"the import's surface cells\". The two grids whose separations are compared have lost different amounts of matter.",
+   "change": "Compare with the lowest energy a state can have: `tau <= -s D`, with s = 0 for every other equation of state (from eps >= -s no physical state is refused). Or change the unit when the table is read (rho' = rho (1 + eps_min)), so that eps >= 0; then the fluid needs no change, but every rest mass changes by that factor. Add the round trip of a table with negative eps as a test: every table in the tests has shift 0.",
+   "results": "yes",
+   "effort": "S",
+   "related": "new; explains the open question in `coordination.md` of 20 and 21 December",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "IDA-1",
+   "sev": "high",
+   "title": "The default solver for moving or spinning punctures leaves data whose mass is wrong by up to 0.6 % and does not converge with the grid",
+   "ev": "MEASURED",
+   "look": "repeated",
+   "where": [
+    "solver/src/run/runner.rs:284-317",
+    "solver/src/initial_data/punctures.rs:140-181",
+    "solver/src/run/runfile.rs:1697"
+   ],
+   "what": "The source of the puncture equation sits within about one bare mass of each hole. The coarsest box has a spacing of several masses, cannot see it, and still gives the boundary values to the next box, and so on inwards; nothing goes back. For the reference binary R1 the exact mass is 0.99570 (spectral solver, which was checked against independent programs to ten digits):\n\n | spacing of the coarsest level | run file | mass of the data far out | error of the correction u |\n |---|---|---|---|\n | 2 | `binary_r1.toml` | 0.99132 | -14.8 % |\n | 5/3 | `binary_r1m.toml` | 1.00144 | +19.3 % |\n | 4/3 | `binary_r1f.toml` | 0.99188 | -12.9 % |\n | 1 | | 0.99518 | -1.8 % |\n\n The sign depends on where the holes fall between the points, so the three runs of the resolution series start from data that differ by 1 % and do not converge. The missing mass sits as a violation of the constraints at the edges of the boxes (for R1 -4.2e-3 in three edges, against -4.4e-3 missing).\n Repeated by the lead with the program: ADM observer at r = 60, one step: 1.01609 with the default, 1.02069 with `solver = \"spectral\"`, difference -4.6e-3.\n **How much it matters:** little for the holes (u is off by 8e-5 there; the project found the same merger time with spectral data). It does for energy balances and for convergence tests. The balance \"0.997 against 0.996 (0.1 %)\" of the R1 page uses the paper's mass. The data of its three runs have 0.9913, 1.0014 and 0.9919 far out, so with them it cannot be checked to better than about 0.5 %. 18 of the 22 run files with momenta or spins use the default; `roemer check` says nothing.",
+   "change": "`solver = \"spectral\"` as the default for one or two holes, and drop the other for them in format 4. It costs the same (24 s against 23 s of processor time for R1), and with fewer modes, chosen by its own error estimate, a third of that. For three or more holes take the source of a coarse box from the finest box that covers the cell.",
+   "results": "yes",
+   "effort": "S for the default, M for three holes",
+   "related": "",
+   "rw": "RW-27",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`solver/src/run/runfile.rs:1704`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "IDA-2",
+   "sev": "high",
+   "title": "`kind = \"xcts\"` with a compact star returns a different, lighter star and calls it solved",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/run/runner.rs:448-452",
+    "solver/src/initial_data/xcts.rs:1041-1066"
+   ],
+   "what": "For a given density the equation has two solutions. Newton starts from flat space and finds the weaker one as soon as the star is compact enough. Repeated by the lead with the program (K = 100, Gamma = 2, 41 points, spacing 0.5), rest mass on the grid at the start:\n\n | central density | `kind = \"tov\"` | `kind = \"xcts\"`, the same star |\n |---|---|---|\n | 3.4e-3 | 1.797 | 1.518 |\n | 7.993e-3 (the unstable star of the collapse tests) | 1.535 | **0.597** |\n\n Both runs end with \"completed\". The residual is 1e-13, a finer grid gives the same wrong star, and the constraints hold, because both solutions satisfy them; the star is not in equilibrium. A star that is still stable (3.0e-3) is already 2 % too light.",
+   "change": "Hand over the rescaled sources psi^8 rho and psi^8 S with the star's own psi, and `psi_power() = 8`: the solver supports it, its documentation names the reason (`xcts.rs:166-170`), and nothing uses it. Tried: the right star in all 13 cases up to M/R = 0.32, in fewer steps. (The star's own fields as first guess are not enough: near the density where the two solutions meet it can still fail.) Also stop when the mass of the result differs from the star's by more than a few per cent; the log prints the mass of the star that was asked for, not of the one on the grid. Together with IDA-4.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MAG-1",
+   "sev": "high",
+   "title": "With the default outer edge a magnetised run makes a magnetic field out of nothing, at a rate that no finer grid reduces",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/hydro/mhd.rs:139",
+    "solver/src/hydro/fluid_tree.rs:254",
+    "solver/src/hydro/fluid_tree.rs:694-697"
+   ],
+   "what": "A vector potential that is the gradient of a function has no magnetic field, and a passing gauge wave is exactly that. The default rule (`a_outer = \"extrapolate\"`) continues every component beyond the edge with a constant slope. The component along the normal and those along the edge then belong to two different functions, and the ghost layers hold a field of the size spacing times a third derivative. The upwind term of the edge field divides by the spacing again, so the false field grows inside at a rate that does not depend on the spacing.\n\n | gauge wave of amplitude 1, no field at the start | 17 points | 25 | 33 | 65 |\n |---|---|---|---|---|\n | rate of the field in the outer active layers, `extrapolate` | 1.67 | | 1.74 | 1.74 |\n | the same, `gradient` | 5e-14 | | 2e-13 | 6e-13 |\n | largest field at t = 3 after a pulse, `extrapolate` | 0.28 | 0.29 | 0.25 | |\n | the same, `fixed` | 1.0 | 1.6 | | |\n | the same, `gradient` | 3e-15 | | 9e-15 | |\n\n Repeated by the lead with a separate program in two dimensions (`evidence/lead/gauge_edge.py`): rate 3.4, 3.1, 3.0, 2.9 at 17, 33, 65, 129 points with `extrapolate`, growing with the square of the resolution with `fixed`, exactly 0 with `gradient`. The reason is algebra: with the normal component constant and the others linear, all of them belong to one function, whatever the gauge wave.\n A field that really leaves the box (a magnetised blob, against a box twice as large, t = 2): error 10 % with `extrapolate`, 5.9 % with `gradient`, 17 % with `fixed`. So `gradient` is not worse for real waves either.\n The fault itself is known. The CHANGELOG, the guide and `plan_options.md` name it, the guide advises `\"gradient\"`, and a comment in the test of the outer edge already says, from 17 and 25 points, that the field does not vanish with the spacing. On 25 December the project showed that it is the cause of the failed blind check of the magnetised star (magnetic energy outside the star 1.5e-2 by default, 1.5e-16 with `\"gradient\"`), and six runs on a card are queued for the Author's decision. New here: the rate up to 129 points, so no resolution study can bound it; that `\"fixed\"` is worse the finer the grid; the comparison for a real field; and the reason why `\"gradient\"` is right for every gauge wave.",
+   "change": "`\"gradient\"` as the default, and no `\"fixed\"` for runs (RW-27).",
+   "results": "yes",
+   "effort": "S",
+   "related": "CHANGELOG of 0.14 and 0.15; option 5 of `plan_options.md` (branch `plan/options-0.16`), whose runs with a binary and a refined star are still to come",
+   "rw": "RW-27",
+   "in_0_14_0": "yes, and there the repair \"gradient\" does not exist",
+   "main": "the project has shown the cause of the failed blind star (above); the default is unchanged, the Author decides after six runs on a card.",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GSC-2",
+   "sev": "medium",
+   "title": "A generalized harmonic run file may put the excised sphere outside the horizon",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/spacetime/gh/runfile.rs:311",
+    "solver/src/spacetime/sgb/runfile.rs:120-129"
+   ],
+   "what": "`radius = 3.0` for a hole of mass 1 (horizon at 2): `roemer check` accepts it, the run completes without a warning, and the horizon observer reports a hole of mass 0.962. In another set-up the constraint columns are NaN. For spin 0.9 a radius of 0.5 leaves the ring singularity on the grid. The reader of scalar Gauss-Bonnet files refuses both.",
+   "change": "One shared function for the `[excision]` table: |spin| < radius < horizon radius for a sphere.",
+   "results": "no",
+   "effort": "S",
+   "related": "C-9",
+   "rw": "RW-10",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GSC-3",
+   "sev": "medium",
+   "title": "No test uses the run file's default settings for a black hole",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "solver/src/spacetime/gh/tests.rs:284",
+    "solver/src/spacetime/gh/tests.rs:457"
+   ],
+   "what": "Every test of a hole sets the exact solution at the edge, no shift term and copy reach 2; a run file sets the radiative rule, the shift term and reach 3. This is why GSC-1 stayed unseen.",
+   "change": "Build the long-time test from a run file's text with every key at its default.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-3",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GSC-4",
+   "sev": "medium",
+   "title": "The two tests of the damped-wave gauge pass with its sign reversed",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/spacetime/gh/tests.rs:67-120"
+   ],
+   "what": "The tests compute their reference with the code's own gauge function and subtract it. With the sign reversed a homogeneous slice runs away at t = 2.8 and both tests still pass. The gauge itself is right today (2.2e-12 against its own ordinary equations).",
+   "change": "Add the homogeneous slice as a test (30 lines, milliseconds).",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-1",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GSC-5",
+   "sev": "medium",
+   "title": "The published \"22 % above second order\" of the scalar-induced waves is older than a later repair; its test fails now",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "docs/guide/src/cosmology.md:166-169",
+    "solver/src/spacetime/cosmology/tests.rs:433-445"
+   ],
+   "what": "At 16 points per side the excess is now -0.044 instead of +0.10 to +0.35. The fluid's face values were corrected afterwards (commit 6eef5176, 20 December). The ignored test `sigw_excess_is_truncation` fails.",
+   "change": "Repeat 16, 32 and 64 points, correct guide and comments, fix new marks before the run.",
+   "results": "docs",
+   "effort": "S",
+   "related": "VER-4; the note in release_gate_0.11.md",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GSC-6",
+   "sev": "medium",
+   "title": "A generalized harmonic step takes 5.6 times as long as the same operations need",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "solver/src/spacetime/gh/grid.rs:387-462",
+    "solver/src/spacetime/gh/tree.rs:181-210"
+   ],
+   "what": "38.5 against 6.9 microseconds per point and step (one thread, median of 9), same bits in 862,488 values. The cost is the general index function in every stencil, not the dynamic call (0.8 of 9.2 microseconds).",
+   "change": "Use the rearranged loops of `evidence/gh-sgb-cosmo/fast.rs`; scalar Gauss-Bonnet gains 1.8 times.",
+   "results": "no",
+   "effort": "M",
+   "related": "C-4, C-23, C-25",
+   "rw": "RW-5c",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "VRF-D",
+   "sev": "medium",
+   "title": "Of all judges only one says by its exit code whether the checks passed",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "verification/ten-checks/scripts/judge.py",
+    "verification/soft-checks/tools/judge.py",
+    "verification/soft-checks/tools/judge_second.py",
+    "verification/published-ricci/judge.py",
+    "verification/frontier-bns/tools/gate_check.py",
+    "verification/new-checks-0.15/judge.py:219",
+    "verification/blind-checks-0.15/judge.py:205"
+   ],
+   "what": "The judge of the soft checks prints 12 marks as \"OUTSIDE\" on the repository's own files and ends with code 0; those of the ten checks, the published comparison and the neutron-star gate end with 0 too. `new-checks-0.15` and `blind-checks-0.15` return 1 when a run is missing, but not when a mark is missed. Two judges leave out marks without a line \"not judged\" when an argument is missing. Only `judge_new_check.py` (magnetised star) returns its verdict.",
+   "change": "RW-4: code 0 only when every mark is met; different codes for missed and not judged.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-4",
+   "in_0_14_0": "partly",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "SPT-3",
+   "sev": "medium",
+   "title": "One grid point with a conformal factor of zero or below turns the rates of a matter field into NaN",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/spacetime/z4c_grid.rs:834",
+    "gpu/src/z4c.cu:728"
+   ],
+   "what": "In vacuum such a point is replaced by a floor and the run goes on. With a Maxwell, scalar or Proca field the raw value is used, and all rates of the point are NaN. `chi_floor.rs:3-4` says that the Maxwell field has the floor.",
+   "change": "Use the same floor (RW-24).",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-24",
+   "in_0_14_0": "yes (no floor there at all)",
+   "main": "still there",
+   "main_lines": [
+    "`solver/src/spacetime/z4c_grid.rs:835`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "SPT-4",
+   "sev": "medium",
+   "title": "With harmonic slicing the outer boundary sends back 17 % of a lapse wave",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/spacetime/z4c_grid.rs:914"
+   ],
+   "what": "The boundary assumes the speed of 1+log slicing for every slicing. In a one-dimensional model 17.0 % is reflected, with the right speed 0.17 %; on the code's own grid the echo at the centre is 5 to 10 times larger.",
+   "change": "Speed from the slicing (RW-23).",
+   "results": "yes",
+   "effort": "S",
+   "related": "`plan_outer_boundaries.md` point 3",
+   "rw": "RW-23",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`solver/src/spacetime/z4c_grid.rs:915`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "SPT-5",
+   "sev": "medium",
+   "title": "No unit test checks the constraint terms of the four right-hand sides",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/spacetime/z4c.rs:1045-1860"
+   ],
+   "what": "15 of 15 wrong versions (a sign, a factor or a missing constraint term) pass all 11 unit tests; two controls (a halved damping, a sign in a term that vanishes nowhere) are caught. The golden runs would notice a changed bit for Z4c and BSSN, not for CCZ4, and never say whether the old bit was right. The terms are right today.",
+   "change": "Reference points (RW-1).",
+   "results": "no",
+   "effort": "S",
+   "related": "PLAN-9",
+   "rw": "RW-1",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "HYD-1",
+   "sev": "medium",
+   "title": "The fluid sees the metric through two second-order averages; with WENO-Z on refined boxes this is nearly the whole error of a star's balance",
+   "ev": "MEASURED",
+   "look": "repeated",
+   "where": [
+    "solver/src/hydro/fluid_cells.rs:541-598",
+    "solver/src/hydro/fluid3d.rs:792-806"
+   ],
+   "what": "Force imbalance of a star at rest at r = 4, h = 0.5: 6.3e-3 today, 7.6e-5 with fourth-order interpolation at cells and faces (WENO-Z); 1.07e-2 and 4.2e-3 with MC. The rates of a moving star become 5 to 6 times more accurate, and the shift of the central density of a star at rest 5 to 17 times smaller (table in 04_numerics.md, 4.2). On one level the cells sit on the points and only the second average exists: the force left is 6 times smaller there. The project's option with four cells at the faces therefore helps on one level (0.58 of today's error) and does harm on boxes (1.05), while fourth order from the points at both places leaves 0.09 on boxes. The error converges away at second order and is no numerical drag, so it does not explain the merger time by itself.",
+   "change": "RW-20. Repair both places together: correcting the faces alone makes the balance worse. An independent program of the lead reviewer (own star, exact pressure) gives the same numbers: 6.6e-3 with the averages, 1.9e-4 without.",
+   "results": "yes",
+   "effort": "M",
+   "related": "the trace of the star at rest (branch verify/trace-tools-0.16)",
+   "rw": "RW-20",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MSH-4",
+   "sev": "medium",
+   "title": "Every box move drops the time history of the boxes inside it, and the interface then converges at first order",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "solver/src/mesh/refinement_tree.rs:594-661",
+    "solver/src/mesh/refinement.rs:108-111"
+   ],
+   "what": "The band of a child needs three parent states; after a move the oldest is gone and the next parent step uses a straight line. With a move every 16 parent steps the order falls from 2.4 to 1.1. At the resolutions of today's runs nothing changes.",
+   "change": "RW-22 (needs no history). Stopgap: keep the overlap of the old state.",
+   "results": "yes",
+   "effort": "M",
+   "related": "S-4",
+   "rw": "RW-22",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MSH-3",
+   "sev": "medium",
+   "title": "The refinement interface is not fourth order, and it is not the likely cause of the failed checks",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "solver/src/mesh/refinement.rs:104-134"
+   ],
+   "what": "The reflected signal falls at order 2 to 3. The better scheme gains 1.2 times at 18 points per wavelength and 12 times at 142. At the resolutions of today's runs the interface's error is 20 times below the coarse grid's own.",
+   "change": "RW-22.",
+   "results": "yes",
+   "effort": "M",
+   "related": "cause (c) and S-4 of the science review of 24 December: weakened by this",
+   "rw": "RW-22",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-1",
+   "sev": "medium",
+   "title": "The results are not forced to the disk before the checkpoints are deleted",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/run/output.rs:135-140",
+    "solver/src/run/drive.rs:326-347"
+   ],
+   "what": "A trace of a finishing run shows: write the temporary file, rename it, delete the checkpoints, with no `fsync` between. After a power cut the run can have lost both. The checkpoints themselves are written with care.",
+   "change": "`sync_all` on the file and its folder before the checkpoints go, as `checkpoint::save` does.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-3",
+   "sev": "medium",
+   "title": "Finished generalized harmonic and scalar Gauss-Bonnet runs are computed again at every start",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "roemer/src/cli.rs:772-780",
+    "roemer/src/cli.rs:332-360"
+   ],
+   "what": "`roemer run` skips a completed run of every other kind and says so in its help. These two kinds start again and replace the output.",
+   "change": "Use `skip_reason` for them too; or one reader for every run (D86).",
+   "results": "no",
+   "effort": "S",
+   "related": "C-16, D86",
+   "rw": "RW-10",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "ANA-1",
+   "sev": "medium",
+   "title": "The program gives the strain of the same run with two opposite signs",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "solver/src/analysis/waveforms.rs:21",
+    "solver/src/cce/cli.rs:99",
+    "docs/guide/src/null-infinity.md:75-77",
+    "docs/guide/src/python.md:112-113"
+   ],
+   "what": "`roemer cce` writes h with Psi4 = -d2h/dt2. `roemer waves` and the Python function `waves` write the double integral of the same Psi4, which is -h, and call it \"h = h+ - i hx\" too. One page of the guide says so; the page of the Python package and the code do not.",
+   "change": "One sign for both in 0.16 (the last breaking changes), or the note at every place that names the strain.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MSH-1",
+   "sev": "medium",
+   "title": "Boxes that merged never part again: two holes that move apart after a close passage lose their fine levels without a message",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/mesh/refinement_tree.rs:92-95",
+    "solver/src/mesh/refinement_tree.rs:640-712"
+   ],
+   "what": "A merged box follows the mean of the objects inside it and no function splits a box. Two holes that approach to half a separation of 0.4 and part again fall from level 4 to level 2, a spacing four times too coarse, and every update reports success. It concerns chains of boxes (`[grid.chains]`) in eccentric orbits, fly-bys and grazing collisions. Adaptive grids with `puncture_points` build their boxes anew and do part.",
+   "change": "Now: an error or a note and an output column when a followed object is no longer on the finest level it started on. In a rewrite: derive the boxes from the objects at every update; overlapping cubes are joined for that update only.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MSH-2",
+   "sev": "medium",
+   "title": "An adaptive run with many levels can start without its finest level at the holes, and nothing says so",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/run/runner.rs:160-193"
+   ],
+   "what": "The first layout is made by at most four passes, and a pass adds at most one level where there was no box. With 8 levels of 41 points and holes at +-10.03 the run starts with level 6 of 7 at both holes; with 7 levels and a hole at 45 % of the half-width the same happens. `roemer check` accepts the file. The first regrid of the run then makes the finest box by interpolation across a puncture, where the exact initial data could have been used.",
+   "change": "Repeat until nothing changes (at most as often as there are levels), and stop with an error if a tagged object is not covered on the finest level.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MSH-5",
+   "sev": "medium",
+   "title": "On the processor the filling of the bands is serial and takes a third to a half of a refined step",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "solver/src/mesh/refinement.rs:104-134"
+   ],
+   "what": "The interpolation weights are computed again for every point, field and time. 48 ms against 53 ms for the right-hand side at 33 points per side, 444 against 1,190 ms at 81. With the weights made once per axis the same bits take a twelfth of the time. A whole coarse step of three levels of 33 points: 5.07 s becomes 2.99 s of processor time on one thread, same bits after seven steps. By calculation a step on 4 threads becomes 2.2 to 4.3 times faster.",
+   "change": "(1) Weights once per axis, all fields together, parallel over the band (about 40 lines). (2) Interpolate once per step of the parent and keep the values; every stage only combines them (RW-15, tried on the emulated card with equal bits).",
+   "results": "no",
+   "effort": "S",
+   "related": "C-23, now with numbers",
+   "rw": "RW-15",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MSH-6",
+   "sev": "medium",
+   "title": "With the default settings an adaptive run lets a moving object out of its fine levels between two regrids",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/mesh/refinement_tree/adaptive.rs:146",
+    "solver/src/run/runfile.rs:1619"
+   ],
+   "what": "Every level is regridded every 4 coarse steps, but the buffer is two parent cells of each level, so it shrinks with the level. A region of 3 cells around an object at half the speed of light sticks out of level 4 in 50 % of the coarse steps, at the speed of light in 98 %. In 720 random regrids 39 tagged centres had no finest box and the regrid's report did not count them.",
+   "change": "`roemer check` compares speed times regrid interval with the buffer of the finest level and says what to raise; later regrid each level at its own steps.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`solver/src/run/runfile.rs:1626`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "HYD-3",
+   "sev": "medium",
+   "title": "The recovery refuses valid states of a gas with Gamma = 2 that are cold and fast",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "solver/src/hydro/eos.rs:820-846"
+   ],
+   "what": "States with a pressure of 1e-5 of the density: none refused up to a Lorentz factor of 5, 61 % at 8 to 12, 99 % at 30 to 50. At 1e-7 the refusals start at a Lorentz factor of 3 (16 %). With Gamma = 5/3 almost none. The answer exists: a bisection finds it to 7e-16 of the energy. Once the pressure is below the last digit of the energy, a Newton step for Gamma = 2 swings to the other side of the answer and never settles. The run ends with \"con2prim did not converge\" or replaces the state.",
+   "change": "Accept a step of a few last digits of the energy, or use one bracketed solver for all equations of state (the tables have one). Recoveries that converge today keep their bits.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MSH-10",
+   "sev": "medium",
+   "title": "The interpolation of RW-22 would also pay the price for which the cure of the trapped short waves was dropped",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "solver/src/mesh/refinement.rs:22"
+   ],
+   "what": "The project found that copying the fine solution back closer to the edge (margin 4 instead of 6) stops the growth of short waves trapped in a flat box, and dropped it because two of eight errors rose by 15 and 16 %. On the scalar wave equation the signal reflected with margin 4 is up to twice as large as with margin 6 with today's interpolation in time (-16 % to +100 %, by wavelength), and never larger with the Runge-Kutta scheme's own slopes (-34 % to 0 %). In a long three-dimensional run the short waves die at the same rates with either: -0.012 per unit of time with margin 4, -0.003 with 6, and they grow with 10 (+0.001), the order the project found with all 22 fields. Not shown on the full equations.",
+   "change": "Judge the two together, with the project's own flat-box test and its eight errors.",
+   "results": "yes",
+   "effort": "S after RW-22",
+   "related": "branch `diag/short-waves-0.14`",
+   "rw": "RW-22",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-14",
+   "sev": "medium",
+   "title": "`Simulation::run_until`, called again on the same object, starts the clock at zero with the evolved state",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/run/simulation.rs:441-492"
+   ],
+   "what": "Library only; runs from run files are not concerned. A box with 8 steps to t = 1: `sim.run_until(log, Some(3))` returns `false` for \"halted\", then `sim.run(log)`. The result is, bit for bit, the state after 11 steps, reported as t = 1, and the observers see t = 0 a second time. Resuming in a new object from the checkpoint is right. The guide shows no example of the call, but calling again is the natural next line.",
+   "change": "Set `first_step` to the step at which it halted, and refuse a call after the end.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-10",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-4",
+   "sev": "medium",
+   "title": "Two processes with one run name in one folder: both report \"completed\" and one result is lost",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/run/output.rs:135-140",
+    "solver/src/run/checkpoint/mod.rs:439-464",
+    "roemer/src/cli.rs:363"
+   ],
+   "what": "There is no lock. A run was started, its file corrected and the same command given again: both processes ended with \"completed\" and exit code 0, no warning in either log, and the folder holds the results of the one that ended last. The same file twice at once with frequent checkpoints: one process ends with \"No such file or directory\", without a file name; the other is right.",
+   "change": "A lock file in the checkpoint folder (advisory lock of the operating system, which also goes after `kill -9`), taken before the initial data.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-10",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-12",
+   "sev": "medium",
+   "title": "\"Already completed\" does not look at the input files: the old result is kept after a star or a table was made again",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "roemer/src/cli.rs:339-359"
+   ],
+   "what": "A star from a values file with central density 1.28e-3 was run to its end, the file made again under the same name with 1.0e-3, and `roemer run` said \"completed to t = 0.5 with this run file: skipped\". With `--rerun` the rest mass is 1.367 instead of 1.522. The checkpoint holds checksums of the input files and refuses a changed one; the finished output does not have them.",
+   "change": "Write the checksums into the output's attributes and compare them.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-10",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-6",
+   "sev": "medium",
+   "title": "A panic in one run ends the whole queue",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "roemer/src/cli.rs:781-802"
+   ],
+   "what": "`roemer run bad.toml b.toml` with `k = inf` in the first file: panic, exit code 101, the second file is never started. A second way in, with sensible values: a star from a values file on 17 points of spacing 2 passes `roemer check` and panics (`solver/src/initial_data/lorene.rs:796`). Runs of extensions are guarded (`cli.rs:824-839`), the built-in ones are not.",
+   "change": "Guard every run in one place, report it as the failure of that file and go on; exit code not 0 at the end.",
+   "results": "no",
+   "effort": "S",
+   "related": "BUG-8 lists panics a user can reach",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-17",
+   "sev": "medium",
+   "title": "Every key, observer and system is listed by hand in many places, and the second table of keys is partly wrong",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "solver/src/run/runfile.rs:1111",
+    "solver/src/run/runfile/no_effect.rs:40",
+    "solver/src/run/registry/builtin.rs:33-67",
+    "solver/src/run/registry/mod.rs:770"
+   ],
+   "what": "One key (`dissipation_shift_weight`) stands in eight places of the program and five of the guide; one observer without keys of its own (`magnetic`) in nine places, among them three lists of names that must agree; one system (cosmology) in 28 places of 14 files outside its folder. The registry skips the built-in observers, so its list of their systems is never used, and nothing notices that four of its types are wrong (`follow`, `dissipation_shift_weight`, `ram_expansion`, `eos`). RUNL-7 and RUNL-8 come from this.",
+   "change": "One table of keys as data. A working prototype is in `evidence/run/keytable/` (3.8).",
+   "results": "no",
+   "effort": "L",
+   "related": "adds the exact places to C-6, C-8, C-9",
+   "rw": "RW-10",
+   "in_0_14_0": "yes",
+   "main": "the project added one key (`outer_edge`) on 25 December, for a choice that the library already had. It took 28 files and 541 new lines; the name of the key or of its type stands in 11 program files, among them three lists of keys and both identities of the checkpoints.",
+   "main_lines": [
+    "`solver/src/run/runfile.rs:1118`",
+    "`solver/src/run/runfile/no_effect.rs:43`",
+    "`solver/src/run/registry/builtin.rs`: other text than at 33-67",
+    "`solver/src/run/registry/mod.rs:776`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "ANA-2",
+   "sev": "medium",
+   "title": "The finder of a common horizon can return the inner of two surfaces, and the project's reference values are those of the inner one",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/analysis/horizon.rs:1234-1265",
+    "solver/src/analysis/horizon.rs:1376-1395",
+    "benchmarks/tools/bl_common_horizon.py"
+   ],
+   "what": "When two holes are close enough, two closed surfaces around both have zero expansion. The apparent horizon is the outer one. `find_common_horizon` tries five starting ellipsoids and takes the first that converges; the first is the narrowest. Two holes at rest (masses 1/2, spacing 0.03), against an independent calculation without a grid:\n\n | distance / M | independent: outer surface, pole and equator, mass | the library's finder | with any of the other starts |\n |---|---|---|---|\n | 0.50 | 0.576, 0.445, 0.9982 | 0.576, 0.445, 0.9982 | the same |\n | 0.60 | 0.603, 0.412, 0.9963 | **0.493, 0.093, 1.0339** | 0.603, 0.412, 0.9963 |\n | 0.70 | 0.629, 0.358, 0.9927 | **0.566, 0.149, 1.0010** | 0.629, 0.358, 0.9927 |\n | 0.76 | 0.638, 0.286, 0.9889 | **0.619, 0.222, 0.9892** | 0.636, 0.285, 0.9889 |\n\n The ignored test `brill_lindquist_common_horizon` compares with values of the inner surface at two of its three distances, and passes. In a run the last surface is the start of the next search, so a run that begins with the inner one follows it. The stored runs of the reference binary grow steadily after the merger, as the outer surface does; no published number is known to be wrong.",
+   "change": "Begin with the widest ellipsoid (0.35, 0.4 or larger found the outer surface in every case, in fewer steps), and replace the two reference values by those of the outer surface. Changes results only where the inner surface was found.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GPH-1",
+   "sev": "medium",
+   "title": "On a card a star run hands an extension's per-step observer old data, and one setting also spoils the checkpoint",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/run/systems/fluid_tree.rs:197-206",
+    "solver/src/run/systems/point_star.rs:78"
+   ],
+   "what": "An extension's observer that works at every step and asks for the whole state (`Need::All`) gets, between two observations, the state of the last observation: the wish is ignored, although the guide promises it (`docs/guide/src/extensions.md:268`). With `Need::Density` the density is right, but at observations every other value that any observer sees is that of the start, and a checkpoint written then mixes new density with old momenta: on the card the resumed run ended with \"con2prim failed\", on the processor it did not. Shown with the emulated card. No built-in observer is concerned.",
+   "change": "Serve the larger of the two wishes: the full copy at observations and for `All` or `Level`, the density alone only between them. Add the comparison as a test.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GPH-2",
+   "sev": "medium",
+   "title": "`verify_matter` says that a device function agrees when it returns NaN",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "gpu/src/lib.rs:755-756"
+   ],
+   "what": "The largest difference is folded from 0 with `f64::max`, which drops NaN. A device function changed to give NaN at every point gets the same answer as the right one: largest difference 0. This is the one check that the library offers to users who write a matter model for the card, and NaN is the most likely mistake.",
+   "change": "A helper that returns infinity when one side is not finite; use it in the tests of the crate as well.",
+   "results": "no",
+   "effort": "S",
+   "related": "C-42",
+   "rw": "RW-4",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`gpu/src/lib.rs:759-760`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "IDA-3",
+   "sev": "medium",
+   "title": "Imported LORENE and FUKA data are refused for valid grids, because the key of a point rounds exact ties",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/initial_data/lorene.rs:136-138"
+   ],
+   "what": "The key of a point is its coordinate times 10^6, rounded. On the way to kilometres and back the last bit can change, and a coordinate whose product ends in exactly .5 (odd multiples of 1/128) then gets another key: \"the imported values do not cover this grid (1016 points missing ...); run roemer lorene-points again\", which cannot help. 29 of 162 usual combinations of spacing and levels fail, among them spacing 6 with 8 levels and 1.5 with 6. The first merger with a fine grid will meet it. (12 of 130 such coordinates change their key in a repetition of the arithmetic alone.)",
+   "change": "Multiply by a power of two: `(c * 1048576.0).round()`. One line, no result changes: of 11,304 layouts 5,839 have a coordinate exactly on a tie today and none with this factor. Better: compare the points in their order, without a map.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-7",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "IDA-4",
+   "sev": "medium",
+   "title": "`kind = \"xcts\"` with a star and a piecewise polytrope always fails",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/hydro/eos.rs:298-302"
+   ],
+   "what": "Outside the star the density is 0 and `cold(0.0)` divides 0 by 0. A documented combination: `roemer check` describes it, the run stops with \"XCTS: the residual is not finite (Newton iteration 1)\".",
+   "change": "Return the energy of the lowest piece at density 0. One line. Only together with IDA-2: alone it would let compact SLy and APR4 stars into the wrong solution.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "IDA-5",
+   "sev": "medium",
+   "title": "Two superposed stars are each about 9 % heavier than asked for at 45 km, and nothing says so",
+   "ev": "MEASURED",
+   "look": "repeated",
+   "where": [
+    "solver/src/hydro/fluid_tree/stars.rs"
+   ],
+   "what": "The companion's field is added to the volume while the density stays that of the star alone. Two stars of 1.400 (rest mass 1.506): each 13.5 % too heavy at a separation of 20, 8.6 % at 30.5 (45 km), 4.3 % at 60; the Hamiltonian constraint at the centre is off by the same share. Rest mass is conserved, so the star stays too heavy. Repeated by the lead with the program: 3.268 on the grid for the two at 45 km, 3.012 asked for (+8.5 %). By the same arithmetic a star above 1.66 would start above the maximum mass.",
+   "change": "The project already has the remedy for two boson stars, `superposition = \"adjusted\"`: subtract the companion's metric at the star's centre. For two equal stars it removes the error (0.02 % or less). Offer it for `kind = \"stars\"`, and print each star's rest mass on the grid beside the one asked for.",
+   "results": "yes",
+   "effort": "S to M",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MEM-1",
+   "sev": "medium",
+   "title": "On the card every copy of a star's spacetime carries the 11 stress-energy fields: a fifth of the card's memory",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "gpu/src/fluid_tree.rs:1005-1020",
+    "gpu/src/fluid_tree.rs:1820-1924",
+    "gpu/src/fluid_cells.cu:478-496",
+    "solver/src/run/residency.rs:49-104",
+    "gpu/src/fluid.rs:36-69"
+   ],
+   "what": "The fluid's stress-energy rides behind the 22 evolved fields as \"matter fields\" with zero rates. `fc_stress_points` writes it anew at every point before every stage, so no copy of it is ever read. But the parent's older state, the states before and after\n the step, the rates and the two Runge-Kutta arrays all hold 33 fields, and filling the bands, restriction, sums, copies and dissipation work on 33. By the project's own formula (which this repeats to the last digit) `bns_g2_45km_n96s.toml` needs 41.0 GB of buffers at the start and 57.6 GB after the\n merger; with the stress-energy stored once per card 32.3 and 47.0 GB (-21 % and -18 %). The stage kernel executes 8,270 double-precision instructions per point with 33 fields and 7,830 without the needless work, with the same values in all 22 evolved fields (compiled for the RTX 4090 and counted), and one and a half times as many numbers are written.",
+   "change": "Pass the stress-energy to the kernels as an array of its own, one per card, sized for the largest box. No result changes. The first step of RW-14, useful alone.",
+   "results": "no",
+   "effort": "M",
+   "related": "C-31 names other buffers that nobody reads, not this one",
+   "rw": "RW-14",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "SPT-7",
+   "sev": "medium",
+   "title": "Nine tenths of the processor's time per point is differencing; the same bits are possible in less than half the time",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "solver/src/spacetime/z4c_grid.rs:787-902"
+   ],
+   "what": "A point costs 5.2 µs in `Z4cGrid::rhs` and 0.53 µs in the function of the equations alone (one thread, loaded machine: only the ratios mean something). The same operations on 4 neighbouring points at a time, one array per field, are 2.3 to 3 times faster, and 0 of 150,898 values differ in any bit. Reading less memory does not pay by itself; another order of the mixed derivatives would change bits for almost no gain. The kernel pass found the same with another program (6.1), and more by doing repeated operations once.",
+   "change": "RW-5a.",
+   "results": "no",
+   "effort": "M",
+   "related": "",
+   "rw": "RW-5a",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`solver/src/spacetime/z4c_grid.rs:788-903`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "VRF-G",
+   "sev": "medium",
+   "title": "The memory of gravitational waves is called \"passed\" at one sphere, though the plan asked for both, and three pages do not say that its marks were chosen after a look at the outputs",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "context_ai_assisted_development/08_documentation/plan_memory.md:16-28",
+    "verification/orbiting-binary/results/memory/README.md:41",
+    "docs/guide/src/null-infinity.md:110",
+    "CHANGELOG.md:640"
+   ],
+   "what": "The plan of 21 December, 05:40, has the title \"Pass marks (both worldtubes, r = 30 and 50 ...)\" and one exception: if r = 30 still fails, the claim is made from r = 50 only. In the second judgement r = 30 meets every mark and r = 50 misses one by 0.0003. The results page says \"By the plan (one worldtube passing every mark carries the claim; fixed before the first judgement)\"; that rule was written at 14:09, after the first judgement (08:05) and before the second (15:26), with the words \"Whether that reading stands is the Author's call\". The plan also says openly that the marks were chosen after a look at the first outputs; the guide, the changelog and the results page do not. On 24 December three other comparisons were moved from \"passed\" to \"in progress\" for less or the same (D89, D90, D98). For fairness: the look favoured r = 50, which is the one that misses, and both outcomes were predicted in writing.",
+   "change": "The Author decides whether one sphere is enough. Until then \"in progress\", or both facts beside the verdict.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-4",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`CHANGELOG.md:660`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "VRF-H",
+   "sev": "medium",
+   "title": "Row 5 of the ten checks is called \"passed\", although its run in the puncture gauge does what failed row 3",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "verification/ten-checks/results/judge.txt:149-157",
+    "verification/ten-checks/README.md:18"
+   ],
+   "what": "In row 3 the lapse wave does not die out in the puncture gauge (variation at the end over that at the start 1.34, 1.17, 1.37; mark 0.1) and the row is \"failed\". Row 5 has 1.3, 1.2, 1.4, printed by the judge without a mark, and the page does not mention it. The plan (\"5c as 6c\", \"6c as 4c: no crash to 1000\") can be read either way.",
+   "change": "\"Passed in harmonic slicing; in the puncture gauge as row 3.\"",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-4",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "VRF-I",
+   "sev": "medium",
+   "title": "Most verdicts \"passed\" cannot be computed again from the repository: only the text of the judge is stored",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "verification/ten-checks/results",
+    "verification/new-checks-0.15/results",
+    "verification/blind-checks-0.15/results"
+   ],
+   "what": "The wave files of the ten checks, all files of the new checks, the merger with neutrinos, both runs of the scalar-induced waves and the record for the waves at infinity are not in the repository. So a fault of a judge that is found later (VRF-A, VRF-B) cannot be tested on the data that were judged. Every verdict whose data are stored was computed again and holds.",
+   "change": "Store the judged columns as small compressed files, or as files of the release with their checksums in the repository.",
+   "results": "no",
+   "effort": "M",
+   "related": "",
+   "rw": "RW-4",
+   "in_0_14_0": "partly",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MAG-2",
+   "sev": "medium",
+   "title": "A table of the equation of state is accepted whatever it holds, if the number of values and the axes are right",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/hydro/eos/tabulated.rs:234-248"
+   ],
+   "what": "Tables written with the project's own writer (a cold polytrope with a thermal part, 61 x 41 x 13 nodes) and then damaged:\n\n | damage | `roemer check` | `roemer run` |\n |---|---|---|\n | NaN in one node of the pressure | accepted | a panic \"min > max\" in another file; the table is not named |\n | NaN in `dpderho` at every node | accepted | completes, code 0. The speed of sound is NaN and becomes 1, because the smaller of NaN and 1 is taken |\n | `dpdrhoe` negative at every node | accepted | completes, code 0; no upwinding in the fluxes |\n | `dpdrhoe` 100 times too large (speed of sound squared 13) | accepted | no message |\n | the axes in the other order in the file's shape | accepted | pressure 1.1e-16 where 1.44e-4 is right |\n\n The central density of the same star at t = 10 is 1.211e-3 with the undamaged table, 1.284e-3 with the third and 1.174e-3 with the second. Tables are converted between programs, and the guide itself counts 1,063 nodes of a published table where the energy falls with the temperature. A piecewise polytrope with a first exponent of 1 or below is accepted too and gives nonsense (`eos.rs:206`).",
+   "change": "When a table is read: every value finite, every data set of the right shape, the speed of sound squared between 0 and 1; name and count the nodes that are not, refuse above a small part.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MAG-4",
+   "sev": "medium",
+   "title": "In a magnetised run the cap on the Lorentz factor and the resets remove rest mass, and the budget shows zero",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/hydro/mhd.rs:695-712",
+    "solver/src/hydro/mhd.rs:658-660",
+    "solver/src/hydro/fluid_cells.rs:883-889",
+    "solver/src/hydro/fluid_cells.rs:912-915"
+   ],
+   "what": "At the default `w_max = 10` a cell with a Lorentz factor of 20 keeps its density while its speed is cut, and the conserved variables are written anew from that: half of the cell's rest mass is gone (2.0e-2 becomes 1.0e-2), and three quarters of its energy. A cell whose energy lies below that of its field is reset, from 5e-7 to 1e-10, whatever `failed_recovery` says. The budget of interventions shows 0 cells and 0 mass for both. The code and the guide (`fluids.md`) say that magnetised recoveries are not counted; that the cap takes rest mass is said nowhere. The thin, fast outflow of a magnetised merger is where the cap is likely to act (not measured), and the mass of the outflow is a number that gets quoted.",
+   "change": "Cut the speed at constant conserved density (the density becomes D / (sqrt(det) W_max)). Give the magnetised recovery the paths, the count and `keep_density` of the other one.",
+   "results": "yes",
+   "effort": "S to M",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MAG-6",
+   "sev": "medium",
+   "title": "With a table every cell face evaluates the equation of state 6 times where 2 are needed",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "solver/src/hydro/mhd.rs:432-470",
+    "solver/src/hydro/mhd.rs:475-485"
+   ],
+   "what": "The flux of one side forms the conserved variables (one evaluation) and then the enthalpy and the speed of sound (a second); the solver of the face forms the conserved variables once more. With one state per side, passed on: 131,424 instead of 366,624 evaluations per call, every rate the same in every bit, 84 instead of 152 ms (median of 7, both in one process). With WENO-Z and the positivity limiter 10 evaluations per face become about 6, and the time falls to 0.66. The rates and the recovery together take about 0.7 of today's time (the other parts of a stage were not timed).",
+   "change": "One function that returns conserved variables, flux and speeds of one side together, on the processor and in the kernel.",
+   "results": "no",
+   "effort": "S",
+   "related": "C-35, now with numbers",
+   "rw": "RW-5c",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MAG-7",
+   "sev": "medium",
+   "title": "Seven of nine wrong versions of the magnetised fluid pass every test of it that they were run against",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/hydro/mhd/tests.rs",
+    "solver/src/hydro/mhd/tests/oblique.rs",
+    "solver/src/hydro/fluid_tree/mhd_tests.rs"
+   ],
+   "what": "One line was made wrong at a time and the project's tests of the magnetised fluid were run.\n\n | wrong version | the project's tests | two checks of this review |\n |---|---|---|\n | sign of one upwind term of the edge field | seen by five | not run |\n | edge speeds from the wrong neighbour | **not seen** | not seen |\n | shift left out of the edge field's velocities | **not seen** | seen (error 0.2 to 1.2, order 0) |\n | weights of two of the four states exchanged | **not seen** | not seen |\n | lapse left out of the edge field's velocities | **not seen** | seen |\n | volume element left out of the gauge's flux | **not seen** | seen |\n | the field's tension left out of the sources | **not seen** | seen by both |\n | magnetic pressure left out of what the spacetime receives | **not seen** | seen |\n | one term left out of the energy flux | seen by the shock tube alone | seen by both |\n\n The waves and the shock tube live in flat space without shift, so they cannot see five of these by construction. Two nets are not in the table: the golden digests of two magnetised trees and the comparison of card and processor bit by bit; they show a later slip in one place, not a formula that was wrong when the digest was made, nor one that is wrong in both texts. Three long star tests were not run against the wrong versions. **The code has none of these faults today.** The gap matters when the fluid is written again.",
+   "change": "Take the two checks of this review as tests, about 150 lines each: every point function against the four-dimensional metric, and the rates of a magnetised gas in a curved metric with shift against an exact solution. For the two that nobody sees, a shock in two dimensions with a field (a rotor or a blast wave) and a fixed reference value.",
+   "results": "no",
+   "effort": "S",
+   "related": "RW-1; evidence/eos-mhd/",
+   "rw": "RW-1",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "ANA-5",
+   "sev": "medium",
+   "title": "The extrapolation of the waves multiplies the error when the wave fronts do not line up, and no note says so",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/analysis/waveforms.rs:441-456"
+   ],
+   "what": "The spheres are joined at equal retarded time, which depends on the mass that the user gives. The polynomial adds them with weights such as 2, -9 and 8 (radii 50, 75, 100). An exact wave of frequency 1 in flat space, spheres at 15, 30, 60, order 2 (the default), right answer 1:\n\n | mass given (right: 0) | energy, extrapolated | energy by the formula, one sphere | notes |\n |---|---|---|---|\n | 0 | 1.000 | 1.000 | none |\n | 0.1 | 1.072 | 0.997 | none |\n | 0.2 | 1.259 | 0.993 | none |\n | 1.0 | 10.2 | 0.967 | \"the spheres differ by 9.8 %\" |\n\n What counts is the frequency times the error of the mass: at the merger of a binary a mass that is wrong by 20 % gives the second row. The lead checked the size by hand from the weights and the shifts. `extrapolated` is what `roemer waves` writes without options and the only strain that the Python module gives.",
+   "change": "Now: a note when the extrapolated energy and the formula's differ by more than a few per cent (\"the wave fronts do not line up: check --mass\"). Then the formula as the default (RW-27).",
+   "results": "yes",
+   "effort": "S",
+   "related": "the project's own test of 24 December comes to the same default from another side: the formula is nowhere worse and in 99 of 324 comparisons better by 1.5 (branch `plan/waves-default-0.16`)",
+   "rw": "RW-27",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "ANA-6",
+   "sev": "medium",
+   "title": "The cut-off frequency of the waves has a fixed floor of 0.01 in code units: slower waves lose their energy without a note",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/analysis/waveforms.rs:404",
+    "solver/src/analysis/waveforms.rs:414",
+    "solver/src/analysis/waveforms.rs:417"
+   ],
+   "what": "The same exact wave, written in units that are larger and larger:\n\n | frequency in code units | error of the energy | error of the angular momentum | notes |\n |---|---|---|---|\n | 1, 0.1, 0.02 | +0.008 % | +0.015 % | none |\n | 0.01 | -2.9 % | -4.5 % | none |\n | 0.005 | -72 % | -85 % | none |\n\n With one solar mass as the unit, 0.01 is a wave of 323 Hz. A neutron-star binary of 2.7 solar masses that starts farther apart than about 70 km loses the beginning of its strain, and so does every run whose total mass is ten or more in its own units. The note about a cut-off that is too high has the same floor in its condition, so it stays silent. The project's published runs (45 km, black holes of total mass 1) are not touched.",
+   "change": "The floor as 0.01 divided by the total mass, which the call has anyway; no floor in the note's condition.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "ANA-7",
+   "sev": "medium",
+   "title": "No test sees a factor of 2 in the radiated energy or a wrong sign of the angular momentum that `roemer waves` prints",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/analysis/waveforms.rs:200-214",
+    "solver/src/analysis/waveforms.rs:826"
+   ],
+   "what": "Wrong versions of the code against its own tests: twice the energy, 12 of 12 tests of `waveforms.rs` pass; the sign of J_z turned, 12 of 12; the formula with the factors of l = 2 for every l, 12 of 12; harmonics with the wrong sign for odd l, all tests of `psi4.rs` and `waveforms.rs`. The reason: the \"known answer\" of `formula_against_a_known_answer` is itself computed with the function under test, so a factor drops out. The release regression holds recorded values and sees a later change, not an error that was there when they were recorded. The functions are right today: an exact outgoing wave with all m of l = 2 and 3 gives the energy to 1.6e-5, J_z to 2.0e-5 and the momentum to 4e-5. But an earlier version did carry a wrong factor for months (VER-3).",
+   "change": "The exact wave of `evidence/analysis/probe2` as a test: energy, angular momentum, momentum and strain against the multipole formulae (about 120 lines, seconds).",
+   "results": "no",
+   "effort": "S to M",
+   "related": "VER-3",
+   "rw": "RW-1",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`solver/src/analysis/waveforms.rs:845`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "GSC-14",
+   "sev": "medium",
+   "title": "The zone where the scalar Gauss-Bonnet coupling is switched off ends one grid cell inside the horizon and lowers the field outside: the cause of the failed check without spin",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/spacetime/sgb/grid.rs:126-134",
+    "solver/src/spacetime/sgb/runfile.rs:118-130",
+    "benchmarks/runs/sgb/er2021_fig2_a0_h010.toml:28"
+   ],
+   "what": "Inside the horizon the coupling falls to zero between two radii, and the comment says \"nothing outside the horizon sees the change\". That holds for the equations. On a grid the differences reach 2 points and the dissipation 3, and check 9 (scalar field of a hole at weak coupling, failed on 25 December) uses the zone 1.5 to 1.9 M with a spacing of 0.1 M: the horizon at 2 M is one point away. A separate program in one dimension (own equations, `evidence/lead/sgb_zone/`) with and without the zone, against the curve that the project stored:\n\n | field on the horizon, per cent of the settled value | t = 35 M | 48 M | 61 M | 80 M | 99 M |\n |---|---|---|---|---|---|\n | the project's run without spin, minus the model without the zone | -0.48 | -0.48 | -0.48 | -0.48 | -0.48 |\n | the same run, minus the model **with** the zone | -0.02 | -0.03 | -0.04 | -0.04 | -0.04 |\n\n (The small loss of the hole's mass, 0.04 %, is taken out.) The check allows 0.3 %. With the zone at 1.2 to 1.6 M the model's error at the same spacing is 0.02 %; with today's zone it is 0.14 % at 0.067 M. **With spin 0.5 the zone explains only a part:** 0.4 of the 1.7 % at 0.1 M; 1.3 % at 0.1 M and 0.18 % at 0.067 M stay unexplained.",
+   "change": "Run the check without spin again with `switch_off = [1.2, 1.6]` (13 minutes on a card by the plan's own figure), with the expectation written down first: within 0.1 % of the curve at 40, 60 and 80 M. If it holds: `roemer check` warns when the zone ends less than four cells inside the horizon, and the guide says so. The old verdict stands as it was judged. Not run here on a three-dimensional grid.",
+   "results": "docs",
+   "effort": "S",
+   "related": "check 9 of `verification/new-checks-0.16/`; the same zone stands in the run file for Fig. 2 of East and Ripley",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-1",
+   "sev": "medium",
+   "title": "Cluster: no output names its commit, and two jobs on one worker can run each other's program",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "cluster/src/lib.rs:416",
+    "cluster/src/lib.rs:480",
+    "roemer/build.rs:6",
+    "docs/guide/src/cluster.md:42"
+   ],
+   "what": "The guide promises \"every result belongs to known code\". The code arrives by `git archive`, which has no `.git`, and the job's script does not set `ROEMER_GIT_COMMIT`, for which `build.rs` waits. So every output made through the cluster says `git_commit = \"unknown\"`.\n All commits share one build folder per worker. With two jobs at a time (`slots = 2` is the guide's own example), a job that starts its program a second time, for example a run and then `cce`, starts whatever was built last. Shown with two commits: both logs say \"program two\".",
+   "change": "Export the commit in the job's script (one line). Hold a lock during the build and copy the built programs into the job's own folder, first in the PATH.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-2",
+   "sev": "medium",
+   "title": "Cluster: \"check again\" computes nothing",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "cluster/src/lib.rs:776-791",
+    "roemer/src/cli.rs:339-359"
+   ],
+   "what": "A job can be computed a second time on another computer, to find a faulty one. `roemer cluster retry NAME.verify` \"checks again\". It clears the coordinator's copy but not the folder on the worker, and the program there finds a completed output and skips the run. So the old file is judged a second time: one changed number in it gives \"differs\" for ever, and after a repair there is no second calculation. For the same reason a job that is added again under its old name, with a repaired program, comes back as \"done\" with the old program's numbers (its folder on the coordinator has to be removed by hand first).",
+   "change": "A start that does not continue a run gets a new folder on the worker. `migrate`, and `retry` after a failure, keep theirs.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-3",
+   "sev": "medium",
+   "title": "Python: `run(text=...)` in a loop keeps only the last result, without a word",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "python/python/numerical_relativity/__init__.py:168",
+    "python/src/lib.rs:341"
+   ],
+   "what": "Without `name=` every run from a text is called \"run\" and writes `results/run.h5`. A scan over a parameter returns the same path n times, and every `load` gives the last run. The program `roemer` says when it replaces the result of another run file; the module does not ask. It also computes a completed run again, where the program skips it, although the guide says \"as `roemer run` does\".",
+   "change": "Move the program's two questions (is it completed? does it replace another run?) into the library and ask them in the module too. With `text=`, refuse to replace the output of another run file and name `name=` in the message.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-10",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-4",
+   "sev": "medium",
+   "title": "The commit in the outputs is wrong after an edit, and in a folder below another repository",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "roemer/build.rs:5-7"
+   ],
+   "what": "The label is made again only when `.git/HEAD` or `.git/index` changes. Edit a source file and build: the new program carries the old commit **without** \"-modified\". That is the usual way of working. Second case: if the folder lies inside another repository (a home folder under git), the label is that repository's commit. The project's checks rely on this label to say which code produced a number.",
+   "change": "Ask git at every build; accept its answer only if `git rev-parse --show-toplevel` is this workspace; in a published crate read `.cargo_vcs_info.json`.",
+   "results": "no",
+   "effort": "S",
+   "related": "BUG-5 (23 December) names the first case; this is its reproduction",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-5",
+   "sev": "medium",
+   "title": "The release record says \"complete and every suite passed\" for a part of the tests",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "benchmarks/tools/release_record.py:45",
+    "benchmarks/tools/release_record.py:326-337"
+   ],
+   "what": "The tool reads \"passed\" and \"failed\" but neither \"filtered out\" nor the line `# cases:`. With the log of one of the five cases of the integration test, and with a processor log of one test and 809 left out, it still prints \"the record is complete and every suite passed\". It also does not say that the suites of one record were run at different commits: four different ones in 0.15.0, in the runs on processor and cards. (For 0.15.0 this did no harm: between the cards' commit and the release only comments, messages and version numbers changed; checked.)",
+   "change": "Ask for \"# cases: all\", record the tests left out, want a reason when there are fewer tests than in the last release, and name the commits that differ.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-4",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-6",
+   "sev": "medium",
+   "title": "Cluster: one lost connection ends the queue, and a killed job counts as running for ever",
+   "ev": "RUN",
+   "look": "no",
+   "where": [
+    "cluster/src/lib.rs:621-624",
+    "cluster/src/lib.rs:891"
+   ],
+   "what": "If the connection breaks while a result is copied, `cluster run` ends; the jobs that wait are never started. If a job is killed or its computer restarts, its state stays \"running\" and `cluster run` waits without end. State files are written in place: one that is cut short makes its job invisible. A night is lost, no result is wrong.",
+   "change": "After a failed copy go on and try again in the next round; ask the worker whether the job's process lives; write state files under a temporary name and rename them.",
+   "results": "no",
+   "effort": "M",
+   "related": "BUG-9",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-7",
+   "sev": "medium",
+   "title": "Cluster: without a lock a job can be started twice, and a cancelled one starts all the same",
+   "ev": "RUN",
+   "look": "no",
+   "where": [
+    "cluster/src/lib.rs:562",
+    "cluster/src/lib.rs:586",
+    "cluster/src/lib.rs:735"
+   ],
+   "what": "If the connection is lost after the start script has run, the job is \"not started\" and is started again in the next round: two processes in one folder. `cancel` while another job is being started is overwritten. `cancel` and `migrate` send one signal, wait a second and do not look whether the program has ended, so a moved job may run on two computers.",
+   "change": "One lock for all commands that write; a state \"starting\" before the start; the start script takes a lock in the job's folder and refuses when it is held.",
+   "results": "no",
+   "effort": "M",
+   "related": "BUG-9 (two loops); RUNL-4 (two runs with one checkpoint)",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-8",
+   "sev": "medium",
+   "title": "Cluster: the example job of the guide cannot run",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "docs/guide/src/cluster.md:70",
+    "cluster/src/lib.rs:32"
+   ],
+   "what": "The job's script puts the build outside the source folder, and the example starts `./target/release/roemer`: \"No such file or directory\", status 127, after a full build.",
+   "change": "With TLS-1 the command is `roemer run ...`. One test takes the job from the guide's text and runs it.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-9",
+   "sev": "medium",
+   "title": "Cluster: `compare` ends with status 0 when the results differ, and when there is nothing to compare",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "cluster/src/lib.rs:880-887",
+    "cluster/src/verify.rs:62-63"
+   ],
+   "what": "\"verdict: differs\" and \"inconclusive\" for two folders that do not exist both end with 0, and so does `cluster run` after a job that failed. A script that uses them as a check always goes on. The judges of the checks have the same trap (VRF-C).",
+   "change": "0 for identical or round-off, 1 for differs, 2 for nothing compared; `cluster run`: 1 if a job failed.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-4",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-10",
+   "sev": "medium",
+   "title": "Cluster: `$` in `build` and `env` is replaced while the script is written",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "cluster/src/lib.rs:466",
+    "cluster/src/lib.rs:480"
+   ],
+   "what": "`n=5; echo n is $n` prints \"n is\"; `$JOB/x` in a build line means `/x`. No message.",
+   "change": "A fixed script in a quoted here-document; the values in a second file, quoted by one function.",
+   "results": "no",
+   "effort": "S",
+   "related": "BUG-4, now reproduced",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-11",
+   "sev": "medium",
+   "title": "Commands that write over files, among them their own input",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "roemer/src/cli.rs:1092",
+    "roemer/src/cli.rs:404",
+    "roemer/src/cli.rs:428",
+    "roemer/src/cli.rs:258",
+    "solver/src/cce/cli.rs:385"
+   ],
+   "what": "`roemer waves in.h5 --mass 1 --out in.h5` replaces the output of a run by a table of text, status 0. `roemer testbed linear-wave --out tb` with two values of `--ko` writes both to one file. `roemer upgrade` on a full disk leaves a run file that is cut short. `roemer check --measure star.toml` takes the run file as the file to write.",
+   "change": "One function for every file that a command writes: refuse an input of the same command, say what is replaced, write under a temporary name and rename.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-12",
+   "sev": "medium",
+   "title": "No output says on which device it was computed, and the Python module changes the device quietly",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "python/src/lib.rs:208-217",
+    "roemer/src/cli.rs:176"
+   ],
+   "what": "A run file with `kind = \"gpu\"` on a computer without a card: the program refuses. The module computes on the processor, says so only to a logger that Python hides, and the run file in the output still says \"gpu\". The numbers are the same by the project's rule. Lost is the list of runs to look at when a fault of one device is found, as happened with the compiler for AMD cards.",
+   "change": "An attribute `device` (name, cards, threads, options of the command line) in every output; `warnings.warn` in the module.",
+   "results": "no",
+   "effort": "S",
+   "related": "BUG-6",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-14",
+   "sev": "medium",
+   "title": "The automatic checks run neither the emulated card nor the Python tests, and versions of actions can move",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    ".github/workflows/ci.yml:75-86"
+   ],
+   "what": "Not run: the emulated card, the Python module (20 tests, 7 seconds), the tests of the release record, the oldest Rust version promised (1.88). GPU tests without a card return at once and count as passed. There is no `--locked`; actions are named by tags that can move; crates and wheels are made by hand, and nothing ties a published file to a tag.\n The reviewer sorted the 45 entries \"Fixed\" of the changelog by the kind of test that would have found them: **12 of the last 16 need no card**, 7 of them \"one result everywhere\" (processor equals card, resumed equals straight) and 5 \"the contract of the program\" (injected faults, messages, reading back).",
+   "change": "RW-2 for the card. A job of minutes with `--locked`, Rust 1.88, the Python and script tests, actions fixed by checksum and `permissions: contents: read`. Two small layers with the names above, before more long runs.",
+   "results": "no",
+   "effort": "M",
+   "related": "VER-10",
+   "rw": "RW-2",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "FLD-1",
+   "sev": "medium",
+   "title": "A user's matter model gets the box's own coordinates, not the place in space",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/spacetime/matter.rs:36-37",
+    "solver/src/spacetime/z4c_grid.rs:448",
+    "gpu/src/z4c.cu:736-739",
+    "docs/guide/src/matter.md:31"
+   ],
+   "what": "`MatterPoint::x` is documented as \"Coordinates of the point\". In a refined box away from the origin it counts from the middle of that box. A model with a source around (6, 0, 0): the fine box there should see 1.0000 and 0.3679 at x = 6 and 7 and sees 0.0000 at both, and overwrites the coarse box's right value. Every run with chains is concerned, on the processor and on the card. No built-in field reads x, so no published number is touched.",
+   "change": "Give the grid the origin of its box and hand out origin plus coordinate (three more arguments of the kernels). Until then a sentence in the guide.",
+   "results": "no",
+   "effort": "M",
+   "related": "",
+   "rw": "RW-7",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`solver/src/spacetime/z4c_grid.rs:449`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "FLD-2",
+   "sev": "medium",
+   "title": "Nothing compares the mass of a field, or the damping of the Proca constraint, with the coarsest time step",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/run/runfile.rs:2008-2016"
+   ],
+   "what": "A field of mass mu oscillates at least that fast, and the Runge-Kutta scheme is stable up to mu dt = 2.83. The program refuses a damping of the shift that is too large for the coarsest step and says \"keep eta dt <= 2\"; whoever follows that hint keeps the step and gets a field that grows outside: |phi| 5.4e-3 beyond the second level, a tenth of the star's centre, against 1e-5 with a smaller step. The run does not fail. A Proca `kappa = 50` with dt = 0.3 is accepted without a warning and infinite after 8 steps. No committed run file is beyond the limit; the head-on file has mu dt = 1.4 and loses 3 % of the field per coarse step there.",
+   "change": "Each matter model states its fastest rates; they are held against the coarsest step where eta is checked, with the same limit.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`solver/src/run/runfile.rs:2018-2026`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "FLD-3",
+   "sev": "medium",
+   "title": "The star solvers return stars that are no solution, or not the one asked for; one integral would tell",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/fields/proca/star.rs:185-219",
+    "solver/src/fields/proca/star.rs:381-418",
+    "solver/src/initial_data/boson_star.rs:167-203"
+   ],
+   "what": "For a static star the Komar mass, the integral of lapse times (rho + S), equals the ADM mass, and for nothing else. Outside the range that the guide calls right:\n\n | asked for | should be | returned |\n |---|---|---|\n | Proca, `frequency` = 0.801 or 0.81 | that frequency, or an error | 0.90123, a star of another mass |\n | Proca, `central_potential` = 7.4834 | frequency 0.8916 | 0.0631; the two masses differ by 53 % |\n | solitonic, sigma0 = 0.1, A = 0.08 to 0.12 | equal masses | 3 to 8 % apart |\n | solitonic, sigma0 = 0.08, A = 0.07 and 0.09 | equal masses | 34 and 22 % apart |\n\n 40 boson stars and 4 Proca stars drawn at random inside the documented range were all right (1e-11 to 2e-9). The guide names the bad ones and asks the user to compare two step sizes.",
+   "change": "Compute the integral after every solve (0.3 to 2.4 % of the solver's time); refuse above 1e-3, say it above 1e-6; refuse a frequency that is not the one asked for. Right stars keep every bit.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-13",
+   "in_0_14_0": "yes",
+   "main": "repaired (28e8939f): every star is solved a second time and a frequency without a star is refused. This review ran its bad cases again on `main` at fff906fa: all solitonic and self-interacting ones are right now (masses equal to 1e-13), Proca 7.4834 gives 0.8916, and 0.801 and 0.81 are refused. **Nothing is left to do.**",
+   "main_lines": [
+    "`solver/src/fields/proca/star.rs`: other text than at 185-219",
+    "`solver/src/fields/proca/star.rs`: other text than at 381-418",
+    "`solver/src/initial_data/boson_star.rs`: other text than at 167-203"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "FLD-5",
+   "sev": "medium",
+   "title": "Refined boxes do not follow Proca stars, and nothing says so",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/run/systems/vacuum_tree.rs:693-698",
+    "solver/src/run/registry/mod.rs:183"
+   ],
+   "what": "Stars are followed only if their initial data give a density for it; boson stars do, Proca stars do not. A Proca star with speed 0.5 from x = -2: the finest box stands at x = -2 at t = 0, 6 and 12, there is no warning, and the series `track` holds nothing but the time. The head-on run of boson stars of 21 December lost its fine boxes in this way; the repair covered boson stars only. The guide lists it as open, the program does not say it.",
+   "change": "A density for Proca stars (three lines) with the boson star's test, and an error when chains or `track` are asked for and there is nothing to follow.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "CCE-1",
+   "sev": "medium",
+   "title": "`roemer cce --radius` silently replaces the radius recorded in the file",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "solver/src/cce/cli.rs:327-330"
+   ],
+   "what": "With one worldtube series, or with `--series`, `--radius 50` is taken although the file says 30. The waveform is then wrong and nothing says so.",
+   "change": "Refuse a radius that differs from the recorded one; keep the option for files without it.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "CCE-2",
+   "sev": "medium",
+   "title": "A failure late in the characteristic evolution throws away everything computed before it",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "solver/src/cce/evolve.rs:616-623",
+    "solver/src/cce/cli.rs:370"
+   ],
+   "what": "`run` returns the error and not the samples. The project met it: \"not finite at u = 243.2\" after 1,200 good hypersurfaces, nothing written.",
+   "change": "Return the samples with the error, write them with an attribute that says where it ended, and end with status 1.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GSC-7",
+   "sev": "low",
+   "title": "In a small box the random initial field has not the amplitude asked for, and nothing says so",
+   "ev": "RUN",
+   "look": "no",
+   "where": [
+    "solver/src/spacetime/cosmology/random_field.rs"
+   ],
+   "what": "The spectrum is sampled on the few modes of the box: the variance is 0.6 to 3.8 times the value asked for when 1 to 4 waves fit in.",
+   "change": "Print and store the sum over the lattice.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GSC-8",
+   "sev": "low",
+   "title": "A scalar Gauss-Bonnet run file may switch the coupling off entirely inside the excised sphere",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/spacetime/sgb/runfile.rs:124-129"
+   ],
+   "what": "Each radius is checked against the horizon, not against the other one.",
+   "change": "Require excision radius <= inner radius of the switch, or warn.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-10",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GSC-9",
+   "sev": "low",
+   "title": "Three cosmology tests cannot see a wrong normalisation",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "solver/src/spacetime/cosmology/tests.rs:191-238"
+   ],
+   "what": "One computes the expected value with the code's own prefactor, one accepts 0.3 to 3 times the variance, one holds by construction. The code is right (checked independently).",
+   "change": "Use the independent values of this review as tests.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-1",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GSC-10",
+   "sev": "low",
+   "title": "The last bin of the gravitational-wave spectrum holds modes whose lattice momentum is rounding error",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/spacetime/cosmology/gw.rs:102"
+   ],
+   "what": "The bin at the Nyquist number differs by 6.6e-3 from an independent sum, all others agree to 9e-16.",
+   "change": "Leave the Nyquist planes out.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GSC-11",
+   "sev": "low",
+   "title": "The excised sphere of a moving hole runs ahead of the hole, and the run goes on",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/spacetime/gh/run.rs:292-342",
+    "solver/src/spacetime/gh/runfile.rs:125-135"
+   ],
+   "what": "The sphere follows the straight line of the initial data, not the hole. With velocity 0.3 and h = 0.4 M the horizon's centre has moved from 0.80 to 1.24 after 3 M where 1.70 was meant, and the sphere touches the horizon's front. The guide and a warning at the start say that moving holes are not supported; the run still goes on until it stops with a message about grid points.",
+   "change": "Refuse a velocity together with an excision until there is a treatment, or stop as soon as the sphere is not inside the horizon found last.",
+   "results": "no",
+   "effort": "S",
+   "related": "BUG-3",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GSC-12",
+   "sev": "low",
+   "title": "Periodic test waves are accepted with non-periodic boundaries",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/spacetime/gh/runfile.rs:238-265"
+   ],
+   "what": "A run file cannot ask for a periodic box in the generalized harmonic system, so every such run measures the boundary.",
+   "change": "Offer `periodic` and make it the default for these two.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-10",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GSC-13",
+   "sev": "low",
+   "title": "Two sentences of the guide on these systems are out of date",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "docs/guide/src/generalized-harmonic.md:153-155"
+   ],
+   "what": "Order of the fields and origin of the kernels of scalar Gauss-Bonnet; `constraint_field` on such a grid reads the wrong fields without an error.",
+   "change": "Correct the text; give the constraint function to the system.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "VRF-E",
+   "sev": "low",
+   "title": "`new-checks-0.15/judge.py` still has the NaN fault that was repaired in its copy",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "verification/new-checks-0.15/judge.py"
+   ],
+   "what": "It says PASSED with NaN in the error of g_xx for T = 950 to 999. Hard to reach: the program stops at the first non-finite state. About 130 lines are the same in both files.",
+   "change": "RW-4.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-4",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "VRF-F",
+   "sev": "low",
+   "title": "The merger-time mark 7a depends on an assumed order of convergence",
+   "ev": "RUN",
+   "look": "no",
+   "where": [
+    "verification/neutron-star-merger/README.md"
+   ],
+   "what": "At the order that the three published numbers give, the limit is 7.80 ms; at order 2, which the paper finds for the phase, 7.85 ms with a wider bound, and 7.92 ms would be inside. Two other marks fail independently, so the check is failed either way.",
+   "change": "Say it beside the mark.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "SPT-1",
+   "sev": "low",
+   "title": "CCZ4 and Z4cc are one and the same system in this code",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/spacetime/z4c.rs:848-1043"
+   ],
+   "what": "At 4,000 random points the two options differ by rounding only (largest 8.7e-15; the same measure gives 1.6 to 5.5 between CCZ4 and Z4c). No physics is wrong, but the guide says that they differ in the constraint terms they keep, and a result obtained with both is one result, not two.",
+   "change": "Say it in the guide; keep one of the names as an alias in format 4.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-10",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "SPT-2",
+   "sev": "low",
+   "title": "A \"frozen\" lapse or shift is changed by the dissipation and by the outer boundary",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/spacetime/z4c_grid.rs:876-923"
+   ],
+   "what": "The code's own text says that a frozen lapse is not evolved. In flat space with a smooth dip in lapse and shift (33 points a side, spacing 0.5) the lapse changes by 4.4e-5 within 8 steps through the dissipation, and by 1.9e-5 through the outer boundary without dissipation. Next to a hole in Kerr-Schild coordinates the dissipation changes the lapse at a rate of 1.7e-4 per M outside the horizon. Small for resolved fields; a shift that is zero stays zero, so the test problems do not show it.",
+   "change": "The rates of frozen fields are zero after all terms, on processor and card.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-23",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`solver/src/spacetime/z4c_grid.rs:877-924`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "SPT-6",
+   "sev": "low",
+   "title": "The conformal connection is zero on the two outer layers after the initial data are filled in",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/spacetime/z4c_grid.rs:614-656"
+   ],
+   "what": "Harmless for the built-in data (conformally flat or nearly so); for data that are not, the first interior point has wrong rates at t = 0, but from t = 0.6 M on the boundary itself makes as much violation. Filling the layers was tried and is mostly worse from t = 1.2 M on.",
+   "change": "Say it in the guide, for users of the library who fill in a metric of their own. Leave the code.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`solver/src/spacetime/z4c_grid.rs:615-657`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "MUL-1",
+   "sev": "low",
+   "title": "A connection that breaks while the cable is being timed frees card memory under a running copy",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "gpu/src/multi/measure.rs:222-240",
+    "gpu/src/multi/measure.rs:196-213",
+    "gpu/src/multi/moves.rs:72-152"
+   ],
+   "what": "24 of 55 connections cut during the timing of the cable ended in a panic of the emulator: \"card 0's memory freed while another card's operation on it is in flight\". The early return on an error drops the buffers before the wait. On a real card nothing waits for the copy, because the library's tracking is switched off there. The run ends anyway, so no result is touched.",
+   "change": "A guard made before the first copy, whose `Drop` waits for the stream, in all three places.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-6c",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MUL-2",
+   "sev": "low",
+   "title": "When the first computer's run fails, the second reports success",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "gpu/src/multi/tree.rs:1003-1011",
+    "gpu/src/multi/pair.rs:432"
+   ],
+   "what": "The order to end is sent whatever the reason; the helper prints \"the run is over\" and ends with code 0. A script that waits for the helper takes a failed run for a finished one.",
+   "change": "The order says whether the run finished or was given up.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MUL-3",
+   "sev": "low",
+   "title": "Any connection from the right address uses up the waiting helper",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "gpu/src/multi/pair.rs:353-366"
+   ],
+   "what": "A port check, or a first try that the user breaks off, ends the helper after 1.9 s; the real run then finds nobody there. With `--again` it listens again.",
+   "change": "Stop listening only after a right greeting.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MUL-4",
+   "sev": "low",
+   "title": "Silent strangers are turned away one after another; 40 of them keep the right computer out",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "gpu/src/multi/link.rs:395-404"
+   ],
+   "what": "With 5 strangers the run works; with 40 the call ends after 10 s with \"nothing came from it\". Only somebody in the local network who wants to disturb does this.",
+   "change": "Turn strangers away in a thread of their own.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MUL-5",
+   "sev": "low",
+   "title": "Orders that do not fit the plan end the helper with a panic, not with its error",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "gpu/src/multi/tree.rs:887-893",
+    "gpu/src/multi/tree.rs:976-983"
+   ],
+   "what": "3 of 10 wrong orders end in \"index out of bounds\", the others are refused in words. Only the trusted computer can send an order, so only a fault in its program gets here.",
+   "change": "One check of level, box and fields against the plan.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "KRN-2",
+   "sev": "low",
+   "title": "A zero in the options of the atmosphere means zero on the processor and \"not given\" on the card",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/hydro/fluid3d.rs:221-225",
+    "gpu/src/fluid.cu:233",
+    "gpu/src/fluid.cu:240-241",
+    "gpu/src/mhd.cu:433-435"
+   ],
+   "what": "The host writes -1 for \"not given\", the kernels test `> 0.0`. With `reset_below: Some(0.0)` the processor keeps a cell that the card resets; with `pressure_floor: Some(0.0)` the processor goes on and the card stops. Run files cannot reach it, because they refuse values that are not positive; users of the library can.",
+   "change": "Test `>= 0.0` in the kernels and add the cases to the comparison test.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-5c",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "KRN-3",
+   "sev": "low",
+   "title": "The MC limiter hides a NaN of the left neighbour on the card and passes it on on the processor",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "gpu/src/fluid.cu:417"
+   ],
+   "what": "`mc(NaN, 1, 2)` is NaN in Rust and -2.0 in the kernel. A NaN of the right neighbour is hidden on both sides.",
+   "change": "Return NaN when the product of the two slopes is NaN, on both sides. No finite number changes.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-5c",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "KRN-4",
+   "sev": "low",
+   "title": "A failed recovery at point 2^31 - 1 or beyond is not noticed, or named at a wrong point",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "gpu/src/fluid.cu:769",
+    "gpu/src/fluid.rs:24"
+   ],
+   "what": "The point number is packed into 32 bits. A uniform fluid grid reaches it at 1,291 points per side, which no card holds today.",
+   "change": "Refuse more points than that where the grid is made.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "KRN-5",
+   "sev": "low",
+   "title": "One library function in one kernel need not give the processor's last bit",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "gpu/src/linear.cu:168"
+   ],
+   "what": "`pow(x, -1/3)` in the linear code's picture of the Z4c fields. All other kernels use operations with one right answer or the project's own logarithm and exponential. It touches what a linear run writes, not its evolution. The emulator cannot show it, because both sides then use the same library.",
+   "change": "The project's own function on both sides (last bits of that output change), or say so in the documentation.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "KRN-6",
+   "sev": "low",
+   "title": "A deliberate mistake for a test stands in a production kernel",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "gpu/src/multi/periodic.cu:38-49"
+   ],
+   "what": "It is off unless a test defines a macro. The Rust side has 21 more of them (`LeftOut`).",
+   "change": "Let the test change the text of the kernel instead.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-6c",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MSH-7",
+   "sev": "low",
+   "title": "A refined box of 9 points, the default smallest size, has no effect on its parent",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/mesh/refinement.rs:22",
+    "solver/src/mesh/refinement.rs:142",
+    "solver/src/mesh/refinement_tree/adaptive.rs:146"
+   ],
+   "what": "Only the points 6 to n - 7 are copied back: none for 9 points. 0 of 343,750 coarse values change; with 13 points 278,233 do.",
+   "change": "Smallest size 17, or a warning.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MSH-8",
+   "sev": "low",
+   "title": "Correct layouts are refused at random once coordinates exceed about 10,000",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/mesh/refinement.rs:99",
+    "solver/src/mesh/refinement_tree.rs:54",
+    "solver/src/mesh/refinement_tree.rs:112"
+   ],
+   "what": "The tests of fit use an absolute tolerance of 1e-12. Boxes at exactly the allowed margin: 0 of 400 refused up to a half-width of 10,000, 67 of 400 at 30,000.",
+   "change": "Positions as whole numbers (RW-7); as a stopgap a tolerance of 1e-6 cells.",
+   "results": "no",
+   "effort": "S",
+   "related": "C-30",
+   "rw": "RW-7",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MSH-9",
+   "sev": "low",
+   "title": "When boxes merge, a point in the interpolated edge of one box and inside the other takes the edge's value",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "solver/src/mesh/refinement_tree.rs:697-700"
+   ],
+   "what": "Possible only when the boxes overlap by more than 3 fine cells at the first check. The value is then the parent's interpolation instead of the evolved one, once, on a few planes.",
+   "change": "Take the box in which the point lies deeper.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "HYD-4",
+   "sev": "low",
+   "title": "A pressure below the floor is reported as a failed recovery",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/hydro/eos.rs:833-834"
+   ],
+   "what": "The step is cut at the pressure floor (1e-16 by default), so it never gets small when the answer lies below. With `failed_recovery = \"atmosphere\"` matter of 500 times the floor density is deleted; with `\"keep_density\"` its pressure becomes 20 times too high and the cell counts as repaired. This concerns all cold matter of a Gamma = 2 gas below a density of 1e-9.",
+   "change": "When the step is cut at the floor and still points down, return the state with the floor pressure as a success.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "HYD-5",
+   "sev": "low",
+   "title": "A hybrid gas close to the causal limit: a second solution, or none, is returned without an error",
+   "ev": "MEASURED",
+   "look": "no",
+   "where": [
+    "solver/src/hydro/eos.rs:820-846"
+   ],
+   "what": "APR4 with a sound speed squared above 0.86, density above 2.1e-3 and a Lorentz factor above 2.6: about 350 of 500,000 states come back as another state, for example with a pressure 9 times too high. SLy: none. Only a collapsing core gets there.",
+   "change": "Bracket the solution and check the residual once before returning.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "HYD-6",
+   "sev": "low",
+   "title": "The positivity limiter guarantees a positive density in one dimension only",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "solver/src/hydro/fluid_scheme.rs:391-421"
+   ],
+   "what": "Each face is limited as if a cell had two faces. In three dimensions six faces can drain a cell together, up to three times its content. The recovery then catches the cell and the budget counts it.",
+   "change": "Say so in the guide; later one factor per cell for all outgoing corrections.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "HYD-7",
+   "sev": "low",
+   "title": "A star on one level and a star on a tree use two different fluid codes",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "solver/src/hydro/fluid3d.rs:336-515",
+    "solver/src/hydro/fluid_cells.rs:541-1035"
+   ],
+   "what": "On one level the fluid sits on the grid points and has the exact metric there; on a tree it sits between them (HYD-1). The one-level code runs on one core, computes every face twice, drops the flag of a flux that was set to zero, counts no resets and ignores `temperature_power`. A finding made on one level does not carry over.",
+   "change": "A one-level run is a tree with one box; delete `Fluid3d`.",
+   "results": "yes",
+   "effort": "M",
+   "related": "",
+   "rw": "RW-6d",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "HYD-8",
+   "sev": "low",
+   "title": "tau is formed by a subtraction and loses digits in cold gas",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "solver/src/hydro/fluid3d.rs:645-654"
+   ],
+   "what": "Relative error of tau up to 4e-9 at p/rho = 1e-8 (2e-13 of the energy density), against 80 digits.",
+   "change": "rho W^3 v^2/(W+1) + (rho eps + p v^2) W^2, which has no cancellation. Changes the last digits of every fluid run, so only together with another change.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-5",
+   "sev": "low",
+   "title": "Output times are added up: after some thousand outputs rows come one step late or are missing",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/run/observer.rs:59-69",
+    "solver/src/spacetime/cosmology/run.rs:537-549"
+   ],
+   "what": "`next += every` collects rounding errors, compared with a tolerance of 1e-9. With the real loop: `every = 0.05` at a step of 0.05 loses its row at t = 2684.45; `every = 0.3` at a step of 0.1 writes every row one step late from t = 4058.7 to 9224; `every = 0.1` from t = 5094.2 to 19206. Values that are exact in binary (0.125, 0.25, 1) never. The time column is right and `roemer waves` resamples uneven times; a reader's own Fourier transform that takes one spacing is wrong.",
+   "change": "The k-th output is due at t0 + k times every; save k. In a rewrite the schedule is in whole steps, fixed when the file is read.",
+   "results": "no",
+   "effort": "S",
+   "related": "BUG-7 names the accumulation; new: when it starts and that rows are lost",
+   "rw": "RW-6a",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-7",
+   "sev": "low",
+   "title": "Values outside every sensible range are accepted",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/run/runfile.rs:1100",
+    "solver/src/run/runfile.rs:1139",
+    "solver/src/run/runfile.rs:1880-1888",
+    "solver/src/run/runner.rs:609"
+   ],
+   "what": "`kappa1 = -1` and `eta = -2` turn damping into growth and the run \"completes\". `spacing = nan` passes `roemer check` (\"dt NaN\") with exit code 0. `r_out = nan` gives a completed run whose constraint norms are all NaN. `points = 3000001` panics or is stopped by the system. Of 130 changed files most are refused with a good message.",
+   "change": "Numbers must be finite, for every key at once; a range per key in the table of keys; the memory checked before the initial data.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-10",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`solver/src/run/runfile.rs:1107`",
+    "`solver/src/run/runfile.rs:1146`",
+    "`solver/src/run/runfile.rs:1887-1895`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-8",
+   "sev": "low",
+   "title": "Keys that are accepted and do nothing, not on the list of such keys",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/run/runfile/no_effect.rs"
+   ],
+   "what": "`kappa2` with `kappa1 = 0`; `dissipation_shift_weight` with a frozen shift; `initial` with flat space; `min_box`, `max_boxes` and `efficiency` with `criterion = \"none\"` and one hole. The output is equal in every bit with and without the key.",
+   "change": "The first three entries now; in a rewrite the condition belongs to the key.",
+   "results": "no",
+   "effort": "S",
+   "related": "C-9, BUG-10",
+   "rw": "RW-10",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-9",
+   "sev": "low",
+   "title": "An error while writing a checkpoint ends a run that could go on",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/run/drive.rs:218-225"
+   ],
+   "what": "On a full disk the run ends with \"No space left on device\", without a path. The older checkpoints stay whole, and after making room the run resumes to the same bits. But a shared disk that is full for some minutes ends a run of days.",
+   "change": "Say which file, go on, try again soon; end only when the last good checkpoint is older than a limit.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-10",
+   "sev": "low",
+   "title": "The checksum, not the disk, sets the speed of checkpoints",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "solver/src/run/checkpoint/mod.rs:218-256",
+    "solver/src/run/checkpoint/crc32.rs:41-47"
+   ],
+   "what": "454 MB/s, and every byte goes through it twice, so a checkpoint into a writer that costs nothing runs at 215 MB/s, with a file at about 155 MB/s. `crc32fast`, already among the dependencies, reaches 11.6 GB/s with the same value. Ten GB of state stop a run for about a minute every 15 minutes.",
+   "change": "`crc32fast` for both; the bytes of the file stay the same.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-8",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-2",
+   "sev": "low",
+   "title": "After a fall-back the damaged checkpoint is moved over the good older one",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/run/checkpoint/mod.rs:455-457"
+   ],
+   "what": "One bit of the current file flipped, `.prev` good: the program falls back and goes on, and at the next save the damaged file becomes `.prev`, byte for byte. A second fault before the save after that leaves nothing.",
+   "change": "Rename a file known to be damaged to `<name>.ckpt.damaged`.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-15",
+   "sev": "low",
+   "title": "`Simulation::checkpoint` resumes with another time step or spacing when the text given by the caller is the same",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/run/simulation.rs:387-416"
+   ],
+   "what": "Library only. Stopped at step 3 of 8 with a step of 0.125; a new object with 0.0625 and also 8 steps resumes and ends \"at t = 0.5\" in a state 1.7e-3 away from the right one. The documentation asks the caller to put the whole configuration into the text; the saved clock has the step, and nobody compares it.",
+   "change": "Compare step, start time and spacing bit for bit.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-10",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-13",
+   "sev": "low",
+   "title": "Refusals to resume give the wrong advice",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/run/resume.rs:238",
+    "solver/src/spacetime/gh/run.rs:352-367"
+   ],
+   "what": "With a larger `t_end` after a stop the message says to remove the checkpoint and start again; `--from` does what the user wants. When an observer changed, the key is not named; for generalized harmonic and scalar Gauss-Bonnet runs no key is named at all.",
+   "change": "Name the key and the command that works.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-10",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-11",
+   "sev": "low",
+   "title": "Some errors in the current checkpoint do not fall back to the older one",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/run/checkpoint/mod.rs:489-505"
+   ],
+   "what": "Damage in the four bytes of the version number ends in \"container version 0; this program reads version 1\" although `.prev` is good; so does (by reading) a read error of the disk. Every other of 1,400 flipped bits and all 1,400 cut files fall back.",
+   "change": "Fall back on any error of the current file, and say which file was not used and why.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "RUNL-16",
+   "sev": "low",
+   "title": "Two things that only an extension's observer can meet",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "solver/src/run/systems/vacuum_tree.rs:717-719",
+    "solver/src/run/drive.rs:262-267"
+   ],
+   "what": "The last horizon that a tree of black holes hands to other observers is not in its checkpoint: after a resume it is 0 until the next search. `[checkpoint] keep_last` has no effect when an observer ends the run, which no built-in observer does.",
+   "change": "Save it with the observer; keep the checkpoint in that case too.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-9",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GPH-3",
+   "sev": "low",
+   "title": "An error of the card is rarely reported as one, on star runs never, and one call panics",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "gpu/src/fluid.rs:263-265",
+    "gpu/src/fluid.rs:336-338",
+    "gpu/src/fluid_tree.rs:1449",
+    "gpu/src/fluid_tree.rs:2231"
+   ],
+   "what": "Every place that asks something of the card was made to fail once, in whole runs on the emulated card. A star on one level: 40 places, none reported as `Error::Device`, 15 as `Error::Numerics`; two levels: 89 places, 42 as `Numerics`, one panic (`set_excision`, at the start of every star run on a tree); a tree of black holes: 10 of 25 as `Device`. A star run that runs out of memory looks like a failed recovery, with a box and a point. The run always ends and names the driver's text.",
+   "change": "One small error type of the device layer that becomes `Error::Device` in one place; `Numerics` only where the flag of the recovery is read; `set_excision` returns a `Result`.",
+   "results": "no",
+   "effort": "S to M",
+   "related": "",
+   "rw": "RW-6b",
+   "in_0_14_0": "partly: the panic, not the kinds",
+   "main": "a program without a driver now gets an error from `Gpu::open` instead of a crash (8ccf4d05). The kinds of errors and the panic named here are unchanged.",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GPH-4",
+   "sev": "low",
+   "title": "When boxes merge, old and new boxes are on the card together; a card that is full at that moment ends a run that would fit",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "gpu/src/refine_tree.rs:142-165",
+    "gpu/src/fluid_tree.rs:1133-1156"
+   ],
+   "what": "Two holes in a small tree: 265 MB during the merger, 246 MB after it; two stars: 276 and 255 MB. With a limit between the two the run ends with \"out of memory\", although the merged state fits and lies complete on the processor at that moment (uploaded into the same card it goes on). In the examples of the guide the window is 24.2 against 23.7 GB.",
+   "change": "Free the old boxes of a changed level before the new ones are made. No result changes, no cost.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-14",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GPH-5",
+   "sev": "low",
+   "title": "For stars the memory foretold for the merger is an upper bound but is printed as the need",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "solver/src/run/runner.rs:711-723"
+   ],
+   "what": "Two small stars: 458 MB foretold, at most 276 MB held. The forecast takes the largest box that two boxes can become; boxes that meet along an axis of the grid become a smaller one. For black holes the text says \"at most\".",
+   "change": "The words \"at most\".",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GPH-6",
+   "sev": "low",
+   "title": "Small points in the card's host code",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "gpu/src/fluid_tree.rs:1303",
+    "gpu/src/lib.rs:2157",
+    "gpu/src/lib.rs:1678-1728",
+    "solver/src/run/drive.rs:290"
+   ],
+   "what": "The counts of radiation fall-backs are 32-bit numbers over a whole run and read as huge numbers after 2^31. The slabs of a grid larger than the card are sized for 18 GB whatever the card has. After an error in the middle of the slab stepper, page-locked memory can be freed while a copy runs (CUDA only). A state that is no longer finite ends a processor run at that step and a card run at the next observation, so the time in the result differs.",
+   "change": "64-bit counts set to zero every step, as the neighbouring count does; slabs from the free memory; a `Drop` that waits; a sentence in the guide.",
+   "results": "no",
+   "effort": "S",
+   "related": "C-21, C-38",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`gpu/src/lib.rs:2161`",
+    "`gpu/src/lib.rs:1682-1732`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "IDA-6",
+   "sev": "low",
+   "title": "The spectral solver does not say how accurate it is, nor what the masses of the holes are",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "solver/src/run/runner.rs:278-282",
+    "docs/guide/src/run-files.md:52"
+   ],
+   "what": "The spread of the mass over directions, zero for the exact solution, is 6e-12 for R1, 2.5e-6 at mass ratio 100, 1.4e-5 for two spins of 0.9 and 9e-5 for a momentum of five masses. The guide says \"solved to round-off\". All are good enough, but the user is not told; the program has the numbers and prints none.",
+   "change": "Print the mass with its spread and the masses of the holes; warn above 1e-6.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "IDA-7",
+   "sev": "low",
+   "title": "The importers refuse a speed above that of light also where there is no matter",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/initial_data/lorene.rs:436-463"
+   ],
+   "what": "One point of vacuum with a velocity of 1.5 refuses the whole file. The velocity of nothing has no meaning, and the exporter passes on what LORENE gives. Whether real files contain such values is not known.",
+   "change": "Test the speed only where there is density, store 0 elsewhere.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "IDA-8",
+   "sev": "low",
+   "title": "A star with Gamma close to 1 uses up all memory",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/hydro/fluid3d.rs"
+   ],
+   "what": "K = 10, Gamma = 1.1, central density 1e-3 is accepted; the integration takes steps of 1e-4 until the pressure has fallen by 10^14 and stores every step. Aborted after 13 s with 4 GB.",
+   "change": "A largest radius, and an error in place of a panic.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "IDA-9",
+   "sev": "low",
+   "title": "Small gaps in the readers of LORENE and FUKA files, and one stale line",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/initial_data/lorene.rs:436-463",
+    "tools/lorene-export/lorene_export.C:165",
+    "solver/src/initial_data/punctures.rs:15"
+   ],
+   "what": "A NaN in the numbers of the header (frequency, separation, masses) is accepted and printed. An extrinsic curvature in a wrong unit and a shift of the wrong sign are accepted; the constraint at the start would show the first. The exporter does not test `fclose`, so a full disk leaves a short file (which the reader refuses). A comment says that punctures with momentum and spin \"follow later\".",
+   "change": "Check the header like the values; print the constraints of imported data after one restriction (3.8).",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-13",
+   "in_0_14_0": "not compared",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "SPT-8",
+   "sev": "low",
+   "title": "A Runge-Kutta step makes five copies of the state and updates them on one thread",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "solver/src/spacetime/z4c_grid.rs:1375-1390"
+   ],
+   "what": "Four new arrays for the rates and one copy of the state per step; all seven update loops are serial. 0.6 % of the step on one thread for a box of 129 points a side; calculated from that, 9 % on 16 threads and a quarter on 64.",
+   "change": "Two buffers kept by the stepper; the update in the same parallel loop as the rates.",
+   "results": "no",
+   "effort": "S",
+   "related": "adds numbers to C-23 and C-25",
+   "rw": "RW-6a",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`solver/src/spacetime/z4c_grid.rs:1376-1391`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "SPT-9",
+   "sev": "low",
+   "title": "The same `kappa1` damps twice as fast in Z4c as in CCZ4, and the guide gives one rate for both",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "docs/guide/src/run-files.md:554",
+    "solver/src/spacetime/z4c.rs:789",
+    "solver/src/spacetime/z4c.rs:1005"
+   ],
+   "what": "The constraint vector Z decays at 2ακ₁ in Z4c and at ακ₁ in CCZ4. Both are the published forms. CCZ4 here is the fully covariant system (κ₃ = 1); no text says so.",
+   "change": "Two sentences in the guide.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`docs/guide/src/run-files.md:556`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "SPT-10",
+   "sev": "low",
+   "title": "Small errors in texts about the grid and the floor",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "docs/guide/src/conventions.md:53",
+    "solver/src/spacetime/z4c.rs:272",
+    "solver/src/spacetime/chi_floor.rs:3-4"
+   ],
+   "what": "The guide calls the grid cell-centred with an odd number of points; the points are vertices and any number is allowed. The comment of `CHI_FLOOR` begins with the line that belongs to `Z4C_FIELDS`. `chi_floor.rs` says that the Maxwell field has the floor (SPT-3).",
+   "change": "Correct them.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MUL-6",
+   "sev": "low",
+   "title": "Two builds with the same version and kernels but different code may work together on one run",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "gpu/src/multi/pair.rs:201",
+    "gpu/src/multi/pair.rs:214-220"
+   ],
+   "what": "The greeting compares the version number and the kernels' texts, not the commit, which the program knows and writes into every output. Each side works out by itself which values a message holds; if that code differs, values land in wrong places without a word. Two installed releases cannot get here; a developer who rebuilt one computer only can. This is the only finding about several cards that could touch a result.",
+   "change": "The commit in the greeting, a difference refused; the second computer's commit and cards in the output.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MUL-7",
+   "sev": "low",
+   "title": "The memory estimate leaves out what a move of boxes needs; the planner's margin just covers it",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "gpu/src/multi/memory.rs:89",
+    "gpu/src/multi/moves.rs:99",
+    "gpu/src/multi/planner.rs:14"
+   ],
+   "what": "At the start the estimate equals the bytes held. A move needs 2 to 7 % more on small trees. With cards just large enough by the plan, the fullest was 98.3 to 100.0 % full at the peak; nothing failed. The margin of 3 % is meant for the driver.",
+   "change": "The parents' values of a move and its messages belong in the estimate.",
+   "results": "no",
+   "effort": "S",
+   "related": "C-21",
+   "rw": "RW-14",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "VRF-J",
+   "sev": "low",
+   "title": "The release test skips values that are not finite, so a value \"at 100 M\" can be one of another time",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "roemer/tests/release_regression.rs:342-355",
+    "benchmarks/regression/reference.toml:401-408"
+   ],
+   "what": "If the horizon finder lost the hole at 60 M, `last_finite` would compare the value at 60 M with the published one at 100 M (within 2 %) without a word. The pinned neighbour would fail, so a change is seen; a new reference recorded from such a run would not be.",
+   "change": "`value_at` with the time, and a count of the values left out.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-4",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "ANA-3",
+   "sev": "low",
+   "title": "One of the two ways to a horizon lacks the last test of the other",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "solver/src/analysis/horizon.rs:1160-1172",
+    "solver/src/analysis/horizon.rs:1212-1218"
+   ],
+   "what": "`find_horizon_from` refuses a surface on which the expansion does not vanish (`MAX_EXPANSION`), with a comment that says why: Newton's method can converge on such a surface when it is badly resolved. `find_horizon` uses the same Newton's method when its flow does not converge, and returns the result without the test. No case was found in which it matters.",
+   "change": "The test into the function that both use.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "ANA-4",
+   "sev": "low",
+   "title": "Uneven times are interpolated from four samples that end at the interval instead of lying about it",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "solver/src/analysis/waveforms.rs:93-102"
+   ],
+   "what": "The comment says \"the four samples j-1..j+2 around tk\"; the loop stops one sample too late, so the time lies between the last two. The error of the cubic is up to 1.8 times larger. It touches the strain, energy and momentum of runs whose output times are uneven.",
+   "change": "`t[j + 1] <= tk` in place of `t[j + 2] <= tk`, with a test on a cubic with one uneven step.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MAG-3",
+   "sev": "low",
+   "title": "NaN passes the project's logarithm, power and table look-up as an ordinary number, and a NaN of the electron fraction is never noticed",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/hydro/eos.rs:83",
+    "solver/src/hydro/eos.rs:127",
+    "solver/src/hydro/eos/tabulated.rs:408-412",
+    "solver/src/run/runner/refined_fluid.rs:357-378"
+   ],
+   "what": "ln(NaN) = 710.2, ln(-1) = 0, NaN to the power 0.62 = 1.7e191, because they work on the bits; a table takes its lowest density for NaN. In the evolution a NaN of the density, the momentum or the energy stops the run at once and names the cell. A NaN of the conserved electron fraction in one cell gives no message in 40 steps: the cell takes the table's lowest value. The check of the whole state does not look at the electron fraction, the temperature, the vector potential or the radiation. No path that makes such a NaN is known.",
+   "change": "Add these arrays to `non_finite_anywhere` and the conserved electron fraction to the check at the head of the recovery.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "ANA-8",
+   "sev": "low",
+   "title": "The index file for ParaView is written anew at every output: 9 GB for 1,000 outputs",
+   "ev": "MEASURED",
+   "look": "read",
+   "where": [
+    "solver/src/analysis/fields_output.rs:293",
+    "solver/src/analysis/fields_output.rs:412-447"
+   ],
+   "what": "With 14 boxes and four fields each output adds 17.9 kB to the index and writes all of it: 33 MB in all for 60 outputs, 8.94 GB for 1,000, where the data of the planes themselves are 3.7 GB. After a crash the files are valid, because both are written under a second name first.",
+   "change": "One small index per output and a top file that lists them.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-9",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "ANA-9",
+   "sev": "low",
+   "title": "Spin and mass of a hole are taken about the puncture, not about the centre of the horizon",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/analysis/horizon.rs:463",
+    "solver/src/run/systems/vacuum_tree.rs:313"
+   ],
+   "what": "The angular momentum of a moving hole depends on the point it is taken about, by the offset times the momentum. A hole without spin and with momentum 0.3, searched from a point 0.05 and 0.1 beside its centre, gets a spin parameter of 0.0148 and 0.0296 instead of 0. The value from the approximate symmetry stays at 1e-7. How far a puncture lies from the centre of its horizon during an orbit was not measured.",
+   "change": "Take it about `Horizon::centroid()`, which exists.",
+   "results": "yes",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-9",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "ANA-10",
+   "sev": "low",
+   "title": "In star runs the horizon's `l_max` is 4 unless given; the guide says 6",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "solver/src/run/systems/fluid_tree.rs:512",
+    "solver/src/run/systems/point_star.rs:196",
+    "docs/guide/src/run-files.md:112"
+   ],
+   "what": "The horizon observer exists in four versions (vacuum tree, refined star, star on one grid, generalized harmonic). They differ in this default, in the tolerance, in the start of the search, in what is written when nothing is found (NaN in three, zeros and a flag in one) and in the columns: a star that collapses gets no spin and no mass of its hole, although the functions need nothing but the grid.",
+   "change": "Say 4 in the guide now. One observer with one table of keys later.",
+   "results": "docs",
+   "effort": "S",
+   "related": "C-6",
+   "rw": "RW-9",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`docs/guide/src/run-files.md:113`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "ANA-11",
+   "sev": "low",
+   "title": "With the default observer the Python module gives no strain and does not say why",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/analysis/waveforms.rs:441"
+   ],
+   "what": "The default `waves` observer has one sphere, the default order needs three. `nr.waves(path, mass = 1)` returns `strain = None` and the notes do not give the reason, although the comment of the field says so. The command line prints the reason itself and has `--method formula`; the module has no such choice.",
+   "change": "The missing note, and `method=` in the Python function (the values are computed already).",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "ANA-12",
+   "sev": "low",
+   "title": "The energy of the `psi4` observer is of second order in the coarse time step",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/analysis/psi4.rs:336-356",
+    "solver/src/run/systems/vacuum_tree.rs:402-403"
+   ],
+   "what": "With frequency times step = 0.25 the energy is 1.2 % and J_z 1.7 % too small, where `roemer waves` on the same samples is right to 2e-5. A second sum beside it uses the rectangle rule.",
+   "change": "Drop this observer in format 4: `waves` gives the same three columns, better, and the Weyl scalar of the whole box at every step goes with it (C-37).",
+   "results": "yes",
+   "effort": "S",
+   "related": "C-37",
+   "rw": "RW-9",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "ANA-13",
+   "sev": "low",
+   "title": "The linear momentum of the waves is missing; when it is added, it must come from the modes at infinity",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/analysis/waveforms.rs:200-214"
+   ],
+   "what": "The file's first lines speak of energy and momentum, but only energy and J_z are formed. From the modes as recorded the momentum would be wrong by 31, 16 and 8 % at r = 15, 30, 60, because neighbouring l have different phases near the source; from the formula of first order 3.3, 0.6, 0.12 %; of second order 0.24, 0.033, 0.004 %.",
+   "change": "Energy, all three components of the angular momentum, and momentum as one function of the modes at infinity.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "ANA-14",
+   "sev": "low",
+   "title": "A comment promises the wrong multipoles for a Kerr hole",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "solver/src/analysis/horizon.rs:910"
+   ],
+   "what": "For a = 0.6 the code gives M2 = -0.3151, M4 = 0.0575, J3 = -0.1323, as the exact horizon does. The comment's formula M (ia)^n is that of the field far away and would give -0.36, 0.13, -0.216.",
+   "change": "Correct the comment.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "MUL-8",
+   "sev": "low",
+   "title": "Two small points in the code for several cards",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "gpu/src/multi/star.rs:443",
+    "gpu/src/multi/tree.rs:321-324"
+   ],
+   "what": "The shares of the cards could follow a star's matter, but `MATTER = 0.0` switches that off in every run, because it was never measured on a card; about 700 lines wait for it, tests included. On two computers the first one compiles its kernels and only then invites the second, which compiles the same ones.",
+   "change": "Measure the first on a card and switch it on, or take it out. Invite before compiling: one compilation less per start.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "RW-6c",
+   "in_0_14_0": "no: came with 0.15",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "GSC-15",
+   "sev": "low",
+   "title": "The failed gauge-wave check has one cause, and its stored numbers show it: a common factor whose logarithm grows as A^2 h^4 t^2",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "solver/src/spacetime/gh/equations.rs",
+    "solver/src/spacetime/gh/testbeds.rs"
+   ],
+   "what": "Check 8 (a gauge wave for 1,000 crossings in the generalized harmonic system) failed at A = 0.1; the project suspects the growing mode of Babiuc et al. 2008 and says that this is not shown, and that no order can be read. Both can be read from the two norms it stored (`evidence/lead/gauge_wave/mode.py`). If the error is one factor common to the whole wave, the largest error divided by the root mean square is (1 + A) / sqrt(1 + A^2/2) = 1.0973; a wave out of step gives 1.4142. Stored: **1.0971 to 1.0973 in all three runs at every time from 100 to 1,000**. The logarithm of the factor:\n\n | A = 0.1 | t = 100 | 500 | 1000 |\n |---|---|---|---|\n | spacing 1/50 | 1.375e-2 | 3.437e-1 | 1.375 |\n | 1/100 | 8.61e-4 | 2.152e-2 | 8.61e-2 |\n | 1/200 | 5.38e-5 | 1.345e-3 | 5.38e-3 |\n\n So it grows as t^2.00, falls at order 4.00 between every pair of spacings, and is 101 times smaller at A = 0.01: log(factor) = 859 A^2 h^4 t^2. It is not an instability of its own but the steady answer of the mode to the scheme's truncation error, which has a mean in this form of the equations and has none in a conservative form. The mode solves the equations and the constraints, so no damping of constraints removes it.",
+   "change": "Write the cause into the results and the guide, beside the verdict, which stands. It matters only where the box is periodic; a boundary that holds the metric at 1 ties the factor down. If long periodic runs with this system are ever wanted: the principal part in conservative form, which changes every digest of the system.",
+   "results": "docs",
+   "effort": "S",
+   "related": "check 8 of `verification/new-checks-0.16/`; Babiuc et al. 2008, arXiv:0709.3559",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "VRF-K",
+   "sev": "low",
+   "title": "The failed check of the moving boson star asks for a speed that the standard gauge cannot give",
+   "ev": "RUN",
+   "look": "repeated",
+   "where": [
+    "verification/new-checks-0.16c/PLAN.md",
+    "solver/src/spacetime/z4c.rs:808-814"
+   ],
+   "what": "Check 6 (not in 0.15.0, on `main` since 24 December) asks that a boson star which moves with 0.1 does so within 1 % in the grid's coordinates; it is 6.1 % too slow on all three grids. The shift condition of the code acts like a diffusion equation for slow changes, and the shift that a moving star needs is long-range: what is missing at the star falls only as 1 over the square root of the time. A calculation without a free parameter (linear equations, the star's own mass distribution, the run's eta; `evidence/lead/moving_star/theory.py`) gives 6.10 % over the same window; the runs measured 6.18, 6.13 and 6.11 %. So no error in the shift terms of the field is needed to explain the miss (chapter 9.3).",
+   "change": "Write the cause beside the verdict, which stands. For a repeat: compare the path with the calculated one, fixed before the run, or measure the speed from the star's momentum and energy, or use the harmonic gauge.",
+   "results": "docs",
+   "effort": "S",
+   "related": "check 6 of `verification/new-checks-0.16c/` (on `main`)",
+   "rw": "",
+   "in_0_14_0": "no: a check of 24 December",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-13",
+   "sev": "low",
+   "title": "Scripts for cards that end well without a test",
+   "ev": "RUN",
+   "look": "no",
+   "where": [
+    "gpu/amd/test_day.sh:73",
+    "gpu/test_on_amd.sh:52",
+    "gpu/test_on_windows.ps1:68",
+    "benchmarks/runs/testbeds/run_all.sh:29"
+   ],
+   "what": "With uncommitted changes `test_day.sh` keeps its results under `<commit>-changed`, whatever the changes are: a kernel broken afterwards was not tested again, \"1 passed, 0 failed\". `test_on_amd.sh` ends with 0 after it has only changed the user's groups. The Windows script expects the old name of the repository and cannot have been used since. `run_all.sh` prints \"all testbeds finished\" in every case.",
+   "change": "A checksum of `git diff HEAD` in the name of the folder; status 3 for \"nothing was tested\"; repair or delete the Windows script.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-15",
+   "sev": "low",
+   "title": "`cluster add` accepts what cannot work",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "cluster/src/lib.rs:350-363"
+   ],
+   "what": "If an input is missing, the folder is left behind and the job \"exists\" ever after. Two inputs with one file name: the second replaces the first. A name with a blank never starts, one with a slash is never seen again.",
+   "change": "Look at everything before the folder is made; letters, digits, `.`, `_` and `-` in names; a command `remove`.",
+   "results": "no",
+   "effort": "S",
+   "related": "BUG-9",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "TLS-17",
+   "sev": "low",
+   "title": "Small things in the tools",
+   "ev": "READ",
+   "look": "no",
+   "where": [
+    "roemer/src/main.rs:3",
+    "tools/stable-interface/inventory.py:136",
+    "cluster/vpn/join.sh:56"
+   ],
+   "what": "A file name that is not UTF-8 ends in a panic. The recorded list of environment variables misses `NR_EMULATE_THREADS`, which is read by the C++ text. `join.sh` turns passwords off even if no key was given. Five tests marked \"ignored\" return and count as passed when they are asked for without their table.",
+   "change": "Each by itself.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "FLD-4",
+   "sev": "low",
+   "title": "The constraints of the first-order forms of the fields are neither damped nor measured",
+   "ev": "RUN",
+   "look": "no",
+   "where": [
+    "solver/src/spacetime/matter.rs:75-90",
+    "solver/src/run/registry/builtin.rs:268-290"
+   ],
+   "what": "Psi = grad phi, b = curl a, and div E and div B of plain Maxwell. In star runs to t = 12 the violations are truncation errors and do not grow (0.1 to 0.5 % of the field). In a collision nobody would see it if they did.",
+   "change": "One method \"constraints of the field\" in the interface and a column for each. In a rewrite no auxiliary fields at all: with second derivatives the complex scalar needs 4 fields for 10, Proca 16 for 22.",
+   "results": "no",
+   "effort": "M",
+   "related": "",
+   "rw": "RW-12",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`solver/src/run/registry/builtin.rs:269-291`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "FLD-6",
+   "sev": "low",
+   "title": "`verify_matter` blames right kernels on a periodic grid",
+   "ev": "RUN",
+   "look": "read",
+   "where": [
+    "gpu/src/lib.rs:749-762"
+   ],
+   "what": "The guide tells users to test their own kernels with it. On a periodic grid it compares with kernels that treat the faces as radiative: 1.0e-2 for the built-in scalar field, where the largest value is 1.4e-3. Its sister function refuses such a grid.",
+   "change": "The same refusal.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [
+    "`gpu/src/lib.rs:753-766`"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "FLD-7",
+   "sev": "low",
+   "title": "Massive waves are reflected at the outer edge",
+   "ev": "READ",
+   "look": "repeated",
+   "where": [
+    "solver/src/spacetime/matter.rs:78-83"
+   ],
+   "what": "Every field uses speed 1 there. A wave of frequency omega and wave number k returns with (omega - k)/(omega + k): 0.53 at omega = 1.05 mu, 0.15 at 1.5 mu. The committed runs end before such slow waves come back.",
+   "change": "Say it in the guide; in a rewrite the model gives its own condition.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "FLD-9",
+   "sev": "low",
+   "title": "Small things in the fields",
+   "ev": "RUN",
+   "look": "no",
+   "where": [
+    "solver/src/fields/maxwell.rs:179-182",
+    "docs/guide/src/boson-stars.md:72"
+   ],
+   "what": "`velocity`, `phase` or `position` = `nan`: accepted, and the run stops with \"non-finite state at t = 0\", which names neither star nor key. The guide says that lambda = 2500, A = 0.07 gives a star with a mass wrong by 2 %; the solver refuses it now.",
+   "change": "Each by itself.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "yes",
+   "main": "the line on lambda = 2500 is gone from the guide; the other point stands.",
+   "main_lines": [
+    "`docs/guide/src/boson-stars.md`: other text than at 72"
+   ],
+   "status": "not approved"
+  },
+  {
+   "id": "CCE-3",
+   "sev": "low",
+   "title": "`--l-max 1`, `--radial 1`, `--l-out 0` and `--l-out 1` end in a panic, the last two after the whole evolution",
+   "ev": "READ",
+   "look": "read",
+   "where": [
+    "solver/src/cce/cli.rs:386"
+   ],
+   "what": "The options are not checked at the start; the (2,2) mode is looked up at the end without asking whether it exists.",
+   "change": "Check the options before the evolution.",
+   "results": "no",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "not compared",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  },
+  {
+   "id": "CCE-4",
+   "sev": "low",
+   "title": "The head of `equations.rs` says that angular derivatives are taken at fixed y; the caller converts them to fixed Bondi radius",
+   "ev": "READ",
+   "look": "no",
+   "where": [
+    "solver/src/cce/equations.rs:3-4"
+   ],
+   "what": "The code does what it must; whoever rewrites from the comment gets it wrong.",
+   "change": "Correct the comment.",
+   "results": "docs",
+   "effort": "S",
+   "related": "",
+   "rw": "",
+   "in_0_14_0": "not compared",
+   "main": "still there",
+   "main_lines": [],
+   "status": "not approved"
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+== star_xcts_sly failed: XCTS: the residual is not finite (Newton iteration 1)
+== failed: star_xcts_sly
+
+real	0m0.246s
+user	0m0.100s
+sys	0m0.004s

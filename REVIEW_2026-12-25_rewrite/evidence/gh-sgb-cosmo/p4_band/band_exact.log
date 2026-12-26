@@ -1,0 +1,4 @@
+exact     t    0.00  |C| inner 3.609e-4  next to band 1.300e-5  max|g-exact| inner 0.000e0  max|H-H0| anywhere outside 0.000e0
+exact     t    2.00  |C| inner 3.700e-4  next to band 7.599e-6  max|g-exact| inner 4.744e-4  max|H-H0| anywhere outside 0.000e0
+exact     t    4.00  |C| inner 3.588e-4  next to band 8.934e-6  max|g-exact| inner 4.453e-4  max|H-H0| anywhere outside 0.000e0
+exact     t    6.00  |C| inner 3.566e-4  next to band 1.395e-5  max|g-exact| inner 4.427e-4  max|H-H0| anywhere outside 0.000e0

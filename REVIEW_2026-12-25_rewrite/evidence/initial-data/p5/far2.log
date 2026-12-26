@@ -1,0 +1,6 @@
+== boosted star with far-field boundary values instead of the exact ones
+  Gamma 2, n = 33: ERROR XCTS: no convergence in 2 Newton iterations, after 5 s
+
+real	0m5.304s
+user	0m3.140s
+sys	0m0.084s

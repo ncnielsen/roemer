@@ -1,0 +1,5 @@
+constant far metric diag(0.94, 0.96, 0.96), lapse 0.97, plain: largest rate 8.17e-3 (exact: 0)
+constant far metric diag(0.94, 0.96, 0.96), lapse 0.97, NewRad, power 1: largest rate 6.62e-16 (exact: 0)
+complex scalar, chi = 1e-3 at one point: rates that are not finite there: geometry 0, field 0
+complex scalar, chi = 0e0 at one point: rates that are not finite there: geometry 8, field 2
+complex scalar, chi = -1e-7 at one point: rates that are not finite there: geometry 0, field 2

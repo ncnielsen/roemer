@@ -1,0 +1,26 @@
+
+running 1 test
+test z4c_tests::gpu_fused_rk4_matches_unfused_and_cpu ... GP14 vacuum, Sommerfeld, step 1: fused vs unfused 0 of 343750 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 vacuum, Sommerfeld, step 2: fused vs unfused 0 of 343750 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 vacuum, Sommerfeld, step 3: fused vs unfused 0 of 343750 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 vacuum, Sommerfeld, step 4: fused vs unfused 0 of 343750 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 vacuum, NewRad, step 1: fused vs unfused 0 of 343750 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 vacuum, NewRad, step 2: fused vs unfused 0 of 343750 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 vacuum, NewRad, step 3: fused vs unfused 0 of 343750 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 vacuum, NewRad, step 4: fused vs unfused 0 of 343750 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 CCZ4, NewRad, step 1: fused vs unfused 0 of 343750 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 CCZ4, NewRad, step 2: fused vs unfused 0 of 343750 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 CCZ4, NewRad, step 3: fused vs unfused 0 of 343750 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 CCZ4, NewRad, step 4: fused vs unfused 0 of 343750 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 Einstein–Maxwell, NewRad, step 1: fused vs unfused 0 of 437500 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 Einstein–Maxwell, NewRad, step 2: fused vs unfused 0 of 437500 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 Einstein–Maxwell, NewRad, step 3: fused vs unfused 0 of 437500 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+GP14 Einstein–Maxwell, NewRad, step 4: fused vs unfused 0 of 437500 values differ; vs processor 0 differ (max |Δ| 0.0e0, scale 1.2e0)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 296 filtered out; finished in 75.11s
+
+
+real	1m15.133s
+user	0m45.413s
+sys	0m0.499s

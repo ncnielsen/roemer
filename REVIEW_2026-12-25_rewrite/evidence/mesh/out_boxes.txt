@@ -1,0 +1,31 @@
+follow: 60 cases (51 layouts refused), 312 updates, 2 merges, largest error of the tri-cubic data 3.6e-15
+  broken invariants: 0
+  runs stopped with an error: 4 {"a box of level  left its parent: enlarge level  or follow fr": 1, "a box of level  would leave its parent following the punctur": 3}
+  holes that ended up outside every finest box with no message: 0 (in 0 cases)
+follow: 60 cases (51 layouts refused), 380 updates, 1 merges, largest error of the tri-cubic data 2.2e-15
+  broken invariants: 0
+  runs stopped with an error: 3 {"a box of level  left its parent: enlarge level  or follow fr": 1, "level : merged box (half-width ) does not fit its parent: en": 1, "level : merged box (half-width .) does not fit its parent: e": 1}
+  holes that ended up outside every finest box with no message: 0 (in 0 cases)
+regrid: 60 cases, 720 regrids (689 changed the boxes), clipped boxes 1363, errors 0 {}
+  largest error of the tri-cubic data 1.1e-14; other bits with 1 thread: 0; broken invariants: 0
+  tagged centres outside every finest box though nothing was reported as clipped: 39 (and 3 at the limit of max_boxes)
+box of 9 points: coarse values changed by the refined box after 4 steps: 0
+box of 13 points: coarse values changed by the refined box after 4 steps: 278233
+box of 17 points: coarse values changed by the refined box after 4 steps: 291217
+box exactly at the allowed margin, half-width of the parent 1e2: refused 0 of 400
+box exactly at the allowed margin, half-width of the parent 1e3: refused 0 of 400
+box exactly at the allowed margin, half-width of the parent 3e3: refused 0 of 400
+box exactly at the allowed margin, half-width of the parent 1e4: refused 0 of 400
+box exactly at the allowed margin, half-width of the parent 3e4: refused 67 of 400
+box exactly at the allowed margin, half-width of the parent 1e5: refused 31 of 400
+two holes approach and part (half separation: finest level of each, 4 is the finest): 2.8:4/4 2.0:4/4 1.2:4/4 0.4:4/4 1.2:4/4 2.0:3/3 2.8:2/2 3.6:2/2 4.2:2/2; boxes per level [1, 1, 1, 1, 1]
+R1 at the start, speed 0.18: level 4 moves in 8 of 200 coarse steps (its children: 0.2 % of the parent steps linear); level 5 moves in 148 of 200 coarse steps (its children: 2.3 % of the parent steps linear); level 6 moves in 200 of 200 coarse steps
+late inspiral, speed 0.33: level 4 moves in 7 of 200 coarse steps (its children: 0.2 % of the parent steps linear); level 5 moves in 200 of 200 coarse steps (its children: 3.1 % of the parent steps linear); level 6 moves in 200 of 200 coarse steps
+adaptive, defaults (every 4, buffer 2), speed 0.1: share of the coarse steps in which the tagged region sticks out of level 1..4: [0, 0, 0, 0] %
+adaptive, defaults (every 4, buffer 2), speed 0.3: share of the coarse steps in which the tagged region sticks out of level 1..4: [0, 0, 4, 48] %
+adaptive, defaults (every 4, buffer 2), speed 0.5: share of the coarse steps in which the tagged region sticks out of level 1..4: [0, 0, 0, 50] %
+adaptive, defaults (every 4, buffer 2), speed 1: share of the coarse steps in which the tagged region sticks out of level 1..4: [0, 0, 50, 98] %
+
+real	3m3.869s
+user	1m20.297s
+sys	0m33.012s

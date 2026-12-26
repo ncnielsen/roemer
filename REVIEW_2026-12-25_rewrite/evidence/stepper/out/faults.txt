@@ -1,0 +1,10 @@
+checker: 4 boxes, 158 operations per step
+  first step:  Ok(())
+  second step: Ok(())
+  483 planted faults: 470 found (37.2 ms each)
+  let pass: 13 harmless (executed: the same bits), 0 missed
+  of every 23rd found fault, 0 would have given the same bits
+
+real	1m14.744s
+user	1m2.407s
+sys	0m0.243s

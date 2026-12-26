@@ -1,0 +1,4 @@
+listening on 127.0.0.1:47420
+  1.90 s: a run from 127.0.0.1:35524
+ended after 1.9 s: Err("the other computer (127.0.0.1:35524): while waiting for its answer: the connection was closed")
+exit 0

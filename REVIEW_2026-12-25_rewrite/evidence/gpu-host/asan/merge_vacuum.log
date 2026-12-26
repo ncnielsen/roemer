@@ -1,0 +1,2 @@
+vacuum tree, old boxes freed first: false; foretold ["at the start: 204.1 MB", "once the boxes have merged, at most: 330.6 MB"]
+  held at the start 204.1 MB; at the merge at x = 2.2 (level 3: [21, 21] into [41]) up to 265.3 MB; after it 245.6 MB

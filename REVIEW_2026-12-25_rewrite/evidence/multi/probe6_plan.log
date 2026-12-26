@@ -1,0 +1,12 @@
+planner, 7 levels, 10 boxes, 2 cards, memory to spare: 0.00 s of processor time: fits, fullest card at 24.4 % of its free memory
+planner, 7 levels, 10 boxes, 2 cards, memory nearly full: 0.01 s of processor time: fits, fullest card at 92.0 % of its free memory
+planner, 7 levels, 10 boxes, 2 cards, memory one small card: 0.14 s of processor time: refused: not enough GPU memory on the computer with the run: card 1 (NVIDIA GeForce RTX 4090) would hold 6.55 GB and ha
+planner, 7 levels, 10 boxes, 2 cards, memory too little: 0.00 s of processor time: fits, fullest card at 96.5 % of its free memory
+planner, 7 levels, 10 boxes, 4 cards, memory to spare: 0.02 s of processor time: fits, fullest card at 24.6 % of its free memory
+planner, 7 levels, 10 boxes, 4 cards, memory nearly full: 0.01 s of processor time: fits, fullest card at 92.8 % of its free memory
+planner, 7 levels, 10 boxes, 4 cards, memory one small card: 0.80 s of processor time: refused: not enough GPU memory on the computer with the run: card 2 (NVIDIA GeForce RTX 4090) would hold 2.58 GB and ha
+planner, 7 levels, 10 boxes, 4 cards, memory too little: 0.41 s of processor time: refused: not enough GPU memory on the computer with the run: card 3 (NVIDIA GeForce RTX 4090) would hold 1.88 GB and ha
+planner, 7 levels, 10 boxes, 8 cards, memory to spare: 0.04 s of processor time: fits, fullest card at 24.6 % of its free memory
+planner, 7 levels, 10 boxes, 8 cards, memory nearly full: 0.05 s of processor time: fits, fullest card at 92.7 % of its free memory
+planner, 7 levels, 10 boxes, 8 cards, memory one small card: 2.96 s of processor time: refused: not enough GPU memory on the computer with the run: card 5 (NVIDIA GeForce RTX 4090) would hold 1.27 GB and ha
+planner, 7 levels, 10 boxes, 8 cards, memory too little: 1.00 s of processor time: refused: not enough GPU memory on the computer with the run: card 6 (NVIDIA GeForce RTX 4090) would hold 997.1 MB and h

@@ -1,0 +1,10 @@
+sGB, 25^3, 6179 points with centred stencils: 0 of 166833 right-hand sides differ in their bits with the centred stencils over strides
+CPU time per point in ns, one thread, 7 interleaved repeats: median (least - most)
+  whole right-hand side as shipped (per centred point)        11089  (10391 - 11792)
+  point_derivs as shipped                                      5189  (4895 - 5903)
+  centred derivatives, fast                                     305  (261 - 310)
+  kernel (jet + system + solve)                                3806  (3534 - 3889)
+    jet                                                        1047  (888 - 2021)
+    system (the 11 x 11 matrix)                                3666  (3463 - 4156)
+    solve                                                       448  (417 - 545)
+band of a refined 33^3 box (16254 points, 19683 evolved): one fill as shipped 58 ms (57 - 60) = 2932 ns per evolved point; weights once per point 14.2 ms (13.7 - 14.6) = 722 ns; largest difference 0e0

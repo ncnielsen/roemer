@@ -1,0 +1,174 @@
+ok 3.8 s seed 1000: boxes [[17], [9]], 28 fields, newrad None, 2 cards, blocks None, assign 0, pieces Some(true), order Some(42445462567804098), Bssn eps 0.4, 2 steps move
+ok 5.3 s seed 1001: boxes [[17], [17], [9]], 28 fields, newrad Some(1.0), 2 cards, blocks None, assign 0, pieces Some(true), order Some(21709886016108726), Z4cc eps 0, 1 steps
+ok 9.7 s seed 1002: boxes [[21], [9, 9]], 22 fields, newrad Some(1.0), 5 cards, blocks Some(16), assign 1, pieces Some(false), order Some(65851640870716321), Bssn eps 0.1, 2 steps move
+ok 15.9 s seed 1003: boxes [[17], [17]], 22 fields, newrad None, 5 cards, blocks None, assign 1, pieces Some(true), order None, Z4cc eps 0.4, 2 steps resumed on 2 resumed on 3
+ok 18.0 s seed 1004: boxes [[21], [13, 9], [9]], 22 fields, newrad Some(1.0), 3 cards, blocks Some(12), assign 1, pieces Some(true), order Some(20602615265083840), Ccz4 eps 0, 3 steps resumed on 3 resumed on 6
+ok 11.9 s seed 1005: boxes [[9]], 22 fields, newrad None, 5 cards, blocks Some(17), assign 1, pieces Some(false), order None, Z4cc eps 0.1, 3 steps resumed on 4
+ok 14.5 s seed 1006: boxes [[25], [9]], 22 fields, newrad Some(1.0), 7 cards, blocks Some(26), assign 0, pieces Some(true), order Some(14067528970252649), Ccz4 eps 0, 3 steps resumed on 1
+ok 2.1 s seed 1007: boxes [[10]], 22 fields, newrad Some(1.0), 2 cards, blocks None, assign 4, pieces Some(false), order Some(37965405245179924), Z4c eps 0.4, 1 steps
+ok 5.3 s seed 1008: boxes [[17], [17], [13], [9]], 22 fields, newrad Some(1.0), 4 cards, blocks Some(16), assign 4, pieces None, order None, Z4cc eps 0.1, 1 steps regrid
+ok 1.3 s seed 1009: boxes [[7]], 22 fields, newrad None, 1 cards, blocks None, assign 4, pieces Some(true), order None, Ccz4 eps 0.1, 1 steps
+ok 8.3 s seed 1010: boxes [[21], [9, 13]], 30 fields, newrad None, 4 cards, blocks Some(26), assign 1, pieces None, order Some(63252564866895109), Ccz4 eps 0, 3 steps -
+ok 73.3 s seed 1011: boxes [[25], [17, 9], [13], [9]], 28 fields, newrad Some(1.0), 1 cards, blocks None, assign 1, pieces Some(true), order Some(68853782374370446), Z4c eps 0, 3 steps regrid resumed on 3
+ok 19.7 s seed 1012: boxes [[17], [9]], 30 fields, newrad None, 4 cards, blocks Some(19), assign 4, pieces Some(true), order None, Z4c eps 0.1, 3 steps resumed on 5 resumed on 5
+ok 2.0 s seed 1013: boxes [[16]], 28 fields, newrad Some(1.0), 1 cards, blocks Some(18), assign 1, pieces Some(false), order Some(13404132988866692), Bssn eps 0.4, 3 steps
+ok 5.9 s seed 1014: boxes [[25], [13, 9, 9, 9], [9]], 22 fields, newrad Some(1.0), 1 cards, blocks Some(26), assign 4, pieces Some(false), order Some(3823786413065413), Ccz4 eps 0.1, 3 steps
+ok 15.7 s seed 1015: boxes [[21], [9]], 22 fields, newrad Some(1.0), 2 cards, blocks Some(14), assign 1, pieces Some(true), order None, Z4c eps 0.1, 1 steps resumed on 6
+ok 12.7 s seed 1016: boxes [[25], [9, 13], [9]], 28 fields, newrad Some(1.0), 6 cards, blocks Some(14), assign 0, pieces Some(true), order Some(38356879626195876), Z4c eps 0.4, 1 steps
+ok 1.1 s seed 1017: boxes [[17], [9]], 22 fields, newrad None, 1 cards, blocks None, assign 4, pieces None, order None, Z4cc eps 0, 1 steps
+ok 86.8 s seed 1018: boxes [[25], [9, 9, 13, 9], [9]], 30 fields, newrad Some(1.0), 4 cards, blocks Some(11), assign 3, pieces None, order Some(15977597566641030), Z4c eps 0, 3 steps regrid regrid
+ok 6.6 s seed 1019: boxes [[21], [9, 9, 9]], 22 fields, newrad Some(1.0), 2 cards, blocks None, assign 1, pieces Some(true), order None, Z4c eps 0.1, 2 steps regrid -
+ok 7.5 s seed 1020: boxes [[17], [13]], 22 fields, newrad Some(1.0), 5 cards, blocks Some(17), assign 1, pieces Some(true), order Some(45028794727078289), Z4c eps 0.4, 3 steps
+ok 8.7 s seed 1021: boxes [[17], [9]], 28 fields, newrad Some(1.0), 1 cards, blocks Some(19), assign 2, pieces Some(true), order Some(51342262987153895), Z4cc eps 0.1, 1 steps resumed on 5
+ok 16.5 s seed 1022: boxes [[17], [9]], 22 fields, newrad Some(1.0), 8 cards, blocks Some(25), assign 0, pieces Some(false), order None, Z4cc eps 0.4, 3 steps regrid resumed on 2
+ok 7.7 s seed 1023: boxes [[17]], 22 fields, newrad Some(1.0), 4 cards, blocks Some(11), assign 3, pieces None, order Some(3088083190953869), Z4c eps 0.4, 2 steps
+ok 14.2 s seed 1024: boxes [[21], [17], [9]], 22 fields, newrad None, 8 cards, blocks Some(19), assign 0, pieces Some(true), order None, Bssn eps 0.1, 1 steps
+ok 4.9 s seed 1025: boxes [[17], [9]], 22 fields, newrad Some(1.0), 2 cards, blocks Some(22), assign 4, pieces Some(false), order Some(55141554334654637), Bssn eps 0.1, 3 steps regrid
+ok 7.7 s seed 1026: boxes [[17], [9]], 22 fields, newrad Some(1.0), 5 cards, blocks Some(24), assign 3, pieces Some(true), order Some(11406432207023782), Ccz4 eps 0.1, 3 steps move
+ok 12.1 s seed 1027: boxes [[25], [17, 9, 9, 9], [9]], 22 fields, newrad Some(1.0), 7 cards, blocks Some(27), assign 2, pieces Some(true), order Some(55843243983843402), Z4cc eps 0, 1 steps -
+ok 8.9 s seed 1028: boxes [[22]], 22 fields, newrad None, 6 cards, blocks Some(25), assign 1, pieces Some(false), order None, Bssn eps 0, 1 steps
+ok 1.8 s seed 1029: boxes [[7]], 22 fields, newrad None, 1 cards, blocks None, assign 4, pieces Some(true), order None, Z4cc eps 0.4, 3 steps
+ok 24.8 s seed 1030: boxes [[25], [13], [9]], 22 fields, newrad Some(1.0), 4 cards, blocks Some(19), assign 0, pieces None, order Some(48268708878608317), Z4c eps 0.1, 3 steps resumed on 6
+ok 9.8 s seed 1031: boxes [[21], [9]], 28 fields, newrad Some(1.0), 4 cards, blocks Some(8), assign 1, pieces Some(true), order Some(65870866273037949), Ccz4 eps 0.1, 2 steps
+ok 20.1 s seed 1032: boxes [[21], [9, 9, 9]], 22 fields, newrad Some(1.0), 6 cards, blocks Some(23), assign 1, pieces Some(true), order None, Z4c eps 0.1, 3 steps move resumed on 6
+ok 5.6 s seed 1033: boxes [[25], [9]], 28 fields, newrad None, 1 cards, blocks Some(15), assign 3, pieces Some(true), order None, Z4c eps 0.4, 2 steps move
+ok 23.6 s seed 1034: boxes [[25], [9]], 30 fields, newrad Some(1.0), 5 cards, blocks Some(23), assign 0, pieces Some(true), order Some(62330587451008999), Z4c eps 0, 3 steps resumed on 4 move
+ok 19.6 s seed 1035: boxes [[17], [9]], 30 fields, newrad Some(1.0), 8 cards, blocks Some(21), assign 1, pieces Some(true), order None, Ccz4 eps 0.4, 1 steps
+ok 7.2 s seed 1036: boxes [[21], [9, 9, 13, 9], [9]], 22 fields, newrad Some(1.0), 3 cards, blocks None, assign 4, pieces Some(false), order Some(27191793427388816), Ccz4 eps 0, 1 steps -
+ok 9.1 s seed 1037: boxes [[17], [9]], 22 fields, newrad None, 5 cards, blocks None, assign 4, pieces None, order Some(43894850089833356), Z4cc eps 0.4, 3 steps regrid
+ok 2.8 s seed 1038: boxes [[17], [9]], 22 fields, newrad Some(1.0), 2 cards, blocks Some(25), assign 4, pieces Some(true), order Some(66599596736142868), Z4c eps 0, 1 steps
+ok 12.8 s seed 1039: boxes [[17], [9]], 22 fields, newrad None, 5 cards, blocks Some(11), assign 1, pieces None, order None, Z4c eps 0, 3 steps resumed on 2
+ok 30.9 s seed 1040: boxes [[21], [9]], 28 fields, newrad None, 8 cards, blocks None, assign 3, pieces Some(true), order None, Z4cc eps 0.1, 3 steps resumed on 2 move
+ok 45.1 s seed 1041: boxes [[16]], 22 fields, newrad Some(1.0), 6 cards, blocks Some(14), assign 0, pieces Some(true), order None, Z4c eps 0.4, 3 steps
+ok 22.5 s seed 1042: boxes [[24]], 30 fields, newrad Some(1.0), 2 cards, blocks Some(13), assign 2, pieces Some(true), order None, Ccz4 eps 0.4, 2 steps
+ok 12.9 s seed 1043: boxes [[17], [9]], 22 fields, newrad None, 8 cards, blocks None, assign 1, pieces Some(true), order Some(69313054451956182), Bssn eps 0.1, 3 steps move
+ok 19.9 s seed 1044: boxes [[21], [9, 9]], 22 fields, newrad Some(1.0), 8 cards, blocks Some(11), assign 1, pieces None, order Some(50840629190406732), Bssn eps 0.4, 3 steps move
+ok 19.8 s seed 1045: boxes [[17], [17], [13], [9]], 22 fields, newrad Some(1.0), 6 cards, blocks Some(26), assign 4, pieces Some(false), order Some(28426189044417465), Z4c eps 0.4, 3 steps - resumed on 1
+ok 18.8 s seed 1046: boxes [[25], [9]], 22 fields, newrad Some(1.0), 7 cards, blocks Some(14), assign 2, pieces None, order Some(44504955867338386), Ccz4 eps 0.1, 3 steps move
+ok 18.2 s seed 1047: boxes [[23]], 22 fields, newrad Some(1.0), 7 cards, blocks None, assign 3, pieces Some(true), order Some(69291549297806672), Z4c eps 0.1, 3 steps
+ok 6.2 s seed 1048: boxes [[25], [9]], 22 fields, newrad None, 1 cards, blocks Some(19), assign 1, pieces None, order Some(9040374644043098), Ccz4 eps 0.4, 3 steps move regrid
+ok 23.1 s seed 1049: boxes [[25], [9, 9]], 30 fields, newrad Some(1.0), 7 cards, blocks Some(11), assign 1, pieces Some(true), order Some(2929847982824796), Z4c eps 0.4, 1 steps
+ok 18.7 s seed 1050: boxes [[17], [17], [9]], 30 fields, newrad None, 2 cards, blocks Some(27), assign 0, pieces None, order Some(21046865667709439), Z4c eps 0.4, 3 steps resumed on 5
+ok 16.3 s seed 1051: boxes [[25], [13, 9, 9, 9], [9]], 30 fields, newrad Some(1.0), 5 cards, blocks Some(12), assign 3, pieces Some(false), order Some(32606917157560501), Z4c eps 0, 3 steps
+ok 14.0 s seed 1052: boxes [[25], [9]], 30 fields, newrad None, 6 cards, blocks Some(27), assign 1, pieces Some(true), order Some(66773082234920936), Ccz4 eps 0.1, 2 steps move move
+ok 30.8 s seed 1053: boxes [[25], [9, 9]], 30 fields, newrad None, 6 cards, blocks Some(17), assign 3, pieces Some(false), order Some(71417840918880140), Z4c eps 0, 1 steps resumed on 4
+ok 18.5 s seed 1054: boxes [[21], [9, 13]], 22 fields, newrad None, 3 cards, blocks None, assign 1, pieces Some(true), order None, Ccz4 eps 0.1, 2 steps resumed on 4
+ok 2.3 s seed 1055: boxes [[11]], 22 fields, newrad Some(1.0), 1 cards, blocks Some(19), assign 2, pieces Some(false), order None, Z4c eps 0, 1 steps
+ok 32.2 s seed 1056: boxes [[25], [13, 9], [9]], 28 fields, newrad None, 5 cards, blocks Some(12), assign 3, pieces None, order Some(18124550865492472), Z4c eps 0.1, 2 steps regrid
+ok 6.6 s seed 1057: boxes [[17], [17], [17]], 28 fields, newrad None, 2 cards, blocks Some(21), assign 1, pieces Some(false), order Some(56871445344161577), Z4c eps 0.1, 1 steps
+ok 6.4 s seed 1058: boxes [[17], [9]], 30 fields, newrad Some(1.0), 2 cards, blocks Some(16), assign 0, pieces Some(true), order Some(69528607475710207), Z4cc eps 0, 3 steps move
+ok 10.7 s seed 1059: boxes [[25], [9, 9, 9, 9]], 22 fields, newrad Some(1.0), 5 cards, blocks Some(23), assign 4, pieces None, order None, Ccz4 eps 0.4, 1 steps regrid
+ok 3.6 s seed 1060: boxes [[21], [9, 9]], 22 fields, newrad Some(1.0), 1 cards, blocks None, assign 4, pieces None, order None, Z4c eps 0, 2 steps move regrid
+ok 22.0 s seed 1061: boxes [[17], [13]], 22 fields, newrad None, 2 cards, blocks Some(8), assign 0, pieces Some(true), order Some(34091310815526392), Bssn eps 0, 3 steps regrid resumed on 8 -
+ok 17.2 s seed 1062: boxes [[25], [13, 9]], 28 fields, newrad Some(1.0), 6 cards, blocks Some(10), assign 4, pieces Some(true), order Some(62008737749932175), Z4cc eps 0, 1 steps
+ok 16.2 s seed 1063: boxes [[10]], 22 fields, newrad Some(1.0), 8 cards, blocks Some(21), assign 1, pieces Some(true), order Some(52197392585574041), Bssn eps 0.1, 1 steps
+ok 4.4 s seed 1064: boxes [[20]], 28 fields, newrad None, 2 cards, blocks None, assign 0, pieces Some(true), order Some(3606657662079286), Z4c eps 0.1, 2 steps
+ok 6.9 s seed 1065: boxes [[26]], 22 fields, newrad Some(1.0), 3 cards, blocks None, assign 0, pieces Some(true), order Some(54181822837240389), Z4c eps 0.1, 1 steps
+ok 13.3 s seed 1066: boxes [[22]], 22 fields, newrad Some(1.0), 2 cards, blocks Some(11), assign 2, pieces None, order Some(67402691240399225), Z4c eps 0.1, 2 steps resumed on 3
+ok 24.9 s seed 1067: boxes [[22]], 22 fields, newrad Some(1.0), 7 cards, blocks Some(17), assign 0, pieces Some(true), order None, Ccz4 eps 0.1, 3 steps resumed on 4
+ok 7.3 s seed 1068: boxes [[17], [9]], 22 fields, newrad None, 4 cards, blocks Some(10), assign 0, pieces Some(true), order Some(736229572351942), Z4c eps 0.4, 3 steps move
+ok 39.9 s seed 1069: boxes [[25], [13, 9, 9, 9]], 30 fields, newrad Some(1.0), 2 cards, blocks Some(24), assign 4, pieces Some(false), order None, Z4cc eps 0.1, 3 steps resumed on 7 regrid
+ok 19.5 s seed 1070: boxes [[17], [9]], 28 fields, newrad Some(1.0), 7 cards, blocks Some(15), assign 0, pieces None, order None, Bssn eps 0.1, 2 steps move move
+ok 16.5 s seed 1071: boxes [[18]], 28 fields, newrad Some(1.0), 5 cards, blocks Some(27), assign 1, pieces None, order None, Z4cc eps 0.4, 2 steps
+ok 19.9 s seed 1072: boxes [[21], [17]], 22 fields, newrad Some(1.0), 3 cards, blocks Some(26), assign 1, pieces None, order None, Z4c eps 0.4, 2 steps move resumed on 3
+ok 13.4 s seed 1073: boxes [[17], [17], [9]], 22 fields, newrad Some(1.0), 3 cards, blocks Some(25), assign 1, pieces Some(false), order Some(10418339266986099), Bssn eps 0.4, 2 steps move regrid
+ok 8.5 s seed 1074: boxes [[17], [9]], 22 fields, newrad Some(1.0), 3 cards, blocks None, assign 1, pieces None, order None, Bssn eps 0, 2 steps regrid
+ok 15.3 s seed 1075: boxes [[17], [9]], 22 fields, newrad Some(1.0), 6 cards, blocks Some(14), assign 1, pieces Some(true), order Some(27570353852137917), Z4c eps 0.1, 1 steps
+ok 25.3 s seed 1076: boxes [[21]], 22 fields, newrad None, 6 cards, blocks Some(26), assign 1, pieces Some(true), order None, Z4c eps 0.1, 2 steps resumed on 6
+ok 12.1 s seed 1077: boxes [[16]], 30 fields, newrad Some(1.0), 6 cards, blocks Some(25), assign 0, pieces Some(true), order None, Z4c eps 0, 3 steps
+ok 10.5 s seed 1078: boxes [[26]], 30 fields, newrad None, 3 cards, blocks Some(14), assign 3, pieces Some(true), order Some(5443238419674209), Bssn eps 0.1, 2 steps
+ok 8.6 s seed 1079: boxes [[22]], 22 fields, newrad Some(1.0), 6 cards, blocks Some(17), assign 2, pieces Some(true), order None, Z4c eps 0.1, 1 steps
+ok 21.8 s seed 1080: boxes [[17], [9]], 30 fields, newrad None, 8 cards, blocks Some(20), assign 3, pieces Some(false), order Some(20462860743900543), Ccz4 eps 0.1, 2 steps move -
+ok 18.7 s seed 1081: boxes [[12]], 22 fields, newrad Some(1.0), 6 cards, blocks Some(12), assign 0, pieces None, order None, Z4cc eps 0, 2 steps resumed on 5
+ok 28.6 s seed 1082: boxes [[25], [17], [13], [9]], 30 fields, newrad None, 4 cards, blocks Some(27), assign 3, pieces Some(true), order None, Z4cc eps 0, 3 steps - regrid
+ok 19.5 s seed 1083: boxes [[22]], 22 fields, newrad Some(1.0), 5 cards, blocks None, assign 3, pieces Some(true), order None, Bssn eps 0.1, 1 steps resumed on 1
+ok 12.5 s seed 1084: boxes [[21], [9, 9]], 22 fields, newrad None, 4 cards, blocks None, assign 1, pieces Some(false), order Some(56096331004945633), Ccz4 eps 0.1, 3 steps move -
+ok 13.6 s seed 1085: boxes [[17], [13], [9]], 22 fields, newrad None, 4 cards, blocks None, assign 0, pieces None, order None, Z4cc eps 0.1, 3 steps
+ok 28.3 s seed 1086: boxes [[25], [13, 13], [9]], 22 fields, newrad Some(1.0), 6 cards, blocks Some(27), assign 0, pieces None, order Some(56142908891891763), Z4c eps 0.1, 2 steps regrid
+ok 25.5 s seed 1087: boxes [[17], [13], [9]], 22 fields, newrad None, 8 cards, blocks Some(15), assign 0, pieces Some(true), order Some(49058630355121310), Z4cc eps 0.1, 1 steps
+ok 40.9 s seed 1088: boxes [[17], [13], [9]], 22 fields, newrad None, 5 cards, blocks Some(9), assign 3, pieces Some(true), order Some(70426816720986880), Z4c eps 0, 3 steps resumed on 6
+ok 26.2 s seed 1089: boxes [[18]], 22 fields, newrad Some(1.0), 7 cards, blocks Some(10), assign 4, pieces None, order Some(33560419057123901), Z4c eps 0, 2 steps
+ok 8.9 s seed 1090: boxes [[25], [13, 9, 9, 9], [9]], 28 fields, newrad None, 1 cards, blocks Some(18), assign 1, pieces None, order Some(32272131268932324), Bssn eps 0, 1 steps
+ok 17.7 s seed 1091: boxes [[25], [9, 9]], 22 fields, newrad Some(1.0), 5 cards, blocks Some(24), assign 3, pieces Some(false), order None, Bssn eps 0, 1 steps regrid
+ok 22.2 s seed 1092: boxes [[17], [17], [9]], 22 fields, newrad None, 7 cards, blocks None, assign 3, pieces Some(true), order Some(60030055856519567), Ccz4 eps 0, 1 steps -
+ok 22.1 s seed 1093: boxes [[21], [9]], 22 fields, newrad Some(1.0), 6 cards, blocks None, assign 3, pieces Some(true), order Some(22992617739393773), Z4c eps 0.1, 2 steps move
+ok 18.2 s seed 1094: boxes [[21], [17], [13]], 22 fields, newrad Some(1.0), 4 cards, blocks Some(15), assign 1, pieces Some(true), order None, Z4cc eps 0, 2 steps move move
+ok 27.0 s seed 1095: boxes [[21], [17]], 28 fields, newrad None, 2 cards, blocks Some(9), assign 0, pieces None, order None, Z4cc eps 0, 3 steps resumed on 4
+ok 27.2 s seed 1096: boxes [[25], [9]], 22 fields, newrad Some(1.0), 8 cards, blocks Some(22), assign 1, pieces None, order Some(43384704219082112), Z4cc eps 0.1, 3 steps move move
+ok 26.4 s seed 1097: boxes [[11]], 22 fields, newrad None, 8 cards, blocks Some(12), assign 4, pieces Some(true), order Some(9415582249990679), Z4c eps 0, 2 steps
+ok 19.8 s seed 1098: boxes [[17], [9]], 30 fields, newrad None, 5 cards, blocks Some(17), assign 1, pieces Some(false), order None, Z4c eps 0.1, 3 steps move
+ok 32.9 s seed 1099: boxes [[25], [9, 9]], 30 fields, newrad Some(1.0), 8 cards, blocks Some(15), assign 0, pieces Some(false), order None, Z4c eps 0.1, 2 steps regrid
+ok 20.8 s seed 1100: boxes [[21]], 30 fields, newrad Some(1.0), 5 cards, blocks Some(21), assign 1, pieces None, order None, Bssn eps 0.4, 3 steps
+ok 37.8 s seed 1101: boxes [[17], [17]], 22 fields, newrad Some(1.0), 6 cards, blocks Some(21), assign 1, pieces Some(false), order Some(44727907423925425), Bssn eps 0.1, 3 steps resumed on 7
+ok 11.7 s seed 1102: boxes [[17], [9]], 22 fields, newrad Some(1.0), 5 cards, blocks Some(12), assign 0, pieces Some(true), order Some(16934315481959269), Z4cc eps 0.4, 1 steps move
+ok 13.8 s seed 1103: boxes [[25], [17], [13]], 28 fields, newrad Some(1.0), 2 cards, blocks Some(13), assign 0, pieces None, order None, Z4c eps 0.1, 2 steps
+ok 7.4 s seed 1104: boxes [[21], [17], [9]], 22 fields, newrad None, 3 cards, blocks None, assign 2, pieces Some(false), order None, Z4c eps 0.4, 3 steps -
+ok 23.1 s seed 1105: boxes [[17], [9]], 28 fields, newrad None, 7 cards, blocks None, assign 3, pieces Some(true), order None, Bssn eps 0.4, 1 steps resumed on 3
+ok 22.1 s seed 1106: boxes [[25], [17, 9, 9]], 28 fields, newrad None, 2 cards, blocks Some(16), assign 2, pieces None, order None, Z4c eps 0.1, 3 steps regrid
+ok 41.3 s seed 1107: boxes [[25], [13]], 30 fields, newrad Some(1.0), 1 cards, blocks Some(8), assign 1, pieces None, order Some(9036760228603822), Z4c eps 0.4, 3 steps regrid resumed on 3
+ok 33.6 s seed 1108: boxes [[17], [9]], 30 fields, newrad Some(1.0), 7 cards, blocks Some(25), assign 0, pieces Some(true), order Some(43380475044759516), Bssn eps 0.1, 2 steps resumed on 6 regrid
+ok 3.1 s seed 1109: boxes [[17], [17]], 22 fields, newrad Some(1.0), 1 cards, blocks Some(16), assign 3, pieces Some(false), order Some(36419084010621641), Z4c eps 0.4, 1 steps
+ok 32.0 s seed 1110: boxes [[25], [17, 9], [9]], 30 fields, newrad Some(1.0), 7 cards, blocks Some(25), assign 1, pieces Some(true), order Some(47783630077680893), Z4c eps 0, 1 steps resumed on 6
+ok 9.2 s seed 1111: boxes [[19]], 22 fields, newrad Some(1.0), 6 cards, blocks Some(8), assign 3, pieces Some(false), order Some(15750277065060655), Z4c eps 0.4, 1 steps
+ok 8.2 s seed 1112: boxes [[25], [17, 9, 9, 9], [9]], 22 fields, newrad Some(1.0), 4 cards, blocks Some(21), assign 1, pieces Some(true), order None, Bssn eps 0, 3 steps -
+ok 9.0 s seed 1113: boxes [[17], [9]], 22 fields, newrad Some(1.0), 6 cards, blocks Some(26), assign 3, pieces None, order Some(63851518692341720), Z4cc eps 0.4, 1 steps
+ok 23.5 s seed 1114: boxes [[21], [17], [9]], 22 fields, newrad Some(1.0), 4 cards, blocks Some(25), assign 1, pieces Some(true), order Some(12845700262923196), Z4c eps 0.1, 3 steps resumed on 1 resumed on 8
+ok 16.4 s seed 1115: boxes [[25], [9, 13]], 22 fields, newrad Some(1.0), 3 cards, blocks Some(21), assign 0, pieces Some(true), order Some(10317658766990864), Bssn eps 0, 2 steps move resumed on 7
+ok 9.5 s seed 1116: boxes [[17], [9]], 22 fields, newrad None, 8 cards, blocks Some(16), assign 3, pieces Some(true), order Some(39990741725705584), Z4cc eps 0.1, 1 steps regrid
+ok 9.6 s seed 1117: boxes [[21], [9]], 22 fields, newrad Some(1.0), 8 cards, blocks None, assign 2, pieces None, order Some(7118353755119361), Bssn eps 0.1, 1 steps
+ok 9.4 s seed 1118: boxes [[15]], 22 fields, newrad None, 1 cards, blocks Some(16), assign 2, pieces None, order Some(48483502555751692), Bssn eps 0.1, 1 steps resumed on 7
+ok 8.5 s seed 1119: boxes [[12]], 22 fields, newrad None, 7 cards, blocks Some(22), assign 1, pieces None, order Some(9280655966269484), Z4c eps 0.1, 2 steps
+ok 7.7 s seed 1120: boxes [[17], [9]], 22 fields, newrad Some(1.0), 7 cards, blocks Some(9), assign 2, pieces Some(true), order None, Z4cc eps 0.1, 2 steps move
+ok 3.6 s seed 1121: boxes [[12]], 28 fields, newrad None, 3 cards, blocks Some(22), assign 1, pieces Some(true), order None, Bssn eps 0.4, 3 steps
+ok 5.0 s seed 1122: boxes [[17], [9]], 30 fields, newrad Some(1.0), 5 cards, blocks Some(21), assign 0, pieces Some(true), order None, Z4c eps 0.4, 1 steps
+ok 4.8 s seed 1123: boxes [[17], [17], [13]], 30 fields, newrad Some(1.0), 3 cards, blocks Some(8), assign 4, pieces Some(true), order Some(1596587781855515), Z4c eps 0.1, 2 steps regrid
+ok 8.3 s seed 1124: boxes [[10]], 30 fields, newrad None, 8 cards, blocks Some(16), assign 2, pieces None, order None, Z4cc eps 0.4, 3 steps resumed on 2
+ok 2.0 s seed 1125: boxes [[17], [9]], 22 fields, newrad Some(1.0), 2 cards, blocks Some(23), assign 0, pieces Some(false), order Some(26520082356945850), Ccz4 eps 0, 3 steps regrid
+ok 4.0 s seed 1126: boxes [[17], [9]], 30 fields, newrad None, 5 cards, blocks Some(12), assign 4, pieces Some(false), order Some(20937903396451290), Ccz4 eps 0.1, 1 steps move
+ok 1.5 s seed 1127: boxes [[21], [9, 9]], 22 fields, newrad Some(1.0), 2 cards, blocks Some(10), assign 3, pieces Some(true), order Some(56989322753053362), Ccz4 eps 0.1, 1 steps
+ok 5.2 s seed 1128: boxes [[25], [13], [9]], 30 fields, newrad Some(1.0), 4 cards, blocks Some(26), assign 1, pieces Some(false), order Some(43531560940676035), Bssn eps 0, 1 steps
+ok 12.5 s seed 1129: boxes [[25], [9, 9]], 22 fields, newrad Some(1.0), 1 cards, blocks Some(10), assign 1, pieces None, order None, Z4cc eps 0.4, 3 steps resumed on 8
+ok 5.9 s seed 1130: boxes [[25], [13, 9, 9, 9], [9]], 22 fields, newrad Some(1.0), 2 cards, blocks Some(8), assign 2, pieces Some(true), order Some(6425559887240596), Z4c eps 0.4, 2 steps
+ok 3.8 s seed 1131: boxes [[9]], 22 fields, newrad None, 3 cards, blocks Some(18), assign 4, pieces Some(true), order Some(32361770720116135), Ccz4 eps 0, 3 steps
+ok 1.4 s seed 1132: boxes [[17], [9]], 22 fields, newrad None, 1 cards, blocks None, assign 3, pieces None, order None, Z4cc eps 0.4, 1 steps
+ok 9.3 s seed 1133: boxes [[17], [9]], 22 fields, newrad None, 2 cards, blocks None, assign 3, pieces Some(true), order Some(12255999411959966), Bssn eps 0.1, 2 steps regrid resumed on 5
+ok 2.3 s seed 1134: boxes [[21]], 30 fields, newrad None, 2 cards, blocks Some(21), assign 4, pieces Some(true), order Some(26385264837123496), Ccz4 eps 0.4, 2 steps
+ok 6.6 s seed 1135: boxes [[17], [17], [9]], 22 fields, newrad None, 6 cards, blocks Some(26), assign 4, pieces Some(true), order Some(20329853440027449), Z4c eps 0.1, 2 steps
+ok 24.6 s seed 1136: boxes [[17], [17], [9]], 30 fields, newrad None, 1 cards, blocks Some(24), assign 2, pieces Some(true), order Some(42839149616099342), Z4c eps 0.4, 2 steps resumed on 8 resumed on 7
+ok 6.6 s seed 1137: boxes [[17], [17], [17], [9]], 22 fields, newrad Some(1.0), 8 cards, blocks Some(19), assign 3, pieces None, order Some(59814213453677422), Ccz4 eps 0, 1 steps move
+ok 2.6 s seed 1138: boxes [[10]], 28 fields, newrad Some(1.0), 3 cards, blocks Some(9), assign 4, pieces Some(false), order Some(22914587438866211), Bssn eps 0, 1 steps
+ok 5.1 s seed 1139: boxes [[19]], 22 fields, newrad Some(1.0), 4 cards, blocks Some(20), assign 3, pieces Some(true), order Some(22216915026868939), Z4c eps 0, 2 steps
+ok 10.6 s seed 1140: boxes [[25], [9]], 22 fields, newrad Some(1.0), 1 cards, blocks Some(11), assign 3, pieces Some(true), order Some(3058668321644335), Z4c eps 0, 2 steps regrid resumed on 3
+ok 8.2 s seed 1141: boxes [[17], [9]], 22 fields, newrad None, 6 cards, blocks None, assign 1, pieces Some(true), order None, Z4c eps 0.1, 2 steps move resumed on 6
+ok 2.5 s seed 1142: boxes [[25], [9]], 22 fields, newrad Some(1.0), 2 cards, blocks Some(24), assign 4, pieces None, order None, Z4c eps 0.4, 1 steps resumed on 1
+ok 15.4 s seed 1143: boxes [[17], [13], [9]], 28 fields, newrad Some(1.0), 3 cards, blocks None, assign 0, pieces Some(true), order None, Z4cc eps 0.4, 3 steps resumed on 1 resumed on 6
+ok 10.7 s seed 1144: boxes [[17], [13], [9]], 28 fields, newrad Some(1.0), 7 cards, blocks Some(8), assign 0, pieces None, order Some(11306481610563991), Ccz4 eps 0, 1 steps
+ok 20.8 s seed 1145: boxes [[25], [9, 17]], 28 fields, newrad Some(1.0), 8 cards, blocks None, assign 2, pieces Some(false), order Some(17318198475327660), Z4c eps 0, 3 steps regrid -
+ok 19.5 s seed 1146: boxes [[25], [17]], 30 fields, newrad None, 7 cards, blocks Some(12), assign 4, pieces Some(true), order None, Ccz4 eps 0.4, 1 steps resumed on 5
+ok 5.7 s seed 1147: boxes [[21], [9, 9]], 28 fields, newrad Some(1.0), 3 cards, blocks None, assign 4, pieces Some(true), order Some(54549851363352024), Z4cc eps 0.4, 2 steps move
+ok 12.4 s seed 1148: boxes [[25], [9, 9]], 22 fields, newrad Some(1.0), 7 cards, blocks Some(13), assign 3, pieces Some(true), order None, Z4c eps 0, 2 steps resumed on 2
+ok 1.3 s seed 1149: boxes [[8]], 22 fields, newrad Some(1.0), 1 cards, blocks Some(17), assign 0, pieces Some(false), order Some(27110703937066146), Z4c eps 0.4, 3 steps
+ok 10.6 s seed 1150: boxes [[17], [13], [9]], 30 fields, newrad None, 7 cards, blocks Some(9), assign 4, pieces None, order Some(35012987445751645), Z4c eps 0.4, 1 steps
+ok 12.2 s seed 1151: boxes [[17], [9]], 22 fields, newrad None, 6 cards, blocks Some(8), assign 1, pieces Some(false), order Some(11083313021910677), Z4c eps 0, 2 steps move resumed on 4
+ok 6.2 s seed 1152: boxes [[21], [13, 9], [9]], 22 fields, newrad Some(1.0), 1 cards, blocks Some(24), assign 4, pieces Some(true), order None, Z4c eps 0.4, 2 steps resumed on 3 regrid
+ok 11.5 s seed 1153: boxes [[21], [13], [9]], 30 fields, newrad None, 8 cards, blocks Some(20), assign 4, pieces Some(false), order Some(58321972188520711), Z4cc eps 0.4, 2 steps
+ok 1.8 s seed 1154: boxes [[21], [9]], 22 fields, newrad Some(1.0), 1 cards, blocks None, assign 1, pieces Some(true), order None, Z4c eps 0, 2 steps move
+ok 15.0 s seed 1155: boxes [[17], [13], [9]], 22 fields, newrad Some(1.0), 7 cards, blocks Some(14), assign 0, pieces Some(false), order Some(6274615584630733), Z4c eps 0.1, 3 steps resumed on 8
+ok 1.2 s seed 1156: boxes [[21], [9]], 22 fields, newrad None, 1 cards, blocks Some(13), assign 1, pieces Some(true), order Some(18598826748996654), Bssn eps 0, 1 steps
+ok 6.0 s seed 1157: boxes [[17], [13], [9]], 22 fields, newrad None, 5 cards, blocks Some(18), assign 2, pieces None, order None, Ccz4 eps 0.1, 3 steps
+ok 10.5 s seed 1158: boxes [[25], [17, 9], [9]], 28 fields, newrad Some(1.0), 5 cards, blocks Some(14), assign 4, pieces Some(true), order Some(5557740421516989), Z4c eps 0, 3 steps regrid
+ok 2.0 s seed 1159: boxes [[8]], 22 fields, newrad None, 2 cards, blocks Some(23), assign 4, pieces Some(true), order Some(8548748844673247), Bssn eps 0, 3 steps
+ok 6.9 s seed 1160: boxes [[25], [17, 9], [13]], 22 fields, newrad Some(1.0), 6 cards, blocks Some(21), assign 2, pieces Some(true), order None, Bssn eps 0.1, 1 steps
+ok 8.7 s seed 1161: boxes [[17], [13]], 22 fields, newrad Some(1.0), 7 cards, blocks Some(26), assign 3, pieces Some(false), order Some(24878991833120775), Z4c eps 0, 1 steps resumed on 2
+ok 7.1 s seed 1162: boxes [[17], [9]], 22 fields, newrad None, 7 cards, blocks None, assign 4, pieces Some(true), order Some(17567481238834696), Ccz4 eps 0, 3 steps
+ok 6.7 s seed 1163: boxes [[17], [13]], 30 fields, newrad None, 4 cards, blocks Some(16), assign 1, pieces Some(false), order Some(54417626315792267), Z4c eps 0.1, 3 steps resumed on 4 move
+ok 5.1 s seed 1164: boxes [[12]], 22 fields, newrad Some(1.0), 2 cards, blocks Some(21), assign 1, pieces None, order Some(8582797744795259), Z4c eps 0.4, 2 steps resumed on 1 resumed on 8
+ok 1.5 s seed 1165: boxes [[17], [9]], 22 fields, newrad Some(1.0), 2 cards, blocks Some(8), assign 3, pieces Some(true), order Some(28059416168835472), Bssn eps 0.1, 2 steps regrid
+ok 2.3 s seed 1166: boxes [[17], [9]], 22 fields, newrad Some(1.0), 4 cards, blocks Some(21), assign 0, pieces None, order Some(19248218783846163), Z4c eps 0.1, 2 steps
+ok 3.0 s seed 1167: boxes [[23]], 22 fields, newrad Some(1.0), 5 cards, blocks Some(21), assign 4, pieces Some(true), order Some(26939178861045757), Ccz4 eps 0.1, 3 steps
+ok 5.3 s seed 1168: boxes [[25], [9, 9, 9, 9]], 30 fields, newrad None, 6 cards, blocks Some(21), assign 4, pieces Some(true), order None, Z4c eps 0, 2 steps move
+ok 1.5 s seed 1169: boxes [[21], [9, 9, 9]], 30 fields, newrad Some(1.0), 1 cards, blocks Some(8), assign 0, pieces Some(false), order None, Z4cc eps 0.4, 2 steps
+ok 6.6 s seed 1170: boxes [[17], [9]], 22 fields, newrad Some(1.0), 6 cards, blocks None, assign 2, pieces Some(true), order None, Z4c eps 0.1, 2 steps resumed on 7
+ok 4.5 s seed 1171: boxes [[17], [9]], 22 fields, newrad Some(1.0), 6 cards, blocks None, assign 1, pieces Some(true), order None, Ccz4 eps 0, 3 steps move
+ok 2.4 s seed 1172: boxes [[10]], 22 fields, newrad Some(1.0), 3 cards, blocks Some(8), assign 1, pieces None, order None, Bssn eps 0.4, 3 steps
+173 cases equal, 0 blew up, 0 with an error, 2401 s

@@ -1,0 +1,8 @@
+metric at the cells (mean of 8): 0.439 us of one core per cell
+rhs MC-HLLE: 0.610 us of one core per cell
+rhs WENO-Z-HLLC-positivity: 1.399 us of one core per cell
+update_primitives: 0.153 us of one core per cell
+stress-energy at the points: 0.081 us of one core per cell
+Fluid3d::rhs MC-HLLE: 0.788 us of one core per cell
+metric at the cells, 4th order: 0.814 us of one core per cell
+metric at the faces, 4th order: 0.941 us of one core per cell

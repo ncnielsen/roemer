@@ -1,0 +1,19 @@
+format = 3
+[grid]
+spacing = 0.4
+points = 25
+levels = 2
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.1, 0.1, 0.1]
+[evolution]
+t_end = 0.4
+damping = { kappa1 = 0.05 }
+[[observe]]
+kind = "constraints"
+every = 0.1
+[[observe]]
+kind = "track"
+every = 0.1

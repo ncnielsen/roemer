@@ -1,0 +1,64 @@
+##### nan
+verify_matter (largest difference, largest value): right device functions (0.0, 4.0150587291644255); device function that returns NaN for one field (0.0, 4.0150587291644255)
+##### need density
+tree, cpu: stopped before step 5 and resumed: ended
+tree, gpu: stopped before step 5 and resumed: ERROR t = 1.5: box (0, 0): con2prim failed inside the matter in box (0, 0), first at (-6.750, -2.250, -0.750): D = 1.9756e-4, tau = 1.8057e-5 (densitized; sqrt(gamma) = 1.8837), lapse 0.7791
+== tree, needs() = density: per step: s, D, |S_x|, spacetime (processor | card)
+  every_step s = 0 | 0: D 3.788935319758e0 same, S 1.387822e0 same, Z 4.234859744096e4 same
+  every_step s = 1 | 1: D 3.787587942569e0 same, S 1.386982e0 +8.4e-4, Z 4.339327500310e4 -1.0e3
+  every_step s = 2 | 2: D 3.792175424824e0 same, S 1.389718e0 -1.9e-3, Z 4.386848475640e4 -1.5e3
+  every_step s = 3 | 3: D 3.795730596290e0 same, S 1.392934e0 -5.1e-3, Z 4.407376945375e4 -1.7e3
+  every_step s = 4 | 4: D 3.798541326257e0 same, S 1.396686e0 -8.9e-3, Z 4.415311708140e4 -1.8e3
+  every_step s = 5 | 5: D 3.800931475235e0 same, S 1.401125e0 -1.3e-2, Z 4.417439482891e4 -1.8e3
+  every_step s = 6 | 6: D 3.802974208552e0 same, S 1.406165e0 -1.8e-2, Z 4.416962603345e4 -1.8e3
+  observed t = 0 | 0: D same, S same, Z same
+  observed t = 1.125 | 1.125: D same, S -5.1e-3, Z -1.7e3
+  observed t = 2.25 | 2.25: D same, S -1.8e-2, Z -1.8e3
+one level, cpu: stopped before step 5 and resumed: ended
+one level, gpu: stopped before step 5 and resumed: ended
+== one level, needs() = density: per step: s, D, |S_x|, spacetime (processor | card)
+  every_step s = 0 | 0: D 1.505470633893e0 same, S 0.000000e0 same, Z 4.269983549453e4 same
+  every_step s = 1 | 1: D 1.505460416094e0 +1.0e-5, S 1.004336e-4 -1.0e-4, Z 4.269753088461e4 +2.3e0
+  every_step s = 2 | 2: D 1.505451217398e0 +1.9e-5, S 1.967836e-4 -2.0e-4, Z 4.269497374515e4 +4.9e0
+  every_step s = 3 | 3: D 1.505442491527e0 same, S 2.891171e-4 same, Z 4.269207435247e4 same
+  every_step s = 4 | 4: D 1.505434037887e0 +8.5e-6, S 3.775458e-4 -8.8e-5, Z 4.268878715695e4 +3.3e0
+  every_step s = 5 | 5: D 1.505425800637e0 +1.7e-5, S 4.622346e-4 -1.7e-4, Z 4.268509848235e4 +7.0e0
+  every_step s = 6 | 6: D 1.505417754802e0 same, S 5.437865e-4 same, Z 4.268101757157e4 same
+  observed t = 0 | 0: D same, S same, Z same
+  observed t = 0.75 | 0.75: D same, S same, Z same
+  observed t = 1.5 | 1.5: D same, S same, Z same
+##### merge-vacuum
+vacuum tree, old boxes freed first: false; foretold ["at the start: 204.1 MB", "once the boxes have merged, at most: 330.6 MB"]
+  held at the start 204.1 MB; at the merge at x = 2.2 (level 3: [21, 21] into [41]) up to 265.3 MB; after it 245.6 MB
+vacuum tree, old boxes freed first: true; foretold ["at the start: 204.1 MB", "once the boxes have merged, at most: 330.6 MB"]
+  held at the start 204.1 MB; at the merge at x = 2.2 (level 3: [21, 21] into [41]) up to 221.3 MB; after it 245.6 MB
+##### merge-star
+
+thread 'main' (27152) panicked at src/main.rs:153:30:
+called `Result::unwrap()` on an `Err` value: RunFile { message: "[grid.chains] common_points applies to from ≥ 2 (the last single box above the chains; with from = 1 that is level 1: use [grid] points)" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+##### full
+full_free: limit 0.0 MB, freed first false: peak 215.1 MB: ended
+    log: x: evolving on the GPU
+    log: x: time per phase: evolution: 118.6 s (92.6%); checkpoints: 4.2 s (3.3%); observer constraints: 4.2 s (3.2%); regridding: 0.4 s (0.3%); download: 0.3 s (0.3%); tracking and moving boxes: 0.0 s (0.0%); other: 0.3 s (0.2%)
+    files: ["checkpoints", "x.h5"]
+full_free_first: limit 0.0 MB, freed first true: peak 215.1 MB: ended
+    log: x: evolving on the GPU
+    log: x: time per phase: evolution: 64.0 s (91.1%); checkpoints: 2.9 s (4.2%); observer constraints: 2.6 s (3.7%); regridding: 0.3 s (0.4%); download: 0.2 s (0.3%); tracking and moving boxes: 0.0 s (0.0%); other: 0.3 s (0.4%)
+    files: ["checkpoints", "x.h5"]
+peak with old and new boxes together 215.1 MB, with the old ones freed first 215.1 MB; rows equal: true
+full_limit: limit 215.1 MB, freed first false: peak 215.1 MB: ended
+    log: x: evolving on the GPU
+    log: x: time per phase: evolution: 49.4 s (91.2%); checkpoints: 2.4 s (4.5%); observer constraints: 1.9 s (3.5%); regridding: 0.2 s (0.3%); download: 0.1 s (0.2%); tracking and moving boxes: 0.0 s (0.0%); other: 0.2 s (0.3%)
+    files: ["checkpoints", "x.h5"]
+    result = Some("completed to t = 1")
+full_limit: limit 215.1 MB, freed first false: peak 147.6 MB: ended
+    log: x: resuming at step 8 (t = 1)
+    log: x: evolving on the GPU
+    files: ["checkpoints", "x.h5"]
+    started again: result = Some("completed to t = 1")
+full_limit: limit 215.1 MB, freed first true: peak 147.6 MB: ended
+    log: x: resuming at step 8 (t = 1)
+    log: x: evolving on the GPU
+    files: ["checkpoints", "x.h5"]
+    started again, old boxes freed first: result = Some("completed to t = 1"); rows equal to the free run's: true

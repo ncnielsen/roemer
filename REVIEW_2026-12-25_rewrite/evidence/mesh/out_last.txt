@@ -1,0 +1,10 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 11.34s
+adaptive run file, 6 levels of 41 points, h0 = 2, holes at +-10.03: roemer check says Ok(())
+  built: finest level at the holes 5 and 5 of 5; boxes per level [1, 1, 2, 2, 2, 2]
+adaptive run file, 7 levels of 41 points, h0 = 2, holes at +-10.03: roemer check says Ok(())
+  built: finest level at the holes 6 and 6 of 6; boxes per level [1, 1, 2, 2, 2, 2, 2]
+adaptive run file, 8 levels of 41 points, h0 = 2, holes at +-10.03: roemer check says Ok(())
+  built: finest level at the holes 6 and 6 of 7; boxes per level [1, 1, 1, 3, 3, 3, 3, 1]
+adaptive run file, 7 levels of 41 points, h0 = 2, holes at +-5.03: roemer check says Ok(())
+  built: finest level at the holes 6 and 6 of 6; boxes per level [1, 1, 1, 2, 2, 2, 2]
+pulse_through_the_interface_converges, as it is: 1.59e-4 -> 6.52e-6, order 4.60: the test passes

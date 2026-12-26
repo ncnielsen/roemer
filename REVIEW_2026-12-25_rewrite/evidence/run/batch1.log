@@ -1,0 +1,125 @@
+## speed
+128 MB: write_to a sink 132 MB/s, save (with fsync) 111 MB/s, load 128 MB/s
+128 MB: write_to a sink 159 MB/s, save (with fsync) 109 MB/s, load 128 MB/s
+128 MB: write_to a sink 152 MB/s, save (with fsync) 111 MB/s, load 122 MB/s
+## sched
+every 0.1 dt 0.05 steps 400000: Ok(Completed), 200001 rows (a whole schedule has 200001), 2 odd intervals, first Some((50942, 5094.200000000001, 5094.35)), last Some((192063, 19206.350000000002, 19206.4)); 0.14 s, memory 4 -> 18 MB
+every 0.3 dt 0.1 steps 300000: Ok(Completed), 100001 rows (a whole schedule has 100001), 2 odd intervals, first Some((13529, 4058.7000000000003, 4059.1000000000004)), last Some((30748, 9224.5, 9224.7)); 0.08 s, memory 4 -> 11 MB
+## kill -9
+Ok(())
+Ok(())
+round 1: 3 kills, 0 of them left a .tmp; equal;; left behind: <SCRATCH>/areas/run/out/kk: checkpoints r.h5  <SCRATCH>/areas/run/out/kk/checkpoints: 
+Ok(())
+round 2: 2 kills, 0 of them left a .tmp; equal;; left behind: <SCRATCH>/areas/run/out/kk: checkpoints r.h5  <SCRATCH>/areas/run/out/kk/checkpoints: 
+Ok(())
+round 3: 4 kills, 1 of them left a .tmp; equal;; left behind: <SCRATCH>/areas/run/out/kk: checkpoints r.h5  <SCRATCH>/areas/run/out/kk/checkpoints: 
+Ok(())
+round 4: 1 kills, 0 of them left a .tmp; equal;; left behind: <SCRATCH>/areas/run/out/kk: checkpoints r.h5  <SCRATCH>/areas/run/out/kk/checkpoints: 
+Ok(())
+round 5: 3 kills, 2 of them left a .tmp; equal;; left behind: <SCRATCH>/areas/run/out/kk: checkpoints r.h5  <SCRATCH>/areas/run/out/kk/checkpoints: 
+Ok(())
+round 6: 2 kills, 0 of them left a .tmp; equal;; left behind: <SCRATCH>/areas/run/out/kk: checkpoints r.h5  <SCRATCH>/areas/run/out/kk/checkpoints: 
+## stopped twice
+Ok(())
+Ok(())
+Ok(())
+equal
+## damaged checkpoint
+Ok(())
+-rw-r--r-- 1 root root 391439 Dec 25 12:53 r.ckpt
+-rw-r--r-- 1 root root 391415 Dec 25 12:53 r.ckpt.prev
+391439 bytes: {
+    "cut short: read from Previous": 1400,
+    "four bytes added: read from Previous": 1,
+    "one bit flipped: error checkpoint refused: <SCRATCH>/": 13,
+    "one bit flipped: read from Previous": 1387,
+    "whole: read from Current": 1,
+}
+| checkpoint damaged (<SCRATCH>/areas/run/out/da/checkpoints/r.ckpt: section `tree.fields`: checksum mismatch); falling back to <SCRATCH>/areas/run/out/da/checkpoints/r.ckpt.prev
+| r: resuming at step 8 (t = 1)
+Ok(())
+equal
+-- the damaged file after the next checkpoint
+Ok(())
+## disk full in a checkpoint
+| == r: completed in 1 s, <SCRATCH>/areas/run/out/full/r.h5
+Ok(())
+<SCRATCH>/areas/run/out/full:
+drwxrwxrwt  3 root root   80 Dec 25 12:53 .
+drwxr-xr-x 10 root root 4096 Dec 25 12:53 ..
+drwxr-xr-x  2 root root   40 Dec 25 12:53 checkpoints
+-rw-r--r--  1 root root 2504 Dec 25 12:53 r.h5
+
+<SCRATCH>/areas/run/out/full/checkpoints:
+drwxr-xr-x 2 root root 40 Dec 25 12:53 .
+drwxrwxrwt 3 root root 80 Dec 25 12:53 ..
+tmpfs               1300     4      1296   1% <SCRATCH>/areas/run/out/full
+Ok(())
+equal
+## disk full at the final write
+checkpoint 391553 bytes
+Ok(())
+tmpfs              20480 20480         0 100% <SCRATCH>/areas/run/out/full
+| r: time per phase: evolution: 0.6 s (92.7%); observer constraints: 0.0 s (7.1%); tracking and moving boxes: 0.0 s (0.0%); other: 0.0 s (0.2%)
+Err("<SCRATCH>/areas/run/out/full/r.h5.tmp: No space left on device (os error 28); and the output could not be written: <SCRATCH>/areas/run/out/full/r.h5.tmp: No space left on device (os error 28)")
+<SCRATCH>/areas/run/out/full:
+drwxrwxrwt  3 root root      120 Dec 25 12:53 .
+drwxr-xr-x 10 root root     4096 Dec 25 12:53 ..
+drwxr-xr-x  2 root root       80 Dec 25 12:53 checkpoints
+-rw-r--r--  1 root root 20180992 Dec 25 12:53 filler
+-rw-r--r--  1 root root     2216 Dec 25 12:53 r.h5
+-rw-r--r--  1 root root        0 Dec 25 12:53 r.h5.tmp
+
+<SCRATCH>/areas/run/out/full/checkpoints:
+drwxr-xr-x 2 root root     80 Dec 25 12:53 .
+drwxrwxrwt 3 root root    120 Dec 25 12:53 ..
+-rw-r--r-- 1 root root 391439 Dec 25 12:53 r.ckpt
+-rw-r--r-- 1 root root 391415 Dec 25 12:53 r.ckpt.prev
+| r: resuming at step 9 (t = 1.125)
+Ok(())
+equal
+## read-only folder
+Err("<SCRATCH>/areas/run/out/full/checkpoints: Read-only file system (os error 30)")
+
+real	0m0.005s
+user	0m0.004s
+sys	0m0.000s
+## two processes at once
+Err("checkpoint: No such file or directory (os error 2)")
+Ok(())
+equal
+
+Err("checkpoint: No such file or directory (os error 2)")
+Ok(())
+equal
+
+Ok(())
+Err("checkpoint: No such file or directory (os error 2)")
+equal
+
+## GH
+-- gh_linear_wave
+straight: 0.1 s, series []
+k=1: no kept checkpoint to compare
+k=2: no kept checkpoint to compare
+k=3: no kept checkpoint to compare
+-- gh_gauge_wave
+straight: 0.2 s, series []
+k=1: no kept checkpoint to compare
+k=2: no kept checkpoint to compare
+k=3: no kept checkpoint to compare
+-- gh_flat
+straight: 0.2 s, series []
+k=1: no kept checkpoint to compare
+k=2: no kept checkpoint to compare
+k=3: no kept checkpoint to compare
+same: ACCEPTED, against the straight run of the first file: equal
+comment added: ACCEPTED, against the straight run of the first file: equal
+blank line: ACCEPTED, against the straight run of the first file: equal
+0.1 written 0.10: ACCEPTED, against the straight run of the first file: equal
+amplitude: refused: <SCRATCH>/areas/run/out/ghm/m/checkpoints/r.ckpt: a checkpoint of another run file (remove it to start again)
+courant: refused: <SCRATCH>/areas/run/out/ghm/m/checkpoints/r.ckpt: a checkpoint of another run file (remove it to start again)
+t_end: refused: <SCRATCH>/areas/run/out/ghm/m/checkpoints/r.ckpt: a checkpoint of another run file (remove it to start again)
+points: refused: <SCRATCH>/areas/run/out/ghm/m/checkpoints/r.ckpt: a checkpoint of another run file (remove it to start again)
+device cpu written out: ACCEPTED, against the straight run of the first file: equal
+DONE

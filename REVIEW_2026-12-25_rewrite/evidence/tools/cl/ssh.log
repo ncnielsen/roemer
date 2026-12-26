@@ -1,0 +1,22 @@
+-o BatchMode=yes hostx mkdir\ -p\ .tls-s/jobs/f1\ \&\&\ tar\ -x\ -C\ .tls-s/jobs/f1 
+-o BatchMode=yes -o ConnectTimeout=15 hostx bash -s 
+-o BatchMode=yes -o ConnectTimeout=15 hostx bash -s 
+-o BatchMode=yes hostx tar\ -c\ -C\ .tls-s/jobs/f1\ . 
+-o BatchMode=yes hostx mkdir\ -p\ .tls-s/jobs/twice\ \&\&\ tar\ -x\ -C\ .tls-s/jobs/twice 
+-o BatchMode=yes -o ConnectTimeout=15 hostx bash -s 
+-o BatchMode=yes hostx mkdir\ -p\ .tls-s/jobs/twice\ \&\&\ tar\ -x\ -C\ .tls-s/jobs/twice 
+-o BatchMode=yes -o ConnectTimeout=15 hostx bash -s 
+-o BatchMode=yes -o ConnectTimeout=15 hostx bash -s 
+-o BatchMode=yes -o ConnectTimeout=15 hostx bash -s 
+-o BatchMode=yes -o ConnectTimeout=15 hostx bash -s 
+-o BatchMode=yes -o ConnectTimeout=15 hostx bash -s 
+-o BatchMode=yes -o ConnectTimeout=15 hostx bash -s 
+-o BatchMode=yes hostx tar\ -c\ -C\ .tls-s/jobs/twice\ . 
+-o BatchMode=yes hostx mkdir\ -p\ .tls-s/jobs/c1\ \&\&\ tar\ -x\ -C\ .tls-s/jobs/c1 
+-o BatchMode=yes -o ConnectTimeout=15 hostx bash -s 
+-o BatchMode=yes hostx mkdir\ -p\ .tls-s/jobs/c2\ \&\&\ tar\ -x\ -C\ .tls-s/jobs/c2 
+-o BatchMode=yes -o ConnectTimeout=15 hostx bash -s 
+-o BatchMode=yes -o ConnectTimeout=15 hostx bash -s 
+-o BatchMode=yes hostx tar\ -c\ -C\ .tls-s/jobs/c1\ . 
+-o BatchMode=yes -o ConnectTimeout=15 hostx bash -s 
+-o BatchMode=yes hostx tar\ -c\ -C\ .tls-s/jobs/c2\ . 

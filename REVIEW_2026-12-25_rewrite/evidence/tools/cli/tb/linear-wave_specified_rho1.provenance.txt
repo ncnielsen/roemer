@@ -1,0 +1,5 @@
+roemer 0.15.0 (git da0f3d72b4c7)
+testbed linear-wave
+rho 1 (nx = 50, dx = 1/50), dt = 0.25 dx, ko 0.3, kappa1 0, gauge specified, scheme Z4c
+t_end 1, output every 1
+result: completed to t = 1, 0 s

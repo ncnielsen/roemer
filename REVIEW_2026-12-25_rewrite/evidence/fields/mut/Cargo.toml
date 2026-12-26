@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = ["solver"]
+default-members = ["solver"]
+
+[workspace.package]
+version = "0.15.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+authors = ["Niels Christian Nielsen"]
+repository = "<REPO URL>"
+homepage = "https://numericalsolution.com"
+rust-version = "1.88"
+keywords = ["roemer", "numerical-relativity", "general-relativity", "einstein", "gpu"]
+categories = ["science", "simulation", "mathematics"]
+
+[profile.release]
+lto = false
+codegen-units = 16
+opt-level = 3
+debug = 1
+
+[profile.dev]
+lto = "fat"

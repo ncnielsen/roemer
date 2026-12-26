@@ -1,0 +1,16 @@
+format = 2
+[grid]
+spacing = 0.25
+points = 33
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [1.1, 0.35, -1.85]
+[evolution]
+t_end = 0.1
+[[observe]]
+kind = "fields"
+every = 0.1
+fields = ["chi", "alpha", "beta"]
+precision = "single"

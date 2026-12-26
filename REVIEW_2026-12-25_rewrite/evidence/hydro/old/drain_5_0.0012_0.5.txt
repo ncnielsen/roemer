@@ -1,0 +1,7 @@
+offset 0.0012, h 0.5, HYD_MUT 5: star M 1.4025; rest mass of the initial data 1.508778, after the first recovery 1.508778 (+8.41e-9)
+  t   5.00: rest mass -9.417e-5, of it by tau <= 0 +0.000e0 (0 cells); rho_c 1.268930e-3
+  t  10.00: rest mass -1.936e-4, of it by tau <= 0 +0.000e0 (0 cells); rho_c 1.265881e-3
+  t  15.00: rest mass -2.969e-4, of it by tau <= 0 +0.000e0 (0 cells); rho_c 1.263010e-3
+  t  20.00: rest mass -4.125e-4, of it by tau <= 0 +0.000e0 (0 cells); rho_c 1.261313e-3
+  t  25.00: rest mass -5.498e-4, of it by tau <= 0 +0.000e0 (0 cells); rho_c 1.260756e-3
+  budget: floor 6137112 cells (-2.216e-6), outflow 5.475e-4, regrid +0.000e0

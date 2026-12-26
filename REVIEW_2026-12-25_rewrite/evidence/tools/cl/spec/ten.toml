@@ -1,0 +1,6 @@
+name = "n"
+commit = "none"
+requires = "cpu"
+build = ""
+command = "<SCRATCH>/areas/tools/cl/../bin/roemer-b run --out $JOB/out $JOB/flat.toml"
+inputs = ["flat.toml"]

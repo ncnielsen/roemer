@@ -1,0 +1,108 @@
+# star: M 1.400160 R 9.58560 isotropic radius 8.12512
+# own assembly against CellFluid::rhs: largest difference 0.0e0 of the largest rate
+## root mean square over 400 points with 0.6 < r < 6.5 of the force left / weight there; order; ratio to today's way of the same block
+MC     boxes: today                  1.775e-2 6.612e-3 1.828e-3 |  1.42  1.85 | 1.000 1.000 1.000
+MC     boxes: four cells at faces    1.796e-2 6.649e-3 1.837e-3 |  1.43  1.86 | 1.012 1.006 1.004
+MC     boxes: 4th order, faces only  1.851e-2 6.742e-3 1.857e-3 |  1.46  1.86 | 1.043 1.020 1.016
+MC     boxes: 4th order, cells only  1.570e-2 6.283e-3 1.756e-3 |  1.32  1.84 | 0.885 0.950 0.960
+MC     boxes: 4th order, both        1.599e-2 6.327e-3 1.765e-3 |  1.34  1.84 | 0.901 0.957 0.965
+MC     one level: today              1.585e-2 6.307e-3 1.761e-3 |  1.33  1.84 | 1.000 1.000 1.000
+MC     one level: four cells         1.596e-2 6.326e-3 1.765e-3 |  1.34  1.84 | 1.007 1.003 1.002
+MC     exact metric                  1.596e-2 6.326e-3 1.765e-3 |  1.34  1.84 | 1.007 1.003 1.002
+WENO-Z boxes: today                  5.682e-3 1.417e-3 3.540e-4 |  2.00  2.00 | 1.000 1.000 1.000
+WENO-Z boxes: four cells at faces    5.983e-3 1.492e-3 3.729e-4 |  2.00  2.00 | 1.053 1.053 1.053
+WENO-Z boxes: 4th order, faces only  6.964e-3 1.738e-3 4.345e-4 |  2.00  2.00 | 1.226 1.227 1.227
+WENO-Z boxes: 4th order, cells only  1.657e-3 4.345e-4 1.100e-4 |  1.93  1.98 | 0.292 0.307 0.311
+WENO-Z boxes: 4th order, both        4.962e-4 1.293e-4 3.288e-5 |  1.94  1.98 | 0.087 0.091 0.093
+WENO-Z one level: today              9.231e-4 2.291e-4 5.729e-5 |  2.01  2.00 | 1.000 1.000 1.000
+WENO-Z one level: four cells         5.398e-4 1.325e-4 3.309e-5 |  2.03  2.00 | 0.585 0.578 0.578
+WENO-Z exact metric                  5.394e-4 1.324e-4 3.308e-5 |  2.03  2.00 | 0.584 0.578 0.577
+## r = 1: radial residual force / weight (weight = sqrt(g) rho h |d alpha|), mean over 4 directions; order between spacings
+MC     boxes: today                  -2.103e-1 +4.030e-2 +7.746e-3 +1.194e-3 +2.996e-4 |  2.38  2.38  2.70  1.99
+MC     boxes: four cells at faces    -2.050e-1 +4.194e-2 +8.162e-3 +1.299e-3 +3.258e-4 |  2.29  2.36  2.65  1.99
+MC     boxes: 4th order, faces only  -1.939e-1 +4.537e-2 +9.020e-3 +1.513e-3 +3.795e-4 |  2.10  2.33  2.58  2.00
+MC     boxes: 4th order, cells only  -2.628e-1 +2.603e-2 +4.105e-3 +2.792e-4 +7.067e-5 |  3.34  2.66  3.88  1.98
+MC     boxes: 4th order, both        -2.464e-1 +3.110e-2 +5.379e-3 +5.983e-4 +1.505e-4 |  2.99  2.53  3.17  1.99
+MC     one level: today              -2.584e-1 +2.901e-2 +4.934e-3 +4.919e-4 +1.242e-4 |  3.16  2.56  3.33  1.99
+MC     one level: four cells         -2.526e-1 +3.069e-2 +5.353e-3 +5.966e-4 +1.504e-4 |  3.04  2.52  3.17  1.99
+MC     exact metric                  -2.526e-1 +3.069e-2 +5.353e-3 +5.966e-4 +1.504e-4 |  3.04  2.52  3.17  1.99
+WENO-Z boxes: today                  +3.537e-2 +8.384e-3 +2.085e-3 +5.197e-4 +1.298e-4 |  2.08  2.01  2.00  2.00
+WENO-Z boxes: four cells at faces    +4.122e-2 +1.000e-2 +2.500e-3 +6.243e-4 +1.560e-4 |  2.04  2.00  2.00  2.00
+WENO-Z boxes: 4th order, faces only  +5.390e-2 +1.337e-2 +3.355e-3 +8.387e-4 +2.097e-4 |  2.01  1.99  2.00  2.00
+WENO-Z boxes: 4th order, cells only  -1.711e-2 -5.887e-3 -1.556e-3 -3.950e-4 -9.916e-5 |  1.54  1.92  1.98  1.99
+WENO-Z boxes: 4th order, both        +1.413e-3 -9.020e-4 -2.862e-4 -7.606e-5 -1.932e-5 |  0.65  1.66  1.91  1.98
+WENO-Z one level: today              -1.106e-2 -2.969e-3 -7.301e-4 -1.824e-4 -4.561e-5 |  1.90  2.02  2.00  2.00
+WENO-Z one level: four cells         -4.690e-3 -1.313e-3 -3.123e-4 -7.770e-5 -1.942e-5 |  1.84  2.07  2.01  2.00
+WENO-Z exact metric                  -4.657e-3 -1.311e-3 -3.122e-4 -7.769e-5 -1.942e-5 |  1.83  2.07  2.01  2.00
+## r = 2: radial residual force / weight (weight = sqrt(g) rho h |d alpha|), mean over 4 directions; order between spacings
+MC     boxes: today                  +7.818e-2 +1.882e-2 +4.153e-3 +1.050e-3 +2.633e-4 |  2.05  2.18  1.98  2.00
+MC     boxes: four cells at faces    +8.304e-2 +2.012e-2 +4.483e-3 +1.133e-3 +2.840e-4 |  2.05  2.17  1.98  2.00
+MC     boxes: 4th order, faces only  +9.396e-2 +2.292e-2 +5.186e-3 +1.309e-3 +3.281e-4 |  2.04  2.14  1.99  2.00
+MC     boxes: 4th order, cells only  +3.124e-2 +6.248e-3 +9.565e-4 +2.477e-4 +6.246e-5 |  2.32  2.71  1.95  1.99
+MC     boxes: 4th order, both        +4.702e-2 +1.034e-2 +1.990e-3 +5.067e-4 +1.272e-4 |  2.18  2.38  1.97  1.99
+MC     one level: today              +3.718e-2 +8.713e-3 +1.639e-3 +4.225e-4 +1.064e-4 |  2.09  2.41  1.96  1.99
+MC     one level: four cells         +4.238e-2 +1.003e-2 +1.970e-3 +5.054e-4 +1.272e-4 |  2.08  2.35  1.96  1.99
+MC     exact metric                  +4.242e-2 +1.004e-2 +1.970e-3 +5.054e-4 +1.272e-4 |  2.08  2.35  1.96  1.99
+WENO-Z boxes: today                  +2.959e-2 +7.817e-3 +1.947e-3 +4.856e-4 +1.213e-4 |  1.92  2.01  2.00  2.00
+WENO-Z boxes: four cells at faces    +3.434e-2 +9.107e-3 +2.277e-3 +5.685e-4 +1.421e-4 |  1.91  2.00  2.00  2.00
+WENO-Z boxes: 4th order, faces only  +4.494e-2 +1.188e-2 +2.979e-3 +7.445e-4 +1.861e-4 |  1.92  2.00  2.00  2.00
+WENO-Z boxes: 4th order, cells only  -1.735e-2 -4.759e-3 -1.250e-3 -3.168e-4 -7.949e-5 |  1.87  1.93  1.98  1.99
+WENO-Z boxes: 4th order, both        -2.002e-3 -6.906e-4 -2.178e-4 -5.794e-5 -1.471e-5 |  1.54  1.66  1.91  1.98
+WENO-Z one level: today              -1.174e-2 -2.312e-3 -5.684e-4 -1.421e-4 -3.553e-5 |  2.34  2.02  2.00  2.00
+WENO-Z one level: four cells         -6.655e-3 -9.986e-4 -2.373e-4 -5.916e-5 -1.479e-5 |  2.74  2.07  2.00  2.00
+WENO-Z exact metric                  -6.612e-3 -9.960e-4 -2.372e-4 -5.915e-5 -1.479e-5 |  2.73  2.07  2.00  2.00
+## r = 4: radial residual force / weight (weight = sqrt(g) rho h |d alpha|), mean over 4 directions; order between spacings
+MC     boxes: today                  +4.375e-2 +1.065e-2 +2.682e-3 +6.719e-4 +1.680e-4 |  2.04  1.99  2.00  2.00
+MC     boxes: four cells at faces    +4.576e-2 +1.116e-2 +2.811e-3 +7.041e-4 +1.761e-4 |  2.04  1.99  2.00  2.00
+MC     boxes: 4th order, faces only  +5.113e-2 +1.250e-2 +3.147e-3 +7.881e-4 +1.971e-4 |  2.03  1.99  2.00  2.00
+MC     boxes: 4th order, cells only  +1.203e-2 +2.443e-3 +6.145e-4 +1.538e-4 +3.846e-5 |  2.30  1.99  2.00  2.00
+MC     boxes: 4th order, both        +1.941e-2 +4.299e-3 +1.079e-3 +2.700e-4 +6.753e-5 |  2.17  1.99  2.00  2.00
+MC     one level: today              +1.558e-2 +3.671e-3 +9.431e-4 +2.373e-4 +5.943e-5 |  2.09  1.96  1.99  2.00
+MC     one level: four cells         +1.763e-2 +4.186e-3 +1.072e-3 +2.696e-4 +6.750e-5 |  2.07  1.97  1.99  2.00
+MC     exact metric                  +1.767e-2 +4.188e-3 +1.072e-3 +2.696e-4 +6.750e-5 |  2.08  1.97  1.99  2.00
+WENO-Z boxes: today                  +2.548e-2 +6.276e-3 +1.563e-3 +3.903e-4 +9.755e-5 |  2.02  2.01  2.00  2.00
+WENO-Z boxes: four cells at faces    +2.747e-2 +6.788e-3 +1.691e-3 +4.226e-4 +1.056e-4 |  2.02  2.00  2.00  2.00
+WENO-Z boxes: 4th order, faces only  +3.279e-2 +8.128e-3 +2.027e-3 +5.065e-4 +1.266e-4 |  2.01  2.00  2.00  2.00
+WENO-Z boxes: 4th order, cells only  -6.241e-3 -1.928e-3 -5.054e-4 -1.278e-4 -3.203e-5 |  1.69  1.93  1.98  2.00
+WENO-Z boxes: 4th order, both        +1.072e-3 -7.601e-5 -4.086e-5 -1.154e-5 -2.966e-6 |  3.82  0.90  1.82  1.96
+WENO-Z one level: today              -2.738e-3 -7.034e-4 -1.770e-4 -4.426e-5 -1.107e-5 |  1.96  1.99  2.00  2.00
+WENO-Z one level: four cells         -7.089e-4 -1.891e-4 -4.796e-5 -1.198e-5 -2.994e-6 |  1.91  1.98  2.00  2.00
+WENO-Z exact metric                  -6.692e-4 -1.866e-4 -4.780e-5 -1.197e-5 -2.993e-6 |  1.84  1.96  2.00  2.00
+## r = 6: radial residual force / weight (weight = sqrt(g) rho h |d alpha|), mean over 4 directions; order between spacings
+MC     boxes: today                  +2.599e-2 +5.193e-3 +1.263e-3 +3.134e-4 +7.822e-5 |  2.32  2.04  2.01  2.00
+MC     boxes: four cells at faces    +2.616e-2 +5.229e-3 +1.271e-3 +3.156e-4 +7.875e-5 |  2.32  2.04  2.01  2.00
+MC     boxes: 4th order, faces only  +2.774e-2 +5.615e-3 +1.367e-3 +3.396e-4 +8.475e-5 |  2.30  2.04  2.01  2.00
+MC     boxes: 4th order, cells only  +6.577e-3 +2.982e-4 +3.566e-5 +6.453e-6 +1.459e-6 |  4.46  3.06  2.47  2.15
+MC     boxes: 4th order, both        +8.326e-3 +7.207e-4 +1.404e-4 +3.257e-5 +7.985e-6 |  3.53  2.36  2.11  2.03
+MC     one level: today              +7.757e-3 +6.569e-4 +1.301e-4 +3.035e-5 +7.451e-6 |  3.56  2.34  2.10  2.03
+MC     one level: four cells         +7.905e-3 +6.917e-4 +1.385e-4 +3.246e-5 +7.978e-6 |  3.51  2.32  2.09  2.02
+MC     exact metric                  +7.917e-3 +6.925e-4 +1.386e-4 +3.246e-5 +7.978e-6 |  3.52  2.32  2.09  2.02
+WENO-Z boxes: today                  +2.139e-2 +4.896e-3 +1.222e-3 +3.055e-4 +7.637e-5 |  2.13  2.00  2.00  2.00
+WENO-Z boxes: four cells at faces    +2.156e-2 +4.932e-3 +1.231e-3 +3.076e-4 +7.690e-5 |  2.13  2.00  2.00  2.00
+WENO-Z boxes: 4th order, faces only  +2.315e-2 +5.320e-3 +1.327e-3 +3.316e-4 +8.290e-5 |  2.12  2.00  2.00  2.00
+WENO-Z boxes: 4th order, cells only  +1.973e-3 +1.480e-6 -4.915e-6 -1.499e-6 -3.908e-7 | 10.38 -1.73  1.71  1.94
+WENO-Z boxes: 4th order, both        +3.741e-3 +4.253e-4 +9.987e-5 +2.462e-5 +6.135e-6 |  3.14  2.09  2.02  2.00
+WENO-Z one level: today              +3.170e-3 +3.615e-4 +8.957e-5 +2.240e-5 +5.602e-6 |  3.13  2.01  2.00  2.00
+WENO-Z one level: four cells         +3.321e-3 +3.963e-4 +9.806e-5 +2.451e-5 +6.128e-6 |  3.07  2.01  2.00  2.00
+WENO-Z exact metric                  +3.333e-3 +3.971e-4 +9.811e-5 +2.451e-5 +6.128e-6 |  3.07  2.02  2.00  2.00
+## r = 7.5: radial residual force / weight (weight = sqrt(g) rho h |d alpha|), mean over 4 directions; order between spacings
+MC     boxes: today                  -1.543e-1 +2.084e-2 -1.108e-3 -2.824e-4 -7.093e-5 |  2.89  4.23  1.97  1.99
+MC     boxes: four cells at faces    -1.546e-1 +2.072e-2 -1.137e-3 -2.897e-4 -7.276e-5 |  2.90  4.19  1.97  1.99
+MC     boxes: 4th order, faces only  -1.544e-1 +2.075e-2 -1.131e-3 -2.882e-4 -7.238e-5 |  2.90  4.20  1.97  1.99
+MC     boxes: 4th order, cells only  -1.662e-1 +1.747e-2 -1.959e-3 -4.948e-4 -1.240e-4 |  3.25  3.16  1.99  2.00
+MC     boxes: 4th order, both        -1.664e-1 +1.738e-2 -1.982e-3 -5.006e-4 -1.255e-4 |  3.26  3.13  1.99  2.00
+MC     one level: today              -1.681e-1 +1.736e-2 -1.952e-3 -4.933e-4 -1.237e-4 |  3.28  3.15  1.98  2.00
+MC     one level: four cells         -1.684e-1 +1.724e-2 -1.981e-3 -5.006e-4 -1.255e-4 |  3.29  3.12  1.98  2.00
+MC     exact metric                  -1.684e-1 +1.724e-2 -1.981e-3 -5.006e-4 -1.255e-4 |  3.29  3.12  1.98  2.00
+WENO-Z boxes: today                  -5.195e-2 +3.044e-2 +1.326e-3 +2.851e-4 +7.127e-5 |  0.77  4.52  2.22  2.00
+WENO-Z boxes: four cells at faces    -5.228e-2 +3.032e-2 +1.297e-3 +2.778e-4 +6.944e-5 |  0.79  4.55  2.22  2.00
+WENO-Z boxes: 4th order, faces only  -5.214e-2 +3.035e-2 +1.303e-3 +2.793e-4 +6.983e-5 |  0.78  4.54  2.22  2.00
+WENO-Z boxes: 4th order, cells only  -6.386e-2 +2.707e-2 +4.754e-4 +7.266e-5 +1.816e-5 |  1.24  5.83  2.71  2.00
+WENO-Z boxes: 4th order, both        -6.405e-2 +2.698e-2 +4.527e-4 +6.690e-5 +1.672e-5 |  1.25  5.90  2.76  2.00
+WENO-Z one level: today              -6.573e-2 +2.696e-2 +4.825e-4 +7.420e-5 +1.855e-5 |  1.29  5.80  2.70  2.00
+WENO-Z one level: four cells         -6.608e-2 +2.684e-2 +4.533e-4 +6.687e-5 +1.671e-5 |  1.30  5.89  2.76  2.00
+WENO-Z exact metric                  -6.608e-2 +2.684e-2 +4.533e-4 +6.687e-5 +1.671e-5 |  1.30  5.89  2.76  2.00
+
+real	2m1.370s
+user	0m47.876s
+sys	0m7.247s

@@ -1,0 +1,8 @@
+l_max 6: flow from 1.3 r 1.659 s (109 steps), Newton from the last surface (1 % off) 1.364 s (4 steps), relative difference of M_irr 3.1e-11; spin 0.017 s, AKV 0.098 s
+l_max 6: flow from 1.3 r 2.342 s (109 steps), Newton from the last surface (1 % off) 1.667 s (4 steps), relative difference of M_irr 3.1e-11; spin 0.018 s, AKV 0.100 s
+l_max 6: flow from 1.3 r 1.720 s (109 steps), Newton from the last surface (1 % off) 1.482 s (4 steps), relative difference of M_irr 3.1e-11; spin 0.015 s, AKV 0.150 s
+  a lookup with its sum: hash map 9.0 ns, dense 2.3 ns (true); one evaluation of the surface has 25088 lookups
+l_max 8: flow from 1.3 r 2.676 s (109 steps), Newton from the last surface (1 % off) 3.000 s (4 steps), relative difference of M_irr 3.1e-11; spin 0.008 s, AKV 0.050 s
+l_max 8: flow from 1.3 r 1.588 s (109 steps), Newton from the last surface (1 % off) 2.966 s (4 steps), relative difference of M_irr 3.1e-11; spin 0.009 s, AKV 0.051 s
+l_max 8: flow from 1.3 r 1.244 s (109 steps), Newton from the last surface (1 % off) 5.476 s (4 steps), relative difference of M_irr 3.1e-11; spin 0.042 s, AKV 0.225 s
+  a lookup with its sum: hash map 8.3 ns, dense 40.0 ns (true); one evaluation of the surface has 41472 lookups

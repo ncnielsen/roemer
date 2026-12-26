@@ -1,0 +1,8 @@
+dpderho_NaN_everywhere: t = 0.000 / 10 (0 s)
+dpderho_NaN_everywhere: t = 0.000: first atmosphere floor (density set to rho_atm, velocity zeroed) (11000 cells, rest mass -7.283e-7); counted in fluid_interventions
+dpderho_NaN_everywhere: t = 2.500 / 10 (6 s)
+dpderho_NaN_everywhere: t = 5.000 / 10 (13 s)
+dpderho_NaN_everywhere: t = 7.500 / 10 (17 s)
+dpderho_NaN_everywhere: t = 10.000 / 10 (23 s)
+dpderho_NaN_everywhere: rest-mass budget to t = 10: floor 422872 cells (-1.358e-5), outflow -1.846e-10, regrid +0.000e0
+== dpderho_NaN_everywhere: completed in 23 s, runs/out_dpderho_NaN_everywhere/dpderho_NaN_everywhere.h5

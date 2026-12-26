@@ -1,0 +1,1 @@
+two radii, order 2: extrapolated is none: true, notes ["the spheres' energies at infinity (formula, order 2) differ by 6.7 %"]

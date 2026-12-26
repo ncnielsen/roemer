@@ -1,0 +1,28 @@
+format = 3
+[grid]
+spacing = 0.4
+points = 25
+levels = 2
+[grid.chains]
+from = 1
+points = 13
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [1.7, 0.1, 0.1]
+momentum = [-0.4, 0.0, 0.0]
+[[initial_data.puncture]]
+mass = 0.5
+position = [-1.7, 0.1, 0.1]
+momentum = [0.4, 0.0, 0.0]
+[gauge]
+initial = "pre-collapsed"
+[evolution]
+t_end = 2.0
+[[observe]]
+kind = "constraints"
+every = 0.5
+[[observe]]
+kind = "track"
+every = 0.1

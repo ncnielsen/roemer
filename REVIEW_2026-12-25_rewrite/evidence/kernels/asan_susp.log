@@ -1,0 +1,32 @@
+S1 default:
+   processor Ok(()) q = [1e-10, 0.0, 0.0, 0.0, 1e-16]
+   card      Ok(()) q = [1e-10, 0.0, 0.0, 0.0, 1e-16]
+   cells that differ: 0 of 2197
+S1 reset_below = Some(0.0):
+   processor Ok(()) q = [4.9900318011609565e-8, 0.99498743710662, 0.0, 0.0, 4.990031801160953e-13]
+   card      Ok(()) q = [1e-10, 0.0, 0.0, 0.0, 1e-16]
+   cells that differ: 1 of 2197
+S1 reset_below, cold_below = Some(0.0):
+   processor Err("con2prim at D = 5e-7: con2prim did not converge: Cons { d: 5e-7, s: 5.") q = [1e-9, 0.0, 0.0, 0.0, 1e-16]
+   card      Ok(()) q = [1e-10, 0.0, 0.0, 0.0, 1e-16]
+   cells that differ: 2197 of 2197
+S1 pressure_floor = Some(0.0):
+   processor Ok(()) q = [0.000999991514763959, 0.0, 0.0, 0.0, 1.0000763889576986e-17]
+   card      Err("fluid right-hand side: con2prim failed inside the matter, first at (0.") q = [1e-9, 0.0, 0.0, 0.0, 1e-16]
+   cells that differ: 1 of 2197
+S1 profile = Some((0.0, 1.0)):
+   processor Err("con2prim at D = 1e-9: con2prim did not converge: Cons { d: 1e-9, s: 0.") q = [1e-9, 0.0, 0.0, 0.0, 1e-16]
+   card      Ok(()) q = [0.000999911436658131, 0.0, 0.0, 0.0, 9.999062922010106e-8]
+   cells that differ: 2197 of 2197
+S2 mc([NaN, 1.0, 2.0]): processor NaN, kernel -2.0
+S2 mc([1.0, 2.0, NaN]): processor 2.0, kernel 2.0
+S2 mc([1.0, NaN, 2.0]): processor NaN, kernel NaN
+S2 mc([1.0, 2.0, 4.0]): processor 1.5, kernel 1.5
+S2 mc([0.0, inf, 1.0]): processor 0.0, kernel 0.0
+S2 mc([-0.0, 0.0, -0.0]): processor 0.0, kernel 0.0
+S3 failure at point 0: slot 2147483647, host reads Some(0)
+S3 failure at point 2146689000: slot 794647, host reads Some(2146689000)
+S3 failure at point 2147483646: slot 1, host reads Some(2147483646)
+S3 failure at point 2147483647: slot 0, host reads None
+S3 failure at point 2147483648: slot 0, host reads None
+S3 failure at point 4294967296: slot 2147483647, host reads Some(0)

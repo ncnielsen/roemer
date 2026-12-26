@@ -1,0 +1,24 @@
+wrong version 1: ok     zero_field_is_the_hydrodynamics_bit_for_bit 0.0 s
+largest relative error of rho, v: 1.44e-14
+wrong version 1: ok     the_magnetised_recovery_inverts_the_conserved_variables 0.0 s
+wrong version 1: ok     the_cold_recovery_keeps_d_and_s 0.0 s
+wrong version 1: FAILED alfven_wave_converges_at_second_order 0.0 s
+Brio-Wu (800 cells) at the contact x = 0.6022: p_tot 0.7062 (exact 0.7062), v^x 0.2556 (0.2555), B^y -0.4275 (-0.4285); rho left 0.7058 (0.7092), right 0.2689 (0.2695)
+Brio-Wu N = 100: L1(rho) against 800 cells 1.518e-2
+Brio-Wu N = 200: L1(rho) against 800 cells 7.815e-3
+wrong version 1: ok     brio_wu_shock_tube_against_the_exact_solution 72.4 s
+wrong version 1: FAILED field_loop_keeps_div_b_at_round_off 0.8 s
+magnetised physics, ideal-gas table against the Gamma-law, 3000 states: largest relative difference conserved 3.2e-15, fluxes 2.0e-15, sources and stress-energy 1.8e-15, recovered primitives 1.0e-14 (p relative to tau), T 3.3e-13; characteristic speeds 6.8e-3 (the table's interpolation of chi, kappa)
+wrong version 1: ok     the_magnetised_physics_with_an_ideal_gas_table_is_the_gamma_laws 0.0 s
+W 20 -> 10.000000000000107; v ratios [0.9962335082737976, 0.9962335082737976, 0.9962335082737976]
+wrong version 1: ok     igm_limits_cap_w_and_bound_the_pressure 0.0 s
+Mc: one cell superluminal at its faces: 0 face values, 0 conserved rates, 0 magnetic rates not finite; its low x-face zeroed: true
+WenoZ: one cell superluminal at its faces: 0 face values, 0 conserved rates, 0 magnetic rates not finite; its low x-face zeroed: true
+wrong version 1: ok     a_superluminal_cell_leaves_the_fluxes_and_the_field_finite 0.0 s
+wrong version 1: FAILED oblique_alfven_wave_converges_at_second_order 0.1 s
+initial: E_mag 2.0692e-3, max|div B| 1.1e-15, max|B| 0.334
+wrong version 1: FAILED a_magnetised_blob_crosses_a_refined_box 3.5 s
+wrong version 1: ok     a_zero_field_is_the_hydrodynamics_bit_for_bit 3.5 s
+magnetised TOV: A_b = 4.3898e0, max b^2/(2p) = 1.00e-3, max |B| = 6.724e-4 (5.62e16 G), E_mag = 3.9973e-5
+to t = 5: max |rho_c/rho_c(0) - 1| = 1.177e-3, rest mass -3.69e-6, E_mag 1.9902 of the initial, max|div B| 2.8e-18 (L2 4.5e-18), worst relative to |B|/h 2.7e-16
+wrong version 1: FAILED a_magnetised_tov_star_stays_in_equilibrium 50.2 s

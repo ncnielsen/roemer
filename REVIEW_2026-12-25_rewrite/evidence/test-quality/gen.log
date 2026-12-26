@@ -1,0 +1,11 @@
+candidate sites per area: {'spacetime': 1367, 'gh-sgb-cosmology': 1773, 'eos-mhd': 984, 'neutrinos-tracers': 997, 'hydro': 1793, 'mesh': 629, 'initial-data': 1589, 'fields': 1038, 'analysis': 1002, 'cce': 1370, 'run': 1299}
+round 0: exit 101, 485 planted, 59 do not compile, 0 errors elsewhere
+round 1: exit 101, 485 planted, 6 do not compile, 0 errors elsewhere
+round 2: exit 101, 485 planted, 2 do not compile, 0 errors elsewhere
+round 3: exit 0, 485 planted, 0 do not compile, 0 errors elsewhere
+Counter({'hydro': 55, 'spacetime': 50, 'run': 50, 'eos-mhd': 45, 'mesh': 45, 'initial-data': 45, 'analysis': 45, 'gh-sgb-cosmology': 40, 'neutrinos-tracers': 40, 'fields': 35, 'cce': 35})
+Counter({'COND': 116, 'FLOAT': 104, 'DELETE': 102, 'SIGN': 89, 'INT': 74})
+
+real	1m16.471s
+user	0m44.511s
+sys	0m2.088s

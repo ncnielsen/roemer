@@ -1,0 +1,8 @@
+name = "bad"
+commit = "none"
+requires = "cpu"
+build = ""
+command = "exit 3"
+inputs = []
+priority = 0
+after = []

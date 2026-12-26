@@ -1,0 +1,6 @@
+RESULT []: ok | file written: true | largest strain 3.21e-11, news 3.42e-12
+RESULT ["--radius", "50"]: ok | file written: true | largest strain 5.30e-11, news 5.60e-12
+RESULT ["--l-max", "1"]: PANIC | file written: false | largest strain NaN, news NaN
+RESULT ["--radial", "1"]: PANIC | file written: false | largest strain NaN, news NaN
+RESULT ["--l-out", "0"]: PANIC | file written: false | largest strain NaN, news NaN
+RESULT ["--l-out", "1"]: PANIC | file written: true | largest strain 0.00e0, news 0.00e0

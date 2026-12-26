@@ -1,0 +1,8 @@
+r1_spectral: warning: too few cells per mass: puncture 1 (mass 0.483, finest spacing 0.5): 1.0, puncture 2 (mass 0.483, finest spacing 0.5): 1.0; use at least 10. A black hole this coarse can start to move by itself: in our tests spinning holes at rest with 8 cells drifted by 0.18 within a time of 100, with 5.7 or fewer they ran away. Give it a finer grid, and look at its track
+r1_spectral: t = 0.000 / 0.5 (0 s)
+r1_spectral: time per phase: evolution: 67.8 s (99.4%); observer adm: 0.2 s (0.2%); tracking and moving boxes: 0.0 s (0.0%); other: 0.3 s (0.4%)
+== r1_spectral: completed in 68 s, out_r1_spectral/r1_spectral.h5
+
+real	1m47.026s
+user	1m9.517s
+sys	0m1.227s

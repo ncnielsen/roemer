@@ -1,0 +1,17 @@
+Gamma-law 2, K = 100, floor density 1e-12: rho 5.0e-12 p 2.5e-21, v = 0.1: default -> rho 1.0e-12 v 0.000 p 1.0e-18 path Some(Floor); keep_density -> rho 1.0e-12 v 0.000 p 1.0e-18 path Some(Floor);
+Gamma-law 2, K = 100, floor density 1e-12: rho 1.0e-11 p 1.0e-20, v = 0.1: default -> rho 1.0e-12 v 0.000 p 1.0e-18 path Some(Floor); keep_density -> rho 1.0e-12 v 0.000 p 1.0e-18 path Some(Floor);
+Gamma-law 2, K = 100, floor density 1e-12: rho 5.0e-10 p 2.5e-17, v = 0.1: default -> rho 1.0e-12 v 0.000 p 1.0e-18 path Some(ResetBelow); keep_density -> rho 5.0e-10 v 0.100 p 5.0e-16 path Some(ResetBelow);
+Gamma-law 2, K = 100, floor density 1e-12: rho 9.0e-10 p 8.1e-17, v = 0.1: default -> rho 1.0e-12 v 0.000 p 1.0e-18 path Some(ResetBelow); keep_density -> rho 9.0e-10 v 0.100 p 9.0e-16 path Some(ResetBelow);
+Gamma-law 2, K = 100, floor density 1e-12: rho 1.1e-9 p 1.2e-16, v = 0.1: default -> rho 1.1e-9 v 0.100 p 1.2e-16 path None; keep_density -> rho 1.1e-9 v 0.100 p 1.2e-16 path None;
+Gamma-law 2, K = 100, floor density 1e-12: rho 5.0e-9 p 2.5e-15, v = 0.1: default -> rho 5.0e-9 v 0.100 p 2.5e-15 path None; keep_density -> rho 5.0e-9 v 0.100 p 2.5e-15 path None;
+SLy + 1.75, floor density 1e-15: rho 3.0e-13 p 2.4e-18, v = 0.1: default -> rho 1.0e-15 v 0.000 p 2.9e-22 path Some(ResetBelow); keep_density -> rho 3.0e-13 v 0.100 p 2.4e-18 path Some(ResetBelow);
+SLy + 1.75, floor density 1e-15: rho 1.0e-12 p 1.6e-17, v = 0.1: default -> rho 1.0e-15 v 0.000 p 2.9e-22 path Some(ResetBelow); keep_density -> rho 1.0e-12 v 0.100 p 1.6e-17 path Some(ResetBelow);
+SLy + 1.75, floor density 1e-15: rho 2.0e-12 p 4.9e-17, v = 0.1: default -> rho 1.0e-15 v 0.000 p 2.9e-22 path Some(ResetBelow); keep_density -> rho 2.0e-12 v 0.100 p 4.9e-17 path Some(ResetBelow);
+SLy + 1.75, floor density 1e-15: rho 5.0e-12 p 2.1e-16, v = 0.1: default -> rho 5.0e-12 v 0.100 p 2.1e-16 path None; keep_density -> rho 5.0e-12 v 0.100 p 2.1e-16 path None;
+SLy + 1.75, floor density 1e-15: rho 1.0e-11 p 6.3e-16, v = 0.1: default -> rho 1.0e-11 v 0.100 p 6.3e-16 path None; keep_density -> rho 1.0e-11 v 0.100 p 6.3e-16 path None;
+SLy + 1.75, floor density 1e-15: rho 5.0e-10 p 1.5e-13, v = 0.1: default -> rho 5.0e-10 v 0.100 p 1.5e-13 path None; keep_density -> rho 5.0e-10 v 0.100 p 1.5e-13 path None;
+SLy + 1.75, floor density 1e-15: rho 9.0e-10 p 3.1e-13, v = 0.1: default -> rho 9.0e-10 v 0.100 p 3.1e-13 path None; keep_density -> rho 9.0e-10 v 0.100 p 3.1e-13 path None;
+SLy + 1.75, floor density 1e-15: rho 1.1e-9 p 4.0e-13, v = 0.1: default -> rho 1.1e-9 v 0.100 p 4.0e-13 path None; keep_density -> rho 1.1e-9 v 0.100 p 4.0e-13 path None;
+SLy + 1.75, floor density 1e-15: rho 5.0e-9 p 2.8e-12, v = 0.1: default -> rho 5.0e-9 v 0.100 p 2.8e-12 path None; keep_density -> rho 5.0e-9 v 0.100 p 2.8e-12 path None;
+star, MC-HLLE, h 0.5, t 50, default: rest mass -1.100e-4; reset_below 1248 cells (-7.112e-6), floor 15269632 cells (-1.029e-4), outflow 0.000e0, regrid +0.000e0
+star, MC-HLLE, h 0.5, t 50, pressure floor 1e-30: rest mass -1.100e-4; reset_below 1248 cells (-7.112e-6), floor 15269632 cells (-1.029e-4), outflow 0.000e0, regrid +0.000e0

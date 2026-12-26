@@ -1,0 +1,19 @@
+[package]
+name = "probe-eos-mhd"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+numerical-relativity = { path = "../open", features = ["internals"] }
+rayon = "1"
+toml = "0.8"
+hdf5-pure = "=0.48.0"
+
+[profile.release]
+lto = false
+codegen-units = 16
+opt-level = 3
+debug = 1
+
+[workspace]

@@ -1,0 +1,8 @@
+good: t = 0.000 / 10 (0 s)
+good: t = 0.000: first atmosphere floor (density set to rho_atm, velocity zeroed) (11192 cells, rest mass -3.184e-7); counted in fluid_interventions
+good: t = 2.500 / 10 (5 s)
+good: t = 5.000 / 10 (11 s)
+good: t = 7.500 / 10 (15 s)
+good: t = 10.000 / 10 (19 s)
+good: rest-mass budget to t = 10: floor 446000 cells (-2.736e-5), outflow -1.917e-10, regrid +0.000e0
+== good: completed in 19 s, runs/out_good/good.h5

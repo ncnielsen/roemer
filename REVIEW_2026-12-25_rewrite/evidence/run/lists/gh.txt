@@ -1,0 +1,9 @@
+same	format = 3	format = 3
+comment added	format = 3	# a comment\nformat = 3
+blank line	[evolution]	\n[evolution]
+0.1 written 0.10	spacing = 0.1	spacing = 0.10
+amplitude	amplitude = 0.01	amplitude = 0.02
+courant	t_end = 0.1	t_end = 0.1\ncourant = 0.2
+t_end	t_end = 0.1	t_end = 0.2
+points	points = 13	points = 15
+device cpu written out		[device]\nkind = "cpu"

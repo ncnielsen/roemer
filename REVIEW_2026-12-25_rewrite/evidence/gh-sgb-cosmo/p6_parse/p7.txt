@@ -1,0 +1,6 @@
+GH moving hole (v = 0.3), changing excision, stopped before step 1 of 6: 11 rows, identical bits: true
+   horizon 0.00000 0.00000 0.00000 0.00000 0.00000 0.00000 0.00000 0.00000
+   horizon 0.20000 0.00000 0.00000 0.00000 0.00000 0.00000 0.00000 0.00000
+   horizon 0.40000 0.00000 0.00000 0.00000 0.00000 0.00000 0.00000 0.00000
+   horizon 0.60000 0.00000 0.00000 0.00000 0.00000 0.00000 0.00000 0.00000
+GH moving hole (v = 0.3), changing excision, stopped before step 3 of 6: 11 rows, identical bits: true

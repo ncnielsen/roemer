@@ -1,0 +1,23 @@
+== executed per point (count_run.py), kernels compiled for sm_89; handmul = the hand-written kernel with the 15 changed lines of z4c_rw25.patch
+program     dadd    dmul    dfma    ddiv   dsqrt    dcmp   gload  gstore   lload  lstore     int  branch | double instructions of the card (a division 8, a comparison 1) | outputs unlike the hand-written text
+hand        2972    2605       0     269       0      72    1490      44     687     421    3010     190 |    7801 | 0 of 1320, largest relative 0.0e+00
+handmul     2972    2828       0      49       0      72    1490      44     687     421    3010     190 |    6264 | 72 of 1320, largest relative 9.4e-14
+step0       3230    2306       0     269       0       7     990      44       0       0     877       5 |    7695 | 0 of 1320, largest relative 0.0e+00
+step1       3230    2595       0      49       0       7     990      44       0       0     877       5 |    6224 | 72 of 1320, largest relative 9.4e-14
+step2       3230    2640       0       8       0       7     990      44       0       0     877       5 |    5941 | 99 of 1320, largest relative 9.4e-14
+step3       1539    1017    1690       8       0       7     990      44       0       0     877       5 |    4317 | 141 of 1320, largest relative 2.3e-13
+
+== static text (count.py): sm_89 then sm_90
+v_hand_sm_89.cubin total 8488 | double: 3298 {'DMUL': 1250, 'DFMA': 850, 'DADD': 1187, 'DSETP': 11} | rcp 121 rsq 0 | global loads 415 stores 242 | stack loads 258 stores 153 | calls 127 branches 169
+v_handmul_sm_89.cubin total 6744 | double: 2744 {'DMUL': 1255, 'DFMA': 290, 'DADD': 1187, 'DSETP': 12} | rcp 42 rsq 0 | global loads 415 stores 242 | stack loads 250 stores 150 | calls 45 branches 93
+v_step0_sm_89.cubin total 19136 | double: 7909 {'DMUL': 2645, 'DFMA': 1893, 'DADD': 3362, 'DSETP': 9} | rcp 270 rsq 0 | global loads 1056 stores 242 | stack loads 1030 stores 827 | calls 272 branches 294
+v_step1_sm_89.cubin total 12992 | double: 6446 {'DMUL': 2714, 'DFMA': 360, 'DADD': 3362, 'DSETP': 10} | rcp 52 rsq 0 | global loads 1056 stores 242 | stack loads 929 stores 823 | calls 52 branches 79
+v_step2_sm_89.cubin total 12312 | double: 6162 {'DMUL': 2723, 'DFMA': 65, 'DADD': 3364, 'DSETP': 10} | rcp 11 rsq 0 | global loads 1086 stores 242 | stack loads 1045 stores 948 | calls 11 branches 39
+v_step3_sm_89.cubin total 10448 | double: 4537 {'DMUL': 1098, 'DFMA': 1755, 'DADD': 1673, 'DSETP': 11} | rcp 11 rsq 0 | global loads 1068 stores 242 | stack loads 953 stores 873 | calls 11 branches 39
+rk4_sm89.cubin total 21056 | double: 9657 {'DMUL': 3872, 'DFMA': 2197, 'DADD': 3563, 'DSETP': 25} | rcp 311 rsq 3 | global loads 488 stores 285 | stack loads 1119 stores 462 | calls 322 branches 503
+v_hand_sm_90.cubin total 8576 | double: 3298 {'DMUL': 1250, 'DFMA': 850, 'DADD': 1187, 'DSETP': 11} | rcp 121 rsq 0 | global loads 415 stores 242 | stack loads 257 stores 152 | calls 123 branches 169
+v_handmul_sm_90.cubin total 6840 | double: 2744 {'DMUL': 1255, 'DFMA': 290, 'DADD': 1187, 'DSETP': 12} | rcp 42 rsq 0 | global loads 415 stores 242 | stack loads 251 stores 150 | calls 42 branches 93
+v_step0_sm_90.cubin total 19176 | double: 7909 {'DMUL': 2645, 'DFMA': 1893, 'DADD': 3362, 'DSETP': 9} | rcp 270 rsq 0 | global loads 1056 stores 242 | stack loads 1035 stores 831 | calls 272 branches 294
+v_step1_sm_90.cubin total 13600 | double: 6447 {'DMUL': 2715, 'DFMA': 360, 'DADD': 3362, 'DSETP': 10} | rcp 52 rsq 0 | global loads 1056 stores 242 | stack loads 1219 stores 1055 | calls 52 branches 79
+v_step2_sm_90.cubin total 12688 | double: 6163 {'DMUL': 2723, 'DFMA': 65, 'DADD': 3365, 'DSETP': 10} | rcp 11 rsq 0 | global loads 1084 stores 242 | stack loads 1216 stores 1139 | calls 11 branches 39
+v_step3_sm_90.cubin total 11048 | double: 4537 {'DMUL': 1097, 'DFMA': 1755, 'DADD': 1674, 'DSETP': 11} | rcp 11 rsq 0 | global loads 1056 stores 242 | stack loads 1278 stores 1087 | calls 11 branches 39

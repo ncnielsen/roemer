@@ -1,0 +1,22 @@
+freeze_h  t    0.00  |C| inner 3.953e-4  next to band 1.345e-5  max|g-exact| inner 0.000e0  max|H-H0| anywhere outside 0.000e0
+freeze_h  t    5.00  |C| inner 1.545e-3  next to band 1.912e-3  max|g-exact| inner 1.550e-2  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   10.00  |C| inner 3.393e-3  next to band 3.127e-3  max|g-exact| inner 4.028e-2  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   15.00  |C| inner 5.552e-3  next to band 4.085e-3  max|g-exact| inner 6.445e-2  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   20.00  |C| inner 7.800e-3  next to band 4.922e-3  max|g-exact| inner 8.730e-2  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   25.00  |C| inner 1.009e-2  next to band 5.662e-3  max|g-exact| inner 1.102e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   30.00  |C| inner 1.235e-2  next to band 6.412e-3  max|g-exact| inner 1.331e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   35.00  |C| inner 1.453e-2  next to band 7.233e-3  max|g-exact| inner 1.544e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   40.00  |C| inner 1.665e-2  next to band 8.117e-3  max|g-exact| inner 1.992e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   45.00  |C| inner 1.870e-2  next to band 9.040e-3  max|g-exact| inner 2.492e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   50.00  |C| inner 2.071e-2  next to band 9.979e-3  max|g-exact| inner 3.031e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   55.00  |C| inner 2.273e-2  next to band 1.089e-2  max|g-exact| inner 3.598e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   60.00  |C| inner 2.486e-2  next to band 1.170e-2  max|g-exact| inner 4.168e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   65.00  |C| inner 2.719e-2  next to band 1.239e-2  max|g-exact| inner 4.717e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   70.00  |C| inner 2.979e-2  next to band 1.300e-2  max|g-exact| inner 5.221e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   75.00  |C| inner 3.264e-2  next to band 1.368e-2  max|g-exact| inner 5.665e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   80.00  |C| inner 3.565e-2  next to band 1.463e-2  max|g-exact| inner 6.042e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   85.00  |C| inner 3.868e-2  next to band 1.591e-2  max|g-exact| inner 6.353e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   90.00  |C| inner 4.156e-2  next to band 1.745e-2  max|g-exact| inner 6.603e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t   95.00  |C| inner 4.417e-2  next to band 1.907e-2  max|g-exact| inner 6.832e-1  max|H-H0| anywhere outside 0.000e0
+freeze_h  t  100.00  |C| inner 4.643e-2  next to band 2.063e-2  max|g-exact| inner 7.016e-1  max|H-H0| anywhere outside 0.000e0
+1000 steps of 35937 points in 894.4 s

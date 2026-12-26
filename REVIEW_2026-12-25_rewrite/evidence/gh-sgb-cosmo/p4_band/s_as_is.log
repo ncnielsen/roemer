@@ -1,0 +1,11 @@
+as_is     t   0.00  |C| inner 4.881e-4  max|g-g(0)| inner 0.000e0  max|H-H0| 0.000e0
+as_is     t   2.00  |C| inner 7.083e-4  max|g-g(0)| inner 3.039e-3  max|H-H0| 1.445e-2
+as_is     t   4.00  |C| inner 1.114e-3  max|g-g(0)| inner 9.760e-3  max|H-H0| 1.434e-2
+as_is     t   6.00  |C| inner 1.843e-3  max|g-g(0)| inner 1.418e-2  max|H-H0| 1.434e-2
+as_is     t   8.00  |C| inner 2.390e-3  max|g-g(0)| inner 1.859e-2  max|H-H0| 1.434e-2
+as_is     t  10.00  |C| inner 2.780e-3  max|g-g(0)| inner 2.532e-2  max|H-H0| 1.434e-2
+as_is     t  12.00  |C| inner 3.153e-3  max|g-g(0)| inner 3.301e-2  max|H-H0| 1.434e-2
+as_is     t  14.00  |C| inner 3.530e-3  max|g-g(0)| inner 4.310e-2  max|H-H0| 1.434e-2
+as_is     t  16.00  |C| inner 3.936e-3  max|g-g(0)| inner 5.507e-2  max|H-H0| 1.434e-2
+as_is     t  18.00  |C| inner 4.420e-3  max|g-g(0)| inner 6.742e-2  max|H-H0| 1.434e-2
+as_is     t  20.00  |C| inner 5.012e-3  max|g-g(0)| inner 7.962e-2  max|H-H0| 1.434e-2

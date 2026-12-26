@@ -1,0 +1,89 @@
+==21477== Memcheck, a memory error detector
+==21477== Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.
+==21477== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==21477== Command: <TARGET>/release/probe-kernels-oob
+==21477== Parent PID: 21410
+==21477== 
+==21477== warning: connection to image <SCRATCH>/areas/kernels/tmp/nr_emulate/k597be79e6b313650.21477_0.load.so failed
+==21477==          no debug info loaded
+==21477== Invalid read of size 8
+==21477==    at 0x485E24A: probe_oob (in <SCRATCH>/areas/kernels/tmp/nr_emulate/k597be79e6b313650.21477_0.load.so)
+==21477==    by 0x485E352: nr_launch_probe_oob._omp_fn.0 (in <SCRATCH>/areas/kernels/tmp/nr_emulate/k597be79e6b313650.21477_0.load.so)
+==21477==    by 0x5148976: GOMP_parallel (in /usr/lib/x86_64-linux-gnu/libgomp.so.1.0.0)
+==21477==    by 0x485E462: nr_launch_probe_oob (in <SCRATCH>/areas/kernels/tmp/nr_emulate/k597be79e6b313650.21477_0.load.so)
+==21477==    by 0x1AB3E1: <numerical_relativity_gpu::emulate::LaunchArgs>::launch::{closure#0} (emulate.rs:864)
+==21477==    by 0x1AC25A: order<numerical_relativity_gpu::emulate::{impl#22}::launch::{closure_env#0}> (emulate.rs:653)
+==21477==    by 0x1AC25A: <numerical_relativity_gpu::emulate::LaunchArgs>::launch (emulate.rs:862)
+==21477==    by 0x1A62F0: probe_kernels_oob::main (main.rs:10)
+==21477==    by 0x1A6A02: call_once<fn(), ()> (library/core/src/ops/function.rs:250)
+==21477==    by 0x1A6A02: std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> (library/std/src/sys/backtrace.rs:166)
+==21477==    by 0x1A69E8: std::rt::lang_start::<()>::{closure#0} (library/std/src/rt.rs:206)
+==21477==    by 0x1DBAE7: call_once<(), (dyn core::ops::function::Fn<(), Output=i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe)> (function.rs:287)
+==21477==    by 0x1DBAE7: do_call<&(dyn core::ops::function::Fn<(), Output=i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe), i32> (panicking.rs:573)
+==21477==    by 0x1DBAE7: catch_unwind<i32, &(dyn core::ops::function::Fn<(), Output=i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe)> (panicking.rs:541)
+==21477==    by 0x1DBAE7: catch_unwind<&(dyn core::ops::function::Fn<(), Output=i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe), i32> (panic.rs:359)
+==21477==    by 0x1DBAE7: {closure#0} (rt.rs:175)
+==21477==    by 0x1DBAE7: do_call<std::rt::lang_start_internal::{closure_env#0}, isize> (panicking.rs:573)
+==21477==    by 0x1DBAE7: catch_unwind<isize, std::rt::lang_start_internal::{closure_env#0}> (panicking.rs:541)
+==21477==    by 0x1DBAE7: catch_unwind<std::rt::lang_start_internal::{closure_env#0}, isize> (panic.rs:359)
+==21477==    by 0x1DBAE7: std::rt::lang_start_internal (rt.rs:171)
+==21477==    by 0x1A684B: main (in <TARGET>/release/probe-kernels-oob)
+==21477==  Address 0x4ac1d08 is 0 bytes after a block of size 136 alloc'd
+==21477==    at 0x484D953: calloc (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)
+==21477==    by 0x1ACC8A: numerical_relativity_gpu::emulate::zeroed (emulate.rs:246)
+==21477==    by 0x1A5CA0: <numerical_relativity_gpu::emulate::CudaStream>::alloc_zeros::<f64> (src/emulate.rs:678)
+==21477==    by 0x1A5747: <numerical_relativity_gpu::emulate::CudaStream>::clone_htod::<f64, [f64]> (src/emulate.rs:699)
+==21477==    by 0x1A60B0: probe_kernels_oob::main (main.rs:7)
+==21477==    by 0x1A6A02: call_once<fn(), ()> (library/core/src/ops/function.rs:250)
+==21477==    by 0x1A6A02: std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> (library/std/src/sys/backtrace.rs:166)
+==21477==    by 0x1A69E8: std::rt::lang_start::<()>::{closure#0} (library/std/src/rt.rs:206)
+==21477==    by 0x1DBAE7: call_once<(), (dyn core::ops::function::Fn<(), Output=i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe)> (function.rs:287)
+==21477==    by 0x1DBAE7: do_call<&(dyn core::ops::function::Fn<(), Output=i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe), i32> (panicking.rs:573)
+==21477==    by 0x1DBAE7: catch_unwind<i32, &(dyn core::ops::function::Fn<(), Output=i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe)> (panicking.rs:541)
+==21477==    by 0x1DBAE7: catch_unwind<&(dyn core::ops::function::Fn<(), Output=i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe), i32> (panic.rs:359)
+==21477==    by 0x1DBAE7: {closure#0} (rt.rs:175)
+==21477==    by 0x1DBAE7: do_call<std::rt::lang_start_internal::{closure_env#0}, isize> (panicking.rs:573)
+==21477==    by 0x1DBAE7: catch_unwind<isize, std::rt::lang_start_internal::{closure_env#0}> (panicking.rs:541)
+==21477==    by 0x1DBAE7: catch_unwind<std::rt::lang_start_internal::{closure_env#0}, isize> (panic.rs:359)
+==21477==    by 0x1DBAE7: std::rt::lang_start_internal (rt.rs:171)
+==21477==    by 0x1A684B: main (in <TARGET>/release/probe-kernels-oob)
+==21477== 
+==21477== Conditional jump or move depends on uninitialised value(s)
+==21477==    at 0x485E275: probe_oob (in <SCRATCH>/areas/kernels/tmp/nr_emulate/k597be79e6b313650.21477_0.load.so)
+==21477==    by 0x485E352: nr_launch_probe_oob._omp_fn.0 (in <SCRATCH>/areas/kernels/tmp/nr_emulate/k597be79e6b313650.21477_0.load.so)
+==21477==    by 0x5148976: GOMP_parallel (in /usr/lib/x86_64-linux-gnu/libgomp.so.1.0.0)
+==21477==    by 0x485E462: nr_launch_probe_oob (in <SCRATCH>/areas/kernels/tmp/nr_emulate/k597be79e6b313650.21477_0.load.so)
+==21477==    by 0x1AB3E1: <numerical_relativity_gpu::emulate::LaunchArgs>::launch::{closure#0} (emulate.rs:864)
+==21477==    by 0x1AC25A: order<numerical_relativity_gpu::emulate::{impl#22}::launch::{closure_env#0}> (emulate.rs:653)
+==21477==    by 0x1AC25A: <numerical_relativity_gpu::emulate::LaunchArgs>::launch (emulate.rs:862)
+==21477==    by 0x1A62F0: probe_kernels_oob::main (main.rs:10)
+==21477==    by 0x1A6A02: call_once<fn(), ()> (library/core/src/ops/function.rs:250)
+==21477==    by 0x1A6A02: std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> (library/std/src/sys/backtrace.rs:166)
+==21477==    by 0x1A69E8: std::rt::lang_start::<()>::{closure#0} (library/std/src/rt.rs:206)
+==21477==    by 0x1DBAE7: call_once<(), (dyn core::ops::function::Fn<(), Output=i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe)> (function.rs:287)
+==21477==    by 0x1DBAE7: do_call<&(dyn core::ops::function::Fn<(), Output=i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe), i32> (panicking.rs:573)
+==21477==    by 0x1DBAE7: catch_unwind<i32, &(dyn core::ops::function::Fn<(), Output=i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe)> (panicking.rs:541)
+==21477==    by 0x1DBAE7: catch_unwind<&(dyn core::ops::function::Fn<(), Output=i32> + core::marker::Sync + core::panic::unwind_safe::RefUnwindSafe), i32> (panic.rs:359)
+==21477==    by 0x1DBAE7: {closure#0} (rt.rs:175)
+==21477==    by 0x1DBAE7: do_call<std::rt::lang_start_internal::{closure_env#0}, isize> (panicking.rs:573)
+==21477==    by 0x1DBAE7: catch_unwind<isize, std::rt::lang_start_internal::{closure_env#0}> (panicking.rs:541)
+==21477==    by 0x1DBAE7: catch_unwind<std::rt::lang_start_internal::{closure_env#0}, isize> (panic.rs:359)
+==21477==    by 0x1DBAE7: std::rt::lang_start_internal (rt.rs:171)
+==21477==    by 0x1A684B: main (in <TARGET>/release/probe-kernels-oob)
+==21477== 
+==21477== 
+==21477== HEAP SUMMARY:
+==21477==     in use at exit: 87,983 bytes in 25 blocks
+==21477==   total heap usage: 109 allocs, 84 frees, 105,782 bytes allocated
+==21477== 
+==21477== LEAK SUMMARY:
+==21477==    definitely lost: 8 bytes in 1 blocks
+==21477==    indirectly lost: 0 bytes in 0 blocks
+==21477==      possibly lost: 0 bytes in 0 blocks
+==21477==    still reachable: 87,975 bytes in 24 blocks
+==21477==         suppressed: 0 bytes in 0 blocks
+==21477== Rerun with --leak-check=full to see details of leaked memory
+==21477== 
+==21477== Use --track-origins=yes to see where uninitialised values come from
+==21477== For lists of detected and suppressed errors, rerun with: -s
+==21477== ERROR SUMMARY: 2 errors from 2 contexts (suppressed: 0 from 0)

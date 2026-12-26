@@ -1,0 +1,85 @@
+## GH state
+p_ghl: []
+p_ghg: []
+p_ghf: []
+## two processes, changed file
+e1: == e: completed in 21 s, q/e.h5|
+e2: == e: completed in 20 s, q/e.h5|
+@run_file = format = 3 / [grid] / spacing = 0.5 / points = 13 / [initial_data] / kind = "flat" / [evolution] / t_end = 40.0 / dissipation = 0.1 / [[observe]] / kind = "constraints" / every = 0.5 / 
+@timing = evolution: 19.2 s (96.5%); observer constraints: 0.7 s (3.3%); tracking and moving boxes: 0.0 s (0.0%); other: 0.0 s (0.2%)
+constraints ["t", "H_rms", "M_rms"]: 81 rows
+## attack2
+eta nan, hole: refused: puncture 1 moved from [0.1, 0.1, 0.1] to [NaN, NaN, NaN] at t = 0.1: the shift has blown up (the run is unstable; check the puncture's place relative to the grid points, the gauge and the resolution)
+eta -2, hole: runs, constraints: 4 values differ, worst 7.983902046896918e-4, first Some((1, "H_rms", 0.36140521507088885, 0.3613776116865781)); track: 6 values differ, worst 1.0463852007092; WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): 5.0; use at least 10. A black hole this coa; result Some("complet
+kappa1 -1, hole: runs, constraints: 4 values differ, worst 9.744975131736666e-3, first Some((1, "H_rms", 0.36140521507088885, 0.3616745527017519)); track: 6 values differ, worst 1.0617895451758; WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): 5.0; use at least 10. A black hole this coa; result Some("comp
+kappa1 nan, hole: refused: puncture 1 moved from [0.1, 0.1, 0.1] to [NaN, NaN, NaN] at t = 0.1: the shift has blown up (the run is unstable; check the puncture's place relative to the grid points, the gauge and the resolution)
+mass nan: refused: puncture 1: mass NaN must be positive
+mass -1: refused: parse: [initial_data.puncture 1] mass must be positive
+mass inf: refused: puncture 1 (mass inf at [0.1, 0.1, 0.1]): its horizon (radius about m/2 = inf) does not fit in the domain (half-width 4.800 about [0.0, 0.0, 0.0]); make the domain larger or the mass smaller
+position nan: refused: non-finite state at t = 0
+position outside: refused: puncture 1 (mass 1 at [50.0, 0.05, 0.05]): its horizon (radius about m/2 = 0.500) does not fit in the domain (half-width 4.800 about [0.0, 0.0, 0.0]); make the domain larger or the mass smaller
+position on a point: refused: puncture 1 at [0.0, 0.0, 0.0] lies on a grid point of level 0: move it by half a cell
+momentum nan: refused: Bowen–York solve: the Poisson solve stopped after 0 iterations at a relative residual of NaN (at most 1e-10 is needed)
+spin 5: refused: Bowen–York solve: no convergence in 200 iterations
+## noeffect2
+hole: kappa2 with kappa1 = 0: runs, constraints: 4 values differ, worst 1.6640668680813903e-4, first Some((1, "H_rms", 0.36140521507088885, 0.3614102188182767)); track: 6 values differ, worst 1.471045507628; WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): 5.0; use at least 10. A black hole this coa; resu
+hole: kappa1 = 0 alone: runs, constraints: 4 values differ, worst 1.6640668680813903e-4, first Some((1, "H_rms", 0.36140521507088885, 0.3614102188182767)); track: 6 values differ, worst 1.471045507628; WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): 5.0; use at least 10. A black hole this coa; result Som
+hole: n_a without spectral: refused: parse: [initial_data] n_a applies to solver = "spectral" only
+hole: brill-lindquist with momentum: runs, constraints: 6 values differ, worst 1.5187838417074495e-3, first Some((0, "H_rms", 0.3515626750816732, 0.3502253647041108)); track: 6 values differ, worst 2.0102160627917; WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): 5.0; use at least 10. A black hole this co
+hole: solver named, momentum: refused: parse: [initial_data] solver = "brill-lindquist": use "finite-difference" or "spectral"
+hole: [fluid] mhd: refused: parse: [fluid] mhd: the [fluid] table applies to fluids (initial_data kind = "tov", "stars", "lorene", or "xcts" with a star) only
+hole: [fluid] w_max: refused: parse: [fluid] a_b, b_max, e_mag, p_cut, n_s, xi, w_max, p_limits and a_outer need mhd = true
+hole: [fluid.atmosphere]: refused: parse: [fluid] atmosphere: the [fluid] table applies to fluids (initial_data kind = "tov", "stars", "lorene", or "xcts" with a star) only
+hole: [cosmology]: refused: parse: [cosmology] applies to [initial_data] kind = "curvature_perturbation" or "curvature_bump" or "flrw"
+hole: [neutrinos]: refused: parse: [neutrinos] unknown key 'kind' (allowed: scheme, processes, sweeps, initial_sweeps, initial_tolerance, diffusion_factor, closure, opacity_correction, correction_max, tolerance, iterations, initial, weak_
+hole: cowling: refused: parse: [evolution] cowling applies to fluids (initial_data kind = "tov" or "lorene", or "xcts" with a star) only
+hole: shift frozen?: refused: parse: [gauge] shift: 'zzz' (gamma-driver, harmonic, frozen)
+hole: lapse?: refused: parse: [gauge] lapse: 'zzz' (1+log, harmonic, frozen)
+hole: horizon puncture 1: runs, series ["constraints", "track"] against ["constraints", "horizon", "track"]; WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): 5.0; use at least 10. A black hole this coa; result Some("completed to t = 0.2")
+hole: fields plane_at without plane: refused: [[observe 2]] fields observer: plane_at needs plane
+hole: adaptive none: runs, constraints: 5 values differ, worst 4.6846588732276634e-1, first Some((0, "H_rms", 0.3515626750816732, 0.7906220844024052)); track: 6 values differ, worst 3.3794045617430; WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): at most 5.0; use at least 10. A black hole ; result Some("
+hole: adaptive none, buffer 5: runs, constraints: 5 values differ, worst 8.308630333708467e-2, first Some((0, "H_rms", 0.3515626750816732, 0.2736911732512926)); track: 6 values differ, worst 1.13242748511765; WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): at most 5.0; use at least 10. A black hole ; res
+hole: adaptive none, max_boxes 1: runs, constraints: 5 values differ, worst 4.6846588732276634e-1, first Some((0, "H_rms", 0.3515626750816732, 0.7906220844024052)); track: 6 values differ, worst 3.3794045617430; WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): at most 5.0; use at least 10. A black hole ; 
+hole: adaptive none, efficiency: runs, constraints: 5 values differ, worst 4.6846588732276634e-1, first Some((0, "H_rms", 0.3515626750816732, 0.7906220844024052)); track: 6 values differ, worst 3.3794045617430; WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): at most 5.0; use at least 10. A black hole ; r
+hole: adaptive none, min_box: runs, constraints: 5 values differ, worst 4.6846588732276634e-1, first Some((0, "H_rms", 0.3515626750816732, 0.7906220844024052)); track: 6 values differ, worst 3.3794045617430; WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): at most 5.0; use at least 10. A black hole ; resu
+hole: device cpu with gpus: refused: parse: [device] gpus needs kind = "gpu"
+hole: device cpu with block_points: refused: parse: [device] block_points needs kind = "gpu"
+hole: device cpu with memory budget: refused: parse: [device] memory_budget_gb needs ram_expansion = "auto"
+hole: follow 1: runs, NO EFFECT (output equal bit for bit); WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): 5.0; use at least 10. A black hole this coa; result Some("completed to t = 0.2")
+hole: follow 1, follow_from 1: runs, NO EFFECT (output equal bit for bit); WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): 5.0; use at least 10. A black hole this coa; result Some("completed to t = 0.2")
+hole: chains: runs, constraints: 5 values differ, worst 1.6188448949941783e0, first Some((0, "H_rms", 0.3515626750816732, 1.8727740550650822)); track: 6 values differ, worst 9.770550903343e-; WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): 5.0; use at least 10. A black hole this coa; result Some("complet
+hole: chains and follow: refused: parse: [grid.chains]: the chains follow their punctures; leave out [grid] follow
+hole: shift frozen: runs, constraints: 4 values differ, worst 5.256860024171861e-3, first Some((1, "H_rms", 0.36140521507088885, 0.36176193767065784)); track: 6 values differ, worst 1.201816424156; WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): 5.0; use at least 10. A black hole this coa; result Some("c
+hole: shift frozen and weight: runs, constraints: 4 values differ, worst 5.256860024171861e-3, first Some((1, "H_rms", 0.36140521507088885, 0.36176193767065784)); track: 6 values differ, worst 1.201816424156; WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): 5.0; use at least 10. A black hole this coa; res
+## resume, all kinds
+-- p_star (13:00:09)
+straight: 2.6 s, series ["constraints:5", "fluid:5"]
+k=1: equal
+k=2: equal
+k=3: equal
+-- p_cosmo (13:00:20)
+straight: 7.0 s, series ["constraints:3", "flrw:3"]
+k=1: equal
+k=2: equal
+k=3: equal
+-- p_h2 (13:00:47)
+straight: 2.9 s, series ["constraints:3", "track:3"]
+k=1: equal
+-- p_follow (13:00:53)
+straight: 50.9 s, series ["constraints:3", "track:5"]
+k=1: equal
+-- p_adapt (13:02:53)
+-- p_mag (13:04:53)
+straight: 14.5 s, series ["fluid:3", "fluid_interventions:3", "horizon:3", "magnetic:3", "tracers_3:3", "tracers_3_0001:3", "tracers_3_0002:3", "tracers_3_0003:3", "tracers_3_0004:3", "tracers_3_0005:3", "tracers_3_0006:3", "tracers_3_0007:3", "tracers_3_0008:3", "tracers_3_0009:3", "tracers_3_0010:
+k=1: equal
+k=2: equal
+k=3: equal
+-- boson_star (13:05:52)
+straight: 12.6 s, series ["noether:3"]
+k=1: equal
+k=2: equal
+-- gh_hole (13:06:29)
+straight run failed: [device] kind = "gpu": this program has no GPU backend for the GH system
+-- sgb_hole (13:06:29)
+straight run failed: [device] kind = "gpu": this program has no GPU backend for scalar–Gauss–Bonnet gravity
+DONE

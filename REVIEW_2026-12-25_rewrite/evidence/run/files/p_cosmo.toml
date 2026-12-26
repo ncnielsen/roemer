@@ -1,0 +1,19 @@
+format = 3
+[grid]
+points = 10
+spacing = 0.6283185307179586
+boundary = "periodic"
+[initial_data]
+kind = "curvature_perturbation"
+a_zeta = 1e-3
+sigma = 0.3
+k_star = 1.0
+h0 = 5.0
+[evolution]
+t_end = 0.4
+[[observe]]
+kind = "flrw"
+every = 0.1
+[[observe]]
+kind = "constraints"
+every = 0.1

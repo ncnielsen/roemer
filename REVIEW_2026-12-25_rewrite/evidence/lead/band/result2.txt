@@ -1,0 +1,6 @@
+fluid_tree::tests::gpu_refined_tov_matches_cpu: equal bits (36 s)
+GF6 static TOV on 3 levels, Cowling, prolongation minmod, 3 coarse steps: 0 of 1445975 values differ; ρ_c 1.276682e-3, rest mass 1.499451
+GF6 static TOV on 3 levels, coupled to Z4c, prolongation mc, 3 coarse steps: 0 of 2133475 values differ; ρ_c 1.276697e-3, rest mass 1.499451
+fluid_tree::tests::gpu_refined_star_follows_and_matches_cpu: equal bits (19 s)
+test fluid_tree::tests::gpu_refined_star_follows_and_matches_cpu ... GF7 boosted star followed on the GPU: 1 move(s) of the finest box (now at [0.5, 0.0, 0.0]), centre [0.4637, 0.0000, 0.0000]; 0 of 1
+fluid_tree::tests::run_file_tests::gpu_frontier_combination_matches_cpu: equal bits (152 s)

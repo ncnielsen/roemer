@@ -1,0 +1,15 @@
+== low
+   mean time, missing speed (0.1 - v): 29:0.01848 50:0.01463 74:0.01232 110:0.01022 154:0.00865 211:0.00730 274:0.00632 348:0.00546
+   power of time of the missing speed from t = 75 on: -0.526
+   fit s = s0 + v t - 2 c sqrt t: v = 0.10053, c = 0.1130, rms of the rest 2.02e-03
+   fit with a constant speed: v = 0.09259, rms of the rest 8.21e-02
+== medium
+   mean time, missing speed (0.1 - v): 29:0.01847 50:0.01458 74:0.01229 110:0.01020 154:0.00863 211:0.00727 274:0.00627 348:0.00542
+   power of time of the missing speed from t = 75 on: -0.530
+   fit s = s0 + v t - 2 c sqrt t: v = 0.10062, c = 0.1138, rms of the rest 2.21e-03
+   fit with a constant speed: v = 0.09263, rms of the rest 8.27e-02
+== high
+   mean time, missing speed (0.1 - v): 29:0.01846 50:0.01459 74:0.01228 110:0.01019 154:0.00862 211:0.00726 274:0.00625 348:0.00538
+   power of time of the missing speed from t = 75 on: -0.533
+   fit s = s0 + v t - 2 c sqrt t: v = 0.10066, c = 0.1143, rms of the rest 2.42e-03
+   fit with a constant speed: v = 0.09264, rms of the rest 8.30e-02

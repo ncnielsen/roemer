@@ -1,0 +1,6 @@
+[[worker]]
+name = "s"
+ssh = "hostx"
+kinds = ["cpu"]
+dir = ".tls-s"
+slots = 3

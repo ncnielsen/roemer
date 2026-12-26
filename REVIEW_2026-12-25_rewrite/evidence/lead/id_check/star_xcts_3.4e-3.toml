@@ -1,0 +1,19 @@
+format = 3
+[grid]
+spacing = 0.5
+points = 41
+[initial_data]
+kind = "xcts"
+[initial_data.star]
+k = 100.0
+gamma = 2.0
+rho_c = 3.4e-3
+[evolution]
+t_end = 0.125
+[[observe]]
+kind = "fluid"
+every = 0.125
+[[observe]]
+kind = "adm"
+every = 0.125
+radius = 8.0

@@ -1,0 +1,1 @@
+Z4c, 6 boxes, constraints imposed false, 200342 points: 2 steps, 0 of 4407524 numbers differ; today 215.05 s, schedule 157.02 s

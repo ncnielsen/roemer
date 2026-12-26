@@ -1,0 +1,7 @@
+run_harmonic: t = 0.000 / 200 (1 s)
+run_harmonic: t = 16.000 / 200 (397 s)
+run_harmonic: t = 32.000 / 200 (717 s)
+run_harmonic: t = 48.000 / 200 (959 s)
+run_harmonic: t = 64.000 / 200 (1284 s)
+run_harmonic: t = 80.000 / 200 (1662 s)
+run_harmonic: t = 96.000 / 200 (1930 s)

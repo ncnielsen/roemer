@@ -1,0 +1,24 @@
+format = 3
+[grid]
+spacing = 2.0
+points = 65
+levels = 3
+[grid.chains]
+from = 1
+points = 53
+[initial_data]
+kind = "stars"
+gamma = 2.0
+[[initial_data.star]]
+k = 100.0
+rho_c = 1.28e-3
+position = [-15.235, 0.0, 0.0]
+[[initial_data.star]]
+k = 100.0
+rho_c = 1.28e-3
+position = [15.235, 0.0, 0.0]
+[evolution]
+t_end = 0.5
+[[observe]]
+kind = "fluid"
+every = 0.5

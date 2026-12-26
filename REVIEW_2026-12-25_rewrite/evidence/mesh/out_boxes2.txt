@@ -1,0 +1,32 @@
+follow: 150 cases (123 layouts refused), 1620 updates, 10 merges, largest error of the tri-cubic data 2.2e-15
+  broken invariants: 0
+  runs stopped with an error: 0 {}
+  holes that ended up outside every finest box with no message: 2 (in 2 cases)
+follow: 150 cases (130 layouts refused), 1200 updates, 12 merges, largest error of the tri-cubic data 2.2e-15
+  broken invariants: 0
+  runs stopped with an error: 0 {}
+  holes that ended up outside every finest box with no message: 1 (in 1 cases)
+4 levels of 41 points, h0 = 1, hole at (4.03, 0.02, 0.01): finest level at the hole after pass 1, 2, ..: 3 3* 3* 3* 3* 3* 3* 3* (wanted 3; * = pass changed nothing)
+4 levels of 41 points, h0 = 1, hole at (9.03, 0.02, 0.01): finest level at the hole after pass 1, 2, ..: 2 3 3* 3* 3* 3* 3* 3* (wanted 3; * = pass changed nothing)
+5 levels of 41 points, h0 = 1, hole at (4.03, 0.02, 0.01): finest level at the hole after pass 1, 2, ..: 3 4 4* 4* 4* 4* 4* 4* (wanted 4; * = pass changed nothing)
+5 levels of 41 points, h0 = 1, hole at (9.03, 0.02, 0.01): finest level at the hole after pass 1, 2, ..: 2 3 4 4* 4* 4* 4* 4* (wanted 4; * = pass changed nothing)
+6 levels of 41 points, h0 = 1, hole at (4.03, 0.02, 0.01): finest level at the hole after pass 1, 2, ..: 3 4 5 5* 5* 5* 5* 5* (wanted 5; * = pass changed nothing)
+6 levels of 41 points, h0 = 1, hole at (9.03, 0.02, 0.01): finest level at the hole after pass 1, 2, ..: 2 3 4 5 5* 5* 5* 5* (wanted 5; * = pass changed nothing)
+7 levels of 41 points, h0 = 1, hole at (4.03, 0.02, 0.01): finest level at the hole after pass 1, 2, ..: 3 4 5 6 6* 6* 6* 6* (wanted 6; * = pass changed nothing)
+7 levels of 41 points, h0 = 1, hole at (9.03, 0.02, 0.01): finest level at the hole after pass 1, 2, ..: 2 3 4 5 6 6* 6* 6* (wanted 6; * = pass changed nothing)
+8 levels, chain boxes of 17 points, speed 0.3, 10 coarse steps: finest level at the hole 6 of 7 (step 0: a box of level 4 would leave its parent following the punctures: enlarge level 3)
+8 levels, chain boxes of 17 points, speed 0.5, 10 coarse steps: finest level at the hole 5 of 7 (step 0: a box of level 3 would leave its parent following the punctures: enlarge level 2)
+9 levels, chain boxes of 17 points, speed 0.3, 10 coarse steps: finest level at the hole 6 of 8 (step 0: a box of level 4 would leave its parent following the punctures: enlarge level 3)
+9 levels, chain boxes of 17 points, speed 0.5, 10 coarse steps: finest level at the hole 5 of 8 (step 0: a box of level 3 would leave its parent following the punctures: enlarge level 2)
+9 levels, chain boxes of 33 points, speed 0.3, 10 coarse steps: finest level at the hole 7 of 8 (step 0: a box of level 8 left its parent: enlarge level 7 or follow from a finer level)
+9 levels, chain boxes of 33 points, speed 0.5, 10 coarse steps: finest level at the hole 6 of 8 (step 0: a box of level 7 left its parent: enlarge level 6 or follow from a finer level)
+10 levels, chain boxes of 33 points, speed 0.3, 10 coarse steps: finest level at the hole 7 of 9 (step 0: a box of level 8 left its parent: enlarge level 7 or follow from a finer level)
+10 levels, chain boxes of 33 points, speed 0.5, 10 coarse steps: finest level at the hole 6 of 9 (step 0: a box of level 7 left its parent: enlarge level 6 or follow from a finer level)
+
+thread 'main' (16751) panicked at src/main.rs:371:98:
+called `Result::unwrap()` on an `Err` value: Config { message: "level 2: the box at [-1.5, 0.0, 0.0] lies in no box of level 1" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+real	1m41.439s
+user	0m41.769s
+sys	0m2.191s

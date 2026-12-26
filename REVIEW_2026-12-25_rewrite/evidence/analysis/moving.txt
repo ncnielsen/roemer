@@ -1,0 +1,5 @@
+
+thread 'main' (3951) panicked at src/main.rs:384:153:
+called `Result::unwrap()` on an `Err` value: InitialData { message: "Bowen–York solve: the Poisson solve stopped after 0 iterations at a relative residual of NaN (at most 1e-10 is needed)" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+(stopped, exit 101)

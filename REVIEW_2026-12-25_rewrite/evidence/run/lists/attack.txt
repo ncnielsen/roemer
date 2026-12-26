@@ -1,0 +1,71 @@
+spacing nan	p_flat	spacing = 0.5	spacing = nan
+spacing inf	p_flat	spacing = 0.5	spacing = inf
+spacing negative	p_flat	spacing = 0.5	spacing = -0.5
+spacing 1e-320	p_flat	spacing = 0.5	spacing = 1e-320
+spacing 1e300	p_flat	spacing = 0.5	spacing = 1e300
+spacing text	p_flat	spacing = 0.5	spacing = "0.5"
+points 0	p_flat	points = 13	points = 0
+points 1	p_flat	points = 13	points = 1
+points -5	p_flat	points = 13	points = -5
+points 12	p_flat	points = 13	points = 12
+points 2^63-1	p_flat	points = 13	points = 9223372036854775807
+points 3000001	p_flat	points = 13	points = 3000001
+points 2642247	p_flat	points = 13	points = 2642247
+levels 0	p_flat	points = 13	points = 13\nlevels = 0
+levels 64	p_flat	points = 13	points = 13\nlevels = 64
+levels 70	p_flat	points = 13	points = 13\nlevels = 70
+t_end nan	p_flat	t_end = 1.0	t_end = nan
+t_end inf	p_flat	t_end = 1.0	t_end = inf
+t_end 0	p_flat	t_end = 1.0	t_end = 0.0
+t_end 1e-9	p_flat	t_end = 1.0	t_end = 1e-9
+t_end 0.0626 (one half step)	p_flat	t_end = 1.0	t_end = 0.0626
+t_end 1e18	p_flat	t_end = 1.0	t_end = 1e18
+t_end 1e300	p_flat	t_end = 1.0	t_end = 1e300
+courant 0	p_flat	t_end = 1.0	t_end = 1.0\ncourant = 0.0
+courant nan	p_flat	t_end = 1.0	t_end = 1.0\ncourant = nan
+dissipation nan	p_flat	t_end = 1.0	t_end = 1.0\ndissipation = nan
+kappa1 nan	p_flat	t_end = 1.0	t_end = 1.0\ndamping = { kappa1 = nan }
+kappa1 inf	p_flat	t_end = 1.0	t_end = 1.0\ndamping = { kappa1 = inf }
+kappa1 -1	p_flat	t_end = 1.0	t_end = 1.0\ndamping = { kappa1 = -1.0 }
+kappa2 nan	p_flat	t_end = 1.0	t_end = 1.0\ndamping = { kappa1 = 0.1, kappa2 = nan }
+eta nan	p_flat	[evolution]	[gauge]\neta = nan\n[evolution]
+eta -2	p_flat	[evolution]	[gauge]\neta = -2.0\n[evolution]
+eta nan, hole	p_h2	[evolution]	[gauge]\neta = nan\n[evolution]
+eta -2, hole	p_h2	[evolution]	[gauge]\neta = -2.0\n[evolution]
+kappa1 -1, hole	p_h2	t_end = 0.2	t_end = 0.2\ndamping = { kappa1 = -1.0 }
+kappa1 nan, hole	p_h2	t_end = 0.2	t_end = 0.2\ndamping = { kappa1 = nan }
+every 0	p_flat	every = 0.3	every = 0.0
+every -1	p_flat	every = 0.3	every = -1.0
+every nan	p_flat	every = 0.3	every = nan
+every inf	p_flat	every = 0.3	every = inf
+every 1e-9	p_flat	every = 0.3	every = 1e-9
+r_out nan	p_flat	every = 0.3	every = 0.3\nr_out = nan
+r_out -1	p_flat	every = 0.3	every = 0.3\nr_out = -1.0
+r_in > r_out	p_flat	every = 0.3	every = 0.3\nr_in = 2.0\nr_out = 1.0
+centre nan	p_flat	points = 13	points = 13\ncentre = [nan, 0.0, 0.0]
+key twice	p_flat	points = 13	points = 13\npoints = 15
+table twice	p_flat	[evolution]	[grid]\npoints = 13\n[evolution]
+key misspelled	p_flat	points = 13	point = 13
+table misspelled	p_flat	[evolution]	[evolutions]
+format missing	p_flat	format = 3	
+format 99	p_flat	format = 3	format = 99
+format 1	p_flat	format = 3	format = 1
+unit	p_flat	spacing = 0.5	spacing = "0.5 km"
+mass nan	p_h2	mass = 1.0	mass = nan
+mass -1	p_h2	mass = 1.0	mass = -1.0
+mass inf	p_h2	mass = 1.0	mass = inf
+position nan	p_h2	position = [0.05, 0.05, 0.05]	position = [nan, 0.05, 0.05]
+position outside	p_h2	position = [0.05, 0.05, 0.05]	position = [50.0, 0.05, 0.05]
+position on a point	p_h2	position = [0.05, 0.05, 0.05]	position = [0.0, 0.0, 0.0]
+momentum nan	p_h2	mass = 1.0	mass = 1.0\nmomentum = [nan, 0.0, 0.0]
+spin 5	p_h2	mass = 1.0	mass = 1.0\nspin = [0.0, 0.0, 5.0]
+rho_c nan	p_star	rho_c = 1.28e-3	rho_c = nan
+rho_c inf	p_star	rho_c = 1.28e-3	rho_c = inf
+rho_c 1e10	p_star	rho_c = 1.28e-3	rho_c = 1e10
+rho_c 1e-12	p_star	rho_c = 1.28e-3	rho_c = 1e-12
+gamma 1	p_star	rho_c = 1.28e-3	rho_c = 1.28e-3\ngamma = 1.0
+gamma nan	p_star	rho_c = 1.28e-3	rho_c = 1.28e-3\ngamma = nan
+k inf	p_star	rho_c = 1.28e-3	rho_c = 1.28e-3\nk = inf
+radial_velocity nan	p_star	rho_c = 1.28e-3	rho_c = 1.28e-3\nradial_velocity = nan
+pressure_factor nan	p_star	rho_c = 1.28e-3	rho_c = 1.28e-3\npressure_factor = nan
+pressure_factor -1	p_star	rho_c = 1.28e-3	rho_c = 1.28e-3\npressure_factor = -1.0

@@ -1,0 +1,38 @@
+## crc
+128 MB: this program's crc32 453 MB/s, crc32fast 11639 MB/s, same value: true
+128 MB: this program's crc32 454 MB/s, crc32fast 11690 MB/s, same value: true
+128 MB: this program's crc32 454 MB/s, crc32fast 10977 MB/s, same value: true
+## ckspeed
+128 MB: write_to a sink 218 MB/s, save (with fsync) 154 MB/s, load 205 MB/s
+128 MB: write_to a sink 217 MB/s, save (with fsync) 175 MB/s, load 173 MB/s
+128 MB: write_to a sink 210 MB/s, save (with fsync) 145 MB/s, load 180 MB/s
+## library Simulation
+straight: 8 steps of 0.125
+run_until(3) then to the end on one object: Ok(false) Ok(true); largest difference from straight 3.440588020942912e-3
+   against a straight run of 9 steps: 2.035322850732743e-3
+   against a straight run of 10 steps: 8.572535585784785e-4
+   against a straight run of 11 steps: 0e0
+   against a straight run of 12 steps: 5.926590867527707e-4
+   resumed from checkpoint at step 3/8
+stopped at 3, resumed in a new object: largest difference 0e0
+   resumed from checkpoint at step 3/8
+resume with half the step and the same number of steps (8 of 0.0625): Ok(())
+   ends 'at t = 0.5'; largest difference from a straight run with that step: 1.7032135329633213e-3
+resume on a grid of half the spacing: Ok(())
+## no effect, exact
+kappa2 beside kappa1 = 0: runs, NO EFFECT (output equal bit for bit); WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): 5.0; use at least 10. A black hole this coa; result Some("completed to t = 0.
+dissipation_shift_weight beside a frozen shift: runs, NO EFFECT (output equal bit for bit); WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): 5.0; use at least 10. A black hole this coa; result Som
+min_box beside criterion none: runs, NO EFFECT (output equal bit for bit); WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): at most 5.0; use at least 10. A black hole ; result Some("completed to t
+max_boxes beside criterion none: runs, NO EFFECT (output equal bit for bit); WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): at most 5.0; use at least 10. A black hole ; result Some("completed to
+efficiency beside criterion none: runs, NO EFFECT (output equal bit for bit); WARNS r: warning: too few cells per mass: puncture 1 (mass 1, finest spacing 0.2): at most 5.0; use at least 10. A black hole ; result Some("completed t
+## adaptive
+straight: 5.5 s, series ["constraints:3", "track:5"]
+k=2: equal
+k=3: equal
+k=1: equal
+## waves columns
+Ok(())
+@psi4_vectors = orthonormal
+@result = completed to t = 0.2
+waves ["t", "r2_l2m-2_re", "r2_l2m-2_im", "r2_l2m-1_re", "r2_l2m-1_im", "r2_l2m0_re", "r2_l2m0_im", "r2_l2m1_re", "r2_l2m1_im", "r2_l2m2_re", "r2_l2m2_im", "r2_l3m-3_re", "r2_l3m-3_im", "r2_l3m-2_re", "r2_l3m-2_im", "r2_l3m-1_re", "r2_l3m-1_im", "r2_l3m0_re", "r2_l3m0_im", "r2_l3m1_re", "r2_l3m1_im"
+DONE

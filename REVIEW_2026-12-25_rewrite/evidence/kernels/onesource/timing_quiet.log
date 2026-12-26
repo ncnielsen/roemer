@@ -1,0 +1,53 @@
+bits: values that differ from Z4cGrid::rhs at the 50653 interior points
+  Z4c, 1+log, Gamma driver: f64 0 of 1114366; 4 lanes, point-major 0 of 1114366; 4 lanes, field-major 0 of 1114366; 8 lanes 0 of 1114366; emitted C, g++ -O1 0 of 1114366
+    operations as written 9884 (loads 2029), shared 7046: [("loads", 946), ("add/sub", 3164), ("mul", 2350), ("div", 335), ("neg/abs", 121), ("sqrt", 0), ("compare/select/max", 97), ("constants+arguments", 33)]
+    without sharing [("loads", 2029), ("add/sub", 3447), ("mul", 3744), ("div", 350), ("neg/abs", 154), ("sqrt", 0), ("compare/select/max", 160), ("constants+arguments", 33)]
+    alive at once: source order 682, depth first 364
+  BSSN: f64 0 of 1114366; 4 lanes, point-major 0 of 1114366; 4 lanes, field-major 0 of 1114366; 8 lanes 0 of 1114366; emitted C, g++ -O1 0 of 1114366
+    operations as written 9868 (loads 1986), shared 6937: [("loads", 946), ("add/sub", 3116), ("mul", 2310), ("div", 326), ("neg/abs", 115), ("sqrt", 0), ("compare/select/max", 93), ("constants+arguments", 31)]
+    without sharing [("loads", 1986), ("add/sub", 3399), ("mul", 3681), ("div", 341), ("neg/abs", 148), ("sqrt", 0), ("compare/select/max", 153), ("constants+arguments", 31)]
+    alive at once: source order 678, depth first 360
+  CCZ4, kappa1/alpha: f64 0 of 1114366; 4 lanes, point-major 0 of 1114366; 4 lanes, field-major 0 of 1114366; 8 lanes 0 of 1114366; emitted C, g++ -O1 0 of 1114366
+    operations as written 10438 (loads 2029), shared 7403: [("loads", 946), ("add/sub", 3402), ("mul", 2488), ("div", 314), ("neg/abs", 121), ("sqrt", 0), ("compare/select/max", 97), ("constants+arguments", 35)]
+    without sharing [("loads", 2029), ("add/sub", 3640), ("mul", 4130), ("div", 314), ("neg/abs", 165), ("sqrt", 0), ("compare/select/max", 160), ("constants+arguments", 35)]
+    alive at once: source order 721, depth first 378
+  Z4cc, harmonic: f64 0 of 1114366; 4 lanes, point-major 0 of 1114366; 4 lanes, field-major 0 of 1114366; 8 lanes 0 of 1114366; emitted C, g++ -O1 0 of 1114366
+    operations as written 10637 (loads 2029), shared 7553: [("loads", 946), ("add/sub", 3418), ("mul", 2571), ("div", 335), ("neg/abs", 125), ("sqrt", 1), ("compare/select/max", 120), ("constants+arguments", 37)]
+    without sharing [("loads", 2029), ("add/sub", 3657), ("mul", 4239), ("div", 335), ("neg/abs", 172), ("sqrt", 1), ("compare/select/max", 204), ("constants+arguments", 37)]
+    alive at once: source order 718, depth first 381
+  Z4c, all options: f64 0 of 1114366; 4 lanes, point-major 0 of 1114366; 4 lanes, field-major 0 of 1114366; 8 lanes 0 of 1114366; emitted C, g++ -O1 0 of 1114366
+    operations as written 10015 (loads 1939), shared 6972: [("loads", 946), ("add/sub", 3084), ("mul", 2347), ("div", 338), ("neg/abs", 116), ("sqrt", 1), ("compare/select/max", 108), ("constants+arguments", 32)]
+    without sharing [("loads", 1939), ("add/sub", 3368), ("mul", 3707), ("div", 353), ("neg/abs", 149), ("sqrt", 1), ("compare/select/max", 183), ("constants+arguments", 32)]
+    alive at once: source order 679, depth first 367
+  recorded C, scalar, point-major: 261 kB of source, compiled in 2.4 s
+  recorded C, 2 lanes (SSE2), point-major: 261 kB of source, compiled in 3.7 s
+  recorded C, 4 lanes (AVX2), point-major: 261 kB of source, compiled in 6.6 s
+  recorded C, 4 lanes (AVX2), field-major: 257 kB of source, compiled in 3.3 s
+  recorded C, 8 lanes (AVX-512), field-major: 257 kB of source, compiled in 3.1 s
+warning: unused variable: `np`
+ --> <SCRATCH>/areas/kernels/tmp/time5.rs:7:7
+  |
+7 |  let (np, sx, sy) = (n*n*n, n*n, n);
+  |       ^^ help: if this is intentional, prefix it with an underscore: `_np`
+  |
+  = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: 1 warning emitted
+
+  recorded Rust, 4 lanes (AVX2), point-major: 371 kB of source, compiled in 9.9 s
+  recorded Rust, 4 lanes (AVX2), field-major: 320 kB of source, compiled in 3.2 s
+  library's text, release profile (fat LTO): (0, 4993582) values differ
+  library's text, release profile, for AVX2: (0, 4993582) values differ
+processor time per interior point, one thread, n = 67, ns: smallest, median, largest of 9
+  library Z4cGrid::rhs with its boundary             2703   2757   3224
+  library boundary and allocation alone               112    116    179
+  generic f64, point-major                           3265   3340   5183
+  library's text, release profile (fat LTO)          2532   2591   4000
+  library's text, release profile, for AVX2          2495   2555   4645
+  recorded C, scalar, point-major                     947    959   1268
+  recorded C, 2 lanes (SSE2), point-major             961    972   1169
+  recorded C, 4 lanes (AVX2), point-major             573    579    701
+  recorded C, 4 lanes (AVX2), field-major             546    628    674
+  recorded C, 8 lanes (AVX-512), field-major          365    379    430
+  recorded Rust, 4 lanes (AVX2), point-major          746    756    937
+  recorded Rust, 4 lanes (AVX2), field-major          438    450    518

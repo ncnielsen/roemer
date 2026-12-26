@@ -1,0 +1,8 @@
+name = "same"
+commit = "none"
+requires = "cpu"
+build = ""
+command = "cat $JOB/run.toml"
+inputs = ["a/run.toml", "b/run.toml"]
+priority = 0
+after = []

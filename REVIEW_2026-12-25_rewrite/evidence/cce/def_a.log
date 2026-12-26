@@ -1,0 +1,14 @@
+R 10, record to l = 6, noise 0e0 per l in gamma and dr gamma at omega (0.9, 1.4), static deformation 0.05, to 40
+l_max 9 radial 10 du 0.2 filter on : 2 s the characteristic evolution is not finite at u = 10.899999999999993
+   |h| 3.2e1 4.2e1 0.0e0 0.0e0 0.0e0 | |N| 1.1e1 1.4e1 0.0e0 0.0e0 0.0e0 | J off the data 3.4e-1 9.3e-1 0.0e0 0.0e0 0.0e0
+   angles moved by 1.1e-1 1.8e-1 0.0e0 0.0e0 0.0e0 | J on the sphere: top two l kept 1.1e-1 1.8e0 0.0e0 0.0e0 0.0e0 | all l 7.5e-1 2.2e0 0.0e0 0.0e0 0.0e0
+l_max 9 radial 10 du 0.1 filter on : 7 s the characteristic evolution is not finite at u = 10.899999999999977
+   |h| 3.2e1 4.5e1 0.0e0 0.0e0 0.0e0 | |N| 1.1e1 1.6e1 0.0e0 0.0e0 0.0e0 | J off the data 3.6e-1 1.1e0 0.0e0 0.0e0 0.0e0
+   angles moved by 1.1e-1 2.5e4 0.0e0 0.0e0 0.0e0 | J on the sphere: top two l kept 1.1e-1 1.1e7 0.0e0 0.0e0 0.0e0 | all l 7.5e-1 1.5e7 0.0e0 0.0e0 0.0e0
+   against l_max 9 radial 10 du 0.2 filter on : |dh| 1.6e-6 1.1e-4 0.0e0 0.0e0 0.0e0 | |dN| 3.1e-6 2.4e-3 0.0e0 0.0e0 0.0e0
+   largest strain difference at the end in (4, 0)
+l_max 9 radial 10 du 0.05 filter on : 10 s the characteristic evolution is not finite at u = 10.87500000000002
+   |h| 3.2e1 4.5e1 0.0e0 0.0e0 0.0e0 | |N| 1.1e1 1.6e1 0.0e0 0.0e0 0.0e0 | J off the data 3.6e-1 1.1e0 0.0e0 0.0e0 0.0e0
+   angles moved by 1.1e-1 1.8e-1 0.0e0 0.0e0 0.0e0 | J on the sphere: top two l kept 1.1e-1 1.6e0 0.0e0 0.0e0 0.0e0 | all l 7.5e-1 2.2e0 0.0e0 0.0e0 0.0e0
+   against l_max 9 radial 10 du 0.1 filter on : |dh| 9.4e-8 1.7e-4 0.0e0 0.0e0 0.0e0 | |dN| 2.3e-7 1.4e-2 0.0e0 0.0e0 0.0e0
+   largest strain difference at the end in (4, -4)

@@ -1,0 +1,51 @@
+== LORENE reader (2197 points)
+intact: ACCEPTED (2197 points; omega 4.926e-3, M_ADM 1.4001597295472097, separation 0, M_b [0.753088122059567, 0.753088122059567])
+cut at 201 lengths: 0 not refused
+count + 1: refused: truncated or not a values file of lorene-export or fuka-export
+count - 1: refused: 192 bytes after the data
+count 2^60: refused: truncated or not a values file of lorene-export or fuka-export
+count 2^64-1: refused: truncated or not a values file of lorene-export or fuka-export
+count 2^61 + n: ACCEPTED (2197 points; omega 4.926e-3, M_ADM 1.4001597295472097, separation 0, M_b [0.753088122059567, 0.753088122059567])
+other byte order: refused: truncated or not a values file of lorene-export or fuka-export
+header gamma1 = NaN: refused: the stars' equations of state ('Polytropic EOS': Γ = NaN, κ = 0.026874395865222542; 'Polytropic EOS': Γ = 2, κ = 0.026874395865222542) are not one pol
+header kappa1 = NaN: refused: the stars' equations of state ('Polytropic EOS': Γ = 2, κ = NaN; 'Polytropic EOS': Γ = 2, κ = 0.026874395865222542) are not one polytrope: only single
+header gamma2 = NaN: refused: the stars' equations of state ('Polytropic EOS': Γ = 2, κ = 0.026874395865222542; 'Polytropic EOS': Γ = NaN, κ = 0.026874395865222542) are not one pol
+header kappa2 = NaN: refused: the stars' equations of state ('Polytropic EOS': Γ = 2, κ = 0.026874395865222542; 'Polytropic EOS': Γ = 2, κ = NaN) are not one polytrope: only single
+header omega = NaN: ACCEPTED (2197 points; omega NaN, M_ADM 1.4001597295472097, separation 0, M_b [0.753088122059567, 0.753088122059567])
+header dist = NaN: ACCEPTED (2197 points; omega 4.926e-3, M_ADM 1.4001597295472097, separation NaN, M_b [0.753088122059567, 0.753088122059567])
+header dist_mass = NaN: ACCEPTED (2197 points; omega 4.926e-3, M_ADM 1.4001597295472097, separation 0, M_b [0.753088122059567, 0.753088122059567])
+header mass1_b = NaN: ACCEPTED (2197 points; omega 4.926e-3, M_ADM 1.4001597295472097, separation 0, M_b [NaN, 0.753088122059567])
+header mass2_b = NaN: ACCEPTED (2197 points; omega 4.926e-3, M_ADM 1.4001597295472097, separation 0, M_b [0.753088122059567, NaN])
+header mass_adm = NaN: ACCEPTED (2197 points; omega 4.926e-3, M_ADM NaN, separation 0, M_b [0.753088122059567, 0.753088122059567])
+header angu_mom = NaN: ACCEPTED (2197 points; omega 4.926e-3, M_ADM 1.4001597295472097, separation 0, M_b [0.753088122059567, 0.753088122059567])
+header rad1_x_comp = NaN: ACCEPTED (2197 points; omega 4.926e-3, M_ADM 1.4001597295472097, separation 0, M_b [0.753088122059567, 0.753088122059567])
+lapse NaN at one vacuum point: refused: non-finite values at [-9.0, -9.0, -9.0]: not the data of a star
+U^x NaN at one vacuum point: refused: non-finite values at [-9.0, -9.0, -9.0]: not the data of a star
+U^x = 1.5 at one vacuum point (rho = 0): refused: the fluid's speed 1.637755814380558 is not below that of light at [-9.0, -9.0, -9.0]: not the data of a star
+U^x = 1.5 at one matter point: refused: the fluid's speed 1.77225377935747 is not below that of light at [-7.5, -3.0, 0.0]: not the data of a star
+energy x 1.01 at one matter point: ACCEPTED (2197 points; omega 4.926e-3, M_ADM 1.4001597295472097, separation 0, M_b [0.753088122059567, 0.753088122059567])
+K_xx = 1e6 at one vacuum point: ACCEPTED (2197 points; omega 4.926e-3, M_ADM 1.4001597295472097, separation 0, M_b [0.753088122059567, 0.753088122059567])
+density -1 at one point: refused: the density -1.618939509953165e-21 is negative at [-9.0, -9.0, -9.0]: not the data of a star
+density in g/cm^3 (x 1e-3): refused: LORENE data 'synthetic-tov': the pressure (Γ − 1)ρε departs from the stated polytrope (Γ = 2, K = 100.000000) by 9.99e2 of the central pressure: not a
+coordinates in m (x 1000): refused: the imported values do not cover this grid (2196 points missing, e.g. [-9.0, -9.0, -9.0]): the grid changed since they were evaluated; run roemer lore
+K_ij in 1/M_sun (x 1.4767): ACCEPTED (2197 points; omega 4.926e-3, M_ADM 1.4001597295472097, separation 0, M_b [0.753088122059567, 0.753088122059567])
+shift with the usual sign: ACCEPTED (2197 points; omega 4.926e-3, M_ADM 1.4001597295472097, separation 0, M_b [0.753088122059567, 0.753088122059567])
+LORENE keys: 29 of 162 layouts (coarsest spacing/levels) lose coordinates of the finest box: 1.5/6 (4 of 113), 1.5/7 (2 of 113), 2/8 (2 of 113), 2/9 (2 of 113), 2.4/9 (2 of 113), 3/7 (4 of 113), 3/8 (2 of 113), 4/9 (2 of 113), 4.5/6 (6 of 113), 4.5/7 (2 of 113), 4.5/8 (2 of 113), 4.5/9 (2 of 113), 5/7 (4 of 113), 5/8 (2 of 113), 6/8 (4 of 113), 6/9 (2 of 113), 7.5/6 (6 of 113), 7.5/7 (2 of 113), 9/7 (6 of 113), 9/8 (2 of 113), 9/9 (2 of 113), 10/8 (4 of 113), 10/9 (2 of 113), 12/9 (4 of 113), 15/7 (6 of 113), 15/8 (2 of 113), 18/8 (6 of 113), 18/9 (2 of 113), 20/9 (4 of 113)
+FUKA keys: 32 of 162 layouts (coarsest spacing/levels) lose coordinates of the finest box: 1.5/6 (6 of 113), 1.5/7 (4 of 113), 1.5/8 (2 of 113), 1.5/9 (2 of 113), 2/8 (6 of 113), 2/9 (2 of 113), 2.4/9 (4 of 113), 3/7 (6 of 113), 3/8 (4 of 113), 3/9 (2 of 113), 4/9 (6 of 113), 4.5/6 (8 of 113), 4.5/7 (4 of 113), 4.5/8 (4 of 113), 4.5/9 (2 of 113), 5/7 (8 of 113), 6/8 (6 of 113), 6/9 (4 of 113), 7.5/6 (4 of 113), 7.5/7 (2 of 113), 7.5/8 (2 of 113), 9/7 (8 of 113), 9/8 (4 of 113), 9/9 (4 of 113), 10/8 (8 of 113), 12/9 (6 of 113), 15/7 (4 of 113), 15/8 (2 of 113), 15/9 (2 of 113), 18/8 (8 of 113), 18/9 (4 of 113), 20/9 (8 of 113)
+cell centres of a box of 14^3 cells of 0.140625, written, evaluated and read back: REFUSED: the imported values do not cover this grid (1016 points missing, e.g. [-0.9140625, -0.9140625, -0.4921875]): the grid changed since they were evaluated; run roemer lorene
+cell centres of a box of 14^3 cells of 0.046875, written, evaluated and read back: covered
+cell centres of a box of 14^3 cells of 0.375, written, evaluated and read back: covered
+== FUKA reader
+intact: ACCEPTED (2197 points, M_ADM 2.8003194590944194, lam-1 -7.27e-5, rho_r-1 2.13e-4, mass_r-1 -4.96e-6; rho_r*lam^2-1 6.77e-5)
+cut at 201 lengths: 0 not refused
+count 1152921504606846976: refused: truncated or not a values file of fuka-export
+count 18446744073709551615: refused: truncated or not a values file of fuka-export
+count 2198: refused: truncated or not a values file of fuka-export
+v^x NaN at one vacuum point: refused: non-finite values at [-18.0, -18.0, -18.0]: not the data of a star
+v^x = 1.5 at one vacuum point: refused: the fluid's speed 1.632552593131293 is not below that of light at [-18.0, -18.0, -18.0]: not the data of a star
+lapse NaN: refused: non-finite values at [-18.0, -18.0, -18.0]: not the data of a star
+header scalar 0 = NaN: ACCEPTED (2197 points, M_ADM 2.8003194590944194, lam-1 -7.27e-5, rho_r-1 2.13e-4, mass_r-1 -4.96e-6; rho_r*lam^2-1 6.77e-5)
+header scalar 1 = NaN: ACCEPTED (2197 points, M_ADM 2.8003194590944194, lam-1 -7.27e-5, rho_r-1 2.13e-4, mass_r-1 -4.96e-6; rho_r*lam^2-1 6.77e-5)
+header scalar 4 = NaN: ACCEPTED (2197 points, M_ADM 2.8003194590944194, lam-1 -7.27e-5, rho_r-1 2.13e-4, mass_r-1 -4.96e-6; rho_r*lam^2-1 6.77e-5)
+header scalar 6 = NaN: ACCEPTED (2197 points, M_ADM 2.8003194590944194, lam-1 -7.27e-5, rho_r-1 2.13e-4, mass_r-1 -4.96e-6; rho_r*lam^2-1 6.77e-5)
+header scalar 10 = NaN: ACCEPTED (2197 points, M_ADM NaN, lam-1 -7.27e-5, rho_r-1 2.13e-4, mass_r-1 -4.96e-6; rho_r*lam^2-1 6.77e-5)

@@ -1,0 +1,2 @@
+ns per call (least, median, largest of 9): flux and speeds of one side: unmagnetised 26 27 363, magnetised function with B = 0 50 184 578; values equal: true
+   recovery: Newton on p (guess off by 0.3 %) 150 353 751, bracketed solver of the magnetised fluid 763 975 3374; its worst relative error of p 4.2e-13

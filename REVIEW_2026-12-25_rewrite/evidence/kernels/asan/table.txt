@@ -1,0 +1,1 @@
+gh2_excised_black_hole_bit_for_bit: exit 0, 0 reports, 142 s, test result: ok. 1 passed

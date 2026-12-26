@@ -1,0 +1,36 @@
+version 5 | analysis::waveforms::tests | test result: ok. 12 passed | exit 0 | 30 s | failed: 
+version 6 | analysis::waveforms::tests | test result: ok. 12 passed | exit 0 | 33 s | failed: 
+version 7 | analysis::waveforms::tests | test result: FAILED. 11 passed | exit 101 | 27 s | failed: analysis::waveforms::tests::strain_of_a_sinusoid test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 598 filtered out; finished in 26.67s 
+version 8 | analysis::waveforms::tests | test result: ok. 12 passed | exit 0 | 33 s | failed: 
+version 15 | analysis::waveforms::tests | test result: FAILED. 10 passed | exit 101 | 18 s | failed: analysis::waveforms::tests::formula_against_a_known_answer analysis::waveforms::tests::notes_appear_in_their_cases test result: FAILED. 10 passed; 2 failed; 0 ignored; 0 measured; 598 filtered out; finished in 18.14s 
+version 16 | analysis::waveforms::tests | test result: FAILED. 11 passed | exit 101 | 16 s | failed: analysis::waveforms::tests::notes_appear_in_their_cases test result: FAILED. 11 passed; 1 failed; 0 ignored; 0 measured; 598 filtered out; finished in 15.39s 
+version 1 | analysis::waveforms::tests | test result: ok. 12 passed | exit 0 | 33 s | failed: 
+version 2 | analysis::waveforms::tests | test result: ok. 12 passed | exit 0 | 34 s | failed: 
+version 3 | analysis::waveforms::tests | test result: ok. 12 passed | exit 0 | 42 s | failed: 
+version 14 | z4c_grid::tests::adm z4c_grid::tests::komar | test result: FAILED. 3 passed | exit 101 | 2 s | failed: spacetime::z4c_grid::tests::adm_angular_momentum_of_bowen_york_spin test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 606 filtered out; finished in 2.77s 
+version 9 | analysis::sphere::tests | test result: FAILED. 6 passed | exit 101 | 0 s | failed: analysis::sphere::tests::analytic_integral analysis::sphere::tests::quadrature_makes_ylm_orthonormal analysis::sphere::tests::sphere_projection_recovers_ylm_modes test result: FAILED. 6 passed; 3 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.04s 
+version 1 | analysis::psi4::tests | test result: FAILED. 1 passed | exit 101 | 45 s | failed: analysis::psi4::tests::circular_binary_energy_and_angular_momentum analysis::psi4::tests::spin_weighted_harmonics analysis::psi4::tests::spin_weighted_harmonics_l2_match_closed_forms test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 606 filtered out; finished in 44.78s 
+version 2 | analysis::psi4::tests | test result: FAILED. 3 passed | exit 101 | 34 s | failed: analysis::psi4::tests::spin_weighted_harmonics_l2_match_closed_forms test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 606 filtered out; finished in 34.42s 
+version 3 | analysis::psi4::tests | test result: ok. 4 passed | exit 0 | 25 s | failed: 
+version 4 | analysis::psi4::tests | test result: FAILED. 2 passed | exit 101 | 31 s | failed: analysis::psi4::tests::circular_binary_energy_and_angular_momentum analysis::psi4::tests::fixed_frequency_integration test result: FAILED. 2 passed; 2 failed; 0 ignored; 0 measured; 606 filtered out; finished in 30.75s 
+version 20 | analysis::fields_output | test result: FAILED. 4 passed | exit 101 | 198 s | failed: analysis::fields_output::tests::plane_output_reads_back analysis::fields_output::tests::xdmf_and_hdf5_describe_the_grid test result: FAILED. 4 passed; 2 failed; 0 ignored; 0 measured; 604 filtered out; finished in 197.93s 
+version 9 | analysis::psi4::tests | test result: FAILED. 1 passed | exit 101 | 31 s | failed: analysis::psi4::tests::circular_binary_energy_and_angular_momentum analysis::psi4::tests::fixed_frequency_integration analysis::psi4::tests::spin_weighted_harmonics test result: FAILED. 1 passed; 3 failed; 0 ignored; 0 measured; 606 filtered out; finished in 31.66s 
+version 10 | analysis::psi4::tests | test result: ok. 4 passed | exit 0 | 27 s | failed: 
+version 10 | z4c_grid::tests::psi4 | test result: FAILED. 1 passed | exit 101 | 428 s | failed: spacetime::z4c_grid::tests::psi4_needs_its_margin_from_the_face spacetime::z4c_grid::tests::psi4_of_teukolsky_wave test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 607 filtered out; finished in 428.01s 
+version 9 | z4c_grid::tests::psi4 | test result: ok. 3 passed | exit 0 | 436 s | failed: 
+version 1 | z4c_grid::tests::psi4 |  | exit 143 | 184 s | failed: 
+version 2 | z4c_grid::tests::psi4 |  | exit 143 | 156 s | failed: 
+version 19 | analysis::horizon::tests | test result: FAILED. 5 passed | exit 101 | 155 s | failed: analysis::horizon::tests::horizon_spin_of_a_bowen_york_puncture analysis::horizon::tests::kerr_akv_in_distorted_coordinates analysis::horizon::tests::kerr_akv_spin_and_multipoles test result: FAILED. 5 passed; 3 failed; 4 ignored; 0 measured; 598 filtered out; finished in 154.87s 
+version 17 | analysis::horizon::tests | test result: FAILED. 6 passed | exit 101 | 103 s | failed: analysis::horizon::tests::horizon_spin_of_a_bowen_york_puncture analysis::horizon::tests::kerr_akv_spin_and_multipoles test result: FAILED. 6 passed; 2 failed; 4 ignored; 0 measured; 598 filtered out; finished in 103.49s 
+version 11 | analysis::horizon::tests | test result: FAILED. 7 passed | exit 101 | 100 s | failed: analysis::horizon::tests::kerr_akv_in_distorted_coordinates test result: FAILED. 7 passed; 1 failed; 4 ignored; 0 measured; 598 filtered out; finished in 99.30s 
+version 3 | z4c_grid::tests::psi4 | test result: ok. 3 passed | exit 0 | 429 s | failed: 
+version 12 | analysis::horizon::tests | test result: ok. 8 passed | exit 0 | 112 s | failed: 
+version 13 | analysis::horizon::tests | test result: FAILED. 5 passed | exit 101 | 104 s | failed: analysis::horizon::tests::horizon_spin_of_a_bowen_york_puncture analysis::horizon::tests::kerr_akv_in_distorted_coordinates analysis::horizon::tests::kerr_akv_spin_and_multipoles test result: FAILED. 5 passed; 3 failed; 4 ignored; 0 measured; 598 filtered out; finished in 104.29s 
+version 18 | analysis::horizon::tests | test result: FAILED. 6 passed | exit 101 | 88 s | failed: analysis::horizon::tests::kerr_akv_in_distorted_coordinates analysis::horizon::tests::kerr_akv_spin_and_multipoles test result: FAILED. 6 passed; 2 failed; 4 ignored; 0 measured; 598 filtered out; finished in 87.82s 
+version 21 | analysis::horizon::tests | test result: ok. 8 passed | exit 0 | 71 s | failed: 
+version 0 | analysis::waveforms::tests analysis::psi4::tests z4c_grid::tests::psi4 analysis::horizon::tests analysis::sphere::tests analysis::fields_output |  | exit 143 | 70 s | failed: 
+binary <SCRATCH>/target_ana_mut/release/build/numerical-relativity/454d04f35e286a35/out/numerical_relativity-454d04f35e286a35
+version 22 | analysis::psi4::tests | test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 606 filtered out; finished in  | exit 0 | failed: 
+version 22 | analysis::fields_output | test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 604 filtered out; finished in  | exit 0 | failed: 
+version 22 | z4c_grid::tests::psi4 | test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 607 filtered out; finished in  | exit 0 | failed: 
+finished

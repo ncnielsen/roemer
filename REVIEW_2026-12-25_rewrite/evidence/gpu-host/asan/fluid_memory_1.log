@@ -1,0 +1,4 @@
+
+running 1 test
+test fluid_tree::tests::fluid_memory_is_the_allocations ... GR35 without RAM expansion, at the start: 300434760 bytes held, estimate 300434164 (+596 bytes)
+GR35 without RAM expansion, after the merger (25³): 318234596 bytes held, estimate 318234016 (+580 bytes)

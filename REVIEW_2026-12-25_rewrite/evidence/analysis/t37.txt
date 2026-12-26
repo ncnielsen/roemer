@@ -1,0 +1,4 @@
+n 65: whole box 1.603 s, 14520 points 0.1996 s, ratio 8, same bits true; one step of this box 12.18 s
+n 65: whole box 1.175 s, 14520 points 0.1985 s, ratio 6, same bits true; one step of this box NaN s
+n 65: whole box 1.405 s, 14520 points 0.1069 s, ratio 13, same bits true; one step of this box NaN s
+(stopped, exit 124)

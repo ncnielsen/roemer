@@ -1,0 +1,16 @@
+    Blocking waiting for file lock on build directory
+   Compiling probe-ana-2 v0.0.0 (<SCRATCH>/areas/analysis/probe2)
+warning: direct cast of function item into an integer
+   --> src/main.rs:462:134
+    |
+462 | ..., 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]), mat(&FLAT), exact_psi4 as usize);
+    |                                                                ^^^^^^^^
+    |
+    = note: `#[warn(function_casts_as_integer)]` on by default
+help: first cast to a pointer `as *const ()`
+    |
+462 |     let _ = (inv4(&[[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]), mat(&FLAT), exact_psi4 as *const () as usize);
+    |                                                                                                                                      ++++++++++++
+
+warning: `probe-ana-2` (bin "probe-ana-2") generated 1 warning (run `cargo fix --bin "probe-ana-2" -p probe-ana-2` to apply 1 suggestion)
+    Finished `release` profile [optimized + debuginfo] target(s) in 1m 50s

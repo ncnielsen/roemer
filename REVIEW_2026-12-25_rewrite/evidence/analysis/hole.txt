@@ -1,0 +1,21 @@
+a 0.6 axis [0.0, 0.0, 1.0]: M_irr +9.486828e-1 against +9.486833e-1 (-4.9e-7) | |J| +5.999999e-1 against +6.000000e-1 (-1.4e-7) angle to the axis 0.0000 deg | M_H 1.000000 chi 0.600000 | J_akv 0.600000 axis off 0.0000 deg lambda [4.247135173241465e-6, 0.02734769630361638, 0.02734769714554604] | M_2 -0.31510 M_4 0.05746 J_3 -0.13231 J_2 -1.8e-9 M_3 1.0e-8 (6 s)
+a 0.6 axis [1.0, 0.0, 0.0]: M_irr +9.486841e-1 against +9.486833e-1 (+8.6e-7) | |J| +6.000003e-1 against +6.000000e-1 (+5.8e-7) angle to the axis 0.0000 deg | M_H 1.000001 chi 0.599999 | J_akv 0.600000 axis off 0.0000 deg lambda [-3.24148992635277e-6, 0.02734454634538224, 0.027345063147454652] | M_2 -0.31510 M_4 0.05746 J_3 -0.13231 J_2 -5.4e-9 M_3 2.2e-9 (5 s)
+a 0.6 axis [1.0, 2.0, 2.0]: M_irr +9.486842e-1 against +9.486833e-1 (+9.2e-7) | |J| +6.000006e-1 against +6.000000e-1 (+9.4e-7) angle to the axis 0.0000 deg | M_H 1.000001 chi 0.600000 | J_akv 0.600001 axis off 0.0013 deg lambda [-2.211348204882437e-6, 0.02734293055914167, 0.02734453905668766] | M_2 -0.31510 M_4 0.05750 J_3 -0.13230 J_2 -2.0e-8 M_3 5.4e-10 (5 s)
+a 0.6 axis [-1.0, 1.0, -1.0]: M_irr +9.486842e-1 against +9.486833e-1 (+9.2e-7) | |J| +6.000005e-1 against +6.000000e-1 (+8.7e-7) angle to the axis 0.0000 deg | M_H 1.000001 chi 0.600000 | J_akv 0.600001 axis off 0.0005 deg lambda [-1.717171749591176e-6, 0.027343139636246634, 0.027344097275900547] | M_2 -0.31510 M_4 0.05750 J_3 -0.13230 J_2 1.3e-8 M_3 -2.0e-8 (5 s)
+
+thread '<unnamed>' (3642) panicked at src/main.rs:45:82:
+called `Option::unwrap()` on a `None` value
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (3642) panicked at src/main.rs:45:82:
+called `Option::unwrap()` on a `None` value
+
+thread '<unnamed>' (3642) panicked at src/main.rs:45:82:
+called `Option::unwrap()` on a `None` value
+
+thread '<unnamed>' (3642) panicked at src/main.rs:45:82:
+called `Option::unwrap()` on a `None` value
+
+thread '<unnamed>' (3642) panicked at src/main.rs:45:82:
+called `Option::unwrap()` on a `None` value
+(stopped, exit 101)

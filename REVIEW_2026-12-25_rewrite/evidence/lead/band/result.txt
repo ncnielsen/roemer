@@ -1,0 +1,8 @@
+refine_tree::tests::gpu_tree_matches_cpu: equal bits (272 s)
+test refine_tree::tests::gpu_tree_matches_cpu ... GR4: two chains, followed and merged on the GPU: 0 values differ over 48 steps
+refine_tree::tests::gpu_follow_with_merges_matches_cpu: equal bits (236 s)
+test refine_tree::tests::gpu_follow_with_merges_matches_cpu ... GR6: 10 follows on the GPU, 2 with merges through the processor: 0 values differ over 48 steps
+refine_tree::tests::gpu_adaptive_regrid_matches_cpu: equal bits (163 s)
+test refine_tree::tests::gpu_adaptive_regrid_matches_cpu ... GR7: 16 regrids (13 changed the boxes; layouts {[1, 1, 1], [1, 1, 2], [1, 2, 2]}): 0 values differ over 32 steps
+refine_tree::tests::gpu_tree_maxwell_matches_cpu: equal bits (274 s)
+test refine_tree::tests::gpu_tree_maxwell_matches_cpu ... GR11: maxwell on the tree: 10 follows on the GPU, 2 merges, 7 regrids: 0 values differ over 60 steps

@@ -1,0 +1,8 @@
+magnetised TOV: A_b = 4.3898e0, max b^2/(2p) = 1.00e-3, max |B| = 6.724e-4 (5.62e16 G), E_mag = 3.9973e-5
+to t = 5: max |rho_c/rho_c(0) - 1| = 1.149e-3, rest mass -3.61e-6, E_mag 0.9814 of the initial, max|div B| 1.2e-18 (L2 2.5e-18), worst relative to |B|/h 2.8e-16
+wrong version 7: ok     a_magnetised_tov_star_stays_in_equilibrium 110.1 s
+magnetised covered cell made NaN: 4 recoveries reset in covered cells, the state after 3 steps equal to the clean run's bit for bit
+uncovered NaN: box (0, 0): con2prim (magnetised): the conserved variables or the field are not finite (D = NaN, tau = NaN, B = [0.0, 0.0, 0.0], sqrt(gamma) = 1), at (-1.650, 0.050, 0.050), lapse 1.0000
+wrong version 7: ok     a_failed_magnetised_recovery_in_a_covered_cell_is_reset_not_fatal 44.3 s
+magnetised: near the horizon 4 reset, beyond 1.2 R stops (box (0, 0): con2prim (magnetised): the conserved variables or the field are not finite (D = NaN, tau = NaN, B = [0.0, 0.0, 0.0], sqrt(gamma) = 1), at (0.850, 0.050, 0.050), lapse 1.0000); sqrt(gamma) above the threshold 4 reset, below it stops
+wrong version 7: ok     a_failed_magnetised_recovery_in_the_strong_field_is_reset_not_fatal 1.5 s

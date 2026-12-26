@@ -1,0 +1,2 @@
+grid n 65 h 0.3: largest error of a mode of Psi4 on r = 7.5, over the largest mode: l=2 2.1e-4 l=3 2.3e-4 l=4 4.3e-5; orders []
+grid n 97 h 0.2: largest error of a mode of Psi4 on r = 7.5, over the largest mode: l=2 4.0e-5 l=3 4.0e-5 l=4 8.3e-6; orders [4.153980926586593, 4.297716848715813, 4.051186464227409]

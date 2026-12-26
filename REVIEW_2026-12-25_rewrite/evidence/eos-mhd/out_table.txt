@@ -1,0 +1,19 @@
+true values at rho = 0.0012, T = 0.0123 MeV, Ye = 0.16: p = 1.4401e-4, eps = 1.2001e-1, c_s^2 = 0.194
+as written: ACCEPTED. p = 1.4401e-4, eps = 1.2004e-1, chi = 1.642e-1, kappa = 8.210e-4, h = 1.2401, c_s^2 = 0.199; p(rho, eps true) = 1.4400e-4; cold p = 1.4401e-4, cold Ye = 0.159; warning about equilibrium: false
+     evolved: three steps done without a message; 0 cells not finite, at the centre rho = 1.4015e-3, p = 1.9643e-4, v = 1.09e-3, T = 1.907e-2 MeV; budget [0, 0, 0, 0, 0, 0, 0, 0, 0]
+one logpress NaN: ACCEPTED. p = NaN, eps = 1.2004e-1, chi = 1.642e-1, kappa = 8.210e-4, h = NaN, c_s^2 = NaN; p(rho, eps true) = 1.4400e-4; cold p = NaN, cold Ye = 0.159; warning about equilibrium: false
+     evolved: step 0: stopped: box (0, 0): con2prim: the conserved variables are not finite (D = 1.2000000000008493e-3, tau = NaN, sqrt(gamma) = 1), at (-0.938, -0.938, -0.938), lapse 1.0000
+one logpress +inf: ACCEPTED. p = NaN, eps = 1.2004e-1, chi = 1.642e-1, kappa = 8.210e-4, h = NaN, c_s^2 = NaN; p(rho, eps true) = 1.4400e-4; cold p = NaN, cold Ye = 0.159; warning about equilibrium: false
+     evolved: step 0: stopped: box (0, 0): con2prim: the conserved variables are not finite (D = 1.2000000000008493e-3, tau = NaN, sqrt(gamma) = 1), at (-0.938, -0.938, -0.938), lapse 1.0000
+one logenergy NaN: ACCEPTED. p = 1.4401e-4, eps = NaN, chi = 1.642e-1, kappa = 8.210e-4, h = NaN, c_s^2 = NaN; p(rho, eps true) = 1.4400e-4; cold p = 1.4401e-4, cold Ye = 0.159; warning about equilibrium: false
+     evolved: step 0: stopped: box (0, 0): con2prim: the conserved variables are not finite (D = 1.2000000000008493e-3, tau = NaN, sqrt(gamma) = 1), at (-0.938, -0.938, -0.938), lapse 1.0000
+one dpdrhoe NaN: ACCEPTED. p = 1.4401e-4, eps = 1.2004e-1, chi = NaN, kappa = 8.210e-4, h = 1.2401, c_s^2 = NaN; p(rho, eps true) = 1.4400e-4; cold p = 1.4401e-4, cold Ye = 0.159; warning about equilibrium: false
+     evolved: three steps done without a message; 0 cells not finite, at the centre rho = 1.3991e-3, p = 1.9577e-4, v = 1.12e-3, T = 2.234e-2 MeV; budget [0, 0, 0, 0, 0, 0, 0, 0, 0]
+dpdrhoe negative everywhere: ACCEPTED. p = 1.4401e-4, eps = 1.2004e-1, chi = -1.642e-1, kappa = 8.210e-4, h = 1.2401, c_s^2 = -0.066; p(rho, eps true) = 1.4400e-4; cold p = 1.4401e-4, cold Ye = 0.159; warning about equilibrium: false
+     evolved: three steps done without a message; 0 cells not finite, at the centre rho = 1.4135e-3, p = 1.9979e-4, v = 0.00e0, T = 1.000e-3 MeV; budget [0, 0, 0, 0, 0, 0, 0, 0, 0]
+dpdrhoe times 100: ACCEPTED. p = 1.4401e-4, eps = 1.2004e-1, chi = 1.642e1, kappa = 8.210e-4, h = 1.2401, c_s^2 = 13.309; p(rho, eps true) = 1.4400e-4; cold p = 1.4401e-4, cold Ye = 0.159; warning about equilibrium: false
+     evolved: three steps done without a message; 0 cells not finite, at the centre rho = 1.3943e-3, p = 1.9444e-4, v = 1.21e-3, T = 3.125e-2 MeV; budget [0, 0, 0, 0, 0, 0, 0, 0, 0]
+dpderho NaN everywhere: ACCEPTED. p = 1.4401e-4, eps = 1.2004e-1, chi = 1.642e-1, kappa = NaN, h = 1.2401, c_s^2 = NaN; p(rho, eps true) = 1.4400e-4; cold p = 1.4401e-4, cold Ye = 0.159; warning about equilibrium: false
+     evolved: three steps done without a message; 0 cells not finite, at the centre rho = 1.3943e-3, p = 1.9444e-4, v = 1.21e-3, T = 3.125e-2 MeV; budget [0, 0, 0, 0, 0, 0, 0, 0, 0]
+axes in the other order (shape 61,41,13 in the file): ACCEPTED. p = 1.0623e-16, eps = 2.1935e-4, chi = 1.182e-3, kappa = 8.467e-12, h = 1.0002, c_s^2 = 0.001; p(rho, eps true) = 2.0158e-13; cold p = 3.6794e-10, cold Ye = 0.388; warning about equilibrium: false
+     evolved: three steps done without a message; 0 cells not finite, at the centre rho = 1.4113e-3, p = 2.7673e-13, v = -4.81e-9, T = 1.000e-3 MeV; budget [0, 0, 0, 48, 0, 0, 0, 0, 0]

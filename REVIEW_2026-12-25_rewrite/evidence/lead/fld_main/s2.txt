@@ -1,0 +1,24 @@
+amplitudes far outside: error or panic
+  mini A 3                                     refused: boson star of central amplitude 3: the family of stars could be followed only to a central amplitude of 0.267798. Try another central amplitude
+  mini A 30                                    refused: boson star of central amplitude 30: the family of stars could be followed only to a central amplitude of 0.362085. Try another central amplitude
+  mini A 300                                   refused: boson star of central amplitude 300: the family of stars could be followed only to a central amplitude of 0.267798. Try another central amplitude
+  mini A 3000                                  refused: boson star of central amplitude 3000: the family of stars could be followed only to a central amplitude of 0.267798. Try another central amplitude
+  Proca Phi_c 100: Ok([0.8914009416416392, 0.5629060194643449, -0.000682501562079052, 7.725166005877815])
+  Proca Phi_c 1000: Err("Proca star: Φ_c = 1000: no star was found. Try a smaller dr or another central potential")
+  Proca Phi_c 10000: Err("Proca star: Φ_c = 10000: no star was found. Try a smaller dr or another central potential")
+by frequency (9 s): [omega, M, Komar/ADM-1, r99]
+  asked 0.801: Err("Proca star: no star of frequency 0.801 on the first branch (its smallest frequency is about 0.814)") (45 s)
+  asked 0.81: Err("Proca star: no star of frequency 0.81 on the first branch (its smallest frequency is about 0.814)") (72 s)
+  asked 0.82: Ok([0.8200000000004504, 0.924881903005681, 6.346034808757395e-12, 7.816102485641539]) (88 s)
+by central potential, 0.02 to 60, evenly in the logarithm; listed: omega below 0.8 or |Komar/ADM-1| above 1e-4
+  Phi_c 7.4834: [0.891583496326545, 0.5785942007194944, 0.00042649356953128326, 7.941660742228934]
+  Phi_c 16.6653: [0.8880235743855297, 0.5733560897806521, -0.00013505640277888808, 7.656561991257271]
+  Phi_c 37.1128: [0.8899853758612343, 0.5636260878327402, -0.0008395512662427995, 7.648672276980586]
+  Phi_c 9.5151: [0.8895126030615231, 0.5794919700797703, 0.0004986117407337343, 7.824119087398173]
+  Phi_c 21.1897: [0.8883867228230903, 0.5697419714799993, -0.0004674127848469656, 7.63210930588788]
+  Phi_c 47.1887: [0.8905996122006504, 0.5624667364514667, -0.0008424880180581962, 7.670607213757209]
+  Phi_c 5.4327: [0.8957459108402114, 0.5711445074694635, 0.00018094231465459742, 8.115366142705152]
+  Phi_c 12.0984: [0.8883641150613322, 0.5777475556170417, 0.00032618721086197233, 7.732402108165715]
+  Phi_c 26.9426: [0.8890291185292055, 0.5665764680198315, -0.0006981843026339085, 7.629665044955273]
+  Phi_c 60.0000: [0.8910444050727333, 0.5620914757531388, -0.0008053006523479622, 7.69270666519272]
+  Phi_c 6.9076: [0.8924838205496461, 0.577487704104133, 0.0003660477286382413, 7.984752528417001]

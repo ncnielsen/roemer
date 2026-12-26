@@ -1,0 +1,6 @@
+name = "third"
+commit = "HEAD"
+requires = "cpu"
+build = "touch roemer/src/main.rs; cargo build --release -p roemer"
+command = "$CARGO_TARGET_DIR/release/roemer"
+

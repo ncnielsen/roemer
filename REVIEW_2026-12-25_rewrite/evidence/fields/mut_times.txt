@@ -1,0 +1,47 @@
+30.796 analysis::fields_output::matter_tests::the_planes_hold_the_matter_field test result: ok. 1 p
+.03585 fields::maxwell::tests::cleaning_terms_on_a_curved_slice test result: ok. 1 p
+.04827 fields::maxwell::tests::em_matter_flat_limit_and_trace test result: ok. 1 p
+.04104 fields::maxwell::tests::plane_wave_in_tilted_coordinates test result: ok. 1 p
+3.4802 fields::proca::tests::curve_is_monotonic_and_virial_holds test result: ok. 1 p
+97.967 fields::proca::tests::equilibrium_matches_published_models test result: ok. 1 p
+7.2717 fields::proca::tests::initial_data_constraints_converge test result: ok. 1 p
+5.6281 fields::proca::tests::proca_star_run_file test result: ok. 1 p
+2.4748 fields::proca::tests::right_hand_side_rotates_the_star test result: ok. 1 p
+30.055 fields::proca::tests::sequence_maximum_mass_and_minimum_frequency test result: ok. 1 p
+.02686 fields::proca::tests::stable_star_converges test result: ok. 0 p
+192.75 fields::proca::tests::stable_star_stays_in_equilibrium test result: ok. 1 p
+.37506 fields::superradiance::tests::amplitude_gives_the_frequency test result: ok. 1 p
+.03406 fields::superradiance::tests::background_of_kerr_schild test result: ok. 1 p
+.57965 fields::superradiance::tests::massive_plane_wave_converges_at_fourth_order test result: ok. 1 p
+.02200 fields::superradiance_layout::tests::the_finest_box_must_hold_the_ergoregion test result: ok. 1 p
+8.0537 hydro::m1::tests::matter_at_the_tables_edge_of_ye_keeps_its_opacities test result: ok. 1 p
+.27596 hydro::m1::tests::transport_without_matter test result: ok. 1 p
+.02753 hydro::neutrinos::tests::nucleon_factors_are_the_free_fractions_in_dilute_matter test result: ok. 1 p
+29.168 initial_data::boson_star::tests::adjusted_superposition_reduces_hamiltonian test result: ok. 1 p
+3.3411 initial_data::boson_star::tests::boson_star_run_file test result: ok. 1 p
+6.9195 initial_data::boson_star::tests::equilibrium_matches_published_models test result: ok. 1 p
+7.0392 initial_data::boson_star::tests::initial_data_constraints_converge test result: ok. 1 p
+4.1396 initial_data::boson_star::tests::mini_maximum_mass test result: ok. 1 p
+.04952 initial_data::boson_star::tests::stable_star_converges test result: ok. 0 p
+59.485 initial_data::boson_star::tests::stable_star_stays_in_equilibrium test result: ok. 1 p
+130.82 initial_data::boson_star::tests::unstable_star_collapses test result: ok. 1 p
+.03768 initial_data::einstein_maxwell::tests::a_linear_solve_that_fails_ends_the_constraint_solve test result: ok. 1 p
+.17696 initial_data::einstein_maxwell::tests::a_solve_that_did_not_converge_says_so test result: ok. 1 p
+116.04 initial_data::einstein_maxwell::tests::evolution_weak_field_limit_matches_linear_code test result: ok. 1 p
+1.9479 initial_data::einstein_maxwell::tests::far_field_and_weak_field_limit test result: ok. 1 p
+1.9242 initial_data::einstein_maxwell::tests::hamiltonian_residual_converges test result: ok. 1 p
+3.3227 initial_data::einstein_maxwell::tests::momentum_data_satisfies_constraints test result: ok. 1 p
+.99830 initial_data::einstein_maxwell::tests::weak_field_limit_matches_linear_code test result: ok. 1 p
+13.942 mesh::refinement_tree::tests::a_maxwell_chain_equals_refined_bit_for_bit test result: ok. 1 p
+14.323 run::registry::tests::boson_stars_through_the_registry test result: ok. 1 p
+2.5040 run::systems::star_tracking::tests::a_checkpoint_without_the_stars_positions_is_refused test result: ok. 1 p
+.02464 run::systems::star_tracking::tests::a_star_that_is_lost_is_said test result: ok. 1 p
+240.04 run::systems::star_tracking::tests::the_finest_box_follows_a_moving_boson_star 
+6.7242 spacetime::linear::tests::maxwell_preserves_divergence_and_energy test result: ok. 1 p
+22.879 spacetime::z4c_grid::tests::maxwell_constraints_on_evolving_slice test result: ok. 1 p
+.04579 spacetime::z4c_grid::tests::maxwell_coupling_wiring test result: ok. 1 p
+34.907 spacetime::z4c_grid::tests::maxwell_plane_wave_on_z4c_grid test result: ok. 1 p
+73.376 convergence_boson_star test result: ok. 2 passed; 0 failed; 0 ignored; 0 
+118.71 maxwell_cleaning test result: ok. 3 passed; 0 failed; 0 ignored; 0 
+74.329 user_matter_scalar_field test result: ok. 2 passed; 0 failed; 0 ignored; 0 
+done

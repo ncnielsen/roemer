@@ -1,0 +1,8 @@
+apr4, rho 5e-4 to 4e-3, guess 3 times too high: 500000 states, refused 2, another state 358 (lowest c_s^2 0.87, rho 2.13e-3, W 2.63)
+apr4, rho 5e-4 to 4e-3, guess 10 times too high: 500000 states, refused 7, another state 283 (lowest c_s^2 0.87, rho 2.11e-3, W 2.63)
+apr4, rho 5e-4 to 4e-3, guess 100 times too high: 500000 states, refused 4, another state 358 (lowest c_s^2 0.86, rho 2.11e-3, W 2.63)
+apr4, rho 5e-4 to 4e-3, guess 1000 times too high: 500000 states, refused 6, another state 348 (lowest c_s^2 0.86, rho 2.11e-3, W 2.64)
+sly, rho 5e-4 to 4e-3, guess 3 times too high: 500000 states, refused 0, another state 0 (lowest c_s^2 9.00, rho 9.00e0, W 9.00)
+sly, rho 5e-4 to 4e-3, guess 10 times too high: 500000 states, refused 0, another state 0 (lowest c_s^2 9.00, rho 9.00e0, W 9.00)
+sly, rho 5e-4 to 4e-3, guess 100 times too high: 500000 states, refused 0, another state 0 (lowest c_s^2 9.00, rho 9.00e0, W 9.00)
+sly, rho 5e-4 to 4e-3, guess 1000 times too high: 500000 states, refused 0, another state 0 (lowest c_s^2 9.00, rho 9.00e0, W 9.00)

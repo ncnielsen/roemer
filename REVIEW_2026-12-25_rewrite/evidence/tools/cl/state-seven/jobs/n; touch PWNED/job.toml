@@ -1,0 +1,8 @@
+name = "n; touch PWNED"
+commit = "none"
+requires = "cpu"
+build = ""
+command = "true"
+inputs = []
+priority = 0
+after = []

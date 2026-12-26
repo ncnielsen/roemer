@@ -1,0 +1,11 @@
+format = 3
+[grid]
+spacing = nan
+points = 13
+[initial_data]
+kind = "flat"
+[evolution]
+t_end = 0.5
+[[observe]]
+kind = "constraints"
+every = 0.25

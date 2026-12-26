@@ -1,0 +1,67 @@
+# star: M 1.400160 R 9.58560 isotropic radius 8.12512
+# own assembly against CellFluid::rhs: largest difference 0.0e0 of the largest rate
+## r = 1: radial residual force / weight (weight = sqrt(g) rho h |d alpha|), mean over 4 directions; order between spacings
+code (MC, code metric)       -2.103e-1 +4.030e-2 +7.746e-3 +1.194e-3 +2.996e-4 |  2.38  2.38  2.70  1.99
+MC, exact metric at faces    -1.935e-1 +4.540e-2 +9.022e-3 +1.513e-3 +3.795e-4 |  2.09  2.33  2.58  2.00
+MC, exact metric at cells    -2.693e-1 +2.559e-2 +4.077e-3 +2.774e-4 +7.056e-5 |  3.40  2.65  3.88  1.98
+MC, exact metric at both     -2.526e-1 +3.069e-2 +5.353e-3 +5.966e-4 +1.504e-4 |  3.04  2.52  3.17  1.99
+MC, 4 corners at faces       -1.992e-1 +4.361e-2 +8.581e-3 +1.403e-3 +3.520e-4 |  2.19  2.35  2.61  2.00
+MC, 4th order at faces       -1.939e-1 +4.537e-2 +9.020e-3 +1.513e-3 +3.795e-4 |  2.10  2.33  2.58  2.00
+MC, 4th order at both        -2.464e-1 +3.110e-2 +5.379e-3 +5.983e-4 +1.505e-4 |  2.99  2.53  3.17  1.99
+exact states, code metric    +1.388e-2 +3.044e-3 +7.267e-4 +1.794e-4 +4.470e-5 |  2.19  2.07  2.02  2.00
+exact states, exact metric   -2.640e-2 -6.668e-3 -1.671e-3 -4.181e-4 -1.045e-4 |  1.99  2.00  2.00  2.00
+WENO-Z, code metric          +3.537e-2 +8.384e-3 +2.085e-3 +5.197e-4 +1.298e-4 |  2.08  2.01  2.00  2.00
+WENO-Z, exact metric         -4.657e-3 -1.311e-3 -3.122e-4 -7.769e-5 -1.942e-5 |  1.83  2.07  2.01  2.00
+WENO-Z, 4th order at both    +1.413e-3 -9.020e-4 -2.862e-4 -7.606e-5 -1.932e-5 |  0.65  1.66  1.91  1.98
+## r = 2: radial residual force / weight (weight = sqrt(g) rho h |d alpha|), mean over 4 directions; order between spacings
+code (MC, code metric)       +7.818e-2 +1.882e-2 +4.153e-3 +1.050e-3 +2.633e-4 |  2.05  2.18  1.98  2.00
+MC, exact metric at faces    +9.429e-2 +2.294e-2 +5.188e-3 +1.309e-3 +3.281e-4 |  2.04  2.14  1.99  2.00
+MC, exact metric at cells    +2.631e-2 +5.922e-3 +9.358e-4 +2.464e-4 +6.238e-5 |  2.15  2.66  1.93  1.98
+MC, exact metric at both     +4.242e-2 +1.004e-2 +1.970e-3 +5.054e-4 +1.272e-4 |  2.08  2.35  1.96  1.99
+MC, 4 corners at faces       +8.822e-2 +2.144e-2 +4.814e-3 +1.216e-3 +3.048e-4 |  2.04  2.15  1.99  2.00
+MC, 4th order at faces       +9.396e-2 +2.292e-2 +5.186e-3 +1.309e-3 +3.281e-4 |  2.04  2.14  1.99  2.00
+MC, 4th order at both        +4.702e-2 +1.034e-2 +1.990e-3 +5.067e-4 +1.272e-4 |  2.18  2.38  1.97  1.99
+exact states, code metric    +1.458e-2 +3.340e-3 +8.113e-4 +2.013e-4 +5.022e-5 |  2.13  2.04  2.01  2.00
+exact states, exact metric   -2.176e-2 -5.483e-3 -1.374e-3 -3.436e-4 -8.590e-5 |  1.99  2.00  2.00  2.00
+WENO-Z, code metric          +2.959e-2 +7.817e-3 +1.947e-3 +4.856e-4 +1.213e-4 |  1.92  2.01  2.00  2.00
+WENO-Z, exact metric         -6.612e-3 -9.960e-4 -2.372e-4 -5.915e-5 -1.479e-5 |  2.73  2.07  2.00  2.00
+WENO-Z, 4th order at both    -2.002e-3 -6.906e-4 -2.178e-4 -5.794e-5 -1.471e-5 |  1.54  1.66  1.91  1.98
+## r = 4: radial residual force / weight (weight = sqrt(g) rho h |d alpha|), mean over 4 directions; order between spacings
+code (MC, code metric)       +4.375e-2 +1.065e-2 +2.682e-3 +6.719e-4 +1.680e-4 |  2.04  1.99  2.00  2.00
+MC, exact metric at faces    +5.121e-2 +1.251e-2 +3.148e-3 +7.881e-4 +1.971e-4 |  2.03  1.99  2.00  2.00
+MC, exact metric at cells    +1.021e-2 +2.328e-3 +6.073e-4 +1.534e-4 +3.843e-5 |  2.13  1.94  1.99  2.00
+MC, exact metric at both     +1.767e-2 +4.188e-3 +1.072e-3 +2.696e-4 +6.750e-5 |  2.08  1.97  1.99  2.00
+MC, 4 corners at faces       +4.787e-2 +1.168e-2 +2.941e-3 +7.364e-4 +1.842e-4 |  2.04  1.99  2.00  2.00
+MC, 4th order at faces       +5.113e-2 +1.250e-2 +3.147e-3 +7.881e-4 +1.971e-4 |  2.03  1.99  2.00  2.00
+MC, 4th order at both        +1.941e-2 +4.299e-3 +1.079e-3 +2.700e-4 +6.753e-5 |  2.17  1.99  2.00  2.00
+exact states, code metric    +1.640e-2 +4.017e-3 +9.984e-4 +2.492e-4 +6.229e-5 |  2.03  2.01  2.00  2.00
+exact states, exact metric   -9.779e-3 -2.447e-3 -6.120e-4 -1.530e-4 -3.825e-5 |  2.00  2.00  2.00  2.00
+WENO-Z, code metric          +2.548e-2 +6.276e-3 +1.563e-3 +3.903e-4 +9.755e-5 |  2.02  2.01  2.00  2.00
+WENO-Z, exact metric         -6.692e-4 -1.866e-4 -4.780e-5 -1.197e-5 -2.993e-6 |  1.84  1.96  2.00  2.00
+WENO-Z, 4th order at both    +1.072e-3 -7.601e-5 -4.086e-5 -1.154e-5 -2.966e-6 |  3.82  0.90  1.82  1.96
+## r = 6: radial residual force / weight (weight = sqrt(g) rho h |d alpha|), mean over 4 directions; order between spacings
+code (MC, code metric)       +2.599e-2 +5.193e-3 +1.263e-3 +3.134e-4 +7.822e-5 |  2.32  2.04  2.01  2.00
+MC, exact metric at faces    +2.775e-2 +5.616e-3 +1.367e-3 +3.396e-4 +8.475e-5 |  2.30  2.04  2.01  2.00
+MC, exact metric at cells    +6.161e-3 +2.696e-4 +3.387e-5 +6.341e-6 +1.452e-6 |  4.51  2.99  2.42  2.13
+MC, exact metric at both     +7.917e-3 +6.925e-4 +1.386e-4 +3.246e-5 +7.978e-6 |  3.52  2.32  2.09  2.02
+MC, 4 corners at faces       +2.634e-2 +5.266e-3 +1.280e-3 +3.177e-4 +7.927e-5 |  2.32  2.04  2.01  2.00
+MC, 4th order at faces       +2.774e-2 +5.615e-3 +1.367e-3 +3.396e-4 +8.475e-5 |  2.30  2.04  2.01  2.00
+MC, 4th order at both        +8.326e-3 +7.207e-4 +1.404e-4 +3.257e-5 +7.985e-6 |  3.53  2.36  2.11  2.03
+exact states, code metric    +1.934e-2 +4.830e-3 +1.207e-3 +3.019e-4 +7.547e-5 |  2.00  2.00  2.00  2.00
+exact states, exact metric   +1.296e-3 +3.319e-4 +8.346e-5 +2.090e-5 +5.226e-6 |  1.97  1.99  2.00  2.00
+WENO-Z, code metric          +2.139e-2 +4.896e-3 +1.222e-3 +3.055e-4 +7.637e-5 |  2.13  2.00  2.00  2.00
+WENO-Z, exact metric         +3.333e-3 +3.971e-4 +9.811e-5 +2.451e-5 +6.128e-6 |  3.07  2.02  2.00  2.00
+WENO-Z, 4th order at both    +3.741e-3 +4.253e-4 +9.987e-5 +2.462e-5 +6.135e-6 |  3.14  2.09  2.02  2.00
+## r = 7.5: radial residual force / weight (weight = sqrt(g) rho h |d alpha|), mean over 4 directions; order between spacings
+code (MC, code metric)       -1.543e-1 +2.084e-2 -1.108e-3 -2.824e-4 -7.093e-5 |  2.89  4.23  1.97  1.99
+MC, exact metric at faces    -1.544e-1 +2.075e-2 -1.131e-3 -2.882e-4 -7.238e-5 |  2.90  4.20  1.97  1.99
+MC, exact metric at cells    -1.683e-1 +1.734e-2 -1.958e-3 -4.949e-4 -1.240e-4 |  3.28  3.15  1.98  2.00
+MC, exact metric at both     -1.684e-1 +1.724e-2 -1.981e-3 -5.006e-4 -1.255e-4 |  3.29  3.12  1.98  2.00
+MC, 4 corners at faces       -1.548e-1 +2.061e-2 -1.166e-3 -2.970e-4 -7.460e-5 |  2.91  4.14  1.97  1.99
+MC, 4th order at faces       -1.544e-1 +2.075e-2 -1.131e-3 -2.882e-4 -7.238e-5 |  2.90  4.20  1.97  1.99
+MC, 4th order at both        -1.664e-1 +1.738e-2 -1.982e-3 -5.006e-4 -1.255e-4 |  3.26  3.13  1.99  2.00
+exact states, code metric    +3.663e-2 +9.214e-3 +2.278e-3 +5.697e-4 +1.424e-4 |  1.99  2.02  2.00  2.00
+exact states, exact metric   +2.243e-2 +5.620e-3 +1.406e-3 +3.515e-4 +8.787e-5 |  2.00  2.00  2.00  2.00
+WENO-Z, code metric          -5.195e-2 +3.044e-2 +1.326e-3 +2.851e-4 +7.127e-5 |  0.77  4.52  2.22  2.00
+WENO-Z, exact metric         -6.608e-2 +2.684e-2 +4.533e-4 +6.687e-5 +1.671e-5 |  1.30  5.89  2.76  2.00
+WENO-Z, 4th order at both    -6.405e-2 +2.698e-2 +4.527e-4 +6.690e-5 +1.672e-5 |  1.25  5.90  2.76  2.00

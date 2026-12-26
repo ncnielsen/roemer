@@ -1,0 +1,7 @@
+c: t = 0.000 / 6 (0 s)
+c: t = 1.250 / 6 (0 s)
+c: t = 2.500 / 6 (0 s)
+c: t = 3.750 / 6 (1 s)
+c: t = 5.000 / 6 (1 s)
+c: time per phase: evolution: 0.8 s (92.9%); observer constraints: 0.1 s (6.8%); tracking and moving boxes: 0.0 s (0.0%); other: 0.0 s (0.3%)
+== c: completed in 1 s, q/c.h5

@@ -1,0 +1,93 @@
+commit: not recorded
+started: not recorded
+ended: not recorded
+
+== A  Gowdy, collapsing, against the exact solution: z4c
+A1   rho 3                                                                                           -  finite to 1000           NOT RUN
+A1   rho 6                                                                                           -  finite to 1000           NOT RUN
+A1   rho 8                                                                                           -  finite to 1000           NOT RUN
+A2   order of the late maximum, rho 3 to 6                                                           -  3.5 to 4.5               NOT RUN
+A2   order of the late maximum, rho 6 to 8                                                           -  3.5 to 4.5               NOT RUN
+A3   rho 3: error of g_xx, late maximum                                                              -  <= 0.0001141             NOT RUN
+A3   rho 6: error of g_xx, late maximum                                                              -  <= 7.246e-06             NOT RUN
+A3   rho 8: error of g_xx, late maximum                                                              -  <= 2.647e-06             NOT RUN
+A2   order of the whole maximum, rho 3 to 6                                                          -  3.5 to 4.5               NOT RUN
+A2   order of the whole maximum, rho 6 to 8                                                          -  3.5 to 4.5               NOT RUN
+A3   rho 3: error of g_xx, whole maximum                                                             -  <= 0.003566              NOT RUN
+A3   rho 6: error of g_xx, whole maximum                                                             -  <= 0.0002264             NOT RUN
+A3   rho 8: error of g_xx, whole maximum                                                             -  <= 8.273e-05             NOT RUN
+  -> NOT JUDGED (runs missing)
+
+== A  Gowdy, collapsing, against the exact solution: ccz4
+A1   rho 3                                                                                           -  finite to 1000           NOT RUN
+A1   rho 6                                                                                           -  finite to 1000           NOT RUN
+A1   rho 8                                                                                           -  finite to 1000           NOT RUN
+A2   order of the late maximum, rho 3 to 6                                                           -  3.5 to 4.5               NOT RUN
+A2   order of the late maximum, rho 6 to 8                                                           -  3.5 to 4.5               NOT RUN
+A3   rho 3: error of g_xx, late maximum                                                              -  <= 0.0001115             NOT RUN
+A4   rho 3: the same / the paper's between rho 2 and 4                                               -  <= 2                     NOT RUN
+A3   rho 6: error of g_xx, late maximum                                                              -  <= 7.088e-06             NOT RUN
+A3   rho 8: error of g_xx, late maximum                                                              -  <= 2.59e-06              NOT RUN
+A2   order of the whole maximum, rho 3 to 6                                                          -  3.5 to 4.5               NOT RUN
+A2   order of the whole maximum, rho 6 to 8                                                          -  3.5 to 4.5               NOT RUN
+A3   rho 3: error of g_xx, whole maximum                                                             -  <= 0.002395              NOT RUN
+A4   rho 3: the same / the paper's between rho 2 and 4                                               -  <= 2                     NOT RUN
+A3   rho 6: error of g_xx, whole maximum                                                             -  <= 0.0001519             NOT RUN
+A3   rho 8: error of g_xx, whole maximum                                                             -  <= 5.551e-05             NOT RUN
+  -> NOT JUDGED (runs missing)
+
+== B  Gauge wave in the puncture gauge against the independent solution, plain wave
+B1   A = 0.03: reference, N against 2N points, of the wave                                           -  <= 0.001                 NOT RUN
+B1   A = 0.03: reference, change of its conserved integral                                           -  <= 1e-06                 NOT RUN
+B2   A = 0.03: difference of the lapse at rho 8 to T = 666, of the wave                              -  <= 0.02                  NOT RUN
+B3   A = 0.03: order of that difference, rho 4 to 8                                                  -  3.5 to 4.5               NOT RUN
+B2   A = 0.03: the same difference at rho 4                                                          -  <= 0.02                  (not run; reported, not counted)
+B1   A = 0.04: reference, N against 2N points, of the wave                                           -  <= 0.001                 NOT RUN
+B1   A = 0.04: reference, change of its conserved integral                                           -  <= 1e-06                 NOT RUN
+B2   A = 0.04: difference of the lapse at rho 8 to T = 374, of the wave                              -  <= 0.02                  NOT RUN
+B3   A = 0.04: order of that difference, rho 4 to 8                                                  -  3.5 to 4.5               NOT RUN
+B2   A = 0.04: the same difference at rho 4                                                          -  <= 0.02                  (not run; reported, not counted)
+  -> NOT JUDGED (runs missing)
+
+== B  Gauge wave in the puncture gauge against the independent solution, shifted wave
+B1   A = 0.03: reference, N against 2N points, of the wave                                           -  <= 0.001                 NOT RUN
+B1   A = 0.03: reference, change of its conserved integral                                           -  <= 1e-06                 NOT RUN
+B2   A = 0.03: difference of the lapse at rho 8 to T = 666, of the wave                              -  <= 0.02                  NOT RUN
+B3   A = 0.03: order of that difference, rho 4 to 8                                                  -  3.5 to 4.5               NOT RUN
+B2   A = 0.03: the same difference at rho 4                                                          -  <= 0.02                  (not run; reported, not counted)
+B1   A = 0.04: reference, N against 2N points, of the wave                                           -  <= 0.001                 NOT RUN
+B1   A = 0.04: reference, change of its conserved integral                                           -  <= 1e-06                 NOT RUN
+B2   A = 0.04: difference of the lapse at rho 8 to T = 374, of the wave                              -  <= 0.02                  NOT RUN
+B3   A = 0.04: order of that difference, rho 4 to 8                                                  -  3.5 to 4.5               NOT RUN
+B2   A = 0.04: the same difference at rho 4                                                          -  <= 0.02                  (not run; reported, not counted)
+  -> NOT JUDGED (runs missing)
+
+== C1 Boson stars, mini and massive (1307.4812)
+C    mini-II                                                                                         -  <= 0.5 units             NOT RUN
+C    massive-I                                                                                       -  <= 0.5 units             NOT RUN
+C    massive-II                                                                                      -  <= 0.5 units             NOT RUN
+  -> NOT JUDGED (runs missing)
+
+== C2 Boson stars, solitonic, sigma0 = 0.05 (1307.4812)
+C    solitonic-I                                                                                     -  <= 0.5 units             NOT RUN
+C    solitonic-II                                                                                    -  <= 0.5 units             NOT RUN
+  -> NOT JUDGED (runs missing)
+
+== C3 Boson stars, ultra-compact (1709.06118)
+C    compact-BS1                                                                                     -  <= 0.5 units             NOT RUN
+C    compact-BS2                                                                                     -  <= 0.5 units             NOT RUN
+C    compact-BS3                                                                                     -  <= 0.5 units             NOT RUN
+  -> NOT JUDGED (runs missing)
+
+== C4 Proca stars, ultra-compact (1709.06118)
+C    compact-PS1                                                                                     -  <= 0.5 units             NOT RUN
+C    compact-PS2                                                                                     -  <= 0.5 units             NOT RUN
+C    compact-PS3                                                                                     -  <= 0.5 units             NOT RUN
+  -> NOT JUDGED (runs missing)
+
+== C5 Proca stars PS00 and PS0 (1806.07779)
+C    PS00                                                                                            -  <= 0.5 units             NOT RUN
+C    PS0                                                                                             -  <= 0.5 units             NOT RUN
+  -> NOT JUDGED (runs missing)
+
+The old checks stay failed beside these. PLAN.md says what each new verdict may be called.

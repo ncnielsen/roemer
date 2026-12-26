@@ -1,0 +1,30 @@
+== Gamma = 2, K = 100 (maximum mass 1.6373 at rho_c = 3.18e-3), 33^3 points
+  rho_c 2.000e-3 M/R 0.1818: from flat space: psi(0) 1.26725 (star 1.26727), lapse(0) 0.56985 (star 0.56984), mass 1.5733 (star 1.5738), Newton 8, residual 9e-16
+                                   from the star's metric: psi(0) 1.26725 (star 1.26727), lapse(0) 0.56985 (star 0.56984), mass 1.5733 (star 1.5738), Newton 4, residual 7e-16
+  rho_c 2.400e-3 M/R 0.1954: from flat space: psi(0) 1.30121 (star 1.30125), lapse(0) 0.52735 (star 0.52734), mass 1.6133 (star 1.6140), Newton 9, residual 9e-15
+                                   from the star's metric: psi(0) 1.30121 (star 1.30125), lapse(0) 0.52735 (star 0.52734), mass 1.6133 (star 1.6140), Newton 4, residual 9e-15
+  rho_c 2.600e-3 M/R 0.2011: from flat space: psi(0) 1.31674 (star 1.31681), lapse(0) 0.50867 (star 0.50864), mass 1.6246 (star 1.6254), Newton 9, residual 3e-14
+                                   from the star's metric: psi(0) 1.31674 (star 1.31681), lapse(0) 0.50867 (star 0.50864), mass 1.6246 (star 1.6254), Newton 4, residual 2e-14
+  rho_c 2.800e-3 M/R 0.2062: from flat space: psi(0) 1.33134 (star 1.33152), lapse(0) 0.49150 (star 0.49138), mass 1.6312 (star 1.6325), Newton 10, residual 7e-15
+                                   from the star's metric: psi(0) 1.33134 (star 1.33152), lapse(0) 0.49150 (star 0.49138), mass 1.6312 (star 1.6325), Newton 5, residual 2e-14
+  rho_c 3.000e-3 M/R 0.2107: from flat space: psi(0) 1.33825 (star 1.34547), lapse(0) 0.48125 (star 0.47539), mass 1.6048 (star 1.6363), Newton 12, residual 5e-14
+                                   from the star's metric: psi(0) 1.34605 (star 1.34547), lapse(0) 0.47489 (star 0.47539), mass 1.6382 (star 1.6363), Newton 5, residual 3e-14
+  rho_c 3.400e-3 M/R 0.2184: from flat space: psi(0) 1.31727 (star 1.37134), lapse(0) 0.49065 (star 0.44670), mass 1.4195 (star 1.6360), Newton 9, residual 5e-15
+                                   from the star's metric: psi(0) 1.37146 (star 1.37134), lapse(0) 0.44657 (star 0.44670), mass 1.6359 (star 1.6360), Newton 4, residual 1e-14
+  rho_c 4.000e-3 M/R 0.2273: from flat space: psi(0) 1.29268 (star 1.40583), lapse(0) 0.50191 (star 0.41032), mass 1.2108 (star 1.6230), Newton 8, residual 2e-15
+                                   from the star's metric: psi(0) 1.40595 (star 1.40583), lapse(0) 0.41019 (star 0.41032), mass 1.6226 (star 1.6230), Newton 4, residual 3e-15
+  rho_c 7.993e-3 M/R 0.2480: from flat space: psi(0) 1.22103 (star 1.55964), lapse(0) 0.53148 (star 0.27322), mass 0.6472 (star 1.4476), Newton 7, residual 3e-15
+                                   from the star's metric: psi(0) 1.56044 (star 1.55964), lapse(0) 0.27263 (star 0.27322), mass 1.4466 (star 1.4476), Newton 4, residual 4e-15
+== through run files: runner::build
+  xcts, rho_c 7.993e-3: validate: valid; build: psi(0) = 1.22086, lapse(0) = 0.53178, mass from psi at r = 4.2: 0.6471
+      check | 1 level(s) of 33³, spacing 0.3500 … 0.3500, half-width 5.600 … 5.600, 0.036 M points, about 0.06 GB; equation of state: ideal gas p = (Gamma - 1) rho eps, Gamma = 2; t_end 1, dt 0.0875; the run ends at t = 0.9625 (t_end = 1 is not a whole number of steps of 0.0875); observers: ; initial data: extended conformal thin sandwich (flat conformal metric, K = 0, maximal slicing), a TOV star (K = 100, Gamma = 2, rho_c = 0.007993) as the matter source, Ω = [0.0, 0.0, 0.0]; Newton–Krylov (BiCGSTAB + multigrid) to 1e-10; initial lapse and shift from the solve
+  tov, rho_c 7.993e-3: validate: valid; build: psi(0) = 1.55964, lapse(0) = 0.27322, mass from psi at r = 4.2: 1.4476
+  xcts, eos sly, rho_c 1.45e-3: validate: valid; build: ERROR XCTS: the residual is not finite (Newton iteration 1)
+      check | 1 level(s) of 33³, spacing 0.6000 … 0.6000, half-width 9.600 … 9.600, 0.036 M points, about 0.06 GB; equation of state: piecewise polytrope with 7 piece(s), Gamma_i = [1.58425, 1.28733, 0.62223, 1.35692, 3.00500, 2.98800, 2.85100], K_0 = 1.685749e2, dividing densities [2.4403e7, 3.7836e11, 2.6278e12, 1.4623e14, 5.0119e14, 1.0000e15] g/cm^3; thermal part Gamma_th = 1.75; t_end 1, dt 0.15; the run ends at t = 1.05 (t_end = 1 is not a whole number of steps of 0.15); observers: ; initial data: extended conformal thin sandwich (flat conformal metric, K = 0, maximal slicing), a TOV star (rho_c = 0.00145, its equation of state below) as the matter source, Ω = [0.0, 0.0, 0.0]; Newton–Krylov (BiCGSTAB + multigrid) to 1e-10; initial lapse and shift from the solve
+  tov, eos sly, rho_c 1.45e-3: validate: valid; build: psi(0) = 1.21975, lapse(0) = 0.63102, mass from psi at r = 7.2: 1.4019
+== sources of a SLy star: inside [0.001550871805766832, 0.0006833035961520101, 0.0, 0.0, 0.0], outside [NaN, 0.0, 0.0, 0.0, 0.0]; cold(0) = (0.0, NaN, 0)
+== two stars at rest, plain and adjusted (the companion's metric at the star's centre taken off, as for two boson stars): rest mass of one star
+  d = 20: plain +13.46 %, adjusted +0.02 %
+  d = 30.47: plain +8.60 %, adjusted +0.00 %
+  d = 60: plain +4.26 %, adjusted +0.00 %
+exit 0

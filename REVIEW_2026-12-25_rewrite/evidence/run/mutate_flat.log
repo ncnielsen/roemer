@@ -1,0 +1,20 @@
+same: ACCEPTED, against the straight run of the first file: equal
+comment: ACCEPTED, against the straight run of the first file: equal
+courant 0.125: refused: <SCRATCH>/areas/run/out/mut/m/checkpoints/r.ckpt: written by a different run file: the numerics differ ([evolution] courant); remove it to start again
+courant 0.25 (the default) written out: ACCEPTED, against the straight run of the first file: equal
+points 15: refused: <SCRATCH>/areas/run/out/mut/m/checkpoints/r.ckpt: written by a different run file: the state differs ([grid] points, [grid] chain_points, [grid] common_points); remove it to start again
+spacing 0.4: refused: <SCRATCH>/areas/run/out/mut/m/checkpoints/r.ckpt: written by a different run file: the state differs ([grid] spacing); remove it to start again
+spacing 0.5000000000000001: refused: <SCRATCH>/areas/run/out/mut/m/checkpoints/r.ckpt: written by a different run file: the state differs ([grid] spacing); remove it to start again
+t_end 2: refused: <SCRATCH>/areas/run/out/mut/m/checkpoints/r.ckpt: written by a different run file: the numerics differ ([evolution] t_end); remove it to start again
+t_end 0.5: refused: <SCRATCH>/areas/run/out/mut/m/checkpoints/r.ckpt: written by a different run file: the numerics differ ([evolution] t_end); remove it to start again
+t_end 0.25 (before the checkpoint): refused: <SCRATCH>/areas/run/out/mut/m/checkpoints/r.ckpt: written by a different run file: the numerics differ ([evolution] t_end); remove it to start again
+t_end 1.01: refused: <SCRATCH>/areas/run/out/mut/m/checkpoints/r.ckpt: written by a different run file: the numerics differ ([evolution] t_end); remove it to start again
+dissipation 0.2: refused: <SCRATCH>/areas/run/out/mut/m/checkpoints/r.ckpt: written by a different run file: the numerics differ ([evolution] dissipation); remove it to start again
+ccz4: refused: <SCRATCH>/areas/run/out/mut/m/checkpoints/r.ckpt: written by a different run file: the state differs ([formulation] scheme); remove it to start again
+gauge eta: refused: <SCRATCH>/areas/run/out/mut/m/checkpoints/r.ckpt: written by a different run file: the numerics differ ([gauge] eta); remove it to start again
+every 0.25: refused: <SCRATCH>/areas/run/out/mut/m/checkpoints/r.ckpt: written by a different run file: the observers differ; remove it to start again
+observer added: refused: parse: [[observe 2]] adm: the sphere of radius 2 must lie 4 cells inside the coarsest level (half-width 3), at most at 1: nearer to its face there is no ∂γ, and it would be taken as zero
+observer removed: refused: <SCRATCH>/areas/run/out/mut/m/checkpoints/r.ckpt: written by a different run file: the observers differ; remove it to start again
+levels 1 written out: ACCEPTED, against the straight run of the first file: equal
+keep_last: ACCEPTED, against the straight run of the first file: equal
+device gpu: refused: [device] kind = "gpu": this program has no GPU stepper (use roemer)

@@ -1,0 +1,15 @@
+format = 3
+[grid]
+spacing = 1.0
+points = 25
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 1.0
+[[observe]]
+kind = "fluid"
+every = 0.25
+[[observe]]
+kind = "constraints"
+every = 0.25

@@ -1,0 +1,4 @@
+star tree, old boxes freed first: false; foretold ["at the start: 155.7 MB", "when the stars' boxes merge: 458.4 MB"]
+  held at the start 155.7 MB; at the merge at x = 11.0 (level 2 now [41]) up to 276.4 MB; after it 254.8 MB
+star tree, old boxes freed first: true; foretold ["at the start: 155.7 MB", "when the stars' boxes merge: 458.4 MB"]
+  held at the start 155.7 MB; at the merge at x = 11.0 (level 2 now [41]) up to 256.7 MB; after it 254.8 MB

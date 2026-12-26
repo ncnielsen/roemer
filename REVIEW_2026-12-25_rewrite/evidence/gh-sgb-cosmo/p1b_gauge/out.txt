@@ -1,0 +1,5 @@
+as shipped: N0 = 1.4, beta0 = 0.2, mu_L = 0.3, mu_S = 0.2, gamma0 = 1: |C(0)| = 0.0e0; at t = 20: N = 1.000612 (own 1.000612), beta = +0.002980 (own +0.002980), |C| = 1.1e-16; largest difference 2.2e-12
+as shipped: N0 = 0.5, beta0 = -0.1, mu_L = 0.5, mu_S = 0.7, gamma0 = 0: |C(0)| = 0.0e0; at t = 20: N = 0.999928 (own 0.999928), beta = -0.000000 (own -0.000000), |C| = 4.8e-14; largest difference 1.0e-13
+sign flipped: N0 = 1.4, beta0 = 0.2, mu_L = 0.3, mu_S = 0.2, gamma0 = 1: |C(0)| = 0.0e0; at t = 20: not finite at t = 2.755; largest difference 4.1e7
+tests.rs:88 on the copy 'as shipped': PASSES; tests.rs:67: PASSES
+tests.rs:88 on the copy 'sign of the damped-wave gauge flipped': PASSES; tests.rs:67: PASSES

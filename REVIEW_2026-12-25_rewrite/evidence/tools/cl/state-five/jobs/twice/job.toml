@@ -1,0 +1,8 @@
+name = "twice"
+commit = "none"
+requires = "cpu"
+build = ""
+command = "echo started by $$ >> $JOB/out/starts.txt; sleep 4; echo ended >> $JOB/out/starts.txt"
+inputs = []
+priority = 0
+after = []

@@ -1,0 +1,27 @@
+== XCTS star: psi at the centre against the TOV star that is its source
+ G2 K100 rho_c 1.28e-3: M = 1.40016, R = 9.5856, M/R = 0.1461, isotropic R = 8.125
+   n = 33, h = 0.75: psi(0) = 1.193936 (TOV 1.193913), lapse(0) = 0.669830 (TOV 0.669861), mass from psi at r = 9.0: 1.40032 (TOV 1.40016); Newton 7, linear 35, residual 5.9e-16, 4 s CPU
+   n = 49, h = 0.5: psi(0) = 1.193909 (TOV 1.193913), lapse(0) = 0.669865 (TOV 0.669861), mass from psi at r = 10.0: 1.40008 (TOV 1.40016); Newton 7, linear 36, residual 1.4e-15, 11 s CPU
+ G2 K100 rho_c 3.182e-3 (maximum mass): M = 1.63728, R = 7.6354, M/R = 0.2144, isotropic R = 5.884
+   n = 41, h = 0.4: psi(0) = 1.328730 (TOV 1.357561), lapse(0) = 0.485281 (TOV 0.461829), mass from psi at r = 6.4: 1.51781 (TOV 1.63728); Newton 10, linear 57, residual 2.8e-13, 14 s CPU
+ G2 K100 rho_c 7.993e-3 (unstable): M = 1.44759, R = 5.8381, M/R = 0.2480, isotropic R = 4.268
+   n = 33, h = 0.35: psi(0) = 1.220862 (TOV 1.559639), lapse(0) = 0.531781 (TOV 0.273221), mass from psi at r = 4.2: 0.64709 (TOV 1.44759); Newton 7, linear 36, residual 3.6e-15, 6 s CPU
+   n = 49, h = 0.25: psi(0) = 1.220786 (TOV 1.559639), lapse(0) = 0.531945 (TOV 0.273221), mass from psi at r = 5.0: 0.64718 (TOV 1.44759); Newton 7, linear 36, residual 1.0e-14, 13 s CPU
+ APR4 rho_c 1.45e-3: M = 1.35145, R = 7.6709, M/R = 0.1762, isotropic R = 6.246
+   n = 41, h = 0.4: ERROR XCTS: the residual is not finite (Newton iteration 1) (0 s CPU)
+ APR4 rho_c 2.2e-3: M = 2.02034, R = 7.3311, M/R = 0.2756, isotropic R = 5.111
+   n = 41, h = 0.35: ERROR XCTS: the residual is not finite (Newton iteration 1) (0 s CPU)
+ APR4 rho_c 3.0e-3: M = 2.18666, R = 6.7715, M/R = 0.3229, isotropic R = 4.307
+   n = 41, h = 0.35: ERROR XCTS: the residual is not finite (Newton iteration 1) (0 s CPU)
+ APR4 rho_c 4.0e-3: M = 2.12616, R = 6.1937, M/R = 0.3433, isotropic R = 3.768
+   n = 41, h = 0.35: ERROR XCTS: the residual is not finite (Newton iteration 1) (0 s CPU)
+== XCTS that does not converge
+   star, max_newton = 2: ERROR XCTS: no convergence in 2 Newton iterations
+   star, max_linear = 1: accepted, psi(0) = 1.19393604, Newton 14, residual 3.4e-11
+   star, max_linear = 1, tolerance 1e-4: accepted, psi(0) = 1.19392172, Newton 7, residual 1.1e-5
+   star, tolerance 1e-4: accepted, psi(0) = 1.19393604, Newton 5, residual 6.2e-10
+   hole with S = 1 m^2: accepted, mass from u at r = 4: 1.2477 (spectral Ok(1.2504231264164156)), Newton 6, residual 1.1e-14
+   hole with S = 5 m^2: accepted, mass from u at r = 4: 2.3262 (spectral Ok(2.373652065786202)), Newton 8, residual 4.5e-14
+   hole with S = 20 m^2: accepted, mass from u at r = 4: 4.3223 (spectral Ok(4.65729431467036)), Newton 11, residual 4.6e-14
+   hole with S = 100 m^2: accepted, mass from u at r = 4: 8.3802 (spectral Ok(10.383281789479907)), Newton 14, residual 6.2e-14
+exit 0

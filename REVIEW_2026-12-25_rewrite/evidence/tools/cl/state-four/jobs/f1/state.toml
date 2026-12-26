@@ -1,0 +1,5 @@
+status = "running"
+seq = 0
+worker = "s"
+moves = 0
+started = "2026-12-25 23:15:25"

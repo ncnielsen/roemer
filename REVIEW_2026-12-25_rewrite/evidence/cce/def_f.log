@@ -1,0 +1,4 @@
+R 10, record to l = 6, noise 0e0 per l in gamma and dr gamma at omega (0.9, 1.4), static deformation 0.01, to 80
+l_max 14 radial 10 du 0.4 filter on 9: 39 s 
+   |h| 3.1e0 3.1e0 3.1e0 3.1e0 3.1e0 | |N| 6.6e-1 6.1e-2 1.9e-2 4.0e-3 2.1e-3 | J off the data 2.7e-3 6.5e-3 9.4e-3 1.1e-2 1.3e-2
+   angles moved by 2.4e-2 2.7e-2 2.8e-2 2.8e-2 2.8e-2 | J on the sphere: top two l kept 6.9e-3 6.9e-3 6.6e-3 6.5e-3 6.4e-3 | all l 1.8e-1 1.9e-1 1.9e-1 1.9e-1 1.9e-1

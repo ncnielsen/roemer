@@ -1,0 +1,12 @@
+Schwarzschild at rest r 10: |Psi4| code 2.947e-11 (exponent NaN), exact 1.148e-14
+Schwarzschild at rest r 20: |Psi4| code 4.145e-12 (exponent 2.83), exact 2.389e-15
+Schwarzschild at rest r 40: |Psi4| code 5.486e-13 (exponent 2.92), exact 5.230e-16
+Schwarzschild at rest r 80: |Psi4| code 6.993e-14 (exponent 2.97), exact 2.258e-16
+Kerr a=0.8 at rest r 10: |Psi4| code 6.241e-6 (exponent NaN), exact 6.241e-6
+Kerr a=0.8 at rest r 20: |Psi4| code 1.789e-7 (exponent 5.12), exact 1.789e-7
+Kerr a=0.8 at rest r 40: |Psi4| code 5.336e-9 (exponent 5.07), exact 5.336e-9
+Kerr a=0.8 at rest r 80: |Psi4| code 1.628e-10 (exponent 5.03), exact 1.628e-10
+Schwarzschild v=0.2 r 10: |Psi4| code 4.719e-5 (exponent NaN), exact 4.719e-5
+Schwarzschild v=0.2 r 20: |Psi4| code 5.709e-6 (exponent 3.05), exact 5.709e-6
+Schwarzschild v=0.2 r 40: |Psi4| code 7.026e-7 (exponent 3.02), exact 7.026e-7
+Schwarzschild v=0.2 r 80: |Psi4| code 8.717e-8 (exponent 3.01), exact 8.717e-8

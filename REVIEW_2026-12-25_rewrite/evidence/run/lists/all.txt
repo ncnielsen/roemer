@@ -1,0 +1,130 @@
+centre nan	p_flat	points = 13	points = 13\ncentre = [nan, 0.0, 0.0]
+courant 0	p_flat	t_end = 1.0	t_end = 1.0\ncourant = 0.0
+courant nan	p_flat	t_end = 1.0	t_end = 1.0\ncourant = nan
+dissipation nan	p_flat	t_end = 1.0	t_end = 1.0\ndissipation = nan
+dissipation_shift_weight beside a frozen shift	p_h2_fr	t_end = 0.2	t_end = 0.2\ndissipation_shift_weight = 0.5
+efficiency beside criterion none	p_h2_an	puncture_points = 9	puncture_points = 9\nefficiency = 0.2
+eta -2	p_flat	[evolution]	[gauge]\neta = -2.0\n[evolution]
+eta -2, hole	p_h2	[evolution]	[gauge]\neta = -2.0\n[evolution]
+eta nan	p_flat	[evolution]	[gauge]\neta = nan\n[evolution]
+eta nan, hole	p_h2	[evolution]	[gauge]\neta = nan\n[evolution]
+every -1	p_flat	every = 0.3	every = -1.0
+every 0	p_flat	every = 0.3	every = 0.0
+every 1e-9	p_flat	every = 0.3	every = 1e-9
+every inf	p_flat	every = 0.3	every = inf
+every nan	p_flat	every = 0.3	every = nan
+flat: [fluid]	p_flat	[evolution]	[fluid]\nw_max = 5.0\n[evolution]
+flat: [gauge] initial	p_flat	[evolution]	[gauge]\ninitial = "pre-collapsed"\n[evolution]
+format 1	p_flat	format = 3	format = 1
+format 99	p_flat	format = 3	format = 99
+format missing	p_flat	format = 3	
+gamma 1	p_star	rho_c = 1.28e-3	rho_c = 1.28e-3\ngamma = 1.0
+gamma nan	p_star	rho_c = 1.28e-3	rho_c = 1.28e-3\ngamma = nan
+hole: [cosmology]	p_h2	[evolution]	[cosmology]\nmu_l = 4.0\n[evolution]
+hole: [fluid.atmosphere]	p_h2	[evolution]	[fluid.atmosphere]\nthreshold = 10.0\n[evolution]
+hole: [fluid] mhd	p_h2	[evolution]	[fluid]\nmhd = true\n[evolution]
+hole: [fluid] w_max	p_h2	[evolution]	[fluid]\nw_max = 10.0\n[evolution]
+hole: [neutrinos]	p_h2	[evolution]	[neutrinos]\nkind = "leakage"\n[evolution]
+hole: adaptive none	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\n[initial_data]
+hole: adaptive none, buffer 5	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\nbuffer = 5\n[initial_data]
+hole: adaptive none, efficiency	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\nefficiency = 0.2\n[initial_data]
+hole: adaptive none, max_boxes 1	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\nmax_boxes = 1\n[initial_data]
+hole: adaptive none, min_box	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\nmin_box = 13\n[initial_data]
+hole: brill-lindquist with momentum	p_h2	mass = 1.0	mass = 1.0\nmomentum = [0.1, 0.0, 0.0]
+hole: chains	p_h2	[initial_data]	[grid.chains]\nfrom = 1\npoints = 13\n[initial_data]
+hole: chains and follow	p_h2	[initial_data]	follow = 1\n[grid.chains]\nfrom = 1\npoints = 13\n[initial_data]
+hole: cowling	p_h2	t_end = 0.2	t_end = 0.2\ncowling = true
+hole: device cpu with block_points	p_h2	[evolution]	[device]\nkind = "cpu"\nblock_points = 16\n[evolution]
+hole: device cpu with gpus	p_h2	[evolution]	[device]\nkind = "cpu"\ngpus = 2\n[evolution]
+hole: device cpu with memory budget	p_h2	[evolution]	[device]\nkind = "cpu"\nmemory_budget_gb = 0.001\n[evolution]
+hole: fields plane_at without plane	p_h2	every = 0.1	every = 0.1\n[[observe]]\nkind = "fields"\nevery = 0.1\nfields = ["alpha"]\nplane_at = 1.0
+hole: follow 1	p_h2	levels = 2	levels = 2\nfollow = 1
+hole: follow 1, follow_from 1	p_h2	levels = 2	levels = 2\nfollow = 1\nfollow_from = 1
+hole: horizon puncture 1	p_h2	every = 0.1	every = 0.1\n[[observe]]\nkind = "horizon"\nevery = 0.1\nr0 = 0.6\npuncture = 1
+hole: kappa1 = 0 alone	p_h2	t_end = 0.2	t_end = 0.2\ndamping = { kappa1 = 0.0 }
+hole: kappa2 with kappa1 = 0	p_h2	t_end = 0.2	t_end = 0.2\ndamping = { kappa1 = 0.0, kappa2 = 0.5 }
+hole: lapse?	p_h2	[evolution]	[gauge]\nlapse = "zzz"\n[evolution]
+hole: n_a without spectral	p_h2	kind = "punctures"	kind = "punctures"\nn_a = 20
+hole: shift frozen	p_h2	[evolution]	[gauge]\nshift = "frozen"\n[evolution]
+hole: shift frozen and weight	p_h2	[evolution]\nt_end = 0.2	[gauge]\nshift = "frozen"\n[evolution]\nt_end = 0.2\ndissipation_shift_weight = 0.5
+hole: shift frozen?	p_h2	[evolution]	[gauge]\nshift = "zzz"\n[evolution]
+hole: solver named, momentum	p_h2	kind = "punctures"	kind = "punctures"\nsolver = "brill-lindquist"
+k inf	p_star	rho_c = 1.28e-3	rho_c = 1.28e-3\nk = inf
+kappa1 -1	p_flat	t_end = 1.0	t_end = 1.0\ndamping = { kappa1 = -1.0 }
+kappa1 -1, hole	p_h2	t_end = 0.2	t_end = 0.2\ndamping = { kappa1 = -1.0 }
+kappa1 inf	p_flat	t_end = 1.0	t_end = 1.0\ndamping = { kappa1 = inf }
+kappa1 nan	p_flat	t_end = 1.0	t_end = 1.0\ndamping = { kappa1 = nan }
+kappa1 nan, hole	p_h2	t_end = 0.2	t_end = 0.2\ndamping = { kappa1 = nan }
+kappa2 beside kappa1 = 0	p_h2_k0	kappa1 = 0.0	kappa1 = 0.0, kappa2 = 0.5
+kappa2 nan	p_flat	t_end = 1.0	t_end = 1.0\ndamping = { kappa1 = 0.1, kappa2 = nan }
+key misspelled	p_flat	points = 13	point = 13
+key twice	p_flat	points = 13	points = 13\npoints = 15
+levels 0	p_flat	points = 13	points = 13\nlevels = 0
+levels 64	p_flat	points = 13	points = 13\nlevels = 64
+levels 70	p_flat	points = 13	points = 13\nlevels = 70
+mass -1	p_h2	mass = 1.0	mass = -1.0
+mass inf	p_h2	mass = 1.0	mass = inf
+mass nan	p_h2	mass = 1.0	mass = nan
+max_boxes beside criterion none	p_h2_an	puncture_points = 9	puncture_points = 9\nmax_boxes = 1
+min_box beside criterion none	p_h2_an	puncture_points = 9	puncture_points = 9\nmin_box = 13
+momentum nan	p_h2	mass = 1.0	mass = 1.0\nmomentum = [nan, 0.0, 0.0]
+points -5	p_flat	points = 13	points = -5
+points 0	p_flat	points = 13	points = 0
+points 1	p_flat	points = 13	points = 1
+points 12	p_flat	points = 13	points = 12
+points 2642247	p_flat	points = 13	points = 2642247
+points 2^63-1	p_flat	points = 13	points = 9223372036854775807
+points 3000001	p_flat	points = 13	points = 3000001
+position nan	p_h2	position = [0.05, 0.05, 0.05]	position = [nan, 0.05, 0.05]
+position nan	p_h2	position = [0.1, 0.1, 0.1]	position = [nan, 0.1, 0.1]
+position on a point	p_h2	position = [0.05, 0.05, 0.05]	position = [0.0, 0.0, 0.0]
+position on a point	p_h2	position = [0.1, 0.1, 0.1]	position = [0.0, 0.0, 0.0]
+position outside	p_h2	position = [0.05, 0.05, 0.05]	position = [50.0, 0.05, 0.05]
+position outside	p_h2	position = [0.1, 0.1, 0.1]	position = [50.0, 0.05, 0.05]
+pressure_factor -1	p_star	rho_c = 1.28e-3	rho_c = 1.28e-3\npressure_factor = -1.0
+pressure_factor nan	p_star	rho_c = 1.28e-3	rho_c = 1.28e-3\npressure_factor = nan
+r_in > r_out	p_flat	every = 0.3	every = 0.3\nr_in = 2.0\nr_out = 1.0
+r_out -1	p_flat	every = 0.3	every = 0.3\nr_out = -1.0
+r_out nan	p_flat	every = 0.3	every = 0.3\nr_out = nan
+radial_velocity nan	p_star	rho_c = 1.28e-3	rho_c = 1.28e-3\nradial_velocity = nan
+rho_c 1e-12	p_star	rho_c = 1.28e-3	rho_c = 1e-12
+rho_c 1e10	p_star	rho_c = 1.28e-3	rho_c = 1e10
+rho_c inf	p_star	rho_c = 1.28e-3	rho_c = inf
+rho_c nan	p_star	rho_c = 1.28e-3	rho_c = nan
+spacing 1e-320	p_flat	spacing = 0.5	spacing = 1e-320
+spacing 1e300	p_flat	spacing = 0.5	spacing = 1e300
+spacing inf	p_flat	spacing = 0.5	spacing = inf
+spacing nan	p_flat	spacing = 0.5	spacing = nan
+spacing negative	p_flat	spacing = 0.5	spacing = -0.5
+spacing text	p_flat	spacing = 0.5	spacing = "0.5"
+spin 5	p_h2	mass = 1.0	mass = 1.0\nspin = [0.0, 0.0, 5.0]
+star: a_outer without mhd	p_star	[evolution]	[fluid]\na_outer = "extrapolate"\n[evolution]
+star: b_max without mhd	p_star	[evolution]	[fluid]\nb_max = 1e-4\n[evolution]
+star: chains	p_star	points = 25	points = 25\nchains = { from = 1 }
+star: cold_below	p_star	[evolution]	[fluid.atmosphere]\ncold_below = 1e-3\n[evolution]
+star: excision_lapse	p_star	[evolution]	[fluid]\nexcision_lapse = 0.2\n[evolution]
+star: failed_recovery	p_star	[evolution]	[fluid.atmosphere]\nfailed_recovery = "atmosphere"\n[evolution]
+star: follow	p_star	points = 25	points = 25\nfollow = "stars"
+star: gamma_th	p_star	[evolution]	[fluid]\ngamma_th = 1.8\n[evolution]
+star: horizon level	p_star	t_end = 1.0	t_end = 1.0\n[[observe]]\nkind = "horizon"\nevery = 0.25\nr0 = 2.0\nlevel = 1
+star: horizon puncture	p_star	t_end = 1.0	t_end = 1.0\n[[observe]]\nkind = "horizon"\nevery = 0.25\nr0 = 2.0\npuncture = 1
+star: kappa1 0	p_star	t_end = 1.0	t_end = 1.0\ndamping = { kappa1 = 0.0 }
+star: kappa2 with kappa1 0	p_star	t_end = 1.0	t_end = 1.0\ndamping = { kappa1 = 0.0, kappa2 = 0.5 }
+star: p_limits without mhd	p_star	[evolution]	[fluid]\np_limits = false\n[evolution]
+star: positivity	p_star	[evolution]	[fluid]\npositivity = true\n[evolution]
+star: reset_below	p_star	[evolution]	[fluid.atmosphere]\nreset_below = 1e-6\n[evolution]
+star: rho_floor	p_star	[evolution]	[fluid.atmosphere]\nrho_floor = 1e-14\n[evolution]
+star: solver n_a	p_star	kind = "tov"	kind = "tov"\nn_a = 20
+star: temperature_power	p_star	[evolution]	[fluid.atmosphere]\ntemperature_power = 1.0\n[evolution]
+star: w_max without mhd	p_star	[evolution]	[fluid]\nw_max = 5.0\n[evolution]
+star: xi without mhd	p_star	[evolution]	[fluid]\nxi = 6.0\n[evolution]
+t_end 0	p_flat	t_end = 1.0	t_end = 0.0
+t_end 0.0626 (one half step)	p_flat	t_end = 1.0	t_end = 0.0626
+t_end 1e-9	p_flat	t_end = 1.0	t_end = 1e-9
+t_end 1e18	p_flat	t_end = 1.0	t_end = 1e18
+t_end 1e300	p_flat	t_end = 1.0	t_end = 1e300
+t_end inf	p_flat	t_end = 1.0	t_end = inf
+t_end nan	p_flat	t_end = 1.0	t_end = nan
+table misspelled	p_flat	[evolution]	[evolutions]
+table twice	p_flat	[evolution]	[grid]\npoints = 13\n[evolution]
+unit	p_flat	spacing = 0.5	spacing = "0.5 km"

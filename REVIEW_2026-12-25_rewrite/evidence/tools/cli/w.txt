@@ -1,0 +1,13 @@
+<REPO>/benchmarks/results/black_holes/head_on_waves.h5: series waves, radii [8.0, 10.0, 12.0], l ≤ 4, 161 samples every 0.25, mass 1, ω₀ = 0.1069
+  angular vectors of Ψ₄: flat (Ψ₄ taken with flat vectors is divided by (1 + M/2r)⁴ here)
+  r = 8: E_rad = 7.646830e-4, J_z,rad = 1.199804e-7
+  r = 10: E_rad = 7.716288e-4, J_z,rad = 3.958046e-7
+  r = 12: E_rad = 7.119966e-4, J_z,rad = 7.500171e-7
+  at infinity from r = 8 (formula, order 1 | 2): E_rad = 8.190126e-4 | 2.480836e-3, J_z,rad = 7.178990e-6 | 1.234787e-4
+  at infinity from r = 10 (formula, order 1 | 2): E_rad = 9.978095e-4 | 3.098168e-3, J_z,rad = 1.575261e-5 | 1.803326e-4
+  at infinity from r = 12 (formula, order 1 | 2): E_rad = 1.193793e-3 | 4.351451e-3, J_z,rad = 2.289121e-5 | 1.875175e-4
+  extrapolated (order 2): E_rad = 2.947068e-3, J_z,rad = 6.742240e-5
+  note: the (2,0) mode at r = 12 ends at 43 % of its largest value: the time integrals take the series as periodic, which puts an error into the energy and the strain
+  note: the (2,2) mode stays below a tenth of the (2,0) mode, whose frequency gives ω₀
+  note: the spheres' energies at infinity (formula, order 2) differ by 43.0 %
+  note: polynomial: the outermost radius (12) is less than twice the innermost (8), so the fit reaches far beyond its spheres

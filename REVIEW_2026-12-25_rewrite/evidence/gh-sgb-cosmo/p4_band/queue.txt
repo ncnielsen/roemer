@@ -1,0 +1,8 @@
+./probe4f mode=as_is n=41 t=50 h=0.4 every=5 > g_as_is_41.log
+./p4sgb mode=as_is n=29 t=20 > s_as_is.log
+./p4sgb mode=freeze_h n=29 t=20 > s_freeze_h.log
+./probe4f mode=as_is n=33 h=0.4 gamma0=0 t=60 every=5 > z_as_is_g0.log
+./probe4f mode=freeze_h n=33 h=0.4 gamma0=0 t=60 every=5 > z_freeze_h_g0.log
+./probe4f mode=freeze_h n=41 t=50 h=0.4 every=5 > g_freeze_h_41.log
+./probe4f mode=as_is n=43 h=0.3 t=15 every=2.5 rin=2.5 > r_as_is_h03.log
+./probe4f mode=freeze_h n=43 h=0.3 t=15 every=2.5 rin=2.5 > r_freeze_h_h03.log

@@ -1,0 +1,6 @@
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+/bin/bash: line 51: 24283 Aborted                 nice timeout 60 $P tovbad 10 1.1 1e-3
+
+real	0m12.989s
+user	0m9.667s
+sys	0m0.492s

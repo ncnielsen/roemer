@@ -1,0 +1,21 @@
+format = 3
+[grid]
+spacing = 0.4
+points = 25
+levels = 2
+[grid.adaptive]
+criterion = "none"
+puncture_points = 9
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.1, 0.1, 0.1]
+[evolution]
+t_end = 0.2
+[[observe]]
+kind = "constraints"
+every = 0.1
+[[observe]]
+kind = "track"
+every = 0.1

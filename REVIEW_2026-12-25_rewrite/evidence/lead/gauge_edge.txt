@@ -1,0 +1,13 @@
+points  rule          B inside   B in the ghosts   rate of B from the upwind term
+   17   extrapolate   1.8e-15    2.545e+00         3.394e+00
+   33   extrapolate   3.6e-15    1.169e+00         3.117e+00
+   65   extrapolate   7.1e-15    5.536e-01         2.953e+00
+  129   extrapolate   1.4e-14    2.686e-01         2.865e+00
+   17   fixed         1.8e-15    1.144e+01         4.575e+01
+   33   fixed         3.6e-15    2.296e+01         1.836e+02
+   65   fixed         7.1e-15    4.594e+01         7.350e+02
+  129   fixed         1.4e-14    9.188e+01         2.940e+03
+   17   gradient      1.8e-15    8.882e-16         0.000e+00
+   33   gradient      3.6e-15    0.000e+00         0.000e+00
+   65   gradient      7.1e-15    0.000e+00         0.000e+00
+  129   gradient      1.4e-14    0.000e+00         0.000e+00

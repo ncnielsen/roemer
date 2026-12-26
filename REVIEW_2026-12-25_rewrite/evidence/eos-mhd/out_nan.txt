@@ -1,0 +1,14 @@
+ln: NaN -> 7.101881780014921e2, inf -> 7.09782712893384e2, -1 -> 0e0, 0 -> -7.090895657128241e2, 1e-310 -> -7.090850815488945e2
+exp: NaN -> NaN, inf -> inf, 710 -> inf, -800 -> 0e0
+pow(NaN, 0.62) = 1.6869422979929087e191, pow(NaN, 2) = inf, pow(-1, 2) = 0e0, pow(-1e-3, 0.5) = 0e0, pow(inf, 0.5) = 1.3407807929942438e154
+cold piecewise polytrope: p(NaN) = inf, eps(NaN) = inf; hybrid eps(NaN, 1e-4) = NaN, eps(1e-3, NaN) = 1.0000000000000003e-1
+table: p(1.2e-3, T, 0.15) = 1.440e-4; p(NaN, T, Ye) = 9.429e-20, p(rho, NaN, Ye) = 1.440e-4, p(rho, T, NaN) = 1.440e-4; ln T(rho, eps = NaN) = -6.908 (lowest -6.908); p(rho, eps = NaN) = 1.440e-4
+NaN in D of one cell (table): stopped at step 0: box (0, 0): con2prim: the conserved variables are not finite (D = NaN, tau = 1.4401425060041524e-4, sqrt(gamma) = 1), at (0.062, 0.062, 0.062), lapse 1.0000
+NaN in D of one cell (Gamma-law): stopped at step 0: box (0, 0): con2prim: the conserved variables are not finite (D = NaN, tau = 1.4400950040728447e-4, sqrt(gamma) = 1), at (0.062, 0.062, 0.062), lapse 1.0000
+NaN in S of one cell (table): stopped at step 0: box (0, 0): con2prim: the conserved variables are not finite (D = 1.2e-3, tau = 1.4401425060041524e-4, sqrt(gamma) = 1), at (0.062, 0.062, 0.062), lapse 1.0000
+NaN in S of one cell (Gamma-law): stopped at step 0: box (0, 0): con2prim: the conserved variables are not finite (D = 1.2e-3, tau = 1.4400950040728447e-4, sqrt(gamma) = 1), at (0.062, 0.062, 0.062), lapse 1.0000
+NaN in tau of one cell (table): stopped at step 0: box (0, 0): con2prim: the conserved variables are not finite (D = 1.2e-3, tau = NaN, sqrt(gamma) = 1), at (0.062, 0.062, 0.062), lapse 1.0000
+NaN in tau of one cell (Gamma-law): stopped at step 0: box (0, 0): con2prim: the conserved variables are not finite (D = 1.2e-3, tau = NaN, sqrt(gamma) = 1), at (0.062, 0.062, 0.062), lapse 1.0000
+NaN in D Ye of one cell (table): no message in 40 steps
+     then: cells with D Ye not finite 1, Ye there 0.0100, 3 cells away 0.1590 (before 0.1590), T there 1.136e-2 MeV (before 1e-2), sum of D Ye = NaN
+nan exit 0

@@ -1,0 +1,9 @@
+same	format = 3	format = 3
+mass	mass = 1.0	mass = 1.1
+eta	[evolution]	[gauge]\neta = 1.0\n[evolution]
+lapse harmonic	[evolution]	[gauge]\nlapse = "harmonic"\n[evolution]
+initial lapse	[evolution]	[gauge]\ninitial = "pre-collapsed"\n[evolution]
+levels 3	levels = 2	levels = 3
+chains	[initial_data]	[grid.chains]\nfrom = 1\npoints = 13\n[initial_data]
+follow	levels = 2	levels = 2\nfollow = 1
+bssn	t_end = 0.2	t_end = 0.2\nformulation = "bssn"

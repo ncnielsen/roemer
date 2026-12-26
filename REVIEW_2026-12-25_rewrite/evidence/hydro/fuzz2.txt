@@ -1,0 +1,45 @@
+Gamma 2: valid states refused, per cent (guess within a factor 2 of the answer); columns W in [(1.0, 1.0001), (1.0001, 1.02), (1.02, 1.2), (1.5, 2.5), (3.0, 5.0), (8.0, 12.0), (30.0, 50.0), (100.0, 200.0)]; last: worst error over E of p and relative error of rho from a bisection, over the REFUSED states
+p/rho 1e+0:    0.00   0.00   0.00   0.00   0.00   0.00   0.00   2.08   6.4e-15 1.9e-10
+p/rho 1e-1:    0.00   0.00   0.00   0.00   0.00   0.00   0.00   2.23   7.2e-16 4.9e-11
+p/rho 1e-2:    0.00   0.00   0.00   0.00   0.00   0.00   0.07  56.00   7.1e-16 5.1e-11
+p/rho 1e-3:    0.00   0.00   0.00   0.00   0.00   0.00  37.28  92.96   6.1e-16 4.1e-11
+p/rho 1e-4:    0.00   0.00   0.00   0.00   0.00   4.13  89.69  99.22   6.9e-16 4.2e-11
+p/rho 1e-5:    0.00   0.00   0.00   0.00   0.00  60.73  98.91  99.90   6.2e-16 4.3e-11
+p/rho 1e-6:    0.00   0.00   0.00   0.00   0.34  94.81  99.89  99.99   7.5e-16 3.9e-11
+p/rho 1e-7:    0.00   0.00   0.00   0.00  16.09  99.50 100.00 100.00   6.8e-16 4.3e-11
+p/rho 1e-8:    0.00   0.00   0.00   0.00  47.99  99.92 100.00 100.00   6.5e-16 4.1e-11
+p/rho 1e-9:    0.00   0.00   0.00   0.00  73.25  99.99 100.00 100.00   7.0e-16 4.5e-11
+p/rho 1e-10:    0.00   0.00   0.00   0.00  91.44 100.00 100.00 100.00   6.5e-16 4.5e-11
+p/rho 1e-11:    0.00   0.00   0.00   0.00  98.91 100.00 100.00 100.00   6.5e-16 4.1e-11
+Gamma 1.6666666666666667: valid states refused, per cent (guess within a factor 2 of the answer); columns W in [(1.0, 1.0001), (1.0001, 1.02), (1.02, 1.2), (1.5, 2.5), (3.0, 5.0), (8.0, 12.0), (30.0, 50.0), (100.0, 200.0)]; last: worst error over E of p and relative error of rho from a bisection, over the REFUSED states
+p/rho 1e+0:    0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.0e0 0.0e0
+p/rho 1e-1:    0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.0e0 0.0e0
+p/rho 1e-2:    0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.0e0 0.0e0
+p/rho 1e-3:    0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.0e0 0.0e0
+p/rho 1e-4:    0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.0e0 0.0e0
+p/rho 1e-5:    0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.0e0 0.0e0
+p/rho 1e-6:    0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.0e0 0.0e0
+p/rho 1e-7:    0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.0e0 0.0e0
+p/rho 1e-8:    0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.0e0 0.0e0
+p/rho 1e-9:    0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.0e0 0.0e0
+p/rho 1e-10:    0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.0e0 0.0e0
+p/rho 1e-11:    0.00   0.00   0.00   0.00   0.00   0.00   0.00   2.13   4.0e-16 2.8e-11
+polytropic matter p = 100 rho^2 (Gamma 2), floor 1e-16: refused, per cent; columns W as above (first four)
+rho 1e-9:   50.09  49.81  49.84  50.06
+rho 1e-8:    0.00   0.00   0.00   0.00
+rho 1e-7:    0.00   0.00   0.00   0.00
+rho 1e-6:    0.00   0.00   0.00   0.00
+rho 1e-5:    0.00   0.00   0.00   0.00
+rho 1e-4:    0.00   0.00   0.00   0.00
+sly + 1.75, guess within a factor 2: 200000 causal states, W to 3: refused 0 []; another root 0 []; accepted but not a solution 0 []
+sly + 1.75, guess at the floor: 200000 causal states, W to 3: refused 0 []; another root 0 []; accepted but not a solution 0 []
+sly + 1.75, guess 1e3 too high: 200000 causal states, W to 3: refused 0 []; another root 0 []; accepted but not a solution 0 []
+apr4 + 1.75, guess within a factor 2: 200000 causal states, W to 3: refused 0 []; another root 0 []; accepted but not a solution 0 []
+apr4 + 1.75, guess at the floor: 200000 causal states, W to 3: refused 0 []; another root 0 []; accepted but not a solution 0 []
+apr4 + 1.75, guess 1e3 too high: 200000 causal states, W to 3: refused 0 []; another root 6 [rho 2.32e-3 p/p_cold 1.01 W 2.716 cs2 0.99 -> rho 4.45e-3 p/p 8.75e0 residual 7.0e-16]; accepted but not a solution 5 [rho 2.30e-3 p/p_cold 1.00 W 2.793 cs2 0.98 -> rho 4.75e-3 p/p 1.13e1 residual 2.3e-3]
+h4 + 1.75, guess within a factor 2: 200000 causal states, W to 3: refused 0 []; another root 0 []; accepted but not a solution 0 []
+h4 + 1.75, guess at the floor: 200000 causal states, W to 3: refused 0 []; another root 0 []; accepted but not a solution 0 []
+h4 + 1.75, guess 1e3 too high: 200000 causal states, W to 3: refused 0 []; another root 0 []; accepted but not a solution 0 []
+ms1 + 1.75, guess within a factor 2: 200000 causal states, W to 3: refused 0 []; another root 0 []; accepted but not a solution 0 []
+ms1 + 1.75, guess at the floor: 200000 causal states, W to 3: refused 3 [rho 2.51e-3 p/p_cold 1.00 W 2.876 cs2 0.42]; another root 0 []; accepted but not a solution 0 []
+ms1 + 1.75, guess 1e3 too high: 200000 causal states, W to 3: refused 0 []; another root 0 []; accepted but not a solution 0 []

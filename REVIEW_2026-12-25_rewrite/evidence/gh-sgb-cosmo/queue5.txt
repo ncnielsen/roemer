@@ -1,0 +1,3 @@
+cd p6_parse && ./p6guide name=moves velocity=0.3 position=0.8 points=29 follow=false from_horizon=false t=8.0 > guide_moves.txt
+cd p4_band && ./probe4h mode=as_is horizon=1 n=41 h=0.4 t=50 every=10 > h_as_is.log
+cd p4_band && ./probe4h mode=minus horizon=1 n=41 h=0.4 t=50 every=10 > h_minus.log

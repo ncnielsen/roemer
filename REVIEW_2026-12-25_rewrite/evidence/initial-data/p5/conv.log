@@ -1,0 +1,8 @@
+== boosted TOV star (M = 1.4002, v = 0.3 oblique to the axes) as exact solution of XCTS, exact boundary values
+  all terms, n = 33, h = 0.750: largest error of psi 2.13e-5, lapse 2.95e-5, shift 7.89e-6, K_ij 2.34e-5 (sizes 2.01e-1 3.55e-1 1.53e-1 1.73e-2); Newton 5, linear 35, residual 7e-16, 4 s
+  all terms, n = 49, h = 0.500: largest error of psi 8.62e-6, lapse 1.39e-5, shift 6.18e-6, K_ij 9.83e-6 (sizes 2.01e-1 3.55e-1 1.53e-1 1.74e-2); Newton 5, linear 36, residual 2e-15, 16 s
+  orders 33 -> 49: [2.23, 1.86, 0.6, 2.13]
+
+real	0m20.166s
+user	0m16.366s
+sys	0m0.317s

@@ -1,0 +1,14 @@
+A = 0.1: ratio of the norms for a common factor 1.0973, for a wave out of step 1.4142
+  rho = 1: ratio at t = 100, 500, 1000: 1.0971 1.0971 1.0971   log of the factor at 100, 250, 500, 1000: 1.375e-02 8.593e-02 3.437e-01 1.375e+00   grows as t^2.00
+  rho = 2: ratio at t = 100, 500, 1000: 1.0972 1.0972 1.0972   log of the factor at 100, 250, 500, 1000: 8.606e-04 5.379e-03 2.152e-02 8.606e-02   grows as t^2.00
+  rho = 4: ratio at t = 100, 500, 1000: 1.0973 1.0972 1.0973   log of the factor at 100, 250, 500, 1000: 5.381e-05 3.363e-04 1.345e-03 5.381e-03   grows as t^2.00
+  order of the log of the factor at t = 100: 4.00 4.00
+  order of the log of the factor at t = 500: 4.00 4.00
+  order of the log of the factor at t = 1000: 4.00 4.00
+A = 0.01: ratio of the norms for a common factor 1.0100, for a wave out of step 1.4142
+  rho = 1: ratio at t = 100, 500, 1000: 1.0632 1.0158 1.0116   log of the factor at 100, 250, 500, 1000: 1.366e-04 8.530e-04 3.412e-03 1.364e-02   grows as t^2.00
+  rho = 2: ratio at t = 100, 500, 1000: 1.0633 1.0159 1.0117   log of the factor at 100, 250, 500, 1000: 8.551e-06 5.340e-05 2.136e-04 8.542e-04   grows as t^2.00
+  rho = 4: ratio at t = 100, 500, 1000: 1.0634 1.0160 1.0117   log of the factor at 100, 250, 500, 1000: 5.346e-07 3.339e-06 1.335e-05 5.341e-05   grows as t^2.00
+  order of the log of the factor at t = 100: 4.00 4.00
+  order of the log of the factor at t = 500: 4.00 4.00
+  order of the log of the factor at t = 1000: 4.00 4.00

@@ -1,0 +1,14 @@
+as_is     t    0.00  |C| inner 3.609e-4  next to band 1.300e-5  max|g-exact| inner 0.000e0  max|H-H0| anywhere outside 0.000e0
+as_is     t    5.00  |C| inner 1.599e-3  next to band 1.668e-3  max|g-exact| inner 7.979e-3  max|H-H0| anywhere outside 1.036e-2
+as_is     t   10.00  |C| inner 4.370e-3  next to band 3.299e-3  max|g-exact| inner 1.197e-2  max|H-H0| anywhere outside 1.036e-2
+as_is     t   15.00  |C| inner 6.261e-3  next to band 5.268e-3  max|g-exact| inner 1.208e-2  max|H-H0| anywhere outside 1.036e-2
+as_is     t   20.00  |C| inner 2.897e-3  next to band 5.275e-3  max|g-exact| inner 1.397e-2  max|H-H0| anywhere outside 1.036e-2
+as_is     t   25.00  |C| inner 3.786e-3  next to band 3.169e-3  max|g-exact| inner 9.466e-3  max|H-H0| anywhere outside 1.036e-2
+as_is     t   30.00  |C| inner 3.979e-3  next to band 5.173e-3  max|g-exact| inner 7.317e-3  max|H-H0| anywhere outside 1.036e-2
+as_is     t   35.00  |C| inner 2.220e-3  next to band 3.798e-3  max|g-exact| inner 7.708e-3  max|H-H0| anywhere outside 1.036e-2
+as_is     t   40.00  |C| inner 2.751e-3  next to band 1.889e-3  max|g-exact| inner 6.653e-3  max|H-H0| anywhere outside 1.036e-2
+as_is     t   45.00  |C| inner 4.103e-3  next to band 4.222e-3  max|g-exact| inner 7.694e-3  max|H-H0| anywhere outside 1.036e-2
+as_is     t   50.00  |C| inner 2.918e-3  next to band 4.064e-3  max|g-exact| inner 8.171e-3  max|H-H0| anywhere outside 1.036e-2
+as_is     t   55.00  |C| inner 2.727e-3  next to band 2.891e-3  max|g-exact| inner 9.341e-3  max|H-H0| anywhere outside 1.036e-2
+as_is     t   60.00  |C| inner 3.897e-3  next to band 4.270e-3  max|g-exact| inner 7.710e-3  max|H-H0| anywhere outside 1.036e-2
+600 steps of 35937 points in 145.9 s

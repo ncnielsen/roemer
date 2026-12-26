@@ -1,0 +1,14 @@
+#!/bin/bash
+# The emulated kernels under -fsanitize=address,undefined, then some under valgrind (numbers never set): one line per test.
+A=<SCRATCH>/areas/kernels; B=$(find <TARGET>/release/build/numerical-relativity-gpu -maxdepth 3 -type f -executable -name "numerical_relativity_gpu-*" | head -1)
+mkdir -p $A/asan $A/vg; cp $B $A/gpu_tests; B=$A/gpu_tests; : > $A/asan/table.txt; : > $A/vg/table.txt
+one() { n=$1; t=$(grep -E "(^|::)$n$" $A/tests.txt | head -1); [ -z "$t" ] && { echo "$n: no such test" >> $A/asan/table.txt; return; }
+  s=$(date +%s); timeout 420 $A/asan.sh $A/asan/$n.log $B --exact "$t" --test-threads=1; c=$?
+  echo "$n: exit $c, $(grep -cE 'ERROR: AddressSanitizer|runtime error' $A/asan/$n.log) reports, $(($(date +%s)-s)) s, $(grep -oE 'test result: [a-zA-Z]+. [0-9]+ passed' $A/asan/$n.log)" >> $A/asan/table.txt; }
+vg() { n=$1; t=$(grep -E "(^|::)$n$" $A/tests.txt | head -1); [ -z "$t" ] && return; s=$(date +%s)
+  TMPDIR=$A/tmp_vg NR_EMULATE_THREADS=1 RAYON_NUM_THREADS=1 timeout 600 nice valgrind --error-limit=no --log-file=$A/vg/$n.log $B --exact "$t" --test-threads=1 > $A/vg/$n.out 2>&1; c=$?
+  echo "$n: exit $c, $(grep -oE 'ERROR SUMMARY: [0-9]+ errors from [0-9]+' $A/vg/$n.log | tail -1), $(($(date +%s)-s)) s" >> $A/vg/table.txt; }
+export -f one vg; export A B; mkdir -p $A/tmp_vg
+echo gh2_excised_black_hole_bit_for_bit gh3_tree_bit_for_bit gh4_shift_term_bit_for_bit gpu_linear_matches_cpu gpu_linear_lsrk_matches_cpu psi4_of_every_linear_evolver fixed_refinement_steps_as_on_the_processor the_low_storage_steps_are_the_same_on_every_path gpu_dissipation_weight_matches_cpu gpu_complex_scalar_rhs_matches_cpu gf32_cosmology_equals_processor gpu_fluid_schemes_match_cpu gpu_atmosphere_options_match_cpu gpu_fluid_excision_matches_cpu gpu_refluxing_matches_cpu gpu_refined_excision_matches_cpu gpu_covered_cell_reset_matches_cpu gpu_superluminal_faces_and_failure_ring_match_cpu gpu_prolongation_fall_back_matches_cpu gpu_magnetised_blob_matches_cpu gpu_magnetised_table_matches_cpu gpu_m1_one_level_matches_cpu gpu_m1_refined_matches_cpu gpu_leakage_refined_matches_cpu gpu_refined_table_star_matches_cpu a_periodic_box_in_blocks_matches_one_card a_refined_star_in_blocks_matches_one_card a_magnetised_star_in_blocks_matches_one_card a_star_with_neutrinos_in_blocks_matches_one_card every_outer_boundary_of_the_potential_is_as_on_one_card boxes_that_move_and_merge_are_as_on_one_card | tr ' ' '\n' | xargs -P 2 -I{} bash -c 'one {}'
+echo gh4_shift_term_bit_for_bit gpu_linear_matches_cpu gpu_dissipation_weight_matches_cpu gpu_complex_scalar_rhs_matches_cpu gpu_atmosphere_options_match_cpu gpu_refluxing_matches_cpu gpu_magnetised_blob_matches_cpu gpu_m1_one_level_matches_cpu gpu_leakage_one_level_matches_cpu gpu_fluid_excision_matches_cpu | tr ' ' '\n' | xargs -P 2 -I{} bash -c 'vg {}'
+echo done >> $A/vg/table.txt

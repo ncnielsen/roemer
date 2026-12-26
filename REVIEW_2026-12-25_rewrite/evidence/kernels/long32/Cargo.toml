@@ -1,0 +1,20 @@
+[package]
+name = "probe-kernels-long32"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+numerical-relativity = { path = "<REPO>/solver", features = ["internals"] }
+gpu_as_is = { package = "numerical-relativity-gpu", path = "<REPO>/gpu", features = ["internals", "emulate"] }
+gpu_long32 = { package = "numerical-relativity-gpu", path = "<SCRATCH>/areas/kernels/gpu_long32", features = ["internals", "emulate"] }
+rayon = "1"
+toml = "0.8"
+
+[profile.release]
+lto = false
+codegen-units = 16
+opt-level = 3
+debug = 1
+
+[workspace]

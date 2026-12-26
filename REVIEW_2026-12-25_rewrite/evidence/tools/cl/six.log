@@ -1,0 +1,4 @@
+$ roemer cluster dispatch
+c1 → s
+c2 → s
+   exit 0

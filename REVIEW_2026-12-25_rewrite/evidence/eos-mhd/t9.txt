@@ -1,0 +1,17 @@
+Alfven wave N = 16: L1(v_z) = 3.489e-2 (Del Zanna et al. 2007, MC2: 3.63e-2), max|div B| = 1.4e-16 (|B| 1.00)
+Alfven wave N = 32: L1(v_z) = 6.580e-3 (Del Zanna et al. 2007, MC2: 7.14e-3), max|div B| = 5.7e-16 (|B| 1.00)
+Alfven wave N = 64: L1(v_z) = 1.179e-3 (Del Zanna et al. 2007, MC2: 1.55e-3), max|div B| = 1.1e-15 (|B| 1.00)
+Alfven wave N = 128: L1(v_z) = 3.113e-4 (Del Zanna et al. 2007, MC2: 3.69e-4), max|div B| = 2.3e-15 (|B| 1.00)
+order 2.48
+order 1.92
+wrong version 9: ok     alfven_wave_converges_at_second_order 34.7 s
+field loop after a quarter crossing: max|div B| = 8.7e-19 (max|B~| 8.52e-4, h 0.03125), max|B^z| = 0e0, magnetic energy 0.589 of the initial, centre (0.501, 0.205)
+wrong version 9: ok     field_loop_keeps_div_b_at_round_off 63.3 s
+oblique Alfven wave, 24x12 cells: L1(v_z) = 3.204e-2, max|div B| = 3.3e-15 (|B| 1.27)
+oblique Alfven wave, 48x24 cells: L1(v_z) = 6.364e-3, max|div B| = 8.0e-15 (|B| 1.33)
+oblique Alfven wave, 96x48 cells: L1(v_z) = 1.465e-3, max|div B| = 1.6e-14 (|B| 1.34)
+oblique Alfven wave: orders 2.33, 2.12 (expected 2)
+wrong version 9: ok     oblique_alfven_wave_converges_at_second_order 58.0 s
+initial: E_mag 2.0692e-3, max|div B| 1.1e-15, max|B| 0.334
+after 16 coarse steps: E_mag 7.0632e-4, max|div B| 6.5e-16 (L2 5.6e-17), max|B| 0.184; worst div relative to |B|/h 2.1e-16; interface flux mismatch 2.4e-16; totals drift [7.451366892021494e-14, 1.1021524577909627e-14, 1.1669877028545665e-14, 4.776825250357852e-17, 3.28389722361829e-14]
+wrong version 9: ok     a_magnetised_blob_crosses_a_refined_box 10.2 s

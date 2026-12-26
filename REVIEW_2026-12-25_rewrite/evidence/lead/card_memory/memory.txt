@@ -1,0 +1,10 @@
+                                                        start   merged   (GB of buffers, bns_g2_45km_n96s: 14.8 and 22.1 million points)
+as it is                                                41.03    57.64
+stress-energy once, not in every copy                   32.31    47.03
+and one set of work arrays for all boxes                24.47    38.82
+and of the parent only what the child's edge reads      17.02    31.69
+and flux registers at the interface only                14.08    27.81
+and the Runge-Kutta sum in place                        13.58    25.95
+and the cells' metric computed again, not kept           8.69    20.35
+and the cell work in four slabs of a box                 6.84    13.54
+the state alone (22 fields, 5 conserved, 5 primitives)     3.75     5.64

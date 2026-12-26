@@ -1,0 +1,116 @@
+## .prev after one checkpoint
+Ok(())
+Ok(())
+r.ckpt.prev is the damaged file
+## first bytes damaged, .prev good
+bytes 0..+1 zero: | checkpoint damaged (<SCRATCH>/areas/run/out/dc/checkpoints/r.ckpt: not a checkpoint); falling back to <SCRATCH>/areas/run/out/dc/checkpoints/r.ckpt.prev | r: resuming at step 8 (t = 1) | == r: stopped at step 9 with a checkpoint Ok(()) 
+bytes 8..+1 zero: Err("checkpoint refused: <SCRATCH>/areas/run/out/dc/checkpoints/r.ckpt: container version 0; this program reads version 1") 
+bytes 0..+4096 zero: | checkpoint damaged (<SCRATCH>/areas/run/out/dc/checkpoints/r.ckpt: not a checkpoint); falling back to <SCRATCH>/areas/run/out/dc/checkpoints/r.ckpt.prev Err("checkpoint refused: <SCRATCH>/areas/run/out/dc/checkpoints/r.ckpt.prev: not a Roemer checkpoint (no ROEMERCK at the start)") 
+bytes 0..+99999999 zero: | checkpoint damaged (<SCRATCH>/areas/run/out/dc/checkpoints/r.ckpt: not a checkpoint); falling back to <SCRATCH>/areas/run/out/dc/checkpoints/r.ckpt.prev Err("checkpoint refused: <SCRATCH>/areas/run/out/dc/checkpoints/r.ckpt.prev: not a Roemer checkpoint (no ROEMERCK at the start)") 
+## disk full in a checkpoint
+| r: t = 0.000 / 4 (0 s)
+Err("checkpoint: No space left on device (os error 28)")
+-rw-r--r--  1 root root 2144 Dec 25 12:54 r.h5
+-rw-r--r-- 1 root root 391343 Dec 25 12:54 r.ckpt
+-rw-r--r-- 1 root root 391343 Dec 25 12:54 r.ckpt.prev
+| r: resuming at step 2 (t = 0.25)
+Ok(())
+equal
+## two different files, one name, one folder
+Ok(())
+Ok(())
+constraints: 17 rows against 9
+constraints: 8 values differ, worst 2e0, first Some((1, "t", 0.25, 0.5))
+## GH with rows
+-- p_ghl
+straight: 0.6 s, series ["constraints:11"]
+-- p_ghg
+straight: 0.6 s, series ["constraints:11"]
+-- p_ghf
+straight: 0.4 s, series ["constraints:11"]
+## attack
+spacing nan: refused: non-finite state at t = NaN
+spacing inf: refused: parse: [gauge] eta = 2 with a coarsest time step of inf (courant × spacing): η·Δt = inf makes the Gamma driver's damping unstable on the coarsest level; keep η·Δt ≤ 2 (eta ≤ 0.000 here)
+spacing negative: refused: parse: [grid] needs spacing > 0, points ≥ 9 and levels ≥ 1
+spacing 1e-320: refused: non-finite state at t = 0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+spacing 1e300: refused: parse: [gauge] eta = 2 with a coarsest time step of 25000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+spacing text: refused: parse: [grid] spacing must be a number
+points 0: refused: parse: [grid] needs spacing > 0, points ≥ 9 and levels ≥ 1
+points 1: refused: parse: [grid] needs spacing > 0, points ≥ 9 and levels ≥ 1
+points -5: refused: parse: [grid] points must be a non-negative integer
+points 12: runs, NO EFFECT (output equal bit for bit); result Some("completed to t = 1")
+points 2^63-1: PANIC capacity overflow
+points 3000001: PANIC capacity overflow
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+points 2642247: exit status 134
+levels 0: refused: parse: [grid] needs spacing > 0, points ≥ 9 and levels ≥ 1
+levels 64: refused: level 1: the box at [0.0, 0.0, 0.0] lies in no box of level 0
+levels 70: refused: level 1: the box at [0.0, 0.0, 0.0] lies in no box of level 0
+t_end nan: refused: parse: [evolution] t_end = NaN: the run must end at a positive time
+t_end inf: refused: parse: [evolution] t_end = inf: the run must end at a positive time
+t_end 0: refused: parse: [evolution] t_end = 0: the run must end at a positive time
+t_end 1e-9: runs, constraints: 4 rows against 1; attr result: Some("completed to t = 1") | Some("completed to t = 0.000000001"); result Some("completed to t = 0.000000001")
+t_end 0.0626 (one half step): runs, constraints: 4 rows against 1; attr result: Some("completed to t = 1") | Some("completed to t = 0.125 (t_end = 0.0626 is not a whole number of steps of 0.125)"); result Some("completed to t = 0.125 (t_end = 0.0626 is not a whole number of steps of 0.125)")
+t_end 1e18: exit status 124
+t_end 1e300: exit status 124
+courant 0: refused: parse: [evolution] courant = 0: use 0 < courant ≤ 0.5
+courant nan: refused: parse: [evolution] courant = NaN: use 0 < courant ≤ 0.5
+dissipation nan: refused: parse: [evolution] dissipation = NaN: use 0 ≤ dissipation ≤ 1 (the Kreiss–Oliger factor; 0.1 to 0.5 is usual: below 0 it amplifies the shortest waves, above 1 it damps resolved ones strongly, and above about 3.
+kappa1 nan: refused: non-finite state at t = 0.125
+kappa1 inf: refused: stopped at t = 0: the constraint damping (kappa1 = inf) is too strong for the time step 0.1250 where the lapse is 1.0000: damping rate x time step is inf, the time integrator is stable up to 2.785; use a smalle
+kappa1 -1: runs, NO EFFECT (output equal bit for bit); result Some("completed to t = 1")
+kappa2 nan: refused: non-finite state at t = 0.125
+eta nan: refused: non-finite state at t = 0.125
+eta -2: runs, NO EFFECT (output equal bit for bit); result Some("completed to t = 1")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+eta nan, hole: exit status 101
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+eta -2, hole: exit status 101
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+kappa1 -1, hole: exit status 101
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+kappa1 nan, hole: exit status 101
+every 0: refused: parse: [[observe 1]] constraints: every = 0: the time between outputs must be positive
+every -1: refused: parse: [[observe 1]] constraints: every = -1: the time between outputs must be positive
+every nan: refused: parse: [[observe 1]] constraints: every = NaN: the time between outputs must be positive
+every inf: refused: parse: [[observe 1]] constraints: every = inf: the time between outputs must be positive
+every 1e-9: runs, constraints: 4 rows against 9; constraints: 3 values differ, worst 6.25e-1, first Some((1, "t", 0.375, 0.125)); result Some("completed to t = 1")
+r_out nan: runs, constraints: 8 values differ, worst 0e0, first Some((0, "H_rms", 0.0, NaN)); result Some("completed to t = 1")
+r_out -1: refused: [[observe 1]] constraints: r_in = 0 and r_out = -1: no point lies in this shell
+r_in > r_out: refused: [[observe 1]] constraints: r_in = 2 and r_out = 1: no point lies in this shell
+centre nan: runs, NO EFFECT (output equal bit for bit); result Some("completed to t = 1")
+key twice: refused: parse: TOML: TOML parse error at line 5, column 1 /   | / 5 | points = 15 /   | ^ / duplicate key `points` in table `grid` / 
+table twice: refused: parse: TOML: TOML parse error at line 7, column 1 /   | / 7 | [grid] /   | ^ / invalid table header / duplicate key `grid` in document root / 
+key misspelled: refused: parse: [grid]: unknown key 'point' (allowed: spacing, points, levels, centre, boundary, follow, follow_from, chains, adaptive)
+table misspelled: refused: parse: unknown section or key 'evolutions'; did you mean 'evolution'? (tables: grid, initial_data, gauge, evolution, device, checkpoint, fluid, observe, neutrinos, cosmology)
+format missing: refused: parse: format = 3 is missing
+format 99: refused: parse: format = 99: this reader handles format 3 and format 2 (upgraded as it is read)
+format 1: refused: parse: format = 1: this reader handles format 3 and format 2 (upgraded as it is read)
+unit: refused: parse: [grid] spacing must be a number
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+mass nan: exit status 101
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+mass -1: exit status 101
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+mass inf: exit status 101
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+position nan: exit status 101
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+position outside: exit status 101
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+position on a point: exit status 101
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+momentum nan: exit status 101
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+spin 5: exit status 101
+rho_c nan: refused: parse: [initial_data] tov: need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = 100, gamma = 2, rho_c = NaN, [fluid.atmosphere] rho_atm = 0.0000000001)
+rho_c inf: PANIC a TOV star needs a positive central density (rho_c = inf)
+rho_c 1e10: refused: non-finite state at t = 0
+rho_c 1e-12: refused: parse: [initial_data] tov: need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = 100, gamma = 2, rho_c = 0.000000000001, [fluid.atmosphere] rho_atm = 0.0000000001)
+gamma 1: refused: parse: [initial_data] tov: need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = 100, gamma = 1, rho_c = 0.00128, [fluid.atmosphere] rho_atm = 0.0000000001)
+gamma nan: refused: parse: [initial_data] tov: need k > 0, gamma > 1, 0 < rho_atm < rho_c (got k = 100, gamma = NaN, rho_c = 0.00128, [fluid.atmosphere] rho_atm = 0.0000000001)
+k inf: PANIC a TOV star needs K > 0 and Gamma > 1 (K = inf, Gamma = 2)
+radial_velocity nan: refused: non-finite state at t = 0
+pressure_factor nan: refused: parse: [initial_data] tov: pressure_factor = NaN: use a value near 1 (0.5 to 1.5)
+pressure_factor -1: refused: parse: [initial_data] tov: pressure_factor = -1: use a value near 1 (0.5 to 1.5)
+DONE

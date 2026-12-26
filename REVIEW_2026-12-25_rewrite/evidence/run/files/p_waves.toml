@@ -1,0 +1,12 @@
+format = 3
+[grid]
+spacing = 0.4
+points = 25
+[initial_data]
+kind = "flat"
+[evolution]
+t_end = 0.2
+[[observe]]
+kind = "waves"
+every = 0.1
+radii = [2.0]

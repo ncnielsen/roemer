@@ -1,0 +1,26 @@
+piecewise polytropes with thermal part (Gamma_th 1.75): 20000 random points and the pieces' edges
+  sly      c_s^2 against differences 5.6e-2, first law on the cold curve 9.0e-10, eps(rho, p(rho, eps)) 4.4e-16; largest cold c_s^2 below rho = 5e-3: 1.338 at 5.00e-3, least 2.6e-5
+      worst c_s^2 at (rho, eps, eps_c, by differences, code, piece, p_c, p) = (0.004136998829588774, 0.6607509121781958, 0.6607443061905262, 1.269685344631655, 1.19853143970057, 6, 0.004983167977174203, 0.004983188473896646); points off by more than 1e-4: 143
+  apr4     c_s^2 against differences 5.7e-2, first law on the cold curve 8.9e-10, eps(rho, p(rho, eps)) 4.4e-16; largest cold c_s^2 below rho = 5e-3: 1.913 at 5.00e-3, least 2.6e-5
+  fps      c_s^2 against differences 5.0e-2, first law on the cold curve 8.9e-10, eps(rho, p(rho, eps)) 4.4e-16; largest cold c_s^2 below rho = 5e-3: 0.964 at 5.00e-3, least 2.6e-5
+  wff1     c_s^2 against differences 5.9e-2, first law on the cold curve 9.0e-10, eps(rho, p(rho, eps)) 4.4e-16; largest cold c_s^2 below rho = 5e-3: 2.169 at 5.00e-3, least 2.6e-5
+  eng      c_s^2 against differences 5.8e-2, first law on the cold curve 9.1e-10, eps(rho, p(rho, eps)) 4.4e-16; largest cold c_s^2 below rho = 5e-3: 1.765 at 5.00e-3, least 2.6e-5
+  mpa1     c_s^2 against differences 6.6e-2, first law on the cold curve 8.9e-10, eps(rho, p(rho, eps)) 4.4e-16; largest cold c_s^2 below rho = 5e-3: 1.594 at 4.98e-3, least 2.6e-5
+  ms1      c_s^2 against differences 9.3e-2, first law on the cold curve 8.9e-10, eps(rho, p(rho, eps)) 4.4e-16; largest cold c_s^2 below rho = 5e-3: 0.997 at 1.62e-3, least 2.6e-5
+  ms1b     c_s^2 against differences 1.0e-1, first law on the cold curve 9.0e-10, eps(rho, p(rho, eps)) 4.4e-16; largest cold c_s^2 below rho = 5e-3: 0.978 at 1.61e-3, least 2.6e-5
+      worst c_s^2 at (rho, eps, eps_c, by differences, code, piece, p_c, p) = (0.0016577394967973694, 0.3354906985293434, 0.3354876360921646, 0.5170610670088748, 0.46368670178769517, 6, 0.001067861111990358, 0.0010678649195326587); points off by more than 1e-4: 232
+  h4       c_s^2 against differences 4.1e-2, first law on the cold curve 9.2e-10, eps(rho, p(rho, eps)) 4.4e-16; largest cold c_s^2 below rho = 5e-3: 0.723 at 5.00e-3, least 2.6e-5
+  alf2     c_s^2 against differences 5.3e-2, first law on the cold curve 8.9e-10, eps(rho, p(rho, eps)) 4.4e-16; largest cold c_s^2 below rho = 5e-3: 0.546 at 5.00e-3, least 2.6e-5
+  gamma2   c_s^2 against differences 1.8e-6, first law on the cold curve 2.2e-10, eps(rho, p(rho, eps)) 4.4e-16; largest cold c_s^2 below rho = 5e-3: 0.500 at 5.00e-3, least 2.0e-10
+first exponent 0.9 with two pieces: accepted; cold eps at rho = 1e-12, 1e-6: -1.585e4, -3.981e3
+table of a cold polytrope with thermal part: c_s^2 from the file's derivatives against the slope of the interpolated p(rho, eps)
+  [61, 41, 13]: difference median 1.3e-2, 99 % 2.6e-2, largest 2.7e-2; against the exact gas: median 1.4e-2, largest 2.7e-2; T(eps(T)) - T in ln T at most 3.7e-12
+    eps half of the lowest: ln T = -6.908 (table -6.908 to 4.605), p = 1.000e-6, exact gas (Gamma_th part) 6.667e-7
+    eps ten times the highest: ln T = 4.605 (table -6.908 to 4.605), p = 8.999e-6, exact gas (Gamma_th part) 8.699e-5
+    rho a tenth of the lowest: ln T = 2.120 (table -6.908 to 4.605), p = 6.667e-17, exact gas (Gamma_th part) 6.667e-18
+    rho ten times the highest: ln T = 4.605 (table -6.908 to 4.605), p = 1.080e-2, exact gas (Gamma_th part) 6.667e-1
+  [181, 121, 40]: difference median 1.4e-3, 99 % 2.9e-3, largest 3.5e-3; against the exact gas: median 1.5e-3, largest 3.0e-3; T(eps(T)) - T in ln T at most 2.6e-12
+    eps half of the lowest: ln T = -6.908 (table -6.908 to 4.605), p = 1.000e-6, exact gas (Gamma_th part) 6.667e-7
+    eps ten times the highest: ln T = 4.605 (table -6.908 to 4.605), p = 9.000e-6, exact gas (Gamma_th part) 8.700e-5
+    rho a tenth of the lowest: ln T = 2.120 (table -6.908 to 4.605), p = 6.667e-17, exact gas (Gamma_th part) 6.667e-18
+    rho ten times the highest: ln T = 4.605 (table -6.908 to 4.605), p = 1.080e-2, exact gas (Gamma_th part) 6.667e-1

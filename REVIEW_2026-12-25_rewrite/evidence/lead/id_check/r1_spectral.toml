@@ -1,0 +1,25 @@
+# The reference binary's data (binary_r1.toml) on its three coarsest levels, one coarse step, to read the mass of the data
+format = 3
+[grid]
+spacing = 2.0
+points = 81
+levels = 3
+[initial_data]
+kind = "punctures"
+solver = "spectral"
+[[initial_data.puncture]]
+mass = 0.483
+position = [3.257, 0.0, 0.0]
+momentum = [0.0, 0.133, 0.0]
+[[initial_data.puncture]]
+mass = 0.483
+position = [-3.257, 0.0, 0.0]
+momentum = [0.0, -0.133, 0.0]
+[gauge]
+initial = "pre-collapsed"
+[evolution]
+t_end = 0.5
+[[observe]]
+kind = "adm"
+every = 0.5
+radius = 60.0

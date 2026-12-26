@@ -1,0 +1,7 @@
+status = "done"
+seq = 1
+worker = "a"
+moves = 0
+started = "2026-12-25 23:18:43"
+finished = "2026-12-25 23:18:50"
+exit = "0"

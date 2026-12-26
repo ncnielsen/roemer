@@ -1,0 +1,4 @@
+periodic   dissipation 0: after 8 steps of 0.125 the frozen lapse has changed by 0.000e0, the frozen shift by 0.000e0
+periodic   dissipation 0.1: after 8 steps of 0.125 the frozen lapse has changed by 4.429e-5, the frozen shift by 1.107e-5
+Sommerfeld dissipation 0: after 8 steps of 0.125 the frozen lapse has changed by 1.863e-5, the frozen shift by 3.466e-6
+Sommerfeld dissipation 0.1: after 8 steps of 0.125 the frozen lapse has changed by 4.429e-5, the frozen shift by 1.107e-5

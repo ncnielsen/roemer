@@ -1,0 +1,2 @@
+| r: warning: too few cells per mass: puncture 1 (mass 0.5, finest spacing 0.2): 2.5, puncture 2 (mass 0.5, finest spacing 0.2): 2.5; use at least 10. A black hole this coarse can start to move by itself: in our tests spinning holes at rest with 8 cells drifted by 0.18 within a time of 100, with 5.7 or fewer they ran away. Give it a finer grid, and look at its track
+Err("out/sp/checkpoints/r.ckpt: written by a different run file: the numerics differ ([evolution] t_end); remove it to start again")

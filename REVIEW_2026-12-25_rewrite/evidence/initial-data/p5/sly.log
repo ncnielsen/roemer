@@ -1,0 +1,11 @@
+== piecewise polytropes as XCTS stars, with zero sources where the density is zero
+  sly rho_c 1.45e-3, first guess flat: psi(0) 1.21986 (star 1.21975), lapse(0) 0.63089 (star 0.63102), mass 1.4028 (star 1.4019), M/R 0.177, Newton 7
+  sly rho_c 1.45e-3, first guess the star: psi(0) 1.21986 (star 1.21975), lapse(0) 0.63089 (star 0.63102), mass 1.4028 (star 1.4019), M/R 0.177, Newton 4
+  apr4 rho_c 1.45e-3, first guess flat: psi(0) 1.21553 (star 1.21540), lapse(0) 0.63661 (star 0.63674), mass 1.3524 (star 1.3515), M/R 0.176, Newton 7
+  apr4 rho_c 1.45e-3, first guess the star: psi(0) 1.21553 (star 1.21540), lapse(0) 0.63661 (star 0.63674), mass 1.3524 (star 1.3515), M/R 0.176, Newton 4
+  sly 0.002: guess false: ERROR XCTS: no convergence in 40 Newton iterations
+  sly 0.002: guess true: ERROR XCTS: no convergence in 40 Newton iterations
+
+real	2m36.492s
+user	1m43.175s
+sys	0m4.011s

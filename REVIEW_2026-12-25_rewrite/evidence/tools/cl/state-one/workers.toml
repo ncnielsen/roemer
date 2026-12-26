@@ -1,0 +1,5 @@
+[[worker]]
+name = "a2"
+kinds = ["cpu"]
+dir = ".tls-a"
+slots = 3

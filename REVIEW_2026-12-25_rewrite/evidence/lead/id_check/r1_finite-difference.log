@@ -1,0 +1,8 @@
+r1_finite-difference: warning: too few cells per mass: puncture 1 (mass 0.483, finest spacing 0.5): 1.0, puncture 2 (mass 0.483, finest spacing 0.5): 1.0; use at least 10. A black hole this coarse can start to move by itself: in our tests spinning holes at rest with 8 cells drifted by 0.18 within a time of 100, with 5.7 or fewer they ran away. Give it a finer grid, and look at its track
+r1_finite-difference: t = 0.000 / 0.5 (0 s)
+r1_finite-difference: time per phase: evolution: 52.4 s (99.2%); observer adm: 0.1 s (0.2%); tracking and moving boxes: 0.0 s (0.0%); other: 0.3 s (0.5%)
+== r1_finite-difference: completed in 53 s, out_r1_finite-difference/r1_finite-difference.h5
+
+real	1m22.897s
+user	0m58.687s
+sys	0m2.110s

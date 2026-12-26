@@ -1,0 +1,10 @@
+same	format = 3	format = 3
+rho_c	rho_c = 1.28e-3	rho_c = 1.29e-3
+reconstruction	[evolution]	[fluid]\nreconstruction = "ppm"\n[evolution]
+riemann	[evolution]	[fluid]\nriemann = "hllc"\n[evolution]
+threshold	[evolution]	[fluid.atmosphere]\nthreshold = 10.0\n[evolution]
+rho_atm	[evolution]	[fluid.atmosphere]\nrho_atm = 1e-11\n[evolution]
+kappa1	t_end = 1.0	t_end = 1.0\ndamping = { kappa1 = 0.1 }
+cowling	t_end = 1.0	t_end = 1.0\ncowling = true
+mhd	[evolution]	[fluid]\nmhd = true\n[evolution]
+courant	t_end = 1.0	t_end = 1.0\ncourant = 0.125

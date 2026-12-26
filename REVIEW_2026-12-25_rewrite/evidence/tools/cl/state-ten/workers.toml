@@ -1,0 +1,8 @@
+[[worker]]
+name = "a"
+kinds = ["cpu"]
+dir = ".tls-a"
+[[worker]]
+name = "b"
+kinds = ["cpu"]
+dir = ".tls-b"

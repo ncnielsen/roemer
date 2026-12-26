@@ -1,0 +1,17 @@
+group: 5 tests, 209 s; without baseline: ['fields::proca::tests::stable_star_converges']
+1 NOT SEEN by 5 tests
+2 NOT SEEN by 5 tests
+3 NOT SEEN by 5 tests
+4 seen by fields::proca::tests::right_hand_side_rotates_the_star
+5 NOT SEEN by 5 tests
+6 seen by fields::proca::tests::stable_star_stays_in_equilibrium
+7 NOT SEEN by 5 tests
+8 NOT SEEN by 5 tests
+9 seen by fields::proca::tests::right_hand_side_rotates_the_star
+10 seen by fields::proca::tests::initial_data_constraints_converge
+11 seen by fields::proca::tests::initial_data_constraints_converge
+12 seen by fields::proca::tests::stable_star_stays_in_equilibrium
+13 seen by fields::proca::tests::stable_star_stays_in_equilibrium
+14 seen by fields::proca::tests::initial_data_constraints_converge
+group: 7 tests, 318 s; without baseline: ['initial_data::boson_star::tests::stable_star_converges']
+21 seen by initial_data::boson_star::tests::unstable_star_collapses

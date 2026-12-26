@@ -1,0 +1,10 @@
+star_0.009: t = 0.000 / 5 (0 s)
+star_0.009: t = 0.000: first tau <= 0 taken as atmosphere (6960 cells, rest mass -4.178e-2); counted in fluid_interventions
+star_0.009: t = 0.000: first atmosphere floor (density set to rho_atm, velocity zeroed) (119008 cells, rest mass +4.738e-11); counted in fluid_interventions
+star_0.009: t = 2.500: since t = 0.000: 45312 failed recoveries reset
+star_0.009: t = 2.500 / 5 (218 s)
+star_0.009: t = 5.000: since t = 2.500: 23088 failed recoveries reset
+star_0.009: t = 5.000 / 5 (574 s)
+star_0.009: rest-mass budget to t = 5: tau_nonpositive 68400 cells (-5.269e-2), floor 2415896 cells (-2.096e-6), outflow -1.499e-11, regrid +0.000e0
+star_0.009: fall-back to t = 5.000: 68400 failed recoveries reset
+== star_0.009: completed in 574 s, out_0.009/star_0.009.h5

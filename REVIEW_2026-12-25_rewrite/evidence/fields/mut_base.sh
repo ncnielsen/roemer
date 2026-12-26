@@ -1,0 +1,3 @@
+cd <SCRATCH>/areas/fields/mut/solver; A=<SCRATCH>/areas/fields; export RAYON_NUM_THREADS=1 FLD_MUT=0; : > $A/mut_times.txt
+while read t; do s=$(date +%s.%N); r=$(nice timeout 240 $A/mut_lib_tests --exact "$t" --test-threads=1 2>&1 | grep -E '^test result' | cut -c1-20); echo "$(echo "$(date +%s.%N) - $s" | bc | cut -c1-6) $t $r" >> $A/mut_times.txt; done < $A/mut_list.txt
+for f in convergence_boson_star maxwell_cleaning user_matter_scalar_field; do s=$(date +%s.%N); r=$(nice timeout 240 $A/mut_$f --test-threads=1 2>&1 | grep -E '^test result' | cut -c1-50); echo "$(echo "$(date +%s.%N) - $s" | bc | cut -c1-6) $f $r" >> $A/mut_times.txt; done; echo done >> $A/mut_times.txt

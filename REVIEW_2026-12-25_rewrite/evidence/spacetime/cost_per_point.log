@@ -1,0 +1,26 @@
+n = 25, 6859 interior points of 15625, one thread, processor time, median of 5 interleaved repetitions
+Z4cGrid::rhs, Z4c, dissipation, shift                                  5219 ns/point (fastest 4886, slowest 5343)
+Z4cGrid::rhs, CCZ4, dissipation, shift                                 5319 ns/point (fastest 3120, slowest 5453)
+Z4cGrid::rhs, Z4c, no dissipation, shift                               4610 ns/point (fastest 3689, slowest 4944)
+Z4cGrid::rhs, Z4c, no dissipation, no shift                            3038 ns/point (fastest 2803, slowest 3163)
+z4c_rhs alone (derivatives given), Z4c                                  527 ns/point (fastest 473, slowest 539)
+z4c_rhs alone (derivatives given), CCZ4                                 559 ns/point (fastest 379, slowest 688)
+same operations, field-major, lanes of 1 (baseline build)              4754 ns/point (fastest 2745, slowest 4876)
+same operations, field-major, lanes of 2 (baseline build)              2937 ns/point (fastest 1897, slowest 3053)
+same operations, field-major, lanes of 4 (AVX2, no FMA)                1734 ns/point (fastest 1138, slowest 1949)
+same operations, field-major, lanes of 8 (AVX-512)                     1592 ns/point (fastest 1003, slowest 1644)
+each stencil value read once, lanes of 1 (baseline)                    4493 ns/point (fastest 2510, slowest 4841)
+each stencil value read once, lanes of 4 (AVX2)                        1745 ns/point (fastest 949, slowest 2322)
+same + mixed derivatives nested, lanes of 1 (other rounding)           4315 ns/point (fastest 2329, slowest 4406)
+same + mixed derivatives nested, lanes of 4 (other rounding)           1585 ns/point (fastest 894, slowest 1792)
+step_rk4 / 4 (per interior point and stage)                            5395 ns/point (fastest 3181, slowest 5500)
+allocating one state and touching its pages                               7 ns/point (fastest 6, slowest 15)
+one copy of the state and four update loops                             111 ns/point (fastest 108, slowest 122)
+lanes of 1: 0 of 150898 values differ from Z4cGrid::rhs in any bit, largest difference 0.0e0
+lanes of 2: 0 of 150898 values differ from Z4cGrid::rhs in any bit, largest difference 0.0e0
+lanes of 4: 0 of 150898 values differ from Z4cGrid::rhs in any bit, largest difference 0.0e0
+lanes of 8: 0 of 150898 values differ from Z4cGrid::rhs in any bit, largest difference 0.0e0
+read once, lanes of 1: 0 of 150898 values differ from Z4cGrid::rhs in any bit, largest difference 0.0e0
+read once, lanes of 4: 0 of 150898 values differ from Z4cGrid::rhs in any bit, largest difference 0.0e0
+nested mixed, lanes of 1: 71775 of 150898 values differ from Z4cGrid::rhs in any bit, largest difference 1.9e-15
+nested mixed, lanes of 4: 71775 of 150898 values differ from Z4cGrid::rhs in any bit, largest difference 1.9e-15

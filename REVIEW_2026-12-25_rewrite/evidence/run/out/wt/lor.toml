@@ -1,0 +1,13 @@
+format = 3
+[grid]
+spacing = 1.0
+points = 41
+[initial_data]
+kind = "lorene"
+file = "<SCRATCH>/areas/run/out/wt/lor/values.bin"
+[evolution]
+t_end = 0.5
+
+[[observe]]
+kind = "fluid"
+every = 0.25

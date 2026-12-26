@@ -1,0 +1,8 @@
+name = "fast"
+commit = "c9414b635477a72f18408f43eaf6bf16e8bb4242"
+requires = "cpu"
+build = "cargo build --release -p roemer"
+command = "$CARGO_TARGET_DIR/release/roemer"
+inputs = []
+priority = 0
+after = []

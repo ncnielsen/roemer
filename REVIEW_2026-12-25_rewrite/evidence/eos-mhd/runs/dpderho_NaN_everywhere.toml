@@ -1,0 +1,19 @@
+format = 3
+[grid]
+spacing = 1.0
+points = 25
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[evolution]
+t_end = 10.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[fluid.eos]
+kind = "tabulated"
+table = "<SCRATCH>/areas/eos-mhd/tables/dpderho_NaN_everywhere.h5"
+cold_temperature = 0.01
+atm_temperature = 0.01
+[[observe]]
+kind = "fluid"
+every = 1.0

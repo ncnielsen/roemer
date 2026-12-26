@@ -1,0 +1,20 @@
+== one boosted star, v = 0.3: E and P on spheres against gamma M = 1.467766, gamma M v = 0.440330
+   R = 50: E = 1.524950, |P| = 0.422355, direction (0.9592, 0.9592, 1.5e-13)
+   R = 100: E = 1.496102, |P| = 0.431188, direction (0.9792, 0.9792, 1.5e-12)
+   R = 200: E = 1.481845, |P| = 0.435712, direction (0.9895, 0.9895, 9.1e-12)
+   R = 400: E = 1.474759, |P| = 0.438002, direction (0.9947, 0.9947, 4.9e-13)
+   constraints at a point inside and one outside, patch spacing d: H - 16 pi E (relative to 16 pi E inside, absolute outside), |M - 8 pi S| relative
+   [2.0, 1.0, 1.5] d = 0.4: H/(16 pi E) - 1 = -1.10e-5; |M|/(8 pi |S|) - 1 = -9.10e-6
+   [2.0, 1.0, 1.5] d = 0.2: H/(16 pi E) - 1 = -6.96e-7; |M|/(8 pi |S|) - 1 = -1.44e-5
+   [2.0, 1.0, 1.5] d = 0.1: H/(16 pi E) - 1 = 1.34e-7; |M|/(8 pi |S|) - 1 = -8.08e-6
+   [12.0, -5.0, 4.0] d = 0.4: H = 1.79e-9, |M| = 4.98e-10
+   [12.0, -5.0, 4.0] d = 0.2: H = 1.14e-10, |M| = 3.11e-11
+   [12.0, -5.0, 4.0] d = 0.1: H = 7.14e-12, |M| = 4.46e-12
+== two superposed stars (M = 1.4002 each) at rest: rest mass of one star against alone, and the constraint at its centre
+   alone: 1.50624 (Tov::rest_mass 1.50618)
+   d = 20: rest mass +13.46 %, H/(16 pi E) - 1 at the centre -0.131, M/d = 0.070
+   d = 30.47: rest mass +8.60 %, H/(16 pi E) - 1 at the centre -0.087, M/d = 0.046
+   d = 40: rest mass +6.48 %, H/(16 pi E) - 1 at the centre -0.067, M/d = 0.035
+   d = 60: rest mass +4.26 %, H/(16 pi E) - 1 at the centre -0.045, M/d = 0.023
+   d = 100: rest mass +2.53 %, H/(16 pi E) - 1 at the centre -0.027, M/d = 0.014
+exit 0

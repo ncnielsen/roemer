@@ -1,0 +1,60 @@
+hole: kappa2 with kappa1 = 0	p_h2	t_end = 0.2	t_end = 0.2\ndamping = { kappa1 = 0.0, kappa2 = 0.5 }
+hole: kappa1 = 0 alone	p_h2	t_end = 0.2	t_end = 0.2\ndamping = { kappa1 = 0.0 }
+hole: n_a without spectral	p_h2	kind = "punctures"	kind = "punctures"\nn_a = 20
+hole: brill-lindquist with momentum	p_h2	mass = 1.0	mass = 1.0\nmomentum = [0.1, 0.0, 0.0]
+hole: solver named, momentum	p_h2	kind = "punctures"	kind = "punctures"\nsolver = "brill-lindquist"
+hole: [fluid] mhd	p_h2	[evolution]	[fluid]\nmhd = true\n[evolution]
+hole: [fluid] w_max	p_h2	[evolution]	[fluid]\nw_max = 10.0\n[evolution]
+hole: [fluid.atmosphere]	p_h2	[evolution]	[fluid.atmosphere]\nthreshold = 10.0\n[evolution]
+hole: [cosmology]	p_h2	[evolution]	[cosmology]\nmu_l = 4.0\n[evolution]
+hole: [neutrinos]	p_h2	[evolution]	[neutrinos]\nkind = "leakage"\n[evolution]
+hole: cowling	p_h2	t_end = 0.2	t_end = 0.2\ncowling = true
+hole: shift frozen?	p_h2	[evolution]	[gauge]\nshift = "zzz"\n[evolution]
+hole: lapse?	p_h2	[evolution]	[gauge]\nlapse = "zzz"\n[evolution]
+hole: horizon puncture 1	p_h2	every = 0.1	every = 0.1\n[[observe]]\nkind = "horizon"\nevery = 0.1\nr0 = 0.6\npuncture = 1
+hole: fields plane_at without plane	p_h2	every = 0.1	every = 0.1\n[[observe]]\nkind = "fields"\nevery = 0.1\nfields = ["alpha"]\nplane_at = 1.0
+hole: adaptive none	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\n[initial_data]
+hole: adaptive none, buffer 5	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\nbuffer = 5\n[initial_data]
+hole: adaptive none, max_boxes 1	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\nmax_boxes = 1\n[initial_data]
+hole: adaptive none, efficiency	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\nefficiency = 0.2\n[initial_data]
+hole: adaptive none, min_box	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\nmin_box = 13\n[initial_data]
+hole: device cpu with gpus	p_h2	[evolution]	[device]\nkind = "cpu"\ngpus = 2\n[evolution]
+hole: device cpu with block_points	p_h2	[evolution]	[device]\nkind = "cpu"\nblock_points = 16\n[evolution]
+hole: device cpu with memory budget	p_h2	[evolution]	[device]\nkind = "cpu"\nmemory_budget_gb = 0.001\n[evolution]
+star: gamma_th	p_star	[evolution]	[fluid]\ngamma_th = 1.8\n[evolution]
+star: xi without mhd	p_star	[evolution]	[fluid]\nxi = 6.0\n[evolution]
+star: w_max without mhd	p_star	[evolution]	[fluid]\nw_max = 5.0\n[evolution]
+star: p_limits without mhd	p_star	[evolution]	[fluid]\np_limits = false\n[evolution]
+star: a_outer without mhd	p_star	[evolution]	[fluid]\na_outer = "extrapolate"\n[evolution]
+star: b_max without mhd	p_star	[evolution]	[fluid]\nb_max = 1e-4\n[evolution]
+star: positivity	p_star	[evolution]	[fluid]\npositivity = true\n[evolution]
+star: excision_lapse	p_star	[evolution]	[fluid]\nexcision_lapse = 0.2\n[evolution]
+star: failed_recovery	p_star	[evolution]	[fluid.atmosphere]\nfailed_recovery = "atmosphere"\n[evolution]
+star: reset_below	p_star	[evolution]	[fluid.atmosphere]\nreset_below = 1e-6\n[evolution]
+star: cold_below	p_star	[evolution]	[fluid.atmosphere]\ncold_below = 1e-3\n[evolution]
+star: temperature_power	p_star	[evolution]	[fluid.atmosphere]\ntemperature_power = 1.0\n[evolution]
+star: rho_floor	p_star	[evolution]	[fluid.atmosphere]\nrho_floor = 1e-14\n[evolution]
+star: horizon puncture	p_star	t_end = 1.0	t_end = 1.0\n[[observe]]\nkind = "horizon"\nevery = 0.25\nr0 = 2.0\npuncture = 1
+star: horizon level	p_star	t_end = 1.0	t_end = 1.0\n[[observe]]\nkind = "horizon"\nevery = 0.25\nr0 = 2.0\nlevel = 1
+star: kappa2 with kappa1 0	p_star	t_end = 1.0	t_end = 1.0\ndamping = { kappa1 = 0.0, kappa2 = 0.5 }
+star: kappa1 0	p_star	t_end = 1.0	t_end = 1.0\ndamping = { kappa1 = 0.0 }
+star: follow	p_star	points = 25	points = 25\nfollow = "stars"
+star: chains	p_star	points = 25	points = 25\nchains = { from = 1 }
+star: solver n_a	p_star	kind = "tov"	kind = "tov"\nn_a = 20
+flat: [gauge] initial	p_flat	[evolution]	[gauge]\ninitial = "pre-collapsed"\n[evolution]
+flat: [fluid]	p_flat	[evolution]	[fluid]\nw_max = 5.0\n[evolution]
+cosmo: eta	p_cosmo	[evolution]	[gauge]\neta = 3.0\n[evolution]
+cosmo: lapse	p_cosmo	[evolution]	[gauge]\nlapse = "harmonic"\n[evolution]
+cosmo: kappa1	p_cosmo	t_end = 0.4	t_end = 0.4\ndamping = { kappa1 = 0.1 }
+cosmo: courant	p_cosmo	t_end = 0.4	t_end = 0.4\ncourant = 0.2
+cosmo: dissipation_shift_weight	p_cosmo	t_end = 0.4	t_end = 0.4\ndissipation_shift_weight = 0.5
+cosmo: levels	p_cosmo	points = 10	points = 10\nlevels = 2
+cosmo: ricci_gamma	p_cosmo	t_end = 0.4	t_end = 0.4\nricci_gamma = "from-metric"
+cosmo: impose	p_cosmo	t_end = 0.4	t_end = 0.4\nimpose_algebraic_constraints = true
+cosmo: dissipation_weight	p_cosmo	t_end = 0.4	t_end = 0.4\ndissipation_weight = "sqrt-chi"
+cosmo: [fluid] positivity	p_cosmo	[evolution]	[fluid]\npositivity = true\n[evolution]
+gh: keep_last	p_ghl		[checkpoint]\nkeep_last = true
+gh: [gauge]	p_ghl	[evolution]	[gauge]\neta = 1.0\n[evolution]
+gh: damping	p_ghl	t_end = 0.25	t_end = 0.25\ndamping = { kappa1 = 0.1 }
+gh: levels 1	p_ghl	points = 13	points = 13\ncentre = [0.3, 0.0, 0.0]
+gh: gpus	p_ghl		[device]\nkind = "cpu"\ngpus = 2

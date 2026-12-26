@@ -1,0 +1,6 @@
+Kerr-Schild hole, h = 0.5 M, plain, dissipation 0: largest rate of the frozen lapse / shift: inside the horizon 0.0e0 / 0.0e0, outside 0.0e0 / 0.0e0, outer band 2.1e-3 / 3.7e-3
+Kerr-Schild hole, h = 0.5 M, plain, dissipation 0.1: largest rate of the frozen lapse / shift: inside the horizon 4.7e-3 / 7.5e-3, outside 1.7e-4 / 9.1e-4, outer band 2.1e-3 / 3.7e-3
+Kerr-Schild hole, h = 0.5 M, plain, dissipation 0.5: largest rate of the frozen lapse / shift: inside the horizon 2.3e-2 / 3.8e-2, outside 8.5e-4 / 4.5e-3, outer band 2.1e-3 / 3.7e-3
+Kerr-Schild hole, h = 0.5 M, NewRad, power 1, dissipation 0: largest rate of the frozen lapse / shift: inside the horizon 0.0e0 / 0.0e0, outside 0.0e0 / 0.0e0, outer band 5.0e-4 / 8.5e-4
+Kerr-Schild hole, h = 0.5 M, NewRad, power 1, dissipation 0.1: largest rate of the frozen lapse / shift: inside the horizon 4.7e-3 / 7.5e-3, outside 1.7e-4 / 9.1e-4, outer band 5.0e-4 / 8.5e-4
+Kerr-Schild hole, h = 0.5 M, NewRad, power 1, dissipation 0.5: largest rate of the frozen lapse / shift: inside the horizon 2.3e-2 / 3.8e-2, outside 8.5e-4 / 4.5e-3, outer band 5.0e-4 / 8.5e-4

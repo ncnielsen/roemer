@@ -1,0 +1,4 @@
+RT, W = 1 + 0.1 P2 + 0.040 P3, m = 2: largest |Ricci| of my metric by differences 3.1e-9
+  shift 1, turn 0.1: l_max 10, radial 10, du 0.1: news error 3.60e-3 of 1.05e-1, strain error 5.26e-3 of 1.01e-1; |N + B| 1.4e-5; J on the sphere off the data by 1.1e-5 (|J| at the end 1.4e-7); 12 s
+  shift 1, turn 0.1: l_max 10, radial 10, du 0.05: news error 3.60e-3 of 1.05e-1, strain error 5.26e-3 of 1.01e-1; |N + B| 1.4e-5; J on the sphere off the data by 1.1e-5 (|J| at the end 1.4e-7); 17 s
+  shift 1, turn 0.1: l_max 14, radial 12, du 0.05: news error 6.32e-5 of 1.05e-1, strain error 1.20e-4 of 1.01e-1; |N + B| 3.3e-7; J on the sphere off the data by 1.6e-7 (|J| at the end 1.3e-9); 51 s

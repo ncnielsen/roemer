@@ -1,0 +1,28 @@
+# The set-up of check 9 without spin, cut down to two levels and t = 9.6, to see whether the zone alone moves the field on the horizon.
+format = 3
+[grid]
+spacing = 0.2
+points = 65
+levels = 2
+[initial_data]
+kind = "kerr_schild"
+mass = 1.0
+spin = 0.0
+[evolution]
+formulation = "sgb"
+t_end = 9.6
+dissipation = 0.5
+[evolution.sgb]
+lambda = 0.001
+a_tilde = 0.2
+a_hat = 0.4
+kappa = -1.0
+shift_term = true
+[excision]
+radius = 1.1
+switch_off = [1.5, 1.9]
+[device]
+kind = "cpu"
+[[observe]]
+kind = "horizon"
+every = 1.6

@@ -1,0 +1,2 @@
+    Finished `release` profile [optimized] target(s) in 0.40s
+  Executable unittests src/lib.rs (<SCRATCH>/target_ana_mut/release/build/numerical-relativity/454d04f35e286a35/out/numerical_relativity-454d04f35e286a35)

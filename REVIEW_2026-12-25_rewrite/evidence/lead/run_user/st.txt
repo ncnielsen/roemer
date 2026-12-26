@@ -1,0 +1,14 @@
+17863 openat(AT_FDCWD, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3
+17863 openat(AT_FDCWD, "/lib/x86_64-linux-gnu/libgcc_s.so.1", O_RDONLY|O_CLOEXEC) = 3
+17863 openat(AT_FDCWD, "/lib/x86_64-linux-gnu/libm.so.6", O_RDONLY|O_CLOEXEC) = 3
+17863 openat(AT_FDCWD, "/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3
+17863 openat(AT_FDCWD, "/proc/self/maps", O_RDONLY|O_CLOEXEC) = 3
+17863 openat(AT_FDCWD, "vac_small.toml", O_RDONLY|O_CLOEXEC) = 3
+17863 openat(AT_FDCWD, "ov/vac_small.h5", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory)
+17863 openat(AT_FDCWD, "ov/vac_small.h5.tmp", O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0666) = 3
+17863 rename("ov/vac_small.h5.tmp", "ov/vac_small.h5") = 0
+17863 unlink("ov/checkpoints/vac_small.ckpt") = -1 ENOENT (No such file or directory)
+17863 unlink("ov/checkpoints/vac_small.ckpt.prev") = -1 ENOENT (No such file or directory)
+17863 unlink("ov/checkpoints/vac_small.ckpt.tmp") = -1 ENOENT (No such file or directory)
+17864 +++ exited with 0 +++
+17863 +++ exited with 0 +++

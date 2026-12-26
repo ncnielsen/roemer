@@ -1,0 +1,8 @@
+name = "f3"
+commit = "none"
+requires = "cpu"
+build = ""
+command = "echo result > $JOB/out/r.txt"
+inputs = []
+priority = 0
+after = []

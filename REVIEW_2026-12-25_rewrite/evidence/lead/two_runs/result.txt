@@ -1,0 +1,16 @@
+== the same command twice, the file corrected in between
+first: exit code 0
+second: exit code 0
+first: == e: completed in 24 s, out/e.h5|
+second: == e: completed in 24 s, out/e.h5|
+out:
+checkpoints
+e.h5
+
+out/checkpoints:
+== a panic in the first of two files
+check of the first file: exit code 0
+queue: exit code 101
+thread 'main' (3611) panicked at solver/src/hydro/fluid3d.rs:957:9:
+a TOV star needs K > 0 and Gamma > 1 (K = inf, Gamma = 2)
+outputs: 

@@ -1,0 +1,9 @@
+== level 1 alone of the finite-difference solver, outer boundary at 80 (R1 binary; exact M_ADM 0.99570331, u carries 0.02970331)
+   h = 2.0000 (81^3): mass 0.991319, u carries 0.02532 (-14.8 %), 6 iterations, 5 s CPU
+   h = 1.6667 (97^3): mass 1.001437, u carries 0.03544 (+19.3 %), 6 iterations, 10 s CPU
+   h = 1.3333 (121^3): mass 0.991877, u carries 0.02588 (-12.9 %), 6 iterations, 22 s CPU
+   h = 1.0000 (161^3): mass 0.995183, u carries 0.02918 (-1.8 %), 7 iterations, 60 s CPU
+== the same grid through kind = "xcts" (n = 49, h = 2)
+   punctures: 0.991316
+   xcts: 0.991314 (9 s CPU)
+exit 0

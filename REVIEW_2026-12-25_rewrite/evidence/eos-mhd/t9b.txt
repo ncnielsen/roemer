@@ -1,0 +1,2 @@
+Brio-Wu (800 cells) at the contact x = 0.6022: p_tot 0.7681 (exact 0.7062), v^x 0.1896 (0.2555), B^y -0.2792 (-0.4285); rho left 0.8463 (0.7092), right 0.1685 (0.2695)
+wrong version 9: FAILED brio_wu_shock_tube_against_the_exact_solution 137.5 s

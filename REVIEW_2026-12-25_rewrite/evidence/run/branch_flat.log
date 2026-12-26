@@ -1,0 +1,20 @@
+same: ACCEPTED, against the straight run of the first file: equal
+comment: ACCEPTED, against the straight run of the first file: equal
+courant 0.125: ACCEPTED, against the straight run of the first file: constraints: 3 rows after t = 0.375 against 3
+courant 0.25 (the default) written out: ACCEPTED, against the straight run of the first file: equal
+points 15: refused: <SCRATCH>/areas/run/out/bra/stop/checkpoints/r.ckpt: cannot branch from this checkpoint: [grid] differs (points, chain_points, common_points); the state differs ([grid] points, [grid] chain_points, [g
+spacing 0.4: refused: <SCRATCH>/areas/run/out/bra/stop/checkpoints/r.ckpt: cannot branch from this checkpoint: [grid] differs (spacing); the state differs ([grid] spacing). Only the numerics may differ ([evolution] dissipa
+spacing 0.5000000000000001: refused: <SCRATCH>/areas/run/out/bra/stop/checkpoints/r.ckpt: cannot branch from this checkpoint: [grid] differs (spacing); the state differs ([grid] spacing). Only the numerics may differ ([evolution] dissipa
+t_end 2: ACCEPTED, against the straight run of the first file: constraints: 3 rows after t = 0.375 against 6
+t_end 0.5: ACCEPTED, against the straight run of the first file: constraints: 3 rows after t = 0.375 against 1
+t_end 0.25 (before the checkpoint): refused: configuration: t_end = 0.25 lies before the time t = 0.375 this run continues from: nothing to compute
+t_end 1.01: ACCEPTED, against the straight run of the first file: equal
+dissipation 0.2: ACCEPTED, against the straight run of the first file: equal
+ccz4: refused: <SCRATCH>/areas/run/out/bra/stop/checkpoints/r.ckpt: cannot branch from this checkpoint: [formulation] differs (scheme); the state differs ([formulation] scheme). Only the numerics may differ ([evolut
+gauge eta: ACCEPTED, against the straight run of the first file: equal
+every 0.25: ACCEPTED, against the straight run of the first file: constraints: 3 rows after t = 0.375 against 3
+observer added: refused: parse: [[observe 2]] adm: the sphere of radius 2 must lie 4 cells inside the coarsest level (half-width 3), at most at 1: nearer to its face there is no ∂γ, and it would be taken as zero
+observer removed: ACCEPTED, against the straight run of the first file: constraints missing
+levels 1 written out: ACCEPTED, against the straight run of the first file: equal
+keep_last: ACCEPTED, against the straight run of the first file: equal
+device gpu: refused: [device] kind = "gpu": this program has no GPU stepper (use roemer)

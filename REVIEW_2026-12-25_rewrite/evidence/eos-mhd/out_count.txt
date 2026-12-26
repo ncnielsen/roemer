@@ -1,0 +1,4 @@
+MC, HLLE: recovery: inversions of the table per cell 8.7; rates: evaluations 366624 today, 131424 with one state per side (58800 faces computed about; per active cell 26.5 and 9.5); results equal bit for bit: true
+     ms (median, least, largest): rates today 152 (151-244), one state per side 84 (82-122), recovery 83 (81-109); ratio of the rates (least to least) 0.542
+WENO-Z, HLLE, positivity: recovery: inversions of the table per cell 8.7; rates: evaluations 688824 today, 418824 with one state per side (67500 faces computed about; per active cell 49.8 and 30.3); results equal bit for bit: true
+     ms (median, least, largest): rates today 426 (298-498), one state per side 309 (197-397), recovery 134 (83-171); ratio of the rates (least to least) 0.661

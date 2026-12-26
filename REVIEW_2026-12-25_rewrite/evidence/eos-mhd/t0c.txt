@@ -1,0 +1,11 @@
+M1 exchange in a magnetised cell (b^2/2p = 10): min fluid tau / field tau 1.119e-7 before the step, 0.000e0 after; radiation energy 3.481e-12
+wrong version 0: ok     m1_exchange_leaves_the_magnetic_energy_alone 0.5 s
+leakage cooling in a magnetised cell (b^2/2p = 10): min fluid tau / field tau 1.119e-10 before the step, 3.762e-16 after
+wrong version 0: ok     leakage_cooling_leaves_the_magnetic_energy_alone 0.3 s
+magnetised covered cell made NaN: 4 recoveries reset in covered cells, the state after 3 steps equal to the clean run's bit for bit
+uncovered NaN: box (0, 0): con2prim (magnetised): the conserved variables or the field are not finite (D = NaN, tau = NaN, B = [0.0, 0.0, 0.0], sqrt(gamma) = 1), at (-1.650, 0.050, 0.050), lapse 1.0000
+wrong version 0: ok     a_failed_magnetised_recovery_in_a_covered_cell_is_reset_not_fatal 55.4 s
+magnetised: near the horizon 4 reset, beyond 1.2 R stops (box (0, 0): con2prim (magnetised): the conserved variables or the field are not finite (D = NaN, tau = NaN, B = [0.0, 0.0, 0.0], sqrt(gamma) = 1), at (0.850, 0.050, 0.050), lapse 1.0000); sqrt(gamma) above the threshold 4 reset, below it stops
+wrong version 0: ok     a_failed_magnetised_recovery_in_the_strong_field_is_reset_not_fatal 2.3 s
+64 magnetised cells, b^2/(2p) 0.76 .. 10.23: failed recoveries right after the exchange: none 0, M1 0, leakage 0 (largest change of tau over the fluid's tau: M1 3.99e-2, leakage 2.13e-4); 4 steps of each ran
+wrong version 0: ok     the_magnetised_recovery_after_the_neutrino_exchange_fails_no_more_often 0.3 s

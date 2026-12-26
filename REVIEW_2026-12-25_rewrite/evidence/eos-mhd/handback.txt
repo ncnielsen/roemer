@@ -1,0 +1,15 @@
+Report finished: <SCRATCH>/reviews/eos-mhd.md
+
+All findings also apply to origin/main: MAG-1 high; MAG-2, 4, 6, 7 medium; MAG-3 low. MAG-5 is withdrawn.
+
+**New: MAG-7 (RUN), missing from stage/02_findings.md.** Seven of nine deliberately wrong versions passed every field test I ran on them; my two checks catch five. I did not run the golden digests or the long star tests.
+
+**Please correct in stage/02_findings.md:**
+- MAG-1: "does not fall with the spacing" is not new; outer_boundary_tests.rs:68 says it.
+- MAG-2: 7.8e-17 is now 1.1e-16 (test point moved). Unconverged nodes in published tables: not shown.
+- MAG-4: the cap acting in merger outflows is likely, not measured.
+- MAG-6: 0.7 covers rates plus recovery, not a whole stage.
+
+stage/evidence/eos-mhd is older than areas/eos-mhd.
+
+Found right (RUN): point functions, fast speed, curved-metric rates, recovery. Kernels not read.

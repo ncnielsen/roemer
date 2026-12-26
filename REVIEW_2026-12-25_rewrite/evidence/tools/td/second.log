@@ -1,0 +1,40 @@
+== The computer, 25 December 2026 23:18
+ok      Ubuntu 24.04.5 LTS, kernel 6.18.44-fc-v5705, 4 threads
+ok      41 GB of disk free
+ok      results in <SCRATCH>/areas/tools/td/home/roemer-amd/9fbecf4d09-changed_emulated_none (from an earlier session)
+ok      15 GB of memory
+ok      cargo (stand-in)
+ok      cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+ok      commit 9fbecf4d09-changed
+
+== Build (the first time some minutes; 4 at a time)
+
+== Short tests (23)
+       gpu_wave_matches_cpu: no such test in this build
+       gpu_z4c_rhs_matches_cpu: no such test in this build
+       gpu_rk4_matches_cpu: no such test in this build
+       gpu_lsrk_matches_reference_and_rk4: no such test in this build
+       gpu_eos_values_match_cpu: no such test in this build
+       gpu_leakage_rates_match_cpu: no such test in this build
+       gpu_m1_functions_match_cpu: no such test in this build
+       gh1_gauge_wave_channel_bit_for_bit: no such test in this build
+       sr1_tree_bit_for_bit: no such test in this build
+       gpu_complex_scalar_rhs_matches_cpu: no such test in this build
+       gpu_proca_rhs_matches_cpu: no such test in this build
+       gpu_poisson_matches_cpu: no such test in this build
+       gpu_linear_matches_cpu: no such test in this build
+       gpu_tree_matches_cpu: no such test in this build
+       gpu_fluid_z4c_matches_cpu: no such test in this build
+       gpu_refined_tov_matches_cpu: no such test in this build
+       gpu_magnetised_tov_matches_cpu: no such test in this build
+       gpu_m1_one_level_matches_cpu: no such test in this build
+       gf32_cosmology_equals_processor: no such test in this build
+       gpu_ram_expansion_matches_without: no such test in this build
+       gpu_z4c_rhs_throughput: no such test in this build
+       bl_single: no such test in this build
+       refined_tov: no such test in this build
+
+== Every test (1, those above included)
+
+1 passed, 0 failed, 0 not run for lack of memory, 0 without a result yet.
+Summary: <SCRATCH>/areas/tools/td/home/roemer-amd/9fbecf4d09-changed_emulated_none/summary_20261225_231854.md

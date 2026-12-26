@@ -1,0 +1,27 @@
+format = 3
+[grid]
+spacing = 0.4
+points = 33
+levels = 1
+boundary = "fixed"
+[initial_data]
+kind = "kerr_schild"
+mass = 1.0
+spin = 0.0
+[evolution]
+formulation = "gh"
+t_end = 15.0
+courant = 0.25
+dissipation = 0.1
+[evolution.gh]
+gamma0 = 1.0
+[excision]
+radius = 1.5
+[device]
+kind = "cpu"
+[[observe]]
+kind = "constraints"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 5.0

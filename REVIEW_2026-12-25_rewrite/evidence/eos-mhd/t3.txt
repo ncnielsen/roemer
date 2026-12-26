@@ -1,0 +1,3 @@
+magnetised TOV: A_b = 4.3898e0, max b^2/(2p) = 1.00e-3, max |B| = 6.724e-4 (5.62e16 G), E_mag = 3.9973e-5
+to t = 5: max |rho_c/rho_c(0) - 1| = 1.168e-3, rest mass -3.61e-6, E_mag 0.9814 of the initial, max|div B| 1.3e-18 (L2 2.5e-18), worst relative to |B|/h 2.7e-16
+wrong version 3: ok     a_magnetised_tov_star_stays_in_equilibrium 115.5 s

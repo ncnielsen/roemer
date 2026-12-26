@@ -1,0 +1,3 @@
+star33: add 3255 multiply 2791 fused 0 divide 269 compare 72 loads 1732 stores 66 | double instructions 8270
+star22: add 2991 multiply 2615 fused 0 divide 269 compare 72 loads 1501 stores 44 | double instructions 7830
+values of the 22 evolved fields that differ: 0

@@ -1,0 +1,6 @@
+cd p4_band && ./probe4m mode=minus spin=0.7 t=100 n=33 h=0.4 every=5 > m_0.7.log
+cd p4_band && ./probe4m mode=minus spin=0.0 t=100 n=33 h=0.4 every=5 > m_0.0.log
+cd p3_cosmo && ./probe3 sigw 32 10 1e-4 > sigw32.txt
+cd p6_parse && ./p6guide name=radiative boundary=radiative > guide_radiative.txt
+cd p6_parse && ./p6guide name=fixed boundary=fixed > guide_fixed.txt
+cd p6_parse && ./p6guide name=moves velocity=0.3 position=0.8 points=29 follow=false from_horizon=false t=8.0 > guide_moves.txt

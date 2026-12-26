@@ -1,0 +1,12 @@
+== roemer check says about the data:
+   | 7 level(s) of 81³, spacing 2.0000 … 0.0312, half-width 80.000 … 1.250, 2.673 M points, about 4.23 GB; levels 5.. one box of 45³ per puncture; t_end 250, dt 0.5; observers: track, horizon, horizon, waves, constraints
+   runner::build, finite differences: 23 s CPU
+   spectral data on levels 1 to 4: 12 s CPU
+== constraint around the edge of each finer box after restriction (as in the first step): max |H|, sum |H| h^3, mass (1/16 pi) sum H psi^5 h^3
+   level 3 (h = 0.5) at the edge of level 4 (|x| = 8.50), finite differences: max |H| 2.29e-4, sum 1.04e-1, mass -5.02e-4; farther out +2.7e-7
+   level 3 (h = 0.5) at the edge of level 4 (|x| = 8.50), spectral          : max |H| 4.50e-5, sum 7.86e-4, mass +3.82e-6; farther out +2.6e-7
+   level 2 (h = 1) at the edge of level 3 (|x| = 17.00), finite differences: max |H| 6.93e-6, sum 2.95e-2, mass +1.28e-4; farther out +1.4e-7
+   level 2 (h = 1) at the edge of level 3 (|x| = 17.00), spectral          : max |H| 4.44e-7, sum 2.79e-4, mass +9.27e-7; farther out +1.3e-7
+   level 1 (h = 2) at the edge of level 2 (|x| = 34.00), finite differences: max |H| 2.26e-5, sum 9.45e-1, mass -3.87e-3; farther out +8.5e-8
+   level 1 (h = 2) at the edge of level 2 (|x| = 34.00), spectral          : max |H| 2.35e-8, sum 2.54e-4, mass +5.43e-7; farther out +8.6e-8
+exit 0

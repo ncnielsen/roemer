@@ -1,0 +1,8 @@
+name = "slow"
+commit = "ac0f3d314b3c18add519ebd38437b80dddd8ffaa"
+requires = "cpu"
+build = "cargo build --release -p roemer"
+command = "sleep 6; $CARGO_TARGET_DIR/release/roemer"
+inputs = []
+priority = 0
+after = []

@@ -1,0 +1,33 @@
+2a   inside  M_H/M of the final hole: 0.95128 (mark 0.95091 .. 0.95231) 
+2b   inside  spin chi: 0.687511 (mark 0.679566 .. 0.693294) 
+3a   inside  time of the maximum of |r psi4_22| at r = 30 (M): 200.709 (mark 200.64 .. 201.48) off by -0.35 M; the paper's error bar of its limit is 0.2 M
+3a'  reported the same, M/32, M/38, BSSN 1.5x: [200.72, 200.33, 199.6]
+3b   inside  J of the final hole: 0.634657 (mark 0.62766 .. 0.64034) 
+4a   inside  shell velocity over the exact one: 0.999925 (mark 0.999 .. 1.001) 0.71394 against 0.71399, 53 zones
+4a'  inside  pressure of the constant state over the exact one: 1.00048 (mark 0.999 .. 1.001) 
+4b   inside  largest density of the shell over the exact one: 1.00677 (mark 0.95 .. 1.05) 
+4c   inside  zones at the contact (10-90 % of the exact jump): 7 (mark 0 .. 14) 
+4'   reported peak velocity over the exact one: 1.00707
+5a   OUTSIDE largest |rho_c/rho_c(0) - 1| to t = 20, h = 0.25: 0.01822 (mark 0 .. 0.0041) 
+5b   OUTSIDE largest deviation to 4.9 ms, h = 0.375: 0.0952805 (mark 0 .. 0.03) 
+5c   OUTSIDE secular drift, 3.5-4.9 ms, h = 0.375: 0.0210576 (mark 0 .. 0.0077) 
+5'   reported largest deviation and drift: h = 0.5 (Z4c), 0.5 (CCZ4): [(0.14599373207421884, 0.06713059584165941), (0.12202356411640636, 0.067536024055246)]
+5''  reported with the spacetime fixed, largest deviation to 0.0985 ms / to the end: h = 0.5, 0.375, 0.25: [[0.00219, 0.04105], [0.0014, 0.03234], [0.00074, 0.01158]]
+6a1  inside  interval between maxima 1 and 2 (ms): 0.821794 (mark 0.8044 .. 0.8744) 
+6a2  OUTSIDE interval between maxima 2 and 3 (ms): 0.659499 (mark 0.72585 .. 0.79585) 
+6a3  OUTSIDE interval between maxima 3 and 4 (ms): 0.662382 (mark 0.7132 .. 0.7832) 
+6b1  OUTSIDE height of maximum 1: 0.32483 (mark 0.39065 .. 0.45065) 
+6b2  OUTSIDE height of maximum 2: 0.196975 (mark 0.2824 .. 0.3424) 
+6b3  OUTSIDE height of maximum 3: 0.169323 (mark 0.226 .. 0.286) 
+6b4  OUTSIDE height of maximum 4: 0.156764 (mark 0.2028 .. 0.2628) 
+     horizon t, M_irr, rest mass outside: [(55.0, 1.2587, 0.37809), (56.0, 1.36121, 0.186225), (57.0, 1.40916, 0.097289), (58.0, 1.43461, 0.037935), (59.0, 1.4476, 0.017028), (60.0, 1.45388, 0.005171), (61.0, 1.45605, 0.001333), (62.0, 1.45651, 0.000412)]
+6c   inside  M_irr over the star's mass, the output farthest from 1: 1.00615 (mark 0.983 .. 1.017) 3 outputs
+6d   inside  rest-mass change until the horizon (t = 55): 1.13332e-05 (mark 0 .. 0.0005) 
+7a   OUTSIDE merger time at N = 128 (ms): 7.92247 (mark 7.71 .. 7.89) 
+7a'  reported N = 64, 96, 128 (ms): [8.014, 8.077, 7.922]
+7b   OUTSIDE frequency at the merger, N = 64 (Hz): 1309.29 (mark 1320 .. 1360) 
+7b'  reported N = 64, 96, 128 (Hz): [1309, 1311, 1338]
+7c n64 inside  peak R|h22|/M: 0.230149 (mark 0.221 .. 0.236) 
+7c n96 inside  peak R|h22|/M: 0.230553 (mark 0.221 .. 0.236) 
+7c n128 inside  peak R|h22|/M: 0.233396 (mark 0.221 .. 0.236) 
+7d   OUTSIDE change of the merger time, 96 to 128 over 64 to 96 (between 0 and 1: monotonic and shrinking): -2.44949 (mark 0 .. 1) 

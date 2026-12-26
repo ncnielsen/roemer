@@ -1,0 +1,17 @@
+sc   Theta: sign of Z^i(alpha d_i chi - chi d_i alpha)       NOT CAUGHT, all tests pass
+sc   Theta: K Theta term dropped                             NOT CAUGHT, all tests pass
+sc   K: K Theta coefficient -2 -> -1                         NOT CAUGHT, all tests pass
+sc   K: Z.dchi term dropped                                  NOT CAUGHT, all tests pass
+sc   A_ij: sign of Z_(i d_j) chi                             NOT CAUGHT, all tests pass
+sc   A_ij: K - 2 Theta -> K                                  NOT CAUGHT, all tests pass
+sc   Ricci: evolved Gamma -> metric Gamma                    NOT CAUGHT, all tests pass
+sc   Gamma: sign of Theta d alpha                            NOT CAUGHT, all tests pass
+sc   Gamma: 2/3 K Z -> 1/3 K Z                               NOT CAUGHT, all tests pass
+sc   Gamma: shift terms with metric Gamma (kappa_3 = 0)      NOT CAUGHT, all tests pass
+sc   CONTROL Gamma: damping halved                           caught by ccz4_damps_the_z4_constraints_at_the_z4_rates, damping_divided_by_the_lapse_is_the_damping_with_kappa1_over_alpha
+sc   CONTROL A_ij: sign of the 2 A A term                    caught by schemes_agree_where_the_z4_constraints_hold
+z4c  Gamma: sign of d_i Theta                                NOT CAUGHT, all tests pass
+z4c  Theta: 2/3 K^2 with Khat only                           NOT CAUGHT, all tests pass
+z4c  Khat: damping sign of kappa_2                           NOT CAUGHT, all tests pass
+z4c  Gamma: damping factor 2 -> 1                            NOT CAUGHT, all tests pass
+z4c  chi: K -> Khat                                          NOT CAUGHT, all tests pass

@@ -1,0 +1,21 @@
+# A star at rest with a table whose specific energy is lowered by 0.0012 (binding energy of nuclei).
+format = 3
+[grid]
+spacing = 1.0
+points = 41
+levels = 2
+[initial_data]
+kind = "tov"
+rho_c = 1.28e-3
+[fluid.eos]
+kind = "tabulated"
+table = "table_0.0012.h5"
+cold_temperature = 0.01
+atm_temperature = 0.01
+[fluid.atmosphere]
+failed_recovery = "keep_density"
+[evolution]
+t_end = 5.0
+[[observe]]
+kind = "fluid"
+every = 0.25

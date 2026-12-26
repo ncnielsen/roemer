@@ -1,0 +1,11 @@
+[package]
+name = "probe-kernels-onesimd"
+version = "0.0.0"
+edition = "2024"
+publish = false
+[profile.release]
+lto = false
+codegen-units = 16
+opt-level = 3
+debug = 1
+[workspace]

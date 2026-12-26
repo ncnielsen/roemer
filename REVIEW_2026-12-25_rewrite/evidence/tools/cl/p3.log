@@ -1,0 +1,77 @@
+##### 10 check a finished duplicate again
+$ roemer cluster add spec/ten.toml
+queued n (commit none, requires cpu)
+queued n.verify (a duplicate of n on another worker)
+   exit 0
+$ roemer cluster run 1
+n → a
+n.verify → b
+n: done on a (exit 0)
+n.verify: done on b (exit 0)
+n: identical (a vs b); report in <SCRATCH>/areas/tools/cl/state-ten/jobs/n/verify.txt
+   exit 0
+-- one number of the duplicate's file on worker b is changed (a fault of that machine); then the documented 'checks again':
+column H_rms 0.0 -> +1e-3
+$ roemer cluster retry n.verify
+n.verify queued again
+   exit 0
+$ roemer cluster run 1
+n.verify → b
+n.verify: done on b (exit 0)
+n: differs (a vs b); report in <SCRATCH>/areas/tools/cl/state-ten/jobs/n/verify.txt
+   exit 0
+== flat: home/.tls-b/jobs/n.verify/out/flat.h5 completed to t = 0.25 with this run file: skipped (roemer run --rerun computes it again)
+verdict: differs (on one platform the results must be computationally equivalent (identical to the last bit))
+job:       n on a (linux), exit 0
+duplicate: n.verify on b (linux), exit 0
+out/flat.h5 constraints: 3 rows, differing values: 1; first at row 3 (t = 0.25), column H_rms: 0e0 vs 1e-3; max |diff| 1e-3, relative to the column 1e0 at row 3 (t = 0.25), column H_rms
+##### 11 the same job name again with a program of another commit
+roemer 0.15.0 (git commit bbbbbbbbbbbb)
+$ roemer cluster add spec/ten.toml
+queued n (commit none, requires cpu)
+   exit 0
+$ roemer cluster run 1
+n → a
+n: done on a (exit 0)
+   exit 0
+== flat: home/.tls-a/jobs/n/out/flat.h5 completed to t = 0.25 with this run file: skipped (roemer run --rerun computes it again)
+commit in the collected output: b'da0f3d72b4c7'
+##### 12 the guide's own example job, with a small crate named roemer that has the project's build.rs
+$ roemer cluster add ../spec/g.toml
+queued guide (commit ac0f3d314b, requires cpu)
+   exit 0
+$ roemer cluster run 1
+guide → a
+guide: failed on a (exit 127)
+   exit 0
+<SCRATCH>/areas/tools/cl/home/.tls-c/jobs/guide/cmd.sh: line 1: ./target/release/roemer: No such file or directory
+##### 13 two commits on one worker with two slots
+$ roemer cluster add ../spec/s.toml
+queued slow (commit ac0f3d314b, requires cpu)
+   exit 0
+$ roemer cluster add ../spec/f.toml
+queued fast (commit c9414b6354, requires cpu)
+   exit 0
+$ roemer cluster run 1
+slow → a
+fast → a
+fast: done on a (exit 0)
+slow: done on a (exit 0)
+   exit 0
+slow (commit ac0f3d314b3c) ran: program two, label unknown
+fast (commit c9414b635477) ran: program two, label unknown
+##### 14 the worker's home is itself a git repository (dotfiles)
+commit of the home folder: 703e9bc6af81
+$ roemer cluster add ../spec/t.toml
+queued third (commit c9414b6354, requires cpu)
+   exit 0
+$ roemer cluster run 1
+third → a
+third: done on a (exit 0)
+   exit 0
+program two, label 703e9bc6af81
+##### 15 a source changed without git add
+program two, label c9414b635477
+program three, label c9414b635477
+ M roemer/src/main.rs
+program three, label c9414b635477

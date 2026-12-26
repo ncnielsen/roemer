@@ -1,0 +1,7 @@
+even.h5: series waves, radii [100.0], l ≤ 2, 8001 samples every 0.1, mass 1, ω₀ = 0.0500
+  angular vectors of Ψ₄: orthonormal
+  r = 100: E_rad = 2.100607e-1, J_z,rad = 4.250469e0
+  at infinity from r = 100 (formula, order 1 | 2): E_rad = 2.104853e-1 | 2.061822e-1, J_z,rad = 4.262641e0 | 4.173810e0
+  (extrapolation needs more than 2 radii)
+  note: the (2,2) mode at r = 100 ends at 100 % of its largest value: the time integrals take the series as periodic, which puts an error into the energy and the strain
+roemer waves: even.csv is not written: it holds the waves extrapolated by a polynomial of order 2, which needs more than 2 radii with retarded times in common; --method formula needs one radius

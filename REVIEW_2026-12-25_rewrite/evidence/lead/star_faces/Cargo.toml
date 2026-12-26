@@ -1,0 +1,18 @@
+[package]
+name = "star_faces"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+numerical-relativity = { path = "../../hydro/open", features = ["internals"] }
+rayon = "1"
+toml = "0.8"
+
+[profile.release]
+lto = false
+codegen-units = 16
+opt-level = 3
+debug = 1
+
+[workspace]

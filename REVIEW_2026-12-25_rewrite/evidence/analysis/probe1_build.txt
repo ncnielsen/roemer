@@ -1,0 +1,2 @@
+   Compiling probe-ana-1 v0.0.0 (<SCRATCH>/areas/analysis/probe1)
+    Finished `release` profile [optimized + debuginfo] target(s) in 4.41s

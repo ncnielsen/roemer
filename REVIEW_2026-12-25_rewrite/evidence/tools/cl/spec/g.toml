@@ -1,0 +1,6 @@
+name = "guide"
+commit = "HEAD"
+requires = "cpu"
+build = "cargo build --release -p roemer"
+command = "./target/release/roemer run"
+

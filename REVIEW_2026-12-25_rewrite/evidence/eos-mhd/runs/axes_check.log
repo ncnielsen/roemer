@@ -1,0 +1,6 @@
+axes_in_the_other_order: format 3: 1 level(s) of 25³, spacing 1.0000 … 1.0000, half-width 12.000 … 12.000, 0.016 M points, about 0.02 GB; fluid on every box (cell-centred, refluxing at the level interfaces, coupled to Z4c): about 0.02 GB more; equation of state: tabulated: <SCRATCH>/areas/eos-mhd/tables/axes_reversed.h5 (61 x 41 x 13 nodes; rho 6.176e3 to 6.176e15 g/cm^3, T 1.000e-3 to 1.000e2 MeV, Ye 0.01 to 0.6); cold slice at T = 0.010000000000000004 MeV in beta-equilibrium; atmosphere T = 0.01 MeV, Ye beta-equilibrium; t_end 10, dt 0.25; observers: fluid
+
+real	1m55.125s
+user	0m52.712s
+sys	0m0.384s
+exit 124

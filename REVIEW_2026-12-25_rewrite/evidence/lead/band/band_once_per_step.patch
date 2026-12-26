@@ -1,0 +1,211 @@
+--- a/gpu/src/refine.cu
++++ b/gpu/src/refine.cu
+@@ -61,6 +61,33 @@
+     child[(long)f * npc + p] = rf_band_value(old, nw, older, has_older, w_older, w_old, w_new, fo, np, np, bx, wx, by, wy, bz, wz);
+ }
+ 
++// The band in two parts. rf_edge: one state of the parent interpolated to the band's points, once per step of the parent (value k of field f
++// at f*points + k). rf_edge_combine: the band's values at a time of the child, from the three interpolated states and the time weights, with the
++// operations of rf_band_value in their order.
++extern "C" __global__ void rf_edge(double* __restrict__ edge, int nc, int nf, int band, const double* __restrict__ parent, int np,
++                                   const int* __restrict__ base, const double* __restrict__ wt) {
++    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
++    long points = band_count(nc, nc, nc, band);
++    if (t >= points * nf) return;
++    int c[3];
++    band_point(t % points, nc, nc, nc, band, c);
++    long fo = (t / points) * ((long)np * np * np);
++    edge[t] = rf_interp(parent, fo, np, np, base[c[0]], wt + (long)c[0] * 4, base[nc + c[1]], wt + (long)(nc + c[1]) * 4,
++                        base[2 * nc + c[2]], wt + (long)(2 * nc + c[2]) * 4);
++}
++extern "C" __global__ void rf_edge_combine(double* __restrict__ child, int nc, int nf, int band, const double* __restrict__ e_older,
++                                           const double* __restrict__ e_old, const double* __restrict__ e_new, int has_older,
++                                           double w_older, double w_old, double w_new) {
++    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
++    long points = band_count(nc, nc, nc, band);
++    if (t >= points * nf) return;
++    int c[3];
++    band_point(t % points, nc, nc, nc, band, c);
++    double v = w_old * e_old[t] + w_new * e_new[t];
++    if (has_older) v += w_older * e_older[t];
++    child[(t / points) * ((long)nc * nc * nc) + ((long)c[0] * nc + c[1]) * nc + c[2]] = v;
++}
++
+ // Refined::restrict: the child's values at even indices lo ≤ c < nc − lo copied to the coincident parent
+ // points (parent index off[a] + c/2).
+ extern "C" __global__ void rf_restrict(double* __restrict__ parent, const double* __restrict__ child, int np, int nc, int nf,
+--- a/gpu/src/refine_tree.rs
++++ b/gpu/src/refine_tree.rs
+@@ -57,6 +57,9 @@
+     /// The parent's state at the previous parent time (sized as the parent), and whether there is one.
+     older: Option<CudaSlice<f64>>,
+     has_older: bool,
++    /// The parent's states (older, before, after its step) at the band's points, and whether the first one holds `older`.
++    edge: [Option<CudaSlice<f64>>; 3],
++    edge_older: bool,
+     /// Interpolation stencils of the band in the parent (base and weights per axis).
+     stencil: Option<(CudaSlice<i32>, CudaSlice<f64>)>,
+     origin: [f64; 3],
+@@ -67,7 +70,10 @@
+ pub struct GpuRefinedTree {
+     levels: Vec<Vec<GBox>>,
+     pub t: f64,
++    #[allow(dead_code)]
+     f_fill: CudaFunction,
++    f_edge: CudaFunction,
++    f_combine: CudaFunction,
+     f_restrict: CudaFunction,
+     f_shift: CudaFunction,
+     /// Whole-state transfers so far: (downloads, uploads), for tests and profiles.
+@@ -99,7 +105,7 @@
+         one_matter(r, matter)?;
+         let mut z0 = GpuZ4c::for_grid_with(g0, Storage::Rk4, matter)?;
+         z0.set_radpower(g0.radpower())?;
+-        let k = z0.gpu.load(REFINE_SRC, &["rf_fill_band", "rf_restrict", "rf_shift"])?;
++        let k = z0.gpu.load(REFINE_SRC, &["rf_fill_band", "rf_restrict", "rf_shift", "rf_edge", "rf_edge_combine"])?;
+         let b0 = Self::gbox(z0, None, [0.0; 3], 0)?;
+         let mut me = Self {
+             levels: vec![vec![b0]],
+@@ -107,6 +113,8 @@
+             f_fill: k[0].clone(),
+             f_restrict: k[1].clone(),
+             f_shift: k[2].clone(),
++            f_edge: k[3].clone(),
++            f_combine: k[4].clone(),
+             transfers: std::cell::Cell::new((0, 0)),
+         };
+         me.upload_from(r)?;
+@@ -124,6 +132,14 @@
+                 None => None,
+             },
+             has_older: false,
++            edge: match parent_size {
++                Some(_) => {
++                    let values = z.nf * band_points([z.n; 3], BAND);
++                    [Some(s.alloc_zeros::<f64>(values).map_err(err)?), Some(s.alloc_zeros::<f64>(values).map_err(err)?), Some(s.alloc_zeros::<f64>(values).map_err(err)?)]
++                }
++                None => [None, None, None],
++            },
++            edge_older: false,
+             stencil: None,
+             origin,
+             parent,
+@@ -173,6 +189,7 @@
+                 b.origin = node.origin;
+                 b.parent = node.parent;
+                 b.has_older = false;
++                b.edge_older = false;
+                 if let Some(o) = r.older(l, i) {
+                     let nf = b.z.nf;
+                     s.memcpy_htod(&to_field_major(o, nf), b.older.as_mut().unwrap()).map_err(err)?;
+@@ -205,6 +222,7 @@
+         };
+         let st = band_stencil(&self.levels[l][i].z.gpu.stream, n, h, origin, pn, ph, po, all).map_err(|e| format!("level {l} box {i}: {e}"))?;
+         self.levels[l][i].stencil = Some(st);
++        self.levels[l][i].edge_older = false;
+         Ok(())
+     }
+ 
+@@ -303,13 +321,47 @@
+         b.z.nf * b.z.n * b.z.n * b.z.n
+     }
+ 
+-    /// `Refined::fill_band` of box (l, i) from its parent's old/new (and older) states at fraction s.
+-    fn fill(&mut self, l: usize, i: usize, s: f64) -> Result<(), String> {
++    /// The parent's states before and after its step (and the older one, unless it is there from the last step) at the band's points of box (l, i):
++    /// once per step of the parent, before the box's own two steps.
++    fn edges(&mut self, l: usize, i: usize) -> Result<(), String> {
+         let (lo, hi) = self.levels.split_at_mut(l);
+         let c = &mut hi[0][i];
+         let p = &lo[l - 1][c.parent];
+-        let older = (c.older.as_ref().unwrap(), c.has_older);
+-        fill_band(&self.f_fill, &mut c.z, &p.old, &p.new, older, p.z.n, c.stencil.as_ref().unwrap(), s)
++        let s = c.z.gpu.stream.clone();
++        let (nc, nf, band, np) = (c.z.n as i32, c.z.nf as i32, BAND as i32, p.z.n as i32);
++        let values = c.z.nf * band_points([c.z.n; 3], BAND);
++        let (base, wt) = c.stencil.as_ref().unwrap();
++        let [e_older, e_old, e_new] = &mut c.edge;
++        let one = |edge: &mut Option<CudaSlice<f64>>, state: &CudaSlice<f64>| {
++            let mut k = s.launch_builder(&self.f_edge);
++            k.arg(edge.as_mut().unwrap()).arg(&nc).arg(&nf).arg(&band).arg(state).arg(&np).arg(base).arg(wt);
++            unsafe { k.launch(blocks(values)) }.map(|_| ()).map_err(err)
++        };
++        if c.has_older && !c.edge_older {
++            one(e_older, c.older.as_ref().unwrap())?;
++        }
++        one(e_old, &p.old)?;
++        one(e_new, &p.new)
++    }
++
++    /// After the box's two steps: what was the state before is the older one of the next step.
++    fn edges_done(c: &mut GBox) {
++        let [e_older, e_old, _] = &mut c.edge;
++        std::mem::swap(e_older, e_old);
++        c.edge_older = true;
++    }
++
++    /// `Refined::fill_band` of box (l, i) from its parent's old/new (and older) states at fraction s ([`Self::edges`] has them at the band's points).
++    fn fill(&mut self, l: usize, i: usize, s: f64) -> Result<(), String> {
++        let c = &mut self.levels[l][i];
++        let (w_older, w_old, w_new) = band_weights(c.has_older, s);
++        let (nc, nf, band, has) = (c.z.n as i32, c.z.nf as i32, BAND as i32, c.has_older as i32);
++        let values = c.z.nf * band_points([c.z.n; 3], BAND);
++        let [e_older, e_old, e_new] = &c.edge;
++        let mut k = c.z.gpu.stream.launch_builder(&self.f_combine);
++        k.arg(&mut c.z.u).arg(&nc).arg(&nf).arg(&band).arg(e_older.as_ref().unwrap()).arg(e_old.as_ref().unwrap()).arg(e_new.as_ref().unwrap()).arg(&has);
++        k.arg(&w_older).arg(&w_old).arg(&w_new);
++        unsafe { k.launch(blocks(values)) }.map(|_| ()).map_err(err)
+     }
+ 
+     /// `RefinedTree::rk4_box`: one RK4 step of box (l, i), its band refilled at every stage when l > 0.
+@@ -351,6 +403,7 @@
+             s.memcpy_dtod(&b.z.u, &mut b.new).map_err(err)?;
+         }
+         for c in kids {
++            self.edges(l + 1, c).map_err(|e| format!("edges of box ({}, {c}): {e}", l + 1))?;
+             for half in 0..2 {
+                 self.advance(l + 1, c, 0.5 * dt, params, eps_ko, 0.5 * half as f64, 0.5)?;
+             }
+@@ -358,6 +411,7 @@
+             let (p, ch) = (&lo[l][i], &mut hi[0][c]);
+             s.memcpy_dtod(&p.old, ch.older.as_mut().unwrap()).map_err(|e| format!("older of box ({}, {c}): {e:?}", l + 1))?;
+             ch.has_older = true;
++            Self::edges_done(ch);
+             self.restrict(l, i, c).map_err(|e| format!("restrict ({}, {c}) into ({l}, {i}): {e}", l + 1))?;
+         }
+         Ok(())
+@@ -431,13 +485,15 @@
+ pub(crate) fn fill_band(f: &CudaFunction, child: &mut GpuZ4c, old: &CudaSlice<f64>, new: &CudaSlice<f64>, older: (&CudaSlice<f64>, bool), np: usize, stencil: &(CudaSlice<i32>, CudaSlice<f64>), s: f64) -> Result<(), String> {
+     let (older, has) = older;
+     let (w_older, w_old, w_new) = band_weights(has, s);
+-    let (nc, nf, band, np, has_i) = (child.n as i32, child.nf as i32, BAND as i32, np as i32, has as i32);
++    // (only a star's tree calls this: its stress-energy, the fields after the first 22, is written at every point before anybody reads it)
++    let fields = child.nf.min(numerical_relativity::spacetime::z4c::Z4C_FIELDS);
++    let (nc, nf, band, np, has_i) = (child.n as i32, fields as i32, BAND as i32, np as i32, has as i32);
+     let (base, wt) = stencil;
+     let points = band_points([child.n; 3], BAND);
+     let mut k = child.gpu.stream.launch_builder(f);
+     k.arg(&mut child.u).arg(&nc).arg(&nf).arg(&band).arg(old).arg(new).arg(older).arg(&has_i).arg(&np);
+     k.arg(&w_older).arg(&w_old).arg(&w_new).arg(base).arg(wt);
+-    unsafe { k.launch(blocks(child.nf * points)) }.map(|_| ()).map_err(err)
++    unsafe { k.launch(blocks(fields * points)) }.map(|_| ()).map_err(err)
+ }
+ 
+ /// The first child index restricted (even, as `Refined::restrict` has it).
+--- a/gpu/src/refine_tree/parts.rs
++++ b/gpu/src/refine_tree/parts.rs
+@@ -32,12 +32,14 @@
+     let after = |b: &mut GBox| s.memcpy_dtod(&b.z.u, &mut b.new).map_err(err);
+     clock.time(l, COPIES, t, |t| after(&mut t.levels[l][i]), done)?;
+     for c in children {
++        clock.time(l + 1, "band from the parent", t, |t| t.edges(l + 1, c), done)?;
+         for half in 0..2 {
+             advance(t, clock, (l + 1, c), 0.5 * dt, (p, eps_ko), 0.5 * half as f64, 0.5)?;
+         }
+         let history = |t: &mut GpuRefinedTree| {
+             let (up, here) = t.levels.split_at_mut(l + 1);
+             here[0][c].has_older = true;
++            GpuRefinedTree::edges_done(&mut here[0][c]);
+             s.memcpy_dtod(&up[l][i].old, here[0][c].older.as_mut().unwrap()).map_err(err)
+         };
+         clock.time(l + 1, COPIES, t, history, done)?;

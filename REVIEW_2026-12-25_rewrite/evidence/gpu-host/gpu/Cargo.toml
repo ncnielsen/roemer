@@ -1,0 +1,22 @@
+[package]
+name = "numerical-relativity-gpu"
+version = "0.15.0"
+edition = "2024"
+publish = false
+description = "GPU backend (CUDA and HIP) for Roemer, the numerical-relativity software: Z4c, mesh refinement and fluids on NVIDIA and AMD cards, with RAM expansion for grids larger than the card's memory, computationally equivalent to the CPU code (identical to the last bit)"
+# these tests read files of the core crate's tests, which are not beside it when published
+
+[dependencies]
+rayon = "1"
+numerical-relativity = { path = "<REPO>/solver", version = "0.15.0", features = ["internals"] }
+cudarc = { version = "0.19", default-features = false, features = ["std", "cuda-12040", "driver", "nvrtc", "dynamic-loading"] }
+libloading = { version = "0.8", optional = true }
+
+
+[features]
+# as the core crate's: the modules and items that carry no promise
+internals = []
+# AMD GPUs through HIP (ROCm) instead of CUDA: `--features hip` (roadmap 3x)
+hip = ["dep:libloading"]
+# the kernels compiled as C++ and run on the processor, to check them without a GPU (development only)
+emulate = ["dep:libloading"]

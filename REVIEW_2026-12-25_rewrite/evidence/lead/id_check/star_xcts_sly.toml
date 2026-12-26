@@ -1,0 +1,12 @@
+format = 3
+[grid]
+spacing = 0.5
+points = 33
+[initial_data]
+kind = "xcts"
+[initial_data.star]
+rho_c = 1.45e-3
+[fluid]
+eos = "sly"
+[evolution]
+t_end = 0.125

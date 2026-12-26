@@ -1,0 +1,6 @@
+binary <SCRATCH>/areas/hydro/
+HYD_MUT=0: exit 126 
+HYD_MUT=1: exit 126 
+HYD_MUT=2: exit 126 
+HYD_MUT=3: exit 126 
+done

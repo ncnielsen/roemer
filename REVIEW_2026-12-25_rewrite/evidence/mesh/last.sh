@@ -1,0 +1,1 @@
+cd <SCRATCH>/areas/mesh/probe2 && CARGO_TARGET_DIR=<TARGET> CARGO_BUILD_JOBS=2 nice cargo build --release --offline 2>&1 | grep -E "^error|Finished" -A8 | head -40 && cd .. && RAYON_NUM_THREADS=2 timeout 900 nice <TARGET>/release/probe-mesh-2 1 last

@@ -1,0 +1,6 @@
+[[worker]]
+name = "a"
+kinds = ["cpu"]
+dir = ".tls-a"
+slots = 3
+env = ["GREETING=\"cost $5\""]

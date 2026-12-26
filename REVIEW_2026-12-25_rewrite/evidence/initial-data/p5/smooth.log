@@ -1,0 +1,9 @@
+== boosted star with Gamma = 5/3 (M 0.6268), whose density ends more smoothly
+  Gamma 5/3, n = 33, h = 0.750: largest error of psi 6.90e-6, lapse 1.20e-5, shift 1.78e-6, K_ij 3.46e-6 (sizes 9.11e-2 1.81e-1 9.96e-2 9.22e-3); Newton 5, linear 30, residual 3e-16, 6 s
+  Gamma 5/3, n = 49, h = 0.500: largest error of psi 1.41e-6, lapse 2.48e-6, shift 3.40e-7, K_ij 1.20e-6 (sizes 9.11e-2 1.81e-1 9.96e-2 9.27e-3); Newton 5, linear 32, residual 9e-16, 18 s
+  Gamma 5/3, n = 65, h = 0.375: largest error of psi 4.35e-7, lapse 7.76e-7, shift 1.46e-7, K_ij 5.65e-7 (sizes 9.11e-2 1.81e-1 9.96e-2 9.27e-3); Newton 5, linear 29, residual 2e-15, 40 s
+  orders 33 -> 65: [3.99, 3.95, 3.61, 2.62]
+
+real	1m4.850s
+user	0m40.730s
+sys	0m0.978s

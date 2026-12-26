@@ -1,0 +1,12 @@
+amplitude 0.05: 200 random metrics made Ricci-flat in the six main components (largest left 3.0e-15); relative residual of the code's equations:
+  beta: largest 2.4e-16 | smallest with derivatives at constant y 0.0e0 | smallest before solving 1.3e-1
+  Q   : largest 4.5e-14 | smallest with derivatives at constant y 1.2e-3 | smallest before solving 4.9e-1
+  U   : largest 3.6e-16 | smallest with derivatives at constant y 0.0e0 | smallest before solving 0.0e0
+  W   : largest 2.7e-14 | smallest with derivatives at constant y 1.6e-5 | smallest before solving 6.1e-3
+  H   : largest 3.0e-15 | smallest with derivatives at constant y 8.1e-5 | smallest before solving 1.1e-1
+amplitude 0.4: 200 random metrics made Ricci-flat in the six main components (largest left 1.6e-12); relative residual of the code's equations:
+  beta: largest 3.7e-16 | smallest with derivatives at constant y 0.0e0 | smallest before solving 2.2e-3
+  Q   : largest 8.0e-14 | smallest with derivatives at constant y 7.0e-3 | smallest before solving 2.0e-1
+  U   : largest 3.7e-16 | smallest with derivatives at constant y 0.0e0 | smallest before solving 0.0e0
+  W   : largest 1.1e-14 | smallest with derivatives at constant y 5.2e-5 | smallest before solving 7.1e-2
+  H   : largest 4.6e-15 | smallest with derivatives at constant y 1.5e-3 | smallest before solving 4.8e-2

@@ -1,0 +1,107 @@
+##### 7 a missing input; two inputs with one file name
+$ roemer cluster add spec/half.toml
+roemer cluster: spec/late.toml: No such file or directory (os error 2)
+   exit 1
+$ roemer cluster add spec/half.toml
+roemer cluster: job half exists
+   exit 1
+$ roemer cluster status
+no jobs in <SCRATCH>/areas/tools/cl/state-seven
+<SCRATCH>/areas/tools/cl/state-seven/jobs/half/job.toml: No such file or directory (os error 2): this job is left out
+   exit 0
+$ roemer cluster add spec/same.toml
+queued same (commit none, requires cpu)
+   exit 0
+inputs kept:
+second
+##### 8 names
+$ roemer cluster add spec/n.toml
+queued my job (commit none, requires cpu)
+   exit 0
+$ roemer cluster add spec/n.toml
+queued x/y (commit none, requires cpu)
+   exit 0
+$ roemer cluster add spec/n.toml
+queued ../../../outside (commit none, requires cpu)
+   exit 0
+$ roemer cluster add spec/n.toml
+queued n; touch PWNED (commit none, requires cpu)
+   exit 0
+$ roemer cluster dispatch
+same → a
+my job: not started on a: a: unpacking into .tls-a/jobs/my job: tar: job: Not found in archive
+tar: Exiting with failure status due to previous errors
+n; touch PWNED: not started on a: a: touch: cannot touch 'PWNED/out': Not a directory
+   exit 0
+$ roemer cluster status
+<SCRATCH>/areas/tools/cl/state-seven/jobs/half/job.toml: No such file or directory (os error 2): this job is left out
+<SCRATCH>/areas/tools/cl/state-seven/jobs/x/job.toml: No such file or directory (os error 2): this job is left out
+my job                       queued    cpu                 
+n; touch PWNED               queued    cpu                 
+   exit 0
+../outside
+home/PWNED
+##### 9 build and env with a dollar sign
+$ roemer cluster add ../spec/dollar.toml
+queued dollar (commit 342130807b, requires cpu)
+   exit 0
+$ roemer cluster run 1
+dollar → a
+dollar: done on a (exit 0)
+   exit 0
+-- run.sh on the worker
+#!/bin/bash
+export JOB="$HOME/.tls-a/jobs/dollar"
+export CARGO_TARGET_DIR="$HOME/.tls-a/target"
+export GREETING="cost "
+cd "$HOME/.tls-a/src/342130807bc5ad3629434de35d1b55efff805f53"
+( n=5; echo n is  > built.txt; for f in *.txt; do echo found ; done; echo job folder  ) > "$JOB/build.log" 2>&1 || { echo build-failed > "$JOB/exit"; exit 0; }
+bash "$JOB/cmd.sh" > "$JOB/run.log" 2>&1
+echo $? > "$JOB/exit"
+-- build.log
+found
+found
+job folder
+-- run.log
+n is
+committed
+greeting cost
+label: none
+##### 10 check a finished duplicate again
+$ roemer cluster add spec/ten.toml
+queued n (commit none, requires cpu)
+queued n.verify (a duplicate of n on another worker)
+   exit 0
+$ roemer cluster run 1
+n → a
+n.verify → b
+n: done on a (exit 0)
+n.verify: done on b (exit 0)
+n: inconclusive (a vs b); report in <SCRATCH>/areas/tools/cl/state-ten/jobs/n/verify.txt
+   exit 0
+flat: time per phase: evolution: 0.1 s (99.8%); tracking and moving boxes: 0.0 s (0.0%); other: 0.0 s (0.2%)
+== flat: completed in 0 s, <SCRATCH>/areas/tools/cl/home/.tls-b/jobs/n.verify/out/flat.h5
+stat: cannot statx 'home/.tls-b/jobs/n.verify/out/results/flat.h5': No such file or directory
+$ roemer cluster retry n.verify
+n.verify queued again
+   exit 0
+$ roemer cluster run 1
+n.verify → b
+n.verify: done on b (exit 0)
+n: inconclusive (a vs b); report in <SCRATCH>/areas/tools/cl/state-ten/jobs/n/verify.txt
+   exit 0
+-- log of the second check:
+== flat: <SCRATCH>/areas/tools/cl/home/.tls-b/jobs/n.verify/out/flat.h5 completed to t = 0.25 (t_end = 0.3 is not a whole number of steps of 0.125) with this run file: skipped (roemer run --rerun computes it again)
+stat: cannot statx 'home/.tls-b/jobs/n.verify/out/results/flat.h5': No such file or directory
+the duplicate's output file was not written again
+##### 11 the same name again with a program of another commit
+roemer 0.15.0 (git commit bbbbbbbbbbbb)
+$ roemer cluster add spec/ten.toml
+queued n (commit none, requires cpu)
+   exit 0
+$ roemer cluster run 1
+n → a
+n: done on a (exit 0)
+   exit 0
+== flat: <SCRATCH>/areas/tools/cl/home/.tls-a/jobs/n/out/flat.h5 completed to t = 0.25 (t_end = 0.3 is not a whole number of steps of 0.125) with this run file: skipped (roemer run --rerun computes it again)
+grep: <SCRATCH>/areas/tools/cl/state-ten/jobs/n/result/out/results/flat.h5: No such file or directory

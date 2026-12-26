@@ -1,0 +1,7 @@
+== cost of the spectral solver (one thread)
+   solve 40x40x16: 3.6 s CPU
+   solve 32x32x8: 0.5 s CPU
+   evaluation 40x40x16: 7.50 us per point (53.934); the 2,672,514 points of binary_r1: 20 s CPU
+   evaluation 32x32x8: 2.75 us per point (53.934); the 2,672,514 points of binary_r1: 7 s CPU
+   largest difference of the two: 2.4e-11
+exit 0

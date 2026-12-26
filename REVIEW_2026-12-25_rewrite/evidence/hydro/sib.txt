@@ -1,0 +1,2 @@
+gap of one parent cell, Mc: boxes per level [1, 2], change of (D, Sx, Sy, Sz, tau) over D after 48 steps: +6.2e-14 -8.6e-14 -3.2e-15 -2.4e-20 +1.1e-13
+gap of one parent cell, WenoZ: boxes per level [1, 2], change of (D, Sx, Sy, Sz, tau) over D after 48 steps: +2.5e-14 -3.3e-14 +3.3e-16 -6.5e-21 +3.6e-14

@@ -1,0 +1,13 @@
+[package]
+name = "probe-spacetime-mut"
+version = "0.0.0"
+edition = "2024"
+publish = false
+[features]
+internals = []
+[lib]
+doctest = false
+[profile.dev]
+opt-level = 1
+debug = 0
+[workspace]

@@ -1,0 +1,16 @@
+--- {"points": "29", "position": "0.8", "t": "8.0", "from_horizon": "false", "velocity": "0.3", "every": "1.0", "follow": "false", "name": "moves"}: Err("excision: no full point inward of [3.6, -0.4, 0.0]")
+    log: warning: excision of a moving black hole (velocity = [0.3, 0.0, 0.0]) is not supported yet: at a spacing of 0.2 M and finer such runs have stopped with non-finite values (v = 0.1 at 0.1 M: at t = 15 M), and they converge at first to second order; see "Moving black holes are open" in the guide's chapter on the generalized harmonic formulation
+    log: moves: t = 0.000 / 8 (2 s)
+    log: moves: t = 1.000 / 8 (13 s)
+    log: moves: t = 2.000 / 8 (26 s)
+    log: moves: t = 3.000 / 8 (41 s)
+    result = Some("failed at t = 3.1: excision: no full point inward of [3.6, -0.4, 0.0]")
+    constraints: t |C| H M;  horizon: t found area M_irr mean_radius x y z
+    constraints: 0.0000e0 1.8450e-4 4.5133e-4 1.4749e-4
+    constraints: 1.0000e0 1.6076e-3 7.2724e-3 6.7935e-3
+    constraints: 2.0000e0 6.1434e-3 2.4231e-2 1.8747e-2
+    constraints: 3.0000e0 1.0114e-2 5.3630e-2 3.1861e-2
+    horizon: 0.0000e0 1.0000e0 5.0316e1 1.0005e0 1.9690e0 7.9825e-1 4.6603e-5 2.3552e-5
+    horizon: 1.0000e0 1.0000e0 5.0923e1 1.0065e0 1.9769e0 9.4771e-1 1.6920e-5 2.7018e-5
+    horizon: 2.0000e0 1.0000e0 5.1442e1 1.0116e0 1.9686e0 1.1001e0 1.7839e-5 3.9998e-5
+    horizon: 3.0000e0 1.0000e0 5.0220e1 9.9955e-1 1.9256e0 1.2400e0 5.1355e-5 4.9514e-5

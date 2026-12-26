@@ -1,0 +1,38 @@
+== d. hard cases: 24x24x12, default 40x40x16 and 52x52x16: does it converge, and how good is it
+  equal, D = 1, P = 0.3
+   24x24x12: M_ADM 1.0290996181 (spread 8.0e-10, change NaN); u max 1.72e-2, change of u NaN; residual/source 9.0e-2; Newton 4, solver's residual 3.7e-11, 1.8 s
+   40x40x16: M_ADM 1.0290996186 (spread 1.4e-11, change 4.8e-10); u max 1.72e-2, change of u 7.1e-9; residual/source 7.2e-6; Newton 4, solver's residual 2.9e-10, 29.4 s
+  equal, D = 0.2, P = 0.3
+   24x24x12: M_ADM 1.0019715187 (spread 1.8e-8, change NaN); u max 1.79e-3, change of u NaN; residual/source 1.1e-1; Newton 3, solver's residual 2.7e-12, 1.5 s
+   40x40x16: M_ADM 1.0019715220 (spread 3.3e-10, change 3.3e-9); u max 1.79e-3, change of u 2.3e-9; residual/source 1.5e-3; Newton 3, solver's residual 3.6e-11, 21.6 s
+  equal, D = 12, P = 0.085
+   24x24x12: M_ADM 1.0141465309 (spread 2.4e-8, change NaN); u max 3.52e-3, change of u NaN; residual/source 7.9e0; Newton 3, solver's residual 5.0e-12, 1.2 s
+   40x40x16: M_ADM 1.0141465128 (spread 5.1e-11, change -1.8e-8); u max 3.52e-3, change of u 3.0e-7; residual/source 4.6e-2; Newton 3, solver's residual 5.9e-11, 19.9 s
+  equal, D = 50, P = 0.04
+   24x24x12: M_ADM 1.0037679422 (spread 9.0e-7, change NaN); u max 8.04e-4, change of u NaN; residual/source 3.4e1; Newton 3, solver's residual 2.0e-12, 1.3 s
+   40x40x16: M_ADM 1.0037682178 (spread 2.6e-9, change 2.8e-7); u max 8.03e-4, change of u 6.7e-7; residual/source 3.7e0; Newton 3, solver's residual 3.0e-11, 18.3 s
+  equal, D = 200, P = 0.02
+   24x24x12: M_ADM 1.0009853881 (spread 3.5e-6, change NaN); u max 2.03e-4, change of u NaN; residual/source 1.2e2; Newton 3, solver's residual 2.3e-13, 1.0 s
+   40x40x16: M_ADM 1.0009851372 (spread 5.9e-8, change -2.5e-7); u max 2.01e-4, change of u 1.8e-6; residual/source 3.1e1; Newton 3, solver's residual 4.2e-12, 19.2 s
+  q = 4, D = 10, P = 0.06, chi ~0.6 generic
+   24x24x12: M_ADM 1.1141996485 (spread 2.5e-6, change NaN); u max 1.18e-1, change of u NaN; residual/source 1.3e1; Newton 5, solver's residual 1.3e-10, 2.0 s
+   40x40x16: M_ADM 1.1141964247 (spread 1.3e-7, change -3.2e-6); u max 1.18e-1, change of u 2.4e-4; residual/source 1.7e-1; Newton 4, solver's residual 2.4e-9, 31.1 s
+  q = 10, D = 10, P = 0.036
+   24x24x12: M_ADM 1.0071048148 (spread 4.0e-6, change NaN); u max 1.51e-2, change of u NaN; residual/source 6.4e3; Newton 4, solver's residual 1.3e-11, 1.3 s
+   40x40x16: M_ADM 1.0071051889 (spread 4.3e-8, change 3.7e-7); u max 1.51e-2, change of u 2.2e-5; residual/source 2.2e2; Newton 4, solver's residual 4.4e-10, 26.5 s
+  q = 100, D = 7, P = 0.0067
+   24x24x12: M_ADM 1.0017394208 (spread 3.0e-5, change NaN); u max 2.50e-2, change of u NaN; residual/source 3.1e6; Newton 4, solver's residual 5.7e-11, 1.4 s
+   40x40x16: M_ADM 1.0017411927 (spread 2.5e-6, change 1.8e-6); u max 2.50e-2, change of u 1.0e-4; residual/source 1.3e5; Newton 4, solver's residual 7.2e-10, 25.8 s
+  equal, D = 8, spins 0.9 (bare mass 0.2)
+   24x24x12: M_ADM 0.9947561145 (spread 7.0e-4, change NaN); u max 1.43e0, change of u NaN; residual/source 2.6e1; Newton 8, solver's residual 1.5e-9, 5.9 s
+   40x40x16: M_ADM 0.9945673073 (spread 1.4e-5, change -1.9e-4); u max 1.43e0, change of u 3.4e-3; residual/source 6.7e-1; Newton 8, solver's residual 5.4e-8, 84.9 s
+  one hole, P = 1 m
+   24x24x12: M_ADM 1.4993215194 (spread 7.0e-6, change NaN); u max 9.21e-2, change of u NaN; residual/source 1.4e0; Newton 5, solver's residual 1.0e-10, 1.3 s
+   40x40x16: M_ADM 1.4993226206 (spread 9.1e-7, change 1.1e-6); u max 9.21e-2, change of u 2.7e-8; residual/source 1.5e-1; Newton 5, solver's residual 1.4e-9, 25.7 s
+  one hole, P = 5 m
+   24x24x12: M_ADM 5.6664392865 (spread 6.6e-4, change NaN); u max 5.75e-1, change of u NaN; residual/source 6.0e0; Newton 7, solver's residual 8.6e-10, 2.7 s
+   40x40x16: M_ADM 5.6665438286 (spread 8.6e-5, change 1.0e-4); u max 5.75e-1, change of u 2.5e-6; residual/source 6.5e-1; Newton 7, solver's residual 1.2e-8, 52.8 s
+  one hole, S = 0.5 m^2 along x
+   24x24x12: M_ADM 1.0846851063 (spread 1.2e-10, change NaN); u max 8.48e-2, change of u NaN; residual/source 1.8e-1; Newton 4, solver's residual 2.1e-10, 0.7 s
+   40x40x16: M_ADM 1.0846851040 (spread 1.5e-15, change -2.2e-9); u max 8.48e-2, change of u 3.9e-8; residual/source 4.7e-5; Newton 4, solver's residual 1.7e-9, 14.4 s
+done

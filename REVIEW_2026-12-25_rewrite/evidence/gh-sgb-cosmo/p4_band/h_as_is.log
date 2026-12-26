@@ -1,0 +1,13 @@
+as_is     t    0.00  horizon: M_irr 0.99951  mean radius 1.9988
+as_is     t    0.00  |C| inner 2.248e-4  next to band 2.461e-6  max|g-exact| inner 0.000e0  max|H-H0| anywhere outside 0.000e0
+as_is     t   10.00  horizon: M_irr 0.99749  mean radius 1.9992
+as_is     t   10.00  |C| inner 5.345e-4  next to band 5.254e-4  max|g-exact| inner 6.594e-3  max|H-H0| anywhere outside 5.108e-3
+as_is     t   20.00  horizon: M_irr 0.98267  mean radius 1.9854
+as_is     t   20.00  |C| inner 9.907e-4  next to band 7.477e-4  max|g-exact| inner 3.064e-2  max|H-H0| anywhere outside 5.108e-3
+as_is     t   30.00  horizon: M_irr 0.95963  mean radius 1.9592
+as_is     t   30.00  |C| inner 1.543e-3  next to band 9.154e-4  max|g-exact| inner 6.356e-2  max|H-H0| anywhere outside 5.108e-3
+as_is     t   40.00  horizon: M_irr 0.93077  mean radius 1.9253
+as_is     t   40.00  |C| inner 2.296e-3  next to band 1.095e-3  max|g-exact| inner 1.044e-1  max|H-H0| anywhere outside 5.108e-3
+as_is     t   50.00  horizon: M_irr 0.89638  mean radius 1.8844
+as_is     t   50.00  |C| inner 3.308e-3  next to band 1.345e-3  max|g-exact| inner 1.534e-1  max|H-H0| anywhere outside 5.108e-3
+500 steps of 68921 points in 583.7 s

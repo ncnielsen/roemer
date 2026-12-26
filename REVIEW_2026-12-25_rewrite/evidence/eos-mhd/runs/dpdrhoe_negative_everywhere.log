@@ -1,0 +1,8 @@
+dpdrhoe_negative_everywhere: t = 0.000 / 10 (0 s)
+dpdrhoe_negative_everywhere: t = 0.000: first atmosphere floor (density set to rho_atm, velocity zeroed) (11552 cells, rest mass +1.855e-10); counted in fluid_interventions
+dpdrhoe_negative_everywhere: t = 2.500 / 10 (4 s)
+dpdrhoe_negative_everywhere: t = 5.000 / 10 (9 s)
+dpdrhoe_negative_everywhere: t = 7.500 / 10 (13 s)
+dpdrhoe_negative_everywhere: t = 10.000 / 10 (19 s)
+dpdrhoe_negative_everywhere: rest-mass budget to t = 10: floor 461192 cells (-2.204e-6), outflow -1.934e-10, regrid +0.000e0
+== dpdrhoe_negative_everywhere: completed in 19 s, runs/out_dpdrhoe_negative_everywhere/dpdrhoe_negative_everywhere.h5

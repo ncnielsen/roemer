@@ -1,0 +1,4 @@
+chi = 1e-3: rates at the point: d_t Khat 6.868e0, d_t Theta 3.678e2, d_t E,B ["-1.83e-19", "0.00e0", "1.83e-19", "0.00e0", "-3.66e-19", "1.58e-4"], all finite: true, largest 3.68e2
+chi = 1e-7: rates at the point: d_t Khat 6.868e4, d_t Theta -6.831e4, d_t E,B ["-1.83e-21", "0.00e0", "1.83e-21", "0.00e0", "-3.66e-21", "1.58e-6"], all finite: true, largest 3.35e8
+chi = 0e0: rates at the point: d_t Khat NaN, d_t Theta NaN, d_t E,B ["NaN", "NaN", "NaN", "NaN", "NaN", "NaN"], all finite: false, largest 0.00e0
+chi = -1e-7: rates at the point: d_t Khat -6.868e4, d_t Theta 6.906e4, d_t E,B ["NaN", "NaN", "NaN", "NaN", "NaN", "NaN"], all finite: false, largest 6.66e5

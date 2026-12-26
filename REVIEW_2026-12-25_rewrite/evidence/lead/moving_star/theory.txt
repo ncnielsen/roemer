@@ -1,0 +1,32 @@
+star: M = 0.610319 (project 0.610319), N = 0.627267 (0.627267), omega = 0.895235 (0.895235)
+centre: 1 - alpha^2/psi^4 = 0.5991 in the star's own metric, 4 |phi| = 0.9280 in the linear theory; alpha = 0.7844, psi^4 = 1.5349
+== low distance behind the exact path: measured, predicted
+   t =   4.8   0.1233   0.1559   +26.4 %
+   t =  14.4   0.3857   0.4722   +22.4 %
+   t =  24.0   0.5920   0.7098   +19.9 %
+   t =  48.0   0.9986   1.1632   +16.5 %
+   t =  96.0   1.6040   1.8122   +13.0 %
+   t = 192.0   2.4720   2.7082   +9.6 %
+   t = 288.0   3.1276   3.3632   +7.5 %
+   t = 384.0   3.6648   3.8883   +6.1 %
+   speed of a straight line through the second half: measured 0.09382 (6.18 % low), predicted 0.09390 (6.10 % low)
+== medium distance behind the exact path: measured, predicted
+   t =   4.8   0.1232   0.1559   +26.6 %
+   t =  14.4   0.3859   0.4722   +22.4 %
+   t =  24.0   0.5917   0.7098   +20.0 %
+   t =  48.0   0.9982   1.1632   +16.5 %
+   t =  96.0   1.6022   1.8122   +13.1 %
+   t = 192.0   2.4685   2.7082   +9.7 %
+   t = 288.0   3.1202   3.3632   +7.8 %
+   t = 384.0   3.6528   3.8883   +6.4 %
+   speed of a straight line through the second half: measured 0.09387 (6.13 % low), predicted 0.09390 (6.10 % low)
+== high distance behind the exact path: measured, predicted
+   t =   4.8   0.1232   0.1559   +26.5 %
+   t =  14.4   0.3858   0.4722   +22.4 %
+   t =  24.0   0.5917   0.7098   +20.0 %
+   t =  48.0   0.9978   1.1632   +16.6 %
+   t =  96.0   1.6017   1.8122   +13.1 %
+   t = 192.0   2.4674   2.7082   +9.8 %
+   t = 288.0   3.1178   3.3632   +7.9 %
+   t = 384.0   3.6471   3.8883   +6.6 %
+   speed of a straight line through the second half: measured 0.09389 (6.11 % low), predicted 0.09390 (6.10 % low)

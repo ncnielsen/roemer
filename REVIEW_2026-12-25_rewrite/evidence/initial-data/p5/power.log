@@ -1,0 +1,57 @@
+== which cure for the second solution: the star's metric as first guess, or the sources given as psi^8 times themselves (psi_power = 8) from flat space; 33 points
+  Gamma 2, rho_c 1.280e-3: M 1.4002, M/R 0.146, psi(0) 1.19391, lapse(0) 0.66986
+      as it is (flat guess): mass 1.3998, psi(0) 1.19390, lapse(0) 0.66987, Newton 7, residual 7e-16
+      star's metric as guess: mass 1.3998, psi(0) 1.19390, lapse(0) 0.66987, Newton 4, residual 7e-16
+      psi_power 8, flat guess: mass 1.4000, psi(0) 1.19392, lapse(0) 0.66985, Newton 6, residual 5e-16
+  Gamma 2, rho_c 2.800e-3: M 1.6325, M/R 0.206, psi(0) 1.33152, lapse(0) 0.49138
+      as it is (flat guess): mass 1.6312, psi(0) 1.33134, lapse(0) 0.49150, Newton 10, residual 7e-15
+      star's metric as guess: mass 1.6312, psi(0) 1.33134, lapse(0) 0.49150, Newton 5, residual 2e-14
+      psi_power 8, flat guess: mass 1.6324, psi(0) 1.33158, lapse(0) 0.49131, Newton 6, residual 2e-15
+  Gamma 2, rho_c 2.900e-3: M 1.6348, M/R 0.209, psi(0) 1.33859, lapse(0) 0.48323
+      as it is (flat guess): mass 1.6319, psi(0) 1.33804, lapse(0) 0.48366, Newton 12, residual 2e-13
+      star's metric as guess: mass 1.6319, psi(0) 1.33804, lapse(0) 0.48366, Newton 5, residual 4e-13
+      psi_power 8, flat guess: mass 1.6346, psi(0) 1.33865, lapse(0) 0.48316, Newton 6, residual 2e-15
+  Gamma 2, rho_c 3.000e-3: M 1.6363, M/R 0.211, psi(0) 1.34547, lapse(0) 0.47539
+      as it is (flat guess): mass 1.6048, psi(0) 1.33825, lapse(0) 0.48125, Newton 12, residual 5e-14   <-- not this star
+      star's metric as guess: mass 1.6382, psi(0) 1.34605, lapse(0) 0.47489, Newton 5, residual 3e-14
+      psi_power 8, flat guess: mass 1.6361, psi(0) 1.34554, lapse(0) 0.47531, Newton 6, residual 2e-15
+  Gamma 2, rho_c 3.400e-3: M 1.6360, M/R 0.218, psi(0) 1.37134, lapse(0) 0.44670
+      as it is (flat guess): mass 1.4195, psi(0) 1.31727, lapse(0) 0.49065, Newton 9, residual 5e-15   <-- not this star
+      star's metric as guess: mass 1.6359, psi(0) 1.37146, lapse(0) 0.44657, Newton 4, residual 1e-14
+      psi_power 8, flat guess: mass 1.6359, psi(0) 1.37143, lapse(0) 0.44660, Newton 6, residual 3e-15
+  Gamma 2, rho_c 7.993e-3: M 1.4476, M/R 0.248, psi(0) 1.55964, lapse(0) 0.27322
+      as it is (flat guess): mass 0.6472, psi(0) 1.22103, lapse(0) 0.53148, Newton 7, residual 3e-15   <-- not this star
+      star's metric as guess: mass 1.4466, psi(0) 1.56044, lapse(0) 0.27263, Newton 4, residual 4e-15
+      psi_power 8, flat guess: mass 1.4475, psi(0) 1.56046, lapse(0) 0.27269, Newton 7, residual 5e-15
+  sly, rho_c 1.800e-3: M 1.7003, M/R 0.220, psi(0) 1.29413, lapse(0) 0.53193
+      as it is (flat guess): mass 1.6971, psi(0) 1.29357, lapse(0) 0.53243, Newton 9, residual 1e-14
+      star's metric as guess: mass 1.6971, psi(0) 1.29357, lapse(0) 0.53243, Newton 4, residual 2e-14
+      psi_power 8, flat guess: mass 1.7001, psi(0) 1.29412, lapse(0) 0.53193, Newton 6, residual 2e-15
+  sly, rho_c 1.900e-3: M 1.7621, M/R 0.230, psi(0) 1.31390, lapse(0) 0.50741
+      as it is (flat guess): mass 1.7662, psi(0) 1.31465, lapse(0) 0.50675, Newton 10, residual 3e-14
+      star's metric as guess: mass 1.7662, psi(0) 1.31465, lapse(0) 0.50675, Newton 5, residual 1e-14
+      psi_power 8, flat guess: mass 1.7624, psi(0) 1.31392, lapse(0) 0.50739, Newton 6, residual 2e-15
+  sly, rho_c 2.000e-3: M 1.8156, M/R 0.239, psi(0) 1.33312, lapse(0) 0.48424
+      as it is (flat guess): mass 1.7826, psi(0) 1.32662, lapse(0) 0.48969, Newton 12, residual 7e-15   <-- not this star
+      star's metric as guess: mass 1.8153, psi(0) 1.33306, lapse(0) 0.48429, Newton 4, residual 3e-13
+      psi_power 8, flat guess: mass 1.8157, psi(0) 1.33313, lapse(0) 0.48422, Newton 6, residual 2e-15
+  sly, rho_c 2.100e-3: M 1.8615, M/R 0.247, psi(0) 1.35178, lapse(0) 0.46239
+      as it is (flat guess): mass 1.6552, psi(0) 1.31001, lapse(0) 0.49748, Newton 9, residual 6e-14   <-- not this star
+      star's metric as guess: mass 1.8620, psi(0) 1.35188, lapse(0) 0.46229, Newton 4, residual 2e-14
+      psi_power 8, flat guess: mass 1.8616, psi(0) 1.35179, lapse(0) 0.46237, Newton 6, residual 2e-15
+  sly, rho_c 2.400e-3: M 1.9612, M/R 0.268, psi(0) 1.40425, lapse(0) 0.40407
+      as it is (flat guess): mass 1.3603, psi(0) 1.27220, lapse(0) 0.51455, Newton 8, residual 3e-15   <-- not this star
+      star's metric as guess: mass 1.9555, psi(0) 1.40278, lapse(0) 0.40511, Newton 5, residual 2e-15
+      psi_power 8, flat guess: mass 1.9625, psi(0) 1.40435, lapse(0) 0.40403, Newton 7, residual 3e-15
+  apr4, rho_c 1.800e-3: M 1.7505, M/R 0.231, psi(0) 1.30834, lapse(0) 0.51322
+      as it is (flat guess): mass 1.7526, psi(0) 1.30872, lapse(0) 0.51289, Newton 10, residual 2e-14
+      star's metric as guess: mass 1.7526, psi(0) 1.30872, lapse(0) 0.51289, Newton 5, residual 2e-14
+      psi_power 8, flat guess: mass 1.7507, psi(0) 1.30836, lapse(0) 0.51321, Newton 6, residual 2e-15
+  apr4, rho_c 3.000e-3: M 2.1867, M/R 0.323, psi(0) 1.56189, lapse(0) 0.25065
+      as it is (flat guess): mass 0.8087, psi(0) 1.19075, lapse(0) 0.54747, Newton 7, residual 2e-15   <-- not this star
+      star's metric as guess: mass 2.1841, psi(0) 1.56075, lapse(0) 0.25119, Newton 4, residual 4e-14
+      psi_power 8, flat guess: mass 2.1886, psi(0) 1.56209, lapse(0) 0.25061, Newton 7, residual 5e-15
+
+real	3m23.572s
+user	2m12.192s
+sys	0m7.630s

@@ -1,0 +1,12 @@
+== b. ADM mass of one puncture against the analytic small-S and small-P limits
+  S = 0.02: (M - m) m^3/S^2 = 0.39987110 (0.4 as S -> 0)
+  S = 0.04: (M - m) m^3/S^2 = 0.39948522 (0.4 as S -> 0)
+  S = 0.08: (M - m) m^3/S^2 = 0.39795394 (0.4 as S -> 0)
+  P = 0.02: (M - m) m/P^2 = 0.62492110 (0.625 as P -> 0)
+  P = 0.04: (M - m) m/P^2 = 0.62468496 (0.625 as P -> 0)
+  P = 0.08: (M - m) m/P^2 = 0.62374397 (0.625 as P -> 0)
+  S = 0.08 m^2, m = 3, off centre: (M - m) m^3/S^2 = 0.39795394
+   P = 1    along x        40x40x4  : M_ADM = 1.4993231132 (spread 7.1e-7), J/M^2 = 0.000000, puncture mass 1.09187981, Newton 5, residual 9.4e-11, 6.9 s
+   P = 1    along oblique  40x40x16 : M_ADM = 1.4993227979 (spread 7.1e-7), J/M^2 = 0.000000, puncture mass 1.09187982, Newton 5, residual 1.7e-9, 25.1 s
+   P = 5    along x        40x40x4  : M_ADM = 5.6665903745 (spread 6.7e-5), J/M^2 = 0.000000, puncture mass 1.57293285, Newton 7, residual 1.1e-9, 13.0 s
+   P = 5    along oblique  40x40x16 : M_ADM = 5.6665605978 (spread 6.7e-5), J/M^2 = 0.000000, puncture mass 1.57293326, Newton 7, residual 1.0e-8, 80.5 s

@@ -1,0 +1,58 @@
+
+running 53 tests
+test analysis::fields_output::matter_tests::the_planes_hold_the_matter_field ... ok
+test analysis::fields_output::tests::disk_estimate_counts_points_fields_and_outputs ... ok
+test analysis::fields_output::tests::plane_output_reads_back ... ok
+test analysis::fields_output::tests::refuses_bad_keys ... ok
+test analysis::fields_output::tests::stop_and_resume_writes_the_same_files ... ok
+test analysis::fields_output::tests::xdmf_and_hdf5_describe_the_grid ... ok
+test analysis::flux::tests::consistent_data_for_em_sourced_gravity ... ok
+test analysis::flux::tests::ring_derivative_is_spectral ... ok
+test analysis::flux::tests::rotating_dipole_radiation_and_balance ... ok
+test analysis::flux::tests::rotating_quadrupole_matches_quadrupole_formula ... ok
+test analysis::flux::tests::tt_projection_is_transverse_and_traceless ... ok
+test analysis::horizon::tests::all_real_harmonics_at_once_are_bit_identical ... ok
+test analysis::horizon::tests::brill_lindquist_common_horizon ... ignored, validation, a few minutes
+test analysis::horizon::tests::brill_lindquist_expansion_of_spheres ... ignored, diagnostic
+test analysis::horizon::tests::horizon_observer_timing ... ignored, timing, a few minutes
+test analysis::horizon::tests::horizon_spin_of_a_bowen_york_puncture ... ok
+test analysis::horizon::tests::kerr_akv_in_distorted_coordinates ... ok
+test analysis::horizon::tests::kerr_akv_spin_and_multipoles ... ok
+test analysis::horizon::tests::off_centre_schwarzschild_horizon ... ignored, diagnostic
+test analysis::horizon::tests::real_harmonic_derivatives ... ok
+test analysis::horizon::tests::schwarzschild_akv_and_multipoles ... ok
+test analysis::horizon::tests::schwarzschild_horizon_mass ... ok
+test analysis::horizon::tests::the_centroid_of_an_off_centre_horizon_is_the_puncture ... ok
+test analysis::psi4::tests::circular_binary_energy_and_angular_momentum ... ok
+test analysis::psi4::tests::fixed_frequency_integration ... ok
+test analysis::psi4::tests::spin_weighted_harmonics ... ok
+test analysis::psi4::tests::spin_weighted_harmonics_l2_match_closed_forms ... ok
+test analysis::psi4::wave_on_schwarzschild::angular_vectors_are_orthonormal_in_any_metric ... ok
+test analysis::psi4::wave_on_schwarzschild::psi4_at_finite_radius_against_infinity ... ok
+test analysis::radiation::tests::deposit_many_matches_deposit ... ok
+test analysis::radiation::tests::deposits_outside_the_bins_are_told ... ok
+test analysis::radiation::tests::rotating_quadrupole_from_source_integral ... ok
+test analysis::sphere::tests::analytic_integral ... ok
+test analysis::sphere::tests::gauss_legendre_integrates_polynomials_exactly ... ok
+test analysis::sphere::tests::interpolation_converges_at_fourth_order ... ok
+test analysis::sphere::tests::interpolation_is_exact_for_cubics ... ok
+test analysis::sphere::tests::interpolation_rejects_points_near_the_edge ... ok
+test analysis::sphere::tests::polar_caps_keep_whole_rings ... ok
+test analysis::sphere::tests::quadrature_makes_ylm_orthonormal ... ok
+test analysis::sphere::tests::sphere_projection_recovers_ylm_modes ... ok
+test analysis::sphere::tests::ylm_matches_closed_forms ... ok
+test analysis::waveforms::tests::a_run_too_short_for_its_radii_has_no_value_at_infinity ... ok
+test analysis::waveforms::tests::a_wave_in_the_22_mode_keeps_its_cut_off ... ok
+test analysis::waveforms::tests::a_wave_without_a_22_mode_sets_the_cut_off ... ok
+test analysis::waveforms::tests::extrapolation_recovers_the_wave_at_infinity ... ok
+test analysis::waveforms::tests::formula_against_a_known_answer ... ok
+test analysis::waveforms::tests::modes_of_a_known_field ... ok
+test analysis::waveforms::tests::nonsense_is_refused ... ok
+test analysis::waveforms::tests::notes_appear_in_their_cases ... ok
+test analysis::waveforms::tests::records_with_flat_vectors ... ok
+test analysis::waveforms::tests::resample_even_samples ... ok
+test analysis::waveforms::tests::samples_too_coarse_for_the_wave_are_said ... ok
+test analysis::waveforms::tests::strain_of_a_sinusoid ... ok
+
+test result: ok. 49 passed; 0 failed; 4 ignored; 0 measured; 557 filtered out; finished in 556.35s
+

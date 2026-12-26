@@ -1,0 +1,7 @@
+star_0: t = 0.000 / 5 (0 s)
+star_0: t = 0.000: first atmosphere floor (density set to rho_atm, velocity zeroed) (114576 cells, rest mass -6.197e-7); counted in fluid_interventions
+star_0: t = 2.500 / 5 (235 s)
+star_0: t = 5.000 / 5 (582 s)
+star_0: rest-mass budget to t = 5: floor 2289096 cells (-1.140e-5), outflow -1.462e-11, regrid +0.000e0
+star_0: fall-back to t = 5.000: no ghost cell fell back, no recovery reset
+== star_0: completed in 582 s, out_0/star_0.h5

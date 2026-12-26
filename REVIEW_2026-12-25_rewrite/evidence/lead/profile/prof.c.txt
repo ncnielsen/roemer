@@ -1,0 +1,28 @@
+// A sampling profiler to preload: every 2 ms of processor time the call stack is stored; written at the end to $PROF_OUT.
+// gcc -O2 -shared -fPIC -o prof.so prof.c ; PROF_OUT=x.prof LD_PRELOAD=./prof.so program ...
+#define _GNU_SOURCE
+#include <execinfo.h>
+#include <signal.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/time.h>
+#include <link.h>
+#define DEEP 40
+#define MOST 400000
+static void *(*st)[DEEP]; static unsigned char *len; static atomic_int n; static unsigned long base;
+static void on(int s) { (void)s; int e = atomic_fetch_add(&n, 1); if (e < MOST) len[e] = (unsigned char)backtrace(st[e], DEEP); }
+static int first(struct dl_phdr_info *i, size_t z, void *d) { (void)z; (void)d; base = i->dlpi_addr; return 1; }
+__attribute__((constructor)) static void begin(void) {
+  if (!getenv("PROF_OUT")) return;
+  st = calloc(MOST, sizeof *st); len = calloc(MOST, 1); void *w[4]; backtrace(w, 4); dl_iterate_phdr(first, 0);
+  struct sigaction a; memset(&a, 0, sizeof a); a.sa_handler = on; a.sa_flags = SA_RESTART; sigaction(SIGPROF, &a, 0);
+  struct itimerval t = {{0, 2000}, {0, 2000}}; setitimer(ITIMER_PROF, &t, 0);
+}
+__attribute__((destructor)) static void end(void) {
+  if (!st) return; struct itimerval t = {{0, 0}, {0, 0}}; setitimer(ITIMER_PROF, &t, 0);
+  FILE *f = fopen(getenv("PROF_OUT"), "w"); int m = atomic_load(&n); if (m > MOST) m = MOST;
+  for (int i = 0; i < m; i++) { for (int k = 0; k < len[i]; k++) fprintf(f, "%lx ", (unsigned long)st[i][k] - base); fputc('\n', f); }
+  fclose(f);
+}

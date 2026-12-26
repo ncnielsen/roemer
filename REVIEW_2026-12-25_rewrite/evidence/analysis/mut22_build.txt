@@ -1,0 +1,3 @@
+   Compiling numerical-relativity v0.15.0 (<SCRATCH>/areas/analysis/mut/solver)
+    Finished `release` profile [optimized] target(s) in 6m 15s
+  Executable unittests src/lib.rs (<SCRATCH>/target_ana_mut/release/build/numerical-relativity/454d04f35e286a35/out/numerical_relativity-454d04f35e286a35)

@@ -1,0 +1,11 @@
+== the same with one input wrong (33 points)
+  all right, n = 33, h = 0.750: largest error of psi 2.13e-5, lapse 2.95e-5, shift 7.89e-6, K_ij 2.34e-5 (sizes 2.01e-1 3.55e-1 1.53e-1 1.73e-2); Newton 5, linear 35, residual 7e-16, 5 s
+  sources given as psi^8 times themselves, psi_power = 8, n = 33, h = 0.750: largest error of psi 1.26e-5, lapse 2.00e-5, shift 8.82e-6, K_ij 2.39e-5 (sizes 2.01e-1 3.55e-1 1.53e-1 1.73e-2); Newton 6, linear 36, residual 6e-16, 5 s
+  momentum density with the other sign, n = 33, h = 0.750: largest error of psi 8.31e-4, lapse 2.45e-3, shift 1.39e-1, K_ij 2.80e-2 (sizes 2.01e-1 3.55e-1 1.53e-1 1.73e-2); Newton 5, linear 34, residual 7e-16, 4 s
+  no momentum density, n = 33, h = 0.750: largest error of psi 1.61e-3, lapse 3.27e-3, shift 6.95e-2, K_ij 1.40e-2 (sizes 2.01e-1 3.55e-1 1.53e-1 1.73e-2); Newton 5, linear 33, residual 7e-16, 6 s
+  ubar with the other sign, n = 33, h = 0.750: largest error of psi 2.33e-5, lapse 1.45e-4, shift 3.15e-3, K_ij 5.40e-4 (sizes 2.01e-1 3.55e-1 1.53e-1 1.73e-2); Newton 5, linear 35, residual 6e-16, 6 s
+  no dK/dt, n = 33, h = 0.750: largest error of psi 2.13e-5, lapse 8.23e-3, shift 4.03e-4, K_ij 2.58e-5 (sizes 2.01e-1 3.55e-1 1.53e-1 1.73e-2); Newton 5, linear 34, residual 7e-16, 5 s
+
+real	5m0.009s
+user	3m14.087s
+sys	0m4.954s

@@ -1,0 +1,4 @@
+harmonic slicing plain  reflected lapse amplitude: speed sqrt2 on lapse (the code) 0.1704 | speed 1 on lapse 0.0017
+harmonic slicing NewRad reflected lapse amplitude: speed sqrt2 on lapse (the code) 0.1681 | speed 1 on lapse 0.0017
+1+log plain  reflected lapse amplitude: speed sqrt2 on lapse (the code) 0.0017 | speed 1 on lapse 0.1722
+1+log NewRad reflected lapse amplitude: speed sqrt2 on lapse (the code) 0.0017 | speed 1 on lapse 0.1699

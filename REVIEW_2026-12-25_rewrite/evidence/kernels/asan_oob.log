@@ -1,0 +1,47 @@
+=================================================================
+==21465==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x50d0000000c8 at pc 0x7f0187b3dac5 bp 0x7ffd58654190 sp 0x7ffd58654180
+READ of size 8 at 0x50d0000000c8 thread T0
+    #0 0x7f0187b3dac4  (<SCRATCH>/areas/kernels/tmp_asan/nr_emulate/k4b7d0ec4163afa47.21465_0.load.so+0x2ac4) (BuildId: c0f85988cc17153900c40560c1871c9049f7852a)
+    #1 0x7f0187b3e5c6  (<SCRATCH>/areas/kernels/tmp_asan/nr_emulate/k4b7d0ec4163afa47.21465_0.load.so+0x35c6) (BuildId: c0f85988cc17153900c40560c1871c9049f7852a)
+    #2 0x7f0187af2976 in GOMP_parallel (/lib/x86_64-linux-gnu/libgomp.so.1+0x18976) (BuildId: 14395d16c033b1b3ee942151c33a9ab1e59fae22)
+    #3 0x7f0187b3ef9c  (<SCRATCH>/areas/kernels/tmp_asan/nr_emulate/k4b7d0ec4163afa47.21465_0.load.so+0x3f9c) (BuildId: c0f85988cc17153900c40560c1871c9049f7852a)
+    #4 0x56170efdf3e1 in _RNCNvMsk_NtCsj8ge6YapyZm_24numerical_relativity_gpu7emulateNtB7_10LaunchArgs6launch0B9_ src/emulate.rs:864
+    #5 0x56170efe025a in _RINvMse_NtCsj8ge6YapyZm_24numerical_relativity_gpu7emulateNtB6_10CudaStream5orderNCNvMsk_B6_NtB6_10LaunchArgs6launch0EB8_ src/emulate.rs:653
+    #6 0x56170efe025a in _RNvMsk_NtCsj8ge6YapyZm_24numerical_relativity_gpu7emulateNtB5_10LaunchArgs6launch src/emulate.rs:862
+    #7 0x56170efda2f0 in _RNvCslMDrjYMkmPS_17probe_kernels_oob4main src/main.rs:10
+    #8 0x56170efdaa02 in _RNvYFEuINtNtNtCsiNekjdl96nZ_4core3ops8function6FnOnceuE9call_onceCslMDrjYMkmPS_17probe_kernels_oob /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250
+    #9 0x56170efdaa02 in _RINvNtNtCs6dJFaLZZr4u_3std3sys9backtrace28___rust_begin_short_backtraceFEuuECslMDrjYMkmPS_17probe_kernels_oob /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/sys/backtrace.rs:166
+    #10 0x56170efda9e8 in _RNCINvNtCs6dJFaLZZr4u_3std2rt10lang_startuE0CslMDrjYMkmPS_17probe_kernels_oob /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/rt.rs:206
+    #11 0x56170f00fae7 in _RNvXs0_NtNtNtCsiNekjdl96nZ_4core3ops8function5implsRDINtB7_2FnuEp6OutputlNtNtBb_6marker4SyncNtNtNtBb_5panic11unwind_safe13RefUnwindSafeEL_INtB7_6FnOnceuE9call_onceCs6dJFaLZZr4u_3std library/core/src/ops/function.rs:287
+    #12 0x56170f00fae7 in _RINvNvNtCs6dJFaLZZr4u_3std9panicking12catch_unwind7do_callRDINtNtNtCsiNekjdl96nZ_4core3ops8function2FnuEp6OutputlNtNtB13_6marker4SyncNtNtNtB13_5panic11unwind_safe13RefUnwindSafeEL_lEB6_ library/std/src/panicking.rs:573
+    #13 0x56170f00fae7 in _RINvNtCs6dJFaLZZr4u_3std9panicking12catch_unwindlRDINtNtNtCsiNekjdl96nZ_4core3ops8function2FnuEp6OutputlNtNtBU_6marker4SyncNtNtNtBU_5panic11unwind_safe13RefUnwindSafeEL_EB4_ library/std/src/panicking.rs:541
+    #14 0x56170f00fae7 in _RINvNtCs6dJFaLZZr4u_3std5panic12catch_unwindRDINtNtNtCsiNekjdl96nZ_4core3ops8function2FnuEp6OutputlNtNtBP_6marker4SyncNtNtNtBP_5panic11unwind_safe13RefUnwindSafeEL_lEB4_ library/std/src/panic.rs:359
+    #15 0x56170f00fae7 in _RNCNvNtCs6dJFaLZZr4u_3std2rt19lang_start_internal0B5_ library/std/src/rt.rs:175
+    #16 0x56170f00fae7 in _RINvNvNtCs6dJFaLZZr4u_3std9panicking12catch_unwind7do_callNCNvNtB6_2rt19lang_start_internal0iEB6_ library/std/src/panicking.rs:573
+    #17 0x56170f00fae7 in _RINvNtCs6dJFaLZZr4u_3std9panicking12catch_unwindiNCNvNtB4_2rt19lang_start_internal0EB4_ library/std/src/panicking.rs:541
+    #18 0x56170f00fae7 in _RINvNtCs6dJFaLZZr4u_3std5panic12catch_unwindNCNvNtB4_2rt19lang_start_internal0iEB4_ library/std/src/panic.rs:359
+    #19 0x56170f00fae7 in _RNvNtCs6dJFaLZZr4u_3std2rt19lang_start_internal library/std/src/rt.rs:171
+    #20 0x56170efda84b in main (<TARGET>/release/probe-kernels-oob+0x9e84b) (BuildId: 68a2659ae53f98d03cc0d0d8a409db851bf826d8)
+    #21 0x7f018702a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #22 0x7f018702a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #23 0x56170efd9284 in _start (<TARGET>/release/probe-kernels-oob+0x9d284) (BuildId: 68a2659ae53f98d03cc0d0d8a409db851bf826d8)
+
+0x50d0000000c8 is located 0 bytes after 136-byte region [0x50d000000040,0x50d0000000c8)
+allocated by thread T0 here:
+    #0 0x7f01874fd340 in calloc ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:77
+    #1 0x56170efe0c8a in _RNvNtCsj8ge6YapyZm_24numerical_relativity_gpu7emulate6zeroed src/emulate.rs:246
+
+SUMMARY: AddressSanitizer: heap-buffer-overflow (<SCRATCH>/areas/kernels/tmp_asan/nr_emulate/k4b7d0ec4163afa47.21465_0.load.so+0x2ac4) (BuildId: c0f85988cc17153900c40560c1871c9049f7852a) 
+Shadow bytes around the buggy address:
+  0x50cffffffe00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x50cffffffe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x50cfffffff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x50cfffffff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x50d000000000: fa fa fa fa fa fa fa fa 00 00 00 00 00 00 00 00
+=>0x50d000000080: 00 00 00 00 00 00 00 00 00[fa]fa fa fa fa fa fa
+  0x50d000000100: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x50d000000180: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x50d000000200: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x50d000000280: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x50d000000300: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+ran: 2

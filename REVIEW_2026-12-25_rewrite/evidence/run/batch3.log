@@ -1,0 +1,110 @@
+## cli
+-- first run
+a: time per phase: evolution: 0.2 s (72.1%); observer constraints: 0.1 s (27.8%); tracking and moving boxes: 0.0 s (0.0%); other: 0.0 s (0.1%)
+== a: completed in 0 s, o/a.h5
+status 0
+-- again
+== a: o/a.h5 completed to t = 0.5 with this run file: skipped (roemer run --rerun computes it again)
+-- comment added
+== a: o/a.h5 completed to t = 0.5 with this run file: skipped (roemer run --rerun computes it again)
+-- another t_end
+== a: replaces o/a.h5 (completed to t = 0.5, of another run file)
+a: t = 0.000 / 0.75 (0 s)
+== a: completed in 0 s, o/a.h5
+-- a panic in the first of two files
+
+thread 'main' (25594) panicked at solver/src/hydro/fluid3d.rs:957:9:
+a TOV star needs K > 0 and Gamma > 1 (K = inf, Gamma = 2)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ls: cannot access 'p': No such file or directory
+status 101; outputs: 
+-- GH twice
+== g: completed in 0 s, o/g.h5
+g: t = 0.250 / 0.25 (0 s)
+== g: completed in 0 s, o/g.h5
+-- check of files that would panic or fail
+bad: format 3: 1 level(s) of 25³, spacing 1.0000 … 1.0000, half-width 12.000 … 12.000, 0.016 M points, about 0.02 GB; equation of state: ideal gas p = (Gamma - 1) rho eps, Gamma = 2; t_end 1, dt 0.25; observers: fluid, constraints
+status 0
+n: format 3: 1 level(s) of 13³, spacing NaN … NaN, half-width NaN … NaN, 0.002 M points, about 0.00 GB; t_end 0.5, dt NaN; the run ends at t = NaN (t_end = 0.5 is not a whole number of steps of NaN); observers: constraints
+status 0
+-- a second process with a changed file while the first runs
+c: time per phase: evolution: 0.8 s (92.9%); observer constraints: 0.1 s (6.8%); tracking and moving boxes: 0.0 s (0.0%); other: 0.0 s (0.3%)
+== c: completed in 1 s, q/c.h5
+..
+c: time per phase: evolution: 1.2 s (97.5%); observer constraints: 0.0 s (2.2%); tracking and moving boxes: 0.0 s (0.0%); other: 0.0 s (0.3%)
+== c: completed in 1 s, q/c.h5
+## attack2
+eta nan, hole: exit status 101
+eta -2, hole: exit status 101
+kappa1 -1, hole: exit status 101
+kappa1 nan, hole: exit status 101
+mass nan: exit status 101
+mass -1: exit status 101
+mass inf: exit status 101
+position nan: exit status 101
+position outside: exit status 101
+position on a point: exit status 101
+momentum nan: exit status 101
+spin 5: exit status 101
+## noeffect
+hole: kappa2 with kappa1 = 0: exit status 101
+hole: kappa1 = 0 alone: exit status 101
+hole: n_a without spectral: exit status 101
+hole: brill-lindquist with momentum: exit status 101
+hole: solver named, momentum: exit status 101
+hole: [fluid] mhd: exit status 101
+hole: [fluid] w_max: exit status 101
+hole: [fluid.atmosphere]: exit status 101
+hole: [cosmology]: exit status 101
+hole: [neutrinos]: exit status 101
+hole: cowling: exit status 101
+hole: shift frozen?: exit status 101
+hole: lapse?: exit status 101
+hole: horizon puncture 1: exit status 101
+hole: fields plane_at without plane: exit status 101
+hole: adaptive none: exit status 101
+hole: adaptive none, buffer 5: exit status 101
+hole: adaptive none, max_boxes 1: exit status 101
+hole: adaptive none, efficiency: exit status 101
+hole: adaptive none, min_box: exit status 101
+hole: device cpu with gpus: exit status 101
+hole: device cpu with block_points: exit status 101
+hole: device cpu with memory budget: exit status 101
+star: gamma_th: refused: parse: [fluid] gamma_th applies to a piecewise-polytropic eos only (the polytrope is evolved as an ideal gas with its own gamma)
+star: xi without mhd: refused: parse: [fluid] a_b, b_max, e_mag, p_cut, n_s, xi, w_max, p_limits and a_outer need mhd = true
+star: w_max without mhd: refused: parse: [fluid] a_b, b_max, e_mag, p_cut, n_s, xi, w_max, p_limits and a_outer need mhd = true
+star: p_limits without mhd: refused: parse: [fluid] a_b, b_max, e_mag, p_cut, n_s, xi, w_max, p_limits and a_outer need mhd = true
+star: a_outer without mhd: refused: parse: [fluid] a_b, b_max, e_mag, p_cut, n_s, xi, w_max, p_limits and a_outer need mhd = true
+star: b_max without mhd: refused: parse: [fluid] a_b, b_max, e_mag, p_cut, n_s, xi, w_max, p_limits and a_outer need mhd = true
+star: positivity: runs, NO EFFECT (output equal bit for bit); result Some("completed to t = 1")
+star: excision_lapse: runs, NO EFFECT (output equal bit for bit); result Some("completed to t = 1")
+star: failed_recovery: runs, NO EFFECT (output equal bit for bit); result Some("completed to t = 1")
+star: reset_below: runs, NO EFFECT (output equal bit for bit); result Some("completed to t = 1")
+star: cold_below: runs, NO EFFECT (output equal bit for bit); result Some("completed to t = 1")
+star: temperature_power: refused: parse: [fluid.atmosphere] rho_floor and temperature_power bound and extend the radial profile: they need profile = { r0 = …, power = … }
+star: rho_floor: refused: parse: [fluid.atmosphere] rho_floor and temperature_power bound and extend the radial profile: they need profile = { r0 = …, power = … }
+star: horizon puncture: refused: [[observe 1]] puncture = 1: there are 0 punctures
+star: horizon level: runs, series ["constraints", "fluid"] against ["constraints", "fluid", "horizon"]; result Some("completed to t = 1")
+star: kappa2 with kappa1 0: runs, constraints: 8 values differ, worst 9.642910192741828e-7, first Some((1, "H_rms", 9.824274321599474e-5, 9.82128296485478e-5)); fluid: 16 values differ, worst 9.1707759164; result Some("completed to t = 1")
+star: kappa1 0: runs, constraints: 8 values differ, worst 9.642910192741828e-7, first Some((1, "H_rms", 9.824274321599474e-5, 9.82128296485478e-5)); fluid: 16 values differ, worst 9.1707759164; result Some("completed to t = 1")
+star: follow: refused: parse: [grid] follow: a puncture number (1, 2, …) or "mean"
+star: chains: refused: parse: [grid.chains] from = 1: use 1 ≤ from < levels (levels = 1)
+star: solver n_a: refused: parse: [initial_data]: unknown key 'n_a' (allowed: kind, k, gamma, rho_c, pressure_factor, radial_velocity)
+flat: [gauge] initial: runs, NO EFFECT (output equal bit for bit); result Some("completed to t = 1")
+flat: [fluid]: refused: parse: [fluid] a_b, b_max, e_mag, p_cut, n_s, xi, w_max, p_limits and a_outer need mhd = true
+cosmo: eta: refused: parse: [gauge] lapse, shift, eta: a cosmological run evolves the conformal-time 1+log lapse of [cosmology] with zero shift; leave them out
+cosmo: lapse: refused: parse: [gauge] lapse, shift, eta: a cosmological run evolves the conformal-time 1+log lapse of [cosmology] with zero shift; leave them out
+cosmo: kappa1: runs, constraints: 4 values differ, worst 1.0336778511090125e-6, first Some((1, "H_l2", 0.00029173112923260686, 0.00029093858219317927)); flrw: 8 values differ, worst 6.6173028; result Some("completed to t = 0.4")
+cosmo: courant: runs, NO EFFECT (output equal bit for bit); result Some("completed to t = 0.4")
+cosmo: dissipation_shift_weight: refused: parse: [evolution] dissipation_shift_weight: the shift of a cosmological run is zero
+cosmo: levels: refused: parse: [grid] points = 10: refined levels need points ≡ 1 (mod 4)
+cosmo: ricci_gamma: runs, constraints: 4 values differ, worst 2.9214094994034837e-10, first Some((1, "H_l2", 0.00029173112923260686, 0.00029173113467632965)); flrw: 7 values differ, worst 3.952393; result Some("completed to t = 0.4")
+cosmo: impose: runs, constraints: 4 values differ, worst 1.0651358915692282e-9, first Some((1, "H_l2", 0.00029173112923260686, 0.0002917305993664567)); flrw: 8 values differ, worst 2.38957298; result Some("completed to t = 0.4")
+cosmo: dissipation_weight: runs, constraints: 4 values differ, worst 1.9245785557920833e-5, first Some((1, "H_l2", 0.00029173112923260686, 0.00030167265051278915)); flrw: 8 values differ, worst 1.2697781; result Some("completed to t = 0.4")
+cosmo: [fluid] positivity: refused: parse: [fluid] positivity: the [fluid] table applies to fluids (initial_data kind = "tov", "stars", "lorene", or "xcts" with a star) only
+gh: keep_last: NOT APPLIED
+gh: [gauge]: refused: [run file] gauge: unknown key (known: format, grid, initial_data, evolution, excision, device, observe)
+gh: damping: refused: [evolution] damping: unknown key (known: formulation, t_end, courant, dissipation, gh)
+gh: levels 1: runs, constraints: 33 values differ, worst 5.962912712644439e-2, first Some((0, "gh_constraint", 0.000314658493868558, 0.0003137875233979876)); result Some("completed to t = 0.25")
+gh: gpus: NOT APPLIED
+DONE

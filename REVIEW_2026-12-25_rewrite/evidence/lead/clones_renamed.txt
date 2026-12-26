@@ -1,0 +1,65 @@
+mode renamed, k = 60 tokens: 67407 code lines in 228 files, 12204 lines (18.1 %) lie in a repeated run
+files with most repeated lines
+    686 of  2088 ( 32 %)  gpu/src/fluid_tree.rs
+    636 of  1697 ( 37 %)  gpu/src/lib.rs
+    570 of  1168 ( 48 %)  gpu/src/z4c.cu
+    398 of   709 ( 56 %)  solver/src/fields/proca/star.rs
+    379 of  1048 ( 36 %)  gpu/src/mhd.cu
+    368 of   634 ( 58 %)  solver/src/initial_data/boson_star.rs
+    342 of   759 ( 45 %)  solver/src/spacetime/z4c.rs
+    286 of  1295 ( 22 %)  solver/src/hydro/fluid_tree.rs
+    286 of   738 ( 38 %)  gpu/src/fluid.cu
+    213 of   930 ( 22 %)  solver/src/run/systems/fluid_tree.rs
+    212 of   627 ( 33 %)  solver/src/run/registry/mod.rs
+    209 of   648 ( 32 %)  gpu/src/emulate.rs
+    200 of   379 ( 52 %)  solver/src/spacetime/gh/run.rs
+    193 of   487 ( 39 %)  gpu/src/hip.rs
+    183 of   523 ( 34 %)  solver/src/hydro/mhd.rs
+    176 of   244 ( 72 %)  solver/src/spacetime/sgb/run.rs
+    174 of   456 ( 38 %)  solver/src/run/systems/point_star.rs
+    171 of   569 ( 30 %)  gpu/src/fluid_cells.cu
+    170 of  1589 ( 10 %)  solver/src/run/runfile.rs
+    162 of  1135 ( 14 %)  solver/src/spacetime/z4c_grid.rs
+    160 of   973 ( 16 %)  solver/src/hydro/fluid_cells.rs
+    158 of   423 ( 37 %)  gpu/src/sgb.cu
+pairs (lines of the first file)
+    610  gpu/src/lib.rs  ~  gpu/src/lib.rs
+    605  gpu/src/fluid_tree.rs  ~  gpu/src/fluid_tree.rs
+    467  gpu/src/z4c.cu  ~  gpu/src/z4c.cu
+    378  solver/src/fields/proca/star.rs  ~  solver/src/initial_data/boson_star.rs
+    235  solver/src/hydro/fluid_tree.rs  ~  solver/src/hydro/fluid_tree.rs
+    218  solver/src/spacetime/z4c.rs  ~  solver/src/spacetime/z4c.rs
+    195  solver/src/run/registry/mod.rs  ~  solver/src/run/registry/mod.rs
+    184  solver/src/spacetime/gh/run.rs  ~  solver/src/spacetime/sgb/run.rs
+    171  gpu/src/emulate.rs  ~  gpu/src/hip.rs
+    156  gpu/src/mhd.cu  ~  gpu/src/mhd.cu
+    145  solver/src/run/runfile.rs  ~  solver/src/run/runfile.rs
+    138  gpu/src/fluid_cells.cu  ~  gpu/src/mhd.cu
+    138  gpu/src/fluid.cu  ~  gpu/src/fluid.cu
+    131  gpu/src/fluid_tree.rs  ~  gpu/src/multi/star.rs
+    125  solver/src/run/systems/fluid_tree.rs  ~  solver/src/run/systems/point_star.rs
+    122  solver/src/analysis/horizon.rs  ~  solver/src/analysis/horizon.rs
+    122  gpu/src/fluid.cu  ~  gpu/src/mhd.cu
+    112  solver/src/run/registry/builtin.rs  ~  solver/src/run/registry/builtin.rs
+    111  solver/src/hydro/eos.rs  ~  solver/src/hydro/eos.rs
+    110  gpu/src/gh.cu  ~  gpu/src/sgb.cu
+    107  solver/src/hydro/fluid_cells.rs  ~  solver/src/hydro/fluid_cells.rs
+    107  solver/src/run/systems/fluid_tree.rs  ~  solver/src/run/systems/vacuum_tree.rs
+    103  gpu/src/linear.cu  ~  gpu/src/z4c.cu
+    101  solver/src/spacetime/z4c_grid.rs  ~  solver/src/spacetime/z4c_grid.rs
+     99  gpu/src/emulate.rs  ~  gpu/src/emulate.rs
+     95  solver/src/fields/complex_scalar.rs  ~  solver/src/fields/proca.rs
+     90  solver/src/hydro/eos/tabulated.rs  ~  solver/src/hydro/eos/tabulated.rs
+     90  solver/src/run/systems/point_star.rs  ~  solver/src/run/systems/vacuum_tree.rs
+     81  gpu/src/fluid.rs  ~  gpu/src/fluid.rs
+     81  gpu/src/linear.cu  ~  gpu/src/linear.cu
+     77  gpu/src/sgb.cu  ~  gpu/src/sgb.cu
+     76  gpu/src/z4c.cu  ~  solver/src/spacetime/z4c.rs
+     73  gpu/src/multi/block.cu  ~  gpu/src/multi/block.cu
+     70  gpu/src/gh.cu  ~  gpu/src/gh.cu
+     67  gpu/src/hip.rs  ~  gpu/src/hip.rs
+     66  solver/src/run/checkpoint/identity_v1.rs  ~  solver/src/run/checkpoint/identity_v1.rs
+     63  gpu/src/refine.rs  ~  gpu/src/refine_tree.rs
+     61  solver/src/run/checkpoint/identity.rs  ~  solver/src/run/checkpoint/identity.rs
+     60  solver/src/error.rs  ~  solver/src/error.rs
+     57  solver/src/hydro/fluid3d.rs  ~  solver/src/hydro/fluid3d.rs

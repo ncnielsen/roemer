@@ -1,0 +1,11 @@
+freeze_h  t   0.00  |C| inner 4.881e-4  max|g-g(0)| inner 0.000e0  max|H-H0| 0.000e0
+freeze_h  t   2.00  |C| inner 5.924e-4  max|g-g(0)| inner 3.905e-4  max|H-H0| 0.000e0
+freeze_h  t   4.00  |C| inner 6.010e-4  max|g-g(0)| inner 4.496e-4  max|H-H0| 0.000e0
+freeze_h  t   6.00  |C| inner 5.903e-4  max|g-g(0)| inner 4.844e-4  max|H-H0| 0.000e0
+freeze_h  t   8.00  |C| inner 5.912e-4  max|g-g(0)| inner 5.155e-4  max|H-H0| 0.000e0
+freeze_h  t  10.00  |C| inner 5.897e-4  max|g-g(0)| inner 5.474e-4  max|H-H0| 0.000e0
+freeze_h  t  12.00  |C| inner 5.942e-4  max|g-g(0)| inner 5.832e-4  max|H-H0| 0.000e0
+freeze_h  t  14.00  |C| inner 5.945e-4  max|g-g(0)| inner 6.085e-4  max|H-H0| 0.000e0
+freeze_h  t  16.00  |C| inner 5.931e-4  max|g-g(0)| inner 6.266e-4  max|H-H0| 0.000e0
+freeze_h  t  18.00  |C| inner 5.943e-4  max|g-g(0)| inner 6.576e-4  max|H-H0| 0.000e0
+freeze_h  t  20.00  |C| inner 5.951e-4  max|g-g(0)| inner 6.800e-4  max|H-H0| 0.000e0

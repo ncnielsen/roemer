@@ -1,0 +1,10 @@
+
+running 1 test
+test z4c_tests::gpu_ram_expansion_matches_without ... GP10 with RAM expansion, slab 4 (6 slabs), 4 steps: 0 of 437500 values differ (max |Δ| 0.0e0, scale 1.2e0); Weyl: 0 differ
+GP10 with RAM expansion, slab 5 (5 slabs), 4 steps: 0 of 437500 values differ (max |Δ| 0.0e0, scale 1.2e0); Weyl: 0 differ
+GP10 with RAM expansion, slab 7 (4 slabs), 4 steps: 0 of 437500 values differ (max |Δ| 0.0e0, scale 1.2e0); Weyl: 0 differ
+GP10 with RAM expansion, slab 25 (1 slabs), 4 steps: 0 of 437500 values differ (max |Δ| 0.0e0, scale 1.2e0); Weyl: 0 differ
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 296 filtered out; finished in 56.75s
+

@@ -1,0 +1,6 @@
+   Compiling pyo3-ffi v0.30.1
+   Compiling roemer v0.15.0 (<SCRATCH>/areas/analysis/mut/roemer)
+   Compiling pyo3 v0.30.1
+   Compiling numpy v0.30.0
+   Compiling numerical-relativity-python v0.15.0 (<SCRATCH>/areas/analysis/mut/python)
+    Finished `release` profile [optimized] target(s) in 31.36s

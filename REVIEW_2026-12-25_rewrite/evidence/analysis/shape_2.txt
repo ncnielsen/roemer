@@ -1,0 +1,6 @@
+l_max 6: one evaluation of the surface's radius 176 ns (true)
+l_max 6: one evaluation of the surface's radius 218 ns (true)
+l_max 6: one evaluation of the surface's radius 176 ns (true)
+l_max 8: one evaluation of the surface's radius 270 ns (true)
+l_max 8: one evaluation of the surface's radius 268 ns (true)
+l_max 8: one evaluation of the surface's radius 443 ns (true)

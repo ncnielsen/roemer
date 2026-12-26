@@ -1,0 +1,19 @@
+[package]
+name = "probe-cce-1"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+numerical-relativity = { path = "<REPO>/solver", features = ["internals"] }
+rayon = "1"
+toml = "0.8"
+
+# same code generation for everybody, no fat LTO, so a probe builds in seconds once the core is compiled
+[profile.release]
+lto = false
+codegen-units = 16
+opt-level = 3
+debug = 1
+
+[workspace]

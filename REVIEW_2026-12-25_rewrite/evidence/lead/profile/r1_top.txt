@@ -1,0 +1,75 @@
+400000 samples
+self
+  28.1 %  numerical_relativity::analysis::sphere::interpolate
+  22.3 %  <numerical_relativity::spacetime::z4c_grid::Z4cGrid>::d2
+  11.4 %  <numerical_relativity::spacetime::z4c_grid::Z4cGrid>::rhs_with_floor::{closure#0}::{closure#2}::{closure#0}
+  10.7 %  <rayon::iter::for_each::ForEachConsumer<<numerical_relativity::spacetime::z4c_grid::Z4cGrid>::rhs_with_floor::{closure#0}> as rayon::iter::plumbing::F
+   8.4 %  numerical_relativity::spacetime::z4c::advect_upwind4::<<numerical_relativity::spacetime::z4c_grid::Z4cGrid>::rhs_with_floor::{closure#0}::{closure#2}:
+   4.6 %  <numerical_relativity::spacetime::z4c_grid::Z4cGrid>::d1
+   3.7 %  numerical_relativity::spacetime::z4c::z4c_rhs_with_floor
+   3.4 %  numerical_relativity::spacetime::z4c::ricci_conformal
+   2.1 %  <numerical_relativity::mesh::refinement_tree::RefinedTree>::advance
+   1.6 %  floor
+   1.3 %  <numerical_relativity::mesh::refinement::Refined>::fill_band
+   0.3 %  numerical_relativity::run::checkpoint::save
+   0.3 %  <&<numerical_relativity::initial_data::multigrid::Level>::relax::{closure#0} as core::ops::function::FnMut<((usize, &mut [f64]),)>>::call_mut
+   0.2 %  <alloc::raw_vec::RawVecInner>::try_allocate_in
+   0.2 %  <alloc::vec::Vec<usize> as core::clone::Clone>::clone
+   0.1 %  <&<numerical_relativity::initial_data::multigrid::Transfer1d>::apply_along::{closure#0} as core::ops::function::FnMut<((usize, &mut [f64]),)>>::call_m
+   0.1 %  numerical_relativity::spacetime::boundary::sommerfeld_rhs_newrad::{closure#1}
+   0.1 %  <&numerical_relativity::initial_data::poisson::laplacian::{closure#0} as core::ops::function::FnMut<((usize, &mut [f64]),)>>::call_mut
+   0.1 %  <numerical_relativity::spacetime::z4c_grid::Z4cGrid>::constraint_sweep::<<numerical_relativity::spacetime::z4c_grid::Z4cGrid>::constraints_in_shell_wi
+   0.1 %  <&numerical_relativity::initial_data::poisson::to_multigrid::{closure#0} as core::ops::function::FnMut<(usize,)>>::call_mut
+   0.1 %  <[[f64; 6]; 9] as core::default::Default>::default
+   0.1 %  <&numerical_relativity::spacetime::boundary::sommerfeld_rhs_newrad::{closure#3} as core::ops::function::FnMut<(usize,)>>::call_mut
+   0.1 %  <[f64; 3] as core::default::Default>::default
+   0.1 %  <core::iter::adapters::zip::Zip<core::slice::iter::IterMut<f64>, core::slice::iter::Iter<f64>> as core::iter::adapters::zip::ZipImpl<core::slice::iter
+total
+ 100.0 %  ?
+  65.9 %  std::sys::backtrace::__rust_begin_short_backtrace::<<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}, ()>
+  65.9 %  <std::thread::lifecycle::spawn_unchecked<<rayon_core::registry::DefaultSpawn as rayon_core::registry::ThreadSpawn>::spawn::{closure#0}, ()>::{closure#
+  65.9 %  <rayon_core::registry::WorkerThread>::wait_until_cold
+  65.9 %  <rayon_core::registry::ThreadBuilder>::run
+  65.9 %  <std::sys::thread::unix::Thread>::new::thread_start
+  64.6 %  rayon::iter::plumbing::bridge_producer_consumer::helper::<rayon::iter::enumerate::EnumerateProducer<rayon::slice::chunks::ChunksMutProducer<f64>>, ray
+  64.6 %  <rayon_core::job::StackJob<rayon_core::latch::LatchRef<rayon_core::latch::LockLatch>, <rayon_core::registry::Registry>::in_worker_cold<rayon_core::joi
+  64.6 %  rayon_core::join::join_context::<rayon::iter::plumbing::bridge_producer_consumer::helper<rayon::iter::enumerate::EnumerateProducer<rayon::slice::chunk
+  64.5 %  <rayon::iter::for_each::ForEachConsumer<<numerical_relativity::spacetime::z4c_grid::Z4cGrid>::rhs_with_floor::{closure#0}> as rayon::iter::plumbing::F
+  60.4 %  <rayon_core::job::StackJob<rayon_core::latch::SpinLatch, rayon_core::join::join_context::call_b<(), rayon::iter::plumbing::bridge_producer_consumer::h
+  34.1 %  std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode>
+  34.1 %  std::rt::lang_start_internal
+  34.1 %  roemer::cli::main_with
+  34.1 %  _start
+  34.1 %  roemer::main
+  34.1 %  std::rt::lang_start::<std::process::ExitCode>::{closure#0}
+  34.1 %  std::rt::lang_start::<std::process::ExitCode>
+  34.1 %  roemer::cli::run_file_with::<roemer::cli::main_with::{closure#23}>
+  34.1 %  numerical_relativity::run::systems::vacuum_tree::run
+  34.1 %  numerical_relativity::run::runner::run_with::<roemer::cli::main_with::{closure#23}>
+  33.9 %  numerical_relativity::run::drive::launch::<numerical_relativity::run::systems::vacuum_tree::VacuumTree>
+  33.5 %  <numerical_relativity::run::systems::vacuum_tree::VacuumTree as numerical_relativity::run::system::System>::step
+  33.5 %  <numerical_relativity::mesh::refinement_tree::RefinedTree>::step
+  33.5 %  <numerical_relativity::mesh::refinement_tree::RefinedTree>::advance
+  31.0 %  <numerical_relativity::mesh::refinement::Refined>::fill_band
+  29.7 %  numerical_relativity::analysis::sphere::interpolate
+  22.3 %  <numerical_relativity::spacetime::z4c_grid::Z4cGrid>::d2
+  19.8 %  numerical_relativity::spacetime::z4c::advect_upwind4::<<numerical_relativity::spacetime::z4c_grid::Z4cGrid>::rhs_with_floor::{closure#0}::{closure#2}:
+  11.4 %  <numerical_relativity::spacetime::z4c_grid::Z4cGrid>::rhs_with_floor::{closure#0}::{closure#2}::{closure#0}
+   7.1 %  numerical_relativity::spacetime::z4c::z4c_rhs_with_floor
+   4.6 %  <numerical_relativity::spacetime::z4c_grid::Z4cGrid>::d1
+   3.4 %  numerical_relativity::spacetime::z4c::ricci_conformal
+   1.6 %  floor
+   0.3 %  numerical_relativity::run::checkpoint::save
+   0.3 %  <rayon_core::job::StackJob<rayon_core::latch::LatchRef<rayon_core::latch::LockLatch>, <rayon_core::registry::Registry>::in_worker_cold<rayon_core::joi
+   0.3 %  rayon::iter::plumbing::bridge_producer_consumer::helper::<rayon::iter::enumerate::EnumerateProducer<rayon::slice::chunks::ChunksMutProducer<f64>>, ray
+   0.3 %  rayon_core::join::join_context::<rayon::iter::plumbing::bridge_producer_consumer::helper<rayon::iter::enumerate::EnumerateProducer<rayon::slice::chunk
+   0.3 %  <rayon::iter::for_each::ForEachConsumer<<numerical_relativity::initial_data::multigrid::Level>::relax::{closure#0}> as rayon::iter::plumbing::Folder<(
+   0.3 %  <&<numerical_relativity::initial_data::multigrid::Level>::relax::{closure#0} as core::ops::function::FnMut<((usize, &mut [f64]),)>>::call_mut
+   0.3 %  <rayon_core::job::StackJob<rayon_core::latch::SpinLatch, rayon_core::join::join_context::call_b<(), rayon::iter::plumbing::bridge_producer_consumer::h
+   0.2 %  <alloc::raw_vec::RawVecInner>::try_allocate_in
+   0.2 %  rayon::iter::plumbing::bridge_producer_consumer::helper::<rayon::iter::enumerate::EnumerateProducer<rayon::iter::len::MinLenProducer<rayon::slice::chu
+   0.2 %  <rayon::iter::for_each::ForEachConsumer<<numerical_relativity::initial_data::multigrid::Transfer1d>::apply_along::{closure#0}> as rayon::iter::plumbin
+   0.2 %  <rayon_core::job::StackJob<rayon_core::latch::LatchRef<rayon_core::latch::LockLatch>, <rayon_core::registry::Registry>::in_worker_cold<rayon_core::joi
+   0.2 %  rayon_core::join::join_context::<rayon::iter::plumbing::bridge_producer_consumer::helper<rayon::iter::enumerate::EnumerateProducer<rayon::iter::len::M
+   0.2 %  <&<numerical_relativity::initial_data::multigrid::Transfer1d>::apply_along::{closure#0} as core::ops::function::FnMut<((usize, &mut [f64]),)>>::call_m
+   0.2 %  <alloc::vec::Vec<usize> as core::clone::Clone>::clone

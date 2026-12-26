@@ -1,0 +1,29 @@
+hole: kappa2 with kappa1 = 0	p_h2	t_end = 0.2	t_end = 0.2\ndamping = { kappa1 = 0.0, kappa2 = 0.5 }
+hole: kappa1 = 0 alone	p_h2	t_end = 0.2	t_end = 0.2\ndamping = { kappa1 = 0.0 }
+hole: n_a without spectral	p_h2	kind = "punctures"	kind = "punctures"\nn_a = 20
+hole: brill-lindquist with momentum	p_h2	mass = 1.0	mass = 1.0\nmomentum = [0.1, 0.0, 0.0]
+hole: solver named, momentum	p_h2	kind = "punctures"	kind = "punctures"\nsolver = "brill-lindquist"
+hole: [fluid] mhd	p_h2	[evolution]	[fluid]\nmhd = true\n[evolution]
+hole: [fluid] w_max	p_h2	[evolution]	[fluid]\nw_max = 10.0\n[evolution]
+hole: [fluid.atmosphere]	p_h2	[evolution]	[fluid.atmosphere]\nthreshold = 10.0\n[evolution]
+hole: [cosmology]	p_h2	[evolution]	[cosmology]\nmu_l = 4.0\n[evolution]
+hole: [neutrinos]	p_h2	[evolution]	[neutrinos]\nkind = "leakage"\n[evolution]
+hole: cowling	p_h2	t_end = 0.2	t_end = 0.2\ncowling = true
+hole: shift frozen?	p_h2	[evolution]	[gauge]\nshift = "zzz"\n[evolution]
+hole: lapse?	p_h2	[evolution]	[gauge]\nlapse = "zzz"\n[evolution]
+hole: horizon puncture 1	p_h2	every = 0.1	every = 0.1\n[[observe]]\nkind = "horizon"\nevery = 0.1\nr0 = 0.6\npuncture = 1
+hole: fields plane_at without plane	p_h2	every = 0.1	every = 0.1\n[[observe]]\nkind = "fields"\nevery = 0.1\nfields = ["alpha"]\nplane_at = 1.0
+hole: adaptive none	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\n[initial_data]
+hole: adaptive none, buffer 5	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\nbuffer = 5\n[initial_data]
+hole: adaptive none, max_boxes 1	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\nmax_boxes = 1\n[initial_data]
+hole: adaptive none, efficiency	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\nefficiency = 0.2\n[initial_data]
+hole: adaptive none, min_box	p_h2	[initial_data]	[grid.adaptive]\ncriterion = "none"\npuncture_points = 9\nmin_box = 13\n[initial_data]
+hole: device cpu with gpus	p_h2	[evolution]	[device]\nkind = "cpu"\ngpus = 2\n[evolution]
+hole: device cpu with block_points	p_h2	[evolution]	[device]\nkind = "cpu"\nblock_points = 16\n[evolution]
+hole: device cpu with memory budget	p_h2	[evolution]	[device]\nkind = "cpu"\nmemory_budget_gb = 0.001\n[evolution]
+hole: follow 1	p_h2	levels = 2	levels = 2\nfollow = 1
+hole: follow 1, follow_from 1	p_h2	levels = 2	levels = 2\nfollow = 1\nfollow_from = 1
+hole: chains	p_h2	[initial_data]	[grid.chains]\nfrom = 1\npoints = 13\n[initial_data]
+hole: chains and follow	p_h2	[initial_data]	follow = 1\n[grid.chains]\nfrom = 1\npoints = 13\n[initial_data]
+hole: shift frozen	p_h2	[evolution]	[gauge]\nshift = "frozen"\n[evolution]
+hole: shift frozen and weight	p_h2	[evolution]\nt_end = 0.2	[gauge]\nshift = "frozen"\n[evolution]\nt_end = 0.2\ndissipation_shift_weight = 0.5

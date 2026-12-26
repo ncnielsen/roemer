@@ -1,0 +1,5 @@
+kappa2 beside kappa1 = 0	p_h2_k0	kappa1 = 0.0	kappa1 = 0.0, kappa2 = 0.5
+dissipation_shift_weight beside a frozen shift	p_h2_fr	t_end = 0.2	t_end = 0.2\ndissipation_shift_weight = 0.5
+min_box beside criterion none	p_h2_an	puncture_points = 9	puncture_points = 9\nmin_box = 13
+max_boxes beside criterion none	p_h2_an	puncture_points = 9	puncture_points = 9\nmax_boxes = 1
+efficiency beside criterion none	p_h2_an	puncture_points = 9	puncture_points = 9\nefficiency = 0.2

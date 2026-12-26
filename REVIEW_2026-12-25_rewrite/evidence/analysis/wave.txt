@@ -1,0 +1,18 @@
+input: harmonic gauge violated by 1.8e-13 of a term
+from the moments: E 43.37142632 J [-16.440080557629226, -15.635782461286253, -10.459350894402547] P [2.0270295971196375, -4.266036470789277, -4.317875808196405]
+r = 400: largest |r psi_lm + d2/du2 (h+ - i hx)_lm| over the largest mode: l=2 4.7e-3, l=3 6.7e-3, l=4 1.9e-11
+Psi4Flux:  E +4.287130e1 against +4.337143e1 (-1.2e-2)  J_z -1.028025e1 against -1.045935e1 (+1.7e-2)
+radiated:  E +4.337073e1 against +4.337143e1 (-1.6e-5)  J_z -1.045914e1 against -1.045935e1 (+2.0e-5)
+momentum from the modes, component 0: +2.051693e0 against +2.027030e0 (+1.2e-2)
+momentum from the modes, component 1: -4.283525e0 against -4.266036e0 (-4.1e-3)
+momentum from the modes, component 2: -4.322415e0 against -4.317876e0 (-1.1e-3)
+strain(): largest |strain - h| / max h 2.0e0;  |strain + h| / max h 6.7e-3
+analyse, order 1: E at the radii [-0.01134417824174272, -0.0028360458727090254, -0.0007090114738941278], omega0 0.1902, notes []
+   extrapolated: E +4.403954e1 against +4.337143e1 (+1.5e-2)  J_z -1.070047e1 against -1.045935e1 (-2.3e-2)
+   formula order 1: relative error of E at the radii [0.026163156186451042, 0.006661025876330884, 0.0016727713556745627], of J_z [0.04406180241923541, 0.011231719944300833, 0.0028214469844376477]
+analyse, order 2: E at the radii [-0.01134417824174272, -0.0028360458727090254, -0.0007090114738941278], omega0 0.1902, notes []
+   extrapolated: E +4.337486e1 against +4.337143e1 (+7.9e-5)  J_z -1.046090e1 against -1.045935e1 (-1.5e-4)
+   formula order 2: relative error of E at the radii [0.0002722061037372381, 1.7447428926287145e-5, 1.0972571127254582e-6], of J_z [0.0006018963195448812, 3.8501361434573056e-5, 2.420134941560903e-6]
+r = 15: error of r psi_lm at infinity l=2 order 0: 1.3e-1 l=2 order 1: 4.2e-3 l=2 order 2: 2.7e-4 l=3 order 0: 3.2e-1 l=3 order 1: 4.0e-2 l=3 order 2: 1.4e-3
+r = 30: error of r psi_lm at infinity l=2 order 0: 6.5e-2 l=2 order 1: 1.1e-3 l=2 order 2: 3.4e-5 l=3 order 0: 1.6e-1 l=3 order 1: 1.0e-2 l=3 order 2: 1.7e-4
+r = 60: error of r psi_lm at infinity l=2 order 0: 3.2e-2 l=2 order 1: 2.6e-4 l=2 order 2: 4.3e-6 l=3 order 0: 7.7e-2 l=3 order 1: 2.6e-3 l=3 order 2: 2.1e-5

@@ -1,0 +1,20 @@
+same	format = 3	format = 3
+comment	format = 3	# a comment\nformat = 3
+courant 0.125	t_end = 1.0	t_end = 1.0\ncourant = 0.125
+courant 0.25 (the default) written out	t_end = 1.0	t_end = 1.0\ncourant = 0.25
+points 15	points = 13	points = 15
+spacing 0.4	spacing = 0.5	spacing = 0.4
+spacing 0.5000000000000001	spacing = 0.5	spacing = 0.5000000000000001
+t_end 2	t_end = 1.0	t_end = 2.0
+t_end 0.5	t_end = 1.0	t_end = 0.5
+t_end 0.25 (before the checkpoint)	t_end = 1.0	t_end = 0.25
+t_end 1.01	t_end = 1.0	t_end = 1.01
+dissipation 0.2	t_end = 1.0	t_end = 1.0\ndissipation = 0.2
+ccz4	t_end = 1.0	t_end = 1.0\nformulation = "ccz4"
+gauge eta	[evolution]	[gauge]\neta = 1.0\n[evolution]
+every 0.25	every = 0.3	every = 0.25
+observer added		[[observe]]\nkind = "adm"\nevery = 0.5\nradius = 2.0
+observer removed	[[observe]]\nkind = "constraints"\nevery = 0.3\n	
+levels 1 written out	points = 13	points = 13\nlevels = 1
+keep_last		[checkpoint]\nkeep_last = true
+device gpu		[device]\nkind = "gpu"

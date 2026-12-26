@@ -1,0 +1,4 @@
+
+thread 'main' (3611) panicked at solver/src/hydro/fluid3d.rs:957:9:
+a TOV star needs K > 0 and Gamma > 1 (K = inf, Gamma = 2)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

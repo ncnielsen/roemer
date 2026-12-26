@@ -1,0 +1,9 @@
+R 30, record to l = 8, noise 0e0 per l in gamma and dr gamma at omega (0.4, 1.0), static deformation 0.003, to 240
+l_max 14 radial 8 du 0.8 filter on 9 relax 0: 65 s 
+   |h| 2.1e0 2.2e0 2.2e0 2.2e0 2.2e0 | |N| 1.5e-1 1.4e-2 4.5e-3 1.2e-3 3.1e-4 | J off the data 5.8e-5 1.0e-4 1.4e-4 1.8e-4 2.1e-4
+   angles moved by 5.6e-3 6.3e-3 6.6e-3 6.6e-3 6.6e-3 | J on the sphere: top two l kept 3.6e-4 3.6e-4 3.6e-4 3.6e-4 3.6e-4 | all l 4.2e-2 4.3e-2 4.4e-2 4.4e-2 4.4e-2
+l_max 12 radial 8 du 0.8 filter on 10 relax 0: 32 s 
+   |h| 2.1e0 2.2e0 2.2e0 2.2e0 2.2e0 | |N| 1.5e-1 1.4e-2 4.5e-3 1.2e-3 3.1e-4 | J off the data 2.6e-6 3.6e-6 4.2e-6 4.7e-6 5.2e-6
+   angles moved by 5.4e-3 6.0e-3 6.3e-3 6.3e-3 6.3e-3 | J on the sphere: top two l kept 1.2e-5 9.6e-6 9.1e-6 9.0e-6 9.0e-6 | all l 4.2e-2 4.3e-2 4.4e-2 4.4e-2 4.4e-2
+   against l_max 14 radial 8 du 0.8 filter on 9 relax 0: |dh| 2.1e-6 1.4e-5 3.9e-5 7.5e-5 1.2e-4 | |dN| 1.3e-7 3.8e-7 6.3e-7 8.8e-7 1.1e-6
+   largest strain difference at the end in (4, 0)

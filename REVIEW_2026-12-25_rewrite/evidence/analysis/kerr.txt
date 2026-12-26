@@ -1,0 +1,8 @@
+x [3.0, 1.0, 2.0] h 0.2: rel. error E 3.75e-4, B 1.30e-4 (sign -1/2 eps R_kl j u), Psi4 5.91e-3 (order -inf); exact Psi4 (+3.590755e-4,+3.264206e-4) code (+3.609713e-4,+3.285749e-4)
+x [3.0, 1.0, 2.0] h 0.1: rel. error E 2.33e-5, B 8.19e-6 (sign -1/2 eps R_kl j u), Psi4 3.65e-4 (order 4.02); exact Psi4 (+3.590755e-4,+3.264206e-4) code (+3.591922e-4,+3.265539e-4)
+x [3.0, 1.0, 2.0] h 0.05: rel. error E 1.45e-6, B 5.13e-7 (sign -1/2 eps R_kl j u), Psi4 2.28e-5 (order 4.00); exact Psi4 (+3.590755e-4,+3.264206e-4) code (+3.590827e-4,+3.264289e-4)
+x [3.0, 1.0, 2.0] h 0.025: rel. error E 9.09e-8, B 3.21e-8 (sign -1/2 eps R_kl j u), Psi4 1.42e-6 (order 4.00); exact Psi4 (+3.590755e-4,+3.264206e-4) code (+3.590759e-4,+3.264211e-4)
+x [-2.0, 4.0, 1.5] h 0.2: rel. error E 9.34e-5, B 7.62e-5 (sign -1/2 eps R_kl j u), Psi4 5.53e-4 (order -inf); exact Psi4 (-2.204634e-3,+3.028301e-4) code (-2.205858e-3,+3.027045e-4)
+x [-2.0, 4.0, 1.5] h 0.1: rel. error E 5.88e-6, B 4.78e-6 (sign -1/2 eps R_kl j u), Psi4 3.48e-5 (order 3.99); exact Psi4 (-2.204634e-3,+3.028301e-4) code (-2.204711e-3,+3.028220e-4)
+x [-2.0, 4.0, 1.5] h 0.05: rel. error E 3.68e-7, B 2.99e-7 (sign -1/2 eps R_kl j u), Psi4 2.18e-6 (order 4.00); exact Psi4 (-2.204634e-3,+3.028301e-4) code (-2.204639e-3,+3.028295e-4)
+x [-2.0, 4.0, 1.5] h 0.025: rel. error E 2.30e-8, B 1.87e-8 (sign -1/2 eps R_kl j u), Psi4 1.36e-7 (order 4.00); exact Psi4 (-2.204634e-3,+3.028301e-4) code (-2.204634e-3,+3.028300e-4)

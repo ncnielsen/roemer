@@ -1,0 +1,3 @@
+box of 33 points per side, 22 fields, 16254 points of the edge, 357588 values
+with an older state: values that differ 0 of 1430352; double instructions per value: one filling as it is 509; one state interpolated 168, one combination 5; per step of the parent (8 fillings) 4072 -> 376, 10.8 times fewer; loads 1720 -> 182
+without an older state: values that differ 0 of 1430352; double instructions per value: one filling as it is 339; one state interpolated 168, one combination 3; per step of the parent (8 fillings) 2712 -> 360, 7.5 times fewer; loads 1176 -> 174

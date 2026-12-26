@@ -1,0 +1,13 @@
+
+running 1 test
+test fluid_tree::tests::gpu_refined_tov_matches_cpu ... GF6 static TOV on 3 levels, coupled to Z4c, prolongation minmod, 3 coarse steps: 0 of 2133475 values differ; ρ_c 1.276697e-3, rest mass 1.499451
+GF6 static TOV on 3 levels, Cowling, prolongation minmod, 3 coarse steps: 0 of 1445975 values differ; ρ_c 1.276682e-3, rest mass 1.499451
+GF6 static TOV on 3 levels, coupled to Z4c, prolongation mc, 3 coarse steps: 0 of 2133475 values differ; ρ_c 1.276697e-3, rest mass 1.499451
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 296 filtered out; finished in 207.67s
+
+
+real	3m27.686s
+user	2m9.402s
+sys	0m1.272s

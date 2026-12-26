@@ -1,0 +1,11 @@
+wrong version 3: ok     zero_field_is_the_hydrodynamics_bit_for_bit 0.0 s
+field loop after a quarter crossing: max|div B| = 8.7e-19 (max|B~| 8.52e-4, h 0.03125), max|B^z| = 0e0, magnetic energy 0.589 of the initial, centre (0.501, 0.205)
+wrong version 3: ok     field_loop_keeps_div_b_at_round_off 68.2 s
+initial: E_mag 2.0692e-3, max|div B| 1.1e-15, max|B| 0.334
+after 16 coarse steps: E_mag 7.0995e-4, max|div B| 7.8e-16 (L2 5.5e-17), max|B| 0.185; worst div relative to |B|/h 2.4e-16; interface flux mismatch 1.6e-16; totals drift [7.431549426883139e-14, 9.595209632533087e-15, 8.817240421567835e-15, 1.3291008337543657e-16, 3.0137031482572913e-14]
+wrong version 3: ok     a_magnetised_blob_crosses_a_refined_box 9.5 s
+wrong version 3: ok     a_zero_field_is_the_hydrodynamics_bit_for_bit 7.2 s
+magnetised Ye blob across a box edge (mc, uniform Ye: false): 12 steps, integral of D Ye 1.5e-14, rest mass 9.4e-15, E_mag 0.580 of the initial, worst div 1.9e-16
+magnetised Ye blob across a box edge (wenoz + positivity, uniform Ye: false): 12 steps, integral of D Ye 2.5e-14, rest mass 2.4e-14, E_mag 0.823 of the initial, worst div 2.3e-16
+magnetised Ye blob across a box edge (mc, uniform Ye: true): 12 steps, integral of D Ye 2.9e-14, rest mass 1.2e-14, E_mag 0.565 of the initial, worst div 2.1e-16, max |Ye - 0.3| 6.1e-16
+wrong version 3: ok     d_ye_with_the_field_is_conserved_on_refined_levels 96.1 s

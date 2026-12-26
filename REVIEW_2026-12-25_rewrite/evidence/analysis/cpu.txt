@@ -1,0 +1,4 @@
+l_max 6: search from 1.3 r 692 ms (105 steps, 392 points, 16.8 us each), from 1.01 r 283 ms (83 steps), spin 6.0 ms, approximate symmetry 31 ms | radius function 233 ns, 19 of them 26 % of a point; hash lookup with sum 10.0 ns, 64 of them 4 % (true)
+l_max 8: search from 1.3 r 1002 ms (106 steps, 648 points, 14.6 us each), from 1.01 r 913 ms (84 steps), spin 15.8 ms, approximate symmetry 83 ms | radius function 300 ns, 19 of them 39 % of a point; hash lookup with sum 10.5 ns, 64 of them 5 % (true)
+one step of this 65^3 box: 2440 ms
+Weyl field of the whole box: 363 ms

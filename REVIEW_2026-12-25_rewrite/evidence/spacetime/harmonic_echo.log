@@ -1,0 +1,4 @@
+harmonic slicing, plain Sommerfeld, lapse speed in the band sqrt 2 (the code): largest lapse perturbation at the centre after t = 12, in units of the initial one: 0.0365 at t = 23.2
+harmonic slicing, plain Sommerfeld, lapse speed in the band 1 (probe): largest lapse perturbation at the centre after t = 12, in units of the initial one: -0.0038 at t = 15.4
+harmonic slicing, NewRad (power 1, as runs use), lapse speed in the band sqrt 2 (the code): largest lapse perturbation at the centre after t = 12, in units of the initial one: 0.0377 at t = 21.6
+harmonic slicing, NewRad (power 1, as runs use), lapse speed in the band 1 (probe): largest lapse perturbation at the centre after t = 12, in units of the initial one: -0.0072 at t = 16.2

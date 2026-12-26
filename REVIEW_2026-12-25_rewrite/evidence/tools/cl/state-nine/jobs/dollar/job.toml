@@ -1,0 +1,8 @@
+name = "dollar"
+commit = "342130807bc5ad3629434de35d1b55efff805f53"
+requires = "cpu"
+build = "n=5; echo n is $n > built.txt; for f in *.txt; do echo found $f; done; echo job folder $JOB"
+command = "cat built.txt text.txt; echo greeting $GREETING; echo label: ${ROEMER_GIT_COMMIT:-none}"
+inputs = []
+priority = 0
+after = []

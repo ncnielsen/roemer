@@ -1,0 +1,104 @@
+##### 1 compare: missing folders, different results
+$ roemer cluster compare <SCRATCH>/areas/tools/cl/no-such-1 <SCRATCH>/areas/tools/cl/no-such-2
+verdict: inconclusive
+   exit 0
+$ roemer cluster compare d/a d/b
+verdict: differs
+x.csv: 2 rows, differing values: 1; first at row 2 (t = 1), column v: 2e0 vs 3e0; max |diff| 1e0, relative to the column 3.333333333333333e-1 at row 2 (t = 1), column v
+   exit 0
+##### 2 a job that was killed; a worker that was renamed
+$ roemer cluster add spec/k.toml
+queued tlskill (commit none, requires cpu)
+   exit 0
+$ roemer cluster dispatch
+tlskill → a
+   exit 0
+killing my own process group 8281
+$ roemer cluster collect
+   exit 0
+$ roemer cluster status
+tlskill                      running   cpu   a            2026-12-25 23:15:14 
+   exit 0
+$ roemer cluster run 1
+   exit 124
+$ roemer cluster collect
+   exit 0
+$ roemer cluster run 1
+   exit 124
+##### 3 a state file cut short; exit status when a job failed
+$ roemer cluster add spec/bad.toml
+queued bad (commit none, requires cpu)
+   exit 0
+$ roemer cluster add spec/cut.toml
+queued cut (commit none, requires cpu)
+   exit 0
+$ roemer cluster run 1
+bad → a
+bad: failed on a (exit 3)
+   exit 0
+$ roemer cluster status
+<SCRATCH>/areas/tools/cl/state-three/jobs/cut/state.toml: TOML parse error at line 1, column 1
+  |
+1 | 
+  | ^
+missing field `status`
+: this job is left out
+bad                          failed    cpu   a            2026-12-25 23:15:24 exit 3
+   exit 0
+##### 4 one failed fetch
+$ roemer cluster add spec/f1.toml
+queued f1 (commit none, requires cpu)
+$ roemer cluster add spec/f2.toml
+queued f2 (commit none, requires cpu)
+$ roemer cluster add spec/f3.toml
+queued f3 (commit none, requires cpu)
+$ roemer cluster run 1
+f1 → s
+roemer cluster: s: Connection reset by peer
+   exit 1
+$ roemer cluster status
+f1                           running   cpu   s            2026-12-25 23:15:25 
+f2                           queued    cpu                 
+f3                           queued    cpu                 
+   exit 0
+##### 5 the connection is lost after the start
+$ roemer cluster add spec/tw.toml
+queued twice (commit none, requires cpu)
+   exit 0
+$ roemer cluster dispatch
+twice: not started on s: s: Connection closed by remote host
+   exit 0
+$ roemer cluster status
+twice                        queued    cpu                 
+   exit 0
+$ roemer cluster dispatch
+twice → s
+   exit 0
+processes of this job now: 2
+$ roemer cluster run 1
+twice: done on s (exit 0)
+   exit 0
+started by 8435
+started by 8457
+ended
+ended
+##### 6 cancel while another process dispatches
+$ roemer cluster add spec/c1.toml
+queued c1 (commit none, requires cpu)
+$ roemer cluster add spec/c2.toml
+queued c2 (commit none, requires cpu)
+$ roemer cluster cancel c2
+c2 cancelled
+   exit 0
+$ roemer cluster dispatch
+c1 → s
+c2 → s
+   exit 0
+$ roemer cluster status
+c1                           running   cpu   s            2026-12-25 23:15:32 
+c2                           running   cpu   s            2026-12-25 23:15:34 
+   exit 0
+$ roemer cluster collect
+c1: done on s (exit 0)
+c2: done on s (exit 0)
+   exit 0

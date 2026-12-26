@@ -1,0 +1,28 @@
+33 and 41 points, 1 cards, blocks [1, 1]: MB [66]; built against bytes() [+0.00] %, against quick_bytes() [+0.00] %
+    moved toward [1.2, 1.2, 1.2] (Ok(true)): peak against quick_bytes() [+3.89] %, held after it [+0.00] %
+    moved toward [1.2, 0.0, 0.0] (Ok(true)): peak against quick_bytes() [+0.86] %, held after it [+0.00] %
+    moved toward [-1.2, -1.2, -1.2] (Ok(true)): peak against quick_bytes() [+3.87] %, held after it [+0.00] %
+41 and 65 points, 1 cards, blocks [1, 1]: MB [236]; built against bytes() [+0.00] %, against quick_bytes() [+0.00] %
+    moved toward [1.2, 1.2, 1.2] (Err("a box of level 1 would leave its parent following the punctures: enlarge level 0")): peak against quick_bytes() [+0.00] %, held after it [+0.00] %
+    moved toward [1.2, 0.0, 0.0] (Err("a box of level 1 would leave its parent following the punctures: enlarge level 0")): peak against quick_bytes() [+0.00] %, held after it [+0.00] %
+    moved toward [-1.2, -1.2, -1.2] (Err("a box of level 1 would leave its parent following the punctures: enlarge level 0")): peak against quick_bytes() [+0.00] %, held after it [+0.00] %
+33 and 41 points, 2 cards, blocks [2, 2]: MB [38, 40]; built against bytes() [+0.00 +0.00] %, against quick_bytes() [+0.00 +0.00] %
+    moved toward [1.2, 1.2, 1.2] (Ok(true)): peak against quick_bytes() [+3.55 +3.76] %, held after it [+0.81 +1.06] %
+    moved toward [1.2, 0.0, 0.0] (Ok(true)): peak against quick_bytes() [+1.60 +1.89] %, held after it [+0.81 +1.06] %
+    moved toward [-1.2, -1.2, -1.2] (Ok(true)): peak against quick_bytes() [+4.44 +4.69] %, held after it [+0.82 +1.04] %
+41 and 65 points, 2 cards, blocks [2, 2]: MB [131, 135]; built against bytes() [+0.00 +0.00] %, against quick_bytes() [+0.00 +0.00] %
+    moved toward [1.2, 1.2, 1.2] (Err("a box of level 1 would leave its parent following the punctures: enlarge level 0")): peak against quick_bytes() [+0.00 +0.00] %, held after it [+0.00 +0.00] %
+    moved toward [1.2, 0.0, 0.0] (Err("a box of level 1 would leave its parent following the punctures: enlarge level 0")): peak against quick_bytes() [+0.00 +0.00] %, held after it [+0.00 +0.00] %
+    moved toward [-1.2, -1.2, -1.2] (Err("a box of level 1 would leave its parent following the punctures: enlarge level 0")): peak against quick_bytes() [+0.00 +0.00] %, held after it [+0.00 +0.00] %
+33 and 41 points, 3 cards, blocks [3, 3]: MB [29, 35, 28]; built against bytes() [+0.00 +0.00 +0.00] %, against quick_bytes() [+0.00 +0.00 +0.00] %
+    moved toward [1.2, 1.2, 1.2] (Ok(true)): peak against quick_bytes() [+3.57 +3.01 +3.92] %, held after it [+2.97 +2.07 +3.25] %
+    moved toward [1.2, 0.0, 0.0] (Ok(true)): peak against quick_bytes() [+3.09 +2.26 +5.29] %, held after it [+3.09 +2.26 +3.51] %
+    moved toward [-1.2, -1.2, -1.2] (Ok(true)): peak against quick_bytes() [+6.78 +5.25 +7.26] %, held after it [+3.10 +2.26 +3.49] %
+41 and 65 points, 3 cards, blocks [3, 3]: MB [101, 116, 97]; built against bytes() [+0.00 +0.00 +0.00] %, against quick_bytes() [+0.00 +0.00 +0.00] %
+    moved toward [1.2, 1.2, 1.2] (Err("a box of level 1 would leave its parent following the punctures: enlarge level 0")): peak against quick_bytes() [+0.00 +0.00 +0.00] %, held after it [+0.00 +0.00 +0.00] %
+    moved toward [1.2, 0.0, 0.0] (Err("a box of level 1 would leave its parent following the punctures: enlarge level 0")): peak against quick_bytes() [+0.00 +0.00 +0.00] %, held after it [+0.00 +0.00 +0.00] %
+    moved toward [-1.2, -1.2, -1.2] (Err("a box of level 1 would leave its parent following the punctures: enlarge level 0")): peak against quick_bytes() [+0.00 +0.00 +0.00] %, held after it [+0.00 +0.00 +0.00] %
+three levels of 65 points, 2 cards, blocks [2, 2, 2]: MB [242, 250]; built against bytes() [+0.00 +0.00] %, against quick_bytes() [+0.00 +0.00] %
+    moved toward [0.6, 0.6, 0.6] (Ok(true)): peak against quick_bytes() [+1.85 +1.93] %, held after it [+0.79 +0.82] %
+41 and 65 points, 2 cards, blocks [2, 2]: MB [131, 135]; built against bytes() [+0.00 +0.00] %, against quick_bytes() [+0.00 +0.00] %
+    moved toward [3.4, 3.4, 3.4] (Err("a box of level 1 would leave its parent following the punctures: enlarge level 0")): peak against quick_bytes() [+0.00 +0.00] %, held after it [+0.00 +0.00] %

@@ -1,0 +1,19 @@
+##### gh-memory
+generalized harmonic run file, 1 step(s): at most 189.6 MB on the card
+generalized harmonic run file, 3 step(s): at most 194.3 MB on the card
+##### inject star
+== star: 97 operations of the card from 40 places, 1.00 s a run
+  passed on as an error: 40; otherwise: 0
+    as Error::Numerics: 15 places, e.g. ["fluid.rs:165 launch", "fluid.rs:199 launch", "fluid.rs:233 launch", "fluid.rs:350 copy", "fluid.rs:357 copy"]
+    as Error::Other: 25 places, e.g. ["eos.rs:15 alloc", "fluid.rs:138 alloc", "fluid.rs:141 alloc", "fluid.rs:221 download", "lib.rs:1056 alloc"]
+##### inject star-tree
+== star-tree: 640 operations of the card from 89 places, 3.11 s a run
+  src/fluid_tree.rs:1452 upload (1 times): PANIC upload of the fluid's parameters: emulation: injected
+  passed on as an error: 88; otherwise: 1
+    as Error::Numerics: 42 places, e.g. ["fluid_tree.rs:544 alloc", "fluid_tree.rs:1631 launch", "fluid_tree.rs:1800 launch", "fluid_tree.rs:1927 copy", "fluid_tree.rs:2256 copy", "refine_tree.rs:443 launch"]
+    as Error::Other: 46 places, e.g. ["eos.rs:15 alloc", "fluid_tree.rs:662 alloc", "fluid_tree.rs:684 alloc", "fluid_tree.rs:1008 alloc", "lib.rs:1055 alloc", "refine_tree.rs:399 upload"]
+##### inject vacuum-run
+== vacuum-run: 303 operations of the card from 25 places, 4.98 s a run
+  passed on as an error: 25; otherwise: 0
+    as Error::Device: 10 places, e.g. ["lib.rs:1195 alloc", "lib.rs:1202 alloc", "lib.rs:1223 launch", "refine_tree.rs:354 copy", "refine_tree.rs:443 launch"]
+    as Error::Other: 15 places, e.g. ["lib.rs:1055 alloc", "lib.rs:1061 alloc", "lib.rs:1240 upload", "refine_tree.rs:121 alloc", "refine_tree.rs:399 alloc"]

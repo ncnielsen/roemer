@@ -1,0 +1,51 @@
+format = 3
+# a note of mine on this run, line 1, that stands nowhere else
+# a note of mine on this run, line 2, that stands nowhere else
+# a note of mine on this run, line 3, that stands nowhere else
+# a note of mine on this run, line 4, that stands nowhere else
+# a note of mine on this run, line 5, that stands nowhere else
+# a note of mine on this run, line 6, that stands nowhere else
+# a note of mine on this run, line 7, that stands nowhere else
+# a note of mine on this run, line 8, that stands nowhere else
+# a note of mine on this run, line 9, that stands nowhere else
+# a note of mine on this run, line 10, that stands nowhere else
+# a note of mine on this run, line 11, that stands nowhere else
+# a note of mine on this run, line 12, that stands nowhere else
+# a note of mine on this run, line 13, that stands nowhere else
+# a note of mine on this run, line 14, that stands nowhere else
+# a note of mine on this run, line 15, that stands nowhere else
+# a note of mine on this run, line 16, that stands nowhere else
+# a note of mine on this run, line 17, that stands nowhere else
+# a note of mine on this run, line 18, that stands nowhere else
+# a note of mine on this run, line 19, that stands nowhere else
+# a note of mine on this run, line 20, that stands nowhere else
+# a note of mine on this run, line 21, that stands nowhere else
+# a note of mine on this run, line 22, that stands nowhere else
+# a note of mine on this run, line 23, that stands nowhere else
+# a note of mine on this run, line 24, that stands nowhere else
+# a note of mine on this run, line 25, that stands nowhere else
+# a note of mine on this run, line 26, that stands nowhere else
+# a note of mine on this run, line 27, that stands nowhere else
+# a note of mine on this run, line 28, that stands nowhere else
+# a note of mine on this run, line 29, that stands nowhere else
+# a note of mine on this run, line 30, that stands nowhere else
+# a note of mine on this run, line 31, that stands nowhere else
+# a note of mine on this run, line 32, that stands nowhere else
+# a note of mine on this run, line 33, that stands nowhere else
+# a note of mine on this run, line 34, that stands nowhere else
+# a note of mine on this run, line 35, that stands nowhere else
+# a note of mine on this run, line 36, that stands nowhere else
+# a note of mine on this run, line 37, that stands nowhere else
+# a note of mine on this run, line 38, that stands nowhere else
+# a note of mine on this run, line 39, that stands nowhere else
+# a note of mine on this run, line 40, that stands nowhere else
+[grid]
+spacing = 0.5
+points = 13
+[initial_data]
+kind = "flat"
+[evolution]
+t_end = 0.25
+[[observe]]
+kind = "constraints"
+every = 0.125

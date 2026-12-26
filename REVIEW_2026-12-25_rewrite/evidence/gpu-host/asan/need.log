@@ -1,0 +1,22 @@
+== tree, needs() = nothing: per step: s, D, |S_x|, spacetime (processor | card)
+  every_step s = 0 | 0: D 3.788935319758e0 same, S 1.387822e0 same, Z 4.234859744096e4 same
+  every_step s = 1 | 1: D 3.787587942569e0 +1.3e-3, S 1.386982e0 +8.4e-4, Z 4.339327500310e4 -1.0e3
+  every_step s = 2 | 2: D 3.792175424824e0 -3.2e-3, S 1.389718e0 -1.9e-3, Z 4.386848475640e4 -1.5e3
+  every_step s = 3 | 3: D 3.795730596290e0 same, S 1.392934e0 same, Z 4.407376945375e4 same
+  every_step s = 4 | 4: D 3.798541326257e0 -2.8e-3, S 1.396686e0 -3.8e-3, Z 4.415311708140e4 -7.9e1
+  every_step s = 5 | 5: D 3.800931475235e0 -5.2e-3, S 1.401125e0 -8.2e-3, Z 4.417439482891e4 -1.0e2
+  every_step s = 6 | 6: D 3.802974208552e0 same, S 1.406165e0 same, Z 4.416962603345e4 same
+  observed t = 0 | 0: D same, S same, Z same
+  observed t = 1.125 | 1.125: D same, S same, Z same
+  observed t = 2.25 | 2.25: D same, S same, Z same
+== one level, needs() = nothing: per step: s, D, |S_x|, spacetime (processor | card)
+  every_step s = 0 | 0: D 1.505470633893e0 same, S 0.000000e0 same, Z 4.269983549453e4 same
+  every_step s = 1 | 1: D 1.505460416094e0 +1.0e-5, S 1.004336e-4 -1.0e-4, Z 4.269753088461e4 +2.3e0
+  every_step s = 2 | 2: D 1.505451217398e0 +1.9e-5, S 1.967836e-4 -2.0e-4, Z 4.269497374515e4 +4.9e0
+  every_step s = 3 | 3: D 1.505442491527e0 same, S 2.891171e-4 same, Z 4.269207435247e4 same
+  every_step s = 4 | 4: D 1.505434037887e0 +8.5e-6, S 3.775458e-4 -8.8e-5, Z 4.268878715695e4 +3.3e0
+  every_step s = 5 | 5: D 1.505425800637e0 +1.7e-5, S 4.622346e-4 -1.7e-4, Z 4.268509848235e4 +7.0e0
+  every_step s = 6 | 6: D 1.505417754802e0 same, S 5.437865e-4 same, Z 4.268101757157e4 same
+  observed t = 0 | 0: D same, S same, Z same
+  observed t = 0.75 | 0.75: D same, S same, Z same
+  observed t = 1.5 | 1.5: D same, S same, Z same
