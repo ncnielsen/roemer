@@ -111,3 +111,16 @@ Both sides count: theirs repeats its 55 slices to the last bit, ours its central
 
 **A suspect, now that place and time are known** (D121): what Roemer does at its outer edge with a field that is not flat there. **The test that could prove it wrong,** to be planned by the other session: the same star with the edge at 44 and nothing else changed. If the edge is it, the rise reaches the centre later, at about t = 55 instead of 28, and the drift to t = 50 falls with the spacing. If the rise stays at 28, the suspect is wrong.
 This session has read other codes' outer edges and writes nothing of ours there.
+
+## 10. The test of the suspect, 26 December (run and judged by the other session; its rule was committed before)
+`plan/metric-fourth-order-0.16`, 65c97949, end of `verification/star-balance/fourth-order-metric/PLAN.md`. The same star with the outer edge at 44:
+
+| | Edge at 21 to 22 | Edge at 44 |
+|---|---|---|
+| Rise at the centre between t = 24 and 36, spacing 0.75 and 0.5 | 1.800 %, 1.404 % | 0.022 %, 0.041 % |
+| When the rise comes | t = 28 | t = 48 to 66, by 1.51 % and 1.33 % |
+| Mean drift | +0.40 %, +0.63 % (t = 25 to 50) | −0.90 %, −0.29 % (t = 25 to 48): it falls, order 2.8 |
+
+**The rise is made at the outer edge.** Without it the drift falls with the spacing and is still 4 times GR-Athena++'s at 0.5.
+
+**What this comparison did not show: the edge that a user's star has.** Our side came from an example program (`star_metric`) whose boxes have the plain outgoing-wave condition (Sommerfeld's) alone. A run file has `outer_edge = "interior-rate"` by default. So sections 7 and 9 speak of that example's edge, **not of Roemer's default**. The same star with the default edge runs now; until it is read, nothing here says how the default behaves.
