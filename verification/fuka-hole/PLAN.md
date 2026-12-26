@@ -70,3 +70,14 @@ Nothing in the evolution changes. **Criteria as in section 3, word for word**, w
 
 **Prediction.** The horizon is found on level 7 at every output. If it is not, the cause above is wrong or incomplete, and the check fails again.
 The first verdict stays on record beside the second.
+
+### 6.1 Two mistakes in this section, found on 26 December at about 04:20, before the fine run
+
+The coarse run had ended and been looked at: whether a horizon was found, its radius at some outputs, and mass and residual at the first two or three. It is found at all 33 outputs, on all three levels.
+
+1. **The levels in a run file count from 1, and the text above counted from 0.** `level = 7, 8, 6` are the spacings 0.096, 0.048 and 0.192 (fine: two thirds of that), not 0.048, 0.024 and 0.096.
+   What the text promised, "box to 1.536, spacing 0.048 and 0.032", is `level = 8`. So `judge2.py` now reads **every point a to d from `level = 8`**. The criteria stay.
+2. **The cause given above is wrong.** The horizon does not leave the finest box: its mean radius stays near 0.6. What leaves the box is the *start* of the next search: the observer
+   starts from a sphere 1.3 times as large as the horizon found last, 0.704, and with the four points that the search needs beyond it that does not fit into 0.768 (coarse grid). It then gives up
+   instead of starting from a smaller sphere. In the fine run the same happens one output later. So it is a fault of the software, in the search only: the wave and H_rms of the two coarse runs are
+   equal to the last digit.

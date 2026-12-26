@@ -1,5 +1,5 @@
 """Judges the runs of PLAN.md, section 6, once: judge2.py FOLDER, which holds coarse.h5, fine.h5, filling-5.h5 of runs-2.
-Point a is read on level 8, b to d on level 7."""
+Every point is read on the level of spacing 0.048 (coarse) and 0.032 (fine): `level = 8` in the run files."""
 import os, sys
 import h5py, numpy as np
 
@@ -9,10 +9,10 @@ M0, J0, MADM = 0.878233, 0.84, 1.00616
 def read(folder, name):
     f = h5py.File(os.path.join(folder, name + ".h5"), "r")
     w, c = f["waves"], f["constraints"]
-    # in the run files' order: level 7, 8, 6
+    # in the run files' order: level = 7, 8, 6, counted from 1 (PLAN.md, 6.1): the one of spacing 0.048 and 0.032 is read
     names = sorted((k for k in f if k.startswith("horizon")), key=lambda k: int(k.split("_")[1]))
     assert len(names) == 3, names
-    h = f[names[0]]
+    h = f[names[1]]
     t = h["t"][:]
     m, j = np.abs(h["M_irr"][:]), np.abs(h["J_akv"][:])
     start = (abs(float(f[names[1]]["M_irr"][0])), abs(float(f[names[1]]["J_akv"][0])))
