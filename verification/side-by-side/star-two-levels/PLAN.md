@@ -93,3 +93,21 @@ Differences between the runs that remain: the outer edge (24 against 21 to 22), 
 **Theirs:** `wenoz` at 0.75 and 0.5 once more to t = 40, the files of section 2 with one change: the slice of the spacetime's variables (`geom.z4c`, lapse among them) is written every 0.75 like that of the fluid (`tools/run_map.sh`). The central density has to be that of section 7 to the last digit; else the runs do not count.
 **Ours:** the same output on the x axis from the program of `verification/star-balance/fourth-order-metric`, asked of the other session.
 **How it is read:** at each output and each x the difference ours minus theirs of (value minus its first value), for ρ, the lapse and χ. An event's *front* at x is the first time at which this exceeds a tenth of its largest size at the centre within the window (first event t = 10 to 20, second 24 to 36). If the fronts on both grids run inwards from one place, within two spacings of the coarse level, **that place is where it starts**; if they are at the centre first, it starts there; if the grids disagree, nothing is said.
+
+## 9. The map read, 26 December, 16:10
+Both sides count: theirs repeats its 55 slices to the last bit, ours its central density at all common times. Ours from `verification/star-balance/fourth-order-metric/results/axis` (1e684e44), WENO-Z. `tools/fronts.py`, `results/map/fronts.txt`.
+
+![Where and when the two part](results/map/star_map.png)
+
+**By the letter of section 8: not one place.** On both grids the two codes part at **two** places almost at once: at the outer edge (t = 0.75 to 1.5) and at a distance of about 8, where the star ends (t = 0.75 to 2.25). The two events have opposite signs and run through each other, so the time of the first crossing of a limit cannot tell them apart. Section 8 did not foresee this.
+
+**Read with the sign, added afterwards** (`tools/own.py`, `results/map/own.txt`; on the figure by eye), each has one place, the same on both grids:
+
+1. **The second event, the rise that does not converge, starts at Roemer's outer edge at t = 0.** The time from which χ stays above theirs, 0.5: 1.5 at the edge, 3.75 at 18, 8.25 at 14, 16.5 at 10, 24 at 8, 28.5 at 2, 29.25 at the centre; 0.75 likewise, 27 at the centre. Light from the edge needs 31.4 and 30.3 by the start data. **At a distance of 20 ours changes χ at once, by 60 to 77·10⁻⁴ until t = 40; theirs by at most 0.3·10⁻⁴,** two hundred times less.
+2. **The first event, the small step down, starts at the star's surface** and reaches the centre at t = 13 to 14. It gets smaller with the spacing.
+
+- **It has nothing to do with the way the metric reaches the fluid:** at the edge ours with today's way gives the same numbers (16.4 and 8.7·10⁻⁴ at t = 3, both ways). In today's runs it is hidden under the larger drift.
+- **So the +0.4, +0.6, +0.8 % that did not fall are, for the most part, the outer edge** at 21 to 22, 2.6 star radii away. How large it is with the edge where real runs have it is not known from this.
+
+**A suspect, now that place and time are known** (D121): what Roemer does at its outer edge with a field that is not flat there. **The test that could prove it wrong,** to be planned by the other session: the same star with the edge at 44 and nothing else changed. If the edge is it, the rise reaches the centre later, at about t = 55 instead of 28, and the drift to t = 50 falls with the spacing. If the rise stays at 28, the suspect is wrong.
+This session has read other codes' outer edges and writes nothing of ours there.

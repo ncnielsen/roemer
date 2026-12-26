@@ -1,0 +1,84 @@
+
+density, 0.75, from_points: start values differ by at most 5.2e-12
+  |x|            0.38   1.88   4.12   5.62   7.88  10.12  11.62  14.25  15.75  17.25  20.25
+  first  as written              7.50  11.25  12.00   9.75   1.50    nan    nan    nan    nan    nan    nan   limit 9.4e-07
+  first  since start of window  12.75  12.00  14.25  15.00  15.75    nan    nan    nan    nan    nan    nan   limit 7.8e-07
+  second as written             10.50  12.00  16.50  14.25   3.00    nan    nan    nan    nan    nan    nan   limit 1.7e-06
+  second since start of window  26.25  26.25  27.00  29.25    nan    nan    nan    nan    nan    nan    nan   limit 2.6e-06
+
+lapse, 0.75, from_points: start values differ by at most 2.3e-03
+  |x|            0.00   2.25   3.75   6.00   8.25   9.75  12.00  13.50  16.50  18.00  19.50  21.00
+  first  as written              9.00   7.50   6.00   3.75   2.25   3.00   4.50   6.75   2.25   0.75   0.75   1.50   limit 1.2e-04
+  first  since start of window  11.25  15.75  15.75  16.50  16.50  16.50  16.50  17.25  19.50    nan    nan    nan   limit 2.1e-04
+  second as written              9.00   7.50   6.00   4.50   3.00   3.75  16.50   8.25   3.00   1.50   1.50   1.50   limit 1.6e-04
+  second since start of window  25.50  25.50  26.25  28.50  26.25  27.00  27.75  29.25  30.75  32.25  33.75  34.50   limit 2.6e-04
+
+chi, 0.75, from_points: start values differ by at most 2.5e-03
+  |x|            0.00   2.25   3.75   6.00   8.25   9.75  12.00  13.50  16.50  18.00  19.50  21.00
+  first  as written              8.25   8.25   9.00   5.25   2.25   3.75   5.25   5.25   1.50   0.75   0.75   0.75   limit 1.1e-04
+  first  since start of window  13.50  11.25  12.00  12.75  12.75  11.25  11.25  10.50  11.25  10.50  10.50  10.50   limit 1.4e-04
+  second as written             15.00  15.00  13.50   9.75   6.75   8.25   9.75   6.75   3.00   1.50   1.50   1.50   limit 4.9e-04
+  second since start of window  26.25  25.50  25.50  25.50  25.50  26.25  26.25  26.25  27.00  27.00  27.75  27.75   limit 5.7e-04
+
+density, 0.75, mean: start values differ by at most 5.2e-12
+  |x|            0.38   1.88   4.12   5.62   7.88  10.12  11.62  14.25  15.75  17.25  20.25
+  first  as written              9.00  11.25  24.00  18.00  22.50    nan    nan    nan    nan    nan    nan   limit 6.1e-06
+  first  since start of window  11.25  12.00    nan    nan    nan    nan    nan    nan    nan    nan    nan   limit 5.1e-06
+  second as written              9.75  12.00  30.00  26.25  27.75    nan    nan    nan    nan    nan    nan   limit 9.6e-06
+  second since start of window  24.75  25.50  27.75  27.00  27.00    nan    nan    nan    nan    nan    nan   limit 1.8e-06
+
+lapse, 0.75, mean: start values differ by at most 2.3e-03
+  |x|            0.00   2.25   3.75   6.00   8.25   9.75  12.00  13.50  16.50  18.00  19.50  21.00
+  first  as written              2.25   3.00   3.75  17.25  26.25  27.00  16.50  15.75  15.00  14.25   9.00   8.25   limit 8.0e-04
+  first  since start of window  11.25  14.25  15.75  18.75    nan    nan  15.75  15.75  17.25  18.00  19.50    nan   limit 5.5e-04
+  second as written              3.00   3.75   6.00  20.25    nan    nan    nan    nan  31.50  20.25  19.50  19.50   limit 1.4e-03
+  second since start of window  26.25  27.00  28.50  33.75  27.00  27.00  28.50  30.00  32.25  33.75    nan    nan   limit 3.5e-04
+
+chi, 0.75, mean: start values differ by at most 2.5e-03
+  |x|            0.00   2.25   3.75   6.00   8.25   9.75  12.00  13.50  16.50  18.00  19.50  21.00
+  first  as written              3.00   3.75   4.50  10.50   6.75   7.50   9.75   6.75   3.00   1.50   0.75   1.50   limit 4.8e-04
+  first  since start of window  10.50  10.50  10.50  10.50  10.50  10.50  10.50  10.50  10.50  10.50  10.50  10.50   limit 7.1e-05
+  second as written              5.25   6.00   8.25  17.25  18.00  17.25  15.75  12.00   6.00   4.50   3.00   3.00   limit 1.6e-03
+  second since start of window  26.25  25.50  25.50  26.25  27.75  27.75  27.75  27.00  27.00  27.75  27.75  28.50   limit 9.7e-04
+
+density, 0.5, from_points: start values differ by at most 5.3e-12
+  |x|            0.25   1.75   3.75   5.75   7.75   9.75  11.50  13.50  15.50  17.50  19.50  21.50
+  first  as written             10.50  11.25  10.50  15.00   0.75    nan    nan    nan    nan    nan    nan    nan   limit 3.3e-07
+  first  since start of window  13.50  12.00  13.50  17.25  19.50    nan    nan    nan    nan    nan    nan    nan   limit 3.0e-07
+  second as written             14.25  15.00  29.25  29.25   3.75    nan    nan    nan    nan    nan    nan    nan   limit 1.5e-06
+  second since start of window  29.25  28.50  28.50  29.25    nan    nan    nan    nan    nan    nan    nan    nan   limit 1.8e-06
+
+lapse, 0.5, from_points: start values differ by at most 1.0e-03
+  |x|            0.00   2.00   4.00   6.00   8.00  10.00  12.00  14.00  16.00  18.00  20.00  22.00
+  first  as written              9.00   7.50   5.25   3.75   2.25   3.00   5.25   6.00   3.75   2.25   0.75   0.75   limit 3.9e-05
+  first  since start of window  10.50  15.75  12.75  16.50  16.50  16.50  16.50  15.75  15.75  15.75  15.00  13.50   limit 8.2e-05
+  second as written              9.00   8.25   7.50   6.75   5.25   7.50  16.50   9.00   5.25   3.75   2.25   1.50   limit 1.4e-04
+  second since start of window  26.25  26.25  27.00  29.25  33.00    nan  30.75  32.25  33.00  34.50  36.00    nan   limit 2.4e-04
+
+chi, 0.5, from_points: start values differ by at most 1.1e-03
+  |x|            0.00   2.00   4.00   6.00   8.00  10.00  12.00  14.00  16.00  18.00  20.00  22.00
+  first  as written              9.00  12.00   9.00   5.25   2.25   3.75   6.75   6.75   4.50   2.25   0.75   0.75   limit 5.6e-05
+  first  since start of window  13.50  11.25  12.00  12.00  12.00  12.75  10.50  10.50  10.50  10.50  10.50  10.50   limit 6.4e-05
+  second as written             15.00  15.75  15.75  13.50  11.25  16.50  12.00   8.25   6.00   3.75   1.50   1.50   limit 3.4e-04
+  second since start of window  28.50  27.00  27.00  26.25  25.50  25.50  25.50  25.50  26.25  26.25  27.00  27.75   limit 4.0e-04
+
+density, 0.5, mean: start values differ by at most 5.3e-12
+  |x|            0.25   1.75   3.75   5.75   7.75   9.75  11.50  13.50  15.50  17.50  19.50  21.50
+  first  as written              9.00  10.50  19.50  15.75  15.00    nan    nan    nan    nan    nan    nan    nan   limit 2.8e-06
+  first  since start of window  11.25  12.00  17.25  18.75    nan    nan    nan    nan    nan    nan    nan    nan   limit 2.3e-06
+  second as written              9.75  12.00  21.75  21.00  21.75    nan    nan    nan    nan    nan    nan    nan   limit 4.2e-06
+  second since start of window  24.75  24.75  25.50  26.25  25.50    nan    nan    nan    nan    nan    nan    nan   limit 6.2e-07
+
+lapse, 0.5, mean: start values differ by at most 1.0e-03
+  |x|            0.00   2.00   4.00   6.00   8.00  10.00  12.00  14.00  16.00  18.00  20.00  22.00
+  first  as written              2.25   3.00   4.50  17.25  18.00  17.25  15.75  14.25  12.75   8.25   5.25   3.75   limit 3.6e-04
+  first  since start of window  12.00  13.50  16.50  18.00  18.00  17.25  15.75  15.00  15.75  16.50  18.00  19.50   limit 2.4e-04
+  second as written              3.00   3.75   6.75  18.75  20.25  21.00  18.00  17.25  16.50  15.75  10.50   8.25   limit 5.7e-04
+  second since start of window  24.75  24.75  24.75  26.25  25.50  26.25  29.25  30.75  31.50  33.00  27.00  28.50   limit 5.1e-05
+
+chi, 0.5, mean: start values differ by at most 1.1e-03
+  |x|            0.00   2.00   4.00   6.00   8.00  10.00  12.00  14.00  16.00  18.00  20.00  22.00
+  first  as written              3.00   3.75   4.50   9.75  15.00   9.75  11.25   8.25   5.25   3.00   0.75   0.75   limit 2.2e-04
+  first  since start of window  10.50  10.50  10.50  10.50  11.25  12.00  10.50  10.50  10.50  10.50  10.50  10.50   limit 3.5e-05
+  second as written              6.00   6.75  10.50  23.25  19.50  17.25  15.00  11.25   8.25   6.00   3.00   2.25   limit 8.6e-04
+  second since start of window  27.00  27.00  27.00  27.00  26.25  25.50  25.50  26.25  26.25  27.00  27.75  28.50   limit 5.9e-04
