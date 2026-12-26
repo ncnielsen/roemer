@@ -14,8 +14,10 @@
 use super::tree;
 use crate::run::checkpoint::{Checkpoint, Section};
 use crate::analysis::horizon::{find_horizon, HorizonSettings};
+use crate::mesh::refinement::predicted;
 use crate::mesh::refinement_tree::{FollowTarget, RefinedTree};
 use crate::run::controller::Controller;
+use crate::run::horizon_marks::{look_at, ReadFrom};
 use crate::run::observer::{ObserveCx, Observer, ObserverSlot, SlotLayout};
 use crate::run::system::{NanAtCheckpoint, Need, Policy, Progress, Restore, StepFailure, System, SystemKind, SystemView};
 use crate::run::Env;
@@ -32,8 +34,10 @@ pub struct VacuumTree {
     make_gpu: Option<(std::sync::Arc<dyn Backend>, RunFile)>,
     params: crate::spacetime::z4c::Z4cParams,
     eps_ko: f64,
-    /// The shift is copied back after every GPU step (punctures are tracked).
+    /// Punctures are tracked: every step reads the shift at them before and after (from the GPU: the points around them).
     track_shift: bool,
+    /// The shift at each tracked puncture at the start of the last step; None outside every box.
+    start_shift: Vec<Option<[f64; 3]>>,
     first: usize,
     /// `[grid] centre`, the punctures' total mass (for the observers).
     pub grid_centre: [f64; 3],
@@ -53,6 +57,7 @@ impl VacuumTree {
             params: rf.gauge.params,
             eps_ko: rf.evolution.dissipation,
             track_shift: !rf.initial_data.puncture_positions().is_empty(),
+            start_shift: Vec::new(),
             first: 0,
             grid_centre: rf.grid.centre,
             total_mass: rf.initial_data.puncture_mass(),
@@ -96,8 +101,8 @@ impl System for VacuumTree {
     }
     fn start(&mut self, env: &mut Env) -> Result<(), String> {
         self.first = env.clock.first;
-        // on the GPU the processor hierarchy is brought up to date only where the run reads it: the shift after
-        // every step (tracking), level 0 at every step when a flux is accumulated, all of it for observers and
+        // on the GPU the processor hierarchy is brought up to date only where the run reads it: the shift around the
+        // punctures before and after every step (tracking), level 0 at every step when a flux is accumulated, all of it for observers and
         // checkpoints; the steps are the same, so the output is the same bit for bit
         if let Some((b, rf)) = self.make_gpu.take() {
             env.log(&format!("{}: evolving on the GPU", self.name));
@@ -167,11 +172,21 @@ impl System for VacuumTree {
     }
     fn step(&mut self, env: &mut Env) -> Result<(), StepFailure> {
         let dt = env.clock.dt;
+        let tracked = if self.track_shift { env.shared.tracked.as_slice() } else { &[] };
+        // the shift at the step's start, from the state itself: a resumed run finds the same
+        if let Some(g) = self.gpu.as_mut()
+            && !tracked.is_empty()
+        {
+            g.download_shift_near(&mut self.r, tracked)?;
+        }
+        self.start_shift = tracked.iter().map(|&x| self.r.shift_at(x)).collect();
         match self.gpu.as_mut() {
             Some(g) => {
                 g.step(dt, &self.params, self.eps_ko)?;
-                if self.track_shift {
-                    g.download_shift_near(&mut self.r, &env.shared.tracked)?;
+                // ... and at its end, where `RefinedTree::track_from` reads it
+                let ends: Vec<[f64; 3]> = tracked.iter().zip(&self.start_shift).filter_map(|(&x, b)| b.map(|b| predicted(x, b, dt))).collect();
+                if !ends.is_empty() {
+                    g.download_shift_near(&mut self.r, &ends)?;
                 }
             }
             None => self.r.step(dt, &self.params, self.eps_ko),
@@ -360,6 +375,7 @@ impl VacObserver {
         match found {
             Some(h) => {
                 self.st.guess = h.mean_radius;
+                look_at(cx, &h, &ReadFrom { level: l + 1, finest: fine + 1, spacing: grid_l.h() });
                 // for other observers (an extension's light budget or stop condition): the last horizon found
                 if let Some(r) = cx.shared.horizon_r.get_mut(cx.index) {
                     *r = h.mean_radius;
@@ -529,7 +545,7 @@ pub fn observers(rf: &RunFile, r: &RefinedTree, name: &str, out_dir: &std::path:
         .collect())
 }
 
-/// The punctures move with the shift. A puncture that leaves every box, or whose position is no longer finite,
+/// The punctures move with the shift ([`RefinedTree::track_from`]: the mean of its values at the step's start and end). A puncture that leaves every box, or whose position is no longer finite,
 /// means the shift has blown up (e.g. a puncture very close to a grid point): the run ends with a plain message
 /// and its output. Section `controller/tracking`: x y z per puncture.
 pub struct TrackPunctures;
@@ -542,7 +558,7 @@ impl Controller<VacuumTree> for TrackPunctures {
         let t0 = Instant::now();
         let (dt, s) = (env.clock.dt, env.s);
         for (k, p) in env.shared.tracked.iter_mut().enumerate() {
-            match sys.r.try_track(*p, dt) {
+            match sys.start_shift.get(k).copied().flatten().and_then(|b| sys.r.track_from(*p, b, dt)) {
                 Some(x) if x.iter().all(|v| v.is_finite()) && sys.r.levels[0].iter().any(|n| n.contains(x)) => *p = x,
                 _ if sys.r.levels[0][0].grid.boundary() == crate::spacetime::z4c_grid::Z4cBoundary::Periodic && p.iter().all(|v| v.is_finite()) => {
                     let e = format!("puncture {} at {p:?} has reached the face of the periodic box at t = {}: it is not followed across it; make the box larger", k + 1, env.clock.t(s + 1));
