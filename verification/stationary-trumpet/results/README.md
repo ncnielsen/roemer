@@ -11,7 +11,7 @@ Six runs on an RTX 4090 on 25 and 26 December 2026, judged once on 26 December a
 
 So the hole stays on its slice 45 times better than was allowed, but what is left shrinks far too slowly on finer grids.
 
-**What is left, looked at afterwards (changes nothing in the verdict).** On all three grids it is a smooth error of some 10⁻⁵ whose largest values at 50M lie between 5M and 10M, outside the horizon, where boxes end at 6M and 12M.
+**What is left, looked at afterwards (changes nothing in the verdict).** It is a smooth error of 1 to 3 · 10⁻⁵. On the two finer grids its largest value at 50M lies at 8.3M and 9.4M, between the ends of two boxes at 6M and 12M; on the coarsest there are two about equal ones, at the horizon (1.15M) and at 6.4M.
 That points to the joins between the boxes, which are second order in time, as the plan feared. It is not shown: a run without joins, or with other box sizes, has to decide.
 
 **The two outer edges (no pass or fail).** Mean change from the exact value, 300M to 400M:
