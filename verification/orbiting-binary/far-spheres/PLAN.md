@@ -106,3 +106,25 @@ The old `coarse` is not used: 0.15 followed the holes one step ahead.
 Beside it: the time of the merger, mass and spin of the final hole, the constraints, d and f of the blind binary's judge.
 **What follows:** 5 *no*: for the blind binary either condition will do with an edge at 160. 5 *yes*: it waits for the edge of 0.17, and that edge runs here first, as a third row.
 **Prediction:** 5 yes, by the shift of the merger; 6 not decided.
+
+## 11. Is the miss at infinity ours? Planned 26 December, 22:25, before any run
+**Known:** on `fine` the blind binary's judge gives d (news, mismatch) 2.8·10⁻³ and f (strain) 1.2·10⁻², limits 10⁻³ each, from both spheres, and a finer grid does not help (`../blind-q2/PLAN.md`, fourth amendment). No cause is named before another code has done the same (D121).
+**The other code:** SpECTRE, release v2026.11.17, unchanged, on **the same recorded spheres** of `fine`, r = 70 and r = 50. Tools of `side-by-side/waves-at-infinity` (branch `verify/side-by-side-0.16`): the record is only rewritten in its form, with time derivatives of eighth order. One core a run, about 2.5 hours each, on the processor.
+
+| Run | First hypersurface | Everything else |
+|---|---|---|
+| T1 | the same as ours | as shipped (l to 20, 15 radial points) |
+| T3 | its own newest | as shipped, two tolerances of the start wider, as on 24 December |
+
+**Read by** `judge_q2_cce.py` against the same (2,2) mode of the catalogue, with `--mass 1.01`, through `tools/as_ours.py`; r = 70 counts, r = 50 stands beside it.
+
+| | Rule, for d and for f separately |
+|---|---|
+| 7. Is it our program? | **no** if T1 is outside the limit too and the two values are within a factor 1.25; **yes** if T1 is inside the limit; otherwise **in part**, with the numbers |
+| 8. Is it the first hypersurface? | **yes** if T3 is inside the limit; **in part** if it is smaller than T1 by more than 1.25; **no** otherwise |
+
+If r = 50 gives another word than r = 70, the word is *not decided*. If T3 does not start, 8 is not answered; its tolerances are not widened further.
+Beside it: the largest difference of the two codes' news and strain (`compare.py`, limits 10⁻³).
+**What it cannot say:** 7 *no* clears our way to infinity, not our record on the sphere, and not the binary itself, which starts two orbits before the merger. Those come after, each with its own plan.
+**Predictions:** 7 no for both (90 %; from r = 50 of the older run the two codes agreed to 1.3·10⁻⁴ and 5.4·10⁻⁴). 8: no for d (70 %); f no prediction.
+**An early look, after this is committed:** the older runs of both codes on R1 at M/32, r = 50 (`side-by-side/waves-at-infinity`), are there already and are read with the same judge first. They have the old start data and an edge at 80, so they decide nothing here.
