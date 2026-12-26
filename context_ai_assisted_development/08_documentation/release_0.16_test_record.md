@@ -40,6 +40,8 @@ For orientation only, not of the release commit: main before the merge ffcb6435 
 | `the_second_process` | a helper of other tests, passes at once by itself |
 | `what_travels`, `whoever_is_left_ends_within_15_seconds`, `the_first_process` of `golden_computers` | not on the card, as in 0.15; the second is worth a run by hand if the connection between two computers has changed |
 
+**The planner beside the card for a universe** (`benchmarks/runs/planner_universe`, criteria D1 and D2; RTX 4090, 26 December): all four met. The time of a step was foretold 5 % too long at 192³ (0.869 against 0.831 s) and at 256³ (2.059 against 1.957 s), where 15 % is allowed; the memory held was within 0.03 GB of what was foretold (6.75 and 15.57 GB).
+
 ## 3. Time
 
 From the logs of 0.15 (RTX 4090, 24 and 25 December), and estimates where there is no such log:
