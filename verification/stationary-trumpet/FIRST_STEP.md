@@ -78,7 +78,7 @@ The same seven boxes to 9M, before and after the repair (`search/compare_first_s
   The cards are compared with the same digests, and `failure_snapshot.gpu` is one of their own.
 - `solver/tests/golden/fluid_options.txt`: 42 states of stars on refined boxes (all of the kind `tree:`).
 - Runs resumed from old checkpoints still give the old digests, as they should. So where a test compares a resumed run with a fresh one, the two now differ in rounding, and the resumed one has a digest of its own, the old one:
-  `refined_collapse.fixture` and `branch_courant.fixture`. `psi4_vectors_resumed` compares to 10⁻¹² of the row's largest value instead of bit for bit (measured: 1.4·10⁻¹³).
+  `refined_collapse.fixture` and `branch_courant.fixture`. `psi4_vectors_resumed` has a digest of the resumed rows, the same with the start data of before, and compares them with a fresh run to 10⁻¹² of the row's largest value (measured: 1.4·10⁻¹³).
 - **How much they change:** rounding only. All these runs start from conformally flat data, where Γ̃ⁱ is 0; one-sided differences of γ̃, which is 1 up to 4·10⁻¹⁶ from point to point, give up to 1.5·10⁻¹⁴ on the two layers instead of 0. Before against after, at
   the end of each run: evolved fields and states at most 2.4·10⁻¹⁵, the relative change of what is measured from them below 4·10⁻¹³ (but for the Hamiltonian constraint of `tov_tracers_fields`, 5·10⁻¹² of a small field). The horizon search shows more: masses up to
   3·10⁻⁸, radii up to 8·10⁻⁸. That is the search, not the repair: with the old zeros and a change of 2·10⁻¹⁵ in the inner points instead, the same numbers move by as much. It stops at a tolerance, 10⁻⁶ when not given.
