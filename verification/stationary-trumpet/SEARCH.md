@@ -12,3 +12,20 @@ Written after the verdict of `PLAN.md` (order 1.2 instead of 3) and before these
 
 Read as before: γ̃_xx against the exact slice on the axis, box by box, at 10.5M and at 51M; the smooth part and the short waves apart.
 If half the step leaves the error as it is, the joins in time are ruled out, and what is left is the interpolation in space at the joins or the inside of the hole.
+
+## What came out, 26 December 2026
+
+Smooth part of the error of γ̃_xx on the axis, rms in 10⁻⁶ (`search/compare.py`):
+
+| at 51M | 1.13–1.5M | 1.5–2M | 2–3M | 3–6M | 6–9M | 9–12M | 12–18M | 18–24M |
+|---|---|---|---|---|---|---|---|---|
+| repeat | 22.3 | 16.0 | 12.8 | 7.7 | 13.0 | 7.5 | 8.6 | 5.3 |
+| half-step | 21.4 | 15.0 | 10.8 | 6.6 | 6.1 | 7.0 | 5.2 | 5.1 |
+| larger-boxes | 3.1 | 6.8 | 5.8 | 6.6 | 4.4 | 5.0 | 6.7 | 4.0 |
+
+- **repeat:** the same numbers as on the other make of card, to every digit that the fields are written with.
+- **half-step:** from 2M to 24M the error falls to 0.75 of itself, not to a quarter. So the joins in time are **not the main cause**; they may hold a part of it.
+- **larger-boxes:** half the points more, the same spacings: the error falls to about half from 2M to 24M and to a seventh next to the hole. So **where the boxes end does matter**. Whether the largest
+  errors move outwards with the ends is not clear: they do not sit at the ends in either run.
+
+What is left as suspects: the interpolation in space at the joins, what the finer box hands back to the coarser one, and the number of points a box has beyond its join.
