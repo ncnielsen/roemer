@@ -222,7 +222,7 @@
    "multi_gpu": {"status": "works today", "test": "stars_on_a_tree_on_one_to_four_cards", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card. Four cards run a pair of stars 3.10 times as fast as one. Stars on one level need one card, unless they have a magnetic field or a table."},
    "multi_machine": {
     "status": "planned",
-    "version": "0.17",
+    "version": "0.18",
     "item": "F1-F3",
     "note": "Refused by name today."
    }
@@ -258,7 +258,7 @@
    "multi_gpu": {"status": "works today", "test": "magnetised_stars_on_one_to_four_cards", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card."},
    "multi_machine": {
     "status": "planned",
-    "version": "0.17",
+    "version": "0.18",
     "item": "F4",
     "note": "Refused by name today."
    }
@@ -294,7 +294,7 @@
    "multi_gpu": {"status": "works today", "test": "stars_with_neutrinos_on_one_to_four_cards", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card. One of eight comparisons on four cards, transport with a magnetic field, ran out of time."},
    "multi_machine": {
     "status": "planned",
-    "version": "0.17",
+    "version": "0.18",
     "item": "F5",
     "note": "Refused by name today."
    }
@@ -410,7 +410,7 @@
    "multi_gpu": {"status": "works today", "test": "a_periodic_box_in_blocks_matches_one_card, cosmology", "note": "On up to four NVIDIA A100 cards in one computer, 25 December 2026: every value as on one card. Four cards run 384³ points 3.30 times as fast as one."},
    "multi_machine": {
     "status": "planned",
-    "version": "0.17",
+    "version": "0.18",
     "item": "C1",
     "note": "Refused by name today."
    }
@@ -582,7 +582,7 @@
   },
   {
    "item": "F1-F3",
-   "version": "0.17",
+   "version": "0.18",
    "title": "Domain decomposition: neutron stars on real cards",
    "roadmap": "Stars on refined grids over several GPUs, with mass conserved exactly as on one card. It runs on up to four real cards in one computer, 3.10 times as fast as on one. Still to do: two computers.",
    "agent_hours": [
@@ -592,7 +592,7 @@
   },
   {
    "item": "F4",
-   "version": "0.17",
+   "version": "0.18",
    "title": "Domain decomposition: magnetic fields",
    "roadmap": "Carry the magnetic field across the blocks without creating magnetic charge. It runs on up to four real cards in one computer. Still to do: two computers.",
    "agent_hours": [
@@ -602,7 +602,7 @@
   },
   {
    "item": "F5",
-   "version": "0.17",
+   "version": "0.18",
    "title": "Domain decomposition: neutrinos",
    "roadmap": "Carry neutrino cooling and transport across the blocks. It runs on up to four real cards in one computer. Still to do: two computers.",
    "agent_hours": [
@@ -612,7 +612,7 @@
   },
   {
    "item": "F6",
-   "version": "0.17",
+   "version": "0.18",
    "title": "Balanced work for stars",
    "roadmap": "Share the uneven work inside stars out evenly among the cards. Built and off. The cost of matter is now measured on an A100; for neutrino transport the measurement missed its criterion.",
    "agent_hours": [
@@ -622,7 +622,7 @@
   },
   {
    "item": "C1",
-   "version": "0.17",
+   "version": "0.18",
    "title": "Domain decomposition: cosmology",
    "roadmap": "Spread a periodic universe over many GPUs, so that the papers' 512³ grid fits ordinary ones. It runs on four real cards in one computer. Still to do: two computers, and a better estimate of time and memory.",
    "agent_hours": [

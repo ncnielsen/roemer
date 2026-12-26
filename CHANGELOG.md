@@ -37,12 +37,15 @@ All notable changes are recorded here. The format follows
     values of `psi4` are the old ones, and with 2 `l_max` + 4 those of `waves`.
   - *What to do with older runs:* repeat a run whose waves matter, or read the waves again if the fields were saved (a checkpoint, or 3D output of the whole box). The waves already written cannot be repaired. A checkpoint of an
     older version resumes with the rings the run was begun with, so that its series are read in one way, and the log says so.
-  - *Not changed:* the sphere of `adm` has 16 rings. Its J_z is sensitive to short waves too; give `n_theta = 48` where that matters.
 - **The worldtube record for waves at infinity is read with 48 rings too.** The observer `cce_worldtube` read its sphere with `l_max` + 1 rings, which hold its modes but take short waves in the fields for low modes.
   In one coarse head-on run, coefficients to l = 16 each time, `roemer cce` gave 1.066 of the published energy in l = 2 with 17 rings and 1.032 with 33 and with 49; the energy in l = 3, which must vanish, fell from 0.073 to 0.001 and 0.0001.
   - *The default:* the new key `n_theta` is 48, or 2 (`l_max` + 1) if that is more, whatever `l_max` is. `roemer check` and the start of a run warn of a smaller one. The attribute `<series>_rings` says how many were used.
   - *What changes:* the values in the series `cce_worldtube` and what `roemer cce` makes of them. The number of coefficients, the columns and the size of the file stay. Evolved fields do not change. `n_theta` = `l_max` + 1 gives the old values.
   - *What to do with older runs:* repeat a run whose waves at infinity matter; a record already written cannot be repaired. A checkpoint of an older version resumes with the rings the run was begun with, and the log says so.
+- **The mass and angular momentum of `adm` are read with 48 rings instead of 16.** With short waves in the fields (5 to 8 cells long) the error of J_z was 30 to 1000 times that with 48 rings.
+  - *The default:* `n_theta` is 48. `roemer check` and the start of a run warn of a smaller one. The attribute `<series>_rings` says how many were used.
+  - *What changes:* M_ADM, J_z and M_ADM_f in every run whose file gives no `n_theta`. In two of our regression tests M_ADM changed by 0.007 % (a hole) and 0.09 % (a sphere at a star's surface). Evolved fields do not change. `n_theta = 16` gives the old values.
+  - *What to do with older runs:* repeat a run whose J_z matters, or read it again from a checkpoint; the rows already written cannot be repaired. A checkpoint of an older version resumes with 16 rings, and the log says so.
 - **A horizon that nearly fills its box is found at every output.** The `horizon` observer starts from a sphere 1.3 times the radius it found last (1.2 with `formulation = "gh"` and `"sgb"`). When that sphere did not
   fit the box the row was empty (NaN) although the horizon was well inside, and so was every row after it, because no new radius was found. Nothing said why.
   - *Now:* a start that does not fit is made smaller, down to 1.05 times the last radius. If that fails Newton's method starts from the last surface. After an empty row the next output also tries the observer's first start (`r0`).
