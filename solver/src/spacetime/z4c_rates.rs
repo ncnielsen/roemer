@@ -686,7 +686,7 @@ pub fn interior<T: Real>(o: &Options, q: &Numbers<T>, at: impl Fn(usize, [isize;
     let adv: [T; Z4C_FIELDS] = std::array::from_fn(|f| T::choose(moving, (0..3).map(|k| advect_upwind4(|s| along(f, k, s), beta[k], h)).sum(), n(0.0)));
     let p = RateParams::with_numbers(&o.params, q.kappa1, q.kappa2, q.eta);
     let mut r = rates(&u, &d, &adv, sources, &p, q.chi_floor).to_vec();
-    r.extend((0..o.others).map(|f| other(f)));
+    r.extend((0..o.others).map(other));
     // Kreiss–Oliger dissipation, Σ_a σ_a h⁵ (D₊D₋)³_a / 64, of every field (the kernel z4c_rhs_point repeats the operations).
     // Its weight ([`DissipationWeight`]) is that of the whole σ; where it is zero nothing is added
     let weight = o.params.dissipation_weight.at(u[Z_CHI]);

@@ -451,7 +451,6 @@ impl OpList {
         let avx2 = false;
         Placed { uniform: fixed, inputs, steps, runs, terms, outputs: self.outputs.iter().map(|&o| at[o as usize]).collect(), groups: groups as usize, reach, avx2 }
     }
-
 }
 
 /// A step before its operands have places.
@@ -469,8 +468,7 @@ impl Planned {
     }
 }
 
-/// The steps in the order in which each output is finished as early as possible: fewer numbers wait than in the order of the text,
-/// where all derivatives come first.
+/// The steps being planned, every one after those that it needs.
 struct Plan {
     nodes: Vec<Node>,
     uses: Vec<u32>,
