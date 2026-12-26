@@ -59,6 +59,14 @@ All notable changes are recorded here. The format follows
   - *What changes:* every run with an `xcts` star; stars that were right change by the truncation error of the solve. Black holes with `kind = "xcts"` stay the same.
   - *What to do with older runs:* compare the rest mass at the start with that of `kind = "tov"` for the same star. Repeat the run if they differ, from about a central density of 3e-3 for K = 100, Γ = 2.
   - *Library:* `TovMatter` gives the sources times ψ⁸ (`psi_power()` is 8).
+- **Breaking: one or two punctures with a momentum or a spin are solved spectrally unless the file says otherwise.** The default was finite differences on the run's own boxes. There the coarsest level alone fixes the mass seen far away, and it is too
+  coarse for that: for the binary with bare masses 0.483, whose ADM mass is 0.9957, it came out as 0.9913, 1.0014 and 0.9919 with a coarsest spacing of 2, 5/3 and 4/3, and the missing mass stood as a violation
+  of the constraints at the edges of the boxes. The spectral solution has that mass on every grid.
+  - *What changes:* runs with `kind = "punctures"`, one or two holes with a momentum or a spin, and no `solver` in the file. Holes at rest need no solve and stay the same to the last bit. Three or more holes are solved with finite differences
+    as before, with the same error; so are the black holes of `kind = "xcts"`.
+  - *The old data:* `solver = "finite-difference"`. `n_a`, `n_b` and `n_phi` no longer need `solver = "spectral"` beside them where that is the default.
+  - *Checkpoints:* a checkpoint begun with finite differences resumes and goes on, and the log says so. A branch from one (`--from`) is refused until the file gives `solver = "finite-difference"`.
+  - *Library:* the default of the type `PunctureSolver` is `FiniteDifference` as before.
 - **Breaking: with a nuclear table, cold matter is no longer deleted.** A cell whose energy τ was zero or below was taken for one without matter and set to the atmosphere, whatever its density. In a nuclear table bound
   matter has a negative specific energy, so cold matter at rest has a negative τ. In a test with a star at rest and a table whose energies lie 8.4 MeV per baryon lower (as for iron), 2.7 % of the star was gone after
   the first step and 3.4 % by t = 5. The rest-mass budget counted it under `tau_nonpositive`.

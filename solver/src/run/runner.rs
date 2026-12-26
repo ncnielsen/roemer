@@ -2070,7 +2070,7 @@ r0 = 0.9
 
     /// `kind = "xcts"` with black holes on refined levels: with K = 0 and no matter the conformal factor is
     /// the Bowen–York puncture solution, so χ and the extrinsic curvature on every level equal those of
-    /// `kind = "punctures"` up to the far-field boundary sums of the coarsest level (the XCTS solve sums the
+    /// `kind = "punctures"` with the same finite differences up to the far-field boundary sums of the coarsest level (the XCTS solve sums the
     /// sources' moments over the unknowns only); the lapse is the XCTS one (positive, below one), the shift
     /// Ω × r; with `initial_gauge = "standard"` the gauge is the usual one. `roemer check` describes the data.
     #[test]
@@ -2082,7 +2082,7 @@ r0 = 0.9
         assert!(describe(&rf).contains("extended conformal thin sandwich") && describe(&rf).contains("2 black hole(s)"), "{}", describe(&rf));
         assert_eq!(rf.initial_data.puncture_positions().len(), 2);
         let xc = build(&rf).unwrap();
-        let by = build(&crate::run::runfile::parse(&text("punctures", "")).unwrap()).unwrap();
+        let by = build(&crate::run::runfile::parse(&text("punctures", "solver = \"finite-difference\"")).unwrap()).unwrap();
         let st = xc.levels[0][0].grid.raw().len() / 25usize.pow(3);
         for (l, (a, b)) in xc.levels.iter().zip(&by.levels).enumerate() {
             let (ra, rb) = (a[0].grid.raw(), b[0].grid.raw());

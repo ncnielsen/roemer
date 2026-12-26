@@ -49,7 +49,7 @@ follow_from = 1          # refined levels from this one on move (1 = every refin
 
 [initial_data]
 kind = "punctures"       # "flat", "punctures", "tov" (a neutron star), "stars" (several), "xcts" (thin-sandwich data), "lorene", "fuka" or "fuka_hole" (imported), "boson_star" or "proca_star", "curvature_perturbation", "curvature_bump" or "flrw" (cosmology), below
-solver = "finite-difference"       # Bowen–York only: or "spectral" (one or two punctures, solved to round-off)
+# solver = "spectral"              # Bowen–York only: "spectral" (one or two punctures, solved to round-off; the default there) or "finite-difference" (the default for three or more)
 # n_a = 40                         # spectral only: collocation points in A, B and φ (defaults 40, 40, 16; at most 64)
 # n_b = 40
 # n_phi = 16

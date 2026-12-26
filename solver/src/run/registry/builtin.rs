@@ -87,7 +87,7 @@ const FLUID: &[KeySpec] = &[
 
 const ID_TABLE: &[KeySpec] = &[k("kind", Text, "")];
 const OBSERVE: &[KeySpec] = &[k("kind", Text, ""), k("every", Number, "")];
-const PUNCTURES: &[KeySpec] = &[k("puncture", Tables, "mass, position, momentum, spin"), k("solver", Text, "\"finite-difference\" or \"spectral\""), k("n_a", Integer, ""), k("n_b", Integer, ""), k("n_phi", Integer, "")];
+const PUNCTURES: &[KeySpec] = &[k("puncture", Tables, "mass, position, momentum, spin"), k("solver", Text, "\"spectral\" (one or two punctures; the default there) or \"finite-difference\""), k("n_a", Integer, ""), k("n_b", Integer, ""), k("n_phi", Integer, "")];
 const TOV: &[KeySpec] = &[k("k", Number, ""), k("gamma", Number, ""), k("rho_c", Number, ""), k("pressure_factor", Number, ""), k("radial_velocity", Number, "a·r/R inside the star")];
 const STARS: &[KeySpec] = &[k("gamma", Number, ""), k("star", Tables, "k, rho_c, position, velocity")];
 const XCTS: &[KeySpec] = &[k("puncture", Tables, "black holes: mass, position, momentum, spin"), k("star", Table, "k, gamma, rho_c"), k("omega", Vec3, ""), k("lapse_at_puncture", Number, ""), k("tolerance", Number, "")];
