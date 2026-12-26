@@ -69,6 +69,20 @@
    "ignored": 0,
    "wall_time_s": 4668.86,
    "verdict": "passed"
+  },
+  {
+   "name": "GPU suite, emulated, with the address checker",
+   "command": "tools/memory-check.sh",
+   "commit": "bcd4dea26f6d08ac9691b1dcfa0824945eb7b29a",
+   "hardware": {
+    "processor": "AMD Ryzen 9 7950X3D",
+    "threads": 24
+   },
+   "passed": 402,
+   "failed": 0,
+   "ignored": 44,
+   "wall_time_s": 3218.0,
+   "verdict": "passed"
   }
  ]
 }
