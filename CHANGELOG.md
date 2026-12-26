@@ -82,6 +82,10 @@ All notable changes are recorded here. The format follows
   inside is filled with a polynomial that continues the data and their first six radial derivatives (`filling_order`), regular at the centre and the same for every grid. It is tested with values made from known solutions, on the
   processor and an emulated card, and with FUKA's own data for a hole of spin 0.84 on an AMD card (`verification/fuka-hole`): the spin stays within 0.033 % for 98 M.
 
+### Known limitations
+- **Neutrino rates in very dense matter are partly too large, without a message**, in every release with neutrinos (0.10 to 0.15) and still. The beta processes count the degeneracy of one of the two nucleons where the published formulas (Ruffert et al. 1996, A13 and A14) count both.
+  Estimated for two simplified merger remnants: total energy lost 2 to 4 % off, electron antineutrinos 1 to 8 % too low, net lepton number up to 28 % off. A repair is planned for 0.17 (guide, known limitations).
+
 ## [0.15.0] — 2026-12-25
 
 **One run on two computers, and repairs.** A run with black holes can use the graphics cards of two computers joined by a network cable, with the results of one card to the last bit. That was measured on
