@@ -3,6 +3,7 @@
 //!
 //!     first_step step LEVELS             the error of γ̃_xx on the axis after one coarsest step, as the comparison printed it
 //!     first_step operations LEVELS       every operation of that step in its order, and how far each variable is from the exact slice after it
+//!     add `zero-ends`                    the same with Γ̃ = 0 on the outer two layers of every box, as `Z4cGrid::fill_from_adm` left it before the repair
 //!     add `exact-ends`                   the same with initial data cut out of wider boxes, so that no difference is taken at an end
 //!
 //! LEVELS boxes of 65³ points, spacings 6, 3, 1.5, ... The hole stands at 0.0234375 on every axis, as in `runs/low.toml`.
@@ -81,14 +82,16 @@ impl Trace {
     }
 }
 
-/// The outer three points of a box from its parent, cubic in space and linear in time: `Refined::fill_band` in the first step of concentric boxes.
-fn fill_band(g: &mut Z4cGrid, from: &[f64], to: &[f64], s: f64) {
+/// The outer three points of a box from its parent, cubic in space, quadratic in time (linear in the parent's first step): `Refined::fill_band`
+/// for concentric boxes.
+fn fill_band(g: &mut Z4cGrid, (older, from, to, _): Parent, s: f64) {
+    let [w_older, w_from, w_to] = if older.is_some() { [0.5 * s * (s - 1.0), 1.0 - s * s, 0.5 * s * (s + 1.0)] } else { [0.0, 1.0 - s, s] };
     let edge = |i: usize| !(3..N - 3).contains(&i);
     for i in (0..N * N * N).filter(|i| edge(i / (N * N)) || edge(i / N % N) || edge(i % N)) {
         let x = [i / (N * N), i / N % N, i % N].map(|j| g.coord(j));
         for f in 0..F {
             let at = |state: &[f64]| interpolate(state, N, 2.0 * g.h(), F, f, x).unwrap();
-            g.raw_mut()[i * F + f] = (1.0 - s) * at(from) + s * at(to);
+            g.raw_mut()[i * F + f] = w_from * at(from) + w_to * at(to) + older.map_or(0.0, |o| w_older * at(o));
         }
     }
 }
@@ -106,10 +109,11 @@ fn hand_back(parent: &mut Z4cGrid, g: &Z4cGrid) {
     }
 }
 
-type Parent<'a> = (&'a [f64], &'a [f64], f64);
+/// The parent one step before (if it has taken one), at the start and at the end of its step, and which part of that step this one begins at.
+type Parent<'a> = (Option<&'a [f64]>, &'a [f64], &'a [f64], f64);
 
-/// One step of box `l` and of all inside it: the operations of `RefinedTree::step` in its order (a first step, so linear in time at the joins).
-fn advance(boxes: &mut [Z4cGrid], l: usize, dt: f64, p: &Z4cParams, parent: Option<Parent>, t: &Trace, when: &str) {
+/// One step of box `l` and of all inside it: the operations of `RefinedTree::step` in its order.
+fn advance(boxes: &mut [Z4cGrid], older: &mut [Option<Vec<f64>>], l: usize, dt: f64, p: &Z4cParams, parent: Option<Parent>, t: &Trace, when: &str) {
     let zero = vec![0.0; N * N * N * F];
     let old = boxes[l].raw().to_vec();
     let mut sum = vec![0.0; old.len()];
@@ -124,8 +128,8 @@ fn advance(boxes: &mut [Z4cGrid], l: usize, dt: f64, p: &Z4cParams, parent: Opti
             g.raw_mut().iter_mut().zip(&old).zip(&sum).for_each(|((v, y), s)| *v = y + dt / 6.0 * s);
         }
         t.line(&format!("{when}stage {} new values", stage + 1), l, g.raw(), &t.exact[l]);
-        if let Some((from, to, half)) = parent {
-            fill_band(g, from, to, half + 0.5 * frac);
+        if let Some(from) = parent {
+            fill_band(g, from, from.3 + 0.5 * frac);
             t.line(&format!("{when}stage {} band filled", stage + 1), l, g.raw(), &t.exact[l]);
         }
     }
@@ -133,9 +137,11 @@ fn advance(boxes: &mut [Z4cGrid], l: usize, dt: f64, p: &Z4cParams, parent: Opti
     t.line(&format!("{when}algebraic constraints"), l, g.raw(), &t.exact[l]);
     if l + 1 < boxes.len() {
         let new = boxes[l].raw().to_vec();
+        let before = older[l].take();
         for half in 0..2 {
-            advance(boxes, l + 1, 0.5 * dt, p, Some((&old, &new, 0.5 * half as f64)), t, &format!("{when}{}.", half + 1));
+            advance(boxes, older, l + 1, 0.5 * dt, p, Some((before.as_deref(), &old, &new, 0.5 * half as f64)), t, &format!("{when}{}.", half + 1));
         }
+        older[l] = Some(old);
         let (outer, inner) = boxes.split_at_mut(l + 1);
         hand_back(&mut outer[l], &inner[0]);
         t.line(&format!("{when}finer box handed back"), l, outer[l].raw(), &t.exact[l]);
@@ -144,13 +150,23 @@ fn advance(boxes: &mut [Z4cGrid], l: usize, dt: f64, p: &Z4cParams, parent: Opti
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let levels: usize = args.get(1).and_then(|v| v.parse().ok()).filter(|l| (1..=8).contains(l)).expect("first_step step|operations LEVELS [exact-ends]");
+    let levels: usize = args.get(1).and_then(|v| v.parse().ok()).filter(|l| (1..=8).contains(l)).expect("first_step step|operations LEVELS [zero-ends | exact-ends]");
     let slice = Trumpet::driver(1.0).unwrap();
     let h = |l: usize| 6.0 / f64::from(1u32 << l);
     let exact: Vec<Vec<f64>> = (0..levels).map(|l| cut(filled(&slice, N + 8, h(l)).raw(), N)).collect();
     let mut boxes: Vec<Z4cGrid> = (0..levels).map(|l| filled(&slice, N, h(l))).collect();
     if args.iter().any(|a| a == "exact-ends") {
         boxes.iter_mut().zip(&exact).for_each(|(g, e)| g.raw_mut().copy_from_slice(e));
+    }
+    if args.iter().any(|a| a == "zero-ends") {
+        let end = |i: usize| !(2..N - 2).contains(&i);
+        for g in &mut boxes {
+            for (i, u) in g.raw_mut().chunks_exact_mut(F).enumerate() {
+                if end(i / (N * N)) || end(i / N % N) || end(i % N) {
+                    u[Z_GAM..Z_GAM + 3].fill(0.0);
+                }
+            }
+        }
     }
     boxes[0].set_radpower(OuterEdge::default().radpower());
     boxes.iter_mut().skip(1).for_each(|g| g.set_prescribed_boundary(true));
@@ -164,11 +180,11 @@ fn main() {
         }
     }
     let mut tree = RefinedTree::new(boxes.iter().map(|g| vec![(g.clone(), [0.0; 3])]).collect()).unwrap();
-    advance(&mut boxes, 0, dt, &p, None, &trace, "");
+    advance(&mut boxes, &mut vec![None; levels], 0, dt, &p, None, &trace, "");
     if !trace.on {
         tree.step(dt, &p, DISSIPATION);
-        let same = tree.levels.iter().zip(&boxes).all(|(a, b)| a[0].grid.raw().iter().zip(b.raw()).all(|(x, y)| x == y));
-        println!("gt_xx minus the exact slice at t = {dt}, in 1e-6, by the point's number from the middle; the box ends at 32. The program's own step gives the same numbers: {same}");
+        let apart = tree.levels.iter().zip(&boxes).flat_map(|(a, b)| a[0].grid.raw().iter().zip(b.raw())).fold(0.0f64, |m, (x, y)| m.max((x - y).abs()));
+        println!("gt_xx minus the exact slice at t = {dt}, in 1e-6, by the point's number from the middle; the box ends at 32. Largest difference of any variable from the program's own step: {apart:e}");
         println!("{:>7}{}", "h", (20..=32).map(|p| format!("{p:>8}")).collect::<String>());
         for l in (0..levels).rev() {
             let v = (20..=32).map(|p| (((32 + p) * N + 32) * N + 32) * F + Z_GT).map(|i| format!("{:>8.2}", 1e6 * (boxes[l].raw()[i] - trace.exact[l][i])));
