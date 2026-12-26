@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The waveform at null infinity of the blind binary, judged by the marks of ../PLAN.md, third amendment. Committed before its run.
 
-    judge_q2_cce.py CCE_R50.h5 CCE_R30.h5 SXS_MODES.npz [--mass 1.0]      (needs h5py)
+    judge_q2_cce.py CCE_R70.h5 CCE_R50.h5 SXS_MODES.npz [--mass 1.0]      (needs h5py)
 
 CCE_*.h5: outputs of `roemer cce RUN.h5 --series ...`, everything else at its default. SXS_MODES.npz: written by sxs_modes.py from the
-catalogue entry's highest level, extrapolated with N = 2: t and h_l_m. Judged is the worldtube r = 50; where r = 30 lies on the other side
+catalogue entry's highest level, extrapolated with N = 2: t and h_l_m. Judged is the worldtube r = 70 (fourth amendment); where r = 50 lies on the other side
 of a mark, that number is not judged."""
 import argparse
 
@@ -12,7 +12,7 @@ import h5py
 import numpy as np
 
 p = argparse.ArgumentParser()
-p.add_argument("r50"), p.add_argument("r30"), p.add_argument("sxs"), p.add_argument("--mass", type=float, default=1.0)
+p.add_argument("far"), p.add_argument("near"), p.add_argument("sxs"), p.add_argument("--mass", type=float, default=1.0)
 a = p.parse_args()
 LO, HI, STEP = -150.0, 30.0, 0.1
 
@@ -80,7 +80,7 @@ tr, nr, hr = catalogue()
 tr0, ar = peak(tr, nr[2, 2])
 wr, gr = ringdown(tr, nr[2, 2], tr0)
 got = {}
-for r, path in ((50, a.r50), (30, a.r30)):
+for r, path in ((70, a.far), (50, a.near)):
     u, n, h = ours(path)
     t0, amp = peak(u, n[2, 2])
     if u[-1] < t0 + 40 or u[0] > t0 + LO:
@@ -102,10 +102,10 @@ for r, path in ((50, a.r50), (30, a.r30)):
 
 MARK = {"d": (0, 1e-3), "e": (-0.02, 0.02), "f": (0, 1e-3), "g": (-0.005, 0.005), "h": (-0.05, 0.05)}
 verdict = []
-for k, v in got[50].items():
+for k, v in got[70].items():
     lo, hi = MARK[k[0]]
-    i50, i30 = lo <= v <= hi, lo <= got[30][k] <= hi
-    word = "NOT JUDGED (hangs on the worldtube)" if i50 != i30 else "inside " if i50 else "OUTSIDE"
+    ifar, inear = lo <= v <= hi, lo <= got[50][k] <= hi
+    word = "NOT JUDGED (hangs on the worldtube)" if ifar != inear else "inside " if ifar else "OUTSIDE"
     verdict.append(word)
-    print(f"{k}: r = 50: {v:.4g}, r = 30: {got[30][k]:.4g} (mark {lo:g} .. {hi:g}) {word}")
+    print(f"{k}: r = 70: {v:.4g}, r = 50: {got[50][k]:.4g} (mark {lo:g} .. {hi:g}) {word}")
 print("THE CCE CHECK", "FAILS" if "OUTSIDE" in verdict else "PASSES" if all(w == "inside " for w in verdict) else "IS NOT JUDGED")

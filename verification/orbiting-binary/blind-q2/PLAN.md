@@ -145,3 +145,36 @@ By D98 the comparison of our CCE waveform with the catalogue counts as **in prog
 The strain's miss is not a constant: a slow part of h₂₂ remains. From M/32 to M/48 a fourth-order error falls by 5, which would bring d to about 5·10⁻⁴ and f to about 2.5·10⁻³. **Prediction for f, now: outside.** The marks stay.
 
 **That recording changes no evolved number, tested** (24 December; the coarse file with and without this amendment, on the processor, to t = 2): the punctures' tracks, the three horizon records and the constraints are identical to the last bit. Ψ₄ differs by at most 1.1·10⁻¹⁰, for a (2,2) mode of 4·10⁻⁶ at r = 30: l to 6 is read off a finer grid on the sphere than l to 4. That is the measurement, not the evolution, and it is far below the marks of check c.
+
+## Fourth amendment, 26 December 2026, before any run: the grid, the spheres, and what has to come first
+
+No run of this binary exists. From the known binary read farther out (`../far-spheres/PLAN.md`, sections 8 and 9), whose rules said beforehand what each answer means here. **Criteria a to h and their marks do not change.**
+
+**The judged file is `runs/binary_q2_far.toml`** in place of `binary_q2.toml`:
+
+| | Before | Now | Why |
+|---|---|---|---|
+| grid | 8 levels, edge at 80 | **9 levels, edge at 160**; the finer levels are the same, 4/3 at the spheres, 1/96 at the holes | the edge touched the waves by the rule |
+| Ψ₄ | r = 30, 40, 50 | **r = 40 to 70, every 5, 48 rings** | r = 70 costs no accuracy (1.03 and 1.14 times the mismatch of r = 50); 12 rings gave up to 14 % more mismatch |
+| record for infinity | r = 30, 50, l to 16 | **r = 50, 70, l to 32** | 86 % of the noise in l = 5 to 8 was the reading |
+| written | every 1/3 | every 2/3, the new coarsest step | |
+| end | t = 310 | **t = 370** | the wave reaches r = 70 at about 300 |
+
+**What is judged**
+- **c:** the formula from **r = 70**. If the formula from 60 or 50 lies on the other side of the mark, c is *not judged*. The polynomials (over 50, 60, 70) stand beside it and decide nothing.
+- **d to h:** the record at **r = 70**; a number for which r = 50 lies on the other side of its mark is *not judged*. l_max of `roemer cce` as the program chooses it, everything else at its default.
+- **The energy** of the news, l = 2 to 4, stands beside the verdict, compared with 1 less the final hole's mass and the binding energy of the start (M_ADM = 0.98786). It no longer hangs on the sphere (0.06 %), so it may be used, but it was no criterion and becomes none.
+
+**Program:** `main` at the time of the run, not 0.15, whose tracked path ran one coarsest step ahead; the commit stands beside the result. Memory by `roemer check` (0.15): 14.5 GB at the start, at most 34 GB. The known binary's fine run, of the same size, did not fit 24 GB in the program's own blocks and did with `block_points = 177`, more slowly. So: a card of 48 GB, or the RTX 4090 with smaller blocks from the start; the Author decides on a rental.
+
+**What has to come first**
+1. **The known binary with both conditions at the outer edge,** `../far-spheres/PLAN.md`, section 10.
+2. **The outer edge has to be settled.** On 26 December a star at rest was found to be moved by either of our two conditions when the edge is near (`side-by-side/star-two-levels`, sections 9 and 10). The condition may change in 0.17. This run can be made only once, so it waits until it is decided which condition it gets, and that is written here before it starts.
+
+**The judges** (`tools/judge_q2.py`, `tools/judge_q2_cce.py`) read these spheres now. Tried on the known binary: Ψ₄ gives its old numbers (4.72, 4.69, 4.27·10⁻⁴; orders 1 and 2: 7.8·10⁻⁴, 9.5·10⁻³). At infinity, `fine` of the far spheres at r = 70 and 50, against the catalogue's (2,2) mode alone:
+**d 2.8·10⁻³ at both, outside** (mark 10⁻³); e +0.2 % and +0.4 %; **f 1.17 and 1.25·10⁻², outside, twelve times the mark**; g −0.1 % and +0.1 %; h −3.5 % and −2.9 %.
+- **d and f missed at M/32, too, with 2.7·10⁻³ and 1.3 to 1.4·10⁻². So neither falls with the spacing,** and the third amendment's guesses for a finer grid (5·10⁻⁴ and 2.5·10⁻³) were wrong.
+- **Where the miss of d sits** (looked at afterwards, r = 70): in the early part of the window. It is 2.8·10⁻³ from −150 M on, 4.8·10⁻⁴ from −100 and 1.1·10⁻⁴ from −50. Whether the early part is wrong in our way to infinity, or is a true difference of a binary that starts two orbits before the merger with a burst of its own, is not known. Ψ₄ by the formula has 4.7·10⁻⁴ over the whole window.
+- **If nothing changes, the check at infinity will fail by d and f.** The window and the marks stay. The cause should be looked for on the known binary before the blind run, by D121 with another code first: SpECTRE's own extraction on our record of the same sphere.
+
+**Predictions, new:** c 0.5·10⁻³ (0.3 to 1.0), inside; **d about 3·10⁻³, outside; f about 10⁻², outside**; common horizon at t = 215 ± 5; the others unchanged.

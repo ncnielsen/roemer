@@ -92,3 +92,17 @@ Mismatch, `fine`, 48 rings, r = 40 to 70, in 10⁻⁴: 4.5, 4.6, 4.6, 4.6, 4.8, 
 - Question 1 is *no* at 1.875 with the far edge: **grid A (4/3 at the spheres), judged sphere r = 70.**
 - Question 2 is *yes*: **the edge at 160 at least, and a run with the plain Sommerfeld edge planned before the blind one.**
 - Question 4 is *no*: **the energy may be used.**
+
+## 10. The two conditions at the outer edge, planned 26 December, 19:30, before any run (asked for by section 3)
+**Runs:** `coarse.toml` twice with one and the same build of `main` (the commit stands beside the result), once as it is, `coarse_rate`, and once with `[evolution] outer_edge = "sommerfeld"`, `coarse_sommerfeld`; nothing else differs. About half an hour to an hour each on the RTX 4090, after the release tests of 0.16.
+The old `coarse` is not used: 0.15 followed the holes one step ahead.
+**Rules** (`tools/read_far.py`; `apart` without a shift; `roemer cce` as in section 2)
+
+| | Measured | Rule |
+|---|---|---|
+| 5. Does the condition matter with the edge at 165? | the (2,2) wave at r = 50, 60, 70, one run against the other; energy at infinity, l = 2 to 4, from r = 70 | **no** if the mismatch without a shift is at most 10⁻⁴ at all three and the energy moves by at most 1 %; otherwise **yes** |
+| 6. If yes: which is nearer to the catalogue? | mismatch of Ψ₄ (2,2) at r = 70, 48 rings | the one with the smaller mismatch, if the other has more than 1.25 times as much; otherwise **not decided** |
+
+Beside it: the time of the merger, mass and spin of the final hole, the constraints, d and f of the blind binary's judge.
+**What follows:** 5 *no*: for the blind binary either condition will do with an edge at 160. 5 *yes*: it waits for the edge of 0.17, and that edge runs here first, as a third row.
+**Prediction:** 5 yes, by the shift of the merger; 6 not decided.

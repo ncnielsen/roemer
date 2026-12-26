@@ -5,7 +5,7 @@
     judge_q2.py --r1 RUN.h5 ROEMER SXS_H22.txt   the same measurements on the old equal-mass run: a test of this file
 
 ROEMER: the program; it makes the waveforms here with `roemer waves RUN.h5 --mass M --method formula`, once for each sphere (the plan's second
-amendment says why). Judged is the outermost sphere, r = 50; if another sphere's mismatch lies on the other side of the mark, c is not judged.
+amendment says why). Judged is the outermost sphere, r = 70 (fourth amendment; the old equal-mass run has 50); if another sphere's mismatch lies on the other side of the mark, c is not judged.
 The polynomials of order 1 and 2 are printed beside it and decide nothing.
 SXS_H22.txt: t, Re h22, Im h22 of the catalogue entry's highest level, extrapolated with N = 2."""
 import os
@@ -46,7 +46,7 @@ def mark(key, what, v, lo, hi):
 mark("a", "mass of the final hole over M", h["M_H"][s].mean() / M, MASS - 0.0007, MASS + 0.0007)
 mark("b", "its spin chi", h["chi"][s].mean(), SPIN * 0.99, SPIN * 1.01)
 tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 4, "benchmarks", "tools", "compare_catalogue.py")
-RADII = (50, 40, 30)      # the first is judged
+RADII = (50, 40, 30) if r1 else (70, 60, 50)      # the first is judged
 
 
 def mismatch(name, options, keep=RADII):
@@ -70,12 +70,12 @@ def mismatch(name, options, keep=RADII):
 one = {r: mismatch(f"formula, r = {r}", ["--method", "formula"], (r,)) for r in RADII}
 print(one[RADII[0]][1])
 for o in ("1", "2"):
-    print(f"beside it, not judged: polynomial of order {o} over r = 30, 40, 50: mismatch {mismatch('polynomial', ['--order', o])[0]:.3g}")
+    print(f"beside it, not judged: polynomial of order {o} over r = {', '.join(map(str, RADII[::-1]))}: mismatch {mismatch('polynomial', ['--order', o])[0]:.3g}")
 print("the formula from each sphere: " + ", ".join(f"r = {r}: {v[0]:.3g}" for r, v in one.items()))
 if len({v[0] <= 1e-3 for v in one.values()}) > 1:
     print("c NOT JUDGED: whether the mismatch is inside hangs on the sphere")
     print("THE CHECK", "FAILS" if bad else "IS NOT JUDGED")
     sys.exit(1)
-mark("c", "mismatch of psi4_22 with the catalogue, formula from r = 50", one[RADII[0]][0], 0.0, 1e-3)
+mark("c", "mismatch of psi4_22 with the catalogue, formula from r = " + str(RADII[0]), one[RADII[0]][0], 0.0, 1e-3)
 print("THE CHECK", "FAILS" if bad else "PASSES")
 sys.exit(bool(bad))
