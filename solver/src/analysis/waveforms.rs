@@ -36,6 +36,13 @@ pub fn default_rings(l_max: usize) -> usize {
     RINGS.max(2 * l_max + 4)
 }
 
+/// The rings of the sphere of a worldtube record with modes up to `l_max` where none are given: [`RINGS`], and at least
+/// 2 (`l_max` + 1).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn default_worldtube_rings(l_max: usize) -> usize {
+    RINGS.max(2 * (l_max + 1))
+}
+
 /// The modes (l, m), 2 ≤ l ≤ `l_max`, −l ≤ m ≤ l, in that order.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn mode_list(l_max: i64) -> Vec<(i64, i64)> {

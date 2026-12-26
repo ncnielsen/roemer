@@ -533,4 +533,5 @@ registry neutrinos.OBSERVER_KEYS n_theta: Integer
 registry neutrinos.OBSERVER_KEYS radii: Numbers
 registry observer.KEYS centre: Vec3
 registry observer.KEYS l_max: Integer
+registry observer.KEYS n_theta: Integer
 registry observer.KEYS radius: Number

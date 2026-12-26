@@ -80,7 +80,9 @@ fields from a mode of low order: n rings take a part of order l′ for a mode of
 of 5 to 8 cells' length the modes were then wrong by less than 0.1 % of those waves; with 12 rings by up to 14 %, with 24 by up to 8 %. `roemer check` and the
 start of a run warn of an `n_theta` below 48.
 
-- **`waves_rings`, `psi4_rings`:** the number of rings. A run begun with fewer rings by an earlier default keeps them when it resumes, and the log says so.
+The [worldtube record](null-infinity.md) `cce_worldtube` is read in the same way, its metric in place of Ψ₄; 17 rings, enough for its 16 orders, were wrong by up to 12 % of the short waves there, 48 by less than 0.1 %.
+
+- **`waves_rings`, `psi4_rings`, `cce_worldtube_rings`:** the number of rings. A run begun with fewer rings by an earlier default keeps them when it resumes, and the log says so.
 - **`waves_short_waves`, `psi4_short_waves`:** on one of the observer's spheres the orders above `l_max` (above 4 for `psi4`) have more than half of the largest Ψ₄ (rms) seen there so far. The attribute holds the rule, the number
   of rows, the first and the last time, and the largest part with its time; the log says it once. With 48 rings the modes are still read right, but look at the
   grid: such waves often come from a level too coarse for them, or `l_max` is too small. The energy of `psi4` is that of all orders and counts them. An output without the attribute has no such row.

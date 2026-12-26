@@ -38,6 +38,11 @@ All notable changes are recorded here. The format follows
   - *What to do with older runs:* repeat a run whose waves matter, or read the waves again if the fields were saved (a checkpoint, or 3D output of the whole box). The waves already written cannot be repaired. A checkpoint of an
     older version resumes with the rings the run was begun with, so that its series are read in one way, and the log says so.
   - *Not changed:* the sphere of `adm` has 16 rings. Its J_z is sensitive to short waves too; give `n_theta = 48` where that matters.
+- **The worldtube record for waves at infinity is read with 48 rings too.** The observer `cce_worldtube` read its sphere with `l_max` + 1 rings, which hold its modes but take short waves in the fields for low modes.
+  In one coarse head-on run, coefficients to l = 16 each time, `roemer cce` gave 1.066 of the published energy in l = 2 with 17 rings and 1.032 with 33 and with 49; the energy in l = 3, which must vanish, fell from 0.073 to 0.001 and 0.0001.
+  - *The default:* the new key `n_theta` is 48, or 2 (`l_max` + 1) if that is more, whatever `l_max` is. `roemer check` and the start of a run warn of a smaller one. The attribute `<series>_rings` says how many were used.
+  - *What changes:* the values in the series `cce_worldtube` and what `roemer cce` makes of them. The number of coefficients, the columns and the size of the file stay. Evolved fields do not change. `n_theta` = `l_max` + 1 gives the old values.
+  - *What to do with older runs:* repeat a run whose waves at infinity matter; a record already written cannot be repaired. A checkpoint of an older version resumes with the rings the run was begun with, and the log says so.
 - **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
 
 ### Changed

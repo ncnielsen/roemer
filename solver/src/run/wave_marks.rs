@@ -1,5 +1,5 @@
-//! What a run says of the spheres on which it reads Ψ₄ (observers `waves` and `psi4`): too few rings given, said before the
-//! run ([`expected`]), and a large part of Ψ₄ in orders the modes leave out, said while it runs ([`look_at`]):
+//! What a run says of the spheres on which it reads waves (observers `waves`, `psi4` and `cce_worldtube`): too few rings given, said before the
+//! run ([`expected`]), and (not for `cce_worldtube`) a large part of Ψ₄ in orders the modes leave out, said while it runs ([`look_at`]):
 //! once in the log, and in the attribute `<series>_short_waves` of the output, which counts the rows
 //! ([`super::horizon_marks::Marks`]).
 //!
@@ -8,23 +8,23 @@
 
 use super::horizon_marks::mark;
 use super::observer::ObserveCx;
-use super::runfile::{ObserveSpec, RunFile};
+use super::runfile::RunFile;
 use crate::analysis::sphere::SphereQuadrature;
-use crate::analysis::waveforms::{default_rings, RINGS};
+use crate::analysis::waveforms::RINGS;
 
 /// The warning is given when the orders left out have more than this part (rms over a sphere) of the largest Ψ₄ so far.
 pub(crate) const LARGE_REST: f64 = 0.5;
 
-/// The rings of the spheres of `waves` observer `cx.index`: those given, else [`default_rings`]; but a run started before that
-/// default (rows in its output and no attribute `<series>_rings`) goes on with the 2 `l_max` + 4 it began with, so that a series
+/// The rings of the spheres of observer `cx.index`: those given, else `default`; but a run started before that
+/// default (rows in its output and no attribute `<series>_rings`) goes on with the `before` it began with, so that a series
 /// is read in one way from its first row to its last. The attribute keeps the number.
-pub(crate) fn rings(cx: &mut ObserveCx, o: &ObserveSpec, l_max: usize) -> usize {
+pub(crate) fn rings(cx: &mut ObserveCx, given: Option<usize>, default: usize, before: usize) -> usize {
     let begun = cx.out.attr(&format!("{}_rings", cx.series)).and_then(|n| n.parse().ok());
-    let n = o.integer("n_theta").or(begun).unwrap_or_else(|| {
+    let n = given.or(begun).unwrap_or_else(|| {
         if cx.out.series(cx.series).is_some_and(|s| !s.rows.is_empty()) {
-            2 * l_max + 4
+            before
         } else {
-            default_rings(l_max)
+            default
         }
     });
     keep(cx, n);
@@ -77,9 +77,9 @@ pub(crate) fn look_at(cx: &mut ObserveCx, spheres: &[Carried], rings: usize, l_m
     cx.shared.notes.push(format!("warning: observer {series}: on the sphere of radius {radius} Psi4 in orders above l = {l_max} is {:.0} % (rms) of the largest Psi4 there so far. {so}. The output's attribute {series}_short_waves counts such rows", 100.0 * part));
 }
 
-/// The `waves` and `psi4` observers with fewer rings given than [`RINGS`].
+/// The `waves`, `psi4` and `cce_worldtube` observers with fewer rings given than [`RINGS`].
 pub(crate) fn expected(rf: &RunFile) -> Vec<String> {
-    let few = rf.observe.iter().enumerate().filter(|(_, o)| matches!(o.kind.as_str(), "waves" | "psi4"));
+    let few = rf.observe.iter().enumerate().filter(|(_, o)| matches!(o.kind.as_str(), "waves" | "psi4" | "cce_worldtube"));
     few.filter_map(|(i, o)| {
         let n = o.integer("n_theta").filter(|&n| n < RINGS)?;
         Some(format!(

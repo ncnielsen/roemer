@@ -166,6 +166,98 @@ fn the_default_is_48_rings() {
     assert_eq!([4, 22, 23, 30].map(numerical_relativity::analysis::waveforms::default_rings), [48, 48, 50, 64]);
 }
 
+/// The largest error of the modes (l, m >= 0) of any of the twenty functions of a worldtube record with modes to l_max = 16, for
+/// l = 2 and for l = 3, over the largest rms of a function; and the milliseconds of the best of three readings.
+fn worldtube_errors(z: &Z4cGrid, r: f64, rings: &[usize]) -> Vec<(f64, f64, f64)> {
+    use numerical_relativity::cce::{observer::sample_grid, swsh::Grid, worldtube::{pack, values_per_function}};
+    let o = [0.0; 3];
+    let read = |n: usize| {
+        let g = Grid::with_rings(16, n);
+        pack(&g, &sample_grid(z, o, o, r, &g));
+        let mut ms = f64::MAX;
+        let mut row = Vec::new();
+        for _ in 0..3 {
+            let t = std::time::Instant::now();
+            row = pack(&g, &sample_grid(z, o, o, r, &g));
+            ms = ms.min(t.elapsed().as_secs_f64() * 1e3);
+        }
+        (row, ms)
+    };
+    let fine = Grid::with_rings(16, 128);
+    // (the parts that are not waves, 1 in the metric and the lapse, are in l = 0 only)
+    let rms = |f: &Vec<f64>| {
+        let mean = f.iter().zip(&fine.weights).map(|(v, w)| v * w).sum::<f64>() / (4.0 * std::f64::consts::PI);
+        f.iter().zip(&fine.weights).map(|(v, w)| (v - mean).powi(2) * w).sum::<f64>().sqrt()
+    };
+    let scale = sample_grid(z, o, o, r, &fine).iter().map(rms).collect::<Vec<_>>();
+    let (want, per) = (read(128).0, values_per_function(16));
+    let error = |row: &[f64], l: usize| {
+        let of = |f: usize| (l * (l + 1)..(l + 1) * (l + 2)).map(|k| (row[f * per + k] - want[f * per + k]).abs()).fold(0.0, f64::max) / scale[f];
+        (0..20).filter(|&f| scale[f] > 1e-12).map(of).fold(0.0, f64::max)
+    };
+    rings.iter().map(|&n| read(n)).map(|(row, ms)| (error(&row, 2), error(&row, 3), ms)).collect()
+}
+
+/// A box of `n` points, spacing 1, with gravitational waves of `lambda` cells.
+fn box_of_waves(n: usize, lambda: f64) -> Z4cGrid {
+    let ws = plane_waves(lambda);
+    let mut z = Z4cGrid::new(n, 1.0, Z4cBoundary::Sommerfeld);
+    z.fill_from_adm(|x| {
+        let (h, k) = waves(&ws, 1e-6, false, x);
+        ([1.0 + h[0], h[1], h[2], 1.0 + h[3], h[4], 1.0 + h[5]], k, 1.0, [0.0; 3])
+    });
+    z
+}
+
+/// The record for the waves at infinity: the l_max + 1 rings that hold its modes take waves of five cells' length for l = 2 and
+/// l = 3, the default does not.
+#[test]
+fn seventeen_rings_misread_short_waves_on_the_worldtube() {
+    let e = worldtube_errors(&box_of_waves(65, 5.0), 25.6, &[17, RINGS]);
+    println!("largest errors for l = 2 and l = 3 over the rms, and ms: 17 rings {:?}, {RINGS} rings {:?}", e[0], e[1]);
+    assert!(e[0].0 > 0.03 && e[0].1 > 0.03 && e[1].0 < 1e-3 && e[1].1 < 1e-3);
+}
+
+/// Rings, columns, warning and resume of the worldtube's record.
+#[test]
+fn the_worldtube_is_read_with_48_rings() {
+    let dir = scratch("worldtube");
+    let observer = |keys: &str| hole(0.353, &format!("[[observe]]\nkind = \"cce_worldtube\"\nevery = 0.0625\nradius = 2.4\nl_max = 4\n{keys}"));
+    let own = run(&observer(""), "own", &dir, None).0;
+    let given = run(&observer("n_theta = 48\n"), "given", &dir, None).0;
+    let (few, said) = run(&observer("n_theta = 5\n"), "few", &dir, None);
+    let rows = |o: &RunOutput| o.series("cce_worldtube").unwrap().rows.clone();
+    assert_eq!([&own, &given, &few].map(|o| o.attr("cce_worldtube_rings").map(str::to_string)), ["48", "48", "5"].map(|v| Some(v.to_string())));
+    assert_eq!(rows(&own), rows(&given));
+    assert_ne!(rows(&own), rows(&few));
+    // the coefficients stay those of l_max
+    assert_eq!((own.series("cce_worldtube").unwrap().columns.len(), rows(&own)[0].len(), rows(&few)[0].len()), (601, 601, 601));
+    assert_eq!(said.iter().filter(|l| l.contains("[[observe 1]] cce_worldtube: n_theta = 5 rings are few")).count(), 1, "{said:#?}");
+    run(&observer(""), "resumed", &dir, Some(2));
+    assert_eq!(rows(&run(&observer(""), "resumed", &dir, None).0), rows(&own));
+    assert!(parse(&observer("")).unwrap().warnings().iter().all(|w| !w.contains("rings")));
+    let refused = match parse(&observer("n_theta = 4\n")) {
+        Err(e) => e.to_string(),
+        Ok(rf) => run_with(&rf, "refused", &dir, &[], &RunOptions::default(), |_| {}).unwrap_err().to_string(),
+    };
+    assert!(refused.contains("at least l_max + 1"), "{refused}");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!([16, 23, 24, 48].map(numerical_relativity::analysis::waveforms::default_worldtube_rings), [48, 48, 50, 98]);
+}
+
+#[test]
+#[ignore = "a measurement"]
+fn measure_the_worldtube_on_short_waves() {
+    let rings = [17, 24, 33, 48, 64, 96];
+    for (n, lambda) in [(65usize, 5.0), (97, 5.0), (97, 8.0), (161, 5.0), (161, 8.0)] {
+        let r = 0.8 * (n as f64 - 1.0) / 2.0;
+        println!("n {n} lambda {lambda} r {r}");
+        for (k, e) in rings.iter().zip(worldtube_errors(&box_of_waves(n, lambda), r, &rings)) {
+            println!("   {k:3} rings: l = 2 {:.1e}, l = 3 {:.1e} of the rms; {:.1} ms", e.0, e.1, e.2);
+        }
+    }
+}
+
 #[test]
 #[ignore = "a measurement"]
 fn measure_the_spheres_on_short_waves() {

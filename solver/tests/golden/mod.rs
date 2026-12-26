@@ -723,7 +723,7 @@ fn is_a_mark_of_a_horizon(attr: &str) -> bool {
 
 /// Nor are the count of rows with short waves on the spheres of Ψ₄ and the spheres' rings (0.16): `tests/wave_spheres.rs` compares them.
 fn is_a_mark_of_a_sphere(attr: &str) -> bool {
-    (attr.starts_with("waves") || attr.starts_with("psi4")) && (attr.ends_with("_short_waves") || attr.ends_with("_rings"))
+    (attr.starts_with("waves") || attr.starts_with("psi4") || attr.starts_with("cce_worldtube")) && (attr.ends_with("_short_waves") || attr.ends_with("_rings"))
 }
 
 /// (`chi_floor`, a count of 0.15, is not in the digests recorded before: `tests/chi_floor.rs` compares it.)
