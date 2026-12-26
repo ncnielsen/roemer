@@ -44,6 +44,8 @@ So the sizes of the errors are not compared, only their growth, and where it is.
 3. **The fields themselves** (the ten g_ab, the four C_a, the coordinates' origin and spacing, every level, double precision) at 0, 50, 100, … 1000M: about 0.7 GB for the coarse grid and 2.2 GB for the middle one.
 4. The columns of check 5. **They must repeat its csv file;** if not, stop and tell.
 
+**As written by the coordination session,** 26 December (branch `diag/spinning-hole-map-0.16`, `new_checks_spin`, mode `map`), before any run of either code. Two things differ from this list: *near a join* is counted round the place where the points of one level give way to the next, 4 cells inside the finer box's face; and the shells leave out the four points next to the outer face, which stand under *outer* in the table of places. On the middle grid the tables come every 5M, because 2M is not a whole number of its steps.
+
 ## 4. The rules
 **Growth** of a run: its mean constraint error from 900M to 1000M over that from 100M to 200M, minus one, outside r = 2.1M, as criterion 5b. For SpECTRE the gauge constraint, which is the one ours has; the other two beside it.
 

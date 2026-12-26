@@ -107,4 +107,4 @@ Mean error of the smooth part, 4M to 20M, nine outputs from 9M to 21M, in 10‚Åª‚
 
 ## 10. After T3, 26 December, 11:20 (T2c, T2 not run yet)
 T3, the same small step on all levels, 5th order at the joins: mean **6.24** against 6.29 of T1, a ratio of **0.99**. By the rule (at most a third) **the join in time is not the cause in their code**; it makes no difference there that counts. The prediction (changes less than a third) is met.
-T3 takes on the outermost level a step 64 times smaller than T1. So at this spacing their whole error comes from space: the grid and its joins, not from the steps.
+T3 takes on the outermost level a step 64 times smaller than T1; the finest level keeps its step. So the larger steps of the coarser levels add nothing that counts. (The log entry of 11:20 said that the whole error comes from space. That is too much: the finest level's own step was not varied.)
