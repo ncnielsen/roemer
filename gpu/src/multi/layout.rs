@@ -8,6 +8,7 @@ use super::model::{self, Among};
 use super::route::Copy;
 use crate::refine_tree::{restrict_offset, stencil_values, RESTRICT_FROM};
 use crate::BAND;
+use numerical_relativity::mesh::join::JoinOrder;
 
 /// How boxes are cut and spread.
 #[derive(Clone, Copy, Debug)]
@@ -33,12 +34,19 @@ pub struct BoxAt {
     pub h: f64,
     pub origin: [f64; 3],
     pub parent: usize,
+    /// How it takes values from its parent.
+    pub join: JoinOrder,
 }
 
 impl BoxAt {
     /// The points at least `BAND` from the faces.
     pub fn interior(&self) -> Brick {
         Brick { lo: [BAND; 3], hi: [self.n - BAND; 3] }
+    }
+
+    /// The work of filling a point of its band, over that with 4 points per axis, for which the cards are measured: the points read.
+    pub fn band_work(&self) -> f64 {
+        (self.join.points() as f64 / 4.0).powi(3)
     }
 }
 
@@ -274,7 +282,7 @@ impl LevelPlan {
     }
 }
 
-/// Interpolation of some points of one block from its box's parent: the points, the parent points their 4³ stencils read
+/// Interpolation of some points of one block from its box's parent: the points, the parent points their 4³ (or 6³) stencils read
 /// (a brick of the parent, of which only `needed` are filled), and the stencils per axis (`refine_tree::stencil_values`).
 pub struct Interpolation {
     /// Storage indices of the points.
@@ -283,6 +291,7 @@ pub struct Interpolation {
     needed: Vec<[usize; 3]>,
     pub base: Vec<i32>,
     pub weights: Vec<f64>,
+    pub join: JoinOrder,
 }
 
 impl Interpolation {
@@ -295,24 +304,25 @@ impl Interpolation {
         }
         let b = &level.boxes[s.bx];
         let p = &up.boxes[b.parent];
-        let (base, weights) = stencil_values(b.n, b.h, b.origin, p.n, p.h, p.origin, every)?;
+        let (base, weights) = stencil_values(b.n, b.h, b.origin, p.n, p.h, p.origin, every, b.join)?;
+        let w = b.join.points();
         let first = |i: [usize; 3]| -> [usize; 3] { std::array::from_fn(|a| base[a * b.n + i[a]] as usize) };
         let (mut lo, mut hi) = ([usize::MAX; 3], [0; 3]);
         for f in points.iter().map(|&i| first(i)) {
             for a in 0..3 {
                 lo[a] = lo[a].min(f[a]);
-                hi[a] = hi[a].max(f[a] + 4);
+                hi[a] = hi[a].max(f[a] + w);
             }
         }
         let patch = Brick { lo, hi };
         let mut read = vec![false; patch.points()];
         for f in points.iter().map(|&i| first(i)) {
-            for i in (Brick { lo: f, hi: f.map(|v| v + 4) }).iter() {
+            for i in (Brick { lo: f, hi: f.map(|v| v + w) }).iter() {
                 read[patch.index(i)] = true;
             }
         }
         let needed = patch.iter().filter(|&i| read[patch.index(i)]).collect();
-        Ok(Some(Self { at: points.iter().map(|&i| s.stored.index(i) as i32).collect(), patch, needed, base, weights }))
+        Ok(Some(Self { at: points.iter().map(|&i| s.stored.index(i) as i32).collect(), patch, needed, base, weights, join: b.join }))
     }
 
     /// The copies that fill the patch of block `b` (a block of box `parent`'s child) from the level above.

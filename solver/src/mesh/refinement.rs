@@ -14,6 +14,7 @@
 //! of the band to Runge–Kutta stage times is second order in time at the interface.
 
 use crate::analysis::sphere::interpolate;
+use crate::mesh::join::JoinOrder;
 use crate::spacetime::z4c::Z4cParams;
 use crate::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
@@ -111,8 +112,8 @@ impl Refined {
     }
 
     /// Fill level `l`'s boundary band from its parent at time fraction `s` ∈ [0, 1] of the
-    /// parent step: parent state = quadratic (or linear) interpolation of `older`, `old`, `new`.
-    pub(crate) fn fill_band(child: &mut Z4cGrid, parent_n: usize, parent_h: f64, offset: [f64; 3], old: &[f64], new: &[f64], older: Option<&[f64]>, s: f64) {
+    /// parent step: parent state = quadratic (or linear) interpolation of `older`, `old`, `new`; in space of order `join`.
+    pub(crate) fn fill_band(child: &mut Z4cGrid, parent_n: usize, parent_h: f64, offset: [f64; 3], old: &[f64], new: &[f64], older: Option<&[f64]>, s: f64, join: JoinOrder) {
         let (n, h, st) = (child.n(), child.h(), child.raw().len() / (child.n() * child.n() * child.n()));
         let band = 3usize;
         // weights at s for nodes −1, 0, 1 (in units of the parent step): quadratic or linear
@@ -132,7 +133,7 @@ impl Refined {
                     let x = [coord(ix) + offset[0], coord(iy) + offset[1], coord(iz) + offset[2]];
                     let b = child.index(ix, iy, iz);
                     for f in 0..st {
-                        let at = |state: &[f64]| interpolate(state, parent_n, parent_h, st, f, x).expect("refined level must lie inside its parent");
+                        let at = |state: &[f64]| join.interpolate(state, parent_n, parent_h, st, f, x).expect("refined level must lie inside its parent");
                         let mut v = w_old * at(old) + w_new * at(new);
                         if let Some(o) = older {
                             v += w_older * at(o);
@@ -171,7 +172,7 @@ impl Refined {
         let y0 = g.raw().to_vec();
         let fill = |g: &mut Z4cGrid, frac: f64| {
             if let Some((old, new, older, s0, ds, pn, ph)) = parent {
-                Self::fill_band(g, pn, ph, offset, old, new, older, s0 + frac * ds);
+                Self::fill_band(g, pn, ph, offset, old, new, older, s0 + frac * ds, JoinOrder::Four);
             }
         };
         let k1 = g.rhs(params, eps_ko);
@@ -398,7 +399,7 @@ mod tests {
         let parent = levels[0].raw().to_vec();
         let mut r = Refined::new(levels);
         let (pn, ph) = (r.levels[0].n(), r.levels[0].h());
-        Refined::fill_band(&mut r.levels[1], pn, ph, [0.0; 3], &parent, &parent, None, 0.0);
+        Refined::fill_band(&mut r.levels[1], pn, ph, [0.0; 3], &parent, &parent, None, 0.0, JoinOrder::Four);
         let c = &r.levels[1];
         let n = c.n();
         let mut err = 0.0f64;

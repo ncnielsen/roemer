@@ -75,6 +75,7 @@ formulation = "z4c"      # "z4c" (default), "ccz4", "z4cc" or "bssn"
 # dissipation_weight = "sqrt-chi"      # optional: the dissipation times √χ at each point (below); "one" when not given
 # impose_algebraic_constraints = true   # optional: det γ̃ = 1 and tr Ã = 0 after every step (below); false when not given
 # outer_edge = "sommerfeld"   # optional, open boxes: the plain Sommerfeld condition at the outer edge (below); "interior-rate" when not given
+# join_order = 6          # optional, two levels or more, no fluid: points per axis by which a box takes its edge from its parent (below); 4 when not given
 # ricci_gamma = "from-metric"   # optional, z4c only: the published form of one term of the Ricci tensor (below); "evolved" when not given
 
 [evolution.damping]      # the Z4 formulations' constraint damping (none with bssn)
@@ -546,7 +547,7 @@ from a point, h = 0.125, crashed by t = 0.375; from 0.5 cells on it ran); the pr
 
 **Keys that would change nothing** are refused by name when a format-3 file is read: `follow_from` without `follow`; `eta`
 without the Gamma driver; the gauge, `formulation`, `damping`, the dissipation and its weights, `impose_algebraic_constraints`, `ricci_gamma` and `outer_edge` with `cowling = true`; `outer_edge` with
-`boundary = "periodic"`; `dissipation_weight = "sqrt-chi"` without a dissipation; `[gauge] initial` for
+`boundary = "periodic"`; `join_order` with one level; `dissipation_weight = "sqrt-chi"` without a dissipation; `[gauge] initial` for
 `tov`, `stars`, `boson_star` and `proca_star`, which bring their own lapse and shift; a grid `centre` other than the origin and
 `prolongation` for a star on one level; `lapse_at_puncture` with an `xcts` star, or without the solve's own lapse; `p_cut` and `n_s` without an initial magnetic
 field; `threshold` with `criterion = "none"`; an observer's `level` that the grid does not have; the `horizon` observer's
@@ -654,6 +655,17 @@ What to know:
   boundaries of their own. The fluid's and the magnetic field's own boundary (`a_outer`) is not touched.
 - The key is part of the numerics: a checkpoint of a run with one value does not resume with the other, but a branch may change it.
 
+**The joins between refinement boxes** (`[evolution] join_order`, 4 by default): a box takes the outermost three points on each side from the next coarser level, its parent, at every
+stage of a step, and so do the points it newly covers when it moves or the boxes are laid out anew. In space the values are interpolated with a Lagrange polynomial through 4 points of the parent
+per axis, exact for cubic functions, with an error of fourth order in the spacing; with `join_order = 6` through 6 points, exact for degree 5, with an error of sixth order. What to know:
+- **It is an experiment.** Whether it improves a black-hole run is not known. The other errors at a join stay: the interpolation in time, and the finer box's values copied to the coincident points of its parent, are the same with both.
+- **It needs more room.** A box must lie at least 5 cells of its parent inside its parent's faces, with 4 points 4 cells. A box without that room is refused before the first step with its level and place; a box that moves
+  stops the run when it comes closer, and adaptive boxes are cut there. Give the parent more points, or place the boxes further in.
+- Black holes and boson and Proca stars take it, on the processor and the GPU (several cards and two computers included; on cards tested in emulation only). Stars of fluid, `formulation = "gh"` and `"sgb"` refuse
+  6, and one level refuses the key, because it has no join.
+- Filling the edges reads 216 points in the place of 64 for each value; the planner of a run on several cards counts that.
+- The key is part of the numerics: a checkpoint of a run with one value does not resume with the other, but a branch may change it if the boxes have the room.
+
 **Output:** one HDF5 file, `<name>.h5`:
 - root attributes: format, version, git commit, the run file, the result;
 - one group per observer, with one dataset per column.
@@ -714,7 +726,7 @@ The branch starts from the checkpoint's state at its time and evolves with the n
 available for every kind of run: black holes (vacuum runs), stars on one level and stars on refined levels, on the
 processor and the GPU alike.
 
-- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `dissipation_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `outer_edge`, `courant` and `t_end`, and `[device]`; the
+- **What may differ:** the numerics. That covers `[evolution]` `dissipation`, `dissipation_shift_weight`, `dissipation_weight`, `impose_algebraic_constraints`, `ricci_gamma`, `outer_edge`, `join_order`, `courant` and `t_end`, and `[device]`; the
   `[fluid]` table's `reconstruction` (see below), `riemann`, `positivity` and `excision_lapse`, and the whole
   `[fluid.atmosphere]` table (except `rho_atm`, part of the initial data); and the gauge's parameters (`[gauge]` `lapse`, `shift`, `eta`; `[evolution.damping]` `kappa1`, `kappa2`, `divide_by_lapse`). Observers
   may differ too (their keys are checked as in any run file). A checkpoint written on the GPU can be branched on

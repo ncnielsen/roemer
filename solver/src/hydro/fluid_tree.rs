@@ -680,7 +680,7 @@ impl FluidTree {
             if let Some(p) = parent {
                 let s = p.s0 + frac * p.ds;
                 if !cowling {
-                    Refined::fill_band(&mut ft.tree.levels[l][i].grid, p.pn, p.ph, offset, p.z_old, p.z_new, p.z_older, s);
+                    Refined::fill_band(&mut ft.tree.levels[l][i].grid, p.pn, p.ph, offset, p.z_old, p.z_new, p.z_older, s, crate::mesh::join::JoinOrder::Four);
                     if ends {
                         ft.tree.levels[l][i].grid.end_step(&ft.params);
                     }

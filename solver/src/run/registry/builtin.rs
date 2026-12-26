@@ -53,6 +53,7 @@ const EVOLUTION: &[KeySpec] = &[
     k("ricci_gamma", Text, "z4c: which Gamma stands without a derivative in the conformal Ricci tensor, \"evolved\" (default) or \"from-metric\" (as published)"),
     k("dissipation_weight", Text, "\"one\" (default), \"sqrt-chi\": the dissipation's strength times sqrt(chi) at each point"),
     k("outer_edge", Text, "open boxes: \"interior-rate\" (default), the Sommerfeld condition with the interior's own rate of change, or \"sommerfeld\", the condition alone"),
+    k("join_order", Integer, "runs without a fluid on refined levels: points per axis of the interpolation that fills a finer box from its parent, 4 (default) or 6"),
 ];
 const DEVICE: &[KeySpec] = &[
     k("kind", Text, "\"cpu\" or \"gpu\""),
