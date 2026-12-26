@@ -110,6 +110,10 @@ pub mod spacetime;
 
 pub use error::{Error, Result};
 
+/// The equations against answers from independent programs (`tools/reference-points`).
+#[cfg(test)]
+mod reference_points_tests;
+
 /// The guide's Rust examples, compiled (and the light ones run) by `cargo test --doc`: the chapters whose examples
 /// use this crate alone (those with the GPU crate are in `numerical-relativity-gpu`, the extension chapter in `roemer`).
 #[cfg(doctest)]

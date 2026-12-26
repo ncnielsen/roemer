@@ -89,6 +89,8 @@ mod dissipation_weight_tests;
 mod kernel_programs_tests;
 #[cfg(test)]
 mod refusal_tests;
+#[cfg(test)]
+mod reference_points_tests;
 pub use refine::GpuRefined;
 pub use refine_tree::GpuRefinedTree;
 pub use fluid::{GpuFluid, GpuFluidZ4c};
