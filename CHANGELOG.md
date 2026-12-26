@@ -14,7 +14,7 @@ All notable changes are recorded here. The format follows
   - *Measured:* on two A100 cards with NVLink 261 to 267 GB/s each way instead of 9 to 14, and the copies of a step take 5 to 26 times less time. Copies are a small part of a step: a step of two neutron stars is 5.4 % shorter, those of a pair of black holes and of a universe stay the same within 1 %.
   - *In the log:* one line says which way the copies go and, if not directly, why. Where the driver refuses, they go through the processor's memory as before.
   - *What changes:* no value of any run; they are the same to the last bit. AMD cards copy as before.
-  - *New:* the environment variable `ROEMER_CARD_COPIES` = `direct`, `host` or `refused` chooses the way, for measurements.
+  - *New:* the environment variable `ROEMER_CARD_COPIES` = `direct`, `host` or `refused` chooses the way. `direct` is the default; `host` sends every copy through the processor's memory, and `refused` acts as if the driver refused, to try that way out.
 - **Boson and Proca stars that were wrong without an error are right now, or refused.** These are the stars listed under the known limitations of 0.15.0.
   - *Boson stars:* where shooting cannot follow the field into its tail, the whole profile is solved at once (relaxation). That finds the solitonic stars with a thin wall (tested from `sigma0` = 0.03) and the strongly
     self-interacting stars (tested to `lambda` = 10⁴). Every star is solved a second time with twice the step and returned only if frequency, mass and boson number agree to 10⁻⁵.
@@ -97,6 +97,10 @@ All notable changes are recorded here. The format follows
   - *What changes:* nothing on Linux; results there are the same to the last bit. On Windows, repeat runs on a card with `formulation = "gh"` or `"sgb"`.
 - **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
 
+- **A Python package built from source on a recent Linux no longer needs version 2.35 of the C library.** The reason was one function in the analysis of the waves. The published packages of 0.15.0 did not need it.
+  - *What changes:* at most the last digits of what `roemer waves` prints about a mode's size.
+- **Library:** `RefinedTree` can no longer be built by listing its fields; use `RefinedTree::new`.
+
 ### Added
 - `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.
 - **`[evolution] outer_edge` chooses the condition at the outer edge of an open box.** `"interior-rate"`, the default, is the condition of every release so far: Sommerfeld's with the interior's own rate of change added.
@@ -119,6 +123,20 @@ All notable changes are recorded here. The format follows
   processor and an emulated card, and with FUKA's own data for a hole of spin 0.84 on an AMD card (`verification/fuka-hole`): the spin stays within 0.033 % for 98 M.
 
 ### Known limitations
+- **A star at rest drifts when the outer edge is close.** With the edge at 2.6 times the star's radius the central density changed, on average over t = 25 to 50, by −1.95 % at a spacing of 0.75 and −0.85 % at 0.5 with the default `outer_edge = "interior-rate"`,
+  and by +0.41 and +0.63 % with `"sommerfeld"`. The change begins when a signal from the edge reaches the star. With the edge twice as far away (`"sommerfeld"`) it begins later and is hardly smaller then. No warning is given.
+  - *What to do:* keep the edge well away from the star, if you can farther than a signal from it travels in the time that matters; refinement boxes make that cheap. Compare two sizes of the box.
+  - *Where the numbers come from:* a development version that couples the fluid to the spacetime more accurately than 0.16 does. The conditions at the edge are the same in both; how large the drift is in 0.16 itself has not been measured.
+- **Several cards.** Black holes, stars of fluid, boson and Proca stars and cosmological runs have now run on up to four NVIDIA A100 cards in one computer (Proca stars on two): no value differs from one card's. Light on several cards is tested in emulation only.
+  One comparison, neutrino transport with a magnetic field on four cards, has not been completed. The time that `roemer check` predicts was 23 and 30 % too short for a single large box; for stars and universes there is no comparison to go by.
+- **Tests on an AMD card are those of 0.15.0** (RX 9070 XT, 377 tests, all passed). They have not been repeated with this version.
+- **Head-on collisions of black holes read near the hole give too much energy.** Read from r = 25 to 45 M the radiated energy lies 2.8 to 4.4 % above the published one, from r = 40 to 60 M within 1 %, for equal holes and for a mass ratio of 1/2 (Sperhake et al. 2011).
+  This replaces the entry of 0.15.0: both collisions now agree with the paper, and the excess belongs mostly to the near spheres.
+- **Gravitational waves of a universe with strong density waves need a fine grid, and the program does not warn.** At an amplitude of 0.01 the peak of the spectrum is 24 % too low with 256³ points; with 512³ it is 4.2 % above the published value and the total strength 0.9 % (Ning et al. 2026;
+  7.5 and 7 % allowed). This replaces the entry of 0.15.0, where the comparison was in progress.
+- **A boson star that moves is too slow in the grid's coordinates:** 6.1 % slower than asked, on three grids alike, while its boson number and size stay right. The cause is not known.
+- **The constraint error of a spinning hole keeps growing in the generalized harmonic formulation** (spin 0.37 M: from 100–200 M to 900–1000 M it grew 2.5 to 4.6 times). It shrinks with the spacing; the cause is not known.
+- **What 0.15.0 lists as known limitations still holds,** except for its boson and Proca stars, the head-on collision, the waves of a universe and the several cards above. The repair of the drift of a star at rest that was planned for 0.16 is not in this version.
 - **Neutrino rates in very dense matter are partly too large, without a message**, in every release with neutrinos (0.10 to 0.15) and still. The beta processes count the degeneracy of one of the two nucleons where the published formulas (Ruffert et al. 1996, A13 and A14) count both.
   Estimated for two simplified merger remnants: total energy lost 2 to 4 % off, electron antineutrinos 1 to 8 % too low, net lepton number up to 28 % off. A repair is planned for 0.17 (guide, known limitations).
 

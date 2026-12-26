@@ -398,7 +398,7 @@ t = 1000 with the spacetime evolving alongside the fluid:
 format = 3
 [grid]
 spacing = 0.5
-points = 49            # the box must hold 1.2 times the star's isotropic radius
+points = 49            # the box must hold 1.2 times the star's isotropic radius; farther out is better (below)
 [initial_data]
 kind = "tov"
 k = 100.0
@@ -419,6 +419,11 @@ every = 10.0
 
 `roemer check` describes the file, and `roemer run` writes the series into one HDF5 file and checkpoints
 as for every run (a resumed star run is computationally equivalent to an uninterrupted one).
+
+**Keep the outer edge well away from the star.** This small box is quick to run, but its edge makes the star drift once a
+signal from there has reached it: with the edge at 2.6 times the star's radius the central density changed by 0.4 to 2 %
+within t = 50 ([numbers](validation.md#star-near-the-edge)). Compare with a larger box, or put the star on
+[refined grids](#stars-on-refined-grids).
 
 The star itself is the solution of the Tolman–Oppenheimer–Volkoff equations, integrated from the centre and
 transformed to isotropic coordinates (`fluid3d::Tov`). For the standard test star (K = 100, Γ = 2,

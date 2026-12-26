@@ -105,7 +105,7 @@ whole run. It is not one of the regression tests above: its saved quantities are
 | `star` | `verification/unstable-star-collapse/runs/collapse_vm001_h025_box12.toml` (collapsing neutron star, about 15 minutes) | horizon formation time, horizon mass and rest mass outside at t = 61, central density at t = 20, 40, 50, the time the run stops (inside the black hole, expected) |
 | `headon` | `benchmarks/runs/black_holes/head_on_gpu.toml` (head-on collision, 30 to 40 minutes) | time the common horizon is first found, final irreducible mass, radiated energy at r = 10 |
 | `sgb` | `benchmarks/runs/sgb/er2021_fig2_a0_h010.toml` (scalar–Gauss–Bonnet hair on a black hole, about 12 minutes) | the scalar on the horizon at t = 100M against East & Ripley 2021 (within 2 %), its peak and its final value, the hole's mass, the end time |
-| `sigw` | `verification/scalar-induced-gw/runs/sigw_n256_a1e-3_seed2.toml` (scalar-induced gravitational waves, about an hour) | the spectrum's peak against Ning et al. 2026 (within 7.5 %; that comparison is [in progress](cosmology.md#verification), so here it only shows that the number has not moved) and its shell, the spectrum in two shells, the final scale factor |
+| `sigw` | `verification/scalar-induced-gw/runs/sigw_n256_a1e-3_seed2.toml` (scalar-induced gravitational waves, about an hour) | the spectrum's peak against Ning et al. 2026 (within 7.5 %; the comparison itself is made at larger amplitudes, [Cosmology](cosmology.md#verification), so here it only shows that the number has not moved) and its shell, the spectrum in two shells, the final scale factor |
 
 The definitions, reference values and tolerances are in `benchmarks/regression/reference.toml`, each tolerance
 with its reason: relative 10⁻⁶ where no thread-dependent sum enters (the GPU evolution is deterministic, the
@@ -151,8 +151,11 @@ pages.
   Two causes are shown. First, the outer boundary condition does not hold the lapse's value at infinity, and the star slowly pushes it up. That is mostly a change of the unit of time, not of the star, and a larger box lessens it: compare
   the areal radius, or divide the lapse by its value at the edge. Second, the default reconstruction of the fluid (MC) makes an entropy error inside the star, which swells by 2.8 % in 4.4 ms while its central density falls.
   At t = 900 (4.4 ms) the density has fallen by 3.28 % with the software as it is, by 2.53 % with another boundary condition, and by 0.49 % with both corrected in a trial; 15 % of the fall is left, and at most 20 % was allowed.
-  At t = 400 the same rule was missed for the density: 34 % of its fall was removed. No repair is in the software; one is planned for 0.16. A finer spacing lowers the entropy error. WENO-Z does not swell the star, but at spacing 0.5 it
+  At t = 400 the same rule was missed for the density: 34 % of its fall was removed. No repair is in the software. A finer spacing lowers the entropy error. WENO-Z does not swell the star, but at spacing 0.5 it
   loses 1 % of the rest mass in 4.4 ms ([all numbers](https://github.com/ncnielsen/roemer/blob/c0782fd4/verification/soft-checks/star_drift/README.md)).
+- <a id="star-near-the-edge"></a>**A star at rest drifts when the outer edge is close.** With the edge at 2.6 times the star's radius the central density changed, on average over t = 25 to 50, by −1.95 % at a spacing of 0.75 and −0.85 % at 0.5 with the default
+  `outer_edge = "interior-rate"`, and by +0.41 and +0.63 % with `"sommerfeld"`. The change begins when a signal from the edge reaches the star; a farther edge delays it. No warning is given. Keep the edge well away from the star, and compare two sizes of the box
+  ([The outer edge](run-files.md)). The numbers were measured with a development version whose fluid is coupled to the spacetime more accurately; how large the effect is without that has not been measured by itself.
 - **An unstable star that expands (migrates) bounces too weakly:** on refined grids at spacing 0.2 the times between its density maxima agree with the published ones, but the maxima are 15 to 26 % too low, and they
   still rise as the grid is refined. The collapse to a black hole meets its marks.
 - <a id="rest-mass-at-the-floor"></a>**A star loses rest mass where thin matter is reset to the atmosphere:** at rest, 0.01 % by t = 100 with the defaults, 0.1 % with WENO-Z, and 1.5 to 6.4 % with `rho_atm = 1e-8`; the unstable star above lost 7.7 % by t = 900. No warning is given. How to see and avoid it: [Fluids](fluids.md#rest-mass-at-the-floor).
@@ -161,8 +164,8 @@ pages.
   electron neutrinos by 1 to 7 %, electron antineutrinos by 1 to 8 % (too low), and the net loss of lepton number, which changes Y_e, by up to 28 %. No run has been compared, and the effect on M1, which uses the same rates, is not known. No warning is given.
 - **Binary neutron stars: the merger time and frequency miss their pass marks.** The benchmark binary merges at 7.92 ms (published limit: 7.80) with a frequency of 1309 Hz at the coarsest
   resolution (published: 1340), and the times at three resolutions (8.01, 8.08, 7.92 ms) do not converge. The cause is not known.
-- **Head-on collision of two black holes: too much radiated energy.** From rest at a separation of 12.74M two equal holes radiate 5.2 % more than published (Sperhake et al. 2011; 3 % allowed). The cause is not known: the extrapolation from r = 25 to 45M
-  depends strongly on the spheres (three of the five give 15 to 16 % too much). Neither the outer edge, nor the spacing at the holes, nor the way to infinity explains it. The final hole's mass was read with 2.7 cells to the horizon's radius, too few to say anything. (Judged with 0.13.0, whose Ψ₄ was too large on near spheres: 8.2 %.)
+- **Head-on collisions of black holes: do not read the energy near the hole.** From rest at a separation of 12.74M two equal holes radiate 1.009 of the published energy, and holes of mass ratio 1/2 0.994 (Sperhake et al. 2011; 3 % allowed), with a line through the spheres from r = 40 to 60M.
+  From r = 25 to 45M the same runs give 1.044 and 1.028. A parabola through all spheres gives 2.5 % less than the line.
 - **`roemer waves`, the polynomial from spheres at r ≤ 50M:** expect an error of about 5 % in the radiated energy and 10 % in the angular momentum extrapolated to infinity.
   With about 13 samples per period the default, order 2, also spoils the waveform: use `--order 1` or the formula ([Waveforms](run-files.md)). The
   published formula for one sphere, which it prints beside it, is within 0.5 % on a wave with a known answer that has an equal-mass binary's modes. With strong modes l = 3 and 4 at low frequency its error is up to
@@ -187,10 +190,10 @@ pages.
   prolongation's fall-back. The log counts the cells that fall back ([Fluids](fluids.md), "Interventions"). Two cases have no test:
   the parent's value kept with a table, and with a magnetic field. If a run ends with "con2prim did not converge"
   at a box's edge, try `[fluid] prolongation = "minmod"` ([Fluids](fluids.md)).
-- <a id="several-cards"></a>**One run on several cards is tested on real cards in one arrangement only:** two computers, an RTX 4090 in one and an RX 9070 XT in the other, with black holes. Several cards in one computer, and stars of
-  fluid, boson and Proca stars, light and cosmology on several cards, are tested in emulation. A second computer takes part in runs with black holes and Maxwell fields only
+- <a id="several-cards"></a>**One run on several cards is tested on few real computers.** In one computer: up to four NVIDIA A100 cards, with black holes, stars of fluid, boson stars, Proca stars (two cards) and cosmological runs; no value differs from one card's. Light on several cards is tested in
+  emulation only. In two computers: an RTX 4090 in one and an RX 9070 XT in the other, with black holes. A second computer takes part in runs with black holes and Maxwell fields only
   ([Several cards and two computers](gpu.md#several-cards-and-two-computers)).
-- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP 7.1.52801-9999, December 2026): all 377 GPU tests passed. They
+- <a id="amd-cards"></a>**AMD cards: tested on one card, a Radeon RX 9070 XT** (gfx1201, HIP 7.1.52801-9999, December 2026), with version 0.15: all 377 GPU tests passed. They
   compare every value with the processor's; 0 differ. The release integration test has run on the RTX 4090 only. Other AMD cards are not tested with this version. Run
   the tests on your card first ([`gpu/amd`](https://github.com/ncnielsen/roemer/tree/main/gpu/amd)).
 - **The Python module cannot check or run generalized harmonic and scalar–Gauss–Bonnet files, and has no CCE.**

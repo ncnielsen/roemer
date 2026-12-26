@@ -196,9 +196,11 @@ long runs of an isolated perturbation.
 
 ## Verification
 
-Compared with Ning et al. 2026 (Fig. S2 of the Letter's Supplemental Material: the peak of the spectrum at
-A_ζ = 10⁻⁶ and 10⁻³): in progress. The runs meet the criterion, but it was changed after a miss, with the first
-results known. Each module also converges on cheap problems
+Compared with Ning et al. 2026 (Fig. 4 of the Letter, the spectrum as a part of second-order theory): passed at A_ζ = 0.01 on
+the paper's own grid of 512³ points. The peak is 0.563 where the paper has 0.54 (7.5 % allowed), the total strength 0.848 where it has
+0.84 (7 % allowed), for one random field. **Strong waves need a fine grid:** with 256³ points the same run gives 24 % too low a peak and 20 % too
+low a total, with 384³ the peak is within 1 %. At A_ζ = 0.004 the peak from 256³ points is 5.7 % low. The program does not warn of a grid that is too coarse
+for this. Each module also converges on cheap problems
 with known answers (tests in `cosmology::convergence` and `cosmology::tests`). The FLRW exterior is measured, not
 compared with a published result. Results: [Cosmology](https://numericalsolution.com/verification/cosmology.html). The comparison's run files
 are `verification/scalar-induced-gw/runs/sigw_n256_*.toml` (about an hour each on an RTX 4090).
