@@ -716,8 +716,22 @@ numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEnt
 numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::keys(self: Self, keys: &[KeySpec]) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::new(kind: &str, build: InitialDataBuild) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::InitialDataEntry::systems(self: Self, systems: &[SystemKind]) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::above(self: Self, lo: f64) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::below(self: Self, hi: f64) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::doc(self: Self, doc: &str) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::from(self: Self, lo: f64) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::keys(self: Self, keys: &[KeySpec]) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::new(name: &str, ty: KeyType) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::or(self: Self, v: f64) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::or_computed(self: Self, how: &str) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::or_flag(self: Self, v: bool) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::or_whole(self: Self, v: usize) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::or_word(self: Self, v: &str) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::or_zeros(self: Self) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::required(self: Self) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::to(self: Self, hi: f64) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::unit(self: Self, unit: &str) -> Self
+numerical-relativity: fn     numerical_relativity::run::registry::KeySpec::words(self: Self, words: &[&str]) -> Self
 numerical-relativity: fn     numerical_relativity::run::registry::KeyType::admits(self: Self, v: &Value) -> bool
 numerical-relativity: fn     numerical_relativity::run::registry::KeyType::describe(self: Self) -> &str
 numerical-relativity: fn     numerical_relativity::run::registry::ObserverEntry::doc(self: Self, doc: &str) -> Self
@@ -1577,6 +1591,7 @@ numerical-relativity: use    numerical_relativity::run::Shared = observer::Share
 numerical-relativity: use    numerical_relativity::run::SystemKind = system::SystemKind
 numerical-relativity: use    numerical_relativity::run::SystemView = system::SystemView
 numerical-relativity: use    numerical_relativity::run::VacuumTree = systems::vacuum_tree::VacuumTree
+numerical-relativity: use    numerical_relativity::run::registry::KeySpec = keys::KeySpec
 numerical-relativity: use    numerical_relativity::run::registry::SystemKind = crate::run::SystemKind
 numerical-relativity: use    numerical_relativity::run::registry::toml = toml
 numerical-relativity: use    numerical_relativity::run::runfile::KeyType = crate::run::registry::KeyType
@@ -1652,12 +1667,15 @@ numerical-relativity: variant numerical_relativity::run::registry::KeyType::AllO
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Any
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Bool
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Integer
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::IntegerOrIntegers
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::IntegerOrVec3
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Number
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Numbers
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Table
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Tables
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Text
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::TextOrFalse
+numerical-relativity: variant numerical_relativity::run::registry::KeyType::TextOrTable
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Texts
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Vec3
 numerical-relativity: variant numerical_relativity::run::registry::KeyType::Vec3s

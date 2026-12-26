@@ -119,8 +119,7 @@ All notable changes are recorded here. The format follows
   - *What stays the same:* the settings read from every run file that is accepted, and its checkpoints.
   - *Extensions:* a `KeySpec` can say more of its key: `required`, a default, a unit, the range (`above`, `from`, `below`, `to`), the `words` a text may be and the `keys` of a nested table. The program checks them before the entry's
     build function is called.
-  - *Library:* **Breaking:** `run::registry::check_keys` is gone: the program checks the keys of every entry.
-    `KeyType` has the new kinds `IntegerOrIntegers`, `TextOrFalse` and `TextOrTable`; `run::registry::keys_page` gives the guide's page.
+  - *Library:* `KeyType` has the new kinds `IntegerOrIntegers`, `TextOrFalse` and `TextOrTable`.
 
 ### Added
 - `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.
