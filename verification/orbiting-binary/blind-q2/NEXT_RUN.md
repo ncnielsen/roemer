@@ -39,3 +39,12 @@ Memory by `roemer check` (0.15). Hours are **estimated** from the speed measured
 4. Then a fourth amendment of `PLAN.md` with the grid, the judged sphere and the rule for disagreement, committed before the run. The criteria a to h stay.
 
 **No rental before 1 and 2.** If 2 shows that r = 50 to 60 is enough, A or something between A and B may do, at less than half the price.
+
+## 5. Corrections, 26 December, 07:50
+
+1. **Section 2 is wrong in its size.** Tried on R1's old runs, the mismatch by the formula is 4.3, 4.7 and 4.7·10⁻⁴ from r = 30, 40 and 50 at spacing 4/3, and 5.4 to 7.4·10⁻⁴ even at spacing 2. Most of the error in the speed is a shift in time and phase, which a mismatch takes out. So nothing on record says that r = 70 needs the finer spacing. **Grid A is again the first choice,** until `../far-spheres/PLAN.md` has been run.
+2. **r = 75 is too far for the level with its edge at 80:** a sphere has to lie six cells inside. The spheres end at 70 (at 4/3: 72 at most), the record for infinity at 70.
+3. **Hours.** Section 3 took the merged boxes as large as they can be. With one box after the merger, and the measured speeds of two R1 runs (6.5 and 13 million points a second): A **4 to 7 h**, B 6 to 12 h, B coarse 4 to 8 h on one card.
+4. **Memory.** The "at most" of `roemer check` takes the largest merged box on every level at once. R1 at M/48 has 26 GB by it and ran on 24 GB. A (14.5 GB at the start, 34 at most) fits a card of 48 GB; whether it fits our own RTX 4090 a trial can tell.
+
+So the judged run may cost **one card of 48 GB for 4 to 7 hours, or no rental at all.**
