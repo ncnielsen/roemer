@@ -10,5 +10,7 @@ gamma = 2.0
 [[initial_data.star]]
 k = 100.0
 rho_c = 1.28e-3
+[fluid]
+face_metric = "from_points"
 [evolution]
 t_end = 1.0

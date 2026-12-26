@@ -51,7 +51,8 @@ def main():
             v = r.get((*k, way))
             if not v or not base:
                 continue
-            c = [f"{v[x]:+.2e} ({ratio(v[x], base[x]):.2f})" if x in v else "" for x in cols]
+            # (ρ at the origin says nothing about a star that passes it)
+            c = [f"{v[x]:+.2e} ({ratio(v[x], base[x]):.2f})" if x in v and not (k[0] == "moving" and x in ("drift", "oscillation")) else "" for x in cols]
             print(f"| {k[0]} | {k[1]} | {k[2]} | {NAME[way]} | " + " | ".join(c) + f" | {int(v.get('resets', 0))} | {v['seconds_per_step']:.2f} |")
     print("\n## Order of the drift (<rho> for the moving star) between two spacings")
     for c, sch in sorted({(k[0], k[2]) for k in r}):

@@ -78,9 +78,9 @@ fn table(name: &str, scheme: &str, rows: &[(FaceMetric, [f64; 3])]) {
 fn force() {
     let star = Tov::solve(100.0, 2.0, RHO_C);
     let at = |x: [f64; 3]| star.at(x);
-    let rms = |r: Vec<Option<(f64, f64)>>| {
-        let (s, n) = r.iter().flatten().fold((0.0, 0.0), |(s, n), (v, _)| (s + v, n + 1.0));
-        (s / n as f64).sqrt()
+    let rms = |r: Vec<Option<f64>>| {
+        let (s, n) = r.iter().flatten().fold((0.0, 0.0), |(s, n), v| (s + v, n + 1.0));
+        (s / n).sqrt()
     };
     for scheme in SCHEMES {
         let mut boxes = WAYS.map(|w| (w, [0.0; 3]));
@@ -95,7 +95,7 @@ fn force() {
                 let (k, _) = f.rhs(&u).unwrap();
                 boxes[w].1[l] = rms((0..k.len()).into_par_iter().map(|p| {
                     let x = f.centre_of(p);
-                    (0.6..6.5).contains(&norm(x)).then(|| ((norm([k[p][1], k[p][2], k[p][3]]) / weight(&at, x)).powi(2), 0.0))
+                    (0.6..6.5).contains(&norm(x)).then(|| (norm([k[p][1], k[p][2], k[p][3]]) / weight(&at, x)).powi(2))
                 }).collect());
                 // (the point fluid's rates are its own: from one step so short that only they are left)
                 let mut f = Fluid3d::new(&g, options(WAYS[w], scheme), |x| at(x).1);
@@ -104,7 +104,7 @@ fn force() {
                 points[w].1[l] = rms((0..u.len()).into_par_iter().map(|p| {
                     let x = [p / (n * n), (p / n) % n, p % n].map(|i| (i as f64 - 0.5 * (n - 1) as f64) * h);
                     let k: [f64; 3] = std::array::from_fn(|a| (f.u[p][1 + a] - u[p][1 + a]) / dt);
-                    (0.6..6.5).contains(&norm(x)).then(|| ((norm(k) / weight(&at, x)).powi(2), 0.0))
+                    (0.6..6.5).contains(&norm(x)).then(|| (norm(k) / weight(&at, x)).powi(2))
                 }).collect());
             }
         }
@@ -263,8 +263,8 @@ fn constraints(f: &FluidTree) -> (f64, f64) {
             let p = ((i + a - 2) * nc + j + b - 2) * nc + k + d - 2;
             let w = m[a] * m[b] * m[d] / c.sqrt_gamma(p);
             s[0] += w * (c.u[p][0] + c.u[p][4]);
-            for v in 1..4 {
-                s[v] += w * c.u[p][v];
+            for (s, u) in s[1..].iter_mut().zip(&c.u[p][1..4]) {
+                *s += w * u;
             }
         }
         (s[0], [s[1], s[2], s[3]])

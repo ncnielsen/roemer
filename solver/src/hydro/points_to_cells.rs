@@ -55,9 +55,9 @@ pub(crate) fn cells(points: &[Vertex], n: usize, mean: impl Fn(usize) -> Metric 
             let row = |lo: usize, hi: usize, add: fn(&mut Vertex, f64, &Vertex)| -> Option<Vec<Vertex>> {
                 let ((fx, wx), (fy, wy)) = (midway(i, lo, hi)?, midway(j, lo, hi)?);
                 let mut r = vec![Vertex::ZERO; n];
-                for a in 0..4 {
-                    for b in 0..4 {
-                        let (w, at) = (wx[a] * wy[b], ((fx + a) * n + fy + b) * n);
+                for (a, wa) in wx.iter().enumerate() {
+                    for (b, wb) in wy.iter().enumerate() {
+                        let (w, at) = (wa * wb, ((fx + a) * n + fy + b) * n);
                         for (s, v) in r[lo..hi].iter_mut().zip(&points[at + lo..at + hi]) {
                             add(s, w, v);
                         }
@@ -130,9 +130,9 @@ pub(crate) fn stress_to_points(cells: &[[f64; 11]], nc: usize, thin: impl Fn(usi
             let (i, j) = (ij / n, ij % n);
             let row = (inside(i) && inside(j)).then(|| {
                 let mut r = vec![([0.0; 11], false); nc];
-                for a in 0..4 {
-                    for b in 0..4 {
-                        let (w, at) = (MID[a] * MID[b], ((i + a - 2) * nc + j + b - 2) * nc);
+                for (a, wa) in MID.iter().enumerate() {
+                    for (b, wb) in MID.iter().enumerate() {
+                        let (w, at) = (wa * wb, ((i + a - 2) * nc + j + b - 2) * nc);
                         for (k, (s, t)) in r.iter_mut().enumerate() {
                             for q in 0..11 {
                                 s[q] += w * cells[at + k][q];
