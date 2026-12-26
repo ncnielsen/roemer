@@ -40,3 +40,15 @@ Two runs, `search/join-6.toml` and `search/join-6-medium.toml`: as `low` and `me
 - A small test with a smooth wave and no hole, made before, shows only 20 to 30 % less error next to a join with six points, and fourth order with either. So the expectation is: **not the main cause.**
 
 What would be left then: what the finer box hands back to the coarser one, the joins' effect on the damping of the constraints, and the inside of the hole.
+
+**What came out** (`search/compare_join.py`), rms of the smooth error from 2M to 24M at 51M, in 10⁻⁶: low 9.6 with four points and 8.5 with six (0.89 of it); medium 6.4 and 6.0 (0.95). The order from low to medium
+stays near one. **The interpolation in space at the joins is ruled out as the main cause.**
+
+## Third part: the hole itself, written before the run
+
+At 10.5M the error falls from low to medium at order two, at 51M only at order one: something keeps feeding it. The slice is not smooth at the puncture, and the finest box resolves it no better than its spacing. Errors of the
+coordinates can come out of the hole, because the lapse's own waves travel faster than light there. One run, `search/deeper.toml`: as `low`, with one more box round the hole (to 0.75M, half the finest spacing);
+everything outside 0.75M is as before.
+
+- **If the puncture feeds the error:** from 2M to 24M at 51M it falls to less than three quarters.
+- **If it stays above 0.9:** the puncture is ruled out, and the boxes themselves (what is handed back, and where they end) are left.
