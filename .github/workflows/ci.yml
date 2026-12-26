@@ -18,12 +18,19 @@
 #   public Rust items, which need one fixed compiler. The other lists are also compared by a test of the core crate.
 # - Without `internals`: the core and the facade as a program that depends on them alone gets them. Every other job switches the
 #   feature `internals` on (the GPU crate, the program and the core's own tests need it), where every module is public.
+# - Kernels: the kernels compiled as C++ and run on the processor (`--features emulate`, needs g++ with OpenMP), compared with
+#   the processor's results and with the reference points of tools/reference-points. No other job runs a kernel, as there is no card.
+#   In a pull request a fast set, one test or two per system, and only if gpu/, solver/ or the build files changed: about
+#   12 minutes, 2 of them tests (otherwise under one). The whole set in four jobs, once a week and by hand, not for a tag (it runs on the
+#   release's own computer before every release): about 3 hours of runner time in all. Both are estimates from
+#   other processors: replace them when the first runs have shown the real ones. Without link-time optimisation, which only
+#   makes the build longer.
 # - Guide: `mdbook build` of docs/guide (the version used to build the website).
 name: CI
 
 on:
   # Not on every push (owner, 17 Dec 2026: mind GitHub's Actions limits; a run uses about 2 h of runner time in seven
-  # jobs). It runs for version tags (a release), for pull requests, once a week, and by hand
+  # jobs, and the kernels weekly about 3 h more). It runs for version tags (a release), for pull requests, once a week, and by hand
   # (Actions tab → CI → Run workflow, or `gh workflow run CI`).
   push:
     tags: ['v*']
@@ -84,6 +91,80 @@ jobs:
         run: cargo test --release ${{ matrix.shard.packages }} --no-run
       - name: Test
         run: cargo test --release ${{ matrix.shard.packages }} -- ${{ matrix.shard.filter }}
+
+  kernels-fast:
+    name: Kernels on the processor (fast set)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      OMP_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the merge commit and its first parent, the target branch
+      - name: Does the pull request touch the kernels or the solver?
+        id: touched
+        run: |
+          git diff --name-only HEAD^1 HEAD > files.txt
+          if grep -qE '^(gpu/|solver/|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)' files.txt; then echo "yes=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.touched.outputs.yes
+      - uses: Swatinem/rust-cache@v2
+        if: steps.touched.outputs.yes
+        with:
+          shared-key: kernels
+      - name: Build
+        if: steps.touched.outputs.yes
+        run: cargo test --release -p numerical-relativity-gpu --features emulate --lib --no-run
+      - name: Test
+        if: steps.touched.outputs.yes
+        run: |
+          set -o pipefail
+          cargo test --release -p numerical-relativity-gpu --features emulate --lib -- --test-threads=2 \
+            reference_points linear_matches gh1_ gh2_ sg1_ eos::tests::eos_ eos::tests::gpu_eos algebraic::tests::a_grid algebraic::tests::the_kernel \
+            fluid::tests:: complex_scalar_rhs proca_rhs gf31_ gpu_metrics_gamma gpu_einstein_maxwell gpu_z4c_rhs_matches gpu_fused_rk4 \
+            kernel_programs emulate:: | tee log.txt
+          # a renamed test must not leave the set unseen
+          grep -qE '^test result: ok\. 28 passed' log.txt || { echo "expected 28 tests: correct the list or the number"; exit 1; }
+
+  kernels:
+    name: Kernels on the processor (${{ matrix.shard.name }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      OMP_NUM_THREADS: "2"
+    strategy:
+      fail-fast: false
+      matrix:
+        # every test once: the unit tests by the first word that fits, the integration tests apart
+        shard:
+          - name: several cards
+            targets: --lib
+            filter: "multi::"
+          - name: fluids
+            targets: --lib
+            filter: "fluid --skip multi::"
+          - name: the rest
+            targets: --lib
+            filter: "--skip multi:: --skip fluid"
+          - name: run files
+            targets: --test '*'
+            filter: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: kernels
+          save-if: ${{ matrix.shard.name == 'run files' }}
+      - name: Build
+        run: cargo test --release -p numerical-relativity-gpu --features emulate ${{ matrix.shard.targets }} --no-run
+      - name: Test
+        run: cargo test --release -p numerical-relativity-gpu --features emulate ${{ matrix.shard.targets }} -- --test-threads=2 ${{ matrix.shard.filter }}
 
   clippy:
     name: Clippy (report-only)
