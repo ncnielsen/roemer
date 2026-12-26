@@ -86,3 +86,19 @@ By the rule of section 6: **17 are too few** (l = 2 moves by 3.2 %, l = 4 to 8 f
 - **l = 2 at infinity is 1.032 already on this coarse grid,** where the line through the spheres 25 to 45 gives 1.012. A second way that does not hang on the line, and it says 3 % too much.
 - The runs of the judgement hold the record at r = 60 with l_max = 32.
 - The rule "l_max + 1 rings" belongs to the record of a run: it should take more rings than its l_max needs, at least twice as many.
+
+## 8. Equal holes: PASSED (26 December, 05:45, judged once)
+
+[results/equal.txt](results/equal.txt), by `tools/judge.py`. The equal holes were not blind.
+
+| | Found | Criterion | |
+|---|---|---|---|
+| a energy, line through r = 40 to 60, over the published one | 1.009 | 0.97 to 1.03 | inside |
+| b irreducible mass of the final hole, t = 100 to 180 | 0.99880 to 0.99888, no output without a horizon | 0.99946 ± 0.003 | inside |
+| a with the coarse run | + 0.16 % | ≤ 3 % | resolved |
+| a with a parabola through all eight spheres | − 2.57 % | ≤ 3 % | resolved, but only just |
+| a with 48 rings instead of 96 | + 0.02 % | ≤ 3 % | resolved |
+
+Reported: l = 3 holds 0.00 % (paper 0), l = 4 0.03 %.
+
+**What the pass does not say.** The way to infinity is still the weakest part: a line through r = 25 to 45, as in the comparison with the other code, gives 1.044 on the same run, 3.5 % more than the line through 40 to 60. Both the choice of the outer spheres and the 3 % were fixed before the run. The two grids agree, so the 3 to 4 % too much seen on the near spheres is not shown to be an error of the evolution; the other code's medium run, read on the same near spheres, will tell. 48 rings are enough.

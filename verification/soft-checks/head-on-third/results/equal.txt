@@ -1,0 +1,7 @@
+a energy over the published one: 1.0090 inside 3 %
+b mass of the final hole, t = 100 to 180: 0.99880 to 0.99888, 0.99946 +- 0.003: inside; 0 of 21 outputs without a horizon
+  own error, the other spacing: +0.16% 
+  own error, a parabola through all eight spheres: -2.57% 
+  own error, 48 rings instead of 96: +0.02% 
+  reported: l = 3 has 0.00 % (paper 0.0), l = 4 0.03 %; line through r = 25 to 45: 1.0437; final mass one level coarser: 0.99884
+VERDICT: passed
