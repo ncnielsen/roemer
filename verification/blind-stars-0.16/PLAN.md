@@ -86,3 +86,8 @@ above are new, and none of our values for these stars has been seen. Afterwards 
 - C2: open.
 
 Cost: some hours on three threads of a processor, no graphics card.
+
+## Added before the first blind run
+
+26 December 2026, 17:10. `run.sh`, which runs each star by itself and joins the lines, was written after the plan. The program had by then been tried on stars compared before: massive I of 1307.4812, Table II (largest difference 0.17 units, half the
+step moves nothing by 0.001 units), and solitonic I there (0.29 units). Nothing in the program or the criteria was changed.
