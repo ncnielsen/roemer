@@ -12,7 +12,7 @@ IDs such as RUNL-7 are those of the review of 25 December (branch `review/rewrit
 - Levels are counted in one way: 1 is the coarsest, everywhere.
 - What belongs together stands together: the equation of state, the outer edge and the gauge each get one block.
 - A default can change in a later version without changing old files.
-- Four questions for the Author are in section 8.
+- Three questions for the Author are in section 8.
 
 **Where the counts come from.** I read all run files that git holds on this branch: 177 in `verification/` (148), `benchmarks/` (25) and `research/` (4), and 28 small test
 files in `solver/src/run/runfile/every_key/`. Together 205. The task spoke of 174; I count 177 here. "Of 177" below always means these.
@@ -1198,12 +1198,9 @@ The price of (a): one more line per file, a history in the table, and old choice
 
 *I recommend (a).* Every run of ours uses it, and `"one"` stops the run when a hole is near a grid point (the guide's paragraph "Counting levels"). No file of ours changes.
 
-**4. Does the command that converts files stay in the program?** D65 wanted a script that is thrown away, and no old readers.
-- (a) `roemer upgrade` converts the format just before the present one. It goes when the next format comes.
-- (b) A script for our own files only, then deleted, as in D65.
-- (c) The program also reads format 3 directly.
-
-*I recommend (a).* The outputs of finished runs hold format-3 text, and whoever wants to repeat such a run needs it in the new form. The rows of the table give most of it for free. (c) would bring back two meanings of `level` in one program.
+**Not a question: the command that converts files.** D65 decided it: a script converts our own files once and is then deleted, and the program has no reader for old formats.
+I had thought of a permanent `roemer upgrade`, because the outputs of finished runs hold format-3 text. Whoever wants to repeat such a run can do it with the release that made it, so D65 stands.
+Where sections 6 and 7 speak of `roemer upgrade`, this script is meant.
 
 ## 9. Where the sources disagree
 
