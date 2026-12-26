@@ -1,0 +1,49 @@
+== ours
+r = 70: news peak at 238.95, 0.15950; shift 0.18 M. Beside it, not judged:
+   strain (2,2) as it is: mismatch 0.0146
+r = 50: news peak at 218.41, 0.15996; shift 0.15 M. Beside it, not judged:
+   strain (2,2) as it is: mismatch 0.0251
+d news (2,2), mismatch: r = 70: 0.002832, r = 50: 0.002837 (mark 0 .. 0.001) OUTSIDE
+e height of the news' peak, ratio - 1: r = 70: 0.001511, r = 50: 0.004453 (mark -0.02 .. 0.02) inside 
+f strain (2,2) less a constant, mismatch: r = 70: 0.01169, r = 50: 0.01248 (mark 0 .. 0.001) OUTSIDE
+g ringdown frequency, ratio - 1: r = 70: -0.001317, r = 50: 0.0007514 (mark -0.005 .. 0.005) inside 
+h ringdown damping, ratio - 1: r = 70: -0.03508, r = 50: -0.0289 (mark -0.05 .. 0.05) inside 
+THE CCE CHECK FAILS
+== T1
+r = 70: news peak at 238.96, 0.15951; shift 0.20 M. Beside it, not judged:
+   strain (2,2) as it is: mismatch 0.0155
+r = 50: news peak at 218.41, 0.15992; shift 0.15 M. Beside it, not judged:
+   strain (2,2) as it is: mismatch 0.0247
+d news (2,2), mismatch: r = 70: 0.002836, r = 50: 0.002834 (mark 0 .. 0.001) OUTSIDE
+e height of the news' peak, ratio - 1: r = 70: 0.00159, r = 50: 0.004188 (mark -0.02 .. 0.02) inside 
+f strain (2,2) less a constant, mismatch: r = 70: 0.01178, r = 50: 0.01252 (mark 0 .. 0.001) OUTSIDE
+g ringdown frequency, ratio - 1: r = 70: -0.001214, r = 50: 0.0007848 (mark -0.005 .. 0.005) inside 
+h ringdown damping, ratio - 1: r = 70: -0.03482, r = 50: -0.02868 (mark -0.05 .. 0.05) inside 
+THE CCE CHECK FAILS
+== T3
+r = 70: news peak at 238.98, 0.15952; shift 0.20 M. Beside it, not judged:
+   strain (2,2) as it is: mismatch 0.0391
+r = 50: news peak at 218.46, 0.15987; shift 0.18 M. Beside it, not judged:
+   strain (2,2) as it is: mismatch 0.0652
+d news (2,2), mismatch: r = 70: 0.002845, r = 50: 0.002856 (mark 0 .. 0.001) OUTSIDE
+e height of the news' peak, ratio - 1: r = 70: 0.00164, r = 50: 0.003867 (mark -0.02 .. 0.02) inside 
+f strain (2,2) less a constant, mismatch: r = 70: 0.0105, r = 50: 0.01058 (mark 0 .. 0.001) OUTSIDE
+g ringdown frequency, ratio - 1: r = 70: -0.001144, r = 50: 0.0006366 (mark -0.005 .. 0.005) inside 
+h ringdown damping, ratio - 1: r = 70: -0.03487, r = 50: -0.0282 (mark -0.05 .. 0.05) inside 
+THE CCE CHECK FAILS
+== compare.py, r = 70
+from 20 to 298.8
+OURS AGAINST THEIRS: news 3.17e-02 (4, -3), strain 3.43e-01 (4, 0); growth of h20 0.04898 and -0.00755 (-748.47%)
+    OUTSIDE A MARK
+their own first hypersurface (not judged): news 3.16e-02 (4, 3), strain 3.43e-01 (4, 0); growth of h20 0.04898 and 0.00603 (+712.42%)
+ours: strain (2,2) at the end 0.01263+0.02660j, mean of the last 20 0.02005+0.02562j, of all 0.01387+0.02104j; largest 0.4134
+T1: strain (2,2) at the end 0.01624+0.02891j, mean of the last 20 0.02365+0.02780j, of all 0.01600+0.02194j; largest 0.4169
+T3: strain (2,2) at the end -0.01444-0.05617j, mean of the last 20 -0.00690-0.05695j, of all -0.00930-0.04825j; largest 0.4573
+== compare.py, r = 50
+from 20 to 298.8
+OURS AGAINST THEIRS: news 1.20e-02 (4, 0), strain 1.64e-01 (4, 0); growth of h20 0.04215 and 0.01770 (+138.15%)
+    OUTSIDE A MARK
+their own first hypersurface (not judged): news 1.24e-02 (4, 0), strain 3.12e-01 (2, -2); growth of h20 0.04215 and 0.04316 (-2.35%)
+ours: strain (2,2) at the end 0.03967+0.03835j, mean of the last 20 0.04081+0.03882j, of all 0.03272+0.03298j; largest 0.4392
+T1: strain (2,2) at the end 0.03673+0.03933j, mean of the last 20 0.03787+0.03965j, of all 0.03146+0.03336j; largest 0.4379
+T3: strain (2,2) at the end -0.02546-0.08205j, mean of the last 20 -0.02435-0.08152j, of all -0.02273-0.07215j; largest 0.4839

@@ -128,3 +128,29 @@ Beside it: the largest difference of the two codes' news and strain (`compare.py
 **What it cannot say:** 7 *no* clears our way to infinity, not our record on the sphere, and not the binary itself, which starts two orbits before the merger. Those come after, each with its own plan.
 **Predictions:** 7 no for both (90 %; from r = 50 of the older run the two codes agreed to 1.3·10⁻⁴ and 5.4·10⁻⁴). 8: no for d (70 %); f no prediction.
 **An early look, after this is committed:** the older runs of both codes on R1 at M/32, r = 50 (`side-by-side/waves-at-infinity`), are there already and are read with the same judge first. They have the old start data and an edge at 80, so they decide nothing here.
+
+## 12. The miss at infinity is not our program's, 27 December, 00:50 (section 11 judged)
+All four runs of the other code ended by themselves. `results/other_way.txt`; limit 10⁻³ each:
+
+| | Roemer | SpECTRE, same first hypersurface (T1) | SpECTRE, its own (T3) |
+|---|---|---|---|
+| d, news (2,2), r = 70 | 2.83·10⁻³ | 2.84·10⁻³ | 2.85·10⁻³ |
+| r = 50 | 2.84·10⁻³ | 2.83·10⁻³ | 2.86·10⁻³ |
+| f, strain (2,2), r = 70 | 1.17·10⁻² | 1.18·10⁻² | 1.05·10⁻² |
+| r = 50 | 1.25·10⁻² | 1.25·10⁻² | 1.06·10⁻² |
+
+- **7. Is it our program? No,** for d and f, from both spheres.
+- **8. Is it the first hypersurface? No,** for both (T3 smaller by 1.12 and 1.18 for f, 1.25 asked for). Both predictions made were right; f had none.
+
+**Where it is** (looked at afterwards, no rule; `tools/where_infinity.py`, figure `results/infinity_other_code.png`)
+- **The phase of the news drifts against the catalogue by about 0.5 rad from −140 M to −60 M and stays within 0.05 rad after that.** Both codes give the same curve.
+- **Ψ₄ taken straight from the sphere r = 70 and integrated once, with no way to infinity at all, misses d by 2.2·10⁻³ too.** So most of it is in the wave that the run makes, not in how it is read.
+- That c is met (4.7·10⁻⁴) and d is not is no contradiction: Ψ₄ weighs the early, slow part less than the news does, and the news less than the strain. The limits of d and f were set like that of c, without allowing for it. That was a gap of the plan.
+
+**What is left:** our binary, which starts two orbits before the merger from data of its own, moves differently from the catalogue's long one in its first orbit; or our evolution is wrong there. A finer grid does not change d (2.7·10⁻³ at M/32), which speaks for the first. **It is not shown.**
+**What would show it (D121):** another code's evolution of the same start data, read in the same way. GR-Athena++ is built here for holes. A guess from the head-on runs, not a measurement: one to three days of this processor for one grid. It gets a plan of its own first.
+**For the blind binary:** it starts two orbits before the merger as well. So d and f will probably miss their limits whether Roemer is right or not, and then they say nothing about Roemer. The limits stay as they are until the other code has run.
+
+**A second finding, not about d and f: in the modes (4,0), (3,3), (4,3) and (2,0) the two codes do not agree.** Largest difference of the strain, l = 2 to 4, over the largest (2,2): 0.34 from r = 70 and 0.16 from r = 50, both in (4,0); the news 3·10⁻² and 1.2·10⁻² (limit 10⁻³). In (2,2) itself: 1.4·10⁻² and 0.7·10⁻². In (4,0) theirs drifts to 0.20 from r = 70, ours to 0.05. Growth of h₂₀ from r = 70: ours +0.049, theirs −0.008.
+- Theirs ran with l to 20 on a record to l = 32, ours with l to 24; earlier such drifts came with too small an l. Neither code's own error is known here. The finer pair of both (T2, ours-fine: l to 24 and 28) runs now, **for information only**.
+- **Until then the memory and the m = 0 modes from this record should not be used.** The energy in l = 2 to 4 (section 9) is made of the news and is touched far less.
