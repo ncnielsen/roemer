@@ -5,7 +5,7 @@
 //!     cargo run --release -p numerical-relativity --example star_metric -- cost
 //!     cargo run --release -p numerical-relativity --example star_metric -- run CASE WAY SCHEME H T [AXIS-FILE]
 //!
-//! CASE: rest, wide (rest with the outer edge at 44), cut (the edge of the fine box inside the star), moving, one (one box of cells), points (the point fluid);
+//! CASE: rest, rate (rest with `outer_edge = "interior-rate"`, the run files' default; the other cases have "sommerfeld"), wide (rest with the outer edge at 44), cut (the edge of the fine box inside the star), moving, one (one box of cells), points (the point fluid);
 //! with "-fixed" the spacetime stays as it is. WAY: mean, four_point, from_points. SCHEME: mc (HLLE), wenoz (HLLC with the
 //! positivity limiter). H: the finest spacing.
 use numerical_relativity::hydro::eos::GammaLaw;
@@ -17,7 +17,7 @@ use numerical_relativity::hydro::fluid_tree::stars::MovingStar;
 use numerical_relativity::hydro::fluid_tree::FluidTree;
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
 use numerical_relativity::spacetime::z4c::{det, Z4cParams, Z_ALPHA, Z_CHI};
-use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
+use numerical_relativity::spacetime::z4c_grid::{OuterEdge, Z4cBoundary, Z4cGrid};
 use rayon::prelude::*;
 
 type Adm = ([f64; 6], [f64; 6], f64, [f64; 3]);
@@ -218,6 +218,7 @@ struct Case {
     boxes: Vec<(usize, f64)>,
     star: MovingStar,
     fixed: bool,
+    edge: OuterEdge,
 }
 
 fn case(name: &str, h: f64) -> Case {
@@ -231,7 +232,7 @@ fn case(name: &str, h: f64) -> Case {
     let boxes;
     let mut star = MovingStar { tov: Tov::solve(100.0, 2.0, RHO_C), position: [0.0; 3], velocity: [0.0; 3] };
     match kind {
-        "rest" => boxes = vec![(points(21.0, 2.0 * h), 2.0 * h), (points(8.6 + ghosts, h), h)],
+        "rest" | "rate" => boxes = vec![(points(21.0, 2.0 * h), 2.0 * h), (points(8.6 + ghosts, h), h)],
         "wide" => boxes = vec![(points(44.0, 2.0 * h), 2.0 * h), (points(8.6 + ghosts, h), h)],
         "cut" => boxes = vec![(points(21.0, 2.0 * h), 2.0 * h), (points(4.0 + ghosts, h), h)],
         "one" => boxes = vec![(points(if fixed { 12.0 } else { 21.0 }, h), h)],
@@ -242,11 +243,13 @@ fn case(name: &str, h: f64) -> Case {
         }
         k => panic!("case {k}"),
     }
-    Case { boxes, star, fixed }
+    let edge = if kind == "rate" { OuterEdge::InteriorRate } else { OuterEdge::Sommerfeld };
+    Case { boxes, star, fixed, edge }
 }
 
 fn build(c: &Case, way: FaceMetric, scheme: &str) -> FluidTree {
     let mut t = RefinedTree::new(c.boxes.iter().map(|&(n, h)| vec![(Z4cGrid::new(n, h, Z4cBoundary::Sommerfeld), [0.0; 3])]).collect()).unwrap();
+    t.levels[0][0].grid.set_radpower(c.edge.radpower());
     t.fill_from_adm(|x| c.star.at(x).0);
     FluidTree::new(t, options(way, scheme), |x| c.star.at(x).1, Z4cParams::default(), 0.1, c.fixed).unwrap()
 }

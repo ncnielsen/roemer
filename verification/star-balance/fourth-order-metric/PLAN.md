@@ -127,3 +127,28 @@ after the results at 0.5 had been seen: the candidate's drift did not fall from 
 The *rise* is the largest value within the window minus the value at its start.
 **If yes, also told, without a criterion:** the mean drift over t = 25 to 48 at both spacings, beside that of GR-Athena++ (-0.075 and -0.069 per cent), and how large the rise is with the edge at 44.
 **Prediction:** yes; the drift falls below 0.3 per cent at 0.5.
+
+## Result, 26 December 2026, 17:17: yes, the edge
+
+| | Rise at the centre, t = 24 to 36, edge at 21 | edge at 44 | ratio (allowed: 1/3) | Rise with the edge at 44, t = 48 to 66 |
+|---|---|---|---|---|
+| 0.75 | 1.800 % | 0.022 % | 0.01 | 1.511 % |
+| 0.5 | 1.404 % | 0.041 % | 0.03 | 1.327 % |
+
+Both conditions are met at both spacings: with the edge farther out the rise is gone at t = 28 and comes when a signal from the new edge arrives. **The rise is made at the outer edge.**
+**Told without a criterion.** Mean drift over t = 25 to 48: −0.90 % at 0.75 and −0.29 % at 0.5 (edge at 21: +0.45 and +0.65 %). So it falls with the spacing now, a factor 3.1 from 0.75 to 0.5 (order 2.8), but at 0.5 it is still 4 times that of GR-Athena++. In it is a fall from t = 35 to 45, to −1.49 and −0.69 %, before the rise.
+The rise is hardly smaller with the edge at twice the distance (1.5 against 1.8 %, 1.33 against 1.40 %) and hardly smaller on the finer grid.
+**Prediction:** right (below 0.3 % at 0.5, narrowly).
+**Not known:** what at the edge makes it.
+
+---
+
+# The other condition at the edge: plan, written before its runs, 26 December 2026, 17:20
+
+**Found in our own program.** Every run of this folder makes its boxes with `Z4cGrid::new`, whose edge has Sommerfeld's condition alone (`outer_edge = "sommerfeld"`). `roemer` uses `"interior-rate"` unless the run file says otherwise. So these runs did not have the edge that a user's star has. This was not known when the plan above was written.
+**Question.** Does the rise come with the run files' own default too?
+**Runs.** `star_metric run rate from_points wenoz H 50` with the axis, H = 0.75 and 0.5: `rest` with the edge at 21 and `"interior-rate"`, nothing else changed.
+**Rule.** *Gone:* at both spacings the density at the centre rises between t = 24 and 36 by less than a third of `rest`'s rise (1.800 and 1.404 %). *Still there:* by two thirds or more at both. Else nothing is concluded.
+**Also told, without a criterion:** the mean drift over t = 25 to 50 beside GR-Athena++'s (-0.075 and -0.069 %).
+**Prediction:** gone; for a field at rest that falls off as 1/r and faster the condition with the interior's rate leaves a smaller error.
+**What it does not decide:** which of the two conditions is the better one for black holes over long times. That is for the trumpet and the orbiting pair.
