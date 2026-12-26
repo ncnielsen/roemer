@@ -179,14 +179,21 @@ pub trait XctsMatter: Sync {
 }
 
 /// A static TOV star centred on the origin as the matter of an XCTS solve: ρ = ρ₀(1 + ε), S = 3p, S_i = 0,
-/// as functions of the isotropic radius (physical values, p = 0).
+/// as functions of the isotropic radius, times ψ⁸ of the star itself (p = 8). With the physical values (p = 0) the
+/// equation for ψ has two solutions, and for a compact star the solver finds the other one: a star of the same density
+/// and another mass. With ψ⁸ρ given there is one.
 pub struct TovMatter<'a>(pub &'a crate::hydro::fluid3d::Tov);
 
 impl XctsMatter for TovMatter<'_> {
     fn sources(&self, x: [f64; 3]) -> [f64; 5] {
-        let q = self.0.at(x).1;
+        let (metric, q) = self.0.at(x);
         let (rho0, p) = (q[0], q[4]);
-        [self.0.energy_density(rho0, p), 3.0 * p, 0.0, 0.0, 0.0]
+        // γ_xx = ψ⁴ in isotropic coordinates
+        let psi8 = metric.0[0] * metric.0[0];
+        [psi8 * self.0.energy_density(rho0, p), psi8 * 3.0 * p, 0.0, 0.0, 0.0]
+    }
+    fn psi_power(&self) -> i32 {
+        8
     }
 }
 

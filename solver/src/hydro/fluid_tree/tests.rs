@@ -730,6 +730,34 @@ fn a_tov_star_from_a_table_stays_in_equilibrium() {
     assert!((m1 / m0 - 1.0).abs() < 1e-5 && (y1 / y0 - 1.0).abs() < 1e-5, "rest mass {m0} -> {m1}, D Ye {y0} -> {y1}");
 }
 
+/// The star of [`a_tov_star_from_a_table_stays_in_equilibrium`] made of bound matter (ε lowered by 0.009, the 8.4 MeV per baryon of iron,
+/// so τ < 0 in its cold layers): no cell is taken for one without energy, and no matter is lost.
+#[test]
+fn a_star_of_bound_matter_loses_none_of_it() {
+    use crate::hydro::eos::tabulated::{bound, model::IdealModel, Table};
+    use crate::hydro::fluid_budget::Path;
+    let m = IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 };
+    let run = |bind: f64| {
+        let table: &'static Table = Box::leak(Box::new(bound(m, [241, 41, 31], 1e-3, bind)));
+        let eos = crate::hydro::eos::Eos::Tabulated(crate::hydro::eos::Tabulated::new(table, 1e-3, -1.0));
+        let tov = Tov::solve_eos(&eos, 0.0, 1.28e-3);
+        let o = [0.0; 3];
+        let boxes = [vec![(25, 1.0, o)], vec![(33, 0.5, o)]];
+        let mut f = FluidTree::new(tree(&boxes, |x| tov.at(x).0), FluidOptions::new(eos, 1e-10), |x| tov.at(x).1, Z4cParams::default(), 0.1, true).unwrap();
+        let negative = f.fluids.iter().flatten().flat_map(|f| f.u.iter().zip(&f.q)).filter(|(u, q)| u[4] < 0.0 && q[0] > 1e-8).count();
+        let m0 = f.rest_mass();
+        for _ in 0..4 {
+            f.step(0.25).unwrap();
+        }
+        let k = Path::TauNonPositive as usize;
+        println!("eps lowered by {bind}: M = {:.4}, {negative} cells of the star with tau < 0; {} reset for it, rest mass in them {:.2e}; rest mass {m0:.6}, change {:.2e}", tov.mass, f.budget.cells[k], f.budget.mass[k], f.rest_mass() / m0 - 1.0);
+        (negative, f.budget.cells[k], (f.rest_mass() / m0 - 1.0).abs())
+    };
+    let (negative, reset, lost) = run(0.009);
+    assert!(negative > 500, "{negative}: the test needs matter with tau < 0");
+    assert!(reset == 0 && lost < 1e-5, "{reset} cells, {lost:e}");
+}
+
 /// `failed_recovery = "keep_density"` with a tabulated EOS (0.10). The correction itself (`Valencia::kept_density`
 /// at the cell's Y_e): ρ = D/W with ε and p of the table at (ρ, T_atm, Y_e), the velocity from S and D; the cell
 /// that takes it keeps D computationally equivalent (the projection) and D Y_e (not written), its Y_e is D Y_e / D, its

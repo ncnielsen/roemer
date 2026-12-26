@@ -29,7 +29,7 @@
 //! puncture_points = 17     # each puncture also tags a box of this many points around it (default: the chains' points, else 0)
 //! [initial_data]
 //! kind = "punctures"       # "flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", "proca_star", or a kind an extension provides (its keys kept as a table)
-//! solver = "finite-difference"   # punctures with momenta/spins: "finite-difference" (default) or "spectral"
+//! # solver = "spectral"    # punctures with momenta/spins: "spectral" (one or two; the default there) or "finite-difference" (any number; the default for three or more)
 //! # n_a = 40, n_b = 40, n_phi = 16   # spectral only: collocation points (two_punctures)
 //! [[initial_data.puncture]]
 //! mass = 1.25             # 10 cells of the finest spacing; a hole needs at least 10 per mass, or it can start to move by itself
@@ -309,7 +309,8 @@ pub struct PunctureSpec {
     pub spin: [f64; 3],
 }
 
-/// How Bowen–York puncture data (any momentum or spin) are solved; Brill–Lindquist data need no solve.
+/// How Bowen–York puncture data (any momentum or spin) are solved; Brill–Lindquist data need no solve. A run file that does not say takes
+/// [`Self::Spectral`] for one or two punctures and [`Self::FiniteDifference`] for more. This type's own default is the latter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum PunctureSolver {
@@ -1023,6 +1024,10 @@ pub struct RunFile {
     /// The extensions' top-level tables ([`crate::run::registry::SectionEntry`]), by name, unparsed (checked when the
     /// file was read; built by [`crate::run::registry::Registry::physics_of`]). Empty without extensions.
     pub sections: BTreeMap<String, toml::Table>,
+    /// The file gives `[initial_data] solver` (`kind = "punctures"`). Not part of the identity or of the `Debug` form: a run file that leaves
+    /// it out goes on with the solver its checkpoint was begun with ([`crate::run::resume::as_started`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub puncture_solver_given: bool,
 }
 
 /// Written by hand so that `sections` prints only when there are any: the `Debug` form of files without extension
@@ -1709,7 +1714,15 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
         "punctures" => {
             check_keys(id, "initial_data", &["kind", "puncture", "solver", "n_a", "n_b", "n_phi"])?;
-            let solver = match text(id, "initial_data", "solver", "finite-difference")? {
+            let list = match id.get("puncture") {
+                Some(toml::Value::Array(a)) if !a.is_empty() => a,
+                _ => return Err("[initial_data] kind = \"punctures\" needs at least one [[initial_data.puncture]]".into()),
+            };
+            let ps = puncture_list(list, "puncture")?;
+            // holes at rest are known in closed form: nothing is solved, and the name in the identity stays as it was
+            let solved = ps.iter().any(|p| p.momentum != [0.0; 3] || p.spin != [0.0; 3]);
+            let default = if solved && ps.len() <= 2 { "spectral" } else { "finite-difference" };
+            let solver = match text(id, "initial_data", "solver", default)? {
                 "finite-difference" => {
                     if let Some(k) = ["n_a", "n_b", "n_phi"].iter().find(|k| id.contains_key(**k)) {
                         return Err(format!("[initial_data] {k} applies to solver = \"spectral\" only").into());
@@ -1728,11 +1741,6 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                 }
                 other => return Err(format!("[initial_data] solver = \"{other}\": use \"finite-difference\" or \"spectral\"").into()),
             };
-            let list = match id.get("puncture") {
-                Some(toml::Value::Array(a)) if !a.is_empty() => a,
-                _ => return Err("[initial_data] kind = \"punctures\" needs at least one [[initial_data.puncture]]".into()),
-            };
-            let ps = puncture_list(list, "puncture")?;
             if matches!(solver, PunctureSolver::Spectral(_)) && ps.len() > 2 {
                 return Err(format!("[initial_data] solver = \"spectral\" takes one or two punctures, not {}", ps.len()).into());
             }
@@ -2124,7 +2132,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
         Some(_) => return Err("observe must be [[observe]] tables".into()),
     }
-    let rf = RunFile { grid, initial_data, gauge, evolution, device: DeviceSpec { kind: device, cards, memory }, observe, sections };
+    let rf = RunFile { grid, initial_data, gauge, evolution, device: DeviceSpec { kind: device, cards, memory }, observe, sections, puncture_solver_given: kind == "punctures" && id.contains_key("solver") };
     if let Some(e) = crate::run::cards::refusal(&rf) {
         return Err(e.into());
     }
@@ -2448,6 +2456,31 @@ radius = 9.0
         assert!(bad("kind = \"punctures\"", "kind = \"punctures\"\nsolver = \"multigrid\"").contains("[initial_data] solver"));
         assert!(bad("kind = \"punctures\"", "kind = \"punctures\"\nn_a = 30").contains("spectral\" only"));
         assert!(bad("kind = \"punctures\"", "kind = \"punctures\"\nsolver = \"spectral\"\nn_b = 2").contains("n_b = 2"));
+    }
+
+    /// The solver of a file that names none: spectral for one or two punctures with a momentum or a spin, finite differences for three or
+    /// more; holes at rest need no solve and keep their identity. Either can be named.
+    #[test]
+    fn the_puncture_solver_follows_the_data() {
+        let spectral = PunctureSolver::Spectral(crate::initial_data::two_punctures::SpectralResolution::default());
+        let of = |t: &str| match parse(t).unwrap() {
+            RunFile { initial_data: InitialDataSpec::Punctures(_, s), puncture_solver_given, .. } => (s, puncture_solver_given),
+            other => panic!("{other:?}"),
+        };
+        let moving = EXAMPLE.replacen("mass = 0.5", "mass = 0.5\nmomentum = [0.0, 0.1, 0.0]", 1);
+        let spinning = EXAMPLE.replacen("mass = 0.5", "mass = 0.5\nspin = [0.0, 0.0, 0.1]", 1);
+        let third = |t: &str| t.replacen("[gauge]", "[[initial_data.puncture]]\nmass = 0.5\nposition = [3.0, 0.03, 0.03]\n[gauge]", 1);
+        let named = |t: &str, s: &str| t.replacen("kind = \"punctures\"", &format!("kind = \"punctures\"\nsolver = \"{s}\""), 1);
+        assert_eq!(of(EXAMPLE), (PunctureSolver::FiniteDifference, false));
+        assert_eq!(of(&moving), (spectral, false));
+        assert_eq!(of(&spinning), (spectral, false));
+        assert_eq!(of(&third(&moving)), (PunctureSolver::FiniteDifference, false));
+        assert_eq!(of(&named(&moving, "finite-difference")), (PunctureSolver::FiniteDifference, true));
+        assert_eq!(of(&named(EXAMPLE, "spectral")), (spectral, true));
+        // the resolution keys need no name where spectral is the default
+        let n_a = |t: &str| t.replacen("kind = \"punctures\"", "kind = \"punctures\"\nn_a = 30", 1);
+        assert!(matches!(of(&n_a(&moving)), (PunctureSolver::Spectral(r), false) if r.n_a == 30));
+        assert!(parse(&n_a(&third(&moving))).unwrap_err().contains("spectral\" only"));
     }
 
     /// `solver = "spectral"` with its resolution keys (defaults where omitted); the default solver keeps

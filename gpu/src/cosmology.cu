@@ -100,15 +100,15 @@ __device__ bool rad_physical(const double* q, const double* g) {
     return q[0] > 0.0 && vsq < 1.0;
 }
 
-__device__ __forceinline__ double rad_mid(const double* u, long q, long s) {
+__device__ __forceinline__ double rad_mid(const double* u, long long q, long long s) {
     return (-u[q - s] + 7.0 * u[q] + 7.0 * u[q + s] - u[q + 2 * s]) / 12.0;
 }
 
 // cosmology::fluid::face_flux for the face between padded points b and b + s (s: the axis' point stride)
-__device__ void rad_face(const double* __restrict__ u, const double* __restrict__ qv, long npts, long b, long s, int a, double chi_floor, double* out) {
+__device__ void rad_face(const double* __restrict__ u, const double* __restrict__ qv, long long npts, long long b, long long s, int a, double chi_floor, double* out) {
     const int GF[11] = {F_CHI, F_GT, F_GT + 1, F_GT + 2, F_GT + 3, F_GT + 4, F_GT + 5, F_ALPHA, F_BETA, F_BETA + 1, F_BETA + 2};
     double geom[11];
-    for (int c = 0; c < 11; c++) geom[c] = rad_mid(u, (long)GF[c] * npts + b, s);
+    for (int c = 0; c < 11; c++) geom[c] = rad_mid(u, (long long)GF[c] * npts + b, s);
     double gt[6];
     for (int c = 0; c < 6; c++) gt[c] = geom[1 + c];
     double g[6], gi[6], sqrtg;
@@ -117,14 +117,14 @@ __device__ void rad_face(const double* __restrict__ u, const double* __restrict_
     double beta[3] = {geom[8], geom[9], geom[10]};
     double ql[4], qr[4];
     for (int c = 0; c < 4; c++) {
-        const double* v = qv + (long)c * npts + b;
+        const double* v = qv + (long long)c * npts + b;
         ql[c] = rad_weno(v[-2 * s], v[-s], v[0], v[s], v[2 * s]);
         qr[c] = rad_weno(v[3 * s], v[2 * s], v[s], v[0], v[-s]);
     }
     if (!rad_physical(ql, g))
-        for (int c = 0; c < 4; c++) ql[c] = qv[(long)c * npts + b];
+        for (int c = 0; c < 4; c++) ql[c] = qv[(long long)c * npts + b];
     if (!rad_physical(qr, g))
-        for (int c = 0; c < 4; c++) qr[c] = qv[(long)c * npts + b + s];
+        for (int c = 0; c < 4; c++) qr[c] = qv[(long long)c * npts + b + s];
     double fl[4], ul[4], fr[4], ur[4], lml, lpl, lmr, lpr;
     rad_side(ql, a, g, gi, sqrtg, alpha, beta, fl, ul, &lml, &lpl);
     rad_side(qr, a, g, gi, sqrtg, alpha, beta, fr, ur, &lmr, &lpr);
@@ -134,21 +134,21 @@ __device__ void rad_face(const double* __restrict__ u, const double* __restrict_
 }
 
 // the primitive states (rho, v^i) at place p of a storage of npts points
-__device__ __forceinline__ void rad_primitives(const double* __restrict__ u, double* __restrict__ q, long npts, long p, double chi_floor) {
+__device__ __forceinline__ void rad_primitives(const double* __restrict__ u, double* __restrict__ q, long long npts, long long p, double chi_floor) {
     double gt[6];
-    for (int c = 0; c < 6; c++) gt[c] = u[(long)(F_GT + c) * npts + p];
+    for (int c = 0; c < 6; c++) gt[c] = u[(long long)(F_GT + c) * npts + p];
     double g[6], gi[6], sqrtg;
-    rad_metric(rad_chi(u[(long)F_CHI * npts + p], chi_floor), gt, g, gi, &sqrtg);
+    rad_metric(rad_chi(u[(long long)F_CHI * npts + p], chi_floor), gt, g, gi, &sqrtg);
     double uf[4], qq[4];
-    for (int c = 0; c < 4; c++) uf[c] = u[(long)(NZ4C + c) * npts + p];
+    for (int c = 0; c < 4; c++) uf[c] = u[(long long)(NZ4C + c) * npts + p];
     rad_con2prim(uf, gi, sqrtg, qq);
-    for (int c = 0; c < 4; c++) q[(long)c * npts + p] = qq[c];
+    for (int c = 0; c < 4; c++) q[(long long)c * npts + p] = qq[c];
 }
 
 // cosmology::fluid::fluid_rhs at place p (S: the storage's stride along each axis) into out[0..4)
-__device__ __forceinline__ void rad_rates(const double* __restrict__ u, const double* __restrict__ qv, long npts, long p, const long* S,
+__device__ __forceinline__ void rad_rates(const double* __restrict__ u, const double* __restrict__ qv, long long npts, long long p, const long long* S,
                                           double h, double chi_floor, double* out) {
-#define U(f) u[(long)(f) * npts + p]
+#define U(f) u[(long long)(f) * npts + p]
     // fluxes: the face +½ and the face −½ along each axis
     double fp[3][4], fm[3][4];
     for (int a = 0; a < 3; a++) {
@@ -160,7 +160,7 @@ __device__ __forceinline__ void rad_rates(const double* __restrict__ u, const do
     double dz[3][11];
     for (int k = 0; k < 3; k++)
         for (int c = 0; c < 11; c++) {
-            long q0 = (long)DF[c] * npts + p, s = S[k];
+            long long q0 = (long long)DF[c] * npts + p, s = S[k];
             dz[k][c] = (-u[q0 + 2 * s] + 8.0 * u[q0 + s] - 8.0 * u[q0 - s] + u[q0 - 2 * s]) / (12.0 * h);
         }
     double chi = rad_chi(U(F_CHI), chi_floor);
@@ -173,7 +173,7 @@ __device__ __forceinline__ void rad_rates(const double* __restrict__ u, const do
     for (int c = 0; c < 6; c++) kk[c] = U(F_AT + c) / chi + g[c] * ktr / 3.0;
     double alpha = U(F_ALPHA);
     double uf[4], q[4];
-    for (int c = 0; c < 4; c++) { uf[c] = U(NZ4C + c); q[c] = qv[(long)c * npts + p]; }
+    for (int c = 0; c < 4; c++) { uf[c] = U(NZ4C + c); q[c] = qv[(long long)c * npts + p]; }
     double pr = q[0] * RAD_CS2;
     double s[3] = {uf[1] / sqrtg, uf[2] / sqrtg, uf[3] / sqrtg};
     double su[3];
@@ -210,9 +210,9 @@ __device__ __forceinline__ void rad_rates(const double* __restrict__ u, const do
 }
 
 // cosmology::lapse_rhs at place p: ℋα − (μa)α(K − K_ref)
-__device__ __forceinline__ double lapse_rate(const double* __restrict__ u, long npts, long p, double hc, double mua, double kref) {
-    double al = u[(long)F_ALPHA * npts + p];
-    double k = u[(long)F_KHAT * npts + p] + 2.0 * u[(long)F_THETA * npts + p];
+__device__ __forceinline__ double lapse_rate(const double* __restrict__ u, long long npts, long long p, double hc, double mua, double kref) {
+    double al = u[(long long)F_ALPHA * npts + p];
+    double k = u[(long long)F_KHAT * npts + p] + 2.0 * u[(long long)F_THETA * npts + p];
     return hc * al - mua * al * (k - kref);
 }
 
@@ -220,22 +220,22 @@ __device__ __forceinline__ double lapse_rate(const double* __restrict__ u, long 
 // copy the n^3 interior to the ghost layers (periodic), all nf fields
 extern "C" __global__ void cosmo_periodic_fill(double* __restrict__ u, int n, int nf) {
     int np = n + 2 * CG;
-    long npts = (long)np * np * np;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)np * np * np;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
-    int iz = p % np, iy = (p / np) % np, ix = p / ((long)np * np);
+    int iz = p % np, iy = (p / np) % np, ix = p / ((long long)np * np);
     bool ghost = ix < CG || ix >= n + CG || iy < CG || iy >= n + CG || iz < CG || iz >= n + CG;
     if (!ghost) return;
     int jx = (ix - CG + n) % n + CG, jy = (iy - CG + n) % n + CG, jz = (iz - CG + n) % n + CG;
-    long src = ((long)jx * np + jy) * np + jz;
-    for (int f = 0; f < nf; f++) u[(long)f * npts + p] = u[(long)f * npts + src];
+    long long src = ((long long)jx * np + jy) * np + jz;
+    for (int f = 0; f < nf; f++) u[(long long)f * npts + p] = u[(long long)f * npts + src];
 }
 
 // the primitive states at every padded point
 extern "C" __global__ void cosmo_prim(const double* __restrict__ u, double* __restrict__ q, int n, double chi_floor) {
     int np = n + 2 * CG;
-    long npts = (long)np * np * np;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)np * np * np;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
     rad_primitives(u, q, npts, p, chi_floor);
 }
@@ -244,26 +244,26 @@ extern "C" __global__ void cosmo_prim(const double* __restrict__ u, double* __re
 // added to r's α row if lapse != 0
 extern "C" __global__ void cosmo_rhs(const double* __restrict__ u, const double* __restrict__ qv, double* __restrict__ r,
                                      int n, double h, int fluid, int lapse, double hc, double mua, double kref, double chi_floor) {
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= (long)n * n * n) return;
-    int iz = CG + t % n, iy = CG + (t / n) % n, ix = CG + t / ((long)n * n);
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long long)n * n * n) return;
+    int iz = CG + t % n, iy = CG + (t / n) % n, ix = CG + t / ((long long)n * n);
     int np = n + 2 * CG;
-    long npts = (long)np * np * np;
-    long p = ((long)ix * np + iy) * np + iz;
-    const long S[3] = {(long)np * np, (long)np, 1};
+    long long npts = (long long)np * np * np;
+    long long p = ((long long)ix * np + iy) * np + iz;
+    const long long S[3] = {(long long)np * np, (long long)np, 1};
     if (fluid) {
         double rates[4];
         rad_rates(u, qv, npts, p, S, h, chi_floor, rates);
-        for (int c = 0; c < 4; c++) r[(long)(NZ4C + c) * npts + p] = rates[c];
+        for (int c = 0; c < 4; c++) r[(long long)(NZ4C + c) * npts + p] = rates[c];
     }
     if (lapse) {
-        long qa = (long)F_ALPHA * npts + p;
+        long long qa = (long long)F_ALPHA * npts + p;
         r[qa] = r[qa] + lapse_rate(u, npts, p, hc, mua, kref);
     }
 }
 
-extern "C" __global__ void cosmo_copy(const double* __restrict__ a, double* __restrict__ b, long len) {
-    long i = (long)blockIdx.x * blockDim.x + threadIdx.x;
+extern "C" __global__ void cosmo_copy(const double* __restrict__ a, double* __restrict__ b, long long len) {
+    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (i < len) b[i] = a[i];
 }
 #endif  // Z4C_BLOCKS

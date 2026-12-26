@@ -454,7 +454,39 @@ fn xcts_star_tov(spec: &crate::run::runfile::XctsSpec) -> crate::hydro::fluid3d:
 pub(crate) fn solve_xcts_star(spec: &crate::run::runfile::XctsSpec, tov: &crate::hydro::fluid3d::Tov, n: usize, h: f64) -> Result<crate::initial_data::xcts::XctsSolution, String> {
     let matter = crate::initial_data::xcts::TovMatter(tov);
     let problem = crate::initial_data::xcts::XctsProblem { matter: Some(&matter), omega: spec.omega, ..Default::default() };
-    Ok(crate::initial_data::xcts::solve(&problem, &crate::initial_data::xcts::XctsGrid::new(n, h, [0.0; 3]), &xcts_options(spec))?)
+    let sol = crate::initial_data::xcts::solve(&problem, &crate::initial_data::xcts::XctsGrid::new(n, h, [0.0; 3]), &xcts_options(spec))?;
+    is_the_star(&sol, tov)?;
+    Ok(sol)
+}
+
+/// The largest relative difference between ψ of an XCTS star and of the star asked for. With four points to the radius the right solution is within
+/// 0.05 % (K = 100, Γ = 2, ρ_c = 1.28e-3) to 1.7 % (7.993e-3), with nine within 0.1 %. The other solution of the same density was 4 % (3.4e-3,
+/// 16 % less rest mass) and 22 % away (7.993e-3).
+const XCTS_STAR_TOLERANCE: f64 = 0.02;
+
+/// An error if the solution is not the star that was asked for: ψ against the TOV solution's at every point.
+fn is_the_star(sol: &crate::initial_data::xcts::XctsSolution, tov: &crate::hydro::fluid3d::Tov) -> Result<(), String> {
+    let mut worst = (0.0f64, 0.0, 0.0);
+    let c = |i: usize| crate::spacetime::boundary::coord(i, sol.n, sol.h);
+    for p in 0..sol.n.pow(3) {
+        let x = [c(p / (sol.n * sol.n)), c(p / sol.n % sol.n), c(p % sol.n)];
+        let (got, want) = (sol.at_index(p).psi, tov.at(x).0 .0[0].powf(0.25));
+        let e = (got / want - 1.0).abs();
+        // (a value that is not a number counts as wrong)
+        if e.is_nan() || e > worst.0 {
+            worst = (if e.is_nan() { f64::INFINITY } else { e }, got, want);
+        }
+    }
+    if worst.0 <= XCTS_STAR_TOLERANCE {
+        return Ok(());
+    }
+    Err(format!(
+        "[initial_data] kind = \"xcts\": the solution is not the star asked for: its conformal factor is {:.4} where the star's is {:.4} ({:.1} % apart, {:.0} % allowed). Use a finer [grid] spacing, or kind = \"tov\" for a star alone",
+        worst.1,
+        worst.2,
+        100.0 * worst.0,
+        100.0 * XCTS_STAR_TOLERANCE
+    ))
 }
 
 /// XCTS black holes, level by level: the coarsest box with far-field boundary values, every finer box with
@@ -1329,6 +1361,37 @@ mod tests {
     use crate::run::systems::vacuum_tree::CommonSearch;
     use super::*;
 
+    /// The check of an XCTS star: every solution with the rescaled sources passes, also with about four points to the radius; the other solution,
+    /// which physical sources give for a compact star, is refused with the two conformal factors.
+    #[test]
+    fn a_wrong_xcts_star_is_refused() {
+        use crate::initial_data::xcts::{solve, TovMatter, XctsGrid, XctsMatter, XctsOptions, XctsProblem};
+        struct Physical<'a>(&'a crate::hydro::fluid3d::Tov);
+        impl XctsMatter for Physical<'_> {
+            fn sources(&self, x: [f64; 3]) -> [f64; 5] {
+                let q = self.0.at(x).1;
+                [self.0.energy_density(q[0], q[4]), 3.0 * q[4], 0.0, 0.0, 0.0]
+            }
+        }
+        let largest = |sol: &crate::initial_data::xcts::XctsSolution, tov: &crate::hydro::fluid3d::Tov| {
+            let c = |i: usize| crate::spacetime::boundary::coord(i, sol.n, sol.h);
+            (0..sol.n.pow(3)).map(|p| (sol.at_index(p).psi / tov.at([c(p / (sol.n * sol.n)), c(p / sol.n % sol.n), c(p % sol.n)]).0 .0[0].powf(0.25) - 1.0).abs()).fold(0.0, f64::max)
+        };
+        for rho_c in [3.4e-3, 7.993e-3] {
+            let tov = crate::hydro::fluid3d::Tov::solve(100.0, 2.0, rho_c);
+            let solved = |m: &dyn XctsMatter, per_radius: f64| {
+                let h = tov.radius_isotropic / per_radius;
+                solve(&XctsProblem { matter: Some(m), ..Default::default() }, &XctsGrid::new(25, h, [0.0; 3]), &XctsOptions::default()).unwrap()
+            };
+            let sol = solved(&TovMatter(&tov), 4.0);
+            println!("rho_c = {rho_c}, 4 points to the radius: ψ within {:.2e}", largest(&sol, &tov));
+            is_the_star(&sol, &tov).unwrap();
+            let other = solved(&Physical(&tov), 9.0);
+            println!("rho_c = {rho_c}, physical sources: ψ within {:.2e}", largest(&other, &tov));
+            assert!(is_the_star(&other, &tov).unwrap_err().contains("not the star asked for"));
+        }
+    }
+
     /// The checkpoint identity holds no device (interface review A3): the same for `device = "cpu"` and "gpu", and
     /// it accepts what earlier releases wrote on either (their identity printed the device).
     #[test]
@@ -2007,7 +2070,7 @@ r0 = 0.9
 
     /// `kind = "xcts"` with black holes on refined levels: with K = 0 and no matter the conformal factor is
     /// the Bowen–York puncture solution, so χ and the extrinsic curvature on every level equal those of
-    /// `kind = "punctures"` up to the far-field boundary sums of the coarsest level (the XCTS solve sums the
+    /// `kind = "punctures"` with the same finite differences up to the far-field boundary sums of the coarsest level (the XCTS solve sums the
     /// sources' moments over the unknowns only); the lapse is the XCTS one (positive, below one), the shift
     /// Ω × r; with `initial_gauge = "standard"` the gauge is the usual one. `roemer check` describes the data.
     #[test]
@@ -2019,7 +2082,7 @@ r0 = 0.9
         assert!(describe(&rf).contains("extended conformal thin sandwich") && describe(&rf).contains("2 black hole(s)"), "{}", describe(&rf));
         assert_eq!(rf.initial_data.puncture_positions().len(), 2);
         let xc = build(&rf).unwrap();
-        let by = build(&crate::run::runfile::parse(&text("punctures", "")).unwrap()).unwrap();
+        let by = build(&crate::run::runfile::parse(&text("punctures", "solver = \"finite-difference\"")).unwrap()).unwrap();
         let st = xc.levels[0][0].grid.raw().len() / 25usize.pow(3);
         for (l, (a, b)) in xc.levels.iter().zip(&by.levels).enumerate() {
             let (ra, rb) = (a[0].grid.raw(), b[0].grid.raw());
