@@ -87,3 +87,20 @@ lists are given to the Author. A miss is written down as a miss; no criterion is
 ## Predictions
 1 and 2 met. 3 met. 4: met, unsure: with the spacetime evolving the join of the boxes and the outer edge may hide it. 6: C1 a tie with MC. 7: unsure with WENO-Z, which loses
 mass at the surface. 11: about 1.2, unsure. S5: close to the puncture the candidate may be worse, since γ grows without bound there.
+
+## Change of 26 December 2026, 08:15, after the evaluations S1 to S5 and before any evolution was looked at
+For time, on a shared laptop: A2 to t = 50 at both spacings (0.75 was 100); C1 and C2 to t = 50 (were 100); C3 to t = 25 (was 50). For all ways alike. Of C1 the
+candidate is run at 0.75 only, since there it is the four-cell option; the two must agree to the last bit.
+
+## Second change, 08:30, after A1 and C2 at 0.75 had been seen, before any evolving run of a star at rest
+The evolving runs take ten times longer than thought here. A2 at 0.5 goes to t = 25 only, and drift and oscillation of A2 are taken from t = 12.5 to 25 at both
+spacings, so that they compare; at 0.75 the numbers to t = 50 are given beside. The longer A2 is asked for on a larger computer.
+
+## Third change, 08:43, after B at 0.75 with MC had been seen and one run of A2 (today, MC) had ended
+B and A2 at 0.5, and C3, go to a larger computer (`sh run.sh PROGRAM THREADS runs_larger_computer.txt`), A2 then to t = 100. So that there are two spacings now, A2 and B are run
+here at 0.75 and **1.0**, A2 to t = 50 at both. The second change (times 12.5 to 25) falls away: the windows are those of the first plan. The criteria are the same and are judged
+at 0.75 and 1.0 until the finer runs are there.
+
+## Fourth change, 08:58, for time only: the laptop is shared by many jobs and gives these runs less than one core
+Everything at 0.5 with a time axis, A3 and C3 are in `runs_larger_computer.txt`; here all evolving and fixed runs are made at 1.0 and 0.75, and A1 at 0.5 as far as time allows.
+No setting and no criterion changes.

@@ -1,0 +1,12 @@
+force, box             mc     mean         3.861e-2 1.400e-2 4.882e-3  orders 1.46 1.52  / today 1.000 1.000 1.000
+force, box             mc     four_point   3.873e-2 1.403e-2 4.886e-3  orders 1.47 1.52  / today 1.003 1.002 1.001
+force, box             mc     from_points  3.784e-2 1.386e-2 4.856e-3  orders 1.45 1.51  / today 0.980 0.990 0.995
+force, one level       mc     mean         3.815e-3 1.021e-3 2.594e-4  orders 1.90 1.98  / today 1.000 1.000 1.000
+force, one level       mc     four_point   4.305e-3 1.144e-3 2.902e-4  orders 1.91 1.98  / today 1.128 1.120 1.119
+force, one level       mc     from_points  4.305e-3 1.144e-3 2.902e-4  orders 1.91 1.98  / today 1.128 1.120 1.119
+force, box             wenoz  mean         5.785e-3 1.445e-3 3.610e-4  orders 2.00 2.00  / today 1.000 1.000 1.000
+force, box             wenoz  four_point   6.137e-3 1.534e-3 3.835e-4  orders 2.00 2.00  / today 1.061 1.062 1.062
+force, box             wenoz  from_points  5.026e-4 1.322e-4 3.373e-5  orders 1.93 1.97  / today 0.087 0.091 0.093
+force, one level       wenoz  mean         9.504e-4 2.458e-4 6.206e-5  orders 1.95 1.99  / today 1.000 1.000 1.000
+force, one level       wenoz  four_point   5.142e-4 1.336e-4 3.384e-5  orders 1.94 1.98  / today 0.541 0.544 0.545
+force, one level       wenoz  from_points  5.142e-4 1.336e-4 3.384e-5  orders 1.94 1.98  / today 0.541 0.544 0.545

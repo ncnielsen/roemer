@@ -1,0 +1,12 @@
+energy, r < 6.5        -      mean         2.517e-3 6.274e-4 1.568e-4  orders 2.00 2.00  / today 1.000 1.000 1.000
+energy, r < 6.5        -      four_point   2.517e-3 6.274e-4 1.568e-4  orders 2.00 2.00  / today 1.000 1.000 1.000
+energy, r < 6.5        -      from_points  2.176e-5 1.364e-6 8.534e-8  orders 4.00 4.00  / today 0.009 0.002 0.001
+stress xx, r < 6.5     -      mean         7.848e-4 1.964e-4 4.912e-5  orders 2.00 2.00  / today 1.000 1.000 1.000
+stress xx, r < 6.5     -      four_point   7.848e-4 1.964e-4 4.912e-5  orders 2.00 2.00  / today 1.000 1.000 1.000
+stress xx, r < 6.5     -      from_points  1.499e-5 9.447e-7 5.918e-8  orders 3.99 4.00  / today 0.019 0.005 0.001
+energy, 6.5 to 9.5     -      mean         2.280e-3 7.779e-4 2.765e-4  orders 1.55 1.49  / today 1.000 1.000 1.000
+energy, 6.5 to 9.5     -      four_point   2.280e-3 7.779e-4 2.765e-4  orders 1.55 1.49  / today 1.000 1.000 1.000
+energy, 6.5 to 9.5     -      from_points  2.278e-3 7.776e-4 2.764e-4  orders 1.55 1.49  / today 0.999 1.000 1.000
+  the largest there    -      mean         1.026e-2 5.104e-3 2.605e-3  orders 1.01 0.97  / today 1.000 1.000 1.000
+  the largest there    -      four_point   1.026e-2 5.104e-3 2.605e-3  orders 1.01 0.97  / today 1.000 1.000 1.000
+  the largest there    -      from_points  1.026e-2 5.104e-3 2.605e-3  orders 1.01 0.97  / today 1.000 1.000 1.000
