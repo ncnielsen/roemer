@@ -1,0 +1,54 @@
+# Two equal holes from rest, 12.74 M apart (Sperhake et al. 2011, arXiv:1105.5391, Table I, q = 1). Every spacing 1.25 times wider. See ../PLAN.md.
+format = 3
+[grid]
+spacing = 5.0
+points = 109
+levels = 8
+[grid.chains]
+from = 4
+points = 45
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.01953125, 0.01953125, 6.38953125]
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.01953125, 0.01953125, -6.35046875]
+[gauge]
+initial = "pre-collapsed"
+eta = 1.6
+[evolution]
+t_end = 200.0
+[device]
+kind = "gpu"
+[[observe]]
+kind = "track"
+every = 1.25
+[[observe]]
+kind = "horizon"
+every = 5.0
+level = 6
+r0 = 1.0
+[[observe]]
+kind = "horizon"
+every = 5.0
+level = 7
+r0 = 1.0
+[[observe]]
+kind = "waves"
+every = 1.25
+radii = [25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0]
+l_max = 4
+n_theta = 96
+[[observe]]
+kind = "waves"
+every = 1.25
+radii = [25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0]
+l_max = 4
+n_theta = 48
+[[observe]]
+kind = "cce_worldtube"
+every = 1.25
+radius = 60.0
+l_max = 32

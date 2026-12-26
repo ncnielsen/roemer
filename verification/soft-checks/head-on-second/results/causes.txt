@@ -1,0 +1,4 @@
+over the published energy, r = 25 to 45, splines: {'A': 1.0607, 'B': 1.0551, 'C': 1.0681}
+A repeats 1.082 within 0.005: False 1.0519
+boundary: -0.0056 does not count
+holes: +0.0074 does not count
