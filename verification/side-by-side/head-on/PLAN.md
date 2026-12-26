@@ -139,7 +139,7 @@ So two things add up: waves made at the faces, which is where section 9 expected
 | medium, part above ω = 0.6 | 0.019 | 0.0003 |
 | medium, r = 25 / 30 / 35 / 40 / 45 | 1.104 / 1.081 / 1.067 / 1.065 / 1.045 | 1.100 / 1.079 / 1.065 / 1.059 / 1.041 |
 
-- **The short waves leave the reading here too.** They were 0.020 of the excess at both spacings.
+- **The short waves leave the reading here too.** They were 0.026 of the excess on the coarse grid and 0.020 on this one.
 - **But about 3 % stay on the finer grid, and section 12 said too much:** "most of the excess" holds for the coarse grid only. There, something else hides the rest: with 48 rings the energy *rises* from the coarse grid to the medium one, by 0.004 at r = 25 and by 0.012 at r = 45. The farther the wave has run over the coarse grid, the more it has lost. So the good agreement of the coarse run is in part two errors against each other.
 - If this loss shrinks at 4th order, r = 45 comes to about 1.05 and the line to infinity to about 1.05 as well. That would be the old 5 % again, without the noise.
 - **What decides:** the other code's medium run. If its energy rises in the same way, the loss is the grid's in both, and the rest lies in the way to infinity from spheres this near or in the published value (own uncertainty 1 to 4 %). If it stays at 1.006, the rest is ours.
