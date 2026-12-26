@@ -6,7 +6,7 @@ the result is known (D33, D42; changed criteria stay on record). 100 % passed ma
 (limits of a method or of our hardware); then the check stays failed with its cause stated.
 
 Replacement checks (D81, 24 December 2026): where the check itself was flawed, a replacement counts as passed only if its mark was committed
-before its run; the old failure stays beside it with the reason. A result that needs a setting which is off by default is labelled "passed with this
+before its run; the old failure is described in the same row, with the reason (D92, 24 December 2026). A result that needs a setting which is off by default is labelled "passed with this
 option". A second judgement made with the numbers already known does not count.
 Every such case needs a new run, made after the mark is committed and with the code that is to be judged; until it is judged the check stays failed.
 

@@ -25,6 +25,24 @@
 use crate::analysis::psi4::{ffi_integrals, psi4_mode, Psi4Vectors};
 use crate::analysis::sphere::SphereQuadrature;
 
+/// How many rings (Gauss–Legendre nodes in θ, with twice as many points on each) a sphere needs for Ψ₄'s modes: from here on they
+/// stand still, whatever short waves the fields carry (up to an order of about 90).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub const RINGS: usize = 48;
+
+/// The rings of a sphere read for the modes up to `l_max` where none are given: [`RINGS`], and at least 2 `l_max` + 4.
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn default_rings(l_max: usize) -> usize {
+    RINGS.max(2 * l_max + 4)
+}
+
+/// The rings of the sphere of a worldtube record with modes up to `l_max` where none are given: [`RINGS`], and at least
+/// 2 (`l_max` + 1).
+#[cfg_attr(not(feature = "internals"), doc(hidden))]
+pub fn default_worldtube_rings(l_max: usize) -> usize {
+    RINGS.max(2 * (l_max + 1))
+}
+
 /// The modes (l, m), 2 ≤ l ≤ `l_max`, −l ≤ m ≤ l, in that order.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn mode_list(l_max: i64) -> Vec<(i64, i64)> {
@@ -34,7 +52,8 @@ pub fn mode_list(l_max: i64) -> Vec<(i64, i64)> {
 /// Every mode of [`mode_list`] of Ψ₄ sampled at the nodes of `sphere`.
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub fn modes(sphere: &SphereQuadrature, psi4: &[[f64; 2]], l_max: i64) -> Vec<[f64; 2]> {
-    mode_list(l_max).into_iter().map(|(l, m)| psi4_mode(sphere, psi4, l, m)).collect()
+    use rayon::prelude::*;
+    mode_list(l_max).into_par_iter().map(|(l, m)| psi4_mode(sphere, psi4, l, m)).collect()
 }
 
 /// Areal radius of an isotropic coordinate radius `r` around mass `m`: R = r (1 + m/2r)².
@@ -380,12 +399,12 @@ fn analyse_s(s: &crate::run::output::Series, vectors: Psi4Vectors, mass: f64, or
     // ω₀: a quarter of the (2,2) mode's frequency at the outermost radius, unless given
     let k22 = modes.iter().position(|&(l, m)| l == 2 && m == 2).unwrap();
     let outer = radii.iter().enumerate().fold(0, |b, (k, r)| if *r > radii[b] { k } else { b });
-    let strongest = |km: usize| at(outer, km).iter().map(|c| c[0].hypot(c[1])).fold(0.0, f64::max);
+    let strongest = |km: usize| at(outer, km).iter().map(size).fold(0.0, f64::max);
     let peaks: Vec<f64> = (0..modes.len()).map(strongest).collect();
     let kmax = (0..modes.len()).fold(k22, |b, k| if peaks[k] > peaks[b] { k } else { b });
     let ((l, m), v) = (modes[kmax], at(outer, kmax));
     // (nothing where every mode is zero: no wave, no energy)
-    let ends = |c: &[f64; 2]| c[0].hypot(c[1]) / peaks[kmax].max(f64::MIN_POSITIVE);
+    let ends = |c: &[f64; 2]| size(c) / peaks[kmax].max(f64::MIN_POSITIVE);
     for (what, share) in [("begins", ends(&v[0])), ("ends", ends(&v[v.len() - 1]))] {
         if share > 0.05 {
             notes.push(format!("the ({l},{m}) mode at r = {} {what} at {:.0} % of its largest value: the time integrals take the series as periodic, which puts an error into the energy and the strain", radii[outer], 100.0 * share));
@@ -497,7 +516,7 @@ fn more_notes(out: &mut Vec<String>, radii: &[f64], e_inf: &[f64], poly: Option<
     if poly.is_some() && max(radii) < 2.0 * min(radii) {
         out.push(format!("polynomial: the outermost radius ({}) is less than twice the innermost ({}), so the fit reaches far beyond its spheres", max(radii), min(radii)));
     }
-    let amp: Vec<f64> = v.iter().map(|v| v[0].hypot(v[1])).collect();
+    let amp: Vec<f64> = v.iter().map(size).collect();
     let peak = (1..amp.len() - 1).fold(1, |b, k| if amp[k] > amp[b] { k } else { b });
     // the phase turned over the two intervals around the peak
     let (a, b) = (v[peak - 1], v[peak + 1]);
@@ -508,8 +527,27 @@ fn more_notes(out: &mut Vec<String>, radii: &[f64], e_inf: &[f64], poly: Option<
     }
 }
 
+/// |c| of a complex number (re, im). Not `hypot`: its symbol would make the Python wheel need glibc 2.35.
+fn size(c: &[f64; 2]) -> f64 {
+    (c[0] * c[0] + c[1] * c[1]).sqrt()
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn size_of_a_mode_without_hypot() {
+        assert_eq!(super::size(&[3.0, -4.0]), 5.0);
+        assert_eq!(super::size(&[0.0, 0.0]), 0.0);
+        for k in 0..1000 {
+            let c = [1e-6 * (0.1 * k as f64).sin(), 3e-9 * (0.37 * k as f64).cos()];
+            let exact = c[0].hypot(c[1]);
+            assert!((super::size(&c) - exact).abs() <= 4.0 * f64::EPSILON * exact, "{c:?}");
+        }
+        // the symbol `hypot` raises the C library that the Python wheel needs
+        let code = include_str!("waveforms.rs").split("#[cfg(test)]").next().unwrap();
+        assert!(!code.contains(".hypot("));
+    }
+
     /// Uneven samples of a smooth signal, resampled evenly, reproduce it to the interpolation error; even samples
     /// come back unchanged.
     #[test]

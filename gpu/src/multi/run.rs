@@ -5,10 +5,11 @@ use super::between::in_a_step;
 use super::layout::{BoxAt, LevelPlan, Spot};
 use super::machine::{Layer, Machine};
 use super::pair::Partner;
-use super::periodic::PeriodicPlan;
+use super::periodic::{self, PeriodicPlan};
 use super::{memory, model, planner, star, BlockedFluidTree, BlockedPeriodic, BlockedTree, Options, Patience};
 use crate::{device, Gpu};
 use numerical_relativity::error::ResultExt;
+use numerical_relativity::mesh::join::JoinOrder;
 use numerical_relativity::mesh::refinement_tree::{Cube, RefinedTree};
 use numerical_relativity::run::cards::{self, Cards, Which};
 use numerical_relativity::run::machine::Machine as Set;
@@ -16,8 +17,8 @@ use numerical_relativity::run::registry::Registry;
 use numerical_relativity::run::runfile::RunFile;
 use numerical_relativity::hydro::{fluid3d::FluidZ4c, fluid_tree::FluidTree};
 use numerical_relativity::run::runner::{Backend, RefinedFluidStepper, RefinedStepper, StarStepper};
-use numerical_relativity::spacetime::cosmology::{run::is_cosmological, CosmoEvolver, CosmoStepper, COSMO_FIELDS};
-use numerical_relativity::spacetime::z4c::Z4C_FIELDS;
+use numerical_relativity::spacetime::cosmology::{cosmo_params, run::is_cosmological, CosmoEvolver, CosmoStepper, COSMO_FIELDS};
+use numerical_relativity::spacetime::z4c::{Z4cParams, Z4C_FIELDS};
 use std::sync::Mutex;
 
 /// The numbers of the cards asked for; an error if this machine has too few.
@@ -78,6 +79,14 @@ pub fn measure(cards: &Cards) -> Result<(Set, Vec<String>), String> {
     Ok((set, notes))
 }
 
+/// The same for a universe with these equations, whose stage has the fluid too: about twice vacuum's time per point. `at_rest`: its shift is
+/// 0, as every run file has it.
+pub fn measure_universe(cards: &Cards, params: &Z4cParams, eps_ko: f64, at_rest: bool) -> Result<(Set, Vec<String>), String> {
+    let set = periodic::here(open(cards)?, periodic::Timed::cosmology(params, eps_ko, at_rest))?;
+    let notes = super::measure::judged(set.clone(), COSMO_FIELDS).1;
+    Ok((set, notes))
+}
+
 /// [`crate::GpuBackend`] for one run on two computers: the other one has answered before the initial data are computed.
 #[derive(Debug)]
 pub(crate) struct WithPartner(Mutex<Option<Partner>>);
@@ -126,7 +135,7 @@ pub(super) fn describe_blocks<'a>(levels: impl Iterator<Item = &'a [Spot]>, card
 /// The levels of `boxes` as [`BlockedTree`] would cut and spread them over `cards` cards like that of the saved set, whether they
 /// fit or not.
 pub fn plan(boxes: &[Vec<Cube>], block_points: Option<usize>, cards: usize) -> Vec<LevelPlan> {
-    planner::quickest(&boxes_at(boxes), &Options { block_points, ..Options::default() }, &Machine::of_saved(Z4C_FIELDS, cards))
+    planner::quickest(&boxes_at(boxes, JoinOrder::Four), &Options { block_points, ..Options::default() }, &Machine::of_saved(Z4C_FIELDS, cards))
 }
 
 /// A run's coarse step as the planner sees it, on cards that need not be there.
@@ -145,9 +154,9 @@ pub struct Forecast {
     pub sent: usize,
 }
 
-/// A vacuum tree with these boxes on the machine `m`.
+/// A vacuum tree with these boxes on the machine `m`, with the outer edge that run files have unless they say otherwise.
 pub fn forecast(boxes: &[Vec<Cube>], m: &Machine) -> Result<Forecast, String> {
-    let (boxes, options, cards) = (boxes_at(boxes), Options::default(), m.cards.len());
+    let (boxes, options, cards) = (boxes_at(boxes, JoinOrder::Four), Options::default(), m.cards.len());
     let (plans, fits) = planner::plan(&boxes, &options, m, true).map_or_else(|_| (planner::quickest(&boxes, &options, m), false), |p| (p.levels, true));
     let seconds = |m: &Machine| planner::step(&plans, m).iter().map(|t| t.all()).collect();
     let crossing = |p: &LevelPlan| model::halos(p, cards).iter().enumerate().flat_map(|(a, to)| to.iter().enumerate().filter(move |(b, _)| a != *b)).map(|x| x.1).sum::<usize>();
@@ -155,15 +164,15 @@ pub fn forecast(boxes: &[Vec<Cube>], m: &Machine) -> Result<Forecast, String> {
     Ok(Forecast { fits, seconds: seconds(m), computing: seconds(&m.with_instant_copies()), memory: memory::quick_bytes(&plans, m.fields, true, cards), sent: 8 * m.fields * points, plans })
 }
 
-/// Every box with its parent: the one of the level above that holds its centre.
-pub(super) fn boxes_at(boxes: &[Vec<Cube>]) -> Vec<Vec<BoxAt>> {
+/// Every box with its parent: the one of the level above that holds its centre, from which it takes values in order `join`.
+pub(super) fn boxes_at(boxes: &[Vec<Cube>], join: JoinOrder) -> Vec<Vec<BoxAt>> {
     let mut all: Vec<Vec<BoxAt>> = Vec::new();
     for level in boxes {
         let parent = |c: &Cube| match all.last() {
             Some(up) => up.iter().position(|p| (0..3).all(|a| (c.origin[a] - p.origin[a]).abs() <= (p.n - 1) as f64 / 2.0 * p.h)).unwrap_or(0),
             None => 0,
         };
-        let here = level.iter().map(|c| BoxAt { n: c.n, h: c.h, origin: c.origin, parent: parent(c) }).collect();
+        let here = level.iter().map(|c| BoxAt { join, n: c.n, h: c.h, origin: c.origin, parent: parent(c) }).collect();
         all.push(here);
     }
     all
@@ -187,7 +196,7 @@ impl BlockedTree {
 /// The numbers `roemer check` plans `asked` cards with: those given; the others measured on the cards that are here; for cards that
 /// are not here, those of the first one here; without any card, the saved set's. `own`: how many are in this computer, if the run
 /// names another one.
-fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, z4c: &str) -> Result<Machine, String> {
+fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, measure: impl FnOnce(Vec<Gpu>) -> Result<Set, String>) -> Result<Machine, String> {
     let given = given(cards)?;
     let of = |set: Option<&Set>, c: usize| set.and_then(|s| s.cards.get(c)).map(|c| (c.computer, c.name.clone()));
     let mut layers: Vec<Layer> = given.into_iter().collect();
@@ -205,7 +214,7 @@ fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, z4c: &s
     let present = device::card_count();
     let here: Vec<usize> = cards.numbers(present).unwrap_or_else(|_| (0..present.min(asked)).collect());
     if !here.is_empty() {
-        let found = super::measure::here(here.into_iter().map(Gpu::open).collect::<Result<_, _>>()?, nf, z4c)?;
+        let found = measure(here.into_iter().map(Gpu::open).collect::<Result<_, _>>()?)?;
         let names: Vec<_> = found.cards.iter().map(|c| (0, c.name.clone().unwrap_or_default())).collect();
         let (found, against) = super::measure::judged(found, nf);
         let first = Set { cards: vec![Machine::complete(nf, &names, &found)?.as_set().cards[0].clone(); asked], fields: Some(nf), ..Set::default() };
@@ -219,9 +228,14 @@ fn numbers_for_check(cards: &Cards, asked: usize, own: usize, nf: usize, z4c: &s
     Machine::complete(nf, &named(&layers), &layers).map(|m| m.noted(notes))
 }
 
+/// Whether the outer boundary of the run `rf` has fall-off weights (`[evolution] outer_edge`), which the cards hold.
+pub(super) fn fall_off(rf: &RunFile) -> bool {
+    rf.evolution.outer_edge.radpower().is_some()
+}
+
 /// What `rf`, a run of stars on refinement trees, puts on the cards; None for other runs.
 pub(super) fn star_physics(rf: &RunFile) -> Option<star::Physics> {
-    cards::star_memory(rf).map(|s| star::Physics { ghost: s.ghost, table: s.table, fixed: s.fixed, field: s.field, leakage: s.leakage, m1: s.m1, reflux: true, newrad: true })
+    cards::star_memory(rf).map(|s| star::Physics { ghost: s.ghost, table: s.table, fixed: s.fixed, field: s.field, leakage: s.leakage, m1: s.m1, reflux: true, newrad: fall_off(rf) })
 }
 
 /// Before the initial data of `rf` on the cards of this computer: an error if the run cannot fit their memory or the processor's, a
@@ -255,7 +269,8 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
     };
     let asked = own + others;
     if is_cosmological(rf) {
-        let m = numbers_for_check(cards, asked, own, COSMO_FIELDS, &crate::cosmology::block_source())?;
+        let timed = periodic::Timed::cosmology(&Z4cParams { gauge: cosmo_params(rf.gauge.params.formulation, 0.0, 0.0).gauge, ..rf.gauge.params }, rf.evolution.dissipation, true);
+        let m = numbers_for_check(cards, asked, own, COSMO_FIELDS, |here| periodic::here(here, timed))?;
         let plan = PeriodicPlan::new(rf.grid.points, &Options { block_points: cards.block_points, ..Options::default() }, &m)?;
         let bytes = plan.bytes(COSMO_FIELDS, asked);
         let each: Vec<String> = bytes.iter().map(|&b| size(b)).collect();
@@ -265,11 +280,11 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
         return Ok(with_warning(lines, cards, present));
     }
     if let Some(run) = star_physics(rf) {
-        let m = numbers_for_check(cards, asked, own, crate::fluid_tree::NF, &star::z4c_source())?;
+        let m = numbers_for_check(cards, asked, own, crate::fluid_tree::NF, |here| super::measure::here(here, crate::fluid_tree::NF, &star::z4c_source()))?;
         let mut lines = m.describe();
         let options = Options { block_points: cards.block_points, ..Options::default() };
         for (when, boxes) in registry.box_layouts(rf)? {
-            let (blocks, bytes) = star::bytes(&boxes_at(&boxes), run, &options, &m.speeds())?;
+            let (blocks, bytes) = star::bytes(&boxes_at(&boxes, JoinOrder::Four), run, &options, &m.speeds())?;
             let each: Vec<String> = bytes.iter().map(|&b| size(b)).collect();
             lines.push(format!("on {asked} card{} {when}: {blocks}; memory (on each card): {}", if asked == 1 { "" } else { "s" }, each.join(" + ")));
             lines.extend(planner::check_cards(&bytes, &m).err().map(|e| format!("warning: {when}: {e}; roemer run stops there")));
@@ -287,16 +302,16 @@ fn check_in(rf: &RunFile, registry: &Registry) -> numerical_relativity::Result<V
     if let [at] = &cards.computers[..] {
         lines.push(format!("with the computer at {at}; it is not asked: what is not given of its {others} card{} and of the cable is assumed", if others == 1 { "" } else { "s" }));
     }
-    let m = numbers_for_check(cards, asked, own, nf, &z4c)?;
+    let m = numbers_for_check(cards, asked, own, nf, |here| super::measure::here(here, nf, &z4c))?;
     lines.extend(m.describe());
     let options = Options { block_points: cards.block_points, ..Options::default() };
     for (when, boxes) in registry.box_layouts(rf)? {
-        let boxes = boxes_at(&boxes);
-        let (plan, warning) = match planner::plan(&boxes, &options, &m, true) {
+        let boxes = boxes_at(&boxes, rf.evolution.join_order);
+        let (plan, warning) = match planner::plan(&boxes, &options, &m, fall_off(rf)) {
             Ok(p) => (p, None),
             Err(e) => {
                 let levels = planner::quickest(&boxes, &options, &m);
-                let bytes = memory::quick_bytes(&levels, nf, true, asked);
+                let bytes = memory::quick_bytes(&levels, nf, fall_off(rf), asked);
                 (planner::Plan { levels, bytes, too_small: None }, Some(e))
             }
         };

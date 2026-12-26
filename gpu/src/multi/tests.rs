@@ -6,6 +6,8 @@
 mod between;
 mod damping;
 mod dissipation_weight;
+mod join_order;
+mod outer_edge;
 
 use super::cuts::Cuts;
 use super::*;
@@ -484,6 +486,26 @@ pub(super) fn moving_and_merging_boxes_match_one_card_whole_matrix() {
     }
 }
 
+/// The numbers of cards for the tests on one to four: all, or the one in `NR_ON_CARDS`, so that several processes can share the work (each
+/// compiles its kernels anew).
+pub(crate) fn one_to_four() -> std::ops::RangeInclusive<usize> {
+    std::env::var("NR_ON_CARDS").ok().map_or(1..=4, |k| k.parse().map(|k| k..=k).expect("NR_ON_CARDS: a number of cards"))
+}
+
+/// W1 of `benchmarks/runs/several_cards/PLAN.md`: two chains whose boxes move and merge, on 1, 2, 3 and 4 cards, with small blocks and
+/// with the chosen cuts.
+#[test]
+#[ignore = "for a computer with four cards; in emulation some minutes"]
+fn boxes_of_black_holes_on_one_to_four_cards() {
+    for k in one_to_four() {
+        for (options, how) in [(SMALL, "small blocks"), (Options { pieces: Some(true), ..SMALL }, "small blocks in pieces"), (Options::default(), "the chosen cuts")] {
+            if let Some(f) = follows(&format!("W1, {how}"), 4.0, k, options, 6, approach(4.0)) {
+                assert!(f.on_cards >= 1 && f.with_merges == 1, "{f:?}");
+            }
+        }
+    }
+}
+
 /// GM7 (S4-b): adaptive refinement, as GR7: boxes appear, move, split and merge round moving tags.
 #[test]
 #[ignore = "about 10 minutes of one processor thread in emulation; run it before a merge"]
@@ -622,11 +644,51 @@ fn unequal_cards_match_one_card() {
     assert_eq!(trees_differ(&good, &out).0, 0);
 }
 
+/// A run says how its copies travel, also when the driver refuses direct ones; and a timed step copies what the plan says, with the same values.
+#[test]
+fn copies_are_named_and_counted() {
+    assert_eq!([None, Some("host"), Some("refused")].map(|v| Copies::of(v).unwrap()), [Copies::Direct, Copies::Host, Copies::Refused]);
+    assert!(Copies::of(Some("quick")).is_err());
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    let Some(cards) = open(2) else { return };
+    let (p, mut good) = (Z4cParams::default(), two_chains(None));
+    let mut b = BlockedTree::on(&good, cards, SMALL, Some(saved(2)), None).unwrap();
+    let said = b.describe();
+    assert_eq!(said.lines().filter(|l| l.contains("cards 0 and 1 copy directly") || l.contains("copies between cards 0 and 1 go through")).count(), 1, "{said}");
+    let copying = b.copying(|b| b.step(0.2, &p, 0.1).map_err(|e| e.to_string())).unwrap();
+    // (the first step has no state before it to send)
+    let again = b.copying(|b| b.step(0.2, &p, 0.1).map_err(|e| e.to_string())).unwrap();
+    let planned: u64 = b.loads().unwrap().iter().flatten().map(|l| l.halo_bytes + l.parent_bytes).sum();
+    println!("{copying:?}, {again:?}, planned {planned} bytes");
+    assert!(copying.seconds > 0.0 && copying.messages > 0 && again.bytes == planned);
+    let mut out = two_chains(None);
+    b.download_into(&mut out).unwrap();
+    (0..2).for_each(|_| good.step(0.2, &p, 0.1));
+    assert_eq!(trees_differ(&good, &out).0, 0);
+}
+
+/// Cards that may not copy directly say why.
+#[cfg(all(feature = "emulate", not(feature = "hip")))]
+#[test]
+fn refused_copies_are_said() {
+    let said = |how| {
+        let cards = open(3).unwrap().into_iter().map(|g| Card::new(g, &crate::default_z4c_source()).unwrap()).collect();
+        Card::ways(&Card::together(0, cards, how))
+    };
+    assert_eq!(said(Copies::Direct), [(0, 1), (0, 2), (1, 2)].map(|(a, b)| format!("cards {a} and {b} copy directly to each other")));
+    for (how, why) in [(Copies::Host, "ROEMER_CARD_COPIES"), (Copies::Refused, "refused")] {
+        assert!(said(how).len() == 3 && said(how).iter().all(|l| l.contains("through the processor's memory") && l.contains(why)));
+    }
+}
+
 /// S7-c: pieces cover what a block computes once, and an inner piece reads nothing of another card.
 #[test]
 fn inner_pieces_need_no_other_card() {
     use layout::{BoxAt, LevelPlan};
-    let boxes = |n: usize, count: usize| (0..count).map(|_| BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 }).collect::<Vec<_>>();
+    let boxes = |n: usize, count: usize| (0..count).map(|_| BoxAt { join: Default::default(), n, h: 0.1, origin: [0.0; 3], parent: 0 }).collect::<Vec<_>>();
     for (n, count, block_points, cards, a) in [(97, 1, None, 2, 0), (97, 1, None, 4, 0), (45, 2, None, 4, 0), (33, 1, Some(8), 3, 2), (41, 2, Some(12), 4, 2), (25, 1, Some(8), 2, 1)] {
         for refined in [false, true] {
             let options = Options { block_points, assign: ASSIGNMENTS[a].1, pieces: Some(true) };
@@ -673,7 +735,7 @@ fn inner_pieces_need_no_other_card() {
 fn kept_points_are_bricks() {
     use super::{bricks::{kept, Bricks}, layout::*};
     for (n, target, cells) in [(97, 48, [1, 0, 0]), (97, 32, [-1, 1, 1]), (45, 8, [3, -2, 0]), (17, 8, [9, 0, 0])] {
-        let plan = LevelPlan::new(vec![BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 }], false, &Options { block_points: Some(target), ..SMALL }, &machine::Machine::of_saved(22, 3));
+        let plan = LevelPlan::new(vec![BoxAt { join: Default::default(), n, h: 0.1, origin: [0.0; 3], parent: 0 }], false, &Options { block_points: Some(target), ..SMALL }, &machine::Machine::of_saved(22, 3));
         let (mut points, mut crossing, mut all) = (0, 0, Vec::new());
         for (b, s) in plan.spots.iter().enumerate() {
             let bricks = kept(&plan, b, cells);
@@ -718,7 +780,7 @@ pub(super) fn r1(merged: bool) -> RefinedTree {
 
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 fn plans(t: &RefinedTree, block_points: Option<usize>, cards: usize) -> Vec<layout::LevelPlan> {
-    let level = |l: &Vec<numerical_relativity::mesh::refinement_tree::Node>| l.iter().map(|b| layout::BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
+    let level = |l: &Vec<numerical_relativity::mesh::refinement_tree::Node>| l.iter().map(|b| layout::BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
     let boxes: Vec<Vec<layout::BoxAt>> = t.levels.iter().map(level).collect();
     planner::plan(&boxes, &Options { block_points, ..Options::default() }, &machine::Machine::of_saved(22, cards), t.levels[0][0].grid.radpower().is_some()).unwrap().levels
 }

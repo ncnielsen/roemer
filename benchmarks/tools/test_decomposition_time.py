@@ -52,6 +52,30 @@ def test_states_that_differ():
     assert dt.differing(runs([line("A", 0, 1.0), line("A", 0, 1.0, "blocks")])) == []
 
 
+def test_a_run_of_known_time():
+    found = runs([line("R1", 0, 1.0), line("R1", 1, 2.0)])    # 13 M at 2 s per M, 47 at 4: 214 s
+    log = "x: time per phase: evolution: {} s (97.6%); observer horizon: 0.5 s (2.2%)"
+    for seconds, met in ((214.0, True), (195.0, True), (237.0, True), (194.0, False), (238.5, False)):
+        text, said = dt.report(found, [("one", 1, log.format(seconds))])
+        assert said is met and "3043" not in text
+    assert dt.report(found, [("one", 1, "stopped")])[1] is None and dt.report(found, [("two", 2, log.format(214.0))])[1] is None
+    assert dt.report(found, [("one", 1, log.format(300.0)), ("two", 2, "")])[1] is False
+
+
+def test_a_valid_time():
+    good = line("C2", 0, 100.0, "blocks")
+    assert dt.not_valid(good) is None    # the first step, 99 s, is not looked at when two are counted
+    assert dt.not_valid({**good, "step_s": [90.0, 100.0, 103.5]}) and dt.not_valid({**good, "step_s": [90.0, 100.0]}) and dt.not_valid({**good, "step_s": [100.0]})
+    assert dt.not_valid({**good, "step_s": [98.0, 100.0]}) is None
+    assert dt.not_valid({**good, "finite": False}) and dt.not_valid({**good, "digest": ""})
+    assert "single counted" in dt.report(runs([{**good, "step_s": [98.0, 100.0]}]))[0]
+
+
+def test_two_computers_are_not_two_cards():
+    found = runs([line("A", 0, 1.0, "blocks"), {**line("A", 0, 2.0, "blocks"), "computers": 2}])
+    assert set(found) == {("A", "blocks", 1), ("A", "two", 1)}
+
+
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_"):

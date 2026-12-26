@@ -3,6 +3,9 @@
 //   fuka-export [-j N] ID.info POINTS.bin VALUES.bin
 //   fuka-export --centres ID.info
 //
+// ID.info may also be a single black hole (BH_TOTAL_BC.*.info): another program path and another values file, see
+// single_hole.cpp.
+//
 // The second form prints the stars' centres (the centres of FUKA's star domains, in the exporter's evolution
 // coordinates, see "The origin" below) in the software's units, as [[initial_data.star_centre]] entries for a run
 // file whose boxes follow the stars.
@@ -64,6 +67,8 @@
 #include <unistd.h>
 
 #include "Configurator/config_binary.hpp"
+#include "files.hpp"
+#include "single_hole.hpp"
 #if __has_include("FUKA_Solvers/BNS_XCTS/utilities/BNS_XCTS_exporter.hpp")
 #include "FUKA_Solvers/BNS_XCTS/utilities/BNS_XCTS_exporter.hpp"
 #if __has_include("FUKA_Solvers/utilities/fuka_version.hpp")
@@ -94,25 +99,6 @@ static const double FUKA_VERSION_CODE = 20000.0;
 static const double COMY_SIGN = FUKA_EXPORT_V3 ? 1.0 : -1.0;
 static const char* ORIGIN_TEXT = FUKA_EXPORT_V3 ? "the centre of mass, Kadath's (-com, comy) (FUKA 3.0)"
                                                 : "Kadath's (-com, -comy) (FUKA 2.x)";
-
-static void die(const std::string& m) {
-    fprintf(stderr, "fuka-export: %s\n", m.c_str());
-    exit(1);
-}
-
-static void put(FILE* f, const void* p, size_t bytes) {
-    if (fwrite(p, 1, bytes, f) != bytes) die("write failed");
-}
-
-static void get(FILE* f, void* p, size_t bytes) {
-    if (fread(p, 1, bytes, f) != bytes) die("read failed (truncated file?)");
-}
-
-static void put_string(FILE* f, const std::string& s) {
-    uint64_t len = s.size();
-    put(f, &len, 8);
-    put(f, s.data(), len);
-}
 
 // FUKA's units: the Cactus constants of include/EOS/standalone/margherita.hh (Margherita_constants::LENGTHGF,
 // TIMEGF, INVRHOGF), the software's: G M_sun / c^2 with the IAU's G M_sun (solver/src/eos.rs)
@@ -257,6 +243,7 @@ int main(int argc, char** argv) {
         fprintf(stderr, "usage: fuka-export [-j N] ID.info POINTS.bin VALUES.bin | fuka-export --centres ID.info\n");
         return 2;
     }
+    if (is_single_hole(args[0])) return export_single_hole(args[0], args[1], args[2], jobs);
     const std::string info = args[0], points = args[1], values = args[2];
 
     FILE* fp = fopen(points.c_str(), "rb");

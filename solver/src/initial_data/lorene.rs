@@ -468,6 +468,9 @@ impl LoreneData {
     }
 
     fn read_s(path: &Path) -> Result<Self, String> {
+        if crate::initial_data::fuka_hole::is_hole_values(path) {
+            return Err(format!("{}: values of a single black hole: use kind = \"fuka_hole\"", path.display()));
+        }
         if crate::initial_data::fuka::is_fuka_values(path) {
             return crate::initial_data::fuka::RawFuka::read(path)?.to_data().map_err(|e| format!("{}: {e}", path.display()));
         }

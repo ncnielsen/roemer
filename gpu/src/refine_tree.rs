@@ -23,7 +23,7 @@ use crate::{blocks, to_field_major, to_point_major, GpuMatter, GpuZ4c, Storage};
 use numerical_relativity::mesh::refinement::RESTRICT_MARGIN;
 use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree, BoxMove};
 use numerical_relativity::run::runner::RefinedStepper;
-use numerical_relativity::analysis::sphere::axis_stencil;
+use numerical_relativity::mesh::join::JoinOrder;
 use numerical_relativity::spacetime::z4c::Z4cParams;
 
 const BAND: usize = 3;
@@ -67,6 +67,8 @@ struct GBox {
 pub struct GpuRefinedTree {
     levels: Vec<Vec<GBox>>,
     pub t: f64,
+    /// How the bands and new layers are taken from the parents (the tree's), and the kernels for it.
+    join: JoinOrder,
     f_fill: CudaFunction,
     f_restrict: CudaFunction,
     f_shift: CudaFunction,
@@ -99,11 +101,13 @@ impl GpuRefinedTree {
         one_matter(r, matter)?;
         let mut z0 = GpuZ4c::for_grid_with(g0, Storage::Rk4, matter)?;
         z0.set_radpower(g0.radpower())?;
-        let k = z0.gpu.load(REFINE_SRC, &["rf_fill_band", "rf_restrict", "rf_shift"])?;
+        let [fill, shift] = ["rf_fill_band", "rf_shift"].map(|k| of_order(k, r.join_order()));
+        let k = z0.gpu.load(REFINE_SRC, &[&fill, "rf_restrict", &shift])?;
         let b0 = Self::gbox(z0, None, [0.0; 3], 0)?;
         let mut me = Self {
             levels: vec![vec![b0]],
             t: 0.0,
+            join: r.join_order(),
             f_fill: k[0].clone(),
             f_restrict: k[1].clone(),
             f_shift: k[2].clone(),
@@ -138,6 +142,9 @@ impl GpuRefinedTree {
     }
 
     fn upload_from_s(&mut self, r: &RefinedTree) -> Result<(), String> {
+        if r.join_order() != self.join {
+            return Err("the tree joins its boxes in another order than the one this evolver was made for".into());
+        }
         // rebuild the levels ≥ 1 whose layout changed
         for l in 1..r.levels.len() {
             let same = self.levels.get(l).is_some_and(|lv| {
@@ -191,7 +198,7 @@ impl GpuRefinedTree {
         Ok(())
     }
 
-    /// Compute box (l, i)'s interpolation stencils in its parent (per axis and index: `sphere::axis_stencil`
+    /// Compute box (l, i)'s interpolation stencils in its parent (per axis and index: `JoinOrder::stencil`
     /// of the point's offset from the parent's centre, as `Refined::fill_band` and `RefinedTree::shift_box`
     /// compute it) and upload them. Every band point must have one; with `all`, every point.
     fn set_stencil(&mut self, l: usize, i: usize, all: bool) -> Result<(), String> {
@@ -203,7 +210,7 @@ impl GpuRefinedTree {
             let p = &self.levels[l - 1][parent];
             (p.z.n, p.z.h, p.origin)
         };
-        let st = band_stencil(&self.levels[l][i].z.gpu.stream, n, h, origin, pn, ph, po, all).map_err(|e| format!("level {l} box {i}: {e}"))?;
+        let st = band_stencil(&self.levels[l][i].z.gpu.stream, n, h, origin, pn, ph, po, all, self.join).map_err(|e| format!("level {l} box {i}: {e}"))?;
         self.levels[l][i].stencil = Some(st);
         Ok(())
     }
@@ -388,28 +395,38 @@ impl GpuRefinedTree {
     }
 }
 
+/// The kernel `name` (of `refine.cu` or `block.cu`) that interpolates from the parent in order `join`.
+pub(crate) fn of_order(name: &str, join: JoinOrder) -> String {
+    match join.points() {
+        4 => name.to_string(),
+        n => format!("{name}{n}"),
+    }
+}
+
 /// Box (n points, spacing h, centre `origin`)'s interpolation stencils in its parent (pn points, spacing ph,
 /// centre `porigin`), uploaded ([`stencil_values`]).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn band_stencil(s: &std::sync::Arc<device::CudaStream>, n: usize, h: f64, origin: [f64; 3], pn: usize, ph: f64, porigin: [f64; 3], all: bool) -> Result<(CudaSlice<i32>, CudaSlice<f64>), String> {
-    let (base, wt) = stencil_values(n, h, origin, pn, ph, porigin, all)?;
+pub(crate) fn band_stencil(s: &std::sync::Arc<device::CudaStream>, n: usize, h: f64, origin: [f64; 3], pn: usize, ph: f64, porigin: [f64; 3], all: bool, join: JoinOrder) -> Result<(CudaSlice<i32>, CudaSlice<f64>), String> {
+    let (base, wt) = stencil_values(n, h, origin, pn, ph, porigin, all, join)?;
     Ok((s.clone_htod(&base).map_err(err)?, s.clone_htod(&wt).map_err(err)?))
 }
 
-/// The stencils of [`band_stencil`]: per axis and index the base and weights of `sphere::axis_stencil` at the point's
+/// The stencils of [`band_stencil`]: per axis and index the base and the `join.points()` weights of `JoinOrder::stencil` at the point's
 /// offset from the parent's centre, as `Refined::fill_band` and `RefinedTree::shift_box` compute them. Every band
 /// point must have one; with `all`, every point.
-pub(crate) fn stencil_values(n: usize, h: f64, origin: [f64; 3], pn: usize, ph: f64, porigin: [f64; 3], all: bool) -> Result<(Vec<i32>, Vec<f64>), String> {
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn stencil_values(n: usize, h: f64, origin: [f64; 3], pn: usize, ph: f64, porigin: [f64; 3], all: bool, join: JoinOrder) -> Result<(Vec<i32>, Vec<f64>), String> {
+    let w = join.points();
     let off: [f64; 3] = std::array::from_fn(|a| origin[a] - porigin[a]);
     let coord = |k: usize| (k as f64 - (n - 1) as f64 / 2.0) * h;
     let mut base = vec![0i32; 3 * n];
-    let mut wt = vec![0.0f64; 3 * n * 4];
+    let mut wt = vec![0.0f64; 3 * n * w];
     for a in 0..3 {
         for k in 0..n {
             let x = coord(k) + off[a];
-            if let Some((bs, w)) = axis_stencil(x, pn, ph) {
+            if let Some((bs, weights)) = join.stencil(x, pn, ph) {
                 base[a * n + k] = bs as i32;
-                wt[(a * n + k) * 4..(a * n + k) * 4 + 4].copy_from_slice(&w);
+                wt[(a * n + k) * w..][..w].copy_from_slice(&weights[..w]);
             } else if all || k < BAND || k >= n - BAND {
                 return Err("point outside its parent".into());
             }

@@ -1,0 +1,7 @@
+MISSED   9a a05_h010: average at 100M 0.0017386, exact 0.0017665 (-1.58 %)
+met      9a a05_h0067: average at 100M 0.0017703, exact 0.0017665 (+0.21 %)
+MISSED   9a a00_h010: average at 100M 0.0018269, exact 0.0018333 (-0.35 %)
+MISSED   9b a00_h010: at 40M -0.44 % of the final value from the exact curve
+MISSED   9b a00_h010: at 60M -0.43 % of the final value from the exact curve
+MISSED   9b a00_h010: at 80M -0.42 % of the final value from the exact curve
+check 9: failed

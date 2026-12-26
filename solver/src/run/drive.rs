@@ -12,7 +12,7 @@
 //! 3. a due checkpoint: if [`System::non_finite`], log and skip (or fail: [`Policy`]); else write it and the output,
 //!    and return at a stop;
 //! 4. [`Observer::every_step`] for every observer;
-//! 5. the observers in order ([`Observer::at_step`]); then, if an observer asks to end the run
+//! 5. the observers in order ([`Observer::at_step`]) and their lines for the log ([`super::Shared::notes`]); then, if an observer asks to end the run
 //!    ([`Observer::stop_request`]), the run ends cleanly: the end below with `result` = "stopped at t = …: <reason>";
 //! 6. [`Controller::after_observe`] for the controllers in order;
 //! 7. the progress line at the policy's cadence;
@@ -257,6 +257,9 @@ fn run_steps<S: System + ?Sized>(sys: &mut S, slots: &mut [ObserverSlot], ctrls:
                     env.times.add(&format!("observer {}", sl.kind), t0);
                 }
             }
+        }
+        for note in std::mem::take(&mut env.shared.notes) {
+            env.log(&format!("{}: t = {t}: {note}", env.name));
         }
         // an observer that ends the run (a stop condition): the end of a completed run, with its reason as `result`
         if let Some((kind, why)) = slots.iter_mut().find_map(|sl| sl.obs.stop_request().map(|w| (sl.kind.clone(), w))) {

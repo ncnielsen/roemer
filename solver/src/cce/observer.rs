@@ -2,7 +2,8 @@
 //! coefficients, for Cauchy-characteristic extraction afterwards (`roemer cce`).
 //!
 //! On refinement boxes of vacuum spacetime or of stars: the sphere (radius `radius`, centred on `centre` or the grid's
-//! centre) is sampled at the points of a Gauss–Legendre grid of `l_max` on the finest level one of whose boxes holds the
+//! centre) is sampled at the points of a Gauss–Legendre grid (`n_theta` rings, by default 48 or more, so that short
+//! waves in the fields are not taken for the modes up to `l_max`) on the finest level one of whose boxes holds the
 //! whole sphere with the margin of the stencils. At each point γ_ij = γ̃_ij/χ, α, β^i and their Cartesian gradients
 //! (4th-order differences, as the Ψ₄ observers use) are interpolated by 4×4×4 Lagrange interpolation; the radial
 //! derivative is n^k ∂_k. The coefficients are written as one row of the series ([`super::worldtube::columns`]); the
@@ -10,6 +11,7 @@
 
 use super::swsh::Grid;
 use super::worldtube::{columns, pack};
+use crate::analysis::waveforms::default_worldtube_rings;
 use crate::mesh::refinement_tree::RefinedTree;
 use crate::run::registry::{BuiltObserver, KeySpec, KeyType, ObserverArgs, ObserverEntry, Registry, SystemKind};
 use crate::run::{ObserveCx, Observer, SystemView};
@@ -17,6 +19,7 @@ use crate::run::{ObserveCx, Observer, SystemView};
 const KEYS: &[KeySpec] = &[
     KeySpec { name: "radius", ty: KeyType::Number, doc: "the worldtube's coordinate radius (required)" },
     KeySpec { name: "l_max", ty: KeyType::Integer, doc: "angular resolution of the record (default 16)" },
+    KeySpec { name: "n_theta", ty: KeyType::Integer, doc: "rings of the sphere the record is read from, 2 n_theta points on each (default 48, or 2 (l_max + 1) if that is more)" },
     KeySpec { name: "centre", ty: KeyType::Vec3, doc: "the sphere's centre (default [grid] centre)" },
 ];
 
@@ -35,8 +38,10 @@ pub fn register(r: &mut Registry) -> Result<(), String> {
 struct CceWorldtube {
     radius: f64,
     centre: Option<[f64; 3]>,
-    grid: Grid,
-    noted: bool,
+    l_max: usize,
+    n_theta: Option<usize>,
+    /// The sphere's points, from the first observation on.
+    grid: Option<Grid>,
 }
 
 fn number(v: &toml::Value) -> Option<f64> {
@@ -52,8 +57,12 @@ fn build(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
     if !(4..=48).contains(&l_max) {
         return Err(format!("l_max = {l_max}: 4 … 48").into());
     }
+    let n_theta = a.spec.keys.get("n_theta").and_then(|v| v.as_integer());
+    if let Some(n) = n_theta.filter(|n| !(l_max as i64 + 1..=512).contains(n)) {
+        return Err(format!("n_theta = {n}: {} … 512 (at least l_max + 1)", l_max + 1).into());
+    }
     let centre = a.spec.keys.get("centre").and_then(|v| v.as_array()).map(|v| std::array::from_fn(|i| number(&v[i]).unwrap_or(0.0)));
-    Ok(BuiltObserver { columns: columns(l_max), observer: Box::new(CceWorldtube { radius, centre, grid: Grid::new(l_max), noted: false }) })
+    Ok(BuiltObserver { columns: columns(l_max), observer: Box::new(CceWorldtube { radius, centre, l_max, n_theta: n_theta.map(|n| n as usize), grid: None }) })
 }
 
 impl Observer for CceWorldtube {
@@ -63,13 +72,15 @@ impl Observer for CceWorldtube {
             SystemView::FluidTree(f) => (&f.ft.tree, self.centre.unwrap_or(f.centre)),
             _ => return Err("cce_worldtube observes refinement boxes".into()),
         };
-        if !self.noted {
+        if self.grid.is_none() {
             cx.out.set_attr(&format!("{}.radius", cx.series), &format!("{}", self.radius));
-            self.noted = true;
+            let rings = crate::run::wave_marks::rings(cx, self.n_theta, default_worldtube_rings(self.l_max), self.l_max + 1);
+            self.grid = Some(Grid::with_rings(self.l_max, rings));
         }
-        let nodal = sample_tree(tree, centre, self.radius, &self.grid)?;
+        let grid = self.grid.as_ref().expect("made above");
+        let nodal = sample_tree(tree, centre, self.radius, grid)?;
         let mut row = vec![cx.t];
-        row.extend(pack(&self.grid, &nodal));
+        row.extend(pack(grid, &nodal));
         Ok(Some(row))
     }
 }

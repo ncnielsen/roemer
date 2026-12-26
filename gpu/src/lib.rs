@@ -89,6 +89,8 @@ mod dissipation_weight_tests;
 mod kernel_programs_tests;
 #[cfg(test)]
 mod refusal_tests;
+#[cfg(test)]
+mod reference_points_tests;
 pub use refine::GpuRefined;
 pub use refine_tree::GpuRefinedTree;
 pub use fluid::{GpuFluid, GpuFluidZ4c};
@@ -172,13 +174,13 @@ __device__ __forceinline__ int wrap(int i, int n) { return i < 0 ? i + n : (i >=
 // r = rhs(u) for u = (phi, Pi), periodic, field-major layout.
 extern "C" __global__ void wave_rhs(const double* __restrict__ u, double* __restrict__ r,
                                     int n, double h, double eps_ko) {
-    long npts = (long)n * n * n;
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long npts = (long long)n * n * n;
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= npts) return;
-    int iz = p % n, iy = (p / n) % n, ix = p / ((long)n * n);
+    int iz = p % n, iy = (p / n) % n, ix = p / ((long long)n * n);
     const double* phi = u;
     const double* pi = u + npts;
-    #define IDX(x, y, z) (((long)wrap(x, n) * n + wrap(y, n)) * n + wrap(z, n))
+    #define IDX(x, y, z) (((long long)wrap(x, n) * n + wrap(y, n)) * n + wrap(z, n))
     double lap = 0.0;
     double h2 = h * h;
     // 4th-order second derivatives, axis by axis (same order of terms as the CPU)
@@ -215,8 +217,8 @@ extern "C" __global__ void wave_rhs(const double* __restrict__ u, double* __rest
 // RK4 stage: tmp = y0 + a·k, acc += b·k (len values).
 extern "C" __global__ void rk_stage(const double* __restrict__ y0, const double* __restrict__ k,
                                     double* __restrict__ tmp, double* __restrict__ acc,
-                                    double a, double b, long len) {
-    long i = (long)blockIdx.x * blockDim.x + threadIdx.x;
+                                    double a, double b, long long len) {
+    long long i = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= len) return;
     tmp[i] = y0[i] + a * k[i];
     acc[i] += b * k[i];
@@ -250,6 +252,10 @@ impl Gpu {
 
     /// Open card `ordinal` for a run on several cards ([`multi`]).
     pub fn open(ordinal: usize) -> Result<Self, String> {
+        // (without a driver even the text of a driver's error would need it)
+        if device::card_count() == 0 {
+            return Err(format!("card {ordinal}: {}", why_no_gpu().unwrap_or("this machine has none".into())));
+        }
         let ctx = device::open_card(ordinal).map_err(|e| format!("card {ordinal}: {e:?}"))?;
         let stream = ctx.default_stream();
         Ok(Self { ctx, stream })
@@ -1985,12 +1991,12 @@ impl RamExpansionLinear {
             let mut l = self.gpu.stream.launch_builder(&self.image_fn);
             l.arg(&self.ubuf[0]).arg(&mut self.zbuf).arg(&x0).arg(&nxl).arg(&ni).arg(&self.h);
             unsafe { l.launch(blocks(unx * nn)) }.map_err(e)?;
-            // Γ̃ where its ±2 stencil is held
-            let (gx0, gx1) = ((lo + 2) as i32, (hi - 2) as i32);
-            let mx = (gx1.min(ni - 2) - gx0.max(2)).max(0) as usize;
+            // Γ̃ where its stencil is held: ±2, one-sided at the grid's faces
+            let (gx0, gx1) = (if lo == 0 { 0 } else { lo as i32 + 2 }, if hi == n { ni } else { hi as i32 - 2 });
+            let mx = (gx1 - gx0).max(0) as usize;
             let mut l = self.gpu.stream.launch_builder(&self.gam_fn);
             l.arg(&mut self.zbuf).arg(&x0).arg(&nxl).arg(&gx0).arg(&gx1).arg(&ni).arg(&self.h);
-            unsafe { l.launch(LaunchConfig { grid_dim: ((mx * (n - 4) * (n - 4)).div_ceil(128).max(1) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
+            unsafe { l.launch(LaunchConfig { grid_dim: ((mx * nn).div_ceil(128).max(1) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 }) }.map_err(e)?;
             let mut l = self.gpu.stream.launch_builder(&self.kphys_fn);
             l.arg(&self.zbuf).arg(&mut self.kpbuf).arg(&ni).arg(&nxl);
             unsafe { l.launch(blocks(unx * nn)) }.map_err(e)?;
@@ -3449,10 +3455,9 @@ impl GpuLinear {
         let mut b = self.z.gpu.stream.launch_builder(&self.to_z4c_fn);
         b.arg(&self.u).arg(&mut self.z.u).arg(&n).arg(&self.h);
         unsafe { b.launch(blocks(npts)) }.map_err(e)?;
-        let m = self.n - 4;
         let mut b = self.z.gpu.stream.launch_builder(&self.gam_fn);
         b.arg(&mut self.z.u).arg(&n).arg(&self.h);
-        let cfg = LaunchConfig { grid_dim: ((m * m * m).div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 };
+        let cfg = LaunchConfig { grid_dim: (npts.div_ceil(128) as u32, 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 };
         unsafe { b.launch(cfg) }.map(|_| ()).map_err(e)
     }
 

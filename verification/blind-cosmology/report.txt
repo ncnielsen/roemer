@@ -1,0 +1,5 @@
+These two runs were reported and never judged; the verdict stays MISSED
+R_p at 1e-2: 0.2621 at N = 192, 0.4113 at 256, Fig. 4 0.5431; change +0.1492, gap +0.1318, gap / change 0.88: THE GRID CAN EXPLAIN THE GAP
+R_p, gap to Fig. 4: 1e-06: -2.9 %, 0.001: -3.8 %, 0.002: -3.4 %, 0.004: -5.7 %, 0.01: -24.3 % -> GROWS STEADILY
+R_E at 1e-2: 0.4154 at N = 192, 0.6692 at 256, Fig. 4 0.8372; change +0.2537, gap +0.1680, gap / change 0.66: THE GRID CAN EXPLAIN THE GAP
+R_E, gap to Fig. 4: 1e-06: +1.9 %, 0.001: -5.5 %, 0.002: -7.6 %, 0.004: -11.5 %, 0.01: -20.1 % -> GROWS STEADILY

@@ -1,0 +1,34 @@
+# Check 6 of verification/new-checks-0.16c: one mini boson star, moving at speed 0.1 obliquely to the grid, for t = 384 (38.4 lengths).
+# Three grids of the same size (finest spacing 0.4, 0.3 and 0.24); this one: 0.24. The two finest boxes follow the star.
+format = 3
+[grid]
+spacing = 3.84
+points = 101
+levels = 5
+[grid.chains]
+from = 3
+[initial_data]
+kind = "boson_star"
+potential = "mini"
+[[initial_data.star]]
+central_amplitude = 0.05
+position = [-16.0, -12.0, 0.0]
+velocity = [0.08, 0.06, 0.0]
+[gauge]
+eta = 0.7
+[evolution]
+t_end = 384.0
+dissipation = 0.1
+[evolution.damping]
+kappa1 = 0.1
+[device]
+kind = "gpu"
+[[observe]]
+kind = "noether"
+every = 4.8
+[[observe]]
+kind = "track"
+every = 4.8
+[[observe]]
+kind = "constraints"
+every = 4.8

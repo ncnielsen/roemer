@@ -1,0 +1,25 @@
+met      3a A = 0.01, rho = 1: runs to 100
+reported 3 A = 0.01, rho = 1: error of g_xx 0.853 % of the wave; the wave along x: 1.57 %
+met      3a A = 0.01, rho = 2: runs to 100
+reported 3 A = 0.01, rho = 2: error of g_xx 0.05 % of the wave; the wave along x: 0.098 %
+met      3a A = 0.01, rho = 3: runs to 100
+reported 3 A = 0.01, rho = 3: error of g_xx 0.00984 % of the wave; the wave along x: 0.0194 %
+met      3b A = 0.01, g_xx: order 4.01 from rho = 2 to 3
+met      3c A = 0.01, g_xx: error 0.00984 % of the wave at rho = 3
+met      3b A = 0.01, g_xy: order 4.01 from rho = 2 to 3
+met      3c A = 0.01, g_xy: error 0.0192 % of the wave at rho = 3
+met      3b A = 0.01, g_yy: order 4.01 from rho = 2 to 3
+met      3c A = 0.01, g_yy: error 0.00984 % of the wave at rho = 3
+met      3a A = 0.1, rho = 1: runs to 100
+reported 3 A = 0.1, rho = 1: error of g_xx 141 % of the wave; the wave along x: 8.39 %
+met      3a A = 0.1, rho = 2: runs to 100
+reported 3 A = 0.1, rho = 2: error of g_xx 14.1 % of the wave; the wave along x: 0.623 %
+met      3a A = 0.1, rho = 3: runs to 100
+reported 3 A = 0.1, rho = 3: error of g_xx 2.81 % of the wave; the wave along x: 0.126 %
+met      3b A = 0.1, g_xx: order 3.97 from rho = 2 to 3
+MISSED   3c A = 0.1, g_xx: error 2.81 % of the wave at rho = 3
+met      3b A = 0.1, g_xy: order 3.97 from rho = 2 to 3
+MISSED   3c A = 0.1, g_xy: error 2.81 % of the wave at rho = 3
+met      3b A = 0.1, g_yy: order 3.97 from rho = 2 to 3
+MISSED   3c A = 0.1, g_yy: error 2.81 % of the wave at rho = 3
+check 3: failed

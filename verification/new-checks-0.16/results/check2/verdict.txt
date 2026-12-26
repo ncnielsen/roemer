@@ -1,0 +1,9 @@
+met      2 mpa1, greatest mass: 2.4564, paper 2.4571 (-0.027 %)
+met      2 mpa1, radius at 1.4: 12.4335, paper 12.4406 (-0.057 %)
+met      2 h4, greatest mass: 2.0139, paper 2.0147 (-0.044 %)
+met      2 h4, radius at 1.4: 13.9512, paper 13.9586 (-0.053 %)
+met      2 eng, greatest mass: 2.2380, paper 2.2389 (-0.037 %)
+met      2 eng, radius at 1.4: 11.9691, paper 11.9758 (-0.056 %)
+met      2 ms1, greatest mass: 2.7528, paper 2.7521 (+0.026 %)
+met      2 ms1, radius at 1.4: 14.9253, paper 14.9270 (-0.011 %)
+check 2: passed

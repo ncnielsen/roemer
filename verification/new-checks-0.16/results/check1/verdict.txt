@@ -1,0 +1,6 @@
+reported 1 r = 10: peak 20.00, frequency 0.3752 (+0.41 %), damping 0.0875 (-1.66 %)
+reported 1 r = 15: peak 32.50, frequency 0.3756 (+0.51 %), damping 0.0847 (-4.78 %)
+met      1 r = 20: peak 38.50, frequency 0.3721 (-0.42 %), damping 0.0846 (-4.92 %)
+met      1 r = 25: peak 44.00, frequency 0.3726 (-0.31 %), damping 0.0919 (+3.21 %)
+met      1 r = 30: peak 49.00, frequency 0.3723 (-0.39 %), damping 0.0843 (-5.32 %)
+check 1: passed

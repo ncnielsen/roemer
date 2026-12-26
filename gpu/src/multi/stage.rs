@@ -117,7 +117,7 @@ impl Launch<'_> {
 /// `nf` fields of a cube of `n` points per side to time stages with: flat space and a shift, with a small wave in every field. Where a
 /// field is constant its derivatives are exactly 0, and dividing a 0 takes a card longer than dividing any other number (a routine of
 /// its own); without a shift the kernels skip the advection. Neither happens in a run.
-fn waves(nf: usize, n: usize) -> Vec<f64> {
+pub(super) fn waves(nf: usize, n: usize) -> Vec<f64> {
     // (every point of flat space is the same)
     let flat = Z4cGrid::new(2 * HALO + 1, 0.1, Z4cBoundary::Sommerfeld);
     let (fields, npts) = (flat.raw().len() / flat.n().pow(3), n.pow(3));
@@ -172,7 +172,7 @@ impl Sample {
 
     fn with(card: &Card, nf: usize, n: usize, halo: usize) -> Result<Self, String> {
         let (stored, points) = (Brick { lo: [0; 3], hi: [n; 3] }, Brick { lo: [halo; 3], hi: [n - halo; 3] });
-        let bx = BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 };
+        let bx = BoxAt { join: Default::default(), n, h: 0.1, origin: [0.0; 3], parent: 0 };
         let (state, npts) = (waves(nf, n), n.pow(3));
         let (what, whole) = ("the timing of the cards", halo == 0);
         let w = if whole { card.numbers(&vec![0.5; npts], what)? } else { card.zeros(1, what)? };

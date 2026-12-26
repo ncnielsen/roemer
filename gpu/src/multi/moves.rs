@@ -127,7 +127,7 @@ impl BlockedTree {
             let (card, n) = (&self.cards[b.spot.card], plan.boxes[b.spot.bx].n as i32);
             let (m, nf, geometry) = (from.points as i32, self.nf as i32, [place(&b.spot.stored), place(&from.patch)]);
             let mut moved = self.work[b.spot.card].stage_mut(0, b, self.nf);
-            let mut k = card.gpu.stream.launch_builder(&card.new_layer);
+            let mut k = card.gpu.stream.launch_builder(card.new_layer.of(from.join));
             k.arg(&mut moved).arg(patch).arg(&from.at).arg(&from.base).arg(&from.weights).arg(&m).arg(&nf).arg(&n);
             for v in geometry.iter().flatten() {
                 k.arg(v);

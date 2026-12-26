@@ -146,3 +146,36 @@ fn a_magnetised_run_file_with_m1() {
 fn the_uneven_work_of_stars_with_neutrinos() {
     work::count_with_neutrinos();
 }
+
+/// One card, as a run on several takes it, then two, three and four: the chosen cuts, and small blocks.
+fn on_one_to_four(cases: impl IntoIterator<Item = Case>) {
+    for c in cases {
+        for k in crate::multi::tests::one_to_four() {
+            c.matches(k, about(None, 0), "the chosen cuts");
+            c.matches(k, about(Some(8), 2), "blocks of about 8, scattered");
+        }
+    }
+}
+
+/// W2 of `benchmarks/runs/several_cards/PLAN.md`.
+#[test]
+#[ignore = "for a computer with four cards; in emulation some minutes"]
+fn stars_on_a_tree_on_one_to_four_cards() {
+    on_one_to_four([refined(Prolongation::Mc, false, 2), two_boxes(2), boxes_that_merge(), with_table(Prolongation::Mc)]);
+}
+
+/// W3.
+#[test]
+#[ignore = "for a computer with four cards; in emulation some minutes"]
+fn magnetised_stars_on_one_to_four_cards() {
+    on_one_to_four([magnetised_star(2), magnetised_boxes_that_merge(), magnetised_table_star()]);
+}
+
+/// W4.
+#[test]
+#[ignore = "for a computer with four cards; in emulation some minutes"]
+fn stars_with_neutrinos_on_one_to_four_cards() {
+    let warm = M1 { initial: Initial::Equilibrium, ..Default::default() };
+    on_one_to_four([leaking(two_hot_boxes(), false, 2, 2), radiating(two_hot_boxes(), false, warm, 2), radiating_boxes_that_merge()]);
+    on_one_to_four([Case::new("magnetised hot star with M1", 0.175, 2, || hot_magnetised(true))]);
+}

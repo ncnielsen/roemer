@@ -53,9 +53,10 @@ fn resumed(name: &str) {
     let c = the_case(name);
     let dir = scratch(&format!("gpu_{name}_fixture"));
     let d = resume_fixture(&c, &dir, &gpu_options(), true);
-    let (output, _, result) = recorded(name);
+    let digests = digests_of_fixture(name);
+    let (output, _, result) = recorded(&digests);
     assert_eq!(d.result, result, "{name}: the GPU run resumed from the processor's fixture ended differently");
-    assert_eq!(d.output, output, "{name}: the GPU run resumed from the processor's fixture differs from the straight run");
+    assert_eq!(d.output, output, "{name}: the GPU run resumed from the processor's fixture differs from {digests}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

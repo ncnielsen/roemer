@@ -1,0 +1,8 @@
+reported run near-default: completed to t = 400.125; last output at t = 400.125M; commit 5e306c5ffeaf
+reported run near-plain: completed to t = 400.125; last output at t = 400.125M; commit 5e306c5ffeaf
+reported lapse at r = 40M: change 1.587e-02 with the default, 9.584e-05 with plain Sommerfeld; counts for plain
+reported lapse where R = 2M: change 7.386e-03 with the default, 3.835e-04 with plain Sommerfeld; counts for plain
+reported K where R = 2M: change 5.384e-04 with the default, 1.364e-04 with plain Sommerfeld; counts for plain
+reported coordinate radius of R = 2M: change 1.881e-02 with the default, 7.169e-03 with plain Sommerfeld; counts for plain
+reported largest |gt_xx - exact| from the horizon to 40M: change 5.138e-03 with the default, 4.563e-03 with plain Sommerfeld; does not count
+reported the two edges: plain Sommerfeld is better for one hole

@@ -398,7 +398,7 @@ t = 1000 with the spacetime evolving alongside the fluid:
 format = 3
 [grid]
 spacing = 0.5
-points = 49            # the box must hold 1.2 times the star's isotropic radius
+points = 49            # the box must hold 1.2 times the star's isotropic radius; farther out is better (below)
 [initial_data]
 kind = "tov"
 k = 100.0
@@ -419,6 +419,11 @@ every = 10.0
 
 `roemer check` describes the file, and `roemer run` writes the series into one HDF5 file and checkpoints
 as for every run (a resumed star run is computationally equivalent to an uninterrupted one).
+
+**Keep the outer edge well away from the star.** This small box is quick to run, but its edge makes the star drift once a
+signal from there has reached it: with the edge at 2.6 times the star's radius the central density changed by 0.4 to 2 %
+within t = 50 ([numbers](validation.md#star-near-the-edge)). Compare with a larger box, or put the star on
+[refined grids](#stars-on-refined-grids).
 
 The star itself is the solution of the Tolman–Oppenheimer–Volkoff equations, integrated from the centre and
 transformed to isotropic coordinates (`fluid3d::Tov`). For the standard test star (K = 100, Γ = 2,
@@ -584,7 +589,7 @@ something replaces the conserved variables. Each such thing is a term of its bud
 | covered-cell reset | `covered` | a failed recovery under a finer box (above) | none on the composite grid (the restriction replaces the cell) |
 | strong-field reset | `strong_field` | a failed recovery where √γ > 30 or within 1.2 horizon radii | the cell's D replaced by the atmosphere's |
 | excision | `excised` | inside the horizon where α < `excision_lapse`, or a failed recovery there | the matter falling in |
-| τ ≤ 0 | `tau_nonpositive` | a cell with τ ≤ 0 above the floor's threshold, taken as atmosphere at any density | the cell's D |
+| τ too low | `tau_nonpositive` | a cell above the floor's threshold with τ at or below the lowest value the equation of state allows, taken as atmosphere at any density. That value is 0, and −s D with a nuclear table, s being its energy shift: bound matter has a negative specific energy, and cold matter at rest a negative τ | the cell's D |
 | failure below `reset_below` | `reset_below` | a failed recovery with D below `reset_below` | the cell's D; none with `failed_recovery = "keep_density"` (D kept, S and τ recomputed) |
 | cold recovery | `cold` | a failed recovery with D below `cold_below`: D and S kept, a cold pressure | none (the pressure changes) |
 | cold recovery, α < 0.2 | `cold_collapsed` | the same at any density where the lapse is below 0.2 | none |
@@ -658,7 +663,7 @@ The three runs agree on the stars: the maximum density matches to four digits at
 60, 100, 200, 300), and the constraint norms match to 0.2 %. None became unstable. The two variants that keep D
 remove 20 to 600 times less rest mass through interventions. What they keep partly reaches the outer boundary
 later, so the outflow grows by about 30 %. The cold recovery changes only the primitives. Its cells keep their
-too-small τ, so some of them later meet τ ≤ 0 and are reset there. `keep_density` raises τ to the cold value,
+too-small τ, so some of them later meet the lowest τ allowed and are reset there. `keep_density` raises τ to the cold value,
 which leaves almost nothing for those resets. The same cell is corrected again in many steps: at ε = 10⁻⁶ the Newton
 recovery of the corrected state is at its round-off. That is why there are more corrections than resets. `keep_density` is the default (above). The
 merger benchmark's coarse run with it lost 275 times less rest mass to the merger
@@ -848,7 +853,8 @@ magnetic field, neutrinos, excision and the rest-mass budget, and a checkpoint r
   table, which another code evolves. `roemer` says so by name.
 - A failed recovery is reported in the same cell as on one card. The failure snapshot is the same too unless the box that fails has a
   sibling that one card would have stepped before it: then the snapshot shows a somewhat later state.
-- So far this is tested with emulated cards only; its speed on real ones has not been measured.
+- Tested on up to four NVIDIA A100 cards in one computer: no value differs from one card's, and a pair of stars ran 3.10 times as fast on
+  four cards as on one. One comparison, neutrino transport with a magnetic field on four cards, has not been completed.
 
 These are the GPU's checks (`fluid_tree` tests of the GPU crate), each comparing every value with the processor:
 

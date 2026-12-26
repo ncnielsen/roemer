@@ -1,0 +1,14 @@
+reported 4a run A: runs to 100M
+reported 4b run A: largest error of the density 0.00291 at r = 2.00M, paper 9.7e-05
+reported 4 run A: largest error of the field 0, cells reset 0
+met      4a run C: runs to 100M
+met      4b run C: largest error of the density 0.0371 at r = 2.00M, paper 0.0742
+reported 4 run C: largest error of the field 0.00699, cells reset 67
+met      4a run D: runs to 100M
+met      4b run D: largest error of the density 0.0165 at r = 2.01M, paper 0.0392
+reported 4 run D: largest error of the field 0.00349, cells reset 0
+met      4a run F: runs to 100M
+met      4b run F: largest error of the density 0.0134 at r = 2.00M, paper 0.0221
+reported 4 run F: largest error of the field 0.00683, cells reset 0
+met      4c order from run C to D: 2.00
+check 4: passed

@@ -1,0 +1,29 @@
+# Check 7, run "high" once more: the end of the run is the only difference from trumpet_high.toml (../PLAN.md, 7, "The run high is repeated").
+# Check 7 of ../PLAN.md: a hole without spin in the moving-puncture gauge until it is stationary, on the grid of the paper's run "high"
+# (Hannam et al. 2008, arXiv:0804.0628, Sec. IV A): eight boxes, outer boundary at 192M, finest spacing M/42.67.
+format = 3
+[grid]
+spacing = 3.0
+points = 129
+levels = 8
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.01171875, 0.01171875, 0.01171875]   # half a finest cell off the grid's points
+[gauge]
+initial = "pre-collapsed"
+eta = 1.0                # 2 is refused with so large a coarsest spacing; the final slice does not depend on it
+[evolution]
+t_end = 100.5               # 134 steps of 0.75M: the run and its last fields reach 100M (trumpet_high.toml ends at 99.75M, its fields at 90M)
+[device]
+kind = "gpu"
+[[observe]]
+kind = "track"
+every = 0.5
+[[observe]]
+kind = "fields"
+every = 10.0
+levels = [8]
+plane = "xy"
+fields = ["alpha", "chi", "K", "gt_xx", "gt_xy", "gt_xz", "gt_yy", "gt_yz", "gt_zz"]

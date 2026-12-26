@@ -1,0 +1,31 @@
+format = 3
+[grid]
+spacing = 0.75
+points = 49
+levels = 6
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 1.0
+position = [0.01171875, 0.01171875, 0.01171875]
+[gauge]
+initial = "pre-collapsed"
+[evolution]
+t_end = 0.1875
+[device]
+kind = "cpu"
+[[observe]]
+kind = "horizon"
+every = 0.1875
+level = 3
+r0 = 0.6
+[[observe]]
+kind = "horizon"
+every = 0.1875
+level = 4
+r0 = 0.6
+[[observe]]
+kind = "horizon"
+every = 0.1875
+level = 5
+r0 = 0.6

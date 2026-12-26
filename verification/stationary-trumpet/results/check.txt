@@ -1,0 +1,106 @@
+reported run low: completed to t = 51; last output at t = 51M; commit 5e306c5ffeaf
+reported run low, t = 0M: largest error of gt_xx 0.00000 % at r = 3.96M; from r = 0.5M 0.00000 % at 3.96M
+reported run low, t = 0M: R = 2M at r = 1.1296110M (+0.00000 %), lapse there 0.3761795 (-1.69e-13), K 0.0668110 (+5.95e-14)
+reported run low, t = 0M, from the horizon to 100M: largest change of the lapse 3.01e-13, of K 1.00e-13/M, of chi 0.00000 %
+reported run low, t = 0M, from r = 0.5M to 100M: largest change of the lapse 3.01e-13, of K 1.49e-13/M, of chi 0.00000 %
+reported run low, t = 10.5M: largest error of gt_xx 0.00190 % at r = 12.73M; from r = 0.5M 0.00341 % at 0.54M
+reported run low, t = 10.5M: R = 2M at r = 1.1296103M (-0.00006 %), lapse there 0.3761819 (+2.45e-06), K 0.0667865 (-2.45e-05)
+reported run low, t = 10.5M, from the horizon to 100M: largest change of the lapse 2.82e-06, of K 8.13e-05/M, of chi 0.00112 %
+reported run low, t = 10.5M, from r = 0.5M to 100M: largest change of the lapse 2.82e-06, of K 1.27e-04/M, of chi 0.00183 %
+reported run low, t = 21M: largest error of gt_xx 0.00365 % at r = 1.52M; from r = 0.5M 0.00419 % at 0.54M
+reported run low, t = 21M: R = 2M at r = 1.1296005M (-0.00092 %), lapse there 0.3761839 (+4.37e-06), K 0.0667234 (-8.76e-05)
+reported run low, t = 21M, from the horizon to 100M: largest change of the lapse 7.74e-06, of K 1.06e-04/M, of chi 0.00130 %
+reported run low, t = 21M, from r = 0.5M to 100M: largest change of the lapse 7.74e-06, of K 1.82e-04/M, of chi 0.00323 %
+reported run low, t = 30M: largest error of gt_xx 0.00259 % at r = 6.40M; from r = 0.5M 0.00598 % at 0.54M
+reported run low, t = 30M: R = 2M at r = 1.1296206M (+0.00085 %), lapse there 0.3761913 (+1.18e-05), K 0.0667769 (-3.40e-05)
+reported run low, t = 30M, from the horizon to 100M: largest change of the lapse 1.14e-05, of K 7.31e-05/M, of chi 0.00232 %
+reported run low, t = 30M, from r = 0.5M to 100M: largest change of the lapse 1.14e-05, of K 7.31e-05/M, of chi 0.00463 %
+reported run low, t = 40.5M: largest error of gt_xx 0.00349 % at r = 7.52M; from r = 0.5M 0.00515 % at 0.54M
+reported run low, t = 40.5M: R = 2M at r = 1.1296221M (+0.00098 %), lapse there 0.3761909 (+1.14e-05), K 0.0668385 (+2.75e-05)
+reported run low, t = 40.5M, from the horizon to 100M: largest change of the lapse 1.20e-05, of K 5.25e-05/M, of chi 0.00345 %
+reported run low, t = 40.5M, from r = 0.5M to 100M: largest change of the lapse 1.20e-05, of K 7.22e-05/M, of chi 0.00514 %
+reported run low, t = 51M: largest error of gt_xx 0.00266 % at r = 1.15M; from r = 0.5M 0.00538 % at 0.54M
+reported run low, t = 51M: R = 2M at r = 1.1296239M (+0.00114 %), lapse there 0.3761939 (+1.44e-05), K 0.0667837 (-2.72e-05)
+reported run low, t = 51M, from the horizon to 100M: largest change of the lapse 1.42e-05, of K 4.01e-05/M, of chi 0.00368 %
+reported run low, t = 51M, from r = 0.5M to 100M: largest change of the lapse 1.42e-05, of K 5.01e-05/M, of chi 0.00637 %
+reported run medium: completed to t = 50; last output at t = 50M; commit 5e306c5ffeaf
+reported run medium, t = 0M: largest error of gt_xx 0.00000 % at r = 4.14M; from r = 0.5M 0.00000 % at 4.14M
+reported run medium, t = 0M: R = 2M at r = 1.1296110M (+0.00000 %), lapse there 0.3761795 (-1.98e-13), K 0.0668110 (+6.99e-14)
+reported run medium, t = 0M, from the horizon to 100M: largest change of the lapse 3.01e-13, of K 1.01e-13/M, of chi 0.00000 %
+reported run medium, t = 0M, from r = 0.5M to 100M: largest change of the lapse 3.01e-13, of K 1.40e-13/M, of chi 0.00000 %
+reported run medium, t = 10M: largest error of gt_xx 0.00097 % at r = 12.98M; from r = 0.5M 0.00097 % at 12.98M
+reported run medium, t = 10M: R = 2M at r = 1.1296317M (+0.00183 %), lapse there 0.3761838 (+4.31e-06), K 0.0667772 (-3.38e-05)
+reported run medium, t = 10M, from the horizon to 100M: largest change of the lapse 9.11e-07, of K 1.02e-04/M, of chi 0.00117 %
+reported run medium, t = 10M, from r = 0.5M to 100M: largest change of the lapse 1.05e-06, of K 1.13e-04/M, of chi 0.00121 %
+reported run medium, t = 20M: largest error of gt_xx 0.00200 % at r = 3.11M; from r = 0.5M 0.00200 % at 3.11M
+reported run medium, t = 20M: R = 2M at r = 1.1296066M (-0.00039 %), lapse there 0.3761798 (+2.96e-07), K 0.0669119 (+1.01e-04)
+reported run medium, t = 20M, from the horizon to 100M: largest change of the lapse 1.71e-06, of K 1.23e-04/M, of chi 0.00087 %
+reported run medium, t = 20M, from r = 0.5M to 100M: largest change of the lapse 1.71e-06, of K 1.52e-04/M, of chi 0.00119 %
+reported run medium, t = 30M: largest error of gt_xx 0.00136 % at r = 10.02M; from r = 0.5M 0.00203 % at 0.67M
+reported run medium, t = 30M: R = 2M at r = 1.1296067M (-0.00038 %), lapse there 0.3761810 (+1.53e-06), K 0.0668172 (+6.26e-06)
+reported run medium, t = 30M, from the horizon to 100M: largest change of the lapse 2.81e-06, of K 6.67e-05/M, of chi 0.00069 %
+reported run medium, t = 30M, from r = 0.5M to 100M: largest change of the lapse 2.81e-06, of K 6.67e-05/M, of chi 0.00082 %
+reported run medium, t = 40M: largest error of gt_xx 0.00167 % at r = 10.02M; from r = 0.5M 0.00167 % at 10.02M
+reported run medium, t = 40M: R = 2M at r = 1.1296014M (-0.00085 %), lapse there 0.3761794 (-6.19e-08), K 0.0668176 (+6.70e-06)
+reported run medium, t = 40M, from the horizon to 100M: largest change of the lapse 2.90e-06, of K 5.88e-05/M, of chi 0.00085 %
+reported run medium, t = 40M, from r = 0.5M to 100M: largest change of the lapse 3.08e-06, of K 5.88e-05/M, of chi 0.00146 %
+reported run medium, t = 50M: largest error of gt_xx 0.00171 % at r = 8.27M; from r = 0.5M 0.00171 % at 8.27M
+reported run medium, t = 50M: R = 2M at r = 1.1296107M (-0.00003 %), lapse there 0.3761826 (+3.09e-06), K 0.0668299 (+1.90e-05)
+reported run medium, t = 50M, from the horizon to 100M: largest change of the lapse 4.54e-06, of K 3.93e-05/M, of chi 0.00114 %
+reported run medium, t = 50M, from r = 0.5M to 100M: largest change of the lapse 4.54e-06, of K 6.09e-05/M, of chi 0.00220 %
+reported run high: completed to t = 50.25; last output at t = 50.25M; commit 5e306c5ffeaf
+reported run high, t = 0M: largest error of gt_xx 0.00000 % at r = 3.95M; from r = 0.5M 0.00000 % at 3.95M
+reported run high, t = 0M: R = 2M at r = 1.1296110M (+0.00000 %), lapse there 0.3761795 (-2.00e-15), K 0.0668110 (+7.08e-16)
+reported run high, t = 0M, from the horizon to 100M: largest change of the lapse 3.02e-13, of K 1.01e-13/M, of chi 0.00000 %
+reported run high, t = 0M, from r = 0.5M to 100M: largest change of the lapse 3.02e-13, of K 1.62e-13/M, of chi 0.00000 %
+reported run high, t = 10.5M: largest error of gt_xx 0.00054 % at r = 12.74M; from r = 0.5M 0.00054 % at 12.74M
+reported run high, t = 10.5M: R = 2M at r = 1.1296118M (+0.00007 %), lapse there 0.3761787 (-8.07e-07), K 0.0667899 (-2.10e-05)
+reported run high, t = 10.5M, from the horizon to 100M: largest change of the lapse 1.05e-06, of K 9.17e-05/M, of chi 0.00079 %
+reported run high, t = 10.5M, from r = 0.5M to 100M: largest change of the lapse 1.10e-06, of K 9.17e-05/M, of chi 0.00079 %
+reported run high, t = 20.25M: largest error of gt_xx 0.00135 % at r = 5.52M; from r = 0.5M 0.00135 % at 5.52M
+reported run high, t = 20.25M: R = 2M at r = 1.1296161M (+0.00045 %), lapse there 0.3761813 (+1.83e-06), K 0.0667650 (-4.59e-05)
+reported run high, t = 20.25M, from the horizon to 100M: largest change of the lapse 6.98e-07, of K 1.11e-04/M, of chi 0.00055 %
+reported run high, t = 20.25M, from r = 0.5M to 100M: largest change of the lapse 6.98e-07, of K 1.34e-04/M, of chi 0.00061 %
+reported run high, t = 30M: largest error of gt_xx 0.00123 % at r = 4.89M; from r = 0.5M 0.00123 % at 4.89M
+reported run high, t = 30M: R = 2M at r = 1.1296113M (+0.00003 %), lapse there 0.3761806 (+1.15e-06), K 0.0668288 (+1.78e-05)
+reported run high, t = 30M, from the horizon to 100M: largest change of the lapse 1.47e-06, of K 6.72e-05/M, of chi 0.00036 %
+reported run high, t = 30M, from r = 0.5M to 100M: largest change of the lapse 1.47e-06, of K 6.72e-05/M, of chi 0.00036 %
+reported run high, t = 40.5M: largest error of gt_xx 0.00118 % at r = 4.14M; from r = 0.5M 0.00118 % at 4.14M
+reported run high, t = 40.5M: R = 2M at r = 1.1296073M (-0.00033 %), lapse there 0.3761796 (+6.58e-08), K 0.0668666 (+5.56e-05)
+reported run high, t = 40.5M, from the horizon to 100M: largest change of the lapse 1.34e-06, of K 5.41e-05/M, of chi 0.00051 %
+reported run high, t = 40.5M, from r = 0.5M to 100M: largest change of the lapse 1.34e-06, of K 6.20e-05/M, of chi 0.00051 %
+reported run high, t = 50.25M: largest error of gt_xx 0.00115 % at r = 9.36M; from r = 0.5M 0.00115 % at 9.36M
+reported run high, t = 50.25M: R = 2M at r = 1.1296128M (+0.00016 %), lapse there 0.3761813 (+1.82e-06), K 0.0668082 (-2.71e-06)
+reported run high, t = 50.25M, from the horizon to 100M: largest change of the lapse 1.74e-06, of K 2.93e-05/M, of chi 0.00032 %
+reported run high, t = 50.25M, from r = 0.5M to 100M: largest change of the lapse 1.74e-06, of K 5.57e-05/M, of chi 0.00070 %
+reported run coarse: completed to t = 51; last output at t = 51M; commit 5e306c5ffeaf
+reported run coarse, t = 0M: largest error of gt_xx 0.00000 % at r = 4.17M; from r = 0.5M 0.00000 % at 4.17M
+reported run coarse, t = 0M: R = 2M at r = 1.1296110M (+0.00000 %), lapse there 0.3761795 (-1.46e-13), K 0.0668110 (+5.17e-14)
+reported run coarse, t = 0M, from the horizon to 100M: largest change of the lapse 3.01e-13, of K 9.88e-14/M, of chi 0.00000 %
+reported run coarse, t = 0M, from r = 0.5M to 100M: largest change of the lapse 3.01e-13, of K 1.40e-13/M, of chi 0.00000 %
+reported run coarse, t = 10.5M: largest error of gt_xx 0.00560 % at r = 1.17M; from r = 0.5M 0.04731 % at 0.52M
+reported run coarse, t = 10.5M: R = 2M at r = 1.1296616M (+0.00448 %), lapse there 0.3762056 (+2.61e-05), K 0.0668040 (-6.95e-06)
+reported run coarse, t = 10.5M, from the horizon to 100M: largest change of the lapse 1.29e-05, of K 8.01e-05/M, of chi 0.00122 %
+reported run coarse, t = 10.5M, from r = 0.5M to 100M: largest change of the lapse 4.93e-05, of K 2.52e-04/M, of chi 0.01254 %
+reported run coarse, t = 21M: largest error of gt_xx 0.00731 % at r = 1.17M; from r = 0.5M 0.04888 % at 0.52M
+reported run coarse, t = 21M: R = 2M at r = 1.1297384M (+0.01128 %), lapse there 0.3762391 (+5.96e-05), K 0.0667869 (-2.41e-05)
+reported run coarse, t = 21M, from the horizon to 100M: largest change of the lapse 2.72e-05, of K 6.86e-05/M, of chi 0.00712 %
+reported run coarse, t = 21M, from r = 0.5M to 100M: largest change of the lapse 5.96e-05, of K 3.15e-04/M, of chi 0.02206 %
+reported run coarse, t = 30M: largest error of gt_xx 0.00775 % at r = 1.17M; from r = 0.5M 0.04989 % at 0.52M
+reported run coarse, t = 30M: R = 2M at r = 1.1298693M (+0.02287 %), lapse there 0.3762915 (+1.12e-04), K 0.0668191 (+8.17e-06)
+reported run coarse, t = 30M, from the horizon to 100M: largest change of the lapse 4.74e-05, of K 7.62e-05/M, of chi 0.01577 %
+reported run coarse, t = 30M, from r = 0.5M to 100M: largest change of the lapse 7.03e-05, of K 2.13e-04/M, of chi 0.03368 %
+reported run coarse, t = 40.5M: largest error of gt_xx 0.00704 % at r = 1.17M; from r = 0.5M 0.04930 % at 0.52M
+reported run coarse, t = 40.5M: R = 2M at r = 1.1299829M (+0.03292 %), lapse there 0.3763404 (+1.61e-04), K 0.0668478 (+3.68e-05)
+reported run coarse, t = 40.5M, from the horizon to 100M: largest change of the lapse 6.87e-05, of K 6.45e-05/M, of chi 0.02442 %
+reported run coarse, t = 40.5M, from r = 0.5M to 100M: largest change of the lapse 8.59e-05, of K 2.39e-04/M, of chi 0.04502 %
+reported run coarse, t = 51M: largest error of gt_xx 0.00850 % at r = 1.17M; from r = 0.5M 0.04953 % at 0.52M
+reported run coarse, t = 51M: R = 2M at r = 1.1300856M (+0.04202 %), lapse there 0.3763924 (+2.13e-04), K 0.0667890 (-2.20e-05)
+reported run coarse, t = 51M, from the horizon to 100M: largest change of the lapse 9.65e-05, of K 3.84e-05/M, of chi 0.03179 %
+reported run coarse, t = 51M, from r = 0.5M to 100M: largest change of the lapse 1.04e-04, of K 2.34e-04/M, of chi 0.05699 %
+met      a: run low: largest |gt_xx - exact| on the axis from the horizon to 100M: 0.00266 %, allowed 0.12 %
+reported order from low to medium: 1.09
+reported order from medium to high: 1.39
+reported order from coarse to low: 1.67
+MISSED   b: order from low to high: 1.21, wanted 3
+check: failed

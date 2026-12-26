@@ -1,0 +1,21 @@
+reported 7 run low, t = 60.0: throat 1.30953 (-0.220 %), lapse 0.376181 (+0.001 %), K 0.066774 (-0.055 %)
+reported 7 run low, t = 70.5: throat 1.30984 (-0.196 %), lapse 0.376241 (+0.016 %), K 0.066786 (-0.037 %)
+reported 7 run low, t = 81.0: throat 1.30993 (-0.189 %), lapse 0.376290 (+0.029 %), K 0.066872 (+0.091 %)
+reported 7 run low, t = 90.0: throat 1.30990 (-0.191 %), lapse 0.376270 (+0.024 %), K 0.066839 (+0.041 %)
+reported 7 run low, t = 100.5: throat 1.30975 (-0.202 %), lapse 0.376203 (+0.006 %), K 0.066824 (+0.019 %)
+reported 7 run medium, t = 60.0: throat 1.31056 (-0.141 %), lapse 0.376150 (-0.008 %), K 0.066787 (-0.035 %)
+reported 7 run medium, t = 70.0: throat 1.31055 (-0.142 %), lapse 0.376175 (-0.001 %), K 0.066802 (-0.013 %)
+reported 7 run medium, t = 80.0: throat 1.31056 (-0.141 %), lapse 0.376183 (+0.001 %), K 0.066801 (-0.015 %)
+reported 7 run medium, t = 90.0: throat 1.31054 (-0.143 %), lapse 0.376188 (+0.002 %), K 0.066796 (-0.023 %)
+reported 7 run medium, t = 100.0: throat 1.31054 (-0.143 %), lapse 0.376175 (-0.001 %), K 0.066798 (-0.019 %)
+reported 7 run high, t = 60.0: throat 1.31068 (-0.132 %), lapse 0.376143 (-0.009 %), K 0.066789 (-0.033 %)
+reported 7 run high, t = 70.5: throat 1.31067 (-0.133 %), lapse 0.376167 (-0.003 %), K 0.066803 (-0.012 %)
+reported 7 run high, t = 80.2: throat 1.31068 (-0.132 %), lapse 0.376169 (-0.003 %), K 0.066799 (-0.018 %)
+reported 7 run high, t = 90.0: throat 1.31067 (-0.132 %), lapse 0.376175 (-0.001 %), K 0.066803 (-0.012 %)
+reported 7 run high, t = 100.5: throat 1.31068 (-0.132 %), lapse 0.376179 (-0.000 %), K 0.066805 (-0.009 %)
+met      7a throat: 0.132 % off in run high at the end, allowed 1.0 %
+met      7a lapse: 0.000 % off in run high at the end, allowed 0.2 %
+met      7a K: 0.009 % off in run high at the end, allowed 1.0 %
+met      7b lapse: order 6.58 from run low to high, already below a tenth of the tolerance
+met      7b K: order 1.08 from run low to high, already below a tenth of the tolerance
+check 7: passed

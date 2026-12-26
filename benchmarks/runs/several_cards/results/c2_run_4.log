@@ -1,0 +1,22 @@
+c2_horizon: evolving on the GPU
+c2_horizon: 4 cards (0: NVIDIA A100-SXM4-80GB, 1: NVIDIA A100-SXM4-80GB, 2: NVIDIA A100-SXM4-80GB, 3: NVIDIA A100-SXM4-80GB); blocks (on each card): level 1 4 (1 + 1 + 1 + 1), level 2 4 (1 + 1 + 1 + 1), level 3 4 (1 + 1 + 1 + 1), level 4 4 (1 + 1 + 1 + 1), level 5 4 (1 + 1 + 1 + 1), level 6 4 (1 + 1 + 1 + 1), level 7 4 (1 + 1 + 1 + 1), level 8 4 (1 + 1 + 1 + 1), level 9 4 (1 + 1 + 1 + 1)
+c2_horizon: card 0 (NVIDIA A100-SXM4-80GB): 84.1 GB free, 77.9 µs per launch, 7.5 ns per point and stage, 1.2 ns per border point copied, 3.7 ns per band point, 13.4 ns more per point at the outer boundary (measured)
+c2_horizon: card 1 (NVIDIA A100-SXM4-80GB): 84.1 GB free, 77.7 µs per launch, 7.5 ns per point and stage, 1.2 ns per border point copied, 3.7 ns per band point, 13.4 ns more per point at the outer boundary (measured)
+c2_horizon: card 2 (NVIDIA A100-SXM4-80GB): 84.1 GB free, 77.3 µs per launch, 7.5 ns per point and stage, 1.2 ns per border point copied, 3.7 ns per band point, 13.5 ns more per point at the outer boundary (measured)
+c2_horizon: card 3 (NVIDIA A100-SXM4-80GB): 84.1 GB free, 78.5 µs per launch, 7.5 ns per point and stage, 1.2 ns per border point copied, 3.7 ns per band point, 13.5 ns more per point at the outer boundary (measured)
+c2_horizon: between cards 0 and 1: 44.3 µs delay, 10.4 GB/s each way (measured)
+c2_horizon: between cards 0 and 2: 41.0 µs delay, 11.3 GB/s each way (measured)
+c2_horizon: between cards 0 and 3: 38.2 µs delay, 11.0 GB/s each way (measured)
+c2_horizon: between cards 1 and 2: 37.8 µs delay, 11.1 GB/s each way (measured)
+c2_horizon: between cards 1 and 3: 38.2 µs delay, 10.9 GB/s each way (measured)
+c2_horizon: between cards 2 and 3: 37.0 µs delay, 8.0 GB/s each way (measured)
+c2_horizon: the computer with the run: 2057 GB of processor memory free, 128 cores, 64 threads (measured)
+c2_horizon: warning: the timings of the copies between cards 0 and 1 scatter: the middle one took 1.38 times the smallest, which is used
+c2_horizon: a step of the coarsest level: 98.730 s predicted (computing 96 %, bands 3 %, copies on a card 1 %, waiting for other cards 0 %); such predictions were checked in vacuum only: on single cards within 13 % of the measured steps, on two computers up to 26 % too short
+c2_horizon: most of the time by level: 1 computing, 2 computing, 3 computing, 4 computing, 5 computing, 6 computing, 7 computing, 8 computing, 9 computing
+c2_horizon: limited by GPU speed
+c2_horizon: memory nearest its end: card 3 (NVIDIA A100-SXM4-80GB): 16.32 GB of 84.08 GB free
+c2_horizon: t = 0: warning: chi is below 1e-6 at 352 of 108951785 grid points (smallest 2.040e-9), and the evolution uses 1e-6 there; this is meant for the points next to a black hole's puncture, elsewhere the run no longer solves the equations; counted in the output's attribute chi_floor
+c2_horizon: t = 0.000 / 0.5 (2 s)
+c2_horizon: time per phase: evolution: 219.2 s (83.9%); download: 30.2 s (11.5%); observer horizon: 1.1 s (0.4%); tracking and moving boxes: 0.0 s (0.0%); other: 10.8 s (4.1%)
+== c2_horizon: completed in 261 s, /root/out/runs/c2_run_4/c2_horizon.h5

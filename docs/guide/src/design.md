@@ -39,7 +39,7 @@ In brief, these are the methods the evolution is built from:
     rebuilt from an error criterion, on the processor and the GPU.
 - **Time:** the method of lines with classical RK4, or the low-storage 5-stage 4th-order scheme
   of Carpenter and Kennedy, which halves the memory.
-- **Boundaries:** periodic, or a Sommerfeld radiative condition with the NewRad correction.
+- **Boundaries:** periodic, or a Sommerfeld radiative condition with the NewRad correction, or without it (`[evolution] outer_edge`, [Run files](run-files.md)).
 - **Initial data:** the elliptic equations (Bowen–York punctures, conformally flat matter data) are
   solved with the same 4th-order Laplacian by conjugate gradients preconditioned with one multigrid
   V-cycle of the 2nd-order Laplacian, which works on any grid size; it stops at the same residual as

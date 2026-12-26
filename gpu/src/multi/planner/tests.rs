@@ -18,7 +18,7 @@ fn boxes(common: (usize, usize), finer: (usize, &[usize]), h0: f64) -> Vec<Vec<B
     let level = |l: usize| {
         let n = if l < common.0 { &[common.1][..] } else { finer.1 };
         let x = |i: usize| if n.len() == 1 { 0.0 } else { [-4.0, 4.0][i] };
-        n.iter().enumerate().map(|(i, &n)| BoxAt { n, h: h0 / (1 << l) as f64, origin: [x(i), 0.0, 0.0], parent: if l > common.0 { i } else { 0 } }).collect()
+        n.iter().enumerate().map(|(i, &n)| BoxAt { join: Default::default(), n, h: h0 / (1 << l) as f64, origin: [x(i), 0.0, 0.0], parent: if l > common.0 { i } else { 0 } }).collect()
     };
     (0..common.0 + finer.0).map(level).collect()
 }
@@ -59,7 +59,7 @@ fn recorded_steps_are_predicted_from_single_blocks() {
     let card = |whole: f64| {
         let small = ([6.0, single.iter().map(|s| s.0).sum()], one(single.iter().map(|s| s.1).sum()));
         let groups = super::super::outer::groups(&super::super::cuts::Brick { lo: [0; 3], hi: [97; 3] }, 97);
-        measure::CardTimings { large: (large, one(14.61e-9 * large)), small, whole: (groups, one(whole)), border: one(2.2e-9), band: one(1e-9) }.numbers().unwrap()
+        measure::CardTimings { large: (large, one(14.61e-9 * large)), small, whole: Some((groups, one(whole))), border: one(2.2e-9), band: one(1e-9) }.numbers().unwrap()
     };
     let [launch, point, border, _, outer] = card(0.0822 / 4.0);
     let [apart, merged] = r1();
@@ -335,7 +335,7 @@ fn no_constant_of_a_card_in_the_sources() {
 fn numbers_from_timings() {
     let (launch, point, more) = (5e-5, 2e-8, 3e-8);
     let one = |s: f64| measure::Timings(vec![s]);
-    let card = |large: f64| measure::CardTimings { large: (1e5, one(large)), small: ([3.0, 6e3], one(3.0 * launch + 6e3 * point)), whole: ([5e4, 4e4], one(launch + 5e4 * point + 4e4 * more)), border: one(1e-9), band: one(2e-9) };
+    let card = |large: f64| measure::CardTimings { large: (1e5, one(large)), small: ([3.0, 6e3], one(3.0 * launch + 6e3 * point)), whole: Some(([5e4, 4e4], one(launch + 5e4 * point + 4e4 * more))), border: one(1e-9), band: one(2e-9) };
     let found = card(1e5 * point).numbers().unwrap();
     for (a, b) in found.into_iter().zip([50.0, 20.0, 1.0, 2.0, 30.0]) {
         assert!((a / b - 1.0).abs() < 1e-9, "{found:?}");
@@ -397,7 +397,7 @@ fn disturbed_timings_are_right_or_distrusted() {
                 let mut timings = |t: f64| Timings((0..count).map(|_| t * (1.0 + 0.03 * next()) * if next() < chance { 1.0 + 29.0 * next() } else { 1.0 }).collect());
                 let (large, small) = ((64f64.powi(3), timings(launch + point * 64f64.powi(3))), (few, timings(few[0] * launch + few[1] * point)));
                 let whole = (groups, timings(launch + groups[0] * point + groups[1] * more));
-                let card = CardTimings { large, small, whole, border: timings(border), band: timings(band) };
+                let card = CardTimings { large, small, whole: Some(whole), border: timings(border), band: timings(band) };
                 if card.scatter() > TRUSTED {
                     distrusted += 1;
                     continue;
@@ -496,7 +496,7 @@ fn equal_cards_measured_many_times_both_work() {
     }
     let cards = BlockedTree::ready(open(2).unwrap(), &crate::default_z4c_source(), 0).unwrap();
     let names: Vec<_> = cards.iter().map(|c| (c.number, c.name.clone())).collect();
-    let boxes = [vec![(41, 0.8, 0.0, 0)], vec![(25, 0.4, -5.6, 0), (25, 0.4, 5.6, 0)], vec![(17, 0.2, -5.6, 0), (17, 0.2, 5.6, 1)]].map(|l| l.into_iter().map(|(n, h, x, parent)| BoxAt { n, h, origin: [x, 0.0, 0.0], parent }).collect::<Vec<_>>());
+    let boxes = [vec![(41, 0.8, 0.0, 0)], vec![(25, 0.4, -5.6, 0), (25, 0.4, 5.6, 0)], vec![(17, 0.2, -5.6, 0), (17, 0.2, 5.6, 1)]].map(|l| l.into_iter().map(|(n, h, x, parent)| BoxAt { join: Default::default(), n, h, origin: [x, 0.0, 0.0], parent }).collect::<Vec<_>>());
     let (mut idle, mut warned, mut longest) = (0, 0, 0.0f64);
     for _ in 0..20 {
         let t = Instant::now();
@@ -533,7 +533,7 @@ fn the_real_number_of_fields_counts() {
         let level = |nf| {
             let mut m = Machine::of_saved(22, 2);
             m.fields = nf;
-            let halves = LevelPlan::on_cards(vec![BoxAt { n: 97, h: 0.1, origin: [0.0; 3], parent: 0 }], vec![super::super::cuts::Cuts::in_pieces(97, [2, 1, 1])], |_| vec![0, 1]);
+            let halves = LevelPlan::on_cards(vec![BoxAt { join: Default::default(), n: 97, h: 0.1, origin: [0.0; 3], parent: 0 }], vec![super::super::cuts::Cuts::in_pieces(97, [2, 1, 1])], |_| vec![0, 1]);
             super::super::model::travel(&super::super::model::halos(&halves, 2), &m)[1]
         };
         let expected = 40e-6 + (3 * 97 * 97 * 8 * nf) as f64 / 15e9;
@@ -591,7 +591,7 @@ fn check_counts_the_fields_of_the_run_file() {
     let set = Layer::new("from the run file", Machine::of_saved(22, 2).as_set());
     let m = Machine::complete(32, &[(0, "a".into()), (0, "b".into())], &[set]).unwrap();
     let at = Registry::builtin().box_layouts(&rf).unwrap().swap_remove(0).1;
-    let bytes = plan(&run::boxes_at(&at), &Options::default(), &m, true).unwrap().bytes;
+    let bytes = plan(&run::boxes_at(&at, Default::default()), &Options::default(), &m, true).unwrap().bytes;
     let memory = format!("memory (on each card): {} + {}", size(bytes[0]), size(bytes[1]));
     assert!(lines.iter().any(|l| l.contains("at the start") && l.ends_with(&memory)), "{memory}");
     assert!(lines[0].contains("scaled from 22 to 32 fields"), "{}", lines[0]);
@@ -707,7 +707,7 @@ fn the_planners_marks_on_real_cards() {
                 mark("P-d", off <= 0.1, format!("{who}, {key}: {v:.3?}, at most {:.1} % from the median", 100.0 * off));
             }
             for (name, t) in trees() {
-                let level = |l: &Vec<numerical_relativity::mesh::refinement_tree::Node>| l.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
+                let level = |l: &Vec<numerical_relativity::mesh::refinement_tree::Node>| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect();
                 let boxes: Vec<Vec<BoxAt>> = t.levels.iter().map(level).collect();
                 let times: Vec<f64> = all.iter().map(|m| step_time(&quickest(&boxes, &Options::default(), m), &all[0])).collect();
                 let (low, high) = times.iter().fold((f64::INFINITY, 0.0f64), |a, t| (a.0.min(*t), a.1.max(*t)));

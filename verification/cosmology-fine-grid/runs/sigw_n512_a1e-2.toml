@@ -1,0 +1,34 @@
+# Scalar-induced gravitational waves in full GR (Ning, Zeng, Cai & Wang 2026, arXiv:2612.13329, SM Eq. S17):
+# L = 2π, k⋆ = 20, H₀ = 100, σ = 0.05, final epoch k⋆τ = 40π; N = 512, A_ζ = 1e-2. Judged (../PLAN.md).
+# The observers look rarely: on a rented computer every look at the whole grid costs money.
+format = 3
+[grid]
+points = 512
+spacing = 0.01227184630308513   # L/N: the side L = 2π
+boundary = "periodic"
+[initial_data]
+kind = "curvature_perturbation"
+a_zeta = 1e-2
+sigma = 0.05
+k_star = 20.0
+h0 = 100.0
+seed = 1
+[cosmology]
+mu_l = 4.0
+hubble_courant = 0.01
+[evolution]
+t_end = 6.283185307179586
+courant = 0.25
+dissipation = 0.0
+formulation = "bssn"
+[device]
+kind = "gpu"
+[[observe]]
+kind = "gw_spectrum"
+every = 1.5707963267948966
+[[observe]]
+kind = "flrw"
+every = 0.6283185307179586
+[[observe]]
+kind = "constraints"
+every = 6.283185307179586

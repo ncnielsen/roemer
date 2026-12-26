@@ -158,8 +158,8 @@ before every stage of a step, across the faces of the periodic box too. The resu
 checkpoint resumes on any number of cards or on the processor. `roemer check --gpus 8 FILE` prints the blocks and the memory on each card,
 also on a computer without those cards. For the papers' 512³ it gives 31.1 GB per card on four cards, 21.3 GB on six and 15.8 GB on eight.
 The spectra and averages are computed on the processor, which holds the whole box as well (`roemer check` prints how much: about 195 GB
-for 512³). So far this is tested with emulated cards only:
-its speed on real ones has not been measured. The FLRW exterior does not run on the GPU.
+for 512³). Tested on up to four NVIDIA A100 cards in one computer: no value
+differs from one card's, and a box of 384³ points ran 3.30 times as fast on four cards as on one. The FLRW exterior does not run on the GPU.
 
 ## What to check in your own run
 
@@ -196,9 +196,11 @@ long runs of an isolated perturbation.
 
 ## Verification
 
-Compared with Ning et al. 2026 (Fig. S2 of the Letter's Supplemental Material: the peak of the spectrum at
-A_ζ = 10⁻⁶ and 10⁻³): in progress. The runs meet the criterion, but it was changed after a miss, with the first
-results known. Each module also converges on cheap problems
+Compared with Ning et al. 2026 (Fig. 4 of the Letter, the spectrum as a part of second-order theory): passed at A_ζ = 0.01 on
+the paper's own grid of 512³ points. The peak is 0.563 where the paper has 0.54 (7.5 % allowed), the total strength 0.848 where it has
+0.84 (7 % allowed), for one random field. **Strong waves need a fine grid:** with 256³ points the same run gives 24 % too low a peak and 20 % too
+low a total, with 384³ the peak is within 1 %. At A_ζ = 0.004 the peak from 256³ points is 5.7 % low. The program does not warn of a grid that is too coarse
+for this. Each module also converges on cheap problems
 with known answers (tests in `cosmology::convergence` and `cosmology::tests`). The FLRW exterior is measured, not
 compared with a published result. Results: [Cosmology](https://numericalsolution.com/verification/cosmology.html). The comparison's run files
 are `verification/scalar-induced-gw/runs/sigw_n256_*.toml` (about an hour each on an RTX 4090).

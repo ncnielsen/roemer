@@ -10,6 +10,7 @@ use super::run::{boxes_at, size};
 use super::{link, measure, planner, star};
 use crate::cosmology::GHOST;
 use crate::{Gpu, BAND};
+use numerical_relativity::mesh::join::JoinOrder;
 use numerical_relativity::mesh::refinement_tree::Cube;
 use numerical_relativity::run::machine::{self as set, Machine as Set};
 use numerical_relativity::run::registry::Registry;
@@ -41,7 +42,7 @@ pub(super) fn tree_bytes(boxes: &[Vec<BoxAt>], nf: usize) -> u64 {
 /// Bytes [`crate::GpuRefinedTree`] holds once it has stepped: per box its state, the stage, the start, the sum, the states before and
 /// after its step and the outer weights, a state of its parent's and the band's stencils; and the coarsest level's faces.
 fn one_card_tree(boxes: &[Vec<Cube>], nf: usize) -> u64 {
-    let boxes = boxes_at(boxes);
+    let boxes = boxes_at(boxes, JoinOrder::Four);
     let mut values = nf * 6 * (boxes[0][0].n - 2 * BAND).pow(2);
     for (l, level) in boxes.iter().enumerate() {
         for b in level {
@@ -92,7 +93,7 @@ fn in_blocks(rf: &RunFile, registry: &Registry, k: usize, free: u64) -> Option<S
     let largest = boxes.iter().flatten().map(|b| b.n).max()?;
     let mut m = Machine::of_saved(fields(rf, registry).ok()?, 1);
     m.cards[0].values[0].value = free as f64 / 1e9;
-    let plan = planner::plan(&boxes_at(&boxes), &Options { block_points: Some(largest), ..Options::default() }, &m, true).ok()?;
+    let plan = planner::plan(&boxes_at(&boxes, rf.evolution.join_order), &Options { block_points: Some(largest), ..Options::default() }, &m, super::run::fall_off(rf)).ok()?;
     Some(format!("; with [device] block_points = {largest} it needs about {}", size(plan.bytes[0])))
 }
 
@@ -142,7 +143,7 @@ pub(super) fn before(rf: &RunFile, registry: &Registry, theirs: Option<(&[(usize
         }
         // (swap may help the processor: only a warning)
         if vacuum_tree(rf) && let (Ok(layouts), Ok(nf), Some(gb)) = (registry.box_layouts(rf), fields(rf, registry), measure::free_processor_memory_gb()) {
-            let need = tree_bytes(&boxes_at(&layouts[0].1), nf);
+            let need = tree_bytes(&boxes_at(&layouts[0].1, rf.evolution.join_order), nf);
             if need as f64 > gb * 1e9 {
                 log(&format!("warning: not enough processor memory: the run needs {} and {} are free (measured)", size(need), size((gb * 1e9) as u64)));
             }
@@ -185,7 +186,7 @@ pub(super) fn before(rf: &RunFile, registry: &Registry, theirs: Option<(&[(usize
         let m = Machine::complete(crate::fluid_tree::NF, &names, &layers)?;
         let Ok(layouts) = registry.box_layouts(rf) else { return Ok(()) };
         for (k, (when, boxes)) in layouts.iter().enumerate() {
-            let boxes = boxes_at(boxes);
+            let boxes = boxes_at(boxes, JoinOrder::Four);
             // (the shares follow the cards' speeds, which are measured later; whole on one card the boxes take least)
             if let Err(e) = planner::check_cards(&star::bytes(&boxes, run, &options, &m.speeds())?.1, &m) {
                 let whole = Options { block_points: boxes.iter().flatten().map(|b| b.n).max(), ..Options::default() };
@@ -201,15 +202,15 @@ pub(super) fn before(rf: &RunFile, registry: &Registry, theirs: Option<(&[(usize
     let m = Machine::complete(nf, &names, &layers)?;
     let Ok(layouts) = registry.box_layouts(rf) else { return Ok(()) };
     for (k, (when, boxes)) in layouts.iter().enumerate() {
-        let (boxes, certain) = (boxes_at(boxes), certain(rf, k));
+        let (boxes, certain) = (boxes_at(boxes, rf.evolution.join_order), certain(rf, k));
         let tree = tree_bytes(&boxes, nf);
         // what the processors need whatever the plan
         let least: Vec<u64> = (0..m.computers.len()).map(|i| if i == 0 { tree } else { 0 } + if m.has_two_computers() { link::most_buffered() } else { 0 }).collect();
         if certain {
             planner::check_processors(&least, &m)?;
         }
-        match planner::plan(&boxes, &options, &m, true) {
-            Err(e) if certain && planner::cannot_fit(&boxes, &m, true) => return Err(e.into()),
+        match planner::plan(&boxes, &options, &m, super::run::fall_off(rf)) {
+            Err(e) if certain && planner::cannot_fit(&boxes, &m, super::run::fall_off(rf)) => return Err(e.into()),
             Err(e) => may(when, e),
             Ok(plan) => {
                 if let Err(e) = planner::check_processors(&planner::processor_bytes(&plan, &m, first_needs(&boxes, &plan, nf)), &m) {

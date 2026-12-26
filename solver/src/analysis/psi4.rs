@@ -306,6 +306,14 @@ impl Psi4Flux {
         v
     }
 
+    /// How many rings the sphere of a state written by [`Self::checkpoint_state`] has; None if no sphere has a state of that length.
+    pub(crate) fn rings_of_state(v: &[f64]) -> Option<usize> {
+        let per_node = if *v.first()? != 0.0 { 6 } else { 4 };
+        // (n rings of 2n nodes)
+        let n = ((v.len().checked_sub(5)? / per_node / 2) as f64).sqrt().round() as usize;
+        (n > 0 && 5 + per_node * 2 * n * n == v.len()).then_some(n)
+    }
+
     /// Restore what [`Self::checkpoint_state`] wrote.
     pub fn restore_state(&mut self, v: &[f64]) {
         let n = self.int1.len();
@@ -705,9 +713,10 @@ mod tests {
 /// [`crate::spacetime::z4c_grid::Z4cGrid::weyl_fields`]) and the `metric` of the same grid, both by 4×4×4 Lagrange
 /// interpolation.
 pub fn sample_psi4(w: &[f64], metric: MetricFields, n: usize, h: f64, sphere: &crate::analysis::sphere::SphereQuadrature) -> Vec<[f64; 2]> {
+    use rayon::prelude::*;
     sphere
         .nodes
-        .iter()
+        .par_iter()
         .map(|q| {
             let v: [f64; 12] = std::array::from_fn(|c| crate::analysis::sphere::interpolate(w, n, h, 12, c, q.x).expect("sphere outside the grid"));
             psi4_from_eb(&v[0..6].try_into().unwrap(), &v[6..12].try_into().unwrap(), &metric.at(n, h, q.x), q.x)

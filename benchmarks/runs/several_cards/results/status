@@ -1,0 +1,50 @@
+25 Dec 08:13:10  start      commit a6137c5b1948, until 25 Dec 12:13
+25 Dec 08:13:10  look       begins, about 1 minutes
+25 Dec 08:13:13  look       ended after 0 minutes (3 s), exit status 0; 0.01 dollars since the start
+25 Dec 08:13:13  build      begins, about 12 minutes
+25 Dec 08:18:42  build      ended after 5 minutes (329 s), exit status 0; 0.81 dollars since the start
+25 Dec 08:18:42  idle       begins, about 1 minutes
+25 Dec 08:18:44  idle       ended after 0 minutes (2 s), exit status 0; 0.81 dollars since the start
+25 Dec 08:18:44  alone      begins, about 4 minutes
+25 Dec 08:26:14  alone      ended after 8 minutes (450 s), exit status 0; 1.91 dollars since the start
+25 Dec 08:26:14  values     begins, about 25 minutes
+25 Dec 09:16:15  values     ended after 50 minutes (3001 s), exit status 0; 9.21 dollars since the start
+25 Dec 09:16:15  numbers    begins, about 1 minutes
+25 Dec 09:17:21  numbers    ended after 1 minutes (65 s), exit status 0; 9.37 dollars since the start
+25 Dec 09:17:21  universe   begins, about 5 minutes
+25 Dec 09:27:22  universe   takes twice its estimate: stopped
+25 Dec 09:27:22  universe   ended after 10 minutes (601 s), exit status 143; 10.83 dollars since the start
+25 Dec 09:27:22  large      begins, about 8 minutes
+25 Dec 09:37:21  large      ended after 10 minutes (599 s), exit status 2; 12.29 dollars since the start
+25 Dec 09:37:21  stars      begins, about 21 minutes
+25 Dec 09:58:09  stars      ended after 21 minutes (1248 s), exit status 0; 15.33 dollars since the start
+25 Dec 09:58:10  merged     begins, about 22 minutes
+25 Dec 10:16:51  merged     ended after 19 minutes (1121 s), exit status 0; 18.06 dollars since the start
+25 Dec 10:16:51  covered    begins, about 16 minutes
+25 Dec 10:32:47  covered    ended after 16 minutes (956 s), exit status 0; 20.38 dollars since the start
+25 Dec 10:32:47  known      begins, about 11 minutes
+25 Dec 10:49:30  known      ended after 17 minutes (1003 s), exit status 0; 22.82 dollars since the start
+25 Dec 10:49:30  matter     begins, about 15 minutes
+25 Dec 11:05:07  matter     ended after 16 minutes (937 s), exit status 101; 25.10 dollars since the start
+25 Dec 11:05:07  apart      begins, about 8 minutes
+25 Dec 11:11:13  apart      ended after 6 minutes (366 s), exit status 0; 26.00 dollars since the start
+25 Dec 11:11:14  covered1   later, if time is left
+25 Dec 11:11:14  stars64    begins, about 8 minutes
+25 Dec 11:22:21  stars64    ended after 11 minutes (667 s), exit status 0; 27.62 dollars since the start
+25 Dec 11:22:21  phases     begins, about 10 minutes
+25 Dec 11:30:35  phases     ended after 8 minutes (494 s), exit status 0; 28.82 dollars since the start
+25 Dec 11:30:36  pairs      begins, about 12 minutes
+25 Dec 11:42:54  pairs      ended after 12 minutes (738 s), exit status 0; 30.62 dollars since the start
+25 Dec 11:42:55  horizons   begins, about 11 minutes
+25 Dec 11:54:04  horizons   ended after 11 minutes (669 s), exit status 0; 32.25 dollars since the start
+25 Dec 11:54:04  stars128   begins, about 17 minutes
+25 Dec 12:02:44  stars128   ended after 9 minutes (520 s), exit status 2; 33.52 dollars since the start
+25 Dec 12:02:45  covered1   not begun: 19 minutes do not fit
+25 Dec 12:02:45  more       not begun: 25 minutes do not fit
+25 Dec 12:02:45  end        everything done: give the computer back; 33.52 dollars since the start
+25 Dec 12:02:46  start      commit a6137c5b1948, until 25 Dec 12:43
+25 Dec 12:02:46  covered1   later, if time is left
+25 Dec 12:02:47  covered1   begins, about 19 minutes
+25 Dec 12:19:13  covered1   ended after 16 minutes (986 s), exit status 0; 35.92 dollars since the start
+25 Dec 12:19:14  more       not begun: 25 minutes do not fit
+25 Dec 12:19:14  end        everything done: give the computer back; 35.93 dollars since the start

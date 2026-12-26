@@ -1,0 +1,5 @@
+After the verdict, for the causes only. Energy of the news over the published value, the judge's window, by l
+fine   r = 40: peak at u = 117.8; l=2 m=0 1.0696, other l=2 0.0022, l=3 0.0232, l=4 0.4011, l=5 0.4037, l=6 1.2132
+fine   r = 60: peak at u = 140.4; l=2 m=0 1.0397, other l=2 0.0036, l=3 0.0556, l=4 0.2576, l=5 0.5104, l=6 1.6646
+coarse r = 40: peak at u = 118.4; l=2 m=0 1.0489, other l=2 0.0031, l=3 0.0495, l=4 0.2143, l=5 0.4146, l=6 0.7387
+coarse r = 60: peak at u = 138.8; l=2 m=0 1.0380, other l=2 0.0113, l=3 0.2403, l=4 0.5804, l=5 1.1372, l=6 1.7902

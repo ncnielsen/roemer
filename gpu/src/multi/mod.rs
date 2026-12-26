@@ -52,7 +52,9 @@ pub use star::BlockedFluidTree;
 pub use tree::BlockedTree;
 
 use crate::device::{self, CudaFunction, CudaSlice, CudaStream};
+use crate::refine_tree::of_order;
 use crate::{Gpu, NamedKernels};
+use numerical_relativity::mesh::join::JoinOrder;
 use std::sync::Arc;
 
 fn err(e: device::DriverError) -> String {
@@ -67,6 +69,68 @@ pub(crate) fn blocks_source(z4c: &str) -> String {
     format!("#define Z4C_BLOCKS\n{z4c}\n{}\n{BLOCK_SRC}", crate::refine::REFINE_SRC)
 }
 
+/// A kernel that interpolates from the parent, for each order of the joins (`mesh::join`).
+struct ByOrder([CudaFunction; 2]);
+
+const ORDERS: [JoinOrder; 2] = [JoinOrder::Four, JoinOrder::Six];
+
+impl ByOrder {
+    fn names(name: &str) -> [String; 2] {
+        ORDERS.map(|o| of_order(name, o))
+    }
+    fn get(k: &NamedKernels, name: &str) -> Result<Self, String> {
+        let [four, six] = Self::names(name);
+        Ok(Self([k.get(&four)?, k.get(&six)?]))
+    }
+    fn of(&self, join: JoinOrder) -> &CudaFunction {
+        &self.0[ORDERS.iter().position(|o| *o == join).expect("an order with a kernel")]
+    }
+}
+
+/// How the copies between two cards of a computer are to travel: `ROEMER_CARD_COPIES`, read when a run is set up. The values of a run are the
+/// same for each. For measurements; cards that once copied directly go on doing so until the program ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Copies {
+    /// Directly where the driver allows it, else through the processor's memory (`direct`, or not set).
+    Direct,
+    /// Through the processor's memory (`host`).
+    Host,
+    /// The driver is asked for what it must refuse, so that a run falls back to the processor's memory (`refused`).
+    Refused,
+}
+
+impl Copies {
+    pub fn asked() -> Result<Self, String> {
+        Self::of(std::env::var("ROEMER_CARD_COPIES").ok().as_deref())
+    }
+
+    fn of(value: Option<&str>) -> Result<Self, String> {
+        match value {
+            None | Some("" | "direct") => Ok(Self::Direct),
+            Some("host") => Ok(Self::Host),
+            Some("refused") => Ok(Self::Refused),
+            Some(v) => Err(format!("ROEMER_CARD_COPIES = {v}: direct, host or refused")),
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Direct => "direct",
+            Self::Host => "host",
+            Self::Refused => "refused",
+        }
+    }
+}
+
+/// The copies between the cards of this computer in some steps, each exchange waited for: longer than they hold up a run, which computes
+/// meanwhile.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Copying {
+    pub seconds: f64,
+    pub bytes: u64,
+    pub messages: usize,
+}
+
 /// One card and its kernels.
 struct Card {
     gpu: Gpu,
@@ -77,12 +141,14 @@ struct Card {
     /// A stage with the outer band, and without it.
     stage: CudaFunction,
     stage_inner: CudaFunction,
-    fill_band: CudaFunction,
-    new_layer: CudaFunction,
+    fill_band: ByOrder,
+    new_layer: ByOrder,
     pack: CudaFunction,
     brick: CudaFunction,
     unpack: CudaFunction,
     impose: CudaFunction,
+    /// For every other card of this computer, by its number in the run: whether it reaches that card's memory directly, or why not.
+    reaches: Vec<(usize, Result<(), String>)>,
 }
 
 impl Card {
@@ -94,8 +160,10 @@ impl Card {
     /// The same with `more` kernels, which `z4c` holds too.
     fn with(gpu: Gpu, z4c: &str, more: &[&str]) -> Result<(Self, NamedKernels), String> {
         let src = blocks_source(z4c);
-        let own = ["z4c_rk4_block", "z4c_rk4_block_inner", "block_fill_band", "block_new_layer", "block_pack", "block_unpack", "block_brick", crate::algebraic::KERNEL];
-        let k = gpu.load_named(&src, &[&own, more].concat())?;
+        let own = ["z4c_rk4_block", "z4c_rk4_block_inner", "block_pack", "block_unpack", "block_brick", crate::algebraic::KERNEL];
+        let from_parent = ["block_fill_band", "block_new_layer"].map(ByOrder::names).concat();
+        let from_parent: Vec<&str> = from_parent.iter().map(|n| &n[..]).collect();
+        let k = gpu.load_named(&src, &[&own, &from_parent[..], more].concat())?;
         let (number, name) = device::card_name(&gpu.ctx);
         let card = Self {
             copies: device::copy_stream(&gpu.ctx).map_err(err)?,
@@ -103,15 +171,44 @@ impl Card {
             name,
             stage: k.get("z4c_rk4_block")?,
             stage_inner: k.get("z4c_rk4_block_inner")?,
-            fill_band: k.get("block_fill_band")?,
-            new_layer: k.get("block_new_layer")?,
+            fill_band: ByOrder::get(&k, "block_fill_band")?,
+            new_layer: ByOrder::get(&k, "block_new_layer")?,
             pack: k.get("block_pack")?,
             brick: k.get("block_brick")?,
             unpack: k.get("block_unpack")?,
             impose: k.get(crate::algebraic::KERNEL)?,
+            reaches: Vec::new(),
             gpu,
         };
         Ok((card, k))
+    }
+
+    /// `cards` as the run's, numbered from `first`, with direct copies between every two that can reach each other, if `how` allows them.
+    fn together(first: usize, mut cards: Vec<Self>, how: Copies) -> here::Here<Self> {
+        let reach = |a: &Self, b: &Self| match how {
+            Copies::Host => Err("asked for by ROEMER_CARD_COPIES".into()),
+            _ => device::reach(&a.gpu.ctx, &b.gpu.ctx, how == Copies::Refused),
+        };
+        let all: Vec<Vec<_>> = cards.iter().map(|a| cards.iter().enumerate().filter(|(_, b)| b.number != a.number).map(|(c, b)| (first + c, reach(a, b))).collect()).collect();
+        cards.iter_mut().zip(all).for_each(|(card, reaches)| card.reaches = reaches);
+        here::Here::new(first, cards)
+    }
+
+    /// How the copies between every two of `cards` travel, in words, for the run's log.
+    fn ways(cards: &here::Here<Self>) -> Vec<String> {
+        let mut lines = Vec::new();
+        for a in cards.numbers() {
+            for (b, there) in cards[a].reaches.iter().filter(|(b, _)| *b > a) {
+                let back = cards[*b].reaches.iter().find(|(c, _)| *c == a).map(|(_, r)| r);
+                lines.push(match (there, back) {
+                    (Ok(()), Some(Ok(()))) => format!("cards {a} and {b} copy directly to each other"),
+                    (Err(why), Some(Ok(())) | None) | (Ok(()), Some(Err(why))) => format!("cards {a} and {b} copy directly one way only: {why}"),
+                    (Ok(()), None) => format!("cards {a} and {b} copy directly one way only"),
+                    (Err(why), Some(Err(_))) => format!("copies between cards {a} and {b} go through the processor's memory: {why}"),
+                });
+            }
+        }
+        lines
     }
 
     /// Wait until everything given to the card is done.

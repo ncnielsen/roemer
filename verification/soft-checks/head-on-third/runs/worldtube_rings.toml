@@ -1,0 +1,44 @@
+# The coarse grid of side-by-side/head-on, with the record for the way to infinity taken three times at one radius: does a sphere of l_max + 1 rings have enough points? See ../PLAN.md, section 6.
+format = 3
+[grid]
+spacing = 2.4
+points = 81
+levels = 6
+[grid.chains]
+from = 3
+points = 33
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.0375, 0.0375, 6.4075]
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.0375, 0.0375, -6.3325]
+[gauge]
+initial = "pre-collapsed"
+[evolution]
+t_end = 180.0
+[device]
+kind = "gpu"
+[[observe]]
+kind = "waves"
+every = 0.6
+radii = [35.0, 40.0]
+l_max = 8
+n_theta = 48
+[[observe]]
+kind = "cce_worldtube"
+every = 0.6
+radius = 40.0
+l_max = 16
+[[observe]]
+kind = "cce_worldtube"
+every = 0.6
+radius = 40.0
+l_max = 32
+[[observe]]
+kind = "cce_worldtube"
+every = 0.6
+radius = 40.0
+l_max = 48

@@ -12,7 +12,7 @@ default  gh   [excision] buffer: num = 0.75
 default  gh   [excision] from_horizon: boolean = false
 default  gh   [excision] radius: num = required
 default  gh   [excision] scheme: text = "copy"
-default  gh   [grid] boundary: text = "radiative"
+default  gh   [grid] boundary: text = default
 default  gh   [grid] centre: vec3 = [0, 0, 0]
 default  gh   [grid] follow: boolean = false
 default  gh   [grid] levels: num = 1.0
@@ -36,6 +36,8 @@ default  main [evolution] dissipation: num = 0.1
 default  main [evolution] dissipation_shift_weight: num = 0.0
 default  main [evolution] dissipation_weight: text = "one"
 default  main [evolution] formulation: text = "z4c"
+default  main [evolution] join_order: int = 4
+default  main [evolution] outer_edge: text = "interior-rate"
 default  main [evolution] t_end: num = required
 default  main [fluid.atmosphere.profile] power: num = required
 default  main [fluid.atmosphere.profile] r0: num = required
@@ -116,7 +118,7 @@ default  main [initial_data] rho_atm: num = 1e-10
 default  main [initial_data] rho_c: num = required
 default  main [initial_data] sigma0: num = required
 default  main [initial_data] sigma: num = 0.05
-default  main [initial_data] solver: text = "finite-difference"
+default  main [initial_data] solver: text = default
 default  main [initial_data] tolerance: num = 1e-10
 default  main [initial_data] width: num = required
 default  main [observe] every: num = 1.0
@@ -229,6 +231,8 @@ key      main [evolution] dissipation_shift_weight
 key      main [evolution] dissipation_weight
 key      main [evolution] formulation
 key      main [evolution] impose_algebraic_constraints
+key      main [evolution] join_order
+key      main [evolution] outer_edge
 key      main [evolution] ricci_gamma
 key      main [evolution] t_end
 key      main [fluid.atmosphere.profile] power
@@ -400,6 +404,7 @@ piece    [initial_data] kind = curvature_perturbation
 piece    [initial_data] kind = flat
 piece    [initial_data] kind = flrw
 piece    [initial_data] kind = fuka
+piece    [initial_data] kind = fuka_hole
 piece    [initial_data] kind = lorene
 piece    [initial_data] kind = proca_star
 piece    [initial_data] kind = punctures
@@ -430,6 +435,8 @@ registry builtin.EVOLUTION dissipation_shift_weight: Number
 registry builtin.EVOLUTION dissipation_weight: Text
 registry builtin.EVOLUTION formulation: Text
 registry builtin.EVOLUTION impose_algebraic_constraints: Bool
+registry builtin.EVOLUTION join_order: Integer
+registry builtin.EVOLUTION outer_edge: Text
 registry builtin.EVOLUTION ricci_gamma: Text
 registry builtin.EVOLUTION t_end: Number
 registry builtin.FLUID a_b: Number
@@ -503,6 +510,11 @@ registry fuka.KEYS eos_tolerance: Number
 registry fuka.KEYS file: Text
 registry fuka.KEYS gamma: Number
 registry fuka.KEYS star_centre: Tables
+registry fuka_hole.KEYS file: Text
+registry fuka_hole.KEYS filling_order: Integer
+registry fuka_hole.KEYS horizon_radius: Number
+registry fuka_hole.KEYS mass: Number
+registry fuka_hole.KEYS spin: Number
 registry mod.ANY amplitude: Any
 registry mod.ANY list: Any
 registry mod.ANY name: Any
@@ -524,4 +536,5 @@ registry neutrinos.OBSERVER_KEYS n_theta: Integer
 registry neutrinos.OBSERVER_KEYS radii: Numbers
 registry observer.KEYS centre: Vec3
 registry observer.KEYS l_max: Integer
+registry observer.KEYS n_theta: Integer
 registry observer.KEYS radius: Number

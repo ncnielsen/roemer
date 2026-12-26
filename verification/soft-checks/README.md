@@ -107,13 +107,13 @@ are the old ones. The method is the published correction for finite radius (Naka
 **The head-on collision (1): failed, 24 December 2026; the cause is not known.** Numbers and run outputs: `results/head_on/README.md` ([commit 2d7150d4](https://github.com/ncnielsen/roemer/blob/2d7150d4/verification/soft-checks/results/head_on/README.md)). The two spacings differ by 0.3 %; more than 3 % would have left the check undecided.
 - The extrapolation in radius is not stable: five spheres (r = 25 to 45) give 1.082 of the published energy, the outer three 1.160, the inner three 1.150, a fit of second order 1.83. The coarser run behaves alike, so the agreement of the spacings says nothing about this error.
 - The final hole is not accurate: the finer run's horizon mass falls from 0.992 to 0.981 and rises to 0.986, where the energy radiated leaves 0.999. The coarser run finds the horizon at one output only. The holes have 8 and 6.4 cells per mass.
-- The fault of Ψ₄'s vectors does not explain it: divided by (1 + M/2r)⁴ the waves give 1.082 again. The metric on the spheres was not measured.
+- The fault of Ψ₄'s vectors explains about 3 of the 8 points. [Corrected on 25 December 2026: this line said that it does not explain it, because divided by (1 + M/2r)⁴ the waves give 1.082 again. The same run repeated with 0.15 gives 1.052, still a miss.]
 
 ## Solver, set-up or not known
 
 | Failure | Cause |
 |---|---|
-| 1 head-on collision | **not known.** Neither the analysis of the waves (unstable extrapolation) nor the evolution (the final hole's mass) is cleared |
+| 1 head-on collision | **not known.** Neither the analysis of the waves (unstable extrapolation) nor the evolution (the final hole's mass) is cleared. [Corrected on 25 December 2026: the mass was read from a horizon with only 2.7 grid cells to its radius, where a hole of known mass is found wrongly or not at all; it says nothing about the evolution] |
 | 5 star in equilibrium | **the set-up** for 5a (box too small: inside the mark in the second judgement); for 5b and 5c, which fail in the larger box too, **the solver**: the boundary condition of the lapse and the entropy error of MC, both shown, not repaired |
 | 6 migration | intervals: **the set-up** (inside in the second judgement); heights: **the resolution is not enough** (they rise by 0.03 to 0.05 from 0.25 to 0.2); whether that is all is not known |
 | 7 neutron-star merger | **not known.** The set-up is suspect: the three run files differ in more than the spacing (levels, coarsest spacing, boundary) and were made by different builds; nothing has been tested here |

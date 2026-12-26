@@ -39,6 +39,8 @@ dissipation_shift_weight = 0.5
 impose_algebraic_constraints = true
 ricci_gamma = "from-metric"
 dissipation_weight = "sqrt-chi"
+outer_edge = "sommerfeld"
+join_order = 6
 formulation = "z4c"
 [evolution.damping]
 kappa1 = 0.02
@@ -114,6 +116,7 @@ kind = "cce_worldtube"
 every = 0.5
 radius = 8.0
 l_max = 4
+n_theta = 48
 centre = [0.0, 0.0, 0.0]
 [[observe]]
 kind = "fields"

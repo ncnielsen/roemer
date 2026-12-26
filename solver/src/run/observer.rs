@@ -14,6 +14,8 @@ pub struct Shared {
     /// The rest-mass budget's last row (its counters and rest mass), for the next row's differences (stars on
     /// refinement boxes).
     pub budget_rows: Option<(crate::hydro::fluid_budget::FluidBudget, Option<f64>)>,
+    /// Lines for the run's log, which the loop writes (with the run's name and the time) after the step's observations.
+    pub notes: Vec<String>,
 }
 
 /// What an observer sees at one step.

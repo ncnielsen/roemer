@@ -1,0 +1,43 @@
+# The boxes of bns_g2_45km_n96s (finest spacing 0.25). Two stars like those of bns_g2_45km (K = 123.6, Γ = 2, 1.5 solar masses each), so near that their finest
+# boxes have merged. For matter_speed: a speed measurement, not physics (the stars are only added up).
+format = 3
+[grid]
+spacing = 16.0
+points = 133
+levels = 7
+[grid.chains]
+from = 6
+common_points = 121
+points = 101
+[initial_data]
+kind = "stars"
+[[initial_data.star]]
+k = 123.6
+rho_c = 9.55e-4
+position = [-11.5, 0.0, 0.0]
+velocity = [0.0, 0.1, 0.0]
+[[initial_data.star]]
+k = 123.6
+rho_c = 9.55e-4
+position = [11.5, 0.0, 0.0]
+velocity = [0.0, -0.1, 0.0]
+[gauge]
+eta = 0.25
+[evolution]
+t_end = 1000.0
+dissipation = 0.5
+[evolution.damping]
+kappa1 = 0.02
+kappa2 = 0.0
+[device]
+kind = "gpu"
+[fluid]
+reconstruction = "wenoz"
+riemann = "hllc"
+positivity = true
+[fluid.atmosphere]
+rho_atm = 1e-16
+failed_recovery = "keep_density"
+reset_below = 1e-6
+cold_below = 1e-4
+pressure_floor = 1e-22

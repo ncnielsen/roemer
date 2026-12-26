@@ -1,0 +1,89 @@
+# measured by roemer check --measure; for [device] machine = "…" in a run file. Any number may be changed.
+
+fields = 22
+
+[[computer]]
+free_memory_gb = 2077.36027136
+cores = 128.0
+threads = 8.0
+
+[[card]]
+computer = 0
+name = "NVIDIA A100-SXM4-80GB"
+scatter = 1.0131609986288248
+free_memory_gb = 84.0810496
+launch_us = 77.6130451323191
+point_ns = 7.481410980224609
+halo_point_ns = 1.1624667880771395
+band_point_ns = 3.634868801085983
+outer_point_ns = 13.441170364317127
+
+[[card]]
+computer = 0
+name = "NVIDIA A100-SXM4-80GB"
+scatter = 1.009041848421231
+free_memory_gb = 84.0810496
+launch_us = 77.86857593059541
+point_ns = 7.490564346313476
+halo_point_ns = 1.1503125891837902
+band_point_ns = 3.670786038182711
+outer_point_ns = 13.443122765908056
+
+[[card]]
+computer = 0
+name = "NVIDIA A100-SXM4-80GB"
+scatter = 1.0141771874950376
+free_memory_gb = 84.0810496
+launch_us = 78.25532344118751
+point_ns = 7.480091094970703
+halo_point_ns = 1.1562004642210146
+band_point_ns = 3.661074285879329
+outer_point_ns = 13.430368151358314
+
+[[card]]
+computer = 0
+name = "NVIDIA A100-SXM4-80GB"
+scatter = 1.0103548301699496
+free_memory_gb = 84.0810496
+launch_us = 79.71236026096348
+point_ns = 7.428190231323242
+halo_point_ns = 1.1759247956452545
+band_point_ns = 3.6616717933165814
+outer_point_ns = 13.50243341475348
+
+[[link]]
+between = [0, 1]
+scatter = 1.0494735182241217
+delay_us = 42.01
+gb_per_s = 14.47624569868536
+
+[[link]]
+between = [0, 2]
+scatter = 1.312063441448008
+delay_us = 41.759
+gb_per_s = 11.207030472416646
+
+[[link]]
+between = [0, 3]
+scatter = 1.019612013520432
+delay_us = 38.803000000000004
+gb_per_s = 11.239072910679427
+
+[[link]]
+between = [1, 2]
+scatter = 1.0177977456441893
+delay_us = 39.846
+gb_per_s = 11.17683785566296
+
+[[link]]
+between = [1, 3]
+scatter = 1.0168386894454822
+delay_us = 38.733000000000004
+gb_per_s = 10.922097807405866
+
+[[link]]
+between = [2, 3]
+scatter = 1.0407398776222114
+delay_us = 37.611000000000004
+gb_per_s = 4.788657845853841
+

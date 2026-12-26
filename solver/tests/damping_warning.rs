@@ -35,8 +35,9 @@ fn no_run_file_of_the_repository_is_warned_about() {
         }
         match parse(&text) {
             Ok(rf) => {
-                // (coarse black holes have a warning of their own: `coarse_hole_warnings.rs`)
-                let w: Vec<_> = rf.warnings().into_iter().filter(|w| !w.contains("in our tests") && !w.contains("In our tests")).collect();
+                // (coarse black holes and horizons have warnings of their own: `coarse_hole_warnings.rs`, `coarse_horizons.rs`, `horizon_search_start.rs`)
+                let (horizons, w): (Vec<_>, Vec<_>) = rf.warnings().into_iter().filter(|w| !w.contains("in our tests") && !w.contains("In our tests")).partition(|w| w.contains("] horizon: "));
+                horizons.iter().for_each(|w| println!("{}: {w}", f.display()));
                 assert!(w.is_empty(), "{}: {w:?}", f.display());
                 read += 1;
                 let p = &rf.gauge.params;

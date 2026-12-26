@@ -1,0 +1,17 @@
+met      8a A = 0.01, rho = 1: runs to 1000
+met      8b A = 0.01, rho = 1: largest error over the paper's, from T = 100 on: 0.964 (at 1000)
+met      8a A = 0.01, rho = 2: runs to 1000
+met      8b A = 0.01, rho = 2: largest error over the paper's, from T = 100 on: 0.0787 (at 1000)
+met      8a A = 0.01, rho = 4: runs to 1000
+met      8b A = 0.01, rho = 4: largest error over the paper's, from T = 100 on: 0.0184 (at 1000)
+reported 8c A = 0.01, rho = 1 to 2: out of step at rho = 1 (error 0.0139)
+met      8c A = 0.01, rho = 2 to 4: order 4.00 at T = 1000
+met      8a A = 0.1, rho = 1: runs to 1000
+MISSED   8b A = 0.1, rho = 1: largest error over the paper's, from T = 100 on: 22.7 (at 1000)
+met      8a A = 0.1, rho = 2: runs to 1000
+met      8b A = 0.1, rho = 2: largest error over the paper's, from T = 100 on: 0.883 (at 1000)
+met      8a A = 0.1, rho = 4: runs to 1000
+met      8b A = 0.1, rho = 4: largest error over the paper's, from T = 100 on: 0.183 (at 1000)
+reported 8c A = 0.1, rho = 1 to 2: out of step at rho = 1 (error 3.25)
+MISSED   8c A = 0.1, rho = 2 to 4: out of step at rho = 2 (error 0.0989)
+check 8: failed

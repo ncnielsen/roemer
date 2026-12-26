@@ -340,7 +340,7 @@ impl On<'_> {
         let Some(band) = &b.band else { return Ok(()) };
         let (w_older, w_old, w_new) = band_weights(has_older, at);
         let (has, m, nf, n) = (has_older as i32, band.from.points as i32, Z4C_FIELDS as i32, self.bx.n as i32);
-        let mut l = self.card.gpu.stream.launch_builder(&self.card.fill_band);
+        let mut l = self.card.gpu.stream.launch_builder(self.card.fill_band.of(band.from.join));
         l.arg(&mut b.z[k]).arg(&band.old).arg(&band.new).arg(&band.older).arg(&band.from.at).arg(&band.from.base).arg(&band.from.weights);
         l.arg(&has).arg(&w_older).arg(&w_old).arg(&w_new).arg(&m).arg(&nf).arg(&n);
         let places = [place(&b.spot.stored), place(&band.from.patch)].concat();

@@ -94,7 +94,7 @@ pub fn stage_time(level: &LevelPlan, refined: bool, m: &Machine) -> f64 {
 
 pub(super) fn stage_with(halos: &Traffic, travel: &[f64], level: &LevelPlan, refined: bool, m: &Machine) -> StageTime {
     let cards = m.cards.len();
-    let (mut inner, mut border, mut band) = (vec![0.0; cards], vec![0.0; cards], vec![0; cards]);
+    let (mut inner, mut border, mut band) = (vec![0.0; cards], vec![0.0; cards], vec![0.0; cards]);
     for (b, s) in level.spots.iter().enumerate() {
         // (the band of a refined box is not computed but filled)
         let launch = |b: &Brick| {
@@ -104,11 +104,11 @@ pub(super) fn stage_with(halos: &Traffic, travel: &[f64], level: &LevelPlan, ref
         let pieces = level.pieces(b, refined);
         inner[s.card] += pieces.inner.iter().chain(&pieces.restricted).map(launch).sum::<f64>();
         border[s.card] += pieces.border.iter().map(launch).sum::<f64>();
-        band[s.card] += s.own.points() - level.region(s, refined).points();
+        band[s.card] += (s.own.points() - level.region(s, refined).points()) as f64 * level.boxes[s.bx].band_work();
     }
     let time = |c: usize| StageTime {
         computing: inner[c] + border[c],
-        bands: m.band(c) * band[c] as f64,
+        bands: m.band(c) * band[c],
         copying: m.halo(c) * halos.iter().map(|from| from[c]).sum::<usize>() as f64,
         waiting: (travel[c] - inner[c]).max(0.0),
     };
@@ -181,7 +181,7 @@ pub fn quickest(boxes: &[BoxAt], refined: bool, options: &Options, among: &Among
     let alone = |c: usize| {
         let work = |b: &BoxAt| {
             let (all, inner) = (b.n.pow(3), if refined { b.interior().points() } else { b.n.pow(3) });
-            m.point(c) * inner as f64 + m.band(c) * (all - inner) as f64
+            m.point(c) * inner as f64 + m.band(c) * b.band_work() * (all - inner) as f64
         };
         boxes.iter().map(work).sum::<f64>()
     };
@@ -227,7 +227,7 @@ mod tests {
     }
 
     fn level(n: &[usize]) -> Vec<BoxAt> {
-        n.iter().map(|&n| BoxAt { n, h: 0.1, origin: [0.0; 3], parent: 0 }).collect()
+        n.iter().map(|&n| BoxAt { join: Default::default(), n, h: 0.1, origin: [0.0; 3], parent: 0 }).collect()
     }
 
     fn about(block_points: usize) -> Options {

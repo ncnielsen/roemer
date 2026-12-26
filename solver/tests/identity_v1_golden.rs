@@ -47,6 +47,11 @@ fn run_files() -> Vec<PathBuf> {
             println!("{}: skipped, its data are not in the repository ({e})", f.display());
             false
         }
+        // its start belongs to a program of its own (gpu/examples/stationary_trumpet.rs), so `roemer` keeps no identity of it
+        Err(e) if e.contains("kind = \"stationary_trumpet\": not a kind") => {
+            println!("{}: skipped, read by a program of its own ({e})", f.display());
+            false
+        }
         _ => true,
     });
     files.sort();

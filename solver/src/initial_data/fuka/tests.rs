@@ -16,7 +16,10 @@ use crate::run::runfile::InitialDataSpec;
 
 /// The digests of the series of the runs of [`branch_tip_digests`] at the branch tip (9d1102d, through the 0.9 run
 /// loops): FNV-1a over each series' name, columns and every value's bits ([`series_digest`]).
-const TIP_DIGESTS: [(&str, &str); 3] = [("gamma_chains", "4f530b8333833da9"), ("gamma_one_level", "dc845349e2a25ac3"), ("sly_chains", "70f626da97627677")];
+/// Recorded again on 26 December 2026, when Γ̃ⁱ of new initial data became right on the outer two layers of a box: with
+/// the old start the runs still gave the branch tip's digests; the repair moved the stars by at most 5e-8 and changed the
+/// largest density by at most 2e-10 of its value.
+const TIP_DIGESTS: [(&str, &str); 3] = [("gamma_chains", "10039ef21ab8e39b"), ("gamma_one_level", "34eb840b1e8e25e5"), ("sly_chains", "4e5d343cb653606c")];
 
 /// A fresh scratch directory: emptied first, since the runs resume a checkpoint they find in their output directory
 /// (one left by an earlier test process of the same process id, whose run was started with other defaults, would be
@@ -356,8 +359,8 @@ fn branch_tip_digests() {
         let o = crate::run::output::RunOutput::read(&a.join("bns.h5")).unwrap();
         let d = series_digest(&o, series);
         let want = TIP_DIGESTS.iter().find(|(t, _)| *t == tag).unwrap().1;
-        println!("{tag}: digest {d} (branch tip {want})");
-        assert_eq!(d, want, "{tag}: the run differs from the branch tip's");
+        println!("{tag}: digest {d} (recorded {want})");
+        assert_eq!(d, want, "{tag}: the run differs from the recorded one");
         std::fs::remove_dir_all(&dir).ok();
     }
 }
@@ -569,8 +572,7 @@ fn fuka_run_file_keys_with_a_table() {
 
 /// A FUKA import with a table end to end: two levels with a chain of boxes about each star, coupled to Z4c,
 /// tracked; it equals `kind = "stars"` with the same table to round-off, the cells start with Y_e of the cold
-/// slice's β-equilibrium, and the series equal the branch tip's (digest `8cdee8bd2050471a`, recorded at
-/// feat/fuka-import 9d1102d).
+/// slice's β-equilibrium, and the series equal the recorded ones.
 #[test]
 fn a_fuka_run_equals_superposed_table_stars() {
     let (dir, table) = table_dir("run-table");
@@ -605,9 +607,10 @@ fn a_fuka_run_equals_superposed_table_stars() {
         }
     }
     let digest = series_digest(&oa, &["fluid", "track", "constraints"]);
-    println!("FUKA import with a table: largest difference from kind = \"stars\" {worst:.2e}; series digest {digest} (branch tip 8cdee8bd2050471a)");
+    println!("FUKA import with a table: largest difference from kind = \"stars\" {worst:.2e}; series digest {digest} (recorded 6806f903b1751a3a)");
     assert!(worst < 1e-9, "imported and kind = \"stars\" differ by {worst:e}");
-    assert_eq!(digest, "8cdee8bd2050471a", "the table run's series differ from the branch tip's");
+    // (8cdee8bd2050471a before Γ̃ⁱ of new initial data was right on the outer two layers of a box, 26 December 2026)
+    assert_eq!(digest, "6806f903b1751a3a", "the table run's series differ from the recorded ones");
     std::fs::remove_dir_all(&dir).ok();
 }
 

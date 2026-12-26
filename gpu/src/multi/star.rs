@@ -21,7 +21,7 @@ use super::link::{Tag, What};
 use super::machine::{Layer, Machine};
 use super::route::{self, Copy, List, Mail, Post, Slots};
 use super::tree::{spoil, FromParent};
-use super::{err, measure, planner, run, stage, Card, LeftOut};
+use super::{err, measure, planner, run, stage, Card, Copies, Copying, LeftOut};
 use crate::device::{CudaFunction, CudaSlice};
 use crate::fluid::{failed_point, kernel_source, SourceFields};
 use crate::fluid_tree::{kernel_set, FDSZ, FLUID_CELLS_SRC, MHD_SRC, MSZ, NF, VMSZ, VSZ};
@@ -508,7 +508,7 @@ impl BlockedFluidTree {
             kernels.push(k);
         }
         let names: Vec<_> = all.iter().map(|c| (c.number, c.name.clone())).collect();
-        let cards = Here::new(0, all);
+        let cards = Card::together(0, all, Copies::asked()?);
         let machine = measure::machine(&cards, &names, NF, given, None)?;
         let problem = Problem {
             ghost: f.ghost(),
@@ -594,7 +594,7 @@ impl BlockedFluidTree {
         if let Some(f) = ft.fluids.iter().flatten().find(|f| 3 * f.nc.pow(3) > i32::MAX as usize) {
             return Err(format!("a box of {} points per side is too large: its faces are numbered with 32 bits", f.nc + 1));
         }
-        let levels: Vec<Vec<BoxAt>> = ft.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
+        let levels: Vec<Vec<BoxAt>> = ft.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
         let mut plans = self.plans(ft, &levels, self.matter)?;
         // shares that follow the matter are taken only where they fit, so a run needs no more memory than even ones do
         if self.matter > 0.0 && self.fit(&plans, &levels)?.is_err() {
@@ -622,7 +622,16 @@ impl BlockedFluidTree {
         self.set_excision(f.excision_lapse, f.excision_radius, f.excision_centre)
     }
 
-    fn synchronize(&self) -> Result<(), String> {
+    /// The copies between the cards of this computer while `f` steps the run, each exchange waited for: for measurements, `f` is slower.
+    pub fn copying(&mut self, f: impl FnOnce(&mut Self) -> Result<(), String>) -> Result<Copying, String> {
+        self.mail.timed(true);
+        let done = f(self);
+        let copying = self.mail.timed(false);
+        done.map(|_| copying)
+    }
+
+    /// Wait until every card has finished.
+    pub fn synchronize(&self) -> Result<(), String> {
         self.cards.iter().try_for_each(|c| c.synchronize())
     }
 

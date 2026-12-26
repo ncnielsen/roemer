@@ -122,6 +122,26 @@ EOS_FN void eos_eval_one(double gamma, const double* in, double* out) {
         Eos::Tabulated(eos::Tabulated::new(t, 0.01, -1.0))
     }
 
+    /// The table of [`table_eos`] with bound matter, as in a nuclear table: ε lowered by 0.009 (8.4 MeV per baryon, iron), so that cold
+    /// matter has τ < 0.
+    pub(crate) fn bound_eos() -> Eos {
+        use numerical_relativity::hydro::eos::tabulated::{model::IdealModel, NodeValues, Table};
+        use std::sync::OnceLock;
+        static T: OnceLock<&'static Table> = OnceLock::new();
+        let m = IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 };
+        let axes = [((1e-14f64).ln(), (1e-2f64).ln(), 97), ((1e-3f64).ln(), (100f64).ln(), 37), (0.01, 0.6, 23)];
+        let t = *T.get_or_init(|| {
+            Box::leak(Box::new(
+                Table::from_fn(axes, 0.009 + 1e-6, 1e-3, "synthetic, bound", |rho, t, ye| {
+                    let ((p, eps), (chi, kappa)) = (m.p_eps(rho, t, ye), m.chi_kappa(rho, t, ye));
+                    NodeValues { p, eps: eps - 0.009, chi, kappa, mu_nu: m.mu_nu(rho, ye) }
+                })
+                .unwrap(),
+            ))
+        });
+        Eos::Tabulated(eos::Tabulated::new(t, 0.01, -1.0))
+    }
+
     fn eoses() -> Vec<(&'static str, Eos, f64)> {
         let sly = Eos::Hybrid(Hybrid { cold: PiecewisePolytrope::builtin("sly").unwrap(), gamma_th: 1.75 });
         vec![("SLy + Gamma_th 1.75", sly, sly.gamma_arg()), ("Gamma-law 2", Eos::GammaLaw(GammaLaw { gamma: 2.0 }), 2.0), ("GF16 tabulated (synthetic table, Ye 0.27)", table_eos(), TAB_YE)]

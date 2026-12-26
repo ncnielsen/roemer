@@ -1,7 +1,7 @@
 # golden digests of case xcts_bh (solver/tests/golden/mod.rs); summary lines are not compared
-output 3a4ee9e590e5b5e0d492478bc2bec09b528950a7d815700a65130c93211e5e44
+output c0bfeb9e467df4483b51a2146a7a69474dc19e1e5085eb591766b07b4ff41196
 files e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 result completed
 # attr result = completed to t = 0.4
 # series constraints: 3 rows x 3 columns; last row (first 6) 4.000000e-1 1.282947e0 8.693802e-2
-# series track: 3 rows x 7 columns; last row (first 6) 4.000000e-1 1.051289e0 4.907150e-2 5.114913e-2 -9.488724e-1 5.207746e-2
+# series track: 3 rows x 7 columns; last row (first 6) 4.000000e-1 1.051069e0 4.739729e-2 5.087530e-2 -9.490639e-1 5.330246e-2

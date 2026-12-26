@@ -23,9 +23,11 @@ use std::time::{Duration, Instant};
 
 /// A golden case, or `moving`: `fx_vacuum` with each hole a hair from where its box moves by one cell of its parent. With `_imposed` behind the
 /// name: with the algebraic constraints imposed after every step; with `_ricci`: with the metric's Γ in the Ricci tensor; with `_weighted`: with the
-/// dissipation times √χ. Several may follow each other.
+/// dissipation times √χ; with `_edge`: with the Sommerfeld condition alone at the outer edge; with `_join`:
+/// with the boxes joined with 6 points per axis; with `_wide`: in a larger coarsest box, for the room these need. Several may follow each other.
 fn the_case(name: &str) -> Case {
-    let options = [("_imposed", "impose_algebraic_constraints = true\n"), ("_ricci", "ricci_gamma = \"from-metric\"\n"), ("_weighted", "dissipation_weight = \"sqrt-chi\"\n")];
+    let options = [("_imposed", "impose_algebraic_constraints = true\n"), ("_ricci", "ricci_gamma = \"from-metric\"\n"), ("_weighted", "dissipation_weight = \"sqrt-chi\"\n"), ("_edge", "outer_edge = \"sommerfeld\"\n"), ("_join", "join_order = 6\n"), ("_wide", "")];
+    let wide = name.contains("_wide");
     let (mut name, mut keys) = (name, String::new());
     while let Some((n, key)) = options.iter().find_map(|(s, key)| name.strip_suffix(s).map(|n| (n, key))) {
         (name, keys) = (n, keys + key);
@@ -36,6 +38,10 @@ fn the_case(name: &str) -> Case {
         let text = c.text.replace("[-2.35, 0.05, 0.05]", "[-2.79999999, 0.05, 0.05]").replace("[2.35, 0.05, 0.05]", "[2.80000001, 0.05, 0.05]");
         assert_ne!(c.text, text);
         c.text = text;
+    }
+    if wide {
+        assert!(c.text.contains("\npoints = 21\n"));
+        c.text = c.text.replace("\npoints = 21\n", "\npoints = 25\n");
     }
     if !keys.is_empty() {
         c.text = c.text.replace("[evolution]
@@ -188,6 +194,24 @@ fn the_algebraic_constraints_are_imposed_on_both() {
     acts_on_both("moving_imposed");
 }
 
+/// Holes whose boxes move, without any key: the path and the rest are the processor's own (not compared with a recorded digest).
+#[test]
+fn the_path_of_a_hole_is_the_processors() {
+    if no_card() {
+        return;
+    }
+    let (dir, second) = (scratch("computers_path"), Second::start(false));
+    let on = |device: &str, out: &str| {
+        let out = dir.join(out);
+        let (result, log) = run("moving", &out, device, None, 1e9);
+        (digest_dir(&out, "moving", &result, &[]), log)
+    };
+    let (both, log) = on(&with_an_equal(&second.address), "both");
+    took_part("moving", &log);
+    assert_eq!(both, on("kind = \"cpu\"", "processor").0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The same for the Γ of the metric in the Ricci tensor (mark P5 of `verification/published-ricci/PLAN.md`).
 #[test]
 fn the_metrics_gamma_is_taken_on_both() {
@@ -200,7 +224,19 @@ fn the_dissipation_is_weighted_on_both() {
     acts_on_both("moving_weighted");
 }
 
-/// Both of the last two together: they have their own bits in the kernels' flags.
+/// Both computers take the outer edge from the grid (`[evolution] outer_edge`), whichever has it.
+#[test]
+fn the_outer_edge_is_the_run_files_on_both() {
+    acts_on_both("moving_edge");
+}
+
+/// The second computer learns the order of the joins with the boxes (`[evolution] join_order`).
+#[test]
+fn the_boxes_are_joined_alike_on_both() {
+    acts_on_both("moving_wide_join");
+}
+
+/// The metric's Γ and the weight together: they have their own bits in the kernels' flags.
 #[test]
 fn the_metrics_gamma_and_the_weight_act_together_on_both() {
     acts_on_both("moving_ricci_weighted");
@@ -218,7 +254,7 @@ fn acts_on_both(name: &str) {
     };
     let (both, log) = on(&with_an_equal(&second.address), name);
     took_part(name, &log);
-    let (processor, plain) = (on("kind = \"cpu\"", name).0, on("kind = \"cpu\"", "moving").0);
+    let (processor, plain) = (on("kind = \"cpu\"", name).0, on("kind = \"cpu\"", if name.contains("_wide") { "moving_wide" } else { "moving" }).0);
     assert_eq!(both, processor, "two computers and the processor");
     assert_ne!(processor.output, plain.output, "the key changes nothing");
     let _ = std::fs::remove_dir_all(&dir);
