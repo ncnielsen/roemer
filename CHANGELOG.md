@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-12-27
+
 ### Fixed
 - **Γ̃ⁱ starts right up to the faces of every box.** Initial data given as metric and extrinsic curvature left Γ̃ⁱ at 0 on the outer two layers of points of every open box, and the last points inside read it there.
   In the first step that made an error next to the end of every box and at the outer edge. The outer two layers now take one-sided differences of fourth order.
@@ -150,7 +152,7 @@ All notable changes are recorded here. The format follows
 - **What 0.15.0 lists as known limitations still holds,** except for its boson and Proca stars, the head-on collision, the waves of a universe and the several cards above. The repair of the drift of a star at rest that was planned for 0.16 is not in this version.
 - **Neutrino rates in very dense matter are partly too large, without a message**, in every release with neutrinos (0.10 to 0.15) and still. The beta processes count the degeneracy of one of the two nucleons where the published formulas (Ruffert et al. 1996, A13 and A14) count both.
   Estimated for two simplified merger remnants: total energy lost 2 to 4 % off, electron antineutrinos 1 to 8 % too low, net lepton number up to 28 % off. A repair is planned for 0.17 (guide, known limitations).
-- **What ran on a real card with this version:** on RTX 4090s, at git bcd4dea2: the regression tests (23), whole run files on both devices (6), the card tests of the options and of what is new (48), and the GPU tests that measure times or the planner (@TIMED@).
+- **What ran on a real card with this version:** on RTX 4090s, at git bcd4dea2: the regression tests (23), whole run files on both devices (6), the card tests of the options and of what is new (48), and the GPU tests that measure times or the planner (44).
   At git 9118ed33, which differs only in the linear system's image for its observers: the rest of the GPU suite with its ignored tests (239 passed; one of them, the linear system beside the processor, found that last fault and passed with the repair) and the release integration test (37 quantities within tolerance; log `benchmarks/regression/logs/release_0.16.0.log`).
   On an RX 9070 XT: 174 of 410 GPU tests, all passed. The whole record: `benchmarks/release_records/0.16.0.json`.
 

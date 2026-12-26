@@ -1,7 +1,7 @@
 {
  "format": 1,
  "version": "0.16.0",
- "released": null,
+ "released": "2026-12-27",
  "suites": [
   {
    "name": "Processor suite",
@@ -30,6 +30,29 @@
    "ignored": 44,
    "wall_time_s": 2062.67,
    "verdict": "passed"
+  },
+  {
+   "name": "GPU suite on the card",
+   "command": "cargo test --release -p numerical-relativity-gpu --lib -- --include-ignored --test-threads 1",
+   "commit": "bcd4dea26f6d08ac9691b1dcfa0824945eb7b29a",
+   "hardware": {
+    "card": "NVIDIA GeForce RTX 4090"
+   },
+   "passed": 283,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 47146.43,
+   "repeated": [
+    {
+     "test": "linear_tests::gpu_linear_matches_cpu",
+     "first": "failed",
+     "repeat": "passed",
+     "wall_time_s": 967.04,
+     "why": "the card left the image of the linear system at zero on the outer two layers of points, where the processor had just been repaired; a fault of the software, repaired on the card too before the repeat"
+    }
+   ],
+   "verdict": "passed",
+   "note": "Each test in its own process: most of them four at a time, those that measure a time by themselves; the time is the sum over the tests. 239 of them ran on commit 9118ed33, which differs only in that repair. linear_tests::gpu_linear_matches_cpu failed at first and passed when repeated: the card left the image of the linear system at zero on the outer two layers of points, where the processor had just been repaired; a fault of the software, repaired on the card too before the repeat."
   },
   {
    "name": "Golden runs on the card",

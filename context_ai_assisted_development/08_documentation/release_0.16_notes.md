@@ -1,4 +1,4 @@
-Draft of 26 December 2026, not published. `TO FILL` marks what only the release's tests can give. The text below the line goes to the release page and, shortened, to the website's news.
+The text below the line is that of the release page of 27 December 2026 and, shortened, of the website's news.
 
 ---
 
@@ -30,6 +30,6 @@ This version repairs faults that gave wrong numbers without a message. Please re
 - Neutrino rates in very dense matter are partly too large. A repair is planned for 0.17.
 - **An AMD card has run a part of the tests.** 174 of the 410 GPU tests have run with 0.16.0 on a Radeon RX 9070 XT, and all 174 passed. The other 236 follow; the last complete run is that of version 0.15.0 (377 tests, all passed). If a fault is found, it is told and repaired in 0.16.1.
 
-**Tested on NVIDIA RTX 4090 cards, all passed:** @ALL@ GPU tests, 23 regression tests, 6 whole run files on both devices, 48 tests of options and new parts, and the release integration test with 37 quantities within tolerance. One GPU test found a fault in the linear system's output for observers; it is repaired and the test passes.
+**Tested on NVIDIA RTX 4090 cards, all passed:** 283 GPU tests, 23 regression tests, 6 whole run files on both devices, 48 tests of options and new parts, and the release integration test with 37 quantities within tolerance. One GPU test found a fault in the linear system's output for observers; it is repaired and the test passes.
 
 Everything in detail: [changelog](https://github.com/ncnielsen/roemer/blob/main/CHANGELOG.md).
