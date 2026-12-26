@@ -447,6 +447,20 @@
    "note": "Run on the commit before the last repair, which touches only the image of the linear system for its observers; none of these runs uses it."
   },
   {
+   "name": "Python packages",
+   "command": "python -m pytest python/tests",
+   "commit": "c6e5286420f005aa7be1e38b92dfc7ce3843d139",
+   "hardware": {
+    "processor": "Intel Core i7-1185G7",
+    "threads": 4
+   },
+   "passed": 20,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 12.43,
+   "verdict": "passed"
+  },
+  {
    "name": "Run files on both devices",
    "command": "cargo test --release -p numerical-relativity-gpu --test run_files_on_both_devices -- --test-threads 1",
    "commit": "bcd4dea26f6d08ac9691b1dcfa0824945eb7b29a",

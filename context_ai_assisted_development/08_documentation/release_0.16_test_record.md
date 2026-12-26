@@ -17,7 +17,7 @@ The record itself is `benchmarks/release_records/0.16.0.json`, made by `benchmar
 | Options on the card | parts `new` and `options` | RTX 4090 | 32 of 32, ten in their repeat | 48 of 48 (16 new, 32 older) |
 | Release integration test | part `integration` | RTX 4090 | 37 of 37 quantities, 14654 s | 37 of 37 quantities, 15504 s |
 | Long tests of the processor | part `long` | Ryzen 9 7950X3D | 22 of 22 | 27 of 27 |
-| Python packages | `python -m pytest python/tests` | laptop | 20 / 0 / 0 | open |
+| Python packages | `python -m pytest python/tests` | laptop | 20 / 0 / 0 | 20 / 0 / 0 |
 | GPU suite on an AMD card | – | RX 9070 XT | 377 / 0 / 0 | **174 of 410, all passed; the rest follow (D124)** |
 
 For orientation only, not of the release commit: main before the merge ffcb6435 (00b6802d, 26 December) passed 1246 tests of the processor and 407 in emulation, 0 failed.
