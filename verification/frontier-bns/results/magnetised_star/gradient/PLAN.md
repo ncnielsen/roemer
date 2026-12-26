@@ -78,3 +78,14 @@ So a difference in the last digit grows by twelve powers of ten. Whether *any* l
 **Predictions.** Right: `gradient` on one level, card against processor, `extrapolate` on two levels being later and less, the field beyond 96. Wrong: `extrapolate` on one level (0.59 instead of 1.5·10⁻²); `gradient` on two levels (2.0·10⁻⁹ instead of below 10⁻¹², the same as today's edge there, so it does not come from the edge condition); the binary inside (10⁻³ instead of 10⁻⁶).
 
 **What follows.** By the stopping rule the new edge is **not proposed as the default** now. It stays an option, and for a star near the edge on one level it is the right one. What would settle it: the binary with today's edge once more, its start changed in the last digit (3 hours on the card), with the rule fixed before: the edges' difference counts as harmless if it is at most three times that pair's. The plan of it is not made here; it needs a word from the Author.
+
+## The control, written before its run, 26 December 2026
+
+A miss, by this plan, asks for its cause before the edge is proposed. The question is whether the four numbers above say anything about the edge, or only how far any two runs of this binary part that differ by next to nothing.
+**One run more:** `runs/binary_control.toml`, the same as `binary_extrapolate` with the field's first energy larger by 10⁻¹⁰ of itself; the same program, card and length. For each of the four quantities, *spread* is the largest relative difference between it and `binary_extrapolate`, taken as in criterion 3.
+
+- If `gradient`'s difference is at most **twice** the spread in all four, criterion 3 asked for more than two runs of this binary can give: the edge changes nothing inside beyond that, and it may be proposed to the Author with the miss told beside it.
+- If it is more in any of the four, the miss stands and the edge is not proposed.
+- If the control does not reach t = 1600, nothing is concluded.
+
+The first verdict (failed) stays on record either way. Prediction: the spread lies within a factor of 3 of the four numbers.
