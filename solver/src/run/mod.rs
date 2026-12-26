@@ -87,11 +87,13 @@ impl<'a> Env<'a> {
         (self.log)(line)
     }
 
-    /// The holes' and stars' masses at the start of a run, a line each.
+    /// The holes' and stars' masses at the start of a run, a line each, and the warnings about them.
     pub(crate) fn log_masses(&mut self, masses: &[masses::Mass]) {
         for m in masses {
-            let line = format!("{}: {}", self.name, m.line());
-            self.log(&line);
+            for said in std::iter::once(m.line()).chain(m.warning()) {
+                let line = format!("{}: {said}", self.name);
+                self.log(&line);
+            }
         }
     }
 

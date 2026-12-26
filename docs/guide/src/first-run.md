@@ -50,7 +50,7 @@ estimate exceeds what this machine has available (and then doesn't lay out the b
 asks for the GPU (`[device] kind = "gpu"`) and no usable card is found, with the driver's reason. It ends with exit code 1 if anything is wrong, such as a
 box too small for the star. `roemer check --data first.toml` also sets up the initial data, as the run will.
 It then says, as the run's log does before the first step, which mass was asked for and which was obtained: here the star's
-rest mass and that of its matter on the grid.
+rest mass and that of its matter on the grid. A star whose mass differs from the one asked for by more than 1 % gives a warning.
 
 ## 3. Run it
 

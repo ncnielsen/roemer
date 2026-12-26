@@ -217,6 +217,25 @@ fn check_says_where_the_shells_lie() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// `roemer check --data` weighs the stars and warns, without refusing, of each whose mass is not the one asked for.
+#[test]
+fn check_data_warns_of_a_star_of_another_mass() {
+    let d = folder("masses");
+    let star = |x: &str| format!("[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [{x}, 0.0, 0.0]\n");
+    let two = format!("format = 3\n[grid]\nspacing = 2.0\npoints = 41\nlevels = 2\n[grid.chains]\nfrom = 1\npoints = 33\n[initial_data]\nkind = \"stars\"\n{}{}[evolution]\nt_end = 1.0\n", star("-15.0"), star("15.0"));
+    let one = "format = 3\n[grid]\nspacing = 1.6\npoints = 25\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n".to_string();
+    for (name, file, warnings) in [("two", two, 2), ("one", one, 0)] {
+        std::fs::write(d.join(format!("a/{name}.toml")), file).unwrap();
+        let o = roemer(&d, &["check", "--data", &format!("a/{name}.toml")]);
+        let out = text(&o.stdout);
+        assert_eq!(o.status.code(), Some(0), "{name}: {out}{}", text(&o.stderr));
+        assert!(out.contains(&format!("{name}: star 1: rest mass asked for")), "{out}");
+        assert_eq!(out.matches(&format!("{name}: warning: star ")).count(), warnings, "{out}");
+        assert_eq!(out.matches("added together, not solved").count(), warnings, "{out}");
+    }
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 /// The exit codes: 0 done, 1 refused before anything ran (or a command's own work failed), 3 a run failed (the others
 /// were run). What went wrong is on stderr and none of it on stdout. (2: `what_a_command_does_not_know_is_refused_by_name`.)
 #[test]

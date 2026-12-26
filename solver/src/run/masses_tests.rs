@@ -71,13 +71,12 @@ fn a_star_is_weighed_on_the_grid() {
         assert!((m[0].asked.unwrap().1 - 1.506).abs() < 2e-3, "{m:?}");
         assert!(m[0].deviation().unwrap().abs() < 0.02, "{m:?}");
         assert!(m[0].line().contains("rest mass asked for 1.50"), "{}", m[0].line());
+        // (off by 0.19 and 0.32 %)
+        assert_eq!(m[0].warning(), None);
     }
 }
 
-/// Superposed stars are heavier than the stars asked for, and the line says by how much.
-#[test]
-fn superposed_stars_show_their_excess() {
-    let m = of(r#"
+const PAIR: &str = r#"
 format = 3
 [grid]
 points = 41
@@ -98,10 +97,49 @@ rho_c = 1.28e-3
 position = [-15.0, 0.0, 0.0]
 [evolution]
 t_end = 1.0
-"#);
+"#;
+
+/// Superposed stars are heavier than the stars asked for: the line says by how much, and each star has a warning.
+#[test]
+fn superposed_stars_show_their_excess() {
+    let m = of(PAIR);
     assert_eq!(m.len(), 2);
     assert!((m[0].obtained.1 / m[1].obtained.1 - 1.0).abs() < 1e-9);
     assert!((0.05..0.25).contains(&m[0].deviation().unwrap()), "{m:?}");
+    for (i, m) in m.iter().enumerate() {
+        let w = m.warning().unwrap();
+        let numbers = [format!("{:.6}", m.asked.unwrap().1), format!("{:.6}", m.obtained.1), format!("{:+.4} %", 100.0 * m.deviation().unwrap())];
+        assert!(w.starts_with(&format!("warning: star {}: ", i + 1)) && numbers.iter().all(|n| w.contains(n)) && w.contains("added together, not solved"), "{w}");
+    }
+}
+
+/// The log of a run has each warning once.
+#[test]
+fn a_run_warns_of_each_star_once() {
+    let dir = std::env::temp_dir().join(format!("masses_warn_{}", std::process::id()));
+    let mut log = Vec::new();
+    let o = crate::run::runner::RunOptions::default().stop_after_steps(Some(1));
+    crate::run::runner::run_with(&crate::run::runfile::parse(PAIR).unwrap(), "pair", &dir, &[], &o, |l| log.push(l.to_string())).unwrap();
+    std::fs::remove_dir_all(&dir).ok();
+    for star in ["pair: warning: star 1: rest mass", "pair: warning: star 2: rest mass"] {
+        assert_eq!(log.iter().filter(|l| l.starts_with(star)).count(), 1, "{log:#?}");
+    }
+}
+
+/// A star warns beyond the limit, to either side, and not at it; a hole never does, nor a star that is asked for no mass.
+#[test]
+fn the_limit_of_the_warning() {
+    let star = |asked: f64, obtained: f64| Mass { body: "star 1".into(), asked: Some((REST, asked)), obtained: (REST, obtained), solver: "TOV solution put on the grid".into(), error: None };
+    for (asked, obtained) in [(1.0, 1.01), (1.0, 0.99), (1.5, 1.515), (1.4, 1.386), (1.5, 1.506), (1.5, 1.494)] {
+        assert_eq!(star(asked, obtained).warning(), None);
+    }
+    for (asked, obtained) in [(1.0, 1.0101), (1.0, 0.9899)] {
+        let w = star(asked, obtained).warning().unwrap();
+        assert!(w.contains("1.0100 %") && w.ends_with("more than 1 %"), "no reason is known: {w}");
+    }
+    assert_eq!(Mass { asked: Some((BARE, 1.0)), obtained: (OWN_END, 2.0), ..star(1.0, 1.0) }.warning(), None);
+    assert_eq!(Mass { asked: Some((CHRISTODOULOU, 1.0)), obtained: (CHRISTODOULOU, 2.0), ..star(1.0, 1.0) }.warning(), None);
+    assert_eq!(Mass { asked: None, ..star(1.0, 1.0) }.warning(), None);
 }
 
 #[test]

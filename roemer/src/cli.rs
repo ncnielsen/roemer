@@ -704,7 +704,7 @@ pub fn main_with(args: Vec<String>, extensions: &[&dyn Extension]) -> ExitCode {
                     (true, true) => registry
                         .check_layout(rf)
                         .and_then(|_| numerical_relativity::run::runner::initial_masses(rf, &registry))
-                        .map(|masses| masses.iter().for_each(|m| println!("{name}: {}", m.line()))),
+                        .map(|masses| masses.iter().flat_map(|m| std::iter::once(m.line()).chain(m.warning())).for_each(|said| println!("{name}: {said}"))),
                 };
                 match r {
                     Err(e) => {

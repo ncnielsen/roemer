@@ -119,6 +119,7 @@ All notable changes are recorded here. The format follows
   `roemer check --data` prints the same lines.
   - *Stars:* the rest mass on the grid against that of the TOV star, or of an imported data set, with the difference in per cent. Superposed stars come out heavier than asked for: by 12 to 17 % in the run files of this repository that were weighed.
   - *Punctures:* the bare mass of the run file, and beside it the mass of the hole's own end, which is another quantity; so no difference is given. A black hole's mass by its horizon is the `horizon` observer's.
+  - *A warning:* a star whose rest mass on the grid differs from the one asked for by more than 1 % gives a warning in both places, with the reason where the program knows it (stars that were added together, not solved as a pair).
   - *What changes:* only the log. Nothing is refused, and no output changes.
 - `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.
 - **`[evolution] outer_edge` chooses the condition at the outer edge of an open box.** `"interior-rate"`, the default, is the condition of every release so far: Sommerfeld's with the interior's own rate of change added.

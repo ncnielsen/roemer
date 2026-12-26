@@ -27,6 +27,13 @@ pub const OF_SOLUTION: &str = "mass";
 pub const REST: &str = "rest mass";
 pub const CHRISTODOULOU: &str = "Christodoulou mass";
 
+/// How far, relative, a star's rest mass on the grid may lie from the one asked for without a warning
+/// ([`Mass::warning`]). Exactly this far gives none.
+pub const STAR_WITHIN: f64 = 0.01;
+
+/// The solver of stars that were added together.
+const SUPERPOSED: &str = "TOV solutions superposed, constraints not solved";
+
 /// One hole or star (or all of them together).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mass {
@@ -55,6 +62,16 @@ impl Mass {
             (None, _) => format!("no mass asked for, {what} obtained {m:.6}"),
         };
         format!("{}: {masses}; {}; error estimate: {}", self.body, self.solver, self.error.as_deref().unwrap_or("none"))
+    }
+
+    /// The warning of a star whose rest mass lies further than [`STAR_WITHIN`] from the one asked for, with the reason
+    /// if it is known. Holes have none.
+    pub fn warning(&self) -> Option<String> {
+        let ((what, asked), obtained) = (self.asked?, self.obtained.1);
+        // (a limit met exactly is not passed by the rounding of the quotient)
+        let d = self.deviation().filter(|d| what == REST && d.abs() > STAR_WITHIN * (1.0 + 1e-12))?;
+        let why = if self.solver == SUPERPOSED { ". The likely reason: the stars were added together, not solved as a pair" } else { "" };
+        Some(format!("warning: {}: {what} obtained {obtained:.6} where {asked:.6} was asked for: {:+.4} %, more than {} %{why}", self.body, 100.0 * d, 100.0 * STAR_WITHIN))
     }
 }
 
@@ -91,7 +108,7 @@ pub(crate) fn star_on_one_level(tov: &Tov, fluid: &crate::hydro::fluid3d::Fluid3
 
 /// The stars of a run on refined levels.
 pub(crate) fn stars(stars: &[MovingStar], ft: &crate::hydro::fluid_tree::FluidTree) -> Vec<Mass> {
-    let how = if stars.len() == 1 { "TOV solution put on the grid" } else { "TOV solutions superposed, constraints not solved" };
+    let how = if stars.len() == 1 { "TOV solution put on the grid" } else { SUPERPOSED };
     (0..stars.len())
         .map(|i| {
             let on_grid = ft.composite_sum(|f, q, vol| {
