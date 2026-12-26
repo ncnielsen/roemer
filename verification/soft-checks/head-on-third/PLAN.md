@@ -57,3 +57,13 @@ Measured on 26 December on the records themselves: the share of the main mode's 
 
 This measure sees short waves in time only. A steady error would not show, so the first new R1 run should carry both 12 and 48 rings once.
 Cheapest first: the row of the characteristics (minutes), the short head-on (minutes), then whatever they show.
+
+## 6. Changes before any run, 26 December, 03:10
+- **The Author has decided (02:59): 48 rings are the default from 0.16.** The run files name `n_theta`, so nothing changes in them.
+- **The runs start when our own medium run, read with 12 and 48 rings, confirms the cause:** the energy above ω = 0.6 falls to less than a fifth, and the energy moves nearer to the published value. The other code's medium run ends in the morning and is not waited for. If ours does not confirm it, the queue is stopped before `equal_coarse`.
+- **Program: 0.15** (71238d3d7af9) for all four; the repaired path of the holes is not on main. It places the boxes and the first guess of the horizon, nothing else.
+- The trial of the cost of 96 rings is dropped: the cost does not touch the result.
+- **First, one short run for the way by characteristics,** `worldtube_rings.toml`: the coarse grid of the comparison, the record at r = 40 taken with l_max = 16, 32 and 48, that is with 17, 33 and 49 rings.
+  *Read:* the coefficients with l ≤ 16 of the three records against each other, then `roemer cce` on each; energy of the news in l = 2 and in each l up to 8.
+  *Rule:* 17 rings are **too few** if between l_max = 16 and 48 the energy in l = 2 moves by more than 0.5 %, or that in l = 4 to 8 falls by more than half; 33 are enough if between 32 and 48 neither happens.
+  *Prediction:* too few; 33 enough for l = 2.
