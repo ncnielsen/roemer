@@ -18,7 +18,7 @@ fn large(device: &str) -> RunFile {
 /// V-a: the second computer needs the cable's buffers only, whatever the first one needs.
 #[test]
 fn the_second_computer_needs_its_buffers_only() {
-    let boxes = boxes_at(&Registry::builtin().box_layouts(&large("")).unwrap()[0].1);
+    let boxes = boxes_at(&Registry::builtin().box_layouts(&large("")).unwrap()[0].1, Default::default());
     let points: usize = boxes.iter().flatten().map(|b| b.n.pow(3)).sum();
     assert_eq!((points + 50_000) / 100_000, 623);
     let mut m = Machine::of_saved(22, 2);

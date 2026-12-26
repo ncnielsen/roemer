@@ -47,6 +47,7 @@
 //! dissipation = 0.1
 //! formulation = "z4c"      # "z4c", "ccz4", "z4cc", "bssn"
 //! # outer_edge = "sommerfeld"     # open boxes: the Sommerfeld condition alone ("interior-rate" when not given: with the interior's own rate)
+//! # join_order = 6                 # without a fluid, two levels or more: 6 points per axis fill a finer box from its parent (4 when not given)
 //! # ricci_gamma = "from-metric"  # z4c only: the published form of one term of the Ricci tensor ("evolved" when not given)
 //! [evolution.damping]      # the Z4 formulations' constraint damping (not with bssn)
 //! kappa1 = 0.02
@@ -884,6 +885,9 @@ pub struct EvolutionSpec {
     /// The condition at the outer edge of an open box (`outer_edge`; [`crate::spacetime::z4c_grid::OuterEdge`]): the Sommerfeld condition with
     /// the interior's own rate of change (the default) or alone. It is given to the coarsest grid, from which every stepper takes it.
     pub outer_edge: crate::spacetime::z4c_grid::OuterEdge,
+    /// Points per axis of the interpolation in space that fills a finer box from its parent (`join_order`; [`crate::mesh::join::JoinOrder`]), in
+    /// runs without a fluid.
+    pub join_order: crate::mesh::join::JoinOrder,
     /// Fluids only (`[fluid] excision_lapse`, or its older name `[evolution] fluid_excision_lapse`): where the lapse
     /// is below this, the fluid is held at the atmosphere (inside a black hole formed by collapse;
     /// [`crate::hydro::fluid3d::Fluid3d::excision_lapse`]). `None`: not given, i.e.
@@ -988,6 +992,9 @@ impl EvolutionSpec {
         }
         if self.outer_edge != Default::default() {
             d.field("outer_edge", &self.outer_edge);
+        }
+        if self.join_order != Default::default() {
+            d.field("join_order", &self.join_order);
         }
         d.finish()
     }
@@ -1859,7 +1866,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     // gauge, and the formulation of [evolution]
     check_keys(ga, "gauge", &["lapse", "shift", "eta", "initial"])?;
     let ev = table(root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight", "outer_edge"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight", "outer_edge", "join_order"])?;
     use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, RicciGamma, Shift, Z4cParams, DEFAULT_ETA};
     let lapse = text(ga, "gauge", "lapse", "1+log")?;
     let lapse = Lapse::parse(lapse).ok_or_else(|| format!("[gauge] lapse: '{lapse}' (1+log, harmonic, frozen)"))?;
@@ -1996,12 +2003,15 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     };
     let edge = text(ev, "evolution", "outer_edge", "interior-rate")?;
     let outer_edge = crate::spacetime::z4c_grid::OuterEdge::parse(edge).ok_or_else(|| format!("[evolution] outer_edge: '{edge}' (interior-rate, sommerfeld)"))?;
+    let join_order = int(ev, "evolution", "join_order", Some(4))?;
+    let join_order = crate::mesh::join::JoinOrder::of(join_order).ok_or_else(|| format!("[evolution] join_order = {join_order}: 4 or 6"))?;
     let evolution = EvolutionSpec {
         t_end: num(ev, "evolution", "t_end", None)?,
         courant: num(ev, "evolution", "courant", Some(0.25))?,
         dissipation: num(ev, "evolution", "dissipation", Some(0.1))?,
         cowling,
         outer_edge,
+        join_order,
         fluid_excision_lapse: excision_lapse,
         fluid_scheme,
         atmosphere,
@@ -2357,6 +2367,33 @@ radius = 9.0
         on.may_branch(&off).unwrap();
         for wrong in ["outer_edge = \"radiative\"", "outer_edge = \"Sommerfeld\"", "outer_edge = 1.0", "outer_edge = false"] {
             assert!(with(wrong).unwrap_err().contains("[evolution] outer_edge"), "{wrong}");
+        }
+    }
+
+    /// `[evolution] join_order`: 4 when not given; a file without it, or with 4, keeps its checkpoint identities; 6 has others, does not
+    /// resume the default's checkpoints nor the other way round, and may branch from them.
+    #[test]
+    fn the_join_order_is_read() {
+        use crate::mesh::join::JoinOrder;
+        use crate::run::checkpoint::{identity, identity_v1};
+        let with = |v: &str| parse(&EXAMPLE.replacen("t_end = 60.0", &format!("t_end = 60.0\n{v}"), 1));
+        let base = parse(EXAMPLE).unwrap();
+        assert_eq!(base.evolution.join_order, JoinOrder::Four);
+        assert!([format!("{base:?}"), identity::numerics(&base), identity::state(&base), identity_v1::run_file(&base)].iter().all(|t| !t.contains("join_order")));
+        assert_eq!(with("join_order = 4").unwrap(), base);
+        let on = with("join_order = 6").unwrap();
+        assert_eq!(on.evolution.join_order, JoinOrder::Six);
+        assert_eq!(identity::numerics(&on).replace("join_order = 6\n", ""), identity::numerics(&base));
+        assert_eq!(identity::state(&on), identity::state(&base));
+        assert_eq!(identity_v1::run_file(&on).replace(", join_order: Six", ""), identity_v1::run_file(&base));
+        assert_ne!(identity_v1::run_file(&on), identity_v1::run_file(&base));
+        let (on, off) = (identity::Identity::without_inputs(&on), identity::Identity::without_inputs(&base));
+        for e in [on.may_resume(&off).unwrap_err(), off.may_resume(&on).unwrap_err()] {
+            assert!(e.contains("the numerics differ (") && e.contains("join_order"), "{e}");
+        }
+        on.may_branch(&off).unwrap();
+        for wrong in ["join_order = 5", "join_order = 6.0", "join_order = \"6\"", "join_order = true"] {
+            assert!(with(wrong).unwrap_err().contains("[evolution] join_order"), "{wrong}");
         }
     }
 

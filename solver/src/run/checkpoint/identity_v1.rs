@@ -302,6 +302,9 @@ fn evolution(e: &EvolutionSpec, device: DeviceKind) -> String {
     if e.outer_edge != Default::default() {
         s = s.field("outer_edge", format!("{:?}", e.outer_edge));
     }
+    if e.join_order != Default::default() {
+        s = s.field("join_order", format!("{:?}", e.join_order));
+    }
     s.finish()
 }
 

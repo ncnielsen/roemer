@@ -83,33 +83,65 @@ extern "C" __global__ void block_brick(double* __restrict__ to, const double* __
 // r* of them. base, wt: the box's stencils in its parent, n per axis (as rf_fill_band).
 
 // rf_fill_band at the listed points.
-extern "C" __global__ void block_fill_band(double* __restrict__ u, const double* __restrict__ old,
-                                           const double* __restrict__ nw, const double* __restrict__ older,
-                                           const int* __restrict__ at, const int* __restrict__ base,
-                                           const double* __restrict__ wt, int has_older,
-                                           double w_older, double w_old, double w_new, int m, int nf, int n,
-                                           int sx, int sy, int sz, int mx, int my, int mz,
-                                           int qx, int qy, int qz, int rx, int ry, int rz) {
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+template <int W>
+__device__ __forceinline__ void block_fill_band_at(long t, double* __restrict__ u, const double* __restrict__ old,
+        const double* __restrict__ nw, const double* __restrict__ older,
+        const int* __restrict__ at, const int* __restrict__ base,
+        const double* __restrict__ wt, int has_older,
+        double w_older, double w_old, double w_new, int m, int nf, int n,
+        int sx, int sy, int sz, int mx, int my, int mz,
+        int qx, int qy, int qz, int rx, int ry, int rz) {
     if (t >= (long)m * nf) return;
     int f = t / m, p = at[t % m];
     int iz = sz + p % mz, iy = sy + (p / mz) % my, ix = sx + p / (my * mz);
-    u[(long)f * mx * my * mz + p] = rf_band_value(old, nw, older, has_older, w_older, w_old, w_new, (long)f * rx * ry * rz, ry, rz,
-                                                  base[ix] - qx, wt + (long)ix * 4, base[n + iy] - qy, wt + (long)(n + iy) * 4,
-                                                  base[2 * n + iz] - qz, wt + (long)(2 * n + iz) * 4);
+    u[(long)f * mx * my * mz + p] = rf_band_value<W>(old, nw, older, has_older, w_older, w_old, w_new, (long)f * rx * ry * rz, ry, rz,
+                                                  base[ix] - qx, wt + (long)ix * W, base[n + iy] - qy, wt + (long)(n + iy) * W,
+                                                  base[2 * n + iz] - qz, wt + (long)(2 * n + iz) * W);
+}
+extern "C" __global__ void block_fill_band(double* __restrict__ u, const double* __restrict__ old,
+        const double* __restrict__ nw, const double* __restrict__ older,
+        const int* __restrict__ at, const int* __restrict__ base,
+        const double* __restrict__ wt, int has_older,
+        double w_older, double w_old, double w_new, int m, int nf, int n,
+        int sx, int sy, int sz, int mx, int my, int mz,
+        int qx, int qy, int qz, int rx, int ry, int rz) {
+    block_fill_band_at<4>((long)blockIdx.x * blockDim.x + threadIdx.x, u, old, nw, older, at, base, wt, has_older, w_older, w_old, w_new, m, nf, n, sx, sy, sz, mx, my, mz, qx, qy, qz, rx, ry, rz);
+}
+extern "C" __global__ void block_fill_band6(double* __restrict__ u, const double* __restrict__ old,
+        const double* __restrict__ nw, const double* __restrict__ older,
+        const int* __restrict__ at, const int* __restrict__ base,
+        const double* __restrict__ wt, int has_older,
+        double w_older, double w_old, double w_new, int m, int nf, int n,
+        int sx, int sy, int sz, int mx, int my, int mz,
+        int qx, int qy, int qz, int rx, int ry, int rz) {
+    block_fill_band_at<6>((long)blockIdx.x * blockDim.x + threadIdx.x, u, old, nw, older, at, base, wt, has_older, w_older, w_old, w_new, m, nf, n, sx, sy, sz, mx, my, mz, qx, qy, qz, rx, ry, rz);
 }
 
 // rf_shift's new layers: the listed points of a box that has moved, from its parent's current state.
-extern "C" __global__ void block_new_layer(double* __restrict__ u, const double* __restrict__ parent,
-                                           const int* __restrict__ at, const int* __restrict__ base,
-                                           const double* __restrict__ wt, int m, int nf, int n,
-                                           int sx, int sy, int sz, int mx, int my, int mz,
-                                           int qx, int qy, int qz, int rx, int ry, int rz) {
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+template <int W>
+__device__ __forceinline__ void block_new_layer_at(long t, double* __restrict__ u, const double* __restrict__ parent,
+        const int* __restrict__ at, const int* __restrict__ base,
+        const double* __restrict__ wt, int m, int nf, int n,
+        int sx, int sy, int sz, int mx, int my, int mz,
+        int qx, int qy, int qz, int rx, int ry, int rz) {
     if (t >= (long)m * nf) return;
     int f = t / m, p = at[t % m];
     int iz = sz + p % mz, iy = sy + (p / mz) % my, ix = sx + p / (my * mz);
-    u[(long)f * mx * my * mz + p] = rf_interp(parent, (long)f * rx * ry * rz, ry, rz,
-                                              base[ix] - qx, wt + (long)ix * 4, base[n + iy] - qy, wt + (long)(n + iy) * 4,
-                                              base[2 * n + iz] - qz, wt + (long)(2 * n + iz) * 4);
+    u[(long)f * mx * my * mz + p] = rf_interp<W>(parent, (long)f * rx * ry * rz, ry, rz,
+                                              base[ix] - qx, wt + (long)ix * W, base[n + iy] - qy, wt + (long)(n + iy) * W,
+                                              base[2 * n + iz] - qz, wt + (long)(2 * n + iz) * W);
+}
+extern "C" __global__ void block_new_layer(double* __restrict__ u, const double* __restrict__ parent,
+        const int* __restrict__ at, const int* __restrict__ base,
+        const double* __restrict__ wt, int m, int nf, int n,
+        int sx, int sy, int sz, int mx, int my, int mz,
+        int qx, int qy, int qz, int rx, int ry, int rz) {
+    block_new_layer_at<4>((long)blockIdx.x * blockDim.x + threadIdx.x, u, parent, at, base, wt, m, nf, n, sx, sy, sz, mx, my, mz, qx, qy, qz, rx, ry, rz);
+}
+extern "C" __global__ void block_new_layer6(double* __restrict__ u, const double* __restrict__ parent,
+        const int* __restrict__ at, const int* __restrict__ base,
+        const double* __restrict__ wt, int m, int nf, int n,
+        int sx, int sy, int sz, int mx, int my, int mz,
+        int qx, int qy, int qz, int rx, int ry, int rz) {
+    block_new_layer_at<6>((long)blockIdx.x * blockDim.x + threadIdx.x, u, parent, at, base, wt, m, nf, n, sx, sy, sz, mx, my, mz, qx, qy, qz, rx, ry, rz);
 }

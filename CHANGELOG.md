@@ -41,6 +41,13 @@ All notable changes are recorded here. The format follows
     with `formulation = "gh"` and `"sgb"`.
   - *Checkpoints:* a run file without the key keeps its identity. A checkpoint does not resume with the other value; a branch may change it.
   - *Library:* `EvolutionSpec::outer_edge` and `z4c_grid::OuterEdge`.
+- **`[evolution] join_order` chooses how a refinement box takes its edge from the next coarser level.** 4, the default, interpolates in space through 4 points per axis, as every release so far; 6 through 6 points, which is
+  exact for degree 5 in the place of 3. An option to experiment with: whether it improves a black-hole run is not known.
+  - *Where:* black holes, boson and Proca stars with two levels or more, on the processor and on cards, several and in two computers too (on cards tested in emulation only). Refused by name for stars of fluid, with one level
+    and with `formulation = "gh"` and `"sgb"`.
+  - *Room:* with 6 a box must lie at least 5 cells of its parent inside its parent's faces, with 4 it is 4 cells. A box without that room is refused before the first step.
+  - *Checkpoints:* a run file without the key keeps its identity. A checkpoint does not resume with the other value; a branch may change it.
+  - *Library:* `EvolutionSpec::join_order`, `mesh::join::JoinOrder` and `RefinedTree::set_join_order`.
 - **`tools/fuka-export` writes a single black hole of FUKA 3.0** at points outside its excision sphere; points inside get a flag and no value. The export of a binary of neutron stars is
   the same to the bit.
 - **A run can start from a single black hole of FUKA 3.0:** `[initial_data] kind = "fuka_hole"`, with `roemer fuka-points` and `fuka-export` as for binaries. FUKA has no data inside the horizon. Nothing is cut out of the grid: the
