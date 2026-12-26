@@ -1,7 +1,7 @@
 # How the metric reaches the fluid: results
 
-26 December 2026, by the plan in [`PLAN.md`](PLAN.md), whose criteria were set before any run and were not changed. `python3 judge.py` prints every number here from
-[`results/`](results/). It is a *candidate improvement*, off unless a run file asks for it (`[fluid] face_metric = "from_points"`): the Author decides.
+26 December 2026, by the plan in [`PLAN.md`](PLAN.md), whose criteria were set before any run and were not changed. The test is not blind: the review that proposed
+it had measured beforehand (see the plan). `python3 judge.py` prints the tables from [`results/`](results/), where the cost (`cost.txt`) and the hole (`hole.txt`) are too. It is a *candidate improvement*, off unless a run file asks for it (`[fluid] face_metric = "from_points"`): the Author decides.
 
 **Outcome by the plan's rule: mixed.** On refined boxes, where stars and mergers are run, the candidate is much better in nearly every number that was
 the reason for the test: 11 times less force left on a star at rest, rates of a moving star 6 times better, a star that keeps its central density 6 to 23 times better with the
@@ -20,28 +20,29 @@ Ratios are to today; below 1 is better. "MC" is MC with HLLE, "WENO-Z" is WENO-Z
 | 5 | moving star, ⟨ρ⟩: all ≤ 1.05, WENO-Z < 0.95 | WENO-Z 0.34, 0.30, 0.26; MC 0.60, 0.56, 0.52 | **met** | 1.02 to 1.04: missed |
 | 6 | drift, one level, fixed: ≤ 1.05 | a box of cells: 0.02 to 0.25; cells on points: MC 0.86 to 0.89, WENO-Z **3.06, 3.53, 2.25** | **missed** (cells on points) | box 1.05 to 1.09; on points as the candidate: missed |
 | 7 | rest mass: change ≤ 1.1 × today's or < 10⁻⁵ | worst 1.38 (1.0·10⁻⁴ to 1.4·10⁻⁴); only MC in a fixed spacetime | **missed** | met |
-| 8 | oscillation and constraints ≤ 1.05 | H better in every run (0.22 to 0.83); oscillation to 1.31 with a fixed spacetime; M to 1.43 | **missed** | met |
+| 8 | oscillation and constraints ≤ 1.05 | H better in every run (0.16 to 0.83); oscillation to 1.31 with a fixed spacetime; M to 1.43 | **missed** | met |
 | 9 | drift falls as steeply as today's, less 0.3 | the moving star yes (2.4 against 2.1); at rest several no | **missed** | not judged, no gain to lose |
 | 10 | no crash, no more resets | no crash; more resets in 6 of 31 runs | **missed** | more in 4 runs: missed |
 | 11 | cost ≤ 1.25 with the spacetime evolving | 1.13 (MC), 1.15 (WENO-Z) | **met** | 1.11, 1.09: met |
-| 12 | which is better on boxes, four cells or today | – | – | today, by 2 to 12 % in the drift |
+| 12 | which is better on boxes, four cells or today | – | – | today, by 2 to 12 % in the drift (2.28 times with MC at 0.5, fixed) |
 
 Spacings in 1 and 2: 0.5, 0.25, 0.125; in the others 1.0, 0.75, 0.5 (stated in this order).
 
 ## The misses, one by one
-- **3, MC at 0.5.** Today's drift there is −3.7·10⁻⁴, on its way from −8.7·10⁻³ at 0.75 (a factor of 23) through zero: two errors cancel at this spacing. The candidate gives
+- **3, MC at 0.5.** Today's drift there is −3.7·10⁻⁴, after −8.7·10⁻³ at 0.75: a fall by 23 for a spacing 1.5 times finer, far
+  steeper than the scheme's order, so two errors probably cancel at this spacing. The candidate gives
   +3.7·10⁻³. The point fluid, whose cells need no carrying of the metric, gives +4.1·10⁻³ with MC, so this is likely the limiter's own drift, shown when the metric's error is gone.
   That is an explanation after the fact, and the miss stands. The mean density ⟨ρ⟩ of the same run is better (0.69).
 - **6, cells on points, WENO-Z.** −1.1·10⁻³ (0.75: −1.8·10⁻³) against −0.5·10⁻³. The force left is halved there (0.54), yet the star drifts more: again errors that cancelled, or something not
   understood. With MC the force left is 12 % worse and the drift 11 to 14 % better. Here the candidate brings nothing certain. This fluid could simply stay as it is.
 - **7.** With MC in a fixed spacetime the mass changes by 1.4·10⁻⁴ where today's changes by 1.0·10⁻⁴ (two levels), 0.79 against 0.68 (one). With the spacetime evolving 0.86 to 1.04.
 - **8.** The momentum constraint of a star at rest with the spacetime evolving is worse by 1 to 16 % (WENO-Z) and 9 to 43 % (MC), while the Hamiltonian one halves. With the spacetime
-  *fixed* the oscillation of WENO-Z on two levels is up to 31 % larger (5.1·10⁻³ to 6.7·10⁻³) at 1.0 and 0.75, equal at 0.5, and 16 % larger on one box at 0.5; the momentum constraint of MC on one box is 9 to 12 % worse; with the spacetime evolving it is 2 to 11 times *smaller*.
+  *fixed* the oscillation of WENO-Z on two levels is up to 31 % larger (5.1·10⁻³ to 6.7·10⁻³) at 1.0 and 0.75, equal at 0.5, and 16 % larger on one box at 0.5; the momentum constraint of MC on one box is 9 to 12 % worse; with the spacetime evolving the oscillation is 1.6 to 11 times *smaller*.
 - **9.** Drifts of a few 10⁻³ change sign from one spacing to the next, so an order means little. One case deserves attention: evolving, WENO-Z, the candidate's drift is
   −9.2·10⁻³, +4.0·10⁻³, +6.3·10⁻³ at 1.0, 0.75, 0.5. **It does not fall between the last two.** Today's extrapolates (second order) to about +0.2·10⁻². On one box (C3, 0.75) it is +1.0·10⁻³, a quarter of
   that on two levels, so part of what is left seems to come from the join of the boxes; the rest from the outer edge at 21, the floor or the surface is not known.
 - **10.** Moving star, WENO-Z: 72 to 80, 32 to 40, 440 to 468 resets; at rest, MC, fixed: 0 to 24, 144 to 264, and 96 to 192 on one box. In other runs fewer: evolving, MC, 960 to 0
-  and 336 to 144. All at the surface or in the floor.
+  and 336 to 144. Where they are was not looked at.
 
 ## The drifts
 | Mean of ρ_c/ρ_c(0) − 1 over the second half | Scheme | h | today | four cells | candidate |
