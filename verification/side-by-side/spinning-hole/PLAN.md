@@ -99,3 +99,18 @@ Built in its image in 7 minutes (with three processor features switched off that
 - At 4M the errors of the metric outside 2.1M are 1.7·10⁻⁶ (coarse) and 2.0·10⁻⁸ (fine), so the method converges. Nothing about growth can be read from 4M.
 - **Constraint and error** are its `L2IntegralNorm` (root of the integral over the volume), for the four outer shells together (r > 2.1M) and for each shell. The rules use only ratios in time, so its normalisation does not matter.
 - The program stops now and then with a memory error in the first second, before anything is computed; it is then started again, at most five times, and that is recorded. Once it has begun to compute, no run is repeated.
+
+## 10. Where and when ours begins to grow, 26 December, 14:30 (nothing of SpECTRE's has been read yet)
+The repeat of check 5's coarse and middle grid gives its csv files byte by byte. By section 5 (`tools/begins.py`, `results/ours_begins.txt`), the time from which a shell stays above 1.5 times its own mean of 100M to 200M:
+
+| Distance from the hole | Coarse: constraint | metric | Middle: constraint | metric |
+|---|---|---|---|---|
+| 1.5M to 2.1M (inside the horizon) | 860 | 680 | **240** | **220** |
+| 2.1M to 4.2M | 880 | 680 | **460** | **200** |
+| 4.2M to 8.4M | 980 | 680 | – | 500 |
+| 8.4M to 16M | 960 | 800 | 980 | 680 |
+| 16M to 32M | **780** | 740 | 780 | 760 |
+
+- **By the rule no one place is first,** because the two grids do not say the same: on the coarse one the constraint rises first in the outermost shell.
+- **On the middle grid the growth begins at the hole and arrives farther out later:** 200M to 240M up to 4.2M, 500M, 680M, 760M outwards. There the constraint inside the horizon grows by 985 % to the end, from 2.1M to 4.2M by 556 %, farther out by 41 to 169 %.
+- **My prediction** (the outer shells, on neither grid by a clear margin) is wrong for the middle grid.
