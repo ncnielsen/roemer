@@ -35,7 +35,7 @@ For orientation only, not of the release commit: main before the merge ffcb6435 
 |---|---|
 | `cost_of_matter` | last, alone, load below 6; one repeat if it fails, which decides |
 | `parts_of_a_step`, `the_planners_marks_on_real_cards`, `cuts_are_chosen_in_50_ms`, `all_levels_are_chosen_in_50_ms`, `band_speed_vacuum`, `gpu_ram_expansion_throughput` and the other tests of speed and of the planner | one after another, after everything that loads the processor |
-| `a_move_takes_the_processor_less_than_200_ms`, `band_speed_stars` | the same. 0.15 ran the first of them beside three others |
+| `a_move_takes_the_processor_less_than_200_ms`, `band_speed_stars` | the same. The first is not in the list of 0.15's run on the card, so it is new there |
 | `how_the_boxes_of_the_card_test_divide` | the same; a count on the processor, 22 minutes in 0.15 |
 | `the_second_process` | a helper of other tests, passes at once by itself |
 | `what_travels`, `whoever_is_left_ends_within_15_seconds`, `the_first_process` of `golden_computers` | not on the card, as in 0.15; the second is worth a run by hand if the connection between two computers has changed |
