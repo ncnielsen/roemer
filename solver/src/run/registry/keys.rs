@@ -538,7 +538,10 @@ impl<'a> Keys<'a> {
 
     /// Its keys, their values, the tables in it, and whether every key it must have is there.
     pub fn check(&self) -> Result<(), String> {
-        for (k, v) in self.t {
+        // first the keys that decide which others the table has: a wrong word there would make the others look out of place
+        let decides = |k: &str| self.rows().any(|r| r.only.is_some_and(|(key, _)| key == k));
+        let (first, rest): (Vec<_>, Vec<_>) = self.t.iter().partition(|(k, _)| decides(k));
+        for (k, v) in first.into_iter().chain(rest) {
             let row = self.rows().filter(|r| r.name == k).find(|r| self.has(r));
             let Some(row) = row else { return Err(self.unknown(k)) };
             row.check(v).map_err(|e| format!("{}{k}{e}", self.head()))?;
