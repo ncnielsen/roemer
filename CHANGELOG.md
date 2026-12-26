@@ -97,10 +97,6 @@ All notable changes are recorded here. The format follows
   - *What changes:* nothing on Linux; results there are the same to the last bit. On Windows, repeat runs on a card with `formulation = "gh"` or `"sgb"`.
 - **Without an NVIDIA driver, `Gpu::open` returns an error.** It ended the program with a crash. `roemer` was not affected: it looks for a card first.
 
-### Changed
-- **Several NVIDIA cards copy directly to each other where they can** (NVLink, or a PCIe path the driver allows). Until now every copy between two cards went through the processor's memory. The values are the same. The log says for every
-  two cards which way their copies go, and why not directly; `ROEMER_CARD_COPIES=host` keeps to the processor's memory (`direct`, the default; `refused`, to try the way out). The gain is not measured yet.
-
 ### Added
 - `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.
 - **`[evolution] outer_edge` chooses the condition at the outer edge of an open box.** `"interior-rate"`, the default, is the condition of every release so far: Sommerfeld's with the interior's own rate of change added.
