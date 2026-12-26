@@ -1,0 +1,55 @@
+# A fast-spinning black hole from FUKA: plan
+
+Written and committed before any of these runs. The hole has a dimensionless spin of 0.84, is computed by FUKA 3.0 outside its horizon only, and is
+evolved by `roemer` with `kind = "fuka_hole"`, which fills the inside. **Question: does the hole keep its mass and its spin, and does the filling stay
+invisible outside?**
+
+## 1. What is known without a run
+
+- FUKA's data: Christodoulou mass 1, spin parameter 0.84, so angular momentum J = 0.84, irreducible mass 0.878233 (its `.info` file, and
+  M_irr² = (1 + √(1 − χ²)) / 2). Its mass at infinity is 1.00616.
+- **J is constant.** The data are symmetric about the axis of the spin, and waves with that symmetry carry no angular momentum.
+- **The horizon's area cannot shrink,** so M_irr cannot fall.
+- **The hole's mass cannot pass the mass at infinity,** 1.00616. The data are conformally flat, which a spinning hole at rest is not: there is a small burst
+  at the start, part of which falls in. So M_irr may grow a little.
+- The lapse, the shift and radii in coordinates say nothing here: they change with the slicing, and gauge waves pass the horizon.
+
+## 2. The runs
+
+Nine boxes about the hole, outer edge at 196.6, to t = 98.304; the files are in `runs/`. Nothing from the edge reaches the hole in that
+time: light would need 197, a gauge wave (about √2 times as fast) 139. All five on one card.
+
+| run | finest spacing | cells to the horizon's radius at the start | FUKA's points | order of the filling |
+|---|---|---|---|---|
+| coarse | 0.024 | 22.6 | 17 | 6 |
+| fine | 0.016 | 33.9 | 17 | 6 |
+| filling-5 | 0.024 | 22.6 | 17 | 5 |
+| filling-3 | 0.024 | 22.6 | 17 | 3 |
+| data-13 | 0.024 | 22.6 | 13 | 6 |
+
+Order: coarse, filling-5, data-13, filling-3, fine. The coarse run may be looked at before the fine one starts; the criteria do not change.
+
+## 3. Criteria
+
+M_irr and J (`J_akv`, from the approximate Killing vector) are those of the `horizon` observer, every 3.072 (two coarsest steps of the coarse grid, three of the fine).
+
+- **a. The start.** At t = 0, in coarse and fine: M_irr within 0.05 % of 0.878233 and J within 0.1 % of 0.84.
+- **b. The spin.** In the fine run J stays within 0.5 % of 0.84 at every output, and its largest departure is smaller than in the coarse run, or both are below 0.05 %.
+- **c. The mass.** In the fine run M_irr never lies more than 0.05 % below its largest value so far, and the hole's Christodoulou mass (from M_irr and J) never
+  passes 1.00616 by more than 0.1 %.
+- **d. The filling.** Between coarse and filling-5, at every output, M_irr differs by at most 0.02 % and J by at most 0.05 %; the (l = 2, m = 0) wave at r = 30 differs by at most 1 % of
+  its largest value; H_rms in the shell 1.5 < r < 2.4 differs by at most 10 % from t = 5 on.
+
+**Passed** if all four are met; a horizon missing at any output is a miss of the point that needs it. **Reported, not judged:** filling-3 against coarse (its error next to the horizon is known to be larger than
+the scheme's), data-13 against coarse, the wave's largest value, H_rms at both spacings.
+
+The limits come from what is known: the finder's own error at more than 10 cells is below 0.05 % for a spin of 0.9 (measured on known holes), and a repeat with a finer grid is planned if b or c fails by
+the grid alone. A miss stays on record.
+
+## 4. Before the judged runs
+
+One trial of the coarse file to t = 3.072, for the memory, the time a step takes and whether every output is written. Its numbers for a to d are not looked at.
+
+## 5. Later, not part of this plan
+
+A finest spacing of 0.012 on a 24 GB card, and 0.006 on larger ones, with the edge as here.
