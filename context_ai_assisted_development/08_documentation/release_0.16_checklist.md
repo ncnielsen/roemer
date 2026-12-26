@@ -36,7 +36,7 @@ It goes out on the day the tests have passed (D79). If anything fails, it waits 
 
 ```sh
 export MAIN=/home/ncn/git/tensor.new GUIDE=/home/ncn/git/tensor-guide.new WWW=/home/ncn/git/live/NumericalSolutionWWW      # never /home/ncn/git/tensor: that is the old history
-export REL=$MAIN/.claude/worktrees/rel016
+export REL=$(git -C $MAIN worktree list | awk '$3=="[release/0.16.0-core]"{print $1}'); echo $REL    # the folder that has the branch checked out
 export DOC=context_ai_assisted_development/08_documentation R="python3 benchmarks/tools/release_record.py"
 export SUITE=TO_FILL                # the commit of all suites, in full
 export DAY=TO_FILL                  # the day of the release, YYYY-MM-DD
