@@ -1,0 +1,11 @@
+met      5a run low: runs to 1000M
+MISSED   5b run low: constraint 2.310e-04 at 100M to 200M, 5.735e-04 at 900M to 1000M, change +148.23 %
+reported 5 run low: error of the metric 6.332e-03 and 2.422e-02; irreducible mass at the end 0.985686, exact 0.981673
+met      5a run medium: runs to 1000M
+MISSED   5b run medium: constraint 3.549e-05 at 100M to 200M, 1.637e-04 at 900M to 1000M, change +361.21 %
+reported 5 run medium: error of the metric 1.240e-03 and 7.488e-03; irreducible mass at the end 0.986086, exact 0.981673
+met      5a run high: runs to 1000M
+MISSED   5b run high: constraint 1.149e-05 at 100M to 200M, 4.096e-05 at 900M to 1000M, change +256.48 %
+reported 5 run high: error of the metric 4.279e-04 and 2.518e-03; irreducible mass at the end 0.983221, exact 0.981673
+met      5c order of the constraint at 900M to 1000M from run medium to high: 4.81
+check 5: failed

@@ -143,8 +143,10 @@ exact solutions; excision passes for holes at rest and fails for moving holes. R
   converge at fourth order but grow on Kerr–Schild slices after about 10M. A treatment for moving holes is open.
 - **At h = 0.1M and finer keep the shift term on** (the default with `scheme = "copy"`): without it a Schwarzschild
   hole becomes non-finite within the first 15M.
-- **Spinning holes are tested up to a = 0.7M, to 300M.** Their constraint drifts upwards about linearly in time; the
-  cause has not been found (the outer boundary is one candidate). Watch the `constraints` observer in long runs.
+- **The error of a spinning hole grows with time.** At a = 0.7M, tested to 300M, the constraint drifts upwards about
+  linearly. At a = 0.37M, tested to 1000M, it grows to 2.5 to 4.6 times its early value on three grids, and the hole's
+  mass is 0.16 % too large at the end on the finest (0.1M). A finer grid makes the error smaller but does not stop the
+  growth. The cause has not been found (the outer boundary is one candidate). Watch the `constraints` observer in long runs.
 
 ## Other systems on these grids
 

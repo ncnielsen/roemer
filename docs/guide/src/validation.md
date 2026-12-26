@@ -173,8 +173,8 @@ pages.
 - **Black-hole excision works for holes at rest only.** A moving excised hole becomes non-finite on fine grids;
   `roemer run` and `roemer check` warn about a hole with a velocity. Binary black holes cannot be excised: use
   punctures for them ([The generalized harmonic formulation](generalized-harmonic.md)).
-- **Spinning holes are tested only up to a = 0.7M**: in the generalized harmonic formulation to 300M, where the
-  constraint grows slowly and about linearly for a cause not yet known; in scalar–Gauss–Bonnet gravity to 100M.
+- **Spinning holes are tested only up to a = 0.7M**: in the generalized harmonic formulation to 300M, and at a = 0.37M to
+  1000M, where the constraint keeps growing for a cause not yet known; in scalar–Gauss–Bonnet gravity to 100M.
   Higher spins and longer runs are untested.
 - **Scalar–Gauss–Bonnet gravity needs a weak coupling and one hole at rest.** A run stops where the equations have
   no solution ([Scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md)).
