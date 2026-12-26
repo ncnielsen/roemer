@@ -1,0 +1,15 @@
+mc         1: drift   -3.980 %, oscillation 0.715 %, at t = 50.00 -4.545 %, rest mass -9.63e-05
+mc      0.75: drift   -1.864 %, oscillation 0.448 %, at t = 50.00 -1.496 %, rest mass -9.52e-05
+mc       0.5: drift   -0.722 %, oscillation 0.250 %, at t = 50.00 -0.073 %, rest mass -1.17e-04
+mc     0.375: drift   -0.443 %, oscillation 0.139 %, at t = 50.00 -0.045 %, rest mass -1.29e-04
+wenoz      1: drift   +0.364 %, oscillation 0.299 %, at t = 50.00 +0.964 %, rest mass -1.08e-03
+wenoz   0.75: drift   -0.075 %, oscillation 0.299 %, at t = 50.00 -0.030 %, rest mass -1.01e-03
+wenoz    0.5: drift   -0.069 %, oscillation 0.173 %, at t = 50.00 -0.030 %, rest mass -9.12e-04
+wenoz  0.375: drift   -0.055 %, oscillation 0.133 %, at t = 50.00 -0.168 %, rest mass -8.41e-04
+own        1: drift   +0.405 %, oscillation 0.259 %, at t = 50.00 +0.919 %, rest mass +5.68e-10
+own     0.75: drift   -0.069 %, oscillation 0.283 %, at t = 50.00 -0.042 %, rest mass +5.33e-10
+own      0.5: drift   -0.081 %, oscillation 0.169 %, at t = 50.00 -0.070 %, rest mass +8.17e-10
+own    0.375: drift   -0.069 %, oscillation 0.133 %, at t = 50.00 -0.204 %, rest mass +9.84e-10
+mc     FALLS: ratio 0.39 from 0.75 to 0.5, order 2.34
+wenoz  DOES NOT FALL: ratio 0.79 from 0.5 to 0.375 (sign changed, or both below 1e-3), order 0.81
+own    DOES NOT FALL: ratio 0.85 from 0.5 to 0.375 (sign changed, or both below 1e-3), order 0.55

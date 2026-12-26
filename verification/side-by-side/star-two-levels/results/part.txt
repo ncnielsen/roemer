@@ -1,0 +1,7 @@
+scheme, spacing: ours (new way) minus theirs; first above 0.1 % in size, largest and when
+wenoz  0.75 : t = 9.00, +1.32 % at t = 35.25; largest before t = 14: 0.290 %; first above +0.5 %: t = 30.0
+wenoz  0.5  : t = 14.25, +1.35 % at t = 38.25; largest before t = 14: 0.059 %; first above +0.5 %: t = 31.5
+wenoz  0.375: t = 15.00, +1.54 % at t = 38.25; largest before t = 14: 0.015 %; first above +0.5 %: t = 30.75
+mc     0.75 : t = 13.50, +1.47 % at t = 36.00; largest before t = 14: 0.175 %; first above +0.5 %: t = 29.25
+mc     0.5  : t = 14.25, +1.36 % at t = 39.00; largest before t = 14: 0.050 %; first above +0.5 %: t = 31.5
+mc     0.375: t = 15.00, +1.54 % at t = 38.25; largest before t = 14: 0.011 %; first above +0.5 %: t = 30.75

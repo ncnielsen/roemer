@@ -53,3 +53,38 @@ Theirs falls in all three set-ups, at about second order, and at 0.5 lies betwee
 
 ## 6. Order and stopping
 After the Toolkit runs, beside the building of SpECTRE; 8 threads, lowest priority; an hour or two in all, an estimate. A trial of a few steps shows whether each grid is accepted; its numbers are not used. Each run once. A run that stops with an error is reported.
+
+---
+
+## 7. Results, 26 December 2026
+Twelve runs, each once, each to t = 50 without an error. `tools/judge.py`, its words in `results/judge.txt`.
+
+**Drift of the central density in per cent, mean over t = 25 to 50** (ours: `verification/star-balance/fourth-order-metric`, branch `plan/metric-fourth-order-0.16`)
+
+| Spacing | Theirs, WENO-Z, our settings | Theirs, own settings | Ours, WENO-Z, new way | today | Theirs, MC | Ours, MC, new way | today |
+|---|---|---|---|---|---|---|---|
+| 1.0 | +0.36 | +0.41 | −0.92 | −15 | −3.98 | −4.0 | −16 |
+| 0.75 | −0.075 | −0.069 | +0.40 | −8.9 | −1.86 | −0.99 | −9.4 |
+| 0.5 | −0.069 | −0.081 | +0.63 | −3.9 | −0.72 | +0.08 | −4.2 |
+| 0.375 | −0.055 | −0.069 | +0.83 | −1.8 | −0.44 | +0.50 | −2.0 |
+
+**Verdict by section 4.** WENO-Z with our settings: *does not fall* (0.5 to 0.375, as both are below 10⁻³: 0.79, and two thirds were needed). Its own settings: *does not fall* (0.85). MC: *falls* (0.39, order 2.3).
+By the table: **both codes keep a rest on these grids; it does not count against the new way.**
+
+**What the verdict does not say.** The rule asks only whether a drift falls, not how large it is, and that was a gap in it. Theirs stops falling at 0.06 %, below its own oscillation of 0.13 to 0.3 %; ours **grows** to 0.83 %, 9 times theirs at 0.5 and 15 times at 0.375. Whose is smaller at the same spacing: with WENO-Z theirs at all four; with MC about the same at 1.0, ours at 0.75 and 0.5, theirs at 0.375, where ours has passed through zero and grows. **The rest that ours keeps is not the rest that theirs keeps,** and the verdict must not be used to close the question.
+
+**When the two part** (looked at after the verdict; `tools/figure.py`, `results/part.txt`)
+
+![Density at the centre](results/star_two_levels.png)
+
+- **Until t = 14 they agree:** at 0.375 to 0.015 % (WENO-Z) and 0.011 % (MC), at 0.5 to 0.06 %, and closer the finer the grid.
+- **At about t = 14 ours steps down** by 0.1 to 0.6 %, the less the finer the grid. Theirs does nothing there.
+- **At about t = 28 ours rises** by 1.4 to 1.6 % within ten units of time. Theirs does nothing there. This rise does **not** get smaller with the spacing: the largest difference is 1.3 to 1.5 % on every grid.
+- Both come at the same times with both schemes and at all three spacings. So the rest of ours is no slow drift: it is **two events that reach the centre at fixed times**, and the second does not converge.
+
+**What is known of the place: nothing yet.** Only the centre was recorded on our side. No suspect is named (D121).
+Differences between the runs that remain: the outer edge (24 against 21 to 22), the box's edge, 6th against 4th order in the spacetime, the coarse level's longer step, HLLC with a limiter against HLLE, the start data.
+
+**Predictions.** Wrong: that theirs falls in all three set-ups. Wrong too: that at 0.5 theirs lies between ours today and ours new; with WENO-Z it is smaller than both.
+
+**Next, a proposal:** both codes once more at 0.75 and 0.5 with the density, lapse and metric along an axis every 0.75 from t = 0 to 40. The place where the two part before t = 14 and before t = 28, followed back in time, gives where each event starts.
