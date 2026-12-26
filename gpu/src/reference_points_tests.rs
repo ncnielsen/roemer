@@ -14,7 +14,7 @@ use numerical_relativity::spacetime::gh::grid::{GhBoundary, GhGrid};
 use numerical_relativity::spacetime::sgb::equations::MghParams;
 use numerical_relativity::spacetime::sgb::grid::{flat, SgbKernel};
 use numerical_relativity::spacetime::z4c::*;
-use reader::{fluid as shared, grid, read, Comparison, Point, middle, GRID, GRID_GH, SPACING};
+use reader::{fluid as shared, grid, middle, operators as shared_operators, read, Comparison, Point, GRID, GRID_GH, SPACING};
 
 /// Whether to run: a card, or the emulation.
 fn ready() -> bool {
@@ -267,4 +267,75 @@ fn reference_points_of_the_fluid_kernels() {
         }
     }
     speeds.finish(180);
+}
+
+/// An n³ periodic box inside three layers of copies: the kernels know open boxes only.
+fn padded(data: &[f64], n: usize, nf: usize) -> Vec<f64> {
+    let m = n + 6;
+    let of = |i: usize| (i + n - 3) % n;
+    (0..m * m * m).flat_map(|p| (0..nf).map(move |f| (p, f))).map(|(p, f)| data[((of(p / (m * m)) * n + of((p / m) % m)) * n + of(p % m)) * nf + f]).collect()
+}
+
+/// The box of [`padded`] without its layers.
+fn cut(data: &[f64], n: usize, nf: usize) -> Vec<f64> {
+    let m = n + 6;
+    (0..n * n * n).flat_map(|p| (0..nf).map(move |f| (p, f))).map(|(p, f)| data[(((p / (n * n) + 3) * m + (p / n) % n + 3) * m + p % n + 3) * nf + f]).collect()
+}
+
+/// Differences, advection, dissipation and the outer band of the Z4 family's kernels, on noise.
+#[test]
+fn reference_points_of_the_z4_grid_kernels() {
+    if !ready() {
+        return;
+    }
+    for f in [Formulation::Z4c, Formulation::Ccz4, Formulation::Z4cc, Formulation::Bssn] {
+        shared_operators::check_z4(&format!("grid, {}, kernel", f.name()), 1e-12, Z4C_FIELDS, |d, c| {
+            let p = Z4cParams::default()
+                .with_formulation(f)
+                .with_shift(Shift::GammaDriver { eta: 0.0, coefficient: DriverCoefficient::ThreeQuarters })
+                .with_ko_shift_weight(c.by_shift)
+                .with_dissipation_weight(if c.root { DissipationWeight::SqrtChi } else { DissipationWeight::One });
+            let (n, data) = if c.edge.is_some() { (c.n, d.to_vec()) } else { (c.n + 6, padded(d, c.n, Z4C_FIELDS)) };
+            let mut g = GpuZ4c::new(n, SPACING, Z4C_FIELDS, &data).unwrap();
+            g.set_radpower(c.edge.flatten()).unwrap();
+            g.rhs(&p, c.sigma).unwrap();
+            let r = g.download_rhs().unwrap();
+            if c.edge.is_some() { r } else { cut(&r, c.n, Z4C_FIELDS) }
+        });
+    }
+}
+
+/// The same of the generalized harmonic kernel: dissipation, the shift's term and the outer band.
+#[test]
+fn reference_points_of_the_harmonic_grid_kernels() {
+    if !ready() {
+        return;
+    }
+    const NF: usize = 24;
+    let mut c = Comparison::new("generalized harmonic grid, kernel", 1e-12);
+    let base: [f64; NF] = std::array::from_fn(GhGrid::flat);
+    let whole = shared_operators::field(11, &base, |_| true);
+    let prm = GhParams { gamma0: 0.3, mu_l: 0.2, mu_s: 0.1, exponent: 0.0, velocity: [0.0; 3] };
+    let rates = |boundary: GhBoundary, n: usize, data: &[f64], sigma: f64, term: bool| {
+        let mut g = GhGrid::new(n, SPACING, boundary, [0.0; 3]);
+        g.raw_mut().copy_from_slice(data);
+        g.set_shift_term(term);
+        crate::gh::GpuGhGrid::new(&g, &prm, sigma).unwrap().rhs().unwrap()
+    };
+    let of_box = |sigma, term| cut(&rates(GhBoundary::Fixed, 17, &padded(&whole, 11, NF), sigma, term), 11, NF);
+    let (plain, dissipated, shifted) = (of_box(0.0, false), of_box(0.4, false), of_box(0.0, true));
+    let (free, fixed) = (rates(GhBoundary::Radiative, 11, &whole, 0.1, false), rates(GhBoundary::Fixed, 11, &whole, 0.1, false));
+    for s in read("operators.txt", 100).iter().filter(|s| s.name == "harmonic" || s.name == "harmonic_edge") {
+        let (p, i) = shared_operators::place(s, "at", 11);
+        let (at, place) = (p * NF..p * NF + NF, format!("{i:?}"));
+        if s.name == "harmonic" {
+            let less = |r: &[f64], by: f64| at.clone().map(|q| (r[q] - plain[q]) / by).collect::<Vec<f64>>();
+            c.group("dissipation", &place, &less(&dissipated, 0.4), s.values("dissipation"), 1.0);
+            c.group("term of the shift", &place, &less(&shifted, 1.0), s.values("shift_term"), 1.0);
+        } else {
+            c.group("outer edge", &place, &free[at.clone()], s.values("condition"), 1.0);
+            c.group("given edge", &place, &fixed[at], &[0.0; NF], 1.0);
+        }
+    }
+    c.finish(3 * 2 + 8 * 2);
 }

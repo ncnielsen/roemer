@@ -111,7 +111,6 @@ fn a_hole_at_rest_in_bssn() {
 /// The hole's exact solution stands still: after 10 M the mass of its horizon has changed by less than 5e-4 and the gauge constraint stays
 /// where the grid's error puts it.
 #[test]
-#[ignore = "fails with the default boundary of 0.15 (finding GSC-1); branch fix/review-silent-faults-0.16 repairs it: switch on after its merge"]
 fn a_hole_at_rest_in_the_generalized_harmonic_system() {
     let out = run(
         System::Harmonic,

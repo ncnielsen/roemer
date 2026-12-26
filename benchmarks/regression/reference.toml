@@ -74,6 +74,10 @@ name = "r1"
 # References re-recorded 14 Dec 2026 on the RTX 4090 after the merge-sizing fix (merged boxes now cover their boxes
 # at any orientation, so R1's merged boxes are larger): the six values moved by 1e-5 to 8e-5 relative, about a hundred
 # times less than R1's resolution error; common_horizon_from unchanged. Star and head-on were unchanged bit for bit.
+# References re-recorded 26 Dec 2026 for 0.16 (D128): eleven here and headon.E_rad_r10, from the run of commit 2b363c1f
+# (logs/20261226_142444_2b363c1f.log). Changed on purpose: the boxes follow the holes by the repaired path (D110), and waves
+# (D111) and worldtubes (D113) are read on 48 rings. Horizon values by 0.7 to 2e-4 relative, the peak of Psi4 0.8 M earlier, E_rad +0.4 %, the
+# memory from r = 30 +4 %. The share of the path in the earlier peak was not measured by itself. The news is nearer to Ext-CCE:0001.
 run_file = "verification/orbiting-binary/runs/binary_r1_cce_long.toml"
 gpu = true
 end = "completed"
@@ -85,7 +89,7 @@ series = "horizon_3"
 column = "chi"
 t_min = 220.0
 t_max = 250.0
-reference = 0.6874133340811318
+reference = 0.68754709853684
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -95,7 +99,7 @@ series = "horizon_3"
 column = "M_H"
 t_min = 220.0
 t_max = 250.0
-reference = 0.9600769549741964
+reference = 0.9599478284419735
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -105,7 +109,7 @@ series = "horizon_3"
 column = "J_akv"
 t_min = 220.0
 t_max = 250.0
-reference = 0.6336226303194444
+reference = 0.6335755183847167
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -115,7 +119,7 @@ series = "waves"
 column = "r40_l2m2_re"
 column_im = "r40_l2m2_im"
 t_max = 250.0
-reference = 213.606560435966
+reference = 212.81498939234365
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -124,7 +128,7 @@ measure = "waves_extrapolated_energy"
 mass = 1.01
 order = 1
 t_max = 250.0
-reference = 3.357162048017278e-2
+reference = 0.03371252200364889
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -133,7 +137,7 @@ measure = "waves_extrapolated_jz"
 mass = 1.01
 order = 1
 t_max = 250.0
-reference = 2.4138747411240918e-1
+reference = 0.24156999043211833
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -213,7 +217,7 @@ cce = "cce_worldtube_6"
 series = "news"
 column = "l2m2_re"
 column_im = "l2m2_im"
-reference = 0.15979706376595892
+reference = 0.1595806441628595
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -223,7 +227,7 @@ cce = "cce_worldtube_6"
 series = "news"
 column = "l2m2_re"
 column_im = "l2m2_im"
-reference = 201.37681245472783
+reference = 200.14278349033663
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -231,7 +235,7 @@ name = "cce_r30_dh20"
 measure = "attribute"
 cce = "cce_worldtube_6"
 key = "memory.dh20"
-reference = 0.05900868803238703
+reference = 0.06145421309892339
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -241,7 +245,7 @@ cce = "cce_worldtube_7"
 series = "news"
 column = "l2m2_re"
 column_im = "l2m2_im"
-reference = 0.15730616372538234
+reference = 0.15701823645056825
 tolerance = 1e-5
 
 [[case.quantity]]
@@ -249,7 +253,7 @@ name = "cce_r50_dh20"
 measure = "attribute"
 cce = "cce_worldtube_7"
 key = "memory.dh20"
-reference = 0.0578054282612363
+reference = 0.05782603559478451
 tolerance = 1e-5
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -376,7 +380,7 @@ measure = "value_at"
 series = "psi4"
 column = "E_rad"
 t = 20.0
-reference = 1.1329572748451933e-4
+reference = 0.00011328406949732538
 tolerance = 1e-6
 
 # ---------------------------------------------------------------------------------------------------------------
