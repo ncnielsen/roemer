@@ -139,6 +139,7 @@ All notable changes are recorded here. The format follows
 - **What 0.15.0 lists as known limitations still holds,** except for its boson and Proca stars, the head-on collision, the waves of a universe and the several cards above. The repair of the drift of a star at rest that was planned for 0.16 is not in this version.
 - **Neutrino rates in very dense matter are partly too large, without a message**, in every release with neutrinos (0.10 to 0.15) and still. The beta processes count the degeneracy of one of the two nucleons where the published formulas (Ruffert et al. 1996, A13 and A14) count both.
   Estimated for two simplified merger remnants: total energy lost 2 to 4 % off, electron antineutrinos 1 to 8 % too low, net lepton number up to 28 % off. A repair is planned for 0.17 (guide, known limitations).
+- **What ran on a real card with this version:** TO FILL (RTX 4090). The whole record: `benchmarks/release_records/0.16.0.json`.
 
 ## [0.15.0] — 2026-12-25
 
