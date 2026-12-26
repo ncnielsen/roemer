@@ -1183,6 +1183,51 @@ fn radiating_boxes_that_merge() -> Case {
     Case::following("two hot stars with M1 whose boxes merge", 0.25, 4, Some((1, nearer)), merging_hot_stars)
 }
 
+/// What goes to a card comes back: every array of the fluid's state with a value of its own in every place, up and down
+/// again without a step, on one card and in blocks on two. So an array that one of the two ways forgets shows itself,
+/// also one added later (each is named by [`Kept`]).
+#[test]
+fn every_array_of_the_state_comes_back() {
+    if !gpu_available() {
+        println!("skipped: no GPU device");
+        return;
+    }
+    let mut seen = Vec::new();
+    for m1 in [false, true] {
+        let kept = FluidPhysics { mhd: true, table: true, leakage: !m1, m1, ..Default::default() }.kept();
+        let mut given = hot_magnetised(m1);
+        let mut x = 0.0;
+        for f in given.fluids.iter_mut().flatten() {
+            for &k in &kept {
+                for v in f.kept_mut(k) {
+                    x += 1.0;
+                    *v = 1.0 + x * 1e-9;
+                }
+            }
+        }
+        let same = |way: &str, back: &FluidTree| {
+            for (a, b) in given.fluids.iter().flatten().zip(back.fluids.iter().flatten()) {
+                for &k in &kept {
+                    assert!(a.kept(k).iter().zip(b.kept(k)).all(|(a, b)| a.to_bits() == b.to_bits()), "{way}: {k:?} does not come back");
+                }
+            }
+        };
+        let mut back = hot_magnetised(m1);
+        GpuFluidTree::new(&given).unwrap().download_into(&mut back).unwrap();
+        same("one card", &back);
+        if let Some(cards) = open(2) {
+            back.fluids.iter_mut().flatten().for_each(|f| kept.iter().for_each(|&k| f.kept_mut(k).fill(0.0)));
+            BlockedFluidTree::on(&given, cards, about(Some(8), 0), LeftOut::Nothing).unwrap().download_into(&mut back).unwrap();
+            same("blocks", &back);
+        }
+        seen.extend(kept);
+    }
+    // (all nine were there)
+    for k in Kept::of_matter(true, true).into_iter().chain(Kept::of_neutrinos(true, true)) {
+        assert!(seen.contains(&k), "{k:?}");
+    }
+}
+
 /// F5-c: leakage and M1 on two levels, each with a magnetic field: every kernel and every message.
 #[test]
 fn a_star_with_neutrinos_in_blocks_matches_one_card() {
