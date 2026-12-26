@@ -8,6 +8,7 @@ from = 2
 points = 33
 [initial_data]
 kind = "punctures"
+solver = "finite-difference"   # as this run was made; the default since 0.16 is "spectral"
 [[initial_data.puncture]]
 mass = 0.8
 position = [0.03,0.03,0.03]

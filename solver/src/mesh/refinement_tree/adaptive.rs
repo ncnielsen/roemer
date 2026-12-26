@@ -341,9 +341,6 @@ fn limit(cubes: &mut Vec<Cube>, max_boxes: usize) {
     }
 }
 
-/// The margin (parent cells) between a box and its parent's edge: the interpolation stencils' (as `fits`).
-const MARGIN: i64 = 4;
-
 /// What [`RefinedTree::regrid`] did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RegridReport {
@@ -432,6 +429,8 @@ impl RefinedTree {
         if s.from < 1 || s.from >= n_levels {
             return Err(format!("regrid: from = {} needs 1 ≤ from < levels ({n_levels})", s.from));
         }
+        // between a box and its parent's faces, as `fits`
+        let margin = self.join.margin() as i64;
         // finest first: clusters, then widened until every finer box (with the stencils' margin) lies in one box
         let mut cubes: Vec<Vec<Cube>> = vec![Vec::new(); n_levels];
         for l in (s.from..n_levels).rev() {
@@ -439,7 +438,7 @@ impl RefinedTree {
             let mut level: Vec<Cube> = if tags.is_empty() { self.levels[l].iter().map(|nd| self.cube_of(l, nd)).collect() } else { cubes_from_tags(&tags, s) };
             if l + 1 < n_levels {
                 for ch in &cubes[l + 1] {
-                    let r = coarsen(needed(ch));
+                    let r = coarsen(needed(ch, margin));
                     if !level.iter().any(|c| c.contains_rect(&r)) {
                         level.push(Cube::around(r, 0));
                     }
@@ -466,14 +465,14 @@ impl RefinedTree {
             } else {
                 out[l - s.from - 1].iter().map(|(c, _)| (c.c.map(|v| 2 * (v - c.k)), c.c.map(|v| 2 * (v + c.k)))).collect()
             };
-            let parent_of = |c: &Cube| parents.iter().position(|p| inside(&needed(c), p));
+            let parent_of = |c: &Cube| parents.iter().position(|p| inside(&needed(c, margin), p));
             let mut level = cubes[l].clone();
             let mut round = 0;
             loop {
                 let mut clipped_now = false;
                 for cube in level.iter_mut() {
                     if parent_of(cube).is_none() {
-                        clip(cube, &parents).map_err(|e| format!("regrid: level {} is too small for the boxes of level {l} ({e})", l - 1))?;
+                        clip(cube, &parents, margin).map_err(|e| format!("regrid: level {} is too small for the boxes of level {l} ({e})", l - 1))?;
                         clipped += 1;
                         clipped_now = true;
                     }
@@ -511,7 +510,7 @@ impl RefinedTree {
         if old[s.from..] == new[..] {
             return Ok(RegridReport { changed: false, boxes: boxes(self), clipped });
         }
-        let c0 = self.levels[0][0].origin;
+        let (c0, join) = (self.levels[0][0].origin, self.join);
         for l in s.from..n_levels {
             let (h, hp) = (self.spacing(l), self.spacing(l - 1));
             let mut nodes: Vec<Node> = Vec::new();
@@ -551,7 +550,7 @@ impl RefinedTree {
                                 }
                                 None => {
                                     let x = [(gi[0] - pc[0]) as f64 * h, (gi[1] - pc[1]) as f64 * h, (gi[2] - pc[2]) as f64 * h];
-                                    interpolate_all(praw, pn, hp, st, x, &mut raw[b..b + st])?;
+                                    join.interpolate_all(praw, pn, hp, st, x, &mut raw[b..b + st]).ok_or_else(|| format!("regrid: point {x:?} outside its parent"))?;
                                 }
                             }
                         }
@@ -567,34 +566,9 @@ impl RefinedTree {
     }
 }
 
-/// Every field at `x` (local coordinates of a box of `n` points, spacing `h`): [`interpolate`] for each field,
-/// the same operations in the same order, with the stencil found once.
-fn interpolate_all(state: &[f64], n: usize, h: f64, st: usize, x: [f64; 3], out: &mut [f64]) -> Result<(), String> {
-    use crate::analysis::sphere::axis_stencil;
-    let stencil = |a: usize| axis_stencil(x[a], n, h).ok_or_else(|| format!("regrid: point {x:?} outside its parent"));
-    let ((bx, wx), (by, wy), (bz, wz)) = (stencil(0)?, stencil(1)?, stencil(2)?);
-    for (f, o) in out.iter_mut().enumerate() {
-        let mut sum = 0.0;
-        for a in 0..4 {
-            let mut sy = 0.0;
-            for b in 0..4 {
-                let row = ((bx + a) * n + by + b) * n + bz;
-                let mut sz = 0.0;
-                for c in 0..4 {
-                    sz += wz[c] * state[(row + c) * st + f];
-                }
-                sy += wy[b] * sz;
-            }
-            sum += wx[a] * sy;
-        }
-        *o = sum;
-    }
-    Ok(())
-}
-
-/// The region of the parent's lattice a box needs: itself and the stencils' margin.
-fn needed(c: &Cube) -> Rect {
-    (c.c.map(|v| v - c.k - MARGIN), c.c.map(|v| v + c.k + MARGIN))
+/// The region of the parent's lattice a box needs: itself and the stencils' `margin`.
+fn needed(c: &Cube, margin: i64) -> Rect {
+    (c.c.map(|v| v - c.k - margin), c.c.map(|v| v + c.k + margin))
 }
 
 /// The smallest rectangle of the next coarser lattice holding `r`.
@@ -606,19 +580,19 @@ fn inside(r: &Rect, p: &Rect) -> bool {
     (0..3).all(|a| r.0[a] >= p.0[a] && r.1[a] <= p.1[a])
 }
 
-/// Shrink and move `cube` into the parent (rectangle of the parent's lattice) nearest its centre.
-fn clip(cube: &mut Cube, parents: &[Rect]) -> Result<(), String> {
+/// Shrink and move `cube` into the parent (rectangle of the parent's lattice) nearest its centre, `margin` cells from its faces.
+fn clip(cube: &mut Cube, parents: &[Rect], margin: i64) -> Result<(), String> {
     let p = (0..parents.len())
         .min_by_key(|&p| (0..3).map(|a| (2 * cube.c[a] - (parents[p].0[a] + parents[p].1[a])).abs()).max().unwrap())
         .ok_or("no parent")?;
     let (plo, phi) = parents[p];
-    let kmax = (0..3).map(|a| (phi[a] - plo[a] - 2 * MARGIN) / 2).min().unwrap();
+    let kmax = (0..3).map(|a| (phi[a] - plo[a] - 2 * margin) / 2).min().unwrap();
     if kmax < 2 {
         return Err(format!("parent {p} holds no box of 9 points inside its margins"));
     }
     cube.k = cube.k.min(kmax);
     for a in 0..3 {
-        cube.c[a] = cube.c[a].clamp(plo[a] + MARGIN + cube.k, phi[a] - MARGIN - cube.k);
+        cube.c[a] = cube.c[a].clamp(plo[a] + margin + cube.k, phi[a] - margin - cube.k);
     }
     Ok(())
 }
@@ -695,7 +669,7 @@ mod tests {
         let st = g.raw().len() / 13usize.pow(3);
         let x = [0.37, -0.81, 1.13];
         let mut out = vec![0.0; st];
-        interpolate_all(g.raw(), 13, 0.3, st, x, &mut out).unwrap();
+        crate::mesh::join::JoinOrder::Four.interpolate_all(g.raw(), 13, 0.3, st, x, &mut out).unwrap();
         for f in 0..st {
             assert_eq!(out[f].to_bits(), crate::analysis::sphere::interpolate(g.raw(), 13, 0.3, st, f, x).unwrap().to_bits());
         }

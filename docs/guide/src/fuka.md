@@ -209,8 +209,11 @@ FUKA's "total mass" M_inf).
 ## A single black hole
 
 `kind = "fuka_hole"` starts a run from one black hole of FUKA 3 (`BH_TOTAL_BC`): conformally flat, maximally sliced, spinning
-about z, at the origin. It runs on refinement boxes of vacuum spacetime, on the processor and the GPU. **It is tested with
-values made from known solutions, on the processor and on an emulated card. It has not yet been run with FUKA's own data, nor on a real card.**
+about z, at the origin. It runs on refinement boxes of vacuum spacetime, on the processor and the GPU. It is tested with
+values made from known solutions, on the processor and on an emulated card, and with FUKA's own data for a hole of spin 0.84 on an AMD card: for 98 times
+the hole's mass the spin stays within 0.033 % at a finest spacing of 0.016
+([the check](https://github.com/ncnielsen/roemer/tree/main/verification/fuka-hole)). Spacings near 0.006 and much longer runs are not tested.
+Read the horizon on a `level` whose box reaches at least 1.5 times as far as the horizon: the search starts from a sphere larger than the horizon and finds nothing if that does not fit.
 
 ```toml
 format = 3

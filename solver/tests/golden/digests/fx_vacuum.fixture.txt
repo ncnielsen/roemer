@@ -1,0 +1,9 @@
+# golden digests of case fx_vacuum.fixture (solver/tests/golden/mod.rs); summary lines are not compared
+output f6d24d400022b043f248d61fa26ddaeb53f4b9b3b880a7f87b00f4916109a8bd
+files e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+result completed
+# fx_vacuum resumed from its 0.9 fixture, whose first steps were tracked by the rule of 0.9 (first order in time): not the straight run
+# attr result = completed to t = 0.8
+# series constraints: 3 rows x 3 columns; last row (first 6) 8.000000e-1 5.034495e0 2.336285e-1
+# series horizon: 5 rows x 17 columns; last row (first 6) 8.000000e-1 NaN NaN NaN NaN NaN
+# series track: 5 rows x 7 columns; last row (first 6) 8.000000e-1 -2.350017e0 4.979545e-2 4.979545e-2 2.350017e0 4.979545e-2

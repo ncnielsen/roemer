@@ -14,15 +14,18 @@ A row passes only if every deciding mark passes, for Z4c and CCZ4 (plan, "Rules"
 | 1 | robust stability | **failed** | stable for every ρ and as small as the paper's, but the noise grows faster than the marks allow (undamped, to 1000 crossing times: ×11 from 500 to 1000, mark ×3) |
 | 2 | linear wave, 10⁻⁸ | **passed** | phase and amplitude as the theory of the scheme says; at ρ = 4 the marks only bound the rounding error |
 | 3 | gauge wave 0.01 | **failed** (Z4c, puncture gauge); all marks in harmonic slicing passed | phase 0.0435 rad, predicted 0.0454; in the puncture gauge the lapse wave is not suppressed |
-| 4 | gauge wave 0.1 | CCZ4 **passed** (within 5 % of the paper). Z4c: marks passed, better than the paper, not "to 1000" at ρ = 1. Puncture gauge: **failed in substance** | the lapse collapses to 0 at T ≈ 140; the plan's mark for it is met only by its letter |
-| 5 | shifted gauge wave 0.01 | **passed** | Z4c's survival has no published counterpart: no mark possible |
-| 6 | shifted gauge wave 0.1 | CCZ4 **passed**; Z4c order passed, life time no mark possible; puncture gauge **failed in substance** as in row 4 | |
+| 4 | gauge wave 0.1 | CCZ4 **passed at ρ = 2 and 4** (within 5 % of the paper); **at ρ = 1 it misses**: its error exceeds 1 at T = 677, which the plan calls a crash. Z4c: marks passed, better than the paper, not "to 1000" at ρ = 1. Puncture gauge: **failed in substance** | the lapse collapses to 0 at T ≈ 140; the plan's mark for it is met only by its letter |
+| 5 | shifted gauge wave 0.01 | **passed** in harmonic slicing; in the puncture gauge as row 3: no crash, which is all the plan asks, but the lapse wave does not die out | Z4c's survival has no published counterpart: no mark possible |
+| 6 | shifted gauge wave 0.1 | CCZ4 **passed at ρ = 2 and 4; at ρ = 1 it misses** (its error exceeds 1 at T = 463); Z4c order passed, life time no mark possible; puncture gauge **failed in substance** as in row 4 | |
 | 7 | Gowdy, expanding | **failed** | errors 1.4 to 30 times smaller than the paper's until t = 10, but our runs end at t = 14, 16, 17, the paper's at 26 to 28 (ρ = 2, 4) |
 | 8 | Gowdy, collapsing | **failed for Z4c** (errors 2.1 to 2.6 times the paper's, mark 2); CCZ4 **passed** | order 3.98 and 3.97 |
 | 9 | damping rates | **passed**, constant mode no mark possible | largest relative error 1.3·10⁻⁴ |
 | 10 | boson and Proca stars | **failed** | two of ten printed numbers missed by 3.4 and 1.75 units of the last digit; a second, independent solution agrees with ours |
 
-Marks of rows 1 to 8 as `scripts/judge.py` counts them: 140 passed, 22 failed (1c: 2, 1d: 6, 3d: 3, 7c: 6, 8b: 5). The three passes of 4c are the ones overruled below.
+Marks of rows 1 to 8 as `scripts/judge.py` counts them: 138 passed, 24 failed, none missing (1c: 2, 1d: 6, 3d: 3, 4a: 1, 6a: 1, 7c: 6, 8b: 5). The three passes of 4c are the ones overruled below.
+
+**Judged again on 26 December 2026, on the same stored outputs.** A review found that the script passed runs that were missing, cut short or not finite, and that it did not apply the plan's own rule for a crash (an error above 1) to CCZ4. Now such runs count as missing and
+the rule holds for every row; `scripts/test_judge.py` plants twelve faults and all are noticed. No stored output was missing or broken. Two marks changed from passed to failed, both CCZ4 at the coarsest grid (4a and 6a, ρ = 1); before, the count was 140 passed and 22 failed.
 
 ## New checks after the diagnosis
 

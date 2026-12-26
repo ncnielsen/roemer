@@ -1,0 +1,48 @@
+# The judged run: boundary, holes and spheres together.
+# See ../PLAN.md. Two equal Brill-Lindquist holes at rest, 12.74 M apart (Sperhake et al. 2011, arXiv:1105.5391, Table I, q = 1).
+format = 3
+[grid]
+spacing = 4.0
+points = 133
+levels = 8
+[grid.chains]
+from = 4
+points = 45
+[initial_data]
+kind = "punctures"
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.015625, 0.015625, 6.385625]
+[[initial_data.puncture]]
+mass = 0.5
+position = [0.015625, 0.015625, -6.354375]
+[gauge]
+initial = "pre-collapsed"
+eta = 1.6
+[evolution]
+t_end = 195.0
+[device]
+kind = "gpu"
+[[observe]]
+kind = "track"
+every = 1.0
+[[observe]]
+kind = "horizon"
+every = 4.0
+level = 4
+r0 = 1.0
+[[observe]]
+kind = "waves"
+every = 1.0
+radii = [25.0, 30.0, 35.0, 40.0, 45.0, 50.0, 55.0, 60.0]
+l_max = 4
+[[observe]]
+kind = "cce_worldtube"
+every = 1.0
+radius = 40.0
+l_max = 16
+[[observe]]
+kind = "cce_worldtube"
+every = 1.0
+radius = 60.0
+l_max = 16

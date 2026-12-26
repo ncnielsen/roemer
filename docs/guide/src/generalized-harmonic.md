@@ -80,7 +80,7 @@ format = 3
 spacing = 0.4
 points = 41
 levels = 3
-boundary = "radiative"   # or "fixed": level 0's band keeps its values (stationary data)
+boundary = "fixed"       # level 0's outer band keeps its values (the default for a hole at rest); or "radiative" (below)
 follow = true
 [initial_data]
 kind = "kerr_schild"     # also "flat", "gauge_wave", "linear_wave" (amplitude)
@@ -113,6 +113,12 @@ kind = "horizon"
 every = 2.0
 ```
 
+**The outer boundary.** `"fixed"` keeps the outer band of level 0 at the initial values. For a black hole at rest these are exact, so this is the default there.
+`"radiative"` applies an outgoing-wave condition to every field; it is the default for all other data: flat space, waves and a moving hole. Do not use it for a hole at rest.
+It treats the fields as waves on flat space that fall off like 1/r, but the stored gauge source of a Kerr–Schild hole falls off like 1/r². The condition moves it at the
+edge although nothing happens there, and the disturbance travels inward: with 33 points at h = 0.4M on one level the irreducible mass is 2 % too small at t = 15M. With
+`"fixed"` a wave that reaches the edge is reflected, so a disturbed hole needs an edge far enough away. A checkpoint goes on with the boundary its run was begun with.
+
 `roemer run` and `roemer check` read these files (`formulation = "gh"` sends them to the GH reader); runs write
 `<name>.h5` and resume from `checkpoints/<name>.ckpt`. The Hamiltonian and momentum constraints and the horizon are
 measured by the Z4c code's own measurements on the same spacetime (the GH state converted to ADM data).
@@ -143,8 +149,10 @@ exact solutions; excision passes for holes at rest and fails for moving holes. R
   converge at fourth order but grow on Kerr–Schild slices after about 10M. A treatment for moving holes is open.
 - **At h = 0.1M and finer keep the shift term on** (the default with `scheme = "copy"`): without it a Schwarzschild
   hole becomes non-finite within the first 15M.
-- **Spinning holes are tested up to a = 0.7M, to 300M.** Their constraint drifts upwards about linearly in time; the
-  cause has not been found (the outer boundary is one candidate). Watch the `constraints` observer in long runs.
+- **The error of a spinning hole grows with time.** At a = 0.7M, tested to 300M, the constraint drifts upwards about
+  linearly. At a = 0.37M, tested to 1000M, it grows to 2.5 to 4.6 times its early value on three grids, and the hole's
+  mass is 0.16 % too large at the end on the finest (0.1M). A finer grid makes the error smaller but does not stop the
+  growth. The cause has not been found (the outer boundary is one candidate). Watch the `constraints` observer in long runs.
 
 ## Other systems on these grids
 

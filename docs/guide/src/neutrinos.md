@@ -40,7 +40,7 @@ Radice et al. 2016 also name for THC. That is the scheme here, equation for equa
 - **Species**: ν_e, ν̄_e, and ν_x standing for each of ν_μ, ν̄_μ, ν_τ, ν̄_τ (the matter loses four times ν_x's
   energy).
 - **Emission**: β-processes (electron capture on protons, positron capture on neutrons), e⁺e⁻ pair annihilation,
-  transverse plasmon decay (Ruffert et al. B1–B17), and bremsstrahlung, each with its Pauli blocking factors.
+  transverse plasmon decay (Ruffert et al. B1–B17), and bremsstrahlung, each with its Pauli blocking factors, except that the beta processes count the degeneracy of one nucleon only ([known limitations](validation.md#neutrino-blocking)).
   The neutrinos' degeneracy goes from β-equilibrium in opaque matter to zero in transparent matter as
   1 − e^{−τ} (Ruffert et al. A3–A5).
 - **Opacities**: scattering on free nucleons and absorption of ν_e on neutrons and ν̄_e on protons, averaged over
@@ -186,5 +186,6 @@ there are not physical; use a table that reaches lower Y_e.
   primitive recovery failed near t = 50. It was not a refinement effect (the same free streaming was present on one
   level, which only survived longer); with the limits apart both runs reach t = 60.
 - Luminosities are not redshifted to infinity; the flux through a sphere is taken from the cell containing each
-  quadrature node (no interpolation).
+  quadrature node (no interpolation). With the default of 16 rings this is good to about 0.4 % on a smooth flux and to
+  about 2 % on one with short waves of 10 %; with `n_theta = 48` to about 0.1 %.
 

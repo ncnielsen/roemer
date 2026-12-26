@@ -675,8 +675,8 @@ EOS_FN void m1_coefficients(const double* prm, double rho, double y, double ye, 
 // m1::closures: the moments (3 × 14 per cell) of every cell's radiation; with want_chi the χ of each species
 extern "C" __global__ void m1_closures(const double* __restrict__ rad, const double* __restrict__ q, const double* __restrict__ met, double* __restrict__ mo,
                                        double* __restrict__ chi, BRICK int nc, int eddington, int want_mo, int want_chi) {
-    long ncells = FC_STORED(nc);
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long ncells = FC_STORED(nc);
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     int c[3] = FC_COORDS(p, nc);
     if (!FC_NEAR(c, 1)) return;
@@ -700,8 +700,8 @@ extern "C" __global__ void m1_closures(const double* __restrict__ rad, const dou
 extern "C" __global__ void m1_coef(const double* __restrict__ rad, const double* __restrict__ mo, const double* __restrict__ q, const double* __restrict__ ye,
                                    const double* __restrict__ lt, const double* __restrict__ met, double* __restrict__ co, BRICK int nc, double h, double ox, double oy,
                                    double oz, const double* __restrict__ fp, const double* __restrict__ prm, double dt) {
-    long ncells = FC_STORED(nc);
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long ncells = FC_STORED(nc);
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     int c[3] = FC_COORDS(p, nc);
     if (!FC_NEAR(c, 1)) return;
@@ -727,11 +727,11 @@ extern "C" __global__ void m1_coef(const double* __restrict__ rad, const double*
 // m1::faces: thread t = a·cells + p, the flux through the low face along a of cell p (zero off the active faces)
 extern "C" __global__ void m1_faces(const double* __restrict__ rad, const double* __restrict__ mo, const double* __restrict__ co, const double* __restrict__ q,
                                     const double* __restrict__ met, double* __restrict__ faces, BRICK int nc, int ghost, double h) {
-    long ncells = FC_STORED(nc);
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long ncells = FC_STORED(nc);
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= 3 * ncells) return;
     int a = t / ncells;
-    long p = t % ncells;
+    long long p = t % ncells;
     int c[3] = FC_COORDS(p, nc);
     bool ok = true;
     for (int b = 0; b < 3; b++) ok = ok && (b == a ? (c[b] >= ghost && c[b] <= nc - ghost) : (c[b] >= ghost && c[b] < nc - ghost));
@@ -740,8 +740,8 @@ extern "C" __global__ void m1_faces(const double* __restrict__ rad, const double
         for (int v = 0; v < M1_NR; v++) o[v] = 0.0;
         return;
     }
-    long st[3] = FC_STRIDES(nc);
-    long l = p - st[a], r = p;
+    long long st[3] = FC_STRIDES(nc);
+    long long l = p - st[a], r = p;
     double frl[8], frr[8], fl[M1_NR], fr[M1_NR];
     m1_frame(met + l * MSZ, q + l * 5 + 1, frl);
     m1_frame(met + r * MSZ, q + r * 5 + 1, frr);
@@ -766,8 +766,8 @@ extern "C" __global__ void m1_update(const double* __restrict__ base, const doub
                                      const double* __restrict__ co, const double* __restrict__ q, const double* __restrict__ met, double* out, BRICK int nc, int ghost,
                                      double h, double dt, const double* __restrict__ prm, int fin, double* __restrict__ u, double* __restrict__ dye,
                                      int* __restrict__ fallbacks, const double* __restrict__ bc, int mag) {
-    long ncells = FC_STORED(nc);
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long ncells = FC_STORED(nc);
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     int c[3] = FC_COORDS(p, nc);
     bool active = true;
@@ -777,12 +777,12 @@ extern "C" __global__ void m1_update(const double* __restrict__ base, const doub
         return;
     }
     const double* m = met + p * MSZ;
-    long st[3] = FC_STRIDES(nc);
+    long long st[3] = FC_STRIDES(nc);
     double gm[M1_NR], rate[M1_NR];
     m1_metric_terms(cur + p * M1_NR, mo + p * M1_NS * M1_NMOM, m, gm);
     for (int v = 0; v < M1_NR; v++) {
         double r = 0.0;
-        for (int a = 0; a < 3; a++) r -= (faces[((long)a * ncells + p + st[a]) * M1_NR + v] - faces[((long)a * ncells + p) * M1_NR + v]) / h;
+        for (int a = 0; a < 3; a++) r -= (faces[((long long)a * ncells + p + st[a]) * M1_NR + v] - faces[((long long)a * ncells + p) * M1_NR + v]) / h;
         rate[v] = r + gm[v];
     }
     double fr[8];
@@ -822,15 +822,15 @@ extern "C" __global__ void m1_update(const double* __restrict__ base, const doub
 
 // m1::outflow: every ghost cell of level 0 the copy of the nearest active cell, inward flux components zeroed
 extern "C" __global__ void m1_outflow(double* __restrict__ rad, BRICK int nc, int ghost) {
-    long ncells = FC_STORED(nc);
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long ncells = FC_STORED(nc);
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells || !FC_OWNED(p)) return;
     int c[3] = FC_COORDS(p, nc);
     bool active = true;
     for (int a = 0; a < 3; a++) active = active && c[a] >= ghost && c[a] < nc - ghost;
     if (active) return;
-    const long st[3] = FC_STRIDES(nc);
-    long from = p; // (in the same block: the plan of the blocks checks it)
+    const long long st[3] = FC_STRIDES(nc);
+    long long from = p; // (in the same block: the plan of the blocks checks it)
     for (int a = 0; a < 3; a++) from += ((c[a] < ghost ? ghost : (c[a] > nc - ghost - 1 ? nc - ghost - 1 : c[a])) - c[a]) * st[a];
     const double* r = rad + from * M1_NR;
     double o[M1_NR];
@@ -846,7 +846,7 @@ extern "C" __global__ void m1_outflow(double* __restrict__ rad, BRICK int nc, in
 // m1::limit_cell on every ghost cell (after fc_ghosts' prolongation of the radiation)
 extern "C" __global__ void m1_limit_ghosts(double* __restrict__ rad, const double* __restrict__ met, BRICK int nc, int ghost) {
     int c[3];
-    long p = fc_ghost_cell(FC_BOX(nc), ghost, c);
+    long long p = fc_ghost_cell(FC_BOX(nc), ghost, c);
     if (p < 0) return;
     m1_limit_cell(rad + p * M1_NR, met + p * MSZ + MGI);
 }
@@ -855,11 +855,11 @@ extern "C" __global__ void m1_limit_ghosts(double* __restrict__ rad, const doubl
 // processor's order (axes, then cells), into left[5]; faces = the fluxes of the second substep (Δt times them)
 extern "C" __global__ void m1_left(const double* __restrict__ faces, int nc, int ghost, double h, double dt, double* __restrict__ left) {
     if (blockIdx.x * blockDim.x + threadIdx.x != 0) return;
-    long ncells = (long)nc * nc * nc;
+    long long ncells = (long long)nc * nc * nc;
     double area = h * h;
     for (int a = 0; a < 3; a++)
-        for (long q = 0; q < ncells; q++) {
-            int c[3] = {(int)(q / ((long)nc * nc)), (int)((q / nc) % nc), (int)(q % nc)};
+        for (long long q = 0; q < ncells; q++) {
+            int c[3] = {(int)(q / ((long long)nc * nc)), (int)((q / nc) % nc), (int)(q % nc)};
             double sign;
             if (c[a] == ghost) sign = -1.0;
             else if (c[a] == nc - ghost) sign = 1.0;
@@ -867,7 +867,7 @@ extern "C" __global__ void m1_left(const double* __restrict__ faces, int nc, int
             bool ok = true;
             for (int b = 0; b < 3; b++) ok = ok && (b == a || (c[b] >= ghost && c[b] < nc - ghost));
             if (!ok) continue;
-            const double* f = faces + ((long)a * ncells + q) * M1_NR;
+            const double* f = faces + ((long long)a * ncells + q) * M1_NR;
             double fx[M1_NR];
             for (int v = 0; v < M1_NR; v++) fx[v] = dt * f[v];
             for (int s = 0; s < M1_NS; s++) {
@@ -881,8 +881,8 @@ extern "C" __global__ void m1_left(const double* __restrict__ faces, int nc, int
 // CellFluid::stress_energy_points with M1: the radiation's stress-energy added to every cell's (cs, 11 per cell)
 extern "C" __global__ void m1_stress_add(const double* __restrict__ rad, const double* __restrict__ chi, const double* __restrict__ q, const double* __restrict__ met,
                                          double* __restrict__ cs, BRICK int nc) {
-    long ncells = FC_STORED(nc);
-    long p = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long ncells = FC_STORED(nc);
+    long long p = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (p >= ncells) return;
     int c[3] = FC_COORDS(p, nc);
     if (!FC_NEAR(c, 1)) return;

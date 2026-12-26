@@ -250,6 +250,9 @@ fn chain_of(r: &RefinedTree) -> Result<Refined, String> {
     if !r.is_chain() {
         return Err("this evolver takes one box per level: build a GpuRefinedTree for a tree with several".into());
     }
+    if r.join_order() != Default::default() {
+        return Err("this evolver joins its boxes with 4 points per axis: build a GpuRefinedTree for a tree of another order".into());
+    }
     let mut c = Refined::new(r.levels.iter().map(|l| l[0].grid.clone()).collect());
     let older = (0..r.levels.len()).map(|l| r.older(l, 0).map(|v| v.to_vec())).collect();
     c.restore_state(r.t, r.levels.iter().map(|l| l[0].origin).collect(), older);
@@ -331,7 +334,7 @@ mod tests {
             "{}\n{}",
             include_str!("band.cu"),
             r#"extern "C" __global__ void band_list(int* out, int nx, int ny, int nz, int w) {
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= band_count(nx, ny, nz, w)) return;
     band_point(t, nx, ny, nz, w, out + 3 * t);
 }"#

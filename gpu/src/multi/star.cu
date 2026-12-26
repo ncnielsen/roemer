@@ -12,15 +12,15 @@ extern "C" __global__ void star_block_stage(const double* __restrict__ x, const 
                                             double kappa1, double kappa2, double eta,
                                             int evolve_lapse, int harmonic, int evolve_shift, int newrad,
                                             double a, double b, double c) {
-    long t = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (t >= (long)px * py * pz) return;
-    int iz = oz + t % pz, iy = oy + (t / pz) % py, ix = ox + t / ((long)py * pz);
+    long long t = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (t >= (long long)px * py * pz) return;
+    int iz = oz + t % pz, iy = oy + (t / pz) % py, ix = ox + t / ((long long)py * pz);
     const Stored s = {sx, sy, sz, mx, my, mz};
     double rv[NF_MAX];
     lsrk_rhs_point(x, s, s, w, ix, iy, iz, t, n, band, nf, h, eps_ko, ko_shift, kappa1, kappa2, eta, evolve_lapse, harmonic, evolve_shift, newrad, rv);
-    long npts = STORED_POINTS(s, n), p = STORED_INDEX(ix, iy, iz, s, n);
+    long long npts = STORED_POINTS(s, n), p = STORED_INDEX(ix, iy, iz, s, n);
     for (int f = 0; f < NZ4C; f++) {
-        long q = (long)f * npts + p;
+        long long q = (long long)f * npts + p;
         out[q] = a * u0[q] + b * y[q] + c * rv[f];
     }
 }

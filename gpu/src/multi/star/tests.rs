@@ -320,7 +320,7 @@ fn mistakes_change_a_star() {
 }
 
 fn one_box(n: usize) -> BoxAt {
-    BoxAt { n, h: 1.0, origin: CENTRE, parent: 0 }
+    BoxAt { join: Default::default(), n, h: 1.0, origin: CENTRE, parent: 0 }
 }
 
 /// F1-g: the plan of the blocks, point by point.
@@ -573,7 +573,7 @@ fn a_failure_in_the_first_box_is_named_before_an_earlier_one_in_its_sibling() {
 /// F2-g: what goes between two levels, cell by cell; an odd cut and corrections that overlap are refused.
 #[test]
 fn the_levels_of_a_star_exchange_every_cell_once() {
-    let at = |n, h, x: f64| BoxAt { n, h, origin: [x, 0.0, 0.0], parent: 0 };
+    let at = |n, h, x: f64| BoxAt { join: Default::default(), n, h, origin: [x, 0.0, 0.0], parent: 0 };
     let off = |b: &BoxAt, p: &BoxAt| -> [usize; 3] { std::array::from_fn(|a| (((b.origin[a] - (b.n - 1) as f64 / 2.0 * b.h) - (p.origin[a] - (p.n - 1) as f64 / 2.0 * p.h)) / p.h).round() as usize) };
     for ghost in [2, 4] {
         for (cards, block_points) in [(1, None), (2, None), (3, Some(8)), (4, Some(12))] {
@@ -805,7 +805,7 @@ fn memory_is_as_estimated(sizes: &[Option<usize>], cards: std::ops::RangeInclusi
         let f = &ft.fluids[0][0];
         let table = if let numerical_relativity::hydro::eos::Eos::Tabulated(t) = &f.eos { Some(t.table.data.len()) } else { None };
         let run = Physics { ghost: f.ghost(), table, fixed: ft.cowling, field: ft.mhd(), leakage: ft.leakage.is_some(), m1: ft.m1.is_some(), reflux: true, newrad: ft.tree.levels[0][0].grid.radpower().is_some() };
-        let levels: Vec<Vec<BoxAt>> = ft.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
+        let levels: Vec<Vec<BoxAt>> = ft.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
         for &points in sizes {
             for k in cards.clone() {
                 let options = about(points, 0);
@@ -1226,7 +1226,7 @@ fn mistakes_change_a_star_with_neutrinos() {
 /// F5-h: a box must not read optical depths that its sibling changes, and a block of level 0 must hold active cells.
 #[test]
 fn boxes_that_read_each_others_depths_are_refused() {
-    let at = |x: f64| BoxAt { n: 17, h: 0.5, origin: [x, 0.0, 0.0], parent: 0 };
+    let at = |x: f64| BoxAt { join: Default::default(), n: 17, h: 0.5, origin: [x, 0.0, 0.0], parent: 0 };
     let plan = |boxes: Vec<BoxAt>| StarPlan::new(boxes, 3, &about(None, 0), &[1.0; 2]);
     let (apart, over) = (plan(vec![at(-6.0), at(6.0)]), plan(vec![at(-2.0), at(1.0)]));
     let offs = |x: [usize; 2]| x.map(|i| [i, 8, 8]);
@@ -1236,7 +1236,7 @@ fn boxes_that_read_each_others_depths_are_refused() {
     plan(vec![at(-4.0), at(4.0)]).check_depths(&offs([16, 24]), 4).unwrap();
     assert!(over.check_depths(&offs([18, 21]), 4).unwrap_err().contains("reads optical depths that its sibling"));
     // (a block has at least MIN_POINTS points per side, so only more ghost layers than there are can fail)
-    let level = StarPlan::new(vec![BoxAt { n: 25, h: 1.0, origin: CENTRE, parent: 0 }], 3, &about(Some(8), 0), &[1.0; 2]);
+    let level = StarPlan::new(vec![BoxAt { join: Default::default(), n: 25, h: 1.0, origin: CENTRE, parent: 0 }], 3, &about(Some(8), 0), &[1.0; 2]);
     level.check_outflow(4).unwrap();
     assert!(level.check_outflow(8).unwrap_err().contains("neutrinos need larger blocks"));
 }

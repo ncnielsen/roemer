@@ -178,7 +178,7 @@ fn layer(card: &Card, nf: usize, budget: f64, all: &mut Timings) -> Result<(), S
 fn band(card: &Card, nf: usize, budget: f64, all: &mut Timings) -> Result<(), String> {
     let n = LARGE_SIDE + 1;
     let whole = |n: usize, h: f64| {
-        let bx = BoxAt { n, h, origin: [0.0; 3], parent: 0 };
+        let bx = BoxAt { join: Default::default(), n, h, origin: [0.0; 3], parent: 0 };
         LevelPlan::on_cards(vec![bx], vec![Cuts::in_pieces(n, [1; 3])], |b| vec![0; b.len()])
     };
     let (up, level) = (whole(LARGE_SIDE / 2 + 17, 0.5), whole(n, 0.25));

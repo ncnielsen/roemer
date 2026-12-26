@@ -299,9 +299,15 @@ fn identity_in(file: &Path) -> Option<SavedIdentity> {
 /// with the alternative. Returns the run file with the treatment the checkpoint was started with and a note for the
 /// log, or None (the run file as it is: no checkpoint, the keys given, not a fluid, or a checkpoint of the
 /// defaults).
+///
+/// Likewise one or two punctures with a momentum or a spin and no `[initial_data] solver`, whose default is `"spectral"`: their checkpoint may have
+/// been started with `"finite-difference"`.
 pub fn as_started(rf: &RunFile, ck_path: &Path) -> Option<(RunFile, String)> {
     use crate::hydro::fluid3d::FailedRecovery;
     use crate::hydro::fluid_cells::Prolongation;
+    if let Some(found) = punctures_as_started(rf, ck_path) {
+        return Some(found);
+    }
     if !rf.initial_data.is_star() {
         return None;
     }
@@ -351,6 +357,28 @@ pub fn as_started(rf: &RunFile, ck_path: &Path) -> Option<(RunFile, String)> {
         now.join(" and ")
     );
     Some((old, note))
+}
+
+/// [`as_started`] for the solver of puncture data.
+fn punctures_as_started(rf: &RunFile, ck_path: &Path) -> Option<(RunFile, String)> {
+    use crate::run::runfile::{InitialDataSpec, PunctureSolver};
+    let InitialDataSpec::Punctures(ps, PunctureSolver::Spectral(_)) = &rf.initial_data else { return None };
+    if rf.puncture_solver_given {
+        return None;
+    }
+    let old = RunFile { initial_data: InitialDataSpec::Punctures(ps.clone(), PunctureSolver::FiniteDifference), ..rf.clone() };
+    let begun = match peek_identity(ck_path)? {
+        SavedIdentity::V1(_) => true,
+        SavedIdentity::V2(saved) => saved.state == crate::run::checkpoint::identity::state(&old),
+        SavedIdentity::Config(_) => false,
+    };
+    begun.then(|| {
+        let note = format!(
+            "{}: a checkpoint started with [initial_data] solver = \"finite-difference\": the run continues from it; the run file does not give the key, whose default is \"spectral\" (set it to say which)",
+            ck_path.display()
+        );
+        (old, note)
+    })
 }
 
 /// Take a checkpoint over: the system's sections, each observer's (`observer/<i>/<kind>`) and each controller's.

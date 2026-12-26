@@ -674,8 +674,8 @@ impl<'a> Valencia<'a> {
             return Err(format!("con2prim: the conserved variables are not finite (D = {d:e}, tau = {tau:e}, sqrt(gamma) = {})", m.sqrtg));
         }
         // cells near the floor are atmosphere (a factor 100 of margin keeps the recovery away from
-        // the round-off regime τ ≪ D)
-        if d <= self.threshold * self.rho_atm || tau <= 0.0 {
+        // the round-off regime τ ≪ D), and so are cells with less energy than any state of the equation of state has
+        if d <= self.threshold * self.rho_atm || tau <= self.eos.tau_min(d) {
             let why = if d <= self.threshold * self.rho_atm { Path::Floor } else { Path::TauNonPositive };
             return Ok(([self.rho_atm, 0.0, 0.0, 0.0, self.atm_pressure()], Some(why)));
         }
@@ -775,13 +775,13 @@ impl<'a> Valencia<'a> {
         (rho, u / w, pressure(rho))
     }
 
-    /// Whether [`Valencia::to_prim`] caps |S| for the state `u` (|S| ≥ τ + D above the floor, with τ > 0): the same
+    /// Whether [`Valencia::to_prim`] caps |S| for the state `u` (|S| ≥ τ + D above the floor, with τ above [`Eos::tau_min`]): the same
     /// operations, for the budget's `momentum_cap` count (the cap acts whatever follows it: mostly a failed recovery,
     /// since a capped state needs W of order 10⁵).
     pub(crate) fn momentum_capped(self, m: &Metric, u: &Cons5) -> bool {
         let s = [u[1] / m.sqrtg, u[2] / m.sqrtg, u[3] / m.sqrtg];
         let (d, tau) = (u[0] / m.sqrtg, u[4] / m.sqrtg);
-        if !(d.is_finite() && tau.is_finite() && s.iter().all(|v| v.is_finite())) || d <= self.threshold * self.rho_atm || tau <= 0.0 {
+        if !(d.is_finite() && tau.is_finite() && s.iter().all(|v| v.is_finite())) || d <= self.threshold * self.rho_atm || tau <= self.eos.tau_min(d) {
             return false;
         }
         let su: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| m.gi[SYM[i][j]] * s[j]).sum());

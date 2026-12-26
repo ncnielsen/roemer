@@ -40,7 +40,7 @@ fn counted(name: &str, start: &FluidTree, dt: f64, copy: impl Fn() -> FluidTree)
     let ((after, launches), (plain, none)) = (run(true), run(false));
     assert!(none.is_empty(), "counts without counters");
     assert_eq!(differing(&after, &plain).0, 0, "{name}: counting changed a value");
-    let boxes: Vec<Vec<BoxAt>> = start.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
+    let boxes: Vec<Vec<BoxAt>> = start.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
     let mut found: Vec<Vec<Vec<Launch>>> = boxes.iter().map(|l| l.iter().map(|_| Vec::new()).collect()).collect();
     let mut here = None;
     let mut launches = launches.into_iter().peekable();
@@ -230,7 +230,7 @@ fn shares_that_follow_the_matter_change_no_value() {
             println!("F6-d {}, r = {extra}, {k} cards, blocks of about {points:?}: {values} values differ over {} steps", c.name, c.after.len());
             assert_eq!(values, 0);
             // the plans of the boxes where they are now
-            let levels: Vec<Vec<BoxAt>> = state.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
+            let levels: Vec<Vec<BoxAt>> = state.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
             let plans: Vec<StarPlan> = b.levels.iter().map(|l| l.plan.clone()).collect();
             let even: Vec<StarPlan> = levels.iter().map(|b| StarPlan::new(b.clone(), super::super::halo_above(2), &options, &vec![1.0; k])).collect();
             // (a cut through the middle between two stars is even already)
@@ -248,7 +248,7 @@ fn shares_that_follow_the_matter_change_no_value() {
 /// F6-f: without extra work the shares are today's.
 #[test]
 fn matter_that_is_no_work_changes_no_share() {
-    let boxes = vec![BoxAt { n: 33, h: 1.0, origin: [-9.0, 0.0, 0.0], parent: 0 }, BoxAt { n: 25, h: 1.0, origin: [9.0, 0.0, 0.0], parent: 0 }];
+    let boxes = vec![BoxAt { join: Default::default(), n: 33, h: 1.0, origin: [-9.0, 0.0, 0.0], parent: 0 }, BoxAt { join: Default::default(), n: 25, h: 1.0, origin: [9.0, 0.0, 0.0], parent: 0 }];
     let matter = Matter { extra: 0.0, cells: Vec::new() };
     for speeds in [vec![1.0; 3], vec![1.0, 0.5, 0.25, 1.0]] {
         for points in [None, Some(8), Some(12)] {
@@ -272,7 +272,7 @@ fn a_wrong_cost_of_matter_costs_little() {
         let at = |i: usize| (i as f64 + 0.5) * h - half;
         let cells = Brick { lo: [0; 3], hi: [n - 1; 3] };
         let inside = |c: [usize; 3]| centres.iter().any(|s| (0..3).map(|a| (at(c[a]) - s[a]).powi(2)).sum::<f64>() < 9.6 * 9.6);
-        (vec![BoxAt { n, h, origin: CENTRE, parent: 0 }], cells.iter().map(inside).collect::<Vec<bool>>())
+        (vec![BoxAt { join: Default::default(), n, h, origin: CENTRE, parent: 0 }], cells.iter().map(inside).collect::<Vec<bool>>())
     };
     let layouts = [
         ("one star, half-width 12", level(97, 12.0, &[CENTRE])),
@@ -319,7 +319,7 @@ fn shares_that_do_not_fit_are_not_taken() {
         set.cards.iter_mut().for_each(|c| c.values[0] = Some(bytes / 1e9));
         BlockedFluidTree::with_shares(&state, open(k).unwrap(), options, Some(Layer::new("the test", set)), LeftOut::Nothing, 10.0)
     };
-    let levels: Vec<Vec<BoxAt>> = state.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
+    let levels: Vec<Vec<BoxAt>> = state.tree.levels.iter().map(|l| l.iter().map(|b| BoxAt { join: Default::default(), n: b.grid.n(), h: b.grid.h(), origin: b.origin, parent: b.parent }).collect()).collect();
     let spots = |b: &BlockedFluidTree| b.levels.iter().map(|l| l.plan.spots().to_vec()).collect::<Vec<_>>();
     let run = Physics { ghost: state.fluids[0][0].ghost(), table: None, fixed: state.cowling, field: false, leakage: false, m1: false, reflux: true, newrad: state.tree.levels[0][0].grid.radpower().is_some() };
     let most = |plans: &[StarPlan]| bytes_of(plans, &levels, run, k).unwrap().1.into_iter().max().unwrap() as f64;

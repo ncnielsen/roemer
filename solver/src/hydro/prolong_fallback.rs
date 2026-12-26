@@ -38,7 +38,7 @@ impl Valencia<'_> {
         if d <= self.threshold * self.rho_atm {
             return true;
         }
-        if tau <= 0.0 {
+        if tau <= self.eos.tau_min(d) {
             return false;
         }
         let su: [f64; 3] = std::array::from_fn(|i| (0..3).map(|j| m.gi[SYM[i][j]] * s[j]).sum());
@@ -56,7 +56,7 @@ impl Valencia<'_> {
             }
             if b2 != 0.0 {
                 let (eos, ye) = (*self.eos, self.ye);
-                let r = palenzuela(d, tau, s2, b2, bs, |rho, eps| (eps, eos.pressure_y(rho, eps, ye)));
+                let r = palenzuela(d, tau, s2, b2, bs, self.least_x(), |rho, eps| (eps, eos.pressure_y(rho, eps, ye)));
                 return matches!(r, Some((_, eps, p, _)) if p > 0.0 && (eps >= 0.0 || !matches!(eos, Eos::GammaLaw(_))));
             }
         }
@@ -263,6 +263,58 @@ mod tests {
         }
         println!("{yes} states recovered, {no} not");
         assert!(yes > 1000 && no > 1000);
+    }
+
+    /// Bound matter of a nuclear table (ε < 0, so τ < 0 for cold matter at rest) keeps its state: primitives → conserved → primitives, with
+    /// and without a field, for matter at rest and moving, cold and warm; no path acts, the prolongation's trial accepts it and |S| is
+    /// not capped. A cell with less energy than any state of the table has becomes atmosphere, as with τ ≤ 0 for the other equations of state.
+    #[test]
+    fn bound_matter_of_a_table_keeps_its_state() {
+        use crate::hydro::eos::tabulated::{bound, model::IdealModel, Table};
+        use crate::hydro::fluid3d::Atmosphere;
+        use crate::hydro::fluid_budget::Path;
+        let model = IdealModel { k: 100.0, gamma_c: 2.0, gamma_th: 1.75, a: 1e-3 };
+        let metric = CellFluid::new(&flat(9, 0.5), [0.0; 3], FluidOptions::new(GammaLaw { gamma: 2.0 }, 1e-12), |_| [1e-3, 0.0, 0.0, 0.0, 1e-5]);
+        let m = metric.metric_at(0);
+        for bind in [0.0, 0.0012, 0.009] {
+            let t: &'static Table = Box::leak(Box::new(bound(model, [241, 41, 31], 1e-3, bind)));
+            let eos = Eos::Tabulated(crate::hydro::eos::Tabulated::new(t, 1e-3, -1.0));
+            let (mut negative, mut worst) = (0, 0.0f64);
+            for rho in [1e-9, 1e-7, 1e-5, 8e-5, 1.28e-3] {
+                for (temp, v) in [(0.0123f64, 0.0), (0.0123, 0.1), (0.7, 0.0), (0.7, 0.05), (9.0, 0.4)] {
+                    let (y, ye) = (temp.ln(), 0.21);
+                    let val = Atmosphere::default().valencia(&eos, 1e-12).with_state(ye, y, ye, y);
+                    let q: Prim5 = [rho, 0.6 * v, 0.0, 0.8 * v, t.pressure_at(rho, y, ye)];
+                    let u = val.to_cons(m, &q);
+                    negative += (u[4] < 0.0) as usize;
+                    let what = format!("eps lowered by {bind}, rho = {rho:e}, T = {temp}, v = {v}, tau/D = {:e}", u[4] / u[0]);
+                    let (r, path) = val.to_prim_path(m, &u, &q).unwrap();
+                    assert_eq!(path, None, "{what}");
+                    assert!(val.recovers(m, &u, None, q[4]) && !val.momentum_capped(m, &u), "{what}");
+                    // (the error of T, and so of p, is that of ε over its share that depends on T)
+                    let off = |r: &Prim5| (r[0] / q[0] - 1.0).abs().max((r[4] / q[4] - 1.0).abs()).max((1..4).map(|i| (r[i] - q[i]).abs()).fold(0.0, f64::max));
+                    worst = worst.max(off(&r));
+                    let b = [0.02 * q[4].sqrt(), 0.1 * q[4].sqrt(), 0.0];
+                    let ub = val.to_cons_mhd(m, &q, &b);
+                    assert!(val.recovers(m, &ub, Some(&b), q[4]), "{what}, with a field");
+                    let (r, _, _) = val.to_prim_mhd_t(m, &ub, &b, &q, None).unwrap();
+                    worst = worst.max(off(&r));
+                    assert!(off(&r) < 1e-6, "{what}, with a field: {r:?} for {q:?}");
+                    // no state of the table has this little energy
+                    let mut low = u;
+                    low[4] = -(bind + 1e-6) * u[0] * 1.000001;
+                    let (r, path) = val.to_prim_path(m, &low, &q).unwrap();
+                    assert_eq!((r[0], path), (1e-12, Some(Path::TauNonPositive)), "{what}");
+                    assert!(!val.recovers(m, &low, None, q[4]) && !val.recovers(m, &low, Some(&b), q[4]), "{what}");
+                    assert_eq!(val.to_prim_mhd_t(m, &low, &b, &q, None).unwrap().0[0], 1e-12, "{what}");
+                    // near the floor the density alone decides, as for every equation of state
+                    let thin = u.map(|x| x * 1e-10 * (1e-9 / rho));
+                    assert_eq!(val.to_prim_path(m, &thin, &q).unwrap().1, Some(Path::Floor), "{what}");
+                }
+            }
+            println!("eps lowered by {bind}: {negative} of 25 states have tau < 0; largest error of rho, v, p {worst:.1e}");
+            assert!(worst < 1e-6 && (negative > 0) == (bind > 0.0), "{worst:e}, {negative}");
+        }
     }
 
     /// The run file that stopped with the MC default before the fall-back (the GPU test GF10's): a star moving at

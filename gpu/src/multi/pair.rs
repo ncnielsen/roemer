@@ -11,6 +11,7 @@ use super::room::Free;
 use super::stage::Equations;
 use super::tree::{BlockedTree, Shape, Stencil, Values};
 use crate::{default_z4c_source, Gpu};
+use numerical_relativity::mesh::join::JoinOrder;
 use numerical_relativity::mesh::refinement_tree::BoxMove;
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
 use numerical_relativity::run::cards::Cards;
@@ -98,7 +99,7 @@ impl Reader<'_> {
 
 fn write_plan(w: &mut Writer, p: &LevelPlan) {
     w.list(&p.boxes, |w, b| {
-        w.int(b.n).real(b.h).int(b.parent);
+        w.int(b.n).real(b.h).int(b.parent).int(b.join.points());
         b.origin.iter().for_each(|v| _ = w.real(*v));
     });
     w.list(p.cuts(), |w, c| c.starts().iter().for_each(|axis| _ = w.list(axis, |w, v| _ = w.int(*v))));
@@ -106,7 +107,7 @@ fn write_plan(w: &mut Writer, p: &LevelPlan) {
 }
 
 fn read_plan(r: &mut Reader) -> Result<LevelPlan, String> {
-    let boxes = r.list(|r| Ok(BoxAt { n: r.int()?, h: r.real()?, parent: r.int()?, origin: r.three(|r| r.real())? }))?;
+    let boxes = r.list(|r| Ok(BoxAt { n: r.int()?, h: r.real()?, parent: r.int()?, join: JoinOrder::of(r.int()?).ok_or("a box joined in an unknown order")?, origin: r.three(|r| r.real())? }))?;
     let cuts = r.list(|r| Ok(Cuts::at([r.list(|r| r.int())?, r.list(|r| r.int())?, r.list(|r| r.int())?])))?;
     let cards = r.list(|r| r.int())?;
     if cuts.len() != boxes.len() || cards.len() != cuts.iter().map(Cuts::count).sum::<usize>() {

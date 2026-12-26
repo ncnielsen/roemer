@@ -29,7 +29,7 @@
 //! puncture_points = 17     # each puncture also tags a box of this many points around it (default: the chains' points, else 0)
 //! [initial_data]
 //! kind = "punctures"       # "flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", "proca_star", or a kind an extension provides (its keys kept as a table)
-//! solver = "finite-difference"   # punctures with momenta/spins: "finite-difference" (default) or "spectral"
+//! # solver = "spectral"    # punctures with momenta/spins: "spectral" (one or two; the default there) or "finite-difference" (any number; the default for three or more)
 //! # n_a = 40, n_b = 40, n_phi = 16   # spectral only: collocation points (two_punctures)
 //! [[initial_data.puncture]]
 //! mass = 1.25             # 10 cells of the finest spacing; a hole needs at least 10 per mass, or it can start to move by itself
@@ -47,6 +47,7 @@
 //! dissipation = 0.1
 //! formulation = "z4c"      # "z4c", "ccz4", "z4cc", "bssn"
 //! # outer_edge = "sommerfeld"     # open boxes: the Sommerfeld condition alone ("interior-rate" when not given: with the interior's own rate)
+//! # join_order = 6                 # without a fluid, two levels or more: 6 points per axis fill a finer box from its parent (4 when not given)
 //! # ricci_gamma = "from-metric"  # z4c only: the published form of one term of the Ricci tensor ("evolved" when not given)
 //! [evolution.damping]      # the Z4 formulations' constraint damping (not with bssn)
 //! kappa1 = 0.02
@@ -308,7 +309,8 @@ pub struct PunctureSpec {
     pub spin: [f64; 3],
 }
 
-/// How Bowen–York puncture data (any momentum or spin) are solved; Brill–Lindquist data need no solve.
+/// How Bowen–York puncture data (any momentum or spin) are solved; Brill–Lindquist data need no solve. A run file that does not say takes
+/// [`Self::Spectral`] for one or two punctures and [`Self::FiniteDifference`] for more. This type's own default is the latter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum PunctureSolver {
@@ -799,7 +801,8 @@ impl RunFile {
     /// What a user should know before running the file: a constraint damping too strong for the time step, with the largest
     /// lapse the run is expected to reach (1 around isolated bodies, the homogeneous universe's in a cosmological run).
     /// The run itself compares again with the lapse it finds. And a universe whose time step does not follow its expansion, or that grows until the floor of χ acts,
-    /// and a black hole that may start to move by itself (the run says it too).
+    /// and a black hole that may start to move by itself (the run says it too), a `horizon` observer whose `level` is too coarse or whose box is too small, and
+    /// `waves` and `psi4` observers given fewer rings than they need.
     pub fn warnings(&self) -> Vec<String> {
         use crate::spacetime::damping::{DampingLimit, DampingLoad};
         let e = &self.evolution;
@@ -812,7 +815,7 @@ impl RunFile {
             let limit = if self.initial_data.is_star() { DampingLimit::Rk3 } else { DampingLimit::Rk4 };
             DampingLoad::of(self.gauge.params.damping, e.courant * self.grid.spacing, limit, || 1.0)
         };
-        load.and_then(|l| l.warning()).into_iter().chain(crate::spacetime::cosmology::run::expected_background_error(self).map(|(w, _)| w)).chain(crate::run::coarse_holes::warnings(self)).collect()
+        load.and_then(|l| l.warning()).into_iter().chain(crate::spacetime::cosmology::run::expected_background_error(self).map(|(w, _)| w)).chain(crate::run::coarse_holes::warnings(self)).chain(crate::run::horizon_marks::expected(self)).chain(crate::run::horizon_marks::small_boxes(self)).chain(crate::run::wave_marks::expected(self)).collect()
     }
 }
 
@@ -884,6 +887,9 @@ pub struct EvolutionSpec {
     /// The condition at the outer edge of an open box (`outer_edge`; [`crate::spacetime::z4c_grid::OuterEdge`]): the Sommerfeld condition with
     /// the interior's own rate of change (the default) or alone. It is given to the coarsest grid, from which every stepper takes it.
     pub outer_edge: crate::spacetime::z4c_grid::OuterEdge,
+    /// Points per axis of the interpolation in space that fills a finer box from its parent (`join_order`; [`crate::mesh::join::JoinOrder`]), in
+    /// runs without a fluid.
+    pub join_order: crate::mesh::join::JoinOrder,
     /// Fluids only (`[fluid] excision_lapse`, or its older name `[evolution] fluid_excision_lapse`): where the lapse
     /// is below this, the fluid is held at the atmosphere (inside a black hole formed by collapse;
     /// [`crate::hydro::fluid3d::Fluid3d::excision_lapse`]). `None`: not given, i.e.
@@ -989,6 +995,9 @@ impl EvolutionSpec {
         if self.outer_edge != Default::default() {
             d.field("outer_edge", &self.outer_edge);
         }
+        if self.join_order != Default::default() {
+            d.field("join_order", &self.join_order);
+        }
         d.finish()
     }
 }
@@ -1015,6 +1024,10 @@ pub struct RunFile {
     /// The extensions' top-level tables ([`crate::run::registry::SectionEntry`]), by name, unparsed (checked when the
     /// file was read; built by [`crate::run::registry::Registry::physics_of`]). Empty without extensions.
     pub sections: BTreeMap<String, toml::Table>,
+    /// The file gives `[initial_data] solver` (`kind = "punctures"`). Not part of the identity or of the `Debug` form: a run file that leaves
+    /// it out goes on with the solver its checkpoint was begun with ([`crate::run::resume::as_started`]).
+    #[cfg_attr(not(feature = "internals"), doc(hidden))]
+    pub puncture_solver_given: bool,
 }
 
 /// Written by hand so that `sections` prints only when there are any: the `Debug` form of files without extension
@@ -1701,7 +1714,15 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
         "punctures" => {
             check_keys(id, "initial_data", &["kind", "puncture", "solver", "n_a", "n_b", "n_phi"])?;
-            let solver = match text(id, "initial_data", "solver", "finite-difference")? {
+            let list = match id.get("puncture") {
+                Some(toml::Value::Array(a)) if !a.is_empty() => a,
+                _ => return Err("[initial_data] kind = \"punctures\" needs at least one [[initial_data.puncture]]".into()),
+            };
+            let ps = puncture_list(list, "puncture")?;
+            // holes at rest are known in closed form: nothing is solved, and the name in the identity stays as it was
+            let solved = ps.iter().any(|p| p.momentum != [0.0; 3] || p.spin != [0.0; 3]);
+            let default = if solved && ps.len() <= 2 { "spectral" } else { "finite-difference" };
+            let solver = match text(id, "initial_data", "solver", default)? {
                 "finite-difference" => {
                     if let Some(k) = ["n_a", "n_b", "n_phi"].iter().find(|k| id.contains_key(**k)) {
                         return Err(format!("[initial_data] {k} applies to solver = \"spectral\" only").into());
@@ -1720,11 +1741,6 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
                 }
                 other => return Err(format!("[initial_data] solver = \"{other}\": use \"finite-difference\" or \"spectral\"").into()),
             };
-            let list = match id.get("puncture") {
-                Some(toml::Value::Array(a)) if !a.is_empty() => a,
-                _ => return Err("[initial_data] kind = \"punctures\" needs at least one [[initial_data.puncture]]".into()),
-            };
-            let ps = puncture_list(list, "puncture")?;
             if matches!(solver, PunctureSolver::Spectral(_)) && ps.len() > 2 {
                 return Err(format!("[initial_data] solver = \"spectral\" takes one or two punctures, not {}", ps.len()).into());
             }
@@ -1859,7 +1875,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     // gauge, and the formulation of [evolution]
     check_keys(ga, "gauge", &["lapse", "shift", "eta", "initial"])?;
     let ev = table(root, "evolution")?;
-    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight", "outer_edge"])?;
+    check_keys(ev, "evolution", &["t_end", "courant", "dissipation", "dissipation_shift_weight", "cowling", "formulation", "damping", "impose_algebraic_constraints", "ricci_gamma", "dissipation_weight", "outer_edge", "join_order"])?;
     use crate::spacetime::z4c::{Damping, Formulation, Gauge, Lapse, RicciGamma, Shift, Z4cParams, DEFAULT_ETA};
     let lapse = text(ga, "gauge", "lapse", "1+log")?;
     let lapse = Lapse::parse(lapse).ok_or_else(|| format!("[gauge] lapse: '{lapse}' (1+log, harmonic, frozen)"))?;
@@ -1996,12 +2012,15 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
     };
     let edge = text(ev, "evolution", "outer_edge", "interior-rate")?;
     let outer_edge = crate::spacetime::z4c_grid::OuterEdge::parse(edge).ok_or_else(|| format!("[evolution] outer_edge: '{edge}' (interior-rate, sommerfeld)"))?;
+    let join_order = int(ev, "evolution", "join_order", Some(4))?;
+    let join_order = crate::mesh::join::JoinOrder::of(join_order).ok_or_else(|| format!("[evolution] join_order = {join_order}: 4 or 6"))?;
     let evolution = EvolutionSpec {
         t_end: num(ev, "evolution", "t_end", None)?,
         courant: num(ev, "evolution", "courant", Some(0.25))?,
         dissipation: num(ev, "evolution", "dissipation", Some(0.1))?,
         cowling,
         outer_edge,
+        join_order,
         fluid_excision_lapse: excision_lapse,
         fluid_scheme,
         atmosphere,
@@ -2113,7 +2132,7 @@ fn parse_table(root: &toml::Table, reg: &crate::run::registry::Registry, compat:
         }
         Some(_) => return Err("observe must be [[observe]] tables".into()),
     }
-    let rf = RunFile { grid, initial_data, gauge, evolution, device: DeviceSpec { kind: device, cards, memory }, observe, sections };
+    let rf = RunFile { grid, initial_data, gauge, evolution, device: DeviceSpec { kind: device, cards, memory }, observe, sections, puncture_solver_given: kind == "punctures" && id.contains_key("solver") };
     if let Some(e) = crate::run::cards::refusal(&rf) {
         return Err(e.into());
     }
@@ -2360,6 +2379,33 @@ radius = 9.0
         }
     }
 
+    /// `[evolution] join_order`: 4 when not given; a file without it, or with 4, keeps its checkpoint identities; 6 has others, does not
+    /// resume the default's checkpoints nor the other way round, and may branch from them.
+    #[test]
+    fn the_join_order_is_read() {
+        use crate::mesh::join::JoinOrder;
+        use crate::run::checkpoint::{identity, identity_v1};
+        let with = |v: &str| parse(&EXAMPLE.replacen("t_end = 60.0", &format!("t_end = 60.0\n{v}"), 1));
+        let base = parse(EXAMPLE).unwrap();
+        assert_eq!(base.evolution.join_order, JoinOrder::Four);
+        assert!([format!("{base:?}"), identity::numerics(&base), identity::state(&base), identity_v1::run_file(&base)].iter().all(|t| !t.contains("join_order")));
+        assert_eq!(with("join_order = 4").unwrap(), base);
+        let on = with("join_order = 6").unwrap();
+        assert_eq!(on.evolution.join_order, JoinOrder::Six);
+        assert_eq!(identity::numerics(&on).replace("join_order = 6\n", ""), identity::numerics(&base));
+        assert_eq!(identity::state(&on), identity::state(&base));
+        assert_eq!(identity_v1::run_file(&on).replace(", join_order: Six", ""), identity_v1::run_file(&base));
+        assert_ne!(identity_v1::run_file(&on), identity_v1::run_file(&base));
+        let (on, off) = (identity::Identity::without_inputs(&on), identity::Identity::without_inputs(&base));
+        for e in [on.may_resume(&off).unwrap_err(), off.may_resume(&on).unwrap_err()] {
+            assert!(e.contains("the numerics differ (") && e.contains("join_order"), "{e}");
+        }
+        on.may_branch(&off).unwrap();
+        for wrong in ["join_order = 5", "join_order = 6.0", "join_order = \"6\"", "join_order = true"] {
+            assert!(with(wrong).unwrap_err().contains("[evolution] join_order"), "{wrong}");
+        }
+    }
+
     /// `[evolution] ricci_gamma`: the evolved one when not given; a file without it, or with the default, keeps its checkpoint
     /// identities; "from-metric" has others; refused by name with every formulation but Z4c.
     #[test]
@@ -2410,6 +2456,31 @@ radius = 9.0
         assert!(bad("kind = \"punctures\"", "kind = \"punctures\"\nsolver = \"multigrid\"").contains("[initial_data] solver"));
         assert!(bad("kind = \"punctures\"", "kind = \"punctures\"\nn_a = 30").contains("spectral\" only"));
         assert!(bad("kind = \"punctures\"", "kind = \"punctures\"\nsolver = \"spectral\"\nn_b = 2").contains("n_b = 2"));
+    }
+
+    /// The solver of a file that names none: spectral for one or two punctures with a momentum or a spin, finite differences for three or
+    /// more; holes at rest need no solve and keep their identity. Either can be named.
+    #[test]
+    fn the_puncture_solver_follows_the_data() {
+        let spectral = PunctureSolver::Spectral(crate::initial_data::two_punctures::SpectralResolution::default());
+        let of = |t: &str| match parse(t).unwrap() {
+            RunFile { initial_data: InitialDataSpec::Punctures(_, s), puncture_solver_given, .. } => (s, puncture_solver_given),
+            other => panic!("{other:?}"),
+        };
+        let moving = EXAMPLE.replacen("mass = 0.5", "mass = 0.5\nmomentum = [0.0, 0.1, 0.0]", 1);
+        let spinning = EXAMPLE.replacen("mass = 0.5", "mass = 0.5\nspin = [0.0, 0.0, 0.1]", 1);
+        let third = |t: &str| t.replacen("[gauge]", "[[initial_data.puncture]]\nmass = 0.5\nposition = [3.0, 0.03, 0.03]\n[gauge]", 1);
+        let named = |t: &str, s: &str| t.replacen("kind = \"punctures\"", &format!("kind = \"punctures\"\nsolver = \"{s}\""), 1);
+        assert_eq!(of(EXAMPLE), (PunctureSolver::FiniteDifference, false));
+        assert_eq!(of(&moving), (spectral, false));
+        assert_eq!(of(&spinning), (spectral, false));
+        assert_eq!(of(&third(&moving)), (PunctureSolver::FiniteDifference, false));
+        assert_eq!(of(&named(&moving, "finite-difference")), (PunctureSolver::FiniteDifference, true));
+        assert_eq!(of(&named(EXAMPLE, "spectral")), (spectral, true));
+        // the resolution keys need no name where spectral is the default
+        let n_a = |t: &str| t.replacen("kind = \"punctures\"", "kind = \"punctures\"\nn_a = 30", 1);
+        assert!(matches!(of(&n_a(&moving)), (PunctureSolver::Spectral(r), false) if r.n_a == 30));
+        assert!(parse(&n_a(&third(&moving))).unwrap_err().contains("spectral\" only"));
     }
 
     /// `solver = "spectral"` with its resolution keys (defaults where omitted); the default solver keeps

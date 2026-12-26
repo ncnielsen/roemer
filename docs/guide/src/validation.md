@@ -156,6 +156,9 @@ pages.
 - **An unstable star that expands (migrates) bounces too weakly:** on refined grids at spacing 0.2 the times between its density maxima agree with the published ones, but the maxima are 15 to 26 % too low, and they
   still rise as the grid is refined. The collapse to a black hole meets its marks.
 - <a id="rest-mass-at-the-floor"></a>**A star loses rest mass where thin matter is reset to the atmosphere:** at rest, 0.01 % by t = 100 with the defaults, 0.1 % with WENO-Z, and 1.5 to 6.4 % with `rho_atm = 1e-8`; the unstable star above lost 7.7 % by t = 900. No warning is given. How to see and avoid it: [Fluids](fluids.md#rest-mass-at-the-floor).
+- <a id="neutrino-blocking"></a>**Neutrino rates in very dense matter are partly too large.** Where protons and neutrons are degenerate, both slow the reactions with electrons and positrons (Ruffert et al. 1996, A13 and A14); the software counts one of the two.
+  For Y_e < ½ the emission of electron neutrinos and the absorption of electron antineutrinos come out too large, for Y_e > ½ the reverse. Estimated with the SFHo table and two simplified remnants of a merger, for the leakage: the total energy lost is off by 2 to 4 %,
+  electron neutrinos by 1 to 7 %, electron antineutrinos by 1 to 8 % (too low), and the net loss of lepton number, which changes Y_e, by up to 28 %. No run has been compared, and the effect on M1, which uses the same rates, is not known. No warning is given.
 - **Binary neutron stars: the merger time and frequency miss their pass marks.** The benchmark binary merges at 7.92 ms (published limit: 7.80) with a frequency of 1309 Hz at the coarsest
   resolution (published: 1340), and the times at three resolutions (8.01, 8.08, 7.92 ms) do not converge. The cause is not known.
 - **Head-on collision of two black holes: too much radiated energy.** From rest at a separation of 12.74M two equal holes radiate 5.2 % more than published (Sperhake et al. 2011; 3 % allowed). The cause is not known: the extrapolation from r = 25 to 45M
@@ -173,8 +176,8 @@ pages.
 - **Black-hole excision works for holes at rest only.** A moving excised hole becomes non-finite on fine grids;
   `roemer run` and `roemer check` warn about a hole with a velocity. Binary black holes cannot be excised: use
   punctures for them ([The generalized harmonic formulation](generalized-harmonic.md)).
-- **Spinning holes are tested only up to a = 0.7M**: in the generalized harmonic formulation to 300M, where the
-  constraint grows slowly and about linearly for a cause not yet known; in scalar–Gauss–Bonnet gravity to 100M.
+- **Spinning holes are tested only up to a = 0.7M**: in the generalized harmonic formulation to 300M, and at a = 0.37M to
+  1000M, where the constraint keeps growing for a cause not yet known; in scalar–Gauss–Bonnet gravity to 100M.
   Higher spins and longer runs are untested.
 - **Scalar–Gauss–Bonnet gravity needs a weak coupling and one hole at rest.** A run stops where the equations have
   no solution ([Scalar–Gauss–Bonnet gravity](scalar-gauss-bonnet.md)).

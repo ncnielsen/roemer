@@ -52,7 +52,9 @@ pub use star::BlockedFluidTree;
 pub use tree::BlockedTree;
 
 use crate::device::{self, CudaFunction, CudaSlice, CudaStream};
+use crate::refine_tree::of_order;
 use crate::{Gpu, NamedKernels};
+use numerical_relativity::mesh::join::JoinOrder;
 use std::sync::Arc;
 
 fn err(e: device::DriverError) -> String {
@@ -67,6 +69,24 @@ pub(crate) fn blocks_source(z4c: &str) -> String {
     format!("#define Z4C_BLOCKS\n{z4c}\n{}\n{BLOCK_SRC}", crate::refine::REFINE_SRC)
 }
 
+/// A kernel that interpolates from the parent, for each order of the joins (`mesh::join`).
+struct ByOrder([CudaFunction; 2]);
+
+const ORDERS: [JoinOrder; 2] = [JoinOrder::Four, JoinOrder::Six];
+
+impl ByOrder {
+    fn names(name: &str) -> [String; 2] {
+        ORDERS.map(|o| of_order(name, o))
+    }
+    fn get(k: &NamedKernels, name: &str) -> Result<Self, String> {
+        let [four, six] = Self::names(name);
+        Ok(Self([k.get(&four)?, k.get(&six)?]))
+    }
+    fn of(&self, join: JoinOrder) -> &CudaFunction {
+        &self.0[ORDERS.iter().position(|o| *o == join).expect("an order with a kernel")]
+    }
+}
+
 /// One card and its kernels.
 struct Card {
     gpu: Gpu,
@@ -77,8 +97,8 @@ struct Card {
     /// A stage with the outer band, and without it.
     stage: CudaFunction,
     stage_inner: CudaFunction,
-    fill_band: CudaFunction,
-    new_layer: CudaFunction,
+    fill_band: ByOrder,
+    new_layer: ByOrder,
     pack: CudaFunction,
     brick: CudaFunction,
     unpack: CudaFunction,
@@ -94,8 +114,10 @@ impl Card {
     /// The same with `more` kernels, which `z4c` holds too.
     fn with(gpu: Gpu, z4c: &str, more: &[&str]) -> Result<(Self, NamedKernels), String> {
         let src = blocks_source(z4c);
-        let own = ["z4c_rk4_block", "z4c_rk4_block_inner", "block_fill_band", "block_new_layer", "block_pack", "block_unpack", "block_brick", crate::algebraic::KERNEL];
-        let k = gpu.load_named(&src, &[&own, more].concat())?;
+        let own = ["z4c_rk4_block", "z4c_rk4_block_inner", "block_pack", "block_unpack", "block_brick", crate::algebraic::KERNEL];
+        let from_parent = ["block_fill_band", "block_new_layer"].map(ByOrder::names).concat();
+        let from_parent: Vec<&str> = from_parent.iter().map(|n| &n[..]).collect();
+        let k = gpu.load_named(&src, &[&own, &from_parent[..], more].concat())?;
         let (number, name) = device::card_name(&gpu.ctx);
         let card = Self {
             copies: device::copy_stream(&gpu.ctx).map_err(err)?,
@@ -103,8 +125,8 @@ impl Card {
             name,
             stage: k.get("z4c_rk4_block")?,
             stage_inner: k.get("z4c_rk4_block_inner")?,
-            fill_band: k.get("block_fill_band")?,
-            new_layer: k.get("block_new_layer")?,
+            fill_band: ByOrder::get(&k, "block_fill_band")?,
+            new_layer: ByOrder::get(&k, "block_new_layer")?,
             pack: k.get("block_pack")?,
             brick: k.get("block_brick")?,
             unpack: k.get("block_unpack")?,

@@ -2,6 +2,9 @@
 //! rows it brings keep them, the rows written after the resume have vectors orthonormal in the grid's metric, and the output's attribute
 //! `psi4_vectors` says from when (verification/soft-checks/plan_waves_formula.md, part 2).
 //!
+//! And its spheres keep the rings they had (12 for `psi4`, 2 l_max + 4 for `waves`, before 0.16), which the attributes
+//! `<series>_rings` and the log say.
+//!
 //! `fixtures/psi4_flat_vectors.ckpt`: the run file `fixtures/psi4_flat_vectors.toml` (one black hole on one level, `waves` and
 //! `psi4`), stopped after 4 of its 10 steps by commit 8dadf694, whose Ψ₄ is that of 0.14.
 
@@ -17,23 +20,29 @@ fn fixture(ext: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/fixtures/{NAME}.{ext}"))
 }
 
-fn run(dir: &Path) -> RunOutput {
-    let rf = runfile::parse(&std::fs::read_to_string(fixture("toml")).unwrap()).unwrap();
-    run_with(&rf, NAME, dir, &[], &RunOptions::default(), |_| {}).unwrap();
-    RunOutput::read(&dir.join(format!("{NAME}.h5"))).unwrap()
+fn run(text: &str, dir: &Path) -> (RunOutput, Vec<String>) {
+    let mut log = Vec::new();
+    run_with(&runfile::parse(text).unwrap(), NAME, dir, &[], &RunOptions::default(), |l| log.push(l.to_string())).unwrap();
+    (RunOutput::read(&dir.join(format!("{NAME}.h5"))).unwrap(), log)
 }
 
 #[test]
 fn a_run_resumed_from_flat_vectors_says_from_when() {
     let dir = std::env::temp_dir().join(format!("roemer_psi4_vectors_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let straight = run(&dir.join("straight"));
+    let text = std::fs::read_to_string(fixture("toml")).unwrap();
+    // (the straight run with the rings the checkpoint was written with, given by their key)
+    let given = text.replace("kind = \"psi4\"", "kind = \"psi4\"\nn_theta = 12").replace("kind = \"waves\"", "kind = \"waves\"\nn_theta = 8");
+    let (straight, _) = run(&given, &dir.join("straight"));
     assert_eq!(Psi4Vectors::of(&straight).unwrap(), Psi4Vectors::Orthonormal);
 
     let resumed = dir.join("resumed");
     std::fs::create_dir_all(resumed.join("checkpoints")).unwrap();
     std::fs::copy(fixture("ckpt"), resumed.join(format!("checkpoints/{NAME}.ckpt"))).unwrap();
-    let old = run(&resumed);
+    let (old, log) = run(&text, &resumed);
+    assert_eq!((old.attr("psi4_rings"), old.attr("waves_rings")), (Some("12"), Some("8")));
+    let said: Vec<_> = log.iter().filter(|l| l.contains("this run was begun with")).collect();
+    assert!(said.len() == 2, "{said:#?}");
     let vectors = Psi4Vectors::of(&old).unwrap();
     println!("{PSI4_VECTORS} = {:?}", old.attr(PSI4_VECTORS));
     let Psi4Vectors::OrthonormalFrom(t0) = vectors else { panic!("{vectors}") };

@@ -1,0 +1,9 @@
+/home/ncn/git/roemer-headon/verification/soft-checks/head-on-second/tools/judge.py:53: RuntimeWarning: All-NaN slice encountered
+  line("c", "mass of the final hole, t = 100 to 180, within 0.003 of 0.99946", bool(good), f"{np.nanmin(m):.5f} to {np.nanmax(m):.5f}, {int(np.isnan(m).sum())} outputs without a horizon")
+a  not judged (its own error is larger than the mark): energy, the paper's way: 1.0502, its own error 168.9%
+b OUTSIDE energy from the news, worldtube 60: 1.3564
+c OUTSIDE mass of the final hole, t = 100 to 180, within 0.003 of 0.99946: nan to nan, 21 outputs without a horizon
+  resolved? news, spacings: +37.86% NO
+  resolved? news, worldtubes: +10.30% NO
+  reported: coarse, worldtube 40: 1.3157786728430223 ; radii 25 to 45 in the fine run: [1.0515023024632677, 1.2401114366168309]
+VERDICT: not resolved

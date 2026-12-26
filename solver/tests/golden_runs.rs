@@ -22,13 +22,14 @@ fn straight(name: &str) {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Resume the fixture of `name` and compare with the straight run's recorded digest (recording: write the fixture
+/// Resume the fixture of `name` and compare with the straight run's recorded digest, or with its own ([`digests_of_fixture`]) (recording: write the fixture
 /// from a run stopped at the case's fixture step).
 fn resumed(name: &str) {
     let c = the_case(name);
     let step = c.fixture.expect("a fixture case");
     let dir = scratch(&format!("{name}_fixture"));
-    if recording() {
+    let digests = digests_of_fixture(name);
+    if recording() && digests == name {
         let d = run_case(&c, &dir, &RunOptions::default(), false, Some(step));
         assert_eq!(d.result, "completed", "{name}: stopping at step {step}");
         std::fs::create_dir_all(fixtures_dir()).unwrap();
@@ -37,9 +38,12 @@ fn resumed(name: &str) {
     } else {
         let d = resume_fixture(&c, &dir, &RunOptions::default(), false);
         println!("{name} resumed from its fixture: {}\n  {}", d.result, d.summary.join("\n  "));
-        let (output, _, result) = recorded(name);
-        assert_eq!(d.result, result, "{name}: the resumed run's outcome differs from the straight run's");
-        assert_eq!(d.output, output, "{name}: the run resumed from the fixture differs from the straight run");
+        if recording() {
+            record(&digests, &d);
+        }
+        let (output, _, result) = recorded(&digests);
+        assert_eq!(d.result, result, "{name}: the resumed run's outcome differs from that of {digests}");
+        assert_eq!(d.output, output, "{name}: the run resumed from the fixture differs from {digests}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -73,7 +77,7 @@ fn every_case_has_a_test() {
 /// `[fluid.atmosphere] failed_recovery = "keep_density"` became the default in 0.10 (Breaking). The fixtures of the
 /// star cases are 0.9 checkpoints of the case's file without the key (0.9's default, "atmosphere"): resumed with the
 /// key left out, the run continues with the treatment it was started with (`run::resume::as_started`) and gives
-/// the straight run's recorded digest; and a run of the file without the key from the start takes the new default
+/// the digest of its fixture; and a run of the file without the key from the start takes the new default
 /// (refined_collapse: a different output).
 #[test]
 fn fixtures_without_the_key_resume_as_started() {
@@ -83,10 +87,10 @@ fn fixtures_without_the_key_resume_as_started() {
         c.text = c.text.replace("[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n", "");
         let dir = scratch(&format!("{name}_nokey"));
         let d = resume_fixture(&c, &dir, &RunOptions::default(), false);
-        let (output, _, result) = recorded(name);
+        let (output, _, result) = recorded(&digests_of_fixture(name));
         println!("{name} resumed from its fixture without the key: {}", d.result);
         assert_eq!(d.result, result, "{name}: the outcome");
-        assert_eq!(d.output, output, "{name}: resumed without the key, the run differs from the straight run with \"atmosphere\"");
+        assert_eq!(d.output, output, "{name}: resumed without the key, the run differs from the one with \"atmosphere\"");
         let _ = std::fs::remove_dir_all(&dir);
     }
     // a checkpoint of the new container whose identity names "atmosphere" (what a 0.10 development build wrote for a

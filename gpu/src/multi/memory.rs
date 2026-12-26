@@ -41,10 +41,10 @@ impl Traffic {
 pub(super) fn read_by_band(plan: &LevelPlan, up: &LevelPlan, s: &Spot) -> Option<(Brick, Brick)> {
     let b = &plan.boxes[s.bx];
     let p = &up.boxes[b.parent];
-    let off = restrict_offset(p.n, p.h, p.origin, b.n, b.origin);
-    // the first point of the 4³ stencils of the box's first point `i` along axis a, and one past the last of its last
-    let first = |i: usize, a: usize| (off[a] + i as i32 / 2 - 1).clamp(0, p.n as i32 - 4) as usize;
-    let read = |own: &Brick| Brick { lo: std::array::from_fn(|a| first(own.lo[a], a)), hi: std::array::from_fn(|a| first(own.hi[a] - 1, a) + 4) };
+    let (off, w) = (restrict_offset(p.n, p.h, p.origin, b.n, b.origin), b.join.points() as i32);
+    // the first point of the stencils (4³, or 6³) of the box's first point `i` along axis a, and one past the last of its last
+    let first = |i: usize, a: usize| (off[a] + i as i32 / 2 - (w / 2 - 1)).clamp(0, p.n as i32 - w) as usize;
+    let read = |own: &Brick| Brick { lo: std::array::from_fn(|a| first(own.lo[a], a)), hi: std::array::from_fn(|a| first(own.hi[a] - 1, a) + w as usize) };
     // slab by slab, for each side of the box
     let interior = b.interior();
     let mut slabs: Vec<(usize, bool, Brick)> = Vec::new();
@@ -75,8 +75,8 @@ pub(super) fn read_by_band(plan: &LevelPlan, up: &LevelPlan, s: &Spot) -> Option
 /// [`bytes`] in a small part of the time, from the bricks alone: within 1 % of it.
 pub(super) fn quick_bytes(levels: &[LevelPlan], nf: usize, newrad: bool, cards: usize) -> Vec<u64> {
     let band = |plan: &LevelPlan, up: &LevelPlan, s: &Spot| {
-        let n = plan.boxes[s.bx].n;
-        Ok(read_by_band(plan, up, s).map(|(all, _)| (4 * (s.own.points() - plan.region(s, true).points() + 3 * n) + 8 * 12 * n, all.points())))
+        let (n, w) = (plan.boxes[s.bx].n, plan.boxes[s.bx].join.points());
+        Ok(read_by_band(plan, up, s).map(|(all, _)| (4 * (s.own.points() - plan.region(s, true).points() + 3 * n) + 8 * 3 * w * n, all.points())))
     };
     let between = |plan: &LevelPlan, up: &LevelPlan| {
         let e = Estimate::new(plan, up, cards, true);
