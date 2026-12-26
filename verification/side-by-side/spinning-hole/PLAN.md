@@ -1,0 +1,91 @@
+# The spinning hole of check 5 beside SpECTRE: plan and rules, before any run
+
+26 December 2026 (decisions D109 and D121). Nothing of SpECTRE's has been built or run for this yet.
+
+## In short
+Check 5 failed: a hole of spin (0.1, 0.2, 0.3)M, cut out of the grid at 1.5M, in the generalized harmonic formulation, stands to 1000M, but its constraint error grows by 148, 361 and 256 % on the three grids. 1 % is allowed.
+SpECTRE solves the same equations with a more accurate method. It runs the same hole, on two resolutions, **with our settings and with its own.** We compare where and when the two errors part. No cause is named here; that place names it.
+
+## 1. What is known before
+- Ours: `../../new-checks-0.16c/results`. The error of the metric grows too, on the coarsest grid from 6.3·10⁻³ to 2.4·10⁻².
+- A published run of this hole by another spectral code of the same group holds to 0.7 % for 10 000M (check 5's source, arXiv:gr-qc/0512093), with an outer edge that preserves the constraints.
+- From SpECTRE: only its example input and its documentation have been read. **None of its numbers for this problem is known to us.**
+
+## 2. The runs
+**Code:** SpECTRE v2026.11.17, `EvolveGhSingleBlackHole`, built in the project's own container image (`deploy`), on the processor. Example input: `tests/InputFiles/GeneralizedHarmonic/KerrSchild.yaml`.
+
+| Run | Outer edge at 32M | Damping of the constraints |
+|---|---|---|
+| **A** | exact values, as ours (`DirichletAnalytic`) | γ₀ = 1/M everywhere, **as ours** |
+| **B** | exact values | **its own**, from the example: γ₀ = 0.001 + 3 exp(−r²/(11.3M)²) |
+| **C** | **preserves the constraints** (`ConstraintPreservingBjorhus`, with the physical part) | its own |
+
+Each on two resolutions, the coarse one first: six runs. γ₁ and γ₂ exist only in its first-order form of the equations; they stay as in the example.
+**The same in all:** start data (Kerr in Kerr–Schild coordinates, the same spin), gauge (the exact solution's source function, held fixed), cut at 1.5M with nothing imposed there (`DemandOutgoingCharSpeeds`), end at 1000M.
+**Grid of SpECTRE:** a ball cut into five shells with faces at 1.5, 2.1, 4.2, 8.4, 16 and 32M, each of 6 × 4 elements. Coarse 7 points an element and direction, fine 9. The face at 2.1M is there because our measure begins at that radius.
+
+**What stays different**
+
+| | SpECTRE | Roemer |
+|---|---|---|
+| form of the equations | first order in space and time | second order in space |
+| method | discontinuous Galerkin, error falls exponentially | finite differences, 4th order |
+| outer edge | sphere of 32M | cube, 32M to each face |
+| grid | shells that follow the sphere | four nested cubes |
+| dissipation | its filter from the example | 0.1 |
+
+So the sizes of the errors are not compared, only their growth, and where it is.
+
+## 3. What is recorded
+**SpECTRE:** every 2M the norm of the gauge, three-index and four-index constraints and of the error of the metric, over all and for each shell alone; every 50M all fields.
+**Ours,** a repeat of check 5's coarse and middle grid (0.2M and 0.133M) with the same program and settings, asked of the coordination session:
+1. **Every 2M a table by shell**, faces at 1.5, 2.1, 4.2, 8.4, 16 and 32M and the corners outside 32M as a seventh row; points covered by a finer box left out, as in check 5. For each shell: number of points, ∫|C|², ∫|g − exact|², the largest of both and where (x, y, z).
+2. **The same table by distance from a face of a box:** points within 4 cells of a face where two boxes meet, on either side; points within 4 cells of the cut; within 4 cells of the outer face; all others.
+3. **The fields themselves** (the ten g_ab, the four C_a, the coordinates' origin and spacing, every level, double precision) at 0, 50, 100, … 1000M: about 0.7 GB for the coarse grid and 2.2 GB for the middle one.
+4. The columns of check 5. **They must repeat its csv file;** if not, stop and tell.
+
+## 4. The rules
+**Growth** of a run: its mean constraint error from 900M to 1000M over that from 100M to 200M, minus one, outside r = 2.1M, as criterion 5b. For SpECTRE the gauge constraint, which is the one ours has; the other two beside it.
+
+| Word | Growth |
+|---|---|
+| **holds** | at most 1 %, the criterion of check 5 |
+| **grows** | at least 50 %, a third of our least growth |
+| **unclear** | between; the number is given and no conclusion is drawn |
+
+A word counts only if both resolutions give it. If they differ, a third (11 points) decides. A run that ends early for a numerical reason *grows*. If time is short, a run may stop at 300M or later: then the two windows are the last 100M and 100M to 200M, ours are read at the same times, and *holds* is written with that time.
+
+| A | B | C | It means |
+|---|---|---|---|
+| holds | holds | holds | the growth is something of ours. Where: section 5 |
+| grows | grows | holds | exact values at the outer edge make the growth, in their code too |
+| grows | holds | holds | our damping makes it, together with exact values at the edge |
+| grows | grows | grows | these equations with these start data and this gauge grow in both codes |
+| any other | | | no conclusion without a further run, planned first |
+
+"In their code too" is not yet "for the same reason in ours": that needs section 5 to agree.
+
+## 5. Where and when the two part
+For both codes, by shell and time, the constraint error and the error of the metric. **The growth begins** in the shell, and in ours in the class of section 3.2, whose mean over 20M is the first to stay above 1.5 times its own mean from 100M to 200M until the end of the run. Named *begins there* only if it is first by at least 20M on both grids; otherwise the report says that no one place is first.
+Also given: the shell with the largest share of the integral at 200, 500 and 1000M, and maps on the plane y = 0 at the same three times.
+**After this,** and not before, the place gives a suspect, and only then a run that tests it is planned (D121).
+
+## 6. Predictions
+C holds, since the published run did. B holds. A: no prediction. In ours the growth begins in the outer shells on neither grid first by a clear margin. The last one is a guess.
+
+## 7. Time, memory, order
+**Estimates; nothing is measured yet.**
+
+| Step | Time | Memory |
+|---|---|---|
+| the image, unpacked without administrator's rights | running | 6 GB to fetch, about 20 GB on the disk |
+| building the one program, 8 jobs | 1 to 3 h | up to 30 GB |
+| trial, 1M on each grid: speed, and that a tenth of the step gives the same | 10 min | |
+| coarse, 41 000 points | 1 to 3 h a run on 16 threads | under 10 GB |
+| fine, 87 000 points | 3 to 8 h a run | under 10 GB |
+
+In all 12 to 36 h of the processor. If the trial says more than that, A and C come first at both resolutions, and the end moves to 300M before anything is left out.
+Order: after the Toolkit runs and the suites, at low priority: coarse A, B, C, then fine A, B, C. Watchdog of three times the measured time. No setting is changed after the first full run; what the trial forces to change (names of options, shells, steps) is written here first.
+
+## 8. Clean room
+Read by this session: the example input, the documentation of the boundary conditions and of the damping functions. No source. If source is read later, the register gets it the same day.

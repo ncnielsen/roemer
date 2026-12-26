@@ -62,6 +62,8 @@ TwoPuncturesC ec563ae (25 Dec, 22:00): README and Makefile.
 | 14:36 | input files of the wave extraction; guide `docs/Tutorials/CCE.md` from line 420 on (conventions, formats) | guide, settings |
 | 14:37 | `CheckCceOutput.py`, first 60 lines | read |
 | 14:03 | lines of two example inputs (a hole, a gauge wave) | settings |
+| 26 Dec, 11:15 | the whole example input of a hole (`KerrSchild.yaml`); how the project's container image is put together | settings |
+| 26 Dec, 11:15 | published documentation of the outer boundary conditions and damping functions of its generalized harmonic system, read by a helper who reported in words; documentation only | guide |
 
 **Not opened:** any C++ source.
 
