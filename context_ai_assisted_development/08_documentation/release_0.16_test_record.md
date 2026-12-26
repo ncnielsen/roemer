@@ -70,7 +70,7 @@ The start data were repaired after that run (D129), and by rounding only. All 37
 
 | Check | Command | Result |
 |---|---|---|
-| Lists of run files, program, formats, Python, Rust items | `python3 tools/stable-interface/inventory.py --check --rust` | open |
+| Lists of run files, program, formats, Python, Rust items | `python3 tools/stable-interface/inventory.py --check --rust` | as recorded (26 December, 23:33) |
 | The core and the facade without `internals` | the automatic checks | run on the tag |
 
 ## 6. What has not run with 0.16
