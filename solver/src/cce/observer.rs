@@ -13,14 +13,15 @@ use super::swsh::Grid;
 use super::worldtube::{columns, pack};
 use crate::analysis::waveforms::default_worldtube_rings;
 use crate::mesh::refinement_tree::RefinedTree;
+use crate::run::registry::keys::Keys;
 use crate::run::registry::{BuiltObserver, KeySpec, KeyType, ObserverArgs, ObserverEntry, Registry, SystemKind};
 use crate::run::{ObserveCx, Observer, SystemView};
 
 const KEYS: &[KeySpec] = &[
-    KeySpec { name: "radius", ty: KeyType::Number, doc: "the worldtube's coordinate radius (required)" },
-    KeySpec { name: "l_max", ty: KeyType::Integer, doc: "angular resolution of the record (default 16)" },
-    KeySpec { name: "n_theta", ty: KeyType::Integer, doc: "rings of the sphere the record is read from, 2 n_theta points on each (default 48, or 2 (l_max + 1) if that is more)" },
-    KeySpec { name: "centre", ty: KeyType::Vec3, doc: "the sphere's centre (default [grid] centre)" },
+    KeySpec::new("radius", KeyType::Number).doc("the worldtube's radius").required().above(0.0).unit("L"),
+    KeySpec::new("l_max", KeyType::Integer).doc("angular resolution of the record").or_whole(16).from(4.0).to(48.0),
+    KeySpec::new("n_theta", KeyType::Integer).doc("rings of the sphere the record is read from, 2 n_theta points on each; at least l_max + 1").or_computed("48, or 2 (l_max + 1) if that is more").to(512.0),
+    KeySpec::new("centre", KeyType::Vec3).doc("the sphere's centre").or_computed("[grid] centre").unit("L"),
 ];
 
 /// Register the observer (in the built-in registry).
@@ -44,25 +45,14 @@ struct CceWorldtube {
     grid: Option<Grid>,
 }
 
-fn number(v: &toml::Value) -> Option<f64> {
-    v.as_float().or(v.as_integer().map(|i| i as f64))
-}
-
 fn build(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
-    let radius = a.spec.keys.get("radius").and_then(number).ok_or("radius (the worldtube's coordinate radius) is required")?;
-    if radius <= 0.0 {
-        return Err(format!("radius = {radius}: must be positive").into());
-    }
-    let l_max = a.spec.keys.get("l_max").and_then(|v| v.as_integer()).unwrap_or(16) as usize;
-    if !(4..=48).contains(&l_max) {
-        return Err(format!("l_max = {l_max}: 4 … 48").into());
-    }
-    let n_theta = a.spec.keys.get("n_theta").and_then(|v| v.as_integer());
-    if let Some(n) = n_theta.filter(|n| !(l_max as i64 + 1..=512).contains(n)) {
+    let table = a.spec.keys.clone().into_iter().collect();
+    let k = Keys::read(&table, "", KEYS)?;
+    let (radius, l_max, n_theta) = (k.num("radius"), k.int("l_max"), k.opt_int("n_theta"));
+    if let Some(n) = n_theta.filter(|n| *n < l_max + 1) {
         return Err(format!("n_theta = {n}: {} … 512 (at least l_max + 1)", l_max + 1).into());
     }
-    let centre = a.spec.keys.get("centre").and_then(|v| v.as_array()).map(|v| std::array::from_fn(|i| number(&v[i]).unwrap_or(0.0)));
-    Ok(BuiltObserver { columns: columns(l_max), observer: Box::new(CceWorldtube { radius, centre, l_max, n_theta: n_theta.map(|n| n as usize), grid: None }) })
+    Ok(BuiltObserver { columns: columns(l_max), observer: Box::new(CceWorldtube { radius, centre: k.opt_vec3("centre"), l_max, n_theta, grid: None }) })
 }
 
 impl Observer for CceWorldtube {

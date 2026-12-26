@@ -103,9 +103,9 @@ fn values_outside_are_the_files_and_what_does_not_fit_is_refused() {
     assert!(e.contains("another grid"), "{e}");
     // the run file
     for (id, rest, words) in [
-        ("filling_order = 9\n", END, "use 2 to 7"),
-        ("spin = 1.5\n", END, "between -1 and 1"),
-        ("mass = -1.0\n", END, "above 0"),
+        ("filling_order = 9\n", END, "from 2 to 7"),
+        ("spin = 1.5\n", END, "> -1 and < 1"),
+        ("mass = -1.0\n", END, "a number > 0"),
         ("position = [1.0, 0.0, 0.0]\n", END, "unknown key 'position'"),
         ("initial_gauge = \"standard\"\n", END, "unknown key 'initial_gauge'"),
     ] {

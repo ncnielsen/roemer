@@ -26,6 +26,8 @@
 
 #[cfg_attr(not(feature = "internals"), doc(hidden))]
 pub mod builtin;
+pub(crate) mod keys;
+pub(crate) mod table;
 
 use crate::error::ResultExt;
 use crate::spacetime::matter::Matter;
@@ -33,13 +35,13 @@ use crate::initial_data::punctures::InitialLapse;
 use crate::mesh::refinement_tree::RefinedTree;
 use crate::run::Observer;
 pub use crate::run::SystemKind;
+pub use keys::KeySpec;
 /// The TOML crate whose tables the entries are built from, so that an extension uses the same version.
 pub use toml;
 use crate::run::runfile::{InitialDataSpec, ObserveSpec, RunFile};
 use std::sync::{Arc, OnceLock};
 
-/// The type of a run-file key ([`KeySpec`]); also the type of an `[[observe]]` key in
-/// [`crate::run::runfile::OBSERVER_KEYS`].
+/// The type of a run-file key ([`KeySpec`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum KeyType {
@@ -61,11 +63,17 @@ pub enum KeyType {
     IntegerOrVec3,
     /// "all" or a list of whole numbers.
     AllOrIntegers,
+    /// A whole number, "all" or a list of whole numbers.
+    IntegerOrIntegers,
+    /// A string or false.
+    TextOrFalse,
+    /// A string or a table.
+    TextOrTable,
     /// true or false.
     Bool,
-    /// A table (`[initial_data.star]`); its keys are the entry's to check.
+    /// A table (`[initial_data.star]`); its keys are checked if the row gives them ([`KeySpec::keys`]).
     Table,
-    /// A list of tables (`[[initial_data.star]]`); their keys are the entry's to check.
+    /// A list of tables (`[[initial_data.star]]`); their keys are checked if the row gives them ([`KeySpec::keys`]).
     Tables,
     /// Any value; the entry's build function checks it.
     Any,
@@ -84,6 +92,9 @@ impl KeyType {
             Self::Vec3s => "a list of [x, y, z]",
             Self::IntegerOrVec3 => "a whole number or three [nx, ny, nz]",
             Self::AllOrIntegers => "\"all\" or a list of whole numbers",
+            Self::IntegerOrIntegers => "a whole number, \"all\" or a list of whole numbers",
+            Self::TextOrFalse => "a string or false",
+            Self::TextOrTable => "a string or a table",
             Self::Bool => "true or false",
             Self::Table => "a table",
             Self::Tables => "a list of tables ([[…]])",
@@ -107,53 +118,15 @@ impl KeyType {
             Self::Vec3s => list(v, &vec3),
             Self::IntegerOrVec3 => integer(v) || (vec3(v) && list(v, &integer)),
             Self::AllOrIntegers => v.as_str() == Some("all") || list(v, &integer),
+            Self::IntegerOrIntegers => integer(v) || v.as_str() == Some("all") || list(v, &integer),
+            Self::TextOrFalse => v.is_str() || v.as_bool() == Some(false),
+            Self::TextOrTable => v.is_str() || v.is_table(),
             Self::Bool => v.is_bool(),
             Self::Table => v.is_table(),
             Self::Tables => list(v, &|x| x.is_table()),
             Self::Any => true,
         }
     }
-}
-
-/// One key of a piece: its name, type and a line of documentation (`roemer extensions`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct KeySpec {
-    pub name: &'static str,
-    pub ty: KeyType,
-    pub doc: &'static str,
-}
-
-impl KeySpec {
-    /// A key without documentation.
-    pub const fn new(name: &'static str, ty: KeyType) -> Self {
-        Self { name, ty, doc: "" }
-    }
-
-    /// With its line of documentation.
-    pub const fn doc(mut self, doc: &'static str) -> Self {
-        self.doc = doc;
-        self
-    }
-}
-
-/// Check the keys of table `t` (named `[sec]` in errors, the piece called `what`) against `keys`, leaving out
-/// `skip` (e.g. `kind`; `what` may be empty): an unknown key, with a suggestion when one is close, or a value of the wrong type is an error.
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub fn check_keys(t: &toml::Table, sec: &str, what: &str, keys: &[KeySpec], skip: &[&str]) -> Result<(), String> {
-    let allowed = || skip.iter().copied().chain(keys.iter().map(|k| k.name)).collect::<Vec<_>>().join(", ");
-    let head = if what.is_empty() { format!("[{sec}]") } else { format!("[{sec}] {what}:") };
-    for (k, v) in t {
-        if skip.contains(&k.as_str()) {
-            continue;
-        }
-        match keys.iter().find(|s| s.name == k) {
-            None => return Err(format!("{head} unknown key '{k}'{} (allowed: {})", suggestion(k, keys.iter().map(|s| s.name)), allowed())),
-            Some(s) if !s.ty.admits(v) => return Err(format!("{head} {k} must be {} (got {v})", s.ty.describe())),
-            Some(_) => {}
-        }
-    }
-    Ok(())
 }
 
 /// The run-file values an extension's initial data are filled with ([`InitialData::fill_tree`]).
@@ -265,8 +238,8 @@ pub type ObserverBuild = fn(&ObserverArgs) -> crate::Result<BuiltObserver>;
 #[non_exhaustive]
 pub struct InitialDataEntry {
     pub kind: &'static str,
-    /// The keys of `[initial_data]` besides `kind` (checked before [`Self::build`] is called; nested tables are
-    /// [`KeyType::Table`] or [`KeyType::Tables`], their keys the builder's to check).
+    /// The keys of `[initial_data]` besides `kind`, checked before [`Self::build`] is called; also those of nested tables, where
+    /// the row of the table gives them ([`KeySpec::keys`]), else they are the builder's to check.
     pub keys: &'static [KeySpec],
     /// The systems that evolve these data (an extension's: [`SystemKind::VacuumTree`] only).
     pub systems: &'static [SystemKind],
@@ -610,24 +583,16 @@ impl Registry {
     }
 
     fn check_observer_s(&self, o: &ObserveSpec, sec: &str) -> Result<(), String> {
-        let Some(e) = self.observer_entry(&o.kind) else {
-            return Err(format!("[[{sec}]] kind: '{}'{} (one of {})", o.kind, suggestion(&o.kind, self.observer_kinds().into_iter()), self.observer_kinds().join(", ")));
-        };
-        // the time between outputs: positive (with 0 or less the observer would never advance)
-        crate::run::runfile::checks::every(o.every, &format!("[[{sec}]] {}", o.kind))?;
-        let allowed = || {
-            let mut a = vec!["kind", "every"];
-            a.extend(e.keys.iter().map(|k| k.name));
-            a.join(", ")
-        };
-        for (k, v) in &o.keys {
-            match e.keys.iter().find(|s| s.name == k) {
-                None => return Err(format!("[[{sec}]] {}: unknown key '{k}'{} (allowed: {})", o.kind, suggestion(k, e.keys.iter().map(|s| s.name)), allowed())),
-                Some(s) if !s.ty.admits(v) => return Err(format!("[[{sec}]] {}: {k} must be {} (got {v})", o.kind, s.ty.describe())),
-                Some(_) => {}
-            }
-        }
-        Ok(())
+        let Some(e) = self.observer_entry(&o.kind) else { return Err(format!("[[{sec}]] {}", self.unknown_observer(&o.kind))) };
+        let mut t: toml::Table = o.keys.clone().into_iter().collect();
+        t.insert("kind".into(), o.kind.clone().into());
+        t.insert("every".into(), o.every.into());
+        keys::Keys::observer(&t, sec, &o.kind, e.keys).check()
+    }
+
+    /// The error for an `[[observe]] kind` that is not registered, without the place.
+    fn unknown_observer(&self, kind: &str) -> String {
+        format!("kind: '{kind}'{} (one of {})", suggestion(kind, self.observer_kinds().into_iter()), self.observer_kinds().join(", "))
     }
 
     /// The error for an `[initial_data] kind` that is not registered: the kinds there are, and the nearest name.
@@ -839,6 +804,31 @@ impl Registry {
         Ok(r)
     }
 }
+
+/// The guide's page of every key of a run file (`docs/guide/src/run-file-keys.md`), written from the table of keys.
+#[doc(hidden)]
+pub fn keys_page() -> String {
+    let (mut out, mut seen) = (KEYS_PAGE.to_string(), Vec::new());
+    for (title, reg) in [("Run files", Registry::builtin()), ("The generalized harmonic formulation", builtin::gh()), ("Scalar–Gauss–Bonnet gravity", builtin::sgb())] {
+        out += &format!("## {title}\n\n");
+        if title != "Run files" {
+            out += &format!("With `[evolution] formulation = \"{}\"`.\n\n", if title.starts_with("The") { "gh" } else { "sgb" });
+        }
+        out += &keys::reference(reg, &mut seen);
+    }
+    out.trim_end().to_string() + "\n"
+}
+
+const KEYS_PAGE: &str = "# Every key of a run file
+
+Every table and key of a format-3 run file, with the values it may have, its default and its unit. How they work together is told in the
+[run-file reference](run-files.md). The program prints a message that names the key when a file has one that is unknown, has a value that is not
+allowed, contradicts another key, or would change nothing in the run.
+
+Units: G = c = 1, with a length L of your choice (for stars, the mass of the Sun: 1.4766 km). A key without a default is needed or, with a
+dash, may be left out: then what it is for is not done. Numbers are finite, whole numbers 0 or more.
+
+";
 
 /// The `[initial_data] kind` of `rf` (the built-in kinds' names too).
 fn d_kind(rf: &RunFile) -> &str {

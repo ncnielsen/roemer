@@ -80,7 +80,7 @@ fn what_is_refused() {
         let read = |t: &str| if kind == "gh" { numerical_relativity::spacetime::gh::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) } else { numerical_relativity::spacetime::sgb::runfile::parse(t).map(|_| ()).map_err(|e| e.to_string()) };
         read(&text).unwrap();
         let e = read(&with).unwrap_err();
-        assert!(e.contains("[evolution] dissipation_weight"), "{kind}: {e}");
+        assert!(e.contains("[evolution] unknown key 'dissipation_weight'"), "{kind}: {e}");
     }
     let hole = files().remove(0);
     for wrong in ["dissipation_weight = \"chi\"\n", "dissipation_weight = 1.0\n", "dissipation_weight = true\n"] {

@@ -35,6 +35,7 @@ mod relax;
 
 use crate::fields::complex_scalar::{ComplexScalarField, Potential, CS_FIELDS};
 use crate::mesh::refinement_tree::RefinedTree;
+use crate::run::registry::{keys::Keys, table::BOSON_STAR};
 use crate::spacetime::z4c::Z4C_FIELDS;
 use crate::spacetime::z4c_grid::Z4cGrid;
 use std::f64::consts::PI;
@@ -737,61 +738,30 @@ impl BosonStarSpec {
 
 /// The checks of a run file's `[initial_data]` values, with `[initial_data] ` left out of the messages (the
 /// registry's parser puts `[initial_data] boson_star: ` in front).
-fn no_prefix(e: String) -> String {
-    e.strip_prefix("[initial_data] ").map(String::from).unwrap_or(e)
-}
-
 impl BosonStarSpec {
     /// The `[initial_data]` table of `kind = "boson_star"` (without `kind`), its values checked: the registry's
     /// [`crate::run::registry::InitialDataEntry`] has checked the keys and their types.
     pub fn from_table(id: &toml::Table) -> Result<Self, String> {
-        use crate::run::runfile::{check_keys, num, text, vec3};
-        let sec = "initial_data";
-        let potential = match text(id, sec, "potential", "mini").map_err(no_prefix)? {
-            "mini" => Potential::Mini,
-            "self-interacting" => Potential::SelfInteracting { lambda: num(id, sec, "lambda", None).map_err(no_prefix)? },
-            "solitonic" => {
-                let sigma0 = num(id, sec, "sigma0", None).map_err(no_prefix)?;
-                if sigma0 <= 0.0 {
-                    return Err(format!("sigma0 = {sigma0}: use a positive value"));
-                }
-                Potential::Solitonic { sigma0 }
-            }
-            p => return Err(format!("potential = \"{p}\": use \"mini\", \"self-interacting\" (with lambda) or \"solitonic\" (with sigma0)")),
+        let id = Keys::read(id, "initial_data", BOSON_STAR)?;
+        let potential = match id.word("potential") {
+            "self-interacting" => Potential::SelfInteracting { lambda: id.num("lambda") },
+            "solitonic" => Potential::Solitonic { sigma0: id.num("sigma0") },
+            _ => Potential::Mini,
         };
-        if (id.contains_key("lambda") && !matches!(potential, Potential::SelfInteracting { .. })) || (id.contains_key("sigma0") && !matches!(potential, Potential::Solitonic { .. })) {
-            return Err("lambda goes with potential = \"self-interacting\", sigma0 with \"solitonic\"".into());
+        let list = id.list("star");
+        if list.is_empty() {
+            return Err("kind = \"boson_star\" needs at least one [[initial_data.star]]".into());
         }
-        let list = match id.get("star") {
-            Some(toml::Value::Array(a)) if !a.is_empty() => a,
-            _ => return Err("kind = \"boson_star\" needs at least one [[initial_data.star]]".into()),
+        let stars: Vec<_> = list.iter().map(|t| StarSpec { central_amplitude: t.num("central_amplitude"), position: t.vec3("position"), velocity: t.vec3("velocity"), phase: t.num("phase") }).collect();
+        crate::run::runfile::checks::bodies(&list)?;
+        crate::run::runfile::checks::speeds(&list)?;
+        let superposition = match id.opt_word("superposition") {
+            None if stars.len() == 2 => Superposition::Adjusted,
+            Some("adjusted") if stars.len() != 2 => return Err(format!("superposition = \"adjusted\" (Helfer et al. 2021) is for two stars, not {}", stars.len())),
+            Some("adjusted") => Superposition::Adjusted,
+            _ => Superposition::Plain,
         };
-        let mut stars = Vec::new();
-        for (i, v) in list.iter().enumerate() {
-            let sec = format!("initial_data.star {}", i + 1);
-            let t = v.as_table().ok_or(format!("[[{sec}]] must be a table"))?;
-            check_keys(t, &sec, &["central_amplitude", "position", "velocity", "phase"])?;
-            let st = StarSpec { central_amplitude: num(t, &sec, "central_amplitude", None)?, position: vec3(t, &sec, "position")?, velocity: vec3(t, &sec, "velocity")?, phase: num(t, &sec, "phase", Some(0.0))? };
-            if !(st.central_amplitude > 0.0) {
-                return Err(format!("[[{sec}]] central_amplitude must be positive"));
-            }
-            if st.velocity.iter().map(|v| v * v).sum::<f64>() >= 0.81 {
-                return Err(format!("[[{sec}]] velocity {:?}: use a speed below 0.9", st.velocity));
-            }
-            stars.push(st);
-        }
-        crate::run::runfile::checks::bodies(list, "star")?;
-        let superposition = match text(id, sec, "superposition", if stars.len() == 2 { "adjusted" } else { "plain" }).map_err(no_prefix)? {
-            "plain" => Superposition::Plain,
-            "adjusted" if stars.len() == 2 => Superposition::Adjusted,
-            "adjusted" => return Err(format!("superposition = \"adjusted\" (Helfer et al. 2021) is for two stars, not {}", stars.len())),
-            s => return Err(format!("superposition = \"{s}\": use \"plain\" or \"adjusted\"")),
-        };
-        let dr = num(id, sec, "dr", Some(1e-3)).map_err(no_prefix)?;
-        if !(dr > 0.0 && dr <= 0.05) {
-            return Err(format!("dr = {dr}: the radial step of the equilibrium solve, 0 < dr ≤ 0.05"));
-        }
-        Ok(BosonStarSpec { potential, superposition, stars, dr })
+        Ok(BosonStarSpec { potential, superposition, stars, dr: id.num("dr") })
     }
 }
 

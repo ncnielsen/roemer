@@ -1,5 +1,5 @@
 use super::*;
-use crate::run::runfile::{parse, parse_with, OBSERVER_KEYS, OBSERVER_KINDS};
+use crate::run::runfile::{parse, parse_with};
 
 const FLAT: &str = r#"
 format = 2
@@ -12,25 +12,17 @@ kind = "flat"
 t_end = 1.0
 "#;
 
-/// The built-in observers are those of `OBSERVER_KEYS`, with the same keys and types, in the same order, then the
-/// fundamental fields' `noether` (an entry with a build function, as are `boson_star` and `proca_star`), then the
-/// neutrinos' observer (0.10 step 2: `[neutrinos]` and `neutrinos` are built-in entries with build functions), then
-/// cosmology's (0.11, roadmap 7g: three initial-data kinds, `[cosmology]` and two observers on the system
-/// `cosmology`).
+/// The pieces of the program, in their order: those of the main reader, then the entries with build functions (the fundamental fields,
+/// FUKA's data, the neutrinos, cosmology and the worldtube observer).
 #[test]
-fn builtin_observers_match_the_key_table() {
+fn the_builtin_pieces() {
     let r = Registry::builtin();
-    assert_eq!(r.observer_kinds(), OBSERVER_KINDS.iter().copied().chain(["noether", "neutrinos", "flrw", "gw_spectrum", "cce_worldtube"]).collect::<Vec<_>>());
+    assert_eq!(r.observer_kinds(), ["constraints", "adm", "horizon", "track", "psi4", "waves", "fluid", "fields", "tracers", "magnetic", "noether", "neutrinos", "flrw", "gw_spectrum", "cce_worldtube"]);
     for kind in ["boson_star", "proca_star"] {
         let e = r.initial_data_entry(kind).unwrap();
         assert!(e.build.is_some() && e.gpu, "{kind}");
     }
     assert_eq!(r.observer_entry("noether").unwrap().requires, ["boson_star", "proca_star"]);
-    for (kind, keys) in OBSERVER_KEYS {
-        let e = r.observer_entry(kind).unwrap();
-        assert!(e.build.is_none());
-        assert_eq!(e.keys.iter().map(|k| (k.name, k.ty)).collect::<Vec<_>>(), keys.to_vec(), "{kind}");
-    }
     assert_eq!(r.initial_data_kinds(), ["flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", "proca_star", "fuka_hole", "fuka", "curvature_perturbation", "curvature_bump", "flrw"]);
     assert_eq!(r.section_tables(), ["grid", "initial_data", "gauge", "evolution", "device", "checkpoint", "fluid", "observe", "neutrinos", "cosmology"]);
     for kind in crate::spacetime::cosmology::run::KINDS {
@@ -82,7 +74,7 @@ fn dust(t: &toml::Table) -> crate::Result<Box<dyn InitialData>> {
         _ => Ok(Box::new(Dust)),
     }
 }
-const DUST_KEYS: &[KeySpec] = &[KeySpec { name: "amount", ty: KeyType::Number, doc: "how much" }];
+const DUST_KEYS: &[KeySpec] = &[KeySpec::new("amount", KeyType::Number).doc("how much")];
 const DUST: InitialDataEntry = InitialDataEntry { kind: "dust", keys: DUST_KEYS, systems: &[SystemKind::VacuumTree], gpu: false, doc: "toy", build: Some(dust) };
 
 fn with_dust(owner: &'static str) -> Registry {
@@ -183,7 +175,7 @@ fn boson_stars_through_the_registry() {
     let e = parse(&FLAT.replace("kind = \"flat\"", "kind = \"boson_star\"\npotentail = \"mini\"\n[[initial_data.star]]\ncentral_amplitude = 0.07")).unwrap_err();
     assert!(e.contains("did you mean 'potential'?"), "{e}");
     let e = parse(&FLAT.replace("kind = \"flat\"", "kind = \"boson_star\"\npotential = \"solitonic\"\nsigma0 = -1.0\n[[initial_data.star]]\ncentral_amplitude = 0.07")).unwrap_err();
-    assert_eq!(e, "[initial_data] boson_star: sigma0 = -1: use a positive value");
+    assert_eq!(e, "[initial_data] boson_star: sigma0 = -1.0: use a number > 0");
     let text = r#"
 format = 2
 [grid]
@@ -282,7 +274,7 @@ fn an_extensions_errors_keep_their_kind() {
             self.here("restore")
         }
     }
-    const KEYS: &[KeySpec] = &[KeySpec { name: "at", ty: KeyType::Text, doc: "" }, KeySpec { name: "named", ty: KeyType::Bool, doc: "" }];
+    const KEYS: &[KeySpec] = &[KeySpec::new("at", KeyType::Text), KeySpec::new("named", KeyType::Bool)];
     fn data(t: &toml::Table) -> crate::Result<Box<dyn InitialData>> {
         let f = Fails::of(t);
         f.here("build")?;
@@ -343,7 +335,7 @@ fn columns_that_a_file_cannot_hold_stop_the_run_before_its_first_step() {
         let names = a.spec.keys["columns"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect();
         Ok(BuiltObserver { columns: names, observer: Box::new(Never) })
     }
-    const KEYS: &[KeySpec] = &[KeySpec { name: "columns", ty: KeyType::Texts, doc: "" }];
+    const KEYS: &[KeySpec] = &[KeySpec::new("columns", KeyType::Texts)];
     let mut r = Registry::builtin().clone();
     r.as_owner("ext", |r| r.observer(ObserverEntry { kind: "watch", keys: KEYS, systems: &[SystemKind::VacuumTree], requires: &[], doc: "", build: Some(watch) })).unwrap();
     let reg = std::sync::Arc::new(r);
@@ -355,4 +347,63 @@ fn columns_that_a_file_cannot_hold_stop_the_run_before_its_first_step() {
         assert!(!dir.join("c.h5").exists());
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The guide's page of keys is the one the table of keys gives.
+#[test]
+fn the_guide_lists_the_keys_of_the_table() {
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../docs/guide/src/run-file-keys.md");
+    let page = std::fs::read_to_string(file).unwrap();
+    assert!(page == keys_page(), "run-file-keys.md is not what the table of keys gives: cargo run --release --example run_file_keys > docs/guide/src/run-file-keys.md");
+}
+
+/// What a row says of itself is true: its default is a value it may have, a condition names keys there are, words are known where
+/// they are used ([`keys::Keys::choice`]), and no table names a key twice.
+#[test]
+fn the_rows_of_the_table_agree_with_themselves() {
+    fn rows(all: &'static [KeySpec], at: &str) {
+        for (i, r) in all.iter().enumerate() {
+            assert!(!r.doc.is_empty(), "{at} {}: no line of documentation", r.name);
+            if let Some(v) = r.preset_value() {
+                assert!(r.check(&v).is_ok(), "{at} {}: its default {v} is refused", r.name);
+            }
+            assert!(!all[..i].iter().any(|q| q.name == r.name && q.only == r.only), "{at} {} twice", r.name);
+            rows(r.keys, &format!("{at}.{}", r.name));
+        }
+    }
+    for reg in [Registry::builtin(), builtin::gh(), builtin::sgb()] {
+        for t in reg.section_tables() {
+            rows(reg.section_entry(t).unwrap().keys, t);
+        }
+        for k in reg.initial_data_kinds() {
+            rows(reg.initial_data_entry(k).unwrap().keys, k);
+        }
+        for k in reg.observer_kinds() {
+            rows(reg.observer_entry(k).unwrap().keys, k);
+        }
+    }
+    let words = |table: &str, key: &str| Registry::builtin().section_entry(table).unwrap().keys.iter().find(|r| r.name == key).unwrap().words;
+    let mut eos = crate::hydro::eos::builtin_names();
+    eos.insert(0, "polytrope");
+    assert_eq!(words("fluid", "eos"), eos);
+    use crate::hydro::{fluid3d::FailedRecovery, fluid_cells::Prolongation, fluid_scheme, mhd::OuterPotential};
+    use crate::spacetime::{dissipation_weight::DissipationWeight, z4c, z4c_grid::OuterEdge};
+    let known: [(&str, &str, fn(&str) -> bool); 10] = [
+        ("fluid", "reconstruction", |w| fluid_scheme::Reconstruction::parse(w).is_some()),
+        ("fluid", "riemann", |w| fluid_scheme::Riemann::parse(w).is_some()),
+        ("fluid", "prolongation", |w| Prolongation::parse(w).is_some()),
+        ("fluid", "a_outer", |w| OuterPotential::parse(w).is_some()),
+        ("gauge", "lapse", |w| z4c::Lapse::parse(w).is_some()),
+        ("evolution", "formulation", |w| z4c::Formulation::parse(w).is_some()),
+        ("evolution", "ricci_gamma", |w| z4c::RicciGamma::parse(w).is_some()),
+        ("evolution", "dissipation_weight", |w| DissipationWeight::parse(w).is_some()),
+        ("evolution", "outer_edge", |w| OuterEdge::parse(w).is_some()),
+        ("fluid", "eos", |w| w == "polytrope" || crate::hydro::eos::PiecewisePolytrope::builtin(w).is_ok()),
+    ];
+    for (table, key, parse) in known {
+        assert!(words(table, key).iter().all(|w| parse(w)) && !words(table, key).is_empty(), "[{table}] {key}");
+    }
+    let nested = |table: &str, sub: &str, key: &str| Registry::builtin().section_entry(table).unwrap().keys.iter().find(|r| r.name == sub).unwrap().keys.iter().find(|r| r.name == key).unwrap().words;
+    assert!(nested("fluid", "atmosphere", "failed_recovery").iter().all(|w| FailedRecovery::parse(w).is_some()));
+    assert!(nested("grid", "adaptive", "criterion").iter().all(|w| crate::mesh::refinement_tree::RefineCriterion::parse(w).is_ok()));
 }

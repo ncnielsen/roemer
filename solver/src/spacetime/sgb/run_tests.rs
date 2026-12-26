@@ -53,11 +53,11 @@ fn bad_files_are_refused_with_a_reason() {
     for (a, b, why) in [
         ("switch_off = [1.4, 1.9]", "switch_off = [1.4, 2.1]", "the horizon"),
         ("switch_off = [1.4, 1.9]\n", "", "two radii"),
-        ("switch_off = [1.4, 1.9]", "switch_off = [1.4, \"wide\", 1.9]", "two radii and nothing else"),
-        ("switch_off = [1.4, 1.9]", "switch_off = [1.4, \"1.9\"]", "two numbers"),
+        ("switch_off = [1.4, 1.9]", "switch_off = [1.4, \"wide\", 1.9]", "a list of numbers"),
+        ("switch_off = [1.4, 1.9]", "switch_off = [1.4, \"1.9\"]", "a list of numbers"),
         ("radius = 1.1", "radius = 2.5", "the horizon"),
         ("mass = 1.0", "mass = 1.0\nspin = 1.0", "|spin| < mass"),
-        ("lambda = 0.01", "lambda = 0.01\nkappa = 1.0", "kappa ≤ 0"),
+        ("lambda = 0.01", "lambda = 0.01\nkappa = 1.0", "kappa = 1.0: use a number ≤ 0"),
         ("lambda = 0.01", "coupling = 0.01", "unknown key"),
         ("points = 33", "points = 32", "4k + 1"),
         ("kind = \"constraint\"", "kind = \"psi4\"", "psi4"),
@@ -122,7 +122,7 @@ fn impossible_numbers_are_refused_by_name() {
         let key = line.split(' ').next().unwrap();
         for v in values {
             assert!(text.contains(line), "{line}");
-            let shown = match *v { "nan" => "NaN".to_string(), "1e30" => "1".into(), v => v.parse::<f64>().unwrap().to_string() };
+            let shown = match *v { "nan" => "nan".to_string(), "1e30" => "1".into(), v => v.parse::<f64>().unwrap().to_string() };
             match parse(&text.replacen(line, &format!("{key} = {v}"), 1)) {
                 Ok(_) => bad.push(format!("{key} = {v}: accepted")),
                 Err(e) if !(e.contains(key) && e.contains(&shown)) => bad.push(format!("{key} = {v}: not named: {e}")),

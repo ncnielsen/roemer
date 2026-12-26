@@ -25,16 +25,13 @@
 //! ```
 //! `machine = "FILE"` reads the same tables from a file (`[[card]]`, …), such as `roemer check --measure FILE` writes.
 
-use crate::run::runfile::check_keys;
-use crate::spacetime::z4c::Z4C_FIELDS;
+use crate::run::registry::{keys::Keys, table::MACHINE_TABLES};
 use std::fmt::Write;
 
 /// The numbers of a computer, a card and a link, as their keys; the values below are in this order.
 pub const COMPUTER: [&str; 3] = ["free_memory_gb", "cores", "threads"];
 pub const CARD: [&str; 6] = ["free_memory_gb", "launch_us", "point_ns", "halo_point_ns", "band_point_ns", "outer_point_ns"];
 pub const LINK: [&str; 2] = ["delay_us", "gb_per_s"];
-/// These may be 0.
-const MAY_BE_ZERO: [&str; 3] = ["launch_us", "delay_us", "outer_point_ns"];
 
 pub type Values<const N: usize> = [Option<f64>; N];
 
@@ -73,43 +70,24 @@ pub struct Machine {
 impl Machine {
     /// From its tables; `section`: where they stand, for errors.
     pub fn parse(t: &toml::Table, section: &str) -> Result<Self, String> {
-        check_keys(t, section, &["computer", "card", "link", "fields"])?;
-        let tables = |key: &str| -> Result<Vec<&toml::Table>, String> {
-            let Some(v) = t.get(key) else { return Ok(Vec::new()) };
-            let all = v.as_array().and_then(|a| a.iter().map(|v| v.as_table()).collect::<Option<Vec<_>>>());
-            all.ok_or_else(|| format!("[{section}] {key}: tables, [[{section}.{key}]]"))
-        };
-        let fields = |v: &toml::Value| v.as_integer().filter(|n| *n >= Z4C_FIELDS as i64).map(|n| n as usize).ok_or_else(|| format!("[{section}] fields: a whole number from {Z4C_FIELDS}"));
-        let mut m = Self { fields: t.get("fields").map(fields).transpose()?, ..Self::default() };
-        for t in tables("computer")? {
-            check_keys(t, &format!("{section}.computer"), &COMPUTER)?;
-            m.computers.push(values(t, &COMPUTER, section)?);
-        }
-        for t in tables("card")? {
-            check_keys(t, &format!("{section}.card"), &[&["computer", "name", "scatter"][..], &CARD].concat())?;
-            let computer = t.get("computer").map_or(Some(0), |v| v.as_integer().filter(|v| (0..=1).contains(v)));
-            m.cards.push(Card {
-                computer: computer.ok_or_else(|| format!("[{section}] card: computer = 0 (with the run) or 1 (the other one)"))? as usize,
-                name: t.get("name").map(|v| v.as_str().map(str::to_string).ok_or_else(|| format!("[{section}] card: name is a text"))).transpose()?,
-                values: values(t, &CARD, section)?,
-                scatter: values(t, &["scatter"], section)?[0],
-            });
-        }
-        for t in tables("link")? {
-            check_keys(t, &format!("{section}.link"), &[&["between", "scatter"][..], &LINK].concat())?;
+        let t = Keys::read(t, section, MACHINE_TABLES)?;
+        let mut m = Self { fields: t.opt_int("fields"), ..Self::default() };
+        m.computers = t.list("computer").iter().map(|t| COMPUTER.map(|k| t.opt_num(k))).collect();
+        m.cards = t.list("card").iter().map(|t| Card { computer: t.int("computer"), name: t.opt_word("name").map(String::from), values: CARD.map(|k| t.opt_num(k)), scatter: t.opt_num("scatter") }).collect();
+        for t in t.list("link") {
             let two = |a: &Vec<toml::Value>| match a.iter().map(|v| v.as_integer().and_then(|v| usize::try_from(v).ok())).collect::<Vec<_>>()[..] {
                 [Some(a), Some(b)] if a != b => Some(Between::Two(a, b)),
                 _ => None,
             };
-            let between = match t.get("between") {
+            let between = match t.table().get("between") {
                 Some(toml::Value::String(s)) if s == "cards" => Some(Between::Cards),
                 Some(toml::Value::String(s)) if s == "computers" => Some(Between::Computers),
                 Some(toml::Value::Array(a)) => two(a),
                 _ => None,
             };
-            let between = between.ok_or_else(|| format!("[{section}] link: between = \"cards\", \"computers\" or two different card numbers such as [0, 1]"))?;
-            m.links.push((between, values(t, &LINK, section)?));
-            m.link_scatter.extend(values(t, &["scatter"], section)?[0].map(|v| (between, v)));
+            let between = between.ok_or_else(|| t.say("between = \"cards\", \"computers\" or two different card numbers such as [0, 1]"))?;
+            m.links.push((between, LINK.map(|k| t.opt_num(k))));
+            m.link_scatter.extend(t.opt_num("scatter").map(|v| (between, v)));
         }
         Ok(m)
     }
@@ -151,17 +129,6 @@ impl Machine {
         }
         s
     }
-}
-
-fn values<const N: usize>(t: &toml::Table, keys: &[&str; N], section: &str) -> Result<Values<N>, String> {
-    let mut all = [None; N];
-    for (v, key) in all.iter_mut().zip(keys) {
-        *v = t.get(*key).map(|x| {
-            let x = x.as_float().or(x.as_integer().map(|i| i as f64)).filter(|x| x.is_finite() && (*x > 0.0 || *x == 0.0 && MAY_BE_ZERO.contains(key)));
-            x.ok_or_else(|| format!("[{section}] {key}: a positive number"))
-        }).transpose()?;
-    }
-    Ok(all)
 }
 
 /// `[device] machine`: the numbers themselves, or the file that has them.
@@ -211,15 +178,15 @@ mod tests {
     #[test]
     fn what_makes_no_sense_is_refused() {
         for (text, says) in [
-            ("[[card]]\npoint_ns = -1", "point_ns: a positive number"),
-            ("[[card]]\npoint_ns = 0", "point_ns: a positive number"),
+            ("[[card]]\npoint_ns = -1", "point_ns = "),
+            ("[[card]]\npoint_ns = 0", "point_ns = "),
             ("[[card]]\nspeed = 2", "unknown key 'speed'"),
-            ("[[card]]\ncomputer = 2", "computer = 0"),
-            ("fields = 3", "fields: a whole number from 22"),
+            ("[[card]]\ncomputer = 2", "computer = 2: use a whole number from 0 to 1"),
+            ("fields = 3", "fields = 3: use a whole number ≥ 22"),
             ("[[link]]\ndelay_us = 1", "between"),
             ("[[link]]\nbetween = [1, 1]", "between"),
-            ("card = 3", "[[machine.card]]"),
-            ("[[computer]]\nfree_memory_gb = nan", "a positive number"),
+            ("card = 3", "card must be a list of tables"),
+            ("[[computer]]\nfree_memory_gb = nan", "a finite number"),
         ] {
             let e = Machine::from_text(text, "x.toml").unwrap_err();
             assert!(e.starts_with("x.toml: ") && e.contains(says), "{text}: {e}");

@@ -173,7 +173,7 @@ impl Observer for StarObserver {
                     let w = u[(ix * n + iy) * n + iz];
                     ((w[4] + w[0]) / sg, [w[1] / sg, w[2] / sg, w[3] / sg])
                 };
-                let cs = fz.grid.constraints_in_shell_with([0.0; 3], key_f64(o, "r_in", 0.0), key_f64(o, "r_out", 0.8 * hw), Some(&src));
+                let cs = fz.grid.constraints_in_shell_with([0.0; 3], o.number_or_default("r_in"), key_f64(o, "r_out", 0.8 * hw), Some(&src));
                 vec![t, cs.hamiltonian_rms, cs.momentum_rms]
             }
             "adm" => {
@@ -197,10 +197,10 @@ impl Observer for StarObserver {
                 let i = cx.index;
                 let hs = HorizonSettings { l_max: key_usize(o, "l_max", 4), n_theta: 2 * key_usize(o, "l_max", 4) + 2, tol: 1e-7, ..Default::default() };
                 let hr = cx.shared.horizon_r[i];
-                let r0 = if hr > 0.0 { hr } else { key_f64(o, "r0", 1.0) };
+                let r0 = if hr > 0.0 { hr } else { o.number_or_default("r0") };
                 let only = [Place { level: 0, origin: [0.0; 3], grid: &fz.grid }];
                 let before = Before::of(cx, hr, None);
-                let found = find(&only[0], [0.0; 3], (r0, key_f64(o, "r0", 1.0)), &before, &hs);
+                let found = find(&only[0], [0.0; 3], (r0, o.number_or_default("r0")), &before, &hs);
                 if let Err(why) = found {
                     report(cx, &only, why, &before, r0, false, |_| None);
                 }

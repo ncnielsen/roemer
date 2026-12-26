@@ -18,6 +18,7 @@
 //! two series in the run's main output (`<series>`: t, blocks; `<series>_blocks`: one row per block), which are
 //! checkpointed with the rest of it: a resumed run continues the same collection, and a stop and resume writes the
 //! same files, byte for byte, as a straight run.
+use crate::run::registry::{keys::Keys, table as rows};
 use crate::run::output::RunOutput;
 use crate::run::runfile::ObserveSpec;
 use crate::spacetime::z4c::{Z_ALPHA, Z_AT, Z_BETA, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
@@ -118,16 +119,9 @@ impl FieldsSpec {
     /// [`FieldsSpec::parse`] for a system with its own fields: `default` without the key `fields`, `known` refuses a
     /// name.
     pub(crate) fn parse_with(o: &ObserveSpec, n_levels: usize, default: &[&str], known: &dyn Fn(&str) -> Result<(), String>) -> Result<Self, String> {
-        for k in o.keys.keys() {
-            if !["fields", "levels", "stride", "precision", "plane", "plane_at"].contains(&k.as_str()) {
-                return Err(format!("fields observer: unknown key '{k}' (fields, levels, stride, precision, plane, plane_at)"));
-            }
-        }
-        let fields: Vec<String> = match o.keys.get("fields") {
-            None => default.iter().map(|f| f.to_string()).collect(),
-            Some(toml::Value::Array(a)) => a.iter().map(|v| v.as_str().map(String::from).ok_or("fields observer: fields must be a list of names")).collect::<Result<_, _>>()?,
-            Some(_) => return Err("fields observer: fields must be a list of names, e.g. [\"alpha\", \"chi\"]".into()),
-        };
+        let t: toml::Table = o.keys.clone().into_iter().collect();
+        let t = Keys::read(&t, "", rows::FIELDS).map_err(|e| format!("fields observer: {e}"))?;
+        let fields: Vec<String> = t.words("fields").unwrap_or(default.to_vec()).into_iter().map(String::from).collect();
         if fields.is_empty() {
             return Err("fields observer: the list of fields is empty".into());
         }
@@ -139,7 +133,6 @@ impl FieldsSpec {
         }
         let levels = match o.keys.get("levels") {
             None => (0..n_levels).collect(),
-            Some(toml::Value::String(s)) if s == "all" => (0..n_levels).collect(),
             Some(toml::Value::Array(a)) => {
                 let mut v = Vec::new();
                 for x in a {
@@ -155,35 +148,14 @@ impl FieldsSpec {
                 }
                 v
             }
-            Some(_) => return Err(format!("fields observer: levels must be \"all\" or a list of levels 1 to {n_levels}")),
+            Some(_) => (0..n_levels).collect(),
         };
-        let stride = match o.keys.get("stride") {
-            None => 1,
-            Some(v) => match v.as_integer() {
-                Some(s) if s >= 1 => s as usize,
-                _ => return Err("fields observer: stride must be a positive integer".into()),
-            },
-        };
-        let bytes = match o.keys.get("precision").map(|v| v.as_str()) {
-            None | Some(Some("double")) => 8,
-            Some(Some("single")) => 4,
-            _ => return Err("fields observer: precision must be \"double\" or \"single\"".into()),
-        };
-        let normal = match o.keys.get("plane").map(|v| v.as_str()) {
-            None => None,
-            Some(Some("yz")) => Some(0),
-            Some(Some("xz")) => Some(1),
-            Some(Some("xy")) => Some(2),
-            _ => return Err("fields observer: plane must be \"xy\", \"xz\" or \"yz\"".into()),
-        };
-        let at = match o.keys.get("plane_at") {
-            None => None,
-            Some(v) => match v.as_float().or_else(|| v.as_integer().map(|i| i as f64)) {
-                Some(a) if normal.is_some() => Some(a),
-                Some(_) => return Err("fields observer: plane_at needs plane".into()),
-                None => return Err("fields observer: plane_at must be a number".into()),
-            },
-        };
+        let normal = t.opt_word("plane").and_then(|p| ["yz", "xz", "xy"].iter().position(|n| *n == p));
+        let at = t.opt_num("plane_at");
+        if at.is_some() && normal.is_none() {
+            return Err("fields observer: plane_at needs plane".into());
+        }
+        let (stride, bytes) = (t.int("stride"), if t.word("precision") == "single" { 4 } else { 8 });
         Ok(Self { fields, levels, stride, bytes, plane: normal.map(|a| (a, at)) })
     }
 
@@ -849,13 +821,13 @@ precision = "single"
         assert!(err("fields = [\"alpha\", \"lapse\"]").contains("unknown field 'lapse'"));
         assert!(err("fields = [\"rho\"]").contains("needs a fluid"));
         assert!(validate(&crate::run::runfile::parse(&BINARY.replace("levels = [1, 3]", "levels = [4]")).unwrap()).unwrap_err().contains("levels 1 to 3"));
-        assert!(validate(&crate::run::runfile::parse(&BINARY.replace("stride = 2", "stride = 0")).unwrap()).unwrap_err().contains("stride"));
-        // unknown keys and wrong types are refused when the run file is read (runfile::OBSERVER_KEYS)
+        // unknown keys and wrong types are refused when the run file is read (run::registry::table)
         let parse_err = |extra: &str| crate::run::runfile::parse(&BINARY.replace("stride = 2", &format!("stride = 2\n{extra}"))).unwrap_err();
         assert!(parse_err("colour = 1").contains("fields: unknown key 'colour'"));
         assert!(parse_err("plane_at = \"top\"").contains("plane_at must be a number"));
-        assert!(err("plane = \"z\"").contains("plane must be"));
-        assert!(err("plane_at = 1.0").contains("plane_at needs plane"));
+        assert!(parse_err("plane = \"z\"").contains("plane = \"z\": use \"xy\", \"xz\" or \"yz\""));
+        assert!(parse_err("plane_at = 1.0").contains("plane_at needs plane"));
+        assert!(crate::run::runfile::parse(&BINARY.replace("stride = 2", "stride = 0")).unwrap_err().contains("stride = 0: use a whole number ≥ 1"));
         assert!(validate(&crate::run::runfile::parse(&BINARY.replace("stride = 2", "stride = 2\nplane = \"xz\"\nplane_at = 0.5")).unwrap()).is_ok());
         // a plane beside the grid: outputs without a point
         assert!(err("plane = \"xz\"\nplane_at = 1000.0").contains("plane_at = 1000 lies outside the levels to write"));

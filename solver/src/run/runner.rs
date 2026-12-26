@@ -79,7 +79,7 @@ pub(crate) fn wave_radii(o: &ObserveSpec, r: &RefinedTree) -> Vec<f64> {
 pub(crate) fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
     let mut c = vec!["t".to_string()];
     for rad in wave_radii(o, r) {
-        for (l, m) in crate::analysis::waveforms::mode_list(key_usize(o, "l_max", 4) as i64) {
+        for (l, m) in crate::analysis::waveforms::mode_list(o.integer_or_default("l_max") as i64) {
             c.push(format!("r{rad}_l{l}m{m}_re"));
             c.push(format!("r{rad}_l{l}m{m}_im"));
         }
@@ -91,7 +91,7 @@ pub(crate) fn waves_columns(o: &ObserveSpec, r: &RefinedTree) -> Vec<String> {
 /// level 0, with the margin of Ψ₄ and of the interpolation, [`reach`]). Ψ₄ is taken from the vacuum Weyl tensor: for stars the spheres lie
 /// outside the matter (the atmosphere's contribution is negligible).
 pub(crate) fn waves_row(o: &ObserveSpec, r: &RefinedTree, cx: &mut crate::run::observer::ObserveCx) -> Vec<f64> {
-    let l_max = key_usize(o, "l_max", 4);
+    let l_max = o.integer_or_default("l_max");
     let nt = crate::run::wave_marks::rings(cx, o.integer("n_theta"), crate::analysis::waveforms::default_rings(l_max), 2 * l_max + 4);
     let mut weyl: Vec<Option<Vec<f64>>> = vec![None; r.levels.len()];
     let mut row = vec![cx.t];
@@ -629,12 +629,12 @@ pub(crate) fn validate_in(rf: &RunFile, reg: &Registry) -> crate::Result<()> {
         };
         // a chain's box is centred on its puncture to within half a parent cell
         let off = if chain { h } else { (0..3).map(|a| (centre[a] - g.centre[a]).abs()).fold(0.0, f64::max) };
-        let reach = 1.3 * key_f64(o, "r0", 1.0) + off;
+        let reach = 1.3 * o.number_or_default("r0") + off;
         if reach > half - 4.0 * h {
             return Err(format!(
                 "[[observe {}]] horizon: the search starts at radius {:.3} about its centre, which needs a level of half-width ≥ {:.3}; level {} has {half:.3}: lower r0 or choose a coarser level",
                 i + 1,
-                1.3 * key_f64(o, "r0", 1.0),
+                1.3 * o.number_or_default("r0"),
                 reach + 4.0 * h,
                 l + 1
             ).into());
