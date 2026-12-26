@@ -67,3 +67,22 @@ Cheapest first: the row of the characteristics (minutes), the short head-on (min
   *Read:* the coefficients with l ≤ 16 of the three records against each other, then `roemer cce` on each; energy of the news in l = 2 and in each l up to 8.
   *Rule:* 17 rings are **too few** if between l_max = 16 and 48 the energy in l = 2 moves by more than 0.5 %, or that in l = 4 to 8 falls by more than half; 33 are enough if between 32 and 48 neither happens.
   *Prediction:* too few; 33 enough for l = 2.
+
+## 7. The record for the way to infinity: 17 rings are too few, 33 are enough (26 December, 03:45)
+
+One evolution on the coarse grid, the sphere at r = 40 read with 17, 33 and 49 rings; for `roemer cce` only the coefficients with l ≤ 16, which all three hold, so that the rings are the only difference. [results/worldtube_rings.txt](results/worldtube_rings.txt). Energy of the news, share of the published energy:
+
+| l | 17 rings (l_max = 16, as in the second judgement) | 33 rings | 49 rings |
+|---|---|---|---|
+| 2 | 1.066 | 1.032 | 1.032 |
+| 3 (nothing, by symmetry) | 0.073 | 0.001 | 0.0001 |
+| 4 | 0.352 | 0.096 | 0.089 |
+| 5 to 8 | 14.2 | 4.2 | 3.8 |
+
+By the rule of section 6: **17 are too few** (l = 2 moves by 3.2 %, l = 4 to 8 fall to 0.26), **33 are enough** (0.03 %, 0.89). Both predictions were right.
+
+- **What spoilt criterion b of the second judgement is partly this.** l = 3 there was the reading alone.
+- **The rest of the noise is in the fields:** with 49 rings l = 4 still holds 0.09 where the paper has 0.0003, and l = 8 more than l = 2. More rings do not help there; the short waves have to go.
+- **l = 2 at infinity is 1.032 already on this coarse grid,** where the line through the spheres 25 to 45 gives 1.012. A second way that does not hang on the line, and it says 3 % too much.
+- The runs of the judgement hold the record at r = 60 with l_max = 32.
+- The rule "l_max + 1 rings" belongs to the record of a run: it should take more rings than its l_max needs, at least twice as many.
