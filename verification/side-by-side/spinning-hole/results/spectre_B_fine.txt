@@ -1,0 +1,8 @@
+
+B_fine, to t = 1000: mean from 100M to 200M, growth to the last 100M in %, begins at
+  Outside      | constraint 1.30e-08    +13.4  None | metric 6.45e-08   +365.5  380.0 | three-index 3.95e-07    +32.3  None | four-index 4.33e-07     +0.2  None
+  Shell0       | constraint 9.70e-07     +0.0  None | metric 1.26e-06   +101.0  920.0 | three-index 5.09e-05     +0.0  None | four-index 6.08e-05     +0.0  None
+  Shell1       | constraint 1.74e-07     +0.0  None | metric 2.55e-07   +357.9  800.0 | three-index 7.02e-06     -0.0  None | four-index 9.16e-06     -0.0  None
+  Shell2       | constraint 3.38e-08     +0.0  None | metric 6.72e-08   +819.9  720.0 | three-index 8.85e-07     +0.0  None | four-index 1.03e-06     +0.0  None
+  Shell3       | constraint 1.46e-08     +2.0  None | metric 3.91e-08   +830.5  720.0 | three-index 2.43e-07     +0.6  None | four-index 1.65e-07     +0.4  None
+  Shell4       | constraint 8.84e-09    +30.2  None | metric 6.58e-08   +320.7  360.0 | three-index 2.12e-07    +99.5  440.0 | four-index 4.01e-08    +20.0  None

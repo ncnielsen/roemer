@@ -129,3 +129,18 @@ The repeat of check 5's coarse and middle grid gives its csv files byte by byte.
 - **Where, on this grid:** in A and B the constraint grows in the outermost shell (from 640M and 740M on; +80 %, +490 %) and hardly at the hole (at most 3 %). The error of the metric begins to rise at 340M to 360M in the outer shells and only later at the hole (460M, 540M), by 45 to 50 times there. In ours on the middle grid it is the other way round: first at the hole.
 - **C is not what I expected.** Its error grows from the start of the reading, by a factor e in some 30 to 50M. The settings of its edge were taken from the documentation; whether they are meant for exact Kerr–Schild data at 32M in this gauge is not known to me, so C says nothing yet about such edges in general.
 - **Predictions so far:** B holds: wrong on this grid. C holds: wrong.
+
+## 12. The three fine runs, 26 December, 22:20, and what follows by section 4
+`results/spectre_A_fine.txt`, `spectre_B_fine.txt`, `spectre_C_fine.txt`. Growth of the gauge constraint outside 2.1M:
+
+| Run | Coarse | Fine | Word |
+|---|---|---|---|
+| A, exact edge, our damping | +57 %, grows | +30 %, unclear | **they differ: a third run decides** |
+| B, exact edge, its own damping | +270 %, grows | +13 %, unclear | **they differ: a third run decides** |
+| C, edge that preserves the constraints, its own damping | stopped at 542M | **stopped at 384M,** step below its least, constraint up 1200 times | **grows** |
+
+- **Third runs:** A and B with 11 points an element, all else unchanged (`tools/inputs.py`, folders `A_third`, `B_third`), about 6 hours each by the first two.
+- **What they can still give:** C grows, so the table has only its fourth row left (all three grow), or *no conclusion*. That is known before they start; they run because section 4 asks for them.
+- **What can be said already, outside the rules:** in A and B the finer grid makes both the constraint itself (75 and 78 times smaller at 100M to 200M) and its growth smaller. In C the finer grid stops earlier. The error of the metric grows in every run: A +839 % and +109 %, B +11 015 % and +366 %.
+- **Where, on the fine grid:** in A and B the constraint grows only in the outermost shell (+42 %, +30 %) and the one inside it (+6 %, +2 %), and at the hole not at all (below 0.1 %).
+- **C is not explained.** Its growth begins in the outermost shell and with the three-index and four-index constraints, at 180M. Whether its settings are meant for these data is still open.

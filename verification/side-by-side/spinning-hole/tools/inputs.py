@@ -53,7 +53,7 @@ def text(run, points):
     return re.sub(r'"GhKerrSchild(\w+)"', r'"\1"', s)
 
 
-for name, points in (("coarse", 7), ("fine", 9)):
-    for run in "ABC":
+for name, points, runs in (("coarse", 7, "ABC"), ("fine", 9, "ABC"), ("third", 11, "AB")):
+    for run in runs:
         d = os.path.join(folder, f"{run}_{name}"); os.makedirs(d, exist_ok=True)
         open(os.path.join(d, "in.yaml"), "w").write(text(run, points))
