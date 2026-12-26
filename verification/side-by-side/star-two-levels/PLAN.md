@@ -124,3 +124,5 @@ This session has read other codes' outer edges and writes nothing of ours there.
 **The rise is made at the outer edge.** Without it the drift falls with the spacing and is still 4 times GR-Athena++'s at 0.5.
 
 **What this comparison did not show: the edge that a user's star has.** Our side came from an example program (`star_metric`) whose boxes have the plain outgoing-wave condition (Sommerfeld's) alone. A run file has `outer_edge = "interior-rate"` by default. So sections 7 and 9 speak of that example's edge, **not of Roemer's default**. The same star with the default edge runs now; until it is read, nothing here says how the default behaves.
+
+**The default edge, read since** (same file, by the other session): with `"interior-rate"` the rise is gone, but from t = 28 the density falls instead; mean drift over t = 25 to 50 −1.95 % and −0.85 % at 0.75 and 0.5, against −0.91 % and −0.30 % with the edge at 44. **So neither of Roemer's two conditions holds a star at rest with the edge this near.** What GR-Athena++ does there, in words and with the papers: [`../notes/outer-edge.md`](../notes/outer-edge.md).
