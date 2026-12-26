@@ -112,3 +112,18 @@ So two things add up: waves made at the faces, which is where section 9 expected
 **Added to `coarse_horizon.toml` before its start, and as a new run `medium_rings.toml`:** the same spheres a second time with 48 rings. Outputs only.
 **Settled before they are seen:** the rows W and E are judged with the reading of the plan (12 rings), and shown beside it with 48. If the excess over the other code falls by more than half at both spacings, the number of points is the main cause of the excess.
 **Prediction:** the part of the energy above ω = 0.6 falls to less than a fifth; the energy of the coarse run comes to 1.01 to 1.02.
+
+## 12. The coarse run read with 12 and with 48 rings, 26 December, 02:55 (one spacing: no row counts yet)
+
+`coarse_horizon` repeats `coarse` to the last digit: all 218 series of paths and waves are equal. `results/coarse_rings.txt`.
+
+| Coarse run, share of the published energy | Ours, 12 rings (default) | Ours, 48 rings | Other code |
+|---|---|---|---|
+| at infinity, by the tool | 1.0374 | **1.0115** | 1.0059 |
+| part above ω = 0.6 | 0.023 | 0.0003 | 0.0002 |
+| r = 25 / 30 / 35 / 40 / 45 | 1.105 / 1.082 / 1.066 / 1.055 / 1.036 | 1.096 / 1.078 / 1.062 / 1.050 / 1.029 | 1.081 / 1.060 / 1.043 / 1.031 / 1.024 |
+
+- **Same evolution, only more points on the sphere: the excess over the other code falls from 0.032 to 0.006.** Both predictions of section 11 are met. The second spacing has to confirm it.
+- With 48 rings the spheres are 0.5 to 1.8 % above the other code's (12 rings: 1.2 to 2.3 %).
+- What is left of the wave beside the other code's falls from 21 to 33 % to 11 %; the holes of the two codes meet at slightly different times, which is part of that.
+- **The final hole,** t from 100 on, on level 5 (steady to 10⁻⁴): 0.9918 to 0.9919 here and 0.9953 to 0.9954 in the medium run; 0.99946 expected. So 0.0076 are missing on this grid and 0.0041 on the finer one, an order of about 3.4: the grids' own error. The other code misses 0.0120 at t = 180 on the coarse grid. Row M on this spacing: shared.
