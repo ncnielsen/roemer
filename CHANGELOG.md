@@ -110,6 +110,18 @@ All notable changes are recorded here. The format follows
   - *What changes:* at most the last digits of what `roemer waves` prints about a mode's size.
 - **Library:** `RefinedTree` can no longer be built by listing its fields; use `RefinedTree::new`.
 
+### Changed
+- **Every key of a run file is described in one table,** with its type, unit, default and range. The reader of all three kinds of run (`z4c` and its relatives, `gh`, `sgb`), the suggestions for misspelt keys, `roemer extensions`
+  and the guide's new page [Every key of a run file](docs/guide/src/run-file-keys.md) use it.
+  - *Messages:* a refused value is answered in one form: the table and the key, the value given and the values allowed.
+  - *Refused now:* numbers that are not finite (`nan`, `inf`) for any key, except `r_out` of `constraints` and `max_separation` of `horizon`, which may be `inf`; `[gauge] initial = ""`; `"8/3"` with blanks around it. The keys of
+    `cce_worldtube` are checked when the file is read, no longer at the start of the run.
+  - *What stays the same:* the settings read from every run file that is accepted, and its checkpoints.
+  - *Extensions:* a `KeySpec` can say more of its key: `required`, a default, a unit, the range (`above`, `from`, `below`, `to`), the `words` a text may be and the `keys` of a nested table. The program checks them before the entry's
+    build function is called.
+  - *Library:* **Breaking:** `run::registry::check_keys` is gone: the program checks the keys of every entry.
+    `KeyType` has the new kinds `IntegerOrIntegers`, `TextOrFalse` and `TextOrTable`; `run::registry::keys_page` gives the guide's page.
+
 ### Added
 - `BosonStar::solve_all` returns all boson stars of one central amplitude: with a solitonic potential and small `sigma0` there can be several. A run file takes the first.
 - **`[evolution] outer_edge` chooses the condition at the outer edge of an open box.** `"interior-rate"`, the default, is the condition of every release so far: Sommerfeld's with the interior's own rate of change added.
