@@ -159,5 +159,32 @@ B with 11 points an element ran to 1000M in 8.9 hours (`results/spectre_B_third.
 
 ![The constraint on the plane y = 0; the colours of the two rows are different](results/maps.png)
 
-**A's third run is put behind the known binary.** It started at 07:01 (its ninth start) and I stopped it after 78 seconds, before anything but the first horizon was written: it can no longer change the answer, and the processor is wanted for black holes' accuracy first. It starts again, from nothing, when GR-Athena++ is done (`tools/run_third_A_last.sh`).
+**A's third run is put behind the known binary.** It started at 07:01 (its ninth start) and I stopped it after 78 seconds, before anything but the first horizon was written: it can no longer change the answer, and the processor is wanted for black holes' accuracy first. It was to start again after GR-Athena++; section 14 drops it.
 **What a further run could be** (not planned yet): B with 11 points, on to about 1500M. If it grows there, that would speak for a growth of the equations with these data and this edge, and not of our program alone.
+
+## 14. B on to 1500M: plan and rules, 27 December, 07:41, before any run past 1000M
+**Runs:** B exactly as before, from the start (no saved state was written), only the end at 1500M instead of 1000M. First with 11 points, `B_third_long`, after GR-Athena++'s coarse grid and before its finer one; 16 threads instead of 12, estimated 10 to 12 hours. Then, after GR-Athena++, with 9 points, `B_fine_long`, about 4 hours; it stands beside the answer and decides nothing. A's third run is dropped (agreed with the coordination).
+**Control:** up to 1000M the run has to repeat `B_third`: growth and level of the constraint equal to 1 % of themselves. If not, nothing below is read.
+
+**What is measured** (`tools/judge_long.py`, tried on `B_third`)
+
+| | On the 11-point run | Words |
+|---|---|---|
+| g | growth of the gauge constraint outside 2.1M, mean of 1400M to 1500M over that of 100M to 200M | *grows* from 50 %, *holds* to 1 %, else *unclear*, as in section 4; a run that ends early for a numerical reason *grows*, read over its last 100M |
+| r | the time in which the metric's error outside 2.1M rises by a factor e, by a straight line through its logarithm over the last 200M | *kept* if at most twice that of the coarse run (its own last 200M, about 110M); else *falls with the grid* |
+| p | growth as in g, in the shell at the hole, 2.1M to 4.2M | *at the hole too* from 50 %, else *not at the hole* |
+
+g together with the coarse run (+270 %) gives two grids with the same word, as section 4 asks.
+
+**What follows for our program**
+
+| Case | It means | What follows |
+|---|---|---|
+| 1. grows, kept, at the hole too | these data with an exact edge grow in both codes, and where ours does | the growth in check 5 is no evidence of a fault of ours. The check stays failed; the Author is asked, with options, whether it can ask for 1 % over 1000M with this edge at all |
+| 2. grows, kept, not at the hole | their growth is one of the edge; ours at the hole has no partner in their code | what begins at the hole in ours stays ours to explain. Next: both codes at the hole, planned first |
+| 3. grows, falls with the grid | their growth is one of their grid | it says nothing about ours; the growth stays ours to explain |
+| 4. holds or unclear | no conclusion | no further run of this kind; the coordination is told that this way is used up |
+
+In no case is a mark changed or a row removed.
+**Known when this is written:** all of `B_third` to 1000M. From it: the error rises by e in about 80M over 800M to 980M; the constraint has just begun to turn up; at the hole it grows by 0.1 %. **Prediction: case 2** (75 %); case 1 (20 %).
+**Not separated by this:** the exact edge, the gauge and the start data. Setup C, with another edge, grew faster still.
