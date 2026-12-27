@@ -17,6 +17,8 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
+pub mod card_text;
+
 /// The most points per group.
 pub const LANES: usize = 64;
 
@@ -818,59 +820,4 @@ impl Placed {
     pub fn without_avx2(&mut self) {
         self.avx2 = false;
     }
-}
-
-#[cfg(test)]
-impl OpList {
-    /// The record as C: `p` are the parameters, `x` the caller's numbers and `u3(1,0,0)` is field 3 at the next point along x.
-    pub fn c_text(&self) -> String {
-        let used = self.needed();
-        let operations: Vec<usize> = (0..self.nodes.len()).filter(|&i| used[i] > 0 && self.nodes[i].operands().next().is_some()).collect();
-        let name = |i: u32| match self.nodes[i as usize] {
-            Node::Const(b) => hex(f64::from_bits(b)),
-            Node::Param(k) => format!("p[{k}]"),
-            Node::Input(k) => format!("x[{k}]"),
-            Node::Field(f, [x, y, z]) => format!("u{f}({x},{y},{z})"),
-            _ => format!("t{}", operations.partition_point(|&o| o < i as usize)),
-        };
-        let mut c = String::new();
-        for (k, &i) in operations.iter().enumerate() {
-            let e = match self.nodes[i] {
-                Node::Bin(Bin::Max, a, b) => format!("fmax({}, {})", name(a), name(b)),
-                Node::Bin(op, a, b) => {
-                    let sign = match op {
-                        Bin::Add => "+",
-                        Bin::Sub => "-",
-                        Bin::Mul => "*",
-                        Bin::Div => "/",
-                        Bin::Ge => ">=",
-                        Bin::Gt => ">",
-                        Bin::Ne => "!=",
-                        Bin::Or | Bin::Max => "||",
-                    };
-                    format!("{} {sign} {}", name(a), name(b))
-                }
-                Node::Neg(a) => format!("-{}", name(a)),
-                Node::Sqrt(a) => format!("sqrt({})", name(a)),
-                Node::Abs(a) => format!("fabs({})", name(a)),
-                Node::Choose(m, a, b) => format!("{} ? {} : {}", name(m), name(a), name(b)),
-                _ => unreachable!("has no operands"),
-            };
-            c += &format!("const double t{k} = {e};\n");
-        }
-        c
-    }
-}
-
-/// A number as C writes it exactly, in base 16.
-#[cfg(test)]
-fn hex(x: f64) -> String {
-    let (bits, sign) = (x.to_bits(), if x.is_sign_negative() { "-" } else { "" });
-    let (digits, exponent) = (format!("{:013x}", bits & ((1 << 52) - 1)), (bits >> 52 & 0x7ff) as i64 - 1023);
-    let digits = digits.trim_end_matches('0');
-    if x == 0.0 {
-        return format!("{sign}0.0");
-    }
-    assert!(x.is_normal());
-    format!("{sign}0x1{}{digits}p{exponent:+}", if digits.is_empty() { "" } else { "." })
 }

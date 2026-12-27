@@ -32,7 +32,7 @@ impl DissipationWeight {
         [DissipationWeight::One, DissipationWeight::SqrtChi].into_iter().find(|w| w.name() == name)
     }
 
-    /// The factor at a point with this χ. The kernels' `ko_weight` (gpu/src/z4c.cu) repeats it.
+    /// The factor at a point with this χ.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     #[inline]
     pub fn at<T: Real>(self, chi: T) -> T {

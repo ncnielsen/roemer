@@ -10,13 +10,14 @@ use super::machine::Layer;
 use super::room::Free;
 use super::stage::Equations;
 use super::tree::{BlockedTree, Shape, Stencil, Values};
-use crate::{default_z4c_source, Gpu};
+use crate::{default_z4c_source, kernel_numbers, Gpu};
 use numerical_relativity::mesh::join::JoinOrder;
 use numerical_relativity::mesh::refinement_tree::BoxMove;
 use numerical_relativity::mesh::refinement_tree::RefinedTree;
 use numerical_relativity::run::cards::Cards;
 use numerical_relativity::run::registry::Registry;
 use numerical_relativity::run::runfile::RunFile;
+use numerical_relativity::spacetime::z4c::{DissipationWeight, DriverCoefficient, Formulation, Lapse, RicciGamma, Shift, Z4cParams, Z4C_FIELDS};
 use std::io::ErrorKind;
 use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::ops::Range;
@@ -118,6 +119,47 @@ fn read_plan(r: &mut Reader) -> Result<LevelPlan, String> {
     Ok(plan)
 }
 
+const FORMULATIONS: [Formulation; 4] = [Formulation::Z4c, Formulation::Ccz4, Formulation::Z4cc, Formulation::Bssn];
+const LAPSES: [Lapse; 3] = [Lapse::OnePlusLog, Lapse::Harmonic, Lapse::Frozen];
+const WEIGHTS: [DissipationWeight; 2] = [DissipationWeight::One, DissipationWeight::SqrtChi];
+const RICCI_GAMMAS: [RicciGamma; 2] = [RicciGamma::Evolved, RicciGamma::FromMetric];
+/// With this η.
+fn shifts(eta: f64) -> [Shift; 4] {
+    let driver = |coefficient| Shift::GammaDriver { eta, coefficient };
+    [driver(DriverCoefficient::ThreeQuarters), driver(DriverCoefficient::One), Shift::Harmonic, Shift::Frozen]
+}
+
+fn write_equations(w: &mut Writer, e: &Equations) {
+    fn place<T: PartialEq>(all: &[T], one: &T) -> usize {
+        all.iter().position(|v| v == one).expect("every option is in its list")
+    }
+    let p = &e.params;
+    w.int(place(&FORMULATIONS, &p.formulation)).int(place(&LAPSES, &p.gauge.lapse)).int(place(&shifts(p.eta_or_default()), &p.gauge.shift));
+    w.int(p.damping.divide_by_lapse as usize).int(place(&WEIGHTS, &p.dissipation_weight)).int(place(&RICCI_GAMMAS, &p.ricci_gamma)).int(p.impose_algebraic_constraints as usize);
+    kernel_numbers(p).iter().for_each(|v| _ = w.real(*v));
+    w.real(e.eps_ko);
+}
+
+fn read_equations(r: &mut Reader) -> Result<Equations, String> {
+    fn of<T: Copy>(all: &[T], k: usize) -> Result<T, String> {
+        all.get(k).copied().ok_or("equations with an unknown option".into())
+    }
+    let (formulation, lapse, shift) = (of(&FORMULATIONS, r.int()?)?, of(&LAPSES, r.int()?)?, r.int()?);
+    let (by_lapse, weight, ricci, impose) = (r.int()? != 0, of(&WEIGHTS, r.int()?)?, of(&RICCI_GAMMAS, r.int()?)?, r.int()? != 0);
+    let [ko_shift, kappa1, kappa2, eta] = [r.real()?, r.real()?, r.real()?, r.real()?];
+    let params = Z4cParams::default()
+        .with_formulation(formulation)
+        .with_lapse(lapse)
+        .with_shift(of(&shifts(eta), shift)?)
+        .with_damping(kappa1, kappa2)
+        .with_damping_divided_by_lapse(by_lapse)
+        .with_dissipation_weight(weight)
+        .with_ricci_gamma(ricci)
+        .with_ko_shift_weight(ko_shift)
+        .with_impose_algebraic_constraints(impose);
+    Ok(Equations::new(&params, r.real()?))
+}
+
 impl Order {
     pub fn encode(&self) -> Vec<u8> {
         let mut w = Writer::default();
@@ -127,9 +169,8 @@ impl Order {
                 w.list(&s.has_older, |w, l| _ = w.list(l, |w, v| _ = w.int(*v as usize)));
             }
             Order::Step { dt, equations: e } => {
-                w.int(1).real(*dt).real(e.eps_ko).int(e.impose as usize);
-                e.flags.iter().for_each(|v| _ = w.int(*v as usize));
-                e.numbers.iter().for_each(|v| _ = w.real(*v));
+                w.int(1).real(*dt);
+                write_equations(&mut w, e);
             }
             Order::Move { shifts, origins } => {
                 w.int(2).list(shifts, |w, s| {
@@ -154,10 +195,7 @@ impl Order {
         let r = &mut Reader(bytes);
         let order = match r.int()? {
             0 => Order::Build(Shape { t: r.real()?, plans: r.list(read_plan)?, has_older: r.list(|r| r.list(|r| Ok(r.int()? != 0)))? }),
-            1 => {
-                let (dt, eps_ko, impose, flags) = (r.real()?, r.real()?, r.int()? != 0, r.three(|r| Ok(r.int()? as i32))?);
-                Order::Step { dt, equations: Equations { flags, numbers: [r.real()?, r.real()?, r.real()?, r.real()?], eps_ko, impose } }
-            }
+            1 => Order::Step { dt: r.real()?, equations: read_equations(r)? },
             2 => Order::Move { shifts: r.list(|r| Ok(BoxMove { level: r.int()?, index: r.int()?, cells: r.three(|r| Ok(r.int()? as i64))? }))?, origins: r.list(|r| r.list(|r| r.three(|r| r.real())))? },
             3 => Order::Give { level: r.int()?, bx: r.int()?, old: r.int()? != 0, fields: r.int()?..r.int()? },
             4 => Order::Shift(r.list(|r| Ok((r.int()?, r.int()?, r.three(|r| r.int())?)))?),
@@ -186,9 +224,10 @@ fn hash(text: &str) -> usize {
     text.bytes().chain(super::BLOCK_SRC.bytes()).chain(crate::refine::REFINE_SRC.bytes()).fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3)) as usize
 }
 
-/// Of every kernel this program could use.
+/// Of every kernel this program could use, with the rates printed from the equations for the default options.
 fn all_kernels() -> usize {
-    sources().iter().fold(0, |h, s| h.rotate_left(1) ^ hash(s))
+    let Equations { params, eps_ko } = Equations::default();
+    sources().iter().fold(0, |h, s| h.rotate_left(1) ^ hash(&crate::stages::program(s, "z4c_rk4_block", &params, eps_ko, Z4C_FIELDS)))
 }
 
 /// The first computer's opening, before the run's initial data: the same program at the other end? The other's cards, and what is free
@@ -236,13 +275,14 @@ fn answer_greeting(link: &Link, cards: &[Gpu]) -> Result<(), String> {
 }
 
 /// What the run needs, once its initial data are there; the answer: the other's cards, ready.
-pub(super) fn invite(link: &Link, names: &[(usize, String)], nf: usize, newrad: bool, z4c: &str) -> Result<Vec<Theirs>, String> {
+pub(super) fn invite(link: &Link, names: &[(usize, String)], nf: usize, newrad: bool, z4c: &str, equations: &Equations) -> Result<Vec<Theirs>, String> {
     let Some(which) = sources().iter().position(|s| s == z4c) else {
         link.say_failed(ONE_COMPUTER);
         return Err(ONE_COMPUTER.into());
     };
     let mut w = Writer::default();
     w.int(which).int(nf).int(newrad as usize);
+    write_equations(&mut w, equations);
     w.list(names, |w, n| _ = w.int(n.0).text(&n.1));
     link.say(Kind::Command, w.0)?;
     let answer = link.hear(Kind::Answer, false)?;
@@ -302,9 +342,9 @@ impl Partner {
         done
     }
 
-    /// The evolution of `r` on the cards of both.
-    pub fn tree(mut self, r: &RefinedTree) -> Result<BlockedTree, String> {
-        let options = Options { block_points: self.block_points, ..Options::default() };
+    /// The evolution of `r` on the cards of both, which are timed with these parameters.
+    pub fn tree(mut self, r: &RefinedTree, p: &Z4cParams, eps_ko: f64) -> Result<BlockedTree, String> {
+        let options = Options { block_points: self.block_points, equations: Some(Equations::new(p, eps_ko)), ..Options::default() };
         BlockedTree::on(r, std::mem::take(&mut self.cards), options, self.given.take(), self.link.take())
     }
 }
@@ -394,21 +434,21 @@ fn join(link: Link, cards: Vec<Gpu>) -> Result<BlockedTree, (Link, String)> {
         // (the first may compute initial data for hours)
         let invitation = link.hear(Kind::Command, true)?;
         let r = &mut Reader(&invitation);
-        let (which, nf, newrad) = (r.int()?, r.int()?, r.int()? != 0);
+        let (which, nf, newrad, equations) = (r.int()?, r.int()?, r.int()? != 0, read_equations(r)?);
         let mut names = r.list(|r| Ok((r.int()?, r.text()?)))?;
         let z4c = sources().into_iter().nth(which).ok_or("an invitation to unknown kernels")?;
         let first = names.len();
         let cards = BlockedTree::ready(cards, &z4c, first)?;
         names.extend(cards.iter().map(|c| (c.number, c.name.clone())));
-        Ok((cards, names, nf, newrad))
+        Ok((cards, names, nf, newrad, equations))
     };
-    let (cards, names, nf, newrad) = match prepare(&link) {
+    let (cards, names, nf, newrad, equations) = match prepare(&link) {
         Ok(v) => v,
         Err(e) => return Err((link, e)),
     };
     let mut w = Writer::default();
     w.list(&names[cards.numbers().start..], |w, (number, name)| _ = w.int(*number).text(name));
-    if let Err(e) = link.say(Kind::Answer, w.0).and_then(|_| super::measure::answer(&link, &cards, nf)) {
+    if let Err(e) = link.say(Kind::Answer, w.0).and_then(|_| super::measure::answer(&link, &cards, nf, &equations)) {
         return Err((link, e));
     }
     // (the first alone cuts and shares)

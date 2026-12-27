@@ -321,9 +321,9 @@ impl BlockedTree {
         let newrad = r.levels[0][0].grid.radpower().is_some();
         let cards = Self::ready(cards, &z4c, 0)?;
         let mut names: Vec<_> = cards.iter().map(|c| (c.number, c.name.clone())).collect();
-        let theirs = link.as_ref().map(|l| pair::invite(l, &names, nf, newrad, &z4c)).transpose()?.unwrap_or_default();
+        let theirs = link.as_ref().map(|l| pair::invite(l, &names, nf, newrad, &z4c, &options.equations.unwrap_or_default())).transpose()?.unwrap_or_default();
         names.extend(theirs.iter().map(|c| (c.number, c.name.clone())));
-        let machine = measure::machine(&cards, &names, nf, given, link.as_ref())?;
+        let machine = measure::machine(&cards, &names, nf, &options.equations.unwrap_or_default(), given, link.as_ref())?;
         let mut me = Self::empty(cards, names, nf, newrad, options, Some(machine), link)?;
         // the processors before anything is sent
         let plan = me.plan(r)?;

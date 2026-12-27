@@ -16,6 +16,8 @@ use numerical_relativity::spacetime::cosmology::fluid::Radiation;
 use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
 use numerical_relativity::fields::proca::ProcaField;
 use numerical_relativity::fields::superradiance::ProcaKernel;
+use numerical_relativity::spacetime::matter::Matter;
+use numerical_relativity::spacetime::z4c::{Formulation, Z4cParams, Z4C_FIELDS};
 use numerical_relativity::spacetime::matter::{MaxwellCleaning, ScalarField};
 
 /// Every program: its name and source, as the crate hands it to the compiler.
@@ -58,11 +60,31 @@ fn programs() -> Vec<(String, String)> {
     add("eos_eval_y", crate::eos::tests::convergence::eval_y_program());
     add("leakage_eval", crate::leakage::tests::eval_program());
     add("m1_eval", crate::m1::tests::eval_program());
+    // the kernels with the rates, each a program of its own: here with default options, and of one of them with other formulations too
+    let mut stage = |from: &str, z4c: &str, kernel: &str, p: Z4cParams, nm: usize| {
+        add(&format!("{kernel}_{from}"), crate::stages::program(z4c, kernel, &p, 0.1, Z4C_FIELDS + nm));
+    };
+    let (maxwell, usual) = (crate::default_z4c_source(), Z4cParams::default());
+    for kernel in ["z4c_rhs_interior", "z4c_rk4_interior", "z4c_lsrk_stage", "z4c_lsrk_stage_slab"] {
+        stage("vacuum", &maxwell, kernel, usual, 0);
+    }
+    for (name, f) in [("bssn", Formulation::Bssn), ("ccz4", Formulation::Ccz4), ("z4cc", Formulation::Z4cc)] {
+        stage(name, &maxwell, "z4c_rk4_interior", usual.with_formulation(f), 0);
+    }
+    stage("maxwell", &maxwell, "z4c_rk4_interior", usual, 6);
+    stage("proca", &with(&ProcaField::new(0.4, 1.0)), "z4c_rk4_interior", usual, ProcaField::new(0.4, 1.0).field_names().len());
+    stage("vacuum", &blocks(maxwell.clone()), "z4c_rk4_block", usual, 0);
+    stage("radiation", &blocks(crate::multi::periodic::kernels_source()), "cosmo_block_stage", usual, Radiation.field_names().len());
+    stage("sources", &blocks(crate::multi::star::z4c_source()), "star_block_stage", usual, crate::fluid::SourceFields.field_names().len());
+    for name in crate::stages::NAMES {
+        assert!(p.iter().any(|(n, _)| n.starts_with(name)), "{name} is in no program of this test");
+    }
     p
 }
 
-/// The names of the kernels in a source, without the parts an `#ifndef NAME` leaves out as NAME was defined before it.
-fn kernels(src: &str) -> Vec<String> {
+/// The names of the kernels in a source, without the parts an `#ifndef NAME` or `#ifdef NAME` leaves out; `all`: with the parts that need a
+/// definition which is not there.
+fn kernels(src: &str, all: bool) -> Vec<String> {
     let (mut names, mut defined, mut kept) = (Vec::new(), std::collections::HashSet::new(), Vec::new());
     for line in src.lines() {
         let mut words = line.split_whitespace();
@@ -70,7 +92,8 @@ fn kernels(src: &str) -> Vec<String> {
         match first {
             "#define" => drop(defined.insert(name)),
             "#ifndef" => kept.push(!defined.contains(name)),
-            "#ifdef" | "#if" => kept.push(true),
+            "#ifdef" => kept.push(all || defined.contains(name)),
+            "#if" => kept.push(true),
             "#else" => *kept.last_mut().unwrap() ^= true,
             "#endif" => drop(kept.pop()),
             _ => {}
@@ -86,7 +109,7 @@ fn kernels(src: &str) -> Vec<String> {
 #[test]
 fn kernel_programs_hold_every_kernel() {
     let all = programs();
-    let known: std::collections::HashSet<String> = all.iter().flat_map(|(_, s)| kernels(s)).collect();
+    let known: std::collections::HashSet<String> = all.iter().flat_map(|(_, s)| kernels(s, false)).collect();
     let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
     let mut files = 0;
     while let Some(d) = dirs.pop() {
@@ -95,7 +118,7 @@ fn kernel_programs_hold_every_kernel() {
                 dirs.push(f);
             } else if f.extension().is_some_and(|e| e == "cu") {
                 files += 1;
-                for k in kernels(&std::fs::read_to_string(&f).unwrap()) {
+                for k in kernels(&std::fs::read_to_string(&f).unwrap(), true) {
                     assert!(known.contains(&k), "{k} of {} is in no program of this test", f.display());
                 }
             }
@@ -235,10 +258,10 @@ fn kernel_programs_compile_for_amd() {
                 std::fs::write(d.join(format!("{name}.{arch}.o")), &code).unwrap();
             }
             let (ds, functions) = descriptors(&code);
-            for f in functions.iter().filter(|f| !kernels(&src).contains(f)) {
+            for f in functions.iter().filter(|f| !kernels(&src, false).contains(f)) {
                 wrong.push(format!("{arch} {name}: the function {f} is not inlined"));
             }
-            for k in kernels(&src) {
+            for k in kernels(&src, false) {
                 let Some(d) = ds.iter().find(|d| d.name == k) else {
                     wrong.push(format!("{arch} {name}: kernel {k} is not in the compiled code"));
                     continue;

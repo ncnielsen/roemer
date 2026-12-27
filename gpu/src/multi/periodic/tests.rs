@@ -115,7 +115,7 @@ impl Case {
 }
 
 fn about(points: Option<usize>, assignment: usize, pieces: Option<bool>) -> Options {
-    Options { block_points: points, assign: ASSIGNMENTS[assignment].1, pieces }
+    Options { block_points: points, assign: ASSIGNMENTS[assignment].1, pieces, equations: None }
 }
 
 /// GM10 (C1-a): a part of the matrix.

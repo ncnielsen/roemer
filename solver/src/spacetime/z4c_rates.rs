@@ -625,6 +625,11 @@ impl Options {
         Self { params, dissipation, sources, others }
     }
 
+    /// Fields after the spacetime's.
+    pub fn others(&self) -> usize {
+        self.others
+    }
+
     /// Whether the caller has numbers to give at each point.
     pub fn has_inputs(&self) -> bool {
         self.sources || self.others > 0
@@ -687,7 +692,7 @@ pub fn interior<T: Real>(o: &Options, q: &Numbers<T>, at: impl Fn(usize, [isize;
     let p = RateParams::with_numbers(&o.params, q.kappa1, q.kappa2, q.eta);
     let mut r = rates(&u, &d, &adv, sources, &p, q.chi_floor).to_vec();
     r.extend((0..o.others).map(other));
-    // Kreiss–Oliger dissipation, Σ_a σ_a h⁵ (D₊D₋)³_a / 64, of every field (the kernel z4c_rhs_point repeats the operations).
+    // Kreiss–Oliger dissipation, Σ_a σ_a h⁵ (D₊D₋)³_a / 64, of every field.
     // Its weight ([`DissipationWeight`]) is that of the whole σ; where it is zero nothing is added
     let weight = o.params.dissipation_weight.at(u[Z_CHI]);
     let add = |r: T, x: T| T::choose(weight.ne(n(0.0)), r + x, r);
@@ -721,7 +726,7 @@ pub fn interior<T: Real>(o: &Options, q: &Numbers<T>, at: impl Fn(usize, [isize;
 
 /// [`interior`] written down for these options: the numbers are its parameters; its inputs are [`Sources::numbers`], if there are
 /// sources, and after them the rates of the other fields.
-fn write_down(o: &Options) -> OpList {
+pub fn write_down(o: &Options) -> OpList {
     OpList::record(|| {
         let p = Rec::param;
         let q = Numbers { h: p(0), eps_ko: p(1), ko_shift_weight: p(2), chi_floor: p(3), kappa1: p(4), kappa2: p(5), eta: p(6) };

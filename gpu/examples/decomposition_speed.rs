@@ -508,7 +508,7 @@ fn main() -> Res<()> {
                 measure(|t| GpuRefinedTree::new(t).map_err(|e| e.to_string()), &mut t, &holes, &a, a.parts, &cards[..1])
             } else if let Some(at) = &a.computers {
                 let both = Cards { which: Which::Count(a.cards), computers: vec![at.clone()], ..Cards::default() };
-                measure(|t| Partner::call(&both, Patience::default(), &mut |l| println!("  {l}"))?.tree(t), &mut t, &holes, &a, false, &cards)
+                measure(|t| Partner::call(&both, Patience::default(), &mut |l| println!("  {l}"))?.tree(t, &Z4cParams::default(), EPS), &mut t, &holes, &a, false, &cards)
             } else {
                 let make = |t: &RefinedTree| BlockedTree::new(t, (0..a.cards).map(Gpu::open).collect::<Res<Vec<_>>>()?, Options::default());
                 measure(make, &mut t, &holes, &a, a.parts, &cards)

@@ -266,7 +266,7 @@ struct Room {
 }
 
 kernel_set! {
-    /// A card's kernels of the fluid, and its stage of the spacetime.
+    /// A card's kernels of the fluid.
     struct Kernels {
         lin = "fluid_lin",
         vertex = "fc_vertex",
@@ -289,7 +289,6 @@ kernel_set! {
         eos_set_table = "eos_set_table",
     }
     extra {
-        stage: CudaFunction,
         field: Option<FieldKernels>,
         neutrinos: Option<NeutrinoKernels>,
     }
@@ -519,10 +518,10 @@ impl BlockedFluidTree {
         let neutrinos = ft.leakage.is_some() || ft.m1.is_some();
         let names = [Kernels::NAMES, if f.mhd.is_some() { FieldKernels::NAMES } else { &[] }, if neutrinos { NeutrinoKernels::NAMES } else { &[] }].concat();
         for gpu in cards {
-            let (card, stage) = Card::with(gpu, &z4c, &["star_block_stage"])?;
+            let card = Card::new(gpu, &z4c)?;
             let of_fluid = card.gpu.load_named(&fluid_source(left_out, f.mhd.is_some(), neutrinos), &names)?;
             let field = f.mhd.map(|_| FieldKernels::load(&of_fluid)).transpose()?;
-            let k = Kernels::load(&of_fluid, stage.get("star_block_stage")?, field, neutrinos.then(|| NeutrinoKernels::load(&of_fluid)).transpose()?)?;
+            let k = Kernels::load(&of_fluid, field, neutrinos.then(|| NeutrinoKernels::load(&of_fluid)).transpose()?)?;
             crate::eos::set_eos(&card.gpu, &k.eos_set, &f.eos)?;
             tables.push(crate::eos::set_table(&card.gpu, &k.eos_set_table, &f.eos)?);
             all.push(card);
@@ -530,7 +529,7 @@ impl BlockedFluidTree {
         }
         let names: Vec<_> = all.iter().map(|c| (c.number, c.name.clone())).collect();
         let cards = Card::together(0, all, Copies::asked()?);
-        let machine = measure::machine(&cards, &names, NF, given, None)?;
+        let machine = measure::machine(&cards, &names, NF, &stage::Equations::new(&ft.params, ft.eps_ko), given, None)?;
         let problem = Problem {
             ghost: f.ghost(),
             gamma: f.eos.gamma_arg(),

@@ -355,7 +355,7 @@ fn small_chains(x: f64) -> RefinedTree {
     t
 }
 
-const SMALL: Options = Options { block_points: Some(8), assign: scattered, pieces: None };
+const SMALL: Options = Options { block_points: Some(8), assign: scattered, pieces: None, equations: None };
 
 /// Cards, and whether blocks are computed in pieces, for the whole matrices.
 const PIECES: [(usize, Option<bool>); 4] = [(2, Some(true)), (3, Some(true)), (3, Some(false)), (4, None)];
@@ -691,7 +691,7 @@ fn inner_pieces_need_no_other_card() {
     let boxes = |n: usize, count: usize| (0..count).map(|_| BoxAt { join: Default::default(), n, h: 0.1, origin: [0.0; 3], parent: 0 }).collect::<Vec<_>>();
     for (n, count, block_points, cards, a) in [(97, 1, None, 2, 0), (97, 1, None, 4, 0), (45, 2, None, 4, 0), (33, 1, Some(8), 3, 2), (41, 2, Some(12), 4, 2), (25, 1, Some(8), 2, 1)] {
         for refined in [false, true] {
-            let options = Options { block_points, assign: ASSIGNMENTS[a].1, pieces: Some(true) };
+            let options = Options { block_points, assign: ASSIGNMENTS[a].1, pieces: Some(true), equations: None };
             let plan = LevelPlan::new(boxes(n, count), refined, &options, &machine::Machine::of_saved(22, cards));
             let (mut inner, mut all) = (0, 0);
             for (b, s) in plan.spots.iter().enumerate() {
