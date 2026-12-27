@@ -1,3 +1,4 @@
+# Converted from format 3; the file in format 3: commit c2a3fdec
 # Shift-weighted Kreiss–Oliger dissipation (arXiv:2612.25040), the demonstration: a single non-spinning puncture
 # (Brill–Lindquist, mass 1) with the moving-puncture gauge, so that a shift grows around the horizon. This file has
 # the plain dissipation σ₀ = 0.1; puncture_ko_shift.toml is the same with σᵢ = σ₀ + (8/3)|βⁱ|. The constraints
@@ -14,7 +15,9 @@
 # M_irr agrees to 2e-5 at every time. No gain here: our advection is upwinded, which already carries the same
 # amount of shift-proportional dissipation (the paper's Eq. 71), so the weight doubles it rather than adding it to a
 # centred stencil as in the paper.
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.5
 points = 33
@@ -22,13 +25,16 @@ levels = 4
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.03125, 0.03125, 0.03125]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 12.0
 dissipation = 0.1
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [[observe]]
 kind = "horizon"
 every = 2.0

@@ -1,15 +1,18 @@
 # black holes from the spectral solver, on fixed boxes and one chain of boxes for each
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 1.0
 points = 49
 levels = 4
 centre = [0.0, 0.0, 0.0]
-boundary = "radiative"
 [grid.chains]
-from = 3
+first_level = 4
 points = 21
 common_points = 57
+[boundary]
+kind = "sommerfeld"
 [initial_data]
 kind = "punctures"
 solver = "spectral"
@@ -17,29 +20,28 @@ n_a = 12
 n_b = 12
 n_phi = 8
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [3.0625, 0.0625, 0.0625]
 momentum = [0.0, 0.1, 0.0]
 spin = [0.0, 0.0, 0.05]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-3.0625, 0.0625, 0.0625]
 momentum = [0.0, -0.1, 0.0]
 spin = [0.0, 0.0, 0.05]
 [gauge]
 lapse = "1+log"
-shift = "gamma-driver"
+shift = "gamma_driver"
 eta = 2.0
-initial = "pre-collapsed"
+initial = "pre_collapsed"
 [evolution]
 t_end = 1.0
 courant = 0.25
 dissipation = 0.2
 dissipation_shift_weight = 0.5
 impose_algebraic_constraints = true
-ricci_gamma = "from-metric"
-dissipation_weight = "sqrt-chi"
-outer_edge = "sommerfeld"
+ricci_gamma = "from_metric"
+dissipation_weight = "sqrt_chi"
 join_order = 6
 formulation = "z4c"
 [evolution.damping]
@@ -87,16 +89,20 @@ radius = 12.0
 n_theta = 12
 [[observe]]
 kind = "horizon"
+name = "horizon_3"
 every = 0.5
 level = 4
-puncture = 1
+body = 1
 r0 = 0.25
 l_max = 6
 [[observe]]
 kind = "horizon"
+name = "horizon_4"
+body = "common"
 every = 0.5
 max_separation = 2.0
 retry_shrink = 0.5
+r0 = 1.0  # the default of 0.16, written out
 [[observe]]
 kind = "track"
 every = 0.5

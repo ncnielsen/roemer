@@ -1,23 +1,26 @@
+# Converted from format 3; the file in format 3: commit b2cb9304
 # E3 of ../PLAN.md: E1 with eta 0.25
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 24.0
 points = 65
 levels = 6
 [grid.chains]
-from = 5
+first_level = 6
 common_points = 65
 points = 37
 [initial_data]
 kind = "lorene"
-file = "data/outer24_h075.values"
+file = "../data/outer24_h075.values"
 # lorene-export --centres resu.d (LORENE's star 1 and star 2: ∓22.5 km on the x axis)
 [[initial_data.star_centre]]
 position = [-15.236810, 0.0, 0.0]
 [[initial_data.star_centre]]
 position = [15.236810, 0.0, 0.0]
 [gauge]
-initial = "from-data"
+initial = "from_data"
 eta = 0.25
 [evolution]
 dissipation = 0.5       # Kreiss–Oliger strength as Cook et al. 2023 (sec. 3.5) and Daszuta et al. 2021: with the default 0.1
@@ -46,6 +49,8 @@ failed_recovery = "keep_density"   # a failed low-density recovery keeps its res
 reset_below = 1e-6
 cold_below = 1e-4
 pressure_floor = 1e-22
+[fluid.eos]
+kind = "from_data"  # the default of 0.16, written out
 [[observe]]
 kind = "track"
 every = 6

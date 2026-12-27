@@ -1,33 +1,40 @@
+# Converted from format 3; the file in format 3: commit e226926a
 # Test (a), trial on a processor: two punctures that merge soon. The masses are those of R1; separation and momentum are chosen here, not taken from a paper (../PLAN.md)
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 2.0
 points = 33
 levels = 6
 [grid.chains]
-from = 4
+first_level = 5
 points = 25
 [initial_data]
 kind = "punctures"
-solver = "finite-difference"   # as this run was made; the default since 0.16 is "spectral"
+solver = "finite_difference"   # as this run was made; the default since 0.16 is "spectral"
 [[initial_data.puncture]]
-mass = 0.483
+bare_mass = 0.483
 position = [1.53125, 0.0, 0.0]
 momentum = [0.0, 0.2, 0.0]
 [[initial_data.puncture]]
-mass = 0.483
+bare_mass = 0.483
 position = [-1.53125, 0.0, 0.0]
 momentum = [0.0, -0.2, 0.0]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0  # the default of 0.16, written out
 [evolution]
-ricci_gamma = "from-metric"
+ricci_gamma = "from_metric"
 t_end = 60.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [[observe]]
 kind = "track"
 every = 1.0
 [[observe]]
 kind = "horizon"
+body = "common"
 every = 2.0
 level = 5
 r0 = 1.0

@@ -1,9 +1,12 @@
+# Converted from format 3; the file in format 3: commit c2a3fdec
 # The head-on collision of two equal Brill–Lindquist black holes (total mass 1, separation 2) on the GPU,
 # with every Ψ₄ mode up to l = 4 at three radii (roadmap 2j): post-process with
 #   roemer waves head_on_waves.h5 --mass 1 --out head_on_waves.csv
 # (radiated energy per radius and extrapolated to infinity, the strain). The psi4 observer at r = 10 gives
 # the energy from the flux through the sphere, for comparison.
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.5
 points = 65
@@ -11,15 +14,18 @@ levels = 4
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [0.03125, 0.03125, 1.03125]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [0.03125, 0.03125, -0.96875]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 40.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [[observe]]

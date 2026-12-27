@@ -1,31 +1,37 @@
 # generalized harmonic: a black hole, excised
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 33
 levels = 2
 centre = [0.0, 0.0, 0.0]
-boundary = "fixed"
-follow = true
+[grid.follow]
+body = 1
+[boundary]
+kind = "fixed"
 [initial_data]
 kind = "kerr_schild"
 mass = 1.0
-spin = 0.1
+kerr_a = 0.1
 position = [0.0, 0.0, 0.0]
 velocity = [0.0, 0.0, 0.0]
+[gauge]
+source = "initial"
+mu_l = 0.1
+mu_s = 0.0
+exponent = 0.5
 [evolution]
 formulation = "gh"
 t_end = 1.0
 courant = 0.25
 dissipation = 0.1
-[evolution.gh]
-gamma0 = 1.0
-gauge_source = "initial"
-mu_l = 0.1
-mu_s = 0.0
-exponent = 0.5
 shift_term = true
-[excision]
+[evolution.damping]
+gamma0 = 1.0
+[[excision]]
+body = 1
 radius = 1.4
 from_horizon = true
 buffer = 0.7
@@ -34,7 +40,7 @@ scheme = "copy"
 kind = "gpu"
 gpus = 1
 computers = []
-machine = "machine.toml"
+machine_file = "machine.toml"
 [[observe]]
 kind = "constraints"
 every = 0.5

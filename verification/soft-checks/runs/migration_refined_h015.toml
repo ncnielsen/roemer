@@ -1,5 +1,8 @@
+# Converted from format 3; the file in format 3: commit b97a2e88
 # NOT RUN. Amendment of 24 December 2026 in ../plan_marks.md: the migration of migration_refined_h020.toml with every level refined by 4/3 (finest 0.15).
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.2
 points = 161
@@ -7,14 +10,20 @@ levels = 4
 [initial_data]
 kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 7.993e-3
+[gauge]
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 900.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [fluid.atmosphere]
 rho_atm = 1e-10
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
 [[observe]]
 kind = "fluid"
 every = 1.2

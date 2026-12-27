@@ -1,12 +1,15 @@
-format = 3
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 1.0
 points = 33
 levels = 2
-[initial_data]
-kind = "boson_star"
+[complex_scalar]
 potential = "solitonic"
 sigma0 = 0.2
+[initial_data]
+kind = "boson_star"
 superposition = "adjusted"
 dr = 1e-3
 [[initial_data.star]]
@@ -17,8 +20,12 @@ phase = 0.0
 [[initial_data.star]]
 central_amplitude = 0.17
 position = [8.0, 0.0, 0.0]
+[gauge]
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [[observe]]
 kind = "noether"
 every = 0.5

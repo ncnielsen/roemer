@@ -1,10 +1,14 @@
+# Converted from format 3; the file in format 3: commit c76fb5e3
 # A radiation universe with 512³ points for matter_speed, which gives every field a small smooth disturbance; the equations and
 # numbers of verification/scalar-induced-gw. A speed measurement, not physics.
-format = 3
+format = 4
+defaults = "0.16"
+system = "cosmology"
 [grid]
 points = 512
 spacing = 0.01227184630308513     # 2π/512
-boundary = "periodic"
+[boundary]
+kind = "periodic"
 [initial_data]
 kind = "flrw"
 h0 = 100.0

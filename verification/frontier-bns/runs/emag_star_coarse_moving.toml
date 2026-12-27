@@ -1,3 +1,4 @@
+# Converted from format 3; the file in format 3: commit ed142a98
 # OPTIONAL companion of emag_star_coarse.toml: the same star moving through the grid at |v| = 0.141 c (a boosted TOV
 # star, kind = "stars" with a velocity, its chain of boxes following it), coarse resolution only, to 5 ms. The binary's
 # stars cross about 2000 cells of their finest level before the merger; a star at rest crosses none, so the field's
@@ -7,15 +8,17 @@
 # measure it; then a medium moving run gives its order). Everything else as emag_star_coarse.toml. The moving-puncture
 # gauge slows a boosted star in the coordinates (guide, Neutron stars): the `track` series gives the real path.
 #
-# Paths are relative to verification/frontier-bns/ (cd there first). data/ is not in the repository:
+# data/ is that of verification/frontier-bns/; it is not in the repository:
 #   data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5   the table (1.1 GB), from data_recipe/ step 2
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 32.0
 points = 65             # the coarse levels as the binary's: half-width 32 × spacing
 levels = 8
 [grid.chains]
-from = 5               # levels 6-8 (spacing 1, 0.5, 0.25) follow the star; level 5 (spacing 2) is the region they move in
+first_level = 6               # levels 6-8 (spacing 1, 0.5, 0.25) follow the star; level 5 (spacing 2) is the region they move in
 common_points = 113     # half-width 112 (inside level 4's 128): room for the star's path
 points = 69             # the chain boxes: half-width 34, 17 and the binary's 8.5
 [initial_data]
@@ -38,20 +41,20 @@ kind = "gpu"
 reconstruction = "ppm"
 riemann = "hlle"
 excision_lapse = 0.2
-mhd = true
-e_mag = 6.995e-6        # 1.25e49 erg: the binary's 2.5e49 erg per star, in M☉c² = 1.787e54 erg
-n_s = 2
-p_cut = 0.4
 [fluid.eos]
 kind = "tabulated"
-table = "data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5"
-cold_temperature = 0.01
-atm_temperature = 0.01
+table = "../data/APRLDP_3335_rho420_temp167_ye66_gitf0fc21f_20261218.h5"
+cold_temperature_mev = 0.01
+atm_temperature_mev = 0.01
 [fluid.atmosphere]
 rho_atm = 9.99e-14
 profile = { r0 = 50.11, power = 6.0 }
 rho_floor = "table"
 temperature_power = 0.4
+[fluid.magnetic]
+e_mag = 6.995e-6        # 1.25e49 erg: the binary's 2.5e49 erg per star, in M☉c² = 1.787e54 erg
+p_cut = 0.4
+n_s = 2
 [[observe]]
 kind = "magnetic"       # E_mag, div B, B_max: what tools/emag_convergence.py reads
 every = 8.0

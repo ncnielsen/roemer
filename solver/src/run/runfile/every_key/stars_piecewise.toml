@@ -1,5 +1,7 @@
 # two stars with a piecewise polytrope
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 2.0
 points = 33
@@ -14,12 +16,17 @@ velocity = [0.0, 0.1, 0.0]
 rho_c = 1.28e-3
 position = [12.0, 0.0, 0.0]
 velocity = [0.0, -0.1, 0.0]
-[fluid]
-gamma_th = 1.75
 [fluid.eos]
 kind = "piecewise"
 k0 = 100.0
 gammas = [2.0, 2.2]
 densities = [5e-4]
+gamma_th = 1.75
+[fluid.atmosphere]
+rho_atm = 1e-10  # the default of 0.16, written out
+[gauge]
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out

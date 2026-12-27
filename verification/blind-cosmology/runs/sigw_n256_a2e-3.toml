@@ -1,10 +1,14 @@
+# Converted from format 3; the file in format 3: commit f89d4cc1
 # Scalar-induced gravitational waves in full GR (Ning, Zeng, Cai & Wang 2026, arXiv:2612.13329, SM Eq. S17):
 # L = 2π, k⋆ = 20, H₀ = 100, σ = 0.05, final epoch k⋆τ = 40π; N = 256, A_ζ = 2e-3. Reported, never judged (../PLAN.md).
-format = 3
+format = 4
+defaults = "0.16"
+system = "cosmology"
 [grid]
 points = 256
 spacing = 0.02454369260617026   # L/N: the side L = 2π
-boundary = "periodic"
+[boundary]
+kind = "periodic"
 [initial_data]
 kind = "curvature_perturbation"
 a_zeta = 2e-3
@@ -12,14 +16,14 @@ sigma = 0.05
 k_star = 20.0
 h0 = 100.0
 seed = 1
-[cosmology]
+[gauge]
 mu_l = 4.0
-hubble_courant = 0.01
 [evolution]
 t_end = 6.283185307179586
 courant = 0.25
 dissipation = 0.0
 formulation = "bssn"
+hubble_courant = 0.01
 [device]
 kind = "gpu"
 [[observe]]
