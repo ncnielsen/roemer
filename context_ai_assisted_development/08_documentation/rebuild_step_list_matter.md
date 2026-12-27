@@ -1,0 +1,44 @@
+# A star's step from the list, on the processor and on one card (RW-6d)
+
+Results of the first two pieces of [`plan_step_list_matter_0.17.md`](plan_step_list_matter_0.17.md), 27 December 2026, branch `rebuild/step-list-matter-0.17`. The plan holds the criteria F1 to F9, written before the program.
+No real card was used here. Several cards and two computers have not been begun: a star in blocks still uses its own order.
+
+## 1. What is built
+
+- **The list** for matter, `solver/src/mesh/step/matter.rs`: one function writes the step of a star down, for every combination of fluid on a fixed or evolving spacetime, magnetic field, flux correction, leakage and transported neutrinos.
+- **Its checker**, in the same file: it follows the list as a set of books for each box (section 3 of the plan) and refuses a list with a fault.
+- **The processor** carries the list out in `solver/src/hydro/fluid_tree/step.rs` (tree) and `fluid3d.rs` (one grid). The universe with radiation uses the vacuum's list. The loops written by hand there are gone.
+- **One card** carries it out in `gpu/src/fluid_tree/step.rs`, with and without RAM expansion, and in `gpu/src/fluid.rs` for one grid. The order by hand stays beside it for the measurement only.
+- The kernels, the formulas and the reading of run files were not changed.
+
+**One operation more than in the plan's table:** `Metric`, the metric at the cells. On a card the boxes share the room for it, so the list has to say when it is taken; the checker refuses a use of another box's or an older metric.
+
+## 2. Results
+
+| | Result |
+|---|---|
+| F1 | met. No bit differs from the program before, in 70 cases, compared by digests over every array the state holds, the counts and the budgets (more than 128 million values): trees with two boxes on a level, a table's gas with all 48 combinations of neutrinos (none, leakage, transport), fixed or evolving spacetime, both prolongations, field and correction (48 cases), and an ideal gas (3 cases); boxes that move towards each other and merge (12 cases); one grid with its spacetime and then without (1); universes with and without the exact outside (2); failures (4). Five runs from run files (star, magnetised star, leakage, transport, universe): the state in the checkpoints is the same to the byte, and each program goes on from the other's checkpoint to the same end. Only times of day and durations differ, in the header and in the copy of the results file. The program before is `integration/0.17` at `9101cb8b` merged with `ab5e6bb2`, so that both read run files of format 4 |
+| F2 | On the emulated card met: 0 of 135.1 million values differ between the order by hand and the list, in 40 comparisons on trees: gases with and without a field, both prolongations, fixed and evolving spacetime, corrected or not; leakage; transport; a table's gas; and all physics together with two boxes on a level. 24 of the 40 run with RAM expansion (no box, some boxes, or as few as possible on the card). One grid, on a fixed and an evolving spacetime: no bit differs. The tests card against processor pass: 51 passed, 3 long ones are left out by default. On real cards open, see section 4 |
+| F3 | met, nothing recorded anew. Processor: all 32 tests of recorded runs, options, defaults and tracking pass. Emulated card: 23 of 23 golden runs |
+| F4 | met. 200 random layouts, each with 24 combinations of the physics, are accepted. In 5 small layouts with all 24 combinations 1,543,996 faults were planted: 71,469 of these change nothing in the list, 1,542,792 faults were refused, 1,204 accepted, all of them harmless in the model, 0 missed |
+| F5 | met. A lapse that is not a number in one of the finest boxes: the text, the box and the state left behind are the same in the program before and in the new one (4 cases), and on the emulated card by hand and from the list. A card refuses a star's list it cannot carry out before a kernel starts |
+| F6 | @F6 |
+| F7 | open: needs both real cards, see section 4 |
+| F8 | Bytes given out on the emulated card, held after the steps and at most during them: the same by hand and from the list in all 40 comparisons, and with RAM expansion the traffic is equal to the byte. @F8 |
+| F9 | told, tests and measuring programs apart. Processor: 1,178 lines new, 578 gone; 614 of the new ones are the list, its checker and what they need (`mesh/step.rs`, `mesh/step/matter.rs`). Card, with the order by hand removed: 656 new, 476 gone. The program is not shorter; what is gained is one order instead of several and a check of it |
+
+**Library tests.** Processor: 295 passed, none failed, 26 long ones left out by default (hydro, spacetime and mesh, before run-file format 4 was merged in); after the merge the 88 that concern this step again, all passed. Stars in blocks on emulated cards, which still use their own order: @G5.
+
+**A second reading of F6 for the star on a tree: its rule, written before it was run.** The first reading missed the criterion by 0.0023 with an interval of 0.92 to 1.15, on a laptop that others used too: it says little either way. The star is therefore measured once more with the same two programs and the same case.
+
+- 45 pairs, however they come out; the median and its interval are told. Each program runs with 8 steps instead of 4, so that the start weighs less.
+- It is not repeated again and does not replace the first reading: F6 stays missed for the star on a tree, and the Author decides with both.
+
+## 3. The removal
+
+Branch `rebuild/step-list-matter-remove-0.17`, one commit on top of this branch: the star's order by hand on one card goes, with the tests that compare it and the measuring program. It is to be merged only when F2, F7 and F8 are met on both real cards. Tested on the emulated card: 37 tests card against processor and 7 of the list and of stars in blocks pass.
+
+## 4. What is open: F7 on real cards
+
+`cargo run --release -p numerical-relativity-gpu --example step_list_matter -- 20` (AMD: with `--features hip`), nothing else on the card. It compares every value after four steps (F2), then times both orders in turns for the four cases (F7), measuring three times longer once if the interval contains 1.02. By its settings the timing takes at most 80 s for each case; how long the whole program takes on a real card is not known.
+The driver's figure of the memory is printed without a verdict, as the plan says.
