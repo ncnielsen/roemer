@@ -93,56 +93,49 @@ fn open_s(path: &Path, rf: Option<&RunFile>, keep_v09: bool, log: &mut dyn FnMut
     } else {
         return Ok(None);
     };
-    let mut head = [0u8; 8];
-    {
-        use std::io::Read;
-        let mut f = std::fs::File::open(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let _ = f.read(&mut head).map_err(|e| format!("{}: {e}", file.display()))?;
-    }
-    if &head != checkpoint::MAGIC
-        && let Some(format) = legacy::detect(&head)
-    {
-        let l = legacy::read_file(&file, rf).map_err(|e| e.to_string())?;
-        if keep_v09 {
-            let v09 = v09_path(path);
-            if !v09.exists() {
-                std::fs::copy(&file, &v09).map_err(|e| format!("{}: {e}", v09.display()))?;
-                log(&format!("{}: a checkpoint in roemer 0.9's format ({}), converted as it is read; a copy is kept as {} for roemer 0.9, which cannot read the current format", file.display(), format.name(), v09.display()));
-            }
+    let magic = magic_of(&file)?;
+    if let Some(op) = open_legacy(&file, &magic, rf)? {
+        let v09 = v09_path(path);
+        if keep_v09 && !v09.exists() {
+            std::fs::copy(&file, &v09).map_err(|e| format!("{}: {e}", v09.display()))?;
+            log(&format!("{}: a checkpoint in roemer 0.9's format ({}), converted as it is read; a copy is kept as {} for roemer 0.9, which cannot read the current format", file.display(), op.legacy.map_or("", |f| f.name()), v09.display()));
         }
-        let clock = SavedClock::of(&l.checkpoint.header).map_err(|e| format!("{}: {e}", file.display()))?;
-        return Ok(Some(Opened { ck: l.checkpoint, legacy: Some(format), identity: SavedIdentity::V1(l.identity_v1), clock, path: file }));
+        return Ok(Some(op));
     }
-    if &head != checkpoint::MAGIC && file != prev && prev.exists() {
+    if &magic != checkpoint::MAGIC && file != prev && prev.exists() {
         // neither the container nor a 0.9 format: damaged (e.g. cut short at its start); the previous file
         log(&format!("checkpoint damaged ({}: not a checkpoint); falling back to {}", file.display(), prev.display()));
-        return open_prev(path, &prev, rf);
+        if let Some(op) = open_legacy(&prev, &magic_of(&prev)?, rf)? {
+            return Ok(Some(op));
+        }
+        return opened(checkpoint::read(&prev, &|_| true).map_err(|e| e.to_string())?, prev).map(Some);
     }
     let (ck, src) = checkpoint::load(path, &|_| true, log).map_err(|e| e.to_string())?.ok_or_else(|| format!("{}: no checkpoint", path.display()))?;
-    let used = if src == Source::Current { path.to_path_buf() } else { prev };
-    let identity = identity_of(&ck.header, &used)?;
-    let clock = SavedClock::of(&ck.header).map_err(|e| format!("{}: {e}", used.display()))?;
-    Ok(Some(Opened { ck, legacy: None, identity, clock, path: used }))
+    opened(ck, if src == Source::Current { path.to_path_buf() } else { prev }).map(Some)
 }
 
-/// [`open`] on the previous file only.
-fn open_prev(path: &Path, prev: &Path, rf: Option<&RunFile>) -> Result<Option<Opened>, String> {
+/// The first eight bytes of a file (zeros where it has fewer).
+fn magic_of(file: &Path) -> Result<[u8; 8], String> {
+    use std::io::Read;
     let mut head = [0u8; 8];
-    {
-        use std::io::Read;
-        let mut f = std::fs::File::open(prev).map_err(|e| format!("{}: {e}", prev.display()))?;
-        let _ = f.read(&mut head).map_err(|e| format!("{}: {e}", prev.display()))?;
+    std::fs::File::open(file).and_then(|mut f| f.read(&mut head)).map_err(|e| format!("{}: {e}", file.display()))?;
+    Ok(head)
+}
+
+/// The checkpoint in `file` if it begins as one of the 0.9 formats.
+fn open_legacy(file: &Path, magic: &[u8; 8], rf: Option<&RunFile>) -> Result<Option<Opened>, String> {
+    if magic == checkpoint::MAGIC || legacy::detect(magic).is_none() {
+        return Ok(None);
     }
-    if &head != checkpoint::MAGIC && legacy::detect(&head).is_some() {
-        let l = legacy::read_file(prev, rf).map_err(|e| e.to_string())?;
-        let clock = SavedClock::of(&l.checkpoint.header).map_err(|e| format!("{}: {e}", prev.display()))?;
-        let _ = path;
-        return Ok(Some(Opened { legacy: Some(l.format), identity: SavedIdentity::V1(l.identity_v1), ck: l.checkpoint, clock, path: prev.to_path_buf() }));
-    }
-    let ck = checkpoint::read(prev, &|_| true).map_err(|e| e.to_string())?;
-    let identity = identity_of(&ck.header, prev)?;
-    let clock = SavedClock::of(&ck.header).map_err(|e| format!("{}: {e}", prev.display()))?;
-    Ok(Some(Opened { ck, legacy: None, identity, clock, path: prev.to_path_buf() }))
+    let l = legacy::read_file(file, rf).map_err(|e| e.to_string())?;
+    let clock = SavedClock::of(&l.checkpoint.header).map_err(|e| format!("{}: {e}", file.display()))?;
+    Ok(Some(Opened { ck: l.checkpoint, legacy: Some(l.format), identity: SavedIdentity::V1(l.identity_v1), clock, path: file.to_path_buf() }))
+}
+
+fn opened(ck: Checkpoint, path: PathBuf) -> Result<Opened, String> {
+    let identity = identity_of(&ck.header, &path)?;
+    let clock = SavedClock::of(&ck.header).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(Opened { ck, legacy: None, identity, clock, path })
 }
 
 fn get<'v>(attrs: &[(&str, &'v str)], k: &str) -> &'v str {
@@ -264,6 +257,25 @@ pub fn peek_identity(path: &Path) -> Option<SavedIdentity> {
 }
 
 fn identity_in(file: &Path) -> Option<SavedIdentity> {
+    match head_in(file)? {
+        Head::Container(header) => identity_of(&header, file).ok(),
+        Head::Legacy(text) => Some(SavedIdentity::V1(text)),
+    }
+}
+
+/// The header of the checkpoint at `path` (or its `.prev`) in the current container, as [`peek_identity`] finds it.
+pub fn peek_header(path: &Path) -> Option<toml::Table> {
+    let header = |p: &Path| if let Some(Head::Container(h)) = head_in(p) { Some(h) } else { None };
+    header(path).or_else(|| header(&checkpoint::prev_path(path)))
+}
+
+/// What stands before the sections of a checkpoint: the container's header, or a 0.9 runner format's identity text.
+enum Head {
+    Container(toml::Table),
+    Legacy(String),
+}
+
+fn head_in(file: &Path) -> Option<Head> {
     use std::io::Read;
     let mut f = std::fs::File::open(file).ok()?;
     let size = f.metadata().ok()?.len();
@@ -282,12 +294,11 @@ fn identity_in(file: &Path) -> Option<SavedIdentity> {
     };
     if &head == checkpoint::MAGIC {
         // u32 container version, u64 length, the TOML header
-        let header: toml::Table = text(4)?.parse().ok()?;
-        return identity_of(&header, file).ok();
+        return Some(Head::Container(text(4)?.parse().ok()?));
     }
     match legacy::detect(&head) {
         Some(Format::SimulationV3) | None => None,
-        Some(_) => text(0).map(SavedIdentity::V1),
+        Some(_) => text(0).map(Head::Legacy),
     }
 }
 

@@ -124,8 +124,9 @@ All notable changes are recorded here. The format follows
 - **Every key of a run file is described in one table,** with its type, unit, default and range. The reader of all three kinds of run (`z4c` and its relatives, `gh`, `sgb`), the suggestions for misspelt keys, `roemer extensions`
   and the guide's new page [Every key of a run file](docs/guide/src/run-file-keys.md) use it.
   - *Messages:* a refused value is answered in one form: the table and the key, the value given and the values allowed.
-  - *Refused now:* numbers that are not finite (`nan`, `inf`) for any key, except `r_out` of `constraints` and `max_separation` of `horizon`, which may be `inf`; `[gauge] initial = ""`; `"8/3"` with blanks around it. The keys of
-    `cce_worldtube` are checked when the file is read, no longer at the start of the run.
+  - *Refused now:* numbers that are not finite (`nan`, `inf`) for any key, except `r_out` of `constraints` and `max_separation` of `horizon`, which may be `inf`; `[gauge] initial = ""`, which was read as if the key were not given;
+    `dissipation_shift_weight = "8/3"` with blanks around the fraction; and, when the file is read instead of at the start of the run, a `cce_worldtube` without `radius`, with a radius of 0 or less, or with `l_max` below 4.
+  - *Format 2:* a key without effect gets one note instead of two.
   - *What stays the same:* the settings read from every run file that is accepted, and its checkpoints.
   - *Extensions:* a `KeySpec` can say more of its key: `required`, a default, a unit, the range (`above`, `from`, `below`, `to`), the `words` a text may be and the `keys` of a nested table. The program checks them before the entry's
     build function is called.

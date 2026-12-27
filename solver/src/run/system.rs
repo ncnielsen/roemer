@@ -33,6 +33,11 @@ impl SystemKind {
             SystemKind::Ext(n) => format!("ext:{n}"),
         }
     }
+
+    /// Whether roemer 0.9 wrote checkpoints of this system, in formats of its own ([`crate::run::checkpoint::legacy`]).
+    pub(crate) fn ran_in_0_9(&self) -> bool {
+        matches!(self, SystemKind::VacuumTree | SystemKind::PointStar | SystemKind::FluidTree | SystemKind::SingleGrid)
+    }
 }
 
 /// What an observer or a controller needs copied back from the GPU (nothing on the processor).
@@ -202,6 +207,8 @@ pub trait System {
     fn save(&mut self) -> Result<Vec<Section>, String>;
     /// Take the state over from a checkpoint (its own system's sections).
     fn restore(&mut self, ck: &Checkpoint, mode: Restore) -> crate::Result<()>;
+    /// After [`Self::restore`] of the run's own checkpoint: the next step is `s`, at time `t` (for a system that keeps them itself).
+    fn goes_on_at(&mut self, _s: usize, _t: f64) {}
     fn view(&self) -> SystemView<'_>;
     /// One step from `env.t` (and what belongs to it: notes in the output and the log).
     fn step(&mut self, env: &mut Env) -> Result<(), StepFailure>;

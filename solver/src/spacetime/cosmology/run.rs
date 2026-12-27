@@ -471,6 +471,9 @@ impl System for CosmoSystem {
     fn restore(&mut self, ck: &Checkpoint, _mode: Restore) -> crate::Result<()> {
         Ok(state::restore(&mut self.ev, &saved(), ck)?)
     }
+    fn goes_on_at(&mut self, s: usize, _t: f64) {
+        self.set_step(s);
+    }
     fn view(&self) -> SystemView<'_> {
         SystemView::Cosmology(self)
     }
@@ -609,24 +612,17 @@ pub fn build_gw_spectrum(a: &ObserverArgs) -> crate::Result<BuiltObserver> {
 /// Run a cosmological run file (from [`crate::run::runner::run_with`]) through the run loop: writes `out_dir/<name>.h5`,
 /// checkpoints in `out_dir/checkpoints/` (resumed from when present, removed at the end).
 pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opts: &crate::run::runner::RunOptions, log: &mut dyn FnMut(&str)) -> crate::Result<()> {
-    use crate::run::resume;
-    use crate::run::{CkSpec, Clock, DriveSpec};
+    use crate::run::begin::{self, Begin, Files};
+    use crate::run::Clock;
     let reg = opts.pieces();
     reg.check_pieces(rf)?;
     if opts.branch_from.is_some() {
         return Err("roemer run --from: branching is not available for cosmological runs; start a new run from the run file".into());
     }
     let mut sys = CosmoSystem::new(rf)?;
-    std::fs::create_dir_all(out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
-    let path = out_dir.join(format!("{name}.h5"));
-    let ck_dir = out_dir.join("checkpoints");
-    std::fs::create_dir_all(&ck_dir).map_err(|e| format!("{}: {e}", ck_dir.display()))?;
-    let ck_path = ck_dir.join(format!("{name}.ckpt"));
+    let files = Files::in_folder(out_dir, name)?;
     let identity = crate::run::checkpoint::identity::Identity::of(rf)?;
-    let mut out = crate::run::output::RunOutput::new();
-    for (k, v) in attrs {
-        out.set_attr(k, v);
-    }
+    let mut out = begin::output_with(attrs);
     // the observers: the registry's (flrw, gw_spectrum) and the built-in constraints, measured here
     let names = crate::run::observer::series_names(&rf.observe);
     let ext = reg.ext_observers(rf, SystemKind::Cosmology, name, out_dir, None)?;
@@ -653,33 +649,10 @@ pub fn run(rf: &RunFile, name: &str, out_dir: &Path, attrs: &[(&str, &str)], opt
     let mut env = Env::new(name, Some(out_dir.to_path_buf()), clock, log);
     env.out = out;
     let mut ctrls: Vec<Box<dyn crate::run::Controller<CosmoSystem>>> = Vec::new();
-    let mut lineage = resume::started(attrs);
-    if let Some(op) = resume::open(&ck_path, Some(rf), false, env.logger())? {
-        op.check_system(SystemKind::Cosmology)?;
-        resume::check_resume(&op, rf, &identity)?;
-        resume::restore_all(&op, &mut sys, &mut slots, &mut ctrls, &mut env, Restore::Resume)?;
-        let first = op.clock.step;
-        if first > steps {
-            return Err(format!("{}: step {first} is beyond the run's {steps} steps", ck_path.display()).into());
-        }
-        sys.set_step(first);
-        env.out = op.output()?;
-        let t = sys.taus[first];
-        crate::run::note_resume(&mut env.out, attrs, t);
-        env.log(&format!("{name}: resuming at step {first} (τ = {t})"));
-        env.clock.first = first;
-        lineage = resume::resumed(&op, attrs, t);
-    }
     if rf.device.is_gpu() {
         opts.gpu()?;
         sys.make_gpu = opts.backend.clone().map(|b| (b, rf.clone()));
     }
-    let spec = DriveSpec {
-        checkpoint: Some(CkSpec { path: ck_path, minutes: opts.checkpoint_minutes, header: resume::run_file_header(SystemKind::Cosmology, &identity, None, lineage, attrs), keep_last: rf.evolution.keep_last_checkpoint }),
-        stop_after: opts.stop_after_steps,
-        output: Some(path),
-        t_end,
-    };
-    crate::run::drive::launch(&mut sys, &mut slots, &mut ctrls, &mut env, &spec)?;
+    Begin::of_file(rf, &identity, files, attrs, opts, &[]).run(&mut sys, &mut slots, &mut ctrls, &mut env)?;
     Ok(())
 }
