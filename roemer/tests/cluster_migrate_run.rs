@@ -10,7 +10,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-const RUN_FILE: &str = r#"format = 3
+const RUN_FILE: &str = r#"format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 17
@@ -18,12 +20,15 @@ levels = 2
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.05, 0.05, 0.05]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 3.0
+[evolution.damping]
+kappa1 = 0.02
 [checkpoint]
 keep_last = true
 [[observe]]

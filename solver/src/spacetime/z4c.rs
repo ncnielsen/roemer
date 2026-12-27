@@ -390,9 +390,6 @@ impl Gauge {
 /// Parameters of the Einstein evolution: formulation, constraint damping, gauge, and the shift-weighted dissipation.
 /// The default: Z4c, κ₁ = 0.02, κ₂ = 0, the moving-puncture gauge, no weights of the dissipation, the algebraic
 /// constraints not imposed.
-///
-/// `Debug` prints these fields; the checkpoint identities print the gauge with five booleans, from
-/// hand-written printers ([`crate::run::checkpoint::identity_v1`], [`crate::run::checkpoint::identity`]).
 #[derive(Clone, Copy, PartialEq, Default)]
 pub struct Z4cParams {
     /// Z4c (default), CCZ4, Z4cc or BSSN.

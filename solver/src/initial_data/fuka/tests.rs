@@ -47,11 +47,12 @@ fn two_stars(eos: &Eos, k: f64) -> [MovingStar; 2] {
     [MovingStar { tov: tov(), position: [-9.0, 0.0, 0.0], velocity: [0.0, 0.3, 0.0] }, MovingStar { tov: tov(), position: [9.0, 0.0, 0.0], velocity: [0.0, -0.3, 0.0] }]
 }
 
-const GRID: &str = "format = 2\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\nchains_from = 1\nchain_points = 21\n";
-const GRID1: &str = "format = 2\n[grid]\nspacing = 1.0\npoints = 41\n";
+const GRID: &str = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[fluid.atmosphere]\nrho_atm = 1e-10\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = 21\n[gauge]\neta = 2.0\n[evolution.damping]\nkappa1 = 0.02\n";
+const GRID1: &str = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[fluid.atmosphere]\nrho_atm = 1e-10\n[grid]\nspacing = 1.0\npoints = 41\n[gauge]\neta = 2.0\n[evolution.damping]\nkappa1 = 0.02\n";
 const REST: &str = "[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.25\n[[observe]]\nkind = \"track\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\n";
 const REST1: &str = "[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\n";
-const SLY: &str = "[fluid]\neos = \"sly\"\ngamma_th = 1.8\n";
+const SLY: &str = "[fluid.eos]\nkind = \"piecewise\"\nname = \"sly\"\ngamma_th = 1.8\n";
+const GAS: &str = "[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n";
 
 /// A `kind = "fuka"` run file: `grid`, the values file, `id` more `[initial_data]` keys, `fluid` (a `[fluid]` table
 /// or nothing) and `rest`.
@@ -187,7 +188,7 @@ fn reads_a_synthetic_fuka_binary() {
     crate::initial_data::lorene::RawValues::synthetic_tov(&pp, &tov).unwrap().write(&values).unwrap();
     assert!(LoreneData::load(&spec).unwrap_err().contains("use kind = \"lorene\""));
     raw.write(&values).unwrap();
-    let lorene = crate::run::runfile::parse(&format!("{GRID}[initial_data]\nkind = \"lorene\"\nfile = \"{}\"\n[[initial_data.star_centre]]\nposition = [-9.0, 0.0, 0.0]\n[[initial_data.star_centre]]\nposition = [9.0, 0.0, 0.0]\n{REST}", values.display())).unwrap();
+    let lorene = crate::run::runfile::parse(&format!("{GRID}[initial_data]\nkind = \"lorene\"\nfile = \"{}\"\n[[initial_data.star_centre]]\nposition = [-9.0, 0.0, 0.0]\n[[initial_data.star_centre]]\nposition = [9.0, 0.0, 0.0]\n[fluid.eos]\nkind = \"from_data\"\n{REST}", values.display())).unwrap();
     let InitialDataSpec::Lorene(lspec) = &lorene.initial_data else { panic!() };
     assert!(LoreneData::load(lspec).unwrap_err().contains("use kind = \"fuka\""));
     std::fs::remove_dir_all(&dir).ok();
@@ -264,75 +265,60 @@ fn fuka_origin_follows_the_exporter_version() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-/// The run file's keys for `kind = "fuka"`: a registry entry with a build function (its table kept, `[fluid] eos`
-/// and `gamma_th` copied into it); an equation of state is required (a piecewise polytrope in `[fluid]`, or a Γ-law),
-/// `gamma` is refused beside `[fluid] eos`, the tolerance and the gauge are checked, and a LORENE spec prints as
-/// before.
+/// The run file's keys for `kind = "fuka"`: a registry entry with a build function, whose table is kept with the atmosphere's
+/// density, `[fluid.eos]` and the choice of the gauge; the equation of state is the evolution's own (not the data's), the tolerance
+/// and the gauge are checked.
 #[test]
 fn fuka_run_file_keys() {
-    let base = "format = 2\n[grid]\nspacing = 1.0\npoints = 41\n[evolution]\nt_end = 1.0\n[initial_data]\nkind = \"fuka\"\nfile = \"x.values\"\n";
-    assert!(crate::run::runfile::parse(base).unwrap_err().contains("needs the evolution's equation of state"));
-    let rf = crate::run::runfile::parse(&format!("{base}gamma = 2.0\n")).unwrap();
+    use crate::run::runfile::parse;
+    let gas = format!("{GRID1}{GAS}[evolution]\nt_end = 1.0\n[initial_data]\nkind = \"fuka\"\nfile = \"x.values\"\n");
+    let sly = gas.replace(GAS, SLY);
+    let refused = |text: &str, says: &str| {
+        let e = parse(text).unwrap_err();
+        assert!(e.contains(says), "{says}: {e}");
+    };
+    refused(&gas.replace(GAS, "[fluid.eos]\nkind = \"from_data\"\n"), "give the evolution's equation of state");
+    let rf = parse(&gas).unwrap();
     let InitialDataSpec::Other { kind, table } = &rf.initial_data else { panic!("{:?}", rf.initial_data) };
     assert_eq!(kind, "fuka");
     assert_eq!(table.get("file").and_then(|v| v.as_str()), Some("x.values"));
     let s = rf.initial_data.imported().unwrap();
     assert_eq!(s.fuka, Some(crate::run::runfile::FukaSpec { eos: None, gamma: 2.0, eos_tolerance: 0.01 }));
+    assert!(s.gauge_from_data && s.rho_atm == 1e-10);
     assert!(rf.initial_data.is_star() && rf.initial_data.is_fuka() && !crate::run::runner::refined_fluid_run(&rf));
     assert_eq!(crate::run::registry::Registry::system_of(&rf), crate::run::SystemKind::PointStar);
-    // the piecewise polytrope of [fluid], kept with the data's table
-    let rf = crate::run::runfile::parse(&format!("{base}eos_tolerance = 0.02\ninitial_gauge = \"standard\"\n[fluid]\neos = \"sly\"\ngamma_th = 1.8\n")).unwrap();
-    let InitialDataSpec::Other { table, .. } = &rf.initial_data else { panic!() };
-    assert!(table.get("eos").and_then(|v| v.as_str()) == Some("sly") && table.get("gamma_th").and_then(|v| v.as_float()) == Some(1.8), "{table:?}");
+    // a piecewise polytrope, another tolerance, gauge and atmosphere
+    let rf = parse(&(sly.replace("[gauge]\n", "[gauge]\ninitial = \"one\"\n").replace("rho_atm = 1e-10", "rho_atm = 1e-11") + "eos_tolerance = 0.02\n")).unwrap();
     let s = rf.initial_data.imported().unwrap();
     let f = s.fuka.as_ref().unwrap();
-    assert!(f.eos.as_ref().unwrap().name == "sly" && f.eos.as_ref().unwrap().gamma_th == 1.8 && f.eos_tolerance == 0.02 && !s.gauge_from_data);
-    // explicit pieces
-    let rf = crate::run::runfile::parse(&format!("{base}[fluid.eos]\nkind = \"piecewise\"\nk0 = 100.0\ngammas = [2.0]\n")).unwrap();
-    assert_eq!(rf.initial_data.imported().unwrap().fuka.unwrap().eos.unwrap().gammas, vec![2.0]);
-    assert!(crate::run::runfile::parse(&format!("{base}gamma = 2.0\n[fluid]\neos = \"sly\"\n")).unwrap_err().contains("gamma describes the single polytrope: leave it out"));
-    assert!(crate::run::runfile::parse(&format!("{base}eos = \"sly\"\n")).unwrap_err().contains("unknown key 'eos'"));
-    assert!(crate::run::runfile::parse(&format!("{base}gamma = 2.0\neos_tolerance = 2.0\n")).unwrap_err().contains("eos_tolerance"));
-    assert!(crate::run::runfile::parse(&format!("{base}gamma = 4.0\n")).unwrap_err().contains("gamma = 4.0: use a number > 1 and < 3"));
-    assert!(crate::run::runfile::parse(&format!("{base}gamma = 2.0\ninitial_gauge = \"lorene\"\n")).unwrap_err().contains("unknown key 'initial_gauge'"));
-    // format 3: [gauge] initial and [fluid.atmosphere] rho_atm go into the kept table under their format-2 names, as
-    // the file gives them (so that a format-2 file and its upgrade have the same identity)
-    let v3 = base.replace("format = 2", "format = 3");
-    let rf = crate::run::runfile::parse(&format!("{v3}gamma = 2.0\n[gauge]\ninitial = \"one\"\n[fluid.atmosphere]\nrho_atm = 1e-11\n")).unwrap();
-    let InitialDataSpec::Other { table, .. } = &rf.initial_data else { panic!() };
-    assert!(table.get("initial_gauge").and_then(|v| v.as_str()) == Some("standard") && table.get("rho_atm").and_then(|v| v.as_float()) == Some(1e-11), "{table:?}");
-    let s = rf.initial_data.imported().unwrap();
+    assert!(f.eos.as_ref().unwrap().name == "sly" && f.eos.as_ref().unwrap().gamma_th == 1.8 && f.eos_tolerance == 0.02);
     assert!(!s.gauge_from_data && s.rho_atm == 1e-11);
-    let rf = crate::run::runfile::parse(&format!("{v3}gamma = 2.0\n")).unwrap();
-    let InitialDataSpec::Other { table, .. } = &rf.initial_data else { panic!() };
-    assert!(!table.contains_key("initial_gauge") && !table.contains_key("rho_atm") && rf.initial_data.imported().unwrap().gauge_from_data);
-    assert!(crate::run::runfile::parse(&format!("{v3}gamma = 2.0\nrho_atm = 1e-11\n")).unwrap_err().contains("format 3 has it as [fluid.atmosphere] rho_atm"));
-    assert!(crate::run::runfile::parse(&base.replace("file = \"x.values\"\n", "gamma = 2.0\n")).unwrap_err().contains("file is required"));
+    // explicit pieces
+    let rf = parse(&sly.replace("name = \"sly\"", "k0 = 100.0\ngammas = [2.0]")).unwrap();
+    assert_eq!(rf.initial_data.imported().unwrap().fuka.unwrap().eos.unwrap().gammas, vec![2.0]);
+    refused(&sly.replace("name = \"sly\"", "name = \"sly\"\ngamma = 2.0"), "gamma");
+    refused(&format!("{gas}eos = \"sly\"\n"), "unknown key 'eos'");
+    refused(&format!("{gas}eos_tolerance = 2.0\n"), "eos_tolerance");
+    refused(&gas.replace("gamma = 2.0", "gamma = 4.0"), "gamma = 4");
+    refused(&gas.replace("[gauge]\n", "[gauge]\ninitial = \"lorene\"\n"), "[gauge] initial");
+    refused(&gas.replace("file = \"x.values\"\n", ""), "file is required");
     // boxes that follow the stars need their centres
-    let e = crate::run::runfile::parse(&format!("{}gamma = 2.0\n", base.replace("points = 41\n", "points = 41\nlevels = 2\nfollow = 1\n"))).unwrap_err();
-    assert!(e.contains("fuka-export --centres"), "{e}");
+    refused(&gas.replace("points = 41\n", "points = 41\nlevels = 2\n[grid.follow]\nbody = 1\n"), "fuka-export --centres");
     // two levels: the refined fluid
-    let rf = crate::run::runfile::parse(&format!("{}gamma = 2.0\n", base.replace("points = 41\n", "points = 41\nlevels = 2\n"))).unwrap();
+    let rf = parse(&gas.replace("points = 41\n", "points = 41\nlevels = 2\n")).unwrap();
     assert!(crate::run::runner::refined_fluid_run(&rf));
     // the registry lists the kind; misspelt, it is suggested
     assert!(crate::run::registry::Registry::builtin().initial_data_kinds().contains(&"fuka"));
-    assert!(crate::run::runfile::parse(&base.replace("\"fuka\"", "\"fuk\"")).unwrap_err().contains("did you mean 'fuka'?"));
-    // LORENE's spec prints as before
-    let l = crate::run::runfile::parse(&base.replace("\"fuka\"", "\"lorene\"")).unwrap();
-    assert_eq!(format!("{:?}", l.initial_data), "Lorene(LoreneSpec { file: \"x.values\", rho_atm: 1e-10, gauge_from_data: true, star_centres: [] })");
+    refused(&gas.replace("\"fuka\"", "\"fuk\""), "did you mean 'fuka'?");
 }
 
 /// The branch tip's numerics where the run files' defaults have changed since: a failed recovery reset to the
 /// atmosphere (`failed_recovery = "keep_density"` is the default since 0.10, also with a table) and the minmod
 /// prolongation of the refined fluid (`[fluid] prolongation = "mc"` is the default since 0.10). `text` must have
-/// `[evolution]` once; a `[fluid]` table, if it has one, takes the prolongation.
+/// `[evolution]` and `rho_atm` once.
 fn tip_numerics(text: &str) -> String {
-    let atm = "[fluid.atmosphere]\nfailed_recovery = \"atmosphere\"\n[evolution]\n";
-    if text.contains("[fluid]\n") {
-        text.replacen("[fluid]\n", "[fluid]\nprolongation = \"minmod\"\n", 1).replacen("[evolution]\n", atm, 1)
-    } else {
-        text.replacen("[evolution]\n", &format!("[fluid]\nprolongation = \"minmod\"\n{atm}"), 1)
-    }
+    let text = text.replacen("rho_atm = 1e-10\n", "rho_atm = 1e-10\nfailed_recovery = \"atmosphere\"\n", 1);
+    if text.contains("levels = 2\n") { text.replacen("[evolution]\n", "[fluid]\nprolongation = \"minmod\"\n[evolution]\n", 1) } else { text }
 }
 
 /// Test rule 9: the runs of the branch's import with the piecewise polytrope (chains on two levels, tracked) and the
@@ -344,8 +330,8 @@ fn branch_tip_digests() {
     // (tag, grid, [initial_data] keys, [fluid], EOS, K, series, the rest)
     type Case<'a> = (&'a str, &'a str, &'a str, &'a str, Eos, f64, &'a [&'a str], &'a str);
     let cases: [Case; 3] = [
-        ("gamma_chains", GRID, "gamma = 2.0\n", "", gl, 100.0, &["fluid", "track", "constraints"], REST),
-        ("gamma_one_level", GRID1, "gamma = 2.0\n", "", gl, 100.0, &["fluid", "constraints"], REST1),
+        ("gamma_chains", GRID, "", GAS, gl, 100.0, &["fluid", "track", "constraints"], REST),
+        ("gamma_one_level", GRID1, "", GAS, gl, 100.0, &["fluid", "constraints"], REST1),
         ("sly_chains", GRID, "", SLY, sly(), 0.0, &["fluid", "track", "constraints"], REST),
     ];
     for (tag, grid, id, fluid, eos, k, series, rest) in cases {
@@ -386,12 +372,13 @@ fn a_fuka_run_equals_superposed_stars() {
     assert!(d.as_any().unwrap().downcast_ref::<FukaImport>().is_some());
     let desc = crate::run::runner::describe(&rf);
     assert!(desc.contains("FUKA binary neutron star") && desc.contains("Cold_PWPoly") && desc.contains("one box of 21³ per star"), "{desc}");
-    // the identity's inputs: the values file with its hash, no polytrope
+    // the identity's inputs: the values file with its hash
     let id = crate::run::checkpoint::identity::Identity::of(&rf).unwrap();
-    assert!(id.inputs.len() == 1 && id.inputs[0].path == values.display().to_string() && id.inputs[0].lorene_gamma_k.is_none());
-    assert!(id.state.contains("kind = \"fuka\"") && id.state.contains("\"eos\" = \"sly\""), "{}", id.state);
+    assert!(id.inputs.len() == 1 && id.inputs[0].path == values.display().to_string());
+    let has = |line: &str| id.text().lines().any(|l| l == line);
+    assert!(has("[initial_data] kind = \"fuka\"") && has("[fluid.eos] name = \"sly\""), "{}", id.text());
     let st = format!(
-        "{GRID}[initial_data]\nkind = \"stars\"\nrho_atm = 1e-10\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.3, 0.0]\n{SLY}{REST}"
+        "{GRID}[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.3, 0.0]\n{SLY}{REST}"
     );
     let (a, b, c) = (dir.join("fuka"), dir.join("stars"), dir.join("resumed"));
     crate::run::runner::run(&rf, "bns", &a, &[], |_| {}).unwrap();
@@ -451,7 +438,7 @@ fn table_dir(tag: &str) -> (std::path::PathBuf, std::path::PathBuf) {
 const TABLE_REST: &str = "[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.25\n[[observe]]\nkind = \"track\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\n";
 
 fn table_fluid(table: &Path) -> String {
-    format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.001\n", table.display())
+    format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature_mev = 0.001\natm_temperature_mev = 0.001\n", table.display())
 }
 
 fn table_eos_of(rf: &crate::run::runfile::RunFile) -> Eos {
@@ -559,13 +546,13 @@ fn grhayl_lookup_data_pass_the_check_at_a_kink() {
 #[test]
 fn fuka_run_file_keys_with_a_table() {
     let (dir, table) = table_dir("keys-table");
-    let one = "format = 2\n[grid]\nspacing = 1.0\npoints = 41\n";
+    let one = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[fluid.atmosphere]\nrho_atm = 1e-10\n[grid]\nspacing = 1.0\npoints = 41\n[gauge]\neta = 2.0\n[evolution.damping]\nkappa1 = 0.02\n";
     let tab = fuka_file(one, &dir.join("x.values"), "", &table_fluid(&table), TABLE_REST);
     let rf = crate::run::runfile::parse(&tab).unwrap();
     assert!(crate::run::runner::refined_fluid_run(&rf));
-    assert!(crate::run::runfile::parse(&tab.replace("kind = \"fuka\"\n", "kind = \"fuka\"\ngamma = 2.0\n")).unwrap_err().contains("gamma"));
+    assert!(crate::run::runfile::parse(&tab.replace("kind = \"tabulated\"\n", "kind = \"tabulated\"\ngamma = 2.0\n")).unwrap_err().contains("gamma"));
     std::fs::write(dir.join("x.values"), b"").unwrap();
-    let inputs = crate::run::checkpoint::identity::inputs(&rf).unwrap();
+    let inputs = crate::run::checkpoint::identity::Identity::of(&rf).unwrap().inputs;
     assert!(inputs.iter().any(|i| i.path.ends_with("synthetic.h5")), "{:?}", inputs.iter().map(|i| &i.path).collect::<Vec<_>>());
     std::fs::remove_dir_all(&dir).ok();
 }
@@ -588,7 +575,7 @@ fn a_fuka_run_equals_superposed_table_stars() {
     let mid = (10 * 20 + 10) * 20 + 10;
     assert!((f1.ye[mid] - t.table.cold_ye(f1.q[mid][0])).abs() < 1e-14, "Ye {} vs {}", f1.ye[mid], t.table.cold_ye(f1.q[mid][0]));
     let st = format!(
-        "{GRID}[initial_data]\nkind = \"stars\"\nrho_atm = 1e-10\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.3, 0.0]\n{}{TABLE_REST}",
+        "{GRID}[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.3, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.3, 0.0]\n{}{TABLE_REST}",
         table_fluid(&table)
     );
     let (a, b) = (dir.join("fuka"), dir.join("stars"));
@@ -632,10 +619,10 @@ const M1_REST: &str = "[neutrinos]\nscheme = \"m1\"\nclosure = \"minerbo\"\n[evo
 /// The paper's atmosphere (Wen et al. 2026, eqs. 4 and 6) on the test's grid: ρ_atm (r0/r)^6 beyond r0 = 4, never
 /// below the table's lowest density (reached at r ≈ 18.6), T_atm = 0.01 MeV (r0/r)^1.5, never below the table's
 /// lowest temperature 10⁻³ MeV (reached at the same radius).
-const FRONTIER_ATM: &str = "[fluid.atmosphere]\nprofile = { r0 = 4.0, power = 6.0 }\nrho_floor = \"table\"\ntemperature_power = 1.5\n";
+const FRONTIER_ATM: &str = "rho_atm = 1e-10\nprofile = { r0 = 4.0, power = 6.0 }\nrho_floor = \"table\"\ntemperature_power = 1.5\n";
 
 fn m1_fluid(table: &Path, atm_temperature: f64) -> String {
-    format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = {atm_temperature}\n", table.display())
+    format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature_mev = 0.001\natm_temperature_mev = {atm_temperature}\n", table.display())
 }
 
 /// `[neutrinos]` (M1, and leakage) with FUKA data and a table (the frontier reproduction's combination, refused before):
@@ -710,7 +697,7 @@ fn the_atmosphere_bounded_by_the_table() {
     let (dir, table) = m1_table_dir("atm");
     let values = dir.join("bns.values");
     let base = fuka_file(GRID, &values, "", &m1_fluid(&table, 0.01), M1_REST);
-    let text = format!("{base}{FRONTIER_ATM}");
+    let text = base.replace("rho_atm = 1e-10\n", FRONTIER_ATM);
     let rf = crate::run::runfile::parse(&text).unwrap();
     let eos = table_eos_of(&rf);
     let Eos::Tabulated(t) = eos else { unreachable!() };
@@ -720,10 +707,12 @@ fn the_atmosphere_bounded_by_the_table() {
     let stars = two_stars(&eos, 0.0);
     write_values(&rf, &dir, &values, &stars, &eos, "grhayl_eos_tabulated");
     let id = crate::run::checkpoint::identity::Identity::of(&rf).unwrap();
-    assert!(id.numerics.contains("rho_floor = ") && id.numerics.contains("temperature_power = 1.5"), "{}", id.numerics);
+    let given = |id: &crate::run::checkpoint::identity::Identity, key: &str| id.settings.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone());
+    let keys = ["[fluid.atmosphere] rho_floor", "[fluid.atmosphere] temperature_power"];
+    assert_eq!(keys.map(|k| given(&id, k)), [Some("\"table\"".into()), Some("1.5".into())]);
     let plain = crate::run::runfile::parse(&base).unwrap();
     let id0 = crate::run::checkpoint::identity::Identity::of(&plain).unwrap();
-    assert!(!id0.numerics.contains("rho_floor") && !format!("{:?}", plain.evolution.atmosphere).contains("rho_floor"));
+    assert_eq!(keys.map(|k| given(&id0, k)), [None, None]);
     for (bad, want) in [
         (text.replace("profile = { r0 = 4.0, power = 6.0 }\n", ""), "needs profile"),
         (text.replace("temperature_power = 1.5", "temperature_power = 0.0"), "temperature_power = 0.0: use a number > 0"),
@@ -740,7 +729,7 @@ fn the_atmosphere_bounded_by_the_table() {
         let e = crate::run::runfile::parse(&bad).unwrap_err();
         assert!(e.contains(want), "{want}: {e}");
     }
-    let sly = format!("{}{FRONTIER_ATM}", fuka_file(GRID, &values, "", SLY, REST));
+    let sly = fuka_file(GRID, &values, "", SLY, REST).replace("rho_atm = 1e-10\n", FRONTIER_ATM);
     assert!(crate::run::runfile::parse(&sly).unwrap_err().contains("needs a tabulated equation of state"));
     assert!(crate::run::runfile::parse(&sly.replace("temperature_power = 1.5\n", "")).unwrap_err().contains("needs a tabulated equation of state"));
     assert!(crate::run::runfile::parse(&sly.replace("rho_floor = \"table\"\n", "")).unwrap_err().contains("temperature_power applies to a tabulated"));

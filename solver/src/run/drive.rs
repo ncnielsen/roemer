@@ -496,7 +496,7 @@ mod tests {
     #[test]
     fn an_end_before_the_start_is_refused() {
         use crate::run::runner::{run_with, RunOptions};
-        let file = |t_end: f64| crate::run::runfile::parse(&format!("format = 3\n[grid]\nspacing = 0.5\npoints = 13\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = {t_end}\n")).unwrap();
+        let file = |t_end: f64| crate::run::runfile::parse(&format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 13\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = {t_end}\n[evolution.damping]\nkappa1 = 0.02\n")).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_end_{}", std::process::id()));
         run_with(&file(1.0), "flat", &dir.join("a"), &[], &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(Some(4)), |_| {}).unwrap();
         let from = RunOptions::default().branch_from(Some(dir.join("a/checkpoints/flat.ckpt")));

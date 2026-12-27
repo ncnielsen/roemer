@@ -9,7 +9,7 @@
 mod golden;
 
 use golden::*;
-use numerical_relativity::run::runfile::{parse, upgrade::upgrade_2_to_3};
+use numerical_relativity::run::runfile::parse;
 use numerical_relativity::mesh::refinement_tree::{FollowTarget, RefinedTree};
 use numerical_relativity::run::runfile::RunFile;
 use numerical_relativity::run::runner::{run_with, Backend, RefinedFluidStepper, RefinedStepper, StarStepper};
@@ -23,8 +23,7 @@ fn the_case(name: &str) -> Case {
 
 /// Case `c` with this `[device]` table.
 fn text_on(c: &Case, device: &str) -> String {
-    let text = if c.text.starts_with("format = 3\n") { c.text.clone() } else { upgrade_2_to_3(&c.text).unwrap().text };
-    format!("{text}\n[device]\n{device}\n")
+    format!("{}\n[device]\n{device}\n", c.text)
 }
 
 /// Run case `name` in `out` with this `[device]` table (its boxes in blocks of about 8 points, so that these small ones are
@@ -419,8 +418,8 @@ fn time_histories_only_for_checkpoints() {
 fn layout_b_fits_in_40_gb() {
     use numerical_relativity::run::registry::Registry;
     use numerical_relativity_gpu::multi::{memory, run::plan};
-    let hole = |x: f64| format!("[[initial_data.puncture]]\nmass = 0.5\nposition = [{x}, 0.0, 0.0]\n");
-    let rf = parse(&format!("format = 3\n[grid]\nspacing = 1.0\npoints = 161\nlevels = 9\n[grid.chains]\nfrom = 4\npoints = 89\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 1.0\n", hole(-3.257), hole(3.257))).unwrap();
+    let hole = |x: f64| format!("[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [{x}, 0.0, 0.0]\n");
+    let rf = parse(&format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 1.0\npoints = 161\nlevels = 9\n[grid.chains]\nfirst_level = 5\npoints = 89\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n", hole(-3.257), hole(3.257))).unwrap();
     let mut layouts = Registry::builtin().box_layouts(&rf).unwrap();
     // the plan's own merged boxes: 193 points
     let mut planned = layouts[1].1.clone();
@@ -441,21 +440,28 @@ fn layout_b_fits_in_40_gb() {
 /// GR28's boson-star file and GR31's Proca-star file (two levels of 21 points), and a boosted boson star whose chain boxes
 /// follow it.
 const BOSON: &str = r#"
-format = 3
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 0.8
 points = 21
 levels = 2
+[complex_scalar]
+potential = "mini"
 [initial_data]
 kind = "boson_star"
-potential = "mini"
 dr = 0.002
 [[initial_data.star]]
 central_amplitude = 0.07
 position = [0.2, 0.0, 0.0]
 velocity = [0.1, 0.0, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.2
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "noether"
 every = 0.4
@@ -469,7 +475,9 @@ radius = 4.5
 "#;
 
 const PROCA: &str = r#"
-format = 3
+format = 4
+defaults = "0.16"
+system = "proca"
 [grid]
 spacing = 0.8
 points = 21
@@ -481,8 +489,12 @@ dr = 0.002
 central_potential = 0.03
 position = [0.2, 0.0, 0.0]
 velocity = [0.1, 0.0, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.2
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "noether"
 every = 0.4
@@ -492,25 +504,32 @@ every = 0.4
 "#;
 
 const FOLLOWED: &str = r#"
-format = 3
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 1.0
 points = 33
 levels = 3
 [grid.chains]
-from = 2
+first_level = 3
 points = 17
 common_points = 33
-[initial_data]
-kind = "boson_star"
+[complex_scalar]
 potential = "solitonic"
 sigma0 = 0.2
+[initial_data]
+kind = "boson_star"
 [[initial_data.star]]
 central_amplitude = 0.17
 position = [-2.0, 0.0, 0.0]
 velocity = [0.6, 0.0, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 6.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "noether"
 every = 1.0

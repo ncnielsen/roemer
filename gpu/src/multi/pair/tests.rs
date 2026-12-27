@@ -395,8 +395,8 @@ fn shares_fit_cards_of_different_memory() {
 fn layout_b_on_24_and_16_gb() {
     use super::super::{machine::Machine, memory, model::Among, planner, run};
     use numerical_relativity::run::{registry::Registry, runfile::parse};
-    let hole = |x: f64| format!("[[initial_data.puncture]]\nmass = 0.5\nposition = [{x}, 0.0, 0.0]\n");
-    let rf = parse(&format!("format = 3\n[grid]\nspacing = 1.0\npoints = 161\nlevels = 9\n[grid.chains]\nfrom = 4\npoints = 89\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 1.0\n", hole(-3.257), hole(3.257))).unwrap();
+    let hole = |x: f64| format!("[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [{x}, 0.0, 0.0]\n");
+    let rf = parse(&format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 1.0\npoints = 161\nlevels = 9\n[grid.chains]\nfirst_level = 5\npoints = 89\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n", hole(-3.257), hole(3.257))).unwrap();
     let mut layouts = Registry::builtin().box_layouts(&rf).unwrap();
     // the plan's own merged boxes: 193 points
     let mut planned = layouts[1].1.clone();

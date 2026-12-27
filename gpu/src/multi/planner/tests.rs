@@ -579,7 +579,7 @@ fn the_real_number_of_fields_counts() {
 fn check_counts_the_fields_of_the_run_file() {
     use super::super::run;
     use numerical_relativity::run::{registry::Registry, runfile::parse};
-    let text = "format = 3\n[grid]\nspacing = 1.2\npoints = 25\nlevels = 3\n[grid.chains]\nfrom = 2\npoints = 13\n[initial_data]\nkind = \"boson_star\"\npotential = \"mini\"\ndr = 0.002\nsuperposition = \"plain\"\n[[initial_data.star]]\ncentral_amplitude = 0.05\nposition = [-3.0, 0.0, 0.0]\n[[initial_data.star]]\ncentral_amplitude = 0.05\nposition = [3.0, 0.0, 0.0]\n[evolution]\nt_end = 1.2\n[device]\nkind = \"gpu\"\ngpus = 2\n";
+    let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"complex_scalar\"\n[grid]\nspacing = 1.2\npoints = 25\nlevels = 3\n[grid.chains]\nfirst_level = 3\npoints = 13\n[complex_scalar]\npotential = \"mini\"\n[initial_data]\nkind = \"boson_star\"\ndr = 0.002\nsuperposition = \"plain\"\n[[initial_data.star]]\ncentral_amplitude = 0.05\nposition = [-3.0, 0.0, 0.0]\n[[initial_data.star]]\ncentral_amplitude = 0.05\nposition = [3.0, 0.0, 0.0]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.2\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\ngpus = 2\n";
     let given = Machine::of_saved(22, 2).as_set().to_text().replace("fields = 22\n", "").replace("[[", "[[device.machine.");
     let rf = match parse(&format!("{text}{given}")) {
         Ok(rf) => rf,

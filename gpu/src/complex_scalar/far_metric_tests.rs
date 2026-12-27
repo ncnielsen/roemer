@@ -4,14 +4,17 @@ use numerical_relativity::run::output::RunOutput;
 use numerical_relativity::run::runner::{run_with, RunOptions};
 
 const TEXT: &str = r#"
-format = 3
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 0.8
 points = 33
 levels = 2
+[complex_scalar]
+potential = "mini"
 [initial_data]
 kind = "boson_star"
-potential = "mini"
 dr = 0.002
 superposition = "adjusted"
 [[initial_data.star]]
@@ -22,8 +25,12 @@ velocity = [0.1, 0.0, 0.0]
 central_amplitude = 0.07
 position = [2.4, 0.0, 0.0]
 velocity = [-0.1, 0.0, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.2
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "adm"
 every = 0.4

@@ -52,21 +52,33 @@ fn magnetic_fields() {
     let e = in_both_pools(
         "magnetic",
         common(
-            r#"format = 3
+            r#"format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 25
 levels = 2
-follow = 1
+[grid.follow]
+body = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
-[fluid]
-mhd = true
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[fluid.magnetic]
 b_max = 1e-4
 n_s = 1
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02
 [checkpoint]
 keep_last = true
 [[observe]]
@@ -106,12 +118,12 @@ fn leakage() {
 
 /// A moving, excised black hole in generalized harmonic form, its boxes following it.
 fn generalized_harmonic(tag: &str, from_horizon: bool) {
-    use numerical_relativity::spacetime::gh::run::run_until;
+    use numerical_relativity::spacetime::gh::run::run;
     let text = gh(from_horizon);
     in_both_pools(tag, |d| {
         // to the checkpoint of the last step, then the last observations
-        run_until(&text, NAME, d, &[], None, 1e9, Some(STEPS), &mut |_| {}).unwrap();
-        finish(d, || run_until(&text, NAME, d, &[], None, 1e9, None, &mut |_| {}).unwrap());
+        run(&text, NAME, d, &[], None, &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(Some(STEPS)), &mut |_| {}).unwrap();
+        finish(d, || run(&text, NAME, d, &[], None, &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(None), &mut |_| {}).unwrap());
     });
 }
 
@@ -127,10 +139,10 @@ fn generalized_harmonic_with_excision_from_the_horizon() {
 
 #[test]
 fn scalar_gauss_bonnet() {
-    use numerical_relativity::spacetime::sgb::run::run_until;
+    use numerical_relativity::spacetime::sgb::run::run;
     let e = in_both_pools("sgb", |d| {
-        run_until(SGB, NAME, d, &[], None, 1e9, Some(STEPS), &mut |_| {}).unwrap();
-        finish(d, || run_until(SGB, NAME, d, &[], None, 1e9, None, &mut |_| {}).unwrap());
+        run(SGB, NAME, d, &[], None, &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(Some(STEPS)), &mut |_| {}).unwrap();
+        finish(d, || run(SGB, NAME, d, &[], None, &RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(None), &mut |_| {}).unwrap());
     });
     assert_scalar_grew(&e);
 }
@@ -141,11 +153,14 @@ fn cosmology() {
     let e = in_both_pools(
         "cosmology",
         common(
-            r#"format = 3
+            r#"format = 4
+defaults = "0.16"
+system = "cosmology"
 [grid]
 points = 14
 spacing = 0.4487989505128276
-boundary = "periodic"
+[boundary]
+kind = "periodic"
 [initial_data]
 kind = "curvature_perturbation"
 a_zeta = 1e-3

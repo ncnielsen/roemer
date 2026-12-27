@@ -2,14 +2,20 @@ use super::*;
 use crate::run::runfile::{parse, parse_with};
 
 const FLAT: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.5
 points = 17
 [initial_data]
 kind = "flat"
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02
 "#;
 
 /// The pieces of the program, in their order: those of the main reader, then the entries with build functions (the fundamental fields,
@@ -24,7 +30,7 @@ fn the_builtin_pieces() {
     }
     assert_eq!(r.observer_entry("noether").unwrap().requires, ["boson_star", "proca_star"]);
     assert_eq!(r.initial_data_kinds(), ["flat", "punctures", "tov", "stars", "xcts", "lorene", "boson_star", "proca_star", "fuka_hole", "fuka", "curvature_perturbation", "curvature_bump", "flrw"]);
-    assert_eq!(r.section_tables(), ["grid", "initial_data", "gauge", "evolution", "device", "checkpoint", "fluid", "observe", "neutrinos", "cosmology"]);
+    assert_eq!(r.section_tables(), ["grid", "initial_data", "gauge", "evolution", "device", "checkpoint", "fluid", "observe", "neutrinos"]);
     for kind in crate::spacetime::cosmology::run::KINDS {
         assert_eq!(r.initial_data_entry(kind).unwrap().systems, [SystemKind::Cosmology], "{kind}");
     }
@@ -47,10 +53,10 @@ fn suggestions_for_misspelt_names() {
     let e = parse(&FLAT.replace("\"flat\"", "\"puncture\"")).unwrap_err();
     assert!(e.contains("did you mean 'punctures'?") && e.contains("kinds: flat, punctures"), "{e}");
     let e = parse(&FLAT.replace("[evolution]", "[evolutoin]")).unwrap_err();
-    assert!(e.to_string().starts_with("unknown section or key 'evolutoin'; did you mean 'evolution'?"), "{e}");
-    let e = parse(&format!("{FLAT}[[observe]]\nkind = \"constraint\"\n")).unwrap_err();
+    assert!(e.contains("unknown section or key 'evolutoin'; did you mean 'evolution'?"), "{e}");
+    let e = parse(&format!("{FLAT}[[observe]]\nkind = \"constraint\"\nevery = 1.0\n")).unwrap_err();
     assert!(e.contains("[[observe 1]] kind: 'constraint'; did you mean 'constraints'? (one of constraints, adm"), "{e}");
-    let e = parse(&format!("{FLAT}[[observe]]\nkind = \"adm\"\nradiu = 3.0\n")).unwrap_err();
+    let e = parse(&format!("{FLAT}[[observe]]\nkind = \"adm\"\nevery = 1.0\nradiu = 3.0\n")).unwrap_err();
     assert!(e.contains("unknown key 'radiu'; did you mean 'radius'?"), "{e}");
 }
 
@@ -75,7 +81,7 @@ fn dust(t: &toml::Table) -> crate::Result<Box<dyn InitialData>> {
     }
 }
 const DUST_KEYS: &[KeySpec] = &[KeySpec::new("amount", KeyType::Number).doc("how much")];
-const DUST: InitialDataEntry = InitialDataEntry { kind: "dust", keys: DUST_KEYS, systems: &[SystemKind::VacuumTree], gpu: false, doc: "toy", build: Some(dust) };
+const DUST: InitialDataEntry = InitialDataEntry { kind: "dust", keys: DUST_KEYS, systems: &[SystemKind::VacuumTree], gpu: false, start: Start::Chosen, doc: "toy", build: Some(dust) };
 
 fn with_dust(owner: &'static str) -> Registry {
     let mut r = Registry::builtin().clone();
@@ -105,7 +111,7 @@ fn duplicates_name_both_owners() {
 #[test]
 fn an_extension_kind_parses_with_its_registry_only() {
     let text = FLAT.replace("kind = \"flat\"", "kind = \"dust\"\namount = 2.0");
-    // without the extension: not a kind (0.9 kept unknown kinds unparsed and refused them when run)
+    // without the extension: not a kind
     let e = parse(&text).unwrap_err();
     assert!(e.contains("[initial_data] kind = \"dust\": not a kind this program knows"), "{e}");
     let r = with_dust("ext-a");
@@ -119,25 +125,23 @@ fn an_extension_kind_parses_with_its_registry_only() {
     let e = parse_with(&text.replace("2.0", "-1.0"), &r).unwrap_err();
     assert_eq!(e, "[initial_data] dust: amount = -1: use a non-negative amount");
     // no GPU unless the entry says so
-    let e = parse_with(&text.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\""), &r).unwrap_err();
+    let e = parse_with(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n"), &r).unwrap_err();
     assert!(e.contains("run on the processor only"), "{e}");
     // the description and the boxes (chains around its objects)
     assert!(r.describe(&rf).contains("; initial data: flat space, by an extension"), "{}", r.describe(&rf));
-    let chains = parse_with(&text.replace("points = 17", "points = 17\nlevels = 2\nchains_from = 1"), &r).unwrap();
+    let chains = parse_with(&text.replace("points = 17", "points = 17\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = 17"), &r).unwrap();
     let tree = r.build(&chains).unwrap();
     assert_eq!(tree.levels[1].len(), 1);
 }
 
-/// Files that 0.9 read parse to the same values (and print the same `Debug` form) with or without extensions.
+/// A file without pieces of extensions parses to the same values with or without them.
 #[test]
 fn files_without_extension_pieces_parse_the_same() {
     let r = with_dust("ext-a");
-    for text in [FLAT.to_string(), format!("{FLAT}[[observe]]\nkind = \"adm\"\nradius = 3.0\n")] {
+    for text in [FLAT.to_string(), format!("{FLAT}[[observe]]\nkind = \"adm\"\nevery = 1.0\nradius = 3.0\n")] {
         let a = parse(&text).unwrap();
         let b = parse_with(&text, &r).unwrap();
         assert_eq!(a, b);
-        assert_eq!(format!("{a:?}"), format!("{b:?}"));
-        assert!(!format!("{a:?}").contains("sections"));
     }
 }
 
@@ -166,27 +170,32 @@ fn two_extensions_claiming_a_file_is_an_error() {
 }
 
 /// The fundamental fields through the registry: `noether` needs their initial data, `describe` names the field on the
-/// boxes, and a boson-star run with `chains_from` (one chain per star) stopped and resumed is
+/// boxes, and a boson-star run with `[grid.chains]` (one chain per star) stopped and resumed is
 /// computationally equivalent (identical to the last bit) to the straight run.
 #[test]
 fn boson_stars_through_the_registry() {
     let e = parse(&FLAT.replace("t_end = 1.0", "t_end = 1.0\n[[observe]]\nkind = \"noether\"\nevery = 0.5")).unwrap_err();
-    assert!(e.contains("needs [initial_data] kind = \"boson_star\" or \"proca_star\""), "{e}");
-    let e = parse(&FLAT.replace("kind = \"flat\"", "kind = \"boson_star\"\npotentail = \"mini\"\n[[initial_data.star]]\ncentral_amplitude = 0.07")).unwrap_err();
+    assert!(e.contains("noether"), "{e}");
+    let star = |keys: &str| FLAT.replace("\"vacuum\"", "\"complex_scalar\"").replace("kind = \"flat\"", &format!("kind = \"boson_star\"\n[[initial_data.star]]\ncentral_amplitude = 0.07\nposition = [0.0, 0.0, 0.0]\n[complex_scalar]\n{keys}"));
+    let e = parse(&star("potentail = \"mini\"")).unwrap_err();
     assert!(e.contains("did you mean 'potential'?"), "{e}");
-    let e = parse(&FLAT.replace("kind = \"flat\"", "kind = \"boson_star\"\npotential = \"solitonic\"\nsigma0 = -1.0\n[[initial_data.star]]\ncentral_amplitude = 0.07")).unwrap_err();
-    assert_eq!(e, "[initial_data] boson_star: sigma0 = -1.0: use a number > 0");
+    let e = parse(&star("potential = \"solitonic\"\nsigma0 = -1.0")).unwrap_err();
+    assert!(e.contains("[complex_scalar] sigma0 = -1.0: use a number > 0"), "{e}");
     let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 1.2
 points = 25
 levels = 3
-chains_from = 2
-chain_points = 13
+[grid.chains]
+first_level = 3
+points = 13
+[complex_scalar]
+potential = "mini"
 [initial_data]
 kind = "boson_star"
-potential = "mini"
 dr = 0.002
 superposition = "plain"
 [[initial_data.star]]
@@ -195,8 +204,12 @@ position = [-3.0, 0.0, 0.0]
 [[initial_data.star]]
 central_amplitude = 0.05
 position = [3.0, 0.0, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.2
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "noether"
 every = 0.3
@@ -287,7 +300,7 @@ fn an_extensions_errors_keep_their_kind() {
     }
     let mut r = Registry::builtin().clone();
     r.as_owner("ext", |r| {
-        r.initial_data(InitialDataEntry { kind: "fails", keys: KEYS, systems: &[SystemKind::VacuumTree], gpu: false, doc: "", build: Some(data) })?;
+        r.initial_data(InitialDataEntry { kind: "fails", keys: KEYS, systems: &[SystemKind::VacuumTree], gpu: false, start: Start::Chosen, doc: "", build: Some(data) })?;
         r.observer(ObserverEntry { kind: "watch", keys: KEYS, systems: &[SystemKind::VacuumTree], requires: &[], doc: "", build: Some(watch) })
     })
     .unwrap();
@@ -364,7 +377,7 @@ fn the_rows_of_the_table_agree_with_themselves() {
     fn rows(all: &'static [KeySpec], at: &str) {
         for (i, r) in all.iter().enumerate() {
             assert!(!r.doc.is_empty(), "{at} {}: no line of documentation", r.name);
-            if let Some(v) = r.preset_value() {
+            if let Some(v) = r.preset_value(crate::run::registry::keys::Version::NEWEST) {
                 assert!(r.check(&v).is_ok(), "{at} {}: its default {v} is refused", r.name);
             }
             assert!(!all[..i].iter().any(|q| q.name == r.name && q.only == r.only), "{at} {} twice", r.name);

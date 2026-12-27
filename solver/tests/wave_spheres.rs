@@ -101,7 +101,7 @@ fn scratch(name: &str) -> PathBuf {
 
 /// A hole at `x`, with the given observers.
 fn hole(x: f64, observers: &str) -> String {
-    format!("format = 3\n[grid]\nspacing = 0.25\npoints = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [{x}, 0.047, 0.051]\n[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 0.25\n{observers}")
+    format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.25\npoints = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [{x}, 0.047, 0.051]\n[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 0.25\n[evolution.damping]\nkappa1 = 0.02\n{observers}")
 }
 
 fn run(text: &str, name: &str, dir: &Path, stop: Option<usize>) -> (RunOutput, Vec<String>) {

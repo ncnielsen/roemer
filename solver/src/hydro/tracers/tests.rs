@@ -168,14 +168,14 @@ fn unbound_criteria_on_an_expanding_shell() {
 #[test]
 fn run_file_keys() {
     let spec = |extra: &str| {
-        let t = format!("format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"tracers\"\n{extra}\n");
+        let t = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"tracers\"\nevery = 1.0\n{extra}\n");
         crate::run::runfile::parse(&t).and_then(|rf| {
             crate::run::runner::validate(&rf)?;
             TracerSpec::parse(&rf.observe[0]).map_err(crate::Error::from)
         })
     };
     assert_eq!(spec("count = 10").unwrap().placement, Placement::Mass { count: 10, rho_min: None });
-    assert_eq!(spec("positions = [[1.0, 0, 0]]\nunbound = \"geodesic\"\nintegrate_every = 2").unwrap(), TracerSpec { placement: Placement::Positions(vec![[1.0, 0.0, 0.0]]), integrate_every: 2, criterion: UnboundCriterion::Geodesic });
+    assert_eq!(spec("positions = [[1.0, 0, 0]]\nunbound = \"geodesic\"\nintegrate_every_steps = 2").unwrap(), TracerSpec { placement: Placement::Positions(vec![[1.0, 0.0, 0.0]]), integrate_every: 2, criterion: UnboundCriterion::Geodesic });
     assert_eq!(
         spec("points = [3, 1, 1]\nbox_min = [-1, 0, 0]\nbox_max = [1, 0, 0]").unwrap().placement,
         Placement::Lattice { min: [-1.0, 0.0, 0.0], max: [1.0, 0.0, 0.0], points: [3, 1, 1], rho_min: None }
@@ -185,11 +185,10 @@ fn run_file_keys() {
     assert!(spec("count = 0").unwrap_err().contains("count"));
     assert!(spec("count = 3\ncolour = 1").unwrap_err().contains("unknown key 'colour'"));
     assert!(spec("count = 3\nunbound = \"energy\"").unwrap_err().contains("bernoulli"));
-    assert!(spec("points = 3").unwrap_err().contains("box_min"));
+    assert!(spec("points = [3, 3, 3]").unwrap_err().contains("box_min"));
     // tracers need a fluid
-    let vac = "format = 2\n[grid]\nspacing = 0.5\npoints = 21\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"tracers\"\ncount = 3\n";
-    let rf = crate::run::runfile::parse(vac).unwrap();
-    assert!(run(&rf, "x", &std::env::temp_dir(), &[], |_| {}).unwrap_err().contains("ride on a fluid"));
+    let vac = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 21\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"tracers\"\nevery = 1.0\ncount = 3\n";
+    assert!(crate::run::runfile::parse(vac).unwrap_err().contains("tracers"));
 }
 
 fn bits(s: &crate::run::output::Series) -> Vec<u64> {
@@ -214,13 +213,21 @@ fn max_drift(o: &RunOutput, prefix: &str) -> (usize, f64) {
 }
 
 const STAR: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.5
 points = 41
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
 [evolution]
 t_end = 2.0
 cowling = true
@@ -282,7 +289,7 @@ fn tracers_in_a_static_star_stay_put() {
         let per: f64 = o.attr("tracers_tracers").unwrap().split("rest mass, ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
         assert!((per * 20.0 / m - 1.0).abs() < 1e-3, "{per} × 20 against {m}");
         // stop and resume
-        run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(7), ..Default::default() }, |_| {}).unwrap();
+        run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(7), ..Default::default() }, |_| {}).unwrap();
         run(&rf, "star", &b, &[], |_| {}).unwrap();
         let ob = RunOutput::read(&b.join("star.h5")).unwrap();
         for (name, s) in o.all_series() {
@@ -298,20 +305,33 @@ fn tracers_in_a_static_star_stay_put() {
 #[test]
 fn tracers_move_with_a_boosted_star() {
     let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 33
 levels = 2
-follow = 1
+[grid.follow]
+body = 1
 [initial_data]
 kind = "stars"
 [[initial_data.star]]
 rho_c = 1.28e-3
 position = [0.0, 0.0, 0.0]
 velocity = [0.2, 0.0, 0.0]
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 4.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "track"
 every = 1.0
@@ -356,7 +376,7 @@ count = 40
         assert!((mean.last().unwrap()[a] - mean[0][a]).abs() < 0.01, "{mean:?}");
     }
     // stop and resume
-    run_with(&rf, "boost", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(9), ..Default::default() }, |_| {}).unwrap();
+    run_with(&rf, "boost", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(9), ..Default::default() }, |_| {}).unwrap();
     run(&rf, "boost", &b, &[], |_| {}).unwrap();
     let ob = RunOutput::read(&b.join("boost.h5")).unwrap();
     for (name, s) in o.all_series() {

@@ -1,7 +1,7 @@
 //! The extension registry from outside the core crate (0.10 step 1, C3.3): a test extension registers a top-level
 //! table that puts matter on the boxes (its own matter type, or the built-in `Maxwell`), an initial-data kind (a
 //! toroidal electric field in flat space) and an observer (the field's energy and the divergence of E), and runs an
-//! ordinary format-2 file through `roemer`'s own program (`cli::main_with`): checked, run, stopped and resumed.
+//! ordinary run file through `roemer`'s own program (`cli::main_with`): checked, run, stopped and resumed.
 #![cfg(feature = "cli")]
 
 use roemer::cli::{extensions_listing, main_with, Extension, Registry};
@@ -153,7 +153,7 @@ impl Extension for LightTest {
         "light-test"
     }
     fn about(&self) -> &'static str {
-        "test: light on the boxes of a format-2 run"
+        "test: light on the boxes of an ordinary run"
     }
     fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
         const LIGHT_KEYS: &[KeySpec] = &[KeySpec::new("matter", KeyType::Text).doc("\"maxwell\" or \"own\"")];
@@ -178,7 +178,9 @@ impl Extension for Clash {
     }
 }
 
-const FILE: &str = r#"format = 2
+const FILE: &str = r#"format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.5
 points = 25
@@ -195,6 +197,8 @@ shift = "frozen"
 [evolution]
 t_end = 1.5
 courant = 0.25
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "em_budget"
 every = 0.25
@@ -234,7 +238,7 @@ fn bits(rows: &[Vec<f64>]) -> Vec<Vec<u64>> {
 fn the_registry_lists_and_refuses() {
     let reg = Registry::with(&[&LightTest]).unwrap();
     let listing = extensions_listing(&[&LightTest], &reg);
-    assert!(listing.starts_with("light-test: test: light on the boxes of a format-2 run\n"), "{listing}");
+    assert!(listing.starts_with("light-test: test: light on the boxes of an ordinary run\n"), "{listing}");
     assert!(listing.contains("  initial data kind \"toroidal_pulse\": a weak toroidal electric field (keys: amplitude, width, centre)"), "{listing}");
     assert!(listing.contains("  table [light]: electromagnetic field on every box (keys: matter)"), "{listing}");
     assert!(listing.contains("  observer kind \"em_budget\": energy of the field, div E (keys: radius)"), "{listing}");
@@ -258,20 +262,20 @@ fn the_registry_lists_and_refuses() {
         (text.replace("kind = \"toroidal_pulse\"", "kind = \"toroidal_puls\""), "did you mean 'toroidal_pulse'?"),
         (text.replace("radius = 3.0", "radius = \"far\""), "[[observe 1]] em_budget: radius must be a number"),
         (text.replace("kind = \"toroidal_pulse\"\namplitude = 1e-3\nwidth = 1.5", "kind = \"flat\""), "[[observe 1]] em_budget: needs [initial_data] kind = \"toroidal_pulse\""),
-        (text.replace("t_end = 1.5", "t_end = 1.5\ndevice = \"gpu\""), "initial data kind \"toroidal_pulse\" run on the processor only"),
+        (text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n"), "initial data kind \"toroidal_pulse\" run on the processor only"),
     ] {
         let e = roemer::run::runfile::parse_with(&bad, &reg).unwrap_err();
         assert!(e.contains(msg), "{e}\n  expected: {msg}");
     }
     // a table on a fluid run
-    let star = "format = 2\n[grid]\nspacing = 0.5\npoints = 25\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[light]\n[evolution]\nt_end = 1.0\n";
+    let star = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 0.5\npoints = 25\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[light]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
     assert!(roemer::run::runfile::parse_with(star, &reg).unwrap_err().contains("[light] applies to vacuum_tree runs, and this file runs as point_star"));
 }
 
 /// Checked and run by `roemer` itself; the extension's own matter gives the built-in Maxwell's bits; a run stopped
 /// and resumed gives the straight run's bits; the field's energy is kept.
 #[test]
-fn an_extension_runs_in_a_format_2_file() {
+fn an_extension_runs_in_an_ordinary_file() {
     let dir = scratch("run");
     let exts: &[&dyn Extension] = &[&LightTest];
     let own = write_file(&dir, "own", "own");

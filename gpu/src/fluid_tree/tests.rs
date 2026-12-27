@@ -343,7 +343,7 @@ pub(crate) mod run_file_tests {
     /// file of `files` is computationally equivalent.
     pub(crate) fn compare_runs(text: &str, base: &Path, series: &[&str], files: &[&str], stop: Option<usize>) -> RunOutput {
         let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
-        let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap();
+        let gpu_rf = numerical_relativity::run::runfile::parse(&format!("{text}\n[device]\nkind = \"gpu\"\n")).unwrap();
         let opts = crate::gpu_options();
         let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resumed"));
         let mut logs = [Vec::new(), Vec::new(), Vec::new()];
@@ -391,7 +391,7 @@ pub(crate) mod run_file_tests {
     /// identity does not hold the device) writes output computationally equivalent to the processor's straight run, both ways round.
     fn cross_device_resume(text: &str, base: &Path, series: &[&str], stop: usize) {
         let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
-        let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap();
+        let gpu_rf = numerical_relativity::run::runfile::parse(&format!("{text}\n[device]\nkind = \"gpu\"\n")).unwrap();
         let opts = crate::gpu_options();
         let dc = base.join("cpu");
         run_with(&cpu_rf, "star", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
@@ -408,7 +408,7 @@ pub(crate) mod run_file_tests {
         }
     }
 
-    /// GR11: refined fluid runs from run files with `device = "gpu"` write output computationally equivalent to the
+    /// GR11: refined fluid runs from run files with `[device] kind = "gpu"` write output computationally equivalent to the
     /// processor's, also when stopped and resumed from a checkpoint on the GPU: a TOV star on two levels coupled to Z4c
     /// with the finer box following it (series and 3D output files), and two boosted stars with one chain of boxes
     /// each, Cowling, tracked. Both with tracers (roadmap 5l: integrated on the processor from the state copied back
@@ -421,17 +421,30 @@ pub(crate) mod run_file_tests {
         }
         let base = std::env::temp_dir().join(format!("nr_gpu_refined_star_{}", std::process::id()));
         let follow = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 25
 levels = 2
-follow = 1
+[grid.follow]
+body = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.5
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.25
@@ -445,36 +458,48 @@ every = 0.75
 fields = ["rho", "alpha", "H"]
 [[observe]]
 kind = "tracers"
+name = "tracers_4"
 every = 0.25
 count = 12
 [[observe]]
 kind = "tracers"
+name = "tracers_5"
 every = 0.5
 count = 8
-integrate_every = 3
+integrate_every_steps = 3
 "#;
         let files = ["star_fields.xmf", "star_fields/000000.h5", "star_fields/000001.h5", "star_fields/000002.h5"];
         let o = compare_runs(follow, &base.join("follow"), &["fluid", "constraints"], &files, Some(3));
         let fl = o.series("fluid").unwrap();
         println!("GR11 refined star (2 levels, coupled, following, 20 tracers): GPU and resumed GPU equal the processor; ρ_c {:.6e} → {:.6e}", fl.rows[0][1], fl.rows.last().unwrap()[1]);
         let two = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 41
 levels = 2
-chains_from = 1
-chain_points = 21
+[grid.chains]
+first_level = 2
+points = 21
 [initial_data]
 kind = "stars"
 [[initial_data.star]]
 rho_c = 1.28e-3
 position = [-10.0, 0.0, 0.0]
 velocity = [0.0, 0.05, 0.0]
+k = 100.0
 [[initial_data.star]]
 rho_c = 1.28e-3
 position = [10.0, 0.0, 0.0]
 velocity = [0.0, -0.05, 0.0]
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
 [evolution]
 t_end = 1.0
 cowling = true
@@ -506,17 +531,30 @@ count = 10
             return;
         }
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 25
 levels = 2
-follow = 1
+[grid.follow]
+body = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.5
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.25
@@ -527,14 +565,14 @@ count = 6
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_branch_{}", std::process::id()));
         let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
-        let gpu_text = text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"");
+        let gpu_text = format!("{text}\n[device]\nkind = \"gpu\"\n");
         let gpu_rf = numerical_relativity::run::runfile::parse(&gpu_text).unwrap();
         let gpu = crate::gpu_options();
         let stop = |o: &RunOptions| o.clone().stop_after_steps(Some(3)).checkpoint_minutes(1e9);
         let (straight, cpu_stop, gpu_stop) = (base.join("straight"), base.join("cpu_stop"), base.join("gpu_stop"));
         run_with(&cpu_rf, "star", &straight, &[], &RunOptions::default(), |_| {}).unwrap();
         run_with(&cpu_rf, "star", &cpu_stop, &[], &stop(&RunOptions::default()), |_| {}).unwrap();
-        // the device is a numerics key: a GPU run branches from the processor's checkpoint
+        // the device is not among the settings: a GPU run branches from the processor's checkpoint
         let same = base.join("same");
         run_with(&gpu_rf, "star", &same, &[], &gpu.clone().branch_from(Some(cpu_stop.join("checkpoints/star.ckpt"))), |_| {}).unwrap();
         let (a, b) = (RunOutput::read(&straight.join("star.h5")).unwrap(), RunOutput::read(&same.join("star.h5")).unwrap());
@@ -573,7 +611,9 @@ count = 6
         let values = base.join("values.bin");
         let text = format!(
             r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 25
@@ -581,8 +621,16 @@ levels = 2
 [initial_data]
 kind = "lorene"
 file = "{}"
+[fluid.eos]
+kind = "from_data"
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.25
@@ -631,13 +679,16 @@ count = 8
         let values = base.join("values.bin");
         let text = format!(
             r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 41
 levels = 2
-chains_from = 1
-chain_points = 21
+[grid.chains]
+first_level = 2
+points = 21
 [initial_data]
 kind = "lorene"
 file = "{}"
@@ -645,8 +696,16 @@ file = "{}"
 position = [-9.0, 0.0, 0.0]
 [[initial_data.star_centre]]
 position = [9.0, 0.0, 0.0]
+[fluid.eos]
+kind = "from_data"
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 3.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.5
@@ -701,13 +760,16 @@ count = 8
         let values = base.join("bns.values");
         let text = format!(
             r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 41
 levels = 2
-chains_from = 1
-chain_points = 21
+[grid.chains]
+first_level = 2
+points = 21
 [initial_data]
 kind = "fuka"
 file = "{}"
@@ -715,11 +777,18 @@ file = "{}"
 position = [-9.0, 0.0, 0.0]
 [[initial_data.star_centre]]
 position = [9.0, 0.0, 0.0]
-[fluid]
-eos = "sly"
+[fluid.eos]
+kind = "piecewise"
+name = "sly"
 gamma_th = 1.8
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 2.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.5
@@ -747,7 +816,7 @@ r_out = 4.0
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// GR33's run file in `base` (format 2): a synthetic FUKA binary with a table, M1, the field set by `e_mag` and the
+    /// GR33's run file in `base`: a synthetic FUKA binary with a table, M1, the field set by `e_mag` and the
     /// bounded atmosphere, two levels with one chain box per star; the data files written there.
     fn frontier_run_file(base: &Path) -> String {
         use numerical_relativity::hydro::eos::tabulated::{model::IdealModel, synthetic};
@@ -761,13 +830,16 @@ r_out = 4.0
         t.write_stellarcollapse(&table, 0.0).unwrap();
         let text = format!(
             r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 41
 levels = 2
-chains_from = 1
-chain_points = 21
+[grid.chains]
+first_level = 2
+points = 21
 [initial_data]
 kind = "fuka"
 file = "{}"
@@ -775,22 +847,26 @@ file = "{}"
 position = [-9.0, 0.0, 0.0]
 [[initial_data.star_centre]]
 position = [9.0, 0.0, 0.0]
-[fluid]
-mhd = true
-e_mag = 1e-6
 [fluid.eos]
 kind = "tabulated"
 table = "{}"
-cold_temperature = 0.001
-atm_temperature = 0.01
+cold_temperature_mev = 0.001
+atm_temperature_mev = 0.01
 [fluid.atmosphere]
+rho_atm = 1e-10
 profile = {{ r0 = 4.0, power = 6.0 }}
 rho_floor = "table"
 temperature_power = 1.5
+[fluid.magnetic]
+e_mag = 1e-6
 [neutrinos]
 scheme = "m1"
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.25
@@ -864,8 +940,11 @@ r_out = 4.0
         }
         let base = std::env::temp_dir().join(format!("nr_gpu_ram_expansion_{}", std::process::id()));
         let text = frontier_run_file(&base);
-        let f3 = numerical_relativity::run::runfile::upgrade::upgrade_2_to_3(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap().text;
-        assert!(f3.contains("[device]\nkind = \"gpu\""), "{f3}");
+        let on_gpu = format!("{text}
+[device]
+kind = \"gpu\"
+");
+        assert!(on_gpu.contains("[device]\nkind = \"gpu\""), "{on_gpu}");
         let ph = FluidPhysics { cowling: false, reflux: true, mhd: true, table: true, leakage: false, m1: true };
         let (bytes, shared) = fluid_bytes(&vec![vec![(41, 0)], vec![(21, 0), (21, 0)]], &ph);
         // every box in host memory, and a mixed plan if this small layout has one (the chain boxes on the card)
@@ -884,10 +963,10 @@ r_out = 4.0
                 break;
             }
             let keys = match budget {
-                None => "ram_expansion = \"auto\"".to_string(),
-                Some(b) => format!("ram_expansion = \"auto\"\nmemory_budget_gb = {:?}", b as f64 / 1e9),
+                None => "ram_expansion = true".to_string(),
+                Some(b) => format!("ram_expansion = true\nmemory_budget_gb = {:?}", b as f64 / 1e9),
             };
-            let rf = numerical_relativity::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\n{keys}"))).unwrap();
+            let rf = numerical_relativity::run::runfile::parse(&on_gpu.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\n{keys}"))).unwrap();
             assert!(rf.device.memory.ram_expansion);
             let opts = crate::gpu_options();
             let (dg, dr) = (base.join(format!("gpu{k}")), base.join(format!("resumed{k}")));
@@ -898,11 +977,7 @@ r_out = 4.0
             assert!(plan.len() >= 2, "the log names the plan at the start and what was streamed at the end: {lines:?}");
             let mut dirs = vec![dg];
             if k == 1 {
-                // stopped as the format-2 file with the key's former name, resumed as the format-3 file
-                let old = format!("{}\n[device]\n{}\n", text.replace("[evolution]", "[evolution]\ndevice = \"gpu\""), keys.replace("ram_expansion", "out_of_core"));
-                let old = numerical_relativity::run::runfile::parse(&old).unwrap();
-                assert!(old == rf);
-                run_with(&old, "star", &dr, &[], &opts.clone().stop_after_steps(Some(2)).checkpoint_minutes(1e9), |_| {}).unwrap();
+                run_with(&rf, "star", &dr, &[], &opts.clone().stop_after_steps(Some(2)).checkpoint_minutes(1e9), |_| {}).unwrap();
                 run_with(&rf, "star", &dr, &[], &opts, |_| {}).unwrap();
                 dirs.push(dr);
             }
@@ -936,33 +1011,41 @@ r_out = 4.0
         let values = base.join("values.bin");
         let text = format!(
             r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 4.0
 points = 37
 levels = 4
-chains_from = 3
+[grid.chains]
+first_level = 4
+points = 37
 common_points = 53
-chain_points = 37
 [initial_data]
 kind = "lorene"
 file = "{}"
-rho_atm = 1e-10
-initial_gauge = "lorene"
 [[initial_data.star_centre]]
 position = [-9.0, 0.0, 0.0]
 [[initial_data.star_centre]]
 position = [9.0, 0.0, 0.0]
 [gauge]
-kappa1 = 0.02
-kappa2 = 0.0
+initial = "from_data"
+eta = 2.0
 [evolution]
 t_end = 4.0
+[evolution.damping]
+kappa1 = 0.02
+kappa2 = 0.0
 [fluid]
 reconstruction = "wenoz"
 riemann = "hllc"
 positivity = true
 excision_lapse = 0.2
+[fluid.atmosphere]
+rho_atm = 1e-10
+[fluid.eos]
+kind = "from_data"
 [[observe]]
 kind = "track"
 every = 1.0
@@ -1027,19 +1110,25 @@ plane = "xy"
         let star = |floor: &str, v: f64, eos: &str, rest: &str| {
             format!(
                 r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.5
 points = 25
 levels = 3
 [initial_data]
 kind = "tov"
-{eos}
 rho_c = 7.993e-3
-velocity = -{v:?}
+radial_velocity = -{v:?}
+{eos}
 {rest}
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.25
@@ -1051,10 +1140,10 @@ r_out = 4.0
             )
             .replace("[fluid.atmosphere]", &format!("[fluid.atmosphere]\nrho_atm = {floor}"))
         };
-        let poly = "k = 100.0\ngamma = 2.0";
+        let poly = "k = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0";
         let atmo = "[fluid.atmosphere]";
-        let surface = "[fluid]\nmhd = true\nb_max = 1e-2\nn_s = 2\np_cut = 0.0\n[fluid.atmosphere]";
-        let tabulated = format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.01\n[fluid.atmosphere]", table.display());
+        let surface = "[fluid.magnetic]\nb_max = 1e-2\nn_s = 2\np_cut = 0.0\n[fluid.atmosphere]";
+        let tabulated = format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature_mev = 0.001\natm_temperature_mev = 0.01\n[fluid.atmosphere]", table.display());
         let cases = [
             ("as GF10", star("1e-10", 0.15, poly, atmo)),
             ("floor 1e-12", star("1e-12", 0.15, poly, atmo)),
@@ -1069,11 +1158,14 @@ r_out = 4.0
             let dir = base.join(format!("{k}"));
             let o = compare_runs(text, &dir, &["fluid", "constraints"], &[], Some(1));
             // every box in host memory
-            let ph = FluidPhysics { cowling: false, reflux: true, mhd: text.contains("mhd"), table: text.contains("tabulated"), leakage: false, m1: false };
+            let ph = FluidPhysics { cowling: false, reflux: true, mhd: text.contains("[fluid.magnetic]"), table: text.contains("tabulated"), leakage: false, m1: false };
             let (bytes, shared) = fluid_bytes(&vec![vec![(25, 0)]; 3], &ph);
             let gb = least_budget(&bytes, shared) as f64 / 1e9;
-            let f3 = numerical_relativity::run::runfile::upgrade::upgrade_2_to_3(&text.replace("[evolution]", "[evolution]\ndevice = \"gpu\"")).unwrap().text;
-            let rf = numerical_relativity::run::runfile::parse(&f3.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\nram_expansion = \"auto\"\nmemory_budget_gb = {gb:?}"))).unwrap();
+            let on_gpu = format!("{text}
+[device]
+kind = \"gpu\"
+");
+            let rf = numerical_relativity::run::runfile::parse(&on_gpu.replace("[device]\nkind = \"gpu\"", &format!("[device]\nkind = \"gpu\"\nram_expansion = true\nmemory_budget_gb = {gb:?}"))).unwrap();
             assert!(rf.device.memory.ram_expansion);
             let mut log = Vec::new();
             run_with(&rf, "star", &dir.join("host"), &[], &crate::gpu_options(), |l| log.push(l.to_string())).unwrap();
@@ -1104,7 +1196,9 @@ r_out = 4.0
             return;
         }
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.5
 points = 25
@@ -1112,12 +1206,19 @@ levels = 3
 [initial_data]
 kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 7.993e-3
+radial_velocity = -0.15
+[fluid.atmosphere]
 rho_atm = 1e-10
-velocity = -0.15
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 30.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 1.0
@@ -2075,19 +2176,31 @@ fn gpu_strongly_magnetised_sly_star_matches_cpu() {
 
 /// GR24's run file.
 pub(crate) const MAGNETISED_RUN: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 25
 levels = 2
-follow = 1
+[grid.follow]
+body = 1
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.5
-[fluid]
-mhd = true
+[evolution.damping]
+kappa1 = 0.02
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[fluid.magnetic]
 b_max = 1e-4
 n_s = 1
 [[observe]]
@@ -2102,7 +2215,7 @@ kind = "magnetic"
 every = 0.25
 "#;
 
-/// GR24: a magnetised refined run from a run file with `device = "gpu"` (roadmap 0.10): a TOV star on two levels
+/// GR24: a magnetised refined run from a run file with `[device] kind = "gpu"` (roadmap 0.10): a TOV star on two levels
 /// coupled to Z4c, the finer box following it (the magnetic state carried through the boxes' moves, which run on
 /// the processor between download and upload), `[fluid] mhd = true` with `b_max`, the `magnetic` observer: the GPU
 /// run and the GPU run stopped with a checkpoint and resumed write output computationally equivalent to the processor's.

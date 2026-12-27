@@ -1,4 +1,4 @@
-//! Run files with `[evolution] outer_edge = "sommerfeld"` on the GPU against the processor, in every bit of the output and of the
+//! Run files with `[boundary] kind = "sommerfeld"` on the GPU against the processor, in every bit of the output and of the
 //! state at the end: every file of `solver/tests/common/outer_edge.rs` on one card, stopped on one device and resumed on the other, and where
 //! the runner has it, on two cards in small blocks; a star with RAM expansion. (Two computers: `golden_computers.rs`.) On the processor
 //! `outer_edge_runs.rs` shows that the key changes the runs.

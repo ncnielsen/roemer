@@ -6,12 +6,12 @@ use super::*;
 use numerical_relativity::run::runfile::parse;
 
 fn hole(x: f64, mass: f64) -> String {
-    format!("[[initial_data.puncture]]\nmass = {mass:?}\nposition = [{x:?}, 0.05, 0.05]\n")
+    format!("[[initial_data.puncture]]\nbare_mass = {mass:?}\nposition = [{x:?}, 0.05, 0.05]\n")
 }
 
 /// The binary that was refused: 62.3 M points.
 fn large(device: &str) -> RunFile {
-    let text = format!("format = 3\n[grid]\nspacing = 1.0\npoints = 233\nlevels = 7\n[grid.chains]\nfrom = 3\npoints = 145\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\n{device}", hole(-20.0, 0.5), hole(20.0, 0.5));
+    let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 1.0\npoints = 233\nlevels = 7\n[grid.chains]\nfirst_level = 4\npoints = 145\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\n{device}", hole(-20.0, 0.5), hole(20.0, 0.5));
     parse(&text).unwrap()
 }
 
@@ -53,7 +53,7 @@ fn check_says_what_is_needed_and_free() {
     has(&lines, &["memory of the card: 78.5", "at the start", "once the boxes have merged", "24.00 GB are free (measured)"]);
     has(&lines, &["warning: not enough GPU memory: the run needs 78.5", "at the start", "stops before the initial data"]);
     println!("289³ on one card:");
-    let grid = parse(&format!("format = 3\n[grid]\nspacing = 0.5\npoints = 289\n[initial_data]\nkind = \"punctures\"\n{}[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\n", hole(0.05, 1.0))).unwrap();
+    let grid = parse(&format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 289\n[initial_data]\nkind = \"punctures\"\n{}[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\n", hole(0.05, 1.0))).unwrap();
     has(&check(&grid), &["warning: not enough GPU memory: the run needs 25.77 GB of the card at the start and 24.00 GB are free (measured); with [device] block_points = 289 it needs about ", "roemer run stops before the initial data"]);
     println!("the binary on two computers:");
     let mut rf = large("computers = [\"192.168.1.2:4040\"]\n");
@@ -70,18 +70,18 @@ fn check_says_what_is_needed_and_free() {
 #[test]
 fn one_card_holds_what_is_estimated() {
     use crate::device::{card_bytes, reset_device_peak};
-    let holes = |x: f64| format!("[grid]\nspacing = 0.8\npoints = 41\nlevels = 3\n[grid.chains]\nfrom = 2\npoints = 21\ncommon_points = 41\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 0.4\n", hole(-x, 0.5), hole(x, 0.5));
-    let star = |evolution: &str| format!("[grid]\nspacing = 0.8\npoints = 33\n[initial_data]\nkind = \"tov\"\nk = 100.0\ngamma = 2.0\nrho_c = 1.28e-3\n[evolution]\nt_end = 0.4\n{evolution}");
+    let holes = |x: f64| format!("[grid]\nspacing = 0.8\npoints = 41\nlevels = 3\n[grid.chains]\nfirst_level = 2\npoints = 21\ncommon_points = 41\n[initial_data]\nkind = \"punctures\"\n{}{}[gauge]\ninitial = \"pre_collapsed\"\n[evolution]\nt_end = 0.4\n", hole(-x, 0.5), hole(x, 0.5));
+    let star = |evolution: &str| format!("[grid]\nspacing = 0.8\npoints = 33\n[initial_data]\nkind = \"tov\"\nk = 100.0\nrho_c = 1.28e-3\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[evolution]\nt_end = 0.4\n{evolution}");
     let cases = [
         ("a tree with its boxes apart", holes(2.4)),
         ("a tree with its boxes merged", holes(1.2)),
-        ("a periodic grid", format!("[grid]\nspacing = 0.8\npoints = 33\nboundary = \"periodic\"\n[initial_data]\nkind = \"punctures\"\n{}[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 0.4\n", hole(0.05, 0.5))),
-        ("a universe", "[grid]\npoints = 32\nspacing = 0.2\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n".into()),
+        ("a periodic grid", format!("[grid]\nspacing = 0.8\npoints = 33\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"punctures\"\n{}[gauge]\ninitial = \"pre_collapsed\"\n[evolution]\nt_end = 0.4\n", hole(0.05, 0.5))),
+        ("a universe", "[grid]\npoints = 32\nspacing = 0.2\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n".into()),
         ("a star", star("")),
         ("a star on a fixed spacetime", star("cowling = true\n")),
     ];
     for (name, body) in cases {
-        let rf = parse(&format!("format = 3\n{body}[device]\nkind = \"gpu\"\n")).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let rf = parse(&format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[gauge]\neta = 2.0\n[evolution.damping]\nkappa1 = 0.02\n{body}[device]\nkind = \"gpu\"\n")).unwrap_or_else(|e| panic!("{name}: {e}"));
         let need = on_one_card(&rf, Registry::builtin()).unwrap()[0].1;
         let dir = std::env::temp_dir().join(format!("nr_room_{}", std::process::id()));
         reset_device_peak();

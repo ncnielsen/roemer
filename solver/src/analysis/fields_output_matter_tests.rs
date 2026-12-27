@@ -2,16 +2,20 @@
 //! for point, NaN in a run without matter, and a run stopped and resumed writes the same files.
 
 const TEXT: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 1.2
 points = 25
 levels = 3
-chains_from = 2
-chain_points = 13
+[grid.chains]
+first_level = 3
+points = 13
+[complex_scalar]
+potential = "mini"
 [initial_data]
 kind = "boson_star"
-potential = "mini"
 dr = 0.002
 superposition = "plain"
 [[initial_data.star]]
@@ -21,8 +25,12 @@ position = [-3.0, 0.0, 0.0]
 central_amplitude = 0.05
 position = [3.0, 0.0, 0.0]
 phase = 1.0
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.2
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fields"
 every = 0.6
@@ -73,8 +81,8 @@ fn the_planes_hold_the_matter_field() {
         assert_eq!(std::fs::read(dir.join("a").join(&f)).unwrap(), std::fs::read(dir.join("b").join(&f)).unwrap(), "output {k}");
     }
     // a run without matter writes NaN
-    let flat = TEXT.split("[initial_data]").next().unwrap().to_string() + "[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 0.6\n[[observe]]\nkind = \"fields\"\nevery = 0.6\nfields = [\"abs_phi\"]\nplane = \"xy\"\n";
-    let rf = crate::run::runfile::parse(&flat.replace("chains_from = 2\nchain_points = 13\n", "")).unwrap();
+    let flat = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 1.2\npoints = 25\nlevels = 3\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 0.6\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"fields\"\nevery = 0.6\nfields = [\"abs_phi\"]\nplane = \"xy\"\n";
+    let rf = crate::run::runfile::parse(flat).unwrap();
     crate::run::runner::run_with(&rf, "flat", &dir.join("c"), &[], &opts, |_| {}).unwrap();
     assert!(read(&dir, "c/flat_fields/000000.h5", "level1_box1/abs_phi").iter().all(|v| v.is_nan()));
     let _ = std::fs::remove_dir_all(&dir);

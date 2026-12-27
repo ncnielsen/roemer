@@ -431,7 +431,7 @@ mod run_file_tests {
     use numerical_relativity::run::runner::{run_with, RunOptions};
 
     /// GR2: a black-hole run file with every observer (constraints, horizon, track, adm, psi4 with its
-    /// flux) and `device = "gpu"` writes series computationally equivalent to the processor's, also when
+    /// flux) and `[device] kind = "gpu"` writes series computationally equivalent to the processor's, also when
     /// stopped and resumed.
     #[test]
     fn gpu_puncture_run_file_matches_cpu() {
@@ -440,7 +440,9 @@ mod run_file_tests {
             return;
         }
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 25
@@ -448,12 +450,15 @@ levels = 3
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.05, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.8
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "constraints"
 every = 0.2
@@ -463,7 +468,7 @@ r_out = 2.2
 [[observe]]
 kind = "horizon"
 every = 0.4
-puncture = 1
+body = 1
 r0 = 0.55
 [[observe]]
 kind = "track"
@@ -479,7 +484,7 @@ radius = 2.4
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_bh_{}", std::process::id()));
         let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
-        let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("t_end = 0.8", "t_end = 0.8\ndevice = \"gpu\"")).unwrap();
+        let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
         let opts = crate::gpu_options();
         let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resume"));
         run_with(&cpu_rf, "bh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
@@ -524,25 +529,31 @@ mod follow_tests {
             return;
         }
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 25
 levels = 3
-follow = 1
+[grid.follow]
+body = 1
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.12, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.6
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "horizon"
 every = 0.3
-puncture = 1
+body = 1
 r0 = 0.5
 [[observe]]
 kind = "track"
@@ -556,7 +567,7 @@ r_out = 2.2
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_follow_{}", std::process::id()));
         let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
-        let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("t_end = 0.6", "t_end = 0.6\ndevice = \"gpu\"")).unwrap();
+        let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
         let opts = crate::gpu_options();
         let (dc, dg) = (base.join("cpu"), base.join("gpu"));
         run_with(&cpu_rf, "bh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();
@@ -584,27 +595,32 @@ r_out = 2.2
             return;
         }
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.8
 points = 29
 levels = 3
-adaptive = true
-regrid_every = 2
+[grid.adaptive]
+every_steps = 2
 criterion = "lapse_gradient"
 threshold = 0.05
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-2.95, 0.05, 0.05]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [2.95, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 1.6
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "track"
 every = 0.2
@@ -616,7 +632,7 @@ r_out = 6.0
 "#;
         let base = std::env::temp_dir().join(format!("nr_gpu_adaptive_{}", std::process::id()));
         let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
-        let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("t_end = 1.6", "t_end = 1.6\ndevice = \"gpu\"")).unwrap();
+        let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
         let opts = crate::gpu_options();
         let (dc, dg) = (base.join("cpu"), base.join("gpu"));
         run_with(&cpu_rf, "bbh", &dc, &[], &RunOptions::default(), |_| {}).unwrap();

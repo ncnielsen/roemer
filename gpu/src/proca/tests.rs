@@ -72,7 +72,7 @@ fn gpu_proca_evolution_matches_cpu() {
     assert_eq!(nd, 0, "the GPU evolution differs from the processor's");
 }
 
-/// GR31: a Proca-star run file on refined boxes (two levels, `device = "gpu"`) writes series computationally equivalent to the
+/// GR31: a Proca-star run file on refined boxes (two levels, `[device] kind = "gpu"`) writes series computationally equivalent to the
 /// processor's (the Noether charge and central potential, the constraints), also when stopped and resumed
 /// on the GPU.
 #[test]
@@ -84,7 +84,9 @@ fn gpu_proca_star_run_file_matches_cpu() {
         return;
     }
     let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "proca"
 [grid]
 spacing = 0.8
 points = 21
@@ -96,8 +98,12 @@ dr = 0.002
 central_potential = 0.03
 position = [0.2, 0.0, 0.0]
 velocity = [0.1, 0.0, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.2
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "noether"
 every = 0.4
@@ -107,7 +113,7 @@ every = 0.4
 "#;
     let base = std::env::temp_dir().join(format!("nr_gpu_proca_{}", std::process::id()));
     let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
-    let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("t_end = 1.2", "t_end = 1.2\ndevice = \"gpu\"")).unwrap();
+    let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
     let opts = crate::gpu_options();
     let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resume"));
     run_with(&cpu_rf, "ps", &dc, &[], &RunOptions::default(), |_| {}).unwrap();

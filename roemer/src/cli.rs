@@ -26,7 +26,7 @@
 //!                                    defaults and repaired faults are newer than the file's `defaults`, and
 //!                                    which of its files are not here; --full: only print the file with every
 //!                                    default written out; warns
-//!                                    when device = "gpu" finds no usable card here;
+//!                                    when kind = "gpu" finds no usable card here;
 //!                                    ends with exit code 1 on any problem. For several cards it times them and prints the numbers
 //!                                    the run is planned with, the plan and what limits it; --measure: also write
 //!                                    the numbers of this computer's cards (--gpus; default all) to a file for
@@ -155,7 +155,7 @@ fn prepare_ahead(p: &dyn Extension, name: &str, text: &str, out: &Path, threads:
 }
 
 /// Run one parsed run file as `roemer run` does: `out/<name>.h5` with the provenance attributes (format,
-/// version, git commit, the run file's text), the GPU steppers supplied (used when the file says `device = "gpu"`),
+/// version, git commit, the run file's text), the GPU steppers supplied (used when the file says `[device] kind = "gpu"`),
 /// resumable from `out/checkpoints/`. Progress lines go to `log`. The error says its kind
 /// ([`numerical_relativity::Error`]); its text is what `roemer run` prints.
 pub fn run_file(rf: &numerical_relativity::run::runfile::RunFile, text: &str, name: &str, out: &Path, log: impl FnMut(&str)) -> numerical_relativity::Result<()> {
@@ -1042,14 +1042,14 @@ fn waves(args: &[String]) -> Result<(), Failed> {
 mod tests {
     use super::*;
 
-    /// The message about a run file that nothing reads names the older formats for their files only.
+    /// The message about a file that nothing reads names the older formats for their files only.
     #[test]
     fn older_formats_are_named() {
-        for old in ["h = 0.2\nhalf = 11.0\n", "format = 1\n[grid]\nh = 0.2\n", "format=1 # old\n"] {
-            assert!(super::older_format(old).contains("belong to older versions"), "{old}");
+        for old in ["h = 0.2\nhalf = 11.0\n", "format = 1\n[grid]\nh = 0.2\n", "format=3 # old\n"] {
+            assert!(super::not_a_run_file(old).contains("roemer 0.16"), "{old}");
         }
-        for other in ["format = 3\n[grid]\n", "format = 11\n", "some text\n", ""] {
-            assert_eq!(super::older_format(other), "", "{other}");
+        for other in ["format = 11\n", "some text\n", ""] {
+            assert!(!super::not_a_run_file(other).contains("roemer 0.16"), "{other}");
         }
     }
 
@@ -1090,15 +1090,15 @@ mod tests {
             c.set_from_argument(v).unwrap();
             Some(c)
         };
-        let hole = "format = 3\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.25, 0.25, 0.25]\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\ngpus = 2\nblock_points = 16\n";
+        let hole = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [0.25, 0.25, 0.25]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\ngpus = 2\nblock_points = 16\n";
         let cards = |given| with_cards(parse(hole).unwrap(), &given, &None).unwrap().device.cards;
         assert_eq!(cards(None).which, Which::Count(2));
         assert_eq!(cards(gpus("all")), Cards { which: Which::All, block_points: Some(16), ..Cards::default() });
-        let universe = "format = 3\n[grid]\npoints = 32\nspacing = 0.2\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n[device]\nkind = \"gpu\"\n";
+        let universe = "format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 32\nspacing = 0.2\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n[device]\nkind = \"gpu\"\n";
         assert_eq!(with_cards(parse(universe).unwrap(), &gpus("2"), &None).unwrap().device.cards.which, Which::Count(2));
         let cpu = parse(&hole.replace("kind = \"gpu\"\ngpus = 2\nblock_points = 16\n", "kind = \"cpu\"\n")).unwrap();
         assert!(with_cards(cpu.clone(), &gpus("2"), &None).unwrap_err().contains("--gpus needs [device] kind = \"gpu\""));
-        let star = parse("format = 3\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[device]\nkind = \"gpu\"\n").unwrap();
+        let star = parse("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"gpu\"\n").unwrap();
         for v in ["2", "all", "1,"] {
             assert!(with_cards(star.clone(), &gpus(v), &None).unwrap_err().contains("stars on one level run on the first card only"), "{v}");
             for what in ["generalized harmonic runs", "scalar–Gauss–Bonnet runs", "run files of extensions"] {
@@ -1129,55 +1129,13 @@ mod tests {
         let mut o = numerical_relativity::run::output::RunOutput::new();
         o.set_attr("result", "stopped at step 3");
         o.write(&dir.join("a.h5")).unwrap();
-        drop_kept_checkpoint(&dir, "a");
+        finished::forget(&dir, "a");
         assert!(ck.exists(), "an interrupted run keeps its checkpoint");
         o.set_attr("result", "completed to t = 1");
         o.write(&dir.join("a.h5")).unwrap();
-        assert!(completed(&dir, "a"));
-        drop_kept_checkpoint(&dir, "a");
+        assert!(finished::completed(&dir, "a"));
+        finished::forget(&dir, "a");
         assert!(!ck.exists(), "a completed run's kept checkpoint is removed");
         let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    /// A finished run with the same run file is skipped; not with --rerun, not when branching (--from), not when the
-    /// run file changed, not when the output says it failed.
-    #[test]
-    fn finished_runs_are_skipped_unless_asked_otherwise() {
-        let dir = std::env::temp_dir().join(format!("roemer_skip_{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let text = "format = 3\n# a run file\n";
-        let reg = Registry::builtin();
-        let mut o = numerical_relativity::run::output::RunOutput::new();
-        o.set_attr("run_file", text);
-        o.set_attr("result", "completed to t = 1");
-        o.write(&dir.join("a.h5")).unwrap();
-        assert!(skip_reason(&dir, "a", text, false, false, reg).unwrap().contains("skipped (roemer run --rerun computes it again)"));
-        assert!(skip_reason(&dir, "a", text, true, false, reg).is_none());
-        assert!(skip_reason(&dir, "a", text, false, true, reg).is_none(), "--from starts a new branch");
-        assert!(skip_reason(&dir, "a", "format = 3\n", false, false, reg).is_none());
-        assert!(skip_reason(&dir, "b", text, false, false, reg).is_none());
-        // a format-2 run file and its upgrade are the same run (the output of 0.9 holds the format-2 text)
-        let v2 = "format = 2\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[gauge]\nkappa1 = 0.1\n[evolution]\nt_end = 1.0\n";
-        let v3 = numerical_relativity::run::runfile::upgrade::upgrade_2_to_3(v2).unwrap().text;
-        o.set_attr("run_file", v2);
-        o.write(&dir.join("a.h5")).unwrap();
-        assert!(skip_reason(&dir, "a", &v3, false, false, reg).is_some());
-        assert!(skip_reason(&dir, "a", &v3.replace("kappa1 = 0.1", "kappa1 = 0.2"), false, false, reg).is_none());
-        // so are a format-3 file with a key under its former name and that file rewritten by `roemer upgrade`
-        let old = v3.clone() + "[device]\nkind = \"cpu\"\nout_of_core = false   # one card\n";
-        o.set_attr("run_file", &old);
-        o.write(&dir.join("a.h5")).unwrap();
-        let file = dir.join("old.toml");
-        std::fs::write(&file, &old).unwrap();
-        for _ in 0..2 {
-            assert_eq!(upgrade(std::slice::from_ref(&file), false, reg), ExitCode::SUCCESS);
-            let new = std::fs::read_to_string(&file).unwrap();
-            assert_eq!(new, old.replace("out_of_core", "ram_expansion"));
-            assert!(skip_reason(&dir, "a", &new, false, false, reg).is_some());
-        }
-        o.set_attr("result", "failed at t = 0.5: x");
-        o.write(&dir.join("a.h5")).unwrap();
-        assert!(skip_reason(&dir, "a", &v3, false, false, reg).is_none());
-        std::fs::remove_dir_all(&dir).ok();
     }
 }

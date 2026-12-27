@@ -214,7 +214,7 @@ fn adjusted_superposition_reduces_hamiltonian() {
 /// observer: the boson number on the boxes equals the equilibrium star's N to the grid's accuracy.
 #[test]
 fn boson_star_run_file() {
-    let text = "format = 2\n[grid]\nspacing = 1.2\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"boson_star\"\npotential = \"mini\"\n[[initial_data.star]]\ncentral_amplitude = 0.07\nvelocity = [0.05, 0.0, 0.0]\n[evolution]\nt_end = 0.6\n[[observe]]\nkind = \"noether\"\nevery = 0.3\n";
+    let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"complex_scalar\"\n[grid]\nspacing = 1.2\npoints = 25\nlevels = 2\n[complex_scalar]\npotential = \"mini\"\n[initial_data]\nkind = \"boson_star\"\n[[initial_data.star]]\ncentral_amplitude = 0.07\nvelocity = [0.05, 0.0, 0.0]\nposition = [0.0, 0.0, 0.0]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 0.6\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"noether\"\nevery = 0.3\n";
     let rf = crate::run::runfile::parse(text).unwrap();
     match &rf.initial_data {
         crate::run::runfile::InitialDataSpec::Other { kind, table } => {
@@ -251,7 +251,7 @@ fn boson_star_run_file() {
 
 /// Evolve one star (two levels, `n` points, coarsest spacing `h0`) to `t_end`; returns (t, N, max |φ|, α at the centre).
 fn evolve(pot: Potential, amp: f64, n: usize, h0: f64, t_end: f64, scale: f64, every: usize) -> Vec<[f64; 4]> {
-    let text = format!("format = 2\n[grid]\nspacing = {h0}\npoints = {n}\nlevels = 2\n[initial_data]\nkind = \"boson_star\"\npotential = \"{}\"\n{}[[initial_data.star]]\ncentral_amplitude = {amp}\n[evolution]\nt_end = {t_end}\n", pot.name(), match pot { Potential::Solitonic { sigma0 } => format!("sigma0 = {sigma0}\n"), Potential::SelfInteracting { lambda } => format!("lambda = {lambda}\n"), Potential::Mini => String::new() });
+    let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"complex_scalar\"\n[grid]\nspacing = {h0}\npoints = {n}\nlevels = 2\n[complex_scalar]\npotential = \"{}\"\n[initial_data]\nkind = \"boson_star\"\n{}[[initial_data.star]]\ncentral_amplitude = {amp}\nposition = [0.0, 0.0, 0.0]\n[gauge]\neta = 2.0\n[evolution]\nt_end = {t_end}\n[evolution.damping]\nkappa1 = 0.02\n", pot.name(), match pot { Potential::Solitonic { sigma0 } => format!("sigma0 = {sigma0}\n"), Potential::SelfInteracting { lambda } => format!("lambda = {lambda}\n"), Potential::Mini => String::new() });
     let rf = crate::run::runfile::parse(&text).unwrap();
     let mut r = crate::run::runner::build(&rf).unwrap();
     if scale != 1.0 {

@@ -10,7 +10,7 @@ mod golden;
 
 use golden::*;
 use numerical_relativity::run::cards::Cards;
-use numerical_relativity::run::runfile::{parse, upgrade::upgrade_2_to_3};
+use numerical_relativity::run::runfile::parse;
 use numerical_relativity::run::runner::run_with;
 use numerical_relativity_gpu::multi::{pair::Assistant, Patience};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 /// dissipation times √χ; with `_edge`: with the Sommerfeld condition alone at the outer edge; with `_join`:
 /// with the boxes joined with 6 points per axis; with `_wide`: in a larger coarsest box, for the room these need. Several may follow each other.
 fn the_case(name: &str) -> Case {
-    let options = [("_imposed", "impose_algebraic_constraints = true\n"), ("_ricci", "ricci_gamma = \"from-metric\"\n"), ("_weighted", "dissipation_weight = \"sqrt-chi\"\n"), ("_edge", "outer_edge = \"sommerfeld\"\n"), ("_join", "join_order = 6\n"), ("_wide", "")];
+    let options = [("_imposed", "impose_algebraic_constraints = true\n"), ("_ricci", "ricci_gamma = \"from_metric\"\n"), ("_weighted", "dissipation_weight = \"sqrt_chi\"\n"), ("_edge", "[boundary]\nkind = \"sommerfeld\"\n"), ("_join", "join_order = 6\n"), ("_wide", "")];
     let wide = name.contains("_wide");
     let (mut name, mut keys) = (name, String::new());
     while let Some((n, key)) = options.iter().find_map(|(s, key)| name.strip_suffix(s).map(|n| (n, key))) {
@@ -46,9 +46,8 @@ fn the_case(name: &str) -> Case {
         c.text = c.text.replace("\npoints = 21\n", "\npoints = 25\n");
     }
     if !keys.is_empty() {
-        c.text = c.text.replace("[evolution]
-", &format!("[evolution]
-{keys}"));
+        let (tables, keys): (Vec<&str>, Vec<&str>) = keys.split_inclusive("\"\n").partition(|k| k.starts_with('['));
+        c.text = c.text.replace("[evolution]\n", &format!("{}[evolution]\n{}", tables.concat(), keys.concat()));
     }
     c
 }
@@ -56,7 +55,7 @@ fn the_case(name: &str) -> Case {
 /// Run case `name` in `out` until it ends or reaches step `stop`; the outcome and the log. `minutes`: between checkpoints.
 fn run(name: &str, out: &Path, device: &str, stop: Option<usize>, minutes: f64) -> (String, Vec<String>) {
     let c = the_case(name);
-    let text = format!("{}\n[device]\n{device}\n", upgrade_2_to_3(&c.text).unwrap().text);
+    let text = format!("{}\n[device]\n{device}\n", c.text);
     let mut log = Vec::new();
     let result = in_pool(c.serial, || {
         let rf = parse(&text).unwrap_or_else(|e| panic!("{name}: {e}"));

@@ -275,8 +275,8 @@ mod tests {
             let e = device(keys).unwrap_err();
             assert!(e.contains(says), "{keys}: {e}");
         }
-        for key in ["gpus = 1", "block_points = 48", "computers = [\"10.0.0.2:4040\"]", "machine = \"a.toml\""] {
-            let e = crate::run::runfile::parse(&format!("format = 3\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n[device]\n{key}\n")).unwrap_err();
+        for key in ["gpus = 1", "block_points = 48", "computers = [\"10.0.0.2:4040\"]", "machine_file = \"a.toml\""] {
+            let e = crate::run::runfile::parse(&format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[device]\n{key}\n")).unwrap_err();
             assert!(e.contains("needs kind = \"gpu\""), "{e}");
         }
     }
@@ -314,10 +314,11 @@ mod tests {
     /// and cosmological ones are not.
     #[test]
     fn refused_by_name() {
-        let gpu = |body: &str, keys: &str| crate::run::runfile::parse(&format!("format = 3\n{body}\n[device]\nkind = \"gpu\"\n{keys}\n"));
-        let grid = "[grid]\nspacing = 0.5\npoints = 41\n";
-        let end = "[evolution]\nt_end = 1.0\n";
-        let star = format!("{grid}[initial_data]\nkind = \"tov\"\nk = 100.0\ngamma = 2.0\nrho_c = 1.28e-3\n{end}");
+        let gpu = |body: &str, keys: &str| crate::run::runfile::parse(&format!("format = 4\ndefaults = \"0.16\"\n{body}[device]\nkind = \"gpu\"\n{keys}\n"));
+        let end = "[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
+        let flat = format!("system = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"flat\"\n{end}");
+        let (gas, matter) = ("k = 100.0\n", "[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n");
+        let star = format!("{}{matter}[fluid.atmosphere]\nrho_atm = 1e-10\n", flat.replace("\"vacuum\"", "\"fluid\"").replace("kind = \"flat\"\n", &format!("kind = \"tov\"\nrho_c = 1.28e-3\n{gas}")));
         let refined = star.replace("points = 41\n", "points = 41\nlevels = 2\n");
         let dir = std::env::temp_dir().join(format!("nr_cards_table_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -325,11 +326,11 @@ mod tests {
         let mut table = crate::hydro::eos::tabulated::synthetic(model, [121, 41, 21], 1e-3);
         table.set_composition(crate::hydro::neutrinos::model_composition);
         table.write_stellarcollapse(&file, 0.0).unwrap();
-        let eos = format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.001\n", file.display());
-        let hot = format!("{}{eos}", refined.replace("k = 100.0\ngamma = 2.0\n", ""));
+        let eos = format!("[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature_mev = 0.001\natm_temperature_mev = 0.001\n", file.display());
+        let hot = refined.replace(gas, "").replace(matter, &eos);
         let cases = [
             (star.clone(), "stars on one level"),
-            (format!("{}[initial_data]\nkind = \"flat\"\n{end}", grid.replace("points = 41\n", "points = 41\nboundary = \"periodic\"\n")), "runs on a periodic grid"),
+            (format!("{flat}[boundary]\nkind = \"periodic\"\n"), "runs on a periodic grid"),
         ];
         for (body, name) in &cases {
             for keys in ["gpus = 2", "gpus = \"all\"", "gpus = [1]", "computers = [\"10.0.0.2:4040\"]"] {
@@ -338,11 +339,11 @@ mod tests {
             }
             gpu(body, "gpus = 1").unwrap_or_else(|e| panic!("{name}: {e}"));
         }
-        let hole = format!("{grid}[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.25, 0.25, 0.25]\n{end}");
-        let universe = "[grid]\npoints = 32\nspacing = 0.2\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\n";
-        let e = gpu(&refined, "gpus = 2\nram_expansion = \"auto\"").map(|_| ()).unwrap_err();
+        let hole = flat.replace("kind = \"flat\"\n", "kind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [0.25, 0.25, 0.25]\n");
+        let universe = "system = \"cosmology\"\n[grid]\npoints = 32\nspacing = 0.2\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 1.0\n[evolution]\nt_end = 6.0\nformulation = \"bssn\"\n";
+        let e = gpu(&refined, "gpus = 2\nram_expansion = true").map(|_| ()).unwrap_err();
         assert!(e.contains("stars with ram_expansion run on the first card only"), "{e}");
-        let field = "[fluid]\nmhd = true\na_b = 1.0\n";
+        let field = "[fluid.magnetic]\na_b = 1.0\n";
         let (magnetised, one_level) = (format!("{refined}{field}"), format!("{star}{field}"));
         let [leaking, radiating] = ["leakage", "m1"].map(|scheme| format!("{hot}[neutrinos]\nscheme = \"{scheme}\"\n"));
         for body in [&hole, universe, &refined, &hot, &magnetised, &one_level, &leaking, &radiating] {
@@ -355,15 +356,15 @@ mod tests {
             assert!(e.contains(&format!("{name} use the cards of one computer")), "{e}");
         }
         std::fs::remove_dir_all(&dir).ok();
-        let e = gpu(&universe.replace("[evolution]", "[cosmology]\nexterior = \"flrw\"\n[evolution]"), "gpus = 2").map(|_| ()).unwrap_err();
-        assert!(e.contains("exterior"), "{e}");
+        let e = gpu(&universe.replace("\"periodic\"", "\"flrw\""), "gpus = 2").map(|_| ()).unwrap_err();
+        assert!(e.contains("[boundary] kind = \"flrw\""), "{e}");
     }
 
     /// The generalized harmonic and scalar–Gauss–Bonnet run files, which are read on their own.
     #[test]
     fn other_formulations_are_refused_by_name() {
         let gh = |keys: &str| {
-            let text = format!("format = 3\n[grid]\nspacing = 0.1\npoints = 33\nlevels = 1\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n[device]\nkind = \"gpu\"\n{keys}\n");
+            let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.1\npoints = 33\nlevels = 1\n[initial_data]\nkind = \"flat\"\n[evolution]\nformulation = \"gh\"\nt_end = 1.0\n[device]\nkind = \"gpu\"\n{keys}\n");
             crate::spacetime::gh::runfile::parse(&text).map(|_| ())
         };
         let sgb = |keys: &str| {
@@ -382,7 +383,7 @@ mod tests {
     #[test]
     fn layouts_are_the_trees() {
         for x in [0.3, 1.2, 2.35] {
-            let text = format!("format = 2\n[grid]\nspacing = 0.8\npoints = 41\nlevels = 4\nchains_from = 2\nchain_points = 21\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [-{x}, 0.05, 0.05]\n[[initial_data.puncture]]\nmass = 0.5\nposition = [{x}, 0.05, 0.05]\n[gauge]\ninitial_lapse = \"pre-collapsed\"\n[evolution]\nt_end = 0.4\n");
+            let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.8\npoints = 41\nlevels = 4\n[grid.chains]\nfirst_level = 3\npoints = 21\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [-{x}, 0.05, 0.05]\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [{x}, 0.05, 0.05]\n[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 0.4\n[evolution.damping]\nkappa1 = 0.02\n");
             let rf = crate::run::runfile::parse(&text).unwrap();
             let planned = layouts(&rf, Registry::builtin()).unwrap();
             let tree = crate::run::runner::layout_in(&rf, Registry::builtin()).unwrap();

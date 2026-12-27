@@ -20,7 +20,7 @@ fn folder(name: &str) -> PathBuf {
     d
 }
 
-const FLAT: &str = "format = 3\n[grid]\nspacing = 0.5\npoints = 13\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 0.3\n";
+const FLAT: &str = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 13\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 0.3\n[evolution.damping]\nkappa1 = 0.02\n";
 
 #[test]
 fn help_and_version() {
@@ -66,7 +66,7 @@ fn outputs_of_one_path_are_refused() {
 fn the_end_that_is_reached_is_said() {
     let d = folder("end");
     let gh = FLAT.replace("[evolution]", "[evolution]\nformulation = \"gh\"");
-    let sgb = "format = 3\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\n[evolution]\nformulation = \"sgb\"\nt_end = 0.3\n[evolution.sgb]\nlambda = 0.0\n[excision]\nradius = 1.1\nswitch_off = [1.4, 1.9]\n";
+    let sgb = "format = 4\ndefaults = \"0.16\"\nsystem = \"scalar_gauss_bonnet\"\n[grid]\nspacing = 0.5\npoints = 17\n[scalar_gauss_bonnet]\nlambda = 0.0\nswitch_off = [1.4, 1.9]\n[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\n[evolution]\nt_end = 0.3\n[[excision]]\nbody = 1\nradius = 1.1\n";
     let end = "the run ends at t = 0.25 (t_end = 0.3 is not a whole number of steps of 0.125)";
     for (name, t) in [("main", FLAT), ("gh", &gh), ("sgb", sgb)] {
         let f = format!("a/{name}.toml");
@@ -98,7 +98,7 @@ fn what_a_command_does_not_know_is_refused_by_name() {
         assert!(left.is_empty(), "{args:?} made {left:?}");
     };
     for cmd in [
-        &["run", "a/x.toml"][..], &["check", "a/x.toml"], &["convert", "a/x.toml"], &["upgrade", "a/x.toml"], &["extensions"], &["lorene-points", "a/x.toml"], &["fuka-points", "a/x.toml"],
+        &["run", "a/x.toml"][..], &["check", "a/x.toml"], &["convert", "a/x.toml"], &["extensions"], &["lorene-points", "a/x.toml"], &["fuka-points", "a/x.toml"],
         &["waves", "x.h5", "--mass", "1"], &["cce", "x.h5"], &["cce", "memory", "x.h5"], &["testbed", "linear-wave"], &["assist", "--listen", "127.0.0.1:0", "--from", "127.0.0.1"],
         &["cluster", "add", "j.toml"], &["cluster", "status"], &["cluster", "dispatch"], &["cluster", "collect"], &["cluster", "run"], &["cluster", "cancel", "j"], &["cluster", "retry", "j"],
         &["cluster", "migrate", "j"], &["cluster", "verify", "j"], &["cluster", "compare", "j"],
@@ -124,7 +124,6 @@ fn what_a_command_does_not_know_is_refused_by_name() {
         (&["run", "--gpus", "many", "a/x.toml"], "--gpus: all, a number"),
         (&["run", "--prepare-ahead", "often", "a/x.toml"], "--prepare-ahead often"),
         (&["run"], "give a run file"),
-        (&["upgrade", "--stdout"], "give a run file"),
         (&["extensions", "all"], "'all'"),
         (&["testbed", "linear-waves"], "unknown testbed 'linear-waves'"),
         (&["testbed", "linear-wave", "--t-end", "soon"], "--t-end soon"),
@@ -168,7 +167,7 @@ fn what_is_replaced_or_not_written_is_said() {
     assert!(o.contains("skipped") && !o.contains("replaces"), "{o}");
     std::fs::write(d.join("a/good.toml"), FLAT.replace("points = 13", "points = 15")).unwrap();
     let (c, o, _) = run(&["run", "--out", "out", "a/good.toml"]);
-    assert!(c == Some(0) && o.contains("== good: replaces out/good.h5 (completed to t = ") && o.contains("of another run file"), "{o}");
+    assert!(c == Some(0) && o.contains("== good: replaces out/good.h5 (completed to t = ") && o.contains("with other settings or input files"), "{o}");
     // nothing to convert
     let (c, o, _) = run(&["convert", "a/good.toml"]);
     assert!(c == Some(0) && o.contains("a/good.toml: nothing to convert"), "{o}");
@@ -188,22 +187,20 @@ fn what_is_replaced_or_not_written_is_said() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
-/// `roemer check` says what the run's log says before the first step: about which star's box the shell of `constraints` lies,
-/// an `r_out` beyond the level's points, and (format 2) a sphere too near the coarsest level's face.
+/// `roemer check` says what the run's log says before the first step: about which star's box the shell of `constraints` lies
+/// and an `r_out` beyond the level's points.
 #[test]
 fn check_says_where_the_shells_lie() {
     let d = folder("shells");
-    let star = |x: &str| format!("[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [{x}, 0.0, 0.0]\n");
-    let file = |grid: &str, stars: &str, observe: &str| format!("format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n{grid}\n[initial_data]\nkind = \"stars\"\n{stars}[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"constraints\"\n{observe}\n");
-    let chains = "[grid.chains]\nfrom = 1\npoints = 21";
-    let hole = "format = 2\n[grid]\nspacing = 0.5\npoints = 21\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.25, 0.25, 0.25]\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"adm\"\nradius = 3.5\n";
+    let star = |x: &str| format!("[[initial_data.star]]\nk = 100.0\nrho_c = 1.28e-3\nposition = [{x}, 0.0, 0.0]\n");
+    let file = |grid: &str, stars: &str, observe: &str| format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n{grid}\n[initial_data]\nkind = \"stars\"\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n{stars}[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"constraints\"\nevery = 1.0\n{observe}\n");
+    let chains = "[grid.chains]\nfirst_level = 2\npoints = 21";
     for (name, file, says) in [
         ("two", file(chains, &(star("-10.0") + &star("10.0")), ""), Some("two: note: [[observe 1]] constraints: level 2 has a box per star; the shell lies about the middle of star 1's box")),
         ("coarse", file(chains, &(star("-10.0") + &star("10.0")), "level = 1"), None),
-        ("one", file("follow = 1", &star("0.0"), ""), Some("one: note: [[observe 1]] constraints: the box of level 2 follows the star; the shell lies about its middle")),
+        ("one", file("[grid.follow]\nbody = 1", &star("0.0"), ""), Some("one: note: [[observe 1]] constraints: the box of level 2 follows the star; the shell lies about its middle")),
         ("still", file("", &star("0.0"), ""), None),
         ("cut", file("", &star("0.0"), "r_out = 9.5"), Some("cut: note: [[observe 1]] constraints: r_out = 9.5 reaches beyond the points of level 2")),
-        ("near", hole.to_string(), Some("near: warning: [[observe 1]] adm: the sphere of radius 3.5")),
     ] {
         std::fs::write(d.join(format!("a/{name}.toml")), file).unwrap();
         let o = roemer(&d, &["check", &format!("a/{name}.toml")]);
@@ -221,9 +218,9 @@ fn check_says_where_the_shells_lie() {
 #[test]
 fn check_data_warns_of_a_star_of_another_mass() {
     let d = folder("masses");
-    let star = |x: &str| format!("[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [{x}, 0.0, 0.0]\n");
-    let two = format!("format = 3\n[grid]\nspacing = 2.0\npoints = 41\nlevels = 2\n[grid.chains]\nfrom = 1\npoints = 33\n[initial_data]\nkind = \"stars\"\n{}{}[evolution]\nt_end = 1.0\n", star("-15.0"), star("15.0"));
-    let one = "format = 3\n[grid]\nspacing = 1.6\npoints = 25\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n".to_string();
+    let star = |x: &str| format!("[[initial_data.star]]\nk = 100.0\nrho_c = 1.28e-3\nposition = [{x}, 0.0, 0.0]\n");
+    let two = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 2.0\npoints = 41\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = 33\n[initial_data]\nkind = \"stars\"\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n{}{}[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n", star("-15.0"), star("15.0"));
+    let one = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.6\npoints = 25\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n".to_string();
     for (name, file, warnings) in [("two", two, 2), ("one", one, 0)] {
         std::fs::write(d.join(format!("a/{name}.toml")), file).unwrap();
         let o = roemer(&d, &["check", "--data", &format!("a/{name}.toml")]);
@@ -257,7 +254,6 @@ fn exit_codes_and_where_failures_are_said() {
     code(&["waves", "none.h5", "--mass", "1"], 1, "roemer waves: none.h5");
     code(&["cce", "none.h5"], 1, "roemer cce: none.h5");
     code(&["lorene-points", "a/good.toml"], 1, "kind is not \"lorene\"");
-    code(&["upgrade", "a/bad.toml", "none.toml"], 1, "none.toml: ");
     // a run that fails: its checkpoint cannot be written where a file stands
     std::fs::create_dir_all(d.join("out")).unwrap();
     std::fs::write(d.join("out/checkpoints"), "").unwrap();

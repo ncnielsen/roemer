@@ -325,7 +325,7 @@ impl VacObserver {
         // the chains have merged), else the one at the centre
         let place = |l: usize| {
             let common_box = (tracked.len() >= 2).then(|| r.levels[l].iter().position(|n| tracked.iter().all(|p| n.contains(*p)))).flatten();
-            let bi = match (o.keys.contains_key("puncture"), common_box) {
+            let bi = match (o.body().is_some(), common_box) {
                 (false, Some(b)) => b,
                 _ => box_at(r, l, centre),
             };
@@ -334,14 +334,14 @@ impl VacObserver {
         // (this level's, and the coarser ones to say which would do for a horizon that does not fit)
         let places: Vec<Place> = (0..=l).rev().map(place).collect();
         let hs = HorizonSettings { l_max: key_usize(o, "l_max", 6), n_theta: 2 * key_usize(o, "l_max", 6) + 2, tol: 1e-7, ..Default::default() };
-        // the common horizon of several punctures (no `puncture` key): from the last surface found, else from
+        // the common horizon of several punctures (no `body` with a number): from the last surface found, else from
         // ellipsoids along the punctures' axis, and only once the punctures are within `max_separation` (default
         // 3 total masses) of each other: a common horizon forms well inside that, and a failing search is expensive
         let sep = tracked.iter().flat_map(|a| tracked.iter().map(move |b| ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt())).fold(0.0f64, f64::max);
         let near = sep <= key_f64(o, "max_separation", 3.0 * v.total_mass);
         // (tracked stars without punctures, boson stars, have no total mass to size those ellipsoids: one search from
-        // `r0` at the grid's centre, or at a star with the key `puncture`)
-        let common = !o.keys.contains_key("puncture") && tracked.len() >= 2 && v.total_mass > 0.0;
+        // `r0` at the grid's centre, or at a star with the key `body`)
+        let common = o.body().is_none() && tracked.len() >= 2 && v.total_mass > 0.0;
         // ... and after a failed search only once they have come closer (CommonSearch)
         if common && !(near && self.st.search.due(sep)) {
             let mut row = vec![f64::NAN; 17];

@@ -183,7 +183,6 @@ mod tests {
             let e = Machine::from_text(text, "x.toml").unwrap_err();
             assert!(e.starts_with("x.toml: ") && e.contains(says), "{text}: {e}");
         }
-        assert!(Given::parse(&toml::Value::Integer(3)).is_err());
         assert!(Given::File("/no/such/file".into()).read().unwrap_err().contains("/no/such/file"));
     }
 }

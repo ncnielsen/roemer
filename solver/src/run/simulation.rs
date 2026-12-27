@@ -535,7 +535,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("run.ckpt");
         let mut log = |l: &str| println!("{l}");
-        let step_of = |p: &Path| crate::run::resume::open(p, None, false, &mut |_| {}).unwrap().unwrap().clock.step;
+        let step_of = |p: &Path| crate::run::resume::open(p, &mut |_| {}).unwrap().unwrap().clock.step;
         assert!(!sim(flat_grid(13), &path, &mut log).run_until(&mut log, Some(3)).unwrap());
         let mut b = sim(flat_grid(13), &path, &mut log);
         assert_eq!(b.resumed_meta(), Some(&[1.0][..]));

@@ -458,7 +458,7 @@ fn punctures_off_grid(r: &RefinedTree, positions: &[[f64; 3]], lapse: Option<Ini
                 .sqrt();
             if d < NEAR_POINT_CELLS {
                 return Err(format!(
-                    "puncture {} at {:?} lies {d:.2} cells from a grid point of level {} (h = {h}): with the initial lapse 1 a puncture this close to a point blows the gauge up; move it at least {NEAR_POINT_CELLS} cells away (half a cell along each axis is safest), or use [gauge] initial = \"pre-collapsed\" (format 2: initial_lapse)",
+                    "puncture {} at {:?} lies {d:.2} cells from a grid point of level {} (h = {h}): with the initial lapse 1 a puncture this close to a point blows the gauge up; move it at least {NEAR_POINT_CELLS} cells away (half a cell along each axis is safest), or use [gauge] initial = \"pre_collapsed\"",
                     i + 1,
                     p,
                     l + 1
@@ -1438,26 +1438,13 @@ mod tests {
         }
     }
 
-    /// The checkpoint identity holds no device (interface review A3): the same for `device = "cpu"` and "gpu", and
-    /// it accepts what earlier releases wrote on either (their identity printed the device).
-    #[test]
-    fn checkpoint_identity_ignores_the_device() {
-        let text = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n";
-        let cpu = crate::run::runfile::parse(text).unwrap();
-        let gpu = crate::run::runfile::parse(&text.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\"")).unwrap();
-        let (ic, ig) = (checkpoint_identities(&cpu), checkpoint_identities(&gpu));
-        assert_eq!(ic, ig);
-        assert!(same_run(crate::run::checkpoint::identity_v1::run_file(&cpu).as_bytes(), &ig), "a processor checkpoint of an earlier release");
-        assert!(same_run(crate::run::checkpoint::identity_v1::run_file(&gpu).as_bytes(), &ic), "a GPU checkpoint of an earlier release");
-        let other = crate::run::runfile::parse(&text.replace("t_end = 1.0", "t_end = 2.0")).unwrap();
-        assert!(!same_run(crate::run::checkpoint::identity_v1::run_file(&other).as_bytes(), &ic));
-    }
-
     /// A small single-black-hole run file runs end to end and writes every observer.
     #[test]
     fn runs_a_small_puncture_file() {
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 25
@@ -1465,12 +1452,15 @@ levels = 3
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.05, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.4
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "constraints"
 every = 0.2
@@ -1480,7 +1470,7 @@ r_out = 2.2
 [[observe]]
 kind = "horizon"
 every = 0.4
-puncture = 1
+body = 1
 r0 = 0.55
 [[observe]]
 kind = "track"
@@ -1512,16 +1502,16 @@ radius = 3.0
     fn punctures_that_cannot_work_are_refused() {
         let file = |pos: &str, mass: f64, lapse: &str| {
             format!(
-                "format = 2\n[grid]\nspacing = 0.5\npoints = 33\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = {mass:?}\nposition = {pos}\n[gauge]\ninitial_lapse = \"{lapse}\"\n[evolution]\nt_end = 1.0\n"
+                "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 33\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = {mass:?}\nposition = {pos}\n[gauge]\ninitial = \"{lapse}\"\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n"
             )
         };
         let check = |pos: &str, mass: f64, lapse: &str| check_layout(&crate::run::runfile::parse(&file(pos, mass, lapse)).unwrap());
         let e = check("[0.03, 0.02, 0.01]", 1.0, "one").unwrap_err();
         println!("{e}");
-        assert!(e.contains("0.30 cells from a grid point of level 3") && e.contains("pre-collapsed"), "{e}");
-        check("[0.03, 0.02, 0.01]", 1.0, "pre-collapsed").unwrap();
+        assert!(e.contains("0.30 cells from a grid point of level 3") && e.contains("pre_collapsed"), "{e}");
+        check("[0.03, 0.02, 0.01]", 1.0, "pre_collapsed").unwrap();
         check("[0.0625, 0.0625, 0.0625]", 1.0, "one").unwrap();
-        assert!(check("[0.0, 0.0, 0.0]", 1.0, "pre-collapsed").unwrap_err().contains("lies on a grid point"));
+        assert!(check("[0.0, 0.0, 0.0]", 1.0, "pre_collapsed").unwrap_err().contains("lies on a grid point"));
         let e = check("[0.0625, 0.0625, 0.0625]", 100.0, "one").unwrap_err();
         assert!(e.contains("does not fit in the domain (half-width 8.000"), "{e}");
         // finest box: half-width 16 × 0.125 = 2; a horizon of radius 2.5 is larger
@@ -1533,7 +1523,7 @@ radius = 3.0
     /// its output, review 5.2).
     #[test]
     fn a_puncture_outside_every_box_is_reported() {
-        let rf = crate::run::runfile::parse("format = 2\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n").unwrap();
+        let rf = crate::run::runfile::parse("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n").unwrap();
         let r = build(&rf).unwrap();
         assert_eq!(r.try_track([0.1, 0.0, 0.0], 0.1), Some([0.1, 0.0, 0.0]));
         assert_eq!(r.try_track([-12530.0, 0.0, 0.0], 0.1), None);
@@ -1542,7 +1532,7 @@ radius = 3.0
     /// `check` without the data: the memory estimate is the one `describe` prints.
     #[test]
     fn the_memory_estimate_is_what_check_reports() {
-        let rf = crate::run::runfile::parse("format = 2\n[grid]\nspacing = 0.5\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n").unwrap();
+        let rf = crate::run::runfile::parse("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 41\nlevels = 2\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n").unwrap();
         let gb = memory_estimate_gb(&rf);
         assert!((gb - 2.0 * 41f64.powi(3) * 22.0 * 8.0 * 9.0 / 1e9).abs() < 1e-12);
         assert!(describe(&rf).contains(&format!("about {gb:.2} GB")));
@@ -1561,19 +1551,28 @@ radius = 3.0
 
     /// The run file of the ignored test `a_collapse_continues_past_horizon_formation` (parsed by a quick test, so that it cannot rot unseen).
     const COLLAPSE_RUN: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.25
 points = 49
 [initial_data]
 kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 7.993e-3
+radial_velocity = -0.05
+[fluid.atmosphere]
 rho_atm = 1e-10
-velocity = -0.05
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 60.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 1.0
@@ -1620,15 +1619,27 @@ r0 = 0.5
     #[test]
     fn a_star_from_a_run_file() {
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.5
 points = 41
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.5
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fluid"
 every = 0.5
@@ -1651,7 +1662,7 @@ fields = ["rho", "press", "vel", "alpha", "H"]
             let rf = crate::run::runfile::parse(&t).unwrap();
             let (a, b) = (base.join(format!("straight{cowling}")), base.join(format!("resumed{cowling}")));
             run(&rf, "star", &a, &[], |_| {}).unwrap();
-            run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5), ..Default::default() }, |_| {}).unwrap();
+            run_with(&rf, "star", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(5), ..Default::default() }, |_| {}).unwrap();
             assert!(b.join("checkpoints/star.ckpt").exists());
             run(&rf, "star", &b, &[], |_| {}).unwrap();
             let (oa, ob) = (RunOutput::read(&a.join("star.h5")).unwrap(), RunOutput::read(&b.join("star.h5")).unwrap());
@@ -1697,27 +1708,33 @@ fields = ["rho", "press", "vel", "alpha", "H"]
         let text = |chain_points: usize| {
             format!(
                 r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.5
 points = 41
 levels = 4
-chains_from = 2
-chain_points = {chain_points}
+[grid.chains]
+first_level = 3
+points = {chain_points}
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.483
+bare_mass = 0.483
 position = [1.53, 0.03, 0.03]
 momentum = [0.0, 0.133, 0.0]
 [[initial_data.puncture]]
-mass = 0.483
+bare_mass = 0.483
 position = [-1.53, 0.03, 0.03]
 momentum = [0.0, -0.133, 0.0]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02
 "#
             )
         };
@@ -1752,48 +1769,51 @@ t_end = 1.0
     }
 
     /// `[grid] common_points`: the last single box above the chains (the common region) has its own size, the
-    /// coarser single boxes `points`; `check` counts it; refused without chains from ≥ 2 and when not ≡ 1 (mod 4);
-    /// absent, the run file's identity (its `Debug` form, in checkpoints) is as before.
+    /// coarser single boxes `points`; `check` counts it; refused without chains from ≥ 2 and when not ≡ 1 (mod 4).
     #[test]
     fn a_common_region_of_its_own_size() {
-        let text = "format = 2\n[grid]\nspacing = 2.0\npoints = 25\nlevels = 4\nchains_from = 3\nchain_points = 13\ncommon_points = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [-3.0, 0.0, 0.0]\n[[initial_data.puncture]]\nmass = 0.5\nposition = [3.0, 0.0, 0.0]\n[evolution]\nt_end = 1.0\n";
+        let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 2.0\npoints = 25\nlevels = 4\n[grid.chains]\nfirst_level = 4\npoints = 13\ncommon_points = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [-3.0, 0.0, 0.0]\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [3.0, 0.0, 0.0]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
         let rf = crate::run::runfile::parse(text).unwrap();
         let r = layout(&rf).unwrap();
         assert_eq!(r.levels.iter().map(|l| l.iter().map(|nd| nd.grid.n()).collect::<Vec<_>>()).collect::<Vec<_>>(), [vec![25], vec![25], vec![33], vec![13, 13]]);
         assert_eq!((rf.grid.points_of_level(1), rf.grid.points_of_level(2)), (25, 33));
         let d = describe(&rf);
         assert!(d.contains("level 3 (the common region) 33³, half-width 8.000") && d.contains(&format!("{:.3} M points", (2 * 25usize.pow(3) + 33usize.pow(3) + 2 * 13usize.pow(3)) as f64 / 1e6)), "{d}");
-        assert!(format!("{rf:?}").contains("common_points: 33"));
-        assert!(!format!("{:?}", crate::run::runfile::parse(&text.replace("common_points = 33\n", "")).unwrap()).contains("common_points"));
         assert!(crate::run::runfile::parse(&text.replace("common_points = 33", "common_points = 31")).unwrap_err().contains("of the form 4k + 1"));
-        assert!(crate::run::runfile::parse(&text.replace("chains_from = 3", "chains_from = 1")).unwrap_err().contains("from ≥ 2"));
+        assert!(crate::run::runfile::parse(&text.replace("first_level = 4", "first_level = 2")).unwrap_err().contains("common_points"));
     }
 
-    /// A run file with one chain of boxes per puncture (`chains_from`): the layout as asked, the punctures
-    /// tracked through their boxes, and a stop and resume (checkpoint format 05, the box layout and the
+    /// A run file with one chain of boxes per puncture (`[grid.chains]`): the layout as asked, the punctures
+    /// tracked through their boxes, and a stop and resume (the box layout and the
     /// common-horizon search state included) computationally equivalent to the straight run.
     #[test]
     fn chains_of_boxes_from_a_run_file() {
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.8
 points = 29
 levels = 3
-chains_from = 2
-chain_points = 17
+[grid.chains]
+first_level = 3
+points = 17
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-1.95, 0.05, 0.05]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [1.95, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.8
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "track"
 every = 0.2
@@ -1804,10 +1824,12 @@ level = 1
 r_out = 6.0
 [[observe]]
 kind = "horizon"
+body = "common"
 every = 0.2
 level = 1
 l_max = 4
 max_separation = 5.0
+r0 = 1.0
 "#;
         let rf = crate::run::runfile::parse(text).unwrap();
         let t = build(&rf).unwrap();
@@ -1816,7 +1838,7 @@ max_separation = 5.0
         let base = std::env::temp_dir().join(format!("nr_chains_{}", std::process::id()));
         let (a, b) = (base.join("straight"), base.join("resumed"));
         run(&rf, "bbh", &a, &[], |_| {}).unwrap();
-        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
         run(&rf, "bbh", &b, &[], |_| {}).unwrap();
         let (oa, ob) = (RunOutput::read(&a.join("bbh.h5")).unwrap(), RunOutput::read(&b.join("bbh.h5")).unwrap());
         // the punctures move toward each other (the gauge); the boxes stay as laid out over this short run
@@ -1833,7 +1855,7 @@ max_separation = 5.0
             }
         }
         // chains and follow exclude each other; chains need punctures
-        assert!(crate::run::runfile::parse(&text.replace("chain_points = 17", "chain_points = 17\nfollow = 1")).unwrap_err().contains("leave out [grid] follow"));
+        assert!(crate::run::runfile::parse(&text.replace("[initial_data]", "[grid.follow]\nbody = 1\n[initial_data]")).unwrap_err().contains("[grid.follow]"));
         std::fs::remove_dir_all(&base).ok();
     }
 
@@ -1855,31 +1877,36 @@ max_separation = 5.0
     /// A binary with adaptive refinement (3d): the lapse criterion alone puts one box around each black hole on the
     /// finest level; the run regrids every two steps, and stopping after a regrid and resuming gives the straight
     /// run's output, computationally equivalent. With the punctures' tags (7f) and no criterion the boxes of
-    /// `chains_from` come back.
+    /// `[grid.chains]` come back.
     #[test]
     fn adaptive_binary_from_a_run_file() {
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.8
 points = 29
 levels = 3
-adaptive = true
-regrid_every = 2
+[grid.adaptive]
+every_steps = 2
 criterion = "lapse_gradient"
 threshold = 0.05
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-2.95, 0.05, 0.05]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [2.95, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 1.6
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "track"
 every = 0.2
@@ -1901,7 +1928,7 @@ r_out = 6.0
         let (a, b) = (base.join("straight"), base.join("resumed"));
         let mut regrids = 0;
         run(&rf, "bbh", &a, &[], |m| regrids += m.contains("regridded") as usize).unwrap();
-        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(5), ..Default::default() }, |_| {}).unwrap();
+        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(5), ..Default::default() }, |_| {}).unwrap();
         run(&rf, "bbh", &b, &[], |_| {}).unwrap();
         let (oa, ob) = (RunOutput::read(&a.join("bbh.h5")).unwrap(), RunOutput::read(&b.join("bbh.h5")).unwrap());
         for name in ["track", "constraints"] {
@@ -1916,7 +1943,7 @@ r_out = 6.0
         println!("adaptive binary: {regrids} regrids changed the layout; initial finest half-widths {:?}", t.levels[fine].iter().map(|nd| nd.half_width()).collect::<Vec<_>>());
         // (stopped after step 5, i.e. after the regrids at steps 2 and 4)
         // the punctures' tags alone reproduce the chains' boxes (9 points, centred within a parent cell)
-        let chains = crate::run::runfile::parse(&text.replace("criterion = \"lapse_gradient\"\nthreshold = 0.05", "criterion = \"none\"\nchains_from = 2\nchain_points = 9\nbuffer = 0")).unwrap();
+        let chains = crate::run::runfile::parse(&text.replace("criterion = \"lapse_gradient\"\nthreshold = 0.05", "criterion = \"none\"\nbuffer = 0\n[grid.chains]\nfirst_level = 3\npoints = 9")).unwrap();
         let t = build(&chains).unwrap();
         assert_eq!(t.levels.iter().map(|l| l.len()).collect::<Vec<_>>(), [1, 1, 2]);
         for (nd, p) in t.levels[2].iter().zip([[-2.95, 0.05, 0.05], [2.95, 0.05, 0.05]]) {
@@ -1924,8 +1951,7 @@ r_out = 6.0
             assert!((0..3).all(|k| (nd.origin[k] - p[k]).abs() <= 0.4 + 1e-9), "{:?} vs {p:?}", nd.origin);
         }
         // the keys check
-        assert!(crate::run::runfile::parse(&text.replace("adaptive = true", "adaptive = true\nfollow = 1")).unwrap_err().contains("leave out [grid] follow"));
-        assert!(crate::run::runfile::parse(&text.replace("adaptive = true\n", "")).unwrap_err().contains("format 3 has it as [grid.adaptive]"));
+        assert!(crate::run::runfile::parse(&text.replace("[initial_data]", "[grid.follow]\nbody = 1\n[initial_data]")).unwrap_err().contains("[grid.follow]"));
         assert!(crate::run::runfile::parse(&text.replace("lapse_gradient", "curl")).unwrap_err().contains("criterion"));
         std::fs::remove_dir_all(&base).ok();
     }
@@ -1935,7 +1961,9 @@ r_out = 6.0
     #[test]
     fn stop_and_resume_equals_a_straight_run() {
         let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.4
 points = 25
@@ -1943,12 +1971,15 @@ levels = 2
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.05, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.8
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "constraints"
 every = 0.2
@@ -1967,11 +1998,11 @@ radius = 2.4
         let base = std::env::temp_dir().join(format!("nr_resume_{}", std::process::id()));
         let (a, b) = (base.join("straight"), base.join("resumed"));
         run(&rf, "bh", &a, &[], |_| {}).unwrap();
-        run_with(&rf, "bh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(4), ..Default::default() }, |_| {}).unwrap();
+        run_with(&rf, "bh", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(4), ..Default::default() }, |_| {}).unwrap();
         assert!(b.join("checkpoints/bh.ckpt").exists());
         // another run file must not resume from it
         let other = crate::run::runfile::parse(&text.replace("t_end = 0.8", "t_end = 1.2")).unwrap();
-        assert!(run(&other, "bh", &b, &[], |_| {}).unwrap_err().contains("different run file"));
+        assert!(run(&other, "bh", &b, &[], |_| {}).unwrap_err().contains("a checkpoint of another run: [evolution] t_end was 0.8 and is 1.2"));
         run(&rf, "bh", &b, &[], |_| {}).unwrap();
         let (oa, ob) = (RunOutput::read(&a.join("bh.h5")).unwrap(), RunOutput::read(&b.join("bh.h5")).unwrap());
         for name in ["constraints", "track", "psi4"] {
@@ -1985,21 +2016,21 @@ radius = 2.4
         std::fs::remove_dir_all(&base).ok();
     }
 
-    /// BSSN from a run file (`[evolution] formulation = "bssn"`, `[gauge] scheme` in format 2; roadmap 2g-b): the scheme is read, κ₁ = κ₂ = 0 and a κ key is
+    /// BSSN from a run file (`[evolution] formulation = "bssn"`): the scheme is read, κ₁ = κ₂ = 0 and a κ key is
     /// refused; on a binary with chains of boxes Θ stays exactly 0 on every box (BSSN does not evolve it) while the
     /// other fields move away from the Z4c evolution of the same data.
     #[test]
     fn bssn_from_a_run_file() {
-        let text = "format = 2\n[grid]\nspacing = 0.8\npoints = 29\nlevels = 3\nchains_from = 2\nchain_points = 17\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [-1.95, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.puncture]]\nmass = 0.5\nposition = [1.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\n[gauge]\ninitial_lapse = \"pre-collapsed\"\nscheme = \"bssn\"\neta = 2.0\n[evolution]\nt_end = 1.0\n";
+        let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.8\npoints = 29\nlevels = 3\n[grid.chains]\nfirst_level = 3\npoints = 17\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [-1.95, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [1.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\n[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 1.0\nformulation = \"bssn\"\n";
         let rf = crate::run::runfile::parse(text).unwrap();
         let p = rf.gauge.params;
         assert!(p.formulation == crate::spacetime::z4c::Formulation::Bssn && p.damping == crate::spacetime::z4c::Damping::NONE && p.gauge.shift.eta() == Some(2.0));
         for k in ["kappa1 = 0.02", "kappa2 = 0.0"] {
-            let e = crate::run::runfile::parse(&text.replace("eta = 2.0", k)).unwrap_err();
+            let e = crate::run::runfile::parse(&format!("{text}[evolution.damping]\n{k}\n")).unwrap_err();
             assert!(e.contains("no constraint damping"), "{e}");
         }
-        assert!(crate::run::runfile::parse(&text.replace("\"bssn\"", "\"bsn\"")).unwrap_err().contains("use \"z4c\", \"ccz4\", \"z4cc\" or \"bssn\""));
-        let z4c = crate::run::runfile::parse(&text.replace("scheme = \"bssn\"\n", "")).unwrap();
+        assert!(crate::run::runfile::parse(&text.replace("\"bssn\"", "\"bsn\"")).unwrap_err().contains("[evolution] formulation = \"bsn\": use \"z4c\""));
+        let z4c = crate::run::runfile::parse(&text.replace("formulation = \"bssn\"\n", "[evolution.damping]\nkappa1 = 0.02\n")).unwrap();
         let (mut tb, mut tz) = (build(&rf).unwrap(), build(&z4c).unwrap());
         let dt = rf.evolution.courant * rf.grid.spacing;
         for _ in 0..4 {
@@ -2024,7 +2055,9 @@ radius = 2.4
 
     /// The run file of the ignored test `a_single_puncture_with_bssn` (parsed by a quick test, so that it cannot rot unseen).
     const BSSN_PUNCTURE_RUN: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 1.6
 points = 25
@@ -2032,13 +2065,14 @@ levels = 5
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 1.0
+bare_mass = 1.0
 position = [0.05, 0.05, 0.05]
 [gauge]
-initial_lapse = "pre-collapsed"
-scheme = "bssn"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 60.0
+formulation = "bssn"
 [[observe]]
 kind = "constraints"
 every = 5.0
@@ -2048,7 +2082,7 @@ r_out = 4.0
 [[observe]]
 kind = "horizon"
 every = 10.0
-puncture = 1
+body = 1
 level = 3
 r0 = 0.9
 "#;
@@ -2082,7 +2116,7 @@ r0 = 0.9
 
     #[test]
     fn refuses_a_horizon_search_that_does_not_fit() {
-        let text = "format = 2\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.05, 0.05, 0.05]\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"horizon\"\npuncture = 1\nr0 = 0.7\n";
+        let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [0.05, 0.05, 0.05]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"horizon\"\nevery = 1.0\nbody = 1\nr0 = 0.7\n";
         let err = validate(&crate::run::runfile::parse(text).unwrap()).unwrap_err();
         assert!(err.contains("lower r0"), "{err}");
         assert!(validate(&crate::run::runfile::parse(&text.replace("r0 = 0.7", "r0 = 0.55")).unwrap()).is_ok());
@@ -2090,7 +2124,7 @@ r0 = 0.9
 
     #[test]
     fn refuses_a_puncture_on_a_grid_point() {
-        let text = "format = 2\n[grid]\nspacing = 0.4\npoints = 25\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\n[evolution]\nt_end = 1.0\n";
+        let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.4\npoints = 25\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [0.0, 0.0, 0.0]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
         let err = build(&crate::run::runfile::parse(text).unwrap()).err().unwrap();
         assert!(err.contains("lies on a grid point"), "{err}");
     }
@@ -2100,7 +2134,7 @@ r0 = 0.9
     #[test]
     fn spectral_puncture_data_on_every_level() {
         let text = |solver: &str| {
-            format!("format = 2\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"punctures\"\n{solver}\n[[initial_data.puncture]]\nmass = 0.5\nposition = [1.05, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.puncture]]\nmass = 0.5\nposition = [-0.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\nspin = [0.0, 0.0, 0.05]\n[evolution]\nt_end = 1.0\n")
+            format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"punctures\"\n{solver}\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [1.05, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [-0.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\nspin = [0.0, 0.0, 0.05]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n")
         };
         let fd = build(&crate::run::runfile::parse(&text("")).unwrap()).unwrap();
         let sp = build(&crate::run::runfile::parse(&text("solver = \"spectral\"\nn_a = 24\nn_b = 24\nn_phi = 8")).unwrap()).unwrap();
@@ -2118,17 +2152,16 @@ r0 = 0.9
     /// the Bowen–York puncture solution, so χ and the extrinsic curvature on every level equal those of
     /// `kind = "punctures"` with the same finite differences up to the far-field boundary sums of the coarsest level (the XCTS solve sums the
     /// sources' moments over the unknowns only); the lapse is the XCTS one (positive, below one), the shift
-    /// Ω × r; with `initial_gauge = "standard"` the gauge is the usual one. `roemer check` describes the data.
+    /// Ω × r; with `[gauge] initial` the gauge is the usual one. `roemer check` describes the data.
     #[test]
     fn xcts_black_holes_on_every_level() {
         use crate::spacetime::z4c::{Z_ALPHA, Z_AT, Z_BETA, Z_CHI};
-        let body = "[[initial_data.black_hole]]\nmass = 0.5\nposition = [1.05, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.black_hole]]\nmass = 0.5\nposition = [-0.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\nspin = [0.0, 0.0, 0.05]\n[evolution]\nt_end = 1.0\n";
-        let text = |kind: &str, extra: &str| format!("format = 2\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 3\n[initial_data]\nkind = \"{kind}\"\n{extra}\n{}", body.replace("black_hole", if kind == "xcts" { "black_hole" } else { "puncture" }));
-        let rf = crate::run::runfile::parse(&text("xcts", "omega = [0.0, 0.0, 0.02]")).unwrap();
+        let text = |kind: &str, extra: &str, gauge: &str| format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.4\npoints = 25\nlevels = 3\n[initial_data]\nkind = \"{kind}\"\n{extra}\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [1.05, 0.05, 0.05]\nmomentum = [0.0, 0.1, 0.0]\n[[initial_data.puncture]]\nbare_mass = 0.5\nposition = [-0.95, 0.05, 0.05]\nmomentum = [0.0, -0.1, 0.0]\nspin = [0.0, 0.0, 0.05]\n[gauge]\neta = 2.0\n{gauge}[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n");
+        let rf = crate::run::runfile::parse(&text("xcts", "omega = [0.0, 0.0, 0.02]", "")).unwrap();
         assert!(describe(&rf).contains("extended conformal thin sandwich") && describe(&rf).contains("2 black hole(s)"), "{}", describe(&rf));
         assert_eq!(rf.initial_data.puncture_positions().len(), 2);
         let xc = build(&rf).unwrap();
-        let by = build(&crate::run::runfile::parse(&text("punctures", "solver = \"finite-difference\"")).unwrap()).unwrap();
+        let by = build(&crate::run::runfile::parse(&text("punctures", "solver = \"finite_difference\"", "")).unwrap()).unwrap();
         let st = xc.levels[0][0].grid.raw().len() / 25usize.pow(3);
         for (l, (a, b)) in xc.levels.iter().zip(&by.levels).enumerate() {
             let (ra, rb) = (a[0].grid.raw(), b[0].grid.raw());
@@ -2151,24 +2184,24 @@ r0 = 0.9
             assert!(amin > 0.0 && amax < 1.0 && dshift < 1e-12, "level {l}: α {amin} … {amax}, shift {dshift:e}");
         }
         // the standard gauge: pre-collapsed lapse, zero shift
-        let std = build(&crate::run::runfile::parse(&text("xcts", "initial_gauge = \"standard\"").replace("[evolution]", "[gauge]\ninitial_lapse = \"pre-collapsed\"\n[evolution]")).unwrap()).unwrap();
+        let std = build(&crate::run::runfile::parse(&text("xcts", "", "initial = \"pre_collapsed\"\n")).unwrap()).unwrap();
         let r = std.levels[1][0].grid.raw();
         assert!(r.chunks(st).all(|x| (x[Z_ALPHA] - x[Z_CHI].sqrt()).abs() < 1e-14 && x[Z_BETA..Z_BETA + 3].iter().all(|b| *b == 0.0)));
         // errors
-        let bad = |from: &str, to: &str| crate::run::runfile::parse(&text("xcts", "").replacen(from, to, 1)).unwrap_err();
+        let bad = |from: &str, to: &str| crate::run::runfile::parse(&text("xcts", "", "").replacen(from, to, 1)).unwrap_err();
         assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\nlapse_at_puncture = 2.0").contains("lapse_at_puncture"));
-        assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\ninitial_gauge = \"zero\"").contains("initial_gauge"));
-        assert!(bad("kind = \"xcts\"", "kind = \"xcts\"\n[initial_data.star]\nrho_c = 1e-3").contains("together"));
-        assert!(bad("mass = 0.5", "mass = 0.0").contains("[[initial_data.puncture 1]] mass"));
-        assert!(crate::run::runfile::parse(&text("xcts", "").replace("[[initial_data.black_hole]]", "[[initial_data.hole]]")).unwrap_err().contains("unknown key 'hole'"));
+        assert!(bad("eta = 2.0", "eta = 2.0\ninitial = \"zero\"").contains("[gauge] initial"));
+        assert!(bad("[gauge]", "[[initial_data.star]]\nrho_c = 1e-3\n[gauge]").contains("system = \"fluid\""));
+        assert!(bad("bare_mass = 0.5", "bare_mass = 0.0").contains("[[initial_data.puncture 1]] bare_mass"));
+        assert!(crate::run::runfile::parse(&text("xcts", "", "").replace("[[initial_data.puncture]]", "[[initial_data.hole]]")).unwrap_err().contains("unknown key 'hole'"));
     }
 
     /// `kind = "xcts"` with a star: the spacetime solved with the TOV star as matter equals the TOV solution
     /// to truncation error, and the star evolves like the `tov` one.
     #[test]
     fn a_star_from_xcts() {
-        let xcts = "format = 2\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"xcts\"\n[initial_data.star]\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\nr_out = 6.0\n";
-        let tov = xcts.replace("kind = \"xcts\"\n[initial_data.star]", "kind = \"tov\"");
+        let xcts = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 0.5\npoints = 41\n[initial_data]\nkind = \"xcts\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n[[observe]]\nkind = \"constraints\"\nevery = 0.5\nr_out = 6.0\n";
+        let tov = xcts.replace("kind = \"xcts\"\n[[initial_data.star]]", "kind = \"tov\"");
         let (rx, rt) = (crate::run::runfile::parse(xcts).unwrap(), crate::run::runfile::parse(&tov).unwrap());
         assert!(rx.initial_data.is_star() && describe(&rx).contains("TOV star"));
         let (bx, bt) = (build(&rx).unwrap(), build(&rt).unwrap());

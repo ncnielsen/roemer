@@ -133,8 +133,9 @@ fn every_key_of_the_format_is_used_and_read() {
             bad.push(format!("{name}: {e}"));
         }
         let root: toml::Table = text.parse().unwrap();
-        let reader = match root["evolution"].get("formulation").and_then(|f| f.as_str()) {
-            Some(f @ ("gh" | "sgb")) => f,
+        let reader = match (root["system"].as_str(), root["evolution"].get("formulation").and_then(|f| f.as_str())) {
+            (_, Some("gh")) => "gh",
+            (Some("scalar_gauss_bonnet"), _) => "sgb",
             _ => "main",
         };
         let mut all = Vec::new();

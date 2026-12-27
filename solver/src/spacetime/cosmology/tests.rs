@@ -449,11 +449,14 @@ fn sigw_excess_is_truncation() {
 }
 
 const RUN_FILE: &str = r#"
-format = 3
+format = 4
+defaults = "0.16"
+system = "cosmology"
 [grid]
 points = 10
 spacing = 0.6283185307179586
-boundary = "periodic"
+[boundary]
+kind = "periodic"
 [initial_data]
 kind = "curvature_perturbation"
 a_zeta = 1e-3
@@ -461,7 +464,7 @@ sigma = 0.3
 k_star = 1.0
 h0 = 5.0
 seed = 4
-[cosmology]
+[gauge]
 mu_l = 4.0
 [evolution]
 t_end = 0.4
@@ -478,7 +481,7 @@ kind = "constraints"
 every = 0.1
 "#;
 
-/// A cosmological run file (format 3, the registry's pieces): read, checked, run through the one run loop; stopped
+/// A cosmological run file (the registry's pieces): read, checked, run through the one run loop; stopped
 /// and resumed from its checkpoint it gives output computationally equivalent (identical to the last bit) to the
 /// uninterrupted run's, and its state equals the evolver stepped by hand (the papers' Δτ schedule). Keys and settings
 /// outside the cosmological set are refused.
@@ -562,7 +565,7 @@ fn cosmology_run_file_and_resume() {
         println!("C8 refused: {e}");
         assert!(!e.to_string().is_empty());
     }
-    let flat = "format = 3\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[evolution]\nt_end = 1.0\n";
+    let flat = "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.5\npoints = 17\n[initial_data]\nkind = \"flat\"\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
     assert!(crate::run::runfile::parse(&format!("{flat}[cosmology]\nmu_l = 4\n")).unwrap_err().contains("applies to"));
     assert!(crate::run::runfile::parse(&format!("{flat}[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.5\n")).is_err());
 }

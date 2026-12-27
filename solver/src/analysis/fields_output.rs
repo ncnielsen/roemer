@@ -537,31 +537,39 @@ mod tests {
     }
 
     const BINARY: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.8
 points = 29
 levels = 3
-chains_from = 2
-chain_points = 17
+[grid.chains]
+first_level = 3
+points = 17
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-1.95, 0.35, -0.15]
 [[initial_data.puncture]]
-mass = 0.4
+bare_mass = 0.4
 position = [1.95, -0.25, 0.45]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.4
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fields"
+name = "fields_1"
 every = 0.2
 fields = ["alpha", "chi", "psi", "K", "beta", "H", "M", "gt_xy", "abs_psi4"]
 [[observe]]
 kind = "fields"
+name = "fields_2"
 every = 0.4
 levels = [1, 3]
 stride = 2
@@ -724,7 +732,7 @@ precision = "single"
         let _ = std::fs::remove_dir_all(&base);
         let (a, b) = (base.join("straight"), base.join("resumed"));
         run(&rf, "bbh", &a, &[], |_| {}).unwrap();
-        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
         // the collection so far lists the outputs before the stop
         let partial = std::fs::read_to_string(b.join("bbh_fields_1.xmf")).unwrap();
         assert_eq!(parse_xml(&partial).one("Xdmf").one("Domain").one("Grid").all("Grid").len(), 3);
@@ -838,7 +846,7 @@ precision = "single"
     /// The disk estimate: points kept per box, components, bytes and outputs.
     #[test]
     fn disk_estimate_counts_points_fields_and_outputs() {
-        let o = ObserveSpec { kind: "fields".into(), every: 0.5, keys: [("fields".to_string(), toml::Value::Array(vec!["alpha".into(), "beta".into()])), ("stride".to_string(), toml::Value::Integer(2))].into_iter().collect() };
+        let o = ObserveSpec { kind: "fields".into(), name: "fields".into(), every: 0.5, keys: [("fields".to_string(), toml::Value::Array(vec!["alpha".into(), "beta".into()])), ("stride".to_string(), toml::Value::Integer(2))].into_iter().collect() };
         let spec = FieldsSpec::parse(&o, 2, false).unwrap();
         let (bytes, n) = disk_estimate(&spec, &[(0, 33), (1, 33), (1, 17)], 0.5, 10.0);
         assert_eq!(n, 21);

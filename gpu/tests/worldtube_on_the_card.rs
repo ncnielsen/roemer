@@ -17,7 +17,7 @@ fn the_worldtube_is_read_alike_on_the_card() {
     let _ = std::fs::remove_dir_all(&dir);
     let run = |device: &str| {
         let text = format!(
-            "format = 3\n[grid]\nspacing = 0.25\npoints = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.353, 0.047, 0.051]\n[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 0.25\n[device]\nkind = \"{device}\"\n[[observe]]\nkind = \"cce_worldtube\"\nevery = 0.0625\nradius = 2.4\nl_max = 6\n"
+            "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.25\npoints = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [0.353, 0.047, 0.051]\n[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 0.25\n[evolution.damping]\nkappa1 = 0.02\n[device]\nkind = \"{device}\"\n[[observe]]\nkind = \"cce_worldtube\"\nevery = 0.0625\nradius = 2.4\nl_max = 6\n"
         );
         run_with(&parse(&text).unwrap(), device, &dir, &[], &gpu_options(), |_| {}).unwrap();
         let out = RunOutput::read(&dir.join(format!("{device}.h5"))).unwrap();

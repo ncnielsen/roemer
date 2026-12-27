@@ -12,7 +12,7 @@ fn scratch(tag: &str) -> std::path::PathBuf {
 
 /// A run file on one grid of `points` points at `spacing`, with `id` more keys of `[initial_data]` and `rest`.
 fn text(values: &Path, spacing: f64, points: usize, id: &str, rest: &str) -> String {
-    format!("format = 3\n[grid]\nspacing = {spacing}\npoints = {points}\n[initial_data]\nkind = \"fuka_hole\"\nfile = \"{}\"\nhorizon_radius = 0.779327\n{id}{rest}", values.display())
+    format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = {spacing}\npoints = {points}\n[initial_data]\nkind = \"fuka_hole\"\nfile = \"{}\"\nhorizon_radius = 0.779327\n{id}[gauge]\neta = 2.0\n[evolution.damping]\nkappa1 = 0.02\n{rest}", values.display())
 }
 const END: &str = "[evolution]\nt_end = 0.1\ncourant = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.05\nr_in = 1.2\nr_out = 1.5\n[[observe]]\nkind = \"horizon\"\nevery = 0.05\nr0 = 0.6\n";
 
@@ -104,10 +104,9 @@ fn values_outside_are_the_files_and_what_does_not_fit_is_refused() {
     // the run file
     for (id, rest, words) in [
         ("filling_order = 9\n", END, "from 2 to 7"),
-        ("spin = 1.5\n", END, "> -1 and < 1"),
+        ("dimensionless_spin = 1.5\n", END, "> -1 and < 1"),
         ("mass = -1.0\n", END, "a number > 0"),
         ("position = [1.0, 0.0, 0.0]\n", END, "unknown key 'position'"),
-        ("initial_gauge = \"standard\"\n", END, "unknown key 'initial_gauge'"),
     ] {
         let e = parse(&text(&values, 0.1, 33, id, rest)).err().unwrap_or_else(|| panic!("not refused: {id}")).to_string();
         assert!(e.contains(words), "{words}: {e}");
@@ -117,7 +116,7 @@ fn values_outside_are_the_files_and_what_does_not_fit_is_refused() {
     for (from, to, words) in [
         ("points = 33\n", "points = 33\ncentre = [1.0, 0.0, 0.0]\n", "does not hold the hole at the origin"),
         ("points = 33\n", "points = 33\nlevels = 2\n[grid.adaptive]\nevery = 4\n", "[grid.adaptive]"),
-        ("points = 33\n", "points = 33\nboundary = \"periodic\"\n", "periodic"),
+        ("points = 33\n", "points = 33\n[boundary]\nkind = \"periodic\"\n", "periodic"),
     ] {
         let rf = parse(&text(&values, 0.1, 33, "", END).replace(from, to)).unwrap();
         let e = HoleSpec::of(&rf).unwrap().points(&rf).unwrap_err();

@@ -135,7 +135,7 @@ pub fn scratch(tag: &str) -> PathBuf {
     d
 }
 
-/// `text` for the GPU: a format-3 file without a `[device]` table gets one.
+/// `text` for the GPU: a run file without a `[device]` table gets one.
 pub fn on_gpu(text: &str) -> String {
     assert!(!text.contains("[device]"));
     format!("{text}[device]\nkind = \"gpu\"\n")
@@ -162,28 +162,33 @@ pub const STEPS: usize = 5;
 pub fn gh(from_horizon: bool) -> String {
     let excision = if from_horizon { "from_horizon = true\nbuffer = 0.7\nscheme = \"copy\"" } else { "scheme = \"one_sided\"" };
     format!(
-        r#"format = 3
+        r#"format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.8
 points = 29
 levels = 3
-follow = true
+[grid.follow]
+body = 1
 [initial_data]
 kind = "kerr_schild"
 mass = 0.8
-spin = 0.3
+kerr_a = 0.3
 position = [0.39, 0.0, 0.0]
 velocity = [0.34, 0.0, 0.0]
+[gauge]
+mu_l = 0.1
+mu_s = 0.1
 [evolution]
 formulation = "gh"
 t_end = 1.0
 courant = 0.25
 dissipation = 0.1
-[evolution.gh]
+[evolution.damping]
 gamma0 = 1.0
-mu_l = 0.1
-mu_s = 0.1
-[excision]
+[[excision]]
+body = 1
 radius = 1.1
 {excision}
 [[observe]]
@@ -197,28 +202,31 @@ every = 0.4
 }
 
 /// A spinning hole in scalar–Gauss–Bonnet gravity on two levels; the scalar grows from zero.
-pub const SGB: &str = r#"format = 3
+pub const SGB: &str = r#"format = 4
+defaults = "0.16"
+system = "scalar_gauss_bonnet"
 [grid]
 spacing = 0.4
 points = 29
 levels = 2
+[scalar_gauss_bonnet]
+lambda = 0.05
+switch_off = [1.3, 1.8]
 [initial_data]
 kind = "kerr_schild"
 mass = 1.0
-spin = 0.5
+kerr_a = 0.5
 [evolution]
-formulation = "sgb"
 t_end = 0.5
-[evolution.sgb]
-lambda = 0.05
-[excision]
+[[excision]]
+body = 1
 radius = 1.0
-switch_off = [1.3, 1.8]
 [[observe]]
 kind = "horizon"
 every = 0.5
 [[observe]]
-kind = "constraint"
+kind = "constraints"
+name = "constraint"
 every = 0.2
 "#;
 
@@ -244,7 +252,9 @@ pub fn write_table(dir: &Path) -> PathBuf {
 /// keeps the checkpoint of its last step.
 pub fn hot_star(table: &Path, neutrinos: &str, observer: &str) -> String {
     format!(
-        r#"format = 3
+        r#"format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.5
 points = 17
@@ -258,12 +268,16 @@ rho_atm = 1e-10
 [fluid.eos]
 kind = "tabulated"
 table = "{}"
-cold_temperature = 0.001
-atm_temperature = 0.001
+cold_temperature_mev = 0.001
+atm_temperature_mev = 0.001
 [neutrinos]
+[gauge]
+eta = 2.0
 {neutrinos}
 [evolution]
 t_end = 1.125
+[evolution.damping]
+kappa1 = 0.02
 [checkpoint]
 keep_last = true
 [[observe]]

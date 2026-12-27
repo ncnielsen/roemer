@@ -121,7 +121,7 @@ fn initial_data_kind(text: &str) -> Option<String> {
 
 /// What `roemer check` reports for one run file's text, as a structure (the file's paths count from `folder`): parsed with [`registry`], described, the
 /// layout checked (when the memory fits `available`) and, with `data`, the initial data set up. `why_no_gpu` is
-/// asked only for a file that says `device = "gpu"`.
+/// asked only for a file that says `[device] kind = "gpu"`.
 pub fn check_info(text: &str, name: &str, folder: &Path, data: bool, available: Option<f64>, why_no_gpu: impl FnOnce() -> Option<String>) -> Result<CheckInfo, Failure> {
     let reg = registry().map_err(with_kind)?;
     if is_run_file(text) {
@@ -438,13 +438,13 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
 mod tests {
     use super::*;
 
-    const STAR: &str = "format = 2\n[grid]\nspacing = 1.0\npoints = 21\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[evolution]\nt_end = 1.0\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n";
+    const STAR: &str = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 21\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"fluid\"\nevery = 0.5\n";
 
     /// A good run file is described; a bad one gives the parser's message; other text is refused.
     #[test]
     fn checks_run_files() {
         let d = check_text(STAR, "star").unwrap();
-        assert!(d.starts_with("format 2: 1 level(s) of 21³"), "{d}");
+        assert!(d.starts_with("format 4: 1 level(s) of 21³"), "{d}");
         let e = check_text(&STAR.replace("points = 21", "points = \"many\""), "star").unwrap_err();
         assert!(e.contains("points"), "{e}");
         assert!(check_text("hello", "x").unwrap_err().contains("format"));
@@ -454,17 +454,17 @@ mod tests {
     /// file without a GPU too.
     #[test]
     fn check_info_fields() {
-        let c = check_info(STAR, "star", false, Some(1e6), || None).unwrap();
-        assert_eq!((c.format.as_str(), c.kind.as_deref(), c.device.as_deref()), ("format 2", Some("tov"), Some("cpu")));
+        let c = check_info(STAR, "star", Path::new(""), false, Some(1e6), || None).unwrap();
+        assert_eq!((c.format.as_str(), c.kind.as_deref(), c.device.as_deref()), ("format 4", Some("tov"), Some("cpu")));
         let g = c.grid.unwrap();
         assert_eq!((g.levels, g.points, g.spacing, g.finest_spacing), (1, 21, 1.0, 1.0));
         assert_eq!(c.observers, ["fluid"]);
         assert!(c.memory_gb.unwrap() > 0.0 && c.warnings.is_empty() && c.layout_checked && !c.data_checked);
-        let c = check_info(&STAR.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\""), "star", false, Some(1e-9), || Some("no driver".into())).unwrap();
+        let c = check_info(&STAR.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n"), "star", Path::new(""), false, Some(1e-9), || Some("no driver".into())).unwrap();
         assert_eq!(c.warnings.len(), 2, "{:?}", c.warnings);
         assert!(c.warnings.iter().any(|w| w.contains("no usable graphics card here (no driver)")), "{:?}", c.warnings);
         assert!(!c.layout_checked);
-        assert_eq!(check_info("hello", "x", false, None, || None).unwrap_err().0, "run_file");
+        assert_eq!(check_info("hello", "x", Path::new(""), false, None, || None).unwrap_err().0, "run_file");
     }
 
     /// The kinds of the core's errors: one per variant, whatever the message says.
@@ -492,7 +492,7 @@ mod tests {
         let rf = numerical_relativity::run::runfile::parse(STAR).unwrap();
         let e = numerical_relativity::run::runner::run(&rf, "star", &dir, &[], |_| {}).unwrap_err();
         assert_eq!(kind_of(&e), "checkpoint", "{e}");
-        let gpu = numerical_relativity::run::runfile::parse(&STAR.replace("t_end = 1.0", "t_end = 1.0\ndevice = \"gpu\"")).unwrap();
+        let gpu = numerical_relativity::run::runfile::parse(&STAR.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
         let e = numerical_relativity::run::runner::run(&gpu, "gpu_star", &dir, &[], |_| {}).unwrap_err();
         assert_eq!(kind_of(&e), "device", "{e}");
         std::fs::remove_dir_all(&dir).ok();
