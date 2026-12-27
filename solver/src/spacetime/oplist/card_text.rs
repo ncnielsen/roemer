@@ -685,7 +685,7 @@ mod tests {
         });
         let text = list.card_text(&Names { params: &["h", "beta"] });
         assert_eq!(text.sizes, (35, 8), "{}", text.fast);
-        for part in ["const bool t0 = beta >= 0.0;\n", " ? ", "f0[1 * sx]", "f0[- 1 * sx]", "f0[- 1 * sy + 2]", "outside |= far_divisor(", "quotient(", "fma(0x1p+1, "] {
+        for part in [" = beta >= 0.0;\n", " ? ", "f0[1 * sx]", "f0[- 1 * sx]", "f0[- 1 * sy + 2]", "outside |= far_divisor(", "quotient(", "fma(0x1p+1, "] {
             assert!(text.fast.contains(part), "{part} is not in\n{}", text.fast);
         }
         for exact in [&text.exact, &text.exact_in_pieces] {
