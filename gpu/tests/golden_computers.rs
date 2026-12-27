@@ -35,7 +35,9 @@ fn the_case(name: &str) -> Case {
     let golden = if name == "moving" { "fx_vacuum" } else { name };
     let mut c = cases().into_iter().find(|c| c.name == golden).unwrap_or_else(|| panic!("no case {name}"));
     if name == "moving" {
-        let text = c.text.replace("[-2.35, 0.05, 0.05]", "[-2.79999999, 0.05, 0.05]").replace("[2.35, 0.05, 0.05]", "[2.80000001, 0.05, 0.05]");
+        // A box moves when its hole passes 2.8 (half a cell of the coarse grid from its centre). The right hole starts at that place and passes it
+        // outwards and back; the left one passes it inwards, the only move whose new points come from the other computer's half.
+        let text = c.text.replace("[-2.35, 0.05, 0.05]", "[-2.8001, 0.05, 0.05]").replace("[2.35, 0.05, 0.05]", "[2.80000001, 0.05, 0.05]");
         assert_ne!(c.text, text);
         c.text = text;
     }
@@ -206,8 +208,11 @@ fn the_path_of_a_hole_is_the_processors() {
         let (result, log) = run("moving", &out, device, None, 1e9);
         (digest_dir(&out, "moving", &result, &[]), log)
     };
-    let (both, log) = on(&with_an_equal(&second.address), "both");
+    let relay = Relay::new(&second.address, None, false);
+    let (both, log) = on(&with_an_equal(&relay.address), "both");
     took_part("moving", &log);
+    // (`whoever_is_left_ends_within_15_seconds` waits for this message)
+    assert!(relay.seen.lock().unwrap().contains(&(false, "layers")), "no box took new points from the other computer");
     assert_eq!(both, on("kind = \"cpu\"", "processor").0);
     let _ = std::fs::remove_dir_all(&dir);
 }
