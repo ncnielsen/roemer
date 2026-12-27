@@ -46,14 +46,20 @@ Radice et al. 2016 also name for THC. That is the scheme here, equation for equa
 - **Opacities**: scattering on free nucleons and absorption of ν_e on neutrons and ν̄_e on protons, averaged over
   the neutrino spectrum for the number (κ₀) and the energy (κ₁) (A6–A19).
 - **Effective rates**: each free rate is damped by the time neutrinos need to diffuse out,
-  R_eff = R/(1 + t_diff/t_loss), t_diff = D τ²/(c κ) with D = 6 (NRPyLeakage's choice; Ruffert et al. wrote 3 and
-  "to be calibrated": `diffusion_factor`).
+  R_eff = R/(1 + t_diff/t_loss), t_diff = D τ²/(c κ) with D = 6 (`diffusion_factor`). This is not Ruffert et al.'s
+  diffusion time, which is 3 (Δs/c) τ with Δs the length of the way out (A21): τ/κ stands for that length, as in Rosswog &
+  Liebendörfer 2003, and O'Connor & Ott 2010 doubled the 3 for more reasonable luminosities. In the layer of a hot star that
+  shines, τ/κ is about a fifth of the length to the surface.
 - **Optical depths**: each cell takes the least, over its six face neighbours, of the neighbour's depth plus the
   proper distance times the mean opacity of the two cells. The sweeps are repeated over all levels at the start
   until the depths stop changing; during the run each box sweeps once per step (Neilsen et al.: "no explicit
   iteration" was needed), its ghost cells taking the parent's depths and the parent the mean of its children.
   Only face neighbours: off the axes a path of least resistance on a cubic grid is a city-block path, so depths
   there can come out up to √3 too large (a test measures it).
+- **The spacing decides the luminosity.** The neutrinos of a hot neutron star leave a layer about 0.15 M_sun (0.2 km) thick. The
+  luminosities of a 1.5 M_sun star at 10 MeV come out at 13 to 20 % of their limit with cells of 0.6 M_sun, 59 to 64 % with
+  0.15 and 79 to 87 % with 0.075 (measured: `verification/neutrino-leakage-convergence/`). Do not read a leakage luminosity
+  from one spacing.
 
 The equations with their numbers, the constants and the choices where the paper leaves one are written out at the
 top of the source, `solver/src/hydro/neutrinos.rs`.

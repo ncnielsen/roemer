@@ -58,6 +58,10 @@ All notable changes are recorded here. The format follows
   - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2 takes 3.6 times less processor time in a box of 65³ points, of CCZ4 3.2 times, with Maxwell's field 2.6 times
     (`context_ai_assisted_development/08_documentation/rebuild_equations_once.md`). Fluids, horizons and output take as long as before, and so do cards.
   - *What changes:* no value of any run; they are the same to the last bit, on processors with and without AVX2.
+- **The leakage's test on a hot star asks what its grid can show, and the guide says which spacing a luminosity needs.** `leakage_with_a_real_table` asked that two coarse grids agree to 25 %.
+  They did up to 0.15.0 because two errors cancelled; since 0.16.0 keeps the star's cold surface, they do not. The leakage converges, but to 10 % only with cells of about 0.04 M_sun.
+  - *What changes:* no value of any run. The guide has a paragraph and a known limitation, and says where the diffusion time departs from Ruffert et al. 1996 (A21).
+  - *Tested:* the sweeps against closed formulas in two spheres, and, with a table, cells along the radius against an integral (`verification/neutrino-leakage-convergence/`).
 
 ## [0.16.1] — 2026-12-27
 
