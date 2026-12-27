@@ -6,7 +6,7 @@ software to carry on: it's built to be extended without changing it. Two extensi
 - **Your own matter** plugs into the evolution through the `Matter` trait, on the processor and the GPU
   ([Your own matter](matter.md)).
 - **Your own code** plugs into the `roemer` program as an *extension*. An extension can add **pieces
-  to ordinary format-3 run files** (an initial-data kind, a top-level table that puts matter on the boxes, an
+  to ordinary run files** (an initial-data kind, a table that puts matter on the boxes, an
   observer) through the *registry*, and it can bring **whole run files** of its own (its own format, runner
   and measurements). This chapter describes both.
 
@@ -21,8 +21,8 @@ Before you write one, check whether you need to. Often you don't:
 
 | Your runs need | Use |
 |---|---|
-| Grids, black holes, stars, the built-in observers | a format-3 run file; no extension |
-| Your own initial data, matter on the boxes, or measurements, in otherwise ordinary runs | an extension that registers pieces of format-3 files ([below](#pieces-of-run-files-the-registry)) |
+| Grids, black holes, stars, the built-in observers | a run file; no extension |
+| Your own initial data, matter on the boxes, or measurements, in otherwise ordinary runs | an extension that registers pieces of run files ([below](#pieces-of-run-files-the-registry)) |
 | A new kind of matter in your own program | the `Matter` trait ([Your own matter](matter.md)) |
 | Their own run files, runner or measurements, run by `roemer` like any other file | an extension that claims its files |
 | Full control in your own program | the library directly ([Using the library](library.md)) |
@@ -33,10 +33,10 @@ The whole interface is one trait. An extension implements `numerical_relativity:
 
 | Method | What it does |
 |---|---|
-| `name()` | a short name (for example `my_project`) |
+| `name()` | a short name (for example `my_project`): lower-case letters, digits and `_`. Run files name the extension's pieces with it |
 | `about()` | one line for `roemer extensions` |
-| `register(registry)` | optional: add pieces of format-3 run files ([the registry](#pieces-of-run-files-the-registry)) |
-| `claims(text)` | optional: whether the extension reads a whole run file with this text; asked only for files that are not format 3 or 2. Two extensions that claim the same file are an error |
+| `register(registry)` | optional: add pieces of run files ([the registry](#pieces-of-run-files-the-registry)) |
+| `claims(text)` | optional: whether the extension reads a whole run file with this text; asked only for files of another format than the software's own. Two extensions that claim the same file are an error |
 | `check(name, text)` | parse and check the file: a one-line description, or what is wrong |
 | `run(name, text, out, log)` | run the file, write the results into the folder `out`, report progress through `log` |
 | `convert(text)` | optional: the file rewritten in the extension's current format, for `roemer convert` |
@@ -45,14 +45,13 @@ The whole interface is one trait. An extension implements `numerical_relativity:
 | `run_prepared(name, text, out, prepared, log)` | optional: `run` with those data; by default it ignores them and calls `run` |
 
 Only `name` and `about` are required. An extension that reads its own files implements `claims`, `check` and
-`run`; one that adds pieces of format-3 files implements `register`. The last three are there for speed: they let `roemer` solve the next
+`run`; one that adds pieces of run files implements `register`. The last three are there for speed: they let `roemer` solve the next
 file's initial data on the processor while the GPU evolves the current one
 ([GPU: several runs in a row](gpu.md#several-runs-in-a-row-initial-data-prepared-ahead)). `prepare` must compute
 exactly what `run` would compute itself, so the results do not change.
 
 You get one thing for free: `roemer` reads and checks every file before it runs any of them, so a mistake in the
-tenth file is found before hours of computing on the first nine. Format-2 files are always read by the software
-itself.
+tenth file is found before hours of computing on the first nine.
 
 ## Writing one
 
@@ -72,7 +71,7 @@ use std::path::Path;
 pub struct MyProject;
 
 impl Extension for MyProject {
-    fn name(&self) -> &'static str { "my-project" }
+    fn name(&self) -> &'static str { "my_project" }
     fn about(&self) -> &'static str { "my project: its run files (format my-1)" }
     fn claims(&self, text: &str) -> bool { text.contains("format = \"my-1\"") }
     fn check(&self, _name: &str, text: &str) -> Result<String> {
@@ -99,7 +98,7 @@ To use your extension, you build your own copy of `roemer` with it. That's easie
 # mod my_project {
 #     pub struct MyProject;
 #     impl numerical_relativity::run::extension::Extension for MyProject {
-#         fn name(&self) -> &'static str { "my-project" }
+#         fn name(&self) -> &'static str { "my_project" }
 #         fn about(&self) -> &'static str { "" }
 #         fn claims(&self, _text: &str) -> bool { false }
 #         fn check(&self, _name: &str, _text: &str) -> numerical_relativity::Result<String> { todo!() }
@@ -134,16 +133,18 @@ prepares initial data ahead, test also that the results have the same bytes with
 ## Pieces of run files: the registry
 
 Often a research project needs only one new piece in otherwise ordinary runs: its own initial data, matter on the boxes, or a
-measurement. An extension adds such pieces to format-3 run files, which then check, run, checkpoint,
+measurement. An extension adds such pieces to run files, which then check, run, checkpoint,
 resume and branch like any other: there is one run loop, and the pieces plug into it.
 
 The pieces a program knows are held in a **registry** (`numerical_relativity::run::registry::Registry`). The built-in
 ones (the tables `[grid]`, `[gauge]`, …, the initial-data kinds `flat`, `punctures`, `tov`, …, the observers
-`constraints`, `horizon`, …) are entries in it too. An extension adds its own in `register`; a name that the
-software or another extension already registered stops the program at start with both owners named:
+`constraints`, `horizon`, …) are entries in it too. An extension adds its own in `register`.
+A run file names them after the extension, so that no name can be taken twice: an initial-data kind or an observer is `"EXTENSION:PIECE"`
+(`kind = "my_light:div_e"`), and a table is `[extension.EXTENSION]` if it has the extension's name, else `[extension.EXTENSION.TABLE]`.
+A piece that one extension registers twice stops the program at start:
 
 ```text
-roemer: extension clash: initial data kind 'light_pulse' is registered twice: by pulses and by clash
+roemer: extension pulses: initial data kind 'pulses:light_pulse' is registered twice: by pulses and by pulses
 ```
 
 Three kinds of entry:
@@ -151,7 +152,7 @@ Three kinds of entry:
 | Entry | Names | Built into | Does |
 |---|---|---|---|
 | `InitialDataEntry` | `[initial_data] kind = "…"` | `InitialData` | fills the boxes (`fill_tree`), may say which matter they carry (`matter`) and where its objects are (`positions`, for chains of boxes), describes itself for `roemer check` |
-| `SectionEntry` | a top-level table `[…]` | `Physics` | supplies the boxes' matter (`matter`), adjusts the tree after the initial data (`setup_tree`, its note stored in the output); checks the whole file (`check`), adds to the memory estimate (`memory_doubles_per_point`); for stars on refinement boxes switches its physics on in the fluid tree (`setup_fluid`) and keeps its state in named checkpoint sections (`save_fluid`, `restore_fluid`, `note_fluid`, `fields`) |
+| `SectionEntry` | a table `[extension.…]` | `Physics` | supplies the boxes' matter (`matter`), adjusts the tree after the initial data (`setup_tree`, its note stored in the output); checks the whole file (`check`), adds to the memory estimate (`memory_doubles_per_point`); for stars on refinement boxes switches its physics on in the fluid tree (`setup_fluid`) and keeps its state in named checkpoint sections (`save_fluid`, `restore_fluid`, `note_fluid`, `fields`) |
 | `ObserverEntry` | `[[observe]] kind = "…"` | `BuiltObserver` | the columns of its series and an `Observer` of the run loop; its state goes into checkpoints (`save`, `restore`) |
 
 An entry is made with `new` (its name and its build function) and what differs from the defaults: `keys`, `doc`, `gpu` (default: not on the GPU),
@@ -162,8 +163,8 @@ methods for stars (`setup_fluid`, `save_fluid`, `restore_fluid`, `note_fluid`, `
 Every entry lists its keys (`KeySpec`) with their types (`KeyType`), so a misspelt or mistyped key is refused when
 the file is read, with the nearest name suggested. A key can say more of itself, and the file is then checked against it
 before your build function is called: `required()`, the range of a number (`above`, `from`, `below`, `to`), the `words` a text may be, and
-the `keys` of a nested table. Its default (`or`, `or_whole`, `or_flag`, `or_word`, `or_zeros`, or `or_computed` in words) and its `unit` are
-documentation: the table your build function gets holds what the file says. Numbers that are not finite are always refused.
+the `keys` of a nested table. Its default (`or`, `or_whole`, `or_flag`, `or_word`, `or_zeros`) stands in the
+table that your build function gets when the file leaves the key out; one described in words with `or_computed` is worked out by the build function itself. `unit` is documentation. Numbers that are not finite are always refused.
 The build function checks what takes several values together; it runs when
 the file is read, so it must only check, not solve: solving belongs in `fill_tree`. An observer entry names the
 systems it observes and, if it needs them, the initial-data kinds it requires (`requires`; a top-level table it
@@ -179,14 +180,14 @@ use numerical_relativity::run::registry::*;
 use numerical_relativity::run::{ObserveCx, Observer, SystemView};
 use std::sync::Arc;
 
-/// `[light]`: electromagnetic fields on every box.
+/// `[extension.my_light]`: electromagnetic fields on every box.
 struct Light;
 impl Physics for Light {
     fn describe(&self) -> String { "Maxwell's equations on every box".into() }
     fn matter(&self) -> Option<Arc<dyn Matter>> { Some(Arc::new(Maxwell)) }
 }
 
-/// `kind = "toroidal_pulse"`: a divergence-free electric field in flat space.
+/// `kind = "my_light:toroidal_pulse"`: a divergence-free electric field in flat space.
 struct Pulse { amplitude: f64 }
 impl InitialData for Pulse {
     fn describe(&self) -> String { format!("a toroidal electric field, A = {}", self.amplitude) }
@@ -201,7 +202,7 @@ impl InitialData for Pulse {
     }
 }
 
-/// `kind = "div_e"`: the divergence of E inside a ball, on the coarsest box.
+/// `kind = "my_light:div_e"`: the divergence of E inside a ball, on the coarsest box.
 struct DivE { radius: f64 }
 impl Observer for DivE {
     fn observe(&mut self, cx: &mut ObserveCx) -> numerical_relativity::Result<Option<Vec<f64>>> {
@@ -213,21 +214,21 @@ impl Observer for DivE {
 
 const PULSE_KEYS: &[KeySpec] = &[KeySpec::new("amplitude", KeyType::Number).from(0.0).or(1e-3).doc("A")];
 fn pulse(t: &toml::Table) -> numerical_relativity::Result<Box<dyn InitialData>> {
-    let amplitude = t.get("amplitude").and_then(|v| v.as_float()).unwrap_or(1e-3);
+    let amplitude = t["amplitude"].as_float().unwrap(); // a number: the key's row says so, with its default
     Ok(Box::new(Pulse { amplitude }))
 }
 
-const DIV_E_KEYS: &[KeySpec] = &[KeySpec::new("radius", KeyType::Number).doc("the ball")];
+const DIV_E_KEYS: &[KeySpec] = &[KeySpec::new("radius", KeyType::Number).above(0.0).or(4.0).doc("the ball")];
 fn div_e(a: &ObserverArgs) -> numerical_relativity::Result<BuiltObserver> {
-    Ok(BuiltObserver::new(["t", "div_e_rms", "div_e_max"], DivE { radius: a.spec.number("radius").unwrap_or(4.0) }))
+    Ok(BuiltObserver::new(["t", "div_e_rms", "div_e_max"], DivE { radius: a.spec.number("radius").unwrap() }))
 }
 
 pub struct MyLight;
 impl Extension for MyLight {
-    fn name(&self) -> &'static str { "my-light" }
-    fn about(&self) -> &'static str { "light on the boxes of format-3 runs" }
+    fn name(&self) -> &'static str { "my_light" }
+    fn about(&self) -> &'static str { "light on the boxes" }
     fn register(&self, r: &mut Registry) -> numerical_relativity::Result<()> {
-        r.section(SectionEntry::new("light", |_t| Ok(Box::new(Light))).gpu(true).doc("Maxwell on every box"))?;
+        r.section(SectionEntry::new("my_light", |_t| Ok(Box::new(Light))).gpu(true).doc("Maxwell on every box"))?;
         r.initial_data(InitialDataEntry::new("toroidal_pulse", pulse).keys(PULSE_KEYS).doc("a toroidal electric field"))?;
         r.observer(ObserverEntry::new("div_e", div_e).keys(DIV_E_KEYS).doc("div E inside a ball"))
     }
@@ -241,26 +242,32 @@ fn main() -> std::process::ExitCode {
 A run file of this program then reads:
 
 ```toml
-format = 3
+format = 4
+defaults = "0.17"
+system = "vacuum"
 [grid]
 spacing = 0.5
 points = 49
 levels = 3
 [initial_data]
-kind = "toroidal_pulse"
+kind = "my_light:toroidal_pulse"
 amplitude = 1e-3
-[light]
+[extension.my_light]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 10.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
-kind = "div_e"
+kind = "my_light:div_e"
 every = 0.5
 radius = 4.0
 ```
 
 `roemer extensions` lists each extension's pieces with their keys, `roemer check` describes and checks the file
-(the memory counts the matter's fields), and `roemer run` runs, checkpoints and resumes it. The extension's table
-and initial-data keys are part of the checkpoint's identity, so a resume with other values is refused.
+(the memory counts the matter's fields), and `roemer run` runs, checkpoints and resumes it. The keys of the extension's table and
+initial data, their defaults included, are part of the checkpoint's identity, so a resume with other values is refused.
 
 **Observers that work at every step, or end a run.** An `Observer` of the run loop can do more than push rows at
 its times:
@@ -359,7 +366,7 @@ why the entries are built in (with `gpu: true`): a plug-in cannot yet bring a pr
   the GPU crate knows the matter they put on the boxes (vacuum, `Maxwell`, `MaxwellCleaning`, and the built-in
   `ComplexScalarField` and `ProcaField`). New matter on the GPU needs
   its device functions in the GPU crate.
-- Boxes that follow objects (`[grid] follow`) follow punctures and stars; an extension's objects get chains of
+- Boxes that follow objects (`[grid.follow]`) follow punctures and stars; an extension's objects get chains of
   boxes (`[grid.chains]`) at their `positions`, which stay where they started.
 - An extension's `Physics` on vacuum boxes keeps no state of its own in checkpoints (the matter's fields are part of
   the boxes' state). The hooks for stars on refinement boxes (`setup_fluid`, `save_fluid`, `restore_fluid`,

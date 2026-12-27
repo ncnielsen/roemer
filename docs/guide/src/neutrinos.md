@@ -10,7 +10,7 @@ emission rates from the leakage's layer. The M1 part is described [below](#the-m
 Leakage and M1 need a tabulated equation of state ([Tabulated nuclear equations of state](fluids.md#tabulated-nuclear-equations-of-state)),
 with stars of `kind = "tov"` or `"stars"` built from the table, or binaries imported from FUKA (`kind = "fuka"`,
 [FUKA](fuka.md)) whose evolution EOS is the table (the cells start, as the TOV stars' do, in the
-table's cold β-equilibrium at its `cold_temperature`, which must be FUKA's T_beta; the radiation as `initial`
+table's cold β-equilibrium at its `cold_temperature_mev`, which must be FUKA's T_beta; the radiation as `initial`
 says). Leakage needs it because
 the rates depend on the chemical potentials μ_e, μ_p, μ_n and the free nucleons' mass fractions X_n, X_p, which
 the software reads from the same stellarcollapse.org table (the `mu_e`, `mu_p`, `mu_n`, `Xn`, `Xp` datasets) and
@@ -25,7 +25,7 @@ kind = "neutrinos"
 every = 1.0
 ```
 
-The other keys and the observer's columns are in the [run-file reference](run-files.md#format-3).
+The other keys and the observer's columns are in the [run-file reference](run-files.md).
 
 ## Which scheme, and why
 

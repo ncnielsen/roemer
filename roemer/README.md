@@ -27,7 +27,9 @@ cargo install roemer
 A neutron star coupled to Einstein's equations, about two and a half minutes on a laptop. Save as `first.toml`:
 
 ```toml
-format = 3
+format = 4
+defaults = "0.17"
+system = "fluid"
 
 [grid]
 spacing = 0.5
@@ -36,9 +38,19 @@ points = 41
 [initial_data]
 kind = "tov"
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 
 [evolution]
 t_end = 50.0
+[evolution.damping]
+kappa1 = 0.02
 
 [[observe]]
 kind = "fluid"

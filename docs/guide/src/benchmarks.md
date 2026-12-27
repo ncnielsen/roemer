@@ -33,7 +33,7 @@ You can vary the setup with these options:
   the output's name then has `_imposed`.
 - `--ricci-gamma from-metric` (Z4c only) takes the published form of one term of the Ricci tensor ([run files](run-files.md)); the output's name then has
   `_ricci-from-metric`.
-- `--dissipation-weight sqrt-chi`, with `--ko`, multiplies the dissipation by √χ at each point ([Run files](run-files.md));
+- `--dissipation-weight sqrt_chi`, with `--ko`, multiplies the dissipation by √χ at each point ([Run files](run-files.md));
   the output's name then has `_weighted`.
 
 ## Settings that matter

@@ -567,6 +567,57 @@ fn every_run_file_of_the_repository_is_read_and_written_out() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// The guide's and the READMEs' run files are read, and the pieces of run files in them use keys that exist.
+#[test]
+fn every_run_file_of_the_guide_is_read() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let guide = root.join("docs/guide/src");
+    if !guide.is_dir() {
+        return;
+    }
+    let mut pages: Vec<_> = std::fs::read_dir(&guide).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "md")).collect();
+    pages.extend(["README.md", "python/README.md", "roemer/README.md", "packaging/pypi-roemer/README.md"].map(|p| root.join(p)));
+    let keys = std::fs::read_to_string(guide.join("run-file-keys.md")).unwrap();
+    let (mut bad, mut whole, mut parts) = (Vec::new(), 0, 0);
+    for page in pages {
+        let text = std::fs::read_to_string(&page).unwrap();
+        for block in text.split("```toml").skip(1).filter_map(|b| b.split("```").next()) {
+            let say = |e: &dyn std::fmt::Display| format!("{}: {e}\n{block}", page.display());
+            if block.lines().any(|l| l.starts_with("format = ")) {
+                whole += 1;
+                match settings(block, Path::new("")) {
+                    Err(e) if !e.contains("No such file or directory") && !e.contains("my_light") => bad.push(say(&e)),
+                    _ => {}
+                }
+                continue;
+            }
+            let table: toml::Table = match block.parse() {
+                Ok(t) => t,
+                Err(e) => {
+                    bad.push(say(&e));
+                    continue;
+                }
+            };
+            for (name, value) in table.iter().filter(|(n, _)| Registry::builtin().section_tables().contains(&n.as_str()) || ["initial_data", "observe"].contains(&n.as_str())) {
+                parts += 1;
+                let mut open = vec![value];
+                while let Some(v) = open.pop() {
+                    match v {
+                        toml::Value::Array(a) => open.extend(a),
+                        toml::Value::Table(t) => {
+                            bad.extend(t.keys().filter(|k| !keys.contains(&format!("`{k}`"))).map(|k| say(&format!("[{name}] {k} is no key"))));
+                            open.extend(t.values());
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    println!("{whole} run files and {parts} tables read");
+    assert!(whole > 10 && parts > 20 && bad.is_empty(), "{whole} {parts} {}", bad.join("\n"));
+}
+
 /// A default that changed holds from its version on; a file of older defaults keeps the old one and is told of the new.
 #[test]
 fn punctures_start_with_a_pre_collapsed_lapse_from_0_17_on() {
