@@ -271,9 +271,9 @@ table = "{}"
 cold_temperature_mev = 0.001
 atm_temperature_mev = 0.001
 [neutrinos]
+{neutrinos}
 [gauge]
 eta = 2.0
-{neutrinos}
 [evolution]
 t_end = 1.125
 [evolution.damping]

@@ -313,5 +313,5 @@ fn an_extension_runs_in_an_ordinary_file() {
     assert_eq!(bits(&series(&split, "own", "constraints")), bits(&series(&out, "own", "constraints")));
     // the runner without the registry: the kind is the extension's
     let e = roemer::run::runner::run(&rf, "own", &dir.join("bare"), &[], |_| {}).unwrap_err();
-    assert!(e.contains("not a kind this program knows"), "{e}");
+    assert!(e.contains("needs the extension `light_test`"), "{e}");
 }
