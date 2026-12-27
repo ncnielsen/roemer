@@ -920,7 +920,7 @@ impl Z4cGrid {
         matter
     }
 
-    /// Electric and magnetic Weyl parts E_ij, B_ij ([`crate::analysis::psi4::weyl_eb`],
+    /// Electric and magnetic Weyl parts E_ij, B_ij ([`crate::spacetime::weyl::weyl_eb`],
     /// vacuum form) at every interior point: 12 values per point (E then B,
     /// each xx, xy, xz, yy, yz, zz), zero within two cells of the interior's
     /// edge, where ∂K would need points outside it.
@@ -930,13 +930,13 @@ impl Z4cGrid {
     }
 
     /// Where the metric lies in [`Self::raw`], for [`crate::analysis::psi4::sample_psi4`].
-    pub fn metric_fields(&self) -> crate::analysis::psi4::MetricFields<'_> {
-        crate::analysis::psi4::MetricFields::point_major(&self.data, self.stride)
+    pub fn metric_fields(&self) -> weyl::MetricFields<'_> {
+        weyl::MetricFields::point_major(&self.data, self.stride)
     }
 
     /// The physical metric γ_ij = γ̃_ij/χ at a point.
     pub fn physical_metric_at(&self, ix: usize, iy: usize, iz: usize) -> [f64; 6] {
-        crate::analysis::psi4::physical_metric(&std::array::from_fn(|c| self.get(ix, iy, iz, c)))
+        weyl::physical_metric(&std::array::from_fn(|c| self.get(ix, iy, iz, c)))
     }
 
     /// E_ij and B_ij at one point of [`Self::weyl_range`] (in each direction), the same values, computationally

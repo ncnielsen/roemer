@@ -3,7 +3,7 @@
 
 use super::oplist::{OpList, Placed, Rec, Strides, LANES, PART};
 use super::real::Real;
-use super::z4c::{Z4C_FIELDS, Z_AT, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
+use super::z4c::{inverse, sym6, Z4C_FIELDS, Z_AT, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA};
 use super::z4c_rates::{d1, d2, d2_mixed, ricci_conformal};
 
 /// The evolved fields that [`e_and_b`] reads, by the number it gives them: χ, γ̃, Γ̃. Those of K_ij follow.
@@ -23,7 +23,68 @@ pub(crate) fn k_physical<T: Real>(u: impl Fn(usize) -> T) -> [T; 6] {
     std::array::from_fn(|c| u(Z_AT + c) / chi + u(Z_GT + c) / chi * ktr / T::c(3.0))
 }
 
-/// E_ij and B_ij in vacuum ([`crate::analysis::psi4::weyl_eb`]), each xx, xy, xz, yy, yz, zz. `at(f, offset)`: number f of what is read
+/// E_ij and B_ij (6 components each, xx, xy, xz, yy, yz, zz) from the physical
+/// metric γ, its first derivatives `dgamma[k]` = ∂_kγ, the Ricci tensor of γ,
+/// the extrinsic curvature K and its first derivatives `dk[k]` = ∂_kK.
+pub fn weyl_eb<T: Real>(gamma: &[T; 6], dgamma: &[[T; 6]; 3], ricci: &[T; 6], k: &[T; 6], dk: &[[T; 6]; 3]) -> ([T; 6], [T; 6]) {
+    let n = T::c;
+    let gi = inverse(gamma);
+    let g = |i: usize, j: usize| gamma[sym6(i, j)];
+    let gu = |i: usize, j: usize| gi[sym6(i, j)];
+    let kk = |i: usize, j: usize| k[sym6(i, j)];
+    let ktr: T = (0..3).map(|i| (0..3).map(|j| gu(i, j) * kk(i, j)).sum::<T>()).sum();
+    // Christoffel symbols Γ^m_kl
+    let dg = |c: usize, i: usize, j: usize| dgamma[c][sym6(i, j)];
+    let mut chr = [[[n(0.0); 3]; 3]; 3];
+    for m in 0..3 {
+        for a in 0..3 {
+            for b in 0..3 {
+                chr[m][a][b] = n(0.5) * (0..3).map(|l| gu(m, l) * (dg(a, l, b) + dg(b, l, a) - dg(l, a, b))).sum::<T>();
+            }
+        }
+    }
+    // D_k K_lj
+    let dkk = |kk_: usize, l: usize, j: usize| {
+        dk[kk_][sym6(l, j)] - (0..3).map(|m| chr[m][kk_][l] * kk(m, j) + chr[m][kk_][j] * kk(l, m)).sum::<T>()
+    };
+    let sqrt_g = (crate::spacetime::z4c::det(gamma)).sqrt();
+    let levi = |a: usize, b: usize, c: usize| -> f64 {
+        match (a, b, c) {
+            (0, 1, 2) | (1, 2, 0) | (2, 0, 1) => 1.0,
+            (0, 2, 1) | (2, 1, 0) | (1, 0, 2) => -1.0,
+            _ => 0.0,
+        }
+    };
+    let mut e = [n(0.0); 6];
+    let mut bm = [[n(0.0); 3]; 3];
+    for i in 0..3 {
+        for j in 0..3 {
+            // ε_i^kl D_k K_lj = γ_im [mkl]/√γ D_k K_lj
+            let mut s = n(0.0);
+            for m in 0..3 {
+                for kx in 0..3 {
+                    for l in 0..3 {
+                        let lv = levi(m, kx, l);
+                        if lv != 0.0 {
+                            s += g(i, m) * n(lv) * dkk(kx, l, j);
+                        }
+                    }
+                }
+            }
+            bm[i][j] = s / sqrt_g;
+        }
+    }
+    let mut b = [n(0.0); 6];
+    for (c, (i, j)) in [(0, 0), (0, 1), (0, 2), (1, 1), (1, 2), (2, 2)].into_iter().enumerate() {
+        // K_ik K^k_j = K_ik γ^kl K_lj
+        let kkj: T = (0..3).map(|a| (0..3).map(|l| kk(i, a) * gu(a, l) * kk(l, j)).sum::<T>()).sum();
+        e[c] = ricci[c] + ktr * kk(i, j) - kkj;
+        b[c] = n(0.5) * (bm[i][j] + bm[j][i]);
+    }
+    (e, b)
+}
+
+/// E_ij and B_ij in vacuum ([`weyl_eb`]), each xx, xy, xz, yy, yz, zz. `at(f, offset)`: number f of what is read
 /// ([`EVOLVED`], then K_ij) near the point.
 #[inline(always)]
 pub(crate) fn e_and_b<T: Real>(at: impl Fn(usize, [isize; 3]) -> T, h: T) -> [T; 12] {
@@ -48,7 +109,7 @@ pub(crate) fn e_and_b<T: Real>(at: impl Fn(usize, [isize; 3]) -> T, h: T) -> [T;
     let ricci = ricci_conformal(chi, &dchi, &ddchi, &gt, &dgt, &ddgt, &gam, &dgam);
     let gamma: [T; 6] = std::array::from_fn(|c| gt[c] / chi);
     let dgamma: [[T; 6]; 3] = std::array::from_fn(|k| std::array::from_fn(|c| dgt[k][c] / chi - gt[c] * dchi[k] / (chi * chi)));
-    let (e, b) = crate::analysis::psi4::weyl_eb(&gamma, &dgamma, &ricci, &std::array::from_fn(|c| here(K + c)), &dk);
+    let (e, b) = weyl_eb(&gamma, &dgamma, &ricci, &std::array::from_fn(|c| here(K + c)), &dk);
     std::array::from_fn(|c| if c < 6 { e[c] } else { b[c - 6] })
 }
 
@@ -60,6 +121,36 @@ pub(crate) fn write_down() -> OpList {
 /// [`k_physical`] written down, with the evolved fields by their own numbers.
 pub(crate) fn write_down_k() -> OpList {
     OpList::record(|| k_physical(|f| Rec::field(f, [0; 3])).to_vec())
+}
+
+/// The physical metric γ = γ̃/χ from (χ, γ̃), a grid's first seven fields.
+pub fn physical_metric(u: &[f64; 7]) -> [f64; 6] {
+    std::array::from_fn(|c| u[1 + c] / u[0])
+}
+
+/// Where a grid's χ and γ̃ (its fields 0 to 6) lie in memory: field c of point p at `data[p·stride + c·step]`.
+#[derive(Clone, Copy)]
+pub struct MetricFields<'a> {
+    data: &'a [f64],
+    stride: usize,
+    step: usize,
+}
+
+impl<'a> MetricFields<'a> {
+    /// The state of a grid, `nf` fields per point ([`crate::spacetime::z4c_grid::Z4cGrid::raw`]).
+    pub fn point_major(data: &'a [f64], nf: usize) -> Self {
+        Self { data, stride: nf, step: 1 }
+    }
+
+    /// Field by field, each over all `npts` points.
+    pub fn field_major(data: &'a [f64], npts: usize) -> Self {
+        Self { data, stride: 1, step: npts }
+    }
+
+    /// γ at `x`: χ and γ̃ interpolated (4×4×4 Lagrange), then γ̃/χ.
+    pub(crate) fn at(&self, n: usize, h: f64, x: [f64; 3]) -> [f64; 6] {
+        physical_metric(&std::array::from_fn(|c| crate::analysis::sphere::interpolate(self.data, n, h, self.stride, c * self.step, x).expect("sphere outside the grid")))
+    }
 }
 
 /// Columns along y that are taken at a time.
