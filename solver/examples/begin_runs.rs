@@ -250,7 +250,7 @@ fn make(out: &Path, checkpoints: Option<&Path>) {
 fn line(l: &str, dirs: &[&Path]) -> String {
     let mut l = l.to_string();
     for d in dirs {
-        l = l.replace(&d.display().to_string(), "DIR");
+        l = l.replace(&format!("{}/", d.display()), "DIR/");
     }
     if let Some(i) = l.find("time per phase: ") {
         l.truncate(i);
@@ -340,7 +340,9 @@ fn folders(d: &Path) -> Vec<PathBuf> {
 }
 
 fn compare(a: &Path, b: &Path) -> bool {
-    let dirs = [a, b];
+    // (the longer name first: it may end in the other)
+    let mut dirs = [a, b];
+    dirs.sort_by_key(|d| std::cmp::Reverse(d.as_os_str().len()));
     let (mut runs, mut bad, mut numbers, mut refused, mut straight) = (0usize, 0usize, 0usize, 0usize, 0usize);
     let mut lines: Vec<(PathBuf, String)> = Vec::new();
     for case in folders(a) {
@@ -410,8 +412,8 @@ fn compare(a: &Path, b: &Path) -> bool {
                     differ.extend(rows(p, q, &mut numbers));
                 }
                 if let (Some(p), Some(q)) = (&whole.ck, &r.ck) {
-                    // (the observers of a branch hold only its own part)
-                    differ.extend(state(p, q, &mut numbers).into_iter().filter(|l| n != "branched" || !l.contains("observer/")));
+                    // (the observers and the rest-mass budget of a branch hold only its own part)
+                    differ.extend(state(p, q, &mut numbers).into_iter().filter(|l| n != "branched" || !(l.contains("observer/") || l.contains("budget"))));
                 }
                 for l in differ {
                     bad += 1;
