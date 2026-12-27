@@ -1,5 +1,7 @@
 # neutrino leakage: read as far as the table, which is not there
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.0
 points = 33
@@ -10,10 +12,11 @@ rho_c = 1.28e-3
 [fluid.eos]
 kind = "tabulated"
 table = "no-such-file.h5"
-cold_temperature = 0.01
-atm_temperature = 0.01
+cold_temperature_mev = 0.01
+atm_temperature_mev = 0.01
 atm_ye = 0.4
 [fluid.atmosphere]
+rho_atm = 1e-10  # the default of 0.16, written out
 rho_floor = "table"
 temperature_power = 0.4
 profile = { r0 = 12.0, power = 3.0 }
@@ -23,10 +26,12 @@ sweeps = 1
 initial_sweeps = 2048
 initial_tolerance = 1e-8
 diffusion_factor = 6.0
+[gauge]
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [[observe]]
 kind = "neutrinos"
 every = 0.5
-radii = [12.0]
-n_theta = 12

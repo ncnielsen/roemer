@@ -11,18 +11,32 @@ A run file says what to set up, how long to evolve it and what to measure along 
 `first.toml`:
 
 ```toml
-format = 3
+format = 4
+defaults = "0.17"
+system = "fluid"         # a star: matter and the spacetime about it
 
 [grid]
 spacing = 0.5            # grid spacing (units G = c = M☉ = 1)
 points = 41              # per side: the box is [-10, 10]³
 
 [initial_data]
-kind = "tov"             # an equilibrium star, polytrope p = K ρ^Γ (K = 100, Γ = 2 by default)
+kind = "tov"             # an equilibrium star, polytrope p = K ρ^Γ
 rho_c = 1.28e-3          # its central density: mass 1.40
+k = 100.0                # K
+
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0              # Γ
+[fluid.atmosphere]
+rho_atm = 1e-10          # the thin gas that fills the empty space
+
+[gauge]
+eta = 2.0                # damping of the shift
 
 [evolution]
 t_end = 50.0
+[evolution.damping]
+kappa1 = 0.02            # damping of the constraints
 
 [[observe]]
 kind = "fluid"           # central density, rest mass, central lapse
@@ -34,7 +48,7 @@ every = 5.0
 r_out = 8.0
 ```
 
-Any key you leave out keeps its default (see the [run-file reference](run-files.md#format-3)).
+Any key you leave out keeps its default (see the [run-file reference](run-files.md)).
 
 ## 2. Check it
 

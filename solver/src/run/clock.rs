@@ -52,7 +52,7 @@ fn hex(x: f64) -> toml::Value {
 }
 
 /// A checkpoint's clock as written in its header: (step, steps, t0, dt, t); the times `None` where the header lacks
-/// them (Simulation's version-3 checkpoints hold steps only).
+/// them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SavedClock {
     pub step: usize,

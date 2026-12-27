@@ -153,7 +153,7 @@ mod tests {
             out.declare("horizon", &["t", "M_irr"]);
             let mut said = Vec::new();
             for (t, mass) in [(0.0, f64::NAN), (1.0, 1.0), (2.0, f64::NAN), (3.0, f64::NAN)] {
-                let mut cx = ObserveCx { view: SystemView::Ext(&()), t, s: 0, dt: 0.1, out: &mut out, shared: &mut shared, series: "horizon", index: 0 };
+                let mut cx = ObserveCx { view: SystemView::Ext(&()), t, s: 0, dt: 0.1, out: &mut out, shared: &mut shared, from: 0.0, series: "horizon", index: 0 };
                 let before = Before::of(&cx, 0.5, None);
                 assert_eq!((before.at, before.missed, before.radius), [(None, false, None), (None, true, None), (Some(1.0), false, Some(0.5)), (Some(1.0), true, Some(0.5))][t as usize]);
                 if mass.is_nan() {

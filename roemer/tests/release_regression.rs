@@ -97,7 +97,7 @@ fn parse_reference(text: &str) -> Result<Vec<Case>, String> {
     Ok(out)
 }
 
-/// A run file of one of the kinds `roemer run` reads (format 3 or 2, the generalized harmonic formulation, or
+/// A run file of one of the kinds `roemer run` reads (the common reader's, the generalized harmonic formulation, or
 /// scalar–Gauss–Bonnet gravity), parsed.
 enum RunKind {
     Main(Box<numerical_relativity::run::runfile::RunFile>),
@@ -561,7 +561,7 @@ fn evaluate(cases: &[Case], base: &Path, out_dir: &Path, outputs: &[PathBuf], lo
             let text = std::fs::read_to_string(&run_file).map_err(|e| format!("{}: {e}", run_file.display()))?;
             let kind = RunKind::of(&text).map_err(|e| format!("{}: {e}", run_file.display()))?;
             if c.gpu != (kind.device() == "gpu") {
-                return Err(format!("the reference says gpu = {}, the run file device = \"{}\"", c.gpu, kind.device()));
+                return Err(format!("the reference says gpu = {}, the run file [device] kind = \"{}\"", c.gpu, kind.device()));
             }
             let path = if outputs.is_empty() {
                 let dir = out_dir.join(&c.name);
@@ -571,8 +571,8 @@ fn evaluate(cases: &[Case], base: &Path, out_dir: &Path, outputs: &[PathBuf], lo
                 log(&format!("== {}: running {} into {}", c.name, run_file.display(), dir.display()));
                 let r = match &kind {
                     RunKind::Main(rf) => roemer::cli::run_file(rf, &text, &stem, &dir, |l| log(l)).map_err(|e| e.message().to_string()),
-                    RunKind::Sgb(_) => roemer::cli::run_sgb(&text, &stem, &dir, |l| log(l)).map_err(Into::into),
-                    RunKind::Gh(_) => roemer::cli::run_gh(&text, &stem, &dir, |l| log(l)).map_err(Into::into),
+                    RunKind::Sgb(_) => roemer::cli::run_sgb(&text, &stem, &dir, None, |l| log(l)).map_err(Into::into),
+                    RunKind::Gh(_) => roemer::cli::run_gh(&text, &stem, &dir, None, |l| log(l)).map_err(Into::into),
                 };
                 match (r, c.end.as_str()) {
                     (Ok(()), "completed") => {}
@@ -726,8 +726,39 @@ fn plumbing_on_a_tiny_cpu_run() {
     let dir = std::env::temp_dir().join(format!("nr_release_regression_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let run = "format = 2\n[grid]\nspacing = 0.4\npoints = 17\nlevels = 3\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [0.05, 0.05, 0.05]\n[evolution]\nt_end = 2.4\n\
-        [[observe]]\nkind = \"horizon\"\nevery = 0.4\npuncture = 1\nlevel = 2\nr0 = 0.55\nl_max = 2\n[[observe]]\nkind = \"track\"\nevery = 0.2\n[[observe]]\nkind = \"waves\"\nevery = 0.1\nradii = [1.5, 1.8]\nl_max = 2\n";
+    let run = "format = 4\n\
+        defaults = \"0.16\"\n\
+        system = \"vacuum\"\n\
+        [grid]\n\
+        spacing = 0.4\n\
+        points = 25\n\
+        levels = 3\n\
+        [initial_data]\n\
+        kind = \"punctures\"\n\
+        [[initial_data.puncture]]\n\
+        bare_mass = 1.0\n\
+        position = [0.05, 0.05, 0.05]\n\
+        [gauge]\n\
+        eta = 2.0\n\
+        [evolution]\n\
+        t_end = 2.4\n\
+        [evolution.damping]\n\
+        kappa1 = 0.02\n\
+        [[observe]]\n\
+        kind = \"horizon\"\n\
+        every = 0.4\n\
+        body = 1\n\
+        level = 2\n\
+        r0 = 0.55\n\
+        l_max = 2\n\
+        [[observe]]\n\
+        kind = \"track\"\n\
+        every = 0.2\n\
+        [[observe]]\n\
+        kind = \"waves\"\n\
+        every = 0.1\n\
+        radii = [1.5, 1.8]\n\
+        l_max = 2\n";
     std::fs::write(dir.join("tiny.toml"), run).unwrap();
     let q = |name: &str, measure: &str, keys: &str| format!("[[case.quantity]]\nname = \"{name}\"\nmeasure = \"{measure}\"\n{keys}\n# the value\nreference = \"to be recorded\"\ntolerance = 1e-12\n\n");
     let reference = format!(
@@ -962,12 +993,75 @@ fn plumbing_of_the_other_run_kinds() {
     let dir = std::env::temp_dir().join(format!("nr_release_regression_kinds_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let sgb = "format = 3\n[grid]\nspacing = 0.4\npoints = 33\nlevels = 2\n[initial_data]\nkind = \"kerr_schild\"\nmass = 1.0\n[evolution]\nformulation = \"sgb\"\nt_end = 1.0\n\
-        [evolution.sgb]\nlambda = 0.01\n[excision]\nradius = 1.1\nswitch_off = [1.4, 1.9]\n[[observe]]\nkind = \"horizon\"\nevery = 0.5\n";
-    let cosmo = "format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-3\nsigma = 0.3\n\
-        k_star = 1.0\nh0 = 5.0\nseed = 4\n[evolution]\nt_end = 0.4\ndissipation = 0.0\nformulation = \"bssn\"\n[[observe]]\nkind = \"gw_spectrum\"\nevery = 0.1\n[[observe]]\nkind = \"flrw\"\nevery = 0.05\n";
-    let wt = "format = 2\n[grid]\nspacing = 0.5\npoints = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 0.5\nposition = [0.0, 0.0, 0.125]\n[gauge]\n\
-        initial_lapse = \"pre-collapsed\"\n[evolution]\nt_end = 2.0\n[[observe]]\nkind = \"cce_worldtube\"\nevery = 0.125\nradius = 6.0\nl_max = 4\n";
+    let sgb = "format = 4\n\
+        defaults = \"0.16\"\n\
+        system = \"scalar_gauss_bonnet\"\n\
+        [grid]\n\
+        spacing = 0.4\n\
+        points = 33\n\
+        levels = 2\n\
+        [scalar_gauss_bonnet]\n\
+        lambda = 0.01\n\
+        switch_off = [1.4, 1.9]\n\
+        [initial_data]\n\
+        kind = \"kerr_schild\"\n\
+        mass = 1.0\n\
+        [evolution]\n\
+        t_end = 1.0\n\
+        [[excision]]\n\
+        body = 1\n\
+        radius = 1.1\n\
+        [[observe]]\n\
+        kind = \"horizon\"\n\
+        every = 0.5\n";
+    let cosmo = "format = 4\n\
+        defaults = \"0.16\"\n\
+        system = \"cosmology\"\n\
+        [grid]\n\
+        points = 10\n\
+        spacing = 0.6283185307179586\n\
+        [boundary]\n\
+        kind = \"periodic\"\n\
+        [initial_data]\n\
+        kind = \"curvature_perturbation\"\n\
+        a_zeta = 1e-3\n\
+        sigma = 0.3\n\
+        k_star = 1.0\n\
+        h0 = 5.0\n\
+        seed = 4\n\
+        [evolution]\n\
+        t_end = 0.4\n\
+        dissipation = 0.0\n\
+        formulation = \"bssn\"\n\
+        [[observe]]\n\
+        kind = \"gw_spectrum\"\n\
+        every = 0.1\n\
+        [[observe]]\n\
+        kind = \"flrw\"\n\
+        every = 0.05\n";
+    let wt = "format = 4\n\
+        defaults = \"0.16\"\n\
+        system = \"vacuum\"\n\
+        [grid]\n\
+        spacing = 0.5\n\
+        points = 33\n\
+        [initial_data]\n\
+        kind = \"punctures\"\n\
+        [[initial_data.puncture]]\n\
+        bare_mass = 0.5\n\
+        position = [0.0, 0.0, 0.125]\n\
+        [gauge]\n\
+        initial = \"pre_collapsed\"\n\
+        eta = 2.0\n\
+        [evolution]\n\
+        t_end = 2.0\n\
+        [evolution.damping]\n\
+        kappa1 = 0.02\n\
+        [[observe]]\n\
+        kind = \"cce_worldtube\"\n\
+        every = 0.125\n\
+        radius = 6.0\n\
+        l_max = 4\n";
     for (f, t) in [("sgb.toml", sgb), ("cosmo.toml", cosmo), ("wt.toml", wt)] {
         std::fs::write(dir.join(f), t).unwrap();
     }

@@ -1,8 +1,14 @@
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.5
 points = 17
 [initial_data]
 kind = "flat"
+[gauge]
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out

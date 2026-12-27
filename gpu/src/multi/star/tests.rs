@@ -647,7 +647,7 @@ fn the_levels_of_a_star_exchange_every_cell_once() {
 /// Two stars on orbits, each in a box of its own; the boxes move toward each other by three cells a step and merge.
 /// Two stars in boxes that merge once they follow [`nearer`].
 fn merging_stars() -> FluidTree {
-    let text = "format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfrom = 1\npoints = 21\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.05, 0.0]\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.05, 0.0]\n[evolution]\nt_end = 1.0\n";
+    let text = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = 21\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [-9.0, 0.0, 0.0]\nvelocity = [0.0, 0.05, 0.0]\nk = 100.0\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [9.0, 0.0, 0.0]\nvelocity = [0.0, -0.05, 0.0]\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n";
     numerical_relativity::run::runner::build_fluid_tree(&numerical_relativity::run::runfile::parse(text).unwrap()).unwrap()
 }
 
@@ -1040,14 +1040,14 @@ fn a_magnetised_failure_is_named_as_on_one_card() {
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
 fn two_stars_on_several_cards_have_the_processors_constraints() {
-    let star = |x: &str, v: &str| format!("[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [{x}, 0.0, 0.0]\nvelocity = [0.0, {v}, 0.0]\n");
-    let text = format!("format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfrom = 1\npoints = 21\n[initial_data]\nkind = \"stars\"\n{}{}[evolution]\nt_end = 1.5\n[[observe]]\nkind = \"fluid\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.25\n", star("-10.0", "0.3"), star("10.0", "-0.3"));
+    let star = |x: &str, v: &str| format!("[[initial_data.star]]\nk = 100.0\nrho_c = 1.28e-3\nposition = [{x}, 0.0, 0.0]\nvelocity = [0.0, {v}, 0.0]\n");
+    let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.chains]\nfirst_level = 2\npoints = 21\n[initial_data]\nkind = \"stars\"\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n{}{}[evolution]\nt_end = 1.5\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"fluid\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.25\n", star("-10.0", "0.3"), star("10.0", "-0.3"));
     run_on_cards_and_processor("two_stars", &text, &["fluid", "constraints"], true);
 }
 
 /// A star that crosses the middle of a coarse cell on the way; its box follows it.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
-const FOLLOWED: &str = "format = 3\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\nfollow = 1\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [0.0, 0.4, 0.0]\nvelocity = [0.0, 0.5, 0.0]\n[evolution]\nt_end = 1.5\n[[observe]]\nkind = \"track\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.25\n";
+const FOLLOWED: &str = "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 41\nlevels = 2\n[grid.follow]\nbody = 1\n[initial_data]\nkind = \"stars\"\n[[initial_data.star]]\nrho_c = 1.28e-3\nposition = [0.0, 0.4, 0.0]\nvelocity = [0.0, 0.5, 0.0]\nk = 100.0\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.5\n[evolution.damping]\nkappa1 = 0.02\n[[observe]]\nkind = \"track\"\nevery = 0.25\n[[observe]]\nkind = \"constraints\"\nevery = 0.25\n";
 
 /// One star whose box follows it: the `constraints` shell lies about that box, which moves by a coarse cell.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
@@ -1068,7 +1068,7 @@ fn a_followed_star_on_one_card_has_the_processors_constraints() {
         run_with(&parse(text).unwrap(), name, &dir, &[], &RunOptions::default(), |_| {}).unwrap();
         RunOutput::read(&dir.join(format!("{name}.h5"))).unwrap().series("constraints").unwrap().rows.clone()
     };
-    let (moves, stands) = (rows("moves", FOLLOWED), rows("stands", &FOLLOWED.replace("follow = 1\n", "")));
+    let (moves, stands) = (rows("moves", FOLLOWED), rows("stands", &FOLLOWED.replace("[grid.follow]\nbody = 1\n", "")));
     println!("{moves:?}\n{stands:?}");
     assert!(moves[0] == stands[0] && moves.last() != stands.last());
     std::fs::remove_dir_all(&dir).ok();
@@ -1082,12 +1082,12 @@ fn a_magnetised_run_file_on_several_cards_writes_the_processors_output() {
     run_on_cards_and_processor("mhd", MAGNETISED_RUN, &["fluid", "constraints", "magnetic"], true);
 }
 
-/// The same with `a_outer = "gradient"`.
+/// The same with `outer_boundary = "gradient"`.
 #[cfg(all(feature = "emulate", not(feature = "hip")))]
 #[test]
 fn a_magnetised_run_file_with_the_gradient_boundary_on_several_cards_writes_the_processors_output() {
-    let text = crate::fluid_tree::tests::MAGNETISED_RUN.replace("mhd = true\n", "mhd = true\na_outer = \"gradient\"\n");
-    assert!(text.contains("a_outer"));
+    let text = crate::fluid_tree::tests::MAGNETISED_RUN.replace("[fluid.magnetic]\n", "[fluid.magnetic]\nouter_boundary = \"gradient\"\n");
+    assert!(text.contains("outer_boundary"));
     run_on_cards_and_processor("mhd_gradient", &text, &["fluid", "constraints", "magnetic"], true);
 }
 
@@ -1098,7 +1098,7 @@ fn run_on_cards_and_processor(name: &str, text: &str, series: &[&str], stopped: 
     use numerical_relativity::run::output::RunOutput;
     use numerical_relativity::run::runner::run_with;
     let base = std::env::temp_dir().join(format!("nr_cards_{name}_star_{}", std::process::id()));
-    let on = |device: &str| numerical_relativity::run::runfile::parse(&format!("{}\n[device]\n{device}\n", text.replace("format = 2", "format = 3"))).unwrap();
+    let on = |device: &str| numerical_relativity::run::runfile::parse(&format!("{text}\n[device]\n{device}\n")).unwrap();
     let (cpu, two, three) = (on("kind = \"cpu\""), on("kind = \"gpu\"\ngpus = 2\nblock_points = 8"), on("kind = \"gpu\"\ngpus = 3\nblock_points = 12"));
     let run = |dir: &str, legs: &[&numerical_relativity::run::runfile::RunFile]| {
         let (dir, mut log) = (base.join(dir), Vec::new());
@@ -1303,7 +1303,7 @@ fn run_file_with_neutrinos(scheme: &str, keys: &str, fluid: &str, t_end: f64, se
     let table = dir.join("table.h5");
     crate::leakage::tests::leak_table().write_stellarcollapse(&table, 0.0).unwrap();
     let observe = series.iter().map(|k| format!("[[observe]]\nkind = \"{k}\"\nevery = 0.25\n")).collect::<String>();
-    let text = format!("format = 2\n[grid]\nspacing = 1.0\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\npressure_factor = 1.1\n[evolution]\nt_end = {t_end:?}\n[fluid]\n{fluid}[fluid.atmosphere]\nrho_atm = 1e-10\n[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature = 0.001\natm_temperature = 0.001\n[neutrinos]\nscheme = \"{scheme}\"\n{keys}{observe}", table.display());
+    let text = format!("format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\nspacing = 1.0\npoints = 25\nlevels = 2\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\npressure_factor = 1.1\n[gauge]\neta = 2.0\n[evolution]\nt_end = {t_end:?}\n[evolution.damping]\nkappa1 = 0.02\n{fluid}[fluid.atmosphere]\nrho_atm = 1e-10\n[fluid.eos]\nkind = \"tabulated\"\ntable = \"{}\"\ncold_temperature_mev = 0.001\natm_temperature_mev = 0.001\n[neutrinos]\nscheme = \"{scheme}\"\n{keys}{observe}", table.display());
     run_on_cards_and_processor(&format!("{scheme}_{t_end}"), &text, series, stopped);
     std::fs::remove_dir_all(&dir).ok();
 }

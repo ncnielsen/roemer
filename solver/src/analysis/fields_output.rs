@@ -58,7 +58,7 @@ pub const FIELDS: [(&str, usize, bool); 36] = [
     // the M1 neutrinos (roadmap 0.10): E of ν_e, ν̄_e, ν_x (code units) and their flux factors |F|/E
     ("nu_E", 3, true),
     ("nu_flux_factor", 3, true),
-    // the magnetic field (roadmap 0.10; runs with `[fluid] mhd = true`): B^i (Eulerian, code units of
+    // the magnetic field (roadmap 0.10; runs with `[fluid.magnetic]`): B^i (Eulerian, code units of
     // mhd::B_UNIT_GAUSS), the comoving b² = b^μ b_μ (twice the magnetic pressure), the discrete ∇·B̃ of the cells
     ("B", 3, true),
     ("b2", 1, true),
@@ -74,7 +74,7 @@ pub const FIELDS: [(&str, usize, bool); 36] = [
 /// (for the message when a run file asks for one without it).
 pub const PHYSICS_FIELDS: [(&str, &str); 2] = [("nu_E", "the M1 transport ([neutrinos] scheme = \"m1\")"), ("nu_flux_factor", "the M1 transport ([neutrinos] scheme = \"m1\")")];
 
-/// The fields that need the magnetic field (`[fluid] mhd = true`).
+/// The fields that need the magnetic field (`[fluid.magnetic]`).
 pub const MAGNETIC_FIELDS: [&str; 3] = ["B", "b2", "divB"];
 
 fn field_info(name: &str) -> Option<(usize, bool)> {
@@ -537,31 +537,39 @@ mod tests {
     }
 
     const BINARY: &str = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 0.8
 points = 29
 levels = 3
-chains_from = 2
-chain_points = 17
+[grid.chains]
+first_level = 3
+points = 17
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-1.95, 0.35, -0.15]
 [[initial_data.puncture]]
-mass = 0.4
+bare_mass = 0.4
 position = [1.95, -0.25, 0.45]
 [gauge]
-initial_lapse = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0
 [evolution]
 t_end = 0.4
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "fields"
+name = "fields_1"
 every = 0.2
 fields = ["alpha", "chi", "psi", "K", "beta", "H", "M", "gt_xy", "abs_psi4"]
 [[observe]]
 kind = "fields"
+name = "fields_2"
 every = 0.4
 levels = [1, 3]
 stride = 2
@@ -724,7 +732,7 @@ precision = "single"
         let _ = std::fs::remove_dir_all(&base);
         let (a, b) = (base.join("straight"), base.join("resumed"));
         run(&rf, "bbh", &a, &[], |_| {}).unwrap();
-        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: 1e9, stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
+        run_with(&rf, "bbh", &b, &[], &RunOptions { checkpoint_minutes: Some(1e9), stop_after_steps: Some(3), ..Default::default() }, |_| {}).unwrap();
         // the collection so far lists the outputs before the stop
         let partial = std::fs::read_to_string(b.join("bbh_fields_1.xmf")).unwrap();
         assert_eq!(parse_xml(&partial).one("Xdmf").one("Domain").one("Grid").all("Grid").len(), 3);
@@ -749,7 +757,7 @@ precision = "single"
     /// and the extraction's tetrad, the `waves` observer's path, and NaN where its stencil would leave the box.
     #[test]
     fn plane_output_reads_back() {
-        let text = format!("{BINARY}[[observe]]\nkind = \"fields\"\nevery = 0.2\nfields = [\"alpha\", \"chi\", \"psi4_re\", \"psi4_im\"]\nplane = \"xy\"\n");
+        let text = format!("{BINARY}[[observe]]\nkind = \"fields\"\nname = \"fields_3\"\nevery = 0.2\nfields = [\"alpha\", \"chi\", \"psi4_re\", \"psi4_im\"]\nplane = \"xy\"\n");
         let rf = crate::run::runfile::parse(&text).unwrap();
         validate(&rf).unwrap();
         let dir = std::env::temp_dir().join(format!("nr_fields_plane_{}", std::process::id()));
@@ -838,7 +846,7 @@ precision = "single"
     /// The disk estimate: points kept per box, components, bytes and outputs.
     #[test]
     fn disk_estimate_counts_points_fields_and_outputs() {
-        let o = ObserveSpec { kind: "fields".into(), every: 0.5, keys: [("fields".to_string(), toml::Value::Array(vec!["alpha".into(), "beta".into()])), ("stride".to_string(), toml::Value::Integer(2))].into_iter().collect() };
+        let o = ObserveSpec { kind: "fields".into(), name: "fields".into(), every: 0.5, keys: [("fields".to_string(), toml::Value::Array(vec!["alpha".into(), "beta".into()])), ("stride".to_string(), toml::Value::Integer(2))].into_iter().collect() };
         let spec = FieldsSpec::parse(&o, 2, false).unwrap();
         let (bytes, n) = disk_estimate(&spec, &[(0, 33), (1, 33), (1, 17)], 0.5, 10.0);
         assert_eq!(n, 21);

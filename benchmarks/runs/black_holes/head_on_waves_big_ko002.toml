@@ -1,10 +1,13 @@
+# Converted from format 3; the file in format 3: commit c2a3fdec
 # As head_on_waves_big.toml with Kreiss–Oliger dissipation 0.02 instead of 0.1: does the energy loss with radius come from it?
 # in a box of half-width 40 (5 levels of 81³, finest spacing 0.0625 as in head_on_gpu), with every Ψ₄ mode up
 # to l = 4 at three radii (roadmap 2j), each on the finest level that holds it: post-process with
 #   roemer waves head_on_waves_big.h5 --mass 1 --out head_on_waves_big.csv
 # (radiated energy per radius and extrapolated to infinity, the strain). The psi4 observer gives
 # the energy from the flux through the sphere at r = 18, for comparison.
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 1.0
 points = 81
@@ -12,16 +15,19 @@ levels = 5
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [0.03125, 0.03125, 1.03125]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [0.03125, 0.03125, -0.96875]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 80.0
 dissipation = 0.02
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [[observe]]

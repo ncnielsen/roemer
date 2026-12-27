@@ -6,14 +6,16 @@
 #[path = "common/equality.rs"]
 mod equality;
 
-use equality::{assert_same, checkpoint_path, scratch, Ended, NAME};
+use equality::{checkpoint_path, scratch, NAME};
 use numerical_relativity::initial_data::punctures::BowenYork;
 use numerical_relativity::initial_data::two_punctures::{SpectralResolution, TwoPunctures};
 use numerical_relativity::run::runfile::parse;
 use numerical_relativity::run::runner::{build, run_with, RunOptions};
 
 /// Two holes on an orbit, with coarse boxes.
-const BINARY: &str = r#"format = 3
+const BINARY: &str = r#"format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 2.0
 points = 25
@@ -21,15 +23,19 @@ levels = 3
 [initial_data]
 kind = "punctures"
 [[initial_data.puncture]]
-mass = 0.483
+bare_mass = 0.483
 position = [3.25, 0.25, 0.25]
 momentum = [0.0, 0.133, 0.0]
 [[initial_data.puncture]]
-mass = 0.483
+bare_mass = 0.483
 position = [-3.25, 0.25, 0.25]
 momentum = [0.0, -0.133, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 2.0
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "constraints"
 every = 0.5
@@ -38,7 +44,7 @@ keep_last = true
 "#;
 
 fn with_finite_differences() -> String {
-    BINARY.replace("kind = \"punctures\"\n", "kind = \"punctures\"\nsolver = \"finite-difference\"\n")
+    BINARY.replace("kind = \"punctures\"\n", "kind = \"punctures\"\nsolver = \"finite_difference\"\n")
 }
 
 /// ψ − 1 at a corner region of the coarsest box, from its χ = ψ⁻⁴, over that of the solution on all of space: the mass seen far away.
@@ -60,30 +66,19 @@ fn the_data_are_the_solution_on_all_of_space() {
     assert!((fd - 1.0).abs() > 1e-3, "finite differences are not that good on this grid: {fd}");
 }
 
+/// The solver is part of the data: a checkpoint is not gone on from, nor branched, with a file that names another or leaves the choice
+/// to the program; both messages name the key.
 #[test]
-fn a_checkpoint_begun_with_finite_differences_goes_on() {
+fn a_checkpoint_keeps_its_solver() {
     let dir = scratch("puncture_solver");
-    let old = with_finite_differences();
-    // an earlier version read the file without the key as this one
-    let unnamed = BINARY;
-    let run = |text: &str, tag: &str, opts: RunOptions| {
-        let mut log = Vec::new();
-        let r = run_with(&parse(text).unwrap(), NAME, &dir.join(tag), &[], &opts.checkpoint_minutes(1e9), |l| log.push(l.to_string()));
-        (r, log.join("\n"))
-    };
-    let stop = || RunOptions::default().stop_after_steps(Some(2));
-    run(&old, "whole", RunOptions::default()).0.unwrap();
-    run(&old, "parts", stop()).0.unwrap();
-    // a branch keeps the state it starts from, and says which key differs
-    let e = run(unnamed, "branch", RunOptions::default().branch_from(Some(checkpoint_path(&dir.join("parts"))))).0.unwrap_err().to_string();
-    assert!(e.contains("solver"), "{e}");
-    let (r, log) = run(unnamed, "parts", RunOptions::default());
-    r.unwrap();
-    assert!(log.contains("started with [initial_data] solver = \"finite-difference\""), "{log}");
-    assert_same("begun with finite differences, resumed without the key", &Ended::read(&dir.join("whole")), &Ended::read(&dir.join("parts")));
-    // a file that names the other solver does not go on
-    run(&old, "named", stop()).0.unwrap();
-    let e = run(&unnamed.replace("kind = \"punctures\"", "kind = \"punctures\"\nsolver = \"spectral\""), "named", RunOptions::default()).0.unwrap_err().to_string();
-    assert!(e.contains("solver"), "{e}");
+    let run = |text: &str, tag: &str, opts: RunOptions| run_with(&parse(text).unwrap(), NAME, &dir.join(tag), &[], &opts.checkpoint_minutes(1e9), |_| {});
+    run(&with_finite_differences(), "parts", RunOptions::default().stop_after_steps(Some(2))).unwrap();
+    let spectral = BINARY.replace("kind = \"punctures\"", "kind = \"punctures\"\nsolver = \"spectral\"");
+    for other in [BINARY, &spectral] {
+        for (tag, from) in [("branch", Some(checkpoint_path(&dir.join("parts")))), ("parts", None)] {
+            let e = run(other, tag, RunOptions::default().branch_from(from)).unwrap_err().to_string();
+            assert!(e.contains("[initial_data] solver was \"finite_difference\""), "{e}");
+        }
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }

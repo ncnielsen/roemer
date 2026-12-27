@@ -67,7 +67,7 @@ fn gpu_complex_scalar_evolution_matches_cpu() {
     }
 }
 
-/// GR28: a boson-star run file on refined boxes (two levels, `device = "gpu"`) writes series computationally equivalent to the
+/// GR28: a boson-star run file on refined boxes (two levels, `[device] kind = "gpu"`) writes series computationally equivalent to the
 /// processor's (the boson number, central amplitude, constraints and ADM mass), also when stopped and
 /// resumed on the GPU.
 #[test]
@@ -79,21 +79,28 @@ fn gpu_boson_star_run_file_matches_cpu() {
         return;
     }
     let text = r#"
-format = 2
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 0.8
 points = 21
 levels = 2
+[complex_scalar]
+potential = "mini"
 [initial_data]
 kind = "boson_star"
-potential = "mini"
 dr = 0.002
 [[initial_data.star]]
 central_amplitude = 0.07
 position = [0.2, 0.0, 0.0]
 velocity = [0.1, 0.0, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.2
+[evolution.damping]
+kappa1 = 0.02
 [[observe]]
 kind = "noether"
 every = 0.4
@@ -103,11 +110,11 @@ every = 0.4
 [[observe]]
 kind = "adm"
 every = 0.4
-radius = 6.0
+radius = 4.5
 "#;
     let base = std::env::temp_dir().join(format!("nr_gpu_boson_{}", std::process::id()));
     let cpu_rf = numerical_relativity::run::runfile::parse(text).unwrap();
-    let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("t_end = 1.2", "t_end = 1.2\ndevice = \"gpu\"")).unwrap();
+    let gpu_rf = numerical_relativity::run::runfile::parse(&text.replace("[evolution]\n", "[device]\nkind = \"gpu\"\n[evolution]\n")).unwrap();
     let opts = crate::gpu_options();
     let (dc, dg, dr) = (base.join("cpu"), base.join("gpu"), base.join("resume"));
     run_with(&cpu_rf, "bs", &dc, &[], &RunOptions::default(), |_| {}).unwrap();

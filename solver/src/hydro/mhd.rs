@@ -99,7 +99,7 @@ pub struct MhdParams {
     pub outer: OuterPotential,
 }
 
-/// The ghost layers of A_i and Φ̃ on level 0 (`[fluid] a_outer`).
+/// The ghost layers of A_i and Φ̃ on the coarsest level (`[fluid.magnetic] outer_boundary`).
 ///
 /// The generalized Lorenz gauge sends waves of A_i = ∂_i φ outward, which carry no field. `Extrapolate` and `Fixed`
 /// both turn them into a field in the ghost layers (the extension of a gradient is not a gradient), which then
@@ -170,7 +170,7 @@ pub struct MhdSpec {
     /// ξ; None: 1.5/Δt of the coarsest level (Etienne et al. 2015, sec. 2.1).
     pub xi: Option<f64>,
     /// IllinoisGRMHD's limits and outer boundary ([`MhdParams`]): `w_max` (default 10; 0: off), `p_limits` (default
-    /// true), `a_outer` = "extrapolate" (default), "gradient" or "fixed".
+    /// true), `outer_boundary` = "extrapolate" (default), "gradient" or "fixed".
     pub w_max: f64,
     pub p_limits: bool,
     pub outer: OuterPotential,

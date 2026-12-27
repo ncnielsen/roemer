@@ -93,7 +93,7 @@ pub(crate) fn expected(rf: &RunFile) -> Vec<String> {
     let mut found = Vec::new();
     for (i, o) in rf.observe.iter().enumerate().filter(|(_, o)| o.kind == "horizon") {
         let Some(level) = o.integer("level").filter(|l| (1..=rf.grid.levels).contains(l)) else { continue };
-        let (mass, whose) = match o.integer("puncture") {
+        let (mass, whose) = match o.body() {
             Some(k) if (1..=masses.len()).contains(&k) => (masses[k - 1], format!("puncture {k}, mass {}", masses[k - 1])),
             _ if masses.len() > 1 => (masses.iter().sum(), format!("the common horizon, total mass {}", masses.iter().sum::<f64>())),
             _ => (masses.iter().sum(), format!("mass {}", masses.iter().sum::<f64>())),
@@ -134,7 +134,7 @@ pub(crate) fn small_boxes(rf: &RunFile) -> Vec<String> {
     let mut found = Vec::new();
     for (i, o) in rf.observe.iter().enumerate().filter(|(_, o)| o.kind == "horizon") {
         // (the box about several holes together forms as they merge)
-        let hole = match o.integer("puncture") {
+        let hole = match o.body() {
             Some(k) if (1..=holes.len()).contains(&k) => &holes[k - 1],
             _ if holes.len() == 1 => &holes[0],
             _ => continue,

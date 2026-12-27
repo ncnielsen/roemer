@@ -8,7 +8,7 @@ choose between them.
 ## The whole grid on the card
 
 This is the simple case: the whole state lives in GPU memory, and it is copied back only for the
-measurements that need it. In format 3 run files the measurements, Ψ₄ included, are made on the processor from that copy.
+measurements that need it. In runs from run files the measurements, Ψ₄ included, are made on the processor from that copy.
 The library's evolvers of one uniform grid compute the Weyl fields and their values
 on the extraction spheres on the card every step.
 
@@ -58,7 +58,7 @@ too. Add one key to `[device]`:
 ```toml
 [device]
 kind = "gpu"
-ram_expansion = "auto"
+ram_expansion = true
 ```
 
 It does two things. The first needs no host memory at all. Without the key, every box keeps its own Runge–Kutta work arrays,
@@ -105,7 +105,7 @@ smaller card, to leave room for something else on it, or to test the streaming o
 the budget for the tree yourself:
 
 ```toml
-ram_expansion = "auto"
+ram_expansion = true
 memory_budget_gb = 16
 ```
 
@@ -253,7 +253,7 @@ one here and the cable to be 2.5 Gb/s. Each line says where its numbers come fro
 
 ## Choosing
 
-In practice, choosing is a matter of a key or two. In format 3 run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#format-3)).
+In practice, choosing is a matter of a key or two. In run files the GPU is one key, `[device] kind = "gpu"` (see [Run files](run-files.md#a-run-file)).
 For one uniform grid evolved through the library:
 
 | Grid | Use |
@@ -317,5 +317,5 @@ The details:
   beside processor runs (tests use it), `--prepare-ahead never` turns it off; the default is `auto`.
 - A run that resumes from its checkpoint, or is already finished, needs no initial data and gets none prepared.
   An error while preparing a file is reported as that file's failure when its turn comes; the current run goes on.
-- This applies to run files read by extensions; format-3 runs solve their (much cheaper) puncture
+- This applies to run files read by extensions; the software's own runs solve their (much cheaper) puncture
   data themselves. Extensions opt in through `prepare` and `run_prepared` ([Extensions](extensions.md)).

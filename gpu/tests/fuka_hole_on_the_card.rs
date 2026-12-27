@@ -23,7 +23,7 @@ fn a_hole_from_fuka_runs_alike_on_the_card() {
     let dir = scratch("fuka_hole");
     let values = dir.join("hole.values");
     let text = format!(
-        "format = 3\n[grid]\nspacing = 0.2\npoints = 33\nlevels = 2\n[initial_data]\nkind = \"fuka_hole\"\nfile = \"{}\"\nhorizon_radius = 0.779327\n[evolution]\nt_end = 0.15\ncourant = 0.25\n[checkpoint]\nkeep_last = true\n[[observe]]\nkind = \"constraints\"\nevery = 0.05\nr_in = 1.0\nr_out = 1.3\n",
+        "format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.2\npoints = 33\nlevels = 2\n[initial_data]\nkind = \"fuka_hole\"\nfile = \"{}\"\nhorizon_radius = 0.779327\n[gauge]\neta = 2.0\n[evolution]\nt_end = 0.15\ncourant = 0.25\n[evolution.damping]\nkappa1 = 0.02\n[checkpoint]\nkeep_last = true\n[[observe]]\nkind = \"constraints\"\nevery = 0.05\nr_in = 1.0\nr_out = 1.3\n",
         values.display()
     );
     let rf = parse(&text).unwrap();

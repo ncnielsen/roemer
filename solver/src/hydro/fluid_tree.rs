@@ -100,7 +100,7 @@ pub struct FluidTree {
     /// Fine steps of each finest box in the current coarse step (the ring's times).
     ring_steps: Vec<usize>,
     /// The rest-mass budget since the start of the run ([`crate::hydro::fluid_budget`]): the interventions per path, the
-    /// outflow, the regrids. Observing only. Kept in checkpoints through the output (`fluid_budget_pending`).
+    /// outflow, the regrids. Observing only. Kept in checkpoints.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub budget: FluidBudget,
     /// Neutrino leakage ([`crate::hydro::neutrinos`]; set by [`FluidTree::enable_leakage`]): its settings and constants.

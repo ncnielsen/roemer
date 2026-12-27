@@ -23,7 +23,7 @@ impl DissipationWeight {
     pub fn name(self) -> &'static str {
         match self {
             DissipationWeight::One => "one",
-            DissipationWeight::SqrtChi => "sqrt-chi",
+            DissipationWeight::SqrtChi => "sqrt_chi",
         }
     }
 

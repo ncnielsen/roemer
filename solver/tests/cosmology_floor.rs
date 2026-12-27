@@ -21,7 +21,8 @@ fn scratch(name: &str) -> PathBuf {
 
 /// a = 100 τ on 10³ points.
 fn universe(data: &str, formulation: &str, hubble_courant: f64, t_end: f64, every: f64) -> String {
-    format!("format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n[initial_data]\n{data}\nh0 = 100.0\n[cosmology]\nhubble_courant = {hubble_courant:?}\n[evolution]\nt_end = {t_end:?}\nformulation = \"{formulation}\"\n[[observe]]\nkind = \"flrw\"\nevery = {every:?}\n")
+    let damping = if formulation == "bssn" { "" } else { "[evolution.damping]\nkappa1 = 0.02\n" };
+    format!("format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 10\nspacing = 0.6283185307179586\n[boundary]\nkind = \"periodic\"\n[initial_data]\n{data}\nh0 = 100.0\n[evolution]\nt_end = {t_end:?}\nformulation = \"{formulation}\"\nhubble_courant = {hubble_courant:?}\n{damping}[[observe]]\nkind = \"flrw\"\nevery = {every:?}\n")
 }
 
 /// (a_ref, a_V/a_ref − 1) of every output.

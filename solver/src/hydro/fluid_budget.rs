@@ -207,10 +207,10 @@ impl FluidBudget {
         v.join(" ")
     }
 
-    /// [`FluidBudget::to_text`] read back (before 0.14 without the two counts of the fall-back: zero then).
+    /// [`FluidBudget::to_text`] read back.
     pub fn parse(s: &str) -> Option<Self> {
         let w: Vec<&str> = s.split_whitespace().collect();
-        if w.len() != 2 * PATHS + 4 && w.len() != 2 * PATHS + 6 {
+        if w.len() != 2 * PATHS + 6 {
             return None;
         }
         let mut b = FluidBudget::default();
@@ -228,9 +228,7 @@ impl FluidBudget {
         };
         b.outflow = f64::from_bits(w[2 * PATHS + 2].parse().ok()?);
         b.regrid = f64::from_bits(w[2 * PATHS + 3].parse().ok()?);
-        if let [fell, parent] = w[2 * PATHS + 4..] {
-            (b.fell_back, b.parents_value) = (fell.parse().ok()?, parent.parse().ok()?);
-        }
+        (b.fell_back, b.parents_value) = (w[2 * PATHS + 4].parse().ok()?, w[2 * PATHS + 5].parse().ok()?);
         Some(b)
     }
 
@@ -407,12 +405,8 @@ mod tests {
         assert_eq!(back.regrid.to_bits(), (-0.0f64).to_bits());
         assert!(FluidBudget::parse(&FluidBudget::default().to_text()).unwrap() == FluidBudget::default());
         assert!(FluidBudget::parse("1 2 3").is_none());
-        // the text of a checkpoint before 0.14: everything but the two counts
-        let words: Vec<String> = b.to_text().split(' ').map(String::from).collect();
-        let old = FluidBudget::parse(&words[..words.len() - 2].join(" ")).unwrap();
-        assert_eq!(old, FluidBudget { fell_back: 0, parents_value: 0, ..b.clone() });
         assert_eq!(b.fall_back_text(true).unwrap(), "48 ghost cells fell back to a lower order (32 to the minmod slopes, 16 to the parent's value), 7 failed recoveries reset");
-        assert_eq!((FluidBudget { fell_back: 0, ..old }).fall_back_text(false), None);
+        assert_eq!((FluidBudget { fell_back: 0, ..b.clone() }).fall_back_text(false), None);
         for (k, p) in Path::ALL.iter().enumerate() {
             assert_eq!(Path::of_code(p.code()), Some(*p));
             assert_eq!(*p as usize, k);

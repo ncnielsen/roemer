@@ -1,12 +1,15 @@
+# Converted from format 3; the file in format 3: commit e560fbf2
 # Trial on a card, not a run of the plan: runs/smoke.toml with [device] kind = "gpu". Its field files must be those of the processor, bit for bit.
 # Read by gpu/examples/stationary_trumpet.rs, not by `roemer`.
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 1.0
 points = 33
 levels = 3
 [initial_data]
-kind = "stationary_trumpet"
+kind = "stationary_trumpet:hole"
 mass = 1.0
 coordinates = "driver"   # those in which the shift is at rest for the Gamma driver with eta = 1
 position = [0.125, 0.125, 0.125]
@@ -14,6 +17,8 @@ position = [0.125, 0.125, 0.125]
 eta = 1.0
 [evolution]
 t_end = 0.75
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [[observe]]

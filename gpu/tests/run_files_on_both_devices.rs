@@ -66,10 +66,11 @@ fn start(text: &str, dir: &Path, stop: Option<usize>) -> (usize, Vec<String>) {
     let steps = Arc::new(AtomicUsize::new(0));
     let mut log = Vec::new();
     let say = &mut |l: &str| log.push(l.to_string());
+    let opts = RunOptions::default().checkpoint_minutes(1e9).stop_after_steps(stop);
     if sgb::runfile::is_sgb(text) {
-        sgb::run::run_until(text, NAME, dir, &[], Some(Arc::new(Counting(steps.clone()))), 1e9, stop, say).unwrap();
+        sgb::run::run(text, NAME, dir, &[], Some(Arc::new(Counting(steps.clone()))), &opts, say).unwrap();
     } else {
-        gh::run::run_until(text, NAME, dir, &[], Some(Arc::new(Counting(steps.clone()))), 1e9, stop, say).unwrap();
+        gh::run::run(text, NAME, dir, &[], Some(Arc::new(Counting(steps.clone()))), &opts, say).unwrap();
     }
     (steps.load(Ordering::Relaxed), log)
 }
@@ -219,16 +220,28 @@ fn xcts_star_run_file() {
     if no_device("XCTS star run file") {
         return;
     }
-    let text = r#"format = 3
+    let text = r#"format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.64
 points = 33
 [initial_data]
 kind = "xcts"
-[initial_data.star]
+[[initial_data.star]]
 rho_c = 1.28e-3
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 0.96
+[evolution.damping]
+kappa1 = 0.02
 [checkpoint]
 keep_last = true
 [[observe]]
@@ -248,7 +261,7 @@ r_out = 6.0
 /// The `[device]` keys of a run with RAM expansion (the one place where these tests name them).
 fn ram_expansion(budget_bytes: Option<u64>) -> String {
     let budget = budget_bytes.map_or(String::new(), |b| format!("memory_budget_gb = {:?}\n", b as f64 / 1e9));
-    format!("ram_expansion = \"auto\"\n{budget}")
+    format!("ram_expansion = true\n{budget}")
 }
 
 /// A leaking hot star on two levels, coupled to Z4c: without RAM expansion, with it and every box on the card, and with every box in
@@ -288,7 +301,9 @@ fn a_branch_that_begins_to_track_a_star() {
         return;
     }
     let base = scratch("begin_to_track");
-    let text = r#"format = 3
+    let text = r#"format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 1.5
 points = 17
@@ -299,6 +314,12 @@ kind = "stars"
 rho_c = 1.28e-3
 position = [-1.0, 0.0, 0.0]
 velocity = [0.4, 0.0, 0.0]
+k = 100.0
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[fluid.atmosphere]
+rho_atm = 1e-10
 [evolution]
 t_end = 1.5
 cowling = true

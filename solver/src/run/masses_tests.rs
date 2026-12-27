@@ -6,7 +6,9 @@ fn of(text: &str) -> Vec<Mass> {
 }
 
 const HOLES: &str = r#"
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 points = 17
 spacing = 1.0
@@ -15,15 +17,19 @@ levels = 2
 kind = "KIND"
 SOLVER
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [1.27, 0.23, 0.19]
 momentum = [0.0, P, 0.0]
 [[initial_data.puncture]]
-mass = 0.5
+bare_mass = 0.5
 position = [-1.27, 0.23, 0.19]
 momentum = [0.0, -P, 0.0]
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02
 "#;
 
 fn holes(kind: &str, solver: &str, p: &str) -> Vec<Mass> {
@@ -47,7 +53,7 @@ fn the_masses_of_holes_at_rest_are_exact() {
 #[test]
 fn the_solvers_agree_on_the_masses_of_moving_holes() {
     let spectral = holes("punctures", "solver = \"spectral\"", "0.2");
-    let fd = holes("punctures", "solver = \"finite-difference\"", "0.2");
+    let fd = holes("punctures", "solver = \"finite_difference\"", "0.2");
     let at_rest = 0.5 * (1.0 + 0.5 / (2.0 * 2.54));
     for i in 0..2 {
         let (s, f) = (spectral[i].obtained.1, fd[i].obtained.1);
@@ -62,7 +68,7 @@ fn the_solvers_agree_on_the_masses_of_moving_holes() {
 fn a_star_is_weighed_on_the_grid() {
     let star = |levels: usize| {
         format!(
-            "format = 3\n[grid]\npoints = 25\nspacing = 1.6\nlevels = {levels}\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\n[fluid.atmosphere]\nrho_atm = 1e-10\n[evolution]\nt_end = 1.0\n"
+            "format = 4\ndefaults = \"0.16\"\nsystem = \"fluid\"\n[grid]\npoints = 25\nspacing = 1.6\nlevels = {levels}\n[initial_data]\nkind = \"tov\"\nrho_c = 1.28e-3\nk = 100.0\n[fluid.atmosphere]\nrho_atm = 1e-10\n[fluid.eos]\nkind = \"gamma_law\"\ngamma = 2.0\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n"
         )
     };
     for levels in [1, 2] {
@@ -77,26 +83,37 @@ fn a_star_is_weighed_on_the_grid() {
 }
 
 const PAIR: &str = r#"
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 points = 41
 spacing = 2.0
 levels = 2
 [grid.chains]
-from = 1
+first_level = 2
 points = 33
 [initial_data]
 kind = "stars"
 [fluid.atmosphere]
 rho_atm = 1e-10
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
 [[initial_data.star]]
 rho_c = 1.28e-3
 position = [15.0, 0.0, 0.0]
+k = 100.0
 [[initial_data.star]]
 rho_c = 1.28e-3
 position = [-15.0, 0.0, 0.0]
+k = 100.0
+[gauge]
+eta = 2.0
 [evolution]
 t_end = 1.0
+[evolution.damping]
+kappa1 = 0.02
 "#;
 
 /// Superposed stars are heavier than the stars asked for: the line says by how much, and each star has a warning.
@@ -144,6 +161,6 @@ fn the_limit_of_the_warning() {
 
 #[test]
 fn a_boson_star_has_no_mass_to_be_compared() {
-    let m = of("format = 3\n[grid]\npoints = 17\nspacing = 4.0\nlevels = 1\n[initial_data]\nkind = \"boson_star\"\n[[initial_data.star]]\ncentral_amplitude = 0.05\n[evolution]\nt_end = 1.0\n");
+    let m = of("format = 4\ndefaults = \"0.16\"\nsystem = \"complex_scalar\"\n[grid]\npoints = 17\nspacing = 4.0\nlevels = 1\n[initial_data]\nkind = \"boson_star\"\n[[initial_data.star]]\ncentral_amplitude = 0.05\nposition = [0.0, 0.0, 0.0]\n[gauge]\neta = 2.0\n[evolution]\nt_end = 1.0\n[evolution.damping]\nkappa1 = 0.02\n");
     assert!(m[0].asked.is_none() && m[0].obtained.1 > 0.3 && m[0].line().contains("no mass asked for"), "{m:?}");
 }

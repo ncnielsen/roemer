@@ -63,10 +63,11 @@ gives this code's values to 2·10⁻⁶ (tests `proca::tests`; the comparison: [
 
 ## Run files
 
+With `system = "proca"` at the top of the [run file](run-files.md):
+
 ```toml
 [initial_data]
 kind = "proca_star"
-kappa = 1.0                  # damping rate of the Gauss constraint (default 1)
 dr = 0.001                   # radial step of the equilibrium solve
 [[initial_data.star]]
 frequency = 0.9              # or central_potential = |Φ_c| (physical units, e.g. 0.02)
@@ -76,6 +77,9 @@ phase = 0.0                  # A = e^{−i(ωt + phase)} (f dt + i g dr)
 [[observe]]
 kind = "noether"             # t, Q (the Noether charge over all boxes), max_abs_Phi (largest |Φ| on the finest level)
 every = 1.0
+[evolution.damping]
+kappa1 = 0.02
+gauss = 1.0                  # damping rate of the Gauss constraint (default 1)
 ```
 
 Every box of the run carries the field, also boxes that move, merge or are regridded. A single star starts with its

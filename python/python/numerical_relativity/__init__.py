@@ -1,7 +1,7 @@
 """Numerical relativity from Python.
 
 The Python interface to Roemer, the numerical-relativity software (https://numericalsolution.com): check and run
-format-3 run files (format 2 too), read their results as NumPy arrays, and analyse gravitational waveforms. The simulations
+run files, read their results as NumPy arrays, and analyse gravitational waveforms. The simulations
 themselves run in the compiled Rust code, on the processor or on a GPU (CUDA or HIP), exactly as with the
 ``roemer`` program; the results are computationally equivalent (identical to the last bit).
 
@@ -140,7 +140,7 @@ def version() -> str:
 def extensions() -> list:
     """The extensions built in, as a list of ``(name, description)`` pairs.
 
-    Extensions add pieces to format-3 run files or read run files of other formats. They are compiled in; the Python
+    Extensions add pieces to run files or read files of their own. They are compiled in; the Python
     module has none. Boson and Proca stars, FUKA data, tabulated equations of state and ``[neutrinos]`` are
     built in and need none.
     """
@@ -156,8 +156,8 @@ def _missing(p: Path) -> FileNotFoundError:
     return FileNotFoundError(2, "no such run file", str(p))
 
 
-def _read_run_file(path, text: Optional[str], name: Optional[str], caller: str) -> Tuple[str, str]:
-    """``(text, name)`` of a run file given as a path or with ``text=``.
+def _read_run_file(path, text: Optional[str], name: Optional[str], caller: str) -> Tuple[str, str, str]:
+    """``(text, name, folder)`` of a run file given as a path or with ``text=`` (the paths in it count from ``folder``).
 
     A string as the path that holds the text itself (a newline, or an ``=`` and no such file) raises a
     :class:`TypeError` that names ``text=``: give the text itself with ``text=``.
@@ -165,17 +165,17 @@ def _read_run_file(path, text: Optional[str], name: Optional[str], caller: str) 
     if text is not None:
         if path is not None:
             raise TypeError(f"{caller}(): give the run file as a path or as text=, not both")
-        return str(text), name or "run"
+        return str(text), name or "run", ""
     if path is None:
         raise TypeError(f"{caller}(): give the run file as a path, or its text with text=")
     if isinstance(path, os.PathLike):
         p = Path(path)
         if not p.exists():
             raise _missing(p)
-        return p.read_text(), name or p.stem
+        return p.read_text(), name or p.stem, str(p.parent)
     s = str(path)
     if "\n" not in s and Path(s).is_file():
-        return Path(s).read_text(), name or Path(s).stem
+        return Path(s).read_text(), name or Path(s).stem, str(Path(s).parent)
     if "\n" in s or "=" in s:
         raise TypeError(f"{caller}(): the first argument is a path; give a run file's text with {caller}(text=...)")
     raise _missing(Path(s))
@@ -187,7 +187,7 @@ class Grid:
 
     ``levels`` levels of ``points`` points per side, the coarsest with ``spacing``, the finest with
     ``finest_spacing``; ``centre``; ``periodic``; whether the refined boxes ``follow`` the punctures or stars, are
-    ``adaptive``, or hold one box per puncture from level ``chains_from`` on.
+    ``adaptive``, or hold one box per body from level ``chains_first_level`` on (the coarsest is level 1).
     """
 
     levels: int
@@ -198,7 +198,7 @@ class Grid:
     periodic: bool
     follow: bool
     adaptive: bool
-    chains_from: Optional[int]
+    chains_first_level: Optional[int]
 
 
 @dataclass(frozen=True)
@@ -210,13 +210,13 @@ class Check:
     name:
         The run's name (the file name without extension, or ``name=``).
     format:
-        ``"format 3"`` (``"format 2"`` for a file of that format), or the name of the extension that reads the file.
+        ``"format 4"``, or the name of the extension that reads the file.
     kind:
         The initial data's ``kind`` (``"tov"``, ``"punctures"``, ``"boson_star"``, …; ``None`` for an extension's
         file).
     description:
         The description ``roemer check`` prints: levels, points, memory, time step, observers. ``str(check)`` is
-        ``format + ": " + description`` (``"format 3: …"``), as ``roemer check`` prints it after the file's name.
+        ``format + ": " + description`` (``"format 4: …"``), as ``roemer check`` prints it after the file's name.
     grid:
         A :class:`Grid` (``None`` for an extension's file).
     memory_gb, available_gb:
@@ -229,7 +229,7 @@ class Check:
         Problems that do not stop the check: more memory than the machine has (then the boxes are not laid out),
         a GPU file on a machine without a GPU.
     notes:
-        The reader's notes (older key names read as the newer ones).
+        Which defaults and repaired faults are newer than the file's ``defaults``, and which of its files are not here.
     layout_checked, data_checked:
         Whether the boxes were laid out, and whether the initial data were set up (``data=True``).
     """
@@ -271,7 +271,7 @@ def check(
     path:
         The run file (``str`` or :class:`pathlib.Path`). :class:`FileNotFoundError` when there is no such file.
     text:
-        The run file's text instead of a path.
+        The run file's text instead of a path; paths in it count from the working folder.
     name:
         The run's name (default: the file name without extension; ``"run"`` for ``text=``).
     data:
@@ -284,9 +284,9 @@ def check(
     or the checks' message when the file is wrong, :class:`InitialDataError` when ``data=True`` and the initial
     data cannot be set up.
     """
-    t, n = _read_run_file(path, text, name, "check")
+    t, n, folder = _read_run_file(path, text, name, "check")
     with _errors():
-        d = _core.check(t, n, bool(data))
+        d = _core.check(t, n, folder, bool(data))
     g = d.pop("grid")
     grid = None if g is None else Grid(**{**g, "centre": tuple(g["centre"])})
     return Check(name=n, grid=grid, **d)
@@ -301,15 +301,15 @@ def run(
     name: Optional[str] = None,
     text: Optional[str] = None,
 ) -> Path:
-    """Run a run file (format 3, or format 2), as ``roemer run`` does, and return the path of its HDF5 output.
+    """Run a run file, as ``roemer run`` does, and return the path of its HDF5 output.
 
     Parameters
     ----------
     path:
-        The run file (``format = 3``; ``format = 2`` is read as its upgrade). :class:`FileNotFoundError` when there is no such file.
+        The run file. :class:`FileNotFoundError` when there is no such file.
     out:
         The output folder: the results go to ``out/<name>.h5``, checkpoints to ``out/checkpoints/``. A run
-        started again with the same run file resumes from its checkpoint.
+        started again with the same settings and input files resumes from its checkpoint.
     device:
         ``None`` (the run file's ``[device] kind``; a GPU run falls back to the processor, with a progress
         line, when no GPU is present), ``"cpu"`` or ``"gpu"`` (:class:`DeviceError` without a GPU). The results
@@ -321,17 +321,17 @@ def run(
     name:
         The run's name (default: the file name without extension; ``"run"`` for ``text=``).
     text:
-        The run file's text instead of a path.
+        The run file's text instead of a path; paths in it count from the working folder.
 
     The run releases the GIL, so other Python threads keep running. Raises :class:`RunFileError` for a bad run
     file, :class:`DeviceError`, and when the run fails :class:`InitialDataError`, :class:`CheckpointError` or
     :class:`RunError` (all three are also :class:`RuntimeError`).
     """
-    t, n = _read_run_file(path, text, name, "run")
+    t, n, folder = _read_run_file(path, text, name, "run")
     if progress is None:
         progress = logger.info
     with _errors():
-        return Path(_core.run(t, n, str(out), device, progress))
+        return Path(_core.run(t, n, folder, str(out), device, progress))
 
 
 @dataclass(frozen=True)

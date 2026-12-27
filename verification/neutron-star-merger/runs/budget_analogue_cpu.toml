@@ -1,3 +1,4 @@
+# Converted from format 3; the file in format 3: commit ed142a98
 # A small analogue of the 0.9 benchmark for the rest-mass budget (release 0.9.1, `fluid_interventions`): where does
 # the rest mass go? Two TOV stars (Γ = 2, K = 100, ρ_c = 1.28e-3: 1.40 M☉ each, isotropic radius about 8) 24 apart
 # on a roughly circular orbit (v = ±0.16), one chain of boxes per star following it (as the benchmark's), coupled
@@ -5,13 +6,15 @@
 # Finest spacing 1 (the benchmark's coarse run: 0.375; about 16 cells across a star's radius), 3 levels, outer
 # boundary at 80, the star boxes half-width 12. On the processor, about an hour with 4 threads to t = 300.
 #   roemer run --out results/budget verification/neutron-star-merger/runs/budget_analogue_cpu.toml
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 4.0
 points = 41
 levels = 3
 [grid.chains]
-from = 2
+first_level = 3
 common_points = 33
 points = 25
 [initial_data]
@@ -20,10 +23,12 @@ kind = "stars"
 rho_c = 1.28e-3
 position = [-12.0, 0.0, 0.0]
 velocity = [0.0, -0.16, 0.0]
+k = 100.0  # the default of 0.16, written out
 [[initial_data.star]]
 rho_c = 1.28e-3
 position = [12.0, 0.0, 0.0]
 velocity = [0.0, 0.16, 0.0]
+k = 100.0  # the default of 0.16, written out
 [gauge]
 eta = 0.25
 [evolution]
@@ -47,6 +52,9 @@ pressure_floor = 1e-22
 # the treatment of its recorded measurement (CHANGELOG 0.9.3, "Today's default"); the default since 0.10 is
 # "keep_density", measured with that key
 failed_recovery = "atmosphere"
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0  # the default of 0.16, written out
 [[observe]]
 kind = "fluid"
 every = 4

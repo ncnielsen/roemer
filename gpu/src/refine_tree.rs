@@ -529,7 +529,7 @@ struct PeriodicTree {
 impl PeriodicTree {
     fn new(r: &RefinedTree) -> Result<Self, String> {
         if r.levels.len() != 1 || r.levels[0].len() != 1 {
-            return Err("[grid] boundary = \"periodic\" is for one grid without refinement".into());
+            return Err("[boundary] kind = \"periodic\" is for one grid without refinement".into());
         }
         // (the runner gives the parameters with every step)
         Ok(Self { g: GpuPeriodic::of_grid(&r.levels[0][0].grid, Z4cParams::default(), 0.0)?, t: r.t })

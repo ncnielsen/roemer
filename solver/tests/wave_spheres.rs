@@ -101,7 +101,7 @@ fn scratch(name: &str) -> PathBuf {
 
 /// A hole at `x`, with the given observers.
 fn hole(x: f64, observers: &str) -> String {
-    format!("format = 3\n[grid]\nspacing = 0.25\npoints = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nmass = 1.0\nposition = [{x}, 0.047, 0.051]\n[gauge]\ninitial = \"pre-collapsed\"\n[evolution]\nt_end = 0.25\n{observers}")
+    format!("format = 4\ndefaults = \"0.16\"\nsystem = \"vacuum\"\n[grid]\nspacing = 0.25\npoints = 33\n[initial_data]\nkind = \"punctures\"\n[[initial_data.puncture]]\nbare_mass = 1.0\nposition = [{x}, 0.047, 0.051]\n[gauge]\ninitial = \"pre_collapsed\"\neta = 2.0\n[evolution]\nt_end = 0.25\n[evolution.damping]\nkappa1 = 0.02\n{observers}")
 }
 
 fn run(text: &str, name: &str, dir: &Path, stop: Option<usize>) -> (RunOutput, Vec<String>) {
@@ -113,7 +113,7 @@ fn run(text: &str, name: &str, dir: &Path, stop: Option<usize>) -> (RunOutput, V
 /// Few rings given: said by `roemer check` and at the run's start, for each observer, and not for 48.
 #[test]
 fn few_rings_are_warned_of_before_the_run() {
-    let text = hole(0.053, "[[observe]]\nkind = \"waves\"\nevery = 0.25\nn_theta = 12\n[[observe]]\nkind = \"psi4\"\nevery = 0.25\nn_theta = 47\n[[observe]]\nkind = \"waves\"\nevery = 0.25\nn_theta = 48\n[[observe]]\nkind = \"adm\"\nevery = 0.25\nn_theta = 16\n[[observe]]\nkind = \"adm\"\nevery = 0.25\n");
+    let text = hole(0.053, "[[observe]]\nkind = \"waves\"\nname = \"waves_12\"\nevery = 0.25\nn_theta = 12\n[[observe]]\nkind = \"psi4\"\nevery = 0.25\nn_theta = 47\n[[observe]]\nkind = \"waves\"\nname = \"waves_48\"\nevery = 0.25\nn_theta = 48\n[[observe]]\nkind = \"adm\"\nname = \"adm_16\"\nevery = 0.25\nn_theta = 16\n[[observe]]\nkind = \"adm\"\nname = \"adm_48\"\nevery = 0.25\n");
     let few = |l: &[String]| l.iter().filter(|w| w.contains("rings are few")).cloned().collect::<Vec<_>>();
     let said = few(&parse(&text).unwrap().warnings());
     println!("{said:#?}");

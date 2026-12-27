@@ -15,7 +15,8 @@ const GAUGE: CosmoGauge = CosmoGauge { h0: 10.0, mu_l: 4.0 };
 
 /// h0 = 10 on 10³ points of a box of side 2π.
 fn flrw(c_h: f64, t_end: f64, formulation: &str) -> String {
-    format!("format = 3\n[grid]\npoints = 10\nspacing = 0.6283185307179586\nboundary = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 10.0\n[cosmology]\nhubble_courant = {c_h}\n[evolution]\nt_end = {t_end:?}\nformulation = \"{formulation}\"\n[[observe]]\nkind = \"flrw\"\nevery = 0.5\n")
+    let damping = if formulation == "bssn" { "" } else { "[evolution.damping]\nkappa1 = 0.02\n" };
+    format!("format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 10\nspacing = 0.6283185307179586\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"flrw\"\nh0 = 10.0\n[evolution]\nt_end = {t_end:?}\nformulation = \"{formulation}\"\nhubble_courant = {c_h}\n{damping}[[observe]]\nkind = \"flrw\"\nevery = 0.5\n")
 }
 
 /// Mark 1: the one point is the grid's homogeneous universe.
@@ -78,7 +79,7 @@ fn run(text: &str, name: &str, dir: &Path, stop: Option<usize>) -> (RunOutput, V
 #[test]
 fn the_estimate_holds_in_a_perturbed_universe() {
     let text = |c: f64| {
-        format!("format = 3\n[grid]\npoints = 12\nspacing = 0.5235987755982988\nboundary = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-2\nsigma = 0.05\nk_star = 3.0\nh0 = 100.0\nseed = 1\n[cosmology]\nhubble_courant = {c}\n[evolution]\nt_end = 1.0\ndissipation = 0.0\nformulation = \"bssn\"\n[[observe]]\nkind = \"flrw\"\nevery = 0.5\n")
+        format!("format = 4\ndefaults = \"0.16\"\nsystem = \"cosmology\"\n[grid]\npoints = 12\nspacing = 0.5235987755982988\n[boundary]\nkind = \"periodic\"\n[initial_data]\nkind = \"curvature_perturbation\"\na_zeta = 1e-2\nsigma = 0.05\nk_star = 3.0\nh0 = 100.0\nseed = 1\n[evolution]\nt_end = 1.0\ndissipation = 0.0\nformulation = \"bssn\"\nhubble_courant = {c}\n[[observe]]\nkind = \"flrw\"\nevery = 0.5\n")
     };
     let dir = scratch("perturbed");
     let a_v = |c: f64, name: &str| *run(&text(c), name, &dir, None).0.series("flrw").unwrap().rows.last().unwrap().get(1).unwrap();

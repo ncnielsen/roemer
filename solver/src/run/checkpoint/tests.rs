@@ -168,7 +168,7 @@ fn huge_lengths_are_refused_without_allocating() {
 
 #[test]
 fn other_files_and_versions_are_refused() {
-    assert!(matches!(Checkpoint::from_bytes(b"NRCKPT05 and more bytes", &all), Err(Error::Refused(ref m)) if m.contains("not a Roemer checkpoint")));
+    assert!(matches!(Checkpoint::from_bytes(b"NRCKPT05 and more bytes", &all), Err(Error::Corrupt(ref m)) if m.contains("not a Roemer checkpoint")));
     let mut v2 = sample(1).to_bytes().unwrap();
     v2[8..12].copy_from_slice(&2u32.to_le_bytes());
     assert!(matches!(Checkpoint::from_bytes(&v2, &all), Err(Error::Refused(ref m)) if m.contains("container version 2")));

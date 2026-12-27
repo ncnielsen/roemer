@@ -1,3 +1,4 @@
+# Converted from format 3; the file in format 3: commit d4e1a01f
 # Head-on collision of two equal solitonic boson stars, a STEP at half Helfer et al.'s coarsest resolution
 # (arXiv:2108.11995: h1 = M/22.9; here 0.125 = M/11.5, M = 2 gamma M_BS ~ 1.434), the "+soli" configuration of
 # head_on_soli_adjusted.toml (Table 1: sigma0 = 0.2, A_ctr = 0.17; Table 2: d = 22.3 M, v = 0.1 each, adjusted). Not
@@ -11,19 +12,22 @@
 # memory. With 65 points the merges come at separations 16 and 8, into cubes of 129^3; peak about 12.2 M points, about
 # 22 GB. KNOWN WEAKNESS, stated before the run: the finest boxes' half-width is 4.0, the star's r99 is 3.97, so the star's
 # outer edge lies at the box faces, where the spacing changes to 0.25 (the marks are those of the plan, unchanged).
-format = 3
+format = 4
+defaults = "0.16"
+system = "complex_scalar"
 [grid]
 spacing = 4.0
 points = 129
 levels = 6
 [grid.chains]
-from = 4
+first_level = 5
 points = 65               # 0.13: 65, not 81 (see the header)
 common_points = 113
-[initial_data]
-kind = "boson_star"
+[complex_scalar]
 potential = "solitonic"
 sigma0 = 0.2
+[initial_data]
+kind = "boson_star"
 superposition = "adjusted"
 [[initial_data.star]]
 central_amplitude = 0.17

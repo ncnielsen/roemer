@@ -1,4 +1,4 @@
-//! Run files with `[evolution] outer_edge = "sommerfeld"` on the GPU against the processor, in every bit of the output and of the
+//! Run files with `[boundary] kind = "sommerfeld"` on the GPU against the processor, in every bit of the output and of the
 //! state at the end: every file of `solver/tests/common/outer_edge.rs` on one card, stopped on one device and resumed on the other, and where
 //! the runner has it, on two cards in small blocks; a star with RAM expansion. (Two computers: `golden_computers.rs`.) On the processor
 //! `outer_edge_runs.rs` shows that the key changes the runs.
@@ -108,7 +108,7 @@ fn a_star_with_ram_expansion() {
     let least = least_budget(&bytes, shared) / 2;
     assert!(plan(&bytes, shared, least).resident.iter().flatten().all(|r| !r));
     let dir = scratch("outer_edge_ram_expansion");
-    let text = format!("{}ram_expansion = \"auto\"\nmemory_budget_gb = {:?}\n", on_gpu(&f.text), least as f64 / 1e9);
+    let text = format!("{}ram_expansion = true\nmemory_budget_gb = {:?}\n", on_gpu(&f.text), least as f64 / 1e9);
     run(&f.text, &dir.join("processor"), gpu_options(), None);
     let log = run(&text, &dir.join("card"), gpu_options(), None);
     assert!(log.iter().any(|l| l.contains("RAM expansion:") && l.contains("levels 1–2 in host memory")), "{log:?}");

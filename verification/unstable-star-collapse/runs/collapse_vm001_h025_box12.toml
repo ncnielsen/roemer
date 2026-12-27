@@ -1,13 +1,15 @@
+# Converted from format 3; the file in format 3: commit ed142a98
 # Collapse test vm001_box12: inward velocity -0.01·r/R in a box of half-width 12 (is the outer boundary the outward push?);
 # the horizon search from t = 0.
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 0.25
 points = 97
 [initial_data]
 kind = "tov"
 k = 100.0
-gamma = 2.0
 rho_c = 7.993e-3
 radial_velocity = -0.01
 [fluid.atmosphere]
@@ -15,8 +17,15 @@ rho_atm = 1e-10
 # the treatment this run was studied and recorded with (the release integration test's star case,
 # benchmarks/regression/reference.toml); the default since 0.10 is "keep_density"
 failed_recovery = "atmosphere"
+[fluid.eos]
+kind = "gamma_law"
+gamma = 2.0
+[gauge]
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 80.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [[observe]]

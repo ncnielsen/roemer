@@ -1,32 +1,38 @@
+# Converted from format 3; the file in format 3: commit e226926a
 # The animation of the R1 black-hole binary for Study 3 (user decision 14 Dec 2026: visualisations of study results,
 # roadmap 7h in 0.7): binary_r1.toml unchanged (the coarse R1 run on the GPU: Brügmann et al. 2008, Sec. VI.A,
 # about 1.8 orbits, merger at roughly 160 M) plus a `fields` observer that writes the orbital plane z = 0 every
 # 1 M: χ and α for the black holes, Re and Im Ψ₄ for the waves, every box of every level (the coarsest reaches
 # r = 80, so the waves are seen out to r ≈ 60 and beyond), in single precision. About 0.6 MB per output, 0.15 GB in
 # all (`roemer check`). Render with benchmarks/tools/render_fields.py binary_r1_movie_fields.xmf.
-format = 3
+format = 4
+defaults = "0.16"
+system = "vacuum"
 [grid]
 spacing = 2.0
 points = 81
 levels = 7
 [grid.chains]
-from = 4
+first_level = 5
 points = 45
 [initial_data]
 kind = "punctures"
-solver = "finite-difference"   # as this run was made; the default since 0.16 is "spectral"
+solver = "finite_difference"   # as this run was made; the default since 0.16 is "spectral"
 [[initial_data.puncture]]
-mass = 0.483
+bare_mass = 0.483
 position = [3.257, 0.0, 0.0]
 momentum = [0.0, 0.133, 0.0]
 [[initial_data.puncture]]
-mass = 0.483
+bare_mass = 0.483
 position = [-3.257, 0.0, 0.0]
 momentum = [0.0, -0.133, 0.0]
 [gauge]
-initial = "pre-collapsed"
+initial = "pre_collapsed"
+eta = 2.0  # the default of 0.16, written out
 [evolution]
 t_end = 250.0
+[evolution.damping]
+kappa1 = 0.02  # the default of 0.16, written out
 [device]
 kind = "gpu"
 [[observe]]
@@ -34,12 +40,15 @@ kind = "track"
 every = 1.0
 [[observe]]
 kind = "horizon"
+name = "horizon_2"
 every = 2.0
-puncture = 1
+body = 1
 level = 6
 r0 = 0.3
 [[observe]]
 kind = "horizon"
+name = "horizon_3"
+body = "common"
 every = 2.0
 level = 5
 r0 = 1.0

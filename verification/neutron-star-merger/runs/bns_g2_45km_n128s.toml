@@ -1,3 +1,4 @@
+# Converted from format 3; the file in format 3: commit b1961f3d
 # CLEAN RESOLUTION SERIES (0.9.1, 16 Dec 2026): the coarse file bns_g2_45km_n64.toml with every spacing divided by
 # 2.0 and every point count scaled to keep the same boxes (7 levels, outer boundary 1056, common region half-width 30,
 # star boxes half-width 10.5); nothing else differs. Finest spacing 0.1875 (277 m), as Cook et al.'s N = 128.
@@ -15,25 +16,27 @@
 #   lorene-export -j 6 resu.d verification/neutron-star-merger/data/bns_g2_45km_n128s.points verification/neutron-star-merger/data/bns_g2_45km_n128s.values
 #   roemer check verification/neutron-star-merger/runs/bns_g2_45km_n128s.toml
 #   roemer run verification/neutron-star-merger/runs/bns_g2_45km_n128s.toml
-format = 3
+format = 4
+defaults = "0.16"
+system = "fluid"
 [grid]
 spacing = 12.0
 points = 177
 levels = 7
 [grid.chains]
-from = 6
+first_level = 7
 common_points = 161
 points = 113
 [initial_data]
 kind = "lorene"
-file = "verification/neutron-star-merger/data/bns_g2_45km_n128s.values"
+file = "../data/bns_g2_45km_n128s.values"
 # lorene-export --centres resu.d (LORENE's star 1 and star 2: ∓22.5 km on the x axis)
 [[initial_data.star_centre]]
 position = [-15.236810, 0.0, 0.0]
 [[initial_data.star_centre]]
 position = [15.236810, 0.0, 0.0]
 [gauge]
-initial = "from-data"
+initial = "from_data"
 eta = 0.25              # the shift's damping: BAM uses 0.3 for BNS (Thierfelder et al. 2011, eq. 15), GR-Athena++ 2/M
                         # (Daszuta et al. 2021), both with smaller steps on the outer levels; here η·Δt ≤ 2 on the coarsest
                         # level (Δt = 6 or 8) keeps the damping stable (Schnetter 2010); see ../README.md
@@ -62,6 +65,8 @@ failed_recovery = "keep_density"   # a failed low-density recovery keeps its res
 reset_below = 1e-6
 cold_below = 1e-4
 pressure_floor = 1e-22
+[fluid.eos]
+kind = "from_data"  # the default of 0.16, written out
 [[observe]]
 kind = "track"
 every = 6
