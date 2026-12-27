@@ -224,10 +224,11 @@ fn hash(text: &str) -> usize {
     text.bytes().chain(super::BLOCK_SRC.bytes()).chain(crate::refine::REFINE_SRC.bytes()).fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3)) as usize
 }
 
-/// Of every kernel this program could use, with the rates printed from the equations for the default options.
+/// Of every kernel this program could use, with the rates printed from the equations for the default options, in vacuum and with Maxwell fields.
 fn all_kernels() -> usize {
     let Equations { params, eps_ko } = Equations::default();
-    sources().iter().fold(0, |h, s| h.rotate_left(1) ^ hash(&crate::stages::program(s, "z4c_rk4_block", &params, eps_ko, Z4C_FIELDS)))
+    let programs = sources().into_iter().flat_map(|s| [0, 6].map(|matter| crate::stages::program(&s, "z4c_rk4_block", &params, eps_ko, Z4C_FIELDS + matter)));
+    programs.fold(0, |h, p| h.rotate_left(1) ^ hash(&p))
 }
 
 /// The first computer's opening, before the run's initial data: the same program at the other end? The other's cards, and what is free

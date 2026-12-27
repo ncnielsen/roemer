@@ -4,7 +4,7 @@
 use super::*;
 use numerical_relativity::fields::complex_scalar::{ComplexScalarField, Potential};
 use numerical_relativity::fields::proca::ProcaField;
-use numerical_relativity::spacetime::matter::{Maxwell, MaxwellCleaning, ScalarField};
+use numerical_relativity::spacetime::matter::{Matter, MatterDerivs, MatterPoint, Maxwell, MaxwellCleaning, ScalarField, StressEnergy};
 use numerical_relativity::spacetime::z4c::*;
 use numerical_relativity::spacetime::z4c_grid::{Z4cBoundary, Z4cGrid};
 
@@ -214,13 +214,21 @@ fn printed_equations_give_the_bits_of_the_processor_with_matter() {
         println!("skipped: no GPU device");
         return;
     }
-    let set = [0; 6];
-    let all = [
-        ("scalar field", compare_matter(set, ScalarField)),
-        ("Maxwell with cleaning", compare_matter(set, MaxwellCleaning::new(0.1))),
-        ("Proca", compare_matter(set, ProcaField::new(0.4, 1.0))),
-        ("complex scalar field", compare_matter(set, ComplexScalarField { potential: Potential::Solitonic { sigma0: 0.2 } })),
-    ];
+    let complex = |potential| ComplexScalarField { potential };
+    let of = |set: [usize; 6]| {
+        [
+            ("Maxwell", compare_matter(set, Maxwell)),
+            ("scalar field", compare_matter(set, ScalarField)),
+            ("Maxwell with cleaning", compare_matter(set, MaxwellCleaning::new(0.1))),
+            ("Proca", compare_matter(set, ProcaField::new(0.4, 1.0))),
+            ("complex scalar field, mini", compare_matter(set, complex(Potential::Mini))),
+            ("complex scalar field, self-interacting", compare_matter(set, complex(Potential::SelfInteracting { lambda: 100.0 }))),
+            ("complex scalar field, solitonic", compare_matter(set, complex(Potential::Solitonic { sigma0: 0.2 }))),
+            ("Proca, asked at each point", compare_matter(set, Asked(ProcaField::new(0.4, 1.0)))),
+        ]
+    };
+    // (default options; and CCZ4 with other gauges, damping and dissipation)
+    let all = [[0; 6], [2, 1, 2, 1, 3, 1]].map(of).concat();
     println!("(values that differ, values compared): {all:?}");
     assert!(all.iter().all(|(_, (differ, _))| *differ == 0));
 }
@@ -239,4 +247,93 @@ fn printed_equations_give_the_same_bits_for_every_set_of_options() {
     let number = |name: &str, or: usize| std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or);
     let (part, parts) = (number("NR_PART", 0), number("NR_PARTS", 1));
     compare_sets(&all().skip(part).step_by(parts).collect::<Vec<_>>());
+}
+
+/// The same model for the kernels that know only its functions, which they ask at each point, as they do with a user's.
+struct Asked<M>(M);
+
+impl<M: GpuMatter> Matter for Asked<M> {
+    fn name(&self) -> &str {
+        self.0.name()
+    }
+    fn field_names(&self) -> &[&'static str] {
+        self.0.field_names()
+    }
+    fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
+        self.0.stress_energy(p)
+    }
+    fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
+        self.0.rhs(p, d, out)
+    }
+}
+
+impl<M: GpuMatter> GpuMatter for Asked<M> {
+    fn cuda_source(&self) -> String {
+        self.0.cuda_source()
+    }
+}
+
+/// A model whose equations are printed with the spacetime's is named in the source and needs nothing from its functions; one that is asked is not.
+#[test]
+fn only_built_in_models_are_printed() {
+    let p = Z4cParams::default();
+    let asks = |source: &str, nf: usize| stages::program(source, "z4c_rk4_interior", &p, 0.1, nf).contains("\nmatter_at_point(u,");
+    let proca = ProcaField::new(0.4, 1.0);
+    assert!(!asks(&default_z4c_source(), 28) && !asks(&matter_source(&proca), 44) && !asks(&default_z4c_source(), 22));
+    assert!(asks(&matter_source(&Asked(proca)), 44) && asks(&multi::blocks_source(&matter_source(&Asked(Maxwell))), 28));
+    assert!(!asks(&multi::blocks_source(&matter_source(&Maxwell)), 28));
+}
+
+/// On a real card: the time of a step with each model, printed with the spacetime and asked at each point, in turns, and of the compilation of its
+/// kernel. (Criteria: `rebuild_equations_others.md`.)
+#[test]
+#[ignore = "a measurement on a real card, some minutes"]
+fn matter_speed() {
+    fn measure<M: GpuMatter + Copy>(m: M) {
+        let nf = Z4C_FIELDS + m.field_names().len();
+        for n in [65, 129] {
+            let mut data = vec![0.0; nf * n * n * n];
+            for (i, u) in data.chunks_mut(nf).enumerate() {
+                u.iter_mut().enumerate().for_each(|(f, u)| *u = 1e-3 * ((i * (f + 3)) as f64 * 1e-3).sin());
+                [Z_CHI, Z_ALPHA, Z_GT, Z_GT + 3, Z_GT + 5].into_iter().for_each(|f| u[f] += 1.0);
+            }
+            let (h, p, eps, dt) = (0.37, Z4cParams::default(), 0.1, 1e-9);
+            let mut cards = [GpuZ4c::with_matter(n, h, &data, Storage::Rk4, &Asked(m)).unwrap(), GpuZ4c::with_matter(n, h, &data, Storage::Rk4, &m).unwrap()];
+            let steps = |card: &mut GpuZ4c, count: usize| {
+                let start = std::time::Instant::now();
+                (0..count).for_each(|_| card.step_rk4(dt, &p, eps).unwrap());
+                card.gpu.stream.synchronize().unwrap();
+                start.elapsed().as_secs_f64() / count as f64
+            };
+            // (the first step compiles)
+            let compile = [0, 1].map(|k| steps(&mut cards[k], 1));
+            let bits = cards.each_ref().map(|card| {
+                let mut s = vec![0.0; data.len()];
+                card.download_state(&mut s).unwrap();
+                s
+            });
+            let (differ, all) = different(&bits[0], &bits[1]);
+            let mut times = [vec![], vec![]];
+            for turn in 0..20 {
+                let one = steps(&mut cards[turn % 2], 2);
+                times[turn % 2].push(steps(&mut cards[turn % 2], ((0.3 / one) as usize).clamp(1, 2000)));
+            }
+            let [asked, printed] = times.map(|mut t| {
+                t.sort_by(f64::total_cmp);
+                t[t.len() / 2] / (n * n * n) as f64 * 1e9
+            });
+            println!(
+                "{} {n}³: asked {asked:.3} ns, printed {printed:.3} ns a point and step: ratio {:.3}; first step {:.2} s, {:.2} s; {differ} of {all} values differ",
+                m.name(),
+                asked / printed,
+                compile[0],
+                compile[1]
+            );
+            assert_eq!(differ, 0);
+        }
+    }
+    measure(Maxwell);
+    measure(MaxwellCleaning::new(0.1));
+    measure(ComplexScalarField { potential: Potential::Solitonic { sigma0: 0.2 } });
+    measure(ProcaField::new(0.4, 1.0));
 }
