@@ -64,7 +64,7 @@ there. On its own it needs nothing of matter or options, and only one of the two
 | O2 | Same bits on the card? | emulated: 1,639,056 values, printed and by hand against the processor, whole grids and slabs, 289,340 of them not zero (the edge of a grid is): 0 differ | **met** |
 | O3 | Recorded results | processor: `golden_runs` 18 of 18; card, emulated: `golden_gpu` 23 of 23, `golden_cards` 30 of 30; no digest changed | **met** |
 | O4 | Processor, one core, 65³, in turns, median of 7: at least 0.95 | 13,845 → 1,284 ns a point: **10.8 times** as fast. "Before" is a copy of the functions in the test | **met** |
-| O5 | Real cards: at least 0.90 | not measured yet: `weyl_speed` | open |
+| O5 | Real cards: at least 0.90 | RX 9070 XT (28 December, commit 34a7e936): 65³ 10.665 ns a point by hand, 9.607 printed, **1.110**; 129³ 12.420 and 11.064 ns, **1.123**; 0 of 3,295,500 and 0 of 25,760,268 values differ. RTX 4090: not measured yet | **met** on AMD, open on NVIDIA |
 | O6 | Compilation, at most 1.25 times, for each system | the table below: at most 1.15 | **met** |
 | O7 | Build of the solver, at most 10 % longer | processor time 96.8 → 97.7 s, the smaller of two each: 1 % | **met** |
 
@@ -80,5 +80,24 @@ A run without waves does not compile that one.
 
 The stage (11.5 and 7.4 s) is from [`rebuild_equations_card.md`](rebuild_equations_card.md); that of slabs is taken to be the same. The shortest stage of another formulation (6.5 s, NVIDIA) gives 1.06; matter has longer ones, whose ratios are nearer to 1. Several cards: their programs never held these kernels.
 
+**On the RX 9070 XT's own computer** (hipRTC, its store switched off, three times the same) the program that every run needs took 0.81 s before and takes 0.42 s now; the Weyl program takes 1.34 s more once waves are asked for. O6 asks about the whole start, that is with the stage of the step, which is the same
+before and after: with S seconds for it the ratio is (0.42 + S + 1.34)/(0.81 + S), at most 1.25 if S is 3.0 or more. S has not been measured on that computer; the laptop, with 11.5 s for the stage, gives the 1.13 of the table. It is the time of `z4c_rk4_interior_vacuum` in the output of
+`AMD_COMGR_CACHE=0 NR_REQUIRE_HIPRTC=1 cargo test --release -p roemer-gpu --features hip --lib kernel_programs_compile_for_amd -- --nocapture`.
+
 O5 is measured by `cargo test --release -p roemer-gpu --lib --features internals weyl_speed -- --ignored --nocapture` (`--features hip,internals` on an AMD card), with nothing else on the card and the compilers' stores on disk switched off (`CUDA_CACHE_DISABLE=1`, `AMD_COMGR_CACHE=0`). By S2 the commit for the card is
 merged after that, on both cards. The kernels by hand stand in the test until then and go in a commit of their own.
+
+## 6. Part 2: what matter is given, and five field models
+
+Branch `rebuild/equations-matter-0.17`, begun on 27 December 2026 from part 1.
+
+**What is built.** `solver/src/spacetime/matter_rates.rs` and its folder hold, over the number type, what matter sees of the spacetime (γ_ij, α, β^i, K and their first derivatives), and Maxwell with and without cleaning, the scalar, the complex scalar and the Proca field. They are
+functions of a point, in the layer `point`; `fields` and `spacetime::matter` keep every public name. The two scalar fields share the rates of a real wave, which stood there twice, and three of the models the derivatives of γ^ij and √γ, which stood there three times.
+
+**A model says itself that it is written down** (`Matter::written`, hidden from the documentation, by default "no"). Then its equations are recorded in the list of the spacetime, with its parameters as constants. A model that does not say so is asked at each point as before. A user's type that calls
+a built-in model and changes something does not say so, and so is asked. A stress-energy from outside (a fluid's) can stand beside a written model.
+
+**On a card** the first line of the kernels' source names the model and its parameters as bit patterns; the program of a stage reads it and prints the model with the spacetime. So the name goes where the text goes: to every card and to the other computer. The functions by hand still stand in the source,
+for the test field round a Kerr hole and until O5 is measured.
+
+**Results** are entered here as they come. On the processor 0 of 7,959,380 values differ from the functions before (O1), and on the emulated card 0 of 538,000 from the processor (O2), with both texts. O5 is measured by `matter_speed`.
