@@ -61,6 +61,8 @@ it falls off to 0 at the speed of light).
 
 You don't have to start from a blank page: a complete, tested example is in the repository:
 [`solver/tests/user_matter_scalar_field.rs`](https://github.com/ncnielsen/roemer/blob/main/solver/tests/user_matter_scalar_field.rs).
+Your two functions are called at every point. The equations of the built-in models are carried out together with
+the spacetime's for many points at a time, so a built-in model takes less time than the same model written by you, with the same values.
 At weak amplitude the scalar field reproduces the exact spherical wave
 φ = [F(t − r) − F(t + r)]/r, converging at 4th order.
 

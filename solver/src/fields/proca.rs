@@ -37,6 +37,8 @@
 #![allow(clippy::needless_range_loop)] // index loops in the tensors' notation (and the CUDA's order)
 
 use crate::spacetime::matter::{Matter, MatterDerivs, MatterPoint, StressEnergy};
+pub use crate::spacetime::matter_rates::proca::{P_A, P_B, P_E, P_FIELDS, P_PHI, P_Z};
+use crate::spacetime::matter_rates::Written;
 use crate::mesh::refinement_tree::RefinedTree;
 use crate::spacetime::z4c::{Z_CHI, Z4C_FIELDS};
 use crate::spacetime::z4c_grid::Z4cGrid;
@@ -49,21 +51,6 @@ pub const FIELD_NAMES: [&str; 22] = [
     "phi_re", "phi_im", "a_re_x", "a_re_y", "a_re_z", "a_im_x", "a_im_y", "a_im_z", "e_re_x", "e_re_y", "e_re_z", "e_im_x", "e_im_y", "e_im_z", "b_re_x", "b_re_y", "b_re_z", "b_im_x", "b_im_y",
     "b_im_z", "z_re", "z_im",
 ];
-/// Offsets among the matter fields: Φ at `P_PHI + c`, a_i at `P_A + 3c + i`, E^i at `P_E + 3c + i`, b^i at
-/// `P_B + 3c + i`, Z at `P_Z + c`, for the real (c = 0) and imaginary (c = 1) parts.
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub const P_PHI: usize = 0;
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub const P_A: usize = 2;
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub const P_E: usize = 8;
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub const P_B: usize = 14;
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub const P_Z: usize = 20;
-/// Number of matter fields.
-#[cfg_attr(not(feature = "internals"), doc(hidden))]
-pub const P_FIELDS: usize = 22;
 
 /// The complex Proca field of mass `mu` with Gauss-constraint damping `kappa` (22 evolved fields per point, in the
 /// order of [`FIELD_NAMES`]).
@@ -81,16 +68,6 @@ impl ProcaField {
     }
 }
 
-fn psym(i: usize, j: usize) -> usize {
-    [[0, 1, 2], [1, 3, 4], [2, 4, 5]][i][j]
-}
-
-fn pinv(g: &[f64; 6]) -> ([f64; 6], f64) {
-    let [xx, xy, xz, yy, yz, zz] = *g;
-    let det = xx * (yy * zz - yz * yz) - xy * (xy * zz - yz * xz) + xz * (xy * yz - yy * xz);
-    ([(yy * zz - yz * yz) / det, (xz * yz - xy * zz) / det, (xy * yz - xz * yy) / det, (xx * zz - xz * xz) / det, (xy * xz - xx * yz) / det, (xx * yy - xy * xy) / det], det)
-}
-
 impl Matter for ProcaField {
     fn name(&self) -> &str {
         "proca-field"
@@ -102,174 +79,13 @@ impl Matter for ProcaField {
         Some(self)
     }
     fn stress_energy(&self, p: &MatterPoint) -> StressEnergy {
-        let f = p.fields;
-        let g = &p.gamma;
-        let (gi, det) = pinv(g);
-        let sq = det.sqrt();
-        let mu2 = self.mu * self.mu;
-        let mut e2 = 0.0;
-        let mut b2 = 0.0;
-        let mut a2 = 0.0;
-        let mut p2 = 0.0;
-        let mut s_i = [0.0; 3];
-        let mut s_ij = [0.0; 6];
-        for c in 0..2 {
-            let phi = f[P_PHI + c];
-            let a = [f[P_A + 3 * c], f[P_A + 3 * c + 1], f[P_A + 3 * c + 2]];
-            let e = [f[P_E + 3 * c], f[P_E + 3 * c + 1], f[P_E + 3 * c + 2]];
-            let b = [f[P_B + 3 * c], f[P_B + 3 * c + 1], f[P_B + 3 * c + 2]];
-            let mut el = [0.0; 3];
-            let mut bl = [0.0; 3];
-            for i in 0..3 {
-                for j in 0..3 {
-                    el[i] += g[psym(i, j)] * e[j];
-                    bl[i] += g[psym(i, j)] * b[j];
-                }
-                bl[i] /= sq;
-            }
-            for i in 0..3 {
-                e2 += el[i] * e[i];
-                b2 += bl[i] * b[i];
-                for j in 0..3 {
-                    a2 += gi[psym(i, j)] * a[i] * a[j];
-                }
-            }
-            p2 += phi * phi;
-            // ε_ijk E^j B^k = [ijk] E^j b^k
-            s_i[0] += e[1] * b[2] - e[2] * b[1] + mu2 * phi * a[0];
-            s_i[1] += e[2] * b[0] - e[0] * b[2] + mu2 * phi * a[1];
-            s_i[2] += e[0] * b[1] - e[1] * b[0] + mu2 * phi * a[2];
-            for i in 0..3 {
-                for j in i..3 {
-                    s_ij[psym(i, j)] += -(el[i] * el[j] + bl[i] * bl[j]) + mu2 * a[i] * a[j];
-                }
-            }
-        }
-        // b2 so far sums γ_ij b^i b^j/√γ: one more 1/√γ makes B²
-        b2 /= sq;
-        let em = 0.5 * (e2 + b2);
-        for i in 0..3 {
-            for j in i..3 {
-                s_ij[psym(i, j)] += g[psym(i, j)] * (em - 0.5 * mu2 * (a2 - p2));
-            }
-        }
-        StressEnergy { rho: em + 0.5 * mu2 * (p2 + a2), s_i, s_ij, s: em + mu2 * (1.5 * p2 - 0.5 * a2) }
+        Written::ProcaField { mu: self.mu, kappa: self.kappa }.stress_energy_at(p)
     }
     fn rhs(&self, p: &MatterPoint, d: &MatterDerivs, out: &mut [f64]) {
-        let f = p.fields;
-        let g = &p.gamma;
-        let (gi, det) = pinv(g);
-        let sq = det.sqrt();
-        let mu2 = self.mu * self.mu;
-        let al = p.alpha;
-        let be = &p.beta;
-        // ∂_k γ^ab and ∂_k √γ
-        let mut dgi = [[0.0; 6]; 3];
-        let mut dsq = [0.0; 3];
-        for k in 0..3 {
-            for a in 0..3 {
-                for b in a..3 {
-                    let mut v = 0.0;
-                    for c in 0..3 {
-                        for e in 0..3 {
-                            v -= gi[psym(a, c)] * d.dgamma[k][psym(c, e)] * gi[psym(e, b)];
-                        }
-                    }
-                    dgi[k][psym(a, b)] = v;
-                }
-            }
-            let mut tr = 0.0;
-            for a in 0..3 {
-                for b in 0..3 {
-                    tr += gi[psym(a, b)] * d.dgamma[k][psym(a, b)];
-                }
-            }
-            dsq[k] = 0.5 * sq * tr;
-        }
-        for c in 0..2 {
-            let (io_phi, io_a, io_e, io_b, io_z) = (P_PHI + c, P_A + 3 * c, P_E + 3 * c, P_B + 3 * c, P_Z + c);
-            let phi = f[io_phi];
-            let z = f[io_z];
-            let a = [f[io_a], f[io_a + 1], f[io_a + 2]];
-            let e = [f[io_e], f[io_e + 1], f[io_e + 2]];
-            let b = [f[io_b], f[io_b + 1], f[io_b + 2]];
-            let mut au = [0.0; 3];
-            let mut el = [0.0; 3];
-            let mut bl = [0.0; 3];
-            for i in 0..3 {
-                for j in 0..3 {
-                    au[i] += gi[psym(i, j)] * a[j];
-                    el[i] += g[psym(i, j)] * e[j];
-                    bl[i] += g[psym(i, j)] * b[j];
-                }
-            }
-            // Φ: −a^i ∂_i α + α (K Φ − D_i a^i − Z) + β^i ∂_i Φ
-            let mut diva = 0.0;
-            let mut adal = 0.0;
-            let mut bdphi = 0.0;
-            for i in 0..3 {
-                for j in 0..3 {
-                    diva += dgi[i][psym(i, j)] * a[j] + gi[psym(i, j)] * d.dfields[io_a + j][i];
-                }
-                diva += au[i] * dsq[i] / sq;
-                adal += au[i] * d.dalpha[i];
-                bdphi += be[i] * d.dfields[io_phi][i];
-            }
-            out[io_phi] = -adal + al * (p.ktr * phi - diva - z) + bdphi;
-            // a_i: −α (E_i + ∂_i Φ) − Φ ∂_i α + β^j ∂_j a_i + a_j ∂_i β^j
-            for i in 0..3 {
-                let mut v = -al * (el[i] + d.dfields[io_phi][i]) - phi * d.dalpha[i];
-                for j in 0..3 {
-                    v += be[j] * d.dfields[io_a + i][j] + a[j] * d.dbeta[i][j];
-                }
-                out[io_a + i] = v;
-            }
-            // E^i: α K E^i + α γ^ij ∂_j Z + α μ² a^i + (1/√γ)[ijk] ∂_j(α γ_kl b^l/√γ) + β^j ∂_j E^i − E^j ∂_j β^i
-            let mut q = [[0.0; 3]; 3]; // q[j][k] = ∂_j(α γ_kl b^l/√γ)
-            for j in 0..3 {
-                for k in 0..3 {
-                    let mut v = d.dalpha[j] * bl[k];
-                    for l in 0..3 {
-                        v += al * d.dgamma[j][psym(k, l)] * b[l] + al * g[psym(k, l)] * d.dfields[io_b + l][j];
-                    }
-                    q[j][k] = v / sq - al * bl[k] * dsq[j] / (sq * sq);
-                }
-            }
-            let curl = [q[1][2] - q[2][1], q[2][0] - q[0][2], q[0][1] - q[1][0]];
-            for i in 0..3 {
-                let mut v = al * p.ktr * e[i] + al * mu2 * au[i] + curl[i] / sq;
-                for j in 0..3 {
-                    v += al * gi[psym(i, j)] * d.dfields[io_z][j] + be[j] * d.dfields[io_e + i][j] - e[j] * d.dbeta[j][i];
-                }
-                out[io_e + i] = v;
-            }
-            // b^i: [ijk] ∂_j W_k, W_k = −α γ_kl E^l − (β × b)_k
-            let mut dw = [[0.0; 3]; 3];
-            for j in 0..3 {
-                let db = [d.dfields[io_b][j], d.dfields[io_b + 1][j], d.dfields[io_b + 2][j]];
-                let dbe = &d.dbeta[j];
-                let cr1 = [dbe[1] * b[2] - dbe[2] * b[1], dbe[2] * b[0] - dbe[0] * b[2], dbe[0] * b[1] - dbe[1] * b[0]];
-                let cr2 = [be[1] * db[2] - be[2] * db[1], be[2] * db[0] - be[0] * db[2], be[0] * db[1] - be[1] * db[0]];
-                for k in 0..3 {
-                    let mut v = -d.dalpha[j] * el[k];
-                    for l in 0..3 {
-                        v -= al * d.dgamma[j][psym(k, l)] * e[l] + al * g[psym(k, l)] * d.dfields[io_e + l][j];
-                    }
-                    dw[j][k] = v - cr1[k] - cr2[k];
-                }
-            }
-            out[io_b] = dw[1][2] - dw[2][1];
-            out[io_b + 1] = dw[2][0] - dw[0][2];
-            out[io_b + 2] = dw[0][1] - dw[1][0];
-            // Z: α (D_i E^i + μ² Φ − κ Z) + β^i ∂_i Z
-            let mut dive = 0.0;
-            let mut bdz = 0.0;
-            for i in 0..3 {
-                dive += d.dfields[io_e + i][i] + e[i] * dsq[i] / sq;
-                bdz += be[i] * d.dfields[io_z][i];
-            }
-            out[io_z] = al * (dive + mu2 * phi - self.kappa * z) + bdz;
-        }
+        Written::ProcaField { mu: self.mu, kappa: self.kappa }.rates_at(p, d, out);
+    }
+    fn written(&self) -> Option<Written> {
+        Some(Written::ProcaField { mu: self.mu, kappa: self.kappa })
     }
 }
 

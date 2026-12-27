@@ -42,7 +42,7 @@ impl Box3 {
     }
 }
 
-const NUMBERS: Numbers<f64> = Numbers { h: 0.37, eps_ko: 0.3, ko_shift_weight: 8.0 / 3.0, chi_floor: 1e-4, kappa1: 0.03, kappa2: 0.1, eta: 1.7 };
+const NUMBERS: Numbers<f64> = Numbers { h: 0.37, eps_ko: 0.3, ko_shift_weight: 8.0 / 3.0, chi_floor: 1e-4, kappa1: 0.03, kappa2: 0.1, eta: 1.7, matter_floor: f64::NEG_INFINITY };
 
 fn options() -> Vec<Options> {
     let driver = |coefficient| Shift::GammaDriver { eta: 1.0, coefficient };
@@ -64,7 +64,7 @@ fn options() -> Vec<Options> {
                 .with_damping_divided_by_lapse(k % 2 == 1)
                 .with_ko_shift_weight(if k == 2 { 1.0 } else { 0.0 })
                 .with_dissipation_weight(if k > 1 { DissipationWeight::SqrtChi } else { DissipationWeight::One });
-            all.push(Options::new(&p, if k == 3 { 0.0 } else { 0.3 }, k > 0, k));
+            all.push(Options::new(&p, if k == 3 { 0.0 } else { 0.3 }, k > 0, k, None));
         }
     }
     all

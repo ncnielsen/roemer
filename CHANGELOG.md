@@ -58,6 +58,10 @@ All notable changes are recorded here. The format follows
   - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2 takes 3.6 times less processor time in a box of 65³ points, of CCZ4 3.2 times, with Maxwell's field 2.6 times
     (`context_ai_assisted_development/08_documentation/rebuild_equations_once.md`). Fluids, horizons and output take as long as before.
   - *What changes:* no value of any run; they are the same to the last bit, on processors with and without AVX2.
+- **The processor computes a spacetime with a field in it about 1.5 to 2.5 times faster.** The equations of Maxwell's field, with and without divergence cleaning, of the scalar and the complex scalar field and of the
+  Proca field are carried out together with the spacetime's, for up to 64 neighbouring points at a time.
+  - *Measured:* one right-hand side of Z4c on one core of a laptop with AVX2, 65³ points: 1.5 times as fast with Maxwell's field, 2.2 times or more with the scalar, complex scalar and Proca fields (`context_ai_assisted_development/08_documentation/rebuild_equations_others.md`).
+  - *What changes:* no value of any run; they are the same to the last bit. A model of your own is called at every point, as before.
 - **The processor computes the Weyl fields, from which Ψ₄ is taken, about ten times faster.** E_ij, B_ij and the Ricci tensor in them are carried out as the step is, for up to 64 neighbouring points at a time.
   - *Measured:* on one core of a laptop with AVX2, 65³ points, 1.3 µs a point instead of 13.8 (`context_ai_assisted_development/08_documentation/rebuild_equations_others.md`).
   - *What changes:* no value of any run; they are the same to the last bit.
