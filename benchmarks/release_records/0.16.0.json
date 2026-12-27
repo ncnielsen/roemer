@@ -499,6 +499,29 @@
    "ignored": 44,
    "wall_time_s": 3218.0,
    "verdict": "passed"
+  },
+  {
+   "name": "GPU suite on an AMD card",
+   "command": "gpu/amd/test_day.sh (each test of cargo test --release -p numerical-relativity-gpu --features hip in its own process)",
+   "commit": "d1cd073c38920557e510e8e5ea88262a7a67519b",
+   "hardware": {
+    "card": "AMD Radeon RX 9070 XT"
+   },
+   "passed": 410,
+   "failed": 0,
+   "ignored": 0,
+   "wall_time_s": 15156.65,
+   "repeated": [
+    {
+     "test": "whoever_is_left_ends_within_15_seconds",
+     "first": "failed",
+     "repeat": "passed",
+     "wall_time_s": 677.4,
+     "why": "the test waited for a message between two computers that its run no longer sends, since black holes are followed second order in time; the software was right, and the test starts one hole elsewhere now (golden_computers.rs on branch fix/moving-case-0.17)"
+    }
+   ],
+   "verdict": "passed",
+   "note": "Run on 26 and 27 December, after the release, on a commit whose program is that of the release. whoever_is_left_ends_within_15_seconds failed at first and passed when repeated: the test waited for a message between two computers that its run no longer sends, since black holes are followed second order in time; the software was right, and the test starts one hole elsewhere now (golden_computers.rs on branch fix/moving-case-0.17)."
   }
  ]
 }
