@@ -18,7 +18,7 @@ The record itself is `benchmarks/release_records/0.16.0.json`, made by `benchmar
 | Release integration test | part `integration` | RTX 4090 | 37 of 37 quantities, 14654 s | 37 of 37 quantities, 15504 s |
 | Long tests of the processor | part `long` | Ryzen 9 7950X3D | 22 of 22 | 27 of 27 |
 | Python packages | `python -m pytest python/tests` | laptop | 20 / 0 / 0 | 20 / 0 / 0 |
-| GPU suite on an AMD card | – | RX 9070 XT | 377 / 0 / 0 | **174 of 410, all passed; the rest follow (D124)** |
+| GPU suite on an AMD card | – | RX 9070 XT | 377 / 0 / 0 | **410 / 0 / 0, finished on 27 December (D124); one test corrected and repeated** |
 
 For orientation only, not of the release commit: main before the merge ffcb6435 (00b6802d, 26 December) passed 1246 tests of the processor and 407 in emulation, 0 failed.
 
@@ -75,7 +75,7 @@ The start data were repaired after that run (D129), and by rounding only. All 37
 
 ## 6. What has not run with 0.16
 
-- **Most GPU tests on an AMD card** (D124): 174 of 410 have run on the RX 9070 XT, all passed. No run on two computers.
+- **No run on two computers.** (The GPU tests on an AMD card, open at the release, finished on 27 December: D124.)
 - **Several real cards in one computer with the release commit.** The runs on up to four A100 cards (25 and 26 December: `benchmarks/runs/several_cards`, `covered_pair`, `direct_copies`) were made on commits before it.
 - `outer_edge` and `join_order` on several real cards: in emulation only.
 
