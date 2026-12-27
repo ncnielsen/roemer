@@ -46,4 +46,4 @@ RUNL-14 `Simulation::run_until`, RUNL-15 `begin::Whose::check` (`Library`), RUNL
 1 to 5: met, the table above. 6: met; no recorded file changed. 7: met. 8: met for the code (70,258 to 70,251 lines without comments and blank ones), not with the comments (55 lines more).
 
 Tests passed: `run_loop`, `golden_runs`, identity v1 and v2, `legacy_fixtures`, `psi4_vectors_resumed`, `puncture_solver`, `thread_counts`, `stable_interface`, `default_run_files`, `join_order_runs`,
-`outer_edge_runs`, 59 library tests (all that stop, resume, branch or read a checkpoint), all of `roemer`; `cargo check` of the workspace with every target without a warning.
+`outer_edge_runs`, `dissipation_weight_runs`, 59 library tests (all that stop, resume, branch or read a checkpoint), all of `roemer`; `cargo check` of the workspace with every target without a warning.
