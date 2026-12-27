@@ -8,6 +8,14 @@
 | b | the same number falls from low to high at order 3 or more | order 1.21, missed (0.00266, 0.00171, 0.00115 %) | order 4.13, **met** (0.00244, 0.00049, 0.00014 %) |
 
 Between the two lies the repair of the start data (617e4018: Γ̃ⁱ on the outer two layers of every open box from one-sided differences, not 0; `../FIRST_STEP.md`). The waves that `../SEARCH.md` saw pass by on every grid are gone.
+**That repair alone does it.** The runs low and medium were made with the version just before it and with the repair itself, one commit apart:
+
+| Version | low | medium | order from low to medium |
+|---|---|---|---|
+| 30587513, just before | 0.00266 % | 0.00171 % | 1.09 |
+| 617e4018, the repair | 0.00244 % | 0.00049 % | 3.97 |
+| 0.16.1 | 0.00244 % | 0.00049 % | 3.97 |
+
 The runs `coarse` and the two long ones were not repeated.
 
 ## The runs of 25 and 26 December, before the repair
