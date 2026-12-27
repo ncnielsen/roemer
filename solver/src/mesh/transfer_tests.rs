@@ -43,7 +43,7 @@ impl Tree {
             Tree::Harmonic => {
                 let mut c = GhGrid::new(CHILD, 0.5 * h, GhBoundary::Fixed, o);
                 c.raw_mut().fill(f64::NAN);
-                GhTree::fill_band(&mut c, (old, new, older, 0.0, 1.0, PARENT, h, [0.0; 3]), s);
+                GhTree::fill_band(&mut c, (old, new, older, PARENT, h, [0.0; 3]), s);
                 c.raw().to_vec()
             }
         }

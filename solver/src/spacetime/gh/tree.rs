@@ -12,6 +12,7 @@ use super::grid::{GhKernel, PointKernel};
 use super::excision::Excision;
 use super::grid::{GhBoundary, GhGrid, BAND};
 use crate::mesh::refinement::RESTRICT_MARGIN;
+use crate::mesh::step::{execute, BoxId, Boxes, Interval, Plan};
 use crate::analysis::sphere::interpolate;
 
 /// One box.
@@ -24,6 +25,10 @@ pub struct GhNode {
 }
 
 impl GhNode {
+    fn for_step(&mut self) -> GhBox<'_> {
+        GhBox { grid: &mut self.grid, parent: self.parent, older: &mut self.older }
+    }
+
     pub fn half_width(&self) -> f64 {
         (self.grid.n() - 1) as f64 / 2.0 * self.grid.h()
     }
@@ -47,10 +52,63 @@ pub struct GhTree {
     pub levels: Vec<Vec<GhNode>>,
     pub t: f64,
     excision: Option<Excision>,
+    /// What the last step did, in order.
+    plan: Option<Plan>,
 }
 
-/// A parent's states for a child's band: (old, new, older, s0, ds, parent n, parent h, parent origin).
-type ParentData<'a> = (&'a [f64], &'a [f64], Option<&'a [f64]>, f64, f64, usize, f64, [f64; 3]);
+/// A parent's states for a child's band: (old, new, older, parent n, parent h, parent origin).
+type ParentData<'a> = (&'a [f64], &'a [f64], Option<&'a [f64]>, usize, f64, [f64; 3]);
+
+/// One box for [`crate::mesh::step::execute`]: its grid, and where its parent's earlier values are kept.
+pub(super) struct GhBox<'a> {
+    pub grid: &'a mut GhGrid,
+    pub parent: usize,
+    pub older: &'a mut Option<Vec<f64>>,
+}
+
+/// The boxes of every level, with what the equations need; `outer(grid, frac)` sets the coarsest box's band.
+pub(super) struct GhBoxes<'a> {
+    pub levels: Vec<Vec<GhBox<'a>>>,
+    pub kernel: &'a dyn PointKernel,
+    pub eps_ko: f64,
+    pub outer: &'a mut dyn FnMut(&mut GhGrid, f64),
+}
+
+impl<'a> GhBoxes<'a> {
+    /// The box and its parent.
+    fn with_parent(&mut self, b: BoxId) -> (&mut GhBox<'a>, &mut GhGrid) {
+        let (up, down) = self.levels.split_at_mut(b.level);
+        let child = &mut down[0][b.index];
+        let parent = child.parent;
+        (child, up[b.level - 1][parent].grid)
+    }
+}
+
+impl Boxes for GhBoxes<'_> {
+    fn values(&mut self, b: BoxId) -> &mut [f64] {
+        self.levels[b.level][b.index].grid.raw_mut()
+    }
+    fn rates(&self, b: BoxId) -> Vec<f64> {
+        self.levels[b.level][b.index].grid.rhs_kernel(self.kernel, self.eps_ko)
+    }
+    fn edge(&mut self, at: f64) {
+        (self.outer)(self.levels[0][0].grid, at);
+    }
+    fn finish(&mut self, b: BoxId) {
+        self.levels[b.level][b.index].grid.refill();
+    }
+    fn band(&mut self, b: BoxId, values: Interval, at: f64) {
+        let (child, parent) = self.with_parent(b);
+        GhTree::fill_band(child.grid, (values.before, values.after, child.older.as_deref(), parent.n(), parent.h(), parent.origin), at);
+    }
+    fn hand(&mut self, b: BoxId, earlier: Vec<f64>) {
+        *self.levels[b.level][b.index].older = Some(earlier);
+    }
+    fn inject(&mut self, b: BoxId) {
+        let (child, parent) = self.with_parent(b);
+        GhTree::restrict(parent, child.grid);
+    }
+}
 
 /// Whether a box of half-width `hc` centred `d` from its parent's centre lies inside the parent (half-width
 /// `hp_half`, spacing `hp`) with the interpolation's margin (as `RefinedTree`).
@@ -67,7 +125,7 @@ impl GhTree {
         if levels.is_empty() || levels[0].len() != 1 {
             return Err("level 0 must be exactly one box".into());
         }
-        let mut tree = Self { levels: Vec::new(), t: 0.0, excision: None };
+        let mut tree = Self { levels: Vec::new(), t: 0.0, excision: None, plan: None };
         for (l, boxes) in levels.into_iter().enumerate() {
             let mut nodes = Vec::new();
             for mut g in boxes {
@@ -182,7 +240,7 @@ impl GhTree {
     /// Fill a child's band from its parent at time fraction `s` of the parent step (quadratic in time with
     /// `older`, else linear).
     pub fn fill_band(child: &mut GhGrid, parent: ParentData, s: f64) {
-        let (old, new, older, _, _, pn, ph, porigin) = parent;
+        let (old, new, older, pn, ph, porigin) = parent;
         let n = child.n();
         let (w_older, w_old, w_new) = match older {
             Some(_) => (0.5 * s * (s - 1.0), 1.0 - s * s, 0.5 * s * (s + 1.0)),
@@ -229,37 +287,6 @@ impl GhTree {
         }
     }
 
-    /// Advance box (l, i) and its subtree by `dt`; `outer(grid, t)` sets level 0's band at time t when its boundary
-    /// is fixed.
-    fn advance(&mut self, l: usize, i: usize, dt: f64, p: &dyn PointKernel, eps_ko: f64, parent: Option<ParentData>, t0: f64, outer: &dyn Fn(&mut GhGrid, f64)) {
-        let old = self.levels[l][i].grid.raw().to_vec();
-        {
-            let g = &mut self.levels[l][i].grid;
-            match parent {
-                Some(pd) => {
-                    let (s0, ds) = (pd.3, pd.4);
-                    g.step_kernel_with(dt, p, eps_ko, |g, frac| Self::fill_band(g, pd, s0 + frac * ds));
-                }
-                None => g.step_kernel_with(dt, p, eps_ko, |g, frac| outer(g, t0 + frac * dt)),
-            }
-        }
-        let kids = self.children(l, i);
-        if kids.is_empty() {
-            return;
-        }
-        let new = self.levels[l][i].grid.raw().to_vec();
-        let (pn, ph, po) = (self.levels[l][i].grid.n(), self.levels[l][i].grid.h(), self.levels[l][i].grid.origin);
-        for &c in &kids {
-            let older = self.levels[l + 1][c].older.take();
-            for half in 0..2 {
-                self.advance(l + 1, c, 0.5 * dt, p, eps_ko, Some((&old, &new, older.as_deref(), 0.5 * half as f64, 0.5, pn, ph, po)), t0 + 0.5 * dt * half as f64, outer);
-            }
-            self.levels[l + 1][c].older = Some(old.clone());
-            let (lo, hi) = self.levels.split_at_mut(l + 1);
-            Self::restrict(&mut lo[l][i].grid, &hi[0][c].grid);
-        }
-    }
-
     /// One step of level 0 by `dt` (level l takes 2^l steps); `outer(grid, t)` sets level 0's band when it is fixed.
     pub fn step_with(&mut self, dt: f64, p: &GhParams, eps_ko: f64, outer: &dyn Fn(&mut GhGrid, f64)) {
         self.step_kernel_with(dt, &GhKernel(p), eps_ko, outer);
@@ -268,7 +295,9 @@ impl GhTree {
     /// [`Self::step_with`] for any [`PointKernel`] (boxes made with its field count).
     pub fn step_kernel_with(&mut self, dt: f64, p: &dyn PointKernel, eps_ko: f64, outer: &dyn Fn(&mut GhGrid, f64)) {
         let t0 = self.t;
-        self.advance(0, 0, dt, p, eps_ko, None, t0, outer);
+        let levels: Vec<Vec<_>> = self.levels.iter_mut().map(|l| l.iter_mut().map(GhNode::for_step).collect()).collect();
+        let parents = levels.iter().map(|l| l.iter().map(|b| b.parent).collect()).collect();
+        execute(Plan::kept(&mut self.plan, parents), dt, &mut GhBoxes { levels, kernel: p, eps_ko, outer: &mut |g, frac| outer(g, t0 + frac * dt) });
         self.t += dt;
     }
 
