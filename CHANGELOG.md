@@ -17,6 +17,14 @@ All notable changes are recorded here. The format follows
   - *What changes:* no value of any run; they are the same to the last bit, on processors with and without AVX2.
 
 ### Fixed
+- **Boson stars with a thin wall: no star is left out next to a turning point, and none comes twice.** This was a known limitation of 0.16.0. Where the central amplitude turns back along the family of solitonic stars, two stars of almost the same
+  amplitude lie close together. `BosonStar::solve_all` could leave out one or both without an error, or return one twice.
+  - *Who is affected:* also run files (`kind = "boson_star"`) and `BosonStar::solve`, in a narrow range next to the largest amplitude of the light stars. For `sigma0` = 0.0707 they got the second-lightest star at central amplitudes 0.05351 and 0.053515,
+    and at 0.05352 the heaviest, of mass 7.2 instead of 0.125. Now they get the lightest.
+  - *How:* the stars there are told apart by radius and frequency, and the turning point itself is found when it lies between two steps along the family. Where it still cannot tell them apart (within 10⁻⁷ of the turning point, relative; somewhat further with a very thin wall) the solver stops with an error.
+  - *What changes:* only those stars. Of 232 calls at six values of `sigma0` and with the other two potentials, 229 give the same stars to the last bit; the other three had left out stars, or refused one that exists.
+    A solve takes as long as before.
+  - *Tested:* with a scan across both turning points and with a published star next to one (arXiv:2201.06113, compactness 0.18), whose six printed numbers it now gives within one unit of the last digit. Those numbers were known.
 - **Γ̃ⁱ starts right up to the faces of every box.** Initial data given as metric and extrinsic curvature left Γ̃ⁱ at 0 on the outer two layers of points of every open box, and the last points inside read it there.
   In the first step that made an error next to the end of every box and at the outer edge. The outer two layers now take one-sided differences of fourth order.
   - *How large:* for a hole at rest on its stationary slice, after one step of the coarsest level, 1.8 to 4.9·10⁻⁶ in γ̃_xx next to the ends of boxes of spacing 3 and 1.5 and 2·10⁻⁶ at the outer edge at 192 M. Now at most 0.23·10⁻⁶,
