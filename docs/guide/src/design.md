@@ -77,6 +77,9 @@ These are the rules the code is held to. They explain a lot of the choices you'l
 - **Language:** Rust and plain 64-bit arithmetic throughout.
 - **Hot loops:** no memory allocation per grid point. Flat arrays and per-thread scratch buffers,
   parallelised over all cores with Rayon.
+- **The equations of the spacetime are written once:** Z4c, CCZ4, Z4cc and BSSN are one text over a number type. With ordinary numbers
+  it gives the rates at a point; with a recording number it writes down its operations, which the processor then carries out for up to 64 neighbouring points
+  at a time. The result is the same to the last bit on every processor.
 - **Every GPU path has a processor twin:** the GPU code must be computationally equivalent (identical to the last bit) to the CPU code, and the tests compare
   them.
 - **Test first:** a feature is done when its test passes, including the measured convergence

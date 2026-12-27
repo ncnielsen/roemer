@@ -9,12 +9,17 @@
 pub use crate::spacetime::boundary::OuterEdge;
 use crate::spacetime::boundary::{coord, d1_axis, sommerfeld_rhs, sommerfeld_rhs_newrad, RadiativeField};
 use crate::spacetime::z4c::{
-    advect_upwind4, from_adm, inverse, sym6, z4c_rhs_with_floor, Z4cDerivs, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA,
+    from_adm, inverse, sym6, Z4cMatter, Z4cParams, Z4C_FIELDS, Z_ALPHA, Z_BETA,
     Z_AT, Z_CHI, Z_GAM, Z_GT, Z_KHAT, Z_THETA,
 };
+use crate::spacetime::matter::MAX_MATTER_FIELDS;
+use crate::spacetime::oplist::{Strides, LANES, PART};
+use crate::spacetime::z4c_rates::{self, Numbers, Options, RowRates, Sources, SOURCES};
 use rayon::prelude::*;
 
 const BAND: usize = 3;
+/// Columns along y that the right-hand side takes at a time.
+const COLUMNS: usize = 16;
 
 /// Cells between a box's face and a sphere on which Ψ₄ is taken: the constraint band, two more points for ∂K, and one for the
 /// four points of the interpolation. Nearer to the face the interpolation takes in points where
@@ -728,51 +733,27 @@ impl Z4cGrid {
 
     #[inline]
     fn d1(&self, ix: usize, iy: usize, iz: usize, a: usize, f: usize) -> f64 {
-        let u = |k| self.at(ix, iy, iz, a, k, f);
-        (-u(2) + 8.0 * u(1) - 8.0 * u(-1) + u(-2)) / (12.0 * self.h)
+        z4c_rates::d1(|k| self.at(ix, iy, iz, a, k, f), self.h)
     }
 
     /// ∂_a∂_b u_f (4th order; mixed derivatives as products of 1D stencils).
     fn d2(&self, ix: usize, iy: usize, iz: usize, a: usize, b: usize, f: usize) -> f64 {
-        let h2 = self.h * self.h;
         if a == b {
-            let u = |k| self.at(ix, iy, iz, a, k, f);
-            (-u(2) + 16.0 * u(1) - 30.0 * u(0) + 16.0 * u(-1) - u(-2)) / (12.0 * h2)
-        } else {
-            let w = [1.0, -8.0, 0.0, 8.0, -1.0];
-            let mut s = 0.0;
-            if self.boundary == Z4cBoundary::Sommerfeld {
-                let b0 = self.base(ix, iy, iz) as isize + f as isize;
-                let (sa, sb) = (self.axis_stride(a) as isize, self.axis_stride(b) as isize);
-                for (i, wi) in w.iter().enumerate() {
-                    if *wi == 0.0 {
-                        continue;
-                    }
-                    let bi = b0 + (i as isize - 2) * sa;
-                    for (j, wj) in w.iter().enumerate() {
-                        if *wj == 0.0 {
-                            continue;
-                        }
-                        s += wi * wj * self.data[(bi + (j as isize - 2) * sb) as usize];
-                    }
-                }
-                return s / (144.0 * h2);
-            }
-            for (i, wi) in w.iter().enumerate() {
-                if *wi == 0.0 {
-                    continue;
-                }
-                let (x, y, z) = self.shifted(ix, iy, iz, a, i as isize - 2);
-                for (j, wj) in w.iter().enumerate() {
-                    if *wj == 0.0 {
-                        continue;
-                    }
-                    let (x2, y2, z2) = self.shifted(x, y, z, b, j as isize - 2);
-                    s += wi * wj * self.data[self.base(x2, y2, z2) + f];
-                }
-            }
-            s / (144.0 * h2)
+            return z4c_rates::d2(|k| self.at(ix, iy, iz, a, k, f), self.h);
         }
+        if self.boundary == Z4cBoundary::Sommerfeld {
+            // interior stencils never leave the grid: plain offsets
+            let here = (self.base(ix, iy, iz) + f) as isize;
+            let (sa, sb) = (self.axis_stride(a) as isize, self.axis_stride(b) as isize);
+            return z4c_rates::d2_mixed(|i, j| self.data[(here + i * sa + j * sb) as usize], self.h);
+        }
+        z4c_rates::d2_mixed(
+            |i, j| {
+                let (x, y, z) = self.shifted(ix, iy, iz, a, i);
+                self.at(x, y, z, b, j, f)
+            },
+            self.h,
+        )
     }
 
     /// The right-hand side of the evolution (point-major, like the data);
@@ -786,136 +767,66 @@ impl Z4cGrid {
     /// takes [`crate::spacetime::z4c::CHI_FLOOR`], and the matter χ as it is.
     #[cfg_attr(not(feature = "internals"), doc(hidden))]
     pub fn rhs_with_floor(&self, params: &Z4cParams, eps_ko: f64, chi_floor: Option<f64>) -> Vec<f64> {
-        let n = self.n;
-        let [_, ny, nz] = self.dims;
-        let ranges = [self.interior_axis(0), self.interior_axis(1), self.interior_axis(2)];
         let st = self.stride;
+        let [_, ny, nz] = self.dims;
+        let active = [self.interior_axis(0), self.interior_axis(1), self.interior_axis(2)];
+        let options = Options::new(params, eps_ko, self.matter.is_some() || self.source.is_some(), st - F);
+        let numbers = Numbers {
+            h: self.h,
+            eps_ko,
+            ko_shift_weight: params.ko_shift_weight,
+            chi_floor: chi_floor.unwrap_or(crate::spacetime::z4c::CHI_FLOOR),
+            kappa1: params.damping.kappa1,
+            kappa2: params.damping.kappa2,
+            eta: params.eta_or_default(),
+        };
+        // The points are taken in tiles, columns along z: a tile's fields, with the points its stencils reach, are copied to an array
+        // that holds the values of each field along z side by side. Few planes make small tiles (which copy more), so that every thread has some.
+        let planes = (active[0].len() / (2 * rayon::current_num_threads())).clamp(2, 8);
+        let row = nz + 2 * BAND + PART;
+        let strides = Strides { field: row as isize, y: (row * st) as isize, x: (row * st * (COLUMNS + 2 * BAND)) as isize };
+        let rates = RowRates::new(options, &numbers, strides);
         let mut rhs = vec![0.0; self.data.len()];
-        rhs.par_chunks_mut(ny * nz * st).enumerate().for_each(|(ix, slab)| {
-            if !ranges[0].contains(&ix) {
-                return;
-            }
-            for iy in ranges[1].clone() {
-                for iz in ranges[2].clone() {
-                    let b = self.base(ix, iy, iz);
-                    let mut u = [0.0; F];
-                    u.copy_from_slice(&self.data[b..b + F]);
-                    let mut d = Z4cDerivs::default();
-                    for k in 0..3 {
-                        d.dchi[k] = self.d1(ix, iy, iz, k, Z_CHI);
-                        d.dkhat[k] = self.d1(ix, iy, iz, k, Z_KHAT);
-                        d.dtheta[k] = self.d1(ix, iy, iz, k, Z_THETA);
-                        d.dalpha[k] = self.d1(ix, iy, iz, k, Z_ALPHA);
-                        for c in 0..6 {
-                            d.dgt[k][c] = self.d1(ix, iy, iz, k, Z_GT + c);
-                        }
-                        for i in 0..3 {
-                            d.dgam[k][i] = self.d1(ix, iy, iz, k, Z_GAM + i);
-                            d.dbeta[k][i] = self.d1(ix, iy, iz, k, Z_BETA + i);
-                        }
-                        for l in k..3 {
-                            let set = |arr: &mut [f64; 9], v: f64| {
-                                arr[k * 3 + l] = v;
-                                arr[l * 3 + k] = v;
-                            };
-                            set(&mut d.ddchi, self.d2(ix, iy, iz, k, l, Z_CHI));
-                            set(&mut d.ddalpha, self.d2(ix, iy, iz, k, l, Z_ALPHA));
-                            for c in 0..6 {
-                                let v = self.d2(ix, iy, iz, k, l, Z_GT + c);
-                                d.ddgt[k * 3 + l][c] = v;
-                                d.ddgt[l * 3 + k][c] = v;
-                            }
-                            for i in 0..3 {
-                                let v = self.d2(ix, iy, iz, k, l, Z_BETA + i);
-                                d.ddbeta[k * 3 + l][i] = v;
-                                d.ddbeta[l * 3 + k][i] = v;
-                            }
-                        }
-                    }
-                    let beta = [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]];
-                    let mut adv = [0.0; F];
-                    if beta.iter().any(|v| *v != 0.0) {
-                        for (f, a) in adv.iter_mut().enumerate() {
-                            *a = (0..3).map(|k| advect_upwind4(|s| self.at(ix, iy, iz, k, s, f), beta[k], self.h)).sum();
-                        }
-                    }
-                    let row = &mut slab[(iy * nz + iz) * st..(iy * nz + iz + 1) * st];
-                    let mut matter = Z4cMatter::default();
-                    if let Some(m) = self.matter.as_deref() {
-                        // Physical metric and its derivatives from the conformal variables:
-                        // γ_ij = γ̃_ij/χ, ∂_kγ_ij = ∂_kγ̃_ij/χ − γ̃_ij ∂_kχ/χ².
-                        let chi = chi_floor.map_or(u[Z_CHI], |f| at_least(u[Z_CHI], f));
-                        let mut gamma = [0.0; 6];
-                        for c in 0..6 {
-                            gamma[c] = u[Z_GT + c] / chi;
-                        }
-                        let nm = st - F;
-                        let mut dfields = [[0.0; 3]; crate::spacetime::matter::MAX_MATTER_FIELDS];
-                        for (f, df) in dfields.iter_mut().take(nm).enumerate() {
-                            for (k, v) in df.iter_mut().enumerate() {
-                                *v = self.d1(ix, iy, iz, k, F + f);
-                            }
-                        }
-                        let mut md = crate::spacetime::matter::MatterDerivs { dgamma: [[0.0; 6]; 3], dalpha: d.dalpha, dbeta: d.dbeta, dfields: &dfields[..nm] };
-                        for k in 0..3 {
-                            for c in 0..6 {
-                                md.dgamma[k][c] = d.dgt[k][c] / chi - u[Z_GT + c] * d.dchi[k] / (chi * chi);
-                            }
-                        }
-                        let ktr = u[Z_KHAT] + 2.0 * u[crate::spacetime::z4c::Z_THETA];
-                        let p = crate::spacetime::matter::MatterPoint { fields: &self.data[b + F..b + st], gamma, alpha: u[Z_ALPHA], beta, ktr, x: [self.coord(ix), self.coord(iy), self.coord(iz)] };
-                        matter = m.stress_energy(&p);
-                        m.rhs(&p, &md, &mut row[F..st]);
-                    }
-                    if let Some(src) = self.source.as_deref() {
-                        let e = &src[(ix * ny + iy) * nz + iz];
-                        matter.rho += e.rho;
-                        matter.s += e.s;
-                        for i in 0..3 {
-                            matter.s_i[i] += e.s_i[i];
-                        }
-                        for c in 0..6 {
-                            matter.s_ij[c] += e.s_ij[c];
-                        }
-                    }
-                    let r = z4c_rhs_with_floor(&u, &d, &adv, &matter, params, chi_floor.unwrap_or(crate::spacetime::z4c::CHI_FLOOR));
-                    row[..F].copy_from_slice(&r);
-                    // the weight of the dissipation, 1 unless asked for (spacetime::dissipation_weight): of the whole σ,
-                    // for the matter's fields too; the GPU kernel z4c_rhs_point repeats the operations below
-                    let weight = params.dissipation_weight.at(u[Z_CHI]);
-                    if weight == 0.0 {
+        rhs.par_chunks_mut(planes * ny * nz * st).enumerate().for_each_init(
+            || (vec![0.0; strides.x as usize * (planes + 2 * BAND)], rates.prepare()),
+            |(tile, work), (chunk, out)| {
+                let x0 = planes * chunk;
+                let xs = x0.max(active[0].start)..(x0 + planes).min(active[0].end);
+                for y0 in active[1].clone().step_by(COLUMNS) {
+                    let ys = y0..(y0 + COLUMNS).min(active[1].end);
+                    if xs.is_empty() || ys.is_empty() {
                         continue;
                     }
-                    if params.ko_shift_weight != 0.0 {
-                        // shift-weighted (Carroll et al. 2026, arXiv:2612.25040, Eq. 45, per direction as their
-                        // Sec. V.5.3 says for three dimensions): σ_a = σ₀ + c_p |β^a| along axis a, with β of this
-                        // stage; Σ_a σ_a h⁵ (D₊D₋)³_a / 64. The GPU kernel z4c_rhs_point repeats these operations.
-                        let w = params.ko_shift_weight;
-                        let sig = [0, 1, 2].map(|a: usize| (eps_ko + w * beta[a].abs()) * weight);
-                        for (f, rv) in row.iter_mut().enumerate() {
-                            let mut s = 0.0;
-                            for a in 0..3 {
-                                let v = |k| self.at(ix, iy, iz, a, k, f);
-                                let st = v(3) - 6.0 * v(2) + 15.0 * v(1) - 20.0 * v(0) + 15.0 * v(-1) - 6.0 * v(-2) + v(-3);
-                                s += sig[a] * st;
+                    // where the tile keeps point (0, 0, 0) of its columns
+                    let column = |ix: usize, iy: usize| (ix + BAND - xs.start) * strides.x as usize + (iy + BAND - ys.start) * strides.y as usize;
+                    self.copy_columns(&xs, &ys, tile, strides);
+                    for (ix, iy) in xs.clone().flat_map(|ix| ys.clone().map(move |iy| (ix, iy))) {
+                        let out = &mut out[((ix - x0) * ny + iy) * nz * st..][..nz * st];
+                        for z0 in active[2].clone().step_by(LANES) {
+                            let count = LANES.min(active[2].end - z0);
+                            let mut given = [[0.0; LANES]; SOURCES + MAX_MATTER_FIELDS];
+                            if options.has_inputs() {
+                                for i in 0..count {
+                                    let own = &mut out[(z0 + i) * st + F..(z0 + i + 1) * st];
+                                    let matter = self.matter_at(ix, iy, z0 + i, chi_floor, own);
+                                    for (g, v) in given.iter_mut().zip(Sources::numbers(&matter).iter().chain(own.iter())) {
+                                        g[i] = *v;
+                                    }
+                                }
                             }
-                            *rv += s / (64.0 * self.h);
-                        }
-                    } else if eps_ko != 0.0 {
-                        // σ h⁵ (D₊D₋)³ / 64 = σ/(64 h) × stencil sum.
-                        let scale = eps_ko / (64.0 * self.h) * weight;
-                        for (f, rv) in row.iter_mut().enumerate() {
-                            let mut s = 0.0;
-                            for a in 0..3 {
-                                let v = |k| self.at(ix, iy, iz, a, k, f);
-                                s += v(3) - 6.0 * v(2) + 15.0 * v(1) - 20.0 * v(0) + 15.0 * v(-1) - 6.0 * v(-2) + v(-3);
+                            let point = column(ix, iy) + BAND + z0;
+                            rates.run(tile, point, count, work, |k, i| given[k][i]);
+                            for f in 0..st {
+                                let rate = rates.rate(f, tile, point, work);
+                                for (out, r) in out[z0 * st..].chunks_exact_mut(st).zip(&rate[..count]) {
+                                    out[f] = *r;
+                                }
                             }
-                            *rv += scale * s;
                         }
                     }
                 }
-            }
-        });
+            },
+        );
         if self.boundary == Z4cBoundary::Sommerfeld && !self.prescribed {
             let fields: Vec<RadiativeField> = (0..st)
                 .map(|f| {
@@ -930,11 +841,86 @@ impl Z4cGrid {
                 })
                 .collect();
             match self.radpower {
-                Some(p) => sommerfeld_rhs_newrad(&self.data, &mut rhs, n, self.h, st, BAND, &fields, p),
-                None => sommerfeld_rhs(&self.data, &mut rhs, n, self.h, st, BAND, &fields),
+                Some(p) => sommerfeld_rhs_newrad(&self.data, &mut rhs, self.n, self.h, st, BAND, &fields, p),
+                None => sommerfeld_rhs(&self.data, &mut rhs, self.n, self.h, st, BAND, &fields),
             }
         }
         rhs
+    }
+
+    /// The columns `xs` × `ys` with [`BAND`] more on every side, to `tile`: its rows hold one field along z, from the point BAND before the
+    /// first to the BAND after the last. In a periodic box what lies beyond an end is what stands at the other.
+    fn copy_columns(&self, xs: &std::ops::Range<usize>, ys: &std::ops::Range<usize>, tile: &mut [f64], strides: Strides) {
+        let (st, [nx, ny, nz], row) = (self.stride, self.dims, strides.field as usize);
+        let wrap = |i: usize, n: usize| (i as isize - BAND as isize).rem_euclid(n as isize) as usize;
+        for tx in 0..xs.len() + 2 * BAND {
+            for ty in 0..ys.len() + 2 * BAND {
+                let from = &self.data[self.base(wrap(xs.start + tx, nx), wrap(ys.start + ty, ny), 0)..][..nz * st];
+                let to = &mut tile[tx * strides.x as usize + ty * strides.y as usize..][..row * st];
+                for (f, to) in to.chunks_exact_mut(row).enumerate() {
+                    for (to, from) in to[BAND..BAND + nz].iter_mut().zip(from.chunks_exact(st)) {
+                        *to = from[f];
+                    }
+                    if self.boundary == Z4cBoundary::Periodic {
+                        for i in (0..BAND).chain(BAND + nz..nz + 2 * BAND) {
+                            to[i] = to[BAND + wrap(i, nz)];
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The matter at a point: what it sources, with the source from outside; `out` gets the rates of its own fields, without the
+    /// dissipation. The metric it sees takes χ no smaller than `chi_floor`.
+    fn matter_at(&self, ix: usize, iy: usize, iz: usize, chi_floor: Option<f64>, out: &mut [f64]) -> Z4cMatter {
+        use crate::spacetime::matter::{MatterDerivs, MatterPoint};
+        let mut matter = Z4cMatter::default();
+        if let Some(m) = self.matter.as_deref() {
+            let (b, st) = (self.base(ix, iy, iz), self.stride);
+            let u = &self.data[b..b + F];
+            // Physical metric and its derivatives from the conformal variables:
+            // γ_ij = γ̃_ij/χ, ∂_kγ_ij = ∂_kγ̃_ij/χ − γ̃_ij ∂_kχ/χ².
+            let chi = chi_floor.map_or(u[Z_CHI], |f| at_least(u[Z_CHI], f));
+            let gamma = std::array::from_fn(|c| u[Z_GT + c] / chi);
+            let d = |k: usize, f: usize| self.d1(ix, iy, iz, k, f);
+            let mut dfields = [[0.0; 3]; MAX_MATTER_FIELDS];
+            for (f, df) in dfields.iter_mut().take(st - F).enumerate() {
+                *df = std::array::from_fn(|k| d(k, F + f));
+            }
+            let dgamma = std::array::from_fn(|k| {
+                let dchi = d(k, Z_CHI);
+                std::array::from_fn(|c| d(k, Z_GT + c) / chi - u[Z_GT + c] * dchi / (chi * chi))
+            });
+            let md = MatterDerivs {
+                dgamma,
+                dalpha: std::array::from_fn(|k| d(k, Z_ALPHA)),
+                dbeta: std::array::from_fn(|k| std::array::from_fn(|i| d(k, Z_BETA + i))),
+                dfields: &dfields[..st - F],
+            };
+            let p = MatterPoint {
+                fields: &self.data[b + F..b + st],
+                gamma,
+                alpha: u[Z_ALPHA],
+                beta: [u[Z_BETA], u[Z_BETA + 1], u[Z_BETA + 2]],
+                ktr: u[Z_KHAT] + 2.0 * u[crate::spacetime::z4c::Z_THETA],
+                x: [self.coord(ix), self.coord(iy), self.coord(iz)],
+            };
+            matter = m.stress_energy(&p);
+            m.rhs(&p, &md, out);
+        }
+        if let Some(src) = self.source.as_deref() {
+            let e = &src[self.base(ix, iy, iz) / self.stride];
+            matter.rho += e.rho;
+            matter.s += e.s;
+            for i in 0..3 {
+                matter.s_i[i] += e.s_i[i];
+            }
+            for c in 0..6 {
+                matter.s_ij[c] += e.s_ij[c];
+            }
+        }
+        matter
     }
 
     /// Electric and magnetic Weyl parts E_ij, B_ij ([`crate::analysis::psi4::weyl_eb`],
